@@ -780,7 +780,7 @@ function* straightRunG(tank, p, x, z, v0 = 0) {
   }
   return null;
 }
-const YARD_WAIT = [[58.6, 69.2], [58.2, 66.8], [59.5, 65.6], [59.5, 63.6]], DECOY_FC = [70, 77.5], AT_BOMB = [71.2, 50.8], NWC = [[59.5, 35.2], [58.2, 36.8], [60.8, 37.6], [57.6, 34.6]]; // (YARD_WAIT[2] moved 2026-11-15, 60.2→59.5: the re-routed S_gw flight's footprint (x 60.5..62.5, z 62.5..66.5) covers the old spot's sneak cell — a man could stand there, but no sneak crawl could start from it, and the Driver's boarding died at M3)
+const YARD_WAIT = [[56.5, 67.0], [58.2, 66.8], [59.5, 65.6], [59.5, 63.6]], DECOY_FC = [70, 77.5], AT_BOMB = [71.2, 50.8], NWC = [[59.5, 35.2], [58.2, 36.8], [60.8, 37.6], [57.6, 34.6]]; // (YARD_WAIT[0] moved 2026-11-16, (58.6,69.2)→(56.5,67.0): p57/p57b saw the Green Beret lying at (58.6,69.2) as they walked W to the decoy — 2 exposures in the headless run; the Sapper at (58.2,66.8) and Driver at (59.5,65.6) were not seen, so the GB's spot moves S+W behind the same cover, ≥1.2 m from the Sapper so a crawl can still start from it) (YARD_WAIT[2] moved 2026-11-15, 60.2→59.5: the re-routed S_gw flight's footprint (x 60.5..62.5, z 62.5..66.5) covers the old spot's sneak cell — a man could stand there, but no sneak crawl could start from it, and the Driver's boarding died at M3)
   // (DECOY_FC moved 2026-11-15, (86,79)->(70,77.5): the old spot sat 12.5 m from e53's S halt and 12.4 m from Patrol 26's beat, both inside the decoy's 13.5 m earshot — the beep never stops, so e53 never came back to his halt and L5 found no moment in 900 s. The new spot is 27.7 m from e53's beat and 15.2 m from Patrol 26's, and the patrol parks facing W, its back to the flak court)
 /** behind e33 and e34 on T_nw's S edge (they face S) */
 const E33_BACK = [45.6, 68.9], E34_BACK = [51.6, 68.9];
@@ -1602,7 +1602,7 @@ export const STAGES = [
       // him at his S halt (97.5,74) from behind (he faces E) and hides him at (88,62), the blind spot W of the trailers
       // that no cone holds, then crawls back to the yard.
       const e53 = D.get('e53'), gb = D.c('greenberet');
-      const AT53 = [87, 74], LURK53 = [93, 74], HIDE53 = [88, 62];
+      const AT53 = [87, 72], LURK53 = [93, 74], HIDE53 = [88, 62]; // (AT53 moved 2026-11-16, (87,74)→(87,72): the old staging point never plans — its cell (88.5,74.5) is never unseen for even 3 s starting at a moment time, at any hold/margin/crawlPad; (87,72) plans at hold 3, the only point of 13 tried that does; tCrawl below recomputes from it)
       const K26 = { p26: 22, p26b: 22, p26c: 22, p26d: 22 };
       // (he crawls to the lurk on his belly: the walk to it is watched by e13 at the wall's E end, and the crawl is
       // lower — then he stands for the knife, as at e24, and walks the last 4.5 m in)
@@ -1615,7 +1615,7 @@ export const STAGES = [
           && (yield* quietRouteG(D, [LURK53], { mode: 'crawl', from: AT53, speed: 0.8, delay: d + 0.5, slack: 0.6, hold: 1, margin: S_MARGIN, except: [e53], why }))
           && (yield* quietRouteG(D, [], { mode: 'crawl', from: LURK53, delay: d + tCrawl + 0.5, hold: 8, margin: S_MARGIN, except: [e53], why }));
       };
-      await atMoment(D, 'greenberet', AT53, okAt, YARD_WAIT[0], { box: 5, hold: 14, grace: 12, crawlPad: 5, exact: 1.5, keepFrom: K26, label: 'GB → behind e53\'s S halt' });
+      await atMoment(D, 'greenberet', AT53, okAt, YARD_WAIT[0], { box: 5, hold: 3, grace: 12, margin: [2, 0.2], crawlPad: 3.5, exact: 1.5, keepFrom: K26, label: 'GB → behind e53\'s S halt' }); // (hold 3 + step-margin [2,0.2] + pad 3.5: the exact settings the (87,72) probe plans under — hold 6/8/14 all fail, and the old (87,74) fails at every hold; the stay at the staging point is brief, the LURK53 crawl plans its own window)
       await crawl(D, 'greenberet', ...LURK53, { box: 5, hold: 1, crawlPad: 5, label: 'GB → behind e53\'s halt' });
       for (let k = 0; ; k++) {
         await D.until(() => e53.brain?.atWait && Math.hypot(e53.x - 97.5, e53.z - 74) < 1.5, 45, 'e53 halts at the S end of his beat');
