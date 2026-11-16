@@ -1601,14 +1601,16 @@ export const STAGES = [
       // at e55 (M1) is seen by him alone, and his body would lie there for the patrol to find. The S halt is
       // unworkable — e13's near band covers the lurk (93,74) from his W end, and every approach to it dies there
       // (the S-halt version is in the git history). The Green Beret knifes him at his N halt (97.5,40) instead,
-      // from behind (he faces W): the lurk (100,40) is E of the halt, behind him once he has turned, and v2a's E
-      // end blocks e51's line to the halt itself. The body falls where it lies, behind v2a from e51 and past e50's
-      // near band, and the Green Beret crawls back to the yard.
+      // from the blind spot (102,40): the engine's own canSee says a man there is never seen by e50/e51/e52/e56,
+      // crawling or standing, nor a body lying there — 21 samples over 21 s, all 'none' (probes north53f/g/i).
+      // The binding watcher is e56, the tank sentry (86,41.5): his head sweeps ±40° on a 10 s period, so a standing
+      // man at (100,40) is seen 76% of the time and a body at the fall spot (96.5,40) 67% — the body cannot lie
+      // there, and is carried to the lurk itself. The Green Beret crawls back to the yard the way he came.
       const e53 = D.get('e53'), gb = D.c('greenberet');
-      const STAGE_N = [83.5, 46.5], LURK_N = [100, 40]; // (STAGE_N W of v2a's SW end: the closest the yard planSneak gets, and a crawling man lies there unseen — e54/e50 cover it only in the far band, e53's leg passes 5 m E with his back to it. The lurk is 2.5 m E of the halt, behind e53 once he faces W; e51's line to it is cut by v2a's E end, e50 covers it only at his sweep's NW extreme.)
+      const STAGE_N = [83.5, 46.5], LURK_N = [102, 40], HIDE_N = [102, 40]; // (STAGE_N W of v2a's SW end: the closest the yard planSneak gets, and a crawling man lies there unseen for 120 s. The lurk is 4.5 m E of the halt, outside e53's cone (he faces N at the halt); e52's line to it is cut by the ground, e56's sweep never reaches its bearing. The body falls 0.85 m forward of the halt into seen ground, so it is carried back to the lurk — the same blind spot.)
       const K26 = { p26: 22, p26b: 22, p26c: 22, p26d: 22 };
-      // (he crawls to the lurk on his belly: the walk to it is watched by e50 at the wall's E end, and the crawl is
-      // lower — then he stands for the knife, as at e24, and walks the last 2.5 m in)
+      // (he crawls to the lurk on his belly: the walk to it is watched by e56 at the tank, and the crawl is
+      // lower — then he stands for the knife, as at e24, and walks the last 4.5 m in)
       const tCrawl = 0.8 + pathLen(STAGE_N, [LURK_N]) / 0.8;
       const okAt = function* (d, why = null) {
         // (e53 due at his N halt as the Green Beret reaches the lurk behind it: his S->N leg is straight, the halt 4 s)
@@ -1621,9 +1623,10 @@ export const STAGES = [
       await atMoment(D, 'greenberet', STAGE_N, okAt, YARD_WAIT[0], { box: 5, hold: 3, grace: 12, margin: [2, 0.2], crawlPad: 3.5, exact: 1.5, keepFrom: K26, label: 'GB → behind e53\'s N halt' }); // (hold 3 + step-margin [2,0.2] + pad 3.5: the settings the (87,72) probe plans under — hold 6/8/14 all fail)
       // (the last leg to the lurk is a straight D.path, not a planSneak crawl: the plain crawl re-plans on its own
       // stricter `seen` and never certifies a goal near the N halt — planSneak finds no N-halt spot unseen for 3 s
-      // at any moment, and no approach from the yard within its horizon — while quietRouteG clears the leg and the
+      // at any moment, and no approach from the yard within its horizon (its strict model checks a STANDING man,
+      // and a standing man at (100,40) is seen 100% of the time by e56) — while quietRouteG clears the leg and the
       // lie at the moment, as it did at the S halt. He waits 3 s at the staging point first: the D.path is ~1 s
-      // quicker than tCrawl's 0.8 s buffer, and e53's 180° turn to face W takes ~3 s — arriving ~2 s into the halt,
+      // quicker than tCrawl's 0.8 s buffer, and e53's 180° turn to face N takes ~3 s — arriving ~2 s into the halt,
       // with e53 turned 90°+ away from the lurk, keeps the Green Beret out of his sweep. The route/hold checks
       // below are delayed by the same 3 s.)
       await D.stance('greenberet', 'crawl');
@@ -1632,20 +1635,20 @@ export const STAGES = [
       for (let k = 0; ; k++) {
         await D.until(() => e53.brain?.atWait && Math.hypot(e53.x - 97.5, e53.z - 40) < 1.5, 45, 'e53 halts at the N end of his beat');
         // (no stance up here: knife() stands him itself, once its own checks say the walk-up is unseen. Crawling
-        // at the lurk he is safe from e50 at far range, from e53 facing W, and from Patrol 57 staring W at the
+        // at the lurk he is safe from e56 at far range, from e53 facing N, and from Patrol 57 staring W at the
         // decoy, so knife() can wait there for its window.)
-        try { await knife(D, e53, { maxSec: 120, quiet: 5, after: 'crawl', label: 'at his N halt', reach: 6.2, ahead: 0.4, margin: S_MARGIN }); break; } catch (err) { if (!/timeout/.test(err.message) || k >= 1) throw err; } // (quiet 5: the body falls behind v2a from e51 and past e50's near band, so no carry is needed — the 5 s is the window the return actually needs. ahead 0.4, not 1.6: eyesOn/unwitnessed/glanced look that far ahead, and e53's 3 s turn to face W makes a 1.6 s look-ahead report him looking at the Green Beret for most of the 4 s halt — he is turning AWAY from the lurk (E to W), so the short look-ahead is the honest one here.)
+        try { await knife(D, e53, { maxSec: 120, quiet: 2, after: 'crawl', label: 'at his N halt', reach: 6.2, ahead: 0.4, margin: S_MARGIN }); break; } catch (err) { if (!/timeout/.test(err.message) || k >= 1) throw err; } // (quiet 2, not 5: the body falls at (96.5,40), seen by e56 67% and e52 38% of the time — no 5 s unseen spell exists there (e56's clear is 2.4 s at best), so the 5 s check can never pass. 2 s is the window the pick-up actually needs: the body is hidden the moment it is carried, and the carry's own check covers the carrier. ahead 0.4, not 1.6: eyesOn/unwitnessed/glanced look that far ahead, and e53's 3 s turn to face N makes a 1.6 s look-ahead report him looking at the Green Beret for most of the 4 s halt — he is turning AWAY from the lurk (S to N), so the short look-ahead is the honest one here.)
         D.log(`  e53: not this halt (t=${D.t.toFixed(1)}); the next`);
         await D.stance('greenberet', 'crawl');
         await D.path('greenberet', [LURK_N], { tol: 0.4, max: 30 });
         await D.until(() => !e53.brain?.atWait, 10, 'e53 walks on');
       }
-      // (no carry: the body falls at (96.5,40)-ish, behind v2a from e51's stare and past e50's near band, and
-      // Patrol 26 never comes N of z=89 while Patrol 57's return passes 19 m off at 60° — the knife's own body
-      // check verifies the fall spot. Back to the yard the way he came, S past the trailers' W end.)
+      // (his body to the blind spot E of the halt in one carry — the lurk itself, where no body is ever seen — and
+      // the Green Beret crawls back to the yard the way he came, S past the trailers' W end)
+      await carryWhenClear(D, e53, HIDE_N, [], { maxWait: 60, except: [] });
       await D.stance('greenberet', 'crawl');
-      for (const [x, z] of [[90, 44], [84, 52], [78, 60], [73, 73.5], [66, 76], [59.6, 78.8], YARD_WAIT[0]]) await crawl(D, 'greenberet', x, z, { box: 5, hold: 4, crawlPad: 5, keepFrom: K26, label: `GB → (${x},${z})` });
-      D.checkpoint('L5 the Green Beret knifes e53 at the N end of his beat and leaves him behind the V2 trailers');
+      for (const [x, z] of [[95, 43], [90, 44], [84, 52], [78, 60], [73, 73.5], [66, 76], [59.6, 78.8], YARD_WAIT[0]]) await crawl(D, 'greenberet', x, z, { box: 5, hold: 4, crawlPad: 5, keepFrom: K26, label: `GB → (${x},${z})` });
+      D.checkpoint('L5 the Green Beret knifes e53 at the N end of his beat and hides him E of the halt');
     }],
   ])],
   ['M', 'The tank', stage([
