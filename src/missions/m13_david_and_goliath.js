@@ -210,7 +210,7 @@ const GUN_PIT = { id: 'gun_pit', type: 'sandbags', variant: 'gun_pit_open', x: 1
  *  garage (W of crate_e1) and W along the mid mole (flush, visual only); a covered goods wagon stands on its straight E
  *  spur, behind e12's back and 1.8 m clear of the telegraph line. (Rails clear, user 10-28: the bend swings 1.1 m
  *  wider round crate_e1, whose corner stood on the rails; the grid is the same, the rails being flush.) */
-const QUAY_RAIL = { id: 'quay_rail', surface: 'setts', width: 2.2, edge: 'hard', spline: true, rails: { tracks: 1 },
+const QUAY_RAIL = { id: 'quay_rail', surface: 'setts', width: 2.2, edge: 'hard', spline: true, rails: { tracks: 1 }, raise: 0.005, // z-fight sweep: the rail bed is let into the quay setts, but a ribbon at the quay's own height is coplanar with quay_dock over 177 m^2 — +5 mm lifts ribbon and rails together (rails stay 8/6 mm proud of the bed)
   points: [[97, 82], [90, 82], [84, 82], [76, 82], [71, 82.2], [68.0, 83.0], [66.2, 85.5], [65.9, 88.8], [66.1, 92], [66.2, 98], [65, 103.4], [61.5, 107.5], [55, 109], [47, 109.2], [37, 109.2]],
   wear: 0.5, cracks: 0.3, patches: 0, weeds: 0.3, puddles: 0.1, manholes: 0 };
 const WAGON = { id: 'wagon_e', type: 'train_car', variant: 'covered_goods', x: 80.5, z: 82, rot: 0, w: 8, d: 3, h: 3.5 };

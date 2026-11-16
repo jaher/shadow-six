@@ -249,6 +249,7 @@ export class RuinKit {
     const b0 = this.style.base || [1, 1, 1];
     this.tint = o.tint ?? [b0[0] * k * (1 + warm), b0[1] * k, b0[2] * k * (1 - warm)];
     this.face = new Bucket(); this.skin = new Bucket(); this.sand = new Bucket(); this.decals = new Map();
+    this.placedDecals = []; // (z-fight sweep: skip a streak whose rect overlaps one already placed on the same plane)
     this.walls = []; this.mounds = []; this.beams = []; this.pieces = 0; this.supports = [];
   }
 
@@ -844,6 +845,17 @@ export class RuinKit {
   decal(atlas, cell, c, n, w, h, col = [1, 1, 1], up = [0, 1, 0]) {
     const rect = DECALS[atlas]?.[cell];
     if (!rect) return;
+    // (z-fight sweep: streaks on one wall face share one standoff (half-thickness + bulge
+    // + 16 mm), so two that overlap are coplanar and shimmer. Skip a streak whose rect
+    // overlaps one already placed on the same plane — a skipped streak is invisible.)
+    const d = n[0] * c[0] + n[1] * c[1] + n[2] * c[2];
+    for (const q of this.placedDecals) {
+      if (Math.abs(q.d - d) > 0.002) continue;
+      if (Math.abs(q.n[0] * n[0] + q.n[1] * n[1] + q.n[2] * n[2]) < 0.999) continue;
+      const du = (q.c[0] - c[0]) * q.r[0] + (q.c[1] - c[1]) * q.r[1] + (q.c[2] - c[2]) * q.r[2];
+      const dv = (q.c[0] - c[0]) * q.t[0] + (q.c[1] - c[1]) * q.t[1] + (q.c[2] - c[2]) * q.t[2];
+      if (Math.abs(du) < (w + q.w) / 2 && Math.abs(dv) < (h + q.h) / 2) return;
+    }
     let B = this.decals.get(atlas);
     if (!B) { B = new Bucket(); this.decals.set(atlas, B); }
     // tangent frame: right = up × n, top = n × right
@@ -852,6 +864,7 @@ export class RuinKit {
     if (rl < 1e-4) { rx = 1; ry = 0; rz = 0; rl = 1; }
     rx /= rl; ry /= rl; rz /= rl;
     const tx = n[1] * rz - n[2] * ry, ty = n[2] * rx - n[0] * rz, tz = n[0] * ry - n[1] * rx;
+    this.placedDecals.push({ c, n, d, w, h, r: [rx, ry, rz], t: [tx, ty, tz] });
     const P = (a, b) => [c[0] + rx * a * w / 2 + tx * b * h / 2, c[1] + ry * a * w / 2 + ty * b * h / 2, c[2] + rz * a * w / 2 + tz * b * h / 2];
     const [u0, v0, u1, v1] = rect;
     B.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), [u0, v0], [u1, v0], [u1, v1], [u0, v1], col, col, col, col);

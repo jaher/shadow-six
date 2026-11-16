@@ -38,8 +38,8 @@ export const M12_DRESSING = [
 
 /** Paving for the two back yards (visual only, grid: false: the nav keeps its codes); edges run under the wall bases. */
 export const M12_PAVEMENTS = [
-  { id: 'pave_yard', surface: 'setts', points: [[-6, 19.6], [10.4, 19.6], [10.4, 15.6], [20.4, 15.6], [20.4, 26.4], [10.4, 26.4], [10.4, 37.4], [-6, 37.4]],
-    wear: 0.75, weeds: 0.45, cracks: 0.35, patches: 0, puddles: 0, grid: false },
+  { id: 'pave_yard', surface: 'setts', points: [[-6, 19.6], [10.4, 19.6], [10.4, 15.6], [20.4, 15.6], [20.4, 26.4], [10.4, 26.4], [10.4, 37.0], [-6, 37.0]],
+    wear: 0.75, weeds: 0.45, cracks: 0.35, patches: 0, puddles: 0, grid: false }, // z-fight sweep: N edge at 37.0 abuts pave_court's (0,37)-(20,37) edge — the old 37.4 edge overlapped the court by 4.2 m^2 of coplanar setts
   // the NE corner N of house_e1 / E of the terrace (its palms' yard) and the slot between the souk and house_e1
   { id: 'pave_ne', surface: 'setts', points: [[61.6, -8], [84, -8], [84, 22.4], [61.6, 22.4]], wear: 0.75, weeds: 0.45, cracks: 0.35, patches: 0, puddles: 0, grid: false },
   { id: 'pave_alley_e', surface: 'setts', points: [[55.1, 20.6], [61.6, 20.6], [61.6, 22.4], [65.4, 22.4], [65.4, 38.6]], wear: 0.8, weeds: 0.5, cracks: 0.35, patches: 0, puddles: 0, grid: false },

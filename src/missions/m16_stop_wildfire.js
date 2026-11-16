@@ -205,6 +205,9 @@ const PAVEMENTS = [
     wear: 0.6, weeds: 0.4, cracks: 0.3, puddles: 0.15, edge: 'ragged', grid: false },
   { id: 'pave_monument', surface: 'belgian', points: [[19, 0], [26, 0], [26.5, 4.5], [24.5, 6.5], [20.5, 6.5], [18.5, 4.5]],
     wear: 0.5, weeds: 0.45, cracks: 0.3, puddles: 0.1, edge: 'ragged', grid: false },
+  // z-fight sweep: the bridgehead (T8) and NE (T9) roads meet at (119,130) in a 67 deg bend — their 6.5 m
+  // ribbons overlap by 7.0 m^2 at the same height. Junction patch 5 mm above the ribbons, like m20's junc_a2/a4.
+  { id: 'junc_bridgehead_ne', surface: 'belgian', points: [[116.799, 127.433], [118.583, 125.948], [120.263, 126.752], [120.367, 126.813], [120.706, 127.037], [120.774, 127.088], [120.754, 127.135], [120.546, 127.632], [120.508, 127.714], [119.585, 129.109], [119, 130]], raise: 0.005, edge: 'hard', grid: false },
 ];
 const FURNITURE = [
   // platform lamps at both ends of the plank platform, a lamp on the station forecourt

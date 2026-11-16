@@ -816,11 +816,21 @@ export function buildStairTower(o) {
   // is omitted (its panel would block the shaft mouth; the shaft opening is the entrance) and any slit window
   // whose u falls inside the shaft is skipped. Without o.shaft the tower is exactly as before.)
   const sh = o.shaft;
+  // (shaft pier faces: the trim courses must stand 1 cm proud of the ashlar at the shaft,
+  // exactly as they do on the outer faces (plinth +0.12, dressed +0.08) — at s0/s1 exactly
+  // their faces were coplanar with the ashlar pier faces and shimmered inside the stairwell.
+  // The 1 cm ledge narrows the 3 m shaft by 2 cm; the flight is 2.4 m wide, so no clearance
+  // change that matters.)
   const uBoxes = (mat, w0, w1, yA, yB, uv) => {
-    if (!sh) { segBox(G, mat, F, -W2 + w0, W2 + w1, -D2, D2, yA, yB, uv); return; }
+    // (z-fight sweep: the trim courses were proud of the body in U only (w0/w1) but flush
+    // in W — their N/S faces were coplanar with the body's and shimmered. Stand them proud
+    // in W by the same amount: the plinth +0.12, the dressed course +0.08, on all four sides.)
+    const wp = -w0;
+    if (!sh) { segBox(G, mat, F, -W2 + w0, W2 + w1, -D2 - wp, D2 + wp, yA, yB, uv); return; }
     const [s0, s1] = sh;
-    if (s0 > -W2 + w0) segBox(G, mat, F, -W2 + w0, s0, -D2, D2, yA, yB, uv);
-    if (s1 < W2 + w1) segBox(G, mat, F, s1, W2 + w1, -D2, D2, yA, yB, uv);
+    const proud = mat === 'ashlar' ? 0 : 0.01;
+    if (s0 > -W2 + w0) segBox(G, mat, F, -W2 + w0, s0 + proud, -D2 - wp, D2 + wp, yA, yB, uv);
+    if (s1 < W2 + w1) segBox(G, mat, F, s1 - proud, W2 + w1, -D2 - wp, D2 + wp, yA, yB, uv);
   };
   uBoxes('ashlar', 0, 0, y0 - 0.3, H, 1);
   uBoxes('rubble', -0.12, 0.12, y0 - 0.3, y0 + 0.5, 0.92);

@@ -63,7 +63,10 @@ export function buildPavement(net, ctx = {}) {
     const line = sampleCenterline(A?.points ?? r.points, 0.5, A ? A.spline ?? true : r.spline), hw = (A?.width ?? r.width) / 2;
     const gutter = r.kerb?.gutter ? 0.35 : 0;
     const m = mat(r.surface, r);
-    for (const g of ribbonGeometries(line, { t0: -hw, t1: hw, hw, y: Y, gutter, marking: MARK[r.markings] || 0, craters: r.craters, road: 1 })) add(g, m);
+    // r.raise (default 0) lifts the whole ribbon — and its rails — above the surface it runs over: a road
+    // let into a paved area (m13's dock railway, flush in the quay setts) would otherwise be coplanar
+    // with the area over its whole length (177 m^2 of setts-on-setts) and shimmer.
+    for (const g of ribbonGeometries(line, { t0: -hw, t1: hw, hw, y: Y, raise: r.raise ?? 0, gutter, marking: MARK[r.markings] || 0, craters: r.craters, road: 1 })) add(g, m);
     const R = rnd(r.seed);
     for (const side of [1, -1]) {
       const sideOk = (o) => o && (o.side === 'both' || (o.side === 'left') === (side > 0));
@@ -96,7 +99,7 @@ export function buildPavement(net, ctx = {}) {
         details.manholes.push({ x, y: YL(x, z) + 0.004, z, rot: R() * 6.28 });
       }
     }
-    if (r.rails) buildRails(r, line, YL, add, stats);
+    if (r.rails) buildRails(r, line, (x, z) => YL(x, z) + (r.raise ?? 0), add, stats);
     if (r.craters.length) rubble(r.craters, r.seed);
   }
 

@@ -140,8 +140,23 @@ export function ageMaterial() {
 // ---------------------------------------------------------------- the decal buffer
 /** Collects decal quads: centre P, unit vectors `right`, `up` (in the surface), its outward normal; size w × h. */
 class Decals {
-  constructor() { this.pos = []; this.uv = []; this.nrm = []; this.idx = []; }
+  constructor() { this.pos = []; this.uv = []; this.nrm = []; this.idx = []; this.byKind = {}; this.placed = []; }
   quad(kind, P, right, up, w, h, n, { flipU = false } = {}) {
+    // (z-fight sweep: decals of one kind on one wall share one standoff (streaks 30 mm,
+    // washes 35 mm, ...), so two that overlap are coplanar and shimmer. The kind bases are
+    // 5 mm apart but a per-kind stagger spans 7.5 mm, so levels collided across kinds.
+    // Instead: keep the kind's standoff, and SKIP a decal whose rect overlaps one already
+    // placed on the same plane (same normal, standoff within 2 mm). A skipped stain is
+    // invisible among hundreds; an overlapping pair shimmers.)
+    const d = n[0] * P[0] + n[1] * P[1] + n[2] * P[2];
+    for (const q of this.placed) {
+      if (Math.abs(q.d - d) > 0.002) continue;
+      if (Math.abs(q.n[0] * n[0] + q.n[1] * n[1] + q.n[2] * n[2]) < 0.999) continue;
+      const du = (q.P[0] - P[0]) * right[0] + (q.P[1] - P[1]) * right[1] + (q.P[2] - P[2]) * right[2];
+      const dv = (q.P[0] - P[0]) * up[0] + (q.P[1] - P[1]) * up[1] + (q.P[2] - P[2]) * up[2];
+      if (Math.abs(du) < (w + q.w) / 2 && Math.abs(dv) < (h + q.h) / 2) return; // overlaps: skip
+    }
+    this.placed.push({ P, n, d, w, h });
     const [cx, cy] = AGE_CELLS[kind], pad = 2 / CELL;
     let u0 = (cx + pad) / COLS, u1 = (cx + 1 - pad) / COLS;
     const v1 = 1 - (cy + pad) / ROWS, v0 = 1 - (cy + 1 - pad) / ROWS; // (canvas y down; uv.y up: the cell's top is v1)

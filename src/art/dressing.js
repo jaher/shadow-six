@@ -1309,13 +1309,19 @@ function insulatorGlass() {
 export function buildWalkDeck(strips) {
   const root = new THREE.Group(); root.name = 'dressing:walkway';
   const planks = dressingMaterial('planks'), posts = dressingMaterial('logsTarred');
-  for (const s of strips) {
+  for (let si = 0; si < strips.length; si++) {
+    const s = strips[si];
     const L = Math.hypot(s.bx - s.ax, s.bz - s.az);
     if (L < 0.2 || s.width < 0.2) continue;
     const tx = (s.bx - s.ax) / L, tz = (s.bz - s.az) / L, nx = -tz, nz = tx;
     const cx = (s.ax + s.bx) / 2 + nx * s.off, cz = (s.az + s.bz) / 2 + nz * s.off, rot = -Math.atan2(tz, tx);
+    // (z-fight sweep: adjacent strips are full-length boxes, so at a corner joint the two
+    // rectangles overlap by up to w^2/2 on the same plane and shimmer. Alternate strips
+    // +/-3 mm in height — a 6 mm step between neighbours, invisible on a walkway, and no
+    // two neighbours can share a plane. The posts stay put: a 3 mm gap under a raised deck
+    // is invisible from any angle.)
     const deck = mesh(new THREE.BoxGeometry(L, 0.08, s.width), planks);
-    deck.position.set(cx, s.y - 0.04, cz); deck.rotation.y = rot;
+    deck.position.set(cx, s.y - 0.04 + (si % 2 ? 0.003 : -0.003), cz); deck.rotation.y = rot;
     root.add(deck);
     const n = Math.max(1, Math.round(L / 2));
     for (let k = 0; k <= n; k++) {

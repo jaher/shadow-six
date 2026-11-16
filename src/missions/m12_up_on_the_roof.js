@@ -452,7 +452,7 @@ export default {
   pavements: [
     { id: 'pave_court', surface: 'setts', points: [[0, 37], [20, 37], [30.8, 36.5], [30.8, 29.1], [31.4, 29.1], [32.9, 31.9], [46.75, 23.9], [50, 26.5], [58, 50], [52, 52.4], [48, 47.6], [0, 47.05]], wear: 0.6, weeds: 0.25, cracks: 0.3, patches: 0, puddles: 0.05, grid: false,
       quay: { edges: [9, 10], bollards: 0, rings: true } }, // art pass 2: granite coping + mooring rings on the N quay (no bollards: the courtyard beats run along it)
-    { id: 'pave_nq_foot', surface: 'asphalt', points: [[-6, 47.0], [40, 47.0], [48, 47.75], [51.9, 52.3], [50.2, 53.8], [46.6, 50.3], [40, 49.8], [-6, 49.8]], edge: 'hard', wear: 0.2, weeds: 0, cracks: 0, patches: 0, puddles: 0, grid: false },
+    { id: 'pave_nq_foot', surface: 'asphalt', points: [[-6, 47.0], [0, 47.05], [48, 47.6], [52, 52.4], [50.2, 53.8], [46.6, 50.3], [40, 49.8], [-6, 49.8]], edge: 'hard', wear: 0.2, weeds: 0, cracks: 0, patches: 0, puddles: 0, grid: false }, // z-fight sweep: S edge abuts pave_court's S edge exactly — the old (-6,47)/(40,47)/(48,47.75) edge dipped 0.5 m into the court (12.7 m^2 coplanar setts/asphalt); E edge now shares the court's (48,47.6)-(52,52.4) vertex pair
     { id: 'pave_quay', surface: 'setts', points: [[-6, 121.2], [0, 114], [20, 90.6], [20.1, 84.5], [22.2, 80.9], [38.15, 108.7], [52.2, 100.3], [52.2, 91.2], [55.5, 91.2], [55.5, 97], [64, 97], [64, 86], [76, 86], [84, 86], [84, 128], [-6, 128]], wear: 0.7, weeds: 0.3, cracks: 0.35, patches: 0, puddles: 0.05, grid: false },
     ...M12_PAVEMENTS, // art pass 2: the back yards (art/m12-dressing.js)
   ],
