@@ -1601,16 +1601,16 @@ export const STAGES = [
       // at e55 (M1) is seen by him alone, and his body would lie there for the patrol to find. The S halt is
       // unworkable — e13's near band covers the lurk (93,74) from his W end, and every approach to it dies there
       // (the S-halt version is in the git history). The Green Beret knifes him at his N halt (97.5,40) instead,
-      // from the blind spot (102,40): the engine's own canSee says a man there is never seen by e50/e51/e52/e56,
-      // crawling or standing, nor a body lying there — 21 samples over 21 s, all 'none' (probes north53f/g/i).
+      // from the blind spot (95,43): the engine's own canSee says a crawling man there is never seen by
+      // e50/e51/e52/e56, nor a body lying there — 21 samples over 21 s, all 'none' (probes north53c/d/g).
       // The binding watcher is e56, the tank sentry (86,41.5): his head sweeps ±40° on a 10 s period, so a standing
       // man at (100,40) is seen 76% of the time and a body at the fall spot (96.5,40) 67% — the body cannot lie
       // there, and is carried to the lurk itself. The Green Beret crawls back to the yard the way he came.
       const e53 = D.get('e53'), gb = D.c('greenberet');
-      const STAGE_N = [83.5, 46.5], LURK_N = [102, 40], HIDE_N = [102, 40]; // (STAGE_N W of v2a's SW end: the closest the yard planSneak gets, and a crawling man lies there unseen for 120 s. The lurk is 4.5 m E of the halt, outside e53's cone (he faces N at the halt); e52's line to it is cut by the ground, e56's sweep never reaches its bearing. The body falls 0.85 m forward of the halt into seen ground, so it is carried back to the lurk — the same blind spot.)
+      const STAGE_N = [83.5, 46.5], LURK_N = [95, 43], HIDE_N = [95, 43]; // (STAGE_N W of v2a's SW end: the closest the yard planSneak gets, and a crawling man lies there unseen for 120 s. The lurk is 3.9 m NW of the halt, outside e53's cone (he faces N at the halt); a crawling man there is never seen by e50/e51/e52/e56 (probes north53c/d) — the dash from the staging point is 12.4 m, half the (102,40) dash, with the same two binding zones (e52 at (89,44.7), e56 at (92,43.8)). The body falls 0.85 m forward of the halt into seen ground, so it is carried back to the lurk — the same blind spot.)
       const K26 = { p26: 22, p26b: 22, p26c: 22, p26d: 22 };
       // (he crawls to the lurk on his belly: the walk to it is watched by e56 at the tank, and the crawl is
-      // lower — then he stands for the knife, as at e24, and walks the last 4.5 m in)
+      // lower — then he stands for the knife, as at e24, and walks the last 3.9 m in)
       const tCrawl = 0.8 + pathLen(STAGE_N, [LURK_N]) / 0.8;
       const okAt = function* (d, why = null) {
         // (e53 due at his N halt as the Green Beret reaches the lurk behind it: his S->N leg is straight, the halt 4 s)
@@ -1647,7 +1647,7 @@ export const STAGES = [
       // the Green Beret crawls back to the yard the way he came, S past the trailers' W end)
       await carryWhenClear(D, e53, HIDE_N, [], { maxWait: 60, except: [] });
       await D.stance('greenberet', 'crawl');
-      for (const [x, z] of [[95, 43], [90, 44], [84, 52], [78, 60], [73, 73.5], [66, 76], [59.6, 78.8], YARD_WAIT[0]]) await crawl(D, 'greenberet', x, z, { box: 5, hold: 4, crawlPad: 5, keepFrom: K26, label: `GB → (${x},${z})` });
+      for (const [x, z] of [[90, 44], [84, 52], [78, 60], [73, 73.5], [66, 76], [59.6, 78.8], YARD_WAIT[0]]) await crawl(D, 'greenberet', x, z, { box: 5, hold: 4, crawlPad: 5, keepFrom: K26, label: `GB → (${x},${z})` });
       D.checkpoint('L5 the Green Beret knifes e53 at the N end of his beat and hides him E of the halt');
     }],
   ])],
