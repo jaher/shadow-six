@@ -796,8 +796,9 @@ const LURK67 = [66, 14.8], E67_BACK = [59.8, 23.4], SNIPE66 = [57.5, 44];
 const S_FIELD = [[156.6, 45], [156.6, 80], [156, 115], [156, 150], [130, 158], [95, 158], [60, 158], [32, 156], [20.5, 138.5], [16, 131]];
 /** the Sniper's firing point for e7 (the moat's W bank, 5 m W of the old point: from the old [21,127] the line of
  * fire to e7's middle stretch is dead — the live grid's sight line is open only at x 60 (a point) and flickers
- * shut within 0.2 s of the order, so the 0.6 s aim never lands; from [16,127] it is open the whole x 40..53
- * stretch, 13 m of e7's walk, and the point is a 4 m crawl from the E5 bank */
+ * shut within 0.2 s of the order, so the 0.6 s aim never lands; from [16,127] the line to e7's W end (x 40..44,
+ * his 3 s halt at (40,98) included) is continuously open — the sight line grazes the gate's merlons and flickers
+ * further E, so the window stays inside the proven-clear stretch. The point is a 4 m crawl from the E5 bank */
 const SNIPE7 = [16, 127];
 /** where the Sapper and the Driver lie on the moat's W bank by the gate's bridge; where the outside three wait for the tank */
 /** over the bridge and through the gate's arch (along its axis); the pocket behind the gatehouse's E tower */
@@ -1165,14 +1166,14 @@ export const STAGES = [
       D.checkpoint('E5 the Sniper crawls round the south field to the moat\'s west bank');
     }],
     ['E6', async (D) => {
-      // from the moat's W bank the Sniper takes e7 on the SW wall as he walks its W stretch (x 40..53): there the
-      // live grid's line of fire is open the whole way — the old middle stretch (x 60.6..63.6) is a dead zone, open
-      // only at a point, and e7 walks out of it inside the 0.6 s aim. His body falls where the bsA check below says
-      // nobody sees it; the shot is only ordered while he stays in the window a second ahead, so the aim cannot
-      // run him out of the line.
+      // from the moat's W bank the Sniper takes e7 on the SW wall at its W end (x 40..44, his halt at (40,98)
+      // included): there the live grid's line of fire is continuously open — the old middle stretch (x 60.6..63.6)
+      // is a dead zone, open only at a point, and the line grazes the gate's merlons and flickers further E, so e7
+      // walks out of it inside the 0.6 s aim. His body falls where the bsA check below says nobody sees it; the
+      // shot is only ordered while he stays in the window a second ahead, so the aim cannot run him out of the line.
       const e7 = D.get('e7'), sn = D.c('sniper');
       // (he waits out by the SW corner, beyond Patrol 26's eyes, and crawls up to the firing point as e7 nears it)
-      const inWin = (q) => q.x > 40 && q.x < 53;
+      const inWin = (q) => q.x >= 40 && q.x < 44;
       const tWin = () => { for (let t = 0; t < 130; t += 0.5) if (inWin(D.predict(e7, t))) return t; return Infinity; };
       const crawlT = Math.hypot(SNIPE7[0] - sn.x, SNIPE7[1] - sn.z) / 0.8 + 2;
       await untilA(D, async () => { const why = []; const tw = tWin(); return (tw > crawlT && tw < crawlT + 4
