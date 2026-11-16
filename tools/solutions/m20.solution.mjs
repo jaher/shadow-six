@@ -1596,6 +1596,43 @@ export const STAGES = [
       await D.until(() => p57.brain?.state === 'DECOY' && p57.brain.phase === 'stare' && ['p57b', 'p57c'].every((t) => { const e = D.get(t); return !e.path && !e.isMoving; }), 60, 'Patrol 57 stares at the decoy');
       D.checkpoint('L4 the decoy beeps: Patrol 57 walks over to it and stares');
     }],
+    ['L5', async (D) => {
+      // e53's beat comes down the court's E side and from his S halt his sweep takes in the AT gun: the Sniper's shot
+      // at e55 (M1) is seen by him alone, and his body would lie there for the patrol to find. The Green Beret knifes
+      // him at his S halt (97.5,74) from behind (he faces E) and hides him at (88,62), the blind spot W of the trailers
+      // that no cone holds, then crawls back to the yard.
+      const e53 = D.get('e53'), gb = D.c('greenberet');
+      const AT53 = [87, 74], LURK53 = [93, 74], HIDE53 = [88, 62];
+      const K26 = { p26: 22, p26b: 22, p26c: 22, p26d: 22 };
+      // (he crawls to the lurk on his belly: the walk to it is watched by e13 at the wall's E end, and the crawl is
+      // lower — then he stands for the knife, as at e24, and walks the last 4.5 m in)
+      const tCrawl = 0.8 + pathLen(AT53, [LURK53]) / 0.8;
+      const okAt = function* (d, why = null) {
+        // (e53 due at his S halt as the Green Beret reaches the lurk behind it: his N->S leg is straight, the halt 4 s)
+        if (e53.alive) { const q = D.predict(e53, d + tCrawl); if (Math.hypot(q.x - 97.5, q.z - 74) > 1.5) { why?.push('e53 not at his S halt'); return false; } }
+        // (Patrol 26 far from the lurk and the hide while the Green Beret is out there)
+        return (farFrom(D, P26, [LURK53, HIDE53, AT53], d + tCrawl + 90, 24, Math.max(0, d)) || (why?.push('Patrol 26 near'), false))
+          && (yield* quietRouteG(D, [LURK53], { mode: 'crawl', from: AT53, speed: 0.8, delay: d + 0.5, slack: 0.6, hold: 1, margin: S_MARGIN, except: [e53], why }))
+          && (yield* quietRouteG(D, [], { mode: 'crawl', from: LURK53, delay: d + tCrawl + 0.5, hold: 8, margin: S_MARGIN, except: [e53], why }));
+      };
+      await atMoment(D, 'greenberet', AT53, okAt, YARD_WAIT[0], { box: 5, hold: 14, grace: 12, crawlPad: 5, exact: 1.5, keepFrom: K26, label: 'GB → behind e53\'s S halt' });
+      await crawl(D, 'greenberet', ...LURK53, { box: 5, hold: 1, crawlPad: 5, label: 'GB → behind e53\'s halt' });
+      for (let k = 0; ; k++) {
+        await D.until(() => e53.brain?.atWait && Math.hypot(e53.x - 97.5, e53.z - 74) < 1.5, 45, 'e53 halts at the S end of his beat');
+        await D.stance('greenberet', 'stand');
+        try { await knife(D, e53, { maxSec: 120, quiet: 15, after: 'crawl', label: 'at his S halt', reach: 6.2, ahead: 1.6, margin: S_MARGIN }); break; } catch (err) { if (!/timeout/.test(err.message) || k >= 1) throw err; }
+        D.log(`  e53: not this halt (t=${D.t.toFixed(1)}); the next`);
+        await D.stance('greenberet', 'crawl');
+        await D.path('greenberet', [LURK53], { tol: 0.4, max: 30 });
+        await D.until(() => !e53.brain?.atWait, 10, 'e53 walks on');
+      }
+      // (his body to the blind spot W of the trailers in one carry — the route is clear while the knife's long quiet
+      // spell holds, and (88,62) itself no cone holds)
+      await carryWhenClear(D, e53, HIDE53, [[93, 68]], { maxWait: 60, except: [] });
+      await D.stance('greenberet', 'crawl');
+      for (const [x, z] of [[88, 74], [80, 78.5], [73, 73.5], [66, 76], [59.6, 78.8], YARD_WAIT[0]]) await crawl(D, 'greenberet', x, z, { box: 5, hold: 4, crawlPad: 5, keepFrom: K26, label: `GB → (${x},${z})` });
+      D.checkpoint('L5 the Green Beret knifes e53 at the S end of his beat and hides him W of the trailers');
+    }],
   ])],
   ['M', 'The tank', stage([
     ['M1', async (D) => {
