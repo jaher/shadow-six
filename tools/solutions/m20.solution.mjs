@@ -1602,21 +1602,21 @@ export const STAGES = [
       // him at his S halt (97.5,74) from behind (he faces E) and hides him at (88,62), the blind spot W of the trailers
       // that no cone holds, then crawls back to the yard.
       const e53 = D.get('e53'), gb = D.c('greenberet');
-      const AT53 = [87, 72], LURK53 = [93, 74], HIDE53 = [88, 62]; // (AT53 moved 2026-11-16, (87,74)→(87,72): the old staging point never plans — its cell (88.5,74.5) is never unseen for even 3 s starting at a moment time, at any hold/margin/crawlPad; (87,72) plans at hold 3, the only point of 13 tried that does; tCrawl below recomputes from it)
+      const LURK53 = [93, 74], HIDE53 = [88, 62];
       const K26 = { p26: 22, p26b: 22, p26c: 22, p26d: 22 };
       // (he crawls to the lurk on his belly: the walk to it is watched by e13 at the wall's E end, and the crawl is
-      // lower — then he stands for the knife, as at e24, and walks the last 4.5 m in)
-      const tCrawl = 0.8 + pathLen(AT53, [LURK53]) / 0.8;
+      // lower — then he stands for the knife, as at e24, and walks the last 4.5 m in. The lurk itself is the moment's
+      // goal, not a staging point 6 m short of it: the old two-step (stage at (87,72), then a plain untimed crawl to
+      // the lurk) arrived at the lurk ~50 s before e53's halt — the untimed crawl's wait and wander broke the
+      // timing — and e13 saw him lying there and shot him. So the atMoment times the lurk arrival itself.)
       const okAt = function* (d, why = null) {
         // (e53 due at his S halt as the Green Beret reaches the lurk behind it: his N->S leg is straight, the halt 4 s)
-        if (e53.alive) { const q = D.predict(e53, d + tCrawl); if (Math.hypot(q.x - 97.5, q.z - 74) > 1.5) { why?.push('e53 not at his S halt'); return false; } }
+        if (e53.alive) { const q = D.predict(e53, d); if (Math.hypot(q.x - 97.5, q.z - 74) > 1.5) { why?.push('e53 not at his S halt'); return false; } }
         // (Patrol 26 far from the lurk and the hide while the Green Beret is out there)
-        return (farFrom(D, P26, [LURK53, HIDE53, AT53], d + tCrawl + 90, 24, Math.max(0, d)) || (why?.push('Patrol 26 near'), false))
-          && (yield* quietRouteG(D, [LURK53], { mode: 'crawl', from: AT53, speed: 0.8, delay: d + 0.5, slack: 0.6, hold: 1, margin: S_MARGIN, except: [e53], why }))
-          && (yield* quietRouteG(D, [], { mode: 'crawl', from: LURK53, delay: d + tCrawl + 0.5, hold: 8, margin: S_MARGIN, except: [e53], why }));
+        return (farFrom(D, P26, [LURK53, HIDE53], d + 90, 24, Math.max(0, d)) || (why?.push('Patrol 26 near'), false))
+          && (yield* quietRouteG(D, [], { mode: 'crawl', from: LURK53, delay: d + 0.5, hold: 8, margin: S_MARGIN, except: [e53], why }));
       };
-      await atMoment(D, 'greenberet', AT53, okAt, YARD_WAIT[0], { box: 5, hold: 3, grace: 12, margin: [2, 0.2], crawlPad: 3.5, exact: 1.5, keepFrom: K26, label: 'GB → behind e53\'s S halt' }); // (hold 3 + step-margin [2,0.2] + pad 3.5: the exact settings the (87,72) probe plans under — hold 6/8/14 all fail, and the old (87,74) fails at every hold; the stay at the staging point is brief, the LURK53 crawl plans its own window)
-      await crawl(D, 'greenberet', ...LURK53, { box: 5, hold: 1, crawlPad: 5, label: 'GB → behind e53\'s halt' });
+      await atMoment(D, 'greenberet', LURK53, okAt, YARD_WAIT[0], { box: 8, hold: 3, grace: 12, margin: [2, 0.2], crawlPad: 3.5, exact: 1.5, keepFrom: K26, label: 'GB → behind e53\'s S halt' }); // (hold 3 + step-margin [2,0.2] + pad 3.5: the settings the (87,72) staging probe plans under; box 8 gives the long yard→lurk crawl room to route round Patrol 57's park and e13's beat)
       for (let k = 0; ; k++) {
         await D.until(() => e53.brain?.atWait && Math.hypot(e53.x - 97.5, e53.z - 74) < 1.5, 45, 'e53 halts at the S end of his beat');
         await D.stance('greenberet', 'stand');
