@@ -1351,6 +1351,10 @@ export const STAGES = [
         await D.until(() => e24.brain?.atWait && e24.x > 64, 45, 'e24 halts at the E end of his beat');
         try { await knife(D, e24, { maxSec: 3, quiet: 6, after: 'crawl', label: 'at his E halt', reach: 6.2, ahead: 1.6, margin: S_MARGIN }); break; } catch (err) { if (!/timeout/.test(err.message) || k >= 1) throw err; }
         D.log(`  e24: not this halt (t=${D.t.toFixed(1)}); the next`);
+        // (the knife leaves him on his feet at the approach point, in the open on e24's beat — down and back to the
+        // hut's corner before the next halt, or e24 spots him standing there on his next pass)
+        await D.stance('greenberet', 'crawl');
+        await D.path('greenberet', [LURK24], { tol: 0.4, max: 30 });
         await D.until(() => !e24.brain?.atWait, 10, 'e24 walks on');
       }
       // (e22 is gone: the body round the hut's N corner the game's own way, the short one)
