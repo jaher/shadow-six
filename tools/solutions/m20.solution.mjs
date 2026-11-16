@@ -780,7 +780,8 @@ function* straightRunG(tank, p, x, z, v0 = 0) {
   }
   return null;
 }
-const YARD_WAIT = [[58.6, 69.2], [58.2, 66.8], [59.5, 65.6], [59.5, 63.6]], DECOY_FC = [86, 79], AT_BOMB = [71.2, 50.8], NWC = [[59.5, 35.2], [58.2, 36.8], [60.8, 37.6], [57.6, 34.6]]; // (YARD_WAIT[2] moved 2026-11-15, 60.2→59.5: the re-routed S_gw flight's footprint (x 60.5..62.5, z 62.5..66.5) covers the old spot's sneak cell — a man could stand there, but no sneak crawl could start from it, and the Driver's boarding died at M3)
+const YARD_WAIT = [[58.6, 69.2], [58.2, 66.8], [59.5, 65.6], [59.5, 63.6]], DECOY_FC = [70, 77.5], AT_BOMB = [71.2, 50.8], NWC = [[59.5, 35.2], [58.2, 36.8], [60.8, 37.6], [57.6, 34.6]]; // (YARD_WAIT[2] moved 2026-11-15, 60.2→59.5: the re-routed S_gw flight's footprint (x 60.5..62.5, z 62.5..66.5) covers the old spot's sneak cell — a man could stand there, but no sneak crawl could start from it, and the Driver's boarding died at M3)
+  // (DECOY_FC moved 2026-11-15, (86,79)->(70,77.5): the old spot sat 12.5 m from e53's S halt and 12.4 m from Patrol 26's beat, both inside the decoy's 13.5 m earshot — the beep never stops, so e53 never came back to his halt and L5 found no moment in 900 s. The new spot is 27.7 m from e53's beat and 15.2 m from Patrol 26's, and the patrol parks facing W, its back to the flak court)
 /** behind e33 and e34 on T_nw's S edge (they face S) */
 const E33_BACK = [45.6, 68.9], E34_BACK = [51.6, 68.9];
 /** S_nw1 (T_nw <-> T_wb) and S_gw (T_wb <-> the W quarter) — re-seated 2026-11-15: S_nw1 due E/W along z=50, S_gw due N in the gatehouse forecourt pocket */
@@ -1559,12 +1560,11 @@ export const STAGES = [
     }],
     ['L3', async (D) => {
       // Patrol 57 walks the N court's W strip, through the gatehouse's tunnel and along the flak court: it would find
-      // the AT gunner's body. The Green Beret takes his decoy to the flak court, a few steps off the patrol's way, and back
+      // the AT gunner's body. The Green Beret takes his decoy to the flak court's W end, a few steps off the patrol's
+      // way, and back — far enough W that neither e53 (27.7 m) nor Patrol 26 (15.2 m) hears it, so e53 keeps his beat
       const gb = D.c('greenberet');
       // (he sets it down lying flat, as he crawled there — the plant never lifts him off his belly — and he gets there
-      // only when he can lie there long enough to set it and crawl off: e53's beat comes down the court's E side round
-      // the trailers, and from his S halt his sweep takes in the spot. In the game he once lay there waiting, and e53
-      // walked down onto him)
+      // only when he can lie there long enough to set it and crawl off)
       const memo = new Map();
       let memoT = -1;
       const dropOk = (gx, gz, t) => {
@@ -1577,17 +1577,17 @@ export const STAGES = [
       // its last man made him out at the very edge of his near band — the planner forecasts a file man by his leader's
       // step, off it round a corner: his plans keep 22 m off each of the four, there and back)
       const K26 = { p26: 22, p26b: 22, p26c: 22, p26d: 22 };
-      for (const [x, z] of [[59.6, 78.8], [66, 76], [73, 73.5], [80, 78.5]]) await crawl(D, 'greenberet', x, z, { box: 5, hold: 4, crawlPad: 5, keepFrom: K26, label: `GB → (${x},${z})` });
+      for (const [x, z] of [[59.6, 78.8], [66, 76]]) await crawl(D, 'greenberet', x, z, { box: 5, hold: 4, crawlPad: 5, keepFrom: K26, label: `GB → (${x},${z})` });
       await crawl(D, 'greenberet', ...DECOY_FC, { box: 5, hold: 4, crawlPad: 5, goalOk: dropOk, keepFrom: K26, label: 'GB → the decoy\'s spot' });
       await untilA(D, async () => { const why = []; return await qrA(D, [], { mode: 'crawl', from: [gb.x, gb.z], delay: 0, hold: 2.2, why, margin: [4, 0.4] }) || dbg(D, why, 'the decoy'); }, 10, 'nobody to see the decoy set down');
       D.ability('greenberet', 'decoyDrop');
       await D.idle('greenberet', 3);
       await D.stance('greenberet', 'crawl');
-      for (const [x, z] of [[80, 78.5], [73, 73.5], [66, 76], [59.6, 78.8], YARD_WAIT[0]]) await crawl(D, 'greenberet', x, z, { box: 5, hold: 4, crawlPad: 5, keepFrom: K26, label: `GB → (${x},${z})` });
+      for (const [x, z] of [[66, 76], [59.6, 78.8], YARD_WAIT[0]]) await crawl(D, 'greenberet', x, z, { box: 5, hold: 4, crawlPad: 5, keepFrom: K26, label: `GB → (${x},${z})` });
       D.checkpoint('L3 the Green Beret leaves his decoy in the flak court, off Patrol 57\'s way, and crawls back to the yard');
     }],
     ['L4', async (D) => {
-      // the decoy beeps as the patrol walks by: the three go over and stare at it, their backs to the gatehouse
+      // the decoy beeps as the patrol walks by: the three go over and stare at it, their backs to the flak court
       const p57 = D.get('p57');
       const dc = D.world.interactables.find((i) => i.interactKind === 'decoy' && !i.removed);
       await D.until(() => !p57.brain?.atWait && Math.hypot(p57.x - dc.x, p57.z - dc.z) < 12 && p57.x > 77, 300, 'Patrol 57 in earshot of the decoy');
