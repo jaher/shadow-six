@@ -1336,7 +1336,7 @@ export const STAGES = [
         // (e24 halted at the W end of his beat, looking N, as he sets off: from (55, 101) the way lies off his right shoulder)
         if (e24.alive) { const q = D.predict(e24, d); if (Math.hypot(q.x - 55, q.z - 101) > 1.5) { why?.push('e24 not at his W halt'); return false; } }
         // (and far from the hut's corner and e24's halt until the knife: its round passes them on the way from the gate)
-        return (p26Far(D, d - 3, d + 4) && farFrom(D, P26, [LURK24, [66, 96]], d + tWalk + 32, 24, Math.max(0, d)) || (why?.push('Patrol 26 near'), false)) && (backTurned(D, 'e19', d, d + tWalk, 112) || (why?.push('e19 walks W'), false))
+        return (p26Far(D, d - 3, d + 4) && farFrom(D, P26, [LURK24, [66, 96]], d + tWalk + 60, 24, Math.max(0, d)) || (why?.push('Patrol 26 near'), false)) && (backTurned(D, 'e19', d, d + tWalk, 112) || (why?.push('e19 walks W'), false))
           && (yield* quietRouteG(D, toLurk, { mode: 'walk', from: AT, speed: CONFIG.units.walk, delay: d + 0.8, slack: 0.6, hold: 1, margin: S_MARGIN, except: [D.get('e19')], why }))
           // (lying at the hut's corner: e24 walking E along his beat passes it on his right, never looking round at it)
           && (yield* quietRouteG(D, [], { mode: 'crawl', from: LURK24, delay: d + tWalk + 0.5, hold: 18, margin: S_MARGIN, except: [e24], why }));
@@ -1349,6 +1349,10 @@ export const STAGES = [
       // looks, e24 walking his beat passes it on his right)
       for (let k = 0; ; k++) {
         await D.until(() => e24.brain?.atWait && e24.x > 64, 45, 'e24 halts at the E end of his beat');
+        // (on his feet for the knife: from a crawl the ability crawls him in (0.8 m/s) and e24's halt — some 3 s —
+        // is over before he closes the 5 m from the corner, so the strike never lands; walking, he reaches the halt
+        // as e24 leaves it, still inside the blade's reach)
+        await D.stance('greenberet', 'stand');
         try { await knife(D, e24, { maxSec: 3, quiet: 6, after: 'crawl', label: 'at his E halt', reach: 6.2, ahead: 1.6, margin: S_MARGIN }); break; } catch (err) { if (!/timeout/.test(err.message) || k >= 1) throw err; }
         D.log(`  e24: not this halt (t=${D.t.toFixed(1)}); the next`);
         // (the knife leaves him on his feet at the approach point, in the open on e24's beat — down and back to the
