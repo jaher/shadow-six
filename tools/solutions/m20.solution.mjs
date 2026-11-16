@@ -1628,7 +1628,11 @@ export const STAGES = [
       await D.path('greenberet', [LURK53], { tol: 0.4, max: 30 });
       for (let k = 0; ; k++) {
         await D.until(() => e53.brain?.atWait && Math.hypot(e53.x - 97.5, e53.z - 74) < 1.5, 45, 'e53 halts at the S end of his beat');
-        await D.stance('greenberet', 'stand');
+        // (no stance up here: knife() stands him itself, once its own checks say the walk-up is unseen. Standing
+        // at the lurk first is what blew the last run — e13, 30 m off, sees a standing man at far range where a
+        // crawler at the same spot is invisible, and the whole court woke. Crawling at the lurk he is safe from
+        // e13 at far range, from e53 facing E, and from Patrol 57 staring W at the decoy, so knife() can wait
+        // there for its window.)
         try { await knife(D, e53, { maxSec: 120, quiet: 15, after: 'crawl', label: 'at his S halt', reach: 6.2, ahead: 1.6, margin: S_MARGIN }); break; } catch (err) { if (!/timeout/.test(err.message) || k >= 1) throw err; }
         D.log(`  e53: not this halt (t=${D.t.toFixed(1)}); the next`);
         await D.stance('greenberet', 'crawl');
