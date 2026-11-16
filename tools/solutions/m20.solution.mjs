@@ -794,8 +794,11 @@ const LURK67 = [66, 14.8], E67_BACK = [59.8, 23.4], SNIPE66 = [57.5, 44];
  * draws at (11-18, 137-144) in the meadow's SW corner: the headless grid has none of the library meshes)
  */
 const S_FIELD = [[156.6, 45], [156.6, 80], [156, 115], [156, 150], [130, 158], [95, 158], [60, 158], [32, 156], [20.5, 138.5], [16, 131]];
-/** the Sniper's firing point for e7 (W of the gate's front pair, beyond the bastion's eyes) */
-const SNIPE7 = [21, 127];
+/** the Sniper's firing point for e7 (the moat's W bank, 5 m W of the old point: from the old [21,127] the line of
+ * fire to e7's middle stretch is dead — the live grid's sight line is open only at x 60 (a point) and flickers
+ * shut within 0.2 s of the order, so the 0.6 s aim never lands; from [16,127] it is open the whole x 40..53
+ * stretch, 13 m of e7's walk, and the point is a 4 m crawl from the E5 bank */
+const SNIPE7 = [16, 127];
 /** where the Sapper and the Driver lie on the moat's W bank by the gate's bridge; where the outside three wait for the tank */
 /** over the bridge and through the gate's arch (along its axis); the pocket behind the gatehouse's E tower */
 const INTO = [[40, 120.5], [47, 123.6], [52.6, 126.1], [54.4, 123.7], [55.7, 118.8], [56.6, 116], [57.3, 113.2], [58, 110.4], [62.6, 110.7], [64.5, 112], [65.6, 115.6], [72, 115.6]], POCKET = [[75.6, 115.4], [77.6, 116.2], [79.6, 116.6]];
@@ -1162,11 +1165,14 @@ export const STAGES = [
       D.checkpoint('E5 the Sniper crawls round the south field to the moat\'s west bank');
     }],
     ['E6', async (D) => {
-      // from the meadow W of the gate's front pair (out of their sweep and beyond the bastion's eyes) the Sniper takes
-      // e7 on the SW wall as he walks its middle stretch: there his body lies out of sight of the bastion and the S wall
+      // from the moat's W bank the Sniper takes e7 on the SW wall as he walks its W stretch (x 40..53): there the
+      // live grid's line of fire is open the whole way — the old middle stretch (x 60.6..63.6) is a dead zone, open
+      // only at a point, and e7 walks out of it inside the 0.6 s aim. His body falls where the bsA check below says
+      // nobody sees it; the shot is only ordered while he stays in the window a second ahead, so the aim cannot
+      // run him out of the line.
       const e7 = D.get('e7'), sn = D.c('sniper');
       // (he waits out by the SW corner, beyond Patrol 26's eyes, and crawls up to the firing point as e7 nears it)
-      const inWin = (q) => q.x > 60.6 && q.x < 63.6;
+      const inWin = (q) => q.x > 40 && q.x < 53;
       const tWin = () => { for (let t = 0; t < 130; t += 0.5) if (inWin(D.predict(e7, t))) return t; return Infinity; };
       const crawlT = Math.hypot(SNIPE7[0] - sn.x, SNIPE7[1] - sn.z) / 0.8 + 2;
       await untilA(D, async () => { const why = []; const tw = tWin(); return (tw > crawlT && tw < crawlT + 4
@@ -1175,12 +1181,16 @@ export const STAGES = [
       await untilA(D, async () => {
         const why = [];
         if (!inWin(e7)) return dbg(D, [`e7 at x ${e7.x.toFixed(1)}`], 'e7');
+        // (the rifle needs 0.6 s to aim: only fire while e7 is still in the window a second from now, so the aim
+        // cannot walk him out of the line of fire)
+        const q1 = D.predict(e7, 1);
+        if (!q1 || !inWin(q1)) return dbg(D, [`e7 leaves the window in 1s (x ${q1 ? q1.x.toFixed(1) : '?'})`], 'e7');
         const cu = ABILITIES.sniper.canUse(sn, e7, D.world);
         if (cu !== true) return dbg(D, [`rifle: ${cu}`], 'e7');
         if (!await qrA(D, [], { mode: 'walk', from: [sn.x, sn.z], delay: 0, hold: 2.2, why, margin: [6, 0.5], except: [e7] })) return dbg(D, why, 'e7');
         const f = await bsA(D, e7.x + Math.cos(e7.heading) * 1.2, e7.z + Math.sin(e7.heading) * 1.2, 300, { except: [e7] });
         return !f.length || dbg(D, [`body seen by ${f.join(',')}`], 'e7');
-      }, 30, 'e7 on the middle of the SW wall, nobody to see the shot');
+      }, 30, 'e7 on the west stretch of the SW wall, nobody to see the shot');
       D.ability('sniper', 'sniper', e7);
       await D.until(() => !e7.alive, 6, 'e7 shot');
       await D.idle('sniper', 5);
