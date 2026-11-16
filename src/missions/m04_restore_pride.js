@@ -141,8 +141,10 @@ const HQ = [
   // the jetty: shed at the stair head, timber stair down the cliff, pier deck, low landing stage, MG nest
   { id: 'shed_pier', type: 'hut', variant: 'timber_shed', x: 56.0, z: 51.5, rot: 0, w: 3.5, d: 3.5, h: 3.5, enterable: true, destructible: true, hp: 60 },
   // (its head landing is let into the rock of cliff_hq's tongue: a join, not a clip)
-  { id: 'stair_pier1', type: 'pier', variant: 'timber_stair', x: 44.75, z: 60.15, rot: deg(135.8), w: 11.5, d: 2.4, clipAllow: ['cliff_hq'] },
-  { id: 'stair_pier2', type: 'pier', variant: 'timber_stair', x: 38.25, z: 64.9, rot: deg(158.2), w: 6.5, d: 2.4 },
+  // (z-fight sweep: trimmed 1.14 m off its pier end so it abuts pier_main's edge instead of lying 0.91 m^2 over its deck)
+  { id: 'stair_pier1', type: 'pier', variant: 'timber_stair', x: 45.16, z: 59.75, rot: deg(135.8), w: 10.36, d: 2.4, clipAllow: ['cliff_hq'] },
+  // (z-fight sweep: stair_pier2 removed — the 6.5 m landing lay 81 % (12.67 m^2) on pier_main's deck at the same
+  // height in the same material, an invisible duplicate whose footprint pier_main already covers)
   { id: 'pier_main', type: 'pier', variant: 'pier_timber', x: 36.5, z: 67.5, rot: 0, w: 11, d: 7 },
   // (art pass 2: the jetty model's shore abutment — granite landing and fieldstone pier, x 41–42.6 — left off the floating
   // stage: it stood out in the fjord under the moored boat's stern)

@@ -158,8 +158,9 @@ const WATERSIDE = [
   // the walk deck is drawn, its head cut back to the deck's width; ART.pierRoot re-decks the root)
   span('pier', [0, 126], [35, 158.5], 8, { variant: 'uboat_pen_open', hideParts: [{ box: [-28, 2.05, -21.5, 6.5], pad: 0 }, { box: [-28, -6.5, -21.5, -2.05], pad: 0 }] }),
   span('float', [36, 162.5], [39, 165.5], 3, { variant: 'timber_float' }),
-  span('gw_1', [19.2, 131.1], [14.8, 135.9], 1.5, { variant: 'steel_gangway' }),
-  span('gw_2', [24.2, 136.1], [19.8, 140.9], 1.5, { variant: 'steel_gangway' }),
+  // (z-fight sweep: gangway ends trimmed to abut the pier's edge instead of lying 1.8/2.2 m^2 over its deck)
+  span('gw_1', [19.2, 131.1], [15.64, 134.99], 1.5, { variant: 'steel_gangway' }),
+  span('gw_2', [24.2, 136.1], [20.81, 139.79], 1.5, { variant: 'steel_gangway' }),
   uboat('uboat_1'), uboat('uboat_2'),
   tower('uboat_1_tower', UBOATS.uboat_1, 'uboat_1'), tower('uboat_2_tower', UBOATS.uboat_2, 'uboat_2'),
   // (rails clear: they end 3.6 m out from the quay edge, under the water, short of uboat_1's bow — they ran on under it)
@@ -169,7 +170,8 @@ const WATERSIDE = [
   { id: 'gun23_pit', type: 'sandbags', variant: 'gun_pit_open', x: 47, z: 139, rot: deg(110), ring: { r: 3, arc: 300 }, h: 0.8, block: 1 },
   span('jetty_w', [115, 121], [124, 131], 2.5, { variant: 'marina_jetties' }),
   span('jetty_e1', [138, 117], [138, 126], 3, { variant: 'marina_jetties' }),
-  span('jetty_e2', [138, 126], [132, 135], 3, { variant: 'marina_jetties' }),
+  // (z-fight sweep: jetty_e2's deck sits 5 mm below jetty_e1's where the two cross, 0.68 m^2 — a trim would gap the T-junction)
+  span('jetty_e2', [138, 126], [132, 135], 3, { variant: 'marina_jetties', deckDrop: -0.005 }),
   { id: 'buoy', type: 'sign', variant: 'buoy_red', x: 140, z: 180, r: 0.6, h: 1.5, block: 0 },
   // 15 moored fishing boats (obstacles on the water, they break sight across the marina)
   ...[[96, 138, 60], [107, 136.5, 55], [116, 131, 65], [117, 138, 50], [131.4, 122, 70], [142, 121, 90], [133, 141, 60], [138, 138, 55],

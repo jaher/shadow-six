@@ -578,7 +578,9 @@ function buildPlaceholderProp(type, params, ctx, def) {
     const water = p.points ? { shape: 'poly', points: pts2(p.points) } : rectFp(x, z, p.w, p.d, rot);
     footprints.push({ ...water, terrain: T.WATER });
   } else if (type === 'bridge' || type === 'pier') {
-    const deck = box(p.w, 0.3, p.d, def.mat, p.h);
+    // (deckDrop: a pier whose deck would otherwise lie coplanar over another pier's — e.g. a jetty crossing
+    // one — sits that much lower; 5 mm is invisible and leaves the joint intact, unlike a trim)
+    const deck = box(p.w, 0.3, p.d, def.mat, (p.h ?? 0.15) + (p.deckDrop ?? 0));
     group.add(deck);
     for (const s of [-1, 1]) {
       const rail = box(p.w, 0.8, 0.08, 'woodDark', p.h + 0.5);
