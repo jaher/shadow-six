@@ -708,10 +708,12 @@ export function createClipApi(game) {
       game.renderer.scene.add(h); markers.push(h);
       return markers.length;
     },
-    /** Render at 2× zoom centred on `p` and return a JPEG data URL of the canvas centre (w × h CSS px; HUD excluded). */
-    snap(p, w = 640, h = 400, quality = 0.72) {
+    /** Render at `zoom` centred on `p` and return a JPEG data URL of the canvas centre (w × h CSS px; HUD excluded). `yaw` overrides the camera azimuth (deg, default 15); `pitch` the elevation below horizontal (deg, 25-60, default 40 — 25 is the most grazing angle the engine allows, where z-fighting shows worst). */
+    snap(p, w = 640, h = 400, quality = 0.72, yaw = 15, pitch = 40, zoom = 2) {
       const api = window.__game;
-      api.setZoom(2); api.centerOn(p.x, p.z); game.render(0, 1);
+      game.cameraController.setYaw(yaw);
+      game.cameraController.setPitch(pitch);
+      api.setZoom(zoom); api.centerOn(p.x, p.z); game.render(0, 1);
       const src = game.renderer.renderer.domElement, k = src.width / src.clientWidth;
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       c.getContext('2d').drawImage(src, (src.width - w * k) / 2, (src.height - h * k) / 2 - 20 * k, w * k, h * k, 0, 0, w, h);

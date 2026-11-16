@@ -161,7 +161,9 @@ function mgNest(G, n) {
   for (let ring = 0; ring < 3; ring++) {
     for (let k = -4; k <= 4; k++) {
       const a = (k / 4) * deg(100), rr = 1.05, [x, z] = F.at(Math.cos(a) * rr, Math.sin(a) * rr);
-      G.box('burlap', x, n.y + 0.13 + ring * 0.24, z, 0.55, 0.24, 0.34, n.face + a + Math.PI / 2 + (R() - 0.5) * 0.2, 0.85 + R() * 0.12);
+      // (B z-fight fix: 0.45 m wide — the 0.55 m bags overlapped their neighbours in plan, so their same-height
+      // tops were coplanar over ~0.1 m strips)
+      G.box('burlap', x, n.y + 0.13 + ring * 0.24, z, 0.45, 0.24, 0.34, n.face + a + Math.PI / 2 + (R() - 0.5) * 0.2, 0.85 + R() * 0.12);
     }
   }
   const [mx, mz] = F.at(0.8, 0);
@@ -219,7 +221,8 @@ function jerrycans(G, d) {
     const [x, z] = F.at(u, -0.12 + row * 0.0), y = row * 0.47;
     G.box(k % 4 === 3 ? 'dunkelgelb' : 'feldgrau', x, y + 0.235, z, 0.165, 0.47, 0.345, d.rot + Math.PI / 2, 0.8);
     G.box('iron', x, y + 0.5, z, 0.09, 0.04, 0.16, d.rot + Math.PI / 2, 0.5);
-    for (const s of [-1, 1]) G.box('feldgrau', x + Math.cos(d.rot) * 0.0, y + 0.235, z, 0.17, 0.05, 0.38, d.rot + Math.PI / 2 + s * 0.94, 0.95);
+    // (D z-fight fix: one brace +5 mm — both X-braces shared the same top plane)
+    for (const s of [-1, 1]) G.box('feldgrau', x + Math.cos(d.rot) * 0.0, y + 0.235 + (s > 0 ? 0.005 : 0), z, 0.17, 0.05, 0.38, d.rot + Math.PI / 2 + s * 0.94, 0.95);
   }
 }
 /** Ammunition boxes (wooden, stencilled rope handles) stacked three high. */
@@ -360,10 +363,12 @@ export function buildSentryBox(o) {
   const G = new Geo(o.seed ?? 'sentrybox'), F = localFrame(o.x, o.z, o.rot ?? 0);
   const a = 0.6, h = 2.25;
   // three walls (back −w, sides ±u), the front (+w) open
-  segBox(G, 'planks', F, -a, a, -a, -a + 0.06, 0.12, h, 0.8);
+  // (E z-fight fix: back wall ends 1 cm inside the side walls — its end faces at u = +/-0.6 were coplanar
+  // with the side walls' outer faces, same as the front posts below)
+  segBox(G, 'planks', F, -a + 0.01, a - 0.01, -a, -a + 0.06, 0.12, h, 0.8);
   for (const s of [-1, 1]) segBox(G, 'planks', F, s > 0 ? a - 0.06 : -a, s > 0 ? a : -a + 0.06, -a, a, 0.12, h, 0.8);
   segBox(G, 'planks', F, -a - 0.05, a + 0.05, -a - 0.05, a + 0.05, 0, 0.12, 0.7);                // the floor step
-  for (const [u0, u1] of [[-a, -a + 0.18], [a - 0.18, a]]) segBox(G, 'planks', F, u0, u1, a - 0.06, a, 0.12, h, 0.8); // front posts
+  for (const [u0, u1] of [[-a + 0.01, -a + 0.18], [a - 0.18, a - 0.01]]) segBox(G, 'planks', F, u0, u1, a - 0.06, a, 0.12, h, 0.8); // front posts (E: end 1 cm inside the side walls)
   // the pyramid roof
   const P = (u, w, y) => { const [x, z] = F.at(u, w); return [x, y, z]; };
   const r = a + 0.18, top = P(0, 0, h + 0.55), c = [P(-r, -r, h), P(r, -r, h), P(r, r, h), P(-r, r, h)];

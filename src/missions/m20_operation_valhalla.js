@@ -166,7 +166,12 @@ const ROAD_ART = {
   seOut: { width: 4.5, spline: false, points: [[125.51, 123.51], [140, 138], [157, 147]] },
   inS: { spline: false, points: [[58.12, 109.84], [58.45, 108.59], ...ROAD_IN_S.slice(1)] },
   inN: { spline: false, points: [[74, 82], [72, 72], [72, 70.21]] },
-  seIn: { spline: false, points: [...ROAD_SE_IN.slice(0, -1), [111.76, 109.76], [112.95, 110.95]] },
+  // (A1 z-fight fix: the SE street's drawn line starts at ROAD_IN_S's ribbon edge, not at its centreline:
+  // the two setts ribbons crossed at exactly y = 0.035 over ~12.8 m^2)
+  seIn: { spline: false, points: [[75.81, 86.71], ...ROAD_SE_IN.slice(1, -1), [111.76, 109.76], [112.95, 110.95]] },
+  // (A3 z-fight fix: the E road's drawn line ends due N on the E road court's S edge, z = 66: its old slanted
+  // end crossed the court's edge, overlapping the court setts over ~0.1 m^2)
+  e: { spline: false, points: [[82.5, 87.6], [95, 85], [104.6, 76.4], [106.8, 68.2], [106.8, 66]] },
 };
 /**
  * The castle church (Burgkirche, castle pass: user 2026-11-10 "If the castle can have a church too") on its own plot:
@@ -194,7 +199,7 @@ const TERRAIN = [
   { type: 'path', terrain: 'road', width: 3.2, points: ROAD_IN_S, surface: 'setts', art: ROAD_ART.inS },
   { type: 'path', terrain: 'road', width: 5, points: ROAD_IN_N, surface: 'setts', art: ROAD_ART.inN },
   { type: 'path', terrain: 'road', width: 4, points: ROAD_SE_IN, surface: 'setts', art: ROAD_ART.seIn },
-  { type: 'path', terrain: 'road', width: 4, points: ROAD_E, surface: 'setts' },
+  { type: 'path', terrain: 'road', width: 4, points: ROAD_E, surface: 'setts', art: ROAD_ART.e },
   // last: water over everything else
   { type: 'path', terrain: 'water', width: 4, points: MOAT },
   ...MOAT_RING.map((m) => ({ type: 'poly', terrain: 'water', points: m.points })),
@@ -208,6 +213,10 @@ const TERRAIN = [
 const PAVEMENTS = [
   { id: 'n_court_setts', surface: 'setts', points: [[70, 33], [102, 33], [102, 62], [70, 62]], wear: 0.6, weeds: 0.25, puddles: 0.35, patches: 0.1, grid: false },
   { id: 'erc_setts', surface: 'setts', points: [[104, 52], [120, 52], [120, 66], [104, 66]], wear: 0.5, weeds: 0.3, puddles: 0.3, grid: false },
+  // (z-fight junction patches: one flat sett quad 5 mm above the ribbons over each crossing — the two ribbons
+  // underneath sit at exactly the same height, so a patch, not a trim, is what separates them here)
+  { id: 'junc_a2_setts', surface: 'setts', points: [[82.207, 89.704], [76.621, 86.78], [82.793, 85.496], [88.379, 88.42]], raise: 0.005, grid: false },
+  { id: 'junc_a4_setts', surface: 'setts', points: [[74.15, 81.98], [72.27, 82.37], [72.25, 82.05]], raise: 0.005, grid: false },
 ];
 /**
  * Lamps, floodlights and signs (block: false: visual only, every route and sight line stays as tuned). Text only on

@@ -98,7 +98,7 @@ export function buildSandbagPoint(o) {
     const u = -L2 + 0.35 + i * 0.62 + (c % 2) * 0.12, w = -W2 + 0.3 + j * 0.36;
     bag(G, F, u, w, c * 0.15, (c % 2) * 0.12 + (R() - 0.5) * 0.12, 0.85 + R() * 0.25);
   }
-  bag(G, F, -0.35, 0.02, 0, 0.3, 0.9);                                   // one dropped beside the stack
+  bag(G, F, -0.1, 0.55, 0, 0.3, 0.9);                                    // one dropped beside the stack (C z-fight fix: clear of it)
   // the sand heap (u 0.2 … L2): a low cone, a smaller one on it
   const [hx, hz] = F.at(L2 - 0.8, -0.1);
   G.cyl('sand', hx, 0, hz, 0.78, 0.42, 0.3, 14, 0.95);                 // a mound: steep flanks, a rounded crown
