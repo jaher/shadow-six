@@ -143,8 +143,9 @@ const HQ = [
   // (its head landing is let into the rock of cliff_hq's tongue: a join, not a clip)
   // (z-fight sweep: trimmed 1.14 m off its pier end so it abuts pier_main's edge instead of lying 0.91 m^2 over its deck)
   { id: 'stair_pier1', type: 'pier', variant: 'timber_stair', x: 45.16, z: 59.75, rot: deg(135.8), w: 10.36, d: 2.4, clipAllow: ['cliff_hq'] },
-  // (z-fight sweep: stair_pier2 removed — the 6.5 m landing lay 81 % (12.67 m^2) on pier_main's deck at the same
-  // height in the same material, an invisible duplicate whose footprint pier_main already covers)
+  // (z-fight sweep: the 6.5 m landing lies 81 % (12.67 m^2) on pier_main's deck — its deck sits 5 mm lower via
+  // deckDrop instead of a trim, because p7's RINT run walks it (41.3,61.4) -> (37.4,63.6); the footprint is unchanged)
+  { id: 'stair_pier2', type: 'pier', variant: 'timber_stair', x: 38.25, z: 64.9, rot: deg(158.2), w: 6.5, d: 2.4, deckDrop: -0.005 },
   { id: 'pier_main', type: 'pier', variant: 'pier_timber', x: 36.5, z: 67.5, rot: 0, w: 11, d: 7 },
   // (art pass 2: the jetty model's shore abutment — granite landing and fieldstone pier, x 41–42.6 — left off the floating
   // stage: it stood out in the fjord under the moored boat's stern)

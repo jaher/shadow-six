@@ -106,6 +106,13 @@ export const PROP_DEFAULTS = {
 
 // ------------------------------------------------------------------ mesh helpers
 
+// deterministic [0, 1) hash of a string (FNV-1a) — per-instance jitter that is stable across runs
+function hash01(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 1000) / 1000;
+}
+
 function box(w, h, d, mat, y = h / 2) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), getMaterial(mat));
   m.position.y = y;
@@ -414,7 +421,12 @@ const ROUND = {
   pine: (p) => {
     const g = new THREE.Group();
     g.add(cyl(p.r * 0.5, p.r, p.h * 0.35, 'bark'));
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(p.crown ?? 2, p.h * 0.75, 10), getMaterial('pineNeedles'));
+    // (z-fight sweep: same-height pines planted close together had coplanar cone bases — the flat underside
+    // disc at p.h*0.225 — so adjacent crowns' undersides fought over up to 0.75 m^2. A ±2 % per-tree height
+    // jitter from a hash of the id spreads the bases over ~20 cm (invisible on a ~10 m crown) and adjacent
+    // cones never share a base plane; the centre stays, so the crown's silhouette is unchanged)
+    const coneH = p.h * 0.75 * (0.98 + 0.04 * hash01(p.id ?? `${p.x},${p.z}`));
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(p.crown ?? 2, coneH, 10), getMaterial('pineNeedles'));
     cone.position.y = p.h * 0.6;
     cone.castShadow = true;
     g.add(cone);
