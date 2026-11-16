@@ -1612,15 +1612,19 @@ export const STAGES = [
         if (e53.alive) { const q = D.predict(e53, d + tCrawl); if (Math.hypot(q.x - 97.5, q.z - 74) > 1.5) { why?.push('e53 not at his S halt'); return false; } }
         // (Patrol 26 far from the lurk and the hide while the Green Beret is out there)
         return (farFrom(D, P26, [LURK53, HIDE53, AT53], d + tCrawl + 90, 24, Math.max(0, d)) || (why?.push('Patrol 26 near'), false))
-          && (yield* quietRouteG(D, [LURK53], { mode: 'crawl', from: AT53, speed: 0.8, delay: d + 0.5, slack: 0.6, hold: 1, margin: S_MARGIN, except: [e53], why }))
-          && (yield* quietRouteG(D, [], { mode: 'crawl', from: LURK53, delay: d + tCrawl + 0.5, hold: 8, margin: S_MARGIN, except: [e53], why }));
+          && (yield* quietRouteG(D, [LURK53], { mode: 'crawl', from: AT53, speed: 0.8, delay: d + 3.5, slack: 0.6, hold: 1, margin: S_MARGIN, except: [e53], why }))
+          && (yield* quietRouteG(D, [], { mode: 'crawl', from: LURK53, delay: d + tCrawl + 3.5, hold: 8, margin: S_MARGIN, except: [e53], why }));
       };
       await atMoment(D, 'greenberet', AT53, okAt, YARD_WAIT[0], { box: 5, hold: 3, grace: 12, margin: [2, 0.2], crawlPad: 3.5, exact: 1.5, keepFrom: K26, label: 'GB → behind e53\'s S halt' }); // (hold 3 + step-margin [2,0.2] + pad 3.5: the settings the (87,72) probe plans under — hold 6/8/14 all fail)
       // (the last 6 m to the lurk is a straight D.path, not a planSneak crawl: the plain crawl re-plans on its own
       // stricter `seen` and waited ~50 s for a gap, arriving a full cycle after e53's halt, and e13 shot the Green
       // Beret as he lay there. okAt's route check above already verified this straight leg is clear at the moment,
-      // so the path goes now and takes 8 s, arriving as e53 halts — the same D.path the knife retry uses below.)
+      // so the path goes now and takes 8 s — the same D.path the knife retry uses below. He waits 3 s at the staging
+      // point first: the D.path is ~1 s quicker than tCrawl's 0.8 s buffer, and e53's sweep grazes the lurk while
+      // he is still walking S to the halt — arriving 2 s into the halt, after he has turned to face E, keeps the
+      // Green Beret out of the sweep. The route/hold checks below are delayed by the same 3 s.)
       await D.stance('greenberet', 'crawl');
+      await D.wait(3);
       await D.path('greenberet', [LURK53], { tol: 0.4, max: 30 });
       for (let k = 0; ; k++) {
         await D.until(() => e53.brain?.atWait && Math.hypot(e53.x - 97.5, e53.z - 74) < 1.5, 45, 'e53 halts at the S end of his beat');
