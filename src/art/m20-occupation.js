@@ -163,7 +163,9 @@ function mgNest(G, n) {
       const a = (k / 4) * deg(100), rr = 1.05, [x, z] = F.at(Math.cos(a) * rr, Math.sin(a) * rr);
       // (B z-fight fix: 0.45 m wide — the 0.55 m bags overlapped their neighbours in plan, so their same-height
       // tops were coplanar over ~0.1 m strips)
-      G.box('burlap', x, n.y + 0.13 + ring * 0.24, z, 0.45, 0.24, 0.34, n.face + a + Math.PI / 2 + (R() - 0.5) * 0.2, 0.85 + R() * 0.12);
+      // (B z-fight fix, cont.: alternate bags +/-3 mm in height — the 0.45 m width alone does not clear
+      // the rotation jitter, which stretches a bag's chordwise footprint past the 0.4546 m chord)
+      G.box('burlap', x, n.y + 0.13 + ring * 0.24 + (k % 2 ? 0.003 : 0), z, 0.45, 0.24, 0.34, n.face + a + Math.PI / 2 + (R() - 0.5) * 0.2, 0.85 + R() * 0.12);
     }
   }
   const [mx, mz] = F.at(0.8, 0);
@@ -365,10 +367,12 @@ export function buildSentryBox(o) {
   // three walls (back −w, sides ±u), the front (+w) open
   // (E z-fight fix: back wall ends 1 cm inside the side walls — its end faces at u = +/-0.6 were coplanar
   // with the side walls' outer faces, same as the front posts below)
-  segBox(G, 'planks', F, -a + 0.01, a - 0.01, -a, -a + 0.06, 0.12, h, 0.8);
-  for (const s of [-1, 1]) segBox(G, 'planks', F, s > 0 ? a - 0.06 : -a, s > 0 ? a : -a + 0.06, -a, a, 0.12, h, 0.8);
+  segBox(G, 'planks', F, -a + 0.01, a - 0.01, -a, -a + 0.06, 0.12, h - 0.003, 0.8); // (E: top 3 mm below the sides — the tops overlapped in the corner squares)
+  // (E: sides end 1 cm inside the back wall / front posts — their w-end faces at w = +/-0.6 were coplanar
+  // with the back wall's outer face and the posts' w = 0.6 faces)
+  for (const s of [-1, 1]) segBox(G, 'planks', F, s > 0 ? a - 0.06 : -a, s > 0 ? a : -a + 0.06, -a + 0.01, a - 0.01, 0.12, h, 0.8);
   segBox(G, 'planks', F, -a - 0.05, a + 0.05, -a - 0.05, a + 0.05, 0, 0.12, 0.7);                // the floor step
-  for (const [u0, u1] of [[-a + 0.01, -a + 0.18], [a - 0.18, a - 0.01]]) segBox(G, 'planks', F, u0, u1, a - 0.06, a, 0.12, h, 0.8); // front posts (E: end 1 cm inside the side walls)
+  for (const [u0, u1] of [[-a + 0.01, -a + 0.18], [a - 0.18, a - 0.01]]) segBox(G, 'planks', F, u0, u1, a - 0.06, a, 0.12, h - 0.003, 0.8); // front posts (E: end 1 cm inside the side walls; top 3 mm below the sides)
   // the pyramid roof
   const P = (u, w, y) => { const [x, z] = F.at(u, w); return [x, y, z]; };
   const r = a + 0.18, top = P(0, 0, h + 0.55), c = [P(-r, -r, h), P(r, -r, h), P(r, r, h), P(-r, r, h)];
