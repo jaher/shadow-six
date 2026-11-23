@@ -265,7 +265,13 @@ export function dTower(G, F, u, r, o = {}) {
   G.cyl('ashlar', cx, top - 0.9, cz, r, r, 0.9, seg, 1, { caps: false, a0, arc });
   for (const s of [-1, 1]) segBox(G, 'ashlar', F, u + s * r - (s > 0 ? 0.6 : 0), u + s * r + (s > 0 ? 0 : 0.6), back, half + 0.02, y0, top - 0.9, 0.97);
   // its floor (closing the top over the parapet line) and the tower's inner face above the walk
-  segBox(G, 'ashlar', F, u - r, u + r, back, back + 0.5, 9.0, top + 1.75, 0.95);
+  // (user 2026-11-23: from behind you could see through the tower — the back was open from the
+  // walk (y 7) up to y 9, a 2 m slot under this box, and the hollow half-round body showed
+  // through (the shaft/gallery cylinders are open half-pipes, and the parapet that would
+  // screen the slot is dropped by dropInside near the tower). The box now runs down to
+  // just under the walk so the back is closed; the 5 cm embed avoids a coplanar face on
+  // the walk top.)
+  segBox(G, 'ashlar', F, u - r, u + r, back, back + 0.5, 6.95, top + 1.75, 0.95);
   G.cyl('dressed', cx, top - 0.12, cz, r + 0.2, r + 0.2, 0.14, seg, 1.02, { a0, arc });
   // (user 2026-11-22: the D towers carry the same string courses as the round towers (0.45/0.72, +0.08 m) —
   // the earlier read that they had none was wrong. Flush, same as the round towers.)
@@ -295,6 +301,15 @@ export function dTower(G, F, u, r, o = {}) {
   tri(P(u - rr, half, yE), P(u - rr, back - 0.3, yE), apex);
   tri(P(u + rr, back - 0.3, yE), P(u + rr, half, yE), apex);
   tri(P(u - rr, back - 0.3, yE), P(u + rr, back - 0.3, yE), apex);
+  // ceiling under the hip (user 2026-11-23: the wedge between the cone's open back and T3
+  // has no floor — from a low eye behind you look up through the 0.3 m strip under the
+  // roof's back edge, and the corner patches past the back box, into the hollow cone.
+  // A slate ceiling closes it: its back edge meets T3's base exactly (no gap), and it
+  // slopes 5 cm down to the front so it never sits coplanar on the back box's top.
+  // Its edges hide inside the back box and under the cone's base rim. It faces down:
+  // quad(A,B,C,D) is down when flip is false, reversed when flip is true.)
+  const cA = P(u - rr, back - 0.3, yE), cB = P(u + rr, back - 0.3, yE), cC = P(u + rr, half, yE - 0.05), cD = P(u - rr, half, yE - 0.05);
+  if (flip) G.quad('slate', cA, cD, cC, cB); else G.quad('slate', cA, cB, cC, cD);
   G.cyl('lead', cx, yE + h - 0.15, cz, 0.15, 0.05, 0.55, 8, 0.8);
   G.cyl('iron', cx, yE + h + 0.3, cz, 0.035, 0.035, 1.3, 6, 0.4);
 }
