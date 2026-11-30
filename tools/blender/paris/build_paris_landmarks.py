@@ -358,7 +358,8 @@ class MeshBuilder:
 
     def rose_window(self, glass_mat, stone_mat, cx, cy, cz, radius, axis='z', normal_dir=1, spokes=12):
         """Gothic rose window with 0..1 UV-mapped stained-glass disc + deep carved stone tracery rings & spokes."""
-        off = 0.08 * normal_dir
+        off = 0.04 * normal_dir
+        spk = 0.14 * normal_dir
         if axis == 'z':
             self.uv_disc(glass_mat, cx, cy, cz + off, radius * 0.94, axis='z', normal_dir=normal_dir, seg=24)
             self.uv_disc(glass_mat, cx, cy, cz - off, radius * 0.94, axis='z', normal_dir=-normal_dir, seg=24)
@@ -381,11 +382,11 @@ class MeshBuilder:
         for k in range(spokes):
             a = 2.0 * math.pi * k / spokes
             if axis == 'z':
-                p0 = (cx + math.cos(a) * radius * 0.12, cy + math.sin(a) * radius * 0.12, cz + off * 0.8)
-                p1 = (cx + math.cos(a) * radius * 0.94, cy + math.sin(a) * radius * 0.94, cz + off * 0.8)
+                p0 = (cx + math.cos(a) * radius * 0.12, cy + math.sin(a) * radius * 0.12, cz + spk)
+                p1 = (cx + math.cos(a) * radius * 0.94, cy + math.sin(a) * radius * 0.94, cz + spk)
             else:
-                p0 = (cx + off * 0.8, cy + math.sin(a) * radius * 0.12, cz + math.cos(a) * radius * 0.12)
-                p1 = (cx + off * 0.8, cy + math.sin(a) * radius * 0.94, cz + math.cos(a) * radius * 0.94)
+                p0 = (cx + spk, cy + math.sin(a) * radius * 0.12, cz + math.cos(a) * radius * 0.12)
+                p1 = (cx + spk, cy + math.sin(a) * radius * 0.94, cz + math.cos(a) * radius * 0.94)
             self.strut(stone_mat, p0, p1, radius * 0.055, 0.28)
 
     def finalize_and_export(self, filepath, name_prefix):
@@ -544,11 +545,12 @@ def build_eiffel_tower():
         y_arc = y_top + 0.95
         for s in (-1, 1):
             B.box("eiffel_iron", 0, y_arc + 0.9, s * (half_outer - 0.7), half_outer * 1.85, 0.28, 0.65)
-            B.box("eiffel_iron", s * (half_outer - 0.7), y_arc + 0.9, 0, 0.65, 0.28, half_outer * 1.85)
+            B.box("eiffel_iron", s * (half_outer - 0.7), y_arc + 0.9, 0, 0.65, 0.28, max(0.5, (half_outer - 0.7) * 2.0 - 0.72))
             for k in range(n_bays + 1):
                 u = -half_outer * 0.88 + (2.0 * half_outer * 0.88) * k / n_bays
-                B.box("eiffel_dark", u, y_arc, s * (half_outer - 0.7), 0.25, 1.7, 0.28)
-                B.box("eiffel_dark", s * (half_outer - 0.7), y_arc, u, 0.28, 1.7, 0.25)
+                B.box("eiffel_dark", u, y_arc - 0.04, s * (half_outer - 0.7), 0.25, 1.56, 0.28)
+                if 0 < k < n_bays:
+                    B.box("eiffel_dark", s * (half_outer - 0.7), y_arc - 0.04, u, 0.28, 1.56, 0.25)
 
     build_platform(13.7 * S, 10.6 * S, 5.2 * S, 1.25)
     build_platform(27.6 * S, 6.2 * S, 2.4 * S, 1.05)
@@ -899,8 +901,8 @@ def build_arc_de_triomphe():
         # Main lower pier masonry flanking the open transverse arch (z ∈ [-1.95, +1.95] open!)
         B.box_minmax("stone_limestone", x0, x1, Y_PLINTH, 7.8, -D, -1.95)
         B.box_minmax("stone_limestone", x0, x1, Y_PLINTH, 7.8,  1.95,  D)
-        # Upper pier masonry above transverse arch
-        B.box_minmax("stone_limestone", x0, x1, 7.8, Y_ENTAB, -D, D)
+        # Upper pier masonry above transverse arch (ends cleanly below spandrel crown -> ZERO coplanar overlap!)
+        B.box_minmax("stone_limestone", x0, x1, 7.8, Y_SPRING + AV + 0.62, -D, D)
 
         # Transverse arch molded voussoir rings on outer (+W / -W) & inner (+AV / -AV) faces + sculpted keystone!
         B.arch_ring("stone_trim", sx * (W + 0.04),  5.85, 0.0, 1.92, 2.52, 0.55, axis='x', seg=14)
@@ -1032,13 +1034,14 @@ def build_arc_de_triomphe():
     for rz in (-4.2, -2.1, 0.0, 2.1, 4.2):
         B.arch_ring("stone_aged", 0.0, Y_SPRING, rz, AV - 0.06, AV + 0.16, 0.34, axis='z', seg=18)
 
-    # Spandrel masonry infill cleanly above the Grand Arch
+    # Spandrel masonry infill cleanly above the Grand Arch (inset 30 mm in Z & capped cleanly below entablature -> ZERO stone_limestone Z-fight!)
     for k in range(20):
         a0, a1 = math.pi * k / 20.0, math.pi * (k + 1) / 20.0
         x0, x1 = math.cos(a0) * (AV + 0.80), math.cos(a1) * (AV + 0.80)
         yb = Y_SPRING + min(math.sin(a0), math.sin(a1)) * (AV + 0.80)
-        B.box_minmax("stone_limestone", min(x0, x1) - 0.06, max(x0, x1) + 0.06, yb, Y_ENTAB, -D, D)
-    B.box_minmax("stone_limestone", -W, W, Y_SPRING + AV + 0.65, Y_ENTAB, -D, D)
+        if yb < Y_SPRING + AV + 0.60:
+            B.box_minmax("stone_limestone", min(x0, x1) - 0.04, max(x0, x1) + 0.04, yb, Y_SPRING + AV + 0.62, -D + 0.03, D - 0.03)
+    B.box_minmax("stone_limestone", -W, W, Y_SPRING + AV + 0.62, Y_ENTAB, -D, D)
 
     # --- 4. CONTINUOUS SCULPTED CLASSICAL FRIEZE + MODILLION DENTIL CORNICE ---
     B.box_minmax("stone_trim",  -W - 0.32, W + 0.32, Y_ENTAB - 0.45, Y_ENTAB, -D - 0.32, D + 0.32)
@@ -1245,8 +1248,8 @@ def build_haussmann(width, depth, name, is_corner_cafe=False, is_kommandantur=Fa
                 B.box_minmax("wood_oak", wx - 1.05, wx + 1.05, 0.0, 3.1, hd - 0.05, hd + 0.16)
                 B.arch_ring("stone_trim", wx, 2.3, hd + 0.14, 0.95, 1.25, 0.28, axis='z', seg=8)
             else:
-                B.box_minmax("wood_oak" if is_corner_cafe else "glass_dark", wx - 0.85, wx + 0.85, 0.3, 2.9, sz * (hd - 0.05), sz * (hd + 0.12))
-                B.box_minmax("stone_trim", wx - 0.04, wx + 0.04, 0.3, 2.9, sz * (hd + 0.06), sz * (hd + 0.16))
+                B.box_minmax("wood_oak" if is_corner_cafe else "glass_dark", wx - 0.85, wx + 0.85, 0.30, 2.90, sz * (hd - 0.05), sz * (hd + 0.12))
+                B.box_minmax("stone_trim", wx - 0.04, wx + 0.04, 0.34, 2.86, sz * (hd + 0.13), sz * (hd + 0.18))
 
     if is_corner_cafe:
         B.box_minmax("cafe_awning", -hw + 0.8, hw - 0.8, 2.85, 3.22, hd + 0.05, hd + 1.75)
@@ -1274,8 +1277,8 @@ def build_haussmann(width, depth, name, is_corner_cafe=False, is_kommandantur=Fa
         for sz in (-1, 1):
             sz_y = sz * (hd - 1.85)
             B.box("roof_lead_trim", skx, y_mid + 0.44, sz_y, 1.75, 0.24, 1.15)
-            B.box("glass_dormer",   skx, y_mid + 0.54, sz_y, 1.42, 0.12, 0.88)
-            B.box("stone_trim",     skx, y_mid + 0.58, sz_y, 0.06, 0.08, 0.88)
+            B.box("glass_dormer",   skx, y_mid + 0.56, sz_y, 1.42, 0.10, 0.88)
+            B.box("stone_trim",     skx, y_mid + 0.63, sz_y, 0.06, 0.05, 0.82)
     # Central raised wrought-iron & glazed skylight lantern along the ridge on the Kommandantur
     if is_kommandantur:
         B.box("roof_lead_trim", 0.0, y_top + 0.34, 0.0, 4.8, 0.54, 1.55)
@@ -1289,12 +1292,12 @@ def build_haussmann(width, depth, name, is_corner_cafe=False, is_kommandantur=Fa
         for sz in (-1, 1):
             d_glass = "glass_warm" if (i + (1 if sz > 0 else 0)) % 3 == 0 else "glass_dormer"
             B.box_minmax("stone_trim", wx - 0.64, wx + 0.64, y_eave + 0.10, y_mid - 0.14, sz * (hd - 1.10), sz * (hd - 0.14))
-            B.box_minmax("stone_dark", wx - 0.50, wx + 0.50, y_eave + 0.22, y_mid - 0.28, sz * (hd - 0.28), sz * (hd - 0.12))
-            B.box_minmax(d_glass,      wx - 0.44, wx + 0.44, y_eave + 0.26, y_mid - 0.34, sz * (hd - 0.22), sz * (hd - 0.06))
-            # Crisp cream French casement cross-muntins & pale stone sill on every dormer (ZERO pure-black voids!)
-            B.box_minmax("stone_trim", wx - 0.04, wx + 0.04, y_eave + 0.26, y_mid - 0.34, sz * (hd - 0.10), sz * (hd - 0.01))
-            B.box_minmax("stone_trim", wx - 0.44, wx + 0.44, y_eave + 0.96, y_eave + 1.04, sz * (hd - 0.10), sz * (hd - 0.01))
-            B.box_minmax("stone_pale", wx - 0.68, wx + 0.68, y_eave + 0.12, y_eave + 0.26, sz * (hd - 0.24), sz * (hd + 0.04))
+            B.box_minmax("stone_dark", wx - 0.50, wx + 0.50, y_eave + 0.22, y_mid - 0.28, sz * (hd - 0.26), sz * (hd - 0.11))
+            B.box_minmax(d_glass,      wx - 0.44, wx + 0.44, y_eave + 0.28, y_mid - 0.36, sz * (hd - 0.20), sz * (hd - 0.06))
+            # Crisp cream French casement cross-muntins & pale stone sill cleanly separated >= 28 mm on every plane!
+            B.box_minmax("stone_trim", wx - 0.04, wx + 0.04, y_eave + 0.32, y_mid - 0.40, sz * (hd - 0.055), sz * (hd - 0.025))
+            B.box_minmax("stone_trim", wx - 0.40, wx + 0.40, y_eave + 0.96, y_eave + 1.04, sz * (hd - 0.020), sz * (hd + 0.012))
+            B.box_minmax("stone_pale", wx - 0.68, wx + 0.68, y_eave + 0.12, y_eave + 0.24, sz * (hd - 0.22), sz * (hd + 0.06))
             B.box_minmax(main_roof_mat, wx - 0.74, wx + 0.74, y_mid - 0.15, y_mid + 0.25, sz * (hd - 1.25), sz * (hd - 0.04))
     ch_xs = (-hw * 0.68, -hw * 0.22, hw * 0.22, hw * 0.68) if is_kommandantur else (-hw * 0.56, 0.0, hw * 0.56)
     for idx_c, cx in enumerate(ch_xs):
@@ -1558,15 +1561,15 @@ def build_paris_bridge(span_z, width_x, arches, name):
             B.strut("stone_aged", (sx * (hw - 0.26), y0 + 0.88, z0), (sx * (hw - 0.26), y1 + 0.88, z1), 0.38, 0.42)
             B.strut("stone_warm", (sx * (hw - 0.26), y0 + 1.18, z0), (sx * (hw - 0.26), y1 + 1.18, z1), 0.64, 0.22)
             if i % 2 == 0:
-                B.box_minmax("stone_aged", sx * (hw - 0.54), sx * (hw + 0.04), ym + 0.14, ym + 1.16, z0 - 0.24, z0 + 0.24)
+                B.box_minmax("stone_aged", sx * (hw - 0.60), sx * (hw + 0.08), ym + 0.14, ym + 1.16, z0 - 0.24, z0 + 0.24)
 
     # 4 Monumental corner bridgehead stone pedestals + corner bridgehead candelabra lamps
     for sx in (-1, 1):
         for sz in (-1, 1):
             zp = sz * (hs - 0.65)
             yp = deck_y(zp)
-            B.box_minmax("stone_warm", sx * (hw - 0.78), sx * (hw + 0.28), y_water, yp + 1.65, zp - 0.65, zp + 0.65)
-            B.box_minmax("stone_aged", sx * (hw - 0.88), sx * (hw + 0.38), yp + 1.65, yp + 1.94, zp - 0.75, zp + 0.75)
+            B.box_minmax("stone_warm", sx * (hw - 0.78), sx * (hw + 0.28), y_water - 0.06, yp + 1.64, zp - 0.65, zp + 0.65)
+            B.box_minmax("stone_aged", sx * (hw - 0.88), sx * (hw + 0.38), yp + 1.66, yp + 1.94, zp - 0.75, zp + 0.75)
             lx = sx * (hw - 0.24)
             B.cylinder("paris_green", lx, yp + 1.92, yp + 4.10, zp, 0.11, 0.07, seg=10)
             B.cylinder("stone_trim",  lx, yp + 4.10, yp + 4.62, zp, 0.18, 0.24, seg=10)
@@ -1630,8 +1633,8 @@ def build_paris_bridge(span_z, width_x, arches, name):
                 # Bold carved warm-aged stone voussoir ring protruding proudly on both upstream & downstream bridge faces
                 B.strut("stone_aged", (sx * (hw + 0.16), y0, z0), (sx * (hw + 0.16), y1, z1), 0.36, 0.42)
                 if yd_m - 0.25 > ym + 0.08:
-                    dz_seg = max(0.32, abs(z1 - z0) + 0.12)
-                    B.box_minmax("stone_warm", sx * (hw - 0.34), sx * (hw + 0.06), ym, yd_m - 0.20, zm - dz_seg * 0.5, zm + dz_seg * 0.5)
+                    dz_seg = max(0.30, abs(z1 - z0) + 0.04)
+                    B.box_minmax("stone_warm", sx * (hw - 0.34), sx * (hw - 0.04), ym, yd_m - 0.20, zm - dz_seg * 0.5, zm + dz_seg * 0.5)
         # Sculpted central keystone crowning each arch on both sides
         for sx in (-1, 1):
             B.box_minmax("stone_aged", sx * (hw - 0.06), sx * (hw + 0.38), y_arch_top - 0.25, deck_y(zc) - 0.08, zc - 0.42, zc + 0.42)
@@ -1902,7 +1905,7 @@ def build_paris_patrol_boat():
             B.cylinder("iron_wrought", sgn * (fb + 0.04), 0.34, 0.86, fz, 0.09, 0.09, seg=8)
         for pz, pb in [(-2.0, 1.36), (0.0, 1.38), (2.4, 1.24)]:
             B.box_minmax("gold_gilt",  sgn * pb - 0.03, sgn * pb + 0.03, 0.56, 0.78, pz - 0.11, pz + 0.11)
-            B.box_minmax("glass_dark", sgn * (pb + 0.015) - 0.02, sgn * (pb + 0.015) + 0.02, 0.59, 0.75, pz - 0.08, pz + 0.08)
+            B.box_minmax("glass_dark", sgn * (pb + 0.04) - 0.02, sgn * (pb + 0.04) + 0.02, 0.59, 0.75, pz - 0.08, pz + 0.08)
 
     # Raised forward bow coaming, anchor windlass, cleats, coiled hemp hawser & bow naval MG-34 turret ring!
     B.box_minmax("roof_zinc_mid", -0.22, 0.22, 1.18, 1.42, 4.35, 4.95)  # bow chain locker & windlass
@@ -1924,7 +1927,7 @@ def build_paris_patrol_boat():
         B.strut("wood_oak", (sgn * 0.88, 1.64, 0.85), (sgn * 0.88, 1.64, 2.45), 0.04, 0.04)  # grab rail
         for pz in (1.25, 2.05):
             B.box_minmax("gold_gilt",  sgn * 0.97 - 0.03, sgn * 0.97 + 0.03, 1.14, 1.36, pz - 0.12, pz + 0.12)
-            B.box_minmax("glass_dark", sgn * 0.99 - 0.02, sgn * 0.99 + 0.02, 1.17, 1.33, pz - 0.09, pz + 0.09)
+            B.box_minmax("glass_dark", sgn * 1.01 - 0.02, sgn * 1.01 + 0.02, 1.17, 1.33, pz - 0.09, pz + 0.09)
 
     # Low-Profile Armoured Wheelhouse / Bridge (z = -1.65 .. +0.85, max roof y = 2.26 m -> cleanly clears 3.30 m bridge arch!)
     B.box_minmax("roof_zinc",    -1.02, 1.02, 0.94, 2.18, -1.65, 0.85)

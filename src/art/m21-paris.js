@@ -22,6 +22,7 @@ import { createVehicleVisual, vehicleLibraryReady, resolveVehicle } from './vehi
 import { addVehicleReleaser } from './vehicle-model.js';
 import { createVegetation } from './terrain/vegetation.js';
 import { PARIS_ILOT_POLYS } from './m21-paris-ilots.js';
+import { setStaticSolids, warmAvoidMasks } from '../world/body-clearance.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 const PARIS_BASE = 'assets/models/buildings/paris/';
@@ -2656,7 +2657,7 @@ function buildParisGroundDressing(world) {
         const sw = Math.min(bwBed * 0.42, 1.8 + Rw() * 2.8);
         const sd = Math.min(bdBed * 0.78, 1.3 + Rw() * 2.1);
         dm.scale.set(sw, sd, 1);
-        dm.position.set(sx, 0.149 + k * 0.0002, sz);
+        dm.position.set(sx, 0.162 + k * 0.0025, sz);
         dm.receiveShadow = true;
         grp.add(dm);
       }
@@ -2819,10 +2820,10 @@ function buildParisGroundDressing(world) {
         if (slabTex) {
           const slabMat = new THREE.MeshStandardMaterial({
             color: 0xffffff, map: slabTex, transparent: true, opacity: 0.88, roughness: 0.86,
-            depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, name: 'paris:fountain_court_slabs',
+            depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -3, name: 'paris:fountain_court_slabs',
           });
           const slabMesh = new THREE.Mesh(new THREE.PlaneGeometry(w - th * 1.1, d - th * 1.1), slabMat);
-          slabMesh.rotation.x = -Math.PI / 2; slabMesh.position.y = 0.152; slabMesh.receiveShadow = true; grp.add(slabMesh);
+          slabMesh.rotation.x = -Math.PI / 2; slabMesh.position.y = 0.164; slabMesh.receiveShadow = true; grp.add(slabMesh);
         }
         // Subtle darker stone cross-border frame tying the fountain basin into the 4 corners
         const bRad = Math.min(w, d) * 0.26;
@@ -2830,7 +2831,7 @@ function buildParisGroundDressing(world) {
         for (const sx of [-1, 1]) {
           for (const sz of [-1, 1]) {
             addHedge(lLen, 0.46, sx * (w * 0.5 - 1.0 - lLen * 0.5), sz * (d * 0.5 - 1.0), 0.42);
-            addHedge(0.46, lDep, sx * (w * 0.5 - 1.0), sz * (d * 0.5 - 1.0 - lDep * 0.5), 0.42);
+            addHedge(0.46, Math.max(0.5, lDep - 0.48), sx * (w * 0.5 - 1.0), sz * (d * 0.5 - 1.0 - 0.24 - Math.max(0.5, lDep - 0.48) * 0.5), 0.42);
           }
         }
         // Carved hollow octagonal limestone basin wall (8 perimeter stone coping blocks enclosing an open deep mirror-reflective water pool!)
@@ -2987,23 +2988,23 @@ function buildParisGroundDressing(world) {
     eg.position.set(76.0, 0.0, 174.0);
     eg.rotation.y = cdmAng;
     const espPad = new THREE.Mesh(new THREE.BoxGeometry(24.0, 0.06, 24.0), gravelPathMat);
-    espPad.position.set(0, 0.036, 0); espPad.receiveShadow = true; eg.add(espPad);
+    espPad.position.set(0, 0.042, 0); espPad.receiveShadow = true; eg.add(espPad);
     // Weathered limestone flagstone inlay + radiating cross-paving bands connecting the 4 iron piers!
     const eTex = makePlazaInlayTexture('parvis');
     if (eTex) {
       const eMat = new THREE.MeshStandardMaterial({
         color: 0xffffff, map: eTex, transparent: true, opacity: 0.78, roughness: 0.86,
-        depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, name: 'paris:eiffel_slabs',
+        depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -3, name: 'paris:eiffel_slabs',
       });
       const eSlab = new THREE.Mesh(new THREE.PlaneGeometry(23.2, 23.2), eMat);
-      eSlab.rotation.x = -Math.PI / 2; eSlab.position.y = 0.069; eSlab.receiveShadow = true; eg.add(eSlab);
+      eSlab.rotation.x = -Math.PI / 2; eSlab.position.y = 0.088; eSlab.receiveShadow = true; eSlab.renderOrder = 3; eg.add(eSlab);
     }
-    const borderRim = new THREE.Mesh(new THREE.BoxGeometry(24.8, 0.08, 24.8), curbMat);
-    borderRim.position.set(0, 0.022, 0); borderRim.receiveShadow = true; eg.add(borderRim);
-    const centerRing = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.8, 0.065, 28), paleStoneMat);
-    centerRing.position.set(0, 0.044, 0); centerRing.receiveShadow = true; eg.add(centerRing);
-    const innerMed = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.5, 0.072, 24), curbMat);
-    innerMed.position.set(0, 0.048, 0); innerMed.receiveShadow = true; eg.add(innerMed);
+    const borderRim = new THREE.Mesh(new THREE.BoxGeometry(24.8, 0.06, 24.8), curbMat);
+    borderRim.position.set(0, 0.020, 0); borderRim.receiveShadow = true; eg.add(borderRim);
+    const centerRing = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.8, 0.06, 28), paleStoneMat);
+    centerRing.position.set(0, 0.075, 0); centerRing.receiveShadow = true; eg.add(centerRing);
+    const innerMed = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.5, 0.06, 24), curbMat);
+    innerMed.position.set(0, 0.095, 0); innerMed.receiveShadow = true; eg.add(innerMed);
     // 4 manicured stone-curbed corner lawn parterres + sculpted limestone urns + clipped topiary & low hedges (cleanly outside the 4 piers & under-arch route!)
     for (const sx of [-9.4, 9.4]) {
       for (const sz of [-9.4, 9.4]) {
@@ -3020,11 +3021,29 @@ function buildParisGroundDressing(world) {
       }
     }
     // 4 flanking low stone flower-planter troughs on the N/S/E/W outer rim of Eiffel plaza (leaves 8m wide clear central avenues!)
+    const groundSolids = (world._m21GroundSolids = []);
+    const cCdm = Math.cos(cdmAng), sCdm = Math.sin(cdmAng);
+    for (const sx of [-9.4, 9.4]) {
+      for (const sz of [-9.4, 9.4]) {
+        groundSolids.push({
+          kind: 'urn',
+          x: 76.0 + sx * cCdm + sz * sCdm,
+          z: 174.0 - sx * sCdm + sz * cCdm,
+          r: 0.95, block: 1,
+        });
+      }
+    }
     for (const [px, pz, pw, pd] of [[-11.2, -4.6, 1.2, 3.6], [-11.2, 4.6, 1.2, 3.6], [11.2, -4.6, 1.2, 3.6], [11.2, 4.6, 1.2, 3.6]]) {
       const tr = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.36, pd), paleStoneMat);
       tr.position.set(px, 0.22, pz); tr.castShadow = true; tr.receiveShadow = true; eg.add(tr);
       const hg = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.3, 0.38, pd - 0.3), boxwoodMat);
       hg.position.set(px, 0.50, pz); hg.castShadow = true; eg.add(hg);
+      groundSolids.push({
+        kind: 'planter',
+        x: 76.0 + px * cCdm + pz * sCdm,
+        z: 174.0 - px * sCdm + pz * cCdm,
+        h: -cdmAng, hl: pw / 2, hw: pd / 2, block: 1,
+      });
     }
     g.add(eg);
   }
@@ -3033,6 +3052,17 @@ function buildParisGroundDressing(world) {
     const tg = new THREE.Group();
     tg.position.set(41.2, 0.0, 152.8);
     tg.rotation.y = -1.02;
+    const gSol = world._m21GroundSolids || (world._m21GroundSolids = []);
+    const cTr = Math.cos(-1.02), sTr = Math.sin(-1.02);
+    gSol.push({ kind: 'basin', x: 41.2, z: 152.8, h: 1.02, hl: 3.95, hw: 1.94, block: 1 });
+    for (const sz of [-3.3, 3.3]) {
+      gSol.push({
+        kind: 'planter',
+        x: 41.2 + sz * sTr,
+        z: 152.8 + sz * cTr,
+        h: 1.02, hl: 2.80, hw: 0.68, block: 1,
+      });
+    }
     // Hollow 4-sided carved limestone basin coping enclosing a deeply recessed dark-granite mirror pool (ZERO flat blue box!)
     const basinFloor = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.14, 3.2), curbMat);
     basinFloor.position.set(0, 0.08, 0); tg.add(basinFloor);
@@ -3137,6 +3167,7 @@ function buildParisGroundDressing(world) {
     g.add(tg);
   }
   // Sculpted Limestone Planters furnishing bare Quai d'Orsay (m21-concorde bottom-left), Parvis Notre-Dame (13) & Invalides South Portico (tile 31)!
+  const planterSolids = world._m21GroundSolids || (world._m21GroundSolids = []);
   for (const [px, pz, ry, pw, pd] of [
     [194.0, 114.5, -0.06, 4.2, 1.6], [203.0, 112.5, -0.06, 4.2, 1.6],
     [400.5, 149.0, -0.31, 2.4, 1.4], [397.0, 147.0, -0.31, 2.4, 1.4],
@@ -3145,6 +3176,7 @@ function buildParisGroundDressing(world) {
     [374.6, 108.4, -0.22, 3.2, 1.4], [357.2, 105.2, -0.22, 2.8, 1.4],
     [353.5, 154.0,  0.42, 3.2, 1.4],
   ]) {
+    planterSolids.push({ kind: 'planter', x: px, z: pz, h: -ry, hl: pw / 2, hw: pd / 2, block: 1 });
     const pg = new THREE.Group();
     pg.position.set(px, 0.0, pz); pg.rotation.y = ry;
     const cb = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.32, pd), paleStoneMat);
@@ -3305,15 +3337,15 @@ function buildParisGroundDressing(world) {
     g.add(m);
     medallionZones.push([cx, cz, Math.max(sx, sz) * 0.55]);
   };
-  addPlazaMedallion('concorde', 218.5, 70.5, 19.2, 19.2, 0.22, 0.212); // Place de la Concorde raised kerb deck (centered cleanly north of Quai des Tuileries!)
-  addPlazaMedallion('etoile',    50.0, 36.0, 38.0, 38.0, 0.22, 0.212); // Place de l'Étoile 12-ray Napoleonic star (0.197 + 0.015)!
-  addPlazaMedallion('parvis',   391.5, 141.5, 18.0, 15.0, -0.31, 0.068); // Parvis Notre-Dame pale Lutetian limestone slabs!
-  addPlazaMedallion('parvis',   368.5, 132.5, 15.0,  9.5, -0.18, 0.068); // Conciergerie Square / Place Dauphine weathered limestone terrace (shot 12!)
-  addPlazaMedallion('louvre',   300.0, 102.0, 16.5, 12.0, -0.20, 0.068); // Louvre West Forecourt pale limestone slabs!
-  addPlazaMedallion('parvis',    43.0, 155.0, 15.0, 11.5, -1.02, 0.068); // Trocadéro / Palais de Chaillot limestone terrace!
-  addPlazaMedallion('louvre',   184.0, 170.0, 17.0, 10.5, -0.08, 0.068); // Hôtel des Invalides North Forecourt!
-  addPlazaMedallion('louvre',   179.0, 200.0, 11.5,  8.5, -0.08, 0.068); // Round 17 Place Vauban / Invalides Dome South Forecourt (tile 31!)
-  addPlazaMedallion('parvis',   242.0,  86.0, 14.0,  9.0, -0.16, 0.068); // Quai des Tuileries / East Concorde limestone terrace!
+  addPlazaMedallion('concorde', 218.5, 70.5, 19.2, 19.2, 0.22, 0.215); // Place de la Concorde raised kerb deck (centered cleanly north of Quai des Tuileries!)
+  addPlazaMedallion('etoile',    50.0, 36.0, 38.0, 38.0, 0.22, 0.215); // Place de l'Étoile 12-ray Napoleonic star (0.197 + 0.018)!
+  addPlazaMedallion('parvis',   391.5, 141.5, 18.0, 15.0, -0.31, 0.073); // Parvis Notre-Dame pale Lutetian limestone slabs!
+  addPlazaMedallion('parvis',   368.5, 132.5, 15.0,  9.5, -0.18, 0.073); // Conciergerie Square / Place Dauphine weathered limestone terrace (shot 12!)
+  addPlazaMedallion('louvre',   300.0, 102.0, 16.5, 12.0, -0.20, 0.073); // Louvre West Forecourt pale limestone slabs!
+  addPlazaMedallion('parvis',    43.0, 155.0, 15.0, 11.5, -1.02, 0.073); // Trocadéro / Palais de Chaillot limestone terrace!
+  addPlazaMedallion('louvre',   184.0, 170.0, 17.0, 10.5, -0.08, 0.073); // Hôtel des Invalides North Forecourt!
+  addPlazaMedallion('louvre',   179.0, 200.0, 11.5,  8.5, -0.08, 0.073); // Round 17 Place Vauban / Invalides Dome South Forecourt (tile 31!)
+  addPlazaMedallion('parvis',   242.0,  86.0, 14.0,  9.0, -0.16, 0.073); // Quai des Tuileries / East Concorde limestone terrace!
 
   // Spatial exclusion so ZERO ground decals ever overlap lawns, medallions, or each other!
   const inLawn = (x, z, pad = 1.5) => lawnBoxes.some((b) => {
@@ -3338,17 +3370,17 @@ function buildParisGroundDressing(world) {
 
   const puddleMat = new THREE.MeshStandardMaterial({
     color: 0xdce8f4, map: makeGroundDecalTexture('puddle'), transparent: true, opacity: 0.86,
-    roughness: 0.04, metalness: 0.46, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
+    roughness: 0.04, metalness: 0.46, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -4,
     name: 'paris:puddle_decal',
   });
   const grimeMat = new THREE.MeshStandardMaterial({
     color: 0xffffff, map: makeGroundDecalTexture('grime'), transparent: true, opacity: 0.36,
-    roughness: 0.94, metalness: 0.0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    roughness: 0.94, metalness: 0.0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -3,
     name: 'paris:grime_decal',
   });
   const earthMat = new THREE.MeshStandardMaterial({
     color: 0xe6dcc8, map: makeGroundDecalTexture('earth'), transparent: true, opacity: 0.28,
-    roughness: 0.96, metalness: 0.0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    roughness: 0.96, metalness: 0.0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -2,
     name: 'paris:earth_decal',
   });
 
@@ -3568,7 +3600,7 @@ function buildParisStreetDetail(world) {
   crossGeo.rotateX(-Math.PI / 2);
   const crossMat = new THREE.MeshStandardMaterial({
     color: 0xffffff, map: makeParisCrossingTexture(), transparent: true, opacity: 0.92,
-    roughness: 0.58, metalness: 0.25, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
+    roughness: 0.58, metalness: 0.25, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -5,
     name: 'paris:crossing_cloute',
   });
   // [cx, cz, widthAcrossRoad, depthAlongRoad, rotY (0 = crossing runs along X across a N-S road)]
@@ -3611,8 +3643,9 @@ function buildParisStreetDetail(world) {
   ];
   const imCross = new THREE.InstancedMesh(crossGeo, crossMat, crossings.length);
   imCross.receiveShadow = true;
+  imCross.renderOrder = 4;
   crossings.forEach(([cx, cz, cw, cd, ry], i) => {
-    dummy.position.set(cx, 0.074, cz);
+    dummy.position.set(cx, 0.080, cz);
     dummy.rotation.set(0, -ry, 0);
     dummy.scale.set(cw, 1, cd);
     dummy.updateMatrix();
@@ -3638,7 +3671,7 @@ function buildParisStreetDetail(world) {
     wtTex.wrapS = THREE.RepeatWrapping; wtTex.anisotropy = 8;
     const wtMat = new THREE.MeshStandardMaterial({
       color: 0xffffff, map: wtTex, transparent: true, opacity: 0.72, roughness: 0.92, metalness: 0.0,
-      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -3,
       name: 'paris:macadam_wheel_tracks',
     });
     for (const [x0, z0, x1, z1, rw] of [
@@ -3649,8 +3682,9 @@ function buildParisStreetDetail(world) {
       const trk = new THREE.Mesh(new THREE.PlaneGeometry(L, rw), wtMat);
       trk.rotation.x = -Math.PI / 2;
       trk.rotation.z = -Math.atan2(z1 - z0, x1 - x0);
-      trk.position.set(0.5 * (x0 + x1), 0.064, 0.5 * (z0 + z1));
+      trk.position.set(0.5 * (x0 + x1), 0.062, 0.5 * (z0 + z1));
       trk.receiveShadow = true;
+      trk.renderOrder = 3;
       g.add(trk);
     }
   }
@@ -3793,7 +3827,7 @@ function buildParisStreetDetail(world) {
     const imDr = new THREE.InstancedMesh(drG, darkIronMat, drainPts.length);
     imDr.receiveShadow = true;
     drainPts.forEach((p, i) => {
-      dummy.position.set(p.x, 0.036, p.z);
+      dummy.position.set(p.x, 0.052, p.z);
       dummy.rotation.set(0, p.ang, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
@@ -3809,7 +3843,7 @@ function buildParisStreetDetail(world) {
     const imMh = new THREE.InstancedMesh(mhG, darkIronMat, manholePts.length);
     imMh.receiveShadow = true;
     manholePts.forEach((p, i) => {
-      dummy.position.set(p.x, 0.036, p.z);
+      dummy.position.set(p.x, 0.052, p.z);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
@@ -4804,7 +4838,7 @@ async function buildParisLivingCity(world) {
     ['opel_blitz_cargo', 186.2, 134.0,  1.52, 'grey'],
     ['opel_blitz_cargo', 186.8, 148.0,  1.52, 'grey'],
     ['kubelwagen',       186.8, 162.0,  1.52, 'grey'],
-    ['horch901',         104.0, 173.5,  0.56, 'grey_top'],
+    ['horch901',         109.2, 176.8,  0.56, 'grey_top'],
     ['citroen11',         90.0, 206.0,  0.56, 'grey'],
     ['r75_sidecar',      128.0, 188.0,  0.56, 'grey'],
     // Left Bank: 7th Arr., Blvd Saint-Germain & Quartier Latin (parked neatly at curbs, clear of all tactical routes!)
@@ -4829,7 +4863,7 @@ async function buildParisLivingCity(world) {
     // Round 13 & 14 traffic + kerbside parked cars furnishing Champs-Élysées (02), Marais/Rivoli East (15), Trocadéro (03), Eiffel, Invalides (06), Concorde, Conciergerie (12), Quays (10, 11, 16)!
     ['citroen11',         46.5, 145.5, -1.02, 'grey'],
     ['horch901',         206.5, 118.5, -0.06, 'grey_top'],
-    ['citroen11',         98.0,  48.5,  0.23, 'grey'],
+    ['citroen11',         98.0,  49.8,  0.23, 'grey'],
     ['horch901',         118.0,  53.5,  0.23, 'grey_top'],
     ['opel_blitz_cargo', 162.0,  61.5,  0.23, 'grey'],
     ['citroen11',        129.0, 119.0, -0.14, 'grey'],
@@ -4881,31 +4915,26 @@ async function buildParisLivingCity(world) {
     ['citroen11',        189.0, 236.0,  0.10, 'grey'],
     ['citroen11',        353.0,  55.0,  0.22, 'grey'],
     ['horch901',         371.5,  64.5,  0.22, 'grey_top'],
-    // ALL 8 SEINE BRIDGES POPULATED IN BOTH DIRECTIONS (exact scaled arch crown height, outer carriageway curbs leaving wide open central lanes for commandos!)
+    // ALL 8 SEINE BRIDGES POPULATED IN BOTH DIRECTIONS (exact flat arch crown height, staggered outer curbs with full OBB collision so commandos path cleanly around every bridge vehicle!)
     // 1) Pont d'Iéna (shot 03)
-    ['citroen11',         55.00, 163.31,  0.593, 'grey',     3.90],
-    ['horch901',          61.00, 162.29,  3.735, 'grey_top', 3.90],
-    ['r75_sidecar',       59.64, 166.44,  0.593, 'grey',     3.90],
+    ['citroen11',         54.50, 162.98,  0.593, 'grey',     3.90],
+    ['horch901',          61.25, 162.46,  3.735, 'grey_top', 3.90],
     // 2) Pont de l'Alma (shot 05)
-    ['citroen11',        113.40, 110.52,  1.309, 'grey',     4.18],
-    ['horch901',         118.60, 113.68,  4.451, 'grey_top', 4.18],
-    ['r75_sidecar',      114.85, 115.93,  1.309, 'grey',     4.18],
+    ['citroen11',        113.20, 109.75,  1.309, 'grey',     4.18],
+    ['horch901',         118.70, 114.07,  4.451, 'grey_top', 4.18],
     // 3) Pont Alexandre III (m21-concorde, 06)
-    ['horch901',         175.15,  98.95,  1.501, 'grey_top', 4.00],
-    ['citroen11',        179.65, 103.05,  4.643, 'grey',     4.00],
-    ['r75_sidecar',      175.54, 104.54,  1.501, 'grey',     4.00],
+    ['horch901',         175.10,  98.25,  1.501, 'grey_top', 4.00],
+    ['citroen11',        179.68, 103.45,  4.643, 'grey',     4.00],
     // 4) Pont de la Concorde (shot 07 underpass & 08!)
-    ['citroen11',        211.86,  95.96,  1.641, 'grey',     4.02],
-    ['horch901',         215.74, 100.64,  4.782, 'grey_top', 4.02],
-    ['r75_sidecar',      211.47, 101.55,  1.641, 'grey',     4.02],
+    ['citroen11',        211.91,  95.26,  1.641, 'grey',     4.02],
+    ['horch901',         215.71, 101.04,  4.782, 'grey_top', 4.02],
     // 5) Pont Royal (shots 11, 17, 18!)
-    ['citroen11',        277.45, 111.58,  1.798, 'grey',     3.90],
-    ['horch901',         280.55, 116.82,  4.939, 'grey_top', 3.90],
-    ['r75_sidecar',      276.19, 117.04,  1.798, 'grey',     3.90],
+    ['citroen11',        277.61, 110.90,  1.798, 'grey',     3.90],
+    ['horch901',         280.46, 117.21,  4.939, 'grey_top', 3.90],
     // 6) Pont Neuf (shot 12!)
-    ['citroen11',        351.90, 124.41,  1.780, 'grey',     4.58],
-    ['opel_blitz_cargo', 355.10, 129.59,  4.922, 'grey',     4.58],
-    ['r75_sidecar',      350.74, 129.89,  1.780, 'grey',     4.58],
+    ['citroen11',        352.17, 122.42,  1.780, 'grey',     4.58],
+    ['opel_blitz_cargo', 355.35, 128.62,  4.922, 'grey',     4.58],
+    ['r75_sidecar',      350.16, 131.91,  1.780, 'grey',     4.58],
     // 7) Pont au Change (shot 13!)
     ['r75_sidecar',      391.72, 117.10,  1.833, 'grey',     2.86],
     // 14 Moored wooden river skiffs ("rowboat") cleanly floating in open Seine water (>= 1.0 m oar-tip clearance from every concrete quay wall & clear of barges!)
@@ -5513,13 +5542,33 @@ async function buildParisLivingCity(world) {
     g.add(cg);
   });
 
-  // Register ALL living-city obstacle footprints on world._m21Colliders AND stamp real solid colliders onto world.grid!
+  // Register ALL living-city obstacle footprints on world._m21Colliders, stamp exact OBB/disc colliders onto world.grid,
+  // AND register every solid in world.bodySolids so commandos & enemies physically path around and NEVER clip any vehicle,
+  // bridge truck, planter, fountain, stall, café table, bouquiniste box, kiosk, cart, statue, bench, or tree!
+  const VEHICLE_OBB_DIMS = {
+    opel_blitz_cargo:  [6.3, 2.4],
+    opel_blitz_tanker: [6.3, 2.4],
+    sdkfz251_c:        [5.9, 2.2],
+    horch901:          [4.9, 1.9],
+    citroen11:         [4.8, 1.9],
+    kubelwagen:        [3.8, 1.6],
+    r75_sidecar:       [2.4, 1.7],
+  };
   const colliders = [];
   for (const [rx, rz] of etoileRefugePts) colliders.push({ kind: 'refuge', x: rx, z: rz, r: 1.55, block: 2 });
   for (const [bx, bz] of etoileBollardPts) colliders.push({ kind: 'bollard', x: bx, z: bz, r: 0.35, block: 1 });
   for (const p of treePts) colliders.push({ kind: 'tree', x: p.x, z: p.z, r: 0.50, block: 2 });
   for (const p of benchPts) colliders.push({ kind: 'bench', x: p.x, z: p.z, r: 0.72, block: 1 });
-  for (const [mx, mz] of marketStalls) colliders.push({ kind: 'stall', x: mx, z: mz, r: 1.25, block: 2 });
+  for (const [mx, mz, ry] of marketStalls) {
+    colliders.push({ kind: 'stall', x: mx, z: mz, h: ry, hl: 1.38, hw: 0.62, r: 1.38, block: 2 });
+  }
+  for (const tp of tablePts) {
+    colliders.push({ kind: 'cafe_table', x: tp.x, z: tp.z, r: 0.60, block: 1 });
+  }
+  for (const [bx, bz, rot, buildBox] of bouqSpecs) {
+    if (!buildBox) continue; // bouq_1..4 are already solid STRUCTURES
+    colliders.push({ kind: 'bouquiniste', x: bx, z: bz, h: rot, hl: 1.86, hw: 0.36, r: 1.86, block: 1 });
+  }
   // Checkpoints have TWO flanking sandbag bunkers at ±3.4 m with an open carriageway in the center!
   for (const [cx, cz, ry] of checkpoints) {
     const ca = Math.cos(ry), sa = Math.sin(ry);
@@ -5528,13 +5577,17 @@ async function buildParisLivingCity(world) {
     }
   }
   for (const [mx, mz] of morrisPts) colliders.push({ kind: 'morris', x: mx, z: mz, r: 0.68, block: 2 });
-  for (const [asset, vx, vz, , , deckY] of vehiclePlacements) {
-    // Bridge-deck traffic sits cleanly on outer carriageway curbs (y=3.90) with block: 0 so commandos pass safely down the open center lane!
-    if (deckY != null) continue;
+  // ALL street AND bridge-deck vehicles get exact rotated OBB collision (block: 2) on world.grid & world.bodySolids!
+  // (pboat underpass ignores block on bridge cells via vehicle.js:863, and diving Marine uses grid.underpass first.)
+  for (const [asset, vx, vz, rotY, , deckY] of vehiclePlacements) {
+    if (asset === 'rowboat') {
+      colliders.push({ kind: 'skiff', asset, x: vx, z: vz, r: 1.6, block: 0 });
+      continue;
+    }
+    const [vl, vw] = VEHICLE_OBB_DIMS[asset] || [4.8, 1.9];
     colliders.push({
-      kind: asset === 'rowboat' ? 'skiff' : 'vehicle', asset, x: vx, z: vz,
-      r: asset === 'rowboat' ? 1.6 : (asset.includes('blitz') || asset.includes('sdkfz') ? 2.2 : 1.55),
-      block: asset === 'rowboat' ? 0 : 2,
+      kind: 'vehicle', asset, x: vx, z: vz, h: rotY, hl: vl / 2, hw: vw / 2,
+      r: Math.hypot(vl / 2, vw / 2), onBridge: deckY != null, block: 2,
     });
   }
   for (const [bx, bz] of bargeCoords) colliders.push({ kind: 'barge', x: bx, z: bz, r: 4.2, block: 0 });
@@ -5543,17 +5596,51 @@ async function buildParisLivingCity(world) {
   for (const [cx, cz] of cartPts) colliders.push({ kind: 'cart', x: cx, z: cz, r: 1.25, block: 1 });
   for (const [wx, wz] of wallacePts) colliders.push({ kind: 'wallace', x: wx, z: wz, r: 0.65, block: 2 });
   for (const [hx, hz, hr] of hqPropColliders) colliders.push({ kind: 'hq_prop', x: hx, z: hz, r: hr, block: 2 });
+  // Place de la Concorde twin fountains + all octagonal park fountain basins + sculpted limestone planters & Trocadéro basin
+  {
+    const concA = -(13 * Math.PI) / 180;
+    for (const sz of [-5.95, 5.95]) {
+      colliders.push({
+        kind: 'fountain',
+        x: 218.5 + sz * Math.sin(concA),
+        z: 70.5 + sz * Math.cos(concA),
+        r: 2.65, block: 2,
+      });
+    }
+  }
+  for (const b of (world._m21FountainBasins || [])) {
+    colliders.push({ kind: 'fountain', x: b.x, z: b.z, r: b.r + 0.32, block: 2 });
+  }
+  for (const s of (world._m21GroundSolids || [])) {
+    colliders.push({ ...s, r: s.r ?? Math.hypot(s.hl, s.hw) });
+  }
   world._m21Colliders = colliders;
 
-  // Stamp REAL gameplay colliders onto world.grid for all 123 Parisian city blocks + every solid prop, vehicle, tree & statue!
+  // Stamp REAL gameplay colliders onto world.grid AND world.bodySolids for all 123 Parisian city blocks + every vehicle, bridge vehicle, fountain, planter & prop!
   if (world.grid && !world._m21GridCollidersStamped) {
     world._m21GridCollidersStamped = true;
     for (const poly of PARIS_ILOT_POLYS) {
       world.grid.fillPoly(poly, 'block', 2);
     }
-    for (const c of colliders) {
-      if (c.block > 0) world.grid.fillCircle(c.x, c.z, c.r, 'block', c.block);
+    const extraSolids = [];
+    for (let idx = 0; idx < colliders.length; idx++) {
+      const c = colliders[idx];
+      if (!(c.block > 0)) continue;
+      if (c.hl != null && c.hw != null) {
+        world.grid.fillOrientedRect(c.x, c.z, c.hl * 2, c.hw * 2, c.h ?? 0, 'block', c.block);
+        extraSolids.push({ owner: `m21:${c.kind}:${idx}`, R: { x: c.x, z: c.z, h: c.h ?? 0, hl: c.hl, hw: c.hw, top: c.block >= 2 ? 2.0 : 1.0 } });
+      } else {
+        world.grid.fillCircle(c.x, c.z, c.r, 'block', c.block);
+        extraSolids.push({ owner: `m21:${c.kind}:${idx}`, R: { x: c.x, z: c.z, r: c.r, top: c.block >= 2 ? 2.0 : 1.0 } });
+      }
     }
+    const mergedSolids = [];
+    for (const o of world.bodySolids?.list || []) {
+      if (!o.gone && !String(o.owner || '').startsWith('m21:')) mergedSolids.push({ owner: o.owner, R: o.R });
+    }
+    mergedSolids.push(...extraSolids);
+    setStaticSolids(world, mergedSolids);
+    warmAvoidMasks(world);
   }
 
   world.scene.add(g);
@@ -5616,15 +5703,15 @@ async function buildParisUrbanApron(world) {
     m.receiveShadow = true;
     group.add(m);
   };
-  // North apron (z = -200..0.2) — full seamless Parisian cobblestones beneath expanded northern city districts!
-  addPad(-200, 660, -200, 0.2);
-  // South apron (z = 239.8..420) — split cleanly around SW Seine exit!
-  addPad(28, 660, 239.8, 420);
-  addPad(-200, -22, 239.8, 420);
-  // West Right Bank apron (north of SW Seine exit)
-  addPad(-200, 0.2, -0.5, 226.0);
-  // East Right Bank apron (north of Grand Bras — strictly north of z = 127 bank so zero cobble corner sticks into Grand Bras!)
-  addPad(439.8, 660, -0.5, 126.0);
+  // North apron (z = -200..0.0) — strictly disjoint from West/East aprons so zero coplanar overlap!
+  addPad(-200, 660, -200, 0.0);
+  // South apron (z = 240.0..420) — split cleanly around SW Seine exit!
+  addPad(28, 660, 240.0, 420);
+  addPad(-200, -22, 240.0, 420);
+  // West Right Bank apron (north of SW Seine exit, disjoint from North apron)
+  addPad(-200, 0.0, 0.0, 226.0);
+  // East Right Bank apron (north of Grand Bras — strictly north of z = 126 bank & disjoint from North apron!)
+  addPad(440.0, 660, 0.0, 126.0);
   // East Île de la Cité & Île Saint-Louis paved stone terrace (continuous weathered Parisian cobble apron past Notre-Dame!)
   const eastIsle = new THREE.Mesh(new THREE.PlaneGeometry(175, 34), paveMat);
   eastIsle.rotation.x = -Math.PI / 2;
@@ -5632,24 +5719,26 @@ async function buildParisUrbanApron(world) {
   eastIsle.position.set(522.0, 0.052, 178.0);
   eastIsle.receiveShadow = true;
   group.add(eastIsle);
-  // East Left Bank apron (south of Petit Bras)
-  addPad(439.8, 660, 178.0, 240.5);
+  // East Left Bank apron (south of Petit Bras, disjoint from South apron)
+  addPad(440.0, 660, 178.0, 240.0);
 
-  // Horizon Parisian Boulevard Grid on outer apron (textured 1944 Parisian cobble carriageways & bitumen sidewalks — ZERO flat untextured grey strips!)
+  // Horizon Parisian Boulevard Grid on outer apron (textured 1944 Parisian cobble carriageways & bitumen sidewalks — staggered Y per corridor so crossing boulevards NEVER Z-fight!)
   const roadApronMat = new THREE.MeshStandardMaterial({
     color: 0xb8b4ac, ...apronPBR, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 0.92, metalness: 0.02, name: 'paris:apron_boulevard',
   });
   const walkApronMat = parisMaterial('paris_sidewalk_pave');
+  let apronRoadIdx = 0;
   const addApronRoad = (x0, z0, x1, z1, rw = 9.0) => {
+    const idx = apronRoadIdx++;
     const L = Math.hypot(x1 - x0, z1 - z0);
     const ang = -Math.atan2(z1 - z0, x1 - x0);
     const sw = new THREE.Mesh(new THREE.PlaneGeometry(L, rw + 4.4), walkApronMat);
     sw.rotation.x = -Math.PI / 2; sw.rotation.z = ang;
-    sw.position.set(0.5 * (x0 + x1), 0.024, 0.5 * (z0 + z1));
+    sw.position.set(0.5 * (x0 + x1), 0.022 + idx * 0.0025, 0.5 * (z0 + z1));
     sw.receiveShadow = true; group.add(sw);
     const rd = new THREE.Mesh(new THREE.PlaneGeometry(L, rw), roadApronMat);
     rd.rotation.x = -Math.PI / 2; rd.rotation.z = ang;
-    rd.position.set(0.5 * (x0 + x1), 0.036, 0.5 * (z0 + z1));
+    rd.position.set(0.5 * (x0 + x1), 0.068 + idx * 0.0025, 0.5 * (z0 + z1));
     rd.receiveShadow = true; group.add(rd);
   };
   // NE / North horizon Haussmann boulevard grid (top-right & north edge of m21-overview!)
@@ -5768,14 +5857,14 @@ function buildParisWaterWakes(world) {
 
   const bargeWakeMat = new THREE.MeshBasicMaterial({
     map: makeWakeTex('barge'), transparent: true, opacity: 0.56, depthWrite: false, depthTest: true,
-    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, name: 'paris:wake_barge',
+    polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -4, name: 'paris:wake_barge',
   });
   const pierWakeMat = new THREE.MeshBasicMaterial({
     map: makeWakeTex('pier'), transparent: true, opacity: 0.34, depthWrite: false, depthTest: true,
-    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, name: 'paris:wake_pier',
+    polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -4, name: 'paris:wake_pier',
   });
 
-  const addWaterQuad = (mat, x, z, sx, sz, rotY, y = -0.068) => {
+  const addWaterQuad = (mat, x, z, sx, sz, rotY, y = -0.014) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), mat);
     m.rotation.x = -Math.PI / 2;
     m.rotation.z = rotY;
@@ -5820,7 +5909,7 @@ function buildParisWaterWakes(world) {
     [352.4, 121.4, -0.20], [354.6, 132.4, -0.20],
   ];
   for (const [px, pz, ry] of pierWakes) {
-    addWaterQuad(pierWakeMat, px, pz, 4.4, 1.4, ry, -0.058);
+    addWaterQuad(pierWakeMat, px, pz, 4.4, 1.4, ry, -0.016);
   }
 
   // --- ROUND 25 ANIMATED GLSL PBR SEINE RIVER SHADER (y = -0.032, FX_LAYER = 11) ---
@@ -6478,7 +6567,7 @@ function installParisBridgeDecks(world) {
     tex.anisotropy = 8;
     const mat = new THREE.MeshBasicMaterial({
       map: tex, transparent: true, opacity: 0.76, depthWrite: false, depthTest: true,
-      polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
+      polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -5,
       name: 'paris:patrol_boat_wake',
     });
     const geo = new THREE.PlaneGeometry(9.2, 20.0);

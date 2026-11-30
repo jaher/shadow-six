@@ -195,14 +195,14 @@ def build_louvre_palace():
 
     wing(4.0, 18.0, -7.5, -4.3)
     wing(4.0, 18.0,  4.3,  7.5)
-    wing(4.0,  7.2, -4.5,  4.5)
-    wing(14.8, 18.0, -4.5, 4.5)
-    wing(-18.0, 4.2, -7.5, -4.5)
-    wing(-18.0, 4.2,  4.5,  7.5)
+    wing(4.04,  7.16, -4.26,  4.26)
+    wing(14.84, 17.96, -4.26,  4.26)
+    wing(-18.0, 3.96, -7.5, -4.5)
+    wing(-18.0, 3.96,  4.5,  7.5)
     for px, pz in [(-17.8, -6.0), (-17.8, 6.0), (-5.5, -6.0), (-5.5, 6.0), (5.6, -6.0), (5.6, 6.0), (16.4, -6.0), (16.4, 6.0)]:
         pavilion(px, pz)
     pavilion(5.6, 0.0, 5.0, 5.4, H_WALL + 2.2, H_RIDGE + 3.8, is_central=True)
-    B.box_minmax("stone_pale", -17.0, 15.0, -0.15, 0.06, -4.5, 4.5)
+    B.box_minmax("stone_pale", -16.9, 14.9, -0.15, 0.04, -4.22, 4.22)
     B.finalize_and_export(os.path.join(OUT_DIR, "louvre_palace.glb"), "louvre_palace")
 
 
@@ -249,12 +249,12 @@ def build_invalides_dome():
 
     # 1) Cour d'Honneur 4 classical wings + slate mansard roofs + detailed facades on all exposed sides!
     B.box_minmax("stone_limestone", -12.0, 12.0, -0.2, H, -9.0, -5.8)
-    B.box_minmax("stone_limestone", -12.0, -8.8, -0.2, H, -6.0,  3.5)
-    B.box_minmax("stone_limestone",   8.8, 12.0, -0.2, H, -6.0,  3.5)
+    B.box_minmax("stone_limestone", -11.96, -8.84, -0.2, H, -5.76,  0.96)
+    B.box_minmax("stone_limestone",   8.84, 11.96, -0.2, H, -5.76,  0.96)
     B.box_minmax("stone_limestone", -12.0, 12.0, -0.2, H,  1.0,  4.2)
     B.mansard_roof("roof_slate", -12.1, 12.1, -9.1, -5.7, H, H + 1.8, H + 2.4, inset_mid=0.7, inset_top=1.3)
-    B.mansard_roof("roof_slate", -12.1, -8.7, -6.1,  3.6, H, H + 1.8, H + 2.4, inset_mid=0.7, inset_top=1.3)
-    B.mansard_roof("roof_slate",   8.7, 12.1, -6.1,  3.6, H, H + 1.8, H + 2.4, inset_mid=0.7, inset_top=1.3)
+    B.mansard_roof("roof_slate", -12.06, -8.74, -5.72,  0.92, H, H + 1.8, H + 2.4, inset_mid=0.7, inset_top=1.3)
+    B.mansard_roof("roof_slate",   8.74, 12.06, -5.72,  0.92, H, H + 1.8, H + 2.4, inset_mid=0.7, inset_top=1.3)
     B.mansard_roof("roof_slate", -12.1, 12.1,  0.9,  4.3, H, H + 1.8, H + 2.4, inset_mid=0.7, inset_top=1.3)
     add_invalides_wing_facade(-12.0, -9.0,  12.0, -9.0,  0.0, -1.0)
     add_invalides_wing_facade(-12.0,  3.5, -12.0, -9.0, -1.0,  0.0)
@@ -338,9 +338,9 @@ def build_invalides_dome():
         y0, r0 = dome_rings[i]
         y1, r1 = dome_rings[i + 1]
         B.cylinder("dome_lead", 0.0, y0, y1, dz, r0, r1, seg=24)
-        # Alternating horizontal weathered-gold laurel frieze ring at dome spring & oculus collar!
+        # Alternating horizontal weathered-gold laurel frieze ring at dome spring & oculus collar (+40 mm above base cap -> ZERO dome_gold/dome_lead Z-fight!)
         if i in (0, 4):
-            B.cylinder("dome_gold", 0.0, y0, y0 + 0.36, dz, r0 + 0.08, r0 + 0.04, seg=24)
+            B.cylinder("dome_gold", 0.0, y0 + 0.04, y0 + 0.38, dz, r0 + 0.10, r0 + 0.06, seg=24)
     # 12 Bold 3D Sculpted Vertical Gilded Dome Ribs ("Côtes du Dôme") + 12 Curved Gilded Trophy Panels between the dark lead channels!
     for k in range(12):
         a = 2.0 * math.pi * k / 12.0
@@ -1178,30 +1178,33 @@ def choose_bespoke_style(rng, cx, cz, is_etoile=False, is_apron=False, height_bi
 
 def add_wrought_iron_balcony(B, cx, cz, y_slab, L, nx, nz, ux, uz, ang, is_apron=False, is_art_deco=False):
     depth = 0.72 if is_art_deco else 0.56
-    bx, bz = cx + nx * (depth * 0.5 + 0.04), cz + nz * (depth * 0.5 + 0.04)
-    B.box("stone_trim", bx, y_slab, bz, L, 0.16 if is_art_deco else 0.14, depth, rot_y=ang)
-    rx, rz = cx + nx * (depth - 0.02), cz + nz * (depth - 0.02)
-    B.box("iron_wrought", rx, y_slab + 0.64, rz, L, 0.06, 0.06, rot_y=ang)
+    # Offset slab +20 mm clear of wall and cleanly below window sill top -> ZERO stone_pale/stone_trim Z-fight!
+    yb = y_slab - 0.05
+    bx, bz = cx + nx * (depth * 0.5 + 0.05), cz + nz * (depth * 0.5 + 0.05)
+    B.box("stone_trim", bx, yb, bz, L, 0.14 if is_art_deco else 0.12, depth, rot_y=ang)
+    rx, rz = cx + nx * (depth + 0.01), cz + nz * (depth + 0.01)
+    B.box("iron_wrought", rx, yb + 0.66, rz, L, 0.055, 0.055, rot_y=ang)
     if is_art_deco:
         # Horizontal modernist Art Deco twin rail bars!
-        B.box("iron_wrought", rx, y_slab + 0.42, rz, L, 0.045, 0.045, rot_y=ang)
-        B.box("iron_wrought", rx, y_slab + 0.22, rz, L, 0.045, 0.045, rot_y=ang)
+        B.box("iron_wrought", rx, yb + 0.44, rz, L, 0.042, 0.042, rot_y=ang)
+        B.box("iron_wrought", rx, yb + 0.24, rz, L, 0.042, 0.042, rot_y=ang)
     else:
-        B.box("iron_wrought", rx, y_slab + 0.14, rz, L, 0.05, 0.05, rot_y=ang)
+        B.box("iron_wrought", rx, yb + 0.16, rz, L, 0.046, 0.046, rot_y=ang)
     if not is_apron:
         for side in (-1.0, 1.0):
-            sx = cx + ux * (side * L * 0.49) + nx * (depth * 0.5)
-            sz = cz + uz * (side * L * 0.49) + nz * (depth * 0.5)
-            B.box("iron_wrought", sx, y_slab + 0.62, sz, 0.055, 0.055, depth, rot_y=ang)
+            sx = cx + ux * (side * (L * 0.5 - 0.05)) + nx * (depth * 0.5 + 0.03)
+            sz = cz + uz * (side * (L * 0.5 - 0.05)) + nz * (depth * 0.5 + 0.03)
+            B.box("iron_wrought", sx, yb + 0.60, sz, 0.042, 0.042, depth - 0.08, rot_y=ang)
         if not is_art_deco:
             n_bal = max(3, min(7, int(L / 1.15) + 1))
+            bx_r, bz_r = cx + nx * (depth - 0.03), cz + nz * (depth - 0.03)
             for k in range(n_bal):
-                t = -0.47 + 0.94 * (k / max(1, n_bal - 1))
-                B.box("iron_wrought", rx + ux * (t * L), y_slab + 0.38, rz + uz * (t * L), 0.05, 0.48, 0.05, rot_y=ang)
+                t = -0.46 + 0.92 * (k / max(1, n_bal - 1))
+                B.box("iron_wrought", bx_r + ux * (t * L), yb + 0.40, bz_r + uz * (t * L), 0.038, 0.44, 0.032, rot_y=ang)
             n_corb = max(2, min(5, int(L / 2.6) + 1))
             for k in range(n_corb):
                 t = -0.42 + 0.84 * (k / max(1, n_corb - 1))
-                B.box("stone_trim", cx + ux * (t * L) + nx * 0.24, y_slab - 0.16, cz + uz * (t * L) + nz * 0.24, 0.20, 0.22, 0.36, rot_y=ang)
+                B.box("stone_trim", cx + ux * (t * L) + nx * 0.26, yb - 0.18, cz + uz * (t * L) + nz * 0.26, 0.20, 0.20, 0.36, rot_y=ang)
 
 
 def add_detailed_window(B, wx, wz, fy, win_w, win_h, nx, nz, ux, uz, ang, style, is_street, is_apron, rng, bay_sp=2.6, edge_clear=1.4):
@@ -1211,87 +1214,87 @@ def add_detailed_window(B, wx, wz, fy, win_w, win_h, nx, nz, ux, uz, ang, style,
     arch = style["arch"]
     glass_mat = "glass_warm" if rng.random() < 0.24 else "glass_dark"
 
-    # 1) Art Deco tripartite window & Atelier steel-mullioned tall window: cleanly separated 4-plane depth stack (≥35 mm between every adjacent surface — ZERO Z-fighting!)
+    # 1) Art Deco tripartite window & Atelier steel-mullioned tall window: cleanly separated depth planes (>= 25 mm everywhere -> ZERO Z-fighting!)
     if arch == "art_deco_gradins":
         ww = min(1.58, max(0.88, win_w * 1.38)) if is_street else min(1.08, win_w)
         wh = win_h * 0.96
-        B.box("stone_dark", wx + nx * 0.025, cy, wz + nz * 0.025, ww + 0.14, wh + 0.10, 0.05, rot_y=ang)
-        B.box(glass_mat,    wx + nx * 0.068, cy, wz + nz * 0.068, ww, wh, 0.044, rot_y=ang)
-        B.box("stone_pale", wx + nx * 0.13, fy - 0.04, wz + nz * 0.13, ww + 0.24, 0.11, 0.22, rot_y=ang)
-        B.box("stone_trim", wx + nx * 0.13, fy + wh + 0.04, wz + nz * 0.13, ww + 0.24, 0.11, 0.22, rot_y=ang)
+        B.box("stone_dark", wx + nx * 0.040, cy, wz + nz * 0.040, ww + 0.12, wh + 0.04, 0.04, rot_y=ang)
+        B.box(glass_mat,    wx + nx * 0.082, cy, wz + nz * 0.082, ww - 0.02, wh - 0.02, 0.036, rot_y=ang)
+        B.box("stone_pale", wx + nx * 0.155, fy - 0.085, wz + nz * 0.155, ww + 0.26, 0.09, 0.22, rot_y=ang)
+        B.box("stone_trim", wx + nx * 0.165, fy + wh + 0.085, wz + nz * 0.165, ww + 0.26, 0.09, 0.22, rot_y=ang)
         if not is_apron:
             for side in (-1.0, 1.0):
-                B.box("stone_trim", wx + ux * side * (ww * 0.5 + 0.055) + nx * 0.09, cy,
-                      wz + uz * side * (ww * 0.5 + 0.055) + nz * 0.09, 0.075, wh + 0.10, 0.13, rot_y=ang)
+                B.box("stone_trim", wx + ux * side * (ww * 0.5 + 0.055) + nx * 0.095, cy,
+                      wz + uz * side * (ww * 0.5 + 0.055) + nz * 0.095, 0.075, wh + 0.10, 0.11, rot_y=ang)
             mull_xs = (-0.28, 0.28) if ww > 1.25 else (0.0,)
             for sgn in mull_xs:
-                B.box("iron_wrought", wx + ux * (sgn * ww) + nx * 0.108, cy, wz + uz * (sgn * ww) + nz * 0.108, 0.038, wh, 0.028, rot_y=ang)
-            B.box("iron_wrought", wx + nx * 0.122, fy + wh * 0.68, wz + nz * 0.122, ww, 0.034, 0.026, rot_y=ang)
+                B.box("iron_wrought", wx + ux * (sgn * ww) + nx * 0.118, cy, wz + uz * (sgn * ww) + nz * 0.118, 0.036, wh - 0.04, 0.024, rot_y=ang)
+            B.box("iron_wrought", wx + nx * 0.144, fy + wh * 0.68, wz + nz * 0.144, ww - 0.04, 0.032, 0.022, rot_y=ang)
         else:
-            B.box("iron_wrought", wx + nx * 0.108, cy, wz + nz * 0.108, 0.04, wh, 0.028, rot_y=ang)
+            B.box("iron_wrought", wx + nx * 0.118, cy, wz + nz * 0.118, 0.038, wh - 0.04, 0.024, rot_y=ang)
         return
 
     if arch == "atelier_verriere":
         ww = min(1.72, max(0.92, win_w * 1.44)) if is_street else min(1.08, win_w)
         wh = win_h * 1.10
         cy_a = fy + wh * 0.5
-        B.box("stone_dark", wx + nx * 0.025, cy_a, wz + nz * 0.025, ww + 0.14, wh + 0.10, 0.05, rot_y=ang)
-        B.box(glass_mat,    wx + nx * 0.068, cy_a, wz + nz * 0.068, ww, wh, 0.044, rot_y=ang)
-        B.box("stone_pale", wx + nx * 0.13, fy - 0.04, wz + nz * 0.13, ww + 0.24, 0.11, 0.22, rot_y=ang)
-        B.box("stone_trim", wx + nx * 0.13, fy + wh + 0.04, wz + nz * 0.13, ww + 0.24, 0.12, 0.22, rot_y=ang)
+        B.box("stone_dark", wx + nx * 0.040, cy_a, wz + nz * 0.040, ww + 0.12, wh + 0.04, 0.04, rot_y=ang)
+        B.box(glass_mat,    wx + nx * 0.082, cy_a, wz + nz * 0.082, ww - 0.02, wh - 0.02, 0.036, rot_y=ang)
+        B.box("stone_pale", wx + nx * 0.155, fy - 0.085, wz + nz * 0.155, ww + 0.26, 0.09, 0.22, rot_y=ang)
+        B.box("stone_trim", wx + nx * 0.165, fy + wh + 0.085, wz + nz * 0.165, ww + 0.26, 0.10, 0.22, rot_y=ang)
         if not is_apron:
             for sgn in (-0.28, 0.0, 0.28):
-                B.box("iron_wrought", wx + ux * (sgn * ww) + nx * 0.108, cy_a, wz + uz * (sgn * ww) + nz * 0.108, 0.034, wh, 0.028, rot_y=ang)
+                B.box("iron_wrought", wx + ux * (sgn * ww) + nx * 0.118, cy_a, wz + uz * (sgn * ww) + nz * 0.118, 0.034, wh - 0.04, 0.024, rot_y=ang)
             for frac in (0.36, 0.70):
-                B.box("iron_wrought", wx + nx * 0.122, fy + wh * frac, wz + nz * 0.122, ww, 0.032, 0.026, rot_y=ang)
+                B.box("iron_wrought", wx + nx * 0.144, fy + wh * frac, wz + nz * 0.144, ww - 0.04, 0.030, 0.022, rot_y=ang)
         else:
-            B.box("iron_wrought", wx + nx * 0.108, cy_a, wz + nz * 0.108, 0.04, wh, 0.028, rot_y=ang)
+            B.box("iron_wrought", wx + nx * 0.118, cy_a, wz + nz * 0.118, 0.038, wh - 0.04, 0.024, rot_y=ang)
         return
 
-    # 2) Classic Haussmann / Parisian Tall French Casement Window (clean 4-plane depth stack: wall 0.00 -> reveal +0.050 -> glass +0.090 -> v-muntin +0.122 -> h-transom +0.135 -> jambs +0.155 -> sill/lintel +0.240!)
-    B.box("stone_dark", wx + nx * 0.025, cy, wz + nz * 0.025, win_w + 0.12, win_h + 0.10, 0.05, rot_y=ang)
-    B.box(glass_mat,    wx + nx * 0.068, cy, wz + nz * 0.068, win_w - 0.02, win_h - 0.02, 0.044, rot_y=ang)
+    # 2) Classic Haussmann / Parisian Tall French Casement Window (strictly separated planes >= 25 mm on ALL 6 faces -> ZERO Z-fighting!)
+    B.box("stone_dark", wx + nx * 0.040, cy, wz + nz * 0.040, win_w + 0.10, win_h + 0.04, 0.04, rot_y=ang)
+    B.box(glass_mat,    wx + nx * 0.082, cy, wz + nz * 0.082, win_w - 0.02, win_h - 0.02, 0.036, rot_y=ang)
     frame_mat = "stone_pale" if style["facade_mat"] in ("paris_brick", "plaster_ochre", "plaster_rose") else "stone_trim"
-    # Projecting carved limestone sill (lean 3-box window on far-horizon apron blocks keeps 418 edge îlots crisp & GPU-fast!)
-    B.box("stone_pale", wx + nx * 0.13, fy - 0.045, wz + nz * 0.13, win_w + 0.24, 0.11, 0.22, rot_y=ang)
+    # Projecting carved limestone sill cleanly below jamb bottom & above balcony slab!
+    B.box("stone_pale", wx + nx * 0.155, fy - 0.090, wz + nz * 0.155, win_w + 0.26, 0.08, 0.20, rot_y=ang)
     if is_apron:
         return
-    B.box(frame_mat,    wx + nx * 0.108, cy, wz + nz * 0.108, 0.036, win_h - 0.02, 0.028, rot_y=ang)
+    B.box(frame_mat,    wx + nx * 0.118, cy, wz + nz * 0.118, 0.034, win_h - 0.06, 0.024, rot_y=ang)
 
-    # Slender upper transom bar (cleanly +13 mm proud of vertical muntin -> ZERO cross-muntin Z-fighting!)
-    B.box(frame_mat, wx + nx * 0.122, fy + win_h * 0.68, wz + nz * 0.122, win_w - 0.02, 0.032, 0.026, rot_y=ang)
-    # Crisp vertical stone jamb moldings framing every window recess (especially strong on brick & plaster facades!)
+    # Slender upper transom bar (cleanly +26 mm proud of vertical muntin -> ZERO cross-muntin Z-fighting!)
+    B.box(frame_mat, wx + nx * 0.144, fy + win_h * 0.68, wz + nz * 0.144, win_w - 0.06, 0.030, 0.022, rot_y=ang)
+    # Crisp vertical stone jamb moldings framing every window recess (height cleanly taller than stone_dark reveal -> ZERO top/bottom coplanarity!)
     jamb_w = 0.095 if style["facade_mat"] == "paris_brick" else 0.065
     for side in (-1.0, 1.0):
-        B.box("stone_trim", wx + ux * side * (win_w * 0.5 + jamb_w * 0.5 + 0.015) + nx * 0.09, cy,
-              wz + uz * side * (win_w * 0.5 + jamb_w * 0.5 + 0.015) + nz * 0.09, jamb_w, win_h + 0.10, 0.13, rot_y=ang)
+        B.box("stone_trim", wx + ux * side * (win_w * 0.5 + jamb_w * 0.5 + 0.025) + nx * 0.098, cy,
+              wz + uz * side * (win_w * 0.5 + jamb_w * 0.5 + 0.025) + nz * 0.098, jamb_w, win_h + 0.10, 0.11, rot_y=ang)
 
     if is_street:
         head = style["win_head"]
-        hy = fy + win_h + 0.06
+        hy = fy + win_h + 0.105
         if head == "pediment_tri":
-            B.box("stone_trim", wx + nx * 0.14, hy, wz + nz * 0.14, win_w + 0.30, 0.11, 0.22, rot_y=ang)
-            B.box("stone_pale", wx + nx * 0.13, hy + 0.13, wz + nz * 0.13, win_w * 0.54, 0.13, 0.18, rot_y=ang)
+            B.box("stone_trim", wx + nx * 0.165, hy, wz + nz * 0.165, win_w + 0.30, 0.09, 0.22, rot_y=ang)
+            B.box("stone_pale", wx + nx * 0.140, hy + 0.125, wz + nz * 0.140, win_w * 0.54, 0.12, 0.16, rot_y=ang)
         elif head == "pediment_hood":
-            B.box("stone_trim", wx + nx * 0.15, hy + 0.02, wz + nz * 0.15, win_w + 0.32, 0.14, 0.24, rot_y=ang)
+            B.box("stone_trim", wx + nx * 0.175, hy + 0.015, wz + nz * 0.175, win_w + 0.32, 0.12, 0.24, rot_y=ang)
         elif head == "keystone":
-            B.box("stone_trim", wx + nx * 0.13, hy, wz + nz * 0.13, win_w + 0.24, 0.12, 0.20, rot_y=ang)
-            B.box("stone_pale", wx + nx * 0.16, hy + 0.02, wz + nz * 0.16, 0.22, 0.24, 0.21, rot_y=ang)
+            B.box("stone_trim", wx + nx * 0.155, hy, wz + nz * 0.155, win_w + 0.24, 0.10, 0.19, rot_y=ang)
+            B.box("stone_pale", wx + nx * 0.185, hy + 0.02, wz + nz * 0.185, 0.22, 0.24, 0.21, rot_y=ang)
         else:
-            B.box("stone_trim", wx + nx * 0.13, hy + 0.01, wz + nz * 0.13, win_w + 0.22, 0.14, 0.20, rot_y=ang)
+            B.box("stone_trim", wx + nx * 0.155, hy + 0.005, wz + nz * 0.155, win_w + 0.22, 0.11, 0.19, rot_y=ang)
 
         # Clean, proportional folding Parisian persienne shutters ONLY where bay spacing & edge margins cleanly fit them (ZERO overlaps or corner overhang!)
         sh_w = min(0.34, max(0.24, win_w * 0.42))
         if style["has_shutters"] and bay_sp >= (win_w + sh_w * 2.0 + 0.26) and edge_clear >= (win_w * 0.5 + sh_w + 0.16):
-            off_s = win_w * 0.5 + jamb_w + sh_w * 0.5 + 0.025
+            off_s = win_w * 0.5 + jamb_w + sh_w * 0.5 + 0.045
             for side in (-1.0, 1.0):
                 ajar = rng.uniform(-0.16, 0.16) if rng.random() < 0.20 else 0.0
-                B.box(style["shutter_mat"], wx + ux * side * off_s + nx * (0.115 + abs(ajar) * 0.10), cy,
-                      wz + uz * side * off_s + nz * (0.115 + abs(ajar) * 0.10), sh_w, win_h * 0.96, 0.065, rot_y=ang + ajar)
+                B.box(style["shutter_mat"], wx + ux * side * off_s + nx * (0.125 + abs(ajar) * 0.10), cy,
+                      wz + uz * side * off_s + nz * (0.125 + abs(ajar) * 0.10), sh_w, win_h * 0.94, 0.055, rot_y=ang + ajar)
 
         if style["balcony_mode"] == "window_guards":
-            B.box("iron_wrought", wx + nx * 0.17, fy + 0.30, wz + nz * 0.17, win_w + 0.08, 0.045, 0.045, rot_y=ang)
-            B.box("iron_wrought", wx + nx * 0.17, fy + 0.14, wz + nz * 0.17, win_w * 0.82, 0.24, 0.032, rot_y=ang)
+            B.box("iron_wrought", wx + nx * 0.195, fy + 0.30, wz + nz * 0.195, win_w + 0.08, 0.040, 0.040, rot_y=ang)
+            B.box("iron_wrought", wx + nx * 0.165, fy + 0.14, wz + nz * 0.165, win_w * 0.80, 0.22, 0.028, rot_y=ang)
     else:
         B.box("stone_trim", wx + nx * 0.12, fy + win_h + 0.045, wz + nz * 0.12, win_w + 0.20, 0.11, 0.18, rot_y=ang)
 
@@ -1645,16 +1648,16 @@ def add_paris_parcel(B, pts, style, edge_roles, rng, is_apron=False):
             # 5) MEDIEVAL / 16TH C. EXPOSED DARK-OAK HALF-TIMBERED COLOMBAGES (separated H/V timber planes cleanly behind window glass +0.090!)
             elif arch == "medieval_colombages":
                 for fy in floor_ys:
-                    B.box("wood_timber", mx + nx * 0.045, fy - 0.14, mz + nz * 0.045, L + 0.06, 0.18, 0.06, rot_y=ang)
+                    B.box("wood_timber", mx + nx * 0.055, fy - 0.16, mz + nz * 0.055, L + 0.06, 0.16, 0.04, rot_y=ang)
                 n_post = max(3, int(L / 1.9) + 1)
                 for pk in range(n_post):
                     t = pk / max(1, n_post - 1)
-                    B.box("wood_timber", x0 + dx * t + nx * 0.035, (y_gf + h_eave) * 0.5, z0 + dz * t + nz * 0.035, 0.16, h_eave - y_gf, 0.05, rot_y=ang)
+                    B.box("wood_timber", x0 + dx * t + nx * 0.022, (y_gf + h_eave) * 0.5, z0 + dz * t + nz * 0.022, 0.14, h_eave - y_gf - 0.06, 0.03, rot_y=ang)
                 # Diagonal timber bracing struts on outer corners
                 for sgn in (0.12, 0.88):
-                    pA = (x0 + dx * sgn + nx * 0.04, y_gf + 0.1, z0 + dz * sgn + nz * 0.04)
-                    pB = (x0 + dx * (sgn + (0.08 if sgn < 0.5 else -0.08)) + nx * 0.04, h_eave - 0.2, z0 + dz * (sgn + (0.08 if sgn < 0.5 else -0.08)) + nz * 0.04)
-                    B.strut("wood_timber", pA, pB, 0.14, 0.06)
+                    pA = (x0 + dx * sgn + nx * 0.035, y_gf + 0.12, z0 + dz * sgn + nz * 0.035)
+                    pB = (x0 + dx * (sgn + (0.08 if sgn < 0.5 else -0.08)) + nx * 0.035, h_eave - 0.22, z0 + dz * (sgn + (0.08 if sgn < 0.5 else -0.08)) + nz * 0.035)
+                    B.strut("wood_timber", pA, pB, 0.13, 0.035)
 
             # General stonework details (dentils, rusticated base, alternating stone corner quoins)
             if arch not in ("medieval_colombages", "rivoli_arcade", "concorde_colonnade"):

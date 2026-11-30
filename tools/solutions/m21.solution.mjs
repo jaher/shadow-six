@@ -137,7 +137,7 @@ export const STAGES = [
     await spyInject(D, 'e4', [[302.0, 154.0], [326.0, 160.0], [355.0, 164.5]], (u) => u.x > 356.5 && u.brain?.atWait, 'e4 at east halt');
 
     // Sniper walks unobstructed along Blvd Saint-Germain to Left Bank quay opposite Parvis Notre-Dame
-    await walkWay(D, 'sniper', [[296.0, 152.0], [334.0, 162.0], [372.0, 168.0], [382.0, 164.0]], 0.8);
+    await walkWay(D, 'sniper', [[296.0, 152.0], [334.0, 162.0], [372.0, 168.0], [387.0, 166.0]], 0.8);
     D.checkpoint('D1 Sniper on Left Bank quay opposite Notre-Dame');
 
     await D.until(() => Math.sin(kremer.heading) < 0.2, 120, 'Kremer facing away');
@@ -168,8 +168,8 @@ export const STAGES = [
   ['E', 'Hôtel Meurice Kommandantur: cut master bridge switch (o2) & converge on Place de la Concorde', async (D) => {
     // Route cleanly through the Kommandantur front gate at (264, 90)
     await walkWay(D, 'spy', [
-      [384.0, 167.0], [372.0, 169.0], [352.0, 164.0], [304.0, 153.0], [276.0, 144.0], [276.5, 130.0], [280.0, 125.0],
-      [281.0, 115.0], [282.0, 103.0], [275.0, 95.0], [264.0, 93.0], [264.0, 88.5], [269.0, 88.5],
+      [384.0, 167.0], [372.0, 169.0], [352.0, 164.0], [304.0, 153.0], [276.0, 144.0], [276.5, 130.0], [278.5, 123.0],
+      [279.0, 114.2], [280.5, 104.0], [275.0, 95.0], [264.0, 93.0], [264.0, 88.5], [269.0, 88.5],
     ], 1.0);
     D.checkpoint('E1 Spy inside Kommandantur courtyard');
 
@@ -186,14 +186,14 @@ export const STAGES = [
     // Exit through the front gate at (264, 90) & clear Pont Royal corridor so Sniper & Spy walk cleanly to Place de la Concorde dock
     await spyInject(D, 'e7', [[264.0, 90.8], [269.0, 90.8]]);
     await spyInject(D, 'e6', [[276.0, 95.5], [282.5, 101.5]]);
-    await spyInject(D, 'e2', [[281.0, 115.0], [279.0, 125.0], [273.5, 129.0]]);
+    await spyInject(D, 'e2', [[279.0, 114.2], [278.0, 124.5], [273.5, 129.0]]);
     await spyInject(D, 'e3', [[276.5, 128.0], [279.5, 125.5]]);
 
     // Team converges on Place de la Concorde dock from across Paris:
     // Green Beret crosses Pont de la Concorde directly from Les Invalides; Spy & Sniper cross Pont Royal!
     await walkWay(D, 'greenberet', [[213.5, 108.0], [213.8, 97.8], [216.0, 90.2], [218.5, 89.0], [230.5, 90.5]], 1.0);
-    await walkWay(D, 'spy', [[281.0, 115.0], [282.0, 102.0], [266.0, 96.0], [244.0, 92.0], [231.0, 90.5]], 1.0);
-    await walkWay(D, 'sniper', [[277.0, 144.0], [277.0, 129.0], [281.0, 115.0], [282.0, 102.0], [266.0, 96.0], [244.0, 91.5], [234.0, 88.5]], 1.0);
+    await walkWay(D, 'spy', [[278.5, 123.0], [279.0, 114.2], [280.5, 104.0], [266.0, 96.0], [244.0, 92.0], [231.0, 90.5]], 1.0);
+    await walkWay(D, 'sniper', [[277.0, 144.0], [277.0, 129.0], [278.5, 123.0], [279.0, 114.2], [280.5, 104.0], [266.0, 96.0], [244.0, 91.5], [234.0, 88.5]], 1.0);
     D.checkpoint('E3 full squad converged at Place de la Concorde boat dock');
   }],
 
