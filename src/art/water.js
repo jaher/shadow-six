@@ -101,6 +101,11 @@ export function waterBodyDescriptors(grid, mission = {}, theater = 'temperate', 
     // softened so the shore band reads as broken water, not a snow bank
     if (W?.shoreFoam != null) d.shoreFoam = W.shoreFoam;
     if (W?.foam != null) d.foam = W.foam;
+    if (W?.caustics != null) d.caustics = W.caustics;
+    if (W?.roughness != null) d.roughness = W.roughness;
+    if (W?.slopeScale != null) d.slopeScale = W.slopeScale;
+    if (W?.detailScale != null) d.detailScale = W.detailScale;
+    if (W?.turbidity != null) d.turbidity = W.turbidity;
     if (W?.surf && d.surf) d.surf = { ...d.surf, ...W.surf };
     // `reflUnbias`: the planar reflection displaced by the ripples only (unset: as before) — LIGHTS OUT e05's moat, where
     // the level surface's own offset left a pale band of sky between every wall and its reflection
@@ -530,8 +535,8 @@ function* buildWaterG(R, world, grid, mission, theater, o, sliced) {
     quality: Q, terrain: o.terrain ? [o.terrain, o.apron?.mesh].filter(Boolean) : undefined, lateDecals: true,
     ...windSpectra(world.wind), ...(mission.water?.mirrorRange > 0 ? { mirrorRange: mission.water.mirrorRange } : {}),
   });
-  // bridge piers / trestle bents of the library buildings (map-builder → world.waterObstacles) shape the flow
-  const obst = o.obstacles || world.waterObstacles || [];
+  // bridge piers / trestle bents of the library buildings (map-builder → world.waterObstacles) + mission water obstacles shape the flow
+  const obst = [...(o.obstacles || world.waterObstacles || []), ...(mission.water?.obstacles || [])];
   if (obst.length) {
     for (const d of descs) {
       const P = d.polygon || [];
@@ -622,6 +627,9 @@ function* buildWaterG(R, world, grid, mission, theater, o, sliced) {
         if (d) dry.push(d);
       }
       raftDryHulls(world, addDry);
+      for (const h of world.staticDryHulls || []) {
+        if (h?.object3d && h?.plan) addDry(h.object3d, h.plan, h.dz || 0);
+      }
       system.setDryHulls(dry);
       // the diving Marine shown under the surface: drawn through it, readable (WaterSystem.setSubmerged)
       sub.length = 0;

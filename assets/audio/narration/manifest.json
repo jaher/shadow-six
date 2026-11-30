@@ -31620,6 +31620,1485 @@
      ]
     }
    ]
+  },
+  "m21": {
+   "lines": [
+    {
+     "id": "head",
+     "text": "Mission 21. Paris Burning. Paris, France. August 22, 1944.",
+     "files": [
+      "narration/m21/head.ogg",
+      "narration/m21/head.m4a"
+     ],
+     "duration": 4.748,
+     "wer": null,
+     "asrErrors": null,
+     "words": [
+      {
+       "w": "Mission",
+       "s": 0.25,
+       "e": 0.634
+      },
+      {
+       "w": "21",
+       "s": 0.664,
+       "e": 0.838
+      },
+      {
+       "w": "Paris",
+       "s": 1.118,
+       "e": 1.418
+      },
+      {
+       "w": "Burning",
+       "s": 1.448,
+       "e": 1.832
+      },
+      {
+       "w": "Paris",
+       "s": 2.112,
+       "e": 2.412
+      },
+      {
+       "w": "France",
+       "s": 2.552,
+       "e": 2.894
+      },
+      {
+       "w": "August",
+       "s": 3.174,
+       "e": 3.516
+      },
+      {
+       "w": "22",
+       "s": 3.546,
+       "e": 3.72
+      },
+      {
+       "w": "1944",
+       "s": 3.86,
+       "e": 4.118
+      }
+     ]
+    },
+    {
+     "id": "hist",
+     "text": "August 1944. Paris has risen against four years of occupation while General Leclerc’s 2nd Armored Division races toward the gates. Berlin has ordered the Gross-Paris Kommandantur at Hôtel Meurice to jam FFI radios from the Eiffel Tower, blow every Seine bridge, and silence the cathedral bells of Notre-Dame.",
+     "files": [
+      "narration/m21/hist.ogg",
+      "narration/m21/hist.m4a"
+     ],
+     "duration": 17.956,
+     "wer": null,
+     "asrErrors": null,
+     "words": [
+      {
+       "w": "August",
+       "s": 0.25,
+       "e": 0.592
+      },
+      {
+       "w": "1944",
+       "s": 0.622,
+       "e": 0.88
+      },
+      {
+       "w": "Paris",
+       "s": 1.16,
+       "e": 1.46
+      },
+      {
+       "w": "has",
+       "s": 1.49,
+       "e": 1.706
+      },
+      {
+       "w": "risen",
+       "s": 1.736,
+       "e": 2.036
+      },
+      {
+       "w": "against",
+       "s": 2.066,
+       "e": 2.45
+      },
+      {
+       "w": "four",
+       "s": 2.48,
+       "e": 2.738
+      },
+      {
+       "w": "years",
+       "s": 2.768,
+       "e": 3.068
+      },
+      {
+       "w": "of",
+       "s": 3.098,
+       "e": 3.272
+      },
+      {
+       "w": "occupation",
+       "s": 3.302,
+       "e": 3.812
+      },
+      {
+       "w": "while",
+       "s": 3.842,
+       "e": 4.142
+      },
+      {
+       "w": "General",
+       "s": 4.172,
+       "e": 4.556
+      },
+      {
+       "w": "Leclerc’s",
+       "s": 4.586,
+       "e": 5.012
+      },
+      {
+       "w": "2nd",
+       "s": 5.042,
+       "e": 5.258
+      },
+      {
+       "w": "Armored",
+       "s": 5.288,
+       "e": 5.672
+      },
+      {
+       "w": "Division",
+       "s": 5.702,
+       "e": 6.128
+      },
+      {
+       "w": "races",
+       "s": 6.158,
+       "e": 6.458
+      },
+      {
+       "w": "toward",
+       "s": 6.488,
+       "e": 6.83
+      },
+      {
+       "w": "the",
+       "s": 6.86,
+       "e": 7.076
+      },
+      {
+       "w": "gates",
+       "s": 7.106,
+       "e": 7.406
+      },
+      {
+       "w": "Berlin",
+       "s": 7.686,
+       "e": 8.028
+      },
+      {
+       "w": "has",
+       "s": 8.058,
+       "e": 8.274
+      },
+      {
+       "w": "ordered",
+       "s": 8.304,
+       "e": 8.688
+      },
+      {
+       "w": "the",
+       "s": 8.718,
+       "e": 8.934
+      },
+      {
+       "w": "Gross-Paris",
+       "s": 8.964,
+       "e": 9.474
+      },
+      {
+       "w": "Kommandantur",
+       "s": 9.504,
+       "e": 10.098
+      },
+      {
+       "w": "at",
+       "s": 10.128,
+       "e": 10.302
+      },
+      {
+       "w": "Hôtel",
+       "s": 10.332,
+       "e": 10.632
+      },
+      {
+       "w": "Meurice",
+       "s": 10.662,
+       "e": 11.046
+      },
+      {
+       "w": "to",
+       "s": 11.076,
+       "e": 11.25
+      },
+      {
+       "w": "jam",
+       "s": 11.28,
+       "e": 11.496
+      },
+      {
+       "w": "FFI",
+       "s": 11.526,
+       "e": 11.742
+      },
+      {
+       "w": "radios",
+       "s": 11.772,
+       "e": 12.114
+      },
+      {
+       "w": "from",
+       "s": 12.144,
+       "e": 12.402
+      },
+      {
+       "w": "the",
+       "s": 12.432,
+       "e": 12.648
+      },
+      {
+       "w": "Eiffel",
+       "s": 12.678,
+       "e": 13.02
+      },
+      {
+       "w": "Tower",
+       "s": 13.05,
+       "e": 13.35
+      },
+      {
+       "w": "blow",
+       "s": 13.49,
+       "e": 13.748
+      },
+      {
+       "w": "every",
+       "s": 13.778,
+       "e": 14.078
+      },
+      {
+       "w": "Seine",
+       "s": 14.108,
+       "e": 14.408
+      },
+      {
+       "w": "bridge",
+       "s": 14.438,
+       "e": 14.78
+      },
+      {
+       "w": "and",
+       "s": 14.92,
+       "e": 15.136
+      },
+      {
+       "w": "silence",
+       "s": 15.166,
+       "e": 15.55
+      },
+      {
+       "w": "the",
+       "s": 15.58,
+       "e": 15.796
+      },
+      {
+       "w": "cathedral",
+       "s": 15.826,
+       "e": 16.294
+      },
+      {
+       "w": "bells",
+       "s": 16.324,
+       "e": 16.624
+      },
+      {
+       "w": "of",
+       "s": 16.654,
+       "e": 16.828
+      },
+      {
+       "w": "Notre-Dame",
+       "s": 16.858,
+       "e": 17.326
+      }
+     ]
+    },
+    {
+     "id": "p0",
+     "text": "Paris has risen against the occupation, and the garrison has wired the Seine bridges to blow before pulling back. Cut the detonator switch, eliminate the demolition commander and escape down the river.",
+     "files": [
+      "narration/m21/p0.ogg",
+      "narration/m21/p0.m4a"
+     ],
+     "duration": 12.132,
+     "wer": null,
+     "asrErrors": null,
+     "words": [
+      {
+       "w": "Paris",
+       "s": 0.25,
+       "e": 0.55
+      },
+      {
+       "w": "has",
+       "s": 0.58,
+       "e": 0.796
+      },
+      {
+       "w": "risen",
+       "s": 0.826,
+       "e": 1.126
+      },
+      {
+       "w": "against",
+       "s": 1.156,
+       "e": 1.54
+      },
+      {
+       "w": "the",
+       "s": 1.57,
+       "e": 1.786
+      },
+      {
+       "w": "occupation",
+       "s": 1.816,
+       "e": 2.326
+      },
+      {
+       "w": "and",
+       "s": 2.466,
+       "e": 2.682
+      },
+      {
+       "w": "the",
+       "s": 2.712,
+       "e": 2.928
+      },
+      {
+       "w": "garrison",
+       "s": 2.958,
+       "e": 3.384
+      },
+      {
+       "w": "has",
+       "s": 3.414,
+       "e": 3.63
+      },
+      {
+       "w": "wired",
+       "s": 3.66,
+       "e": 3.96
+      },
+      {
+       "w": "the",
+       "s": 3.99,
+       "e": 4.206
+      },
+      {
+       "w": "Seine",
+       "s": 4.236,
+       "e": 4.536
+      },
+      {
+       "w": "bridges",
+       "s": 4.566,
+       "e": 4.95
+      },
+      {
+       "w": "to",
+       "s": 4.98,
+       "e": 5.154
+      },
+      {
+       "w": "blow",
+       "s": 5.184,
+       "e": 5.442
+      },
+      {
+       "w": "before",
+       "s": 5.472,
+       "e": 5.814
+      },
+      {
+       "w": "pulling",
+       "s": 5.844,
+       "e": 6.228
+      },
+      {
+       "w": "back",
+       "s": 6.258,
+       "e": 6.516
+      },
+      {
+       "w": "Cut",
+       "s": 6.796,
+       "e": 7.012
+      },
+      {
+       "w": "the",
+       "s": 7.042,
+       "e": 7.258
+      },
+      {
+       "w": "detonator",
+       "s": 7.288,
+       "e": 7.756
+      },
+      {
+       "w": "switch",
+       "s": 7.786,
+       "e": 8.128
+      },
+      {
+       "w": "eliminate",
+       "s": 8.268,
+       "e": 8.736
+      },
+      {
+       "w": "the",
+       "s": 8.766,
+       "e": 8.982
+      },
+      {
+       "w": "demolition",
+       "s": 9.012,
+       "e": 9.522
+      },
+      {
+       "w": "commander",
+       "s": 9.552,
+       "e": 10.02
+      },
+      {
+       "w": "and",
+       "s": 10.05,
+       "e": 10.266
+      },
+      {
+       "w": "escape",
+       "s": 10.296,
+       "e": 10.638
+      },
+      {
+       "w": "down",
+       "s": 10.668,
+       "e": 10.926
+      },
+      {
+       "w": "the",
+       "s": 10.956,
+       "e": 11.172
+      },
+      {
+       "w": "river",
+       "s": 11.202,
+       "e": 11.502
+      }
+     ]
+    },
+    {
+     "id": "p1",
+     "text": "Your team inserts across three quarters of occupied Paris, officer. On the Champ de Mars, the Green Beret slips under the Eiffel Tower arch to sabotage the Wehrmacht radio-jammer blocking Resistance comms, then fights east past Les Invalides to Pont de la Concorde. Behind Café de la Seine, the Spy secures a German officer uniform to cross Pont Royal into Hôtel Meurice and cut the master bridge detonator switch. Down on the Quai d’Orsay, the Marine dives beneath the Seine to seize the moored patrol boat at Place de la Concorde. East down Boulevard Saint-Germain, the Sniper eliminates Oberstleutnant Kremer across the Petit Bras, crosses Pont au Double onto Île de la Cité to ring the Great Bourdon Bell of Notre-Dame and hoist the Tricolore, then blows the Kommandantur demolition truck before all four escape west down the Seine past the Eiffel Tower.",
+     "files": [
+      "narration/m21/p1.ogg",
+      "narration/m21/p1.m4a"
+     ],
+     "duration": 49.248,
+     "wer": null,
+     "asrErrors": null,
+     "words": [
+      {
+       "w": "Your",
+       "s": 0.25,
+       "e": 0.508
+      },
+      {
+       "w": "team",
+       "s": 0.538,
+       "e": 0.796
+      },
+      {
+       "w": "inserts",
+       "s": 0.826,
+       "e": 1.21
+      },
+      {
+       "w": "across",
+       "s": 1.24,
+       "e": 1.582
+      },
+      {
+       "w": "three",
+       "s": 1.612,
+       "e": 1.912
+      },
+      {
+       "w": "quarters",
+       "s": 1.942,
+       "e": 2.368
+      },
+      {
+       "w": "of",
+       "s": 2.398,
+       "e": 2.572
+      },
+      {
+       "w": "occupied",
+       "s": 2.602,
+       "e": 3.028
+      },
+      {
+       "w": "Paris",
+       "s": 3.058,
+       "e": 3.358
+      },
+      {
+       "w": "officer",
+       "s": 3.498,
+       "e": 3.882
+      },
+      {
+       "w": "On",
+       "s": 4.162,
+       "e": 4.336
+      },
+      {
+       "w": "the",
+       "s": 4.366,
+       "e": 4.582
+      },
+      {
+       "w": "Champ",
+       "s": 4.612,
+       "e": 4.912
+      },
+      {
+       "w": "de",
+       "s": 4.942,
+       "e": 5.116
+      },
+      {
+       "w": "Mars",
+       "s": 5.146,
+       "e": 5.404
+      },
+      {
+       "w": "the",
+       "s": 5.544,
+       "e": 5.76
+      },
+      {
+       "w": "Green",
+       "s": 5.79,
+       "e": 6.09
+      },
+      {
+       "w": "Beret",
+       "s": 6.12,
+       "e": 6.42
+      },
+      {
+       "w": "slips",
+       "s": 6.45,
+       "e": 6.75
+      },
+      {
+       "w": "under",
+       "s": 6.78,
+       "e": 7.08
+      },
+      {
+       "w": "the",
+       "s": 7.11,
+       "e": 7.326
+      },
+      {
+       "w": "Eiffel",
+       "s": 7.356,
+       "e": 7.698
+      },
+      {
+       "w": "Tower",
+       "s": 7.728,
+       "e": 8.028
+      },
+      {
+       "w": "arch",
+       "s": 8.058,
+       "e": 8.316
+      },
+      {
+       "w": "to",
+       "s": 8.346,
+       "e": 8.52
+      },
+      {
+       "w": "sabotage",
+       "s": 8.55,
+       "e": 8.976
+      },
+      {
+       "w": "the",
+       "s": 9.006,
+       "e": 9.222
+      },
+      {
+       "w": "Wehrmacht",
+       "s": 9.252,
+       "e": 9.72
+      },
+      {
+       "w": "radio-jammer",
+       "s": 9.75,
+       "e": 10.302
+      },
+      {
+       "w": "blocking",
+       "s": 10.332,
+       "e": 10.758
+      },
+      {
+       "w": "Resistance",
+       "s": 10.788,
+       "e": 11.298
+      },
+      {
+       "w": "comms",
+       "s": 11.328,
+       "e": 11.628
+      },
+      {
+       "w": "then",
+       "s": 11.768,
+       "e": 12.026
+      },
+      {
+       "w": "fights",
+       "s": 12.056,
+       "e": 12.398
+      },
+      {
+       "w": "east",
+       "s": 12.428,
+       "e": 12.686
+      },
+      {
+       "w": "past",
+       "s": 12.716,
+       "e": 12.974
+      },
+      {
+       "w": "Les",
+       "s": 13.004,
+       "e": 13.22
+      },
+      {
+       "w": "Invalides",
+       "s": 13.25,
+       "e": 13.718
+      },
+      {
+       "w": "to",
+       "s": 13.748,
+       "e": 13.922
+      },
+      {
+       "w": "Pont",
+       "s": 13.952,
+       "e": 14.21
+      },
+      {
+       "w": "de",
+       "s": 14.24,
+       "e": 14.414
+      },
+      {
+       "w": "la",
+       "s": 14.444,
+       "e": 14.618
+      },
+      {
+       "w": "Concorde",
+       "s": 14.648,
+       "e": 15.074
+      },
+      {
+       "w": "Behind",
+       "s": 15.354,
+       "e": 15.696
+      },
+      {
+       "w": "Café",
+       "s": 15.726,
+       "e": 15.984
+      },
+      {
+       "w": "de",
+       "s": 16.014,
+       "e": 16.188
+      },
+      {
+       "w": "la",
+       "s": 16.218,
+       "e": 16.392
+      },
+      {
+       "w": "Seine",
+       "s": 16.422,
+       "e": 16.722
+      },
+      {
+       "w": "the",
+       "s": 16.862,
+       "e": 17.078
+      },
+      {
+       "w": "Spy",
+       "s": 17.108,
+       "e": 17.324
+      },
+      {
+       "w": "secures",
+       "s": 17.354,
+       "e": 17.738
+      },
+      {
+       "w": "a",
+       "s": 17.768,
+       "e": 17.9
+      },
+      {
+       "w": "German",
+       "s": 17.93,
+       "e": 18.272
+      },
+      {
+       "w": "officer",
+       "s": 18.302,
+       "e": 18.686
+      },
+      {
+       "w": "uniform",
+       "s": 18.716,
+       "e": 19.1
+      },
+      {
+       "w": "to",
+       "s": 19.13,
+       "e": 19.304
+      },
+      {
+       "w": "cross",
+       "s": 19.334,
+       "e": 19.634
+      },
+      {
+       "w": "Pont",
+       "s": 19.664,
+       "e": 19.922
+      },
+      {
+       "w": "Royal",
+       "s": 19.952,
+       "e": 20.252
+      },
+      {
+       "w": "into",
+       "s": 20.282,
+       "e": 20.54
+      },
+      {
+       "w": "Hôtel",
+       "s": 20.57,
+       "e": 20.87
+      },
+      {
+       "w": "Meurice",
+       "s": 20.9,
+       "e": 21.284
+      },
+      {
+       "w": "and",
+       "s": 21.314,
+       "e": 21.53
+      },
+      {
+       "w": "cut",
+       "s": 21.56,
+       "e": 21.776
+      },
+      {
+       "w": "the",
+       "s": 21.806,
+       "e": 22.022
+      },
+      {
+       "w": "master",
+       "s": 22.052,
+       "e": 22.394
+      },
+      {
+       "w": "bridge",
+       "s": 22.424,
+       "e": 22.766
+      },
+      {
+       "w": "detonator",
+       "s": 22.796,
+       "e": 23.264
+      },
+      {
+       "w": "switch",
+       "s": 23.294,
+       "e": 23.636
+      },
+      {
+       "w": "Down",
+       "s": 23.916,
+       "e": 24.174
+      },
+      {
+       "w": "on",
+       "s": 24.204,
+       "e": 24.378
+      },
+      {
+       "w": "the",
+       "s": 24.408,
+       "e": 24.624
+      },
+      {
+       "w": "Quai",
+       "s": 24.654,
+       "e": 24.912
+      },
+      {
+       "w": "d’Orsay",
+       "s": 24.942,
+       "e": 25.284
+      },
+      {
+       "w": "the",
+       "s": 25.424,
+       "e": 25.64
+      },
+      {
+       "w": "Marine",
+       "s": 25.67,
+       "e": 26.012
+      },
+      {
+       "w": "dives",
+       "s": 26.042,
+       "e": 26.342
+      },
+      {
+       "w": "beneath",
+       "s": 26.372,
+       "e": 26.756
+      },
+      {
+       "w": "the",
+       "s": 26.786,
+       "e": 27.002
+      },
+      {
+       "w": "Seine",
+       "s": 27.032,
+       "e": 27.332
+      },
+      {
+       "w": "to",
+       "s": 27.362,
+       "e": 27.536
+      },
+      {
+       "w": "seize",
+       "s": 27.566,
+       "e": 27.866
+      },
+      {
+       "w": "the",
+       "s": 27.896,
+       "e": 28.112
+      },
+      {
+       "w": "moored",
+       "s": 28.142,
+       "e": 28.484
+      },
+      {
+       "w": "patrol",
+       "s": 28.514,
+       "e": 28.856
+      },
+      {
+       "w": "boat",
+       "s": 28.886,
+       "e": 29.144
+      },
+      {
+       "w": "at",
+       "s": 29.174,
+       "e": 29.348
+      },
+      {
+       "w": "Place",
+       "s": 29.378,
+       "e": 29.678
+      },
+      {
+       "w": "de",
+       "s": 29.708,
+       "e": 29.882
+      },
+      {
+       "w": "la",
+       "s": 29.912,
+       "e": 30.086
+      },
+      {
+       "w": "Concorde",
+       "s": 30.116,
+       "e": 30.542
+      },
+      {
+       "w": "East",
+       "s": 30.822,
+       "e": 31.08
+      },
+      {
+       "w": "down",
+       "s": 31.11,
+       "e": 31.368
+      },
+      {
+       "w": "Boulevard",
+       "s": 31.398,
+       "e": 31.866
+      },
+      {
+       "w": "Saint-Germain",
+       "s": 31.896,
+       "e": 32.49
+      },
+      {
+       "w": "the",
+       "s": 32.63,
+       "e": 32.846
+      },
+      {
+       "w": "Sniper",
+       "s": 32.876,
+       "e": 33.218
+      },
+      {
+       "w": "eliminates",
+       "s": 33.248,
+       "e": 33.758
+      },
+      {
+       "w": "Oberstleutnant",
+       "s": 33.788,
+       "e": 34.466
+      },
+      {
+       "w": "Kremer",
+       "s": 34.496,
+       "e": 34.838
+      },
+      {
+       "w": "across",
+       "s": 34.868,
+       "e": 35.21
+      },
+      {
+       "w": "the",
+       "s": 35.24,
+       "e": 35.456
+      },
+      {
+       "w": "Petit",
+       "s": 35.486,
+       "e": 35.786
+      },
+      {
+       "w": "Bras",
+       "s": 35.816,
+       "e": 36.074
+      },
+      {
+       "w": "crosses",
+       "s": 36.214,
+       "e": 36.598
+      },
+      {
+       "w": "Pont",
+       "s": 36.628,
+       "e": 36.886
+      },
+      {
+       "w": "au",
+       "s": 36.916,
+       "e": 37.09
+      },
+      {
+       "w": "Double",
+       "s": 37.12,
+       "e": 37.462
+      },
+      {
+       "w": "onto",
+       "s": 37.492,
+       "e": 37.75
+      },
+      {
+       "w": "Île",
+       "s": 37.78,
+       "e": 37.996
+      },
+      {
+       "w": "de",
+       "s": 38.026,
+       "e": 38.2
+      },
+      {
+       "w": "la",
+       "s": 38.23,
+       "e": 38.404
+      },
+      {
+       "w": "Cité",
+       "s": 38.434,
+       "e": 38.692
+      },
+      {
+       "w": "to",
+       "s": 38.722,
+       "e": 38.896
+      },
+      {
+       "w": "ring",
+       "s": 38.926,
+       "e": 39.184
+      },
+      {
+       "w": "the",
+       "s": 39.214,
+       "e": 39.43
+      },
+      {
+       "w": "Great",
+       "s": 39.46,
+       "e": 39.76
+      },
+      {
+       "w": "Bourdon",
+       "s": 39.79,
+       "e": 40.174
+      },
+      {
+       "w": "Bell",
+       "s": 40.204,
+       "e": 40.462
+      },
+      {
+       "w": "of",
+       "s": 40.492,
+       "e": 40.666
+      },
+      {
+       "w": "Notre-Dame",
+       "s": 40.696,
+       "e": 41.164
+      },
+      {
+       "w": "and",
+       "s": 41.194,
+       "e": 41.41
+      },
+      {
+       "w": "hoist",
+       "s": 41.44,
+       "e": 41.74
+      },
+      {
+       "w": "the",
+       "s": 41.77,
+       "e": 41.986
+      },
+      {
+       "w": "Tricolore",
+       "s": 42.016,
+       "e": 42.484
+      },
+      {
+       "w": "then",
+       "s": 42.624,
+       "e": 42.882
+      },
+      {
+       "w": "blows",
+       "s": 42.912,
+       "e": 43.212
+      },
+      {
+       "w": "the",
+       "s": 43.242,
+       "e": 43.458
+      },
+      {
+       "w": "Kommandantur",
+       "s": 43.488,
+       "e": 44.082
+      },
+      {
+       "w": "demolition",
+       "s": 44.112,
+       "e": 44.622
+      },
+      {
+       "w": "truck",
+       "s": 44.652,
+       "e": 44.952
+      },
+      {
+       "w": "before",
+       "s": 44.982,
+       "e": 45.324
+      },
+      {
+       "w": "all",
+       "s": 45.354,
+       "e": 45.57
+      },
+      {
+       "w": "four",
+       "s": 45.6,
+       "e": 45.858
+      },
+      {
+       "w": "escape",
+       "s": 45.888,
+       "e": 46.23
+      },
+      {
+       "w": "west",
+       "s": 46.26,
+       "e": 46.518
+      },
+      {
+       "w": "down",
+       "s": 46.548,
+       "e": 46.806
+      },
+      {
+       "w": "the",
+       "s": 46.836,
+       "e": 47.052
+      },
+      {
+       "w": "Seine",
+       "s": 47.082,
+       "e": 47.382
+      },
+      {
+       "w": "past",
+       "s": 47.412,
+       "e": 47.67
+      },
+      {
+       "w": "the",
+       "s": 47.7,
+       "e": 47.916
+      },
+      {
+       "w": "Eiffel",
+       "s": 47.946,
+       "e": 48.288
+      },
+      {
+       "w": "Tower",
+       "s": 48.318,
+       "e": 48.618
+      }
+     ]
+    },
+    {
+     "id": "p2",
+     "text": "Orders: Sabotage the Wehrmacht radio-jammer beneath the Eiffel Tower; Cut the master bridge demolition switch at Hôtel Meurice Kommandantur; Eliminate Oberstleutnant Kremer and ring the Bourdon of Notre-Dame; Destroy the demolition munitions truck in the Kommandantur yard; Escape west down the Seine past the Eiffel Tower in the patrol boat.",
+     "files": [
+      "narration/m21/p2.ogg",
+      "narration/m21/p2.m4a"
+     ],
+     "duration": 19.67,
+     "wer": null,
+     "asrErrors": null,
+     "words": [
+      {
+       "w": "Orders",
+       "s": 0.25,
+       "e": 0.592
+      },
+      {
+       "w": "Sabotage",
+       "s": 0.792,
+       "e": 1.218
+      },
+      {
+       "w": "the",
+       "s": 1.248,
+       "e": 1.464
+      },
+      {
+       "w": "Wehrmacht",
+       "s": 1.494,
+       "e": 1.962
+      },
+      {
+       "w": "radio-jammer",
+       "s": 1.992,
+       "e": 2.544
+      },
+      {
+       "w": "beneath",
+       "s": 2.574,
+       "e": 2.958
+      },
+      {
+       "w": "the",
+       "s": 2.988,
+       "e": 3.204
+      },
+      {
+       "w": "Eiffel",
+       "s": 3.234,
+       "e": 3.576
+      },
+      {
+       "w": "Tower",
+       "s": 3.606,
+       "e": 3.906
+      },
+      {
+       "w": "Cut",
+       "s": 4.106,
+       "e": 4.322
+      },
+      {
+       "w": "the",
+       "s": 4.352,
+       "e": 4.568
+      },
+      {
+       "w": "master",
+       "s": 4.598,
+       "e": 4.94
+      },
+      {
+       "w": "bridge",
+       "s": 4.97,
+       "e": 5.312
+      },
+      {
+       "w": "demolition",
+       "s": 5.342,
+       "e": 5.852
+      },
+      {
+       "w": "switch",
+       "s": 5.882,
+       "e": 6.224
+      },
+      {
+       "w": "at",
+       "s": 6.254,
+       "e": 6.428
+      },
+      {
+       "w": "Hôtel",
+       "s": 6.458,
+       "e": 6.758
+      },
+      {
+       "w": "Meurice",
+       "s": 6.788,
+       "e": 7.172
+      },
+      {
+       "w": "Kommandantur",
+       "s": 7.202,
+       "e": 7.796
+      },
+      {
+       "w": "Eliminate",
+       "s": 7.996,
+       "e": 8.464
+      },
+      {
+       "w": "Oberstleutnant",
+       "s": 8.494,
+       "e": 9.172
+      },
+      {
+       "w": "Kremer",
+       "s": 9.202,
+       "e": 9.544
+      },
+      {
+       "w": "and",
+       "s": 9.574,
+       "e": 9.79
+      },
+      {
+       "w": "ring",
+       "s": 9.82,
+       "e": 10.078
+      },
+      {
+       "w": "the",
+       "s": 10.108,
+       "e": 10.324
+      },
+      {
+       "w": "Bourdon",
+       "s": 10.354,
+       "e": 10.738
+      },
+      {
+       "w": "of",
+       "s": 10.768,
+       "e": 10.942
+      },
+      {
+       "w": "Notre-Dame",
+       "s": 10.972,
+       "e": 11.44
+      },
+      {
+       "w": "Destroy",
+       "s": 11.64,
+       "e": 12.024
+      },
+      {
+       "w": "the",
+       "s": 12.054,
+       "e": 12.27
+      },
+      {
+       "w": "demolition",
+       "s": 12.3,
+       "e": 12.81
+      },
+      {
+       "w": "munitions",
+       "s": 12.84,
+       "e": 13.308
+      },
+      {
+       "w": "truck",
+       "s": 13.338,
+       "e": 13.638
+      },
+      {
+       "w": "in",
+       "s": 13.668,
+       "e": 13.842
+      },
+      {
+       "w": "the",
+       "s": 13.872,
+       "e": 14.088
+      },
+      {
+       "w": "Kommandantur",
+       "s": 14.118,
+       "e": 14.712
+      },
+      {
+       "w": "yard",
+       "s": 14.742,
+       "e": 15.0
+      },
+      {
+       "w": "Escape",
+       "s": 15.2,
+       "e": 15.542
+      },
+      {
+       "w": "west",
+       "s": 15.572,
+       "e": 15.83
+      },
+      {
+       "w": "down",
+       "s": 15.86,
+       "e": 16.118
+      },
+      {
+       "w": "the",
+       "s": 16.148,
+       "e": 16.364
+      },
+      {
+       "w": "Seine",
+       "s": 16.394,
+       "e": 16.694
+      },
+      {
+       "w": "past",
+       "s": 16.724,
+       "e": 16.982
+      },
+      {
+       "w": "the",
+       "s": 17.012,
+       "e": 17.228
+      },
+      {
+       "w": "Eiffel",
+       "s": 17.258,
+       "e": 17.6
+      },
+      {
+       "w": "Tower",
+       "s": 17.63,
+       "e": 17.93
+      },
+      {
+       "w": "in",
+       "s": 17.96,
+       "e": 18.134
+      },
+      {
+       "w": "the",
+       "s": 18.164,
+       "e": 18.38
+      },
+      {
+       "w": "patrol",
+       "s": 18.41,
+       "e": 18.752
+      },
+      {
+       "w": "boat",
+       "s": 18.782,
+       "e": 19.04
+      }
+     ]
+    }
+   ]
   }
  },
  "tour": {

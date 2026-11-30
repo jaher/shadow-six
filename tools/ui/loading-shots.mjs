@@ -60,6 +60,8 @@ export const SHOTS = {
   m19: { at: [130, 40], y: 8, yaw: 0, pitch: 12, dist: 55, fov: 32, frame: [0, -0.1] },
   // Operation Valhalla: the chateau HQ on its rock terrace
   m20: { at: [20, 52], ya: 18, yaw: 28, pitch: 11, dist: 100, fov: 30, frame: [0, -0.05] },
+  // Paris Burning: the Eiffel Tower rising over Pont d'Iéna, the Seine and the Champ de Mars
+  m21: { at: [76, 174], y: 14, yaw: -28, pitch: 14, dist: 92, fov: 32, frame: [-0.04, -0.06] },
 };
 
 /**

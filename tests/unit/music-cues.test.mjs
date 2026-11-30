@@ -16,8 +16,8 @@ const BEL_CUES = ['menu', 'campaign_norway', 'campaign_africa', 'campaign_norman
 const CATEGORIES = new Set(['menu', 'campaign', 'briefing', 'tutorial', 'credits', 'stinger_start', 'stinger_success',
   'stinger_fail', 'stinger_exit', 'stinger_promotion', 'mission', 'mission_alert']);
 
-test('music cues: every BEL mission maps to its theater (Norway 1–7, Africa 8–12, Normandy 13–15, Rhine 16–18, Final Assault 19–20)', () => {
-  const want = (n) => (n <= 7 ? 'norway' : n <= 12 ? 'africa' : n <= 15 ? 'normandy' : n <= 18 ? 'rhine' : 'reich');
+test('music cues: every BEL mission maps to its theater (Norway 1–7, Africa 8–12, Normandy 13–15 & 21, Rhine 16–18, Final Assault 19–20)', () => {
+  const want = (n) => (n <= 7 ? 'norway' : n <= 12 ? 'africa' : (n <= 15 || n === 21) ? 'normandy' : n <= 18 ? 'rhine' : 'reich');
   for (const c of BEL_CATALOGUE) {
     assert.equal(chapterOf(c).id, want(c.n), c.id);
     assert.equal(chapterOf(c.id).id, want(c.n), `${c.id} by id`);

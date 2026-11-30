@@ -367,7 +367,7 @@ export default {
   vegetation: { reeds: false, farmland: { crops: 'none', orchards: 0 } },
   apron: { trees: 0 },
   briefing: {
-    historical: '22 August 1944. Paris has risen against four years of occupation while General Leclerc’s 2nd Armored Division races toward the gates. Berlin has ordered the Gross-Paris Kommandantur at Hôtel Meurice to jam FFI radios from the Eiffel Tower, blow every Seine bridge, and silence the cathedral bells of Notre-Dame.',
+    historical: 'August 1944. Paris has risen against four years of occupation while General Leclerc’s 2nd Armored Division races toward the gates. Berlin has ordered the Gross-Paris Kommandantur at Hôtel Meurice to jam FFI radios from the Eiffel Tower, blow every Seine bridge, and silence the cathedral bells of Notre-Dame.',
     text: 'Your team inserts across three quarters of occupied Paris, officer. On the Champ de Mars, the Green Beret slips under the Eiffel Tower arch to sabotage the Wehrmacht radio-jammer blocking Resistance comms, then fights east past Les Invalides to Pont de la Concorde. Behind Café de la Seine, the Spy secures a German officer uniform to cross Pont Royal into Hôtel Meurice and cut the master bridge detonator switch. Down on the Quai d’Orsay, the Marine dives beneath the Seine to seize the moored patrol boat at Place de la Concorde. East down Boulevard Saint-Germain, the Sniper eliminates Oberstleutnant Kremer across the Petit Bras, crosses Pont au Double onto Île de la Cité to ring the Great Bourdon Bell of Notre-Dame and hoist the Tricolore, then blows the Kommandantur demolition truck before all four escape west down the Seine past the Eiffel Tower.',
     objectivesSummary: 'Sabotage the Eiffel Tower radio-jammer, cut the Kommandantur master bridge switch, silence Oberstleutnant Kremer and ring the Bourdon of Notre-Dame, destroy the demolition munitions truck, and escape down the Seine past the Eiffel Tower.',
     hints: [
@@ -379,7 +379,28 @@ export default {
     ],
   },
   lighting: { sunElevDeg: 36, sunAzimuthDeg: 235, kelvin: 5400, hdri: 'clear', fog: { color: 0xb6c6d2, near: 260, far: 1400 }, lut: 'temperate_day' },
-  water: { velocity: 1.75, angleDeg: 195, turbulence: 0.85, shoreFoam: 0.72, foam: 0.42, preset: 'harbor', reflUnbias: true },
+  water: {
+    velocity: 1.15, angleDeg: 195, turbulence: 0.65,
+    preset: 'harbor', turbidity: 0.025, roughness: 0.058,
+    caustics: 0.85, slopeScale: 0.56, detailScale: 0.048,
+    shoreFoam: 0.58, foam: 0.90, reflUnbias: true,
+    // Downstream Seine centerline (East -> West) so flow, ripples, caustics, and pier streaks curve with the river
+    centerline: [
+      [455, 137.0], [417, 124.0], [384, 115.0], [353, 126.5],
+      [311, 120.0], [281, 114.5], [251, 106.5], [214, 97.5],
+      [178, 100.5], [144, 104.0], [108, 113.0], [82, 128.0],
+      [59.5, 164.5], [39.5, 195.5], [13.5, 227.5], [-10, 246.0],
+    ],
+    // Stone bridge cutwater piers for real hydrodynamic flow deflection and trailing lace foam streaks
+    obstacles: [
+      { x: 55.6, z: 159.4, r: 1.45 }, { x: 60.8, z: 166.0, r: 1.45 },
+      { x: 115.0, z: 106.8, r: 1.45 }, { x: 117.0, z: 117.4, r: 1.45 },
+      { x: 176.8, z: 95.8, r: 1.45 }, { x: 177.8, z: 106.2, r: 1.45 },
+      { x: 213.4, z: 93.0, r: 1.45 }, { x: 214.2, z: 103.6, r: 1.45 },
+      { x: 278.0, z: 109.2, r: 1.45 }, { x: 280.0, z: 119.2, r: 1.45 },
+      { x: 352.4, z: 121.4, r: 1.45 }, { x: 354.6, z: 132.4, r: 1.45 },
+    ],
+  },
   vehicleArtExtra: ['opel_blitz_cargo', 'opel_blitz_tanker', 'horch901', 'citroen11', 'kubelwagen', 'r75_sidecar', 'sdkfz251_c', 'rowboat', 'fishing_boat'],
   shoreShallowWidth: 0,
   baseTerrain: 'road',

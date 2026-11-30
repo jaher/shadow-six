@@ -23,6 +23,7 @@ import { addVehicleReleaser } from './vehicle-model.js';
 import { createVegetation } from './terrain/vegetation.js';
 import { PARIS_ILOT_POLYS } from './m21-paris-ilots.js';
 import { setStaticSolids, warmAvoidMasks } from '../world/body-clearance.js';
+import { HULL_PLANS } from './water/hulls.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 const PARIS_BASE = 'assets/models/buildings/paris/';
@@ -4965,6 +4966,7 @@ async function buildParisLivingCity(world) {
     ['citroen11',        243.5, 123.5,  0.24, 'grey'],
   ];
   if (vehicleLibraryReady()) {
+    world.staticDryHulls = world.staticDryHulls || [];
     for (let i = 0; i < vehiclePlacements.length; i++) {
       const [asset, vx, vz, rotY, paint, deckY] = vehiclePlacements[i];
       if (!resolveVehicle(asset)) continue;
@@ -4972,10 +4974,14 @@ async function buildParisLivingCity(world) {
       if (!vis) continue;
       addVehicleReleaser(() => vis.dispose());
       const holder = new THREE.Group();
-      holder.position.set(vx, deckY != null ? deckY : (asset === 'rowboat' ? -0.10 : 0.04), vz);
+      // Empty moored wooden skiffs ride slightly lighter (+6 cm above WATER_LEVEL = -0.10) with their hull plan cut dry
+      holder.position.set(vx, deckY != null ? deckY : (asset === 'rowboat' ? -0.04 : 0.04), vz);
       holder.rotation.y = Math.PI / 2 - rotY;
       holder.add(vis.object3d);
       g.add(holder);
+      if (asset === 'rowboat' && HULL_PLANS.rowboat) {
+        world.staticDryHulls.push({ object3d: vis.object3d, plan: HULL_PLANS.rowboat });
+      }
     }
   }
 
@@ -5011,7 +5017,8 @@ async function buildParisLivingCity(world) {
     [370.1, 116.6,  0.22],  // Grand Bras north quay west of La Conciergerie
     [422.0, 126.5, -0.28],  // Grand Bras north quay beside Notre-Dame
   ];
-  for (const [bx, bz, ry] of bargeCoords) placeClone(bargeProto, bx, -0.08, bz, ry, 0.78);
+  // Float barges at y = +0.02 (scale 0.78): keel at -0.41 (31 cm draft below WATER_LEVEL = -0.10), red antifouling belt cleanly at waterline
+  for (const [bx, bz, ry] of bargeCoords) placeClone(bargeProto, bx, 0.02, bz, ry, 0.78);
 
   // 12 Parisian Octagonal Newspaper Kiosks ("Kiosques à Journaux") with varied dome/body patinas & 1944 poster wraps (ZERO identical kiosk clones!)
   const kioskPts = [
@@ -5785,636 +5792,31 @@ async function buildParisUrbanApron(world) {
 }
 
 /**
- * Enhance M21's live Seine WaterSystem with bolder Parisian river reflections, rippling current motion,
- * sun sheen & continuous GPU ripples around all moored barges, skiffs & bridge cutwater piers,
- * PLUS crisp FX_LAYER (layer 11) surface foam wakes & silvery sky-reflection current streaks!
+ * Let M21's Seine render through Shadow Six's real engine WaterSystem (spectral FFT ripples, GPU caustics,
+ * Beer-Lambert refraction, real-time planar reflections, sun shadows, and dry-hull cutouts — identical to M03),
+ * adding only subtle live RippleSim laps around bridge cutwater piers and moored barges.
  */
 function buildParisWaterWakes(world) {
   if (!HAS_DOM || !world?.scene) return;
-  const FX_LAYER = 11;
-  const g = new THREE.Group();
-  g.name = 'm21:seine_wakes';
-  g.userData.waterIgnore = true;
-
-  // 1) Crisp waterline hull-contact shadow & subtle river ripple texture (ZERO big pale blurred cloud blobs!)
-  const makeWakeTex = (kind) => {
-    const W = 512, H = 256;
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const ctx = c.getContext('2d');
-    const R = makeRng(kind === 'barge' ? 194488 : 194489);
-    ctx.clearRect(0, 0, W, H);
-
-    if (kind === 'barge') {
-      // Crisp dark ambient-occlusion waterline shadow tightly hugging the barge/skiff hull perimeter (ZERO dashed lines or pale cloud!)
-      ctx.save();
-      ctx.translate(W * 0.50, H * 0.50);
-      const sh = ctx.createRadialGradient(0, 0, 24, 0, 0, W * 0.42);
-      sh.addColorStop(0.0, 'rgba(5,14,24,0.72)');
-      sh.addColorStop(0.68, 'rgba(7,18,30,0.48)');
-      sh.addColorStop(0.86, 'rgba(10,24,36,0.14)');
-      sh.addColorStop(1.0, 'rgba(10,24,36,0)');
-      ctx.fillStyle = sh;
-      ctx.scale(1.0, 0.34);
-      ctx.beginPath(); ctx.arc(0, 0, W * 0.42, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      // Subtle organic soft foam flecks right along the hull waterline contact edge
-      for (let i = 0; i < 64; i++) {
-        const a = (i / 64) * Math.PI * 2 + (R() - 0.5) * 0.14;
-        const px = W * 0.50 + Math.cos(a) * W * (0.37 + (R() - 0.5) * 0.03);
-        const py = H * 0.50 + Math.sin(a) * H * (0.28 + (R() - 0.5) * 0.03);
-        const rx = 4 + R() * 9, ry = 2 + R() * 4;
-        const fg = ctx.createRadialGradient(px, py, 0.5, px, py, rx);
-        fg.addColorStop(0, `rgba(218,236,246,${(0.10 + R() * 0.14).toFixed(3)})`);
-        fg.addColorStop(1, 'rgba(218,236,246,0)');
-        ctx.fillStyle = fg;
-        ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-      }
-    } else {
-      // Subtle organic dark cutwater eddy strictly behind stone piers (ZERO pale cloud or geometric strokes!)
-      const ed = ctx.createRadialGradient(W * 0.48, H * 0.50, 6, W * 0.48, H * 0.50, W * 0.38);
-      ed.addColorStop(0.0, 'rgba(6,18,30,0.52)');
-      ed.addColorStop(0.62, 'rgba(8,22,34,0.20)');
-      ed.addColorStop(1.0, 'rgba(8,22,34,0)');
-      ctx.fillStyle = ed;
-      ctx.save(); ctx.scale(1.0, 0.36); ctx.beginPath(); ctx.arc(W * 0.48, H * 1.38, W * 0.38, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      for (let i = 0; i < 36; i++) {
-        const t = R();
-        const x = W * (0.16 + t * 0.56);
-        const y = H * 0.50 + (R() - 0.5) * H * (0.14 + (1 - t) * 0.28);
-        const rx = 5 + R() * 10, ry = 2 + R() * 4;
-        const fg = ctx.createRadialGradient(x, y, 0.5, x, y, rx);
-        fg.addColorStop(0, `rgba(210,232,244,${(0.08 + R() * 0.12).toFixed(3)})`);
-        fg.addColorStop(1, 'rgba(210,232,244,0)');
-        ctx.fillStyle = fg;
-        ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-  };
-
-  const bargeWakeMat = new THREE.MeshBasicMaterial({
-    map: makeWakeTex('barge'), transparent: true, opacity: 0.56, depthWrite: false, depthTest: true,
-    polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -4, name: 'paris:wake_barge',
-  });
-  const pierWakeMat = new THREE.MeshBasicMaterial({
-    map: makeWakeTex('pier'), transparent: true, opacity: 0.34, depthWrite: false, depthTest: true,
-    polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -4, name: 'paris:wake_pier',
-  });
-
-  const addWaterQuad = (mat, x, z, sx, sz, rotY, y = -0.014) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), mat);
-    m.rotation.x = -Math.PI / 2;
-    m.rotation.z = rotY;
-    m.position.set(x, y, z);
-    m.layers.set(FX_LAYER);
-    m.userData.waterIgnore = true;
-    m.renderOrder = 4;
-    g.add(m);
-  };
-
-  // Crisp hull waterline contact shadows & subtle ripples hugging moored barges & skiffs ONLY!
-  const bargeWakes = [
-    [ 40.0, 182.0,  0.96, 15.2, 4.2],
-    [ 22.0, 206.0,  0.98, 15.2, 4.2],
-    [ 86.4, 118.4,  0.52, 15.2, 4.2],
-    [ 98.0, 127.0,  0.56, 15.2, 4.2],
-    [134.8, 100.3,  0.24, 15.2, 4.2],
-    [153.8, 109.2,  0.12, 15.2, 4.2],
-    [195.0,  93.4,  0.08, 15.2, 4.2],
-    [243.6, 100.2, -0.22, 15.2, 4.2],
-    [252.4, 111.5, -0.24, 15.2, 4.2],
-    [309.7, 115.6, -0.18, 15.2, 4.2],
-    [330.3, 128.4, -0.22, 15.2, 4.2],
-    [370.1, 116.6,  0.22, 14.0, 3.8],
-    [422.0, 126.5, -0.28, 14.0, 3.8],
-    // Moored wooden skiffs (synced 1:1 with cleared rowboat placements!)
-    [ 95.5, 115.2,  0.48, 5.4, 2.0], [146.3,  99.2,  0.09, 5.4, 2.0], [195.8, 104.2,  0.07, 5.4, 2.0],
-    [261.2, 105.2, -0.26, 5.4, 2.0], [323.6, 118.0, -0.12, 5.4, 2.0], [376.0, 116.8,  0.24, 5.4, 2.0],
-    [382.0, 152.5, -0.40, 5.4, 2.0], [417.6, 165.4, -0.32, 5.4, 2.0], [ 14.2, 215.2,  0.86, 5.4, 2.0], [101.4, 112.2, 0.48, 5.4, 2.0],
+  const pierPoints = [
+    [55.6, 159.4], [60.8, 166.0],
+    [115.0, 106.8], [117.0, 117.4],
+    [176.8, 95.8],  [177.8, 106.2],
+    [213.4, 93.0],  [214.2, 103.6],
+    [278.0, 109.2], [280.0, 119.2],
+    [352.4, 121.4], [354.6, 132.4],
   ];
-  for (const [bx, bz, ry, sx, sz] of bargeWakes) {
-    addWaterQuad(bargeWakeMat, bx, bz, sx, sz, ry, -0.024);
-  }
-
-  // Tight downstream eddies strictly behind bridge stone cutwater piers (NEVER in mid-arch navigation channel!)
-  const pierWakes = [
-    [55.6, 159.4, 0.96], [60.8, 166.0, 0.96],
-    [115.0, 106.8, 0.26], [117.0, 117.4, 0.26],
-    [176.8, 95.8, 0.10],  [177.8, 106.2, 0.10],
-    [213.4, 93.0, 0.05],  [214.2, 103.6, 0.05],
-    [278.0, 109.2, -0.22], [280.0, 119.2, -0.22],
-    [352.4, 121.4, -0.20], [354.6, 132.4, -0.20],
-  ];
-  for (const [px, pz, ry] of pierWakes) {
-    addWaterQuad(pierWakeMat, px, pz, 4.4, 1.4, ry, -0.016);
-  }
-
-  // --- ROUND 25 ANIMATED GLSL PBR SEINE RIVER SHADER (y = -0.032, FX_LAYER = 11) ---
-  // True physically-based animated river water replacing static flat paint:
-  //   • Dual-phase flow-map advection with varying current speed (faster mid-channel thalweg, slower eddies near quays)
-  //   • Multi-octave non-parallel 3D wave normals, drifting wind-gust chop & sparkling sunlit capillary ripples
-  //   • Real Schlick Fresnel moving sky + drifting cloud reflections & wave-refracted quay / monument / bridge reflections
-  //   • Depth-based Parisian Seine colour absorption (deep blue-green mid-channel -> lighter translucent olive-teal at banks & steps)
-  //   • Animated downstream foam & wakes behind bridge cutwater piers, moored barges, quay walls & the live patrol boat!
-  {
-    const W = 2048, H = 1024;
-    const x0 = -20, x1 = 460, z0 = 75, z1 = 250;
-    const wx = (x) => ((x - x0) / (x1 - x0)) * W;
-    const wz = (z) => ((z - z0) / (z1 - z0)) * H;
-    const scX = W / (x1 - x0), scZ = H / (z1 - z0);
-    const Rr = makeRng(19440825);
-
-    // Helper: clip any 2D canvas strictly to the 3 exact Seine water polygons (+ SW/East horizon river extensions)
-    const clipToSeine = (ctx) => {
-      ctx.beginPath();
-      for (const poly of SEINE_WATER_POLYS) {
-        poly.forEach(([x, z], idx) => { if (idx === 0) ctx.moveTo(wx(x), wz(z)); else ctx.lineTo(wx(x), wz(z)); });
-        ctx.closePath();
-      }
-      ctx.moveTo(wx(-20), wz(250)); ctx.lineTo(wx(6), wz(220)); ctx.lineTo(wx(28), wz(236)); ctx.lineTo(wx(14), wz(250)); ctx.closePath();
-      ctx.moveTo(wx(438), wz(126)); ctx.lineTo(wx(460), wz(134)); ctx.lineTo(wx(460), wz(144)); ctx.lineTo(wx(438), wz(138)); ctx.closePath();
-      ctx.moveTo(wx(438), wz(168)); ctx.lineTo(wx(460), wz(176)); ctx.lineTo(wx(460), wz(188)); ctx.lineTo(wx(438), wz(181)); ctx.closePath();
-      ctx.clip();
-    };
-
-    // Exact centerline splines (ordered EAST -> WEST = true downstream flow of the Seine through Paris!)
-    const mainDown = [
-      [353, 126.5], [311, 120.0], [281, 114.5], [251, 106.5], [214, 97.5],
-      [178, 100.5], [144, 104], [108, 113], [82, 128], [59.5, 164.5], [39.5, 195.5], [13.5, 227.5], [-10, 246],
-    ];
-    const grandDown = [[455, 137.0], [417, 124.0], [384, 115.0], [352, 122.5]];
-    const petitDown = [[455, 180.5], [403, 162.5], [374, 149.5], [351, 133.5]];
-
-    // 1) DATA MAP (R=flowDirX, G=flowDirZ, B=depthMask 0=shallow..1=deep mid-channel, A=waterMask)
-    const cData = document.createElement('canvas'); cData.width = W; cData.height = H;
-    const gD = cData.getContext('2d');
-    gD.clearRect(0, 0, W, H);
-    gD.save();
-    clipToSeine(gD);
-    // Base shallow water fill (default downstream west-southwest tangent + shallow bank depth B=0.14)
-    gD.fillStyle = 'rgba(28,158,36,1.0)';
-    gD.fillRect(0, 0, W, H);
-    // Paint exact local downstream flow tangent (R, G) + smooth concentric channel depth (B: 0.25 near banks -> 1.0 mid-channel thalweg!)
-    const paintFlowDepth = (pts, halfW) => {
-      const bands = [
-        [2.25, 0.20], [1.72, 0.42], [1.30, 0.64], [0.92, 0.84], [0.56, 0.96], [0.30, 1.00],
-      ];
-      for (const [wMul, dVal] of bands) {
-        const bByte = Math.round(dVal * 255);
-        gD.lineCap = 'round';
-        gD.lineJoin = 'round';
-        gD.lineWidth = halfW * wMul * scX;
-        for (let i = 0; i < pts.length - 1; i++) {
-          const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-          const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1;
-          const fx = dx / L, fz = dz / L;
-          const rByte = Math.round((fx * 0.5 + 0.5) * 255);
-          const gByte = Math.round((fz * 0.5 + 0.5) * 255);
-          gD.strokeStyle = `rgba(${rByte},${gByte},${bByte},1.0)`;
-          gD.beginPath();
-          gD.moveTo(wx(ax), wz(az));
-          gD.lineTo(wx(bx), wz(bz));
-          gD.stroke();
-        }
-      }
-    };
-    paintFlowDepth(mainDown, 7.6);
-    paintFlowDepth(grandDown, 4.4);
-    paintFlowDepth(petitDown, 4.4);
-    // Shallow stone water-steps zones (Quai d'Orsay, Concorde dock, Square du Vert-Galant — lighter clearer shallow water!)
-    for (const [sx, sz, rad] of [[222, 106.5, 5.2], [226, 92.2, 5.2], [356, 128.0, 4.5]]) {
-      const gr = gD.createRadialGradient(wx(sx), wz(sz), 2, wx(sx), wz(sz), rad * scX);
-      gr.addColorStop(0.0, 'rgba(30,132,14,0.88)');
-      gr.addColorStop(1.0, 'rgba(30,132,14,0)');
-      gD.fillStyle = gr;
-      gD.beginPath(); gD.arc(wx(sx), wz(sz), rad * scX, 0, Math.PI * 2); gD.fill();
-    }
-    gD.restore();
-
-    // 2) ARCHITECTURAL REFLECTION & BRIDGE-SHADOW MAP (RGB = quay/monument reflections ONLY, A = sunVis 1=sunlit..0.12=bridge shadow!)
-    const cRefl = document.createElement('canvas'); cRefl.width = W; cRefl.height = H;
-    const gR = cRefl.getContext('2d');
-    gR.clearRect(0, 0, W, H);
-    gR.save();
-    clipToSeine(gR);
-    // Neutral base (zero painted reflection tint, full sunlight alpha=1.0)
-    gR.fillStyle = 'rgba(0,0,0,1.0)';
-    gR.fillRect(0, 0, W, H);
-    // Warm limestone, slate & foliage embankment reflections softly hugging both stone quays (ZERO center stripes!)
-    const strokeRefl = (pts, offsetM, widthM, rgba) => {
-      gR.strokeStyle = rgba;
-      gR.lineWidth = widthM * scX;
-      gR.lineCap = 'round';
-      gR.lineJoin = 'round';
-      gR.beginPath();
-      for (let i = 0; i < pts.length - 1; i++) {
-        const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-        const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1;
-        const nx = -dz / L, nz = dx / L;
-        if (i === 0) gR.moveTo(wx(ax + nx * offsetM), wz(az + nz * offsetM));
-        gR.lineTo(wx(bx + nx * offsetM), wz(bz + nz * offsetM));
-      }
-      gR.stroke();
-    };
-    for (const [sp, hw] of [[mainDown, 7.6], [grandDown, 4.4], [petitDown, 4.4]]) {
-      strokeRefl(sp,  hw * 0.92, hw * 0.56, 'rgba(92,88,74,0.48)');
-      strokeRefl(sp, -hw * 0.92, hw * 0.56, 'rgba(66,74,64,0.42)');
-    }
-    // Iconic monument reflections (Eiffel Tower iron lattice NW into Seine, Louvre limestone & Notre-Dame towers)
-    gR.save();
-    gR.translate(wx(64.0), wz(156.0));
-    gR.rotate(-0.62);
-    for (let k = 0; k < 20; k++) {
-      const t = k / 19;
-      const rx = (26 - t * 18) * (scX / 4.2);
-      const yOff = -t * 54;
-      const gr = gR.createRadialGradient(0, yOff, 1, 0, yOff, Math.max(4, rx));
-      const a = (0.45 * (1 - t * 0.5)).toFixed(3);
-      gr.addColorStop(0.0, `rgba(68,54,40,${a})`);
-      gr.addColorStop(1.0, 'rgba(68,54,40,0)');
-      gR.fillStyle = gr;
-      gR.beginPath(); gR.ellipse(0, yOff, Math.max(4, rx), 3.6, 0, 0, Math.PI * 2); gR.fill();
-    }
-    gR.restore();
-    for (const [rxm, rzm, ang, rw, rd, col] of [
-      [324, 118, 0.18, 34, 6.2, 'rgba(132,122,98,0.42)'],
-      [412, 125, 0.28, 24, 5.0, 'rgba(116,108,88,0.44)'],
-      [374, 118, -0.18, 20, 4.6, 'rgba(90,94,98,0.40)'],
-    ]) {
-      gR.save(); gR.translate(wx(rxm), wz(rzm)); gR.rotate(ang);
-      const gr = gR.createRadialGradient(0, 0, 4, 0, 0, rw * 0.5 * scX);
-      gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(90,94,98,0)');
-      gR.fillStyle = gr; gR.beginPath(); gR.ellipse(0, 0, rw * 0.5 * scX, rd * 0.5 * scZ, 0, 0, Math.PI * 2); gR.fill();
-      gR.restore();
-    }
-    // Bridge arch shadow mask punched into Alpha channel (destination-out -> lower A = deep bridge shadow, ZERO milky glare in 07!)
-    gR.globalCompositeOperation = 'destination-out';
-    for (const [bx, bz, ang, bw, bd] of [
-      [ 58.0, 162.8,  0.59, 24.0, 15.5], [116.0, 112.1,  1.31, 25.0, 16.0],
-      [177.4, 101.0,  1.50, 24.0, 16.5], [213.8,  98.3,  1.64, 25.0, 18.5],
-      [279.0, 114.2,  1.80, 24.0, 16.0], [353.5, 127.0,  1.78, 27.0, 17.0],
-      [393.6, 117.6,  1.83, 17.5, 13.0], [393.0, 158.0,  1.85, 17.5, 13.0],
-    ]) {
-      gR.save();
-      gR.translate(wx(bx), wz(bz));
-      gR.rotate(ang);
-      const rx = bw * 0.5 * scX, ry = bd * 0.5 * scZ;
-      const bg = gR.createRadialGradient(0, 0, Math.min(rx, ry) * 0.12, 0, 0, Math.max(rx, ry));
-      bg.addColorStop(0.0, 'rgba(0,0,0,0.88)');
-      bg.addColorStop(0.55, 'rgba(0,0,0,0.58)');
-      bg.addColorStop(0.84, 'rgba(0,0,0,0.22)');
-      bg.addColorStop(1.0, 'rgba(0,0,0,0)');
-      gR.fillStyle = bg;
-      gR.beginPath(); gR.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); gR.fill();
-      gR.restore();
-    }
-    gR.globalCompositeOperation = 'source-over';
-    gR.restore();
-
-    // 3) PIER & BARGE DOWNSTREAM WAKE / FOAM MASK (R = animated downstream wake trail, G = contact foam ring)
-    const cWake = document.createElement('canvas'); cWake.width = 1024; cWake.height = 512;
-    const gW = cWake.getContext('2d');
-    const wxW = (x) => ((x - x0) / (x1 - x0)) * 1024;
-    const wzW = (z) => ((z - z0) / (z1 - z0)) * 512;
-    const sW = 1024 / (x1 - x0);
-    gW.fillStyle = '#000000';
-    gW.fillRect(0, 0, 1024, 512);
-    // Downstream wake plumes behind all 12 bridge cutwater piers
-    for (const [px, pz, ry] of pierWakes) {
-      gW.save();
-      gW.translate(wxW(px), wzW(pz));
-      gW.rotate(-ry);
-      // Elongated downstream V-eddy plume in Red channel
-      const gr = gW.createRadialGradient(-2.6 * sW, 0, 0.5, -2.6 * sW, 0, 5.2 * sW);
-      gr.addColorStop(0.0, 'rgba(255,40,0,0.88)');
-      gr.addColorStop(0.55, 'rgba(200,15,0,0.42)');
-      gr.addColorStop(1.0, 'rgba(0,0,0,0)');
-      gW.fillStyle = gr;
-      gW.beginPath(); gW.ellipse(-2.4 * sW, 0, 5.0 * sW, 1.45 * sW, 0, 0, Math.PI * 2); gW.fill();
-      // Tight white contact collar right on the stone pier nose in Green channel
-      const cg = gW.createRadialGradient(0.4 * sW, 0, 0.4, 0.4 * sW, 0, 1.8 * sW);
-      cg.addColorStop(0.0, 'rgba(180,255,0,0.85)');
-      cg.addColorStop(1.0, 'rgba(0,0,0,0)');
-      gW.fillStyle = cg;
-      gW.beginPath(); gW.ellipse(0.4 * sW, 0, 1.7 * sW, 1.15 * sW, 0, 0, Math.PI * 2); gW.fill();
-      gW.restore();
-    }
-    // Gentle bow/stern hull ripples & downstream foam tails around moored barges
-    for (const [bx, bz, ry, sx, sz] of bargeWakes) {
-      if (sx < 10) continue;
-      gW.save();
-      gW.translate(wxW(bx), wzW(bz));
-      gW.rotate(-ry);
-      const gr = gW.createRadialGradient(-sx * 0.35 * sW, 0, 1, -sx * 0.35 * sW, 0, sx * 0.72 * sW);
-      gr.addColorStop(0.0, 'rgba(180,140,0,0.52)');
-      gr.addColorStop(0.65, 'rgba(120,60,0,0.22)');
-      gr.addColorStop(1.0, 'rgba(0,0,0,0)');
-      gW.fillStyle = gr;
-      gW.beginPath(); gW.ellipse(-sx * 0.25 * sW, 0, sx * 0.72 * sW, sz * 0.62 * sW, 0, 0, Math.PI * 2); gW.fill();
-      gW.restore();
-    }
-
-    const riverDataTex = new THREE.CanvasTexture(cData);
-    riverDataTex.colorSpace = THREE.NoColorSpace;
-    riverDataTex.anisotropy = 4;
-    const riverReflTex = new THREE.CanvasTexture(cRefl);
-    riverReflTex.colorSpace = THREE.NoColorSpace;
-    riverReflTex.anisotropy = 8;
-    const riverWakeTex = new THREE.CanvasTexture(cWake);
-    riverWakeTex.colorSpace = THREE.NoColorSpace;
-    riverWakeTex.anisotropy = 4;
-
-    const seineUniforms = {
-      uTime:      { value: 0.0 },
-      uDataTex:   { value: riverDataTex },
-      uReflTex:   { value: riverReflTex },
-      uWakeTex:   { value: riverWakeTex },
-      uBoatPos:   { value: new THREE.Vector2(229.0, 95.8) },
-      uBoatDir:   { value: new THREE.Vector2(-1.0, 0.0) },
-      uBoatSpeed: { value: 0.35 },
-      uSunDir:    { value: new THREE.Vector3(-0.663, 0.588, -0.464).normalize() },
-      uViewDir:   { value: new THREE.Vector3(0.20, 0.64, 0.74).normalize() },
-    };
-
-    const riverMat = new THREE.ShaderMaterial({
-      name: 'paris:seine_pbr_water_shader',
-      uniforms: seineUniforms,
-      transparent: true,
-      depthWrite: false,
-      depthTest: true,
-      polygonOffset: true,
-      polygonOffsetFactor: -2.0,
-      polygonOffsetUnits: -2,
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        varying vec3 vWorldPos;
-        void main() {
-          vUv = uv;
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        precision highp float;
-        uniform float uTime;
-        uniform sampler2D uDataTex;
-        uniform sampler2D uReflTex;
-        uniform sampler2D uWakeTex;
-        uniform vec2 uBoatPos;
-        uniform vec2 uBoatDir;
-        uniform float uBoatSpeed;
-        uniform vec3 uSunDir;
-        uniform vec3 uViewDir;
-
-        varying vec2 vUv;
-        varying vec3 vWorldPos;
-
-        float hash21(vec2 p) {
-          p = fract(p * vec2(123.34, 456.21));
-          p += dot(p, p + 45.32);
-          return fract(p.x * p.y);
-        }
-
-        float vnoise(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          float a = hash21(i);
-          float b = hash21(i + vec2(1.0, 0.0));
-          float c = hash21(i + vec2(0.0, 1.0));
-          float d = hash21(i + vec2(1.0, 1.0));
-          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-        }
-
-        float fbm2(vec2 p) {
-          float v = 0.62 * vnoise(p);
-          p = mat2(0.80, 0.60, -0.60, 0.80) * p * 2.06 + vec2(11.3, 7.9);
-          v += 0.38 * vnoise(p);
-          return v;
-        }
-
-        // Analytic value noise returning vec3(value, d/dx, d/dz) in ONE fast pass (10x faster than 4x finite-diff FBM!)
-        vec3 noised(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
-          vec2 du = 6.0 * f * (1.0 - f);
-          float a = hash21(i);
-          float b = hash21(i + vec2(1.0, 0.0));
-          float c = hash21(i + vec2(0.0, 1.0));
-          float d = hash21(i + vec2(1.0, 1.0));
-          float val = a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y;
-          vec2 grad = du * vec2((b - a) + (a - b - c + d) * u.y, (c - a) + (a - b - c + d) * u.x);
-          return vec3(val, grad);
-        }
-
-        // Single-pass analytic 3D river wave gradient (dH/dx, dH/dz): domain-warped organic non-periodic chop + subtle background swells (ZERO regular whitecaps!)
-        vec2 waveGrad(vec2 wp, vec2 fDir, vec2 fRight, float spd, float gust) {
-          float t = uTime * (0.72 + 0.52 * spd);
-          float s = dot(wp, fDir), n = dot(wp, fRight);
-          // Restrained non-parallel background swells (reduced 65% so periodic crests NEVER align into regular foamy ovals in 14/17!)
-          float gs = 0.0, gn = 0.0;
-          float c1 = cos(s * 0.78 + n * 0.59 - t * 1.15) * 0.085;
-          gs += c1 * 0.78; gn += c1 * 0.59;
-          float c2 = cos(s * 1.37 - n * 1.13 - t * 1.72 + 1.4) * 0.068;
-          gs += c2 * 1.37; gn -= c2 * 1.13;
-          float c3 = cos(-s * 1.83 + n * 2.41 - t * 2.15 + 0.7) * 0.045;
-          gs -= c3 * 1.83; gn += c3 * 2.41;
-
-          // Domain-warped dual-phase flow-advected 3-octave organic noise ripples (truly irregular liquid chop at EVERY angle!)
-          float p0 = fract(uTime * 0.14);
-          float p1 = fract(uTime * 0.14 + 0.5);
-          float bl = abs(2.0 * p0 - 1.0);
-          float wWarp = (vnoise(wp * 0.13 - fDir * (uTime * 0.25)) - 0.5) * 2.6;
-          vec2 q0 = vec2(s - p0 * 5.0 * spd + wWarp * 0.55, n + wWarp);
-          vec2 q1 = vec2(s - p1 * 5.0 * spd - wWarp * 0.45, n - wWarp * 0.85);
-          vec3 n0 = noised(q0 * 0.62) * (0.64 + 0.68 * gust)
-                  + noised(mat2(0.80, 0.60, -0.60, 0.80) * q0 * 1.62 + vec2(4.7, -3.1)) * (0.42 + 0.50 * gust)
-                  + noised(mat2(0.60, -0.80, 0.80, 0.60) * q0 * 3.55 + vec2(-2.9, 8.4)) * (0.22 + 0.30 * gust);
-          vec3 n1 = noised(q1 * 0.62 + vec2(7.3, 2.9)) * (0.64 + 0.68 * gust)
-                  + noised(mat2(0.80, 0.60, -0.60, 0.80) * q1 * 1.62 + vec2(11.1, 6.4)) * (0.42 + 0.50 * gust)
-                  + noised(mat2(0.60, -0.80, 0.80, 0.60) * q1 * 3.55 + vec2(5.2, -6.1)) * (0.22 + 0.30 * gust);
-          vec2 ng = mix(n0.yz, n1.yz, bl);
-          gs += ng.x; gn += ng.y;
-          // Transform local river-space gradient (gs, gn) back to world XZ
-          return fDir * gs + fRight * gn;
-        }
-
-        void main() {
-          vec4 dMap = texture2D(uDataTex, vUv);
-          float mask = dMap.a;
-          if (mask < 0.02) discard;
-
-          vec2 flowDir = (dMap.rg - 0.5) * 2.0;
-          float flen = length(flowDir);
-          flowDir = flen > 0.05 ? (flowDir / flen) : vec2(-0.92, 0.39);
-          vec2 flowRight = vec2(-flowDir.y, flowDir.x);
-
-          // Channel depth (0.0 at quay walls/steps -> 1.0 mid-channel thalweg) + varying current speed!
-          float depth = clamp(dMap.b, 0.0, 1.0);
-          float curSpd = mix(0.28, 1.08, pow(depth, 0.72));
-
-          vec2 wp = vWorldPos.xz;
-          float camDist = length(cameraPosition - vWorldPos);
-          float distFade = clamp(1.0 / (1.0 + camDist * 0.0036), 0.30, 1.0);
-
-          // Drifting open-air wind-gust field (alternates glassy calm reaches & lively wind-rippled chop patches!)
-          float gust = smoothstep(0.24, 0.78, fbm2(wp * 0.028 - flowDir * uTime * 0.06 + vec2(uTime * 0.025, -uTime * 0.018)));
-
-          // Single-pass analytic 3D perturbed surface normal (organic liquid ripples at EVERY zoom!)
-          vec2 grad = waveGrad(wp, flowDir, flowRight, curSpd, gust);
-          float bumpAmp = (0.145 + 0.135 * gust) * distFade;
-          vec3 N = normalize(vec3(-grad.x * bumpAmp, 1.0, -grad.y * bumpAmp));
-
-          // Wave-distorted architectural reflections & bridge-arch shadow visibility
-          vec2 reflUv = clamp(vUv + N.xz * 0.0060, vec2(0.001), vec2(0.999));
-          vec4 rMap = texture2D(uReflTex, reflUv);
-          float sunVis = clamp(rMap.a, 0.14, 1.0);
-
-          // 1) Linear-space Depth-based Parisian Seine colour — deep rich blue-green mid-channel, subtly lighter translucent olive-teal
-          //    right along stone quays & water-steps, with strong domain-warped meandering current swirls (ZERO straight pale bands in 16!)
-          float eddy1 = fbm2(wp * 0.044 - flowDir * (uTime * 0.22 * curSpd));
-          float eddy2 = vnoise(wp * 0.110 - flowDir * (uTime * 0.42 * curSpd) + vec2(eddy1 * 2.8, -eddy1 * 2.1));
-          float meander = sin(wp.x * 0.048 + wp.y * 0.036 + eddy1 * 3.1 - uTime * 0.14) * 0.18;
-          float organicDepth = clamp(depth + (eddy1 - 0.5) * 0.64 + (eddy2 - 0.5) * 0.34 + meander, 0.0, 1.0);
-          float bankAO = smoothstep(0.0, 0.10, depth);
-          vec3 shallowCol = vec3(0.020, 0.068, 0.076); // subtly lighter translucent Parisian green-teal near steps & banks (no pale band!)
-          vec3 deepCol    = vec3(0.009, 0.042, 0.059); // deep slate-emerald mid-channel thalweg
-          vec3 waterBody  = mix(shallowCol, deepCol, smoothstep(0.02, 0.52, organicDepth));
-          waterBody *= mix(0.66, 1.38, eddy1 * 0.58 + eddy2 * 0.42);
-          waterBody *= mix(0.56, 1.0, bankAO);
-
-          // 2) True Orthographic-Safe Schlick Fresnel + Moving Sky/Cloud & Wave-Distorted Quay/Monument Reflections
-          vec3 V = normalize(uViewDir);
-          vec3 R = reflect(-V, N);
-          float NoV = max(dot(N, V), 0.0);
-          float fresnel = clamp(0.042 + 0.66 * pow(1.0 - NoV, 3.2), 0.042, 0.70);
-
-          // Rich late-afternoon Parisian sky + drifting soft clouds (gated cleanly by obliqueness so top-down 17 has ZERO foamy cloud blobs!)
-          float skyT = clamp(R.y * 1.35 + 0.08, 0.0, 1.0);
-          vec3 skyCol = mix(vec3(0.16, 0.28, 0.36), vec3(0.05, 0.12, 0.21), skyT);
-          vec2 cloudP = (R.xz / max(R.y + 0.36, 0.36)) * 0.42 + wp * 0.007 + vec2(uTime * 0.018, -uTime * 0.011);
-          float clouds = smoothstep(0.42, 0.84, fbm2(cloudP));
-          float obliqueMask = smoothstep(0.22, 0.72, 1.0 - NoV);
-          skyCol = mix(skyCol, vec3(0.32, 0.40, 0.46), clouds * 0.34 * obliqueMask * sunVis);
-          // Subtle 3D wave-facet shading contrast so organic moving ripples read naturally without foamy whitecaps!
-          float waveSlope = clamp(dot(N, normalize(vec3(0.50, 0.74, 0.44))) * 0.5 + 0.5, 0.0, 1.0);
-          skyCol *= mix(0.62, 1.30, waveSlope);
-          vec3 archLinear = rMap.rgb * rMap.rgb;
-          float reflStr = clamp(length(rMap.rgb) * 1.35, 0.0, 0.66);
-          vec3 envRefl = mix(skyCol, archLinear * 1.12, reflStr);
-          envRefl *= mix(0.16, 1.0, sunVis);
-
-          vec3 col = mix(waterBody, envRefl, fresnel * mix(0.44, 0.72, sunVis));
-
-          // 3) Crisp, Sparse, Irregular Liquid Sunlit Sparkles (ZERO regular chunky whitecap ovals in 14 or 17!)
-          vec3 H = normalize(uSunDir + V);
-          float NoH = max(dot(N, H), 0.0);
-          float rough = mix(0.065, 0.16, gust);
-          float a2 = rough * rough;
-          float dDen = (NoH * NoH) * (a2 - 1.0) + 1.0;
-          float ggx = min(0.075, (a2 / (3.14159 * dDen * dDen + 0.0001)) * 0.007);
-          float sparkleBreakup = smoothstep(0.35, 0.82, vnoise(wp * 2.8 - flowDir * (uTime * 1.8 * curSpd) + vec2(eddy2 * 3.0, -eddy1 * 2.5)));
-          float glint = min(0.16, pow(NoH, 420.0) * (0.35 + 0.75 * gust) * sparkleBreakup) * distFade;
-          vec3 sunCol = vec3(1.0, 0.94, 0.82);
-          col += sunCol * min(0.20, ggx + glint) * sunVis * smoothstep(0.05, 0.22, depth);
-
-          // 4) Animated Foam & Wake Lines (bridge piers, quay walls, moored barges & live patrol boat!)
-          vec4 wMap = texture2D(uWakeTex, vUv);
-          float foamNoise = fbm2(wp * 0.92 - flowDir * (uTime * 1.35 * curSpd));
-          float foamFine  = vnoise(wp * 2.5 - flowDir * (uTime * 2.1 * curSpd));
-          float pierWake = wMap.r * smoothstep(0.32, 0.70, foamNoise * 0.68 + foamFine * 0.32);
-          float contactFoam = wMap.g * smoothstep(0.26, 0.66, foamNoise);
-          float quayEdge = (1.0 - smoothstep(0.01, 0.11, depth)) * smoothstep(0.46, 0.80, foamNoise * 0.65 + foamFine * 0.35);
-          float boatWake = 0.0;
-          vec2 relB = wp - uBoatPos;
-          float bAlong = dot(relB, uBoatDir);
-          float bLat   = abs(dot(relB, vec2(-uBoatDir.y, uBoatDir.x)));
-          if (bAlong < 2.0 && bAlong > -16.0 && bLat < 5.5) {
-            float behind = max(0.0, -bAlong + 1.0);
-            float armDist = abs(bLat - (0.68 + behind * 0.22));
-            float vArm = exp(-armDist * armDist * 3.8) * smoothstep(16.0, 2.0, behind);
-            float sternChurn = exp(-bLat * bLat * 1.35) * smoothstep(9.0, 0.4, behind) * 0.55;
-            float wakeRipple = smoothstep(0.30, 0.74, fbm2(vec2(behind * 1.1 - uTime * 2.8, bLat * 1.6)));
-            boatWake = (vArm * 0.74 + sternChurn) * wakeRipple * clamp(uBoatSpeed, 0.22, 1.0);
-          }
-
-          float totalFoam = clamp(pierWake * 0.74 + contactFoam * 0.60 + quayEdge * 0.24 + boatWake * 0.72, 0.0, 0.82);
-          vec3 foamCol = mix(vec3(0.28, 0.36, 0.42), vec3(0.64, 0.70, 0.74), sunVis);
-          col = mix(col, foamCol, totalFoam);
-          col *= mix(0.44, 1.0, sunVis);
-
-          // Output true LINEAR HDR colour (LateFxPass feeds directly into UnrealBloomPass + OutputPass ACES/sRGB!)
-          gl_FragColor = vec4(col, mask * 0.98);
-        }
-      `,
-    });
-
-    const riverMesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), riverMat);
-    riverMesh.rotation.x = -Math.PI / 2;
-    riverMesh.position.set(0.5 * (x0 + x1), -0.032, 0.5 * (z0 + z1));
-    riverMesh.layers.set(FX_LAYER);
-    riverMesh.userData.waterIgnore = true;
-    riverMesh.renderOrder = 3;
-    let lastBoatX = 229.0, lastBoatZ = 95.8;
-    const _camFwd = new THREE.Vector3();
-    const syncSeineShader = (_renderer, _scene, camera) => {
+  let acc = 0, rr = 0;
+  if (world.onBelTick) {
+    world.onBelTick((dt) => {
       const ws = world.water;
-      if (ws?.bodies?.length) {
-        for (const b of ws.bodies) if (b?.mesh?.visible) b.mesh.visible = false;
-      }
-      if (camera?.getWorldDirection) {
-        camera.getWorldDirection(_camFwd);
-        seineUniforms.uViewDir.value.set(-_camFwd.x, -_camFwd.y, -_camFwd.z).normalize();
-      }
-      const tVal = (typeof window !== 'undefined' && typeof window.__m21WaterTime === 'number')
-        ? window.__m21WaterTime
-        : (world.time || 0) + 12.4;
-      seineUniforms.uTime.value = tVal;
-      const pb = world.vehicles?.find?.((v) => v.id === 'pboat' || v.tag === 'pboat' || v.vehicleType === 'patrolboat');
-      if (pb) {
-        const bx = pb.x ?? pb.object3d?.position?.x ?? 229.0;
-        const bz = pb.z ?? pb.object3d?.position?.z ?? 95.8;
-        const dx = bx - lastBoatX, dz = bz - lastBoatZ;
-        const stepD = Math.hypot(dx, dz);
-        if (stepD > 0.01 && stepD < 4.0) {
-          seineUniforms.uBoatDir.value.set(dx / stepD, dz / stepD);
-          seineUniforms.uBoatSpeed.value = Math.min(1.0, 0.35 + stepD * 3.0);
-        } else {
-          const rot = pb.rot ?? pb.facing ?? Math.PI;
-          seineUniforms.uBoatDir.value.set(Math.cos(rot), Math.sin(rot));
-          seineUniforms.uBoatSpeed.value = 0.28;
-        }
-        seineUniforms.uBoatPos.value.set(bx, bz);
-        lastBoatX = bx; lastBoatZ = bz;
-      }
-    };
-    riverMesh.onBeforeRender = syncSeineShader;
-    if (world.onBelTick) world.onBelTick(syncSeineShader);
-    world._m21SeineUniforms = seineUniforms;
-    g.add(riverMesh);
-  }
-
-  world.scene.add(g);
-  world._m21SeineWakes = g;
-
-  // 2) Hide M21's default WaterSystem surface meshes (keeping WaterSystem physics/sampling/swimming 100% live!)
-  //    so our bespoke animated GLSL PBR Seine shader renders cleanly everywhere without WaterSystem's y=0.0 wave crests
-  //    poking through or blowing out white in the SW reach (overview), Petit Bras (14), or lower-left reach (16)!
-  const applyWaterTuning = () => {
-    const ws = world.water;
-    if (!ws || !ws.bodies?.length || ws._m21Tuned) return false;
-    ws._m21Tuned = true;
-    for (const b of ws.bodies) {
-      if (b?.mesh) b.mesh.visible = false;
-    }
-    return true;
-  };
-  if (!applyWaterTuning() && world.onBelTick) {
-    world.onBelTick(() => {
-      applyWaterTuning();
+      if (!ws?.disturb) return;
+      acc += (dt || 0.016);
+      if (acc < 0.35) return;
+      acc = 0;
+      const [px, pz] = pierPoints[rr % pierPoints.length];
+      rr++;
+      ws.disturb(px, pz, 0.012, 1.1, 0.14);
     });
   }
 }

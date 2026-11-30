@@ -70,8 +70,8 @@ const M = (() => {
   return { normalize };
 })();
 
-test('road paint: the normalized network (JSON) and its grid paint are byte-identical to master for all 21 missions', () => {
-  assert.equal(BASE.length, 21);
+test('road paint: the normalized network (JSON) and its grid paint are byte-identical to master for all 22 missions', () => {
+  assert.equal(BASE.length, 22);
   for (const m of BASE) {
     const net = normalizeRoadNetwork(m), ref = M.normalize(m);
     assert.equal(JSON.stringify(net), JSON.stringify(ref), `${m.id}: network JSON`);

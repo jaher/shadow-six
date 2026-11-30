@@ -48,7 +48,7 @@ test('manifest covers every mission briefing: one clip per line, text identical 
 
 test('every BEL mission opens with the title card, then its wartime background; the paragraphs are the briefing screen\'s', () => {
   const bel = MISSIONS.filter((m) => m.campaign === 'BEL' && m.id !== 'm00');
-  assert.equal(bel.length, 20);
+  assert.equal(bel.length, 21);
   for (const def of bel) {
     const lines = briefingNarrationLines(def);
     assert.equal(lines[0].id, 'head');

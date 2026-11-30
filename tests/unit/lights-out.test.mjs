@@ -138,7 +138,7 @@ test('LIGHTS OUT in the ?debug level select: registered missions under the Light
 
 test('LIGHTS OUT menus: the tab is open and named; the catalogue, map-table slots and briefing text come from the def', async () => {
   assert.deepEqual(CAMPAIGN_TABS.map((t) => [t.id, t.label, t.locked]), [['BEL', 'Behind Enemy Lines', false], ['BCD', 'Lights Out', false]]);
-  assert.equal(catalogueFor('BEL').length, 20);
+  assert.equal(catalogueFor('BEL').length, 21);
   const free = freeSlots();
   if (!free.length) return;
   const n = free[0];
@@ -243,7 +243,7 @@ test('LIGHTS OUT card: START CAMPAIGN is IN PREPARATION until mission 1 is regis
   if (!expansionMissions().length) assert.ok(opened[0].footer[0].disabled && opened[0].footer[0].reason === 'IN PREPARATION');
   opened.length = 0;
   s.map.open('BEL');
-  assert.equal(opened[0].rows.length, 20, 'the BEL tab still pins the twenty');
+  assert.equal(opened[0].rows.length, 21, 'the BEL tab pins all twenty-one missions');
 });
 
 test('LIGHTS OUT career: a separate flow that starts at Major (36) and stops at Field Marshal (60); Skill kept', () => {

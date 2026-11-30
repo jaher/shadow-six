@@ -43,8 +43,8 @@ export function waterBodiesFromGrid(grid, mission = {}, o = {}) {
       mask: (x, z) => { const i = Math.floor(x / cell), j = Math.floor(z / cell);
         return i >= 0 && j >= 0 && i < cols && j < rows && comp[j * cols + i] === c.id; },
       depth: c.deep > c.n * 0.2 ? (o.deepDepth ?? 2.5) : (o.shallowDepth ?? 0.8),
-      bankWidth: mission.shoreShallowWidth ?? 2,
-      flow: type === 'river' && flowing ? { dir: [Math.cos(a), Math.sin(a)], speed: W.velocity } : undefined,
+      bankWidth: W?.bankWidth ?? (mission.shoreShallowWidth > 0 ? mission.shoreShallowWidth : 2),
+      flow: type === 'river' && flowing ? { dir: [Math.cos(a), Math.sin(a)], speed: W.velocity, ...(W.centerline ? { centerline: W.centerline } : {}) } : undefined,
       foam: W && W.turbulence != null ? 0.6 + W.turbulence : undefined,
     };
   });

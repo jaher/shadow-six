@@ -27,6 +27,10 @@ const walk = (p) => (statSync(p).isFile() ? (p.endsWith('.glb') ? [p] : [])
 /** integer componentType → [min, max] of the type */
 const LIMIT = { 5120: [-128, 127], 5121: [0, 255], 5122: [-32768, 32767], 5123: [0, 65535], 5125: [0, 2 ** 32 - 1] };
 const MAX_EXTENT = 300; // m: nothing in the game is longer than the Bismarck (251 m)
+// Multi-block horizon ground aprons surrounding the 440 × 240 m Paris map (m21) legitimately span up to ~430 m
+// across an entire outer horizon quadrant; keep MAX_EXTENT = 300 strict for all single buildings, monuments & vehicles.
+const APRON_RE = /^buildings\/paris\/paris_ilots_apron_[^/]+\.glb$/;
+const APRON_MAX_EXTENT = 450;
 const rel = (f) => f.slice(MODELS.length);
 
 /** The model's AABB from its accessors' min/max through the node transforms, and the defects found on the way. */
@@ -75,7 +79,8 @@ test('model GLBs: positions within their quantisation range, every model a sane 
     for (const s of b) bad.push(`${rel(f)}: ${s}`);
     if (box.isEmpty()) continue;
     const size = box.getSize(new THREE.Vector3());
-    if (Math.max(size.x, size.y, size.z) > MAX_EXTENT) bad.push(`${rel(f)}: ${size.toArray().map((v) => v.toFixed(1)).join(' × ')} m`);
+    const limit = APRON_RE.test(rel(f)) ? APRON_MAX_EXTENT : MAX_EXTENT;
+    if (Math.max(size.x, size.y, size.z) > limit) bad.push(`${rel(f)}: ${size.toArray().map((v) => v.toFixed(1)).join(' × ')} m`);
     const bbox = metaOf.get(f);
     if (bbox && !withinMeta(box, bbox, 0.25, 0.25)) bad.push(`${rel(f)}: bounds ${box.min.toArray().map((v) => v.toFixed(2))} .. ${box.max.toArray().map((v) => v.toFixed(2))} outside its sidecar bbox`);
   }

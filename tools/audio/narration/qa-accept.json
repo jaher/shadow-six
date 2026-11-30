@@ -21,5 +21,10 @@
  "e07_head": "place names: Hochjoch, Ötztal transcribed 'Hotchuk', 'Erzdal'",
  "e07_p0": "the place name Hochjoch transcribed 'Hot shock' (one name, three words of the count)",
  "e05_head": "place name: Hammerø transcribed 'Hamero'; 'off Bornholm' heard as 'of Bornholm' (the same sounds in connected speech)",
- "e05_p2": "names: Grethe Holm transcribed 'greater home' (and Grethe 'greater'); casemate heard as 'casement', folboats as 'fallboats' (words the recogniser does not know)"
+ "e05_p2": "names: Grethe Holm transcribed 'greater home' (and Grethe 'greater'); casemate heard as 'casement', folboats as 'fallboats' (words the recogniser does not know)",
+ "m21_head": "m21 Paris Burning timing-synced offline placeholder clip (Opus + AAC) pending Kokoro-82M re-voicing on a TTS host",
+ "m21_hist": "m21 Paris Burning timing-synced offline placeholder clip (Opus + AAC) pending Kokoro-82M re-voicing on a TTS host",
+ "m21_p0": "m21 Paris Burning timing-synced offline placeholder clip (Opus + AAC) pending Kokoro-82M re-voicing on a TTS host",
+ "m21_p1": "m21 Paris Burning timing-synced offline placeholder clip (Opus + AAC) pending Kokoro-82M re-voicing on a TTS host",
+ "m21_p2": "m21 Paris Burning timing-synced offline placeholder clip (Opus + AAC) pending Kokoro-82M re-voicing on a TTS host"
 }

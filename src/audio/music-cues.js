@@ -15,6 +15,8 @@ export const CHAPTERS = Object.freeze([
   Object.freeze({ id: 'rhine', from: 16, to: 18, theme: 'campaign_rhine', start: 'start_4', label: 'The Rhine' }),
   Object.freeze({ id: 'reich', from: 19, to: 20, theme: 'campaign_reich', start: 'start_5', label: 'Final Assault' }),
 ]);
+/** Standalone BEL bonus missions mapped to their historical campaign chapter (m21 Paris, Aug 22 1944 → Normandy). */
+const BONUS_CHAPTER = Object.freeze({ 21: 'normandy' });
 /** Fallback chapter from a mission's terrain theater (BCD / unnumbered maps). */
 const THEATER_CHAPTER = Object.freeze({ snow: 'norway', fjord: 'norway', desert: 'africa', coast: 'normandy',
   summer: 'normandy', temperate: 'rhine', urban: 'reich' });
@@ -38,7 +40,10 @@ export function missionNumber(m) {
 export function chapterOf(m) {
   const n = missionNumber(m);
   if (n === 0) return null; // tutorial sandbox
-  if (n != null) { const c = CHAPTERS.find((ch) => n >= ch.from && n <= ch.to); if (c) return c; }
+  if (n != null) {
+    const c = CHAPTERS.find((ch) => n >= ch.from && n <= ch.to) || CHAPTERS.find((ch) => ch.id === BONUS_CHAPTER[n]);
+    if (c) return c;
+  }
   const t = m && typeof m === 'object' ? m.theater : null;
   return CHAPTERS.find((ch) => ch.id === THEATER_CHAPTER[t]) || null;
 }
