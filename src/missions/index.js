@@ -21,6 +21,7 @@ import m11 from './m11_in_the_soup.js';
 import m12 from './m12_up_on_the_roof.js';
 import m13 from './m13_david_and_goliath.js';
 import m14 from './m14_d_day_kick_off.js';
+import m21 from './m21_paris_burning.js';
 import m15 from './m15_the_end_of_the_butcher.js';
 import m16 from './m16_stop_wildfire.js';
 import m17 from './m17_before_dawn.js';
@@ -32,7 +33,7 @@ import { expansionMissions, onExpansionChange } from './expansion/registry.js';
 import './expansion/index.js'; // LIGHTS OUT: each mission module listed there registers itself
 
 /** The maps that are always there: the sandbox, BEL M1–M20 in campaign order, the BCD sandbox. */
-const BASE = [m00, m01, m02, m03, m04, m05, m06, m07, m08, m09, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, b00];
+const BASE = [m00, m01, m02, m03, m04, m05, m06, m07, m08, m09, m10, m11, m12, m13, m14, m21, m15, m16, m17, m18, m19, m20, b00];
 
 /**
  * Ordered list of all mission definitions (sandbox first, then BEL M1–M20 in campaign order, then the BCD sandbox,

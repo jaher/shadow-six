@@ -94,9 +94,11 @@ export class Flow {
     else if (to === 'title') this.setState('title');
   }
 
-  /** Mission 1 is always open (also one that joined the campaign after this career loaded: a LIGHTS OUT slot). */
+  /** Mission 1 is always open (also standalone bonus missions and newly joined LIGHTS OUT slots). */
   unlocked(id) {
-    return this._unlocked.has(id) || (id != null && this.byNumber(1)?.id === id);
+    return this._unlocked.has(id)
+      || (id != null && this.byNumber(1)?.id === id)
+      || (id != null && !!this.missions.find((m) => m.id === id)?.standalone);
   }
 
   /**

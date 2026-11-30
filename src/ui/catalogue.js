@@ -26,6 +26,7 @@ const ROWS = [
   [12, 'Up on the Roof', 'Tunis, Tunisia', 'Mar 15, 1943', 36.8, 10.2, 'Our informer has been taken. The rooftops of the old city are the only way to reach him.'],
   [13, 'David and Goliath', 'Le Havre, France', 'May 15, 1944', 49.5, 0.1, 'A battleship in the Le Havre locks threatens the invasion fleet. A midget submarine is waiting for a crew.'],
   [14, 'D-Day Kick Off', 'La Rivière, Normandy, France', 'May 25, 1944', 49.33, -0.5, 'Four coastal guns cover the beach where the landings will come ashore. They must be silent before the fleet arrives.'],
+  [21, 'Paris Burning', 'Paris, France', 'Aug 22, 1944', 48.856, 2.352, 'Paris has risen against the occupation, and the garrison has wired the Seine bridges to blow before pulling back. Cut the detonator switch, eliminate the demolition commander and escape down the river.'],
   [15, 'The End of the Butcher', 'Compiègne, France', 'Aug 26, 1944', 49.4, 2.8, 'A notorious SS commander is preparing his escape from the town. He must not leave it.'],
   [16, 'Stop Wildfire', 'Maas bridge, Liège, Belgium', 'Sep 4, 1944', 50.6, 5.6, 'Engineers have wired the Maas bridge to blow ahead of the Allied advance. Their detonators must never be reached.'],
   [17, 'Before Dawn', 'Riquewihr, near Colmar, France', 'Nov 28, 1944', 48.1, 7.3, 'Five men of the resistance face execution at first light. Get them out before dawn.'],

@@ -49,16 +49,47 @@ export function makeBroadleaves(h) {
   /** Seeded crown envelope: profile × azimuthal lobes × a lean offset. */
   function envelope(sp, r, H) {
     const prof = PROFILE[sp.crown] || PROFILE.dome;
+    const isParis = !!sp.parisCrown && sp.crown !== 'column' && sp.crown !== 'cone';
     const yb = H * lerp(sp.crownBase?.[0] ?? 0.3, sp.crownBase?.[1] ?? 0.4, r());
-    const R = H * lerp(sp.wr?.[0] ?? 0.35, sp.wr?.[1] ?? 0.45, r());
-    const harm = [1, 2, 3].map((k) => ({ k, a: (0.16 / k) * (0.5 + r()), p: r() * 6.28 }));
-    const off = V((r() - 0.5) * R * 0.3, 0, (r() - 0.5) * R * 0.3);
-    const top = H * (1 + (r() - 0.5) * 0.08);
+    const R = H * lerp(sp.wr?.[0] ?? 0.35, sp.wr?.[1] ?? 0.45, r()) * (isParis ? 1.12 : 1.0);
+    const harm = isParis
+      ? [1, 2, 3, 4].map((k) => ({ k, a: (0.34 / Math.pow(k, 0.72)) * (0.65 + 0.70 * r()), p: r() * 6.28 }))
+      : [1, 2, 3].map((k) => ({ k, a: (0.16 / k) * (0.5 + r()), p: r() * 6.28 }));
+    const off = isParis
+      ? V((r() - 0.5) * R * 0.78, 0, (r() - 0.5) * R * 0.78)
+      : V((r() - 0.5) * R * 0.3, 0, (r() - 0.5) * R * 0.3);
+    const top = H * (1 + (r() - 0.5) * (isParis ? 0.16 : 0.08));
+    // Paris urban crowns: elliptical elongation + 1-2 deep sky-gap notches + optional facade-side pruning!
+    const eAng = r() * Math.PI;
+    const eStretch = isParis ? (1.18 + 0.24 * r()) : 1.0;
+    const nNotches = isParis ? (1 + ((r() * 2) | 0)) : 0;
+    const notches = [];
+    for (let i = 0; i < nNotches; i++) {
+      notches.push({ az: r() * 6.28, w: 0.32 + 0.22 * r(), depth: 0.38 + 0.22 * r() });
+    }
+    const flatAz = (isParis && sp.flatDir) ? Math.atan2(sp.flatDir[1], sp.flatDir[0]) : null;
     const rad = (y, az) => {
       const t = (y - yb) / Math.max(0.5, top - yb);
       if (t < 0 || t > 1) return 0;
       let m = 1;
       for (const q of harm) m += q.a * Math.sin(q.k * az + q.p + t * 2.1);
+      if (isParis) {
+        const da = az - eAng;
+        const ell = 1.0 / Math.hypot(Math.cos(da) / eStretch, Math.sin(da) * eStretch);
+        m *= ell;
+        for (const nt of notches) {
+          let d = Math.atan2(Math.sin(az - nt.az), Math.cos(az - nt.az));
+          if (Math.abs(d) < nt.w) {
+            const k = Math.cos((d / nt.w) * Math.PI * 0.5);
+            m *= (1.0 - nt.depth * k * k);
+          }
+        }
+        if (flatAz != null) {
+          const df = Math.cos(az - flatAz);
+          if (df > 0.15) m *= (1.0 - 0.44 * ((df - 0.15) / 0.85));
+        }
+        m = Math.max(0.32, Math.min(1.48, m));
+      }
       return R * prof(t) * m;
     };
     /** normalised distance of p from the crown axis (1 = on the envelope); >1 outside */
@@ -151,8 +182,10 @@ export function makeBroadleaves(h) {
     const windFn = (lvl) => (p) => [Math.pow(Math.max(0, p.y) / H, 1.5), lvl / levels.length, phase + lvl * 0.7];
     const lastLvl = levels.length - 1;
     const cardMul = q.cards;
+    const isParis = !!sp.parisCrown && sp.crown !== 'column' && sp.crown !== 'cone';
+    const parisSkyGapAz = isParis ? r() * 6.28 : 0;
 
-    function branch(p0, dir, len, r0, lvl, azi0) {
+    function branch(p0, dir, len, r0, lvl, azi0, boughShade = 1.0, boughScale = 1.0) {
       const L = levels[lvl];
       const seg = Math.max(2, Math.round(L.seg * q.seg));
       const pts = [], rads = [], dirs = [];
@@ -163,9 +196,10 @@ export function makeBroadleaves(h) {
         pts.push(p.clone()); dirs.push(d.clone());
         let rr = lerp(r0, r0 * (lvl === 0 ? 0.32 : 0.22), t);
         if (lvl === 0) rr *= 1 + (sp.flare || 0) * Math.pow(Math.max(0, 1 - t * 8), 3);
+        if (isParis && lvl === 1) rr *= 1.18;
         rads.push(Math.max(bare && lvl >= 2 ? 0.011 : 0.006, rr)); // bare twigs: thin, but not sub-pixel dust
         if (i < seg) {
-          d.add(V(r() - 0.5, (r() - 0.5) * 0.5, r() - 0.5).multiplyScalar(L.gnarl || 0));
+          d.add(V(r() - 0.5, (r() - 0.5) * 0.5, r() - 0.5).multiplyScalar((L.gnarl || 0) * (isParis ? 1.35 : 1.0)));
           d.y += (L.tropism || 0) - (sp.weep || 0) * 0.22 * lvl * t;
           d.normalize();
           p.addScaledVector(d, (len * broken) / seg);
@@ -186,26 +220,37 @@ export function makeBroadleaves(h) {
         const fi = t * seg, i = Math.min(seg - 1, Math.floor(fi)), f = fi - i;
         const cp = pts[i].clone().lerp(pts[i + 1], f);
         const pd = dirs[i].clone().lerp(dirs[i + 1], f).normalize();
-        azi += 2.4 + (r() - 0.5) * 0.6;
+        azi += (isParis ? (2.15 + (r() - 0.5) * 1.15) : (2.4 + (r() - 0.5) * 0.6));
         const ax = V().crossVectors(pd, Math.abs(pd.y) < 0.9 ? UP : V(1, 0, 0)).normalize().applyAxisAngle(pd, azi);
-        const cd = pd.clone().applyAxisAngle(ax, THREE.MathUtils.degToRad(L.angle * (0.75 + 0.5 * r())));
+        const spreadAng = L.angle * (isParis && lvl === 0 ? (0.85 + 0.55 * r()) : (0.75 + 0.5 * r()));
+        const cd = pd.clone().applyAxisAngle(ax, THREE.MathUtils.degToRad(spreadAng));
         const inside = env.norm(cp) < 1 || cp.y < env.yb;
         const room = inside ? env.reach(cp, cd, H) : 0.4 + 0.6 * r();
-        const cap = len * L.lenRatio * (lvl === 0 ? 2.2 : 1.6);
-        const clen = Math.max(0.35, Math.min(cap, room * (lvl === 0 ? 0.82 + 0.15 * r() : 0.55 + 0.4 * r())));
+        const cap = len * L.lenRatio * (lvl === 0 ? (isParis ? 2.55 : 2.2) : (isParis ? 1.78 : 1.6));
+        const clen = Math.max(0.35, Math.min(cap, room * (lvl === 0 ? (isParis ? 0.88 + 0.22 * r() : 0.82 + 0.15 * r()) : 0.55 + 0.4 * r())));
         const cr = lerp(r0, r0 * 0.3, t) * L.radRatio;
-        branch(cp, cd, clen, cr, lvl + 1, azi);
+        const nextShade = (isParis && lvl === 0) ? (0.78 + 0.40 * r()) : boughShade;
+        const nextScale = (isParis && lvl === 0) ? (0.74 + 0.52 * r()) : boughScale;
+        branch(cp, cd, clen, cr, lvl + 1, azi, nextShade, nextScale);
       }
       if (bare) { bareSprays(pts, dirs, seg, lvl); return; }
       // sprays at the twig tips (outer part of the leaf-level branches); shade gaps drop whole branches
       if (leafLayer < 0 || lvl < leafLvl) return;
-      if (r() < (sp.gap ?? 0.1)) return;
-      const n = Math.max(1, Math.round(sp.leaves * cardMul * (0.7 + 0.6 * r()) * (lvl === lastLvl ? 1 : 0.6)));
+      const gapProb = isParis ? Math.max(sp.gap ?? 0.1, 0.28) : (sp.gap ?? 0.1);
+      if (r() < gapProb) return;
+      // Carve a genuine open upper-crown sky/branch gap wedge on Parisian deciduous trees so daylight shows through the crown!
+      if (isParis) {
+        const tipP = pts[seg];
+        const bAz = Math.atan2(tipP.z - env.off.z, tipP.x - env.off.x);
+        const dAz = Math.abs(Math.atan2(Math.sin(bAz - parisSkyGapAz), Math.cos(bAz - parisSkyGapAz)));
+        if (dAz < 0.34 && r() < 0.72) return;
+      }
+      const n = Math.max(1, Math.round(sp.leaves * cardMul * (isParis ? (0.52 + 0.78 * r()) : (0.7 + 0.6 * r())) * (lvl === lastLvl ? 1 : 0.55)));
       for (let k = 0; k < n; k++) {
-        const t = lerp(sp.leafStart ?? 0.35, 1, Math.sqrt(r()));
+        const t = lerp(isParis ? Math.max(0.48, sp.leafStart ?? 0.35) : (sp.leafStart ?? 0.35), 1, Math.sqrt(r()));
         const fi = t * seg, i = Math.min(seg - 1, Math.floor(fi));
         const cp = pts[i].clone().lerp(pts[i + 1], fi - i);
-        addSpray(cp, dirs[i], lvl);
+        addSpray(cp, dirs[i], lvl, undefined, boughShade, boughScale);
       }
     }
 
@@ -226,7 +271,7 @@ export function makeBroadleaves(h) {
       }
     }
 
-    function addSpray(cp, d, lvl, layerIn) {
+    function addSpray(cp, d, lvl, layerIn, boughShade = 1.0, boughScale = 1.0) {
       const out = V(cp.x - env.off.x, 0, cp.z - env.off.z);
       out.lengthSq() > 1e-4 ? out.normalize() : out.set(1, 0, 0);
       const weep = sp.weep || 0;
@@ -235,9 +280,9 @@ export function makeBroadleaves(h) {
       const dd = d.clone().add(V(0, -weep * 1.6, 0)).addScaledVector(out, 0.3).normalize();
       const { up, right } = frame(dd, n);
       const layer = layerIn ?? leafLayer, marc = bare && layer === brown;
-      const size = lerp(sp.leafSize[0], sp.leafSize[1], r()) * q.leafScale * (0.8 + 0.25 * H / sp.H[1]) * (bare ? (marc ? 0.68 : 0.7) : 1);
+      const size = lerp(sp.leafSize[0], sp.leafSize[1], r()) * q.leafScale * (0.8 + 0.25 * H / sp.H[1]) * (bare ? (marc ? 0.68 : 0.7) : 1) * boughScale;
       const w = [Math.pow(Math.max(0, cp.y) / H, 1.5), 1, phase + r() * 6.28];
-      const sh = 0.85 + 0.3 * r();
+      const sh = (0.85 + 0.3 * r()) * boughShade;
       const tnt = bare && !marc ? [tint[0] * sh, tint[1] * sh, tint[2] * sh] : [leafTint[0] * sh, leafTint[1] * sh, leafTint[2] * sh];
       spray(leaves, cp, up, right, size, sp.sprayW ?? 1, layer, w, tnt, weep ? 0.05 : 0.12 + 0.1 * r());
       crownPts.push(cp);
@@ -271,8 +316,10 @@ export function makeBroadleaves(h) {
     }
     soilGrade(bark, b0);
     // shell fill: sprays on the envelope surface near existing tips, so the canopy reads as a mass with sky holes
+    // On Parisian urban crowns (isParis), minimize shell fill (0.04) so leaves clump organically on real bough forks instead of puffing into a round ball!
     if (sp.leaf && crownPts.length > 8) {
-      const nFill = Math.round(crownPts.length * (sp.fill ?? 0.35) * q.cards);
+      const fillAmt = isParis ? 0.04 : (sp.fill ?? 0.35);
+      const nFill = Math.round(crownPts.length * fillAmt * q.cards);
       for (let k = 0; k < nFill; k++) {
         const a = crownPts[(r() * crownPts.length) | 0];
         if (env.norm(a) < 0.6) continue;

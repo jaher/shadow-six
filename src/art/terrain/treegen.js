@@ -410,6 +410,7 @@ export function generateTree(species, seed, q, bark, leaves, at, needles = leave
   if (at.crownBase != null && sp2.crownBase != null) sp2 = { ...sp2, crownBase: Math.min(0.8, Math.max(sp2.crownBase, at.crownBase / H)) };
   if (at.crownR != null && sp2.width != null) sp2 = { ...sp2, maxWidth: at.crownR };
   if (at.clear) sp2 = { ...sp2, clear: at.clear };                // clearance floors (conifers.js limbClearance)
+  if (at.parisCrown) sp2 = { ...sp2, parisCrown: true, flatDir: at.flatDir || null };
   const conifer = sp.kind === 'conifer';
   const fol = conifer ? needles : leaves, f0 = conifer ? n0 : l0;
   const crown = gen(sp2, r, H, q, bark, fol, tint, leafTint, phase);

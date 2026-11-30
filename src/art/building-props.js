@@ -97,7 +97,10 @@ VARIANT_HINTS.bunker.gantry_timber = null;
 VARIANT_HINTS.ruins.brick_heap = null; // M15 art pass 2: a heap of bomb-broken brickwork (art/brick-rubble.js), never a whole ruined house
 VARIANT_HINTS.house.hq_garage_range_brick = null; // M15 (10-29): the HQ's one-storey service range on the tram street, a kit brick range (every library house stands 9 m+)
 VARIANT_HINTS.house.house_norse_compound = null; // the L-shaped tarred house, the red double house: m07-art.js parts
-Object.assign(VARIANT_HINTS.house, { house_concrete_2st: ['house_coastal_normandy'] });
+Object.assign(VARIANT_HINTS.house, { house_concrete_2st: ['house_coastal_normandy'], paris_custom: null });
+Object.assign(VARIANT_HINTS.barracks, { paris_custom: null });
+Object.assign(VARIANT_HINTS.bridge, { paris_custom: null });
+Object.assign(VARIANT_HINTS.crates, { paris_custom: null });
 Object.assign(VARIANT_HINTS.bunker, { blockhouse_small: ['blockhouse_small'] });
 // M12 art pass (Tunis, manifest-tunis.json + the M12 desert set): the harbour HQ is a French-protectorate office block, the
 // NW shed a corrugated dock warehouse, the minaret the Zitouna-style square shaft; the backdrop medina houses along the

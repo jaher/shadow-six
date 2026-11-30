@@ -239,6 +239,7 @@ export const BEL_LOADOUTS = Object.freeze({
   18: { team: ['greenberet', 'diver', 'sapper', 'driver'], inventory: { greenberet: {}, diver: {}, sapper: { grenade: 2 }, driver: {} }, site: { remoteBomb: 3, raft: 1, barrels: 4, vehicles: ['tank', 'mgNest', 'mgNest', 'truck'] } },
   19: { team: ['greenberet', 'sniper', 'diver', 'sapper'], inventory: { greenberet: {}, sniper: { sniperRifle: 7 }, diver: {}, sapper: { remoteBomb: 2 } }, site: { barrels: 4, vehicles: ['rowboat'] } },
   20: { team: ['greenberet', 'sniper', 'diver', 'sapper', 'driver', 'spy'], inventory: { greenberet: {}, sniper: { sniperRifle: 5 }, diver: {}, sapper: { grenade: 2, remoteBomb: 2 }, driver: {}, spy: {} }, site: { uniform: 1, vehicles: ['tank'] } },
+  21: { team: ['greenberet', 'sniper', 'diver', 'spy'], inventory: { greenberet: {}, sniper: { sniperRifle: 6 }, diver: {}, spy: {} }, site: { uniform: 1, barrels: 3, vehicles: ['truck', 'patrolboat'] } },
 });
 
 /**
