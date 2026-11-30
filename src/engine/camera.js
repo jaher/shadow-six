@@ -1063,6 +1063,15 @@ export class CameraRig {
   // ------------------------------------------------------------ rendering
 
   /**
+   * Copy the active view's camera into `mainCamera` without shake, so pre-render passes
+   * (water reflections, ripple tracking, shadow fitting) see the current frame's camera pose.
+   */
+  syncMainCamera() {
+    this.mainCamera.copy(this.active.camera);
+    this.mainCamera.updateMatrixWorld();
+  }
+
+  /**
    * Draw the frame. One view: the Renderer's full pipeline (post-processing) with `mainCamera` set to
    * the active view. Several views: a scissor + viewport per view with the plain forward path (world,
    * decals, overlay) — the "medium" look for the extra views (§2.3).

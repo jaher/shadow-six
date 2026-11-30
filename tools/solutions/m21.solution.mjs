@@ -114,13 +114,13 @@ export const STAGES = [
     await D.until(() => dv.underwater && !dv.currentAction, 10, 'Marine underwater');
     D.checkpoint('C1 Marine dives into the Seine');
 
-    for (const [x, z] of [[224.0, 99.0], [226.0, 92.6]]) {
+    for (const [x, z] of [[221.4, 99.0], [221.4, 92.4]]) {
       D.order('diver', { type: 'move', x, z });
       await D.until(() => !dv.path && !dv.isMoving, 120, `Marine swims to (${x},${z})`);
     }
     D.ability('diver', 'dive');
     await D.until(() => !dv.diving && !dv.currentAction, 10, 'Marine surfaced at boat dock');
-    await walkWay(D, 'diver', [[229.0, 90.0]], 0.7);
+    await walkWay(D, 'diver', [[223.5, 89.5], [229.0, 90.0]], 0.7);
     D.ability('diver', 'harpoon', e11);
     await D.until(() => !e11.alive, 15, 'e11 harpooned');
     await D.idle('diver');

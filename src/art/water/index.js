@@ -596,6 +596,9 @@ export class WaterSystem {
     s.resolution.value.set(readBuffer.width, readBuffer.height);
     s.projInv.value.copy(c.projectionMatrixInverse); s.camWorld.value.copy(c.matrixWorld); s.viewMat.value.copy(c.matrixWorldInverse);
     s.uOrtho.value = c.isOrthographicCamera ? 1 : 0; s.camNear.value = c.near; s.camFar.value = c.far;
+    // world pass just rendered the current frame's sun shadow map; refresh the matrix so shadows on water match it on frame 1
+    const sun = this.opts.sun || (this.engine && this.engine.sun);
+    if (s.shadowOn.value && sun?.shadow?.matrix) s.sunShadowMat.value.copy(sun.shadow.matrix);
   }
 
   _envAndLights() {

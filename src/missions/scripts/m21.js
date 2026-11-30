@@ -184,11 +184,41 @@ function tickCharges(w) {
   mat.emissiveIntensity = Math.floor((w.time || 0) * 2.5) % 2 ? 2.2 : 0.25;
 }
 
+/**
+ * Keep the Marine from diving or swimming through the moored Paris patrol boat (`pboat`):
+ *  - Stamp `pboat`'s full visual hull (11.4 × 3.2 m, matching paris_patrol_boat.glb) onto grid.dynamicBlock.
+ *  - Honor grid.dynamicBlock on the Marine's path queries so water routes pass cleanly around the hull.
+ */
+function installBoatAvoidance(w) {
+  let stamped = false;
+  const boat = w.byId?.('pboat');
+  if (boat && !boat._m21HullStamp) {
+    boat._m21HullStamp = true;
+    boat.stampOccluder = function stampM21Boat(grid) {
+      if (!this.def?.occludes || this.removed || this.hiddenRail || this.wreckBaked) return;
+      grid.stampDynamic(this.x, this.z, 11.4, 3.2, this.heading);
+    };
+    stamped = true;
+  }
+  const diver = (w.commandos || []).find((c) => c.role === 'diver');
+  if (diver && !diver._m21BoatAvoid) {
+    diver._m21BoatAvoid = true;
+    const baseQuery = diver.pathQuery.bind(diver);
+    diver.pathQuery = function m21DiverQuery() {
+      const q = baseQuery();
+      q.dynamic = true;
+      return q;
+    };
+  }
+  if (stamped) w.refreshDynamicOccluders?.();
+}
+
 /** mission.script: installed once per world (re-runs on quick load). */
 export function m21Script(w) {
   installEiffelJammer(w);
   installDemolitionSwitch(w);
   installNotreDameBell(w);
+  installBoatAvoidance(w);
   if (!w._m21Ticks) {
     w._m21Ticks = true;
     w.onBelTick(() => tickCharges(w));

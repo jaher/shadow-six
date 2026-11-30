@@ -40,7 +40,7 @@ const PW_ABS = process.env.PLAYWRIGHT_CORE || (() => {
 })();
 
 /** Real GPU (RTX 5090 via ANGLE/OpenGL; the Vulkan flags lose the context on this driver). */
-export const GPU_ARGS = ['--use-angle=gl', '--ignore-gpu-blocklist', '--enable-gpu'];
+export const GPU_ARGS = ['--use-gl=angle', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--enable-gpu'];
 /** Software rendering fallback. */
 export const SWIFTSHADER_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 

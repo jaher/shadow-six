@@ -1292,6 +1292,9 @@ export class Game {
     // Colonel's tour flies the camera itself (ui/briefing.js sets rig.scripted): no scrolling may fight it either.
     this.cameraRig.panLocked = (this.state === 'paused' && !this.options.activePause) || !!this.cameraRig.scripted;
     this.cameraRig.update(dt);
+    // keep renderer.camera (mainCamera) synced to the active view BEFORE water / shadow / terrain frame passes,
+    // otherwise a camera cut or rotation renders the water planar reflection from the previous frame's camera pose.
+    this.cameraRig.syncMainCamera?.();
     if (w) {
       const cc0 = this.cameraController;
       // step 4w: publish the wind at the interpolated SIM time (frozen while paused, deterministic) before anything samples it

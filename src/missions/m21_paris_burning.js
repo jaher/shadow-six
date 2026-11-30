@@ -55,9 +55,9 @@ const TERRAIN = [
     [358, 128], [384, 121], [416, 130], [440, 138], [440, 168], [404, 156], [376, 144], [360, 133],
   ] },
   // Stone shallow water-steps for Marine Seine infiltration (on water side of granite quays!)
-  { type: 'rect', terrain: 'shallow', x: 222, z: 106.5, w: 7.0, d: 2.8 }, // Left Bank Quai d'Orsay steps (Marine entry)
-  { type: 'rect', terrain: 'shallow', x: 226, z: 92.2,  w: 7.5, d: 2.8 }, // Right Bank Concorde boat dock steps (beside pboat)
-  { type: 'rect', terrain: 'shallow', x: 356, z: 128.0, w: 3.5, d: 5.0 }, // Square du Vert-Galant prow steps
+  { type: 'rect', terrain: 'shallow', x: 222,   z: 106.5, w: 7.0, d: 2.8 }, // Left Bank Quai d'Orsay steps (Marine entry)
+  { type: 'rect', terrain: 'shallow', x: 219.0, z: 90.5,  w: 4.0, d: 3.0 }, // Right Bank Concorde boat dock steps (west of pboat bow)
+  { type: 'rect', terrain: 'shallow', x: 356,   z: 128.0, w: 3.5, d: 5.0 }, // Square du Vert-Galant prow steps
 ];
 
 // ---------------------------------------------------------------- REAL PARIS BOULEVARD NETWORK (440 × 240 m — Cleanly Trimmed Intersections, Zero Crossing Overlaps!)
