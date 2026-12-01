@@ -3204,13 +3204,13 @@ function buildParisGroundDressing(world) {
   for (const [bx, bz, vIdx] of invSpecs) {
     addLawnTracked(bx, bz, 15.0, 21.0, -0.08, true, true, vIdx);
   }
-  // Champs-Élysées planted green promenade verges (flanking the iconic double plane-tree allées!)
+  // Champs-Élysées planted green promenade verges (flanking the iconic double plane-tree allées; south-mid strip trimmed west of Ave Montaigne junction!)
   const ceAng = -Math.atan2(76 - 36, 219 - 50);
-  for (const [vx, vz] of [
-    [106, 42.2], [142, 50.8], [178, 59.2],
-    [102, 56.2], [138, 64.8], [174, 73.2],
+  for (const [vx, vz, vw] of [
+    [106, 42.2, 20.0], [142, 50.8, 20.0], [178, 59.2, 20.0],
+    [102, 56.2, 20.0], [134.0, 63.8, 11.5], [174, 73.2, 20.0],
   ]) {
-    addLawnTracked(vx, vz, 20.0, 2.8, ceAng, false, false, 0);
+    addLawnTracked(vx, vz, vw, 2.8, ceAng, false, false, 0);
   }
   // Tuileries / Louvre west formal garden parterres (plain lawn + gravel basin — zero repeated flowerbeds!)
   addLawnTracked(294, 86.5, 14.0, 4.6, -0.14, true, true, 2);
@@ -4004,12 +4004,12 @@ async function buildParisLivingCity(world) {
     }
   };
   // Champs-Élysées iconic double-flank plane-tree promenade!
-  addTreeLine(76, 35.5, 202, 65.5, 11.5);
+  addTreeLine(76, 34.5, 198, 61.5, 11.5);
   addTreeLine(73, 49.0, 198, 79.0, 11.5);
   // Ave Foch, Ave Kléber, Ave Marceau, Ave Friedland
   addTreeLine(26, 33.5, 6, 36.8, 10.0);
   addTreeLine(26, 46.5, 6, 49.8, 10.0);
-  addTreeLine(41, 64, 34, 128, 13.0);
+  addTreeLine(32.5, 64, 27.0, 126, 13.0);
   addTreeLine(72, 56, 98, 92, 13.0);
   addTreeLine(120, 21, 218, 30.5, 16.0);
   // Rue de Rivoli south flank (Tuileries / Louvre promenade)
@@ -4042,34 +4042,46 @@ async function buildParisLivingCity(world) {
     // Round 25 — Thinned Square Jean-XXIII garden framing (removed 6 excess trees crowding Notre-Dame's west front, flying buttresses & apse;
     // kept ONLY 3 well-spaced asymmetric garden trees framing the far eastern quay tip so the cathedral reads monumentally in 13, 14 & overview!)
     [423.0, 159.5], [435.5, 160.0], [437.5, 149.5],
-    // Left Bank Square du Bac & Grenelle SW Quai Branly / Ave de Suffren promenade + Right Bank Passy SW quay (strictly dry land, shot 16!)
+    // Left Bank Square du Bac & Grenelle SW Quai Branly / Ave de Suffren promenade + Right Bank Passy SW quay (strictly dry land, clear of roads & Trocadéro!)
     [273.5, 166.5], [277.5, 183.0], [292.0, 174.0],
-    [61.0, 187.5], [51.5, 203.0], [44.0, 216.5], [64.0, 194.0], [56.0, 207.0],
-    [20.0, 182.0], [28.0, 170.0], [10.0, 196.0],
-    // Marais / Rue de Rivoli & Ave Friedland East boulevard trees (shot 15!)
-    [354.0, 74.5], [372.0, 78.5], [392.0, 84.0], [412.0, 82.0], [398.0, 108.5], [418.0, 114.0],
+    [64.5, 185.0], [51.5, 203.0], [44.0, 216.5], [64.0, 194.0], [56.0, 207.0],
+    [20.0, 182.0], [10.0, 196.0],
+    // Marais / Rue de Rivoli & Ave Friedland East boulevard trees (strictly on sidewalks, clear of carriageways!)
+    [350.5, 78.0], [372.0, 78.5], [392.0, 84.0], [414.0, 76.5], [396.5, 113.0], [416.5, 118.5],
     // Round 14 trees furnishing Conciergerie Square (12), Quai du Louvre (10), Eiffel approaches & Concorde flanks!
     [362.0, 130.5], [373.5, 135.5], [312.0, 108.0], [328.0, 110.0], [344.0, 112.0],
-    [94.5, 151.0], [72.0, 196.0], [186.5, 72.5], [204.5, 65.5],
+    [94.5, 151.0], [75.5, 193.5], [186.5, 72.5], [204.0, 62.0],
     // Round 17–18 trees furnishing Place Vauban / Invalides Dome South (tile 31), west Esplanade (tile 22) & Marais top-left/top-center (shot 15)!
     [154.0, 208.0], [164.0, 218.0], [172.5, 203.5], [185.0, 203.5], [152.0, 149.0],
     [165.0, 234.5], [186.5, 234.0], [195.0, 236.0],
-    [358.0,  57.5], [365.5,  64.0], [388.5,  72.5], [399.5,  74.0],
+    [358.0,  57.5], [365.5,  64.0], [389.5,  68.5], [402.0,  70.0],
   ]) {
     treePts.push({ x: tx, z: tz, s: 0.78 + R() * 0.44, ry: R() * Math.PI * 2 });
   }
 
   if (treePts.length) {
-    // --- EXACT ANALYTIC TREE-VS-BUILDING CANOPY CLEARANCE GUARD (Round 25 — ZERO trunk or canopy ever crosses ANY building!) ---
+    // --- EXACT ANALYTIC TREE-VS-BUILDING & ROAD CLEARANCE GUARD (ZERO trunk or canopy clips ANY building or paved road!) ---
     const bldgPolys = [...PARIS_ILOT_POLYS];
+    const heroGlbDims = {
+      arc_de_triomphe:  [20.9, 11.3],
+      trocadero_palace: [57.3, 14.2],
+      ecole_militaire:  [31.1, 13.5],
+      invalides_dome:   [28.0, 25.6],
+      kommandantur:     [23.3, 12.2],
+      louvre_palace:    [41.7, 18.6],
+      conciergerie:     [20.2,  8.2],
+      notre_dame:       [17.0, 37.6],
+      cafe_seine:       [16.8, 13.4],
+    };
     if (world.structures) {
       for (const rec of world.structures.values()) {
         const d = rec?.def;
         if (!d || d.type === 'bridge' || d.type === 'prop' || d.type === 'wall' || d.type === 'crates') continue;
         if (!Number.isFinite(d.x) || !Number.isFinite(d.z) || !Number.isFinite(d.w) || !Number.isFinite(d.d)) continue;
         const rot = d.rot || 0, c = Math.cos(rot), s = Math.sin(rot);
+        const dims = heroGlbDims[d.id];
         // Add +0.65m margin for projecting roof eaves, balconies & cornices
-        const hw = d.w * 0.5 + 0.65, hd = d.d * 0.5 + 0.65;
+        const hw = (dims ? dims[0] : d.w) * 0.5 + 0.65, hd = (dims ? dims[1] : d.d) * 0.5 + 0.65;
         bldgPolys.push([
           [d.x + (-hw) * c - (-hd) * s, d.z + (-hw) * s + (-hd) * c],
           [d.x + ( hw) * c - (-hd) * s, d.z + ( hw) * s + (-hd) * c],
@@ -4078,6 +4090,36 @@ async function buildParisLivingCity(world) {
         ]);
       }
     }
+    // Paved road segments & formal park fountain/flowerbed centers (skip trees inside carriageways, fountains, or Champ de Mars flowerbeds!)
+    const pavedRoads = (world.mission?.roads || []).filter((r) => r.surface !== 'gravel' && r.points?.length >= 2);
+    const inPavedRoad = (px, pz) => {
+      for (const r of pavedRoads) {
+        const hw = (r.width || 6) * 0.5 - 0.15;
+        for (let i = 0; i < r.points.length - 1; i++) {
+          const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1];
+          const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
+          const t = l2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((px - ax) * ex + (pz - az) * ez) / l2));
+          if (Math.hypot(px - (ax + t * ex), pz - (az + t * ez)) < hw) return true;
+        }
+      }
+      return false;
+    };
+    const fountainBasins = world._m21FountainBasins || [];
+    const cdmFlowerCenters = [
+      [76 + 22.5 * ccC - 7.1 * ccS, 174 + 22.5 * ccS + 7.1 * ccC, 4.4],
+      [76 + 43.2 * ccC - 6.5 * ccS, 174 + 43.2 * ccS + 6.5 * ccC, 4.2],
+      [76 + 39.1 * ccC - 8.4 * ccS, 174 + 39.1 * ccS + 8.4 * ccC, 5.2],
+      [76 + 57.8 * ccC - 6.5 * ccS, 174 + 57.8 * ccS + 6.5 * ccC, 4.4],
+    ];
+    const inFountainOrBed = (px, pz) => {
+      for (const fb of fountainBasins) {
+        if (Math.hypot(px - fb.x, pz - fb.z) < (fb.r || 2.5) + 1.9) return true;
+      }
+      for (const [fx, fz, fr] of cdmFlowerCenters) {
+        if (Math.hypot(px - fx, pz - fz) < fr) return true;
+      }
+      return false;
+    };
     const ptInPoly2D = (px, pz, poly) => {
       let inside = false;
       for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -4121,8 +4163,8 @@ async function buildParisLivingCity(world) {
         ? riverSpecies[(idx * 3 + 1) % riverSpecies.length]
         : parisSpecies[(idx * 5 + 2) % parisSpecies.length];
       const nb = nearestBuilding(p.x, p.z);
-      // Enforce strict canopy clearance: drop any tree < 3.4m from a facade; switch 3.4..6.0m boulevard trees to slender columnar poplar!
-      if (nb.dist < 3.4) continue;
+      // Enforce strict canopy, fountain/flowerbed & road clearance: drop any tree inside a paved carriageway, fountain/flowerbed, or < 3.4m from a facade; switch 3.4..6.0m boulevard trees to slender columnar poplar!
+      if (inPavedRoad(p.x, p.z) || inFountainOrBed(p.x, p.z) || nb.dist < 3.4) continue;
       if (nb.dist < 6.0 && sp !== 'poplar') {
         if (nb.dist >= 4.2 && (sp === 'fir' || sp === 'spruce')) {
           // Slender conifer fits cleanly at >= 4.2m
@@ -4201,22 +4243,22 @@ async function buildParisLivingCity(world) {
   for (const [bx, bz, ry] of [
     [211.5, 65.5, 0.5], [225.5, 65.5, -0.5], [211.5, 75.5, 2.6], [225.5, 75.5, -2.6],
     [214.0, 64.5, 0.0], [223.0, 64.5, 0.0], [210.5, 70.5, 1.57], [226.5, 70.5, -1.57],
-    [390, 134, 0.25], [398, 136, 0.25], [386, 146, -2.9], [399, 150, -2.9],
+    [391.2, 135.2, 0.25], [386, 146, -2.9], [399, 150, -2.9],
     [295, 96, 0.18], [301, 97, 0.18], [295, 108, -2.95], [301, 109, -2.95],
-    [38, 152, -1.02], [44, 158, -1.02], [48, 150, 2.12],
+    [40.5, 154.0, -1.02], [44, 158, -1.02], [48, 150, 2.12],
     [136, 121.5, 0.14], [146, 122.8, 0.14], [136, 132.5, -3.0], [146, 133.8, -3.0],
-    [426, 145.5, -0.31], [434, 148.0, -0.31],
+    [424.0, 157.0, -0.31], [434, 148.0, -0.31],
     // Left Bank Square Voltaire & Square du Bac benches + Eiffel, Trocadéro, Invalides Fountain Court, Concorde & Parvis Notre-Dame!
     [257.5, 134.2, -0.26], [261.0, 126.8, -0.26 + Math.PI],
     [280.4, 172.0, -1.45], [280.8, 177.5, -1.45],
     [68.5, 181.5, -cdmAng + Math.PI * 0.5], [85.5, 169.5, -cdmAng - Math.PI * 0.5],
     [39.5, 159.0, -1.02], [47.5, 152.5, 2.12],
     [164.5, 128.0, 1.50], [173.5, 128.0, -1.64], [169.0, 122.0, 0.0], [169.0, 134.0, Math.PI],
-    [198.5, 114.0, -0.06], [231.5, 89.5, -0.20], [399.0, 145.5, -0.31], [395.5, 148.5, -0.31],
+    [198.5, 114.0, -0.06], [231.5, 89.5, -0.20], [397.5, 148.5, -0.31], [395.5, 148.5, -0.31],
     // Round 14 benches furnishing Conciergerie Square (12), Invalides central esplanade (06), Quai du Louvre (10), Quai Malaquais, Concorde flanks & Grenelle/Passy Quays (16)!
-    [364.0, 134.5, -0.18], [371.0, 134.5, -0.18], [367.5, 128.5, 2.96],
-    [176.0, 136.0, 1.50], [186.5, 140.0, -1.64], [180.0, 152.0, 1.50], [186.0, 152.0, -1.64],
-    [314.0, 108.5, -0.18], [326.0, 110.2, -0.18], [338.0, 112.0, -0.18],
+    [364.0, 134.5, -0.18], [370.0, 136.2, -0.18], [367.5, 128.5, 2.96],
+    [176.0, 136.0, 1.50], [188.5, 140.0, -1.64], [180.0, 152.0, 1.50], [188.5, 152.0, -1.64],
+    [314.0, 109.7, -0.18], [326.0, 111.4, -0.18], [338.0, 113.2, -0.18],
     [318.0, 132.5, 2.96], [332.0, 136.0, 2.96],
     [192.0, 74.0, -0.22], [198.0, 66.5, 2.92], [246.5, 86.0, -0.18],
     [60.0, 193.0, -1.00], [52.0, 206.0, -1.00], [22.0, 178.0, 2.18], [13.0, 190.0, 2.18],
@@ -4425,16 +4467,19 @@ async function buildParisLivingCity(world) {
     etoileRefugePts.push([rx, rz]);
   }
 
-  // --- 5. BUSTLING 1940s PARISIAN CAFÉ TERRACES (Round Marble Tables & Bentwood Chairs!) ---
+  // --- 5. BUSTLING 1940s PARISIAN CAFÉ TERRACES (Round Marble Tables & Bentwood Chairs — strictly on real shopfront sidewalks!) ---
   const tablePts = [];
   const cafeZones = [
-    // Café de la Seine (strictly along west & south terrace rim, clear of Green Beret/Spy path!)
-    [279.6, 134.5, 0, 3], [279.6, 138.0, 0, 2],
-    // Left Bank Square Voltaire & Saint-Germain bistrot terraces!
-    [262.0, 139.0, 0.24, 3], [291.5, 166.0, 0.18, 3],
-    // 7th Arr., Rue Saint-Dominique, Saint-Germain & Quartier Latin street bistrots!
-    [131, 146, 0.12, 4], [142, 160, 0.14, 3], [244, 152, 0.22, 4], [258, 168, 0.22, 4],
-    [332, 174, 0.24, 4], [354, 184, 0.24, 4], [322, 68, 0.22, 4], [156, 48, 0.22, 4],
+    // Café de la Seine west sidewalk terrace (cleanly outside GLB west facade x=278.75 & clear of Spy/Sniper paths!)
+    [277.0, 134.0, Math.PI * 0.5, 3],
+    // Left Bank Saint-Germain & Square du Bac bistrot terraces (tucked cleanly along real building frontages!)
+    [291.5, 166.0, 0.18, 3],
+    [244.0, 152.0, 0.22, 4],
+    // 7th Arr., Rue Saint-Dominique & Quartier Latin sidewalk bistrots (clear of carriageways & building footprints!)
+    [127.8, 149.2, 0.12, 3],
+    [142.0, 160.0, 0.14, 3],
+    [330.5, 176.4, 0.24, 3],
+    [354.0, 184.0, 0.24, 4],
   ];
   for (const [cx, cz, ang, cnt] of cafeZones) {
     const ca = Math.cos(ang), sa = Math.sin(ang);
@@ -4465,27 +4510,27 @@ async function buildParisLivingCity(world) {
   // --- 6. VARIED 1940s OPEN-AIR MARKET STALLS (6 awning fabrics + 6 distinct Parisian goods displays — ZERO identical stall clones!) ---
   const marketStalls = [
     [122, 134, 0.08, 0], [126, 134.3, 0.08, 3], [130, 134.6, 0.08, 5],
-    [336, 178, 0.24, 1], [340, 179.0, 0.24, 4], [344, 180.0, 0.24, 2],
+    [340.0, 177.2, 0.24, 1], [343.6, 178.1, 0.24, 4], [347.2, 179.0, 0.24, 2],
     [252, 174, 0.24, 2], [256, 175.0, 0.24, 5], [260, 176.0, 0.24, 1],
     [362, 93.2, 0.34, 0], [366, 94.6, 0.34, 4], [370, 96.0, 0.34, 2],
     // Open-square market & flower stalls: Champ de Mars flank, Esplanade des Invalides, Louvre Forecourt, Concorde edge, Parvis Notre-Dame & Left Bank Squares!
     [94, 169,  0.56, 3], [98, 171.5, 0.56, 1],
     [159.0, 131.0, 1.52, 4], [159.5, 135.0, 1.52, 0], [204, 134, -1.52, 2], [204.5, 138.5, -1.52, 5],
-    [296, 102, 0.18, 0], [300, 102.8, 0.18, 3],
-    [384.0, 131.8, 0.24, 1], [388.0, 133.0, 0.24, 4], [392.0, 134.0, 0.24, 2],
-    [403.5, 146.5, -0.31, 3], // Parvis Notre-Dame right-side flower & book stall (furnishes shot 13!)
+    [296, 102, 0.18, 0], [298.8, 104.2, 0.18, 3],
+    [390.5, 134.8, 0.24, 4],
+    [401.5, 151.0, -0.31, 3], // Parvis Notre-Dame right-side flower & book stall (cleanly clear of Notre-Dame south buttresses!)
     [270.0, 133.5, 0.25, 5], [270.0, 171.5, 1.45, 1],
     // Round 14 stalls furnishing Eiffel approach, Conciergerie Square (12), Concorde NW, Quai Malaquais, Passy & Grenelle quays (16)!
     [94.0, 157.5, 0.56, 4], [71.0, 193.0, 0.56, 2],
-    [373.5, 130.0, -0.18, 1], [193.5, 81.5, -0.20, 5],
-    [324.0, 135.5, 0.20, 0], [31.0, 166.0, -0.96, 3], [58.0, 212.0, -1.00, 4],
+    [193.5, 81.5, -0.20, 5],
+    [324.0, 135.5, 0.20, 0], [33.0, 167.2, -0.96, 3], [58.0, 212.0, -1.00, 4],
     // Round 16 quay market stalls furnishing concorde bottom-right (Quai Anatole-France), 18 top quay (Quai des Tuileries) & 16 top-left (Quai de Passy)!
     [237.5, 117.8, 0.24, 1], [244.0, 119.5, 0.24, 5],
-    [257.5,  96.8, 0.24, 2], [263.5,  97.8, 0.24, 0],
-    [ 11.5, 194.5,-0.96, 4], [ 25.0, 177.5,-0.96, 1],
+    [257.5,  94.4, 0.24, 2], [263.5,  95.4, 0.24, 0],
+    [ 11.5, 194.5,-0.96, 4], [ 22.5, 181.5,-0.96, 1],
     // Round 17–19 market stalls furnishing Place Vauban / Invalides Dome South & bottom boulevard (tile 31) + Marais top-left/top-center (shot 15)!
     [155.5, 220.5, 0.14, 3], [160.5, 220.5, 0.14, 0],
-    [172.0, 195.0, 0.08, 3],
+    [170.5, 195.0, 0.08, 3],
     [151.0, 237.5, 0.08, 5], [162.5, 237.5, 0.08, 0],
     [170.5, 236.5, 0.08, 1], [176.5, 236.5, 0.08, 4], [181.5, 236.5, 0.08, 2], [186.0, 237.5, 0.08, 3],
     [362.0,  60.5, 0.24, 5], [367.5,  62.5, 0.24, 1], [379.0,  68.5, 0.24, 0], [384.5,  70.0, 0.24, 3],
@@ -4810,13 +4855,13 @@ async function buildParisLivingCity(world) {
     ['sdkfz251_c',        72.0,  37.5,  0.23, 'grey'],
     ['opel_blitz_cargo', 112.0,  47.5,  0.23, 'grey'],
     ['horch901',         124.0,  50.5,  0.23, 'grey_top'],
-    ['citroen11',        158.0,  64.5, -2.91, 'grey'],
+    ['citroen11',        166.5,  66.2, -2.91, 'grey'],
     ['kubelwagen',       188.0,  66.0,  0.23, 'grey_top'],
     ['r75_sidecar',       79.0,  46.5,  0.23, 'grey'],
     // Place de la Concorde & Rue de Rivoli (staff cars, Opel Blitz convoy trucks, motorcycles & civilian Traction Avants!)
     ['horch901',         207.5,  60.8,  0.15, 'grey'],
     ['opel_blitz_cargo', 238.0,  71.5, -0.08, 'grey'],
-    ['horch901',         274.5,  70.5,  0.12, 'grey_top'],
+    ['horch901',         276.5,  74.2,  0.12, 'grey_top'],
     ['citroen11',        294.0,  73.5,  0.14, 'grey'],
     ['opel_blitz_cargo', 316.0,  77.2,  0.22, 'grey'],
     ['kubelwagen',       328.0,  81.2,  0.28, 'grey_top'],
@@ -4833,7 +4878,7 @@ async function buildParisLivingCity(world) {
     ['horch901',         306.0,  76.0,  0.18, 'grey'],
     ['r75_sidecar',      269.6,  80.5, -0.35, 'grey'],
     ['opel_blitz_cargo', 243.0,  81.5,  0.08, 'grey'],
-    ['kubelwagen',       387.5, 136.5,  0.25, 'grey_top'],
+    ['kubelwagen',       383.5, 147.8,  0.25, 'grey_top'],
     ['opel_blitz_cargo', 388.2, 142.8,  0.30, 'grey'],
     // Esplanade des Invalides & Champ de Mars perimeter (parked neatly along EAST curb so e_inv1 west-lane patrol is 100% clear!)
     ['opel_blitz_cargo', 186.2, 134.0,  1.52, 'grey'],
@@ -4854,7 +4899,7 @@ async function buildParisLivingCity(world) {
     ['opel_blitz_cargo', 382.0,  74.0,  0.24, 'grey'],
     ['citroen11',        404.0,  79.5,  0.24, 'grey'],
     ['horch901',         416.0, 111.0,  0.30, 'grey_top'],
-    ['r75_sidecar',      372.0,  73.5,  0.24, 'grey'],
+    ['r75_sidecar',      369.5,  72.5,  0.24, 'grey'],
     ['citroen11',         54.0, 198.5, -1.02, 'grey'],
     ['horch901',          62.0, 182.5,  0.56, 'grey_top'],
     ['r75_sidecar',       46.5, 212.0, -1.02, 'grey'],
@@ -4862,7 +4907,7 @@ async function buildParisLivingCity(world) {
     ['citroen11',        276.0, 145.0,  0.22, 'grey'],
     ['r75_sidecar',      264.5, 141.5,  0.28, 'grey'],
     // Round 13 & 14 traffic + kerbside parked cars furnishing Champs-Élysées (02), Marais/Rivoli East (15), Trocadéro (03), Eiffel, Invalides (06), Concorde, Conciergerie (12), Quays (10, 11, 16)!
-    ['citroen11',         46.5, 145.5, -1.02, 'grey'],
+    ['citroen11',         49.5, 142.0, -1.02, 'grey'],
     ['horch901',         206.5, 118.5, -0.06, 'grey_top'],
     ['citroen11',         98.0,  49.8,  0.23, 'grey'],
     ['horch901',         118.0,  53.5,  0.23, 'grey_top'],
@@ -4885,14 +4930,14 @@ async function buildParisLivingCity(world) {
     ['horch901',         376.0,  72.0,  3.38, 'grey_top'],
     ['citroen11',        394.0,  76.5,  0.24, 'grey'],
     ['opel_blitz_cargo', 416.0,  82.0,  3.38, 'grey'],
-    ['r75_sidecar',      362.0,  86.5,  0.30, 'grey'],
+    ['r75_sidecar',      364.5,  84.5,  0.30, 'grey'],
     ['citroen11',        384.0,  92.0,  3.44, 'grey'],
     ['horch901',         368.0, 100.5,  0.30, 'grey_top'],
     ['citroen11',        387.5, 102.5,  3.44, 'grey'],
     ['r75_sidecar',      424.0, 112.0,  0.30, 'grey'],
     // Bare-apron & quay vehicles: Eiffel approach, Conciergerie Square (12), Invalides center (06), Concorde flanks, Quai du Louvre (10), Quai Malaquais, Grenelle & Passy (16)!
-    ['citroen11',         86.0, 152.0,  0.56, 'grey'],
-    ['horch901',          66.0, 189.0,  0.56, 'grey_top'],
+    ['citroen11',         83.0, 149.0,  0.56, 'grey'],
+    ['horch901',          62.5, 191.5,  0.56, 'grey_top'],
     ['citroen11',        369.5, 136.5, -0.18, 'grey'],
     ['horch901',         182.8, 158.0, -0.08, 'grey_top'],
     ['citroen11',        190.0,  74.0,  0.22, 'grey'],
@@ -4900,11 +4945,11 @@ async function buildParisLivingCity(world) {
     ['citroen11',        246.0,  76.0,  0.20, 'grey'],
     ['r75_sidecar',      236.5,  65.5,  3.34, 'grey'],
     ['citroen11',        222.0, 117.5, -0.18, 'grey'],
-    ['citroen11',        316.0, 108.5, -0.18, 'grey'],
-    ['horch901',         332.0, 110.5,  2.96, 'grey_top'],
-    ['citroen11',        314.0, 134.0, -0.20, 'grey'],
+    ['citroen11',        316.0, 110.0, -0.18, 'grey'],
+    ['horch901',         332.0, 112.0,  2.96, 'grey_top'],
+    ['citroen11',        316.5, 134.8, -0.20, 'grey'],
     ['r75_sidecar',      336.0, 139.5,  2.94, 'grey'],
-    ['citroen11',         26.0, 174.0, -0.96, 'grey'],
+    ['citroen11',         27.5, 176.5, -0.96, 'grey'],
     ['citroen11',         66.0, 198.0, -1.00, 'grey'],
     ['horch901',          75.0, 204.0,  2.14, 'grey_top'],
     // Round 17–19 vehicles furnishing Place Vauban / Invalides Dome South (tile 31), west Esplanade (tile 22) & Marais top-left (15)!
@@ -5024,8 +5069,8 @@ async function buildParisLivingCity(world) {
   const kioskPts = [
     [88.0, 49.0, 0.2], [150, 55.2, 0.2], [204, 80, 0.1], [238, 80, 0.0],
     [101.5, 171.5, 0.55], [174, 146, 0.0], [268, 146, 0.2], [358, 162, 0.25],
-    [388.0, 81.5, 0.24], [58.0, 194.5, -1.0], [427.5, 157.5, -0.30], [34.5, 159.0, -1.02],
-    [340.0, 112.0, -0.18], // Quai du Louvre east kiosk (furnishes shot 10!)
+    [388.0, 81.5, 0.24], [58.0, 194.5, -1.0], [427.5, 157.5, -0.30], [36.5, 160.2, -1.02],
+    [345.2, 114.2, -0.18], // Quai du Louvre east kiosk (furnishes shot 10!)
     [163.5, 206.5,  0.08], // Round 18 Place Vauban kiosk (tile 31!)
     [193.5, 235.5,  0.08], // Round 18 Invalides South / Breteuil kiosk (tile 31 bottom-right!)
     [395.0,  65.5,  0.22], // Round 18 Marais upper-center square kiosk (shot 15!)
@@ -5066,7 +5111,7 @@ async function buildParisLivingCity(world) {
   const bouqSpecs = [
     [260.0, 120.5, 16 * Math.PI / 180, false],
     [267.5, 122.4, 16 * Math.PI / 180, false],
-    [294.0, 128.0, 16 * Math.PI / 180, false],
+    [296.8, 128.6, 16 * Math.PI / 180, false],
     [303.0, 130.0, 16 * Math.PI / 180, false],
     // Round 14 extra Quai du Louvre (shot 10!) & Quai Malaquais (m21-left-bank!) full green book-box stands with unique colorful books & prints!
     [314.0, 111.5,  10 * Math.PI / 180, true],
@@ -5095,7 +5140,7 @@ async function buildParisLivingCity(world) {
     [265.0,  99.6,  14 * Math.PI / 180, true],
     [ 18.5, 195.5, -54 * Math.PI / 180, true],
     // Round 18 Bouquiniste stand furnishing 17 top-right quay (Quai des Tuileries east of Pont Royal!)
-    [287.5, 105.0,  14 * Math.PI / 180, true],
+    [291.0, 105.8,  14 * Math.PI / 180, true],
   ];
   const bouqBoxMat = new THREE.MeshStandardMaterial({ color: 0x1a3e28, roughness: 0.72, metalness: 0.12, name: 'paris:bouq_box_green' });
   bouqSpecs.forEach(([bx, bz, rot, buildBox], bi) => {
@@ -5151,9 +5196,9 @@ async function buildParisLivingCity(world) {
   const cartPts = [
     [124, 144.8, 0.1], [250, 150, 0.25], [341, 166.5, 0.25],
     [352, 110, 0.2], [148, 116, 0.15], [70, 196, 0.56],
-    [208.5, 82.5, 0.12], [186, 166, 1.48], [305, 105, -0.18], [385, 139, 0.25],
+    [208.5, 82.5, 0.12], [186, 166, 1.48], [300.5, 106.5, -0.18], [385.5, 140.8, 0.25],
     // Extra carts furnishing Marais/Rivoli East (15), Grenelle SW (16), Saint-Germain (11), Concorde, Notre-Dame, Eiffel, Invalides & Passy!
-    [378.0, 77.5, 0.22], [408.0, 106.5, 0.28], [58.0, 203.0, -0.95], [286.0, 150.0, 0.22], [412.5, 150.5, -0.30],
+    [378.0, 77.5, 0.22], [408.0, 106.5, 0.28], [58.0, 203.0, -0.95], [286.0, 150.0, 0.22], [405.0, 152.5, -0.30],
     [235.5, 86.0, -0.20], [318.0, 154.5, 0.24],
     [96.5, 149.5, 0.56], [179.0, 162.5, -0.08], [186.0, 78.5, -0.20], [16.0, 184.0, -0.96],
     // Round 18–19 carts furnishing Tile 31 bottom-left & bottom-right boulevard + Shot 15 Marais square!
@@ -5164,13 +5209,13 @@ async function buildParisLivingCity(world) {
   // Additional Parisian Réverbère Street Lamps framing bare aprons (Eiffel plaza, Trocadéro, Concorde/Quai d'Orsay, Invalides central avenue, Conciergerie Square, Quai du Louvre & Parvis Notre-Dame!)
   const apronLampPts = [
     [65.5, 174.5], [75.5, 163.5], [86.5, 173.5], [76.5, 184.5],
-    [32.5, 144.0], [39.5, 154.0], [42.0, 144.5], [47.5, 154.0],
+    [40.5, 152.5], [39.5, 154.0], [45.5, 148.5], [47.5, 154.0],
     [194.5, 117.0], [204.0, 115.0], [231.5, 84.5], [239.0, 87.5],
-    [164.0, 122.0], [174.0, 134.0], [397.5, 143.5], [402.0, 149.5],
+    [164.0, 122.0], [174.0, 134.0], [391.5, 145.5], [402.0, 149.5],
     // Round 14 lamp rows: Invalides central esplanade (06), Conciergerie Square (12), Quai du Louvre (10), Concorde NW & Grenelle/Passy quays (16)!
     [176.5, 124.0], [177.2, 138.0], [178.0, 152.0], [189.0, 124.0], [189.5, 138.0], [190.2, 152.0],
-    [362.5, 134.0], [372.5, 131.5], [308.0, 108.5], [320.0, 110.2], [332.0, 112.0], [344.0, 113.8],
-    [188.0, 68.0], [199.0, 74.0], [248.0, 84.0], [56.0, 196.0], [46.0, 212.0], [24.0, 176.0], [14.0, 192.0],
+    [362.5, 134.0], [368.5, 134.5], [308.0, 108.5], [320.0, 110.2], [332.0, 112.0], [344.0, 113.8],
+    [188.0, 68.0], [199.0, 74.0], [248.0, 84.0], [56.0, 196.0], [46.0, 212.0], [26.5, 179.0], [14.0, 192.0],
     // Round 15 quay lamps along Quai de Montebello (m21-notre-dame), Quai de Passy (16) & Cours Albert 1er (05)!
     [356.5, 148.0], [372.5, 158.0], [386.5, 166.5], [404.0, 173.5], [418.0, 178.5], [434.0, 183.5],
     [10.0, 207.5], [22.0, 192.5], [36.0, 173.0],
@@ -5181,7 +5226,7 @@ async function buildParisLivingCity(world) {
     [ 14.0, 200.5], [ 27.0, 183.5], [ 33.5, 175.0],
     // Round 17–19 lamps furnishing Place Vauban / Invalides Dome South (tile 31), west Esplanade (tile 22) & Marais top-left/top-center (shot 15)!
     [153.5, 217.5], [164.5, 206.5], [173.0, 198.5], [185.0, 198.5], [149.0, 144.5], [156.5, 145.5],
-    [168.5, 188.5], [175.0, 193.5], [143.5, 235.5], [161.5, 237.5],
+    [168.5, 188.5], [172.5, 194.0], [143.5, 235.5], [161.5, 237.5],
     [168.0, 234.5], [179.0, 235.5], [185.0, 234.5], [191.5, 234.0], [198.5, 234.5],
     [355.5,  58.0], [370.0,  65.5], [386.5,  69.5], [401.5,  73.0],
   ];
@@ -5204,7 +5249,7 @@ async function buildParisLivingCity(world) {
   const sandG  = new THREE.BoxGeometry(0.86, 0.36, 0.46);
   for (const [sx, sz, ry] of [
     [204.0, 65.0, 0.35], [233, 84, -0.2], [176, 166, 0.05], [190, 118, 0.05],
-    [298, 92, 0.2], [344, 102, 0.25], [44, 160, 0.55], [122, 206, 0.56],
+    [295.0, 99.5, 0.2], [348.5, 105.0, 0.25], [44, 160, 0.55], [122, 206, 0.56],
   ]) {
     const nest = new THREE.Group();
     nest.position.set(sx, 0.04, sz);
@@ -5249,7 +5294,7 @@ async function buildParisLivingCity(world) {
       [250.5,  96.0,  0.24], [260.0,  98.4,  0.24], [270.0, 101.0,  0.24],
       [ 27.0, 184.5, -0.96],
       // Round 18 cargo cluster furnishing 17 top-right quay (Quai des Tuileries east of Pont Royal!)
-      [285.5, 103.5,  0.22],
+      [289.2, 103.8,  0.22],
     ];
     for (const [qx, qz, qry] of quayCargoSpots) {
       const qg = new THREE.Group();
@@ -5370,7 +5415,7 @@ async function buildParisLivingCity(world) {
     [  7.5, 208.5,  0.6], [ 14.5, 198.5, -2.1], [ 17.0, 193.5,  0.4], [ 23.0, 185.0, -1.2], [ 28.5, 179.0, 2.4], [ 34.0, 172.5, -0.5],
     // Round 17–19 strolling pedestrians furnishing Place Vauban / Invalides Dome South & bottom boulevard (tile 31), west Esplanade (22), Marais top-left (15) & Pont Royal NE quay (17)!
     [156.5, 207.5,  0.4], [157.5, 208.0, -2.5], [162.0, 216.5,  1.2], [159.0, 223.0, -0.6],
-    [170.5, 192.5,  0.5], [174.5, 190.0, -2.0], [145.5, 229.5,  0.4], [153.5, 236.5, -1.8], [160.5, 236.0,  1.1],
+    [170.5, 192.5,  0.5], [171.5, 190.0, -2.0], [145.5, 229.5,  0.4], [153.5, 236.5, -1.8], [160.5, 236.0,  1.1],
     [174.5, 198.5,  0.5], [184.5, 199.5, -2.2], [174.0, 203.0,  1.6], [184.0, 202.5, -0.9],
     [167.5, 235.0,  0.3], [173.5, 235.5, -2.1], [182.5, 234.5,  0.8], [186.5, 235.5, -0.7], [188.0, 234.0, -1.6], [192.0, 236.5,  2.4], [196.5, 235.0,  2.2],
     [153.5, 148.5,  0.3], [155.5, 144.0, -2.1],
@@ -5385,8 +5430,8 @@ async function buildParisLivingCity(world) {
     [369.0, 97.5, -1.2], [379.0, 99.0, 0.8], [389.0, 102.0, 2.4], [405.0, 107.0, -0.5],
     // Grenelle SW Quays & Ave de Suffren + Right Bank Passy SW quay (shot 16 — lively quays!)
     [62.5, 189.0, -0.9], [63.4, 189.7, 2.1], [55.5, 199.5, 0.5], [61.5, 198.0, 1.8],
-    [68.0, 186.5, -0.6], [50.0, 211.5, 0.8], [24.0, 176.0, 0.4], [25.0, 176.6, -2.5],
-    [53.0, 204.0, 1.1], [63.0, 206.0, -1.8], [71.0, 200.0, 0.6], [19.0, 184.0, -0.5], [29.0, 169.0, 2.1],
+    [68.0, 186.5, -0.6], [50.0, 211.5, 0.8], [27.0, 178.5, 0.4], [25.0, 176.6, -2.5],
+    [53.0, 204.0, 1.1], [61.0, 204.5, -1.8], [71.0, 200.0, 0.6], [19.0, 184.0, -0.5], [29.0, 169.0, 2.1],
     // Pont Royal / Blvd Saint-Germain / Square Voltaire / Street Detail (shots 11, 18, m21-street-detail, m21-marais-variety!)
     [262.0, 137.0, 0.4], [263.1, 137.4, 3.0], [271.5, 148.0, 1.2], [283.5, 152.5, -1.5],
     [256.5, 127.0, 0.2], [136.0, 142.5, 0.3], [137.1, 142.8, 3.1], [148.0, 145.5, -0.8],
@@ -5395,26 +5440,26 @@ async function buildParisLivingCity(world) {
     // Quai du Louvre (shot 10!), Quai Malaquais (m21-left-bank!) & Conciergerie Square (shot 12!)
     [310.0, 110.5, 0.4], [311.1, 110.9, -2.4], [322.0, 112.0, 1.6], [334.0, 113.5, -0.5], [343.0, 114.8, 2.1],
     [312.0, 131.5, -0.3], [322.0, 133.5, 2.2], [333.0, 136.0, 0.6],
-    [364.5, 134.0, 0.5], [365.5, 134.5, -2.3], [369.0, 129.5, 1.4], [372.5, 133.0, -0.8], [375.0, 136.0, 2.6],
+    [364.5, 134.0, 0.5], [365.5, 134.5, -2.3], [369.0, 129.5, 1.4], [368.5, 134.0, -0.8], [374.5, 138.0, 2.6],
     [370.0, 108.2, 0.7], [374.5, 106.4, -2.1], [354.8, 151.8, -0.8],
     // Notre-Dame Parvis right side (shot 13!) & Square Jean-XXIII promenade (shot 14!)
-    [395.5, 145.0, 0.6], [398.5, 148.0, -2.2], [401.5, 143.5, 1.1],
-    [408.5, 152.5, 0.4], [409.5, 153.0, 3.2], [420.5, 153.5, -0.3], [429.0, 155.5, 1.6], [435.5, 149.0, 2.4],
+    [393.5, 145.5, 0.6], [398.5, 148.0, -2.2], [399.5, 150.5, 1.1],
+    [408.5, 152.5, 0.4], [409.5, 153.0, 3.2], [420.5, 156.5, -0.3], [429.0, 157.5, 1.6], [435.5, 149.0, 2.4],
     // Eiffel Tower Esplanade, Trocadéro Terrace (03), Champ de Mars (04, HUD), Invalides Central Esplanade (06), Concorde Surroundings & Champs-Élysées (02 — doubled!)
     [71.5, 180.5, 0.8], [82.0, 169.0, -2.4], [83.0, 169.8, 0.5], [88.0, 160.0, 1.4], [69.0, 185.0, -0.6],
-    [37.2, 150.2, -0.8], [41.0, 156.5, 2.1], [48.0, 154.0, -1.5], [37.0, 157.0, 0.6],
+    [41.2, 152.5, -0.8], [41.0, 156.5, 2.1], [48.0, 154.0, -1.5], [37.0, 157.0, 0.6],
     [94.0, 179.5, 0.5], [105.0, 188.5, -2.5], [116.5, 196.0, 0.6], [99.0, 183.5, -1.2], [111.0, 191.5, 2.1],
     [139.0, 128.5, 0.2], [144.5, 131.0, -1.8],
     [166.5, 125.0, 0.6], [171.5, 131.5, -2.2], [172.3, 131.8, 1.0],
     [179.5, 132.0, 0.4], [186.0, 134.0, -2.5], [179.5, 146.0, 1.1], [186.5, 147.0, -1.2], [181.0, 156.0, 0.8], [185.5, 162.0, -2.1],
     [196.5, 116.5, 0.2], [206.0, 115.0, -2.6], [232.0, 86.0, 0.5], [240.0, 85.0, -1.9],
-    [191.0, 77.0, 0.4], [192.0, 77.6, -2.4], [201.0, 71.0, 1.6], [244.0, 81.5, -0.8], [249.0, 85.0, 2.2],
+    [191.0, 77.0, 0.4], [192.0, 77.6, -2.4], [201.0, 71.0, 1.6], [244.0, 81.5, -0.8], [245.5, 81.5, 2.2],
     [208.5, 78.5, 0.4], [209.5, 79.0, 3.1], [229.5, 75.5, -1.2],
     // Champs-Élysées west (shot 02!) sidewalks & promenades — lively boulevard!
     [84.0, 39.5, 0.3], [85.1, 39.9, -2.6], [94.0, 44.5, 0.2], [103.0, 42.5, 1.8], [110.0, 46.5, -2.8],
     [122.0, 52.0, 0.2], [123.1, 52.5, -2.4], [132.0, 51.5, 0.3], [140.0, 51.0, 2.5], [148.0, 58.0, -0.5],
     [156.0, 55.5, 1.2], [164.0, 62.5, -2.8], [172.0, 60.0, 0.4], [100.0, 55.0, -1.1], [128.0, 62.5, 0.8],
-    [301.0, 99.0, 0.5], [302.0, 99.6, 2.9],
+    [299.0, 99.5, 0.5], [299.8, 100.3, 2.9],
     // ALL 8 SEINE BRIDGE DECK SIDEWALKS POPULATED (exact scaled arch crown height per bridge!)
     // Pont d'Iéna (03)
     [ 56.78, 158.18, 0.593, 3.90], [ 59.43, 159.96, 3.735, 3.90], [ 62.66, 162.15, 0.593, 3.90],
@@ -5663,7 +5708,7 @@ export const PARIS_GLB_SWAPS = [
   ['ecole_militaire',     'ecole_militaire.glb',        {}],
   ['concorde_obelisk',    'concorde_obelisk.glb',       { scale: 1.0 }],
   ['kommandantur',        'haussmann_kommandantur.glb', { scale: 0.92 }],
-  ['louvre_palace',       'louvre_palace.glb',          { scale: 1.15 }],
+  ['louvre_palace',       'louvre_palace.glb',          { scale: 1.04 }],
   ['invalides_dome',      'invalides_dome.glb',         { scale: 1.12 }],
   ['conciergerie',        'conciergerie.glb',           { scale: 0.78 }],
   ['notre_dame',          'notre_dame.glb',             { scale: 0.68 }],
@@ -5717,17 +5762,28 @@ async function buildParisUrbanApron(world) {
   addPad(-200, -22, 240.0, 420);
   // West Right Bank apron (north of SW Seine exit, disjoint from North apron)
   addPad(-200, 0.0, 0.0, 226.0);
-  // East Right Bank apron (north of Grand Bras — strictly north of z = 126 bank & disjoint from North apron!)
-  addPad(440.0, 660, 0.0, 126.0);
-  // East Île de la Cité & Île Saint-Louis paved stone terrace (continuous weathered Parisian cobble apron past Notre-Dame!)
-  const eastIsle = new THREE.Mesh(new THREE.PlaneGeometry(175, 34), paveMat);
-  eastIsle.rotation.x = -Math.PI / 2;
-  eastIsle.rotation.z = -0.30;
-  eastIsle.position.set(522.0, 0.052, 178.0);
-  eastIsle.receiveShadow = true;
-  group.add(eastIsle);
-  // East Left Bank apron (south of Petit Bras, disjoint from South apron)
-  addPad(440.0, 660, 178.0, 240.0);
+  const addPolyPad = (pts, y = 0.01) => {
+    const sh = new THREE.Shape();
+    pts.forEach(([px, pz], idx) => {
+      if (idx === 0) sh.moveTo(px, -pz);
+      else sh.lineTo(px, -pz);
+    });
+    sh.closePath();
+    const geo = new THREE.ShapeGeometry(sh);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 220, uv.getY(i) / 126);
+    const m = new THREE.Mesh(geo, paveMat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = y;
+    m.receiveShadow = true;
+    group.add(m);
+  };
+  // East Right Bank apron (strictly x >= 440, north of Grand Bras continuation [440,127]->[660,207]!)
+  addPolyPad([[440.0, 0.0], [440.0, 126.8], [660.0, 206.5], [660.0, 0.0]]);
+  // East Île de la Cité & Île Saint-Louis terrace (strictly x >= 440, zero protrusion into Square Jean-XXIII, leaving Grand Bras & Petit Bras FFT water open!)
+  addPolyPad([[440.0, 137.4], [440.0, 168.6], [660.0, 241.8], [660.0, 210.8]]);
+  // East Left Bank apron (strictly x >= 440, south of Petit Bras continuation [440,180]->[628.8,240], disjoint from South apron!)
+  addPolyPad([[440.0, 180.4], [440.0, 240.0], [628.8, 240.0]]);
 
   // Horizon Parisian Boulevard Grid on outer apron (textured 1944 Parisian cobble carriageways & bitumen sidewalks — staggered Y per corridor so crossing boulevards NEVER Z-fight!)
   const roadApronMat = new THREE.MeshStandardMaterial({
@@ -6002,7 +6058,14 @@ function installParisBridgeDecks(world) {
       });
       holder.add(boatMesh);
       const wakeMesh = makePatrolWakeMesh();
-      if (wakeMesh) holder.add(wakeMesh);
+      if (wakeMesh) {
+        // Hide churning Kelvin V-wake & propeller wash while moored stationary; fade smoothly in when underway!
+        const initAlpha = Math.max(0, Math.min(1, (Math.abs(v.speed || 0) - 0.15) / 1.8));
+        wakeMesh.visible = initAlpha > 0.01;
+        wakeMesh.material.opacity = 0.76 * initAlpha;
+        v._m21WakeMesh = wakeMesh;
+        holder.add(wakeMesh);
+      }
       v.object3d.add(holder);
     }).catch((err) => console.warn('[m21-paris] patrol boat GLB swap failed:', err));
     world._m21PatrolBoatReady = p;
@@ -6011,6 +6074,11 @@ function installParisBridgeDecks(world) {
   const pinWatercraft = () => {
     for (const v of (world.vehicles || [])) {
       if (v.vehicleType === 'patrolboat') upgradePatrolBoatVisual(v);
+      if (v._m21WakeMesh) {
+        const wakeAlpha = Math.max(0, Math.min(1, (Math.abs(v.speed || 0) - 0.15) / 1.8));
+        v._m21WakeMesh.visible = wakeAlpha > 0.01;
+        v._m21WakeMesh.material.opacity = 0.76 * wakeAlpha;
+      }
       if (v._m21WaterPinned) continue;
       if (v.vehicleType === 'patrolboat' || v.vehicleType === 'boat' || v.vehicleType === 'raft') {
         v._m21WaterPinned = true;
@@ -6020,6 +6088,11 @@ function installParisBridgeDecks(world) {
           v.syncTransform = (alpha = 1) => {
             origSync(alpha);
             if (v.object3d) v.object3d.position.y = -0.05;
+            if (v._m21WakeMesh) {
+              const wakeAlpha = Math.max(0, Math.min(1, (Math.abs(v.speed || 0) - 0.15) / 1.8));
+              v._m21WakeMesh.visible = wakeAlpha > 0.01;
+              v._m21WakeMesh.material.opacity = 0.76 * wakeAlpha;
+            }
           };
         }
         if (v.object3d) v.object3d.position.y = -0.05;

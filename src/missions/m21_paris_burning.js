@@ -100,7 +100,7 @@ const ROADS = [
   { id: 'ave_suffren',     surface: 'setts', width: 5.8, kerb: KERB_SIDE, wear: 0.46, cracks: 0, patches: 0, puddles: 0.26, weeds: 0, points: [[62.5, 188.8], [126, 228]] },
   { id: 'rue_fabert',      surface: 'setts', width: 5.6, kerb: KERB_SIDE, wear: 0.46, cracks: 0, patches: 0, puddles: 0.26, weeds: 0, points: [[160.2, 118.2], [164, 174]] },
   { id: 'rue_constantine', surface: 'setts', width: 5.6, kerb: KERB_SIDE, wear: 0.46, cracks: 0, patches: 0, puddles: 0.26, weeds: 0, points: [[204.2, 115.6], [206, 172]] },
-  { id: 'ave_montaigne',   surface: 'asphalt', width: 6.0, kerb: KERB_SIDE, wear: 0.52, cracks: 0.14, patches: 0.28, puddles: 0.26, weeds: 0, points: [[113.0, 97.0], [142.8, 67.2]] },
+  { id: 'ave_montaigne',   surface: 'asphalt', width: 6.0, kerb: KERB_SIDE, wear: 0.52, cracks: 0.14, patches: 0.28, puddles: 0.26, weeds: 0, points: [[113.0, 97.0], [147.2, 62.8]] },
   { id: 'rue_st_dominique', surface: 'belgian', width: 5.6, kerb: KERB_SIDE, wear: 0.48, cracks: 0, patches: 0, puddles: 0.26, weeds: 0, points: [[98.0, 138.0], [157.0, 141.7]] },
 
   // ---- Champ de Mars & Esplanade des Invalides: Crisp Parisian Pale Gravel Promenades & Formal Garden Allées!
@@ -266,7 +266,7 @@ const STRUCTURES = [
   { id: 'wallace_2',   type: 'crates', variant: 'paris_custom', label: 'Wallace Fountain',   x: 372.0, z: 136.0, rot: 0, w: 1.2, d: 1.2, h: 2.8, block: 1, fixed: true },
   { id: 'bouq_1',      type: 'crates', variant: 'paris_custom', label: 'Bouquiniste', x: 260.0, z: 120.5, rot: deg(16), w: 4.0, d: 0.8, h: 1.4, block: 1, fixed: true },
   { id: 'bouq_2',      type: 'crates', variant: 'paris_custom', label: 'Bouquiniste', x: 267.5, z: 122.4, rot: deg(16), w: 4.0, d: 0.8, h: 1.4, block: 1, fixed: true },
-  { id: 'bouq_3',      type: 'crates', variant: 'paris_custom', label: 'Bouquiniste', x: 294.0, z: 128.0, rot: deg(16), w: 4.0, d: 0.8, h: 1.4, block: 1, fixed: true },
+  { id: 'bouq_3',      type: 'crates', variant: 'paris_custom', label: 'Bouquiniste', x: 296.8, z: 128.6, rot: deg(16), w: 4.0, d: 0.8, h: 1.4, block: 1, fixed: true },
   { id: 'bouq_4',      type: 'crates', variant: 'paris_custom', label: 'Bouquiniste', x: 303.0, z: 130.0, rot: deg(16), w: 4.0, d: 0.8, h: 1.4, block: 1, fixed: true },
 
   // ---- WWII GERMAN CHECKPOINTS, SANDBAGS & VEHICLES
