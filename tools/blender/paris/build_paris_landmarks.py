@@ -109,12 +109,16 @@ class MeshBuilder:
         bmesh.ops.create_cube(bm, size=1.0, matrix=m)
 
     def box_minmax(self, mat, x0, x1, y0, y1, z0, z1):
+        if x0 > x1:
+            x0, x1 = x1, x0
+        if z0 > z1:
+            z0, z1 = z1, z0
         if x1 <= x0 + 1e-4 or y1 <= y0 + 1e-4 or z1 <= z0 + 1e-4:
             return
         self.box(mat, (x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5, x1 - x0, y1 - y0, z1 - z0)
 
-    def uv_quad(self, mat, p0, p1, p2, p3):
-        """A single textured quad with exact 0..1 UVs (for clock dials, Métro signs, rose plaques)."""
+    def uv_quad(self, mat, p0, p1, p2, p3, out_normal=None):
+        """A single textured quad with exact 0..1 UVs (for clock dials, Métro signs, awnings, shop signboards)."""
         bm = self._bm(mat)
         uv_layer = bm.loops.layers.uv.verify()
         vs = [bm.verts.new(self.p(*pt)) for pt in (p0, p1, p2, p3)]
@@ -123,6 +127,10 @@ class MeshBuilder:
             uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
             for loop, uv in zip(f.loops, uvs):
                 loop[uv_layer].uv = uv
+            if out_normal is not None:
+                f.normal_update()
+                if f.normal.dot(self.p(*out_normal)) < 0.0:
+                    f.normal_flip()
             self.explicit_uv_faces.add((mat, f))
         except ValueError:
             pass
@@ -143,14 +151,18 @@ class MeshBuilder:
                 pt = (cx, cy + sa * radius, cz + ca * radius)
             ring_vs.append(bm.verts.new(self.p(*pt)))
             ring_uvs.append((0.5 + 0.5 * ca, 0.5 + 0.5 * sa))
+        target_n = self.p(0.0, 0.0, float(normal_dir)) if axis == 'z' else self.p(float(normal_dir), 0.0, 0.0)
         for k in range(seg):
             kn = (k + 1) % seg
-            verts = [center_v, ring_vs[k], ring_vs[kn]] if normal_dir > 0 else [center_v, ring_vs[kn], ring_vs[k]]
-            uvs = [(0.5, 0.5), ring_uvs[k], ring_uvs[kn]] if normal_dir > 0 else [(0.5, 0.5), ring_uvs[kn], ring_uvs[k]]
+            verts = [center_v, ring_vs[k], ring_vs[kn]]
+            uvs = [(0.5, 0.5), ring_uvs[k], ring_uvs[kn]]
             try:
                 f = bm.faces.new(verts)
                 for loop, uv in zip(f.loops, uvs):
                     loop[uv_layer].uv = uv
+                f.normal_update()
+                if f.normal.dot(target_n) < 0.0:
+                    f.normal_flip()
                 self.explicit_uv_faces.add((mat, f))
             except ValueError:
                 pass
@@ -222,8 +234,39 @@ class MeshBuilder:
             loop[uv_layer].uv = (rel.dot(u_dir) * inv_s, rel.dot(v_dir) * inv_s)
         self.explicit_uv_faces.add((mat, f))
 
-    def roof_tri(self, mat, e0, e1, apex, uv_scale=2.6):
-        """Sloped triangular hip/end roof face with EXACT local eave-aligned UVs."""
+    def soffit_quad(self, mat, e0, e1, t1, t0, uv_scale=2.6):
+        """Downward-facing underside / bridge barrel-vault soffit quad (-Y world / -Z Blender normal)."""
+        bm = self._bm(mat)
+        uv_layer = bm.loops.layers.uv.verify()
+        pts3 = [self.p(*pt) for pt in (e0, e1, t1, t0)]
+        vs = [bm.verts.new(v) for v in pts3]
+        try:
+            f = bm.faces.new(vs)
+        except ValueError:
+            return
+        f.normal_update()
+        if f.normal.z > 0.0:
+            f.normal_flip()
+        eu = pts3[1] - pts3[0]
+        L = eu.length
+        if L < 1e-4:
+            return
+        u_dir = eu / L
+        s_vec = (pts3[3] - pts3[0])
+        v_dir = s_vec - u_dir * s_vec.dot(u_dir)
+        vL = v_dir.length
+        if vL < 1e-4:
+            return
+        v_dir = v_dir / vL
+        origin = pts3[0]
+        inv_s = 1.0 / max(0.5, uv_scale)
+        for loop in f.loops:
+            rel = loop.vert.co - origin
+            loop[uv_layer].uv = (rel.dot(u_dir) * inv_s, rel.dot(v_dir) * inv_s)
+        self.explicit_uv_faces.add((mat, f))
+
+    def roof_tri(self, mat, e0, e1, apex, uv_scale=2.6, out_normal=None):
+        """Sloped triangular hip/end roof face (or outward-oriented gable triangle) with exact local eave-aligned UVs."""
         bm = self._bm(mat)
         uv_layer = bm.loops.layers.uv.verify()
         pts3 = [self.p(*pt) for pt in (e0, e1, apex)]
@@ -233,7 +276,11 @@ class MeshBuilder:
         except ValueError:
             return
         f.normal_update()
-        if f.normal.z < 0.0:
+        if out_normal is not None:
+            tn = self.p(*out_normal)
+            if f.normal.dot(tn) < 0.0:
+                f.normal_flip()
+        elif f.normal.z < 0.0:
             f.normal_flip()
         eu = pts3[1] - pts3[0]
         L = eu.length
@@ -258,15 +305,15 @@ class MeshBuilder:
             zm = (z0 + z1) * 0.5
             self.roof_quad(mat, (x0, y_eave, z0), (x1, y_eave, z0), (x1, y_ridge, zm), (x0, y_ridge, zm))
             self.roof_quad(mat, (x1, y_eave, z1), (x0, y_eave, z1), (x0, y_ridge, zm), (x1, y_ridge, zm))
-            self.roof_tri(mat, (x0, y_eave, z1), (x0, y_eave, z0), (x0, y_ridge, zm))
-            self.roof_tri(mat, (x1, y_eave, z0), (x1, y_eave, z1), (x1, y_ridge, zm))
+            self.roof_tri(mat, (x0, y_eave, z1), (x0, y_eave, z0), (x0, y_ridge, zm), out_normal=(-1.0, 0.0, 0.0))
+            self.roof_tri(mat, (x1, y_eave, z0), (x1, y_eave, z1), (x1, y_ridge, zm), out_normal=(1.0, 0.0, 0.0))
             self.strut("roof_lead_trim", (x0, y_ridge + 0.05, zm), (x1, y_ridge + 0.05, zm), 0.22, 0.20)
         else:
             xm = (x0 + x1) * 0.5
             self.roof_quad(mat, (x0, y_eave, z1), (x0, y_eave, z0), (xm, y_ridge, z0), (xm, y_ridge, z1))
             self.roof_quad(mat, (x1, y_eave, z0), (x1, y_eave, z1), (xm, y_ridge, z1), (xm, y_ridge, z0))
-            self.roof_tri(mat, (x0, y_eave, z0), (x1, y_eave, z0), (xm, y_ridge, z0))
-            self.roof_tri(mat, (x1, y_eave, z1), (x0, y_eave, z1), (xm, y_ridge, z1))
+            self.roof_tri(mat, (x0, y_eave, z0), (x1, y_eave, z0), (xm, y_ridge, z0), out_normal=(0.0, 0.0, -1.0))
+            self.roof_tri(mat, (x1, y_eave, z1), (x0, y_eave, z1), (xm, y_ridge, z1), out_normal=(0.0, 0.0, 1.0))
             self.strut("roof_lead_trim", (xm, y_ridge + 0.05, z0), (xm, y_ridge + 0.05, z1), 0.22, 0.20)
 
     def mansard_roof(self, mat, x0, x1, z0, z1, y0, y_mid, y_top, inset_mid=0.9, inset_top=2.2):
@@ -349,8 +396,10 @@ class MeshBuilder:
                     (cx + hd, y_spring + v1o, cz + u1o), (cx + hd, y_spring + v0o, cz + u0o),
                 ]
             vs = [bm.verts.new(self.p(*p)) for p in c]
+            # Closed 6-face solid masonry voussoir wedge (adds both radial end caps so recalc_face_normals makes EVERY arch watertight & outward on both axis='z' and axis='x'!)
             for q in [[vs[0], vs[1], vs[2], vs[3]], [vs[7], vs[6], vs[5], vs[4]],
-                      [vs[0], vs[4], vs[5], vs[1]], [vs[3], vs[2], vs[6], vs[7]]]:
+                      [vs[0], vs[4], vs[5], vs[1]], [vs[3], vs[2], vs[6], vs[7]],
+                      [vs[0], vs[3], vs[7], vs[4]], [vs[1], vs[5], vs[6], vs[2]]]:
                 try:
                     bm.faces.new(q)
                 except ValueError:
@@ -1546,8 +1595,8 @@ def build_paris_bridge(span_z, width_x, arches, name):
             B.explicit_uv_faces.add(("bridge_pave", f))
         except ValueError:
             pass
-        # Underside soffit of roadway slab so looking under the arch shows clean dark shaded stone vaulting
-        B.roof_quad("stone_dark", (-hw + 1.35, y0 - slab_t, z0), (-hw + 1.35, y1 - slab_t, z1), (hw - 1.35, y1 - slab_t, z1), (hw - 1.35, y0 - slab_t, z0), uv_scale=2.5)
+        # Underside soffit of roadway slab (downward-facing normal toward river!) so looking under the arch shows clean dark shaded stone vaulting
+        B.soffit_quad("stone_dark", (-hw + 1.35, y0 - slab_t, z0), (-hw + 1.35, y1 - slab_t, z1), (hw - 1.35, y1 - slab_t, z1), (hw - 1.35, y0 - slab_t, z0), uv_scale=2.5)
         # Left & right raised aged-granite sidewalks + high-contrast curbstone step + warm weathered Parisian limestone parapets!
         for sx in (-1, 1):
             x_in, x_out = (hw - 1.35, hw) if sx > 0 else (-hw, -hw + 1.35)
@@ -1618,13 +1667,13 @@ def build_paris_bridge(span_z, width_x, arches, name):
         for k in range(seg):
             a0 = math.pi * k / seg
             a1 = math.pi * (k + 1) / seg
-            # Semi-elliptical Parisian stone arch (authentic Pont Neuf / Pont d'Iéna graceful flat-crowned arch!)
+            # Semi-elliptical Parisian stone arch clamped strictly below deck soffit so outer arch haunches NEVER poke through the carriageway ramp!
             z0 = zc - math.cos(a0) * half_span
             z1 = zc - math.cos(a1) * half_span
-            y0 = y_spring + (math.sin(a0) ** 0.85) * rise
-            y1 = y_spring + (math.sin(a1) ** 0.85) * rise
-            # True hollow curved stone barrel-vault soffit spanning cleanly across the width of the bridge (-hw .. +hw)!
-            B.roof_quad("stone_dark", (-hw + 0.1, y0, z0), (-hw + 0.1, y1, z1), (hw - 0.1, y1, z1), (hw - 0.1, y0, z0), uv_scale=2.5)
+            y0 = min(y_spring + (math.sin(a0) ** 0.85) * rise, max(y_spring, deck_y(z0) - slab_t - 0.04))
+            y1 = min(y_spring + (math.sin(a1) ** 0.85) * rise, max(y_spring, deck_y(z1) - slab_t - 0.04))
+            # True hollow curved stone barrel-vault soffit (downward-facing normal!) spanning cleanly across the width of the bridge (-hw .. +hw)!
+            B.soffit_quad("stone_dark", (-hw + 0.1, y0, z0), (-hw + 0.1, y1, z1), (hw - 0.1, y1, z1), (hw - 0.1, y0, z0), uv_scale=2.5)
             # Side spandrel masonry infill STRICTLY ABOVE the curved arch ring (leaving the entire archway OPEN!)
             ym = 0.5 * (y0 + y1)
             zm = 0.5 * (z0 + z1)
@@ -1824,13 +1873,30 @@ def build_paris_patrol_boat():
         ( 5.20,  5.75, 0.00, 0.00, 0.00, 1.40),
     ]
 
-    def add_quad_raw(mat, p0, p1, p2, p3):
+    def add_quad_raw(mat, p0, p1, p2, p3, out_hint=None):
         bm = B._bm(mat)
+        uv_layer = bm.loops.layers.uv.verify()
         vs = [bm.verts.new(B.p(*pt)) for pt in (p0, p1, p2, p3)]
         try:
-            bm.faces.new(vs)
+            f = bm.faces.new(vs)
         except ValueError:
-            pass
+            return
+        f.normal_update()
+        if out_hint is not None:
+            tn = B.p(*out_hint)
+            if f.normal.dot(tn) < 0.0:
+                f.normal_flip()
+        n = f.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for loop in f.loops:
+            co = loop.vert.co
+            if az >= ax and az >= ay:
+                loop[uv_layer].uv = (co.x * 0.4, co.y * 0.4)
+            elif ax >= ay:
+                loop[uv_layer].uv = (co.y * 0.4, co.z * 0.4)
+            else:
+                loop[uv_layer].uv = (co.x * 0.4, co.z * 0.4)
+        B.explicit_uv_faces.add((mat, f))
 
     def station_ring(st):
         zk, zs, b_k, b_wl, b_sh, y_sh = st
@@ -1860,14 +1926,11 @@ def build_paris_patrol_boat():
             c1 = (sgn * r1['bt'][0], r1['bt'][1], r1['bt'][2])
             d0 = (sgn * r0['sh'][0], r0['sh'][1], r0['sh'][2])
             d1 = (sgn * r1['sh'][0], r1['sh'][1], r1['sh'][2])
-            if sgn > 0:
-                add_quad_raw("cafe_awning",   a0, a1, b1, b0)
-                add_quad_raw("iron_wrought",  b0, b1, c1, c0)
-                add_quad_raw("roof_zinc_mid", c0, c1, d1, d0)
-            else:
-                add_quad_raw("cafe_awning",   b0, b1, a1, a0)
-                add_quad_raw("iron_wrought",  c0, c1, b1, b0)
-                add_quad_raw("roof_zinc_mid", d0, d1, c1, c0)
+            out_side = (sgn, -0.25, 0.0)
+            out_top  = (sgn, 0.08, 0.0)
+            add_quad_raw("cafe_awning",   a0, a1, b1, b0, out_hint=out_side)
+            add_quad_raw("iron_wrought",  b0, b1, c1, c0, out_hint=out_top)
+            add_quad_raw("roof_zinc_mid", c0, c1, d1, d0, out_hint=out_top)
             # Continuous warm oak sheerline gunwale cap rail & dark rubbing strake along hull flank!
             B.strut("wood_oak", d0, d1, 0.11, 0.08)
             rub0 = (sgn * (r0['sh'][0] + 0.04), r0['sh'][1] - 0.16, r0['sh'][2])
@@ -1879,22 +1942,22 @@ def build_paris_patrol_boat():
         pR0 = ( r0['sh'][0] * 0.96, r0['sh'][1] - 0.05, r0['sh'][2])
         pR1 = ( r1['sh'][0] * 0.96, r1['sh'][1] - 0.05, r1['sh'][2])
         pL1 = (-r1['sh'][0] * 0.96, r1['sh'][1] - 0.05, r1['sh'][2])
-        add_quad_raw("wood_oak", pL0, pR0, pR1, pL1)
+        add_quad_raw("wood_oak", pL0, pR0, pR1, pL1, out_hint=(0.0, 1.0, 0.0))
         # Bottom keel closing plate
         kL0 = (-r0['k'][0], r0['k'][1], r0['k'][2])
         kR0 = ( r0['k'][0], r0['k'][1], r0['k'][2])
         kR1 = ( r1['k'][0], r1['k'][1], r1['k'][2])
         kL1 = (-r1['k'][0], r1['k'][1], r1['k'][2])
-        add_quad_raw("cafe_awning", kR0, kL0, kL1, kR1)
+        add_quad_raw("cafe_awning", kR0, kL0, kL1, kR1, out_hint=(0.0, -1.0, 0.0))
 
     # Stern transom vertical closure plates (3 maritime bands matching sides)
     rs = rings[0]
     add_quad_raw("cafe_awning",   (-rs['k'][0], rs['k'][1], rs['k'][2]), (rs['k'][0], rs['k'][1], rs['k'][2]),
-                 (rs['wl'][0], rs['wl'][1], rs['wl'][2]), (-rs['wl'][0], rs['wl'][1], rs['wl'][2]))
+                 (rs['wl'][0], rs['wl'][1], rs['wl'][2]), (-rs['wl'][0], rs['wl'][1], rs['wl'][2]), out_hint=(0.0, 0.0, -1.0))
     add_quad_raw("iron_wrought",  (-rs['wl'][0], rs['wl'][1], rs['wl'][2]), (rs['wl'][0], rs['wl'][1], rs['wl'][2]),
-                 (rs['bt'][0], rs['bt'][1], rs['bt'][2]), (-rs['bt'][0], rs['bt'][1], rs['bt'][2]))
+                 (rs['bt'][0], rs['bt'][1], rs['bt'][2]), (-rs['bt'][0], rs['bt'][1], rs['bt'][2]), out_hint=(0.0, 0.0, -1.0))
     add_quad_raw("roof_zinc_mid", (-rs['bt'][0], rs['bt'][1], rs['bt'][2]), (rs['bt'][0], rs['bt'][1], rs['bt'][2]),
-                 (rs['sh'][0], rs['sh'][1], rs['sh'][2]), (-rs['sh'][0], rs['sh'][1], rs['sh'][2]))
+                 (rs['sh'][0], rs['sh'][1], rs['sh'][2]), (-rs['sh'][0], rs['sh'][1], rs['sh'][2]), out_hint=(0.0, 0.0, -1.0))
     # Crisp steel stem-post cutting water cleanly at the bow & rudder blade at stern
     B.strut("iron_wrought", (0.0, -0.50, 5.20), (0.0, 1.44, 5.76), 0.08, 0.12)
     B.box_minmax("iron_wrought", -0.05, 0.05, -0.52, 0.25, -5.05, -4.60)  # rudder blade

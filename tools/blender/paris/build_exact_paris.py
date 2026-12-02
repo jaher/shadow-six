@@ -692,8 +692,8 @@ def inset_convex_poly(pts, d):
         return None
     out = []
     for i in range(m):
-        ax, az, adx, adz = lines[i]
-        bx, bz, bdx, bdz = lines[(i + 1) % m]
+        ax, az, adx, adz = lines[(i - 1) % m]
+        bx, bz, bdx, bdz = lines[i]
         det = adx * bdz - adz * bdx
         if abs(det) < 1e-4:
             out.append((bx, bz))
@@ -705,7 +705,7 @@ def inset_convex_poly(pts, d):
     for i in range(m):
         ox0, oz0 = out[i]
         ox1, oz1 = out[(i + 1) % m]
-        _, _, adx, adz = lines[(i + 1) % m]
+        _, _, adx, adz = lines[i]
         if (ox1 - ox0) * adx + (oz1 - oz0) * adz <= 0.15:
             return None
     return out
@@ -752,8 +752,8 @@ def offset_convex_poly_out(pts, d):
     m = len(lines)
     out = []
     for i in range(m):
-        ax, az, adx, adz = lines[i]
-        bx, bz, bdx, bdz = lines[(i + 1) % m]
+        ax, az, adx, adz = lines[(i - 1) % m]
+        bx, bz, bdx, bdz = lines[i]
         det = adx * bdz - adz * bdx
         if abs(det) < 1e-4:
             out.append((bx, bz))
@@ -987,15 +987,23 @@ def add_quad_pitched_roof(B, roof_mat, gable_mat, pts, y_eave, y_ridge, is_hip=F
         vc_apex = (cg_center[0], y_cg, cg_center[1])
         B.roof_tri(roof_mat, vl, vc_apex, vf_apex, uv_scale=2.2)
         B.roof_tri(roof_mat, vc_apex, vr_pt, vf_apex, uv_scale=2.2)
-        # Front masonry gable triangle closing the cross-gable wing
+        # Closed 5-face solid masonry gable wedge closing the cross-gable wing (watertight -> never backface-culled!)
+        cdx, cdz = cg_r[0] - cg_l[0], cg_r[1] - cg_l[1]
+        cL = math.hypot(cdx, cdz)
+        cnx, cnz = (cdz / cL, -cdx / cL) if cL > 1e-4 else (0.0, 0.0)
+        coff = -0.14  # extrude 14 cm inward into the cross-gable wing
         bm_g = B._bm(gable_mat)
-        gl = bm_g.verts.new(B.p(cg_l[0], y_eave - 0.05, cg_l[1]))
-        gr_v = bm_g.verts.new(B.p(cg_r[0], y_eave - 0.05, cg_r[1]))
-        gf = bm_g.verts.new(B.p(cg_front[0], y_cg - 0.04, cg_front[1]))
-        try:
-            bm_g.faces.new([gl, gr_v, gf])
-        except ValueError:
-            pass
+        gl0 = bm_g.verts.new(B.p(cg_l[0], y_eave - 0.05, cg_l[1]))
+        gr0_v = bm_g.verts.new(B.p(cg_r[0], y_eave - 0.05, cg_r[1]))
+        gf0 = bm_g.verts.new(B.p(cg_front[0], y_cg - 0.04, cg_front[1]))
+        gl1 = bm_g.verts.new(B.p(cg_l[0] + cnx * coff, y_eave - 0.05, cg_l[1] + cnz * coff))
+        gr1_v = bm_g.verts.new(B.p(cg_r[0] + cnx * coff, y_eave - 0.05, cg_r[1] + cnz * coff))
+        gf1 = bm_g.verts.new(B.p(cg_front[0] + cnx * coff, y_cg - 0.04, cg_front[1] + cnz * coff))
+        for fl in [[gl0, gr0_v, gf0], [gr1_v, gl1, gf1], [gl0, gl1, gr1_v, gr0_v], [gr0_v, gr1_v, gf1, gf0], [gf0, gf1, gl1, gl0]]:
+            try:
+                bm_g.faces.new(fl)
+            except ValueError:
+                pass
         # Secondary cross-ridge cap + bargeboards + TWO dark-lead 3D VALLEY FLASHINGS (noues)!
         B.strut(cap_mat, (cg_front[0], y_cg + 0.05, cg_front[1]), (cg_center[0], y_cg + 0.05, cg_center[1]), 0.20, 0.18)
         B.strut("stone_trim", vl, vf_apex, 0.15, 0.16)
@@ -1019,13 +1027,15 @@ def add_sloped_awning(B, mat, p0, p1, nx, nz, y_top=2.45, y_bot=1.80, proj=1.12,
     t1 = (bx + nx * 0.07, y_top, bz + nz * 0.07)
     f1 = (bx + nx * proj, y_bot, bz + nz * proj)
     f0 = (ax + nx * proj, y_bot, az + nz * proj)
-    B.uv_quad(mat, t0, t1, f1, f0)
+    # Explicitly orient top (+Y/+N), underside (-Y/-N), front valance (+N), and back valance (-N) so ZERO awning faces vanish from any angle!
+    B.uv_quad(mat, t0, t1, f1, f0, out_normal=(nx * 0.5, 0.86, nz * 0.5))
     t0b, t1b = (t0[0], t0[1] - 0.05, t0[2]), (t1[0], t1[1] - 0.05, t1[2])
     f1b, f0b = (f1[0], f1[1] - 0.05, f1[2]), (f0[0], f0[1] - 0.05, f0[2])
-    B.uv_quad(mat, f0b, f1b, t1b, t0b)
+    B.uv_quad(mat, f0b, f1b, t1b, t0b, out_normal=(-nx * 0.5, -0.86, -nz * 0.5))
     v0, v1 = (f0[0], y_bot - valance, f0[2]), (f1[0], y_bot - valance, f1[2])
-    B.uv_quad(mat, f0, f1, v1, v0)
-    B.uv_quad(mat, v0, v1, f1b, f0b)
+    B.uv_quad(mat, f0, f1, v1, v0, out_normal=(nx, 0.0, nz))
+    v0b, v1b = (f0[0] - nx * 0.03, y_bot - valance, f0[2] - nz * 0.03), (f1[0] - nx * 0.03, y_bot - valance, f1[2] - nz * 0.03)
+    B.uv_quad(mat, v0b, v1b, f1b, f0b, out_normal=(-nx, 0.0, -nz))
 
 
 def add_shop_signboard(B, sign_mat, p0, p1, nx, nz, y_mid, h=0.44):
@@ -1036,16 +1046,22 @@ def add_shop_signboard(B, sign_mat, p0, p1, nx, nz, y_mid, h=0.44):
     ux, uz = dx / L, dz / L
     sw = min(L - 0.7, 5.2)
     mx, mz = (p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5
+    ang = -math.atan2(dz, dx)
+    # Solid painted-wood signboard backing frame + single strictly outward-facing UV lettering quad (no coplanar back-to-back quad Z-fighting!)
+    B.box("wood_oak", mx + nx * 0.17, y_mid, mz + nz * 0.17, sw + 0.06, h + 0.04, 0.06, rot_y=ang)
+    # Place viewer-left (q0) -> viewer-right (q1) strictly along cross(up, N) = (nz, 0, -nx) so text always reads left-to-right!
+    rx, rz = nz, -nx
+    if rx * ux + rz * uz < 0.0:
+        ux, uz = -ux, -uz
     ax, az = mx - ux * sw * 0.5, mz - uz * sw * 0.5
     bx, bz = mx + ux * sw * 0.5, mz + uz * sw * 0.5
-    off = 0.21
+    off = 0.215
     y0, y1 = y_mid - h * 0.5, y_mid + h * 0.5
     q0 = (ax + nx * off, y0, az + nz * off)
     q1 = (bx + nx * off, y0, bz + nz * off)
     q2 = (bx + nx * off, y1, bz + nz * off)
     q3 = (ax + nx * off, y1, az + nz * off)
-    B.uv_quad(sign_mat, q0, q1, q2, q3)
-    B.uv_quad(sign_mat, q1, q0, q3, q2)
+    B.uv_quad(sign_mat, q0, q1, q2, q3, out_normal=(nx, 0.0, nz))
 
 
 # ================================================================== 3. 10 GENUINELY DISTINCT 1940 PARIS ARCHITECTURAL TYPOLOGIES
@@ -1932,6 +1948,10 @@ def add_ilot_sidewalk_and_furniture(B, pts, rng):
             bm_sw.faces.new([bot_v[i], bot_v[j], top_v[j], top_v[i]])
         except ValueError:
             pass
+    try:
+        bm_sw.faces.new(list(reversed(bot_v)))
+    except ValueError:
+        pass
 
     # 2) Segmented beveled granite curb stones + dark recessed gutter strip + drains + bollards + street lamps!
     for i in range(n):

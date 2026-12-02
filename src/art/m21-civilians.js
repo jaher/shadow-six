@@ -20,7 +20,7 @@ const ASSET_BASE = new URL('../../assets/characters/guests/', import.meta.url).h
 
 const ARCHETYPES = [
   'civ_tram_driver',
-  'informer',
+  'gilbert',
   'prisoner_oldman',
   'prisoner_clerk',
   'prisoner_worker',
@@ -28,37 +28,39 @@ const ARCHETYPES = [
 ];
 
 // Authentic 1944 Parisian wardrobe variants per archetype (re-dyed strictly via _mask.y cloth mask — skin untouched!)
+// Uses ONLY European-clothed 1940s models (tailored wool coats, suits, shirts/ties, leather shoes, 5-finger hands — zero barefoot desert tunics!).
 const WARDROBE_PRESETS = [
-  // civ_tram_driver (tailored dark coat & trousers; peaked cap or bare-headed)
-  { id: 'civ_tram_driver', hg: 'own',   tint: null,     mix: 0.00, sat: 1.00, walk: 'walk_formal' },
-  { id: 'civ_tram_driver', hg: 'none',  tint: 0x5c4a38, mix: 0.72, sat: 0.92, walk: 'walk' },        // warm brown wool
-  { id: 'civ_tram_driver', hg: 'none',  tint: 0x3b424c, mix: 0.65, sat: 0.85, walk: 'walk_formal' }, // charcoal-slate coat
-  { id: 'civ_tram_driver', hg: 'none',  tint: 0x5d3538, mix: 0.70, sat: 0.88, walk: 'walk' },        // deep burgundy wool
-  { id: 'civ_tram_driver', hg: 'beret', tint: 0x736148, mix: 0.70, sat: 0.90, walk: 'walk_formal' }, // camel tweed + beret
-  // informer (light summer linen coat & dark trousers; red chechia replaced with French Basque beret!)
-  { id: 'informer',        hg: 'beret', tint: 0x9c8e78, mix: 0.35, sat: 0.90, walk: 'walk_formal' }, // warm stone linen
-  { id: 'informer',        hg: 'beret', tint: 0x62707a, mix: 0.62, sat: 0.85, walk: 'walk' },        // French slate-blue linen
-  { id: 'informer',        hg: 'beret', tint: 0x6f5b48, mix: 0.64, sat: 0.90, walk: 'walk_formal' }, // camel-taupe summer coat
-  { id: 'informer',        hg: 'beret', tint: 0x5b614e, mix: 0.62, sat: 0.86, walk: 'walk' },        // muted olive-sage linen
+  // civ_tram_driver (tailored 1940s wool coat & trousers, leather dress shoes, 5-finger hands, sculpted moustache face)
+  { id: 'civ_tram_driver', hg: 'beret', tint: 0x4b5e76, mix: 0.48, sat: 0.90, walk: 'walk_formal' }, // classic Parisian marine-slate herringbone wool + beret
+  { id: 'civ_tram_driver', hg: 'own',   tint: null,     mix: 0.00, sat: 1.00, walk: 'walk_formal' }, // original dark serge uniform + peaked cap
+  { id: 'civ_tram_driver', hg: 'none',  tint: 0x62503e, mix: 0.72, sat: 0.92, walk: 'walk' },        // warm chestnut-brown wool coat
+  { id: 'civ_tram_driver', hg: 'beret', tint: 0x76644c, mix: 0.72, sat: 0.90, walk: 'walk_formal' }, // camel herringbone tweed + beret
+  { id: 'civ_tram_driver', hg: 'beret', tint: 0x5d393c, mix: 0.70, sat: 0.88, walk: 'walk' },        // deep burgundy wool + beret
+  { id: 'civ_tram_driver', hg: 'none',  tint: 0x4b5346, mix: 0.68, sat: 0.88, walk: 'walk_formal' }, // muted olive-loden wool coat
+  // gilbert (authentic 1944 Parisian long wool overcoat, lined face & walrus moustache)
+  { id: 'gilbert',         hg: 'beret', tint: null,     mix: 0.00, sat: 1.00, walk: 'walk_formal' }, // dark charcoal wool overcoat + beret
+  { id: 'gilbert',         hg: 'none',  tint: 0x3a485c, mix: 0.68, sat: 0.90, walk: 'walk_formal' }, // navy French wool overcoat
+  { id: 'gilbert',         hg: 'beret', tint: 0x62503e, mix: 0.70, sat: 0.90, walk: 'walk' },        // warm brown tweed overcoat + beret
+  { id: 'gilbert',         hg: 'none',  tint: 0x4e5749, mix: 0.66, sat: 0.88, walk: 'walk_formal' }, // olive-slate overcoat
+  // prisoner_clerk (tailored suit jacket, collared white shirt, dark necktie, glasses & leather dress shoes)
+  { id: 'prisoner_clerk',  hg: 'none',  tint: null,     mix: 0.00, sat: 1.00, walk: 'walk_formal' }, // original charcoal wool suit
+  { id: 'prisoner_clerk',  hg: 'beret', tint: 0x38475c, mix: 0.68, sat: 0.90, walk: 'walk_formal' }, // dark navy suit + beret
+  { id: 'prisoner_clerk',  hg: 'none',  tint: 0x61503e, mix: 0.66, sat: 0.90, walk: 'walk' },        // warm brown tweed suit
+  { id: 'prisoner_clerk',  hg: 'beret', tint: 0x56484e, mix: 0.60, sat: 0.86, walk: 'walk_formal' }, // plum-charcoal suit + beret
   // prisoner_oldman (older Parisian with grey moustache & Basque beret or bare-headed)
   { id: 'prisoner_oldman', hg: 'own',   tint: null,     mix: 0.00, sat: 1.00, walk: 'walk' },        // original brown wool + beret
-  { id: 'prisoner_oldman', hg: 'own',   tint: 0x3d4858, mix: 0.65, sat: 0.88, walk: 'walk_formal' }, // dark navy wool + beret
-  { id: 'prisoner_oldman', hg: 'none',  tint: 0x4c4a46, mix: 0.62, sat: 0.82, walk: 'walk' },        // charcoal wool
-  { id: 'prisoner_oldman', hg: 'own',   tint: 0x565946, mix: 0.60, sat: 0.86, walk: 'walk' },        // olive-moss tweed + beret
-  // prisoner_clerk (young Parisian clerk in suit jacket, shirt, necktie & glasses)
-  { id: 'prisoner_clerk',  hg: 'none',  tint: null,     mix: 0.00, sat: 1.00, walk: 'walk_formal' }, // original charcoal suit
-  { id: 'prisoner_clerk',  hg: 'none',  tint: 0x354357, mix: 0.68, sat: 0.90, walk: 'walk_formal' }, // dark navy suit
-  { id: 'prisoner_clerk',  hg: 'none',  tint: 0x5e4d3c, mix: 0.65, sat: 0.90, walk: 'walk' },        // warm brown tweed suit
-  { id: 'prisoner_clerk',  hg: 'beret', tint: 0x54454a, mix: 0.60, sat: 0.86, walk: 'walk_formal' }, // plum-charcoal suit + beret
+  { id: 'prisoner_oldman', hg: 'own',   tint: 0x3d4a5c, mix: 0.65, sat: 0.88, walk: 'walk_formal' }, // dark navy wool + beret
+  { id: 'prisoner_oldman', hg: 'none',  tint: 0x4e4c48, mix: 0.62, sat: 0.82, walk: 'walk' },        // charcoal wool
+  { id: 'prisoner_oldman', hg: 'own',   tint: 0x585c48, mix: 0.60, sat: 0.86, walk: 'walk' },        // olive-moss tweed + beret
   // prisoner_worker (iconic French bleu de travail indigo work coat & trousers)
   { id: 'prisoner_worker', hg: 'none',  tint: null,     mix: 0.00, sat: 1.00, walk: 'walk' },        // classic French worker blue
   { id: 'prisoner_worker', hg: 'beret', tint: null,     mix: 0.00, sat: 1.00, walk: 'walk' },        // French worker blue + beret
-  { id: 'prisoner_worker', hg: 'none',  tint: 0x494b4d, mix: 0.68, sat: 0.82, walk: 'walk' },        // weathered charcoal coat
-  { id: 'prisoner_worker', hg: 'none',  tint: 0x614e3d, mix: 0.68, sat: 0.90, walk: 'walk' },        // warm chestnut work jacket
+  { id: 'prisoner_worker', hg: 'none',  tint: 0x4c4e52, mix: 0.68, sat: 0.82, walk: 'walk' },        // weathered charcoal coat
+  { id: 'prisoner_worker', hg: 'none',  tint: 0x63503f, mix: 0.68, sat: 0.90, walk: 'walk' },        // warm chestnut work jacket
   // prisoner_farmhand (flat cap, waistcoat/vest & rolled sleeves)
   { id: 'prisoner_farmhand', hg: 'own',  tint: null,     mix: 0.00, sat: 1.00, walk: 'walk' },       // original brown vest + flat cap
-  { id: 'prisoner_farmhand', hg: 'own',  tint: 0x475361, mix: 0.62, sat: 0.88, walk: 'walk' },       // slate-blue vest + flat cap
-  { id: 'prisoner_farmhand', hg: 'none', tint: 0x4f5a44, mix: 0.60, sat: 0.88, walk: 'walk_formal' },// olive waistcoat
+  { id: 'prisoner_farmhand', hg: 'own',  tint: 0x495666, mix: 0.62, sat: 0.88, walk: 'walk' },       // slate-blue vest + flat cap
+  { id: 'prisoner_farmhand', hg: 'none', tint: 0x525d47, mix: 0.60, sat: 0.88, walk: 'walk_formal' },// olive waistcoat
 ];
 
 // Curated Parisian street, boulevard, quay, park & plaza promenades spanning all districts
@@ -141,6 +143,496 @@ function bakeHeadgearToHeadBone(tpl) {
   return { geo, mat: hg.material };
 }
 
+/**
+ * Enhance a guest's 1024×1024 HD albedo & normal maps on canvas:
+ *  1. Synthesize real anatomical facial normal-map relief (sculpted nose bridge & alar wings, recessed nostrils,
+ *     brow ridge, recessed eye sockets, upper/lower eyelids, cheekbone planes, cheek hollows, nasolabial folds,
+ *     lips/chin crease, ear helix/concha & skin pores) into the flat face region of the MPFB2 normal map,
+ *     plus subtle anatomical warm-umber cavity depth on albedo so the face reads as sculpted 3D at 800px.
+ *  2. Paint crisp 800px-readable woven herringbone wool twill into the cloth normal & albedo regions.
+ */
+function enhanceGuestFaceAndClothMaps(albedoImg, normalImg) {
+  if (typeof document === 'undefined' || !albedoImg) return { albedo: null, normal: null };
+  const W = 1024, H = 1024;
+
+  // 1. Copy albedo onto 1024x1024 canvas
+  const ac = document.createElement('canvas'); ac.width = W; ac.height = H;
+  const actx = ac.getContext('2d');
+  actx.drawImage(albedoImg, 0, 0, W, H);
+
+  // 2. Copy existing normal map onto 1024x1024 canvas (or neutral blue)
+  const nc = document.createElement('canvas'); nc.width = W; nc.height = H;
+  const nctx = nc.getContext('2d');
+  if (normalImg) nctx.drawImage(normalImg, 0, 0, W, H);
+  else { nctx.fillStyle = '#8080ff'; nctx.fillRect(0, 0, W, H); }
+
+  // 3. Build anatomical heightfield over the exact MPFB2 head UV island (x: 110..275, y: 570..895; +X = down face, Y=735 = centerline)
+  const x0 = 105, y0 = 565, fw = 180, fh = 340;
+  const hf = new Float32Array(fw * fh);
+  const addGauss = (cx, cy, sx, sy, amp) => {
+    const lx0 = Math.max(0, Math.floor(cx - x0 - sx * 3.2));
+    const lx1 = Math.min(fw - 1, Math.ceil(cx - x0 + sx * 3.2));
+    const ly0 = Math.max(0, Math.floor(cy - y0 - sy * 3.2));
+    const ly1 = Math.min(fh - 1, Math.ceil(cy - y0 + sy * 3.2));
+    const isx = 1 / (2 * sx * sx), isy = 1 / (2 * sy * sy);
+    for (let ly = ly0; ly <= ly1; ly++) {
+      const dy = (y0 + ly) - cy;
+      const ey = dy * dy * isy;
+      const row = ly * fw;
+      for (let lx = lx0; lx <= lx1; lx++) {
+        const dx = (x0 + lx) - cx;
+        hf[row + lx] += amp * Math.exp(-(dx * dx * isx + ey));
+      }
+    }
+  };
+  const addSeg = (ax, ay, bx, by, r, amp, steps = 14) => {
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      addGauss(ax + (bx - ax) * t, ay + (by - ay) * t, r, r, amp / (steps * 0.28 + 1));
+    }
+  };
+
+  // Sculpted forehead & brow ridge
+  addGauss(134, 735, 16, 48, 0.35);
+  addSeg(152, 686, 154, 722, 5.5, 0.85, 10); // right brow ridge
+  addSeg(152, 748, 154, 784, 5.5, 0.85, 10); // left brow ridge
+  // Recessed upper orbital hollows (STRICTLY above upper lid so sclera/iris stay bright & readable!) + sculpted upper/lower eyelid folds
+  addGauss(153, 706, 4.8, 15, -0.68);        // right upper orbital crease (lifted so lids read open, not heavy)
+  addGauss(153, 764, 4.8, 15, -0.68);        // left upper orbital crease
+  addSeg(158.5, 694, 159.5, 718, 2.5, 0.58, 8);  // right upper eyelid fold
+  addSeg(158.5, 752, 159.5, 776, 2.5, 0.58, 8);  // left upper eyelid fold
+  addSeg(175, 695, 175, 717, 2.6, 0.46, 8);  // right lower eyelid rim
+  addSeg(175, 753, 175, 775, 2.6, 0.46, 8);  // left lower eyelid rim
+  addGauss(180, 706, 4.5, 14, -0.42);        // right under-eye tear trough
+  addGauss(180, 764, 4.5, 14, -0.42);        // left under-eye tear trough
+  // Prominent sculpted nose bridge, tip, fleshy alar rims, clean central columella & crisp recessed nostrils (above moustache)
+  addSeg(160, 735, 196, 735, 7.6, 1.95, 16); // nose bridge ridge
+  addGauss(196, 735, 7.4, 8.4, 1.25);        // nose tip bulb
+  addGauss(196, 722, 4.2, 4.6, 0.88);        // right alar wing & fleshy rim
+  addGauss(196, 748, 4.2, 4.6, 0.88);        // left alar wing & fleshy rim
+  addSeg(197, 735, 204, 735, 2.0, 0.65, 5);  // central nasal columella separating nostrils cleanly
+  addGauss(201.5, 727.5, 2.0, 2.8, -1.35);   // right recessed nostril cavity (compact & sharp, not a broad smudge)
+  addGauss(201.5, 742.5, 2.0, 2.8, -1.35);   // left recessed nostril cavity
+  addGauss(204.5, 735, 3.0, 10.5, -0.52);    // subtle sub-nasal underside shadow plane
+  // Boldly carved cheekbone planes, recessed sub-malar cheek hollows & nasolabial smile folds
+  addGauss(190, 680, 14, 18, 1.25);          // right malar cheekbone plane
+  addGauss(190, 790, 14, 18, 1.25);          // left malar cheekbone plane
+  addGauss(219, 675, 15, 17, -1.15);         // right sub-malar cheek hollow
+  addGauss(219, 795, 15, 17, -1.15);         // left sub-malar cheek hollow
+  addSeg(198, 717, 235, 701, 3.8, -0.95, 12);// right nasolabial fold
+  addSeg(198, 753, 235, 769, 3.8, -0.95, 12);// left nasolabial fold
+  // Lips, mouth crease & chin mound
+  addGauss(221, 735, 4.5, 14, 0.58);         // upper lip
+  addSeg(225, 720, 225, 750, 2.5, -0.95, 10);// mouth separation crease
+  addGauss(231, 735, 5.0, 13, 0.72);         // lower lip fullness
+  addGauss(241, 735, 4.5, 14, -0.72);        // labiomental chin crease
+  addGauss(253, 735, 11, 16, 0.85);          // sculpted chin plane
+  // Sculpted ears (helix rim + recessed concha)
+  for (const ey of [616, 852]) {
+    addGauss(174, ey, 11, 13, 0.85);
+    addGauss(175, ey, 5.5, 7.0, -1.45);
+  }
+  // Natural weathered forehead lines & crow's-feet wrinkles
+  for (const fx of [133, 142]) addSeg(fx, 690, fx, 780, 2.2, -0.32, 16);
+  for (const [ey, sgn] of [[684, -1], [786, 1]]) {
+    addSeg(165, ey, 160, ey + sgn * 14, 1.8, -0.26, 6);
+    addSeg(170, ey, 173, ey + sgn * 15, 1.8, -0.26, 6);
+  }
+  // Fine organic dermal pores & micro-skin relief in heightfield so 2x close-ups show subtle realistic skin grain (never wax, never pockmarks!)
+  {
+    let ps = 842173;
+    const prnd = () => { ps = (ps * 16807) % 2147483647; return (ps & 0xffff) / 65536; };
+    for (let i = 0; i < 4200; i++) {
+      const px = 118 + prnd() * 148;
+      const py = 638 + prnd() * 194;
+      // Keep eyelids/eyeballs, nostril openings, lips & moustache clean
+      if (px > 154 && px < 178 && ((py > 688 && py < 722) || (py > 748 && py < 782))) continue;
+      if (px > 197 && px < 234 && py > 714 && py < 756) continue;
+      // Subtle anatomical pore density: nose, inner cheeks/malar, central forehead & chin
+      const onNose = Math.hypot((px - 186) / 18, (py - 735) / 14) < 1.1;
+      const onCheek = Math.hypot((px - 198) / 26, (py - 692) / 26) < 1.15 || Math.hypot((px - 198) / 26, (py - 778) / 26) < 1.15;
+      const onForehead = px >= 122 && px <= 152 && py >= 675 && py <= 795;
+      const onChin = px >= 234 && px <= 264 && py >= 695 && py <= 775;
+      const pWeight = onNose ? 1.0 : (onCheek ? 0.90 : (onForehead || onChin ? 0.78 : 0.45));
+      const rad = 0.65 + prnd() * 0.48;
+      // Gentle 4-6 deg dermal micro-dimple amplitude (subtle skin grain, zero cratering!)
+      const amp = -(0.024 + prnd() * 0.020) * pWeight;
+      const lx0 = Math.max(1, Math.floor(px - x0 - rad * 2.2));
+      const lx1 = Math.min(fw - 2, Math.ceil(px - x0 + rad * 2.2));
+      const ly0 = Math.max(1, Math.floor(py - y0 - rad * 2.2));
+      const ly1 = Math.min(fh - 2, Math.ceil(py - y0 + rad * 2.2));
+      const inv2r2 = 1 / (2 * rad * rad);
+      for (let ly = ly0; ly <= ly1; ly++) {
+        const dy = (y0 + ly) - py;
+        const row = ly * fw;
+        for (let lx = lx0; lx <= lx1; lx++) {
+          const dx = (x0 + lx) - px;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > rad * rad * 4.8) continue;
+          hf[row + lx] += amp * (Math.exp(-d2 * inv2r2) - 0.14 * Math.exp(-d2 * inv2r2 * 0.35));
+        }
+      }
+    }
+  }
+
+  // Paint crisp, 800px-readable human eyes (warm-ivory sclera, hazel iris, black pupil, sky catchlight, eyelid folds),
+  // recessed dark nostril openings, sculpted cheek light/shadow planes, nasolabial folds & weathered skin breakup directly on face albedo!
+  actx.save();
+  // 1) Organic weathered skin breakup & anatomical color zones (ruddy cheeks/nose, cool stubble jaw, warm forehead, soft skin mottling)
+  const paintSoftEllipse = (cx, cy, rx, ry, col, rot = 0) => {
+    actx.save();
+    actx.translate(cx, cy);
+    if (rot) actx.rotate(rot);
+    const grd = actx.createRadialGradient(0, 0, 0, 0, 0, Math.max(rx, ry));
+    grd.addColorStop(0, col);
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    actx.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry));
+    actx.fillStyle = grd;
+    actx.beginPath(); actx.arc(0, 0, Math.max(rx, ry), 0, Math.PI * 2); actx.fill();
+    actx.restore();
+  };
+  // Warm sunlit malar cheekbone planes (lit upper ridge) + ruddy capillary warmth on nose & cheeks
+  paintSoftEllipse(189, 682, 18, 22, 'rgba(248,205,176,0.34)');
+  paintSoftEllipse(189, 788, 18, 22, 'rgba(248,205,176,0.34)');
+  paintSoftEllipse(193, 694, 16, 18, 'rgba(196,104,88,0.16)');
+  paintSoftEllipse(193, 776, 16, 18, 'rgba(196,104,88,0.16)');
+  paintSoftEllipse(195, 735, 10, 10, 'rgba(252,216,192,0.32)'); // sunlit nose tip highlight
+  paintSoftEllipse(178, 735, 16, 5, 'rgba(248,214,190,0.24)');  // nose bridge highlight
+  paintSoftEllipse(195, 721, 5, 6, 'rgba(246,206,182,0.28)');   // right alar wing highlight
+  paintSoftEllipse(195, 749, 5, 6, 'rgba(246,206,182,0.28)');   // left alar wing highlight
+  // Carved sub-malar cheek hollows & temple/jaw shadow planes (natural sculpted light-to-shadow facial planes at 800px!)
+  paintSoftEllipse(220, 672, 20, 20, 'rgba(98,64,48,0.20)');
+  paintSoftEllipse(220, 798, 20, 20, 'rgba(98,64,48,0.20)');
+  paintSoftEllipse(145, 668, 16, 16, 'rgba(104,68,52,0.18)');    // right temple plane
+  paintSoftEllipse(145, 802, 16, 16, 'rgba(104,68,52,0.18)');    // left temple plane
+  paintSoftEllipse(248, 704, 16, 22, 'rgba(88,64,54,0.18)');     // right jaw / subtle stubble shadow
+  paintSoftEllipse(248, 766, 16, 22, 'rgba(88,64,54,0.18)');     // left jaw / subtle stubble shadow
+  paintSoftEllipse(253, 735, 11, 14, 'rgba(248,208,182,0.24)');  // sunlit chin plane
+  // Readable 52-year-old nasolabial smile folds (dark crease + bright upper cheek fold)
+  actx.lineCap = 'round';
+  for (const [yStart, yEnd, sgn] of [[718, 700, -1], [752, 770, 1]]) {
+    actx.strokeStyle = 'rgba(102,60,44,0.38)'; actx.lineWidth = 3.0;
+    actx.beginPath(); actx.moveTo(197, yStart); actx.quadraticCurveTo(216, yStart + sgn * 10, 236, yEnd); actx.stroke();
+    actx.strokeStyle = 'rgba(248,210,184,0.30)'; actx.lineWidth = 2.6;
+    actx.beginPath(); actx.moveTo(195, yStart + sgn * 4); actx.quadraticCurveTo(214, yStart + sgn * 14, 234, yEnd + sgn * 4); actx.stroke();
+  }
+  // Weathered forehead wrinkles + crow's feet + subtle organic skin mottling (sun spots & pores)
+  actx.strokeStyle = 'rgba(116,74,56,0.34)'; actx.lineWidth = 1.8;
+  for (const fx of [133, 142]) {
+    actx.beginPath(); actx.moveTo(fx, 692); actx.quadraticCurveTo(fx - 2, 735, fx, 778); actx.stroke();
+  }
+  actx.strokeStyle = 'rgba(116,74,56,0.30)'; actx.lineWidth = 1.4;
+  for (const [ey, sgn] of [[686, -1], [784, 1]]) {
+    actx.beginPath(); actx.moveTo(165, ey); actx.lineTo(160, ey + sgn * 13); actx.stroke();
+    actx.beginPath(); actx.moveTo(171, ey); actx.lineTo(174, ey + sgn * 14); actx.stroke();
+  }
+  let ms = 194405;
+  const mrnd = () => { ms = (ms * 16807) % 2147483647; return (ms & 0xffff) / 65536; };
+  for (let i = 0; i < 420; i++) {
+    const mx = 122 + mrnd() * 142;
+    const my = 635 + mrnd() * 200;
+    if (mx > 158 && mx < 179 && ((my > 690 && my < 722) || (my > 748 && my < 780))) continue;
+    if (mx > 205 && mx < 236 && my > 712 && my < 758) continue;
+    const rad = 1.4 + mrnd() * 3.8;
+    const warm = mrnd() > 0.45;
+    actx.fillStyle = warm ? `rgba(148,86,62,${(0.06 + mrnd() * 0.09).toFixed(3)})` : `rgba(244,212,188,${(0.05 + mrnd() * 0.08).toFixed(3)})`;
+    actx.beginPath(); actx.arc(mx, my, rad, 0, Math.PI * 2); actx.fill();
+  }
+  // Subtle pore-level albedo micro-grain, capillary flecks & fine lower-jaw stubble dots (natural weathered skin at 2x, never blotchy!)
+  for (let i = 0; i < 2400; i++) {
+    const px = 118 + mrnd() * 148;
+    const py = 638 + mrnd() * 194;
+    if (px > 154 && px < 178 && ((py > 688 && py < 722) || (py > 748 && py < 782))) continue;
+    if (px > 197 && px < 233 && py > 714 && py < 756) continue;
+    const isJawStubble = px > 228 && px < 264 && py > 684 && py < 786 && mrnd() < 0.42;
+    const rad = isJawStubble ? (0.50 + mrnd() * 0.55) : (0.55 + mrnd() * 0.75);
+    if (isJawStubble) {
+      actx.fillStyle = `rgba(68,54,48,${(0.06 + mrnd() * 0.06).toFixed(3)})`;
+    } else if (mrnd() < 0.58) {
+      actx.fillStyle = `rgba(120,72,54,${(0.035 + mrnd() * 0.040).toFixed(3)})`;
+    } else {
+      actx.fillStyle = `rgba(248,218,194,${(0.030 + mrnd() * 0.035).toFixed(3)})`;
+    }
+    actx.beginPath(); actx.arc(px, py, rad, 0, Math.PI * 2); actx.fill();
+  }
+
+  // 2) Cleanly defined recessed nostrils with warm inner shadow gradient, crisp fleshy alar rims & central columella (never flat dark smudges!)
+  // Clean lit central nasal columella separating the two nostril openings
+  paintSoftEllipse(201.5, 735, 3.8, 2.5, 'rgba(240,198,172,0.82)');
+  for (const [ny, sgn] of [[727.5, -1], [742.5, 1]]) {
+    // Subtle outer alar wing fold (light & crisp — no dark smudgy halo!)
+    actx.strokeStyle = 'rgba(98,58,42,0.30)'; actx.lineWidth = 1.4;
+    actx.beginPath(); actx.arc(196, ny + sgn * 3.2, 5.6, sgn < 0 ? Math.PI * 0.78 : -Math.PI * 0.22, sgn < 0 ? Math.PI * 1.62 : Math.PI * 0.62); actx.stroke();
+    // Crisp sunlit fleshy nostril rim wrapping the outer/lower lip of the opening
+    actx.strokeStyle = 'rgba(250,214,188,0.84)'; actx.lineWidth = 1.75;
+    actx.beginPath(); actx.ellipse(201.0, ny + sgn * 0.5, 2.55, 3.95, sgn * 0.30, 0, Math.PI * 2); actx.stroke();
+    // Defined teardrop nostril cavity with warm dark-umber inner wall gradient (deep core -> warm recessed wall)
+    actx.save();
+    actx.translate(201.5, ny);
+    actx.rotate(sgn * 0.32);
+    const nGrd = actx.createRadialGradient(-0.3, -sgn * 0.4, 0.3, 0, 0, 3.6);
+    nGrd.addColorStop(0, 'rgba(22,9,6,0.97)');
+    nGrd.addColorStop(0.55, 'rgba(54,24,16,0.92)');
+    nGrd.addColorStop(1, 'rgba(118,68,50,0.52)');
+    actx.fillStyle = nGrd;
+    actx.beginPath(); actx.ellipse(0, 0, 1.95, 3.35, 0, 0, Math.PI * 2); actx.fill();
+    // Crisp inner recess core
+    actx.fillStyle = 'rgba(16,6,4,0.96)';
+    actx.beginPath(); actx.ellipse(0.15, -sgn * 0.25, 1.20, 2.15, 0, 0, Math.PI * 2); actx.fill();
+    actx.restore();
+  }
+
+  // 3) Sculpted, open & symmetric upper/lower eyelids + lash lines on head skin UV (framing real 3D eyeballs evenly!)
+  // Gentle warm fill on right upper lid (ey=706, image-left eye) to balance directional brow-shadow asymmetry so both eyes read equally open
+  paintSoftEllipse(162, 706, 7.5, 13, 'rgba(250,216,192,0.18)');
+  for (const ey of [706, 764]) {
+    // Lifted, refined upper orbital crease & lit warm-skin upper eyelid fold (clean, alert, never heavy/squinty)
+    actx.strokeStyle = 'rgba(84,50,36,0.44)'; actx.lineWidth = 1.8;
+    actx.beginPath(); actx.moveTo(156.5, ey - 14); actx.quadraticCurveTo(152.5, ey, 156.5, ey + 14); actx.stroke();
+    actx.strokeStyle = 'rgba(250,214,188,0.68)'; actx.lineWidth = 2.9;
+    actx.beginPath(); actx.moveTo(159.5, ey - 13); actx.quadraticCurveTo(156.5, ey, 159.5, ey + 13); actx.stroke();
+    // Crisp slender upper lash line + sunlit lower eyelid rim + subtle under-eye tear trough
+    actx.strokeStyle = 'rgba(38,24,18,0.72)'; actx.lineWidth = 1.5;
+    actx.beginPath(); actx.moveTo(166.5, ey - 12); actx.quadraticCurveTo(161.2, ey, 166.5, ey + 12); actx.stroke();
+    actx.strokeStyle = 'rgba(248,212,188,0.54)'; actx.lineWidth = 2.1;
+    actx.beginPath(); actx.moveTo(171, ey - 11); actx.quadraticCurveTo(176.5, ey, 171, ey + 11); actx.stroke();
+    actx.strokeStyle = 'rgba(110,68,52,0.28)'; actx.lineWidth = 1.8;
+    actx.beginPath(); actx.moveTo(176, ey - 10); actx.quadraticCurveTo(181, ey, 176, ey + 10); actx.stroke();
+  }
+
+  // 3b) Auto-detect the two real 3D MPFB2 eyeball UV islands (original dim grey sclera rgb(85,84,80) + dark red-brown iris)
+  // and repaint them with bright warm-ivory sclera (eye whites!), crisp hazel iris, jet-black pupil & sunlit sky catchlight!
+  {
+    const scanData = actx.getImageData(0, 0, W, H).data;
+    const eyeClusters = [];
+    for (let sy = 14; sy < 440; sy += 2) {
+      for (let sx = 14; sx < W - 14; sx += 2) {
+        const si = (sy * W + sx) * 4;
+        const sr = scanData[si], sg = scanData[si + 1], sb = scanData[si + 2];
+        if (sr < 72 && sg < 42 && sb < 38 && sr > sg + 6) {
+          let scCnt = 0;
+          for (const [dx, dy] of [[-7, 0], [7, 0], [0, -7], [0, 7], [-6, -6], [6, 6]]) {
+            const ni = ((sy + dy) * W + (sx + dx)) * 4;
+            const nr = scanData[ni], ng = scanData[ni + 1], nb = scanData[ni + 2];
+            if (nr > 68 && nr < 200 && Math.max(nr, ng, nb) - Math.min(nr, ng, nb) < 22) scCnt++;
+          }
+          if (scCnt >= 4) {
+            let merged = false;
+            for (const c of eyeClusters) {
+              if (Math.hypot(c.x / c.n - sx, c.y / c.n - sy) < 18) {
+                c.x += sx; c.y += sy; c.n++; merged = true; break;
+              }
+            }
+            if (!merged) eyeClusters.push({ x: sx, y: sy, n: 1 });
+          }
+        }
+      }
+    }
+    for (const c of eyeClusters) {
+      const ex = c.x / c.n, ey = c.y / c.n;
+      // Bright warm-ivory sclera (replaces dark charcoal-grey rgb(85,84,80) so eye whites read clearly at 800px even under brow shadow!)
+      const scGrd = actx.createRadialGradient(ex, ey, 3, ex, ey, 14);
+      scGrd.addColorStop(0, '#fcf9f2');
+      scGrd.addColorStop(0.75, '#f2ece2');
+      scGrd.addColorStop(1, '#dcd2c6');
+      actx.fillStyle = scGrd;
+      actx.beginPath(); actx.arc(ex, ey, 13.5, 0, Math.PI * 2); actx.fill();
+      // Crisp dark outer limbal ring + warm hazel-brown iris + lighter golden inner ring (balanced warm gaze framed cleanly by sclera)
+      actx.fillStyle = '#20150d';
+      actx.beginPath(); actx.arc(ex, ey, 4.95, 0, Math.PI * 2); actx.fill();
+      actx.fillStyle = '#724a26';
+      actx.beginPath(); actx.arc(ex, ey, 4.15, 0, Math.PI * 2); actx.fill();
+      actx.fillStyle = '#9e6e3e';
+      actx.beginPath(); actx.arc(ex, ey, 2.9, 0, Math.PI * 2); actx.fill();
+      // Jet-black central pupil
+      actx.fillStyle = '#070504';
+      actx.beginPath(); actx.arc(ex, ey, 2.1, 0, Math.PI * 2); actx.fill();
+      // Crisp pure-white sunlit sky catchlight glint (immediately reads as living human eyes at 800px!)
+      actx.fillStyle = '#ffffff';
+      actx.beginPath(); actx.arc(ex - 1.3, ey - 1.3, 1.25, 0, Math.PI * 2); actx.fill();
+    }
+  }
+  // 4) Clear ear helix rim highlight & dark concha recess
+  for (const ey of [616, 852]) {
+    paintSoftEllipse(175, ey, 6, 7, 'rgba(66,38,28,0.45)');
+    actx.strokeStyle = 'rgba(245,204,178,0.42)'; actx.lineWidth = 2.4;
+    actx.beginPath(); actx.arc(174, ey, 10, 0, Math.PI * 2); actx.stroke();
+  }
+  actx.restore();
+
+  // Convert face heightfield to smooth tangent-space normal map & blend directly onto normal canvas
+  const nData = nctx.getImageData(0, 0, W, H);
+  const nd = nData.data;
+  const aData = actx.getImageData(0, 0, W, H);
+  const ad = aData.data;
+  const strength = 2.55;
+  for (let ly = 1; ly < fh - 1; ly++) {
+    const gy = y0 + ly;
+    for (let lx = 1; lx < fw - 1; lx++) {
+      const gx = x0 + lx;
+      const idx = (gy * W + gx) * 4;
+      // Only sculpt actual skin pixels (skip dark atlas background)
+      const r = ad[idx], g = ad[idx + 1], b = ad[idx + 2];
+      if (r + g + b < 45) continue;
+      // Leave painted eyeball interiors smooth glossy spheres (no noisy normal distortion over sclera/iris!)
+      const inEye = gx >= 163 && gx <= 174 && ((gy >= 694 && gy <= 718) || (gy >= 752 && gy <= 776));
+      if (inEye) continue;
+      const row = ly * fw + lx;
+      const dhdx = (hf[row + 1] - hf[row - 1]) * strength;
+      const dhdy = (hf[row + fw] - hf[row - fw]) * strength;
+      const nx = -dhdx;
+      const ny = -dhdy;
+      const nz = 1.0;
+      const invL = 1 / Math.hypot(nx, ny, nz);
+      nd[idx]     = Math.max(0, Math.min(255, Math.round((nx * invL * 0.5 + 0.5) * 255)));
+      nd[idx + 1] = Math.max(0, Math.min(255, Math.round((ny * invL * 0.5 + 0.5) * 255)));
+      nd[idx + 2] = Math.max(0, Math.min(255, Math.round((nz * invL * 0.5 + 0.5) * 255)));
+    }
+  }
+
+  // 4. Add refined 800px-readable woven French worsted herringbone wool relief onto cloth regions (and dress-shirt pinstripes on pale undershirt island!)
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      // Skip head UV island (x < 340, y > 450) and hand + eyeball islands (y < 265, x < 560)
+      if ((x < 340 && y > 450) || (y < 265 && x < 560)) continue;
+      const idx = (y * W + x) * 4;
+      const r = ad[idx], g = ad[idx + 1], b = ad[idx + 2];
+      if (r + g + b < 28) continue;
+      // Skip warm skin islands elsewhere in atlas (r significantly warmer than b & high brightness)
+      if (r > 135 && r - b > 38 && g > 85) continue;
+      // Pale undershirt UV island (civ_tram_driver x:875..968, y:460..630): dress-shirt cream cotton pinstripes (never flat grey!)
+      if (x >= 875 && x <= 968 && y >= 460 && y <= 630 && r > 125 && Math.abs(r - b) < 26) {
+        const stripe = (y % 6 === 0) ? 0.88 : 1.0;
+        const cotton = 1.0 + Math.sin(x * 1.4) * Math.sin(y * 1.4) * 0.04;
+        ad[idx]     = Math.min(255, Math.round(224 * stripe * cotton));
+        ad[idx + 1] = Math.min(255, Math.round(216 * stripe * cotton));
+        ad[idx + 2] = Math.min(255, Math.round(202 * stripe * cotton));
+        continue;
+      }
+      // Fine tailored French herringbone worsted wool at ~5px UV wavelength -> clearly readable & natural at 800px!
+      const band = Math.floor(x / 10) % 2 === 0 ? 1 : -1;
+      const phase = ((x * band + y) * 1.15);
+      const twill = Math.sin(phase);
+      const cross = Math.sin((x - y * band) * 0.92) * 0.45;
+      const wv = twill * 0.65 + cross * 0.35;
+      // Perturb cloth normal cleanly so light catches woven worsted wool ribs
+      const bx = (nd[idx] / 255 - 0.5) * 2.0 + Math.cos(phase) * 0.24 * band;
+      const by = (nd[idx + 1] / 255 - 0.5) * 2.0 + Math.cos(phase) * 0.24;
+      const bz = Math.max(0.32, (nd[idx + 2] / 255 - 0.5) * 2.0);
+      const inv = 1 / Math.hypot(bx, by, bz);
+      nd[idx]     = Math.max(0, Math.min(255, Math.round((bx * inv * 0.5 + 0.5) * 255)));
+      nd[idx + 1] = Math.max(0, Math.min(255, Math.round((by * inv * 0.5 + 0.5) * 255)));
+      nd[idx + 2] = Math.max(0, Math.min(255, Math.round((bz * inv * 0.5 + 0.5) * 255)));
+      // Refined +/-10% woven wool tonal grain
+      const mul = 1.0 + wv * 0.10;
+      ad[idx]     = Math.max(0, Math.min(255, Math.round(r * mul)));
+      ad[idx + 1] = Math.max(0, Math.min(255, Math.round(g * mul)));
+      ad[idx + 2] = Math.max(0, Math.min(255, Math.round(b * mul)));
+    }
+  }
+
+  actx.putImageData(aData, 0, 0);
+  nctx.putImageData(nData, 0, 0);
+
+  const aTex = new THREE.CanvasTexture(ac);
+  aTex.flipY = false; aTex.colorSpace = THREE.SRGBColorSpace; aTex.anisotropy = 8; aTex.needsUpdate = true;
+  const nTex = new THREE.CanvasTexture(nc);
+  nTex.flipY = false; nTex.colorSpace = THREE.NoColorSpace; nTex.anisotropy = 8; nTex.needsUpdate = true;
+  return { albedo: aTex, normal: nTex };
+}
+
+/** Upgrade a guest GLB template's body PBR textures to enhanced 1024px `hd/` sculpted-face & herringbone-wool maps. */
+async function upgradeGuestHdTextures(id, tpl) {
+  if (typeof Image === 'undefined' || !tpl?.gltf?.scene) return;
+  const loader = new THREE.TextureLoader();
+  const loadImg = (suffix) => new Promise((res) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => res(img);
+    img.onerror = () => res(null);
+    img.src = `${ASSET_BASE}hd/${id}_${suffix}.jpg`;
+  });
+  const loadTex = (suffix, srgb) => new Promise((res) => {
+    loader.load(
+      `${ASSET_BASE}hd/${id}_${suffix}.jpg`,
+      (t) => {
+        t.flipY = false;
+        t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        t.anisotropy = 8;
+        t.needsUpdate = true;
+        res(t);
+      },
+      undefined,
+      () => res(null),
+    );
+  });
+  const [albedoImg, normalImg, orm] = await Promise.all([
+    loadImg('albedo'),
+    loadImg('normal'),
+    loadTex('orm', false),
+  ]);
+  const { albedo, normal } = enhanceGuestFaceAndClothMaps(albedoImg, normalImg);
+  if (!albedo && !normal && !orm) return;
+  const touched = new Set();
+  tpl.gltf.scene.traverse((o) => {
+    if (!o.isMesh || !o.material || o.name === 'LOD0_alpha') return;
+    // Gently open & symmetrize LOD0 upper/lower eyelid margins so eyes read alert, open, and evenly matched (never touches eyeball UVs!)
+    if (o.name === 'LOD0' && o.geometry?.attributes?.position && o.geometry?.attributes?.uv && !o.geometry.userData._lidsOpened) {
+      o.geometry.userData._lidsOpened = true;
+      const pos = o.geometry.attributes.position;
+      const uv = o.geometry.attributes.uv;
+      let rSum = 0, rCnt = 0, lSum = 0, lCnt = 0;
+      for (let vi = 0; vi < pos.count; vi++) {
+        const upx = uv.getX(vi) * 1024;
+        const vpx = uv.getY(vi) * 1024;
+        if (upx >= 161 && upx <= 168.5) {
+          if (Math.abs(vpx - 706) < 10) { rSum += pos.getY(vi); rCnt++; }
+          else if (Math.abs(vpx - 764) < 10) { lSum += pos.getY(vi); lCnt++; }
+        }
+      }
+      const rMean = rCnt ? rSum / rCnt : 0;
+      const lMean = lCnt ? lSum / lCnt : 0;
+      const asym = (rCnt && lCnt) ? (lMean - rMean) : 0; // positive if right eye upper lid sits lower than left
+      for (let vi = 0; vi < pos.count; vi++) {
+        const upx = uv.getX(vi) * 1024;
+        const vpx = uv.getY(vi) * 1024;
+        if (upx < 155 || upx > 177 || vpx < 690 || vpx > 780) continue;
+        const isR = Math.abs(vpx - 706) < 14;
+        const isL = Math.abs(vpx - 764) < 14;
+        if (!isR && !isL) continue;
+        const ey = isR ? 706 : 764;
+        const dv = (vpx - ey) / 9.5;
+        const wV = Math.exp(-dv * dv);
+        // Smooth upward lift on upper lid rim (u_px ~ 165.5) + slight downward ease on lower lid rim (u_px ~ 171.5)
+        const duUp = (upx - 165.5) / 3.8;
+        const duLo = (upx - 171.5) / 3.2;
+        const wUp = Math.exp(-duUp * duUp) * wV;
+        const wLo = Math.exp(-duLo * duLo) * wV;
+        const symBias = isR ? (0.5 * asym + 0.00035) : (-0.5 * asym);
+        const dy = (0.0020 + symBias) * wUp - 0.0006 * wLo;
+        if (Math.abs(dy) > 1e-6) pos.setY(vi, pos.getY(vi) + dy);
+      }
+      pos.needsUpdate = true;
+    }
+    const m = o.material;
+    if (touched.has(m)) return;
+    if (m.alphaTest > 0 || m.transparent) return;
+    touched.add(m);
+    if (albedo && m.map) { m.map = albedo; }
+    if (normal && m.normalMap) {
+      m.normalMap = normal;
+      if (m.normalScale) m.normalScale.set(2.4, 2.4);
+      else m.normalScale = new THREE.Vector2(2.4, 2.4);
+    }
+    if (orm) {
+      if (m.roughnessMap) m.roughnessMap = orm;
+      if (m.metalnessMap) m.metalnessMap = orm;
+      if (m.aoMap) m.aoMap = orm;
+    }
+    m.needsUpdate = true;
+  });
+}
+
 async function loadParisCivilianAssets() {
   if (!cachedAssetsPromise) {
     cachedAssetsPromise = (async () => {
@@ -150,6 +642,7 @@ async function loadParisCivilianAssets() {
       ]);
       const tpls = {};
       ARCHETYPES.forEach((id, i) => { tpls[id] = tplList[i]; });
+      await Promise.all(ARCHETYPES.map((id) => upgradeGuestHdTextures(id, tpls[id])));
       const beretBaked = bakeHeadgearToHeadBone(tpls.prisoner_oldman);
       return { lib, tpls, beretBaked };
     })().catch((err) => {
@@ -161,37 +654,95 @@ async function loadParisCivilianAssets() {
 }
 
 /**
- * Create a shared skin-preserving cloth-dyed PBR material reusing the exact same GPU maps (zero extra VRAM).
- * Modulates ONLY vertices where `_mask.y > 0.05` (cloth), leaving skin/face/eyes/hair completely untouched.
+ * Create a shared skin-preserving 1944 Parisian cloth-weave & sculpted-skin PBR material reusing the exact same GPU maps.
+ * Modulates ONLY vertices where `_mask.y > 0.05` for tactile woven wool/herringbone twill + dye tint,
+ * while preserving crisp directional nose/cheek/brow shadow modeling and natural skin roughness on `_mask.x`.
  */
 function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
-  if (tintHex == null || mixAmt <= 0.001) return baseMat;
   const mat = baseMat.clone();
-  const c = new THREE.Color(tintHex);
+  const hasTint = tintHex != null && mixAmt > 0.001;
+  const c = new THREE.Color(hasTint ? tintHex : 0xffffff);
+  if (mat.normalScale) mat.normalScale.set(1.75, 1.75);
+  else mat.normalScale = new THREE.Vector2(1.75, 1.75);
   mat.userData = { ...(baseMat.userData || {}), s6patched: true };
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.s6Wrap = { value: 0.35 };
-    sh.uniforms.s6Sheen = { value: 0.22 };
+    sh.uniforms.s6Wrap = { value: 0.06 };
+    sh.uniforms.s6Sheen = { value: 0.30 };
     sh.uniforms.s6ClothTint = { value: c };
-    sh.uniforms.s6ClothMix = { value: mixAmt };
+    sh.uniforms.s6ClothMix = { value: hasTint ? mixAmt : 0.0 };
     sh.uniforms.s6SatMul = { value: satMul };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 _mask;\nvarying vec2 vS6Mask;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS6Mask = _mask.xy;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 _mask;\nvarying vec2 vS6Mask;\nvarying vec2 vParisUv;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS6Mask = _mask.xy;\nvParisUv = uv;');
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform float s6Wrap; uniform float s6Sheen; uniform vec3 s6ClothTint; uniform float s6ClothMix; uniform float s6SatMul; varying vec2 vS6Mask;',
+        `#include <common>
+        uniform float s6Wrap; uniform float s6Sheen; uniform vec3 s6ClothTint; uniform float s6ClothMix; uniform float s6SatMul;
+        varying vec2 vS6Mask; varying vec2 vParisUv;
+        float s6Hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+        float s6PoreNoise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(s6Hash2(i), s6Hash2(i + vec2(1.0, 0.0)), u.x),
+            mix(s6Hash2(i + vec2(0.0, 1.0)), s6Hash2(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }`,
       )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        if (vS6Mask.y > 0.05 && s6ClothMix > 0.001) {
-          float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 dyed = s6ClothTint * (0.28 + lum * 1.45);
-          vec3 mixed = mix(diffuseColor.rgb, dyed, s6ClothMix * vS6Mask.y);
-          float ml = dot(mixed, vec3(0.299, 0.587, 0.114));
-          diffuseColor.rgb = mix(vec3(ml), mixed, s6SatMul);
+        if (vS6Mask.x > 0.25 && !(vParisUv.y < 0.27 && vParisUv.x < 0.55)) {
+          // Fine organic multi-scale dermal pore grain & micro-tonal breakup (prevents waxy smoothness at 2x crop!)
+          float pFine = s6PoreNoise(vParisUv * 540.0) * 0.58 + s6PoreNoise(vParisUv * 1080.0) * 0.42;
+          float pMed  = s6PoreNoise(vParisUv * 190.0);
+          float poreDip = smoothstep(0.22, 0.58, pFine);
+          float skinTone = 0.980 + poreDip * 0.032 + (pMed - 0.5) * 0.028;
+          diffuseColor.rgb *= mix(1.0, skinTone, vS6Mask.x * 0.85);
+        }
+        if (vS6Mask.y > 0.05) {
+          if (s6ClothMix > 0.001) {
+            float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+            vec3 dyed = s6ClothTint * (0.30 + lum * 1.52);
+            vec3 mixed = mix(diffuseColor.rgb, dyed, s6ClothMix * vS6Mask.y);
+            float ml = dot(mixed, vec3(0.299, 0.587, 0.114));
+            diffuseColor.rgb = mix(vec3(ml), mixed, s6SatMul);
+          }
+          // Refined 800px-readable woven French worsted herringbone wool grain
+          float hBand = mod(floor(vParisUv.x * 110.0), 2.0) * 2.0 - 1.0;
+          float twill = sin((vParisUv.x * hBand + vParisUv.y) * 520.0);
+          float crossW = sin((vParisUv.x - vParisUv.y * hBand) * 440.0);
+          float weave = (twill * 0.65 + crossW * 0.35) * 0.075;
+          diffuseColor.rgb *= (1.0 + weave * vS6Mask.y);
+        }`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        if (vS6Mask.x > 0.25) {
+          if (vParisUv.y < 0.27 && vParisUv.x < 0.55) {
+            roughnessFactor = mix(roughnessFactor, 0.18, vS6Mask.x * 0.75);
+          } else {
+            float pRoughFine = s6PoreNoise(vParisUv * 540.0) * 0.60 + s6PoreNoise(vParisUv * 1080.0) * 0.40;
+            float pRoughMed  = s6PoreNoise(vParisUv * 190.0);
+            float skinRough  = clamp(0.58 + (0.5 - pRoughFine) * 0.26 + (pRoughMed - 0.5) * 0.14, 0.46, 0.84);
+            roughnessFactor  = mix(roughnessFactor, skinRough, vS6Mask.x * 0.82);
+          }
+        } else if (vS6Mask.y > 0.05) {
+          float hBandR = mod(floor(vParisUv.x * 110.0), 2.0) * 2.0 - 1.0;
+          float wRough = sin((vParisUv.x * hBandR + vParisUv.y) * 520.0) * 0.12;
+          roughnessFactor = mix(roughnessFactor, clamp(0.84 + wRough, 0.68, 0.98), vS6Mask.y * 0.65);
+        }`,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        if (vS6Mask.x > 0.25) {
+          // Balanced sculptural skin lighting: clear directional nose/cheek/socket modeling without harsh dark patches!
+          reflectedLight.indirectDiffuse *= mix(1.0, 0.68, vS6Mask.x);
+          reflectedLight.directDiffuse *= mix(1.0, 1.24, vS6Mask.x);
         }`,
       )
       .replace(
@@ -199,13 +750,13 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
         `{
           vec3 V = normalize(vViewPosition);
           float fres = pow(1.0 - saturate(dot(normal, V)), 3.0);
-          outgoingLight += vS6Mask.x * s6Wrap * diffuseColor.rgb * vec3(0.55, 0.16, 0.10) * (0.35 + 0.65 * fres);
-          outgoingLight += vS6Mask.y * s6Sheen * fres * (diffuseColor.rgb * 0.6 + 0.08);
+          outgoingLight += vS6Mask.x * s6Wrap * diffuseColor.rgb * vec3(0.55, 0.18, 0.11) * (0.10 + 0.90 * fres);
+          outgoingLight += vS6Mask.y * s6Sheen * fres * (diffuseColor.rgb * 0.72 + 0.07);
         }
         #include <opaque_fragment>`,
       );
   };
-  mat.customProgramCacheKey = () => 's6shade_paris_civ';
+  mat.customProgramCacheKey = () => 's6shade_paris_civ_v5';
   return mat;
 }
 
@@ -222,6 +773,139 @@ export async function buildParisRealCivilians(
 ) {
   const { lib, tpls, beretBaked } = await loadParisCivilianAssets();
   if (!world?.scene || world.disposed) return;
+
+  // Shared 1944 Parisian tailoring materials & geometries (collars, notched herringbone wool lapels, striped shirt & silk necktie — kills jagged chest-V artifact!)
+  const makeTailorCanvasTex = (kind, baseHex = 0x3b4a5e) => {
+    if (typeof document === 'undefined') return null;
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+    const ctx = cv.getContext('2d');
+    if (kind === 'shirt') {
+      ctx.fillStyle = '#e7dfd0'; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = 'rgba(72,88,108,0.22)';
+      for (let x = 0; x < 256; x += 12) ctx.fillRect(x, 0, 2, 256);
+      ctx.fillStyle = 'rgba(30,26,20,0.06)';
+      for (let y = 0; y < 256; y += 4) ctx.fillRect(0, y, 256, 1);
+    } else if (kind === 'tie') {
+      ctx.fillStyle = '#5a2226'; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(218,196,148,0.58)'; ctx.lineWidth = 6;
+      for (let i = -256; i < 512; i += 28) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 256, 256); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(28,38,54,0.55)'; ctx.lineWidth = 10;
+      for (let i = -242; i < 512; i += 28) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 256, 256); ctx.stroke();
+      }
+    } else {
+      const col = new THREE.Color(baseHex);
+      ctx.fillStyle = `#${col.getHexString()}`; ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 2) {
+        for (let x = 0; x < 256; x += 2) {
+          const band = Math.floor(x / 16) % 2 === 0 ? 1 : -1;
+          const v = Math.sin((x * band + y) * 0.55);
+          ctx.fillStyle = v > 0 ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.16)';
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    return t;
+  };
+  const shirtMat = new THREE.MeshStandardMaterial({ map: makeTailorCanvasTex('shirt'), roughness: 0.86, name: 'paris:civ_shirt' });
+  const tieMat   = new THREE.MeshStandardMaterial({ map: makeTailorCanvasTex('tie'), roughness: 0.58, metalness: 0.04, name: 'paris:civ_tie' });
+  const btnMat   = new THREE.MeshStandardMaterial({ color: 0x26201a, roughness: 0.36, metalness: 0.12, name: 'paris:civ_button' });
+  const lapelMatCache = new Map();
+  const getLapelMat = (hex) => {
+    // Match the dark tailored jacket tone (civ_tram_driver's base dark serge multiplies tint ~0.55x!)
+    const base = new THREE.Color(hex ?? 0x2b3648).multiplyScalar(0.54);
+    const key = base.getHex();
+    if (lapelMatCache.has(key)) return lapelMatCache.get(key);
+    const t = makeTailorCanvasTex('wool', key);
+    const m = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.010, roughness: 0.88, name: `paris:civ_lapel_${key}` });
+    lapelMatCache.set(key, m);
+    return m;
+  };
+  const collarRingGeo = new THREE.CylinderGeometry(0.072, 0.086, 0.048, 14, 1, true);
+  const lapelWingGeo  = new THREE.BoxGeometry(0.044, 0.245, 0.014);
+  const jacketRollGeo = new THREE.TorusGeometry(0.088, 0.018, 8, 16, Math.PI * 1.42);
+  const tieKnotGeo    = new THREE.BoxGeometry(0.028, 0.028, 0.016);
+  const tieBladeGeo   = new THREE.CylinderGeometry(0.011, 0.024, 0.175, 6);
+  const buttonGeo     = new THREE.CylinderGeometry(0.011, 0.011, 0.008, 8);
+
+  const attachParisTailoring = (h, preset) => {
+    if (preset.id !== 'civ_tram_driver' || !h.bones?.spine_03) return;
+    const tg = new THREE.Group();
+    tg.name = 'paris_tailoring';
+    const woolHex = preset.tint != null ? preset.tint : 0x2b3648;
+    const lapelMat = getLapelMat(woolHex);
+
+    // Crisp striped off-white cotton shirt collar wrapping snugly around neck (chest V is textured directly onto shirt UV!)
+    const cRing = new THREE.Mesh(collarRingGeo, shirtMat);
+    cRing.position.set(0, 0.296, 0.068); cRing.rotation.x = 0.14; tg.add(cRing);
+
+    // Knotted 1944 patterned burgundy-silk necktie riding cleanly proud of chest with zero clipping
+    const knot = new THREE.Mesh(tieKnotGeo, tieMat);
+    knot.position.set(0, 0.278, 0.146); knot.rotation.z = Math.PI * 0.25; tg.add(knot);
+    const blade = new THREE.Mesh(tieBladeGeo, tieMat);
+    blade.scale.set(1.0, 1.0, 0.30);
+    blade.position.set(0, 0.186, 0.162); blade.rotation.x = -0.15; tg.add(blade);
+
+    // Snug color-matched dark herringbone wool collar roll + slim folded notched lapels hiding the V-neck polygon border!
+    const jRoll = new THREE.Mesh(jacketRollGeo, lapelMat);
+    jRoll.position.set(0, 0.288, 0.062); jRoll.rotation.set(Math.PI * 0.5 + 0.16, 0, Math.PI * 0.78);
+    jRoll.castShadow = true; tg.add(jRoll);
+    for (const sgn of [-1, 1]) {
+      const lp = new THREE.Mesh(lapelWingGeo, lapelMat);
+      lp.position.set(sgn * 0.056, 0.184, 0.150);
+      lp.rotation.set(-0.18, sgn * 0.28, sgn * 0.24);
+      lp.castShadow = true; lp.receiveShadow = true;
+      tg.add(lp);
+    }
+    // 3 dark horn jacket buttons along lower front closure
+    for (let bi = 0; bi < 3; bi++) {
+      const btn = new THREE.Mesh(buttonGeo, btnMat);
+      btn.rotation.x = Math.PI * 0.5;
+      btn.position.set(0.010, 0.068 - bi * 0.058, 0.174 - bi * 0.004);
+      tg.add(btn);
+    }
+    h.bones.spine_03.add(tg);
+  };
+
+  // Capture anatomical open-hand rest quaternions on all 30 finger bones so LOD0 relaxes clenched walk fists into clearly separated curled fingers & thumbs!
+  const FINGER_SPECS = [
+    ['thumb_01', 0.85, 0.08, 0.18],  ['thumb_02', 0.82, 0.14, 0.0],  ['thumb_03', 0.78, 0.16, 0.0],
+    ['index_01', 0.82, 0.16, 0.11],  ['index_02', 0.75, 0.26, 0.0],  ['index_03', 0.72, 0.22, 0.0],
+    ['middle_01',0.80, 0.22, 0.03],  ['middle_02',0.72, 0.34, 0.0],  ['middle_03',0.70, 0.28, 0.0],
+    ['ring_01',  0.78, 0.28,-0.06],  ['ring_02',  0.70, 0.40, 0.0],  ['ring_03',  0.68, 0.32, 0.0],
+    ['pinky_01', 0.76, 0.34,-0.14],  ['pinky_02', 0.68, 0.44, 0.0],  ['pinky_03', 0.66, 0.34, 0.0],
+  ];
+  const _qTmp = new THREE.Quaternion();
+  const _eTmp = new THREE.Euler();
+  const captureHandRest = (h) => {
+    const rests = [];
+    for (const side of ['_l', '_r']) {
+      const sgn = side === '_l' ? 1 : -1;
+      for (const [base, blend, curl, splay] of FINGER_SPECS) {
+        const b = h.bones?.[base + side];
+        if (!b) continue;
+        // Precompute target relaxed-open finger quaternion (anatomical rest + gentle natural curl & finger spread!)
+        const target = b.quaternion.clone();
+        _eTmp.set(curl, 0, splay * sgn);
+        _qTmp.setFromEuler(_eTmp);
+        target.multiply(_qTmp);
+        rests.push({ bone: b, target, blend });
+      }
+    }
+    h._handRest = rests;
+  };
+  const relaxHands = (h) => {
+    const rests = h._handRest;
+    if (!rests) return;
+    for (let i = 0; i < rests.length; i++) {
+      const r = rests[i];
+      r.bone.quaternion.slerp(r.target, r.blend);
+    }
+  };
 
   // Build shared material cache per wardrobe preset (zero duplicate GPU textures!)
   const variantMats = new Map();
@@ -251,13 +935,14 @@ export async function buildParisRealCivilians(
         h.bones.Head.add(bm);
       }
     }
-    if (p.tint != null && p.mix > 0.001) {
-      h.object.traverse((o) => {
-        if (o.isMesh && o.geometry?.attributes?._mask && o.material) {
-          o.material = getVariantMat(presetIdx, o.material);
-        }
-      });
-    }
+    // Apply tactile wool-weave & sculpted-skin shader to EVERY civilian (including untinted originals!)
+    h.object.traverse((o) => {
+      if (o.isMesh && o.geometry?.attributes?._mask && o.material) {
+        o.material = getVariantMat(presetIdx, o.material);
+      }
+    });
+    attachParisTailoring(h, p);
+    captureHandRest(h);
   };
 
   // --- 1. SEATED SEINE ANGLERS (28 photorealistic MPFB2 fishermen sitting on stools with fishing rods!) ---
@@ -266,7 +951,7 @@ export async function buildParisRealCivilians(
   const stoolGeo = new THREE.BoxGeometry(0.44, 0.44, 0.36);
   const creelGeo = new THREE.BoxGeometry(0.36, 0.32, 0.26);
   const rodGeo = new THREE.CylinderGeometry(0.013, 0.026, 2.95, 5);
-  const anglerPresets = [9, 10, 17, 18, 21, 22, 0, 12]; // berets, French worker blue, flat caps, navy coats
+  const anglerPresets = [0, 1, 6, 8, 14, 15, 18, 19, 22, 23]; // berets, peaked cap, wool coats, French worker blue, flat caps
   const anglers = [];
 
   (anglerSpots || []).forEach(([ax, az, ry], ai) => {
@@ -359,6 +1044,8 @@ export async function buildParisRealCivilians(
       idx,
       h,
       grp: h.object,
+      archetype: preset.id,
+      hasBeret: preset.hg === 'beret' || (preset.hg === 'own' && preset.id === 'prisoner_oldman'),
       walkAct,
       idleAct,
       walkDurClip: walkClip?.duration || 1.1,
@@ -761,11 +1448,12 @@ export async function buildParisRealCivilians(
 
   const pickLod = (camera) => {
     if (!camera) return 'LOD1';
+    if (camera.isPerspectiveCamera) return 'LOD0';
     // Orthographic camera: vertical world span = (top - bottom) / zoom; approximate CSS px/m at ~960px height
     if (camera.isOrthographicCamera && camera.zoom > 0) {
       const worldH = Math.abs((camera.top - camera.bottom) / camera.zoom);
       const pxPerM = worldH > 0 ? 960 / worldH : 35;
-      return pxPerM >= 52 ? 'LOD0' : pxPerM >= 22 ? 'LOD1' : 'LOD2';
+      return pxPerM >= 45 ? 'LOD0' : pxPerM >= 22 ? 'LOD1' : 'LOD2';
     }
     return 'LOD1';
   };
@@ -859,9 +1547,10 @@ export async function buildParisRealCivilians(
         w.lod = wantLod;
       }
 
-      // Skip redundant mixer re-evaluation when paused at the same timestamp
-      if (w.posedAtT === t) continue;
+      // Skip redundant mixer re-evaluation when paused at the same timestamp and LOD
+      if (w.posedAtT === t && w.posedLod === wantLod) continue;
       w.posedAtT = t;
+      w.posedLod = wantLod;
 
       if (w.walkAct && w.idleAct) {
         w.walkAct.setEffectiveWeight(walkAmt);
@@ -873,6 +1562,7 @@ export async function buildParisRealCivilians(
           w.idleAct.time = (t + w.idx * 0.73) % w.idleDurClip;
         }
         w.h.mixer.update(0);
+        if (wantLod === 'LOD0') relaxHands(w.h);
       }
     }
 

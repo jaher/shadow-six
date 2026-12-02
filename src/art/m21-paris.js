@@ -152,20 +152,28 @@ function makeShopSignTexture(bg, fg, border, label, seed = 1) {
   g.strokeRect(12, 12, 1000, 168);
   g.lineWidth = 3;
   g.strokeRect(24, 24, 976, 144);
-  // Shadowed vintage French serif lettering
-  g.font = 'bold 66px Georgia, serif';
+  // Shadowed vintage French serif lettering — auto-fitted cleanly inside the gold double-border (no horizontal clipping!)
+  let fontSize = 64;
+  g.font = `bold ${fontSize}px Georgia, serif`;
+  while (fontSize > 34 && g.measureText(label).width > 890) {
+    fontSize -= 2;
+    g.font = `bold ${fontSize}px Georgia, serif`;
+  }
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(0,0,0,0.38)';
-  g.fillText(label, 515, 102);
+  g.fillStyle = 'rgba(0,0,0,0.40)';
+  g.fillText(label, 514, 100);
   g.fillStyle = fg;
-  g.fillText(label, 512, 98);
+  g.fillText(label, 512, 97);
   // Subtle paint chips & wartime soot speckles
   for (let i = 0; i < 120; i++) {
     g.fillStyle = R() < 0.6 ? 'rgba(24,20,16,0.16)' : 'rgba(235,222,196,0.10)';
     g.fillRect(R() * 1024, R() * 192, 2 + R() * 8, 2 + R() * 5);
   }
   const t = new THREE.CanvasTexture(c);
+  t.flipY = false;
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
@@ -1642,16 +1650,16 @@ export function parisMaterial(rawName) {
         color: 0xffffff, map: makeStripedAwningTexture('#284364', '#e6dac2', 3), roughness: 0.88, metalness: 0.0, name: 'paris:awning_blue_stripe',
       });
       break;
-    // High-res 1940s weathered French enameled/painted shopfront signboards
+    // High-res 1940s weathered French enameled/painted shopfront signboards (period accents, auto-fitted cleanly inside border)
     case 'sign_boulangerie':
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeShopSignTexture('#1b402d', '#ebd294', '#cca85e', 'BOULANGERIE · PATISSERIE', 1),
+        color: 0xffffff, map: makeShopSignTexture('#1b402d', '#ebd294', '#cca85e', 'BOULANGERIE · PÂTISSERIE', 1),
         roughness: 0.52, metalness: 0.08, name: 'paris:sign_boulangerie',
       });
       break;
     case 'sign_cafe':
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeShopSignTexture('#681c1e', '#edd492', '#cfb060', 'CAFE · TABAC · VINS', 2),
+        color: 0xffffff, map: makeShopSignTexture('#681c1e', '#edd492', '#cfb060', 'CAFÉ · TABAC · VINS', 2),
         roughness: 0.52, metalness: 0.08, name: 'paris:sign_cafe',
       });
       break;
@@ -1663,7 +1671,7 @@ export function parisMaterial(rawName) {
       break;
     case 'sign_boucherie':
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeShopSignTexture('#742222', '#eee4cc', '#d0bc8c', 'CHARCUTERIE · ALIMENTATION', 4),
+        color: 0xffffff, map: makeShopSignTexture('#742222', '#eee4cc', '#d0bc8c', 'CHARCUTERIE · TRAITEUR', 4),
         roughness: 0.54, metalness: 0.06, name: 'paris:sign_boucherie',
       });
       break;
@@ -1675,7 +1683,7 @@ export function parisMaterial(rawName) {
       break;
     case 'sign_hotel':
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeShopSignTexture('#222834', '#e6cb84', '#c8a24e', 'HOTEL · RESTAURANT', 6),
+        color: 0xffffff, map: makeShopSignTexture('#222834', '#e6cb84', '#c8a24e', 'HÔTEL · RESTAURANT', 6),
         roughness: 0.52, metalness: 0.10, name: 'paris:sign_hotel',
       });
       break;
@@ -1755,44 +1763,85 @@ export function parisMaterial(rawName) {
       break;
     }
     case 'obelisk_granite': {
-      // High-res Rose Aswan Granite with 3 engraved Egyptian hieroglyphic cartouche columns!
-      const c = document.createElement('canvas'); c.width = 512; c.height = 1024;
+      // High-res Rose Aswan Granite with 3 deeply engraved Egyptian hieroglyphic cartouche columns + matching carved bumpMap!
+      const W = 512, H = 1024;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d');
+      const bc = document.createElement('canvas'); bc.width = W; bc.height = H;
+      const bg = bc.getContext('2d');
       const Ro = makeRng(194495);
-      const gr = g.createLinearGradient(0, 0, 512, 1024);
-      gr.addColorStop(0, '#c89b88'); gr.addColorStop(0.5, '#be8e7b'); gr.addColorStop(1, '#ae7f6c');
-      g.fillStyle = gr; g.fillRect(0, 0, 512, 1024);
-      // Granite mineral speckle (pink feldspar + dark mica + quartz)
-      for (let i = 0; i < 6000; i++) {
-        g.fillStyle = Ro() < 0.45 ? 'rgba(65,45,38,0.22)' : 'rgba(240,208,192,0.20)';
-        g.fillRect(Ro() * 512, Ro() * 1024, 2 + Ro() * 3, 2 + Ro() * 3);
+      const gr = g.createLinearGradient(0, 0, W, H);
+      gr.addColorStop(0, '#ce9e89'); gr.addColorStop(0.5, '#c2907c'); gr.addColorStop(1, '#ae7d6a');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      bg.fillStyle = '#d8d8d8'; bg.fillRect(0, 0, W, H);
+      // Granite mineral speckle (pink feldspar + dark mica + quartz) + subtle weathered stone bands
+      for (let i = 0; i < 7500; i++) {
+        const px = Ro() * W, py = Ro() * H, pw = 2 + Ro() * 3, ph = 2 + Ro() * 3;
+        const dark = Ro() < 0.48;
+        g.fillStyle = dark ? 'rgba(62,40,34,0.26)' : 'rgba(244,214,196,0.22)';
+        g.fillRect(px, py, pw, ph);
+        bg.fillStyle = dark ? 'rgba(170,170,170,0.25)' : 'rgba(235,235,235,0.25)';
+        bg.fillRect(px, py, pw, ph);
       }
-      // 3 crisp vertical engraved hieroglyphic register columns with cartouche ovals
-      g.strokeStyle = 'rgba(54,32,24,0.68)'; g.fillStyle = 'rgba(54,32,24,0.64)';
-      g.lineWidth = 4;
-      for (const cx of [128, 256, 384]) {
-        g.beginPath(); g.moveTo(cx - 46, 24); g.lineTo(cx - 46, 1000); g.moveTo(cx + 46, 24); g.lineTo(cx + 46, 1000); g.stroke();
-        for (let y = 52; y < 970; y += 44) {
-          const kind = Math.floor(Ro() * 5);
-          if (kind === 0) { // royal cartouche oval
-            g.beginPath(); g.ellipse(cx, y + 10, 26, 14, 0, 0, Math.PI * 2); g.stroke();
-            g.fillRect(cx - 12, y + 7, 24, 6);
-          } else if (kind === 1) { // solar disc & scarab/wings
-            g.beginPath(); g.arc(cx, y + 8, 9, 0, Math.PI * 2); g.fill();
-            g.fillRect(cx - 28, y + 20, 56, 5);
-          } else if (kind === 2) { // bird/ibis + ankhs
-            g.fillRect(cx - 22, y + 4, 18, 18); g.fillRect(cx + 6, y + 2, 14, 22);
-            g.fillRect(cx - 26, y + 26, 52, 4);
-          } else if (kind === 3) { // twin horizontal waves (Nile hieroglyph)
-            g.fillRect(cx - 30, y + 6, 60, 5); g.fillRect(cx - 24, y + 16, 48, 5); g.fillRect(cx - 28, y + 26, 56, 4);
-          } else { // vertical reed plumes
-            for (const ox of [-20, -6, 8, 22]) g.fillRect(cx + ox - 3, y + 2, 6, 26);
+      // Subtle sunlit-bevel + deeply recessed dark-brown carved hieroglyphs across 3 authentic vertical register columns
+      const drawGlyphs = (ctx, strokeCol, fillCol, dx = 0, dy = 0, lw = 5) => {
+        const R2 = makeRng(194497);
+        ctx.strokeStyle = strokeCol; ctx.fillStyle = fillCol; ctx.lineWidth = lw;
+        // Outer framing border lines + 4 vertical column dividers
+        for (const lx of [52, 186, 326, 460]) {
+          ctx.beginPath(); ctx.moveTo(lx + dx, 24 + dy); ctx.lineTo(lx + dx, H - 24 + dy); ctx.stroke();
+        }
+        for (const cx of [119, 256, 393]) {
+          for (let y = 44; y < H - 44; y += 42) {
+            const kind = Math.floor(R2() * 6);
+            if (kind === 0) { // royal cartouche oval with inner glyphs
+              ctx.beginPath(); ctx.ellipse(cx + dx, y + 14 + dy, 34, 15, 0, 0, Math.PI * 2); ctx.stroke();
+              ctx.fillRect(cx - 18 + dx, y + 10 + dy, 12, 8);
+              ctx.beginPath(); ctx.arc(cx + 12 + dx, y + 14 + dy, 6, 0, Math.PI * 2); ctx.fill();
+            } else if (kind === 1) { // winged solar disc / scarab
+              ctx.beginPath(); ctx.arc(cx + dx, y + 10 + dy, 10, 0, Math.PI * 2); ctx.fill();
+              ctx.fillRect(cx - 42 + dx, y + 8 + dy, 28, 6);
+              ctx.fillRect(cx + 14 + dx, y + 8 + dy, 28, 6);
+              ctx.fillRect(cx - 32 + dx, y + 22 + dy, 64, 5);
+            } else if (kind === 2) { // ankh + ibis silhouette
+              ctx.beginPath(); ctx.ellipse(cx - 18 + dx, y + 8 + dy, 8, 9, 0, 0, Math.PI * 2); ctx.stroke();
+              ctx.fillRect(cx - 21 + dx, y + 16 + dy, 6, 16);
+              ctx.fillRect(cx - 30 + dx, y + 20 + dy, 24, 5);
+              ctx.fillRect(cx + 10 + dx, y + 6 + dy, 18, 14);
+              ctx.fillRect(cx + 16 + dx, y + 20 + dy, 6, 12);
+            } else if (kind === 3) { // triple Nile water ripples
+              for (const ry of [6, 16, 26]) {
+                ctx.beginPath();
+                ctx.moveTo(cx - 38 + dx, y + ry + dy);
+                for (let s = -28; s <= 38; s += 12) ctx.lineTo(cx + s + dx, y + ry + ((s / 12) % 2 ? -4 : 4) + dy);
+                ctx.stroke();
+              }
+            } else if (kind === 4) { // eye of Horus + reed plumes
+              ctx.beginPath(); ctx.ellipse(cx - 6 + dx, y + 12 + dy, 22, 9, 0, 0, Math.PI * 2); ctx.stroke();
+              ctx.beginPath(); ctx.arc(cx - 6 + dx, y + 12 + dy, 6, 0, Math.PI * 2); ctx.fill();
+              ctx.fillRect(cx + 22 + dx, y + 4 + dy, 8, 26);
+              ctx.fillRect(cx + 34 + dx, y + 4 + dy, 8, 26);
+            } else { // seated pharaoh / temple pylon bars
+              ctx.fillRect(cx - 34 + dx, y + 4 + dy, 14, 24);
+              ctx.fillRect(cx - 10 + dx, y + 4 + dy, 14, 24);
+              ctx.fillRect(cx + 14 + dx, y + 4 + dy, 20, 12);
+              ctx.fillRect(cx + 14 + dx, y + 20 + dy, 20, 8);
+            }
           }
         }
-      }
+      };
+      // Bright lower-right highlight edge + deep dark incised shadow for crisp close-up legibility
+      drawGlyphs(g, 'rgba(248,218,198,0.45)', 'rgba(248,218,198,0.38)', 2, 2, 5);
+      drawGlyphs(g, 'rgba(56,30,22,0.78)', 'rgba(56,30,22,0.72)', 0, 0, 5);
+      drawGlyphs(bg, '#282828', '#282828', 0, 0, 6);
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8;
-      m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex, roughness: 0.68, metalness: 0.04, name: 'paris:obelisk_granite' });
+      const btex = new THREE.CanvasTexture(bc);
+      btex.wrapS = btex.wrapT = THREE.RepeatWrapping; btex.anisotropy = 8;
+      m = new THREE.MeshStandardMaterial({
+        color: 0xffffff, map: tex, bumpMap: btex, bumpScale: 0.055,
+        roughness: 0.68, metalness: 0.04, name: 'paris:obelisk_granite',
+      });
       break;
     }
     case 'fountain_water': {
@@ -1866,6 +1915,10 @@ export function parisMaterial(rawName) {
     default:
       m = tintedDressing('ashlar', 0xd6cdb8, { roughness: 0.86, metalness: 0.0, normalScale: 1.45, macro: 1.5, name: key });
   }
+  // Paper-thin overhanging roof eaves & canvas shop awnings are genuinely visible from both top and underside (street level looking up!)
+  if (key.startsWith('roof_') || key.startsWith('awning_') || key === 'cafe_awning') {
+    m.side = THREE.DoubleSide;
+  }
   MAT_CACHE.set(key, m);
   return m;
 }
@@ -1881,8 +1934,85 @@ function loadParisGLB(file) {
         if (!o.isMesh) return;
         o.castShadow = true;
         o.receiveShadow = true;
+        const origName = Array.isArray(o.material) ? '' : (o.material?.name || '');
         if (Array.isArray(o.material)) o.material = o.material.map((m) => parisMaterial(m?.name));
         else o.material = parisMaterial(o.material?.name);
+        // Project exact face-aligned [0..1]×[0..1] UVs onto the Luxor Obelisk shaft so all 3 carved hieroglyph columns align cleanly on every face!
+        if (origName === 'obelisk_granite' && o.geometry?.attributes?.position) {
+          const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+          geo.computeBoundingBox();
+          const bb = geo.boundingBox;
+          const yMin = bb.min.y, ySpan = Math.max(0.1, bb.max.y - yMin);
+          const pos = geo.attributes.position;
+          const uvs = new Float32Array(pos.count * 2);
+          const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+          const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3();
+          for (let i = 0; i < pos.count; i += 3) {
+            v0.fromBufferAttribute(pos, i); v1.fromBufferAttribute(pos, i + 1); v2.fromBufferAttribute(pos, i + 2);
+            e1.subVectors(v1, v0); e2.subVectors(v2, v0); n.crossVectors(e1, e2).normalize();
+            const lenH = Math.hypot(n.x, n.z);
+            const tx = lenH > 1e-4 ? -n.z / lenH : 1, tz = lenH > 1e-4 ? n.x / lenH : 0;
+            for (let k = 0; k < 3; k++) {
+              const vi = i + k;
+              const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
+              const halfW = Math.max(0.40, Math.hypot(vx, vz) * 0.7071);
+              const u = 0.5 + (vx * tx + vz * tz) / (2.0 * halfW);
+              const v = (vy - yMin) / ySpan;
+              uvs[vi * 2] = u;
+              uvs[vi * 2 + 1] = v;
+            }
+          }
+          geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+          o.geometry = geo;
+        }
+        // Guarantee every 1940s Paris shopfront signboard reads strictly right-side-up & left-to-right from the street (never mirrored or inverted!)
+        if (origName.startsWith('sign_') && o.geometry?.attributes?.position && o.geometry?.attributes?.uv) {
+          const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+          const pos = geo.attributes.position;
+          const uv = geo.attributes.uv;
+          const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+          const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3();
+          const edges = [[0, 1], [1, 2], [2, 0]];
+          for (let i = 0; i < pos.count; i += 3) {
+            v0.fromBufferAttribute(pos, i); v1.fromBufferAttribute(pos, i + 1); v2.fromBufferAttribute(pos, i + 2);
+            e1.subVectors(v1, v0); e2.subVectors(v2, v0); n.crossVectors(e1, e2);
+            const lenH = Math.hypot(n.x, n.z);
+            if (lenH < 1e-6) continue;
+            // Viewer's RIGHT vector when facing outward normal n: cross((0,1,0), n) = (n.z, 0, -n.x)
+            const rx = n.z / lenH, rz = -n.x / lenH;
+            const pts = [v0, v1, v2];
+            const us = [uv.getX(i), uv.getX(i + 1), uv.getX(i + 2)];
+            const vs = [uv.getY(i), uv.getY(i + 1), uv.getY(i + 2)];
+            // Check horizontal u direction along viewer's right
+            let bestDu = 0, flipU = false;
+            for (const [a, b] of edges) {
+              const du = us[b] - us[a];
+              if (Math.abs(du) > bestDu) {
+                bestDu = Math.abs(du);
+                const dr = (pts[b].x - pts[a].x) * rx + (pts[b].z - pts[a].z) * rz;
+                flipU = (dr * du) < 0;
+              }
+            }
+            // With CanvasTexture.flipY = false, canvas top is v=0 and bottom is v=1 -> higher world Y must have LOWER v
+            let bestDv = 0, flipV = false;
+            for (const [a, b] of edges) {
+              const dv = vs[b] - vs[a];
+              if (Math.abs(dv) > bestDv) {
+                bestDv = Math.abs(dv);
+                const dy = pts[b].y - pts[a].y;
+                flipV = (dy * dv) > 0;
+              }
+            }
+            if (flipU) {
+              for (let k = 0; k < 3; k++) uv.setX(i + k, 1.0 - us[k]);
+            }
+            if (flipV) {
+              for (let k = 0; k < 3; k++) uv.setY(i + k, 1.0 - vs[k]);
+            }
+          }
+          uv.needsUpdate = true;
+          o.geometry = geo;
+        }
       });
       resolve(root);
     }, undefined, reject);
@@ -4541,26 +4671,275 @@ async function buildParisLivingCity(world) {
   const awningTerra = new THREE.MeshStandardMaterial({ map: makeStripedAwningTexture('#8a3c2a', '#dfd4bc', 5), roughness: 0.88, name: 'paris:awning_terra' });
   const awningOlive = new THREE.MeshStandardMaterial({ map: makeStripedAwningTexture('#44543c', '#e4dcc4', 6), roughness: 0.88, name: 'paris:awning_olive' });
   const awningMats = [awningRed, awningGreen, awningBlue, awningOchre, awningTerra, awningOlive];
-  const stallClothMat = new THREE.MeshStandardMaterial({ color: 0xe2d8c2, roughness: 0.90, name: 'paris:stall_linen' });
-  const produceRedMat = new THREE.MeshStandardMaterial({ color: 0xa62e26, roughness: 0.78, name: 'paris:stall_apples' });
-  const produceGrnMat = new THREE.MeshStandardMaterial({ color: 0x456e32, roughness: 0.84, name: 'paris:stall_greens' });
-  const produceGldMat = new THREE.MeshStandardMaterial({ color: 0xc99a44, roughness: 0.82, name: 'paris:stall_bread' });
-  const produceLavMat = new THREE.MeshStandardMaterial({ color: 0x7b5c96, roughness: 0.84, name: 'paris:stall_flowers' });
-  const produceBluMat = new THREE.MeshStandardMaterial({ color: 0x2c486b, roughness: 0.82, name: 'paris:stall_cloth_b' });
-  const bottleGrnMat  = new THREE.MeshStandardMaterial({ color: 0x1d3b22, roughness: 0.28, metalness: 0.15, name: 'paris:stall_bottle' });
-  const terraPotMat   = new THREE.MeshStandardMaterial({ color: 0x9c5234, roughness: 0.88, name: 'paris:stall_pot' });
-  const moundGeo      = new THREE.SphereGeometry(0.24, 7, 5);
+
+  // Rich procedural 256px canvas PBR textures for 1944 Parisian market goods & bouquinistes (ZERO flat untextured cubes!)
+  const makeCanvasTex = (w, h, drawFn, repX = 1, repY = 1) => {
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    drawFn(cv.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repX, repY);
+    t.anisotropy = 4;
+    return t;
+  };
+  const makeWovenClothTex = (kind) => makeCanvasTex(256, 256, (ctx, w, h) => {
+    if (kind === 'linen_check') {
+      ctx.fillStyle = '#e5dcc6'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(138,44,38,0.42)';
+      for (let i = 0; i < w; i += 32) { ctx.fillRect(i, 0, 14, h); ctx.fillRect(0, i, w, 14); }
+      ctx.fillStyle = 'rgba(110,30,28,0.28)';
+      for (let x = 0; x < w; x += 32) for (let y = 0; y < h; y += 32) ctx.fillRect(x, y, 14, 14);
+    } else if (kind === 'breton') {
+      ctx.fillStyle = '#e4dac4'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#253c59';
+      for (let y = 0; y < h; y += 28) ctx.fillRect(0, y, w, 12);
+    } else if (kind === 'plaid') {
+      ctx.fillStyle = '#7c2b2a'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(34,62,44,0.65)';
+      for (let i = 0; i < w; i += 48) { ctx.fillRect(i, 0, 18, h); ctx.fillRect(0, i, w, 18); }
+      ctx.fillStyle = 'rgba(218,184,106,0.75)';
+      for (let i = 8; i < w; i += 48) { ctx.fillRect(i, 0, 3, h); ctx.fillRect(0, i, w, 3); }
+    } else if (kind === 'herringbone') {
+      ctx.fillStyle = '#9c9280'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(64,58,48,0.45)'; ctx.lineWidth = 3;
+      for (let x = 0; x < w; x += 24) {
+        for (let y = -24; y < h + 24; y += 12) {
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 12, y + 8); ctx.lineTo(x + 24, y); ctx.stroke();
+        }
+      }
+    } else {
+      ctx.fillStyle = '#c8bd9e'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(72,88,68,0.45)';
+      for (let x = 0; x < w; x += 24) ctx.fillRect(x, 0, 8, h);
+      ctx.fillStyle = 'rgba(235,228,208,0.45)';
+      for (let y = 0; y < h; y += 24) ctx.fillRect(0, y, w, 4);
+    }
+    // Fine woven thread grain overlay
+    ctx.fillStyle = 'rgba(25,20,16,0.08)';
+    for (let i = 0; i < w; i += 4) { ctx.fillRect(i, 0, 1, h); ctx.fillRect(0, i, w, 1); }
+  });
+  const makeOrganicTex = (kind) => makeCanvasTex(256, 256, (ctx, w, h) => {
+    let s = kind.length * 917 + 13;
+    const rnd = () => { s = (s * 16807) % 2147483647; return (s & 0xffff) / 65536; };
+    if (kind === 'wicker') {
+      ctx.fillStyle = '#9c7848'; ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 16) {
+        for (let x = 0; x < w; x += 32) {
+          const ox = ((y / 16) % 2) * 16;
+          ctx.fillStyle = '#b9935e'; ctx.fillRect((x + ox) % w, y + 2, 24, 11);
+          ctx.fillStyle = '#73532d'; ctx.fillRect((x + ox + 24) % w, y + 1, 8, 13);
+        }
+        ctx.fillStyle = 'rgba(42,28,14,0.45)'; ctx.fillRect(0, y + 14, w, 2);
+      }
+      return;
+    }
+    if (kind === 'crust') {
+      ctx.fillStyle = '#c28b42'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 420; i++) {
+        ctx.fillStyle = rnd() > 0.45 ? 'rgba(138,76,22,0.22)' : 'rgba(238,224,196,0.25)';
+        ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, 4 + rnd() * 14, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(244,234,210,0.62)'; ctx.lineWidth = 8;
+      for (let y = 26; y < h; y += 52) {
+        ctx.beginPath(); ctx.moveTo(28, y + 10); ctx.quadraticCurveTo(w * 0.5, y - 14, w - 28, y + 8); ctx.stroke();
+        ctx.strokeStyle = 'rgba(98,52,16,0.55)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(32, y + 14); ctx.quadraticCurveTo(w * 0.5, y - 8, w - 32, y + 12); ctx.stroke();
+        ctx.strokeStyle = 'rgba(244,234,210,0.62)'; ctx.lineWidth = 8;
+      }
+      return;
+    }
+    if (kind === 'cheese') {
+      ctx.fillStyle = '#e6d6a6'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 360; i++) {
+        ctx.fillStyle = rnd() > 0.5 ? 'rgba(250,244,226,0.34)' : 'rgba(182,148,86,0.24)';
+        ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, 3 + rnd() * 14, 0, Math.PI * 2); ctx.fill();
+      }
+      return;
+    }
+    if (kind === 'apple' || kind === 'orange' || kind === 'cabbage') {
+      ctx.fillStyle = kind === 'apple' ? '#9e2820' : kind === 'orange' ? '#d47422' : '#4a7334';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 520; i++) {
+        if (kind === 'apple') ctx.fillStyle = rnd() > 0.72 ? 'rgba(214,174,64,0.28)' : rnd() > 0.4 ? 'rgba(130,22,18,0.28)' : 'rgba(235,198,120,0.18)';
+        else if (kind === 'orange') ctx.fillStyle = rnd() > 0.5 ? 'rgba(236,144,44,0.26)' : 'rgba(166,78,16,0.24)';
+        else ctx.fillStyle = rnd() > 0.5 ? 'rgba(126,168,86,0.30)' : 'rgba(46,78,30,0.32)';
+        ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, 2 + rnd() * 11, 0, Math.PI * 2); ctx.fill();
+      }
+      if (kind === 'cabbage') {
+        ctx.strokeStyle = 'rgba(186,214,142,0.48)'; ctx.lineWidth = 3;
+        for (let i = 0; i < 16; i++) {
+          ctx.beginPath(); ctx.moveTo(rnd() * w, rnd() * h); ctx.quadraticCurveTo(rnd() * w, rnd() * h, rnd() * w, rnd() * h); ctx.stroke();
+        }
+      }
+    }
+  });
+  const makeBookPageTex = () => makeCanvasTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#dfd2b2'; ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 3) {
+      ctx.fillStyle = y % 6 === 0 ? 'rgba(112,92,62,0.42)' : 'rgba(246,238,218,0.38)';
+      ctx.fillRect(0, y, w, 1.5);
+    }
+    ctx.fillStyle = 'rgba(80,64,42,0.25)'; ctx.fillRect(0, 0, w, 5); ctx.fillRect(0, h - 5, w, 5);
+  });
+  const makeOpenBookTex = () => makeCanvasTex(256, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#e8dcc0'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(92,74,52,0.28)'; ctx.fillRect(w * 0.485, 0, w * 0.03, h);
+    ctx.fillStyle = '#4a3d30';
+    for (let y = 22; y < h - 22; y += 9) {
+      ctx.fillRect(20, y, w * 0.36 - (y % 18 === 0 ? 18 : 0), 3);
+      if (y > 92) ctx.fillRect(w * 0.56, y, w * 0.34, 3);
+    }
+    ctx.strokeStyle = '#6c563e'; ctx.lineWidth = 2; ctx.strokeRect(w * 0.57, 22, w * 0.32, 60);
+    ctx.fillStyle = 'rgba(128,104,76,0.38)'; ctx.fillRect(w * 0.61, 30, w * 0.24, 44);
+  });
+  const makeBookCoverTex = (hex) => makeCanvasTex(128, 128, (ctx, w, h) => {
+    const col = new THREE.Color(hex);
+    ctx.fillStyle = `#${col.getHexString()}`; ctx.fillRect(0, 0, w, h);
+    // Subtle leather grain + gilded frame & title plaque
+    ctx.fillStyle = 'rgba(18,14,12,0.16)';
+    for (let i = 0; i < 240; i++) ctx.fillRect((i * 37) % w, (i * 53) % h, 3, 3);
+    ctx.strokeStyle = 'rgba(218,186,108,0.68)'; ctx.lineWidth = 3;
+    ctx.strokeRect(10, 10, w - 20, h - 20);
+    ctx.fillStyle = 'rgba(218,186,108,0.55)'; ctx.fillRect(26, 28, w - 52, 8); ctx.fillRect(36, 44, w - 72, 5);
+  });
+  const makeBookSpineTex = (hex) => makeCanvasTex(128, 128, (ctx, w, h) => {
+    const col = new THREE.Color(hex);
+    ctx.fillStyle = `#${col.getHexString()}`; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(220,188,108,0.75)';
+    for (const x of [16, 36, 90, 108]) ctx.fillRect(x, 0, 5, h);
+    ctx.fillStyle = 'rgba(24,18,14,0.30)';
+    for (const x of [21, 41, 95]) ctx.fillRect(x, 0, 3, h);
+  });
+  const makeVintagePrintTex = (variant) => makeCanvasTex(192, 240, (ctx, w, h) => {
+    ctx.fillStyle = '#e5d8b8'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#5a4734'; ctx.lineWidth = 4; ctx.strokeRect(10, 10, w - 20, h - 20);
+    ctx.strokeStyle = 'rgba(110,88,62,0.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(18, 18, w - 36, h - 36);
+    ctx.fillStyle = variant % 2 === 0 ? '#6e5238' : '#3e5262';
+    ctx.fillRect(28, 32, w - 56, 128);
+    ctx.fillStyle = '#dfd0b0';
+    if (variant % 3 === 0) {
+      // Sepia Notre-Dame / cathedral twin towers etching
+      ctx.fillRect(36, 42, w - 72, 108);
+      ctx.fillStyle = '#4e3c2c';
+      ctx.fillRect(58, 62, 24, 82); ctx.fillRect(108, 62, 24, 82); ctx.fillRect(82, 92, 26, 52);
+      ctx.beginPath(); ctx.arc(95, 114, 9, 0, Math.PI * 2); ctx.fillStyle = '#dfd0b0'; ctx.fill();
+    } else if (variant % 3 === 1) {
+      // Vintage Paris Seine map plate
+      ctx.fillRect(36, 42, w - 72, 108);
+      ctx.strokeStyle = '#4d677a'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(36, 118); ctx.bezierCurveTo(75, 72, 120, 122, w - 36, 86); ctx.stroke();
+      ctx.strokeStyle = 'rgba(92,70,48,0.5)'; ctx.lineWidth = 1.5;
+      for (let k = 46; k < w - 40; k += 14) { ctx.beginPath(); ctx.moveTo(k, 44); ctx.lineTo(k, 148); ctx.stroke(); }
+    } else {
+      // Sepia Eiffel / botanical plate
+      ctx.fillRect(36, 42, w - 72, 108);
+      ctx.strokeStyle = '#523e2a'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(96, 52); ctx.lineTo(66, 144); ctx.moveTo(96, 52); ctx.lineTo(126, 144); ctx.stroke();
+      ctx.fillStyle = '#523e2a'; ctx.fillRect(72, 108, 48, 6); ctx.fillRect(80, 86, 32, 5);
+    }
+    ctx.fillStyle = '#4a3828';
+    ctx.fillRect(46, 174, w - 92, 6); ctx.fillRect(62, 188, w - 124, 4);
+  });
+
+  const stallClothMat  = new THREE.MeshStandardMaterial({ map: makeWovenClothTex('linen_check'), roughness: 0.90, name: 'paris:stall_linen_check' });
+  const clothBretonMat = new THREE.MeshStandardMaterial({ map: makeWovenClothTex('breton'), roughness: 0.88, name: 'paris:stall_cloth_breton' });
+  const clothPlaidMat  = new THREE.MeshStandardMaterial({ map: makeWovenClothTex('plaid'), roughness: 0.88, name: 'paris:stall_cloth_plaid' });
+  const clothTweedMat  = new THREE.MeshStandardMaterial({ map: makeWovenClothTex('herringbone'), roughness: 0.90, name: 'paris:stall_cloth_tweed' });
+  const clothSageMat   = new THREE.MeshStandardMaterial({ map: makeWovenClothTex('sage'), roughness: 0.88, name: 'paris:stall_cloth_sage' });
+  const wickerBskMat   = new THREE.MeshStandardMaterial({ map: makeOrganicTex('wicker'), roughness: 0.90, name: 'paris:stall_wicker' });
+  const appleMat       = new THREE.MeshStandardMaterial({ map: makeOrganicTex('apple'), roughness: 0.44, name: 'paris:stall_apples' });
+  const orangeMat      = new THREE.MeshStandardMaterial({ map: makeOrganicTex('orange'), roughness: 0.62, name: 'paris:stall_oranges' });
+  const cabbageMat     = new THREE.MeshStandardMaterial({ map: makeOrganicTex('cabbage'), roughness: 0.82, name: 'paris:stall_cabbages' });
+  const breadCrustMat  = new THREE.MeshStandardMaterial({ map: makeOrganicTex('crust'), roughness: 0.82, name: 'paris:stall_bread' });
+  const cheeseRindMat  = new THREE.MeshStandardMaterial({ map: makeOrganicTex('cheese'), roughness: 0.72, name: 'paris:stall_cheese' });
+  const cheeseCutMat   = new THREE.MeshStandardMaterial({ color: 0xf2e4b8, roughness: 0.56, name: 'paris:stall_cheese_cut' });
+  const foliageDarkMat = new THREE.MeshStandardMaterial({ color: 0x2d4e24, roughness: 0.86, name: 'paris:stall_foliage' });
+  const bloomRoseMat   = new THREE.MeshStandardMaterial({ color: 0xb22e30, roughness: 0.76, name: 'paris:stall_roses' });
+  const bloomMimosaMat = new THREE.MeshStandardMaterial({ color: 0xdca832, roughness: 0.80, name: 'paris:stall_mimosa' });
+  const bloomLavMat    = new THREE.MeshStandardMaterial({ color: 0x765896, roughness: 0.82, name: 'paris:stall_lavender' });
+  const bloomLilyMat   = new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 0.78, name: 'paris:stall_lilies' });
+  const bottleGrnMat   = new THREE.MeshStandardMaterial({ color: 0x1a3520, roughness: 0.24, metalness: 0.14, name: 'paris:stall_bottle' });
+  const bottleFoilMat  = new THREE.MeshStandardMaterial({ color: 0x8e2220, roughness: 0.42, metalness: 0.25, name: 'paris:stall_foil' });
+  const bottleLblMat   = new THREE.MeshStandardMaterial({ color: 0xe6dac0, roughness: 0.82, name: 'paris:stall_label' });
+  const terraPotMat    = new THREE.MeshStandardMaterial({ color: 0xa45434, roughness: 0.86, name: 'paris:stall_pot' });
+  const zincPailMat    = new THREE.MeshStandardMaterial({ color: 0x6f767c, roughness: 0.48, metalness: 0.65, name: 'paris:stall_zinc_pail' });
+  const bookPageMat    = new THREE.MeshStandardMaterial({ map: makeBookPageTex(), roughness: 0.88, name: 'paris:book_pages' });
+  const openBookMat    = new THREE.MeshStandardMaterial({ map: makeOpenBookTex(), roughness: 0.86, name: 'paris:book_open' });
+  const bookCoverHexes = [0x7e2520, 0x223c5b, 0x284b34, 0x8a5e22, 0x5d2838, 0x3b4858];
+  const bookMatSets = bookCoverHexes.map((hex, i) => {
+    const cov = new THREE.MeshStandardMaterial({ map: makeBookCoverTex(hex), roughness: 0.76, name: `paris:book_cov_${i}` });
+    const spn = new THREE.MeshStandardMaterial({ map: makeBookSpineTex(hex), roughness: 0.74, name: `paris:book_spn_${i}` });
+    return [bookPageMat, spn, cov, cov, bookPageMat, bookPageMat];
+  });
+  const printMats = [0, 1, 2].map((v) => new THREE.MeshStandardMaterial({ map: makeVintagePrintTex(v), roughness: 0.84, name: `paris:vintage_print_${v}` }));
+
+  // Shared detailed goods geometries
+  const fruitGeo    = new THREE.SphereGeometry(0.068, 7, 6);
+  const cabbageGeo  = new THREE.IcosahedronGeometry(0.092, 1);
+  const bloomGeo    = new THREE.DodecahedronGeometry(0.055, 0);
+  const leafBushGeo = new THREE.DodecahedronGeometry(0.145, 1);
+  const baguetteGeo = new THREE.CapsuleGeometry(0.044, 0.44, 4, 7);
+  const bouleGeo    = new THREE.SphereGeometry(0.14, 9, 7);
+  const cheeseGeo   = new THREE.CylinderGeometry(0.22, 0.22, 0.11, 14, 1, false, 0, Math.PI * 1.65);
+  const cheeseWdgGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.105, 5, 1, false, 0, Math.PI * 0.32);
+  const bottleBodyGeo = new THREE.CylinderGeometry(0.042, 0.045, 0.20, 8);
+  const bottleShldGeo = new THREE.CylinderGeometry(0.017, 0.042, 0.06, 8);
+  const bottleNeckGeo = new THREE.CylinderGeometry(0.016, 0.017, 0.08, 7);
+  const bottleCapGeo  = new THREE.CylinderGeometry(0.017, 0.017, 0.032, 7);
+  const bottleLblGeo  = new THREE.CylinderGeometry(0.047, 0.048, 0.075, 8, 1, true);
+  const clothBoltGeo  = new THREE.CylinderGeometry(0.105, 0.105, 0.74, 12);
+  const clothCoreGeo  = new THREE.CylinderGeometry(0.032, 0.032, 0.80, 8);
+
+  const addBookStack = (parent, x, baseY, z, count, seed, yawBase = 0) => {
+    let curY = baseY;
+    for (let k = 0; k < count; k++) {
+      const bw = 0.22 + ((seed + k * 3) % 3) * 0.032;
+      const bd = 0.17 + ((seed + k * 5) % 3) * 0.028;
+      const bh = 0.036 + ((seed + k) % 2) * 0.014;
+      const bm = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bookMatSets[(seed + k * 2) % bookMatSets.length]);
+      bm.position.set(x + (((seed + k) % 3) - 1) * 0.012, curY + bh * 0.5, z + (((seed + k * 2) % 3) - 1) * 0.012);
+      bm.rotation.y = yawBase + (((seed + k * 7) % 5) - 2) * 0.11;
+      bm.castShadow = true;
+      parent.add(bm);
+      curY += bh + 0.010;
+    }
+  };
+  const addOpenFolio = (parent, x, baseY, z, yaw = 0) => {
+    const fg = new THREE.Group();
+    fg.position.set(x, baseY + 0.024, z); fg.rotation.y = yaw;
+    const baseCov = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.016, 0.24), bookMatSets[0][2]);
+    fg.add(baseCov);
+    const lPage = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.012, 0.22), openBookMat);
+    lPage.position.set(-0.086, 0.032, 0); lPage.rotation.z = 0.10; fg.add(lPage);
+    const rPage = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.012, 0.22), openBookMat);
+    rPage.position.set(0.086, 0.032, 0); rPage.rotation.z = -0.10; fg.add(rPage);
+    parent.add(fg);
+  };
+  const addFramedPrint = (parent, x, y, z, tiltX, rotZ, variant) => {
+    const pg = new THREE.Group();
+    pg.position.set(x, y, z); pg.rotation.x = tiltX; pg.rotation.z = rotZ;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.022), woodOakMat);
+    pg.add(frame);
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.34), printMats[variant % printMats.length]);
+    art.position.z = 0.026; pg.add(art);
+    parent.add(pg);
+  };
+
   marketStalls.forEach(([mx, mz, ry, ci], sIdx) => {
     const sg = new THREE.Group();
     sg.position.set(mx, 0.16, mz);
     sg.rotation.y = -ry + ((sIdx % 3) - 1) * 0.03;
     const wVar = 2.45 + (sIdx % 3) * 0.18;
     const hVar = 2.26 + ((sIdx + 1) % 3) * 0.09;
-    const tbl = new THREE.Mesh(new THREE.BoxGeometry(wVar, 0.80, 1.12), sIdx % 2 === 0 ? woodOakMat : sandbagMat);
-    tbl.position.set(0, 0.41, 0); tbl.castShadow = true; sg.add(tbl);
+    const tbl = new THREE.Mesh(new THREE.BoxGeometry(wVar, 0.80, 1.12), woodOakMat);
+    tbl.position.set(0, 0.41, 0); tbl.castShadow = true; tbl.receiveShadow = true; sg.add(tbl);
     if (sIdx % 2 === 1) {
-      const cloth = new THREE.Mesh(new THREE.BoxGeometry(wVar + 0.06, 0.06, 1.18), stallClothMat);
-      cloth.position.set(0, 0.83, 0); sg.add(cloth);
+      const cloth = new THREE.Mesh(new THREE.BoxGeometry(wVar + 0.06, 0.04, 1.18), stallClothMat);
+      cloth.position.set(0, 0.842, 0); cloth.receiveShadow = true; sg.add(cloth);
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(wVar + 0.06, 0.22, 0.025), stallClothMat);
+      apron.position.set(0, 0.70, 0.592); sg.add(apron);
     }
     for (const ox of [-wVar * 0.46, wVar * 0.46]) {
       for (const oz of [-0.48, 0.48]) {
@@ -4570,57 +4949,119 @@ async function buildParisLivingCity(world) {
     }
     const roof = new THREE.Mesh(new THREE.BoxGeometry(wVar + 0.28, 0.08, 1.56), awningMats[ci % awningMats.length]);
     roof.position.set(0, hVar + 0.02, 0); roof.rotation.x = 0.18 + (sIdx % 3) * 0.03; roof.castShadow = true; sg.add(roof);
-    // 6 distinct Parisian goods displays so adjacent stalls NEVER look identical!
+    const topY = sIdx % 2 === 1 ? 0.872 : 0.822;
+
+    // 6 distinct richly shaped & textured Parisian goods displays (ZERO plain colored cubes!)
     const kind = sIdx % 6;
     if (kind === 0) {
-      // Fruit & vegetable baskets (crimson apples, leafy greens, golden pears)
-      for (const [cx, gMat] of [[-0.74, produceRedMat], [0.0, produceGrnMat], [0.74, produceGldMat]]) {
-        const cr = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.24, 0.52), woodOakMat);
-        cr.position.set(cx, 0.94, 0.04); sg.add(cr);
-        const md = new THREE.Mesh(moundGeo, gMat);
-        md.position.set(cx, 1.08, 0.04); md.scale.set(1.15, 0.62, 1.0); sg.add(md);
+      // Greengrocer: slatted oak produce crates heaped with individual apples, oranges & crinkled cabbages!
+      const crateSpecs = [[-0.76, appleMat, fruitGeo, 8], [0.0, cabbageMat, cabbageGeo, 5], [0.76, orangeMat, fruitGeo, 8]];
+      for (const [cx, gMat, gGeo, cnt] of crateSpecs) {
+        const cg = new THREE.Group();
+        cg.position.set(cx, topY, 0.04);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.03, 0.50), woodOakMat);
+        base.position.y = 0.015; cg.add(base);
+        for (const sz of [-0.24, 0.24]) {
+          for (const sy of [0.07, 0.16]) {
+            const slat = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.055, 0.024), woodOakMat);
+            slat.position.set(0, sy, sz); cg.add(slat);
+          }
+        }
+        for (const sx of [-0.28, 0.28]) {
+          const endB = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.20, 0.50), woodOakMat);
+          endB.position.set(sx, 0.10, 0); cg.add(endB);
+        }
+        for (let fi = 0; fi < cnt; fi++) {
+          const a = fi * 2.399;
+          const r = fi === 0 ? 0 : 0.11 + (fi % 3) * 0.045;
+          const it = new THREE.Mesh(gGeo, gMat);
+          it.position.set(Math.cos(a) * r, 0.155 + (fi < 2 ? 0.065 : 0.01), Math.sin(a) * r * 0.85);
+          it.rotation.set(fi * 0.7, fi * 1.1, fi * 0.5);
+          it.castShadow = true; cg.add(it);
+        }
+        sg.add(cg);
       }
     } else if (kind === 1) {
-      // Florist stall: terracotta pots with crimson, gold & lavender bouquets!
-      for (const [cx, fMat] of [[-0.78, produceRedMat], [-0.26, produceGldMat], [0.26, produceLavMat], [0.78, produceRedMat]]) {
-        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.10, 0.24, 7), terraPotMat);
-        pot.position.set(cx, 0.95, 0.06); sg.add(pot);
-        const fl = new THREE.Mesh(moundGeo, fMat);
-        fl.position.set(cx, 1.14, 0.06); fl.scale.set(0.88, 0.78, 0.88); sg.add(fl);
+      // Florist stall: rimmed terracotta pots & zinc pails overflowing with leafy multi-blossom bouquets!
+      const flowerSpecs = [
+        [-0.80, terraPotMat, bloomRoseMat], [-0.26, zincPailMat, bloomMimosaMat],
+        [ 0.26, terraPotMat, bloomLavMat],  [ 0.80, zincPailMat, bloomLilyMat],
+      ];
+      for (let fi = 0; fi < flowerSpecs.length; fi++) {
+        const [cx, pMat, fMat] = flowerSpecs[fi];
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.095, 0.24, 9), pMat);
+        pot.position.set(cx, topY + 0.12, 0.05); pot.castShadow = true; sg.add(pot);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.142, 0.036, 9), pMat);
+        rim.position.set(cx, topY + 0.23, 0.05); sg.add(rim);
+        const bush = new THREE.Mesh(leafBushGeo, foliageDarkMat);
+        bush.position.set(cx, topY + 0.30, 0.05); bush.scale.set(1.15, 0.85, 1.15); sg.add(bush);
+        for (let b = 0; b < 7; b++) {
+          const a = b * 1.05 + fi;
+          const r = b === 0 ? 0.02 : 0.085 + (b % 2) * 0.04;
+          const bl = new THREE.Mesh(bloomGeo, fMat);
+          bl.position.set(cx + Math.cos(a) * r, topY + 0.37 + (b % 3) * 0.035, 0.05 + Math.sin(a) * r);
+          bl.scale.setScalar(0.85 + (b % 3) * 0.18); sg.add(bl);
+        }
       }
     } else if (kind === 2) {
-      // Boulangerie: golden baguettes & round miche loaves on pale linen!
-      for (const cx of [-0.62, 0.0, 0.62]) {
-        const loaf = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.58, 6), produceGldMat);
-        loaf.rotation.x = Math.PI * 0.5; loaf.rotation.z = 0.25;
-        loaf.position.set(cx, 0.90, 0.04); sg.add(loaf);
+      // Boulangerie: scored flour-dusted baguettes in woven wicker basket + crusty pain de campagne boules!
+      const bsk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.30, 10), wickerBskMat);
+      bsk.position.set(0.66, topY + 0.15, -0.06); bsk.castShadow = true; sg.add(bsk);
+      for (const [bx, bz, rx, rz] of [[0.58, -0.04, 0.24, 0.16], [0.66, -0.10, -0.22, -0.12], [0.74, -0.02, 0.18, -0.22]]) {
+        const bgLoaf = new THREE.Mesh(baguetteGeo, breadCrustMat);
+        bgLoaf.position.set(bx, topY + 0.36, bz); bgLoaf.rotation.set(rx, 0.3, rz); bgLoaf.castShadow = true; sg.add(bgLoaf);
       }
-      const miche = new THREE.Mesh(moundGeo, produceGldMat);
-      miche.position.set(-0.32, 0.92, -0.18); miche.scale.set(1.1, 0.55, 1.1); sg.add(miche);
-      const bsk = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.28, 0.48), sandbagMat);
-      bsk.position.set(0.45, 0.96, -0.10); sg.add(bsk);
+      for (const [lx, lz, ly] of [[-0.68, 0.12, 0.048], [-0.52, 0.08, 0.048], [-0.60, 0.10, 0.115]]) {
+        const loaf = new THREE.Mesh(baguetteGeo, breadCrustMat);
+        loaf.rotation.set(Math.PI * 0.5, 0.0, 0.22);
+        loaf.position.set(lx, topY + ly, lz); loaf.castShadow = true; sg.add(loaf);
+      }
+      for (const [mx2, mz2, sc] of [[0.02, 0.08, 1.05], [-0.14, -0.18, 0.90]]) {
+        const miche = new THREE.Mesh(bouleGeo, breadCrustMat);
+        miche.position.set(mx2, topY + 0.07, mz2); miche.scale.set(sc, sc * 0.56, sc); miche.castShadow = true; sg.add(miche);
+      }
     } else if (kind === 3) {
-      // Fabric & drapery merchant: colorful rolled French cloth bolts!
-      for (const [cx, bMat] of [[-0.68, produceBluMat], [-0.22, stallClothMat], [0.24, produceRedMat], [0.70, produceGldMat]]) {
-        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.76, 8), bMat);
-        bolt.rotation.x = Math.PI * 0.5; bolt.position.set(cx, 0.94, 0.02); sg.add(bolt);
+      // Fabric & drapery merchant: woven-pattern cloth bolts on wooden cores + folded overhanging fabric drapes!
+      const boltSpecs = [[-0.72, clothBretonMat], [-0.24, clothTweedMat], [0.24, clothPlaidMat], [0.72, clothSageMat]];
+      for (let bi = 0; bi < boltSpecs.length; bi++) {
+        const [cx, bMat] = boltSpecs[bi];
+        const bolt = new THREE.Mesh(clothBoltGeo, bMat);
+        bolt.rotation.x = Math.PI * 0.5; bolt.rotation.z = (bi % 2 === 0 ? 0.05 : -0.06);
+        bolt.position.set(cx, topY + 0.105, 0.02); bolt.castShadow = true; sg.add(bolt);
+        const core = new THREE.Mesh(clothCoreGeo, woodOakMat);
+        core.rotation.copy(bolt.rotation); core.position.copy(bolt.position); sg.add(core);
+        const drape = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.022, 0.34), bMat);
+        drape.position.set(cx, topY + 0.012, 0.42); sg.add(drape);
       }
     } else if (kind === 4) {
-      // Fromagerie & wine merchant: golden cheese wheels + dark-green wine bottles!
-      for (const cx of [-0.65, -0.12]) {
-        const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 10), produceGldMat);
-        ch.position.set(cx, 0.91, 0.05); sg.add(ch);
+      // Fromagerie & wine merchant: aged bloomy-rind cheese wheels with cut wedges on wood boards + Bordeaux wine bottles!
+      for (const [cx, rot] of [[-0.74, 0.4], [-0.16, 1.8]]) {
+        const board = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.026, 0.48), woodOakMat);
+        board.position.set(cx, topY + 0.013, 0.06); sg.add(board);
+        const wheel = new THREE.Mesh(cheeseGeo, cheeseRindMat);
+        wheel.position.set(cx, topY + 0.08, 0.06); wheel.rotation.y = rot; wheel.castShadow = true; sg.add(wheel);
+        const wedge = new THREE.Mesh(cheeseWdgGeo, cheeseCutMat);
+        wedge.position.set(cx + 0.07, topY + 0.078, 0.14); wedge.rotation.y = rot + Math.PI * 1.66; sg.add(wedge);
       }
-      for (const cx of [0.36, 0.54, 0.72, 0.90]) {
-        const bt = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 0.34, 6), bottleGrnMat);
-        bt.position.set(cx, 1.00, 0.04); sg.add(bt);
+      for (let bi = 0; bi < 5; bi++) {
+        const bx = 0.34 + (bi % 3) * 0.22 + (bi >= 3 ? 0.11 : 0);
+        const bz = bi < 3 ? 0.12 : -0.14;
+        const bg2 = new THREE.Group(); bg2.position.set(bx, topY, bz);
+        const body = new THREE.Mesh(bottleBodyGeo, bottleGrnMat); body.position.y = 0.10; body.castShadow = true; bg2.add(body);
+        const shld = new THREE.Mesh(bottleShldGeo, bottleGrnMat); shld.position.y = 0.23; bg2.add(shld);
+        const neck = new THREE.Mesh(bottleNeckGeo, bottleGrnMat); neck.position.y = 0.30; bg2.add(neck);
+        const cap  = new THREE.Mesh(bottleCapGeo, bottleFoilMat); cap.position.y  = 0.345; bg2.add(cap);
+        const lbl  = new THREE.Mesh(bottleLblGeo, bottleLblMat);  lbl.position.y  = 0.12; bg2.add(lbl);
+        sg.add(bg2);
       }
     } else {
-      // Antique book & print seller: colorful stacked folios & angled print boards!
-      for (const [cx, bMat] of [[-0.70, produceRedMat], [-0.24, produceBluMat], [0.24, stallClothMat], [0.72, produceGldMat]]) {
-        const st = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16 + (cx > 0 ? 0.08 : 0), 0.44), bMat);
-        st.position.set(cx, 0.92, 0.05); st.rotation.y = cx * 0.3; sg.add(st);
-      }
+      // Antique book & print seller: multi-volume staggered leather book stacks, open illustrated folio & framed Paris engravings!
+      addBookStack(sg, -0.78, topY,  0.08, 4, sIdx + 1,  0.12);
+      addBookStack(sg, -0.34, topY, -0.06, 3, sIdx + 3, -0.18);
+      addOpenFolio(sg,  0.12, topY,  0.14, 0.08);
+      addBookStack(sg,  0.64, topY,  0.06, 4, sIdx + 5, -0.10);
+      addFramedPrint(sg, -0.46, topY + 0.19, -0.34, -0.26,  0.05, sIdx);
+      addFramedPrint(sg,  0.42, topY + 0.19, -0.34, -0.26, -0.06, sIdx + 1);
     }
     g.add(sg);
   });
@@ -4664,14 +5105,32 @@ async function buildParisLivingCity(world) {
       seg.castShadow = true; armGrp.add(seg);
     }
     cg.add(armGrp);
-    // Steel Czech hedgehog anti-tank obstacle flanking each side
+    // Grounded weathered-steel Czech hedgehog anti-tank obstacle flanking each side (bolted steel gusset + foot pads + sandbags — never a floating black X!)
+    const hedgeSteelMat = new THREE.MeshStandardMaterial({ color: 0x625d56, roughness: 0.54, metalness: 0.62, name: 'paris:hedgehog_steel' });
+    const hedgeGussetGeo = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+    const hedgeFootGeo   = new THREE.BoxGeometry(0.24, 0.05, 0.24);
     for (const sz of [-2.4, 2.4]) {
-      for (const rot of [[0.6, 0, 0.5], [-0.6, 0.5, 0], [0, -0.6, -0.5]]) {
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.45, 0.12), darkIronMat);
-        beam.position.set(1.1, 0.55, sz);
+      const hg = new THREE.Group();
+      hg.position.set(1.1, 0.0, sz);
+      for (const rot of [[0.62, 0, 0.52], [-0.62, 0.52, 0], [0, -0.62, -0.52]]) {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.48, 0.11), hedgeSteelMat);
+        beam.position.set(0, 0.54, 0);
         beam.rotation.set(...rot);
-        cg.add(beam);
+        beam.castShadow = true; beam.receiveShadow = true;
+        hg.add(beam);
       }
+      const gus = new THREE.Mesh(hedgeGussetGeo, hedgeSteelMat);
+      gus.position.set(0, 0.54, 0); gus.castShadow = true; hg.add(gus);
+      for (const [fx, fz] of [[-0.36, -0.34], [0.38, -0.30], [0.02, 0.40]]) {
+        const foot = new THREE.Mesh(hedgeFootGeo, hedgeSteelMat);
+        foot.position.set(fx, 0.025, fz); foot.castShadow = true; foot.receiveShadow = true; hg.add(foot);
+      }
+      // Flanking stacked sandbags anchoring the anti-tank obstacle to the pavement
+      for (const [bx, by, bz, br] of [[-0.45, 0.10, 0.12, 0.25], [-0.42, 0.24, 0.08, -0.15]]) {
+        const sb = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.16, 0.30), sandbagMat);
+        sb.position.set(bx, by, bz); sb.rotation.y = br; sb.castShadow = true; sb.receiveShadow = true; hg.add(sb);
+      }
+      cg.add(hg);
     }
     g.add(cg);
   }
@@ -4755,15 +5214,24 @@ async function buildParisLivingCity(world) {
     g.add(hg);
     hqPropColliders.push([hx, hz, 0.95]);
   }
-  // Flanking steel Czech hedgehogs just outside the Kommandantur south gate piers (cleanly clear of x=261 gate opening!)
-  for (const hx of [256.0, 265.6]) {
-    for (const rot of [[0.6, 0, 0.5], [-0.6, 0.5, 0], [0, -0.6, -0.5]]) {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.35, 0.11), darkIronMat);
-      beam.position.set(hx, 0.68, 90.4);
-      beam.rotation.set(...rot);
-      g.add(beam);
+  // Flanking grounded weathered-steel Czech hedgehogs just outside the Kommandantur south gate piers (cleanly clear of x=261 gate opening!)
+  {
+    const hqSteelMat = new THREE.MeshStandardMaterial({ color: 0x625d56, roughness: 0.54, metalness: 0.62, name: 'paris:hq_hedgehog_steel' });
+    for (const hx of [256.0, 265.6]) {
+      const hg = new THREE.Group();
+      hg.position.set(hx, 0.16, 90.4);
+      for (const rot of [[0.62, 0, 0.52], [-0.62, 0.52, 0], [0, -0.62, -0.52]]) {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.38, 0.11), hqSteelMat);
+        beam.position.set(0, 0.50, 0);
+        beam.rotation.set(...rot);
+        beam.castShadow = true; beam.receiveShadow = true;
+        hg.add(beam);
+      }
+      const gus = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), hqSteelMat);
+      gus.position.set(0, 0.50, 0); gus.castShadow = true; hg.add(gus);
+      g.add(hg);
+      hqPropColliders.push([hx, 90.4, 0.70]);
     }
-    hqPropColliders.push([hx, 90.4, 0.70]);
   }
   // Olive-canvas Wehrmacht field dispatch canopy + map table + radio crates inside NE Kommandantur courtyard (clear of Spy door & e9!)
   {
@@ -5018,6 +5486,33 @@ async function buildParisLivingCity(world) {
   ];
   if (vehicleLibraryReady()) {
     world.staticDryHulls = world.staticDryHulls || [];
+    // Shared crisp front-fascia detail materials for Opel Blitz trucks (readable grille, glass headlights, chrome bezels, WH plate even in street shadow!)
+    const blitzGrilleTex = makeCanvasTex(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#24272a'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#9aa0a6'; ctx.lineWidth = 5; ctx.strokeRect(4, 4, w - 8, h - 8);
+      for (let y = 14; y < h - 14; y += 9) {
+        ctx.fillStyle = '#7e848c'; ctx.fillRect(10, y, w - 20, 4);
+        ctx.fillStyle = '#141618'; ctx.fillRect(10, y + 4, w - 20, 4);
+      }
+      // Iconic Opel Blitz chrome diagonal badge across grille center
+      ctx.strokeStyle = '#d4d8dc'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(w * 0.24, h * 0.52); ctx.lineTo(w * 0.56, h * 0.44); ctx.lineTo(w * 0.44, h * 0.56); ctx.lineTo(w * 0.76, h * 0.48); ctx.stroke();
+    });
+    const blitzPlateTex = makeCanvasTex(128, 36, (ctx, w, h) => {
+      ctx.fillStyle = '#ddd8cc'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#1c1e20'; ctx.lineWidth = 3; ctx.strokeRect(2, 2, w - 4, h - 4);
+      ctx.fillStyle = '#1a1c1e'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('WH 41892', w * 0.5, h * 0.53);
+    });
+    const blitzGrilleMat = new THREE.MeshStandardMaterial({ map: blitzGrilleTex, roughness: 0.42, metalness: 0.55, name: 'paris:blitz_grille' });
+    const blitzChromeMat = new THREE.MeshStandardMaterial({ color: 0xbec4ca, roughness: 0.26, metalness: 0.78, name: 'paris:blitz_chrome' });
+    const blitzLensMat   = new THREE.MeshStandardMaterial({ color: 0xeae6d8, emissive: 0x3a3628, emissiveIntensity: 0.45, roughness: 0.14, metalness: 0.18, name: 'paris:blitz_lens' });
+    const blitzBumperMat = new THREE.MeshStandardMaterial({ color: 0x767c82, roughness: 0.52, metalness: 0.45, name: 'paris:blitz_bumper' });
+    const blitzTipMat    = new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.65, metalness: 0.05, name: 'paris:blitz_tip' });
+    const blitzPlateMat  = new THREE.MeshStandardMaterial({ map: blitzPlateTex, roughness: 0.55, name: 'paris:blitz_plate' });
+    const blitzClonedMats = new Map();
+    const blitzReadyPromises = [];
+
     for (let i = 0; i < vehiclePlacements.length; i++) {
       const [asset, vx, vz, rotY, paint, deckY] = vehiclePlacements[i];
       if (!resolveVehicle(asset)) continue;
@@ -5029,11 +5524,93 @@ async function buildParisLivingCity(world) {
       holder.position.set(vx, deckY != null ? deckY : (asset === 'rowboat' ? -0.04 : 0.04), vz);
       holder.rotation.y = Math.PI / 2 - rotY;
       holder.add(vis.object3d);
+
+      // Keep shaded Opel Blitz trucks readable (run AFTER vis.ready resolves so GLB meshes are mounted!)
+      if (asset === 'opel_blitz_cargo' || asset === 'opel_blitz_tanker') {
+        const pBlitz = (vis.ready || Promise.resolve()).then(() => {
+          vis.object3d.traverse((ch) => {
+            if (!ch.isMesh || !ch.material || Array.isArray(ch.material)) return;
+            const m = ch.material;
+            const mn = m.name || '';
+            if (/canvas|tarp|tire|tyre|rubber|glass|window/i.test(mn)) return;
+            if (!blitzClonedMats.has(m.uuid)) {
+              const cm = m.clone();
+              if (/veh:black/i.test(mn)) {
+                cm.color.setHex(0x4a5056);
+                cm.roughness = 0.56;
+              } else {
+                // Dark Panzer-grey is baked in baseColorTexture; lift color + subtle map-tinted ambient fill so shaded hood/fenders stay crisp & readable!
+                cm.color.setRGB(1.85, 1.92, 2.00);
+                if (cm.map) {
+                  cm.emissiveMap = cm.map;
+                  cm.emissive = new THREE.Color(0x687078);
+                  cm.emissiveIntensity = 0.48;
+                }
+                cm.roughness = 0.54;
+              }
+              cm.envMapIntensity = 1.75;
+              blitzClonedMats.set(m.uuid, cm);
+            }
+            ch.material = blitzClonedMats.get(m.uuid);
+          });
+          // Measure bounds strictly in holder local space (independent of world position/rotation!)
+          const bb = new THREE.Box3();
+          const tmpV = new THREE.Vector3();
+          holder.updateMatrixWorld(true);
+          const invH = holder.matrixWorld.clone().invert();
+          vis.object3d.traverse((ch) => {
+            if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
+            if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox();
+            const gbb = ch.geometry.boundingBox;
+            const relM = invH.clone().multiply(ch.matrixWorld);
+            for (const x of [gbb.min.x, gbb.max.x]) {
+              for (const y of [gbb.min.y, gbb.max.y]) {
+                for (const z of [gbb.min.z, gbb.max.z]) {
+                  tmpV.set(x, y, z).applyMatrix4(relM);
+                  bb.expandByPoint(tmpV);
+                }
+              }
+            }
+          });
+          if (!bb.isEmpty()) {
+            const fz = bb.max.z;
+            const midX = 0.5 * (bb.min.x + bb.max.x);
+            const halfW = 0.5 * (bb.max.x - bb.min.x);
+            const fg = new THREE.Group();
+            fg.name = 'paris:blitz_fascia';
+            // Slatted chrome-framed radiator grille + Opel lightning emblem mounted cleanly on nose face
+            const grille = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.78, 0.05), blitzGrilleMat);
+            grille.position.set(midX, 1.24, fz - 0.02); fg.add(grille);
+            // Twin round chrome-bezeled headlamps on front fenders
+            for (const sgn of [-1, 1]) {
+              const hx = midX + sgn * Math.min(0.76, halfW * 0.68);
+              const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.11, 0.18, 12), blitzChromeMat);
+              shell.rotation.x = Math.PI * 0.5; shell.position.set(hx, 1.06, fz - 0.04); fg.add(shell);
+              const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.03, 12), blitzLensMat);
+              lens.rotation.x = Math.PI * 0.5; lens.position.set(hx, 1.06, fz + 0.055); fg.add(lens);
+            }
+            // Steel front bumper with white Wehrmacht blackout-convoy end tips + WH license plate cleanly proud of nose
+            const bmpW = Math.min(2.04, halfW * 1.82);
+            const bmp = new THREE.Mesh(new THREE.BoxGeometry(bmpW, 0.16, 0.10), blitzBumperMat);
+            bmp.position.set(midX, 0.60, fz + 0.05); fg.add(bmp);
+            for (const sgn of [-1, 1]) {
+              const tip = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.165, 0.11), blitzTipMat);
+              tip.position.set(midX + sgn * (bmpW * 0.5 - 0.10), 0.60, fz + 0.055); fg.add(tip);
+            }
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.03), blitzPlateMat);
+            plate.position.set(midX, 0.61, fz + 0.115); fg.add(plate);
+            holder.add(fg);
+          }
+        });
+        blitzReadyPromises.push(pBlitz);
+      }
+
       g.add(holder);
       if (asset === 'rowboat' && HULL_PLANS.rowboat) {
         world.staticDryHulls.push({ object3d: vis.object3d, plan: HULL_PLANS.rowboat });
       }
     }
+    if (blitzReadyPromises.length) await Promise.all(blitzReadyPromises);
   }
 
   // --- 11. BLENDER HERO CITY PROPS: 8 Moored Seine Barges, 8 Newspaper Kiosks, 8 Concorde Statues + Charlemagne, 6 Horse Carts & 7 Wallace Fountains! ---
@@ -5107,13 +5684,7 @@ async function buildParisLivingCity(world) {
     g.add(m);
   });
 
-  // Diverse Colorful 3D Antique Books, Yellowed Engravings, Vintage Paris Maps & Leather Folios inside ALL 4 Quai Voltaire Bouquiniste Green Boxes (kills identical book-box clones in shot 18!)
-  const bouqPalettes = [
-    [0x8f2822, 0xd8cba8, 0x254062, 0xb58632],
-    [0x2b5038, 0xe4d9bc, 0x7a3428, 0x3a5272],
-    [0x9e6a26, 0x6c2838, 0xdccfa8, 0x2e4a52],
-    [0x3c4b68, 0x9c3b28, 0xe0d6b8, 0x627042],
-  ];
+  // Diverse Textured 3D Antique Leather Book Stacks, Open Folios & Framed Sepia Paris Engravings across ALL Bouquiniste Stands!
   const bouqSpecs = [
     [260.0, 120.5, 16 * Math.PI / 180, false],
     [267.5, 122.4, 16 * Math.PI / 180, false],
@@ -5148,7 +5719,20 @@ async function buildParisLivingCity(world) {
     // Round 18 Bouquiniste stand furnishing 17 top-right quay (Quai des Tuileries east of Pont Royal!)
     [291.0, 105.8,  14 * Math.PI / 180, true],
   ];
-  const bouqBoxMat = new THREE.MeshStandardMaterial({ color: 0x1a3e28, roughness: 0.72, metalness: 0.12, name: 'paris:bouq_box_green' });
+  const bouqBoxTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#1b3f29'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(10,24,15,0.55)'; ctx.lineWidth = 4;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.strokeStyle = 'rgba(72,116,84,0.28)'; ctx.lineWidth = 2;
+    ctx.strokeRect(14, 14, w - 28, h - 28);
+    // Subtle vertical panel seam & aged paint brush wear
+    ctx.fillStyle = 'rgba(8,20,12,0.28)'; ctx.fillRect(w * 0.5 - 2, 12, 4, h - 24);
+    for (let i = 0; i < 180; i++) {
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(92,74,48,0.12)' : 'rgba(14,32,20,0.14)';
+      ctx.fillRect((i * 47) % w, (i * 71) % h, 6, 3);
+    }
+  });
+  const bouqBoxMat = new THREE.MeshStandardMaterial({ map: bouqBoxTex, roughness: 0.68, metalness: 0.16, name: 'paris:bouq_box_green' });
   bouqSpecs.forEach(([bx, bz, rot, buildBox], bi) => {
     const bg = new THREE.Group();
     bg.position.set(bx, 0.0, bz);
@@ -5157,27 +5741,23 @@ async function buildParisLivingCity(world) {
       for (const ox of [-0.95, 0.95]) {
         const body = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.96, 0.62), bouqBoxMat);
         body.position.set(ox, 0.48, 0); body.castShadow = true; body.receiveShadow = true; bg.add(body);
-        const lid = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.56, 0.06), bouqBoxMat);
-        lid.position.set(ox, 1.18, -0.28); lid.rotation.x = -0.22; lid.castShadow = true; bg.add(lid);
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.032, 0.65), darkIronMat);
+        trim.position.set(ox, 0.986, 0); bg.add(trim);
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.56, 0.05), bouqBoxMat);
+        lid.position.set(ox, 1.24, -0.30); lid.rotation.x = -0.22; lid.castShadow = true; bg.add(lid);
       }
     }
-    const pal = bouqPalettes[bi % bouqPalettes.length];
-    const bMats = pal.map((hex, k) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.80, name: `paris:bouq_item_${bi}_${k}` }));
-    // Two open green box compartments per stand: vary book stacks, tilted print folios, vintage maps & posters!
+    // Two open green box compartments per stand: multi-book leather stacks, open folios & framed sepia Paris prints!
     for (let slot = 0; slot < 8; slot++) {
       const ox = -1.55 + slot * 0.44;
-      const mat = bMats[(slot + bi) % bMats.length];
-      if ((slot + bi) % 3 === 0) {
-        // Propped vintage Parisian engraving / antique map board leaning against the open green lid!
-        const print = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.03), mat);
-        print.position.set(ox, 1.18, -0.14); print.rotation.x = -0.28; print.rotation.z = ((slot % 3) - 1) * 0.08;
-        bg.add(print);
+      const mod = (slot + bi) % 4;
+      if (mod === 0) {
+        addFramedPrint(bg, ox, 1.22, -0.14, -0.26, ((slot % 3) - 1) * 0.07, slot + bi);
+      } else if (mod === 2 && slot % 2 === 0) {
+        addOpenFolio(bg, ox, 1.01, 0.05, ((slot % 3) - 1) * 0.12);
       } else {
-        // Distinct leather-bound book stack at varied height & angle inside the open tray
-        const h = 0.10 + ((slot * 3 + bi) % 4) * 0.045;
-        const bk = new THREE.Mesh(new THREE.BoxGeometry(0.30, h, 0.28), mat);
-        bk.position.set(ox, 0.96 + h * 0.5, 0.04); bk.rotation.y = ((slot % 3) - 1) * 0.16;
-        bg.add(bk);
+        const cnt = 2 + ((slot * 3 + bi) % 3);
+        addBookStack(bg, ox, 1.01, 0.04, cnt, slot * 5 + bi, ((slot % 3) - 1) * 0.14);
       }
     }
     g.add(bg);
