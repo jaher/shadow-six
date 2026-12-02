@@ -24,6 +24,7 @@ import { createVegetation } from './terrain/vegetation.js';
 import { PARIS_ILOT_POLYS } from './m21-paris-ilots.js';
 import { setStaticSolids, warmAvoidMasks } from '../world/body-clearance.js';
 import { HULL_PLANS } from './water/hulls.js';
+import { buildParisRealCivilians } from './m21-civilians.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 const PARIS_BASE = 'assets/models/buildings/paris/';
@@ -2363,47 +2364,48 @@ function buildParisGroundDressing(world) {
       // Clip organic 1940 turf mottling, bare-earth scuffs, desire paths & grain cleanly inside each park zone ellipse
       ctx.save();
       ctx.beginPath(); ctx.ellipse(0, 0, rpx * 0.94, rpz * 0.94, 0, 0, Math.PI * 2); ctx.clip();
-      for (let k = 0; k < 95; k++) {
+      for (let k = 0; k < 140; k++) {
         const a = Rm() * Math.PI * 2, d = Math.sqrt(Rm()) * 0.92;
         const ox = Math.cos(a) * rpx * d, oy = Math.sin(a) * rpz * d;
-        const brx = (0.06 + Rm() * 0.20) * Math.min(rpx, rpz);
-        const bry = brx * (0.55 + Rm() * 0.75);
+        const brx = (0.07 + Rm() * 0.24) * Math.min(rpx, rpz);
+        const bry = brx * (0.50 + Rm() * 0.80);
         const rotB = Rm() * Math.PI;
         ctx.save(); ctx.translate(ox, oy); ctx.rotate(rotB); ctx.scale(1, bry / brx);
         const mg = ctx.createRadialGradient(0, 0, 2, 0, 0, brx);
         const pk = Rm();
-        if (pk < 0.30)      mg.addColorStop(0, `rgba(26,46,18,${(0.36 + Rm() * 0.28).toFixed(2)})`);   // deep canopy shade / damp moss
-        else if (pk < 0.60) mg.addColorStop(0, `rgba(94,122,50,${(0.32 + Rm() * 0.26).toFixed(2)})`);  // sunlit meadow olive
-        else if (pk < 0.80) mg.addColorStop(0, `rgba(138,128,66,${(0.32 + Rm() * 0.24).toFixed(2)})`); // dry late-August straw
-        else                mg.addColorStop(0, `rgba(116,96,64,${(0.38 + Rm() * 0.28).toFixed(2)})`);  // worn wartime bare-earth patch
+        if (pk < 0.28)      mg.addColorStop(0, `rgba(22,38,14,${(0.46 + Rm() * 0.28).toFixed(2)})`);   // deep canopy shade / damp moss
+        else if (pk < 0.56) mg.addColorStop(0, `rgba(104,126,52,${(0.44 + Rm() * 0.28).toFixed(2)})`); // sunlit warm olive-meadow turf
+        else if (pk < 0.78) mg.addColorStop(0, `rgba(148,134,70,${(0.42 + Rm() * 0.26).toFixed(2)})`); // dry late-August straw & clover
+        else                mg.addColorStop(0, `rgba(124,104,68,${(0.48 + Rm() * 0.28).toFixed(2)})`); // worn wartime bare-earth patch
         mg.addColorStop(1, 'rgba(54,76,36,0)');
         ctx.fillStyle = mg;
         ctx.beginPath(); ctx.arc(0, 0, brx, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
-      // Subtle organic meandering foot-worn dirt trails breaking up large uncurbed lawns (especially 02!)
-      for (let t = 0; t < 4; t++) {
-        let tx = (Rm() - 0.5) * rpx * 1.1, ty = (Rm() - 0.5) * rpz * 1.1;
+      // Organic meandering foot-worn dirt trails & tree-root scuffs breaking up large uncurbed lawns (especially 02!)
+      for (let t = 0; t < 6; t++) {
+        let tx = (Rm() - 0.5) * rpx * 1.15, ty = (Rm() - 0.5) * rpz * 1.15;
         let ta = Rm() * Math.PI * 2;
-        for (let s = 0; s < 8; s++) {
+        for (let s = 0; s < 10; s++) {
           ta += (Rm() - 0.5) * 0.65;
-          tx += Math.cos(ta) * (10 + Rm() * 14);
-          ty += Math.sin(ta) * (10 + Rm() * 14);
-          const tr = 8 + Rm() * 14;
+          tx += Math.cos(ta) * (10 + Rm() * 15);
+          ty += Math.sin(ta) * (10 + Rm() * 15);
+          const tr = 9 + Rm() * 16;
           const tg = ctx.createRadialGradient(tx, ty, 1, tx, ty, tr);
-          tg.addColorStop(0, `rgba(118,98,66,${(0.24 + Rm() * 0.18).toFixed(2)})`);
-          tg.addColorStop(1, 'rgba(118,98,66,0)');
+          tg.addColorStop(0, `rgba(128,108,74,${(0.36 + Rm() * 0.22).toFixed(2)})`);
+          tg.addColorStop(1, 'rgba(128,108,74,0)');
           ctx.fillStyle = tg;
           ctx.beginPath(); ctx.arc(tx, ty, tr, 0, Math.PI * 2); ctx.fill();
         }
       }
-      // Rich dense organic grass-tuft, clover & soil grain (eliminates flat smooth green fill at 1:1 in 02 & 04!)
-      for (let s = 0; s < 4200; s++) {
+      // Multi-scale organic grass-tuft, clover & soil grain (sized to survive 0.52-zoom mipmaps cleanly!)
+      for (let s = 0; s < 5600; s++) {
         const a = Rm() * Math.PI * 2, d = Math.sqrt(Rm()) * 0.94;
         const ox = Math.cos(a) * rpx * d, oy = Math.sin(a) * rpz * d;
         const pk = Rm();
-        ctx.fillStyle = pk < 0.36 ? 'rgba(16,34,10,0.44)' : pk < 0.68 ? 'rgba(112,142,60,0.40)' : pk < 0.86 ? 'rgba(156,142,76,0.38)' : 'rgba(102,84,54,0.40)';
-        ctx.fillRect(ox, oy, 1.4 + Rm() * 2.4, 1.4 + Rm() * 2.4);
+        const sz = s < 1200 ? (2.8 + Rm() * 3.6) : (1.6 + Rm() * 2.4);
+        ctx.fillStyle = pk < 0.34 ? 'rgba(14,30,8,0.52)' : pk < 0.64 ? 'rgba(122,146,62,0.48)' : pk < 0.84 ? 'rgba(164,148,80,0.46)' : 'rgba(112,92,58,0.48)';
+        ctx.fillRect(ox, oy, sz, sz * (0.7 + Rm() * 0.6));
       }
       ctx.restore();
       ctx.restore();
@@ -2437,16 +2439,16 @@ function buildParisGroundDressing(world) {
     const gMn = cMn.getContext('2d');
     const Rmn = makeRng(19440855);
     gMn.fillStyle = 'rgb(128,128,255)'; gMn.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 6500; i++) {
-      const nx = Math.round(96 + Rmn() * 64), ny = Math.round(96 + Rmn() * 64);
-      gMn.fillStyle = `rgb(${nx},${ny},235)`;
-      gMn.fillRect(Rmn() * 256, Rmn() * 256, 1.5 + Rmn() * 2.0, 1.5 + Rmn() * 2.0);
+    for (let i = 0; i < 8500; i++) {
+      const nx = Math.round(74 + Rmn() * 108), ny = Math.round(74 + Rmn() * 108);
+      gMn.fillStyle = `rgb(${nx},${ny},224)`;
+      gMn.fillRect(Rmn() * 256, Rmn() * 256, 1.8 + Rmn() * 2.8, 1.8 + Rmn() * 2.8);
     }
     const macroNrm = new THREE.CanvasTexture(cMn);
     macroNrm.wrapS = macroNrm.wrapT = THREE.RepeatWrapping;
     macroNrm.repeat.set(96, 56);
     const macroMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, map: macroTex, normalMap: macroNrm, normalScale: new THREE.Vector2(0.55, 0.55),
+      color: 0xffffff, map: macroTex, normalMap: macroNrm, normalScale: new THREE.Vector2(1.05, 1.05),
       transparent: true, opacity: 0.97, roughness: 0.95, metalness: 0.0,
       // Share exact engine pavement-material polygonOffsetFactor (-2.0) so macro ground (y=0.014) ALWAYS sits
       // cleanly above base pavement (0.007) and cleanly BELOW kerbed roads (0.035) with ZERO Z-fighting at any pitch!
@@ -4517,6 +4519,7 @@ async function buildParisLivingCity(world) {
     [159.0, 131.0, 1.52, 4], [159.5, 135.0, 1.52, 0], [204, 134, -1.52, 2], [204.5, 138.5, -1.52, 5],
     [296, 102, 0.18, 0], [298.8, 104.2, 0.18, 3],
     [390.5, 134.8, 0.24, 4],
+    [386.6, 133.8, 0.22, 1], [388.8, 148.6, 0.24, 5], // Parvis Notre-Dame north-west & south-west flower/book stalls (clear of Kremer & Sniper LOS!)
     [401.5, 151.0, -0.31, 3], // Parvis Notre-Dame right-side flower & book stall (cleanly clear of Notre-Dame south buttresses!)
     [270.0, 133.5, 0.25, 5], [270.0, 171.5, 1.45, 1],
     // Round 14 stalls furnishing Eiffel approach, Conciergerie Square (12), Concorde NW, Quai Malaquais, Passy & Grenelle quays (16)!
@@ -4850,8 +4853,12 @@ async function buildParisLivingCity(world) {
 
   // --- 10. REAL 3D WWII MILITARY & 1940 PARIS CIVILIAN VEHICLES (Official Shadow Six Vehicle Library!) ---
   const vehiclePlacements = [
-    // Champs-Élysées & Place de l'Étoile (German garrison convoy & parked staff cars!)
+    // Champs-Élysées & Place de l'Étoile (German garrison convoy, parked staff cars & circulating star traffic!)
     ['sdkfz251_c',        72.0,  37.5,  0.23, 'grey'],
+    ['citroen11',         36.5,  32.4,  1.83, 'grey'],
+    ['horch901',          47.1,  49.7,  0.21, 'grey_top'],
+    ['citroen11',         63.9,  34.1, -1.71, 'grey'],
+    ['r75_sidecar',       51.9,  22.1, -3.00, 'grey'],
     ['opel_blitz_cargo', 112.0,  47.5,  0.23, 'grey'],
     ['horch901',         124.0,  50.5,  0.23, 'grey_top'],
     ['citroen11',        166.5,  66.2, -2.91, 'grey'],
@@ -5349,13 +5356,10 @@ async function buildParisLivingCity(world) {
     imBP.instanceMatrix.needsUpdate = imBC.instanceMatrix.needsUpdate = true;
     g.add(imBP, imBC);
 
-    // 9 Seated/standing 1940s Parisian Seine Anglers ("Pêcheurs à la ligne") with angled bamboo fishing rods out over the water (block: 0!)
-    const anglerSkin = new THREE.MeshStandardMaterial({ color: 0xe6be9e, roughness: 0.72, name: 'paris:angler_skin' });
-    const anglerCoats = [0x6e849c, 0xa8926a, 0x5c7258, 0x986454, 0xc4b692].map((hex, i) =>
-      new THREE.MeshStandardMaterial({ color: hex, roughness: 0.84, name: `paris:angler_coat_${i}` }));
-    const anglerHatMat = new THREE.MeshStandardMaterial({ color: 0xd4c290, roughness: 0.86, name: 'paris:angler_straw' });
-    const rodMat = new THREE.MeshStandardMaterial({ color: 0x8e7444, roughness: 0.78, name: 'paris:bamboo_rod' });
-    const anglerSpots = [
+    // Seated 1940s Parisian Seine Anglers ("Pêcheurs à la ligne") — mounted via photorealistic MPFB2 characters below
+    g.userData._anglerWickerMat = new THREE.MeshStandardMaterial({ color: 0xbda778, roughness: 0.86, name: 'paris:angler_wicker' });
+    g.userData._anglerRodMat = new THREE.MeshStandardMaterial({ color: 0x8e7444, roughness: 0.78, name: 'paris:bamboo_rod' });
+    g.userData._anglerSpots = [
       // Quai de Montebello facing north over Petit Bras (m21-notre-dame bottom!)
       [368.5, 152.5,  2.75], [381.0, 160.2,  2.80], [409.0, 171.8,  2.86], [428.5, 178.2,  2.86],
       // Quai de Passy facing SE over SW Seine (shot 16 top-left!)
@@ -5369,33 +5373,6 @@ async function buildParisLivingCity(world) {
       // Round 18 angler furnishing 17 top-right quay (Quai des Tuileries east of Pont Royal!)
       [289.2, 106.4, -0.22],
     ];
-    anglerSpots.forEach(([ax, az, ry], ai) => {
-      const ag = new THREE.Group();
-      ag.position.set(ax, 0.14, az);
-      ag.rotation.y = ry;
-      const cMat = anglerCoats[ai % anglerCoats.length];
-      // Folding wooden fishing stool & wicker creel basket beside angler
-      const stool = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.36), woodOakMat);
-      stool.position.set(0, 0.22, -0.06); stool.castShadow = true; ag.add(stool);
-      const creel = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.32, 0.26), anglerHatMat);
-      creel.position.set(0.44, 0.16, -0.04); creel.castShadow = true; ag.add(creel);
-      // Seated angler torso, legs, head & straw boater/beret
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.64, 8), cMat);
-      torso.position.set(0, 0.74, -0.02); torso.castShadow = true; ag.add(torso);
-      const legs = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.48), darkIronMat);
-      legs.position.set(0, 0.48, 0.20); ag.add(legs);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 8, 6), anglerSkin);
-      head.position.set(0, 1.18, 0.02); head.castShadow = true; ag.add(head);
-      const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.21, 0.06, 10), anglerHatMat);
-      hat.position.set(0, 1.28, 0.02); ag.add(hat);
-      // Slender 2.9 m bamboo fishing rod angled cleanly out over the Seine waterline!
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.028, 2.9, 5), rodMat);
-      rod.position.set(0.14, 1.28, 1.28);
-      rod.rotation.x = 1.24;
-      rod.castShadow = true;
-      ag.add(rod);
-      g.add(ag);
-    });
   }
 
   // --- 12. 1940s OCCUPIED PARIS CIVILIAN PEDESTRIANS & STROLLING PAIRS (150+ vibrant figures, 1.80-2.00m heroic isometric scale, bright shot-18 1940s coat palette, block: 0!) ---
@@ -5441,9 +5418,15 @@ async function buildParisLivingCity(world) {
     [312.0, 131.5, -0.3], [322.0, 133.5, 2.2], [333.0, 136.0, 0.6],
     [364.5, 134.0, 0.5], [365.5, 134.5, -2.3], [369.0, 129.5, 1.4], [368.5, 134.0, -0.8], [374.5, 138.0, 2.6],
     [370.0, 108.2, 0.7], [374.5, 106.4, -2.1], [354.8, 151.8, -0.8],
-    // Notre-Dame Parvis right side (shot 13!) & Square Jean-XXIII promenade (shot 14!)
+    // Notre-Dame Parvis west facade promenade (shot 13!) & Square Jean-XXIII promenade (shot 14!)
+    [386.5, 136.5, 0.4], [389.5, 136.8, -1.8], [391.5, 139.0, 1.2], [392.8, 144.8, -0.6],
+    [390.8, 146.2, 2.2], [387.8, 146.0, 0.5], [394.5, 148.8, -1.4], [396.5, 146.5, 0.9],
     [393.5, 145.5, 0.6], [398.5, 148.0, -2.2], [399.5, 150.5, 1.1],
     [408.5, 152.5, 0.4], [409.5, 153.0, 3.2], [420.5, 156.5, -0.3], [429.0, 157.5, 1.6], [435.5, 149.0, 2.4],
+    // Place de l'Étoile circular star promenade & radial avenue mouths (shot 01!)
+    [69.5, 39.5, 1.4], [66.5, 47.5, 2.2], [59.5, 53.8, 2.8], [50.0, 56.0, 3.1],
+    [40.2, 53.5, -2.5], [33.2, 46.5, -1.8], [30.2, 36.2, -1.2], [33.8, 25.8, -0.5],
+    [41.2, 19.2, 0.3], [51.0, 16.5, 0.9], [60.8, 19.8, 1.6], [67.8, 27.8, 2.1],
     // Eiffel Tower Esplanade, Trocadéro Terrace (03), Champ de Mars (04, HUD), Invalides Central Esplanade (06), Concorde Surroundings & Champs-Élysées (02 — doubled!)
     [71.5, 180.5, 0.8], [82.0, 169.0, -2.4], [83.0, 169.8, 0.5], [88.0, 160.0, 1.4], [69.0, 185.0, -0.6],
     [41.2, 152.5, -0.8], [41.0, 156.5, 2.1], [48.0, 154.0, -1.5], [37.0, 157.0, 0.6],
@@ -5482,116 +5465,7 @@ async function buildParisLivingCity(world) {
     [396.58, 116.33, 1.833, 2.86], [395.60, 120.00, 4.974, 2.86], [391.09, 117.13, 1.833, 2.86],
     [396.00, 156.78, 1.850, 2.86], [394.96, 160.43, 4.992, 2.86], [390.49, 157.49, 1.850, 2.86],
   ];
-  // Bright sunlit 1940s Parisian coat palette (extending shot 18's readable crimson/sage/camel/cream/blue wardrobe to EVERY shot — ZERO dark anonymous blobs!)
-  const coatColors = [
-    0xb23b32, // Parisian crimson / brick-red coat (reads vividly in shadows!)
-    0xc8a874, // sunlit camel trench coat
-    0x6c8e58, // bright sage-moss wool coat (shot 18 benchmark!)
-    0xd8cbb0, // warm cream/ivory belted raincoat
-    0x547ca8, // French sky-navy wool coat
-    0xbc8244, // warm autumn ochre tweed coat
-    0xa45868, // dusty rose-burgundy Parisian dress coat
-    0x948c7e, // light heather-grey tailored wool coat
-  ];
-  const trouserColors = [0x4a4a52, 0x5c5246, 0x445264, 0x625a4e];
-  const hatColors     = [0x6e4a32, 0x9e3630, 0x3a4d66, 0xb89c6c, 0x564e44];
-  const skinMat  = new THREE.MeshStandardMaterial({ color: 0xe6c4a4, roughness: 0.78, name: 'paris:civ_skin' });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf4ece0, roughness: 0.82, name: 'paris:civ_shirt' });
-  const shoeMat  = new THREE.MeshStandardMaterial({ color: 0x26201c, roughness: 0.78, name: 'paris:civ_shoe' });
-  const bagMat   = new THREE.MeshStandardMaterial({ color: 0x6a3e24, roughness: 0.70, name: 'paris:civ_bag' });
-  const hairMat  = new THREE.MeshStandardMaterial({ color: 0x3b2a1c, roughness: 0.86, name: 'paris:civ_hair' });
-  const coatMats = coatColors.map((hex, i) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.82, name: `paris:civ_coat_${i}` }));
-  const legMats  = trouserColors.map((hex, i) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86, name: `paris:civ_leg_${i}` }));
-  const hatMats  = hatColors.map((hex, i) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.82, name: `paris:civ_hat_${i}` }));
-  const thighGeo    = new THREE.CylinderGeometry(0.072, 0.060, 0.42, 7);
-  const calfGeo     = new THREE.CylinderGeometry(0.058, 0.044, 0.40, 7);
-  const shoeGeo     = new THREE.BoxGeometry(0.105, 0.068, 0.21);
-  const coatUpGeo   = new THREE.CylinderGeometry(0.195, 0.155, 0.42, 9);
-  const coatLoGeo   = new THREE.CylinderGeometry(0.155, 0.27, 0.44, 9);
-  const beltGeo     = new THREE.CylinderGeometry(0.165, 0.165, 0.058, 9);
-  const shoulderGeo = new THREE.BoxGeometry(0.45, 0.13, 0.20);
-  const collarGeo   = new THREE.CylinderGeometry(0.118, 0.148, 0.10, 8);
-  const uArmGeo     = new THREE.CylinderGeometry(0.056, 0.046, 0.30, 6);
-  const fArmGeo     = new THREE.CylinderGeometry(0.046, 0.038, 0.28, 6);
-  const handGeo     = new THREE.SphereGeometry(0.045, 6, 5);
-  const headGeo     = new THREE.SphereGeometry(0.122, 9, 7);
-  const brimGeo     = new THREE.CylinderGeometry(0.19, 0.195, 0.028, 9);
-  const crownGeo    = new THREE.CylinderGeometry(0.11, 0.128, 0.09, 9);
-  const bagGeo      = new THREE.BoxGeometry(0.10, 0.26, 0.30);
-  civSpots.forEach((spot, idx) => {
-    const [px, pz, ry, deckY] = spot;
-    const cg = new THREE.Group();
-    const isWoman = idx % 2 === 1;
-    const hScale = (isWoman ? 1.04 : 1.12) + ((idx * 7) % 5 - 2) * 0.028; // heroic 1.80m - 2.02m readable street-detail presence!
-    cg.position.set(px, deckY != null ? deckY : 0.14, pz);
-    cg.rotation.y = ry;
-    cg.scale.set(hScale, hScale, hScale);
-    const cMat = coatMats[idx % coatMats.length];
-    const lMat = isWoman ? skinMat : legMats[idx % legMats.length];
-    const hMat = hatMats[idx % hatMats.length];
-    const stride = ((idx % 3) - 1) * 0.095;
-    // Two clearly separated articulated legs (thigh + calf + shoes) with natural walking stride!
-    for (const sgn of [-1, 1]) {
-      const th = new THREE.Mesh(thighGeo, isWoman ? cMat : lMat);
-      th.position.set(sgn * 0.092, 0.62, sgn * stride * 0.5);
-      th.rotation.x = -sgn * stride * 1.4; th.castShadow = true; cg.add(th);
-      const cf = new THREE.Mesh(calfGeo, lMat);
-      cf.position.set(sgn * 0.092, 0.26, sgn * stride);
-      cf.rotation.x = sgn * stride * 0.6; cf.castShadow = true; cg.add(cf);
-      const sh = new THREE.Mesh(shoeGeo, shoeMat);
-      sh.position.set(sgn * 0.092, 0.035, sgn * stride + 0.04); cg.add(sh);
-    }
-    // Tailored pinched-waist 1940s overcoat / flared A-line dress skirt + dark belt + pale collar/scarf!
-    const lo = new THREE.Mesh(coatLoGeo, cMat);
-    lo.position.y = isWoman ? 0.80 : 0.86;
-    lo.scale.set(isWoman ? 1.12 : 0.96, 1.0, isWoman ? 0.82 : 0.72);
-    lo.castShadow = true; cg.add(lo);
-    const up = new THREE.Mesh(coatUpGeo, cMat);
-    up.position.y = 1.21;
-    up.scale.set(isWoman ? 0.90 : 1.04, 1.0, 0.72);
-    up.castShadow = true; cg.add(up);
-    const belt = new THREE.Mesh(beltGeo, bagMat);
-    belt.position.y = 1.01; belt.scale.set(isWoman ? 0.94 : 1.02, 1.0, 0.75); cg.add(belt);
-    const shYoke = new THREE.Mesh(shoulderGeo, cMat);
-    shYoke.position.y = 1.38; shYoke.scale.set(isWoman ? 0.88 : 1.04, 1.0, 1.0); shYoke.castShadow = true; cg.add(shYoke);
-    const collar = new THREE.Mesh(collarGeo, shirtMat);
-    collar.position.set(0, 1.44, 0.02); cg.add(collar);
-    // Two bent articulated arms with hands + leather briefcase/handbag prop!
-    for (const sgn of [-1, 1]) {
-      const armX = sgn * (isWoman ? 0.20 : 0.235);
-      const ua = new THREE.Mesh(uArmGeo, cMat);
-      ua.position.set(armX, 1.24, -sgn * stride * 0.5);
-      ua.rotation.z = sgn * 0.14; ua.rotation.x = sgn * stride * 1.4; ua.castShadow = true; cg.add(ua);
-      const fa = new THREE.Mesh(fArmGeo, cMat);
-      fa.position.set(armX + sgn * 0.03, 0.99, -sgn * stride * 0.7 + 0.05);
-      fa.rotation.x = -0.35 + sgn * stride * 0.8; fa.castShadow = true; cg.add(fa);
-      const hd = new THREE.Mesh(handGeo, skinMat);
-      hd.position.set(armX + sgn * 0.035, 0.84, -sgn * stride * 0.7 + 0.11); cg.add(hd);
-      if (sgn === 1 && idx % 3 !== 2) {
-        const bag = new THREE.Mesh(bagGeo, bagMat);
-        bag.position.set(armX + 0.07, 0.70, -stride * 0.6 + 0.10);
-        bag.scale.setScalar(isWoman ? 0.78 : 1.08); bag.castShadow = true; cg.add(bag);
-      }
-    }
-    // Realistic head, hair & tilted 1940s fedora / beret / cloche hat
-    const head = new THREE.Mesh(headGeo, skinMat);
-    head.position.y = 1.56; head.castShadow = true; cg.add(head);
-    const hair = new THREE.Mesh(headGeo, hairMat);
-    hair.position.set(0, 1.57, -0.035); hair.scale.set(1.04, 0.95, 1.04); cg.add(hair);
-    const hatG = new THREE.Group();
-    hatG.position.y = 1.65;
-    hatG.rotation.z = ((idx % 3) - 1) * 0.12;
-    hatG.rotation.x = -0.06;
-    if (idx % 3 === 1) {
-      // Classic French beret
-      const br = new THREE.Mesh(brimGeo, hMat); br.scale.set(0.86, 1.8, 0.86); hatG.add(br);
-    } else {
-      hatG.add(new THREE.Mesh(brimGeo, hMat));
-      const cr = new THREE.Mesh(crownGeo, hMat); cr.position.y = 0.048; hatG.add(cr);
-    }
-    cg.add(hatG);
-    g.add(cg);
-  });
+  // Photorealistic MPFB2 walking civilians & seated anglers are mounted below once world.grid & colliders are stamped.
 
   // Register ALL living-city obstacle footprints on world._m21Colliders, stamp exact OBB/disc colliders onto world.grid,
   // AND register every solid in world.bodySolids so commandos & enemies physically path around and NEVER clip any vehicle,
@@ -5696,6 +5570,16 @@ async function buildParisLivingCity(world) {
 
   world.scene.add(g);
   world._m21LivingCity = g;
+
+  try {
+    await buildParisRealCivilians(world, g, civSpots, g.userData._anglerSpots || [], {
+      woodOakMat,
+      wickerMat: g.userData._anglerWickerMat || woodOakMat,
+      rodMat: g.userData._anglerRodMat || woodOakMat,
+    });
+  } catch (err) {
+    console.warn('[m21] photorealistic civilian build failed', err);
+  }
 }
 
 /** Mapping of mission structure id → Blender Paris GLB file + conformal scale adjustment. */

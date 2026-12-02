@@ -2525,6 +2525,7 @@ export function* buildMapGen(world, mission, opts = {}) {
       // step 4f: fish under the water, gulls / crows / ducks (after the water's bed capture: never baked into it)
       if (life === undefined && lifeReady && !gone) life = opts.meshes === false || !realTerrain ? null : createAmbientLife(world, opts.renderer);
       life?.frame(dt, camera);
+      world._onVisualFrame?.(dt, camera);
       // water down the M3 dam (render/dam-water.js): built with the life layer, after the water's bed capture
       if (damWater === undefined && lifeReady && !gone) {
         damWater = damPrepared !== undefined ? damPrepared : opts.meshes === false || !realTerrain ? null : createDamWater(world, structures, opts.renderer);
