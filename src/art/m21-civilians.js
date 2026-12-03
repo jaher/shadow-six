@@ -836,6 +836,11 @@ async function upgradeGuestHdTextures(id, tpl) {
             if (Math.abs(nx) > 0.168) nx = Math.sign(nx) * (0.168 + (Math.abs(nx) - 0.168) * 0.18);
             nx *= (1.0 - 0.055 * wHem);
             nz *= (1.0 - 0.05 * wHem);
+            // Cover the tiny 3px pale pinhole speck at the front-right lower hem (vx < -0.08, vz > 0.01) cleanly!
+            if (vx < -0.08 && vy > 0.78 && vy < 0.90 && vz > 0.01) {
+              nz += 0.010;
+              nx -= 0.004;
+            }
             // Eliminate stray arm/thigh bone weights on the lower coat hem so it NEVER tears or shows a pinhole speck during walk stride!
             if (hemBoneIdx >= 0 && skIdx && skWt && vy < 0.895) {
               skIdx.setXYZW(vi, hemBoneIdx, 0, 0, 0);
@@ -1327,20 +1332,27 @@ export async function buildParisRealCivilians(
       g.lineTo(c + Math.cos(a) * 56, c + Math.sin(a) * 56);
       g.stroke();
     }
-    // Crisp dark central pupil
-    g.fillStyle = '#050608'; g.beginPath(); g.arc(c, c, 24, 0, Math.PI * 2); g.fill();
+    // Crisp dark central pupil + natural soft upper-eyelid cast shadow across top 28% of iris (eliminates glassy wide-eyed stare!)
+    g.fillStyle = '#050608'; g.beginPath(); g.arc(c, c, 25, 0, Math.PI * 2); g.fill();
+    const lidSh = g.createLinearGradient(0, 0, 0, S * 0.52);
+    lidSh.addColorStop(0.0, 'rgba(6,8,12,0.72)');
+    lidSh.addColorStop(0.55, 'rgba(8,10,14,0.28)');
+    lidSh.addColorStop(1.0, 'rgba(8,10,14,0.0)');
+    g.fillStyle = lidSh; g.fillRect(0, 0, S, S * 0.52);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
   const heroIrisTex = makeHeroIrisTex();
   const heroIrisMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, map: heroIrisTex, emissiveMap: heroIrisTex, emissive: 0xffffff, emissiveIntensity: 0.14,
-    roughness: 0.10, metalness: 0.05, name: 'paris:hero_iris_3d',
+    color: 0xffffff, map: heroIrisTex, emissiveMap: heroIrisTex, emissive: 0xffffff, emissiveIntensity: 0.05,
+    roughness: 0.16, metalness: 0.04, name: 'paris:hero_iris_3d',
   });
-  const heroCatchMat = new THREE.MeshBasicMaterial({ color: 0xffffff, name: 'paris:hero_catchlight_3d' });
+  const heroCatchMat = new THREE.MeshBasicMaterial({
+    color: 0xf2f0e8, transparent: true, opacity: 0.84, name: 'paris:hero_catchlight_3d',
+  });
   const heroIrisGeo = new THREE.CircleGeometry(0.0066, 18);
-  const heroCatchBigGeo = new THREE.CircleGeometry(0.0018, 10);
-  const heroCatchSubGeo = new THREE.CircleGeometry(0.0009, 8);
+  const heroCatchBigGeo = new THREE.CircleGeometry(0.00125, 10);
+  const heroCatchSubGeo = new THREE.CircleGeometry(0.00062, 8);
   const buildHeroEyes3D = () => {
     const eg = new THREE.Group();
     eg.name = 'paris_hero_eyes_3d';
@@ -1364,55 +1376,66 @@ export async function buildParisRealCivilians(
     }
     return eg;
   };
-  // True sculpted slouching volumetric Parisian Basque beret: real rounded crown height, soft ear-draping fold on right side (NO rigid flat saucer wing!),
-  // organic irregular cloth rim contour, and a bold mid-face overhanging near-side fold casting a crisp shadow crease across the front brow!
+  // True soft-cloth asymmetrically slumped French Basque beret: compact head-hugging diameter (NOT a wide tilted disc/saucer!),
+  // left side pulled up tight against temple, right side softly slumped/folded low over the right temple, gently sagging center crown,
+  // irregular wavy organic rim contour, and 3 deep radiating drape fold creases casting crisp real shadows!
   const makeBasqueBeretGeo = () => {
     const profile = [
-      new THREE.Vector2(0.086, 0.000), // snug inner headband base
-      new THREE.Vector2(0.095, 0.018), // brow band seam
-      new THREE.Vector2(0.114, 0.038), // lower tucked felt roll
-      new THREE.Vector2(0.124, 0.062), // compact soft mid-rim (NOT wide flat disc!)
-      new THREE.Vector2(0.126, 0.088), // full slouching wool body
-      new THREE.Vector2(0.114, 0.114), // tall plush rounded crown shoulder
-      new THREE.Vector2(0.084, 0.134), // domed wool crown
-      new THREE.Vector2(0.042, 0.146),
-      new THREE.Vector2(0.001, 0.150), // plush rounded apex
+      new THREE.Vector2(0.084, 0.000), // snug inner headband base
+      new THREE.Vector2(0.090, 0.018), // brow band seam
+      new THREE.Vector2(0.100, 0.036), // tucked soft felt fold
+      new THREE.Vector2(0.108, 0.058), // compact soft Basque cloth rim (snug to head, ZERO wide saucer!)
+      new THREE.Vector2(0.107, 0.082), // soft rounded felt wall
+      new THREE.Vector2(0.096, 0.106), // gently slumped upper shoulder
+      new THREE.Vector2(0.070, 0.122), // soft crown ring
+      new THREE.Vector2(0.034, 0.124), // subtle soft crown sag
+      new THREE.Vector2(0.001, 0.120), // gently sagging cloth crown dimple (NOT a rigid dome!)
     ];
-    const geo = new THREE.LatheGeometry(profile, 56);
+    const geo = new THREE.LatheGeometry(profile, 60);
     const p = geo.attributes.position;
     const cols = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       const ang = Math.atan2(z, x); // +PI/2 = directly facing front camera (+Z)!
-      const crownW = Math.max(0, Math.min(1, (y - 0.016) / 0.062));
-      // Organic irregular 3-lobe draped felt silhouette (visibly breaks geometric circular disc edge!)
-      const rimUndul = crownW * (
-        Math.cos(ang * 2.0 - 0.35) * 0.013 +
-        Math.sin(ang * 3.0 + 0.90) * 0.012 +
-        Math.cos(ang * 5.0 - 0.45) * 0.006
-      );
+      const crownW = Math.max(0, Math.min(1, (y - 0.016) / 0.056));
       const r0 = Math.hypot(x, z) || 1e-4;
-      x += (x / r0) * rimUndul;
-      z += (z / r0) * rimUndul;
-      // Soft heavy wool drape sloping DOWNWARD over the right temple (+X) under gravity (kills sharp horizontal saucer wing!)
-      const rightW = Math.max(0, Math.min(1, (x + 0.015) / 0.135));
-      x += crownW * 0.012 - crownW * rightW * rightW * 0.018;
-      const drapeDrop = crownW * Math.pow(rightW, 1.35) * 0.056;
-      // UNMISTAKABLE NEAR-SIDE OVERHANGING DRAPED FOLD RIGHT ACROSS THE VISIBLE MID-FRONT CROWN (+Z, yFold ~ 0.078..0.115)!
-      const frontMask = Math.exp(-Math.pow((ang - 1.44) / 0.82, 2));
-      const yFold = y - drapeDrop * 0.35 + x * 0.24;
-      // Deep tucked crease valley right across the middle of the visible front face (stays outside forehead mesh — zero scalp poke-through!)
-      const mainCrease = Math.exp(-Math.pow((yFold - 0.078) / 0.016, 2));
-      // Plush overhanging wool pouch roll directly above the crease (pushed OUT +26 mm & drooping -12 mm down over the shadow crease!)
-      const mainPouch  = Math.exp(-Math.pow((yFold - 0.108) / 0.022, 2));
-      // Secondary diagonal cloth pinch fold on upper-left brow (viewer's left)
-      const leftPinch  = Math.exp(-Math.pow((ang - 2.05) / 0.42, 2)) * Math.exp(-Math.pow((y - 0.090) / 0.024, 2));
-      const dzFold = crownW * frontMask * (mainPouch * 0.026 - mainCrease * 0.010) - crownW * leftPinch * 0.012;
-      const dyFold = crownW * frontMask * (-mainPouch * 0.012 - mainCrease * 0.006) - crownW * leftPinch * 0.006;
-      p.setXYZ(i, x, y - drapeDrop + dyFold, z + dzFold);
-      // Strong real fold self-shadowing inside the mid-front tucked crease (0.18) vs sunlit overhanging wool roll (1.26) & left brow pleat!
-      const foldAO = 1.0 - crownW * frontMask * mainCrease * 0.80 + crownW * frontMask * mainPouch * 0.28 - crownW * leftPinch * 0.54;
-      const browAO = 0.74 + 0.26 * Math.min(1, y / 0.042);
+      // Irregular wavy organic cloth edge (breaks any clean geometric ellipse!)
+      const rimWave = crownW * (
+        Math.cos(ang * 2.0 - 0.50) * 0.009 +
+        Math.sin(ang * 3.0 + 0.95) * 0.010 +
+        Math.cos(ang * 4.0 - 0.35) * 0.006 +
+        Math.sin(ang * 6.0 + 0.40) * 0.004
+      );
+      x += (x / r0) * rimWave;
+      z += (z / r0) * rimWave;
+      // TRUE ASYMMETRIC CLOTH SLUMP (left temple pulled up tight, right temple drooping softly LOW & curving inward under gravity!)
+      const rightT = Math.max(0, Math.min(1, (x + 0.02) / 0.12));
+      const leftT  = Math.max(0, Math.min(1, (-x - 0.01) / 0.10));
+      // Pull left side snug & slightly higher; droop right side low over right temple & curl bottom rim softly inward (no horizontal wing!)
+      x -= crownW * leftT * 0.012;
+      x -= crownW * Math.pow(rightT, 2.0) * 0.010;
+      const slumpY = crownW * (-Math.pow(rightT, 1.35) * 0.044 + leftT * 0.014);
+      // Soft crown sag dimple near top-center so the wool cloth drapes organically instead of puffing like a rigid balloon
+      const topMask = Math.max(0, (y - 0.095) / 0.032);
+      const centerSag = topMask * Math.exp(-Math.pow(r0 / 0.068, 2)) * 0.014;
+      // 3 DEEP RADIATING CLOTH DRAPE FOLDS sweeping obliquely from pulled-up left temple across front brow down into slumped right pocket!
+      const frontMask = Math.exp(-Math.pow((ang - 1.46) / 0.92, 2));
+      const diagY = y + slumpY * 0.45 + x * 0.34;
+      const crease1 = Math.exp(-Math.pow((diagY - 0.058) / 0.013, 2)); // lower front fold crease
+      const pouch1  = Math.exp(-Math.pow((diagY - 0.080) / 0.015, 2)); // overhanging mid-front wool roll
+      const crease2 = Math.exp(-Math.pow((diagY - 0.098) / 0.013, 2)); // upper crown drape crease
+      const leftPleat = Math.exp(-Math.pow((ang - 2.08) / 0.38, 2)) * Math.exp(-Math.pow((y - 0.072) / 0.022, 2));
+      const rightFold = Math.exp(-Math.pow((ang - 0.82) / 0.42, 2)) * Math.exp(-Math.pow((y - 0.064) / 0.024, 2));
+      const dzFold = crownW * frontMask * (pouch1 * 0.020 - crease1 * 0.008 - crease2 * 0.012) - crownW * (leftPleat * 0.010 + rightFold * 0.012);
+      const dyFold = crownW * frontMask * (-pouch1 * 0.010 - crease1 * 0.005) - crownW * rightFold * 0.010;
+      p.setXYZ(i, x, y + slumpY - centerSag + dyFold, z + dzFold);
+      // Crisp baked real cloth fold shadows inside all 3 creases (0.18) vs sunlit wool crests (1.24)!
+      const foldAO = 1.0
+        - crownW * frontMask * (crease1 * 0.72 + crease2 * 0.62)
+        + crownW * frontMask * pouch1 * 0.28
+        - crownW * (leftPleat * 0.54 + rightFold * 0.58)
+        - topMask * Math.exp(-Math.pow(r0 / 0.055, 2)) * 0.22;
+      const browAO = 0.72 + 0.28 * Math.min(1, y / 0.040);
       const vShade = Math.max(0.18, Math.min(1.26, foldAO * browAO));
       cols[i * 3] = vShade;
       cols[i * 3 + 1] = vShade;
@@ -1649,6 +1672,17 @@ export async function buildParisRealCivilians(
     const rests = [];
     for (const side of ['_l', '_r']) {
       const sgn = side === '_l' ? 1 : -1;
+      // Gently slim slightly oversized hands (0.89x) + add subtle relaxed natural elbow bend so arms don't hang board-stiff!
+      const hb = h.bones?.['hand' + side];
+      if (hb) hb.scale.setScalar(0.89);
+      const eb = h.bones?.['lowerarm' + side];
+      if (eb) {
+        const eTarget = eb.quaternion.clone();
+        _eTmp.set(0.12, 0.0, sgn * 0.06);
+        _qTmp.setFromEuler(_eTmp);
+        eTarget.multiply(_qTmp);
+        rests.push({ bone: eb, target: eTarget, blend: 0.45 });
+      }
       for (const [base, blend, curl, splay] of FINGER_SPECS) {
         const b = h.bones?.[base + side];
         if (!b) continue;
@@ -1751,15 +1785,15 @@ export async function buildParisRealCivilians(
       if (h.bones?.Head) {
         const bm = new THREE.Mesh(basqueBeretGeo, beretFeltMat || beretBaked?.mat);
         bm.name = 'paris_beret';
-        // Genuine sculpted slouching Parisian Basque beret seated cleanly outside forehead with soft near-side fold shadow & top cabillou stalk!
-        bm.position.set(0.004, headCrownY - 0.110, headCrownZ + 0.010);
-        bm.rotation.set(-0.04, 0.04, -0.14);
-        bm.scale.set(0.98, 1.06, 1.02);
+        // Compact asymmetrically slumped soft-cloth Basque beret (minimal rigid tilt — true cloth drape over right temple, snug to head!)
+        bm.position.set(0.002, headCrownY - 0.104, headCrownZ + 0.009);
+        bm.rotation.set(-0.02, 0.03, -0.05);
+        bm.scale.set(0.92, 0.94, 0.94);
         bm.castShadow = true;
         bm.receiveShadow = true;
         const stalk = new THREE.Mesh(cabillouGeo, beretFeltMat || beretBaked?.mat);
-        stalk.position.set(0.010, 0.142, -0.006);
-        stalk.rotation.set(0.0, 0.25, -0.18);
+        stalk.position.set(0.004, 0.114, -0.004);
+        stalk.rotation.set(0.0, 0.25, -0.14);
         bm.add(stalk);
         h.bones.Head.add(bm);
       }

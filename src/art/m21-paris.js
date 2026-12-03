@@ -1297,11 +1297,27 @@ function makeParisShopfrontWoodPBR(baseHex, trimHex, seed = 1) {
       gD.strokeStyle = trimHex; gD.globalAlpha = 0.86; gD.lineWidth = 4;
       gD.strokeRect(rx + 14, ry + 14, rw - 28, rh - 28);
       if (rh > 200) {
-        // Inner carved double-molding Parisian cabinet frame & subtle arched crest line breaking up the flat green upper field!
-        gD.strokeStyle = 'rgba(0,0,0,0.34)'; gD.globalAlpha = 1.0; gD.lineWidth = 5;
+        // Rich vertical painted-wood plank grain, subtle vertical light gradation & carved central Parisian wainscoting frame breaking up flat green field!
+        const pg = gD.createLinearGradient(rx + 28, ry + 28, rx + 28, ry + rh - 28);
+        pg.addColorStop(0.0, 'rgba(255,250,236,0.14)');
+        pg.addColorStop(0.48, 'rgba(255,250,236,0.03)');
+        pg.addColorStop(1.0, 'rgba(0,0,0,0.20)');
+        gD.fillStyle = pg; gD.fillRect(rx + 28, ry + 28, rw - 56, rh - 56);
+        // Subtle recessed vertical tongue-and-groove wainscoting plank seams inside upper field
+        for (let sx = rx + 52; sx < rx + rw - 42; sx += 26) {
+          gD.fillStyle = 'rgba(0,0,0,0.24)'; gD.fillRect(sx, ry + 32, 2, rh - 64);
+          gD.fillStyle = 'rgba(255,250,236,0.14)'; gD.fillRect(sx + 2, ry + 32, 2, rh - 64);
+          gN.fillStyle = 'rgb(88,128,240)'; gN.fillRect(sx, ry + 32, 2, rh - 64);
+          gN.fillStyle = 'rgb(168,128,240)'; gN.fillRect(sx + 2, ry + 32, 2, rh - 64);
+        }
+        // Inner carved double-molding Parisian cabinet frame + central diamond wainscoting boss!
+        gD.strokeStyle = 'rgba(0,0,0,0.40)'; gD.globalAlpha = 1.0; gD.lineWidth = 5;
         gD.strokeRect(rx + 28, ry + 28, rw - 56, rh - 56);
-        gD.strokeStyle = 'rgba(255,250,236,0.26)'; gD.lineWidth = 3;
+        gD.strokeStyle = 'rgba(255,250,236,0.30)'; gD.lineWidth = 3;
         gD.strokeRect(rx + 33, ry + 33, rw - 66, rh - 66);
+        const mx = rx + rw * 0.5, my = ry + rh * 0.5;
+        gD.strokeStyle = trimHex; gD.globalAlpha = 0.62; gD.lineWidth = 2.5;
+        gD.beginPath(); gD.moveTo(mx, my - 42); gD.lineTo(mx + 28, my); gD.lineTo(mx, my + 42); gD.lineTo(mx - 28, my); gD.closePath(); gD.stroke();
         gN.strokeStyle = 'rgb(168,168,236)'; gN.lineWidth = 5;
         gN.strokeRect(rx + 28, ry + 28, rw - 56, rh - 56);
       }
@@ -2323,17 +2339,18 @@ export function parisMaterial(rawName) {
       break;
     // Rich 10-tone weathered 1940 pre-Malraux Parisian facade palette (André Zucca Agfacolor coal-smoke patina!)
     case 'stone_limestone':
-      m = tintedDressing('ashlar', 0xdfd3bc, { roughness: 0.87, metalness: 0.0, normalScale: 1.65, aoIntensity: 1.05, macro: 1.80, name: key });
+      // Gentle warm sky-bounce ambient floor keeps shaded right-row Haussmann facades in r42-04 legible instead of near-black!
+      m = tintedDressing('ashlar', 0xdfd3bc, { roughness: 0.87, metalness: 0.0, normalScale: 1.65, aoIntensity: 1.0, emissive: 0x2a251e, emissiveIntensity: 0.20, macro: 1.80, name: key });
       break;
     case 'stone_pale':
-      m = tintedDressing('ashlar', 0xe9e0cd, { roughness: 0.83, metalness: 0.0, normalScale: 1.55, aoIntensity: 1.0, macro: 1.65, name: key });
+      m = tintedDressing('ashlar', 0xe9e0cd, { roughness: 0.83, metalness: 0.0, normalScale: 1.55, aoIntensity: 0.98, emissive: 0x26221c, emissiveIntensity: 0.16, macro: 1.65, name: key });
       break;
     case 'stone_warm':
       // Warm honeyed Parisian coursed ashlar limestone (replaces flat orange-brown sandstone panels!)
-      m = tintedDressing('ashlar', 0xe2d5bc, { roughness: 0.86, metalness: 0.0, normalScale: 1.60, aoIntensity: 0.95, macro: 1.75, name: key });
+      m = tintedDressing('ashlar', 0xe2d5bc, { roughness: 0.86, metalness: 0.0, normalScale: 1.60, aoIntensity: 0.95, emissive: 0x26211a, emissiveIntensity: 0.16, macro: 1.75, name: key });
       break;
     case 'stone_aged':
-      m = tintedDressing('ashlar', 0xb6ad9c, { roughness: 0.91, metalness: 0.0, normalScale: 1.65, aoIntensity: 0.92, macro: 1.75, name: key });
+      m = tintedDressing('ashlar', 0xb8af9e, { roughness: 0.91, metalness: 0.0, normalScale: 1.65, aoIntensity: 0.90, emissive: 0x24201a, emissiveIntensity: 0.20, macro: 1.75, name: key });
       break;
     case 'nd_stone_soot': {
       const pbr = makeCathedralStonePBR('soot');
@@ -2595,7 +2612,7 @@ export function parisMaterial(rawName) {
       const pbr = makeSlateRoofPBR(19);
       m = new THREE.MeshStandardMaterial({
         color: 0xdce4f0, ...pbr, normalScale: new THREE.Vector2(1.60, 1.60),
-        roughness: 1.0, metalness: 0.08, emissive: 0x121820, emissiveIntensity: 0.16, name: `paris:${key}`,
+        roughness: 1.0, metalness: 0.08, emissive: 0x1c2534, emissiveIntensity: 0.24, name: `paris:${key}`,
       });
       if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.35, grime: 0.05 });
       break;
@@ -5596,7 +5613,7 @@ async function buildParisLivingCity(world) {
         workers: 0,
         season: { autumn: 0.08, dull: 0.34 },
       });
-      // Gently lighten & desaturate Parisian late-August leaf foliage ONLY (strictly leaf alphaTest mats, NEVER move/rotate the world-space LodForest container!)
+      // Keep leaf-card interior shading deep (low emissive 0.06 so sunlit outer edges contrast crisply against shaded inner crown clusters!)
       const touchedLeafMats = new Set();
       g.traverse((o) => {
         if (!o.isMesh) return;
@@ -5605,10 +5622,10 @@ async function buildParisLivingCity(world) {
           if (!mt || touchedLeafMats.has(mt)) continue;
           if (mt.alphaTest && mt.alphaTest > 0.1) {
             touchedLeafMats.add(mt);
-            if (mt.color) mt.color.setHex(0xe2ecd0);
+            if (mt.color) mt.color.setHex(0xe8f0d6);
             if (mt.emissive) {
-              mt.emissive.setHex(0x324022);
-              mt.emissiveIntensity = Math.max(mt.emissiveIntensity || 0, 0.30);
+              mt.emissive.setHex(0x222e18);
+              mt.emissiveIntensity = 0.06;
             }
             if (typeof mt.roughness === 'number') mt.roughness = Math.min(mt.roughness, 0.86);
             mt.needsUpdate = true;
@@ -7907,27 +7924,54 @@ async function buildParisUrbanApron(world) {
             dg.position.set(bestDoor.cx, bestDoor.cy, bestDoor.cz);
             dg.rotation.y = Math.atan2(bestDoor.nx, bestDoor.nz);
             const dw = bestDoor.vw, dh = bestDoor.vh;
-            const trimWoodMat = new THREE.MeshStandardMaterial({ color: 0x7a5534, roughness: 0.72, metalness: 0.04 });
-            // Recessed lower raised-panel wooden molding frame + central stile + outer jamb beading!
-            const pw = dw * 0.72, ph = dh * 0.36, py = -dh * 0.24;
+            // Rich grained French oak raised-panel canvas texture (kills flat brown slab look at r42-01 camera distance!)
+            const dCv = document.createElement('canvas'); dCv.width = 256; dCv.height = 256;
+            const dCtx = dCv.getContext('2d');
+            dCtx.fillStyle = '#744c2a'; dCtx.fillRect(0, 0, 256, 256);
+            const dR = makeRng(19440199);
+            for (let i = 0; i < 420; i++) {
+              const gx = dR() * 256, gy = dR() * 256, gh = 22 + dR() * 90;
+              dCtx.fillStyle = dR() < 0.55 ? 'rgba(34,18,8,0.22)' : 'rgba(182,134,82,0.16)';
+              dCtx.fillRect(gx, gy, 1.5 + dR() * 2.2, gh);
+            }
+            // Carved deeply beveled double-panel joinery border inside the oak slab!
+            dCtx.strokeStyle = 'rgba(22,12,5,0.82)'; dCtx.lineWidth = 14; dCtx.strokeRect(14, 14, 228, 228);
+            dCtx.strokeStyle = 'rgba(204,158,102,0.58)'; dCtx.lineWidth = 5; dCtx.strokeRect(24, 24, 208, 208);
+            dCtx.strokeStyle = 'rgba(32,18,8,0.68)'; dCtx.lineWidth = 8; dCtx.strokeRect(42, 42, 172, 172);
+            dCtx.strokeStyle = 'rgba(196,150,96,0.44)'; dCtx.lineWidth = 3; dCtx.strokeRect(49, 49, 158, 158);
+            const dTex = new THREE.CanvasTexture(dCv); dTex.colorSpace = THREE.SRGBColorSpace;
+            const carvedOakMat = new THREE.MeshStandardMaterial({
+              color: 0xffffff, map: dTex, bumpMap: dTex, bumpScale: 0.012, roughness: 0.72, metalness: 0.04,
+            });
+            const trimWoodMat = new THREE.MeshStandardMaterial({ color: 0x8a5f38, roughness: 0.68, metalness: 0.04 });
+            const brightBrassMat = new THREE.MeshStandardMaterial({
+              color: 0xe6bf5c, roughness: 0.24, metalness: 0.82, emissive: 0x3e2d0b, emissiveIntensity: 0.26,
+            });
+            // Deep recessed dark-walnut shadow surround + bold raised-panel oak molding rails!
+            const pw = dw * 0.76, ph = dh * 0.40, py = -dh * 0.22;
+            const recessBg = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.05, ph + 0.05, 0.014), frameMat);
+            recessBg.position.set(0, py, 0.010); dg.add(recessBg);
             for (const sy of [-ph * 0.5, ph * 0.5]) {
-              const bar = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.036, 0.028), trimWoodMat);
-              bar.position.set(0, py + sy, 0.016); dg.add(bar);
+              const bar = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.044, 0.036), trimWoodMat);
+              bar.position.set(0, py + sy, 0.020); dg.add(bar);
             }
             for (const sx of [-pw * 0.5, pw * 0.5]) {
-              const bar = new THREE.Mesh(new THREE.BoxGeometry(0.036, ph, 0.028), trimWoodMat);
-              bar.position.set(sx, py, 0.016); dg.add(bar);
+              const bar = new THREE.Mesh(new THREE.BoxGeometry(0.044, ph, 0.036), trimWoodMat);
+              bar.position.set(sx, py, 0.020); dg.add(bar);
             }
-            // Inner golden-oak bevel highlight panel
-            const inPan = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.09, ph - 0.09, 0.014), oakMat);
-            inPan.position.set(0, py, 0.012); dg.add(inPan);
-            // Gleaming brass door handle, lock escutcheon & lower brass kickplate!
-            const plate = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.20, 0.014), brassMat);
-            plate.position.set(-dw * 0.34, -dh * 0.02, 0.016); dg.add(plate);
-            const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 8), brassMat);
-            handle.position.set(-dw * 0.34, -dh * 0.02, 0.044); dg.add(handle);
-            const kick = new THREE.Mesh(new THREE.BoxGeometry(dw * 0.86, 0.12, 0.012), brassMat);
-            kick.position.set(0, -dh * 0.45, 0.014); dg.add(kick);
+            // Grained carved raised oak panel catching warm light inside the shadow frame
+            const inPan = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.08, ph - 0.08, 0.024), carvedOakMat);
+            inPan.position.set(0, py, 0.018); dg.add(inPan);
+            // Clearly legible gleaming brass Parisian escutcheon backplate, projecting horizontal lever handle & bottom kickplate!
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.26, 0.020), brightBrassMat);
+            plate.position.set(-dw * 0.34, -dh * 0.01, 0.020); dg.add(plate);
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.055, 8), brightBrassMat);
+            stem.rotation.x = Math.PI * 0.5;
+            stem.position.set(-dw * 0.34, 0.02, 0.046); dg.add(stem);
+            const lever = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.028, 0.024), brightBrassMat);
+            lever.position.set(-dw * 0.34 + 0.055, 0.02, 0.068); dg.add(lever);
+            const kick = new THREE.Mesh(new THREE.BoxGeometry(dw * 0.88, 0.17, 0.018), brightBrassMat);
+            kick.position.set(0, -dh * 0.44, 0.018); dg.add(kick);
             group.add(dg);
           }
         }

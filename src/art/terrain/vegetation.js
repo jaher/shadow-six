@@ -314,7 +314,9 @@ export function vegetationSunSync(o, U, renderer = null) {
 const LEAF_MAP_FRAG = /* glsl */ `
   vec4 tN = texture(tArrN, vVUv);
   float lMass = clamp(textureLod(tArrN, vVUv, 2.0).b * 1.6, 0.0, 1.0);   // local leaf density (spray core vs blade)
-  if (leafAlpha(tN.b) < 0.5) discard;
+  // Crisper irregular outer leaf-card alpha trim (breaks up flat blobby outer edges at close range so sky peeks between leaves!)
+  float edgeCut = 0.50 + 0.16 * smoothstep(0.55, 1.0, vExt.x) + (vLeaf.x - 0.5) * 0.08;
+  if (leafAlpha(tN.b) < edgeCut) discard;
   vec3 lAlb = texture(tArr, vVUv).rgb * vTint;
   // seasons, broadleaves and shrubs only (vLeaf.y kind 0 / 3): y dulls late-summer leaves, x = share of cards turned
   if (vLeaf.y < 0.5 || vLeaf.y > 2.5) {
@@ -342,9 +344,13 @@ const LEAF_MAP_FRAG = /* glsl */ `
       lAlb = pow(clamp(o, 0.0, 1.0), vec3(2.2));
     }
   }
-  diffuseColor.rgb *= lAlb * mix(0.58, 1.0, vExt.x);
-  // Deep lush Parisian summer chlorophyll green (prevents bright sunlit distant crowns like Shot 08 through Pont Royal from washing out to pale grey-white!)
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 0.40, diffuseColor.g * 0.84, diffuseColor.b * 0.30), 0.72);
+  // Rich canopy interior-to-exterior depth contrast (deep shaded inner core vs warm sunlit outer foliage + per-cluster tone breakup!)
+  float extS = smoothstep(0.06, 0.94, vExt.x);
+  float clusterVar = 0.82 + 0.36 * vLeaf.x;
+  vec3 depthCol = mix(vec3(0.32, 0.36, 0.28), vec3(1.16, 1.20, 0.94), extS);
+  diffuseColor.rgb *= lAlb * depthCol * clusterVar;
+  // Balanced natural Parisian summer chlorophyll green (keeps sunlit outer leaves fresh olive while shaded interior holds depth!)
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 0.50, diffuseColor.g * 0.88, diffuseColor.b * 0.36), 0.42);
 `;
 const LEAF_NORMAL_FRAG = /* glsl */ `
   vec3 mN = vec3((tN.rg * 2.0 - 1.0) * 0.85, 0.0);

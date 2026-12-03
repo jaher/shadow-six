@@ -821,12 +821,12 @@ def build_notre_dame():
     for idx_t, (tx, tw) in enumerate([(-6.05, 3.28), (6.05, 3.12)]):
         B.box_minmax("nd_stone_mid",  tx - tw, tx + tw, 19.4, 26.6, ZT0, ZF)
         B.box_minmax("nd_stone_pale", tx - tw, tx + tw, 26.6, H_TOWER, ZT0, ZF)
-        # Corner stepped buttress pilasters & dark rainwater drip bands right below tower cornice!
+        # Corner stepped buttress pilasters blending smoothly into mid-tower stone (ZERO dark horizontal mid-tower slab bands!)
         for sx_c in (-1, 1):
             for sz_c in (ZT0, ZF):
-                B.box_minmax("nd_stone_soot", tx + sx_c * tw - 0.44, tx + sx_c * tw + 0.44, 19.4, 23.0, sz_c - 0.44, sz_c + 0.44)
+                B.box_minmax("nd_stone_mid",  tx + sx_c * tw - 0.44, tx + sx_c * tw + 0.44, 19.4, 23.0, sz_c - 0.44, sz_c + 0.44)
                 B.box_minmax("nd_stone_pale", tx + sx_c * tw - 0.42, tx + sx_c * tw + 0.42, 23.0, H_TOWER + 0.2, sz_c - 0.42, sz_c + 0.42)
-        B.box_minmax("nd_stone_soot", tx - tw - 0.20, tx + tw + 0.20, H_TOWER - 1.35, H_TOWER - 0.58, ZT0 - 0.20, ZF + 0.20)
+        B.box_minmax("nd_stone_mid",  tx - tw - 0.20, tx + tw + 0.20, H_TOWER - 1.35, H_TOWER - 0.58, ZT0 - 0.20, ZF + 0.20)
         # Molded top cornice + TRUE OPEN FLAT-TOPPED Gothic tower balustrade in sun-bleached pale limestone!
         B.box_minmax("nd_stone_pale", tx - tw - 0.42, tx + tw + 0.42, H_TOWER - 0.58, H_TOWER, ZT0 - 0.42, ZF + 0.42)
         B.box_minmax("nd_stone_pale", tx - tw - 0.18, tx + tw + 0.18, H_TOWER, H_TOWER + 0.92, ZF - 0.36, ZF + 0.18)
@@ -1960,8 +1960,10 @@ def build_paris_bridge(span_z, width_x, arches, name):
     bm_sof = B._bm("bridge_soffit")
     uv_sof = bm_sof.loops.layers.uv.verify()
     for z_lo, z_hi, y_arch_top in arch_spans:
+        is_side_arch = (arches >= 3 and y_arch_top < 2.5)
         zc = 0.5 * (z_lo + z_hi)
         half_span = 0.5 * (z_hi - z_lo)
+        # Keep y_spring=0.15 flush with pier haunch (ZERO sky gap beside pier!), while applying full proud ribs, shadow collars & dense coursing!
         y_spring = 0.15
         rise = max(0.95, y_arch_top - y_spring)
         seg = 16
@@ -1985,9 +1987,8 @@ def build_paris_bridge(span_z, width_x, arches, name):
                 f_s.normal_update()
                 if f_s.normal.z > 0.0:
                     f_s.normal_flip()
-                is_side_arch = (arches >= 3 and y_arch_top < 2.5)
-                u_div = 1.45 if is_side_arch else 2.2
-                v_div = 1.15 if is_side_arch else 2.2
+                u_div = 1.25 if is_side_arch else 2.2
+                v_div = 0.95 if is_side_arch else 2.2
                 u0_s, u1_s = (xa_s + hw) / u_div, (xb_s + hw) / u_div
                 v0_s, v1_s = s0_v / v_div, s1_v / v_div
                 for lp, uv_pt in zip(f_s.loops, ((u0_s, v0_s), (u0_s, v1_s), (u1_s, v1_s), (u1_s, v0_s))):
@@ -1995,12 +1996,19 @@ def build_paris_bridge(span_z, width_x, arches, name):
                 B.explicit_uv_faces.add(("bridge_soffit", f_s))
             except ValueError:
                 pass
-            # Subtle light warm-limestone vault bands (main arch untouched; side arches set cleanly proud of sloped soffit so coursing & ribs read crisply!)
-            is_side_arch = (arches >= 3 and y_arch_top < 2.5)
-            rib_drop = 0.024 if is_side_arch else 0.005
-            rib_specs = ((-hw * 0.72, 0.14, 0.044), (-hw * 0.14, 0.22, 0.048), (hw * 0.48, 0.16, 0.044)) if is_side_arch else ((-hw * 0.72, 0.10, 0.015), (-hw * 0.14, 0.18, 0.018), (hw * 0.48, 0.12, 0.015))
-            for rx_rib, rw_rib, rh_rib in rib_specs:
-                B.strut("bridge_soffit_rib", (rx_rib, y0 - rib_drop, z0), (rx_rib, y1 - rib_drop, z1), rw_rib, rh_rib)
+            # Main arch untouched; outer side arches get real proud limestone vault ribs with recessed dark shadow reveal collars + transverse ashlar course steps!
+            if is_side_arch:
+                for rx_rib, rw_rib, rh_rib in ((-hw * 0.72, 0.18, 0.088), (-hw * 0.14, 0.24, 0.095), (hw * 0.48, 0.20, 0.088)):
+                    # Recessed shadow-reveal backing collar + proud pale limestone rib crest matching left-arch depth!
+                    B.strut("stone_aged",        (rx_rib, y0 - 0.016, z0), (rx_rib, y1 - 0.016, z1), rw_rib + 0.12, 0.042)
+                    B.strut("bridge_soffit_rib", (rx_rib, y0 - 0.052, z0), (rx_rib, y1 - 0.052, z1), rw_rib, rh_rib)
+                # Subtle transverse stone coursing relief band every 2 vault segments across full width of right-hand arch
+                if k % 2 == 1:
+                    ym_c, zm_c = 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+                    B.strut("stone_aged", (xa_s + 0.12, ym_c - 0.018, zm_c), (xb_s - 0.12, ym_c - 0.018, zm_c), 0.08, 0.026)
+            else:
+                for rx_rib, rw_rib, rh_rib in ((-hw * 0.72, 0.10, 0.015), (-hw * 0.14, 0.18, 0.018), (hw * 0.48, 0.12, 0.015)):
+                    B.strut("bridge_soffit_rib", (rx_rib, y0 - 0.005, z0), (rx_rib, y1 - 0.005, z1), rw_rib, rh_rib)
             # Smooth sloped masonry spandrel infill following the EXACT camelback curve (eliminates staircase-into-river blocks on 1-arch bridges!)
             ym = 0.5 * (y0 + y1)
             zm = 0.5 * (z0 + z1)
