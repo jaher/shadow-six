@@ -185,18 +185,57 @@ function tickCharges(w) {
 }
 
 /**
- * Keep the Marine from diving or swimming through the moored Paris patrol boat (`pboat`):
- *  - Stamp `pboat`'s full visual hull (11.4 × 3.2 m, matching paris_patrol_boat.glb) onto grid.dynamicBlock.
- *  - Honor grid.dynamicBlock on the Marine's path queries so water routes pass cleanly around the hull.
+ * Keep the Marine from diving or swimming through the moored Paris patrol boat (`pboat`)
+ * AND enforce full visual-hull (`11.6 × 3.2 m`, matching paris_patrol_boat.glb) water-only bounds:
+ *  - Match `pboat.def.size` to the real 11.38 × 3.04 m visual patrol launch so bow/gunwale probes stop cleanly
+ *    before ANY part of the visual hull can poke onto a stone quay or bank.
+ *  - Enforce hull-outline water clearance during player turn-in-place too (preventing stern/bow bank sweep).
+ *  - Stamp `pboat`'s full visual hull onto grid.dynamicBlock and honor it on the Marine's water path queries.
  */
 function installBoatAvoidance(w) {
   let stamped = false;
   const boat = w.byId?.('pboat');
   if (boat && !boat._m21HullStamp) {
     boat._m21HullStamp = true;
+    // Match collision hull to the actual 11.38 × 3.04 m Paris patrol launch GLB so bow/stern never clip into quays!
+    boat.def.size = [11.4, 3.06];
     boat.stampOccluder = function stampM21Boat(grid) {
       if (!this.def?.occludes || this.removed || this.hiddenRail || this.wreckBaked) return;
       grid.stampDynamic(this.x, this.z, 11.4, 3.2, this.heading);
+    };
+    // Guard player-driven turns & steps so neither bow nor stern can ever sweep onto non-water land cells!
+    const baseCanDrive = boat.canDriveTo.bind(boat);
+    boat.canDriveTo = function m21CanDriveTo(x, z) {
+      if (!baseCanDrive(x, z)) return false;
+      if (this._there(x, z)) return true;
+      const want = Math.atan2(z - this.z, x - this.x);
+      let d = want - this.heading;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      if (Math.abs(d) <= 0.14) return true; // matches CONFIG.vehicles.alignDeg small course alignment
+      return this._turnClear(this.x, this.z, this.heading, want);
+    };
+    const baseUpdateDrive = boat._updateDrive.bind(boat);
+    boat._updateDrive = function m21UpdateDrive(dt) {
+      const px = this.x, pz = this.z, ph = this.heading;
+      const g = this.goal;
+      baseUpdateDrive(dt);
+      if (g?.strict && (this.x !== px || this.z !== pz || this.heading !== ph)) {
+        // Ensure full 11.4 × 3.06 m hull outline remains strictly in water (allowing only cells already overlapped at start)
+        const grid = this.world?.grid;
+        if (grid) {
+          const cellOf = ([ux, uz]) => {
+            const { i, j } = grid.worldToCell(ux, uz);
+            return grid.inBounds(i, j) ? grid.idx(i, j) : -1;
+          };
+          const had = new Set(this._outline(px, pz, ph, 0).filter(([ux, uz]) => !this.passableAt(ux, uz)).map(cellOf));
+          const bad = this._outline(this.x, this.z, this.heading, 0).some(([ux, uz]) => !this.passableAt(ux, uz) && !had.has(cellOf([ux, uz])));
+          if (bad) {
+            this.x = px; this.z = pz; this.heading = ph;
+            this._halt();
+          }
+        }
+      }
     };
     stamped = true;
   }

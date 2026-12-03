@@ -6974,7 +6974,7 @@ async function buildParisLivingCity(world) {
     [ 98.0, 127.0,  0.56],  // Left Bank Quai Branly upstream of Pont d'Iéna
     [134.8, 100.3,  0.24],  // Right Bank between Pont de l'Alma & Pont Alexandre III
     [153.8, 109.2,  0.12],  // Left Bank opposite Grand Palais
-    [195.0,  93.4,  0.08],  // Right Bank between Pont Alexandre III & Pont de la Concorde
+    [195.0,  95.6,  0.08],  // Right Bank between Pont Alexandre III & Pont de la Concorde (shifted +2.2 m S so north gunwale sits cleanly in WATER)
     [252.4, 111.5, -0.24],  // Left Bank Quai Anatole-France
     [243.6, 100.2, -0.22],  // Right Bank Quai des Tuileries
     [309.7, 115.6, -0.18],  // Right Bank Quai du Louvre

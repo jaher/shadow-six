@@ -284,7 +284,7 @@ const VEHICLES = [
   // Objective o3: German Opel Blitz demolition munitions truck in the Hôtel Meurice / Kommandantur motor yard
   { id: 'demo_truck', vehicleType: 'truck', label: 'Demolition munitions truck', x: 253.8, z: 84.2, heading: deg(90), driveable: false, hits: 50 },
   // Objective o4: Escape patrol boat moored at the Right Bank Place de la Concorde dock (sails west down the Seine past Eiffel Tower!)
-  { id: 'pboat', vehicleType: 'patrolboat', label: 'Escape patrol boat', x: 229.0, z: 95.8, heading: deg(180), driveable: true, boardAny: true, seats: 6, hits: 80, escape: true },
+  { id: 'pboat', vehicleType: 'patrolboat', label: 'Escape patrol boat', x: 224.0, z: 96.8, heading: deg(174), driveable: true, boardAny: true, seats: 6, hits: 80, escape: true },
 ];
 
 // ---------------------------------------------------------------- commandos (BEL classic 4-man Paris team — split insertion across real Paris geography!)
