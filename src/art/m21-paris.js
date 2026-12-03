@@ -391,54 +391,54 @@ function makeZincRoofPBR(baseHex, seamDarkHex, seamLightHex, seed = 1, patinaBoo
   gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
   gR.fillStyle = 'rgb(184,184,184)'; gR.fillRect(0, 0, S, S);
 
-  // Authentic Parisian standing-seam zinc bays ("zinc à tasseaux") with BOLD mipmap-proof vertical batten rolls & staggered horizontal lap courses!
-  // Reads unmistakably at proof distance in Shots 09, 10 & wide vista (kills flat grey-blue roof sheets!)
-  const nBays = 6;
+  // Authentic Parisian standing-seam zinc bays ("zinc à tasseaux") with BOLD macro-scale & mipmap-proof coursing!
+  // Alternating panel luminance + deep 14px dark seam troughs + bold 9px horizontal laps stay crisply readable even at 150-300m in Wide Vista!
+  const nBays = 5;
   const bayW = S / nBays;
-  const nCourses = 7;
+  const nCourses = 6;
   const ch = S / nCourses;
   for (let b = 0; b < nBays; b++) {
     const bx = Math.round(b * bayW);
     const bw = Math.round((b + 1) * bayW) - bx;
+    const bayShift = (b % 2 === 0 ? 0.08 : -0.09);
     const lapOff = (b % 2) * Math.round(ch * 0.5);
     for (let ci = -1; ci <= nCourses; ci++) {
       const cy = Math.round(ci * ch - lapOff);
       const h = Math.round(ch);
-      const delta = (R() - 0.5) * 0.28;
+      const delta = bayShift + (R() - 0.5) * 0.30;
       gD.fillStyle = delta >= 0
-        ? `rgba(218,228,238,${delta.toFixed(3)})`
-        : `rgba(12,18,26,${(-delta).toFixed(3)})`;
-      gD.fillRect(bx + 12, cy, bw - 14, h);
-      // Subtle top-to-bottom panel shading so every staggered zinc sheet reads individually
+        ? `rgba(222,232,242,${Math.min(0.42, delta).toFixed(3)})`
+        : `rgba(10,15,22,${Math.min(0.42, -delta).toFixed(3)})`;
+      gD.fillRect(bx + 14, cy, bw - 16, h);
       const pg = gD.createLinearGradient(bx, cy, bx, cy + h);
-      pg.addColorStop(0.0, 'rgba(12,18,26,0.22)');
-      pg.addColorStop(0.28, 'rgba(12,18,26,0.0)');
-      pg.addColorStop(0.88, 'rgba(220,232,244,0.16)');
-      pg.addColorStop(1.0, 'rgba(10,14,20,0.42)');
+      pg.addColorStop(0.0, 'rgba(10,15,22,0.30)');
+      pg.addColorStop(0.28, 'rgba(10,15,22,0.0)');
+      pg.addColorStop(0.84, 'rgba(224,236,246,0.22)');
+      pg.addColorStop(1.0, 'rgba(8,12,18,0.55)');
       gD.fillStyle = pg;
-      gD.fillRect(bx + 12, cy, bw - 14, h);
-      // Bold staggered horizontal solder cross-lap seam ("agrafure") — 7px dark shadow + 4px bright lip!
-      gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.82; gD.fillRect(bx + 8, cy + h - 7, bw - 10, 7);
-      gD.fillStyle = seamLightHex; gD.globalAlpha = 0.56; gD.fillRect(bx + 8, cy + h - 11, bw - 10, 4);
+      gD.fillRect(bx + 14, cy, bw - 16, h);
+      // Mipmap-proof staggered horizontal solder cross-lap ("agrafure") — 10px dark shadow + 5px bright lip!
+      gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.90; gD.fillRect(bx + 10, cy + h - 10, bw - 12, 10);
+      gD.fillStyle = seamLightHex; gD.globalAlpha = 0.68; gD.fillRect(bx + 10, cy + h - 15, bw - 12, 5);
       gD.globalAlpha = 1.0;
-      gN.fillStyle = 'rgb(128,44,218)'; gN.fillRect(bx + 8, cy + h - 8, bw - 10, 8);
-      gN.fillStyle = 'rgb(128,208,224)'; gN.fillRect(bx + 8, cy, bw - 10, 5);
+      gN.fillStyle = 'rgb(128,38,214)'; gN.fillRect(bx + 10, cy + h - 10, bw - 12, 10);
+      gN.fillStyle = 'rgb(128,214,220)'; gN.fillRect(bx + 10, cy, bw - 12, 6);
     }
 
-    // Bold raised vertical standing-seam zinc batten roll ("tasseau"): 10px deep shadow + 10px sunlit crest + 6px flank!
-    gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.88; gD.fillRect(bx, 0, 10, S);
-    gD.fillStyle = seamLightHex; gD.globalAlpha = 0.78; gD.fillRect(bx + 10, 0, 9, S);
-    gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.64; gD.fillRect(bx + 19, 0, 5, S);
+    // Mipmap-proof bold vertical standing-seam zinc batten roll ("tasseau"): 14px deep shadow + 11px sunlit crest + 7px flank!
+    gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.92; gD.fillRect(bx, 0, 14, S);
+    gD.fillStyle = seamLightHex; gD.globalAlpha = 0.84; gD.fillRect(bx + 14, 0, 11, S);
+    gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.72; gD.fillRect(bx + 25, 0, 7, S);
     gD.globalAlpha = 1.0;
-    gN.fillStyle = 'rgb(36,128,208)'; gN.fillRect(bx, 0, 10, S);
-    gN.fillStyle = 'rgb(220,128,208)'; gN.fillRect(bx + 10, 0, 9, S);
-    gN.fillStyle = 'rgb(72,128,232)'; gN.fillRect(bx + 19, 0, 5, S);
+    gN.fillStyle = 'rgb(30,128,204)'; gN.fillRect(bx, 0, 14, S);
+    gN.fillStyle = 'rgb(226,128,204)'; gN.fillRect(bx + 14, 0, 11, S);
+    gN.fillStyle = 'rgb(66,128,228)'; gN.fillRect(bx + 25, 0, 7, S);
 
-    const rv = Math.round(158 + R() * 50);
+    const rv = Math.round(154 + R() * 54);
     gR.fillStyle = `rgb(${rv},${rv},${rv})`;
-    gR.fillRect(bx + 20, 0, bw - 20, S);
-    gR.fillStyle = 'rgb(120,120,120)';
-    gR.fillRect(bx + 8, 0, 10, S);
+    gR.fillRect(bx + 26, 0, bw - 26, S);
+    gR.fillStyle = 'rgb(112,112,112)';
+    gR.fillRect(bx + 10, 0, 14, S);
   }
 
   // Soft rainwater & oxidized pewter patina washes (restrained so standing-seam ribs stay crisp!)
@@ -794,51 +794,48 @@ function makeSlateRoofPBR(seed = 1) {
   gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
   gR.fillStyle = 'rgb(188,188,188)'; gR.fillRect(0, 0, S, S);
 
-  // Authentic coursed French Angers slate shingles ("Ardoises d'Angers") — 16 uniform overlapping horizontal courses × 16 staggered narrow slates!
-  const nRows = 16;
-  const nCols = 16;
+  // Authentic coursed French Angers slate shingles ("Ardoises d'Angers") — mipmap-proof bold courses readable even on distant roofs in Wide Vista!
+  const nRows = 10;
+  const nCols = 10;
   const rh = S / nRows;
   const cw = S / nCols;
   for (let r = 0; r < nRows; r++) {
     const y = Math.round(r * rh);
     const h = Math.round((r + 1) * rh) - y;
     const rowOff = (r % 2) * Math.round(cw * 0.5);
+    const rowShift = (r % 2 === 0 ? 7 : -7);
     for (let c = -1; c <= nCols; c++) {
       const x = Math.round(c * cw - rowOff);
-      const w = Math.round(cw) - 2;
-      // Cohesive Angers blue-charcoal slate palette with crisp cleaved lower course lip so even shaded roofs read coursed!
-      const base = 54 + Math.floor(R() * 24);
-      const blue = 12 + Math.floor(R() * 10);
-      const red = Math.floor((R() - 0.5) * 7);
-      const sr = Math.max(36, Math.min(96, base + red));
-      const sg = Math.max(42, Math.min(104, base + 6));
-      const sb = Math.max(54, Math.min(122, base + blue));
-      // Subtle top-to-bottom slate gradient (darker under upper course overlap, brighter cleaved lower edge)
+      const w = Math.round(cw) - 3;
+      const base = 52 + rowShift + Math.floor(R() * 28);
+      const blue = 12 + Math.floor(R() * 12);
+      const red = Math.floor((R() - 0.5) * 8);
+      const sr = Math.max(32, Math.min(104, base + red));
+      const sg = Math.max(38, Math.min(112, base + 6));
+      const sb = Math.max(48, Math.min(130, base + blue));
       const sgGrad = gD.createLinearGradient(x, y, x, y + h);
-      sgGrad.addColorStop(0.0, `rgb(${Math.max(22, sr - 12)},${Math.max(26, sg - 12)},${Math.max(34, sb - 12)})`);
+      sgGrad.addColorStop(0.0, `rgb(${Math.max(16, sr - 18)},${Math.max(20, sg - 18)},${Math.max(28, sb - 16)})`);
       sgGrad.addColorStop(0.32, `rgb(${sr},${sg},${sb})`);
-      sgGrad.addColorStop(0.90, `rgb(${Math.min(142, sr + 14)},${Math.min(150, sg + 14)},${Math.min(168, sb + 14)})`);
-      sgGrad.addColorStop(1.0, `rgb(${Math.max(16, sr - 18)},${Math.max(20, sg - 18)},${Math.max(26, sb - 18)})`);
+      sgGrad.addColorStop(0.86, `rgb(${Math.min(156, sr + 20)},${Math.min(164, sg + 20)},${Math.min(182, sb + 22)})`);
+      sgGrad.addColorStop(1.0, `rgb(${Math.max(10, sr - 26)},${Math.max(14, sg - 26)},${Math.max(20, sb - 24)})`);
       gD.fillStyle = sgGrad;
-      gD.fillRect(x + 1, y + 1, w, h - 2);
+      gD.fillRect(x + 2, y + 1, w, h - 2);
 
-      // Crisp horizontal course-lap shadow & fine slate vertical gap
-      gD.fillStyle = 'rgba(8,11,16,0.66)';
-      gD.fillRect(x, y + h - 4, Math.round(cw), 4);
-      gD.fillStyle = 'rgba(10,13,20,0.52)';
-      gD.fillRect(x, y, 2, h);
-      // Clear pale cleaved lower slate lip highlight (makes horizontal courses unmistakable in Shot 06!)
-      gD.fillStyle = 'rgba(196,210,228,0.30)';
-      gD.fillRect(x + 2, y + h - 6, w - 2, 2.0);
+      // Bold mipmap-proof horizontal course-lap shadow & cleaved lower slate lip highlight
+      gD.fillStyle = 'rgba(6,9,14,0.82)';
+      gD.fillRect(x, y + h - 7, Math.round(cw), 7);
+      gD.fillStyle = 'rgba(8,11,18,0.68)';
+      gD.fillRect(x, y, 4, h);
+      gD.fillStyle = 'rgba(208,220,238,0.44)';
+      gD.fillRect(x + 3, y + h - 10, w - 3, 3.0);
 
       // Crisp stepped horizontal course overlap normal bevels & slate edge bevels
-      gN.fillStyle = 'rgb(128,134,254)'; gN.fillRect(x + 2, y + 1, w - 2, h - 5);
-      gN.fillStyle = 'rgb(128,68,236)';  gN.fillRect(x + 1, y + h - 4, w, 4);
-      gN.fillStyle = 'rgb(96,128,246)';  gN.fillRect(x + 1, y + 1, 2, h - 2);
-      gN.fillStyle = 'rgb(160,128,246)'; gN.fillRect(x + w - 1, y + 1, 2, h - 2);
+      gN.fillStyle = 'rgb(128,134,254)'; gN.fillRect(x + 3, y + 1, w - 3, h - 8);
+      gN.fillStyle = 'rgb(128,46,222)';  gN.fillRect(x + 1, y + h - 7, w, 7);
+      gN.fillStyle = 'rgb(84,128,236)';  gN.fillRect(x + 1, y + 1, 3, h - 2);
+      gN.fillStyle = 'rgb(172,128,236)'; gN.fillRect(x + w - 2, y + 1, 3, h - 2);
 
-      // Authentic satin-matte cleaved slate roughness variation
-      const rv = Math.round(166 + R() * 38);
+      const rv = Math.round(162 + R() * 44);
       gR.fillStyle = `rgb(${rv},${rv},${rv})`;
       gR.fillRect(x + 1, y + 1, w, h - 2);
     }
@@ -1590,6 +1587,68 @@ function makeLancetStainedGlassPBR(variant = 0) {
  * Coursed arch-following Lutetian limestone voussoir barrel-vault PBR (512×512) for Pont Royal & Seine bridge soffits:
  * Staggered dressed stone courses with crisp recessed mortar joints and ZERO diagonal antiTile seam!
  */
+/**
+ * High-contrast 3-tone medieval Parisian Cathedral & Conciergerie Weathered Lutetian Limestone PBR:
+ *   - 'soot': dark pre-Malraux coal-soot & vertical rainwater drip streaks (lower courses, beneath rose & string courses, shadow reveals)
+ *   - 'mid' : warm honey-ochre coursed ashlar with bold block-to-block tonal variation & subtle rain patina
+ *   - 'pale': sun-bleached creamy-ivory carved dressed limestone (tower crowns, balustrades, transept gable, pinnacles, pilasters, cornice caps)
+ */
+function makeCathedralStonePBR(mode = 'mid') {
+  if (!HAS_DOM) return {};
+  const S = 512;
+  const cD = document.createElement('canvas'); cD.width = cD.height = S;
+  const cN = document.createElement('canvas'); cN.width = cN.height = S;
+  const gD = cD.getContext('2d'), gN = cN.getContext('2d');
+  const R = makeRng(mode === 'soot' ? 116301 : mode === 'pale' ? 116303 : 116302);
+  const cfg = mode === 'soot'
+    ? { bg: '#3e382f', base: [122, 112, 98],  spread: 34, mortar: 'rgba(26,22,18,0.86)', sootN: 55, sootA: 0.34 }
+    : mode === 'pale'
+      ? { bg: '#a89f8e', base: [232, 224, 206], spread: 24, mortar: 'rgba(98,90,78,0.68)', sootN: 16, sootA: 0.10 }
+      : { bg: '#6e6556', base: [186, 173, 148], spread: 36, mortar: 'rgba(48,42,34,0.78)', sootN: 30, sootA: 0.20 };
+  gD.fillStyle = cfg.bg; gD.fillRect(0, 0, S, S);
+  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
+  const nRows = 10, nCols = 5;
+  const rh = S / nRows, cw = S / nCols;
+  for (let r = 0; r < nRows; r++) {
+    const y = Math.round(r * rh), h = Math.round((r + 1) * rh) - y;
+    const off = (r % 2) * Math.round(cw * 0.5);
+    for (let c = -1; c <= nCols; c++) {
+      const x = Math.round(c * cw - off), w = Math.round(cw);
+      const dv = Math.round((R() - 0.5) * cfg.spread * 2);
+      const warm = Math.round((R() - 0.5) * 14);
+      const sr = Math.max(40, Math.min(248, cfg.base[0] + dv + warm));
+      const sg = Math.max(38, Math.min(244, cfg.base[1] + dv + Math.round(warm * 0.6)));
+      const sb = Math.max(34, Math.min(234, cfg.base[2] + dv - Math.round(warm * 0.4)));
+      gD.fillStyle = `rgb(${sr},${sg},${sb})`;
+      gD.fillRect(x + 2, y + 2, w - 4, h - 4);
+      // Chiselled block weathering grain
+      for (let i = 0; i < 10; i++) {
+        gD.fillStyle = R() < 0.55 ? 'rgba(34,28,22,0.12)' : 'rgba(248,242,228,0.10)';
+        gD.fillRect(x + 4 + R() * (w - 12), y + 4 + R() * (h - 10), 6 + R() * 14, 3 + R() * 6);
+      }
+      gD.fillStyle = cfg.mortar; gD.fillRect(x, y, w, 3); gD.fillRect(x, y, 3, h);
+      gN.fillStyle = 'rgb(128,58,228)'; gN.fillRect(x, y, w, 4);
+      gN.fillStyle = 'rgb(128,198,228)'; gN.fillRect(x, y + h - 3, w, 3);
+      gN.fillStyle = 'rgb(58,128,228)'; gN.fillRect(x, y, 4, h);
+    }
+  }
+  // Vertical pre-Malraux Parisian rainwater soot & mineral weathering streaks!
+  for (let i = 0; i < cfg.sootN; i++) {
+    const sx = R() * S, sy = R() * S, sw = 10 + R() * 34, sh = 45 + R() * 180;
+    const gr = gD.createLinearGradient(sx, sy, sx, sy + sh);
+    gr.addColorStop(0.0, `rgba(28,24,20,${(cfg.sootA * (0.5 + R() * 0.7)).toFixed(3)})`);
+    gr.addColorStop(0.6, `rgba(38,34,28,${(cfg.sootA * 0.45).toFixed(3)})`);
+    gr.addColorStop(1.0, 'rgba(38,34,28,0)');
+    gD.fillStyle = gr;
+    gD.fillRect(sx, sy, sw, sh);
+    if (sy + sh > S) gD.fillRect(sx, sy - S, sw, sh);
+  }
+  const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
+  const normalMap = new THREE.CanvasTexture(cN);
+  for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+  return { map, normalMap };
+}
+
 function makeBridgeSoffitPBR() {
   if (!HAS_DOM) return {};
   const S = 512;
@@ -2173,6 +2232,30 @@ export function parisMaterial(rawName) {
     case 'stone_aged':
       m = tintedDressing('ashlar', 0xb6ad9c, { roughness: 0.91, metalness: 0.0, normalScale: 1.65, aoIntensity: 0.92, macro: 1.75, name: key });
       break;
+    case 'nd_stone_soot': {
+      const pbr = makeCathedralStonePBR('soot');
+      m = new THREE.MeshStandardMaterial({
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.75, 1.75),
+        roughness: 0.94, metalness: 0.0, name: 'paris:nd_stone_soot',
+      });
+      break;
+    }
+    case 'nd_stone_mid': {
+      const pbr = makeCathedralStonePBR('mid');
+      m = new THREE.MeshStandardMaterial({
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.65, 1.65),
+        roughness: 0.88, metalness: 0.0, name: 'paris:nd_stone_mid',
+      });
+      break;
+    }
+    case 'nd_stone_pale': {
+      const pbr = makeCathedralStonePBR('pale');
+      m = new THREE.MeshStandardMaterial({
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.55, 1.55),
+        roughness: 0.82, metalness: 0.0, name: 'paris:nd_stone_pale',
+      });
+      break;
+    }
     case 'bridge_pier':
       // Bright weathered Lutetian limestone bridge cutwaters & voussoirs catching reflected Seine river bounce (ZERO black waterline or diagonal blotch!)
       m = tintedDressing('ashlar', 0xd6cbb6, { roughness: 0.86, metalness: 0.0, normalScale: 1.48, aoIntensity: 0.62, emissive: 0x3b352a, emissiveIntensity: 0.30, macro: 1.40, name: key });
@@ -7987,17 +8070,54 @@ function buildParisFountainFX(world) {
     t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
     return t;
   };
+  // Dedicated airy broken-strand texture for the wide lower Concorde bowl curtain:
+  // ~55% open transparent air gaps between shimmering falling water ribbons so dark bronze deities & gold bowls gleam clearly through (NEVER white plastic!)
+  const makeLowerBrokenRibbonTex = () => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 512, 256);
+    const topLip = ctx.createLinearGradient(0, 0, 0, 26);
+    topLip.addColorStop(0.0, 'rgba(255,255,255,0.72)');
+    topLip.addColorStop(0.55, 'rgba(220,244,255,0.28)');
+    topLip.addColorStop(1.0, 'rgba(210,240,252,0)');
+    ctx.fillStyle = topLip; ctx.fillRect(0, 0, 512, 26);
+    // Distinct separated lacy falling ribbons with generous clear gaps between them
+    for (let i = 0; i < 24; i++) {
+      const x = (i / 24) * 512 + (R() - 0.5) * 7;
+      const rw = 2.5 + R() * 5.2;
+      const a = 0.24 + R() * 0.42;
+      const rg = ctx.createLinearGradient(x, 0, x + rw, 0);
+      rg.addColorStop(0.0, 'rgba(215,244,255,0)');
+      rg.addColorStop(0.42, `rgba(248,254,255,${a.toFixed(3)})`);
+      rg.addColorStop(0.70, `rgba(205,238,252,${(a * 0.65).toFixed(3)})`);
+      rg.addColorStop(1.0, 'rgba(205,238,252,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(x, 4, rw, 244);
+    }
+    for (let i = 0; i < 160; i++) {
+      const x = R() * 512, y = 16 + R() * 230, rad = 1.0 + R() * 2.4;
+      ctx.fillStyle = `rgba(255,255,255,${(0.28 + R() * 0.50).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(3.6, 1.0);
+    return t;
+  };
   const waterfallVeilTex = makeWaterfallVeilTex();
+  const lowerRibbonTex = makeLowerBrokenRibbonTex();
   const geyserFanTex = makeGeyserFanTex();
   const plumeTex = makePlumeTex();
 
   const veilMat = new THREE.MeshBasicMaterial({
-    map: waterfallVeilTex, color: 0xf0fbff, transparent: true, opacity: 0.62,
-    depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_waterfall_veil',
+    map: waterfallVeilTex, color: 0xf0fbff, transparent: true, opacity: 0.56,
+    depthWrite: false, side: THREE.FrontSide, name: 'paris:concorde_waterfall_veil',
   });
   const lowerVeilMat = new THREE.MeshBasicMaterial({
-    map: waterfallVeilTex, color: 0xe6f8ff, transparent: true, opacity: 0.48,
-    depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_lower_waterfall_veil',
+    // FrontSide prevents double-wall back-face overlap from piling up into opaque white plastic!
+    map: lowerRibbonTex, color: 0xe6f8ff, transparent: true, opacity: 0.44,
+    depthWrite: false, side: THREE.FrontSide, name: 'paris:concorde_lower_waterfall_veil',
   });
   const geyserMat = new THREE.MeshBasicMaterial({
     map: geyserFanTex, color: 0xf8feff, transparent: true, opacity: 0.86,
@@ -8244,6 +8364,7 @@ function buildParisFountainFX(world) {
       streamTex.offset.x = (streamTex.offset.x - dt * 1.65) % 1;
       cascadeTex.offset.y = (cascadeTex.offset.y + dt * 1.45) % 1;
       waterfallVeilTex.offset.y = (waterfallVeilTex.offset.y + dt * 1.55) % 1;
+      lowerRibbonTex.offset.y = (lowerRibbonTex.offset.y + dt * 1.65) % 1;
       if (poolMat?.normalMap) {
         poolMat.normalMap.offset.x = (poolMat.normalMap.offset.x + dt * 0.08) % 1;
         poolMat.normalMap.offset.y = (poolMat.normalMap.offset.y + dt * 0.06) % 1;
@@ -8280,6 +8401,27 @@ export function buildM21ParisArt(world) {
   for (const id of ['eiffel_pier_n', 'eiffel_pier_s', 'eiffel_pier_w', 'eiffel_pier_e']) {
     const o = world.structures?.get?.(id)?.object3d;
     if (o) o.visible = false;
+  }
+  // Close the far-east right-horizon ground gap (exact Wide Vista r42-04 sightline x_img=80-86% north of Seine!) by reusing existing Haussmann GLBs (0 new GLBs, 0 bytes!)
+  const horizonClosures = [
+    ['haussmann_block.glb', 478, 122,  0.14, 1.08],
+    ['haussmann_tall.glb',  496, 132, -0.06, 1.12],
+    ['haussmann_block.glb', 514, 142,  0.08, 1.15],
+    ['haussmann_tall.glb',  534, 150,  0.12, 1.18],
+    ['haussmann_block.glb', 554, 158, -0.04, 1.20],
+    ['haussmann_tall.glb',  574, 166,  0.10, 1.22],
+    ['haussmann_block.glb', 520, 124, -0.10, 1.14],
+    ['haussmann_tall.glb',  548, 138,  0.06, 1.18],
+  ];
+  for (const [file, hx, hz, ry, sc] of horizonClosures) {
+    waits.push(loadParisGLB(file).then((scene) => {
+      if (!scene || !world.scene || world.disposed) return;
+      scene.position.set(hx, 0, hz);
+      scene.rotation.y = ry;
+      scene.scale.setScalar(sc);
+      scene.name = `m21:horizon_closure_${hx}_${hz}`;
+      world.scene.add(scene);
+    }));
   }
   buildBridgeCharges(world);
   buildParisGroundDressing(world);
