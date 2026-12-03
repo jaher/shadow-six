@@ -160,8 +160,16 @@ void main(){
   // (two-phase flow map: bounded offsets, no shear over long sessions)
   float patchN = flowTex(foamTex, vXZ + vec2(3.0, 2.0)/TL*time*41.0, flow*0.8, 41.0, 8.0, 0.1).g;
   float ruffle = smoothstep(0.25, 0.8, patchN);
-  float rough = mix(river ? 0.35 : 0.45, river ? 1.5 : 1.35, ruffle) + vBody.b*0.8;
+  float rough = mix(river ? 0.55 : 0.45, river ? 1.85 : 1.35, ruffle) + vBody.b*0.8;
   slope *= rough;
+  if (river) {
+    // Band-limited smooth anisotropic Seine current lines (mip-filtered texture sample — zero high-frequency moiré aliasing!)
+    vec2 fDir = length(flow) > 1e-4 ? normalize(flow) : vec2(1.0, 0.0);
+    vec2 fPerp = vec2(-fDir.y, fDir.x);
+    vec2 anisoXZ = vec2(dot(vXZ, fDir) * 0.35, dot(vXZ, fPerp) * 1.45);
+    float cStreak = flowTex(foamTex, anisoXZ, vec2(0.8, 0.0), 16.0, 8.0, 0.1).r - 0.5;
+    slope += fPerp * (cStreak * 0.16 * (0.55 + 0.65 * ruffle));
+  }
   // slope variance the pixel cannot resolve (mip-averaged normals) → widened lobe + reflection spread (Toksvig-like)
   float sig = clamp(0.03 + 0.05*log2(1.0 + footprint*10.0), 0.0, 0.25)*(0.4 + 0.8*ruffle)*sheen;
   vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
@@ -271,8 +279,10 @@ void main(){
   for (int i = 0; i < 3; i++) {
     float NVi = max(dot(Ns[i], V), 0.0);
     float Fi = (0.02 + 0.98*pow(1.0 - NVi, 5.0))*(1.0 - 0.85*subCov);   // (his dark shape not washed out by the sky)
+    if (river) Fi = min(Fi, 0.42); // keep deep olive-slate river depth readable even at low grazing bank cameras!
     vec3 Ri = reflect(-V, Ns[i]); Ri.y = abs(Ri.y);
     vec3 ri = mix(envLookup(Ri), planar, planarA);
+    if (river) ri = mix(scatterColor * 1.35, ri, 0.64);
     col += mix(refr, ri, Fi)/3.0; refl += ri/3.0; Favg += Fi/3.0;
   }
   float NV = max(dot(N, V), 0.0);

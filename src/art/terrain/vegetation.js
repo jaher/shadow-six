@@ -390,7 +390,7 @@ const vegVertex = (vs, leaf, needle, lod, depthNormal = false) => {
  */
 function makeMaterials(tex, U, kind, lod = null) {
   const leaf = kind === 'leaf';
-  const mat = new THREE.MeshStandardMaterial({ roughness: leaf ? 0.7 : 0.92, metalness: 0, side: leaf ? THREE.DoubleSide : THREE.FrontSide, alphaTest: leaf ? 0.45 : 0 });
+  const mat = new THREE.MeshStandardMaterial({ roughness: leaf ? 0.86 : 0.92, metalness: 0, side: leaf ? THREE.DoubleSide : THREE.FrontSide, alphaTest: leaf ? 0.45 : 0 });
   mat.normalMap = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); // enables perturbNormal2Arb
   mat.normalMap.needsUpdate = true;
   mat.userData.U = U; // shared vegetation uniforms (season, wind, snow): tests / tools
@@ -425,15 +425,20 @@ function makeMaterials(tex, U, kind, lod = null) {
           #else
           vec3 sunL = vec3(uSunI);
           #endif
-          float shadeLift = 0.04 + 0.11 * smoothstep(0.25, -0.45, nl);
-          vec3 trans = diffuseColor.rgb * vec3(0.92, 1.08, 0.56) * (shadeLift * uSunI + sunL * (0.24 * back + 0.32 * trl)) * thin * (1.0 - scCov);
-          reflectedLight.directDiffuse += trans * mix(0.78, 1.0, vExt.x);
-          reflectedLight.indirectDiffuse *= 1.42 * mix(0.78, 1.0, vExt.x);`);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.80, 1.04, 0.70), 0.36);
+          float shadeLift = 0.03 + 0.08 * smoothstep(0.25, -0.45, nl);
+          vec3 trans = diffuseColor.rgb * vec3(0.86, 1.04, 0.52) * (shadeLift * uSunI + sunL * (0.16 * back + 0.14 * trl)) * thin * (1.0 - scCov);
+          reflectedLight.directDiffuse += trans * mix(0.76, 1.0, vExt.x);
+          reflectedLight.indirectDiffuse *= 1.12 * mix(0.76, 1.0, vExt.x);`);
     } else {
       f = f.replace('#include <normal_fragment_maps>', `
         vec3 mapN = texture(tArrN, vVUv).xyz * 2.0 - 1.0;
         mapN.xy *= 1.4;
-        normal = normalize(tbn * mapN);`);
+        normal = normalize(tbn * mapN);`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        // Warm ambient street-bounce lift on shaded tree trunks so close-up bark keeps wood-grain detail instead of reading near-black!
+        reflectedLight.indirectDiffuse *= 1.55;
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.16, 0.14, 0.11);`);
     }
     // bark: thin limbs and twigs (flex) hold little snow — snow-capped twigs drew a white skeleton through pine crowns
     f = f.replace('#include <color_fragment>', `#include <color_fragment>

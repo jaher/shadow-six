@@ -58,7 +58,7 @@ export const WATER_PRESETS = {
   sea: { absorb: [0.42, 0.075, 0.045], scatter: [0.010, 0.060, 0.070], foam: [0.9, 0.92, 0.93], roughness: 0.09, sss: 1.2 },
   harbor: { absorb: [0.75, 0.30, 0.32], scatter: [0.020, 0.046, 0.040], foam: [0.82, 0.84, 0.80], roughness: 0.08, sss: 0.9, turbidity: 0.1 },
   lake: { absorb: [0.60, 0.26, 0.30], scatter: [0.012, 0.035, 0.030], foam: [0.80, 0.80, 0.76], roughness: 0.05, sss: 0 },
-  river: { absorb: [1.00, 0.62, 0.85], scatter: [0.050, 0.060, 0.036], foam: [0.80, 0.80, 0.75], roughness: 0.07, sss: 0, sheen: 1.6 },
+  river: { absorb: [1.18, 0.58, 0.84], scatter: [0.022, 0.044, 0.032], foam: [0.80, 0.80, 0.75], roughness: 0.09, sss: 0, sheen: 1.15 },
   fjord: { absorb: [0.75, 0.32, 0.26], scatter: [0.004, 0.018, 0.024], foam: [0.86, 0.9, 0.93], roughness: 0.06, sss: 0.6 },
   reservoir: { absorb: [0.55, 0.20, 0.22], scatter: [0.010, 0.040, 0.042], foam: [0.82, 0.83, 0.80], roughness: 0.05, sss: 0 },
   // from W-B's turbidity looks: `turbidity` (1/m) is extinction by suspended matter added to absorption

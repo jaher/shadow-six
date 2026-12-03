@@ -50,47 +50,102 @@ function makeRng(seed) {
   };
 }
 
-/** Procedural stained-glass rose window texture (512px) for Notre-Dame de Paris. */
-function makeRoseWindowTexture() {
-  if (!HAS_DOM) return null;
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 512;
-  const g = c.getContext('2d');
+/**
+ * High-relief leaded stained-glass rose window PBR (512×512) for Notre-Dame de Paris:
+ * Intricate 13th-century jewel-toned petal/trefoil mosaic (Chartres sapphire, ruby, emerald, amethyst, antique amber)
+ * paired with raised matte-charcoal lead-came normal bevels & glass-vs-lead roughness contrast (NEVER a flat radial print!).
+ */
+function makeRoseWindowPBR() {
+  if (!HAS_DOM) return {};
+  const S = 512;
+  const cD = document.createElement('canvas'); cD.width = cD.height = S;
+  const cN = document.createElement('canvas'); cN.width = cN.height = S;
+  const cR = document.createElement('canvas'); cR.width = cR.height = S;
+  const g = cD.getContext('2d'), gN = cN.getContext('2d'), gR = cR.getContext('2d');
   const cx = 256, cy = 256;
-  g.fillStyle = '#120f18';
-  g.fillRect(0, 0, 512, 512);
-  const rings = [
-    [236, '#182c66'], [208, '#881b2a'], [172, '#1d4474'], [136, '#b88424'],
-    [100, '#204650'], [68, '#8e202e'], [36, '#d6a638'],
+  const R = makeRng(12600825);
+
+  g.fillStyle = '#0d0c12'; g.fillRect(0, 0, S, S);
+  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
+  gR.fillStyle = 'rgb(218,218,218)'; gR.fillRect(0, 0, S, S);
+
+  const jewelSet = ['#17367d', '#2452a6', '#8f192b', '#b5283a', '#c9962c', '#1a5a4e', '#4c266e', '#266294'];
+  // 4 concentric rings of individually varied leaded stained-glass wedges (subtle antique glass thickness mottling per pane!)
+  const ringSpecs = [
+    [238, 198, 24],
+    [198, 148, 24],
+    [148, 96, 16],
+    [96, 44, 12],
   ];
-  for (const [r, col] of rings) {
-    g.fillStyle = col;
-    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+  for (let ri = 0; ri < ringSpecs.length; ri++) {
+    const [rOut, rIn, count] = ringSpecs[ri];
+    for (let k = 0; k < count; k++) {
+      const a0 = (k / count) * Math.PI * 2;
+      const a1 = ((k + 1) / count) * Math.PI * 2;
+      const am = 0.5 * (a0 + a1);
+      const col = jewelSet[(k * 3 + ri * 2 + Math.floor(R() * 2)) % jewelSet.length];
+      g.save();
+      g.beginPath();
+      g.arc(cx, cy, rOut, a0, a1);
+      g.arc(cx, cy, rIn, a1, a0, true);
+      g.closePath();
+      const pg = g.createRadialGradient(cx + Math.cos(am) * (rIn + (rOut - rIn) * 0.45), cy + Math.sin(am) * (rIn + (rOut - rIn) * 0.45), 2, cx + Math.cos(am) * ((rIn + rOut) * 0.5), cy + Math.sin(am) * ((rIn + rOut) * 0.5), (rOut - rIn) * 0.72);
+      pg.addColorStop(0, col);
+      pg.addColorStop(1, '#0d101b');
+      g.fillStyle = pg; g.fill();
+      g.restore();
+
+      // Glossy glass region in roughnessMap
+      gR.beginPath();
+      gR.arc(cx, cy, rOut - 3, a0 + 0.02, a1 - 0.02);
+      gR.arc(cx, cy, rIn + 3, a1 - 0.02, a0 + 0.02, true);
+      gR.closePath();
+      gR.fillStyle = 'rgb(44,44,44)'; gR.fill();
+
+      // Pointed trefoil / quatrefoil medallion inset inside each outer/mid petal bay
+      const rm = (rOut + rIn) * 0.5;
+      const mx = cx + Math.cos(am) * rm, my = cy + Math.sin(am) * rm;
+      const radM = (rOut - rIn) * (ri < 2 ? 0.30 : 0.28);
+      g.fillStyle = (k + ri) % 3 === 0 ? '#dfb03a' : (k + ri) % 3 === 1 ? '#b22536' : '#2660b2';
+      g.beginPath(); g.arc(mx, my, radM, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#09090e'; g.lineWidth = 3.2; g.stroke();
+      gN.strokeStyle = 'rgb(168,168,215)'; gN.lineWidth = 4.2;
+      gN.beginPath(); gN.arc(mx, my, radM, 0, Math.PI * 2); gN.stroke();
+      // Tiny contrasting jewel boss inside medallion
+      g.fillStyle = (k + ri) % 2 === 0 ? '#f0cf68' : '#2a7260';
+      g.beginPath(); g.arc(mx, my, radM * 0.42, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#09090e'; g.lineWidth = 2.0; g.stroke();
+    }
   }
-  const petals = 24;
-  for (let i = 0; i < petals; i++) {
-    const a = (i / petals) * Math.PI * 2;
-    g.strokeStyle = '#0e0d12';
-    g.lineWidth = 6.0;
-    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * 240, cy + Math.sin(a) * 240); g.stroke();
-    g.fillStyle = i % 3 === 0 ? '#dca838' : i % 3 === 1 ? '#b42634' : '#2456a6';
-    g.beginPath(); g.arc(cx + Math.cos(a + 0.13) * 184, cy + Math.sin(a + 0.13) * 184, 13, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.arc(cx + Math.cos(a + 0.13) * 116, cy + Math.sin(a + 0.13) * 116, 10, 0, Math.PI * 2); g.fill();
+  // Glowing golden-crimson central Christ-in-Majesty core rosette
+  const cg = g.createRadialGradient(cx, cy, 4, cx, cy, 44);
+  cg.addColorStop(0, '#f2cc58'); cg.addColorStop(0.55, '#a82234'); cg.addColorStop(1, '#1a2c62');
+  g.fillStyle = cg; g.beginPath(); g.arc(cx, cy, 44, 0, Math.PI * 2); g.fill();
+  gR.fillStyle = 'rgb(42,42,42)'; gR.beginPath(); gR.arc(cx, cy, 40, 0, Math.PI * 2); gR.fill();
+
+  // Heavy raised lead cames & iron armature bars on albedo, normalMap & matte roughnessMap!
+  const drawCame = (fn, lw) => {
+    g.strokeStyle = '#09090e'; g.lineWidth = lw; fn(g);
+    gN.strokeStyle = 'rgb(184,184,210)'; gN.lineWidth = lw + 2; fn(gN);
+    gR.strokeStyle = 'rgb(225,225,225)'; gR.lineWidth = lw + 1; fn(gR);
+  };
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    drawCame((ctx) => { ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44); ctx.lineTo(cx + Math.cos(a) * 242, cy + Math.sin(a) * 242); ctx.stroke(); }, 5.5);
   }
-  for (const r of [236, 204, 164, 128, 88, 48]) {
-    g.strokeStyle = '#0e0d12'; g.lineWidth = 6.5;
-    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+  for (const r of [238, 198, 148, 96, 44]) {
+    drawCame((ctx) => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); }, 6.2);
   }
-  // Subtle aged dust & radial vignette
-  const vg = g.createRadialGradient(cx, cy, 40, cx, cy, 250);
-  vg.addColorStop(0, 'rgba(255,240,200,0.06)');
-  vg.addColorStop(1, 'rgba(10,8,12,0.38)');
-  g.fillStyle = vg;
-  g.fillRect(0, 0, 512, 512);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
+  // Subtle cathedral patina & corner vignette
+  const vg = g.createRadialGradient(cx, cy, 48, cx, cy, 250);
+  vg.addColorStop(0, 'rgba(255,244,212,0.06)');
+  vg.addColorStop(1, 'rgba(8,6,12,0.34)');
+  g.fillStyle = vg; g.fillRect(0, 0, S, S);
+
+  const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const normalMap = new THREE.CanvasTexture(cN); normalMap.anisotropy = 8;
+  const roughnessMap = new THREE.CanvasTexture(cR); roughnessMap.anisotropy = 8;
+  return { map, normalMap, roughnessMap };
 }
 
 /** Procedural weathered Art Nouveau "METROPOLITAIN" enamel sign texture (1024×256). */
@@ -683,30 +738,30 @@ function makeSlateRoofPBR(seed = 1) {
     for (let c = -1; c <= nCols; c++) {
       const x = Math.round(c * cw - rowOff);
       const w = Math.round(cw) - 2;
-      // Cohesive narrow Angers blue-charcoal slate palette (subtle natural slate variation — NEVER noisy patchwork!)
-      const base = 46 + Math.floor(R() * 20);
-      const blue = 10 + Math.floor(R() * 8);
-      const red = Math.floor((R() - 0.5) * 6);
-      const sr = Math.max(30, Math.min(84, base + red));
-      const sg = Math.max(35, Math.min(90, base + 5));
-      const sb = Math.max(46, Math.min(108, base + blue));
-      // Subtle top-to-bottom slate gradient (darker under upper course overlap, paler sunlit lower edge)
+      // Cohesive Angers blue-charcoal slate palette with crisp cleaved lower course lip so even shaded roofs read coursed!
+      const base = 54 + Math.floor(R() * 24);
+      const blue = 12 + Math.floor(R() * 10);
+      const red = Math.floor((R() - 0.5) * 7);
+      const sr = Math.max(36, Math.min(96, base + red));
+      const sg = Math.max(42, Math.min(104, base + 6));
+      const sb = Math.max(54, Math.min(122, base + blue));
+      // Subtle top-to-bottom slate gradient (darker under upper course overlap, brighter cleaved lower edge)
       const sgGrad = gD.createLinearGradient(x, y, x, y + h);
-      sgGrad.addColorStop(0.0, `rgb(${Math.max(20, sr - 10)},${Math.max(24, sg - 10)},${Math.max(32, sb - 10)})`);
-      sgGrad.addColorStop(0.35, `rgb(${sr},${sg},${sb})`);
-      sgGrad.addColorStop(0.92, `rgb(${Math.min(125, sr + 8)},${Math.min(132, sg + 8)},${Math.min(148, sb + 8)})`);
-      sgGrad.addColorStop(1.0, `rgb(${Math.max(16, sr - 16)},${Math.max(20, sg - 16)},${Math.max(26, sb - 16)})`);
+      sgGrad.addColorStop(0.0, `rgb(${Math.max(22, sr - 12)},${Math.max(26, sg - 12)},${Math.max(34, sb - 12)})`);
+      sgGrad.addColorStop(0.32, `rgb(${sr},${sg},${sb})`);
+      sgGrad.addColorStop(0.90, `rgb(${Math.min(142, sr + 14)},${Math.min(150, sg + 14)},${Math.min(168, sb + 14)})`);
+      sgGrad.addColorStop(1.0, `rgb(${Math.max(16, sr - 18)},${Math.max(20, sg - 18)},${Math.max(26, sb - 18)})`);
       gD.fillStyle = sgGrad;
       gD.fillRect(x + 1, y + 1, w, h - 2);
 
       // Crisp horizontal course-lap shadow & fine slate vertical gap
-      gD.fillStyle = 'rgba(10,13,18,0.52)';
-      gD.fillRect(x, y + h - 3, Math.round(cw), 3);
-      gD.fillStyle = 'rgba(12,15,22,0.42)';
+      gD.fillStyle = 'rgba(8,11,16,0.66)';
+      gD.fillRect(x, y + h - 4, Math.round(cw), 4);
+      gD.fillStyle = 'rgba(10,13,20,0.52)';
       gD.fillRect(x, y, 2, h);
-      // Subtle pale cleaved lower lip highlight
-      gD.fillStyle = 'rgba(176,190,208,0.14)';
-      gD.fillRect(x + 2, y + h - 5, w - 2, 1.5);
+      // Clear pale cleaved lower slate lip highlight (makes horizontal courses unmistakable in Shot 06!)
+      gD.fillStyle = 'rgba(196,210,228,0.30)';
+      gD.fillRect(x + 2, y + h - 6, w - 2, 2.0);
 
       // Crisp stepped horizontal course overlap normal bevels & slate edge bevels
       gN.fillStyle = 'rgb(128,134,254)'; gN.fillRect(x + 2, y + 1, w - 2, h - 5);
@@ -1324,78 +1379,224 @@ function makeObeliskPlaquePBR() {
 }
 
 /**
- * High-res (512×1024, flipY=false) Gothic leaded stained-glass lancet texture for Notre-Dame clerestory & aisle windows:
- *   - Jewel-toned sapphire, ruby, emerald & amber medallions matching the rose window, dark lead cames & twin lancet arches!
+ * High-res (512×1024, flipY=false) varied 13th-century Gothic leaded stained-glass lancet PBR (3 distinct variants!):
+ *   - Variant 0: Chartres Sapphire & Ruby Diamond-Quarry Mosaic + Tall Pointed Figure-Canopy Lancets
+ *   - Variant 1: Antique Gold & Emerald Jesse-Tree Foliate Scrollwork + Cobalt Borders
+ *   - Variant 2: Deep Crimson & Azure Pointed-Quatrefoil Gothic Lancet + Ivory Trefoil Finials
+ * Paired with lead-came normal relief so Notre-Dame's bays NEVER repeat like bullseye wallpaper!
  */
-function makeLancetStainedGlassTexture() {
-  if (!HAS_DOM) return null;
+function makeLancetStainedGlassPBR(variant = 0) {
+  if (!HAS_DOM) return {};
   const W = 512, H = 1024;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d');
-  const R = makeRng(19440888);
+  const cN = document.createElement('canvas'); cN.width = W; cN.height = H;
+  const g = c.getContext('2d'), gN = cN.getContext('2d');
+  const R = makeRng(19440888 + variant * 9173);
 
-  // Deep medieval cathedral sapphire-cobalt stained-glass background field
+  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, W, H);
+  const bgCols = [
+    ['#15295a', '#0f1e42'], // 0: deep Chartres sapphire
+    ['#153d38', '#0e2828'], // 1: deep emerald-teal & gold
+    ['#4f1422', '#310d17'], // 2: deep medieval crimson-ruby
+  ][variant % 3];
   const bg = g.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0.0, '#182b5c');
-  bg.addColorStop(0.5, '#132248');
-  bg.addColorStop(1.0, '#0e1934');
+  bg.addColorStop(0.0, bgCols[0]); bg.addColorStop(1.0, bgCols[1]);
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
 
-  // Diamond leaded glass quarry lattice across the twin lancet fields
-  const jewelCols = ['#1e438a', '#2b5ba8', '#7d1b2d', '#a62639', '#1e5c44', '#b88628', '#3e2a6e', '#284d86'];
-  const cell = 32;
-  for (let y = 180; y < H - 24; y += cell) {
-    for (let x = 24; x < W - 24; x += cell) {
-      g.fillStyle = jewelCols[Math.floor(R() * jewelCols.length)];
-      g.globalAlpha = 0.62 + R() * 0.28;
-      g.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+  const palettes = [
+    ['#1d458e', '#285db0', '#8f1e30', '#c4902a', '#24586a', '#442b72'],
+    ['#1e644c', '#b88c28', '#d6aa3c', '#1e4884', '#2a785e', '#882432'],
+    ['#981d30', '#b82a3e', '#204a96', '#d4a438', '#5c245a', '#c8b482'],
+  ][variant % 3];
+
+  // Diagonal Gothic diamond-quarry leaded glass mosaic across twin lancets
+  const step = 36;
+  for (let y = 188; y < H - 16; y += step) {
+    for (let x = 16; x < W - 16; x += step) {
+      const mx = x + step * 0.5, my = y + step * 0.5;
+      g.fillStyle = palettes[Math.floor(R() * palettes.length)];
+      g.globalAlpha = 0.70 + R() * 0.25;
+      g.beginPath();
+      g.moveTo(mx, y); g.lineTo(x + step, my); g.lineTo(mx, y + step); g.lineTo(x, my); g.closePath();
+      g.fill();
       g.globalAlpha = 1.0;
-      g.strokeStyle = '#0d1018'; g.lineWidth = 2.5;
-      g.strokeRect(x, y, cell, cell);
+      g.strokeStyle = '#0a0c12'; g.lineWidth = 2.6; g.stroke();
+      gN.strokeStyle = 'rgb(168,168,220)'; gN.lineWidth = 3.2;
+      gN.beginPath();
+      gN.moveTo(mx, y); gN.lineTo(x + step, my); gN.lineTo(mx, y + step); gN.lineTo(x, my); gN.closePath();
+      gN.stroke();
     }
   }
 
-  // Twin vertical lancet ruby/gold ornamental border frames & central circular biblical medallions!
-  for (const cx of [136, 376]) {
-    g.strokeStyle = '#c89a34'; g.lineWidth = 10;
-    g.strokeRect(cx - 104, 210, 208, H - 240);
-    g.strokeStyle = '#8b1e2e'; g.lineWidth = 6;
-    g.strokeRect(cx - 94, 220, 188, H - 260);
-    for (const my of [320, 520, 720, 900]) {
-      // Glowing Gothic medallion (crimson outer ring, golden quatrefoil, sapphire core)
-      g.fillStyle = '#9e2032'; g.beginPath(); g.arc(cx, my, 62, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#0a0d14'; g.lineWidth = 5; g.stroke();
-      g.fillStyle = '#d4a43c'; g.beginPath(); g.arc(cx, my, 46, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#0a0d14'; g.lineWidth = 4; g.stroke();
-      g.fillStyle = '#204d98'; g.beginPath(); g.arc(cx, my, 30, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#e8c45e'; g.beginPath(); g.arc(cx, my, 12, 0, Math.PI * 2); g.fill();
+  // Distinct leaded architectural/symbolic motif per variant inside the two tall lancets (x = 136, 376)
+  for (let li = 0; li < 2; li++) {
+    const cx = li === 0 ? 136 : 376;
+    // Ornate leaded perimeter border
+    g.strokeStyle = variant === 1 ? '#d4a83e' : variant === 2 ? '#2656a8' : '#a82234';
+    g.lineWidth = 12; g.strokeRect(cx - 102, 212, 204, H - 242);
+    g.strokeStyle = '#090b10'; g.lineWidth = 4; g.strokeRect(cx - 108, 206, 216, H - 230);
+
+    if (variant === 0) {
+      // Variant 0: Tall Gothic pointed architectural canopies framing robed stained-glass saint figures!
+      for (const fy of [315, 650]) {
+        // Pointed Gothic golden architectural canopy niche
+        g.fillStyle = '#c89830';
+        g.beginPath();
+        g.moveTo(cx - 72, fy + 45); g.lineTo(cx, fy - 42); g.lineTo(cx + 72, fy + 45); g.lineTo(cx + 56, fy + 62); g.lineTo(cx - 56, fy + 62); g.closePath();
+        g.fill(); g.strokeStyle = '#0a0c12'; g.lineWidth = 4.5; g.stroke();
+        // Draped cobalt/crimson figure robe + golden nimbus halo
+        g.fillStyle = '#e2b846'; g.beginPath(); g.arc(cx, fy + 86, 24, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = (li === 0 ? '#9c1e32' : '#1f549e');
+        g.beginPath();
+        g.moveTo(cx - 46, fy + 112); g.lineTo(cx + 46, fy + 112); g.lineTo(cx + 54, fy + 265); g.lineTo(cx - 54, fy + 265); g.closePath();
+        g.fill(); g.stroke();
+        g.fillStyle = (li === 0 ? '#24589c' : '#b88628');
+        g.beginPath();
+        g.moveTo(cx - 24, fy + 116); g.lineTo(cx + 28, fy + 258); g.lineTo(cx - 44, fy + 258); g.closePath();
+        g.fill(); g.stroke();
+      }
+    } else if (variant === 1) {
+      // Variant 1: Flowing golden-emerald Tree-of-Jesse vine tendrils & pointed almond vesica mandorlas!
+      g.strokeStyle = '#d4a63c'; g.lineWidth = 10;
+      g.beginPath(); g.moveTo(cx, H - 40); g.bezierCurveTo(cx - 56, 760, cx + 56, 520, cx, 235); g.stroke();
+      for (const my of [335, 555, 775]) {
+        g.fillStyle = '#1b5a46';
+        g.beginPath(); g.ellipse(cx, my, 52, 82, 0, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#090b10'; g.lineWidth = 5; g.stroke();
+        g.fillStyle = '#dfb23e';
+        g.beginPath(); g.ellipse(cx, my, 32, 54, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = '#8e1e30';
+        g.beginPath(); g.arc(cx, my, 18, 0, Math.PI * 2); g.fill(); g.stroke();
+      }
+    } else {
+      // Variant 2: Pointed Gothic quatrefoils & diamond lozenges (crimson, sapphire & antique ivory!)
+      for (const my of [320, 515, 710, 895]) {
+        // Large diamond lozenge
+        g.fillStyle = '#1d4c96';
+        g.beginPath();
+        g.moveTo(cx, my - 72); g.lineTo(cx + 68, my); g.lineTo(cx, my + 72); g.lineTo(cx - 68, my); g.closePath();
+        g.fill(); g.strokeStyle = '#0a0c12'; g.lineWidth = 5; g.stroke();
+        // 4-lobe quatrefoil cluster inside
+        g.fillStyle = '#d8aa3c';
+        for (const [ox, oy] of [[-22, 0], [22, 0], [0, -22], [0, 22]]) {
+          g.beginPath(); g.arc(cx + ox, my + oy, 18, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = '#0a0c12'; g.lineWidth = 3.5; g.stroke();
+        }
+        g.fillStyle = '#a42234'; g.beginPath(); g.arc(cx, my, 16, 0, Math.PI * 2); g.fill(); g.stroke();
+      }
     }
   }
 
-  // Crown stained-glass oculus rose in the upper pointed tympanum (matching the transept rose palette!)
+  // Distinct upper tympanum oculus trefoil/hexagram rosette per variant
   const rx = 256, ry = 112;
-  g.fillStyle = '#141e3c'; g.beginPath(); g.arc(rx, ry, 86, 0, Math.PI * 2); g.fill();
-  for (let k = 0; k < 12; k++) {
-    const a0 = (k / 12) * Math.PI * 2, a1 = ((k + 1) / 12) * Math.PI * 2;
-    g.fillStyle = k % 3 === 0 ? '#a82234' : k % 3 === 1 ? '#2656a8' : '#d8a63c';
+  g.fillStyle = bgCols[0]; g.beginPath(); g.arc(rx, ry, 86, 0, Math.PI * 2); g.fill();
+  const nPet = variant === 1 ? 8 : variant === 2 ? 6 : 12;
+  for (let k = 0; k < nPet; k++) {
+    const a0 = (k / nPet) * Math.PI * 2, a1 = ((k + 1) / nPet) * Math.PI * 2;
+    g.fillStyle = palettes[k % palettes.length];
     g.beginPath(); g.moveTo(rx, ry); g.arc(rx, ry, 76, a0, a1); g.closePath(); g.fill();
-    g.strokeStyle = '#0d1016'; g.lineWidth = 4; g.stroke();
+    g.strokeStyle = '#0a0c12'; g.lineWidth = 4.2; g.stroke();
   }
-  g.fillStyle = '#e6c052'; g.beginPath(); g.arc(rx, ry, 22, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#0d1016'; g.lineWidth = 5; g.stroke();
+  g.fillStyle = '#e6be4c'; g.beginPath(); g.arc(rx, ry, 20, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#0a0c12'; g.lineWidth = 5; g.stroke();
 
-  // Heavy lead saddle bars & central stone-mullion shadow line
-  g.fillStyle = '#0d1016';
+  // Heavy iron saddle-bars & central mullion shadow
+  g.fillStyle = '#090b10';
   g.fillRect(248, 195, 16, H - 195);
-  for (let sy = 260; sy < H; sy += 120) g.fillRect(0, sy, W, 6);
+  gN.fillStyle = 'rgb(184,184,210)'; gN.fillRect(246, 195, 20, H - 195);
+  for (let sy = 250; sy < H; sy += 118) {
+    g.fillRect(0, sy, W, 6);
+    gN.fillRect(0, sy, W, 8);
+  }
 
-  const t = new THREE.CanvasTexture(c);
-  t.flipY = false;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.ClampToEdgeWrapping;
-  t.wrapT = THREE.ClampToEdgeWrapping;
-  t.anisotropy = 8;
-  return t;
+  const map = new THREE.CanvasTexture(c);
+  map.flipY = false; map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.anisotropy = 8;
+  const normalMap = new THREE.CanvasTexture(cN);
+  normalMap.flipY = false; normalMap.wrapS = normalMap.wrapT = THREE.ClampToEdgeWrapping; normalMap.anisotropy = 8;
+  return { map, normalMap };
+}
+
+/**
+ * Coursed arch-following Lutetian limestone voussoir barrel-vault PBR (512×512) for Pont Royal & Seine bridge soffits:
+ * Staggered dressed stone courses with crisp recessed mortar joints and ZERO diagonal antiTile seam!
+ */
+function makeBridgeSoffitPBR() {
+  if (!HAS_DOM) return {};
+  const S = 512;
+  const cD = document.createElement('canvas'); cD.width = cD.height = S;
+  const cN = document.createElement('canvas'); cN.width = cN.height = S;
+  const gD = cD.getContext('2d'), gN = cN.getContext('2d');
+  const R = makeRng(16850825);
+  gD.fillStyle = '#6a6357'; gD.fillRect(0, 0, S, S);
+  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
+  const nRows = 8, nCols = 4;
+  const rh = S / nRows, cw = S / nCols;
+  for (let r = 0; r < nRows; r++) {
+    const y = Math.round(r * rh), h = Math.round((r + 1) * rh) - y;
+    const off = (r % 2) * Math.round(cw * 0.5);
+    for (let c = -1; c <= nCols; c++) {
+      const x = Math.round(c * cw - off), w = Math.round(cw);
+      const dv = Math.round((R() - 0.5) * 28);
+      const sr = 196 + dv, sg = 186 + Math.round(dv * 0.92), sb = 166 + Math.round(dv * 0.82);
+      gD.fillStyle = `rgb(${sr},${sg},${sb})`;
+      gD.fillRect(x + 3, y + 3, w - 6, h - 6);
+      // Subtle chiselled stone mottling inside each voussoir block
+      for (let i = 0; i < 16; i++) {
+        gD.fillStyle = R() < 0.5 ? 'rgba(65,58,46,0.10)' : 'rgba(244,238,224,0.10)';
+        gD.fillRect(x + 6 + R() * (w - 18), y + 6 + R() * (h - 14), 8 + R() * 18, 4 + R() * 8);
+      }
+      // Crisp recessed stone mortar joint bevels (following the arch curve!)
+      gD.fillStyle = 'rgba(42,38,32,0.72)'; gD.fillRect(x, y, w, 4); gD.fillRect(x, y, 4, h);
+      gD.fillStyle = 'rgba(242,234,218,0.22)'; gD.fillRect(x + 4, y + 4, w - 6, 2);
+      gN.fillStyle = 'rgb(128,62,232)'; gN.fillRect(x, y, w, 5);
+      gN.fillStyle = 'rgb(128,194,232)'; gN.fillRect(x, y + h - 4, w, 4);
+      gN.fillStyle = 'rgb(64,128,232)'; gN.fillRect(x, y, 5, h);
+      gN.fillStyle = 'rgb(192,128,232)'; gN.fillRect(x + w - 4, y, 4, h);
+    }
+  }
+  const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
+  const normalMap = new THREE.CanvasTexture(cN);
+  for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+  return { map, normalMap };
+}
+
+/** Weathered olive-khaki ribbed canvas tarpaulin PBR for 1940s Seine river barges ("péniches"). */
+function makeBargeTarpPBR() {
+  if (!HAS_DOM) return {};
+  const S = 512;
+  const cD = document.createElement('canvas'); cD.width = cD.height = S;
+  const cN = document.createElement('canvas'); cN.width = cN.height = S;
+  const gD = cD.getContext('2d'), gN = cN.getContext('2d');
+  const R = makeRng(19440714);
+  gD.fillStyle = '#5c604e'; gD.fillRect(0, 0, S, S);
+  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
+  // Woven heavy waxed-canvas duck grain + stitched longitudinal panel seams + soft tarpaulin fold shadows
+  for (let y = 0; y < S; y += 4) {
+    gD.fillStyle = y % 8 === 0 ? 'rgba(255,248,232,0.05)' : 'rgba(20,24,18,0.06)';
+    gD.fillRect(0, y, S, 2);
+  }
+  for (let x = 0; x < S; x += 64) {
+    const gr = gD.createLinearGradient(x, 0, x + 64, 0);
+    gr.addColorStop(0.0, 'rgba(18,22,16,0.28)');
+    gr.addColorStop(0.18, 'rgba(218,214,192,0.14)');
+    gr.addColorStop(0.55, 'rgba(120,124,102,0.04)');
+    gr.addColorStop(1.0, 'rgba(18,22,16,0.24)');
+    gD.fillStyle = gr; gD.fillRect(x, 0, 64, S);
+    gN.fillStyle = 'rgb(88,128,238)'; gN.fillRect(x, 0, 6, S);
+    gN.fillStyle = 'rgb(168,128,238)'; gN.fillRect(x + 6, 0, 6, S);
+  }
+  for (let i = 0; i < 60; i++) {
+    const x = R() * S, y = R() * S, r = 14 + R() * 44;
+    const gr = gD.createRadialGradient(x, y, 2, x, y, r);
+    gr.addColorStop(0, R() < 0.55 ? 'rgba(36,38,30,0.16)' : 'rgba(188,184,158,0.12)');
+    gr.addColorStop(1, 'rgba(36,38,30,0)');
+    gD.fillStyle = gr; gD.beginPath(); gD.arc(x, y, r, 0, Math.PI * 2); gD.fill();
+  }
+  const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
+  const normalMap = new THREE.CanvasTexture(cN);
+  for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+  return { map, normalMap };
 }
 
 /**
@@ -1536,80 +1737,84 @@ function makeParisSkyTexture() {
   const g = c.getContext('2d');
   const R = makeRng(19440825);
 
-  // Vertical atmospheric gradient tuned for perspective street/wide-shot elevations (0..28° = y 0.34..0.50):
-  // Luminous French summer cerulean blue visible in every frame, transitioning cleanly to a warm golden-cream Parisian horizon!
+  // Vertical atmospheric gradient tuned for ALL camera elevations (-8° wide vista to +14° street close-ups -> y = 0.35..0.50):
+  // Rich French summer cerulean sky clearly visible in EVERY direction & wide shot, with warm golden-cream horizon strictly at the roofline!
   const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0.00, '#325a88');
-  sky.addColorStop(0.24, '#4d7ba6');
-  sky.addColorStop(0.36, '#729cc0');
-  sky.addColorStop(0.44, '#a2bdd2');
-  sky.addColorStop(0.482, '#dad2c2');
-  sky.addColorStop(0.50, '#e6d8be'); // warm sunlit Parisian horizon glow
+  sky.addColorStop(0.00, '#244e82');
+  sky.addColorStop(0.28, '#3d6ea4');
+  sky.addColorStop(0.40, '#5d90c2');
+  sky.addColorStop(0.462, '#8cb8da');
+  sky.addColorStop(0.488, '#cfd9de');
+  sky.addColorStop(0.502, '#e6dcc8'); // crisp warm Parisian horizon glow right at horizon line
   sky.addColorStop(0.55, '#cfc5b2');
   sky.addColorStop(0.72, '#9a988e');
   sky.addColorStop(1.00, '#6e6d68');
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
 
-  // Warm sunlit solar glow toward SW-S afternoon sun direction
-  const sunGlow = g.createRadialGradient(W * 0.62, H * 0.45, 16, W * 0.62, H * 0.45, 260);
-  sunGlow.addColorStop(0.0, 'rgba(255,244,218,0.48)');
-  sunGlow.addColorStop(0.45, 'rgba(246,232,202,0.18)');
-  sunGlow.addColorStop(1.0, 'rgba(246,232,202,0)');
+  // Subtle compact sunlit solar aura (never washes out the blue sky across other azimuths!)
+  const sunGlow = g.createRadialGradient(W * 0.62, H * 0.44, 10, W * 0.62, H * 0.44, 125);
+  sunGlow.addColorStop(0.0, 'rgba(255,248,228,0.34)');
+  sunGlow.addColorStop(0.55, 'rgba(248,236,208,0.10)');
+  sunGlow.addColorStop(1.0, 'rgba(248,236,208,0)');
   g.fillStyle = sunGlow; g.fillRect(0, 0, W, H);
 
-  // Delicate high-altitude wispy cirrus streaks right in the visible upper sky band (y = 0.28..0.44, wrapping seamlessly across x=0/W!)
-  for (let i = 0; i < 34; i++) {
-    const cx = R() * W, cy = H * (0.28 + R() * 0.16);
-    const rw = 52 + R() * 135, rh = 4.5 + R() * 11;
+  // Wispy high-altitude cirrus bands distributed evenly around all 360° (y = 0.32..0.455)
+  for (let i = 0; i < 36; i++) {
+    const cx = ((i + 0.5) / 36) * W + (R() - 0.5) * 32;
+    const cy = H * (0.33 + R() * 0.125);
+    const rw = 44 + R() * 98, rh = 3.5 + R() * 8.5;
     for (const wx of [cx - W, cx, cx + W]) {
       g.save();
       g.translate(wx, cy); g.scale(rw / rh, 1);
       const gr = g.createRadialGradient(0, 0, 0.5, 0, 0, rh);
-      gr.addColorStop(0.0, `rgba(252,249,242,${(0.28 + R() * 0.22).toFixed(3)})`);
-      gr.addColorStop(1.0, 'rgba(252,249,242,0)');
+      gr.addColorStop(0.0, `rgba(254,251,245,${(0.38 + R() * 0.28).toFixed(3)})`);
+      gr.addColorStop(1.0, 'rgba(254,251,245,0)');
       g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rh, 0, Math.PI * 2); g.fill();
       g.restore();
     }
   }
 
-  // Soft sunlit fair-weather Parisian afternoon cumulus puffs across the visible horizon/skyline band (y = 0.33..0.472)
-  for (let i = 0; i < 36; i++) {
-    const cx = R() * W, cy = H * (0.33 + R() * 0.14);
-    const baseR = 20 + R() * 44;
-    const puffs = 5 + Math.floor(R() * 5);
+  // Distinct sculpted Parisian afternoon fair-weather cumulus banks spaced evenly 360° around the visible skyline band (y = 0.36..0.482),
+  // leaving crisp cerulean blue sky patches between cloud banks so EVERY wide & monument shot visibly shows blue sky + clouds!
+  const nBanks = 14;
+  for (let i = 0; i < nBanks; i++) {
+    const cx = ((i + 0.35 + R() * 0.3) / nBanks) * W;
+    const cy = H * (0.375 + (i % 3) * 0.032 + R() * 0.025);
+    const baseR = 22 + R() * 24;
+    const puffs = 5 + Math.floor(R() * 4);
     for (let p = 0; p < puffs; p++) {
-      const px = cx + (p - puffs * 0.5) * baseR * 0.44 + (R() - 0.5) * 16;
-      const py = cy + (R() - 0.55) * baseR * 0.24;
-      const rx = baseR * (0.55 + R() * 0.55);
-      const ry = baseR * (0.22 + R() * 0.20);
+      const px = cx + (p - puffs * 0.5) * baseR * 0.42 + (R() - 0.5) * 12;
+      const py = cy + (R() - 0.58) * baseR * 0.24;
+      const rx = baseR * (0.52 + R() * 0.48);
+      const ry = baseR * (0.22 + R() * 0.18);
       for (const wx of [px - W, px, px + W]) {
-        // Cool blue-slate shadowed cloud underside
+        // Cool cerulean-slate cloud base shadow (gives 3D cumulus volume against the blue sky!)
         g.save();
-        g.translate(wx, py + ry * 0.36); g.scale(rx / ry, 1);
+        g.translate(wx, py + ry * 0.40); g.scale(rx / ry, 1);
         const gb = g.createRadialGradient(0, 0, 1, 0, 0, ry);
-        gb.addColorStop(0.0, 'rgba(116,136,158,0.44)');
-        gb.addColorStop(1.0, 'rgba(116,136,158,0)');
+        gb.addColorStop(0.0, 'rgba(94,120,148,0.52)');
+        gb.addColorStop(1.0, 'rgba(94,120,148,0)');
         g.fillStyle = gb; g.beginPath(); g.arc(0, 0, ry, 0, Math.PI * 2); g.fill();
         g.restore();
-        // Warm sunlit cream-white cumulus billow
+        // Crisp sunlit warm-ivory cumulus billow
         g.save();
         g.translate(wx, py); g.scale(rx / ry, 1);
-        const gt = g.createRadialGradient(0, -ry * 0.24, 1, 0, 0, ry);
-        gt.addColorStop(0.0, 'rgba(255,251,244,0.80)');
-        gt.addColorStop(0.55, 'rgba(246,242,234,0.44)');
-        gt.addColorStop(1.0, 'rgba(246,242,234,0)');
+        const gt = g.createRadialGradient(0, -ry * 0.26, 1, 0, 0, ry);
+        gt.addColorStop(0.0, 'rgba(255,253,247,0.92)');
+        gt.addColorStop(0.58, 'rgba(248,244,236,0.56)');
+        gt.addColorStop(1.0, 'rgba(248,244,236,0)');
         g.fillStyle = gt; g.beginPath(); g.arc(0, 0, ry, 0, Math.PI * 2); g.fill();
         g.restore();
       }
     }
   }
 
-  // Thin warm horizon mist band strictly hugging the roofline horizon (y = 0.468..0.525) so clouds above stay crisp & readable!
-  const mist = g.createLinearGradient(0, H * 0.465, 0, H * 0.525);
-  mist.addColorStop(0.0, 'rgba(232,221,202,0)');
-  mist.addColorStop(0.55, 'rgba(232,221,202,0.38)');
+  // Thin warm horizon mist band strictly right along y = 0.485..0.520 (leaves clouds & blue sky above 100% crisp!)
+  const mist = g.createLinearGradient(0, H * 0.482, 0, H * 0.522);
+  mist.addColorStop(0.0, 'rgba(232,222,204,0)');
+  mist.addColorStop(0.52, 'rgba(232,222,204,0.34)');
   mist.addColorStop(1.0, 'rgba(218,208,190,0)');
-  g.fillStyle = mist; g.fillRect(0, H * 0.465, W, H * 0.06);
+  g.fillStyle = mist; g.fillRect(0, H * 0.482, W, H * 0.04);
 
   const t = new THREE.CanvasTexture(c);
   t.mapping = THREE.EquirectangularReflectionMapping;
@@ -1899,10 +2104,23 @@ export function parisMaterial(rawName) {
       // Warm weathered Parisian grey-beige dressed ground-floor rubble (lifted out of near-black so street shadow keeps clear stone & mortar detail!)
       m = tintedDressing('rubble', 0xa69f92, { roughness: 0.90, metalness: 0.0, normalScale: 1.55, aoIntensity: 0.68, emissive: 0x28251f, emissiveIntensity: 0.24, macro: 1.60, name: key });
       break;
-    case 'bridge_soffit':
-      // Lit coursed Lutetian ashlar vault soffit catching warm reflected sunlight off the Seine (ZERO near-black arch voids!)
-      m = tintedDressing('ashlar', 0xc8beaa, { roughness: 0.88, metalness: 0.0, normalScale: 1.55, aoIntensity: 0.75, emissive: 0x463f34, emissiveIntensity: 0.44, macro: 1.45, name: key });
+    case 'bridge_soffit': {
+      // Dedicated arch-following coursed Lutetian limestone voussoir barrel vault (ZERO diagonal antiTile seam!)
+      const pbr = makeBridgeSoffitPBR();
+      m = new THREE.MeshStandardMaterial({
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.75, 1.75),
+        roughness: 0.88, metalness: 0.0, emissive: 0x484136, emissiveIntensity: 0.40, name: 'paris:bridge_soffit',
+      });
       break;
+    }
+    case 'barge_tarp': {
+      const pbr = makeBargeTarpPBR();
+      m = new THREE.MeshStandardMaterial({
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.40, 1.40),
+        roughness: 0.90, metalness: 0.0, name: 'paris:barge_tarp',
+      });
+      break;
+    }
     case 'stone_trim':
       m = tintedDressing('plasterRough', 0xe6dcc8, { roughness: 0.82, metalness: 0.0, normalScale: 1.35, macro: 1.55, name: key });
       break;
@@ -2105,10 +2323,10 @@ export function parisMaterial(rawName) {
     case 'roof_slate': {
       const pbr = makeSlateRoofPBR(19);
       m = new THREE.MeshStandardMaterial({
-        color: 0xd0d8e4, ...pbr, normalScale: new THREE.Vector2(1.25, 1.25),
-        roughness: 1.0, metalness: 0.08, name: `paris:${key}`,
+        color: 0xdce4f0, ...pbr, normalScale: new THREE.Vector2(1.60, 1.60),
+        roughness: 1.0, metalness: 0.08, emissive: 0x121820, emissiveIntensity: 0.16, name: `paris:${key}`,
       });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.35, grime: 0.06 });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.35, grime: 0.05 });
       break;
     }
     case 'roof_zinc': {
@@ -2149,13 +2367,22 @@ export function parisMaterial(rawName) {
       break;
     }
     case 'roof_zinc_patina': {
-      // Authentic oxidized greenish-verdigris Parisian copper/zinc standing-seam patina
-      const pbr = makeZincRoofPBR('#4c6e64', '#223630', '#86a69c', 47);
+      // Authentic oxidized sage-verdigris Parisian copper/lead patina (used on Viollet-le-Duc Flèche openwork & Apostle canopies!)
+      const pbr = makeZincRoofPBR('#6a9282', '#38564c', '#a2c6b8', 47);
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.10, 1.10),
-        roughness: 1.0, metalness: 0.26, name: `paris:${key}`,
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.15, 1.15),
+        roughness: 0.92, metalness: 0.24, emissive: 0x22362e, emissiveIntensity: 0.22, name: `paris:${key}`,
       });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.35, grime: 0.05 });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.35, grime: 0.04 });
+      break;
+    }
+    case 'fleche_lead': {
+      // Weathered silver-blue Parisian cathedral lead sheathing for Notre-Dame's Viollet-le-Duc Flèche (NEVER dark charcoal/black!)
+      const pbr = makeZincRoofPBR('#889aa8', '#4a5a68', '#c0d0dc', 53);
+      m = new THREE.MeshStandardMaterial({
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.20, 1.20),
+        roughness: 0.84, metalness: 0.30, emissive: 0x2a343e, emissiveIntensity: 0.24, name: 'paris:fleche_lead',
+      });
       break;
     }
     case 'roof_lead': {
@@ -2368,19 +2595,26 @@ export function parisMaterial(rawName) {
       m = new THREE.MeshStandardMaterial({ color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.45, 1.45), roughness: 0.80, metalness: 0.02, name: 'paris:shutter_charcoal' });
       break;
     }
-    // Glass: stained-glass rose, Gothic lancets, reflective weathered Haussmann casements with curtains & interior depth
-    case 'glass_rose':
+    // Glass: leaded stained-glass rose PBR, 3 distinct Gothic lancet designs, reflective weathered Haussmann casements with curtains & interior depth
+    case 'glass_rose': {
+      const pbr = makeRoseWindowPBR();
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeRoseWindowTexture(), roughness: 0.25, metalness: 0.1,
-        emissive: 0x221c38, emissiveIntensity: 0.45, name: 'paris:glass_rose',
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(2.0, 2.0), roughness: 1.0, metalness: 0.14,
+        emissiveMap: pbr.map, emissive: 0xffffff, emissiveIntensity: 0.36, name: 'paris:glass_rose',
       });
       break;
+    }
     case 'glass_lancet':
+    case 'glass_lancet_b':
+    case 'glass_lancet_c': {
+      const vIdx = key === 'glass_lancet_b' ? 1 : key === 'glass_lancet_c' ? 2 : 0;
+      const pbr = makeLancetStainedGlassPBR(vIdx);
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeLancetStainedGlassTexture(), roughness: 0.22, metalness: 0.12,
-        emissive: 0x261e3c, emissiveIntensity: 0.42, name: 'paris:glass_lancet',
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.85, 1.85), roughness: 0.24, metalness: 0.14,
+        emissiveMap: pbr.map, emissive: 0xffffff, emissiveIntensity: 0.34, name: `paris:${key}`,
       });
       break;
+    }
     case 'glass_dark': {
       const gTex = makeParisGlassTexture('#253746', 'dark');
       m = new THREE.MeshStandardMaterial({
