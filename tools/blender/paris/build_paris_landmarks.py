@@ -493,10 +493,10 @@ class MeshBuilder:
                 b1 = (cx + spk_back, cy + sa * radius * 0.94, cz + ca * radius * 0.94)
                 f0 = (cx + spk_rib, cy + sa * radius * 0.12, cz + ca * radius * 0.12)
                 f1 = (cx + spk_rib, cy + sa * radius * 0.94, cz + ca * radius * 0.94)
-            self.strut("nd_stone_soot", b0, b1, radius * 0.052, 0.22)
-            self.strut("nd_stone_pale", f0, f1, radius * 0.026, 0.26)
+            self.strut("nd_stone_soot", b0, b1, radius * 0.040, 0.22)
+            self.strut("nd_stone_mid",  f0, f1, radius * 0.018, 0.26)
         # Carved projecting stone trefoil-hub & mid-ring bead catching crisp sunlight on the Gothic tracery!
-        for r_bead, th_b, z_b in [(radius * 0.48, radius * 0.024, 0.23 * normal_dir), (radius * 0.15, radius * 0.030, 0.25 * normal_dir)]:
+        for r_bead, th_b, z_b in [(radius * 0.48, radius * 0.020, 0.23 * normal_dir), (radius * 0.15, radius * 0.026, 0.25 * normal_dir)]:
             for seg_i in range(16):
                 a0 = 2.0 * math.pi * seg_i / 16
                 a1 = 2.0 * math.pi * (seg_i + 1) / 16
@@ -506,7 +506,7 @@ class MeshBuilder:
                 else:
                     q0 = (cx + z_b, cy + math.sin(a0) * r_bead, cz + math.cos(a0) * r_bead)
                     q1 = (cx + z_b, cy + math.sin(a1) * r_bead, cz + math.cos(a1) * r_bead)
-                self.strut("nd_stone_pale", q0, q1, th_b, 0.20)
+                self.strut("nd_stone_mid", q0, q1, th_b, 0.20)
 
     def finalize_and_export(self, filepath, name_prefix):
         clear_scene()
@@ -817,10 +817,9 @@ def build_notre_dame():
         B.cylinder("stone_trim", gx + 0.34, 16.35, 19.20, ZF + 0.56, 0.11, 0.11, seg=8)
         B.arch_ring("stone_trim", gx, 18.55, ZF + 0.56, 0.24, 0.36, 0.24, axis='z', seg=8, pointed=0.35)
 
-    # TIER 5: Iconic Twin Flat-Topped West Towers (BOLD 3-tone soot/mid/pale cathedral stone breakup + weathered string-course drip bands!)
+    # TIER 5: Iconic Twin Flat-Topped West Towers (smooth natural 3-tone progression: weathered lower facade -> warm buff shafts -> pale crowns, ZERO harsh mid-tower dark stripe!)
     for idx_t, (tx, tw) in enumerate([(-6.05, 3.28), (6.05, 3.12)]):
-        B.box_minmax("nd_stone_soot", tx - tw, tx + tw, 19.4, 22.8, ZT0, ZF)
-        B.box_minmax("nd_stone_mid",  tx - tw, tx + tw, 22.8, 26.6, ZT0, ZF)
+        B.box_minmax("nd_stone_mid",  tx - tw, tx + tw, 19.4, 26.6, ZT0, ZF)
         B.box_minmax("nd_stone_pale", tx - tw, tx + tw, 26.6, H_TOWER, ZT0, ZF)
         # Corner stepped buttress pilasters & dark rainwater drip bands right below tower cornice!
         for sx_c in (-1, 1):
@@ -944,8 +943,8 @@ def build_notre_dame():
         # Steep Gothic triangular transept gable in sun-bleached pale dressed limestone + dark weathered soot drip band under cornice!
         B.gable_roof("nd_stone_pale", xf - 0.40, xf + 0.40, ZTR_N, ZTR_S, H_NAVE, H_RIDGE + 2.2, axis='x')
         B.box_minmax("nd_stone_pale", xf - 0.56, xf + 0.56, H_NAVE - 0.16, H_NAVE + 0.18, ZTR_N - 0.14, ZTR_S + 0.14)
-        # Weathered pre-Malraux rainwater soot/grime bands directly beneath gable cornice & beneath the South/North rose window!
-        B.box_minmax("nd_stone_soot", xf - 0.44, xf + 0.44, H_NAVE - 1.35, H_NAVE - 0.16, ZTR_N + 0.4, ZTR_S - 0.4)
+        # Softly stepped carved limestone stringcourse transition beneath gable (eliminates hard dark/pale horizontal break!) + subtle weathering under rose
+        B.box_minmax("nd_stone_mid",  xf - 0.44, xf + 0.44, H_NAVE - 1.35, H_NAVE - 0.16, ZTR_N + 0.4, ZTR_S - 0.4)
         B.box_minmax("nd_stone_soot", xf - 0.44, xf + 0.44, 5.4, 7.65, z_trm - 3.3, z_trm + 3.3)
         # Raking carved stone gable coping ribs & Gothic crocket stones climbing both slopes to the apex finial!
         y_apex = H_RIDGE + 2.2
@@ -1986,16 +1985,22 @@ def build_paris_bridge(span_z, width_x, arches, name):
                 f_s.normal_update()
                 if f_s.normal.z > 0.0:
                     f_s.normal_flip()
-                u0_s, u1_s = (xa_s + hw) / 2.2, (xb_s + hw) / 2.2
-                v0_s, v1_s = s0_v / 2.2, s1_v / 2.2
+                is_side_arch = (arches >= 3 and y_arch_top < 2.5)
+                u_div = 1.45 if is_side_arch else 2.2
+                v_div = 1.15 if is_side_arch else 2.2
+                u0_s, u1_s = (xa_s + hw) / u_div, (xb_s + hw) / u_div
+                v0_s, v1_s = s0_v / v_div, s1_v / v_div
                 for lp, uv_pt in zip(f_s.loops, ((u0_s, v0_s), (u0_s, v1_s), (u1_s, v1_s), (u1_s, v0_s))):
                     lp[uv_sof].uv = uv_pt
                 B.explicit_uv_faces.add(("bridge_soffit", f_s))
             except ValueError:
                 pass
-            # Subtle light warm-limestone vault bands with organic varied spacing & ultra-low relief (blends into coursed soffit, ZERO dark concentric stripes!)
-            for rx_rib, rw_rib, rh_rib in ((-hw * 0.72, 0.10, 0.015), (-hw * 0.14, 0.18, 0.018), (hw * 0.48, 0.12, 0.015)):
-                B.strut("bridge_soffit_rib", (rx_rib, y0 - 0.005, z0), (rx_rib, y1 - 0.005, z1), rw_rib, rh_rib)
+            # Subtle light warm-limestone vault bands (main arch untouched; side arches set cleanly proud of sloped soffit so coursing & ribs read crisply!)
+            is_side_arch = (arches >= 3 and y_arch_top < 2.5)
+            rib_drop = 0.024 if is_side_arch else 0.005
+            rib_specs = ((-hw * 0.72, 0.14, 0.044), (-hw * 0.14, 0.22, 0.048), (hw * 0.48, 0.16, 0.044)) if is_side_arch else ((-hw * 0.72, 0.10, 0.015), (-hw * 0.14, 0.18, 0.018), (hw * 0.48, 0.12, 0.015))
+            for rx_rib, rw_rib, rh_rib in rib_specs:
+                B.strut("bridge_soffit_rib", (rx_rib, y0 - rib_drop, z0), (rx_rib, y1 - rib_drop, z1), rw_rib, rh_rib)
             # Smooth sloped masonry spandrel infill following the EXACT camelback curve (eliminates staircase-into-river blocks on 1-arch bridges!)
             ym = 0.5 * (y0 + y1)
             zm = 0.5 * (z0 + z1)

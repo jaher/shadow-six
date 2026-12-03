@@ -1288,14 +1288,23 @@ function makeParisShopfrontWoodPBR(baseHex, trimHex, seed = 1) {
     gN.fillStyle = 'rgb(180,128,240)'; gN.fillRect(px, 0, 5, S);
     gN.fillStyle = 'rgb(78,128,240)'; gN.fillRect(px + pilW - 4, 0, 4, S);
 
-    // Classic two-tier Parisian molded boiserie wainscoting (upper tall cabinet panel + horizontal dado rail + lower raised kick-panel!)
+    // Classic two-tier Parisian molded boiserie wainscoting (upper tall double-beveled cabinet panel + carved center frame + dado rail + lower kick-panel!)
     const rx = px + pilW + 14, rw = 256 - pilW - 28;
     for (const [ry, rh] of [[20, 294], [336, 152]]) {
       gD.fillStyle = 'rgba(0,0,0,0.42)'; gD.fillRect(rx, ry, rw, 8); gD.fillRect(rx, ry, 8, rh);
-      gD.fillStyle = 'rgba(255,250,236,0.26)'; gD.fillRect(rx, ry + rh - 7, rw, 7); gD.fillRect(rx + rw - 7, ry, 7, rh);
-      gD.fillStyle = 'rgba(255,252,240,0.08)'; gD.fillRect(rx + 16, ry + 16, rw - 32, rh - 32);
-      gD.strokeStyle = trimHex; gD.globalAlpha = 0.84; gD.lineWidth = 4;
+      gD.fillStyle = 'rgba(255,250,236,0.28)'; gD.fillRect(rx, ry + rh - 7, rw, 7); gD.fillRect(rx + rw - 7, ry, 7, rh);
+      gD.fillStyle = 'rgba(255,252,240,0.11)'; gD.fillRect(rx + 16, ry + 16, rw - 32, rh - 32);
+      gD.strokeStyle = trimHex; gD.globalAlpha = 0.86; gD.lineWidth = 4;
       gD.strokeRect(rx + 14, ry + 14, rw - 28, rh - 28);
+      if (rh > 200) {
+        // Inner carved double-molding Parisian cabinet frame & subtle arched crest line breaking up the flat green upper field!
+        gD.strokeStyle = 'rgba(0,0,0,0.34)'; gD.globalAlpha = 1.0; gD.lineWidth = 5;
+        gD.strokeRect(rx + 28, ry + 28, rw - 56, rh - 56);
+        gD.strokeStyle = 'rgba(255,250,236,0.26)'; gD.lineWidth = 3;
+        gD.strokeRect(rx + 33, ry + 33, rw - 66, rh - 66);
+        gN.strokeStyle = 'rgb(168,168,236)'; gN.lineWidth = 5;
+        gN.strokeRect(rx + 28, ry + 28, rw - 56, rh - 56);
+      }
       gD.globalAlpha = 1.0;
       gN.fillStyle = 'rgb(128,62,232)'; gN.fillRect(rx, ry, rw, 8);
       gN.fillStyle = 'rgb(128,194,232)'; gN.fillRect(rx, ry + rh - 8, rw, 8);
@@ -5441,7 +5450,7 @@ async function buildParisLivingCity(world) {
     // Round 17–18 trees furnishing Place Vauban / Invalides Dome South (tile 31), west Esplanade (tile 22) & Marais top-left/top-center (shot 15)!
     [154.0, 208.0], [164.0, 218.0], [172.5, 203.5], [185.0, 203.5], [152.0, 149.0],
     [165.0, 234.5], [186.5, 234.0], [195.0, 236.0],
-    [358.0,  57.5], [365.5,  64.0], [389.5,  68.5], [402.0,  70.0],
+    [358.0,  57.5], [365.5,  64.0], [389.5,  68.5], [399.2,  69.2],
   ]) {
     treePts.push({ x: tx, z: tz, s: 0.78 + R() * 0.44, ry: R() * Math.PI * 2 });
   }
@@ -5533,14 +5542,14 @@ async function buildParisLivingCity(world) {
     };
 
     // --- OFFICIAL SHADOW SIX ENGINE TREES (art/terrain/vegetation.js createVegetation) ---
-    // Round 25: ALL remaining trees uniquely generated (maxUnique: 200), asymmetric open-branched parisCrown silhouettes,
-    // thinned Notre-Dame framing, AND mathematically guaranteed ZERO trunk or canopy clipping into ANY building wall or roof!
+    // Authentic spreading Parisian broadleaf canopies (plane, horse chestnut, oak, beech — ZERO dark conifer cones!)
+    // with sunlit late-August sage-olive foliage lift and varied organic crown silhouettes!
     const parisSpecies = [
-      'oak', 'plane', 'horse_chestnut', 'poplar', 'oak',
-      'fir', 'plane', 'beech', 'horse_chestnut', 'spruce',
-      'oak', 'plane', 'poplar', 'horse_chestnut', 'beech',
+      'plane', 'oak', 'horse_chestnut', 'beech', 'plane',
+      'oak', 'beech', 'horse_chestnut', 'plane', 'oak',
+      'horse_chestnut', 'plane', 'beech', 'oak', 'plane',
     ];
-    const riverSpecies = ['plane', 'oak', 'horse_chestnut', 'poplar', 'fir', 'beech'];
+    const riverSpecies = ['plane', 'oak', 'horse_chestnut', 'beech', 'plane', 'oak'];
     const clearedTreePts = [];
     const vegPlacements = [];
     for (let idx = 0; idx < treePts.length; idx++) {
@@ -5550,27 +5559,18 @@ async function buildParisLivingCity(world) {
         ? riverSpecies[(idx * 3 + 1) % riverSpecies.length]
         : parisSpecies[(idx * 5 + 2) % parisSpecies.length];
       const nb = nearestBuilding(p.x, p.z);
-      // Enforce strict canopy, fountain/flowerbed & road clearance: drop any tree inside a paved carriageway, fountain/flowerbed, or < 3.4m from a facade; switch 3.4..6.0m boulevard trees to slender columnar poplar!
+      // Enforce strict canopy, fountain/flowerbed & road clearance: drop any tree inside a paved carriageway, fountain/flowerbed, or < 3.4m from a facade!
       if (inPavedRoad(p.x, p.z) || inFountainOrBed(p.x, p.z) || nb.dist < 3.4) continue;
-      if (nb.dist < 6.0 && sp !== 'poplar') {
-        if (nb.dist >= 4.2 && (sp === 'fir' || sp === 'spruce')) {
-          // Slender conifer fits cleanly at >= 4.2m
-        } else {
-          sp = 'poplar';
-        }
-      }
-      const spScale = sp === 'poplar' ? 0.64
-        : sp === 'fir' ? 0.64
-        : sp === 'spruce' ? 0.58
-        : sp === 'oak' ? 0.72
-        : sp === 'plane' ? 0.58
-        : sp === 'horse_chestnut' ? 0.56
-        : 0.64;
-      // Wide organic height & silhouette contrast (modestly scaled in Square Jean-XXIII so Notre-Dame dominates!)
-      let jitter = (0.74 + ((idx * 17 + 3) % 11) * 0.046) * (p.x > 405 && p.z > 135 ? 0.72 : 1.0);
-      // Extra scale clamp when 6.0..7.4m from a facade so even the widest outer branch lobe stays cleanly off the building!
-      if (sp !== 'poplar' && nb.dist < 7.4) jitter = Math.min(jitter, 0.84);
-      const flatDir = (sp !== 'fir' && sp !== 'spruce' && sp !== 'poplar' && nb.dist < 8.5) ? [nb.dx, nb.dz] : null;
+      const tightCurb = nb.dist < 6.0;
+      if (tightCurb) sp = (idx % 2 === 0) ? 'beech' : 'plane';
+      const spScale = sp === 'oak' ? 0.72
+        : sp === 'plane' ? (tightCurb ? 0.46 : 0.60)
+        : sp === 'horse_chestnut' ? 0.58
+        : (tightCurb ? 0.48 : 0.64);
+      // Wide organic height & silhouette variation so canopies read as natural irregular Parisian trees (never repetitive cutouts!)
+      let jitter = (0.72 + ((idx * 17 + 3) % 13) * 0.038) * (p.x > 405 && p.z > 135 ? 0.72 : 1.0);
+      if (!tightCurb && nb.dist < 7.4) jitter = Math.min(jitter, 0.84);
+      const flatDir = (nb.dist < 8.5) ? [nb.dx, nb.dz] : null;
       clearedTreePts.push(p);
       vegPlacements.push({
         species: sp,
@@ -5580,7 +5580,7 @@ async function buildParisLivingCity(world) {
         z: p.z,
         scale: spScale * jitter,
         visual: true,
-        parisCrown: (sp !== 'fir' && sp !== 'spruce'),
+        parisCrown: true,
         flatDir,
       });
     }
@@ -5594,7 +5594,26 @@ async function buildParisLivingCity(world) {
         maxUnique: 200,
         maxVisualUnique: 200,
         workers: 0,
-        season: { autumn: 0.0, dull: 0.04 },
+        season: { autumn: 0.08, dull: 0.34 },
+      });
+      // Gently lighten & desaturate Parisian late-August leaf foliage ONLY (strictly leaf alphaTest mats, NEVER move/rotate the world-space LodForest container!)
+      const touchedLeafMats = new Set();
+      g.traverse((o) => {
+        if (!o.isMesh) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const mt of mats) {
+          if (!mt || touchedLeafMats.has(mt)) continue;
+          if (mt.alphaTest && mt.alphaTest > 0.1) {
+            touchedLeafMats.add(mt);
+            if (mt.color) mt.color.setHex(0xe2ecd0);
+            if (mt.emissive) {
+              mt.emissive.setHex(0x324022);
+              mt.emissiveIntensity = Math.max(mt.emissiveIntensity || 0, 0.30);
+            }
+            if (typeof mt.roughness === 'number') mt.roughness = Math.min(mt.roughness, 0.86);
+            mt.needsUpdate = true;
+          }
+        }
       });
       const cam = world.camera || (typeof window !== 'undefined' ? window.shadowSix?.camera : null);
       veg.update(0.016, cam);

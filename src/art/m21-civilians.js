@@ -832,12 +832,12 @@ async function upgradeGuestHdTextures(id, tpl) {
           const isHandUV    = (ux < 0.42 && uy < 0.26);
           if (!isTrouserUV && !isHandUV && Math.abs(vx) < 0.24 && vy > 0.54 && vy < 0.92) {
             const wHem = Math.max(0, Math.min(1, (0.92 - vy) / 0.12));
-            if (ny < 0.855) ny = 0.855 + (ny - 0.855) * 0.10;
-            if (Math.abs(nx) > 0.172) nx = Math.sign(nx) * (0.172 + (Math.abs(nx) - 0.172) * 0.20);
-            nx *= (1.0 - 0.05 * wHem);
+            if (ny < 0.842) ny = 0.842 + (ny - 0.842) * 0.08;
+            if (Math.abs(nx) > 0.168) nx = Math.sign(nx) * (0.168 + (Math.abs(nx) - 0.168) * 0.18);
+            nx *= (1.0 - 0.055 * wHem);
             nz *= (1.0 - 0.05 * wHem);
-            // Eliminate stray arm/thigh bone weights on the lower coat hem so it NEVER tears or droops into a ragged flap during walk stride!
-            if (hemBoneIdx >= 0 && skIdx && skWt && vy < 0.89) {
+            // Eliminate stray arm/thigh bone weights on the lower coat hem so it NEVER tears or shows a pinhole speck during walk stride!
+            if (hemBoneIdx >= 0 && skIdx && skWt && vy < 0.895) {
               skIdx.setXYZW(vi, hemBoneIdx, 0, 0, 0);
               skWt.setXYZW(vi, 1, 0, 0, 0);
             }
@@ -1156,10 +1156,25 @@ export async function buildParisRealCivilians(
     }
     return best > -1e8 ? best : nearZ;
   };
-  const collarRingGeo = new THREE.CylinderGeometry(0.074, 0.092, 0.070, 18, 1, true);
-  const neckBridgeGeo = new THREE.CylinderGeometry(0.062, 0.074, 0.088, 14);
-  const jacketStandGeo = new THREE.CylinderGeometry(0.086, 0.106, 0.056, 18, 1, true, Math.PI * 0.22, Math.PI * 1.56);
-  const neckSkinMat = new THREE.MeshStandardMaterial({ color: 0xc29376, roughness: 0.90, metalness: 0.0, name: 'paris:civ_neck_bridge' });
+  const collarRingGeo = new THREE.CylinderGeometry(0.064, 0.082, 0.060, 18, 1, true);
+  // Subtle recessed interior throat plug strictly narrower than real textured LOD0 neck (NEVER sticks out as a separate flesh tube!)
+  const neckBridgeGeo = new THREE.CylinderGeometry(0.044, 0.050, 0.072, 14);
+  const jacketStandGeo = new THREE.CylinderGeometry(0.080, 0.100, 0.056, 18, 1, true, Math.PI * 0.22, Math.PI * 1.56);
+  const makeNeckGradTex = () => {
+    if (typeof document === 'undefined') return null;
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+    const g = cv.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0.0, '#78533f'); // soft under-jaw shadow
+    gr.addColorStop(0.45, '#9e745b'); // natural shaded MPFB2 neck skin
+    gr.addColorStop(1.0, '#724f3c'); // soft shirt-collar shadow
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const neckSkinMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, map: makeNeckGradTex(), roughness: 0.96, metalness: 0.0, name: 'paris:civ_neck_bridge',
+  });
   // Surface-conformed flush tailored hip pocket flap hugging EXACT chestZ(x, y) across 5 sampled points (ZERO floating/sticking out!)
   const makeConformedPocketGeo = (sgn, yTop, yBot, zPad) => {
     const xs = [0.044, 0.062, 0.080, 0.098, 0.114].map((v) => sgn * v);
@@ -1329,65 +1344,76 @@ export async function buildParisRealCivilians(
   const buildHeroEyes3D = () => {
     const eg = new THREE.Group();
     eg.name = 'paris_hero_eyes_3d';
-    // Pull both irises 1.6 mm medially & converge slightly inward so both pupils lock onto the exact same forward gaze target (eliminates slight wall-eyed divergence at 2x!)
-    for (const [pos, sgn] of [[eyePosR, -1], [eyePosL, 1]]) {
-      const gx = pos.x - sgn * 0.0016;
+    // Calibrated directly from 2x eye-aperture zoom: viewer-left iris (eyePosR) centered at -0.0284, viewer-right iris (eyePosL) centered at +0.0338
+    // so BOTH eyes show symmetrical sclera margins and lock cleanly onto one shared forward gaze target!
+    const aligned = [
+      [eyePosR.x + 0.0011, eyePosR.y + 0.0006, eyePosR.z + 0.0012, -1],
+      [eyePosL.x + 0.0018, eyePosL.y + 0.0006, eyePosL.z + 0.0012,  1],
+    ];
+    for (const [gx, gy, gz, sgn] of aligned) {
       const iris = new THREE.Mesh(heroIrisGeo, heroIrisMat);
-      iris.position.set(gx, pos.y + 0.0006, pos.z + 0.0012);
-      iris.rotation.y = -sgn * 0.06;
+      iris.position.set(gx, gy, gz);
+      iris.rotation.y = -sgn * 0.04;
       eg.add(iris);
       const c1 = new THREE.Mesh(heroCatchBigGeo, heroCatchMat);
-      c1.position.set(gx - 0.0020, pos.y + 0.0024, pos.z + 0.0020);
+      c1.position.set(gx - 0.0020, gy + 0.0018, gz + 0.0008);
       eg.add(c1);
       const c2 = new THREE.Mesh(heroCatchSubGeo, heroCatchMat);
-      c2.position.set(gx + 0.0022, pos.y - 0.0015, pos.z + 0.0020);
+      c2.position.set(gx + 0.0022, gy - 0.0021, gz + 0.0008);
       eg.add(c2);
     }
     return eg;
   };
-  // True sculpted plush volumetric Parisian Basque beret with organic soft draped edge & unmistakable overhanging near-side fold casting a real shadow!
+  // True sculpted slouching volumetric Parisian Basque beret: real rounded crown height, soft ear-draping fold on right side (NO rigid flat saucer wing!),
+  // organic irregular cloth rim contour, and a bold mid-face overhanging near-side fold casting a crisp shadow crease across the front brow!
   const makeBasqueBeretGeo = () => {
     const profile = [
       new THREE.Vector2(0.086, 0.000), // snug inner headband base
-      new THREE.Vector2(0.094, 0.018), // crisp brow headband seam
-      new THREE.Vector2(0.114, 0.036), // tucked lower fold under-crease
-      new THREE.Vector2(0.130, 0.056), // plush overhanging draped pouch
-      new THREE.Vector2(0.134, 0.078), // soft Basque full-volume crest (NOT a wide flat saucer!)
-      new THREE.Vector2(0.122, 0.102), // rounded domed wool shoulder
-      new THREE.Vector2(0.092, 0.120), // full domed crown volume
-      new THREE.Vector2(0.046, 0.132),
-      new THREE.Vector2(0.001, 0.136), // plush domed crown apex
+      new THREE.Vector2(0.095, 0.018), // brow band seam
+      new THREE.Vector2(0.114, 0.038), // lower tucked felt roll
+      new THREE.Vector2(0.124, 0.062), // compact soft mid-rim (NOT wide flat disc!)
+      new THREE.Vector2(0.126, 0.088), // full slouching wool body
+      new THREE.Vector2(0.114, 0.114), // tall plush rounded crown shoulder
+      new THREE.Vector2(0.084, 0.134), // domed wool crown
+      new THREE.Vector2(0.042, 0.146),
+      new THREE.Vector2(0.001, 0.150), // plush rounded apex
     ];
-    const geo = new THREE.LatheGeometry(profile, 52);
+    const geo = new THREE.LatheGeometry(profile, 56);
     const p = geo.attributes.position;
     const cols = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       const ang = Math.atan2(z, x); // +PI/2 = directly facing front camera (+Z)!
-      const crownW = Math.max(0, Math.min(1, (y - 0.016) / 0.072));
-      // Organic soft-cloth rim contour (breaks any geometric flat-disc silhouette!)
-      const rimUndul = crownW * (Math.cos(ang * 2.0 - 0.4) * 0.010 + Math.sin(ang * 3.0 + 0.8) * 0.009 + Math.cos(ang * 5.0 - 0.3) * 0.004);
+      const crownW = Math.max(0, Math.min(1, (y - 0.016) / 0.062));
+      // Organic irregular 3-lobe draped felt silhouette (visibly breaks geometric circular disc edge!)
+      const rimUndul = crownW * (
+        Math.cos(ang * 2.0 - 0.35) * 0.013 +
+        Math.sin(ang * 3.0 + 0.90) * 0.012 +
+        Math.cos(ang * 5.0 - 0.45) * 0.006
+      );
       const r0 = Math.hypot(x, z) || 1e-4;
       x += (x / r0) * rimUndul;
       z += (z / r0) * rimUndul;
-      // Asymmetric Parisian drape pouch sliding gently right (+X) & soft draped sag
-      x += crownW * 0.024;
-      const sag = crownW * Math.max(0, x / 0.14) * 0.032;
-      // REAL OVERHANGING NEAR-SIDE CLOTH FOLD & DEEP SHADOW CREASE sweeping across the camera-facing front (+Z, ang ~ 0.9..2.2 rad)!
-      const frontMask = Math.exp(-Math.pow((ang - 1.48) / 0.78, 2));
-      // Diagonal fold axis: lower tucked crease trough at yFold ~ 0.048, plush overhanging sunlit pouch lip above at yFold ~ 0.076!
-      const yFold = y + x * 0.18;
-      const trough = Math.exp(-Math.pow((yFold - 0.048) / 0.016, 2));
-      const overhang = Math.exp(-Math.pow((yFold - 0.080) / 0.022, 2));
-      const upperPinch = Math.exp(-Math.pow((yFold - 0.106) / 0.014, 2)) * Math.exp(-Math.pow((ang - 1.85) / 0.50, 2));
-      const dzFold = crownW * frontMask * (overhang * 0.024 - trough * 0.020) - upperPinch * 0.012;
-      const dyFold = crownW * frontMask * (-overhang * 0.010 - trough * 0.006);
-      const sidePinch = crownW * Math.exp(-Math.pow((ang - 0.75) / 0.40, 2)) * 0.014;
-      p.setXYZ(i, x - sidePinch * 0.45, y - sag + dyFold, z + dzFold);
-      // Crisp real fold self-shadowing in the tucked crease trough (0.28) vs sunlit overhanging wool pouch lip (1.20) + upper pinch crease!
-      const creaseShadow = 1.0 - crownW * frontMask * trough * 0.70 + crownW * frontMask * overhang * 0.22 - upperPinch * 0.42;
-      const browAO = 0.72 + 0.28 * Math.min(1, y / 0.045);
-      const vShade = Math.max(0.24, Math.min(1.24, creaseShadow * browAO));
+      // Soft heavy wool drape sloping DOWNWARD over the right temple (+X) under gravity (kills sharp horizontal saucer wing!)
+      const rightW = Math.max(0, Math.min(1, (x + 0.015) / 0.135));
+      x += crownW * 0.012 - crownW * rightW * rightW * 0.018;
+      const drapeDrop = crownW * Math.pow(rightW, 1.35) * 0.056;
+      // UNMISTAKABLE NEAR-SIDE OVERHANGING DRAPED FOLD RIGHT ACROSS THE VISIBLE MID-FRONT CROWN (+Z, yFold ~ 0.078..0.115)!
+      const frontMask = Math.exp(-Math.pow((ang - 1.44) / 0.82, 2));
+      const yFold = y - drapeDrop * 0.35 + x * 0.24;
+      // Deep tucked crease valley right across the middle of the visible front face (stays outside forehead mesh — zero scalp poke-through!)
+      const mainCrease = Math.exp(-Math.pow((yFold - 0.078) / 0.016, 2));
+      // Plush overhanging wool pouch roll directly above the crease (pushed OUT +26 mm & drooping -12 mm down over the shadow crease!)
+      const mainPouch  = Math.exp(-Math.pow((yFold - 0.108) / 0.022, 2));
+      // Secondary diagonal cloth pinch fold on upper-left brow (viewer's left)
+      const leftPinch  = Math.exp(-Math.pow((ang - 2.05) / 0.42, 2)) * Math.exp(-Math.pow((y - 0.090) / 0.024, 2));
+      const dzFold = crownW * frontMask * (mainPouch * 0.026 - mainCrease * 0.010) - crownW * leftPinch * 0.012;
+      const dyFold = crownW * frontMask * (-mainPouch * 0.012 - mainCrease * 0.006) - crownW * leftPinch * 0.006;
+      p.setXYZ(i, x, y - drapeDrop + dyFold, z + dzFold);
+      // Strong real fold self-shadowing inside the mid-front tucked crease (0.18) vs sunlit overhanging wool roll (1.26) & left brow pleat!
+      const foldAO = 1.0 - crownW * frontMask * mainCrease * 0.80 + crownW * frontMask * mainPouch * 0.28 - crownW * leftPinch * 0.54;
+      const browAO = 0.74 + 0.26 * Math.min(1, y / 0.042);
+      const vShade = Math.max(0.18, Math.min(1.26, foldAO * browAO));
       cols[i * 3] = vShade;
       cols[i * 3 + 1] = vShade;
       cols[i * 3 + 2] = vShade;
@@ -1516,7 +1542,7 @@ export async function buildParisRealCivilians(
   };
   const collarPtL = makeCollarPointGeo(1);
   const collarPtR = makeCollarPointGeo(-1);
-  const collarBandGeo = new THREE.CylinderGeometry(0.068, 0.072, 0.034, 18, 1, true);
+  const collarBandGeo = new THREE.CylinderGeometry(0.056, 0.062, 0.026, 18, 1, true);
   // Seamless slim-tailored 1940s men's suit-jacket lower skirt (flush with waist sides, razor-level bottom hem!)
   const makeTailoredSkirtGeo = () => {
     const profile = [
@@ -1539,17 +1565,17 @@ export async function buildParisRealCivilians(
     const woolHex = preset.tint != null ? preset.tint : 0x2b3648;
     const lapelMat = getLapelMat(woolHex);
 
-    // Seamless neck bridge + snug low shirt neckband + real folded two-point collar wings flanking a 3D Four-in-Hand tie knot!
+    // Recessed throat plug (never sticks past real MPFB2 neck!) + snug tailored shirt collar hugging the neck cleanly (ZERO white collar gap!)
     const nBridge = new THREE.Mesh(neckBridgeGeo, neckSkinMat);
-    nBridge.position.set(0, 0.330, 0.056); nBridge.rotation.x = 0.16; tg.add(nBridge);
+    nBridge.position.set(0, 0.320, 0.052); nBridge.rotation.x = 0.16; tg.add(nBridge);
     const cBand = new THREE.Mesh(collarBandGeo, shirtMat);
-    cBand.position.set(0, 0.308, 0.062); cBand.rotation.x = 0.14; tg.add(cBand);
+    cBand.position.set(0, 0.298, 0.056); cBand.rotation.x = 0.14; tg.add(cBand);
     const jStand = new THREE.Mesh(jacketStandGeo, lapelMat);
-    jStand.position.set(0, 0.294, 0.062); jStand.rotation.x = 0.14; tg.add(jStand);
+    jStand.position.set(0, 0.292, 0.058); jStand.rotation.x = 0.14; tg.add(jStand);
     for (const sgn of [-1, 1]) {
       const wing = new THREE.Mesh(sgn > 0 ? collarPtL : collarPtR, shirtMat);
-      wing.position.set(sgn * 0.012, 0.312, chestZ(sgn * 0.016, 0.296, 0.152) + 0.018);
-      wing.rotation.set(0.16, -sgn * 0.34, 0.0);
+      wing.position.set(sgn * 0.010, 0.314, chestZ(sgn * 0.014, 0.296, 0.152) + 0.016);
+      wing.rotation.set(0.16, -sgn * 0.36, 0.0);
       wing.castShadow = true; wing.receiveShadow = true;
       tg.add(wing);
     }
@@ -1725,14 +1751,14 @@ export async function buildParisRealCivilians(
       if (h.bones?.Head) {
         const bm = new THREE.Mesh(basqueBeretGeo, beretFeltMat || beretBaked?.mat);
         bm.name = 'paris_beret';
-        // Genuine sculpted volumetric Parisian Basque beret seated snugly onto the brow with soft near-side fold & top cabillou stalk!
-        bm.position.set(0.006, headCrownY - 0.108, headCrownZ + 0.004);
-        bm.rotation.set(-0.06, 0.05, -0.20);
-        bm.scale.set(1.01, 1.03, 1.02);
+        // Genuine sculpted slouching Parisian Basque beret seated cleanly outside forehead with soft near-side fold shadow & top cabillou stalk!
+        bm.position.set(0.004, headCrownY - 0.110, headCrownZ + 0.010);
+        bm.rotation.set(-0.04, 0.04, -0.14);
+        bm.scale.set(0.98, 1.06, 1.02);
         bm.castShadow = true;
         bm.receiveShadow = true;
         const stalk = new THREE.Mesh(cabillouGeo, beretFeltMat || beretBaked?.mat);
-        stalk.position.set(0.018, 0.128, -0.006);
+        stalk.position.set(0.010, 0.142, -0.006);
         stalk.rotation.set(0.0, 0.25, -0.18);
         bm.add(stalk);
         h.bones.Head.add(bm);
