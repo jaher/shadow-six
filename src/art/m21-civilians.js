@@ -667,15 +667,7 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg, tplScene = null) {
       if (r + g + b < 28) continue;
       // Skip warm skin islands elsewhere in atlas (r significantly warmer than b & high brightness)
       if (r > 135 && r - b > 38 && g > 85) continue;
-      // Pale undershirt UV island (civ_tram_driver x:875..968, y:460..630): dress-shirt cream cotton pinstripes (never flat grey!)
-      if (x >= 875 && x <= 968 && y >= 460 && y <= 630 && r > 125 && Math.abs(r - b) < 26) {
-        const stripe = (y % 6 === 0) ? 0.90 : 1.0;
-        const cotton = 1.0 + Math.sin(x * 1.4) * Math.sin(y * 1.4) * 0.03;
-        ad[idx]     = Math.min(255, Math.round(226 * stripe * cotton));
-        ad[idx + 1] = Math.min(255, Math.round(218 * stripe * cotton));
-        ad[idx + 2] = Math.min(255, Math.round(204 * stripe * cotton));
-        continue;
-      }
+      // (Do NOT overwrite x:875..968, y:460..630 — that island is civ_tram_driver's built-in grey LOD0 mustache, hidden below!)
       // Subtle tailored 1940s French worsted wool weave (fine 5px scale, gentle ±3% tonal variation — reads as suiting, NOT carpet!)
       const band = Math.floor(x / 5) % 2 === 0 ? 1 : -1;
       const phase = ((x * band + y) * 1.65);
@@ -777,12 +769,15 @@ async function upgradeGuestHdTextures(id, tpl) {
         const dy = (0.0058 + symBias) * wUp - 0.0022 * wLo;
         if (Math.abs(dy) > 1e-6) pos.setY(vi, pos.getY(vi) + dy);
       }
-      // Recess the built-in LOD0 flat grey moustache slab inward (-7 mm Z) so our real separated 3D hair tufts emerge cleanly from the lip skin!
+      // Completely retract EVERY vertex of the built-in LOD0 flat grey moustache mesh island (non-skin, non-oral on upper lip y:1.505..1.605, z>0.070)
+      // deep inside the head (-45 mm Z) so ONLY our sculpted 3D chestnut-brown hair locks emerge cleanly from his upper-lip skin!
       for (let vi = 0; vi < pos.count; vi++) {
         const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
         const uy = uv.getY(vi), ux = uv.getX(vi);
-        if (vy > 1.50 && vy < 1.565 && Math.abs(vx) < 0.048 && vz > 0.088 && uy < 0.44 && ux > 0.45) {
-          pos.setZ(vi, vz - 0.009);
+        const isFaceSkin = (ux < 0.35 && uy > 0.43);
+        const isOralCavity = (ux > 0.71 && ux < 0.96 && uy > 0.41 && uy < 0.66);
+        if (vy > 1.505 && vy < 1.605 && Math.abs(vx) < 0.080 && vz > 0.070 && !isFaceSkin && !isOralCavity) {
+          pos.setZ(vi, vz - 0.045);
         }
       }
       // Gently sculpt LOD0 mouth geometry: plump lower-lip pillow forward (+4.2 mm Z) & lift mouth corners (+2.4 mm Y) for real parted warmth!
@@ -817,24 +812,14 @@ async function upgradeGuestHdTextures(id, tpl) {
       const skIdx = o.geometry.attributes.skinIndex;
       const skWt  = o.geometry.attributes.skinWeight;
 
-      // 1) Clean continuous straight-tailored 1940s men's suit silhouette (ZERO bell flare & ZERO ragged bSet hem tear!)
+      // 1) Clean continuous straight-tailored 1940s men's suit silhouette on the properly skinned LOD0 jacket (zero bell flare & zero trouser poke-through!)
       for (let vi = 0; vi < pos.count; vi++) {
         const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
-        if (vy > 0.72 && vy < 1.30 && Math.abs(vx) < 0.235) {
-          // Subtle tailored waist at y=1.08 + continuous slim hip taper from y=1.05 down to y=0.74 (never flares into a bell!)
+        if (vy > 0.74 && vy < 1.30 && Math.abs(vx) < 0.255) {
           const wWaist = Math.exp(-Math.pow((vy - 1.08) / 0.085, 2));
-          const wHip   = Math.max(0, Math.min(1, (1.06 - vy) / 0.22)) * Math.max(0, Math.min(1, (vy - 0.70) / 0.08));
-          let nx = vx * (1.0 - 0.10 * wWaist - 0.16 * wHip);
-          let nz = vz * (1.0 - 0.05 * wWaist - 0.10 * wHip);
-          // Smooth elliptical cap so outer coat hips stay sleek & tailored
-          if (wHip > 0.05) {
-            const r = Math.hypot(nx, nz);
-            const rMax = 0.156;
-            if (r > rMax) {
-              const s = (rMax + (r - rMax) * 0.20) / r;
-              nx *= s; nz *= s;
-            }
-          }
+          const wHip   = Math.max(0, Math.min(1, (1.04 - vy) / 0.16)) * Math.max(0, Math.min(1, (vy - 0.74) / 0.12));
+          const nx = vx * (1.0 - 0.08 * wWaist - 0.08 * wHip);
+          const nz = vz * (1.0 - 0.04 * wWaist - 0.06 * wHip);
           pos.setX(vi, nx); pos.setZ(vi, nz);
         }
       }
@@ -1038,13 +1023,14 @@ export async function buildParisRealCivilians(
       for (let y = 0; y < 256; y += 3) ctx.fillRect(0, y, 256, 1);
       for (let x = 0; x < 256; x += 3) ctx.fillRect(x, 0, 1, 256);
     } else if (kind === 'tie') {
-      ctx.fillStyle = '#5a2226'; ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = 'rgba(218,196,148,0.58)'; ctx.lineWidth = 6;
-      for (let i = -256; i < 512; i += 28) {
+      // Classic 1940s Parisian solid deep burgundy-wine silk twill (subtle woven silk texture & sheen — ZERO bold cartoon stripes!)
+      ctx.fillStyle = '#48181f'; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(116,44,54,0.22)'; ctx.lineWidth = 1.5;
+      for (let i = -256; i < 512; i += 5) {
         ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 256, 256); ctx.stroke();
       }
-      ctx.strokeStyle = 'rgba(28,38,54,0.55)'; ctx.lineWidth = 10;
-      for (let i = -242; i < 512; i += 28) {
+      ctx.strokeStyle = 'rgba(24,6,10,0.24)'; ctx.lineWidth = 1.5;
+      for (let i = -254; i < 512; i += 5) {
         ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 256, 256); ctx.stroke();
       }
     } else {
@@ -1200,43 +1186,54 @@ export async function buildParisRealCivilians(
       color: 0xffffff, map: t, bumpMap: t, bumpScale: 0.008, roughness: 0.94, metalness: 0.0, name: 'paris:civ_mustache_3d',
     });
   };
-  const mustache3dMat = makeMustacheMat();
-  // Three distinct contrasting hair-lock shades so separated 3D mustache locks clearly read with visible gaps, varied lengths & lighter tips!
-  const mustacheRootMat = new THREE.MeshStandardMaterial({
-    color: 0x261d17, roughness: 0.94, metalness: 0.0, name: 'paris:civ_mustache_root',
+  // Unified organic rich brown hair palette: normalized high-value strand map * warm-brown material tints (prevents double-darkening to black, ZERO zebra stripes!)
+  const makeDarkHairTex = () => {
+    if (typeof document === 'undefined') return null;
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#c2b0a0'; ctx.fillRect(0, 0, 128, 128);
+    let ms = 194499;
+    const r = () => { ms = (ms * 16807) % 2147483647; return (ms & 0xffff) / 65536; };
+    for (let i = 0; i < 520; i++) {
+      const y = r() * 128;
+      const pick = r();
+      ctx.strokeStyle = pick < 0.30 ? 'rgba(232,216,200,0.65)' : pick < 0.68 ? 'rgba(176,154,136,0.72)' : 'rgba(112,92,76,0.78)';
+      ctx.lineWidth = 1.0 + r() * 1.8;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(128, y + (r() - 0.5) * 4); ctx.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2);
+    return t;
+  };
+  const darkHairTex = makeDarkHairTex();
+  const mustacheDeepMat = new THREE.MeshStandardMaterial({
+    color: 0x483425, map: darkHairTex, bumpMap: darkHairTex, bumpScale: 0.006, roughness: 0.92, metalness: 0.0, name: 'paris:civ_mustache_deep',
   });
-  const mustacheMidMat = new THREE.MeshStandardMaterial({
-    color: 0x624e3e, map: mustache3dMat.map, roughness: 0.92, metalness: 0.0, name: 'paris:civ_mustache_mid',
+  const mustacheBaseMat = new THREE.MeshStandardMaterial({
+    color: 0x664b37, map: darkHairTex, bumpMap: darkHairTex, bumpScale: 0.006, roughness: 0.90, metalness: 0.0, name: 'paris:civ_mustache_base',
   });
-  const mustacheSilverMat = new THREE.MeshStandardMaterial({
-    color: 0xd8cfc4, roughness: 0.90, metalness: 0.0, name: 'paris:civ_mustache_silver',
+  const mustacheWarmMat = new THREE.MeshStandardMaterial({
+    color: 0x7e6048, map: darkHairTex, bumpMap: darkHairTex, bumpScale: 0.006, roughness: 0.88, metalness: 0.0, name: 'paris:civ_mustache_warm',
   });
   const buildSculptedMustache = () => {
     const mg = new THREE.Group();
     mg.name = 'paris_mustache_3d';
-    // 26 distinctly separated, staggered 3D hair locks (13 per side, including center-philtrum root locks covering the built-in mesh seamlessly!)
-    // [x0, y0, z0, xMid, yMid, zMid, xTip, yTip, zTip, r, matIdx(0=root,1=mid,2=silver)]
+    // 18 organic downward-sweeping chestnut-brown hair locks (9 per side) seated cleanly below the nostrils (ZERO nose-tip poke-through!)
+    // with closed natural center philtrum hair, real shadow notches & feathered pointed tips along the lower bristle fringe!
     const lockSpecs = [
-      // Center-philtrum overlapping root strands emerging cleanly from under the nose septum (100% covers center with real hair strands!)
-      [-0.005, 0.011, 0.008, 0.002,  0.009, 0.013, 0.011,  0.001, 0.009, 0.0036, 0],
-      [-0.004, 0.007, 0.009, 0.004,  0.006, 0.014, 0.015, -0.002, 0.008, 0.0036, 1],
-      [-0.003, 0.003, 0.008, 0.005,  0.002, 0.013, 0.016, -0.005, 0.007, 0.0032, 2],
-      // Upper-inner philtrum locks emerging out of skin right under septum
-      [0.002,  0.008, 0.004, 0.009,  0.006, 0.011, 0.017, -0.002, 0.005, 0.0032, 0],
-      [0.005,  0.009, 0.004, 0.013,  0.007, 0.010, 0.023, -0.004, 0.004, 0.0032, 2],
-      // Staggered main sweeping handlebar locks with clear visible gaps & varied lengths!
-      [0.003,  0.004, 0.004, 0.014,  0.002, 0.011, 0.029, -0.007, 0.002, 0.0036, 1],
-      [0.008,  0.007, 0.003, 0.020,  0.004, 0.010, 0.035, -0.006, -0.001, 0.0034, 0],
-      [0.006,  0.001, 0.003, 0.018, -0.002, 0.010, 0.033, -0.011,  0.000, 0.0032, 2],
-      [0.012,  0.005, 0.002, 0.024,  0.001, 0.008, 0.040, -0.009, -0.004, 0.0034, 1],
-      // Outer drooping wisps with distinct light silver tips & separated lower edge (NO solid straight horizontal bar!)
-      [0.015,  0.002, 0.002, 0.028, -0.003, 0.006, 0.043, -0.014, -0.006, 0.0028, 2],
-      [0.011, -0.002, 0.002, 0.022, -0.006, 0.007, 0.034, -0.015, -0.003, 0.0028, 0],
-      [0.018, -0.001, 0.001, 0.031, -0.006, 0.004, 0.045, -0.016, -0.008, 0.0026, 1],
-      [0.004,  0.000, 0.003, 0.011, -0.004, 0.008, 0.020, -0.010,  0.004, 0.0026, 0],
-      [0.009,  0.009, 0.002, 0.018,  0.008, 0.008, 0.029,  0.001,  0.002, 0.0025, 2],
+      // Center philtrum locks seated cleanly beneath nostrils bridging x=0 smoothly (zero bright center hole!)
+      [-0.002, 0.006, 0.005, 0.001,  0.002, 0.011, 0.004, -0.005, 0.008, 0.0048, 1],
+      [ 0.001, 0.006, 0.005, 0.006,  0.002, 0.011, 0.011, -0.006, 0.007, 0.0050, 0],
+      // Main thick drooping mustache locks with real visible bristle notches & tapered tips along the lower lip!
+      [ 0.006, 0.006, 0.004, 0.014,  0.001, 0.010, 0.020, -0.008, 0.005, 0.0052, 2],
+      [ 0.012, 0.005, 0.002, 0.021, -0.001, 0.008, 0.028, -0.010, 0.001, 0.0050, 1],
+      [ 0.018, 0.003, 0.000, 0.028, -0.004, 0.004, 0.036, -0.013, -0.004, 0.0046, 0],
+      // Subtle overlapping top warm-chestnut hair locks for natural layered 3D volume + tapered corner wisps
+      [ 0.003, 0.004, 0.007, 0.011,  0.000, 0.012, 0.018, -0.006, 0.008, 0.0038, 2],
+      [ 0.010, 0.003, 0.005, 0.019, -0.002, 0.010, 0.026, -0.010, 0.004, 0.0040, 1],
+      [ 0.016, 0.001, 0.002, 0.026, -0.005, 0.006, 0.034, -0.014, -0.002, 0.0038, 2],
+      [ 0.022, 0.000, -0.001, 0.033, -0.007, 0.001, 0.041, -0.016, -0.008, 0.0034, 1],
     ];
-    const mats = [mustacheRootMat, mustacheMidMat, mustacheSilverMat];
+    const mats = [mustacheDeepMat, mustacheBaseMat, mustacheWarmMat];
     for (const sgn of [-1, 1]) {
       for (const [x0, y0, z0, xm, ym, zm, xt, yt, zt, rad, mi] of lockSpecs) {
         const curve = new THREE.QuadraticBezierCurve3(
@@ -1244,13 +1241,13 @@ export async function buildParisRealCivilians(
           new THREE.Vector3(sgn * xm, ym, zm),
           new THREE.Vector3(sgn * xt, yt, zt),
         );
-        const geo = new THREE.TubeGeometry(curve, 7, rad, 5, false);
+        const geo = new THREE.TubeGeometry(curve, 8, rad, 6, false);
         const gp = geo.attributes.position;
         for (let vi = 0; vi < gp.count; vi++) {
-          const t = Math.min(1, Math.floor(vi / 6) / 7);
+          const t = Math.min(1, Math.floor(vi / 7) / 8);
           const pt = curve.getPointAt(t);
-          // Fine root emerging from skin -> full mid lock -> sharp pointed hair tip!
-          const taper = t < 0.20 ? (0.45 + (t / 0.20) * 0.55) : (1.0 - Math.pow((t - 0.20) / 0.80, 1.25) * 0.85);
+          // Organic root emerging softly from skin -> full rounded lock -> fine pointed hair tip!
+          const taper = t < 0.20 ? (0.44 + (t / 0.20) * 0.56) : (1.0 - Math.pow((t - 0.20) / 0.80, 1.12) * 0.90);
           gp.setXYZ(vi, pt.x + (gp.getX(vi) - pt.x) * taper, pt.y + (gp.getY(vi) - pt.y) * taper, pt.z + (gp.getZ(vi) - pt.z) * taper);
         }
         geo.computeVertexNormals();
@@ -1260,8 +1257,9 @@ export async function buildParisRealCivilians(
         mg.add(mesh);
       }
     }
-    mg.position.set(0, headLipY + 0.015, headLipZ + 0.005);
-    mg.scale.set(1.06, 1.20, 1.08);
+    // Seated right across the natural upper-lip root zone below the nostrils (built-in grey LOD0 mustache is now retracted!)
+    mg.position.set(0, headLipY + 0.011, headLipZ + 0.006);
+    mg.scale.set(1.03, 1.14, 1.02);
     return mg;
   };
   // Real 3D living blue-hazel iris corneas + guaranteed pure-white twin specular catchlight beads (100% mipmap-proof & brow-shadow-proof in 05 & 2x!)
@@ -1321,32 +1319,47 @@ export async function buildParisRealCivilians(
     }
     return eg;
   };
-  // True sculpted asymmetric draped 3D Parisian Basque beret geometry with real sweeping side fold/crease & tucked headband!
+  // True sculpted asymmetric draped 3D Parisian Basque beret with BOLD NEAR-SIDE FRONT DRAPED FOLDS & BAKED CREASE SELF-SHADOWING!
   const makeBasqueBeretGeo = () => {
     const profile = [
       new THREE.Vector2(0.088, 0.000), // snug inner headband base
-      new THREE.Vector2(0.094, 0.020), // crisp headband seam
-      new THREE.Vector2(0.130, 0.042), // soft outward drape fold
-      new THREE.Vector2(0.148, 0.066), // wide soft Basque pancake rim
-      new THREE.Vector2(0.134, 0.092), // draped upper shoulder
-      new THREE.Vector2(0.092, 0.106), // smooth domed crown
-      new THREE.Vector2(0.038, 0.112),
-      new THREE.Vector2(0.001, 0.114), // center crown apex
+      new THREE.Vector2(0.095, 0.018), // crisp headband seam
+      new THREE.Vector2(0.126, 0.036), // lower draped tuck
+      new THREE.Vector2(0.148, 0.056), // wide soft Basque fold crest
+      new THREE.Vector2(0.146, 0.074), // upper drape fold
+      new THREE.Vector2(0.128, 0.092), // draped upper shoulder
+      new THREE.Vector2(0.086, 0.106), // smooth domed crown
+      new THREE.Vector2(0.038, 0.113),
+      new THREE.Vector2(0.001, 0.116), // center crown apex
     ];
-    const geo = new THREE.LatheGeometry(profile, 36);
+    const geo = new THREE.LatheGeometry(profile, 48);
     const p = geo.attributes.position;
+    const cols = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const ang = Math.atan2(z, x);
-      const crownW = Math.max(0, Math.min(1, (y - 0.018) / 0.072));
-      // Asymmetric Parisian drape + distinct sculpted diagonal lateral fold/crease across the draped side!
-      x += crownW * 0.032;
-      z -= crownW * 0.010;
-      const sag = crownW * Math.max(0, x / 0.15) * 0.036;
-      const crease = crownW * Math.exp(-Math.pow((ang - 0.35) / 0.55, 2)) * Math.sin((y - 0.035) * 58.0) * 0.009;
-      const pleat  = crownW * Math.sin(ang * 2.0 + 0.9) * 0.007;
-      p.setXYZ(i, x + crease * 0.6, y - sag + pleat - Math.abs(crease) * 0.45, z);
+      const ang = Math.atan2(z, x); // +PI/2 = directly facing front camera (+Z)!
+      const crownW = Math.max(0, Math.min(1, (y - 0.016) / 0.068));
+      // Asymmetric Parisian drape sloping to viewer's right (+X)
+      x += crownW * 0.034;
+      z -= crownW * 0.006;
+      const sag = crownW * Math.max(0, x / 0.15) * 0.038;
+      // TWO bold camera-facing draped wool pleats & deep recessed shadow creases sweeping diagonally across the near front (+Z)!
+      const frontMask = Math.exp(-Math.pow((ang - 1.50) / 0.85, 2));
+      const diagPhase = (y - 0.032) * 82.0 + x * 24.0;
+      const creaseWave = Math.sin(diagPhase); // +1 = sunlit wool ridge, -1 = deep tucked crease valley!
+      const foldDisp = crownW * frontMask * creaseWave * 0.020;
+      const sidePinch = crownW * Math.exp(-Math.pow((ang - 0.78) / 0.42, 2)) * 0.016;
+      const softWave  = crownW * Math.sin(ang * 3.0 + 0.5) * 0.006;
+      p.setXYZ(i, x + foldDisp * 0.30 - sidePinch * 0.45, y - sag + softWave - Math.max(0, -foldDisp) * 0.65, z + foldDisp);
+      // Bake authentic ambient-occlusion crease darkening in fold valleys & headband tuck + sunlit wool lift on fold ridges!
+      const aoCrease = 1.0 + crownW * frontMask * creaseWave * 0.34;
+      const aoRim = 0.68 + 0.32 * Math.min(1, y / 0.055);
+      const vShade = Math.max(0.38, Math.min(1.24, aoCrease * aoRim));
+      cols[i * 3] = vShade;
+      cols[i * 3 + 1] = vShade;
+      cols[i * 3 + 2] = vShade;
     }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     geo.computeVertexNormals();
     return geo;
   };
@@ -1435,9 +1448,23 @@ export async function buildParisRealCivilians(
   const lapelWingR  = makeNotchWingGeo(-1);
   const placketGeo  = makePlacketStripGeo(-0.008, 0.026, 0.013);
   const plkEdgeGeo  = makePlacketStripGeo(-0.014, -0.007, 0.014);
-  // True sculpted 3D Four-in-Hand necktie knot (tapered rounded cushion volume, NOT a flat diamond box!) + folded two-point shirt collar wings!
-  const tieKnotGeo = new THREE.CylinderGeometry(0.020, 0.012, 0.034, 10);
-  tieKnotGeo.scale(1.15, 1.0, 0.72);
+  // True sculpted 3D rounded volumetric Four-in-Hand necktie knot (puffed rounded cushion volume casting real shadow onto shirt — NOT a flat triangle!)
+  const makeTieKnotGeo = () => {
+    const profile = [
+      new THREE.Vector2(0.001, -0.019),
+      new THREE.Vector2(0.011, -0.017),
+      new THREE.Vector2(0.016, -0.008),
+      new THREE.Vector2(0.021,  0.006),
+      new THREE.Vector2(0.022,  0.015),
+      new THREE.Vector2(0.014,  0.019),
+      new THREE.Vector2(0.001,  0.020),
+    ];
+    const g = new THREE.LatheGeometry(profile, 14);
+    g.scale(1.08, 1.0, 0.85); // real plump 3D knot thickness!
+    g.computeVertexNormals();
+    return g;
+  };
+  const tieKnotGeo = makeTieKnotGeo();
   const tieDimpleGeo = new THREE.CylinderGeometry(0.005, 0.008, 0.030, 6);
   const tieBladeGeo = new THREE.CylinderGeometry(0.014, 0.033, 0.190, 6);
   const buttonGeo   = new THREE.CylinderGeometry(0.013, 0.013, 0.011, 10);
@@ -1540,17 +1567,9 @@ export async function buildParisRealCivilians(
     tg.add(new THREE.Mesh(pocketShadR, seamMat));
     h.bones.spine_03.add(tg);
 
-    // Clean razor-level tailored suit-jacket lower skirt attached to pelvis/spine_01 (kills bell flare, jagged hem & dark crotch patch!)
-    const skirtBone = h.bones.spine_01 || h.bones.pelvis || h.bones.spine_03;
-    if (skirtBone) {
-      const skirt = new THREE.Mesh(tailoredSkirtGeo, lapelMat);
-      skirt.name = 'paris_tailored_skirt';
-      skirt.position.set(0, skirtBone === h.bones.spine_03 ? -0.02 : 0.04, 0.024);
-      skirt.castShadow = true; skirt.receiveShadow = true;
-      skirtBone.add(skirt);
-    }
+    // (Rigid unskinned skirt tube removed — smoothly-skinned LOD0 coat hem moves cleanly with legs with zero bell flare or dark cutouts!)
 
-    // Attach 22-tuft separated 3D mustache AND real 3D living blue-hazel eyes with pure-white twin catchlights onto Head bone!
+    // Attach sculpted chestnut-brown 3D mustache AND real 3D living blue-hazel eyes with pure-white twin catchlights onto Head bone!
     if (h.bones?.Head) {
       h.bones.Head.add(buildSculptedMustache());
       h.bones.Head.add(buildHeroEyes3D());
@@ -1604,7 +1623,7 @@ export async function buildParisRealCivilians(
     return m;
   };
 
-  // Authentic fine brushed Parisian dark-navy wool felt beret PBR (woven diagonal twill felt + soft wool nap — ZERO volcanic grey sponge!)
+  // Authentic readable woven Parisian dark-slate herringbone wool felt beret PBR (bold twill weave + vertex-shaded fold depth surviving 2x render!)
   const makeBeretFeltMat = () => {
     if (typeof document === 'undefined') return beretBaked?.mat;
     const S = 256;
@@ -1613,44 +1632,53 @@ export async function buildParisRealCivilians(
     const gD = cD.getContext('2d'), gN = cN.getContext('2d');
     let bs = 194409;
     const rnd = () => { bs = (bs * 16807) % 2147483647; return (bs & 0xffff) / 65536; };
-    gD.fillStyle = '#242c38'; gD.fillRect(0, 0, S, S);
+    gD.fillStyle = '#333e4e'; gD.fillRect(0, 0, S, S);
     gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-    // Fine woven wool twill diagonal weave underlying brushed Basque felt!
-    gD.lineWidth = 1.4;
-    for (let i = -S; i < S * 2; i += 6) {
-      gD.strokeStyle = 'rgba(128,144,166,0.09)';
-      gD.beginPath(); gD.moveTo(i, 0); gD.lineTo(i + S, S); gD.stroke();
-      gD.strokeStyle = 'rgba(10,14,20,0.11)';
-      gD.beginPath(); gD.moveTo(i + 3, 0); gD.lineTo(i + 3 + S, S); gD.stroke();
+    // Bold coarse woven wool felt herringbone/twill ribs clearly readable at 2x close-up!
+    for (let y = 0; y < S; y += 2) {
+      for (let x = 0; x < S; x += 2) {
+        const band = Math.floor(x / 20) % 2 === 0 ? 1 : -1;
+        const w = Math.sin((x * band + y) * 0.44);
+        const cross = Math.sin((x - y * band) * 0.36) * 0.35;
+        const v = w * 0.74 + cross * 0.26;
+        gD.fillStyle = v > 0 ? `rgba(156,174,198,${(v * 0.34).toFixed(2)})` : `rgba(12,16,24,${(-v * 0.42).toFixed(2)})`;
+        gD.fillRect(x, y, 2, 2);
+        const nx = Math.round(128 + Math.cos((x * band + y) * 0.44) * 68 * band);
+        const ny = Math.round(128 + Math.cos((x * band + y) * 0.44) * 68);
+        gN.fillStyle = `rgb(${nx},${ny},220)`;
+        gN.fillRect(x, y, 2, 2);
+      }
     }
-    // Delicate brushed fine wool felt micro-fibers (gentle tonal depth, ZERO coarse rocky sponge craters!)
-    for (let i = 0; i < 3600; i++) {
-      const x = rnd() * S, y = rnd() * S, ang = rnd() * Math.PI * 2, len = 3.0 + rnd() * 6.5;
+    // Fine brushed wool felt micro-fibers layered softly over the twill weave
+    for (let i = 0; i < 2200; i++) {
+      const x = rnd() * S, y = rnd() * S, ang = rnd() * Math.PI * 2, len = 4.0 + rnd() * 8.5;
       const hi = rnd() > 0.48;
-      gD.strokeStyle = hi ? `rgba(92,106,126,${(0.10 + rnd() * 0.12).toFixed(2)})` : `rgba(14,18,26,${(0.12 + rnd() * 0.14).toFixed(2)})`;
-      gD.lineWidth = 0.8 + rnd() * 0.9;
+      gD.strokeStyle = hi ? `rgba(152,168,192,${(0.18 + rnd() * 0.16).toFixed(2)})` : `rgba(14,18,26,${(0.20 + rnd() * 0.18).toFixed(2)})`;
+      gD.lineWidth = 1.2 + rnd() * 1.2;
       gD.beginPath(); gD.moveTo(x, y); gD.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); gD.stroke();
-      const nx = Math.round(128 + Math.cos(ang) * 28), ny = Math.round(128 + Math.sin(ang) * 28);
-      gN.strokeStyle = `rgb(${nx},${ny},244)`; gN.lineWidth = 1.0;
-      gN.beginPath(); gN.moveTo(x, y); gN.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); gN.stroke();
     }
     const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
     const normalMap = new THREE.CanvasTexture(cN);
-    for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.anisotropy = 8; }
+    for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 5); t.anisotropy = 8; }
     return new THREE.MeshStandardMaterial({
-      color: 0xffffff, map, normalMap, normalScale: new THREE.Vector2(0.75, 0.75),
-      roughness: 0.96, metalness: 0.0, emissive: 0x0c1018, emissiveIntensity: 0.16, name: 'paris:beret_felt',
+      color: 0xffffff, map, normalMap, normalScale: new THREE.Vector2(2.2, 2.2), vertexColors: true,
+      roughness: 0.96, metalness: 0.0, emissive: 0x0d121a, emissiveIntensity: 0.10, name: 'paris:beret_felt',
     });
   };
   const beretFeltMat = makeBeretFeltMat();
-  // Soft tucked curved wool cabillou tab lying naturally along the crown (NOT a rigid vertical spike!)
+  // Soft tucked curved wool cabillou tab lying naturally along the crown (with uniform vertex color to match beretFeltMat!)
   const cabillouGeo = new THREE.TubeGeometry(
     new THREE.QuadraticBezierCurve3(
       new THREE.Vector3(0.000, 0.000, 0.000),
-      new THREE.Vector3(0.006, 0.011, -0.003),
-      new THREE.Vector3(0.018, 0.008, -0.006),
-    ), 7, 0.0048, 6, false,
+      new THREE.Vector3(0.008, 0.015, -0.002),
+      new THREE.Vector3(0.024, 0.011, -0.004),
+    ), 7, 0.0062, 6, false,
   );
+  {
+    const cc = new Float32Array(cabillouGeo.attributes.position.count * 3);
+    cc.fill(1.0);
+    cabillouGeo.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+  }
 
   const applyWardrobe = (h, presetIdx) => {
     const p = WARDROBE_PRESETS[presetIdx];

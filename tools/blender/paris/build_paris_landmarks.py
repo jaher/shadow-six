@@ -56,7 +56,9 @@ MAT_DEFS = {
     "nd_stone_pale":   ((0.92, 0.89, 0.80, 1.0), 0.82, 0.0),
     "stone_dark":      ((0.44, 0.41, 0.37, 1.0), 0.92, 0.0),
     "bridge_soffit":   ((0.68, 0.64, 0.56, 1.0), 0.88, 0.0),
+    "bridge_soffit_rib": ((0.88, 0.84, 0.76, 1.0), 0.86, 0.0),
     "bridge_pier":     ((0.72, 0.68, 0.60, 1.0), 0.86, 0.0),
+    "conciergerie_plaque": ((0.78, 0.74, 0.66, 1.0), 0.82, 0.0),
     "fleche_lead":     ((0.55, 0.61, 0.66, 1.0), 0.52, 0.34),
     "barge_tarp":      ((0.46, 0.44, 0.36, 1.0), 0.90, 0.0),
     "glass_lancet_b":  ((0.18, 0.32, 0.52, 1.0), 0.18, 0.15),
@@ -215,6 +217,39 @@ class MeshBuilder:
         m = Matrix.Translation(self.p(cx, (y0 + y1) * 0.5, cz)) @ Matrix.Rotation(rot_y, 4, 'Z')
         bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=seg,
                               radius1=r_bot, radius2=r_top, depth=h, matrix=m)
+
+    def lathe_profile(self, mat, rings, seg=12, cx=0.0, cz=0.0, rot_y=0.0, cap=True):
+        """Sweep a continuous watertight classical profile [(y, r), ...] around Y with curved ogee/cavetto/torus mouldings."""
+        if len(rings) < 2:
+            return
+        bm = self._bm(mat)
+        v_rings = []
+        for y_v, r_v in rings:
+            rr = max(0.002, r_v)
+            ring = []
+            for k in range(seg):
+                a = rot_y + (2.0 * math.pi * k) / seg
+                ring.append(bm.verts.new(self.p(cx + math.cos(a) * rr, y_v, cz + math.sin(a) * rr)))
+            v_rings.append(ring)
+        for ri in range(len(v_rings) - 1):
+            r0, r1 = v_rings[ri], v_rings[ri + 1]
+            for k in range(seg):
+                kn = (k + 1) % seg
+                try:
+                    f = bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+                    if seg >= 12:
+                        f.smooth = True
+                except ValueError:
+                    pass
+        if cap:
+            try:
+                bm.faces.new(list(reversed(v_rings[0])))
+            except ValueError:
+                pass
+            try:
+                bm.faces.new(v_rings[-1])
+            except ValueError:
+                pass
 
     def roof_quad(self, mat, e0, e1, t1, t0, uv_scale=2.6):
         """Sloped roof quad with EXACT local eave-aligned UVs (u along eave, v straight up slope!)."""
@@ -1082,14 +1117,14 @@ def build_conciergerie():
     B.box_minmax("nd_stone_pale", 12.44, 12.66, 9.46, 10.22, 0.46, 0.64)  # left carved stone jamb
     B.box_minmax("nd_stone_pale", 12.44, 12.66, 9.46, 10.22, 2.76, 2.94)  # right carved stone jamb
     # Deep dark cast-shadow inner reveal directly inside the limestone frame!
-    B.box_minmax("nd_stone_soot", 12.48, 12.58, 9.46, 10.22, 0.64, 2.76)
-    # Recessed carved limestone inscription tablet with central sculpted relief escutcheon & subtle stone inscription band!
-    B.box_minmax("stone_limestone", 12.52, 12.60, 9.54, 10.14, 0.74, 2.66)
-    B.box_minmax("nd_stone_pale",   12.56, 12.65, 9.64, 10.04, 1.48, 1.92) # central sculpted royal heraldic escutcheon relief!
-    B.box_minmax("gold_gilt",       12.62, 12.68, 9.74, 9.94,  1.62, 1.78) # subtle gilded crown emblem center
-    for z_flank in (1.06, 2.34):
-        B.box_minmax("nd_stone_soot", 12.56, 12.62, 9.72, 9.78, z_flank - 0.24, z_flank + 0.24)
-        B.box_minmax("nd_stone_soot", 12.56, 12.62, 9.88, 9.94, z_flank - 0.24, z_flank + 0.24)
+    B.box_minmax("nd_stone_soot", 12.48, 12.57, 9.46, 10.22, 0.64, 2.76)
+    # Recessed carved limestone Latin inscription plaque (Tour de l'Horloge historic royal motto — ZERO vent-like dark slots!)
+    B.box_minmax("stone_limestone", 12.52, 12.60, 9.49, 10.19, 0.67, 2.73)
+    B.uv_quad("conciergerie_plaque",
+              (12.615, 9.50, 2.72), (12.615, 9.50, 0.68),
+              (12.615, 10.18, 0.68), (12.615, 10.18, 2.72),
+              out_normal=(1.0, 0.0, 0.0))
+    B.box_minmax("gold_gilt", 12.60, 12.65, 10.18, 10.23, 0.64, 2.76)  # slender gilded molding bead under clock sill!
     for cz_c in (0.48, 1.28, 2.12, 2.92):
         B.box_minmax("nd_stone_pale", 12.44, 12.72, 10.36, 10.58, cz_c - 0.13, cz_c + 0.13)  # carved limestone sill corbels!
     B.box_minmax("nd_stone_pale", 12.34, 12.74, 10.56, 10.82, -0.08, 3.48)
@@ -1937,9 +1972,9 @@ def build_paris_bridge(span_z, width_x, arches, name):
                 B.explicit_uv_faces.add(("bridge_soffit", f_s))
             except ValueError:
                 pass
-            # Varied-width, light dressed-limestone vault ribs blending gently into the coursed stone soffit (ZERO dark concentric stripes!)
-            for rx_rib, rw_rib, rh_rib in ((-hw * 0.68, 0.13, 0.028), (0.0, 0.26, 0.036), (hw * 0.68, 0.13, 0.028)):
-                B.strut("stone_limestone", (rx_rib, y0 - 0.01, z0), (rx_rib, y1 - 0.01, z1), rw_rib, rh_rib)
+            # Subtle light warm-limestone vault bands with organic varied spacing & ultra-low relief (blends into coursed soffit, ZERO dark concentric stripes!)
+            for rx_rib, rw_rib, rh_rib in ((-hw * 0.72, 0.10, 0.015), (-hw * 0.14, 0.18, 0.018), (hw * 0.48, 0.12, 0.015)):
+                B.strut("bridge_soffit_rib", (rx_rib, y0 - 0.005, z0), (rx_rib, y1 - 0.005, z1), rw_rib, rh_rib)
             # Smooth sloped masonry spandrel infill following the EXACT camelback curve (eliminates staircase-into-river blocks on 1-arch bridges!)
             ym = 0.5 * (y0 + y1)
             zm = 0.5 * (z0 + z1)
@@ -2086,74 +2121,76 @@ def build_paris_props():
     B.finalize_and_export(os.path.join(OUT_DIR, "paris_barge.glb"), "paris_barge")
 
     # Monumental Classical Parisian Limestone Statue on Bold Monolithic Gabriel Neoclassical Pedestal (Place de la Concorde 8 Cities!)
-    # Deeply recessed framed dado panels, sweeping high-relief classical cornices & strong shadow undercuts (ZERO Minecraft stacked blocks!)
+    # Smooth dressed limestone mouldings (stone_trim — ZERO Minecraft brick grids on cornices or statues!), deep recessed shadow undercuts & sculpted rounded neoclassical figure!
     B = MeshBuilder()
-    # Continuous classical stepped base with bold deep shadow scotia undercuts & smooth beveled torus plinth moldings
-    B.box_minmax("nd_stone_mid",  -2.26, 2.26, -0.05, 0.34, -2.26, 2.26)
-    B.box_minmax("nd_stone_soot", -2.14, 2.14,  0.34, 0.46, -2.14, 2.14)  # deep base shadow scotia!
-    B.cylinder("nd_stone_pale",    0.0,   0.46,  0.74,  0.0,  3.02, 2.48, seg=4, rot_y=math.pi * 0.25)  # bold sweeping chamfered water-table!
-    B.box_minmax("nd_stone_soot", -1.66, 1.66,  0.74, 0.90, -1.66, 1.66)  # deep lower die shadow reveal
-    B.cylinder("nd_stone_pale",    0.0,   0.90,  1.10,  0.0,  2.40, 2.08, seg=4, rot_y=math.pi * 0.25)  # smooth classical base torus
-    # Monolithic dressed limestone pedestal shaft with crisp corner pilasters & deeply recessed (-14 cm) framed dado panels!
-    B.box_minmax("nd_stone_mid",  -1.36, 1.36,  1.10, 3.16, -1.36, 1.36)
-    for px in (-1.34, 1.34):
-        for pz in (-1.34, 1.34):
-            B.box_minmax("nd_stone_pale", px - 0.22, px + 0.22, 1.10, 3.16, pz - 0.22, pz + 0.22)  # continuous monolithic corner pilasters
-    # Bold physically framed classical dado panels with deep cast-shadow inner reveals & carved bronze-gold city tablets on all 4 faces!
+    # Monolithic classical plinth base with ONE sweeping beveled torus water-table & crisp dark shadow scotia (not stacked rectangular stairs!)
+    B.box_minmax("stone_limestone", -2.18, 2.18, -0.06, 0.42, -2.18, 2.18)
+    B.box_minmax("nd_stone_soot",   -2.02, 2.02,  0.42, 0.56, -2.02, 2.02)  # crisp dark base scotia shadow line!
+    B.cylinder("stone_trim",         0.0,   0.56,  0.96,  0.0,  2.88, 2.14, seg=4, rot_y=math.pi * 0.25)  # smooth sweeping carved torus plinth!
+    B.box_minmax("nd_stone_soot",   -1.48, 1.48,  0.96, 1.12, -1.48, 1.48)  # deep lower die shadow reveal
+    # Tall monolithic dressed-limestone pedestal shaft with smooth classical corner pilasters & deeply recessed (-16 cm) framed dado panels!
+    B.box_minmax("stone_limestone", -1.40, 1.40,  1.12, 3.22, -1.40, 1.40)
+    for px in (-1.38, 1.38):
+        for pz in (-1.38, 1.38):
+            B.box_minmax("stone_trim", px - 0.20, px + 0.20, 1.12, 3.22, pz - 0.20, pz + 0.20)  # smooth carved neoclassical corner pilasters
+    # Bold high-relief carved architrave frames with deep dark cast-shadow reveals & classical carved cartouche medallions on all 4 faces!
     for sgn in (-1.0, 1.0):
-        # Z faces: 4 thick projecting perimeter architrave rails framing a deeply shadowed recessed stone panel
-        B.box_minmax("nd_stone_pale", -1.04, 1.04, 1.24, 1.40, sgn * 1.44 - 0.09, sgn * 1.44 + 0.09)
-        B.box_minmax("nd_stone_pale", -1.04, 1.04, 2.86, 3.02, sgn * 1.44 - 0.09, sgn * 1.44 + 0.09)
-        for jx in (-0.96, 0.96):
-            B.box_minmax("nd_stone_pale", jx - 0.09, jx + 0.09, 1.40, 2.86, sgn * 1.44 - 0.09, sgn * 1.44 + 0.09)
-        B.box_minmax("nd_stone_soot", -0.87, 0.87, 1.40, 2.86, sgn * 1.40 - 0.04, sgn * 1.40 + 0.04)  # deep recessed dark shadow cavity!
-        B.box_minmax("stone_limestone", -0.78, 0.78, 1.50, 2.76, sgn * 1.42 - 0.02, sgn * 1.42 + 0.02)
-        B.box_minmax("bronze_dark",   -0.48, 0.48, 1.92, 2.38, sgn * 1.46 - 0.03, sgn * 1.46 + 0.03)
-        B.box_minmax("gold_gilt",     -0.54, 0.54, 1.86, 1.92, sgn * 1.48 - 0.03, sgn * 1.48 + 0.03)
-        B.box_minmax("gold_gilt",     -0.54, 0.54, 2.38, 2.44, sgn * 1.48 - 0.03, sgn * 1.48 + 0.03)
+        # Z faces
+        B.box_minmax("stone_trim",    -1.08, 1.08, 1.24, 1.44, sgn * 1.46 - 0.10, sgn * 1.46 + 0.10)
+        B.box_minmax("stone_trim",    -1.08, 1.08, 2.90, 3.10, sgn * 1.46 - 0.10, sgn * 1.46 + 0.10)
+        for jx in (-0.98, 0.98):
+            B.box_minmax("stone_trim", jx - 0.10, jx + 0.10, 1.44, 2.90, sgn * 1.46 - 0.10, sgn * 1.46 + 0.10)
+        B.box_minmax("nd_stone_soot", -0.88, 0.88, 1.44, 2.90, sgn * 1.41 - 0.05, sgn * 1.41 + 0.05)  # deep shadowed recess cavity!
+        B.box_minmax("stone_statue",  -0.76, 0.76, 1.56, 2.78, sgn * 1.44 - 0.03, sgn * 1.44 + 0.03)  # smooth recessed carved limestone tablet
+        B.box_minmax("bronze_dark",   -0.52, 0.52, 1.92, 2.42, sgn * 1.49 - 0.04, sgn * 1.49 + 0.04)  # raised dark bronze city name plaque
+        B.box_minmax("gold_gilt",     -0.56, 0.56, 1.88, 1.94, sgn * 1.51 - 0.03, sgn * 1.51 + 0.03)
+        B.box_minmax("gold_gilt",     -0.56, 0.56, 2.40, 2.46, sgn * 1.51 - 0.03, sgn * 1.51 + 0.03)
         # X faces
-        B.box_minmax("nd_stone_pale", sgn * 1.44 - 0.09, sgn * 1.44 + 0.09, 1.24, 1.40, -1.04, 1.04)
-        B.box_minmax("nd_stone_pale", sgn * 1.44 - 0.09, sgn * 1.44 + 0.09, 2.86, 3.02, -1.04, 1.04)
-        for jz in (-0.96, 0.96):
-            B.box_minmax("nd_stone_pale", sgn * 1.44 - 0.09, sgn * 1.44 + 0.09, 1.40, 2.86, jz - 0.09, jz + 0.09)
-        B.box_minmax("nd_stone_soot", sgn * 1.40 - 0.04, sgn * 1.40 + 0.04, 1.40, 2.86, -0.87, 0.87)
-        B.box_minmax("stone_limestone", sgn * 1.42 - 0.02, sgn * 1.42 + 0.02, 1.50, 2.76, -0.78, 0.78)
-        B.box_minmax("bronze_dark",   sgn * 1.46 - 0.03, sgn * 1.46 + 0.03, 1.92, 2.38, -0.48, 0.48)
-        B.box_minmax("gold_gilt",     sgn * 1.48 - 0.03, sgn * 1.48 + 0.03, 1.86, 1.92, -0.54, 0.54)
-        B.box_minmax("gold_gilt",     sgn * 1.48 - 0.03, sgn * 1.48 + 0.03, 2.38, 2.44, -0.54, 0.54)
-    # Bold high-relief classical entablature: deep -18 cm dark shadow bed-molding -> sculpted modillion scroll brackets -> wide +38 cm overhanging cyma corona!
-    B.box_minmax("nd_stone_soot", -1.46, 1.46,  3.16, 3.44, -1.46, 1.46)   # bold dark undercut shadow throat under cornice!
+        B.box_minmax("stone_trim",    sgn * 1.46 - 0.10, sgn * 1.46 + 0.10, 1.24, 1.44, -1.08, 1.08)
+        B.box_minmax("stone_trim",    sgn * 1.46 - 0.10, sgn * 1.46 + 0.10, 2.90, 3.10, -1.08, 1.08)
+        for jz in (-0.98, 0.98):
+            B.box_minmax("stone_trim", sgn * 1.46 - 0.10, sgn * 1.46 + 0.10, 1.44, 2.90, jz - 0.10, jz + 0.10)
+        B.box_minmax("nd_stone_soot", sgn * 1.41 - 0.05, sgn * 1.41 + 0.05, 1.44, 2.90, -0.88, 0.88)
+        B.box_minmax("stone_statue",  sgn * 1.44 - 0.03, sgn * 1.44 + 0.03, 1.56, 2.78, -0.76, 0.76)
+        B.box_minmax("bronze_dark",   sgn * 1.49 - 0.04, sgn * 1.49 + 0.04, 1.92, 2.42, -0.52, 0.52)
+        B.box_minmax("gold_gilt",     sgn * 1.51 - 0.03, sgn * 1.51 + 0.03, 1.88, 1.94, -0.56, 0.56)
+        B.box_minmax("gold_gilt",     sgn * 1.51 - 0.03, sgn * 1.51 + 0.03, 2.40, 2.46, -0.56, 0.56)
+    # Bold high-relief Gabriel neoclassical entablature: deep -24 cm dark shadow throat -> sculpted modillion scroll brackets -> smooth sweeping +46 cm overhanging cyma corona!
+    B.box_minmax("nd_stone_soot", -1.42, 1.42,  3.22, 3.56, -1.42, 1.42)   # bold deep dark shadow undercut beneath the cornice!
     for di in (-2, -1, 0, 1, 2):
         dp = di * 0.62
         for sgn in (-1.0, 1.0):
-            B.box_minmax("nd_stone_pale", dp - 0.12, dp + 0.12, 3.34, 3.58, sgn * 1.66 - 0.16, sgn * 1.66 + 0.16)
-            B.box_minmax("nd_stone_pale", sgn * 1.66 - 0.16, sgn * 1.66 + 0.16, 3.34, 3.58, dp - 0.12, dp + 0.12)
-    B.cylinder("nd_stone_pale",    0.0,   3.54,  3.88,  0.0,  2.42, 2.94, seg=4, rot_y=math.pi * 0.25)  # sweeping bold overhanging cyma corona!
-    B.cylinder("nd_stone_mid",     0.0,   3.88,  4.02,  0.0,  2.76, 2.14, seg=4, rot_y=math.pi * 0.25)  # sloped classical cap drip bevel
-    B.cylinder("nd_stone_pale",    0.0,   4.02,  4.24,  0.0,  1.68, 1.52, seg=8)                        # sculpted octagonal statue socle!
-    # Sculpted monumental seated French-City allegorical figure in pale carved Parisian limestone (unmistakable silhouette!)
-    # Classical stone throne + high carved back + armrests
-    B.box_minmax("stone_statue",    -0.88, 0.88,  4.18, 5.25, -0.82, 0.35)   # throne seat
-    B.box_minmax("stone_statue",    -0.92, 0.92,  4.18, 6.25, -0.92, -0.58)  # high throne back
-    for sx in (-0.86, 0.86):
-        B.box_minmax("stone_statue", sx - 0.14, sx + 0.14, 4.85, 5.65, -0.78, 0.42)
-    # Draped seated legs & pleated classical robe extending forward (+Z)
-    B.box_minmax("stone_statue",    -0.68, 0.68,  4.18, 5.32,  0.15, 0.98)
-    B.cylinder("stone_statue",      -0.32, 4.18,  5.28,  0.62, 0.34, 0.28, seg=10)
-    B.cylinder("stone_statue",       0.32, 4.18,  5.28,  0.62, 0.34, 0.28, seg=10)
-    # Sculpted draped torso, shoulders & classical cape
-    B.cylinder("stone_statue",       0.0,  5.18,  6.52, -0.10, 0.56, 0.44, seg=12)
-    B.box_minmax("stone_statue",    -0.78, 0.78,  5.92, 6.50, -0.45, 0.28)
-    # Raised right arm holding a tall gilt-bronze allegorical scepter/spear + left arm resting on city shield
-    B.strut("stone_statue",          (0.68, 6.35, 0.0), (1.02, 5.65, 0.42), 0.16)
-    B.strut("stone_statue",          (1.02, 5.65, 0.42), (0.98, 6.45, 0.58), 0.14)
-    B.cylinder("gold_gilt",          0.98, 4.20,  7.65,  0.58, 0.055, 0.045, seg=8)
-    B.cylinder("gold_gilt",          0.98, 7.65,  7.98,  0.58, 0.14, 0.02, seg=8)
-    B.strut("stone_statue",         (-0.68, 6.30, 0.0), (-0.95, 5.42, 0.40), 0.15)
-    B.cylinder("stone_trim",        -0.96, 4.35,  5.55,  0.48, 0.38, 0.34, seg=10)  # classical city heraldic shield
-    # Sculpted head & turreted Parisian mural crown ("couronne murale")
-    B.cylinder("stone_statue",       0.0,  6.52,  7.18, -0.05, 0.30, 0.28, seg=12)
-    B.cylinder("stone_trim",         0.0,  7.12,  7.46, -0.05, 0.33, 0.36, seg=8)
+            B.box_minmax("stone_trim", dp - 0.11, dp + 0.11, 3.38, 3.64, sgn * 1.68 - 0.18, sgn * 1.68 + 0.18)
+            B.box_minmax("stone_trim", sgn * 1.68 - 0.18, sgn * 1.68 + 0.18, 3.38, 3.64, dp - 0.11, dp + 0.11)
+    B.cylinder("stone_trim",       0.0,   3.58,  3.96,  0.0,  2.38, 3.04, seg=4, rot_y=math.pi * 0.25)  # dramatic smooth sweeping overhanging cyma corona!
+    B.cylinder("stone_statue",     0.0,   3.96,  4.12,  0.0,  2.88, 2.08, seg=4, rot_y=math.pi * 0.25)  # smooth classical cap bevel
+    B.cylinder("stone_trim",       0.0,   4.12,  4.34,  0.0,  1.66, 1.48, seg=12)                       # smooth sculpted circular statue socle!
+    # Smoothly sculpted monumental seated French-City allegorical figure in carved Parisian marble/limestone (ZERO blocky brick cubes!)
+    # Sculpted curved classical throne drum & scrolled back
+    B.cylinder("stone_statue",       0.0,  4.28,  5.20, -0.18, 0.96, 0.90, seg=14)   # curved classical throne base
+    B.cylinder("stone_statue",       0.0,  5.18,  6.15, -0.58, 0.72, 0.56, seg=14)   # rounded classical throne backrest
+    for sx in (-0.76, 0.76):
+        B.cylinder("stone_statue",   sx,   4.85,  5.58, -0.12, 0.20, 0.16, seg=10)   # sculpted throne armrests
+    # Smooth flowing draped seated robe & rounded knees extending forward (+Z)
+    B.cylinder("stone_statue",       0.0,  4.28,  5.30,  0.34, 0.86, 0.62, seg=14)   # sweeping draped classical skirt folds
+    B.cylinder("stone_statue",      -0.30, 4.30,  5.32,  0.66, 0.34, 0.26, seg=12)   # left draped knee & shin fold
+    B.cylinder("stone_statue",       0.30, 4.30,  5.32,  0.66, 0.34, 0.26, seg=12)   # right draped knee & shin fold
+    # Smooth classical draped torso, tapered waist, rounded shoulders & flowing mantle cape
+    B.cylinder("stone_statue",       0.0,  5.22,  5.82, -0.06, 0.60, 0.42, seg=14)   # lower waist & draped sash
+    B.cylinder("stone_statue",       0.0,  5.80,  6.48, -0.08, 0.42, 0.54, seg=14)   # upper draped chest & bosom
+    B.cylinder("stone_statue",       0.0,  6.28,  6.58, -0.08, 0.68, 0.24, seg=14)   # smooth sloping classical shoulders & neck collar
+    # Raised right arm holding tall gilt-bronze allegorical scepter/spear + left arm resting on circular city heraldic shield
+    B.strut("stone_statue",          (0.56, 6.32, -0.02), (0.94, 5.72, 0.38), 0.15)
+    B.strut("stone_statue",          (0.94, 5.72, 0.38),  (0.92, 6.48, 0.54), 0.13)
+    B.cylinder("gold_gilt",          0.92, 4.30,  7.70,  0.54, 0.052, 0.042, seg=8)
+    B.cylinder("gold_gilt",          0.92, 7.70,  8.04,  0.54, 0.13, 0.018, seg=8)
+    B.strut("stone_statue",         (-0.56, 6.28, -0.02), (-0.88, 5.46, 0.38), 0.14)
+    B.cylinder("stone_trim",        -0.90, 4.42,  5.62,  0.46, 0.40, 0.36, seg=14)   # smooth circular classical heraldic shield
+    # Sculpted classical neck, oval head & turreted Parisian mural crown ("couronne murale")
+    B.cylinder("stone_statue",       0.0,  6.54,  6.74, -0.06, 0.19, 0.17, seg=12)
+    B.cylinder("stone_statue",       0.0,  6.70,  7.18, -0.04, 0.25, 0.28, seg=14)
+    B.cylinder("stone_statue",       0.0,  7.16,  7.28, -0.04, 0.28, 0.18, seg=14)
+    B.cylinder("stone_trim",         0.0,  7.20,  7.52, -0.04, 0.28, 0.31, seg=10)
     B.finalize_and_export(os.path.join(OUT_DIR, "paris_statue_monument.glb"), "paris_statue")
 
     # Authentic 1940s Occupied-Paris Wooden Horse-Drawn Supply Cart ("Charrette") with chunky oak felloes, 10 thick spokes & sleek 18 mm iron tire!

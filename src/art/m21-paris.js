@@ -325,6 +325,84 @@ function makeClockTexture() {
 }
 
 /**
+ * Carved Parisian limestone Latin inscription plaque for the Tour de l'Horloge (Conciergerie) directly below the clock:
+ * replaces dark vent-like slot bars with authentic incised Renaissance Latin lettering & carved stone border beading.
+ */
+function makeConciergeriePlaqueTex() {
+  if (!HAS_DOM) return null;
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 384;
+  const g = c.getContext('2d');
+  const R = makeRng(15850819);
+  // Warm weathered Lutetian carved limestone slab
+  const bg = g.createLinearGradient(0, 0, 0, 384);
+  bg.addColorStop(0.0, '#b5a892');
+  bg.addColorStop(0.18, '#c9bda7');
+  bg.addColorStop(0.78, '#bfb29a');
+  bg.addColorStop(1.0, '#a69982');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 1024, 384);
+  // Fine chiseled limestone grain & subtle vertical rain patina
+  for (let i = 0; i < 620; i++) {
+    const x = R() * 1024, y = R() * 384;
+    const dark = R() < 0.55;
+    g.fillStyle = dark ? `rgba(52,44,34,${(0.04 + R() * 0.08).toFixed(3)})` : `rgba(246,238,220,${(0.04 + R() * 0.07).toFixed(3)})`;
+    g.fillRect(x, y, 2 + R() * 14, 2 + R() * 8);
+  }
+  for (let i = 0; i < 24; i++) {
+    const sx = 24 + R() * 976;
+    const sg = g.createLinearGradient(0, 0, 0, 160 + R() * 180);
+    sg.addColorStop(0, 'rgba(38,32,24,0.18)');
+    sg.addColorStop(1, 'rgba(38,32,24,0)');
+    g.fillStyle = sg;
+    g.fillRect(sx, 0, 4 + R() * 10, 340);
+  }
+  // Carved recessed double border molding with top shadow & bottom highlight bevel
+  g.strokeStyle = 'rgba(42,35,26,0.68)';
+  g.lineWidth = 8;
+  g.strokeRect(22, 22, 980, 340);
+  g.strokeStyle = 'rgba(242,232,212,0.52)';
+  g.lineWidth = 3;
+  g.strokeRect(30, 30, 964, 324);
+  g.strokeStyle = 'rgba(58,48,36,0.48)';
+  g.lineWidth = 3;
+  g.strokeRect(46, 44, 932, 296);
+  // Corner carved rosettes
+  for (const [rx, ry] of [[68, 66], [956, 66], [68, 318], [956, 318]]) {
+    g.fillStyle = 'rgba(64,54,40,0.55)';
+    g.beginPath(); g.arc(rx, ry, 11, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#d4c8b0';
+    g.beginPath(); g.arc(rx - 1.5, ry - 1.5, 6.5, 0, Math.PI * 2); g.fill();
+  }
+  // Historic Tour de l'Horloge Latin inscription (incised shadow + subtle chiseled highlight)
+  const drawCarvedLine = (txt, y, size) => {
+    g.font = `bold ${size}px Georgia, "Times New Roman", serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(248,240,222,0.55)';
+    g.fillText(txt, 513, y + 2);
+    g.fillStyle = '#3c3226';
+    g.fillText(txt, 512, y);
+  };
+  drawCarvedLine('QUI DEDIT ANTE DUAS', 124, 48);
+  // Subtle carved gilded horizontal fleur-de-lis divider
+  g.strokeStyle = 'rgba(130,104,52,0.72)';
+  g.lineWidth = 3;
+  g.beginPath(); g.moveTo(220, 192); g.lineTo(465, 192); g.moveTo(559, 192); g.lineTo(804, 192); g.stroke();
+  g.fillStyle = '#c49e3c';
+  g.beginPath(); g.moveTo(512, 174); g.lineTo(526, 192); g.lineTo(512, 210); g.lineTo(498, 192); g.closePath(); g.fill();
+  drawCarvedLine('TRIPLICEM DABIT ILLE CORONAM', 260, 40);
+
+  const t = new THREE.CanvasTexture(c);
+  t.flipY = false;
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/**
  * High-res (1024×512) weathered 1940s Parisian striped canvas awning texture (woven grain, sun-bleach, soot fold grime).
  */
 function makeStripedAwningTexture(stripeA, stripeB, seed = 1) {
@@ -2283,6 +2361,14 @@ export function parisMaterial(rawName) {
       });
       break;
     }
+    case 'bridge_soffit_rib': {
+      // Pale warm river-lit Lutetian limestone vault rib — matches/lifts slightly above bridge_soffit so arch ribs NEVER read as dark bands!
+      m = tintedDressing('plasterRough', 0xe6dcc8, {
+        roughness: 0.88, metalness: 0.0, normalScale: 0.95, aoIntensity: 0.35,
+        emissive: 0x625849, emissiveIntensity: 0.32, macro: 1.4, name: key,
+      });
+      break;
+    }
     case 'barge_tarp': {
       const pbr = makeBargeTarpPBR();
       m = new THREE.MeshStandardMaterial({
@@ -3050,12 +3136,19 @@ export function parisMaterial(rawName) {
       });
       break;
     case 'stone_statue':
-      m = tintedDressing('ashlar', 0xede5d2, { roughness: 0.74, metalness: 0.02, normalScale: 1.35, macro: 1.3, name: key });
+      // Smooth carved neoclassical Parisian limestone/marble sculpture (ZERO masonry ashlar brick grid!)
+      m = tintedDressing('plasterRough', 0xe4dac5, { roughness: 0.72, metalness: 0.02, normalScale: 0.55, aoIntensity: 0.45, macro: 1.45, name: key });
       break;
     case 'clock_blue':
       m = new THREE.MeshStandardMaterial({
         color: 0xffffff, map: makeClockTexture(), roughness: 0.35, metalness: 0.2,
         emissive: 0x182544, emissiveIntensity: 0.35, name: 'paris:clock_blue',
+      });
+      break;
+    case 'conciergerie_plaque':
+      m = new THREE.MeshStandardMaterial({
+        color: 0xffffff, map: makeConciergeriePlaqueTex(), roughness: 0.84, metalness: 0.0,
+        name: 'paris:conciergerie_plaque',
       });
       break;
     case 'cafe_awning':
@@ -8252,35 +8345,35 @@ function buildParisFountainFX(world) {
     botPlunge.addColorStop(0.62, 'rgba(252,255,255,0.72)');
     botPlunge.addColorStop(1.0, 'rgba(255,255,255,0.04)');
     ctx.fillStyle = botPlunge; ctx.fillRect(0, 198, 512, 58);
-    // Distinct lacy cascading water ribbons with crisp transparent air gaps between sheets (authentic aerated nappe d'eau!)
-    for (let i = 0; i < 42; i++) {
-      const x = (i / 42) * 512 + (R() - 0.5) * 6;
-      const rw = 3.5 + R() * 7.5;
-      const a = 0.24 + R() * 0.44;
+    // Delicate sparse cascading water ribbons with ~70% clear air gaps so dark bronze & gilded bowls gleam clearly through!
+    for (let i = 0; i < 24; i++) {
+      const x = (i / 24) * 512 + (R() - 0.5) * 9;
+      const rw = 1.6 + R() * 3.4;
+      const a = 0.16 + R() * 0.30;
       const rg = ctx.createLinearGradient(x, 0, x + rw, 0);
       rg.addColorStop(0.0, 'rgba(224,246,255,0)');
-      rg.addColorStop(0.32, `rgba(232,249,255,${(a * 0.72).toFixed(3)})`);
-      rg.addColorStop(0.55, `rgba(255,255,255,${a.toFixed(3)})`);
+      rg.addColorStop(0.42, `rgba(236,250,255,${(a * 0.75).toFixed(3)})`);
+      rg.addColorStop(0.62, `rgba(255,255,255,${a.toFixed(3)})`);
       rg.addColorStop(1.0, 'rgba(218,244,255,0)');
       ctx.fillStyle = rg;
       ctx.fillRect(x, 4, rw, 246);
     }
-    // Faster falling white-water foam streaks & sparkling airborne droplets breaking off the curtain
-    for (let i = 0; i < 190; i++) {
-      const x = R() * 512, w = 1.4 + R() * 3.8;
-      const y = R() * 256, h = 24 + R() * 88;
-      const a = 0.30 + R() * 0.55;
+    // Thin broken falling droplet streaks & fine sparkling beads (NEVER thick white vertical bars!)
+    for (let i = 0; i < 110; i++) {
+      const x = R() * 512, w = 0.8 + R() * 1.8;
+      const y = R() * 256, h = 14 + R() * 48;
+      const a = 0.20 + R() * 0.38;
       const sg = ctx.createLinearGradient(0, y, 0, y + h);
       sg.addColorStop(0.0, 'rgba(255,255,255,0)');
-      sg.addColorStop(0.35, `rgba(255,255,255,${a.toFixed(3)})`);
+      sg.addColorStop(0.40, `rgba(255,255,255,${a.toFixed(3)})`);
       sg.addColorStop(1.0, 'rgba(220,244,255,0)');
       ctx.fillStyle = sg;
       ctx.fillRect(x, y, w, h);
       if (y + h > 256) ctx.fillRect(x, y - 256, w, h);
     }
-    for (let i = 0; i < 260; i++) {
-      const x = R() * 512, y = 14 + R() * 232, rad = 1.0 + R() * 2.6;
-      ctx.fillStyle = `rgba(255,255,255,${(0.32 + R() * 0.52).toFixed(2)})`;
+    for (let i = 0; i < 190; i++) {
+      const x = R() * 512, y = 14 + R() * 232, rad = 0.8 + R() * 1.8;
+      ctx.fillStyle = `rgba(255,255,255,${(0.24 + R() * 0.42).toFixed(2)})`;
       ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
     }
     const t = new THREE.CanvasTexture(c);
@@ -8290,51 +8383,51 @@ function buildParisFountainFX(world) {
     return t;
   };
   // Procedural 256×512 vertical sunlit broken crown-geyser spray card ("gerbe centrale"):
-  // Narrow frothy jet at base flowering out into airy sparkling droplets & arching white-water spray arcs at top (ZERO solid white cone!)
+  // Delicate lacy translucent rising droplets & thin arching water filaments (ZERO dense white vertical streaks!)
   const makeGeyserFanTex = () => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 512;
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 256, 512);
-    // Frothy bright rising core column (base y=512 -> apex y=76)
-    for (let i = 0; i < 64; i++) {
-      const spread = 8 + (i / 64) * 26;
-      const x0 = 128 + (R() - 0.5) * 18;
-      const x1 = 128 + (R() - 0.5) * spread * 2.4;
-      const yTop = 44 + R() * 110;
+    // Airy broken rising filaments (sparse & thin so sky + architecture show clearly through the spray!)
+    for (let i = 0; i < 28; i++) {
+      const spread = 8 + (i / 28) * 28;
+      const x0 = 128 + (R() - 0.5) * 16;
+      const x1 = 128 + (R() - 0.5) * spread * 2.5;
+      const yTop = 58 + R() * 125;
       const g = ctx.createLinearGradient(0, 504, 0, yTop);
-      g.addColorStop(0.0, 'rgba(235,249,255,0.12)');
-      g.addColorStop(0.28, `rgba(255,255,255,${(0.30 + R() * 0.42).toFixed(2)})`);
-      g.addColorStop(0.82, `rgba(248,254,255,${(0.24 + R() * 0.36).toFixed(2)})`);
+      g.addColorStop(0.0, 'rgba(235,249,255,0.06)');
+      g.addColorStop(0.28, `rgba(255,255,255,${(0.18 + R() * 0.26).toFixed(2)})`);
+      g.addColorStop(0.82, `rgba(248,254,255,${(0.14 + R() * 0.22).toFixed(2)})`);
       g.addColorStop(1.0, 'rgba(240,252,255,0)');
       ctx.strokeStyle = g;
-      ctx.lineWidth = 1.6 + R() * 3.4;
+      ctx.lineWidth = 0.8 + R() * 1.6;
       ctx.beginPath(); ctx.moveTo(x0, 504); ctx.quadraticCurveTo((x0 + x1) * 0.5, (504 + yTop) * 0.45, x1, yTop); ctx.stroke();
     }
-    // Graceful arcing water-droplet fronds spilling outward & downward from the apex like real pressurized fountain spray!
-    for (let i = 0; i < 44; i++) {
+    // Delicate broken arcing spray fronds breaking into fine sunlit droplets
+    for (let i = 0; i < 26; i++) {
       const sgn = i % 2 === 0 ? 1 : -1;
-      const yApex = 68 + R() * 125;
+      const yApex = 76 + R() * 125;
       const reach = 38 + R() * 82;
-      const yEnd = yApex + 140 + R() * 220;
+      const yEnd = yApex + 140 + R() * 210;
       const g = ctx.createLinearGradient(128, yApex, 128 + sgn * reach, yEnd);
-      g.addColorStop(0.0, 'rgba(255,255,255,0.58)');
-      g.addColorStop(0.55, 'rgba(242,252,255,0.34)');
+      g.addColorStop(0.0, 'rgba(255,255,255,0.36)');
+      g.addColorStop(0.55, 'rgba(242,252,255,0.20)');
       g.addColorStop(1.0, 'rgba(230,248,255,0)');
       ctx.strokeStyle = g;
-      ctx.lineWidth = 1.2 + R() * 2.6;
+      ctx.lineWidth = 0.7 + R() * 1.3;
       ctx.beginPath();
       ctx.moveTo(128 + (R() - 0.5) * 14, yApex + 16);
       ctx.quadraticCurveTo(128 + sgn * reach * 0.62, yApex - 14, 128 + sgn * reach, Math.min(500, yEnd));
       ctx.stroke();
     }
-    // Hundreds of sunlit airborne water droplets & foamy mist beads around the blooming crown!
-    for (let i = 0; i < 340; i++) {
+    // Fine sparkling sunlit mist beads & broken droplets
+    for (let i = 0; i < 240; i++) {
       const t = R();
-      const y = 36 + t * 448;
-      const env = t < 0.25 ? (0.35 + t * 2.6) : (1.0 - (t - 0.25) * 0.48);
-      const x = 128 + (R() - 0.5) * 210 * env;
-      const rad = 1.1 + R() * 3.0;
-      ctx.fillStyle = `rgba(255,255,255,${(0.26 + R() * 0.54).toFixed(2)})`;
+      const y = 44 + t * 440;
+      const env = t < 0.25 ? (0.35 + t * 2.5) : (1.0 - (t - 0.25) * 0.48);
+      const x = 128 + (R() - 0.5) * 204 * env;
+      const rad = 0.8 + R() * 2.0;
+      ctx.fillStyle = `rgba(255,255,255,${(0.18 + R() * 0.40).toFixed(2)})`;
       ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
     }
     const t = new THREE.CanvasTexture(c);
@@ -8386,22 +8479,22 @@ function buildParisFountainFX(world) {
     topLip.addColorStop(0.55, 'rgba(220,244,255,0.28)');
     topLip.addColorStop(1.0, 'rgba(210,240,252,0)');
     ctx.fillStyle = topLip; ctx.fillRect(0, 0, 512, 26);
-    // Distinct separated lacy falling ribbons with generous clear gaps between them
-    for (let i = 0; i < 24; i++) {
-      const x = (i / 24) * 512 + (R() - 0.5) * 7;
-      const rw = 2.5 + R() * 5.2;
-      const a = 0.24 + R() * 0.42;
+    // Ultra-delicate separated lacy falling strands with ~75% clear gaps between them
+    for (let i = 0; i < 18; i++) {
+      const x = (i / 18) * 512 + (R() - 0.5) * 9;
+      const rw = 1.4 + R() * 2.8;
+      const a = 0.16 + R() * 0.28;
       const rg = ctx.createLinearGradient(x, 0, x + rw, 0);
       rg.addColorStop(0.0, 'rgba(215,244,255,0)');
-      rg.addColorStop(0.42, `rgba(248,254,255,${a.toFixed(3)})`);
-      rg.addColorStop(0.70, `rgba(205,238,252,${(a * 0.65).toFixed(3)})`);
+      rg.addColorStop(0.45, `rgba(248,254,255,${a.toFixed(3)})`);
+      rg.addColorStop(0.75, `rgba(205,238,252,${(a * 0.60).toFixed(3)})`);
       rg.addColorStop(1.0, 'rgba(205,238,252,0)');
       ctx.fillStyle = rg;
       ctx.fillRect(x, 4, rw, 244);
     }
-    for (let i = 0; i < 160; i++) {
-      const x = R() * 512, y = 16 + R() * 230, rad = 1.0 + R() * 2.4;
-      ctx.fillStyle = `rgba(255,255,255,${(0.28 + R() * 0.50).toFixed(2)})`;
+    for (let i = 0; i < 120; i++) {
+      const x = R() * 512, y = 16 + R() * 230, rad = 0.8 + R() * 1.6;
+      ctx.fillStyle = `rgba(255,255,255,${(0.20 + R() * 0.36).toFixed(2)})`;
       ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
     }
     const t = new THREE.CanvasTexture(c);
@@ -8416,24 +8509,24 @@ function buildParisFountainFX(world) {
   const plumeTex = makePlumeTex();
 
   const veilMat = new THREE.MeshBasicMaterial({
-    map: waterfallVeilTex, color: 0xe6f6ff, transparent: true, opacity: 0.24,
+    map: waterfallVeilTex, color: 0xe2f4ff, transparent: true, opacity: 0.17,
     depthWrite: false, side: THREE.FrontSide, name: 'paris:concorde_waterfall_veil',
   });
   const lowerVeilMat = new THREE.MeshBasicMaterial({
     // Ultra-delicate broken translucent water ribbons so dark bronze sculptures & gilded bowls shine clearly through!
-    map: lowerRibbonTex, color: 0xdcf2ff, transparent: true, opacity: 0.19,
+    map: lowerRibbonTex, color: 0xd8f0ff, transparent: true, opacity: 0.13,
     depthWrite: false, side: THREE.FrontSide, name: 'paris:concorde_lower_waterfall_veil',
   });
   const geyserMat = new THREE.MeshBasicMaterial({
-    map: geyserFanTex, color: 0xf2fbff, transparent: true, opacity: 0.52,
+    map: geyserFanTex, color: 0xeef9ff, transparent: true, opacity: 0.30,
     depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_geyser_fan',
   });
   const plumeMat = new THREE.MeshBasicMaterial({
-    map: plumeTex, color: 0xeaf8ff, transparent: true, opacity: 0.36,
+    map: plumeTex, color: 0xe6f6ff, transparent: true, opacity: 0.25,
     depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_spray_plume',
   });
   const concMistMat = new THREE.MeshBasicMaterial({
-    map: mistTex, color: 0xeef9ff, transparent: true, opacity: 0.22,
+    map: mistTex, color: 0xeaf7ff, transparent: true, opacity: 0.15,
     depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_whisper_mist',
   });
 
