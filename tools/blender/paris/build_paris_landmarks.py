@@ -673,23 +673,25 @@ def build_notre_dame():
     for st in range(3):
         B.box_minmax("stone_trim", -HW + 0.4, HW - 0.4, 0.0 + st * 0.18, 0.18 + st * 0.18, ZF + 0.8 + (2 - st) * 0.35, ZF + 1.15 + (2 - st) * 0.35)
 
-    # Main warm Parisian Lutetian limestone West Facade lower block (with subtle aged shadow plinth)
-    B.box_minmax("stone_limestone", -HW, HW, 0.5, 19.4, ZT0, ZF)
+    # Main 3-tone weathered Parisian Lutetian limestone West Facade (aged lower plinth, warm mid-facade, pale upper buttresses!)
+    B.box_minmax("stone_aged",      -HW, HW, 0.5, 9.5, ZT0, ZF)
+    B.box_minmax("stone_limestone", -HW, HW, 9.5, 19.4, ZT0, ZF)
     B.box_minmax("stone_aged", -HW - 0.06, HW + 0.06, 0.5, 1.5, ZT0 - 0.06, ZF + 0.06)
 
     # Four massive stepped vertical Gothic facade buttresses dividing the West Facade into 3 iconic bays
     for bx in (-8.8, -3.15, 3.15, 8.8):
-        B.box_minmax("stone_limestone", bx - 0.76, bx + 0.76, 0.5, 9.4, ZF - 0.15, ZF + 1.10)
+        B.box_minmax("stone_aged",      bx - 0.76, bx + 0.76, 0.5, 9.4, ZF - 0.15, ZF + 1.10)
         B.box_minmax("stone_trim",      bx - 0.84, bx + 0.84, 9.25, 9.65, ZF - 0.10, ZF + 1.20)
         B.box_minmax("stone_limestone", bx - 0.64, bx + 0.64, 9.65, 16.4, ZF - 0.15, ZF + 0.85)
         B.box_minmax("stone_trim",      bx - 0.72, bx + 0.72, 16.25, 16.65, ZF - 0.10, ZF + 0.94)
-        B.box_minmax("stone_limestone", bx - 0.54, bx + 0.54, 16.65, H_TOWER + 0.1, ZF - 0.15, ZF + 0.62)
+        B.box_minmax("stone_pale",      bx - 0.54, bx + 0.54, 16.65, H_TOWER + 0.1, ZF - 0.15, ZF + 0.62)
         # Carved niche & canopy statue halfway up each buttress (St. Stephen, Synagoga, Ecclesia, St. Denis!)
         B.box_minmax("stone_dark", bx - 0.24, bx + 0.24, 3.2, 5.4, ZF + 0.82, ZF + 1.14)
         B.cylinder("stone_trim", bx, 3.3, 5.1, ZF + 1.02, 0.16, 0.13, seg=8)
         B.cylinder("stone_trim", bx, 5.3, 6.2, ZF + 1.02, 0.28, 0.04, seg=4, rot_y=math.pi * 0.25)
-        # Matching rear tower buttresses
-        B.box_minmax("stone_limestone", bx - 0.52, bx + 0.52, 0.5, H_TOWER, ZT0 - 0.60, ZT0 + 0.15)
+        # Matching rear tower buttresses (weathered lower shaft, pale upper crown)
+        B.box_minmax("stone_aged",      bx - 0.52, bx + 0.52, 0.5, 14.0, ZT0 - 0.60, ZT0 + 0.15)
+        B.box_minmax("stone_limestone", bx - 0.52, bx + 0.52, 14.0, H_TOWER, ZT0 - 0.60, ZT0 + 0.15)
 
     # Bold horizontal stringcourses & molded cornices articulating the 4 classic facade tiers
     for yc, dep, th in [(6.75, 1.18, 0.44), (9.45, 1.24, 0.46), (15.95, 1.06, 0.42), (19.25, 1.18, 0.52)]:
@@ -756,20 +758,20 @@ def build_notre_dame():
         B.cylinder("stone_trim", gx + 0.34, 16.35, 19.20, ZF + 0.56, 0.11, 0.11, seg=8)
         B.arch_ring("stone_trim", gx, 18.55, ZF + 0.56, 0.24, 0.36, 0.24, axis='z', seg=8, pointed=0.35)
 
-    # TIER 5: Iconic Twin Flat-Topped West Towers (Subtle Historic Asymmetry + Belfries + Galerie des Chimères!)
+    # TIER 5: Iconic Twin Flat-Topped West Towers (Subtle Historic Asymmetry + 3-Tone Weathered Limestone + Belfries!)
     for idx_t, (tx, tw) in enumerate([(-6.05, 3.28), (6.05, 3.12)]):
-        B.box_minmax("stone_limestone", tx - tw, tx + tw, 19.4, H_TOWER, ZT0, ZF)
-        # Corner stepped buttress pilasters rising full height to the balustrade
+        B.box_minmax("stone_aged" if idx_t == 0 else "stone_limestone", tx - tw, tx + tw, 19.4, 24.4, ZT0, ZF)
+        B.box_minmax("stone_limestone" if idx_t == 0 else "stone_pale", tx - tw, tx + tw, 24.4, H_TOWER, ZT0, ZF)
+        # Corner stepped buttress pilasters rising full height to the balustrade in pale dressed limestone
         for sx_c in (-1, 1):
             for sz_c in (ZT0, ZF):
-                B.box_minmax("stone_trim", tx + sx_c * tw - 0.42, tx + sx_c * tw + 0.42, 19.4, H_TOWER + 0.2, sz_c - 0.42, sz_c + 0.42)
-        # Molded top cornice + TRUE OPEN FLAT-TOPPED Gothic tower balustrade + recessed flat dark-lead terrace (iconic flat-topped Notre-Dame silhouette!)
+                B.box_minmax("stone_pale", tx + sx_c * tw - 0.42, tx + sx_c * tw + 0.42, 19.4, H_TOWER + 0.2, sz_c - 0.42, sz_c + 0.42)
+        # Molded top cornice + TRUE OPEN FLAT-TOPPED Gothic tower balustrade in sun-bleached pale limestone!
         B.box_minmax("stone_trim", tx - tw - 0.42, tx + tw + 0.42, H_TOWER - 0.58, H_TOWER, ZT0 - 0.42, ZF + 0.42)
-        # 4 open perimeter parapet walls around the recessed flat lead roof deck (ZERO conical caps!)
-        B.box_minmax("stone_limestone", tx - tw - 0.18, tx + tw + 0.18, H_TOWER, H_TOWER + 0.92, ZF - 0.36, ZF + 0.18)
-        B.box_minmax("stone_limestone", tx - tw - 0.18, tx + tw + 0.18, H_TOWER, H_TOWER + 0.92, ZT0 - 0.18, ZT0 + 0.36)
-        B.box_minmax("stone_limestone", tx - tw - 0.18, tx - tw + 0.36, H_TOWER, H_TOWER + 0.92, ZT0, ZF)
-        B.box_minmax("stone_limestone", tx + tw - 0.36, tx + tw + 0.18, H_TOWER, H_TOWER + 0.92, ZT0, ZF)
+        B.box_minmax("stone_pale", tx - tw - 0.18, tx + tw + 0.18, H_TOWER, H_TOWER + 0.92, ZF - 0.36, ZF + 0.18)
+        B.box_minmax("stone_pale", tx - tw - 0.18, tx + tw + 0.18, H_TOWER, H_TOWER + 0.92, ZT0 - 0.18, ZT0 + 0.36)
+        B.box_minmax("stone_pale", tx - tw - 0.18, tx - tw + 0.36, H_TOWER, H_TOWER + 0.92, ZT0, ZF)
+        B.box_minmax("stone_pale", tx + tw - 0.36, tx + tw + 0.18, H_TOWER, H_TOWER + 0.92, ZT0, ZF)
         B.box_minmax("roof_lead", tx - tw + 0.34, tx + tw - 0.34, H_TOWER - 0.10, H_TOWER + 0.24, ZT0 + 0.34, ZF - 0.34)
         # Projecting Chimeras & Gargoyles ("Galerie des Chimères") perched around the tower balustrade!
         for k_ch in range(4):
@@ -797,9 +799,10 @@ def build_notre_dame():
                     B.box("roof_zinc_warm", xface + xdir * 0.24, ly, zm, 0.22, 0.22, 1.20, rot_z=-xdir * 0.48)
 
     # CRUCIFORM NAVE, DOUBLE SIDE AISLES & LEAD-SHEATHED ROOFS WITH ORNATE RIDGE CRESTING
-    B.box_minmax("stone_limestone", -4.7, 4.7, 0.5, H_NAVE, ZAP, ZT0)
-    B.box_minmax("stone_limestone", -8.9, -4.7, 0.5, H_AISLE, ZAP, ZT0)
-    B.box_minmax("stone_limestone",  4.7,  8.9, 0.5, H_AISLE, ZAP, ZT0)
+    B.box_minmax("stone_aged",      -4.7, 4.7, 0.5, 8.8, ZAP, ZT0)
+    B.box_minmax("stone_limestone", -4.7, 4.7, 8.8, H_NAVE, ZAP, ZT0)
+    B.box_minmax("stone_aged",      -8.9, -4.7, 0.5, H_AISLE, ZAP, ZT0)
+    B.box_minmax("stone_aged",       4.7,  8.9, 0.5, H_AISLE, ZAP, ZT0)
     B.box_minmax("stone_trim", -9.05, -4.65, H_AISLE - 0.25, H_AISLE + 0.12, ZAP, ZT0)
     B.box_minmax("stone_trim",  4.65,  9.05, H_AISLE - 0.25, H_AISLE + 0.12, ZAP, ZT0)
     # Pitched lead side-aisle lean-to roofs (zero flat slab!)
@@ -870,8 +873,8 @@ def build_notre_dame():
     z_trm = (ZTR_S + ZTR_N) * 0.5
     for sx in (-1, 1):
         xf = sx * TR_W
-        # Steep Gothic triangular transept gable in COURSED ASHLAR LIMESTONE (matches towers!) + raking coping, crockets & blind gable oculus!
-        B.gable_roof("stone_limestone", xf - 0.40, xf + 0.40, ZTR_N, ZTR_S, H_NAVE, H_RIDGE + 2.2, axis='x')
+        # Steep Gothic triangular transept gable in sun-bleached pale dressed limestone (distinct 3-tone cathedral stone breakup!)
+        B.gable_roof("stone_pale", xf - 0.40, xf + 0.40, ZTR_N, ZTR_S, H_NAVE, H_RIDGE + 2.2, axis='x')
         # Horizontal molded Gothic cornice belt separating the rose-window storey from the gable triangle
         B.box_minmax("stone_trim", xf - 0.54, xf + 0.54, H_NAVE - 0.16, H_NAVE + 0.16, ZTR_N - 0.12, ZTR_S + 0.12)
         # Raking carved stone gable coping ribs & Gothic crocket stones climbing both slopes to the apex finial!
@@ -899,9 +902,11 @@ def build_notre_dame():
             ra = rk * (math.tau / 6.0)
             B.strut("stone_trim", (xf + sx * 0.48, y_oc, z_trm),
                     (xf + sx * 0.48, y_oc + math.sin(ra) * 0.98, z_trm + math.cos(ra) * 0.98), 0.11, 0.14)
-        for oz in (ZTR_N + 0.4, ZTR_S - 0.4):
-            B.box_minmax("stone_limestone", xf - 0.78, xf + 0.78, 0.5, H_NAVE + 3.0, oz - 0.70, oz + 0.70)
-            B.cylinder("stone_trim", xf, H_NAVE + 3.0, H_NAVE + 7.6, oz, 0.62, 0.05, seg=4, rot_y=math.pi * 0.25)
+        for ozi, oz in enumerate((ZTR_N + 0.4, ZTR_S - 0.4)):
+            B.box_minmax("stone_aged",      xf - 0.80, xf + 0.80, 0.5, 6.2, oz - 0.72, oz + 0.72)
+            B.box_minmax("stone_limestone", xf - 0.78, xf + 0.78, 6.2, H_NAVE + 0.2, oz - 0.70, oz + 0.70)
+            B.box_minmax("stone_pale",      xf - 0.74, xf + 0.74, H_NAVE + 0.2, H_NAVE + 3.0, oz - 0.66, oz + 0.66)
+            B.cylinder("stone_pale" if ozi == 0 else "stone_trim", xf, H_NAVE + 3.0, H_NAVE + 7.6, oz, 0.62, 0.05, seg=4, rot_y=math.pi * 0.25)
         # Monumental Transept Rose Window (16 radial mullions + inner/mid/outer concentric 3D Gothic stone tracery casting real depth!)
         B.rose_window("glass_rose", "stone_trim", xf + sx * 0.24, 10.75, z_trm, 3.05, axis='x', normal_dir=sx, spokes=16)
         B.arch_ring("stone_pale", xf + sx * 0.52, 10.75, z_trm, 3.00, 3.44, 0.48, axis='x', seg=20, pointed=0.0)
@@ -1054,9 +1059,21 @@ def build_conciergerie():
         B.box_minmax("stone_trim", 12.34, 12.58, 9.15, 14.62, oz - 0.18, oz + 0.18)
     for ox in (8.45, 11.75):
         B.box_minmax("stone_trim", ox - 0.18, ox + 0.18, 9.15, 14.62, 4.34, 4.58)
-    # Break up the adjacent East hall wall beside the tower with a weathered belt course, blind Gothic arch & mullioned lancet!
-    B.box_minmax("stone_trim", 7.62, 11.68, 8.82, 9.12, -4.18, -0.95)
-    B.box_minmax("stone_aged", 11.44, 11.58, 9.12, 11.80, -3.75, -1.25)
+    # Articulated East hall wall & Tour de l'Horloge mid-band directly visible in Shot 06:
+    # Projecting belt courses, twin engaged pilasters, recessed Gothic mullioned twin-lancet window & pointed arch hood!
+    B.box_minmax("stone_trim", 7.62, 11.72, 8.82, 9.14, -4.18, -0.95)
+    B.box_minmax("stone_trim", 7.62, 11.72, 11.84, 12.18, -4.18, -0.95)
+    B.box_minmax("stone_aged", 11.44, 11.56, 9.14, 11.84, -3.85, -1.15)
+    # Twin engaged limestone pilasters framing the mid-band wall bay
+    for pz in (-3.76, -1.24):
+        B.box_minmax("stone_pale", 11.44, 11.76, 9.14, 11.84, pz - 0.18, pz + 0.18)
+    # Upper mid-band recessed Gothic twin-lancet window with stone mullion, transom, sill & pointed arch hood!
+    B.box_minmax("glass_dark", 11.48, 11.60, 9.52, 11.24, -3.02, -1.98)
+    B.box_minmax("stone_pale", 11.54, 11.66, 9.52, 11.30, -2.55, -2.45)  # central vertical stone mullion
+    B.box_minmax("stone_pale", 11.54, 11.66, 10.34, 10.44, -3.02, -1.98) # horizontal transom bar
+    B.box_minmax("stone_trim", 11.48, 11.74, 9.36, 9.54, -3.16, -1.84)   # projecting moulded sill
+    B.arch_ring("stone_pale",  11.60, 11.18, -2.50, 0.44, 0.64, 0.28, axis='x', seg=8, pointed=0.35)
+    # Lower East hall mullioned lancet
     B.box_minmax("glass_dark", 11.46, 11.58, 5.4, 7.8, -2.82, -2.28)
     B.box_minmax("stone_aged", 11.52, 11.62, 5.4, 7.8, -2.59, -2.51)
     B.box_minmax("stone_aged", 11.52, 11.62, 6.56, 6.64, -2.82, -2.28)
@@ -2026,21 +2043,33 @@ def build_paris_props():
             B.cylinder("iron_wrought", bx, 0.76, 1.24, bz, 0.14, 0.16, seg=6)
     B.finalize_and_export(os.path.join(OUT_DIR, "paris_barge.glb"), "paris_barge")
 
-    # Monumental Classical Parisian Limestone Statue on Carved Neoclassical Pedestal (Place de la Concorde 8 Cities & Parvis!)
+    # Monumental Classical Parisian Limestone Statue on Refined Gabriel Neoclassical Pedestal (Place de la Concorde 8 Cities!)
+    # Proper stepped water-table base mouldings, recessed framed dado panels, dentil frieze & overhanging cyma cap cornice (ZERO crude stacked boxes!)
     B = MeshBuilder()
-    # Stepped granite & aged limestone base + monumental neoclassical plinth with corner pilasters & cornice
-    B.box_minmax("stone_aged",      -2.20, 2.20, -0.05, 0.45, -2.20, 2.20)
-    B.box_minmax("stone_limestone", -1.80, 1.80,  0.45, 0.95, -1.80, 1.80)
-    B.box_minmax("stone_pale",      -1.42, 1.42,  0.95, 3.45, -1.42, 1.42)
-    # Fluted corner pilasters + recessed stone moldings + overhanging carved cornice
+    B.box_minmax("stone_aged",      -2.20, 2.20, -0.05, 0.36, -2.20, 2.20)
+    B.box_minmax("stone_trim",      -2.02, 2.02,  0.36, 0.54, -2.02, 2.02)   # bevelled water-table molding
+    B.box_minmax("stone_limestone", -1.78, 1.78,  0.54, 0.88, -1.78, 1.78)
+    B.box_minmax("stone_pale",      -1.64, 1.64,  0.88, 1.02, -1.64, 1.64)   # torus base collar
+    B.box_minmax("stone_pale",      -1.42, 1.42,  1.02, 3.28, -1.42, 1.42)   # main neoclassical dado shaft
+    # Fluted corner pilasters + crisp raised molded panel frames on all 4 dado faces
     for px in (-1.38, 1.38):
         for pz in (-1.38, 1.38):
-            B.box_minmax("stone_trim", px - 0.18, px + 0.18, 0.95, 3.45, pz - 0.18, pz + 0.18)
+            B.box_minmax("stone_trim", px - 0.18, px + 0.18, 1.02, 3.28, pz - 0.18, pz + 0.18)
     for sgn in (-1.0, 1.0):
-        B.box_minmax("stone_aged", -0.95, 0.95, 1.35, 3.05, sgn * 1.40 - 0.05, sgn * 1.40 + 0.05)
-        B.box_minmax("stone_aged", sgn * 1.40 - 0.05, sgn * 1.40 + 0.05, 1.35, 3.05, -0.95, 0.95)
-    B.box_minmax("stone_trim",      -1.72, 1.72,  3.40, 3.82, -1.72, 1.72)
-    B.box_minmax("stone_pale",      -1.28, 1.28,  3.82, 4.18, -1.28, 1.28)
+        B.box_minmax("stone_trim", -1.04, 1.04, 1.30, 3.04, sgn * 1.42 - 0.04, sgn * 1.42 + 0.04)
+        B.box_minmax("stone_aged", -0.92, 0.92, 1.42, 2.92, sgn * 1.45 - 0.03, sgn * 1.45 + 0.03)
+        B.box_minmax("stone_trim", sgn * 1.42 - 0.04, sgn * 1.42 + 0.04, 1.30, 3.04, -1.04, 1.04)
+        B.box_minmax("stone_aged", sgn * 1.45 - 0.03, sgn * 1.45 + 0.03, 1.42, 2.92, -0.92, 0.92)
+    # Multi-tier classical cap mouldings: astragal necking -> dentil frieze -> overhanging cyma cornice -> stepped statue socle!
+    B.box_minmax("stone_trim",      -1.56, 1.56,  3.26, 3.42, -1.56, 1.56)   # astragal & frieze band
+    for di in range(-4, 5):
+        dp = di * 0.34
+        for sgn in (-1.0, 1.0):
+            B.box_minmax("stone_pale", dp - 0.09, dp + 0.09, 3.40, 3.54, sgn * 1.60 - 0.06, sgn * 1.60 + 0.06)
+            B.box_minmax("stone_pale", sgn * 1.60 - 0.06, sgn * 1.60 + 0.06, 3.40, 3.54, dp - 0.09, dp + 0.09)
+    B.box_minmax("stone_pale",      -1.82, 1.82,  3.54, 3.74, -1.82, 1.82)   # overhanging cyma-recta cap cornice
+    B.box_minmax("stone_trim",      -1.66, 1.66,  3.74, 3.88, -1.66, 1.66)   # upper bevelled attic cap
+    B.box_minmax("stone_pale",      -1.26, 1.26,  3.88, 4.18, -1.26, 1.26)   # sculpted statue socle
     # Sculpted monumental seated French-City allegorical figure in pale carved Parisian limestone (unmistakable silhouette!)
     # Classical stone throne + high carved back + armrests
     B.box_minmax("stone_statue",    -0.88, 0.88,  4.18, 5.25, -0.82, 0.35)   # throne seat

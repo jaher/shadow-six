@@ -106,12 +106,15 @@ const PARIS_PROMENADES = [
   [[256.5, 127], [262.5, 137], [271.5, 148], [283.5, 152.5]],
   [[311.5, 131.5], [322, 133.5], [334, 136]],
   [[338, 175.5], [345.5, 177.5], [354, 179]],
-  // Conciergerie Square & Île de la Cité
-  [[364.5, 134], [369, 130.5], [374.5, 138]],
-  [[369.5, 108.2], [375, 106.4]],
-  // Parvis Notre-Dame west facade promenade & Square Jean-XXIII (Shot 13 & 14!)
-  [[385.5, 136.5], [391.0, 135.5], [394.0, 141.5], [392.5, 147.0], [387.0, 147.8]],
-  [[393.5, 145.5], [399, 149.5], [409, 152.8], [420.5, 156.5], [429.5, 157.2], [435.5, 149]],
+  // Conciergerie Square & Île de la Cité (cleanly separated, non-intersecting flowing promenades!)
+  [[363.5, 134.5], [369.0, 130.5], [376.5, 133.5]],
+  [[369.5, 108.2], [378.5, 106.0]],
+  // Parvis Notre-Dame West Promenade (cleanly west of cathedral steps — does NOT intersect South Quay promenade!)
+  [[376.5, 132.5], [383.5, 134.5], [387.5, 140.5], [386.5, 148.0], [380.0, 149.0]],
+  // South Cathedral & Square Jean-XXIII Quayside Promenade (spacious >4 m clearance from West Parvis!)
+  [[391.5, 149.2], [401.5, 152.2], [413.0, 155.5], [425.0, 157.8], [434.5, 152.5], [434.0, 144.0]],
+  // North Rue du Cloître-Notre-Dame Promenade (gives north-side pedestrians their own spacious boulevard!)
+  [[388.5, 132.0], [399.0, 129.5], [412.5, 127.5], [426.5, 126.8]],
   // Quai de Montebello (Left Bank Notre-Dame)
   [[355, 151.5], [365, 154], [377, 161.2], [391, 168.2], [403, 173.2], [415, 177.5], [430.5, 182.5]],
   // Marais — Ave Friedland East & Rue de Rivoli East
@@ -151,7 +154,7 @@ function bakeHeadgearToHeadBone(tpl) {
  *     plus subtle anatomical warm-umber cavity depth on albedo so the face reads as sculpted 3D at 800px.
  *  2. Paint crisp 800px-readable woven herringbone wool twill into the cloth normal & albedo regions.
  */
-function enhanceGuestFaceAndClothMaps(albedoImg, normalImg) {
+function enhanceGuestFaceAndClothMaps(albedoImg, normalImg, tplScene = null) {
   if (typeof document === 'undefined' || !albedoImg) return { albedo: null, normal: null };
   const W = 1024, H = 1024;
 
@@ -315,13 +318,17 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg) {
   paintSoftEllipse(248, 704, 16, 22, 'rgba(116,80,66,0.12)');     // right jaw warmth
   paintSoftEllipse(248, 766, 16, 22, 'rgba(116,80,66,0.12)');     // left jaw warmth
   paintSoftEllipse(253, 735, 11, 14, 'rgba(248,208,182,0.28)');  // sunlit chin plane
-  // Completely paint OVER baked dark MPFB2 mouth slit with full, warm rose-flesh sculpted lips (eliminates thin dark mouth line!)
-  paintSoftEllipse(223.0, 735, 5.2, 15.0, 'rgba(176,108,96,0.92)'); // full warm upper lip
-  paintSoftEllipse(231.5, 735, 7.2, 16.2, 'rgba(202,130,116,0.95)');// full natural lower lip
-  paintSoftEllipse(233.5, 735, 4.0, 11.8, 'rgba(244,192,172,0.72)');// soft sunlit lower-lip roll highlight
-  paintSoftEllipse(220.5, 735, 2.6, 7.0,  'rgba(246,206,182,0.52)');// cupid's-bow philtrum highlight
-  actx.strokeStyle = 'rgba(124,72,60,0.28)'; actx.lineWidth = 1.05;
-  actx.beginPath(); actx.moveTo(225.8, 724); actx.quadraticCurveTo(226.4, 735, 225.8, 746); actx.stroke();
+  // Warm expressive sculpted mouth (subtle natural upturned Parisian character smile — kills flat straight horizontal line!)
+  paintSoftEllipse(222.5, 735, 5.4, 15.2, 'rgba(174,102,90,0.92)');   // warm sculpted upper lip
+  paintSoftEllipse(231.5, 735, 7.6, 16.0, 'rgba(204,126,112,0.95)');  // full rounded lower lip
+  paintSoftEllipse(233.5, 735, 4.2, 11.4, 'rgba(246,196,174,0.78)');  // sunlit lower-lip roll highlight
+  paintSoftEllipse(220.0, 735, 2.8, 6.8,  'rgba(248,208,184,0.58)');  // cupid's-bow philtrum highlight
+  // Subtle natural upturned lip-parting arc + soft corner dimples (warm human expression, NEVER a straight black slit!)
+  actx.strokeStyle = 'rgba(110,58,48,0.42)'; actx.lineWidth = 1.25;
+  actx.beginPath(); actx.moveTo(223.8, 722); actx.quadraticCurveTo(227.6, 735, 223.8, 748); actx.stroke();
+  for (const my of [721, 749]) {
+    paintSoftEllipse(224.2, my, 3.2, 3.6, 'rgba(116,66,52,0.34)');
+  }
   // Sculpted sunlit ear rims + warm concha shadow so ears read clearly at proof distance
   for (const ey of [616, 852]) {
     paintSoftEllipse(174, ey, 11, 13, 'rgba(232,184,158,0.55)');
@@ -428,50 +435,55 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg) {
     actx.restore();
   }
 
-  // 2b) Sculpted multi-strand 1940s French salt-and-pepper moustache painted on BOTH the upper-lip skin recess AND the 3D moustache UV islands!
+  // 2b) Sculpted multi-strand 1940s French salt-and-pepper moustache painted on BOTH upper-lip recess AND the two exact 3D moustache UV islands!
   {
-    // Deep natural shadow right behind/under the 3D moustache (never a pale strip peeking out below!)
-    paintSoftEllipse(218, 735, 10, 22, 'rgba(62,40,30,0.42)');
-    // Paint rich multi-strand directional hair onto the 3D moustache UV islands on civ_tram_driver (grey patches at (575..645,96..198) & (920..998,738..818))
+    paintSoftEllipse(218, 735, 10, 22, 'rgba(54,34,26,0.48)');
+    // Strictly target ONLY the two compact 3D moustache UV islands (never merge separate islands into a giant cloth-spanning bbox!)
+    const mBoxes = [[572, 92, 650, 204], [914, 732, 1002, 824]];
     const rawM = actx.getImageData(0, 0, W, H);
     const md = rawM.data;
+    const rawMn = nctx.getImageData(0, 0, W, H);
+    const mnd = rawMn.data;
     const paintMoustacheBox = (bx0, by0, bx1, by1) => {
-      // Tint flat grey moustache pixels to warm deep espresso-salt-and-pepper hair with directional combed strands!
       for (let py = by0; py < by1; py++) {
         for (let px = bx0; px < bx1; px++) {
           const i = (py * W + px) * 4;
           const r = md[i], g = md[i + 1], b = md[i + 2];
-          if (r + g + b < 70) continue; // skip black atlas background
-          if (Math.abs(r - g) > 22 || Math.abs(g - b) > 22) continue; // only neutral grey moustache hair island!
-          const strand = Math.sin(px * 1.45 + Math.sin(py * 0.25) * 2.2) * 0.5 + 0.5;
-          const fine = Math.sin(px * 3.1 + py * 0.65) * 0.5 + 0.5;
-          const silver = (strand > 0.78 && fine > 0.55) ? 1.0 : 0.0;
-          const base = 0.44 + strand * 0.34 + fine * 0.14;
-          if (silver > 0.5) {
-            md[i] = Math.min(225, Math.round(r * 1.38 + 38));
-            md[i + 1] = Math.min(218, Math.round(g * 1.34 + 34));
-            md[i + 2] = Math.min(206, Math.round(b * 1.26 + 28));
+          if (r + g + b < 55) continue;
+          if (Math.abs(r - g) > 22 || Math.abs(g - b) > 22) continue; // strictly neutral-grey moustache island pixels!
+          // Rich high-contrast combed espresso & silver-grey mustache bristles (kills flat grey slab!)
+          const wave = Math.sin(px * 0.95 + Math.sin(py * 0.35) * 3.2) * 0.5 + 0.5;
+          const fine = Math.sin(px * 2.4 + py * 0.55) * 0.5 + 0.5;
+          const coarse = Math.sin(px * 0.42 - py * 0.18) * 0.5 + 0.5;
+          const isSilver = (wave > 0.74 && fine > 0.55);
+          const isDark = (wave < 0.36);
+          if (isSilver) {
+            md[i] = 204; md[i + 1] = 196; md[i + 2] = 186;
+          } else if (isDark) {
+            md[i] = 32; md[i + 1] = 26; md[i + 2] = 22;
           } else {
-            md[i] = Math.max(24, Math.min(135, Math.round(r * base * 0.92 + 12)));
-            md[i + 1] = Math.max(18, Math.min(118, Math.round(g * base * 0.80 + 8)));
-            md[i + 2] = Math.max(15, Math.min(104, Math.round(b * base * 0.70 + 6)));
+            const v = 54 + Math.round((coarse * 0.55 + fine * 0.45) * 64);
+            md[i] = v + 6; md[i + 1] = v; md[i + 2] = Math.max(20, v - 6);
           }
+          mnd[i]     = Math.max(40, Math.min(215, Math.round(128 + (wave - 0.5) * 120)));
+          mnd[i + 1] = Math.max(60, Math.min(196, Math.round(128 + (fine - 0.5) * 70)));
+          mnd[i + 2] = 228;
         }
       }
     };
-    paintMoustacheBox(574, 94, 646, 200);
-    paintMoustacheBox(918, 736, 998, 820);
+    for (const box of mBoxes) paintMoustacheBox(box[0], box[1], box[2], box[3]);
     actx.putImageData(rawM, 0, 0);
+    nctx.putImageData(rawMn, 0, 0);
 
-    // Natural crisp upper eyebrows with individual directional brow hairs
+    // Expressive gently arched upper eyebrows with individual directional brow hairs
     actx.lineCap = 'round';
     for (const [ey, sgn] of [[706, -1], [764, 1]]) {
-      for (let bi = 0; bi < 36; bi++) {
-        const bt = bi / 35;
+      for (let bi = 0; bi < 38; bi++) {
+        const bt = bi / 37;
         const by = ey - sgn * 14 + sgn * bt * 28;
-        const bx = 149.5 + Math.pow(bt - 0.42, 2) * 8.0 + (mrnd() - 0.5) * 2.4;
-        actx.strokeStyle = bi % 4 === 0 ? 'rgba(136,124,112,0.68)' : 'rgba(56,44,36,0.78)';
-        actx.lineWidth = 1.05;
+        const bx = 148.0 + Math.pow(bt - 0.38, 2) * 10.5 - Math.sin(bt * Math.PI) * 2.2 + (mrnd() - 0.5) * 2.0;
+        actx.strokeStyle = bi % 4 === 0 ? 'rgba(136,124,112,0.68)' : 'rgba(48,36,28,0.84)';
+        actx.lineWidth = 1.1;
         actx.beginPath();
         actx.moveTo(bx, by);
         actx.lineTo(bx + 1.8, by + sgn * 3.8);
@@ -498,66 +510,109 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg) {
     actx.beginPath(); actx.moveTo(176, ey - 9.5); actx.quadraticCurveTo(180.5, ey, 176, ey + 9.5); actx.stroke();
   }
 
-  // 3b) Auto-detect the two real 3D MPFB2 eyeball UV islands (original dim grey sclera rgb(85,84,80) + dark red-brown iris)
-  // and repaint them with bright warm-ivory sclera (eye whites!), crisp hazel iris, jet-black pupil & sunlit sky catchlight!
+  // 3b) Derive EXACT 3D eyeball cornea apex UVs directly from LOD0 geometry (100% consistent parallel gaze on BOTH eyes — NEVER cross-eyed!)
+  // Falls back to cluster scan only if tplScene lacks eyeball vertices.
   {
-    const scanData = actx.getImageData(0, 0, W, H).data;
-    const eyeClusters = [];
-    for (let sy = 14; sy < 440; sy += 2) {
-      for (let sx = 14; sx < W - 14; sx += 2) {
-        const si = (sy * W + sx) * 4;
-        const sr = scanData[si], sg = scanData[si + 1], sb = scanData[si + 2];
-        if (sr < 72 && sg < 42 && sb < 38 && sr > sg + 6) {
-          let scCnt = 0;
-          for (const [dx, dy] of [[-7, 0], [7, 0], [0, -7], [0, 7], [-6, -6], [6, 6]]) {
-            const ni = ((sy + dy) * W + (sx + dx)) * 4;
-            const nr = scanData[ni], ng = scanData[ni + 1], nb = scanData[ni + 2];
-            if (nr > 68 && nr < 200 && Math.max(nr, ng, nb) - Math.min(nr, ng, nb) < 22) scCnt++;
-          }
-          if (scCnt >= 4) {
-            let merged = false;
-            for (const c of eyeClusters) {
-              if (Math.hypot(c.x / c.n - sx, c.y / c.n - sy) < 18) {
-                c.x += sx; c.y += sy; c.n++; merged = true; break;
-              }
+    const eyeTargets = [];
+    if (tplScene) {
+      tplScene.traverse((o) => {
+        if (!o.isMesh || o.name !== 'LOD0' || !o.geometry?.attributes?.position || !o.geometry?.attributes?.uv) return;
+        const pos = o.geometry.attributes.position, uv = o.geometry.attributes.uv;
+        for (const side of [-1, 1]) {
+          let bestZ = -1e9, bestVi = -1;
+          for (let vi = 0; vi < pos.count; vi++) {
+            const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
+            const uy = uv.getY(vi);
+            if (vy > 1.55 && vy < 1.67 && vz > 0.05 && uy < 0.44 && vx * side > 0.008 && Math.abs(vx) < 0.065) {
+              if (vz > bestZ) { bestZ = vz; bestVi = vi; }
             }
-            if (!merged) eyeClusters.push({ x: sx, y: sy, n: 1 });
+          }
+          if (bestVi >= 0) {
+            const ax = pos.getX(bestVi), ay = pos.getY(bestVi), az = pos.getZ(bestVi);
+            const au = uv.getX(bestVi) * W, av = uv.getY(bestVi) * H;
+            // Measure local UV tangent for world +X (character left) & +Y (up) so BOTH eyes share identical world-space gaze & catchlight!
+            let uxSum = 0, vxSum = 0, xCnt = 0, uySum = 0, vySum = 0, yCnt = 0;
+            for (let vi = 0; vi < pos.count; vi++) {
+              const dx = pos.getX(vi) - ax, dy = pos.getY(vi) - ay, dz = pos.getZ(vi) - az;
+              if (dx * dx + dy * dy + dz * dz > 0.011 * 0.011) continue;
+              const du = uv.getX(vi) * W - au, dv = uv.getY(vi) * H - av;
+              if (Math.abs(du) > 16 || Math.abs(dv) > 16) continue;
+              if (dx > 0.0018) { uxSum += du; vxSum += dv; xCnt++; }
+              if (dy > 0.0018) { uySum += du; vySum += dv; yCnt++; }
+            }
+            const xL = Math.hypot(uxSum, vxSum) || 1;
+            const yL = Math.hypot(uySum, vySum) || 1;
+            eyeTargets.push({
+              ex: au, ey: av,
+              tx: xCnt ? [uxSum / xL, vxSum / xL] : [1, 0],
+              ty: yCnt ? [uySum / yL, vySum / yL] : [0, -1],
+            });
+          }
+        }
+      });
+    }
+    if (eyeTargets.length < 2) {
+      const scanData = actx.getImageData(0, 0, W, H).data;
+      const eyeClusters = [];
+      for (let sy = 14; sy < 440; sy += 2) {
+        for (let sx = 14; sx < W - 14; sx += 2) {
+          const si = (sy * W + sx) * 4;
+          const sr = scanData[si], sg = scanData[si + 1], sb = scanData[si + 2];
+          if (sr < 72 && sg < 42 && sb < 38 && sr > sg + 6) {
+            let scCnt = 0;
+            for (const [dx, dy] of [[-7, 0], [7, 0], [0, -7], [0, 7], [-6, -6], [6, 6]]) {
+              const ni = ((sy + dy) * W + (sx + dx)) * 4;
+              const nr = scanData[ni], ng = scanData[ni + 1], nb = scanData[ni + 2];
+              if (nr > 68 && nr < 200 && Math.max(nr, ng, nb) - Math.min(nr, ng, nb) < 22) scCnt++;
+            }
+            if (scCnt >= 4) {
+              let merged = false;
+              for (const c of eyeClusters) {
+                if (Math.hypot(c.x / c.n - sx, c.y / c.n - sy) < 18) {
+                  c.x += sx; c.y += sy; c.n++; merged = true; break;
+                }
+              }
+              if (!merged) eyeClusters.push({ x: sx, y: sy, n: 1 });
+            }
           }
         }
       }
+      eyeTargets.length = 0;
+      for (const c of eyeClusters) eyeTargets.push({ ex: c.x / c.n, ey: c.y / c.n, tx: [1, 0], ty: [0, -1] });
     }
-    for (const c of eyeClusters) {
-      const ex = c.x / c.n, ey = c.y / c.n;
-      // Natural warm-ivory sclera with subtle anatomical upper-eyelid shadow gradient (eliminates wide staring doll look!)
-      const scGrd = actx.createRadialGradient(ex, ey + 1.5, 2.5, ex, ey, 14);
-      scGrd.addColorStop(0, '#fbf6ee');
-      scGrd.addColorStop(0.68, '#ebe2d6');
-      scGrd.addColorStop(1, '#c9b8aa');
+    for (const t of eyeTargets) {
+      const { ex, ey, tx, ty } = t;
+      // Clean warm-ivory sclera covering the entire eyeball UV disk so zero misaligned original iris peeks out!
+      const scGrd = actx.createRadialGradient(ex, ey, 3.0, ex, ey, 16.5);
+      scGrd.addColorStop(0, '#f9f3ea');
+      scGrd.addColorStop(0.65, '#e8ded0');
+      scGrd.addColorStop(1, '#c4b2a4');
       actx.fillStyle = scGrd;
-      actx.beginPath(); actx.arc(ex, ey, 13.5, 0, Math.PI * 2); actx.fill();
-      // Richer, larger deep walnut-hazel iris with crisp dark limbal ring & warm golden-amber inner depth
+      actx.beginPath(); actx.arc(ex, ey, 16.5, 0, Math.PI * 2); actx.fill();
+      // Strictly centered parallel forward gaze at exact geometric cornea apex (ex, ey)!
       actx.fillStyle = '#18100a';
-      actx.beginPath(); actx.arc(ex, ey, 5.75, 0, Math.PI * 2); actx.fill();
-      const irGrd = actx.createRadialGradient(ex, ey, 1.8, ex, ey, 5.1);
-      irGrd.addColorStop(0, '#a6743c');
-      irGrd.addColorStop(0.55, '#68411f');
-      irGrd.addColorStop(1, '#2c1a0e');
+      actx.beginPath(); actx.arc(ex, ey, 5.85, 0, Math.PI * 2); actx.fill();
+      const irGrd = actx.createRadialGradient(ex, ey, 1.6, ex, ey, 5.2);
+      irGrd.addColorStop(0, '#ae7a3e');
+      irGrd.addColorStop(0.55, '#6a4220');
+      irGrd.addColorStop(1, '#2b180c');
       actx.fillStyle = irGrd;
-      actx.beginPath(); actx.arc(ex, ey, 5.05, 0, Math.PI * 2); actx.fill();
-      // Jet-black central pupil
+      actx.beginPath(); actx.arc(ex, ey, 5.15, 0, Math.PI * 2); actx.fill();
       actx.fillStyle = '#050403';
-      actx.beginPath(); actx.arc(ex, ey, 2.40, 0, Math.PI * 2); actx.fill();
-      // Soft upper-lid ambient shadow across top edge of eyeball so eyes sit naturally inside sockets
-      const lidSh = actx.createLinearGradient(ex, ey - 10, ex, ey - 1);
-      lidSh.addColorStop(0, 'rgba(36,22,16,0.48)');
-      lidSh.addColorStop(1, 'rgba(36,22,16,0)');
+      actx.beginPath(); actx.arc(ex, ey, 2.45, 0, Math.PI * 2); actx.fill();
+      // Subtle upper-lid shadow aligned strictly to world +Y (ty) on BOTH eyes
+      const lidSh = actx.createLinearGradient(ex + ty[0] * 11, ey + ty[1] * 11, ex - ty[0] * 2, ey - ty[1] * 2);
+      lidSh.addColorStop(0, 'rgba(38,22,16,0.46)');
+      lidSh.addColorStop(1, 'rgba(38,22,16,0)');
       actx.fillStyle = lidSh;
-      actx.beginPath(); actx.arc(ex, ey, 13.2, 0, Math.PI * 2); actx.fill();
-      // Bold, crisp pure-white sunlit sky catchlight glint + tiny warm lower-right bounce spark (living expressive human gaze!)
+      actx.beginPath(); actx.arc(ex, ey, 14.5, 0, Math.PI * 2); actx.fill();
+      // Identical world-space upper-left sunlit sky catchlight on BOTH eyes!
+      const cx1 = ex - tx[0] * 1.6 + ty[0] * 1.7, cy1 = ey - tx[1] * 1.6 + ty[1] * 1.7;
+      const cx2 = ex + tx[0] * 1.7 - ty[0] * 1.5, cy2 = ey + tx[1] * 1.7 - ty[1] * 1.5;
       actx.fillStyle = '#ffffff';
-      actx.beginPath(); actx.arc(ex - 1.7, ey - 1.7, 1.75, 0, Math.PI * 2); actx.fill();
+      actx.beginPath(); actx.arc(cx1, cy1, 1.75, 0, Math.PI * 2); actx.fill();
       actx.fillStyle = 'rgba(255,248,236,0.78)';
-      actx.beginPath(); actx.arc(ex + 1.8, ey + 1.5, 0.72, 0, Math.PI * 2); actx.fill();
+      actx.beginPath(); actx.arc(cx2, cy2, 0.72, 0, Math.PI * 2); actx.fill();
     }
   }
   // 4) Clear ear helix rim highlight & dark concha recess
@@ -699,7 +754,7 @@ async function upgradeGuestHdTextures(id, tpl) {
     loadImg('normal'),
     loadTex('orm', false),
   ]);
-  const { albedo, normal } = enhanceGuestFaceAndClothMaps(albedoImg, normalImg);
+  const { albedo, normal } = enhanceGuestFaceAndClothMaps(albedoImg, normalImg, tpl.gltf.scene);
   if (!albedo && !normal && !orm) return;
   const touched = new Set();
   tpl.gltf.scene.traverse((o) => {
@@ -750,13 +805,13 @@ async function upgradeGuestHdTextures(id, tpl) {
       const skIdx = o.geometry.attributes.skinIndex;
       const skWt  = o.geometry.attributes.skinWeight;
 
-      // 1) Distinct front-visible tailored 1940s Parisian suit jacket waist suppression (nipped waist at y ~ 1.06, crisp shoulders!)
+      // 1) Distinct front-visible tailored 1940s Parisian suit jacket waist suppression (nipped waist at y ~ 1.07, crisp shoulders!)
       for (let vi = 0; vi < pos.count; vi++) {
         const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
-        if (vy > 0.90 && vy < 1.28 && Math.abs(vx) < 0.215) {
-          const wBell = Math.exp(-Math.pow((vy - 1.065) / 0.078, 2));
-          pos.setX(vi, vx * (1.0 - 0.145 * wBell));
-          pos.setZ(vi, vz * (1.0 - 0.085 * wBell));
+        if (vy > 0.92 && vy < 1.28 && Math.abs(vx) < 0.215) {
+          const wBell = Math.exp(-Math.pow((vy - 1.07) / 0.072, 2));
+          pos.setX(vi, vx * (1.0 - 0.21 * wBell));
+          pos.setZ(vi, vz * (1.0 - 0.11 * wBell));
         }
       }
 
@@ -778,7 +833,7 @@ async function upgradeGuestHdTextures(id, tpl) {
           bSet.add(lo); bSet.add(hi);
         }
       }
-      // Level outer coat hem cleanly & add gentle uniform skirt clearance (+1.8 cm radial) so swinging thighs NEVER poke through!
+      // Raise & razor-level outer coat hem cleanly (+3.2 cm tailored hip length, smooth 2-ring falloff, ZERO left flare or thigh poke-through!)
       const hemVerts = [];
       for (const vi of bSet) {
         const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
@@ -787,26 +842,36 @@ async function upgradeGuestHdTextures(id, tpl) {
       }
       if (hemVerts.length >= 6) {
         const ys = hemVerts.map((vi) => pos.getY(vi)).sort((a, b) => a - b);
-        const yMed = ys[Math.floor(ys.length * 0.62)];
+        const yTarget = ys[Math.floor(ys.length * 0.65)] + 0.030;
         const deltas = new Map();
         for (const vi of hemVerts) {
           const curY = pos.getY(vi);
-          const targetY = yMed;
-          pos.setY(vi, targetY);
+          pos.setY(vi, yTarget);
+          // Smooth tailored elliptical hip drape (eliminates any protruding corner flare on left/right!)
           const vx = pos.getX(vi), vz = pos.getZ(vi), r = Math.hypot(vx, vz);
-          if (r > 0.06) { pos.setX(vi, vx * (1 + 0.018 / r)); pos.setZ(vi, vz * (1 + 0.018 / r)); }
-          deltas.set(vi, targetY - curY);
+          if (r > 0.205) { const s = (0.205 + (r - 0.205) * 0.35) / r; pos.setX(vi, vx * s); pos.setZ(vi, vz * s); }
+          deltas.set(vi, yTarget - curY);
         }
-        const nSeen = new Set(hemVerts);
+        const ring1 = new Map();
+        const seen = new Set(hemVerts);
         for (const vi of hemVerts) {
-          const dy = deltas.get(vi) * 0.55;
+          const dy = deltas.get(vi) * 0.62;
           for (const nb of adj[vi]) {
-            if (nSeen.has(nb)) continue;
-            nSeen.add(nb);
-            if (pos.getY(nb) > yMed - 0.06 && pos.getY(nb) < yMed + 0.16) {
+            if (seen.has(nb)) continue;
+            seen.add(nb);
+            if (pos.getY(nb) > yTarget - 0.12 && pos.getY(nb) < yTarget + 0.18) {
               pos.setY(nb, pos.getY(nb) + dy);
-              const nx = pos.getX(nb), nz = pos.getZ(nb), nr = Math.hypot(nx, nz);
-              if (nr > 0.08) { pos.setX(nb, nx * (1 + 0.010 / nr)); pos.setZ(nb, nz * (1 + 0.010 / nr)); }
+              ring1.set(nb, dy);
+            }
+          }
+        }
+        for (const [nb, dy1] of ring1) {
+          const dy2 = dy1 * 0.45;
+          for (const nb2 of adj[nb]) {
+            if (seen.has(nb2)) continue;
+            seen.add(nb2);
+            if (pos.getY(nb2) > yTarget - 0.06 && pos.getY(nb2) < yTarget + 0.26) {
+              pos.setY(nb2, pos.getY(nb2) + dy2);
             }
           }
         }
@@ -873,14 +938,14 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
     sh.uniforms.s6ClothMix = { value: hasTint ? mixAmt : 0.0 };
     sh.uniforms.s6SatMul = { value: satMul };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 _mask;\nvarying vec2 vS6Mask;\nvarying vec2 vParisUv;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS6Mask = _mask.xy;\nvParisUv = uv;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 _mask;\nvarying vec2 vS6Mask;\nvarying vec2 vParisUv;\nvarying vec3 vBodyPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS6Mask = _mask.xy;\nvParisUv = uv;\nvBodyPos = position;');
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
         uniform float s6Wrap; uniform float s6Sheen; uniform vec3 s6ClothTint; uniform float s6ClothMix; uniform float s6SatMul;
-        varying vec2 vS6Mask; varying vec2 vParisUv;
+        varying vec2 vS6Mask; varying vec2 vParisUv; varying vec3 vBodyPos;
         float s6Hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
         float s6PoreNoise(vec2 p) {
           vec2 i = floor(p); vec2 f = fract(p);
@@ -900,7 +965,7 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
           float pFine = s6PoreNoise(vParisUv * 540.0) * 0.58 + s6PoreNoise(vParisUv * 1080.0) * 0.42;
           float pMed  = s6PoreNoise(vParisUv * 190.0);
           float poreDip = smoothstep(0.22, 0.58, pFine);
-          float skinTone = 0.980 + poreDip * 0.032 + (pMed - 0.5) * 0.028;
+          float skinTone = 0.976 + poreDip * 0.036 + (pMed - 0.5) * 0.034;
           diffuseColor.rgb *= mix(1.0, skinTone, vS6Mask.x * 0.85);
         }
         if (vS6Mask.y > 0.05 && !(vParisUv.x < 0.36 && vParisUv.y > 0.44)) {
@@ -916,7 +981,22 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
           float twill = sin((vParisUv.x * hBand + vParisUv.y) * 720.0);
           float crossW = sin((vParisUv.x - vParisUv.y * hBand) * 610.0);
           float weave = (twill * 0.60 + crossW * 0.40) * 0.032;
-          diffuseColor.rgb *= (1.0 + weave * vS6Mask.y);
+          // Natural worn-wool suit drape folds & tension creases (button pull, waist dart, elbow bend, lower coat drape — kills smooth plastic torso!)
+          float inTorso = smoothstep(0.84, 0.90, vBodyPos.y) * smoothstep(1.48, 1.38, vBodyPos.y) * smoothstep(0.26, 0.18, abs(vBodyPos.x));
+          float btnDx = abs(vBodyPos.x), btnDy = vBodyPos.y - 1.13;
+          float pullAng = atan(btnDy, btnDx + 0.025);
+          float btnPull = sin(pullAng * 10.0 + vBodyPos.y * 18.0) * exp(-length(vec2(btnDx * 5.2, btnDy * 7.0))) * 0.11;
+          // Crisp vertical tailored front waist-dart seam shadow & subtle highlight flanking torso centerline
+          float dartDist = abs(abs(vBodyPos.x) - 0.098);
+          float dartMask = smoothstep(0.016, 0.002, dartDist) * smoothstep(0.95, 1.02, vBodyPos.y) * smoothstep(1.30, 1.22, vBodyPos.y) * smoothstep(0.02, 0.08, vBodyPos.z);
+          // Subtle waist horizontal shadow contour & lower jacket vertical hanging folds
+          float waistBand = exp(-pow((vBodyPos.y - 1.075) / 0.024, 2.0)) * 0.095;
+          float skirtDrape = sin(vBodyPos.x * 46.0 + sin(vBodyPos.y * 14.0) * 1.4) * smoothstep(1.06, 0.92, vBodyPos.y) * 0.075;
+          // Sleeve elbow-bend creases on outer arms (|x| > 0.18, y ~ 1.04..1.28)
+          float inArm = smoothstep(0.17, 0.22, abs(vBodyPos.x)) * smoothstep(0.94, 1.04, vBodyPos.y) * smoothstep(1.34, 1.24, vBodyPos.y);
+          float armCrease = sin(vBodyPos.y * 62.0 + vBodyPos.z * 28.0) * inArm * 0.085;
+          float foldShade = (btnPull + skirtDrape - waistBand - dartMask * 0.18) * inTorso + armCrease;
+          diffuseColor.rgb *= (1.0 + (weave + foldShade) * vS6Mask.y);
         }`,
       )
       .replace(
@@ -938,9 +1018,9 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
         if (vS6Mask.x > 0.25) {
-          // Balanced sculptural skin lighting: clear directional nose/cheek/socket modeling without harsh dark patches!
+          // Balanced sculptural skin lighting: clear directional nose/cheek/socket modeling WITHOUT blowing out sunlit mid-distance faces (Shot 10!)
           reflectedLight.indirectDiffuse *= mix(1.0, 0.72, vS6Mask.x);
-          reflectedLight.directDiffuse *= mix(1.0, 1.20, vS6Mask.x);
+          reflectedLight.directDiffuse *= mix(1.0, 1.04, vS6Mask.x);
         }
         if (vS6Mask.y > 0.10) {
           // Gentle street-shadow bounce lift on wool coats so shadowed pedestrians (Shot 10) keep full silhouette & cloth detail!
@@ -960,7 +1040,7 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
         #include <opaque_fragment>`,
       );
   };
-  mat.customProgramCacheKey = () => 's6shade_paris_civ_v6';
+  mat.customProgramCacheKey = () => 's6shade_paris_civ_v7';
   return mat;
 }
 
@@ -1195,7 +1275,16 @@ export async function buildParisRealCivilians(
     bPkt.position.set(0.088, 0.162, chestZ(0.088, 0.162, 0.175) + 0.014);
     bPkt.rotation.set(-0.10, 0.36, 0.05);
     tg.add(bPkt);
+    // Crisp sculpted front horizontal waist-seam contour flanking the button placket + twin hip pocket flaps!
     for (const sgn of [-1, 1]) {
+      const wsPts = [
+        [sgn * 0.024, -0.044],
+        [sgn * 0.072, -0.048],
+        [sgn * 0.118, -0.050],
+        [sgn * 0.152, -0.048],
+      ].map(([x, y]) => new THREE.Vector3(x, y, chestZ(x, y, 0.175) + 0.008));
+      const wsMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wsPts), 8, 0.0045, 5, false), seamMat);
+      tg.add(wsMesh);
       const fx = sgn * 0.106, fy = -0.102;
       const fz = chestZ(fx, fy, 0.168) + 0.014;
       const flap = new THREE.Mesh(pocketFlapGeo, lapelMat);
@@ -1211,13 +1300,13 @@ export async function buildParisRealCivilians(
     h.bones.spine_03.add(tg);
   };
 
-  // Capture anatomical open-hand rest quaternions on all 30 finger bones so LOD0 relaxes clenched walk fists into clearly separated curled fingers & thumbs!
+  // Capture anatomical open-hand rest quaternions on all 30 finger bones so LOD0 opens BOTH hands cleanly with real physical air gaps between fingers!
   const FINGER_SPECS = [
-    ['thumb_01', 0.85, 0.08, 0.18],  ['thumb_02', 0.82, 0.14, 0.0],  ['thumb_03', 0.78, 0.16, 0.0],
-    ['index_01', 0.82, 0.16, 0.11],  ['index_02', 0.75, 0.26, 0.0],  ['index_03', 0.72, 0.22, 0.0],
-    ['middle_01',0.80, 0.22, 0.03],  ['middle_02',0.72, 0.34, 0.0],  ['middle_03',0.70, 0.28, 0.0],
-    ['ring_01',  0.78, 0.28,-0.06],  ['ring_02',  0.70, 0.40, 0.0],  ['ring_03',  0.68, 0.32, 0.0],
-    ['pinky_01', 0.76, 0.34,-0.14],  ['pinky_02', 0.68, 0.44, 0.0],  ['pinky_03', 0.66, 0.34, 0.0],
+    ['thumb_01', 0.96, 0.05, 0.32],  ['thumb_02', 0.94, 0.12, 0.0],  ['thumb_03', 0.92, 0.14, 0.0],
+    ['index_01', 0.96, 0.10, 0.22],  ['index_02', 0.92, 0.18, 0.0],  ['index_03', 0.90, 0.16, 0.0],
+    ['middle_01',0.96, 0.14, 0.04],  ['middle_02',0.92, 0.24, 0.0],  ['middle_03',0.90, 0.20, 0.0],
+    ['ring_01',  0.96, 0.18,-0.12],  ['ring_02',  0.92, 0.28, 0.0],  ['ring_03',  0.90, 0.22, 0.0],
+    ['pinky_01', 0.96, 0.22,-0.28],  ['pinky_02', 0.92, 0.32, 0.0],  ['pinky_03', 0.90, 0.24, 0.0],
   ];
   const _qTmp = new THREE.Quaternion();
   const _eTmp = new THREE.Euler();
@@ -1228,9 +1317,9 @@ export async function buildParisRealCivilians(
       for (const [base, blend, curl, splay] of FINGER_SPECS) {
         const b = h.bones?.[base + side];
         if (!b) continue;
-        // Precompute target relaxed-open finger quaternion (anatomical rest + gentle natural curl & finger spread!)
+        // Precompute target relaxed-open finger quaternion with clear anatomical inter-finger splay on BOTH left & right hands!
         const target = b.quaternion.clone();
-        _eTmp.set(curl, 0, splay * sgn);
+        _eTmp.set(curl, splay * sgn * 0.45, splay * sgn);
         _qTmp.setFromEuler(_eTmp);
         target.multiply(_qTmp);
         rests.push({ bone: b, target, blend });
@@ -1258,7 +1347,7 @@ export async function buildParisRealCivilians(
     return m;
   };
 
-  // Authentic felted dark-navy Basque wool beret PBR — high UV repeat (22×22) compensates for small atlas beret UV island so fuzzy felt grain reads crisply at proof distance!
+  // Authentic felted dark-navy Basque wool beret PBR — coarser high-contrast wool tufts & strong normal relief so felt grain pops at proof distance!
   const makeBeretFeltMat = () => {
     if (typeof document === 'undefined') return beretBaked?.mat;
     const S = 256;
@@ -1267,28 +1356,29 @@ export async function buildParisRealCivilians(
     const gD = cD.getContext('2d'), gN = cN.getContext('2d');
     let bs = 194409;
     const rnd = () => { bs = (bs * 16807) % 2147483647; return (bs & 0xffff) / 65536; };
-    gD.fillStyle = '#252e3a'; gD.fillRect(0, 0, S, S);
+    gD.fillStyle = '#242d3a'; gD.fillRect(0, 0, S, S);
     gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-    // Dense tactile mottled Basque wool felt naps & short interwoven matte fibers (clearly visible at Shot 05 distance!)
-    for (let i = 0; i < 4200; i++) {
-      const x = rnd() * S, y = rnd() * S, ang = rnd() * Math.PI * 2, len = 4.0 + rnd() * 9.0;
-      const hi = rnd() > 0.46;
-      gD.strokeStyle = hi ? `rgba(116,132,154,${(0.24 + rnd() * 0.26).toFixed(2)})` : `rgba(10,14,20,${(0.26 + rnd() * 0.26).toFixed(2)})`;
-      gD.lineWidth = 1.2 + rnd() * 1.4;
+    // Bold mottled wool felt naps & fuzzy interwoven fibers clearly readable even in full-body Shot 05!
+    for (let i = 0; i < 2800; i++) {
+      const x = rnd() * S, y = rnd() * S, ang = rnd() * Math.PI * 2, len = 6.0 + rnd() * 14.0;
+      const hi = rnd() > 0.45;
+      gD.strokeStyle = hi ? `rgba(146,162,184,${(0.32 + rnd() * 0.32).toFixed(2)})` : `rgba(8,12,18,${(0.36 + rnd() * 0.34).toFixed(2)})`;
+      gD.lineWidth = 2.0 + rnd() * 2.4;
       gD.beginPath(); gD.moveTo(x, y); gD.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); gD.stroke();
-      const nx = Math.round(128 + Math.cos(ang) * 76), ny = Math.round(128 + Math.sin(ang) * 76);
-      gN.strokeStyle = `rgb(${nx},${ny},220)`; gN.lineWidth = 1.6;
+      const nx = Math.round(128 + Math.cos(ang) * 96), ny = Math.round(128 + Math.sin(ang) * 96);
+      gN.strokeStyle = `rgb(${nx},${ny},205)`; gN.lineWidth = 2.4;
       gN.beginPath(); gN.moveTo(x, y); gN.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); gN.stroke();
     }
     const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
     const normalMap = new THREE.CanvasTexture(cN);
-    for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(22, 22); t.anisotropy = 8; }
+    for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 14); t.anisotropy = 8; }
     return new THREE.MeshStandardMaterial({
-      color: 0xffffff, map, normalMap, normalScale: new THREE.Vector2(2.4, 2.4),
-      roughness: 0.96, metalness: 0.0, emissive: 0x0e1218, emissiveIntensity: 0.22, name: 'paris:beret_felt',
+      color: 0xffffff, map, normalMap, normalScale: new THREE.Vector2(3.2, 3.2),
+      roughness: 0.98, metalness: 0.0, emissive: 0x0e1218, emissiveIntensity: 0.22, name: 'paris:beret_felt',
     });
   };
   const beretFeltMat = makeBeretFeltMat();
+  const cabillouGeo = new THREE.CylinderGeometry(0.004, 0.005, 0.022, 6);
 
   const applyWardrobe = (h, presetIdx) => {
     const p = WARDROBE_PRESETS[presetIdx];
@@ -1302,12 +1392,16 @@ export async function buildParisRealCivilians(
       if (beretBaked && h.bones?.Head) {
         const bm = new THREE.Mesh(beretBaked.geo, beretFeltMat || beretBaked.mat);
         bm.name = 'paris_beret';
-        // Authentic jaunty asymmetric 1940s Parisian beret tilt & soft crown drape (replaces flat horizontal disc!)
-        bm.position.set(0.010, -0.005, -0.004);
-        bm.rotation.set(-0.08, 0.04, 0.16);
-        bm.scale.set(1.04, 0.94, 1.04);
+        // Iconic jaunty asymmetric 1940s Parisian Basque beret drape + top cabillou wool stalk (full crown clearance — ZERO scalp poke-through!)
+        bm.position.set(0.015, 0.016, -0.008);
+        bm.rotation.set(-0.10, 0.05, 0.24);
+        bm.scale.set(1.10, 0.96, 1.10);
         bm.castShadow = true;
         bm.receiveShadow = true;
+        const stalk = new THREE.Mesh(cabillouGeo, beretFeltMat || beretBaked.mat);
+        stalk.position.set(0.0, 0.165, -0.01);
+        stalk.rotation.z = -0.15;
+        bm.add(stalk);
         h.bones.Head.add(bm);
       }
     }
@@ -1652,7 +1746,7 @@ export async function buildParisRealCivilians(
 
     if (bestP) {
       const dir = ch.idx % 2 === 0 ? 1 : -1;
-      const span = 2 + (ch.idx % 2);
+      const span = 3 + (ch.idx % 3);
       const goals = [];
       let k = bestIdx;
       for (let s = 0; s < span; s++) {
@@ -1660,7 +1754,7 @@ export async function buildParisRealCivilians(
         if (k < 0 || k >= bestP.length) break;
         goals.push(bestP[k]);
       }
-      if (!goals.length) {
+      if (goals.length < 2) {
         k = bestIdx;
         for (let s = 0; s < span; s++) {
           k -= dir;
@@ -1669,7 +1763,7 @@ export async function buildParisRealCivilians(
         }
       }
       const route = tryGoalSequence(goals);
-      if (route && route.total >= 8.0) return route;
+      if (route && route.total >= 9.0) return route;
     }
 
     let bestFallback = null;
@@ -1680,7 +1774,7 @@ export async function buildParisRealCivilians(
     ];
     for (const ang of angles) {
       const dx = Math.sin(ang), dz = Math.cos(ang);
-      for (const dist of [24, 18, 13, 9, 6, 4.5]) {
+      for (const dist of [26, 20, 15, 11, 8.5, 6.0]) {
         const gx = sx + dx * dist, gz = sz + dz * dist;
         if (!isGroundClear(gx, gz, pad)) continue;
         const leg = buildClearLeg(sx, sz, gx, gz, pad);
@@ -1688,7 +1782,7 @@ export async function buildParisRealCivilians(
         const comp = compilePath(leg);
         if (!bestFallback || comp.total > bestFallback.total) {
           bestFallback = comp;
-          if (comp.total >= 12.0) return bestFallback;
+          if (comp.total >= 14.0) return bestFallback;
         }
         break;
       }
@@ -1839,11 +1933,20 @@ export async function buildParisRealCivilians(
   const _wPz = new Float64Array(N_W);
   const _wNomX = new Float64Array(N_W);
   const _wNomZ = new Float64Array(N_W);
+  const _wVx = new Float64Array(N_W);
+  const _wVz = new Float64Array(N_W);
   const _wHead = new Float64Array(N_W);
   const _wWalk = new Float64Array(N_W);
   const _wTrav = new Float64Array(N_W);
   const _wDx = new Float64Array(N_W);
   const _wDz = new Float64Array(N_W);
+  // Persistent temporal smoothing buffers (kills sudden sideways snaps, oscillation & chaotic bouncing around Notre-Dame!)
+  const _wOffX = new Float64Array(N_W);
+  const _wOffZ = new Float64Array(N_W);
+  const _wPrevX = new Float64Array(N_W);
+  const _wPrevZ = new Float64Array(N_W);
+  const _wSmoothHead = new Float64Array(N_W);
+  let _lastCivT = -1e9;
 
   const canPlaceWalker = (w, cx, cz) => {
     if (w.deckY != null && w.path?.bridge) {
@@ -1866,8 +1969,10 @@ export async function buildParisRealCivilians(
       frustum.setFromProjectionMatrix(projScreenMat);
     }
     const wantLod = pickLod(camera);
+    const dt = t - _lastCivT;
+    const isSmoothStep = dt > 1e-4 && dt <= 0.45;
 
-    // Pass 1: Compute nominal deterministic positions & headings along each walker's polyline
+    // Pass 1: Compute nominal deterministic positions, headings, velocities & natural Parisian right-hand lane keeping!
     for (let i = 0; i < walkers.length; i++) {
       const w = walkers[i];
       let px = w.homeX, pz = w.homeZ, heading = w.homeRy, walkAmt = 0, totalTravel = 0;
@@ -1880,7 +1985,7 @@ export async function buildParisRealCivilians(
           dist = u * speed;
           dir = 1;
           totalTravel = dist;
-          walkAmt = Math.min(1, u / 0.35, (walkDur - u) / 0.35);
+          walkAmt = Math.min(1, u / 0.45, (walkDur - u) / 0.45);
         } else if (u < walkDur + pauseDur) {
           dist = path.total;
           totalTravel = path.total;
@@ -1889,14 +1994,14 @@ export async function buildParisRealCivilians(
           const pA = samplePolyline(path, Math.max(0, path.total - 0.6));
           const pB = samplePolyline(path, path.total);
           const hFwd = Math.atan2(pB[0] - pA[0], pB[1] - pA[1]);
-          const tf = Math.max(0, Math.min(1, (pT - (pauseDur - 0.65)) / 0.65));
+          const tf = Math.max(0, Math.min(1, (pT - (pauseDur - 0.75)) / 0.75));
           heading = lerpAngle(hFwd, hFwd + Math.PI, tf * tf * (3 - 2 * tf));
         } else if (u < 2 * walkDur + pauseDur) {
           const legT = u - (walkDur + pauseDur);
           dist = path.total - legT * speed;
           dir = -1;
           totalTravel = path.total + legT * speed;
-          walkAmt = Math.min(1, legT / 0.35, (walkDur - legT) / 0.35);
+          walkAmt = Math.min(1, legT / 0.45, (walkDur - legT) / 0.45);
         } else {
           dist = 0;
           totalTravel = path.total * 2;
@@ -1905,30 +2010,46 @@ export async function buildParisRealCivilians(
           const pA = samplePolyline(path, 0);
           const pB = samplePolyline(path, Math.min(path.total, 0.6));
           const hFwd = Math.atan2(pB[0] - pA[0], pB[1] - pA[1]);
-          const tf = Math.max(0, Math.min(1, (pT - (pauseDur - 0.65)) / 0.65));
+          const tf = Math.max(0, Math.min(1, (pT - (pauseDur - 0.75)) / 0.75));
           heading = lerpAngle(hFwd + Math.PI, hFwd, tf * tf * (3 - 2 * tf));
         }
         [px, pz] = samplePolyline(path, dist);
         if (walkAmt > 0.001) {
-          const d0 = Math.max(0, Math.min(path.total, dist - dir * 0.40));
-          const d1 = Math.max(0, Math.min(path.total, dist + dir * 0.45));
+          const d0 = Math.max(0, Math.min(path.total, dist - dir * 0.55));
+          const d1 = Math.max(0, Math.min(path.total, dist + dir * 0.60));
           const p0 = samplePolyline(path, d0);
           const p1 = samplePolyline(path, d1);
           const tdx = p1[0] - p0[0], tdz = p1[1] - p0[1];
           if (tdx * tdx + tdz * tdz > 1e-6) heading = Math.atan2(tdx, tdz);
         }
       }
-      _wPx[i] = _wNomX[i] = px;
-      _wPz[i] = _wNomZ[i] = pz;
+      // Natural Parisian right-hand lane keeping (+0.42 m to walker's own right when clear -> automatic orderly 2-way sidewalk lanes!)
+      const fX = Math.sin(heading), fZ = Math.cos(heading);
+      const rX = -fZ, rZ = fX;
+      let laneX = px, laneZ = pz;
+      if (w.deckY == null && walkAmt > 0.05) {
+        const laneOff = 0.42 * walkAmt;
+        if (canPlaceWalker(w, px + rX * laneOff, pz + rZ * laneOff)) {
+          laneX = px + rX * laneOff;
+          laneZ = pz + rZ * laneOff;
+        }
+      }
+      _wNomX[i] = laneX;
+      _wNomZ[i] = laneZ;
+      _wPx[i] = laneX;
+      _wPz[i] = laneZ;
       _wHead[i] = heading;
+      _wVx[i] = fX * (w.speed || 1.1) * walkAmt;
+      _wVz[i] = fZ * (w.speed || 1.1) * walkAmt;
       _wWalk[i] = walkAmt;
       _wTrav[i] = totalTravel;
     }
 
-    // Pass 2: Smooth right-hand passing & personal-space separation so pedestrians NEVER walk through or cross inside each other!
-    const PASS_DIST = 1.95;
-    const MIN_SEP = 0.96;
-    for (let iter = 0; iter < 3; iter++) {
+    // Pass 2: Smart predictive Time-To-Closest-Approach (TTCA) steering, polite overtaking & collision-free personal space!
+    const LOOK_DIST = 3.60;
+    const PASS_DIST = 2.65;
+    const MIN_SEP = 1.08;
+    for (let iter = 0; iter < 4; iter++) {
       _wDx.fill(0);
       _wDz.fill(0);
       for (let i = 0; i < walkers.length; i++) {
@@ -1939,44 +2060,63 @@ export async function buildParisRealCivilians(
           const wj = walkers[j];
           if (onBrI !== (wj.deckY != null)) continue;
           const dx = xi - _wPx[j];
-          if (dx > PASS_DIST || dx < -PASS_DIST) continue;
+          if (dx > LOOK_DIST || dx < -LOOK_DIST) continue;
           const dz = zi - _wPz[j];
-          if (dz > PASS_DIST || dz < -PASS_DIST) continue;
+          if (dz > LOOK_DIST || dz < -LOOK_DIST) continue;
           const d2 = dx * dx + dz * dz;
-          if (d2 >= PASS_DIST * PASS_DIST) continue;
+          if (d2 >= LOOK_DIST * LOOK_DIST) continue;
           const d = Math.sqrt(d2);
 
-          // Forward vectors & walker-right vectors: fwd=(sin h, cos h), right=(-cos h, sin h)
+          // Forward & walker-right vectors: fwd=(sin h, cos h), right=(-cos h, sin h)
           const fiX = Math.sin(_wHead[i]), fiZ = Math.cos(_wHead[i]);
           const fjX = Math.sin(_wHead[j]), fjZ = Math.cos(_wHead[j]);
           const riX = -fiZ, riZ = fiX;
           const rjX = -fjZ, rjZ = fjX;
 
-          // 1) Anticipatory right-hand sidestep when two pedestrians approach or pass each other (iter 0 only)
-          if (iter === 0) {
-            const approach = fiX * fjX + fiZ * fjZ;
-            if (approach < 0.45 && d < PASS_DIST) {
-              const s = Math.max(0, Math.min(1, (PASS_DIST - d) / (PASS_DIST - 0.55)));
-              const smooth = s * s * (3 - 2 * s) * 0.44;
-              _wDx[i] += riX * smooth;
-              _wDz[i] += riZ * smooth;
-              _wDx[j] += rjX * smooth;
-              _wDz[j] += rjZ * smooth;
+          // 1) Predictive TTCA early yield & overtaking (iter 0 only -> smooth gradual arcs, NEVER last-second jerks!)
+          if (iter === 0 && d > 0.01) {
+            const rvx = _wVx[i] - _wVx[j], rvz = _wVz[i] - _wVz[j];
+            const rv2 = rvx * rvx + rvz * rvz;
+            const tca = rv2 > 1e-4 ? Math.max(0, Math.min(2.6, -(dx * rvx + dz * rvz) / rv2)) : 0;
+            const cxD = dx + rvx * tca, czD = dz + rvz * tca;
+            const missD = Math.hypot(cxD, czD);
+            const headingDot = fiX * fjX + fiZ * fjZ;
+
+            if (missD < 1.28 && (tca > 0.05 || d < PASS_DIST)) {
+              const urgency = Math.max(0, Math.min(1, (1.28 - missD) / 0.85))
+                * Math.max(0, Math.min(1, (LOOK_DIST - d) / (LOOK_DIST - 0.85)));
+              const smooth = urgency * urgency * (3 - 2 * urgency);
+              if (headingDot < 0.35) {
+                // Approaching head-on or crossing: both pedestrians calmly glide to their own right!
+                const step = smooth * 0.52;
+                _wDx[i] += riX * step; _wDz[i] += riZ * step;
+                _wDx[j] += rjX * step; _wDz[j] += rjZ * step;
+              } else {
+                // Same-direction overtaking: trailing/faster walker gently passes on the left while leading walker holds right!
+                const iAhead = (dx * fiX + dz * fiZ) >= 0;
+                const step = smooth * 0.56;
+                if (iAhead) {
+                  _wDx[i] += riX * (step * 0.35); _wDz[i] += riZ * (step * 0.35);
+                  _wDx[j] -= rjX * step;          _wDz[j] -= rjZ * step;
+                } else {
+                  _wDx[i] -= riX * step;          _wDz[i] -= riZ * step;
+                  _wDx[j] += rjX * (step * 0.35); _wDz[j] += rjZ * (step * 0.35);
+                }
+              }
             }
           }
 
-          // 2) Hard personal-space separation whenever center-to-center < MIN_SEP (0.96 m -> clean air gap between shoulders!)
+          // 2) Guaranteed personal-space separation whenever center-to-center < MIN_SEP (1.08 m -> zero shoulder clipping!)
           if (d < MIN_SEP) {
             let nx, nz;
             if (d > 1e-4) {
               nx = dx / d;
               nz = dz / d;
             } else {
-              // Exact overlap tie-break: split cleanly along right/left perpendicular to walker i's heading
               nx = riX;
               nz = riZ;
             }
-            const push = (MIN_SEP - d) * 0.56;
+            const push = (MIN_SEP - d) * 0.54;
             _wDx[i] += nx * push;
             _wDz[i] += nz * push;
             _wDx[j] -= nx * push;
@@ -1984,16 +2124,15 @@ export async function buildParisRealCivilians(
           }
         }
       }
-      // Apply displacements with strict walkability/building/water/bridge-parapet guard (ZERO collision audit violations!)
+      // Apply displacements with strict walkability/building/water/bridge-parapet guard (NO erratic -ox sign flipping!)
       for (let i = 0; i < walkers.length; i++) {
         const ox = _wDx[i], oz = _wDz[i];
         if (ox * ox + oz * oz < 1e-8) continue;
         const w = walkers[i];
-        // Clamp max excursion from nominal route to 1.35 m so pedestrians always stay on their sidewalk/promenade
         const tx = _wPx[i] + ox, tz = _wPz[i] + oz;
         const ex = tx - _wNomX[i], ez = tz - _wNomZ[i];
         const eLen = Math.hypot(ex, ez);
-        const cap = eLen > 1.35 ? 1.35 / eLen : 1.0;
+        const cap = eLen > 1.45 ? 1.45 / eLen : 1.0;
         const cx = _wNomX[i] + ex * cap, cz = _wNomZ[i] + ez * cap;
         if (canPlaceWalker(w, cx, cz)) {
           _wPx[i] = cx;
@@ -2001,30 +2140,107 @@ export async function buildParisRealCivilians(
         } else if (canPlaceWalker(w, _wPx[i] + ox * 0.5, _wPz[i] + oz * 0.5)) {
           _wPx[i] += ox * 0.5;
           _wPz[i] += oz * 0.5;
-        } else if (canPlaceWalker(w, _wPx[i] - ox * 0.5, _wPz[i] - oz * 0.5)) {
-          // If blocked against a facade/curb on the right, sidestep left instead of overlapping!
-          _wPx[i] -= ox * 0.5;
-          _wPz[i] -= oz * 0.5;
+        } else if (canPlaceWalker(w, _wPx[i] + ox * 0.25, _wPz[i] + oz * 0.25)) {
+          _wPx[i] += ox * 0.25;
+          _wPz[i] += oz * 0.25;
         }
       }
     }
 
-    // Pass 3: Apply final collision-free positions, subtle natural steering yaw & LOD/animation pose
+    // Pass 2b: Exponential temporal smoothing of avoidance offset during live playback (ZERO sideways jitter/snapping!)
+    if (isSmoothStep) {
+      const kOff = 1 - Math.exp(-5.0 * dt);
+      for (let i = 0; i < walkers.length; i++) {
+        const w = walkers[i];
+        const tgtOx = _wPx[i] - _wNomX[i];
+        const tgtOz = _wPz[i] - _wNomZ[i];
+        const smOx = _wOffX[i] + (tgtOx - _wOffX[i]) * kOff;
+        const smOz = _wOffZ[i] + (tgtOz - _wOffZ[i]) * kOff;
+        const sx = _wNomX[i] + smOx, sz = _wNomZ[i] + smOz;
+        if (canPlaceWalker(w, sx, sz)) {
+          _wOffX[i] = smOx;
+          _wOffZ[i] = smOz;
+          _wPx[i] = sx;
+          _wPz[i] = sz;
+        } else {
+          // Hold previous smooth offset gently scaled back toward nominal (NEVER snap sideways on obstacle edge!)
+          const hOx = _wOffX[i] * 0.72, hOz = _wOffZ[i] * 0.72;
+          if (canPlaceWalker(w, _wNomX[i] + hOx, _wNomZ[i] + hOz)) {
+            _wOffX[i] = hOx; _wOffZ[i] = hOz;
+            _wPx[i] = _wNomX[i] + hOx; _wPz[i] = _wNomZ[i] + hOz;
+          } else {
+            _wOffX[i] = tgtOx; _wOffZ[i] = tgtOz;
+          }
+        }
+        // Physical step-speed clamp so no walker ever snaps or teleports sideways in a single frame!
+        const mx = _wPx[i] - _wPrevX[i], mz = _wPz[i] - _wPrevZ[i];
+        const mLen = Math.hypot(mx, mz);
+        const maxStep = Math.max(0.28, (w.speed || 1.15) * 1.55 * dt);
+        if (mLen > maxStep && mLen < 4.0) {
+          const cx = _wPrevX[i] + (mx / mLen) * maxStep;
+          const cz = _wPrevZ[i] + (mz / mLen) * maxStep;
+          if (canPlaceWalker(w, cx, cz)) {
+            _wPx[i] = cx; _wPz[i] = cz;
+            _wOffX[i] = cx - _wNomX[i]; _wOffZ[i] = cz - _wNomZ[i];
+          }
+        }
+      }
+      // Final fast post-smooth personal-space guard so damping never allows a momentary overlap
+      for (let i = 0; i < walkers.length; i++) {
+        const wi = walkers[i], onBrI = wi.deckY != null;
+        for (let j = i + 1; j < walkers.length; j++) {
+          const wj = walkers[j];
+          if (onBrI !== (wj.deckY != null)) continue;
+          const dx = _wPx[i] - _wPx[j], dz = _wPz[i] - _wPz[j];
+          const d2 = dx * dx + dz * dz;
+          if (d2 >= 0.88 * 0.88) continue;
+          const d = Math.sqrt(d2) || 1e-4;
+          const push = (0.92 - d) * 0.52;
+          const nx = dx / d, nz = dz / d;
+          if (canPlaceWalker(wi, _wPx[i] + nx * push, _wPz[i] + nz * push)) {
+            _wPx[i] += nx * push; _wPz[i] += nz * push;
+            _wOffX[i] = _wPx[i] - _wNomX[i]; _wOffZ[i] = _wPz[i] - _wNomZ[i];
+          }
+          if (canPlaceWalker(wj, _wPx[j] - nx * push, _wPz[j] - nz * push)) {
+            _wPx[j] -= nx * push; _wPz[j] -= nz * push;
+            _wOffX[j] = _wPx[j] - _wNomX[j]; _wOffZ[j] = _wPz[j] - _wNomZ[j];
+          }
+        }
+      }
+    } else {
+      for (let i = 0; i < walkers.length; i++) {
+        _wOffX[i] = _wPx[i] - _wNomX[i];
+        _wOffZ[i] = _wPz[i] - _wNomZ[i];
+      }
+    }
+
+    // Pass 3: Apply final collision-free positions, natural velocity-aligned heading & LOD/animation pose
     for (let i = 0; i < walkers.length; i++) {
       const w = walkers[i];
       const px = _wPx[i], pz = _wPz[i];
       let heading = _wHead[i];
       const walkAmt = _wWalk[i], totalTravel = _wTrav[i];
 
-      // Subtle natural body turn toward the sidestep offset while walking (max ±16°)
-      if (walkAmt > 0.15) {
+      // Orient body smoothly along actual movement vector (zero crab-walking, zero jerky heading snaps!)
+      if (isSmoothStep) {
+        if (walkAmt > 0.15) {
+          const mvx = px - _wPrevX[i], mvz = pz - _wPrevZ[i];
+          if (mvx * mvx + mvz * mvz > 1e-5) {
+            heading = Math.atan2(mvx, mvz);
+          }
+        }
+        const kHead = 1 - Math.exp(-6.5 * dt);
+        heading = lerpAngle(_wSmoothHead[i], heading, kHead);
+      } else if (walkAmt > 0.15) {
         const sx = px - _wNomX[i], sz = pz - _wNomZ[i];
-        const sLen = Math.hypot(sx, sz);
-        if (sLen > 0.08) {
+        if (sx * sx + sz * sz > 0.0064) {
           const rightDot = sx * (-Math.cos(heading)) + sz * Math.sin(heading);
-          heading += Math.max(-0.28, Math.min(0.28, rightDot * 0.42));
+          heading += Math.max(-0.26, Math.min(0.26, rightDot * 0.38));
         }
       }
+      _wPrevX[i] = px;
+      _wPrevZ[i] = pz;
+      _wSmoothHead[i] = heading;
 
       let baseY = w.deckY != null ? w.deckY : 0.14;
       if (w.deckY != null && w.path?.bridge) {
@@ -2071,6 +2287,7 @@ export async function buildParisRealCivilians(
         if (wantLod === 'LOD0') relaxHands(w.h);
       }
     }
+    _lastCivT = t;
 
     // Update visible seated Seine anglers (frustum-culled + auto-LOD + subtle idle breathing)
     for (let i = 0; i < anglers.length; i++) {

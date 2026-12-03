@@ -343,6 +343,8 @@ const LEAF_MAP_FRAG = /* glsl */ `
     }
   }
   diffuseColor.rgb *= lAlb * mix(0.58, 1.0, vExt.x);
+  // Deep lush Parisian summer chlorophyll green (prevents bright sunlit distant crowns like Shot 08 through Pont Royal from washing out to pale grey-white!)
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 0.40, diffuseColor.g * 0.84, diffuseColor.b * 0.30), 0.72);
 `;
 const LEAF_NORMAL_FRAG = /* glsl */ `
   vec3 mN = vec3((tN.rg * 2.0 - 1.0) * 0.85, 0.0);
@@ -390,7 +392,7 @@ const vegVertex = (vs, leaf, needle, lod, depthNormal = false) => {
  */
 function makeMaterials(tex, U, kind, lod = null) {
   const leaf = kind === 'leaf';
-  const mat = new THREE.MeshStandardMaterial({ roughness: leaf ? 0.86 : 0.92, metalness: 0, side: leaf ? THREE.DoubleSide : THREE.FrontSide, alphaTest: leaf ? 0.45 : 0 });
+  const mat = new THREE.MeshStandardMaterial({ roughness: leaf ? 0.94 : 0.92, metalness: 0, envMapIntensity: leaf ? 0.20 : 0.35, side: leaf ? THREE.DoubleSide : THREE.FrontSide, alphaTest: leaf ? 0.45 : 0 });
   mat.normalMap = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); // enables perturbNormal2Arb
   mat.normalMap.needsUpdate = true;
   mat.userData.U = U; // shared vegetation uniforms (season, wind, snow): tests / tools
@@ -426,22 +428,24 @@ function makeMaterials(tex, U, kind, lod = null) {
           vec3 sunL = vec3(uSunI);
           #endif
           float shadeLift = 0.02 + 0.06 * smoothstep(0.25, -0.45, nl);
-          vec3 trans = diffuseColor.rgb * vec3(0.82, 1.02, 0.48) * (shadeLift * uSunI + sunL * (0.14 * back + 0.10 * trl)) * thin * (1.0 - scCov);
-          reflectedLight.directDiffuse += trans * mix(0.76, 1.0, vExt.x);
-          reflectedLight.indirectDiffuse *= 0.96 * mix(0.76, 1.0, vExt.x);`);
+          vec3 trans = diffuseColor.rgb * vec3(0.32, 0.78, 0.24) * (shadeLift * uSunI + sunL * (0.12 * back + 0.08 * trl)) * thin * (1.0 - scCov);
+          reflectedLight.directDiffuse = reflectedLight.directDiffuse * vec3(0.56, 1.04, 0.44) + trans * mix(0.76, 1.0, vExt.x);
+          reflectedLight.indirectDiffuse *= 0.90 * mix(0.76, 1.0, vExt.x);
+          // Kill white dielectric specular glare on sunlit/back-lit matte leaf cards (prevents pale grey-white crowns through Pont Royal arch!)
+          reflectedLight.directSpecular *= 0.06;
+          reflectedLight.indirectSpecular *= 0.10;`);
     } else {
       f = f.replace('#include <normal_fragment_maps>', `
         vec3 mapN = texture(tArrN, vVUv).xyz * 2.0 - 1.0;
         mapN.xy *= 1.4;
         normal = normalize(tbn * mapN);`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        // Warm ambient street-bounce lift on shaded tree trunks so close-up bark keeps wood-grain detail instead of reading near-black!
-        reflectedLight.indirectDiffuse *= 1.55;
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.16, 0.14, 0.11);`);
+        // Balanced warm bark fill (keeps detail in shade without bleaching sunlit distant trunks white!)
+        reflectedLight.indirectDiffuse *= 1.15;
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.05, 0.045, 0.035);`);
     }
     // bark: thin limbs and twigs (flex) hold little snow — snow-capped twigs drew a white skeleton through pine crowns
     f = f.replace('#include <color_fragment>', `#include <color_fragment>
-      ${leaf ? 'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.60, 0.92, 0.50), 0.58);' : ''}
       float scCov = snowCoverage(normalize(vScWN), vScWP, uSnowAmt ${leaf ? '* 1.15' : ''})${leaf ? '' : ' * (1.0 - 0.8 * smoothstep(0.25, 0.6, vFlex))'};${leaf ? `
       // art review: snow lies in clumps on the needle sprays — broken by gaps where the dark green shows
       // (a fully white-frosted crown read as cotton wool at close zoom)
@@ -499,7 +503,7 @@ float needleAlpha(float a) {
  * (aExt.y sign × gl_FrontFacing) that fill the spray as soft clumps while the needles show at their edges.
  */
 function makeNeedleMaterials(tex, U, lod = null) {
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.66, metalness: 0, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, envMapIntensity: 0.20, side: THREE.DoubleSide });
   const L = lod ? '-lod' : '';
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U, { tNA: { value: tex.alb }, tNN: { value: tex.nor } }, lod?.u);
@@ -543,6 +547,8 @@ function makeNeedleMaterials(tex, U, lod = null) {
       scCov = max(scCov, clamp(1.0 - nAl * 2.0, 0.0, 1.0));
       float ao = vExt.x * mix(1.0, 0.85, mass);
       diffuseColor.rgb *= texture(tNA, vVUv).rgb * vTint * mix(1.0, ao * ao, 0.7);
+      // Rich deep summer conifer pine-green albedo (prevents pale grey-white fir/spruce crowns in sunlight!)
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 0.36, diffuseColor.g * 0.84, diffuseColor.b * 0.32), 0.74);
       // snow: crevices between lumps and the thin clump edges are greyer (needles show through)
       vec3 snowC = vec3(0.82, 0.86, 0.92) * mix(0.8, 1.0, vExt.x) * (0.86 + 0.14 * sl) * mix(0.78, 1.0, smoothstep(0.3, 0.85, scRaw))
         * (0.84 + 0.24 * smoothstep(0.3, 0.8, cl));   // rounded clumps: lit crowns, greyer hollows (also in shade)
@@ -585,7 +591,9 @@ function makeNeedleMaterials(tex, U, lod = null) {
         #else
         vec3 sunL = vec3(uSunI);
         #endif
-        reflectedLight.directDiffuse += nCol * (0.02 * uSunI + sunL * (0.14 * back + 0.45 * trl * (0.1 + 0.9 * thin))) * (1.0 - scCov);
+        reflectedLight.directDiffuse = reflectedLight.directDiffuse * vec3(0.54, 1.02, 0.44) + nCol * (0.02 * uSunI + sunL * (0.12 * back + 0.24 * trl * (0.1 + 0.9 * thin))) * (1.0 - scCov);
+        reflectedLight.directSpecular *= 0.06;
+        reflectedLight.indirectSpecular *= 0.10;
         // snow bounce + canopy multiple scattering: shaded skirts over bright snow stay dark GREEN, not black/blue.
         // The snow load lies on the sprays' upper faces and sees the open sky, not the crown-side half of it the card
         // normal gives: +50 % sky on it, so in the crowns' own shade (the needles receive the sun's shadow) it still

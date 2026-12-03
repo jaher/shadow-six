@@ -126,7 +126,8 @@ void main(){
     slope = a.rg*slopeA + b.rg*slopeB; whitecap = max(a.b, b.b*0.7);
   } else if (river) {
     vec3 s = flowTex(nrmB, vXZ, flow, patchB, flowPeriod, 0.0).rgb;
-    slope = s.rg*slopeB*(0.6 + 0.5*min(speed, 2.0));
+    // Calm silky Parisian river swells (no harsh diagonal broad brush-stroke bands!)
+    slope = s.rg*slopeB*(0.32 + 0.22*min(speed, 2.0));
   } else {
     slope = texture(nrmB, vXZ/patchB).rg*slopeB;
   }
@@ -160,16 +161,8 @@ void main(){
   // (two-phase flow map: bounded offsets, no shear over long sessions)
   float patchN = flowTex(foamTex, vXZ + vec2(3.0, 2.0)/TL*time*41.0, flow*0.8, 41.0, 8.0, 0.1).g;
   float ruffle = smoothstep(0.25, 0.8, patchN);
-  float rough = mix(river ? 0.55 : 0.45, river ? 1.85 : 1.35, ruffle) + vBody.b*0.8;
+  float rough = mix(river ? 0.62 : 0.45, river ? 1.08 : 1.35, ruffle) + vBody.b*0.6;
   slope *= rough;
-  if (river) {
-    // Gentle smooth longitudinal Seine flow ripples (no painterly diagonal brush strokes!)
-    vec2 fDir = length(flow) > 1e-4 ? normalize(flow) : vec2(1.0, 0.0);
-    vec2 fPerp = vec2(-fDir.y, fDir.x);
-    vec2 anisoXZ = vec2(dot(vXZ, fDir) * 0.45, dot(vXZ, fPerp) * 1.15);
-    float cStreak = flowTex(foamTex, anisoXZ, vec2(0.8, 0.0), 20.0, 8.0, 0.1).r - 0.5;
-    slope += fPerp * (cStreak * 0.045 * (0.60 + 0.50 * ruffle));
-  }
   // slope variance the pixel cannot resolve (mip-averaged normals) → widened lobe + reflection spread (Toksvig-like)
   float sig = clamp(0.03 + 0.05*log2(1.0 + footprint*10.0), 0.0, 0.25)*(0.4 + 0.8*ruffle)*sheen;
   vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));

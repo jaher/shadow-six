@@ -378,7 +378,7 @@ export default {
       'Fuel drums stand right beside the demolition munitions truck inside the Kommandantur courtyard — one sniper shot through the iron railing will take the lot.',
     ],
   },
-  lighting: { sunElevDeg: 36, sunAzimuthDeg: 235, kelvin: 5400, hdri: 'clear', fog: { color: 0xb6c6d2, near: 260, far: 1400 }, lut: 'temperate_day' },
+  lighting: { sunElevDeg: 36, sunAzimuthDeg: 235, kelvin: 5400, hdri: 'clear', fog: { color: 0x8fb2d0, near: 360, far: 1650 }, lut: 'temperate_day' },
   water: {
     velocity: 1.25, angleDeg: 195, turbulence: 0.95,
     preset: 'harbor',

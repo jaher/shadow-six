@@ -263,7 +263,7 @@ function makeShopSignTexture(bg, fg, border, label, seed = 1) {
   return t;
 }
 
-/** Procedural blue-and-gold astronomical clock dial (512px) for Tour de l'Horloge (Conciergerie). */
+/** Procedural blue-and-gold astronomical clock dial (512px) with gilded Roman numerals for Tour de l'Horloge (Conciergerie). */
 function makeClockTexture() {
   if (!HAS_DOM) return null;
   const c = document.createElement('canvas');
@@ -271,26 +271,53 @@ function makeClockTexture() {
   const g = c.getContext('2d');
   g.fillStyle = '#15274a';
   g.fillRect(0, 0, 512, 512);
-  g.strokeStyle = '#d4af46';
-  g.lineWidth = 20;
-  g.beginPath(); g.arc(256, 256, 216, 0, Math.PI * 2); g.stroke();
-  g.lineWidth = 8;
-  g.beginPath(); g.arc(256, 256, 164, 0, Math.PI * 2); g.stroke();
+  // Subtle royal blue enamel guilloché center sheen & fleur-de-lis gilded stars
+  const cg = g.createRadialGradient(256, 256, 18, 256, 256, 218);
+  cg.addColorStop(0, '#1f3b6e'); cg.addColorStop(0.68, '#14264a'); cg.addColorStop(1, '#0e1b36');
+  g.fillStyle = cg; g.beginPath(); g.arc(256, 256, 224, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#d8b44c';
+  g.lineWidth = 18;
+  g.beginPath(); g.arc(256, 256, 224, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 7;
+  g.beginPath(); g.arc(256, 256, 152, 0, Math.PI * 2); g.stroke();
+  // Crisp gilded Roman numerals (XII at 12 o'clock top, VI at 6 o'clock bottom, clockwise I..XI!)
+  // Counter-rotate 180° to match B.uv_disc UV orientation on Conciergerie Tour de l'Horloge!
+  const romans = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+  g.save();
+  g.translate(256, 256);
+  g.scale(-1, -1);
+  g.translate(-256, -256);
+  g.fillStyle = '#f4d674';
+  g.font = 'bold 34px Georgia, serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
   for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    g.strokeStyle = '#e6c35a';
-    g.lineWidth = 10;
-    g.beginPath();
-    g.moveTo(256 + Math.cos(a) * 168, 256 + Math.sin(a) * 168);
-    g.lineTo(256 + Math.cos(a) * 208, 256 + Math.sin(a) * 208);
-    g.stroke();
+    const a = (i / 12) * Math.PI * 2 - Math.PI * 0.5;
+    const rx = 256 + Math.cos(a) * 186;
+    const ry = 256 + Math.sin(a) * 186;
+    g.save();
+    g.translate(rx, ry);
+    g.rotate(a + Math.PI * 0.5);
+    g.fillText(romans[i], 0, 0);
+    g.restore();
+    // Subtle gold minute/hour separator pip on inner chapter ring
+    g.fillStyle = '#e4c258';
+    g.beginPath(); g.arc(256 + Math.cos(a) * 144, 256 + Math.sin(a) * 144, 4.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f4d674';
   }
-  g.strokeStyle = '#f2d36b'; g.lineWidth = 14;
-  g.beginPath(); g.moveTo(256, 256); g.lineTo(350, 304); g.stroke();
+  g.restore();
+  // Ornate gilded sunburst center medallion & tapered Parisian clock hands
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    g.strokeStyle = 'rgba(228,194,88,0.42)'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(256 + Math.cos(a) * 26, 256 + Math.sin(a) * 26); g.lineTo(256 + Math.cos(a) * 86, 256 + Math.sin(a) * 86); g.stroke();
+  }
+  g.strokeStyle = '#f6da78'; g.lineWidth = 14; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(256, 256); g.lineTo(346, 300); g.stroke();
   g.lineWidth = 10;
-  g.beginPath(); g.moveTo(256, 256); g.lineTo(328, 144); g.stroke();
-  g.fillStyle = '#f2d36b';
-  g.beginPath(); g.arc(256, 256, 20, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(256, 256); g.lineTo(324, 140); g.stroke();
+  g.fillStyle = '#f6da78';
+  g.beginPath(); g.arc(256, 256, 22, 0, Math.PI * 2); g.fill();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
@@ -364,42 +391,54 @@ function makeZincRoofPBR(baseHex, seamDarkHex, seamLightHex, seed = 1, patinaBoo
   gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
   gR.fillStyle = 'rgb(184,184,184)'; gR.fillRect(0, 0, S, S);
 
-  // Authentic Parisian standing-seam zinc bays ("zinc à tasseaux") with crisp vertical batten ribs & staggered cross-laps
-  const nBays = 10;
+  // Authentic Parisian standing-seam zinc bays ("zinc à tasseaux") with BOLD mipmap-proof vertical batten rolls & staggered horizontal lap courses!
+  // Reads unmistakably at proof distance in Shots 09, 10 & wide vista (kills flat grey-blue roof sheets!)
+  const nBays = 6;
   const bayW = S / nBays;
+  const nCourses = 7;
+  const ch = S / nCourses;
   for (let b = 0; b < nBays; b++) {
     const bx = Math.round(b * bayW);
     const bw = Math.round((b + 1) * bayW) - bx;
-    const delta = (R() - 0.5) * 0.16;
-    gD.fillStyle = delta >= 0
-      ? `rgba(214,224,234,${delta.toFixed(3)})`
-      : `rgba(14,20,28,${(-delta).toFixed(3)})`;
-    gD.fillRect(bx, 0, bw, S);
-
-    // Crisp staggered horizontal solder cross-laps ("agrafures") clearly visible at street/roof distance (fixes flat zinc sheet in Shot 09!)
-    const lapOff = (b * 137 + seed * 41) % 170;
-    for (let ly = lapOff; ly < S; ly += 170) {
-      gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.52; gD.fillRect(bx + 3, ly, bw - 6, 3.5);
-      gD.fillStyle = seamLightHex; gD.globalAlpha = 0.34; gD.fillRect(bx + 3, ly + 3.5, bw - 6, 2.0);
+    const lapOff = (b % 2) * Math.round(ch * 0.5);
+    for (let ci = -1; ci <= nCourses; ci++) {
+      const cy = Math.round(ci * ch - lapOff);
+      const h = Math.round(ch);
+      const delta = (R() - 0.5) * 0.28;
+      gD.fillStyle = delta >= 0
+        ? `rgba(218,228,238,${delta.toFixed(3)})`
+        : `rgba(12,18,26,${(-delta).toFixed(3)})`;
+      gD.fillRect(bx + 12, cy, bw - 14, h);
+      // Subtle top-to-bottom panel shading so every staggered zinc sheet reads individually
+      const pg = gD.createLinearGradient(bx, cy, bx, cy + h);
+      pg.addColorStop(0.0, 'rgba(12,18,26,0.22)');
+      pg.addColorStop(0.28, 'rgba(12,18,26,0.0)');
+      pg.addColorStop(0.88, 'rgba(220,232,244,0.16)');
+      pg.addColorStop(1.0, 'rgba(10,14,20,0.42)');
+      gD.fillStyle = pg;
+      gD.fillRect(bx + 12, cy, bw - 14, h);
+      // Bold staggered horizontal solder cross-lap seam ("agrafure") — 7px dark shadow + 4px bright lip!
+      gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.82; gD.fillRect(bx + 8, cy + h - 7, bw - 10, 7);
+      gD.fillStyle = seamLightHex; gD.globalAlpha = 0.56; gD.fillRect(bx + 8, cy + h - 11, bw - 10, 4);
       gD.globalAlpha = 1.0;
-      gN.fillStyle = 'rgb(128,74,238)'; gN.fillRect(bx + 3, ly, bw - 6, 4);
-      gN.fillStyle = 'rgb(128,176,238)'; gN.fillRect(bx + 3, ly + 4, bw - 6, 3);
+      gN.fillStyle = 'rgb(128,44,218)'; gN.fillRect(bx + 8, cy + h - 8, bw - 10, 8);
+      gN.fillStyle = 'rgb(128,208,224)'; gN.fillRect(bx + 8, cy, bw - 10, 5);
     }
 
-    // Crisp raised vertical standing-seam zinc batten roll (tasseau) at left edge of every bay
-    gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.68; gD.fillRect(bx, 0, 5, S);
-    gD.fillStyle = seamLightHex; gD.globalAlpha = 0.56; gD.fillRect(bx + 5, 0, 5, S);
-    gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.42; gD.fillRect(bx + 10, 0, 3, S);
+    // Bold raised vertical standing-seam zinc batten roll ("tasseau"): 10px deep shadow + 10px sunlit crest + 6px flank!
+    gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.88; gD.fillRect(bx, 0, 10, S);
+    gD.fillStyle = seamLightHex; gD.globalAlpha = 0.78; gD.fillRect(bx + 10, 0, 9, S);
+    gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.64; gD.fillRect(bx + 19, 0, 5, S);
     gD.globalAlpha = 1.0;
-    gN.fillStyle = 'rgb(58,128,228)'; gN.fillRect(bx, 0, 5, S);
-    gN.fillStyle = 'rgb(198,128,228)'; gN.fillRect(bx + 5, 0, 5, S);
-    gN.fillStyle = 'rgb(88,128,240)'; gN.fillRect(bx + 10, 0, 3, S);
+    gN.fillStyle = 'rgb(36,128,208)'; gN.fillRect(bx, 0, 10, S);
+    gN.fillStyle = 'rgb(220,128,208)'; gN.fillRect(bx + 10, 0, 9, S);
+    gN.fillStyle = 'rgb(72,128,232)'; gN.fillRect(bx + 19, 0, 5, S);
 
-    const rv = Math.round(162 + R() * 44);
+    const rv = Math.round(158 + R() * 50);
     gR.fillStyle = `rgb(${rv},${rv},${rv})`;
-    gR.fillRect(bx + 10, 0, bw - 10, S);
-    gR.fillStyle = 'rgb(138,138,138)';
-    gR.fillRect(bx + 3, 0, 5, S);
+    gR.fillRect(bx + 20, 0, bw - 20, S);
+    gR.fillStyle = 'rgb(120,120,120)';
+    gR.fillRect(bx + 8, 0, 10, S);
   }
 
   // Soft rainwater & oxidized pewter patina washes (restrained so standing-seam ribs stay crisp!)
@@ -1333,69 +1372,70 @@ function makeObeliskPlaquePBR() {
   const g = cD.getContext('2d'), gn = cN.getContext('2d');
   const R = makeRng(18361025);
 
-  // Recessed weathered Breton pink-grey granite / patinated dark bronze tablet field
-  g.fillStyle = '#6f5c3a'; g.fillRect(0, 0, S, S);
+  // Recessed dark weathered bronze-granite tablet field so gleaming gold-leaf relief & Latin inscription pop crisply even in shadow!
+  g.fillStyle = '#33291d'; g.fillRect(0, 0, S, S);
   gn.fillStyle = 'rgb(128,128,255)'; gn.fillRect(0, 0, S, S);
   for (let i = 0; i < 60; i++) {
     const x = R() * S, y = R() * S, r = 18 + R() * 54;
     const gr = g.createRadialGradient(x, y, 2, x, y, r);
-    gr.addColorStop(0, R() < 0.5 ? 'rgba(42,32,18,0.20)' : 'rgba(212,178,96,0.14)');
-    gr.addColorStop(1, 'rgba(60,48,28,0)');
+    gr.addColorStop(0, R() < 0.5 ? 'rgba(22,16,10,0.24)' : 'rgba(180,148,80,0.12)');
+    gr.addColorStop(1, 'rgba(42,32,20,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
   }
 
   // Ornate gilded bronze double border frame + 4 corner rosettes
-  g.strokeStyle = '#d4af4c'; g.lineWidth = 14; g.strokeRect(14, 14, S - 28, S - 28);
-  g.strokeStyle = '#4c3b1d'; g.lineWidth = 5;  g.strokeRect(24, 24, S - 48, S - 48);
-  g.strokeStyle = '#e4c362'; g.lineWidth = 4;  g.strokeRect(32, 32, S - 64, S - 64);
+  g.strokeStyle = '#f0cc66'; g.lineWidth = 16; g.strokeRect(14, 14, S - 28, S - 28);
+  g.strokeStyle = '#281e10'; g.lineWidth = 6;  g.strokeRect(25, 25, S - 50, S - 50);
+  g.strokeStyle = '#fae086'; g.lineWidth = 5;  g.strokeRect(34, 34, S - 68, S - 68);
   gn.strokeStyle = 'rgb(196,178,225)'; gn.lineWidth = 12; gn.strokeRect(14, 14, S - 28, S - 28);
-  for (const [cx, cy] of [[46, 46], [S - 46, 46], [46, S - 46], [S - 46, S - 46]]) {
-    g.fillStyle = '#e0bc58'; g.beginPath(); g.arc(cx, cy, 10, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#524020'; g.lineWidth = 2; g.stroke();
+  for (const [cx, cy] of [[48, 48], [S - 48, 48], [48, S - 48], [S - 48, S - 48]]) {
+    g.fillStyle = '#fae086'; g.beginPath(); g.arc(cx, cy, 12, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#322410'; g.lineWidth = 2.5; g.stroke();
   }
 
-  // Gilded 1836 Lebas engineering hoisting diagram (obelisk on inclined timber scaffold, twin derrick masts, pulley ropes & capstans!)
-  const drawEngraving = (ctx, strokeCol, lw) => {
+  // High-contrast gleaming gold-leaf 1836 Lebas engineering hoisting diagram (unmistakably legible at Shot 04 proof distance!)
+  const drawEngraving = (ctx, strokeCol, lw, fillGold = false) => {
     ctx.strokeStyle = strokeCol; ctx.lineWidth = lw; ctx.lineCap = 'round';
-    // Base ground line & masonry pedestal diagram
-    ctx.beginPath(); ctx.moveTo(56, 336); ctx.lineTo(456, 336); ctx.stroke();
-    ctx.strokeRect(216, 266, 80, 70);
-    // Erected central obelisk outline + tilted hoisting obelisk ghost
-    ctx.beginPath();
-    ctx.moveTo(238, 266); ctx.lineTo(246, 84); ctx.lineTo(256, 62); ctx.lineTo(266, 84); ctx.lineTo(274, 266);
-    ctx.stroke();
-    // Twin timber hoisting A-frame derrick shears flanking pedestal
-    ctx.beginPath();
-    ctx.moveTo(132, 336); ctx.lineTo(246, 114); ctx.moveTo(156, 336); ctx.lineTo(246, 114);
-    ctx.moveTo(380, 336); ctx.lineTo(266, 114); ctx.moveTo(356, 336); ctx.lineTo(266, 114);
-    ctx.stroke();
-    // Multi-block pulley cables running to left & right capstans
-    for (const py of [118, 152, 186]) {
-      ctx.beginPath(); ctx.moveTo(246, py); ctx.lineTo(90, 312); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(266, py); ctx.lineTo(422, 312); ctx.stroke();
+    if (fillGold) {
+      ctx.fillStyle = 'rgba(246,214,116,0.34)';
+      ctx.fillRect(214, 258, 84, 72);
+      ctx.beginPath();
+      ctx.moveTo(234, 258); ctx.lineTo(244, 74); ctx.lineTo(256, 52); ctx.lineTo(268, 74); ctx.lineTo(278, 258);
+      ctx.closePath(); ctx.fill();
     }
-    // Capstan drums & wheel spokes
-    for (const cx of [86, 426]) {
-      ctx.strokeRect(cx - 16, 304, 32, 32);
-      ctx.beginPath(); ctx.arc(cx, 296, 12, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(52, 330); ctx.lineTo(460, 330); ctx.stroke();
+    ctx.strokeRect(214, 258, 84, 72);
+    ctx.beginPath();
+    ctx.moveTo(234, 258); ctx.lineTo(244, 74); ctx.lineTo(256, 52); ctx.lineTo(268, 74); ctx.lineTo(278, 258);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(120, 330); ctx.lineTo(244, 106); ctx.moveTo(152, 330); ctx.lineTo(244, 106);
+    ctx.moveTo(392, 330); ctx.lineTo(268, 106); ctx.moveTo(360, 330); ctx.lineTo(268, 106);
+    ctx.stroke();
+    for (const py of [112, 152, 192]) {
+      ctx.beginPath(); ctx.moveTo(244, py); ctx.lineTo(84, 306); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(268, py); ctx.lineTo(428, 306); ctx.stroke();
     }
-    // Horizontal cross-bracing scaffolding
-    for (const sy of [190, 232, 280]) {
-      ctx.beginPath(); ctx.moveTo(164, sy); ctx.lineTo(348, sy); ctx.stroke();
+    for (const cx of [82, 430]) {
+      ctx.strokeRect(cx - 18, 294, 36, 36);
+      ctx.beginPath(); ctx.arc(cx, 286, 14, 0, Math.PI * 2); ctx.stroke();
+    }
+    for (const sy of [188, 230, 276]) {
+      ctx.beginPath(); ctx.moveTo(158, sy); ctx.lineTo(354, sy); ctx.stroke();
     }
   };
-  drawEngraving(g, 'rgba(38,28,14,0.65)', 5.5);
-  drawEngraving(g, '#ebd074', 3.2);
-  drawEngraving(gn, 'rgb(192,164,220)', 4.5);
+  drawEngraving(g, 'rgba(18,12,6,0.85)', 9.5, false);
+  drawEngraving(g, '#ffe896', 6.0, true);
+  drawEngraving(gn, 'rgb(200,170,218)', 6.0, false);
 
-  // Engraved Latin / French dedicatory inscription lines below the hoisting diagram ("LUDOVICUS PHILIPPUS I ... MDCCCXXXVI")
-  g.fillStyle = '#efd47c';
-  g.font = 'bold 20px Georgia, serif';
+  // Crisp bold engraved Latin dedicatory inscription below the hoisting diagram ("LUDOVICUS PHILIPPUS I · MDCCCXXXVI")
+  g.fillStyle = '#ffec9e';
+  g.font = 'bold 24px Georgia, serif';
   g.textAlign = 'center';
-  g.fillText('LUDOVICUS PHILIPPUS I · FRANCORUM REX', 256, 378);
-  g.font = '15px Georgia, serif';
-  g.fillText('OBELISCUM THEBANUM · A. LEBAS INGENIARIUS', 256, 408);
-  g.fillText('ERECTUM IN FORO CONCORDIAE · MDCCCXXXVI', 256, 434);
+  g.fillText('LUDOVICUS PHILIPPUS I · REX', 256, 376);
+  g.font = 'bold 19px Georgia, serif';
+  g.fillText('OBELISCUM THEBANUM · A. LEBAS', 256, 409);
+  g.fillText('IN FORO CONCORDIAE · MDCCCXXXVI', 256, 440);
   gn.fillStyle = 'rgb(176,154,230)';
   gn.fillRect(72, 366, 368, 76);
 
@@ -1557,7 +1597,7 @@ function makeBridgeSoffitPBR() {
   const cN = document.createElement('canvas'); cN.width = cN.height = S;
   const gD = cD.getContext('2d'), gN = cN.getContext('2d');
   const R = makeRng(16850825);
-  gD.fillStyle = '#6a6357'; gD.fillRect(0, 0, S, S);
+  gD.fillStyle = '#524b40'; gD.fillRect(0, 0, S, S);
   gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
   const nRows = 8, nCols = 4;
   const rh = S / nRows, cw = S / nCols;
@@ -1566,27 +1606,27 @@ function makeBridgeSoffitPBR() {
     const off = (r % 2) * Math.round(cw * 0.5);
     for (let c = -1; c <= nCols; c++) {
       const x = Math.round(c * cw - off), w = Math.round(cw);
-      const dv = Math.round((R() - 0.5) * 28);
-      const sr = 196 + dv, sg = 186 + Math.round(dv * 0.92), sb = 166 + Math.round(dv * 0.82);
+      // Warm weathered Lutetian ashlar voussoir blocks with strong block-to-block variation (never pale concrete!)
+      const dv = Math.round((R() - 0.5) * 44);
+      const sr = 166 + dv, sg = 155 + Math.round(dv * 0.92), sb = 136 + Math.round(dv * 0.82);
       gD.fillStyle = `rgb(${sr},${sg},${sb})`;
-      gD.fillRect(x + 3, y + 3, w - 6, h - 6);
-      // Subtle chiselled stone mottling inside each voussoir block
-      for (let i = 0; i < 16; i++) {
-        gD.fillStyle = R() < 0.5 ? 'rgba(65,58,46,0.10)' : 'rgba(244,238,224,0.10)';
+      gD.fillRect(x + 4, y + 4, w - 8, h - 8);
+      for (let i = 0; i < 20; i++) {
+        gD.fillStyle = R() < 0.5 ? 'rgba(54,48,38,0.16)' : 'rgba(232,222,202,0.14)';
         gD.fillRect(x + 6 + R() * (w - 18), y + 6 + R() * (h - 14), 8 + R() * 18, 4 + R() * 8);
       }
-      // Crisp recessed stone mortar joint bevels (following the arch curve!)
-      gD.fillStyle = 'rgba(42,38,32,0.72)'; gD.fillRect(x, y, w, 4); gD.fillRect(x, y, 4, h);
-      gD.fillStyle = 'rgba(242,234,218,0.22)'; gD.fillRect(x + 4, y + 4, w - 6, 2);
-      gN.fillStyle = 'rgb(128,62,232)'; gN.fillRect(x, y, w, 5);
-      gN.fillStyle = 'rgb(128,194,232)'; gN.fillRect(x, y + h - 4, w, 4);
-      gN.fillStyle = 'rgb(64,128,232)'; gN.fillRect(x, y, 5, h);
-      gN.fillStyle = 'rgb(192,128,232)'; gN.fillRect(x + w - 4, y, 4, h);
+      // Deep, bold recessed stone mortar courses clearly visible on BOTH main & side arch soffits!
+      gD.fillStyle = 'rgba(28,24,19,0.88)'; gD.fillRect(x, y, w, 6); gD.fillRect(x, y, 6, h);
+      gD.fillStyle = 'rgba(234,224,204,0.28)'; gD.fillRect(x + 6, y + 6, w - 8, 2.5);
+      gN.fillStyle = 'rgb(128,48,220)'; gN.fillRect(x, y, w, 6);
+      gN.fillStyle = 'rgb(128,208,220)'; gN.fillRect(x, y + h - 5, w, 5);
+      gN.fillStyle = 'rgb(48,128,220)'; gN.fillRect(x, y, 6, h);
+      gN.fillStyle = 'rgb(208,128,220)'; gN.fillRect(x + w - 5, y, 5, h);
     }
   }
   const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
   const normalMap = new THREE.CanvasTexture(cN);
-  for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+  for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.5, 1.5); t.anisotropy = 8; }
   return { map, normalMap };
 }
 
@@ -1766,91 +1806,91 @@ function makeParisSkyTexture() {
   const g = c.getContext('2d');
   const R = makeRng(19440825);
 
-  // Tight horizon atmospheric gradient: rich French summer cerulean reaches cleanly down to the skyline (ZERO wide pale beige wash!)
+  // Crisp clear Parisian summer sky reaching cleanly down to the exact skyline (ZERO pale beige horizon haze strip!)
   const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0.00, '#204a7e');
-  sky.addColorStop(0.28, '#36689e');
-  sky.addColorStop(0.41, '#588cc0');
-  sky.addColorStop(0.478, '#88b4d8');
-  sky.addColorStop(0.494, '#c4d4de');
-  sky.addColorStop(0.503, '#e2d9c6'); // tight warm Parisian horizon band strictly where city meets sky!
-  sky.addColorStop(0.54, '#c4bca8');
-  sky.addColorStop(0.72, '#9a988e');
-  sky.addColorStop(1.00, '#6e6d68');
+  sky.addColorStop(0.00, '#1c4478');
+  sky.addColorStop(0.28, '#32669c');
+  sky.addColorStop(0.43, '#548ac0');
+  sky.addColorStop(0.492, '#7faed6');
+  sky.addColorStop(0.501, '#9fc2dc'); // crisp cool pale-azure directly at roofline (eliminates beige strip!)
+  sky.addColorStop(0.535, '#9ea8ac');
+  sky.addColorStop(0.72, '#8a8e8a');
+  sky.addColorStop(1.00, '#686b68');
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
 
-  // Subtle compact solar glow
-  const sunGlow = g.createRadialGradient(W * 0.62, H * 0.44, 8, W * 0.62, H * 0.44, 96);
-  sunGlow.addColorStop(0.0, 'rgba(255,248,228,0.28)');
-  sunGlow.addColorStop(0.55, 'rgba(248,236,208,0.08)');
-  sunGlow.addColorStop(1.0, 'rgba(248,236,208,0)');
+  // Subtle compact solar halo
+  const sunGlow = g.createRadialGradient(W * 0.62, H * 0.43, 8, W * 0.62, H * 0.43, 84);
+  sunGlow.addColorStop(0.0, 'rgba(255,250,234,0.22)');
+  sunGlow.addColorStop(0.55, 'rgba(248,240,220,0.06)');
+  sunGlow.addColorStop(1.0, 'rgba(248,240,220,0)');
   g.fillStyle = sunGlow; g.fillRect(0, 0, W, H);
 
-  // Volumetric cauliflower summer cumulus formations (rounder billowing turrets + crisp flat blue-grey shaded bases — ZERO flat horizontal smears!)
-  const nClouds = 16;
+  // Crisp-edged sculpted 3D summer cumulus formations (sharp sunlit cauliflower silhouettes + cool blue-slate shaded undersides — ZERO soft cotton-wool airbrush blobs!)
+  const nClouds = 15;
   for (let i = 0; i < nClouds; i++) {
     const cx = ((i + 0.25 + R() * 0.5) / nClouds) * W;
-    const baseY = H * (0.415 + (i % 3) * 0.024 + R() * 0.016);
-    const span = 22 + R() * 24;
-    // Build each cumulus from 7-11 overlapping round cauliflower lobes (tallest turret near center, flatter shaded base!)
-    const nLobes = 8 + Math.floor(R() * 4);
+    const baseY = H * (0.405 + (i % 3) * 0.025 + R() * 0.015);
+    const span = 24 + R() * 26;
+    const nLobes = 9 + Math.floor(R() * 5);
     const lobes = [];
     for (let p = 0; p < nLobes; p++) {
-      const u = (p / (nLobes - 1)) * 2.0 - 1.0; // -1..+1 across cloud width
-      const dome = Math.max(0.15, 1.0 - u * u * 0.82);
-      const r = (9.5 + R() * 11.5) * (0.58 + dome * 0.65);
-      const px = cx + u * span + (R() - 0.5) * 8;
+      const u = (p / (nLobes - 1)) * 2.0 - 1.0;
+      const dome = Math.max(0.18, 1.0 - u * u * 0.78);
+      const r = (8.0 + R() * 9.5) * (0.55 + dome * 0.68);
+      const px = cx + u * span + (R() - 0.5) * 7;
       const py = baseY - dome * (12 + R() * 14);
       lobes.push({ px, py, r });
     }
+    // Paint each cumulus onto a tiny clipped shape with sharp crisp cumulus edges & distinct cool slate-blue shaded base + sunlit cream top!
     for (const wxOff of [-W, 0, W]) {
-      // Pass 1: Cool flat blue-slate cloud underside shadow bank
+      g.save();
+      g.beginPath();
       for (const lb of lobes) {
-        const x = lb.px + wxOff, y = baseY + 2;
-        g.save();
-        g.translate(x, y); g.scale(1.38, 0.55);
-        const gb = g.createRadialGradient(0, 0, lb.r * 0.15, 0, 0, lb.r * 1.08);
-        gb.addColorStop(0.0, 'rgba(104,126,152,0.72)');
-        gb.addColorStop(0.68, 'rgba(120,142,166,0.42)');
-        gb.addColorStop(1.0, 'rgba(120,142,166,0)');
-        g.fillStyle = gb; g.beginPath(); g.arc(0, 0, lb.r * 1.08, 0, Math.PI * 2); g.fill();
-        g.restore();
+        g.moveTo(lb.px + wxOff + lb.r * 1.15, lb.py);
+        g.ellipse(lb.px + wxOff, lb.py, lb.r * 1.15, lb.r * 0.88, 0, 0, Math.PI * 2);
+        // Flat base shelf lobe
+        g.moveTo(lb.px + wxOff + lb.r * 1.25, baseY);
+        g.ellipse(lb.px + wxOff, baseY, lb.r * 1.25, lb.r * 0.34, 0, 0, Math.PI * 2);
       }
-      // Pass 2: Cool mid-body volumetric cloud self-shadow lobes (gives 3D bulbous cauliflower shading!)
+      g.clip();
+      // Vertical 3D cumulus lighting inside the crisp cloud silhouette: sunlit warm-cream top -> cool silver mid -> deep slate-blue flat underside!
+      const cTop = baseY - 34;
+      const cBot = baseY + 8;
+      const cg = g.createLinearGradient(0, cTop, 0, cBot);
+      cg.addColorStop(0.00, '#fffcf5');
+      cg.addColorStop(0.38, '#f6f4ee');
+      cg.addColorStop(0.68, '#c6d2df');
+      cg.addColorStop(0.88, '#8ea4bc');
+      cg.addColorStop(1.00, '#6e86a2');
+      g.fillStyle = cg;
+      g.fillRect(cx + wxOff - span * 2.2, cTop - 16, span * 4.4, (cBot - cTop) + 28);
+      // Internal sculptural cauliflower shadows & sunlit crest highlights (sharp volumetric structure!)
       for (const lb of lobes) {
-        const x = lb.px + wxOff, y = lb.py + lb.r * 0.18;
-        g.save();
-        g.translate(x, y); g.scale(1.18, 0.88);
-        const gm = g.createRadialGradient(-lb.r * 0.18, -lb.r * 0.25, lb.r * 0.1, 0, 0, lb.r * 1.02);
-        gm.addColorStop(0.0, 'rgba(232,238,244,0.88)');
-        gm.addColorStop(0.58, 'rgba(182,198,214,0.68)');
-        gm.addColorStop(0.86, 'rgba(136,156,178,0.34)');
-        gm.addColorStop(1.0, 'rgba(136,156,178,0)');
-        g.fillStyle = gm; g.beginPath(); g.arc(0, 0, lb.r * 1.02, 0, Math.PI * 2); g.fill();
-        g.restore();
+        const x = lb.px + wxOff, y = lb.py;
+        // Shaded lower-right fold of each lobe
+        const sg = g.createRadialGradient(x + lb.r * 0.28, y + lb.r * 0.34, lb.r * 0.12, x + lb.r * 0.15, y + lb.r * 0.25, lb.r * 0.95);
+        sg.addColorStop(0.0, 'rgba(92,114,142,0.52)');
+        sg.addColorStop(0.65, 'rgba(128,148,172,0.22)');
+        sg.addColorStop(1.0, 'rgba(128,148,172,0)');
+        g.fillStyle = sg; g.beginPath(); g.arc(x + lb.r * 0.15, y + lb.r * 0.25, lb.r * 0.95, 0, Math.PI * 2); g.fill();
+        // Crisp sunlit upper-left cauliflower crown rim
+        const hg = g.createRadialGradient(x - lb.r * 0.26, y - lb.r * 0.30, lb.r * 0.08, x - lb.r * 0.18, y - lb.r * 0.22, lb.r * 0.78);
+        hg.addColorStop(0.0, 'rgba(255,254,249,0.92)');
+        hg.addColorStop(0.62, 'rgba(255,252,244,0.48)');
+        hg.addColorStop(1.0, 'rgba(255,252,244,0)');
+        g.fillStyle = hg; g.beginPath(); g.arc(x - lb.r * 0.18, y - lb.r * 0.22, lb.r * 0.78, 0, Math.PI * 2); g.fill();
       }
-      // Pass 3: Crisp bright sunlit warm-ivory cauliflower cloud crowns!
-      for (const lb of lobes) {
-        const x = lb.px + wxOff - lb.r * 0.12, y = lb.py - lb.r * 0.16;
-        g.save();
-        g.translate(x, y); g.scale(1.12, 0.86);
-        const gt = g.createRadialGradient(0, -lb.r * 0.18, lb.r * 0.08, 0, 0, lb.r * 0.86);
-        gt.addColorStop(0.0, 'rgba(255,253,248,0.96)');
-        gt.addColorStop(0.58, 'rgba(250,247,240,0.72)');
-        gt.addColorStop(0.86, 'rgba(240,238,232,0.22)');
-        gt.addColorStop(1.0, 'rgba(240,238,232,0)');
-        g.fillStyle = gt; g.beginPath(); g.arc(0, 0, lb.r * 0.86, 0, Math.PI * 2); g.fill();
-        g.restore();
-      }
+      g.restore();
     }
   }
 
-  // Tight subtle horizon veil strictly at y = 0.492..0.514 (keeps city-to-sky transition crisp!)
-  const mist = g.createLinearGradient(0, H * 0.490, 0, H * 0.514);
-  mist.addColorStop(0.0, 'rgba(226,218,202,0)');
-  mist.addColorStop(0.50, 'rgba(226,218,202,0.26)');
-  mist.addColorStop(1.0, 'rgba(214,206,190,0)');
-  g.fillStyle = mist; g.fillRect(0, H * 0.490, W, H * 0.024);
+  // Delicate crisp high-altitude sunlit cirrus wisps above the cumulus deck
+  for (let i = 0; i < 18; i++) {
+    const cx = R() * W, cy = H * (0.20 + R() * 0.16), len = 40 + R() * 75;
+    g.strokeStyle = `rgba(248,250,254,${(0.14 + R() * 0.16).toFixed(2)})`;
+    g.lineWidth = 1.5 + R() * 2.5;
+    g.beginPath(); g.moveTo(cx, cy); g.quadraticCurveTo(cx + len * 0.5, cy - 3, cx + len, cy + 2); g.stroke();
+  }
 
   const t = new THREE.CanvasTexture(c);
   t.mapping = THREE.EquirectangularReflectionMapping;
@@ -1956,13 +1996,13 @@ function makeParisGlassTexture(tintHex = '#1a2a38', mode = 'dark') {
       skyRef.addColorStop(1.0, 'rgba(24,34,44,0.16)');
       g.fillStyle = skyRef; g.fillRect(tx, ty, 256, 256);
 
-      // Crisp diagonal daylight glass reflection glint across panes
+      // Softened diagonal daylight glass reflection (authentic slightly dusty 1940 blown glass, NOT shiny mirror!)
       g.save();
       g.translate(tx + 128, ty + 128); g.rotate(-0.55); g.translate(-(tx + 128), -(ty + 128));
       const sg = g.createLinearGradient(0, ty + 54, 0, ty + 114);
-      sg.addColorStop(0, 'rgba(220,236,248,0)');
-      sg.addColorStop(0.5, `rgba(220,236,248,${(spec.skyAlpha * 0.42).toFixed(2)})`);
-      sg.addColorStop(1, 'rgba(220,236,248,0)');
+      sg.addColorStop(0, 'rgba(205,224,238,0)');
+      sg.addColorStop(0.5, `rgba(205,224,238,${(spec.skyAlpha * 0.22).toFixed(2)})`);
+      sg.addColorStop(1, 'rgba(205,224,238,0)');
       g.fillStyle = sg; g.fillRect(tx - 80, ty + 54, 420, 60);
       g.restore();
 
@@ -2142,11 +2182,11 @@ export function parisMaterial(rawName) {
       m = tintedDressing('rubble', 0xa69f92, { roughness: 0.90, metalness: 0.0, normalScale: 1.55, aoIntensity: 0.68, emissive: 0x28251f, emissiveIntensity: 0.24, macro: 1.60, name: key });
       break;
     case 'bridge_soffit': {
-      // Dedicated arch-following coursed Lutetian limestone voussoir barrel vault (ZERO diagonal antiTile seam!)
+      // Dedicated arch-following coursed Lutetian limestone voussoir barrel vault (bold stonework, NEVER pale concrete!)
       const pbr = makeBridgeSoffitPBR();
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.75, 1.75),
-        roughness: 0.88, metalness: 0.0, emissive: 0x484136, emissiveIntensity: 0.40, name: 'paris:bridge_soffit',
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.95, 1.95),
+        roughness: 0.90, metalness: 0.0, emissive: 0x383229, emissiveIntensity: 0.14, name: 'paris:bridge_soffit',
       });
       break;
     }
@@ -2367,40 +2407,44 @@ export function parisMaterial(rawName) {
       break;
     }
     case 'roof_zinc': {
-      const pbr = makeZincRoofPBR('#556b7d', '#1c242c', '#9eb0be', 11);
+      const pbr = makeZincRoofPBR('#4c5f70', '#141c24', '#9eb2c2', 11);
+      for (const t of [pbr.map, pbr.normalMap, pbr.roughnessMap]) if (t) t.repeat.set(1.65, 1.65);
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.15, 1.15),
-        roughness: 1.0, metalness: 0.28, name: `paris:${key}`,
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.75, 1.75),
+        roughness: 1.0, metalness: 0.24, name: `paris:${key}`,
       });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.40, grime: 0.06 });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.35, grime: 0.06 });
       break;
     }
     case 'roof_zinc_mid': {
-      const pbr = makeZincRoofPBR('#3d4c5c', '#182028', '#8092a0', 17);
+      const pbr = makeZincRoofPBR('#384756', '#10161e', '#8498a8', 17);
+      for (const t of [pbr.map, pbr.normalMap, pbr.roughnessMap]) if (t) t.repeat.set(1.65, 1.65);
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.15, 1.15),
-        roughness: 1.0, metalness: 0.28, name: `paris:${key}`,
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.75, 1.75),
+        roughness: 1.0, metalness: 0.24, name: `paris:${key}`,
       });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.40, grime: 0.06 });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.35, grime: 0.06 });
       break;
     }
     case 'roof_zinc_pale': {
-      // Weathered pale Parisian silver-zinc with oxidized pewter standing-seam bays
-      const pbr = makeZincRoofPBR('#85919b', '#343f48', '#c0ccd4', 23, 1.35);
+      // Weathered Parisian silver-pewter zinc with unmistakable raised standing-seam bays & staggered horizontal lap courses!
+      const pbr = makeZincRoofPBR('#6b7986', '#222c36', '#c2d0da', 23, 1.35);
+      for (const t of [pbr.map, pbr.normalMap, pbr.roughnessMap]) if (t) t.repeat.set(1.65, 1.65);
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.15, 1.15),
-        roughness: 1.0, metalness: 0.26, name: `paris:${key}`,
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.80, 1.80),
+        roughness: 1.0, metalness: 0.22, name: `paris:${key}`,
       });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.50, grime: 0.08 });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.40, grime: 0.07 });
       break;
     }
     case 'roof_zinc_warm': {
-      const pbr = makeZincRoofPBR('#7e7361', '#342f28', '#b8ac9a', 29);
+      const pbr = makeZincRoofPBR('#6f6556', '#24201a', '#b8ac9a', 29);
+      for (const t of [pbr.map, pbr.normalMap, pbr.roughnessMap]) if (t) t.repeat.set(1.65, 1.65);
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.10, 1.10),
-        roughness: 1.0, metalness: 0.24, name: `paris:${key}`,
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.70, 1.70),
+        roughness: 1.0, metalness: 0.22, name: `paris:${key}`,
       });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.40, grime: 0.06 });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.35, grime: 0.06 });
       break;
     }
     case 'roof_zinc_patina': {
@@ -2435,43 +2479,43 @@ export function parisMaterial(rawName) {
         gD.fillStyle = '#5e6b78'; gD.fillRect(0, 0, S, S);
         gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
         gR.fillStyle = 'rgb(168,168,168)'; gR.fillRect(0, 0, S, S);
-        const nBays = 12;
+        const nBays = 8;
         const bayW = S / nBays;
         for (let b = 0; b < nBays; b++) {
           const bx = Math.round(b * bayW);
           const bw = Math.round((b + 1) * bayW) - bx;
-          // Distinct coursed cathedral lead-slate plates (staggered horizontal sheet courses + raised vertical battens — NEVER a flat grey sheet!)
+          // Bold mipmap-proof coursed cathedral lead-slate plates (staggered horizontal sheet courses + raised vertical battens clearly visible at Shot 07 distance!)
           const nCourses = 8;
           const ch = S / nCourses;
           const cOff = (b % 2) * Math.round(ch * 0.5);
           for (let ci = -1; ci <= nCourses; ci++) {
             const cy = Math.round(ci * ch - cOff);
             const h = Math.round(ch);
-            const dv = Math.round((Rl() - 0.5) * 26);
-            const cr = 84 + dv, cg = 96 + dv, cb = 110 + dv;
+            const dv = Math.round((Rl() - 0.5) * 40);
+            const cr = 74 + dv, cg = 86 + dv, cb = 100 + dv;
             const plateGrad = gD.createLinearGradient(bx, cy, bx, cy + h);
-            plateGrad.addColorStop(0.0, `rgb(${cr - 14},${cg - 14},${cb - 12})`);
-            plateGrad.addColorStop(0.35, `rgb(${cr},${cg},${cb})`);
-            plateGrad.addColorStop(0.90, `rgb(${cr + 12},${cg + 13},${cb + 15})`);
-            plateGrad.addColorStop(1.0, `rgb(${cr - 20},${cg - 20},${cb - 18})`);
-            gD.fillStyle = plateGrad; gD.fillRect(bx + 3, cy + 1, bw - 5, h - 2);
-            // Crisp horizontal lead-plate soldered overlap shadow & cleaved bevel lip
-            gD.fillStyle = 'rgba(16,22,30,0.62)'; gD.fillRect(bx + 2, cy + h - 4, bw - 4, 4);
-            gD.fillStyle = 'rgba(196,210,224,0.34)'; gD.fillRect(bx + 3, cy + h - 6, bw - 6, 2);
-            gN.fillStyle = 'rgb(128,66,232)'; gN.fillRect(bx + 2, cy + h - 5, bw - 4, 5);
-            gN.fillStyle = 'rgb(128,186,236)'; gN.fillRect(bx + 2, cy, bw - 4, 3);
-            const rv = Math.round(150 + Rl() * 44);
-            gR.fillStyle = `rgb(${rv},${rv},${rv})`; gR.fillRect(bx + 6, cy + 2, bw - 8, h - 4);
+            plateGrad.addColorStop(0.0, `rgb(${Math.max(18, cr - 18)},${Math.max(22, cg - 18)},${Math.max(28, cb - 16)})`);
+            plateGrad.addColorStop(0.32, `rgb(${cr},${cg},${cb})`);
+            plateGrad.addColorStop(0.88, `rgb(${Math.min(180, cr + 16)},${Math.min(192, cg + 16)},${Math.min(208, cb + 18)})`);
+            plateGrad.addColorStop(1.0, `rgb(${Math.max(12, cr - 28)},${Math.max(16, cg - 28)},${Math.max(22, cb - 26)})`);
+            gD.fillStyle = plateGrad; gD.fillRect(bx + 8, cy + 1, bw - 10, h - 2);
+            // Bold horizontal lead-plate soldered overlap shadow & bright bevel lip!
+            gD.fillStyle = 'rgba(10,14,20,0.86)'; gD.fillRect(bx + 6, cy + h - 7, bw - 8, 7);
+            gD.fillStyle = 'rgba(208,220,234,0.52)'; gD.fillRect(bx + 7, cy + h - 10, bw - 10, 3);
+            gN.fillStyle = 'rgb(128,42,216)'; gN.fillRect(bx + 6, cy + h - 8, bw - 8, 8);
+            gN.fillStyle = 'rgb(128,210,224)'; gN.fillRect(bx + 6, cy, bw - 8, 5);
+            const rv = Math.round(145 + Rl() * 52);
+            gR.fillStyle = `rgb(${rv},${rv},${rv})`; gR.fillRect(bx + 12, cy + 2, bw - 14, h - 4);
           }
 
           // Bold raised standing-seam lead batten roll (tasseau) at left edge of every bay
-          gD.fillStyle = 'rgba(18,24,32,0.72)'; gD.fillRect(bx, 0, 4, S);
-          gD.fillStyle = 'rgba(192,206,220,0.56)'; gD.fillRect(bx + 4, 0, 5, S);
-          gD.fillStyle = 'rgba(20,26,34,0.50)'; gD.fillRect(bx + 9, 0, 3, S);
-          gN.fillStyle = 'rgb(54,128,224)'; gN.fillRect(bx, 0, 5, S);
-          gN.fillStyle = 'rgb(206,128,224)'; gN.fillRect(bx + 5, 0, 5, S);
-          gN.fillStyle = 'rgb(88,128,242)'; gN.fillRect(bx + 10, 0, 3, S);
-          gR.fillStyle = 'rgb(120,120,120)'; gR.fillRect(bx + 3, 0, 6, S);
+          gD.fillStyle = 'rgba(10,14,20,0.90)'; gD.fillRect(bx, 0, 8, S);
+          gD.fillStyle = 'rgba(206,218,232,0.74)'; gD.fillRect(bx + 8, 0, 8, S);
+          gD.fillStyle = 'rgba(14,20,28,0.68)'; gD.fillRect(bx + 16, 0, 5, S);
+          gN.fillStyle = 'rgb(34,128,208)'; gN.fillRect(bx, 0, 8, S);
+          gN.fillStyle = 'rgb(222,128,208)'; gN.fillRect(bx + 8, 0, 8, S);
+          gN.fillStyle = 'rgb(74,128,232)'; gN.fillRect(bx + 16, 0, 5, S);
+          gR.fillStyle = 'rgb(112,112,112)'; gR.fillRect(bx + 6, 0, 9, S);
         }
         // Subtle toroidal oxidized lead patina washes (gentle — preserves clean standing-seam architectural lines!)
         for (let i = 0; i < 42; i++) {
@@ -2492,10 +2536,10 @@ export function parisMaterial(rawName) {
         const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
         const normalMap = new THREE.CanvasTexture(cN);
         const roughnessMap = new THREE.CanvasTexture(cR);
-        for (const t of [map, normalMap, roughnessMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+        for (const t of [map, normalMap, roughnessMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.5, 1.5); t.anisotropy = 8; }
         m = new THREE.MeshStandardMaterial({
-          color: 0xffffff, map, normalMap, roughnessMap, normalScale: new THREE.Vector2(1.35, 1.35),
-          roughness: 0.86, metalness: 0.34, name: `paris:${key}`,
+          color: 0xffffff, map, normalMap, roughnessMap, normalScale: new THREE.Vector2(1.85, 1.85),
+          roughness: 0.88, metalness: 0.28, name: `paris:${key}`,
         });
         antiTile(m, { kind: 'shift', rot: 0, macro: 1.25, grime: 0.05 });
       } else {
@@ -2654,7 +2698,7 @@ export function parisMaterial(rawName) {
       const gTex = makeParisGlassTexture('#1c2c3a', 'dark');
       m = new THREE.MeshStandardMaterial({
         color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.14,
-        roughness: 0.22, metalness: 0.16, name: 'paris:glass_dark',
+        roughness: 0.34, metalness: 0.06, envMapIntensity: 0.42, name: 'paris:glass_dark',
       });
       break;
     }
@@ -2668,7 +2712,7 @@ export function parisMaterial(rawName) {
       const gTex = makeParisGlassTexture('#3d3c34', 'warm');
       m = new THREE.MeshStandardMaterial({
         color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.18,
-        roughness: 0.24, metalness: 0.14, name: 'paris:glass_warm',
+        roughness: 0.36, metalness: 0.06, envMapIntensity: 0.40, name: 'paris:glass_warm',
       });
       break;
     }
@@ -2859,8 +2903,8 @@ export function parisMaterial(rawName) {
     case 'obelisk_plaque': {
       const pbr = makeObeliskPlaquePBR();
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.4, 1.4),
-        roughness: 0.34, metalness: 0.72, name: 'paris:obelisk_plaque',
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.6, 1.6),
+        roughness: 0.46, metalness: 0.24, emissiveMap: pbr.map, emissive: 0xffe49c, emissiveIntensity: 0.32, name: 'paris:obelisk_plaque',
       });
       break;
     }
@@ -7948,8 +7992,12 @@ function buildParisFountainFX(world) {
   const plumeTex = makePlumeTex();
 
   const veilMat = new THREE.MeshBasicMaterial({
-    map: waterfallVeilTex, color: 0xf6fdff, transparent: true, opacity: 0.78,
+    map: waterfallVeilTex, color: 0xf0fbff, transparent: true, opacity: 0.62,
     depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_waterfall_veil',
+  });
+  const lowerVeilMat = new THREE.MeshBasicMaterial({
+    map: waterfallVeilTex, color: 0xe6f8ff, transparent: true, opacity: 0.48,
+    depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_lower_waterfall_veil',
   });
   const geyserMat = new THREE.MeshBasicMaterial({
     map: geyserFanTex, color: 0xf8feff, transparent: true, opacity: 0.86,
@@ -7965,7 +8013,7 @@ function buildParisFountainFX(world) {
   });
 
   /** Build a continuous 360° lacy parabolic overflowing water-curtain sheet ("nappe d'eau") spilling off a bronze bowl rim! */
-  const addWaterfallCurtain = (parent, rTop, yTop, rBot, yBot, sz, bowOut = 0.14) => {
+  const addWaterfallCurtain = (parent, rTop, yTop, rBot, yBot, sz, bowOut = 0.14, mat = veilMat) => {
     const pts = [];
     const steps = 12;
     for (let i = 0; i <= steps; i++) {
@@ -7975,7 +8023,7 @@ function buildParisFountainFX(world) {
       pts.push(new THREE.Vector2(r, y));
     }
     const geo = new THREE.LatheGeometry(pts, 28);
-    const m = new THREE.Mesh(geo, veilMat);
+    const m = new THREE.Mesh(geo, mat);
     m.position.set(0, 0, sz);
     m.renderOrder = 6;
     parent.add(m);
@@ -8072,7 +8120,8 @@ function buildParisFountainFX(world) {
     addConcMist(concGrp, 0, 3.16, sz, 1.65);
 
     // 3) Grand lacy shimmering 360° overflowing water curtain from lower gilded bowl (r=1.48, y=3.06) -> brimming stone pool (r=1.88, y=0.76)!
-    addWaterfallCurtain(concGrp, 1.48, 3.06, 1.88, 0.76, sz, 0.16);
+    //    Uses airier translucent lowerVeilMat so the dark bronze deities & gilded bowls gleam behind broken water strands (NEVER white plastic!)
+    addWaterfallCurtain(concGrp, 1.48, 3.06, 1.88, 0.76, sz, 0.16, lowerVeilMat);
     // Frothy churning splash collar mist rings around where the grand water curtain strikes the stone pool!
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2;
