@@ -812,17 +812,41 @@ async function upgradeGuestHdTextures(id, tpl) {
       const skIdx = o.geometry.attributes.skinIndex;
       const skWt  = o.geometry.attributes.skinWeight;
 
-      // 1) Clean continuous straight-tailored 1940s men's suit silhouette on the properly skinned LOD0 jacket (zero bell flare & zero trouser poke-through!)
+      // 1) Clean continuous straight-tailored 1940s men's suit silhouette on LOD0 jacket + fix stray arm/thigh skin weights tearing the right-hip hem!
+      const uvAttr = o.geometry.attributes.uv;
+      const pelvisIdx = o.skeleton?.bones ? o.skeleton.bones.findIndex((b) => b.name === 'pelvis') : -1;
+      const spine1Idx = o.skeleton?.bones ? o.skeleton.bones.findIndex((b) => b.name === 'spine_01') : -1;
+      const hemBoneIdx = pelvisIdx >= 0 ? pelvisIdx : spine1Idx;
       for (let vi = 0; vi < pos.count; vi++) {
         const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
-        if (vy > 0.74 && vy < 1.30 && Math.abs(vx) < 0.255) {
+        if (vy > 0.50 && vy < 1.30 && Math.abs(vx) < 0.255) {
           const wWaist = Math.exp(-Math.pow((vy - 1.08) / 0.085, 2));
-          const wHip   = Math.max(0, Math.min(1, (1.04 - vy) / 0.16)) * Math.max(0, Math.min(1, (vy - 0.74) / 0.12));
-          const nx = vx * (1.0 - 0.08 * wWaist - 0.08 * wHip);
-          const nz = vz * (1.0 - 0.04 * wWaist - 0.06 * wHip);
-          pos.setX(vi, nx); pos.setZ(vi, nz);
+          const wHip   = Math.max(0, Math.min(1, (1.04 - vy) / 0.16)) * Math.max(0, Math.min(1, (vy - 0.72) / 0.12));
+          let nx = vx * (1.0 - 0.08 * wWaist - 0.08 * wHip);
+          let ny = vy;
+          let nz = vz * (1.0 - 0.04 * wWaist - 0.06 * wHip);
+          // Identify strictly jacket/coat skirt vertices (excludes trouser UVs ux:0.25..0.70, uy>=0.46 and hand UVs ux<0.42, uy<0.25!)
+          const ux = uvAttr ? uvAttr.getX(vi) : 0.5;
+          const uy = uvAttr ? uvAttr.getY(vi) : 0.5;
+          const isTrouserUV = (ux >= 0.245 && ux <= 0.705 && uy >= 0.455);
+          const isHandUV    = (ux < 0.42 && uy < 0.26);
+          if (!isTrouserUV && !isHandUV && Math.abs(vx) < 0.24 && vy > 0.54 && vy < 0.92) {
+            const wHem = Math.max(0, Math.min(1, (0.92 - vy) / 0.12));
+            if (ny < 0.855) ny = 0.855 + (ny - 0.855) * 0.10;
+            if (Math.abs(nx) > 0.172) nx = Math.sign(nx) * (0.172 + (Math.abs(nx) - 0.172) * 0.20);
+            nx *= (1.0 - 0.05 * wHem);
+            nz *= (1.0 - 0.05 * wHem);
+            // Eliminate stray arm/thigh bone weights on the lower coat hem so it NEVER tears or droops into a ragged flap during walk stride!
+            if (hemBoneIdx >= 0 && skIdx && skWt && vy < 0.89) {
+              skIdx.setXYZW(vi, hemBoneIdx, 0, 0, 0);
+              skWt.setXYZW(vi, 1, 0, 0, 0);
+            }
+          }
+          pos.setXYZ(vi, nx, ny, nz);
         }
       }
+      if (skIdx) skIdx.needsUpdate = true;
+      if (skWt) skWt.needsUpdate = true;
       pos.needsUpdate = true;
     }
     const m = o.material;
@@ -1305,56 +1329,65 @@ export async function buildParisRealCivilians(
   const buildHeroEyes3D = () => {
     const eg = new THREE.Group();
     eg.name = 'paris_hero_eyes_3d';
-    for (const pos of [eyePosR, eyePosL]) {
-      // Positioned cleanly at the exact geometric eye-aperture center so luminous blue-hazel iris & pure-white catchlights sit dead-center inside BOTH eyes!
+    // Pull both irises 1.6 mm medially & converge slightly inward so both pupils lock onto the exact same forward gaze target (eliminates slight wall-eyed divergence at 2x!)
+    for (const [pos, sgn] of [[eyePosR, -1], [eyePosL, 1]]) {
+      const gx = pos.x - sgn * 0.0016;
       const iris = new THREE.Mesh(heroIrisGeo, heroIrisMat);
-      iris.position.set(pos.x, pos.y + 0.0006, pos.z + 0.0012);
+      iris.position.set(gx, pos.y + 0.0006, pos.z + 0.0012);
+      iris.rotation.y = -sgn * 0.06;
       eg.add(iris);
       const c1 = new THREE.Mesh(heroCatchBigGeo, heroCatchMat);
-      c1.position.set(pos.x - 0.0020, pos.y + 0.0024, pos.z + 0.0020);
+      c1.position.set(gx - 0.0020, pos.y + 0.0024, pos.z + 0.0020);
       eg.add(c1);
       const c2 = new THREE.Mesh(heroCatchSubGeo, heroCatchMat);
-      c2.position.set(pos.x + 0.0022, pos.y - 0.0015, pos.z + 0.0020);
+      c2.position.set(gx + 0.0022, pos.y - 0.0015, pos.z + 0.0020);
       eg.add(c2);
     }
     return eg;
   };
-  // True sculpted asymmetric draped 3D Parisian Basque beret with BOLD NEAR-SIDE FRONT DRAPED FOLDS & BAKED CREASE SELF-SHADOWING!
+  // True sculpted plush volumetric Parisian Basque beret with organic soft draped edge & unmistakable overhanging near-side fold casting a real shadow!
   const makeBasqueBeretGeo = () => {
     const profile = [
-      new THREE.Vector2(0.088, 0.000), // snug inner headband base
-      new THREE.Vector2(0.095, 0.018), // crisp headband seam
-      new THREE.Vector2(0.126, 0.036), // lower draped tuck
-      new THREE.Vector2(0.148, 0.056), // wide soft Basque fold crest
-      new THREE.Vector2(0.146, 0.074), // upper drape fold
-      new THREE.Vector2(0.128, 0.092), // draped upper shoulder
-      new THREE.Vector2(0.086, 0.106), // smooth domed crown
-      new THREE.Vector2(0.038, 0.113),
-      new THREE.Vector2(0.001, 0.116), // center crown apex
+      new THREE.Vector2(0.086, 0.000), // snug inner headband base
+      new THREE.Vector2(0.094, 0.018), // crisp brow headband seam
+      new THREE.Vector2(0.114, 0.036), // tucked lower fold under-crease
+      new THREE.Vector2(0.130, 0.056), // plush overhanging draped pouch
+      new THREE.Vector2(0.134, 0.078), // soft Basque full-volume crest (NOT a wide flat saucer!)
+      new THREE.Vector2(0.122, 0.102), // rounded domed wool shoulder
+      new THREE.Vector2(0.092, 0.120), // full domed crown volume
+      new THREE.Vector2(0.046, 0.132),
+      new THREE.Vector2(0.001, 0.136), // plush domed crown apex
     ];
-    const geo = new THREE.LatheGeometry(profile, 48);
+    const geo = new THREE.LatheGeometry(profile, 52);
     const p = geo.attributes.position;
     const cols = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       const ang = Math.atan2(z, x); // +PI/2 = directly facing front camera (+Z)!
-      const crownW = Math.max(0, Math.min(1, (y - 0.016) / 0.068));
-      // Asymmetric Parisian drape sloping to viewer's right (+X)
-      x += crownW * 0.034;
-      z -= crownW * 0.006;
-      const sag = crownW * Math.max(0, x / 0.15) * 0.038;
-      // TWO bold camera-facing draped wool pleats & deep recessed shadow creases sweeping diagonally across the near front (+Z)!
-      const frontMask = Math.exp(-Math.pow((ang - 1.50) / 0.85, 2));
-      const diagPhase = (y - 0.032) * 82.0 + x * 24.0;
-      const creaseWave = Math.sin(diagPhase); // +1 = sunlit wool ridge, -1 = deep tucked crease valley!
-      const foldDisp = crownW * frontMask * creaseWave * 0.020;
-      const sidePinch = crownW * Math.exp(-Math.pow((ang - 0.78) / 0.42, 2)) * 0.016;
-      const softWave  = crownW * Math.sin(ang * 3.0 + 0.5) * 0.006;
-      p.setXYZ(i, x + foldDisp * 0.30 - sidePinch * 0.45, y - sag + softWave - Math.max(0, -foldDisp) * 0.65, z + foldDisp);
-      // Bake authentic ambient-occlusion crease darkening in fold valleys & headband tuck + sunlit wool lift on fold ridges!
-      const aoCrease = 1.0 + crownW * frontMask * creaseWave * 0.34;
-      const aoRim = 0.68 + 0.32 * Math.min(1, y / 0.055);
-      const vShade = Math.max(0.38, Math.min(1.24, aoCrease * aoRim));
+      const crownW = Math.max(0, Math.min(1, (y - 0.016) / 0.072));
+      // Organic soft-cloth rim contour (breaks any geometric flat-disc silhouette!)
+      const rimUndul = crownW * (Math.cos(ang * 2.0 - 0.4) * 0.010 + Math.sin(ang * 3.0 + 0.8) * 0.009 + Math.cos(ang * 5.0 - 0.3) * 0.004);
+      const r0 = Math.hypot(x, z) || 1e-4;
+      x += (x / r0) * rimUndul;
+      z += (z / r0) * rimUndul;
+      // Asymmetric Parisian drape pouch sliding gently right (+X) & soft draped sag
+      x += crownW * 0.024;
+      const sag = crownW * Math.max(0, x / 0.14) * 0.032;
+      // REAL OVERHANGING NEAR-SIDE CLOTH FOLD & DEEP SHADOW CREASE sweeping across the camera-facing front (+Z, ang ~ 0.9..2.2 rad)!
+      const frontMask = Math.exp(-Math.pow((ang - 1.48) / 0.78, 2));
+      // Diagonal fold axis: lower tucked crease trough at yFold ~ 0.048, plush overhanging sunlit pouch lip above at yFold ~ 0.076!
+      const yFold = y + x * 0.18;
+      const trough = Math.exp(-Math.pow((yFold - 0.048) / 0.016, 2));
+      const overhang = Math.exp(-Math.pow((yFold - 0.080) / 0.022, 2));
+      const upperPinch = Math.exp(-Math.pow((yFold - 0.106) / 0.014, 2)) * Math.exp(-Math.pow((ang - 1.85) / 0.50, 2));
+      const dzFold = crownW * frontMask * (overhang * 0.024 - trough * 0.020) - upperPinch * 0.012;
+      const dyFold = crownW * frontMask * (-overhang * 0.010 - trough * 0.006);
+      const sidePinch = crownW * Math.exp(-Math.pow((ang - 0.75) / 0.40, 2)) * 0.014;
+      p.setXYZ(i, x - sidePinch * 0.45, y - sag + dyFold, z + dzFold);
+      // Crisp real fold self-shadowing in the tucked crease trough (0.28) vs sunlit overhanging wool pouch lip (1.20) + upper pinch crease!
+      const creaseShadow = 1.0 - crownW * frontMask * trough * 0.70 + crownW * frontMask * overhang * 0.22 - upperPinch * 0.42;
+      const browAO = 0.72 + 0.28 * Math.min(1, y / 0.045);
+      const vShade = Math.max(0.24, Math.min(1.24, creaseShadow * browAO));
       cols[i * 3] = vShade;
       cols[i * 3 + 1] = vShade;
       cols[i * 3 + 2] = vShade;
@@ -1576,13 +1609,13 @@ export async function buildParisRealCivilians(
     }
   };
 
-  // Bold anatomical open-hand finger separation on all 30 finger bones + gentle outward wrist twist so all 5 fingers read clearly separated!
+  // Relaxed natural walking-hand finger pose: gently curled with clear finger separation (kills stiff wide splay & awkward thumb!)
   const FINGER_SPECS = [
-    ['thumb_01', 0.98, 0.02,  0.56],  ['thumb_02', 0.96, 0.06, 0.08],  ['thumb_03', 0.94, 0.08, 0.0],
-    ['index_01', 0.98, 0.04,  0.42],  ['index_02', 0.96, 0.08, 0.04],  ['index_03', 0.94, 0.08, 0.0],
-    ['middle_01',0.98, 0.06,  0.12],  ['middle_02',0.96, 0.10, 0.00],  ['middle_03',0.94, 0.08, 0.0],
-    ['ring_01',  0.98, 0.08, -0.20],  ['ring_02',  0.96, 0.12,-0.04],  ['ring_03',  0.94, 0.10, 0.0],
-    ['pinky_01', 0.98, 0.10, -0.52],  ['pinky_02', 0.96, 0.14,-0.06],  ['pinky_03', 0.94, 0.12, 0.0],
+    ['thumb_01', 0.88, 0.22,  0.22],  ['thumb_02', 0.86, 0.18, 0.04],  ['thumb_03', 0.84, 0.14, 0.0],
+    ['index_01', 0.90, 0.16,  0.19],  ['index_02', 0.88, 0.20, 0.02],  ['index_03', 0.86, 0.16, 0.0],
+    ['middle_01',0.90, 0.18,  0.05],  ['middle_02',0.88, 0.24, 0.00],  ['middle_03',0.86, 0.18, 0.0],
+    ['ring_01',  0.90, 0.22, -0.10],  ['ring_02',  0.88, 0.26,-0.02],  ['ring_03',  0.86, 0.20, 0.0],
+    ['pinky_01', 0.90, 0.26, -0.22],  ['pinky_02', 0.88, 0.28,-0.03],  ['pinky_03', 0.86, 0.22, 0.0],
   ];
   const _qTmp = new THREE.Quaternion();
   const _eTmp = new THREE.Euler();
@@ -1692,14 +1725,14 @@ export async function buildParisRealCivilians(
       if (h.bones?.Head) {
         const bm = new THREE.Mesh(basqueBeretGeo, beretFeltMat || beretBaked?.mat);
         bm.name = 'paris_beret';
-        // Genuine sculpted asymmetric draped Parisian Basque beret seated snugly onto the brow (zero exposed scalp!) + clear top cabillou stalk!
-        bm.position.set(0.008, headCrownY - 0.104, headCrownZ + 0.004);
-        bm.rotation.set(-0.08, 0.06, -0.25);
-        bm.scale.set(1.06, 1.00, 1.06);
+        // Genuine sculpted volumetric Parisian Basque beret seated snugly onto the brow with soft near-side fold & top cabillou stalk!
+        bm.position.set(0.006, headCrownY - 0.108, headCrownZ + 0.004);
+        bm.rotation.set(-0.06, 0.05, -0.20);
+        bm.scale.set(1.01, 1.03, 1.02);
         bm.castShadow = true;
         bm.receiveShadow = true;
         const stalk = new THREE.Mesh(cabillouGeo, beretFeltMat || beretBaked?.mat);
-        stalk.position.set(0.020, 0.106, -0.008);
+        stalk.position.set(0.018, 0.128, -0.006);
         stalk.rotation.set(0.0, 0.25, -0.18);
         bm.add(stalk);
         h.bones.Head.add(bm);

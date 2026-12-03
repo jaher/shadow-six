@@ -1288,19 +1288,25 @@ function makeParisShopfrontWoodPBR(baseHex, trimHex, seed = 1) {
     gN.fillStyle = 'rgb(180,128,240)'; gN.fillRect(px, 0, 5, S);
     gN.fillStyle = 'rgb(78,128,240)'; gN.fillRect(px + pilW - 4, 0, 4, S);
 
-    // Tall full-height Parisian molded boiserie panel (ONE graceful vertical cabinet panel per bay — ZERO horizontal clapboard lines!)
+    // Classic two-tier Parisian molded boiserie wainscoting (upper tall cabinet panel + horizontal dado rail + lower raised kick-panel!)
     const rx = px + pilW + 14, rw = 256 - pilW - 28;
-    const ry = 22, rh = S - 44;
-    gD.fillStyle = 'rgba(0,0,0,0.24)'; gD.fillRect(rx, ry, rw, 7); gD.fillRect(rx, ry, 7, rh);
-    gD.fillStyle = 'rgba(255,255,255,0.14)'; gD.fillRect(rx, ry + rh - 6, rw, 6); gD.fillRect(rx + rw - 6, ry, 6, rh);
-    gD.fillStyle = 'rgba(255,255,255,0.05)'; gD.fillRect(rx + 16, ry + 16, rw - 32, rh - 32);
-    gD.strokeStyle = trimHex; gD.globalAlpha = 0.56; gD.lineWidth = 3;
-    gD.strokeRect(rx + 13, ry + 13, rw - 26, rh - 26);
-    gD.globalAlpha = 1.0;
-    gN.fillStyle = 'rgb(128,78,238)'; gN.fillRect(rx, ry, rw, 7);
-    gN.fillStyle = 'rgb(128,180,238)'; gN.fillRect(rx, ry + rh - 7, rw, 7);
-    gN.fillStyle = 'rgb(78,128,238)'; gN.fillRect(rx, ry, 7, rh);
-    gN.fillStyle = 'rgb(180,128,238)'; gN.fillRect(rx + rw - 7, ry, 7, rh);
+    for (const [ry, rh] of [[20, 294], [336, 152]]) {
+      gD.fillStyle = 'rgba(0,0,0,0.42)'; gD.fillRect(rx, ry, rw, 8); gD.fillRect(rx, ry, 8, rh);
+      gD.fillStyle = 'rgba(255,250,236,0.26)'; gD.fillRect(rx, ry + rh - 7, rw, 7); gD.fillRect(rx + rw - 7, ry, 7, rh);
+      gD.fillStyle = 'rgba(255,252,240,0.08)'; gD.fillRect(rx + 16, ry + 16, rw - 32, rh - 32);
+      gD.strokeStyle = trimHex; gD.globalAlpha = 0.84; gD.lineWidth = 4;
+      gD.strokeRect(rx + 14, ry + 14, rw - 28, rh - 28);
+      gD.globalAlpha = 1.0;
+      gN.fillStyle = 'rgb(128,62,232)'; gN.fillRect(rx, ry, rw, 8);
+      gN.fillStyle = 'rgb(128,194,232)'; gN.fillRect(rx, ry + rh - 8, rw, 8);
+      gN.fillStyle = 'rgb(62,128,232)'; gN.fillRect(rx, ry, 8, rh);
+      gN.fillStyle = 'rgb(194,128,232)'; gN.fillRect(rx + rw - 8, ry, 8, rh);
+    }
+    // Crisp projecting horizontal chair/dado rail separating upper & lower boiserie panels
+    gD.fillStyle = 'rgba(255,250,236,0.22)'; gD.fillRect(rx - 6, 318, rw + 12, 6);
+    gD.fillStyle = 'rgba(0,0,0,0.38)'; gD.fillRect(rx - 6, 324, rw + 12, 7);
+    gN.fillStyle = 'rgb(128,188,234)'; gN.fillRect(rx - 6, 318, rw + 12, 6);
+    gN.fillStyle = 'rgb(128,68,234)'; gN.fillRect(rx - 6, 324, rw + 12, 7);
   }
   // Subtle lower street splash & patina (NO heavy dark horizontal bars!)
   for (let i = 0; i < 45; i++) {
@@ -1743,9 +1749,9 @@ function makeBridgeSoffitPBR() {
     const off = (r % 2) * Math.round(cw * 0.5);
     for (let c = -1; c <= nCols; c++) {
       const x = Math.round(c * cw - off), w = Math.round(cw);
-      // Warm weathered Lutetian ashlar voussoir blocks with strong block-to-block variation (never pale concrete!)
+      // Warm weathered Lutetian ashlar voussoir blocks lifted cleanly to match quay stone on shaded side-arch slopes!
       const dv = Math.round((R() - 0.5) * 44);
-      const sr = 166 + dv, sg = 155 + Math.round(dv * 0.92), sb = 136 + Math.round(dv * 0.82);
+      const sr = 180 + dv, sg = 169 + Math.round(dv * 0.92), sb = 149 + Math.round(dv * 0.82);
       gD.fillStyle = `rgb(${sr},${sg},${sb})`;
       gD.fillRect(x + 4, y + 4, w - 8, h - 8);
       for (let i = 0; i < 20; i++) {
@@ -2353,11 +2359,11 @@ export function parisMaterial(rawName) {
       m = tintedDressing('rubble', 0xa69f92, { roughness: 0.90, metalness: 0.0, normalScale: 1.55, aoIntensity: 0.68, emissive: 0x28251f, emissiveIntensity: 0.24, macro: 1.60, name: key });
       break;
     case 'bridge_soffit': {
-      // Dedicated arch-following coursed Lutetian limestone voussoir barrel vault with warm Seine river bounce (no dark rib stripes!)
+      // Dedicated arch-following coursed Lutetian limestone voussoir barrel vault with warm Seine river bounce (matching quay stone on side arches!)
       const pbr = makeBridgeSoffitPBR();
       m = new THREE.MeshStandardMaterial({
         color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.85, 1.85),
-        roughness: 0.90, metalness: 0.0, emissive: 0x4e463a, emissiveIntensity: 0.24, name: 'paris:bridge_soffit',
+        roughness: 0.89, metalness: 0.0, emissive: 0x625849, emissiveIntensity: 0.30, name: 'paris:bridge_soffit',
       });
       break;
     }
@@ -7844,6 +7850,67 @@ async function buildParisUrbanApron(world) {
           vit.add(frontGlass);
 
           group.add(vit);
+
+          // Add carved oak lower door-panel moldings, brass door handle & brass kickplate onto the adjacent Charcuterie shop door (0 GLB bytes!)
+          let bestDoor = null, bestDoorD2 = 20.0;
+          m.traverse((o) => {
+            if (!o.isMesh || !o.geometry?.attributes?.position) return;
+            const mName = (o.material?.name || o.name || '').toLowerCase();
+            if (!mName.includes('wood_oak')) return;
+            const pos = o.geometry.attributes.position;
+            const idxAttr = o.geometry.index;
+            const count = idxAttr ? idxAttr.count : pos.count;
+            const getV = (k, out) => out.fromBufferAttribute(pos, idxAttr ? idxAttr.getX(k) : k).applyMatrix4(o.matrixWorld);
+            for (let ti = 0; ti + 5 < count; ti += 6) {
+              let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
+              for (let k = 0; k < 6; k++) {
+                getV(ti + k, vA);
+                if (vA.x < minX) minX = vA.x; if (vA.x > maxX) maxX = vA.x;
+                if (vA.y < minY) minY = vA.y; if (vA.y > maxY) maxY = vA.y;
+                if (vA.z < minZ) minZ = vA.z; if (vA.z > maxZ) maxZ = vA.z;
+              }
+              const dcx = 0.5 * (minX + maxX), dcy = 0.5 * (minY + maxY), dcz = 0.5 * (minZ + maxZ);
+              const dvw = Math.hypot(maxX - minX, maxZ - minZ), dvh = maxY - minY;
+              const d2 = (dcx - 433.3) ** 2 + (dcz - 72.4) ** 2;
+              if (dcy > 0.4 && dcy < 2.1 && dvw > 0.55 && dvw < 1.55 && dvh > 1.2 && d2 < bestDoorD2) {
+                getV(ti, vA); getV(ti + 1, vB); getV(ti + 2, vC);
+                e1.subVectors(vB, vA); e2.subVectors(vC, vA); fn.crossVectors(e1, e2).normalize();
+                if (Math.abs(fn.y) < 0.3 && (fn.x * nx + fn.z * nz) > 0.7) {
+                  bestDoorD2 = d2;
+                  bestDoor = { cx: dcx, cy: dcy, cz: dcz, vw: dvw, vh: dvh, nx: fn.x, nz: fn.z };
+                }
+              }
+            }
+          });
+          if (bestDoor) {
+            const dg = new THREE.Group();
+            dg.name = 'paris:charcuterie_door_trim';
+            dg.position.set(bestDoor.cx, bestDoor.cy, bestDoor.cz);
+            dg.rotation.y = Math.atan2(bestDoor.nx, bestDoor.nz);
+            const dw = bestDoor.vw, dh = bestDoor.vh;
+            const trimWoodMat = new THREE.MeshStandardMaterial({ color: 0x7a5534, roughness: 0.72, metalness: 0.04 });
+            // Recessed lower raised-panel wooden molding frame + central stile + outer jamb beading!
+            const pw = dw * 0.72, ph = dh * 0.36, py = -dh * 0.24;
+            for (const sy of [-ph * 0.5, ph * 0.5]) {
+              const bar = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.036, 0.028), trimWoodMat);
+              bar.position.set(0, py + sy, 0.016); dg.add(bar);
+            }
+            for (const sx of [-pw * 0.5, pw * 0.5]) {
+              const bar = new THREE.Mesh(new THREE.BoxGeometry(0.036, ph, 0.028), trimWoodMat);
+              bar.position.set(sx, py, 0.016); dg.add(bar);
+            }
+            // Inner golden-oak bevel highlight panel
+            const inPan = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.09, ph - 0.09, 0.014), oakMat);
+            inPan.position.set(0, py, 0.012); dg.add(inPan);
+            // Gleaming brass door handle, lock escutcheon & lower brass kickplate!
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.20, 0.014), brassMat);
+            plate.position.set(-dw * 0.34, -dh * 0.02, 0.016); dg.add(plate);
+            const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 8), brassMat);
+            handle.position.set(-dw * 0.34, -dh * 0.02, 0.044); dg.add(handle);
+            const kick = new THREE.Mesh(new THREE.BoxGeometry(dw * 0.86, 0.12, 0.012), brassMat);
+            kick.position.set(0, -dh * 0.45, 0.014); dg.add(kick);
+            group.add(dg);
+          }
         }
       }
       group.add(m);
