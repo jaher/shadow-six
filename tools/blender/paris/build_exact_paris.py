@@ -72,6 +72,8 @@ MAT_DEFS.update({
     "shutter_blue":        ((0.36, 0.46, 0.54, 1.0), 0.80, 0.0),
     "shutter_cream":       ((0.78, 0.74, 0.65, 1.0), 0.82, 0.0),
     "shutter_charcoal":    ((0.22, 0.25, 0.29, 1.0), 0.80, 0.04),
+    "obelisk_plaque":      ((0.78, 0.63, 0.25, 1.0), 0.34, 0.78),
+    "glass_shop":          ((0.26, 0.28, 0.30, 1.0), 0.10, 0.28),
 })
 
 
@@ -394,12 +396,22 @@ def build_concorde_obelisk():
     B.box_minmax("stone_limestone", -1.72, 1.72, 0.56, 1.15, -1.72, 1.72)
     B.box_minmax("stone_trim",      -1.56, 1.56, 1.15, 1.48, -1.56, 1.56)
     B.box_minmax("stone_pale",      -1.36, 1.36, 1.48, 3.85, -1.36, 1.36)
-    # Recessed gilt-bronze transport diagram bas-relief plaques on all 4 pedestal faces
+    # Recessed gilded 1836 Lebas engineering bas-relief plaques (0..1 explicit UV!) on all 4 pedestal faces
     for sgn in (-1.0, 1.0):
-        B.box_minmax("stone_aged", -1.00, 1.00, 1.82, 3.48, sgn * 1.34 - 0.04, sgn * 1.34 + 0.04)
-        B.box_minmax("gold_gilt",  -0.88, 0.88, 1.96, 3.34, sgn * 1.39 - 0.025, sgn * 1.39 + 0.025)
-        B.box_minmax("stone_aged", sgn * 1.34 - 0.04, sgn * 1.34 + 0.04, 1.82, 3.48, -1.00, 1.00)
-        B.box_minmax("gold_gilt",  sgn * 1.39 - 0.025, sgn * 1.39 + 0.025, 1.96, 3.34, -0.88, 0.88)
+        B.box_minmax("stone_aged", -1.04, 1.04, 1.80, 3.50, sgn * 1.34 - 0.04, sgn * 1.34 + 0.04)
+        B.box_minmax("gold_gilt",  -0.90, 0.90, 1.94, 3.36, sgn * 1.38 - 0.02, sgn * 1.38 + 0.02)
+        zq = sgn * 1.408
+        if sgn > 0:
+            B.uv_quad("obelisk_plaque", (-0.88, 1.96, zq), (0.88, 1.96, zq), (0.88, 3.34, zq), (-0.88, 3.34, zq), out_normal=(0.0, 0.0, 1.0))
+        else:
+            B.uv_quad("obelisk_plaque", (0.88, 1.96, zq), (-0.88, 1.96, zq), (-0.88, 3.34, zq), (0.88, 3.34, zq), out_normal=(0.0, 0.0, -1.0))
+        B.box_minmax("stone_aged", sgn * 1.34 - 0.04, sgn * 1.34 + 0.04, 1.80, 3.50, -1.04, 1.04)
+        B.box_minmax("gold_gilt",  sgn * 1.38 - 0.02, sgn * 1.38 + 0.02, 1.94, 3.36, -0.90, 0.90)
+        xq = sgn * 1.408
+        if sgn > 0:
+            B.uv_quad("obelisk_plaque", (xq, 1.96, 0.88), (xq, 1.96, -0.88), (xq, 3.34, -0.88), (xq, 3.34, 0.88), out_normal=(1.0, 0.0, 0.0))
+        else:
+            B.uv_quad("obelisk_plaque", (xq, 1.96, -0.88), (xq, 1.96, 0.88), (xq, 3.34, 0.88), (xq, 3.34, -0.88), out_normal=(-1.0, 0.0, 0.0))
     B.box_minmax("stone_trim",      -1.56, 1.56, 3.82, 4.22, -1.56, 1.56)
     B.box_minmax("stone_aged",      -1.22, 1.22, 4.22, 4.62, -1.22, 1.22)
 
@@ -412,19 +424,19 @@ def build_concorde_obelisk():
     # 4) Twin Fontaines de la Concorde (Hittorff, 1840) — sz = ±5.95 m, outer plinth r = 2.72 m ->
     #    cleanly framed inside Place de la Concorde with 8.6 m clearance from Pont de la Concorde!
     for sz in (-5.95, 5.95):
-        # Stepped stone plinth + LOW recessed basin floor (top y=0.38, cleanly BELOW the y=0.58 water surface!)
+        # Stepped stone plinth + LOW recessed basin floor (top y=0.38, cleanly BELOW the y=0.69 brimming water surface!)
         B.cylinder("stone_aged",     0.0, -0.10, 0.22, sz, 2.72, 2.64, seg=18)
         B.cylinder("stone_trim",     0.0,  0.22, 0.38, sz, 2.48, 2.42, seg=18)
-        # Raised carved Parisian limestone outer basin wall & coping rim (y=0.36..0.76) enclosing the wide open water pool!
+        # Raised carved Parisian limestone outer basin wall & coping rim (y=0.36..0.76) enclosing the brimming water pool!
         for k in range(18):
             a0 = (k / 18.0) * math.tau
             a1 = ((k + 1) / 18.0) * math.tau
             B.strut("stone_trim", (math.cos(a0) * 2.34, 0.52, sz + math.sin(a0) * 2.34),
                                   (math.cos(a1) * 2.34, 0.52, sz + math.sin(a1) * 2.34), 0.30, 0.32)
             B.strut("stone_pale", (math.cos(a0) * 2.34, 0.72, sz + math.sin(a0) * 2.34),
-                                  (math.cos(a1) * 2.34, 0.72, sz + math.sin(a1) * 2.34), 0.34, 0.14)
-        # WIDE, CLEARLY VISIBLE dark mirror-reflective water pool (r = 2.22 m, top at y = 0.58 m!)
-        B.cylinder("fountain_water", 0.0,  0.40, 0.58, sz, 2.22, 2.22, seg=20)
+                                  (math.cos(a1) * 2.34, 0.72, sz + math.sin(a1) * 2.34), 0.34, 0.12)
+        # WIDE, BRIMMING reflective turquoise-blue water pool (r = 2.24 m, top at y = 0.69 m — unmistakably visible above the rim!)
+        B.cylinder("fountain_water", 0.0,  0.40, 0.69, sz, 2.24, 2.24, seg=20)
         # Central dark-stone & verdigris-bronze pedestal rising OUT OF the dark reflective water + 6 allegorical bronze river-god figures
         B.cylinder("stone_dark",     0.0,  0.38, 0.94, sz, 0.72, 0.60, seg=12)
         B.cylinder("iron_wrought",   0.0,  0.94, 2.08, sz, 0.42, 0.28, seg=12)
@@ -1308,9 +1320,13 @@ def add_detailed_window(B, wx, wz, fy, win_w, win_h, nx, nz, ux, uz, ang, style,
                 B.box(style["shutter_mat"], wx + ux * side * off_s + nx * (0.125 + abs(ajar) * 0.10), cy,
                       wz + uz * side * off_s + nz * (0.125 + abs(ajar) * 0.10), sh_w, win_h * 0.94, 0.055, rot_y=ang + ajar)
 
-        if style["balcony_mode"] == "window_guards":
-            B.box("iron_wrought", wx + nx * 0.195, fy + 0.30, wz + nz * 0.195, win_w + 0.08, 0.040, 0.040, rot_y=ang)
-            B.box("iron_wrought", wx + nx * 0.165, fy + 0.14, wz + nz * 0.165, win_w * 0.80, 0.22, 0.028, rot_y=ang)
+        if style["balcony_mode"] == "window_guards" and fy < 5.6:
+            # Delicate, low sill-level Parisian wrought-iron garde-corps ONLY on the piano-nobile / 1st floor (leaving upper floors clean!),
+            # standing proud (+0.24 m) off the glass with a real shadow gap so it reads as light ironwork, NEVER a black band across the glass!
+            B.box("iron_wrought", wx + nx * 0.235, fy + 0.14, wz + nz * 0.235, win_w + 0.04, 0.014, 0.016, rot_y=ang)
+            for sgn_g in (-0.42, 0.42):
+                B.box("iron_wrought", wx + ux * (sgn_g * win_w) + nx * 0.230, fy + 0.06,
+                      wz + uz * (sgn_g * win_w) + nz * 0.230, 0.012, 0.16, 0.014, rot_y=ang)
     else:
         B.box("stone_trim", wx + nx * 0.12, fy + win_h + 0.045, wz + nz * 0.12, win_w + 0.20, 0.11, 0.18, rot_y=ang)
 
@@ -1715,7 +1731,23 @@ def add_paris_parcel(B, pts, style, edge_roles, rng, is_apron=False):
                         B.box("wood_oak", sx + nx * 0.15, 0.98, sz + nz * 0.15, min(1.05, bay_w * 0.58), 1.88, 0.12, rot_y=ang)
                         B.box("glass_dark", sx + nx * 0.225, 1.38, sz + nz * 0.225, min(0.72, bay_w * 0.40), 0.85, 0.07, rot_y=ang)
                     else:
-                        B.box("glass_dark", sx + nx * 0.18, 1.12, sz + nz * 0.18, min(1.85, bay_w * 0.76), 1.48, 0.10, rot_y=ang)
+                        vw = min(1.85, bay_w * 0.76)
+                        vh = 1.48
+                        # Recessed painted-wood shop vitrine frame + explicit-UV shop window displaying warm Parisian interior/goods & street reflections!
+                        B.box("wood_oak", sx + nx * 0.165, 1.12, sz + nz * 0.165, vw + 0.10, vh + 0.10, 0.08, rot_y=ang)
+                        # Strictly outward left->right explicit 0..1 UV quad for vitrine interior
+                        rx_v, rz_v = nz, -nx
+                        vx_u, vz_u = (ux, uz) if (rx_v * ux + rz_v * uz >= 0.0) else (-ux, -uz)
+                        ax_v, az_v = sx - vx_u * (vw * 0.5), sz - vz_u * (vw * 0.5)
+                        bx_v, bz_v = sx + vx_u * (vw * 0.5), sz + vz_u * (vw * 0.5)
+                        voff = 0.215
+                        vy0, vy1 = 1.12 - vh * 0.5, 1.12 + vh * 0.5
+                        B.uv_quad("glass_shop",
+                                  (ax_v + nx * voff, vy0, az_v + nz * voff),
+                                  (bx_v + nx * voff, vy0, bz_v + nz * voff),
+                                  (bx_v + nx * voff, vy1, bz_v + nz * voff),
+                                  (ax_v + nx * voff, vy1, az_v + nz * voff),
+                                  out_normal=(nx, 0.0, nz))
                 if not is_apron:
                     add_shop_signboard(B, style["sign_mat"], (x0, z0), (x1, z1), nx, nz, y_mid=y_gf - 0.26, h=0.40)
                 else:
@@ -1743,6 +1775,9 @@ def add_paris_parcel(B, pts, style, edge_roles, rng, is_apron=False):
                 else:
                     B.box("glass_dark", wx + nx * 0.06, 1.10, wz + nz * 0.06, 0.96, 1.56, 0.14, rot_y=ang)
                     B.box("stone_trim", wx + nx * 0.11, 1.92, wz + nz * 0.11, 1.14, 0.14, 0.18, rot_y=ang)
+                    if not is_apron:
+                        B.box("stone_trim", wx + nx * 0.138, 1.10, wz + nz * 0.138, 0.04, 1.52, 0.03, rot_y=ang)
+                        B.box("stone_trim", wx + nx * 0.146, 1.24, wz + nz * 0.146, 0.94, 0.04, 0.03, rot_y=ang)
 
         # --- D. BALCONIES WITH RAILINGS ---
         if is_street and arch == "art_deco_gradins":

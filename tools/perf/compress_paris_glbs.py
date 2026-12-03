@@ -184,9 +184,19 @@ def optimize_glb(raw):
                 })
                 out_attrs["NORMAL"] = acc_nrm
 
-            # 3) TEXCOORD_0 -> FLOAT32 quantized to 1/512 (no KHR_texture_transform needed!)
+            # 3) TEXCOORD_0 -> FLOAT32 quantized to binary fraction (1/512 on explicit 0..1 signs/clocks/rose/awnings,
+            #    1/64 + integer-period origin shift on repeating tiled masonry/roofs for much tighter gzip compression!)
             if uv is not None:
-                q_uv = (np.round(uv.astype(np.float64) * 512.0) / 512.0).astype(np.float32)
+                mname = mesh.get("name", "")
+                is_explicit = any(k in mname for k in (
+                    "sign_", "awning_", "cafe_awning", "clock_", "glass_rose", "glass_lancet", "glass_shop",
+                    "metro_sign", "obelisk_", "arc_terrace", "arc_relief", "arc_frieze", "bridge_pave",
+                ))
+                if is_explicit:
+                    q_uv = (np.round(uv.astype(np.float64) * 512.0) / 512.0).astype(np.float32)
+                else:
+                    q_uv = (np.round(uv.astype(np.float64) * 64.0) / 64.0).astype(np.float32)
+                    q_uv = (q_uv - np.floor(q_uv.min(axis=0))).astype(np.float32)
                 bv_uv = append_buf(np.ascontiguousarray(q_uv).tobytes(), target=34962)
                 acc_uv = len(new_accs)
                 new_accs.append({

@@ -881,7 +881,8 @@ export class WaterSystem {
         this.reflections.set(level, R);
       }
       if (R.rt.width !== size.x || R.rt.height !== size.y) R.rt.setSize(size.x, size.y);
-      // mirror the camera about the plane y = level
+      // mirror the camera about the plane y = level (re-clone if camera type switched between ortho & perspective!)
+      if (R.cam.type !== cam.type) R.cam = cam.clone();
       const rc = R.cam; rc.copy(cam);
       const p = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
       const fwd = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld);

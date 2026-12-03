@@ -380,9 +380,11 @@ export default {
   },
   lighting: { sunElevDeg: 36, sunAzimuthDeg: 235, kelvin: 5400, hdri: 'clear', fog: { color: 0xb6c6d2, near: 260, far: 1400 }, lut: 'temperate_day' },
   water: {
-    velocity: 1.15, angleDeg: 195, turbulence: 0.65,
-    preset: 'harbor', turbidity: 0.025, roughness: 0.058,
-    caustics: 0.85, slopeScale: 0.56, detailScale: 0.048,
+    velocity: 1.25, angleDeg: 195, turbulence: 0.95,
+    preset: 'harbor',
+    absorb: [1.35, 0.52, 0.62], scatter: [0.008, 0.032, 0.026],
+    turbidity: 0.42, roughness: 0.062,
+    caustics: 0.65, slopeScale: 1.25, detailScale: 0.14, reflDistort: 0.055,
     shoreFoam: 0.58, foam: 0.90, reflUnbias: true,
     // Downstream Seine centerline (East -> West) so flow, ripples, caustics, and pier streaks curve with the river
     centerline: [

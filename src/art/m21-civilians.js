@@ -214,13 +214,13 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg) {
   addGauss(201.5, 727.5, 2.0, 2.8, -1.35);   // right recessed nostril cavity (compact & sharp, not a broad smudge)
   addGauss(201.5, 742.5, 2.0, 2.8, -1.35);   // left recessed nostril cavity
   addGauss(204.5, 735, 3.0, 10.5, -0.52);    // subtle sub-nasal underside shadow plane
-  // Boldly carved cheekbone planes, recessed sub-malar cheek hollows & nasolabial smile folds
-  addGauss(190, 680, 14, 18, 1.25);          // right malar cheekbone plane
-  addGauss(190, 790, 14, 18, 1.25);          // left malar cheekbone plane
-  addGauss(219, 675, 15, 17, -1.15);         // right sub-malar cheek hollow
-  addGauss(219, 795, 15, 17, -1.15);         // left sub-malar cheek hollow
-  addSeg(198, 717, 235, 701, 3.8, -0.95, 12);// right nasolabial fold
-  addSeg(198, 753, 235, 769, 3.8, -0.95, 12);// left nasolabial fold
+  // Subtle natural cheekbone planes, gentle sub-malar cheek contour & realistic nasolabial smile folds (ZERO harsh black normal dent on shaded left cheek!)
+  addGauss(190, 680, 14, 18, 0.58);          // right malar cheekbone plane
+  addGauss(190, 790, 14, 18, 0.58);          // left malar cheekbone plane
+  addGauss(219, 675, 15, 17, -0.34);         // right sub-malar cheek hollow (gentle natural shadow)
+  addGauss(219, 795, 15, 17, -0.34);         // left sub-malar cheek hollow (no dark crease blotch!)
+  addSeg(198, 717, 235, 701, 3.8, -0.44, 12);// right nasolabial fold
+  addSeg(198, 753, 235, 769, 3.8, -0.44, 12);// left nasolabial fold
   // Lips, mouth crease & chin mound
   addGauss(221, 735, 4.5, 14, 0.58);         // upper lip
   addSeg(225, 720, 225, 750, 2.5, -0.95, 10);// mouth separation crease
@@ -292,22 +292,28 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg) {
     actx.restore();
   };
   // Warm sunlit malar cheekbone planes (lit upper ridge) + ruddy capillary warmth on nose & cheeks
-  paintSoftEllipse(189, 682, 18, 22, 'rgba(248,205,176,0.34)');
-  paintSoftEllipse(189, 788, 18, 22, 'rgba(248,205,176,0.34)');
-  paintSoftEllipse(193, 694, 16, 18, 'rgba(196,104,88,0.16)');
-  paintSoftEllipse(193, 776, 16, 18, 'rgba(196,104,88,0.16)');
-  paintSoftEllipse(195, 735, 10, 10, 'rgba(252,216,192,0.32)'); // sunlit nose tip highlight
-  paintSoftEllipse(178, 735, 16, 5, 'rgba(248,214,190,0.24)');  // nose bridge highlight
-  paintSoftEllipse(195, 721, 5, 6, 'rgba(246,206,182,0.28)');   // right alar wing highlight
-  paintSoftEllipse(195, 749, 5, 6, 'rgba(246,206,182,0.28)');   // left alar wing highlight
-  // Carved sub-malar cheek hollows & temple/jaw shadow planes (natural sculpted light-to-shadow facial planes at 800px!)
-  paintSoftEllipse(220, 672, 20, 20, 'rgba(98,64,48,0.20)');
-  paintSoftEllipse(220, 798, 20, 20, 'rgba(98,64,48,0.20)');
-  paintSoftEllipse(145, 668, 16, 16, 'rgba(104,68,52,0.18)');    // right temple plane
-  paintSoftEllipse(145, 802, 16, 16, 'rgba(104,68,52,0.18)');    // left temple plane
-  paintSoftEllipse(248, 704, 16, 22, 'rgba(88,64,54,0.18)');     // right jaw / subtle stubble shadow
-  paintSoftEllipse(248, 766, 16, 22, 'rgba(88,64,54,0.18)');     // left jaw / subtle stubble shadow
-  paintSoftEllipse(253, 735, 11, 14, 'rgba(248,208,182,0.24)');  // sunlit chin plane
+  // Cleanly soften the baked dark MPFB2 cheek soot smudge (especially left cheek y=775..835) with natural warm skin tone!
+  paintSoftEllipse(212, 804, 28, 30, 'rgba(222,174,146,0.58)');
+  paintSoftEllipse(212, 666, 26, 28, 'rgba(222,174,146,0.34)');
+  paintSoftEllipse(189, 682, 18, 22, 'rgba(248,205,176,0.38)');
+  paintSoftEllipse(189, 788, 18, 22, 'rgba(248,205,176,0.42)');
+  paintSoftEllipse(193, 694, 16, 18, 'rgba(204,114,96,0.18)');
+  paintSoftEllipse(193, 776, 16, 18, 'rgba(204,114,96,0.18)');
+  paintSoftEllipse(195, 735, 10, 10, 'rgba(252,216,192,0.34)'); // sunlit nose tip highlight
+  paintSoftEllipse(178, 735, 16, 5, 'rgba(248,214,190,0.28)');  // nose bridge highlight
+  paintSoftEllipse(195, 721, 5, 6, 'rgba(246,206,182,0.30)');   // right alar wing highlight
+  paintSoftEllipse(195, 749, 5, 6, 'rgba(246,206,182,0.30)');   // left alar wing highlight
+  // Subtle natural sub-malar cheek contour & jaw planes (warm umber, never muddy grey!)
+  paintSoftEllipse(224, 672, 18, 18, 'rgba(132,84,64,0.13)');
+  paintSoftEllipse(224, 798, 18, 18, 'rgba(132,84,64,0.13)');
+  paintSoftEllipse(145, 668, 16, 16, 'rgba(128,84,66,0.14)');    // right temple plane
+  paintSoftEllipse(145, 802, 16, 16, 'rgba(128,84,66,0.14)');    // left temple plane
+  paintSoftEllipse(248, 704, 16, 22, 'rgba(116,80,66,0.12)');     // right jaw warmth
+  paintSoftEllipse(248, 766, 16, 22, 'rgba(116,80,66,0.12)');     // left jaw warmth
+  paintSoftEllipse(253, 735, 11, 14, 'rgba(248,208,182,0.28)');  // sunlit chin plane
+  // Sculpted natural warm-rose lower lip & philtrum warmth
+  paintSoftEllipse(237, 735, 5.5, 14, 'rgba(186,104,92,0.38)');
+  paintSoftEllipse(239, 735, 3.2, 10, 'rgba(232,168,154,0.36)');
   // Readable 52-year-old nasolabial smile folds (dark crease + bright upper cheek fold)
   actx.lineCap = 'round';
   for (const [yStart, yEnd, sgn] of [[718, 700, -1], [752, 770, 1]]) {
@@ -382,6 +388,58 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg) {
     actx.restore();
   }
 
+  // 2b) Sculpted multi-strand 1940s French salt-and-pepper moustache painted on BOTH the upper-lip skin recess AND the 3D moustache UV islands!
+  {
+    // Deep natural shadow right behind/under the 3D moustache (never a pale strip peeking out below!)
+    paintSoftEllipse(218, 735, 10, 22, 'rgba(62,40,30,0.42)');
+    // Paint rich multi-strand directional hair onto the 3D moustache UV islands on civ_tram_driver (grey patches at (575..645,96..198) & (920..998,738..818))
+    const rawM = actx.getImageData(0, 0, W, H);
+    const md = rawM.data;
+    const paintMoustacheBox = (bx0, by0, bx1, by1) => {
+      // Tint flat grey moustache pixels to warm deep espresso-salt-and-pepper hair with directional combed strands!
+      for (let py = by0; py < by1; py++) {
+        for (let px = bx0; px < bx1; px++) {
+          const i = (py * W + px) * 4;
+          const r = md[i], g = md[i + 1], b = md[i + 2];
+          if (r + g + b < 70) continue; // skip black atlas background
+          if (Math.abs(r - g) > 22 || Math.abs(g - b) > 22) continue; // only neutral grey moustache hair island!
+          const strand = Math.sin(px * 1.45 + Math.sin(py * 0.25) * 2.2) * 0.5 + 0.5;
+          const fine = Math.sin(px * 3.1 + py * 0.65) * 0.5 + 0.5;
+          const silver = (strand > 0.78 && fine > 0.55) ? 1.0 : 0.0;
+          const base = 0.44 + strand * 0.34 + fine * 0.14;
+          if (silver > 0.5) {
+            md[i] = Math.min(225, Math.round(r * 1.38 + 38));
+            md[i + 1] = Math.min(218, Math.round(g * 1.34 + 34));
+            md[i + 2] = Math.min(206, Math.round(b * 1.26 + 28));
+          } else {
+            md[i] = Math.max(24, Math.min(135, Math.round(r * base * 0.92 + 12)));
+            md[i + 1] = Math.max(18, Math.min(118, Math.round(g * base * 0.80 + 8)));
+            md[i + 2] = Math.max(15, Math.min(104, Math.round(b * base * 0.70 + 6)));
+          }
+        }
+      }
+    };
+    paintMoustacheBox(574, 94, 646, 200);
+    paintMoustacheBox(918, 736, 998, 820);
+    actx.putImageData(rawM, 0, 0);
+
+    // Natural crisp upper eyebrows with individual directional brow hairs
+    actx.lineCap = 'round';
+    for (const [ey, sgn] of [[706, -1], [764, 1]]) {
+      for (let bi = 0; bi < 36; bi++) {
+        const bt = bi / 35;
+        const by = ey - sgn * 14 + sgn * bt * 28;
+        const bx = 149.5 + Math.pow(bt - 0.42, 2) * 8.0 + (mrnd() - 0.5) * 2.4;
+        actx.strokeStyle = bi % 4 === 0 ? 'rgba(136,124,112,0.68)' : 'rgba(56,44,36,0.78)';
+        actx.lineWidth = 1.05;
+        actx.beginPath();
+        actx.moveTo(bx, by);
+        actx.lineTo(bx + 1.8, by + sgn * 3.8);
+        actx.stroke();
+      }
+    }
+  }
+
   // 3) Sculpted, open & symmetric upper/lower eyelids + lash lines on head skin UV (framing real 3D eyeballs evenly!)
   // Gentle warm fill on right upper lid (ey=706, image-left eye) to balance directional brow-shadow asymmetry so both eyes read equally open
   paintSoftEllipse(162, 706, 7.5, 13, 'rgba(250,216,192,0.18)');
@@ -430,26 +488,36 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg) {
     }
     for (const c of eyeClusters) {
       const ex = c.x / c.n, ey = c.y / c.n;
-      // Bright warm-ivory sclera (replaces dark charcoal-grey rgb(85,84,80) so eye whites read clearly at 800px even under brow shadow!)
-      const scGrd = actx.createRadialGradient(ex, ey, 3, ex, ey, 14);
-      scGrd.addColorStop(0, '#fcf9f2');
-      scGrd.addColorStop(0.75, '#f2ece2');
-      scGrd.addColorStop(1, '#dcd2c6');
+      // Natural warm-ivory sclera with subtle anatomical upper-eyelid shadow gradient (eliminates wide staring doll look!)
+      const scGrd = actx.createRadialGradient(ex, ey + 1.5, 2.5, ex, ey, 14);
+      scGrd.addColorStop(0, '#fbf6ee');
+      scGrd.addColorStop(0.68, '#ebe2d6');
+      scGrd.addColorStop(1, '#c9b8aa');
       actx.fillStyle = scGrd;
       actx.beginPath(); actx.arc(ex, ey, 13.5, 0, Math.PI * 2); actx.fill();
-      // Crisp dark outer limbal ring + warm hazel-brown iris + lighter golden inner ring (balanced warm gaze framed cleanly by sclera)
-      actx.fillStyle = '#20150d';
-      actx.beginPath(); actx.arc(ex, ey, 4.95, 0, Math.PI * 2); actx.fill();
-      actx.fillStyle = '#724a26';
-      actx.beginPath(); actx.arc(ex, ey, 4.15, 0, Math.PI * 2); actx.fill();
-      actx.fillStyle = '#9e6e3e';
-      actx.beginPath(); actx.arc(ex, ey, 2.9, 0, Math.PI * 2); actx.fill();
+      // Richer, larger deep walnut-hazel iris with crisp dark limbal ring & warm golden-amber inner depth
+      actx.fillStyle = '#18100a';
+      actx.beginPath(); actx.arc(ex, ey, 5.75, 0, Math.PI * 2); actx.fill();
+      const irGrd = actx.createRadialGradient(ex, ey, 1.8, ex, ey, 5.1);
+      irGrd.addColorStop(0, '#a6743c');
+      irGrd.addColorStop(0.55, '#68411f');
+      irGrd.addColorStop(1, '#2c1a0e');
+      actx.fillStyle = irGrd;
+      actx.beginPath(); actx.arc(ex, ey, 5.05, 0, Math.PI * 2); actx.fill();
       // Jet-black central pupil
-      actx.fillStyle = '#070504';
-      actx.beginPath(); actx.arc(ex, ey, 2.1, 0, Math.PI * 2); actx.fill();
-      // Crisp pure-white sunlit sky catchlight glint (immediately reads as living human eyes at 800px!)
+      actx.fillStyle = '#050403';
+      actx.beginPath(); actx.arc(ex, ey, 2.40, 0, Math.PI * 2); actx.fill();
+      // Soft upper-lid ambient shadow across top edge of eyeball so eyes sit naturally inside sockets
+      const lidSh = actx.createLinearGradient(ex, ey - 10, ex, ey - 1);
+      lidSh.addColorStop(0, 'rgba(36,22,16,0.48)');
+      lidSh.addColorStop(1, 'rgba(36,22,16,0)');
+      actx.fillStyle = lidSh;
+      actx.beginPath(); actx.arc(ex, ey, 13.2, 0, Math.PI * 2); actx.fill();
+      // Bold, crisp pure-white sunlit sky catchlight glint + tiny warm lower-right bounce spark (living expressive human gaze!)
       actx.fillStyle = '#ffffff';
-      actx.beginPath(); actx.arc(ex - 1.3, ey - 1.3, 1.25, 0, Math.PI * 2); actx.fill();
+      actx.beginPath(); actx.arc(ex - 1.7, ey - 1.7, 1.75, 0, Math.PI * 2); actx.fill();
+      actx.fillStyle = 'rgba(255,248,236,0.78)';
+      actx.beginPath(); actx.arc(ex + 1.8, ey + 1.5, 0.72, 0, Math.PI * 2); actx.fill();
     }
   }
   // 4) Clear ear helix rim highlight & dark concha recess
@@ -1347,7 +1415,7 @@ export async function buildParisRealCivilians(
       const walkDur = path ? path.total / speed : 0;
       const cycleDur = path ? 2 * (walkDur + pauseDur) : 1;
       const phaseOffset = paired
-        ? (walkers[i - 1].phaseOffset + 0.90) % cycleDur
+        ? (walkers[i - 1].phaseOffset + 1.55) % cycleDur
         : ((((ch.idx * 0.3719) % 1) + 1) % 1) * cycleDur;
       if (path) {
         movingCount++;
@@ -1458,6 +1526,29 @@ export async function buildParisRealCivilians(
     return 'LOD1';
   };
 
+  const N_W = walkers.length;
+  const _wPx = new Float64Array(N_W);
+  const _wPz = new Float64Array(N_W);
+  const _wNomX = new Float64Array(N_W);
+  const _wNomZ = new Float64Array(N_W);
+  const _wHead = new Float64Array(N_W);
+  const _wWalk = new Float64Array(N_W);
+  const _wTrav = new Float64Array(N_W);
+  const _wDx = new Float64Array(N_W);
+  const _wDz = new Float64Array(N_W);
+
+  const canPlaceWalker = (w, cx, cz) => {
+    if (w.deckY != null && w.path?.bridge) {
+      const br = w.path.bridge;
+      const dx = cx - br.x, dz = cz - br.z;
+      const uBr = dx * br.c + dz * br.s;
+      const vBr = -dx * br.s + dz * br.c;
+      if (Math.abs(uBr) > br.hw - br.ramp * 0.92 || Math.abs(vBr) > br.hd - 0.50) return false;
+      return !hitsCollider(cx, cz, bridgeColliders, 0.42);
+    }
+    return isGroundClear(cx, cz, 0.24);
+  };
+
   const updateCivilians = (t, camera = null, forceAll = false) => {
     const gyFn = tGroundY();
     const useFrustum = !!camera && !forceAll;
@@ -1468,7 +1559,7 @@ export async function buildParisRealCivilians(
     }
     const wantLod = pickLod(camera);
 
-    // Update walking civilians
+    // Pass 1: Compute nominal deterministic positions & headings along each walker's polyline
     for (let i = 0; i < walkers.length; i++) {
       const w = walkers[i];
       let px = w.homeX, pz = w.homeZ, heading = w.homeRy, walkAmt = 0, totalTravel = 0;
@@ -1517,6 +1608,113 @@ export async function buildParisRealCivilians(
           const p1 = samplePolyline(path, d1);
           const tdx = p1[0] - p0[0], tdz = p1[1] - p0[1];
           if (tdx * tdx + tdz * tdz > 1e-6) heading = Math.atan2(tdx, tdz);
+        }
+      }
+      _wPx[i] = _wNomX[i] = px;
+      _wPz[i] = _wNomZ[i] = pz;
+      _wHead[i] = heading;
+      _wWalk[i] = walkAmt;
+      _wTrav[i] = totalTravel;
+    }
+
+    // Pass 2: Smooth right-hand passing & personal-space separation so pedestrians NEVER walk through or cross inside each other!
+    const PASS_DIST = 1.95;
+    const MIN_SEP = 0.96;
+    for (let iter = 0; iter < 3; iter++) {
+      _wDx.fill(0);
+      _wDz.fill(0);
+      for (let i = 0; i < walkers.length; i++) {
+        const wi = walkers[i];
+        const xi = _wPx[i], zi = _wPz[i];
+        const onBrI = wi.deckY != null;
+        for (let j = i + 1; j < walkers.length; j++) {
+          const wj = walkers[j];
+          if (onBrI !== (wj.deckY != null)) continue;
+          const dx = xi - _wPx[j];
+          if (dx > PASS_DIST || dx < -PASS_DIST) continue;
+          const dz = zi - _wPz[j];
+          if (dz > PASS_DIST || dz < -PASS_DIST) continue;
+          const d2 = dx * dx + dz * dz;
+          if (d2 >= PASS_DIST * PASS_DIST) continue;
+          const d = Math.sqrt(d2);
+
+          // Forward vectors & walker-right vectors: fwd=(sin h, cos h), right=(-cos h, sin h)
+          const fiX = Math.sin(_wHead[i]), fiZ = Math.cos(_wHead[i]);
+          const fjX = Math.sin(_wHead[j]), fjZ = Math.cos(_wHead[j]);
+          const riX = -fiZ, riZ = fiX;
+          const rjX = -fjZ, rjZ = fjX;
+
+          // 1) Anticipatory right-hand sidestep when two pedestrians approach or pass each other (iter 0 only)
+          if (iter === 0) {
+            const approach = fiX * fjX + fiZ * fjZ;
+            if (approach < 0.45 && d < PASS_DIST) {
+              const s = Math.max(0, Math.min(1, (PASS_DIST - d) / (PASS_DIST - 0.55)));
+              const smooth = s * s * (3 - 2 * s) * 0.44;
+              _wDx[i] += riX * smooth;
+              _wDz[i] += riZ * smooth;
+              _wDx[j] += rjX * smooth;
+              _wDz[j] += rjZ * smooth;
+            }
+          }
+
+          // 2) Hard personal-space separation whenever center-to-center < MIN_SEP (0.96 m -> clean air gap between shoulders!)
+          if (d < MIN_SEP) {
+            let nx, nz;
+            if (d > 1e-4) {
+              nx = dx / d;
+              nz = dz / d;
+            } else {
+              // Exact overlap tie-break: split cleanly along right/left perpendicular to walker i's heading
+              nx = riX;
+              nz = riZ;
+            }
+            const push = (MIN_SEP - d) * 0.56;
+            _wDx[i] += nx * push;
+            _wDz[i] += nz * push;
+            _wDx[j] -= nx * push;
+            _wDz[j] -= nz * push;
+          }
+        }
+      }
+      // Apply displacements with strict walkability/building/water/bridge-parapet guard (ZERO collision audit violations!)
+      for (let i = 0; i < walkers.length; i++) {
+        const ox = _wDx[i], oz = _wDz[i];
+        if (ox * ox + oz * oz < 1e-8) continue;
+        const w = walkers[i];
+        // Clamp max excursion from nominal route to 1.35 m so pedestrians always stay on their sidewalk/promenade
+        const tx = _wPx[i] + ox, tz = _wPz[i] + oz;
+        const ex = tx - _wNomX[i], ez = tz - _wNomZ[i];
+        const eLen = Math.hypot(ex, ez);
+        const cap = eLen > 1.35 ? 1.35 / eLen : 1.0;
+        const cx = _wNomX[i] + ex * cap, cz = _wNomZ[i] + ez * cap;
+        if (canPlaceWalker(w, cx, cz)) {
+          _wPx[i] = cx;
+          _wPz[i] = cz;
+        } else if (canPlaceWalker(w, _wPx[i] + ox * 0.5, _wPz[i] + oz * 0.5)) {
+          _wPx[i] += ox * 0.5;
+          _wPz[i] += oz * 0.5;
+        } else if (canPlaceWalker(w, _wPx[i] - ox * 0.5, _wPz[i] - oz * 0.5)) {
+          // If blocked against a facade/curb on the right, sidestep left instead of overlapping!
+          _wPx[i] -= ox * 0.5;
+          _wPz[i] -= oz * 0.5;
+        }
+      }
+    }
+
+    // Pass 3: Apply final collision-free positions, subtle natural steering yaw & LOD/animation pose
+    for (let i = 0; i < walkers.length; i++) {
+      const w = walkers[i];
+      const px = _wPx[i], pz = _wPz[i];
+      let heading = _wHead[i];
+      const walkAmt = _wWalk[i], totalTravel = _wTrav[i];
+
+      // Subtle natural body turn toward the sidestep offset while walking (max ±16°)
+      if (walkAmt > 0.15) {
+        const sx = px - _wNomX[i], sz = pz - _wNomZ[i];
+        const sLen = Math.hypot(sx, sz);
+        if (sLen > 0.08) {
+          const rightDot = sx * (-Math.cos(heading)) + sz * Math.sin(heading);
+          heading += Math.max(-0.28, Math.min(0.28, rightDot * 0.42));
         }
       }
 

@@ -342,7 +342,7 @@ const LEAF_MAP_FRAG = /* glsl */ `
       lAlb = pow(clamp(o, 0.0, 1.0), vec3(2.2));
     }
   }
-  diffuseColor.rgb *= lAlb * mix(1.0, vExt.x, 0.75);
+  diffuseColor.rgb *= lAlb * mix(0.58, 1.0, vExt.x);
 `;
 const LEAF_NORMAL_FRAG = /* glsl */ `
   vec3 mN = vec3((tN.rg * 2.0 - 1.0) * 0.85, 0.0);
@@ -425,9 +425,9 @@ function makeMaterials(tex, U, kind, lod = null) {
           #else
           vec3 sunL = vec3(uSunI);
           #endif
-          vec3 trans = diffuseColor.rgb * vec3(1.0, 1.1, 0.55) * (0.06 * uSunI + sunL * (0.3 * back + 0.7 * trl)) * thin * (1.0 - scCov);
-          reflectedLight.directDiffuse += trans * mix(0.6, 1.0, vExt.x);
-          reflectedLight.indirectDiffuse *= 1.45 * mix(1.0, vExt.x, 0.5);`);
+          vec3 trans = diffuseColor.rgb * vec3(1.0, 1.12, 0.64) * (0.18 * uSunI + sunL * (0.42 * back + 0.74 * trl)) * thin * (1.0 - scCov);
+          reflectedLight.directDiffuse += trans * mix(0.82, 1.0, vExt.x);
+          reflectedLight.indirectDiffuse *= 1.85 * mix(0.82, 1.0, vExt.x);`);
     } else {
       f = f.replace('#include <normal_fragment_maps>', `
         vec3 mapN = texture(tArrN, vVUv).xyz * 2.0 - 1.0;

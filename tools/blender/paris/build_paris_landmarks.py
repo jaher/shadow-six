@@ -52,6 +52,7 @@ MAT_DEFS = {
     "stone_limestone": ((0.78, 0.74, 0.66, 1.0), 0.85, 0.0),
     "stone_aged":      ((0.60, 0.56, 0.49, 1.0), 0.90, 0.0),
     "stone_dark":      ((0.44, 0.41, 0.37, 1.0), 0.92, 0.0),
+    "bridge_soffit":   ((0.68, 0.64, 0.56, 1.0), 0.88, 0.0),
     "stone_trim":      ((0.86, 0.82, 0.74, 1.0), 0.80, 0.0),
     "stone_cobble":    ((0.48, 0.47, 0.45, 1.0), 0.88, 0.0),
     "paris_sidewalk_pave": ((0.64, 0.62, 0.58, 1.0), 0.86, 0.02),
@@ -74,6 +75,7 @@ MAT_DEFS = {
     "glass_dormer":    ((0.32, 0.42, 0.50, 1.0), 0.14, 0.28),
     "arc_terrace":     ((0.76, 0.72, 0.64, 1.0), 0.85, 0.0),
     "wood_oak":        ((0.30, 0.21, 0.13, 1.0), 0.82, 0.0),
+    "cart_wood":       ((0.58, 0.44, 0.29, 1.0), 0.78, 0.0),
     "wood_shutter":    ((0.34, 0.40, 0.35, 1.0), 0.78, 0.0),
     "iron_wrought":    ((0.18, 0.19, 0.19, 1.0), 0.50, 0.65),
     "paris_green":     ((0.13, 0.28, 0.20, 1.0), 0.54, 0.30),
@@ -103,9 +105,13 @@ class MeshBuilder:
     def p(x, y, z):
         return Vector((x, -z, y))
 
-    def box(self, mat, cx, cy, cz, sx, sy, sz, rot_y=0.0):
+    def box(self, mat, cx, cy, cz, sx, sy, sz, rot_y=0.0, rot_x=0.0, rot_z=0.0):
         bm = self._bm(mat)
-        m = Matrix.Translation(self.p(cx, cy, cz)) @ Matrix.Rotation(rot_y, 4, 'Z') @ Matrix.Diagonal((sx, sz, sy, 1.0))
+        m = (Matrix.Translation(self.p(cx, cy, cz))
+             @ Matrix.Rotation(rot_y, 4, 'Z')
+             @ Matrix.Rotation(rot_x, 4, 'X')
+             @ Matrix.Rotation(rot_z, 4, 'Y')
+             @ Matrix.Diagonal((sx, sz, sy, 1.0)))
         bmesh.ops.create_cube(bm, size=1.0, matrix=m)
 
     def box_minmax(self, mat, x0, x1, y0, y1, z0, z1):
@@ -762,19 +768,25 @@ def build_notre_dame():
             cx_ch = tx - tw + 0.7 + (2.0 * tw - 1.4) * (k_ch / 3.0)
             for zf_ch, zd_ch in ((ZF, 1), (ZT0, -1)):
                 B.strut("stone_aged", (cx_ch, H_TOWER - 0.25, zf_ch + zd_ch * 0.25), (cx_ch, H_TOWER + 0.15, zf_ch + zd_ch * 1.15), 0.24, 0.28)
-        # Tall Paired Deeply-Recessed Gothic Louvered Belfry Openings on all 4 tower faces!
+        # Tall Paired Gothic Belfry Openings with Authentic Angled Abat-Son Louvres & Central Stone Mullion (ZERO black rubble holes!)
         for ox in (-1.18, 1.18):
             for zface, zdir in ((ZF, 1), (ZT0, -1)):
-                B.box_minmax("stone_dark", tx + ox - 0.68, tx + ox + 0.68, 20.6, 27.4, zface + zdir * 0.02, zface + zdir * 0.28)
+                # Recessed interior belfry backing in weathered stone_aged + central Gothic stone mullion shaft + pointed arch hood
+                B.box_minmax("stone_aged", tx + ox - 0.66, tx + ox + 0.66, 20.6, 27.3, zface + zdir * 0.02, zface + zdir * 0.16)
                 B.arch_ring("stone_trim", tx + ox, 27.1, zface + zdir * 0.28, 0.58, 0.86, 0.38, axis='z', seg=12, pointed=0.48)
-                for ly in range(21, 28):
-                    B.box_minmax("wood_oak", tx + ox - 0.58, tx + ox + 0.58, ly, ly + 0.18, zface + zdir * 0.18, zface + zdir * 0.35)
+                B.box_minmax("stone_trim", tx + ox - 0.09, tx + ox + 0.09, 20.6, 27.1, zface + zdir * 0.16, zface + zdir * 0.34)
+                # 14 tightly stacked overlapping angled lead-sheathed oak abat-son louvre blades!
+                for li in range(14):
+                    ly = 20.85 + li * 0.45
+                    B.box("roof_zinc_warm", tx + ox, ly, zface + zdir * 0.24, 1.20, 0.22, 0.22, rot_x=zdir * 0.48)
             for xface, xdir in ((tx + tw, 1), (tx - tw, -1)):
                 zm = (ZF + ZT0) * 0.5 + ox
-                B.box_minmax("stone_dark", xface + xdir * 0.02, xface + xdir * 0.28, 20.6, 27.4, zm - 0.68, zm + 0.68)
+                B.box_minmax("stone_aged", xface + xdir * 0.02, xface + xdir * 0.16, 20.6, 27.3, zm - 0.66, zm + 0.66)
                 B.arch_ring("stone_trim", xface + xdir * 0.28, 27.1, zm, 0.58, 0.86, 0.38, axis='x', seg=12, pointed=0.48)
-                for ly in range(21, 28):
-                    B.box_minmax("wood_oak", xface + xdir * 0.18, xface + xdir * 0.35, ly, ly + 0.18, zm - 0.58, zm + 0.58)
+                B.box_minmax("stone_trim", xface + xdir * 0.16, xface + xdir * 0.34, 20.6, 27.1, zm - 0.09, zm + 0.09)
+                for li in range(14):
+                    ly = 20.85 + li * 0.45
+                    B.box("roof_zinc_warm", xface + xdir * 0.24, ly, zm, 0.22, 0.22, 1.20, rot_z=-xdir * 0.48)
 
     # CRUCIFORM NAVE, DOUBLE SIDE AISLES & LEAD-SHEATHED ROOFS WITH ORNATE RIDGE CRESTING
     B.box_minmax("stone_limestone", -4.7, 4.7, 0.5, H_NAVE, ZAP, ZT0)
@@ -790,13 +802,37 @@ def build_notre_dame():
     B.box_minmax("roof_lead_trim", -0.14, 0.14, H_RIDGE - 0.04, H_RIDGE + 0.14, ZAP + 0.4, ZT0 - 0.4)
     B.box_minmax("iron_wrought",   -0.05, 0.05, H_RIDGE + 0.13, H_RIDGE + 0.20, ZAP + 0.6, ZT0 - 0.6)
 
-    # Clerestory & Side-Aisle Gothic Lancet Windows + Gargoyle Waterspouts
+    # Clerestory & Side-Aisle Gothic Stained-Glass Lancet Windows with Real Carved Stone Tracery + Gargoyle Waterspouts
+    def add_gothic_lancet(xf_w, y0_w, y1_w, bz_w, sx_w):
+        # Explicit 0..1 UV outward-facing stained-glass lancet panel + stone sill, jambs, central mullion, paired sub-arches & upper oculus!
+        xq_g = xf_w + sx_w * 0.14
+        if sx_w > 0:
+            B.uv_quad("glass_lancet", (xq_g, y0_w, bz_w + 0.84), (xq_g, y0_w, bz_w - 0.84), (xq_g, y1_w, bz_w - 0.84), (xq_g, y1_w, bz_w + 0.84), out_normal=(1.0, 0.0, 0.0))
+        else:
+            B.uv_quad("glass_lancet", (xq_g, y0_w, bz_w - 0.84), (xq_g, y0_w, bz_w + 0.84), (xq_g, y1_w, bz_w + 0.84), (xq_g, y1_w, bz_w - 0.84), out_normal=(-1.0, 0.0, 0.0))
+        # Outer pointed Gothic hood arch + recessed stone jambs + sill
+        B.arch_ring("stone_trim", xf_w + sx_w * 0.24, y1_w - 0.18, bz_w, 0.74, 0.98, 0.34, axis='x', seg=10, pointed=0.38)
+        B.box_minmax("stone_trim", xf_w, xf_w + sx_w * 0.28, y0_w - 0.16, y0_w + 0.06, bz_w - 0.96, bz_w + 0.96)
+        for jz in (-0.88, 0.88):
+            B.box_minmax("stone_trim", xf_w, xf_w + sx_w * 0.26, y0_w, y1_w - 0.12, bz_w + jz - 0.09, bz_w + jz + 0.09)
+        # Carved central vertical Gothic stone mullion + horizontal transom + paired sub-lancet arches + crown oculus tracery!
+        y_split = y1_w - 0.92
+        B.box_minmax("stone_trim", xf_w + sx_w * 0.12, xf_w + sx_w * 0.25, y0_w, y_split + 0.10, bz_w - 0.075, bz_w + 0.075)
+        B.box_minmax("stone_trim", xf_w + sx_w * 0.12, xf_w + sx_w * 0.23, (y0_w + y_split) * 0.5 - 0.05, (y0_w + y_split) * 0.5 + 0.05, bz_w - 0.84, bz_w + 0.84)
+        for sub_z in (-0.42, 0.42):
+            B.arch_ring("stone_trim", xf_w + sx_w * 0.22, y_split, bz_w + sub_z, 0.33, 0.44, 0.18, axis='x', seg=8, pointed=0.34)
+        # Small Gothic rose oculus tucked cleanly into the upper pointed tympanum above the twin lancets
+        y_top_oc = y1_w - 0.24
+        for rk in range(8):
+            a0 = rk * (math.tau / 8.0); a1 = (rk + 1) * (math.tau / 8.0)
+            B.strut("stone_trim",
+                    (xf_w + sx_w * 0.22, y_top_oc + math.sin(a0) * 0.32, bz_w + math.cos(a0) * 0.32),
+                    (xf_w + sx_w * 0.22, y_top_oc + math.sin(a1) * 0.32, bz_w + math.cos(a1) * 0.32), 0.085, 0.12)
+
     for bz in [15.0, 11.6, 8.2, 4.8, -8.0, -11.4, -14.8, -18.0]:
         for sx in (-1, 1):
-            B.box_minmax("glass_lancet", sx * 4.65, sx * 4.92, 9.8, 13.4, bz - 0.88, bz + 0.88)
-            B.arch_ring("stone_trim", sx * 4.82, 13.2, bz, 0.74, 0.98, 0.34, axis='x', seg=10, pointed=0.38)
-            B.box_minmax("glass_lancet", sx * 8.85, sx * 9.12, 2.4, 6.4, bz - 0.88, bz + 0.88)
-            B.arch_ring("stone_trim", sx * 9.02, 6.2, bz, 0.74, 0.98, 0.34, axis='x', seg=10, pointed=0.38)
+            add_gothic_lancet(sx * 4.70, 9.8, 13.4, bz, sx)
+            add_gothic_lancet(sx * 8.90, 2.4, 6.4, bz, sx)
             # Projecting stone gargoyle waterspout from upper nave cornice!
             B.strut("stone_aged", (sx * 4.8, H_NAVE - 0.3, bz), (sx * 5.9, H_NAVE - 0.1, bz), 0.22, 0.24)
 
@@ -823,8 +859,35 @@ def build_notre_dame():
     z_trm = (ZTR_S + ZTR_N) * 0.5
     for sx in (-1, 1):
         xf = sx * TR_W
-        # Steep Gothic triangular transept gable + pierced tympanum rose + twin flanking spirelet turrets
-        B.gable_roof("stone_trim", xf - 0.40, xf + 0.40, ZTR_N, ZTR_S, H_NAVE, H_RIDGE + 2.2, axis='x')
+        # Steep Gothic triangular transept gable in COURSED ASHLAR LIMESTONE (matches towers!) + raking coping, crockets & blind gable oculus!
+        B.gable_roof("stone_limestone", xf - 0.40, xf + 0.40, ZTR_N, ZTR_S, H_NAVE, H_RIDGE + 2.2, axis='x')
+        # Horizontal molded Gothic cornice belt separating the rose-window storey from the gable triangle
+        B.box_minmax("stone_trim", xf - 0.54, xf + 0.54, H_NAVE - 0.16, H_NAVE + 0.16, ZTR_N - 0.12, ZTR_S + 0.12)
+        # Raking carved stone gable coping ribs & Gothic crocket stones climbing both slopes to the apex finial!
+        y_apex = H_RIDGE + 2.2
+        for z_edge in (ZTR_N, ZTR_S):
+            B.strut("stone_trim", (xf + sx * 0.24, H_NAVE, z_edge), (xf + sx * 0.24, y_apex + 0.12, z_trm), 0.36, 0.34)
+            for ck in range(1, 5):
+                ft = ck / 5.0
+                cz_c = z_edge + (z_trm - z_edge) * ft
+                cy_c = H_NAVE + (y_apex - H_NAVE) * ft + 0.28
+                B.box_minmax("stone_trim", xf + sx * 0.10 - 0.16, xf + sx * 0.10 + 0.32, cy_c - 0.14, cy_c + 0.22, cz_c - 0.14, cz_c + 0.14)
+        # Carved apex stone finial pinnacle crowning the transept gable
+        B.cylinder("stone_trim", xf + sx * 0.12, y_apex, y_apex + 1.35, z_trm, 0.26, 0.04, seg=4, rot_y=math.pi * 0.25)
+        # Carved Gothic blind gable oculus medallion (complete 360° stone ring + 6 radiating tracery spokes)
+        y_oc = H_NAVE + (y_apex - H_NAVE) * 0.36
+        B.uv_disc("stone_aged", xf + sx * 0.43, y_oc, z_trm, 1.02, axis='x', normal_dir=sx, seg=16)
+        r_oc = 1.08
+        for rk in range(16):
+            a0 = rk * (math.tau / 16.0)
+            a1 = (rk + 1) * (math.tau / 16.0)
+            B.strut("stone_trim",
+                    (xf + sx * 0.48, y_oc + math.sin(a0) * r_oc, z_trm + math.cos(a0) * r_oc),
+                    (xf + sx * 0.48, y_oc + math.sin(a1) * r_oc, z_trm + math.cos(a1) * r_oc), 0.18, 0.22)
+        for rk in range(6):
+            ra = rk * (math.tau / 6.0)
+            B.strut("stone_trim", (xf + sx * 0.48, y_oc, z_trm),
+                    (xf + sx * 0.48, y_oc + math.sin(ra) * 0.98, z_trm + math.cos(ra) * 0.98), 0.11, 0.14)
         for oz in (ZTR_N + 0.4, ZTR_S - 0.4):
             B.box_minmax("stone_limestone", xf - 0.78, xf + 0.78, 0.5, H_NAVE + 3.0, oz - 0.70, oz + 0.70)
             B.cylinder("stone_trim", xf, H_NAVE + 3.0, H_NAVE + 7.6, oz, 0.62, 0.05, seg=4, rot_y=math.pi * 0.25)
@@ -851,26 +914,55 @@ def build_notre_dame():
         B.strut("stone_limestone", (px * 0.95, 11.2, pz), (dx * 4.6, 13.8, ZAP + dz * 4.6), 0.46, 0.72)
         B.strut("stone_limestone", (px * 0.95, 8.2, pz),  (dx * 4.6, 10.8, ZAP + dz * 4.6), 0.42, 0.62)
 
-    # VIOLLET-LE-DUC'S ICONIC 1944 CROSSING SPIRE ("LA FLÈCHE", y = 18.4 .. 43.2 m!)
-    B.cylinder("roof_lead", 0.0, 18.4, 22.4, z_trm, 2.05, 1.82, seg=8)
-    # 4 sleek dark-lead spire corner buttress pinnacles hugged tightly to the crossing drum (ZERO green picket pegs on the slate roof!)
+    # VIOLLET-LE-DUC'S ICONIC 1944 CROSSING SPIRE ("LA FLÈCHE", y = 18.0 .. 44.2 m!)
+    # 1) Sturdy octagonal patinated lead crossing plinth + 4 stepped diagonal Apostle/Evangelist buttress wings!
+    B.cylinder("roof_lead",      0.0, 18.0, 21.4, z_trm, 2.48, 2.12, seg=8)
+    B.cylinder("roof_lead_trim", 0.0, 21.2, 21.75, z_trm, 2.26, 2.18, seg=8)
     for k in range(4):
         a = math.pi * 0.25 + k * math.pi * 0.5
-        B.cylinder("roof_lead_trim", math.cos(a) * 1.92, 18.6, 23.6, z_trm + math.sin(a) * 1.92, 0.30, 0.05, seg=6)
-    # Two-tier open Gothic belfry lantern + crocketed octagonal needle + gilded cross & rooster finial!
+        ca, sa = math.cos(a), math.sin(a)
+        # Diagonal lead buttress spine descending onto the crossing ridges with 3 stepped Apostle copper-lead statue pinnacles!
+        B.strut("roof_lead_trim", (ca * 1.95, 22.8, z_trm + sa * 1.95), (ca * 3.45, 18.4, z_trm + sa * 3.45), 0.42, 0.65)
+        for st_i, (sr, sy, sh) in enumerate([(2.15, 22.2, 2.65), (2.75, 20.4, 2.15), (3.30, 18.8, 1.75)]):
+            B.cylinder("roof_zinc_patina", ca * sr, sy, sy + sh * 0.65, z_trm + sa * sr, 0.22, 0.16, seg=6)
+            B.cylinder("roof_lead_trim",   ca * sr, sy + sh * 0.60, sy + sh, z_trm + sa * sr, 0.26, 0.04, seg=6)
+
+    # 2) Two-tier open Gothic pointed-arch gallery lantern with gablet canopies crowning every bay of BOTH tiers!
+    B.cylinder("roof_lead_trim", 0.0, 21.4, 27.6, z_trm, 0.92, 0.72, seg=8)  # dark inner oak-and-lead spire core visible inside open arches
+    for tier_y0, tier_y1, r_col, h_gab in [(21.6, 24.6, 1.88, 1.15), (24.7, 27.6, 1.56, 1.05)]:
+        for k in range(8):
+            a0 = k * math.pi * 0.25
+            a1 = (k + 1) * math.pi * 0.25
+            am = 0.5 * (a0 + a1)
+            # Slender octagonal corner colonnette + outer miniature pinnacle spirelet
+            B.cylinder("roof_lead",      math.cos(a0) * r_col, tier_y0, tier_y1, z_trm + math.sin(a0) * r_col, 0.16, 0.14, seg=6)
+            B.cylinder("roof_lead_trim", math.cos(a0) * (r_col + 0.16), tier_y1 - 0.15, tier_y1 + 1.15, z_trm + math.sin(a0) * (r_col + 0.16), 0.16, 0.03, seg=4)
+            # Pointed Gothic gablet canopy bridging every open gallery bay!
+            pL = (math.cos(a0) * r_col, tier_y1 - 0.35, z_trm + math.sin(a0) * r_col)
+            pR = (math.cos(a1) * r_col, tier_y1 - 0.35, z_trm + math.sin(a1) * r_col)
+            pT = (math.cos(am) * (r_col + 0.06), tier_y1 + h_gab, z_trm + math.sin(am) * (r_col + 0.06))
+            B.strut("roof_lead_trim", pL, pT, 0.13, 0.16)
+            B.strut("roof_lead_trim", pR, pT, 0.13, 0.16)
+        B.cylinder("roof_lead_trim", 0.0, tier_y1 - 0.18, tier_y1 + 0.18, z_trm, r_col + 0.16, r_col + 0.10, seg=8)
+
+    # 3) Richly ribbed & densely crocketed octagonal lead spire needle + ornate gilded cross & cockerel finial!
+    B.cylinder("roof_lead", 0.0, 27.5, 42.0, z_trm, 1.38, 0.10, seg=8)
     for k in range(8):
         a = k * math.pi * 0.25
-        B.cylinder("roof_lead", math.cos(a) * 1.55, 22.2, 26.8, z_trm + math.sin(a) * 1.55, 0.18, 0.14, seg=6)
-    B.cylinder("roof_lead_trim", 0.0, 26.4, 27.6, z_trm, 1.75, 1.42, seg=8)
-    B.cylinder("roof_lead", 0.0, 27.4, 41.2, z_trm, 1.30, 0.09, seg=8)
-    # Spire crockets stepping up the octagonal needle ribs
-    for h_cr in [29.0, 31.5, 34.0, 36.5, 39.0]:
-        r_cr = 1.30 * (1.0 - (h_cr - 27.4) / 13.8) + 0.14
-        for k in range(4):
-            a = k * math.pi * 0.5
-            B.box("roof_lead_trim", math.cos(a) * r_cr, h_cr, z_trm + math.sin(a) * r_cr, 0.22, 0.22, 0.22)
-    B.cylinder("gold_gilt", 0.0, 40.9, 43.2, z_trm, 0.08, 0.05, seg=8)
-    B.box("gold_gilt", 0.0, 42.15, z_trm, 1.10, 0.14, 0.14)
+        ca, sa = math.cos(a), math.sin(a)
+        B.strut("roof_lead_trim", (ca * 1.40, 27.6, z_trm + sa * 1.40), (ca * 0.12, 41.9, z_trm + sa * 0.12), 0.11, 0.11)
+    # 9 dense tiers of sculpted Viollet-le-Duc Gothic lead crocket hooks stepping up all 8 octagonal spire ribs!
+    for ti in range(9):
+        h_cr = 28.6 + ti * 1.45
+        frac = (h_cr - 27.5) / 14.5
+        r_cr = 1.38 * (1.0 - frac) + 0.14
+        sz_c = max(0.11, 0.22 * (1.0 - frac * 0.45))
+        for k in range(8):
+            a = k * math.pi * 0.25
+            B.box("roof_lead_trim", math.cos(a) * r_cr, h_cr, z_trm + math.sin(a) * r_cr, sz_c, sz_c * 1.25, sz_c)
+    B.cylinder("gold_gilt", 0.0, 41.7, 44.2, z_trm, 0.10, 0.05, seg=8)
+    B.box("gold_gilt",      0.0, 43.1, z_trm, 1.25, 0.15, 0.15)
+    B.cylinder("gold_gilt", 0.0, 42.75, 43.45, z_trm, 0.34, 0.34, seg=8)  # gilded crown-of-thorns ring around cross!
 
     B.finalize_and_export(os.path.join(OUT_DIR, "notre_dame.glb"), "notre_dame")
 
@@ -1595,20 +1687,20 @@ def build_paris_bridge(span_z, width_x, arches, name):
             B.explicit_uv_faces.add(("bridge_pave", f))
         except ValueError:
             pass
-        # Underside soffit of roadway slab (downward-facing normal toward river!) so looking under the arch shows clean dark shaded stone vaulting
-        B.soffit_quad("stone_dark", (-hw + 1.35, y0 - slab_t, z0), (-hw + 1.35, y1 - slab_t, z1), (hw - 1.35, y1 - slab_t, z1), (hw - 1.35, y0 - slab_t, z0), uv_scale=2.5)
-        # Left & right raised aged-granite sidewalks + high-contrast curbstone step + warm weathered Parisian limestone parapets!
+        # Underside soffit of roadway slab (downward-facing normal toward river!) in warm-bounced coursed limestone
+        B.soffit_quad("bridge_soffit", (-hw + 1.35, y0 - slab_t, z0), (-hw + 1.35, y1 - slab_t, z1), (hw - 1.35, y1 - slab_t, z1), (hw - 1.35, y0 - slab_t, z0), uv_scale=2.5)
+        # Left & right raised aged-granite sidewalks + high-contrast curbstone step + authentic Lutetian limestone parapets!
         for sx in (-1, 1):
             x_in, x_out = (hw - 1.35, hw) if sx > 0 else (-hw, -hw + 1.35)
             B.roof_quad("stone_aged", (x_in, y0 + 0.18, z0), (x_out, y0 + 0.18, z0), (x_out, y1 + 0.18, z1), (x_in, y1 + 0.18, z1), uv_scale=2.2)
             # Bold granite curbstone & dark gutter channel clearly framing the cobblestone carriageway!
             B.strut("stone_pale", (sx * (hw - 1.32), y0 + 0.12, z0), (sx * (hw - 1.32), y1 + 0.12, z1), 0.24, 0.22)
             B.strut("stone_dark", (sx * (hw - 1.48), y0 + 0.02, z0), (sx * (hw - 1.48), y1 + 0.02, z1), 0.14, 0.05)
-            # Outer stone fascia / cornice band + parapet plinth & coping rail sloping cleanly with the camelback!
-            B.strut("stone_aged", (sx * (hw + 0.12), y0 - 0.14, z0), (sx * (hw + 0.12), y1 - 0.14, z1), 0.46, 0.34)
-            B.strut("stone_warm", (sx * (hw - 0.26), y0 + 0.42, z0), (sx * (hw - 0.26), y1 + 0.42, z1), 0.54, 0.56)
-            B.strut("stone_aged", (sx * (hw - 0.26), y0 + 0.88, z0), (sx * (hw - 0.26), y1 + 0.88, z1), 0.38, 0.42)
-            B.strut("stone_warm", (sx * (hw - 0.26), y0 + 1.18, z0), (sx * (hw - 0.26), y1 + 1.18, z1), 0.64, 0.22)
+            # Outer carved Lutetian limestone cornice + ashlar parapet wall & pale limestone coping rail (ZERO orange-brown boards!)
+            B.strut("stone_aged",      (sx * (hw + 0.12), y0 - 0.14, z0), (sx * (hw + 0.12), y1 - 0.14, z1), 0.46, 0.34)
+            B.strut("stone_limestone", (sx * (hw - 0.26), y0 + 0.42, z0), (sx * (hw - 0.26), y1 + 0.42, z1), 0.54, 0.56)
+            B.strut("stone_aged",      (sx * (hw - 0.26), y0 + 0.88, z0), (sx * (hw - 0.26), y1 + 0.88, z1), 0.38, 0.42)
+            B.strut("stone_pale",      (sx * (hw - 0.26), y0 + 1.18, z0), (sx * (hw - 0.26), y1 + 1.18, z1), 0.64, 0.22)
             if i % 2 == 0:
                 B.box_minmax("stone_aged", sx * (hw - 0.60), sx * (hw + 0.08), ym + 0.14, ym + 1.16, z0 - 0.24, z0 + 0.24)
 
@@ -1617,7 +1709,7 @@ def build_paris_bridge(span_z, width_x, arches, name):
         for sz in (-1, 1):
             zp = sz * (hs - 0.65)
             yp = deck_y(zp)
-            B.box_minmax("stone_warm", sx * (hw - 0.78), sx * (hw + 0.28), y_water - 0.06, yp + 1.64, zp - 0.65, zp + 0.65)
+            B.box_minmax("stone_limestone", sx * (hw - 0.78), sx * (hw + 0.28), y_water - 0.06, yp + 1.64, zp - 0.65, zp + 0.65)
             B.box_minmax("stone_aged", sx * (hw - 0.88), sx * (hw + 0.38), yp + 1.66, yp + 1.94, zp - 0.75, zp + 0.75)
             lx = sx * (hw - 0.24)
             B.cylinder("paris_green", lx, yp + 1.92, yp + 4.10, zp, 0.11, 0.07, seg=10)
@@ -1644,10 +1736,10 @@ def build_paris_bridge(span_z, width_x, arches, name):
         yp = deck_y(zp)
         B.box_minmax("stone_aged", -hw - 0.15, hw + 0.15, y_water, yp - 0.55, zp - 0.95, zp + 0.95)
         for sx in (-1, 1):
-            # Pointed triangular cutwater prow + smooth semicircular Pont-Neuf stone refuge balcony + double-globe lamp!
-            B.cylinder("stone_dark", sx * (hw + 1.05), y_water, yp - 0.32, zp, 1.65, 1.48, seg=6)
-            B.cylinder("stone_aged", sx * (hw + 0.78), yp - 0.32, yp + 0.16, zp, 1.56, 1.52, seg=14)
-            B.cylinder("stone_warm", sx * (hw + 0.78), yp + 0.16, yp + 1.22, zp, 1.46, 1.46, seg=14)
+            # Pointed triangular cutwater prow in weathered Lutetian ashlar limestone (matches arch — ZERO black basalt!) + refuge + lamp!
+            B.cylinder("stone_aged",      sx * (hw + 1.05), y_water, yp - 0.32, zp, 1.65, 1.48, seg=6)
+            B.cylinder("stone_limestone", sx * (hw + 0.78), yp - 0.32, yp + 0.16, zp, 1.56, 1.52, seg=14)
+            B.cylinder("stone_limestone", sx * (hw + 0.78), yp + 0.16, yp + 1.22, zp, 1.46, 1.46, seg=14)
             lx = sx * (hw + 0.36)
             B.cylinder("paris_green", lx, yp + 1.20, yp + 2.05, zp, 0.22, 0.14, seg=10)
             B.cylinder("paris_green", lx, yp + 2.05, yp + 4.35, zp, 0.09, 0.065, seg=10)
@@ -1672,8 +1764,8 @@ def build_paris_bridge(span_z, width_x, arches, name):
             z1 = zc - math.cos(a1) * half_span
             y0 = min(y_spring + (math.sin(a0) ** 0.85) * rise, max(y_spring, deck_y(z0) - slab_t - 0.04))
             y1 = min(y_spring + (math.sin(a1) ** 0.85) * rise, max(y_spring, deck_y(z1) - slab_t - 0.04))
-            # True hollow curved stone barrel-vault soffit (downward-facing normal!) spanning cleanly across the width of the bridge (-hw .. +hw)!
-            B.soffit_quad("stone_dark", (-hw + 0.1, y0, z0), (-hw + 0.1, y1, z1), (hw - 0.1, y1, z1), (hw - 0.1, y0, z0), uv_scale=2.5)
+            # True hollow curved stone barrel-vault soffit (downward-facing normal!) in lit coursed ashlar limestone spanning cleanly across the bridge!
+            B.soffit_quad("bridge_soffit", (-hw + 0.1, y0, z0), (-hw + 0.1, y1, z1), (hw - 0.1, y1, z1), (hw - 0.1, y0, z0), uv_scale=2.5)
             # Side spandrel masonry infill STRICTLY ABOVE the curved arch ring (leaving the entire archway OPEN!)
             ym = 0.5 * (y0 + y1)
             zm = 0.5 * (z0 + z1)
@@ -1683,7 +1775,7 @@ def build_paris_bridge(span_z, width_x, arches, name):
                 B.strut("stone_aged", (sx * (hw + 0.16), y0, z0), (sx * (hw + 0.16), y1, z1), 0.36, 0.42)
                 if yd_m - 0.25 > ym + 0.08:
                     dz_seg = max(0.30, abs(z1 - z0) + 0.04)
-                    B.box_minmax("stone_warm", sx * (hw - 0.34), sx * (hw - 0.04), ym, yd_m - 0.20, zm - dz_seg * 0.5, zm + dz_seg * 0.5)
+                    B.box_minmax("stone_limestone", sx * (hw - 0.34), sx * (hw - 0.04), ym, yd_m - 0.20, zm - dz_seg * 0.5, zm + dz_seg * 0.5)
         # Sculpted central keystone crowning each arch on both sides
         for sx in (-1, 1):
             B.box_minmax("stone_aged", sx * (hw - 0.06), sx * (hw + 0.38), y_arch_top - 0.25, deck_y(zc) - 0.08, zc - 0.42, zc + 0.42)
@@ -1815,30 +1907,42 @@ def build_paris_props():
     B.cylinder("stone_trim",         0.0,  7.12,  7.46, -0.05, 0.33, 0.36, seg=8)
     B.finalize_and_export(os.path.join(OUT_DIR, "paris_statue_monument.glb"), "paris_statue")
 
-    # Authentic 1940s Occupied-Paris Wooden Horse-Drawn Supply Cart ("Charrette") with real spoked wheels!
+    # Authentic 1940s Occupied-Paris Wooden Horse-Drawn Supply Cart ("Charrette") with visible slatted timber planks, iron bands & spoked wheels!
     B = MeshBuilder()
     for sz in (-0.95, 0.95):
-        # 12-segment circular wooden wheel rim & spokes standing upright in the XY plane
         wr = 0.62
         for k in range(12):
             a0 = (k / 12.0) * math.tau
             a1 = ((k + 1) / 12.0) * math.tau
             p0 = (math.cos(a0) * wr, wr + math.sin(a0) * wr, sz)
             p1 = (math.cos(a1) * wr, wr + math.sin(a1) * wr, sz)
-            B.strut("wood_oak", p0, p1, 0.085)
+            B.strut("cart_wood", p0, p1, 0.085)
+            # Outer metallic wrought-iron wheel tire rim
+            t0 = (math.cos(a0) * (wr + 0.03), wr + math.sin(a0) * (wr + 0.03), sz)
+            t1 = (math.cos(a1) * (wr + 0.03), wr + math.sin(a1) * (wr + 0.03), sz)
+            B.strut("iron_wrought", t0, t1, 0.032, 0.088)
             if k % 2 == 0:
-                B.strut("wood_oak", (0.0, wr, sz), p0, 0.045)
-        B.box("iron_wrought", 0.0, wr, sz, 0.20, 0.20, 0.22)
+                B.strut("cart_wood", (0.0, wr, sz), p0, 0.045)
+        B.box("iron_wrought", 0.0, wr, sz, 0.22, 0.22, 0.24)
     B.box_minmax("iron_wrought", -0.10, 0.10, 0.55, 0.70, -1.05, 1.05)
-    # Slatted timber cart bed + side rails + shafts (+X front)
-    B.box_minmax("wood_oak", -1.65, 1.55, 0.72, 0.88, -0.82, 0.82)
+    # Slatted warm-oak cart bed + separated horizontal side-rail planks (visible daylight slats!) + vertical stanchions & iron corner bands + shafts!
+    B.box_minmax("cart_wood", -1.65, 1.55, 0.72, 0.88, -0.82, 0.82)
     for sz in (-0.82, 0.82):
-        B.box_minmax("wood_oak", -1.65, 1.55, 0.88, 1.48, sz - 0.06, sz + 0.06)
-        B.box_minmax("wood_oak",  1.50, 3.35, 0.78, 0.88, sz * 0.68 - 0.05, sz * 0.68 + 0.05)  # shafts
-    B.box_minmax("wood_oak", -1.65, -1.55, 0.88, 1.48, -0.82, 0.82)
-    # Cargo: wine barrels + burlap flour/potato sacks
-    B.cylinder("wood_oak",  -0.75, 0.88, 1.72, -0.32, 0.34, 0.32, seg=10)
-    B.cylinder("wood_oak",  -0.75, 0.88, 1.72,  0.36, 0.34, 0.32, seg=10)
+        for py0, py1 in [(0.90, 1.06), (1.11, 1.27), (1.32, 1.48)]:
+            B.box_minmax("cart_wood", -1.65, 1.55, py0, py1, sz - 0.055, sz + 0.055)
+        # Vertical outer timber stakes & forged iron corner brackets
+        for sx_r in (-1.58, -0.56, 0.48, 1.48):
+            B.box_minmax("cart_wood", sx_r - 0.05, sx_r + 0.05, 0.72, 1.54, sz - 0.075, sz + 0.075)
+            B.box_minmax("iron_wrought", sx_r - 0.06, sx_r + 0.06, 0.86, 0.94, sz - 0.085, sz + 0.085)
+            B.box_minmax("iron_wrought", sx_r - 0.06, sx_r + 0.06, 1.38, 1.46, sz - 0.085, sz + 0.085)
+        B.box_minmax("cart_wood",  1.50, 3.35, 0.78, 0.88, sz * 0.68 - 0.05, sz * 0.68 + 0.05)  # shafts
+    for py0, py1 in [(0.90, 1.06), (1.11, 1.27), (1.32, 1.48)]:
+        B.box_minmax("cart_wood", -1.66, -1.54, py0, py1, -0.82, 0.82)
+    # Cargo: warm oak wine barrels with iron hoops + burlap flour/potato sacks
+    for bz_b in (-0.32, 0.36):
+        B.cylinder("cart_wood",    -0.75, 0.88, 1.72, bz_b, 0.34, 0.32, seg=10)
+        B.cylinder("iron_wrought", -0.75, 1.04, 1.10, bz_b, 0.35, 0.35, seg=10)
+        B.cylinder("iron_wrought", -0.75, 1.48, 1.54, bz_b, 0.34, 0.34, seg=10)
     B.box_minmax("book_pages", 0.10, 1.25, 0.88, 1.42, -0.62, 0.62)
     B.box_minmax("book_pages", 0.25, 1.10, 1.40, 1.78, -0.45, 0.45)
     B.finalize_and_export(os.path.join(OUT_DIR, "paris_horse_cart.glb"), "paris_horse_cart")
