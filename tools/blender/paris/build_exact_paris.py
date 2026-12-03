@@ -171,7 +171,7 @@ def build_louvre_palace():
 
     def pavilion(cx, cz, pw=4.8, pd=4.8, h=H_WALL + 1.4, rh=H_RIDGE + 2.8, is_central=False):
         x0, x1, z0, z1 = cx - pw * 0.5, cx + pw * 0.5, cz - pd * 0.5, cz + pd * 0.5
-        B.box_minmax("stone_warm", x0, x1, -0.2, h, z0, z1)
+        B.box_minmax("stone_limestone", x0, x1, -0.2, h, z0, z1)
         B.mansard_roof("roof_slate", x0 - 0.08, x1 + 0.08, z0 - 0.08, z1 + 0.08, h, rh - 0.65, rh, inset_mid=0.82, inset_top=1.62)
         # Authentic grey-slate Louvre pavilion glazed skylight lantern (reflective sky glass + slender wrought-iron glazing bars & corner finials!)
         rxp, rzp = pw * 0.21, pd * 0.21
@@ -1457,7 +1457,7 @@ def add_paris_parcel(B, pts, style, edge_roles, rng, is_apron=False):
         return max(1.65, min(3.85, span * 0.5 * rng.uniform(low_ratio, high_ratio)))
 
     if roof_type == "verriere_glass":
-        # Authentic Parisian atelier roof: standing-seam weathered zinc slopes + raised wrought-iron ridge skylight monitor (NO flat dark-blue glass slab!)
+        # Authentic Parisian atelier roof: standing-seam weathered zinc slopes + traditional dressed-stone chimney stack with terracotta pots (ZERO dark untextured ridge box!)
         rise = compute_pitch_rise(pts, 0.44, 0.60)
         y_top = h_eave + rise
         roof_slope_mat = "roof_zinc_mid"
@@ -1467,11 +1467,13 @@ def add_paris_parcel(B, pts, style, edge_roles, rng, is_apron=False):
             rdx, rdz = rb[0] - ra[0], rb[1] - ra[1]
             rL = math.hypot(rdx, rdz)
             if rL > 2.2:
+                rux, ruz = rdx / rL, rdz / rL
                 rmx, rmz = 0.5 * (ra[0] + rb[0]), 0.5 * (ra[1] + rb[1])
                 r_ang = -math.atan2(rdz, rdx)
-                B.box("iron_wrought", rmx, y_top + 0.32, rmz, rL * 0.62, 0.55, 1.35, rot_y=r_ang)
-                B.box("glass_dark",   rmx, y_top + 0.34, rmz, rL * 0.56, 0.38, 1.40, rot_y=r_ang)
-                B.box("roof_lead_trim", rmx, y_top + 0.64, rmz, rL * 0.66, 0.12, 1.48, rot_y=r_ang)
+                B.box("stone_aged", rmx, y_top + 0.55, rmz, 1.40, 1.35, 0.72, rot_y=r_ang)
+                B.box("stone_trim", rmx, y_top + 1.26, rmz, 1.56, 0.16, 0.86, rot_y=r_ang)
+                for po in (-0.38, 0.0, 0.38):
+                    B.cylinder("terracotta", rmx + rux * po, y_top + 1.32, y_top + 1.76, rmz + ruz * po, 0.11, 0.09, seg=6)
     elif roof_type == "balustrade_flat":
         # Place de la Concorde Gabriel parapet balustrade enclosing a recessed pitched hipped zinc roof!
         add_poly_prism(B, "stone_trim", pts, h_eave, h_eave + 0.92)

@@ -1433,6 +1433,191 @@ function makeCartWoodPBR() {
   return { map, normalMap };
 }
 
+/**
+ * Authentic vertical Parisian painted-wood paneled shutters ("volets à panneaux" — ZERO horizontal vent slats!):
+ * Vertical outer stiles, central rail, recessed vertical beveled panels & subtle vertical brushed wood grain.
+ */
+function makeParisShutterPBR(baseHex, seed = 19441) {
+  if (!HAS_DOM) return {};
+  const S = 512;
+  const cD = document.createElement('canvas'); cD.width = cD.height = S;
+  const cN = document.createElement('canvas'); cN.width = cN.height = S;
+  const gD = cD.getContext('2d'), gN = cN.getContext('2d');
+  const R = makeRng(seed);
+  const col = new THREE.Color(baseHex);
+  const br = Math.round(col.r * 255), bg = Math.round(col.g * 255), bb = Math.round(col.b * 255);
+  const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+
+  gD.fillStyle = `rgb(${br},${bg},${bb})`; gD.fillRect(0, 0, S, S);
+  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
+
+  // Subtle vertical brushed-paint wood grain across the whole shutter leaf
+  for (let i = 0; i < 420; i++) {
+    const x = R() * S, y = R() * S, h = 40 + R() * 180;
+    const d = (R() - 0.5) * 20;
+    gD.fillStyle = `rgba(${clamp(br + d)},${clamp(bg + d)},${clamp(bb + d)},0.18)`;
+    gD.fillRect(x, y, 1.5 + R() * 2.5, h);
+  }
+
+  // 2 tall vertical Parisian shutter leaves side-by-side in the 512px tile (so each narrow shutter wing shows clean vertical stile + recessed vertical panels!)
+  for (let leaf = 0; leaf < 2; leaf++) {
+    const ox = leaf * 256;
+    const w = 256;
+    // Outer vertical leaf seam
+    gD.fillStyle = 'rgba(0,0,0,0.42)'; gD.fillRect(ox, 0, 5, S); gD.fillRect(ox + w - 4, 0, 4, S);
+    gD.fillStyle = 'rgba(255,255,255,0.16)'; gD.fillRect(ox + 5, 0, 3, S);
+    gN.fillStyle = 'rgb(70,128,236)'; gN.fillRect(ox, 0, 6, S);
+    gN.fillStyle = 'rgb(186,128,236)'; gN.fillRect(ox + w - 6, 0, 6, S);
+
+    // Tall upper & lower vertical fielded wooden panels inside vertical outer stiles (ZERO horizontal vent slats!)
+    const padX = 28;
+    const panels = [[22, 226], [268, 222]];
+    for (const [py, ph] of panels) {
+      const px = ox + padX, pw = w - padX * 2;
+      // Recessed vertical molded bevel border
+      gD.fillStyle = 'rgba(0,0,0,0.28)';
+      gD.fillRect(px, py, pw, 7); gD.fillRect(px, py, 7, ph);
+      gD.fillStyle = 'rgba(255,255,255,0.18)';
+      gD.fillRect(px, py + ph - 7, pw, 7); gD.fillRect(px + pw - 7, py, 7, ph);
+      // Raised inner vertical tongue-and-groove boards (3 subtle vertical planks per panel)
+      for (let b = 0; b < 3; b++) {
+        const bx = px + 14 + Math.round((pw - 28) * b / 3);
+        const bw = Math.round((pw - 28) / 3);
+        const dv = (b === 1 ? 6 : -4);
+        gD.fillStyle = `rgb(${clamp(br + dv)},${clamp(bg + dv)},${clamp(bb + dv)})`;
+        gD.fillRect(bx + 1, py + 12, bw - 2, ph - 24);
+        if (b > 0) {
+          gD.fillStyle = 'rgba(0,0,0,0.24)'; gD.fillRect(bx, py + 12, 2, ph - 24);
+          gD.fillStyle = 'rgba(255,255,255,0.12)'; gD.fillRect(bx + 2, py + 12, 2, ph - 24);
+          gN.fillStyle = 'rgb(88,128,240)'; gN.fillRect(bx, py + 12, 3, ph - 24);
+          gN.fillStyle = 'rgb(168,128,240)'; gN.fillRect(bx + 3, py + 12, 3, ph - 24);
+        }
+      }
+      // Crisp bevel normals around panel perimeter
+      gN.fillStyle = 'rgb(128,74,236)'; gN.fillRect(px, py, pw, 8);
+      gN.fillStyle = 'rgb(128,182,236)'; gN.fillRect(px, py + ph - 8, pw, 8);
+      gN.fillStyle = 'rgb(74,128,236)'; gN.fillRect(px, py, 8, ph);
+      gN.fillStyle = 'rgb(182,128,236)'; gN.fillRect(px + pw - 8, py, 8, ph);
+    }
+    // Delicate wrought-iron pintle strap hinges on outer vertical stile
+    for (const hy of [76, 424]) {
+      gD.fillStyle = 'rgba(26,28,32,0.72)'; gD.fillRect(ox + 6, hy, 44, 7);
+      gN.fillStyle = 'rgb(128,170,240)'; gN.fillRect(ox + 6, hy, 44, 7);
+    }
+  }
+
+  // Gentle 1940s sun-faded weathering wash
+  for (let i = 0; i < 40; i++) {
+    const mx = R() * S, my = R() * S, mr = 16 + R() * 48;
+    const gr = gD.createRadialGradient(mx, my, 2, mx, my, mr);
+    gr.addColorStop(0, R() < 0.5 ? 'rgba(18,16,14,0.08)' : 'rgba(236,230,218,0.06)');
+    gr.addColorStop(1, 'rgba(18,16,14,0)');
+    gD.fillStyle = gr; gD.beginPath(); gD.arc(mx, my, mr, 0, Math.PI * 2); gD.fill();
+  }
+
+  const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
+  const normalMap = new THREE.CanvasTexture(cN);
+  for (const t of [map, normalMap]) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1.25, 0.85);
+    t.anisotropy = 8;
+  }
+  return { map, normalMap };
+}
+
+/**
+ * Procedural 1024×512 equirectangular August 1944 Paris sky dome:
+ * Luminous French cerulean-slate zenith, soft sunlit afternoon cumulus & wispy cirrus clouds, and a warm golden-cream Parisian horizon.
+ */
+function makeParisSkyTexture() {
+  if (!HAS_DOM) return null;
+  const W = 1024, H = 512;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const R = makeRng(19440825);
+
+  // Vertical atmospheric gradient tuned for perspective street/wide-shot elevations (0..28° = y 0.34..0.50):
+  // Luminous French summer cerulean blue visible in every frame, transitioning cleanly to a warm golden-cream Parisian horizon!
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0.00, '#325a88');
+  sky.addColorStop(0.24, '#4d7ba6');
+  sky.addColorStop(0.36, '#729cc0');
+  sky.addColorStop(0.44, '#a2bdd2');
+  sky.addColorStop(0.482, '#dad2c2');
+  sky.addColorStop(0.50, '#e6d8be'); // warm sunlit Parisian horizon glow
+  sky.addColorStop(0.55, '#cfc5b2');
+  sky.addColorStop(0.72, '#9a988e');
+  sky.addColorStop(1.00, '#6e6d68');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+
+  // Warm sunlit solar glow toward SW-S afternoon sun direction
+  const sunGlow = g.createRadialGradient(W * 0.62, H * 0.45, 16, W * 0.62, H * 0.45, 260);
+  sunGlow.addColorStop(0.0, 'rgba(255,244,218,0.48)');
+  sunGlow.addColorStop(0.45, 'rgba(246,232,202,0.18)');
+  sunGlow.addColorStop(1.0, 'rgba(246,232,202,0)');
+  g.fillStyle = sunGlow; g.fillRect(0, 0, W, H);
+
+  // Delicate high-altitude wispy cirrus streaks right in the visible upper sky band (y = 0.28..0.44, wrapping seamlessly across x=0/W!)
+  for (let i = 0; i < 34; i++) {
+    const cx = R() * W, cy = H * (0.28 + R() * 0.16);
+    const rw = 52 + R() * 135, rh = 4.5 + R() * 11;
+    for (const wx of [cx - W, cx, cx + W]) {
+      g.save();
+      g.translate(wx, cy); g.scale(rw / rh, 1);
+      const gr = g.createRadialGradient(0, 0, 0.5, 0, 0, rh);
+      gr.addColorStop(0.0, `rgba(252,249,242,${(0.28 + R() * 0.22).toFixed(3)})`);
+      gr.addColorStop(1.0, 'rgba(252,249,242,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rh, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+  }
+
+  // Soft sunlit fair-weather Parisian afternoon cumulus puffs across the visible horizon/skyline band (y = 0.33..0.472)
+  for (let i = 0; i < 36; i++) {
+    const cx = R() * W, cy = H * (0.33 + R() * 0.14);
+    const baseR = 20 + R() * 44;
+    const puffs = 5 + Math.floor(R() * 5);
+    for (let p = 0; p < puffs; p++) {
+      const px = cx + (p - puffs * 0.5) * baseR * 0.44 + (R() - 0.5) * 16;
+      const py = cy + (R() - 0.55) * baseR * 0.24;
+      const rx = baseR * (0.55 + R() * 0.55);
+      const ry = baseR * (0.22 + R() * 0.20);
+      for (const wx of [px - W, px, px + W]) {
+        // Cool blue-slate shadowed cloud underside
+        g.save();
+        g.translate(wx, py + ry * 0.36); g.scale(rx / ry, 1);
+        const gb = g.createRadialGradient(0, 0, 1, 0, 0, ry);
+        gb.addColorStop(0.0, 'rgba(116,136,158,0.44)');
+        gb.addColorStop(1.0, 'rgba(116,136,158,0)');
+        g.fillStyle = gb; g.beginPath(); g.arc(0, 0, ry, 0, Math.PI * 2); g.fill();
+        g.restore();
+        // Warm sunlit cream-white cumulus billow
+        g.save();
+        g.translate(wx, py); g.scale(rx / ry, 1);
+        const gt = g.createRadialGradient(0, -ry * 0.24, 1, 0, 0, ry);
+        gt.addColorStop(0.0, 'rgba(255,251,244,0.80)');
+        gt.addColorStop(0.55, 'rgba(246,242,234,0.44)');
+        gt.addColorStop(1.0, 'rgba(246,242,234,0)');
+        g.fillStyle = gt; g.beginPath(); g.arc(0, 0, ry, 0, Math.PI * 2); g.fill();
+        g.restore();
+      }
+    }
+  }
+
+  // Thin warm horizon mist band strictly hugging the roofline horizon (y = 0.468..0.525) so clouds above stay crisp & readable!
+  const mist = g.createLinearGradient(0, H * 0.465, 0, H * 0.525);
+  mist.addColorStop(0.0, 'rgba(232,221,202,0)');
+  mist.addColorStop(0.55, 'rgba(232,221,202,0.38)');
+  mist.addColorStop(1.0, 'rgba(218,208,190,0)');
+  g.fillStyle = mist; g.fillRect(0, H * 0.465, W, H * 0.06);
+
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
 function makeParisGlassTexture(tintHex = '#1a2a38', mode = 'dark') {
   if (!HAS_DOM) return null;
   const c = document.createElement('canvas');
@@ -1442,97 +1627,122 @@ function makeParisGlassTexture(tintHex = '#1a2a38', mode = 'dark') {
   g.fillStyle = tintHex;
   g.fillRect(0, 0, 512, 512);
 
-  if (mode === 'warm') {
-    // Sunlit Parisian apartment interior: warm cream lace-curtain glow & soft diagonal daylight sky sheen
-    const gr = g.createLinearGradient(0, 0, 512, 512);
-    gr.addColorStop(0.0, 'rgba(228,218,196,0.52)');
-    gr.addColorStop(0.38, 'rgba(156,158,148,0.34)');
-    gr.addColorStop(0.72, 'rgba(116,128,136,0.28)');
-    gr.addColorStop(1.0, 'rgba(48,54,58,0.42)');
-    g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
-    // Subtle soft sunlit drapery folds (seamless horizontal flow, no hard stripes)
-    for (let x = 0; x < 512; x += 64) {
-      const dg = g.createLinearGradient(x, 0, x + 64, 0);
-      dg.addColorStop(0.0, 'rgba(240,232,212,0.16)');
-      dg.addColorStop(0.5, 'rgba(180,170,150,0.04)');
-      dg.addColorStop(1.0, 'rgba(240,232,212,0.16)');
-      g.fillStyle = dg; g.fillRect(x, 0, 64, 512);
-    }
-  } else if (mode === 'dormer') {
-    // Bright crisp daylight-sky reflecting mansard attic dormer glass (NEVER a dark void!)
-    const gr = g.createLinearGradient(0, 0, 512, 512);
-    gr.addColorStop(0.0, 'rgba(208,228,242,0.68)');
-    gr.addColorStop(0.36, 'rgba(136,166,188,0.48)');
-    gr.addColorStop(0.68, 'rgba(164,190,210,0.38)');
-    gr.addColorStop(1.0, 'rgba(54,72,88,0.42)');
-    g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
-  } else {
-    // Authentic Parisian apartment window: deep shadowed interior hint + soft sheer cream voilages (net curtains) at pane edges
-    // + rich varied sky/cloud & opposite limestone facade reflections (NEVER a flat uniform blue-grey slab!)
+  if (mode === 'dormer') {
+    // Bright crisp daylight-sky & cumulus reflecting mansard attic dormer glass with fine zinc mullion glint
     const gr = g.createLinearGradient(0, 0, 0, 512);
-    gr.addColorStop(0.0, '#182430');
-    gr.addColorStop(0.32, '#243442');
-    gr.addColorStop(0.68, '#1e2830');
-    gr.addColorStop(1.0, '#141a20');
+    gr.addColorStop(0.0, '#7da4c4');
+    gr.addColorStop(0.45, '#b6cde0');
+    gr.addColorStop(0.78, '#dfd8c8');
+    gr.addColorStop(1.0, '#445464');
     g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
-    // Warm subtle room interior ceiling/wall glow behind the glass
-    const room = g.createRadialGradient(256, 210, 18, 256, 240, 220);
-    room.addColorStop(0.0, 'rgba(136,118,92,0.34)');
-    room.addColorStop(0.55, 'rgba(72,66,58,0.22)');
-    room.addColorStop(1.0, 'rgba(18,24,32,0)');
-    g.fillStyle = room; g.fillRect(0, 0, 512, 512);
-    // Sheer Parisian cream lace curtain drapes ("voilages") softly framing both sides of the apartment casement
-    for (const side of [0, 1]) {
-      const cg = g.createLinearGradient(side ? 512 : 0, 0, side ? 330 : 182, 0);
-      cg.addColorStop(0.0, 'rgba(232,224,206,0.44)');
-      cg.addColorStop(0.45, 'rgba(214,206,188,0.22)');
-      cg.addColorStop(1.0, 'rgba(214,206,188,0)');
-      g.fillStyle = cg;
-      g.fillRect(side ? 320 : 0, 0, 192, 512);
+    // Soft sunlit cloud puffs reflected in attic glass
+    for (let i = 0; i < 8; i++) {
+      const cx = R() * 512, cy = 40 + R() * 260, r = 36 + R() * 68;
+      const cg = g.createRadialGradient(cx, cy, 4, cx, cy, r);
+      cg.addColorStop(0, 'rgba(252,248,240,0.52)');
+      cg.addColorStop(1, 'rgba(252,248,240,0)');
+      g.fillStyle = cg; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
     }
-    // Opposite warm sunlit Parisian facade & blue-silver sky horizon reflection across the upper glass
-    const refl = g.createLinearGradient(0, 0, 512, 512);
-    refl.addColorStop(0.0, 'rgba(206,226,242,0.50)');
-    refl.addColorStop(0.36, 'rgba(148,176,198,0.26)');
-    refl.addColorStop(0.66, 'rgba(198,184,158,0.24)');
-    refl.addColorStop(1.0, 'rgba(42,52,62,0.24)');
-    g.fillStyle = refl; g.fillRect(0, 0, 512, 512);
-    // Subtle internal French casement pane shadow bars
-    g.fillStyle = 'rgba(20,24,28,0.38)';
-    g.fillRect(252, 0, 8, 512);
-    g.fillRect(0, 168, 512, 7);
-    g.fillRect(0, 344, 512, 6);
-  }
+  } else {
+    // 2×2 Varied Parisian Apartment Window Mosaic!
+    // Each 256×256 quadrant holds a distinct apartment interior/curtain/sky-reflection composition so neighboring
+    // upper-floor windows along every street facade show genuine lived-in variety (NEVER flat grey-blue rectangles!).
+    const tiles = mode === 'warm'
+      ? [
+          { bgTop: '#4c463c', bgBot: '#2d261e', roomCol: 'rgba(236,204,148,0.68)', skyAlpha: 0.42, curtain: 'both',  curtAlpha: 0.66, lit: true },
+          { bgTop: '#566470', bgBot: '#32363a', roomCol: 'rgba(224,196,154,0.52)', skyAlpha: 0.56, curtain: 'left',  curtAlpha: 0.58, lit: false },
+          { bgTop: '#464a4c', bgBot: '#292622', roomCol: 'rgba(232,192,132,0.62)', skyAlpha: 0.48, curtain: 'right', curtAlpha: 0.62, lit: true },
+          { bgTop: '#647686', bgBot: '#383c40', roomCol: 'rgba(218,198,166,0.44)', skyAlpha: 0.62, curtain: 'both',  curtAlpha: 0.52, lit: false },
+        ]
+      : [
+          { bgTop: '#3e5468', bgBot: '#1d2730', roomCol: 'rgba(182,162,130,0.46)', skyAlpha: 0.58, curtain: 'both',  curtAlpha: 0.64, lit: false },
+          { bgTop: '#506c86', bgBot: '#263440', roomCol: 'rgba(218,188,138,0.58)', skyAlpha: 0.46, curtain: 'left',  curtAlpha: 0.56, lit: true },
+          { bgTop: '#34485a', bgBot: '#1b242c', roomCol: 'rgba(164,154,136,0.42)', skyAlpha: 0.64, curtain: 'right', curtAlpha: 0.60, lit: false },
+          { bgTop: '#5b7892', bgBot: '#2a3640', roomCol: 'rgba(206,184,146,0.52)', skyAlpha: 0.54, curtain: 'both',  curtAlpha: 0.54, lit: true },
+        ];
+    for (let ti = 0; ti < 4; ti++) {
+      const tx = (ti % 2) * 256, ty = Math.floor(ti / 2) * 256;
+      const spec = tiles[ti];
+      g.save();
+      g.beginPath(); g.rect(tx, ty, 256, 256); g.clip();
 
-  // Soft diagonal Parisian cloud-reflection streaks & warm sandstone horizon bounce across the pane (reads crisply at ANY UV scale!)
-  g.save();
-  g.translate(256, 256); g.rotate(-0.55); g.translate(-256, -256);
-  for (let i = 0; i < 6; i++) {
-    const sy = 36 + i * 82;
-    const sg = g.createLinearGradient(0, sy, 0, sy + 44);
-    const isWarm = (i % 3 === 1 && mode !== 'dormer');
-    const col = isWarm ? '212,198,176' : '226,240,250';
-    sg.addColorStop(0.0, `rgba(${col},0)`);
-    sg.addColorStop(0.5, `rgba(${col},${mode === 'dormer' ? '0.32' : isWarm ? '0.16' : '0.24'})`);
-    sg.addColorStop(1.0, `rgba(${col},0)`);
-    g.fillStyle = sg;
-    g.fillRect(-120, sy, 760, 44);
-  }
-  g.restore();
+      // 1) Deep shadowed room + sky-reflection base gradient (brighter blue-cream at top, deeper shadowed room below!)
+      const gr = g.createLinearGradient(tx, ty, tx, ty + 256);
+      gr.addColorStop(0.0, spec.bgTop);
+      gr.addColorStop(0.48, '#2b3946');
+      gr.addColorStop(1.0, spec.bgBot);
+      g.fillStyle = gr; g.fillRect(tx, ty, 256, 256);
 
-  // Subtle organic antique blown-glass tonal variation
-  for (let i = 0; i < 32; i++) {
-    const x = R() * 512, y = R() * 512, rad = 22 + R() * 58;
-    const vg = g.createRadialGradient(x, y, 2, x, y, rad);
-    vg.addColorStop(0, R() < 0.55 ? 'rgba(20,30,40,0.08)' : 'rgba(210,228,240,0.08)');
-    vg.addColorStop(1, 'rgba(20,30,40,0)');
-    g.fillStyle = vg; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+      // 2) Warm Parisian apartment interior ceiling/wall glow + hint of room furniture/frame depth
+      const rm = g.createRadialGradient(tx + 128, ty + 112, 12, tx + 128, ty + 128, 126);
+      rm.addColorStop(0.0, spec.roomCol);
+      rm.addColorStop(0.58, 'rgba(98,86,70,0.22)');
+      rm.addColorStop(1.0, 'rgba(18,22,28,0)');
+      g.fillStyle = rm; g.fillRect(tx, ty, 256, 256);
+      // Faint silhouetted interior cornice / picture frame / room doorway depth
+      g.fillStyle = 'rgba(22,20,18,0.34)';
+      g.fillRect(tx + 68, ty + 144, 120, 112);
+      if (spec.lit) {
+        const lamp = g.createRadialGradient(tx + 128, ty + 90, 4, tx + 128, ty + 90, 56);
+        lamp.addColorStop(0.0, 'rgba(255,228,172,0.58)');
+        lamp.addColorStop(1.0, 'rgba(255,210,140,0)');
+        g.fillStyle = lamp; g.fillRect(tx + 64, ty + 26, 128, 128);
+      }
+
+      // 3) Draped sheer cream Parisian lace curtains ("voilages") with vertical pleat shading!
+      const drawCurtain = (fromRight) => {
+        const cx0 = fromRight ? tx + 256 : tx;
+        const cx1 = fromRight ? tx + 148 : tx + 108;
+        const cg = g.createLinearGradient(cx0, ty, cx1, ty);
+        cg.addColorStop(0.0, `rgba(242,235,218,${spec.curtAlpha})`);
+        cg.addColorStop(0.55, `rgba(228,220,202,${(spec.curtAlpha * 0.56).toFixed(2)})`);
+        cg.addColorStop(1.0, 'rgba(228,220,202,0)');
+        g.fillStyle = cg;
+        g.fillRect(fromRight ? tx + 146 : tx, ty, 110, 256);
+        // Subtle vertical curtain pleat ribs
+        for (let px = 0; px < 92; px += 14) {
+          const rx = fromRight ? tx + 250 - px : tx + 4 + px;
+          g.fillStyle = `rgba(255,250,240,${(0.18 * (1 - px / 96)).toFixed(2)})`;
+          g.fillRect(rx, ty, 4, 256);
+          g.fillStyle = `rgba(80,76,68,${(0.14 * (1 - px / 96)).toFixed(2)})`;
+          g.fillRect(rx + 4, ty, 3, 256);
+        }
+      };
+      if (spec.curtain === 'both' || spec.curtain === 'left') drawCurtain(false);
+      if (spec.curtain === 'both' || spec.curtain === 'right') drawCurtain(true);
+
+      // 4) Luminous diagonal sky-cloud & warm limestone opposite-building reflection veil
+      const skyRef = g.createLinearGradient(tx, ty, tx + 256, ty + 256);
+      skyRef.addColorStop(0.0, `rgba(202,224,244,${spec.skyAlpha})`);
+      skyRef.addColorStop(0.38, `rgba(156,184,208,${(spec.skyAlpha * 0.48).toFixed(2)})`);
+      skyRef.addColorStop(0.68, `rgba(226,210,182,${(spec.skyAlpha * 0.44).toFixed(2)})`);
+      skyRef.addColorStop(1.0, 'rgba(34,46,58,0.12)');
+      g.fillStyle = skyRef; g.fillRect(tx, ty, 256, 256);
+
+      // Crisp diagonal sky reflection highlight band across the pane
+      g.save();
+      g.translate(tx + 128, ty + 128); g.rotate(-0.55); g.translate(-(tx + 128), -(ty + 128));
+      const sg = g.createLinearGradient(0, ty + 46, 0, ty + 124);
+      sg.addColorStop(0, 'rgba(244,248,252,0)');
+      sg.addColorStop(0.5, `rgba(244,248,252,${(spec.skyAlpha * 0.48).toFixed(2)})`);
+      sg.addColorStop(1, 'rgba(244,248,252,0)');
+      g.fillStyle = sg; g.fillRect(tx - 80, ty + 46, 420, 78);
+      g.restore();
+
+      // Subtle inner French casement sash shadows
+      g.fillStyle = 'rgba(22,26,30,0.42)';
+      g.fillRect(tx + 125, ty, 6, 256);
+      g.fillRect(tx, ty + 84, 256, 5);
+      g.fillRect(tx, ty + 170, 256, 5);
+      g.restore();
+    }
   }
 
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
+  t.repeat.set(1.35, 1.15);
+  t.anisotropy = 8;
   return t;
 }
 
@@ -1675,10 +1885,15 @@ export function parisMaterial(rawName) {
       m = tintedDressing('ashlar', 0xe9e0cd, { roughness: 0.83, metalness: 0.0, normalScale: 1.55, aoIntensity: 1.0, macro: 1.65, name: key });
       break;
     case 'stone_warm':
-      m = tintedDressing('sandstone', 0xdcc49c, { roughness: 0.87, metalness: 0.0, normalScale: 1.65, aoIntensity: 1.05, macro: 1.80, name: key });
+      // Warm honeyed Parisian coursed ashlar limestone (replaces flat orange-brown sandstone panels!)
+      m = tintedDressing('ashlar', 0xe2d5bc, { roughness: 0.86, metalness: 0.0, normalScale: 1.60, aoIntensity: 0.95, macro: 1.75, name: key });
       break;
     case 'stone_aged':
-      m = tintedDressing('ashlar', 0xaba292, { roughness: 0.93, metalness: 0.0, normalScale: 1.75, aoIntensity: 1.1, macro: 1.85, name: key });
+      m = tintedDressing('ashlar', 0xb6ad9c, { roughness: 0.91, metalness: 0.0, normalScale: 1.65, aoIntensity: 0.92, macro: 1.75, name: key });
+      break;
+    case 'bridge_pier':
+      // Bright weathered Lutetian limestone bridge cutwaters & voussoirs catching reflected Seine river bounce (ZERO black waterline or diagonal blotch!)
+      m = tintedDressing('ashlar', 0xd6cbb6, { roughness: 0.86, metalness: 0.0, normalScale: 1.48, aoIntensity: 0.62, emissive: 0x3b352a, emissiveIntensity: 0.30, macro: 1.40, name: key });
       break;
     case 'stone_dark':
       // Warm weathered Parisian grey-beige dressed ground-floor rubble (lifted out of near-black so street shadow keeps clear stone & mortar detail!)
@@ -2138,16 +2353,22 @@ export function parisMaterial(rawName) {
         roughness: 0.52, metalness: 0.10, name: 'paris:sign_hotel',
       });
       break;
-    case 'shutter_blue':
-      m = tintedDressing('weatherboard', 0x6e8ca2, { roughness: 0.80, metalness: 0.0, normalScale: 1.35, macro: 1.4, name: key });
+    case 'shutter_blue': {
+      const pbr = makeParisShutterPBR(0x648298, 194411);
+      m = new THREE.MeshStandardMaterial({ color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.45, 1.45), roughness: 0.80, metalness: 0.0, name: 'paris:shutter_blue' });
       break;
-    case 'shutter_cream':
-      m = tintedDressing('weatherboard', 0xded4be, { roughness: 0.82, metalness: 0.0, normalScale: 1.35, macro: 1.4, name: key });
+    }
+    case 'shutter_cream': {
+      const pbr = makeParisShutterPBR(0xdcd1b8, 194412);
+      m = new THREE.MeshStandardMaterial({ color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.45, 1.45), roughness: 0.82, metalness: 0.0, name: 'paris:shutter_cream' });
       break;
-    case 'shutter_charcoal':
-      m = tintedDressing('weatherboard', 0x424a54, { roughness: 0.80, metalness: 0.04, normalScale: 1.35, macro: 1.4, name: key });
+    }
+    case 'shutter_charcoal': {
+      const pbr = makeParisShutterPBR(0x46505a, 194413);
+      m = new THREE.MeshStandardMaterial({ color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.45, 1.45), roughness: 0.80, metalness: 0.02, name: 'paris:shutter_charcoal' });
       break;
-    // Glass: stained-glass rose, Gothic lancets, reflective weathered Haussmann casements
+    }
+    // Glass: stained-glass rose, Gothic lancets, reflective weathered Haussmann casements with curtains & interior depth
     case 'glass_rose':
       m = new THREE.MeshStandardMaterial({
         color: 0xffffff, map: makeRoseWindowTexture(), roughness: 0.25, metalness: 0.1,
@@ -2160,30 +2381,36 @@ export function parisMaterial(rawName) {
         emissive: 0x261e3c, emissiveIntensity: 0.42, name: 'paris:glass_lancet',
       });
       break;
-    case 'glass_dark':
+    case 'glass_dark': {
+      const gTex = makeParisGlassTexture('#253746', 'dark');
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeParisGlassTexture('#1b2d3c', 'dark'), roughness: 0.10, metalness: 0.36,
-        emissive: 0x0d1924, emissiveIntensity: 0.16, name: 'paris:glass_dark',
+        color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.34,
+        roughness: 0.22, metalness: 0.14, name: 'paris:glass_dark',
       });
       break;
+    }
     case 'glass_shop':
       m = new THREE.MeshStandardMaterial({
         color: 0xffffff, map: makeParisShopWindowTexture(), roughness: 0.08, metalness: 0.24,
         emissive: 0x42331f, emissiveIntensity: 0.30, name: 'paris:glass_shop',
       });
       break;
-    case 'glass_warm':
+    case 'glass_warm': {
+      const gTex = makeParisGlassTexture('#56554b', 'warm');
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeParisGlassTexture('#56554b', 'warm'), roughness: 0.14, metalness: 0.24,
-        emissive: 0x2a241a, emissiveIntensity: 0.24, name: 'paris:glass_warm',
+        color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.44,
+        roughness: 0.24, metalness: 0.12, name: 'paris:glass_warm',
       });
       break;
-    case 'glass_dormer':
+    }
+    case 'glass_dormer': {
+      const gTex = makeParisGlassTexture('#6686a2', 'dormer');
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeParisGlassTexture('#435e74', 'dormer'), roughness: 0.09, metalness: 0.38,
-        emissive: 0x1b2b38, emissiveIntensity: 0.28, name: 'paris:glass_dormer',
+        color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.32,
+        roughness: 0.16, metalness: 0.20, name: 'paris:glass_dormer',
       });
       break;
+    }
     // Wood, shutters, ironwork, Parisian street green, terracotta chimney pots, gilt
     case 'wood_oak':
       // Lifted warm weathered French oak so carriage portes-cochères & shop doors keep clear grain in street shadow!
@@ -2197,9 +2424,11 @@ export function parisMaterial(rawName) {
       });
       break;
     }
-    case 'wood_shutter':
-      m = tintedDressing('weatherboard', 0x5c725e, { roughness: 0.80, metalness: 0.0, normalScale: 1.35, macro: 1.4, name: key });
+    case 'wood_shutter': {
+      const pbr = makeParisShutterPBR(0x526b56, 194414);
+      m = new THREE.MeshStandardMaterial({ color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.45, 1.45), roughness: 0.80, metalness: 0.0, name: 'paris:wood_shutter' });
       break;
+    }
     case 'iron_wrought':
       // Weathered Parisian pewter-charcoal wrought iron (reads as sculpted metallic ironwork, NEVER a pitch-black band!)
       m = tintedDressing('castIron', 0x4e545c, { roughness: 0.44, metalness: 0.72, emissive: 0x181b1f, emissiveIntensity: 0.28, noAntiTile: true, name: key });
@@ -2537,18 +2766,20 @@ function buildBridgeCharges(world) {
   const wireMat = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.9 });
   const lampMat = new THREE.MeshStandardMaterial({ color: 0xaa1812, emissive: 0xff2211, emissiveIntensity: 2.0 });
   const lamps = [];
-  for (const [cx, cz] of [[275.0, 110.2], [282.0, 111.4], [274.2, 117.2], [281.2, 118.4]]) {
+  for (const [cx, cz] of [[275.4, 110.6], [282.0, 111.6], [274.6, 117.2], [281.2, 118.4]]) {
     const pack = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.65), boxMat);
-    pack.position.set(cx, 2.75, cz);
+    pack.position.set(cx, 4.02, cz);
     pack.castShadow = true;
     g.add(pack);
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), lampMat);
-    lamp.position.set(cx, 3.00, cz);
+    lamp.position.set(cx, 4.26, cz);
     g.add(lamp);
     lamps.push(lamp);
   }
-  const cable = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 12), wireMat);
-  cable.position.set(274.6, 2.60, 114.2);
+  // Wire routed cleanly along Pont Royal's inner stone carriageway curb (NEVER floating mid-air across the arch!)
+  const cable = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 7.2), wireMat);
+  cable.position.set(275.0, 3.92, 113.9);
+  cable.rotation.y = 0.12;
   g.add(cable);
   g.userData.lamps = lamps;
   g.userData.lampMat = lampMat;
@@ -5921,8 +6152,7 @@ async function buildParisLivingCity(world) {
     // 4) Pont de la Concorde (shot 07 underpass & 08!)
     ['citroen11',        211.91,  95.26,  1.641, 'grey',     4.02],
     ['horch901',         215.71, 101.04,  4.782, 'grey_top', 4.02],
-    // 5) Pont Royal (shots 11, 17, 18!)
-    ['citroen11',        277.61, 110.90,  1.798, 'grey',     3.90],
+    // 5) Pont Royal (shots 11, 17, 18 — single staff car parked clear of central arch parapet silhouette & quay waypoints!)
     ['horch901',         280.46, 117.21,  4.939, 'grey_top', 3.90],
     // 6) Pont Neuf (shot 12!)
     ['citroen11',        352.17, 122.42,  1.780, 'grey',     4.58],
@@ -7506,6 +7736,7 @@ export function buildM21ParisArt(world) {
   buildParisStreetDetail(world);
   buildParisWaterWakes(world);
   buildParisFountainFX(world);
+  if (!world._m21SkyTex) world._m21SkyTex = makeParisSkyTexture();
   const livingReady = buildParisLivingCity(world);
   const apronReady = buildParisUrbanApron(world);
   const boatReady = world._m21PatrolBoatReady || Promise.resolve();

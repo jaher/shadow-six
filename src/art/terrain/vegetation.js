@@ -425,9 +425,10 @@ function makeMaterials(tex, U, kind, lod = null) {
           #else
           vec3 sunL = vec3(uSunI);
           #endif
-          vec3 trans = diffuseColor.rgb * vec3(1.0, 1.12, 0.64) * (0.18 * uSunI + sunL * (0.42 * back + 0.74 * trl)) * thin * (1.0 - scCov);
-          reflectedLight.directDiffuse += trans * mix(0.82, 1.0, vExt.x);
-          reflectedLight.indirectDiffuse *= 1.85 * mix(0.82, 1.0, vExt.x);`);
+          float shadeLift = 0.04 + 0.11 * smoothstep(0.25, -0.45, nl);
+          vec3 trans = diffuseColor.rgb * vec3(0.92, 1.08, 0.56) * (shadeLift * uSunI + sunL * (0.24 * back + 0.32 * trl)) * thin * (1.0 - scCov);
+          reflectedLight.directDiffuse += trans * mix(0.78, 1.0, vExt.x);
+          reflectedLight.indirectDiffuse *= 1.42 * mix(0.78, 1.0, vExt.x);`);
     } else {
       f = f.replace('#include <normal_fragment_maps>', `
         vec3 mapN = texture(tArrN, vVUv).xyz * 2.0 - 1.0;

@@ -53,6 +53,7 @@ MAT_DEFS = {
     "stone_aged":      ((0.60, 0.56, 0.49, 1.0), 0.90, 0.0),
     "stone_dark":      ((0.44, 0.41, 0.37, 1.0), 0.92, 0.0),
     "bridge_soffit":   ((0.68, 0.64, 0.56, 1.0), 0.88, 0.0),
+    "bridge_pier":     ((0.72, 0.68, 0.60, 1.0), 0.86, 0.0),
     "stone_trim":      ((0.86, 0.82, 0.74, 1.0), 0.80, 0.0),
     "stone_cobble":    ((0.48, 0.47, 0.45, 1.0), 0.88, 0.0),
     "paris_sidewalk_pave": ((0.64, 0.62, 0.58, 1.0), 0.86, 0.02),
@@ -874,9 +875,9 @@ def build_notre_dame():
                 B.box_minmax("stone_trim", xf + sx * 0.10 - 0.16, xf + sx * 0.10 + 0.32, cy_c - 0.14, cy_c + 0.22, cz_c - 0.14, cz_c + 0.14)
         # Carved apex stone finial pinnacle crowning the transept gable
         B.cylinder("stone_trim", xf + sx * 0.12, y_apex, y_apex + 1.35, z_trm, 0.26, 0.04, seg=4, rot_y=math.pi * 0.25)
-        # Carved Gothic blind gable oculus medallion (complete 360° stone ring + 6 radiating tracery spokes)
+        # Carved Gothic stained-glass gable oculus medallion (complete 360° stone ring + 6 radiating tracery spokes + rose glass!)
         y_oc = H_NAVE + (y_apex - H_NAVE) * 0.36
-        B.uv_disc("stone_aged", xf + sx * 0.43, y_oc, z_trm, 1.02, axis='x', normal_dir=sx, seg=16)
+        B.uv_disc("glass_rose", xf + sx * 0.43, y_oc, z_trm, 1.02, axis='x', normal_dir=sx, seg=16)
         r_oc = 1.08
         for rk in range(16):
             a0 = rk * (math.tau / 16.0)
@@ -974,10 +975,11 @@ def build_conciergerie():
     B.gable_roof("roof_slate", -11.6, 11.6, -4.15, 4.15, 12.1, 16.2, axis='x')
     for wx in (-7.2, -4.2, -1.2, 1.8, 4.8):
         for s in (-1, 1):
-            B.box_minmax("glass_lancet", wx - 0.65, wx + 0.65, 5.2, 9.6, s * 4.02, s * 4.14)
+            B.box_minmax("glass_dark", wx - 0.65, wx + 0.65, 5.2, 9.6, s * 4.02, s * 4.14)
             B.arch_ring("stone_trim", wx, 9.4, s * 4.10, 0.55, 0.78, 0.28, axis='z', seg=8, pointed=0.35)
-            # Stone vertical window mullion (+5 cm proud of glass_lancet!)
+            # Stone vertical mullion & horizontal Gothic transom bar (+5 cm proud of glass_dark!)
             B.box_minmax("stone_trim", wx - 0.08, wx + 0.08, 5.2, 9.8, s * 4.11, s * 4.20)
+            B.box_minmax("stone_trim", wx - 0.68, wx + 0.68, 7.32, 7.46, s * 4.11, s * 4.20)
 
     # Twin conical towers (Tour de César & Tour d'Argent) with stone machicolation corbels
     for tx in (-4.8, 0.8):
@@ -1696,13 +1698,13 @@ def build_paris_bridge(span_z, width_x, arches, name):
             # Bold granite curbstone & dark gutter channel clearly framing the cobblestone carriageway!
             B.strut("stone_pale", (sx * (hw - 1.32), y0 + 0.12, z0), (sx * (hw - 1.32), y1 + 0.12, z1), 0.24, 0.22)
             B.strut("stone_dark", (sx * (hw - 1.48), y0 + 0.02, z0), (sx * (hw - 1.48), y1 + 0.02, z1), 0.14, 0.05)
-            # Outer carved Lutetian limestone cornice + ashlar parapet wall & pale limestone coping rail (ZERO orange-brown boards!)
-            B.strut("stone_aged",      (sx * (hw + 0.12), y0 - 0.14, z0), (sx * (hw + 0.12), y1 - 0.14, z1), 0.46, 0.34)
-            B.strut("stone_limestone", (sx * (hw - 0.26), y0 + 0.42, z0), (sx * (hw - 0.26), y1 + 0.42, z1), 0.54, 0.56)
-            B.strut("stone_aged",      (sx * (hw - 0.26), y0 + 0.88, z0), (sx * (hw - 0.26), y1 + 0.88, z1), 0.38, 0.42)
-            B.strut("stone_pale",      (sx * (hw - 0.26), y0 + 1.18, z0), (sx * (hw - 0.26), y1 + 1.18, z1), 0.64, 0.22)
+            # Outer carved Lutetian limestone cornice + tall ashlar parapet wall & pale limestone coping rail (ZERO orange-brown boards!)
+            B.strut("bridge_pier",     (sx * (hw + 0.12), y0 - 0.14, z0), (sx * (hw + 0.12), y1 - 0.14, z1), 0.46, 0.34)
+            B.strut("stone_limestone", (sx * (hw - 0.26), y0 + 0.48, z0), (sx * (hw - 0.26), y1 + 0.48, z1), 0.54, 0.68)
+            B.strut("bridge_pier",     (sx * (hw - 0.26), y0 + 1.02, z0), (sx * (hw - 0.26), y1 + 1.02, z1), 0.42, 0.46)
+            B.strut("stone_pale",      (sx * (hw - 0.26), y0 + 1.36, z0), (sx * (hw - 0.26), y1 + 1.36, z1), 0.66, 0.24)
             if i % 2 == 0:
-                B.box_minmax("stone_aged", sx * (hw - 0.60), sx * (hw + 0.08), ym + 0.14, ym + 1.16, z0 - 0.24, z0 + 0.24)
+                B.box_minmax("bridge_pier", sx * (hw - 0.60), sx * (hw + 0.08), ym + 0.14, ym + 1.34, z0 - 0.24, z0 + 0.24)
 
     # 4 Monumental corner bridgehead stone pedestals + corner bridgehead candelabra lamps
     for sx in (-1, 1):
@@ -1734,19 +1736,19 @@ def build_paris_bridge(span_z, width_x, arches, name):
     # Cutwater piers (avant-becs) standing boldly in the Seine flanking the wide open navigation channel!
     for zp in pier_zs:
         yp = deck_y(zp)
-        B.box_minmax("stone_aged", -hw - 0.15, hw + 0.15, y_water, yp - 0.55, zp - 0.95, zp + 0.95)
+        B.box_minmax("bridge_pier", -hw - 0.15, hw + 0.15, y_water, yp - 0.55, zp - 0.95, zp + 0.95)
         for sx in (-1, 1):
-            # Pointed triangular cutwater prow in weathered Lutetian ashlar limestone (matches arch — ZERO black basalt!) + refuge + lamp!
-            B.cylinder("stone_aged",      sx * (hw + 1.05), y_water, yp - 0.32, zp, 1.65, 1.48, seg=6)
+            # Pointed triangular cutwater prow in bright weathered Lutetian ashlar limestone (ZERO dark waterline or diagonal blotch!) + refuge + lamp!
+            B.cylinder("bridge_pier",     sx * (hw + 1.05), y_water, yp - 0.32, zp, 1.62, 1.48, seg=6)
             B.cylinder("stone_limestone", sx * (hw + 0.78), yp - 0.32, yp + 0.16, zp, 1.56, 1.52, seg=14)
-            B.cylinder("stone_limestone", sx * (hw + 0.78), yp + 0.16, yp + 1.22, zp, 1.46, 1.46, seg=14)
+            B.cylinder("stone_limestone", sx * (hw + 0.78), yp + 0.16, yp + 1.40, zp, 1.46, 1.46, seg=14)
             lx = sx * (hw + 0.36)
-            B.cylinder("paris_green", lx, yp + 1.20, yp + 2.05, zp, 0.22, 0.14, seg=10)
-            B.cylinder("paris_green", lx, yp + 2.05, yp + 4.35, zp, 0.09, 0.065, seg=10)
-            B.box("paris_green", lx, yp + 4.28, zp, 0.12, 0.10, 1.15)
+            B.cylinder("paris_green", lx, yp + 1.38, yp + 2.20, zp, 0.22, 0.14, seg=10)
+            B.cylinder("paris_green", lx, yp + 2.20, yp + 4.50, zp, 0.09, 0.065, seg=10)
+            B.box("paris_green", lx, yp + 4.42, zp, 0.12, 0.10, 1.15)
             for oz in (-0.52, 0.52):
-                B.cylinder("stone_trim",  lx, yp + 4.35, yp + 4.82, zp + oz, 0.16, 0.22, seg=10)
-                B.cylinder("paris_green", lx, yp + 4.80, yp + 5.04, zp + oz, 0.25, 0.04, seg=10)
+                B.cylinder("stone_trim",  lx, yp + 4.50, yp + 4.96, zp + oz, 0.16, 0.22, seg=10)
+                B.cylinder("paris_green", lx, yp + 4.94, yp + 5.18, zp + oz, 0.25, 0.04, seg=10)
 
     # 3) TRUE HOLLOW CURVED MASONRY BARREL VAULTS, PROJECTING STONE VOUSSOIR ARCH RINGS & KEYSTONES!
     # ZERO solid boxes inside the arch opening — completely open air from waterline up to arch soffit!
@@ -1770,15 +1772,19 @@ def build_paris_bridge(span_z, width_x, arches, name):
             ym = 0.5 * (y0 + y1)
             zm = 0.5 * (z0 + z1)
             yd_m = deck_y(zm)
+            # Slight overlap along arch tangent so adjacent voussoir stones join seamlessly with ZERO black diagonal cracks!
+            dz_v, dy_v = z1 - z0, y1 - y0
+            dl_v = max(1e-4, math.hypot(dz_v, dy_v))
+            oz_v, oy_v = (dz_v / dl_v) * 0.10, (dy_v / dl_v) * 0.10
             for sx in (-1, 1):
-                # Bold carved warm-aged stone voussoir ring protruding proudly on both upstream & downstream bridge faces
-                B.strut("stone_aged", (sx * (hw + 0.16), y0, z0), (sx * (hw + 0.16), y1, z1), 0.36, 0.42)
-                if yd_m - 0.25 > ym + 0.08:
+                # Bold carved Lutetian stone voussoir ring protruding cleanly on both upstream & downstream bridge faces
+                B.strut("bridge_pier", (sx * (hw + 0.12), y0 - oy_v, z0 - oz_v), (sx * (hw + 0.12), y1 + oy_v, z1 + oz_v), 0.34, 0.40)
+                if yd_m - 0.25 > ym + 0.14:
                     dz_seg = max(0.30, abs(z1 - z0) + 0.04)
-                    B.box_minmax("stone_limestone", sx * (hw - 0.34), sx * (hw - 0.04), ym, yd_m - 0.20, zm - dz_seg * 0.5, zm + dz_seg * 0.5)
+                    B.box_minmax("stone_limestone", sx * (hw - 0.34), sx * (hw - 0.02), ym + 0.10, yd_m - 0.18, zm - dz_seg * 0.5, zm + dz_seg * 0.5)
         # Sculpted central keystone crowning each arch on both sides
         for sx in (-1, 1):
-            B.box_minmax("stone_aged", sx * (hw - 0.06), sx * (hw + 0.38), y_arch_top - 0.25, deck_y(zc) - 0.08, zc - 0.42, zc + 0.42)
+            B.box_minmax("bridge_pier", sx * (hw - 0.06), sx * (hw + 0.36), y_arch_top - 0.25, deck_y(zc) - 0.08, zc - 0.42, zc + 0.42)
 
     B.finalize_and_export(os.path.join(OUT_DIR, f"{name}.glb"), name)
 
