@@ -7543,6 +7543,216 @@ async function buildParisUrbanApron(world) {
           o.material = Array.isArray(o.material) ? o.material.map(getFarSkylineFacadeMat) : getFarSkylineFacadeMat(o.material);
         }
       });
+      if (slice[j] === 'paris_ilots_east.glb') {
+        // Replace the flat sticker shop-window decal at the Marais Charcuterie (r42-01) with a true 3D recessed vitrine showcase (0 GLB bytes!)
+        m.updateMatrixWorld(true);
+        const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+        const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), fn = new THREE.Vector3();
+        let bestQuad = null, bestD2 = 16.0;
+        m.traverse((o) => {
+          if (!o.isMesh || !o.geometry?.attributes?.position) return;
+          const mName = (o.material?.name || o.name || '').toLowerCase();
+          if (!mName.includes('glass_shop')) return;
+          const pos = o.geometry.attributes.position;
+          const idxAttr = o.geometry.index;
+          const count = idxAttr ? idxAttr.count : pos.count;
+          const getV = (k, out) => out.fromBufferAttribute(pos, idxAttr ? idxAttr.getX(k) : k).applyMatrix4(o.matrixWorld);
+          for (let ti = 0; ti + 5 < count; ti += 6) {
+            // Check 2-triangle quad center & bounds nearest Charcuterie storefront (432.29, 1.12, 72.17)
+            let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
+            for (let k = 0; k < 6; k++) {
+              getV(ti + k, vA);
+              if (vA.x < minX) minX = vA.x; if (vA.x > maxX) maxX = vA.x;
+              if (vA.y < minY) minY = vA.y; if (vA.y > maxY) maxY = vA.y;
+              if (vA.z < minZ) minZ = vA.z; if (vA.z > maxZ) maxZ = vA.z;
+            }
+            const cx = 0.5 * (minX + maxX), cy = 0.5 * (minY + maxY), cz = 0.5 * (minZ + maxZ);
+            const d2 = (cx - 431.4) ** 2 + (cz - 72.6) ** 2;
+            if (cy > 0.3 && cy < 2.2 && d2 < bestD2) {
+              getV(ti, vA); getV(ti + 1, vB); getV(ti + 2, vC);
+              e1.subVectors(vB, vA); e2.subVectors(vC, vA); fn.crossVectors(e1, e2).normalize();
+              if (Math.abs(fn.y) < 0.3) {
+                bestD2 = d2;
+                bestQuad = {
+                  cx, cy, cz,
+                  vw: Math.hypot(maxX - minX, maxZ - minZ),
+                  vh: maxY - minY,
+                  nx: fn.x, nz: fn.z,
+                };
+              }
+            }
+          }
+        });
+        if (bestQuad) {
+          const { cx, cy, cz, vw, vh, nx, nz } = bestQuad;
+          const depth = 0.34;
+          const vit = new THREE.Group();
+          vit.name = 'paris:charcuterie_3d_vitrine';
+          vit.position.set(cx, cy, cz);
+          vit.rotation.y = Math.atan2(nx, nz);
+
+          // Warm cream Parisian ceramic-tiled back wall with warm interior shop-lamp gradient!
+          const tileCv = document.createElement('canvas'); tileCv.width = 256; tileCv.height = 256;
+          const tg = tileCv.getContext('2d');
+          const bg = tg.createRadialGradient(128, 72, 14, 128, 128, 175);
+          bg.addColorStop(0.0, '#f4e6cc');
+          bg.addColorStop(0.55, '#d8c29e');
+          bg.addColorStop(1.0, '#8e7454');
+          tg.fillStyle = bg; tg.fillRect(0, 0, 256, 256);
+          tg.strokeStyle = 'rgba(92,74,56,0.34)'; tg.lineWidth = 2;
+          for (let y = 0; y < 256; y += 20) {
+            tg.beginPath(); tg.moveTo(0, y); tg.lineTo(256, y); tg.stroke();
+            const off = ((y / 20) % 2) * 20;
+            for (let x = off; x < 256; x += 40) { tg.beginPath(); tg.moveTo(x, y); tg.lineTo(x, y + 20); tg.stroke(); }
+          }
+          const tileTex = new THREE.CanvasTexture(tileCv); tileTex.colorSpace = THREE.SRGBColorSpace;
+          const tileMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff, map: tileTex, emissiveMap: tileTex, emissive: 0xffe4b8, emissiveIntensity: 0.42, roughness: 0.52,
+          });
+          const frameMat   = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.62, metalness: 0.06 });
+          const oakMat     = new THREE.MeshStandardMaterial({ color: 0x6a4728, roughness: 0.72, metalness: 0.04 });
+          const marbleMat  = new THREE.MeshStandardMaterial({ color: 0xebe4d6, roughness: 0.28, metalness: 0.04, emissive: 0x302a22, emissiveIntensity: 0.16 });
+          const brassMat   = new THREE.MeshStandardMaterial({ color: 0xc8a04a, roughness: 0.30, metalness: 0.78 });
+          const plateMat   = new THREE.MeshStandardMaterial({ color: 0xf7f2e8, roughness: 0.22, metalness: 0.02, emissive: 0x26221c, emissiveIntensity: 0.14 });
+          const crustMat   = new THREE.MeshStandardMaterial({ color: 0xb97a38, roughness: 0.78 });
+          const pateMat    = new THREE.MeshStandardMaterial({ color: 0xa64438, roughness: 0.58 });
+          const jambonMat  = new THREE.MeshStandardMaterial({ color: 0x7a2b22, roughness: 0.68 });
+          const bottleGMat = new THREE.MeshStandardMaterial({ color: 0x224024, roughness: 0.18, metalness: 0.12 });
+          const bottleAMat = new THREE.MeshStandardMaterial({ color: 0x563218, roughness: 0.22, metalness: 0.10 });
+          const jarMat     = new THREE.MeshStandardMaterial({ color: 0xd4a45e, roughness: 0.32, metalness: 0.05 });
+          const lidRedMat  = new THREE.MeshStandardMaterial({ color: 0x922620, roughness: 0.64 });
+          const crockMat   = new THREE.MeshStandardMaterial({ color: 0xd8cab0, roughness: 0.42 });
+          const herbMat    = new THREE.MeshStandardMaterial({ color: 0x34642c, roughness: 0.80 });
+
+          // Outer mahogany showcase surround & warm tiled back/side/ceiling interior walls (extends +depth under awning!)
+          const backWall = new THREE.Mesh(new THREE.PlaneGeometry(vw - 0.04, vh - 0.04), tileMat);
+          backWall.position.set(0, 0, 0.02); vit.add(backWall);
+          for (const sgn of [-1, 1]) {
+            const sideW = new THREE.Mesh(new THREE.BoxGeometry(0.045, vh + 0.04, depth), frameMat);
+            sideW.position.set(sgn * (vw * 0.5 - 0.01), 0, depth * 0.5); vit.add(sideW);
+            const railH = new THREE.Mesh(new THREE.BoxGeometry(vw + 0.06, 0.055, depth + 0.02), frameMat);
+            railH.position.set(0, sgn * (vh * 0.5), depth * 0.5); vit.add(railH);
+          }
+
+          // Polished white marble lower vitrine counter + brass front guard rail!
+          const counterY = -vh * 0.5 + 0.18;
+          const marble = new THREE.Mesh(new THREE.BoxGeometry(vw - 0.06, 0.045, depth - 0.05), marbleMat);
+          marble.position.set(0, counterY, depth * 0.48); marble.receiveShadow = true; vit.add(marble);
+          const plinth = new THREE.Mesh(new THREE.BoxGeometry(vw - 0.06, 0.16, depth - 0.06), frameMat);
+          plinth.position.set(0, counterY - 0.10, depth * 0.46); vit.add(plinth);
+          const bRail = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, vw - 0.14, 8), brassMat);
+          bRail.rotation.z = Math.PI * 0.5; bRail.position.set(0, counterY + 0.075, depth - 0.06); vit.add(bRail);
+
+          // 3 sculpted 3D oval porcelain platters on the marble counter with real 3D pâté en croûte, terrines & herbs!
+          for (let pi = 0; pi < 3; pi++) {
+            const px = (pi - 1) * (vw * 0.28);
+            const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.018, 14), plateMat);
+            platter.scale.set(1.22, 1.0, 0.72);
+            platter.position.set(px, counterY + 0.032, depth * 0.54);
+            vit.add(platter);
+            if (pi === 1) {
+              // Centerpiece glazed earthenware terrine + carved golden pastry crust & sliced pâté!
+              const loaf = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.085, 0.11), crustMat);
+              loaf.position.set(px, counterY + 0.080, depth * 0.54); vit.add(loaf);
+              const slice = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.072, 0.095), pateMat);
+              slice.position.set(px + 0.125, counterY + 0.072, depth * 0.56); slice.rotation.z = -0.35; vit.add(slice);
+            } else {
+              // Sculpted sliced pink charcuterie rosettes & cured meats on white porcelain!
+              const roast = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.15, 10), pi === 0 ? pateMat : crustMat);
+              roast.rotation.z = Math.PI * 0.5;
+              roast.position.set(px - 0.01, counterY + 0.076, depth * 0.54); vit.add(roast);
+              for (let si = 0; si < 3; si++) {
+                const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.012, 10), pateMat);
+                sl.rotation.z = 1.15; sl.position.set(px + 0.07 + si * 0.024, counterY + 0.064, depth * 0.56); vit.add(sl);
+              }
+            }
+            const herb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 5), herbMat);
+            herb.position.set(px - 0.10, counterY + 0.052, depth * 0.62); vit.add(herb);
+          }
+
+          // Two real 3D stocked oak shelves (bottles, preserve jars, ceramic mustard crocks & crusty golden loaves!)
+          const shelfYs = [counterY + 0.42, counterY + 0.80];
+          for (let si = 0; si < shelfYs.length; si++) {
+            const sy = shelfYs[si];
+            const sh = new THREE.Mesh(new THREE.BoxGeometry(vw - 0.08, 0.028, depth - 0.09), oakMat);
+            sh.position.set(0, sy, depth * 0.42); vit.add(sh);
+            const nItems = 7;
+            for (let ki = 0; ki < nItems; ki++) {
+              const ix = -vw * 0.39 + (ki / (nItems - 1)) * (vw * 0.78);
+              const iz = depth * (0.34 + (ki % 2) * 0.16);
+              const kind = (ki + si * 3) % 4;
+              if (kind === 0) { // real 3D wine bottle with neck & cream label!
+                const bMat = ki % 2 === 0 ? bottleGMat : bottleAMat;
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.16, 10), bMat);
+                body.position.set(ix, sy + 0.094, iz); vit.add(body);
+                const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.08, 8), bMat);
+                neck.position.set(ix, sy + 0.20, iz); vit.add(neck);
+                const lbl = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.06, 10), plateMat);
+                lbl.position.set(ix, sy + 0.10, iz); vit.add(lbl);
+              } else if (kind === 1) { // real 3D preserve jar with red cloth lid
+                const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.042, 0.11, 10), jarMat);
+                jar.position.set(ix, sy + 0.068, iz); vit.add(jar);
+                const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.046, 0.026, 10), lidRedMat);
+                lid.position.set(ix, sy + 0.128, iz); vit.add(lid);
+              } else if (kind === 2) { // golden crusty French pain boule
+                const boule = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 7), crustMat);
+                boule.scale.set(1.25, 0.62, 0.88);
+                boule.position.set(ix, sy + 0.056, iz); vit.add(boule);
+              } else { // ceramic Dijon stoneware crock
+                const crock = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.125, 10), crockMat);
+                crock.position.set(ix, sy + 0.076, iz); vit.add(crock);
+                const band = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.022, 10), lidRedMat);
+                band.position.set(ix, sy + 0.092, iz); vit.add(band);
+              }
+            }
+          }
+
+          // Hanging brass charcuterie rail near top with 5 real 3D hanging cured saucissons & smoked jambon!
+          const hangY = vh * 0.5 - 0.14;
+          const hRail = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, vw - 0.14, 8), brassMat);
+          hRail.rotation.z = Math.PI * 0.5; hRail.position.set(0, hangY, depth * 0.58); vit.add(hRail);
+          for (let hi = 0; hi < 5; hi++) {
+            const hx = (hi - 2) * (vw * 0.17);
+            const hLen = hi === 2 ? 0.24 : (0.16 + (hi % 2) * 0.05);
+            const hRad = hi === 2 ? 0.056 : 0.032;
+            const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.06, 5), brassMat);
+            hook.position.set(hx, hangY - 0.03, depth * 0.58); vit.add(hook);
+            const sauc = new THREE.Mesh(new THREE.CylinderGeometry(hRad * 0.72, hRad, hLen, 10), hi % 2 === 0 ? jambonMat : pateMat);
+            sauc.position.set(hx, hangY - 0.055 - hLen * 0.5, depth * 0.58); vit.add(sauc);
+          }
+
+          // Front 3D mahogany mullions + sleek glossy reflective translucent shop glass pane!
+          const mullV = new THREE.Mesh(new THREE.BoxGeometry(0.036, vh - 0.04, 0.036), frameMat);
+          mullV.position.set(0, 0, depth - 0.012); vit.add(mullV);
+          const mullH = new THREE.Mesh(new THREE.BoxGeometry(vw - 0.04, 0.032, 0.036), frameMat);
+          mullH.position.set(0, vh * 0.5 - 0.22, depth - 0.012); vit.add(mullH);
+
+          // Procedural diagonal sky-and-street reflection sheen texture for front vitrine glass!
+          const gCv = document.createElement('canvas'); gCv.width = 256; gCv.height = 256;
+          const gg = gCv.getContext('2d');
+          gg.fillStyle = 'rgba(164,198,224,0.16)'; gg.fillRect(0, 0, 256, 256);
+          gg.save(); gg.translate(128, 128); gg.rotate(-0.52); gg.translate(-128, -128);
+          for (const [ry, rh, al] of [[28, 42, 0.42], [116, 24, 0.26], [190, 34, 0.30]]) {
+            const rg = gg.createLinearGradient(0, ry, 0, ry + rh);
+            rg.addColorStop(0.0, 'rgba(220,240,255,0)');
+            rg.addColorStop(0.5, `rgba(232,246,255,${al})`);
+            rg.addColorStop(1.0, 'rgba(220,240,255,0)');
+            gg.fillStyle = rg; gg.fillRect(-80, ry, 420, rh);
+          }
+          gg.restore();
+          const glassTex = new THREE.CanvasTexture(gCv); glassTex.colorSpace = THREE.SRGBColorSpace;
+          const frontGlassMat = new THREE.MeshStandardMaterial({
+            color: 0xdff0ff, map: glassTex, transparent: true, opacity: 0.28,
+            roughness: 0.08, metalness: 0.22, depthWrite: false, name: 'paris:charcuterie_front_glass',
+          });
+          const frontGlass = new THREE.Mesh(new THREE.PlaneGeometry(vw - 0.06, vh - 0.06), frontGlassMat);
+          frontGlass.position.set(0, 0, depth + 0.004);
+          frontGlass.renderOrder = 4;
+          vit.add(frontGlass);
+
+          group.add(vit);
+        }
+      }
       group.add(m);
     }
   }
@@ -8206,24 +8416,24 @@ function buildParisFountainFX(world) {
   const plumeTex = makePlumeTex();
 
   const veilMat = new THREE.MeshBasicMaterial({
-    map: waterfallVeilTex, color: 0xecf8ff, transparent: true, opacity: 0.36,
+    map: waterfallVeilTex, color: 0xe6f6ff, transparent: true, opacity: 0.24,
     depthWrite: false, side: THREE.FrontSide, name: 'paris:concorde_waterfall_veil',
   });
   const lowerVeilMat = new THREE.MeshBasicMaterial({
-    // Airy FrontSide broken water ribbons so dark bronze deities & gilded bowls gleam clearly through spray!
-    map: lowerRibbonTex, color: 0xe2f5ff, transparent: true, opacity: 0.28,
+    // Ultra-delicate broken translucent water ribbons so dark bronze sculptures & gilded bowls shine clearly through!
+    map: lowerRibbonTex, color: 0xdcf2ff, transparent: true, opacity: 0.19,
     depthWrite: false, side: THREE.FrontSide, name: 'paris:concorde_lower_waterfall_veil',
   });
   const geyserMat = new THREE.MeshBasicMaterial({
-    map: geyserFanTex, color: 0xf4fcff, transparent: true, opacity: 0.64,
+    map: geyserFanTex, color: 0xf2fbff, transparent: true, opacity: 0.52,
     depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_geyser_fan',
   });
   const plumeMat = new THREE.MeshBasicMaterial({
-    map: plumeTex, color: 0xf0fbff, transparent: true, opacity: 0.48,
+    map: plumeTex, color: 0xeaf8ff, transparent: true, opacity: 0.36,
     depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_spray_plume',
   });
   const concMistMat = new THREE.MeshBasicMaterial({
-    map: mistTex, color: 0xf2fbff, transparent: true, opacity: 0.30,
+    map: mistTex, color: 0xeef9ff, transparent: true, opacity: 0.22,
     depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_whisper_mist',
   });
 
