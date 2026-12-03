@@ -50,7 +50,9 @@ export function makeBroadleaves(h) {
   function envelope(sp, r, H) {
     const prof = PROFILE[sp.crown] || PROFILE.dome;
     const isParis = !!sp.parisCrown && sp.crown !== 'column' && sp.crown !== 'cone';
-    const yb = H * lerp(sp.crownBase?.[0] ?? 0.3, sp.crownBase?.[1] ?? 0.4, r());
+    const yb = isParis
+      ? H * lerp(Math.max(0.36, sp.crownBase?.[0] ?? 0.34), Math.max(0.45, sp.crownBase?.[1] ?? 0.44), r())
+      : H * lerp(sp.crownBase?.[0] ?? 0.3, sp.crownBase?.[1] ?? 0.4, r());
     const R = H * lerp(sp.wr?.[0] ?? 0.35, sp.wr?.[1] ?? 0.45, r()) * (isParis ? 1.12 : 1.0);
     const harm = isParis
       ? [1, 2, 3, 4].map((k) => ({ k, a: (0.34 / Math.pow(k, 0.72)) * (0.65 + 0.70 * r()), p: r() * 6.28 }))
@@ -194,9 +196,10 @@ export function makeBroadleaves(h) {
       for (let i = 0; i <= seg; i++) {
         const t = i / seg;
         pts.push(p.clone()); dirs.push(d.clone());
-        let rr = lerp(r0, r0 * (lvl === 0 ? 0.32 : 0.22), t);
+        let rr = lerp(r0, r0 * (lvl === 0 ? (isParis ? 0.48 : 0.32) : 0.24), t);
         if (lvl === 0) rr *= 1 + (sp.flare || 0) * Math.pow(Math.max(0, 1 - t * 8), 3);
-        if (isParis && lvl === 1) rr *= 1.18;
+        if (isParis && lvl === 1) rr *= 1.38;
+        if (isParis && lvl === 2) rr *= 1.18;
         rads.push(Math.max(bare && lvl >= 2 ? 0.011 : 0.006, rr)); // bare twigs: thin, but not sub-pixel dust
         if (i < seg) {
           d.add(V(r() - 0.5, (r() - 0.5) * 0.5, r() - 0.5).multiplyScalar((L.gnarl || 0) * (isParis ? 1.35 : 1.0)));
@@ -226,7 +229,7 @@ export function makeBroadleaves(h) {
         const cd = pd.clone().applyAxisAngle(ax, THREE.MathUtils.degToRad(spreadAng));
         const inside = env.norm(cp) < 1 || cp.y < env.yb;
         const room = inside ? env.reach(cp, cd, H) : 0.4 + 0.6 * r();
-        const cap = len * L.lenRatio * (lvl === 0 ? (isParis ? 2.55 : 2.2) : (isParis ? 1.78 : 1.6));
+        const cap = len * L.lenRatio * (lvl === 0 ? (isParis ? 2.40 : 2.2) : (isParis ? 1.42 : 1.6));
         const clen = Math.max(0.35, Math.min(cap, room * (lvl === 0 ? (isParis ? 0.88 + 0.22 * r() : 0.82 + 0.15 * r()) : 0.55 + 0.4 * r())));
         const cr = lerp(r0, r0 * 0.3, t) * L.radRatio;
         const nextShade = (isParis && lvl === 0) ? (0.78 + 0.40 * r()) : boughShade;
@@ -236,18 +239,19 @@ export function makeBroadleaves(h) {
       if (bare) { bareSprays(pts, dirs, seg, lvl); return; }
       // sprays at the twig tips (outer part of the leaf-level branches); shade gaps drop whole branches
       if (leafLayer < 0 || lvl < leafLvl) return;
-      const gapProb = isParis ? Math.max(sp.gap ?? 0.1, 0.28) : (sp.gap ?? 0.1);
+      const gapProb = isParis ? Math.max(sp.gap ?? 0.1, 0.34) : (sp.gap ?? 0.1);
       if (r() < gapProb) return;
-      // Carve a genuine open upper-crown sky/branch gap wedge on Parisian deciduous trees so daylight shows through the crown!
+      // Carve 2 genuine open upper-crown sky/branch gap wedges on Parisian deciduous trees so daylight shows cleanly through the crown!
       if (isParis) {
         const tipP = pts[seg];
         const bAz = Math.atan2(tipP.z - env.off.z, tipP.x - env.off.x);
-        const dAz = Math.abs(Math.atan2(Math.sin(bAz - parisSkyGapAz), Math.cos(bAz - parisSkyGapAz)));
-        if (dAz < 0.34 && r() < 0.72) return;
+        const dAz1 = Math.abs(Math.atan2(Math.sin(bAz - parisSkyGapAz), Math.cos(bAz - parisSkyGapAz)));
+        const dAz2 = Math.abs(Math.atan2(Math.sin(bAz - (parisSkyGapAz + 2.45)), Math.cos(bAz - (parisSkyGapAz + 2.45))));
+        if ((dAz1 < 0.36 || dAz2 < 0.28) && r() < 0.74) return;
       }
-      const n = Math.max(1, Math.round(sp.leaves * cardMul * (isParis ? (0.52 + 0.78 * r()) : (0.7 + 0.6 * r())) * (lvl === lastLvl ? 1 : 0.55)));
+      const n = Math.max(1, Math.round(sp.leaves * cardMul * (isParis ? (0.28 + 0.36 * r()) : (0.7 + 0.6 * r())) * (lvl === lastLvl ? 1 : 0.55)));
       for (let k = 0; k < n; k++) {
-        const t = lerp(isParis ? Math.max(0.48, sp.leafStart ?? 0.35) : (sp.leafStart ?? 0.35), 1, Math.sqrt(r()));
+        const t = lerp(isParis ? Math.max(0.56, sp.leafStart ?? 0.35) : (sp.leafStart ?? 0.35), 1, Math.sqrt(r()));
         const fi = t * seg, i = Math.min(seg - 1, Math.floor(fi));
         const cp = pts[i].clone().lerp(pts[i + 1], fi - i);
         addSpray(cp, dirs[i], lvl, undefined, boughShade, boughScale);
@@ -283,8 +287,33 @@ export function makeBroadleaves(h) {
       const size = lerp(sp.leafSize[0], sp.leafSize[1], r()) * q.leafScale * (0.8 + 0.25 * H / sp.H[1]) * (bare ? (marc ? 0.68 : 0.7) : 1) * boughScale;
       const w = [Math.pow(Math.max(0, cp.y) / H, 1.5), 1, phase + r() * 6.28];
       const sh = (0.85 + 0.3 * r()) * boughShade;
-      const tnt = bare && !marc ? [tint[0] * sh, tint[1] * sh, tint[2] * sh] : [leafTint[0] * sh, leafTint[1] * sh, leafTint[2] * sh];
-      spray(leaves, cp, up, right, size, sp.sprayW ?? 1, layer, w, tnt, weep ? 0.05 : 0.12 + 0.1 * r());
+      if (isParis && !bare) {
+        // Real 3D multi-angle leaf-cluster volume: 3 smaller crossed cards at staggered depths & ±48° dihedral tilts so close-range canopies
+        // NEVER read as flat 2D billboard slabs, with sunlit outer sprays contrasting softly against shaded inner foliage and real sky gaps!
+        const subS = size * 0.60;
+        const wSpan = (sp.sprayW ?? 1) * 0.92;
+        const drp = weep ? 0.05 : 0.14 + 0.12 * r();
+        const outerBoost = Math.min(1.24, 0.90 + 0.32 * Math.min(1, env.norm(cp)));
+        const configs = [
+          // 1) Sunlit upper-outer angled cluster card
+          { off: out.clone().multiplyScalar(subS * 0.24).add(V(0, subS * 0.14, 0)), roll: (r() - 0.5) * 0.45, pitch: 0.22, sMul: 1.04, shMul: outerBoost * 1.12, warm: [1.05, 1.06, 0.92] },
+          // 2) Cross-angled +50° side-facing depth card (gives genuine 3D silhouette thickness from street level!)
+          { off: right.clone().multiplyScalar(subS * 0.26).addScaledVector(dd, subS * 0.16), roll: 0.86 + (r() - 0.5) * 0.25, pitch: -0.34, sMul: 0.92, shMul: outerBoost * 0.94, warm: [0.98, 1.02, 0.96] },
+          // 3) Cross-angled -52° shaded interior depth card (anchors cluster cleanly onto the twig with real internal depth!)
+          { off: right.clone().multiplyScalar(-subS * 0.24).addScaledVector(out, -subS * 0.18).add(V(0, -subS * 0.12, 0)), roll: -0.90 + (r() - 0.5) * 0.25, pitch: 0.42, sMul: 0.84, shMul: 0.76, warm: [0.90, 0.96, 0.94] },
+        ];
+        for (const cf of configs) {
+          const u2 = up.clone().applyAxisAngle(right, cf.pitch).applyAxisAngle(n, cf.roll * 0.45).normalize();
+          const r2 = right.clone().applyAxisAngle(up, cf.roll).normalize();
+          const p2 = cp.clone().add(cf.off);
+          const s2 = sh * cf.shMul;
+          const tnt2 = [leafTint[0] * s2 * cf.warm[0], leafTint[1] * s2 * cf.warm[1], leafTint[2] * s2 * cf.warm[2]];
+          spray(leaves, p2, u2, r2, subS * cf.sMul, wSpan, layer, w, tnt2, drp);
+        }
+      } else {
+        const tnt = bare && !marc ? [tint[0] * sh, tint[1] * sh, tint[2] * sh] : [leafTint[0] * sh, leafTint[1] * sh, leafTint[2] * sh];
+        spray(leaves, cp, up, right, size, sp.sprayW ?? 1, layer, w, tnt, weep ? 0.05 : 0.12 + 0.1 * r());
+      }
       crownPts.push(cp);
     }
 

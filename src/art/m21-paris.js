@@ -1907,35 +1907,47 @@ function makeParisShutterPBR(baseHex, seed = 19441) {
     gN.fillStyle = 'rgb(70,128,236)'; gN.fillRect(ox, 0, 6, S);
     gN.fillStyle = 'rgb(186,128,236)'; gN.fillRect(ox + w - 6, 0, 6, S);
 
-    // Tall upper & lower vertical fielded wooden panels inside vertical outer stiles (ZERO horizontal vent slats!)
+    // Tall upper & lower vertical fielded wooden panels inside vertical outer stiles (deep carved Parisian shutter relief!)
     const padX = 28;
-    const panels = [[22, 226], [268, 222]];
+    const panels = [[22, 224], [268, 220]];
+    // Prominent horizontal central lock-rail shadow & highlight separating upper and lower shutter panels
+    gD.fillStyle = 'rgba(0,0,0,0.34)'; gD.fillRect(ox + 8, 246, w - 16, 6);
+    gD.fillStyle = 'rgba(255,255,255,0.16)'; gD.fillRect(ox + 8, 260, w - 16, 4);
     for (const [py, ph] of panels) {
       const px = ox + padX, pw = w - padX * 2;
-      // Recessed vertical molded bevel border
-      gD.fillStyle = 'rgba(0,0,0,0.28)';
-      gD.fillRect(px, py, pw, 7); gD.fillRect(px, py, 7, ph);
-      gD.fillStyle = 'rgba(255,255,255,0.18)';
-      gD.fillRect(px, py + ph - 7, pw, 7); gD.fillRect(px + pw - 7, py, 7, ph);
-      // Raised inner vertical tongue-and-groove boards (3 subtle vertical planks per panel)
+      // Deep recessed molded bevel border (clearly readable on light cream shutters at close range!)
+      gD.fillStyle = 'rgba(0,0,0,0.44)';
+      gD.fillRect(px, py, pw, 9); gD.fillRect(px, py, 9, ph);
+      gD.fillStyle = 'rgba(255,255,255,0.20)';
+      gD.fillRect(px, py + ph - 8, pw, 8); gD.fillRect(px + pw - 8, py, 8, ph);
+      // Raised inner vertical tongue-and-groove boards (3 subtle vertical planks + crisp shadow seams per panel)
       for (let b = 0; b < 3; b++) {
         const bx = px + 14 + Math.round((pw - 28) * b / 3);
         const bw = Math.round((pw - 28) / 3);
-        const dv = (b === 1 ? 6 : -4);
+        const dv = (b === 1 ? 5 : -7);
         gD.fillStyle = `rgb(${clamp(br + dv)},${clamp(bg + dv)},${clamp(bb + dv)})`;
         gD.fillRect(bx + 1, py + 12, bw - 2, ph - 24);
         if (b > 0) {
-          gD.fillStyle = 'rgba(0,0,0,0.24)'; gD.fillRect(bx, py + 12, 2, ph - 24);
-          gD.fillStyle = 'rgba(255,255,255,0.12)'; gD.fillRect(bx + 2, py + 12, 2, ph - 24);
-          gN.fillStyle = 'rgb(88,128,240)'; gN.fillRect(bx, py + 12, 3, ph - 24);
-          gN.fillStyle = 'rgb(168,128,240)'; gN.fillRect(bx + 3, py + 12, 3, ph - 24);
+          gD.fillStyle = 'rgba(0,0,0,0.38)'; gD.fillRect(bx - 1, py + 12, 3, ph - 24);
+          gD.fillStyle = 'rgba(255,255,255,0.14)'; gD.fillRect(bx + 2, py + 12, 2, ph - 24);
+          gN.fillStyle = 'rgb(74,128,236)'; gN.fillRect(bx - 1, py + 12, 4, ph - 24);
+          gN.fillStyle = 'rgb(182,128,236)'; gN.fillRect(bx + 3, py + 12, 4, ph - 24);
+        }
+      }
+      // Subtle horizontal louvered-slat shadow ribs inside upper panel for authentic Parisian "persiennes" depth
+      if (py < 100) {
+        for (let sy = py + 24; sy < py + ph - 20; sy += 18) {
+          gD.fillStyle = 'rgba(0,0,0,0.24)'; gD.fillRect(px + 14, sy, pw - 28, 4);
+          gD.fillStyle = 'rgba(255,255,255,0.10)'; gD.fillRect(px + 14, sy + 4, pw - 28, 2);
+          gN.fillStyle = 'rgb(128,84,238)'; gN.fillRect(px + 14, sy, pw - 28, 4);
+          gN.fillStyle = 'rgb(128,166,238)'; gN.fillRect(px + 14, sy + 4, pw - 28, 3);
         }
       }
       // Crisp bevel normals around panel perimeter
-      gN.fillStyle = 'rgb(128,74,236)'; gN.fillRect(px, py, pw, 8);
-      gN.fillStyle = 'rgb(128,182,236)'; gN.fillRect(px, py + ph - 8, pw, 8);
-      gN.fillStyle = 'rgb(74,128,236)'; gN.fillRect(px, py, 8, ph);
-      gN.fillStyle = 'rgb(182,128,236)'; gN.fillRect(px + pw - 8, py, 8, ph);
+      gN.fillStyle = 'rgb(128,62,232)'; gN.fillRect(px, py, pw, 9);
+      gN.fillStyle = 'rgb(128,194,232)'; gN.fillRect(px, py + ph - 9, pw, 9);
+      gN.fillStyle = 'rgb(62,128,232)'; gN.fillRect(px, py, 9, ph);
+      gN.fillStyle = 'rgb(194,128,232)'; gN.fillRect(px + pw - 9, py, 9, ph);
     }
     // Delicate wrought-iron pintle strap hinges on outer vertical stile
     for (const hy of [76, 424]) {
@@ -2813,9 +2825,9 @@ export function parisMaterial(rawName) {
       break;
     }
     case 'awning_cream':
-      // Authentic vintage Parisian burgundy-terracotta & cream striped canvas awning (eliminates cardboard-beige plain canvas on Charcuterie!)
+      // Weathered muted Parisian burgundy-rose & warm ecru striped canvas awning (harmonizes softly with stone & green boiserie!)
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeStripedAwningTexture('#8a3228', '#ede1c8', 4), roughness: 0.86, metalness: 0.0, name: 'paris:awning_cream',
+        color: 0xffffff, map: makeStripedAwningTexture('#753c36', '#dbd1bc', 4), roughness: 0.88, metalness: 0.0, name: 'paris:awning_cream',
       });
       break;
     case 'awning_red_stripe':
@@ -2876,8 +2888,8 @@ export function parisMaterial(rawName) {
       break;
     }
     case 'shutter_cream': {
-      const pbr = makeParisShutterPBR(0xdcd1b8, 194412);
-      m = new THREE.MeshStandardMaterial({ color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.45, 1.45), roughness: 0.82, metalness: 0.0, name: 'paris:shutter_cream' });
+      const pbr = makeParisShutterPBR(0xc4b8a0, 194412);
+      m = new THREE.MeshStandardMaterial({ color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.75, 1.75), roughness: 0.84, metalness: 0.0, name: 'paris:shutter_cream' });
       break;
     }
     case 'shutter_charcoal': {
@@ -5194,16 +5206,50 @@ function buildParisStreetDetail(world) {
 
   const greenIronMat = parisMaterial('paris_green');
   const darkIronMat = parisMaterial('iron_wrought');
+  // Authentic Parisian hexagonal cast-iron & frosted antique parchment street-lantern glass (slender vertical iron glazing ribs + subtle warm glow!)
+  const lampGlassTex = (() => {
+    const w = 256, h = 256;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    const gr = ctx.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0.0, '#b9ae94');
+    gr.addColorStop(0.45, '#d5cba8');
+    gr.addColorStop(1.0, '#aba187');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
+    // Subtle warm central frosted-glass illumination inside each hexagonal pane
+    for (let p = 0; p < 6; p++) {
+      const cx = (p + 0.5) * (w / 6);
+      const rg = ctx.createRadialGradient(cx, h * 0.48, 2, cx, h * 0.48, w / 9);
+      rg.addColorStop(0, 'rgba(248,236,196,0.55)');
+      rg.addColorStop(1, 'rgba(190,178,150,0.0)');
+      ctx.fillStyle = rg; ctx.fillRect(p * (w / 6), 0, w / 6, h);
+    }
+    // 6 bold dark Paris-green / wrought-iron vertical corner mullions + top/bottom cast-iron collar rings
+    ctx.fillStyle = '#18281e';
+    ctx.fillRect(0, 0, w, 20);
+    ctx.fillRect(0, h - 22, w, 22);
+    for (let p = 0; p < 6; p++) {
+      const mx = Math.round(p * (w / 6));
+      ctx.fillRect(mx - 7, 0, 14, h);
+    }
+    ctx.fillRect(w - 7, 0, 7, h);
+    // Crisp upper cross-astragal bar
+    ctx.fillRect(0, Math.round(h * 0.26), w, 8);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  })();
   const lampGlassMat = new THREE.MeshStandardMaterial({
-    color: 0xeae2c8, emissive: 0x3a321e, emissiveIntensity: 0.25, roughness: 0.25, metalness: 0.1, name: 'paris:lamp_glass',
+    color: 0xe6dec6, map: lampGlassTex, emissive: 0x2e2614, emissiveIntensity: 0.06, roughness: 0.48, metalness: 0.16, name: 'paris:lamp_glass',
   });
 
-  // Render instanced classic Parisian Réverbères (base + fluted column + glass lantern + cap)
+  // Render instanced classic Parisian Réverbères (base + fluted column + slender iron-ribbed glass lantern + cap)
   if (lampPts.length) {
     const baseG = new THREE.CylinderGeometry(0.11, 0.17, 0.75, 8);
-    const poleG = new THREE.CylinderGeometry(0.055, 0.08, 3.1, 8);
-    const lanternG = new THREE.CylinderGeometry(0.19, 0.13, 0.48, 6);
-    const capG = new THREE.ConeGeometry(0.24, 0.24, 6);
+    const poleG = new THREE.CylinderGeometry(0.052, 0.078, 3.1, 8);
+    const lanternG = new THREE.CylinderGeometry(0.125, 0.088, 0.42, 6, 1, true);
+    const capG = new THREE.ConeGeometry(0.165, 0.22, 6);
     const imB = new THREE.InstancedMesh(baseG, greenIronMat, lampPts.length);
     const imP = new THREE.InstancedMesh(poleG, greenIronMat, lampPts.length);
     const imL = new THREE.InstancedMesh(lanternG, lampGlassMat, lampPts.length);
@@ -5213,8 +5259,8 @@ function buildParisStreetDetail(world) {
       dummy.rotation.set(0, p.ang, 0); dummy.scale.set(1, 1, 1);
       dummy.position.set(p.x, 0.44, p.z); dummy.updateMatrix(); imB.setMatrixAt(i, dummy.matrix);
       dummy.position.set(p.x, 2.30, p.z); dummy.updateMatrix(); imP.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(p.x, 4.05, p.z); dummy.updateMatrix(); imL.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(p.x, 4.40, p.z); dummy.updateMatrix(); imC.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(p.x, 4.02, p.z); dummy.updateMatrix(); imL.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(p.x, 4.33, p.z); dummy.updateMatrix(); imC.setMatrixAt(i, dummy.matrix);
     });
     for (const im of [imB, imP, imL, imC]) { im.instanceMatrix.needsUpdate = true; g.add(im); }
   }
@@ -7054,13 +7100,13 @@ async function buildParisLivingCity(world) {
     g.add(bg);
   });
 
-  // Place de la Concorde: ALL 8 Monumental Seated French-City Statues on the octagonal perimeter!
+  // Place de la Concorde: ALL 8 Monumental Seated French-City Statues on the octagonal perimeter (proportioned cleanly so obelisk & fountains breathe!)
   const statuePts = [];
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
-    const sx = 218.5 + Math.cos(a) * (concR + 0.35);
-    const sz = 70.5 + Math.sin(a) * (concR + 0.35);
-    placeClone(statueProto, sx, 0.04, sz, -a + Math.PI / 2, 0.66);
+    const sx = 218.5 + Math.cos(a) * (concR + 0.85);
+    const sz = 70.5 + Math.sin(a) * (concR + 0.85);
+    placeClone(statueProto, sx, 0.04, sz, -a + Math.PI / 2, 0.54);
     statuePts.push([sx, sz]);
   }
   // Charlemagne Monument on Parvis Notre-Dame SW terrace + Twin Esplanade des Invalides Entrance Plinths!
@@ -7999,6 +8045,58 @@ function buildParisWaterWakes(world) {
     [278.0, 109.2], [280.0, 119.2],
     [352.4, 121.4], [354.6, 132.4],
   ];
+  // Soft horizontally-rippled dark stone bridge & pier reflection bands directly on the Seine water surface under all Seine bridges (0 GLB bytes!)
+  if (world.structures) {
+    const refTex = (() => {
+      const w = 256, h = 256;
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+      // Soft dark ambient bridge shadow & rippled limestone reflection stretching outward from the bridge centerline
+      for (let y = 0; y < h; y += 2) {
+        const v = (y / h) * 2 - 1; // -1..+1 across river flow direction (upstream/downstream)
+        const fall = Math.exp(-v * v * 3.2);
+        const ripple = 0.72 + 0.28 * Math.sin(y * 0.42 + Math.sin(y * 0.13) * 2.4);
+        // Dark under-arch reflection base across full bridge span
+        ctx.fillStyle = `rgba(18,26,32,${(fall * ripple * 0.46).toFixed(3)})`;
+        ctx.fillRect(0, y, w, 2);
+        // Stronger warm-ochre/dark-stone vertical pier reflections at the 2 cutwater piers (~24% and ~76% along 3-arch bridge span)
+        for (const pxFrac of [0.245, 0.755]) {
+          const pw = w * 0.115;
+          const x0 = w * pxFrac - pw * 0.5 + Math.sin(y * 0.35) * 3.5;
+          const pFall = Math.exp(-v * v * 1.45);
+          ctx.fillStyle = `rgba(34,30,24,${(pFall * ripple * 0.52).toFixed(3)})`;
+          ctx.fillRect(x0, y, pw, 2);
+        }
+        // Subtle darker reflected vault crown shadow band right beneath the bridge footprint
+        const coreFall = Math.exp(-v * v * 11.0);
+        ctx.fillStyle = `rgba(12,18,24,${(coreFall * 0.34).toFixed(3)})`;
+        ctx.fillRect(w * 0.08, y, w * 0.84, 2);
+      }
+      const t = new THREE.CanvasTexture(cv);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })();
+    const refMat = new THREE.MeshBasicMaterial({
+      map: refTex, transparent: true, opacity: 0.78, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      name: 'paris:bridge_water_reflection',
+    });
+    const refGrp = new THREE.Group();
+    refGrp.name = 'm21:bridge_reflections';
+    for (const [, rec] of world.structures.entries()) {
+      const d = rec?.def;
+      if (!d || d.type !== 'bridge' || (d.w || 0) < 16) continue;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry((d.w || 20) * 0.94, (d.d || 8.4) * 2.25), refMat);
+      m.rotation.order = 'YXZ';
+      m.rotation.x = -Math.PI / 2;
+      m.rotation.y = -(d.rot || 0);
+      m.position.set(d.x, -0.072, d.z);
+      m.renderOrder = 2;
+      refGrp.add(m);
+    }
+    world.scene.add(refGrp);
+  }
   let acc = 0, rr = 0;
   if (world.onBelTick) {
     world.onBelTick((dt) => {

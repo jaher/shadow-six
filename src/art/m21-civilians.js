@@ -401,15 +401,20 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg, tplScene = null) {
     if (isJawStubble) {
       actx.fillStyle = mrnd() < 0.25 ? `rgba(176,168,160,${(0.08 + mrnd() * 0.06).toFixed(3)})`
                                      : `rgba(74,62,56,${(0.08 + mrnd() * 0.07).toFixed(3)})`;
-    } else if (mrnd() < 0.55) {
-      actx.fillStyle = `rgba(148,104,84,${(0.032 + mrnd() * 0.036).toFixed(3)})`;
+    } else if (mrnd() < 0.54) {
+      actx.fillStyle = `rgba(138,94,74,${(0.045 + mrnd() * 0.048).toFixed(3)})`;
+    } else if (mrnd() < 0.82) {
+      actx.fillStyle = `rgba(244,218,196,${(0.036 + mrnd() * 0.038).toFixed(3)})`;
     } else {
-      actx.fillStyle = `rgba(248,224,204,${(0.030 + mrnd() * 0.034).toFixed(3)})`;
+      actx.fillStyle = `rgba(164,126,112,${(0.034 + mrnd() * 0.034).toFixed(3)})`;
     }
     actx.beginPath(); actx.arc(px, py, rad, 0, Math.PI * 2); actx.fill();
   }
 
   // 2) Cleanly defined recessed nostrils with warm inner shadow gradient, crisp fleshy alar rims & central columella (never flat dark smudges!)
+  // Erase two tiny grey specks flanking the base of the nostrils in the source albedo with warm natural skin tone
+  paintSoftEllipse(205.0, 720.0, 6.5, 5.5, 'rgba(218,174,148,0.88)');
+  paintSoftEllipse(205.0, 750.0, 6.5, 5.5, 'rgba(218,174,148,0.88)');
   // Clean lit central nasal columella separating the two nostril openings
   paintSoftEllipse(201.5, 735, 3.8, 2.5, 'rgba(240,198,172,0.82)');
   for (const [ny, sgn] of [[727.5, -1], [742.5, 1]]) {
@@ -435,64 +440,72 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg, tplScene = null) {
     actx.restore();
   }
 
-  // 2b) Feathered skin-tone upper-lip hair-root & mustache-end stubble transition (eliminates pasted-on seam!) + expressive eyebrows
+  // 2b) Feathered skin-tone upper-lip hair-root & mustache-end stubble transition (strictly below nostrils!) + natural fuller masculine eyebrows
   {
-    // Warm skin-matched soft transition wash under the 3D mustache (NO hard dark shadow outline!)
-    paintSoftEllipse(214, 735, 11, 24, 'rgba(112,76,60,0.24)');
-    // Feathered individual salt-and-pepper hair roots & skin-tone stubble fading smoothly into upper lip and under mustache tips!
+    // Warm skin-matched soft transition wash under the 3D mustache (strictly below nostrils, NO grey nose-wing smudges!)
+    paintSoftEllipse(216, 735, 9.5, 22, 'rgba(112,76,60,0.22)');
+    // Feathered individual dark-brown hair roots & skin-tone stubble fading smoothly into upper lip and under mustache tips!
     actx.lineCap = 'round';
-    for (let si = 0; si < 240; si++) {
+    for (let si = 0; si < 210; si++) {
       const side = si % 2 === 0 ? -1 : 1;
       const t = mrnd();
-      const sy = 735 + side * (2 + t * 26) + (mrnd() - 0.5) * 3.5;
-      const sx = 205 + t * 14 + (mrnd() - 0.5) * 8.5;
-      const isSilver = mrnd() < 0.28;
-      const alpha = (0.14 + (1.0 - t * 0.5) * 0.26).toFixed(2);
-      actx.strokeStyle = isSilver ? `rgba(184,174,162,${alpha})` : `rgba(68,52,44,${alpha})`;
-      actx.lineWidth = 0.7 + mrnd() * 0.8;
+      const sy = 735 + side * (3 + t * 24) + (mrnd() - 0.5) * 3.0;
+      const sx = 213.5 + t * 9.5 + (mrnd() - 0.5) * 5.0; // strictly on upper lip below nostrils (sx >= 211)!
+      const alpha = (0.14 + (1.0 - t * 0.5) * 0.24).toFixed(2);
+      actx.strokeStyle = `rgba(66,48,38,${alpha})`;
+      actx.lineWidth = 0.7 + mrnd() * 0.7;
       actx.beginPath();
       actx.moveTo(sx, sy);
-      actx.lineTo(sx + 2.4 + mrnd() * 2.2, sy + side * (1.8 + mrnd() * 2.6));
+      actx.lineTo(sx + 2.2 + mrnd() * 2.0, sy + side * (1.8 + mrnd() * 2.4));
       actx.stroke();
     }
     // Fine skin-tone stubble dots directly beneath mustache ends & around mouth corners
-    for (let di = 0; di < 160; di++) {
+    for (let di = 0; di < 150; di++) {
       const side = di % 2 === 0 ? -1 : 1;
       const dy = 735 + side * (14 + mrnd() * 20);
-      const dx = 216 + mrnd() * 18;
-      actx.fillStyle = mrnd() < 0.28 ? 'rgba(164,148,136,0.22)' : 'rgba(74,56,48,0.24)';
+      const dx = 217 + mrnd() * 17;
+      actx.fillStyle = mrnd() < 0.20 ? 'rgba(138,118,104,0.18)' : 'rgba(72,54,44,0.22)';
       actx.beginPath(); actx.arc(dx, dy, 0.55 + mrnd() * 0.65, 0, Math.PI * 2); actx.fill();
     }
 
-    // Expressive gently arched upper eyebrows with individual directional brow hairs
+    // Lowered, fuller, flatter symmetrical masculine eyebrows with dense layered warm dark-brown directional hairs!
     actx.lineCap = 'round';
     for (const [ey, sgn] of [[706, -1], [764, 1]]) {
-      for (let bi = 0; bi < 38; bi++) {
-        const bt = bi / 37;
-        const by = ey - sgn * 14 + sgn * bt * 28;
-        const bx = 148.0 + Math.pow(bt - 0.38, 2) * 10.5 - Math.sin(bt * Math.PI) * 2.2 + (mrnd() - 0.5) * 2.0;
-        actx.strokeStyle = bi % 4 === 0 ? 'rgba(136,124,112,0.68)' : 'rgba(48,36,28,0.84)';
-        actx.lineWidth = 1.1;
+      // Soft anatomical brow-bone shadow cushion anchoring eyebrows cleanly above eyes
+      paintSoftEllipse(154.0, ey, 3.6, 15.0, 'rgba(96,68,52,0.20)');
+      for (let bi = 0; bi < 76; bi++) {
+        const bt = bi / 75;
+        const row = (bi % 3) - 1; // 3 layered hair rows for fuller masculine brow thickness!
+        const by = ey - sgn * 15.5 + sgn * bt * 30.5;
+        // Deterministic symmetric low flat-arched brow contour (ZERO asymmetric high squiggle!)
+        const arch = Math.pow(bt - 0.44, 2) * 5.2 - Math.sin(bt * Math.PI) * 1.1;
+        const thickSpread = (1.0 - bt * 0.42) * 1.75;
+        const bx = 152.8 + arch + row * thickSpread;
+        const isWarm = bi % 5 === 0;
+        actx.strokeStyle = isWarm ? 'rgba(84,64,50,0.72)' : 'rgba(42,30,22,0.86)';
+        actx.lineWidth = (1.55 - bt * 0.45);
         actx.beginPath();
         actx.moveTo(bx, by);
-        actx.lineTo(bx + 1.8, by + sgn * 3.8);
+        actx.lineTo(bx + 1.1 + bt * 0.9, by + sgn * 3.6);
         actx.stroke();
       }
     }
   }
 
-  // 3) Wide-open, bright, natural eyelids (light warm skin, NO heavy dark rings or eyeliner!)
+  // 3) Natural mature male eyelids (subtle warm skin-tone modeling — NO bright white painted eyeshadow arcs!)
   for (const ey of [706, 764]) {
-    paintSoftEllipse(161.5, ey, 9.5, 15.5, 'rgba(252,220,196,0.52)');
-    paintSoftEllipse(174.0, ey, 7.5, 13.0, 'rgba(248,216,192,0.42)');
-    actx.strokeStyle = 'rgba(138,94,76,0.18)'; actx.lineWidth = 1.2;
-    actx.beginPath(); actx.moveTo(154.5, ey - 14); actx.quadraticCurveTo(150.5, ey, 154.5, ey + 14); actx.stroke();
-    actx.strokeStyle = 'rgba(254,224,200,0.78)'; actx.lineWidth = 3.4;
-    actx.beginPath(); actx.moveTo(158.5, ey - 13); actx.quadraticCurveTo(155.0, ey, 158.5, ey + 13); actx.stroke();
-    // Ultra-delicate natural upper lash rim (never heavy black eyeliner!)
-    actx.strokeStyle = 'rgba(84,56,42,0.26)'; actx.lineWidth = 0.9;
+    paintSoftEllipse(161.5, ey, 8.5, 14.5, 'rgba(222,182,156,0.24)');
+    paintSoftEllipse(174.0, ey, 7.0, 12.5, 'rgba(220,180,154,0.22)');
+    // Subtle natural upper eyelid fold crease
+    actx.strokeStyle = 'rgba(112,76,58,0.24)'; actx.lineWidth = 1.25;
+    actx.beginPath(); actx.moveTo(157.0, ey - 13); actx.quadraticCurveTo(153.8, ey, 157.0, ey + 13); actx.stroke();
+    // Soft warm skin lid plane (natural flesh tone, NOT bright cream makeup!)
+    actx.strokeStyle = 'rgba(218,176,150,0.30)'; actx.lineWidth = 2.4;
+    actx.beginPath(); actx.moveTo(160.2, ey - 12); actx.quadraticCurveTo(157.5, ey, 160.2, ey + 12); actx.stroke();
+    // Delicate natural upper lash rim
+    actx.strokeStyle = 'rgba(72,48,36,0.34)'; actx.lineWidth = 1.0;
     actx.beginPath(); actx.moveTo(165.4, ey - 9.0); actx.quadraticCurveTo(160.8, ey, 165.4, ey + 9.0); actx.stroke();
-    actx.strokeStyle = 'rgba(252,220,198,0.62)'; actx.lineWidth = 2.4;
+    actx.strokeStyle = 'rgba(216,176,152,0.28)'; actx.lineWidth = 1.8;
     actx.beginPath(); actx.moveTo(171.5, ey - 10); actx.quadraticCurveTo(176.2, ey, 171.5, ey + 10); actx.stroke();
   }
 
@@ -830,19 +843,14 @@ async function upgradeGuestHdTextures(id, tpl) {
           const uy = uvAttr ? uvAttr.getY(vi) : 0.5;
           const isTrouserUV = (ux >= 0.245 && ux <= 0.705 && uy >= 0.455);
           const isHandUV    = (ux < 0.42 && uy < 0.26);
-          if (!isTrouserUV && !isHandUV && Math.abs(vx) < 0.24 && vy > 0.54 && vy < 0.92) {
-            const wHem = Math.max(0, Math.min(1, (0.92 - vy) / 0.12));
-            if (ny < 0.842) ny = 0.842 + (ny - 0.842) * 0.08;
-            if (Math.abs(nx) > 0.168) nx = Math.sign(nx) * (0.168 + (Math.abs(nx) - 0.168) * 0.18);
-            nx *= (1.0 - 0.055 * wHem);
-            nz *= (1.0 - 0.05 * wHem);
-            // Cover the tiny 3px pale pinhole speck at the front-right lower hem (vx < -0.08, vz > 0.01) cleanly!
-            if (vx < -0.08 && vy > 0.78 && vy < 0.90 && vz > 0.01) {
-              nz += 0.010;
-              nx -= 0.004;
-            }
-            // Eliminate stray arm/thigh bone weights on the lower coat hem so it NEVER tears or shows a pinhole speck during walk stride!
-            if (hemBoneIdx >= 0 && skIdx && skWt && vy < 0.895) {
+          if (!isTrouserUV && !isHandUV && Math.abs(vx) < 0.24 && vy > 0.54 && vy < 0.93) {
+            const wHem = Math.max(0, Math.min(1, (0.93 - vy) / 0.12));
+            if (ny < 0.848) ny = 0.848 + (ny - 0.848) * 0.06;
+            if (Math.abs(nx) > 0.162) nx = Math.sign(nx) * (0.162 + (Math.abs(nx) - 0.162) * 0.16);
+            nx *= (1.0 - 0.060 * wHem);
+            nz *= (1.0 - 0.055 * wHem);
+            // Bind lower coat hem uniformly to pelvis so stride never tears a corner pinhole or jagged notch!
+            if (hemBoneIdx >= 0 && skIdx && skWt && vy < 0.915) {
               skIdx.setXYZW(vi, hemBoneIdx, 0, 0, 0);
               skWt.setXYZW(vi, 1, 0, 0, 0);
             }
@@ -973,6 +981,14 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
           float armCrease = sin(vBodyPos.y * 62.0 + vBodyPos.z * 28.0) * inArm * 0.085;
           float foldShade = (btnPull + skirtDrape - waistBand - dartMask * 0.18) * inTorso + armCrease;
           diffuseColor.rgb *= (1.0 + (weave + foldShade) * vS6Mask.y);
+        }
+        // Eliminate stray pale white lining/shirt-tail triangle at the lower jacket right-hip hem (strictly waist/hip coat zone, excludes skin hands!)
+        if (vBodyPos.y > 0.76 && vBodyPos.y < 0.93 && abs(vBodyPos.x) < 0.20 && vBodyPos.z > -0.06 && vS6Mask.x < 0.50) {
+          float hemLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          if (hemLum > 0.34) {
+            vec3 suitMatch = s6ClothMix > 0.001 ? (s6ClothTint * 0.48) : vec3(0.14, 0.17, 0.22);
+            diffuseColor.rgb = mix(diffuseColor.rgb, suitMatch, smoothstep(0.34, 0.44, hemLum));
+          }
         }`,
       )
       .replace(
@@ -1347,12 +1363,24 @@ export async function buildParisRealCivilians(
     color: 0xffffff, map: heroIrisTex, emissiveMap: heroIrisTex, emissive: 0xffffff, emissiveIntensity: 0.05,
     roughness: 0.16, metalness: 0.04, name: 'paris:hero_iris_3d',
   });
+  const makeSoftCatchTex = () => {
+    if (typeof document === 'undefined') return null;
+    const S = 64, cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const g = cv.getContext('2d');
+    const gr = g.createRadialGradient(S * 0.5, S * 0.5, 2, S * 0.5, S * 0.5, S * 0.5);
+    gr.addColorStop(0.0, 'rgba(255,252,244,1.0)');
+    gr.addColorStop(0.45, 'rgba(246,242,232,0.58)');
+    gr.addColorStop(1.0, 'rgba(240,236,226,0.0)');
+    g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
   const heroCatchMat = new THREE.MeshBasicMaterial({
-    color: 0xf2f0e8, transparent: true, opacity: 0.84, name: 'paris:hero_catchlight_3d',
+    color: 0xf4f0e6, map: makeSoftCatchTex(), transparent: true, opacity: 0.58, depthWrite: false, name: 'paris:hero_catchlight_3d',
   });
-  const heroIrisGeo = new THREE.CircleGeometry(0.0066, 18);
-  const heroCatchBigGeo = new THREE.CircleGeometry(0.00125, 10);
-  const heroCatchSubGeo = new THREE.CircleGeometry(0.00062, 8);
+  const heroIrisGeo = new THREE.CircleGeometry(0.0065, 18);
+  const heroCatchBigGeo = new THREE.CircleGeometry(0.00145, 10);
+  const heroCatchSubGeo = new THREE.CircleGeometry(0.00072, 8);
   const buildHeroEyes3D = () => {
     const eg = new THREE.Group();
     eg.name = 'paris_hero_eyes_3d';
@@ -1368,75 +1396,79 @@ export async function buildParisRealCivilians(
       iris.rotation.y = -sgn * 0.04;
       eg.add(iris);
       const c1 = new THREE.Mesh(heroCatchBigGeo, heroCatchMat);
-      c1.position.set(gx - 0.0020, gy + 0.0018, gz + 0.0008);
+      c1.position.set(gx - 0.0019, gy + 0.0017, gz + 0.0008);
       eg.add(c1);
       const c2 = new THREE.Mesh(heroCatchSubGeo, heroCatchMat);
-      c2.position.set(gx + 0.0022, gy - 0.0021, gz + 0.0008);
+      c2.position.set(gx + 0.0021, gy - 0.0020, gz + 0.0008);
       eg.add(c2);
     }
     return eg;
   };
-  // True soft-cloth asymmetrically slumped French Basque beret: compact head-hugging diameter (NOT a wide tilted disc/saucer!),
-  // left side pulled up tight against temple, right side softly slumped/folded low over the right temple, gently sagging center crown,
-  // irregular wavy organic rim contour, and 3 deep radiating drape fold creases casting crisp real shadows!
+  // REBUILT Round 56 Authentic Low Soft-Cloth Basque Beret:
+  // - Low flat-crowned profile clearing skull top cleanly (y_head = 0.173 > 0.155 -> ZERO skull poke-through, still HALF the old chef-hat height!)
+  // - Front brow band sits LOW down over forehead & ears (y_local = -0.016 -> y_head = 0.073) with oval Z fit (ZERO forehead clip!)
+  // - Rim folded INWARD in 3 distinct pinch-tucks so outline is genuinely irregular (ZERO smooth ellipse!)
+  // - Pronounced lopsided folded slump on viewer's right (+X temple) sagging BELOW the headband line & curling under (ZERO rigid tilt!)
   const makeBasqueBeretGeo = () => {
     const profile = [
-      new THREE.Vector2(0.084, 0.000), // snug inner headband base
-      new THREE.Vector2(0.090, 0.018), // brow band seam
-      new THREE.Vector2(0.100, 0.036), // tucked soft felt fold
-      new THREE.Vector2(0.108, 0.058), // compact soft Basque cloth rim (snug to head, ZERO wide saucer!)
-      new THREE.Vector2(0.107, 0.082), // soft rounded felt wall
-      new THREE.Vector2(0.096, 0.106), // gently slumped upper shoulder
-      new THREE.Vector2(0.070, 0.122), // soft crown ring
-      new THREE.Vector2(0.034, 0.124), // subtle soft crown sag
-      new THREE.Vector2(0.001, 0.120), // gently sagging cloth crown dimple (NOT a rigid dome!)
+      new THREE.Vector2(0.095, -0.016), // snug oval headband pulled LOW over forehead & ears
+      new THREE.Vector2(0.102,  0.000), // brow band fold-under seam
+      new THREE.Vector2(0.115,  0.020), // compact soft wool rim (NOT a wide saucer!)
+      new THREE.Vector2(0.114,  0.044), // low rounded cloth wall
+      new THREE.Vector2(0.098,  0.066), // low slumped shoulder
+      new THREE.Vector2(0.070,  0.080), // flat Basque crown ring (clears skull crown cleanly!)
+      new THREE.Vector2(0.036,  0.083), // flat soft top cloth
+      new THREE.Vector2(0.001,  0.081), // subtle central cloth dimple (clears headCrownY by +1.7 cm!)
     ];
-    const geo = new THREE.LatheGeometry(profile, 60);
+    const geo = new THREE.LatheGeometry(profile, 64);
     const p = geo.attributes.position;
     const cols = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      // Oval skull fit (longer front-to-back so brow band wraps cleanly outside forehead without skin poking through!)
+      x *= 0.94;
+      z *= 1.15;
       const ang = Math.atan2(z, x); // +PI/2 = directly facing front camera (+Z)!
-      const crownW = Math.max(0, Math.min(1, (y - 0.016) / 0.056));
+      const crownW = Math.max(0, Math.min(1, (y + 0.006) / 0.030));
+      const rimBand = Math.exp(-Math.pow((y - 0.020) / 0.020, 2));
       const r0 = Math.hypot(x, z) || 1e-4;
-      // Irregular wavy organic cloth edge (breaks any clean geometric ellipse!)
-      const rimWave = crownW * (
-        Math.cos(ang * 2.0 - 0.50) * 0.009 +
-        Math.sin(ang * 3.0 + 0.95) * 0.010 +
-        Math.cos(ang * 4.0 - 0.35) * 0.006 +
-        Math.sin(ang * 6.0 + 0.40) * 0.004
-      );
-      x += (x / r0) * rimWave;
-      z += (z / r0) * rimWave;
-      // TRUE ASYMMETRIC CLOTH SLUMP (left temple pulled up tight, right temple drooping softly LOW & curving inward under gravity!)
-      const rightT = Math.max(0, Math.min(1, (x + 0.02) / 0.12));
-      const leftT  = Math.max(0, Math.min(1, (-x - 0.01) / 0.10));
-      // Pull left side snug & slightly higher; droop right side low over right temple & curl bottom rim softly inward (no horizontal wing!)
-      x -= crownW * leftT * 0.012;
-      x -= crownW * Math.pow(rightT, 2.0) * 0.010;
-      const slumpY = crownW * (-Math.pow(rightT, 1.35) * 0.044 + leftT * 0.014);
-      // Soft crown sag dimple near top-center so the wool cloth drapes organically instead of puffing like a rigid balloon
-      const topMask = Math.max(0, (y - 0.095) / 0.032);
-      const centerSag = topMask * Math.exp(-Math.pow(r0 / 0.068, 2)) * 0.014;
-      // 3 DEEP RADIATING CLOTH DRAPE FOLDS sweeping obliquely from pulled-up left temple across front brow down into slumped right pocket!
-      const frontMask = Math.exp(-Math.pow((ang - 1.46) / 0.92, 2));
-      const diagY = y + slumpY * 0.45 + x * 0.34;
-      const crease1 = Math.exp(-Math.pow((diagY - 0.058) / 0.013, 2)); // lower front fold crease
-      const pouch1  = Math.exp(-Math.pow((diagY - 0.080) / 0.015, 2)); // overhanging mid-front wool roll
-      const crease2 = Math.exp(-Math.pow((diagY - 0.098) / 0.013, 2)); // upper crown drape crease
-      const leftPleat = Math.exp(-Math.pow((ang - 2.08) / 0.38, 2)) * Math.exp(-Math.pow((y - 0.072) / 0.022, 2));
-      const rightFold = Math.exp(-Math.pow((ang - 0.82) / 0.42, 2)) * Math.exp(-Math.pow((y - 0.064) / 0.024, 2));
-      const dzFold = crownW * frontMask * (pouch1 * 0.020 - crease1 * 0.008 - crease2 * 0.012) - crownW * (leftPleat * 0.010 + rightFold * 0.012);
-      const dyFold = crownW * frontMask * (-pouch1 * 0.010 - crease1 * 0.005) - crownW * rightFold * 0.010;
-      p.setXYZ(i, x, y + slumpY - centerSag + dyFold, z + dzFold);
-      // Crisp baked real cloth fold shadows inside all 3 creases (0.18) vs sunlit wool crests (1.24)!
+      // 3 DEEP INWARD RIM PINCH-TUCKS breaking any clean ellipse contour + organic cloth ripple!
+      const tuckL = Math.exp(-Math.pow(Math.atan2(Math.sin(ang - 2.08), Math.cos(ang - 2.08)) / 0.28, 2)); // viewer's left temple pinch
+      const tuckM = Math.exp(-Math.pow(Math.atan2(Math.sin(ang - 1.44), Math.cos(ang - 1.44)) / 0.24, 2)); // front-center brow tuck
+      const tuckR = Math.exp(-Math.pow(Math.atan2(Math.sin(ang - 0.78), Math.cos(ang - 0.78)) / 0.30, 2)); // viewer's right fold crease
+      const pinchIn = rimBand * (tuckL * 0.017 + tuckM * 0.012 + tuckR * 0.015);
+      const rimRipple = crownW * (Math.sin(ang * 3.0 + 0.8) * 0.006 + Math.cos(ang * 5.0 - 0.4) * 0.004);
+      const rScale = (r0 - pinchIn + rimRipple) / r0;
+      x *= rScale;
+      z *= rScale;
+      // TRUE ASYMMETRIC CLOTH FOLD SLUMP (NO rigid rotation! Keep crown top safely above skull while right-temple rim folds & sags LOW!):
+      const rightSide = Math.max(0, Math.min(1, (x - 0.008) / 0.095));
+      const leftSide  = Math.max(0, Math.min(1, (-x - 0.008) / 0.090));
+      const lowerWall = Math.max(0, Math.min(1, (0.042 - y) / 0.044));
+      const rimOnly   = Math.max(0, Math.min(1, (0.064 - y) / 0.036)); // keep center skull dome safely above headCrownY!
+      // Pull viewer's left snug & compact; drape viewer's right (+X) softly out at mid-fold then sag BELOW headband & curl under!
+      x -= crownW * leftSide * 0.014;
+      x += crownW * rightSide * (0.018 - lowerWall * 0.026);
+      const slumpY = crownW * rimOnly * (-Math.pow(rightSide, 1.2) * 0.032) - crownW * leftSide * rimOnly * 0.004;
+      // Extra draped sag below headband on the right temple rim (ang ~ 0.15..0.95)
+      const templeSag = Math.exp(-Math.pow(Math.atan2(Math.sin(ang - 0.52), Math.cos(ang - 0.52)) / 0.58, 2)) * rimBand * 0.020;
+      // Deep horizontal front brow-fold overhang + diagonal drape crease sweeping across forehead into right temple slump!
+      const frontMask = Math.exp(-Math.pow(Math.atan2(Math.sin(ang - 1.48), Math.cos(ang - 1.48)) / 0.95, 2));
+      const diagY = y + slumpY * 0.35 + x * 0.22;
+      const creaseLow  = Math.exp(-Math.pow((diagY - 0.014) / 0.0095, 2)); // deep shadowed fold directly above headband!
+      const pouchMid   = Math.exp(-Math.pow((diagY - 0.034) / 0.0120, 2)); // soft overhanging wool roll casting real shadow!
+      const creaseHigh = Math.exp(-Math.pow((diagY - 0.056) / 0.0100, 2)); // subtle upper crown drape crease
+      const dzFold = crownW * frontMask * (pouchMid * 0.017 - creaseLow * 0.009 - creaseHigh * 0.007);
+      const dyFold = crownW * frontMask * (-pouchMid * 0.005) - templeSag;
+      p.setXYZ(i, x, y + slumpY + dyFold, z + dzFold);
+      // Crisp baked wool-fold self-shadowing inside pinch-tucks & overhanging fold creases (0.16 dark crease vs 1.22 lit fold crest!)
       const foldAO = 1.0
-        - crownW * frontMask * (crease1 * 0.72 + crease2 * 0.62)
-        + crownW * frontMask * pouch1 * 0.28
-        - crownW * (leftPleat * 0.54 + rightFold * 0.58)
-        - topMask * Math.exp(-Math.pow(r0 / 0.055, 2)) * 0.22;
-      const browAO = 0.72 + 0.28 * Math.min(1, y / 0.040);
-      const vShade = Math.max(0.18, Math.min(1.26, foldAO * browAO));
+        - crownW * frontMask * (creaseLow * 0.74 + creaseHigh * 0.48)
+        + crownW * frontMask * pouchMid * 0.24
+        - rimBand * (tuckL * 0.58 + tuckM * 0.52 + tuckR * 0.62)
+        - templeSag * 16.0;
+      const browAO = 0.68 + 0.32 * Math.min(1, Math.max(0, (y + 0.016) / 0.036));
+      const vShade = Math.max(0.16, Math.min(1.24, foldAO * browAO));
       cols[i * 3] = vShade;
       cols[i * 3 + 1] = vShade;
       cols[i * 3 + 2] = vShade;
@@ -1649,7 +1681,15 @@ export async function buildParisRealCivilians(
     tg.add(new THREE.Mesh(pocketShadR, seamMat));
     h.bones.spine_03.add(tg);
 
-    // (Rigid unskinned skirt tube removed — smoothly-skinned LOD0 coat hem moves cleanly with legs with zero bell flare or dark cutouts!)
+    // Slim matching dark-wool inner hip backing tucked strictly inside the coat hem (seals any 1-triangle cobblestone pinhole behind the right hip with ZERO flare!)
+    if (h.bones?.pelvis) {
+      const hipPlugGeo = new THREE.CylinderGeometry(0.120, 0.126, 0.18, 18);
+      const hipPlug = new THREE.Mesh(hipPlugGeo, lapelMat);
+      hipPlug.name = 'paris_hip_backing';
+      hipPlug.scale.set(1.12, 1.0, 0.78);
+      hipPlug.position.set(0.0, -0.055, 0.010);
+      h.bones.pelvis.add(hipPlug);
+    }
 
     // Attach sculpted chestnut-brown 3D mustache AND real 3D living blue-hazel eyes with pure-white twin catchlights onto Head bone!
     if (h.bones?.Head) {
@@ -1658,43 +1698,43 @@ export async function buildParisRealCivilians(
     }
   };
 
-  // Relaxed natural walking-hand finger pose: gently curled with clear finger separation (kills stiff wide splay & awkward thumb!)
+  // Relaxed natural walking-hand pose: soft loose finger curl (kills wide splayed claw pose & stiff thumb!)
   const FINGER_SPECS = [
-    ['thumb_01', 0.88, 0.22,  0.22],  ['thumb_02', 0.86, 0.18, 0.04],  ['thumb_03', 0.84, 0.14, 0.0],
-    ['index_01', 0.90, 0.16,  0.19],  ['index_02', 0.88, 0.20, 0.02],  ['index_03', 0.86, 0.16, 0.0],
-    ['middle_01',0.90, 0.18,  0.05],  ['middle_02',0.88, 0.24, 0.00],  ['middle_03',0.86, 0.18, 0.0],
-    ['ring_01',  0.90, 0.22, -0.10],  ['ring_02',  0.88, 0.26,-0.02],  ['ring_03',  0.86, 0.20, 0.0],
-    ['pinky_01', 0.90, 0.26, -0.22],  ['pinky_02', 0.88, 0.28,-0.03],  ['pinky_03', 0.86, 0.22, 0.0],
+    ['thumb_01', 0.90, 0.28,  0.08],  ['thumb_02', 0.88, 0.24, 0.02],  ['thumb_03', 0.86, 0.18, 0.0],
+    ['index_01', 0.92, 0.36,  0.06],  ['index_02', 0.90, 0.44, 0.01],  ['index_03', 0.88, 0.32, 0.0],
+    ['middle_01',0.92, 0.42,  0.02],  ['middle_02',0.90, 0.50, 0.00],  ['middle_03',0.88, 0.36, 0.0],
+    ['ring_01',  0.92, 0.48, -0.02],  ['ring_02',  0.90, 0.56,-0.01],  ['ring_03',  0.88, 0.40, 0.0],
+    ['pinky_01', 0.92, 0.54, -0.06],  ['pinky_02', 0.90, 0.62,-0.02],  ['pinky_03', 0.88, 0.44, 0.0],
   ];
   const _qTmp = new THREE.Quaternion();
+  const _qPar = new THREE.Quaternion();
+  const _qFlex = new THREE.Quaternion();
+  const _qIn = new THREE.Quaternion();
+  const _vAxisX = new THREE.Vector3(1, 0, 0);
+  const _vAxisZ = new THREE.Vector3(0, 0, 1);
   const _eTmp = new THREE.Euler();
   const captureHandRest = (h) => {
     const rests = [];
+    const elbows = [];
     for (const side of ['_l', '_r']) {
       const sgn = side === '_l' ? 1 : -1;
-      // Gently slim slightly oversized hands (0.89x) + add subtle relaxed natural elbow bend so arms don't hang board-stiff!
+      // Slim hands cleanly (0.84x) and record lowerarm bones for exact character-space forward elbow bend (ZERO A-pose splay!)
       const hb = h.bones?.['hand' + side];
-      if (hb) hb.scale.setScalar(0.89);
+      if (hb) hb.scale.setScalar(0.84);
       const eb = h.bones?.['lowerarm' + side];
-      if (eb) {
-        const eTarget = eb.quaternion.clone();
-        _eTmp.set(0.12, 0.0, sgn * 0.06);
-        _qTmp.setFromEuler(_eTmp);
-        eTarget.multiply(_qTmp);
-        rests.push({ bone: eb, target: eTarget, blend: 0.45 });
-      }
+      if (eb) elbows.push({ bone: eb, sgn });
       for (const [base, blend, curl, splay] of FINGER_SPECS) {
         const b = h.bones?.[base + side];
         if (!b) continue;
-        // Bold anatomical inter-finger splay & relaxed extension on BOTH hands so real air gaps show between fingers!
         const target = b.quaternion.clone();
-        _eTmp.set(curl, splay * sgn * 0.55, splay * sgn);
+        _eTmp.set(curl, splay * sgn * 0.45, splay * sgn);
         _qTmp.setFromEuler(_eTmp);
         target.multiply(_qTmp);
         rests.push({ bone: b, target, blend });
       }
     }
     h._handRest = rests;
+    h._elbowBones = elbows;
   };
   const relaxHands = (h) => {
     const rests = h._handRest;
@@ -1702,6 +1742,23 @@ export async function buildParisRealCivilians(
     for (let i = 0; i < rests.length; i++) {
       const r = rests[i];
       r.bone.quaternion.slerp(r.target, r.blend);
+    }
+    // Exact bone-roll-invariant character-space elbow bend: swings both forearms ~24° FORWARD & slightly INWARD toward hips!
+    const elbows = h._elbowBones;
+    if (elbows && elbows.length && h.object) {
+      h.object.updateMatrixWorld(true);
+      const rootQ = h.object.quaternion;
+      const worldX = _vAxisX.set(1, 0, 0).applyQuaternion(rootQ);
+      const worldZ = _vAxisZ.set(0, 0, 1).applyQuaternion(rootQ);
+      for (let i = 0; i < elbows.length; i++) {
+        const { bone, sgn } = elbows[i];
+        if (!bone.parent) continue;
+        bone.parent.getWorldQuaternion(_qPar);
+        _qFlex.setFromAxisAngle(worldX, -0.42);
+        _qIn.setFromAxisAngle(worldZ, -sgn * 0.12);
+        _qTmp.copy(_qPar).invert().multiply(_qFlex).multiply(_qIn).multiply(_qPar);
+        bone.quaternion.premultiply(_qTmp);
+      }
     }
   };
 
@@ -1785,15 +1842,15 @@ export async function buildParisRealCivilians(
       if (h.bones?.Head) {
         const bm = new THREE.Mesh(basqueBeretGeo, beretFeltMat || beretBaked?.mat);
         bm.name = 'paris_beret';
-        // Compact asymmetrically slumped soft-cloth Basque beret (minimal rigid tilt — true cloth drape over right temple, snug to head!)
-        bm.position.set(0.002, headCrownY - 0.104, headCrownZ + 0.009);
-        bm.rotation.set(-0.02, 0.03, -0.05);
-        bm.scale.set(0.92, 0.94, 0.94);
+        // Seated LOW down over forehead & ears (crown top clears headCrownY cleanly with ZERO poke-through, ZERO rigid Z tilt!)
+        bm.position.set(0.004, headCrownY - 0.066, headCrownZ + 0.005);
+        bm.rotation.set(0.03, 0.0, 0.0);
+        bm.scale.set(1.0, 1.0, 1.0);
         bm.castShadow = true;
         bm.receiveShadow = true;
         const stalk = new THREE.Mesh(cabillouGeo, beretFeltMat || beretBaked?.mat);
-        stalk.position.set(0.004, 0.114, -0.004);
-        stalk.rotation.set(0.0, 0.25, -0.14);
+        stalk.position.set(0.002, 0.080, -0.005);
+        stalk.rotation.set(0.0, 0.25, -0.10);
         bm.add(stalk);
         h.bones.Head.add(bm);
       }
