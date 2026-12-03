@@ -1968,21 +1968,31 @@ function makeParisGlassTexture(tintHex = '#1a2a38', mode = 'dark') {
   g.fillRect(0, 0, 512, 512);
 
   if (mode === 'dormer') {
-    // Bright crisp daylight-sky & cumulus reflecting mansard attic dormer glass with fine zinc mullion glint
+    // Deep blue-grey reflective Parisian mansard/gable dormer glass with dark interior depth & crisp casement mullions (matches main windows — NEVER flat white!)
     const gr = g.createLinearGradient(0, 0, 0, 512);
-    gr.addColorStop(0.0, '#7da4c4');
-    gr.addColorStop(0.45, '#b6cde0');
-    gr.addColorStop(0.78, '#dfd8c8');
-    gr.addColorStop(1.0, '#445464');
+    gr.addColorStop(0.0, '#2e465c');
+    gr.addColorStop(0.45, '#1e2f40');
+    gr.addColorStop(0.82, '#15212c');
+    gr.addColorStop(1.0, '#0e161e');
     g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
-    // Soft sunlit cloud puffs reflected in attic glass
-    for (let i = 0; i < 8; i++) {
-      const cx = R() * 512, cy = 40 + R() * 260, r = 36 + R() * 68;
-      const cg = g.createRadialGradient(cx, cy, 4, cx, cy, r);
-      cg.addColorStop(0, 'rgba(252,248,240,0.52)');
-      cg.addColorStop(1, 'rgba(252,248,240,0)');
-      g.fillStyle = cg; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
-    }
+    // Subtle diagonal cool-sky glass reflection band + soft shadowed attic interior warmth
+    const sg = g.createLinearGradient(40, 20, 440, 320);
+    sg.addColorStop(0.0, 'rgba(138,176,206,0.28)');
+    sg.addColorStop(0.45, 'rgba(104,142,174,0.14)');
+    sg.addColorStop(1.0, 'rgba(20,32,44,0)');
+    g.fillStyle = sg; g.fillRect(0, 0, 512, 512);
+    const rm = g.createRadialGradient(256, 290, 16, 256, 290, 175);
+    rm.addColorStop(0.0, 'rgba(128,112,92,0.22)');
+    rm.addColorStop(1.0, 'rgba(12,18,24,0)');
+    g.fillStyle = rm; g.fillRect(0, 0, 512, 512);
+    // Crisp dark French dormer casement frame, central mullion, transom & slender glazing bars!
+    g.fillStyle = 'rgba(26,30,34,0.92)';
+    g.fillRect(0, 0, 512, 22); g.fillRect(0, 490, 512, 22);
+    g.fillRect(0, 0, 22, 512); g.fillRect(490, 0, 22, 512);
+    g.fillRect(244, 0, 24, 512);  // central vertical mullion
+    g.fillRect(0, 236, 512, 20);  // mid horizontal transom
+    g.fillStyle = 'rgba(38,44,50,0.78)';
+    g.fillRect(0, 118, 512, 10); g.fillRect(0, 366, 512, 10);
   } else {
     // 2×2 Varied Parisian Apartment Window Mosaic!
     // Deep reflective interior rooms, delicate outer-edge sheer lace drapes (NEVER solid white glowing sheets!),
@@ -2265,11 +2275,11 @@ export function parisMaterial(rawName) {
       m = tintedDressing('rubble', 0xa69f92, { roughness: 0.90, metalness: 0.0, normalScale: 1.55, aoIntensity: 0.68, emissive: 0x28251f, emissiveIntensity: 0.24, macro: 1.60, name: key });
       break;
     case 'bridge_soffit': {
-      // Dedicated arch-following coursed Lutetian limestone voussoir barrel vault (bold stonework, NEVER pale concrete!)
+      // Dedicated arch-following coursed Lutetian limestone voussoir barrel vault with warm Seine river bounce (no dark rib stripes!)
       const pbr = makeBridgeSoffitPBR();
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.95, 1.95),
-        roughness: 0.90, metalness: 0.0, emissive: 0x383229, emissiveIntensity: 0.14, name: 'paris:bridge_soffit',
+        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.85, 1.85),
+        roughness: 0.90, metalness: 0.0, emissive: 0x4e463a, emissiveIntensity: 0.24, name: 'paris:bridge_soffit',
       });
       break;
     }
@@ -2800,10 +2810,10 @@ export function parisMaterial(rawName) {
       break;
     }
     case 'glass_dormer': {
-      const gTex = makeParisGlassTexture('#4d6c88', 'dormer');
+      const gTex = makeParisGlassTexture('#1e3042', 'dormer');
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.14,
-        roughness: 0.18, metalness: 0.20, name: 'paris:glass_dormer',
+        color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.12,
+        roughness: 0.34, metalness: 0.08, envMapIntensity: 0.38, name: 'paris:glass_dormer',
       });
       break;
     }
@@ -7429,6 +7439,88 @@ async function buildParisUrbanApron(world) {
   addApronRoad(185, 240, 198, 365, 8.4);
   addApronRoad(60, 275, 520, 345, 9.0);
 
+  // Procedural zero-byte multi-story Parisian Haussmann window-bay & cornice facade materials for far-horizon apron blocks (breaks up flat low-poly skyline masses!)
+  const farFacadeCache = new Map();
+  const getFarSkylineFacadeMat = (origMat) => {
+    const nm = (origMat?.name || '').toLowerCase();
+    const tones = {
+      stone_limestone: ['#d6cab2', '#b8ab92', 11],
+      stone_pale:      ['#ddd4c0', '#beb4a0', 17],
+      stone_warm:      ['#d2bf9e', '#b29e7e', 23],
+      stone_aged:      ['#bfb49e', '#9c927e', 29],
+      plaster_cream:   ['#d9ccb4', '#b8aa92', 31],
+      plaster_grey:    ['#b8b3a8', '#969186', 37],
+      plaster_ochre:   ['#cca878', '#a8865c', 41],
+      plaster_rose:    ['#c4947c', '#9e725c', 43],
+    };
+    const key = Object.keys(tones).find((k) => nm.includes(k));
+    if (!key) return origMat;
+    if (farFacadeCache.has(key)) return farFacadeCache.get(key);
+    const [baseHex, shadeHex, sd] = tones[key];
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+    const g = cv.getContext('2d');
+    const Rf = makeRng(1944600 + sd * 97);
+    g.fillStyle = baseHex; g.fillRect(0, 0, 512, 512);
+    // Subtle vertical building-bay & ashlar tone variation so wide blocks break into distinct Parisian facades!
+    const nBays = 8;
+    const bayW = 512 / nBays;
+    for (let bx = 0; bx < nBays; bx++) {
+      g.fillStyle = bx % 3 === 0 ? 'rgba(60,52,40,0.08)' : bx % 2 === 1 ? 'rgba(255,250,238,0.07)' : 'rgba(92,82,66,0.05)';
+      g.fillRect(bx * bayW, 0, bayW, 512);
+      // Subtle vertical party-wall / pilaster shadow line between neighboring Haussmann lots
+      if (bx === 0 || bx === 4) {
+        g.fillStyle = 'rgba(42,36,28,0.22)';
+        g.fillRect(bx * bayW, 0, 4, 512);
+      }
+    }
+    // 4 stories of crisp recessed tall French windows, dark shutters, balcony shadow bands & pale string-courses!
+    const nFloors = 4;
+    const flH = 512 / nFloors;
+    for (let fy = 0; fy < nFloors; fy++) {
+      const y0 = fy * flH;
+      // Continuous pale limestone floor cornice + crisp shadow reveal underneath
+      g.fillStyle = 'rgba(244,238,224,0.62)'; g.fillRect(0, y0 + 2, 512, 8);
+      g.fillStyle = 'rgba(46,40,32,0.34)';    g.fillRect(0, y0 + 10, 512, 5);
+      // 2nd & 4th floor wrought-iron filante balcony band
+      if (fy === 1 || fy === 3) {
+        g.fillStyle = 'rgba(28,32,36,0.52)';
+        g.fillRect(0, y0 + flH - 22, 512, 14);
+      }
+      for (let bx = 0; bx < nBays; bx++) {
+        const x0 = bx * bayW;
+        const wx = x0 + 16, ww = bayW - 32;
+        const wy = y0 + 24, wh = flH - 42;
+        // Subtle open wooden shutters flanking alternating bays
+        if ((bx + fy) % 2 === 0) {
+          g.fillStyle = Rf() < 0.5 ? 'rgba(66,76,84,0.56)' : 'rgba(84,90,74,0.48)';
+          g.fillRect(wx - 9, wy + 2, 8, wh - 2);
+          g.fillRect(wx + ww + 1, wy + 2, 8, wh - 2);
+        }
+        // Deep shadowed window reveal & dark blue-grey Parisian glass with pale French mullion cross
+        g.fillStyle = '#182430'; g.fillRect(wx, wy, ww, wh);
+        g.fillStyle = Rf() < 0.25 ? '#3c4a56' : '#263848';
+        g.fillRect(wx + 3, wy + 4, ww - 6, wh - 7);
+        g.fillStyle = 'rgba(220,214,200,0.52)';
+        g.fillRect(wx + ww * 0.5 - 1.5, wy + 2, 3, wh - 4);
+        g.fillRect(wx + 2, wy + wh * 0.48, ww - 4, 2.5);
+        // Pale stone window sill & lintel cap
+        g.fillStyle = 'rgba(238,230,214,0.68)';
+        g.fillRect(wx - 3, wy - 4, ww + 6, 4);
+        g.fillRect(wx - 2, wy + wh, ww + 4, 4);
+      }
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(0.32, 0.32);
+    tex.anisotropy = 8;
+    const fm = new THREE.MeshStandardMaterial({
+      color: 0xffffff, map: tex, roughness: 0.90, metalness: 0.02, name: `paris:far_facade_${key}`,
+    });
+    farFacadeCache.set(key, fm);
+    return fm;
+  };
+
   // Load 3 in-map bespoke Parisian city-block chunks + 6 regional outer horizon apron chunks (in 3 clean batches to keep peak RAM low!)
   const chunkFiles = [
     'paris_ilots_west.glb', 'paris_ilots_central.glb', 'paris_ilots_east.glb',
@@ -7447,6 +7539,9 @@ async function buildParisUrbanApron(world) {
         if (!o.isMesh) return;
         o.castShadow = idx < 3; // In-map blocks cast crisp shadows; far-horizon apron uses full directional N·L shading & receives shadows for fast WebGL2!
         o.receiveShadow = true;
+        if (idx >= 3 && o.material) {
+          o.material = Array.isArray(o.material) ? o.material.map(getFarSkylineFacadeMat) : getFarSkylineFacadeMat(o.material);
+        }
       });
       group.add(m);
     }
@@ -8111,24 +8206,24 @@ function buildParisFountainFX(world) {
   const plumeTex = makePlumeTex();
 
   const veilMat = new THREE.MeshBasicMaterial({
-    map: waterfallVeilTex, color: 0xf0fbff, transparent: true, opacity: 0.56,
+    map: waterfallVeilTex, color: 0xecf8ff, transparent: true, opacity: 0.36,
     depthWrite: false, side: THREE.FrontSide, name: 'paris:concorde_waterfall_veil',
   });
   const lowerVeilMat = new THREE.MeshBasicMaterial({
-    // FrontSide prevents double-wall back-face overlap from piling up into opaque white plastic!
-    map: lowerRibbonTex, color: 0xe6f8ff, transparent: true, opacity: 0.44,
+    // Airy FrontSide broken water ribbons so dark bronze deities & gilded bowls gleam clearly through spray!
+    map: lowerRibbonTex, color: 0xe2f5ff, transparent: true, opacity: 0.28,
     depthWrite: false, side: THREE.FrontSide, name: 'paris:concorde_lower_waterfall_veil',
   });
   const geyserMat = new THREE.MeshBasicMaterial({
-    map: geyserFanTex, color: 0xf8feff, transparent: true, opacity: 0.86,
+    map: geyserFanTex, color: 0xf4fcff, transparent: true, opacity: 0.64,
     depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_geyser_fan',
   });
   const plumeMat = new THREE.MeshBasicMaterial({
-    map: plumeTex, color: 0xf8feff, transparent: true, opacity: 0.84,
+    map: plumeTex, color: 0xf0fbff, transparent: true, opacity: 0.48,
     depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_spray_plume',
   });
   const concMistMat = new THREE.MeshBasicMaterial({
-    map: mistTex, color: 0xf8feff, transparent: true, opacity: 0.44,
+    map: mistTex, color: 0xf2fbff, transparent: true, opacity: 0.30,
     depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_whisper_mist',
   });
 

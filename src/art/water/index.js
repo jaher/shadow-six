@@ -676,6 +676,7 @@ export class WaterSystem {
    */
   _reflWindow(level, R, pad = 0) {
     const cam = this.camera, W = R.rt.width, H = R.rt.height;
+    if (cam?.isPerspectiveCamera) return { x: 0, y: 0, w: W, h: H };
     _vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, dist = 0;
     for (const b of this.bodies) {
@@ -914,7 +915,7 @@ export class WaterSystem {
       R.rt.viewport.set(win.x, win.y, win.w, win.h); R.rt.scissor.copy(R.rt.viewport); R.rt.scissorTest = true;
       r.setRenderTarget(R.rt); r.clear();
       const culled = this._reflectCull();
-      const reach = this._mirrorReach(level, win, pad);
+      const reach = cam?.isPerspectiveCamera ? null : this._mirrorReach(level, win, pad);
       if (reach) withExtraCull(reach, () => r.render(this.scene, rc));
       else r.render(this.scene, rc);
       for (const o of culled) o.visible = true;

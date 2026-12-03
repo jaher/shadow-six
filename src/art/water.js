@@ -106,6 +106,8 @@ export function waterBodyDescriptors(grid, mission = {}, theater = 'temperate', 
     if (W?.slopeScale != null) d.slopeScale = W.slopeScale;
     if (W?.detailScale != null) d.detailScale = W.detailScale;
     if (W?.turbidity != null) d.turbidity = W.turbidity;
+    if (W?.absorb) d.absorb = W.absorb;
+    if (W?.scatter) d.scatter = W.scatter;
     if (W?.surf && d.surf) d.surf = { ...d.surf, ...W.surf };
     // `reflUnbias`: the planar reflection displaced by the ripples only (unset: as before) — LIGHTS OUT e05's moat, where
     // the level surface's own offset left a pale band of sky between every wall and its reflection

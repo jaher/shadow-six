@@ -784,25 +784,25 @@ def build_notre_dame():
             cx_ch = tx - tw + 0.7 + (2.0 * tw - 1.4) * (k_ch / 3.0)
             for zf_ch, zd_ch in ((ZF, 1), (ZT0, -1)):
                 B.strut("stone_aged", (cx_ch, H_TOWER - 0.25, zf_ch + zd_ch * 0.25), (cx_ch, H_TOWER + 0.15, zf_ch + zd_ch * 1.15), 0.24, 0.28)
-        # Tall Paired Gothic Belfry Openings with Authentic Angled Abat-Son Louvres & Central Stone Mullion (ZERO black rubble holes!)
+        # Tall Paired Gothic Belfry Openings with Deep Shadow Cavity & 9 Boldly Spaced Angled Abat-Son Louvres!
         for ox in (-1.18, 1.18):
             for zface, zdir in ((ZF, 1), (ZT0, -1)):
-                # Recessed interior belfry backing in weathered stone_aged + central Gothic stone mullion shaft + pointed arch hood
-                B.box_minmax("stone_aged", tx + ox - 0.66, tx + ox + 0.66, 20.6, 27.3, zface + zdir * 0.02, zface + zdir * 0.16)
-                B.arch_ring("stone_trim", tx + ox, 27.1, zface + zdir * 0.28, 0.58, 0.86, 0.38, axis='z', seg=12, pointed=0.48)
-                B.box_minmax("stone_trim", tx + ox - 0.09, tx + ox + 0.09, 20.6, 27.1, zface + zdir * 0.16, zface + zdir * 0.34)
-                # 14 tightly stacked overlapping angled lead-sheathed oak abat-son louvre blades!
-                for li in range(14):
-                    ly = 20.85 + li * 0.45
-                    B.box("roof_zinc_warm", tx + ox, ly, zface + zdir * 0.24, 1.20, 0.22, 0.22, rot_x=zdir * 0.48)
+                # Deep dark belfry chamber cavity behind slats + dressed limestone arch hood & central mullion
+                B.box_minmax("iron_wrought", tx + ox - 0.66, tx + ox + 0.66, 20.6, 27.3, zface + zdir * 0.01, zface + zdir * 0.14)
+                B.arch_ring("nd_stone_mid", tx + ox, 27.1, zface + zdir * 0.30, 0.58, 0.86, 0.40, axis='z', seg=12, pointed=0.48)
+                B.box_minmax("nd_stone_mid", tx + ox - 0.09, tx + ox + 0.09, 20.6, 27.1, zface + zdir * 0.16, zface + zdir * 0.38)
+                # 9 crisply spaced overlapping angled abat-son louvre blades with deep shadow gaps between every slat!
+                for li in range(9):
+                    ly = 21.00 + li * 0.70
+                    B.box("roof_zinc_warm", tx + ox, ly, zface + zdir * 0.28, 1.22, 0.11, 0.38, rot_x=zdir * 0.56)
             for xface, xdir in ((tx + tw, 1), (tx - tw, -1)):
                 zm = (ZF + ZT0) * 0.5 + ox
-                B.box_minmax("stone_aged", xface + xdir * 0.02, xface + xdir * 0.16, 20.6, 27.3, zm - 0.66, zm + 0.66)
-                B.arch_ring("stone_trim", xface + xdir * 0.28, 27.1, zm, 0.58, 0.86, 0.38, axis='x', seg=12, pointed=0.48)
-                B.box_minmax("stone_trim", xface + xdir * 0.16, xface + xdir * 0.34, 20.6, 27.1, zm - 0.09, zm + 0.09)
-                for li in range(14):
-                    ly = 20.85 + li * 0.45
-                    B.box("roof_zinc_warm", xface + xdir * 0.24, ly, zm, 0.22, 0.22, 1.20, rot_z=-xdir * 0.48)
+                B.box_minmax("iron_wrought", xface + xdir * 0.01, xface + xdir * 0.14, 20.6, 27.3, zm - 0.66, zm + 0.66)
+                B.arch_ring("nd_stone_mid", xface + xdir * 0.30, 27.1, zm, 0.58, 0.86, 0.40, axis='x', seg=12, pointed=0.48)
+                B.box_minmax("nd_stone_mid", xface + xdir * 0.16, xface + xdir * 0.38, 20.6, 27.1, zm - 0.09, zm + 0.09)
+                for li in range(9):
+                    ly = 21.00 + li * 0.70
+                    B.box("roof_zinc_warm", xface + xdir * 0.28, ly, zm, 0.38, 0.11, 1.22, rot_z=-xdir * 0.56)
 
     # CRUCIFORM NAVE, DOUBLE SIDE AISLES & LEAD-SHEATHED ROOFS WITH ORNATE RIDGE CRESTING
     B.box_minmax("nd_stone_soot", -4.7, 4.7, 0.5, 8.8, ZAP, ZT0)
@@ -861,8 +861,8 @@ def build_notre_dame():
             px = sx * 9.8
             B.box_minmax("nd_stone_soot", px - 0.84, px + 0.84, 0.5, 5.2, bz - 0.64, bz + 0.64)
             B.box_minmax("nd_stone_mid" if bi % 2 == 0 else "nd_stone_soot", px - 0.78, px + 0.78, 5.2, 11.9, bz - 0.58, bz + 0.58)
-            B.box_minmax("nd_stone_pale", px - 0.88, px + 0.88, 11.9, 12.35, bz - 0.68, bz + 0.68)
-            B.cylinder("nd_stone_pale", px, 12.35, 15.6, bz, 0.58, 0.05, seg=4, rot_y=math.pi * 0.25)
+            B.box_minmax("nd_stone_mid",  px - 0.88, px + 0.88, 11.9, 12.35, bz - 0.68, bz + 0.68)
+            B.cylinder("stone_limestone", px, 12.35, 15.6, bz, 0.58, 0.05, seg=4, rot_y=math.pi * 0.25)
             # Graceful double-tier arched stone flying ribs leaping cleanly across the side-aisle roof!
             for y_outer, y_inner in [(11.4, 14.0), (8.2, 11.0)]:
                 pts = [(sx * (9.4 - 4.7 * (k / 8.0)), y_outer + (y_inner - y_outer) * (k / 8.0) + math.sin((k / 8.0) * math.pi) * 0.95, bz) for k in range(9)]
@@ -894,8 +894,8 @@ def build_notre_dame():
                 cz_c = z_edge + (z_trm - z_edge) * ft
                 cy_c = H_NAVE + (y_apex - H_NAVE) * ft + 0.28
                 B.box_minmax("nd_stone_pale", xf + sx * 0.10 - 0.16, xf + sx * 0.10 + 0.32, cy_c - 0.14, cy_c + 0.22, cz_c - 0.14, cz_c + 0.14)
-        # Carved apex stone finial pinnacle crowning the transept gable
-        B.cylinder("nd_stone_pale", xf + sx * 0.12, y_apex, y_apex + 1.35, z_trm, 0.26, 0.04, seg=4, rot_y=math.pi * 0.25)
+        # Carved apex stone finial pinnacle crowning the transept gable (warm weathered limestone, NOT stark white!)
+        B.cylinder("stone_limestone", xf + sx * 0.12, y_apex, y_apex + 1.35, z_trm, 0.26, 0.04, seg=4, rot_y=math.pi * 0.25)
         # Carved Gothic stained-glass gable oculus medallion (complete 360° stone ring + 6 radiating tracery spokes + rose glass!)
         y_oc = H_NAVE + (y_apex - H_NAVE) * 0.36
         B.uv_disc("glass_rose", xf + sx * 0.43, y_oc, z_trm, 1.02, axis='x', normal_dir=sx, seg=16)
@@ -910,12 +910,12 @@ def build_notre_dame():
             ra = rk * (math.tau / 6.0)
             B.strut("nd_stone_soot", (xf + sx * 0.48, y_oc, z_trm),
                     (xf + sx * 0.48, y_oc + math.sin(ra) * 0.98, z_trm + math.cos(ra) * 0.98), 0.11, 0.14)
-        # Flanking transept corner turret piers: bold 3-tone soot lower -> warm honey mid -> pale upper crown & pinnacles!
+        # Flanking transept corner turret piers: bold 3-tone soot lower -> warm honey mid -> weathered limestone pinnacle spires (NOT stark white!)
         for ozi, oz in enumerate((ZTR_N + 0.4, ZTR_S - 0.4)):
             B.box_minmax("nd_stone_soot", xf - 0.80, xf + 0.80, 0.5, 6.8, oz - 0.72, oz + 0.72)
             B.box_minmax("nd_stone_mid",  xf - 0.78, xf + 0.78, 6.8, H_NAVE - 0.2, oz - 0.70, oz + 0.70)
             B.box_minmax("nd_stone_pale", xf - 0.74, xf + 0.74, H_NAVE - 0.2, H_NAVE + 3.0, oz - 0.66, oz + 0.66)
-            B.cylinder("nd_stone_pale", xf, H_NAVE + 3.0, H_NAVE + 7.6, oz, 0.62, 0.05, seg=4, rot_y=math.pi * 0.25)
+            B.cylinder("stone_limestone", xf, H_NAVE + 3.0, H_NAVE + 7.6, oz, 0.62, 0.05, seg=4, rot_y=math.pi * 0.25)
         # Monumental Transept Rose Window (ROSE GLASS UNTOUCHED — crisp pale outer archivolt + soot inner depth ring!)
         B.rose_window("glass_rose", "stone_trim", xf + sx * 0.24, 10.75, z_trm, 3.05, axis='x', normal_dir=sx, spokes=16)
         B.arch_ring("nd_stone_pale", xf + sx * 0.52, 10.75, z_trm, 3.00, 3.44, 0.48, axis='x', seg=20, pointed=0.0)
@@ -1063,9 +1063,19 @@ def build_conciergerie():
             B.box_minmax("nd_stone_soot", ox - 0.24, ox + 0.24, 0.5 * (wy0 + wy1) - 0.04, 0.5 * (wy0 + wy1) + 0.04, 4.42, 4.50)
             B.box_minmax("nd_stone_pale", ox - 0.40, ox + 0.40, wy0 - 0.16, wy0 + 0.04, 4.38, 4.62)
             B.box_minmax("nd_stone_pale", ox - 0.40, ox + 0.40, wy1 - 0.02, wy1 + 0.20, 4.38, 4.62)
-    # Deeply articulated Gothic clock-bay stone pilasters (+36 cm relief!), weathered soot apron & carved sill cornice!
-    B.box_minmax("nd_stone_soot", 12.34, 12.46, 9.15, 10.65, 0.15, 3.25)
-    B.box_minmax("nd_stone_pale", 12.34, 12.66, 10.56, 10.82, -0.08, 3.48)
+    # Deeply articulated Gothic clock-bay stone pilasters (+36 cm relief!), carved Latin inscription tablet below clock & corbelled sill cornice!
+    # Replaces blank dark slab with coursed limestone apron, molded pale surround, recessed slate-gold Latin inscription plaque & 4 console corbels!
+    B.box_minmax("nd_stone_mid",  12.34, 12.48, 9.15, 10.58, 0.15, 3.25)
+    for y_crs in (9.46, 9.86, 10.24):
+        B.box_minmax("nd_stone_soot", 12.44, 12.50, y_crs - 0.035, y_crs + 0.035, 0.20, 3.20)  # horizontal ashlar rustication joints
+    B.box_minmax("nd_stone_pale", 12.44, 12.60, 9.36, 10.36, 0.54, 2.86)   # carved outer tablet frame
+    B.box_minmax("nd_stone_soot", 12.52, 12.63, 9.46, 10.26, 0.66, 2.74)   # inner beveled shadow reveal
+    B.box_minmax("roof_slate",    12.56, 12.64, 9.52, 10.20, 0.74, 2.66)   # dark slate historic Tour de l'Horloge inscription field
+    for y_ins in (9.68, 9.86, 10.04):
+        B.box_minmax("gold_gilt", 12.61, 12.67, y_ins - 0.03, y_ins + 0.03, 0.90, 2.50)  # gilded Latin inscription bands!
+    for cz_c in (0.48, 1.28, 2.12, 2.92):
+        B.box_minmax("nd_stone_pale", 12.44, 12.70, 10.36, 10.58, cz_c - 0.12, cz_c + 0.12)  # carved limestone sill corbels!
+    B.box_minmax("nd_stone_pale", 12.34, 12.72, 10.56, 10.82, -0.08, 3.48)
     for oz in (0.05, 3.35):
         B.box_minmax("nd_stone_pale", 12.34, 12.76, 9.15, 14.62, oz - 0.22, oz + 0.22)
         B.box_minmax("nd_stone_soot", 12.34, 12.56, 9.15, 14.62, oz - 0.30, oz + 0.30)  # deep vertical shadow reveal!
@@ -1910,9 +1920,9 @@ def build_paris_bridge(span_z, width_x, arches, name):
                 B.explicit_uv_faces.add(("bridge_soffit", f_s))
             except ValueError:
                 pass
-            # Transverse stone vault arch ribs under ALL arch spans (both main AND side arches so right-hand arch soffit is never a flat slab!)
+            # Refined low-relief dressed limestone arch ribs under ALL arch spans (gentle architectural relief, NEVER heavy dark stripes!)
             for rx_rib in (-hw * 0.56, 0.0, hw * 0.56):
-                B.strut("bridge_pier", (rx_rib, y0 - 0.06, z0), (rx_rib, y1 - 0.06, z1), 0.34, 0.16)
+                B.strut("bridge_soffit", (rx_rib, y0 - 0.02, z0), (rx_rib, y1 - 0.02, z1), 0.22, 0.07)
             # Smooth sloped masonry spandrel infill following the EXACT camelback curve (eliminates staircase-into-river blocks on 1-arch bridges!)
             ym = 0.5 * (y0 + y1)
             zm = 0.5 * (z0 + z1)
@@ -2058,23 +2068,40 @@ def build_paris_props():
             B.cylinder("iron_wrought", bx, 0.76, 1.24, bz, 0.14, 0.16, seg=6)
     B.finalize_and_export(os.path.join(OUT_DIR, "paris_barge.glb"), "paris_barge")
 
-    # Monumental Classical Parisian Limestone Statue on High-Contrast Gabriel Neoclassical Pedestal (Place de la Concorde 8 Cities!)
-    # Bold dark-soot shadow bed-moldings under wide overhanging pale cyma cap cornices + tapered classical plinth (ZERO crude stacked boxes!)
+    # Monumental Classical Parisian Limestone Statue on Carved Rusticated Gabriel Neoclassical Pedestal (Place de la Concorde 8 Cities!)
+    # Visible ashlar masonry courses, deeply framed carved dado panels with bronze/gilt city medallions & bold cyma cornice (ZERO blank boxes!)
     B = MeshBuilder()
     B.box_minmax("nd_stone_soot", -2.24, 2.24, -0.05, 0.36, -2.24, 2.24)
     B.cylinder("nd_stone_pale",    0.0,   0.36,  0.58,  0.0,  2.96, 2.58, seg=4, rot_y=math.pi * 0.25)  # chamfered classical water-table!
     B.box_minmax("nd_stone_mid",  -1.76, 1.76,  0.58, 0.90, -1.76, 1.76)
+    B.box_minmax("nd_stone_soot", -1.78, 1.78,  0.71, 0.77, -1.78, 1.78)  # horizontal lower plinth ashlar course joint!
     B.cylinder("nd_stone_pale",    0.0,   0.90,  1.06,  0.0,  2.42, 2.10, seg=4, rot_y=math.pi * 0.25)  # bevelled torus base molding
     B.box_minmax("nd_stone_mid",  -1.42, 1.42,  1.06, 3.24, -1.42, 1.42)
-    # Crisp pale corner pilasters + recessed dark-soot framed dado tablets on all 4 faces!
-    for px in (-1.38, 1.38):
-        for pz in (-1.38, 1.38):
-            B.box_minmax("nd_stone_pale", px - 0.20, px + 0.20, 1.06, 3.24, pz - 0.20, pz + 0.20)
+    # Bold rusticated corner stone blocks (alternating pale/mid quoins + horizontal mortar reveals so plinth body unmistakably reads as masonry!)
+    for qi in range(5):
+        qy0 = 1.08 + qi * 0.43
+        qmat = "nd_stone_pale" if qi % 2 == 0 else "stone_limestone"
+        for px in (-1.36, 1.36):
+            for pz in (-1.36, 1.36):
+                B.box_minmax(qmat, px - 0.24, px + 0.24, qy0, qy0 + 0.37, pz - 0.24, pz + 0.24)
+        # Continuous recessed horizontal stone-course shadow joint wrapping the entire pedestal shaft!
+        B.box_minmax("nd_stone_soot", -1.44, 1.44, qy0 + 0.37, qy0 + 0.43, -1.44, 1.44)
+    # Deeply framed carved recessed dado panel + stepped shadow molding + central gilded-bronze French City crest medallion on all 4 faces!
     for sgn in (-1.0, 1.0):
-        B.box_minmax("nd_stone_pale", -1.06, 1.06, 1.32, 3.00, sgn * 1.43 - 0.05, sgn * 1.43 + 0.05)
-        B.box_minmax("nd_stone_soot", -0.92, 0.92, 1.44, 2.88, sgn * 1.47 - 0.03, sgn * 1.47 + 0.03)
-        B.box_minmax("nd_stone_pale", sgn * 1.43 - 0.05, sgn * 1.43 + 0.05, 1.32, 3.00, -1.06, 1.06)
-        B.box_minmax("nd_stone_soot", sgn * 1.47 - 0.03, sgn * 1.47 + 0.03, 1.44, 2.88, -0.92, 0.92)
+        # Z faces
+        B.box_minmax("nd_stone_pale", -1.04, 1.04, 1.30, 3.00, sgn * 1.44 - 0.06, sgn * 1.44 + 0.06)  # projecting carved outer frame
+        B.box_minmax("nd_stone_soot", -0.92, 0.92, 1.42, 2.88, sgn * 1.48 - 0.04, sgn * 1.48 + 0.04)  # deep chamfered inner shadow edge
+        B.box_minmax("nd_stone_mid",  -0.80, 0.80, 1.54, 2.76, sgn * 1.50 - 0.02, sgn * 1.50 + 0.02)  # recessed carved limestone tablet
+        B.box_minmax("bronze_dark",   -0.46, 0.46, 1.94, 2.38, sgn * 1.53 - 0.03, sgn * 1.53 + 0.03)  # carved city inscription plaque
+        B.box_minmax("gold_gilt",     -0.52, 0.52, 1.88, 1.94, sgn * 1.54 - 0.03, sgn * 1.54 + 0.03)  # gilded plaque moldings
+        B.box_minmax("gold_gilt",     -0.52, 0.52, 2.38, 2.44, sgn * 1.54 - 0.03, sgn * 1.54 + 0.03)
+        # X faces
+        B.box_minmax("nd_stone_pale", sgn * 1.44 - 0.06, sgn * 1.44 + 0.06, 1.30, 3.00, -1.04, 1.04)
+        B.box_minmax("nd_stone_soot", sgn * 1.48 - 0.04, sgn * 1.48 + 0.04, 1.42, 2.88, -0.92, 0.92)
+        B.box_minmax("nd_stone_mid",  sgn * 1.50 - 0.02, sgn * 1.50 + 0.02, 1.54, 2.76, -0.80, 0.80)
+        B.box_minmax("bronze_dark",   sgn * 1.53 - 0.03, sgn * 1.53 + 0.03, 1.94, 2.38, -0.46, 0.46)
+        B.box_minmax("gold_gilt",     sgn * 1.54 - 0.03, sgn * 1.54 + 0.03, 1.88, 1.94, -0.52, 0.52)
+        B.box_minmax("gold_gilt",     sgn * 1.54 - 0.03, sgn * 1.54 + 0.03, 2.38, 2.44, -0.52, 0.52)
     # Bold multi-tier neoclassical cap: dark shadow necking -> bright dentil frieze -> wide overhanging chamfered cyma cornice -> classical socle!
     B.box_minmax("nd_stone_soot", -1.56, 1.56,  3.22, 3.42, -1.56, 1.56)   # deep dark shadow reveal under cornice!
     for di in range(-4, 5):

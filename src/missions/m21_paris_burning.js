@@ -382,7 +382,7 @@ export default {
   water: {
     velocity: 1.25, angleDeg: 195, turbulence: 0.95,
     preset: 'harbor',
-    absorb: [1.35, 0.52, 0.62], scatter: [0.008, 0.032, 0.026],
+    absorb: [0.85, 0.72, 0.68], scatter: [0.032, 0.038, 0.038],
     turbidity: 0.42, roughness: 0.062,
     caustics: 0.65, slopeScale: 1.25, detailScale: 0.14, reflDistort: 0.055,
     shoreFoam: 0.58, foam: 0.90, reflUnbias: true,
