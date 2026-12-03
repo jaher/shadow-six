@@ -421,40 +421,66 @@ def build_concorde_obelisk():
     B.cylinder("dome_gold",       0.0, 15.05, 15.26, 0.0, 0.64, 0.63, seg=4, rot_y=math.pi * 0.25)
     B.cylinder("dome_gold",       0.0, 15.26, 17.15, 0.0, 0.62, 0.02, seg=4, rot_y=math.pi * 0.25)
 
-    # 4) Twin Fontaines de la Concorde (Hittorff, 1840) — sz = ±5.95 m, outer plinth r = 2.72 m ->
-    #    cleanly framed inside Place de la Concorde with 8.6 m clearance from Pont de la Concorde!
-    for sz in (-5.95, 5.95):
-        # Stepped stone plinth + LOW recessed basin floor (top y=0.38, cleanly BELOW the y=0.69 brimming water surface!)
-        B.cylinder("stone_aged",     0.0, -0.10, 0.22, sz, 2.72, 2.64, seg=18)
-        B.cylinder("stone_trim",     0.0,  0.22, 0.38, sz, 2.48, 2.42, seg=18)
-        # Raised carved Parisian limestone outer basin wall & coping rim (y=0.36..0.76) enclosing the brimming water pool!
-        for k in range(18):
-            a0 = (k / 18.0) * math.tau
-            a1 = ((k + 1) / 18.0) * math.tau
-            B.strut("stone_trim", (math.cos(a0) * 2.34, 0.52, sz + math.sin(a0) * 2.34),
-                                  (math.cos(a1) * 2.34, 0.52, sz + math.sin(a1) * 2.34), 0.30, 0.32)
-            B.strut("stone_pale", (math.cos(a0) * 2.34, 0.72, sz + math.sin(a0) * 2.34),
-                                  (math.cos(a1) * 2.34, 0.72, sz + math.sin(a1) * 2.34), 0.34, 0.12)
-        # WIDE, BRIMMING reflective turquoise-blue water pool (r = 2.24 m, top at y = 0.69 m — unmistakably visible above the rim!)
-        B.cylinder("fountain_water", 0.0,  0.40, 0.69, sz, 2.24, 2.24, seg=20)
-        # Central dark-stone & verdigris-bronze pedestal rising OUT OF the dark reflective water + 6 allegorical bronze river-god figures
-        B.cylinder("stone_dark",     0.0,  0.38, 0.94, sz, 0.72, 0.60, seg=12)
-        B.cylinder("iron_wrought",   0.0,  0.94, 2.08, sz, 0.42, 0.28, seg=12)
+    # 4) Twin Monumental Fontaines de la Concorde (Hittorff, 1840 — Fontaine des Mers & Fontaine des Fleuves!)
+    #    Majestic authentic proportions rising proudly above the plaza balustrades so BOTH tiered patinated-bronze & gilded
+    #    basins, seated Sea/River God figures, and outer Triton/Nereid spouts read clearly framing the Luxor Obelisk!
+    for sz in (-6.15, 6.15):
+        # Stepped Parisian limestone circular plinth & wide basin wall (footprint r <= 2.98 m, brimming pool at y = 0.76 m!)
+        B.cylinder("stone_aged",     0.0, -0.10, 0.24, sz, 2.96, 2.86, seg=22)
+        B.cylinder("stone_trim",     0.0,  0.24, 0.42, sz, 2.74, 2.66, seg=22)
+        for k in range(22):
+            a0 = (k / 22.0) * math.tau
+            a1 = ((k + 1) / 22.0) * math.tau
+            B.strut("stone_trim", (math.cos(a0) * 2.58, 0.58, sz + math.sin(a0) * 2.58),
+                                  (math.cos(a1) * 2.58, 0.58, sz + math.sin(a1) * 2.58), 0.30, 0.36)
+            B.strut("stone_pale", (math.cos(a0) * 2.58, 0.78, sz + math.sin(a0) * 2.58),
+                                  (math.cos(a1) * 2.58, 0.78, sz + math.sin(a1) * 2.58), 0.38, 0.12)
+        # Wide brimming reflective emerald-turquoise pool (r = 2.48 m, top y = 0.76 m)
+        B.cylinder("fountain_water", 0.0,  0.42, 0.76, sz, 2.48, 2.48, seg=22)
+
+        # 6 Outer Triton & Nereid statues near basin perimeter (r = 1.86 m) spouting inward/upward into the lower bronze bowl!
+        for k in range(6):
+            ta = (k / 6.0) * math.tau + math.pi / 6.0
+            ca, sa = math.cos(ta), math.sin(ta)
+            tx, tz = ca * 1.86, sz + sa * 1.86
+            B.cylinder("stone_dark",   tx, 0.42, 0.88, tz, 0.26, 0.22, seg=8)
+            B.cylinder("paris_green",  tx, 0.88, 1.38, tz, 0.16, 0.11, seg=8)
+            B.cylinder("gold_gilt",    tx, 1.38, 1.54, tz, 0.09, 0.07, seg=6)
+            # Inward-tilted gilded fish/dolphin nozzle aiming up toward the wide lower bowl!
+            B.strut("gold_gilt", (tx, 1.24, tz), (ca * 1.68, 1.40, sz + sa * 1.68), 0.06, 0.06)
+
+        # Monumental dark-bronze & limestone central pedestal + 6 seated allegorical Sea/River Gods (y = 0.76..2.48 m)
+        B.cylinder("stone_dark",     0.0,  0.42, 1.12, sz, 0.96, 0.84, seg=16)
+        B.cylinder("iron_wrought",   0.0,  1.12, 2.52, sz, 0.62, 0.44, seg=16)
         for k in range(6):
             fa = (k / 6.0) * math.tau
-            fx, fz = math.cos(fa) * 0.62, sz + math.sin(fa) * 0.62
-            B.cylinder("paris_green", fx, 0.56, 1.54, fz, 0.17, 0.11, seg=8)
-            B.cylinder("iron_wrought", fx, 1.54, 1.76, fz, 0.10, 0.08, seg=8)
-            B.strut("paris_green", (fx, 1.46, fz), (math.cos(fa) * 0.80, 1.52, sz + math.sin(fa) * 0.80), 0.045)
-        # Sleek lower dark patinated verdigris-bronze bowl (r = 1.06 m)
-        B.cylinder("iron_wrought",   0.0,  1.92, 2.28, sz, 0.42, 1.02, seg=18)
-        B.cylinder("paris_green",    0.0,  2.24, 2.36, sz, 1.08, 1.06, seg=18)
-        B.cylinder("fountain_water", 0.0,  2.30, 2.39, sz, 0.96, 0.96, seg=18)
-        # Sleek upper dark-bronze stem & tulip bowl (r = 0.58 m) with reflective water pool & central sculpted bronze finial nozzle!
-        B.cylinder("iron_wrought",   0.0,  2.36, 3.24, sz, 0.20, 0.13, seg=10)
-        B.cylinder("paris_green",    0.0,  3.14, 3.44, sz, 0.22, 0.58, seg=16)
-        B.cylinder("fountain_water", 0.0,  3.38, 3.47, sz, 0.50, 0.50, seg=16)
-        B.cylinder("paris_green",    0.0,  3.44, 3.80, sz, 0.09, 0.04, seg=8)
+            ca, sa = math.cos(fa), math.sin(fa)
+            fx, fz = ca * 0.84, sz + sa * 0.84
+            B.cylinder("paris_green",  fx, 0.76, 1.98, fz, 0.24, 0.16, seg=8)  # seated bronze river/sea deity
+            B.cylinder("gold_gilt",    fx, 1.98, 2.26, fz, 0.13, 0.09, seg=8)  # gilded head/diadem
+            B.strut("paris_green", (fx, 1.62, fz), (ca * 1.08, 1.76, sz + sa * 1.08), 0.08, 0.08)
+            B.cylinder("gold_gilt", ca * 1.08, 1.70, 1.84, sz + sa * 1.08, 0.06, 0.045, seg=6)
+
+        # Monumental fluted dark-bronze lower bowl ("vasque inférieure", y = 2.48..3.08 m, r = 1.48 m) with gleaming gilded rim!
+        B.cylinder("iron_wrought",   0.0,  2.42, 2.90, sz, 0.52, 1.38, seg=22)
+        B.cylinder("paris_green",    0.0,  2.88, 3.04, sz, 1.48, 1.46, seg=22)
+        B.cylinder("gold_gilt",      0.0,  3.02, 3.10, sz, 1.52, 1.50, seg=22)
+        B.cylinder("fountain_water", 0.0,  2.96, 3.06, sz, 1.38, 1.38, seg=22)
+
+        # Tall bronze caryatid upper stem (y = 3.04..4.28 m) with 6 gilded/bronze supporting figures!
+        B.cylinder("iron_wrought",   0.0,  3.04, 4.30, sz, 0.32, 0.22, seg=14)
+        for k in range(6):
+            ca_a = (k / 6.0) * math.tau + math.pi / 6.0
+            cx, cz = math.cos(ca_a) * 0.34, sz + math.sin(ca_a) * 0.34
+            B.cylinder("paris_green", cx, 3.08, 4.02, cz, 0.11, 0.085, seg=6)
+            B.cylinder("gold_gilt",   cx, 4.02, 4.24, cz, 0.075, 0.06, seg=6)
+
+        # Monumental upper tulip bowl ("vasque supérieure", y = 4.24..4.76 m, r = 0.88 m) with gilded scalloped rim & crowning finial!
+        B.cylinder("iron_wrought",   0.0,  4.22, 4.58, sz, 0.28, 0.82, seg=20)
+        B.cylinder("paris_green",    0.0,  4.56, 4.72, sz, 0.88, 0.86, seg=20)
+        B.cylinder("gold_gilt",      0.0,  4.70, 4.78, sz, 0.91, 0.90, seg=20)
+        B.cylinder("fountain_water", 0.0,  4.64, 4.74, sz, 0.78, 0.78, seg=20)
+        B.cylinder("gold_gilt",      0.0,  4.74, 5.28, sz, 0.16, 0.05, seg=10)
     B.finalize_and_export(os.path.join(OUT_DIR, "concorde_obelisk.glb"), "concorde_obelisk")
 
 

@@ -52,8 +52,8 @@ function makeRng(seed) {
 
 /**
  * High-relief leaded stained-glass rose window PBR (512×512) for Notre-Dame de Paris:
- * Intricate 13th-century jewel-toned petal/trefoil mosaic (Chartres sapphire, ruby, emerald, amethyst, antique amber)
- * paired with raised matte-charcoal lead-came normal bevels & glass-vs-lead roughness contrast (NEVER a flat radial print!).
+ * Authentic South-Rose Gothic pointed trefoil lancets, varied quatrefoil/lozenge/fleur-de-lis medallions
+ * (ZERO concentric bullseyes!), raised matte charcoal lead cames & jewel-glass roughness contrast.
  */
 function makeRoseWindowPBR() {
   if (!HAS_DOM) return {};
@@ -65,17 +65,16 @@ function makeRoseWindowPBR() {
   const cx = 256, cy = 256;
   const R = makeRng(12600825);
 
-  g.fillStyle = '#0d0c12'; g.fillRect(0, 0, S, S);
+  g.fillStyle = '#090910'; g.fillRect(0, 0, S, S);
   gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-  gR.fillStyle = 'rgb(218,218,218)'; gR.fillRect(0, 0, S, S);
+  gR.fillStyle = 'rgb(220,220,220)'; gR.fillRect(0, 0, S, S);
 
-  const jewelSet = ['#17367d', '#2452a6', '#8f192b', '#b5283a', '#c9962c', '#1a5a4e', '#4c266e', '#266294'];
-  // 4 concentric rings of individually varied leaded stained-glass wedges (subtle antique glass thickness mottling per pane!)
+  const jewelSet = ['#153278', '#224ea4', '#8b1628', '#b02438', '#c69228', '#175446', '#46226a', '#1e5b8e'];
   const ringSpecs = [
-    [238, 198, 24],
-    [198, 148, 24],
-    [148, 96, 16],
-    [96, 44, 12],
+    [240, 194, 24],
+    [194, 140, 24],
+    [140, 84, 12],
+    [84, 34, 12],
   ];
   for (let ri = 0; ri < ringSpecs.length; ri++) {
     const [rOut, rIn, count] = ringSpecs[ri];
@@ -83,15 +82,17 @@ function makeRoseWindowPBR() {
       const a0 = (k / count) * Math.PI * 2;
       const a1 = ((k + 1) / count) * Math.PI * 2;
       const am = 0.5 * (a0 + a1);
-      const col = jewelSet[(k * 3 + ri * 2 + Math.floor(R() * 2)) % jewelSet.length];
+      const col = jewelSet[(k * 5 + ri * 3 + Math.floor(R() * 2)) % jewelSet.length];
+      // Multi-pane leaded glass wedge with organic antique color gradient
       g.save();
       g.beginPath();
       g.arc(cx, cy, rOut, a0, a1);
       g.arc(cx, cy, rIn, a1, a0, true);
       g.closePath();
-      const pg = g.createRadialGradient(cx + Math.cos(am) * (rIn + (rOut - rIn) * 0.45), cy + Math.sin(am) * (rIn + (rOut - rIn) * 0.45), 2, cx + Math.cos(am) * ((rIn + rOut) * 0.5), cy + Math.sin(am) * ((rIn + rOut) * 0.5), (rOut - rIn) * 0.72);
+      const rm = (rOut + rIn) * 0.5;
+      const pg = g.createRadialGradient(cx + Math.cos(am) * rm, cy + Math.sin(am) * rm, 2, cx + Math.cos(am) * rm, cy + Math.sin(am) * rm, (rOut - rIn) * 0.85);
       pg.addColorStop(0, col);
-      pg.addColorStop(1, '#0d101b');
+      pg.addColorStop(1, '#0b0e1a');
       g.fillStyle = pg; g.fill();
       g.restore();
 
@@ -100,46 +101,74 @@ function makeRoseWindowPBR() {
       gR.arc(cx, cy, rOut - 3, a0 + 0.02, a1 - 0.02);
       gR.arc(cx, cy, rIn + 3, a1 - 0.02, a0 + 0.02, true);
       gR.closePath();
-      gR.fillStyle = 'rgb(44,44,44)'; gR.fill();
+      gR.fillStyle = 'rgb(40,40,40)'; gR.fill();
 
-      // Pointed trefoil / quatrefoil medallion inset inside each outer/mid petal bay
-      const rm = (rOut + rIn) * 0.5;
+      // Varied authentic Gothic stained-glass motifs per ring & bay (ZERO concentric bullseye circles!)
       const mx = cx + Math.cos(am) * rm, my = cy + Math.sin(am) * rm;
-      const radM = (rOut - rIn) * (ri < 2 ? 0.30 : 0.28);
-      g.fillStyle = (k + ri) % 3 === 0 ? '#dfb03a' : (k + ri) % 3 === 1 ? '#b22536' : '#2660b2';
-      g.beginPath(); g.arc(mx, my, radM, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#09090e'; g.lineWidth = 3.2; g.stroke();
-      gN.strokeStyle = 'rgb(168,168,215)'; gN.lineWidth = 4.2;
-      gN.beginPath(); gN.arc(mx, my, radM, 0, Math.PI * 2); gN.stroke();
-      // Tiny contrasting jewel boss inside medallion
-      g.fillStyle = (k + ri) % 2 === 0 ? '#f0cf68' : '#2a7260';
-      g.beginPath(); g.arc(mx, my, radM * 0.42, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#09090e'; g.lineWidth = 2.0; g.stroke();
+      const dr = rOut - rIn;
+      g.save();
+      g.translate(mx, my); g.rotate(am + Math.PI * 0.5);
+      const motif = (k + ri) % 4;
+      if (ri === 0) {
+        // Outer ring: pointed Gothic cusped trefoil lancet arches alternating crimson/gold/sapphire!
+        g.fillStyle = k % 3 === 0 ? '#a82032' : k % 3 === 1 ? '#d4a438' : '#2458a8';
+        g.beginPath();
+        g.moveTo(0, -dr * 0.38); g.quadraticCurveTo(dr * 0.28, -dr * 0.05, dr * 0.20, dr * 0.34);
+        g.lineTo(-dr * 0.20, dr * 0.34); g.quadraticCurveTo(-dr * 0.28, -dr * 0.05, 0, -dr * 0.38);
+        g.closePath(); g.fill();
+        g.strokeStyle = '#08080e'; g.lineWidth = 3.2; g.stroke();
+        // Tiny golden fleur-de-lis crown at arch apex
+        g.fillStyle = k % 2 === 0 ? '#ecc24e' : '#246c5c';
+        g.beginPath(); g.moveTo(0, -dr * 0.24); g.lineTo(dr * 0.09, 0); g.lineTo(0, dr * 0.20); g.lineTo(-dr * 0.09, 0); g.closePath(); g.fill();
+        g.stroke();
+      } else if (motif === 0 || motif === 2) {
+        // Mid/inner ring: pointed Gothic diamond lozenge with leaded cross ribs
+        g.fillStyle = motif === 0 ? '#d8a634' : '#9e1e30';
+        g.beginPath();
+        g.moveTo(0, -dr * 0.34); g.lineTo(dr * 0.24, 0); g.lineTo(0, dr * 0.34); g.lineTo(-dr * 0.24, 0); g.closePath();
+        g.fill(); g.strokeStyle = '#08080e'; g.lineWidth = 3.2; g.stroke();
+        g.beginPath(); g.moveTo(0, -dr * 0.34); g.lineTo(0, dr * 0.34); g.moveTo(-dr * 0.24, 0); g.lineTo(dr * 0.24, 0); g.stroke();
+      } else {
+        // Mid/inner ring: 4-petal Gothic quatrefoil cluster (clover silhouette, NOT concentric rings!)
+        g.fillStyle = motif === 1 ? '#1e6652' : '#285eb2';
+        for (const [qx, qy] of [[0, -dr * 0.16], [0, dr * 0.16], [-dr * 0.14, 0], [dr * 0.14, 0]]) {
+          g.beginPath(); g.arc(qx, qy, dr * 0.13, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = '#08080e'; g.lineWidth = 2.6; g.stroke();
+        }
+      }
+      g.restore();
+      gN.strokeStyle = 'rgb(172,172,216)'; gN.lineWidth = 3.5;
+      gN.beginPath(); gN.moveTo(cx + Math.cos(a0) * rIn, cy + Math.sin(a0) * rIn); gN.lineTo(cx + Math.cos(a0) * rOut, cy + Math.sin(a0) * rOut); gN.stroke();
     }
   }
-  // Glowing golden-crimson central Christ-in-Majesty core rosette
-  const cg = g.createRadialGradient(cx, cy, 4, cx, cy, 44);
-  cg.addColorStop(0, '#f2cc58'); cg.addColorStop(0.55, '#a82234'); cg.addColorStop(1, '#1a2c62');
-  g.fillStyle = cg; g.beginPath(); g.arc(cx, cy, 44, 0, Math.PI * 2); g.fill();
-  gR.fillStyle = 'rgb(42,42,42)'; gR.beginPath(); gR.arc(cx, cy, 40, 0, Math.PI * 2); gR.fill();
+  // Deep medieval sapphire-and-gold Gothic leaded core (NO bright pink central dot!)
+  g.fillStyle = '#182b62'; g.beginPath(); g.arc(cx, cy, 34, 0, Math.PI * 2); g.fill();
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    g.fillStyle = k % 2 === 0 ? '#c89428' : '#8c1c2c';
+    g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 28, a, a + Math.PI / 4); g.closePath(); g.fill();
+    g.strokeStyle = '#08080e'; g.lineWidth = 3.0; g.stroke();
+  }
+  g.fillStyle = '#141824'; g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.fill();
+  gR.fillStyle = 'rgb(44,44,44)'; gR.beginPath(); gR.arc(cx, cy, 32, 0, Math.PI * 2); gR.fill();
 
   // Heavy raised lead cames & iron armature bars on albedo, normalMap & matte roughnessMap!
   const drawCame = (fn, lw) => {
-    g.strokeStyle = '#09090e'; g.lineWidth = lw; fn(g);
-    gN.strokeStyle = 'rgb(184,184,210)'; gN.lineWidth = lw + 2; fn(gN);
-    gR.strokeStyle = 'rgb(225,225,225)'; gR.lineWidth = lw + 1; fn(gR);
+    g.strokeStyle = '#08080e'; g.lineWidth = lw; fn(g);
+    gN.strokeStyle = 'rgb(188,188,208)'; gN.lineWidth = lw + 2; fn(gN);
+    gR.strokeStyle = 'rgb(228,228,228)'; gR.lineWidth = lw + 1; fn(gR);
   };
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
-    drawCame((ctx) => { ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44); ctx.lineTo(cx + Math.cos(a) * 242, cy + Math.sin(a) * 242); ctx.stroke(); }, 5.5);
+    const rStart = i % 2 === 0 ? 34 : 140;
+    drawCame((ctx) => { ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * rStart, cy + Math.sin(a) * rStart); ctx.lineTo(cx + Math.cos(a) * 242, cy + Math.sin(a) * 242); ctx.stroke(); }, 5.5);
   }
-  for (const r of [238, 198, 148, 96, 44]) {
-    drawCame((ctx) => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); }, 6.2);
+  for (const r of [240, 194, 140, 84, 34]) {
+    drawCame((ctx) => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); }, 6.5);
   }
-  // Subtle cathedral patina & corner vignette
   const vg = g.createRadialGradient(cx, cy, 48, cx, cy, 250);
-  vg.addColorStop(0, 'rgba(255,244,212,0.06)');
-  vg.addColorStop(1, 'rgba(8,6,12,0.34)');
+  vg.addColorStop(0, 'rgba(255,244,212,0.04)');
+  vg.addColorStop(1, 'rgba(8,6,12,0.36)');
   g.fillStyle = vg; g.fillRect(0, 0, S, S);
 
   const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
@@ -336,35 +365,35 @@ function makeZincRoofPBR(baseHex, seamDarkHex, seamLightHex, seed = 1, patinaBoo
   gR.fillStyle = 'rgb(184,184,184)'; gR.fillRect(0, 0, S, S);
 
   // Authentic Parisian standing-seam zinc bays ("zinc à tasseaux") with crisp vertical batten ribs & staggered cross-laps
-  const nBays = 8;
+  const nBays = 10;
   const bayW = S / nBays;
   for (let b = 0; b < nBays; b++) {
     const bx = Math.round(b * bayW);
-    const bw = Math.round(bayW);
-    const delta = (R() - 0.5) * 0.08;
+    const bw = Math.round((b + 1) * bayW) - bx;
+    const delta = (R() - 0.5) * 0.16;
     gD.fillStyle = delta >= 0
-      ? `rgba(210,220,228,${delta.toFixed(3)})`
-      : `rgba(18,24,30,${(-delta).toFixed(3)})`;
+      ? `rgba(214,224,234,${delta.toFixed(3)})`
+      : `rgba(14,20,28,${(-delta).toFixed(3)})`;
     gD.fillRect(bx, 0, bw, S);
 
-    // Staggered horizontal solder laps ("agrafures") per bay
-    const lapOff = (b * 137 + seed * 41) % 256;
-    for (let ly = lapOff; ly < S; ly += 256) {
-      gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.24; gD.fillRect(bx + 3, ly, bw - 6, 2.5);
-      gD.fillStyle = seamLightHex; gD.globalAlpha = 0.16; gD.fillRect(bx + 3, ly + 2.5, bw - 6, 1.5);
+    // Crisp staggered horizontal solder cross-laps ("agrafures") clearly visible at street/roof distance (fixes flat zinc sheet in Shot 09!)
+    const lapOff = (b * 137 + seed * 41) % 170;
+    for (let ly = lapOff; ly < S; ly += 170) {
+      gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.52; gD.fillRect(bx + 3, ly, bw - 6, 3.5);
+      gD.fillStyle = seamLightHex; gD.globalAlpha = 0.34; gD.fillRect(bx + 3, ly + 3.5, bw - 6, 2.0);
       gD.globalAlpha = 1.0;
-      gN.fillStyle = 'rgb(128,96,245)'; gN.fillRect(bx + 3, ly, bw - 6, 3);
-      gN.fillStyle = 'rgb(128,154,245)'; gN.fillRect(bx + 3, ly + 3, bw - 6, 2);
+      gN.fillStyle = 'rgb(128,74,238)'; gN.fillRect(bx + 3, ly, bw - 6, 4);
+      gN.fillStyle = 'rgb(128,176,238)'; gN.fillRect(bx + 3, ly + 4, bw - 6, 3);
     }
 
-    // Raised vertical standing-seam zinc batten roll (tasseau) at left edge of every bay
-    gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.34; gD.fillRect(bx, 0, 4, S);
-    gD.fillStyle = seamLightHex; gD.globalAlpha = 0.26; gD.fillRect(bx + 4, 0, 4, S);
-    gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.22; gD.fillRect(bx + 8, 0, 3, S);
+    // Crisp raised vertical standing-seam zinc batten roll (tasseau) at left edge of every bay
+    gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.68; gD.fillRect(bx, 0, 5, S);
+    gD.fillStyle = seamLightHex; gD.globalAlpha = 0.56; gD.fillRect(bx + 5, 0, 5, S);
+    gD.fillStyle = seamDarkHex; gD.globalAlpha = 0.42; gD.fillRect(bx + 10, 0, 3, S);
     gD.globalAlpha = 1.0;
-    gN.fillStyle = 'rgb(76,128,236)'; gN.fillRect(bx, 0, 4, S);
-    gN.fillStyle = 'rgb(184,128,236)'; gN.fillRect(bx + 4, 0, 4, S);
-    gN.fillStyle = 'rgb(96,128,244)'; gN.fillRect(bx + 8, 0, 2, S);
+    gN.fillStyle = 'rgb(58,128,228)'; gN.fillRect(bx, 0, 5, S);
+    gN.fillStyle = 'rgb(198,128,228)'; gN.fillRect(bx + 5, 0, 5, S);
+    gN.fillStyle = 'rgb(88,128,240)'; gN.fillRect(bx + 10, 0, 3, S);
 
     const rv = Math.round(162 + R() * 44);
     gR.fillStyle = `rgb(${rv},${rv},${rv})`;
@@ -1737,84 +1766,91 @@ function makeParisSkyTexture() {
   const g = c.getContext('2d');
   const R = makeRng(19440825);
 
-  // Vertical atmospheric gradient tuned for ALL camera elevations (-8° wide vista to +14° street close-ups -> y = 0.35..0.50):
-  // Rich French summer cerulean sky clearly visible in EVERY direction & wide shot, with warm golden-cream horizon strictly at the roofline!
+  // Tight horizon atmospheric gradient: rich French summer cerulean reaches cleanly down to the skyline (ZERO wide pale beige wash!)
   const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0.00, '#244e82');
-  sky.addColorStop(0.28, '#3d6ea4');
-  sky.addColorStop(0.40, '#5d90c2');
-  sky.addColorStop(0.462, '#8cb8da');
-  sky.addColorStop(0.488, '#cfd9de');
-  sky.addColorStop(0.502, '#e6dcc8'); // crisp warm Parisian horizon glow right at horizon line
-  sky.addColorStop(0.55, '#cfc5b2');
+  sky.addColorStop(0.00, '#204a7e');
+  sky.addColorStop(0.28, '#36689e');
+  sky.addColorStop(0.41, '#588cc0');
+  sky.addColorStop(0.478, '#88b4d8');
+  sky.addColorStop(0.494, '#c4d4de');
+  sky.addColorStop(0.503, '#e2d9c6'); // tight warm Parisian horizon band strictly where city meets sky!
+  sky.addColorStop(0.54, '#c4bca8');
   sky.addColorStop(0.72, '#9a988e');
   sky.addColorStop(1.00, '#6e6d68');
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
 
-  // Subtle compact sunlit solar aura (never washes out the blue sky across other azimuths!)
-  const sunGlow = g.createRadialGradient(W * 0.62, H * 0.44, 10, W * 0.62, H * 0.44, 125);
-  sunGlow.addColorStop(0.0, 'rgba(255,248,228,0.34)');
-  sunGlow.addColorStop(0.55, 'rgba(248,236,208,0.10)');
+  // Subtle compact solar glow
+  const sunGlow = g.createRadialGradient(W * 0.62, H * 0.44, 8, W * 0.62, H * 0.44, 96);
+  sunGlow.addColorStop(0.0, 'rgba(255,248,228,0.28)');
+  sunGlow.addColorStop(0.55, 'rgba(248,236,208,0.08)');
   sunGlow.addColorStop(1.0, 'rgba(248,236,208,0)');
   g.fillStyle = sunGlow; g.fillRect(0, 0, W, H);
 
-  // Wispy high-altitude cirrus bands distributed evenly around all 360° (y = 0.32..0.455)
-  for (let i = 0; i < 36; i++) {
-    const cx = ((i + 0.5) / 36) * W + (R() - 0.5) * 32;
-    const cy = H * (0.33 + R() * 0.125);
-    const rw = 44 + R() * 98, rh = 3.5 + R() * 8.5;
-    for (const wx of [cx - W, cx, cx + W]) {
-      g.save();
-      g.translate(wx, cy); g.scale(rw / rh, 1);
-      const gr = g.createRadialGradient(0, 0, 0.5, 0, 0, rh);
-      gr.addColorStop(0.0, `rgba(254,251,245,${(0.38 + R() * 0.28).toFixed(3)})`);
-      gr.addColorStop(1.0, 'rgba(254,251,245,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rh, 0, Math.PI * 2); g.fill();
-      g.restore();
+  // Volumetric cauliflower summer cumulus formations (rounder billowing turrets + crisp flat blue-grey shaded bases — ZERO flat horizontal smears!)
+  const nClouds = 16;
+  for (let i = 0; i < nClouds; i++) {
+    const cx = ((i + 0.25 + R() * 0.5) / nClouds) * W;
+    const baseY = H * (0.415 + (i % 3) * 0.024 + R() * 0.016);
+    const span = 22 + R() * 24;
+    // Build each cumulus from 7-11 overlapping round cauliflower lobes (tallest turret near center, flatter shaded base!)
+    const nLobes = 8 + Math.floor(R() * 4);
+    const lobes = [];
+    for (let p = 0; p < nLobes; p++) {
+      const u = (p / (nLobes - 1)) * 2.0 - 1.0; // -1..+1 across cloud width
+      const dome = Math.max(0.15, 1.0 - u * u * 0.82);
+      const r = (9.5 + R() * 11.5) * (0.58 + dome * 0.65);
+      const px = cx + u * span + (R() - 0.5) * 8;
+      const py = baseY - dome * (12 + R() * 14);
+      lobes.push({ px, py, r });
     }
-  }
-
-  // Distinct sculpted Parisian afternoon fair-weather cumulus banks spaced evenly 360° around the visible skyline band (y = 0.36..0.482),
-  // leaving crisp cerulean blue sky patches between cloud banks so EVERY wide & monument shot visibly shows blue sky + clouds!
-  const nBanks = 14;
-  for (let i = 0; i < nBanks; i++) {
-    const cx = ((i + 0.35 + R() * 0.3) / nBanks) * W;
-    const cy = H * (0.375 + (i % 3) * 0.032 + R() * 0.025);
-    const baseR = 22 + R() * 24;
-    const puffs = 5 + Math.floor(R() * 4);
-    for (let p = 0; p < puffs; p++) {
-      const px = cx + (p - puffs * 0.5) * baseR * 0.42 + (R() - 0.5) * 12;
-      const py = cy + (R() - 0.58) * baseR * 0.24;
-      const rx = baseR * (0.52 + R() * 0.48);
-      const ry = baseR * (0.22 + R() * 0.18);
-      for (const wx of [px - W, px, px + W]) {
-        // Cool cerulean-slate cloud base shadow (gives 3D cumulus volume against the blue sky!)
+    for (const wxOff of [-W, 0, W]) {
+      // Pass 1: Cool flat blue-slate cloud underside shadow bank
+      for (const lb of lobes) {
+        const x = lb.px + wxOff, y = baseY + 2;
         g.save();
-        g.translate(wx, py + ry * 0.40); g.scale(rx / ry, 1);
-        const gb = g.createRadialGradient(0, 0, 1, 0, 0, ry);
-        gb.addColorStop(0.0, 'rgba(94,120,148,0.52)');
-        gb.addColorStop(1.0, 'rgba(94,120,148,0)');
-        g.fillStyle = gb; g.beginPath(); g.arc(0, 0, ry, 0, Math.PI * 2); g.fill();
+        g.translate(x, y); g.scale(1.38, 0.55);
+        const gb = g.createRadialGradient(0, 0, lb.r * 0.15, 0, 0, lb.r * 1.08);
+        gb.addColorStop(0.0, 'rgba(104,126,152,0.72)');
+        gb.addColorStop(0.68, 'rgba(120,142,166,0.42)');
+        gb.addColorStop(1.0, 'rgba(120,142,166,0)');
+        g.fillStyle = gb; g.beginPath(); g.arc(0, 0, lb.r * 1.08, 0, Math.PI * 2); g.fill();
         g.restore();
-        // Crisp sunlit warm-ivory cumulus billow
+      }
+      // Pass 2: Cool mid-body volumetric cloud self-shadow lobes (gives 3D bulbous cauliflower shading!)
+      for (const lb of lobes) {
+        const x = lb.px + wxOff, y = lb.py + lb.r * 0.18;
         g.save();
-        g.translate(wx, py); g.scale(rx / ry, 1);
-        const gt = g.createRadialGradient(0, -ry * 0.26, 1, 0, 0, ry);
-        gt.addColorStop(0.0, 'rgba(255,253,247,0.92)');
-        gt.addColorStop(0.58, 'rgba(248,244,236,0.56)');
-        gt.addColorStop(1.0, 'rgba(248,244,236,0)');
-        g.fillStyle = gt; g.beginPath(); g.arc(0, 0, ry, 0, Math.PI * 2); g.fill();
+        g.translate(x, y); g.scale(1.18, 0.88);
+        const gm = g.createRadialGradient(-lb.r * 0.18, -lb.r * 0.25, lb.r * 0.1, 0, 0, lb.r * 1.02);
+        gm.addColorStop(0.0, 'rgba(232,238,244,0.88)');
+        gm.addColorStop(0.58, 'rgba(182,198,214,0.68)');
+        gm.addColorStop(0.86, 'rgba(136,156,178,0.34)');
+        gm.addColorStop(1.0, 'rgba(136,156,178,0)');
+        g.fillStyle = gm; g.beginPath(); g.arc(0, 0, lb.r * 1.02, 0, Math.PI * 2); g.fill();
+        g.restore();
+      }
+      // Pass 3: Crisp bright sunlit warm-ivory cauliflower cloud crowns!
+      for (const lb of lobes) {
+        const x = lb.px + wxOff - lb.r * 0.12, y = lb.py - lb.r * 0.16;
+        g.save();
+        g.translate(x, y); g.scale(1.12, 0.86);
+        const gt = g.createRadialGradient(0, -lb.r * 0.18, lb.r * 0.08, 0, 0, lb.r * 0.86);
+        gt.addColorStop(0.0, 'rgba(255,253,248,0.96)');
+        gt.addColorStop(0.58, 'rgba(250,247,240,0.72)');
+        gt.addColorStop(0.86, 'rgba(240,238,232,0.22)');
+        gt.addColorStop(1.0, 'rgba(240,238,232,0)');
+        g.fillStyle = gt; g.beginPath(); g.arc(0, 0, lb.r * 0.86, 0, Math.PI * 2); g.fill();
         g.restore();
       }
     }
   }
 
-  // Thin warm horizon mist band strictly right along y = 0.485..0.520 (leaves clouds & blue sky above 100% crisp!)
-  const mist = g.createLinearGradient(0, H * 0.482, 0, H * 0.522);
-  mist.addColorStop(0.0, 'rgba(232,222,204,0)');
-  mist.addColorStop(0.52, 'rgba(232,222,204,0.34)');
-  mist.addColorStop(1.0, 'rgba(218,208,190,0)');
-  g.fillStyle = mist; g.fillRect(0, H * 0.482, W, H * 0.04);
+  // Tight subtle horizon veil strictly at y = 0.492..0.514 (keeps city-to-sky transition crisp!)
+  const mist = g.createLinearGradient(0, H * 0.490, 0, H * 0.514);
+  mist.addColorStop(0.0, 'rgba(226,218,202,0)');
+  mist.addColorStop(0.50, 'rgba(226,218,202,0.26)');
+  mist.addColorStop(1.0, 'rgba(214,206,190,0)');
+  g.fillStyle = mist; g.fillRect(0, H * 0.490, W, H * 0.024);
 
   const t = new THREE.CanvasTexture(c);
   t.mapping = THREE.EquirectangularReflectionMapping;
@@ -1850,20 +1886,20 @@ function makeParisGlassTexture(tintHex = '#1a2a38', mode = 'dark') {
     }
   } else {
     // 2×2 Varied Parisian Apartment Window Mosaic!
-    // Each 256×256 quadrant holds a distinct apartment interior/curtain/sky-reflection composition so neighboring
-    // upper-floor windows along every street facade show genuine lived-in variety (NEVER flat grey-blue rectangles!).
+    // Deep reflective interior rooms, delicate outer-edge sheer lace drapes (NEVER solid white glowing sheets!),
+    // blue-sky reflections & crisp dark French casement muntins visible at EVERY scale (upper, ground-floor & slit windows!).
     const tiles = mode === 'warm'
       ? [
-          { bgTop: '#4c463c', bgBot: '#2d261e', roomCol: 'rgba(236,204,148,0.68)', skyAlpha: 0.42, curtain: 'both',  curtAlpha: 0.66, lit: true },
-          { bgTop: '#566470', bgBot: '#32363a', roomCol: 'rgba(224,196,154,0.52)', skyAlpha: 0.56, curtain: 'left',  curtAlpha: 0.58, lit: false },
-          { bgTop: '#464a4c', bgBot: '#292622', roomCol: 'rgba(232,192,132,0.62)', skyAlpha: 0.48, curtain: 'right', curtAlpha: 0.62, lit: true },
-          { bgTop: '#647686', bgBot: '#383c40', roomCol: 'rgba(218,198,166,0.44)', skyAlpha: 0.62, curtain: 'both',  curtAlpha: 0.52, lit: false },
+          { bgTop: '#324250', bgBot: '#181c20', roomCol: 'rgba(182,148,104,0.44)', skyAlpha: 0.34, curtain: 'both',  curtAlpha: 0.34, lit: true },
+          { bgTop: '#3c5266', bgBot: '#1b222a', roomCol: 'rgba(164,140,108,0.36)', skyAlpha: 0.42, curtain: 'left',  curtAlpha: 0.30, lit: false },
+          { bgTop: '#2c3a46', bgBot: '#161a1e', roomCol: 'rgba(192,152,98,0.46)',  skyAlpha: 0.36, curtain: 'right', curtAlpha: 0.32, lit: true },
+          { bgTop: '#425a70', bgBot: '#1f2830', roomCol: 'rgba(154,138,114,0.32)', skyAlpha: 0.46, curtain: 'both',  curtAlpha: 0.28, lit: false },
         ]
       : [
-          { bgTop: '#3e5468', bgBot: '#1d2730', roomCol: 'rgba(182,162,130,0.46)', skyAlpha: 0.58, curtain: 'both',  curtAlpha: 0.64, lit: false },
-          { bgTop: '#506c86', bgBot: '#263440', roomCol: 'rgba(218,188,138,0.58)', skyAlpha: 0.46, curtain: 'left',  curtAlpha: 0.56, lit: true },
-          { bgTop: '#34485a', bgBot: '#1b242c', roomCol: 'rgba(164,154,136,0.42)', skyAlpha: 0.64, curtain: 'right', curtAlpha: 0.60, lit: false },
-          { bgTop: '#5b7892', bgBot: '#2a3640', roomCol: 'rgba(206,184,146,0.52)', skyAlpha: 0.54, curtain: 'both',  curtAlpha: 0.54, lit: true },
+          { bgTop: '#2a3e52', bgBot: '#121a22', roomCol: 'rgba(128,114,94,0.34)',  skyAlpha: 0.44, curtain: 'both',  curtAlpha: 0.32, lit: false },
+          { bgTop: '#365068', bgBot: '#16202a', roomCol: 'rgba(164,136,96,0.40)',  skyAlpha: 0.38, curtain: 'left',  curtAlpha: 0.30, lit: true },
+          { bgTop: '#243648', bgBot: '#101820', roomCol: 'rgba(116,108,96,0.30)',  skyAlpha: 0.48, curtain: 'right', curtAlpha: 0.30, lit: false },
+          { bgTop: '#3d5872', bgBot: '#18222c', roomCol: 'rgba(148,130,102,0.38)', skyAlpha: 0.42, curtain: 'both',  curtAlpha: 0.28, lit: true },
         ];
     for (let ti = 0; ti < 4; ti++) {
       const tx = (ti % 2) * 256, ty = Math.floor(ti / 2) * 256;
@@ -1871,74 +1907,75 @@ function makeParisGlassTexture(tintHex = '#1a2a38', mode = 'dark') {
       g.save();
       g.beginPath(); g.rect(tx, ty, 256, 256); g.clip();
 
-      // 1) Deep shadowed room + sky-reflection base gradient (brighter blue-cream at top, deeper shadowed room below!)
+      // 1) Deep shadowed room + realistic cool-slate sky-reflection base gradient (NEVER fluorescent white!)
       const gr = g.createLinearGradient(tx, ty, tx, ty + 256);
       gr.addColorStop(0.0, spec.bgTop);
-      gr.addColorStop(0.48, '#2b3946');
+      gr.addColorStop(0.50, '#1e2c38');
       gr.addColorStop(1.0, spec.bgBot);
       g.fillStyle = gr; g.fillRect(tx, ty, 256, 256);
 
-      // 2) Warm Parisian apartment interior ceiling/wall glow + hint of room furniture/frame depth
-      const rm = g.createRadialGradient(tx + 128, ty + 112, 12, tx + 128, ty + 128, 126);
+      // 2) Subtle warm interior ceiling/room depth behind the glass
+      const rm = g.createRadialGradient(tx + 128, ty + 116, 10, tx + 128, ty + 128, 118);
       rm.addColorStop(0.0, spec.roomCol);
-      rm.addColorStop(0.58, 'rgba(98,86,70,0.22)');
-      rm.addColorStop(1.0, 'rgba(18,22,28,0)');
+      rm.addColorStop(0.58, 'rgba(64,58,48,0.18)');
+      rm.addColorStop(1.0, 'rgba(12,16,22,0)');
       g.fillStyle = rm; g.fillRect(tx, ty, 256, 256);
-      // Faint silhouetted interior cornice / picture frame / room doorway depth
-      g.fillStyle = 'rgba(22,20,18,0.34)';
-      g.fillRect(tx + 68, ty + 144, 120, 112);
+      g.fillStyle = 'rgba(14,16,18,0.42)';
+      g.fillRect(tx + 68, ty + 148, 120, 108);
       if (spec.lit) {
-        const lamp = g.createRadialGradient(tx + 128, ty + 90, 4, tx + 128, ty + 90, 56);
-        lamp.addColorStop(0.0, 'rgba(255,228,172,0.58)');
-        lamp.addColorStop(1.0, 'rgba(255,210,140,0)');
-        g.fillStyle = lamp; g.fillRect(tx + 64, ty + 26, 128, 128);
+        const lamp = g.createRadialGradient(tx + 128, ty + 92, 4, tx + 128, ty + 92, 46);
+        lamp.addColorStop(0.0, 'rgba(232,196,134,0.42)');
+        lamp.addColorStop(1.0, 'rgba(220,176,110,0)');
+        g.fillStyle = lamp; g.fillRect(tx + 72, ty + 36, 112, 112);
       }
 
-      // 3) Draped sheer cream Parisian lace curtains ("voilages") with vertical pleat shading!
+      // 3) Delicate translucent outer-edge lace curtains ("voilages", strictly outer 24% so narrow/ground windows NEVER clip white!)
       const drawCurtain = (fromRight) => {
         const cx0 = fromRight ? tx + 256 : tx;
-        const cx1 = fromRight ? tx + 148 : tx + 108;
+        const cx1 = fromRight ? tx + 190 : tx + 66;
         const cg = g.createLinearGradient(cx0, ty, cx1, ty);
-        cg.addColorStop(0.0, `rgba(242,235,218,${spec.curtAlpha})`);
-        cg.addColorStop(0.55, `rgba(228,220,202,${(spec.curtAlpha * 0.56).toFixed(2)})`);
-        cg.addColorStop(1.0, 'rgba(228,220,202,0)');
+        cg.addColorStop(0.0, `rgba(214,208,192,${spec.curtAlpha})`);
+        cg.addColorStop(0.55, `rgba(196,192,178,${(spec.curtAlpha * 0.48).toFixed(2)})`);
+        cg.addColorStop(1.0, 'rgba(196,192,178,0)');
         g.fillStyle = cg;
-        g.fillRect(fromRight ? tx + 146 : tx, ty, 110, 256);
-        // Subtle vertical curtain pleat ribs
-        for (let px = 0; px < 92; px += 14) {
+        g.fillRect(fromRight ? tx + 188 : tx, ty, 68, 256);
+        for (let px = 0; px < 54; px += 12) {
           const rx = fromRight ? tx + 250 - px : tx + 4 + px;
-          g.fillStyle = `rgba(255,250,240,${(0.18 * (1 - px / 96)).toFixed(2)})`;
-          g.fillRect(rx, ty, 4, 256);
-          g.fillStyle = `rgba(80,76,68,${(0.14 * (1 - px / 96)).toFixed(2)})`;
-          g.fillRect(rx + 4, ty, 3, 256);
+          g.fillStyle = `rgba(232,226,214,${(0.14 * (1 - px / 58)).toFixed(2)})`;
+          g.fillRect(rx, ty, 3, 256);
         }
       };
       if (spec.curtain === 'both' || spec.curtain === 'left') drawCurtain(false);
       if (spec.curtain === 'both' || spec.curtain === 'right') drawCurtain(true);
 
-      // 4) Luminous diagonal sky-cloud & warm limestone opposite-building reflection veil
+      // 4) Realistic cerulean sky & warm limestone opposite-building reflection gradient
       const skyRef = g.createLinearGradient(tx, ty, tx + 256, ty + 256);
-      skyRef.addColorStop(0.0, `rgba(202,224,244,${spec.skyAlpha})`);
-      skyRef.addColorStop(0.38, `rgba(156,184,208,${(spec.skyAlpha * 0.48).toFixed(2)})`);
-      skyRef.addColorStop(0.68, `rgba(226,210,182,${(spec.skyAlpha * 0.44).toFixed(2)})`);
-      skyRef.addColorStop(1.0, 'rgba(34,46,58,0.12)');
+      skyRef.addColorStop(0.0, `rgba(148,184,218,${spec.skyAlpha})`);
+      skyRef.addColorStop(0.40, `rgba(104,138,168,${(spec.skyAlpha * 0.45).toFixed(2)})`);
+      skyRef.addColorStop(0.72, `rgba(176,162,138,${(spec.skyAlpha * 0.36).toFixed(2)})`);
+      skyRef.addColorStop(1.0, 'rgba(24,34,44,0.16)');
       g.fillStyle = skyRef; g.fillRect(tx, ty, 256, 256);
 
-      // Crisp diagonal sky reflection highlight band across the pane
+      // Crisp diagonal daylight glass reflection glint across panes
       g.save();
       g.translate(tx + 128, ty + 128); g.rotate(-0.55); g.translate(-(tx + 128), -(ty + 128));
-      const sg = g.createLinearGradient(0, ty + 46, 0, ty + 124);
-      sg.addColorStop(0, 'rgba(244,248,252,0)');
-      sg.addColorStop(0.5, `rgba(244,248,252,${(spec.skyAlpha * 0.48).toFixed(2)})`);
-      sg.addColorStop(1, 'rgba(244,248,252,0)');
-      g.fillStyle = sg; g.fillRect(tx - 80, ty + 46, 420, 78);
+      const sg = g.createLinearGradient(0, ty + 54, 0, ty + 114);
+      sg.addColorStop(0, 'rgba(220,236,248,0)');
+      sg.addColorStop(0.5, `rgba(220,236,248,${(spec.skyAlpha * 0.42).toFixed(2)})`);
+      sg.addColorStop(1, 'rgba(220,236,248,0)');
+      g.fillStyle = sg; g.fillRect(tx - 80, ty + 54, 420, 60);
       g.restore();
 
-      // Subtle inner French casement sash shadows
-      g.fillStyle = 'rgba(22,26,30,0.42)';
-      g.fillRect(tx + 125, ty, 6, 256);
-      g.fillRect(tx, ty + 84, 256, 5);
-      g.fillRect(tx, ty + 170, 256, 5);
+      // Crisp dark-painted French casement mullions, transoms & perimeter sash frame (visible on EVERY ground, upper & slit window!)
+      g.fillStyle = 'rgba(20,24,28,0.78)';
+      g.fillRect(tx, ty, 256, 7); g.fillRect(tx, ty + 249, 256, 7);
+      g.fillRect(tx, ty, 7, 256); g.fillRect(tx + 249, ty, 7, 256);
+      g.fillRect(tx + 124, ty, 8, 256);
+      g.fillRect(tx, ty + 82, 256, 6);
+      g.fillRect(tx, ty + 168, 256, 6);
+      g.fillStyle = 'rgba(180,194,208,0.18)';
+      g.fillRect(tx + 132, ty, 2, 256);
+      g.fillRect(tx, ty + 88, 256, 2);
       g.restore();
     }
   }
@@ -2398,45 +2435,43 @@ export function parisMaterial(rawName) {
         gD.fillStyle = '#5e6b78'; gD.fillRect(0, 0, S, S);
         gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
         gR.fillStyle = 'rgb(168,168,168)'; gR.fillRect(0, 0, S, S);
-        const nBays = 10;
+        const nBays = 12;
         const bayW = S / nBays;
         for (let b = 0; b < nBays; b++) {
           const bx = Math.round(b * bayW);
           const bw = Math.round((b + 1) * bayW) - bx;
-          // Subtle sheet-to-sheet weathered lead pewter tone (cohesive architectural range)
-          const dv = Math.round((Rl() - 0.5) * 14);
-          const cr = 90 + dv, cg = 102 + dv, cb = 115 + dv;
-          const bayGrad = gD.createLinearGradient(bx, 0, bx + bw, 0);
-          bayGrad.addColorStop(0.0, `rgb(${cr - 14},${cg - 14},${cb - 14})`);
-          bayGrad.addColorStop(0.14, `rgb(${cr + 4},${cg + 5},${cb + 6})`);
-          bayGrad.addColorStop(0.55, `rgb(${cr},${cg},${cb})`);
-          bayGrad.addColorStop(0.88, `rgb(${cr - 5},${cg - 5},${cb - 4})`);
-          bayGrad.addColorStop(1.0, `rgb(${cr - 18},${cg - 18},${cb - 18})`);
-          gD.fillStyle = bayGrad;
-          gD.fillRect(bx, 0, bw, S);
-
-          const rv = Math.round(154 + Rl() * 36);
-          gR.fillStyle = `rgb(${rv},${rv},${rv})`;
-          gR.fillRect(bx + 10, 0, bw - 12, S);
-
-          // Staggered horizontal soldered lead sheet cross-laps (agrafures)
-          const offY = (b * 149 + 64) % 256;
-          for (let ly = offY; ly < S; ly += 256) {
-            gD.fillStyle = 'rgba(26,32,40,0.42)'; gD.fillRect(bx + 4, ly, bw - 8, 3);
-            gD.fillStyle = 'rgba(182,194,206,0.22)'; gD.fillRect(bx + 4, ly + 3, bw - 8, 2);
-            gN.fillStyle = 'rgb(128,82,240)'; gN.fillRect(bx + 4, ly, bw - 8, 3);
-            gN.fillStyle = 'rgb(128,166,242)'; gN.fillRect(bx + 4, ly + 3, bw - 8, 2);
+          // Distinct coursed cathedral lead-slate plates (staggered horizontal sheet courses + raised vertical battens — NEVER a flat grey sheet!)
+          const nCourses = 8;
+          const ch = S / nCourses;
+          const cOff = (b % 2) * Math.round(ch * 0.5);
+          for (let ci = -1; ci <= nCourses; ci++) {
+            const cy = Math.round(ci * ch - cOff);
+            const h = Math.round(ch);
+            const dv = Math.round((Rl() - 0.5) * 26);
+            const cr = 84 + dv, cg = 96 + dv, cb = 110 + dv;
+            const plateGrad = gD.createLinearGradient(bx, cy, bx, cy + h);
+            plateGrad.addColorStop(0.0, `rgb(${cr - 14},${cg - 14},${cb - 12})`);
+            plateGrad.addColorStop(0.35, `rgb(${cr},${cg},${cb})`);
+            plateGrad.addColorStop(0.90, `rgb(${cr + 12},${cg + 13},${cb + 15})`);
+            plateGrad.addColorStop(1.0, `rgb(${cr - 20},${cg - 20},${cb - 18})`);
+            gD.fillStyle = plateGrad; gD.fillRect(bx + 3, cy + 1, bw - 5, h - 2);
+            // Crisp horizontal lead-plate soldered overlap shadow & cleaved bevel lip
+            gD.fillStyle = 'rgba(16,22,30,0.62)'; gD.fillRect(bx + 2, cy + h - 4, bw - 4, 4);
+            gD.fillStyle = 'rgba(196,210,224,0.34)'; gD.fillRect(bx + 3, cy + h - 6, bw - 6, 2);
+            gN.fillStyle = 'rgb(128,66,232)'; gN.fillRect(bx + 2, cy + h - 5, bw - 4, 5);
+            gN.fillStyle = 'rgb(128,186,236)'; gN.fillRect(bx + 2, cy, bw - 4, 3);
+            const rv = Math.round(150 + Rl() * 44);
+            gR.fillStyle = `rgb(${rv},${rv},${rv})`; gR.fillRect(bx + 6, cy + 2, bw - 8, h - 4);
           }
 
-          // Bold raised standing-seam lead roll (tasseau) at left edge of every sheet bay
-          gD.fillStyle = 'rgba(22,28,35,0.58)'; gD.fillRect(bx, 0, 4, S);
-          gD.fillStyle = 'rgba(178,190,204,0.46)'; gD.fillRect(bx + 4, 0, 5, S);
-          gD.fillStyle = 'rgba(128,140,154,0.26)'; gD.fillRect(bx + 9, 0, 3, S);
-          gD.fillStyle = 'rgba(24,30,38,0.42)'; gD.fillRect(bx + 12, 0, 3, S);
-          gN.fillStyle = 'rgb(58,128,228)'; gN.fillRect(bx, 0, 5, S);
-          gN.fillStyle = 'rgb(202,128,228)'; gN.fillRect(bx + 5, 0, 5, S);
+          // Bold raised standing-seam lead batten roll (tasseau) at left edge of every bay
+          gD.fillStyle = 'rgba(18,24,32,0.72)'; gD.fillRect(bx, 0, 4, S);
+          gD.fillStyle = 'rgba(192,206,220,0.56)'; gD.fillRect(bx + 4, 0, 5, S);
+          gD.fillStyle = 'rgba(20,26,34,0.50)'; gD.fillRect(bx + 9, 0, 3, S);
+          gN.fillStyle = 'rgb(54,128,224)'; gN.fillRect(bx, 0, 5, S);
+          gN.fillStyle = 'rgb(206,128,224)'; gN.fillRect(bx + 5, 0, 5, S);
           gN.fillStyle = 'rgb(88,128,242)'; gN.fillRect(bx + 10, 0, 3, S);
-          gR.fillStyle = 'rgb(124,124,124)'; gR.fillRect(bx + 3, 0, 7, S);
+          gR.fillStyle = 'rgb(120,120,120)'; gR.fillRect(bx + 3, 0, 6, S);
         }
         // Subtle toroidal oxidized lead patina washes (gentle — preserves clean standing-seam architectural lines!)
         for (let i = 0; i < 42; i++) {
@@ -2616,10 +2651,10 @@ export function parisMaterial(rawName) {
       break;
     }
     case 'glass_dark': {
-      const gTex = makeParisGlassTexture('#253746', 'dark');
+      const gTex = makeParisGlassTexture('#1c2c3a', 'dark');
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.34,
-        roughness: 0.22, metalness: 0.14, name: 'paris:glass_dark',
+        color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.14,
+        roughness: 0.22, metalness: 0.16, name: 'paris:glass_dark',
       });
       break;
     }
@@ -2630,18 +2665,18 @@ export function parisMaterial(rawName) {
       });
       break;
     case 'glass_warm': {
-      const gTex = makeParisGlassTexture('#56554b', 'warm');
+      const gTex = makeParisGlassTexture('#3d3c34', 'warm');
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.44,
-        roughness: 0.24, metalness: 0.12, name: 'paris:glass_warm',
+        color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.18,
+        roughness: 0.24, metalness: 0.14, name: 'paris:glass_warm',
       });
       break;
     }
     case 'glass_dormer': {
-      const gTex = makeParisGlassTexture('#6686a2', 'dormer');
+      const gTex = makeParisGlassTexture('#4d6c88', 'dormer');
       m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.32,
-        roughness: 0.16, metalness: 0.20, name: 'paris:glass_dormer',
+        color: 0xffffff, map: gTex, emissiveMap: gTex, emissive: 0xffffff, emissiveIntensity: 0.14,
+        roughness: 0.18, metalness: 0.20, name: 'paris:glass_dormer',
       });
       break;
     }
@@ -2713,49 +2748,96 @@ export function parisMaterial(rawName) {
         bg.fillStyle = dark ? 'rgba(170,170,170,0.25)' : 'rgba(235,235,235,0.25)';
         bg.fillRect(px, py, pw, ph);
       }
-      // Subtle sunlit-bevel + deeply recessed dark-brown carved hieroglyphs across 3 authentic vertical register columns
-      const drawGlyphs = (ctx, strokeCol, fillCol, dx = 0, dy = 0, lw = 5) => {
+      // Varied authentic Ramses II Luxor Obelisk hieroglyphic inscriptions (12 distinct carved glyphs, non-repeating column layouts!)
+      const drawGlyphs = (ctx, strokeCol, fillCol, dx = 0, dy = 0, lw = 4.2) => {
         const R2 = makeRng(194497);
-        ctx.strokeStyle = strokeCol; ctx.fillStyle = fillCol; ctx.lineWidth = lw;
-        // Outer framing border lines + 4 vertical column dividers
+        ctx.strokeStyle = strokeCol; ctx.fillStyle = fillCol; ctx.lineWidth = lw; ctx.lineCap = 'round';
+        // Outer framing register borders & vertical column dividers
         for (const lx of [52, 186, 326, 460]) {
-          ctx.beginPath(); ctx.moveTo(lx + dx, 24 + dy); ctx.lineTo(lx + dx, H - 24 + dy); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(lx + dx, 22 + dy); ctx.lineTo(lx + dx, H - 22 + dy); ctx.stroke();
         }
-        for (const cx of [119, 256, 393]) {
-          for (let y = 44; y < H - 44; y += 42) {
-            const kind = Math.floor(R2() * 6);
-            if (kind === 0) { // royal cartouche oval with inner glyphs
-              ctx.beginPath(); ctx.ellipse(cx + dx, y + 14 + dy, 34, 15, 0, 0, Math.PI * 2); ctx.stroke();
-              ctx.fillRect(cx - 18 + dx, y + 10 + dy, 12, 8);
-              ctx.beginPath(); ctx.arc(cx + 12 + dx, y + 14 + dy, 6, 0, Math.PI * 2); ctx.fill();
-            } else if (kind === 1) { // winged solar disc / scarab
-              ctx.beginPath(); ctx.arc(cx + dx, y + 10 + dy, 10, 0, Math.PI * 2); ctx.fill();
-              ctx.fillRect(cx - 42 + dx, y + 8 + dy, 28, 6);
-              ctx.fillRect(cx + 14 + dx, y + 8 + dy, 28, 6);
-              ctx.fillRect(cx - 32 + dx, y + 22 + dy, 64, 5);
-            } else if (kind === 2) { // ankh + ibis silhouette
-              ctx.beginPath(); ctx.ellipse(cx - 18 + dx, y + 8 + dy, 8, 9, 0, 0, Math.PI * 2); ctx.stroke();
-              ctx.fillRect(cx - 21 + dx, y + 16 + dy, 6, 16);
-              ctx.fillRect(cx - 30 + dx, y + 20 + dy, 24, 5);
-              ctx.fillRect(cx + 10 + dx, y + 6 + dy, 18, 14);
-              ctx.fillRect(cx + 16 + dx, y + 20 + dy, 6, 12);
-            } else if (kind === 3) { // triple Nile water ripples
-              for (const ry of [6, 16, 26]) {
-                ctx.beginPath();
-                ctx.moveTo(cx - 38 + dx, y + ry + dy);
-                for (let s = -28; s <= 38; s += 12) ctx.lineTo(cx + s + dx, y + ry + ((s / 12) % 2 ? -4 : 4) + dy);
+        const cols = [119, 256, 393];
+        for (let ci = 0; ci < 3; ci++) {
+          const cx = cols[ci];
+          let y = 36 + ci * 14;
+          let prev = -1;
+          while (y < H - 56) {
+            let kind = Math.floor(R2() * 12);
+            if (kind === prev) kind = (kind + 3 + ci) % 12;
+            prev = kind;
+            const x = cx + dx, yy = y + dy;
+            if (kind === 0) { // Vertical royal Ramses cartouche oval with base bar & varied inner signs
+              ctx.beginPath(); ctx.ellipse(x, yy + 28, 22, 26, 0, 0, Math.PI * 2); ctx.stroke();
+              ctx.fillRect(x - 24, yy + 55, 48, 4);
+              ctx.beginPath(); ctx.arc(x, yy + 14, 6, 0, Math.PI * 2); ctx.fill();
+              ctx.fillRect(x - 10, yy + 24, 20, 4); ctx.fillRect(x - 6, yy + 32, 4, 16); ctx.fillRect(x + 4, yy + 32, 4, 16);
+              y += 68;
+            } else if (kind === 1) { // Horus falcon standing profile + sun disk
+              ctx.beginPath(); ctx.arc(x - 10, yy + 8, 6, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(x - 18, yy + 14); ctx.quadraticCurveTo(x - 4, yy + 10, x + 22, yy + 30);
+              ctx.lineTo(x + 12, yy + 32); ctx.lineTo(x - 12, yy + 22); ctx.closePath(); ctx.fill();
+              ctx.fillRect(x - 12, yy + 22, 4, 12); ctx.fillRect(x - 2, yy + 24, 4, 10);
+              y += 42;
+            } else if (kind === 2) { // Scarab beetle (Khepri)
+              ctx.beginPath(); ctx.ellipse(x, yy + 16, 14, 11, 0, 0, Math.PI * 2); ctx.fill();
+              for (const s of [-1, 1]) {
+                ctx.beginPath(); ctx.moveTo(x + s * 12, yy + 10); ctx.lineTo(x + s * 28, yy + 4); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(x + s * 14, yy + 16); ctx.lineTo(x + s * 30, yy + 18); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(x + s * 12, yy + 22); ctx.lineTo(x + s * 26, yy + 29); ctx.stroke();
+              }
+              y += 38;
+            } else if (kind === 3) { // Djed pillar (stability) + flanking was-scepters
+              ctx.fillRect(x - 6, yy + 8, 12, 28);
+              for (const by of [8, 14, 20]) ctx.fillRect(x - 16, yy + by, 32, 3.5);
+              for (const s of [-1, 1]) { ctx.fillRect(x + s * 28, yy + 6, 4, 30); ctx.fillRect(x + s * 26, yy + 6, 10, 4); }
+              y += 44;
+            } else if (kind === 4) { // Eye of Horus (Wedjat)
+              ctx.beginPath(); ctx.moveTo(x - 28, yy + 12); ctx.quadraticCurveTo(x, yy, x + 28, yy + 12); ctx.stroke();
+              ctx.beginPath(); ctx.ellipse(x, yy + 14, 18, 7, 0, 0, Math.PI * 2); ctx.stroke();
+              ctx.beginPath(); ctx.arc(x, yy + 14, 5, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(x, yy + 21); ctx.lineTo(x - 4, yy + 32); ctx.moveTo(x + 8, yy + 20); ctx.quadraticCurveTo(x + 18, yy + 30, x + 26, yy + 26); ctx.stroke();
+              y += 40;
+            } else if (kind === 5) { // Seated pharaoh offering figure
+              ctx.beginPath(); ctx.arc(x - 8, yy + 9, 6, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(x - 12, yy + 16); ctx.lineTo(x - 12, yy + 32); ctx.lineTo(x + 12, yy + 32); ctx.lineTo(x + 12, yy + 22); ctx.lineTo(x - 2, yy + 22); ctx.closePath(); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(x - 2, yy + 18); ctx.lineTo(x + 22, yy + 14); ctx.stroke();
+              y += 42;
+            } else if (kind === 6) { // Ankh + twin reed plumes
+              ctx.beginPath(); ctx.ellipse(x - 20, yy + 9, 7, 8, 0, 0, Math.PI * 2); ctx.stroke();
+              ctx.fillRect(x - 22, yy + 17, 4, 16); ctx.fillRect(x - 30, yy + 20, 20, 4);
+              for (const rx of [6, 20]) {
+                ctx.beginPath(); ctx.moveTo(x + rx, yy + 33); ctx.lineTo(x + rx, yy + 6); ctx.quadraticCurveTo(x + rx + 10, yy + 12, x + rx + 6, yy + 26); ctx.closePath(); ctx.fill();
+              }
+              y += 40;
+            } else if (kind === 7) { // Cobra Uraeus + solar disc
+              ctx.beginPath(); ctx.arc(x - 12, yy + 8, 5, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(x - 14, yy + 14); ctx.quadraticCurveTo(x - 24, yy + 26, x - 4, yy + 26);
+              ctx.quadraticCurveTo(x + 18, yy + 26, x + 30, yy + 18); ctx.stroke();
+              y += 36;
+            } else if (kind === 8) { // Double Nile water ripples + bread loaf semi-circle
+              for (const ry of [6, 15]) {
+                ctx.beginPath(); ctx.moveTo(x - 34, yy + ry);
+                for (let s = -24; s <= 34; s += 10) ctx.lineTo(x + s, yy + ry + ((s / 10) % 2 ? -3.5 : 3.5));
                 ctx.stroke();
               }
-            } else if (kind === 4) { // eye of Horus + reed plumes
-              ctx.beginPath(); ctx.ellipse(cx - 6 + dx, y + 12 + dy, 22, 9, 0, 0, Math.PI * 2); ctx.stroke();
-              ctx.beginPath(); ctx.arc(cx - 6 + dx, y + 12 + dy, 6, 0, Math.PI * 2); ctx.fill();
-              ctx.fillRect(cx + 22 + dx, y + 4 + dy, 8, 26);
-              ctx.fillRect(cx + 34 + dx, y + 4 + dy, 8, 26);
-            } else { // seated pharaoh / temple pylon bars
-              ctx.fillRect(cx - 34 + dx, y + 4 + dy, 14, 24);
-              ctx.fillRect(cx - 10 + dx, y + 4 + dy, 14, 24);
-              ctx.fillRect(cx + 14 + dx, y + 4 + dy, 20, 12);
-              ctx.fillRect(cx + 14 + dx, y + 20 + dy, 20, 8);
+              ctx.beginPath(); ctx.arc(x, yy + 31, 14, Math.PI, 0); ctx.closePath(); ctx.fill();
+              y += 38;
+            } else if (kind === 9) { // Winged solar disc & neb basket
+              ctx.beginPath(); ctx.arc(x, yy + 10, 8, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(x - 38, yy + 8); ctx.lineTo(x - 10, yy + 14); ctx.moveTo(x + 38, yy + 8); ctx.lineTo(x + 10, yy + 14); ctx.stroke();
+              ctx.beginPath(); ctx.arc(x, yy + 20, 26, 0.15, Math.PI - 0.15); ctx.closePath(); ctx.fill();
+              y += 40;
+            } else if (kind === 10) { // Standing ibis / owl + vertical stroke numerals
+              ctx.beginPath(); ctx.arc(x - 14, yy + 10, 6, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(x - 20, yy + 10); ctx.lineTo(x - 32, yy + 16); ctx.stroke();
+              ctx.beginPath(); ctx.ellipse(x - 4, yy + 20, 12, 8, 0.3, 0, Math.PI * 2); ctx.fill();
+              for (const sx of [16, 24, 32]) ctx.fillRect(x + sx, yy + 8, 3.5, 22);
+              y += 38;
+            } else { // Sedge plant & horn viper
+              ctx.beginPath(); ctx.moveTo(x - 20, yy + 30); ctx.lineTo(x - 20, yy + 8); ctx.quadraticCurveTo(x - 30, yy + 6, x - 32, yy + 14); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(x - 6, yy + 24); ctx.quadraticCurveTo(x + 12, yy + 16, x + 32, yy + 24); ctx.stroke();
+              ctx.fillRect(x - 10, yy + 18, 8, 8);
+              y += 36;
             }
           }
         }
@@ -7717,24 +7799,225 @@ function buildParisFountainFX(world) {
   }
   concGrp.scale.setScalar(1.0);
 
-  // Sparkling translucent water jets, overflowing cascades & splash mist for Fontaines de la Concorde (clearly visible running water!)
-  const concStreamMat = new THREE.MeshBasicMaterial({
-    map: streamTex, color: 0xf4fcff, transparent: true, opacity: 0.88,
-    depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending, name: 'paris:concorde_gossamer_stream',
+  // Authentic Hittorff Fontaines de la Concorde running water:
+  // Lacy, shimmering broken 360° overflowing waterfall ribbons ("nappes d'eau" — NEVER an opaque white plastic cone,
+  // so dark patinated bronze bowls & gilded sculptures gleam clearly behind the water!), volumetric 3D star-fan crown geyser
+  // ("gerbe centrale") breaking into sunlit droplets, airy feathered crossed-ribbon spray plumes (both inward-arcing outer Tritons
+  // AND outward-arcing Sea-God dolphin jets), plus churning white-water splash collars & expanding surface ripples!
+  const makeWaterfallVeilTex = () => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 512, 256);
+    // Frothy sunlit white rim crest at top lip (where water tumbles over the gilded bowl edge) & churned white plunge at bottom —
+    // transparent gaps in the middle so the dark bronze & gold bowls read crisply through the cascading sheets!
+    const topLip = ctx.createLinearGradient(0, 0, 0, 34);
+    topLip.addColorStop(0.0, 'rgba(255,255,255,0.88)');
+    topLip.addColorStop(0.45, 'rgba(232,248,255,0.44)');
+    topLip.addColorStop(1.0, 'rgba(220,244,255,0.0)');
+    ctx.fillStyle = topLip; ctx.fillRect(0, 0, 512, 34);
+    const botPlunge = ctx.createLinearGradient(0, 198, 0, 256);
+    botPlunge.addColorStop(0.0, 'rgba(236,250,255,0.0)');
+    botPlunge.addColorStop(0.62, 'rgba(252,255,255,0.72)');
+    botPlunge.addColorStop(1.0, 'rgba(255,255,255,0.04)');
+    ctx.fillStyle = botPlunge; ctx.fillRect(0, 198, 512, 58);
+    // Distinct lacy cascading water ribbons with crisp transparent air gaps between sheets (authentic aerated nappe d'eau!)
+    for (let i = 0; i < 42; i++) {
+      const x = (i / 42) * 512 + (R() - 0.5) * 6;
+      const rw = 3.5 + R() * 7.5;
+      const a = 0.24 + R() * 0.44;
+      const rg = ctx.createLinearGradient(x, 0, x + rw, 0);
+      rg.addColorStop(0.0, 'rgba(224,246,255,0)');
+      rg.addColorStop(0.32, `rgba(232,249,255,${(a * 0.72).toFixed(3)})`);
+      rg.addColorStop(0.55, `rgba(255,255,255,${a.toFixed(3)})`);
+      rg.addColorStop(1.0, 'rgba(218,244,255,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(x, 4, rw, 246);
+    }
+    // Faster falling white-water foam streaks & sparkling airborne droplets breaking off the curtain
+    for (let i = 0; i < 190; i++) {
+      const x = R() * 512, w = 1.4 + R() * 3.8;
+      const y = R() * 256, h = 24 + R() * 88;
+      const a = 0.30 + R() * 0.55;
+      const sg = ctx.createLinearGradient(0, y, 0, y + h);
+      sg.addColorStop(0.0, 'rgba(255,255,255,0)');
+      sg.addColorStop(0.35, `rgba(255,255,255,${a.toFixed(3)})`);
+      sg.addColorStop(1.0, 'rgba(220,244,255,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(x, y, w, h);
+      if (y + h > 256) ctx.fillRect(x, y - 256, w, h);
+    }
+    for (let i = 0; i < 260; i++) {
+      const x = R() * 512, y = 14 + R() * 232, rad = 1.0 + R() * 2.6;
+      ctx.fillStyle = `rgba(255,255,255,${(0.32 + R() * 0.52).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(3.2, 1.0);
+    return t;
+  };
+  // Procedural 256×512 vertical sunlit broken crown-geyser spray card ("gerbe centrale"):
+  // Narrow frothy jet at base flowering out into airy sparkling droplets & arching white-water spray arcs at top (ZERO solid white cone!)
+  const makeGeyserFanTex = () => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 512);
+    // Frothy bright rising core column (base y=512 -> apex y=76)
+    for (let i = 0; i < 64; i++) {
+      const spread = 8 + (i / 64) * 26;
+      const x0 = 128 + (R() - 0.5) * 18;
+      const x1 = 128 + (R() - 0.5) * spread * 2.4;
+      const yTop = 44 + R() * 110;
+      const g = ctx.createLinearGradient(0, 504, 0, yTop);
+      g.addColorStop(0.0, 'rgba(235,249,255,0.12)');
+      g.addColorStop(0.28, `rgba(255,255,255,${(0.30 + R() * 0.42).toFixed(2)})`);
+      g.addColorStop(0.82, `rgba(248,254,255,${(0.24 + R() * 0.36).toFixed(2)})`);
+      g.addColorStop(1.0, 'rgba(240,252,255,0)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 1.6 + R() * 3.4;
+      ctx.beginPath(); ctx.moveTo(x0, 504); ctx.quadraticCurveTo((x0 + x1) * 0.5, (504 + yTop) * 0.45, x1, yTop); ctx.stroke();
+    }
+    // Graceful arcing water-droplet fronds spilling outward & downward from the apex like real pressurized fountain spray!
+    for (let i = 0; i < 44; i++) {
+      const sgn = i % 2 === 0 ? 1 : -1;
+      const yApex = 68 + R() * 125;
+      const reach = 38 + R() * 82;
+      const yEnd = yApex + 140 + R() * 220;
+      const g = ctx.createLinearGradient(128, yApex, 128 + sgn * reach, yEnd);
+      g.addColorStop(0.0, 'rgba(255,255,255,0.58)');
+      g.addColorStop(0.55, 'rgba(242,252,255,0.34)');
+      g.addColorStop(1.0, 'rgba(230,248,255,0)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 1.2 + R() * 2.6;
+      ctx.beginPath();
+      ctx.moveTo(128 + (R() - 0.5) * 14, yApex + 16);
+      ctx.quadraticCurveTo(128 + sgn * reach * 0.62, yApex - 14, 128 + sgn * reach, Math.min(500, yEnd));
+      ctx.stroke();
+    }
+    // Hundreds of sunlit airborne water droplets & foamy mist beads around the blooming crown!
+    for (let i = 0; i < 340; i++) {
+      const t = R();
+      const y = 36 + t * 448;
+      const env = t < 0.25 ? (0.35 + t * 2.6) : (1.0 - (t - 0.25) * 0.48);
+      const x = 128 + (R() - 0.5) * 210 * env;
+      const rad = 1.1 + R() * 3.0;
+      ctx.fillStyle = `rgba(255,255,255,${(0.26 + R() * 0.54).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  // Feathered sunlit frothy spray-plume ribbon texture (alpha strictly 0 at top & bottom edges -> ZERO dark outlines or wire tubes!)
+  const makePlumeTex = () => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 512, 128);
+    // Sparkling aerated jet core near nozzle (x=0) dispersing into lacy sunlit white-water spray & mist droplets toward landing (x=512)
+    for (let i = 0; i < 28; i++) {
+      const yOff = (R() - 0.5) * 26;
+      const yEnd = (R() - 0.5) * 86;
+      const g = ctx.createLinearGradient(0, 64, 512, 64);
+      g.addColorStop(0.0, 'rgba(246,253,255,0.62)');
+      g.addColorStop(0.35, `rgba(255,255,255,${(0.36 + R() * 0.34).toFixed(2)})`);
+      g.addColorStop(0.80, `rgba(242,252,255,${(0.18 + R() * 0.24).toFixed(2)})`);
+      g.addColorStop(1.0, 'rgba(235,250,255,0)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 1.6 + R() * 3.2;
+      ctx.beginPath(); ctx.moveTo(0, 64 + yOff * 0.35); ctx.quadraticCurveTo(220, 64 + (yOff + yEnd) * 0.4, 512, 64 + yEnd); ctx.stroke();
+    }
+    for (let i = 0; i < 280; i++) {
+      const u = R();
+      const x = u * 500;
+      const spread = 10 + u * 44;
+      const y = 64 + (R() - 0.5) * 2 * spread;
+      const rad = 1.2 + R() * (2.2 + u * 3.6);
+      const a = (0.28 + R() * 0.52) * (1.0 - Math.abs(y - 64) / 62) * (1.0 - u * 0.38);
+      if (a <= 0.02) continue;
+      ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+    return t;
+  };
+  const waterfallVeilTex = makeWaterfallVeilTex();
+  const geyserFanTex = makeGeyserFanTex();
+  const plumeTex = makePlumeTex();
+
+  const veilMat = new THREE.MeshBasicMaterial({
+    map: waterfallVeilTex, color: 0xf6fdff, transparent: true, opacity: 0.78,
+    depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_waterfall_veil',
+  });
+  const geyserMat = new THREE.MeshBasicMaterial({
+    map: geyserFanTex, color: 0xf8feff, transparent: true, opacity: 0.86,
+    depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_geyser_fan',
+  });
+  const plumeMat = new THREE.MeshBasicMaterial({
+    map: plumeTex, color: 0xf8feff, transparent: true, opacity: 0.84,
+    depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_spray_plume',
   });
   const concMistMat = new THREE.MeshBasicMaterial({
-    map: mistTex, color: 0xf8fdff, transparent: true, opacity: 0.42,
+    map: mistTex, color: 0xf8feff, transparent: true, opacity: 0.44,
     depthWrite: false, side: THREE.DoubleSide, name: 'paris:concorde_whisper_mist',
   });
-  const addConcArc = (parent, p0, p1, p2, radius = 0.036) => {
-    const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(...p0), new THREE.Vector3(...p1), new THREE.Vector3(...p2),
-    );
-    const geo = new THREE.TubeGeometry(curve, 16, radius, 6, false);
-    const m = new THREE.Mesh(geo, concStreamMat);
+
+  /** Build a continuous 360° lacy parabolic overflowing water-curtain sheet ("nappe d'eau") spilling off a bronze bowl rim! */
+  const addWaterfallCurtain = (parent, rTop, yTop, rBot, yBot, sz, bowOut = 0.14) => {
+    const pts = [];
+    const steps = 12;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const r = rTop + (rBot - rTop) * Math.pow(t, 0.62) + Math.sin(t * Math.PI) * bowOut;
+      const y = yTop + (yBot - yTop) * Math.pow(t, 1.55);
+      pts.push(new THREE.Vector2(r, y));
+    }
+    const geo = new THREE.LatheGeometry(pts, 28);
+    const m = new THREE.Mesh(geo, veilMat);
+    m.position.set(0, 0, sz);
     m.renderOrder = 6;
     parent.add(m);
   };
+
+  /** Build a true volumetric crossed-ribbon aerated spray plume (2 perpendicular soft-feathered spray strips sweeping the arc —
+   *  ZERO skinny spaghetti tubes & ZERO dark-outlined solid cylinders!). */
+  const addTaperedPlume = (parent, p0, p1, p2, wStart = 0.045, wEnd = 0.24) => {
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(...p0), new THREE.Vector3(...p1), new THREE.Vector3(...p2),
+    );
+    const segs = 16;
+    const frames = curve.computeFrenetFrames(segs, false);
+    const positions = [], uvs = [], indices = [];
+    for (let plane = 0; plane < 2; plane++) {
+      const baseV = positions.length / 3;
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const pt = curve.getPointAt(u);
+        const hw = 0.5 * (wStart + (wEnd - wStart) * Math.pow(u, 1.15));
+        const axis = plane === 0 ? frames.normals[i] : frames.binormals[i];
+        positions.push(
+          pt.x - axis.x * hw, pt.y - axis.y * hw, pt.z - axis.z * hw,
+          pt.x + axis.x * hw, pt.y + axis.y * hw, pt.z + axis.z * hw,
+        );
+        uvs.push(u, 0, u, 1);
+      }
+      for (let i = 0; i < segs; i++) {
+        const a = baseV + i * 2;
+        const b = a + 1, c = a + 2, d = a + 3;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    const m = new THREE.Mesh(geo, plumeMat);
+    m.renderOrder = 6;
+    parent.add(m);
+  };
+
   const addConcMist = (parent, x, y, z, size) => {
     const mg = new THREE.Group();
     mg.position.set(x, y, z);
@@ -7747,7 +8030,7 @@ function buildParisFountainFX(world) {
       mg.add(q);
     }
     parent.add(mg);
-    animatedMists.push({ obj: mg, baseScale: 1.0, phase: R() * Math.PI * 2, baseOpacity: 0.42 });
+    animatedMists.push({ obj: mg, baseScale: 1.0, phase: R() * Math.PI * 2, baseOpacity: 0.44 });
   };
   const addConcRipple = (parent, x, y, z, minR, maxR, count = 2) => {
     for (let k = 0; k < count; k++) {
@@ -7768,68 +8051,64 @@ function buildParisFountainFX(world) {
     }
   };
 
-  for (const sz of [-5.95, 5.95]) {
-    // 1) Bold sparkling vertical crown plume + 8 arching crown jets pouring into upper bowl
-    addConcArc(concGrp, [0, 3.74, sz], [0.03, 5.15, sz], [0.0, 5.10, sz + 0.03], 0.056);
-    addConcMist(concGrp, 0, 4.95, sz, 0.85);
+  const geyserCardGeo = new THREE.PlaneGeometry(1.55, 1.95);
+  for (const sz of [-6.15, 6.15]) {
+    // 1) Volumetric 3D star-fan central crown geyser ("gerbe centrale") rising above the gilded finial (y = 5.05..6.95 m!)
+    //    6 intersecting lacy sunlit spray cards so sky shines cleanly through the airborne droplets — ZERO opaque white bell cone!
+    const geyserGrp = new THREE.Group();
+    geyserGrp.position.set(0, 5.95, sz);
+    for (let k = 0; k < 6; k++) {
+      const card = new THREE.Mesh(geyserCardGeo, geyserMat);
+      card.rotation.y = (k / 6) * Math.PI;
+      card.renderOrder = 7;
+      geyserGrp.add(card);
+    }
+    concGrp.add(geyserGrp);
+    addConcMist(concGrp, 0, 6.45, sz, 0.82);
+    addConcMist(concGrp, 0, 4.86, sz, 1.15);
+
+    // 2) Lacy shimmering 360° overflowing water curtain from upper gilded bowl (r=0.88, y=4.74) -> wide lower bronze bowl (r=1.22, y=3.06)!
+    addWaterfallCurtain(concGrp, 0.88, 4.74, 1.22, 3.06, sz, 0.10);
+    addConcMist(concGrp, 0, 3.16, sz, 1.65);
+
+    // 3) Grand lacy shimmering 360° overflowing water curtain from lower gilded bowl (r=1.48, y=3.06) -> brimming stone pool (r=1.88, y=0.76)!
+    addWaterfallCurtain(concGrp, 1.48, 3.06, 1.88, 0.76, sz, 0.16);
+    // Frothy churning splash collar mist rings around where the grand water curtain strikes the stone pool!
     for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2 + 0.12;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const hj = 4.65 + (k % 2) * 0.22;
-      addConcArc(concGrp,
-        [ca * 0.05, 3.80, sz + sa * 0.05],
-        [ca * 0.38, hj, sz + sa * 0.38],
-        [ca * 0.56, 3.44, sz + sa * 0.56],
-        0.032,
-      );
+      const a = (k / 8) * Math.PI * 2;
+      addConcMist(concGrp, Math.cos(a) * 1.84, 0.90, sz + Math.sin(a) * 1.84, 0.86);
     }
 
-    // 2) 8 sparkling overflowing streams spilling from upper bronze bowl -> lower bowl
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2 + 0.32;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const outR = 0.90 + (k % 2) * 0.08;
-      addConcArc(concGrp,
-        [ca * 0.58, 3.42, sz + sa * 0.58],
-        [ca * (outR * 0.92), 3.08 + (k % 2) * 0.12, sz + sa * (outR * 0.92)],
-        [ca * outR, 2.36, sz + sa * outR],
-        0.032,
+    // 4) Iconic Fontaines de la Concorde 6 outer Triton spray plumes arcing INWARD & UPWARD into the wide lower bronze bowl!
+    for (let k = 0; k < 6; k++) {
+      const ta = (k / 6) * Math.PI * 2 + Math.PI / 6;
+      const ca = Math.cos(ta), sa = Math.sin(ta);
+      addTaperedPlume(concGrp,
+        [ca * 1.68, 1.40, sz + sa * 1.68],
+        [ca * 1.42, 3.68 + (k % 2) * 0.18, sz + sa * 1.42],
+        [ca * 1.06, 3.06, sz + sa * 1.06],
+        0.048, 0.25,
       );
-    }
-    addConcMist(concGrp, 0, 2.45, sz, 1.35);
-
-    // 3) 10 glistening falling streams from lower bronze bowl -> brimming basin water (y=0.69!)
-    for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * Math.PI * 2 + 0.18;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const land = 1.52 + (k % 2) * 0.16;
-      const lx = ca * land, lz = sz + sa * land;
-      addConcArc(concGrp,
-        [ca * 1.04, 2.34, sz + sa * 1.04],
-        [ca * (land * 0.90), 1.80 + (k % 2) * 0.10, sz + sa * (land * 0.90)],
-        [lx, 0.70, lz],
-        0.032,
-      );
-      if (k % 2 === 0) addConcMist(concGrp, lx, 0.80, lz, 0.62);
+      addConcMist(concGrp, ca * 1.08, 3.16, sz + sa * 1.08, 0.56);
     }
 
-    // 4) 8 tall arching river-god spout jets shooting across the brimming reflective basin + crisp white splash rings!
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2 + 0.05;
+    // 5) 6 mid-tier Sea/River-God gilded dolphin plumes arcing gracefully OUTWARD into the brimming outer stone pool!
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
       const ca = Math.cos(a), sa = Math.sin(a);
-      const reach = 1.98 + (k % 2) * 0.16;
+      const reach = 2.22 + (k % 2) * 0.10;
       const lx = ca * reach, lz = sz + sa * reach;
-      addConcArc(concGrp,
-        [ca * 0.78, 1.54, sz + sa * 0.78],
-        [ca * (reach * 0.68), 2.68 + (k % 2) * 0.18, sz + sa * (reach * 0.68)],
-        [lx, 0.70, lz],
-        0.038,
+      addTaperedPlume(concGrp,
+        [ca * 1.08, 1.76, sz + sa * 1.08],
+        [ca * (reach * 0.74), 2.78 + (k % 2) * 0.12, sz + sa * (reach * 0.74)],
+        [lx, 0.76, lz],
+        0.048, 0.26,
       );
-      addConcMist(concGrp, lx, 0.82, lz, 0.68);
-      addConcRipple(concGrp, lx, 0.715, lz, 0.34, 1.08, 2);
+      addConcMist(concGrp, lx, 0.90, lz, 0.78);
+      addConcRipple(concGrp, lx, 0.775, lz, 0.42, 1.28, 2);
     }
-    // Crisp concentric surface foam ripples across the brimming reflective Concorde basin!
-    addConcRipple(concGrp, 0, 0.712, sz, 1.45, 4.10, 2);
+    // Concentric surface foam ripples across the brimming reflective Concorde pool!
+    addConcRipple(concGrp, 0, 0.772, sz, 1.75, 4.70, 2);
   }
   g.add(concGrp);
 
@@ -7853,41 +8132,30 @@ function buildParisFountainFX(world) {
     bg.position.set(b.x, 0, b.z);
     const jetH = Math.min(3.25, 2.55 + b.r * 0.28);
     const landR = b.r * 0.78;
-    // Sparkling tall central vertical plume + subtle crown mist
-    addParkArc(bg, [0, b.nozzleY, 0], [0.02, jetH + 0.18, 0.02], [0.0, jetH + 0.08, -0.02], 0.036);
-    addConcMist(bg, 0, jetH, 0, 0.42);
-    // 8 crisp individual parabolic falling water arcs from crown nozzle -> main octagonal basin (clearly legible at Tile 31 scale!)
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
+    // Voluminous foaming central crown plume + continuous overflowing bronze-bowl water curtain + fanning spray plumes!
+    addWaterfallCurtain(bg, b.bowlR, b.bowlY, b.bowlR + 0.36, b.poolY, 0, 0.08);
+    addTaperedPlume(bg, [0, b.nozzleY, 0], [0.02, jetH + 0.16, 0.02], [0.0, jetH + 0.06, -0.02], 0.055, 0.26);
+    addConcMist(bg, 0, jetH, 0, 0.65);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
       const ca = Math.cos(a), sa = Math.sin(a);
       const lx = ca * landR, lz = sa * landR;
-      addParkArc(bg,
-        [ca * 0.04, b.nozzleY, sa * 0.04],
-        [ca * (landR * 0.56), jetH + 0.18, sa * (landR * 0.56)],
+      addTaperedPlume(bg,
+        [ca * 0.05, b.nozzleY, sa * 0.05],
+        [ca * (landR * 0.56), jetH + 0.14, sa * (landR * 0.56)],
         [lx, b.poolY, lz],
-        0.028,
+        0.044, 0.21,
       );
       if (k % 2 === 0) {
-        addConcMist(bg, lx, b.poolY + 0.16, lz, 0.38);
-        addRipplePool(bg, lx, b.poolY + 0.018, lz, 0.30, 1.05, 2);
+        addConcMist(bg, lx, b.poolY + 0.16, lz, 0.52);
+        addRipplePool(bg, lx, b.poolY + 0.018, lz, 0.32, 1.15, 2);
       }
-    }
-    // 6 fine individual threads spilling cleanly off the bronze upper bowl lip into the octagonal pool
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2 + 0.26;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      addParkArc(bg,
-        [ca * b.bowlR, b.bowlY, sa * b.bowlR],
-        [ca * (b.bowlR + 0.20), b.bowlY - 0.22, sa * (b.bowlR + 0.20)],
-        [ca * (b.bowlR + 0.32), b.poolY, sa * (b.bowlR + 0.32)],
-        0.018,
-      );
     }
     addRipplePool(bg, 0, b.poolY + 0.015, 0, b.r * 0.68, b.r * 1.80, 2);
     g.add(bg);
   }
 
-  // --- C. TROCADÉRO REFLECTING BASIN ("FONTAINES DE VARSOVIE" 10 CRISP WATER CANNONS, MIST & RIPPLES, shot 03!) ---
+  // --- C. TROCADÉRO REFLECTING BASIN ("FONTAINES DE VARSOVIE" 10 VOLUMINOUS FANNING WATER CANNONS, MIST & RIPPLES!) ---
   if (world._m21TrocaderoBasin) {
     const tb = world._m21TrocaderoBasin;
     const tg = new THREE.Group();
@@ -7899,19 +8167,17 @@ function buildParisFountainFX(world) {
         const apexH = ox === 0 ? 2.68 : (Math.abs(ox) < 2.0 ? 2.38 : 2.05);
         const reachX = ox === 0 ? 0.0 : -Math.sign(ox) * 0.48;
         const landZ = -oz * 0.22 + sgn * 0.24;
-        // Crisp bright Fontaines de Varsovie water-cannon plume (clearly legible at 03's full-frame scale!) + whisper-mist + splash ripples!
-        addParkArc(tg,
+        addTaperedPlume(tg,
           [ox, 0.48, oz],
           [ox + reachX * 0.55, apexH, oz * 0.25],
           [ox + reachX, tb.poolY, landZ],
-          0.032,
+          0.056, 0.26,
         );
-        addConcMist(tg, ox + reachX * 0.5, apexH - 0.22, oz * 0.30, 0.42);
-        addConcMist(tg, ox + reachX, tb.poolY + 0.16, landZ, 0.40);
+        addConcMist(tg, ox + reachX * 0.5, apexH - 0.22, oz * 0.30, 0.58);
+        addConcMist(tg, ox + reachX, tb.poolY + 0.16, landZ, 0.54);
         addRipplePool(tg, ox + reachX, tb.poolY + 0.016, landZ, 0.34, 1.25, 2);
       }
     }
-    // Central basin broad ripple shimmer so the whole pool reads as live moving water
     addRipplePool(tg, 0, tb.poolY + 0.014, 0, 1.15, 2.55, 2);
     g.add(tg);
   }
@@ -7919,7 +8185,7 @@ function buildParisFountainFX(world) {
   world.scene.add(g);
   world._m21FountainFX = g;
 
-  // Live continuous animation in onBelTick (flowing streams, cascading sheets, breathing mist, expanding ripples & shimmering pool normals!)
+  // Live continuous animation in onBelTick (flowing streams, cascading waterfall curtains, breathing mist, expanding ripples & shimmering pool normals!)
   if (world.onBelTick) {
     let fTime = 0;
     const poolMat = MAT_CACHE.get('fountain_water');
@@ -7928,6 +8194,7 @@ function buildParisFountainFX(world) {
       fTime += dt;
       streamTex.offset.x = (streamTex.offset.x - dt * 1.65) % 1;
       cascadeTex.offset.y = (cascadeTex.offset.y + dt * 1.45) % 1;
+      waterfallVeilTex.offset.y = (waterfallVeilTex.offset.y + dt * 1.55) % 1;
       if (poolMat?.normalMap) {
         poolMat.normalMap.offset.x = (poolMat.normalMap.offset.x + dt * 0.08) % 1;
         poolMat.normalMap.offset.y = (poolMat.normalMap.offset.y + dt * 0.06) % 1;

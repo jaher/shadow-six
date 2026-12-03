@@ -743,7 +743,10 @@ def build_notre_dame():
         B.arch_ring("stone_trim", tx, 13.55, ZF + 0.44, 1.65, 2.04, 0.48, axis='z', seg=14, pointed=0.38)
         B.rose_window("glass_rose", "stone_trim", tx, 14.35, ZF + 0.46, 0.58, axis='z', normal_dir=1, spokes=8)
         for ox in (-0.80, 0.80):
-            B.box_minmax("glass_lancet", tx + ox - 0.48, tx + ox + 0.48, 10.1, 13.6, ZF + 0.16, ZF + 0.36)
+            # Recessed dark leaded Gothic lancet openings with stone mullion & transom (ZERO odd bright blue slits in wide vista!)
+            B.box_minmax("glass_dark", tx + ox - 0.48, tx + ox + 0.48, 10.1, 13.6, ZF + 0.16, ZF + 0.34)
+            B.box_minmax("stone_trim", tx + ox - 0.07, tx + ox + 0.07, 10.1, 13.6, ZF + 0.30, ZF + 0.40)
+            B.box_minmax("stone_trim", tx + ox - 0.48, tx + ox + 0.48, 11.8, 11.94, ZF + 0.30, ZF + 0.40)
             B.arch_ring("stone_limestone", tx + ox, 13.55, ZF + 0.38, 0.38, 0.56, 0.34, axis='z', seg=10, pointed=0.35)
 
     # TIER 4: Open 24-Bay GRANDE GALERIE (Delicate Colonnette Arcade Screen Linking Both Towers!)
@@ -899,9 +902,13 @@ def build_notre_dame():
         for oz in (ZTR_N + 0.4, ZTR_S - 0.4):
             B.box_minmax("stone_limestone", xf - 0.78, xf + 0.78, 0.5, H_NAVE + 3.0, oz - 0.70, oz + 0.70)
             B.cylinder("stone_trim", xf, H_NAVE + 3.0, H_NAVE + 7.6, oz, 0.62, 0.05, seg=4, rot_y=math.pi * 0.25)
-        # Monumental Transept Rose Window (16 radial mullions + concentric Gothic stone tracery!)
-        B.rose_window("glass_rose", "stone_trim", xf + sx * 0.34, 10.75, z_trm, 3.05, axis='x', normal_dir=sx, spokes=16)
-        B.arch_ring("stone_trim", xf + sx * 0.48, 10.75, z_trm, 3.02, 3.40, 0.42, axis='x', seg=18, pointed=0.0)
+        # Monumental Transept Rose Window (16 radial mullions + inner/mid/outer concentric 3D Gothic stone tracery casting real depth!)
+        B.rose_window("glass_rose", "stone_trim", xf + sx * 0.24, 10.75, z_trm, 3.05, axis='x', normal_dir=sx, spokes=16)
+        B.arch_ring("stone_pale", xf + sx * 0.52, 10.75, z_trm, 3.00, 3.44, 0.48, axis='x', seg=20, pointed=0.0)
+        B.arch_ring("stone_trim", xf + sx * 0.46, 10.75, z_trm, 2.02, 2.24, 0.32, axis='x', seg=18, pointed=0.0)
+        B.arch_ring("stone_aged", xf + sx * 0.44, 10.75, z_trm, 0.86, 1.04, 0.28, axis='x', seg=16, pointed=0.0)
+        # Weathered aged-stone lower transept plinth & pale upper coping accents for authentic centuries-old tonal breakup!
+        B.box_minmax("stone_aged", xf - 0.82, xf + 0.82, 0.5, 4.4, ZTR_N - 0.15, ZTR_S + 0.15)
         # Sculpted Pointed Transept Portal + Steep Gablet
         B.box_minmax("wood_oak", xf - 0.2, xf + sx * 0.48, 0.55, 4.4, z_trm - 1.5, z_trm + 1.5)
         for k_ta in range(3):
@@ -1026,24 +1033,33 @@ def build_conciergerie():
             for cz_q in (-1.00, 4.40):
                 B.box_minmax("stone_pale" if qi % 3 == 0 else "stone_trim",
                              cx_q - qx_w * 0.5, cx_q + qx_w * 0.5, qy0, qy0 + 0.52, cz_q - qz_w * 0.5, cz_q + qz_w * 0.5)
-    # Recessed medieval slit windows / Gothic lancet loops with stone sills & hood lintels on East (+X), South (+Z) & North (-Z) tower walls!
+    # Recessed medieval slit windows / Gothic lancet loops with stone sills, mullions & hood lintels (ZERO glowing white tubes!)
     for wy0, wy1 in [(5.45, 7.65), (15.35, 16.85)]:
         for oz in (0.65, 2.75):  # East (+X = 12.40) main camera-facing clock-tower wall
-            B.box_minmax("glass_dark", 12.36, 12.50, wy0, wy1, oz - 0.26, oz + 0.26)
+            B.box_minmax("glass_dark", 12.36, 12.46, wy0, wy1, oz - 0.24, oz + 0.24)
+            B.box_minmax("stone_aged", 12.42, 12.50, wy0, wy1, oz - 0.04, oz + 0.04)  # slender vertical mullion
+            B.box_minmax("stone_aged", 12.42, 12.50, 0.5 * (wy0 + wy1) - 0.04, 0.5 * (wy0 + wy1) + 0.04, oz - 0.24, oz + 0.24)
             B.box_minmax("stone_trim", 12.38, 12.60, wy0 - 0.16, wy0 + 0.04, oz - 0.38, oz + 0.38)
             B.box_minmax("stone_trim", 12.38, 12.60, wy1 - 0.02, wy1 + 0.20, oz - 0.38, oz + 0.38)
         for ox in (9.10, 11.10): # South (+Z = 4.40) wall
-            B.box_minmax("glass_dark", ox - 0.26, ox + 0.26, wy0, wy1, 4.36, 4.50)
+            B.box_minmax("glass_dark", ox - 0.24, ox + 0.24, wy0, wy1, 4.36, 4.46)
+            B.box_minmax("stone_aged", ox - 0.04, ox + 0.04, wy0, wy1, 4.42, 4.50)
+            B.box_minmax("stone_aged", ox - 0.24, ox + 0.24, 0.5 * (wy0 + wy1) - 0.04, 0.5 * (wy0 + wy1) + 0.04, 4.42, 4.50)
             B.box_minmax("stone_trim", ox - 0.38, ox + 0.38, wy0 - 0.16, wy0 + 0.04, 4.38, 4.60)
             B.box_minmax("stone_trim", ox - 0.38, ox + 0.38, wy1 - 0.02, wy1 + 0.20, 4.38, 4.60)
-    # Recessed gothic clock-bay stone pilasters framing the famous 1370 astronomical clock dial on East & South faces
+    # Recessed gothic clock-bay stone pilasters, weathered blind arcade panels & carved cornice breaking up the mid-tower expanse!
+    B.box_minmax("stone_aged", 12.34, 12.44, 9.15, 10.65, 0.15, 3.25)   # weathered stone apron below clock dial
+    B.box_minmax("stone_trim", 12.34, 12.56, 10.58, 10.78, -0.05, 3.45) # molded clock-sill cornice
     for oz in (0.05, 3.35):
-        B.box_minmax("stone_trim", 12.34, 12.56, 9.15, 14.62, oz - 0.16, oz + 0.16)
+        B.box_minmax("stone_trim", 12.34, 12.58, 9.15, 14.62, oz - 0.18, oz + 0.18)
     for ox in (8.45, 11.75):
-        B.box_minmax("stone_trim", ox - 0.16, ox + 0.16, 9.15, 14.62, 4.34, 4.56)
-    # Also add a horizontal string-course & slit lancet on the adjacent hall gable wall beside the tower so it doesn't read blank
-    B.box_minmax("stone_trim", 7.62, 11.65, 8.95 - 0.16, 8.95 + 0.16, -4.18, -3.90)
-    B.box_minmax("glass_dark", 11.46, 11.62, 5.4, 7.8, -2.85, -2.25)
+        B.box_minmax("stone_trim", ox - 0.18, ox + 0.18, 9.15, 14.62, 4.34, 4.58)
+    # Break up the adjacent East hall wall beside the tower with a weathered belt course, blind Gothic arch & mullioned lancet!
+    B.box_minmax("stone_trim", 7.62, 11.68, 8.82, 9.12, -4.18, -0.95)
+    B.box_minmax("stone_aged", 11.44, 11.58, 9.12, 11.80, -3.75, -1.25)
+    B.box_minmax("glass_dark", 11.46, 11.58, 5.4, 7.8, -2.82, -2.28)
+    B.box_minmax("stone_aged", 11.52, 11.62, 5.4, 7.8, -2.59, -2.51)
+    B.box_minmax("stone_aged", 11.52, 11.62, 6.56, 6.64, -2.82, -2.28)
     B.box_minmax("stone_trim", 11.46, 11.70, 5.24, 5.44, -2.98, -2.12)
     B.box_minmax("stone_trim", 11.46, 11.70, 7.78, 8.00, -2.98, -2.12)
 
@@ -1742,13 +1758,44 @@ def build_paris_bridge(span_z, width_x, arches, name):
             # Bold granite curbstone & dark gutter channel clearly framing the cobblestone carriageway!
             B.strut("stone_pale", (sx * (hw - 1.32), y0 + 0.12, z0), (sx * (hw - 1.32), y1 + 0.12, z1), 0.24, 0.22)
             B.strut("stone_dark", (sx * (hw - 1.48), y0 + 0.02, z0), (sx * (hw - 1.48), y1 + 0.02, z1), 0.14, 0.05)
-            # Outer carved Lutetian limestone cornice + tall ashlar parapet wall & pale limestone coping rail (ZERO orange-brown boards, hides stray heads cleanly!)
-            B.strut("bridge_pier",     (sx * (hw + 0.12), y0 - 0.14, z0), (sx * (hw + 0.12), y1 - 0.14, z1), 0.46, 0.34)
-            B.strut("stone_limestone", (sx * (hw - 0.26), y0 + 0.54, z0), (sx * (hw - 0.26), y1 + 0.54, z1), 0.54, 0.80)
-            B.strut("bridge_pier",     (sx * (hw - 0.26), y0 + 1.14, z0), (sx * (hw - 0.26), y1 + 1.14, z1), 0.44, 0.54)
-            B.strut("stone_pale",      (sx * (hw - 0.26), y0 + 1.54, z0), (sx * (hw - 0.26), y1 + 1.54, z1), 0.68, 0.24)
-            if i % 2 == 0:
-                B.box_minmax("bridge_pier", sx * (hw - 0.60), sx * (hw + 0.08), ym + 0.14, ym + 1.52, z0 - 0.24, z0 + 0.24)
+            # Continuous smooth mitered Lutetian limestone parapet, cornice & coping rail (closed 8-vert manifold prisms ->
+            # ZERO flipped faces, ZERO gaps next to piers, ZERO empty picture-frame recesses & ZERO stair-stepped notches!)
+            def _parapet_band(mat_name, x_lo, x_hi, dy_bot, dy_top):
+                bm_p = B._bm(mat_name)
+                pts = [
+                    B.p(x_lo, y0 + dy_bot, z0),  # 0
+                    B.p(x_hi, y0 + dy_bot, z0),  # 1
+                    B.p(x_hi, y0 + dy_top, z0),  # 2
+                    B.p(x_lo, y0 + dy_top, z0),  # 3
+                    B.p(x_lo, y1 + dy_bot, z1),  # 4
+                    B.p(x_hi, y1 + dy_bot, z1),  # 5
+                    B.p(x_hi, y1 + dy_top, z1),  # 6
+                    B.p(x_lo, y1 + dy_top, z1),  # 7
+                ]
+                vs = [bm_p.verts.new(pt) for pt in pts]
+                faces_idx = [
+                    (3, 7, 6, 2),  # top (+Y)
+                    (0, 1, 5, 4),  # bottom (-Y)
+                    (1, 2, 6, 5),  # +X
+                    (0, 4, 7, 3),  # -X
+                    (0, 3, 2, 1),  # z0 end cap
+                    (4, 5, 6, 7),  # z1 end cap
+                ]
+                for fi in faces_idx:
+                    try:
+                        bm_p.faces.new([vs[idx] for idx in fi])
+                    except ValueError:
+                        pass
+
+            cx_cor = sx * (hw + 0.14)
+            _parapet_band("bridge_pier",     cx_cor - 0.24, cx_cor + 0.24, -0.34,  0.08)
+            cx_par = sx * (hw - 0.18)
+            _parapet_band("stone_limestone", cx_par - 0.32, cx_par + 0.32, -0.26,  1.45)
+            cx_cop = sx * (hw - 0.22)
+            _parapet_band("stone_pale",      cx_cop - 0.37, cx_cop + 0.37,  1.42,  1.66)
+            # Subtle projecting modillion corbels under the bridge cornice (authentic Pont Royal detail!)
+            if i % 2 == 0 and arches >= 3:
+                B.box("bridge_pier", sx * (hw + 0.18), ym - 0.38, 0.5 * (z0 + z1), 0.34, 0.30, 0.24)
 
     # 4 Monumental corner bridgehead stone pedestals + corner bridgehead candelabra lamps
     for sx in (-1, 1):
@@ -1831,24 +1878,43 @@ def build_paris_bridge(span_z, width_x, arches, name):
                 B.explicit_uv_faces.add(("bridge_soffit", f_s))
             except ValueError:
                 pass
-            # Subtle recessed transverse stone vault arch ribs under the central span (breaks up flat soffit expanse!)
-            if half_span > 4.0:
-                for rx_rib in (-hw * 0.56, 0.0, hw * 0.56):
-                    B.strut("bridge_pier", (rx_rib, y0 - 0.06, z0), (rx_rib, y1 - 0.06, z1), 0.34, 0.16)
-            # Side spandrel masonry infill STRICTLY ABOVE the curved arch ring (leaving the entire archway OPEN!)
+            # Transverse stone vault arch ribs under ALL arch spans (both main AND side arches so right-hand arch soffit is never a flat slab!)
+            for rx_rib in (-hw * 0.56, 0.0, hw * 0.56):
+                B.strut("bridge_pier", (rx_rib, y0 - 0.06, z0), (rx_rib, y1 - 0.06, z1), 0.34, 0.16)
+            # Smooth sloped masonry spandrel infill following the EXACT camelback curve (eliminates staircase-into-river blocks on 1-arch bridges!)
             ym = 0.5 * (y0 + y1)
             zm = 0.5 * (z0 + z1)
-            yd_m = deck_y(zm)
-            # Slight overlap along arch tangent so adjacent voussoir stones join seamlessly with ZERO black diagonal cracks!
+            yd0, yd1 = deck_y(z0) - 0.16, deck_y(z1) - 0.16
             dz_v, dy_v = z1 - z0, y1 - y0
             dl_v = max(1e-4, math.hypot(dz_v, dy_v))
             oz_v, oy_v = (dz_v / dl_v) * 0.10, (dy_v / dl_v) * 0.10
+            bm_sp = B._bm("stone_limestone")
             for sx in (-1, 1):
                 # Bold carved Lutetian stone voussoir ring protruding cleanly on both upstream & downstream bridge faces
                 B.strut("bridge_pier", (sx * (hw + 0.12), y0 - oy_v, z0 - oz_v), (sx * (hw + 0.12), y1 + oy_v, z1 + oz_v), 0.34, 0.40)
-                if yd_m - 0.25 > ym + 0.14:
-                    dz_seg = max(0.30, abs(z1 - z0) + 0.04)
-                    B.box_minmax("stone_limestone", sx * (hw - 0.34), sx * (hw - 0.02), ym + 0.10, yd_m - 0.18, zm - dz_seg * 0.5, zm + dz_seg * 0.5)
+                if max(yd0 - y0, yd1 - y1) > 0.12:
+                    xs_out = sx * (hw - 0.02)
+                    xs_in  = sx * (hw - 0.34)
+                    yt0, yt1 = max(y0 + 0.08, yd0), max(y1 + 0.08, yd1)
+                    yb0, yb1 = min(yt0 - 0.05, y0 + 0.04), min(yt1 - 0.05, y1 + 0.04)
+                    # Outer & inner smooth sloped spandrel faces with guaranteed outward normals (ZERO backface-culled holes beside piers!)
+                    out_n = B.p(float(sx), 0.0, 0.0)
+                    for xface, want_sign in ((xs_out, 1.0), (xs_in, -1.0)):
+                        qvs = [bm_sp.verts.new(B.p(*pt)) for pt in ((xface, yb0, z0), (xface, yb1, z1), (xface, yt1, z1), (xface, yt0, z0))]
+                        try:
+                            qf = bm_sp.faces.new(qvs)
+                            qf.normal_update()
+                            if qf.normal.dot(out_n) * want_sign < 0.0:
+                                qf.normal_flip()
+                        except ValueError:
+                            pass
+                    # Solid top/bottom cap strips so spandrel never shows any thin crack near pier haunches
+                    for y0c, y1c in ((yb0, yb1), (yt0, yt1)):
+                        qvs_c = [bm_sp.verts.new(B.p(*pt)) for pt in ((xs_in, y0c, z0), (xs_out, y0c, z0), (xs_out, y1c, z1), (xs_in, y1c, z1))]
+                        try:
+                            bm_sp.faces.new(qvs_c)
+                        except ValueError:
+                            pass
         # Sculpted central keystone crowning each arch on both sides
         for sx in (-1, 1):
             B.box_minmax("bridge_pier", sx * (hw - 0.06), sx * (hw + 0.36), y_arch_top - 0.25, deck_y(zc) - 0.08, zc - 0.42, zc + 0.42)
@@ -2033,7 +2099,9 @@ def build_paris_props():
             B.box_minmax("cart_wood", sx_r - 0.05, sx_r + 0.05, 0.72, 1.54, sz - 0.075, sz + 0.075)
             B.box_minmax("iron_wrought", sx_r - 0.06, sx_r + 0.06, 0.86, 0.94, sz - 0.085, sz + 0.085)
             B.box_minmax("iron_wrought", sx_r - 0.06, sx_r + 0.06, 1.38, 1.46, sz - 0.085, sz + 0.085)
-        B.box_minmax("cart_wood",  1.50, 3.35, 0.78, 0.88, sz * 0.68 - 0.05, sz * 0.68 + 0.05)  # shafts
+        # Parked unhitched cart shafts tilted cleanly down to rest on the cobblestones (ZERO shafts ending in mid-air!)
+        B.strut("cart_wood", (1.48, 0.80, sz * 0.68), (2.78, 0.07, sz * 0.64), 0.095, 0.085)
+        B.box_minmax("iron_wrought", 2.70, 2.84, 0.00, 0.12, sz * 0.64 - 0.05, sz * 0.64 + 0.05)  # iron shaft-tip resting shoe
     for py0, py1 in [(0.90, 1.06), (1.11, 1.27), (1.32, 1.48)]:
         B.box_minmax("cart_wood", -1.66, -1.54, py0, py1, -0.82, 0.82)
     # Cargo: warm oak wine barrels with iron hoops + burlap flour/potato sacks

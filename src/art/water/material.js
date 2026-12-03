@@ -163,12 +163,12 @@ void main(){
   float rough = mix(river ? 0.55 : 0.45, river ? 1.85 : 1.35, ruffle) + vBody.b*0.8;
   slope *= rough;
   if (river) {
-    // Band-limited smooth anisotropic Seine current lines (mip-filtered texture sample — zero high-frequency moiré aliasing!)
+    // Gentle smooth longitudinal Seine flow ripples (no painterly diagonal brush strokes!)
     vec2 fDir = length(flow) > 1e-4 ? normalize(flow) : vec2(1.0, 0.0);
     vec2 fPerp = vec2(-fDir.y, fDir.x);
-    vec2 anisoXZ = vec2(dot(vXZ, fDir) * 0.35, dot(vXZ, fPerp) * 1.45);
-    float cStreak = flowTex(foamTex, anisoXZ, vec2(0.8, 0.0), 16.0, 8.0, 0.1).r - 0.5;
-    slope += fPerp * (cStreak * 0.16 * (0.55 + 0.65 * ruffle));
+    vec2 anisoXZ = vec2(dot(vXZ, fDir) * 0.45, dot(vXZ, fPerp) * 1.15);
+    float cStreak = flowTex(foamTex, anisoXZ, vec2(0.8, 0.0), 20.0, 8.0, 0.1).r - 0.5;
+    slope += fPerp * (cStreak * 0.045 * (0.60 + 0.50 * ruffle));
   }
   // slope variance the pixel cannot resolve (mip-averaged normals) → widened lobe + reflection spread (Toksvig-like)
   float sig = clamp(0.03 + 0.05*log2(1.0 + footprint*10.0), 0.0, 0.25)*(0.4 + 0.8*ruffle)*sheen;

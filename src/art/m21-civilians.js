@@ -221,16 +221,16 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg) {
   addGauss(219, 795, 15, 17, -0.34);         // left sub-malar cheek hollow (no dark crease blotch!)
   addSeg(198, 717, 235, 701, 3.8, -0.44, 12);// right nasolabial fold
   addSeg(198, 753, 235, 769, 3.8, -0.44, 12);// left nasolabial fold
-  // Lips, softened natural mouth separation & chin mound (ZERO harsh flat dark lip line!)
-  addGauss(221, 735, 4.8, 14, 0.56);         // upper lip fullness
-  addSeg(225, 722, 225, 748, 2.6, -0.44, 10);// soft natural mouth separation
-  addGauss(231, 735, 5.4, 13.5, 0.78);       // rounded lower lip fullness
-  addGauss(241, 735, 4.5, 14, -0.58);        // labiomental chin crease
-  addGauss(253, 735, 11, 16, 0.85);          // sculpted chin plane
-  // Sculpted ears (helix rim + recessed concha)
+  // Lips, gentle natural mouth contour (NO harsh dark slit!) & sculpted chin/ears
+  addGauss(221, 735, 5.2, 14.5, 0.62);        // upper lip fullness
+  addSeg(225.5, 723, 225.5, 747, 2.2, -0.16, 10); // very gentle natural lip parting (never a black slit!)
+  addGauss(231.5, 735, 5.8, 14.0, 0.86);      // plump rounded lower lip
+  addGauss(241, 735, 4.5, 14, -0.52);         // labiomental chin crease
+  addGauss(253, 735, 11, 16, 0.85);           // sculpted chin plane
+  // Prominent sculpted ears (bold helix rim + recessed concha shadow so ears read clearly!)
   for (const ey of [616, 852]) {
-    addGauss(174, ey, 11, 13, 0.85);
-    addGauss(175, ey, 5.5, 7.0, -1.45);
+    addGauss(174, ey, 12, 14, 1.15);
+    addGauss(175, ey, 5.5, 7.0, -1.65);
   }
   // Natural weathered forehead lines, outer-eye crow's feet & mouth-corner marionette creases
   for (const fx of [133, 142]) addSeg(fx, 690, fx, 780, 2.2, -0.36, 16);
@@ -315,16 +315,39 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg) {
   paintSoftEllipse(248, 704, 16, 22, 'rgba(116,80,66,0.12)');     // right jaw warmth
   paintSoftEllipse(248, 766, 16, 22, 'rgba(116,80,66,0.12)');     // left jaw warmth
   paintSoftEllipse(253, 735, 11, 14, 'rgba(248,208,182,0.28)');  // sunlit chin plane
-  // Paint OVER baked dark MPFB2 mouth slit with full, sculpted, warm rose-flesh upper & lower lips (eliminates dark slit mask look!)
-  paintSoftEllipse(223.5, 735, 4.6, 14.5, 'rgba(174,104,92,0.78)'); // warm rose-terracotta upper lip
-  paintSoftEllipse(231.5, 735, 6.8, 15.8, 'rgba(196,122,108,0.84)');// full natural lower lip
-  paintSoftEllipse(233.5, 735, 3.8, 11.5, 'rgba(242,186,166,0.62)');// soft sunlit lower-lip roll highlight
-  paintSoftEllipse(221.0, 735, 2.2, 6.5,  'rgba(244,202,178,0.45)');// subtle cupid's-bow philtrum highlight
-  actx.strokeStyle = 'rgba(116,66,54,0.34)'; actx.lineWidth = 1.25;
-  actx.beginPath(); actx.moveTo(225.8, 722); actx.quadraticCurveTo(226.4, 735, 225.8, 748); actx.stroke();
+  // Completely paint OVER baked dark MPFB2 mouth slit with full, warm rose-flesh sculpted lips (eliminates thin dark mouth line!)
+  paintSoftEllipse(223.0, 735, 5.2, 15.0, 'rgba(176,108,96,0.92)'); // full warm upper lip
+  paintSoftEllipse(231.5, 735, 7.2, 16.2, 'rgba(202,130,116,0.95)');// full natural lower lip
+  paintSoftEllipse(233.5, 735, 4.0, 11.8, 'rgba(244,192,172,0.72)');// soft sunlit lower-lip roll highlight
+  paintSoftEllipse(220.5, 735, 2.6, 7.0,  'rgba(246,206,182,0.52)');// cupid's-bow philtrum highlight
+  actx.strokeStyle = 'rgba(124,72,60,0.28)'; actx.lineWidth = 1.05;
+  actx.beginPath(); actx.moveTo(225.8, 724); actx.quadraticCurveTo(226.4, 735, 225.8, 746); actx.stroke();
+  // Sculpted sunlit ear rims + warm concha shadow so ears read clearly at proof distance
+  for (const ey of [616, 852]) {
+    paintSoftEllipse(174, ey, 11, 13, 'rgba(232,184,158,0.55)');
+    paintSoftEllipse(176, ey, 5.2, 6.8, 'rgba(112,68,52,0.48)');
+  }
+  // Soft feathered natural salt-and-pepper temple hair & sideburns (blended wisps, ZERO grid/hatch patch!)
+  actx.lineCap = 'round';
+  let hs = 194473;
+  const hrnd = () => { hs = (hs * 16807) % 2147483647; return (hs & 0xffff) / 65536; };
+  for (const [ty0, sgn] of [[634, -1], [836, 1]]) {
+    paintSoftEllipse(142, ty0 + sgn * 8, 22, 13, 'rgba(54,48,44,0.46)');
+    paintSoftEllipse(158, ty0 + sgn * 5, 16, 9,  'rgba(78,72,68,0.28)');
+    for (let hi = 0; hi < 55; hi++) {
+      const hx = 116 + hrnd() * 58;
+      const hy = ty0 + sgn * (hrnd() * 20 - 3);
+      const len = 6 + hrnd() * 10;
+      const dy = sgn * (1.2 + hrnd() * 3.4);
+      actx.strokeStyle = hrnd() < 0.34 ? `rgba(156,152,146,${(0.28 + hrnd() * 0.26).toFixed(2)})`
+                                       : `rgba(46,40,36,${(0.32 + hrnd() * 0.30).toFixed(2)})`;
+      actx.lineWidth = 0.8 + hrnd() * 0.8;
+      actx.beginPath(); actx.moveTo(hx, hy); actx.quadraticCurveTo(hx + len * 0.5, hy + dy * 0.4, hx + len, hy + dy); actx.stroke();
+    }
+  }
   // Subtle natural skin-zone color variation (ruddy nose/malar warmth + cool weathered 5-o'clock jaw stubble)
-  paintSoftEllipse(189, 735, 16, 13, 'rgba(198,108,88,0.20)');       // subtle ruddy weathered nose bridge/tip
-  paintSoftEllipse(244, 735, 22, 46, 'rgba(92,84,82,0.16)');        // subtle weathered cool jaw/chin beard shadow
+  paintSoftEllipse(189, 735, 16, 13, 'rgba(198,108,88,0.22)');
+  paintSoftEllipse(244, 735, 22, 46, 'rgba(92,84,82,0.18)');
   for (const [my, sgn] of [[719, -1], [751, 1]]) {
     paintSoftEllipse(227, my, 4.0, 4.5, 'rgba(104,58,44,0.28)');
     actx.strokeStyle = 'rgba(108,64,48,0.34)'; actx.lineWidth = 1.5;
@@ -578,21 +601,20 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg) {
   // 4. Add anatomical weathered hand/knuckle/finger-crevice shading (kills pale waxy blob hands!) AND subtle worsted wool weave onto cloth!
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      // Hand skin UV island (x: 40..540, y: 12..262): warm sun-weathered flesh tone + knuckle/finger-crease tonal breakup (never touches eyeballs!)
+      // Hand skin UV island (x: 40..540, y: 12..262): warm sun-weathered flesh tone + darker inter-finger crevices & knuckle definition!
       if (y >= 12 && y < 262 && x >= 40 && x < 540) {
         const idx = (y * W + x) * 4;
         const r = ad[idx], g = ad[idx + 1], b = ad[idx + 2];
-        if (r > 130 && r - b > 24 && g > 85) {
-          // Warm slightly tanned weathered skin matching the face + subtle finger/knuckle tonal modeling & crease shadows
-          const crease = Math.sin(x * 0.28 + Math.sin(y * 0.14) * 1.4) * Math.sin(y * 0.22);
-          const grain = Math.sin(x * 1.9 + y * 2.3) * 0.025;
-          const shade = 0.90 + crease * 0.075 + grain;
-          ad[idx]     = Math.max(0, Math.min(255, Math.round(r * shade * 1.01)));
-          ad[idx + 1] = Math.max(0, Math.min(255, Math.round(g * shade * 0.95)));
-          ad[idx + 2] = Math.max(0, Math.min(255, Math.round(b * shade * 0.91)));
-          // Subtle skin/knuckle normal micro-relief on hands
-          const bx = (nd[idx] / 255 - 0.5) * 2.0 + Math.cos(x * 0.28) * 0.12;
-          const by = (nd[idx + 1] / 255 - 0.5) * 2.0 + Math.cos(y * 0.22) * 0.12;
+        if (r > 120 && r - b > 20 && g > 78) {
+          // Stronger warm weathered skin tone (eliminates pale blob hands!) + crisp finger-crevice & knuckle joint shading
+          const fRidge = Math.sin(x * 0.34 + Math.sin(y * 0.16) * 1.2);
+          const knuckle = Math.sin(y * 0.26);
+          const crevice = fRidge < -0.55 ? 0.76 : (0.86 + fRidge * 0.08 + knuckle * 0.05);
+          ad[idx]     = Math.max(0, Math.min(255, Math.round(r * crevice * 0.96)));
+          ad[idx + 1] = Math.max(0, Math.min(255, Math.round(g * crevice * 0.87)));
+          ad[idx + 2] = Math.max(0, Math.min(255, Math.round(b * crevice * 0.81)));
+          const bx = (nd[idx] / 255 - 0.5) * 2.0 + Math.cos(x * 0.34) * 0.22;
+          const by = (nd[idx + 1] / 255 - 0.5) * 2.0 + Math.cos(y * 0.26) * 0.18;
           const bz = Math.max(0.45, (nd[idx + 2] / 255 - 0.5) * 2.0);
           const inv = 1 / Math.hypot(bx, by, bz);
           nd[idx]     = Math.max(0, Math.min(255, Math.round((bx * inv * 0.5 + 0.5) * 255)));
@@ -728,13 +750,13 @@ async function upgradeGuestHdTextures(id, tpl) {
       const skIdx = o.geometry.attributes.skinIndex;
       const skWt  = o.geometry.attributes.skinWeight;
 
-      // 1) Tailored 1940s Parisian coat waist suppression (gently pulls torso inward around waist y ~ 1.07 while keeping arms untouched!)
+      // 1) Distinct front-visible tailored 1940s Parisian suit jacket waist suppression (nipped waist at y ~ 1.06, crisp shoulders!)
       for (let vi = 0; vi < pos.count; vi++) {
         const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
-        if (vy > 0.92 && vy < 1.24 && Math.abs(vx) < 0.21) {
-          const wBell = Math.exp(-Math.pow((vy - 1.075) / 0.072, 2));
-          pos.setX(vi, vx * (1.0 - 0.095 * wBell));
-          pos.setZ(vi, vz * (1.0 - 0.065 * wBell));
+        if (vy > 0.90 && vy < 1.28 && Math.abs(vx) < 0.215) {
+          const wBell = Math.exp(-Math.pow((vy - 1.065) / 0.078, 2));
+          pos.setX(vi, vx * (1.0 - 0.145 * wBell));
+          pos.setZ(vi, vz * (1.0 - 0.085 * wBell));
         }
       }
 
@@ -756,32 +778,36 @@ async function upgradeGuestHdTextures(id, tpl) {
           bSet.add(lo); bSet.add(hi);
         }
       }
-      // Collect coat-hem boundary vertices cleanly (outer jacket rim only: rad >= 0.115 so inner trouser vertices are untouched!)
+      // Level outer coat hem cleanly & add gentle uniform skirt clearance (+1.8 cm radial) so swinging thighs NEVER poke through!
       const hemVerts = [];
       for (const vi of bSet) {
         const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
         const rad = Math.hypot(vx, vz);
-        if (vy >= 0.68 && vy <= 0.96 && rad >= 0.115 && rad <= 0.28) hemVerts.push(vi);
+        if (vy >= 0.64 && vy <= 0.98 && rad >= 0.095 && rad <= 0.30) hemVerts.push(vi);
       }
       if (hemVerts.length >= 6) {
         const ys = hemVerts.map((vi) => pos.getY(vi)).sort((a, b) => a - b);
-        const yMed = ys[Math.floor(ys.length * 0.58)];
+        const yMed = ys[Math.floor(ys.length * 0.62)];
         const deltas = new Map();
         for (const vi of hemVerts) {
           const curY = pos.getY(vi);
-          const targetY = yMed + (curY - yMed) * 0.06;
+          const targetY = yMed;
           pos.setY(vi, targetY);
           const vx = pos.getX(vi), vz = pos.getZ(vi), r = Math.hypot(vx, vz);
-          if (r > 0.05) { pos.setX(vi, vx * (1 + 0.008 / r)); pos.setZ(vi, vz * (1 + 0.008 / r)); }
+          if (r > 0.06) { pos.setX(vi, vx * (1 + 0.018 / r)); pos.setZ(vi, vz * (1 + 0.018 / r)); }
           deltas.set(vi, targetY - curY);
         }
         const nSeen = new Set(hemVerts);
         for (const vi of hemVerts) {
-          const dy = deltas.get(vi) * 0.50;
+          const dy = deltas.get(vi) * 0.55;
           for (const nb of adj[vi]) {
             if (nSeen.has(nb)) continue;
             nSeen.add(nb);
-            if (pos.getY(nb) > yMed - 0.03 && pos.getY(nb) < yMed + 0.14) pos.setY(nb, pos.getY(nb) + dy);
+            if (pos.getY(nb) > yMed - 0.06 && pos.getY(nb) < yMed + 0.16) {
+              pos.setY(nb, pos.getY(nb) + dy);
+              const nx = pos.getX(nb), nz = pos.getZ(nb), nr = Math.hypot(nx, nz);
+              if (nr > 0.08) { pos.setX(nb, nx * (1 + 0.010 / nr)); pos.setZ(nb, nz * (1 + 0.010 / nr)); }
+            }
           }
         }
       }
@@ -877,7 +903,7 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
           float skinTone = 0.980 + poreDip * 0.032 + (pMed - 0.5) * 0.028;
           diffuseColor.rgb *= mix(1.0, skinTone, vS6Mask.x * 0.85);
         }
-        if (vS6Mask.y > 0.05) {
+        if (vS6Mask.y > 0.05 && !(vParisUv.x < 0.36 && vParisUv.y > 0.44)) {
           if (s6ClothMix > 0.001) {
             float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
             vec3 dyed = s6ClothTint * (0.30 + lum * 1.52);
@@ -885,7 +911,7 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
             float ml = dot(mixed, vec3(0.299, 0.587, 0.114));
             diffuseColor.rgb = mix(vec3(ml), mixed, s6SatMul);
           }
-          // Subtle tailored French worsted wool grain (gentle suiting scale, never carpet!)
+          // Subtle tailored French worsted wool grain (gentle suiting scale, excluded from head/hair UV island!)
           float hBand = mod(floor(vParisUv.x * 165.0), 2.0) * 2.0 - 1.0;
           float twill = sin((vParisUv.x * hBand + vParisUv.y) * 720.0);
           float crossW = sin((vParisUv.x - vParisUv.y * hBand) * 610.0);
@@ -989,46 +1015,133 @@ export async function buildParisRealCivilians(
     t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
     return t;
   };
-  const shirtMat = new THREE.MeshStandardMaterial({ map: makeTailorCanvasTex('shirt'), roughness: 0.88, name: 'paris:civ_shirt' });
-  const tieMat   = new THREE.MeshStandardMaterial({ map: makeTailorCanvasTex('tie'), roughness: 0.62, metalness: 0.04, name: 'paris:civ_tie' });
-  const btnMat   = new THREE.MeshStandardMaterial({ color: 0x221d18, roughness: 0.36, metalness: 0.12, name: 'paris:civ_button' });
+  const shirtMat = new THREE.MeshStandardMaterial({ map: makeTailorCanvasTex('shirt'), roughness: 0.88, side: THREE.DoubleSide, name: 'paris:civ_shirt' });
+  const tieMat   = new THREE.MeshStandardMaterial({ map: makeTailorCanvasTex('tie'), roughness: 0.56, metalness: 0.05, name: 'paris:civ_tie' });
+  const btnMat   = new THREE.MeshStandardMaterial({ color: 0x3b2d22, roughness: 0.34, metalness: 0.16, name: 'paris:civ_button' });
+  const seamMat  = new THREE.MeshStandardMaterial({ color: 0x12161e, roughness: 0.94, side: THREE.DoubleSide, name: 'paris:civ_seam' });
   const lapelMatCache = new Map();
   const getLapelMat = (hex) => {
-    // Closely match the dark navy-charcoal tailored worsted jacket tone (eliminates pale grey cardboard flaps!)
-    const base = new THREE.Color(hex ?? 0x2b3648).multiplyScalar(0.30);
+    const base = new THREE.Color(hex ?? 0x2b3648).multiplyScalar(0.32);
     const key = base.getHex();
     if (lapelMatCache.has(key)) return lapelMatCache.get(key);
     const t = makeTailorCanvasTex('wool', key);
-    const m = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.005, roughness: 0.90, name: `paris:civ_lapel_${key}` });
+    const m = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.005, roughness: 0.90, side: THREE.DoubleSide, name: `paris:civ_lapel_${key}` });
     lapelMatCache.set(key, m);
     return m;
   };
-  const lapelCreaseMat = new THREE.MeshStandardMaterial({ color: 0x10141a, roughness: 0.96, name: 'paris:civ_lapel_crease' });
-  const collarRingGeo = new THREE.CylinderGeometry(0.070, 0.084, 0.048, 16, 1, true);
-  // Sculpted beveled 3D notched coat lapel (real folded wool thickness + authentic notch step, ZERO flat cardboard boxes!)
-  const makeNotchedLapelGeo = (sgn) => {
-    const sh = new THREE.Shape();
-    sh.moveTo(0, 0.115);                    // upper collar gorge inside
-    sh.lineTo(sgn * 0.036, 0.126);          // collar outer corner
-    sh.lineTo(sgn * 0.044, 0.072);          // upper notch outer edge
-    sh.lineTo(sgn * 0.025, 0.056);          // classic notched lapel indentation
-    sh.lineTo(sgn * 0.052, 0.032);          // lapel peak point
-    sh.lineTo(sgn * 0.042, -0.048);         // sweeping outer lapel belly
-    sh.lineTo(sgn * 0.012, -0.118);         // buttoning gorge point
-    sh.lineTo(-sgn * 0.004, -0.112);        // inner folded roll edge
-    sh.lineTo(-sgn * 0.004, 0.115);
-    const geo = new THREE.ExtrudeGeometry(sh, {
-      depth: 0.012, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 3, curveSegments: 6,
-    });
-    geo.center();
+  // Measure EXACT front torso surface zSurf(x, y) in spine_03 bind-local space from civ_tram_driver so tailored lapels,
+  // crisp shirt collar, buttoned front placket, buttons & pocket flaps hug the coat surface millimeter-accurately (ZERO burial or floating!)
+  const chestPts = [];
+  if (tpls.civ_tram_driver?.scene) {
+    const sc = tpls.civ_tram_driver.scene;
+    sc.updateMatrixWorld(true);
+    let spineBone = null;
+    sc.traverse((o) => { if (o.isBone && o.name === 'spine_03') spineBone = o; });
+    if (spineBone) {
+      const invSpine = new THREE.Matrix4().copy(spineBone.matrixWorld).invert();
+      const vTmp = new THREE.Vector3();
+      sc.traverse((o) => {
+        if (!o.isMesh || !o.geometry?.attributes?.position) return;
+        const p = o.geometry.attributes.position;
+        const mToSpine = new THREE.Matrix4().multiplyMatrices(invSpine, o.matrixWorld);
+        for (let i = 0; i < p.count; i++) {
+          vTmp.fromBufferAttribute(p, i).applyMatrix4(mToSpine);
+          if (Math.abs(vTmp.x) < 0.24 && vTmp.y > -0.28 && vTmp.y < 0.34 && vTmp.z > 0.03) {
+            chestPts.push(vTmp.x, vTmp.y, vTmp.z);
+          }
+        }
+      });
+    }
+  }
+  const chestZ = (x, y, fallback = 0.185) => {
+    let best = -1e9, nearZ = fallback, bestD2 = 1e9;
+    for (let i = 0; i < chestPts.length; i += 3) {
+      const dx = chestPts[i] - x, dy = chestPts[i + 1] - y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < 0.042 * 0.042 && chestPts[i + 2] > best) best = chestPts[i + 2];
+      if (d2 < bestD2) { bestD2 = d2; nearZ = chestPts[i + 2]; }
+    }
+    return best > -1e8 ? best : nearZ;
+  };
+  const collarRingGeo = new THREE.CylinderGeometry(0.072, 0.086, 0.054, 16, 1, true);
+  // Build a surface-conformed thick 3D folded wool lapel & jacket collar wrapping cleanly up around the neck (covers jagged sawtooth shirt edge!)
+  const makeConformedLapelGeo = (sgn, zPad = 0.013, rad = 0.017) => {
+    const pts = [
+      [sgn * 0.068, 0.318],
+      [sgn * 0.078, 0.282],
+      [sgn * 0.074, 0.236],
+      [sgn * 0.058, 0.184],
+      [sgn * 0.034, 0.130],
+      [sgn * 0.012, 0.082],
+    ].map(([x, y]) => new THREE.Vector3(x, y, chestZ(x, y, 0.185) + zPad));
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, rad, 8, false);
+  };
+  // Surface-conformed notched outer lapel wing extending up into the collar stand (hides ALL jagged V-edge triangles cleanly!)
+  const makeNotchWingGeo = (sgn) => {
+    const rows = [
+      [0.316, 0.062, 0.106],
+      [0.280, 0.068, 0.114],
+      [0.236, 0.064, 0.118],
+      [0.190, 0.052, 0.104],
+      [0.142, 0.032, 0.078],
+      [0.100, 0.012, 0.042],
+      [0.074, 0.004, 0.018],
+    ];
+    const positions = [], uvs = [], indices = [];
+    for (let i = 0; i < rows.length; i++) {
+      const [y, xIn, xOut] = rows[i];
+      const xi = sgn * xIn, xo = sgn * xOut;
+      const zi = chestZ(xi, y, 0.185) + 0.014;
+      const zo = chestZ(xo, y, 0.182) + 0.011;
+      positions.push(xi, y, zi, xo, y, zo);
+      uvs.push(0, i / (rows.length - 1), 1, i / (rows.length - 1));
+    }
+    for (let i = 0; i < rows.length - 1; i++) {
+      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+      if (sgn > 0) indices.push(a, c, b, b, c, d);
+      else indices.push(a, b, c, b, d, c);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
     return geo;
   };
-  const lapelGeoL = makeNotchedLapelGeo(1);
-  const lapelGeoR = makeNotchedLapelGeo(-1);
-  const backCollarGeo = new THREE.CylinderGeometry(0.084, 0.094, 0.044, 16, 1, true, Math.PI * 0.18, Math.PI * 1.64);
-  const tieKnotGeo    = new THREE.BoxGeometry(0.024, 0.024, 0.014);
-  const tieBladeGeo   = new THREE.CylinderGeometry(0.010, 0.022, 0.172, 6);
-  const buttonGeo     = new THREE.CylinderGeometry(0.010, 0.010, 0.008, 8);
+  // Surface-conformed single-breasted buttoned front placket + closure overlap shadow seam!
+  const makePlacketStripGeo = (x0, x1, zPad) => {
+    const ys = [0.092, 0.040, -0.012, -0.064, -0.118, -0.172];
+    const positions = [], uvs = [], indices = [];
+    for (let i = 0; i < ys.length; i++) {
+      const y = ys[i];
+      const z0 = chestZ(x0, y, 0.185) + zPad;
+      const z1 = chestZ(x1, y, 0.185) + zPad;
+      positions.push(x0, y, z0, x1, y, z1);
+      uvs.push(0, i / (ys.length - 1), 1, i / (ys.length - 1));
+    }
+    for (let i = 0; i < ys.length - 1; i++) {
+      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+      indices.push(a, c, b, b, c, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const lapelRollL  = makeConformedLapelGeo(1, 0.014, 0.017);
+  const lapelRollR  = makeConformedLapelGeo(-1, 0.014, 0.017);
+  const lapelWingL  = makeNotchWingGeo(1);
+  const lapelWingR  = makeNotchWingGeo(-1);
+  const placketGeo  = makePlacketStripGeo(-0.008, 0.026, 0.013);
+  const plkEdgeGeo  = makePlacketStripGeo(-0.014, -0.007, 0.014);
+  const tieKnotGeo  = new THREE.BoxGeometry(0.032, 0.028, 0.016);
+  const tieBladeGeo = new THREE.CylinderGeometry(0.016, 0.034, 0.195, 6);
+  const buttonGeo   = new THREE.CylinderGeometry(0.013, 0.013, 0.011, 10);
+  const pocketFlapGeo = new THREE.BoxGeometry(0.094, 0.028, 0.014);
+  const breastPktGeo  = new THREE.BoxGeometry(0.066, 0.014, 0.012);
+  const collarTipGeo  = new THREE.BoxGeometry(0.044, 0.036, 0.008);
 
   const attachParisTailoring = (h, preset) => {
     if (preset.id !== 'civ_tram_driver' || !h.bones?.spine_03) return;
@@ -1037,43 +1150,63 @@ export async function buildParisRealCivilians(
     const woolHex = preset.tint != null ? preset.tint : 0x2b3648;
     const lapelMat = getLapelMat(woolHex);
 
-    // Crisp striped off-white cotton shirt collar wrapping snugly around neck
+    // Crisp striped off-white cotton shirt collar & pressed collar points flanking the tie knot (ZERO protruding apron bib!)
     const cRing = new THREE.Mesh(collarRingGeo, shirtMat);
-    cRing.position.set(0, 0.296, 0.068); cRing.rotation.x = 0.14; tg.add(cRing);
+    cRing.position.set(0, 0.300, 0.066); cRing.rotation.x = 0.14; tg.add(cRing);
+    for (const sgn of [-1, 1]) {
+      const tip = new THREE.Mesh(collarTipGeo, shirtMat);
+      tip.position.set(sgn * 0.036, 0.284, chestZ(sgn * 0.036, 0.284, 0.155) + 0.010);
+      tip.rotation.set(-0.14, sgn * 0.24, -sgn * 0.38);
+      tg.add(tip);
+    }
 
-    // Snug color-matched dark worsted wool back coat collar hugging neck (no torus nubs poking through shoulders!)
-    const bCol = new THREE.Mesh(backCollarGeo, lapelMat);
-    bCol.position.set(0, 0.294, 0.066); bCol.rotation.set(0.16, Math.PI, 0);
-    tg.add(bCol);
-
-    // Knotted 1944 patterned burgundy-silk necktie tucked cleanly inside the folded V-lapels
+    // Proper full-width 1944 patterned silk necktie proudly visible from knot all the way down to lapel meet-point!
     const knot = new THREE.Mesh(tieKnotGeo, tieMat);
-    knot.position.set(0, 0.278, 0.145); knot.rotation.z = Math.PI * 0.25; tg.add(knot);
+    knot.position.set(0, 0.280, chestZ(0, 0.280, 0.158) + 0.018); knot.rotation.z = Math.PI * 0.25; tg.add(knot);
     const blade = new THREE.Mesh(tieBladeGeo, tieMat);
     blade.scale.set(1.0, 1.0, 0.28);
-    blade.position.set(0, 0.186, 0.160); blade.rotation.x = -0.15; tg.add(blade);
+    blade.position.set(0, 0.184, chestZ(0, 0.184, 0.175) + 0.016); blade.rotation.x = -0.08; tg.add(blade);
 
-    // Sculpted beveled 3D folded coat lapels with recessed dark under-fold shadow crease (real cloth thickness & fold!)
+    // Sculpted surface-conformed 3D rolled wool lapels + notched wing wrapping cleanly up around the collar!
     for (const sgn of [-1, 1]) {
-      const geo = sgn > 0 ? lapelGeoL : lapelGeoR;
-      const crease = new THREE.Mesh(geo, lapelCreaseMat);
-      crease.scale.set(1.04, 1.01, 0.72);
-      crease.position.set(sgn * 0.056, 0.194, 0.146);
-      crease.rotation.set(-0.18, sgn * 0.24, sgn * 0.16);
-      tg.add(crease);
-
-      const lp = new THREE.Mesh(geo, lapelMat);
-      lp.position.set(sgn * 0.058, 0.196, 0.155);
-      lp.rotation.set(-0.18, sgn * 0.26, sgn * 0.16);
-      lp.castShadow = true; lp.receiveShadow = true;
-      tg.add(lp);
+      const roll = new THREE.Mesh(sgn > 0 ? lapelRollL : lapelRollR, lapelMat);
+      roll.castShadow = true; roll.receiveShadow = true;
+      tg.add(roll);
+      const wing = new THREE.Mesh(sgn > 0 ? lapelWingL : lapelWingR, lapelMat);
+      wing.castShadow = true; wing.receiveShadow = true;
+      tg.add(wing);
     }
-    // 3 dark horn jacket buttons along lower front closure
+
+    // Crisp visible single-breasted front button placket + dark closure shadow seam + 3 tortoiseshell horn buttons hugging exact belly curve!
+    const plk = new THREE.Mesh(placketGeo, lapelMat);
+    tg.add(plk);
+    const pEdge = new THREE.Mesh(plkEdgeGeo, seamMat);
+    tg.add(pEdge);
     for (let bi = 0; bi < 3; bi++) {
+      const by = 0.068 - bi * 0.072;
       const btn = new THREE.Mesh(buttonGeo, btnMat);
       btn.rotation.x = Math.PI * 0.5;
-      btn.position.set(0.008, 0.066 - bi * 0.058, 0.172 - bi * 0.004);
+      btn.position.set(0.008, by, chestZ(0.008, by, 0.190) + 0.020);
       tg.add(btn);
+    }
+
+    // Breast welt pocket (left chest) + twin tailored hip pocket flaps hugging exact chestZ!
+    const bPkt = new THREE.Mesh(breastPktGeo, lapelMat);
+    bPkt.position.set(0.088, 0.162, chestZ(0.088, 0.162, 0.175) + 0.014);
+    bPkt.rotation.set(-0.10, 0.36, 0.05);
+    tg.add(bPkt);
+    for (const sgn of [-1, 1]) {
+      const fx = sgn * 0.106, fy = -0.102;
+      const fz = chestZ(fx, fy, 0.168) + 0.014;
+      const flap = new THREE.Mesh(pocketFlapGeo, lapelMat);
+      flap.position.set(fx, fy, fz);
+      flap.rotation.set(0.04, sgn * 0.44, 0);
+      tg.add(flap);
+      const flapShadow = new THREE.Mesh(pocketFlapGeo, seamMat);
+      flapShadow.scale.set(1.02, 0.34, 0.9);
+      flapShadow.position.set(fx, fy - 0.016, fz - 0.002);
+      flapShadow.rotation.set(0.04, sgn * 0.44, 0);
+      tg.add(flapShadow);
     }
     h.bones.spine_03.add(tg);
   };
@@ -1125,7 +1258,7 @@ export async function buildParisRealCivilians(
     return m;
   };
 
-  // Authentic felted dark-navy Basque wool beret PBR (mottled fuzzy felt fibers + soft normal grain — ZERO flat dark disc!)
+  // Authentic felted dark-navy Basque wool beret PBR — high UV repeat (22×22) compensates for small atlas beret UV island so fuzzy felt grain reads crisply at proof distance!
   const makeBeretFeltMat = () => {
     if (typeof document === 'undefined') return beretBaked?.mat;
     const S = 256;
@@ -1134,25 +1267,25 @@ export async function buildParisRealCivilians(
     const gD = cD.getContext('2d'), gN = cN.getContext('2d');
     let bs = 194409;
     const rnd = () => { bs = (bs * 16807) % 2147483647; return (bs & 0xffff) / 65536; };
-    gD.fillStyle = '#242c38'; gD.fillRect(0, 0, S, S);
+    gD.fillStyle = '#252e3a'; gD.fillRect(0, 0, S, S);
     gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-    // Soft mottled felted wool tufts & short matte fibers
-    for (let i = 0; i < 3200; i++) {
-      const x = rnd() * S, y = rnd() * S, ang = rnd() * Math.PI * 2, len = 2.5 + rnd() * 5.5;
-      const hi = rnd() > 0.48;
-      gD.strokeStyle = hi ? `rgba(88,100,118,${(0.14 + rnd() * 0.16).toFixed(2)})` : `rgba(14,18,24,${(0.16 + rnd() * 0.16).toFixed(2)})`;
-      gD.lineWidth = 0.8 + rnd() * 0.9;
+    // Dense tactile mottled Basque wool felt naps & short interwoven matte fibers (clearly visible at Shot 05 distance!)
+    for (let i = 0; i < 4200; i++) {
+      const x = rnd() * S, y = rnd() * S, ang = rnd() * Math.PI * 2, len = 4.0 + rnd() * 9.0;
+      const hi = rnd() > 0.46;
+      gD.strokeStyle = hi ? `rgba(116,132,154,${(0.24 + rnd() * 0.26).toFixed(2)})` : `rgba(10,14,20,${(0.26 + rnd() * 0.26).toFixed(2)})`;
+      gD.lineWidth = 1.2 + rnd() * 1.4;
       gD.beginPath(); gD.moveTo(x, y); gD.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); gD.stroke();
-      const nx = Math.round(128 + Math.cos(ang) * 42), ny = Math.round(128 + Math.sin(ang) * 42);
-      gN.strokeStyle = `rgb(${nx},${ny},235)`; gN.lineWidth = 1.2;
+      const nx = Math.round(128 + Math.cos(ang) * 76), ny = Math.round(128 + Math.sin(ang) * 76);
+      gN.strokeStyle = `rgb(${nx},${ny},220)`; gN.lineWidth = 1.6;
       gN.beginPath(); gN.moveTo(x, y); gN.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); gN.stroke();
     }
     const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
     const normalMap = new THREE.CanvasTexture(cN);
-    for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3.5, 3.5); t.anisotropy = 4; }
+    for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(22, 22); t.anisotropy = 8; }
     return new THREE.MeshStandardMaterial({
-      color: 0xffffff, map, normalMap, normalScale: new THREE.Vector2(1.4, 1.4),
-      roughness: 0.95, metalness: 0.0, emissive: 0x0e1218, emissiveIntensity: 0.22, name: 'paris:beret_felt',
+      color: 0xffffff, map, normalMap, normalScale: new THREE.Vector2(2.4, 2.4),
+      roughness: 0.96, metalness: 0.0, emissive: 0x0e1218, emissiveIntensity: 0.22, name: 'paris:beret_felt',
     });
   };
   const beretFeltMat = makeBeretFeltMat();

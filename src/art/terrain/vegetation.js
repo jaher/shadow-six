@@ -425,11 +425,10 @@ function makeMaterials(tex, U, kind, lod = null) {
           #else
           vec3 sunL = vec3(uSunI);
           #endif
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.80, 1.04, 0.70), 0.36);
-          float shadeLift = 0.03 + 0.08 * smoothstep(0.25, -0.45, nl);
-          vec3 trans = diffuseColor.rgb * vec3(0.86, 1.04, 0.52) * (shadeLift * uSunI + sunL * (0.16 * back + 0.14 * trl)) * thin * (1.0 - scCov);
+          float shadeLift = 0.02 + 0.06 * smoothstep(0.25, -0.45, nl);
+          vec3 trans = diffuseColor.rgb * vec3(0.82, 1.02, 0.48) * (shadeLift * uSunI + sunL * (0.14 * back + 0.10 * trl)) * thin * (1.0 - scCov);
           reflectedLight.directDiffuse += trans * mix(0.76, 1.0, vExt.x);
-          reflectedLight.indirectDiffuse *= 1.12 * mix(0.76, 1.0, vExt.x);`);
+          reflectedLight.indirectDiffuse *= 0.96 * mix(0.76, 1.0, vExt.x);`);
     } else {
       f = f.replace('#include <normal_fragment_maps>', `
         vec3 mapN = texture(tArrN, vVUv).xyz * 2.0 - 1.0;
@@ -442,6 +441,7 @@ function makeMaterials(tex, U, kind, lod = null) {
     }
     // bark: thin limbs and twigs (flex) hold little snow — snow-capped twigs drew a white skeleton through pine crowns
     f = f.replace('#include <color_fragment>', `#include <color_fragment>
+      ${leaf ? 'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.60, 0.92, 0.50), 0.58);' : ''}
       float scCov = snowCoverage(normalize(vScWN), vScWP, uSnowAmt ${leaf ? '* 1.15' : ''})${leaf ? '' : ' * (1.0 - 0.8 * smoothstep(0.25, 0.6, vFlex))'};${leaf ? `
       // art review: snow lies in clumps on the needle sprays — broken by gaps where the dark green shows
       // (a fully white-frosted crown read as cotton wool at close zoom)
