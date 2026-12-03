@@ -1965,7 +1965,7 @@ def build_paris_bridge(span_z, width_x, arches, name):
         is_side_arch = (arches >= 3 and y_arch_top < 2.5)
         zc = 0.5 * (z_lo + z_hi)
         half_span = 0.5 * (z_hi - z_lo)
-        # Keep y_spring=0.15 flush with pier haunch (ZERO sky gap beside pier!), while applying full proud ribs, shadow collars & dense coursing!
+        # Keep y_spring=0.15 flush with pier haunch (ZERO sky gap beside pier!) and copy near arch's exact pale limestone barrel-vault treatment onto side arches!
         y_spring = 0.15
         rise = max(0.95, y_arch_top - y_spring)
         seg = 16
@@ -1983,14 +1983,15 @@ def build_paris_bridge(span_z, width_x, arches, name):
             s0_v, s1_v = s_vault, s_vault + ds_v
             s_vault = s1_v
             xa_s, xb_s = -hw + 0.10, hw - 0.10
+            # BOTH near & far arches use the EXACT same pale river-lit Lutetian limestone barrel-vault material (`bridge_soffit`)!
             vs_s = [bm_sof.verts.new(B.p(*pt)) for pt in ((xa_s, y0, z0), (xa_s, y1, z1), (xb_s, y1, z1), (xb_s, y0, z0))]
             try:
                 f_s = bm_sof.faces.new(vs_s)
                 f_s.normal_update()
                 if f_s.normal.z > 0.0:
                     f_s.normal_flip()
-                u_div = 1.25 if is_side_arch else 2.2
-                v_div = 0.95 if is_side_arch else 2.2
+                u_div = 2.2
+                v_div = 1.45 if is_side_arch else 2.2
                 u0_s, u1_s = (xa_s + hw) / u_div, (xb_s + hw) / u_div
                 v0_s, v1_s = s0_v / v_div, s1_v / v_div
                 for lp, uv_pt in zip(f_s.loops, ((u0_s, v0_s), (u0_s, v1_s), (u1_s, v1_s), (u1_s, v0_s))):
@@ -1998,21 +1999,18 @@ def build_paris_bridge(span_z, width_x, arches, name):
                 B.explicit_uv_faces.add(("bridge_soffit", f_s))
             except ValueError:
                 pass
-            # Main arch untouched; outer side arches get 4 bold proud limestone vault ribs with deep recessed dark shadow grooves + full-width stepped transverse ashlar coursing!
+            # Main arch untouched; outer side arches copy the near arch's exact 3 pale limestone ribs (`bridge_soffit_rib`) + subtle pale transverse limestone coursing steps!
             if is_side_arch:
                 for rx_rib, rw_rib, rh_rib in (
-                    (-hw * 0.76, 0.18, 0.092),
-                    (-hw * 0.28, 0.22, 0.098),
-                    ( hw * 0.20, 0.22, 0.098),
-                    ( hw * 0.68, 0.18, 0.092),
+                    (-hw * 0.72, 0.14, 0.026),
+                    (-hw * 0.14, 0.20, 0.032),
+                    ( hw * 0.48, 0.14, 0.026),
                 ):
-                    # Deep recessed dark shadow reveal collar cleanly below soffit + proud pale limestone vault rib matching left-arch relief!
-                    B.strut("stone_dark",        (rx_rib, y0 - 0.036, z0), (rx_rib, y1 - 0.036, z1), rw_rib + 0.18, 0.056)
-                    B.strut("bridge_soffit_rib", (rx_rib, y0 - 0.088, z0), (rx_rib, y1 - 0.088, z1), rw_rib, rh_rib)
-                # Full-width stepped transverse stone ashlar coursing & dark mortar reveal at EVERY vault segment (kills smooth pale diagonal plane!)
-                ym_c, zm_c = 0.5 * (y0 + y1), 0.5 * (z0 + z1)
-                B.strut("stone_dark",  (xa_s + 0.08, y0 - 0.024, z0), (xb_s - 0.08, y0 - 0.024, z0), 0.09, 0.034)
-                B.strut("bridge_pier", (xa_s + 0.08, ym_c - 0.032, zm_c), (xb_s - 0.08, ym_c - 0.032, zm_c), 0.18, 0.044)
+                    B.strut("bridge_soffit_rib", (rx_rib, y0 - 0.012, z0), (rx_rib, y1 - 0.012, z1), rw_rib, rh_rib)
+                # Subtle pale limestone transverse ashlar coursing step every 2 vault segments (soft stone relief matching near arch, ZERO dark striping!)
+                if k % 2 == 1:
+                    ym_c, zm_c = 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+                    B.strut("bridge_soffit_rib", (xa_s + 0.10, ym_c - 0.005, zm_c), (xb_s - 0.10, ym_c - 0.005, zm_c), 0.06, 0.011)
             else:
                 for rx_rib, rw_rib, rh_rib in ((-hw * 0.72, 0.10, 0.015), (-hw * 0.14, 0.18, 0.018), (hw * 0.48, 0.12, 0.015)):
                     B.strut("bridge_soffit_rib", (rx_rib, y0 - 0.005, z0), (rx_rib, y1 - 0.005, z1), rw_rib, rh_rib)

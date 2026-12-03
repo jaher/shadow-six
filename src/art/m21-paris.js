@@ -7100,13 +7100,13 @@ async function buildParisLivingCity(world) {
     g.add(bg);
   });
 
-  // Place de la Concorde: ALL 8 Monumental Seated French-City Statues on the octagonal perimeter (proportioned cleanly so obelisk & fountains breathe!)
+  // Place de la Concorde: ALL 8 Monumental Seated French-City Statues on the octagonal perimeter (slimmed & pushed cleanly outward so obelisk & fountains breathe!)
   const statuePts = [];
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
-    const sx = 218.5 + Math.cos(a) * (concR + 0.85);
-    const sz = 70.5 + Math.sin(a) * (concR + 0.85);
-    placeClone(statueProto, sx, 0.04, sz, -a + Math.PI / 2, 0.54);
+    const sx = 218.5 + Math.cos(a) * (concR + 1.35);
+    const sz = 70.5 + Math.sin(a) * (concR + 1.35);
+    placeClone(statueProto, sx, 0.04, sz, -a + Math.PI / 2, 0.42);
     statuePts.push([sx, sz]);
   }
   // Charlemagne Monument on Parvis Notre-Dame SW terrace + Twin Esplanade des Invalides Entrance Plinths!

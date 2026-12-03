@@ -579,15 +579,40 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg, tplScene = null) {
       eyeTargets.length = 0;
       for (const c of eyeClusters) eyeTargets.push({ ex: c.x / c.n, ey: c.y / c.n, tx: [1, 0], ty: [0, -1] });
     }
+    // Build exact 2D UV clip path from LOD0 eyeball triangles so bright sclera paint NEVER bleeds across UV seams onto adjacent coat/hem islands!
+    let hasEyeClip = false;
+    actx.save();
+    if (tplScene) {
+      actx.beginPath();
+      tplScene.traverse((o) => {
+        if (!o.isMesh || o.name !== 'LOD0' || !o.geometry?.attributes?.position || !o.geometry?.attributes?.uv || !o.geometry?.index) return;
+        const pos = o.geometry.attributes.position, uv = o.geometry.attributes.uv, idx = o.geometry.index.array;
+        const isEyeV = (vi) => {
+          const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi), uy = uv.getY(vi);
+          return vy > 1.55 && vy < 1.67 && vz > 0.05 && uy < 0.44 && Math.abs(vx) > 0.008 && Math.abs(vx) < 0.065;
+        };
+        for (let ti = 0; ti < idx.length; ti += 3) {
+          const a = idx[ti], b = idx[ti + 1], c = idx[ti + 2];
+          if (isEyeV(a) && isEyeV(b) && isEyeV(c)) {
+            actx.moveTo(uv.getX(a) * W, uv.getY(a) * H);
+            actx.lineTo(uv.getX(b) * W, uv.getY(b) * H);
+            actx.lineTo(uv.getX(c) * W, uv.getY(c) * H);
+            actx.closePath();
+            hasEyeClip = true;
+          }
+        }
+      });
+      if (hasEyeClip) actx.clip();
+    }
     for (const t of eyeTargets) {
       const { ex, ey, tx, ty } = t;
-      // Clean bright warm-ivory sclera covering the entire eyeball UV disk so eyes look alive and clear!
-      const scGrd = actx.createRadialGradient(ex, ey, 2.5, ex, ey, 16.5);
+      // Clean bright warm-ivory sclera strictly clipped to eyeball UV triangles (ZERO bleed onto coat hem!)
+      const scGrd = actx.createRadialGradient(ex, ey, 2.0, ex, ey, 11.5);
       scGrd.addColorStop(0, '#fffdf9');
       scGrd.addColorStop(0.65, '#f5eee4');
       scGrd.addColorStop(1, '#d8c8ba');
       actx.fillStyle = scGrd;
-      actx.beginPath(); actx.arc(ex, ey, 16.5, 0, Math.PI * 2); actx.fill();
+      actx.beginPath(); actx.arc(ex, ey, 11.5, 0, Math.PI * 2); actx.fill();
       // Crisp, mipmap-proof luminous blue-hazel iris (stays clearly blue-hazel at BOTH 05 & 2x!)
       actx.fillStyle = '#3b6478';
       actx.beginPath(); actx.arc(ex, ey, 5.55, 0, Math.PI * 2); actx.fill();
@@ -609,6 +634,7 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg, tplScene = null) {
       actx.fillStyle = 'rgba(255,253,246,0.94)';
       actx.beginPath(); actx.arc(cx2, cy2, 0.95, 0, Math.PI * 2); actx.fill();
     }
+    actx.restore();
   }
   // 4) Clear ear helix rim highlight & dark concha recess
   for (const ey of [616, 852]) {
@@ -825,31 +851,34 @@ async function upgradeGuestHdTextures(id, tpl) {
       const skIdx = o.geometry.attributes.skinIndex;
       const skWt  = o.geometry.attributes.skinWeight;
 
-      // 1) Clean continuous straight-tailored 1940s men's suit silhouette on LOD0 jacket + fix stray arm/thigh skin weights tearing the right-hip hem!
+      // 1) Clean continuous straight-tailored 1940s men's suit silhouette on LOD0 jacket + retract hidden under-cloth body skin so it NEVER pokes through the hip hem!
       const uvAttr = o.geometry.attributes.uv;
+      const maskAttr = o.geometry.attributes._mask;
       const pelvisIdx = o.skeleton?.bones ? o.skeleton.bones.findIndex((b) => b.name === 'pelvis') : -1;
       const spine1Idx = o.skeleton?.bones ? o.skeleton.bones.findIndex((b) => b.name === 'spine_01') : -1;
       const hemBoneIdx = pelvisIdx >= 0 ? pelvisIdx : spine1Idx;
       for (let vi = 0; vi < pos.count; vi++) {
         const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
-        if (vy > 0.50 && vy < 1.30 && Math.abs(vx) < 0.255) {
+        if (vy > 0.50 && vy < 1.38 && Math.abs(vx) < 0.255) {
+          const ux = uvAttr ? uvAttr.getX(vi) : 0.5;
+          const uy = uvAttr ? uvAttr.getY(vi) : 0.5;
+          // In civ_tram_driver rest geometry, hands/forearms start strictly at |vx| >= 0.313 (never inside |vx| < 0.24!);
+          // previously `isHandUV = (ux < 0.42 && uy < 0.26)` falsely skipped 46 front coat-hem vertices (u~0.08..0.19, v~0.19..0.24),
+          // leaving them bound to thigh_r while neighbors snapped to pelvis and ripping a visible pinhole tear at the right-hip hem!
           const wWaist = Math.exp(-Math.pow((vy - 1.08) / 0.085, 2));
           const wHip   = Math.max(0, Math.min(1, (1.04 - vy) / 0.16)) * Math.max(0, Math.min(1, (vy - 0.72) / 0.12));
           let nx = vx * (1.0 - 0.08 * wWaist - 0.08 * wHip);
           let ny = vy;
           let nz = vz * (1.0 - 0.04 * wWaist - 0.06 * wHip);
-          // Identify strictly jacket/coat skirt vertices (excludes trouser UVs ux:0.25..0.70, uy>=0.46 and hand UVs ux<0.42, uy<0.25!)
-          const ux = uvAttr ? uvAttr.getX(vi) : 0.5;
-          const uy = uvAttr ? uvAttr.getY(vi) : 0.5;
+          // Identify strictly jacket/coat skirt vertices (excludes trouser UVs ux:0.245..0.705, uy>=0.455; hands are already excluded by |vx| < 0.24!)
           const isTrouserUV = (ux >= 0.245 && ux <= 0.705 && uy >= 0.455);
-          const isHandUV    = (ux < 0.42 && uy < 0.26);
-          if (!isTrouserUV && !isHandUV && Math.abs(vx) < 0.24 && vy > 0.54 && vy < 0.93) {
+          if (!isTrouserUV && Math.abs(vx) < 0.24 && vy > 0.54 && vy < 0.93) {
             const wHem = Math.max(0, Math.min(1, (0.93 - vy) / 0.12));
             if (ny < 0.848) ny = 0.848 + (ny - 0.848) * 0.06;
             if (Math.abs(nx) > 0.162) nx = Math.sign(nx) * (0.162 + (Math.abs(nx) - 0.162) * 0.16);
             nx *= (1.0 - 0.060 * wHem);
             nz *= (1.0 - 0.055 * wHem);
-            // Bind lower coat hem uniformly to pelvis so stride never tears a corner pinhole or jagged notch!
+            // Bind ALL lower coat hem vertices (including the 46 front-right u~0.08..0.19 vertices!) uniformly to pelvis so ZERO tear or pinhole opens during walk stride!
             if (hemBoneIdx >= 0 && skIdx && skWt && vy < 0.915) {
               skIdx.setXYZW(vi, hemBoneIdx, 0, 0, 0);
               skWt.setXYZW(vi, 1, 0, 0, 0);
@@ -952,7 +981,7 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
           float skinTone = 0.972 + poreDip * 0.038 + (pMed - 0.5) * 0.024;
           diffuseColor.rgb *= mix(1.0, skinTone, vS6Mask.x * 0.85);
         }
-        if (vS6Mask.y > 0.05 && !(vParisUv.x < 0.36 && vParisUv.y > 0.44)) {
+        if (vS6Mask.y > 0.05 && vBodyPos.y < 1.49 && !(vParisUv.x < 0.36 && vParisUv.y > 0.44)) {
           if (s6ClothMix > 0.001) {
             float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
             vec3 dyed = s6ClothTint * (0.30 + lum * 1.52);
@@ -981,14 +1010,6 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
           float armCrease = sin(vBodyPos.y * 62.0 + vBodyPos.z * 28.0) * inArm * 0.085;
           float foldShade = (btnPull + skirtDrape - waistBand - dartMask * 0.18) * inTorso + armCrease;
           diffuseColor.rgb *= (1.0 + (weave + foldShade) * vS6Mask.y);
-        }
-        // Eliminate stray pale white lining/shirt-tail triangle at the lower jacket right-hip hem (strictly waist/hip coat zone, excludes skin hands!)
-        if (vBodyPos.y > 0.76 && vBodyPos.y < 0.93 && abs(vBodyPos.x) < 0.20 && vBodyPos.z > -0.06 && vS6Mask.x < 0.50) {
-          float hemLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          if (hemLum > 0.34) {
-            vec3 suitMatch = s6ClothMix > 0.001 ? (s6ClothTint * 0.48) : vec3(0.14, 0.17, 0.22);
-            diffuseColor.rgb = mix(diffuseColor.rgb, suitMatch, smoothstep(0.34, 0.44, hemLum));
-          }
         }`,
       )
       .replace(
@@ -1681,15 +1702,7 @@ export async function buildParisRealCivilians(
     tg.add(new THREE.Mesh(pocketShadR, seamMat));
     h.bones.spine_03.add(tg);
 
-    // Slim matching dark-wool inner hip backing tucked strictly inside the coat hem (seals any 1-triangle cobblestone pinhole behind the right hip with ZERO flare!)
-    if (h.bones?.pelvis) {
-      const hipPlugGeo = new THREE.CylinderGeometry(0.120, 0.126, 0.18, 18);
-      const hipPlug = new THREE.Mesh(hipPlugGeo, lapelMat);
-      hipPlug.name = 'paris_hip_backing';
-      hipPlug.scale.set(1.12, 1.0, 0.78);
-      hipPlug.position.set(0.0, -0.055, 0.010);
-      h.bones.pelvis.add(hipPlug);
-    }
+    // (Hidden under-cloth hip skin is now retracted cleanly inside the coat & trousers on LOD0 — zero poke-through and zero protruding inner cylinder!)
 
     // Attach sculpted chestnut-brown 3D mustache AND real 3D living blue-hazel eyes with pure-white twin catchlights onto Head bone!
     if (h.bones?.Head) {
@@ -1698,43 +1711,54 @@ export async function buildParisRealCivilians(
     }
   };
 
-  // Relaxed natural walking-hand pose: soft loose finger curl (kills wide splayed claw pose & stiff thumb!)
+  // Relaxed natural walking-hand pose: deeper loose ergonomic finger curl with relaxed thumb resting near index knuckle (kills mannequin-stiff hands!)
   const FINGER_SPECS = [
-    ['thumb_01', 0.90, 0.28,  0.08],  ['thumb_02', 0.88, 0.24, 0.02],  ['thumb_03', 0.86, 0.18, 0.0],
-    ['index_01', 0.92, 0.36,  0.06],  ['index_02', 0.90, 0.44, 0.01],  ['index_03', 0.88, 0.32, 0.0],
-    ['middle_01',0.92, 0.42,  0.02],  ['middle_02',0.90, 0.50, 0.00],  ['middle_03',0.88, 0.36, 0.0],
-    ['ring_01',  0.92, 0.48, -0.02],  ['ring_02',  0.90, 0.56,-0.01],  ['ring_03',  0.88, 0.40, 0.0],
-    ['pinky_01', 0.92, 0.54, -0.06],  ['pinky_02', 0.90, 0.62,-0.02],  ['pinky_03', 0.88, 0.44, 0.0],
+    ['thumb_01', 0.92, 0.38,  0.04],  ['thumb_02', 0.90, 0.34, 0.01],  ['thumb_03', 0.88, 0.26, 0.0],
+    ['index_01', 0.94, 0.52,  0.03],  ['index_02', 0.92, 0.64, 0.01],  ['index_03', 0.90, 0.46, 0.0],
+    ['middle_01',0.94, 0.60,  0.01],  ['middle_02',0.92, 0.74, 0.00],  ['middle_03',0.90, 0.52, 0.0],
+    ['ring_01',  0.94, 0.68, -0.02],  ['ring_02',  0.92, 0.82,-0.01],  ['ring_03',  0.90, 0.56, 0.0],
+    ['pinky_01', 0.94, 0.74, -0.04],  ['pinky_02', 0.92, 0.88,-0.01],  ['pinky_03', 0.90, 0.60, 0.0],
   ];
   const _qTmp = new THREE.Quaternion();
   const _qPar = new THREE.Quaternion();
   const _qFlex = new THREE.Quaternion();
   const _qIn = new THREE.Quaternion();
+  const _qSwing = new THREE.Quaternion();
   const _vAxisX = new THREE.Vector3(1, 0, 0);
+  const _vAxisY = new THREE.Vector3(0, 1, 0);
   const _vAxisZ = new THREE.Vector3(0, 0, 1);
   const _eTmp = new THREE.Euler();
   const captureHandRest = (h) => {
     const rests = [];
     const elbows = [];
+    const uppers = [];
+    const hands = [];
     for (const side of ['_l', '_r']) {
       const sgn = side === '_l' ? 1 : -1;
-      // Slim hands cleanly (0.84x) and record lowerarm bones for exact character-space forward elbow bend (ZERO A-pose splay!)
+      // Slim hands cleanly (0.85x) and record upperarm, lowerarm, and hand bones for unmistakable natural walking-arm bend!
       const hb = h.bones?.['hand' + side];
-      if (hb) hb.scale.setScalar(0.84);
+      if (hb) {
+        hb.scale.setScalar(0.85);
+        hands.push({ bone: hb, sgn });
+      }
+      const ub = h.bones?.['upperarm' + side];
+      if (ub) uppers.push({ bone: ub, sgn });
       const eb = h.bones?.['lowerarm' + side];
       if (eb) elbows.push({ bone: eb, sgn });
       for (const [base, blend, curl, splay] of FINGER_SPECS) {
         const b = h.bones?.[base + side];
         if (!b) continue;
         const target = b.quaternion.clone();
-        _eTmp.set(curl, splay * sgn * 0.45, splay * sgn);
+        _eTmp.set(curl, splay * sgn * 0.35, splay * sgn);
         _qTmp.setFromEuler(_eTmp);
         target.multiply(_qTmp);
         rests.push({ bone: b, target, blend });
       }
     }
     h._handRest = rests;
+    h._upperArmBones = uppers;
     h._elbowBones = elbows;
+    h._handBones = hands;
   };
   const relaxHands = (h) => {
     const rests = h._handRest;
@@ -1743,21 +1767,56 @@ export async function buildParisRealCivilians(
       const r = rests[i];
       r.bone.quaternion.slerp(r.target, r.blend);
     }
-    // Exact bone-roll-invariant character-space elbow bend: swings both forearms ~24° FORWARD & slightly INWARD toward hips!
+    // Visible natural walking-arm silhouette (bone-roll invariant in character space!):
+    // - Subtle asymmetric upper-arm stride swing & slight outward elbow clearance so the bent elbow silhouette reads clearly from the front!
+    // - Clear ~42° (right) / ~34° (left) forward elbow flex + inward forearm angle toward hip/pocket!
+    // - Natural inward wrist pronation (palms facing thighs, thumbs forward — kills stiff front-facing mannequin hands!)
     const elbows = h._elbowBones;
     if (elbows && elbows.length && h.object) {
       h.object.updateMatrixWorld(true);
       const rootQ = h.object.quaternion;
       const worldX = _vAxisX.set(1, 0, 0).applyQuaternion(rootQ);
+      const worldY = _vAxisY.set(0, 1, 0).applyQuaternion(rootQ);
       const worldZ = _vAxisZ.set(0, 0, 1).applyQuaternion(rootQ);
+      const uppers = h._upperArmBones;
+      if (uppers) {
+        for (let i = 0; i < uppers.length; i++) {
+          const { bone, sgn } = uppers[i];
+          if (!bone.parent) continue;
+          bone.parent.getWorldQuaternion(_qPar);
+          // Slight natural shoulder counter-swing + outward elbow clearance so BOTH bent elbows read clearly from the front!
+          _qSwing.setFromAxisAngle(worldX, sgn > 0 ? 0.03 : -0.18);
+          _qIn.setFromAxisAngle(worldZ, sgn * (sgn > 0 ? 0.14 : 0.11));
+          _qTmp.copy(_qPar).invert().multiply(_qSwing).multiply(_qIn).multiply(_qPar);
+          bone.quaternion.premultiply(_qTmp);
+        }
+        h.object.updateMatrixWorld(true);
+      }
       for (let i = 0; i < elbows.length; i++) {
         const { bone, sgn } = elbows[i];
         if (!bone.parent) continue;
         bone.parent.getWorldQuaternion(_qPar);
-        _qFlex.setFromAxisAngle(worldX, -0.42);
-        _qIn.setFromAxisAngle(worldZ, -sgn * 0.12);
+        // Matching clearly visible walking elbow bends on BOTH arms (~44° viewer-left, ~48° viewer-right) + inward forearm angle toward hips!
+        const bendAng = sgn < 0 ? -0.76 : -0.84;
+        const inAng   = -sgn * (sgn < 0 ? 0.28 : 0.36);
+        _qFlex.setFromAxisAngle(worldX, bendAng);
+        _qIn.setFromAxisAngle(worldZ, inAng);
         _qTmp.copy(_qPar).invert().multiply(_qFlex).multiply(_qIn).multiply(_qPar);
         bone.quaternion.premultiply(_qTmp);
+      }
+      const hands = h._handBones;
+      if (hands) {
+        h.object.updateMatrixWorld(true);
+        for (let i = 0; i < hands.length; i++) {
+          const { bone, sgn } = hands[i];
+          if (!bone.parent) continue;
+          bone.parent.getWorldQuaternion(_qPar);
+          // Natural pronation: rotate palms inward toward thighs + gentle relaxed wrist angle
+          _qFlex.setFromAxisAngle(worldY, sgn * 0.42);
+          _qIn.setFromAxisAngle(worldZ, -sgn * 0.10);
+          _qTmp.copy(_qPar).invert().multiply(_qFlex).multiply(_qIn).multiply(_qPar);
+          bone.quaternion.premultiply(_qTmp);
+        }
       }
     }
   };
