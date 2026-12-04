@@ -1,5 +1,6 @@
 import { test, assert } from './lib.mjs';
 import { NavGrid, B, T, LINK } from '../../src/world/grid.js';
+import { costUnits } from './cpu-speed.mjs';
 import { findPath, pathLength, warmAreas, rewarmAreas, REWARM_AFTER, AREAS_AT, searchStats } from '../../src/world/pathfinding.js';
 
 /** Every consecutive segment must be walkable. */
@@ -103,14 +104,26 @@ test('start inside a blocked cell escapes to nearest walkable', () => {
 });
 
 test('large map search is fast', () => {
-  const g = new NavGrid(120, 120);
-  for (let k = 0; k < 10; k++) g.fillRect(10 + k * 10, k % 2 ? 0 : 10, 1, 110, 'block', B.HIGH);
+  const serpentine = () => {
+    const g = new NavGrid(120, 120);
+    for (let k = 0; k < 10; k++) g.fillRect(10 + k * 10, k % 2 ? 0 : 10, 1, 110, 'block', B.HIGH);
+    return g;
+  };
+  const g = serpentine();
   const t0 = performance.now();
   const p = findPath(g, 2, 2, 118, 118, { maxNodes: g.size });
-  const ms = performance.now() - t0;
+  const cold = performance.now() - t0;
   assert.ok(p, 'serpentine path found');
   assertWalkable(g, p);
-  assert.ok(ms < 250, `took ${ms.toFixed(1)} ms`);
+  // bounded in reference workloads (cpu-speed.mjs), never in ms: the old '< 250 ms' held the first search in the process,
+  // JIT included, and read 654 ms on a loaded public CI runner (2026-10-22) for a search that takes ~110 ms cold here.
+  // Each run searches a fresh grid (a grid keeps what it learnt); warm, one search costs ~1.5-3 reference loops today,
+  // the limit 15 is a search several times more expensive.
+  const grids = Array.from({ length: 16 }, serpentine);
+  findPath(grids.pop(), 2, 2, 118, 118, { maxNodes: g.size }); // warm
+  const c = costUnits(() => { const h = grids.pop() ?? serpentine(); findPath(h, 2, 2, 118, 118, { maxNodes: h.size }); }, { limit: 15 });
+  console.log(`       serpentine search: ${cold.toFixed(1)} ms cold, ${c.ms.toFixed(1)} ms warm = ${c.units.toFixed(2)} reference loops of ${c.refMs.toFixed(1)} ms`);
+  assert.ok(c.units <= 15, `a serpentine search costs ${c.units.toFixed(2)} reference loops (${c.ms.toFixed(1)} ms; a loop ${c.refMs.toFixed(1)} ms; best of ${c.rounds} rounds), limit 15`);
 });
 
 test('a ladder foot a clearance mask shuts is the way up, never a way past', () => {

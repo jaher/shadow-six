@@ -56,6 +56,32 @@ for (const f of files) {
   for (let k = before; k < cases.length; k++) cases[k].file = f;
 }
 
+// Every case of a shard shares one process, so a case must leave the global object as it found it: a browser stub left
+// behind, or one "restored" by assignment (which leaves an own `document: undefined`, so `'document' in globalThis` is
+// true), changes what the cases after it see, and the result depends on how files fall into shards (public CI shard 4/4,
+// 2026-11-11: round-roofs failed on hud-eye's leftover `document`). After each case the runner puts the browser globals
+// back as they were and drops a global the case left behind as `undefined`; it says so, so the test can be fixed.
+const BROWSER_GLOBALS = ['document', 'window', 'self', 'location', 'navigator', 'matchMedia', 'localStorage', 'sessionStorage',
+  'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'devicePixelRatio', 'innerWidth',
+  'innerHeight', 'screen', 'getComputedStyle', 'Image', 'Audio', 'HTMLElement', 'HTMLCanvasElement', 'HTMLImageElement',
+  'OffscreenCanvas', 'createImageBitmap', 'AudioContext', 'webkitAudioContext', 'indexedDB', 'caches'];
+const globalsNow = () => new Map(Object.getOwnPropertyNames(globalThis).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+const sameProp = (a, b) => (!a && !b) || (!!a && !!b && Object.is(a.value, b.value) && a.get === b.get && a.set === b.set);
+function restoreGlobals(before) {
+  const put = [];
+  for (const k of Object.getOwnPropertyNames(globalThis)) {
+    const d = Object.getOwnPropertyDescriptor(globalThis, k);
+    if (!before.has(k) && d.configurable && 'value' in d && d.value === undefined) { delete globalThis[k]; put.push(k); }
+  }
+  for (const k of BROWSER_GLOBALS) {
+    const was = before.get(k), now = Object.getOwnPropertyDescriptor(globalThis, k);
+    if (sameProp(was, now) || (now && !now.configurable)) continue;
+    if (was) Object.defineProperty(globalThis, k, was); else delete globalThis[k];
+    if (!put.includes(k)) put.push(k);
+  }
+  return put;
+}
+
 const t0 = performance.now();
 const perFile = {};
 const caseIdx = {};
@@ -64,6 +90,7 @@ for (const c of cases) {
   const tc = performance.now();
   const label = `${(c.file || '(registered at run time)').replace('.test.mjs', '')} › ${c.name}`; // a file that imports another test file registers its cases late
   if (filter && !label.includes(filter)) continue;
+  const globalsBefore = globalsNow();
   try {
     await c.fn();
     pass++;
@@ -72,6 +99,8 @@ for (const c of cases) {
     fail++;
     console.log(`  FAIL ${label}\n       ${String(err && err.stack || err).split('\n').slice(0, 4).join('\n       ')}`);
   }
+  const leaked = restoreGlobals(globalsBefore);
+  if (leaked.length) console.log(`       note: the case left global ${leaked.join(', ')} changed; put back for the cases after it`);
   if (c.file) perFile[c.file] = (perFile[c.file] || 0) + (performance.now() - tc);
 }
 if (args.includes('--write-durations') && !filter) {

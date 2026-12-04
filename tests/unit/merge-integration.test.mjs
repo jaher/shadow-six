@@ -14,13 +14,13 @@ test('reduced motion: menus tri-state drives the explosion camera shake (boolean
   assert.equal(reducedMotion('off'), false);
   assert.equal(reducedMotion(false), false);
   assert.equal(reducedMotion(undefined), false);
-  const mm = globalThis.matchMedia;
+  const mm = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia'); // put back as found (no own `matchMedia: undefined` left in node)
   try {
     globalThis.matchMedia = () => ({ matches: true });
     assert.equal(reducedMotion('system'), true);
     globalThis.matchMedia = () => ({ matches: false });
     assert.equal(reducedMotion('system'), false);
-  } finally { globalThis.matchMedia = mm; }
+  } finally { if (mm) Object.defineProperty(globalThis, 'matchMedia', mm); else delete globalThis.matchMedia; }
 });
 
 test('options panel has one reduced-motion row, with the menus tri-state', () => {

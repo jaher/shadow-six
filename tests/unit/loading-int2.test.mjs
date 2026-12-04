@@ -98,7 +98,11 @@ test('loading: GitHub Pages limits — no asset file over 50 MB, assets well und
   };
   walk(P('assets').pathname);
   assert.ok(biggest[1] < 50e6, `${biggest[0]} ${(biggest[1] / 1e6).toFixed(1)} MB`);
-  // project budget, kept well below the web build's hard 950 MB cap (tools/build/build.mjs) and Pages' 1 GB;
-  // raised 700 → 800 MB when the detailed fuel-tank kit (+13 MB of GLBs) landed
-  assert.ok(total < 800e6, `assets ${(total / 1e6).toFixed(0)} MB`);
+  // project budget, kept well below the web build's hard 950 MB cap on dist/ (tools/build/build.mjs) and Pages' 1 GB;
+  // raised 700 → 800 MB when the detailed fuel-tank kit (+13 MB of GLBs) landed; 800 → 880 MB on 2026-12-03 (assets at
+  // 798.5 MB with m21 Paris and the expansion missions in, dist/ 810 MB; a sweep found no unused asset worth removing:
+  // 1.4 MB of byte-identical maps, each loaded by its own name). 880 MB of assets builds to ~890 MB of dist/, still
+  // 60 MB under the build's cap. Over budget: shrink something (WebP/meshopt, drop an unused tier) before raising it again.
+  const BUDGET = 880e6;
+  assert.ok(total < BUDGET, `assets ${(total / 1e6).toFixed(1)} MB, over the ${BUDGET / 1e6} MB project budget (see the comment above)`);
 });

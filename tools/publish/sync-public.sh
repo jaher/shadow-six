@@ -5,12 +5,19 @@
 # The dev history is never published. The public repo gets its own linear
 # history: one "Sync from dev master <sha>" commit per run.
 #
-# Usage: tools/publish/sync-public.sh [--no-push] [--scan-only] [--ref <rev>]
-#   --no-push    commit in the public repo but do not push
-#   --scan-only  export + safety scan only; touch nothing in the public repo
-#   --ref <rev>  dev revision to export (default: master)
+# CI gate: before anything is committed or pushed, the exported tree must pass what the public repo's GitHub
+# workflows run (tools/ci/check.sh --tree <stage>: npm ci, npm run build, the Pages site checks and every unit shard,
+# on the workflows' Node major). A failure prints the failing tests, commits nothing and exits non-zero.
+#
+# Usage: tools/publish/sync-public.sh [--no-push] [--scan-only] [--check-only] [--ref <rev>]
+#   --no-push     commit in the public repo but do not push
+#   --scan-only   export + safety scan only; touch nothing in the public repo
+#   --check-only  export + safety scan + CI gate (a dry run of a publish); touch nothing in the public repo
+#   --ref <rev>   dev revision to export (default: master)
 # Env: PUBLIC_REPO (default <projects>/shadow-six-public)
 #      PUBLIC_REMOTE_URL (used only when creating origin on first run)
+#      SYNC_CI_JOBS  processes the CI gate runs at once (default 4)
+#      SYNC_SKIP_CI=1  EMERGENCY ONLY: publish without the CI gate (prints a loud warning; GitHub CI may go red)
 set -euo pipefail
 
 DEV="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -19,12 +26,14 @@ REMOTE_URL="${PUBLIC_REMOTE_URL:-https://github.com/jaher/shadow-six.git}"
 REF=master
 PUSH=1
 SCAN_ONLY=0
+CHECK_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-push) PUSH=0 ;;
     --scan-only) SCAN_ONLY=1 ;;
+    --check-only) CHECK_ONLY=1 ;;
     --ref) REF="$2"; shift ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -127,6 +136,24 @@ cd - >/dev/null
 log "scan clean: $(find "$STAGE" -type f | wc -l) files, $(du -sh "$STAGE" | cut -f1)"
 [ "$SCAN_ONLY" -eq 1 ] && { log "--scan-only: done"; exit 0; }
 
+# ---- (c) CI gate: the exported tree must pass the public repo's GitHub workflows before it is committed ------------
+CHECK="$(cd "$(dirname "$0")/.." && pwd)/ci/check.sh"
+if [ "${SYNC_SKIP_CI:-0}" = 1 ]; then
+  {
+    echo '[sync-public] !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!'
+    echo '[sync-public] !!! SYNC_SKIP_CI=1: publishing WITHOUT the CI gate. The public GitHub CI may go red.     !!!'
+    echo '[sync-public] !!! Emergencies only. Run tools/ci/check.sh on the result and fix any failure right away. !!!'
+    echo '[sync-public] !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!'
+  } >&2
+else
+  [ -x "$CHECK" ] || [ -f "$CHECK" ] || die "CI gate script missing: $CHECK"
+  log "CI gate: what the public workflows run, on the exported tree ($CHECK --tree <stage>)"
+  bash "$CHECK" --tree "$STAGE" --jobs "${SYNC_CI_JOBS:-4}" ||
+    die "CI gate failed (see above): nothing was committed or pushed; fix it in dev master and publish again"
+  log "CI gate passed"
+fi
+[ "$CHECK_ONLY" -eq 1 ] && { log "--check-only: done (the public repo was not touched)"; exit 0; }
+
 # ---- mirror into the public repo --------------------------------------------
 if [ ! -d "$PUB/.git" ]; then
   log "creating public repo at $PUB"
@@ -153,7 +180,7 @@ if [ "$PUSH" = 1 ] && git -C "$PUB" rev-parse -q --verify HEAD >/dev/null && git
 fi
 rsync -a --delete --exclude='/.git' "$STAGE/" "$PUB/"
 
-# ---- (c) commit ------------------------------------------------------------
+# ---- (d) commit ------------------------------------------------------------
 git -C "$PUB" add -A
 if git -C "$PUB" rev-parse -q --verify HEAD >/dev/null; then
   if git -C "$PUB" diff --cached --quiet; then
@@ -171,7 +198,7 @@ if [ -n "${MSG:-}" ]; then
   log "committed: $(git -C "$PUB" log -1 --format='%h %s')"
 fi
 
-# ---- (d) push --------------------------------------------------------------
+# ---- (e) push --------------------------------------------------------------
 if [ "$PUSH" -eq 1 ]; then
   git -C "$PUB" config http.postBuffer 524288000
   log "pushing to origin master"

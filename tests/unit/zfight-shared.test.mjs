@@ -152,6 +152,7 @@ test('nudge: every listed library asset (LOD0, after the fixups that run before 
   const man = {};
   for (const f of readdirSync(B).filter((x) => /^manifest.*\.json$/.test(x))) Object.assign(man, JSON.parse(readFileSync(B + f, 'utf8')).assets);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const hadSelf = Object.getOwnPropertyDescriptor(globalThis, 'self'); // put back as found: a `self` left in node reads as a worker to later cases
   globalThis.self ??= globalThis; // (GLTFLoader's texture path in node: the textures fail, the geometry loads)
   const warn = console.warn; console.warn = () => {};
   try {
@@ -175,5 +176,5 @@ test('nudge: every listed library asset (LOD0, after the fixups that run before 
         assert(g === P && P.array.every((v, i) => v === arr[i]), `${name}: gameplay keeps the authored positions (${o.name})`);
       }
     }
-  } finally { console.warn = warn; }
+  } finally { console.warn = warn; if (hadSelf) Object.defineProperty(globalThis, 'self', hadSelf); else delete globalThis.self; }
 });

@@ -4,6 +4,7 @@ import { makeWorld, addEnemy, addCommando, run, first, step } from './ai-harness
 import { perceive, ellipseFar, coneAt } from '../../src/ai/perception.js';
 import { B } from '../../src/world/grid.js';
 import { Interactable } from '../../src/entities/interactables.js';
+import { costUnits } from './cpu-speed.mjs';
 import { applyExplosion } from '../../src/abilities/explosions.js';
 
 const GUARD = { id: 'g', soldierType: 'sentry', x: 20, z: 40, heading: 0, post: { heading: 0, sweep: 0 } };
@@ -183,22 +184,27 @@ test('§4.9/§7.5 a bomb that razes a garrison releases no squad from it (its ow
   assert.equal(w.enemies.length, 2, 'a later RINT releases nothing from the ruin');
 });
 
-test('perf: perception for 60 enemies < 1 ms per step', () => {
+test('perf: perception for 60 enemies stays cheap (a step well under a reference workload)', () => {
   const w = makeWorld({ size: [200, 200] });
   for (let k = 0; k < 20; k++) w.grid.fillRect(10 + k * 9, 30 + (k % 5) * 30, 3, 8, 'block', B.HIGH);
   for (let k = 0; k < 60; k++) addEnemy(w, { soldierType: 'sentry', x: 5 + (k % 10) * 19, z: 8 + Math.floor(k / 10) * 31, heading: k });
   for (let k = 0; k < 6; k++) addCommando(w, 'greenberet', 20 + k * 30, 100 + k * 5);
   for (let k = 0; k < 200; k++) w.ai.footprints.add({ x: (k * 7) % 200, z: (k * 13) % 200, t: 0, owner: w.commandos[0], aiVisible: true });
   w.rebuildSpatial();
+  const perceiveAll = () => { w.time += 1 / 60; for (const e of w.enemies) perceive(e, w, { prints: true }); };
   const N = 300;
   let t0 = performance.now();
-  for (let s = 0; s < N; s++) { w.time += 1 / 60; for (const e of w.enemies) perceive(e, w, { prints: true }); }
+  for (let s = 0; s < N; s++) perceiveAll(); // also the JIT warm-up for the measurement below
   const per = (performance.now() - t0) / N;
   t0 = performance.now();
   for (let s = 0; s < 120; s++) step(w);
   const full = (performance.now() - t0) / 120;
-  console.log(`       perception ${per.toFixed(3)} ms/step, full sim step ${full.toFixed(3)} ms (60 enemies)`);
-  assert.ok(per < 1.0, `perception ${per.toFixed(3)} ms`);
+  // bounded in reference workloads (cpu-speed.mjs), never in ms: the old '< 1 ms per step' read 1.48 ms on a loaded public
+  // CI runner (2026-10-22) for code that costs ~0.18 ms here. 10 steps cost ~0.06 reference loops today; the limit, 0.5, is
+  // a perception several times more expensive (the 1 ms the budget was written for, on a desktop).
+  const c = costUnits(() => { for (let s = 0; s < 10; s++) perceiveAll(); }, { limit: 0.5 });
+  console.log(`       perception ${per.toFixed(3)} ms/step, full sim step ${full.toFixed(3)} ms (60 enemies); 10 steps = ${c.units.toFixed(3)} reference loops of ${c.refMs.toFixed(1)} ms`);
+  assert.ok(c.units <= 0.5, `perception: 10 steps cost ${c.units.toFixed(3)} reference loops (${(c.ms / 10).toFixed(3)} ms a step; a loop ${c.refMs.toFixed(1)} ms; best of ${c.rounds} rounds), limit 0.5`);
 });
 
 test('§4.8 regression: a commando walking on SNOW emits footprints into world.ai.footprints (MUD visual-only, GRASS none)', async () => {

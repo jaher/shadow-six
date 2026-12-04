@@ -2,16 +2,18 @@ name: Deploy web build to GitHub Pages
 
 # Builds the playable web version (npm run build → dist/: bundled + minified JS, runtime assets only) and publishes
 # it at https://jaher.github.io/shadow-six/ (enable once: Settings → Pages → Source: GitHub Actions).
+# Must always be green: tools/ci/check.sh runs the same build and site checks locally before a push.
 
 on:
   push:
     branches: [master, main]
   workflow_dispatch:
 
-# Only one Pages deploy at a time; a newer commit supersedes an in-progress run.
+# One Pages deploy at a time. A deploy in progress is never cancelled (a half-done deploy is a red run and no site
+# update); a run queued behind it is superseded by a newer push, as GitHub's own Pages starter workflow does.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -24,44 +26,63 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - name: Install build tools
-        run: npm ci --no-audit --no-fund
+        # one retry for a registry hiccup; a real install error fails both attempts
+        run: npm ci --no-audit --no-fund || { echo "::warning::npm ci failed, retrying once"; sleep 20; npm ci --no-audit --no-fund; }
 
       - name: Build web target
         run: npm run build
 
       - name: Check the site
-        run: |
-          set -euo pipefail
-          test -f dist/index.html
-          test -f dist/.nojekyll
-          grep -qi 'not affiliated' dist/index.html
-          cat dist/version.json
-          du -sh dist
+        run: bash tools/ci/check-site.sh dist
 
       - name: Configure Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
   deploy:
+    # The build and its checks above fail the run as they are. Only the hand-over to GitHub Pages is retried: its
+    # deployment can time out on GitHub's side (10 min, 2026-11-09) with a good artifact, so a failed attempt deploys
+    # the same artifact again after a pause; the last attempt's failure fails the run.
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy3.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy1.outputs.page_url }}
     steps:
       - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+        id: deploy1
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: Pause before deploy attempt 2
+        if: steps.deploy1.outcome == 'failure'
+        run: echo "::warning::Pages deploy attempt 1 failed; deploying the same artifact again in 60 s" && sleep 60
+
+      - name: Deploy to GitHub Pages (attempt 2)
+        id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: Pause before deploy attempt 3
+        if: steps.deploy2.outcome == 'failure'
+        run: echo "::warning::Pages deploy attempt 2 failed; last attempt in 180 s" && sleep 180
+
+      - name: Deploy to GitHub Pages (attempt 3)
+        id: deploy3
+        if: steps.deploy2.outcome == 'failure'
+        uses: actions/deploy-pages@v5

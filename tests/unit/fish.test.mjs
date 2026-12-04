@@ -10,6 +10,9 @@ import { createFishMesh, writeFish, fishGeometry } from '../../src/art/fish-mode
 import { createAmbientLife } from '../../src/render/ambient-life.js';
 import { World } from '../../src/world/world.js';
 import { T } from '../../src/world/grid.js';
+import { costUnits } from './cpu-speed.mjs';
+
+const FISH_SECOND_UNITS = 10; // a second of a full lake: ~1.8-2.4 reference loops in 2026-12 (old bound: 0.8 ms a step, ~4x)
 
 /** 60 × 40 m water: shelving from 0.2 m at the banks to 1.6 m; optional current (m/s, +x). */
 function water(type = 'river', flow = 0, o = {}) {
@@ -115,7 +118,11 @@ test('cheap: a lowland lake full of fish steps in well under a millisecond', () 
   for (let k = 0; k < 600; k++) sim.step(1 / 60);
   const ms = (performance.now() - t0) / 600;
   assert.ok(sim.fish.length > 200, `${sim.fish.length} fish`);
-  assert.ok(ms < 0.8, `${ms.toFixed(3)} ms per 60 Hz step`);
+  // bounded in reference workloads (cpu-speed.mjs), not in ms (a ms bound is the machine's: a shared CI runner is 2-4x
+  // slower). 60 steps (a second of play) cost ~2 reference loops today; the limit (FISH_SECOND_UNITS) is several times that.
+  const c = costUnits(() => { for (let k = 0; k < 60; k++) sim.step(1 / 60); }, { limit: FISH_SECOND_UNITS });
+  console.log(`       fish: ${sim.fish.length} fish, ${ms.toFixed(3)} ms per step; a second of play = ${c.units.toFixed(2)} reference loops of ${c.refMs.toFixed(1)} ms`);
+  assert.ok(c.units <= FISH_SECOND_UNITS, `a second of fish (60 steps) costs ${c.units.toFixed(2)} reference loops (${(c.ms / 60).toFixed(3)} ms a step; a loop ${c.refMs.toFixed(1)} ms; best of ${c.rounds} rounds), limit ${FISH_SECOND_UNITS}`);
 });
 
 test('no fish in puddles; a small pond gets fewer species (no pike), a big lake the lot', () => {
