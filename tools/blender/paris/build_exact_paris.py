@@ -29,9 +29,9 @@ import sys
 from mathutils import Vector, Matrix
 
 sys.path.insert(0, os.path.dirname(__file__))
-from build_paris_landmarks import MeshBuilder, MAT_DEFS, clear_scene, get_mat, OUT_DIR
+from build_paris_landmarks import MeshBuilder, MAT_DEFS, clear_scene, get_mat, OUT_DIR, PASS1_OLD, PASS1_NEW
 
-MISSION_JS_PATH = "/workspace/src/missions/m15_paris_burning.js"
+MISSION_JS_PATH = os.environ.get("PARIS_MISSION_JS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../src/missions/m15_paris_burning.js"))
 
 # Extended 1940 occupied-Paris architectural material palette (matched in src/art/m15-paris.js)
 MAT_DEFS.update({
@@ -444,10 +444,23 @@ def build_concorde_obelisk():
             ca, sa = math.cos(ta), math.sin(ta)
             tx, tz = ca * 1.86, sz + sa * 1.86
             B.cylinder("stone_dark",   tx, 0.42, 0.88, tz, 0.26, 0.22, seg=8)
+            B.mat_suffix = PASS1_OLD   # (art pass 1) the authored pieces: what gameplay measures; drawn over by the pass-1 overlay
             B.cylinder("paris_green",  tx, 0.88, 1.38, tz, 0.16, 0.11, seg=8)
             B.cylinder("gold_gilt",    tx, 1.38, 1.54, tz, 0.09, 0.07, seg=6)
             # Inward-tilted gilded fish/dolphin nozzle aiming up toward the wide lower bowl!
             B.strut("gold_gilt", (tx, 1.24, tz), (ca * 1.68, 1.40, sz + sa * 1.68), 0.06, 0.06)
+            B.mat_suffix = PASS1_NEW
+            # (art pass 1: sculpted bronze triton - tapered torso, shoulders, head with a gilded crown - instead of a
+            # stack of cylinders; same footprint and height)
+            B.lathe_profile("paris_green", [(0.88, 0.165), (1.00, 0.15), (1.14, 0.125), (1.27, 0.14), (1.33, 0.13), (1.37, 0.06)],
+                            seg=10, cx=tx, cz=tz)
+            B.sphere("paris_green", tx, 1.45, tz, 0.075, seg=10, rings=7, sy=1.12)
+            B.cylinder("gold_gilt",  tx, 1.50, 1.54, tz, 0.068, 0.058, seg=8)
+            for sg in (-1.0, 1.0):   # arms hugging the fish
+                B.limb("paris_green", (tx - sa * sg * 0.12, 1.30, tz + ca * sg * 0.12), (tx - sa * sg * 0.10 + ca * -0.10, 1.22, tz + ca * sg * 0.10 + sa * -0.10), 0.04, 0.03)
+            # Inward-tilted gilded fish/dolphin nozzle aiming up toward the wide lower bowl (tapered body, open mouth)
+            B.limb("gold_gilt", (tx + ca * 0.06, 1.12, tz + sa * 0.06), (ca * 1.68, 1.40, sz + sa * 1.68), 0.085, 0.035, seg=8)
+            B.mat_suffix = ''
 
         # Monumental dark-bronze & limestone central pedestal + 6 seated allegorical Sea/River Gods (y = 0.76..2.48 m)
         B.cylinder("stone_dark",     0.0,  0.42, 1.12, sz, 0.96, 0.84, seg=16)
@@ -456,15 +469,39 @@ def build_concorde_obelisk():
             fa = (k / 6.0) * math.tau
             ca, sa = math.cos(fa), math.sin(fa)
             fx, fz = ca * 0.84, sz + sa * 0.84
+            B.mat_suffix = PASS1_OLD   # (art pass 1) the authored pieces: what gameplay measures; drawn over by the pass-1 overlay
             B.cylinder("paris_green",  fx, 0.76, 1.98, fz, 0.24, 0.16, seg=8)  # seated bronze river/sea deity
             B.cylinder("gold_gilt",    fx, 1.98, 2.26, fz, 0.13, 0.09, seg=8)  # gilded head/diadem
             B.strut("paris_green", (fx, 1.62, fz), (ca * 1.08, 1.76, sz + sa * 1.08), 0.08, 0.08)
             B.cylinder("gold_gilt", ca * 1.08, 1.70, 1.84, sz + sa * 1.08, 0.06, 0.045, seg=6)
+            B.mat_suffix = PASS1_NEW
+            # seated bronze river/sea deity (art pass 1: lap, waist, chest and shoulders turned on a lathe, a real head with
+            # a gilded diadem, legs drawn up, the outstretched arm holding a gilded fish - was a tapered cylinder + a box arm)
+            B.lathe_profile("paris_green", [(0.76, 0.25), (0.92, 0.26), (1.06, 0.20), (1.32, 0.165), (1.56, 0.19), (1.74, 0.20),
+                                            (1.84, 0.16), (1.90, 0.07)], seg=10, cx=fx, cz=fz)
+            B.sphere("paris_green", fx, 2.03, fz, 0.115, seg=10, rings=7, sy=1.12)
+            B.limb("paris_green", (fx, 1.88, fz), (fx, 1.96, fz), 0.07, 0.06, seg=8)              # neck
+            B.cylinder("gold_gilt", fx, 2.06, 2.10, fz, 0.116, 0.102, seg=10)                     # gilded diadem
+            B.sphere("paris_green", fx + ca * 0.02, 1.95, fz + sa * 0.02, 0.10, seg=8, rings=6, sx=1.0, sy=1.25)   # beard
+            for sg in (-1.0, 1.0):   # knees drawn up toward the basin
+                kx, kz = fx + ca * 0.30 - sa * sg * 0.10, fz + sa * 0.30 + ca * sg * 0.10
+                B.limb("paris_green", (fx - sa * sg * 0.10, 1.00, fz + ca * sg * 0.10), (kx, 1.06, kz), 0.10, 0.085)
+                B.limb("paris_green", (kx, 1.06, kz), (kx + ca * 0.04, 0.80, kz + sa * 0.04), 0.075, 0.06)
+            B.limb("paris_green", (fx - sa * 0.16, 1.72, fz + ca * 0.16), (ca * 1.08, 1.76, sz + sa * 1.08), 0.065, 0.045)
+            B.limb("gold_gilt", (ca * 1.02, 1.80, sz + sa * 1.02), (ca * 1.12, 1.66, sz + sa * 1.12), 0.06, 0.02, seg=8)
+            B.mat_suffix = ''
 
         # Monumental fluted dark-bronze lower bowl ("vasque inférieure", y = 2.48..3.08 m, r = 1.48 m) with gleaming gilded rim!
         B.cylinder("iron_wrought",   0.0,  2.42, 2.90, sz, 0.52, 1.38, seg=22)
         B.cylinder("paris_green",    0.0,  2.88, 3.04, sz, 1.48, 1.46, seg=22)
+        B.mat_suffix = PASS1_OLD   # (art pass 1) the authored pieces: what gameplay measures; drawn over by the pass-1 overlay
         B.cylinder("gold_gilt",      0.0,  3.02, 3.10, sz, 1.52, 1.50, seg=22)
+        B.mat_suffix = PASS1_NEW
+        # gleaming gilded rolled lip: a ring round the bowl (art pass 1: was a solid disc that lidded the bowl, so the
+        # water in it and the jets falling into it never showed - from the game camera the vasque read as a flat gold plate)
+        B.lathe_profile("gold_gilt", [(3.00, 1.40), (3.01, 1.50), (3.05, 1.54), (3.10, 1.53), (3.12, 1.49), (3.10, 1.42),
+                                      (3.05, 1.395), (3.00, 1.40)], seg=22, cz=sz, cap=False)
+        B.mat_suffix = ''
         B.cylinder("fountain_water", 0.0,  2.96, 3.06, sz, 1.38, 1.38, seg=22)
 
         # Tall bronze caryatid upper stem (y = 3.04..4.28 m) with 6 gilded/bronze supporting figures!
@@ -478,7 +515,12 @@ def build_concorde_obelisk():
         # Monumental upper tulip bowl ("vasque supérieure", y = 4.24..4.76 m, r = 0.88 m) with gilded scalloped rim & crowning finial!
         B.cylinder("iron_wrought",   0.0,  4.22, 4.58, sz, 0.28, 0.82, seg=20)
         B.cylinder("paris_green",    0.0,  4.56, 4.72, sz, 0.88, 0.86, seg=20)
+        B.mat_suffix = PASS1_OLD   # (art pass 1) the authored pieces: what gameplay measures; drawn over by the pass-1 overlay
         B.cylinder("gold_gilt",      0.0,  4.70, 4.78, sz, 0.91, 0.90, seg=20)
+        B.mat_suffix = PASS1_NEW
+        B.lathe_profile("gold_gilt", [(4.68, 0.80), (4.69, 0.89), (4.73, 0.925), (4.78, 0.915), (4.80, 0.885), (4.78, 0.815),
+                                      (4.73, 0.79), (4.68, 0.80)], seg=20, cz=sz, cap=False)
+        B.mat_suffix = ''
         B.cylinder("fountain_water", 0.0,  4.64, 4.74, sz, 0.78, 0.78, seg=20)
         B.cylinder("gold_gilt",      0.0,  4.74, 5.28, sz, 0.16, 0.05, seg=10)
     B.finalize_and_export(os.path.join(OUT_DIR, "concorde_obelisk.glb"), "concorde_obelisk")
@@ -2694,6 +2736,12 @@ def export_ilots(only_apron=False):
 
 if __name__ == "__main__":
     only_ap = os.environ.get("ONLY_APRON") == "1"
+    # PARIS_ONLY=build_x,build_y: run just those builders (art pass 1: rebuild single GLBs into PARIS_OUT_DIR)
+    if os.environ.get("PARIS_ONLY"):
+        for fn in os.environ["PARIS_ONLY"].split(","):
+            globals()[fn.strip()]()
+        print("[paris-glb] PARIS_ONLY exported:", os.environ["PARIS_ONLY"])
+        sys.exit(0)
     if not only_ap:
         build_louvre_palace()
         build_invalides_dome()

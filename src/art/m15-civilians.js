@@ -33,10 +33,12 @@ const WARDROBE_PRESETS = [
   // civ_tram_driver (tailored 1940s wool coat & trousers, leather dress shoes, 5-finger hands, sculpted moustache face)
   { id: 'civ_tram_driver', hg: 'beret', tint: 0x4b5e76, mix: 0.48, sat: 0.90, walk: 'walk_formal' }, // classic Parisian marine-slate herringbone wool + beret
   { id: 'civ_tram_driver', hg: 'own',   tint: null,     mix: 0.00, sat: 1.00, walk: 'walk_formal' }, // original dark serge uniform + peaked cap
-  { id: 'civ_tram_driver', hg: 'none',  tint: 0x62503e, mix: 0.72, sat: 0.92, walk: 'walk' },        // warm chestnut-brown wool coat
+  // (art pass 1: the two bare-headed tram-driver variants wear the beret too — the template is built for its peaked cap,
+  // so without headgear the crown under the cap showed an unpainted pale scalp with a hard brown hair edge)
+  { id: 'civ_tram_driver', hg: 'beret', tint: 0x62503e, mix: 0.72, sat: 0.92, walk: 'walk' },        // warm chestnut-brown wool coat
   { id: 'civ_tram_driver', hg: 'beret', tint: 0x76644c, mix: 0.72, sat: 0.90, walk: 'walk_formal' }, // camel herringbone tweed + beret
   { id: 'civ_tram_driver', hg: 'beret', tint: 0x5d393c, mix: 0.70, sat: 0.88, walk: 'walk' },        // deep burgundy wool + beret
-  { id: 'civ_tram_driver', hg: 'none',  tint: 0x4b5346, mix: 0.68, sat: 0.88, walk: 'walk_formal' }, // muted olive-loden wool coat
+  { id: 'civ_tram_driver', hg: 'beret', tint: 0x4b5346, mix: 0.68, sat: 0.88, walk: 'walk_formal' }, // muted olive-loden wool coat
   // gilbert (authentic 1944 Parisian long wool overcoat, lined face & walrus moustache)
   { id: 'gilbert',         hg: 'beret', tint: null,     mix: 0.00, sat: 1.00, walk: 'walk_formal' }, // dark charcoal wool overcoat + beret
   { id: 'gilbert',         hg: 'none',  tint: 0x3a485c, mix: 0.68, sat: 0.90, walk: 'walk_formal' }, // navy French wool overcoat
@@ -50,7 +52,8 @@ const WARDROBE_PRESETS = [
   // prisoner_oldman (older Parisian with grey moustache & Basque beret or bare-headed)
   { id: 'prisoner_oldman', hg: 'own',   tint: null,     mix: 0.00, sat: 1.00, walk: 'walk' },        // original brown wool + beret
   { id: 'prisoner_oldman', hg: 'own',   tint: 0x3d4a5c, mix: 0.65, sat: 0.88, walk: 'walk_formal' }, // dark navy wool + beret
-  { id: 'prisoner_oldman', hg: 'none',  tint: 0x4e4c48, mix: 0.62, sat: 0.82, walk: 'walk' },        // charcoal wool
+  // (fix round: wears the beret too - bare-headed, his scalp showed pale and brown patches, as the tram driver's did)
+  { id: 'prisoner_oldman', hg: 'beret', tint: 0x4e4c48, mix: 0.62, sat: 0.82, walk: 'walk' },        // charcoal wool + beret
   { id: 'prisoner_oldman', hg: 'own',   tint: 0x585c48, mix: 0.60, sat: 0.86, walk: 'walk' },        // olive-moss tweed + beret
   // prisoner_worker (iconic French bleu de travail indigo work coat & trousers)
   { id: 'prisoner_worker', hg: 'none',  tint: null,     mix: 0.00, sat: 1.00, walk: 'walk' },        // classic French worker blue
@@ -60,7 +63,7 @@ const WARDROBE_PRESETS = [
   // prisoner_farmhand (flat cap, waistcoat/vest & rolled sleeves)
   { id: 'prisoner_farmhand', hg: 'own',  tint: null,     mix: 0.00, sat: 1.00, walk: 'walk' },       // original brown vest + flat cap
   { id: 'prisoner_farmhand', hg: 'own',  tint: 0x495666, mix: 0.62, sat: 0.88, walk: 'walk' },       // slate-blue vest + flat cap
-  { id: 'prisoner_farmhand', hg: 'none', tint: 0x525d47, mix: 0.60, sat: 0.88, walk: 'walk_formal' },// olive waistcoat
+  { id: 'prisoner_farmhand', hg: 'beret', tint: 0x525d47, mix: 0.60, sat: 0.88, walk: 'walk_formal' },// olive waistcoat + beret (fix round: dark scalp marks bare-headed)
 ];
 
 // Curated Parisian street, boulevard, quay, park & plaza promenades spanning all districts
@@ -737,6 +740,217 @@ function enhanceGuestFaceAndClothMaps(albedoImg, normalImg, tplScene = null) {
   return { albedo: aTex, normal: nTex };
 }
 
+/**
+ * Art pass 1: Gilbert's crop hair (spec grey 0.58, a smooth shell over the skull) rendered as a near-white cap under
+ * the Paris sun - a swim cap at close zoom. Re-tint only the hair shell's texels, salt-and-pepper: the shell is the
+ * LOD0 component on the crown (bottom above 1.52 m, top over 1.70 m, under 0.2 m across, ~500 tris); its triangles are
+ * rasterised into a UV mask (grown 2 px over the island margins) and the albedo under the mask darkened with fine
+ * strand streaks. The moustache (its own component on the lip) keeps its grey. One atlas: every LOD follows.
+ */
+function greyGilbertHair(tpl, canvas) {
+  let mesh = null;
+  tpl.gltf.scene.traverse((o) => { if (o.isMesh && o.name === 'LOD0') mesh = o; });
+  const geo = mesh?.geometry;
+  if (!geo?.index || !geo.attributes.uv || typeof document === 'undefined') return;
+  const P = geo.attributes.position, I = geo.index, UV = geo.attributes.uv, n = P.count;
+  const key = new Map(), weld = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const k = `${Math.round(P.getX(i) * 2000)},${Math.round(P.getY(i) * 2000)},${Math.round(P.getZ(i) * 2000)}`;
+    let w = key.get(k); if (w === undefined) { w = key.size; key.set(k, w); } weld[i] = w;
+  }
+  const par = new Int32Array(key.size); for (let i = 0; i < par.length; i++) par[i] = i;
+  const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  const T = I.count / 3;
+  for (let t = 0; t < T; t++) { const a = find(weld[I.getX(t * 3)]), b = find(weld[I.getX(t * 3 + 1)]), c = find(weld[I.getX(t * 3 + 2)]); par[b] = a; par[find(c)] = a; }
+  const box = new Map();
+  for (let i = 0; i < n; i++) {
+    const r = find(weld[i]); let bb = box.get(r);
+    if (!bb) { bb = [1e9, 1e9, -1e9, -1e9, 0]; box.set(r, bb); }
+    const x = P.getX(i), y = P.getY(i);
+    if (x < bb[0]) bb[0] = x; if (y < bb[1]) bb[1] = y; if (x > bb[2]) bb[2] = x; if (y > bb[3]) bb[3] = y;
+  }
+  const hair = new Set([...box].filter(([, b]) => b[1] > 1.52 && b[3] > 1.70 && b[2] - b[0] < 0.2).map(([r]) => r));
+  if (hair.size !== 1) return;
+  const S = canvas.width;
+  const mask = document.createElement('canvas'); mask.width = mask.height = S;
+  const m = mask.getContext('2d');
+  m.fillStyle = '#fff'; m.strokeStyle = '#fff'; m.lineWidth = 4; m.lineJoin = 'round';
+  let u0 = S, v0 = S, u1 = 0, v1 = 0;
+  for (let t = 0; t < T; t++) {
+    if (!hair.has(find(weld[I.getX(t * 3)]))) continue;
+    m.beginPath();
+    for (let q = 0; q < 3; q++) {
+      const v = I.getX(t * 3 + q); const x = UV.getX(v) * S, y = UV.getY(v) * S;
+      if (q) m.lineTo(x, y); else m.moveTo(x, y);
+      u0 = Math.min(u0, x); v0 = Math.min(v0, y); u1 = Math.max(u1, x); v1 = Math.max(v1, y);
+    }
+    m.closePath(); m.fill(); m.stroke();
+  }
+  const tmp = document.createElement('canvas'); tmp.width = tmp.height = S;
+  const g = tmp.getContext('2d');
+  g.drawImage(canvas, 0, 0);
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = 'rgb(150,146,142)'; g.fillRect(0, 0, S, S);
+  g.globalCompositeOperation = 'source-over';
+  let seed = 19440825;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let i = 0; i < 2600; i++) {   // fine strands: darker roots and a few white hairs
+    const x = u0 + rnd() * (u1 - u0), y = v0 + rnd() * (v1 - v0), a = rnd() * Math.PI, l = 3 + rnd() * 7, dark = rnd() < 0.7;
+    g.strokeStyle = dark ? `rgba(38,36,34,${0.18 + rnd() * 0.2})` : `rgba(220,218,212,${0.12 + rnd() * 0.15})`;
+    g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(mask, 0, 0);
+  canvas.getContext('2d').drawImage(tmp, 0, 0);
+}
+
+/**
+ * Art pass 1, fix round: rasterise the LOD0 body triangles `pick(cx, cy, cz, clothAll)` (rest-pose centroid, all three
+ * corners cloth by `_mask.y`) into the atlas at S x S: a coverage mask and, per texel, the body height and depth it
+ * shows (so a repaint can follow the body, not the UV island). Returns null without LOD0 / uv.
+ */
+function rasterBodyTexels(tpl, S, pick) {
+  let mesh = null;
+  tpl.gltf.scene.traverse((o) => { if (o.isMesh && o.name === 'LOD0') mesh = o; });
+  const geo = mesh?.geometry;
+  if (!geo?.index || !geo.attributes.uv) return null;
+  const P = geo.attributes.position, UV = geo.attributes.uv, M = geo.attributes._mask, I = geo.index;
+  const mask = new Uint8Array(S * S), by = new Float32Array(S * S), bz = new Float32Array(S * S), bx = new Float32Array(S * S);
+  let u0 = S, v0 = S, u1 = -1, v1 = -1, n = 0;
+  for (let t = 0; t < I.count; t += 3) {
+    const a = I.getX(t), b = I.getX(t + 1), c = I.getX(t + 2);
+    const cloth = !!M && M.getY(a) > 0.05 && M.getY(b) > 0.05 && M.getY(c) > 0.05;
+    if (!pick((P.getX(a) + P.getX(b) + P.getX(c)) / 3, (P.getY(a) + P.getY(b) + P.getY(c)) / 3, (P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3, cloth)) continue;
+    const ua = UV.getX(a) * S, va = UV.getY(a) * S, ub = UV.getX(b) * S, vb = UV.getY(b) * S, uc = UV.getX(c) * S, vc = UV.getY(c) * S;
+    const den = (vb - vc) * (ua - uc) + (uc - ub) * (va - vc);
+    if (Math.abs(den) < 1e-9) continue;
+    const xa = Math.max(0, Math.floor(Math.min(ua, ub, uc) - 1)), xb = Math.min(S - 1, Math.ceil(Math.max(ua, ub, uc) + 1));
+    const ya = Math.max(0, Math.floor(Math.min(va, vb, vc) - 1)), yb = Math.min(S - 1, Math.ceil(Math.max(va, vb, vc) + 1));
+    for (let py = ya; py <= yb; py++) {
+      for (let px = xa; px <= xb; px++) {
+        const qx = px + 0.5, qy = py + 0.5;
+        const l1 = ((vb - vc) * (qx - uc) + (uc - ub) * (qy - vc)) / den, l2 = ((vc - va) * (qx - uc) + (ua - uc) * (qy - vc)) / den, l3 = 1 - l1 - l2;
+        if (l1 < -0.04 || l2 < -0.04 || l3 < -0.04) continue;   // (a hair over the edges: no seam left unpainted)
+        const q = py * S + px;
+        mask[q] = 1;
+        by[q] = l1 * P.getY(a) + l2 * P.getY(b) + l3 * P.getY(c);
+        bz[q] = l1 * P.getZ(a) + l2 * P.getZ(b) + l3 * P.getZ(c);
+        bx[q] = l1 * P.getX(a) + l2 * P.getX(b) + l3 * P.getX(c);
+        if (px < u0) u0 = px; if (px > u1) u1 = px; if (py < v0) v0 = py; if (py > v1) v1 = py; n++;
+      }
+    }
+  }
+  return n ? { mask, by, bz, bx, u0, v0, u1, v1 } : null;
+}
+
+/**
+ * Art pass 1, fix round: the clerk's, the old man's and the worker's albedo carries the blanket's baked shade (pass 1
+ * drops the blanket itself): the coat is a third darker over the shoulders and the upper back, down to a hard
+ * horizontal line at mid-back, with stepped dark patches on the shoulders in front. Lift it in Paris's own albedo
+ * copy: the line is found on the back (the largest drop of the median tone per centimetre of body height), the coat's
+ * own tone is read just under it, and every coat-coloured texel above (front and back, sleeves included) is brought up
+ * to that tone by its local mean (a small masked blur, so the weave stays), easing in over 4 cm under the line. The tie,
+ * the shirt and anything lighter than the coat are left alone (colour / tone tests). Returns the line height or 0.
+ */
+function liftBlanketShade(id, tpl, canvas) {
+  if (!/^prisoner_(clerk|oldman|worker)$/.test(id) || typeof document === 'undefined') return 0;
+  const S = canvas.width;
+  const R = rasterBodyTexels(tpl, S, (cx, cy, cz, cloth) => cloth && cy > 0.8 && cy < 1.62);
+  if (!R) return 0;
+  const { mask, by, bz, bx, u0, v0, u1, v1 } = R;
+  const W = u1 - u0 + 1, H = v1 - v0 + 1;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const img = ctx.getImageData(u0, v0, W, H), D = img.data;
+  const lumAt = (q) => 0.299 * D[q * 4] + 0.587 * D[q * 4 + 1] + 0.114 * D[q * 4 + 2];
+  // 1. the line: per 1 cm of height, the mean tone of the back's middle (|x| < 13 cm)
+  const NB = 52, sum = new Float64Array(NB), cnt = new Uint32Array(NB);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const g = (v0 + y) * S + u0 + x;
+    if (!mask[g] || bz[g] >= 0 || Math.abs(bx[g]) > 0.13) continue;
+    const b = Math.floor((by[g] - 0.9) / 0.01);
+    if (b < 0 || b >= NB) continue;
+    sum[b] += lumAt(y * W + x); cnt[b]++;
+  }
+  const prof = Array.from(sum, (s, b) => (cnt[b] > 20 ? s / cnt[b] : NaN));
+  let line = 0, drop = 0;
+  for (let b = 4; b < NB - 4; b++) {
+    const lo = (prof[b - 4] + prof[b - 3] + prof[b - 2]) / 3, hi = (prof[b + 2] + prof[b + 3] + prof[b + 4]) / 3;
+    if (lo - hi > drop) { drop = lo - hi; line = 0.9 + b * 0.01; }
+  }
+  if (!(drop > 12)) return 0;
+  // 2. the coat's own colour just under it
+  let rr = 0, rg = 0, rb = 0, rn = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const g = (v0 + y) * S + u0 + x, q = (y * W + x) * 4;
+    if (!mask[g] || bz[g] >= 0 || Math.abs(bx[g]) > 0.13 || by[g] < line - 0.13 || by[g] > line - 0.03) continue;
+    rr += D[q]; rg += D[q + 1]; rb += D[q + 2]; rn++;
+  }
+  if (rn < 50) return 0;
+  rr /= rn; rg /= rn; rb /= rn;
+  const refL = 0.299 * rr + 0.587 * rg + 0.114 * rb, rs = rr + rg + rb;
+  // 3. coat-coloured texels from 10 cm under the line up, their local mean tone (box blur x2 on tone and weight)
+  const like = new Uint8Array(W * H), A = new Float32Array(W * H), Wt = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const g = (v0 + y) * S + u0 + x, i = y * W + x, q = i * 4;
+    if (!mask[g] || by[g] < line - 0.10) continue;
+    const s = D[q] + D[q + 1] + D[q + 2] || 1, L = lumAt(i);
+    const dc = Math.abs(D[q] / s - rr / rs) + Math.abs(D[q + 1] / s - rg / rs) + Math.abs(D[q + 2] / s - rb / rs);
+    if (dc > 0.12 || L > refL * 1.25) continue;
+    like[i] = 1; A[i] = L; Wt[i] = 1;
+  }
+  const blur = (src) => {
+    const tmp = new Float32Array(W * H), r = 2;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < H; y++) { let acc = 0; for (let x = -r; x < W + r; x++) { if (x + r < W) acc += src[y * W + x + r]; if (x - r - 1 >= 0) acc -= src[y * W + x - r - 1]; if (x >= 0 && x < W) tmp[y * W + x] = acc; } }
+      for (let x = 0; x < W; x++) { let acc = 0; for (let y = -r; y < H + r; y++) { if (y + r < H) acc += tmp[(y + r) * W + x]; if (y - r - 1 >= 0) acc -= tmp[(y - r - 1) * W + x]; if (y >= 0 && y < H) src[y * W + x] = acc; } }
+    }
+  };
+  blur(A); blur(Wt);
+  for (let i = 0; i < W * H; i++) {
+    if (!like[i]) continue;
+    const g = (v0 + Math.floor(i / W)) * S + u0 + (i % W);
+    const mean = A[i] / Math.max(1e-3, Wt[i]);
+    const gain = Math.min(2.4, Math.max(1, refL / Math.max(1, mean)));
+    let t = (by[g] - (line - 0.09)) / 0.04; t = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+    const k = 1 + (gain - 1) * t;
+    if (k <= 1.001) continue;
+    const q = i * 4;
+    D[q] = Math.min(255, D[q] * k); D[q + 1] = Math.min(255, D[q + 1] * k); D[q + 2] = Math.min(255, D[q + 2] * k);
+  }
+  ctx.putImageData(img, u0, v0);
+  return line;
+}
+
+/**
+ * Art pass 1, fix round: which cloth is the body's (dyed with the preset's colour, woven, folded) and which belongs to
+ * the head (hair shells, eyebrows, moustaches: cloth-flagged too). It was guessed from the body height (under 1.49 m)
+ * and, in the head's UV rectangle, under 1.40 m - but body islands are packed in that rectangle too (the tram driver's
+ * left shoulder blade, collars), and they stayed undyed and unwoven: the pale crescent on his upper back. Now each
+ * piece decides as a whole: a connected cloth shell (vertices welded across UV seams) that reaches below 1.38 m is
+ * clothing (coat, shirt, trousers, waistcoat, scarf), one that stays above it is the head's. Per vertex in a
+ * `_s6body` attribute (1 / 0) on every LOD of Paris's own template copies; meshes without it read 0 (not dyed).
+ */
+function flagBodyCloth(tpl) {
+  tpl?.gltf?.scene?.traverse((o) => {
+    const geo = o.isMesh ? o.geometry : null;
+    if (!geo?.index || !geo.attributes._mask || geo.attributes._s6body) return;
+    const P = geo.attributes.position, I = geo.index, n = P.count;
+    const key = new Map(), weld = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      const k = `${Math.round(P.getX(i) * 2000)},${Math.round(P.getY(i) * 2000)},${Math.round(P.getZ(i) * 2000)}`;
+      let w = key.get(k); if (w === undefined) { w = key.size; key.set(k, w); } weld[i] = w;
+    }
+    const par = new Int32Array(key.size); for (let i = 0; i < par.length; i++) par[i] = i;
+    const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+    for (let t = 0; t < I.count; t += 3) { const a = find(weld[I.getX(t)]), b = find(weld[I.getX(t + 1)]), c = find(weld[I.getX(t + 2)]); par[b] = a; par[find(c)] = a; }
+    const minY = new Float32Array(key.size).fill(1e9);
+    for (let i = 0; i < n; i++) { const r = find(weld[i]); if (P.getY(i) < minY[r]) minY[r] = P.getY(i); }
+    const body = new Float32Array(n);
+    for (let i = 0; i < n; i++) body[i] = minY[find(weld[i])] < 1.38 ? 1 : 0;
+    geo.setAttribute('_s6body', new THREE.BufferAttribute(body, 1));
+  });
+}
+
 /** Upgrade a guest GLB template's body PBR textures to enhanced 1024px `hd/` sculpted-face & herringbone-wool maps. */
 async function upgradeGuestHdTextures(id, tpl) {
   if (typeof Image === 'undefined' || !tpl?.gltf?.scene) return;
@@ -769,6 +983,8 @@ async function upgradeGuestHdTextures(id, tpl) {
   ]);
   const { albedo, normal } = enhanceGuestFaceAndClothMaps(albedoImg, normalImg, tpl.gltf.scene);
   if (!albedo && !normal && !orm) return;
+  if (id === 'gilbert' && albedo?.image) { greyGilbertHair(tpl, albedo.image); albedo.needsUpdate = true; }
+  if (albedo?.image && liftBlanketShade(id, tpl, albedo.image)) albedo.needsUpdate = true;
   const touched = new Set();
   tpl.gltf.scene.traverse((o) => {
     if (!o.isMesh || !o.material || o.name === 'LOD0_alpha') return;
@@ -912,6 +1128,59 @@ async function upgradeGuestHdTextures(id, tpl) {
   });
 }
 
+/**
+ * Art pass 1: the M18 prisoner templates (clerk, old man, worker) wear a check wool blanket over the shoulders (guest kit 'blanket', ~900 tris
+ * baked into the one atlas mesh). On Paris pedestrians it read as a flat plaid patch slung over one shoulder and the
+ * upper back. The blanket is its own closed shell, so each LOD drops it: connected components (vertices welded by
+ * position across UV seams), the blanket = the shoulder-wide component between the belt and the neck (0.56-0.72 m
+ * across, bottom above 0.95 m, top under 1.6 m), wider than a waistcoat (0.5 m) and narrower than a jacket with its
+ * sleeves (~1 m). These templates are m15's own copies (loadCharacter does not cache), so M18 keeps its blankets.
+ */
+function stripPrisonerBlanket(id, tpl) {
+  // (the farmhand keeps his: under it his pale shirt carries the blanket's baked occlusion and dirt as dark camouflage-like
+  // blotches, worse than the shawl itself)
+  if (!/^prisoner_(clerk|oldman|worker)$/.test(id) || !tpl?.gltf?.scene) return 0;
+  let dropped = 0;
+  tpl.gltf.scene.traverse((o) => {
+    if (!o.isMesh || !/^LOD[0-2]$/.test(o.name) || !o.geometry?.index) return;
+    const geo = o.geometry, P = geo.attributes.position, I = geo.index, n = P.count;
+    const key = new Map(), weld = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      const k = `${Math.round(P.getX(i) * 2000)},${Math.round(P.getY(i) * 2000)},${Math.round(P.getZ(i) * 2000)}`;
+      let w = key.get(k); if (w === undefined) { w = key.size; key.set(k, w); } weld[i] = w;
+    }
+    const par = new Int32Array(key.size); for (let i = 0; i < par.length; i++) par[i] = i;
+    const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+    const T = I.count / 3;
+    for (let t = 0; t < T; t++) {
+      const a = find(weld[I.getX(t * 3)]), b = find(weld[I.getX(t * 3 + 1)]), c = find(weld[I.getX(t * 3 + 2)]);
+      par[b] = a; par[find(c)] = a;
+    }
+    const box = new Map();
+    for (let i = 0; i < n; i++) {
+      const r = find(weld[i]); let bb = box.get(r);
+      if (!bb) { bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; box.set(r, bb); }
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      if (x < bb[0]) bb[0] = x; if (y < bb[1]) bb[1] = y; if (z < bb[2]) bb[2] = z;
+      if (x > bb[3]) bb[3] = x; if (y > bb[4]) bb[4] = y; if (z > bb[5]) bb[5] = z;
+    }
+    const isBlanket = new Set();
+    for (const [r, bb] of box) {
+      const w = bb[3] - bb[0];
+      if (w > 0.56 && w < 0.72 && bb[1] > 0.95 && bb[4] < 1.6 && bb[4] - bb[1] > 0.25 && bb[5] - bb[2] < 0.32) isBlanket.add(r);
+    }
+    if (isBlanket.size !== 1) return;   // not found unambiguously: leave the mesh as built
+    const keep = [];
+    for (let t = 0; t < T; t++) {
+      if (isBlanket.has(find(weld[I.getX(t * 3)]))) { dropped++; continue; }
+      keep.push(I.getX(t * 3), I.getX(t * 3 + 1), I.getX(t * 3 + 2));
+    }
+    geo.setIndex(keep);
+    geo.clearGroups();
+  });
+  return dropped;
+}
+
 async function loadParisCivilianAssets() {
   if (!cachedAssetsPromise) {
     cachedAssetsPromise = (async () => {
@@ -921,6 +1190,8 @@ async function loadParisCivilianAssets() {
       ]);
       const tpls = {};
       ARCHETYPES.forEach((id, i) => { tpls[id] = tplList[i]; });
+      ARCHETYPES.forEach((id) => stripPrisonerBlanket(id, tpls[id]));
+      ARCHETYPES.forEach((id) => flagBodyCloth(tpls[id]));
       await Promise.all(ARCHETYPES.map((id) => upgradeGuestHdTextures(id, tpls[id])));
       const beretBaked = bakeHeadgearToHeadBone(tpls.prisoner_oldman);
       return { lib, tpls, beretBaked };
@@ -937,7 +1208,7 @@ async function loadParisCivilianAssets() {
  * Modulates ONLY vertices where `_mask.y > 0.05` for tactile woven wool/herringbone twill + dye tint,
  * while preserving crisp directional nose/cheek/brow shadow modeling and natural skin roughness on `_mask.x`.
  */
-function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
+function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0, heroEyes = false) {
   const mat = baseMat.clone();
   const hasTint = tintHex != null && mixAmt > 0.001;
   const c = new THREE.Color(hasTint ? tintHex : 0xffffff);
@@ -950,15 +1221,18 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
     sh.uniforms.s6ClothTint = { value: c };
     sh.uniforms.s6ClothMix = { value: hasTint ? mixAmt : 0.0 };
     sh.uniforms.s6SatMul = { value: satMul };
+    // (art pass 1) the eyeball disks below are UV spots of the civ_tram_driver atlas only: on the other templates the same
+    // UVs fall on clothing and drew a glossy, brightened oval (Gilbert's back); a uniform, so one program for all
+    sh.uniforms.s6HeroEyes = { value: heroEyes ? 1.0 : 0.0 };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 _mask;\nvarying vec2 vS6Mask;\nvarying vec2 vParisUv;\nvarying vec3 vBodyPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS6Mask = _mask.xy;\nvParisUv = uv;\nvBodyPos = position;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 _mask;\nattribute float _s6body;\nvarying vec2 vS6Mask;\nvarying vec2 vParisUv;\nvarying vec3 vBodyPos;\nvarying float vS6Body;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS6Mask = _mask.xy;\nvParisUv = uv;\nvBodyPos = position;\nvS6Body = _s6body;');
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-        uniform float s6Wrap; uniform float s6Sheen; uniform vec3 s6ClothTint; uniform float s6ClothMix; uniform float s6SatMul;
-        varying vec2 vS6Mask; varying vec2 vParisUv; varying vec3 vBodyPos;
+        uniform float s6Wrap; uniform float s6Sheen; uniform vec3 s6ClothTint; uniform float s6ClothMix; uniform float s6SatMul; uniform float s6HeroEyes;
+        varying vec2 vS6Mask; varying vec2 vParisUv; varying vec3 vBodyPos; varying float vS6Body;
         float s6Hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
         float s6PoreNoise(vec2 p) {
           vec2 i = floor(p); vec2 f = fract(p);
@@ -981,7 +1255,10 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
           float skinTone = 0.972 + poreDip * 0.038 + (pMed - 0.5) * 0.024;
           diffuseColor.rgb *= mix(1.0, skinTone, vS6Mask.x * 0.85);
         }
-        if (vS6Mask.y > 0.05 && vBodyPos.y < 1.49 && !(vParisUv.x < 0.36 && vParisUv.y > 0.44)) {
+        // (art pass 1, fix round: the body's clothing by its own flag - flagBodyCloth: a whole cloth shell that reaches
+        // below 1.38 m - instead of a height limit and the head's UV rectangle, which left the tram driver's left
+        // shoulder blade undyed and unwoven, a pale crescent on his back)
+        if (vS6Mask.y > 0.05 && vS6Body > 0.5) {
           if (s6ClothMix > 0.001) {
             float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
             vec3 dyed = s6ClothTint * (0.30 + lum * 1.52);
@@ -1015,7 +1292,9 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        bool isEyeballUv = (length(vParisUv - vec2(0.297, 0.195)) < 0.022 || length(vParisUv - vec2(0.471, 0.232)) < 0.022);
+        // (fix round: the eye disks' 0.022 UV radius reaches past the left eye into the coat's back island packed next to
+        // it - those coat texels were made glossy and lit up: the pale crescent on his upper back. Only the head, never cloth)
+        bool isEyeballUv = s6HeroEyes > 0.5 && vS6Mask.y < 0.05 && vBodyPos.y > 1.45 && (length(vParisUv - vec2(0.297, 0.195)) < 0.022 || length(vParisUv - vec2(0.471, 0.232)) < 0.022);
         if (isEyeballUv) {
           roughnessFactor = 0.12; // wet glossy living cornea strictly on the 2 eyeball disks!
         } else if (vS6Mask.x > 0.25) {
@@ -1032,7 +1311,7 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-        if (length(vParisUv - vec2(0.297, 0.195)) < 0.022 || length(vParisUv - vec2(0.471, 0.232)) < 0.022) {
+        if (s6HeroEyes > 0.5 && vS6Mask.y < 0.05 && vBodyPos.y > 1.45 && (length(vParisUv - vec2(0.297, 0.195)) < 0.022 || length(vParisUv - vec2(0.471, 0.232)) < 0.022)) {
           // Lift ONLY the 2 eyeball disks out of brow shadow so luminous blue-hazel iris & crisp catchlight sparkle cleanly!
           float eyeLum = dot(diffuseColor.rgb, vec3(0.333));
           reflectedLight.indirectDiffuse += diffuseColor.rgb * (0.55 + smoothstep(0.70, 0.92, eyeLum) * 0.75);
@@ -1059,7 +1338,7 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0) {
         #include <opaque_fragment>`,
       );
   };
-  mat.customProgramCacheKey = () => 's6shade_paris_civ_v7';
+  mat.customProgramCacheKey = () => 's6shade_paris_civ_v8';
   return mat;
 }
 
@@ -1120,6 +1399,11 @@ export async function buildParisRealCivilians(
   const btnMat   = new THREE.MeshStandardMaterial({ color: 0x3b2d22, roughness: 0.34, metalness: 0.16, name: 'paris:civ_button' });
   const seamMat  = new THREE.MeshStandardMaterial({ color: 0x12161e, roughness: 0.94, side: THREE.DoubleSide, name: 'paris:civ_seam' });
   const lapelMatCache = new Map();
+  const wingMatCache = new Map();
+  const getWingMat = (m) => {
+    if (!wingMatCache.has(m)) { const w = m.clone(); w.side = THREE.FrontSide; w.name = `${m.name}_front`; wingMatCache.set(m, w); }
+    return wingMatCache.get(m);
+  };
   const getLapelMat = (hex) => {
     const base = new THREE.Color(hex ?? 0x2b3648).multiplyScalar(0.32);
     const key = base.getHex();
@@ -1200,8 +1484,24 @@ export async function buildParisRealCivilians(
   };
   const collarRingGeo = new THREE.CylinderGeometry(0.064, 0.082, 0.060, 18, 1, true);
   // Subtle recessed interior throat plug strictly narrower than real textured LOD0 neck (NEVER sticks out as a separate flesh tube!)
-  const neckBridgeGeo = new THREE.CylinderGeometry(0.044, 0.050, 0.072, 14);
-  const jacketStandGeo = new THREE.CylinderGeometry(0.080, 0.100, 0.056, 18, 1, true, Math.PI * 0.22, Math.PI * 1.56);
+  // (art pass 1: seen from behind, the closed throat plug showed as a flat skin-coloured card on the nape and the collar
+  // stand's back half as a dark square below it — the throat plug is now its front half only, the stand only its two
+  // sides beside the lapels; the base mesh's own collar already closes the back of the neck)
+  const neckBridgeGeo = new THREE.CylinderGeometry(0.044, 0.050, 0.072, 14, 1, true, -Math.PI * 0.5, Math.PI);
+  const jacketStandGeo = (() => {
+    const a = new THREE.CylinderGeometry(0.080, 0.100, 0.056, 8, 1, true, Math.PI * 0.22, Math.PI * 0.34);
+    const b = new THREE.CylinderGeometry(0.080, 0.100, 0.056, 8, 1, true, Math.PI * 1.44, Math.PI * 0.34);
+    const pa = a.attributes, pb = b.attributes, na = pa.position.count;
+    const geo = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'uv']) {
+      const A = pa[k].array, B = pb[k].array, out = new Float32Array(A.length + B.length);
+      out.set(A); out.set(B, A.length);
+      geo.setAttribute(k, new THREE.BufferAttribute(out, pa[k].itemSize));
+    }
+    geo.setIndex([...a.index.array, ...Array.from(b.index.array, (i) => i + na)]);
+    a.dispose(); b.dispose();
+    return geo;
+  })();
   const makeNeckGradTex = () => {
     if (typeof document === 'undefined') return null;
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
@@ -1671,7 +1971,9 @@ export async function buildParisRealCivilians(
       const roll = new THREE.Mesh(sgn > 0 ? lapelRollL : lapelRollR, lapelMat);
       roll.castShadow = true; roll.receiveShadow = true;
       tg.add(roll);
-      const wing = new THREE.Mesh(sgn > 0 ? lapelWingL : lapelWingR, lapelMat);
+      // (art pass 1: front faces only — the wing strips' upper ends rise past the shoulder line and showed from behind as
+      // dark tabs standing on the shoulders; their fronts face outward, so the front view is unchanged)
+      const wing = new THREE.Mesh(sgn > 0 ? lapelWingL : lapelWingR, getWingMat(lapelMat));
       wing.castShadow = true; wing.receiveShadow = true;
       tg.add(wing);
     }
@@ -1827,7 +2129,7 @@ export async function buildParisRealCivilians(
     const key = `${presetIdx}:${baseMat.uuid}`;
     if (variantMats.has(key)) return variantMats.get(key);
     const p = WARDROBE_PRESETS[presetIdx];
-    const m = makeClothVariantMaterial(baseMat, p.tint, p.mix, p.sat);
+    const m = makeClothVariantMaterial(baseMat, p.tint, p.mix, p.sat, p.id === 'civ_tram_driver');
     variantMats.set(key, m);
     return m;
   };
@@ -2058,7 +2360,30 @@ export async function buildParisRealCivilians(
     return false;
   };
 
-  const hitsCollider = (x, z, list, pad) => {
+  // (fix round) the street furniture in a 4 m grid: the walkers ask "is this spot clear" several thousand times a frame
+  // and each ask walked every collider on the map. Each collider is filed under every cell its footprint (+0.5 m, the
+  // largest pad asked) touches; a query reads one cell. Same answers, a fraction of the work.
+  const colliderGrid = (list) => {
+    const G = 4, cells = new Map();
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      const r = (c.hl != null && c.hw != null ? Math.hypot(c.hl, c.hw) : (c.r || 0.5)) + 0.75;   // (a box corner: pad x sqrt 2)
+      for (let gx = Math.floor((c.x - r) / G); gx <= Math.floor((c.x + r) / G); gx++) {
+        for (let gz = Math.floor((c.z - r) / G); gz <= Math.floor((c.z + r) / G); gz++) {
+          const k = gx * 65536 + gz; const L = cells.get(k); if (L) L.push(c); else cells.set(k, [c]);
+        }
+      }
+    }
+    return (x, z) => cells.get(Math.floor(x / G) * 65536 + Math.floor(z / G)) || [];
+  };
+  const _gridOf = new Map();
+  const hitsCollider = (x, z, list0, pad) => {
+    let list = list0;
+    if (pad <= 0.5 && list0.length > 24) {
+      let q = _gridOf.get(list0);
+      if (!q || q.n !== list0.length) { q = { n: list0.length, at: colliderGrid(list0) }; _gridOf.set(list0, q); }
+      list = q.at(x, z);
+    }
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
       if (c.hl != null && c.hw != null) {
@@ -2452,9 +2777,19 @@ export async function buildParisRealCivilians(
   // Persistent temporal smoothing buffers (kills sudden sideways snaps, oscillation & chaotic bouncing around Notre-Dame!)
   const _wOffX = new Float64Array(N_W);
   const _wOffZ = new Float64Array(N_W);
+  const _wOvX = new Float64Array(N_W), _wOvZ = new Float64Array(N_W);
   const _wPrevX = new Float64Array(N_W);
   const _wPrevZ = new Float64Array(N_W);
   const _wSmoothHead = new Float64Array(N_W);
+  const _obsX = new Float64Array(96), _obsZ = new Float64Array(96), _obsY = new Float64Array(96), _obsR = new Float64Array(96);
+  // (art pass 1, fix round) obstacle step-aside state: path point, smoothed path tangent (direction of increasing
+  // distance), walking direction (+1 out, -1 back, 0 paused), lane offset along the path normal; the step-aside offset
+  // along that normal, its rate, and the side held for the current encounter (+1 / -1 along the normal, 0 none)
+  const _wBx = new Float64Array(N_W), _wBz = new Float64Array(N_W);
+  const _wTx = new Float64Array(N_W), _wTz = new Float64Array(N_W);
+  const _wDir = new Int8Array(N_W), _wDist = new Float64Array(N_W);
+  const _wLane = new Float64Array(N_W), _wLaneS = new Float64Array(N_W), _wLaneV = new Float64Array(N_W);
+  const _sL = new Float64Array(N_W), _sV = new Float64Array(N_W), _sSide = new Int8Array(N_W);
   let _lastCivT = -1e9;
 
   const canPlaceWalker = (w, cx, cz) => {
@@ -2479,12 +2814,17 @@ export async function buildParisRealCivilians(
     }
     const wantLod = pickLod(camera);
     const dt = t - _lastCivT;
-    const isSmoothStep = dt > 1e-4 && dt <= 0.45;
+    // (fix round) a live step integrates the walkers' offsets; a jump in time (load, seek, a long stall) re-solves them
+    // from scratch; anything else (paused, or the clock a hair behind the last frame) holds them as they are - a clock
+    // that stepped back a sixtieth of a second used to snap every offset to its solved value
+    const isSmoothStep = dt > 0 && dt <= 0.45;
+    const isJump = !(_lastCivT > -1e8) || dt > 0.45 || dt < -0.1;
 
     // Pass 1: Compute nominal deterministic positions, headings, velocities & natural Parisian right-hand lane keeping!
     for (let i = 0; i < walkers.length; i++) {
       const w = walkers[i];
       let px = w.homeX, pz = w.homeZ, heading = w.homeRy, walkAmt = 0, totalTravel = 0;
+      let _pathDist = 0, _pathDir = 0;
 
       if (w.path) {
         const { path, walkDur, pauseDur, cycleDur, phaseOffset, speed } = w;
@@ -2523,6 +2863,7 @@ export async function buildParisRealCivilians(
           heading = lerpAngle(hFwd + Math.PI, hFwd, tf * tf * (3 - 2 * tf));
         }
         [px, pz] = samplePolyline(path, dist);
+        _pathDist = dist; _pathDir = dir;
         if (walkAmt > 0.001) {
           const d0 = Math.max(0, Math.min(path.total, dist - dir * 0.55));
           const d1 = Math.max(0, Math.min(path.total, dist + dir * 0.60));
@@ -2533,14 +2874,41 @@ export async function buildParisRealCivilians(
         }
       }
       // Natural Parisian right-hand lane keeping (+0.42 m to walker's own right when clear -> automatic orderly 2-way sidewalk lanes!)
+      // (art pass 1, fix round: the lane offset was taken or dropped from one frame to the next where the kerb or a
+      // bench came within reach - a 0.42 m sideways jump; it now eases in and out at 0.33 m/s along the path normal,
+      // dropped already where the lane is blocked a stride ahead)
       const fX = Math.sin(heading), fZ = Math.cos(heading);
-      const rX = -fZ, rZ = fX;
       let laneX = px, laneZ = pz;
-      if (w.deckY == null && walkAmt > 0.05) {
-        const laneOff = 0.42 * walkAmt;
-        if (canPlaceWalker(w, px + rX * laneOff, pz + rZ * laneOff)) {
-          laneX = px + rX * laneOff;
-          laneZ = pz + rZ * laneOff;
+      _wBx[i] = px; _wBz[i] = pz; _wDir[i] = 0; _wTx[i] = 0; _wTz[i] = 0; _wLane[i] = 0;
+      if (w.path && w.path.total > 0.2) {
+        const dist = _pathDist;
+        const q0 = samplePolyline(w.path, Math.max(0, dist - 0.55)), q1 = samplePolyline(w.path, Math.min(w.path.total, dist + 0.6));
+        const tl = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]);
+        if (tl > 1e-4) {
+          const Tx = (q1[0] - q0[0]) / tl, Tz = (q1[1] - q0[1]) / tl, Nx = -Tz, Nz = Tx;
+          _wTx[i] = Tx; _wTz[i] = Tz;
+          _wDir[i] = walkAmt > 0.05 ? _pathDir : 0;
+          _wDist[i] = dist;
+          let tgt = 0;
+          if (w.deckY == null && walkAmt > 0.05) {
+            const off = 0.42 * walkAmt * _pathDir, qa = samplePolyline(w.path, dist + _pathDir * 0.9);
+            if (canPlaceWalker(w, px + Nx * off, pz + Nz * off) && canPlaceWalker(w, qa[0] + Nx * off, qa[1] + Nz * off)) tgt = off;
+          }
+          let ls = _wLaneS[i];
+          if (isSmoothStep) {
+            const vd = Math.max(-0.33, Math.min(0.33, (tgt - ls) * 2.0));
+            _wLaneV[i] += Math.max(-1.0 * dt, Math.min(1.0 * dt, vd - _wLaneV[i]));
+            ls += _wLaneV[i] * dt;
+          } else if (isJump) { ls = tgt; _wLaneV[i] = 0; }
+          if (ls && !canPlaceWalker(w, px + Nx * ls, pz + Nz * ls)) {
+            const back = ls - Math.sign(ls) * Math.min(Math.abs(ls), 0.33 * Math.max(dt, 1 / 60));
+            // (easing back may brush a kerb's margin for a moment, never off walkable ground)
+            const okBack = canPlaceWalker(w, px + Nx * back, pz + Nz * back) || (w.deckY == null && isGroundClear(px + Nx * back, pz + Nz * back, 0.05));
+            ls = okBack ? back : canPlaceWalker(w, px + Nx * ls * 0.5, pz + Nz * ls * 0.5) ? ls * 0.5 : 0;
+            _wLaneV[i] = 0;
+          }
+          _wLaneS[i] = ls; _wLane[i] = ls;
+          laneX = px + Nx * ls; laneZ = pz + Nz * ls;
         }
       }
       _wNomX[i] = laneX;
@@ -2558,6 +2926,156 @@ export async function buildParisRealCivilians(
     const LOOK_DIST = 3.60;
     const PASS_DIST = 2.65;
     const MIN_SEP = 1.08;
+    // (art pass 1) the squad, the garrison and their bodies are obstacles too: pedestrians walked straight through a man
+    // lying in the street, a crawling commando or a sentry at his post. Read-only (the walkers step round them; the
+    // sim never sees the pedestrians). Standing men 0.5 m, men lying or crawling 0.9 m (half a body and a bit).
+    let nObs = 0;
+    const units = [world.commandos, world.enemies];
+    for (const list of units) {
+      if (!list) continue;
+      for (const u of list) {
+        if (!u || u.removed || u.vehicle || u.state === 'inVehicle' || u.underwater || u.stance === 'swim' || u.stance === 'dive') continue;
+        if (!Number.isFinite(u.x) || !Number.isFinite(u.z)) continue;
+        const lying = !u.alive || u.stance === 'crawl' || u.stance === 'downed' || u.state === 'carried';
+        if (u.state === 'carried') continue;
+        if (nObs >= _obsX.length) break;
+        _obsX[nObs] = u.x; _obsZ[nObs] = u.z; _obsY[nObs] = u.y || 0; _obsR[nObs] = lying ? 0.9 : 0.5; nObs++;
+      }
+    }
+    // a place a walker may stand on that also keeps clear of them (the later passes - walkers making room for each
+    // other, the smoothing - must not push a walker back into a man he stepped round)
+    const canPlaceAvoid = (w, cx, cz) => {
+      if (!canPlaceWalker(w, cx, cz)) return false;
+      const yi = w.deckY != null ? w.deckY : 0.14;
+      for (let k = 0; k < nObs; k++) {
+        const r = _obsR[k] + 0.24, dx = cx - _obsX[k], dz = cz - _obsZ[k];
+        if (dx * dx + dz * dz < r * r && Math.abs(_obsY[k] - yi) <= 1.2) return false;
+      }
+      return true;
+    };
+    // Pass 1b (art pass 1, fix round): step aside round them. One side per encounter, held until the walker is past
+    // (the obstacles in his way decide it once: the smaller step, his right on a tie, a side whose ground is clear along
+    // the passage), and the step itself drives a per-walker offset along the path normal limited in rate (0.34 m/s, a
+    // drift that starts early) and acceleration (1 m/s^2): no re-picking the side every frame, no snapping (the first
+    // version zigzagged). Standing men need 0.5 + 0.36 m centre to centre, men lying or crawling 0.9 + 0.36 m.
+    const SA_V = 0.34, SA_A = 1.0;
+    const stepAside = (i, wantDt) => {
+      const w = walkers[i];
+      const Tx = _wTx[i], Tz = _wTz[i], dir = _wDir[i];
+      if (!Tx && !Tz) { _sL[i] = 0; _sV[i] = 0; _sSide[i] = 0; return; }
+      const Nx = -Tz, Nz = Tx;
+      const bx = _wBx[i], bz = _wBz[i], B = _wLane[i];
+      const yi = w.deckY != null ? w.deckY : 0.14;
+      const spd = w.speed || 1.1;
+      let lo = 0, hi = 0, nC = 0, farAhead = 0, nearAhead = 1e9;
+      if (dir !== 0) {
+        const fX = Tx * dir, fZ = Tz * dir;
+        for (let k = 0; k < nObs; k++) {
+          const R = _obsR[k] + 0.36;
+          const look = R + spd * (R / SA_V + SA_V / SA_A) + 0.5;
+          const dx = _obsX[k] - bx, dz = _obsZ[k] - bz;
+          if (dx > look || dx < -look || dz > look || dz < -look) continue;
+          if (Math.abs(_obsY[k] - yi) > 1.2) continue;
+          const ahead = dx * fX + dz * fZ;
+          if (ahead > look || ahead < -(R * 0.7 + 0.3)) continue;
+          const lat = dx * Nx + dz * Nz - B;           // obstacle across the walker's lane line (along the normal)
+          // in his way: within reach of his lane line, or of where he walks now (still easing back from a step)
+          if ((lat >= R || lat <= -R) && (lat - _sL[i] >= R || lat - _sL[i] <= -R)) continue;
+          const up = lat + R, dn = lat - R;             // offsets that clear it on the + / - side of the normal
+          if (!nC || up > hi) hi = up;
+          if (!nC || dn < lo) lo = dn;
+          if (ahead > farAhead) farAhead = ahead;
+          if (ahead < nearAhead) nearAhead = ahead;
+          nC++;
+        }
+      }
+      let target = 0;
+      if (dir === 0) target = _sL[i];                  // turning at a route end: stay put, keep the side
+      else if (!nC) _sSide[i] = 0;
+      else {
+        if (!_sSide[i]) {
+          // choose once: the smaller move from where he is, his own right on a near tie; then the ground along the
+          // passage must be clear on that side, else the other, else the side with more clear ground, shortened
+          const right = dir || 1;                        // +1: his right is +normal
+          const cur = _sL[i];
+          let pref = Math.abs(hi - cur) + 0.15 < Math.abs(lo - cur) ? 1 : Math.abs(lo - cur) + 0.15 < Math.abs(hi - cur) ? -1 : right;
+          const clearOn = (off) => {
+            let ok = 0, n = 0;
+            for (let a = 0.4; a <= farAhead + 1.4; a += 0.5) {
+              const q = samplePolyline(w.path, _wDist[i] + dir * a);
+              n++; if (canPlaceWalker(w, q[0] + Nx * (B + off), q[1] + Nz * (B + off))) ok++;
+            }
+            return n ? ok / n : 1;
+          };
+          const cp = clearOn(pref > 0 ? hi : lo);
+          if (cp < 1) {
+            const co = clearOn(pref > 0 ? lo : hi);
+            if (co > cp) pref = -pref;
+          }
+          _sSide[i] = pref;
+        }
+        target = _sSide[i] > 0 ? Math.max(0, hi) : Math.min(0, lo);
+      }
+      // the offset must stay on ground he may stand on a stride or two ahead too: shorten the target early (the rate
+      // limit then eases him back in time) instead of snapping back when the route brushes a kerb or a lamp
+      if (dir !== 0 && (target || _sL[i])) {
+        const okAhead = (L) => {
+          for (const a of [0, 0.6, 1.2]) { const q = samplePolyline(w.path, _wDist[i] + dir * a); if (!canPlaceWalker(w, q[0] + Nx * (B + L), q[1] + Nz * (B + L))) return false; }
+          return true;
+        };
+        if (target && !okAhead(target)) { let t2 = 0; for (const f of [0.75, 0.5, 0.25]) if (okAhead(target * f)) { t2 = target * f; break; } target = t2; }
+        else if (!target && Math.abs(_sL[i]) > 0.02 && !okAhead(_sL[i])) target = 0;
+      }
+      if (wantDt && !target && !_sL[i] && !_sV[i]) return;   // nothing to step round, none left to ease out of
+      if (!wantDt) {                                    // a jump in time (load, seek): be where he would be
+        _sL[i] = target; _sV[i] = 0;
+      } else {
+        // an obstacle met late (round a corner, just off a route end) gets a quicker step: the speed that still clears
+        // it before he is level with it, up to 0.65 m/s
+        let VMAX = SA_V, ACC = SA_A;
+        if (nC && nearAhead < 1e8 && Math.abs(target - _sL[i]) > 0.02) {
+          const tReach = Math.max(0.35, (nearAhead - 0.2) / spd);
+          VMAX = Math.min(0.65, Math.max(SA_V, (Math.abs(target - _sL[i]) / tReach) * 1.2));
+          ACC = Math.max(SA_A, VMAX * 3);
+        }
+        const dt = wantDt;
+        const vDes = Math.max(-VMAX, Math.min(VMAX, (target - _sL[i]) * 1.6));
+        const dv = Math.max(-ACC * dt, Math.min(ACC * dt, vDes - _sV[i]));
+        const v = _sV[i] + dv, nL = _sL[i] + v * dt;
+        // never onto ground a walker may not stand on: the new offset, else hold the last one, else ease back toward
+        // the lane at the same limited rate, else (rare: the route itself moved under him) the largest offset that is
+        const ok = (L) => canPlaceWalker(w, _wNomX[i] + Nx * L, _wNomZ[i] + Nz * L);
+        if (ok(nL)) { _sL[i] = nL; _sV[i] = v; }
+        else {
+          _sV[i] = 0;
+          if (!ok(_sL[i])) {
+            const back = _sL[i] - Math.sign(_sL[i]) * Math.min(Math.abs(_sL[i]), VMAX * dt);
+            // (easing back may brush a kerb's margin for a moment, never off walkable ground)
+            if (ok(back) || (w.deckY == null && isGroundClear(_wNomX[i] + Nx * back, _wNomZ[i] + Nz * back, 0.05))) _sL[i] = back;
+            else {
+              let best = 0;
+              for (let f = 0.75; f > 0.1; f -= 0.25) if (ok(_sL[i] * f)) { best = _sL[i] * f; break; }
+              _sL[i] = best;
+            }
+          }
+        }
+      }
+      if (_sL[i]) {
+        const ox = Nx * _sL[i], oz = Nz * _sL[i];
+        _wNomX[i] += ox; _wNomZ[i] += oz; _wPx[i] += ox; _wPz[i] += oz;
+      }
+    };
+    if (isSmoothStep || isJump) {
+      const wantDt = isSmoothStep ? dt : 0;
+      for (let i = 0; i < walkers.length; i++) stepAside(i, wantDt);
+    } else {
+      // paused (or the clock a hair behind): the offsets stay as they are
+      for (let i = 0; i < walkers.length; i++) {
+        if (!_sL[i] || (!_wTx[i] && !_wTz[i])) continue;
+        const ox = -_wTz[i] * _sL[i], oz = _wTx[i] * _sL[i];
+        _wNomX[i] += ox; _wNomZ[i] += oz; _wPx[i] += ox; _wPz[i] += oz;
+      }
+    }
     for (let iter = 0; iter < 4; iter++) {
       _wDx.fill(0);
       _wDz.fill(0);
@@ -2643,13 +3161,13 @@ export async function buildParisRealCivilians(
         const eLen = Math.hypot(ex, ez);
         const cap = eLen > 1.45 ? 1.45 / eLen : 1.0;
         const cx = _wNomX[i] + ex * cap, cz = _wNomZ[i] + ez * cap;
-        if (canPlaceWalker(w, cx, cz)) {
+        if (canPlaceAvoid(w, cx, cz)) {
           _wPx[i] = cx;
           _wPz[i] = cz;
-        } else if (canPlaceWalker(w, _wPx[i] + ox * 0.5, _wPz[i] + oz * 0.5)) {
+        } else if (canPlaceAvoid(w, _wPx[i] + ox * 0.5, _wPz[i] + oz * 0.5)) {
           _wPx[i] += ox * 0.5;
           _wPz[i] += oz * 0.5;
-        } else if (canPlaceWalker(w, _wPx[i] + ox * 0.25, _wPz[i] + oz * 0.25)) {
+        } else if (canPlaceAvoid(w, _wPx[i] + ox * 0.25, _wPz[i] + oz * 0.25)) {
           _wPx[i] += ox * 0.25;
           _wPz[i] += oz * 0.25;
         }
@@ -2658,28 +3176,44 @@ export async function buildParisRealCivilians(
 
     // Pass 2b: Exponential temporal smoothing of avoidance offset during live playback (ZERO sideways jitter/snapping!)
     if (isSmoothStep) {
-      const kOff = 1 - Math.exp(-5.0 * dt);
+      // (fix round) the solved offset is followed by a second-order filter: speed up to 1.4 m/s, acceleration up to
+      // 5 m/s^2 (was a 15 %-a-frame exponential: a solved place that moved 1 m dragged the walker 22 cm in one frame)
+      const OV = 1.4, OA = 5.0 * dt;
       for (let i = 0; i < walkers.length; i++) {
         const w = walkers[i];
         const tgtOx = _wPx[i] - _wNomX[i];
         const tgtOz = _wPz[i] - _wNomZ[i];
-        const smOx = _wOffX[i] + (tgtOx - _wOffX[i]) * kOff;
-        const smOz = _wOffZ[i] + (tgtOz - _wOffZ[i]) * kOff;
+        let vdx = (tgtOx - _wOffX[i]) * 3.0, vdz = (tgtOz - _wOffZ[i]) * 3.0;
+        const vl = Math.hypot(vdx, vdz); if (vl > OV) { vdx *= OV / vl; vdz *= OV / vl; }
+        let ax = vdx - _wOvX[i], az = vdz - _wOvZ[i];
+        const al = Math.hypot(ax, az); if (al > OA) { ax *= OA / al; az *= OA / al; }
+        const nvx = _wOvX[i] + ax, nvz = _wOvZ[i] + az;
+        const smOx = _wOffX[i] + nvx * dt, smOz = _wOffZ[i] + nvz * dt;
         const sx = _wNomX[i] + smOx, sz = _wNomZ[i] + smOz;
-        if (canPlaceWalker(w, sx, sz)) {
-          _wOffX[i] = smOx;
-          _wOffZ[i] = smOz;
-          _wPx[i] = sx;
-          _wPz[i] = sz;
+        if (canPlaceAvoid(w, sx, sz)) {
+          _wOffX[i] = smOx; _wOffZ[i] = smOz; _wOvX[i] = nvx; _wOvZ[i] = nvz;
+          _wPx[i] = sx; _wPz[i] = sz;
         } else {
-          // Hold previous smooth offset gently scaled back toward nominal (NEVER snap sideways on obstacle edge!)
-          const hOx = _wOffX[i] * 0.72, hOz = _wOffZ[i] * 0.72;
-          if (canPlaceWalker(w, _wNomX[i] + hOx, _wNomZ[i] + hOz)) {
-            _wOffX[i] = hOx; _wOffZ[i] = hOz;
-            _wPx[i] = _wNomX[i] + hOx; _wPz[i] = _wNomZ[i] + hOz;
-          } else {
-            _wOffX[i] = tgtOx; _wOffZ[i] = tgtOz;
+          // blocked: by a man he keeps clear of, slide round him (the place pushed out to the edge of his ring); else
+          // brake (half the speed), else hold the offset, else let it drift back toward the route a little; only then
+          // take the solved place (a hold that alternated with a 10 % drift made walkers shiver beside a commando)
+          const cands = [];
+          if (canPlaceWalker(w, sx, sz)) {
+            for (let k = 0; k < nObs; k++) {
+              const r = _obsR[k] + 0.25, ex = sx - _obsX[k], ez = sz - _obsZ[k], el = Math.hypot(ex, ez);
+              if (el >= r || el < 1e-4) continue;
+              cands.push([_obsX[k] + ex / el * r - _wNomX[i], _obsZ[k] + ez / el * r - _wNomZ[i], 0.5]);
+              break;
+            }
           }
+          cands.push([_wOffX[i] + nvx * 0.5 * dt, _wOffZ[i] + nvz * 0.5 * dt, 0.5], [_wOffX[i], _wOffZ[i], 0], [_wOffX[i] * 0.98, _wOffZ[i] * 0.98, 0]);
+          let done = false;
+          for (const [ox, oz, kv] of cands) {
+            if (!canPlaceAvoid(w, _wNomX[i] + ox, _wNomZ[i] + oz)) continue;
+            _wOffX[i] = ox; _wOffZ[i] = oz; _wOvX[i] = nvx * kv; _wOvZ[i] = nvz * kv;
+            _wPx[i] = _wNomX[i] + ox; _wPz[i] = _wNomZ[i] + oz; done = true; break;
+          }
+          if (!done) { _wOffX[i] = tgtOx; _wOffZ[i] = tgtOz; _wOvX[i] = 0; _wOvZ[i] = 0; }
         }
         // Physical step-speed clamp so no walker ever snaps or teleports sideways in a single frame!
         const mx = _wPx[i] - _wPrevX[i], mz = _wPz[i] - _wPrevZ[i];
@@ -2688,7 +3222,7 @@ export async function buildParisRealCivilians(
         if (mLen > maxStep && mLen < 4.0) {
           const cx = _wPrevX[i] + (mx / mLen) * maxStep;
           const cz = _wPrevZ[i] + (mz / mLen) * maxStep;
-          if (canPlaceWalker(w, cx, cz)) {
+          if (canPlaceAvoid(w, cx, cz)) {
             _wPx[i] = cx; _wPz[i] = cz;
             _wOffX[i] = cx - _wNomX[i]; _wOffZ[i] = cz - _wNomZ[i];
           }
@@ -2704,23 +3238,30 @@ export async function buildParisRealCivilians(
           const d2 = dx * dx + dz * dz;
           if (d2 >= 0.88 * 0.88) continue;
           const d = Math.sqrt(d2) || 1e-4;
-          const push = (0.92 - d) * 0.52;
+          const push = Math.min(0.03, (0.92 - d) * 0.4);   // (fix round: at most 3 cm a frame, was a snap)
           const nx = dx / d, nz = dz / d;
-          if (canPlaceWalker(wi, _wPx[i] + nx * push, _wPz[i] + nz * push)) {
+          if (canPlaceAvoid(wi, _wPx[i] + nx * push, _wPz[i] + nz * push)) {
             _wPx[i] += nx * push; _wPz[i] += nz * push;
             _wOffX[i] = _wPx[i] - _wNomX[i]; _wOffZ[i] = _wPz[i] - _wNomZ[i];
+            // (and no speed left toward the other: the filter would only pull him back in next frame)
+            const vn = _wOvX[i] * nx + _wOvZ[i] * nz; if (vn < 0) { _wOvX[i] -= nx * vn; _wOvZ[i] -= nz * vn; }
           }
-          if (canPlaceWalker(wj, _wPx[j] - nx * push, _wPz[j] - nz * push)) {
+          if (canPlaceAvoid(wj, _wPx[j] - nx * push, _wPz[j] - nz * push)) {
             _wPx[j] -= nx * push; _wPz[j] -= nz * push;
             _wOffX[j] = _wPx[j] - _wNomX[j]; _wOffZ[j] = _wPz[j] - _wNomZ[j];
+            const vn = _wOvX[j] * nx + _wOvZ[j] * nz; if (vn > 0) { _wOvX[j] -= nx * vn; _wOvZ[j] -= nz * vn; }
           }
         }
       }
-    } else {
+    } else if (isJump) {
       for (let i = 0; i < walkers.length; i++) {
         _wOffX[i] = _wPx[i] - _wNomX[i];
         _wOffZ[i] = _wPz[i] - _wNomZ[i];
+        _wOvX[i] = 0; _wOvZ[i] = 0;
       }
+    } else {
+      // held: where the last live frame left them (no snap to the solved places when the game pauses)
+      for (let i = 0; i < walkers.length; i++) { _wPx[i] = _wNomX[i] + _wOffX[i]; _wPz[i] = _wNomZ[i] + _wOffZ[i]; }
     }
 
     // Pass 3: Apply final collision-free positions, natural velocity-aligned heading & LOD/animation pose
@@ -2740,6 +3281,8 @@ export async function buildParisRealCivilians(
         }
         const kHead = 1 - Math.exp(-6.5 * dt);
         heading = lerpAngle(_wSmoothHead[i], heading, kHead);
+      } else if (!isJump && !forceAll) {
+        heading = _wSmoothHead[i];   // held (paused): as the last live frame left him
       } else if (walkAmt > 0.15) {
         const sx = px - _wNomX[i], sz = pz - _wNomZ[i];
         if (sx * sx + sz * sz > 0.0064) {
@@ -2832,20 +3375,27 @@ export async function buildParisRealCivilians(
     prevVisualFrame?.(dt, camera);
     if (!revalidatedAfterLoad && world.grid && world.bodySolids?.list?.length) revalidateLateSolids();
     if (dt > 0) {
-      civTime += dt;
       const wt = world.time || 0;
-      const err = wt - civTime;
-      if (Math.abs(err) > 0.12) civTime = wt;
-      else civTime += err * 0.25;
+      let next = civTime + dt;
+      const err = wt - next;
+      if (Math.abs(err) > 0.12) next = wt;
+      else next += err * 0.25;
+      // (fix round) never a small step back: a visual clock a few frames ahead of the sim waits for it
+      if (next < civTime && civTime - next < 0.25) next = civTime;
+      civTime = next;
     }
     updateCivilians(civTime, camera || null, false);
   };
 
   // Keep civTime synced to sim clock on BEL ticks without wasting AnimationMixer updates during logic-only fast-forward
+  // (art pass 1, fix round: only when it is far off - the visual frame keeps it in step. Snapping it to the sim time
+  // on every 20 Hz tick, between frames that advanced it by the frame time, made every walker stutter in a three-frame
+  // cycle: 0.6 / 1.0 / 1.4 of his stride per frame)
   if (world.onBelTick) {
     world.onBelTick(() => {
       if (!revalidatedAfterLoad && world.grid && world.bodySolids?.list?.length) revalidateLateSolids();
-      civTime = world.time || 0;
+      const wt = world.time || 0;
+      if (Math.abs(wt - civTime) > 0.25) civTime = wt;
     });
   }
 

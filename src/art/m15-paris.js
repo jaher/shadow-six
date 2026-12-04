@@ -25,6 +25,7 @@ import { PARIS_ILOT_POLYS } from './m15-paris-ilots.js';
 import { setStaticSolids, warmAvoidMasks } from '../world/body-clearance.js';
 import { HULL_PLANS } from './water/hulls.js';
 import { buildParisRealCivilians } from './m15-civilians.js';
+import { setGameplayGeometry } from '../engine/gameplay-geometry.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 const PARIS_BASE = 'assets/models/buildings/paris/';
@@ -204,6 +205,9 @@ function makeMetroSignTexture() {
   g.fillText('METROPOLITAIN', 512, 132);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  // (art pass 1: flipY off like the shop signs — loadParisGLB turns both plaque faces right-side-up and left-to-right;
+  // with the default flipY the glTF v-flip showed the lettering upside down)
+  t.flipY = false;
   t.anisotropy = 8;
   return t;
 }
@@ -1872,6 +1876,137 @@ function makeCartWoodPBR() {
 }
 
 /**
+ * Painted riveted iron / steel plate PBR (art pass 1): layered, weathered oil paint over iron — low-frequency repaint
+ * patches, rust weeping and soot drip streaks running down (V = world up on the GLBs' box-projected faces), sparse
+ * chips to bare dark iron, rivet columns and, for ship plating, staggered strake / butt seams with rust bleeding from
+ * them. The albedo is near-neutral (`base`) so the material colour keeps each surface's palette (the Eiffel
+ * Tower's 1944 brun-jaune), or carries the paint colour itself (`base` = the paint, material colour white).
+ * 512² canvases: diffuse (sRGB), normal, roughness.
+ */
+let PAINT_GRAIN = null;
+const PAINTED_IRON_SETS = new Map();
+/** Cached makePaintedIronPBR: materials that differ only by paint colour share one texture set. */
+function paintedIronSet(o) {
+  const k = JSON.stringify(o);
+  if (!PAINTED_IRON_SETS.has(k)) PAINTED_IRON_SETS.set(k, makePaintedIronPBR(o));
+  return PAINTED_IRON_SETS.get(k);
+}
+function makePaintedIronPBR({ seed = 1944, base = [232, 226, 216], plates = null, rivets = 4, chips = 90, streaks = 70,
+  rust = 0.22, soot = 0.20, waterline = 0, rustRGB = '112,58,30', sootRGB = '44,38,34', chipRGB = '52,42,36', primerRGB = '128,52,34' } = {}) {
+  if (!HAS_DOM) return {};
+  const S = 512;
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
+  const cD = mk(), cN = mk(), cR = mk();
+  const gD = cD.getContext('2d'), gN = cN.getContext('2d'), gR = cR.getContext('2d');
+  const R = makeRng(seed);
+  const [br, bg, bb] = base;
+  gD.fillStyle = `rgb(${br},${bg},${bb})`; gD.fillRect(0, 0, S, S);
+  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
+  gR.fillStyle = 'rgb(150,150,150)'; gR.fillRect(0, 0, S, S);
+  // tiled draw helper: everything wraps so the 512² tile repeats seamlessly
+  const wrapDraw = (x, y, w, h, fn) => { for (const ox of [0, -S, S]) for (const oy of [0, -S, S]) { if (x + ox + w < 0 || x + ox - w > S || y + oy + h < 0 || y + oy - h > S) continue; fn(x + ox, y + oy); } };
+  const blob = (g, x, y, r, col) => wrapDraw(x, y, r, r, (px, py) => {
+    const gr = g.createRadialGradient(px, py, 1, px, py, r); gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)'));
+    g.fillStyle = gr; g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill();
+  });
+  // 1) repaint patches & sun-faded / soot-dulled areas (irregular, overlapping, never a uniform sheet)
+  for (let i = 0; i < 46; i++) {
+    const x = R() * S, y = R() * S, r = 30 + R() * 110, k = R();
+    blob(gD, x, y, r, k < 0.4 ? `rgba(255,248,236,${0.06 + R() * 0.08})` : k < 0.75 ? `rgba(70,58,46,${0.05 + R() * 0.08})` : `rgba(150,120,88,${0.05 + R() * 0.06})`);
+    blob(gR, x, y, r * 0.8, k < 0.4 ? 'rgba(120,120,120,0.25)' : 'rgba(190,190,190,0.22)');
+  }
+  // 2) ship plating: strakes (horizontal) with staggered butt seams, rivet rows along both, rust bleeding below them
+  const seams = [];
+  if (plates) {
+    const rows = plates.rows, cols = plates.cols, rh = S / rows, cw = S / cols;
+    for (let r = 0; r < rows; r++) {
+      const y = Math.round(r * rh);
+      seams.push(['h', y]);
+      gD.fillStyle = 'rgba(30,26,22,0.38)'; gD.fillRect(0, y, S, 2);
+      gD.fillStyle = 'rgba(255,250,240,0.10)'; gD.fillRect(0, y + 2, S, 2);
+      gN.fillStyle = 'rgb(128,92,240)'; gN.fillRect(0, y, S, 2);
+      gN.fillStyle = 'rgb(128,168,240)'; gN.fillRect(0, y + 2, S, 2);
+      const off = (r % 2) * cw * 0.5 + (R() - 0.5) * cw * 0.15;
+      for (let c = 0; c <= cols; c++) {
+        const x = Math.round((c * cw + off) % S);
+        seams.push(['v', x, y, Math.round(rh)]);
+        gD.fillStyle = 'rgba(30,26,22,0.34)'; gD.fillRect(x, y, 2, Math.round(rh));
+        gN.fillStyle = 'rgb(92,128,240)'; gN.fillRect(x, y, 2, Math.round(rh));
+        gN.fillStyle = 'rgb(164,128,240)'; gN.fillRect(x + 2, y, 2, Math.round(rh));
+      }
+    }
+  }
+  // 3) rivets: columns (and plate seam rows) of small domed heads with a lit top and a shadowed foot
+  const rivet = (x, y) => {
+    gD.fillStyle = 'rgba(40,32,26,0.40)'; gD.fillRect(x - 1, y, 3, 3);
+    gD.fillStyle = 'rgba(255,248,236,0.30)'; gD.fillRect(x - 1, y - 1, 2, 2);
+    gN.fillStyle = 'rgb(128,170,236)'; gN.fillRect(x - 1, y - 2, 3, 2);
+    gN.fillStyle = 'rgb(128,88,236)'; gN.fillRect(x - 1, y + 1, 3, 2);
+  };
+  for (let c = 0; c < rivets; c++) {
+    const x = Math.round(R() * S), step = 9 + Math.round(R() * 5);
+    for (let y = Math.round(R() * step); y < S; y += step) rivet(x, y);
+  }
+  for (const s of seams) {
+    if (s[0] === 'h') for (let x = 4; x < S; x += 11) rivet(x, s[1] + 6);
+    else for (let y = s[2] + 6; y < s[2] + s[3] - 2; y += 11) rivet(s[1] + 6, y);
+  }
+  // 4) weeping rust & soot drips running down from seams, rivets and random pits (V up = canvas top)
+  const drip = (x, y0, len, w, col) => {
+    wrapDraw(x, y0 + len / 2, w, len, (px, py) => {
+      const top = py - len / 2;
+      const gr = gD.createLinearGradient(0, top, 0, top + len);
+      gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)'));
+      gD.fillStyle = gr; gD.fillRect(px - w / 2, top, w, len);
+      const rr = gR.createLinearGradient(0, top, 0, top + len);
+      rr.addColorStop(0, 'rgba(205,205,205,0.55)'); rr.addColorStop(1, 'rgba(205,205,205,0)');
+      gR.fillStyle = rr; gR.fillRect(px - w / 2, top, w, len);
+    });
+  };
+  for (let i = 0; i < streaks; i++) {
+    const k = R();
+    const col = k < 0.55 ? `rgba(${rustRGB},${rust + R() * 0.18})` : `rgba(${sootRGB},${soot + R() * 0.16})`;
+    const sx = seams.length && R() < 0.6 ? seams[Math.floor(R() * seams.length)] : null;
+    const x = sx ? (sx[0] === 'v' ? sx[1] + 3 : R() * S) : R() * S;
+    const y = sx ? (sx[0] === 'h' ? sx[1] + 5 : sx[2] + R() * sx[3]) : R() * S;
+    drip(x, y, 30 + R() * 170, 1.2 + R() * 3.2, col);
+  }
+  // 5) chips through the paint to dark bare iron / red lead primer, with a raised paint lip
+  for (let i = 0; i < chips; i++) {
+    const x = R() * S, y = R() * S, n = 5 + Math.floor(R() * 5), r0 = 1.2 + R() * (R() < 0.15 ? 6 : 2.6);
+    const primer = R() < 0.3;
+    wrapDraw(x, y, r0 * 2, r0 * 2, (px, py) => {
+      gD.beginPath();
+      for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2, rr = r0 * (0.55 + R() * 0.8); gD.lineTo(px + Math.cos(a) * rr, py + Math.sin(a) * rr); }
+      gD.closePath(); gD.fillStyle = primer ? `rgba(${primerRGB},0.80)` : `rgba(${chipRGB},0.85)`; gD.fill();
+      gR.fillStyle = 'rgb(222,222,222)'; gR.fillRect(px - r0, py - r0, r0 * 2, r0 * 2);
+      gN.fillStyle = 'rgb(128,150,240)'; gN.fillRect(px - r0, py - r0 - 1, r0 * 2, 1);
+    });
+  }
+  // 6) hull waterline: green-brown river scum and a darker wet band along the canvas bottom rows
+  if (waterline > 0) {
+    const h = Math.round(S * waterline);
+    const gr = gD.createLinearGradient(0, S - h, 0, S);
+    gr.addColorStop(0, 'rgba(60,64,40,0)'); gr.addColorStop(0.55, 'rgba(60,64,40,0.30)'); gr.addColorStop(1, 'rgba(36,40,26,0.55)');
+    gD.fillStyle = gr; gD.fillRect(0, S - h, S, h);
+    for (let i = 0; i < 40; i++) drip(R() * S, S - h * (0.3 + R() * 0.6), h, 2 + R() * 4, 'rgba(48,54,32,0.22)');
+  }
+  // fine paint texture so even clean plate is never a flat swatch (a small cached noise tile, pattern-filled)
+  if (!PAINT_GRAIN) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), id = g.createImageData(64, 64), Rn = makeRng(1944064);
+    for (let i = 0; i < id.data.length; i += 4) { const v = Rn() < 0.5 ? 0 : 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = Math.round(Rn() * 40); }
+    g.putImageData(id, 0, 0); PAINT_GRAIN = c;
+  }
+  gD.fillStyle = gD.createPattern(PAINT_GRAIN, 'repeat'); gD.fillRect(0, 0, S, S);
+  const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
+  const normalMap = new THREE.CanvasTexture(cN), roughnessMap = new THREE.CanvasTexture(cR);
+  // flipY off: canvas top = world up on the GLBs' box-projected side faces (v = 1 − height / 2.5 m after the glTF flip)
+  for (const t of [map, normalMap, roughnessMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.flipY = false; }
+  return { map, normalMap, roughnessMap };
+}
+
+/**
  * Authentic vertical Parisian painted-wood paneled shutters ("volets à panneaux" — ZERO horizontal vent slats!):
  * Vertical outer stiles, central rail, recessed vertical beveled panels & subtle vertical brushed wood grain.
  */
@@ -2340,15 +2475,25 @@ export function parisMaterial(rawName) {
   let m;
   switch (key) {
     // 1940s "Brun Tour Eiffel" weathered riveted wrought iron
+    // (art pass 1: the shared chipped 'steel' sheet read as speckled cork / timber on the tower's girders; now painted
+    // riveted puddle iron — layered brun-jaune paint, rust weeping and soot drips down the members, chips to bare iron —
+    // in the same three tints)
     case 'eiffel_iron':
-      m = tintedDressing('steel', 0xa28364, { roughness: 0.58, metalness: 0.34, normalScale: 1.35, macro: 1.5, name: key });
-      break;
     case 'eiffel_dark':
-      m = tintedDressing('steel', 0x765e47, { roughness: 0.62, metalness: 0.38, normalScale: 1.40, macro: 1.5, name: key });
+    case 'eiffel_deck': {
+      const spec = {
+        eiffel_iron: [0xa28364, 0.30],
+        eiffel_dark: [0x765e47, 0.34],
+        eiffel_deck: [0x928470, 0.20],
+      }[key];
+      const pbr = paintedIronSet({ seed: 19440825, rivets: 5, chips: 70, streaks: 64, rust: 0.20, soot: 0.18 });
+      m = new THREE.MeshStandardMaterial({
+        color: spec[0], ...pbr, normalScale: new THREE.Vector2(0.9, 0.9),
+        roughness: 1.0, metalness: spec[1], name: `paris:${key}`,
+      });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.5, grime: 0.35 });
       break;
-    case 'eiffel_deck':
-      m = tintedDressing('steel', 0x928470, { roughness: 0.74, metalness: 0.24, normalScale: 1.30, macro: 1.5, name: key });
-      break;
+    }
     // Rich 10-tone weathered 1940 pre-Malraux Parisian facade palette (André Zucca Agfacolor coal-smoke patina!)
     case 'stone_limestone':
       // Gentle warm sky-bounce ambient floor keeps shaded right-row Haussmann facades in r42-04 legible instead of near-black!
@@ -2975,9 +3120,15 @@ export function parisMaterial(rawName) {
     case 'terracotta':
       m = tintedDressing('roofTerracotta', 0xc26e48, { roughness: 0.86, metalness: 0.0, normalScale: 1.45, macro: 1.5, name: key });
       break;
-    case 'gold_gilt':
-      m = new THREE.MeshStandardMaterial({ color: 0xc9a344, roughness: 0.40, metalness: 0.72, name: `paris:${key}` });
+    case 'gold_gilt': {
+      // (art pass 1: was one flat untextured gold — the Concorde fountain tiers read as smooth olive plastic) aged
+      // gilding: tarnish blooms, verdigris weeping down from the joints, rubbed-through spots to the dark bronze below
+      const pbr = paintedIronSet({ seed: 19440840, rivets: 0, chips: 26, streaks: 60, rust: 0.22, soot: 0.16,
+        rustRGB: '74,108,84', sootRGB: '70,56,30', chipRGB: '70,52,30', primerRGB: '96,74,40' });
+      m = new THREE.MeshStandardMaterial({ color: 0xc9a344, ...pbr, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.70, metalness: 0.72, name: `paris:${key}` });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.2, grime: 0.25 });
       break;
+    }
     case 'dome_gold': {
       const pbr = makeAntiqueGoldPBR();
       m = new THREE.MeshStandardMaterial({
@@ -3195,6 +3346,34 @@ export function parisMaterial(rawName) {
         name: 'paris:conciergerie_plaque',
       });
       break;
+    // Painted steel for the Seine boats (GLB_MAT_REMAP): riveted plate with rust weeping, chips and river scum
+    case 'boat_topsides':
+    case 'boat_cabin':
+    case 'boat_trim':
+    case 'boat_trim_pale':
+    case 'boat_white':
+    case 'barge_hull':
+    case 'boat_antifoul': {
+      const spec = {
+        // [paint colour, plated hull set?, metalness]
+        boat_topsides:  [0x5c6468, true, 0.30],
+        boat_cabin:     [0x767c7e, false, 0.26],
+        boat_trim:      [0x464c50, false, 0.30],
+        boat_trim_pale: [0xa0a29e, false, 0.20],
+        boat_white:     [0xc4c0b4, false, 0.12],
+        barge_hull:     [0x343638, true, 0.34],
+        boat_antifoul:  [0x7c3224, true, 0.10],
+      }[key];
+      const pbr = spec[1]
+        ? paintedIronSet({ seed: 19440830, plates: { rows: 4, cols: 2 }, rivets: 0, chips: 110, streaks: 90, rust: 0.30, soot: 0.22, waterline: 0.16 })
+        : paintedIronSet({ seed: 19440831, rivets: 2, chips: 110, streaks: 80, rust: 0.28, soot: 0.20 });
+      m = new THREE.MeshStandardMaterial({ color: spec[0], ...pbr, normalScale: new THREE.Vector2(1.0, 1.0), roughness: 1.0, metalness: spec[2], name: `paris:${key}` });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.3, grime: 0.30 });
+      break;
+    }
+    case 'boat_canvas':
+      m = tintedDressing('canvas', 0x8d8466, { roughness: 0.92, metalness: 0.0, normalScale: 1.3, macro: 1.3, name: key });
+      break;
     case 'cafe_awning':
       m = tintedDressing('canvas', 0x902626, { roughness: 0.88, metalness: 0.0, normalScale: 1.35, macro: 1.45, name: key });
       break;
@@ -3215,6 +3394,49 @@ export function parisMaterial(rawName) {
   return m;
 }
 
+/**
+ * Per-GLB material substitutions (art pass 1): the Blender boats borrow street materials as colour stand-ins (zinc
+ * roofing for the steel topsides and wheelhouse, plaster trim for painted bulkheads and strakes, awning canvas for the
+ * antifouling) — at play zoom the roof seams read as blue tiles on the hulls. Each name maps to a painted-steel finish.
+ */
+const GLB_MAT_REMAP = {
+  'paris_patrol_boat.glb': {
+    cafe_awning: 'boat_antifoul', roof_zinc_mid: 'boat_topsides', roof_zinc: 'boat_cabin', stone_trim: 'boat_trim',
+    stone_pale: 'boat_trim_pale', book_pages: 'boat_canvas',
+  },
+  'paris_barge.glb': { cafe_awning: 'boat_antifoul', stone_trim: 'boat_white', iron_wrought: 'barge_hull' },
+};
+
+/**
+ * Art pass 1: sculptural refinements of structure GLBs the game measures for gameplay (the Arc de Triomphe's pier groups,
+ * battle panels, spandrel Fames and attic shields; the Concorde fountains' tritons, sea gods and the gilded bowl lips that
+ * used to lid the bowls). The authored GLB stays as it is and keeps being what gameplay measures; its replaced triangles
+ * (runs [first, count] per authored material, tools/blender/paris/pass1_drop.py) are left out of the DRAWN geometry
+ * (engine/gameplay-geometry.js), and the new pieces (<name>.pass1.glb, PARIS_PASS1_OVERLAY=1 builds) are drawn over it
+ * under a `userData.clip = false` group that no gameplay measure reads.
+ */
+const PASS1_DROP = {
+  'arc_de_triomphe.glb': {"stone_pale":[[36,834],[872,37],[911,16],[929,4],[935,11],[948,7],[957,820],[1779,7],[1788,11],[1803,22],[1827,7],[1836,7],[1845,2],[1851,7],[1860,2],[1864,7],[1875,7],[1892,834],[2728,37],[2767,16],[2785,4],[2791,11],[2804,7],[2813,820],[3635,7],[3644,11],[3659,22],[3683,7],[3692,7],[3701,2],[3707,7],[3716,2],[3720,7],[3731,7]],"stone_trim":[[396,218],[616,25],[643,91],[736,19],[757,4],[763,20],[787,7],[828,218],[1048,25],[1075,91],[1168,19],[1189,4],[1195,20],[1219,7],[1620,218],[1840,25],[1867,91],[1960,19],[1981,4],[1987,20],[2011,7],[2052,218],[2272,25],[2299,91],[2392,19],[2413,4],[2419,20],[2443,7],[2760,12],[2784,12],[2808,12],[2832,12],[2856,12],[2880,12],[2904,12],[2928,12],[2952,12],[2976,12],[3000,12],[3024,12],[3048,12],[3072,12],[3096,12],[3120,12],[3144,12],[3168,12],[3192,12],[3216,12],[3240,24]],"stone_aged":[[108,24],[156,24],[288,24],[336,24]],"stone_statue":[[0,808]]},
+  'concorde_obelisk.glb': {"paris_green":[[0,296],[298,8],[308,4],[316,40],[358,30],[390,10],[402,14],[422,8],[436,4],[484,2],[600,2],[616,2],[624,12],[644,4],[650,4],[656,4],[662,4],[668,8],[678,4],[684,4],[690,4],[696,4],[702,8],[712,4],[718,4],[724,4],[730,4],[736,2],[758,8],[786,198],[986,8],[996,4],[1004,40],[1046,30],[1078,8],[1088,14],[1108,8]],"gold_gilt":[[48,418],[468,38],[510,6],[518,8],[528,2],[536,8],[550,14],[570,2],[576,2],[586,2],[590,10],[602,2],[608,2],[614,2],[622,4],[628,2],[634,2],[642,2],[648,2],[654,2],[660,2],[666,22],[690,2],[694,24],[724,2],[744,2],[748,4],[758,4],[764,14],[788,2],[792,12],[806,2],[810,10],[830,2],[834,14],[850,2],[854,408],[1264,38],[1306,6],[1314,8],[1324,2],[1332,8],[1346,12],[1364,2],[1370,2],[1380,2],[1384,2],[1388,2],[1394,2],[1400,2],[1408,2],[1412,2],[1418,2],[1426,2],[1432,2],[1438,2],[1444,2],[1450,22],[1474,2],[1478,22],[1526,4],[1536,2],[1540,6],[1556,2],[1560,4],[1566,2],[1570,4],[1584,2],[1588,4],[1594,2],[1598,42]]},
+};
+const PASS1_OVERLAY = { 'arc_de_triomphe.glb': 'arc_de_triomphe.pass1.glb', 'concorde_obelisk.glb': 'concorde_obelisk.pass1.glb' };
+
+/** Drawn geometry without the replaced triangle runs; gameplay keeps measuring `geo`. */
+function dropRuns(geo, runs) {
+  const idx = geo.index;
+  if (!idx || !runs?.length) return geo;
+  const T = idx.count / 3, drop = new Uint8Array(T);
+  for (const [a, n] of runs) for (let t = a; t < a + n && t < T; t++) drop[t] = 1;
+  const keep = [];
+  for (let t = 0; t < T; t++) if (!drop[t]) keep.push(idx.getX(t * 3), idx.getX(t * 3 + 1), idx.getX(t * 3 + 2));
+  const drawn = new THREE.BufferGeometry();
+  for (const k of Object.keys(geo.attributes)) drawn.setAttribute(k, geo.attributes[k]);
+  drawn.setIndex(new THREE.BufferAttribute(keep.length > 65535 * 3 || geo.attributes.position.count > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), 1));
+  drawn.boundingBox = geo.boundingBox; drawn.boundingSphere = geo.boundingSphere;
+  setGameplayGeometry(drawn, geo);
+  return drawn;
+}
+
 /** Load and cache a Blender-authored Paris GLB with Shadow Six PBR materials applied. */
 function loadParisGLB(file) {
   if (!HAS_DOM) return Promise.resolve(new THREE.Group());
@@ -3227,8 +3449,10 @@ function loadParisGLB(file) {
         o.castShadow = true;
         o.receiveShadow = true;
         const origName = Array.isArray(o.material) ? '' : (o.material?.name || '');
-        if (Array.isArray(o.material)) o.material = o.material.map((m) => parisMaterial(m?.name));
-        else o.material = parisMaterial(o.material?.name);
+        const remap = GLB_MAT_REMAP[file];
+        const matFor = (n) => parisMaterial((remap && remap[String(n || '').replace(/\.\d+$/, '')]) || n);
+        if (Array.isArray(o.material)) o.material = o.material.map((m) => matFor(m?.name));
+        else o.material = matFor(o.material?.name);
         // Project exact face-aligned [0..1]×[0..1] UVs onto the Luxor Obelisk shaft so all 3 carved hieroglyph columns align cleanly on every face!
         if (origName === 'obelisk_granite' && o.geometry?.attributes?.position) {
           const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
@@ -3258,7 +3482,7 @@ function loadParisGLB(file) {
           o.geometry = geo;
         }
         // Guarantee every 1940s Paris shopfront signboard, vitrine window, lancet stained glass & obelisk plaque reads strictly right-side-up & left-to-right!
-        if ((origName.startsWith('sign_') || origName === 'glass_shop' || origName === 'glass_lancet' || origName === 'obelisk_plaque') && o.geometry?.attributes?.position && o.geometry?.attributes?.uv) {
+        if ((origName.startsWith('sign_') || origName === 'glass_shop' || origName === 'glass_lancet' || origName === 'obelisk_plaque' || origName === 'metro_sign') && o.geometry?.attributes?.position && o.geometry?.attributes?.uv) {
           const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
           const pos = geo.attributes.position;
           const uv = geo.attributes.uv;
@@ -3305,8 +3529,19 @@ function loadParisGLB(file) {
           uv.needsUpdate = true;
           o.geometry = geo;
         }
+        const runs = PASS1_DROP[file]?.[origName.replace(/\.\d+$/, '')];
+        if (runs) o.geometry = dropRuns(o.geometry, runs);
       });
-      resolve(root);
+      const ovl = PASS1_OVERLAY[file];
+      if (!ovl) { resolve(root); return; }
+      loadParisGLB(ovl).then((over) => {
+        const grp = new THREE.Group();
+        grp.name = 'paris:pass1_overlay';
+        grp.userData.clip = false;   // drawn only: no nav / overhead / sight / top measure reads it
+        grp.add(over);
+        root.add(grp);
+        resolve(root);
+      }, () => resolve(root));
     }, undefined, reject);
   });
   GLB_CACHE.set(file, p);
@@ -4005,16 +4240,319 @@ function buildParisGroundDressing(world) {
   const flowerCobaltMat = makeFlowerbedMat('cobalt_delph');
   const flowerGoldMat = makeFlowerbedMat('gold_marigold');
   const flowerWhiteMat = makeFlowerbedMat('white_hydrangea');
-  const bloomRedMat = new THREE.MeshStandardMaterial({ color: 0xbf3830, roughness: 0.86, name: 'paris:bloom_red' });
-  const bloomGoldMat = new THREE.MeshStandardMaterial({ color: 0xdca732, roughness: 0.86, name: 'paris:bloom_gold' });
-  const bloomCobaltMat = new THREE.MeshStandardMaterial({ color: 0x3b64a4, roughness: 0.86, name: 'paris:bloom_cobalt' });
-  const bloomRosePinkMat = new THREE.MeshStandardMaterial({ color: 0xc88890, roughness: 0.86, name: 'paris:bloom_rose_pink' });
   const hoopGeo = new THREE.TorusGeometry(0.28, 0.025, 5, 8, Math.PI);
   const urnPedGeo = new THREE.BoxGeometry(0.56, 0.44, 0.56);
   const urnBowlGeo = new THREE.CylinderGeometry(0.32, 0.16, 0.46, 10);
   const urnTopGeo = new THREE.SphereGeometry(0.28, 8, 6);
   const topiaryGeo = new THREE.ConeGeometry(0.42, 1.15, 8);
   const bloomClusterGeo = new THREE.DodecahedronGeometry(0.22, 0);
+
+  // --- Art pass 1 (user 12-04: "Paris, garden flowers need some work"): late-August bedding plants, instanced ---
+  // Was: per bed, a ring of dodecahedron 'cushions' each crowned by one smooth coloured blob (two Meshes per clump, a
+  // regular circle, every blob the same colour) over flat-colour or flower-dotted 'carpet' soil. Now: plants scattered in
+  // irregular clumps with soil gaps between them (minimum spacing, clump centres, a trampled patch in some beds given
+  // the street fighting), each a low leafy mound sunk into the soil with 2-6 flower heads at varied heights; mixed
+  // period bedding per bed (geraniums, salvia, begonias, marigolds, rudbeckia, ageratum, dahlias, cannas), a few spent
+  // brown heads; spikes (delphinium / salvia / canna) in the blue and red beds. Solid low-poly shapes (no cards: no back
+  // faces, no alpha), one InstancedMesh per part per bed (3 draws a bed instead of ~2 per clump), colours per instance.
+  // The beds' soil is a textured loam (crumbs, stones, fallen petals) that shows between the plants.
+  const FLOWER_PALETTES = {
+    red:      { main: ['#c4271f', '#b31d26', '#d23a2c', '#a81a1c'], comp: ['#d86a78', '#ead9c8', '#e8a23a'], spike: '#b8202c' },
+    pink:     { main: ['#d0788a', '#c25a72', '#e4a2b0', '#b84a64'], comp: ['#eee6da', '#c22a24', '#9a6ab8'], spike: '#c0507a' },
+    white:    { main: ['#ece8dc', '#e6dcc4', '#f1ede4', '#dcd2bc'], comp: ['#e0b0b8', '#b6a6d2', '#d23a2c'], spike: '#e6e0d2' },
+    gold:     { main: ['#e29a1e', '#d8801e', '#ecb22c', '#c86a18'], comp: ['#a8441c', '#efe0a8', '#c22a1f'], spike: '#d06a1a' },
+    cobalt:   { main: ['#4a62b2', '#5a78c6', '#6c64b4', '#3e549e'], comp: ['#ece8dc', '#a884c8', '#d0788a'], spike: '#4c66b8' },
+    lavender: { main: ['#8a70a8', '#7a5e9c', '#9c86bc', '#6c5690'], comp: ['#ece8dc', '#d0788a', '#4a62b2'], spike: '#7a62a4' },
+  };
+  const LEAF_TONES = ['#355a2c', '#3f6634', '#4a7038', '#30502a', '#557a3c', '#3a5e36'];
+  const SPENT_TONES = ['#6e4a30', '#7d5c3a', '#5e4630', '#8a7448'];
+  // (fix round) low edging plants along the curb: sweet alyssum, ageratum
+  const EDGINGS = {
+    alyssum:  { leaf: ['#4d6e3c', '#58784a'], bloom: ['#f2efe6', '#ebe6da', '#f6f3ec', '#e2dccd'] },
+    ageratum: { leaf: ['#40603a', '#4a6a40'], bloom: ['#8c88cc', '#7f7ac0', '#9a90d0', '#756fb4'] },
+  };
+  const EDGE_FOR = { red: 'alyssum', pink: 'alyssum', white: 'ageratum', gold: 'ageratum', cobalt: 'alyssum', lavender: 'alyssum' };
+  const SOIL_TONE = new THREE.Color('#3a2d21');
+  // (fix round) the plants were 20-facet icosahedra (cut gems close up): now smooth-shaded low shapes with vertex
+  // shade (dark contact ring at the base of a mound, a darker eye in a flower) and a leaf texture on the mounds.
+  // Triangle winding is set outward from each shape's core; normals are smooth (shared vertices).
+  const orientOutward = (pos, idx, core) => {
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Vector3();
+    for (let t = 0; t < idx.length; t += 3) {
+      a.fromArray(pos, idx[t] * 3); b.fromArray(pos, idx[t + 1] * 3); c.fromArray(pos, idx[t + 2] * 3);
+      n.subVectors(b, a).cross(m.subVectors(c, a));
+      m.copy(a).add(b).add(c).multiplyScalar(1 / 3).sub(core);
+      if (n.dot(m) < 0) { const s = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = s; }
+    }
+  };
+  const flowerMoundGeo = (() => {   // lumpy dome: apex + 2 rings of 7 (21 tris), base ring at the soil
+    const seg = 7, R = makeRng(4417);
+    const pos = [0, 1, 0], col = [1, 1, 1], uv = [0.5, 0.5];
+    for (const [rr, yy, cc, off] of [[0.70, 0.76, 0.88, 0.5], [1.0, 0.0, 0.50, 0]]) {
+      for (let k = 0; k < seg; k++) {
+        const a = ((k + off) / seg) * Math.PI * 2, j = rr * (0.84 + R() * 0.3);
+        const x = Math.cos(a) * j, z = Math.sin(a) * j;
+        pos.push(x, yy + (rr < 1 ? (R() - 0.5) * 0.16 : 0), z); col.push(cc, cc, cc); uv.push(0.5 + x * 0.5, 0.5 + z * 0.5);
+      }
+    }
+    const idx = [];
+    for (let k = 0; k < seg; k++) {
+      const r1 = 1 + k, r1n = 1 + (k + 1) % seg, r2 = 1 + seg + k, r2n = 1 + seg + (k + 1) % seg;
+      idx.push(0, r1, r1n, r1, r2n, r1n, r1, r2, r2n);
+    }
+    orientOutward(pos, idx, new THREE.Vector3(0, 0.2, 0));
+    const gm = new THREE.BufferGeometry();
+    gm.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    gm.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    gm.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    gm.setIndex(idx); gm.computeVertexNormals();
+    return gm;
+  })();
+  const flowerHeadGeo = (() => {   // low domed bloom, softly scalloped rim round a darker eye (20 tris)
+    const pos = [0, 0.55, 0], col = [0.74, 0.7, 0.64];
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2, r = k % 2 ? 0.86 : 1.0;
+      pos.push(Math.cos(a) * r, k % 2 ? 0.2 : 0.12, Math.sin(a) * r); col.push(1, 1, 1);
+    }
+    pos.push(0, -0.3, 0); col.push(0.6, 0.6, 0.6);
+    const idx = [];
+    for (let k = 0; k < 10; k++) { const a = 1 + k, b = 1 + (k + 1) % 10; idx.push(0, a, b, 11, b, a); }
+    orientOutward(pos, idx, new THREE.Vector3(0, 0.08, 0));
+    const gh = new THREE.BufferGeometry();
+    gh.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    gh.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    gh.setIndex(idx); gh.computeVertexNormals();
+    return gh;
+  })();
+  const flowerSpikeGeo = (() => {
+    const gs = new THREE.ConeGeometry(1, 1, 6); gs.translate(0, 0.5, 0);
+    const P = gs.attributes.position, col = [];
+    for (let i = 0; i < P.count; i++) { const k = 0.72 + 0.28 * Math.max(0, Math.min(1, P.getY(i))); col.push(k, k, k); }
+    gs.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return gs;
+  })();
+  const flowerLeafTex = (() => {   // overlapping leaves, near-white (the instance colour gives the green)
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+    const gx = c.getContext('2d'), Rl = makeRng(19440826);
+    gx.fillStyle = '#9c9c9c'; gx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 520; i++) {
+      const x = Rl() * S, y = Rl() * S, a = Rl() * Math.PI, l = 9 + Rl() * 14, w = l * (0.38 + Rl() * 0.2), v = 168 + Math.floor(Rl() * 84);
+      for (const [dx, dy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
+        if (x + dx < -l || x + dx > S + l || y + dy < -l || y + dy > S + l) continue;
+        gx.save(); gx.translate(x + dx, y + dy); gx.rotate(a);
+        gx.fillStyle = `rgb(${v},${v},${v})`; gx.beginPath(); gx.ellipse(0, 0, l, w, 0, 0, Math.PI * 2); gx.fill();
+        gx.strokeStyle = `rgba(70,70,70,0.35)`; gx.lineWidth = 1; gx.beginPath(); gx.moveTo(-l * 0.85, 0); gx.lineTo(l * 0.85, 0); gx.stroke();
+        gx.restore();
+      }
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    return t;
+  })();
+  const flowerLeafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: flowerLeafTex, vertexColors: true, roughness: 0.9, metalness: 0.0, name: 'paris:bedding_leaf' });
+  const flowerBloomMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.78, metalness: 0.0, name: 'paris:bedding_bloom' });
+  const gardenSoilMat = (() => {
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+    const gx = c.getContext('2d'), Rs = makeRng(19440823);
+    gx.fillStyle = '#3a2d21'; gx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 1400; i++) {   // loam crumbs and clods
+      const x = Rs() * S, y = Rs() * S, r = 0.8 + Rs() * 2.6, k = Rs();
+      gx.fillStyle = k < 0.45 ? '#2a2018' : k < 0.8 ? '#4a3a2a' : '#5a4a36';
+      gx.beginPath(); gx.arc(x, y, r, 0, Math.PI * 2); gx.fill();
+    }
+    for (let i = 0; i < 90; i++) {     // pale grit / small stones
+      gx.fillStyle = Rs() < 0.5 ? '#8a8070' : '#a49a88';
+      gx.fillRect(Rs() * S, Rs() * S, 1 + Rs() * 2, 1 + Rs() * 2);
+    }
+    for (let i = 0; i < 40; i++) {     // fallen petals and dry leaves
+      gx.fillStyle = ['#a8302a', '#d8c8a8', '#c88a2a', '#6a5a30'][Math.floor(Rs() * 4)];
+      gx.fillRect(Rs() * S, Rs() * S, 1.5 + Rs() * 2.5, 1 + Rs() * 1.5);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.6, 1.6); t.anisotropy = 4;
+    return new THREE.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: 0.97, metalness: 0.0, name: 'paris:garden_soil_loam' });
+  })();
+  // (the two rectangular border beds keep the carpet material's depth bias: same draw state, soil instead of dots)
+  const gardenSoilBedMat = gardenSoilMat.clone();
+  gardenSoilBedMat.polygonOffset = true; gardenSoilBedMat.polygonOffsetFactor = -2.0; gardenSoilBedMat.polygonOffsetUnits = -4;
+  gardenSoilBedMat.name = 'paris:garden_soil_loam_bed';
+  /**
+   * Plant a bed over its soil top (art pass 1, fix round - the first version planted into the old blob ellipses and
+   * left a bare-loam ring round a confetti disc: 23-39 % plant cover on the big beds). `soil` is the bed's soil mesh, a
+   * direct child of `parent`; its top face (convex) is the bed. An edging row of low alyssum / ageratum runs round the
+   * curb, then plants fill the inside by dart throwing (minimum spacing, value-noise soil gaps between drifts) until
+   * the leaf mounds cover 65-75 % of the soil. `zone(x, z, rn)` names the colour theme of a point (rn: 0 centre, 1
+   * edge), `avoid` lists [x, z, r] circles left unplanted (urn, clipped box), `seed` makes it repeatable. A trampled
+   * patch (street fighting) only in beds over 4 m2, scaled to the bed; the crushed plants fade toward the soil.
+   * One InstancedMesh per part per bed: leaf mounds, flower heads, spikes (3 draws).
+   */
+  const plantBedOver = (parent, soil, zone, seed, avoid = [], edging = null) => {
+    soil.updateMatrix();
+    const P = soil.geometry.attributes.position, vv = new THREE.Vector3();
+    let top = -1e9; for (let i = 0; i < P.count; i++) top = Math.max(top, P.getY(i));
+    const raw = []; let soilY = 0;
+    for (let i = 0; i < P.count; i++) if (P.getY(i) > top - 1e-4) { vv.fromBufferAttribute(P, i).applyMatrix4(soil.matrix); raw.push([vv.x, vv.z]); soilY = vv.y; }
+    raw.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lower = [], upper = [];
+    for (const p of raw) { while (lower.length >= 2 && cr(lower[lower.length - 2], lower[lower.length - 1], p) <= 1e-9) lower.pop(); lower.push(p); }
+    for (let i = raw.length - 1; i >= 0; i--) { const p = raw[i]; while (upper.length >= 2 && cr(upper[upper.length - 2], upper[upper.length - 1], p) <= 1e-9) upper.pop(); upper.push(p); }
+    const poly = lower.slice(0, -1).concat(upper.slice(0, -1));
+    if (poly.length < 3) return null;
+    const nP = poly.length;
+    const edges = poly.map((a, k) => { const b = poly[(k + 1) % nP], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [a, b, L, -(b[1] - a[1]) / L, (b[0] - a[0]) / L]; });
+    const edgeDist = (x, z) => { let d = 1e9; for (const [a, , , nx, nz] of edges) d = Math.min(d, (x - a[0]) * nx + (z - a[1]) * nz); return d; };
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, area = 0, cx = 0, cz = 0;
+    for (let k = 0; k < nP; k++) {
+      const a = poly[k], b = poly[(k + 1) % nP], c = a[0] * b[1] - b[0] * a[1];
+      area += c; cx += (a[0] + b[0]) * c; cz += (a[1] + b[1]) * c;
+      x0 = Math.min(x0, a[0]); z0 = Math.min(z0, a[1]); x1 = Math.max(x1, a[0]); z1 = Math.max(z1, a[1]);
+    }
+    cx /= 3 * area; cz /= 3 * area; area *= 0.5;
+    const inR = Math.max(0.05, edgeDist(cx, cz));
+    const rnOf = (x, z) => 1 - Math.max(0, edgeDist(x, z)) / inR;
+    const Rf = makeRng(seed >>> 0);
+    const hash = (i, j) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ (seed | 0); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const vnoise = (x, z) => {
+      const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz);
+      return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - w) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * w;
+    };
+    // cover raster (3 cm) over the soil top, as the bed is measured
+    const CR = 0.03, gw = Math.ceil((x1 - x0) / CR) + 1, gh = Math.ceil((z1 - z0) / CR) + 1;
+    const inSoil = new Uint8Array(gw * gh), cov = new Uint8Array(gw * gh);
+    let nSoil = 0, nCov = 0;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) if (edgeDist(x0 + (i + 0.5) * CR, z0 + (j + 0.5) * CR) >= 0) { inSoil[j * gw + i] = 1; nSoil++; }
+    const mark = (x, z, r) => {
+      const ci = (x - x0) / CR - 0.5, cj = (z - z0) / CR - 0.5, rr = r / CR;
+      for (let j = Math.max(0, Math.floor(cj - rr)); j <= Math.min(gh - 1, Math.ceil(cj + rr)); j++) {
+        for (let i = Math.max(0, Math.floor(ci - rr)); i <= Math.min(gw - 1, Math.ceil(ci + rr)); i++) {
+          const q = j * gw + i;
+          if (inSoil[q] && !cov[q] && (i - ci) ** 2 + (j - cj) ** 2 <= rr * rr) { cov[q] = 1; nCov++; }
+        }
+      }
+    };
+    // spacing hash (0.4 m cells)
+    const HC = 0.4, cells = new Map(), placed = [];
+    const nearOk = (x, z, s, f) => {
+      const i0 = Math.floor((x - s - 0.3) / HC), i1 = Math.floor((x + s + 0.3) / HC), j0 = Math.floor((z - s - 0.3) / HC), j1 = Math.floor((z + s + 0.3) / HC);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const L = cells.get(i * 7919 + j); if (!L) continue;
+        for (const q of L) if (Math.hypot(q.x - x, q.z - z) < (q.s + s) * f) return false;
+      }
+      return true;
+    };
+    const keep = (p) => { placed.push(p); const k = Math.floor(p.x / HC) * 7919 + Math.floor(p.z / HC); const L = cells.get(k); if (L) L.push(p); else cells.set(k, [p]); };
+    const avoided = (x, z, s) => avoid.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar + s * 0.4);
+    const trampled = area >= 4 && Rf() < 0.45 ? (() => {
+      for (let t = 0; t < 40; t++) {
+        const x = x0 + Rf() * (x1 - x0), z = z0 + Rf() * (z1 - z0);
+        if (rnOf(x, z) < 0.62 && edgeDist(x, z) > 0) return [x, z, Math.min(0.7, Math.max(0.3, 0.1 * Math.sqrt(area) + 0.14)) * (0.8 + Rf() * 0.4)];
+      }
+      return null;
+    })() : null;
+    const isCrushed = (x, z) => !!trampled && Math.hypot(x - trampled[0], z - trampled[1]) < trampled[2];
+    const pick = (arr) => arr[Math.floor(Rf() * arr.length)];
+    const leaf = [], heads = [], spikes = [];
+    const col = new THREE.Color();
+    const tone = (hex, k = 0.09) => col.set(hex).multiplyScalar(1 - k + Rf() * 2 * k).getHex();
+    const crushTone = (hex) => col.set(hex).lerp(SOIL_TONE, 0.45 + Rf() * 0.2).getHex();
+    const moundH = (sx, sy, r) => sy * Math.max(0, 1 - 0.55 * (r / sx) ** 2);
+    // 1. edging row round the curb
+    const ed = EDGINGS[edging] || null;
+    if (ed) {
+      const eIn = 0.085;
+      for (const [a, , L, nx, nz] of edges) {
+        const tx = -nz, tz = nx;   // along the edge (a -> b)
+        for (let d = 0.06 + Rf() * 0.08; d < L - 0.04; d += 0.13 + Rf() * 0.04) {
+          const x = a[0] + tx * d + nx * (eIn + (Rf() - 0.5) * 0.03), z = a[1] + tz * d + nz * (eIn + (Rf() - 0.5) * 0.03);
+          if (edgeDist(x, z) < eIn * 0.7 || Rf() < 0.05) continue;
+          const s = 0.072 + Rf() * 0.026;
+          if (avoided(x, z, s) || !nearOk(x, z, s, 0.9)) continue;
+          const crushed = isCrushed(x, z);
+          if (crushed && Rf() < 0.5) continue;
+          const p = { x, z, s }; keep(p);
+          const sx = s * (0.95 + Rf() * 0.25), sz = s * (0.95 + Rf() * 0.25), sy = s * (crushed ? 0.35 : 0.7 + Rf() * 0.3);
+          const bl = pick(ed.bloom);
+          col.set(pick(ed.leaf)).lerp(new THREE.Color(bl), 0.55 + Rf() * 0.25);
+          const c = crushed ? crushTone(col.getHex()) : tone(col.getHex());
+          leaf.push({ x, y: soilY - 0.012, z, sx, sy, sz, ry: Rf() * 6.283, c });
+          mark(x, z, Math.max(sx, sz));
+          if (crushed) continue;
+          for (let k = 3 + Math.floor(Rf() * 3); k > 0; k--) {
+            const aa = Rf() * 6.283, rr = Math.min(sx, sz) * 0.55 * Math.sqrt(Rf());
+            heads.push({ x: x + Math.cos(aa) * rr, y: soilY - 0.012 + moundH(Math.min(sx, sz), sy, rr) + 0.004, z: z + Math.sin(aa) * rr, s: 0.022 + Rf() * 0.012, ry: Rf() * 6.283, tilt: (Rf() - 0.5) * 0.5, c: tone(bl, 0.06) });
+          }
+        }
+      }
+    }
+    // 2. the bedding plants inside, in drifts, until 65-75 % of the soil is under leaves
+    const target = 0.66 + Rf() * 0.08;
+    const gapT = area < 6 ? 0.10 : avoid.length > 3 ? 0.17 : 0.24;   // (small beds and beds with clipped shrubs: fewer soil gaps)
+    const inner = ed ? 0.17 : 0.09;
+    for (let tries = 0; tries < 30000 && nCov < target * nSoil; tries++) {
+      const x = x0 + Rf() * (x1 - x0), z = z0 + Rf() * (z1 - z0);
+      const e = edgeDist(x, z);
+      if (e < inner) continue;
+      if (vnoise(x / 0.5 + 17.3, z / 0.5 - 5.1) < gapT) continue;   // (soil shows in small irregular holes)
+      const rn = 1 - e / inR;
+      const theme = zone(x, z, rn);
+      const pal = FLOWER_PALETTES[theme] || FLOWER_PALETTES.red;
+      const tall = Rf() < 0.14;
+      const s = tall ? 0.15 + Rf() * 0.06 : 0.1 + Rf() * 0.065;
+      if (avoided(x, z, s) || !nearOk(x, z, s, 0.8)) continue;
+      const crushed = isCrushed(x, z);
+      if (crushed && Rf() < 0.55) continue;
+      const spikeShare = theme === 'cobalt' ? 0.45 : theme === 'lavender' ? 0.35 : theme === 'red' ? 0.18 : theme === 'gold' ? 0.08 : 0.0;
+      const p = { x, z, s }; keep(p);
+      const sx = s * (0.92 + Rf() * 0.3), sz = s * (0.92 + Rf() * 0.3);
+      const sy = crushed ? s * (0.28 + Rf() * 0.12) : s * (tall ? 1.05 + Rf() * 0.4 : 0.6 + Rf() * 0.35);
+      leaf.push({ x, y: soilY - 0.012, z, sx, sy, sz, ry: Rf() * 6.283, c: crushed ? crushTone(pick(LEAF_TONES)) : tone(pick(LEAF_TONES)) });
+      mark(x, z, Math.max(sx, sz));
+      if (!crushed && Rf() < spikeShare) {
+        const h = 0.26 + Rf() * 0.26;
+        spikes.push({ x: x + (Rf() - 0.5) * 0.04, y: soilY + sy * 0.6, z: z + (Rf() - 0.5) * 0.04, r: 0.026 + Rf() * 0.02, h, tilt: (Rf() - 0.5) * 0.25, ry: Rf() * 6.283,
+          c: Rf() < 0.1 ? tone(pick(SPENT_TONES)) : tone(Rf() < 0.75 ? pal.spike : pick(pal.main)) });
+        continue;
+      }
+      const nh = crushed ? (Rf() < 0.5 ? 1 : 0) : tall ? 3 + Math.floor(Rf() * 3) : 4 + Math.floor(Rf() * 5);
+      const k0 = Rf();
+      const main = k0 < 0.07 ? null : k0 < 0.74 ? pick(pal.main) : pick(pal.comp);   // one plant, one colour
+      for (let k = 0; k < nh; k++) {
+        const aa = Rf() * 6.283, rr = Math.min(sx, sz) * (0.1 + 0.6 * Math.sqrt(Rf()));
+        // (on the foliage: a head with nothing under it hovered)
+        const hs = crushed ? 0.03 : tall ? 0.042 + Rf() * 0.022 : 0.028 + Rf() * 0.024;
+        const lift = crushed ? 0.0 : Rf() * 0.008;
+        heads.push({ x: x + Math.cos(aa) * rr, y: soilY - 0.012 + moundH(Math.min(sx, sz), sy, rr) + hs * 0.15 + lift, z: z + Math.sin(aa) * rr, s: hs, ry: Rf() * 6.283, tilt: (Rf() - 0.5) * 0.6,
+          c: crushed || !main || Rf() < 0.05 ? tone(pick(SPENT_TONES)) : tone(main, 0.08) });
+      }
+    }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    const build = (geo, mat, list, shadow, set) => {
+      if (!list.length) return;
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((it, i) => { set(it); m4.compose(v, q, sc); im.setMatrixAt(i, m4); im.setColorAt(i, col.set(it.c)); });
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.computeBoundingSphere?.(); im.computeBoundingBox?.();
+      im.castShadow = shadow; im.receiveShadow = true;
+      im.name = 'paris:bedding_plants';
+      parent.add(im);
+    };
+    build(flowerMoundGeo, flowerLeafMat, leaf, true, (it) => { v.set(it.x, it.y, it.z); q.setFromEuler(e.set(0, it.ry, 0)); sc.set(it.sx, it.sy, it.sz); });
+    build(flowerHeadGeo, flowerBloomMat, heads, false, (it) => { v.set(it.x, it.y, it.z); q.setFromEuler(e.set(it.tilt, it.ry, 0, 'YXZ')); sc.set(it.s, it.s, it.s); });
+    build(flowerSpikeGeo, flowerBloomMat, spikes, true, (it) => { v.set(it.x, it.y, it.z); q.setFromEuler(e.set(it.tilt, it.ry, 0)); sc.set(it.r, it.h, it.r); });
+    return { area: +area.toFixed(2), cover: +(nCov / Math.max(1, nSoil)).toFixed(3), plants: leaf.length, heads: heads.length, spikes: spikes.length };
+  };
+  const zoneNoise = (x, z, k) => {   // smooth value noise 0..1 (drift boundaries between a bed's colours)
+    const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz);
+    const h = (a, b) => { let t = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(k, 1103515245); t = Math.imul(t ^ (t >>> 13), 1274126177); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
+    return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - w) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * w;
+  };
+  /** colour themes from the centre out (`cuts` in normalised radius), with wavering drift boundaries */
+  const ringZones = (themes, cuts, k) => (x, z, rn) => {
+    const t = rn + (zoneNoise(x / 0.9, z / 0.9, k) - 0.5) * 0.34;
+    let i = 0; while (i < cuts.length && t > cuts[i]) i++;
+    return themes[i];
+  };
+  /** two themes side by side along local x (split at `sx`), wavering boundary */
+  const splitZones = (a, b, sx, k) => (x, z) => (x - sx + (zoneNoise(x / 0.8, z / 0.8, k) - 0.5) * 0.9 < 0 ? a : b);
 
   const gravelPBR = makeParisStabiliseGravelPBR();
   const gravelPathMat = new THREE.MeshStandardMaterial({
@@ -4023,14 +4561,26 @@ function buildParisGroundDressing(world) {
     polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -1,
     name: 'paris:gravel_path',
   });
-  const bloomLavMat   = new THREE.MeshStandardMaterial({ color: 0x866da4, roughness: 0.86, name: 'paris:bloom_lavender' });
-  const bloomWhiteMat = new THREE.MeshStandardMaterial({ color: 0xdedad0, roughness: 0.86, name: 'paris:bloom_white' });
   const basinWaterMat = parisMaterial('fountain_water');
   const bronzeFntMat  = parisMaterial('paris_green');
   const darkIronFntMat = parisMaterial('iron_wrought');
   world._m15FountainBasins = [];
 
   const lawnDrapeList = [];
+  // the stone planters (built further down): [x, z, rotY, length, width]. (fix round) a lawn's iron hoops are not set
+  // inside one - the Quai d'Orsay planter stands on the end of a lawn bay and a hoop came up through its soil
+  const PLANTER_SPECS = [
+    [194.0, 114.5, -0.06, 4.2, 1.6], [203.0, 112.5, -0.06, 4.2, 1.6],
+    [400.5, 149.0, -0.31, 2.4, 1.4], [397.0, 147.0, -0.31, 2.4, 1.4],
+    [173.0, 195.0, -0.08, 3.4, 1.4], [185.0, 195.0, -0.08, 3.4, 1.4],
+    // Round 23 planters furnishing the bare north & SW plazas in 12-pont-neuf-conciergerie!
+    [374.6, 108.4, -0.22, 3.2, 1.4], [357.2, 105.2, -0.22, 2.8, 1.4],
+    [353.5, 154.0,  0.42, 3.2, 1.4],
+  ];
+  const inPlanter = (x, z, pad) => PLANTER_SPECS.some(([px, pz, ry, pw, pd]) => {
+    const dx = x - px, dz = z - pz, c = Math.cos(ry), sn = Math.sin(ry);
+    return Math.abs(dx * c - dz * sn) < pw / 2 + pad && Math.abs(dx * sn + dz * c) < pd / 2 + pad;
+  });
   const addCurbLawnBay = (cx, cz, w, d, rotY, withHoops = true, ornate = false, variant = 0) => {
     const grp = new THREE.Group();
     grp.position.set(cx, 0.0, cz);
@@ -4092,8 +4642,10 @@ function buildParisGroundDressing(world) {
     lawnDrapeList.push({ grp, cx, cz, w, d, rotY });
     // Low Parisian dark-green wrought-iron lawn hoop railings ("arceaux de pelouse") lining perimeter!
     if (withHoops) {
+      const hoopFree = (ox, oz) => !inPlanter(cx + ox * Math.cos(rotY) + oz * Math.sin(rotY), cz - ox * Math.sin(rotY) + oz * Math.cos(rotY), 0.35);
       for (const sz of [-d * 0.5 + 0.36, d * 0.5 - 0.36]) {
         for (let ox = -w * 0.5 + 1.0; ox <= w * 0.5 - 1.0; ox += 1.45) {
+          if (!hoopFree(ox, sz)) continue;
           const hp = new THREE.Mesh(hoopGeo, ironHoopMat);
           hp.position.set(ox, 0.146, sz);
           grp.add(hp);
@@ -4101,6 +4653,7 @@ function buildParisGroundDressing(world) {
       }
       for (const sx of [-w * 0.5 + 0.36, w * 0.5 - 0.36]) {
         for (let oz = -d * 0.5 + 1.0; oz <= d * 0.5 - 1.0; oz += 1.45) {
+          if (!hoopFree(sx, oz)) continue;
           const hp = new THREE.Mesh(hoopGeo, ironHoopMat);
           hp.position.set(sx, 0.146, oz);
           hp.rotation.y = Math.PI * 0.5;
@@ -4116,28 +4669,8 @@ function buildParisGroundDressing(world) {
       const top = new THREE.Mesh(urnTopGeo, boxwoodMat);
       top.position.set(ux, 1.00 * sc, uz); top.scale.set(sc, 0.82 * sc, sc); top.castShadow = true; grp.add(top);
     };
-    const bloomLavMat = new THREE.MeshStandardMaterial({ color: 0x7c6896, roughness: 0.88, name: 'paris:bloom_lav' });
     const leafDarkMat = new THREE.MeshStandardMaterial({ color: 0x2a4020, roughness: 0.90, name: 'paris:leaf_dark' });
-    const add3DFlowerClumps = (fx, fz, radX, radZ, bMat, count = 16, seedOff = 1) => {
-      const Rf = makeRng(Math.floor(cx * 31 + cz * 17 + seedOff * 97));
-      // Raised dark-green foliage cushion base + lush multi-height 3D blossom domes (kills flat dotted-rectangle look at distance!)
-      for (let k = 0; k < count; k++) {
-        const a = (k / count) * Math.PI * 2 + Rf() * 0.35;
-        const rr = (k % 3 === 0 ? 0.25 : 0.62) * (0.72 + Rf() * 0.38);
-        const px = fx + Math.cos(a) * radX * rr;
-        const pz = fz + Math.sin(a) * radZ * rr;
-        const leaf = new THREE.Mesh(bloomClusterGeo, k % 2 === 0 ? boxwoodMat : leafDarkMat);
-        const ls = 0.75 + Rf() * 0.65;
-        leaf.position.set(px, 0.28 + Rf() * 0.08, pz);
-        leaf.scale.set(ls * 1.35, ls * 0.68, ls * 1.35);
-        leaf.castShadow = true; leaf.receiveShadow = true; grp.add(leaf);
-        const bl = new THREE.Mesh(bloomClusterGeo, bMat);
-        const bs = 0.55 + Rf() * 0.55;
-        bl.position.set(px + (Rf() - 0.5) * 0.16, 0.38 + Rf() * 0.14, pz + (Rf() - 0.5) * 0.16);
-        bl.scale.set(bs * 1.15, bs * 0.72, bs * 1.15);
-        bl.castShadow = true; grp.add(bl);
-      }
-    };
+    const bedSeed = Math.floor(cx * 31 + cz * 17);
     const addHedge = (bw, bd, ox, oz, hH = 0.38) => {
       const hm = new THREE.Mesh(new THREE.BoxGeometry(bw, hH, bd), boxwoodMat);
       hm.position.set(ox, 0.146 + hH * 0.5, oz);
@@ -4167,7 +4700,7 @@ function buildParisGroundDressing(world) {
         // 1: Sculpted 3D Octagonal Parisian Rose & Shrub Parterre (Champ de Mars in 04 & HUD!) — raised carved 8-sided stone curb,
         // dark garden soil mound, spilling 3D boxwood shrubs & multi-height clustered 3D crimson/pink/ivory blossoms (ZERO flat pink-dot decal!)
         const rad = Math.min(w, d) * 0.28;
-        const soilMat1 = new THREE.MeshStandardMaterial({ color: 0x3b2e22, roughness: 0.96, name: 'paris:garden_soil_oct' });
+        const soilMat1 = gardenSoilMat;   // (art pass 1: textured loam, was flat brown)
         const segs = 8;
         const sideL = 2 * (rad + 0.16) * Math.tan(Math.PI / segs) + 0.10;
         for (let k = 0; k < segs; k++) {
@@ -4181,19 +4714,20 @@ function buildParisGroundDressing(world) {
         fSoil.position.set(0, 0.20, 0); fSoil.rotation.y = Math.PI / 8; fSoil.receiveShadow = true; grp.add(fSoil);
         // Sculpted 3D rounded boxwood & dark-foliage border shrubs breaking up the octagonal rim!
         const R1 = makeRng(Math.round(cx * 31 + cz * 17) + 101);
-        for (let k = 0; k < 14; k++) {
-          const a = (k / 14) * Math.PI * 2 + (R1() - 0.5) * 0.22;
+        const shrubs1 = [[0, 0, 0.4]];   // (fix round: the urn's pedestal and the clipped shrubs stay unplanted)
+        const nSh1 = Math.max(5, Math.min(14, Math.round(rad * 4.8)));   // (fix round: fewer in a small bed - was 14 in any)
+        for (let k = 0; k < nSh1; k++) {
+          const a = (k / nSh1) * Math.PI * 2 + (R1() - 0.5) * 0.22;
           const rr = rad * (0.62 + R1() * 0.30);
           const sh = new THREE.Mesh(urnTopGeo, k % 3 === 0 ? leafDarkMat : boxwoodMat);
           sh.position.set(Math.cos(a) * rr, 0.34 + R1() * 0.10, Math.sin(a) * rr);
           const sc = 0.72 + R1() * 0.58;
           sh.scale.set(sc * 1.15, sc * 0.65, sc * 1.05);
           sh.castShadow = true; grp.add(sh);
+          shrubs1.push([sh.position.x, sh.position.z, 0.28 * sc * 0.6]);
         }
-        // Dense multi-height 3D crimson-rose, blush-pink & ivory-white flower clusters crowning the raised soil bed!
-        add3DFlowerClumps(0, 0, rad * 0.84, rad * 0.84, bloomRedMat, 16, 1);
-        add3DFlowerClumps(0, 0, rad * 0.66, rad * 0.66, bloomRosePinkMat, 12, 11);
-        add3DFlowerClumps(0, 0, rad * 0.48, rad * 0.48, bloomWhiteMat, 8, 21);
+        // crimson, blush-pink and ivory bedding in drifts over the whole soil top, an alyssum edging along the curb
+        plantBedOver(grp, fSoil, ringZones(['white', 'pink', 'red'], [0.42, 0.7], bedSeed + 1), bedSeed + 1, shrubs1, 'alyssum');
         addUrn(0, 0, 0.98);
         const lLen = Math.min(2.6, w * 0.24), lDep = Math.min(1.8, d * 0.24);
         for (const sx of [-1, 1]) {
@@ -4219,12 +4753,13 @@ function buildParisGroundDressing(world) {
         diagWalk.position.set(0, 0.144, 0); diagWalk.rotation.y = 0.38; diagWalk.receiveShadow = true; grp.add(diagWalk);
         const rad = Math.min(w, d) * 0.22;
         const fx = -w * 0.22, fz = d * 0.16;
-        const soilMat3 = new THREE.MeshStandardMaterial({ color: 0x3b2e22, roughness: 0.96, name: 'paris:garden_soil_m3' });
+        const soilMat3 = gardenSoilMat;
         const fRim = new THREE.Mesh(new THREE.CylinderGeometry(rad + 0.24, rad + 0.28, 0.22, 18), paleStoneMat);
         fRim.position.set(fx, 0.19, fz); fRim.castShadow = true; fRim.receiveShadow = true; grp.add(fRim);
         const fBed = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 0.24, 18), soilMat3);
         fBed.position.set(fx, 0.20, fz); fBed.receiveShadow = true; grp.add(fBed);
         const R3 = makeRng(Math.round(cx * 29 + cz * 19) + 303);
+        const shrubs3 = [];
         for (let k = 0; k < 10; k++) {
           const a = (k / 10) * Math.PI * 2 + (R3() - 0.5) * 0.25;
           const rr = rad * (0.58 + R3() * 0.32);
@@ -4233,9 +4768,9 @@ function buildParisGroundDressing(world) {
           const sc = 0.65 + R3() * 0.45;
           sh.scale.set(sc * 1.15, sc * 0.62, sc * 1.05);
           sh.castShadow = true; grp.add(sh);
+          shrubs3.push([sh.position.x, sh.position.z, 0.28 * sc * 0.6]);
         }
-        add3DFlowerClumps(fx, fz, rad * 0.85, rad * 0.85, bloomGoldMat, 14, 3);
-        add3DFlowerClumps(fx, fz, rad * 0.58, rad * 0.58, bloomWhiteMat, 8, 13);
+        plantBedOver(grp, fBed, ringZones(['white', 'gold'], [0.5], bedSeed + 3), bedSeed + 3, shrubs3, 'ageratum');
         for (const [bx, bz] of [[w * 0.26, -d * 0.18], [w * 0.18, d * 0.20], [-w * 0.30, -d * 0.22]]) {
           const sh = new THREE.Mesh(urnTopGeo, boxwoodMat);
           sh.position.set(bx, 0.40, bz); sh.scale.set(2.1, 1.25, 1.9); sh.castShadow = true; grp.add(sh);
@@ -4303,26 +4838,27 @@ function buildParisGroundDressing(world) {
         // 5: Sculpted 3D Parisian raised-curb garden bed (Square Jean-XXIII in 14, etc.) — dark-earth soil mound,
         // irregular spilling 3D foliage cushions & dense clustered blossoms (ZERO flat patterned decal pasted on lawn!)
         const dSize = Math.min(w, d) * 0.44;
-        const soilMat = new THREE.MeshStandardMaterial({ color: 0x3b2e22, roughness: 0.96, name: 'paris:garden_soil' });
+        const soilMat = gardenSoilMat;
         const fRim = new THREE.Mesh(new THREE.BoxGeometry(dSize + 0.42, 0.22, dSize + 0.42), paleStoneMat);
         fRim.position.set(0, 0.17, 0); fRim.rotation.y = Math.PI * 0.25; fRim.castShadow = true; fRim.receiveShadow = true; grp.add(fRim);
         const fSoil = new THREE.Mesh(new THREE.BoxGeometry(dSize - 0.06, 0.25, dSize - 0.06), soilMat);
         fSoil.position.set(0, 0.185, 0); fSoil.rotation.y = Math.PI * 0.25; fSoil.receiveShadow = true; grp.add(fSoil);
         // Sculpted 3D mounded leafy shrub border breaking up the geometric edges organically
         const R5 = makeRng(Math.round(cx * 31 + cz * 17) + 505);
-        for (let k = 0; k < 14; k++) {
-          const a = (k / 14) * Math.PI * 2 + (R5() - 0.5) * 0.22;
+        const shrubs5 = [];
+        const nSh5 = Math.max(5, Math.min(14, Math.round(dSize * 2.1)));   // (fix round: fewer in a small bed)
+        for (let k = 0; k < nSh5; k++) {
+          const a = (k / nSh5) * Math.PI * 2 + (R5() - 0.5) * 0.22;
           const rr = dSize * (0.34 + R5() * 0.18);
           const sh = new THREE.Mesh(urnTopGeo, boxwoodMat);
           sh.position.set(Math.cos(a) * rr, 0.34 + R5() * 0.08, Math.sin(a) * rr);
           const sc = 0.72 + R5() * 0.55;
           sh.scale.set(sc * 1.15, sc * 0.62, sc * 1.05);
           sh.castShadow = true; grp.add(sh);
+          shrubs5.push([sh.position.x, sh.position.z, 0.28 * sc * 0.6]);
         }
-        // Dense multi-height 3D marigold, ivory-hydrangea & dusty-rose flower clusters crowning the raised soil bed!
-        add3DFlowerClumps(0, 0, dSize * 0.42, dSize * 0.42, bloomGoldMat, 16, 5);
-        add3DFlowerClumps(0, 0, dSize * 0.34, dSize * 0.34, bloomWhiteMat, 10, 15);
-        add3DFlowerClumps(0, 0, dSize * 0.26, dSize * 0.26, bloomRosePinkMat, 8, 25);
+        // marigold, ivory and dusty-rose drifts over the whole diamond, an ageratum edging along the curb
+        plantBedOver(grp, fSoil, ringZones(['pink', 'white', 'gold'], [0.4, 0.68], bedSeed + 5), bedSeed + 5, shrubs5, 'ageratum');
         addUrn(-(w * 0.34), -(d * 0.32), 0.90);
         addUrn( (w * 0.34),  (d * 0.32), 0.90);
         addUrn(-(w * 0.34),  (d * 0.32), 0.90);
@@ -4340,10 +4876,9 @@ function buildParisGroundDressing(world) {
         const bw = Math.min(w * 0.34, 5.2), bd = Math.min(d * 0.34, 2.5);
         const fRim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.36, 0.14, bd + 0.36), paleStoneMat);
         fRim.position.set(w * 0.22, 0.16, -d * 0.12); fRim.receiveShadow = true; grp.add(fRim);
-        const fBed = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.16, bd), flowerWhiteMat);
+        const fBed = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.16, bd), gardenSoilBedMat);   // (art pass 1: loam, was a flower-dot carpet)
         fBed.position.set(w * 0.22, 0.185, -d * 0.12); fBed.receiveShadow = true; grp.add(fBed);
-        add3DFlowerClumps(w * 0.22 - bw * 0.18, -d * 0.12, bw * 0.30, bd * 0.42, bloomWhiteMat, 10, 6);
-        add3DFlowerClumps(w * 0.22 + bw * 0.18, -d * 0.12, bw * 0.30, bd * 0.42, bloomRosePinkMat, 10, 16);
+        plantBedOver(grp, fBed, splitZones('white', 'pink', w * 0.22, bedSeed + 6), bedSeed + 6, [], 'ageratum');
         for (const [bx, bz, sc] of [[w * 0.30, d * 0.26, 2.1], [w * 0.12, d * 0.28, 1.7], [-w * 0.36, -d * 0.28, 1.9], [-w * 0.36, d * 0.28, 1.8]]) {
           const sh = new THREE.Mesh(urnTopGeo, boxwoodMat);
           sh.position.set(bx, 0.40, bz); sh.scale.set(sc, sc * 0.62, sc); sh.castShadow = true; grp.add(sh);
@@ -4354,10 +4889,9 @@ function buildParisGroundDressing(world) {
         const ox = w * 0.12, oz = -d * 0.12;
         const rim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.34, 0.14, bd + 0.34), paleStoneMat);
         rim.position.set(ox, 0.16, oz); rim.receiveShadow = true; grp.add(rim);
-        const fRect = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.16, bd), flowerCobaltMat);
+        const fRect = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.16, bd), gardenSoilBedMat);
         fRect.position.set(ox, 0.185, oz); fRect.receiveShadow = true; grp.add(fRect);
-        add3DFlowerClumps(ox - bw * 0.16, oz, bw * 0.32, bd * 0.42, bloomCobaltMat, 10, 7);
-        add3DFlowerClumps(ox + bw * 0.20, oz, bw * 0.28, bd * 0.40, bloomWhiteMat, 8, 17);
+        plantBedOver(grp, fRect, splitZones('cobalt', 'white', ox, bedSeed + 7), bedSeed + 7, [], 'alyssum');
         for (const [tx, tz] of [[-w * 0.30, -d * 0.22], [-w * 0.24, d * 0.20], [w * 0.28, d * 0.24]]) {
           const cone = new THREE.Mesh(topiaryGeo, boxwoodMat);
           cone.position.set(tx, 0.72, tz); cone.scale.setScalar(0.95); cone.castShadow = true; grp.add(cone);
@@ -4595,34 +5129,29 @@ function buildParisGroundDressing(world) {
   }
   // Sculpted Limestone Planters furnishing bare Quai d'Orsay (m15-concorde bottom-left), Parvis Notre-Dame (13) & Invalides South Portico (tile 31)!
   const planterSolids = world._m15GroundSolids || (world._m15GroundSolids = []);
-  for (const [px, pz, ry, pw, pd] of [
-    [194.0, 114.5, -0.06, 4.2, 1.6], [203.0, 112.5, -0.06, 4.2, 1.6],
-    [400.5, 149.0, -0.31, 2.4, 1.4], [397.0, 147.0, -0.31, 2.4, 1.4],
-    [173.0, 195.0, -0.08, 3.4, 1.4], [185.0, 195.0, -0.08, 3.4, 1.4],
-    // Round 23 planters furnishing the bare north & SW plazas in 12-pont-neuf-conciergerie!
-    [374.6, 108.4, -0.22, 3.2, 1.4], [357.2, 105.2, -0.22, 2.8, 1.4],
-    [353.5, 154.0,  0.42, 3.2, 1.4],
-  ]) {
+  for (const [px, pz, ry, pw, pd] of PLANTER_SPECS) {
     planterSolids.push({ kind: 'planter', x: px, z: pz, h: -ry, hl: pw / 2, hw: pd / 2, block: 1 });
     const pg = new THREE.Group();
     pg.position.set(px, 0.0, pz); pg.rotation.y = ry;
     const cb = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.32, pd), paleStoneMat);
     cb.position.y = 0.18; cb.castShadow = true; cb.receiveShadow = true; pg.add(cb);
     // Sculpted 3D foliage mounds + varied-height floral clusters inside each stone planter (never a flat green box!)
-    const soil = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.32, 0.30, pd - 0.32), new THREE.MeshStandardMaterial({ color: 0x3b2e22, roughness: 0.96 }));
+    const soil = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.32, 0.30, pd - 0.32), gardenSoilMat);
     soil.position.y = 0.22; pg.add(soil);
-    const nMounds = Math.max(3, Math.round(pw * 1.4));
+    // (art pass 1: a few clipped box mounds at the ends, bedding plants between them - was a row of box balls each
+    // crowned by one coloured blob)
+    const nMounds = Math.max(2, Math.round(pw * 0.6));
+    const boxes = [];
     for (let k = 0; k < nMounds; k++) {
-      const tx = ((k + 0.5) / nMounds - 0.5) * (pw - 0.56);
-      const tz = ((k % 2) * 2 - 1) * (pd * 0.14);
+      const tx = ((k + 0.5) / nMounds - 0.5) * (pw - 0.7) * (k % 2 ? 1 : 0.96);
+      const tz = ((k % 2) * 2 - 1) * (pd * 0.12);
       const sh = new THREE.Mesh(urnTopGeo, boxwoodMat);
-      sh.position.set(tx, 0.44 + (k % 2) * 0.05, tz);
-      sh.scale.set(0.95, 0.62, 0.85); sh.castShadow = true; pg.add(sh);
-      const bMat = (k % 3 === 0) ? bloomWhiteMat : (px > 300 ? bloomRedMat : bloomGoldMat);
-      const bm = new THREE.Mesh(bloomClusterGeo, bMat);
-      bm.position.set(tx * 0.92, 0.64 + (k % 3) * 0.05, -tz * 0.6);
-      bm.scale.set(0.82, 0.62, 0.82); bm.castShadow = true; pg.add(bm);
+      sh.position.set(tx, 0.44 + (k % 2) * 0.04, tz);
+      sh.scale.set(0.62, 0.5, 0.58); sh.castShadow = true; pg.add(sh);
+      boxes.push([tx, tz, 0.15]);
     }
+    const pTheme = px > 300 ? 'red' : (pz > 180 ? 'gold' : 'pink');
+    plantBedOver(pg, soil, () => pTheme, Math.round(px * 13 + pz * 7), boxes, EDGE_FOR[pTheme]);
     g.add(pg);
   }
   // Esplanade des Invalides: 4 WIDE completely distinct Parisian garden parterres (fountain court, diamond marigold, shade meadow, topiary grove!)
@@ -5801,6 +6330,7 @@ async function buildParisLivingCity(world) {
   // --- 4. PLACE DE LA CONCORDE OCTAGONAL BALUSTRADE & ROSTRAL COLUMNS + POINT ZÉRO NOTRE-DAME ---
   // Kept cleanly at r=8.9 around (218.5, 70.5) inside the r=9.8 Concorde plaza kerb so a full 7.3 m Quai des Tuileries boulevard separates Concorde from Pont de la Concorde!
   const concR = 8.9;
+  const rostralGeo = { stone: [], iron: [], gold: [], globe: [] };
   for (let k = 0; k < 8; k++) {
     const a0 = (k / 8) * Math.PI * 2 + Math.PI / 8;
     const a1 = ((k + 1) / 8) * Math.PI * 2 + Math.PI / 8;
@@ -5816,15 +6346,46 @@ async function buildParisLivingCity(world) {
       g.add(bal);
     }
     // Ornate Green-and-Gold Rostral Column ("Colonne Rostrale") at each octagon angle!
+    // (art pass 1: a moulded stone pedestal - base, die, cornice - instead of a striped kerb-stone box; a banded cast-iron
+    // shaft with two tiers of four gilded ship prows (rostra) and a lantern cage round the globe; one merged mesh per
+    // material for all eight columns, so fewer draws than the four meshes per column before. Same 0.95 m footprint.)
     const rx = 218.5 + Math.cos(a0) * (concR - 0.95), rz = 70.5 + Math.sin(a0) * (concR - 0.95);
-    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.4, 0.95), stoneCurbMat);
-    ped.position.set(rx, 0.70, rz); ped.castShadow = true; g.add(ped);
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 3.6, 8), greenIronMat);
-    col.position.set(rx, 3.1, rz); col.castShadow = true; g.add(col);
-    const prow = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.22), goldMat);
-    prow.position.set(rx, 3.4, rz); prow.rotation.y = -a0; g.add(prow);
-    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), marbleMat);
-    globe.position.set(rx, 5.1, rz); g.add(globe);
+    const at = (geo, x, y, z, ry = 0) => { geo.rotateY(ry); geo.translate(x, y, z); return geo; };
+    rostralGeo.stone.push(at(new THREE.BoxGeometry(1.12, 0.20, 1.12), rx, 0.10, rz));
+    rostralGeo.stone.push(at(new THREE.BoxGeometry(0.95, 1.10, 0.95), rx, 0.75, rz));
+    rostralGeo.stone.push(at(new THREE.BoxGeometry(1.08, 0.12, 1.08), rx, 1.36, rz));
+    rostralGeo.stone.push(at(new THREE.BoxGeometry(0.80, 0.08, 0.80), rx, 1.46, rz));
+    rostralGeo.iron.push(at(new THREE.CylinderGeometry(0.17, 0.25, 3.6, 10), rx, 3.1, rz));
+    for (const by of [1.62, 2.55, 3.75, 4.78]) rostralGeo.gold.push(at(new THREE.CylinderGeometry(0.255 - (by - 1.3) * 0.022, 0.265 - (by - 1.3) * 0.022, 0.07, 10), rx, by, rz));
+    for (const [ty, len] of [[2.95, 0.40], [4.05, 0.32]]) {
+      for (let q = 0; q < 4; q++) {
+        const pa = -a0 + q * Math.PI / 2;
+        // a prow: a tapered beak pointing out with a small upturned ram, gilded
+        const beak = new THREE.ConeGeometry(0.10, len, 6); beak.scale(1, 1, 0.7); beak.rotateZ(-Math.PI / 2);
+        rostralGeo.gold.push(at(beak, rx + Math.cos(-pa) * (0.18 + len * 0.5), ty, rz + Math.sin(-pa) * (0.18 + len * 0.5), pa));
+        const ram = new THREE.ConeGeometry(0.04, 0.14, 5); ram.rotateZ(-Math.PI / 2 - 0.6);
+        rostralGeo.gold.push(at(ram, rx + Math.cos(-pa) * (0.18 + len), ty + 0.06, rz + Math.sin(-pa) * (0.18 + len), pa));
+      }
+    }
+    // lantern: capital, cage posts, cap and finial round the globe
+    rostralGeo.iron.push(at(new THREE.CylinderGeometry(0.30, 0.18, 0.18, 10), rx, 4.98, rz));
+    for (let q = 0; q < 4; q++) {
+      const pa = a0 + Math.PI / 4 + q * Math.PI / 2;
+      rostralGeo.iron.push(at(new THREE.CylinderGeometry(0.022, 0.022, 0.62, 5), rx + Math.cos(pa) * 0.30, 5.33, rz + Math.sin(pa) * 0.30));
+    }
+    rostralGeo.iron.push(at(new THREE.ConeGeometry(0.36, 0.22, 10), rx, 5.75, rz));
+    rostralGeo.gold.push(at(new THREE.ConeGeometry(0.05, 0.26, 6), rx, 5.98, rz));
+    rostralGeo.globe.push(at(new THREE.SphereGeometry(0.26, 12, 8), rx, 5.34, rz));
+  }
+  for (const [k, mat] of [['stone', stoneWallMat], ['iron', greenIronMat], ['gold', goldMat], ['globe', marbleMat]]) {
+    const geos = rostralGeo[k].map((ge) => (ge.index ? ge.toNonIndexed() : ge));
+    for (const ge of geos) { for (const nm of Object.keys(ge.attributes)) if (!['position', 'normal', 'uv'].includes(nm)) ge.deleteAttribute(nm); }
+    const merged = mergeGeometries(geos, false);
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.name = `paris:concorde_rostral_${k}`;
+    mesh.castShadow = k !== 'globe'; mesh.receiveShadow = true;
+    g.add(mesh);
   }
   // Point Zéro des Routes de France bronze compass star medallion right before the realigned West Portal of Notre-Dame!
   const pzDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.0, 0.04, 16), goldMat);
@@ -7134,7 +7695,8 @@ async function buildParisLivingCity(world) {
     [65.5, 174.5], [75.5, 163.5], [86.5, 173.5], [76.5, 184.5],
     [40.5, 152.5], [39.5, 154.0], [45.5, 148.5], [47.5, 154.0],
     [194.5, 117.0], [204.0, 115.0], [231.5, 84.5], [239.0, 87.5],
-    [164.0, 122.0], [174.0, 134.0], [391.5, 145.5], [402.0, 149.5],
+    // (fix round: the Parvis lamp at the planter's end stood 0.2 m off it and read as rising out of its soil; 0.45 m on)
+    [164.0, 122.0], [174.0, 134.0], [391.5, 145.5], [402.4, 149.6],
     // Round 14 lamp rows: Invalides central esplanade (06), Conciergerie Square (12), Quai du Louvre (10), Concorde NW & Grenelle/Passy quays (16)!
     [176.5, 124.0], [177.2, 138.0], [178.0, 152.0], [189.0, 124.0], [189.5, 138.0], [190.2, 152.0],
     [362.5, 134.0], [368.5, 134.5], [308.0, 108.5], [320.0, 110.2], [332.0, 112.0], [344.0, 113.8],

@@ -23,7 +23,15 @@ import math
 import os
 from mathutils import Vector, Matrix
 
-OUT_DIR = "/workspace/assets/models/buildings/paris"
+OUT_DIR = os.environ.get("PARIS_OUT_DIR", "/workspace/assets/models/buildings/paris")
+# Art pass 1 (m15): visual refinements of a structure GLB the game MEASURES for gameplay (nav, overhead, sight) are built
+# into a separate overlay, never into the GLB itself: `B.mat_suffix = PASS1_NEW` routes geometry to <file>.pass1.glb
+# (PARIS_PASS1_OVERLAY=1 exports only that), drawn over the authored GLB whose replaced triangles are hidden at load
+# (src/art/m15-paris.js PASS1_DROP) while gameplay keeps measuring the authored geometry. PASS1_OLD marks the authored
+# geometry an overlay replaces: '' (merged into the GLB as authored); PARIS_PASS1_OLD_SUFFIX=__old splits it out to
+# compute PASS1_DROP (tools/blender/paris/pass1_drop.py).
+PASS1_NEW = "__pass1"
+PASS1_OLD = os.environ.get("PARIS_PASS1_OLD_SUFFIX", "")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 
@@ -102,8 +110,10 @@ class MeshBuilder:
     def __init__(self):
         self.bms = {}
         self.explicit_uv_faces = set()  # (mat, face) with custom 0..1 UVs
+        self.mat_suffix = ''            # art pass 1: PASS1_NEW / PASS1_OLD routing (see PASS1_NEW)
 
     def _bm(self, mat):
+        mat = mat + self.mat_suffix
         bm = self.bms.get(mat)
         if bm is None:
             bm = bmesh.new()
@@ -206,6 +216,43 @@ class MeshBuilder:
         mid = (va + vb) * 0.5
         m = Matrix.Translation(mid) @ rot @ Matrix.Diagonal((w, h, L, 1.0))
         bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+
+    def sphere(self, mat, cx, cy, cz, r, seg=10, rings=7, sx=1.0, sy=1.0, sz=1.0):
+        """UV sphere / ellipsoid (art pass 1: sculpted heads, shoulders, hands, shield bosses)."""
+        bm = self._bm(mat)
+        m = Matrix.Translation(self.p(cx, cy, cz)) @ Matrix.Diagonal((sx, sz, sy, 1.0))
+        bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=r, matrix=m)
+
+    def limb(self, mat, a, b, r0, r1=None, seg=8):
+        """Tapered round member from a (radius r0) to b (radius r1): limbs, feathers, spear heads."""
+        r1 = r0 if r1 is None else r1
+        va, vb = self.p(*a), self.p(*b)
+        d = vb - va
+        L = d.length
+        if L < 1e-4:
+            return
+        bm = self._bm(mat)
+        z_axis = d.normalized()
+        up = Vector((0, 0, 1)) if abs(z_axis.z) < 0.95 else Vector((1, 0, 0))
+        x_axis = up.cross(z_axis).normalized()
+        y_axis = z_axis.cross(x_axis).normalized()
+        rot = Matrix((
+            (x_axis.x, y_axis.x, z_axis.x, 0),
+            (x_axis.y, y_axis.y, z_axis.y, 0),
+            (x_axis.z, y_axis.z, z_axis.z, 0),
+            (0, 0, 0, 1),
+        ))
+        m = Matrix.Translation((va + vb) * 0.5) @ rot
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=seg,
+                              radius1=max(0.002, r0), radius2=max(0.002, r1), depth=L, matrix=m)
+
+    def disc(self, mat, cx, cy, cz, r, depth, axis='z', seg=16):
+        """Round plate facing +-axis (z or x): carved shields."""
+        h = depth * 0.5
+        if axis == 'z':
+            self.limb(mat, (cx, cy, cz - h), (cx, cy, cz + h), r, r, seg)
+        else:
+            self.limb(mat, (cx - h, cy, cz), (cx + h, cy, cz), r, r, seg)
 
     def cylinder(self, mat, cx, y0, y1, cz, r_bot, r_top=None, seg=16, rot_y=0.0):
         if r_top is None:
@@ -511,6 +558,15 @@ class MeshBuilder:
     def finalize_and_export(self, filepath, name_prefix):
         clear_scene()
         objs = []
+        overlay = os.environ.get("PARIS_PASS1_OVERLAY") == "1"
+        if overlay:   # only the art-pass overlay geometry, under its plain material names, to <name>.pass1.glb
+            keep = {m[:-len(PASS1_NEW)]: bm for m, bm in self.bms.items() if m.endswith(PASS1_NEW)}
+            if not keep:
+                return
+            self.bms = keep
+            filepath = filepath[:-4] + ".pass1.glb"
+        else:
+            self.bms = {m: bm for m, bm in self.bms.items() if not m.endswith(PASS1_NEW)}
         for mat_name, bm in self.bms.items():
             non_explicit = [f for f in bm.faces if (mat_name, f) not in self.explicit_uv_faces]
             if non_explicit:
@@ -1250,6 +1306,7 @@ def build_arc_de_triomphe():
             # Carved high-relief stone stele backing behind the figures for crisp multi-plane shadow depth
             B.box_minmax("stone_aged", pm - 1.72, pm + 1.72, 2.74, 6.20, min(z_face + sz * 0.28, z_face + sz * 0.44), max(z_face + sz * 0.28, z_face + sz * 0.44))
 
+            B.mat_suffix = PASS1_OLD   # (art pass 1) the authored figures: what gameplay measures; drawn over by the pass-1 overlay
             # --- UPPER REGISTER: Winged Genius of Liberty (La Marseillaise) with 5 fanned carved-feather wing blades per side ---
             zc = z_face + sz * 0.64
             # Slender draped classical torso, cinched waist, sculpted shoulders & crested Phrygian helmet head
@@ -1309,10 +1366,112 @@ def build_arc_de_triomphe():
             for sp_x in (-1.22, -0.42, 0.44, 1.24):
                 B.strut("stone_pale", (pm + sp_x, 2.85, z_face + sz * 0.56), (pm + sp_x * 1.06, 6.05, z_face + sz * 0.52), 0.048)
 
+            B.mat_suffix = PASS1_NEW
+            # --- UPPER REGISTER: Winged Genius of Liberty (La Marseillaise) with 5 fanned carved-feather wing blades per side ---
+            # (art pass 1: the figures are sculpted - lathe-turned draped bodies, round heads and helmets, tapered limbs,
+            # curved feathers, round shields with bosses - instead of stacked cylinders and boxes; same composition, size
+            # and placement)
+            zc = z_face + sz * 0.64
+            # flowing draped gown flaring to the hem, cinched waist, full chest & shoulders
+            B.lathe_profile("stone_pale", [(5.08, 0.36), (5.30, 0.31), (5.62, 0.26), (5.92, 0.22), (6.20, 0.26), (6.50, 0.30),
+                                           (6.70, 0.29), (6.82, 0.14), (6.86, 0.10)], seg=10, cx=pm, cz=zc + sz * 0.02)
+            B.sphere("stone_pale", pm - 0.24, 6.62, zc + sz * 0.04, 0.12, seg=6, rings=4)     # shoulders
+            B.sphere("stone_pale", pm + 0.24, 6.62, zc + sz * 0.04, 0.12, seg=6, rings=4)
+            B.limb("stone_pale", (pm, 6.80, zc + sz * 0.05), (pm, 6.96, zc + sz * 0.07), 0.085, 0.075, seg=10)   # neck
+            B.sphere("stone_pale", pm, 7.08, zc + sz * 0.09, 0.15, seg=9, rings=6, sy=1.12)   # head, shouting
+            # crested Phrygian helmet: a domed cap pulled forward with a sweeping crest
+            B.sphere("stone_trim", pm, 7.16, zc + sz * 0.07, 0.165, seg=9, rings=5, sy=0.78)
+            B.limb("stone_trim", (pm, 7.26, zc - sz * 0.10), (pm, 7.42, zc + sz * 0.10), 0.05, 0.035, seg=5)
+            B.limb("stone_trim", (pm, 7.42, zc + sz * 0.10), (pm, 7.58, zc + sz * 0.22), 0.035, 0.02, seg=5)
+            # drapery folds falling from the waist (tapered ridges on the gown)
+            for fx_off in (-0.18, -0.06, 0.07, 0.19):
+                B.limb("stone_trim", (pm + fx_off * 0.8, 5.92, zc + sz * 0.20), (pm + fx_off * 1.5, 5.14, zc + sz * 0.33), 0.035, 0.055, seg=5)
+            # 5 curved fanned wing feathers per side: root -> raised mid -> tip, tapering
+            for side in (-1, 1):
+                for fk, (ang_y, len_x, tip_y, thk) in enumerate([
+                    (6.72, 1.88, 7.66, 0.13),
+                    (6.54, 1.72, 7.26, 0.12),
+                    (6.36, 1.50, 6.86, 0.11),
+                    (6.18, 1.24, 6.46, 0.10),
+                    (6.02, 0.96, 6.10, 0.09),
+                ]):
+                    z_wing = z_face + sz * (0.48 + (0.06 if fk % 2 == 0 else 0.0))
+                    root = (pm + side * 0.24, ang_y, zc - sz * 0.06)
+                    tip = (pm + side * len_x, tip_y, z_wing)
+                    mid = ((root[0] + tip[0]) * 0.5, (root[1] + tip[1]) * 0.5 + 0.16, (root[2] + tip[2]) * 0.5)
+                    mat_f = "stone_pale" if fk % 2 == 0 else "stone_trim"
+                    B.strut(mat_f, root, mid, thk, thk * 1.35)
+                    B.strut(mat_f, mid, tip, thk * 0.72, thk * 0.95)
+            # Outstretched right sword arm & raised left standard/laurel arm (tapered, with hands)
+            B.limb("stone_pale", (pm + 0.28, 6.62, zc + sz * 0.06), (pm + 0.74, 6.98, zc + sz * 0.12), 0.075, 0.06, seg=5)
+            B.limb("stone_pale", (pm + 0.74, 6.98, zc + sz * 0.12), (pm + 1.10, 7.26, zc + sz * 0.18), 0.06, 0.05, seg=5)
+            B.sphere("stone_pale", pm + 1.12, 7.28, zc + sz * 0.18, 0.06, seg=6, rings=4)
+            B.strut("stone_trim", (pm + 1.12, 7.28, zc + sz * 0.18), (pm + 1.56, 7.72, zc + sz * 0.22), 0.055)  # raised sword blade
+            B.limb("stone_trim", (pm + 1.04, 7.34, zc + sz * 0.18), (pm + 1.20, 7.20, zc + sz * 0.18), 0.022, 0.022, seg=5)  # cross-guard
+            B.limb("stone_pale", (pm - 0.28, 6.60, zc + sz * 0.06), (pm - 0.70, 6.86, zc + sz * 0.12), 0.075, 0.06, seg=5)
+            B.limb("stone_pale", (pm - 0.70, 6.86, zc + sz * 0.12), (pm - 1.04, 7.10, zc + sz * 0.16), 0.06, 0.05, seg=5)
+            B.sphere("stone_pale", pm - 1.06, 7.12, zc + sz * 0.16, 0.06, seg=6, rings=4)
+
+            # --- LOWER REGISTER: 5 sculpted classical warriors/citizens with separated legs, cloaks, shields & vertical spears ---
+            warrior_specs = [
+                (-1.52, 2.15, 0.56, -0.10),
+                (-0.78, 2.38, 0.72,  0.05),
+                ( 0.00, 2.48, 0.78,  0.00),
+                ( 0.78, 2.36, 0.72, -0.05),
+                ( 1.52, 2.12, 0.56,  0.10),
+            ]
+            for wi, (wx, wh, z_off, lean) in enumerate(warrior_specs):
+                zf = z_face + sz * z_off
+                x0w, y0 = pm + wx, 2.74
+                stride = 0.06 if wi % 2 == 0 else -0.06
+                # striding legs: thigh + shin tapered, knee slightly forward, sandalled foot
+                for ls in (-1, 1):
+                    hip = (x0w + ls * 0.085, y0 + wh * 0.46, zf + sz * 0.02)
+                    knee = (x0w + ls * (0.10 + stride * ls), y0 + wh * 0.25, zf + sz * 0.07)
+                    foot = (x0w + ls * (0.13 + stride * ls * 1.6), y0 + 0.04, zf + sz * 0.04)
+                    B.limb("stone_trim", hip, knee, 0.085, 0.065, seg=5)
+                    B.limb("stone_trim", knee, foot, 0.062, 0.045, seg=5)
+                    B.sphere("stone_trim", foot[0], y0 + 0.04, foot[2] + sz * 0.05, 0.055, seg=6, rings=4, sz=1.6, sy=0.6)
+                # pleated tunic skirt (pteruges) + cuirass: waist in, chest out, shoulders
+                B.lathe_profile("stone_pale", [(y0 + wh * 0.36, 0.20), (y0 + wh * 0.46, 0.175), (y0 + wh * 0.54, 0.15),
+                                               (y0 + wh * 0.66, 0.18), (y0 + wh * 0.75, 0.19), (y0 + wh * 0.80, 0.11)],
+                                seg=8, cx=x0w, cz=zf + sz * 0.04)
+                for ls in (-1, 1):
+                    B.sphere("stone_pale", x0w + ls * 0.17, y0 + wh * 0.76, zf + sz * 0.04, 0.075, seg=6, rings=4)
+                # cloak draped from the shoulders behind the body
+                B.limb("stone_trim", (x0w - 0.18, y0 + wh * 0.78, zf - sz * 0.03), (x0w - 0.24, y0 + wh * 0.34, zf - sz * 0.01), 0.07, 0.12, seg=5)
+                B.limb("stone_trim", (x0w + 0.18, y0 + wh * 0.78, zf - sz * 0.03), (x0w + 0.26, y0 + wh * 0.38, zf - sz * 0.01), 0.07, 0.11, seg=5)
+                # head with a crested classical helmet
+                hx, hy, hz = x0w + lean, y0 + wh * 0.89, zf + sz * 0.06
+                B.limb("stone_pale", (x0w + lean * 0.5, y0 + wh * 0.80, hz), (hx, y0 + wh * 0.85, hz), 0.05, 0.045, seg=5)
+                B.sphere("stone_pale", hx, hy, hz, 0.095, seg=6, rings=4, sy=1.12)
+                B.sphere("stone_trim", hx, hy + 0.04, hz - sz * 0.01, 0.105, seg=6, rings=4, sy=0.72)
+                B.limb("stone_trim", (hx, hy + 0.10, hz - sz * 0.10), (hx, hy + 0.15, hz + sz * 0.06), 0.03, 0.02, seg=5)
+                # spear arm raised, shield arm lowered
+                sh_r = (x0w + 0.17, y0 + wh * 0.76, zf + sz * 0.05)
+                el_r = (x0w + 0.26, y0 + wh * 0.62, zf + sz * 0.10)
+                B.limb("stone_pale", sh_r, el_r, 0.05, 0.042, seg=5)
+                B.limb("stone_pale", el_r, (x0w + 0.30, y0 + wh * 0.70, zf + sz * 0.16), 0.042, 0.036, seg=5)
+                B.sphere("stone_pale", x0w + 0.30, y0 + wh * 0.70, zf + sz * 0.17, 0.04, seg=5, rings=4)
+                sh_l = (x0w - 0.17, y0 + wh * 0.76, zf + sz * 0.05)
+                B.limb("stone_pale", sh_l, (x0w - 0.24, y0 + wh * 0.58, zf + sz * 0.10), 0.05, 0.04, seg=5)
+            # Round Roman buckler shields with bosses & tall spears with leaf heads framing the warrior group
+            for sx_sh, sy_sh in [(-1.12, 3.82), (1.10, 3.88)]:
+                z_sh = z_face + sz * 0.86
+                B.disc("stone_pale", pm + sx_sh, sy_sh, z_sh, 0.37, 0.14, axis='z', seg=12)
+                B.disc("stone_trim", pm + sx_sh, sy_sh, z_sh + sz * 0.075, 0.30, 0.03, axis='z', seg=12)
+                B.sphere("stone_aged", pm + sx_sh, sy_sh, z_sh + sz * 0.09, 0.12, seg=6, rings=4, sz=0.7)
+            for sp_x in (-1.22, -0.42, 0.44, 1.24):
+                top = (pm + sp_x * 1.06, 6.05, z_face + sz * 0.52)
+                B.strut("stone_pale", (pm + sp_x, 2.85, z_face + sz * 0.56), top, 0.048)
+                B.limb("stone_pale", top, (top[0], top[1] + 0.30, top[2]), 0.06, 0.006, seg=5)
+
+            B.mat_suffix = ''
             # Framed deeply recessed rectangular battle bas-relief panel ABOVE the impost cornice (Funerals of Marceau, Battle of Aboukir, etc.)!
             B.box_minmax("stone_trim", pm - 2.38, pm + 2.38, 9.68, 12.92, min(z_face, z_face + sz * 0.46), max(z_face, z_face + sz * 0.46))
             B.box_minmax("stone_dark", pm - 2.04, pm + 2.04, 9.98, 12.60, min(z_face + sz * 0.36, z_face + sz * 0.50), max(z_face + sz * 0.36, z_face + sz * 0.50))
             # Sculpted 3D bas-relief classical battle figures & standards projecting boldly out of the dark recessed niche (readable even from 19 top-down!)
+            B.mat_suffix = PASS1_OLD   # (art pass 1) the authored figures: what gameplay measures; drawn over by the pass-1 overlay
             for fi, fx in enumerate((-1.52, -0.92, -0.32, 0.30, 0.90, 1.50)):
                 fh = 1.95 if fi in (2, 3) else 1.72
                 fz = z_face + sz * (0.58 if fi % 2 == 0 else 0.52)
@@ -1320,6 +1479,24 @@ def build_arc_de_triomphe():
                 B.cylinder("stone_pale", pm + fx, 10.08 + fh * 0.74, 10.08 + fh, fz + sz * 0.04, 0.13, 0.10, seg=7)
                 B.strut("stone_statue", (pm + fx - 0.14, 10.08 + fh * 0.68, fz + sz * 0.05),
                         (pm + fx + 0.18, 10.08 + fh * 0.36, fz + sz * 0.07), 0.07)
+            B.mat_suffix = PASS1_NEW
+            for fi, fx in enumerate((-1.52, -0.92, -0.32, 0.30, 0.90, 1.50)):
+                fh = 1.95 if fi in (2, 3) else 1.72
+                fz = z_face + sz * (0.58 if fi % 2 == 0 else 0.52)
+                yb = 10.08
+                # (art pass 1) draped body turned on a lathe, legs apart, round head, raised arm with a sword or standard
+                for ls in (-1, 1):
+                    B.limb("stone_pale", (pm + fx + ls * 0.07, yb + fh * 0.42, fz), (pm + fx + ls * 0.15, yb + 0.02, fz + sz * 0.03), 0.07, 0.05, seg=5)
+                B.lathe_profile("stone_pale", [(yb + fh * 0.30, 0.19), (yb + fh * 0.45, 0.15), (yb + fh * 0.62, 0.17),
+                                               (yb + fh * 0.72, 0.16), (yb + fh * 0.76, 0.08)], seg=7, cx=pm + fx, cz=fz)
+                B.sphere("stone_pale", pm + fx, yb + fh * 0.84, fz + sz * 0.04, 0.11, seg=7, rings=5, sy=1.12)
+                arm_up = 1 if fi % 2 == 0 else -1
+                hand = (pm + fx + arm_up * 0.30, yb + fh * 0.98, fz + sz * 0.08)
+                B.limb("stone_statue", (pm + fx + arm_up * 0.14, yb + fh * 0.70, fz + sz * 0.05), hand, 0.05, 0.04, seg=5)
+                B.limb("stone_statue", hand, (hand[0] + arm_up * 0.10, hand[1] + 0.32, hand[2]), 0.025, 0.012, seg=5)
+                B.limb("stone_statue", (pm + fx - arm_up * 0.14, yb + fh * 0.68, fz + sz * 0.05),
+                       (pm + fx - arm_up * 0.04, yb + fh * 0.36, fz + sz * 0.07), 0.05, 0.04, seg=7)
+            B.mat_suffix = ''
 
     # --- 2. BOLD IMPOST CORNICE WRAPPING BOTH PIERS + INSCRIBED VICTORY INNER WALLS ---
     for sx in (-1, 1):
@@ -1338,9 +1515,23 @@ def build_arc_de_triomphe():
         B.arch_ring("stone_pale", 0.0, Y_SPRING, sz * (D + 0.18), AV + 0.10, AV + 0.92, 0.42, axis='z', seg=22)
         B.box_minmax("stone_pale", -0.58, 0.58, Y_SPRING + AV - 0.10, Y_SPRING + AV + 1.38, sz * D - 0.25, sz * D + 0.55)
         # Winged Victory spandrel bas-relief figures flanking the upper curves of the Grand Arch!
+        B.mat_suffix = PASS1_OLD   # (art pass 1) the authored figures: what gameplay measures; drawn over by the pass-1 overlay
         for sx in (-1, 1):
             B.strut("stone_statue", (sx * 2.55, Y_SPRING + 2.85, sz * (D + 0.22)), (sx * 4.15, Y_SPRING + 4.05, sz * (D + 0.22)), 0.45, 0.55)
             B.cylinder("stone_statue", sx * 3.15, Y_SPRING + 3.05, Y_SPRING + 3.85, sz * (D + 0.26), 0.32, 0.24, seg=8)
+        B.mat_suffix = PASS1_NEW
+        for sx in (-1, 1):
+            # (art pass 1) reclining Fame: tapered draped body along the arch, head, trumpet arm and a fanned wing
+            zv = sz * (D + 0.22)
+            B.limb("stone_statue", (sx * 2.55, Y_SPRING + 2.85, zv), (sx * 3.55, Y_SPRING + 3.60, zv), 0.30, 0.24, seg=10)
+            B.limb("stone_statue", (sx * 3.55, Y_SPRING + 3.60, zv), (sx * 4.15, Y_SPRING + 4.05, zv), 0.24, 0.16, seg=10)
+            B.sphere("stone_statue", sx * 2.38, Y_SPRING + 3.20, sz * (D + 0.28), 0.19, seg=6, rings=4, sy=1.1)
+            B.limb("stone_statue", (sx * 2.60, Y_SPRING + 3.05, sz * (D + 0.34)), (sx * 1.95, Y_SPRING + 3.55, sz * (D + 0.40)), 0.08, 0.06, seg=5)
+            B.limb("stone_statue", (sx * 1.95, Y_SPRING + 3.55, sz * (D + 0.40)), (sx * 1.45, Y_SPRING + 3.75, sz * (D + 0.42)), 0.03, 0.09, seg=5)  # trumpet
+            for wk, (wl, wy) in enumerate([(1.30, 1.15), (1.10, 1.30), (0.85, 1.40)]):
+                B.limb("stone_statue", (sx * 2.90, Y_SPRING + 3.30, sz * (D + 0.18)), (sx * (2.90 + wl * 0.55), Y_SPRING + 3.30 + wy, sz * (D + 0.20)),
+                       0.10 - wk * 0.015, 0.025, seg=6)
+        B.mat_suffix = ''
     # Deeply recessed coffered barrel vault ribs & carved rosette bosses inside the Grand Vault!
     for k in range(1, 11):
         ak = math.pi * k / 11.0
@@ -1385,9 +1576,18 @@ def build_arc_de_triomphe():
         sx_s = -W + 1.05 + (2.0 * W - 2.10) * i / 10.0
         for sz in (-1, 1):
             B.box_minmax("stone_aged", sx_s - 0.58, sx_s + 0.58, y_at0 + 0.25, y_at1 - 0.25, sz * (D + 0.04), sz * (D + 0.22))
+            B.mat_suffix = PASS1_OLD   # (art pass 1) the authored figures: what gameplay measures; drawn over by the pass-1 overlay
             # Sculpted circular victory shield (bouclier)
             B.box_minmax("stone_statue", sx_s - 0.46, sx_s + 0.46, y_at0 + 0.48, y_at1 - 0.48, sz * (D + 0.16), sz * (D + 0.36))
             B.box_minmax("stone_trim",   sx_s - 0.24, sx_s + 0.24, y_at0 + 0.72, y_at1 - 0.72, sz * (D + 0.30), sz * (D + 0.42))
+            B.mat_suffix = PASS1_NEW
+            # Sculpted circular victory shield (bouclier) with a raised rim ring and a boss (art pass 1: were square boxes)
+            ycs = (y_at0 + y_at1) * 0.5
+            rsh = min(0.46, (y_at1 - y_at0) * 0.5 - 0.40)
+            B.disc("stone_statue", sx_s, ycs, sz * (D + 0.26), rsh, 0.20, axis='z', seg=14)
+            B.disc("stone_trim",   sx_s, ycs, sz * (D + 0.37), rsh * 0.78, 0.03, axis='z', seg=14)
+            B.sphere("stone_trim", sx_s, ycs, sz * (D + 0.38), rsh * 0.42, seg=6, rings=4, sz=0.55)
+            B.mat_suffix = ''
             if i < 10:
                 px = sx_s + (2.0 * W - 2.10) / 20.0
                 B.box_minmax("stone_trim", px - 0.14, px + 0.14, y_at0 + 0.12, y_at1 - 0.12, sz * (D + 0.06), sz * (D + 0.28))
@@ -1396,7 +1596,15 @@ def build_arc_de_triomphe():
         sz_s = -D + 1.15 + (2.0 * D - 2.30) * i / 3.0
         for sx in (-1, 1):
             B.box_minmax("stone_aged",   sx * (W + 0.04), sx * (W + 0.22), y_at0 + 0.25, y_at1 - 0.25, sz_s - 0.58, sz_s + 0.58)
+            B.mat_suffix = PASS1_OLD   # (art pass 1) the authored figures: what gameplay measures; drawn over by the pass-1 overlay
             B.box_minmax("stone_statue", sx * (W + 0.16), sx * (W + 0.36), y_at0 + 0.48, y_at1 - 0.48, sz_s - 0.46, sz_s + 0.46)
+            B.mat_suffix = PASS1_NEW
+            ycs = (y_at0 + y_at1) * 0.5
+            rsh = min(0.46, (y_at1 - y_at0) * 0.5 - 0.40)
+            B.disc("stone_statue", sx * (W + 0.26), ycs, sz_s, rsh, 0.20, axis='x', seg=14)
+            B.disc("stone_trim",   sx * (W + 0.37), ycs, sz_s, rsh * 0.78, 0.03, axis='x', seg=14)
+            B.sphere("stone_trim", sx * (W + 0.38), ycs, sz_s, rsh * 0.42, seg=6, rings=4, sx=0.55)
+            B.mat_suffix = ''
     # Stepped Attic cornice + REAL PARISIAN ARC DE TRIOMPHE VIEWING TERRACE:
     #   - Full 3D carved stone balustraded parapet (base plinth + 60 individual sculpted balusters + corner/mid piers + pale coping rail)
     #   - Fully exposed explicit-UV carved Lutetian limestone flagstone viewing deck ("arc_terrace") with bold varied stone slabs & recessed joints
@@ -2115,13 +2323,17 @@ def build_paris_props():
     # Riveted dark steel hull + rust-red antifouling waterline + white-painted gunwale & oak rubbing strakes
     B.box_minmax("iron_wrought", -7.2, 7.2, -0.55, 0.72, -1.85, 1.85)
     B.box_minmax("cafe_awning",  -7.3, 7.3, -0.35, 0.18, -1.90, 1.90)  # red antifouling waterline belt
-    B.box_minmax("stone_trim",   -7.28, 7.28, 0.66, 0.82, -1.92, 1.92) # crisp white rubbing strake
+    # crisp white rubbing strake: a band round the hull (art pass 1: was one solid slab whose top face lay over the
+    # whole deck, so the oak deck planking under it never showed — the deck read as white plaster)
+    B.box_minmax("stone_trim",   -7.28, 7.28, 0.66, 0.82, -1.92, -1.70)
+    B.box_minmax("stone_trim",   -7.28, 7.28, 0.66, 0.82,  1.70,  1.92)
     # Raised outer gunwale bulwark rails & stanchions along port & starboard walkways
     for sz in (-1.82, 1.82):
         B.box_minmax("iron_wrought", -7.0, 7.0, 0.80, 1.04, sz - 0.06, sz + 0.06)
         B.box_minmax("cart_wood",    -7.0, 7.0, 1.02, 1.10, sz - 0.08, sz + 0.08) # varnished oak gunwale cap rail
     # Tapered bow (+X) & stern (-X) prows + wooden deck planking
-    B.box_minmax("cart_wood", -7.0, 7.0, 0.72, 0.80, -1.78, 1.78)
+    # (deck top 1 cm under the bow / stern cylinders' caps at 0.80: no coplanar overlap now that the deck shows)
+    B.box_minmax("cart_wood", -7.0, 7.0, 0.72, 0.79, -1.78, 1.78)
     for sgn in (-1, 1):
         B.cylinder("iron_wrought", sgn * 7.2, -0.55, 0.80, 0.0, 1.82, 1.65, seg=8)
         B.cylinder("cafe_awning",  sgn * 7.2, -0.35, 0.18, 0.0, 1.88, 1.85, seg=8)
@@ -2484,7 +2696,9 @@ def build_paris_patrol_boat():
         # Iconic white/red canvas lifebuoy rings mounted on BOTH sides of wheelhouse!
         B.box_minmax("stone_pale",  sgn * 1.05 - 0.04, sgn * 1.05 + 0.04, 1.08, 1.48, -1.42, -1.02)
         B.box_minmax("cafe_awning", sgn * 1.06 - 0.04, sgn * 1.06 + 0.04, 1.22, 1.34, -1.44, -1.00)
-        B.box_minmax("roof_zinc",   sgn * 1.07 - 0.03, sgn * 1.07 + 0.03, 1.18, 1.38, -1.32, -1.12)  # dark center hole
+        # dark center hole (art pass 1: its outer face stood flush with the red band's at x = +-1.10 and z-fought:
+        # 5 mm proud now)
+        B.box_minmax("roof_zinc",   sgn * 1.07 - 0.03 * sgn, sgn * 1.07 + 0.035 * sgn, 1.18, 1.38, -1.32, -1.12)
 
     # Wheelhouse roof fittings: brass naval searchlight, compass binnacle, sloped diesel funnel & LOW river-bridge mast (max y = 2.66 m!)
     B.cylinder("gold_gilt",  0.42, 2.30, 2.52,  0.52, 0.07, 0.06, seg=8)
@@ -2512,6 +2726,12 @@ def build_paris_patrol_boat():
 
 if __name__ == "__main__":
     import sys
+    # PARIS_ONLY=build_x,build_y: run just those builders (art pass 1: rebuild single GLBs into PARIS_OUT_DIR)
+    if os.environ.get("PARIS_ONLY"):
+        for fn in os.environ["PARIS_ONLY"].split(","):
+            globals()[fn.strip()]()
+        print("[paris-glb] PARIS_ONLY exported:", os.environ["PARIS_ONLY"])
+        sys.exit(0)
     if os.environ.get("ONLY_ARC") == "1":
         build_arc_de_triomphe()
         print("[paris-glb] ONLY_ARC exported.")

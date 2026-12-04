@@ -1406,3 +1406,38 @@ Claude-Session: https://claude.ai/code/session_01J8AeHrBrbUrVcpvL5ZEEwr
   m04 j1–5, m05 j4, m07 j1–5, m08 j3, m13 j1, m14 j1–5, m16 j1/j3/j5, m18 j1–5, m20 j1–5 and e04 j5, each on Hard and
   Easy. These need their own robustness lanes.
 - **Gates.** check.sh green (unit 3161/0).
+
+## 2026-12-04 — Paris Burning (m15) art pass 1: landmarks, garden flowers, pedestrians (art/m21-pass1)
+
+- **Landmarks.** The Eiffel girders are painted riveted iron. The patrol boat and barges are painted steel with rust and
+  antifouling. The Métro sign is the Guimard arch, reading METROPOLITAIN. The Concorde fountains have water bowls with
+  gilt lips, tritons and sea gods, and its rostral columns have moulded pedestals, prows and lanterns. The Arc de
+  Triomphe has its pier groups, battle panel, Fame and attic shields: `*.pass1.glb` overlays, the authored GLBs unchanged.
+- **Garden flowers** (user: "Paris, garden flowers need some work"). Late-August bedding is planted over the whole soil
+  of every bed: mixed drifts, an alyssum or ageratum edging, spikes, spent heads, smooth leaf-textured mounds and loam
+  between them. Cover is 65–73 % (the verifier's raster; 50–59 % measured on the real mound footprints at soil level).
+  Three draws a bed.
+- **Pedestrians.**
+  - The clerk, old man and worker copies drop their blankets, with no dark yoke left where they lay. M17's prisoners
+    keep theirs, and so does the farmhand.
+  - The tram driver's pale crescent on his back is gone: the hero-eye disks had lit a coat island next to the eye.
+  - The bare-headed presets wear berets.
+  - Walkers step round commandos, prone men and bodies. They pick one side per encounter and ease into it, without
+    zigzagging. Busiest route: clearance 0.74 / 1.14 / 0.84 m (master 0.07 / 0.20 / 0.46). Lateral reversals
+    24 / 29 / 14 (master 41 / 39 / 42). Never on a non-walkable cell.
+  - The civilian update takes 1.0 ms (master 1.9–2.1 ms), with the street furniture in a 4 m grid.
+- **Gameplay identical.**
+  - m15 nav cache: identical content.
+  - sim-trace, plain and --pause --defer: identical.
+  - Headless m15 Hard and Easy: WIN 715.38 s 0/0.
+  - GPU m15-solution, Hard and Easy: won 712.8 s 0/0.
+  - `navcache.mjs --check all`: every cache's content unchanged. The print records were taken again, because the two
+    Paris art files are inputs of every map.
+- **Gates.**
+  - render-budget m15: 2322 → 2002 draws, 7.68 → 7.75 M tris.
+  - zfight: 795 → 792, nothing new from the pass by location.
+  - edges-void-m15 runs again (it had imported a missing export).
+  - check.sh: green.
+- **Verify.** The first independent verify said FIX: the crescent, the zigzag, a stale sheet, half-planted beds,
+  gem-like flowers and the yoke. After the fix round, the re-verify said PASS. Evidence:
+  commandos-shots/m21/pass1/{verify,r2,reverify}.
