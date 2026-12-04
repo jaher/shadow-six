@@ -258,7 +258,12 @@ export const STAGES = [
       // (Hard) y2 walks the house front; at its west end he halts looking north at the house, the stables' wall three
       // paces behind him: the Green Beret, lying there since st1, gets up behind him, fists him and cuffs him where he
       // falls (nobody passes within sight of that corner any more)
-      await crawlTo(D, 'greenberet', 86.2, 62.4, { keepWalker: 4, label: 'the Green Beret along the stables\' wall' });
+      // (`hold`: he lies there unseen until y2 has walked the house front west and halted, 16 s — the 12.8 m walk and
+      // into the halt. With sneak's default 3 s he could arrive while y2 still stood at the east end: turning west, y2
+      // looked straight up the front at him, 13 m off. Since BCD doors are worked from 1.6 m (abilities/shared.js `use`,
+      // the e05 merge) the stowing ends a beat earlier, the crawl along the stables found that early gap and y2 saw
+      // him; jitter seed 4 did the same before it)
+      await crawlTo(D, 'greenberet', 86.2, 62.4, { keepWalker: 4, hold: 16, label: 'the Green Beret along the stables\' wall' });
       D.checkpoint('G3 the Green Beret lies at the stables\' door, below the west end of y2\'s beat');
       await knockOut(D, 'greenberet', y2, { ready: () => atHalt(y2, 86.6, 57.6, 1.0), reach: 6, ahead: 6, quiet: 60, standUp: true, label: 'at the west end of the house front' });
       await D.stance('greenberet', 'crawl');
