@@ -1477,6 +1477,14 @@ Every button has a hover state (BEL's `M_` sprites).
 | 19 | Frustrate Retaliation (Frustrated Revenge) | Germany: Oldenburg, 12 Jan 1945 | GB, Sn, Ma, Sa | Destroy 3 V2s and their launch pads | Coal mine **conveyor** (a switch reverses it; it carries crawling men in); mine cart; **fast river** (no rowing upstream); **dogs** (caged plus patrol); watchtower (bomb at its base kills the gunner) | 21 walkers, 13 sentries, several patrols, 3 MG, surveillance bunker and tower, Panzer II on alert, truck driver, dogs. Zones: N bunker; S base | Boat NE, downstream | 840 |
 | 20 | Operation Valhalla | Germany: Gundelfingen castle N of Freiburg, 11 Feb 1945 | All six (GB + Sp start W; Sn, Ma, Sa, Dr start E) | Destroy the HQ and 2 V2s | **Unlocked only at Captain (30 gold)** or by its password; octagonal castle, moat, 2 gates with bridges; only one GB climb spot (W wall below the HQ); **firing range** (pistol shots raise no alarm there); lever with a flashing red light opens the E water gate; uniform on a W-quarter clothesline; Panzer III guarded by a fixed AT gun (snipe its gunner); Flak by the HQ | 57+ numbered enemies; 4 at each gate; whole castle alarm; 2 S-corner guards must be left alive | Panzer III out the SW gate | 1080 |
 
+**Our campaign order (2026-12-04).** The table above is the 1998 original, and the mission ids `m01`–`m20` keep its
+numbers. SHADOW SIX plays one more BEL mission, our own **Paris Burning** (id `m21`, Paris, 22 August 1944,
+`docs/missions/m21.md`), at its place in history between *D-Day Kick Off* and *The End of the Butcher*. The campaign
+numbers the player reads ("Mission N" on the map table, the briefing, the debrief and the saves) follow the play order
+in `src/missions/bel-order.js`: 1–14 as above, **15 Paris Burning**, then 16 The End of the Butcher (`m15`) … 21
+Operation Valhalla (`m20`). Chapters: Norway 1–7, North Africa 8–12, Normandy 13–16, The Rhine 17–19, Final Assault
+20–21. Whatever is keyed to a mission (passwords, careers, the §8.2 gate, solutions, art, narration) uses its id.
+
 ### 7.2 The BCD ruleset: research notes on the 1999 expansion's missions
 
 > **Boundary.** SHADOW SIX's expansion campaign is original: docs/expansion/README.md (the campaign) and
@@ -2035,7 +2043,7 @@ M1–M3 use only catalogue types, plus `raft`, `truck`, `patrolboat`, `kubelwage
 | 54 | General |
 | 60 | Field-Marshal |
 
-- **M20 gate.** Operation Valhalla unlocks only if the rank is **Captain or higher** after M19. Otherwise the campaign ends with an epilogue card after M19. Its password always opens it.
+- **M20 gate.** Operation Valhalla unlocks only if the rank is **Captain or higher** after M19. Otherwise the campaign ends with an epilogue card after M19. Its password always opens it. The gate is keyed to the mission id `m20` (`RANK_GATED_MISSION` in `src/missions/bel-order.js`), not to a number: with Paris Burning in the campaign, Frustrate Retaliation (`m19`) is campaign number 20 and Operation Valhalla 21 (§7.1).
 - **BCD** (later): start as Major, Field-Marshal at 24; passwords replay single missions.
 
 ### 8.3 Passwords [EXE codec, gap-7]
@@ -2043,6 +2051,9 @@ M1–M3 use only catalogue types, plus `raft`, `truck`, `patrolboat`, `kubelwage
 The scheme copies the demo's structure with our own keys:
 - **Bit layout (19 bits):** `v = seq(6) | stars(5) | rank(4) | chk(4)`.
   - `seq = 20·campaign + mission − 1`.
+  - `mission` is the password *slot*: for BEL the number in the mission id (`m07` → 7), so a code opens the same mission
+    whatever its campaign number (§7.1: Paris Burning moved `m15`–`m20` to numbers 16–21). Paris Burning (`m21`) has
+    slot 21, encoded as `seq = 40`, the first value past BCD's 20–39 (Easy codes included).
   - `stars` = the gold stars toward the next rank (0–31), and `rank` = 0–10.
   - `chk = ((v>>10) + (v>>15) + (v>>5)) & 15`.
 - **Whitening:**

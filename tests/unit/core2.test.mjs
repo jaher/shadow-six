@@ -66,7 +66,7 @@ test('§8.3 whitening is invertible over every 19-bit value', () => {
 test('§8.3 password round-trip for every mission, rank and star value', () => {
   const seen = new Set();
   let n = 0;
-  for (let mission = 2; mission <= 20; mission++) {
+  for (let mission = 2; mission <= 21; mission++) { // BEL slots: the id's number (21 = m21 Paris Burning, seq 40)
     for (let rank = 0; rank <= 10; rank++) {
       for (let stars = 0; stars <= 31; stars++) {
         const code = encodePassword('BEL', mission, stars, rank);
@@ -82,11 +82,12 @@ test('§8.3 password round-trip for every mission, rank and star value', () => {
   }
   assert.equal(seen.size, n, 'codes are unique');
   for (let mission = 2; mission <= 8; mission++) assert.equal(decodePassword(encodePassword('BCD', mission, 0, 6)).campaign, 'BCD');
+  for (let mission = 2; mission <= 8; mission++) for (const d of ['easy', 'hard']) assert.ok(!seen.has(encodePassword('BCD', mission, 0, 6, d)), 'no LIGHTS OUT code is a BEL code');
 });
 
 test('§8.3 no password for M1; corrupted codes are rejected', () => {
   assert.equal(encodePassword('BEL', 1, 0, 0), null);
-  assert.equal(encodePassword('BEL', 21, 0, 0), null);
+  assert.equal(encodePassword('BEL', 22, 0, 0), null);
   assert.equal(encodePassword('BEL', 5, 0, 11), null);
   assert.equal(flowEncode, encodePassword);
   const code = encodePassword('BEL', 7, 2, 3);

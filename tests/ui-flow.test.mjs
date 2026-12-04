@@ -1,7 +1,7 @@
 /**
  * UI flow (design-spec §6.6–6.8; docs/menus-art-direction.md S04–S20 and the §0 recognisability contract):
  * front end MAIN → NEW GAME in BEL order, SINGLE PLAYER (BEL | LIGHTS OUT), mission select map table (LIGHTS OUT tab,
- * 20 pins), password cells, credits (fonts + fan-tribute disclaimer), help folder, options (+ the three original
+ * 21 pins), password cells, credits (fonts + fan-tribute disclaimer), help folder, options (+ the three original
  * game preferences), QUIT confirmation with (N)O default; briefing part 1 → part 2 → playing; P pause card;
  * in-mission Esc = MAIN on the oxblood frame → resume; notebook; 10 save slots; win card → debrief → (P)LAY AGAIN;
  * fail card with A8 grammar; loading screen with a tip.
@@ -65,10 +65,12 @@ export default async function uiFlow(page, t) {
     kit.activate(1); // MISSION SELECT
     const cc = document.querySelector('.mk-maptable');
     const tabs = [...cc.querySelectorAll('.mk-tabbtn')].map((b) => ({ id: b.dataset.campaign, locked: b.classList.contains('locked'), text: b.textContent }));
-    return { pins: cc.querySelectorAll('.mk-mapsheet .mk-pin').length, tabs, card: cc.querySelector('.mk-mapcard')?.textContent || '', footer: [...cc.querySelectorAll('.mk-footer .mk-row')].map((b) => b.textContent) };
+    return { pins: cc.querySelectorAll('.mk-mapsheet .mk-pin').length, ids: [...cc.querySelectorAll('.mk-mapsheet .mk-pin')].map((x) => x.dataset.id).join(), nums: [...cc.querySelectorAll('.mk-mapsheet .mk-pin .mk-pinnum')].map((x) => x.textContent).join(), tabs, card: cc.querySelector('.mk-mapcard')?.textContent || '', footer: [...cc.querySelectorAll('.mk-footer .mk-row')].map((b) => b.textContent) };
   });
   t.log(JSON.stringify(mt).slice(0, 400));
-  t.equal(mt.pins, 20, 'mission select pins the 20 BEL missions');
+  t.equal(mt.pins, 21, 'mission select pins the 21 BEL missions');
+  t.equal(mt.ids, 'm01,m02,m03,m04,m05,m06,m07,m08,m09,m10,m11,m12,m13,m14,m21,m15,m16,m17,m18,m19,m20', 'in campaign order: Paris Burning (m21) 15th');
+  t.equal(mt.nums, Array.from({ length: 21 }, (_, i) => i + 1).join(), 'numbered 1–21 in that order');
   const bcd = mt.tabs.find((x) => x.id === 'BCD');
   t(bcd && !bcd.locked && /LIGHTS OUT/.test(bcd.text), 'LIGHTS OUT tab open beside BEHIND ENEMY LINES');
   t(/MISSION 1/.test(mt.card), 'typed card for the focused pin');

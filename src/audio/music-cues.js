@@ -7,16 +7,20 @@
  * @module audio/music-cues
  */
 
-/** BEL chapters by mission number (catalogue §7.1): theme on the campaign map + start stinger. */
+import { BEL_ORDER, belNumber } from '../missions/bel-order.js';
+
+const chapter = (id, from, to, theme, start, label) => Object.freeze({ id, from, to, missions: Object.freeze(BEL_ORDER.slice(from - 1, to)), theme, start, label });
+/**
+ * BEL chapters by CAMPAIGN number (missions/bel-order.js; catalogue §7.1): theme on the campaign map + start stinger.
+ * `missions` are the chapter's mission ids: Normandy is m13, m14, m21 (Paris Burning, 22 August 1944) and m15.
+ */
 export const CHAPTERS = Object.freeze([
-  Object.freeze({ id: 'norway', from: 1, to: 7, theme: 'campaign_norway', start: 'start_1', label: 'Norway' }),
-  Object.freeze({ id: 'africa', from: 8, to: 12, theme: 'campaign_africa', start: 'start_2', label: 'North Africa' }),
-  Object.freeze({ id: 'normandy', from: 13, to: 15, theme: 'campaign_normandy', start: 'start_3', label: 'Normandy' }),
-  Object.freeze({ id: 'rhine', from: 16, to: 18, theme: 'campaign_rhine', start: 'start_4', label: 'The Rhine' }),
-  Object.freeze({ id: 'reich', from: 19, to: 20, theme: 'campaign_reich', start: 'start_5', label: 'Final Assault' }),
+  chapter('norway', 1, 7, 'campaign_norway', 'start_1', 'Norway'),
+  chapter('africa', 8, 12, 'campaign_africa', 'start_2', 'North Africa'),
+  chapter('normandy', 13, 16, 'campaign_normandy', 'start_3', 'Normandy'),
+  chapter('rhine', 17, 19, 'campaign_rhine', 'start_4', 'The Rhine'),
+  chapter('reich', 20, 21, 'campaign_reich', 'start_5', 'Final Assault'),
 ]);
-/** Standalone BEL bonus missions mapped to their historical campaign chapter (m21 Paris, Aug 22 1944 → Normandy). */
-const BONUS_CHAPTER = Object.freeze({ 21: 'normandy' });
 /** Fallback chapter from a mission's terrain theater (BCD / unnumbered maps). */
 const THEATER_CHAPTER = Object.freeze({ snow: 'norway', fjord: 'norway', desert: 'africa', coast: 'normandy',
   summer: 'normandy', temperate: 'rhine', urban: 'reich' });
@@ -28,20 +32,25 @@ export const ONCE_THEN = Object.freeze({ credits: 'menu', campaign_end: 'credits
 export const XFADE_OUT = 2.0;
 export const XFADE_IN = 1.5;
 
-/** Campaign number of a mission def / id ('m07' → 7, 'm00' → 0); null when the id carries no number. */
+/**
+ * BEL campaign number of a mission def / id / catalogue entry: its place in the campaign ('m07' → 7, 'm21' → 15,
+ * 'm15' → 16, 'm20' → 21), an entry's own `n`, 0 for the sandbox 'm00'; null when the id is no BEL mission.
+ */
 export function missionNumber(m) {
-  const id = typeof m === 'string' || typeof m === 'number' ? String(m) : m?.id;
+  const id = String((typeof m === 'string' || typeof m === 'number' ? m : m?.id) ?? '').trim();
   if (m && typeof m === 'object' && Number.isFinite(m.n)) return m.n;
-  const mm = /^m(\d+)$/i.exec(String(id ?? '').trim());
+  const n = belNumber(id);
+  if (n) return n;
+  const mm = /^m(\d+)$/i.exec(id);
   return mm ? parseInt(mm[1], 10) : null;
 }
 
-/** Chapter record of a mission (number first, then theater); null for the sandbox / nothing. */
+/** Chapter record of a mission (campaign number first, then theater); null for the sandbox / nothing. */
 export function chapterOf(m) {
   const n = missionNumber(m);
   if (n === 0) return null; // tutorial sandbox
   if (n != null) {
-    const c = CHAPTERS.find((ch) => n >= ch.from && n <= ch.to) || CHAPTERS.find((ch) => ch.id === BONUS_CHAPTER[n]);
+    const c = CHAPTERS.find((ch) => n >= ch.from && n <= ch.to);
     if (c) return c;
   }
   const t = m && typeof m === 'object' ? m.theater : null;
@@ -57,7 +66,7 @@ export function startCueFor(m, rand = Math.random) {
   return chapterOf(m)?.start || GENERIC_START;
 }
 
-/** Briefing loop for a mission: the three briefings rotate through the campaign (STYLE §2.5: M1 → 1, M2 → 2, M3 → 3, M4 → 1, …; sandbox → 1). */
+/** Briefing loop for a mission: the three briefings rotate through the campaign numbers (STYLE §2.5: M1 → 1, M2 → 2, M3 → 3, M4 → 1, …; sandbox → 1). */
 export function briefingCueFor(m) {
   const n = missionNumber(m) || 0;
   return `briefing_${n > 0 ? 1 + ((n - 1) % 3) : 1}`;

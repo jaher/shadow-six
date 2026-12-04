@@ -229,7 +229,7 @@ export class Menus {
       }
     });
     const card = el('div', 'card', pane);
-    const n = s.n ?? c.n;
+    const n = c.n ?? s.n; // today's campaign number (a slot saved before Paris joined BEL holds the old one)
     el('div', null, card).innerHTML = `<b>MISSION ${n ?? '—'}</b> · ${String(s.title || c.title || s.mission).toUpperCase()}`;
     el('div', null, card, fmtDate(s.savedAt));
     if (s.clock != null) el('div', null, card, `MISSION TIME ${fmtTime(s.clock)}`);

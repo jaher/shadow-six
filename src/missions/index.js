@@ -1,8 +1,9 @@
 /**
  * Owned by MISSIONS (see docs/ARCHITECTURE.md). Ordered mission list. m00 is the sandbox test
- * map; then the BEL campaign: m01 Baptism of Fire, m02 A Quiet Blow-Up, m03 Reverse Engineering (§7.4–§7.6); then the
- * BCD sandbox b00 (dev); then LIGHTS OUT, our own expansion campaign (internal id 'BCD'): the missions registered in
- * ./expansion/registry.js, in number order (docs/expansion/STATUS.md "Mission registration contract").
+ * map; then the BEL campaign in play order (./bel-order.js: m01 Baptism of Fire … m14 D-Day Kick Off, m21 Paris
+ * Burning, m15 The End of the Butcher … m20 Operation Valhalla); then the BCD sandbox b00 (dev); then LIGHTS OUT, our
+ * own expansion campaign (internal id 'BCD'): the missions registered in ./expansion/registry.js, in number order
+ * (docs/expansion/STATUS.md "Mission registration contract").
  * @module missions/index
  */
 
@@ -21,22 +22,25 @@ import m11 from './m11_in_the_soup.js';
 import m12 from './m12_up_on_the_roof.js';
 import m13 from './m13_david_and_goliath.js';
 import m14 from './m14_d_day_kick_off.js';
-import m21 from './m21_paris_burning.js';
 import m15 from './m15_the_end_of_the_butcher.js';
 import m16 from './m16_stop_wildfire.js';
 import m17 from './m17_before_dawn.js';
 import m18 from './m18_the_force_of_circumstance.js';
 import m19 from './m19_frustrate_retaliation.js';
 import m20 from './m20_operation_valhalla.js';
+import m21 from './m21_paris_burning.js'; // our own BEL mission, played 15th (bel-order.js)
 import b00 from './m00_bcd_sandbox.js'; // BCD sandbox (dev/test map, docs/bcd-plan.md §3 N13)
+import { BEL_ORDER } from './bel-order.js';
 import { expansionMissions, onExpansionChange } from './expansion/registry.js';
 import './expansion/index.js'; // LIGHTS OUT: each mission module listed there registers itself
 
-/** The maps that are always there: the sandbox, BEL M1–M20 in campaign order, the BCD sandbox. */
-const BASE = [m00, m01, m02, m03, m04, m05, m06, m07, m08, m09, m10, m11, m12, m13, m14, m21, m15, m16, m17, m18, m19, m20, b00];
+const BEL_DEFS = { m01, m02, m03, m04, m05, m06, m07, m08, m09, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21 };
+
+/** The maps that are always there: the sandbox, the 21 BEL missions in campaign order (BEL_ORDER), the BCD sandbox. */
+const BASE = [m00, ...BEL_ORDER.map((id) => BEL_DEFS[id]), b00];
 
 /**
- * Ordered list of all mission definitions (sandbox first, then BEL M1–M20 in campaign order, then the BCD sandbox,
+ * Ordered list of all mission definitions (sandbox first, then the BEL missions in campaign order, then the BCD sandbox,
  * then the registered LIGHTS OUT missions in number order). Live: a mission registered later joins it in place.
  */
 export const MISSIONS = [...BASE, ...expansionMissions()];

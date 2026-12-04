@@ -3,12 +3,15 @@
  *
  *   v   = seq(6) | stars(5) | rank(4) | chk(4)            (19 bits, MSB → LSB)
  *   seq = 20·campaign + mission − 1                        (campaign 0 = BEL, 1 = BCD)
+ *         BEL slot 21 (m21 Paris Burning, our own mission) → seq 40, the first value past LIGHTS OUT's 20–39
  *   chk = ((v>>10) + (v>>15) + (v>>5)) & 15
  *   p   = parity(v);  e = (K1 ^ v) & 0xFFFFF, inverted when p = 1
  *   w   = (K2 ^ (e<<1 | p)) & 0xFFFFF
  *   text: chars 1–4 = w in base 36 (ALPHABET digits, least-significant first);
  *         char 5 = ALPHABET[((w>>10) + (w>>15) + (w>>5)) & 31]
  * Input is case-insensitive (O is read as 0 and I as 1). None is issued for mission 1.
+ * `mission` is the password SLOT: LIGHTS OUT's mission number; for BEL the digits of the mission id (m07 → 7, m21 → 21),
+ * so every code opens the mission it always opened whatever its place in the campaign (core/flow.js slotOf).
  * @module core/passwords
  */
 
@@ -16,7 +19,9 @@ import { CONFIG } from '../config.js';
 
 export const CAMPAIGN_CODES = Object.freeze({ BEL: 0, BCD: 1 });
 const CAMPAIGN_BY_CODE = ['BEL', 'BCD'];
-const MAX_MISSION = { BEL: 20, BCD: 8 };
+const MAX_MISSION = { BEL: 21, BCD: 8 };
+/** seq of BEL slot 21 (m21): BEL slots past the original twenty go above LIGHTS OUT's range (20–39, Easy included). */
+const BEL_EXTRA_SEQ = 40;
 
 const alphabet = () => CONFIG.passwords.alphabet;
 
@@ -62,7 +67,7 @@ const checkChar = (w) => alphabet()[((w >>> 10) + (w >>> 15) + (w >>> 5)) & 31];
 /**
  * Encode a password (§8.3).
  * @param {string} campaign 'BEL' | 'BCD'
- * @param {number} mission 1-based mission number the password opens
+ * @param {number} mission password slot of the mission it opens (BEL: the id's digits, 2–21; BCD: its number, 2–8)
  * @param {number} stars gold stars toward the next rank (0..31)
  * @param {number} rank rank index (0..10)
  * @returns {string|null} 5-character code, or null (mission 1 / out of range)
@@ -73,7 +78,8 @@ export function encodePassword(campaign, mission, stars, rank, difficulty = null
   if (!(stars >= 0 && stars <= 31) || !(rank >= 0 && rank <= 10)) return null;
   // BCD (bcd-plan §1.12): the Skill bit rides in the unused mission slots — Easy = mission + 10 (BCD has 8)
   const easy = campaign === 'BCD' && difficulty === 'easy' ? 10 : 0;
-  const v = packValue(20 * c + mission - 1 + easy, stars | 0, rank | 0);
+  const seq = campaign === 'BEL' && mission > 20 ? BEL_EXTRA_SEQ + mission - 21 : 20 * c + mission - 1 + easy;
+  const v = packValue(seq, stars | 0, rank | 0);
   const w = whiten(v);
   const A = alphabet();
   let s = '';
@@ -105,8 +111,9 @@ export function decodePassword(code) {
   const v = unwhiten(w);
   if (checksum(v) !== (v & 15)) return null;
   const seq = v >>> 13, stars = (v >>> 8) & 31, rank = (v >>> 4) & 15;
-  const campaign = CAMPAIGN_BY_CODE[Math.floor(seq / 20)];
-  let mission = (seq % 20) + 1;
+  const extra = seq >= BEL_EXTRA_SEQ; // a BEL slot past the original twenty (m21)
+  const campaign = extra ? 'BEL' : CAMPAIGN_BY_CODE[Math.floor(seq / 20)];
+  let mission = extra ? 21 + seq - BEL_EXTRA_SEQ : (seq % 20) + 1;
   const easy = campaign === 'BCD' && mission > 10;
   if (easy) mission -= 10;
   if (!campaign || mission < 2 || mission > MAX_MISSION[campaign] || rank > 10) return null;

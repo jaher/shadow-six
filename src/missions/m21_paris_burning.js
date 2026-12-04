@@ -353,8 +353,6 @@ const BARRACKS = {
 export default {
   id: 'm21',
   campaign: 'BEL',
-  number: 21,
-  standalone: true,
   title: 'Paris Burning',
   subtitle: 'Paris, France · 22 August 1944',
   date: '1944-08-22',

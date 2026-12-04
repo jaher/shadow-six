@@ -1244,3 +1244,31 @@ Claude-Session: https://claude.ai/code/session_01J8AeHrBrbUrVcpvL5ZEEwr
 - Merge of master 66aec34ae (LIGHTS OUT guests) into the branch (716495918): clean, no conflicts; every registry, menu and PROGRESS entry kept.
 - Verification on the merged branch (716495918): unit 3133 passed, 0 failed; headless e08 WIN Hard t=1689.67 and Easy t=1399.62, 0 detections, 0 exposures; base m00–m20 21/21 WIN 0/0 (m20 at 5092.63); GPU e08-solution won Hard (t=1689.7) and Easy (t=1399.6) 0/0; render-budget e08 291 draws, 3.44 M tris, 5.2 ms (budget 288 / 3.34 M / 5.8 ms, pass); tools/art/zfight.mjs --mission e08 --strict: 0 findings, 0 unallowed (36 latent), 239 flicker views, 0 clusters.
 - Media: commandos-shots/expansion/e08/ (e08-sheet.jpg, close-ups, e08-clip.mp4, r2–r5 before/after and verifier rounds).
+
+## 2026-12-04 — Paris Burning (m21) in its place in the BEL campaign: Mission 15 (fix/m21-campaign-slot)
+- User: "Also place m21 in rhe right spot in rhe campaign". Paris Burning (22 August 1944) is now a real BEL campaign
+  mission at its chronological place, **Mission 15** in the Normandy chapter: 13 David and Goliath, 14 D-Day Kick Off,
+  15 Paris Burning, 16 The End of the Butcher (id m15) … 21 Operation Valhalla (id m20). It is no longer a standalone,
+  always-open bonus. Ids, files, solutions, art and per-id tests are unchanged; only the campaign number moved.
+- Master before the fix was broken by the bonus slot: m21 carried `number: 21` inside the list, so m15–m20 counted 16–21,
+  byNumber(15) was empty (the campaign ENDED after D-Day Kick Off), byNumber(21) found Paris before Valhalla (m19's NEXT
+  went to Paris), the §8.2 gate (`n + 1 !== 20`) sat on m19 instead of Valhalla, and Paris was the "continue" mission of
+  every career.
+- One source of the order: `src/missions/bel-order.js` (BEL_ORDER, belNumber, belMissionAt, RANK_GATED_MISSION = 'm20').
+  missions/index.js builds the BEL list from it; ui/catalogue.js rows are keyed by id with `n` = campaign number;
+  audio/music-cues.js chapters are campaign-number ranges with their ids (Normandy 13–16 = m13, m14, m21, m15; Rhine
+  17–19; Final Assault 20–21) and the three briefing loops rotate by campaign number; debug level select sorts by it.
+- Keyed by id, not number: core/flow.js `slotOf` / `bySlot` (§8.3 password slot = the id's digits for BEL, so every
+  pre-Paris code opens the same mission; Paris slot 21 is `seq 40` in core/passwords.js, clear of LIGHTS OUT's 20–39),
+  `rankGated(id)` for the Captain gate before Operation Valhalla, career records `v: 2` (a v1 career that had reached m15
+  or later gets m21 too; nothing else is opened), save-slot cards show today's number.
+- Narration: the seven title cards whose number changed (m21 → "Mission 15", m15–m20 → 16–21) re-voiced with
+  tools/audio/narration (Kokoro, prosody, period chain, speech check); m21's head is no longer the offline placeholder.
+- Docs: docs/missions/m21.md + m21-overview.md (Mission 15, new map-table screenshot), design-spec §7.1 note, §8.2, §8.3,
+  ARCHITECTURE campaigns, README storyboards renumbered with a Paris section. m18's film title card reads Mission 19.
+- Tests: tests/unit/bel-campaign-order.test.mjs (order, numbering, progression m14 → m21 → m15, gate on m20, pre-Paris
+  password codes, v1 career migration, Normandy chapter), tests/m21-campaign-slot.test.mjs (GPU: map table pins Paris
+  15th; M14 debrief NEXT → Paris briefing "Mission 15"; Paris debrief NEXT → The End of the Butcher "Mission 16"); the
+  music-cues, core2, ui, mission-film, ui-flow and lights-out-shell checks updated to 21 missions in campaign order.
+- Media: commandos-shots/m21/campaign-slot/ (maptable-paris-15.jpg, maptable-sheet.jpg, maptable-normandy-1600.jpg,
+  debrief-m14-next.jpg, briefing-m21-mission15.jpg, debrief-m21-next.jpg, briefing-m15-mission16.jpg).

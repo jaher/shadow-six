@@ -13588,12 +13588,12 @@
    "lines": [
     {
      "id": "head",
-     "text": "Mission 15. The End of the Butcher. Compiègne, France. August 26, 1944.",
+     "text": "Mission 16. The End of the Butcher. Compiègne, France. August 26, 1944.",
      "files": [
       "narration/m15/head.ogg",
       "narration/m15/head.m4a"
      ],
-     "duration": 9.945,
+     "duration": 9.97,
      "wer": 0.077,
      "asrErrors": 1,
      "words": [
@@ -13603,64 +13603,64 @@
        "e": 0.845
       },
       {
-       "w": "15",
+       "w": "16",
        "s": 0.845,
-       "e": 1.895
+       "e": 1.92
       },
       {
        "w": "The",
-       "s": 2.47,
-       "e": 2.633
+       "s": 2.495,
+       "e": 2.658
       },
       {
        "w": "End",
-       "s": 2.633,
-       "e": 2.982
+       "s": 2.658,
+       "e": 3.008
       },
       {
        "w": "of",
-       "s": 2.982,
-       "e": 3.083
+       "s": 3.008,
+       "e": 3.107
       },
       {
        "w": "the",
-       "s": 3.083,
-       "e": 3.208
+       "s": 3.107,
+       "e": 3.232
       },
       {
        "w": "Butcher",
-       "s": 3.208,
-       "e": 3.97
+       "s": 3.232,
+       "e": 3.995
       },
       {
        "w": "Compiègne",
-       "s": 4.57,
-       "e": 5.17
+       "s": 4.595,
+       "e": 5.195
       },
       {
        "w": "France",
-       "s": 5.258,
-       "e": 6.07
+       "s": 5.282,
+       "e": 6.095
       },
       {
        "w": "August",
-       "s": 6.695,
-       "e": 7.008
+       "s": 6.72,
+       "e": 7.032
       },
       {
        "w": "the",
-       "s": 7.008,
-       "e": 7.095
+       "s": 7.032,
+       "e": 7.12
       },
       {
        "w": "twenty-sixth",
-       "s": 7.095,
-       "e": 7.845
+       "s": 7.12,
+       "e": 7.87
       },
       {
        "w": "1944",
-       "s": 7.92,
-       "e": 9.32
+       "s": 7.945,
+       "e": 9.345
       }
      ]
     },
@@ -14642,12 +14642,12 @@
    "lines": [
     {
      "id": "head",
-     "text": "Mission 16. Stop Wildfire. Maas bridge, Liège, Belgium. September 4, 1944.",
+     "text": "Mission 17. Stop Wildfire. Maas bridge, Liège, Belgium. September 4, 1944.",
      "files": [
       "narration/m16/head.ogg",
       "narration/m16/head.m4a"
      ],
-     "duration": 10.27,
+     "duration": 10.32,
      "wer": 0.077,
      "asrErrors": 1,
      "words": [
@@ -14657,59 +14657,59 @@
        "e": 0.845
       },
       {
-       "w": "16",
+       "w": "17",
        "s": 0.845,
-       "e": 1.92
+       "e": 1.97
       },
       {
        "w": "Stop",
-       "s": 2.495,
-       "e": 2.845
+       "s": 2.545,
+       "e": 2.895
       },
       {
        "w": "Wildfire",
-       "s": 2.845,
-       "e": 3.82
+       "s": 2.895,
+       "e": 3.87
       },
       {
        "w": "Maas",
-       "s": 4.42,
-       "e": 4.758
+       "s": 4.47,
+       "e": 4.808
       },
       {
        "w": "bridge",
-       "s": 4.758,
-       "e": 5.095
+       "s": 4.808,
+       "e": 5.145
       },
       {
        "w": "Liège",
-       "s": 5.145,
-       "e": 5.595
+       "s": 5.195,
+       "e": 5.645
       },
       {
        "w": "Belgium",
-       "s": 5.645,
-       "e": 6.52
+       "s": 5.695,
+       "e": 6.57
       },
       {
        "w": "September",
-       "s": 7.095,
-       "e": 7.595
+       "s": 7.145,
+       "e": 7.645
       },
       {
        "w": "the",
-       "s": 7.595,
-       "e": 7.732
+       "s": 7.645,
+       "e": 7.782
       },
       {
        "w": "fourth",
-       "s": 7.732,
-       "e": 8.12
+       "s": 7.782,
+       "e": 8.17
       },
       {
        "w": "1944",
-       "s": 8.17,
-       "e": 9.645
+       "s": 8.22,
+       "e": 9.695
       }
      ]
     },
@@ -15761,74 +15761,74 @@
    "lines": [
     {
      "id": "head",
-     "text": "Mission 17. Before Dawn. Riquewihr, near Colmar, France. November 28, 1944.",
+     "text": "Mission 18. Before Dawn. Riquewihr, near Colmar, France. November 28, 1944.",
      "files": [
       "narration/m17/head.ogg",
       "narration/m17/head.m4a"
      ],
-     "duration": 10.345,
+     "duration": 10.145,
      "wer": 0.071,
      "asrErrors": 1,
      "words": [
       {
        "w": "Mission",
        "s": 0.395,
-       "e": 0.845
+       "e": 0.795
       },
       {
-       "w": "17",
-       "s": 0.845,
-       "e": 1.97
+       "w": "18",
+       "s": 0.795,
+       "e": 1.745
       },
       {
        "w": "Before",
-       "s": 2.545,
-       "e": 2.97
+       "s": 2.345,
+       "e": 2.77
       },
       {
        "w": "Dawn",
-       "s": 2.97,
-       "e": 3.645
+       "s": 2.77,
+       "e": 3.445
       },
       {
        "w": "Riquewihr",
-       "s": 4.245,
-       "e": 4.62
+       "s": 4.045,
+       "e": 4.42
       },
       {
        "w": "near",
-       "s": 4.67,
-       "e": 4.945
+       "s": 4.47,
+       "e": 4.745
       },
       {
        "w": "Colmar",
-       "s": 4.945,
-       "e": 5.395
+       "s": 4.745,
+       "e": 5.195
       },
       {
        "w": "France",
-       "s": 5.482,
-       "e": 6.32
+       "s": 5.283,
+       "e": 6.12
       },
       {
        "w": "November",
-       "s": 6.92,
-       "e": 7.395
+       "s": 6.72,
+       "e": 7.195
       },
       {
        "w": "the",
-       "s": 7.395,
-       "e": 7.52
+       "s": 7.195,
+       "e": 7.32
       },
       {
        "w": "twenty-eighth",
-       "s": 7.52,
-       "e": 8.17
+       "s": 7.32,
+       "e": 7.97
       },
       {
        "w": "1944",
-       "s": 8.245,
-       "e": 9.72
+       "s": 8.045,
+       "e": 9.52
       }
      ]
     },
@@ -16720,7 +16720,7 @@
    "lines": [
     {
      "id": "head",
-     "text": "Mission 18. The Force of Circumstance. Maas bridge, Liège, Belgium. December 16, 1944.",
+     "text": "Mission 19. The Force of Circumstance. Maas bridge, Liège, Belgium. December 16, 1944.",
      "files": [
       "narration/m18/head.ogg",
       "narration/m18/head.m4a"
@@ -16732,11 +16732,11 @@
       {
        "w": "Mission",
        "s": 0.42,
-       "e": 0.907
+       "e": 0.795
       },
       {
-       "w": "18",
-       "s": 0.907,
+       "w": "19",
+       "s": 0.795,
        "e": 1.945
       },
       {
@@ -17789,64 +17789,64 @@
    "lines": [
     {
      "id": "head",
-     "text": "Mission 19. Frustrate Retaliation. Oldenburg, Germany. January 12, 1945.",
+     "text": "Mission 20. Frustrate Retaliation. Oldenburg, Germany. January 12, 1945.",
      "files": [
       "narration/m19/head.ogg",
       "narration/m19/head.m4a"
      ],
-     "duration": 10.495,
+     "duration": 10.395,
      "wer": 0,
      "asrErrors": 0,
      "words": [
       {
        "w": "Mission",
        "s": 0.395,
-       "e": 0.77
+       "e": 0.858
       },
       {
-       "w": "19",
-       "s": 0.77,
-       "e": 1.82
+       "w": "20",
+       "s": 0.858,
+       "e": 1.695
       },
       {
        "w": "Frustrate",
-       "s": 2.42,
-       "e": 3.02
+       "s": 2.32,
+       "e": 2.92
       },
       {
        "w": "Retaliation",
-       "s": 3.02,
-       "e": 4.27
+       "s": 2.92,
+       "e": 4.17
       },
       {
        "w": "Oldenburg",
-       "s": 4.87,
-       "e": 5.645
+       "s": 4.77,
+       "e": 5.545
       },
       {
        "w": "Germany",
-       "s": 5.707,
-       "e": 6.57
+       "s": 5.607,
+       "e": 6.47
       },
       {
        "w": "January",
-       "s": 7.17,
-       "e": 7.67
+       "s": 7.07,
+       "e": 7.57
       },
       {
        "w": "the",
-       "s": 7.67,
-       "e": 7.807
+       "s": 7.57,
+       "e": 7.707
       },
       {
        "w": "twelfth",
-       "s": 7.807,
-       "e": 8.295
+       "s": 7.707,
+       "e": 8.195
       },
       {
        "w": "1945",
-       "s": 8.345,
-       "e": 9.87
+       "s": 8.245,
+       "e": 9.77
       }
      ]
     },
@@ -18798,12 +18798,12 @@
    "lines": [
     {
      "id": "head",
-     "text": "Mission 20. Operation Valhalla. Gundelfingen castle, near Freiburg, Germany. February 11, 1945.",
+     "text": "Mission 21. Operation Valhalla. Gundelfingen castle, near Freiburg, Germany. February 11, 1945.",
      "files": [
       "narration/m20/head.ogg",
       "narration/m20/head.m4a"
      ],
-     "duration": 11.42,
+     "duration": 11.595,
      "wer": 0,
      "asrErrors": 0,
      "words": [
@@ -18813,64 +18813,64 @@
        "e": 0.858
       },
       {
-       "w": "20",
+       "w": "21",
        "s": 0.858,
-       "e": 1.695
+       "e": 1.895
       },
       {
        "w": "Operation",
-       "s": 2.295,
-       "e": 3.02
+       "s": 2.47,
+       "e": 3.195
       },
       {
        "w": "Valhalla",
-       "s": 3.02,
-       "e": 3.995
+       "s": 3.195,
+       "e": 4.17
       },
       {
        "w": "Gundelfingen",
-       "s": 4.595,
-       "e": 5.257
+       "s": 4.77,
+       "e": 5.432
       },
       {
        "w": "castle",
-       "s": 5.257,
-       "e": 5.82
+       "s": 5.432,
+       "e": 5.995
       },
       {
        "w": "near",
-       "s": 5.895,
-       "e": 6.182
+       "s": 6.07,
+       "e": 6.358
       },
       {
        "w": "Freiburg",
-       "s": 6.182,
-       "e": 6.72
+       "s": 6.358,
+       "e": 6.895
       },
       {
        "w": "Germany",
-       "s": 6.77,
-       "e": 7.62
+       "s": 6.945,
+       "e": 7.795
       },
       {
        "w": "February",
-       "s": 8.195,
-       "e": 8.57
+       "s": 8.37,
+       "e": 8.745
       },
       {
        "w": "the",
-       "s": 8.57,
-       "e": 8.72
+       "s": 8.745,
+       "e": 8.895
       },
       {
        "w": "eleventh",
-       "s": 8.72,
-       "e": 9.22
+       "s": 8.895,
+       "e": 9.395
       },
       {
        "w": "1945",
-       "s": 9.295,
-       "e": 10.795
+       "s": 9.47,
+       "e": 10.97
       }
      ]
     },
@@ -33264,59 +33264,64 @@
    "lines": [
     {
      "id": "head",
-     "text": "Mission 21. Paris Burning. Paris, France. August 22, 1944.",
+     "text": "Mission 15. Paris Burning. Paris, France. August 22, 1944.",
      "files": [
       "narration/m21/head.ogg",
       "narration/m21/head.m4a"
      ],
-     "duration": 4.748,
-     "wer": null,
-     "asrErrors": null,
+     "duration": 9.52,
+     "wer": 0,
+     "asrErrors": 0,
      "words": [
       {
        "w": "Mission",
-       "s": 0.25,
-       "e": 0.634
+       "s": 0.395,
+       "e": 0.845
       },
       {
-       "w": "21",
-       "s": 0.664,
-       "e": 0.838
+       "w": "15",
+       "s": 0.845,
+       "e": 1.895
       },
       {
        "w": "Paris",
-       "s": 1.118,
-       "e": 1.418
+       "s": 2.47,
+       "e": 2.908
       },
       {
        "w": "Burning",
-       "s": 1.448,
-       "e": 1.832
-      },
-      {
-       "w": "Paris",
-       "s": 2.112,
-       "e": 2.412
-      },
-      {
-       "w": "France",
-       "s": 2.552,
-       "e": 2.894
-      },
-      {
-       "w": "August",
-       "s": 3.174,
-       "e": 3.516
-      },
-      {
-       "w": "22",
-       "s": 3.546,
+       "s": 2.908,
        "e": 3.72
       },
       {
+       "w": "Paris",
+       "s": 4.295,
+       "e": 4.67
+      },
+      {
+       "w": "France",
+       "s": 4.72,
+       "e": 5.495
+      },
+      {
+       "w": "August",
+       "s": 6.12,
+       "e": 6.432
+      },
+      {
+       "w": "the",
+       "s": 6.432,
+       "e": 6.52
+      },
+      {
+       "w": "twenty-second",
+       "s": 6.52,
+       "e": 7.32
+      },
+      {
        "w": "1944",
-       "s": 3.86,
-       "e": 4.118
+       "s": 7.395,
+       "e": 8.895
       }
      ]
     },

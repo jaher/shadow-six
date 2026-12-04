@@ -12,7 +12,9 @@
  *   game.flow.unlocked(id)   → boolean
  *   game.flow.startMission(id) → Promise<World>        (→ 'briefing')
  *   game.flow.begin()        briefing → playing (Esc / "start" on the briefing)
- *   game.flow.next()         debrief → next mission's briefing, or 'epilogue' (M20 gate, end of campaign)
+ *   game.flow.next()         debrief → next mission's briefing, or 'epilogue' (the §8.2 gate before Operation Valhalla, id m20; end of campaign)
+ *   game.flow.numberOf(id)   campaign number ("Mission N"): the place in the campaign list (BEL: missions/bel-order.js,
+ *                            where Paris Burning, id m21, is 15 and m15–m20 are 16–21), a LIGHTS OUT def's own `number`
  *   game.flow.retry()        debrief/failure → same mission again
  *   game.flow.enterPassword(code) → missionId | null   (restores mission + career)
  *   game.flow.results        [{missionId, stats, stars, merit, rank, password, won}] (this session)
@@ -27,14 +29,22 @@
 import { CONFIG } from '../config.js';
 import { scoreMission, rankIndex, rankName, partialStars, goldFrom, meetsM20Gate } from './scoring.js';
 import { encodePassword, decodePassword } from './passwords.js';
+import { RANK_GATED_MISSION } from '../missions/bel-order.js';
 
 export { timeStars, damageLoss, damageStars, merit, rankIndex, rankName, scoreMission, partialStars, goldFrom, meetsM20Gate, isGuest } from './scoring.js';
 export { encodePassword, decodePassword, normalizeCode } from './passwords.js';
 
 export const FLOW_STATES = Object.freeze(['title', 'select', 'briefing', 'playing', 'paused', 'debrief', 'epilogue']);
 export const CAREER_KEY = 'shadowsix.career.v1';
-/** Minimum rank index for M20 (§8.2 gate). */
+/**
+ * Career record format (`v` in serialize()). 2: Paris Burning (m21) joined the BEL campaign at number 15, between
+ * D-Day Kick Off (m14) and The End of the Butcher (m15). A record without `v` is older and is migrated on load.
+ */
+export const CAREER_VERSION = 2;
+/** Minimum rank index for Operation Valhalla (§8.2 gate). */
 export const M20_MIN_RANK = CONFIG.mission.m20MinRank;
+/** The mission the §8.2 rank gate stands before: Operation Valhalla, keyed by its id (campaign number 21), not by a number. */
+export { RANK_GATED_MISSION };
 
 /** Campaign number of `missions[i]`: its def's `number` when it has one (LIGHTS OUT), else i + 1. */
 function numberAt(missions, i) {
@@ -94,11 +104,9 @@ export class Flow {
     else if (to === 'title') this.setState('title');
   }
 
-  /** Mission 1 is always open (also standalone bonus missions and newly joined LIGHTS OUT slots). */
+  /** Mission 1 is always open (also one that joined the campaign after this career loaded: a LIGHTS OUT slot). */
   unlocked(id) {
-    return this._unlocked.has(id)
-      || (id != null && this.byNumber(1)?.id === id)
-      || (id != null && !!this.missions.find((m) => m.id === id)?.standalone);
+    return this._unlocked.has(id) || (id != null && this.byNumber(1)?.id === id);
   }
 
   /**
@@ -114,6 +122,27 @@ export class Flow {
   byNumber(n) {
     const i = this.missions.findIndex((m, k) => numberAt(this.missions, k) === n);
     return i < 0 ? null : this.missions[i];
+  }
+
+  /**
+   * §8.3 password slot of a mission id (0 when not in the campaign). BEL keys it to the id (m07 → 7, m15 → 15,
+   * m21 → 21): every code opens the mission it always opened, though Paris (m21, number 15) moved the campaign
+   * numbers of m15–m20 up by one. LIGHTS OUT (and a list without mNN ids) uses the campaign number.
+   */
+  slotOf(id) {
+    const n = this.numberOf(id);
+    const m = n && this.campaign === 'BEL' ? /^m(\d+)$/.exec(id) : null;
+    return m ? +m[1] : n;
+  }
+
+  /** The campaign mission whose password slot is `slot`, or null. */
+  bySlot(slot) {
+    return this.missions.find((m) => this.slotOf(m.id) === slot) || null;
+  }
+
+  /** Is `id` the mission behind the §8.2 rank gate (BEL's Operation Valhalla)? */
+  rankGated(id) {
+    return this.campaign === 'BEL' && id === RANK_GATED_MISSION;
   }
 
   /** title → mission select. */
@@ -160,8 +189,9 @@ export class Flow {
   }
 
   /**
-   * debrief → the next mission's briefing, or 'epilogue' when the campaign ends. §8.2 M20 gate: after
-   * M19 the campaign continues only at Captain or higher (a password always opens M20).
+   * debrief → the next mission's briefing, or 'epilogue' when the campaign ends. §8.2 gate: after Frustrate
+   * Retaliation (m19) the campaign goes on to Operation Valhalla (m20) only at Captain or higher (its password always
+   * opens it).
    * @returns {Promise<object|null>} the new World, or null (epilogue)
    */
   async next() {
@@ -175,24 +205,31 @@ export class Flow {
   }
 
   /**
-   * §8.3: a valid password opens its mission (and every earlier one) and restores the career.
+   * §8.3: a valid password opens its mission (and every one before it in the campaign) and restores the career. The
+   * code carries the mission's password slot (slotOf), so BEL codes keep opening the same mission by id.
    * @returns {string|null} mission id opened by the password, or null
    */
   enterPassword(code) {
     const d = decodePassword(code);
     if (!d || d.campaign !== this.campaign) return null;
-    const m = this.byNumber(d.mission);
+    const m = this.bySlot(d.mission);
     if (!m) return null;
     if (d.difficulty) this.setDifficulty(d.difficulty); // BCD: a password replays one mission at its skill (§1.13)
     this.gold = goldFrom(d.rank, d.stars);
-    for (const x of this.missions) if (this.numberOf(x.id) <= d.mission) this._unlocked.add(x.id);
+    const n = this.numberOf(m.id);
+    for (const x of this.missions) if (this.numberOf(x.id) <= n) this._unlocked.add(x.id);
     this.saveCareer();
     return m.id;
   }
 
-  /** Password for opening mission number `n` (1-based) with the current career. */
-  passwordFor(n) {
-    return encodePassword(this.campaign, n, partialStars(this.gold), rankIndex(this.gold), this.difficulty);
+  /**
+   * Password that opens a campaign mission with the current career: `which` is its id, or its campaign number
+   * (1-based). null for mission 1 and for anything outside the campaign.
+   */
+  passwordFor(which) {
+    const id = typeof which === 'number' ? this.byNumber(which)?.id : which;
+    const slot = id != null ? this.slotOf(id) : 0;
+    return slot ? encodePassword(this.campaign, slot, partialStars(this.gold), rankIndex(this.gold), this.difficulty) : null;
   }
 
   /**
@@ -208,7 +245,7 @@ export class Flow {
 
   /**
    * Build the mission-end payload (called by Game._endMission); records results, credits gold (replays
-   * re-credit, §8.2), unlocks the next mission (M20 gate) and issues its password.
+   * re-credit, §8.2), unlocks the next mission (the §8.2 rank gate before Operation Valhalla) and issues its password.
    * @returns {{stars, merit, rank, password, loss, time, epilogue?}}
    */
   onMissionEnd(won, world, def) {
@@ -221,9 +258,9 @@ export class Flow {
       if (n && R?.difficulty && Number.isFinite(R.maxGold)) this.gold = Math.min(this.gold, (R.careerStartGold ?? 0) + R.maxGold); // BCD: Field Marshal (60) cap
       out.rank = rankName(this.gold);
       const next = n ? this.byNumber(n + 1) : null;
-      const gateOk = !next || n + 1 !== 20 || meetsM20Gate(this.gold);
+      const gateOk = !next || !this.rankGated(next.id) || meetsM20Gate(this.gold);
       if (next && gateOk) this._unlocked.add(next.id);
-      out.password = next && gateOk ? this.passwordFor(n + 1) : null;
+      out.password = next && gateOk ? this.passwordFor(next.id) : null;
       out.epilogue = !!next && !gateOk;
     }
     this.last = { won, ...out };
@@ -234,17 +271,29 @@ export class Flow {
 
   // ------------------------------------------------------------ persistence
 
-  /** Career state (for save games and localStorage). */
+  /** Career state (for save games and localStorage): unlocked missions are ids, never numbers. */
   serialize() {
-    return { campaign: this.campaign, gold: this.gold, unlocked: [...this._unlocked], current: this.current, ...(this.difficulty ? { difficulty: this.difficulty } : null) };
+    return { v: CAREER_VERSION, campaign: this.campaign, gold: this.gold, unlocked: [...this._unlocked], current: this.current, ...(this.difficulty ? { difficulty: this.difficulty } : null) };
   }
 
   deserialize(d) {
     if (!d || (d.campaign && d.campaign !== this.campaign)) return;
     if (Number.isFinite(d.gold)) this.gold = d.gold;
     if (d.difficulty) this.setDifficulty(d.difficulty);
-    if (Array.isArray(d.unlocked)) for (const id of d.unlocked) this._unlocked.add(id);
+    if (Array.isArray(d.unlocked)) for (const id of d.unlocked) if (typeof id === 'string') this._unlocked.add(id);
     if (d.current) this.current = d.current;
+    if (!(d.v >= 2)) this._migrateV1(d);
+  }
+
+  /**
+   * A career saved before Paris Burning (m21) joined BEL at number 15 (v1: Paris was an always-open bonus mission
+   * numbered 21): a career that had reached The End of the Butcher (m15) or any later mission gets Paris too, so it keeps
+   * every mission it could play; one that had not stays where it was (Paris opens after D-Day Kick Off).
+   */
+  _migrateV1(d) {
+    if (this.campaign !== 'BEL' || !Array.isArray(d.unlocked)) return;
+    const paris = 'm21', at = this.numberOf(paris);
+    if (at && d.unlocked.some((id) => this.numberOf(id) > at)) this._unlocked.add(paris);
   }
 
   saveCareer() {

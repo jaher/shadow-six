@@ -67,7 +67,7 @@ export const CAPTIONS = {
 
 export const TITLE_CARD = `
   <div style="font-size:22px;letter-spacing:6px;opacity:.85">SHADOW SIX</div>
-  <div style="font-size:52px;margin:10px 0 6px">Mission 18 · The Force of Circumstance</div>
+  <div style="font-size:52px;margin:10px 0 6px">Mission 19 · The Force of Circumstance</div>
   <div style="font-size:22px;font-style:italic;opacity:.9">The Maas bridge near Liège, December 1944 — bring the bridge down, escape in the lorry</div>
   <div style="font-size:18px;margin-top:26px;opacity:.85">Full stealth solution · player orders only · never spotted</div>`;
 

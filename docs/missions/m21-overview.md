@@ -1,7 +1,7 @@
-# Shadow Six — Mission 21 Overview: *Paris Burning*
+# Shadow Six — Mission 15 Overview: *Paris Burning* (m21)
 
-> **Standalone BEL Bonus Mission** · **Paris, France · 22 August 1944**
-> Placed chronologically between **M14 *D-Day Kick Off*** (Normandy, 25 May 1944) and **M15 *The End of the Butcher*** (Compiègne, 26 August 1944), unlocked immediately on the Mission Select map table.
+> **BEL campaign, Mission 15 (Normandy chapter)** · **Paris, France · 22 August 1944**
+> Played in its place in history, between **Mission 14 *D-Day Kick Off*** (Normandy, 25 May 1944) and **Mission 16 *The End of the Butcher*** (Compiègne, 26 August 1944, id `m15`): winning D-Day Kick Off opens it on the Mission Select map table.
 
 ---
 
@@ -64,7 +64,7 @@ All screenshots and video frames are rendered **live in Shadow Six's Three.js We
 ### Live Gameplay View with HUD (Green Beret, Sniper, Marine, Spy)
 ![Live Gameplay HUD](../screenshots/m21-gameplay-hud.jpg)
 
-### Mission Select — Europe Map Table (`21 · PARIS BURNING` Unlocked)
+### Mission Select — Europe Map Table (`15 · PARIS BURNING`, between Normandy and Compiègne)
 ![Mission Select Map Table](../screenshots/m21-mission-select.jpg)
 
 ---
@@ -73,7 +73,7 @@ All screenshots and video frames are rendered **live in Shadow Six's Three.js We
 
 | Property | Value |
 |---|---|
-| **Mission ID / Slot** | `m21` (`number: 21`, `campaign: 'BEL'`, `standalone: true`) |
+| **Mission ID / Slot** | `m21`, BEL campaign **Mission 15** (`campaign: 'BEL'`; `src/missions/bel-order.js`), §8.3 password slot 21 |
 | **Team (Split-City Insertion)** | Green Beret (Champ de Mars / Eiffel Tower), Sniper (6 rounds, Café de la Seine), Marine (Quai d'Orsay), Spy (Café de la Seine) |
 | **Map Size / Par Time** | `440 × 240 m` (1:12.2 conformal Central Paris) / `780 s` (13 min) |
 | **5 Paris-Specific Objectives** | `o1` Sabotage the Wehrmacht radio-jammer beneath the Eiffel Tower (`eiffel_jammer`) · `o2` Cut the master bridge demolition switch at Hôtel Meurice Kommandantur (`bridge_switch`) · `o3` Eliminate Oberstleutnant Kremer & ring the Great Bourdon Bell of Notre-Dame (`kremer`, `notre_dame_bell`, hoisting a 3D French Tricolore) · `o4` Destroy the demolition munitions truck in the Kommandantur yard (`demo_truck`) · `o5` Escape west down the Seine past the Eiffel Tower in the patrol boat (`pboat`) |

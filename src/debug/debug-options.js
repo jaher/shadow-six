@@ -6,6 +6,8 @@
  * @module debug/debug-options
  */
 
+import { belNumber } from '../missions/bel-order.js';
+
 /** localStorage key of the remembered options. */
 export const STORAGE_KEY = 'shadowsix.debug.options';
 
@@ -98,9 +100,14 @@ export function cycleOption(o, key, dir = 1) {
   return list[(((i < 0 ? 0 : i) + dir) % list.length + list.length) % list.length];
 }
 
-/** Campaign number of a mission def: `def.number`, else the digits of an `mNN` id (null for sandboxes / others). */
+/**
+ * Campaign number of a mission def: `def.number` (LIGHTS OUT), else its BEL place (missions/bel-order.js: m21 Paris
+ * Burning → 15, m15 → 16 … m20 → 21), else the digits of an `mNN` id (null for sandboxes / others).
+ */
 export function missionNumber(def) {
   if (Number.isFinite(def?.number)) return def.number;
+  const n = belNumber(def?.id);
+  if (n) return n;
   const m = /^m(\d+)$/.exec(def?.id || '');
   return m && +m[1] > 0 ? +m[1] : null;
 }

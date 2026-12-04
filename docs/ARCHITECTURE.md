@@ -1976,6 +1976,9 @@ footprints may carry `elev` = walkable roof/deck height; `targetAt` anchors the 
 Scope now: the 20 missions of *Behind Enemy Lines* (BEL) only. *Beyond the Call of Duty* (BCD, 8 missions) is
 built LATER, but the code must not need restructuring for it:
 - Every mission declares `campaign: 'BEL' | 'BCD'`. `src/missions/index.js` exports campaigns as ordered lists.
+  BEL's order is `src/missions/bel-order.js` (21 missions: the original twenty plus our own Paris Burning, id `m21`,
+  played 15th): a campaign number is a place in that list (`flow.numberOf`), while passwords, careers, the §8.2 gate
+  (`m20`), solutions, art and narration files stay keyed by mission id.
 - `CONFIG.rulesets = { BEL: {...}, BCD: {...} }` holds feature flags + numbers that differ between campaigns
   (e.g. BCD: `knockouts`, `handcuffs`, `stones/cigarette lures`, `spyChloroform`, `spyUniformFromCaptives`,
   `driverClub`, `driverRifle`, `sergeantsSeeThroughDisguise`, difficulty tweaks). The active mission's ruleset

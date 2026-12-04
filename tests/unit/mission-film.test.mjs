@@ -738,7 +738,7 @@ test('m18.cut: the wait framing is on; titles and captions are the walkthrough\'
   const D = { events: [{ name: 'unit:killed' }, { name: 'unit:killed' }, { name: 'unit:killed' }, { name: 'other' }], detections: () => 0 };
   const card = cut.END_CARD({ time: 1674.6, objectives: [{ done: true, text: 'Blow up the bridge' }, { done: true, text: 'Escape' }] }, D);
   assert.ok(card.includes('27:54') && card.includes('detections: 0') && card.includes('enemies killed: 3') && card.includes('all four commandos alive'), 'the end card gives the run\'s time, detections and kills');
-  assert.ok(cut.TITLE_CARD.includes('Mission 18') && cut.TITLE_CARD.includes('never spotted'));
+  assert.ok(cut.TITLE_CARD.includes('Mission 19 · The Force of Circumstance') && cut.TITLE_CARD.includes('never spotted'), 'campaign number 19 (Paris Burning is 15)');
 });
 
 test('film-camera: the view is centred on the walking surface (a deck), not on the terrain relief under it', () => {
