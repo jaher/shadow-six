@@ -36,12 +36,19 @@ chloroform, handcuffs, a pocketful of stones and a few packets of cigarettes. Th
 - Every mission has **Easy** ("for rookies") and **Hard** ("for veterans") data variants (bcd-plan §1.12).
 - A password replays one mission.
 
-**Guests.** These are original characters. Each keeps the ability set of bcd-plan §1.8.
+**Guests.** These are original characters. Each keeps the ability set of bcd-plan §1.8. Their art (bodies with
+LOD0-2, own clips, talking portraits, voices, the knapsack watch) comes from `tools/characters/guests`,
+`tools/portraits/guests_lo` and `tools/audio/guests_lo`.
 
 | Guest | Key | Kit |
 |---|---|---|
 | **Tonino Esposito** (role `tonino`), 15. A *scugnizzo*, a street boy from the Quartieri Spagnoli of Naples. His father died in the summer raids of 1943. He sells contraband cigarettes to the soldiers, can hit a tin can at twenty paces with a stone, and knows every roof and stair in his quarter. | 7 | stones (Y), cigarette packs (V), hand (H). No weapon, no knock-out, no cuffs. |
-| **Grethe Holm**, code name *Lark* (role `grethe`), 27. A switchboard operator at the Copenhagen telephone exchange and a courier for the Danish resistance since 1942. She grew up in Flensburg and speaks German like a native. Her handbag holds a pocket pistol and a lipstick. Soldiers see only a pretty civilian; the Gestapo know her face. | 8 | pocket pistol (Q); lipstick (D): a soldier of any rank but the Gestapo stares at her, and his cone follows her; cigarette packs (V); hand (H). Civilian cover that only the Gestapo see through. |
+| **Grethe Holm**, code name *Lark* (role `grethe`), 27. A switchboard operator at the Copenhagen telephone exchange and a courier for the Danish resistance since 1942. She grew up in Flensburg and speaks German like a native. Her handbag holds a pocket pistol. Soldiers see a young civilian asking for a light or the time; the Gestapo know her face. From e06 she wears the grey of a signals auxiliary (Nachrichtenhelferin). | 8 | pocket pistol (Q); small talk (D; internal id `lipstick`, her wristwatch in the knapsack): a soldier of any rank but the Gestapo turns to her and talks ("Guten Abend, Fräulein."), and his cone follows her; cigarette packs (V); hand (H). Civilian cover that only the Gestapo see through. |
+
+Both guests follow the final campaign design (§5 of the expansion design's `campaign.md`), which supersedes the first
+brief: Tonino is **15** (slight, about 1.60 m, a teenager rather than a child: the body uses MakeHuman's 16.5-year macro
+because its 15 reads younger), and Lark's D is **small talk**, not a lipstick: no lipstick prop or clip anywhere, the
+HUD/tooltips say SMALL TALK, the ability id stays `lipstick` inside the engine and the knapsack icon is her wristwatch.
 
 ## 2. Files
 

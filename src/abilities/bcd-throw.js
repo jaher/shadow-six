@@ -17,14 +17,26 @@ import { timedTask, freeToAct, inReach, enemyNear } from './common.js';
 import { stoneLanded, packLanded } from '../ai/bcd-reactions.js';
 
 const BCD = ['BCD'];
-const THROW_TIME = 0.4;
+/** Seconds from the throw order to the stone / pack leaving the hand (the sim's release; the clips release on it). */
+export const THROW_TIME = 0.4;
+/** Height (m) the throw leaves the hand: Tonino's over-arm street throw lets go above his head (lo_clips throw_stone,
+ * release at THROW_TIME); the six from 1.4 m. Visual only. */
+export const releaseHeight = (thrower) => (thrower?.role === 'tonino' ? 1.55 : 1.4);
+/** How far ahead of the thrower (m, towards the target) the throw leaves the hand: Tonino's arm is out in front at the
+ * release (the stone started inside his chest and seemed to come from nowhere). Visual only: the stone still lands on
+ * `to` after `flight` s. */
+export const releaseAhead = (thrower) => (thrower?.role === 'tonino' ? 0.3 : 0);
 
 /** A thrown stone / pack: arc from→to over `flight` s, then onLand(x, z). */
 export class Thrown extends Entity {
   constructor({ from, to, thrower, flight, what, onLand }) {
-    super({ kind: 'projectile', x: from.x, z: from.z, y: 1.4 });
+    const ahead = releaseAhead(thrower), dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz);
+    const k = ahead && d > ahead * 2 ? ahead / d : 0;
+    const fx = from.x + dx * k, fz = from.z + dz * k;
+    super({ kind: 'projectile', x: fx, z: fz, y: releaseHeight(thrower) });
+    this.y0 = this.y;
     this.projKind = what;
-    this.from = { x: from.x, z: from.z };
+    this.from = { x: fx, z: fz };
     this.to = { x: to.x, z: to.z };
     this.thrower = thrower ?? null;
     this.flight = flight;
@@ -43,7 +55,7 @@ export class Thrown extends Entity {
     const d = Math.hypot(this.to.x - this.from.x, this.to.z - this.from.z);
     this.x = this.from.x + (this.to.x - this.from.x) * f;
     this.z = this.from.z + (this.to.z - this.from.z) * f;
-    this.y = 1.4 * (1 - f) + Math.sin(f * Math.PI) * Math.max(1.2, d * 0.2);
+    this.y = (this.y0 ?? 1.4) * (1 - f) + Math.sin(f * Math.PI) * Math.max(1.2, d * 0.2);
     if (f < 1) return;
     this.alive = false;
     const w = this.world;

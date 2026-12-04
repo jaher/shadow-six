@@ -333,7 +333,8 @@ export function installHandlers(a, events) {
     else if ((e.to === 'RETURN' || e.to === 'return') && /SEARCH|INVESTIGATE|TRACKS|search|investigate/.test(e.from || '')
       && !e.enemy?.sawBody && !((e.enemy?.alertLevel ?? 0) >= 2)) a.say(e.enemy, 'ger_giveup');
   });
-  on('enemy:distracted', (e) => a.say(e.enemy, 'ger_distracted'));
+  // the Spy in an officer's tunic gets "Jawohl, Herr Offizier!"; Lark's small talk (lipstick: true) a reply to a young woman
+  on('enemy:distracted', (e) => a.say(e.enemy, e.lipstick ? 'ger_smalltalk' : 'ger_distracted'));
   on('enemy:unmasked-spy', (e) => a.say(e.enemy, 'spy_unmask', { force: true }));
   on('reinforcements', (e) => { const u = e.units?.[0] || e.squad?.[0]; if (u) a.say(u, 'sergeant_order'); });
   return subs;

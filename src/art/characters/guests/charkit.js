@@ -58,10 +58,24 @@ export async function loadCharacter(url) {
   g.scene.traverse(o => {
     if (!o.isMesh) return;
     o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
-    if (o.geometry.attributes._mask) patchShading(o.material);
+    if (o.geometry.attributes._mask) { padMask(o.geometry); patchShading(o.material); }
     else if (o.material.alphaTest > 0 || o.material.transparent) { o.castShadow = false; }
   });
   return { gltf: g, info, url, _clipCache: new Map() };
+}
+
+// an unquantized build (rebind --no-quantize) ships _mask as float xyz: give it the 4th component the shader reads
+// (w = 1 on closed kit islands, flagged x = -1 by bake.material_class_mask), or WebGL's default w = 1 would drop the
+// back faces of every open garment
+function padMask(geo) {
+  const m = geo.attributes._mask;
+  if (m.itemSize !== 3) return;
+  const a = new Float32Array(m.count * 4);
+  for (let i = 0; i < m.count; i++) {
+    const x = m.getX(i);
+    a[i * 4] = Math.max(x, 0); a[i * 4 + 1] = m.getY(i); a[i * 4 + 2] = m.getZ(i); a[i * 4 + 3] = x < -0.5 ? 1 : 0;
+  }
+  geo.setAttribute('_mask', new THREE.BufferAttribute(a, 4));
 }
 
 function bonesOf(root) { const m = {}; root.traverse(o => { if (o.isBone && !(o.name in m)) m[o.name] = o; }); return m; }
@@ -76,26 +90,41 @@ export function patchShading(material, { skinWrap = 0.35, sheen = 0.22 } = {}) {
   material.userData.s6patched = true;
   material.onBeforeCompile = (sh) => {
     sh.uniforms.s6Wrap = { value: skinWrap }; sh.uniforms.s6Sheen = { value: sheen };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _mask;\nvarying vec2 vS6Mask;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS6Mask = _mask.xy;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float s6Wrap; uniform float s6Sheen; varying vec2 vS6Mask;')
+    // LIGHTS OUT r13 (verify-r8, Tonino's crawl: "a pale flat gusset sheet"): _mask.z is the cloth's crease occlusion
+    // (guest_outfits.crease_shade) - the crotch of the shorts, seen at a grazing angle with the legs spread, took the
+    // fibre sheen and the sky's reflection and read as a neutral grey plane. 0 everywhere else (no change)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _mask;\nvarying vec4 vS6Mask;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS6Mask = _mask;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float s6Wrap; uniform float s6Sheen; varying vec4 vS6Mask;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.directSpecular *= 1.0 - vS6Mask.z; reflectedLight.indirectSpecular *= 1.0 - vS6Mask.z;`)
       .replace('#include <opaque_fragment>', `
         {
           vec3 V = normalize(vViewPosition);
           float fres = pow(1.0 - saturate(dot(normal, V)), 3.0);
           // skin: light bleeding through thin tissue (reddish wrap) + softer terminator
-          outgoingLight += vS6Mask.x * s6Wrap * diffuseColor.rgb * vec3(0.55, 0.16, 0.10) * (0.35 + 0.65 * fres);
+          outgoingLight += max(vS6Mask.x, 0.0) * s6Wrap * diffuseColor.rgb * vec3(0.55, 0.16, 0.10) * (0.35 + 0.65 * fres);
           // cloth: fibre sheen at grazing angles (velvety wool)
-          outgoingLight += vS6Mask.y * s6Sheen * fres * (diffuseColor.rgb * 0.6 + 0.08);
-        }
+          outgoingLight += vS6Mask.y * (1.0 - vS6Mask.z) * s6Sheen * fres * (diffuseColor.rgb * 0.6 + 0.08);
+        }${material.userData.s6Back ? `
+        // LIGHTS OUT r12b: the inside of the clothes (cloth back faces) in shadow - a lining seen up a hem is not lit
+        // like the outside (guestkit GUESTS[id].backShade)
+        if (!gl_FrontFacing) outgoingLight *= mix(1.0, ${(+material.userData.s6Back).toFixed(3)}, vS6Mask.y);
+        // LIGHTS OUT r13b: closed kit islands (bands, buckles, packs, the neck rag: _mask.w = 1, bake.material_class_mask
+        // and rebind's 4th mask byte) never show their insides - their back faces only came up where a knife-edged
+        // band's crown and underside tie in depth, and drew the dark lining on the rim (the r13 z-fight sweep's dense
+        // A/B pixels). r14: also a garment's rim strip (only its far row is flagged, so the flag fades to 0 at the fold
+        // and the surface row it folds from keeps its back face: any flag above 0.02 drops the strip's back face)
+        if (!gl_FrontFacing && vS6Mask.w > 0.02) discard;` : ''}
         #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => 's6shade';
+  material.customProgramCacheKey = () => (material.userData.s6Back ? 's6shade_b' + (+material.userData.s6Back).toFixed(3) : 's6shade');
   return material;
 }
 
 // ---------------- humanoid instance ----------------
-export const VARIANTS = { sprint: [['run_fast', 1e9]], walk: [['walk', 1.45], ['walk_fast', 1e9]], run: [['run_slow', 4.15], ['run', 4.95], ['run_fast', 1e9]] };
+export const VARIANTS = { sprint: [['run_fast', 1e9]], walk: [['walk', 1.45], ['walk_fast', 1e9]], run: [['run_slow', 4.15], ['run', 4.95], ['run_fast', 1e9]],
+  walk_tonino: [['walk_tonino', 1.45], ['walk_fast_tonino', 1e9]] };   // r17: Tonino's walks (lo_clips: his left hand clear of his stone pouch)
 // prone set (docs/crawl-animation.md): fitted per body by prone-fit.js, weapon grips from prone-grips.js
 export const PRONE = new Set(['crawl', 'crawl_idle', 'crawl_unarmed', 'crawl_knife', 'crawl_idle_unarmed', 'prone_aim', 'prone_shoot', 'prone_shoot_smg',
   'prone_pistol_aim', 'prone_pistol_shoot', 'prone_turn_l', 'prone_turn_r', 'die_prone', 'dead_prone']);
@@ -136,7 +165,10 @@ export function createHumanoid(tpl, lib, { lod = 'LOD0', disguise = null } = {})
     object: root, bones, parts, mixer, info,
     clip(name) {
       if (!tpl._clipCache.has(name)) {
-        const src = lib.clips.get(name);
+        // r20: a guest's own take of a library clip under the library's name (guestkit cfg.clipOverride), so the name
+        // keeps everything keyed on it (prone set, grounding, weapon drop) and only the motion is the guest's
+        const ov = tpl.clipOverride && tpl.clipOverride[name];
+        const src = (ov && lib.clips.get(ov)) || lib.clips.get(name);
         if (!src) return null;
         let c = adaptClip(src, { srcPelvisRest: lib.srcPelvisRest, tgtPelvisRest, ratio });
         const m = lib.meta[name] || {};

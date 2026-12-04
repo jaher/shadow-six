@@ -58,6 +58,7 @@ const RUNTIMES = {
   'guests/guestkit.js': () => import('./characters/guests/guestkit.js'),
   'guests/charkit.js': () => import('./characters/guests/charkit.js'),
   'guests/dogkit.js': () => import('./characters/guests/dogkit.js'),
+  'guests/weapons.js': () => import('./characters/guests/weapons.js'),
 };
 const loadRuntime = (p) => RUNTIMES[p]();
 
@@ -77,7 +78,9 @@ const SPEED = {
 };
 // ARCHITECTURE roster colours are irrelevant for textured bodies; the ARCHITECTURE roles map through manifest.roles
 const DEFAULT_WEAPON = { greenberet: 'colt1911', sniper: 'no4_sniper', marine: 'harpoon_gun', marine_diver: 'harpoon_gun',
-  sapper: 'walther_p38', driver: 'thompson', driver_burns: 'thompson', spy: 'walther_p38' };
+  sapper: 'walther_p38', driver: 'thompson', driver_burns: 'thompson', spy: 'walther_p38',
+  // LIGHTS OUT guests carry nothing in hand: Grethe's pocket pistol stays in her bag until Q (unit-anim-map actionWeapon)
+  tonino: null, grethe: null, grethe_aux: null };
 
 let LIB = null, loading = null;
 /** Below this many px/m mixers step every 2nd frame with the accumulated dt, and applyLOD strips kit extras /
@@ -186,12 +189,17 @@ async function initEnemies(L) {
 }
 
 async function initGuests(L) {
-  const [GK, GC] = await Promise.all([loadRuntime('guests/guestkit.js'), loadRuntime('guests/charkit.js')]);
-  const lib = await GK.loadGuestLib();
+  const [GK, GC, GW] = await Promise.all([loadRuntime('guests/guestkit.js'), loadRuntime('guests/charkit.js'), loadRuntime('guests/weapons.js')]);
+  // LIGHTS OUT's guests hold things (Grethe's pocket pistol, Tonino's stone, the cigarette packs): the commandos_b props
+  // (weapons_b.glb; the shared-fetch window above downloads it once for both runtimes)
+  const [lib, gW] = await Promise.all([GK.loadGuestLib(),
+    GW.loadWeapons(url('weapons/weapons_b.glb')).catch((e) => { console.warn('[humanoid-real] guest props unavailable', e); return null; })]);
   await bodyClips(lib, 'guests');
   L.rt.guests = {
     load: (e) => GC.loadCharacter(url(e.glb)),
     create: (tpl, o) => GK.createGuest(tpl, lib, { id: o.id }), lib,
+    equip: (h, w) => GW.equip(h, gW, w),          // weapon in hand (null when weapons_b lacks it)
+    prop: (h, n) => GW.equipProp(h, gW, n),       // clip-bound props: stone on throw_stone, cig_pack on the throws (held in the palm, the hand closed round it)
   };
 }
 
@@ -291,7 +299,7 @@ export function missionCharacterUrls(missionId, { roles = [], mission, ids = [] 
   const add = (id) => { const g = id && C[id]?.glb; if (g && C[id].group !== 'enemies' && !LIB.tpl.has(id)) out.add(url(g)); };
   for (const id of ids) add(id);   // bodies named by id (the circus animals: art/unit-model.js prepareCharacters)
   for (const role of new Set(roles)) {
-    try { const r = resolve({ faction: 'player', role, mission }); add(r.id); add(r.water); add(r.disguise); } catch { /* unknown role: built as before */ }
+    try { const r = resolve({ faction: 'player', role, mission, missionId }); add(r.id); add(r.water); add(r.disguise); } catch { /* unknown role: built as before */ }
   }
   const pre = `${missionId}:`;
   const E = LIB.rt.enemies?.E;
@@ -300,13 +308,26 @@ export function missionCharacterUrls(missionId, { roles = [], mission, ids = [] 
 }
 
 let autoSeed = 0, stagger = 0;
+/**
+ * LIGHTS OUT: does this player role wear its uniform body (manifest roles.<role>.uniform, e.g. Grethe's signals-auxiliary
+ * grey)? From expansion mission `uniformFrom` on (default 6: after Hammerø, e05), unless the spawn says otherwise
+ * (`outfit: 'uniform' | 'civilian'`).
+ * @param {{uniformFrom?:number}} r @param {{outfit?:string, missionId?:string|number}} opts
+ */
+export function wearsUniform(r, opts) {
+  if (opts.outfit === 'uniform') return true;
+  if (opts.outfit === 'civilian') return false;
+  const m = String(opts.missionId ?? '').match(/^e0*(\d+)/i);
+  return !!m && +m[1] >= (r.uniformFrom ?? 6);
+}
 function resolve(opts) {
   const man = LIB.manifest, C = man.characters;
   if (opts.id && C[opts.id]) return { id: opts.id, disguise: opts.id === 'spy' ? man.roles.spy.disguise : null };
   const faction = opts.faction || 'player';
   if (faction === 'player') {
     const r = man.roles[opts.role] || man.roles.greenberet;
-    const id = r.burns && (opts.burns || (opts.mission ?? 0) >= 8) ? r.burns : r.default;
+    let id = r.burns && (opts.burns || (opts.mission ?? 0) >= 8) ? r.burns : r.default;
+    if (r.uniform && C[r.uniform] && wearsUniform(r, opts)) id = r.uniform;   // Grethe's signals-auxiliary grey (e06, e08)
     return { id, water: r.water || null, disguise: r.disguise || null };
   }
   if (faction !== 'enemy') return { id: C[opts.role] ? opts.role : C[opts.guestId] ? opts.guestId : 'prisoner_worker' };

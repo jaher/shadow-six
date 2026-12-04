@@ -1,0 +1,87 @@
+{
+ "note": "LIGHTS OUT guests portrait stills: text-to-image only (no face reference, no real person). Picked from cand2 (8 seeds per guest); framed + graded to the six by crop_stills.py; animated by talk.py (LivePortrait).",
+ "tool": "tools/portraits/guests_lo/gen_stills.py -> crop_stills.py -> talk.py",
+ "tonino": {
+  "seed": 101,
+  "steps": 9,
+  "cfg": 0.0,
+  "model": "Tongyi-MAI/Z-Image-Turbo (bf16)",
+  "prompt": "photoreal portrait of a slight, wiry 15-year-old street boy from Naples in 1943, a teenager and not a small child, sun-browned olive skin with a little grime, a lean boyish face with sharp dark brown eyes narrowed in a cheeky lopsided grin, a chipped front tooth, a short snub nose, ears that stick out, a thick black curly mop of hair spilling out from under a sun-bleached pale cream cotton flat cap worn pushed back on his head, a faded dark-wine knitted jumper with a V neck over a grubby collarless off-white shirt, a faded blue-grey cotton rag knotted at the side of his neck, three-quarter view, head and shoulders turned to his left, eyes to camera, low warm key light from the upper left, photorealistic 1940s portrait photograph, 85mm lens, tight head-and-shoulders framing with the face filling most of the frame, the top of the head near the top edge, eyes level with the upper third, soft film grain, natural skin texture with pores, muted warm grade, plain warm grey-brown studio backdrop, no text, no insignia, no badges, no jewellery",
+  "crop_xywh_px": [
+   56.6,
+   51.6,
+   774.8
+  ],
+  "grade": {
+   "bg_before": [
+    136.0395299145299,
+    126.40811965811966,
+    112.16025641025641
+   ],
+   "face_before": 111.6846,
+   "k_bg": [
+    0.3189710633586456,
+    0.2926760129715416,
+    0.26586179433170226
+   ],
+   "k_face": 1.0,
+   "bg_after": [
+    89.15972222222223,
+    80.70619658119658,
+    69.04700854700855
+   ],
+   "face_after": 110.4887,
+   "six_bg": [
+    79.19471153846153,
+    70.13986823361824,
+    58.63274572649573
+   ]
+  }
+ },
+ "grethe": {
+  "seed": 303,
+  "steps": 9,
+  "cfg": 0.0,
+  "model": "Tongyi-MAI/Z-Image-Turbo (bf16)",
+  "prompt": "photoreal portrait of a 27-year-old Danish woman in 1943, a telephone switchboard operator, an oval face with high cheekbones, a straight narrow nose, light grey-blue eyes, finely pencilled arched brows, natural muted rose lips in a composed closed-mouth half-smile, no glamour, chestnut-brown hair set in a 1940s front roll above her forehead, the rest of her hair covered by a mustard-ochre wool kerchief folded into a triangle, laid over the top and back of her head and knotted behind her head at the nape of her neck, its knot hidden behind her head, her ears, jaw, chin and throat uncovered, the wide collar of a dark petrol teal (blue-green) wool coat turned up, a small cream blouse collar, near-frontal, chin slightly down, eyes to camera, soft key light from the upper left, photorealistic 1940s portrait photograph, 85mm lens, tight head-and-shoulders framing with the face filling most of the frame, the top of the head near the top edge, eyes level with the upper third, soft film grain, natural skin texture with pores, muted warm grade, plain warm grey-brown studio backdrop, no text, no insignia, no badges, no jewellery",
+  "crop_xywh_px": [
+   123.0,
+   16.2,
+   808.4
+  ],
+  "grade": {
+   "bg_before": [
+    122.82745726495726,
+    114.13354700854701,
+    100.55235042735043
+   ],
+   "face_before": 126.2908,
+   "k_bg": [
+    0.39793521342510235,
+    0.3645187353483395,
+    0.3351502488932105
+   ],
+   "k_face": 0.7728,
+   "bg_after": [
+    79.15811965811966,
+    70.13514957264957,
+    58.66025641025641
+   ],
+   "face_after": 112.0132,
+   "six_bg": [
+    79.19471153846153,
+    70.13986823361824,
+    58.63274572649573
+   ]
+  },
+  "recolour": {
+   "tool": "tools/portraits/guests_lo/recolour_kerchief.py",
+   "kerchief_srgb": [
+    0.3,
+    0.31,
+    0.17
+   ],
+   "why": "verify-r1 (2026-11-18): the mustard kerchief read as blonde hair from the game camera; dark moss wool, shading kept from the photo"
+  }
+ }
+}

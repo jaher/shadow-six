@@ -30,6 +30,14 @@ export const DOSSIERS = [
     notes: 'In a borrowed uniform he walks among the enemy, talks soldiers into looking away and gives orders to the ones who believe him. Officers see through it; so does anyone who catches him acting strangely.' },
 ];
 
+/** LIGHTS OUT's two guests (docs/expansion/README.md §1; campaign design §5), shown only under the BCD ruleset. */
+export const GUEST_DOSSIERS = [
+  { role: 'tonino', no: 7, name: 'TONINO ESPOSITO', code: 'TONINO', born: '1928, NAPLES', spec: 'GUEST — STREET BOY', kit: ['stones', 'cigarettes'],
+    notes: 'Fifteen, small for it and never still. He sells contraband cigarettes to the garrison and knows every roof, stair and cellar of his quarter. A stone from his hand finds a tin can at twenty paces; a packet thrown at a sentry\'s boots buys a minute. He carries no weapon and wants none.' },
+  { role: 'grethe', no: 8, name: 'GRETHE HOLM', code: 'LARK', born: '1916, FLENSBURG', spec: 'GUEST — COURIER', kit: ['beretta', 'cigarettes'],
+    notes: 'A switchboard operator who listened for a living: every name that crossed her board went to the resistance. She speaks German like a native and can hold a soldier with a question, a light or the time while the others slip past behind him. A pocket pistol stays in her bag. The Gestapo have her photograph.' },
+];
+
 export const ENEMIES = [
   ['SOLDIER', 'Walks his route or holds his post. Sees in two bands: crawling men only in the near one.'],
   ['SENTRY', 'Stands at gates and towers, turning his head. Towers see over low walls and crates.'],
@@ -59,7 +67,7 @@ export class Help {
 
   pages() {
     if (this.section === 'controls') return 2;
-    if (this.section === 'commandos') return DOSSIERS.length;
+    if (this.section === 'commandos') return this._dossiers().length;
     return 1;
   }
 
@@ -139,7 +147,7 @@ export class Help {
     const L = el('div', 'mk-page mk-paper left', spread);
     const R = el('div', 'mk-page mk-paper right', spread);
     if (this.section === 'controls') this._controls(L, R);
-    else if (this.section === 'commandos') this._dossier(L, R, DOSSIERS[this.page]);
+    else if (this.section === 'commandos') this._dossier(L, R, this._dossiers()[this.page]);
     else this._enemies(L, R);
     const nav = el('div', 'mk-pagenav', folder);
     const prev = el('button', 'mk-hint prev', nav);
@@ -217,6 +225,9 @@ export class Help {
       }
     }
   }
+
+  /** The six, plus LIGHTS OUT's guests when the BCD ruleset is on (bcd-plan §1.8). */
+  _dossiers() { return this.hud?.game?.world?.rules?.guests ? [...DOSSIERS, ...GUEST_DOSSIERS] : DOSSIERS; }
 
   _dossier(L, R, d) {
     el('div', 'mk-letterhead', L, `PERSONNEL FILE  No. ${d.no}`);

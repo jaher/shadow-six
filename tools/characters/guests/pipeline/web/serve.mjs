@@ -1,7 +1,7 @@
 // static server for pipeline pages: /vendor/ (project three r186), /ex/ (three examples jsm), / -> scratchpad root
 import http from 'http'; import fs from 'fs'; import path from 'path';
-const S = '<claude-tmp>';
-const P = '<repo>';
+const S = process.env.SHADOW_SCRATCH || '<claude-tmp>';
+const P = process.env.SHADOW_REPO || '<repo>';
 const roots = { '/vendor/': P + '/vendor/', '/ex/': P + '/node_modules/three/examples/jsm/', '/': S + '/' };
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.hdr': 'application/octet-stream', '.bvh': 'text/plain' };
 http.createServer((req, res) => {

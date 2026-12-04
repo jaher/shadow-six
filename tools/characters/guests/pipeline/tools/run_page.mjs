@@ -1,8 +1,9 @@
 // node run_page.mjs <job.js> <outPrefix> [W H]   job default export: async (canvas, W, H) => ({count, render(i)->label})
 import { chromium } from '<repo>/node_modules/playwright-core/index.mjs';
+// CHROME: a Chromium with WebGL (this Wayland host: commandos-shots/loading/tools/chrome-nv.sh); default = playwright's
 import fs from 'fs';
 const [,, job, outPrefix, W = '1600', H = '900'] = process.argv;
-const browser = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1223/chrome-linux64/chrome', args: ['--use-angle=gl', '--ignore-gpu-blocklist', '--enable-gpu'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || (process.env.HOME + '/.cache/ms-playwright/chromium-1223/chrome-linux64/chrome'), args: ['--use-angle=gl', '--ignore-gpu-blocklist', '--enable-gpu'] });
 const page = await browser.newPage({ viewport: { width: +W, height: +H } });
 page.on('console', m => { const t = m.text(); if (!/GPU stall|too many errors/.test(t)) console.log('[page]', t.slice(0, 600)); });
 page.on('pageerror', e => console.log('[pageerror]', e.message));

@@ -308,7 +308,7 @@ export class HUD {
   /** A mission load has started (Game.loadMission): its squad's portrait clips download while the map builds. */
   prefetchMission(def) {
     if (typeof document === 'undefined' || this.options.talkingPortraits === false) return null;
-    return TalkingPortraits.prefetch({ roles: (def?.commandos || []).map((c) => c.role).filter(Boolean), base: this.portraitsBase }).catch(() => 0);
+    return TalkingPortraits.prefetch({ spawns: (def?.commandos || []).filter((c) => c?.role), missionId: def?.id, base: this.portraitsBase }).catch(() => 0);
   }
 
   /** §6.3: talking portraits into the fresh portrait slots + speaker card; the stills stay if they cannot play. */

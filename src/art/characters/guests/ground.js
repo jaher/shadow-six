@@ -17,10 +17,15 @@ const FING = ['thumb_03', 'index_03', 'middle_03', 'ring_03', 'pinky_03'];
 // the prone set (meta.prone) is fitted by prone-fit.js instead; go_prone / get_up (transitions) are grounded here
 export const GROUND_CLIPS = new Set(['dead', 'die', 'go_prone', 'get_up', 'kneel_shoot', 'plant', 'set_trap', 'cut_wire',
   'bury', 'dig', 'pickup', 'stand_up', 'drag', 'change_clothes', 'crouch_idle', 'crouch_walk', 'detonate',
-  'go_prone', 'get_up', 'die_run', 'die_run_25', 'die_run_50', 'die_run_75', 'boat_sit', 'board_boat', 'board_truck']);   // + guests r1 (board_car NOT: must end exactly in the ungrounded 'sit')
+  'go_prone', 'get_up', 'die_run', 'die_run_25', 'die_run_50', 'die_run_75', 'boat_sit', 'board_boat', 'board_truck',
+  'die_lark', 'dead_lark',     // (r11: Lark's own fall, grounded like die / dead)
+  'crouch_walk_lark', 'crouch_idle_lark', 'crouch_idle_lark_aux', 'crouch_walk_lark_aux', 'crouch_idle_tonino']);   // (r12: Lark's own crouch, grounded like crouch_walk / crouch_idle)   // + guests r1 (board_car NOT: must end exactly in the ungrounded 'sit')
 // standing / gait clips whose boots dip into the ground on MPFB bodies (UAL idle sinks the ankle ~4 cm): constant lift
 export const STAND_CLIPS = new Set(['idle', 'tied_idle', 'talk', 'wave', 'surrender', 'handsup_held', 'freed', 'follow_idle', 'look_around', 'salute',
-  'walk', 'walk_fast', 'tied_walk', 'tied_walk_fast', 'follow_walk', 'run', 'run_slow', 'run_fast', 'sprint', 'use', 'fold_arms', 'yes', 'no', 'phone']);
+  'walk', 'walk_fast', 'tied_walk', 'tied_walk_fast', 'follow_walk', 'run', 'run_slow', 'run_fast', 'sprint', 'use', 'fold_arms', 'yes', 'no', 'phone',
+  // LIGHTS OUT guests' own standing clips (tools/characters/guests/lo_clips)
+  'idle_tonino', 'throw_stone', 'throw_tonino', 'idle_grethe', 'smalltalk', 'smalltalk_idle', 'run_lark', 'walk_lark', 'throw_lark', 'throw_lark_aux',
+  'idle_grethe_aux', 'smalltalk_aux', 'smalltalk_idle_aux', 'walk_lark_aux', 'walk_tonino', 'walk_fast_tonino']);
 
 function scratch(tpl) {
   if (tpl._gscratch) return tpl._gscratch;

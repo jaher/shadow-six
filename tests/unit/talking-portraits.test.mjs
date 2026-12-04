@@ -8,7 +8,7 @@ import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, assert } from './lib.mjs';
-import { TalkingPortraits, ROLE_TO_CHAR, themeFor, KEY_LINES, nextLine, ownVoiceGate, OWN_VOICE_CD } from '../../src/ui/talking-portraits.js';
+import { TalkingPortraits, ROLE_TO_CHAR, OUTFIT_CHAR, UNIFORM_CHAR, charForUnit, charForSpawn, themeFor, KEY_LINES, nextLine, ownVoiceGate, OWN_VOICE_CD } from '../../src/ui/talking-portraits.js';
 import { registerPortraitPhoto, portraitPhotoURL, getPortraitURL, onPortraitPhotos } from '../../src/art/portraits.js';
 import { LINES } from '../../src/audio/voice-lines.js';
 
@@ -16,11 +16,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../assets');
 const P = join(ROOT, 'portraits');
 const man = JSON.parse(readFileSync(join(P, 'manifest.json'), 'utf8'));
 const vox = JSON.parse(readFileSync(join(ROOT, 'audio/voice/lines.json'), 'utf8'));
-const ROLES = ['greenberet', 'sniper', 'diver', 'sapper', 'driver', 'spy'];
+const ROLES = ['greenberet', 'sniper', 'diver', 'sapper', 'driver', 'spy', 'tonino', 'grethe']; // the six + LIGHTS OUT guests (keys 7 / 8)
 const du = (d) => readdirSync(d, { withFileTypes: true }).reduce((n, f) => n + (f.isDirectory() ? du(join(d, f.name)) : statSync(join(d, f.name)).size), 0);
 const files256 = (clip) => ['webm', 'mp4', 'jpg'].map((x) => join(P, `${clip.replace('{size}', '256')}.${x}`));
 
-test('portraits: every commando role maps to a character with idle + talk loop + poster', () => {
+test('portraits: every commando and guest role maps to a character with idle + talk loop + poster', () => {
   for (const r of ROLES) {
     const c = ROLE_TO_CHAR[r], e = man.characters[c];
     assert.ok(e, `${r} -> ${c}`);
@@ -51,13 +51,58 @@ test('portraits: every rendered take has its clip (primary + urgent alt); other 
   }
 });
 
+test('portraits: the uniformed Lark has her own set (by her model; by spawn + mission for the prefetch)', () => {
+  const C = man.characters, aux = C.grethe_aux;
+  assert.ok(aux, 'grethe_aux set');
+  assert.equal(aux.game_id, 'grethe');                                   // her lines, her voice: only the face differs
+  for (const k of ['idle', 'talk_loop']) for (const f of files256(aux[k].clip)) assert.ok(existsSync(f) && statSync(f).size > 500, f);
+  assert.ok(aux.idle.clip.startsWith('grethe_aux/') && aux.poster.startsWith('grethe_aux/'));
+  assert.deepEqual(Object.keys(aux.lines).sort(), Object.keys(C.grethe.lines).sort());
+  for (const k of ['still', 'downed']) { const f = aux.pain?.[k]; assert.ok(f && f.startsWith('grethe_aux/') && existsSync(join(P, f.replace('{size}', '256'))), `aux pain.${k}`); }
+  assert.equal(aux.pain.flinch.length, C.grethe.pain.flinch.length);
+  const keys = (e) => Object.values(e.lines).flatMap((x) => [x.key, x.alt?.key]).filter(Boolean);
+  assert.equal(keys(aux).filter((k) => keys(C.grethe).includes(k)).length, 0, 'cache keys are the set\'s own');
+  // by the model the unit wears (humanoid-real characterId) ...
+  assert.equal(charForUnit({ role: 'grethe', model: { characterId: 'grethe_aux' } }, C), 'grethe_aux');
+  assert.equal(charForUnit({ role: 'grethe', model: { characterId: 'grethe' } }, C), 'grethe');
+  assert.equal(charForUnit({ role: 'grethe' }, C), 'grethe');
+  assert.equal(charForUnit({ role: 'grethe', model: { characterId: 'grethe_aux' } }, { grethe: C.grethe }), 'grethe', 'no set: her role\'s');
+  assert.equal(charForUnit({ role: 'sniper', model: { characterId: 'sniper' } }, C), 'sniper');
+  // ... and before the units exist, by the rule that dresses the model (character manifest roles.grethe)
+  const R = JSON.parse(readFileSync(join(ROOT, 'characters/manifest.json'), 'utf8')).roles.grethe;
+  assert.equal(R.uniform, UNIFORM_CHAR.grethe.char); assert.equal(R.uniformFrom ?? 6, UNIFORM_CHAR.grethe.from);
+  assert.equal(OUTFIT_CHAR[R.uniform], 'grethe_aux');
+  assert.equal(charForSpawn({ role: 'grethe' }, 'e05_cold_iron', C), 'grethe');
+  assert.equal(charForSpawn({ role: 'grethe' }, 'e06', C), 'grethe_aux');
+  assert.equal(charForSpawn({ role: 'grethe' }, 'e08_lights_out', C), 'grethe_aux');
+  assert.equal(charForSpawn({ role: 'grethe', outfit: 'civilian' }, 'e08', C), 'grethe');
+  assert.equal(charForSpawn({ role: 'grethe', outfit: 'uniform' }, 'b00', C), 'grethe_aux');
+  assert.equal(charForSpawn({ role: 'tonino' }, 'e08', C), 'tonino');
+  assert.equal(charForSpawn({ role: 'diver' }, 'm07', C), 'marine');
+  // a bark from her: her uniformed face; the role's photo still follows the set the mission dresses her in
+  const { tp, calls } = rig();
+  assert.equal(tp._charOf({ speaker: 'grethe', unit: { role: 'grethe', model: { characterId: 'grethe_aux' } } }), 'grethe_aux');
+  assert.equal(tp._charOf({ speaker: 'grethe', unit: { role: 'grethe', model: { characterId: 'grethe' } } }), 'grethe');
+  assert.equal(tp._charOf({ speaker: 'grethe' }), 'grethe');
+  const rec = Object.keys(aux.lines)[0];
+  tp._bark({ speaker: 'grethe', rec, take: 'primary', unit: { role: 'grethe', model: { characterId: 'grethe_aux' } } });
+  assert.equal(calls.at(-1)?.char, 'grethe_aux'); assert.equal(calls.at(-1)?.clip, aux.lines[rec].clip);
+  TalkingPortraits.photosFor(man, 'b/', 256, [['grethe', 'grethe_aux']]);
+  assert.equal(portraitPhotoURL('grethe'), `b/${aux.poster.replace('{size}', '256')}`);
+  TalkingPortraits.photosFor(man, 'b/', 256, [['grethe', 'grethe']]);
+  assert.equal(portraitPhotoURL('grethe'), `b/${C.grethe.poster.replace('{size}', '256')}`);
+  registerPortraitPhoto('grethe', null);
+});
+
 test('portraits: voice paths resolve (audio pack, identical files) and the set fits its budget', () => {
   for (const e of Object.values(man.characters)) for (const x of Object.values(e.lines)) for (const y of [x, x.alt].filter(Boolean)) {
     for (const k of ['voice', 'voice_m4a']) assert.ok(existsSync(join(P, y[k])), `${y[k]}`);
     assert.ok(y.lead > 0 && y.voice_seconds > 0.3 && y.seconds > y.voice_seconds, `${y.clip} timing`);
   }
-  const mb = du(P) / 1048576;
-  assert.ok(mb < 10, `assets/portraits ${mb.toFixed(2)} MB < 10 MB`);
+  // 10 MB per six characters (the six's set: 9.2 MB): the budget scales with the cast, so each guest's set must stay as
+  // lean as a commando's (LIGHTS OUT: Tonino 1.5 MB, Lark 1.1 MB)
+  const mb = du(P) / 1048576, cap = 10 * Object.keys(man.characters).length / 6;
+  assert.ok(mb < cap, `assets/portraits ${mb.toFixed(2)} MB < ${cap.toFixed(1)} MB`);
   assert.ok(existsSync(join(P, 'LICENSES.json')));
   const credits = readFileSync(join(ROOT, '../CREDITS.md'), 'utf8');
   assert.match(credits, /LivePortrait/);

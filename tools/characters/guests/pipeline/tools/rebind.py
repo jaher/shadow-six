@@ -10,8 +10,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glb import GLB, trs, decompose, rot_between
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCR = '<claude-tmp>'
+SCR = os.environ.get('SHADOW_SCRATCH', '<claude-tmp>')
 UAL1 = os.path.join(SCR, 'realism/characters/ual1/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb')
+# the UAL source is gone with the retired scratchpad: the shipped animation library carries the same skeleton at its
+# original rest pose (65 bones under 'root', pelvis at the UAL rest; no skin: synthesized below from the hierarchy)
+UAL_SHIPPED = os.path.normpath(os.path.join(HERE, '../../../../../assets/characters/anims/base_anims.glb'))
 NAME_MAP = {'Root': 'root', 'head': 'Head'}
 SEG = {}
 for s in 'lr':
@@ -60,6 +63,9 @@ def quantized(out, k, arr, jmap):
         return out.add_acc(q.astype(np.uint8), 34962, normalized=True)
     if k == '_MASK':
         q = np.zeros((len(arr), 4), np.uint8); q[:, :arr.shape[1]] = np.round(np.clip(arr, 0, 1) * 255).astype(np.uint8)
+        # r13b: x = -1 marks a closed kit island (bake.material_class_mask solid=True). The [0,1] clip above turned it
+        # into 0, so the flag rides in the spare 4th byte instead: w = 1 -> the LIGHTS OUT shader drops its back faces
+        q[:, 3] = np.where(arr[:, 0] < -0.5, 255, 0).astype(np.uint8)
         return out.add_acc(q, 34962, normalized=True)
     if k == 'JOINTS_0':
         return out.add_acc(jmap[arr.astype(np.int64)].astype(np.uint8), 34962)
@@ -72,8 +78,17 @@ def main():
     ap.add_argument('--extras', default=None)
     ap.add_argument('--no-quantize', dest='quantize', action='store_false')
     a = ap.parse_args()
+    if not os.path.exists(a.ual):
+        print('rebind: UAL reference', a.ual, 'missing; using the shipped skeleton', UAL_SHIPPED)
+        a.ual = UAL_SHIPPED
     raw = GLB(a.raw); ual = GLB(a.ual)
     rj, uj = raw.j, ual.j
+    if not uj.get('skins'):   # a skeleton-only GLB (the shipped anim library): joints = 'root' and every node under it (DFS)
+        names = [n.get('name') for n in uj['nodes']]
+        joints, st = [], [names.index('root')]
+        while st:
+            i = st.pop(0); joints.append(i); st = uj['nodes'][i].get('children', []) + st
+        uj['skins'] = [{'joints': joints}]
     # ---- MH bind joints
     rs = rj['skins'][0]
     ibm = raw.acc(rs['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1)
@@ -140,6 +155,26 @@ def main():
         if ch:
             oj['nodes'][remap[i]]['children'] = ch
     top = [remap[i] for i in keep if i not in uparent or uparent[i] not in keep]
+    # LIGHTS OUT guests r8 (skirt rig, blender/skirt_rig.py): joints of the raw rig that the UAL skeleton lacks and that
+    # are meant to be kept (`skirt_NN` spokes) go under the UAL pelvis with an identity world rotation at their bind
+    # position, so the runtime (src/art/characters/guests/skirt-rig.js) turns them about the bind pose's own axes
+    # (x = her left, y = up, z = forward). Every other unknown joint still maps to the pelvis, as before.
+    import re as _re
+    # r10: and the lower spokes `skirt_NN_b` (the knee line), also straight under the pelvis
+    # r21: and the peplum bones `skirt_NN_p` (a jacket's peplum over the skirt, pivoting on the jacket's own cloth)
+    # r22: and the hem bones `skirt_NN_q` (the peplum's hem band, drooping off the plate onto the skirt)
+    extra = [n for n in rnames if _re.match(r'^skirt_\d\d(_b|_p|_q)?$', n) and n not in by_name]
+    extra_W = {}
+    pel_i = by_name['pelvis']
+    for n in extra:
+        We = np.eye(4); We[:3, 3] = J[n]
+        Le = np.linalg.inv(W[pel_i]) @ We
+        t, q, s = decompose(Le)
+        oj['nodes'].append({'name': n, 'translation': t.tolist(), 'rotation': q.tolist()})
+        oj['nodes'][remap[pel_i]].setdefault('children', []).append(len(oj['nodes']) - 1)
+        extra_W[n] = (len(oj['nodes']) - 1, We)
+    if extra:
+        print(f'rebind: {len(extra)} extra joints under the pelvis: {extra[0]} .. {extra[-1]}')
     # materials / textures / images
     for key in ('samplers', 'textures', 'materials'):
         if key in rj:
@@ -151,9 +186,12 @@ def main():
             oj['images'].append({'name': im.get('name', 'img'), 'mimeType': im['mimeType'], 'bufferView': vi})
     # skin
     uidx = {uname[ni]: k for k, ni in enumerate(ujoints)}
-    ibm_new = np.stack([np.linalg.inv(W[ni]).T for ni in ujoints]).astype(np.float32).reshape(-1, 16)
+    for k, n in enumerate(extra):
+        uidx[n] = len(ujoints) + k
+    ibm_new = np.stack([np.linalg.inv(W[ni]).T for ni in ujoints] + [np.linalg.inv(extra_W[n][1]).T for n in extra]).astype(np.float32).reshape(-1, 16)
     ibm_acc = out.add_acc(ibm_new)
-    oj['skins'] = [{'name': 'UAL', 'joints': [remap[ni] for ni in ujoints], 'inverseBindMatrices': ibm_acc, 'skeleton': remap[root_ni]}]
+    oj['skins'] = [{'name': 'UAL', 'joints': [remap[ni] for ni in ujoints] + [extra_W[n][0] for n in extra], 'inverseBindMatrices': ibm_acc,
+                    'skeleton': remap[root_ni]}]
     jmap = np.array([uidx.get(n, uidx['pelvis']) for n in rnames], dtype=np.uint16)
     # meshes (skinned mesh nodes of raw)
     oj['meshes'] = []

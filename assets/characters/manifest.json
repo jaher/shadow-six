@@ -91,6 +91,14 @@
    "default": "spy",
    "disguise": "spy_disguise",
    "swapWhen": "setDisguise(true) shows the officer uniform meshes (same skeleton)"
+  },
+  "tonino": {
+   "default": "tonino"
+  },
+  "grethe": {
+   "default": "grethe",
+   "uniform": "grethe_aux",
+   "swapWhen": "grethe_aux (signals auxiliary's grey) from expansion mission e06 on (humanoid-real wearsUniform, uniformFrom 6); a spawn's outfit 'uniform' | 'civilian' overrides"
   }
  },
  "enemyTypes": {
@@ -243,7 +251,7 @@
  },
  "weapons": {
   "weapons/weapons.glb": "kar98k mp40 mg34 mg42 luger walther_p38 colt1911 no4_sniper thompson knife harpoon_gun syringe time_bomb remote_bomb stick_grenade",
-  "weapons/weapons_b.glb": "same + cigarette, wire_cutters, mills_bomb (commandos_b props)",
+  "weapons/weapons_b.glb": "same + cigarette, wire_cutters, mills_bomb (commandos_b props) + stone, cig_pack, beretta (LIGHTS OUT guests)",
   "sockets": [
    "grip_r",
    "grip_l",
@@ -8317,6 +8325,222 @@
     "trot",
     "walk"
    ]
+  },
+  "tonino": {
+   "group": "guests",
+   "runtime": "guests",
+   "glb": "guests/tonino.glb",
+   "bytes": 444971,
+   "meshes": [
+    "headgear",
+    "LOD0",
+    "LOD0_alpha",
+    "LOD1",
+    "LOD2"
+   ],
+   "lods": [
+    "LOD0",
+    "LOD1",
+    "LOD2"
+   ],
+   "sidecar": "guests/tonino.sidecar.json",
+   "faction": "player",
+   "role": "tonino",
+   "name": "Tonino Esposito",
+   "mission": null,
+   "heightM": 1.6,
+   "tris": {
+    "LOD0_total": 11849,
+    "headgear": 340,
+    "LOD0": 11317,
+    "LOD0_alpha": 192,
+    "LOD1": 5000,
+    "LOD2": 2000
+   },
+   "renderAs": "normal",
+   "key": 7,
+   "weapon": {
+    "primary": null,
+    "secondary": null
+   },
+   "props": [
+    "stone",
+    "cig_pack"
+   ],
+   "rules": {
+    "unarmed": true,
+    "can_crawl": true,
+    "tied_hands_until_freed": false,
+    "clips_while_tied": {
+     "idle": "tied_idle",
+     "walk": "tied_walk (speed > 1.45 -> tied_walk_fast)",
+     "run": "tied_walk capped 2.3 m/s",
+     "on_freed": "freed"
+    },
+    "clips_while_following": null,
+    "crawl_orders": "crawl/crawl_idle (go_prone / get_up transitions)",
+    "death": "die (standing), die_run_* when running (forward fall, root moves 1.3 m -> dead_prone), die_prone when crawling",
+    "boarding": {
+     "board_boat": "raft -> boat_sit",
+     "board_truck": "truck bed -> idle (then sit_enter/sit + sitOn)",
+     "board_car": "Kubelwagen side -> sit (+ sitOn(seat,{floorY}))",
+     "contract": "clip meta.travel/travelYaw/next: guestkit moves/turns the root when the clip ends and plays next with no fade"
+    }
+   },
+   "headgear": {
+    "type": "flat_cap",
+    "eyesClear": true
+   },
+   "sockets": {
+    "right_hand": "hand_r",
+    "left_hand": "hand_l",
+    "head": "Head",
+    "wrists_tied": "hand_l+hand_r (tied_* clips)"
+   }
+  },
+  "grethe": {
+   "group": "guests",
+   "runtime": "guests",
+   "glb": "guests/grethe.glb",
+   "bytes": 447485,
+   "meshes": [
+    "headgear",
+    "LOD0",
+    "LOD0_alpha",
+    "LOD1",
+    "LOD2"
+   ],
+   "lods": [
+    "LOD0",
+    "LOD1",
+    "LOD2"
+   ],
+   "sidecar": "guests/grethe.sidecar.json",
+   "faction": "player",
+   "role": "grethe",
+   "name": "Grethe Holm \"Lark\"",
+   "mission": null,
+   "heightM": 1.68,
+   "tris": {
+    "LOD0_total": 11850,
+    "headgear": 616,
+    "LOD0": 11042,
+    "LOD0_alpha": 192,
+    "LOD1": 5000,
+    "LOD2": 1999
+   },
+   "renderAs": "normal",
+   "key": 8,
+   "weapon": {
+    "primary": null,
+    "secondary": "beretta"
+   },
+   "props": [
+    "beretta",
+    "cig_pack"
+   ],
+   "rules": {
+    "unarmed": false,
+    "can_crawl": true,
+    "tied_hands_until_freed": false,
+    "clips_while_tied": {
+     "idle": "tied_idle",
+     "walk": "tied_walk (speed > 1.45 -> tied_walk_fast)",
+     "run": "tied_walk capped 2.3 m/s",
+     "on_freed": "freed"
+    },
+    "clips_while_following": null,
+    "crawl_orders": "crawl/crawl_idle (go_prone / get_up transitions)",
+    "death": "die (standing), die_run_* when running (forward fall, root moves 1.3 m -> dead_prone), die_prone when crawling",
+    "boarding": {
+     "board_boat": "raft -> boat_sit",
+     "board_truck": "truck bed -> idle (then sit_enter/sit + sitOn)",
+     "board_car": "Kubelwagen side -> sit (+ sitOn(seat,{floorY}))",
+     "contract": "clip meta.travel/travelYaw/next: guestkit moves/turns the root when the clip ends and plays next with no fade"
+    }
+   },
+   "headgear": {
+    "type": "kerchief",
+    "eyesClear": true
+   },
+   "sockets": {
+    "right_hand": "hand_r",
+    "left_hand": "hand_l",
+    "head": "Head",
+    "wrists_tied": "hand_l+hand_r (tied_* clips)"
+   }
+  },
+  "grethe_aux": {
+   "group": "guests",
+   "runtime": "guests",
+   "glb": "guests/grethe_aux.glb",
+   "bytes": 427680,
+   "meshes": [
+    "headgear",
+    "LOD0",
+    "LOD0_alpha",
+    "LOD1",
+    "LOD2"
+   ],
+   "lods": [
+    "LOD0",
+    "LOD1",
+    "LOD2"
+   ],
+   "sidecar": "guests/grethe_aux.sidecar.json",
+   "faction": "player",
+   "role": "grethe",
+   "name": "Grethe Holm \"Lark\" (signals auxiliary uniform)",
+   "mission": null,
+   "heightM": 1.68,
+   "tris": {
+    "LOD0_total": 11850,
+    "headgear": 194,
+    "LOD0": 11464,
+    "LOD0_alpha": 192,
+    "LOD1": 4999,
+    "LOD2": 1999
+   },
+   "renderAs": "normal",
+   "key": 8,
+   "weapon": {
+    "primary": null,
+    "secondary": "beretta"
+   },
+   "props": [
+    "beretta",
+    "cig_pack"
+   ],
+   "rules": {
+    "unarmed": false,
+    "can_crawl": true,
+    "tied_hands_until_freed": false,
+    "clips_while_tied": {
+     "idle": "tied_idle",
+     "walk": "tied_walk (speed > 1.45 -> tied_walk_fast)",
+     "run": "tied_walk capped 2.3 m/s",
+     "on_freed": "freed"
+    },
+    "clips_while_following": null,
+    "crawl_orders": "crawl/crawl_idle (go_prone / get_up transitions)",
+    "death": "die (standing), die_run_* when running (forward fall, root moves 1.3 m -> dead_prone), die_prone when crawling",
+    "boarding": {
+     "board_boat": "raft -> boat_sit",
+     "board_truck": "truck bed -> idle (then sit_enter/sit + sitOn)",
+     "board_car": "Kubelwagen side -> sit (+ sitOn(seat,{floorY}))",
+     "contract": "clip meta.travel/travelYaw/next: guestkit moves/turns the root when the clip ends and plays next with no fade"
+    }
+   },
+   "headgear": {
+    "type": "side_cap_closed",
+    "eyesClear": true
+   },
+   "sockets": {
+    "right_hand": "hand_r",
+    "left_hand": "hand_l",
+    "head": "Head",
+    "wrists_tied": "hand_l+hand_r (tied_* clips)"
+   }
   },
   "lion_a": {
    "group": "animals",

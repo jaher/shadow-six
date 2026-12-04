@@ -65,9 +65,10 @@ def resolve_target(name, value):
 
 def build_body(spec):
     b = spec['body']
-    macro = {"gender": 1.0, "age": age_macro(b.get('age_years', 25)), "muscle": b.get('muscle', 0.5),
+    # gender / cupsize / firmness are MakeHuman macros (not targets): spec.body.gender 0.0 = female (guests: Grethe)
+    macro = {"gender": b.get('gender', 1.0), "age": age_macro(b.get('age_years', 25)), "muscle": b.get('muscle', 0.5),
              "weight": b.get('weight', 0.5), "proportions": b.get('proportions', 0.5), "height": b.get('height_macro', 0.5),
-             "cupsize": 0.5, "firmness": 0.5,
+             "cupsize": b.get('cupsize', 0.5), "firmness": b.get('firmness', 0.5),
              "race": b.get('race', {"caucasian": 0.94, "african": 0.03, "asian": 0.03})}
     human = HumanService.create_human(mask_helpers=True, detailed_helpers=True, extra_vertex_groups=True,
                                       feet_on_ground=True, scale=0.1, macro_detail_dict=macro)

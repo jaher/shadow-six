@@ -42,7 +42,12 @@ ROLES = {  # game role (Commando.role) -> character ids
     'sapper': {'default': 'sapper'},
     'driver': {'default': 'driver', 'burns': 'driver_burns', 'swapWhen': 'driver_burns from mission 8 on'},
     'spy': {'default': 'spy', 'disguise': 'spy_disguise', 'swapWhen': 'setDisguise(true) shows the officer uniform meshes (same skeleton)'},
+    # LIGHTS OUT player guests (guests group bodies on the guests runtime; humanoid-real resolve keys on these roles)
+    'tonino': {'default': 'tonino'},
+    'grethe': {'default': 'grethe', 'uniform': 'grethe_aux',
+               'swapWhen': "grethe_aux (signals auxiliary's grey) from expansion mission e06 on (humanoid-real wearsUniform, uniformFrom 6); a spawn's outfit 'uniform' | 'civilian' overrides"},
 }
+PLAYER_GUESTS = {'tonino', 'grethe'}   # guests-group bodies played by the player (keys 7 / 8)
 chars = {}
 
 def entry(cid, group, rel, side, **kw):
@@ -78,8 +83,11 @@ for t, vs in idx.items():
 
 for p in sorted(glob.glob(os.path.join(A, 'guests/*.glb'))):
     cid = os.path.basename(p)[:-4]; sc = load(p[:-4] + '.sidecar.json'); hg = sc.get('headgear') or {}
-    entry(cid, 'guests', f'guests/{cid}.glb', sc, faction='neutral', role=sc.get('role') or 'guest', name=sc.get('name'),
-          mission=sc.get('mission'), heightM=sc.get('height_m'), tris=sc.get('tris'), renderAs=sc.get('render_as'),
+    role = sc.get('role') or 'guest'
+    player = role in PLAYER_GUESTS
+    extra = {'key': sc.get('key'), 'weapon': sc.get('weapons'), 'props': sc.get('props')} if player else {}
+    entry(cid, 'guests', f'guests/{cid}.glb', sc, faction='player' if player else 'neutral', role=role, name=sc.get('name'),
+          mission=sc.get('mission'), heightM=sc.get('height_m'), tris=sc.get('tris'), renderAs=sc.get('render_as'), **extra,
           rules=sc.get('guest_rules'), headgear=({'type': hg.get('type'), 'eyesClear': hg.get('eyes_clear')} if hg.get('type') else None),
           sockets=sc.get('sockets'))
 for p in sorted(glob.glob(os.path.join(A, 'dogs/*.glb'))):
@@ -103,7 +111,7 @@ man = {
                              'fallback for a lone unit: fnv1a(missionId|seed) over the soldierType list',
               'instance': 'squadJitter(missionId, spawnId): height N(1.74,0.06) clamped 1.62-1.88, width 0.94-1.08, tunic/trouser tint batches, idle clip + phase'},
     'weapons': {'weapons/weapons.glb': 'kar98k mp40 mg34 mg42 luger walther_p38 colt1911 no4_sniper thompson knife harpoon_gun syringe time_bomb remote_bomb stick_grenade',
-                'weapons/weapons_b.glb': 'same + cigarette, wire_cutters, mills_bomb (commandos_b props)',
+                'weapons/weapons_b.glb': 'same + cigarette, wire_cutters, mills_bomb (commandos_b props) + stone, cig_pack, beretta (LIGHTS OUT guests)',
                 'sockets': ['grip_r', 'grip_l', 'butt', 'muzzle', 'sling_f', 'sling_b', 'tip', 'scope', 'bipod']},
     'animations': anims, 'characters': chars,
 }

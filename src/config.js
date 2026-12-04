@@ -426,7 +426,7 @@ export const CONFIG = {
     // + ~0.45 s step-in at 2.25 m/s still lands on a stationary or slowly-turning guard.
     crawlStandLead: 1.0,
     // --- ABILITIES team (§3.2–§3.6) ---
-    pistolDraw: { greenberet: 0.3, spy: 0.2, driver: 0.2, default: 0.25 }, // §3.2 draw time
+    pistolDraw: { greenberet: 0.3, spy: 0.2, driver: 0.2, grethe: 0.35, default: 0.25 }, // §3.2 draw time (Grethe: from her bag)
     ladderSpeed: 0.8, // §3.2 everyone climbs ladders at 0.8 m/s [rec]
     activation: { door: 0.5, switch: 1.0, ladder: 1.0, vehicle: 0.5, gun: 0.8, clothesline: 1.5 }, // §3.2 [rec]
     remoteDelay: 0.2, // §3.4 detonator radio delay

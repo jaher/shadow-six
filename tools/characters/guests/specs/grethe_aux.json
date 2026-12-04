@@ -1,0 +1,794 @@
+{
+ "id": "grethe_aux",
+ "notes": "LIGHTS OUT guest variant (e06 on): Grethe Holm in the grey uniform of an Army signals auxiliary (Nachrichtenhelferin): grey wool jacket with two breast pockets and four buttons over a light blouse, grey knee skirt, grey stockings, black lace-up shoes, grey side cap over the rolled hair; same body, face, hair and shoulder bag (black). Plain: no insignia, no badges.",
+ "body": {
+  "age_years": 33,
+  "gender": 0.0,
+  "cupsize": 0.42,
+  "firmness": 0.6,
+  "muscle": 0.45,
+  "weight": 0.4,
+  "proportions": 0.6,
+  "height_m": 1.68,
+  "modifiers": {
+   "head/head-oval": 0.35,
+   "cheek/cheek-bones-incr": 0.35,
+   "chin/chin-prominent-incr": 0.2,
+   "chin/chin-width-decr": 0.25,
+   "chin/chin-bones-decr": 0.3,
+   "nose/nose-hump-decr": 0.25,
+   "nose/nose-scale-horiz-decr": 0.25,
+   "nose/nose-point-width-decr": 0.2,
+   "eyes/eye-scale-incr": 0.0,
+   "eyes/eye-height2-incr": 0.1,
+   "eyebrows/eyebrows-angle-up": 0.3,
+   "eyebrows/eyebrows-trans-up": 0.15,
+   "mouth/mouth-upperlip-volume-incr": 0.5,
+   "mouth-corner-puller": 0.35,
+   "neck/neck-scale-horiz-decr": 0.3,
+   "neck/neck-scale-vert-incr": 0.15,
+   "forehead/forehead-scale-vert-incr": 0.0,
+   "cheek/cheek-volume-incr": 0.15,
+   "nose/nose-scale-vert-decr": 0.1,
+   "mouth/mouth-lowerlip-volume-incr": 0.45,
+   "head/head-age-incr": 0.6,
+   "head/head-invertedtriangular": 0.45,
+   "mouth/mouth-cupidsbow-incr": 0.3,
+   "eyes/eye-bag-incr": 0.2,
+   "mouth/mouth-laugh-lines-out": 0.35,
+   "mouth/mouth-scale-horiz-decr": 0.1
+  }
+ },
+ "skin": {
+  "base": "young_caucasian_female",
+  "tint": [
+   1.0,
+   0.91,
+   0.85
+  ],
+  "ruddy": 0.45,
+  "stubble": 0.0,
+  "lips": {
+   "color": [
+    0.62,
+    0.29,
+    0.3
+   ],
+   "strength": 0.58
+  },
+  "seed": 82,
+  "scalp_tint": 0.9,
+  "freckles": 0.35,
+  "sunburn": 0.12,
+  "mottle": 0.15,
+  "pores": 0.25,
+  "scalp_under_hair": true,
+  "scalp_under_hair_reach": 0.022,
+  "scalp_tint_value": 0.55,
+  "scalp_under_shell": true,
+  "scalp_under_shell_clear": 0.0025,
+  "scalp_under_hair_near": 0.004,
+  "stocking_feet": {
+   "color": [
+    0.46,
+    0.42,
+    0.38
+   ],
+   "strength": 1.0,
+   "up": 0.03
+  },
+  "wrist_even": {
+   "reach": 0.05,
+   "color": [
+    0.91,
+    0.92,
+    0.94
+   ],
+   "auto": true,
+   "whole": true
+  },
+  "face_paint": {
+   "lash": [
+    0.12,
+    0.08,
+    0.07
+   ],
+   "lash_w": 0.0032,
+   "lash_strength": 0.85,
+   "lid_r": 0.007,
+   "lid_color": [
+    0.8,
+    0.62,
+    0.54
+   ],
+   "lid_strength": 0.8,
+   "rouge": [
+    0.95,
+    0.72,
+    0.68
+   ],
+   "rouge_r": 0.026,
+   "rouge_strength": 0.4
+  },
+  "press_under_hair": {
+   "inset": 0.0015,
+   "xmin": 0.055,
+   "above_ear": 0.015,
+   "horizontal": true
+  },
+  "scalp_under_shell_facing": 0.2
+ },
+ "eyes": {
+  "iris": [
+   0.42,
+   0.5,
+   0.56
+  ],
+  "texture": "grey",
+  "atlas_boost": 3.2,
+  "contrast": 0.18,
+  "value": 1.08,
+  "sat": 0.85
+ },
+ "brows": {
+  "asset": "eyebrow010",
+  "color": [
+   0.3,
+   0.2,
+   0.13
+  ]
+ },
+ "hair": {
+  "style": "rolled",
+  "color": [
+   0.3,
+   0.19,
+   0.115
+  ],
+  "length": 0.015,
+  "front_roll_r": 0.0115,
+  "roll_dz": 0.03,
+  "bun": [
+   0.06,
+   0.05,
+   0.035
+  ],
+  "gloss": 0.0,
+  "roll_out": 0.0,
+  "roll_span": 52,
+  "roll_segs": 9,
+  "roll_lift": 0.5,
+  "twist": {
+   "lobes": 4,
+   "turns": 2.0,
+   "groove": 0.18,
+   "taper": 3,
+   "rough": 0.08,
+   "round_end": true
+  },
+  "bun_coil": false,
+  "rough": 0.86,
+  "bun_style": "chignon",
+  "bun_out": 0.004,
+  "grooves": 0.004,
+  "groove_n": 30,
+  "nape": [
+   0.004,
+   0.03,
+   0.1,
+   0.002
+  ],
+  "nape_roll": {
+   "th": 112,
+   "n": 84,
+   "r": 0.0065,
+   "up": 0.75,
+   "segs": 14,
+   "wander": 0.0015,
+   "seed": 4,
+   "out": 0.55,
+   "skin_weights": true,
+   "path_smooth": 24,
+   "turn_len": 0.055,
+   "groove": 0.09,
+   "rough": 0.035,
+   "full_amp": 0.05,
+   "full_smooth": 4,
+   "taper": 10,
+   "cap_rings": 3,
+   "end_min": 0.3,
+   "sink_k": 2.0
+  },
+  "bun_fill": {
+   "inner_R": 0.45,
+   "inner_r": 0.75,
+   "lift": 0.45,
+   "knot_h": 1.15,
+   "knot_r": 0.95
+  },
+  "keep_hairline": true,
+  "hairline_iters": 14,
+  "tris": 900,
+  "roll_points": 25,
+  "roll_end_min": 0.012,
+  "front_roll": false,
+  "bun_segs": 18,
+  "bun_groove": 0.13,
+  "bun_n": 48,
+  "bun_turns": 4.0,
+  "bun_turns_in": -3.0,
+  "bun_full_amp": 0.06,
+  "bun_full_smooth": 3,
+  "bun_knot_noise": 0.0005,
+  "bun_knot_segs": 16,
+  "roll_smooth": 6,
+  "waves": [
+   0.0045,
+   12
+  ],
+  "lumps": [
+   0.0035,
+   40,
+   0.6
+  ],
+  "edge_taper": [
+   0.024,
+   0.06
+  ],
+  "curl_tex": {
+   "cell": 0.01,
+   "bump": 0.9,
+   "depth": 0.0018,
+   "crevice": 0.42,
+   "crown": 1.6,
+   "rough": 0.7
+  },
+  "roll_asym": -0.35,
+  "roll_lumps": 0.3,
+  "lower": 0.012,
+  "side_waves": {
+   "th": [
+    60,
+    148
+   ],
+   "top": 0.026,
+   "bot": 0.012,
+   "nu": 11,
+   "nv": 6,
+   "clear": 0.0025,
+   "depth": 0.0035,
+   "waves": [
+    0.0034,
+    2.6
+   ],
+   "curl_r": 0.0068,
+   "curl_lobes": 3,
+   "curl_turns": 2.2,
+   "curl_segs": 12,
+   "dilate": 1,
+   "slant": 0.02,
+   "press": 0.05,
+   "curls": [
+    [
+     0.0,
+     0.46,
+     0.002,
+     0.95,
+     {
+      "n": 30,
+      "taper_first": 2
+     }
+    ],
+    [
+     0.3,
+     0.82,
+     -0.003,
+     1.1
+    ]
+   ],
+   "curl_n": 16,
+   "sweep": 16.0,
+   "lumps": 0.0024,
+   "front_fade": 0.24,
+   "round_ends": true,
+   "curl_min": 0.8,
+   "curl_taper": 5,
+   "curl_bury": 1.4,
+   "shell_gap": 0.0012,
+   "stitch": true,
+   "stitch_dilate": 3,
+   "stitch_smooth": 40,
+   "stitch_blend": 0.7,
+   "back_drop": [
+    0.45,
+    0.011
+   ],
+   "curl_cap_rings": 3,
+   "curl_front_fade": 0.05,
+   "press_follow": {
+    "dz": 0.0,
+    "ramp": 0.012,
+    "smooth": 16
+   }
+  },
+  "front_waves": {
+   "span": 58,
+   "nu": 61,
+   "nv": 21,
+   "below": 0.002,
+   "tuck": 0.003,
+   "vol": 0.007,
+   "vol_at": 0.42,
+   "lip": 0.002,
+   "lip_s": 0.1,
+   "waves": [
+    0.0055,
+    2.4,
+    36.0
+   ],
+   "roll": [],
+   "lumps": 0.0012,
+   "lump_freq": 140.0,
+   "edge_jag": 0.006,
+   "part_deg": -18.0,
+   "part_depth": 0.0025,
+   "end_fade": 0.4,
+   "gap": 0.0012,
+   "cap_clear": 0.0015,
+   "seed": 11,
+   "mat": "strands",
+   "lip_rows": 0,
+   "crest_pow": 2.0,
+   "end_dive": 0.0012,
+   "strand_bump": 1.4,
+   "strand_dist": 0.0011,
+   "clump_lo": 0.62,
+   "clump_hi": 1.3,
+   "root_s": 0.16,
+   "dive_e": 0.12,
+   "root_gap_s": 0.45,
+   "cull_under": true,
+   "footprint_cull": {
+    "end_keep": 6.0,
+    "above": 0.02
+   },
+   "true_gap": 0.0012,
+   "end_style": "thin",
+   "fill_brim": {
+    "reach": 0.012,
+    "slope": 0.5
+   },
+   "flow": {
+    "period": 0.015,
+    "amp": 0.0026,
+    "s_amp": 0.004,
+    "s_len": 0.085,
+    "s_jit": 0.0006,
+    "sharp": 1.4,
+    "edge_follow": 1.0,
+    "crest_shade": [
+     0.5,
+     1.4
+    ],
+    "strand_across": 60.0,
+    "strand_along": 4.0,
+    "strand_lo": 0.84,
+    "strand_hi": 1.16,
+    "strand_bump": 0.6,
+    "q_jit": 0.1,
+    "per_jit": 0.08,
+    "amp_s0": 0.25,
+    "amp_top": 0.8
+   },
+   "base_env": 4
+  },
+  "ao_floor": 0.7
+ },
+ "facial_hair": "none",
+ "glasses": false,
+ "outfit": "nh_aux",
+ "outfit_opts": {
+  "shirt": [
+   0.78,
+   0.78,
+   0.74
+  ],
+  "tunic": [
+   0.4,
+   0.41,
+   0.4
+  ],
+  "skirt": [
+   0.38,
+   0.39,
+   0.38
+  ],
+  "stockings": [
+   0.46,
+   0.42,
+   0.38
+  ],
+  "boots": [
+   0.07,
+   0.06,
+   0.055
+  ],
+  "bag": [
+   0.06,
+   0.055,
+   0.05
+  ],
+  "shoes_tris": 520,
+  "skirt_overlap": 0.03,
+  "skirt_body_cut": 0.004,
+  "skirt_top_rows": [
+   3,
+   0.045
+  ],
+  "stocking_top": 0.21,
+  "stocking_top_drop": 0.0175,
+  "shoe_last": {
+   "model": 2,
+   "style": "oxford",
+   "heel_h": 0.03,
+   "sole_t": 0.0065,
+   "welt": 0.0022,
+   "heel_inset": 0.0014,
+   "top_back": 0.062,
+   "top_side": 0.054,
+   "stations": 14,
+   "arc": 16,
+   "sole_stations": 12,
+   "contain": [
+    "outfit_trousers"
+   ],
+   "contain_interp": true,
+   "toe_room": 0.012,
+   "side_clr": 0.0042,
+   "top_clr": 0.004,
+   "heel_frac": 0.25,
+   "smooth_back": true,
+   "hug": false,
+   "dome": true,
+   "cap_dome": 0.006,
+   "counter_hug": 0.005,
+   "toe_zone": 0.028,
+   "toe_pow": 2.0,
+   "toe_point": 0.0,
+   "toe_h": 0.42,
+   "toe_min_h": 0.015,
+   "heel_shape": "cuban",
+   "heel_lift_scale": 0.62,
+   "heel_lift_at": 0.3,
+   "heel_rings": 5,
+   "rim_in": 0.0016,
+   "rim_down": 0.009,
+   "trim_contained": true,
+   "free_ahead": 0.012,
+   "vamp_instep": true,
+   "lining": [
+    0.2,
+    0.14,
+    0.1
+   ],
+   "heel_samples": 9,
+   "heel_inset_k": 0.985,
+   "heel_breast_rake": 0.003,
+   "waist_narrow": 0.35,
+   "waist_peak": 0.6,
+   "waist_pow": 0.4,
+   "waist_pinch": 2.0,
+   "waist_pinch_h": 0.007,
+   "waist_dark": "under",
+   "shank_hold": 0.5,
+   "waist_stations": 4,
+   "heel_back_in": 0.004,
+   "heel_side_taper": 0.86,
+   "heel_stack": 5,
+   "stack_groove": 0.0003,
+   "stack_groove_h": 0.001,
+   "cap_rings": 3
+  },
+  "sole_color": [
+   0.055,
+   0.038,
+   0.027
+  ],
+  "stocking_tris": 1100,
+  "stocking_low": -0.037,
+  "skirt_above_knee": 0.0,
+  "skirt_flare": 0.11,
+  "shoe_rough": 0.5,
+  "watch_skinned": true,
+  "watch_lift": 0.0012,
+  "watch_strap_w": 0.013,
+  "watch_strap_t": 0.0017,
+  "bag_cy": -0.042,
+  "bag_out": 0.0095,
+  "watch_refit": {
+   "lift": 0.0009,
+   "thick": 0.0015
+  },
+  "jacket_hem_rim": {
+   "below_belt": 0.06,
+   "depth": 0.003
+  },
+  "peplum_soften": {"below_belt": 0.09, "fold_amp": 0.005, "fold_period_deg": 24, "fold_phase_deg": 7, "fold_sector": [50, 72], "lift": 0.009, "lift_half_deg": 32, "curl": 0.007, "curl_band": 0.022, "curl_half_deg": 38, "notes": "r22 (verify-r16 #1, BLOCKING): the front peplum as soft cloth - folds opening to the hem, the front corner rounded up into the front, the hem edge curled toward the lap (guest_outfits.peplum_soften)"},
+  "jacket_hem_fair": {
+   "band": 0.025,
+   "ref": 0.012,
+   "flare": 0.12,
+   "ease": 0.006,
+   "half_deg": 4.0
+  },
+  "jacket_dense": {
+   "below_belt": 0.17,
+   "above_belt": 0.0,
+   "fade": 0.03,
+   "w": 1.0
+  },
+  "jacket_tris": 2600,
+  "jacket_hang_strict": {
+   "from_belt": 0.04,
+   "above_hem": 0.04
+  },
+  "laces": [
+   0.16,
+   0.12,
+   0.09
+  ],
+  "lace_half": 0.0088,
+  "lace_pitch": 0.0085,
+  "lace_len": 0.034,
+  "eyelets": [
+   0.12,
+   0.115,
+   0.11
+  ],
+  "facing_stitch": [
+   0.02,
+   0.018,
+   0.016
+  ],
+  "lace_style": "flat",
+  "lace_paint": "gap",
+  "lace_rows": 4,
+  "lace_from": 0.0,
+  "lace_to": 0.04,
+  "lace_w": 0.0036,
+  "lace_t": 0.001,
+  "lace_open_margin": 0.005,
+  "lace_from_open": true,
+  "oxford": {
+   "seam_color": [
+    0.15,
+    0.13,
+    0.115
+   ],
+   "seam_ao_floor": 0.85,
+   "seam_rough": 0.3,
+   "seam_floor": 0.0085,
+   "cap_curve": 0.009,
+   "quarter_back": 0.016,
+   "quarter_th": 2.5,
+   "seam_bead": true,
+   "seam_t": 0.0005,
+   "seam_w": 0.0018,
+   "seam_sink": 0.00035,
+   "seam_prof": 0.5,
+   "seam_end_depth": 0.0008,
+   "seam_step": 0.0018,
+   "seam_end": 0.003,
+   "facing_t": 0.0024,
+   "sink": 0.002,
+   "gap_top": 0.0055,
+   "gap_min": 0.0003,
+   "out_top": 0.016,
+   "out_bot": 0.012,
+   "len": 0.046,
+   "tab_h": 0.009,
+   "tab_lean": 0.3,
+   "tongue_lift": 0.0008,
+   "tongue_t": 0.0016,
+   "tongue_under": 0.007,
+   "seam_ends_bisect": true,
+   "cap_floor": 0.0055
+  }
+ },
+ "kit": [
+  "aux_details",
+  "handbag",
+  "wristwatch_l",
+  "laces"
+ ],
+ "headgear": {
+  "type": "side_cap_aux",
+  "color": [
+   0.4,
+   0.41,
+   0.4
+  ],
+  "offset": {},
+  "trim_margin": 0.01,
+  "band_dz": -0.026,
+  "height": 0.078,
+  "tilt_deg": 14,
+  "clearance": 0.0015,
+  "tuck_hair": true,
+  "tuck_inset": 0.002,
+  "curtain": 0.024,
+  "end_round": 0.62,
+  "end_h": 0.58,
+  "crest_round": 1.3,
+  "keep_fringe": true,
+  "tuck_floor": 0.0015,
+  "band_smooth": 45.0,
+  "hair_allow": 0.006,
+  "band_passes": 3,
+  "wrinkle": 0.0003,
+  "even_curtain": true,
+  "curtain_frac": 0.5,
+  "scallop": 0.45,
+  "push_hair": false,
+  "curtain_smooth": 3,
+  "peaks": {
+   "u": 0.84,
+   "mid": 0.8,
+   "rise": 0.3,
+   "rise_back": 0.2,
+   "pow": 2.0,
+   "drop_pow": 1.7
+  },
+  "crease": 0.003,
+  "crest_round_end": 2.4,
+  "end_h_back": 0.62,
+  "tuck_crown_inset": 0.0075,
+  "tuck_crown_above": 0.018,
+  "tuck_body": true,
+  "tuck_body_inset": 0.004,
+  "style": "garrison",
+  "crest_shift": -0.004,
+  "mid": 0.86,
+  "peak_pow": 2.0,
+  "end_u": 0.74,
+  "scallop_w": 0.14,
+  "stations": 25,
+  "rows": 14,
+  "shoulder": 1.1,
+  "fin_h": 0.006,
+  "fin_w": 0.0025,
+  "row_pow": 1.5,
+  "fin_fade_w": 0.045,
+  "curtain_gap": 0.0022,
+  "shift_x": -0.014,
+  "serge": true,
+  "tuck_band": {
+   "band": 0.004,
+   "inset": 0.0015,
+   "th_max": 80.0
+  }
+ },
+ "weapon": {
+  "primary": null,
+  "secondary": "beretta"
+ },
+ "guest": {
+  "key": 8,
+  "role": "grethe",
+  "campaign": "BCD",
+  "can_crawl": true,
+  "tied_hands_until_freed": false,
+  "props": [
+   "beretta",
+   "cig_pack"
+  ]
+ },
+ "clean_edges": true,
+ "layers": {
+  "gap": 0.0024,
+  "ride_mode": "peplum",
+  "ride_above": 0.05,
+  "ride_ramp": 0.12,
+  "peplum_q": {
+   "above_hem": 0.035,
+   "ramp_up": 0.008,
+   "ramp_down": 0.022,
+   "notes": "r22 (verify-r16 #1, BLOCKING: the front corner of the peplum still a stiff pointed wing in the crouch walk): the jacket's hem band (the bottom 3.5 cm, blended in over 3 cm) rides a second ring of bones skirt_NN_q pivoting on the jacket's cloth over the hem (skirt_rig.add_peplum_q / split_peplum_q / pivot_peplum_q); the runtime (skirt-rig.js drivePeplum) lets it droop off the plate toward the world's down until it rests on the skirt - the plate's edge rolls over into a hanging hem instead of a tip"
+  },
+  "band_follow": {
+   "lift": 0.0,
+   "below": 0.008,
+   "notes": "r21b (a dark speck on the peplum at the right hip in the walk, run and crouch walk): with the jacket on its own peplum bones the skirt band under it kept the skirt spokes, so where the two turned differently its AO-dark top surfaced through the jacket (2 mm apart at the hips). The band now moves with the jacket again (band_follow_jacket, the jacket weights straight out from each band vertex) from 1.2 cm above the jacket hem up, blending back to the skirt spokes over 1 cm, so the skirt under and below the hem keeps its own spokes and the runtime check points at the hem"
+  }
+ },
+ "keep_hands": 0.6,
+ "skirt_rig": true,
+ "notes_r10b": "r10b: the stockings run up the thigh to a hand's breadth under the hip line (`stocking_top` 29 cm over the knee; at the hip line itself their tops came through the skirt's waist in the idle) - in the die clip's squat and the crouch walk the thighs come out from under the skirt and the skin there had been deleted under it (jagged holes); the skirt rig's front snap (skirt_rig.FRONT_SNAP: the cloth within 12 deg of the front on spoke 0 alone) applies to this skirt as to the coat",
+ "notes_r11": "r11 (verify-r6 #2/#3/#6): 3 cm skirt band that follows the jacket, stockings 21 cm over the knee, auburn-chestnut hair as in her portrait",
+ "atlas": {
+  "hair_boost": 1.5,
+  "bake_margin": 32,
+  "waves_boost": 2.0,
+  "pack_margin": 0.005,
+  "ao_samples": 64,
+  "jpeg": {
+   "quality": 90,
+   "chroma444": true
+  },
+  "snap_tiny": {
+   "px2": 3.0,
+   "w_px": 0.75,
+   "max_dist": 0.004,
+   "mats": {
+    "hair": {
+     "px2": 10.0,
+     "w_px": 2.0
+    }
+   }
+  }
+ },
+ "notes_r12": "r12 (verify-r7 #1/#2/#4/#6): the skirt to 4 cm under the knee (crouch and walk keep the knees covered), laced service shoes with a 3 cm stacked heel on the new shoe model (the stockings run into the shoe, held 2.5 mm under its leather), brown hair with set waves across the shell (no smooth helmet), living skin as the civilian build",
+ "notes_r13": "r13 (verify-r8 #4: 'a man's slip-on loafer with a brick block heel, a counter tab stepping up at the back'): 1943 women's service pumps on the shoe model (outfit_opts.shoe_last.style 'pump') - a low throat that opens over the instep towards the toes (stocking showing), an almond toe lower and shorter than a man's, a Cuban heel tapering to a top-lift 58 % of the seat set towards the back, matt black calf (no laces); the topline only 2 mm higher at the back than at the sides and blended into them, the counter's edge drawn in round the heel (counter_hug). r13b: the tab itself was the last's heel section - grown to hold every foot vertex within 13 mm of it, it held the heel's sides 6 mm in front of it and stood 29 mm wide behind a 24 mm section, a flared flat panel on a pinched waist; with shoe_last.contain_interp each vertex is checked against the section lofted at its own place, and the heel narrows 31 -> 15 -> 4.5 mm (half-widths at 19, 5 and 0 mm from the back) in one U with a back seam. r13 (verify-r8 #5/#6: 'a smooth slab helmet with a hard temple edge', 'one smooth band over a very high bald-looking forehead', 'mannequin faces'): the hair a set of curls and waves as a surface (hair.curl_tex: Voronoi curl crowns and crevices with clumped colour, baked into the atlas), rounded clumps in the hair mass (hair.lumps, stronger at the sides), a soft hairline fade (hair.edge_taper); the face softer and warmer - fuller cheeks, a less pointed chin, a shorter nose, a gentle smile (mouth-corner-puller 0.35), warm ruddy skin with more freckles, grey-blue eyes (the 'grey' iris: the saturated 'blue' read as doll's eyes) and lighter, softer brows ; uniform: longer, curlier hair under the side cap, the temple no longer cut bare ; MakeHuman's lighter hand UV island darkened to the forearm's tone at the wrist seam (skin.wrist_even: a face-corner colour on the hand island's corners, fading over 5 cm from the seam: the 'lighter rectangular patch at the wrist / palm heel' of verify-r8) ; r13b (verify-r8 #5, still a dome from the front): a small front roll set to one side under the side cap (hair.front_roll, 11.5 mm, 52 deg, twisted and lumpy like the civilian roll but smaller) - the 1943 service woman's victory roll - and the hairline 12 mm lower (hair.lower): the forehead's bald arc and the helmet edge it drew are gone ; r13b (the r13 z-fight sweep: the belt's and its tongue's top rims seen from above): solid_kit - closed kit islands drop their back faces at run time (a band's knife edge tied its crown and underside in depth) ; r13c (the r13 ear close-ups: silver strips and pinholes in the ears, a dark fin at the top of the left ear): the skin round the ears is held in the body collapse like the ears (18 mm ring) and folded triangles relaxed or wound back (after the scalp is pressed under the hair)",
+ "solid_kit": true,
+ "keep_eyes": 1.0,
+ "keep_lips": 1.0,
+ "keep_neck": 0.45,
+ "collapse_symmetry": true,
+ "relax_folds": {
+  "max_deg": 50.0,
+  "iters": 8,
+  "below_eyes": 0.045
+ },
+ "body_floor": 6700,
+ "drape_chest": {
+  "method": "field",
+  "z_lo": 0.0,
+  "z_hi": 0.045,
+  "sector_deg": 84,
+  "fade_deg": 22,
+  "fade_z": 0.035,
+  "dz": 0.004,
+  "dth_deg": 2.0,
+  "sigma": 0.03,
+  "sigma_z": 0.026,
+  "allow": 0.02,
+  "reblur": 4,
+  "below_apex_deg": 68,
+  "flatten": 0.15
+ },
+ "notes_r14": "r14 (verify-r9 #4/#5/#7/#12/#6): the bodice and the jacket front drape over the bust - the body's front is draped before any garment grows from it (drape_chest: rows and columns take their upper envelopes, so the cloth spans the cleavage and falls straight from the apex, apex rounded, mound 15 % flatter); a woman's face matching the portrait (head-age +0.25, fuller cheeks and lips, a softer chin, eyes no larger than life, a lower forehead; a pencilled lash line, the lids evened to skin - the MakeHuman texture's wet red eye openings showed as red rims - and a little rouge; rose lips); the portrait's 1940s sides (hair.side_waves: set waves over the top half of each ear ending in a rolled curl level with the lobe); the eyes and lips held whole and the collapse mirror-symmetric; the neck held (keep_neck) and folds relaxed (relax_folds) - the dark diagonal crease from under the ear to the collar was the atlas AO of a folded collapse sliver",
+ "lashes_mesh": "upper",
+ "keep_eyes_r": 0.02,
+ "keep_lips_r": 0.008,
+ "cover_feet": 0.085,
+ "notes_r16_face": "r16 (verify-r10 #5: 'both Larks' faces still read young/androgynous next to the ~30-year-old woman of the HUD portrait'): a heart-shaped face - a narrower, softer jaw and chin under fuller, higher cheeks (head-invertedtriangular, chin width/bones down), a smaller mouth with fuller lips and a drawn cupid's bow, a narrower nose, faint laugh lines and lower lids (eye-bag), age 30; thin arched brows (MakeHuman eyebrow010, the thick straight eyebrow001 read as a man's) a little lighter; warmer, rosier skin and lips. The hand island's tone measured against the forearm in the skin texture and applied to the whole hand (wrist_even auto/whole: verify-r10 'hand paler than the wrist, with a seam line').",
+ "notes_r16_cap": "r16 (verify-r10 #6: 'a crumpled grey lump, a sawtooth notch torn into the back edge'; minor: 'the pump's heel counter boxy'): the side cap's band a smooth ring (hair radius averaged over 45 deg, 6 mm over the skull at least), the hair pressed under it instead of the cap pushed out over each curl, no wrinkles, the turn-up one height round the stern on crown ends that stand higher (end_h 0.72) and its clearance push smoothed round the ring; the pump's counter 12 mm lower and drawn in round the heel.",
+ "notes_r16_drape": "r16 (the r16 jitter sweep: 35 dense A/B pixels on the jacket's peplum in run t0.1, the cloth folding over itself where the skirt rig lifts its hem): the field drape began 2 cm under the belt and its diffusion reached the top of the peplum, so the peplum's upper rows (free of the skirt rig) stood a few mm proud and the folded hem met them. The drape now starts AT the belt (z_lo 0, faded in over 3.5 cm above it): the peplum grows from the untouched body (A/B dense 0) and the jacket's waist keeps its line (a start 1.5 cm above the belt left a kink there that the forearm met in smalltalk: 230 dense near-contact px per view).",
+ "notes_r17": "r17 (verify-r11): the aux idles use her own bag frame (idle_grethe_aux, smalltalk_aux, smalltalk_idle_aux, crouch_idle_lark_aux; walk_lark_aux, crouch_walk_lark_aux with the hand outside the bag) - no forearm through the jacket (#1); the garrison cap's crest rises to a peak at the bow and the stern (peaks), the two panels fold into a crease under the crest, the crest rounds off at both ends (crest_round_end) and the stern stands as high as the turn-up it carries (end_h_back 0.74: the turn-up runs round the back at one height, no V and no tab, #8); rounded curl ends at the temples and ears (#3); the watch strap and case ride on the wrist skin (#4: the strap spike); the face as the civilian Lark's (age 33). Skin at the sides of the head out through the hair pressed under it (skin.press_under_hair); the hair pressed 7.5 mm under the cap's crown (tuck_crown_inset) and any skin out through the cap after the collapse pressed back under it (headgear.tuck_body: the collapse had closed the hole under the cap with a vertex 2 cm up, a pink triangle on the cap's top); band_dz -0.038 and peaks.mid 0.80 (the crest's middle 9 mm higher than the first r17 try).",
+ "notes_r20_hair": "r20 (verify-r14 hair minor: 'aux hair sides/back stepped slab shelves with sheet edges', ear_y80 / hairF_y270): the r14 side-waves sheet rose out from under the shell across the side of the head - a jagged crossing line where it left the shell, a flatter slab below standing off the shell's thinned edge, its back end cut square. side_waves.stitch: the shell keeps its full thickness along its border over the ears (the hairline taper skips it, fading back to the thin edge where the border comes down to the curl line and along the sideburn ramp) and the side hair is the shell carried on down from that border to the curls - columns of rows welded to the border vertices, blending from the border's radius onto the side waves' envelope (the head dilated and smoothed over the ear, + depth, set waves, clumps), the border's narrow tongues trimmed first, the columns straightened onto steadily increasing angles, the strip relaxed, every quad and edge middle kept 2.5 mm off the body by rays from outside (a smooth push field). The ears are pressed to 5 % of their stand-out above the curl (hidden under the hair; the lobe below keeps its shape) so the hair lies close over them. One surface from the crown to the curls: no shelf, no sheet edge.",
+ "notes_r20_tuck_band": "r20: a coarse hair-shell vertex at her right front stood 1.5 mm out past the garrison cap band 1 mm above its lower edge - a dark hair tooth over the band in the close front views (hairF_y330, since r19). tuck_hair's rays climb from under the brow and passed below the band's edge; headgear.tuck_band tests every hair vertex within 4 mm above the band's lowest edge (|angle| <= 80 deg) along the horizontal ray from the head's axis and pulls one lying outside the band 1.5 mm in under it (guest_hg.tuck_band)",
+ "notes_r21_peplum": "r21 (verify-r15 #1, BLOCKING): the jacket's peplum rides its own ring of bones skirt_NN_p that pivot on the jacket's own cloth at the hinge height (skirt_rig.add_peplum / ride_peplum / pivot_peplum); the runtime (skirt-rig.js drivePeplum) turns each by the least fraction of its skirt spoke's turn that keeps the jacket clear of the skirt under it - over the 7 cm cavity in front (the jacket hangs straight from the bust, the skirt follows her lower belly) it stays with the pelvis instead of swinging up like a lid about the skirt's pivot. The skirt band under the jacket follows the jacket from 1.2 cm above its hem up (layers.band_follow, r21b).",
+ "notes_r21_back_hair": "r21 (verify-r15 #4: 'the aux back hair ends in a stepped lip'): the stitched side hair's curl line ended behind the ear 1-1.3 cm above the shell's own (tufted) nape border - a ledge of curls over a lower edge. side_waves.back_drop [0.45, 0.011] lowers the curl line from u 0.45 to the back end by 1.1 cm onto the nape line",
+ "notes_r22_peplum": "r22 (verify-r16 #1, BLOCKING: in the crouch walk the peplum's front corner a stiff, flat, pointed wing): a second ring of hem bones skirt_NN_q (skirt_rig.add_peplum_q / split_peplum_q / pivot_peplum_q, outfit_opts.peplum_q) carries the jacket's hem band; skirt-rig.js drivePeplum lets it droop off its plate toward the world's down (guestkit pepDroop 0.7, pepDroopMax 0.8 rad) as far as the skirt allows, and outfit_opts.peplum_soften gives the cloth soft folds, a rounded front corner and a curled hem edge. guest-peplum.test: the front corner projects <= 1.3 cm past the skirt and lies >= 3 mm (median) off a plane (r21: 4.5 cm, 2.2 mm)",
+ "notes_r22_shoes": "r22 (verify-r16 #2: the shoe seen behind its medial side from ground level - the right one, turned out 40 deg in the idle - read as a wedge filling the arch, no breast; dark slits and a notch in the vamp): shoe_last shank_hold / waist_narrow / waist_peak / waist_pow / waist_pinch / waist_pinch_h / waist_dark / waist_stations - the shank holds the seat's height half way to the ball and curves down, the waist narrows to 35 %, the upper's floor is pinched in with it (the stocking drawn in inside it), the waist's underside black: an upright breast and an open arch from every side. oxford.seam_bead: the quarter seams and the toe cap as continuous rounded beads (1.8 mm steps, ridge crossings bisected, ends sunk) instead of box strips that ran under the upper's facet ridges",
+ "notes_r22_hair": "r22 (verify-r16 #4: the nape 'a ring of small stepped flaps that reads as a ledge'; the bun 'a smooth torus with a visible hole'; 'a smooth dark shell'): hair.nape_roll - the hair at the nape rolled under, one twisted roll from behind one ear round the back to the other along the shell's border, its ends sunk under the last side curls (nape tufts 2 mm); hair.bun_fill - a tighter inner coil twisted the other way and a lumpy knot rise in the chignon's middle; bun_groove 0.2; the shell at full resolution (tris 900 -> 688 kept) with more curl-texture contrast",
+ "notes_r22b": "r22b (own z-fight / prone sweeps): oxford seam_t 0.5 mm on seam_prof 0.5 (a fuller bead with steep flanks), seam_sink 0.35 mm, seam_end_depth 0.8 mm - a 0.3 mm bead lay wholly inside the sweep's 0.3 mm near-coincidence band; and lying the skirt keeps 12 mm over the leg capsules (guestkit grethe_aux.skirt.legGapLying 0.012): the soften's front lift raises the skirt tube 8 mm and its rig's top-band pivots up to 1 cm (the crouch-walk drive is tuned on that skirt; outfit_opts.skirt_top_pre_soften would restore r21's skirt, but then the skirt came 7 mm out through the front hem in the crouch walk), and with SNUG_LYING's 6 mm the stockings came through its back panel face down in die_prone",
+ "notes_r22c": "r22c (own z-fight sweeps, gapArea): oxford.sink 2 mm (0.7): the facings' buried bottom sheet lay 0.4 mm over the tongue's (tongue_lift 0.5 - tongue_t 1.6 mm), within the sweep's 0.3 mm band where the curved instep pinched it - seen through the throat of the pointed foot lying (dead hem/feet y45, gapArea 41/73 -> 0; stacked facing/tongue triangles in the bind pose 169 -> 16; the foot is >= 7 mm under the leather there). hair.nape_roll.skin_weights: the nape roll's inner half is sunk through the shell into the skin, and rigid on the head it came out through the neck skin with the head tipped back (crouch_idle head y120-y180, die 0.9 head y150-y180: roll against skin). It now moves as the shell border it lies on: the shell's (skin-inherited) weights averaged per ring position (2 deg bins smoothed over +-6 deg, so each cross-section moves as one piece - per-vertex weights kinked the tube into steps in the run), blending back to rigid head over its two ends under the side curls (guest_skin._nape_roll_weights). Hair/skin contacts in the head views: 0",
+ "notes_r23": "r23 (verify-r17 #3/#10/#18: on her inner side the vamp and toe-cap seams 'two short, dark, cut-like slashes that stop halfway down the side', and 'a dark diagonal line along the waist and shank'): the beads were 0.5 mm of black leather on the side away from the light - only where the upper turns up into the light did they show, as dark cuts; the quarter seam ended 3 cm over the ground (its path stopped at 100 deg round the side) and the toe cap's ran straight down from a kink. The beads are their own piece now (kit_shoe_seams: oxford.seam_color, the lapped edge worn a shade lighter than the panels, on the shoe's own weights), the quarter seam runs on round the side to the welt (quarter_th 2.5, quarter_back 16 mm) and the cap's sweeps back along the sides (cap_curve 9 mm), both stopping 8.5 mm over the ground (seam_floor) with a 3 mm end (seam_end); the facings, eyelets and laces keep the skin's weights (the tongue's tab leans on the shin). shoe_last.waist_dark 'under': the waist's tread alone is stained black - with its chamfers blacked too the waist drew a black stripe rising from the ball to the breast. #4/#11/#19 (run t0.2 y0: 'a small dark grey shard sticks up from the curled front hem edge' and 'a pale strip with a faint rainbow tint' under it): the shard was the skirt's band hidden under the jacket, half on the skirt's spokes in the 1.2 cm under the jacket's hem (band_follow lift 12 mm), pushed out by the thigh through the curled hem; the band now rides the jacket's weights down to the hem (band_follow lift 0, below 8 mm), takes its full hidden gap under the jacket over the hips too (skirt_body_cut 4 mm: the top 12 mm had been held 3 mm off the body, and at the hips the jacket hugs it - the top ring lay 0-3 mm under the jacket and came out in dark slivers at the side in the run) and has three more rings over its top 4.5 cm (skirt_top_rows) so it bends with the jacket over its blend rows. The strip: the skirt's islands under the hem are small and sit beside skin and stocking islands; Blender's 4:2:0 JPEG blotched their grey with those colours - the atlas is written 4:4:4 at quality 90 (atlas.jpeg; bake.py _save_jpeg_444, also the normal map) with 64 AO samples (atlas.ao_samples). Found in the same views: at run 0.4-0.45 the stockings' level top swung up under the peplum with the hip and came through it (a tan shard on the jacket, 14-20 mm in r22): the top is tilted down 3 cm at the front of the thigh (stocking_top_drop 17.5 mm at 7 cm out), and the stockings are denser (stocking_tris 1100: their 20-vertex calves gave the skirt rig thin leg capsules and the trailing calf came through the back hem at walk 0.085). layercheck (tunic/skirt/stockings, run/walk/crouch_walk/throw/idle at 12/12/14/8/4 samples): r22 37 samples through, worst 20 mm; r23 2, both the stockings under the band beneath the jacket. #5/#13/#20 ('the nape roll a row of separate stepped blocks / a chain of segmented tube links', 'the chignon a faceted coil with hard, bright edges'): the roll's line followed the shell's 3-4 mm lumps every 2-3 cm (straight pieces meeting at kinks) between the last side curls' blunt ends; it is one roll from behind one ear to behind the other now (nape_roll th 112, 84 rings of 14 sides, path_smooth 24, one turn of its three strands in 55 mm, groove 0.09, a gentle swell full_amp 0.05 over 4 passes) and each side keeps two curls ending above it. The chignon's coil has 48 rings of 18 sides (24 x 11), 4 turns of its strands (6), grooves 0.13 and a smoother swell; the knot in its middle 16 sides and 0.5 mm of lumps. #14 (the crawl's limbclear 65 -> 67): prone-fit lays a body by its lowest torso vertex, with the r22 jacket her chest - 1.1-1.3 cm under r21's; guestkit grethe_aux.proneTrunkClear 0 lays it at the ground instead of 1 cm into it r23b (own close views of #3 after build j): in the leather's sheen the beads still drew near-black lines - their atlas island is ~2 texels across and half of it lies under the leather (the sunk flanks and the flat underside, AO 0), so the crown baked at AO ~0 (texels 0.53 against 0.8-0.94 on the upper): oxford.seam_ao_floor 0.85 (bake.py ao_floor, as the hair's) and seam_rough 0.3 - a burnished lapped edge that catches a fine highlight along the crown; in shade the bead reads a shade lighter than the leather",
+ "notes_r24": "r24 (verify-r18): atlas.snap_tiny (the sub-texel UV islands take their neighbours' texels; the hair's islands up to 10 px2 / 2 px wide too - behind the ears they baked as lighter or darker blocks with hard edges against the shell round them, #5/#12 - and none farther than 4 mm from a real island of its material); keep_eyes 1.0 (the lid loops kept whole through the body collapse, #6), body_floor 4600 -> 6300 (the lids held whole take ~1400 triangles more of the head; the hands and the bare limbs keep their r23 density); hair.nape_roll taper 4 -> 10 rings, end_min 0.3, sink_k 2.0, cap_rings 3 - the roll's two ends thin over ~2.5 cm and dive under the side hair in a rounded dome, no blunt faceted cylinder cap (#5/#12); side_waves curl_segs 9 -> 12, curl_taper 3 -> 5, curl_cap_rings 3 - the curls behind the ears end in rounded tips, not flat blocks catching the light; oxford.cap_floor 5.5 mm - the toe cap's seam runs down into the crease where the upper turns in to the welt (4-5 mm up over the toe) instead of stopping at seam_floor 8.5 mm, which with its 3 mm sunk end left 5-6 mm of plain leather over the welt - on her inner side, the big toe's upright wall, a seam stopping short (#4/#11); oxford.seam_ends_bisect - both ends of every seam found by bisection right down to its floor (the run had stopped at its last coarse sample, up to 1/14 of the sweep short).",
+ "keep_ears": 1.0,
+ "keep_ear_ring_w": 0.6,
+ "keep_ears_covered": {
+  "w": 0.6,
+  "band": 0.008,
+  "reach": 0.03,
+  "subdiv": 2,
+  "subdiv_band": 0.008,
+  "subdiv_ring": 0.01,
+  "subdiv_ramp": 0.003,
+  "shell_skip": true
+ },
+ "notes_r25": "r25 (verify-r19): keep_ears 1.0 + keep_ears_covered {w 0.6, band 4 mm, reach 3 cm} + keep_ear_ring_w 0.6 as the civilian's: the lobe seen below the hair kept whole and rounded instead of a hard 6-8-sided wedge (#2/#7/#13); body_floor 6300 -> 6600 (hands 1228 -> 1316, bare limbs 144 -> 164; head 4902 -> 5094); skin.press_under_hair.horizontal, skin.scalp_under_shell_facing 0.2, side_waves.press_follow {dz 0, ramp 12 mm, smooth 16} (no dark spikes from the whole ear at the hair's edge). The side hair's 'ruler-straight cut with a sharp corner above the ear': stitched, the side hair keeps its full thickness down to the corner where the sideburn's swept edge meets the curl line, and the first curl (8 rings, curl_taper 5) lay in its taper along all of its length - its front half thin and sunk up to 7.6 mm into the head (curl_bury 1.4), under that edge, for ~2 cm in front of the ear. curls[0] now starts at u 0 with its own {n 30, taper_first 2} and curl_front_fade 0.05: the curl comes out onto the lower edge at the corner (2 mm proud of it from th 80) and runs on to the back in full girth; its front end is a short rounded dome tucked into the corner.",
+ "notes_r26": "r26 (verify-r20 #1): keep_ears_covered {w 0.6, band 4 -> 8 mm, reach 3 cm, subdiv 2, subdiv_band 4 mm, subdiv_ring 10 mm} as the civilian's, body_floor 6600 -> 6700: the seen lobe, the hidden ear within 4 mm of it and the head skin within 10 mm of the lobe (held whole) Loop-subdivided twice in place after the body collapse (shell.loop_subdivide_region; 92 -> 1282 faces, body +1190 triangles) and pressed under the hair once more - a smooth rounded lobe outline and bottom hanging from the head in a soft curve, instead of MakeHuman's base polygon (5-6 straight segments meeting in a pointed bottom vertex, earz run y260/y280); the 8 mm hold band keeps whole the fold the 0.6 collapse left in the covered ear just above the lobe. Hands 1320 and bare limbs 164 triangles (r25 1316 / 164).",
+ "notes_r27": "r27 (verify-r21 #2/#5/#7): as the civilian's - keep_ears_covered.shell_skip true, subdiv_band 4 -> 8 mm, subdiv_ramp 3 mm. The aux's lobe under the hair showed a milder pointed tip at its top-front corner (earhi y280/y290) and thin pale creases across the upper lobe (y250/y270/y280): the same skin.scalp_under_shell push on the verts held whole round the seen lobe (left out of it now: 40 -> 26 head verts moved by it) and the same fixed-border kink of the subdivision patch (now over the whole 8 mm band, its smoothing faded in over 3 mm). The rounded U bottom is unchanged. Patch 92 -> 147 faces (x2: 1282 -> 2127), LOD0 34940 -> 35730 tris."
+}

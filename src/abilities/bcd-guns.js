@@ -4,9 +4,9 @@
  *                (18 m); hidden count 50 (HUD shows ∞). CONFIG.weapons.leeEnfield. Like every bullet (§3.6) it sets
  *                off an explosive barrel or a fuel tanker — within its own 27 m, in sight (weapons.explosiveInReach).
  *   beretta   Q  Grethe's pocket pistol (internal id `beretta`): the BEL pistol's stats and rules.
- *   lipstick  D  Grethe's small talk (internal id `lipstick`; the HUD says "Small talk"): any rank but the Gestapo
- *                answers her and keeps his eyes on her; his cone follows her until she leaves his far band, is
- *                attacked, or the player right-clicks her (ai/bcd-reactions.startLipstick).
+ *   lipstick  D  Grethe's SMALL TALK (internal id `lipstick`; a question, a light, the time — no seduction, campaign §5):
+ *                any rank but the Gestapo stops and looks at her; his cone follows her until she leaves his far
+ *                band, is attacked, or the player right-clicks her (ai/bcd-reactions.startLipstick).
  * The SMG keeps its BEL def; only its key moves to W through `rules.hotkeys` (§2).
  * @module abilities/bcd-guns
  */
@@ -77,6 +77,7 @@ registerAbility({
     return true;
   },
   start(c, t, world) {
+    c.playAction?.('smalltalk', 0.3);   // the step-in (art: smalltalk clip; the held loop is smalltalk_idle while he looks)
     return timedTask({ dur: 0.3, steps: [{ at: 0.3, fn: () => startLipstick(t, c, world) }] });
   },
 });

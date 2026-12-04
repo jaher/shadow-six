@@ -10,7 +10,7 @@
   "CommonAccent ECAPA (QA)": "MIT",
   "VoxLingua107 ECAPA (QA)": "Apache-2.0",
   "ffmpeg 7.0.2 static via imageio-ffmpeg (rubberband, libopus, lame)": "GPL build used offline as a tool; outputs unencumbered",
-  "generated audio": "Project-owned output of Apache-2.0/MIT models; no real person cloned. v2 commando cast: every timbre is a weighted blend of stock Kokoro-82M voicepacks, pitch/formant-shifted; Chatterbox refs are renders of those blends only (see CAST.md)",
+  "generated audio": "Project-owned output of Apache-2.0/MIT models; no real person cloned. v2 commando cast: every timbre is a weighted blend of stock Kokoro-82M voicepacks, pitch/formant-shifted; Chatterbox refs are renders of those blends only (see CAST.md); LIGHTS OUT guests (tonino, grethe): Kokoro-82M voicepack blends, accents from hand-written IPA (Tonino) and British G2P (Grethe) (tools/audio/guests_lo/voices.py)",
   "SpeechBrain spkrec-ecapa-voxceleb (QA)": "Apache-2.0",
   "Praat via praat-parselmouth (PSOLA pitch bends of the German pain cries)": "GPL-3.0 (offline tool only; not shipped)"
  },
@@ -5495,6 +5495,720 @@
     "german_3/pain/cry_stab_4.m4a"
    ],
    "timing": "german_3/pain/cry_stab_4.json"
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "yes_sir",
+   "text": "Yes, sir!",
+   "lang": "en",
+   "duration": 0.952,
+   "asr_sim": 1.0,
+   "files": [
+    "grethe/primary/yes_sir.ogg",
+    "grethe/primary/yes_sir.m4a"
+   ],
+   "timing": "grethe/primary/yes_sir.json",
+   "keys": [
+    "select"
+   ],
+   "alt": [
+    "grethe/alt/yes_sir.ogg",
+    "grethe/alt/yes_sir.m4a"
+   ],
+   "alt_timing": "grethe/alt/yes_sir.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "ready",
+   "text": "Ready.",
+   "lang": "en",
+   "duration": 0.719,
+   "asr_sim": 1.0,
+   "files": [
+    "grethe/primary/ready.ogg",
+    "grethe/primary/ready.m4a"
+   ],
+   "timing": "grethe/primary/ready.json",
+   "keys": [
+    "select"
+   ],
+   "alt": [
+    "grethe/alt/ready.ogg",
+    "grethe/alt/ready.m4a"
+   ],
+   "alt_timing": "grethe/alt/ready.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "what_now",
+   "text": "What now?",
+   "lang": "en",
+   "duration": 0.931,
+   "asr_sim": 1.0,
+   "files": [
+    "grethe/primary/what_now.ogg",
+    "grethe/primary/what_now.m4a"
+   ],
+   "timing": "grethe/primary/what_now.json",
+   "keys": [
+    "select"
+   ],
+   "alt": [
+    "grethe/alt/what_now.ogg",
+    "grethe/alt/what_now.m4a"
+   ],
+   "alt_timing": "grethe/alt/what_now.json",
+   "alt_asr_sim": 0.941
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "on_my_way",
+   "text": "On my way.",
+   "lang": "en",
+   "duration": 1.153,
+   "asr_sim": 1.0,
+   "files": [
+    "grethe/primary/on_my_way.ogg",
+    "grethe/primary/on_my_way.m4a"
+   ],
+   "timing": "grethe/primary/on_my_way.json",
+   "keys": [
+    "ack_move"
+   ],
+   "alt": [
+    "grethe/alt/on_my_way.ogg",
+    "grethe/alt/on_my_way.m4a"
+   ],
+   "alt_timing": "grethe/alt/on_my_way.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "right_away",
+   "text": "Right away.",
+   "lang": "en",
+   "duration": 1.112,
+   "asr_sim": 1.0,
+   "files": [
+    "grethe/primary/right_away.ogg",
+    "grethe/primary/right_away.m4a"
+   ],
+   "timing": "grethe/primary/right_away.json",
+   "keys": [
+    "ack_move"
+   ],
+   "alt": [
+    "grethe/alt/right_away.ogg",
+    "grethe/alt/right_away.m4a"
+   ],
+   "alt_timing": "grethe/alt/right_away.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "understood",
+   "text": "Understood.",
+   "lang": "en",
+   "duration": 1.081,
+   "asr_sim": 1.0,
+   "files": [
+    "grethe/primary/understood.ogg",
+    "grethe/primary/understood.m4a"
+   ],
+   "timing": "grethe/primary/understood.json",
+   "keys": [
+    "ack_move",
+    "ack_act"
+   ],
+   "alt": [
+    "grethe/alt/understood.ogg",
+    "grethe/alt/understood.m4a"
+   ],
+   "alt_timing": "grethe/alt/understood.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "consider_it_done",
+   "text": "Consider it done.",
+   "lang": "en",
+   "duration": 1.368,
+   "asr_sim": 1.0,
+   "files": [
+    "grethe/primary/consider_it_done.ogg",
+    "grethe/primary/consider_it_done.m4a"
+   ],
+   "timing": "grethe/primary/consider_it_done.json",
+   "keys": [
+    "ack_act"
+   ],
+   "alt": [
+    "grethe/alt/consider_it_done.ogg",
+    "grethe/alt/consider_it_done.m4a"
+   ],
+   "alt_timing": "grethe/alt/consider_it_done.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "i_m_hit",
+   "text": "I'm hit!",
+   "lang": "en",
+   "duration": 0.968,
+   "asr_sim": 0.625,
+   "files": [
+    "grethe/primary/i_m_hit.ogg",
+    "grethe/primary/i_m_hit.m4a"
+   ],
+   "timing": "grethe/primary/i_m_hit.json",
+   "keys": [
+    "hurt"
+   ],
+   "alt": [
+    "grethe/alt/i_m_hit.ogg",
+    "grethe/alt/i_m_hit.m4a"
+   ],
+   "alt_timing": "grethe/alt/i_m_hit.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "not_like_that",
+   "text": "Not like that.",
+   "lang": "en",
+   "duration": 1.264,
+   "asr_sim": 1.0,
+   "files": [
+    "grethe/primary/not_like_that.ogg",
+    "grethe/primary/not_like_that.m4a"
+   ],
+   "timing": "grethe/primary/not_like_that.json",
+   "keys": [
+    "cant"
+   ],
+   "alt": [
+    "grethe/alt/not_like_that.ogg",
+    "grethe/alt/not_like_that.m4a"
+   ],
+   "alt_timing": "grethe/alt/not_like_that.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "that_isn_t_my_line",
+   "text": "That isn't my line.",
+   "lang": "en",
+   "duration": 1.424,
+   "asr_sim": 1.0,
+   "files": [
+    "grethe/primary/that_isn_t_my_line.ogg",
+    "grethe/primary/that_isn_t_my_line.m4a"
+   ],
+   "timing": "grethe/primary/that_isn_t_my_line.json",
+   "keys": [
+    "cant"
+   ],
+   "alt": [
+    "grethe/alt/that_isn_t_my_line.ogg",
+    "grethe/alt/that_isn_t_my_line.m4a"
+   ],
+   "alt_timing": "grethe/alt/that_isn_t_my_line.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "they_know_my_face",
+   "text": "They know my face.",
+   "lang": "en",
+   "duration": 1.387,
+   "asr_sim": 1.0,
+   "files": [
+    "grethe/primary/they_know_my_face.ogg",
+    "grethe/primary/they_know_my_face.m4a"
+   ],
+   "timing": "grethe/primary/they_know_my_face.json",
+   "keys": [
+    "spotted"
+   ],
+   "alt": [
+    "grethe/alt/they_know_my_face.ogg",
+    "grethe/alt/they_know_my_face.m4a"
+   ],
+   "alt_timing": "grethe/alt/they_know_my_face.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "tell_them_i_didn_t_talk",
+   "text": "Tell them… I didn't talk.",
+   "lang": "en",
+   "duration": 1.868,
+   "asr_sim": 1.0,
+   "files": [
+    "grethe/primary/tell_them_i_didn_t_talk.ogg",
+    "grethe/primary/tell_them_i_didn_t_talk.m4a"
+   ],
+   "timing": "grethe/primary/tell_them_i_didn_t_talk.json",
+   "keys": [
+    "death"
+   ],
+   "alt": [
+    "grethe/alt/tell_them_i_didn_t_talk.ogg",
+    "grethe/alt/tell_them_i_didn_t_talk.m4a"
+   ],
+   "alt_timing": "grethe/alt/tell_them_i_didn_t_talk.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "pain_hit_1",
+   "text": "",
+   "lang": "",
+   "nonverbal": true,
+   "kind": "pain_hit",
+   "loop": false,
+   "duration": 0.548,
+   "files": [
+    "grethe/pain/pain_hit_1.ogg",
+    "grethe/pain/pain_hit_1.m4a"
+   ],
+   "timing": "grethe/pain/pain_hit_1.json"
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "pain_hit_2",
+   "text": "",
+   "lang": "",
+   "nonverbal": true,
+   "kind": "pain_hit",
+   "loop": false,
+   "duration": 0.618,
+   "files": [
+    "grethe/pain/pain_hit_2.ogg",
+    "grethe/pain/pain_hit_2.m4a"
+   ],
+   "timing": "grethe/pain/pain_hit_2.json"
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "pain_hit_3",
+   "text": "",
+   "lang": "",
+   "nonverbal": true,
+   "kind": "pain_hit",
+   "loop": false,
+   "duration": 0.61,
+   "files": [
+    "grethe/pain/pain_hit_3.ogg",
+    "grethe/pain/pain_hit_3.m4a"
+   ],
+   "timing": "grethe/pain/pain_hit_3.json"
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "pain_death",
+   "text": "",
+   "lang": "",
+   "nonverbal": true,
+   "kind": "death_gasp",
+   "loop": false,
+   "duration": 0.822,
+   "files": [
+    "grethe/pain/pain_death.ogg",
+    "grethe/pain/pain_death.m4a"
+   ],
+   "timing": "grethe/pain/pain_death.json"
+  },
+  {
+   "speaker": "grethe",
+   "voice": 1,
+   "rec": "pain_breath_loop",
+   "text": "",
+   "lang": "",
+   "nonverbal": true,
+   "kind": "pain_loop",
+   "loop": true,
+   "duration": 2.8,
+   "files": [
+    "grethe/pain/pain_breath_loop.ogg",
+    "grethe/pain/pain_breath_loop.m4a"
+   ],
+   "timing": "grethe/pain/pain_breath_loop.json"
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "yes_sir",
+   "text": "Yes, sir!",
+   "lang": "en",
+   "duration": 0.889,
+   "asr_sim": 1.0,
+   "files": [
+    "tonino/primary/yes_sir.ogg",
+    "tonino/primary/yes_sir.m4a"
+   ],
+   "timing": "tonino/primary/yes_sir.json",
+   "keys": [
+    "select"
+   ],
+   "alt": [
+    "tonino/alt/yes_sir.ogg",
+    "tonino/alt/yes_sir.m4a"
+   ],
+   "alt_timing": "tonino/alt/yes_sir.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "ready",
+   "text": "Ready.",
+   "lang": "en",
+   "duration": 0.828,
+   "asr_sim": 1.0,
+   "files": [
+    "tonino/primary/ready.ogg",
+    "tonino/primary/ready.m4a"
+   ],
+   "timing": "tonino/primary/ready.json",
+   "keys": [
+    "select"
+   ],
+   "alt": [
+    "tonino/alt/ready.ogg",
+    "tonino/alt/ready.m4a"
+   ],
+   "alt_timing": "tonino/alt/ready.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "what_now",
+   "text": "What now?",
+   "lang": "en",
+   "duration": 0.912,
+   "asr_sim": 0.824,
+   "files": [
+    "tonino/primary/what_now.ogg",
+    "tonino/primary/what_now.m4a"
+   ],
+   "timing": "tonino/primary/what_now.json",
+   "keys": [
+    "select"
+   ],
+   "alt": [
+    "tonino/alt/what_now.ogg",
+    "tonino/alt/what_now.m4a"
+   ],
+   "alt_timing": "tonino/alt/what_now.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "on_my_way",
+   "text": "On my way.",
+   "lang": "en",
+   "duration": 1.11,
+   "asr_sim": 1.0,
+   "files": [
+    "tonino/primary/on_my_way.ogg",
+    "tonino/primary/on_my_way.m4a"
+   ],
+   "timing": "tonino/primary/on_my_way.json",
+   "keys": [
+    "ack_move"
+   ],
+   "alt": [
+    "tonino/alt/on_my_way.ogg",
+    "tonino/alt/on_my_way.m4a"
+   ],
+   "alt_timing": "tonino/alt/on_my_way.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "right_away",
+   "text": "Right away.",
+   "lang": "en",
+   "duration": 1.029,
+   "asr_sim": 1.0,
+   "files": [
+    "tonino/primary/right_away.ogg",
+    "tonino/primary/right_away.m4a"
+   ],
+   "timing": "tonino/primary/right_away.json",
+   "keys": [
+    "ack_move"
+   ],
+   "alt": [
+    "tonino/alt/right_away.ogg",
+    "tonino/alt/right_away.m4a"
+   ],
+   "alt_timing": "tonino/alt/right_away.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "understood",
+   "text": "Understood.",
+   "lang": "en",
+   "duration": 1.059,
+   "asr_sim": 1.0,
+   "files": [
+    "tonino/primary/understood.ogg",
+    "tonino/primary/understood.m4a"
+   ],
+   "timing": "tonino/primary/understood.json",
+   "keys": [
+    "ack_move",
+    "ack_act"
+   ],
+   "alt": [
+    "tonino/alt/understood.ogg",
+    "tonino/alt/understood.m4a"
+   ],
+   "alt_timing": "tonino/alt/understood.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "consider_it_done",
+   "text": "Consider it done.",
+   "lang": "en",
+   "duration": 1.325,
+   "asr_sim": 1.0,
+   "files": [
+    "tonino/primary/consider_it_done.ogg",
+    "tonino/primary/consider_it_done.m4a"
+   ],
+   "timing": "tonino/primary/consider_it_done.json",
+   "keys": [
+    "ack_act"
+   ],
+   "alt": [
+    "tonino/alt/consider_it_done.ogg",
+    "tonino/alt/consider_it_done.m4a"
+   ],
+   "alt_timing": "tonino/alt/consider_it_done.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "i_m_hit",
+   "text": "I'm hit!",
+   "lang": "en",
+   "duration": 0.903,
+   "asr_sim": 0.333,
+   "files": [
+    "tonino/primary/i_m_hit.ogg",
+    "tonino/primary/i_m_hit.m4a"
+   ],
+   "timing": "tonino/primary/i_m_hit.json",
+   "keys": [
+    "hurt"
+   ],
+   "alt": [
+    "tonino/alt/i_m_hit.ogg",
+    "tonino/alt/i_m_hit.m4a"
+   ],
+   "alt_timing": "tonino/alt/i_m_hit.json",
+   "alt_asr_sim": 0.714
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "not_me_signore",
+   "text": "Not me, signore.",
+   "lang": "en",
+   "duration": 1.35,
+   "asr_sim": 1.0,
+   "files": [
+    "tonino/primary/not_me_signore.ogg",
+    "tonino/primary/not_me_signore.m4a"
+   ],
+   "timing": "tonino/primary/not_me_signore.json",
+   "keys": [
+    "cant"
+   ],
+   "alt": [
+    "tonino/alt/not_me_signore.ogg",
+    "tonino/alt/not_me_signore.m4a"
+   ],
+   "alt_timing": "tonino/alt/not_me_signore.json",
+   "alt_asr_sim": 1.0
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "that_one_is_for_the_grown_ups",
+   "text": "That one is for the grown-ups.",
+   "lang": "en",
+   "duration": 1.882,
+   "asr_sim": 0.881,
+   "files": [
+    "tonino/primary/that_one_is_for_the_grown_ups.ogg",
+    "tonino/primary/that_one_is_for_the_grown_ups.m4a"
+   ],
+   "timing": "tonino/primary/that_one_is_for_the_grown_ups.json",
+   "keys": [
+    "cant"
+   ],
+   "alt": [
+    "tonino/alt/that_one_is_for_the_grown_ups.ogg",
+    "tonino/alt/that_one_is_for_the_grown_ups.m4a"
+   ],
+   "alt_timing": "tonino/alt/that_one_is_for_the_grown_ups.json",
+   "alt_asr_sim": 0.8
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "mannaggia",
+   "text": "Mannaggia!",
+   "lang": "en",
+   "duration": 0.998,
+   "asr_sim": 0.875,
+   "files": [
+    "tonino/primary/mannaggia.ogg",
+    "tonino/primary/mannaggia.m4a"
+   ],
+   "timing": "tonino/primary/mannaggia.json",
+   "keys": [
+    "spotted"
+   ],
+   "alt": [
+    "tonino/alt/mannaggia.ogg",
+    "tonino/alt/mannaggia.m4a"
+   ],
+   "alt_timing": "tonino/alt/mannaggia.json",
+   "alt_asr_sim": 0.588
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "mamma",
+   "text": "Mamma…",
+   "lang": "en",
+   "duration": 0.866,
+   "asr_sim": 0.5,
+   "files": [
+    "tonino/primary/mamma.ogg",
+    "tonino/primary/mamma.m4a"
+   ],
+   "timing": "tonino/primary/mamma.json",
+   "keys": [
+    "death"
+   ],
+   "alt": [
+    "tonino/alt/mamma.ogg",
+    "tonino/alt/mamma.m4a"
+   ],
+   "alt_timing": "tonino/alt/mamma.json",
+   "alt_asr_sim": 0.909
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "pain_hit_1",
+   "text": "",
+   "lang": "",
+   "nonverbal": true,
+   "kind": "pain_hit",
+   "loop": false,
+   "duration": 0.608,
+   "files": [
+    "tonino/pain/pain_hit_1.ogg",
+    "tonino/pain/pain_hit_1.m4a"
+   ],
+   "timing": "tonino/pain/pain_hit_1.json"
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "pain_hit_2",
+   "text": "",
+   "lang": "",
+   "nonverbal": true,
+   "kind": "pain_hit",
+   "loop": false,
+   "duration": 0.497,
+   "files": [
+    "tonino/pain/pain_hit_2.ogg",
+    "tonino/pain/pain_hit_2.m4a"
+   ],
+   "timing": "tonino/pain/pain_hit_2.json"
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "pain_hit_3",
+   "text": "",
+   "lang": "",
+   "nonverbal": true,
+   "kind": "pain_hit",
+   "loop": false,
+   "duration": 0.531,
+   "files": [
+    "tonino/pain/pain_hit_3.ogg",
+    "tonino/pain/pain_hit_3.m4a"
+   ],
+   "timing": "tonino/pain/pain_hit_3.json"
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "pain_death",
+   "text": "",
+   "lang": "",
+   "nonverbal": true,
+   "kind": "death_gasp",
+   "loop": false,
+   "duration": 1.133,
+   "files": [
+    "tonino/pain/pain_death.ogg",
+    "tonino/pain/pain_death.m4a"
+   ],
+   "timing": "tonino/pain/pain_death.json"
+  },
+  {
+   "speaker": "tonino",
+   "voice": 1,
+   "rec": "pain_breath_loop",
+   "text": "",
+   "lang": "",
+   "nonverbal": true,
+   "kind": "pain_loop",
+   "loop": true,
+   "duration": 2.8,
+   "files": [
+    "tonino/pain/pain_breath_loop.ogg",
+    "tonino/pain/pain_breath_loop.m4a"
+   ],
+   "timing": "tonino/pain/pain_breath_loop.json"
   }
  ]
 }

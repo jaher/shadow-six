@@ -27,6 +27,8 @@ import { GROUND_CLIPS as GUEST_GROUND_CLIPS } from './characters/guests/ground.j
 import { applyRagdollPose, rememberIdle, captureBase, lyingBase } from './ragdoll-pose.js';
 import { liveView } from '../physics/ragdoll.js';
 import { mapAnim, LOCOMOTION, actionWeapon, CARRY_WEAPON, lookType, guestCharacter, missionNumber, chargeProp } from './unit-anim-map.js';
+/** Clip-bound hand props of LIGHTS OUT's guests (guests runtime PROPS): Tonino's stone, the cigarette packs both throw. */
+const GUEST_PROPS = { tonino: ['stone', 'cig_pack'], grethe: ['cig_pack'] };
 import { transportState, transportClip, poseTransported, captureStart, groundDraggedLegs, dragGroundWeight, localOf, localRot, setBody } from './transport-pose.js';
 import { carrierContact, loadSway, loadGait } from './transport-contact.js';
 import { BoneGuard, StickyGuard, capturePose, mixPose } from './pose-blend.js';
@@ -44,6 +46,11 @@ import { earlyFetch } from '../engine/early-fetch.js';
 import { doubleFields } from '../core/shapes.js';
 
 const PRONE_SHOT = /^prone_(shoot|shoot_smg|pistol_shoot)$/;
+/** Tonino's street throw (0.95 s: wind-up, release at the sim's 0.4 s THROW_TIME, follow-through) plays to its end
+ * although the sim's throw state ends at the release; only an idle waits for it (verify-r1: cut at 0.46 s it read as a
+ * waist-high flick). */
+const PLAY_OUT = new Set(['throw_stone', 'throw_tonino', 'throw_lark', 'throw_lark_aux']);   // (r11/r12: Lark's own toss, her 'throw' / 'throw_stone' aliases in guestkit; r13: Tonino's packs, his 'throw')
+const PLAY_OUT_WAITS = /^(idle|look_around|crouch_idle)$/;
 /** The Spy's pending orders whose action blends in from the last pose shown (art/spy-actions.js). */
 const PRE_POSE = new Set(['syringe', 'use']);
 /** s: a lying ragdoll's takeover eases the pose on screen (end of the fall, of a put-down) into the ragdoll's — as
@@ -305,7 +312,7 @@ function realOpts(o) {
       squad: o.squad ?? null, x: o.x || 0, z: o.z || 0 };
   }
   if (o.role === 'guest') return { faction: 'neutral', id: guestCharacter(o.guestId), weapon: null };
-  return { faction: 'player', role: o.role || 'greenberet', mission: ctx.missionNo, weapon: CARRY_WEAPON[o.role] ?? undefined };
+  return { faction: 'player', role: o.role || 'greenberet', mission: ctx.missionNo, missionId: ctx.missionId, outfit: o.outfit, weapon: CARRY_WEAPON[o.role] ?? undefined };
 }
 
 /**
@@ -452,6 +459,7 @@ export class UnitModel {
     prepareMeshes(R.root);
     if (this.dog && R.inner.footfallsMeasured) this.pawFalls = [];   // its prints come from its paws (_footfalls)
     if (this.opts.role === 'sapper') for (const p of ['time_bomb', 'remote_bomb', 'mills_bomb', 'wire_cutters']) R.equipProp(p);
+    else if (GUEST_PROPS[this.opts.role]) for (const p of GUEST_PROPS[this.opts.role]) R.equipProp(p);   // LIGHTS OUT guests
     this._weapon = undefined;
     this._apply(true);
     return this;
@@ -461,6 +469,7 @@ export class UnitModel {
     const u = this.unit;
     const st = this.dog ? null : transportState(u);
     const c = { dog: this.dog, animal: this.animal, faction: this.opts.faction, role: this.opts.role, actionId: u?.currentActionId ?? null,
+      luring: !!u?._lipstickTarget,   // Grethe's small talk holds a soldier's eyes (abilities/bcd-guns 'lipstick'): the lure loop
       stance: u?.stance ?? 'stand', carried: u?.state === 'carried', tool: u?.readyTool ?? (u?.pendingAbility?.def?.id === 'knife' ? 'knife' : null), load: st ? transportClip(st) : null,
       mounted: !!u?._mgManned,   // at a platform MG (render/mg-mount.js): kneeling behind it
       waterLayer: this.swimmer,   // the Marine's swim / dive poses (art/swim-pose.js)
@@ -527,7 +536,7 @@ export class UnitModel {
 
   _apply(restart = false, instant = false) {
     const R = this.real, c = this._ctx();
-    this._carried = c.carried; this._stance = c.stance; this._load = c.load; this._mounted = c.mounted;
+    this._carried = c.carried; this._stance = c.stance; this._load = c.load; this._mounted = c.mounted; this._luring = c.luring;
     const cands = mapAnim(this.anim, c);
     const clip = R.inner ? (cands.find((n) => R.hasAnim(n)) || 'idle') : cands[0];
     const o = { loop: this._o.loop ?? (this.anim !== 'die'), restart };
@@ -554,7 +563,10 @@ export class UnitModel {
     } else { this._tr = null; R.setAnim(clip, o); }
     // a prone shot plays to its end (bolt cycle 0.8 s, burst, pistol recover) although the sim's shoot state is
     // shorter (review: prone_shoot was cut after 0.3 s); setAnim defers the follow-up anim until then
-    this._shot = inner && PRONE_SHOT.test(clip) ? { left: (inner.clip?.(clip)?.duration ?? 1) - 0.05, next: null } : null;
+    // (the runtime may play its own clip for the name: a guest's alias, guestkit - Lark's 'throw' is throw_lark)
+    const shown = PLAY_OUT.has(inner?.animClip) ? inner.animClip : clip;
+    this._shot = inner && (PRONE_SHOT.test(clip) || PLAY_OUT.has(shown))
+      ? { left: (inner.clip?.(shown)?.duration ?? 1) - 0.05, next: null, idleOnly: PLAY_OUT.has(shown) } : null;
     this._shown = true;
     if (R.inner) this._weaponFor(c);
   }
@@ -574,7 +586,8 @@ export class UnitModel {
   setAnim(name, o = {}) {
     if (this.fallback) { this.anim = name; return this.fallback.setAnim(name, o); }
     if (name === this.anim && !o.restart) return;
-    if (this._shot && !(/^(die|dead)/.test(name) || LOCOMOTION.has(name) || name === 'shoot')) { this._shot.next = [name, o]; return; }
+    if (this._shot && !(/^(die|dead)/.test(name) || LOCOMOTION.has(name) || name === 'shoot')
+      && (!this._shot.idleOnly || PLAY_OUT_WAITS.test(name))) { this._shot.next = [name, o]; return; }
     // (a ladder / a wall climb is posed over whatever plays — art/ladder-climb.js: the clip he was playing goes on under
     // it, not restarted on the mantle / idle: a clip cut off there jumped his hands and feet as the pose eased in)
     if ((name === 'climb' || name === 'ladder') && this.clip && this.real?.inner && !this.dog && this.unit
@@ -601,6 +614,7 @@ export class UnitModel {
     this._rootMatrix();
     if (R.inner && this.unit && (this.unit.state === 'carried') !== this._carried) this._apply(false, true);
     else if (R.inner && this.unit && !!this.unit._mgManned !== !!this._mounted) this._apply();   // takes / leaves a platform MG
+    else if (R.inner && this.unit && !!this.unit._lipstickTarget !== !!this._luring) this._apply();   // Grethe's small talk starts / ends
     else if (R.inner && this.unit && !this.dog) { const st = transportState(this.unit); if ((st ? transportClip(st) : null) !== (this._load ?? null)) this._apply(false, true); }
     // a transporter's hands empty / fill again as the load comes and goes
     if (R.inner && this.player && this.unit && !!(this.unit.carrying && this.unit.carrying.kind !== 'interactable') !== !!this._handsFull) { this._handsFull = !this._handsFull; this._weaponFor(this._ctx()); }

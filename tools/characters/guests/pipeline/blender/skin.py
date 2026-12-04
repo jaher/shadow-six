@@ -21,6 +21,26 @@ def masks(ctx, parts):
         lips = set(v.index for v in me.vertices if any(x.group == g.index and x.weight > 0.3 for x in v.groups))
     ear_y = m.get('ear_y', front_y + 0.08)
     attr = me.color_attributes.get('masks') or me.color_attributes.new('masks', 'FLOAT_COLOR', 'POINT')
+    # B = the scalp under the hair (LIGHTS OUT r8, spec skin.scalp_tint): verify-r3 saw light scalp skin between the aux
+    # side cap and her hair and white specks at the cap's back edge. Where hair grows the skin is tinted to the hair's
+    # colour, as on a real head, so a sliver between the hair and a cap or a gap in the hair shell is hair-dark, not skin
+    scalp = {}
+    if getattr(ctx, 'scalp_tint', 0.0):
+        gs = h.vertex_groups.get('scalp')
+        if gs:
+            scalp = {v.index: 1.0 for v in me.vertices if any(x.group == gs.index and x.weight > 0.5 for x in v.groups)}
+        tc = getattr(ctx, 'temple_cut', None)
+        if tc and scalp:
+            # r12: where the hair builder leaves the temple bare in front of the ear (spec hair.temple_cut, the same rule
+            # as guest_skin.hair_rolled) the skin is skin: tinted to the hair it read as a dirty brown patch
+            yc_ = m['skull_center'][1]
+            ear_y_, ear_ = m.get('ear_y', yc_), m.get('ear_top_z', m['crown_z'] - 0.1)
+            for i in list(scalp):
+                c = me.vertices[i].co
+                if abs(c.x) > 0.035:
+                    fwd = (ear_y_ - tc[1]) - c.y
+                    if fwd > 0 and c.z < ear_ + tc[0] + fwd * (tc[2] if len(tc) > 2 else 0.0) + 0.004:
+                        del scalp[i]
     nose_bot = eye_z - 0.045
     for v in me.vertices:
         c = v.co
@@ -38,7 +58,7 @@ def masks(ctx, parts):
             flush = max(flush, max(0.0, 1 - d / 0.035))
         dn = (c - Vector((0, front_y - 0.03, eye_z - 0.03))).length
         flush = max(flush, max(0.0, 1 - dn / 0.03) * 0.8)
-        attr.data[v.index].color = (beard, flush, 0.0, 1.0)
+        attr.data[v.index].color = (beard, flush, scalp.get(v.index, 0.0), 1.0)
 
 
 def tweak_skin_material(human, spec):
@@ -76,7 +96,18 @@ def tweak_skin_material(human, spec):
         st = nt.nodes.new('ShaderNodeMix'); st.data_type = 'RGBA'; st.blend_type = 'MIX'
         nt.links.new(f2.outputs[0], st.inputs['Factor']); nt.links.new(rd.outputs['Result'], st.inputs['A'])
         st.inputs['B'].default_value = (*[c * 0.55 for c in hair_col], 1)
-        nt.links.new(st.outputs['Result'], p.inputs['Base Color'])
+        out = st.outputs['Result']
+        if sk.get('scalp_tint'):   # r8: the scalp under the hair takes the hair's colour (masks B)
+            fs = nt.nodes.new('ShaderNodeMath'); fs.operation = 'MULTIPLY'; fs.inputs[1].default_value = float(sk['scalp_tint'])
+            nt.links.new(sep.outputs['Blue'], fs.inputs[0])
+            sc_ = nt.nodes.new('ShaderNodeMix'); sc_.data_type = 'RGBA'; sc_.blend_type = 'MIX'
+            nt.links.new(fs.outputs[0], sc_.inputs['Factor']); nt.links.new(out, sc_.inputs['A'])
+            # r12: `scalp_tint_value` the tint's value against the hair colour (0.8 before): the hair shell's bake (strand
+            # grooves, AO) reads much darker than its flat colour, and a lighter tinted scalp showing at a tuck under the
+            # aux side cap read as a pink-tan fleck; at the hair's shaded value it reads as hair in shadow
+            sc_.inputs['B'].default_value = (*[c * float(sk.get('scalp_tint_value', 0.8)) for c in hair_col], 1)
+            out = sc_.outputs['Result']
+        nt.links.new(out, p.inputs['Base Color'])
         p.inputs['Roughness'].default_value = 0.55
         mat['kind'] = 'skin'
 
@@ -175,6 +206,111 @@ def facial_hair(ctx, spec):
 
 
 # ---------------- commandos_b extensions: scars/burns, grey temples, sallow desaturation, slick hair ----------------
+def scalp_under_hair(ctx, covers, reach=0.022, min_z=None, near=0.012):
+    """r12 (verify-r7 close-ups: pink flecks of scalp through the aux's hair shell at the nape and behind the ears, and
+    at the side cap's edge where the hair under it is trimmed): the scalp tint (masks B) covered only the MakeHuman
+    'scalp' group (weight > 0.5); the hair shell reaches past that group's border. Every head vertex whose outward ray
+    meets the hair (or the headgear) within `reach` m takes the hair's colour too - a gap or a thin spot in the shell
+    then shows hair-dark, as on a real head, instead of skin. Returns the number of vertices tinted."""
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+    h = ctx.human
+    me = h.data
+    attr = me.color_attributes.get('masks')
+    objs = [o for o in covers if o is not None and o.type == 'MESH']
+    if attr is None or not objs:
+        return 0
+    bm = bmesh.new()
+    dg = bpy.context.evaluated_depsgraph_get()
+    for o in objs:
+        tmp = bmesh.new(); tmp.from_object(o, dg); tmp.transform(o.matrix_world)
+        tme = bpy.data.meshes.new('_cov_tmp'); tmp.to_mesh(tme); tmp.free()
+        bm.from_mesh(tme); bpy.data.meshes.remove(tme)
+    tree = BVHTree.FromBMesh(bm)
+    m = ctx.m
+    zmin = m.get('ear_top_z', m['crown_z'] - 0.1) - 0.09 if min_z is None else min_z
+    ear_top = m.get('ear_top_z', m['crown_z'] - 0.1)
+    ear_y = m.get('ear_y', m['skull_center'][1])           # (+y = behind: the MakeHuman head faces -y)
+    # (r12b: `near` 4 mm for the aux - at 12 mm the temples' skin by the hairline took the hair's colour as dark smudges)
+    mw = h.matrix_world
+    n3 = mw.to_3x3()
+    cnt = 0
+    for v in me.vertices:
+        co = mw @ v.co
+        if co.z < zmin:
+            continue
+        col = attr.data[v.index].color
+        if col[2] >= 0.99:
+            continue
+        nrm = (n3 @ v.normal).normalized()
+        hit, _, _, d = tree.ray_cast(co + nrm * 1e-4, nrm, reach)
+        if hit is None and co.z > ear_top and (abs(co.x) > 0.04 or co.y > ear_y):
+            # (above the ears, off the forehead: the hair shell tucked under the cap's edge passes INSIDE the skin there
+            # - no hair along the outward ray, the scalp itself is the surface - so near the shell or the cap counts too)
+            hit, _, _, d = tree.find_nearest(co, near)
+        if hit is None:
+            continue
+        attr.data[v.index].color = (col[0], col[1], 1.0, col[3])
+        cnt += 1
+    bm.free()
+    log(f'scalp under hair: {cnt} more head vertices take the hair colour')
+    return cnt
+
+
+def scalp_under_shell(ctx, hair, clear=0.0025, reach=0.012, facing=None, skip=None):
+    """r12 (the aux's pink-tan fleck at her side cap's edge: after the body's decimation a scalp triangle stood 3 mm
+    OUT through the hair shell, the shell's own surface under the skin there): every head vertex the hair shell should
+    cover - the shell found along its inward or outward normal within `reach` - is moved in until the shell's surface
+    is at least `clear` outside it. Runs after the budget collapse (which moves the scalp). Returns verts moved.
+    facing (r25): only skin whose normal faces out from the head's middle (dot >= facing) - the back of an ear held
+    whole under the side hair faces the head: its 'inward' ray ran out to the hair, and the vertex was pushed out
+    through the hair in a spike
+    skip (r27): vertex indices left where they are - the ear held whole round a seen lobe (never collapsed, so no
+    decimated triangle of it can stand out through the shell; it is pressed under the hair on its own). Pushed in
+    here along their own normals, a few of its verts under the curl's edge moved ~1.5 mm while their neighbours did
+    not, and the back of the lobe folded over itself where it goes under the curl (verify-r21 #1/#4/#6)"""
+    from mathutils.bvhtree import BVHTree
+    h = ctx.human
+    if hair is None:
+        return 0
+    tree = None
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(hair.data); bm.transform(hair.matrix_world)
+    tree = BVHTree.FromBMesh(bm)
+    m = ctx.m
+    zmin = m.get('ear_top_z', m['crown_z'] - 0.1) - 0.09
+    mw = h.matrix_world; mwi = mw.inverted(); n3 = mw.to_3x3()
+    me = h.data
+    me.calc_normals_split() if hasattr(me, 'calc_normals_split') else None
+    moved = 0
+    Cf = mw @ Vector((0.0, m['skull_center'][1], m['brow_top_z'] - 0.02)) if facing is not None else None
+    sk = skip or ()
+    for v in me.vertices:
+        co = mw @ v.co
+        if co.z < zmin or v.index in sk:
+            continue
+        nrm = (n3 @ v.normal).normalized()
+        if Cf is not None and (co - Cf).normalized().dot(nrm) < facing:
+            continue
+        # the shell outside: the skin must be `clear` under it; the shell inside (the poke): the skin goes under it
+        hit_o = tree.ray_cast(co + nrm * 1e-4, nrm, reach)
+        hit_i = tree.ray_cast(co - nrm * 1e-4, -nrm, reach)
+        d_out = (hit_o[0] - co).length if hit_o[0] is not None else None
+        d_in = (hit_i[0] - co).length if hit_i[0] is not None else None
+        if d_in is not None and (d_out is None or d_in < d_out):
+            shift = d_in + clear                      # skin outside the shell: in under it
+        elif d_out is not None and d_out < clear:
+            shift = clear - d_out                     # just under the shell: a little deeper
+        else:
+            continue
+        v.co = mwi @ (co - nrm * shift)
+        moved += 1
+    bm.free()
+    me.update()
+    log(f'scalp under shell: {moved} head vertices moved in under the hair')
+    return moved
+
+
 def masks2(ctx, spec):
     """second color attribute 'masks2' on the body (inherited by every shell made afterwards):
     R = grey temples, G = scar/burn mask (mottled in the shader), B = spare."""

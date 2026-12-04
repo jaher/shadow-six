@@ -237,6 +237,9 @@ def wristwatch():
     return P
 
 
+lipstick = wristwatch    # the knapsack id stays `lipstick` (BCD_ITEMS); the prop is the watch
+
+
 @S.shot('lipstick')
 def _lipstick(mode):
     """The `lipstick` item's icon: Grethe's small talk, drawn as her wristwatch (the time), face propped to the camera."""

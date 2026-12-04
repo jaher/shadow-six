@@ -12,6 +12,7 @@ import { skinnedMinY } from './skin-min.js';
 
 const TRUNK = /^(pelvis|spine_0\d|neck_01|Head|clavicle_)/;
 // the belly / chest cloth and gear press 1 cm into the ground (snow, soil) rather than holding the body up on a buckle
+// (a template may set its own: tpl.proneTrunkClear, LIGHTS OUT guestkit cfg.proneTrunkClear)
 const CLEAR = 0.005, SKIM = 0.015, TRUNK_CLEAR = -0.01;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const wp = (o, v = new THREE.Vector3()) => o.getWorldPosition(v);
@@ -182,7 +183,7 @@ export function fitProneClip(tpl, clip, meta = {}, ratio = 1) {
   // transitions (go_prone / get_up) blend standing and prone frames: the fit fades in as a part nears the ground
   const tr = !!meta.transition, near = (m, lo, hi) => (tr ? THREE.MathUtils.clamp((hi - m) / (hi - lo), 0, 1) : 1);
   for (let f = 0; f < n; f++) {
-    poseAt(times[f]); const m = minOf(S, S.reg.trunk); d[f] = THREE.MathUtils.clamp((tr ? CLEAR : TRUNK_CLEAR) - m, -0.1, 0.14) * near(m, 0.06, 0.16);
+    poseAt(times[f]); const m = minOf(S, S.reg.trunk); d[f] = THREE.MathUtils.clamp((tr ? CLEAR : (tpl.proneTrunkClear ?? TRUNK_CLEAR)) - m, -0.1, 0.14) * near(m, 0.06, 0.16);
     // transitions (go_prone / get_up): this body's longer shins / thighs must not put a knee through the ground while
     // it drops to (or rises from) its knees - lift the whole body over its lowest knee / shin (review: knee 10-14 cm
     // under). Boots and forearms are fitted per limb below (a toe in the snow must not float the whole body)

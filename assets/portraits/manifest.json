@@ -2268,6 +2268,1138 @@
      ]
     }
    }
+  },
+  "tonino": {
+   "name": "Tonino Esposito",
+   "game_id": "tonino",
+   "poster": "tonino/idle_{size}.jpg",
+   "lines": {
+    "yes_sir": {
+     "clip": "tonino/yes_sir_{size}",
+     "key": "42cceed95334d3b6",
+     "frames": 40,
+     "seconds": 1.6,
+     "lead": 0.35,
+     "voice_seconds": 0.889,
+     "kb": {
+      "256": [
+       18.4,
+       18.0
+      ]
+     },
+     "voice": "../audio/voice/tonino/primary/yes_sir.ogg",
+     "voice_m4a": "../audio/voice/tonino/primary/yes_sir.m4a",
+     "text": "Yes, sir!",
+     "alt": {
+      "clip": "tonino/yes_sir_alt_{size}",
+      "key": "668485f162d482ba",
+      "frames": 39,
+      "seconds": 1.56,
+      "lead": 0.35,
+      "voice_seconds": 0.849,
+      "kb": {
+       "256": [
+        20.6,
+        19.2
+       ]
+      },
+      "voice": "../audio/voice/tonino/alt/yes_sir.ogg",
+      "voice_m4a": "../audio/voice/tonino/alt/yes_sir.m4a"
+     }
+    },
+    "what_now": {
+     "clip": "tonino/what_now_{size}",
+     "key": "54f6984cb8782614",
+     "frames": 41,
+     "seconds": 1.64,
+     "lead": 0.35,
+     "voice_seconds": 0.912,
+     "kb": {
+      "256": [
+       20.6,
+       20.7
+      ]
+     },
+     "voice": "../audio/voice/tonino/primary/what_now.ogg",
+     "voice_m4a": "../audio/voice/tonino/primary/what_now.m4a",
+     "text": "What now?",
+     "alt": {
+      "clip": "tonino/what_now_alt_{size}",
+      "key": "3bb8c87a36baddbe",
+      "frames": 40,
+      "seconds": 1.6,
+      "lead": 0.35,
+      "voice_seconds": 0.897,
+      "kb": {
+       "256": [
+        21.2,
+        20.2
+       ]
+      },
+      "voice": "../audio/voice/tonino/alt/what_now.ogg",
+      "voice_m4a": "../audio/voice/tonino/alt/what_now.m4a"
+     }
+    },
+    "ready": {
+     "clip": "tonino/ready_{size}",
+     "key": "b0ec484dbee38b17",
+     "frames": 39,
+     "seconds": 1.56,
+     "lead": 0.35,
+     "voice_seconds": 0.828,
+     "kb": {
+      "256": [
+       18.2,
+       19.0
+      ]
+     },
+     "voice": "../audio/voice/tonino/primary/ready.ogg",
+     "voice_m4a": "../audio/voice/tonino/primary/ready.m4a",
+     "text": "Ready.",
+     "alt": {
+      "clip": "tonino/ready_alt_{size}",
+      "key": "fb08060c1bc0a5ab",
+      "frames": 37,
+      "seconds": 1.48,
+      "lead": 0.35,
+      "voice_seconds": 0.772,
+      "kb": {
+       "256": [
+        18.0,
+        18.4
+       ]
+      },
+      "voice": "../audio/voice/tonino/alt/ready.ogg",
+      "voice_m4a": "../audio/voice/tonino/alt/ready.m4a"
+     }
+    },
+    "right_away": {
+     "clip": "tonino/right_away_{size}",
+     "key": "42920c9fe77e991d",
+     "frames": 44,
+     "seconds": 1.76,
+     "lead": 0.35,
+     "voice_seconds": 1.029,
+     "kb": {
+      "256": [
+       20.6,
+       22.0
+      ]
+     },
+     "voice": "../audio/voice/tonino/primary/right_away.ogg",
+     "voice_m4a": "../audio/voice/tonino/primary/right_away.m4a",
+     "text": "Right away.",
+     "alt": {
+      "clip": "tonino/right_away_alt_{size}",
+      "key": "ee9673d14f830b86",
+      "frames": 42,
+      "seconds": 1.68,
+      "lead": 0.35,
+      "voice_seconds": 0.952,
+      "kb": {
+       "256": [
+        18.8,
+        19.9
+       ]
+      },
+      "voice": "../audio/voice/tonino/alt/right_away.ogg",
+      "voice_m4a": "../audio/voice/tonino/alt/right_away.m4a"
+     }
+    },
+    "understood": {
+     "clip": "tonino/understood_{size}",
+     "key": "2458bfae254add6d",
+     "frames": 44,
+     "seconds": 1.76,
+     "lead": 0.35,
+     "voice_seconds": 1.059,
+     "kb": {
+      "256": [
+       19.5,
+       21.5
+      ]
+     },
+     "voice": "../audio/voice/tonino/primary/understood.ogg",
+     "voice_m4a": "../audio/voice/tonino/primary/understood.m4a",
+     "text": "Understood.",
+     "alt": {
+      "clip": "tonino/understood_alt_{size}",
+      "key": "a63475af4d4c00da",
+      "frames": 43,
+      "seconds": 1.72,
+      "lead": 0.35,
+      "voice_seconds": 0.992,
+      "kb": {
+       "256": [
+        18.9,
+        20.2
+       ]
+      },
+      "voice": "../audio/voice/tonino/alt/understood.ogg",
+      "voice_m4a": "../audio/voice/tonino/alt/understood.m4a"
+     }
+    },
+    "on_my_way": {
+     "clip": "tonino/on_my_way_{size}",
+     "key": "cbde3f5ab94141f1",
+     "frames": 46,
+     "seconds": 1.84,
+     "lead": 0.35,
+     "voice_seconds": 1.11,
+     "kb": {
+      "256": [
+       22.1,
+       22.0
+      ]
+     },
+     "voice": "../audio/voice/tonino/primary/on_my_way.ogg",
+     "voice_m4a": "../audio/voice/tonino/primary/on_my_way.m4a",
+     "text": "On my way.",
+     "alt": {
+      "clip": "tonino/on_my_way_alt_{size}",
+      "key": "d72ab33266b10021",
+      "frames": 44,
+      "seconds": 1.76,
+      "lead": 0.35,
+      "voice_seconds": 1.046,
+      "kb": {
+       "256": [
+        20.0,
+        20.7
+       ]
+      },
+      "voice": "../audio/voice/tonino/alt/on_my_way.ogg",
+      "voice_m4a": "../audio/voice/tonino/alt/on_my_way.m4a"
+     }
+    },
+    "consider_it_done": {
+     "clip": "tonino/consider_it_done_{size}",
+     "key": "3ec62a814b3f4cde",
+     "frames": 51,
+     "seconds": 2.04,
+     "lead": 0.35,
+     "voice_seconds": 1.325,
+     "kb": {
+      "256": [
+       22.1,
+       22.0
+      ]
+     },
+     "voice": "../audio/voice/tonino/primary/consider_it_done.ogg",
+     "voice_m4a": "../audio/voice/tonino/primary/consider_it_done.m4a",
+     "text": "Consider it done.",
+     "alt": {
+      "clip": "tonino/consider_it_done_alt_{size}",
+      "key": "90e00cb772da5138",
+      "frames": 49,
+      "seconds": 1.96,
+      "lead": 0.35,
+      "voice_seconds": 1.248,
+      "kb": {
+       "256": [
+        22.3,
+        23.8
+       ]
+      },
+      "voice": "../audio/voice/tonino/alt/consider_it_done.ogg",
+      "voice_m4a": "../audio/voice/tonino/alt/consider_it_done.m4a"
+     }
+    },
+    "i_m_hit": {
+     "clip": "tonino/i_m_hit_{size}",
+     "key": "0d8f5b4f828cb9fa",
+     "frames": 41,
+     "seconds": 1.64,
+     "lead": 0.35,
+     "voice_seconds": 0.903,
+     "kb": {
+      "256": [
+       28.0,
+       24.8
+      ]
+     },
+     "voice": "../audio/voice/tonino/primary/i_m_hit.ogg",
+     "voice_m4a": "../audio/voice/tonino/primary/i_m_hit.m4a",
+     "text": "I'm hit!",
+     "alt": {
+      "clip": "tonino/i_m_hit_alt_{size}",
+      "key": "3e8a83299c53147b",
+      "frames": 39,
+      "seconds": 1.56,
+      "lead": 0.35,
+      "voice_seconds": 0.855,
+      "kb": {
+       "256": [
+        25.4,
+        22.8
+       ]
+      },
+      "voice": "../audio/voice/tonino/alt/i_m_hit.ogg",
+      "voice_m4a": "../audio/voice/tonino/alt/i_m_hit.m4a"
+     }
+    }
+   },
+   "pain": {
+    "still": "tonino/pain_{size}.jpg",
+    "flinch": [
+     {
+      "clip": "tonino/flinch_1_{size}",
+      "key": "fe1180e76914f0b6",
+      "frames": 25,
+      "seconds": 1.0,
+      "rec": "pain_hit_1",
+      "lead": 0.06,
+      "voice_seconds": 0.608,
+      "kb": {
+       "256": [
+        20.2,
+        17.8
+       ]
+      },
+      "voice": "../audio/voice/tonino/pain/pain_hit_1.ogg",
+      "voice_m4a": "../audio/voice/tonino/pain/pain_hit_1.m4a"
+     },
+     {
+      "clip": "tonino/flinch_2_{size}",
+      "key": "1a36872ba99a67fb",
+      "frames": 22,
+      "seconds": 0.88,
+      "rec": "pain_hit_2",
+      "lead": 0.06,
+      "voice_seconds": 0.497,
+      "kb": {
+       "256": [
+        18.3,
+        15.5
+       ]
+      },
+      "voice": "../audio/voice/tonino/pain/pain_hit_2.ogg",
+      "voice_m4a": "../audio/voice/tonino/pain/pain_hit_2.m4a"
+     },
+     {
+      "clip": "tonino/flinch_3_{size}",
+      "key": "a3f2814640a4ea1d",
+      "frames": 23,
+      "seconds": 0.92,
+      "rec": "pain_hit_3",
+      "lead": 0.06,
+      "voice_seconds": 0.531,
+      "kb": {
+       "256": [
+        19.8,
+        17.7
+       ]
+      },
+      "voice": "../audio/voice/tonino/pain/pain_hit_3.ogg",
+      "voice_m4a": "../audio/voice/tonino/pain/pain_hit_3.m4a"
+     }
+    ],
+    "wounded": {
+     "clip": "tonino/wounded_{size}",
+     "key": "0853720323a52e1e",
+     "frames": 107,
+     "seconds": 4.28,
+     "seam_jump": 0.076,
+     "median_step": 0.244,
+     "seam_ratio": 0.31,
+     "loop": true,
+     "kb": {
+      "256": [
+       30.8,
+       42.7
+      ]
+     }
+    },
+    "downed": "tonino/downed_{size}.jpg",
+    "downed_key": "d3fd9e11daa4f9a1"
+   },
+   "idle": {
+    "clip": "tonino/idle_{size}",
+    "key": "c3501245fc1f5216",
+    "frames": 107,
+    "seconds": 4.28,
+    "seam_jump": 0.269,
+    "median_step": 0.157,
+    "seam_ratio": 1.71,
+    "loop": true,
+    "kb": {
+     "256": [
+      23.1,
+      39.3
+     ]
+    }
+   },
+   "talk_loop": {
+    "clip": "tonino/talk_loop_{size}",
+    "key": "845b816a697b100c",
+    "frames": 116,
+    "seconds": 4.64,
+    "seam_jump": 0.644,
+    "median_step": 0.299,
+    "seam_ratio": 2.15,
+    "loop": true,
+    "kb": {
+     "256": [
+      33.5,
+      43.5
+     ]
+    }
+   }
+  },
+  "grethe": {
+   "name": "Grethe Holm \"Lark\"",
+   "game_id": "grethe",
+   "poster": "grethe/idle_{size}.jpg",
+   "lines": {
+    "yes_sir": {
+     "clip": "grethe/yes_sir_{size}",
+     "key": "edad61112492b526",
+     "frames": 42,
+     "seconds": 1.68,
+     "lead": 0.35,
+     "voice_seconds": 0.952,
+     "kb": {
+      "256": [
+       13.3,
+       15.6
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/yes_sir.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/yes_sir.m4a",
+     "text": "Yes, sir!",
+     "alt": {
+      "clip": "grethe/yes_sir_alt_{size}",
+      "key": "93139bd5eae618ae",
+      "frames": 40,
+      "seconds": 1.6,
+      "lead": 0.35,
+      "voice_seconds": 0.877,
+      "kb": {
+       "256": [
+        13.5,
+        15.5
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/yes_sir.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/yes_sir.m4a"
+     }
+    },
+    "what_now": {
+     "clip": "grethe/what_now_{size}",
+     "key": "be53dc33bdf686c8",
+     "frames": 41,
+     "seconds": 1.64,
+     "lead": 0.35,
+     "voice_seconds": 0.931,
+     "kb": {
+      "256": [
+       14.0,
+       15.6
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/what_now.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/what_now.m4a",
+     "text": "What now?",
+     "alt": {
+      "clip": "grethe/what_now_alt_{size}",
+      "key": "5abe5d414de7f52b",
+      "frames": 39,
+      "seconds": 1.56,
+      "lead": 0.35,
+      "voice_seconds": 0.845,
+      "kb": {
+       "256": [
+        12.9,
+        14.8
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/what_now.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/what_now.m4a"
+     }
+    },
+    "ready": {
+     "clip": "grethe/ready_{size}",
+     "key": "cf78e501bcac0572",
+     "frames": 36,
+     "seconds": 1.44,
+     "lead": 0.35,
+     "voice_seconds": 0.719,
+     "kb": {
+      "256": [
+       12.9,
+       14.4
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/ready.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/ready.m4a",
+     "text": "Ready.",
+     "alt": {
+      "clip": "grethe/ready_alt_{size}",
+      "key": "0818fc1ffb74cded",
+      "frames": 41,
+      "seconds": 1.64,
+      "lead": 0.35,
+      "voice_seconds": 0.915,
+      "kb": {
+       "256": [
+        12.4,
+        14.8
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/ready.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/ready.m4a"
+     }
+    },
+    "right_away": {
+     "clip": "grethe/right_away_{size}",
+     "key": "d2e2f72a1d7d15df",
+     "frames": 46,
+     "seconds": 1.84,
+     "lead": 0.35,
+     "voice_seconds": 1.112,
+     "kb": {
+      "256": [
+       13.2,
+       16.2
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/right_away.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/right_away.m4a",
+     "text": "Right away.",
+     "alt": {
+      "clip": "grethe/right_away_alt_{size}",
+      "key": "b811e2057a6e6ceb",
+      "frames": 43,
+      "seconds": 1.72,
+      "lead": 0.35,
+      "voice_seconds": 1.018,
+      "kb": {
+       "256": [
+        14.4,
+        17.0
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/right_away.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/right_away.m4a"
+     }
+    },
+    "understood": {
+     "clip": "grethe/understood_{size}",
+     "key": "0f0e6e304c1e7fc9",
+     "frames": 45,
+     "seconds": 1.8,
+     "lead": 0.35,
+     "voice_seconds": 1.081,
+     "kb": {
+      "256": [
+       13.4,
+       16.2
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/understood.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/understood.m4a",
+     "text": "Understood.",
+     "alt": {
+      "clip": "grethe/understood_alt_{size}",
+      "key": "df2ab58ffb011245",
+      "frames": 42,
+      "seconds": 1.68,
+      "lead": 0.35,
+      "voice_seconds": 0.979,
+      "kb": {
+       "256": [
+        12.2,
+        14.9
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/understood.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/understood.m4a"
+     }
+    },
+    "on_my_way": {
+     "clip": "grethe/on_my_way_{size}",
+     "key": "563ad2ee1f2e555e",
+     "frames": 47,
+     "seconds": 1.88,
+     "lead": 0.35,
+     "voice_seconds": 1.153,
+     "kb": {
+      "256": [
+       15.0,
+       17.2
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/on_my_way.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/on_my_way.m4a",
+     "text": "On my way.",
+     "alt": {
+      "clip": "grethe/on_my_way_alt_{size}",
+      "key": "90ca4d98f2c3a62d",
+      "frames": 44,
+      "seconds": 1.76,
+      "lead": 0.35,
+      "voice_seconds": 1.049,
+      "kb": {
+       "256": [
+        15.0,
+        16.5
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/on_my_way.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/on_my_way.m4a"
+     }
+    },
+    "consider_it_done": {
+     "clip": "grethe/consider_it_done_{size}",
+     "key": "da6bba6d19fb7b94",
+     "frames": 52,
+     "seconds": 2.08,
+     "lead": 0.35,
+     "voice_seconds": 1.368,
+     "kb": {
+      "256": [
+       14.2,
+       17.1
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/consider_it_done.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/consider_it_done.m4a",
+     "text": "Consider it done.",
+     "alt": {
+      "clip": "grethe/consider_it_done_alt_{size}",
+      "key": "0287cc1a52c96f6f",
+      "frames": 49,
+      "seconds": 1.96,
+      "lead": 0.35,
+      "voice_seconds": 1.225,
+      "kb": {
+       "256": [
+        15.2,
+        17.0
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/consider_it_done.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/consider_it_done.m4a"
+     }
+    },
+    "i_m_hit": {
+     "clip": "grethe/i_m_hit_{size}",
+     "key": "86865fb8aca1a88c",
+     "frames": 42,
+     "seconds": 1.68,
+     "lead": 0.35,
+     "voice_seconds": 0.968,
+     "kb": {
+      "256": [
+       16.1,
+       17.7
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/i_m_hit.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/i_m_hit.m4a",
+     "text": "I'm hit!",
+     "alt": {
+      "clip": "grethe/i_m_hit_alt_{size}",
+      "key": "cdee6a98130596bb",
+      "frames": 39,
+      "seconds": 1.56,
+      "lead": 0.35,
+      "voice_seconds": 0.854,
+      "kb": {
+       "256": [
+        15.7,
+        17.1
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/i_m_hit.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/i_m_hit.m4a"
+     }
+    }
+   },
+   "pain": {
+    "still": "grethe/pain_{size}.jpg",
+    "flinch": [
+     {
+      "clip": "grethe/flinch_1_{size}",
+      "key": "d509b253fd6037d8",
+      "frames": 23,
+      "seconds": 0.92,
+      "rec": "pain_hit_1",
+      "lead": 0.06,
+      "voice_seconds": 0.548,
+      "kb": {
+       "256": [
+        12.5,
+        12.8
+       ]
+      },
+      "voice": "../audio/voice/grethe/pain/pain_hit_1.ogg",
+      "voice_m4a": "../audio/voice/grethe/pain/pain_hit_1.m4a"
+     },
+     {
+      "clip": "grethe/flinch_2_{size}",
+      "key": "29be43d9c9cf9755",
+      "frames": 25,
+      "seconds": 1.0,
+      "rec": "pain_hit_2",
+      "lead": 0.06,
+      "voice_seconds": 0.618,
+      "kb": {
+       "256": [
+        12.4,
+        12.9
+       ]
+      },
+      "voice": "../audio/voice/grethe/pain/pain_hit_2.ogg",
+      "voice_m4a": "../audio/voice/grethe/pain/pain_hit_2.m4a"
+     },
+     {
+      "clip": "grethe/flinch_3_{size}",
+      "key": "8ef874bf64aee509",
+      "frames": 25,
+      "seconds": 1.0,
+      "rec": "pain_hit_3",
+      "lead": 0.06,
+      "voice_seconds": 0.61,
+      "kb": {
+       "256": [
+        12.7,
+        13.5
+       ]
+      },
+      "voice": "../audio/voice/grethe/pain/pain_hit_3.ogg",
+      "voice_m4a": "../audio/voice/grethe/pain/pain_hit_3.m4a"
+     }
+    ],
+    "wounded": {
+     "clip": "grethe/wounded_{size}",
+     "key": "11a4c13eba867565",
+     "frames": 107,
+     "seconds": 4.28,
+     "seam_jump": 0.153,
+     "median_step": 0.147,
+     "seam_ratio": 1.03,
+     "loop": true,
+     "kb": {
+      "256": [
+       18.4,
+       28.4
+      ]
+     }
+    },
+    "downed": "grethe/downed_{size}.jpg",
+    "downed_key": "bb6b9589ff04b4dd"
+   },
+   "idle": {
+    "clip": "grethe/idle_{size}",
+    "key": "9465d85177b81531",
+    "frames": 107,
+    "seconds": 4.28,
+    "seam_jump": 0.092,
+    "median_step": 0.105,
+    "seam_ratio": 0.88,
+    "loop": true,
+    "kb": {
+     "256": [
+      16.2,
+      28.7
+     ]
+    }
+   },
+   "talk_loop": {
+    "clip": "grethe/talk_loop_{size}",
+    "key": "164ee9dfa88f883a",
+    "frames": 116,
+    "seconds": 4.64,
+    "seam_jump": 0.229,
+    "median_step": 0.175,
+    "seam_ratio": 1.31,
+    "loop": true,
+    "kb": {
+     "256": [
+      23.4,
+      30.5
+     ]
+    }
+   }
+  },
+  "grethe_aux": {
+   "name": "Grethe Holm \"Lark\"",
+   "voice_of": "grethe",
+   "game_id": "grethe",
+   "poster": "grethe_aux/idle_{size}.jpg",
+   "lines": {
+    "yes_sir": {
+     "clip": "grethe_aux/yes_sir_{size}",
+     "key": "8fddbf5c24dfb553",
+     "frames": 42,
+     "seconds": 1.68,
+     "lead": 0.35,
+     "voice_seconds": 0.952,
+     "kb": {
+      "256": [
+       13.5,
+       16.3
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/yes_sir.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/yes_sir.m4a",
+     "text": "Yes, sir!",
+     "alt": {
+      "clip": "grethe_aux/yes_sir_alt_{size}",
+      "key": "7707aca6e18490af",
+      "frames": 40,
+      "seconds": 1.6,
+      "lead": 0.35,
+      "voice_seconds": 0.877,
+      "kb": {
+       "256": [
+        14.0,
+        15.8
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/yes_sir.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/yes_sir.m4a"
+     }
+    },
+    "what_now": {
+     "clip": "grethe_aux/what_now_{size}",
+     "key": "f4f8d4f2556a6afe",
+     "frames": 41,
+     "seconds": 1.64,
+     "lead": 0.35,
+     "voice_seconds": 0.931,
+     "kb": {
+      "256": [
+       14.6,
+       16.6
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/what_now.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/what_now.m4a",
+     "text": "What now?",
+     "alt": {
+      "clip": "grethe_aux/what_now_alt_{size}",
+      "key": "28a17ecf0bcb7135",
+      "frames": 39,
+      "seconds": 1.56,
+      "lead": 0.35,
+      "voice_seconds": 0.845,
+      "kb": {
+       "256": [
+        13.2,
+        15.6
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/what_now.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/what_now.m4a"
+     }
+    },
+    "ready": {
+     "clip": "grethe_aux/ready_{size}",
+     "key": "29c7331c2404499b",
+     "frames": 36,
+     "seconds": 1.44,
+     "lead": 0.35,
+     "voice_seconds": 0.719,
+     "kb": {
+      "256": [
+       13.1,
+       15.2
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/ready.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/ready.m4a",
+     "text": "Ready.",
+     "alt": {
+      "clip": "grethe_aux/ready_alt_{size}",
+      "key": "e9aeb5391af7f333",
+      "frames": 41,
+      "seconds": 1.64,
+      "lead": 0.35,
+      "voice_seconds": 0.915,
+      "kb": {
+       "256": [
+        12.4,
+        15.4
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/ready.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/ready.m4a"
+     }
+    },
+    "right_away": {
+     "clip": "grethe_aux/right_away_{size}",
+     "key": "45235407b364af79",
+     "frames": 46,
+     "seconds": 1.84,
+     "lead": 0.35,
+     "voice_seconds": 1.112,
+     "kb": {
+      "256": [
+       13.6,
+       17.5
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/right_away.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/right_away.m4a",
+     "text": "Right away.",
+     "alt": {
+      "clip": "grethe_aux/right_away_alt_{size}",
+      "key": "1a73e85df11043c0",
+      "frames": 43,
+      "seconds": 1.72,
+      "lead": 0.35,
+      "voice_seconds": 1.018,
+      "kb": {
+       "256": [
+        15.0,
+        17.6
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/right_away.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/right_away.m4a"
+     }
+    },
+    "understood": {
+     "clip": "grethe_aux/understood_{size}",
+     "key": "46916be58ebd6eec",
+     "frames": 45,
+     "seconds": 1.8,
+     "lead": 0.35,
+     "voice_seconds": 1.081,
+     "kb": {
+      "256": [
+       13.7,
+       17.2
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/understood.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/understood.m4a",
+     "text": "Understood.",
+     "alt": {
+      "clip": "grethe_aux/understood_alt_{size}",
+      "key": "7ce5a7c0d3422389",
+      "frames": 42,
+      "seconds": 1.68,
+      "lead": 0.35,
+      "voice_seconds": 0.979,
+      "kb": {
+       "256": [
+        12.5,
+        15.8
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/understood.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/understood.m4a"
+     }
+    },
+    "on_my_way": {
+     "clip": "grethe_aux/on_my_way_{size}",
+     "key": "d60eae215590b50a",
+     "frames": 47,
+     "seconds": 1.88,
+     "lead": 0.35,
+     "voice_seconds": 1.153,
+     "kb": {
+      "256": [
+       15.6,
+       18.5
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/on_my_way.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/on_my_way.m4a",
+     "text": "On my way.",
+     "alt": {
+      "clip": "grethe_aux/on_my_way_alt_{size}",
+      "key": "507d6f30b1fe7e82",
+      "frames": 44,
+      "seconds": 1.76,
+      "lead": 0.35,
+      "voice_seconds": 1.049,
+      "kb": {
+       "256": [
+        15.4,
+        17.5
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/on_my_way.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/on_my_way.m4a"
+     }
+    },
+    "consider_it_done": {
+     "clip": "grethe_aux/consider_it_done_{size}",
+     "key": "07be90e98339417f",
+     "frames": 52,
+     "seconds": 2.08,
+     "lead": 0.35,
+     "voice_seconds": 1.368,
+     "kb": {
+      "256": [
+       14.7,
+       18.3
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/consider_it_done.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/consider_it_done.m4a",
+     "text": "Consider it done.",
+     "alt": {
+      "clip": "grethe_aux/consider_it_done_alt_{size}",
+      "key": "453bf53882ec8d45",
+      "frames": 49,
+      "seconds": 1.96,
+      "lead": 0.35,
+      "voice_seconds": 1.225,
+      "kb": {
+       "256": [
+        15.7,
+        18.7
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/consider_it_done.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/consider_it_done.m4a"
+     }
+    },
+    "i_m_hit": {
+     "clip": "grethe_aux/i_m_hit_{size}",
+     "key": "335055573d15d623",
+     "frames": 42,
+     "seconds": 1.68,
+     "lead": 0.35,
+     "voice_seconds": 0.968,
+     "kb": {
+      "256": [
+       16.2,
+       18.2
+      ]
+     },
+     "voice": "../audio/voice/grethe/primary/i_m_hit.ogg",
+     "voice_m4a": "../audio/voice/grethe/primary/i_m_hit.m4a",
+     "text": "I'm hit!",
+     "alt": {
+      "clip": "grethe_aux/i_m_hit_alt_{size}",
+      "key": "1952dc911b9a2725",
+      "frames": 39,
+      "seconds": 1.56,
+      "lead": 0.35,
+      "voice_seconds": 0.854,
+      "kb": {
+       "256": [
+        15.9,
+        17.4
+       ]
+      },
+      "voice": "../audio/voice/grethe/alt/i_m_hit.ogg",
+      "voice_m4a": "../audio/voice/grethe/alt/i_m_hit.m4a"
+     }
+    }
+   },
+   "pain": {
+    "still": "grethe_aux/pain_{size}.jpg",
+    "flinch": [
+     {
+      "clip": "grethe_aux/flinch_1_{size}",
+      "key": "f547ff78c085ee18",
+      "frames": 23,
+      "seconds": 0.92,
+      "rec": "pain_hit_1",
+      "lead": 0.06,
+      "voice_seconds": 0.548,
+      "kb": {
+       "256": [
+        13.0,
+        12.9
+       ]
+      },
+      "voice": "../audio/voice/grethe/pain/pain_hit_1.ogg",
+      "voice_m4a": "../audio/voice/grethe/pain/pain_hit_1.m4a"
+     },
+     {
+      "clip": "grethe_aux/flinch_2_{size}",
+      "key": "42a7c1b101b2ae28",
+      "frames": 25,
+      "seconds": 1.0,
+      "rec": "pain_hit_2",
+      "lead": 0.06,
+      "voice_seconds": 0.618,
+      "kb": {
+       "256": [
+        12.6,
+        13.8
+       ]
+      },
+      "voice": "../audio/voice/grethe/pain/pain_hit_2.ogg",
+      "voice_m4a": "../audio/voice/grethe/pain/pain_hit_2.m4a"
+     },
+     {
+      "clip": "grethe_aux/flinch_3_{size}",
+      "key": "3ae2e6ab73ef4769",
+      "frames": 25,
+      "seconds": 1.0,
+      "rec": "pain_hit_3",
+      "lead": 0.06,
+      "voice_seconds": 0.61,
+      "kb": {
+       "256": [
+        13.2,
+        13.6
+       ]
+      },
+      "voice": "../audio/voice/grethe/pain/pain_hit_3.ogg",
+      "voice_m4a": "../audio/voice/grethe/pain/pain_hit_3.m4a"
+     }
+    ],
+    "wounded": {
+     "clip": "grethe_aux/wounded_{size}",
+     "key": "c1289f98e4f10804",
+     "frames": 107,
+     "seconds": 4.28,
+     "seam_jump": 0.157,
+     "median_step": 0.156,
+     "seam_ratio": 1.0,
+     "loop": true,
+     "kb": {
+      "256": [
+       19.0,
+       30.5
+      ]
+     }
+    },
+    "downed": "grethe_aux/downed_{size}.jpg",
+    "downed_key": "bb6b9589ff04b4dd"
+   },
+   "idle": {
+    "clip": "grethe_aux/idle_{size}",
+    "key": "ff35206042850409",
+    "frames": 107,
+    "seconds": 4.28,
+    "seam_jump": 0.091,
+    "median_step": 0.115,
+    "seam_ratio": 0.79,
+    "loop": true,
+    "kb": {
+     "256": [
+      17.1,
+      31.2
+     ]
+    }
+   },
+   "talk_loop": {
+    "clip": "grethe_aux/talk_loop_{size}",
+    "key": "76f2d5d6666599c4",
+    "frames": 116,
+    "seconds": 4.64,
+    "seam_jump": 0.234,
+    "median_step": 0.181,
+    "seam_ratio": 1.29,
+    "loop": true,
+    "kb": {
+     "256": [
+      24.4,
+      32.7
+     ]
+    }
+   }
   }
  },
  "voices": "voice paths are relative to this folder; ../audio/voice/ = the audio pack (identical files)"

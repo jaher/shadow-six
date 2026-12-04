@@ -99,6 +99,19 @@ export const LINES = Object.freeze({
     special_heal: L("Hold still, this'll pinch."), cant: L('Not my line of work, boss.'), hurt: L('Ow! They winged me!'),
     spotted: L('Uh-oh.'), death: L("Aw, this ain't good…"), alarm: L("Aw geez, they sounded the alarm!"),
   }),
+  // LIGHTS OUT guests (keys 7 / 8; voices: tools/audio/guests_lo/voices.py, Kokoro blends; Tonino's Neapolitan accent is
+  // hand-written IPA like the six's, Lark's careful English is British G2P). The shared acknowledgements are their
+  // recorded takes (with talking-portrait clips); their cant / spotted / death lines are recorded too (`rec`).
+  tonino: withRec({ // Tonino (Naples street boy, 15)
+    select: L('Eh?', 'Tonino!', 'Che vuoi?'), ack_move: L('Subito!', 'Vado, vado.', 'This way, I know a short cut.'),
+    ack_act: L('Watch this.', 'Easy.', "He won't even turn round."), cant: L('Not me, signore.', 'That one is for the grown-ups.'),
+    hurt: L('Ahi! Mamma mia!', 'They got me!'), spotted: L('Mannaggia!'), death: L('Mamma…'),
+  }),
+  grethe: withRec({ // Lark (Copenhagen switchboard operator, 27)
+    select: L('Yes?', 'Holm.', "I'm listening."), ack_move: L('Of course.', 'On my way.', 'Quietly, then.'),
+    ack_act: L('Leave him to me.', 'A word with him, then.', "He'll look at me, not at you."), cant: L('Not like that.', "That isn't my line."),
+    hurt: L("Ah! I'm hit.", 'Damn them.'), spotted: L('They know my face.'), death: L("Tell them… I didn't talk."),
+  }),
   spy: withRec({ // Spooky (French)
     select: L('Oui?', 'Duchamp.', 'Mon capitaine?'), ack_move: L("D'accord.", 'Bien sûr.', 'I go.'),
     ack_act: L('A small prick… et voilà.', 'Nobody will notice.'), special_uniform: L('Now I am one of them.'), act_ok: L('Voilà.'),
@@ -123,6 +136,9 @@ export const LINES = Object.freeze({
     ger_combat: L(R('Feuer!', 'feuer', 'Fire!'), R('Achtung!', 'achtung', 'Look out!'), ['Da drüben!', 'Over there!'], ['Schießt doch!', 'Shoot!']),
     ger_arrest: L(R('Hände hoch!', 'haende_hoch', 'Hands up!'), ['Mitkommen!', 'Come with us!'], ['Abführen!', 'Take him away!']),
     ger_distracted: L(['Jawohl, Herr Offizier!', 'Yes, sir!'], ['Zu Befehl!', 'At your command!'], ['Alles ruhig, Herr Hauptmann.', 'All quiet, Captain.']),
+    // Lark's small talk (a question, a light, the time; campaign §5): a soldier answers a young woman, not an officer
+    ger_smalltalk: L(['Guten Abend, Fräulein.', 'Good evening, miss.'], ['Feuer? Aber gern.', 'A light? With pleasure.'],
+      ['Kurz nach zehn, Fräulein.', 'Just after ten, miss.'], ['Haben Sie sich verlaufen?', 'Lost your way?']),
     spy_unmask: L(['Das ist kein Offizier — ein Spion!', "That's no officer — a spy!"]),
     ger_hurt: L(['Ich bin getroffen!', "I'm hit!"], ['Argh!'], ['Ngh!']),
     ger_death: L(['Aaargh!'], ['Uhh…'], ['Nein…'], ['Ahh!'], ['Ghh…'], ['Oh…']),
@@ -135,12 +151,12 @@ export const LINES = Object.freeze({
 
 /** Placeholder synth pitch per speaker (Hz). */
 export const PITCH = Object.freeze({ greenberet: 95, sniper: 120, diver: 130, sapper: 115, driver: 125, spy: 140,
-  mcrae: 110, informer: 135, gilbert: 118, colonel: 100, ger: 105, dog: 300 });
+  mcrae: 110, informer: 135, gilbert: 118, colonel: 100, ger: 105, dog: 300, tonino: 170, grethe: 190 });
 
 /** Legacy / short bark names used by emitters → §9.4 keys. */
 export const LINE_ALIASES = Object.freeze({
   halt: 'ger_halt', suspicious: 'ger_suspicious', giveup: 'ger_giveup', mandown: 'ger_mandown', alarm_shout: 'ger_alarm',
-  alarmShout: 'ger_alarm', combat: 'ger_combat', arrest: 'ger_arrest', distracted: 'ger_distracted', unmask: 'spy_unmask',
+  alarmShout: 'ger_alarm', combat: 'ger_combat', arrest: 'ger_arrest', distracted: 'ger_distracted', smalltalk: 'ger_smalltalk', unmask: 'spy_unmask',
   spyUnmask: 'spy_unmask', ack: 'ack_move', order: 'ack_move', noammo: 'cant_noammo', kill: 'act_kill', bark: 'dog',
 });
 
@@ -163,7 +179,7 @@ export const RULES = Object.freeze({
   ger_giveup: { cd: 8, global: 2, prio: 1, sub: true }, ger_mandown: { cd: 6, global: 1, prio: 4, sub: true },
   ger_startle: { cd: 6, global: 1, prio: 4, sub: true },
   ger_alarm: { cd: 5, global: 1.2, prio: 4, sub: true }, ger_combat: { cd: 4, global: 1, prio: 3, sub: true },
-  ger_arrest: { cd: 5, global: 1, prio: 3, sub: true }, ger_distracted: { cd: 6, prio: 1, sub: true },
+  ger_arrest: { cd: 5, global: 1, prio: 3, sub: true }, ger_distracted: { cd: 6, prio: 1, sub: true }, ger_smalltalk: { cd: 6, prio: 1, sub: true },
   spy_unmask: { cd: 5, prio: 5, sub: true }, ger_hurt: { cd: 1.5, prio: 4, sub: false }, ger_death: { cd: 0, prio: 6, sub: false },
   // pain cries: a dying man's cry (force) always plays and cuts his own line (`own`); a wound's cry has a short cooldown
   ger_cry_stab: { cd: 0, prio: 6, sub: false, own: true }, ger_cry_shot: { cd: 0.5, prio: 5, sub: false, own: true },

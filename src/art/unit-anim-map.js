@@ -44,7 +44,7 @@ export const LOCOMOTION = new Set(['walk', 'run', 'crawl', 'swim', 'dive', 'carr
 
 const LONG = new Set(['kar98k', 'no4_sniper', 'harpoon_gun', 'mg34', 'mg42']);
 const SMG = new Set(['thompson', 'mp40']);
-const PISTOLS = new Set(['colt1911', 'walther_p38', 'luger']);
+const PISTOLS = new Set(['colt1911', 'walther_p38', 'luger', 'beretta']);
 /** Carry class of a weapon prop: long | smg | pistol | knife | none (docs/crawl-animation.md §3.5). */
 export function weaponClass(name) {
   return LONG.has(name) ? 'long' : SMG.has(name) ? 'smg' : PISTOLS.has(name) ? 'pistol' : name === 'knife' ? 'knife' : 'none';
@@ -97,6 +97,11 @@ export function mapAnim(name, c = {}) {
   // a wall climb posed on the face he climbs (art/wall-climb.js): the walk under the pose, not the one-metre mantle
   // (it froze on its last frame while he went up; the pose starts with the walk to the face)
   if (c.wallPose && name === 'climb') return ['walk', 'idle'];
+  // LIGHTS OUT guests (tools/characters/guests clips): Tonino's own street throw for stones; Grethe's small talk, the
+  // step-in when it starts and the held conversation while a soldier's eyes stay on her (Unit._lipstickTarget)
+  if (name === 'throw' && c.role === 'tonino' && a === 'stone') return ['throw_stone', 'throw'];
+  if (name === 'smalltalk') return ['smalltalk', 'talk', 'idle'];
+  if (c.luring && (name === 'idle' || name === 'look_around')) return ['smalltalk_idle', 'idle'];
   switch (name) {
     case 'die': return ['die'];
     case 'dead': return ['dead'];
@@ -119,7 +124,7 @@ export function mapAnim(name, c = {}) {
 const PISTOL = { spy: 'walther_p38', sapper: 'walther_p38', default: 'colt1911' };
 /** Weapon a commando carries when no action asks for another (humanoid-real DEFAULT_WEAPON keys by character). */
 export const CARRY_WEAPON = { greenberet: 'colt1911', sniper: 'no4_sniper', diver: 'harpoon_gun', sapper: 'walther_p38',
-  driver: 'thompson', spy: 'walther_p38', guest: null };
+  driver: 'thompson', spy: 'walther_p38', guest: null, tonino: null, grethe: null };
 
 /**
  * Weapon prop in hand for a commando action (null = keep the carry weapon; false = hands empty).
@@ -132,6 +137,7 @@ export function actionWeapon(role, actionId) {
     case 'knife': return 'knife';
     case 'syringe': return 'syringe';
     case 'pistol': return PISTOL[role] || PISTOL.default;
+    case 'beretta': return 'beretta';   // Grethe's pocket pistol, out of the bag only for the Q shot (BCD)
     case 'sniper': return 'no4_sniper';
     case 'smg': return 'thompson';
     case 'harpoon': return 'harpoon_gun';

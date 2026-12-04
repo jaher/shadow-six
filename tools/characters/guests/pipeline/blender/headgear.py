@@ -120,7 +120,15 @@ def build_comforter(fit, bm, o):
     build_watch_cap(fit, bm, o, cuff=False)
 
 
-def _visor(fit, bm, z_root, length, droop_deg, half_angle=70, width_scale=1.0, root_r=None, root_z=None):
+def peak_len(th, length, half_angle, width_scale=1.0, taper=False):
+    """the peak's length at angle th: cos^0.7 (shared caps), or a crescent that runs out to nothing at its ends (taper:
+    LIGHTS OUT flat cap; r4's square-ended peak stuck out past the crown as two thin wings)"""
+    if taper:
+        return max(0.002, length * width_scale * max(0.0, math.cos(math.radians(th) / half_angle * 90.0)) ** 0.55)
+    return length * math.cos(math.radians(th)) ** 0.7 * width_scale
+
+
+def _visor(fit, bm, z_root, length, droop_deg, half_angle=70, width_scale=1.0, root_r=None, root_z=None, taper=False, closed=False, thick=0.004):
     """stiff peak from the band front; the tip is clamped to stay above the eye line (front view).
     root_r/root_z(th): the band's own bottom-ring functions, so the peak root follows the band exactly (no saw-tooth gaps);
     a first row is tucked 5 mm inside the band so no seam can open between the band and the peak."""
@@ -136,7 +144,7 @@ def _visor(fit, bm, z_root, length, droop_deg, half_angle=70, width_scale=1.0, r
             th = -half_angle + 2 * half_angle * k / (n - 1)
             base_r = sm(rr, th)
             z0 = sm(rz, th)
-            L = length * math.cos(math.radians(th)) ** 0.7 * width_scale
+            L = peak_len(th, length, half_angle, width_scale, taper)
             if f < 0:
                 row.append(fit.pt(th, base_r - 0.006, z0 + 0.004))
                 continue
@@ -145,8 +153,37 @@ def _visor(fit, bm, z_root, length, droop_deg, half_angle=70, width_scale=1.0, r
             row.append(fit.pt(th, base_r + L * f, z))
         rows.append(row)
     n0 = len(bm.faces)
-    HF.strip_mesh(bm, rows, flip=True)
-    HF.strip_mesh(bm, [[p - Vector((0, 0, 0.004)) for p in r] for r in rows])
+    if closed:
+        # LIGHTS OUT r8 (verify-r3, Tonino: "the peak reads as two stacked cards with a pale strip"): one solid peak -
+        # top and underside joined by a rounded front edge and closed ends, instead of two open sheets 4 mm apart whose
+        # cut edges showed as two layers with a light gap between them
+        T = [[bm.verts.new(p) for p in r] for r in rows]
+        B = [[bm.verts.new(p - Vector((0, 0, thick))) for p in r] for r in rows]
+        E = []
+        for k in range(n):   # the rounded front edge: half way down, pushed out along the peak
+            a_, b_ = rows[-1][k], rows[-2][k]
+            out = (a_ - b_); out.z = 0
+            out = out.normalized() if out.length > 1e-6 else Vector((0, -1, 0))
+            E.append(bm.verts.new(a_ - Vector((0, 0, thick * 0.5)) + out * (thick * 0.45)))
+        nr = len(rows)
+        for i in range(nr - 1):
+            for k in range(n - 1):
+                bm.faces.new((T[i][k + 1], T[i][k], T[i + 1][k], T[i + 1][k + 1]))
+                bm.faces.new((B[i][k], B[i][k + 1], B[i + 1][k + 1], B[i + 1][k]))
+        for k in range(n - 1):
+            bm.faces.new((T[-1][k + 1], T[-1][k], E[k], E[k + 1]))
+            bm.faces.new((E[k + 1], E[k], B[-1][k], B[-1][k + 1]))
+        for k, rev in ((0, False), (n - 1, True)):   # the peak's two ends
+            for i in range(nr - 1):
+                f = (T[i][k], T[i + 1][k], B[i + 1][k], B[i][k])
+                bm.faces.new(f[::-1] if rev else f)
+            f = (T[-1][k], E[k], B[-1][k])
+            bm.faces.new(f[::-1] if rev else f)
+        new_f = list(bm.faces)[n0:]
+        bmesh.ops.recalc_face_normals(bm, faces=new_f)
+    else:
+        HF.strip_mesh(bm, rows, flip=True)
+        HF.strip_mesh(bm, [[p - Vector((0, 0, thick)) for p in r] for r in rows])
     bm.faces.ensure_lookup_table()
     for f in bm.faces[n0:]:
         f.material_index = 1
@@ -250,9 +287,13 @@ def _badge(fit, bm, th, dz_above_brow, size, depth=0.004, idx=2):
 
 def push_radial(bm, fit, clearance=0.005):
     """push verts out of the scalp/hair RADIALLY (horizontal, from the skull axis; upward near the crown) instead of along
-    the nearest-surface normal, which near the hairline tilts up/down and turns a clean band edge into a saw-tooth."""
+    the nearest-surface normal, which near the hairline tilts up/down and turns a clean band edge into a saw-tooth.
+    Verts flagged in the optional int layer 'nopush' stay where the builder put them (a hem turned in under the edge)."""
     n = 0
+    keep = bm.verts.layers.int.get('nopush')
     for v in bm.verts:
+        if keep is not None and v[keep]:
+            continue
         d = Vector((v.co.x, v.co.y - fit.yc, 0.0))
         if d.length < 1e-4 or v.co.z > fit.crown - 0.02:
             d = Vector((d.x, d.y, 0.0)) * 0.3 + Vector((0, 0, 1))
@@ -292,7 +333,16 @@ def build_headgear(ctx, parts, spec):
         else:
             _badge(fit, bm, 0, 0.03, (0.018, 0.018))
     HF.apply_offset(bm, fit, o)
-    npush = push_radial(bm, fit, clearance=0.005)
+    _ht = fit.hair_tree
+    if hg.get('push_hair', True) is False:   # r16: the hair is tucked under this cap instead (smooth band, no dents)
+        fit.hair_tree = None
+    npush = push_radial(bm, fit, clearance=hg.get('clearance', 0.005))
+    fit.hair_tree = _ht
+    if callable(o.get('_post')):   # builder clean-up that must see the pushed shape (side cap curtain clearance)
+        o['_post'](bm)
+    lay = bm.verts.layers.int.get('nopush')
+    if lay is not None:
+        bm.verts.layers.int.remove(lay)
     kind, col = DEFAULT_MAT.get(t, ('wool', (0.3, 0.3, 0.3)))
     col = hg.get('color', col)
     if kind == 'paint':
@@ -302,11 +352,18 @@ def build_headgear(ctx, parts, spec):
     else:
         m0 = MT.fabric('hg_' + t, lin(col), kind='canvas' if kind == 'canvas' else 'wool', rough=0.95, dirt=0.05,
                        camo=[lin(c) for c in hg['camo']] if hg.get('camo') else None)
+    if hg.get('serge'):   # r18: the aux Lark's cap of the same grey serge as her jacket (no crumpled-foil wool)
+        m0 = MT.serge_fabric('hg_' + t, lin(col))
     if hg.get('check'):
-        m0 = MT.check_fabric('hg_' + t, lin(col), [lin(c) for c in hg['check']], pitch=hg.get('check_pitch', 0.014))
+        m0 = MT.check_fabric('hg_' + t, lin(col), [lin(c) for c in hg['check']], pitch=hg.get('check_pitch', 0.014), triplanar=hg.get('check_triplanar', False))
+    if hg.get('tweed'):   # r12 (verify-r7 #3): a tweed cap (herringbone twill + coloured neps)
+        tw_ = hg['tweed']
+        m0 = MT.tweed_fabric('hg_' + t, lin(col), [lin(c) for c in tw_.get('flecks', [(0.36, 0.27, 0.18)])],
+                             pitch=tw_.get('pitch', 0.007), rib=tw_.get('rib', 0.0024), fleck_scale=tw_.get('fleck_scale', 230.0),
+                             fleck_size=tw_.get('fleck_size', 0.2), amp=tw_.get('amp', 0.13))
     m1 = MT.leather('hg_visor', lin(hg.get('visor_color', (0.03, 0.03, 0.03) if t == 'officer_cap' else col)), rough=0.3 if t == 'officer_cap' else 0.8)
-    if (hg.get('check') or hg.get('camo')) and t != 'officer_cap':
-        m1 = m0   # cloth-covered peak
+    if (hg.get('check') or hg.get('camo') or hg.get('cloth_peak') or hg.get('tweed')) and t != 'officer_cap':
+        m1 = m0   # cloth-covered peak (r8: Tonino's cotton cap - a leather-shaded peak read as a pale strip)
     m2 = MT.metal('hg_badge', lin(hg.get('badge_color', (0.80, 0.79, 0.74))), rough=0.45, metal=0.35)
     ob = geo.obj_from_bm('headgear_' + t, bm, m0, recalc=False)
     ob.data.materials.append(m1); ob.data.materials.append(m2)

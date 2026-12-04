@@ -130,6 +130,7 @@ Every character is at or above its v1 median or within 0.05 of it (worst Sapper 
   - **Alt takes:** it plays `alt` clips.
   - **Silent lines:** a voiced speaker's unrecorded lines ("Aye?", "Can't do that one, sir.") get no talk loop, because the audio pack keeps them silent. They show a subtitle and the still. Placeholder voices, with no pack, still get the talk loop.
   - **Line timing:** each line keeps the clock it started on. A wall-clock safety timer ends a line even if the video stalls.
+  - **Outfit sets (LIGHTS OUT r12):** a unit whose model is an outfit with its own set speaks with that set (`OUTFIT_CHAR`: the uniformed Lark `grethe_aux`, voice paths and `game_id` shared with `grethe`); before the units exist, `prefetch({ spawns, missionId })` picks the set a spawn will wear (`UNIFORM_CHAR`: Lark from e06 on, or `outfit: 'uniform'`, never `outfit: 'civilian'`). The role photo comes from the set's poster (`photosFor`).
   - **Death:** a death stops that man's line.
 - **HUD:** `HUD.onMissionLoaded → _mountPortraits` creates it after `topbar.build` and sets `hud.portraits` and `hud.portraitsReady`. It is disposed on the next mission or on `HUD.dispose`. `options.talkingPortraits = false` turns it off.
 - **Stills:** `TalkingPortraits.probe()` runs once, when the HUD is constructed. It registers the posters with `art/portraits.js` (`registerPortraitPhoto`), so the briefing, knapsack, top bar and speaker card show the photo stills even when the clips cannot play. The procedural canvas portrait remains the last fallback.
@@ -383,3 +384,46 @@ HUD tier after `sync_assets.py`: 132 clips, 8.81 MB (`assets/portraits` 9.2 MB, 
 - Bilabial closure on the /m/ of "I'**m**" stays within the pass limit (≤ 0.35) for all 12 takes: max 0.308 (Marine), median 0.07. The Marine keeps the old mouth units for this line: with `frown` 0.45 his closure went to 0.397.
 - The set median `corr_vis` over every line and alt take is 0.919.
 - The flinch clips are not lip-sync scored: the grunts are non-verbal, and their mouths follow the grunt's envelope at 55 % opening.
+
+## 10. LIGHTS OUT guests (2026-11-18)
+
+Tonino Esposito (`tonino`, key 7) and Grethe Holm "Lark" (`grethe`, key 8) have the six's set: idle and talk loops,
+the 8 voiced lines with their urgent alt takes, 3 flinches, the wounded loop, the downed and pain stills, all 256 px
+(`assets/portraits/<char>/`, registered in `manifest.json` with `name` and `game_id` = role). The HUD top bar and
+the Help dossiers pick their posters up through the manifest like the six's.
+
+| Step | Tool | Notes |
+|---|---|---|
+| Stills | `tools/portraits/guests_lo/gen_stills.py` | Z-Image-Turbo bf16 (diffusers), text prompts only, 9 steps, cfg 0, 1024 px; 8 seeds per guest; picks and prompts in `tools/portraits/guests_lo/seeds.json` (Tonino 101, Lark 303) |
+| Frame + grade | `tools/portraits/guests_lo/crop_stills.py` | LivePortrait's landmark model measures the six's brow / chin / centre; each guest is cropped onto their mean, the backdrop (a fitted colour field, matted from the frame border) darkened to the six's (~79/70/59 sRGB) and a face brighter than luminance 112 pulled down to it |
+| Animation | `tools/portraits/guests_lo/talk.py` | LivePortrait retargeting driven by the voice timing json (visemes, blinks, head drift, nods; flinch / wounded / downed presets). No JoyVASA: its scratchpad is gone |
+| Voices | `tools/audio/guests_lo/voices.py` | Kokoro-82M blends. Tonino: hand-written Neapolitan-English IPA like the six's accents (Italian G2P alone read English by its spelling and Whisper lost "I'm hit"); his shouted "I'm hit!" keeps the h. Lark: British G2P, a careful foreigner's English |
+
+The set budget (talking-portraits unit test) is 10 MB per six characters: 13.3 MB for the eight, 10.7 MB used
+(Tonino 1.5 MB, Lark 1.1 MB, under the six's 1.53 MB average).
+
+### 10.1 Pain (verify-r1, 2026-11-18)
+
+The first set reused the talk preset for the hurt clips and the guests smiled through their wounds. `talk.py` now drives
+pain with LivePortrait expression deltas on top of the retargeting (`unit_delta`: brow down, mouth corners down
+(`smile` < 0), teeth bared (`eee`), eyes narrowed), per guest and per clip in `PAIN` (`PAIN_VERSION` r5b; the flinch
+holds half its strength to the end, so no clip relaxes into a grin): the 3 flinches (a head jerk away from the hit), the
+wounded loop (strained breathing, a wince every 2.35 s), the "I'm hit!" line (starts mid-wince), the pain still (the
+first flinch's peak) and the downed still.
+
+Lark's kerchief was mustard and read as blonde hair from the game camera; the dark moss that replaced it read as a steel
+helmet beside the sapper's (verify-r2), so it is a muted cornflower cotton now (sRGB 0.37, 0.46, 0.62) in 3D and in her
+stills: `tools/portraits/guests_lo/recolour_kerchief.py` recolours the picked still (hue/saturation mask with a
+feathered fringe, luminance kept, so the folds survive) before the animation (r7: the recoloured still is
+`final3/grethe_src.png` in the shots folder, her whole set re-rendered from it with `talk.py --char grethe=<that still>`),
+and `tools/portraits/guests_lo/ship.py` copies a `talk.py` render into `assets/portraits/<char>/` and merges its manifest
+fragment.
+
+r7 (verify-r2: "Tonino's flinches grin at their first frame, their poster and their end; Lark's flinches are neutral"):
+the hurt preset no longer bares teeth on a smiling still. `PAIN` (`PAIN_VERSION` r7) is a closed-mouth wince built from
+three more `unit_delta` units, `woo` (lips pushed together and forward), `squint` (lids and cheeks up) and `mouth` (jaw a
+little open on the grunt only, scaled by the voice envelope), with the smile pulled down harder; the flinch envelope
+starts at 90 % on frame 0 (the poster), peaks and never falls under 78 % (`env_flinch(start=0.9, floor=0.78)`); only the
+head jerk starts from rest (and settles back to 20 %). Every frame of the six flinches is a wince (checked frame by frame), and the pain still and
+the downed still follow.
+

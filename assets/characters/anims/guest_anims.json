@@ -352,5 +352,278 @@
   "prone": true,
   "hold": "crawl",
   "duration": 0.6
+ },
+ "throw_stone": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": false,
+  "pose": "stand",
+  "guest": "tonino",
+  "release": 0.41,
+  "duration": 0.95
+ },
+ "run_lark": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "groundSpeed": 3.45,
+  "spm": 197,
+  "duty": 0.38,
+  "stride": 0.799,
+  "maxDrop": 0,
+  "warp": true,
+  "loco": true,
+  "duration": 0.6091
+ },
+ "crawl_lark": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "loco": true,
+  "prone": true,
+  "groundSpeed": 0.9,
+  "strokesPerCycle": 2,
+  "stroke": 0.405,
+  "duty": 0.6,
+  "duration": 0.9,
+  "contacts": {
+   "el": "10 10 10 10 10 10 10 10 10 10 10 10 00 01 01 01 01 01 01 01 01 01 01 01 01 00 10 10",
+   "ft": "01 01 01 01 01 01 01 01 01 00 00 00 00 00 10 10 10 10 10 10 10 10 00 00 00 00 00 01"
+  },
+  "guest": "grethe"
+ },
+ "crawl_idle_lark": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "prone": true,
+  "duration": 8,
+  "contacts": {
+   "el": "11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11",
+   "ft": "11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11 11"
+  },
+  "guest": "grethe"
+ },
+ "throw_tonino": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": false,
+  "pose": "stand",
+  "guest": "tonino",
+  "release": 0.41,
+  "duration": 0.95
+ },
+ "idle_tonino": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "pose": "stand",
+  "guest": "tonino",
+  "duration": 4
+ },
+ "idle_grethe": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "pose": "stand",
+  "guest": "grethe",
+  "duration": 4.5
+ },
+ "smalltalk": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": false,
+  "pose": "stand",
+  "guest": "grethe",
+  "next": "smalltalk_idle",
+  "duration": 0.6
+ },
+ "smalltalk_idle": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "pose": "stand",
+  "guest": "grethe",
+  "lure": true,
+  "duration": 3
+ },
+ "throw_lark": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": false,
+  "pose": "stand",
+  "guest": "grethe",
+  "release": 0.41,
+  "duration": 0.95
+ },
+ "crouch_idle_lark": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "pose": "crouch",
+  "guest": "grethe",
+  "duration": 4.5
+ },
+ "crouch_walk_lark": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "groundSpeed": 0.924,
+  "spm": 176,
+  "duty": 0.62,
+  "stride": 0.93,
+  "maxDrop": 0.058,
+  "warp": true,
+  "loco": true,
+  "guest": "grethe",
+  "pose": "crouch",
+  "duration": 0.6818
+ },
+ "walk_tonino": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "groundSpeed": 0.92,
+  "duration": 1.3333,
+  "guest": "tonino"
+ },
+ "walk_fast_tonino": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "groundSpeed": 2.2,
+  "spm": 158,
+  "duty": 0.6,
+  "stride": 1.003,
+  "maxDrop": 0.08,
+  "warp": true,
+  "loco": true,
+  "duration": 0.7595,
+  "guest": "tonino"
+ },
+ "crouch_idle_tonino": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "duration": 2.9333,
+  "guest": "tonino"
+ },
+ "walk_lark": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "groundSpeed": 2.2,
+  "spm": 176,
+  "duty": 0.62,
+  "stride": 0.93,
+  "maxDrop": 0.058,
+  "warp": true,
+  "loco": true,
+  "duration": 0.6818
+ },
+ "die_lark": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": false,
+  "pose": "down",
+  "guest": "grethe",
+  "next": "dead_lark",
+  "duration": 2.4
+ },
+ "dead_lark": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "pose": "down",
+  "guest": "grethe",
+  "duration": 0.5
+ },
+ "die_prone_tonino": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": false,
+  "prone": true,
+  "next": "dead_prone",
+  "duration": 0.9,
+  "guest": "tonino"
+ },
+ "dead_prone_tonino": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "prone": true,
+  "duration": 0.5,
+  "guest": "tonino"
+ },
+ "throw_lark_aux": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": false,
+  "pose": "stand",
+  "guest": "grethe_aux",
+  "release": 0.41,
+  "duration": 0.95
+ },
+ "idle_grethe_aux": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "pose": "stand",
+  "guest": "grethe",
+  "duration": 4.5
+ },
+ "smalltalk_aux": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": false,
+  "pose": "stand",
+  "guest": "grethe",
+  "next": "smalltalk_idle_aux",
+  "duration": 0.6
+ },
+ "smalltalk_idle_aux": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "pose": "stand",
+  "guest": "grethe",
+  "lure": true,
+  "duration": 3
+ },
+ "crouch_idle_lark_aux": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "pose": "crouch",
+  "guest": "grethe",
+  "duration": 4.5
+ },
+ "walk_lark_aux": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "groundSpeed": 2.2,
+  "spm": 176,
+  "duty": 0.62,
+  "stride": 0.93,
+  "maxDrop": 0.058,
+  "warp": true,
+  "loco": true,
+  "duration": 0.6818
+ },
+ "crouch_walk_lark_aux": {
+  "source": "keyed poses (tools/characters/guests/lo_clips, guest_synth.js) on UAL frames",
+  "license": "CC0 (project-authored, derived from Quaternius UAL CC0)",
+  "loop": true,
+  "groundSpeed": 0.924,
+  "spm": 176,
+  "duty": 0.62,
+  "stride": 0.93,
+  "maxDrop": 0.058,
+  "warp": true,
+  "loco": true,
+  "guest": "grethe",
+  "pose": "crouch",
+  "duration": 0.6818
  }
 }

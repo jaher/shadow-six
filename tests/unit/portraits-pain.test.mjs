@@ -20,7 +20,8 @@ test('pain: every commando has >= 2 flinch clips (rendered from his own grunts),
       for (const x of ['webm', 'mp4', 'jpg']) assert.ok(existsSync(join(P, `${f.clip.replace('{size}', '256')}.${x}`)), `${f.clip}.${x}`);
       assert.match(f.rec, /^pain_hit_\d$/);
       assert.ok(f.seconds >= 0.5 && f.seconds <= 1.2, `${c} ${f.rec}: ${f.seconds} s`);
-      assert.equal(f.voice, `../audio/voice/${c}/pain/${f.rec}.ogg`, 'the grunt the audio pack plays');
+      // (an outfit's set - the uniformed Lark, grethe_aux - speaks with its character's own voice: voice_of)
+      assert.equal(f.voice, `../audio/voice/${e.voice_of || c}/pain/${f.rec}.ogg`, 'the grunt the audio pack plays');
       assert.ok(existsSync(join(P, f.voice)));
     }
     assert.ok(pn.wounded.loop && pn.wounded.seam_ratio <= 2, `${c}: wounded loop seam ${pn.wounded.seam_ratio}`);

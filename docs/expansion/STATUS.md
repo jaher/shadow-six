@@ -190,7 +190,7 @@ missing is said), **shell lane** (the running-game flow wiring, built on `feat/e
 | N7 | `hanger` T, wardrobe + U cycle | done | bcd-melee hanger; `entities/wardrobe.js`; bcd-spy-driver "hanger + wardrobe" |
 | N7 | `disguiseRanks` recognition matrix; Gestapo never distracted; BEL path unchanged | done | bcd-ranks recognises / distractable; bcd-spy-driver (rank table, perception, distract); bel-lock "BEL rules ignore stones and ranks" |
 | N8 | `rifle` E (Lee-Enfield), SMG on W, `driverClub` | done | `abilities/bcd-guns.js`; config hotkeys; bcd-spy-driver "Lee-Enfield (E)" (27 m kill, 28 m refused, 2.5 s, pistol noise) |
-| N9 | guest roles with their kits and civilian cover | done | renamed: `grethe` (pocket pistol `beretta`, lipstick, packs) and `tonino` (stones, packs); bcd-units (5 guest cases) |
+| N9 | guest roles with their kits and civilian cover | done | renamed: `grethe` (pocket pistol `beretta`, small talk (id `lipstick`), packs) and `tonino` (stones, packs); bcd-units (5 guest cases); art on `art/expansion-guests`: bodies (Tonino; Lark civilian + e06 grey), clips (street throw, small talk), talking portraits + voices, knapsack watch; lights-out-guests (unit) |
 | N9 | keys 7 / 8; join triggers | done | `engine/input.js` commandoForKey; `joinsAt` (bcd-enemy installBcdSystems); bcd-mechanics "guests join when a commando reaches them"; caps "jail start" |
 | N10 | `gestapo`, `lieutenant`, `zookeeper`, `snitch`, `pow` | done | `ai/archetypes.js`, bcd-enemy LOOK / BCD_WEAPON, bcd-brain bcdOnSeen; bcd-units (zookeeper, snitch); caps "pins" (lieutenant fights, Gestapo 1.25× per hit) |
 | N10 | `animal-brain.js`: lion, ostrich, chicken; dog BCD tuning | done | `ai/animal-brain.js`; bcd-units (lion, ostrich, chickens, dog) |

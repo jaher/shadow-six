@@ -13,6 +13,9 @@ export const COMMANDO_LINES = {
   diver: { select: L('Blackwood. | Yeah, what now? | Mm?'), ack_move: L('Righto… sir. | Off I go, then. | No worries.'), ack_act: L('Into the drink. | Nice and quiet.'), cant: L('Not without a boat, mate. | In this? You\'re joking.'), hurt: L('Strewth! That stings!'), spotted: L('Oh, bloody marvellous.'), death: L('Should\'ve… stayed in the water.') },
   sapper: { select: L('Hancock. | Sapper here.'), ack_move: L('On it. | Right you are. | Moving.'), ack_act: L('Charge set — ten seconds, run! | This\'ll make a lovely bang. | Wire\'s no bother.'), special_detonate: L('Fire in the hole.'), cant: L('Wrong tool for that.'), hurt: L('Ahh! I\'m hit!'), spotted: L('They\'ve clocked me!'), death: L('Should\'ve… cut the other one.') },
   driver: { select: L('Yeah, boss? | Tread here. | Whaddaya need?'), ack_move: L('You got it. | On my way, boss. | Easy money.'), ack_act: L('Time to make some noise.'), cant: L('Not my line of work, boss.'), hurt: L('Ow! They winged me!'), spotted: L('Uh-oh.'), death: L('Aw, this ain\'t good…') },
+  // LIGHTS OUT guests (our own words): a Naples street boy, a Copenhagen switchboard operator
+  tonino: { select: L('Eh? | Tonino! | Che vuoi?'), ack_move: L('Subito! | Vado, vado. | This way, I know a short cut.'), ack_act: L('Watch this. | Easy. | He won\'t even turn round.'), cant: L('Not me, signore. | That one is for the grown-ups.'), hurt: L('Ahi! Mamma mia! | They got me!'), spotted: L('Mannaggia!'), death: L('Mamma…') },
+  grethe: { select: L('Yes? | Holm. | I\'m listening.'), ack_move: L('Of course. | On my way. | Quietly, then.'), ack_act: L('Leave him to me. | A word with him, then. | He\'ll look at me, not at you.'), cant: L('Not like that. | That isn\'t my line.'), hurt: L('Ah! I\'m hit. | Damn them.'), spotted: L('They know my face.'), death: L('Tell them… I didn\'t talk.') },
   spy: { select: L('Oui? | Duchamp. | Mon capitaine?'), ack_move: L('D\'accord. | Bien sûr. | I go.'), ack_act: L('A small prick… et voilà. | Nobody will notice.'), special_uniform: L('Now I am one of them.'), cant: L('Non. That, I cannot do.'), hurt: L('Aïe! Merde…'), spotted: L('Zut, they know me.'), death: L('Pour… la France…') },
 };
 
@@ -38,12 +41,13 @@ export const GERMAN_LINES = {
   ger_combat: [['Feuer!', 'Fire!'], ['Da drüben!', 'Over there!']],
   ger_arrest: [['Mitkommen!', 'Come with us!'], ['Abführen!', 'Take him away!']],
   ger_distracted: [['Jawohl, Herr Offizier!', 'Yes, sir!'], ['Zu Befehl!', 'At your command!']],
+  ger_smalltalk: [['Guten Abend, Fräulein.', 'Good evening, miss.'], ['Feuer? Aber gern.', 'A light? With pleasure.']],
   spy_unmask: [['Das ist kein Offizier — ein Spion!', 'That\'s no officer — a spy!']],
   ger_hurt: [['Ich bin getroffen!', 'I\'m hit!']],
   courier: [['Ich hole Verstärkung!', 'I\'ll get reinforcements!']],
 };
 
-const ALIASES = { halt: 'ger_halt', suspicious: 'ger_suspicious', giveup: 'ger_giveup', mandown: 'ger_mandown', startle: 'ger_startle', alarm: 'ger_alarm', combat: 'ger_combat', arrest: 'ger_arrest', distracted: 'ger_distracted' };
+const ALIASES = { halt: 'ger_halt', suspicious: 'ger_suspicious', giveup: 'ger_giveup', mandown: 'ger_mandown', startle: 'ger_startle', alarm: 'ger_alarm', combat: 'ger_combat', arrest: 'ger_arrest', distracted: 'ger_distracted', smalltalk: 'ger_smalltalk' };
 
 /** Laconic mode mutes these (§9.4). */
 export const ACK_KEYS = new Set(['select', 'ack_move', 'ack_act']);

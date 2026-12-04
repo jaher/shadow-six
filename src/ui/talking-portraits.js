@@ -28,7 +28,41 @@ import { earlyFetch } from '../engine/early-fetch.js';
 import { afterLoadScreen } from '../engine/post-load.js';
 
 /** game role id -> clip character id */
-export const ROLE_TO_CHAR = Object.freeze({ greenberet: 'green_beret', sniper: 'sniper', diver: 'marine', marine: 'marine', sapper: 'sapper', driver: 'driver', spy: 'spy' });
+export const ROLE_TO_CHAR = Object.freeze({ greenberet: 'green_beret', sniper: 'sniper', diver: 'marine', marine: 'marine', sapper: 'sapper', driver: 'driver', spy: 'spy',
+  tonino: 'tonino', grethe: 'grethe' });   // LIGHTS OUT guests (assets/portraits/<char>, when their set is in the manifest)
+/**
+ * LIGHTS OUT: an outfit with a portrait set of its own, by the character the unit's model was built from (humanoid-real
+ * `characterId`, on `unit.model`): the uniformed Lark (signals-auxiliary grey) has her own face set; everyone else by role.
+ */
+export const OUTFIT_CHAR = Object.freeze({ grethe_aux: 'grethe_aux' });
+/**
+ * The same outfits by role, for a mission's spawn list before the units exist (prefetch): the rule of humanoid-real
+ * `wearsUniform` (a spawn's `outfit` 'uniform' | 'civilian' first, then from expansion mission `from` on).
+ */
+export const UNIFORM_CHAR = Object.freeze({ grethe: Object.freeze({ char: 'grethe_aux', from: 6 }) });
+/**
+ * The portrait set for a unit: its outfit's own when the manifest has one, else its role's.
+ * @param {{role?:string, model?:{characterId?:string}}} u @param {object} [chars] manifest characters
+ * @returns {string|null}
+ */
+export function charForUnit(u, chars) {
+  const o = OUTFIT_CHAR[u?.model?.characterId];
+  if (o && (!chars || chars[o])) return o;
+  return ROLE_TO_CHAR[u?.role] || null;
+}
+/**
+ * The portrait set for a mission's spawn entry (`def.commandos[i]`) in mission `missionId`.
+ * @param {{role?:string, outfit?:string}} c @param {string|number} [missionId] @param {object} [chars]
+ * @returns {string|null}
+ */
+export function charForSpawn(c, missionId, chars) {
+  const uc = UNIFORM_CHAR[c?.role];
+  if (uc && (!chars || chars[uc.char]) && c.outfit !== 'civilian') {
+    const m = String(missionId ?? '').match(/^e0*(\d+)/i);
+    if (c.outfit === 'uniform' || (m && +m[1] >= uc.from)) return uc.char;
+  }
+  return ROLE_TO_CHAR[c?.role] || null;
+}
 /** game voice key -> rendered generic lines usable for it (own-voice mode, and the fallback when text does not match) */
 export const KEY_LINES = Object.freeze({
   select: ['yes_sir', 'ready', 'what_now'], ack_move: ['on_my_way', 'right_away', 'understood'],
@@ -183,7 +217,9 @@ export class TalkingPortraits {
         const s = document.createElement('style'); s.id = 'tp-css'; s.textContent = CSS + CSS_Z; document.head.appendChild(s);
       }
       const chars = new Set();
-      for (const u of units) { const c = ROLE_TO_CHAR[u?.role]; if (c && this.man.characters[c]) { chars.add(c); this._attach(u, c); } }
+      const own = [];
+      for (const u of units) { const c = charForUnit(u, this.man.characters); if (c && this.man.characters[c]) { chars.add(c); own.push([u.role, c]); this._attach(u, c); } }
+      TalkingPortraits.photosFor(this.man, this.base, this.size, own);
       this._attachCard();
       // what shows at once (the idle loop, the pain / downed stills) before the loading screen closes; the line and
       // flinch clips after it, while the briefing is read (engine/post-load.js) — until one is in, it streams
@@ -204,6 +240,15 @@ export class TalkingPortraits {
   }
 
   /**
+   * The photo still of each role for this mission: the set it is dressed in (the uniformed Lark's from e06 on, her
+   * civilian one before), so the top bar, briefing and knapsack show the face the HUD clip shows.
+   * @param {object} man manifest @param {string} b base URL (with '/') @param {number} size @param {Array<[string, string]>} pairs [role, char]
+   */
+  static photosFor(man, b, size, pairs) {
+    for (const [role, c] of pairs) { const e = c && man?.characters?.[c]; if (role && e?.poster) registerPortraitPhoto(role, b + e.poster.replace('{size}', String(size))); }
+  }
+
+  /**
    * Fetch (once per base URL) the clip manifest and register every character's photo still with art/portraits.js,
    * so the briefing / knapsack / top bar show the photo even before (or without) the clips.  Resolves null on failure.
    * A failed fetch is NOT cached: the entry is dropped so the next probe() retries (one transient failure at boot —
@@ -219,7 +264,8 @@ export class TalkingPortraits {
           const r = await get(b + 'manifest.json');
           if (!r.ok) { TalkingPortraits._man.delete(b); return null; }
           const man = await r.json();
-          for (const e of Object.values(man.characters || {})) if (e.game_id && e.poster) registerPortraitPhoto(e.game_id, b + e.poster.replace('{size}', String(size)));
+          // (a role's own set; an outfit's set — the uniformed Lark — is registered by the mission that dresses her)
+          for (const [k, e] of Object.entries(man.characters || {})) if (e.game_id && e.poster && !OUTFIT_CHAR[k]) registerPortraitPhoto(e.game_id, b + e.poster.replace('{size}', String(size)));
           return man;
         } catch { TalkingPortraits._man.delete(b); return null; }
       })());
@@ -260,14 +306,16 @@ export class TalkingPortraits {
    * the map builds; `load()` after the build turns them into blobs as before, served from memory. Same manifest, format
    * and size choices as load(). @param {{roles?: string[], base?: string, size?: number}} o
    */
-  static async prefetch({ roles = [], base = 'assets/portraits/', size = 256 } = {}) {
+  static async prefetch({ roles = [], spawns = null, missionId = null, base = 'assets/portraits/', size = 256 } = {}) {
     if (typeof document === 'undefined') return 0;
     const b = base.endsWith('/') ? base : base + '/';
     const man = await TalkingPortraits.probe({ base: b, size });
     const v = document.createElement('video');
     const fmt = ['webm', 'mp4'].find((k) => v.canPlayType(TYPES[k])) || null;
     if (!man || !fmt) return 0;
-    const chars = [...new Set(roles.map((r) => ROLE_TO_CHAR[r]).filter((c) => c && man.characters[c]))];
+    const want = spawns ? spawns.map((c) => charForSpawn(c, missionId, man.characters)) : roles.map((r) => ROLE_TO_CHAR[r]);
+    const chars = [...new Set(want.filter((c) => c && man.characters[c]))];
+    if (spawns) TalkingPortraits.photosFor(man, b, size, spawns.map((c, i) => [c.role, want[i]]));
     const urls = (part) => chars.flatMap((c) => TalkingPortraits.preloadFiles(man.characters[c], fmt, part).map((f) => b + f.replace('{size}', String(size))))
       .filter((u) => !sessionCache.has(`blob:${u}`)); // a blob already (an earlier mission): no fetch will come
     // (the talking clips: load() fetches them itself once the loading screen is down, a few at a time)
@@ -452,7 +500,11 @@ export class TalkingPortraits {
     }, PAIN.still * 1000);
   }
 
-  _charOf(e) { return ROLE_TO_CHAR[e?.speaker] || ROLE_TO_CHAR[e?.unit?.role] || null; }
+  _charOf(e) {
+    const u = e?.unit, own = u && charForUnit(u, this.man?.characters);   // (the uniformed Lark: her own set)
+    if (own && (!e.speaker || ROLE_TO_CHAR[e.speaker] === ROLE_TO_CHAR[u.role])) return own;
+    return ROLE_TO_CHAR[e?.speaker] || ROLE_TO_CHAR[u?.role] || null;
+  }
 
   /**
    * The rendered clip for a bark: the recorded take being heard (`rec`, and the urgent `alt` take when the audio
@@ -490,7 +542,7 @@ export class TalkingPortraits {
   }
 
   _sayOwn(unit, key) {
-    const char = ROLE_TO_CHAR[unit?.role]; if (!this.ok || !char || unit.alive === false) return;
+    const char = charForUnit(unit, this.man?.characters); if (!this.ok || !char || unit.alive === false) return;
     const now = this._clock();
     if (!ownVoiceGate(this._lastSay, unit, key, now)) return;
     const lines = this.man.characters[char].lines;

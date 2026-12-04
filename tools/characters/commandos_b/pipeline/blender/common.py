@@ -3,7 +3,8 @@ import bpy, bmesh, os, sys, json, math
 from mathutils import Vector, Matrix
 
 PIPE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRATCH = '<claude-tmp>'
+# SHADOW_SCRATCH: the relocated R&D scratch root (as tools/characters/guests/pipeline/blender/common.py)
+SCRATCH = os.environ.get('SHADOW_SCRATCH', '<claude-tmp>')
 ASSETS = os.path.join(SCRATCH, 'realism', 'characters', 'bl_user', 'extensions', '.user', 'user_default', 'mpfb', 'data')
 MPFB_SYS = os.path.join(SCRATCH, 'realism', 'characters', 'bl_user', 'extensions', 'user_default', 'mpfb', 'data')
 TEX = os.path.join(SCRATCH, 'realism', 'pbr-hdri')

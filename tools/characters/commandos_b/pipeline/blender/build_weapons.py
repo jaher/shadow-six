@@ -27,7 +27,11 @@ def M(k):
                    'red': lambda: MT.paint('w_red', lin((0.55, 0.08, 0.06))),
                    'paper': lambda: MT.solid('w_paper', lin((0.86, 0.84, 0.78)), rough=0.85),
                    'tobacco': lambda: MT.solid('w_tobacco', lin((0.42, 0.26, 0.12)), rough=0.9),
-                   'ember': lambda: MT.solid('w_ember', lin((0.95, 0.32, 0.06)), rough=0.9)}[k]()
+                   'ember': lambda: MT.solid('w_ember', lin((0.95, 0.32, 0.06)), rough=0.9),
+                   # LIGHTS OUT guests' props
+                   'pebble': lambda: MT.solid('w_pebble', lin((0.50, 0.46, 0.40)), rough=0.85, bump=0.3, noise_scale=90),
+                   'pack': lambda: MT.solid('w_pack', lin((0.80, 0.75, 0.62)), rough=0.75),
+                   'pack_band': lambda: MT.paint('w_pack_band', lin((0.46, 0.17, 0.12)))}[k]()
     return MATS[k]
 
 
@@ -52,6 +56,14 @@ class W:
         R = {'f': Matrix.Rotation(math.radians(90), 4, 'X'), 'u': Matrix.Identity(4), 's': Matrix.Rotation(math.radians(90), 4, 'Y')}[axis]
         Mx = geo.M_at(P(*at_sfu)) @ Matrix.Rotation(math.radians(rx), 4, 'X') @ R
         geo.add_cyl(self._bm(mat), r, r if r2 is None else r2, length, Mx, segs=segs)
+        return self
+
+    def ball(self, mat, r, at_sfu, scale=(1.0, 1.0, 1.0), segs=10, rings=7):
+        tmp = bmesh.new()
+        bmesh.ops.create_uvsphere(tmp, u_segments=segs, v_segments=rings, radius=r)
+        bmesh.ops.scale(tmp, vec=Vector(scale), verts=tmp.verts)
+        bmesh.ops.transform(tmp, matrix=geo.M_at(P(*at_sfu)), verts=tmp.verts)
+        geo._merge(self._bm(mat), tmp)
         return self
 
     def sock(self, name, s, f, u):
@@ -248,8 +260,34 @@ def wire_cutters():
     return w
 
 
+def stone():
+    w = W('stone')                                                                   # LIGHTS OUT, Tonino: a 35 mm street pebble
+    w.ball('pebble', 0.0175, (0, 0.0, 0.0), scale=(1.0, 1.12, 0.82), segs=9, rings=6)
+    w.sock('grip_r', 0, 0, 0)
+    return w
+
+
+def cig_pack():
+    w = W('cig_pack')                                                                # 55 x 85 x 20 mm paper pack, a plain two-tone band, no text
+    w.box('pack', (0.055, 0.020, 0.085), (0, 0.0, 0.0), bevel=0.0015)
+    w.box('pack_band', (0.0565, 0.0215, 0.018), (0, 0.0, 0.022), bevel=0.0008)
+    w.sock('grip_r', 0, 0, 0)
+    return w
+
+
+def beretta():
+    w = W('beretta')                                                                 # LIGHTS OUT, Grethe: a small pocket pistol, ~150 mm, exposed hammer,
+    w.box('bakelite', (0.024, 0.032, 0.082), (0, 0.0, -0.036), rx=-12)              # short grip, no maker's marks (generic, our own)
+    w.box('steel', (0.022, 0.150, 0.026), (0, 0.055, 0.019))                         # slide + barrel
+    w.box('steel', (0.010, 0.012, 0.014), (0, -0.022, 0.032), rx=20)                 # hammer
+    w.box('steel', (0.006, 0.026, 0.016), (0, 0.030, -0.014))                        # trigger guard
+    w.sock('grip_r', 0, 0, 0).sock('grip_l', 0, -0.008, -0.045).sock('muzzle', 0, 0.130, 0.020)
+    return w
+
+
 BUILD = [kar98k, mp40, lambda: mg('mg34'), lambda: mg('mg42'), lambda: pistol('luger'), lambda: pistol('walther_p38'),
-         lambda: pistol('colt1911'), enfield_sniper, thompson, knife, harpoon, syringe, time_bomb, remote_bomb, stick_grenade, cigarette, wire_cutters, mills_bomb]
+         lambda: pistol('colt1911'), enfield_sniper, thompson, knife, harpoon, syringe, time_bomb, remote_bomb, stick_grenade, cigarette, wire_cutters, mills_bomb,
+         stone, cig_pack, beretta]   # LIGHTS OUT guests' props (weapons_b only)
 
 if __name__ == '__main__':
     out = os.path.abspath(args()[0]); os.makedirs(out, exist_ok=True)

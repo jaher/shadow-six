@@ -43,20 +43,26 @@ class Kit:
         o = geo.obj_from_bm(name, bm, material, recalc=not name.startswith('headgear'))
         if bone:
             geo.rigid_weights(o, bone, self.ctx.rig)
+        elif hasattr(weights, 'vertex_groups'):
+            # r23: a piece lying ON a garment takes that garment's weights (interpolated over its nearest face), so it
+            # moves with the surface under it - from the skin under both, the two could part by a millimetre or more
+            # where the weights change fast (a shoe's toe cap over the ball joint)
+            geo.transfer_weights(o, weights, self.ctx.rig)
         else:
             geo.transfer_weights(o, self.top if weights == 'top' else self.ctx.human, self.ctx.rig)
         self.objs.append(o)
         return o
 
     # tunic details --------------------------------------------------------------------
-    def tunic_details(self, cloth_mat, pleated=True, collar_col=None, tabs=True, straps=True, buttons=True, lower_pockets=True, btn_top=None):
+    def tunic_details(self, cloth_mat, pleated=True, collar_col=None, tabs=True, straps=True, buttons=True, lower_pockets=True, btn_top=None,
+                      breast_pockets=True, n_buttons=5, pocket_dz=0.0):
         m, t = self.m, self.torso_tree
         bm = bmesh.new()
         chest_z = self.ctx.bone['spine_03'][0].z + 0.03
         belt = m['belt_z']
-        pk = [(0.085, chest_z, 0.115, 0.13, 0.12, 0.05)]
+        pk = [(0.085, chest_z, 0.115, 0.13, 0.12, 0.05)] if breast_pockets else []
         if lower_pockets:
-            pk.append((0.115, belt - 0.10, 0.16, 0.17, 0.165, 0.055))
+            pk.append((0.115, belt - 0.10 + pocket_dz, 0.16, 0.17, 0.165, 0.055))
         for x, z, w, h, fw, fh in pk:
             for s in (1, -1):
                 c = Vector((s * x, self.cy - 0.5, z))
@@ -71,8 +77,8 @@ class Kit:
                         geo.add_cyl(bm, 0.0075, 0.007, 0.005, geo.M_at(hit + n * 0.013, geo.frame(n)), segs=8)
         if buttons:   # front closure, slightly right of centre (wearer's right overlaps)
             top_z = m['neck_base_z'] - 0.04 if not btn_top else btn_top
-            for k in range(5):
-                z = top_z - k * (top_z - (belt - 0.12)) / 4
+            for k in range(n_buttons):
+                z = top_z - k * (top_z - (belt - 0.12)) / max(1, n_buttons - 1)
                 hit, n = geo.project(t, Vector((-0.004, self.cy - 0.5, z)), (0, 1, 0))
                 if hit:
                     geo.add_cyl(bm, 0.0085, 0.008, 0.006, geo.M_at(hit + n * 0.005, geo.frame(n)), segs=8)

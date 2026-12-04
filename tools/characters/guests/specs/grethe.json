@@ -1,0 +1,718 @@
+{
+ "id": "grethe",
+ "notes": "LIGHTS OUT guest, key 8. Grethe Holm 'Lark', 27, Copenhagen telephone-exchange operator and resistance courier (grew up in Flensburg). Original design: chestnut hair in a 1940s front roll with a low bun under a cornflower-blue wool kerchief with a faint lighter check, tied at the nape over its hanging corner, loose over the crown and gathered into pleats at the knot (verify-r1: the mustard read as blonde hair from the game camera; verify-r2: the dark moss read as a steel helmet next to the sapper's and the Marine's), a petrol-blue belted wool coat to the knee with a soft shawl collar and patch pockets over a heather slipover and cream blouse, charcoal cycling slacks, brown flat walking shoes, a cross-body leather shoulder bag, a steel wristwatch; natural lips (no lipstick read). Not blonde, no dress, no fur, no red, no heels. No insignia. Must not resemble any 1999 expansion character.",
+ "body": {
+  "age_years": 33,
+  "gender": 0.0,
+  "cupsize": 0.42,
+  "firmness": 0.6,
+  "muscle": 0.45,
+  "weight": 0.4,
+  "proportions": 0.6,
+  "height_m": 1.68,
+  "modifiers": {
+   "head/head-oval": 0.35,
+   "cheek/cheek-bones-incr": 0.35,
+   "chin/chin-prominent-incr": 0.2,
+   "chin/chin-width-decr": 0.25,
+   "chin/chin-bones-decr": 0.3,
+   "nose/nose-hump-decr": 0.25,
+   "nose/nose-scale-horiz-decr": 0.25,
+   "nose/nose-point-width-decr": 0.2,
+   "eyes/eye-scale-incr": 0.0,
+   "eyes/eye-height2-incr": 0.1,
+   "eyebrows/eyebrows-angle-up": 0.3,
+   "eyebrows/eyebrows-trans-up": 0.15,
+   "mouth/mouth-upperlip-volume-incr": 0.5,
+   "mouth-corner-puller": 0.35,
+   "neck/neck-scale-horiz-decr": 0.3,
+   "neck/neck-scale-vert-incr": 0.15,
+   "forehead/forehead-scale-vert-incr": 0.0,
+   "cheek/cheek-volume-incr": 0.15,
+   "nose/nose-scale-vert-decr": 0.1,
+   "mouth/mouth-lowerlip-volume-incr": 0.45,
+   "head/head-age-incr": 0.6,
+   "head/head-invertedtriangular": 0.45,
+   "mouth/mouth-cupidsbow-incr": 0.3,
+   "eyes/eye-bag-incr": 0.2,
+   "mouth/mouth-laugh-lines-out": 0.35,
+   "mouth/mouth-scale-horiz-decr": 0.1
+  }
+ },
+ "skin": {
+  "base": "young_caucasian_female",
+  "tint": [
+   1.0,
+   0.91,
+   0.85
+  ],
+  "ruddy": 0.45,
+  "stubble": 0.0,
+  "lips": {
+   "color": [
+    0.62,
+    0.29,
+    0.3
+   ],
+   "strength": 0.58
+  },
+  "seed": 82,
+  "scalp_tint": 0.9,
+  "freckles": 0.35,
+  "sunburn": 0.12,
+  "mottle": 0.15,
+  "pores": 0.25,
+  "scalp_bare_temple": true,
+  "wrist_even": {
+   "reach": 0.05,
+   "color": [
+    0.91,
+    0.92,
+    0.94
+   ],
+   "auto": true,
+   "whole": true
+  },
+  "face_paint": {
+   "lash": [
+    0.12,
+    0.08,
+    0.07
+   ],
+   "lash_w": 0.0032,
+   "lash_strength": 0.85,
+   "lid_r": 0.007,
+   "lid_color": [
+    0.8,
+    0.62,
+    0.54
+   ],
+   "lid_strength": 0.8,
+   "rouge": [
+    0.95,
+    0.72,
+    0.68
+   ],
+   "rouge_r": 0.026,
+   "rouge_strength": 0.4
+  },
+  "scalp_under_hair": true,
+  "scalp_under_hair_reach": 0.022,
+  "scalp_under_hair_near": 0.004,
+  "scalp_tint_value": 0.55,
+  "press_under_hair": {
+   "inset": 0.0015,
+   "xmin": 0.055,
+   "above_ear": 0.015,
+   "horizontal": true
+  },
+  "scalp_under_shell": true,
+  "scalp_under_shell_clear": 0.0025,
+  "scalp_under_shell_facing": 0.2
+ },
+ "eyes": {
+  "iris": [
+   0.42,
+   0.5,
+   0.56
+  ],
+  "texture": "grey",
+  "atlas_boost": 3.2,
+  "contrast": 0.18,
+  "value": 1.08,
+  "sat": 0.85
+ },
+ "brows": {
+  "asset": "eyebrow010",
+  "color": [
+   0.3,
+   0.2,
+   0.13
+  ]
+ },
+ "hair": {
+  "style": "rolled",
+  "color": [
+   0.3,
+   0.19,
+   0.115
+  ],
+  "length": 0.012,
+  "front_roll_r": 0.016,
+  "roll_dz": 0.03,
+  "bun": [
+   0.06,
+   0.05,
+   0.035
+  ],
+  "gloss": 0.0,
+  "roll_out": 0.0,
+  "roll_span": 70,
+  "roll_segs": 12,
+  "roll_lift": 0.5,
+  "twist": {
+   "lobes": 5,
+   "turns": 2.2,
+   "groove": 0.2,
+   "taper": 3,
+   "rough": 0.09,
+   "round_end": true
+  },
+  "bun_coil": false,
+  "rough": 0.86,
+  "keep_hairline": true,
+  "hairline_iters": 14,
+  "tris": 600,
+  "roll_points": 25,
+  "roll_end_min": 0.012,
+  "roll_smooth": 6,
+  "roll_asym": -0.35,
+  "roll_lumps": 0.3,
+  "waves": [
+   0.0035,
+   10
+  ],
+  "lower": 0.026,
+  "lumps": [
+   0.0048,
+   38,
+   0.85
+  ],
+  "rim_jag": [
+   0.02,
+   0.005,
+   60,
+   1.3
+  ],
+  "edge_taper": [
+   0.016,
+   0.15
+  ],
+  "curl_tex": {
+   "cell": 0.011,
+   "bump": 0.6,
+   "depth": 0.0016,
+   "crevice": 0.62,
+   "crown": 1.35,
+   "rough": 0.7
+  },
+  "side_waves": {
+   "th": [
+    66,
+    150
+   ],
+   "top": 0.026,
+   "bot": 0.012,
+   "nu": 19,
+   "nv": 12,
+   "clear": 0.0025,
+   "depth": 0.005,
+   "waves": [
+    0.0042,
+    3.4
+   ],
+   "curl_r": 0.0068,
+   "curl_lobes": 3,
+   "curl_turns": 2.2,
+   "curl_segs": 9,
+   "dilate": 1,
+   "slant": 0.02,
+   "press": 0.35,
+   "curls": [
+    [
+     0.0,
+     0.46,
+     0.002,
+     0.95,
+     {
+      "n": 30,
+      "taper_first": 3
+     }
+    ],
+    [
+     0.3,
+     0.78,
+     -0.003,
+     1.1
+    ],
+    [
+     0.62,
+     1.0,
+     0.002,
+     0.9
+    ]
+   ],
+   "curl_n": 16,
+   "sweep": 16.0,
+   "lumps": 0.003,
+   "front_fade": 0.24,
+   "round_ends": true,
+   "curl_min": 0.8,
+   "curl_taper": 3,
+   "curl_bury": 1.4,
+   "shell_gap": 0.0012,
+   "front_jag": [
+    6.0,
+    1.3,
+    0.4
+   ],
+   "press_follow": {
+    "dz": 0.0,
+    "ramp": 0.012,
+    "smooth": 16
+   },
+   "curl_cap_rings": 3
+  },
+  "roll_pieces": [
+   {
+    "th": [
+     -76,
+     -6
+    ],
+    "r": 0.017,
+    "lobes": 3,
+    "turns": 1.6,
+    "segs": 15,
+    "n": 15,
+    "groove": 0.12,
+    "lift": 0.55,
+    "dz": 0.004,
+    "out": 0.15,
+    "taper": 2,
+    "rough": 0.04
+   },
+   {
+    "th": [
+     -22,
+     40
+    ],
+    "r": 0.0115,
+    "lobes": 3,
+    "turns": 1.6,
+    "segs": 15,
+    "n": 13,
+    "groove": 0.12,
+    "lift": 0.4,
+    "out": 0.08,
+    "taper": 2,
+    "rough": 0.04
+   },
+   {
+    "th": [
+     22,
+     74
+    ],
+    "r": 0.01,
+    "lobes": 3,
+    "turns": 1.6,
+    "segs": 15,
+    "n": 12,
+    "groove": 0.12,
+    "lift": 0.5,
+    "out": 0.1,
+    "taper": 2,
+    "rough": 0.04
+   }
+  ],
+  "front_roll": false,
+  "fringe": {
+   "style": "tufts",
+   "span": 56,
+   "locks": 10,
+   "len": [
+    0.034,
+    0.044
+   ],
+   "width": [
+    0.022,
+    0.03
+   ],
+   "thick": 0.005,
+   "thin": 0.3,
+   "root_len": 0.01,
+   "root_up": 0.003,
+   "gap": 0.0009,
+   "tip_gap": 0.0008,
+   "belly": 0.001,
+   "sweep_deg": [
+    60.0,
+    88.0
+   ],
+   "part_deg": 20.0,
+   "outward": 0.85,
+   "hook": 0.35,
+   "hook_mul": 1.3,
+   "hook_span": 0.6,
+   "end_sweep_fade": 0.6,
+   "strays": 0,
+   "rows": 6,
+   "end_rows": 6,
+   "cols": 8,
+   "drape": 0.3,
+   "cap_clear": 0.0015,
+   "shell_below": 0.003,
+   "seed": 5,
+   "w_var": [
+    0.8,
+    1.2
+   ],
+   "l_var": [
+    0.75,
+    1.15
+   ],
+   "end_r": 0.8,
+   "root_jit": 0.004,
+   "layer_swap": 0.3,
+   "turn_pow": 1.0,
+   "lumps": 0.0012,
+   "lump_freq": 160.0,
+   "root_rows": 1
+  },
+  "front_waves": {
+   "span": 62,
+   "nu": 61,
+   "nv": 21,
+   "below": 0.002,
+   "tuck": 0.003,
+   "vol": 0.008,
+   "vol_at": 0.42,
+   "lip": 0.0,
+   "lip_s": 0.1,
+   "waves": [
+    0.007,
+    2.6,
+    40.0
+   ],
+   "roll": [],
+   "lumps": 0.0018,
+   "lump_freq": 140.0,
+   "edge_jag": 0.009,
+   "part_deg": 20.0,
+   "part_depth": 0.0025,
+   "end_fade": 0.4,
+   "gap": 0.0012,
+   "cap_clear": 0.0015,
+   "seed": 5,
+   "mat": "strands",
+   "lip_rows": 0,
+   "crest_pow": 2.2,
+   "end_dive": 0.0012,
+   "strand_bump": 1.4,
+   "strand_dist": 0.0011,
+   "clump_lo": 0.62,
+   "clump_hi": 1.3,
+   "root_s": 0.16,
+   "dive_e": 0.12,
+   "root_gap_s": 0.45,
+   "cull_under": true,
+   "flow": {
+    "period": 0.016,
+    "amp": 0.0032,
+    "s_amp": 0.004,
+    "s_len": 0.09,
+    "s_jit": 0.0006,
+    "sharp": 1.4,
+    "edge_follow": 1.0,
+    "crest_shade": [
+     0.45,
+     1.5
+    ],
+    "strand_across": 60.0,
+    "strand_along": 4.0,
+    "strand_bump": 0.6,
+    "strand_lo": 0.84,
+    "strand_hi": 1.16,
+    "q_jit": 0.1,
+    "per_jit": 0.08,
+    "amp_s0": 0.25,
+    "amp_top": 0.8
+   },
+   "end_style": "thin",
+   "tongue_min": 0.3,
+   "tongue_at": 0.3,
+   "true_gap": 0.0012,
+   "base_env": 4,
+   "soft_tuck": 0.012,
+   "footprint_cull": {
+    "end_keep": 6.0,
+    "above": 0.02
+   },
+   "fill_brim": {
+    "reach": 0.012,
+    "slope": 0.5
+   }
+  },
+  "soft_roll": {
+   "path": [
+    [
+     -50,
+     0.022
+    ],
+    [
+     -57,
+     0.029
+    ],
+    [
+     -63,
+     0.038
+    ]
+   ],
+   "R": 0.0115,
+   "swell": 1.06,
+   "taper": 0.45,
+   "sink": 0.1,
+   "sink_back": 0.8,
+   "lobes": 9,
+   "groove": 0.12,
+   "turns": 1.6,
+   "dome": 0.35,
+   "dimple": 0.45,
+   "segs": 16,
+   "n": 18,
+   "dome_rings": 3,
+   "spin": 0.9,
+   "cap_in": 0.002,
+   "seed": 11
+  },
+  "ao_floor": 0.7
+ },
+ "facial_hair": "none",
+ "glasses": false,
+ "outfit": "civ_coat_cph",
+ "outfit_opts": {
+  "shirt": [
+   0.8,
+   0.76,
+   0.66
+  ],
+  "slipover": [
+   0.42,
+   0.42,
+   0.4
+  ],
+  "tunic": [
+   0.16,
+   0.3,
+   0.34
+  ],
+  "trousers": [
+   0.18,
+   0.18,
+   0.2
+  ],
+  "boots": [
+   0.24,
+   0.14,
+   0.08
+  ],
+  "bag": [
+   0.22,
+   0.12,
+   0.07
+  ],
+  "coat_folds": 0.014,
+  "coat_hem_wave": 0.008,
+  "coat_seed": 3,
+  "lapel_w": 0.052,
+  "collar_w": 0.05,
+  "pocket_deg": 60,
+  "coat_ease": 0.021,
+  "coat_flare": 0.08,
+  "lapel_style": "shawl",
+  "coat_tris": 1320,
+  "blouse_tris": 360,
+  "coat_skirt_segs": 40,
+  "slacks_tris": 460,
+  "shoes_tris": 480,
+  "blouse_collar": "none",
+  "pocket_dz": -0.16,
+  "slacks_ease": 0.018,
+  "coat_under_gap": 0.012,
+  "coat_overlap": true,
+  "edge_deg": 6.0,
+  "overlap_deg": 40.0,
+  "overlap_thick": 0.0035,
+  "coat_skirt_rows": 11,
+  "bodice_dz": 0.002,
+  "coat_top_dz": -0.008,
+  "coat_drape": true,
+  "coat_hip_ease": 0.014,
+  "coat_rows_pow": 1.3,
+  "coat_gathers": [
+   0.0045,
+   5,
+   110.0
+  ],
+  "coat_seam": 0.0022,
+  "laces": [
+   0.11,
+   0.075,
+   0.05
+  ],
+  "shoe_last": {
+   "model": 2,
+   "heel_h": 0.026,
+   "sole_t": 0.0075,
+   "welt": 0.0032,
+   "top_back": 0.072,
+   "top_side": 0.066,
+   "stations": 12,
+   "arc": 10,
+   "sole_stations": 11
+  },
+  "slacks_low": -0.008,
+  "belt_off": 0.0055,
+  "watch_skinned": true,
+  "watch_lift": 0.0012,
+  "watch_strap_w": 0.013,
+  "watch_strap_t": 0.0017,
+  "watch_refit": {
+   "lift": 0.0009,
+   "thick": 0.0015
+  }
+ },
+ "kit": [
+  "coat_details",
+  "coat_belt",
+  "handbag",
+  "wristwatch_l"
+ ],
+ "headgear": {
+  "type": "kerchief",
+  "color": [
+   0.35,
+   0.47,
+   0.66
+  ],
+  "front_above_brow": 0.095,
+  "side_dz": 0.02,
+  "trim_margin": 0.006,
+  "tail_len": 0.054,
+  "check": [
+   [
+    0.33,
+    0.44,
+    0.62
+   ],
+   [
+    0.43,
+    0.53,
+    0.7
+   ]
+  ],
+  "check_pitch": 0.018,
+  "clearance": 0.003,
+  "loft": 0.007,
+  "pleats": 9,
+  "pleat_amp": 0.0045,
+  "hem_roll": 0.0045,
+  "knot_scale": 1.25,
+  "corner_len": 0.046,
+  "check_triplanar": true,
+  "tuck_hair": true,
+  "tuck_inset": 0.0025,
+  "tuck_floor": 0.0015
+ },
+ "weapon": {
+  "primary": null,
+  "secondary": "beretta"
+ },
+ "guest": {
+  "key": 8,
+  "role": "grethe",
+  "campaign": "BCD",
+  "can_crawl": true,
+  "tied_hands_until_freed": false,
+  "props": [
+   "beretta",
+   "cig_pack"
+  ]
+ },
+ "clean_edges": true,
+ "layers": {
+  "gap": 0.0024,
+  "drape": [
+   [
+    "outfit_trousers",
+    "outfit_boots"
+   ]
+  ],
+  "drape_gap": 0.0025
+ },
+ "keep_hands": 0.6,
+ "skirt_rig": true,
+ "notes_r10": "r10 (verify-r5): one waist line - the bodice ends just under the belt and the coat skirt starts 1 cm below it (the belt covers the seam), the belt, its loops, tongue and buckle and the bodice band under it rigid on the pelvis like the skirt's top (no z-fighting in any pose); the skirt hangs from the belt over the seat (hip_ease 14 mm), falls straight from its widest line and flares below the hip line, with soft gathers under the belt at the back and a centre back seam; two-bone skirt spokes (a knee line). r10b: shoes on a last (no toes through the leather) with a darker sole and stacked heel, criss-cross laces; the slacks come down over the shoe collar (no bare ankle); the kerchief check is faint (two blues close to the ground colour); the chestnut hair a little darker and less red (same in the aux build).",
+ "notes_r11": "r11 (verify-r6 #6): auburn-chestnut hair to match her portrait (was flat dark brown)",
+ "atlas": {
+  "hair_boost": 1.5,
+  "bake_margin": 32,
+  "waves_boost": 2.2,
+  "pack_margin": 0.005,
+  "snap_tiny": {
+   "px2": 3.0,
+   "w_px": 0.75,
+   "max_dist": 0.004,
+   "mats": {
+    "hair": {
+     "px2": 10.0,
+     "w_px": 2.0
+    }
+   }
+  }
+ },
+ "notes_r12": "r12 (verify-r7 #4/#5/#6): real shoes (an open upper on the last cut by the topline, a welted sole and a stacked heel in geometry, footwear.shoe_pair2) with the slacks' hem 8 mm under the ankle over their collar; brown hair as in her portrait with set waves across the shell and a front roll swept up bigger on her right and lumpy along its length; living skin (mottle, pores, faint freckles, rosy nose and cheeks); grey-blue eyes less saturated; hair and headgear at 1.5x texel density in the atlas",
+ "notes_r13": "r13 (verify-r8 #5/#6: 'a smooth slab helmet with a hard temple edge', 'one smooth band over a very high bald-looking forehead', 'mannequin faces'): the hair a set of curls and waves as a surface (hair.curl_tex: Voronoi curl crowns and crevices with clumped colour, baked into the atlas), rounded clumps in the hair mass (hair.lumps, stronger at the sides), a soft hairline fade (hair.edge_taper); the face softer and warmer - fuller cheeks, a less pointed chin, a shorter nose, a gentle smile (mouth-corner-puller 0.35), warm ruddy skin with more freckles, grey-blue eyes (the 'grey' iris: the saturated 'blue' read as doll's eyes) and lighter, softer brows ; civilian: the hairline brought down 2 cm (hair.lower) and the front roll lumpier, more twisted and wrapped round the temples (no temple cut) ; MakeHuman's lighter hand UV island darkened to the forearm's tone at the wrist seam (skin.wrist_even: a face-corner colour on the hand island's corners, fading over 5 cm from the seam: the 'lighter rectangular patch at the wrist / palm heel' of verify-r8) ; z-fight (verify-r8: 4 dense A/B px in walk 0.3 hip y20): the handbag's flap a 3 mm leather slab 1.6 mm clear of the bag's body all round (it dived into the body: a line of equal depth where her fingers hold it) and the belt 5.5 mm over the coat (4.5) ; r13b (the r13 z-fight sweep: the belt's and its tongue's top rims seen from above): solid_kit - closed kit islands drop their back faces at run time (a band's knife edge tied its crown and underside in depth) ; r13c: the kerchief knot re-wound outward (its lathe lobes were inside out, so the LIGHTS OUT back-face shade drew the knot nearly black from behind) - now lit like the kerchief and marked solid with the rest ; r13c (the r13 ear close-ups: silver strips and pinholes in the ears): the skin round the ears is held in the body collapse like the ears (18 mm ring) and folded triangles relaxed or wound back",
+ "solid_kit": true,
+ "keep_eyes": 1.0,
+ "keep_lips": 1.0,
+ "keep_neck": 0.45,
+ "collapse_symmetry": true,
+ "relax_folds": {
+  "max_deg": 50.0,
+  "iters": 8,
+  "below_eyes": 0.045
+ },
+ "body_floor": 6620,
+ "drape_chest": {
+  "method": "field",
+  "z_lo": 0.02,
+  "z_hi": 0.045,
+  "sector_deg": 84,
+  "fade_deg": 22,
+  "fade_z": 0.035,
+  "dz": 0.004,
+  "dth_deg": 2.0,
+  "sigma": 0.024,
+  "sigma_z": 0.02,
+  "allow": 0.012,
+  "reblur": 3,
+  "below_apex_deg": 68,
+  "flatten": 0.15
+ },
+ "notes_r14": "r14 (verify-r9 #4/#5/#7/#12/#6): the bodice and the jacket front drape over the bust - the body's front is draped before any garment grows from it (drape_chest: rows and columns take their upper envelopes, so the cloth spans the cleavage and falls straight from the apex, apex rounded, mound 15 % flatter); a woman's face matching the portrait (head-age +0.25, fuller cheeks and lips, a softer chin, eyes no larger than life, a lower forehead; a pencilled lash line, the lids evened to skin - the MakeHuman texture's wet red eye openings showed as red rims - and a little rouge; rose lips); the portrait's 1940s sides (hair.side_waves: set waves over the top half of each ear ending in a rolled curl level with the lobe); the eyes and lips held whole and the collapse mirror-symmetric; the neck held (keep_neck) and folds relaxed (relax_folds) - the dark diagonal crease from under the ear to the collar was the atlas AO of a folded collapse sliver; the front roll as three curls of different sizes (hair.roll_pieces), not one band",
+ "lashes_mesh": "upper",
+ "keep_eyes_r": 0.02,
+ "keep_lips_r": 0.008,
+ "cover_feet": 0.1,
+ "notes_r14b": "r14 (verify-r9 minor: 'pale/tan flakes at the trouser hem'): the shoe's counter showed through the slacks a finger's breadth over the hem - the slacks' coarse facets (460 tris) cut through the counter's curve between their vertices, so the vertex-by-vertex clearance never moved one. layers.drape slacks over shoes: every shoe vertex is projected onto the slacks and the face it lies under is pushed out until it clears the leather by 2.5 mm",
+ "notes_r16_face": "r16 (verify-r10 #5: 'both Larks' faces still read young/androgynous next to the ~30-year-old woman of the HUD portrait'): a heart-shaped face - a narrower, softer jaw and chin under fuller, higher cheeks (head-invertedtriangular, chin width/bones down), a smaller mouth with fuller lips and a drawn cupid's bow, a narrower nose, faint laugh lines and lower lids (eye-bag), age 30; thin arched brows (MakeHuman eyebrow010, the thick straight eyebrow001 read as a man's) a little lighter; warmer, rosier skin and lips. The hand island's tone measured against the forearm in the skin texture and applied to the whole hand (wrist_even auto/whole: verify-r10 'hand paler than the wrist, with a seam line').",
+ "notes_r16_hair": "r16 (verify-r10 #5: 'the front roll = three smooth faceted tubes, sausage links'; 'a dark sliver where the scarf edge meets the hair'): no tube at all - the front is a run of overlapping set waves under the kerchief's edge (hair.fringe style 'tufts': pillow locks rooted under the band, swept sideways from a parting over her left brow, rounded curled ends at different heights, knife-thin rims on the hair under them), rooted under the kerchief so no gap shows at its edge.",
+ "notes_r17": "r17 (verify-r11): idle_grethe / smalltalk / smalltalk_idle / crouch_idle_lark lay her left hand on her own handbag (measured on the skirt-rig spoke that carries it, in the pelvis-carried frame) and abduct the right arm 6 deg off the skirt - no forearm through the bust (#1); walks, crouch walk and throw keep the left hand outside the bag (#1 extra). The front hair is one sheet of set hair (front_waves) rising out of the hairline (root_s: no lip standing off the forehead), swept from a side parting in slanted set waves (crest_pow 1.5), a low swell toward her right temple (a separate barrel roll stood off the temple as a ledge), both ends fading to nothing and diving under the side hair (no cut end, no visor corner), combed-strand material with clumps (#2: 'faceted clay chunks, a jagged shard at the left end'); the side-wave curls and the rolled twist end in rounded caps (#3: 'needle thorns at the ears'); the scalp under the side hair darkened (scalp_under_hair: no pink fleck at the temple, #2); the watch strap and case ride on the wrist skin's weights (watch_skinned, #4); the face a little older (age 33, head-age 0.6, less cheek volume, higher cheekbones, eyes not enlarged, laugh lines and lower lids up: residual 'younger than the HUD portrait'). The top of the ear stood 1-2 mm out through the side hair (the 'pink fleck at the temple'): skin.press_under_hair presses the skin at the sides of the head that lies outside the hair 1.5 mm under it, before and after the collapse. The front sheet holds its gap until the last stretch of each end and then crosses into the side hair steeply (dive_e, root_gap_s: a shallow crossing laid a wide band of hair within 0.3 mm of hair).",
+ "notes_r20_hair": "r20 (verify-r14 hair minor: 'Lark temple roll still a protruding tube at y290/y330'): the r19 roll lay ON the front waves' right end as a 4 cm sausage running up under the kerchief (its axis 0.75 R out over the waves). It is now the waves' own end curling under at her right temple: a short fat roll (1.3 cm long, R 11.5 mm) whose axis sits on the waves' surface (sink 0.1) so half of it is buried in them, wound with nine strand bundles turning 1.6 times along it, its front a shallow dome turning into a deep dimple where the hair turns in; its back end dives under the kerchief. The front waves' lower edge rises out of the skin without a lip (lip 0) and wanders more (edge_jag 9 mm), and the band carries more clumps. Its tuck under the kerchief stays 3 mm: at 4.5 mm (r20a) the top row ran up inside the kerchief's forward-folded front hem and came out through its top as a dark slit over the forehead (hairF_y0; bl_outcap: six vertices 7-8 mm outside the cloth)",
+ "notes_r21_side_hair": "r21 (verify-r15 #4: 'the side/nape hair under the kerchief an angular dark slab'): the side-waves sheet had 11 x 6 vertices (a few big flat facets) and one straight front edge from the shell to the curls; it is 19 x 12 with deeper set waves (4.2 mm, 3.4 across) and clumps, its front edge reaches forward in uneven locks (front_jag: up to 6 deg, 1.3 waves down the side, never back - that bared the skin under the shell at the temple), and the hair's AO floor is 0.7 (bake: 0.55 elsewhere) - under the kerchief it was baked near black",
+ "keep_ears": 1.0,
+ "keep_ear_ring_w": 0.6,
+ "keep_ears_covered": {
+  "w": 0.6,
+  "band": 0.008,
+  "reach": 0.03,
+  "subdiv": 2,
+  "subdiv_band": 0.008,
+  "subdiv_ring": 0.01,
+  "subdiv_ramp": 0.003,
+  "shell_skip": true
+ },
+ "notes_r25": "r25 (verify-r19): keep_eyes 0.9 -> 1.0 - the lid loops held whole through the body collapse, the eye opening a smooth almond with no jagged polygon or white sclera spike at the outer corner (#1); keep_ears 1.0 + keep_ears_covered {w 0.6, band 4 mm, reach 3 cm}: the part of each ear seen below/outside the hair (rays out from the head's axis that miss the hair) kept whole with a 4 mm band of the hidden part round it, the rest under the hair at 0.6 - a rounded lobe instead of a 6-8-sided flat-shaded wedge (#2) - and keep_ear_ring_w 0.6; body_floor 4600 -> 6500 (eyes and ears whole take ~1700 triangles more of the head; hands 1072 -> 1220, bare limbs 128 -> 140). Held whole, the ear brought up three old hidden faults as dark spikes at the hair's edge, each fixed at its source: skin.press_under_hair.horizontal (the press rays run level from the head's axis at each vertex's own height - from a point above the ears they dragged the visible lobe up under the curls), skin.scalp_under_shell_facing 0.2 (the back of the ear, facing the head, is no longer pushed out through the hair), side_waves.press_follow {dz 0, ramp 12 mm, smooth 16} (the ear's press starts at the curl line's own height round the head and is ironed out - no folds where rim and bowl crossed). side_waves.curls[0] starts at u 0 (the side hair's lower edge ran ~2 cm uncurled in front of the ear, a ruler-straight cut ending in a corner over the lobe, #2) with its own options {n 30 rings per u, taper_first 3} and curl_cap_rings 3: the curl runs on to the sideburn and ends there in a rounded, tapering tip, not a flat wedge; atlas.snap_tiny as the aux's (r24) for the curls' smaller UV islands.",
+ "notes_r26": "r26 (verify-r20 #1): keep_ears_covered {w 0.6, band 4 -> 8 mm, reach 3 cm, subdiv 2, subdiv_band 4 mm, subdiv_ring 10 mm}, body_floor 6500 -> 6620. The lobe held whole in r25 was still MakeHuman's ear at its base density: at close ear zoom its outline was 5-6 straight segments meeting in one pointed vertex at the bottom, with flat lighter facets on its upper plane (earz/earhi y250-y290). The seen part of each ear, the hidden part within 4 mm of it and the head skin within 10 mm of the seen lobe (held whole too: collapsed with the ring round the ears it was a strip of long slivers from the lobe's bottom up behind it to the hair - subdivided alone, the lobe kept one straight edge down its back with a corner at the bottom) are Loop-subdivided twice in place after the body collapse and the presses (shell.loop_subdivide_region: inner edges only, the patch's border verts fixed and its border edges unsplit, faces outside untouched; 113 -> 1603 faces, body +1490 triangles) and pressed under the hair once more. The lobe's outline is a smooth curve with a rounded bottom, it hangs from the head in a soft curve and its shading is smooth, as on Tonino's ears. The 8 mm hold band keeps whole the fold the 0.6 collapse left in the covered ear just above the seen part (a pale wedge at the lobe's front-top under the curl's end in r25). The floor pays for the held ring and band: hands 1228 and bare limbs 144 triangles (r25 1220 / 140).",
+ "notes_r27": "r27 (verify-r21 #1/#4/#6): keep_ears_covered.shell_skip true, subdiv_band 4 -> 8 mm, subdiv_ramp 3 mm. At close ear zoom the right lobe's back edge, where it goes under the curl, showed a separate pale fin (earhi y240-y260), a stair-step notch (y270), its top corner as a sharp beak toward the hair (y280/y290) and a doubled edge - two dark lines with a pale strip - down its back (earz y240); r25 had one clean edge. Horizontal cross-sections of the head found a closed self-intersecting loop at the lobe's back root just under the curl, absent before the collapse and in r25: r26's wider band held whole round the seen lobe (4 -> 8 mm) brought those verts into skin.scalp_under_shell (r12), which pushed a few of them ~1.5 mm in along their own normals while their neighbours stayed, folding the back of the lobe over itself (the fin, the notch, the beak). The verts held whole round the seen lobes (the seen part, the band, the head-skin ring) are now left out of that pass (skin.scalp_under_shell `skip`: never collapsed, so no decimated triangle of them can stand out through the shell, and they are pressed under the hair on their own) - 60 -> 28 head verts moved by it. The subdivision patch now takes the whole held band (8 mm: no held strip left coarse between the patch and the collapsed skin) and its smoothing fades in over 3 mm from the patch border (shell.loop_subdivide_region `ramp`): smoothed at full strength right up to the fixed border, the strip of faces along it stood at its own angle down the back of the lobe - the second line of the doubled edge (without the ramp the fold is gone but the doubled edge stays). The rounded U bottom is unchanged. Patch 113 -> 167 faces (x2: 1603 -> 2407), LOD0 20770 -> 21520 tris."
+}

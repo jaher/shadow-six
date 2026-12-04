@@ -1,0 +1,525 @@
+{
+ "id": "tonino",
+ "notes": "LIGHTS OUT guest, key 7. Tonino Esposito, 15, a scugnizzo of the Quartieri Spagnoli, Naples, Sept 1943. Slight and underfed (1.60 m) but a teenager, not a small child: the body macro uses 16.5 y (MakeHuman's 15 y reads younger); canon age stays 15. Original design: sun-bleached pale flat cap worn pushed back over a black curly mop, ears that stick out, a faded wine V-neck jumper outgrown (ends above the waistband) with patched elbows over a collarless shirt, short trousers on a knotted cord belt, bare shins, cast-off brown army ankle boots too big, a blue-grey rag knotted at the side of the neck, a drawstring stone pouch on the left hip and two contraband cigarette packs tucked behind the cord. No insignia. Must not resemble any 1999 expansion character.",
+ "body": {
+  "age_years": 15.0,
+  "gender": 1.0,
+  "muscle": 0.42,
+  "weight": 0.3,
+  "proportions": 0.42,
+  "height_m": 1.6,
+  "modifiers": {
+   "head/head-scale-horiz-decr": 0.0,
+   "cheek/cheek-bones-incr": 0.05,
+   "chin/chin-prominent-incr": 0.06,
+   "chin/chin-width-decr": 0.2,
+   "chin/chin-bones-decr": 0.15,
+   "nose/nose-scale-vert-decr": 0.15,
+   "nose/nose-septumangle-incr": 0.25,
+   "nose/nose-scale-horiz-incr": 0.0,
+   "nose/nose-hump-decr": 0.3,
+   "eyes/eye-scale-incr": 0.12,
+   "eyes/eye-trans-out": 0.08,
+   "eyebrows/eyebrows-trans-down": 0.2,
+   "mouth-corner-puller": 0.0,
+   "ears/ear-flap-incr": 0.4,
+   "ears/ear-scale-incr": 0.15,
+   "neck/neck-scale-horiz-decr": 0.3,
+   "forehead/forehead-scale-vert-incr": 0.15,
+   "head/head-oval": 0.05,
+   "cheek/cheek-volume-incr": 0.1
+  }
+ },
+ "skin": {
+  "base": "young_caucasian_male",
+  "tint": [
+   1.04,
+   0.92,
+   0.8
+  ],
+  "ruddy": 0.15,
+  "stubble": 0.0,
+  "sunburn": 0.45,
+  "dirt": 0.3,
+  "scrapes": [
+   "knee_l",
+   "shin_r"
+  ],
+  "seed": 71,
+  "legs_dirt": 0.9,
+  "scalp_tint": 0.9,
+  "freckles": 0.45,
+  "mottle": 0.22,
+  "pores": 0.3
+ },
+ "eyes": {
+  "iris": [
+   0.2,
+   0.12,
+   0.08
+  ],
+  "texture": "brownlight",
+  "sat": 0.72,
+  "atlas_boost": 3.2,
+  "contrast": 0.14,
+  "value": 0.92
+ },
+ "brows": {
+  "asset": "eyebrow010",
+  "color": [
+   0.05,
+   0.04,
+   0.035
+  ]
+ },
+ "hair": {
+  "style": "mop",
+  "color": [
+   0.33,
+   0.215,
+   0.14
+  ],
+  "length": 0.02,
+  "side_length": 0.017,
+  "nape_length": 0.015,
+  "curl": 0.0085,
+  "lower": 0.032,
+  "seed": 5,
+  "tris": 900,
+  "rim_soft": [
+   3,
+   4
+  ],
+  "rim_jag": [
+   0.03,
+   0.006,
+   55,
+   0.7
+  ],
+  "fringe_min": 0.008,
+  "locks": false,
+  "locks_front": 0,
+  "locks_side": 2,
+  "locks_nape": 3,
+  "fringe_z": 0.016,
+  "edge_taper": [
+   0.012,
+   0.3
+  ],
+  "fringe": {
+   "style": "tufts",
+   "span": 43,
+   "locks": 18,
+   "len": [
+    0.007,
+    0.019
+   ],
+   "width": [
+    0.012,
+    0.02
+   ],
+   "thick": 0.003,
+   "thin": 0.5,
+   "root_len": 0.008,
+   "root_up": 0.004,
+   "gap": 0.0011,
+   "tip_gap": 0.0008,
+   "belly": 0.0008,
+   "sweep_deg": [
+    55.0,
+    125.0
+   ],
+   "hook": 0.3,
+   "strays": 6,
+   "stray_len": 0.6,
+   "stray_width": [
+    0.006,
+    0.01
+   ],
+   "rows": 8,
+   "end_rows": 4,
+   "cols": 6,
+   "drape": 0.4,
+   "cap_clear": 0.0015,
+   "shell_below": 0.003,
+   "seed": 17,
+   "w_var": [
+    0.8,
+    1.3
+   ],
+   "l_var": [
+    0.5,
+    1.25
+   ],
+   "end_r": 0.75,
+   "hook_mul": 1.2,
+   "outward": 0.5,
+   "root_jit": 0.01,
+   "layer_swap": 0.3,
+   "stray_hook": 1.6,
+   "turn_pow": 1.15,
+   "lumps": 0.0004,
+   "lump_freq": 300.0,
+   "root_rows": 1,
+   "pos_jit": 0.6,
+   "hook_span": 0.8,
+   "flow": {
+    "strand_across": 700.0,
+    "strand_along": 30.0,
+    "strand_lo": 0.74,
+    "strand_hi": 1.26,
+    "crest_shade": [
+     0.72,
+     1.16
+    ],
+    "strand_bump": 0.5
+   },
+   "mat": {
+    "rough": 0.84,
+    "clump_lo": 0.86,
+    "clump_hi": 1.14
+   }
+  },
+  "rough": 0.9,
+  "curl_tex": {
+   "cell": 0.011,
+   "bump": 0.35,
+   "depth": 0.0012,
+   "crevice": 0.1,
+   "crown": 2.0,
+   "rough": 0.92
+  },
+  "ao_floor": 0.7,
+  "rim_clumps": {
+   "seed": 23,
+   "spacing": [
+    11.0,
+    22.0
+   ],
+   "width": [
+    0.42,
+    0.62
+   ],
+   "depth": [
+    0.3,
+    1.0
+   ],
+   "k": 6.0,
+   "stray": 0.2,
+   "ear": {
+    "amp": 0.3,
+    "half": 0.02,
+    "smooth": 8
+   }
+  }
+ },
+ "facial_hair": "none",
+ "glasses": false,
+ "outfit": "civ_boy_naples",
+ "outfit_opts": {
+  "shirt": [
+   0.7,
+   0.66,
+   0.56
+  ],
+  "jumper": [
+   0.3,
+   0.1,
+   0.11
+  ],
+  "patches": [
+   0.4,
+   0.36,
+   0.3
+  ],
+  "trousers": [
+   0.3,
+   0.27,
+   0.22
+  ],
+  "rolled": true,
+  "boots": [
+   0.2,
+   0.12,
+   0.07
+  ],
+  "boot_extra": 0.006,
+  "scarf": [
+   0.36,
+   0.42,
+   0.46
+  ],
+  "scarf_knot_deg": 28,
+  "cord": [
+   0.55,
+   0.48,
+   0.34
+  ],
+  "pouch": [
+   0.48,
+   0.42,
+   0.32
+  ],
+  "cig_band": [
+   0.5,
+   0.16,
+   0.12
+  ],
+  "cig_up": -0.03,
+  "cig_in": 0.0065,
+  "cig_paper": [
+   0.7,
+   0.66,
+   0.54
+  ],
+  "rag_thick": 0.004,
+  "rag_width": 0.04,
+  "rag_z0": 0.006,
+  "rag_knot": "flat",
+  "rag_creases": 3,
+  "rag_twist": 1.3,
+  "rag_lift": 0.0035,
+  "rag_end_lift": 0.0035,
+  "rag_weight_smooth": 8,
+  "cig_gap": 0.009,
+  "jumper_tris": 2250,
+  "laces": [
+   0.62,
+   0.56,
+   0.44
+  ],
+  "shoe_last": {
+   "model": 2,
+   "heel_h": 0.017,
+   "sole_t": 0.011,
+   "welt": 0.0052,
+   "heel_inset": 0.001,
+   "shaft": 0.062,
+   "shaft_off": 0.0045,
+   "stations": 12,
+   "arc": 12,
+   "sole_stations": 11,
+   "shaft_ring": 12,
+   "shaft_hold_max": true,
+   "shaft_skin": 0.0015
+  },
+  "jumper_dense": 0.6,
+  "jumper_sym": true,
+  "lace_style": "flat",
+  "lace_rows": 5,
+  "lace_from": 0.0,
+  "lace_to": 0.056,
+  "lace_half": 0.0105,
+  "rag_tail_scale": 0.45,
+  "jumper_nrm": 0.3,
+  "jumper_elbow_dense": {
+   "w": 0.6,
+   "r0": 0.05,
+   "r1": 0.09
+  }
+ },
+ "kit": [
+  "rope_belt",
+  "stone_pouch",
+  "cig_packs_waist",
+  "elbow_patches",
+  "neck_rag",
+  "laces_loose"
+ ],
+ "headgear": {
+  "type": "flat_cap_soft",
+  "color": [
+   0.66,
+   0.61,
+   0.5
+  ],
+  "offset": {
+   "pitch_deg": -13,
+   "up": 0.0
+  },
+  "trim_margin": 0.012,
+  "keep_fringe": true,
+  "seed": 11,
+  "tuck_hair": true,
+  "closed_peak": true,
+  "peak_thick": 0.005,
+  "seat": 0.0018,
+  "cloth_peak": true,
+  "segs": 56,
+  "crown_rows": [
+   0.16,
+   0.32,
+   0.46,
+   0.58,
+   0.69,
+   0.79,
+   0.88,
+   0.95
+  ],
+  "dent_scale": 0.25,
+  "side_dz": 0.02,
+  "side_over": 0.007,
+  "tweed": {
+   "flecks": [
+    [
+     0.36,
+     0.27,
+     0.18
+    ],
+    [
+     0.46,
+     0.44,
+     0.41
+    ],
+    [
+     0.55,
+     0.36,
+     0.24
+    ]
+   ],
+   "pitch": 0.007,
+   "rib": 0.0024,
+   "fleck_scale": 230.0,
+   "fleck_size": 0.28,
+   "amp": 0.2
+  },
+  "edge_roll": [
+   25,
+   55,
+   90
+  ],
+  "side_rows": [
+   0.15,
+   0.32,
+   0.5,
+   0.68,
+   0.85
+  ],
+  "req_smooth": 10.0,
+  "rest_on_peak": 0.0018,
+  "peak_blend": [
+   24,
+   4
+  ],
+  "peak_blend_smooth": true,
+  "trim_band": 0.012
+ },
+ "weapon": {
+  "primary": null
+ },
+ "guest": {
+  "key": 7,
+  "role": "tonino",
+  "campaign": "BCD",
+  "can_crawl": true,
+  "tied_hands_until_freed": false,
+  "props": [
+   "stone",
+   "cig_pack"
+  ]
+ },
+ "clean_edges": true,
+ "layers": {
+  "gap": 0.0024
+ },
+ "keep_hands": 1.0,
+ "hand_tris": 2800,
+ "keep_wrist": {
+  "r": 0.04,
+  "w": 0.8,
+  "pow": 1.0
+ },
+ "keep_ear_ring": 0.012,
+ "body_floor": 9700,
+ "keep_thighs": 0.25,
+ "notes_r12c": "r12b z-fight follow-up: the bare thighs (knee up to the shorts) held at 0.25 in the body collapse and the body at 3975 tris (LOD0 11994) - collapsed to a few long triangles, the inner knee folded over itself in the walk (A/B flips in the hip and hem views); the neck rag's weights smoothed over its band (rag_weight_smooth 8): dead, the head tipped back, its sections turned over at the nape",
+ "notes_r9": "r9 (verify-r4 #6d/#11): a slight even grin (mouth-corner-puller 0.45 -> 0.2: the stretched lips parted unevenly into a smirk), the chin and mouth held in the body collapse (build_char keep_face), the fringe under the cap peak softer and shorter (fewer, rounder locks: it read as a jagged black band)",
+ "notes_r10": "r10 (verify-r5): the fringe under the cap is a run of small curl clusters at different heights over a short sheet, with a few curls escaping at the temples (no sawtooth band); the cap crown is a smoother dome (32 segments, 7 rows, shallow dents) whose band sits higher over the ears with less overhang at the sides; oversized ankle boots on a last with the top laces undone and the ends hanging.",
+ "notes_r10b": "r10b: the fringe sheet 16 columns, each lock ending in a pair of four-sided curls of 4 rings, 3 more part way down and 4 at the temples (1772 tris in r10 squeezed the body to its 3800 floor: the bare knees' crease folded inside out in the walk, back faces flickering at the back of the knee; three-sided curls saved tris but read as black paper scraps up close); the cigarette band 2 mm over the packs",
+ "notes_r11": "r11 (verify-r6 #4/#6): dense dark curls (more, smaller curl cards: no skin between them), the cap a warm cream-grey tweed (was near white) with a rounder crown (36 segments) to match the portrait",
+ "atlas": {
+  "hair_boost": 1.5,
+  "bake_margin": 32,
+  "waves_boost": 2.0,
+  "ao_samples": 64,
+  "jpeg": {
+   "quality": 90,
+   "chroma444": true
+  },
+  "snap_tiny": {
+   "px2": 3.0,
+   "w_px": 0.75
+  }
+ },
+ "notes_r12": "r12 (verify-r7 #3/#4/#5/#6): the curly fringe covers the forehead under the band between its clumps (min_len 11 mm, standing 4.5 mm proud, 13 locks with curl clusters) instead of black chips on bare skin; a cream tweed cap (herringbone twill and coloured neps, hg tweed) with a smoother crown (40 segments, 8 rows, shallower dents); cast-off army ankle boots on the new shoe model (the shaft rises from the cut collar itself, snug, a size too big); freckles, mottle and pores on the skin; hair and cap at 1.5x texel density",
+ "notes_r12b": "r12b (verify-r7 #3 again: the r12 fringe still read as a row of black beads): the sheet under the peak reaches 14 mm down between the locks (no forehead between the curls), 18 smaller curls (4-8.5 mm) at different heights over the locks instead of 8 big ones on a line, and the hair a warmer dark brown so the curls read as hair in the cap's shadow",
+ "notes_r13": "r13 (verify-r8 #3: 'the fringe reads as about 18 faceted black lumps on a flat dark band; in 3/4 he reads as an adult man with no hair mass'): no bead curls - the hair under the cap is a mass of curls as a surface (hair.curl_tex: Voronoi curl crowns and crevices, baked into the atlas colour and normal map), a deeper mop at the sides and the nape (17 / 15 mm) that bulges out under the cap's band, and the fringe 11 big rounded locks of 12-26 mm (9.5 mm bulge) hanging from under the peak in a warmer dark brown; the face a boy's: the 15-year macro (canon age), fuller cheeks, a softer chin, larger eyes and a shorter nose, the head rounder ; r13c (the r13 ear close-ups: a silver strip and a dark notch at the front of the ears): keep_ear_ring 0.012 - the skin where the ear joins the head is held in the body collapse like the ears (the wider default ring left a thin dark crease on his right cheek), and the collapse's folded triangles are relaxed or wound back (shell.unfold_collapse)",
+ "crease_shade": {
+  "parts": [
+   "outfit_trousers"
+  ],
+  "width": 0.07,
+  "up": 0.1,
+  "strength": 0.6,
+  "spec_occlusion": 0.95
+ },
+ "notes_r13b": "r13 (verify-r8 minor: 'a pale flat gusset sheet between the legs' in the crawl): the crotch of the shorts is a crease always in shadow - crease_shade darkens the cloth there in the bake (60 % on the midline, feathered over 7 cm across and 10 cm up) and gives it specular occlusion (_mask.z: no fibre sheen and no sky reflection - the 'pale sheet' was the dark cloth seen at a grazing angle with the legs spread, lit by the sheen and the environment alone) ; r13b: no mouth-corner-puller - on his young male mouth it opened both lip corners into small pockets showing the dark wet inner mouth (a 'lip-ring' fleck at face zoom, pre-existing since r9); a neutral boy's mouth instead ; r13b (the r13 z-fight sweep): the neck rag 1 mm further off the neck (rag_lift 3.5 mm: in the throw's follow-through, head back, the rag's knife edge met the stretched neck skin) and solid_kit (closed kit islands drop their back faces at run time: the rag's crown and underside tied in depth at its edge when he lies dead)",
+ "solid_kit": true,
+ "keep_eyes": 1.0,
+ "keep_lips": 1.0,
+ "keep_face_w": 0.7,
+ "collapse_symmetry": true,
+ "drape_chest": {
+  "method": "field",
+  "z_lo": 0.02,
+  "z_hi": 0.045,
+  "sector_deg": 84,
+  "fade_deg": 22,
+  "fade_z": 0.035,
+  "dz": 0.004,
+  "dth_deg": 2.0,
+  "sigma": 0.03,
+  "sigma_z": 0.025,
+  "allow": 0.02,
+  "reblur": 2,
+  "below_apex_deg": 70,
+  "flatten": 0.75
+ },
+ "notes_r14": "r14 (verify-r9 #3: 'the mouth lopsided and pinched, a pale bulge on the upper lip', 'the fringe a hard stepped edge with square notches', 'breast-like mounds on the jersey'): the eyes and the lips held whole in a mirror-symmetric body collapse with a higher floor; the fringe's locks rounded (half-round lobes of different lengths, not rectangles); the jersey grown from a draped, flattened chest (drape_chest flatten 0.7: no pectoral or nipple mounds)",
+ "keep_eyes_r": 0.02,
+ "keep_lips_r": 0.008,
+ "keep_neck": 0.45,
+ "relax_folds": {
+  "max_deg": 50.0,
+  "iters": 8,
+  "below_eyes": 0.045,
+  "temples": {
+   "max_deg": 30.0,
+   "iters": 10,
+   "below": 0.01,
+   "above": 0.03,
+   "min_x": 0.045,
+   "ahead": 0.045,
+   "eye_clear": 0.035
+  }
+ },
+ "rim_back": true,
+ "notes_r14b": "r14 (the r14 z-fight sweep, throw_stone 0.25 chest y225: 2 dense A/B pixels at the right side of the neck): the jumper's neckline rim strip (the fold back onto the skin, cloth thickness) lies 82 deg off the jumper's surface; in the throw's wind-up the shoulder row swings down onto it (4 deg) and the strip's back face tied with the jumper's front. rim_back: every garment rim strip drops its back face at run time (its far row flagged in _mask like a solid kit island) - that side only ever looks into the closed space under the cloth. keep_neck + relax_folds as the Larks (the neck skin keeps a plain surface in the collapse)",
+ "notes_r16_shoes": "r16 (verify-r10 minor: 'Tonino's shoes are smooth featureless blobs, no laces or welt'): real laces on the instep (kit laces_loose: criss-crossed between two eyelet rows, the top pair undone with the ends hanging down the sides) over the painted ones, and a wider welt (5.2 mm) standing out round the upper.",
+ "notes_r17": "r17 (verify-r11): idle_tonino is fists on his hips (akimbo, carried by the chest: no forearm through the cord belt or the cigarette packs, #1b) and walk/walk_fast_tonino keep the left hand off the stone pouch; the jersey's upper front round the V is graded part way out of the collapse (jumper_dense 0.6, falling off 8 cm below the V and 6 cm to the sides) with a mirror-symmetric collapse and 1800 tris - r16's long triangles fanned from one corner of the V skinned into 'a stiff flat placket flap standing proud' (#5); the boots are bar-laced with flat 3.4 x 1.1 mm cotton laces lying on the leather in front of the opening (lace_style flat: each bar sinks into its eyelets, no painted rungs), the undone top pair's ends hang down the boot's sides on its surface and stop 12 mm over the sole (#6: 'lace ends through the sole, laces read as scratched wire'); the fringe is clumped and uneven (15 locks + 6 strays, position jitter 0.55, lengths x0.62-1.25, widths x0.65-1.4, roots up to 6 mm apart, 60 % hooked with 25-80 deg sweeps late along the lock, rounder ends, bumpier, rougher) instead of 'a row of even glossy drips' (#7).",
+ "notes_r18": "r18 (verify-r12): the jersey's knit normal at 0.3 (jumper_nrm: the full-strength knit read as a moire at close zoom); the rag's tails shorter (rag_tail_scale 0.45: crawling, they lay over the forearm as shards) and its knot turned 28 deg; the cigarette packs 6.5 mm out (cig_in: their tops within 0.3 mm of the shorts); the fringe as comma curls (variant C, no row of even glossy drips); the fists rounded - the hands locked in the body collapse and then collapsed on their own to hand_tris 2800 (build_char: in the body collapse, held at 0.9, their short fingertip edges went first and the curled fingertips read as faceted crystals from the side and from behind), the forearm next to the hand held on a ramp (keep_wrist: no pale fold across the back of the wrist where the dense hand met the forearm), the body floor raised by what the hands gained (5100 -> 6660: the face, limbs and the rest keep their r17 density)",
+ "notes_r22_hair": "r22 (verify-r16 #4: the lower hair outline 'breaks into sharp triangular polygon teeth at the nape'; 'a pale bluish streak at the ear root at y120'): hair.rim_soft [3, 4] - the rim zone's border cut into four pieces before the tufts are drawn (the scalp group's border has a vertex every ~1 cm: the tufts were polylines of a few straight segments), a finer uneven term, the tips rounded along the border in four passes; relax_folds.temples - the collapse's sharp vertical skin fold in front of each ear (above the face band the relaxation covered) relaxed over the ears' height on the sides of the head",
+ "keep_hairline_skin": {
+  "w": 0.65,
+  "band": 0.015,
+  "reach": 0.03,
+  "below_ear": 0.015,
+  "scalp_w": 0.3,
+  "scalp_reach": 0.045
+ },
+ "notes_r23": "r23 (verify-r17 #1/#9/#16 REGRESSION: 'a pale, scar-like streak running down from the outer corner of each eye'; #2/#12/#17: 'a gap behind the top of his left ear, between the hair and the ear, and the cap's beige lining shows through it'): relax_folds.temples reaches no further forward than 4.5 cm in front of the ear's centre and no nearer than 3.5 cm to an eyeball (r22's |x| > 4.5 cm alone took in the outer eye corner and left a lit ridge where the relaxed cheek met the held eye ring); keep_hairline_skin holds the head skin the hair and the cap leave uncovered and 15 mm under their edge in the body collapse, so the skin under the hair's notch over each ear keeps its shape instead of sinking into the hollow the collapse leaves under the cap; hair.rim_clumps - the nape and side outline drawn as curl clumps at random spacings (11-22 deg), each its own width and drop, joined by a smooth maximum so the hollows between them are soft, a narrow stray curl now and then (the sines of fixed period drew one even scallop after another); headgear.trim_band 12 mm - the hair runs that far up under the cap's band instead of ending at its edge (the pale notch between the curls and the band); keep_hairline_skin.scalp_w 0.3 - the scalp under the cap within 4.5 cm of the hair's edge held lightly in the collapse (free, it went down to a pyramid 2-3 cm inside the skull above the ears); body_floor 6660 -> 6700 pays for the scalp so the limbs keep their r22 density ; the atlas is written 4:4:4 at quality 90 with 64 AO samples (atlas.jpeg / ao_samples, as the aux: Blender's 4:2:0 JPEG blotched small islands with their neighbours' colours and softened the normal map's X/Y)",
+ "keep_ears": 1.0,
+ "notes_r24": "r24 (verify-r18): atlas.snap_tiny - the hair rim's sub-texel UV islands (5-9 mm slivers dropping onto the skin, ~1 px2 each) take the texels of the hair face beside them instead of the gutter between islands (the pale slivers behind the ears and along the nape outline, #1/#2/#8/#9); hair.rim_clumps.ear - over the ears the clump profile at 0.3 of its depth both ways (never down straight over the ear), laid on the skin without the ears (a border point near the helix no longer snaps onto it) and rounded off by 8 passes of its own (no V-notch cut up toward the cap band, #3/#10); keep_ears 1.0 and keep_eyes 1.0 - the ears and the lids keep MakeHuman's own loops through the body collapse (the pinna was a diamond of 20 triangles, #6), the ring round them stays at 0.6 (keep_ear_ring_w) and body_floor 6700 -> 9700 pays for them (the bare limbs keep their r23 triangles).",
+ "keep_ear_ring_w": 0.6,
+ "notes_r24b": "verify-r18 jitter sweep (r24 first pass): tonino crawl 0.2 chest y135 showed 2 dense A/B px at the left elbow - the jumper sleeve folded flat on itself (two coplanar faces, one seen from behind): the collapse had taken the sleeve round the elbow down to 6 cm triangles spanning the whole of MakeHuman's forearm-weight jump (~0.25 -> 1.0 over the 2.5 cm round the joint), and in the crawl's 133 deg bend one turned over its shared edge onto its neighbour; the same geometry gave 8 non-dense px in r23, the re-packed atlas only changed the texel contrast. outfit_opts.jumper_elbow_dense {w 0.6, r0 5 cm, r1 9 cm}: the sleeve within 5 cm of each elbow joint is graded out of the jumper's collapse (falling off to 9 cm), so it keeps the body's own density there and bends with the skin under it; jumper_tris 1800 -> 2250 keeps the rest of the jumper at its r23 density (the held elbows take ~420 more triangles; at 2100 the upper back fell from 194 to 159 triangles and showed long facets). The weights stay MakeHuman's - a forearm-weight ramp 8 cm up the upper arm (tried first) folded the upper sleeve into a dark slit in the death pose and lifted the elbow patch's top edge into a hook in the idle."
+}
