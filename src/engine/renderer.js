@@ -539,6 +539,37 @@ export class Renderer {
     this._syncLUTPass();
   }
 
+  /**
+   * A grade the caller bakes (a lattice from engine/grade.js bakeLUTData: RGBA8, red fastest), uploaded into the
+   * renderer's one blend texture — the same texture from call to call (LIGHTS OUT e08's dawn moves its grade from
+   * 'night' to 'temperate' over the mission: a texture per step would pile up). The next setLUT / setTheater replaces it.
+   * @param {Uint8Array} data @param {number} [size] @param {string} [id] (diagnostics: renderer.lut.id)
+   */
+  setLUTData(data, size = 32, id = 'blend') {
+    let e = this._blendLUT;
+    if (!e || e.size !== size) {
+      e?.texture?.dispose?.();
+      e = this._blendLUT = { id, texture: makeLUTTexture(new Uint8Array(size * size * size * 4), size), size, intensity: 1 };
+    }
+    e.id = id;
+    e.texture.image.data.set(data);
+    e.texture.needsUpdate = true;
+    this.lut = e;
+    this._syncLUTPass();
+  }
+
+  /**
+   * The image-based light's strength (scene.environmentIntensity) for the lighting in place — a mission that changes
+   * its light as it plays (LIGHTS OUT e08's dawn); the materials bound to the environment follow. The next
+   * setTheater / setEnvironment sets it again.
+   * @param {number} v
+   */
+  setEnvironmentIntensity(v) {
+    if (!Number.isFinite(v)) return;
+    this.scene.environmentIntensity = v;
+    this._rebindEnvironment();
+  }
+
   _syncLUTPass() {
     const pass = this.passes?.lut;
     if (!pass) return;

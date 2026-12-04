@@ -107,7 +107,9 @@ export function pavementMaterial(surface, o = {}) {
     uPvMap: { value: new THREE.Vector4(o.trail?.width ?? 1, o.trail?.depth ?? 1, o.trail?.texture ? 1 : 0, S.normal ?? 1.0) },
     uPvTex: { value: new THREE.Vector4(1 / tile, S.pom ?? 0.03, POM_STEPS[o.quality] ?? 8, asphaltLike ? 1 : 0) },
     uPvTint: { value: new THREE.Color(...(o.tint || S.tint || [1, 1, 1])) },
-    uPvDirt: { value: new THREE.Color(...th.dirt) }, uPvFilm: { value: new THREE.Color(...th.film) }, uPvWeed: { value: new THREE.Color(...th.weed) },
+    // (`dirt`, opt-in per area: its joint / grime colour in place of the theatre's — a coal staithe's joints packed with
+    // coal dust, LIGHTS OUT e08; a tinted area's joints otherwise kept the theatre's pale earth and read paler than its stones)
+    uPvDirt: { value: new THREE.Color(...(o.dirt || th.dirt)) }, uPvFilm: { value: new THREE.Color(...th.film) }, uPvWeed: { value: new THREE.Color(...th.weed) },
     uPvWear: { value: new THREE.Vector4(o.wear ?? 0.5, o.cracks ?? S.cracks ?? 0.2, o.patches ?? 0, o.weeds ?? 0.3) },
     uPvWeather: { value: new THREE.Vector4(o.weather?.snow ?? th.snow, o.weather?.wet ?? th.wet, o.puddles ?? 0.3, o.film ?? 1) },
     uPvSlab: { value: new THREE.Vector4(...slab) },

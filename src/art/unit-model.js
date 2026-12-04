@@ -101,13 +101,15 @@ export async function prepareCharacters(def, { timeoutMs = 20000 } = {}) {
     await Promise.race([HR.loadCharacterLibrary(),
       new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('character library timeout')), timeoutMs); })]);
   } finally { clearTimeout(timer); }
-  const spawns = (def.enemies || []).filter((e) => e.soldierType !== 'dog' && !ANIMAL_TYPES.includes(e.soldierType) && e.id != null)
+  const spawns = (def.enemies || []).filter((e) => e.soldierType !== 'dog' && !ANIMAL_TYPES.includes(e.soldierType) && e.id != null && !e.body)
     .map((e) => ({ id: String(e.id), soldierType: lookType(e, ctx.theater, ctx.missionId), x: e.x || 0, z: e.z || 0, squad: squadId(e) }));
   HR.assignEnemyLooks(ctx.missionId, spawns);
   // the men's body GLBs download now, while the map builds (engine/early-fetch.js): the units stage builds them later
   // (+ the circus animals' bodies: animalModel)
   const animals = (def.enemies || []).filter((e) => ANIMAL_TYPES.includes(e.soldierType)).map((e) => animalLook(e.soldierType, e.id)?.character);
-  earlyFetch(HR.missionCharacterUrls(ctx.missionId, { roles: (def.commandos || []).map((c) => c.role).filter(Boolean), mission: ctx.missionNo, ids: animals }));
+  // (+ the guest bodies some enemies wear: ai/bcd-enemy.js `body`)
+  const bodies = [...new Set((def.enemies || []).map((e) => e.body).filter(Boolean))];
+  earlyFetch(HR.missionCharacterUrls(ctx.missionId, { roles: (def.commandos || []).map((c) => c.role).filter(Boolean), mission: ctx.missionNo, ids: [...animals, ...bodies] }));
   ctx.ready = true;
   return true;
 }
@@ -122,7 +124,7 @@ export function releaseCharacters() { ctx.ready = false; AHEAD.clear(); HR.dispo
  * body either way: everything it is made of follows from the spawn id (variant, jitter, kit), nothing from the moment.
  */
 const AHEAD = new Map();
-const aheadKey = (o) => (o.faction === 'enemy' && o.spawnId != null && !o.colors && !o.variantId ? `${o.spawnId}|${o.soldierType}|${o.squad ?? ''}` : null);
+const aheadKey = (o) => (o.faction === 'enemy' && o.spawnId != null && !o.colors && !o.variantId && !o.body ? `${o.spawnId}|${o.soldierType}|${o.squad ?? ''}` : null);
 export function buildAhead(opts) {
   if (!ctx.ready || !HR.characterLibrary()) return;
   const o = { faction: 'enemy', ...opts }, k = aheadKey(o);
@@ -306,6 +308,9 @@ export function charactersFrame(camera, pxPerMetre = PX_PER_METRE) {
 }
 
 function realOpts(o) {
+  // a man of the enemy side in a civilian's or a prisoner's clothes (ai/bcd-enemy.js `body`): that guest body from the
+  // library, empty-handed (the guests' runtime: the commandos' clip library, a guest's own clips)
+  if (o.faction === 'enemy' && o.body) return { faction: 'neutral', id: o.body, weapon: null };
   if (o.faction === 'enemy') {
     const soldierType = o.soldierType === 'dog' ? 'dog' : lookType({ id: o.spawnId, soldierType: o.soldierType }, ctx.theater, ctx.missionId);
     return { faction: 'enemy', soldierType, missionId: ctx.missionId, spawnId: o.spawnId != null ? String(o.spawnId) : undefined,

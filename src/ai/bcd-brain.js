@@ -85,6 +85,24 @@ export function losePuppet(b, why) {
   wake(b, `puppet:${why}`);
 }
 
+/**
+ * A puppet who has got into a vehicle (bcd-puppet: R + click the vehicle, or put aboard) sits there as a captive
+ * passenger: the strings are let go and he stays cuffed (`ko: 'bound'`, the BOUND state) — never "out of range" of a
+ * controller who boards after him or stays ashore. Out of every cone in there (a vehicle hides its occupants); a
+ * `deliver` objective counts him aboard once the vehicle has left (core/objectives).
+ */
+function seatCaptive(b) {
+  const e = b.enemy, c = e.puppetOf;
+  if (c) { c.puppet = null; c.refreshAbilities?.(); }
+  e.puppetOf = null;
+  e.disguised = false;
+  e._puppetJob = null;
+  if (e._puppetTalk) { e._puppetTalk.brain?.releaseDistraction?.(); e._puppetTalk = null; }
+  e.ko = 'bound';
+  b.bcdEnter?.('BOUND');
+  b.world.events.emit('bcd:puppet', { unit: c, puppet: e, on: false, seated: e.vehicle });
+}
+
 /** Is the puppet's controller seen by any other awake enemy (either band)? */
 function controllerSeen(b, c) {
   for (const q of b.world.enemies) {
@@ -96,6 +114,7 @@ function controllerSeen(b, c) {
 
 function puppetStep(b) {
   const e = b.enemy, c = e.puppetOf, w = b.world;
+  if (e.vehicle && e.state === 'inVehicle') return seatCaptive(b); // (he got in: a captive passenger, no strings)
   if (b.state !== 'PUPPET') b._set('PUPPET');
   if (!c.alive) return losePuppet(b, 'controller');
   if (c._bcdAttackedT != null && c._bcdAttackedT >= (e._puppetSince ?? 0)) return losePuppet(b, 'shot');

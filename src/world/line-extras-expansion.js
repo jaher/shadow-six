@@ -123,4 +123,18 @@ export const EXPANSION_LINE_EXTRAS = {
     ],
     fans: [{ x: 119.4, z: 116.9, r: 2.4, dir: [0, 1], recipe: 'fan' }, { x: 126.6, z: 117.4, r: 1.6, dir: [0.4, 1], recipe: 'fan' }],
   },
+  // ---- LIGHTS OUT e08 Lights Out: the shore path's foot — the grit and gravel the rain washes out of its cutting fanned
+  //      over the sand below its last step, ragged and feathered into the beach (it was a hard-edged patch lying on the sand,
+  //      review r3) — and the landing party's tracks up the beach from the boat to it
+  e08: {
+    fans: [
+      { x: 8, z: 95.9, r: 2.5, dir: [0, 1], recipe: 'fan' },
+      { x: 8.9, z: 96.9, r: 1.7, dir: [0.35, 1], recipe: 'gravel' },
+      { x: 6.9, z: 95.3, r: 1.3, dir: [-0.45, 1], recipe: 'grit' },
+    ],
+    lines: [
+      { kind: 'foot', w: 1.2, strength: 0.75, passes: 8, pts: [[7.4, 116.6], [7.7, 110.2], [8.4, 103.4], [8.1, 97.4]] },
+      { kind: 'foot', w: 0.9, strength: 0.6, passes: 4, pts: [[5.3, 120.4], [6.2, 113.1], [7.3, 104.2], [7.7, 97.8]] },
+    ],
+  },
 };

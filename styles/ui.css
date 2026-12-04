@@ -133,6 +133,12 @@
 .hud-help { width: calc(24 * var(--r)); height: calc(41 * var(--r)); font: 400 calc(26 * var(--r)) / 1 var(--f-head); color: var(--brass-hi); text-shadow: 0 calc(1 * var(--r)) 0 #000; }
 .hud-camera { width: calc(48 * var(--r)); height: calc(41 * var(--r)); z-index: 4; }
 .hud-camera.armed:not(:has(> .ico)), .hud-eye.armed:not(:has(> .ico)) { filter: drop-shadow(0 0 calc(4 * var(--r)) #f08a1c); }
+/* mission clock (e08 FIRST LIGHT): the label over the time left, brass on the bar; red in its warning stretch */
+.hud-clock { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; flex: 0 0 auto; height: calc(41 * var(--r)); padding: 0 calc(4 * var(--r)); pointer-events: none; user-select: none; white-space: nowrap; }
+.hud-clock[hidden] { display: none; }
+.hud-clock .lbl { font: 600 calc(8 * var(--r)) / 1.1 var(--f-ui); letter-spacing: 0.14em; color: var(--brass); text-shadow: 0 0 2px #000; }
+.hud-clock .time { font: 400 calc(19 * var(--r)) / 1 var(--f-head); letter-spacing: 0.06em; color: var(--brass-hi); text-shadow: 0 calc(1 * var(--r)) 0 #000; font-variant-numeric: tabular-nums; }
+.hud-clock.warn .lbl, .hud-clock.warn .time { color: #e0583c; }
 .hud-lamp { width: calc(26 * var(--r)); height: calc(41 * var(--r)); cursor: default; opacity: 0.8; }
 .hud-lamp:has(> .ico) { opacity: 1; }
 .hud-lamp.on:not(:has(> .ico)) { animation: lamp 0.5s steps(1) infinite; }

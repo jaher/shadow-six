@@ -298,6 +298,7 @@ export function treePlacement(def, theater = 'temperate', k = 0) {
   const scale = def.h ? Math.max(0.35, Math.min(2.5, def.h / ((H[0] + H[1]) / 2))) : 1;
   return {
     species, x: def.x, z: def.z, seed, scale, burnt: !!def.burnt, hero: true, riverside: def.type === 'tree' && !def.species && (!def.variant || def.variant === 'broadleaf'),
+    ...(def.baseY > 0 ? { y: def.baseY } : {}), // a tree planted on a raised level (BCD e08's bluff: the school's limes)
     leafless: def.variant === 'bare_winter' ? true : undefined,
     crownBase: def.crownBase, crownR: def.crownR, // placement pruning hints (world/placement.js)
     // walk-under clearance (placement rule e): below head height no limb's WOOD reaches past the trunk's nav footprint

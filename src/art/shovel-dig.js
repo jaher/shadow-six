@@ -79,7 +79,8 @@ export const PACK = Object.freeze({ G: [-0.16, 1.14, -0.2], T: [0.05, 2.05, -0.3
 const HOLD = { G: [-0.22, 1.12, 0.30], T: [0.42, 0.55, 0.40], bend: 0.35, twist: 0.1, drop: 0.55, roll: 0 };
 
 const v3 = (a) => (a.isVector3 ? a.clone() : new THREE.Vector3(a[0], a[1], a[2]));
-function mixKey(a, b, k) {
+/** Blend of two pose keys (art/shovel-work.js blends its rest pose with the cycle's with it too). */
+export function mixKey(a, b, k) {
   return { G: v3(a.G).lerp(v3(b.G), k), T: v3(a.T).lerp(v3(b.T), k), bend: lerp(a.bend, b.bend, k), twist: lerp(a.twist, b.twist, k),
     drop: lerp(a.drop, b.drop, k), roll: lerp(a.roll, b.roll, k) };
 }

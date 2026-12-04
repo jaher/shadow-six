@@ -216,8 +216,9 @@ export function revealObjective(world, id) {
 /**
  * §7.6 scripted escape vehicle (M3 `evac_truck`): when every objective in `extraction.spawnWhen` is
  * done, spawn `extraction.vehicleType` at `spawnAt` (may lie off the map edge), drive it to `arrive`
- * at `arrive.speed` and wait; once every living commando is aboard, drive it through `exit` and off
- * the map (north by default, `extraction.leave` overrides), which completes the escape objective.
+ * at `arrive.speed` and wait; once every living commando is aboard (and every objective of `extraction.requires` is met:
+ * requiresMet), drive it through `exit` and off the map (north by default, `extraction.leave` overrides), which completes
+ * the escape objective.
  * Runs once per tick after checkObjectives. `flags` is persistent state saved with the game
  * (Game._endFlags): `evacSpawned` latches the spawn (a destroyed/removed truck never respawns) and
  * `evacPhase` is 'arrive' | 'wait' | 'leave'.
@@ -247,6 +248,7 @@ export function updateExtractionVehicle(world, flags) {
     v = world.spawnVehicle(ex.vehicleType || 'truck', {
       id: ex.vehicleId, x: s.x, z: s.z, heading: s.heading ?? 0, friendly: ex.friendly !== false,
       ...(ex.seats != null ? { seats: ex.seats } : {}),
+      ...(ex.spawn || {}), // more spawn fields (BCD e08's flying boat: `operators: []`, `boardAny: true`)
     });
     flags.evacSpawned = true;
     flags.evacPhase = 'arrive';
@@ -263,8 +265,9 @@ export function updateExtractionVehicle(world, flags) {
   }
   if (flags.evacPhase === 'wait' && !v.goal && !v.path) {
     const men = world.commandos.filter((c) => !isOut(c));
-    // leaves only once the spawn condition holds (a truck adopted early waits for o1/o2 too)
-    if (men.length && men.every((c) => aboard(c, v)) && spawnDue()) {
+    // leaves only once the spawn condition holds (a truck adopted early waits for o1/o2 too), and the objectives in
+    // `extraction.requires` are met (BCD e08's flying boat: the case taken, Tonino reached, Ansbach aboard)
+    if (men.length && men.every((c) => aboard(c, v)) && spawnDue() && requiresMet(world, ex, v)) {
       const exit = ex.exit;
       const pts = [];
       if (exit && typeof exit.x === 'number') pts.push({ x: exit.x, z: exit.z });
@@ -278,6 +281,30 @@ export function updateExtractionVehicle(world, flags) {
     }
   }
   return v;
+}
+
+/**
+ * `extraction.requires` (objective ids): may the loaded escape vehicle `v` leave? Each listed objective is done — or, a
+ * `deliver` objective with no zone of its own (it completes only once the vehicle has left), has every target aboard
+ * `v` as a captive (or fled the map). No `requires`: always.
+ */
+export function requiresMet(world, ex, v) {
+  const ids = ex?.requires;
+  if (!Array.isArray(ids) || !ids.length) return true;
+  const list = world.objectives || [];
+  const fled = world.ai?.fled;
+  return ids.every((id) => {
+    const o = list.find((q) => q.id === id);
+    if (!o) return true;
+    if (o.done) return true;
+    if (o.failed) return false;
+    if (o.type !== 'deliver' || o.zone) return false;
+    return (o.targets || []).every((tid) => {
+      if (fled?.has(tid)) return true;
+      const t = world.byId(tid);
+      return !!t && t.alive !== false && captive(t) && aboard(t.carriedBy || t, v);
+    });
+  });
 }
 
 /**

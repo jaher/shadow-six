@@ -1651,7 +1651,9 @@ export const FURNITURE_BLOCK = { lamp: 0.2, bollard: 0.15, morris_column: 0.7, t
 export function expandFurniture(net) {
   const items = [], lines = [];
   const lampOf = (f) => ({ kind: 'lamp', variant: f.variant || LAMP_TYPES[f.type] || 'paris_single', hooded: !!f.hooded, damaged: !!f.damaged,
-    lean: f.lean ?? (f.damaged ? 8 : 0), lit: f.lit, x: f.x, z: f.z, rot: f.rot ?? 0, y: f.y ?? null, id: f.id, block: f.block });
+    lean: f.lean ?? (f.damaged ? 8 : 0), lit: f.lit, x: f.x, z: f.z, rot: f.rot ?? 0, y: f.y ?? null, id: f.id, block: f.block,
+    ...(f.circuit ? { circuit: f.circuit } : {}), // (`circuit`: a lamp on a supply a mission can cut, render/street-lights setCircuit)
+    ...(f.poolOpts ? { poolOpts: f.poolOpts } : {}) }); // (`poolOpts` {gain, fwd, scale, long}: its ground pool's light, reach and size — render only, opt-in)
   // (line extras: non-blocking poles slid along their line, clear of what stands on it — visual only, the sim never sees
   //  a block:false pole)
   const poleSlides = lineExtrasFor(net.missionId)?.poles || [];

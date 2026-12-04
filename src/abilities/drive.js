@@ -20,6 +20,12 @@ import { dressOnBoard } from './spy.js';
 
 /** Everyone can ride; McRae is the BEL guest pilot (§3.5). */
 export const RIDER_ROLES = ['greenberet', 'sniper', 'diver', 'sapper', 'driver', 'spy', 'mcrae', 'pilot', 'guest'];
+/**
+ * Who may get in / out of a vehicle as a passenger: the riders plus the BCD guests (docs/bcd-plan.md §1.8: Grethe and
+ * Tonino ride; they never operate anything, so RIDER_ROLES — the gun posts' list too — stays as it is). The guest roles
+ * exist only in BCD missions, so BEL is unchanged.
+ */
+export const PASSENGER_ROLES = [...RIDER_ROLES, 'grethe', 'tonino'];
 
 /** A land vehicle boarded through its doors (cars, lorries, the 251, the R75): not boats, guns, rail or planes. */
 export const doorBoarding = (vehicle) => vehicle?.vehicleKind === 'land' && !vehicle.def?.rail;
@@ -136,7 +142,7 @@ registerAbility({
   label: 'Get in',
   icon: '🚚',
   hotkey: null,
-  roles: RIDER_ROLES,
+  roles: PASSENGER_ROLES,
   targeting: 'vehicle',
   range: Infinity, // the task walks to the hull itself (boats are boarded from the bank)
   cursor: 'enter',
@@ -286,7 +292,7 @@ registerAbility({
   label: 'Get out',
   icon: '⏏',
   hotkey: null,
-  roles: RIDER_ROLES,
+  roles: PASSENGER_ROLES,
   targeting: 'self',
   range: Infinity,
   cursor: 'target',

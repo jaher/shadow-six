@@ -32,3 +32,4 @@ import './e06_thin_ice.js';
 import './e07_white_out.js';
 
 // e08
+import './e08_lights_out.js';

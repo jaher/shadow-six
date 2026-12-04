@@ -75,6 +75,10 @@ test('ViewTable: a table grown past its first buffer keeps every list (offsets s
 });
 
 test('scratch pool: views of exactly the length asked, filled as asked; a buffer given back is reused', () => {
+  // (the pool emptied first: tests run before this one in the same process — plans — leave buffers of the smallest size
+  // in it, and of equal buffers the pool hands out the one it holds longest, not the one just given back)
+  const held = [];
+  for (let i = 0; i < 40; i++) held.push(takeScratch(Uint8Array, 1));
   const a = takeScratch(Uint8Array, 1000);
   assert.equal(a.length, 1000);
   assert.ok(a.every((v) => v === 0));

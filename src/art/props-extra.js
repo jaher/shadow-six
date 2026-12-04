@@ -600,8 +600,17 @@ export function buildExtraProp(type, params = {}, ctx = {}) {
   const group = placed(x, z, rot);
   group.name = `prop:${type}${params.id ? ':' + params.id : ''}`;
   const plat = base.kind === 'platform';
-  // `visual: false`: gameplay only, drawn by another model (M7: the conning towers belong to the library Type VIIC)
-  if (p.visual === false && !plat) return { object3d: group, footprints: footprintsFor(resolve(type), p, x, z, rot), castsShadow: false };
+  // the demolition target of a destructible one (`targetAt`: its local anchor)
+  const targets = () => {
+    if (!params.destructible) return undefined;
+    const [lx, lz] = anchor(p, p.targetAt);
+    const [tx, tz] = localToWorld(x, z, rot, lx, lz);
+    const full = Math.max(p.w ?? 0, p.d ?? 0, (p.r ?? 1) * 2) / 2;
+    return [{ interactKind: 'explosiveTarget', x: tx, z: tz, id: params.id, hp: params.hp ?? 100, radius: p.targetAt ? Math.min(full, Math.max(4, (p.d ?? 0) / 2 + 1)) : full, bombOnly: !!p.bombOnly, bunker: !!p.bunker }];
+  };
+  // `visual: false`: gameplay only, drawn by another model (M7: the conning towers belong to the library Type VIIC);
+  // a destructible one keeps its demolition target (LIGHTS OUT e08: the S-boat, drawn by the mission's art)
+  if (p.visual === false && !plat) return { object3d: group, footprints: footprintsFor(resolve(type), p, x, z, rot), castsShadow: false, interactables: targets() };
   const kit = plat ? null : kitExtraMesh(resolve(type), p, ctx);
   group.add(plat ? buildAccessPlatform(p) : kit || meshFor(resolve(type), p));
   // no dedicated kit model: the primitive placeholder keeps its shape with textured finishes (art/kit-materials.js)
@@ -612,13 +621,7 @@ export function buildExtraProp(type, params = {}, ctx = {}) {
     group.add(f);
   }
   const footprints = plat ? accessPlatformFootprints(p, x, z, rot) : footprintsFor(resolve(type), p, x, z, rot);
-  let interactables;
-  if (params.destructible) {
-    const [lx, lz] = anchor(p, p.targetAt);
-    const [tx, tz] = localToWorld(x, z, rot, lx, lz);
-    const full = Math.max(p.w ?? 0, p.d ?? 0, (p.r ?? 1) * 2) / 2;
-    interactables = [{ interactKind: 'explosiveTarget', x: tx, z: tz, id: params.id, hp: params.hp ?? 100, radius: p.targetAt ? Math.min(full, Math.max(4, (p.d ?? 0) / 2 + 1)) : full, bombOnly: !!p.bombOnly, bunker: !!p.bunker }];
-  }
+  const interactables = targets();
   const castsShadow = !['moat', 'ravine', 'mine', 'tram_track'].includes(type);
   group.traverse((o) => { if (o.isMesh) o.castShadow = o.castShadow && castsShadow; });
   // realistic visual from the building library when the mission names one (`asset`, or a hinted `variant`);

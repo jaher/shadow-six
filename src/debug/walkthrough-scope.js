@@ -424,8 +424,9 @@ export class ScopeShow {
  * Compile the scope lens's programs now (the walkthrough's start: its title card, or the jump's fast-forward), not at the
  * first shot mid-play: a probe of one lens frame (render/scope-magnifier.js) whose new programs are linked by the driver
  * aside (engine/parallel-compile.js compileAhead, `all`: nothing is drawn, the canvas untouched). Its first frame's
- * bounds walk (the lens's culling) is done here too. Without KHR_parallel_shader_compile: nothing (the first shot
- * compiles as the player's first scope does). @returns {Promise<object|null>}
+ * bounds walk (the lens's culling) is done here too. Without KHR_parallel_shader_compile (ANGLE on Vulkan) the same
+ * probe links them one after the other here, waiting on each (`blocking`: a tenth of a second on a still card, where
+ * the first shot would have held a frame of play). @returns {Promise<object|null>}
  */
 export async function warmScope(game, { cancelled = () => false } = {}) {
   const R = game?.renderer, r = R?.renderer, cc = game?.cameraController, w = game?.world;
@@ -453,7 +454,7 @@ export async function warmScope(game, { cancelled = () => false } = {}) {
   const reps = highlightReps(w.enemies);
   let res = null;
   try {
-    res = await compileAhead(r, () => { M.frame(s, ctx); M.warmHighlight(reps); }, { all: true, cancelled });
+    res = await compileAhead(r, () => { M.frame(s, ctx); M.warmHighlight(reps); }, { all: true, cancelled, blocking: true });
   } finally {
     Object.assign(M.stats, keep, { drawn: false });
     M._img.ok = false; // (nothing was drawn: the first real frame renders afresh)

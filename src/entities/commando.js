@@ -30,6 +30,7 @@ import { dropCarried } from '../abilities/common.js';
 import { releasePuppet, installBcdSystems } from '../ai/bcd-enemy.js';
 import { isDownableHit, enterDowned, tickDowned, serializeDowned } from './downed.js';
 import { digFrame } from '../art/shovel-dig.js';
+import { workFrame } from '../art/shovel-work.js';
 import { pathOnStairs, steepLadder } from './stair-walk.js';
 import { cutFrame } from '../art/wire-cut.js';
 
@@ -129,6 +130,9 @@ export class Commando extends Unit {
     /** BCD guests (bcd-plan §1.8): `joinsAt {x, z, r}` — held off-play until a commando comes that close. */
     this._joinsAt = spawn.joinsAt ?? null;
     if (this._joinsAt) this.state = 'jailed';
+    /** A guest held off-play at work among a gang (`work: 'shovel'`: LIGHTS OUT e08's Tonino on the coal quay): drawn
+     * there, at it (art/shovel-work.js), until a commando reaches him — not hidden like a man in a cell. */
+    this.work = spawn.work ?? null;
     /** §3.5 guests: `follow` = tag of the unit ahead in Gilbert's single file; M17 prisoners cannot crawl. */
     this.follow = spawn.follow ?? null;
     this.noCrawl = !!(spawn.noCrawl ?? (role === 'guest' && spawn.follow));
@@ -140,7 +144,7 @@ export class Commando extends Unit {
     this._boltT = undefined; this._afterRise = undefined; this.boardFrom = undefined; this.dig = undefined;
     this._lastShotT = undefined; this._harpoonT = undefined; this._raftPack = undefined;
     this.pendingTransport = undefined; this._door = undefined; this.decoy = undefined; this.cutWire = undefined;
-    this.scripted = undefined; this.insideStructure = undefined; this._digVis = undefined; this.inGround = undefined;
+    this.scripted = undefined; this.insideStructure = undefined; this._digVis = undefined; this._workVis = undefined; this.inGround = undefined;
     this._cutVis = undefined; this.knifeShow = undefined;
   }
 
@@ -149,7 +153,7 @@ export class Commando extends Unit {
     this.refreshAbilities(); // house-rule abilities (world.house) now that the world is known
     const sd = world.mission?.startDisguised || [];
     if (this._startDisguised || sd.includes(this.role) || sd.includes(this.tag)) this.setDisguise(true);
-    if (this.state === 'jailed' && this.object3d) this.object3d.visible = false;
+    if (this.state === 'jailed' && this.object3d && !this.work) this.object3d.visible = false;
     // BCD §1.8: Grethe passes as a civilian (a "disguise" only the Gestapo see through) until she acts
     if (world.rules?.guests && this.role === 'grethe') { this.disguised = true; this.uniformType = 'civilian'; }
     if (world.rules?.id === 'BCD') installBcdSystems(world);
@@ -626,6 +630,7 @@ export class Commando extends Unit {
 
   /** Per-frame visuals: the shovel dig / rise (art/shovel-dig.js), the wire cut (art/wire-cut.js) before the model update. */
   renderUpdate(dt) {
+    if (this.work || this._workVis) workFrame(this, dt);
     if (this.dig || this._digVis) digFrame(this, dt);
     if (this.cutWire || this._cutVis) cutFrame(this, dt);
     super.renderUpdate(dt);
@@ -890,6 +895,8 @@ export class Commando extends Unit {
         wardrobe: this.wardrobe ? [...this.wardrobe] : null, uniformType: this.uniformType ?? null,
         puppet: this.puppet?.id ?? null, lipstickTarget: this._lipstickTarget?.id ?? null,
         joinsAt: this._joinsAt ?? null, attackedT: this._bcdAttackedT ?? null,
+        // mission papers in his hands (bcd-interactables Documents: the key-table case, the bearing archive)
+        ...(this.documents?.length ? { documents: [...this.documents] } : null),
       } } : null), // BCD only: BEL saves stay byte-identical
     };
   }
@@ -958,6 +965,7 @@ export class Commando extends Unit {
       this.uniformType = d.bcd.uniformType ?? null;
       this._joinsAt = d.bcd.joinsAt ?? null;
       this._bcdAttackedT = d.bcd.attackedT ?? undefined;
+      this.documents = Array.isArray(d.bcd.documents) ? [...d.bcd.documents] : undefined; // (a save taken before he had them: none)
       this._bcdRefs = { puppet: d.bcd.puppet ?? null, lipstickTarget: d.bcd.lipstickTarget ?? null };
     }
     // §3.4 shovel: a man saved buried is under his mound again (the dig state is derived, saves are unchanged)

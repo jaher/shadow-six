@@ -602,7 +602,10 @@ function headsOf(e, q, w, tAbs) {
     const offs = [0, -dt, dt, -dt / 2, dt / 2].map((tau) => A * Math.sin((2 * Math.PI * (tAbs + tau + ph)) / P));
     return { hds: [q.heading, ...(q.alt != null ? [q.alt] : []), ...cryHeadings(q, w, tAbs)], offs };
   }
-  const amp = (q.halt === false ? (w.sneakWalkAmp ?? 0.25) : (q.halt ? (q.hs ?? CONFIG.stealth.vision.patrolWatch?.sweep ?? 50) * Math.PI / 180 : e.sweepAmp ?? e.vision?.sweep ?? 0))
+  // (`w.sneakDogWalkAmp` rad, opt-in: a dog on its round casts its nose about as it goes — its head sweeps while it walks,
+  // not only at a halt (E08's terrace dogs: ±39°))
+  const walkAmp = (w.sneakDogWalkAmp != null && e.soldierType === 'dog') ? w.sneakDogWalkAmp : (w.sneakWalkAmp ?? 0.25);
+  const amp = (q.halt === false ? walkAmp : (q.halt ? (q.hs ?? CONFIG.stealth.vision.patrolWatch?.sweep ?? 50) * Math.PI / 180 : e.sweepAmp ?? e.vision?.sweep ?? 0))
     + (w.sneakMargin ?? 0);
   // (`w.sneakSweepSteps`, opt-in: the head tried at that many even steps each side of the heading, not just half and
   // full sweep — an elliptical cone's near band is longest straight ahead, so a man between two tried heads may be
@@ -754,6 +757,14 @@ export function walking(e) {
   // steps off his spot, a stale path left over — is a post: his own sweep, not a walker's glances)
   if (e.world?.sneakStillStatic && !e.isMoving && !(e.route?.length > 1) && b?.state === 'IDLE') return false;
   if (e.isMoving || e.path) return true;
+  // (`w.sneakHeelWalk`, opt-in: a dog at heel walks when its handler walks — standing a moment at his heel, its round
+  // has no route of its own, but it is no post: it goes where he goes, predicted behind him (predict, `sneakHeel`).
+  // E08's terrace dogs: a plan made while kd1 stood at dp1's heel left it at the barracks corner for a minute while it
+  // came along the terrace, and it found the Green Beret in the stair hall)
+  if (e.world?.sneakHeelWalk && e.spawn?.handler != null && b?.state === 'IDLE') {
+    const hd = e.world.byId?.(e.spawn.handler);
+    if (hd && hd !== e && hd.alive) return walking(hd);
+  }
   // a file man standing by his leader while the leader is off the beat (at a lure...): he stands, his cone is his own
   const lead = b?._leader?.();
   if (lead && lead !== e && lead.alive && !['IDLE', 'REINFORCE', 'RETURN'].includes(lead.brain?.state)) return false;
@@ -772,6 +783,8 @@ export function postHeadings(e) {
   // (opt-in `w.sneakHeld`: a post held by the Spy's talk — DISTRACTED — faces him until the talk ends, and the solution
   // ends it itself: his heading now, not his post's — abilities/spy.js distractTask turns him round and holds him there)
   if (e.world?.sneakHeld && e.brain?.state === 'DISTRACTED') return [e.heading];
+  // (opt-in `w.sneakHeldLipstick`: the same for a post Grethe keeps in small talk — BCD LIPSTICK — he faces her)
+  if (e.world?.sneakHeldLipstick && e.brain?.state === 'LIPSTICK') return [e.heading];
   // (opt-in `w.sneakLures`: a post turned to a decoy still pulsing within his hearing keeps facing it — each pulse
   // holds him round for another 8 s; he turns back only once it stops)
   if (e.world?.sneakLures && e.brain?.noiseTurnT > 0 && !e.brain?.turn
@@ -1280,6 +1293,9 @@ export function* planSneakGen(D, tx, tz, o = {}) {
   // plan, plan after plan, made V8 run major GCs for it — handed back when the plan is done with: `release` below)
   const passMemo = takeScratch(Int8Array, W * H);
   const mates = w.commandos.filter((m) => m !== u && m.alive && !m.vehicle);
+  // (`o.mateR` m, opt-in: how close he may pass a mate standing still — default 1.2; a solution whose men queue in a
+  // 2 m cutting passes them at a body's width, the way the game's avoidance lets them by)
+  const mateR = o.mateR ?? 1.2;
   const pass = (c) => {
     if (passMemo[c]) return passMemo[c] > 0;
     const x = cx(c), z = cz(c);
@@ -1289,7 +1305,7 @@ export function* planSneakGen(D, tx, tz, o = {}) {
     if (ok && axisRuns?.length && offAxis(x, z)) ok = false;
     if (ok) ok = !statics.some((e) => hypot2(e.x - x, e.z - z) < keep) && !(o.avoid || []).some(([ax, az, r]) => hypot2(ax - x, az - z) < r)
       && !(o.forbid || []).some((poly) => inPoly(poly, x, z)) // (`forbid`: polygons [[x, z], …] never entered, as driver.planSneak)
-      && (mode === 'boat' || !mates.some((m) => hypot2(m.x - x, m.z - z) < 1.2));
+      && (mode === 'boat' || !mates.some((m) => hypot2(m.x - x, m.z - z) < mateR));
     passMemo[c] = ok ? 1 : -1;
     return ok;
   };
@@ -1334,6 +1350,22 @@ export function* planSneakGen(D, tx, tz, o = {}) {
   // (a cell's target dummy, once per cell: on foot it does not depend on who looks — dummyFor — and the world stands
   // still while he plans; a boat's is its hull edge nearest each viewer)
   const cDummy = mode === 'boat' ? null : new Array(W * H);
+  // (`o.spread` m, opt-in: the man the plan puts in a cell may stand up to this far from its centre — the game keeps a man
+  // off a wall or a drop by half a metre, so a move ordered to a centre on a cell's corner by one ends that far on, and a
+  // walk between centres strays as far — so a cell is seen when its centre or any of the four points that far along the
+  // axes is: in e08 a wait planned in the shadow of a corner by the Gestapo chief's door stood the man 0.45 m on, in his
+  // sight. The four points' dummies are made once per cell, as the centre's.)
+  const spread = mode === 'boat' ? 0 : (o.spread ?? 0), sDummy = spread ? new Array(W * H * 4) : null;
+  const SPREAD = [[spread, 0], [-spread, 0], [0, spread], [0, -spread]];
+  // (a point he cannot stand on — in a wall, down a drop: another level — is none he is at: null)
+  const spreadDummy = (c, p) => {
+    const kk = c * 4 + p;
+    let d = sDummy[kk];
+    if (d !== undefined) return d;
+    const x = cx(c) + SPREAD[p][0], z = cz(c) + SPREAD[p][1];
+    d = g.walkableAt(x, z, walkOpt) && Math.abs(g.elevAt(x, z) - g.elevAt(cx(c), cz(c))) < 1 ? dummyOf(x, z) : null;
+    return (sDummy[kk] = d);
+  };
   // (each walker's ghosts read his fields through his mirror — ghost.mjs: never through him — refreshed once a plan)
   const wMirror = walkers.map(mirrorOf);
   // (walkerViews of walker wi at step kk — heading r·45° when r ≥ 0, as the wheeling check tries it — read into the
@@ -1402,6 +1434,19 @@ export function* planSneakGen(D, tx, tz, o = {}) {
         if (viewSees(wi, kk, -1, d2, null)) { s = true; break walk; }
       }
     }
+    if (!s && spread) {
+      spreadWalk: for (let wi = 0; wi < walkers.length; wi++) {
+        const e = walkers[wi];
+        if (!walkerNearAt(wi, kk, x, z)) continue;
+        const q = predAt(e, kk), dd = hypot2(q.x - x, q.z - z), far = e.vision?.far ?? 36;
+        if (dd > far + walkerPad + 3 + hull + spread) continue;
+        for (let p = 0; p < 4; p++) {
+          const d = spreadDummy(c, p);
+          if (!d) continue;
+          if (viewSees(wi, kk, -1, d, o.coneMargin) || (wheels(e, kk) && [0, 1, 2, 3, 4, 5, 6, 7].some((r) => viewSees(wi, kk, r, d, o.coneMargin)))) { s = true; break spreadWalk; }
+        }
+      }
+    }
     if (key >= 0) wsMemo[key] = s ? 2 : 1;
     return s;
   };
@@ -1425,6 +1470,18 @@ export function* planSneakGen(D, tx, tz, o = {}) {
         if (sub === 0 && dd > bandEdge - edgePad && dd < bandEdge + edgePad) {
           const f = edgePad / dd, d2 = dummyOf(x + (e.x - x) * f, z + (e.z - z) * f);
           if (pointInCone(cone, d2.x, d2.z) && canSee(e, d2, w, { cone }) !== 'none') { s = true; break; }
+        }
+      }
+    }
+    if (!s && spread) {
+      spreadPost: for (const i of statCand(c)) {
+        const e = statics[i];
+        for (let sub = 0; sub < SUB; sub++) {
+          const ks = k + sub / SUB, pc = o.postMargin ? sConeP(i, ks) : sConeW(i, ks);
+          for (let p = 0; p < 4; p++) {
+            const d = spreadDummy(c, p);
+            if (d && pointInCone(pc, d.x, d.z) && canSee(e, d, w, { cone: pc }) !== 'none') { s = true; break spreadPost; }
+          }
         }
       }
     }
@@ -1491,6 +1548,7 @@ export function* planSneakGen(D, tx, tz, o = {}) {
   const okAt = o.goalOk ? (c, k) => o.goalOk(cx(c), cz(c), now + k * DT) : null;
   if (!o.shelter && !(yield* goalReachableGen({ s1, tx, tz, W, H, x0, z0, cx, cz, k0, holdK, seen, raft: mode === 'boat', kMax: Math.max(k0, HS - 1 + Math.max(1, Math.ceil(Math.SQRT2 / speed / DT))), ok: okAt }))) {
     if (o.why) o.why.push(`goal (${tx},${tz}) never unseen for ${(holdK * DT).toFixed(1)} s within the horizon`);
+    if (o.stats) { o.stats.expanded = 0; o.stats.capped = false; }
     __verify?.(D, tx, tz, o, null, performance.now() - t0v);
     give(); release();
     return null;
@@ -1521,6 +1579,9 @@ export function* planSneakGen(D, tx, tz, o = {}) {
       if (work >= 16) { work = 0; yield; }
     }
   }
+  // (`o.stats`, opt-in: how the search went — states expanded, and whether it ran to its cap without a way: the
+  // costly kind of failure, seconds of planning, that a caller waiting for a gap may look again for less often)
+  if (o.stats) { o.stats.expanded = n; o.stats.capped = !found && n >= maxN; }
   if (!found) {
     if (o.why) { let bc = s0, bd = Infinity; for (const key of prev.doneKeys()) { const c = Math.floor(key / (HS + 256)), d = hypot2(cx(c) - tx, cz(c) - tz); if (d < bd) { bd = d; bc = c; } } o.why.push(`closest (${cx(bc)},${cz(bc)}) ${bd.toFixed(1)} m, ${n} expanded`); }
     give(); release();
@@ -1558,6 +1619,8 @@ export async function waitTold(D, sec, label) {
  * run of cells at its planned moment, and plan again from where he is whenever he falls behind. mode as planSneak
  * ('boat' rows the boat: the order goes to the Marine at the oars).
  */
+/** (debug: SNEAK_PLAN=<regex> logs each plan a sneak whose label matches walks, as it sets off) */
+const SNEAK_PLAN = globalThis.process?.env?.SNEAK_PLAN ? new RegExp(globalThis.process.env.SNEAK_PLAN) : null;
 export async function sneak(D, tx, tz, o = {}) {
   const ctx = globalThis.__trailCtx; // (tools/solutions/trail-rec.mjs: which helper gave an order)
   ctx?.push('sneak');
@@ -1600,6 +1663,7 @@ async function sneak0(D, tx, tz, o) {
       }
       fails = 0;
       [gx, gz] = plan[plan.length - 1];
+      if (SNEAK_PLAN && SNEAK_PLAN.test(o.label || '')) D.log?.(`SNEAKPLAN ${D.t.toFixed(2)} ${o.label}: ${plan.filter((_, k) => k % 5 === 0 || k === plan.length - 1).map((p) => `(${p[0].toFixed(1)},${p[1].toFixed(1)})@${p[2].toFixed(1)}`).join(' ')}`);
       // on foot: the plan as the fewest straight legs he walks one after the other at his own pace, halting only where
       // he must wait for a gap in the cones (dash.mjs; user 2026-10-15: "making it more straight and decisive")
       // (opt-in per solution: D.straightDashes, or o.straight)

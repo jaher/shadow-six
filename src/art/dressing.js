@@ -310,6 +310,8 @@ function offsetPoly(poly, dist) {
  * so it closes on the concrete with no bulge through it and no gap opening up the face. A segment may carry a third
  * value, `set` (m): its face then stands that far behind the outline, plumb all the same (M3: the stairs' rock side, set
  * back 0.2 m so a rifle held across the stair clears it — the stair's `ledge` fills the strip, art/dam-stairs.js).
+ * `artPoints` (world [x, z], opt-in): the outline the rock is drawn on, in place of `points` (which gameplay keeps):
+ * a mission's crest that wanders in bays and gullies behind its straight gameplay line (e08's bluff east of its ramp).
  * `taper`: [{ at: [x, z], r, h }, …] (world): the drawn rock falls to `h` m at `at`, rising smoothly back to the full
  * height over `r` m — only above `taperFloor` (m, default 2.2): everything below it (what a body, a hull or the head
  * room under an overhang is measured on) is the untapered rock, vertex for vertex, so the walk grid is the same. M4's
@@ -318,7 +320,7 @@ function offsetPoly(poly, dist) {
  */
 export function buildCliff(p) {
   const h = p.h ?? 6, ox = p.x ?? 0, oz = p.z ?? 0, rot = p.rot ?? 0, c = Math.cos(rot), s = Math.sin(rot);
-  const own = (p.points || []).map((q) => (Array.isArray(q) ? q : [q.x, q.z]));
+  const own = (p.artPoints || p.points || []).map((q) => (Array.isArray(q) ? q : [q.x, q.z]));
   // p.edge = {W, D, out}: a massif on a map edge carries on over the apron (world/edge-extend.js) instead of ending
   // in a straight wall along the map boundary; the batter / top inset keep the mission outline's proportions
   const raw = p.edge && own.length >= 3 ? extendPolygonPastEdges(own, p.edge.W, p.edge.D, p.edge.out) : own;

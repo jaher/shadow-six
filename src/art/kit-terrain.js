@@ -195,8 +195,13 @@ export function terrainPrism(points, h, { y0 = 0, top = 'sand', side = 'sandston
   return m;
 }
 
-/** Sloped ramp a → b ([x, z, y]), `width` wide: a gravel track on top, an earth / rock wedge under it to the ground. */
-export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone' } = {}) {
+/**
+ * Sloped ramp a → b ([x, z, y]), `width` wide: a gravel track on top, an earth / rock wedge under it to the ground.
+ * `faceUp` (opt-in): the track wound so that it faces up whichever way a → b runs — wound as below, a ramp that falls
+ * toward +z (or rises toward −x) faces down and is drawn from below only, so from the game's camera its track is not
+ * there at all (e08's road ramp and shore path); the missions that do not ask keep their ramps as they were.
+ */
+export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone', faceUp = false } = {}) {
   const [ax, az, ay] = a, [bx, bz, by] = b;
   const len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len * (width / 2), nz = (bx - ax) / len * (width / 2);
   const lift = 0.03;   // over the ground / escarpment top it meets (no z-fighting)
@@ -204,7 +209,10 @@ export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone' } 
   const pos = [], uv = [];
   const quad = (p0, p1, p2, p3, uvs) => { for (const [i, p] of [[0, p0], [1, p1], [2, p2], [0, p0], [2, p2], [3, p3]]) { pos.push(...p); uv.push(...uvs[i]); } };
   const tile = 2.5, W = width / tile, Lt = len / tile;
-  quad(T[0], T[1], T[2], T[3], [[0, 0], [W, 0], [W, Lt], [0, Lt]]);
+  // (the track's normal's y: (T1 − T0) × (T2 − T0))
+  const upY = (T[1][2] - T[0][2]) * (T[2][0] - T[0][0]) - (T[1][0] - T[0][0]) * (T[2][2] - T[0][2]);
+  if (faceUp && upY < 0) quad(T[0], T[3], T[2], T[1], [[0, 0], [0, Lt], [W, Lt], [W, 0]]);
+  else quad(T[0], T[1], T[2], T[3], [[0, 0], [W, 0], [W, Lt], [0, Lt]]);
   const topGeo = new THREE.BufferGeometry();
   topGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   topGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));

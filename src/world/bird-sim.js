@@ -80,6 +80,16 @@ export class BirdSim {
     this.stats = { flushes: 0, landings: 0, splashes: 0 };
     this._w = [0, 0];
     this.flocks = []; this._flockOf = new Map(); // duck flocks (src/world/duck-water.js), one per plan entry
+    /**
+     * Roosting (opt-in, `env.roost`: a night mission's dark hours): gulls sit — on a pier post or on the water — and
+     * stay sat; one flushed by a man or a shot flies off and comes down again at once, nothing soars. Clear it (a
+     * dawn) and they take to the air again on their own timers.
+     */
+    this.roost = !!env.roost;
+    // (roosting: where the men stand as the birds are made — env.startThreats, [{x, z}] — so that no gull is sat down
+    // within a man's wary reach, to be flushed by the deck watch's first step: e08's S-boat berth had three up at the
+    // start, wheeling over the quay for half a minute at 03:10. The frames' threats replace them from the first step.)
+    if (this.roost && env.startThreats) this.threats = env.startThreats;
     this._fh = new Map(); // fields spatial hash (4 m buckets): crows only walk where the field is open
     for (const q of env.fields || []) { const k = `${Math.floor(q[0] / 4)},${Math.floor(q[1] / 4)}`; (this._fh.get(k) || this._fh.set(k, []).get(k)).push(q); }
     for (const p of plan) for (let i = 0; i < p.n; i++) this._spawn(p, i);
@@ -95,9 +105,10 @@ export class BirdSim {
     // a foot set down on the ground (not on a perch: a pier deck, a post) leaves its print (env.footfall: the terrain)
     if (FOOTED[p.sp] && e.footfall) b.onFoot = (bb, i, f) => { if (!bb.perch) e.footfall(f.x, f.z, bb.yaw, bb.sp, i ? -1 : 1); };
     this.birds.push(b);
-    if (p.kind === 'gull') { // most on the wing, some sitting on a pier or on the water
-      const pc = this._freePerch(b);
-      if (i % 3 === 2 && pc) this._settle(b, 'perched', pc, true);
+    if (p.kind === 'gull') { // most on the wing, some sitting on a pier or on the water (roosting: all of them sat)
+      const pc = this._freePerch(b), w = this.roost && !pc ? this._roostWater(b) : null;
+      if ((i % 3 === 2 || this.roost) && pc) this._settle(b, 'perched', pc, true);
+      else if (w) { b.x = w[0]; b.z = w[1]; this._settle(b, 'float', null, true); }
       else { b.y = b.alt; b.st = 'soar'; b.tt = 20 + r() * 40; b.fold = 0; feetInit(b, e.ground); feetAir(b, 1, 1); }
     } else if (p.kind === 'duck') {
       const s = e.water(b.x, b.z);
@@ -109,6 +120,22 @@ export class BirdSim {
       this._settle(b, 'ground', null, true);
     }
   }
+
+  /**
+   * A roosting gull's spot on open water near its patch ([x, z, level]), or null: clear of every man by half again
+   * its wary reach (one sat closer is flushed at once) — near its patch, else further out.
+   */
+  _roostWater(b) {
+    const r = this.rnd, e = this.env, R = b.S.wary * 1.5;
+    for (let k = 0; k < 24; k++) {
+      const a = r() * TAU, d = 2 + r() * (k < 12 ? 18 : 36), x = b.hx + Math.cos(a) * d, z = b.hz + Math.sin(a) * d, s = e.water(x, z);
+      if (s && !s.ice && s.depth > 0.3 && this._inBounds(x, z) && !this._nearThreat(x, z, R)) return [x, z, s.level];
+    }
+    return null;
+  }
+
+  /** Is anyone (a threat) within `R` m of (x, z)? */
+  _nearThreat(x, z, R) { return this.threats.some((T) => Math.abs(T.x - x) < R && Math.abs(T.z - z) < R && Math.hypot(T.x - x, T.z - z) < R); }
 
   _freePerch(b) {
     const R = b.S.wary * 1.5, P = (this.env.perches || []).filter((q) => !q.bird && (q.x - b.hx) ** 2 + (q.z - b.hz) ** 2 < 60 * 60 && !this.threats.some((T) => Math.hypot(T.x - q.x, T.z - q.z) < R));
@@ -240,6 +267,8 @@ export class BirdSim {
       }
       return null;
     }
+    // (a roosting gull comes down clear of the men — _roostWater — or it is put straight up again)
+    if (this.roost && b.kind === 'gull') { const w = this._roostWater(b); return w ? [w[0], w[2], w[1], 'float'] : null; }
     for (let k = 0; k < 10; k++) {
       const a = r() * TAU, d = 2 + r() * (b.kind === 'duck' ? 10 : 20), x = b.hx + Math.cos(a) * d, z = b.hz + Math.sin(a) * d, s = e.water(x, z);
       if (s && !s.ice && s.depth > 0.3 && (b.kind !== 'duck' || ((b.sp === 'eider' || s.shore < 9) && this._inBounds(x, z)))) return [x, s.level, z, b.kind === 'duck' ? 'swim' : 'float'];
@@ -316,7 +345,7 @@ export class BirdSim {
         if (b.bout <= 0 && r() < (1 - S.glide) * h * 1.5) b.bout = 0.8 + r() * 1.4;
         this._wings(b, h, b.bout > 0 || b.vy > 0.8 ? 0.85 : 0);
         if (b.G) feetAir(b, h, 1);
-        if (b.tt <= 0) { if (!this._startLanding(b)) b.tt = 15 + r() * 20; }
+        if (b.tt <= 0 || (this.roost && b.tt > 3)) { if (!this._startLanding(b)) b.tt = this.roost ? 2 : 15 + r() * 20; }
         break;
       }
       case 'fly': { // crows / ducks commuting: steady flapping (crows with short glides), low
@@ -393,6 +422,7 @@ export class BirdSim {
       if (!s) { b.st = 'takeoff'; b.tt = 3; b.ty = b.y + 4; return; }
       b.gy = s.level;
       // gulls sitting on the water: wind drift (~2.5 % of the wind) + current (ducks: duck-water.js)
+      if (b.tt <= 0 && this.roost && b.kind === 'gull') b.tt = 15 + r() * 35; // (roosting: sat on)
       if (b.tt <= 0) { b.st = 'takeoff'; b.tt = 3; b.ty = b.y + 4; return; }
       const nx = b.x + (W[0] * 0.025 + s.flow[0] * 0.9) * h, nz = b.z + (W[1] * 0.025 + s.flow[1] * 0.9) * h;
       const q = e.water(nx, nz);
@@ -404,6 +434,7 @@ export class BirdSim {
       return;
     } else if (b.st === 'perched') {
       b.gy = b.y;
+      if (b.tt <= 0 && this.roost && b.kind === 'gull') b.tt = 15 + r() * 35; // (roosting: sat on)
       if (b.tt <= 0) { if (b.perch) { b.perch.bird = null; b.perch = null; } b.st = 'takeoff'; b.tt = 3; b.ty = b.y + 5; if (b.G) this._beginLaunch(b, 0.16); return; }
     }
     const mt = 1.5 * h, jitter = Math.sin(this.t * 0.5 + b.pref * 13) * 0.25 * (ws < 3 ? 2 : 1);

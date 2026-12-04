@@ -82,6 +82,10 @@ const BIRD_PRINT = { crow: [0.045, 0.06], gull: [0.055, 0.06] };
  * @param {object} [renderer] engine Renderer (presetName, scene) — null → sims only (tests)
  * @param {{scene?:THREE.Object3D, seed?:number, quality?:string}} [o]
  */
+/** The ambient life made for `world` (visual only), once its first frame has built it: undefined before. */
+const LIVES = new WeakMap();
+export function ambientLifeOf(world) { return LIVES.get(world); }
+
 export function createAmbientLife(world, renderer = null, o = {}) {
   const water = world.water || null, mission = world.mission || {};
   const theater = mission.theater || 'temperate', quality = o.quality || QUALITY[renderer?.presetName] || 'high';
@@ -110,6 +114,12 @@ export function createAmbientLife(world, renderer = null, o = {}) {
     flush: (b) => world.events?.emit?.('ambient:flush', { x: b.x, z: b.z, species: b.sp, kind: b.kind }),
     call: (b) => world.events?.emit?.('ambient:call', { x: b.x, z: b.z, species: b.sp, hen: !!b.hen }),
     // a crow / gull walking on snow, sand or mud leaves its small three-toed prints (visual only, art/terrain/trails.js)
+    // (`ambient.roost`: a night mission's gulls sit out the dark hours — bird-sim.js `roost`; the mission's art lifts it
+    // at its dawn: ambientLifeOf(world).birds.roost = false)
+    roost: !!A.roost,
+    // (where everyone stands as the birds are made: roosting gulls are sat down out of their reach — bird-sim.js)
+    startThreats: A.roost ? (world.entities || []).filter((e) => e != null && e.x != null && e.kind !== 'projectile' && e.kind !== 'item'
+      && e.alive !== false && !e.removed && (e.kind === 'vehicle' || (e.state !== 'inVehicle' && e.state !== 'carried'))).map((e) => ({ x: e.x, z: e.z, moving: false })) : null,
     footfall: (x, z, yaw, sp, side) => {
       const T = world.terrain, [w, l] = BIRD_PRINT[sp] || BIRD_PRINT.crow;
       if (T?.terrain && T.stampTrail) T.stampTrail('paw', x, z, yaw, { foot: 'bird', side, width: w, length: l, depth: 0.45, record: false, id: null });
@@ -170,7 +180,9 @@ export function createAmbientLife(world, renderer = null, o = {}) {
   const last = new WeakMap(), drift = (x, z) => { const w = [0, 0]; env.wind(x, z, w); return [w[0] * 0.03, w[1] * 0.03]; };
   const ftPool = [], btPool = []; // threat records, refilled each frame (threats()): the sims read them only in the step that follows
   let lastT = null;
-  return { fish, birds, stats, meshes, fishH, birdH, env, get wakes() { return wakes; }, frame: (dt, camera) => frame(camera), dispose };
+  const api = { fish, birds, stats, meshes, fishH, birdH, env, get wakes() { return wakes; }, frame: (dt, camera) => frame(camera), dispose };
+  LIVES.set(world, api); // (a mission's art reaches its birds: ambientLifeOf)
+  return api;
 
   function dispose() {
     offs.forEach((f) => f()); offs.length = 0;

@@ -10,6 +10,7 @@ import { CONFIG, visionProfileFor } from '../config.js';
 import { createBrain } from '../ai/enemy-brain.js';
 import { bcdModelOpts, bcdEnemyInit, bcdSerialize, bcdDeserialize } from '../ai/bcd-enemy.js';
 import { ANIMAL_TYPES } from '../ai/bcd-ranks.js';
+import { workFrame } from '../art/shovel-work.js';
 import { anyFields } from '../core/shapes.js';
 
 export class Enemy extends Unit {
@@ -95,7 +96,7 @@ export class Enemy extends Unit {
     this.knifeHold = undefined; this._mgmTries = undefined; this._mgm = undefined; this._mgManned = undefined;
     this.hiddenUnderBarrel = undefined; this._reacted = undefined; this._distractedBy = undefined;
     this._claimedBy = undefined; this.discovered = undefined; this.muffledCry = undefined;
-    this.stepAside = undefined;
+    this.stepAside = undefined; this._workVis = undefined;
     // (any brain: a squad's man built in a blast's tick brought a brain shaped by its own short life, and the field's
     // type for the old one threw away the code that read it — core/shapes.js anyFields)
     anyFields(this, createBrain(this), 'brain');
@@ -127,6 +128,12 @@ export class Enemy extends Unit {
       else this.knifeHold = null;
     }
     super.update(dt);
+  }
+
+  /** Per-frame visuals: a man at work (a spawn's `work: 'shovel'`, art/shovel-work.js) before the model update. */
+  renderUpdate(dt) {
+    if (this.spawn?.work || this._workVis) workFrame(this, dt);
+    super.renderUpdate(dt);
   }
 
   die(cause, killer, o) {

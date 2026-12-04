@@ -191,6 +191,7 @@ export const EVENT_NAMES = Object.freeze([
   'enemy:cuffed',
   'enemy:ko',
   'enemy:bridge-wait', 'unit:fled', 'mission:alarmFail',
+  'mission:timer', // a mission clock (`timer`, missions/setpieces.js): {warn, remaining} at its warning, {expired, held, reason} at zero
   'bcd:errand', // a LIGHTS OUT scripted errand / kennel / withdrawal changed phase (missions/setpieces-errands.js)
   // bodies / physics (docs/bodies-design.md §1)
   'blast:front', 'unit:blast', 'body:settled', 'prop:settled',

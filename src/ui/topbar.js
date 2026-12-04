@@ -80,6 +80,29 @@ export class TopBar {
       h.hideCones();
     });
     for (const b of i.querySelectorAll('button')) b.type = 'button';
+    // a mission clock (`timer`, missions/setpieces.js: e08's FIRST LIGHT): its label and the time left, first in the row
+    this.clock = el('div', 'hud-clock', null);
+    i.insertBefore(this.clock, i.firstChild);
+    this.clockLabel = el('span', 'lbl', this.clock);
+    this.clockTime = el('span', 'time', this.clock);
+    this.clock.hidden = true;
+    this._clockSig = '';
+  }
+
+  /** The mission clock (world.missionTimer): shown while it runs, red in its warning stretch. */
+  _updateClock(w) {
+    const T = w?.missionTimer;
+    const on = !!T && !T.done;
+    const s = on ? Math.max(0, Math.ceil(T.remaining)) : 0;
+    const warn = on && T.warn > 0 && T.remaining <= T.warn;
+    const sig = on ? `${T.label}|${s}|${warn ? 1 : 0}` : '';
+    if (sig === this._clockSig) return;
+    this._clockSig = sig;
+    this.clock.hidden = !on;
+    if (!on) return;
+    this.clockLabel.textContent = T.label;
+    this.clockTime.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    this.clock.classList.toggle('warn', warn);
   }
 
   /** (Re)build portraits for the world's commandos (then guests). */
@@ -293,6 +316,7 @@ export class TopBar {
       this.hud.onSpeakerCard?.();
     }
     this.lamp.classList.toggle('on', !!(w.alarm?.lamp ?? w.alarm?.active));
+    this._updateClock(w);
     this._armed(this.eye, hud.cursor.mode === 'eye');
     this.eyeAnim?.tick();
     this._armed(this.camera, hud.cursor.mode === 'track');

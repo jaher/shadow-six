@@ -2324,6 +2324,10 @@ export class EnemyBrain {
       ...(this._fv || this._goT || this._wayPt ? { follow: [this._fv ?? 0, this._goT ?? 0, this._wayPt ? { ...this._wayPt } : null] } : null),
       stepSusp: this.stepSusp, stepT: this.stepT, stepBarkT: this._stepBarkT, // runningNoise suspicion memory
       turn: this.turn ? { ...this.turn } : null, // a turn on the spot under way (bearing, angular speed, head held)
+      // where his last walk to a route waypoint ended short of it (it counts as reached there): the waypoint by its index
+      // in his route — without it a load re-planned the same walk for a tick and the file fell a step behind
+      ...(this._wpGoal && this.enemy.route?.includes?.(this._wpGoal.wp)
+        ? { wpGoal: [this.enemy.route.indexOf(this._wpGoal.wp), this._wpGoal.x, this._wpGoal.z] } : null),
     };
   }
 
@@ -2362,6 +2366,8 @@ export class EnemyBrain {
     if (d.stepSusp != null) { this.stepSusp = d.stepSusp; this.stepT = d.stepT ?? null; this._stepBarkT = d.stepBarkT ?? null; }
     if (d.combatReady !== undefined) this.combatReady = !!d.combatReady;
     this.turn = d.turn ? { ...d.turn } : null;
+    const gw = d.wpGoal ? this.enemy.route?.[d.wpGoal[0]] : null;
+    this._wpGoal = gw ? { wp: gw, x: d.wpGoal[1], z: d.wpGoal[2] } : null;
     this.burstLeft = 0;
   }
 }

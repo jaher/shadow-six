@@ -249,3 +249,52 @@ test('a landing run-out that comes in just short of a wall or the water brakes t
     assert.ok(b.v < 0.01, `${at}: stopped (${b.v.toFixed(3)} m/s)`);
   }
 });
+
+// e08 (03:10, first light later): gulls sit out the dark hours — env.roost — on the water or a post, all of them from
+// the first frame, and stay sat (no soaring); one put up by a man walking by comes straight down again; lifting the
+// roost (the dawn) lets them take wing on their own timers. Off by default: the default spawn is unchanged.
+test('bird-sim: roosting gulls sit out the night, a flushed one settles again, a lifted roost lets them fly', () => {
+  const plan = [{ kind: 'gull', sp: 'gull', x: 22, z: 30, n: 6, body: 0 }];
+  const sat = (b) => b.st === 'float' || b.st === 'perched';
+  const sim = new BirdSim(plan, { ...env(), roost: true }, 8);
+  assert(sim.roost === true, 'roost read from env');
+  assert(sim.birds.every(sat), `all sat at spawn: ${sim.birds.map((b) => b.st).join(',')}`);
+  let soared = 0, flushed = 0;
+  for (let f = 0; f < 150 * 60; f++) {
+    // a man walks along the water's edge 30–36 s in: the nearest gulls go up
+    sim.setThreats(f > 30 * 60 && f < 36 * 60 ? [{ x: 10 + (f - 30 * 60) * DT * 3, z: 31, moving: true }] : []);
+    sim.step(DT);
+    if (sim.birds.some((b) => b.st === 'soar')) soared++;
+    if (sim.birds.some((b) => b.st === 'flee')) flushed++;
+  }
+  assert(sim.birds.every(sat), `all sat again after 150 s: ${sim.birds.map((b) => b.st).join(',')}`);
+  assert(soared < 60 * 20, `roosting gulls barely soar (${(soared / 60).toFixed(1)} s with one up)`);
+  sim.roost = false;
+  let up = 0;
+  for (let f = 0; f < 120 * 60; f++) { sim.step(DT); if (sim.birds.some((b) => b.st === 'soar' || b.st === 'takeoff')) up++; }
+  assert(up > 0, 'a lifted roost lets them take wing');
+  // the default (no roost) spawn: two in three on the wing, as before
+  const day = new BirdSim(plan, env(), 8);
+  assert(day.roost === false && day.birds.filter((b) => b.st === 'soar').length >= 3, `day gulls on the wing: ${day.birds.map((b) => b.st).join(',')}`);
+});
+
+// e08: the S-boat's deck watch paces beside the gulls' patch from the first frame. Roosting gulls are sat down out of
+// his reach (env.startThreats: where everyone stands as the birds are made) and none is put up; without it (the
+// negative control) one sat at his feet is flushed at once and wheels over the berth at 03:10.
+test('bird-sim: roosting gulls are sat down out of reach of the men standing by at the start, none flushed', () => {
+  const plan = [{ kind: 'gull', sp: 'gull', x: 22, z: 30, n: 6, body: 0 }];
+  const man = { x: 22, z: 30, moving: true }, R = BIRD_SPECIES.gull.wary * 1.5;
+  const run = (startThreats) => {
+    const sim = new BirdSim(plan, { ...env(), roost: true, startThreats }, 8);
+    const near = sim.birds.filter((b) => Math.hypot(b.x - man.x, b.z - man.z) < R).length;
+    let flushed = 0;
+    for (let f = 0; f < 20 * 60; f++) { sim.setThreats([man]); sim.step(DT); if (sim.birds.some((b) => b.st === 'flee')) flushed++; }
+    return { sim, near, flushed };
+  };
+  const ok = run([{ x: man.x, z: man.z, moving: false }]);
+  assert(ok.near === 0, `${ok.near} gull(s) sat within ${R} m of the man`);
+  assert(ok.flushed === 0, `a gull flushed for ${(ok.flushed / 60).toFixed(1)} s`);
+  assert(ok.sim.birds.every((b) => b.st === 'float' || b.st === 'perched'), `all sat: ${ok.sim.birds.map((b) => b.st).join(',')}`);
+  const bad = run(null); // (the negative control: the men unknown at the spawn)
+  assert(bad.near > 0 && bad.flushed > 0, `the control sits one by him and flushes it (near ${bad.near}, flushed ${(bad.flushed / 60).toFixed(1)} s)`);
+});

@@ -18,7 +18,12 @@
  * the frame (an FFT spectrum, an atlas) — draws as before (its program compiles as before). `all: true` skips every
  * new-program draw (a warm-up whose draws only exist to compile).
  *
- * Without the extension (or with a lost context) it returns at once: the real frame compiles as it always did.
+ * Without the extension (or with a lost context) it returns at once: the real frame compiles as it always did. A warm-up
+ * whose draws exist only to compile and whose programs no real frame of its own follows (the walkthrough's scope lens at
+ * its title card, debug/walkthrough-scope.js) passes `blocking`: without the extension it runs anyway, at that still
+ * moment — the same probe, three marking every program ready at once there, so each is linked at its first use in step 3,
+ * one after the other (ANGLE on Vulkan, as the GPU tests run since 2026-12-03, has no KHR_parallel_shader_compile: the
+ * lens's three programs were linked at the first sniper shot, mid-play).
  * @module engine/parallel-compile
  */
 import { nextTask, sleep, SLICE_MS, SLICED } from './slice.js';
@@ -34,6 +39,14 @@ export function parallelCompileAvailable(renderer) {
   } catch { return false; }
 }
 
+/** A context to compile in at all (not lost): a `blocking` warm-up's own test. */
+function contextUsable(renderer) {
+  try {
+    const gl = renderer?.getContext?.();
+    return !!(gl && !gl.isContextLost());
+  } catch { return false; }
+}
+
 /** Totals over the session (debug / tests). */
 export const compileAheadStats = { runs: 0, programs: 0, skipped: 0, waitMs: 0, firstUseMs: 0, probeMs: 0, timeouts: 0 };
 
@@ -44,12 +57,16 @@ export const compileAheadStats = { runs: 0, programs: 0, skipped: 0, waitMs: 0, 
  * @param {() => void} frame
  * @param {{scenes?: object[], composer?: {render: Function}|null, all?: boolean, timeout?: number,
  *   budget?: number, cancelled?: () => boolean, scene?: object, maxPerPart?: number, extra?: object[],
- *   textures?: boolean}} [o] `scene`: a whole-map frame of that scene, probed in parts (framesInParts, with `extra`)
+ *   textures?: boolean, blocking?: boolean}} [o] `scene`: a whole-map frame of that scene, probed in parts
+ *   (framesInParts, with `extra`); `blocking`: without the extension, compile anyway — each new program linked at its
+ *   first use, waiting there (see the module's note)
  * @returns {Promise<{programs: number, skipped: number, probeMs: number, waitMs: number, firstUseMs: number,
- *   timedOut: boolean}|null>} null: not available here (the caller's frame compiles as it always did)
+ *   timedOut: boolean, parallel: boolean}|null>} null: not available here (the caller's frame compiles as it always did)
  */
 export async function compileAhead(renderer, frame, o = {}) {
-  if (!SLICED || !parallelCompileAvailable(renderer)) return null;
+  if (!SLICED) return null;
+  const parallel = parallelCompileAvailable(renderer);
+  if (!parallel && !(o.blocking && contextUsable(renderer))) return null;
   const list = renderer.info?.programs;
   if (!Array.isArray(list) || typeof renderer.renderBufferDirect !== 'function') return null;
   const t0 = performance.now(), budget = o.budget ?? SLICE_MS;
@@ -155,7 +172,7 @@ export async function compileAhead(renderer, frame, o = {}) {
   S.runs++; S.programs += created.length; S.skipped += skipped; S.waitMs += waitMs; S.firstUseMs += firstUseMs; S.probeMs += probeMs;
   S.uploads = (S.uploads || 0) + uploads; S.uploadMs = (S.uploadMs || 0) + uploadMs;
   if (timedOut) S.timeouts++;
-  return { programs: created.length, skipped, probeMs: Math.round(probeMs), waitMs: Math.round(waitMs), firstUseMs: Math.round(firstUseMs), uploads, uploadMs: Math.round(uploadMs), timedOut };
+  return { programs: created.length, skipped, probeMs: Math.round(probeMs), waitMs: Math.round(waitMs), firstUseMs: Math.round(firstUseMs), uploads, uploadMs: Math.round(uploadMs), timedOut, parallel };
 }
 
 /** Material slots that hold textures (three's built-in materials). */

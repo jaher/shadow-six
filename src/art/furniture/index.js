@@ -68,9 +68,9 @@ export function buildFurniture(F, ctx = {}) {
     if (it.kind === 'fence' || it.kind === 'telegraph') continue;
     const y = it.y ?? Y(it.x, it.z);
     if (it.kind === 'lamp') {
-      const key = `lamp|${it.variant}|${it.hooded ? 1 : 0}|${it.damaged ? 1 : 0}`;
+      const key = `lamp|${it.variant}|${it.hooded ? 1 : 0}|${it.damaged ? 1 : 0}${it.circuit ? `|${it.circuit}` : ''}`;
       const b = bucket(key, () => lampParts(it.variant, { hooded: it.hooded }));
-      b.damaged = it.damaged; b.hooded = it.hooded;
+      b.damaged = it.damaged; b.hooded = it.hooded; b.circuit = it.circuit;
       b.list.push({ ...it, y });
       stats.lamps++;
       const ang = -it.rot, lean = ((it.lean || 0) * Math.PI) / 180;
@@ -79,7 +79,9 @@ export function buildFurniture(F, ctx = {}) {
       for (const p of [b.parts.light, b.parts.light.extra].filter(Boolean)) {
         const w = new THREE.Vector3(p.x, p.y, p.z).applyMatrix4(_o.matrix);
         emitters.push({ x: w.x, y: w.y, z: w.z, ground: y, variant: it.variant, kind: b.parts.light.kind || 'lamp', hooded: !!it.hooded, lit: it.lit !== false && !it.damaged,
-          color: L.color, intensity: L.intensity * (it.hooded ? 0.25 : 1), range: L.range * (it.hooded ? 0.6 : 1), pool: L.pool * (it.hooded ? 0.55 : 1), rot: it.rot, id: it.id });
+          color: L.color, intensity: L.intensity * (it.hooded ? 0.25 : 1), range: L.range * (it.hooded ? 0.6 : 1), pool: L.pool * (it.hooded ? 0.55 : 1), rot: it.rot, id: it.id,
+          ...(it.y != null ? { ownY: true } : {}), ...(it.circuit ? { circuit: it.circuit } : {}), // (ownY: a lamp set on a raised level: its pool lies there)
+          ...(it.poolOpts ? { poolOpts: it.poolOpts } : {}) }); // (poolOpts {gain, fwd, scale, long}: its ground pool — opt-in, render/street-lights)
       }
     } else {
       const text = it.text ?? (it.kind === 'milestone' ? 'N 13\n12 km' : it.variant === 'fingerpost' ? '' : 'STAVANGER');
@@ -97,7 +99,7 @@ export function buildFurniture(F, ctx = {}) {
       if (!Array.isArray(list) || !list.length) continue;
       const geo = merged(list);
       let mat;
-      if (mname === 'glass') mat = furnitureMaterial(b.damaged ? 'glassBroken' : b.hooded ? 'glassDim' : 'glass');
+      if (mname === 'glass') mat = furnitureMaterial(b.damaged ? 'glassBroken' : b.hooded ? 'glassDim' : 'glass', b.circuit && !b.damaged ? `circuit:${b.circuit}` : null);
       else if (mname === 'sign') mat = furnitureMaterial('sign', `${b.signKind}|${b.text}`);
       else mat = furnitureMaterial(mname);
       const m = new THREE.InstancedMesh(geo, mat, b.list.length);

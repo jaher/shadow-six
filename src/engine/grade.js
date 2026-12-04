@@ -67,13 +67,16 @@ export function gradeFor(id) {
 
 /**
  * Evaluate a grade on an N³ lattice, red fastest (the .cube and Data3DTexture order).
+ * `out` / `b0`..`b1`: fill only the blue slices [b0, b1) of an existing lattice (a grade re-baked a few slices a frame:
+ * LIGHTS OUT e08's dawn); by default a new, whole lattice.
  * @returns {Uint8Array} RGBA8, length N³·4
  */
-export function bakeLUTData(g, size = 32) {
-  const data = new Uint8Array(size * size * size * 4);
+export function bakeLUTData(g, size = 32, out = null, b0 = 0, b1 = size) {
+  const data = out || new Uint8Array(size * size * size * 4);
   const c = [0, 0, 0], o = [0, 0, 0];
-  let k = 0;
-  for (let bi = 0; bi < size; bi++) {
+  const lo = Math.max(0, b0), hi = Math.min(size, b1);
+  let k = lo * size * size * 4;
+  for (let bi = lo; bi < hi; bi++) {
     for (let gi = 0; gi < size; gi++) {
       for (let ri = 0; ri < size; ri++) {
         c[0] = ri / (size - 1); c[1] = gi / (size - 1); c[2] = bi / (size - 1);

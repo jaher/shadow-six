@@ -262,6 +262,7 @@ unsubscribe function and call it between scenarios. **Canonical events** (payloa
 | `unit:fled` | `{unit, x, z}` | BCD: a fleeing non-combatant (spawn `flee.leave`) reached his point and left the map (a `deliver` objective counts him) |
 | `enemy:bridge-wait` | `{enemy, bridge}` | BCD: a patrol whose route crosses a raised drawbridge waits at its edge (§1.10) |
 | `mission:alarmFail` | `{zone, event, cause, x, z, reason}` | an `alarmFail` with `zones` / `onFail` is about to fail the mission (a script dresses it: a volley) |
+| `mission:timer` | `{warn, remaining}` / `{expired, held, reason}` | a mission's visible clock (`timer`, missions/setpieces.js): its warning `warn` s before zero, then zero itself — `held` when its `unless` holds (no fail), else the mission fails with `reason` |
 | `enemy:snitched` | `{enemy, guard}` | BCD snitch POW reports to a guard (§1.9) |
 | `bcd:stone` | `{x, z, thrower, reacted}` | BCD stone landed (§1.4) → audio, ui |
 | `bcd:pack-lured` | `{enemy, pack}` | BCD cigarette pack lures a soldier (§1.5) |

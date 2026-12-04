@@ -7,7 +7,11 @@
  *   alarmFail: {events:['DETONATE'], message} | {event, message}    §8.1 alarm-fail scripts (M12/M15/M16/M13)
  *              + `zones: ['yard', …]` (any alarm event raised in one of these zones fails too: a hostage set piece) and
  *              `onFail(world, payload)`; every alarm-fail first emits 'mission:alarmFail' {zone, event, cause, x, z,
- *              reason} so a trigger / script can dress it (a volley) during the end grace
+ *              reason} so a trigger / script can dress it (a volley) during the end grace; `unless(world, payload)`:
+ *              while it returns true an alarm costs nothing (a hostage already safe, BCD e08: the officer in handcuffs)
+ *   timer: {t, label?, message?, unless?, warn?, warnMessage?}   a visible mission clock (BCD e08 "first light"): at
+ *              `t` s the mission fails with `message` unless `unless(world)`; `world.missionTimer` {label, remaining}
+ *              feeds the HUD; 'mission:timer' {warn} at `warn` s left, {expired, held, reason} at zero
  *   script(world, director)           optional per-mission hook, called once after the lazy init
  *   script.visuals(world)             optional: the script's scenery alone (idempotent, no sim state; may return a
  *                                     promise — a sliced job), built by Game.loadMission as the load ends; the
@@ -40,7 +44,7 @@ export function installSetpieces(world, mission, opts = {}) {
   const specs = mission.setpieces || [];
   const trig = mission.triggers || [];
   const af = mission.alarmFail;
-  if (!specs.length && !trig.length && !af && typeof mission.script !== 'function') return null;
+  if (!specs.length && !trig.length && !af && !mission.timer && typeof mission.script !== 'function') return null;
   const pieces = [];
   world._spMeshes = opts.meshes !== false;
   for (const s of specs) {
@@ -89,6 +93,7 @@ export function installSetpieces(world, mission, opts = {}) {
     dir.started = true;
     installTriggers(dir);
     installAlarmFail(dir, af);
+    installTimer(dir, mission.timer);
     if (typeof mission.script === 'function') mission.script(world, dir);
   };
   world.onBelTick((dt20) => dir.tick(dt20));
@@ -107,6 +112,7 @@ function installAlarmFail(dir, af) {
   dir.world.listen('alarm:zone', (p) => {
     if (!events.has(p.event) && !(p.zone != null && zones.has(p.zone))) return;
     if (dir.world.scriptFail) return;
+    if (typeof af.unless === 'function' && af.unless(dir.world, p)) return; // (the hostage is already safe)
     if (zones.size || af.onFail) { // (the BEL forms fail exactly as before)
       dir.world.events.emit('mission:alarmFail', { ...p, reason: msg });
       if (typeof af.onFail === 'function') { try { af.onFail(dir.world, p); } catch (err) { console.error('[setpieces] alarmFail.onFail', err); } }
@@ -115,3 +121,31 @@ function installAlarmFail(dir, af) {
   });
 }
 
+/**
+ * A visible mission clock (BCD e08 "first light"): `world.missionTimer` {label, remaining, t} counts down on the world's
+ * time; at zero the mission fails with `message` unless `unless(world)` holds (then it simply stops). `warn` s before the
+ * end 'mission:timer' {warn: true} goes out once (with `warnMessage` on the message line). Nothing to save: the end is a
+ * fixed time and the state is re-derived from world.time on a quick load (the script re-installs it).
+ */
+function installTimer(dir, tm) {
+  if (!tm || !(tm.t > 0)) return;
+  const w = dir.world;
+  const st = { label: tm.label || 'TIME', t: tm.t, warn: tm.warn ?? 0, remaining: Math.max(0, tm.t - (w.time ?? 0)), warned: (w.time ?? 0) >= tm.t - (tm.warn ?? -1), done: false, held: false };
+  // (a quick load past the end with the clock held: it stays run out and held, not expiring a second time)
+  if (st.remaining <= 0 && typeof tm.unless === 'function' && tm.unless(w)) { st.done = true; st.held = true; }
+  w.missionTimer = st;
+  w.onBelTick(() => {
+    if (st.done) return;
+    st.remaining = Math.max(0, st.t - w.time);
+    if (!st.warned && tm.warn > 0 && st.remaining <= tm.warn) {
+      st.warned = true;
+      w.events.emit('mission:timer', { warn: true, remaining: st.remaining });
+      if (tm.warnMessage) w.events.emit('message', { text: tm.warnMessage, kind: 'warn' });
+    }
+    if (st.remaining > 0 || w.scriptFail) return;
+    st.done = true;
+    st.held = typeof tm.unless === 'function' && !!tm.unless(w);
+    w.events.emit('mission:timer', { expired: true, held: st.held, reason: st.held ? null : tm.message });
+    if (!st.held) dir.fail(tm.message || 'TIME IS UP.');
+  });
+}

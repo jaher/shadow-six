@@ -30,6 +30,9 @@ const LOOK = {
  */
 export function bcdModelOpts(soldierType, spawn = {}) {
   if (ANIMAL_TYPES.includes(soldierType)) return { modelOpts: { animal: soldierType } };
+  // a civilian's or a prisoner's body from the character library (`spawn.body`: a guest character id — LIGHTS OUT e08's
+  // internees shovelling coal, the informer among them): no uniform, no weapon (art/unit-model.js realOpts)
+  if (spawn.body) return { modelOpts: { body: spawn.body } };
   const L = LOOK[soldierType];
   return L ? { modelOpts: { soldierType: L.soldierType, colors: spawn.colors ?? L.colors } } : {};
 }
