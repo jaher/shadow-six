@@ -88,6 +88,10 @@ test('placement (b): trees keep off roads and boat lanes; crowns are pruned over
   const wall = obstacle('w', 'wall', [rectPoly(10, 12, 10, 0.5)], { h: 2.2 });
   const hint = pruneTree({ x: 10, z: 10, h: 10 }, [wall]);
   assert.ok(hint.crownBase >= 2.2 + 0.4, 'lowest branches lifted above the wall');
+  // an authored crown (a mission keeping the crown it drew) is a floor: a lower obstacle never brings it down
+  assert.deepEqual(pruneTree({ x: 10, z: 10, h: 11, crownBase: 3.9, crownFloor: 3.25 }, [wall]), { crownBase: 3.9, crownFloor: 3.25 });
+  assert.deepEqual(pruneTree({ x: 10, z: 10, h: 11, crownBase: 3.9, crownFloor: 3.25 }, []), { crownBase: 3.9, crownFloor: 3.25 });
+  assert.ok(pruneTree({ x: 10, z: 10, h: 10, crownBase: 1 }, [wall]).crownBase >= 2.2 + 0.4, 'a taller obstacle still lifts it');
   const house = obstacle('b', 'building', [rectPoly(10, 13.5, 8, 4)], { h: 8 });
   assert.ok(pruneTree({ x: 10, z: 10, h: 10 }, [house]).crownR <= 1.5 + 1e-6, 'crown narrowed at a tall building');
   const boat = resolvePlacement([{ type: 'pine', x: 10, z: 11, r: 0.4, h: 10 }], { points: true, vehicles: [{ id: 'b', vehicleType: 'patrolboat', route: { points: [{ x: 0, z: 10 }, { x: 20, z: 10 }] } }] });

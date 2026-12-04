@@ -12,7 +12,7 @@ import { GLTFLoader } from '../../src/engine/glb-gzip.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeManifest, EXTRA_MANIFESTS } from '../../src/art/building-library.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { separateCoplanar, coplanarPairs, triOverlap, overlapGap } from '../../src/art/coplanar-split.js';
+import { separateCoplanar, coplanarPairs, triOverlap, overlapGap, liftTriangles, storable } from '../../src/art/coplanar-split.js';
 import { COPLANAR_SPLIT } from '../../src/art/building-fixups.js';
 
 /** Coplanar overlapping pairs left under root (same test as the split's own). */
@@ -154,18 +154,49 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: 'no-textures', loadTexture: () => Promise.resolve(null) }));
 const load = (name, lod) => new Promise((res, rej) => loader.parse(readGlbArrayBuffer(P(`assets/models/${M.assets[name].lods[lod].url}`)), '', (g) => res(g.scene), rej));
 
-test('coplanar-split: the LIGHTS OUT kit buildings load with no coplanar overlap (every LOD)', async () => {
+test('coplanar-split: the LIGHTS OUT kit buildings load with no coplanar overlap (every LOD), every moved face where it was moved', async () => {
   const bad = [];
   for (const [name, opt] of COPLANAR_SPLIT) {
     for (let lod = 0; lod < M.assets[name].lods.length; lod++) {
       const root = await load(name, lod);
       const before = pairsLeft(root).length;
+      root.updateMatrixWorld(true);
+      const box0 = new THREE.Box3().setFromObject(root);
       // (building-fixups applyAssetFixups runs this last on every COPLANAR_SPLIT asset; its other passes load textures)
       const r = separateCoplanar(root, { crossings: false, ...opt });
       const after = pairsLeft(root).length;
       if (after) bad.push(`${name} L${lod}: ${after} pairs left (of ${before})`);
       if (before && !r.moved) bad.push(`${name} L${lod}: nothing moved`);
+      // a face moved a few mm below the quantization box (the ground) must not wrap round in the uint16 positions and
+      // land tens of metres up (faces audit: station_rail_goods' floor faces at y 38 m): the bounds grow by mm only
+      const box1 = new THREE.Box3().setFromObject(root);
+      const grow = Math.max(...box0.min.clone().sub(box1.min).toArray(), ...box1.max.clone().sub(box0.max).toArray());
+      if (grow > 0.2) bad.push(`${name} L${lod}: bounds grew ${grow.toFixed(2)} m (a wrapped quantized vertex)`);
     }
   }
   assert.equal(bad.join('; '), '');
+});
+
+test('coplanar-split: a triangle lowered below a uint16 quantization box goes Float32 (no wrap); one moved inside keeps the storage', () => {
+  // a quantized quad (uint16, not normalized: KHR_mesh_quantization with a node scale) on the box floor y = 0
+  const mk = () => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Uint16Array([0, 0, 0, 100, 0, 0, 100, 0, 100, 0, 0, 100]), 3));
+    g.setIndex([0, 2, 1, 0, 3, 2]);
+    const o = new THREE.Mesh(g);
+    o.updateMatrixWorld(true);
+    return o;
+  };
+  const down = mk();
+  liftTriangles(down, new THREE.Matrix4(), new Map([[0, new THREE.Vector3(0, -11, 0)]]));
+  const P = down.geometry.attributes.position;
+  assert.ok(P.array instanceof Float32Array, 'lowered below the box: Float32');
+  const ys = [];
+  for (let i = 0; i < P.count; i++) ys.push(P.getY(i));
+  assert.equal(Math.min(...ys), -11);
+  assert.equal(Math.max(...ys), 0, 'nothing thrown up (65525)');
+  const up = mk();
+  liftTriangles(up, new THREE.Matrix4(), new Map([[0, new THREE.Vector3(0, 7, 0)]]));
+  assert.ok(up.geometry.attributes.position.array instanceof Uint16Array, 'moved inside the box: the storage stays');
+  assert.ok(storable(up.geometry.attributes.position, [0, 65535]) && !storable(up.geometry.attributes.position, [-1]));
 });

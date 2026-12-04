@@ -207,6 +207,12 @@ const TREES = [
 ];
 
 // the valley's rock lip keeps clear of the trunks standing on or near the rim (scripts/m05-art.js rimLip)
+// nw_forest_8 keeps the crown master drew (lowest branches lifted to 3.9 m, none below 3.25 m): the placement rules
+// pruned it against the h1_annex shed's measured hull while that shed's LOD0 carried a gable-board face thrown out of
+// its quantization box (art/coplanar-split.js liftTriangles, fixed 2026-12-04); without that face the hull stops 4.4 m
+// short and only the log pile prunes it (to 1.9 m), so its snowy crown would grow anew — the snow look is frozen at
+// master (user 2026-11-12). (world/placement.js pruneTree keeps an authored crown as a floor)
+Object.assign(TREES.find((t) => t.id === 'nw_forest_8'), { crownBase: 3.9, crownFloor: 3.25 });
 ART.valley.avoid = TREES.filter((t) => t.x > 30 && t.x < 60 && t.z < 45).map((t) => [t.x, t.z, 0.8]);
 
 // ---------------------------------------------------------------- the mines (dossier §6.2)

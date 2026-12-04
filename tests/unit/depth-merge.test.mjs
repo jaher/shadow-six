@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { test, assert } from './lib.mjs';
 import { addDepthMerge, inDepthPass, instancedProxies, DepthProxyMesh, installShadowDepthPass, setDepthMerge, remergeDepthGroup } from '../../src/engine/depth-merge.js';
+import { liftTriangles } from '../../src/art/coplanar-split.js';
 import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
 import { GLTFLoader } from '../../src/engine/glb-gzip.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -187,6 +188,50 @@ test('depth merge: a group re-merged after one instance\'s members got geometrie
   // a group no longer whole under the proxy is left as it was
   members[2].removeFromParent();
   assert.equal(remergeDepthGroup(p), false);
+});
+
+test('depth merge: a group re-merged after a plan turned one member Float32 (a vertex moved out of its uint16 box) holds every vertex as drawn — no wrap', () => {
+  // a quantized building (KHR_mesh_quantization: uint16, not normalized, a node scale), its parts interleaved like
+  // meshopt output; a baked coplanar plan lowers one part's floor face 11 units below the box on one placed instance
+  // (art/coplanar-split.js liftTriangles: that part goes Float32): the shadow map's / AO prepass's proxy must not store
+  // the lowered vertices back in uint16 (−11 → 65525, the face thrown far up: faces audit, e06's church)
+  const root = new THREE.Group(), node = new THREE.Group();
+  node.scale.setScalar(0.0005);
+  root.add(node);
+  for (let i = 0; i < 3; i++) {
+    const g = new THREE.BufferGeometry();
+    const ib = new THREE.InterleavedBuffer(new Uint16Array([0, 0, 0, 0, 100 + i, 0, 0, 0, 100 + i, 0, 100, 0, 0, 0, 100, 0]), 4);
+    g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0, false));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array([0, 127, 0, 0, 127, 0, 0, 127, 0, 0, 127, 0]), 3, true));
+    g.setIndex([0, 2, 1, 0, 3, 2]);
+    node.add(part(g));
+  }
+  assert.deepEqual(addDepthMerge(root), { groups: 1, members: 3 });
+  const inst = root.clone(true), inode = inst.children[0];
+  inst.updateMatrixWorld(true);
+  const p = proxyOf(inode), members = inode.children.filter((c) => !c.isDepthProxy);
+  members[1].geometry = members[1].geometry.clone();
+  liftTriangles(members[1], new THREE.Matrix4(), new Map([[0, new THREE.Vector3(0, -11, 0)]]));
+  assert.ok(members[1].geometry.attributes.position.array instanceof Float32Array, 'the moved part went Float32');
+  assert.equal(remergeDepthGroup(p), true);
+  const P = p.geometry.attributes.position;
+  assert.ok(P.array instanceof Float32Array && !P.normalized, 'mixed members: the merge is Float32');
+  // every member's vertices, in order, exactly as each member draws them
+  let at = 0;
+  for (const m of members) {
+    const A = m.geometry.attributes.position;
+    for (let i = 0; i < A.count; i++) for (const c of ['getX', 'getY', 'getZ']) assert.equal(P[c](at + i), A[c](i));
+    at += A.count;
+  }
+  assert.equal(at, P.count);
+  const ys = Array.from({ length: P.count }, (_, i) => P.getY(i));
+  assert.equal(Math.min(...ys), -11); assert.equal(Math.max(...ys), 0, 'nothing thrown up (65525)');
+  // normals (one storage in every member) keep their raw int8 copy
+  assert.ok(p.geometry.attributes.normal.array instanceof Int8Array && p.geometry.attributes.normal.normalized);
+  assert.deepEqual(drawnIn('shadow', [...members, p]), [false, false, false, true], 'the proxy stands in again');
+  // the template's proxy (one storage) stays a raw uint16 copy
+  const tp = proxyOf(node);
+  assert.ok((tp.geometry.attributes.position.isInterleavedBufferAttribute ? tp.geometry.attributes.position.data.array : tp.geometry.attributes.position.array) instanceof Uint16Array);
 });
 
 test('depth merge: the proxy is culled by its own bounds, which hold every member: drawn whenever a member would be', () => {

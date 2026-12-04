@@ -100,13 +100,33 @@ function copyRaw(a, out, st, at) {
   for (let i = 0; i < a.count; i++) for (let k = 0; k < n; k++) out[(at + i) * st + k] = src[i * sst + off + k];
 }
 
-/** One merged position + normal geometry (raw attribute types and vertex strides kept) of `list`. */
+/** Component storage of an attribute (array type and normalized flag): what a raw copy must share. */
+const storage = (a) => `${(a.isInterleavedBufferAttribute ? a.data.array : a.array).constructor.name}/${a.normalized}`;
+
+/** One merged position + normal geometry (raw attribute types and vertex strides kept; Float32 values where the members'
+ *  storage differs) of `list`. */
 function mergedGeometry(list) {
   let verts = 0, idx = 0;
   for (const o of list) { const g = o.geometry; verts += g.attributes.position.count; idx += g.index ? g.index.count : g.attributes.position.count; }
   const geo = new THREE.BufferGeometry();
   for (const name of ['position', 'normal']) {
     const a0 = list[0].geometry.attributes[name], Arr = (a0.isInterleavedBufferAttribute ? a0.data.array : a0.array).constructor;
+    if (list.some((o) => storage(o.geometry.attributes[name]) !== storage(a0))) {
+      // members of mixed storage — only after remergeDepthGroup: art/coplanar-split.js liftTriangles turns a quantized
+      // position Float32 when a moved vertex leaves its quantization box, and a baked plan does that on one placed
+      // instance after its template's groups were merged (addDepthMerge groups by layout). A raw copy into the first
+      // member's integer array would wrap the moved vertices round (−11 → 65525: the faces tens of metres up in the
+      // shadow map and the AO prepass): the merge holds every member's values as drawn, in Float32
+      const n = a0.itemSize, out = new Float32Array(verts * n), get = ['getX', 'getY', 'getZ', 'getW'];
+      let at = 0;
+      for (const o of list) {
+        const a = o.geometry.attributes[name];
+        for (let i = 0; i < a.count; i++) for (let k = 0; k < n; k++) out[(at + i) * n + k] = a[get[k]](i);
+        at += a.count;
+      }
+      geo.setAttribute(name, new THREE.BufferAttribute(out, n, false));
+      continue;
+    }
     const st = strideOf(a0), out = new Arr(verts * st);
     let at = 0;
     for (const o of list) { const a = o.geometry.attributes[name]; copyRaw(a, out, st, at); at += a.count; }

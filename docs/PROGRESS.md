@@ -1324,3 +1324,30 @@ Claude-Session: https://claude.ai/code/session_01J8AeHrBrbUrVcpvL5ZEEwr
   sync-public.sh --scan-only exports exactly m15.md + m15-overview.md from docs/missions.
 - Other branches (art/m21-pass1, art/faces-audit and any older one): commit, then
   `git show master:tools/dev/renumber-bel-missions.mjs > /tmp/renumber-bel-missions.mjs && node /tmp/renumber-bel-missions.mjs --adopt && git merge master`.
+
+## 2026-12-04 — No quantized-position wrap in the coplanar split (fix/coplanar-quant-wrap, faces audit)
+
+- **What the faces audit found.** tools/art/faces.mjs saw downward quads floating over e04 / e06 buildings.
+- **Cause.** art/coplanar-split.js liftTriangles wrote moved vertices back into the GLBs' KHR_mesh_quantization uint16
+  positions. A face on the floor of the quantization box, lowered a few mm, wrapped round (−11 became 65525) and flew
+  far from its building:
+  - up to 38 m high (station_rail_goods) or 73 m high (church_village_b);
+  - several metres sideways: the garage_brick roof face, the shed_tarred_be gable board, house_halftimber_e LOD1.
+
+  It has been there since f8b23dda3 (2026-11-19), when the LIGHTS OUT kit buildings started being split at load.
+- **Fix.** When the moved values of a position do not fit its integer storage, that position becomes Float32 (same
+  values). The two stale plans (church_village_b, house_halftimber_e) were re-baked; the snow twins' plans are
+  byte-identical. Two follow-ups came out of the verify:
+  - engine/depth-merge.js now re-merges a proxy whose members have mixed storage in Float32. Without it, the shadow-map
+    and AO-prepass stand-ins of the e06 church and house_c still wrapped.
+  - m05's nw_forest_8 keeps master's crown hints. It had been pruned against the h1_annex shed's floating gable board,
+    and the snow look is frozen. world/placement.js pruneTree now keeps an authored crownBase / crownFloor as a floor.
+- **Gameplay.** The floating faces stamped overhead / headroom nav cells next to the sheds and garages in e04, m00,
+  m05, m13, m17, m18 and m19.
+  - M17 Stop Wildfire: the lorry stopped on one of these cells at (65.5, 87.5), so m17-solution failed on master. It
+    now wins with 0 detections and 0 exposures.
+  - Sim traces differ in two other missions, both with the same win:
+    - e04: one investigating guard's path, after K1;
+    - M19: the sapper's crawl past the island hut, so F7 / F8 come 0.6 s earlier.
+  - Every other affected mission traces identical.
+- **Evidence.** commandos-shots/faces-audit/quant-verify/VERDICT.md.

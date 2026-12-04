@@ -78,7 +78,8 @@ export const OBSTACLE_H = { wall: 2.2, fence: 2.0, sandbags: 1.0, rocks: 1.5, ro
  */
 export function pruneTree(def, obstacles) {
   const H = def.h ?? 10, reach = 0.35 * H + 0.3, x = def.x ?? 0, z = def.z ?? 0;
-  let base = 0, crownR = Infinity, floor = 0;
+  // (an authored crownBase / crownFloor — a mission keeping a crown as it was drawn — is a floor the pruning keeps)
+  let base = def.crownBase ?? 0, crownR = Infinity, floor = def.crownFloor ?? 0;
   for (const o of obstacles) {
     if (o.cat === 'tree' || o.cat === 'foliage' || o.cat === 'item' || o.cat === 'road' || o.def === def) continue;
     if (!bboxHit([x, z, x, z], o.bb, reach)) continue;

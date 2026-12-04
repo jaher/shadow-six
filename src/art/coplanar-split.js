@@ -199,19 +199,53 @@ export function crossingPairs(T, o = {}) {
   return out;
 }
 
+/** Component ranges of the integer arrays a quantized glTF position can use (KHR_mesh_quantization). */
+const INT_RANGE = new Map([[Int8Array, [-128, 127]], [Uint8Array, [0, 255]], [Int16Array, [-32768, 32767]], [Uint16Array, [0, 65535]]]);
+
+/**
+ * Can this attribute's storage hold these values (as setXYZ takes them: denormalized)? A quantized position moved past
+ * its quantization box — a face on the box's floor (the ground) lowered a few mm — would wrap round in an unsigned
+ * array: −11 stored as 65525, the face thrown ~33 m × the node scale up (faces audit, tools/art/faces.mjs: floating
+ * downward quads over station_rail_goods, church_village_b … casting stray shadows and inflating the bounds).
+ */
+export function storable(A, vals) {
+  const r = INT_RANGE.get((A.isInterleavedBufferAttribute ? A.data.array : A.array).constructor);
+  if (!r) return true;
+  const [lo, hi] = A.normalized ? [r[0] < 0 ? -1 : 0, 1] : r;
+  for (const v of vals) if (!(v >= lo && v <= hi)) return false;
+  return true;
+}
+
+/** The attribute as a plain Float32 one holding the same (denormalized) values: drawn identically, any value storable. */
+function asFloat(A) {
+  const n = A.itemSize, out = new Float32Array(A.count * n), get = [A.getX, A.getY, A.getZ, A.getW];
+  for (let i = 0; i < A.count; i++) for (let c = 0; c < n; c++) out[i * n + c] = get[c].call(A, i);
+  return new THREE.BufferAttribute(out, n, false);
+}
+
+/** Write [index, x, y, z, …] into a geometry's position — first made Float32 when the values do not fit its storage. */
+function writePositions(g, A, writes) {
+  const vals = writes.filter((_, i) => i % 4);
+  if (!storable(A, vals)) { A = asFloat(A); g.setAttribute('position', A); }
+  for (let i = 0; i < writes.length; i += 4) A.setXYZ(writes[i], writes[i + 1], writes[i + 2], writes[i + 3]);
+  A.needsUpdate = true;
+  return A;
+}
+
 /** Move a set of triangles of one mesh by root-space offsets, one per triangle or [3] per vertex (copies of their vertices). */
 export function liftTriangles(o, M, moves) {
   const g = o.geometry; // (a geometry shared by several meshes was cloned by the caller)
   const Minv = new THREE.Matrix4().copy(M).invert();
   const P = g.getAttribute('position');
   if (!g.index) {
+    const writes = [];
     for (const [t, off] of moves) {
       for (let k = 0; k < 3; k++) {
         const v = new THREE.Vector3().fromBufferAttribute(P, t + k).applyMatrix4(M).add(Array.isArray(off) ? off[k] : off).applyMatrix4(Minv);
-        P.setXYZ(t + k, v.x, v.y, v.z);
+        writes.push(t + k, v.x, v.y, v.z);
       }
     }
-    P.needsUpdate = true;
+    writePositions(g, P, writes);
     return;
   }
   const I = g.index;
@@ -233,6 +267,7 @@ export function liftTriangles(o, M, moves) {
   }
   const idx = Array.from(I.array);
   let nv = base;
+  const writes = [];
   for (const [t, off] of moves) {
     for (let k = 0; k < 3; k++) {
       const src = I.getX(t + k);
@@ -241,11 +276,12 @@ export function liftTriangles(o, M, moves) {
         for (let c = 0; c < A.itemSize; c++) A.array[nv * A.itemSize + c] = A.array[src * A.itemSize + c];
       }
       const v = new THREE.Vector3().fromBufferAttribute(grown.position, src).applyMatrix4(M).add(Array.isArray(off) ? off[k] : off).applyMatrix4(Minv);
-      grown.position.setXYZ(nv, v.x, v.y, v.z);
+      writes.push(nv, v.x, v.y, v.z);
       idx[t + k] = nv++;
     }
   }
   for (const nm of names) g.setAttribute(nm, grown[nm]);
+  writePositions(g, grown.position, writes); // (Float32 when a moved vertex leaves the quantization box)
   g.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
 }
 
