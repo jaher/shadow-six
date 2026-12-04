@@ -19,7 +19,9 @@ export async function exportGrid(g) {
   const snap = { arrays: {}, sets: {}, scalars: {}, stamps: {}, links: null };
   for (const k of Object.keys(g)) {
     const v = g[k];
-    if (ArrayBuffer.isView(v) && !(v instanceof DataView)) snap.arrays[k] = { type: v.constructor.name, data: await gz(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
+    // (not the `_` memos — blockBase's _bb, refilled at the next grid version anyway: whether the game had filled it yet
+    // made two takes of one map differ)
+    if (ArrayBuffer.isView(v) && !(v instanceof DataView)) { if (!k.startsWith('_')) snap.arrays[k] = { type: v.constructor.name, data: await gz(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) }; }
     else if (v instanceof Set) snap.sets[k] = [...v];
     else if ((Number.isFinite(v) || typeof v === 'boolean') && (!k.startsWith('_') || k === '_nextLinkId')) snap.scalars[k] = v;
   }

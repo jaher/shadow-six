@@ -1381,3 +1381,28 @@ Claude-Session: https://claude.ai/code/session_01J8AeHrBrbUrVcpvL5ZEEwr
   - check.sh: green.
 - **Follow-up.** Every nav cache except e08 differs from a fresh rebuild (canopy, overhang and block-top layers, a few
   nav cells), so they need their own rebuild lane.
+
+## 2026-12-04 — Nav caches can no longer pass as fresh when stale (fix/navcache-fresh)
+
+- **Symptom.** The headless runner's nav caches (tools/solutions/navcache) were checked by a print of three layers of the
+  mesh-less build (block, navBlock, terrain; elev added for m21). Every committed cache but e08 and m21 differed from a
+  fresh take of the game's grid (tree canopy, overhang, block tops, solids, a few nav cells) and still passed as fresh.
+- **Why the old print was blind.** Measured at each cache's own commit: for e02–e07, m18 and m20 only the mission data
+  had changed, and for e01, m03, m04, m07 and m13 not even that — only art and engine code the game measures on its
+  meshes. No print of the mesh-less build alone could catch those.
+- **Format 2.** Each cache now has a print record (`<name>.print.json`) with three parts:
+  - every layer, table and link of the mesh-less build;
+  - the mission's authored data;
+  - every code, data and model file the browser read to build the map.
+  A changed build or data makes the cache **STALE** (not used, warning). A changed browser file makes it **UNVERIFIED**
+  (used, warning naming the files; `navcache.mjs --check <id>` settles it). The headless result line says which.
+  `tests/unit/navcache-print` has a negative control per layer, and fails on any committed stale cache.
+- **Caches.** All sixteen taken again, twice, with byte-identical content.
+- **Effect on play.** None. Headless m00–m21 and e01–e08, Hard and Easy, plain, --delay 11/23/47 and --jitter 1–5:
+  540 runs, every one identical to master (result, time, checkpoints, kills, alarms).
+- **Not mirrored.** The game's head room re-stamp after a blast. Its kept cells read the library models' doors, which the
+  cache does not hold (documented in headless.mjs).
+- **Already broken on master, same with old or fresh caches.** 68 of the 540 runs fail, all under --jitter: m03 j3/j5,
+  m04 j1–5, m05 j4, m07 j1–5, m08 j3, m13 j1, m14 j1–5, m16 j1/j3/j5, m18 j1–5, m20 j1–5 and e04 j5, each on Hard and
+  Easy. These need their own robustness lanes.
+- **Gates.** check.sh green (unit 3161/0).

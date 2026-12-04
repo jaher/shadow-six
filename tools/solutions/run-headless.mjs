@@ -7,6 +7,7 @@
  *   node tools/solutions/run-headless.mjs m03 [--quiet] [--json out.json] [--until <stage id>] [--easy]
  *   (--easy: a BCD mission's Easy data variant; Hard, the default, otherwise)
  * Exit code 0 when every required objective is done with no commando detected (enemy:spotted / challenge / unmasked / tainted).
+ * The result line says how the mission's nav cache fitted (navcache fresh / UNVERIFIED / STALE: headless.mjs cacheState).
  */
 import { headlessDriver } from './headless.mjs';
 import { boardPoint } from '../../src/abilities/drive.js';
@@ -40,7 +41,10 @@ if (exposed.length) console.log(`EXPOSED ${exposed.length}:\n  ${exposed.join('\
 const ok = !error && D.world.objectives.every((o) => o.done || o.required === false) && D.detections() === 0 && !exposed.length;
 const report = { mission: id, ok, error: error ? String(error.message || error) : null, time: +D.t.toFixed(2), objectives: obj,
   detections: D.detections(), exposures: exposed, kills: D.events.filter((e) => e.name === 'unit:killed').map((e) => e.line), alarms: D.events.filter((e) => e.name === 'alarm:zone').map((e) => `${e.t.toFixed(1)} ${e.line}`),
-  checkpoints: D.checkpoints, wallMs: Date.now() - t0 };
-console.log(`${ok ? 'WIN' : 'FAIL'} ${id} t=${report.time}s objectives=${JSON.stringify(obj)} detections=${report.detections} exposures=${exposed.length} (${report.wallMs} ms)`);
+  checkpoints: D.checkpoints, wallMs: Date.now() - t0, navcache: D.world.navCacheState?.state ?? 'none' };
+// (how the mission's nav cache fitted — headless.mjs cacheState: fresh, UNVERIFIED (applied; navcache.mjs --check), STALE
+// (not applied: the plain build ran) — or none: a mission without one)
+const nc = D.world.navCacheState, ncTag = !nc ? '' : nc.state === 'fresh' ? ' navcache fresh' : ` navcache ${nc.state.toUpperCase()}`;
+console.log(`${ok ? 'WIN' : 'FAIL'} ${id} t=${report.time}s objectives=${JSON.stringify(obj)} detections=${report.detections} exposures=${exposed.length}${ncTag} (${report.wallMs} ms)`);
 if (jsonAt >= 0) writeFileSync(args[jsonAt + 1], JSON.stringify(report, null, 1));
 process.exit(ok ? 0 : 1);

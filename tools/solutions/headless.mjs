@@ -18,43 +18,178 @@ import { firstAidCarrier, FIRST_AID_DOSES, defaultInventory } from '../../src/it
 import { createObjectives, checkObjectives, updateExtractionVehicle, skipExtractionDrive } from '../../src/core/objectives.js';
 import { CONFIG } from '../../src/config.js';
 import '../../src/abilities/index.js';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createPhysics } from '../../src/physics/world-physics.js';
 import { gunzipSync } from 'node:zlib';
 import { importGrid, groundFn, visibilityTerrain } from './grid-snap.mjs';
 import { applyExtras, applyVehicleDims, ownStructures } from './world-snap.mjs';
 
-/** A fingerprint of a grid's gameplay layers (block, nav stamps, terrain): what a nav cache was taken against. */
+/**
+ * The nav cache format (tools/solutions/navcache.mjs). 2: each cache navcache/<name>.json has a print record beside it,
+ * navcache/<name>.print.json (printRecord): what it was taken against — every layer of the headless build, the
+ * mission's authored data, and every file the browser read to build it. Version 1 caches carried only `fingerprint`
+ * (block / navBlock / terrain) and later `elevPrint`, blind to the rest: M21's cache kept a parapet the user had
+ * removed (elev only), and on 2026-12-04 every committed cache but E8's differed from a fresh build (canopy, overhang
+ * and block-top layers, nav blocks in six) while passing as fresh. A cache without a version 2 record is stale.
+ */
+export const NAVCACHE_VERSION = 2;
+
+const ROOT = new URL('../../', import.meta.url);
+const sha = (x) => createHash('sha1').update(x).digest('hex').slice(0, 16);
+/** JSON of anything a grid holds (Sets, Maps, typed arrays as lists; a shared or cyclic object once). */
+function plainJSON(v) {
+  const seen = new WeakSet();
+  return JSON.stringify(v, (k, x) => {
+    if (x && typeof x === 'object') {
+      if (seen.has(x)) return '[seen]';
+      seen.add(x);
+      if (x instanceof Set) return [...x];
+      if (x instanceof Map) return [...x];
+      if (ArrayBuffer.isView(x)) return Array.from(x);
+    }
+    return typeof x === 'function' ? undefined : x;
+  });
+}
+// (what moves in play — the vehicles' stamps, fires, cut holes and their counters — and the grid's memos and version
+// counters: not what a map is; `overCells` is overLo's own index, rebuilt by importGrid)
+const IN_PLAY = new Set(['dynamicBlock', 'fire', 'fenceHole', 'overCells']);
+const DIMS = new Set(['width', 'depth', 'cell', 'cols', 'rows', 'size']);
+const STAMPS = { _navStamps: 'stamps.nav', _hullStamps: 'stamps.hull', _solidStamps: 'stamps.solid', _overStamps: 'stamps.over' };
+
+/**
+ * A short print of each layer of grid `g`, by name: every typed layer the build made (terrain, block, bridge, owner,
+ * underpass, elev, naturalElev, navBlock, visBlock, hullBlock, solid, overLo/overHi, softLo/softHi (tree canopy),
+ * blockTop, noWalk, flatExtra, crawlStep, runOf, boatBlock… and any layer added later), the sets (levelOwners), the
+ * flags (hullDrawn, deckWays) and sizes, the ramps, stair runs and flights, the four stamp tables and the links — all
+ * importGrid (grid-snap.mjs) lays over a headless build, and more. A layer the build left null prints 'null' (one that
+ * appears changes the print). Not printed: what moves in play (IN_PLAY), the `_` memos, the version counters.
+ * One sha1 pass over the build's few MB: cheap next to a headless run.
+ */
+export function gridLayerPrints(g) {
+  const out = {};
+  for (const k of Object.keys(g).sort()) {
+    const v = g[k];
+    if (k in STAMPS) { out[STAMPS[k]] = sha(plainJSON(v)); continue; }
+    if (k.startsWith('_') || IN_PLAY.has(k) || typeof v === 'function') continue;
+    if (v == null) out[k] = 'null';
+    else if (ArrayBuffer.isView(v)) out[k] = `${v.constructor.name}:${sha(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))}`;
+    else if (typeof v === 'boolean') out[k] = String(v);
+    else if (typeof v === 'number') { if (DIMS.has(k)) out[k] = String(v); } // (other numbers are counters: fireCells, bridgeVer…)
+    else if (v instanceof Set) out[k] = sha(JSON.stringify([...v].sort()));
+    else out[k] = sha(plainJSON(v));
+  }
+  return out;
+}
+
+/** One print of every layer of grid `g` (gridLayerPrints), tagged with the cache format. */
 export function gridPrint(g) {
-  let h = 2166136261 >>> 0;
-  const mix = (v) => { h ^= v; h = Math.imul(h, 16777619) >>> 0; };
-  for (let k = 0; k < g.block.length; k++) { mix(g.block[k]); mix(g.navBlock[k] ? 1 : 0); mix(g.terrain[k]); }
-  return h.toString(16);
+  return `v${NAVCACHE_VERSION}:${sha(JSON.stringify(gridLayerPrints(g)))}`;
 }
 
 /**
- * A fingerprint of a grid's height layer (elev: the terraces, cliffs and parapets of the mesh-less build). gridPrint
- * does not read it: M21's SW bastion lost its parapet's W run to the user's S_sw exit (2026-11-22/23) — terrace cells
- * 11.4 m high back to 10 — with block, navBlock and terrain as they were, and the headless sim went on playing the
- * cached grid's parapet, which hid the meadow below it from the bastion's two guards (the game's no longer did). A
- * cache that carries it (navcache.mjs writes it) is stale when it differs.
+ * A print of mission `id`'s authored data (src/missions: getMission(id) as JSON — structures, terrain, trees, props,
+ * spawns, vehicles, and its Easy / Hard variants). A cache is taken on the drawn map this data makes, and its spawn
+ * spots are its units': any change to it makes the cache stale, even one the mesh-less build does not show (E2–E7's
+ * caches were taken on older data that built the same mesh-less grid).
  */
-export function elevPrint(g) {
-  let h = 2166136261 >>> 0;
-  const u = new Uint32Array(g.elev.buffer, g.elev.byteOffset, g.elev.length);
-  for (let k = 0; k < u.length; k++) { h ^= u[k]; h = Math.imul(h, 16777619) >>> 0; }
-  return h.toString(16);
+export function missionPrint(id) {
+  return sha(plainJSON(getMission(id)));
+}
+
+const fileMemo = new Map();
+/** Print of a repo file (path from the repo root; null when it is gone), memoised by its size and mtime. */
+export function filePrint(path) {
+  const u = new URL(path, ROOT);
+  let st;
+  try { st = statSync(u); } catch { return null; }
+  const m = fileMemo.get(path);
+  if (m && m.size === st.size && m.mtimeMs === st.mtimeMs) return m.h;
+  const h = sha(readFileSync(u));
+  fileMemo.set(path, { size: st.size, mtimeMs: st.mtimeMs, h });
+  return h;
+}
+
+/**
+ * The print record of a nav cache (navcache.mjs writes it beside the cache as <name>.print.json): the cache file's own
+ * print, the headless build it applies to (`grid` and per layer `layers`), the mission's data (`data`), and `inputs`:
+ * the print of every code, data and model file the browser fetched to build the map the cache was taken on (src/**,
+ * vendor/**, assets/** .js/.mjs/.json/.glb…).
+ */
+export function printRecord({ id, variant, cacheText, grid, inputs }) {
+  return { version: NAVCACHE_VERSION, mission: id, variant: variant ?? null, cache: sha(cacheText),
+    grid: gridPrint(grid), data: missionPrint(id), layers: gridLayerPrints(grid),
+    inputs: Object.fromEntries([...inputs].sort().map((p) => [p, filePrint(p)])) };
+}
+
+/**
+ * Whether the nav cache in `cacheText` with print record `rec` fits the headless build `g` of mission `id`:
+ * { state: 'fresh' } — everything as it was taken;
+ * { state: 'unverified', changed } — the build and the mission's data are as they were, but some of the files the
+ *   browser built the map from changed since (`changed`: their paths): the game may now measure another grid (a tree's
+ *   crown, a model's eaves) or the same — node tools/solutions/navcache.mjs --check <id> tells, and refreshes the record;
+ * { state: 'stale', why } — taken on another build, other data, or by an older navcache.mjs: not to be used.
+ */
+export function cacheState(id, cacheText, rec, g) {
+  if (!rec) return { state: 'stale', why: 'it has no print record (made by a navcache.mjs before format 2)' };
+  if (rec.version !== NAVCACHE_VERSION) return { state: 'stale', why: `its print record is format ${rec.version}, not ${NAVCACHE_VERSION}` };
+  if (rec.cache !== sha(cacheText)) return { state: 'stale', why: 'the cache file is not the one its print record was taken with' };
+  const layers = gridLayerPrints(g);
+  if (`v${NAVCACHE_VERSION}:${sha(JSON.stringify(layers))}` !== rec.grid) {
+    const diff = [...new Set([...Object.keys(layers), ...Object.keys(rec.layers || {})])].filter((k) => layers[k] !== rec.layers?.[k]);
+    return { state: 'stale', why: `the mesh-less build changed (${diff.join(', ') || 'its layers'})` };
+  }
+  if (missionPrint(id) !== rec.data) return { state: 'stale', why: "the mission's data changed" };
+  const changed = Object.entries(rec.inputs || {}).filter(([p, h]) => filePrint(p) !== h).map(([p]) => p);
+  return changed.length ? { state: 'unverified', changed, of: Object.keys(rec.inputs).length } : { state: 'fresh' };
+}
+
+/**
+ * How two nav caches (navcache.mjs output, parsed) differ in what they hold — decoded layers, sets, flags,
+ * stamp tables, links, spawn spots, extras, ground — not in their gzip bytes or print fields: a list of the parts that
+ * differ (a layer with its count of differing bytes), [] when they hold the same.
+ */
+export function cacheDiff(a, b) {
+  const out = [], dec = (x) => gunzipSync(Buffer.from(x, 'base64'));
+  const A = a.grid?.arrays || {}, B = b.grid?.arrays || {};
+  for (const k of [...new Set([...Object.keys(A), ...Object.keys(B)])].sort()) {
+    if (k.startsWith('_')) continue; // (memos: see grid-snap.mjs exportGrid)
+    if (!A[k] || !B[k]) { out.push(`${k} (only in the ${A[k] ? 'old' : 'new'})`); continue; }
+    if (A[k].type !== B[k].type) { out.push(`${k} (${A[k].type} → ${B[k].type})`); continue; }
+    const x = dec(A[k].data), y = dec(B[k].data);
+    if (x.equals(y)) continue;
+    let n = Math.abs(x.length - y.length);
+    for (let i = 0, m = Math.min(x.length, y.length); i < m; i++) if (x[i] !== y[i]) n++;
+    out.push(`${k} (${n} bytes)`);
+  }
+  const sc = (g) => Object.fromEntries(Object.entries(g?.scalars || {}).filter(([k]) => k !== 'version' && !k.startsWith('_')));
+  const sa = sc(a.grid), sb = sc(b.grid), fl = [...new Set([...Object.keys(sa), ...Object.keys(sb)])].filter((k) => sa[k] !== sb[k]);
+  if (fl.length) out.push(`flags (${fl.join(', ')})`);
+  if (JSON.stringify(a.grid?.sets) !== JSON.stringify(b.grid?.sets)) out.push('sets');
+  for (const k of ['nav', 'hull', 'solid', 'over']) if (JSON.stringify(a.grid?.stamps?.[k]) !== JSON.stringify(b.grid?.stamps?.[k])) out.push(`stamps.${k}`);
+  if (JSON.stringify(a.grid?.links) !== JSON.stringify(b.grid?.links)) out.push('links');
+  for (const k of ['cols', 'rows', 'spawns', 'spawnIds', 'extras']) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) out.push(k);
+  const ground = (t) => t && JSON.stringify(t, (k, v) => (typeof v === 'string' && v.length > 64 ? dec(v).toString('base64') : v));
+  if (ground(a.ground) !== ground(b.ground)) out.push('ground');
+  return out;
 }
 
 /**
  * The game's mesh-measured world for mission `id`, if tools/solutions/navcache.mjs cached it against this very headless
  * build: the whole grid, the ground relief and print visibility, the body solids / doors / vehicle dims / spawn spots
  * (grid-snap.mjs, world-snap.mjs), so the headless men path, see, fall and are seen as in the game. Returns whether it
- * was applied. (Only the cached missions: M3, M4, M7, M13, M18, M20; the rest run on the plain build as before.)
+ * was applied; world.navCacheState says how it fits (cacheState: fresh / unverified — applied, with a warning — or
+ * stale — not applied, the plain build runs, with a warning). (Only the cached missions: navcache/*.json; the rest run
+ * on the plain build as before.)
  * Not mirrored: what the game re-stamps when a structure is destroyed on the strength of its meshes — the head room
  * stamp's listener (map-builder stampHeadroom, made only on a build with meshes) bumps the grid version at every blast
  * even where no cell changes, and every walker then plans his way afresh: after a mission's first blast the two runs
- * can part by centimetres (M21: at the V2s, 4865 s; tools/solutions/headless-diff.mjs shows where).
+ * can part by centimetres (M21: at the V2s, 4865 s; tools/solutions/headless-diff.mjs shows where). Mirroring it
+ * faithfully takes more than the cache holds: the listener's kept cells (navKeepPoints) read the library models' own
+ * door approaches, which the mesh-less build has not, and stampHeadroom always makes its first stamp when it registers
+ * the listener (the game's was made during the build, before the terrain's relief; one made now over the cached grid
+ * would change cells at load). So: the cached grid holds the game's head room stamp as it was at load, and a blast's
+ * re-stamp is the game's alone (2026-12-04).
  */
 function applyNavCache(world, id, variant = null) {
   // (a BCD mission's Easy variant whose map differs from Hard's — Hard-only structures or mines that stamp the grid —
@@ -62,12 +197,21 @@ function applyNavCache(world, id, variant = null) {
   const fv = variant ? new URL(`./navcache/${id}.${variant}.json`, import.meta.url) : null;
   const f = fv && existsSync(fv) ? fv : new URL(`./navcache/${id}.json`, import.meta.url);
   if (!existsSync(f)) return false;
-  const c = JSON.parse(readFileSync(f, 'utf8')), g = world.grid;
-  if (c.cols !== g.cols || c.rows !== g.rows || c.fingerprint !== gridPrint(g) || (c.elevPrint != null && c.elevPrint !== elevPrint(g))) {
-    const rel = f.pathname.split('/tools/solutions/')[1] ?? `navcache/${id}.json`;
-    console.warn(`headless ${id}: tools/solutions/${rel} is stale (the map changed): re-run tools/solutions/navcache.mjs ${id}${variant && f === fv ? ` --${variant}` : ''}`);
+  const rel = `tools/solutions/navcache/${f.pathname.split('/').pop()}`, g = world.grid;
+  const redo = `node tools/solutions/navcache.mjs ${id}${variant && f === fv ? ` --${variant}` : ''}`;
+  const text = readFileSync(f, 'utf8'), pf = new URL(f.href.replace(/\.json$/, '.print.json'));
+  const st = cacheState(id, text, existsSync(pf) ? JSON.parse(readFileSync(pf, 'utf8')) : null, g);
+  world.navCacheState = { ...st, file: rel };
+  if (st.state === 'stale') {
+    const easy = variant && f !== fv ? ` (an ${variant} run on the Hard cache: if the ${variant} map differs, give it its own: node tools/solutions/navcache.mjs ${id} --${variant})` : '';
+    console.warn(`headless ${id}: ${rel} is STALE — ${st.why}; the plain mesh-less build runs instead: re-run ${redo}${easy}`);
     return false;
   }
+  if (st.state === 'unverified') {
+    console.warn(`headless ${id}: ${rel} is UNVERIFIED — ${st.changed.length} of the ${st.of} files the game built its map from changed since it was taken (${st.changed.slice(0, 4).join(', ')}${st.changed.length > 4 ? ', …' : ''}); the game may measure another grid: ${redo.replace('navcache.mjs', 'navcache.mjs --check')}`);
+  }
+  const c = JSON.parse(text);
+  if (c.cols !== g.cols || c.rows !== g.rows) throw new Error(`${rel}: grid ${c.cols}x${c.rows}, the build's ${g.cols}x${g.rows}`);
   importGrid(g, c.grid, gunzipSync);
   world.cachedSpawns = c.spawns || null;
   world.cachedSpawnIds = c.spawnIds || null;
