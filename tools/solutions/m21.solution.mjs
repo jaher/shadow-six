@@ -24,7 +24,7 @@
  *   L  everyone into the yard under the W bastion; Patrol 57 parked staring at the decoy in the flak court
  *   M  the Sniper shoots the AT gunner e55; four men into the Panzer III by their hatches, unseen; the charge (the one
  *      alarm: no charge goes off unheard), the tank's gun on both V2s and on the gate's front pair, out by the SW gate,
- *      the Spy and the Marine picked up in the meadow, off the map.
+ *      the Spy and the Marine picked up in the meadow once no running man is near enough to see them go to it, off the map.
  * Orders only (move / crawl / stance / ability: knife, decoy, carry, rifle, charge, detonator, enter / drive / fire);
  * every wait reads what a player sees: the cones, the beats, the bodies' sight lines.
  */
@@ -188,9 +188,10 @@ function dummyOn(w, mode, x, z) {
 /**
  * routeClear with widened cones (CONE_MARGIN): would a man ('crawl' / 'walk'; 'body' for a body lying there) going
  * along `pts` from `from` at `speed`, setting off in `delay` s and holding `hold` s at the end, stay unseen? Samples
- * every `step` s, each tried `slack` s early and late. `except`: guards left out.
+ * every `step` s, each tried `slack` s early and late in steps of `tstep` s (finer for a fast sweep: the turret guard's
+ * cone turns ~6.6° in 0.1 s, more than a 3° margin either side covers). `except`: guards left out.
  */
-function* quietRouteG(D, pts, { mode = 'walk', from, speed = 1.0, delay = 0, hold = 0, step = 0.25, slack = 0.3, except = [], why = null, margin = CONE_MARGIN } = {}) {
+function* quietRouteG(D, pts, { mode = 'walk', from, speed = 1.0, delay = 0, hold = 0, step = 0.25, slack = 0.3, tstep = 0.1, except = [], why = null, margin = CONE_MARGIN } = {}) {
   const w = D.world;
   let [x, z] = from, t = delay;
   const samples = [[x, z, t]];
@@ -210,7 +211,7 @@ function* quietRouteG(D, pts, { mode = 'walk', from, speed = 1.0, delay = 0, hol
     for (const [sx, sz, st] of samples) {
       if (Math.hypot(e.x - sx, e.z - sz) > reach) continue;
       const d = dummyOn(w, mode, sx, sz);
-      for (let o = -slack; o <= slack + 1e-6; o += 0.1) {
+      for (let o = -slack; o <= slack + 1e-6; o += tstep) {
         if (++n % (moving ? 6 : 24) === 0) yield; // (a few looks at a time — a walker's are many heads: the live replay hands the frame back between them)
         const tt = Math.max(0, st + o);
         let seen;
@@ -241,6 +242,15 @@ function runGen(it) { for (;;) { const r = it.next(); if (r.done) return r.value
 function wayOf(D, role, a, b) {
   const u = D.c(role), st = u.stance;
   u.stance = 'stand';
+  let p;
+  try { p = u.planFrom(a[0], a[1], b[0], b[1]); } finally { u.stance = st; }
+  return p && p.length ? p.slice(1).map((q) => [q.x, q.z]) : [b];
+}
+
+/** wayOf at a stance of his own (a crawler's plan may differ from a walker's): the way the game takes him there. */
+function wayAs(D, role, a, b, stance) {
+  const u = D.c(role), st = u.stance;
+  u.stance = stance;
   let p;
   try { p = u.planFrom(a[0], a[1], b[0], b[1]); } finally { u.stance = st; }
   return p && p.length ? p.slice(1).map((q) => [q.x, q.z]) : [b];
@@ -531,17 +541,30 @@ const V2_IDS = ['v2a', 'v2b'];
  * in the way: nothing fired, the drive as before.
  */
 async function clearWay(D, tank, x, z, { r = 24, lane = 3.4 } = {}) {
-  const tried = new Set(), L = Math.hypot(x - tank.x, z - tank.z) || 1, tx = (x - tank.x) / L, tz = (z - tank.z) / L;
-  for (;;) {
-    const e = D.world.enemies.filter((q) => {
-      if (!q.alive || q.removed || tried.has(q) || (q.y ?? 0) > 1.5) return false;
-      const dx = q.x - tank.x, dz = q.z - tank.z, along = dx * tx + dz * tz;
-      return Math.hypot(dx, dz) < r && along > -1 && along < L + 3 && Math.abs(-dx * tz + dz * tx) < lane;
-    }).sort((a, b) => Math.hypot(a.x - tank.x, a.z - tank.z) - Math.hypot(b.x - tank.x, b.z - tank.z))[0];
-    if (!e) return;
-    tried.add(e);
-    try { await D.until(() => { if (!e.alive) return true; try { D.ability('driver', 'vehicleFire', e); } catch { /* reloading, or no line */ } return false; }, 6, `${e.tag} in the tank's way shot`); } catch (err) { if (!/timeout/i.test(err.message)) throw err; }
-  }
+  const L = Math.hypot(x - tank.x, z - tank.z) || 1, tx = (x - tank.x) / L, tz = (z - tank.z) / L;
+  await gunOn(D, tank, (q) => {
+    if ((q.y ?? 0) > 1.5) return false;
+    const dx = q.x - tank.x, dz = q.z - tank.z, along = dx * tx + dz * tz;
+    return Math.hypot(dx, dz) < r && along > -1 && along < L + 3 && Math.abs(-dx * tz + dz * tx) < lane;
+  }, 'in the tank\'s way');
+}
+
+/**
+ * The tank's gun on the men `pick` names, the nearest at every look (ten times a second), each until he falls or for
+ * 6 s (out of its line of fire: left be). On one man at a time for his whole 6 s, as it once was, another running up
+ * the other side walked into the standing hull meanwhile and stepped aside — and knew it for the enemy's (vehicle.js
+ * runover dodge: the taint), when a player's hesitations had put the tank there a few seconds later than planned.
+ */
+async function gunOn(D, tank, pick, label) {
+  const since = new Map();
+  await D.until(() => {
+    const e = D.world.enemies.filter((q) => q.alive && !q.removed && !(since.has(q) && D.t - since.get(q) > 6) && pick(q))
+      .sort((a, b) => Math.hypot(a.x - tank.x, a.z - tank.z) - Math.hypot(b.x - tank.x, b.z - tank.z))[0];
+    if (!e) return true;
+    if (!since.has(e)) since.set(e, D.t);
+    try { D.ability('driver', 'vehicleFire', e); } catch { /* reloading, or no line */ }
+    return false;
+  }, 600, `the men ${label} shot from the tank`);
 }
 
 /** The live men on their feet on the ground within `r` m of the tank, nearest first. */
@@ -551,16 +574,55 @@ function nearMen(D, tank, r) {
 }
 
 /** How far round the tank its gun clears the men at the SW gate's mouth before each move (m); and while it drives. */
-const GATE_CLEAR = 24, DRIVE_GUARD = 14;
+const GATE_CLEAR = 24, DRIVE_GUARD = 14, HULL_KEEP = 7;
 async function clearAround(D, tank, r = 14) {
-  const tried = new Set();
-  for (;;) {
-    const e = D.world.enemies.filter((q) => q.alive && !q.removed && !tried.has(q) && Math.hypot(q.x - tank.x, q.z - tank.z) < r)
-      .sort((a, b) => Math.hypot(a.x - tank.x, a.z - tank.z) - Math.hypot(b.x - tank.x, b.z - tank.z))[0];
-    if (!e) return;
-    tried.add(e);
-    try { await D.until(() => { if (!e.alive) return true; try { D.ability('driver', 'vehicleFire', e); } catch { /* reloading */ } return false; }, 6, `${e.tag} shot from the tank`); } catch (err) { if (!/timeout/i.test(err.message)) throw err; }
-  }
+  await gunOn(D, tank, (q) => Math.hypot(q.x - tank.x, q.z - tank.z) < r, 'round the tank');
+}
+
+/**
+ * The pickup in the meadow's SW corner: `role` from where he lies, round the hull to his hatch on his belly, and in.
+ * The castle is up by then, and the men the alarm sends out run about the courts and down the road after the tank: one
+ * saw the Spy climb in from 35 m, at the edge of his sight, and one who had stopped 18 m off the tank's E end to fight it
+ * saw the Marine on his way round the hull to his hatch. A running man is not where a walker's forecast puts him (the
+ * sight check's walkers go at a walk), so the pickup waits for the ground near: nobody on his feet and on the move who
+ * could run into sight of the way (a soldier's far band and 2 m, plus his run, CONFIG.ai.chaseSpeed, over the whole
+ * crawl and the climb) — the tank's gun on the nearest of them within PICKUP_GUN m (its machine gun's reach; the cannon
+ * beyond 13.5 m); then he goes once nobody else will see the way (his own move order's plan, at a crawl, the climb in at
+ * its end), and while he crawls the gun takes whoever comes that near. (Played in the game with 0–40 s of hesitation
+ * before either man sets off, and with the Spy sent while the tank still rolled as the old order did: 0/0 in each. The
+ * old order — both sent at once, nothing looked at — was seen once the user's S_sw exit, 2026-11-23, moved the run.)
+ */
+const PICKUP_GUN = CONFIG.weapons.tankMg.range;
+async function pickUp(D, tank, role) {
+  const u = D.c(role), RUN = CONFIG.ai.chaseSpeed;
+  // (the tank standing: the hatch he goes to is where it will be)
+  await D.until(() => (tank.speed || 0) < 0.05 && !tank.goal, 10, 'the tank stands for the pickup');
+  const fireAt = (e) => { try { D.ability('driver', 'vehicleFire', e); } catch { /* reloading, or no line */ } };
+  const ground = (e) => e.alive && !e.removed && !e.vehicle && (e.y ?? 0) <= 1.5;
+  await untilA(D, async () => {
+    const door = boardPoint(tank, u);
+    const p = u.planFrom(u.x, u.z, door.x, door.z), way = p && p.length ? p.slice(1).map((q) => [q.x, q.z]) : [[door.x, door.z]];
+    const T = pathLen([u.x, u.z], way) / 0.8 + CONFIG.vehicles.boardTime + 1.5, pts = [[u.x, u.z], ...way];
+    const runners = D.world.enemies.filter((e) => ground(e) && (e.isMoving || e.path)
+      && Math.min(...pts.map(([x, z]) => Math.hypot(e.x - x, e.z - z))) < (e.vision?.far ?? 36) + 2 + RUN * T);
+    if (runners.length) {
+      const g = nearMen(D, tank, PICKUP_GUN).find((e) => runners.includes(e));
+      if (g) fireAt(g);
+      return dbg(D, runners.map((e) => `${e.tag} running ${Math.hypot(e.x - tank.x, e.z - tank.z).toFixed(1)} m off`), `${role} to the tank`);
+    }
+    const why = [];
+    if (await qrA(D, way, { mode: 'crawl', from: [u.x, u.z], speed: 0.8, hold: CONFIG.vehicles.boardTime + 1.5, slack: 0.5, why, margin: [4, 0.4] })) return true;
+    // (the man who would see him: the gun on him, if it can)
+    const e = why.length ? D.get(why[0].split('@')[0]) : null;
+    if (e?.alive) fireAt(e);
+    return dbg(D, why, `${role} to the tank`);
+  }, 300, `nobody to see ${role} crawl to the tank`);
+  D.ability(role, 'enterVehicle', tank);
+  let next = 0;
+  await D.until(() => {
+    if (D.t >= next) { const e = nearMen(D, tank, PICKUP_GUN)[0]; if (e) { next = D.t + 0.3; fireAt(e); } }
+    return u.vehicle === tank;
+  }, 40, `${role} in the tank`);
 }
 
 /** seconds between the men of a file (pathFile): a crawler's 2–3 m */
@@ -595,9 +657,39 @@ async function pathFile(D, file, { gap = FILE_GAP, tol = 0.45, max = 120 } = {})
  */
 async function drive(D, tank, pts, { stop = false, guard = 0 } = {}) {
   for (const [x, z] of pts) {
+    // (and with the castle up, no click while a man stands at the hull or in the leg's way: a man that close the gun
+    // cannot take — under its traverse — and one in its way it may not take in time (the gun on another), and a tank
+    // told to roll waits for him to step aside, and he knows it for the enemy's: the gun on the nearest meanwhile, and
+    // he walks on, as the men looking about the courts do)
+    if (guard > 0) {
+      let next = 0;
+      const L = Math.hypot(x - tank.x, z - tank.z) || 1, tx = (x - tank.x) / L, tz = (z - tank.z) / L, x0 = tank.x, z0 = tank.z;
+      const inWay = (q) => { const dx = q.x - x0, dz = q.z - z0, along = dx * tx + dz * tz; return along > -1 && along < L + 3 && Math.abs(-dx * tz + dz * tx) < 3.4; };
+      await D.until(() => {
+        const e = nearMen(D, tank, Math.max(HULL_KEEP, L + 6)).find((q) => Math.hypot(q.x - tank.x, q.z - tank.z) < HULL_KEEP || inWay(q));
+        if (!e) return true;
+        if (D.t >= next) { next = D.t + 0.3; try { D.ability('driver', 'vehicleFire', e); } catch { /* reloading, or no line */ } }
+        return false;
+      }, 120, `nobody at the tank's hull before it rolls to (${x},${z})`);
+    }
     try { D.order('driver', { type: 'move', x, z }); } catch (err) { throw new Error(`${err.message} (the tank at (${tank.x.toFixed(2)},${tank.z.toFixed(2)}) h${Math.round((tank.heading * 180) / Math.PI)})`); }
-    let still = 0, nextShot = 0;
+    let still = 0, nextShot = 0, held = false;
     await D.until(() => {
+      if (guard > 0) {
+        // (a man walking into its way as it rolls — to a body lying ahead of it, say — the gun on him first, and the tank
+        // halted short of him till he is down or off its way: told to roll on into him it would wait for him to step
+        // aside, and he would know it for the enemy's)
+        const L = Math.hypot(x - tank.x, z - tank.z), tx = (x - tank.x) / (L || 1), tz = (z - tank.z) / (L || 1);
+        const ahead = L > 2.2 && nearMen(D, tank, L + 6).find((q) => { const dx = q.x - tank.x, dz = q.z - tank.z, along = dx * tx + dz * tz; return along > -1 && along < L + 3 && Math.abs(-dx * tz + dz * tx) < 3.4; });
+        if (ahead) {
+          if (tank.goal) { try { D.order('driver', { type: 'stop' }); } catch { /* the next tick */ } }
+          held = true;
+          if (D.t >= nextShot) { nextShot = D.t + 0.3; try { D.ability('driver', 'vehicleFire', ahead); } catch { /* reloading, or no line */ } }
+          still = 0;
+          return false;
+        }
+        if (held && !tank.goal && L > 2.2) { held = false; try { D.order('driver', { type: 'move', x, z }); } catch { /* the next tick */ } }
+      }
       if (guard > 0 && D.t >= nextShot) {
         const e = nearMen(D, tank, guard)[0];
         if (e) {
@@ -608,7 +700,7 @@ async function drive(D, tank, pts, { stop = false, guard = 0 } = {}) {
       }
       if ((tank.speed || 0) < 0.05 && !tank.goal) still += 0.1; else still = 0;
       return stop ? still > 0.5 : Math.hypot(tank.x - x, tank.z - z) < 2.2 || still > 3;
-    }, 60, `tank to (${x},${z})`);
+    }, 180, `tank to (${x},${z})`);
     if (DBG) D.log(`DBG tank for (${x},${z}) at (${tank.x.toFixed(2)},${tank.z.toFixed(2)}) h${Math.round((tank.heading * 180) / Math.PI)} t=${D.t.toFixed(1)}`);
   }
 }
@@ -722,7 +814,7 @@ const E40_BACK = [30.6, 63.6], E40_BODY = [26.5, 62.1], L_HQ1_FOOT = [24.5, 63.4
 /** behind e37's N halt (the turret's E face); his body in the turret's blind corner by the wing */
 const E37_BACK = [31.9, 60], E37_BODY = [34, 53.3];
 /** behind e2 (NW of him: he looks SSE) and behind e38 (W of him: he looks E), at the strip's E end */
-const E2_BACK = [34, 73.5], E38_BACK = [35.4, 71], E2_PUT = [[36.7, 75.0], [36.7, 75.7]];
+const E2_BACK = [34, 73.5], E38_BACK = [35.4, 71], E2_PUT = [[36.7, 75.0], [36.7, 75.7]], E2_LAY = E2_PUT[1];
 /** the E end of the forecourt screen, on the strip side */
 const SCREEN_E = [19, 70.2], SCREEN_W2 = [20.5, 70];
 /** the decoy in the turret's blind corner (W part); a spot nobody sees by e37's S halt; the second screen's pocket */
@@ -1072,7 +1164,7 @@ export const STAGES = [
       // when he lies down here can leave every re-plan in the same phase and no way at all (headless --delay 23: 600 s).
       // He lies on behind the screen, out of everyone's sight, and plans afresh a tick or two later)
       for (let k = 0; ; k++) {
-        try { await crawl(D, 'greenberet', ...E2_BACK, { box: 5, horizon: 200, keep: 1, hold: 2, keepWalker: 3, maxExpand: 900000, maxWait: 90, margin: [5, 6], edgePad: 3, subSteps: 4, postMargin: [4, 0.5], label: 'GB behind e2' }); break; }
+        try { await crawl(D, 'greenberet', ...E2_BACK, { box: 5, horizon: 200, keep: 1, hold: 2, keepWalker: 3, maxExpand: 900000, maxWait: 90, margin: [5, 6], edgePad: 3, subSteps: 4, postMargin: [4, 0.5], straight: { pad: 0.5 }, label: 'GB behind e2' }); break; }
         catch (err) { if (!/no way/.test(err.message) || k >= 15) throw err; }
         D.log(`  GB behind e2: no way (t=${D.t.toFixed(1)}); a fresh plan ${(k % 3) + 1} tick(s) later`);
         await D.wait(((k % 3) + 1) * D.dt);
@@ -1087,8 +1179,15 @@ export const STAGES = [
       // the knife when nobody will see the carry)
       const e2 = D.get('e2'), gb = D.c('greenberet');
       await knife(D, e2, { maxSec: 240, quiet: 4, after: null, label: 'by the searchlight',
-        ready: async () => { const why = []; return await qrA(D, E2_PUT, { mode: 'walk', from: corpseSpot(D.world, gb, e2), speed: 1.0, delay: 1.6, hold: 1.4, step: 0.1, slack: 0.3, except: [e2], why, margin: [3, 0.25] }) || dbg(D, why, 'carry e2'); } });
-      await carryTo(D, 'greenberet', e2, E2_PUT[1], [E2_PUT[0]], { tol: 0.15, viaTol: 0.25 });
+        // (the carry as the game walks it: from where he strikes — at e2's back, the knife's contact — to where he lays
+        // the body, at the carrying pace, ~2 s after the order to knife: one click, a player may hesitate up to 0.6 s
+        // before it. Two clicks — round the parapet's corner, then a step S — left him standing at the corner, in the
+        // turret guard's far band, as long as a hesitation lasts)
+        ready: async () => {
+          const why = [];
+          return await qrA(D, [E2_LAY], { mode: 'walk', from: [e2.x, e2.z], speed: CONFIG.units.carry, delay: 2.3, hold: 1.4, step: 0.1, slack: 0.6, tstep: 0.025, except: [e2], why, margin: [3, 0.25] }) || dbg(D, why, 'carry e2');
+        } });
+      await carryTo(D, 'greenberet', e2, E2_LAY, [], { tol: 0.15 });
       await D.stance('greenberet', 'crawl');
       D.checkpoint('B2 the Green Beret knifes e2 by the searchlight');
     }],
@@ -1106,12 +1205,14 @@ export const STAGES = [
       // sweep) and up behind him, 2.5 m off — a spot nobody sees — set off as he arrives so that the turret guard's
       // sweep leaves them alone for the crawl and, after it, for the knife and the carry
       const e37 = D.get('e37'), gb = D.c('greenberet');
-      const way = [B2_W, B2_WEND, E37_SIDE, [34.3, 63.5], E37_BEHIND];
-      let len = 0, p0 = [gb.x, gb.z];
-      for (const q of way) { len += Math.hypot(q[0] - p0[0], q[1] - p0[1]); p0 = q; }
-      const tArr = len / 0.85;
+      // (two clicks: the game's own crawl to E37_SIDE runs round the screen's W end, and on from there straight up behind
+      // him — the way the five clicks it once took ran, with fewer moments for a player's hesitation to pile up (up to
+      // 0.6 s before each click: five of them once left him 3 s late, e37 off his halt before the turret's sweep let the
+      // knife go); the check reads the way the game crawls it)
+      const way = [E37_SIDE, E37_BEHIND], leg1 = wayAs(D, 'greenberet', [gb.x, gb.z], way[0], 'crawl'), leg2 = wayAs(D, 'greenberet', way[0], way[1], 'crawl');
+      const t1 = pathLen([gb.x, gb.z], leg1) / 0.85, tArr = t1 + pathLen(way[0], leg2) / 0.85;
       await untilA(D, async () => { const why = []; return (e37.brain?.atWait && e37.z < 60.5 && (e37.brain.waitT ?? 0) > tArr + 3
-        && await qrA(D, way, { mode: 'crawl', from: [gb.x, gb.z], speed: 0.85, hold: 2, why, margin: [1.5, 0.05] })
+        && await qrA(D, [...leg1, ...leg2], { mode: 'crawl', from: [gb.x, gb.z], speed: 0.85, hold: 2, why, margin: [1.5, 0.05] })
         && await qrA(D, [[e37.x, e37.z], ...E37_CARRY], { mode: 'walk', from: E37_BEHIND, speed: 1.2, delay: tArr + 1.5, hold: 1, except: [e37], why, margin: [2, 0.3] })) || dbg(D, why, 'behind e37'); }, 600, 'e37 arrives at his N halt, the turret\'s sweep elsewhere');
       await D.path('greenberet', way, { tol: 0.35, max: 20 });
       D.checkpoint('C1 the Green Beret crawls round the second screen up behind e37 at his north halt');
@@ -1377,21 +1478,30 @@ export const STAGES = [
       // his halt and his walk E he sees e27's post), on his feet along the barracks' S face and up behind e27, the knife,
       // and the body back the same way into the lee
       const e24 = D.get('e24'), e27 = D.get('e27'), gb = D.c('greenberet'), AT = AT_S;
-      const way = [N_WAY[N_WAY.length - 1], ...S_FACE_W, E27_BACK], walked = waysOf(D, 'greenberet', AT, way), tWalk = 0.8 + pathLen(AT, walked) / CONFIG.units.walk;
+      // (one click: the game's own way to e27's back runs along the barracks' S face as the four clicks it once took did;
+      // and the carry back one click to the barracks' S corner — the game's way there runs along the face too — then round
+      // it up the lee as before. A player may hesitate up to 0.6 s before each click: e19 across the court looks at the
+      // corner from the far edge of his band, and the five clicks there and back to it once left him facing it again as
+      // the carry came round it, 4 s late — his back-turned window takes those hesitations now. The checks read the way the
+      // game walks, wayOf leg by leg)
+      const way = [E27_BACK], walked = waysOf(D, 'greenberet', AT, way), tWalk = 0.8 + pathLen(AT, walked) / CONFIG.units.walk;
       const me = { x: E27_BACK[0], z: E27_BACK[1], heading: Math.atan2(e27.z - E27_BACK[1], e27.x - E27_BACK[0]), stance: 'stand' };
-      const cs = corpseSpot(D.world, me, e27), back = [...S_FACE_W.slice().reverse(), ...N_WAY_REV];
+      const cs = corpseSpot(D.world, me, e27), back = [N_WAY[4], ...N_WAY_REV.slice(4)], backWalked = waysOf(D, 'greenberet', cs, [...back, E27_BODY]);
+      // (e19 back-turned until the carry is round the corner, N_WAY[4], hesitations and all — or as long as it always was)
+      const toCorner = waysOf(D, 'greenberet', cs, [N_WAY[4]]), LAG = 0.6 * (way.length + 1);
+      const e19Until = Math.max(16, 2.6 + pathLen(cs, toCorner) / CONFIG.units.carry + LAG + 1.5);
       const okAt = function* (d, why = null) { // (a generator: its route checks sliced — askA)
         // (a second or two either way: in the game the walkers keep to their forecast only roughly)
         if (e24.alive) for (let t = Math.max(0, d - 1.5); t <= d + tWalk + 3; t += 0.5) if (Math.cos(D.predict(e24, t).heading) > -0.6) { why?.push('e24 not walking W'); return false; }
         // (e24 walking W has his back to the walk; the carry back is checked against him like everyone, his head at his
         // halts where its sweep puts it: walking E from his W halt he looks into the lee's N end through the gap by the
         // hut's N corner)
-        return (backTurned(D, 'e19', Math.max(0, d - 1), d + tWalk + 16, 112) || (why?.push('e19 walks W'), false))
+        return (backTurned(D, 'e19', Math.max(0, d - 1), d + tWalk + e19Until, 112) || (why?.push('e19 walks W'), false))
           // (along the way the game walks him — round the barracks' S corner as it draws it: walked, wayOf leg by leg —
           // not the clicked polyline: in the game the first strides ran 0.3 m S of it, into the far left of e22's sweep)
           && (yield* exactlyG(D, 1.5, function* () {
             return (yield* quietRouteG(D, walked, { mode: 'walk', from: AT, speed: CONFIG.units.walk, delay: d + 0.8, slack: 0.6, hold: 1.5, margin: S_MARGIN, except: [e27, D.get('e19')], why }))
-              && (yield* quietRouteG(D, [...back, E27_BODY], { mode: 'walk', from: cs, speed: CONFIG.units.carry, delay: d + tWalk + 2.6, hold: 1.5, slack: 1.0, margin: S_MARGIN, except: [e27, D.get('e19')], why }));
+              && (yield* quietRouteG(D, backWalked, { mode: 'walk', from: cs, speed: CONFIG.units.carry, delay: d + tWalk + 2.6, hold: 1.5, slack: 1.0, margin: S_MARGIN, except: [e27, D.get('e19')], why }));
           }));
       };
       await atMoment(D, 'greenberet', AT, okAt, S1, { box: 5, hold: 14, grace: 12, crawlPad: 5, exact: 1.5, label: 'GB → the barracks\' S corner (e27)' });
@@ -1408,7 +1518,12 @@ export const STAGES = [
       // left; e23 by the W wall is hidden by a hut): on his belly to the barracks' S corner, then on his feet — the knife,
       // and the body into the pocket E of the gatehouse's tower
       const e22 = D.get('e22'), e24 = D.get('e24'), gb = D.c('greenberet'), AT = AT_S;
-      const way = [[74, 103.6], [72.8, 103.65], [68, 103.6], [64.5, 103.6], E22_BACK], walkT = 0.8 + pathLen(AT, way) / CONFIG.units.walk;
+      // (one click W along the face and one to e22's back: the game's own plan for the first hugs the face (z 103.6–103.7).
+      // Clicked point by point — (74, 103.6), (72.8, 103.65), (68, 103.6) — it runs round the barracks' S corner's
+      // clearance 0.35 m S, and a man who stops a moment at a click (a player's hesitation) is settled there, at (74, 104),
+      // in the far left of e22's sweep: seen. The checks read the way the game walks, wayOf leg by leg, as F3's)
+      const way = [[64.5, 103.6], E22_BACK], leg1 = wayOf(D, 'greenberet', AT, way[0]), leg2 = wayOf(D, 'greenberet', way[0], way[1]);
+      const t1 = pathLen(AT, leg1) / CONFIG.units.walk, walkT = 0.8 + t1 + pathLen(way[0], leg2) / CONFIG.units.walk;
       // (the moment: e24 away from the E end of his beat for the whole walk — halted there, his head sweeps along the
       // barracks' S face; otherwise he is checked like everyone, his halted head where its sweep puts it; e19 across the
       // court with his back to it: the way runs along the very edge of his far band, and his halts end a moment off the
@@ -1418,7 +1533,10 @@ export const STAGES = [
         if (e24.alive) for (let t = Math.max(0, d - 3); t <= d + walkT + 3; t += 0.5) { const q = D.predict(e24, t); if (Math.hypot(q.x - 66, q.z - 96) < 3) { why?.push('e24 at his E halt'); return false; } }
         return (backTurned(D, 'e19', Math.max(0, d - 1), d + walkT + 3, 112) || (why?.push('e19 walks W'), false))
           && (yield* exactlyG(D, 1.5, function* () {
-            return (yield* quietRouteG(D, way, { mode: 'walk', from: AT, speed: CONFIG.units.walk, delay: d + 0.8, slack: 0.6, hold: 1, margin: S_MARGIN, why }))
+            // (a player's hesitation, up to 0.6 s, before each click: the walk sets off 0.8–1.4 s after the moment, and he
+            // may stand that long at the face's W end before the click to e22's back)
+            return (yield* quietRouteG(D, leg1, { mode: 'walk', from: AT, speed: CONFIG.units.walk, delay: d + 1.1, slack: 0.9, hold: 1, margin: S_MARGIN, why }))
+              && (yield* quietRouteG(D, leg2, { mode: 'walk', from: way[0], speed: CONFIG.units.walk, delay: d + 1.1 + t1 + 0.3, slack: 1.2, hold: 1, margin: S_MARGIN, why }))
               && (yield* quietRouteG(D, [], { mode: 'walk', from: [e22.x, e22.z], delay: d + walkT, hold: 4, margin: S_MARGIN, except: [e22], why }))
               && (yield* quietRouteG(D, wayOf(D, 'greenberet', [e22.x, e22.z], E22_BODY), { mode: 'walk', from: [e22.x, e22.z], speed: CONFIG.units.carry, delay: d + walkT + 2.5, hold: 2, slack: 1.0, margin: S_MARGIN, except: [e22], why }));
           }));
@@ -1799,10 +1917,7 @@ export const STAGES = [
       await clearAround(D, tank, GATE_CLEAR);
       await drive(D, tank, [run], { stop: true, guard: DRIVE_GUARD });
       await drive(D, tank, TANK_ROAD, { guard: DRIVE_GUARD });
-      for (const role of ['spy', 'diver']) {
-        D.ability(role, 'enterVehicle', tank);
-        await D.until(() => D.c(role).vehicle === tank, 25, `${role} in the tank`);
-      }
+      for (const role of ['spy', 'diver']) await pickUp(D, tank, role);
       // (off the map: the run ends the tick the game reports the win — a live walkthrough stops there; the objectives'
       // wait is tried every tick, not ten times a second)
       D.order('driver', { type: 'move', x: EXIT_AT[0], z: EXIT_AT[1] });

@@ -1351,3 +1351,33 @@ Claude-Session: https://claude.ai/code/session_01J8AeHrBrbUrVcpvL5ZEEwr
     - M19: the sapper's crawl past the island hut, so F7 / F8 come 0.6 s earlier.
   - Every other affected mission traces identical.
 - **Evidence.** commandos-shots/faces-audit/quant-verify/VERDICT.md.
+
+## 2026-12-04 — Operation Valhalla (m21) wins 0/0 in the real game again (fix/m21-valhalla-detection)
+
+- **Symptom.** GPU tests/m21-solution won at 5070.2 s with 1 detection and 1 exposure; headless won 0/0.
+- **When.** Bisected (first-parent, GPU test at each step) to 303cc3ae4, the user's S_sw exit of 2026-11-23: the SW
+  bastion's parapet stub went, and e6 sees a strip of the meadow he did not. The game's run moved a little (E6's shot on
+  e7 0.4 s later), and the M9 pickup broke: it sent the Spy and the Marine to the tank at once, looking at nothing,
+  while the alarm's runners came down the road. bk_e#0.1.2 saw the Spy climb in from ~35 m (the tank tainted) and then
+  the Marine crawl round the hull to his hatch.
+- **Fix (solution only, no src/ change).** pickUp: each man in turn, once the tank stands, nobody on the move could run
+  into sight of his way in the time it takes, and the game's own crawl there is unseen; the tank's gun on the nearest man
+  meanwhile and while he crawls.
+- **Robust to a player's hesitations.** run-headless --jitter (0–0.6 s before every move order) found more marginal
+  steps on the game's current grid, each fixed where it was fragile:
+  - F5: the clicks along the barracks' S face ran 0.35 m S of the clicked line, and a pause settled him in e22's sight.
+  - B1, B2: a dash cut a corner into e40's sweeping edge; the e2 carry check sampled the turret guard's fast cone too
+    coarsely.
+  - C1, F3: fewer clicks; checks on the ways the game walks.
+  - M9 escape: the gun always on the nearest man; no drive click while a man stands at the hull or in the way.
+- **Why headless differed.** navcache/m21.json predated the parapet change; gridPrint reads no heights. headless.mjs now
+  checks an elevPrint, and the m21 cache is rebuilt. Documented, not mirrored: the game's head room re-stamp on a blast
+  bumps the grid version and every walker plans again.
+- **Gates.**
+  - GPU m21-solution: 5049.8 s, 0/0.
+  - sim-trace, plain vs --pause --defer: identical.
+  - Headless m21, Hard and Easy, --jitter 1–10 and --delay 0/11/23/47: 28/28 WIN 0/0.
+  - Headless m00–m21 and e01–e08: identical to master except m21.
+  - check.sh: green.
+- **Follow-up.** Every nav cache except e08 differs from a fresh rebuild (canopy, overhang and block-top layers, a few
+  nav cells), so they need their own rebuild lane.

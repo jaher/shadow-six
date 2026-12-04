@@ -33,10 +33,28 @@ export function gridPrint(g) {
 }
 
 /**
+ * A fingerprint of a grid's height layer (elev: the terraces, cliffs and parapets of the mesh-less build). gridPrint
+ * does not read it: M21's SW bastion lost its parapet's W run to the user's S_sw exit (2026-11-22/23) — terrace cells
+ * 11.4 m high back to 10 — with block, navBlock and terrain as they were, and the headless sim went on playing the
+ * cached grid's parapet, which hid the meadow below it from the bastion's two guards (the game's no longer did). A
+ * cache that carries it (navcache.mjs writes it) is stale when it differs.
+ */
+export function elevPrint(g) {
+  let h = 2166136261 >>> 0;
+  const u = new Uint32Array(g.elev.buffer, g.elev.byteOffset, g.elev.length);
+  for (let k = 0; k < u.length; k++) { h ^= u[k]; h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(16);
+}
+
+/**
  * The game's mesh-measured world for mission `id`, if tools/solutions/navcache.mjs cached it against this very headless
  * build: the whole grid, the ground relief and print visibility, the body solids / doors / vehicle dims / spawn spots
  * (grid-snap.mjs, world-snap.mjs), so the headless men path, see, fall and are seen as in the game. Returns whether it
  * was applied. (Only the cached missions: M3, M4, M7, M13, M18, M20; the rest run on the plain build as before.)
+ * Not mirrored: what the game re-stamps when a structure is destroyed on the strength of its meshes — the head room
+ * stamp's listener (map-builder stampHeadroom, made only on a build with meshes) bumps the grid version at every blast
+ * even where no cell changes, and every walker then plans his way afresh: after a mission's first blast the two runs
+ * can part by centimetres (M21: at the V2s, 4865 s; tools/solutions/headless-diff.mjs shows where).
  */
 function applyNavCache(world, id, variant = null) {
   // (a BCD mission's Easy variant whose map differs from Hard's — Hard-only structures or mines that stamp the grid —
@@ -45,7 +63,7 @@ function applyNavCache(world, id, variant = null) {
   const f = fv && existsSync(fv) ? fv : new URL(`./navcache/${id}.json`, import.meta.url);
   if (!existsSync(f)) return false;
   const c = JSON.parse(readFileSync(f, 'utf8')), g = world.grid;
-  if (c.cols !== g.cols || c.rows !== g.rows || c.fingerprint !== gridPrint(g)) {
+  if (c.cols !== g.cols || c.rows !== g.rows || c.fingerprint !== gridPrint(g) || (c.elevPrint != null && c.elevPrint !== elevPrint(g))) {
     const rel = f.pathname.split('/tools/solutions/')[1] ?? `navcache/${id}.json`;
     console.warn(`headless ${id}: tools/solutions/${rel} is stale (the map changed): re-run tools/solutions/navcache.mjs ${id}${variant && f === fv ? ` --${variant}` : ''}`);
     return false;

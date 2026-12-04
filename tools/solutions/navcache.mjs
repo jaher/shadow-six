@@ -14,8 +14,8 @@
  *   - the body solids men path round, water obstacles, doors, the measured vehicle dims, small structure moves (world-snap.mjs);
  *   - the ground relief the physics reads (groundY / lyingY: the terrain's 0.25 m lattice + residuals) and the print
  *     visibility by ground material (what the guards' track-following reads);
- * with a fingerprint of the headless build it applies to: headlessMission() applies it when the fingerprint still
- * matches (a mission or art change makes it stale: re-run this). Headless physics (Rapier) runs only over a cached mission.
+ * with fingerprints of the headless build it applies to (gridPrint: block / nav / terrain layers; elevPrint: the heights):
+ * headlessMission() applies it when they still match (a mission or art change makes it stale: re-run this). Headless physics (Rapier) runs only over a cached mission.
  * tools/solutions/headless-diff.mjs plays a solution in both and shows where they first part.
  */
 import { startHarness } from '../../tests/harness.mjs';
@@ -23,7 +23,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { diffExtras } from './world-snap.mjs';
-import { headlessMission, gridPrint } from './headless.mjs';
+import { headlessMission, gridPrint, elevPrint } from './headless.mjs';
 
 const id = process.argv[2] || 'm07';
 const variant = process.argv.includes('--easy') ? 'easy' : null;
@@ -49,7 +49,7 @@ try {
       spawnIds: { commandos: w.commandos.map((u) => u.spawn?.id ?? u.tag ?? u.role), enemies: w.enemies.map((u) => u.spawn?.id ?? u.tag) } };
   }, [id, variant]);
   if (b.cols !== g.cols || b.rows !== g.rows) throw new Error(`grid size differs: browser ${b.cols}x${b.rows}, headless ${g.cols}x${g.rows}`);
-  out = { mission: id, ...(variant ? { variant } : null), fingerprint: gridPrint(g), cols: g.cols, rows: g.rows, grid: b.grid, spawns: b.spawns, spawnIds: b.spawnIds, ground: b.ground, extras: diffExtras(s.world, b.extras) };
+  out = { mission: id, ...(variant ? { variant } : null), fingerprint: gridPrint(g), elevPrint: elevPrint(g), cols: g.cols, rows: g.rows, grid: b.grid, spawns: b.spawns, spawnIds: b.spawnIds, ground: b.ground, extras: diffExtras(s.world, b.extras) };
   mkdirSync(join(here, 'navcache'), { recursive: true });
   const name = variant ? `${id}.${variant}.json` : `${id}.json`;
   writeFileSync(join(here, 'navcache', name), JSON.stringify(out));
