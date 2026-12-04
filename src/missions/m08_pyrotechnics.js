@@ -272,7 +272,7 @@ const FURNITURE = [
 const LIFT = [...RUINS, GUN_PARAPET, WIRE_GUN, ...PLATEAU_DRUMS, WELL_P, ...M08_PLATEAU_DRESSING].map((s) => s.id);
 
 // ---------------------------------------------------------------- barbed wire (docs/barbed-wire.md §12)
-/** The M4–M20 wire pass: see-through, uncrossable (B.FENCE) runs added where the wire belongs; none crosses a route
+/** The M4–M21 wire pass: see-through, uncrossable (B.FENCE) runs added where the wire belongs; none crosses a route
  *  or lengthens an approach (tests/unit/wire-placements.test.mjs). Drawn by the map's wire layer (art/wire-obstacles.js). */
 const WIRE_PASS = [
   // dossier §5.6 wire_wadi: the E bank N of the bridge (wire_wadi_w is the W bank)
@@ -344,7 +344,7 @@ export default {
   enemies: ENEMIES,
   // the plateau, the tank walkways and the barracks terrace are open levels, not roofs: guards on them see the
   // ground and are seen from it (NL: the tank guards "oversee a very large part of the terrain"; DE: the camp
-  // watches the Sniper on the rim). §4.2 roof rule off, as in M20.
+  // watches the Sniper on the rim). §4.2 roof rule off, as in M21.
   // decoyMaxDwell: a guard stares at a pulsing lure for at most 75 s, then goes back to his post (replay m08: one
   // decoy on the plateau parked the whole camp and both squads indefinitely)
   rules: { roofRule: false, decoyMaxDwell: 75 },

@@ -1,7 +1,7 @@
 /**
  * A burning wreck (entities/vehicle.js _updateWreck, §3.6 fire) burns the men on foot beside it, not the men inside a
  * vehicle passing it: they are inside its hull, which decides for them as it does for a blast (abilities/explosions.js:
- * "occupants: the hull decides"). M15: the Driver riding the tram past the tanker it has just blown up.
+ * "occupants: the hull decides"). M16: the Driver riding the tram past the tanker it has just blown up.
  * Run: node tests/unit/run.mjs wreck-fire
  */
 import { test, assert } from './lib.mjs';

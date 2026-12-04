@@ -98,7 +98,7 @@ const wagon = (id, x, z) => ({ id, type: 'train_car', variant: 'coal_open', labe
 const STRUCTURES = [
   ...HEAP,
   // --- rails: the main line, the exchange sidings, the tub tramway (the push rail)
-  // (flatBed: the ground's render relief is levelled under the ballast, as M19's mine railway: the bed no longer
+  // (flatBed: the ground's render relief is levelled under the ballast, as M20's mine railway: the bed no longer
   // undulates ±12 cm through the 3 cm ballast and the sleepers, which z-fought along the crossings — zfight.mjs)
   { id: 'main_line', type: 'rail_track', points: MAIN_LINE, flatBed: true },
   { id: 'siding_n', type: 'rail_track', variant: 'rusty', points: SIDING_N, flatBed: true },

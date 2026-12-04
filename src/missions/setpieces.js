@@ -4,7 +4,7 @@
  *
  *   setpieces: [{type, id, ...}]      one entry per scripted mechanism (types: setpiece-types*.js, SETPIECE_TYPES)
  *   triggers:  [{on, match?, when?, once?, delay?, do:[actions]}]   event → actions (see runAction)
- *   alarmFail: {events:['DETONATE'], message} | {event, message}    §8.1 alarm-fail scripts (M12/M15/M16/M13)
+ *   alarmFail: {events:['DETONATE'], message} | {event, message}    §8.1 alarm-fail scripts (M12/M16/M17/M13)
  *              + `zones: ['yard', …]` (any alarm event raised in one of these zones fails too: a hostage set piece) and
  *              `onFail(world, payload)`; every alarm-fail first emits 'mission:alarmFail' {zone, event, cause, x, z,
  *              reason} so a trigger / script can dress it (a volley) during the end grace; `unless(world, payload)`:

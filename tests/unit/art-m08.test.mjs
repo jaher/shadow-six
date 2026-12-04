@@ -157,7 +157,7 @@ test('art m08 pass 2: the W drum dumps fill their B.HIGH footprints two tiers hi
     assert.ok(sz.y > 1.8 && sz.y < 2.6, `${id} h ${sz.y.toFixed(2)}`);
     g.traverse((o) => { if (o.material) assert.ok(!/red/.test(o.material.name), `${id}: ${o.material.name}`); });
   }
-  // the default stack (M17 / M3) is unchanged: one tier
+  // the default stack (M18 / M3) is unchanged: one tier
   const one = new THREE.Box3().setFromObject(buildFuelDrumStack({ id: 'x', w: 3, d: 1.4 }));
   assert.ok(one.max.y < 1.7, 'single tier');
 });

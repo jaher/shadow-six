@@ -78,7 +78,7 @@ test('a road leaving the map: one crossing on its side, the apron repeats the ru
 });
 
 test('every mission road that reaches an edge gets a crossing once driven on past it (as art/terrain.js does)', () => {
-  for (const id of ['m03', 'm09', 'm20']) {
+  for (const id of ['m03', 'm09', 'm21']) {
     const m = getMission(id), [W, D] = m.size;
     const ruts = roadPolylines(m).map((r) => ({ ...r, points: extendPath(r.points, null, W, D, r.near ?? 1.5, 16).points }));
     const X = edgeCrossings(ruts, W, D);
@@ -94,7 +94,7 @@ test('walls, fences, wire, rails and telegraph lines that end on an edge carry o
   assert.equal(edgeLineExtensions([[0, 10], [0, 50]], 82, 120, 50).length, 0, 'a run along the edge');
   assert.equal(edgeLineExtensions([[10, 10], [40, 50]], 82, 120, 50).length, 0, 'a run inside the map');
   const len = CONFIG.apron.width + 12;
-  const want = { m04: ['wall_inner', 'wire', 'rail_main'], m06: ['w_nn', 'w_yard', 'rail_main'], m15: ['parapet_w1', 'cem_fence_w'], m16: ['rail_main'], m19: ['pal_n'] };
+  const want = { m04: ['wall_inner', 'wire', 'rail_main'], m06: ['w_nn', 'w_yard', 'rail_main'], m16: ['parapet_w1', 'cem_fence_w'], m17: ['rail_main'], m20: ['pal_n'] };
   for (const [id, ids] of Object.entries(want)) {
     const m = normalizeMission(getMission(id)), [W, D] = m.size, R = edgeStructureRuns(m.structures, W, D, len);
     for (const w of ids) {
@@ -162,18 +162,19 @@ test('a street of flat-roofed houses ending flush on an edge carries on as a tow
 });
 
 test('edge towns: only M12 has a flush street (no other mission grows houses past its edges)', () => {
-  for (const id of ['b00', 'm00', ...Array.from({ length: 20 }, (_, i) => `m${String(i + 1).padStart(2, '0')}`)]) {
+  // (the original twenty, m01–m21 but our own Paris Burning, m15: a city whose blocks run on past the map edge)
+  for (const id of ['b00', 'm00', ...Array.from({ length: 21 }, (_, i) => `m${String(i + 1).padStart(2, '0')}`).filter((x) => x !== 'm15')]) {
     if (id === 'm12') continue;
     const m = normalizeMission(getMission(id));
     assert.equal(edgeBuildingRows(m.structures, m.size[0], m.size[1]).length, 0, `${id}: no edge town`);
   }
 });
 
-test('edge walls / fences that cross over the apron: the later one stops at the other (M15 railing at the canal parapet)', () => {
-  const m = normalizeMission(getMission('m15')), [W, D] = m.size;
+test('edge walls / fences that cross over the apron: the later one stops at the other (M16 railing at the canal parapet)', () => {
+  const m = normalizeMission(getMission('m16')), [W, D] = m.size;
   const runs = edgeStructureRuns(m.structures, W, D, CONFIG.apron.width + 12);
   const rail = runs.find((r) => r.id === 'ruins_nw_rail:edge1'), par = runs.find((r) => r.id === 'parapet_w1:edge0');
-  assert.ok(rail && par, 'M15 runs present');
+  assert.ok(rail && par, 'M16 runs present');
   // the railing heads SW from (0, 28) and used to cross the W1 canal (z 87.8 .. 107.2); now it ends at the N parapet
   assert.ok(rail.points[1][1] < 87.8 && rail.points[1][1] > 86, `railing ends at the parapet: ${rail.points[1]}`);
   assert.ok(Math.abs(par.points[1][0]) > 90, 'the parapet itself runs on');

@@ -1,4 +1,4 @@
-"""M19 V-2 (A4) launch pad pieces, split to match the mission's three gameplay structures per pad.
+"""M20 V-2 (A4) launch pad pieces, split to match the mission's three gameplay structures per pad.
  R  v2_rocket_a4   the 14 m A4 upright, base at the firing-table ring (1.35 m): ogive warhead, tapered tail, four fins with
                    rudder fairings and aerial masts, graphite jet vanes, olive/sand splinter camouflage, access hatches,
                    the black tail ring, panel seams; footprint = the 1.7 m body

@@ -10,7 +10,7 @@
  *  - a fuel drum (`explosion` kind 'barrel'): its burning spill (10 s), an oil-rack store's fire (45 s, M8);
  *  - a destroyed vehicle (`vehicle:destroyed`): its burning wreck while the game burns it (vehicle.burning, §3.6 20 s:
  *    the hull and the 1.5 m round it where the fire hurts, plus half a cell);
- *  - a `fire` event with a radius (M17's burning oil spill): that circle until its `fire` off;
+ *  - a `fire` event with a radius (M18's burning oil spill): that circle until its `fire` off;
  *  - a mission `fx` campfire (`fire_small` / `campfire` / `fire`): for the whole mission.
  *
  * Each fire has a footprint (the flames' ellipse or the hull's rectangle, plus FIRE_MARGIN) and a window: it starts to
@@ -325,7 +325,7 @@ export class FireField {
     this.add({ kind: 'wreck', shape: { x: v.x, z: v.z, a: len / 2, b: wid / 2, rot: v.heading ?? 0, m: wreckMargin(), rect: true }, on: VEHICLE_ON, off: Infinity }, { vid: v.id });
   }
 
-  /** A `fire` event with a radius (M17's spill): a circle until its `fire` off at the same spot. */
+  /** A `fire` event with a radius (M18's spill): a circle until its `fire` off at the same spot. */
   _onFireEvent(e) {
     if (e?.x == null || e?.z == null) return;
     if (e.on === false) {

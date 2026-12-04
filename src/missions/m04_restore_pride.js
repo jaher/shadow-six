@@ -521,7 +521,7 @@ export const timeBombLeft = (w) => w.commandos.some((c) => c.alive !== false && 
 
 // ---------------------------------------------------------------- the mission
 // ---------------------------------------------------------------- barbed wire (docs/barbed-wire.md §12)
-/** The M4–M20 wire pass: see-through, uncrossable (B.FENCE) runs added where the wire belongs; none crosses a route
+/** The M4–M21 wire pass: see-through, uncrossable (B.FENCE) runs added where the wire belongs; none crosses a route
  *  or lengthens an approach (tests/unit/wire-placements.test.mjs). Drawn by the map's wire layer (art/wire-obstacles.js). */
 const WIRE_PASS = [
   // a concertina in front of the crossing MG nest

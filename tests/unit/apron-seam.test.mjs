@@ -69,9 +69,9 @@ test('every shore crossing a map edge stays one smooth curve through the map / a
   }
 });
 
-test('quay walls carried past the edge keep the bank smooth through the seam (M12 S quay, M15 canals)', async () => {
+test('quay walls carried past the edge keep the bank smooth through the seam (M12 S quay, M16 canals)', async () => {
   const { edgeStructureRuns } = await import('../../src/world/edge-extend.js');
-  for (const id of ['m12', 'm15']) {
+  for (const id of ['m12', 'm16']) {
     const { t, shore } = seamCrossings(id);
     const ctx = loadGrid(getMission(id)), ap = buildApronField(ctx.grid, ctx.def), W = ap.W, D = ap.D;
     // the edge runs as map-builder passes them (ctx.edgeLines): wall half width + 0.6

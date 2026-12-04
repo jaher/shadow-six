@@ -1,136 +1,113 @@
-/**
- * M20 second art pass (art/m20-dressing.js): the set dressing stands clear of every post, beat, route, spawn, link and
- * road of the dossier, on its own level, drawn inside its footprint; the floating rampart crate stands on T_n; the HQ
- * porch keeps no baked AO on its dressed stone.
- * Run with the unit suite: node tests/unit/run.mjs art-m20
- */
-import * as THREE from 'three';
+/** M20 art pass (Oldenburg coal mine + V-2 base): add-on manifest, hinted mine / base buildings and V-2 pad pieces and their
+ * footprint fits (visual only, the mission's nav stays), the stone ruins and the whitewashed block, wrecks and the parked
+ * lorry from the vehicle library, the concrete base road and the furniture (visual only). */
+import { readFileSync, existsSync } from 'node:fs';
 import { test, assert } from './lib.mjs';
-import { getMission } from '../../src/missions/index.js';
-import { M20_DRESSING, M20_DRESSING_BUILDERS, M20_DRESSING_VARIANTS } from '../../src/art/m20-dressing.js';
-import { VARIANT_HINTS } from '../../src/art/building-props.js';
-import { T_N, T_NE, Y, ROAD_IN, POOL } from '../../src/missions/m20_operation_valhalla.js';
+import { useManifest, pickAsset, libraryHinted, placeholderHinted } from '../../src/art/building-props.js';
+import { mergeManifest, EXTRA_MANIFESTS } from '../../src/art/building-library.js';
+import { normalizeRoadNetwork } from '../../src/world/roads.js';
+import { ruinedStoneWall, whitewashedBlock } from '../../src/art/mine-walls.js';
+import { rng } from '../../src/art/dressing.js';
+import { MISSIONS } from '../../src/missions/index.js';
+import * as THREE from 'three';
 
-const m20 = getMission('m20');
+const P = (f) => new URL(`../../${f}`, import.meta.url);
+const base = () => JSON.parse(readFileSync(P('assets/models/buildings/manifest.json')));
+const addon = JSON.parse(readFileSync(P('assets/models/buildings/manifest-oldenburg.json')));
+const merged = () => { const m = base(); for (const x of EXTRA_MANIFESTS) mergeManifest(m, JSON.parse(readFileSync(P(`assets/models/buildings/${x}.json`)))); return m; };
+const withLib = async (m, fn) => { await useManifest(m, 'm20'); try { return await fn(); } finally { await useManifest(null); } };
+const m20 = MISSIONS.find((m) => m.id === 'm20');
 const S = (id) => m20.structures.find((s) => s.id === id);
-const segD = (p, a, b) => {
-  const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz);
-};
-const inPoly = ([x, z], poly) => {
-  let c = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
-    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
-  }
-  return c;
-};
-const edgeD = (p, poly) => Math.min(...poly.map((a, i) => segD(p, a, poly[(i + 1) % poly.length])));
-/** The footprint's corners (and centre) in world x/z. */
-const corners = (s) => {
-  const c = Math.cos(s.rot ?? 0), n = Math.sin(s.rot ?? 0), w = s.w / 2, d = s.d / 2;
-  return [[0, 0], [-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [s.x + u * c - v * n, s.z + u * n + v * c]);
-};
-/** Distance from a point to the footprint rect (0 inside). */
-const rectD = (s, [x, z]) => {
-  const c = Math.cos(s.rot ?? 0), n = Math.sin(s.rot ?? 0), dx = x - s.x, dz = z - s.z, u = dx * c + dz * n, v = -dx * n + dz * c;
-  return Math.hypot(Math.max(Math.abs(u) - s.w / 2, 0), Math.max(Math.abs(v) - s.d / 2, 0));
-};
+const OWN = ['mine_office_de', 'boiler_house_de', 'barracks_corr_a', 'barracks_corr_b', 'house_tall_brick_de', 'hut_timber_de',
+  'coal_hopper_de', 'bunker_obs_de', 'outhouse_de', 'kennel_de', 'v2_rocket_a4', 'v2_table_de', 'v2_gantry_de', 'coal_heap_de',
+  'pit_props_de', 'pithead_adit_de', 'crane_jib_de', 'tank_shed_de', 'rail_buffer_de', 'cable_drums_de'];
 
-test('art m20 p2: every dressing piece is in the mission, fixed, drawn by its own builder and never a library crate', () => {
-  assert.ok(M20_DRESSING.length >= 9);
-  for (const d of M20_DRESSING) {
-    const s = S(d.id);
-    assert.ok(s, d.id);
-    assert.equal(s.fixed, true, `${d.id} fixed (the placement rules never move it off its level)`);
-    assert.equal(typeof M20_DRESSING_BUILDERS[s.variant], 'function', `${d.id}: a builder for ${s.variant}`);
-    assert.ok(M20_DRESSING_VARIANTS.has(s.variant));
-    assert.equal(VARIANT_HINTS.crates[s.variant], null, `${s.variant}: no library pick`);
+test('art m20: the Oldenburg add-on ships every LOD and sidecar under its own types; generic picks unchanged', () => {
+  assert.ok(EXTRA_MANIFESTS.includes('manifest-oldenburg'));
+  for (const n of [...OWN, 'drum_stack_de', 'rust_tank_de']) {
+    const a = addon.assets[n];
+    assert.ok(a, n);
+    assert.equal(a.lods.length, 3, n);
+    for (const l of a.lods) assert.ok(existsSync(P(`assets/models/${l.url}`)), l.url);
+    assert.ok(existsSync(P(`assets/models/${a.sidecar}`)), a.sidecar);
+    assert.ok(a.theaters.includes('temperate'), n);
   }
+  const b = base(), m = merged();
+  for (const t of ['house', 'hut', 'barracks', 'bunker', 'crates', 'launch_pad', 'watchtower', 'ruins']) assert.deepEqual(m.types[t]?.variants, b.types[t]?.variants, `generic ${t} picks unchanged`);
 });
 
-test('art m20 p2: the dressing keeps 3 m off every post, beat, spawn, link end and the tank\'s road; off the roads', () => {
-  const pts = [], lines = [];
-  for (const e of m20.enemies) {
-    pts.push([e.x, e.z]);
-    const r = e.route?.points || [];
-    for (let k = 0; k + 1 < r.length; k++) lines.push([[r[k].x, r[k].z], [r[k + 1].x, r[k + 1].z]]);
+test('art m20: every hinted structure fits its gameplay footprint (≤ 15 % per axis, heaps 30 %) and keeps the mission nav', () => withLib(merged(), () => {
+  const seen = new Set();
+  for (const s of m20.structures) {
+    if (!libraryHinted(s.type, s) || s.points) continue;
+    const pk = pickAsset(s.type, s, { theater: 'temperate', missionId: 'm20' });
+    if (!pk || !OWN.includes(pk.name)) continue;
+    seen.add(pk.name);
+    assert.ok(placeholderHinted(s.type, s), `${s.id}: visual only (doors, the deck, the pithead roof stay the mission's)`);
+    const e = pk.ext, w = s.w ?? 2 * s.r, d = s.d ?? 2 * s.r, [ew, ed] = pk.turn ? [e.d, e.w] : [e.w, e.d];
+    const tol = pk.name === 'coal_heap_de' ? 0.3 : 0.15;   // one heap model scaled onto heaps of r 2–3 m
+    assert.ok(Math.abs(Math.log(w / ew)) < tol && Math.abs(Math.log(d / ed)) < tol, `${s.id}: ${pk.name} ${ew.toFixed(1)}×${ed.toFixed(1)} on ${w}×${d}`);
   }
-  for (const c of m20.commandos) pts.push([c.x, c.z]);
-  for (const l of m20.ladders || []) pts.push([l.x, l.z], [l.top[0], l.top[1]]);
-  for (const c of m20.climbLinks || []) pts.push([c.a[0], c.a[1]], [c.b[0], c.b[1]]);
-  for (let k = 0; k + 1 < ROAD_IN.length; k++) lines.push([ROAD_IN[k], ROAD_IN[k + 1]]);
-  for (const d of M20_DRESSING) {
-    const s = S(d.id);
-    const near = Math.min(...pts.map((p) => rectD(s, p)));
-    assert.ok(near >= 3, `${s.id}: ${near.toFixed(2)} m from a post / spawn / link`);
-    // a beat or a road line: sampled every 0.25 m against the footprint
-    for (const [a, b] of lines) {
-      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      for (let t = 0; t <= L; t += 0.25) {
-        const p = [a[0] + ((b[0] - a[0]) * t) / L, a[1] + ((b[1] - a[1]) * t) / L];
-        assert.ok(rectD(s, p) >= 3, `${s.id}: ${rectD(s, p).toFixed(2)} m from a beat / the tank road at (${p[0].toFixed(1)}, ${p[1].toFixed(1)})`);
-      }
-    }
-    for (const t of m20.terrain.filter((q) => q.type === 'path' && q.terrain === 'road')) {
-      for (let k = 0; k + 1 < t.points.length; k++) for (const p of corners(s)) {
-        assert.ok(segD(p, t.points[k], t.points[k + 1]) > t.width / 2 + 0.5, `${s.id}: on a road`);
-      }
+  for (const n of OWN) assert.ok(seen.has(n), n);
+  // the oil drums are a fuel-family type: an explicit asset with the mission's nav
+  const dr = S('drums_conv');
+  assert.equal(dr.asset, 'drum_stack_de'); assert.equal(dr.nav, false);
+}));
+
+test('art m20: no other mission draws an Oldenburg asset (shared variant names kept out of the hints)', () => withLib(merged(), () => {
+  for (const m of MISSIONS) {
+    if (m.id === 'm20') continue;
+    for (const s of m.structures || []) {
+      if (s.points) continue;
+      const pk = pickAsset(s.type, s, { theater: m.theater, missionId: m.id });
+      assert.ok(!pk || ![...OWN, 'drum_stack_de', 'rust_tank_de'].includes(pk.name), `${m.id} ${s.id} → ${pk?.name}`);
     }
   }
-});
+}));
 
-test('art m20 p2: raised pieces stand on their level (inside it, 0.6 m in from its edges); the ground ones on the ground', () => {
-  for (const d of M20_DRESSING) {
-    const s = S(d.id), level = s.baseY === Y.N ? T_N : s.baseY === Y.NE ? T_NE : null;
-    if (!s.baseY) { for (const lv of [T_N, T_NE]) for (const p of corners(s)) assert.ok(!inPoly(p, lv), `${s.id} under a level`); continue; }
-    assert.ok(level, `${s.id}: baseY ${s.baseY} names T_n or T_ne`);
-    for (const p of corners(s)) assert.ok(inPoly(p, level) && edgeD(p, level) >= 0.6, `${s.id}: corner (${p.map((v) => v.toFixed(1))}) off its level`);
-    assert.equal(s.block, 0, `${s.id}: raised cells carry no block (the drawn pieces are measured instead)`);
-    assert.deepEqual(s.clipAllow, [s.baseY === Y.N ? 't_n' : 't_ne'], `${s.id}: stands on its level's flags (a bond, not a clip)`);
+test('art m20: stone ruins stay between 72 % and 110 % of their cover height; the white block stays on its 7 × 5 nav', () => {
+  const box = (o) => new THREE.Box3().setFromObject(o);
+  for (const id of ['ruins_a', 'ruins_b', 'wall_L']) {
+    const s = S(id), g = ruinedStoneWall(s.points, s, rng(7)), b = box(g);
+    assert.ok(b.max.y >= s.h * 0.72 && b.max.y <= s.h * 1.1, `${id} top ${b.max.y.toFixed(2)}`);
   }
-  // the rampart crate pushed over the N range's cornice: on T_n now, and pinned
-  const c = S('crates_n4');
-  assert.equal(c.fixed, true);
-  for (const p of corners(c)) assert.ok(inPoly(p, T_N) && edgeD(p, T_N) >= 0.6, `crates_n4 corner (${p}) off T_n`);
+  const w = S('white_wall'), g = whitewashedBlock(w.points, w, rng(3)), b = box(g);
+  assert.ok(Math.abs(b.max.z - b.min.z - 7) < 0.25 && Math.abs(b.max.x - b.min.x - 5) < 0.25, `block ${(b.max.x - b.min.x).toFixed(2)}×${(b.max.z - b.min.z).toFixed(2)}`);
+  assert.ok(Math.abs(b.max.y - w.h) < 0.05);
 });
 
-test('art m20 p2: the log piles lie outside the wood and clear of the rocks, B.LOW; the range pieces clear of the basin', () => {
-  const forest = S('forest').points, rocks = m20.structures.filter((s) => s.type === 'rocks');
-  for (const id of ['logs_ne1', 'logs_ne2']) {
+test('art m20: wrecks and the parked lorry are library vehicles; the base road and furniture are visual only', () => {
+  for (const id of ['wreck_car', 'wreck_ht']) { const s = S(id); assert.ok(s.vehicleArt && s.wreck, id); }
+  const lorry = S('lorry_yard');
+  assert.equal(lorry.vehicleArt, 'opel_blitz_cargo'); assert.ok(!lorry.wreck); assert.ok(lorry.block <= 1);
+  const net = normalizeRoadNetwork(m20);
+  assert.ok(net.areas.length >= 1);
+  for (const a of net.areas) { assert.equal(a.grid, false, a.id); assert.equal(a.surface, 'concrete', a.id); }
+  for (const f of net.furniture) assert.equal(f.block, false, `${f.type} at ${f.x},${f.z} must not block`);
+});
+
+test('art m20 pass 2: library swaps keep the mission nav; the parked vehicles and the fuel point stay clear of every route and post', () => {
+  for (const [id, asset] of [['crates_coal', 'timber_stack_no'], ['crates_gate', 'dock_cargo_c'], ['crates_n', 'dock_cargo_b'], ['drum_rust', 'rust_tank_de']]) {
+    const s = S(id); assert.equal(s.asset, asset, id); assert.equal(s.nav, false, `${id}: the mission's nav stays`);
+  }
+  // the rusty tank no longer stands on the dog pen's SE corner post
+  const pen = S('pen'), dr = S('drum_rust');
+  assert.ok(Math.hypot(dr.x - (pen.x + pen.w / 2), dr.z - (pen.z + pen.d / 2)) >= dr.r + 0.8 && dr.fixed, 'drum_rust pinned clear of the pen corner');
+  const segDist = (px, pz, a, b) => {
+    const dx = b.x - a.x, dz = b.z - a.z, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / L)) : 0;
+    return Math.hypot(px - a.x - t * dx, pz - a.z - t * dz);
+  };
+  for (const id of ['car_office', 'tanker_s', 'drums_s']) {
     const s = S(id);
-    assert.equal(s.block, 1, `${id} B.LOW`);
-    for (const p of corners(s)) assert.ok(!inPoly(p, forest) && edgeD(p, forest) >= 3, `${id}: corner in or within 3 m of the forest`);
-    for (const r of rocks) assert.ok(rectD(s, [r.x, r.z]) >= r.w / 2 + 1, `${id}: against ${r.id}`);
+    assert.ok(s.fixed && s.block === 1, `${id}: low cover, placed as authored`);
+    const half = Math.hypot(s.w, s.d) / 2;
+    for (const e of m20.enemies) {
+      if (e.vehicle) continue; // (vehicle crews ride: the lorry's verge clearance is its own route's business)
+      assert.ok(Math.hypot(e.x - s.x, e.z - s.z) - half >= 2.5, `${id} vs ${e.id} post`);
+      const pts = e.route?.points || [];
+      for (let k = 0; k + 1 < pts.length; k++) assert.ok(segDist(s.x, s.z, pts[k], pts[k + 1]) - half >= 1.5, `${id} vs ${e.id} route`);
+    }
   }
-  for (const id of ['rng_sandbags', 'rng_targets']) {
-    const s = S(id);
-    for (const p of corners(s)) assert.ok(p[0] < POOL.x - 0.9 || p[1] > POOL.z + POOL.d + 0.9 || p[1] < POOL.z - 0.9, `${id}: on the basin's coping`);
-    assert.ok(rectD(s, [S('well').x, S('well').z]) >= S('well').r + 0.5, `${id}: against the well`);
-  }
-});
-
-test('art m20 p2: every builder draws inside its footprint (+0.15 m) and on the ground (no part below it, none floating)', () => {
-  for (const d of M20_DRESSING) {
-    const s = S(d.id), g = M20_DRESSING_BUILDERS[s.variant]({ ...s, y0: 0, seed: s.id });
-    g.updateMatrixWorld(true);
-    let n = 0, minY = Infinity;
-    const v = new THREE.Vector3();
-    g.traverse((o) => {
-      if (!o.isMesh) return;
-      const p = o.geometry.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
-        n++; minY = Math.min(minY, v.y);
-        assert.ok(rectD(s, [v.x, v.z]) <= 0.15, `${s.id}: a vertex ${rectD(s, [v.x, v.z]).toFixed(2)} m out of its footprint`);
-        assert.ok(v.y <= s.h + 0.25, `${s.id}: ${v.y.toFixed(2)} m over its height ${s.h}`);
-      }
-    });
-    assert.ok(n > 100, `${s.id}: ${n} vertices`);
-    assert.ok(minY > -0.03 && minY < 0.05, `${s.id}: lowest point ${minY.toFixed(3)} (on the ground)`);
-  }
-});
-
-test('art m20 p2: the HQ porch keeps the live AO only on its dressed stone (its baked AO drew the steps\' ends black)', () => {
-  assert.equal(S('hq').dropAo, 'kit:limestone_smooth');
+  assert.equal(S('car_office').vehicleArt, 'kubelwagen');
+  assert.equal(S('tanker_s').vehicleArt, 'opel_blitz_tanker');
 });

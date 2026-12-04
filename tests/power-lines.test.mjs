@@ -7,7 +7,7 @@
  * authors a line (wired telegraph_pole / pylons, telegraph furniture, a cable car) draws it.
  * Unit side (models measured, pairing, Node build of every mission's lines): tests/unit/power-lines.test.mjs.
  */
-/** Every mission (M1–M20 + sandboxes) loads in turn. */
+/** Every mission (M1–M21 + sandboxes) loads in turn. */
 export const timeout = 1_500_000;
 
 export default async function powerLines(page, t) {

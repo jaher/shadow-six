@@ -67,10 +67,10 @@ From `treePlacement` over every structure (`node` inventory, sandbox and BCD inc
 | M12 Up on the Roof | desert | 2 date_palm | town: no planting | No courtyard plants (fig, oleander, bougainvillea). |
 | M13 David & Goliath | coast | **none** | temperate grass, flowers | No dune grass, no hedgerow, no reeds. |
 | M14 D-Day | coast | 14 broadleaves (`broadleaf_normandy`, random oak, beech, plane, birch and poplar) | temperate grass on the bluff; beach bare | No marram on the dunes. The bocage has no hedgerows. The variant is ignored. |
-| M15 Butcher | temperate | 16 broadleaf/pine and 6 shrub/hedge | grass, flowers | Hedges are generic blobs. |
-| M16 Liège (Maas), 4 Sep | temperate | 16 broadleaves | grass, flowers | No riverside plants: willow, alder, reeds on the Maas banks. Late-summer seed heads and yellowing missing. (Not Normandy: only M13 and M14 are on the Channel coast.) |
-| M17 Alsace 28 Nov · M18 Liège 16 Dec · M19 Oldenburg 12 Jan | temperate | 13–17 mixed broadleaves (M19 adds pine and spruce) | green grass, summer wildflowers | **These are winter missions drawn in full summer leaf.** Broadleaves should be bare (oak and beech keep some brown leaves), grass winter-brown, no flowers. No vineyards (Alsace), orchards or riverside willows. M18 has a "reed neck" with **no reeds**. |
-| M20 Gundelfingen near Freiburg, 11 Feb | temperate | 7 pine and 3 spruce (`pine_frost`), plus a `forest` area polygon (x 0–157, z 0–24) | grass | The forest strip is not drawn. The before shot at 80:14 shows dark grass and no trees, the same bug as M04. There are no beech, oak or birch, so it does not read as a Black Forest-edge mixed wood. It is also a February mission: broadleaves should be bare and the grass brown. |
+| M16 Butcher | temperate | 16 broadleaf/pine and 6 shrub/hedge | grass, flowers | Hedges are generic blobs. |
+| M17 Liège (Maas), 4 Sep | temperate | 16 broadleaves | grass, flowers | No riverside plants: willow, alder, reeds on the Maas banks. Late-summer seed heads and yellowing missing. (Not Normandy: only M13 and M14 are on the Channel coast.) |
+| M18 Alsace 28 Nov · M19 Liège 16 Dec · M20 Oldenburg 12 Jan | temperate | 13–17 mixed broadleaves (M20 adds pine and spruce) | green grass, summer wildflowers | **These are winter missions drawn in full summer leaf.** Broadleaves should be bare (oak and beech keep some brown leaves), grass winter-brown, no flowers. No vineyards (Alsace), orchards or riverside willows. M19 has a "reed neck" with **no reeds**. |
+| M21 Gundelfingen near Freiburg, 11 Feb | temperate | 7 pine and 3 spruce (`pine_frost`), plus a `forest` area polygon (x 0–157, z 0–24) | grass | The forest strip is not drawn. The before shot at 80:14 shows dark grass and no trees, the same bug as M04. There are no beech, oak or birch, so it does not read as a Black Forest-edge mixed wood. It is also a February mission: broadleaves should be bare and the grass brown. |
 | B00 BCD sandbox | temperate | none | grass | none |
 
 Nothing in the code or assets produces reeds, crops, vines or ivy, hedgerow banks, flowering shrubs, cacti or
@@ -80,10 +80,10 @@ shore-specific plants.
 ### 1.4 Before shots
 
 Taken with `tools/perf/shot.mjs` (preset high, 1280×720, centred on the first commando) at zoom 1 and zoom 2:
-M1, M6, M8, M11, M14, M16 and M20, plus close-ups on the vegetation. They are in the session scratchpad
+M1, M6, M8, M11, M14, M17 and M21, plus close-ups on the vegetation. They are in the session scratchpad
 (`veg/before-*.jpg`), not in the repo. What they show:
 
-- **Grass** (M16, M20, M6): reads as grass at zoom 1. It is a very even carpet with no clumping. Blade tips are too
+- **Grass** (M17, M21, M6): reads as grass at zoom 1. It is a very even carpet with no clumping. Blade tips are too
   pale and too regular. Patterns repeat because every tuft is one of two meshes on a jittered grid.
 - **Desert** (M8, M11):
   - Open sand with nothing standing up. The few weeds are flat brown stars.
@@ -92,7 +92,7 @@ M1, M6, M8, M11, M14, M16 and M20, plus close-ups on the vegetation. They are in
   - The M8 start shot caught the terrain before it had finished building. `shot.mjs` does not wait for
     `terrain.ready`, which is a tooling caveat for after-shots.
 - **Normandy** (M14): the beach and bluff edge are bare sand and grass. No marram, no sea kale, no hedgerow.
-- **Broadleaves** (M14, M16, M20): card clumps read well at zoom 1. At zoom 2 (M14 close-up) the crowns are noisy
+- **Broadleaves** (M14, M17, M21): card clumps read well at zoom 1. At zoom 2 (M14 close-up) the crowns are noisy
   card clusters with **near-black voids** inside, ragged rectangular card edges and repeated clumps. Every
   species has the same uniform olive tone.
 - **Conifers** (M6): a star-shaped silhouette from above (the pines branch fixes this).
@@ -116,12 +116,12 @@ are winter missions.
 | M12 | Tunis, 15 Mar | Spring in the Mediterranean. Olives, date and Canary palms, agave and prickly pear on field edges, eucalyptus along roads, green annual grass with yellow oxalis and poppies. |
 | M13 | Le Havre, 15 May | Port town on the coast. Ruderal weeds in rubble (buddleia, rosebay willowherb, ragwort), sycamore and plane in streets, marram on any dune. |
 | M14 | Juno, La Rivière, 25 May | Beach. Strandline (sea rocket, sea kale). Dune and marram grass on the sea wall and bluff, blowing in the wind. Inland: **bocage** of earth banks topped with hawthorn, hazel, blackthorn and pollarded oak and ash. Lush May grass, cow parsley, buttercups. Orchards with apple blossom over. |
-| M15 | Compiègne, 26 Aug | Late summer. Oak and beech forest (Forêt de Compiègne). Yellowing hay, wheat stubble, dusty verges, brambles, nettles. |
-| M16 | Liège, 4 Sep | Late summer by the river. Poplar rows, willows and alder on the Maas banks, **reeds**, meadows with seed heads, first yellowing. |
-| M17 | Alsace, 28 Nov | Late autumn. **Vineyards** (bare vines on wires). Oak and beech with brown leaves hanging on, others bare. Wet brown grass. Leaf litter. |
-| M18 | Liège, 16 Dec | Winter (Battle of the Bulge). Bare broadleaves, frosted brown grass, reeds dry and buff, light snow or rime. |
-| M19 | Oldenburg, 12 Jan | Winter, north German lowland. Bare oak, birch and alder. Pine plantations. Heather and moor grass, buff and grey. Mud. |
-| M20 | Gundelfingen near Freiburg, 11 Feb | Winter at the edge of the Black Forest. Spruce and fir forest (pines branch) mixed with bare beech and oak. Frosted grass. Bare vineyards on the castle slope. Ivy on walls and trunks. |
+| M16 | Compiègne, 26 Aug | Late summer. Oak and beech forest (Forêt de Compiègne). Yellowing hay, wheat stubble, dusty verges, brambles, nettles. |
+| M17 | Liège, 4 Sep | Late summer by the river. Poplar rows, willows and alder on the Maas banks, **reeds**, meadows with seed heads, first yellowing. |
+| M18 | Alsace, 28 Nov | Late autumn. **Vineyards** (bare vines on wires). Oak and beech with brown leaves hanging on, others bare. Wet brown grass. Leaf litter. |
+| M19 | Liège, 16 Dec | Winter (Battle of the Bulge). Bare broadleaves, frosted brown grass, reeds dry and buff, light snow or rime. |
+| M20 | Oldenburg, 12 Jan | Winter, north German lowland. Bare oak, birch and alder. Pine plantations. Heather and moor grass, buff and grey. Mud. |
+| M21 | Gundelfingen near Freiburg, 11 Feb | Winter at the edge of the Black Forest. Spruce and fir forest (pines branch) mixed with bare beech and oak. Frosted grass. Bare vineyards on the castle slope. Ivy on walls and trunks. |
 
 ### 2.1 Desert (North Africa)
 - **Ground cover is ~5–10 %**, in clumps that each sit on a small sand mound (nebkha) with a wind-shadow tail
@@ -154,11 +154,11 @@ The pines branch owns the conifers. For everything else:
 
 ### 2.4 Temperate inland (France, Belgium, Germany)
 - The season comes from the date (table above).
-- Summer (M15, M16): grass with seed heads, clumpy and uneven, mixed green and straw, with patches of clover,
+- Summer (M16, M17): grass with seed heads, clumpy and uneven, mixed green and straw, with patches of clover,
   plantain and yarrow. Nettles and docks along walls. Broadleaves are distinctly different species: oak
   (lobed clumps, irregular dome), beech (smooth grey trunk, layered sprays), plane (patchy bark), poplar
   (columnar), willow (pollards by the water) and fruit trees.
-- Winter (M17–M20): bare crowns with real twig hierarchy, marcescent brown leaves on young oak and beech, ivy
+- Winter (M18–M21): bare crowns with real twig hierarchy, marcescent brown leaves on young oak and beech, ivy
   on trunks, brown and grey grass, frost.
 
 ---
@@ -292,7 +292,7 @@ Keep the instanced 3D blades, which work and are budgeted. Fix the repetition:
   - Gameplay footprint: the bank and hedge are one obstacle that blocks line of sight above 1.8 m. **Footprints
     stay identical to today's `bush` and `hedge` placements** where missions already place them.
 - **Technique.** treegen bush crowns chained along the curve and merged into the 20 m chunks. No new draw calls.
-- **Garden hedges** (privet and box, M15 and M13 towns): trimmed boxes. A rounded box mesh with small-leaf cards
+- **Garden hedges** (privet and box, M16 and M13 towns): trimmed boxes. A rounded box mesh with small-leaf cards
   over its shell (a shell of 2 layers, dense), slightly irregular.
 
 ### 3.6 Deciduous trees
@@ -315,7 +315,7 @@ Keep treegen. It is already procedural, seeded and unique. Improve the following
 - **Bare trees** (winter missions and snow): the twig levels need their own fine **twig cards** (an atlas of
   branching twig silhouettes). A bare crown then reads as a fine purple-brown haze, not 4-sided sticks.
   Marcescent brown-leaf cards on young oak and beech.
-- **Ivy** on trunks (M20, M17): leaf cards spiralling up the trunk, from treegen's bark path.
+- **Ivy** on trunks (M21, M18): leaf cards spiralling up the trunk, from treegen's bark path.
 - **Trunk base.** Root flare (exists), plus a soil, litter and moss ring decal painted into the splat (forest
   floor paint exists).
 
@@ -336,18 +336,18 @@ Keep treegen. It is already procedural, seeded and unique. Improve the following
 
 ### 3.8 Crops, vines and orchards (new, mission-placed)
 - `field` area structure: `crop: 'wheat' | 'stubble' | 'hay' | 'beet' | 'fallow'`, plus a row direction.
-  - Wheat (M15 August): golden, 0.9 m. Drawn as grass-system tufts with ear cards in rows.
+  - Wheat (M16 August): golden, 0.9 m. Drawn as grass-system tufts with ear cards in rows.
   - Stubble: short.
   - Hay: bales and windrows as props.
-- `vineyard` area (M17 and M20, Alsace and Baden): posts and wires as props, plus bare vine stocks (twisted
+- `vineyard` area (M18 and M21, Alsace and Baden): posts and wires as props, plus bare vine stocks (twisted
   trunk tube and canes, leafless in winter).
 - `orchard`: apple or pear in a grid of hero trees (the new `apple` species).
 
 ### 3.9 Ground clutter
 - Flowers become small 3D heads (petal cards in a cup) on curved stems, with leaves, placed in drifts.
   - May (M13, M14): buttercup, cow parsley (umbel cards), red campion.
-  - Summer (M15, M16): yarrow, knapweed, chicory.
-  - **Winter (M17–M20): none.**
+  - Summer (M16, M17): yarrow, knapweed, chicory.
+  - **Winter (M18–M21): none.**
 - Weeds become 3D dock and plantain rosettes (cupped leaves rising 10–25°) and nettle clumps (upright stems)
   along walls.
 - Fallen leaves: a litter splat under broadleaves (exists as `leaves`), plus sparse leaf cards on top in autumn
@@ -358,10 +358,10 @@ Keep treegen. It is already procedural, seeded and unique. Improve the following
 - `treePlacement` honours `variant` as a hint:
   - `broadleaf_normandy` → oak, ash, hawthorn standards, elm;
   - `scrub_desert` → the desert shrub mix;
-  - `pine_frost` → the conifer mix from the pines branch, plus bare beech and oak in M20.
+  - `pine_frost` → the conifer mix from the pines branch, plus bare beech and oak in M21.
 
   Unknown variants keep today's defaults.
-- **Forest area polygons** (`type: 'pine' | 'tree'` with `points`, M04 and M20) are filled with seeded
+- **Forest area polygons** (`type: 'pine' | 'tree'` with `points`, M04 and M21) are filled with seeded
   Poisson-disc trees (spacing 3.5–6 m, edge trees larger and fuller). Interior trees may be instanced. The gameplay
   footprint is unchanged. This fixes the missing forests.
 - Optional `mission.vegetation`: `{ season, thaw, grassMix, hedgerows:[...], fields:[...], reeds:bool, dunes:bool }`.
@@ -374,7 +374,7 @@ Keep treegen. It is already procedural, seeded and unique. Improve the following
 - **Trampling.** Grass, reeds, dune grass and crops flatten under walkers and vehicles through the existing
   `flatTexture`. Shrubs do not flatten. Vehicles crush desert shrubs and small bushes, which then swap to the
   "dead/crushed" archetype (one instance attribute).
-- **Explosions and fire.** Plants in a blast radius get scorched (`burnt` tint, shed leaves). Wildfire (M16)
+- **Explosions and fire.** Plants in a blast radius get scorched (`burnt` tint, shed leaves). Wildfire (M17)
   burns grass to stubble.
 - **Gameplay is unchanged.** Vegetation never changes sight or collision except where a structure already
   declares it (bush and hedge footprints, the new hedgerow bank). Grass and reeds are visual only. Tall reeds and
@@ -450,15 +450,15 @@ now real 3D trees, drawn instanced (`art/terrain/tree-lod.js`; terrain-pipeline 
    - variant hints in `treePlacement`.
 3. **Grass variety:** tuft archetypes, clumped blue-noise placement, tip colour fix, winter-brown and dune
    archetypes.
-4. **Reeds and marram** (M14, M16, M18 reed neck, M13).
-5. **Bocage hedgerows** (`hedgerow` structure; M14 inland, M13 outskirts, and field edges in M15) and species shrubs.
+4. **Reeds and marram** (M14, M17, M19 reed neck, M13).
+5. **Bocage hedgerows** (`hedgerow` structure; M14 inland, M13 outskirts, and field edges in M16) and species shrubs.
 6. **Palms** (leaflets, skirt, suckers; Canary palm for M12).
 7. **Leaf atlas rebake** (pines-style sprays plus thickness), twig cards for bare crowns, new species (willow,
    ash, alder, apple), ivy.
 8. **Crops, vineyards and orchards** where missions ask for them.
 
 For every step:
-- before/after shots at zoom 1 and 2 on M1, M6, M8, M11, M14, M16 and M20;
+- before/after shots at zoom 1 and 2 on M1, M6, M8, M11, M14, M17 and M21;
 - `node tests/unit/run.mjs` and `node tests/run.mjs` green;
 - a perf delta against §5.
 
@@ -480,10 +480,10 @@ weed parts of §3.9. Trees, palms, hedgerows and forests are later passes.
 
 Seasons by mission:
 - M13, M14: spring.
-- M15: summer.
-- M16: late summer.
-- M17: autumn.
-- M18–M20: winter.
+- M16: summer.
+- M17: late summer.
+- M18: autumn.
+- M19–M21: winter.
 - M06: thaw.
 - Desert: dry.
 - Snow theatre: snow-poke tufts with rime.
@@ -500,9 +500,9 @@ Budget (high preset):
 - Tests: `tests/unit/vegetation-ground.test.mjs`.
 - After shots use the same framings as the §1.4 before shots (the session scratchpad `veg/after/pair-*.jpg`).
 - What reads differently now:
-  - M16 meadow: clumps of mixed species with seed heads, plus a reed bed on the Maas.
+  - M17 meadow: clumps of mixed species with seed heads, plus a reed bed on the Maas.
   - M06: straw thaw grass.
-  - M20: frost-browned February sward.
+  - M21: frost-browned February sward.
   - M08 and M11: 3D camel-thorn and drinn instead of flat stars.
   - M14 beach: clear of reeds, with marram on the dunes.
 
@@ -524,9 +524,9 @@ attribute and `GeoAcc.vert(…, ext)` signature as that branch, written identica
 | Species | `treegen.js` | Oak (wide dome, crooked limbs), beech (tall ovoid, layered flat sprays), plane, Lombardy poplar (column), birch (narrow, weeping, white bark), olive, **willow**, **ash** (open crown, pinnate leaves), **alder**, **apple**, **hawthorn** (small tree), **horse chestnut**, **acacia** (flat table) and `acacia_shrub`. |
 | Shrubs, hedges | `shrubs.js` | A fountain of stems with side shoots aimed at a seeded envelope: ragged dome (shrub, hazel, gorse), layered field hedge with a ragged top and a thin, stemmy base (`hedge`), clipped box (`box`, superellipsoid) and a wind-sheared wedge for coastal shrubs (`sea_buckthorn`: low on the windward side, streaming downwind in world space). Species sprays at the shoot tips and over the shell; leafless in winter. |
 | Palms | `palms.js` | Date palm: tapered trunk with a sawtooth leaf-base ring every ~25 cm and boots under the crown, 24–36 pinnate fronds in phyllotaxis (young upright, old drooping), each a rachis tube with 26–42 pairs of separate leaflet quads in a V section, a dead-frond skirt (unless pruned), suckers at the foot and orange date bunches when ripe (Aug–Dec). `date_palm_town` (pruned) and `canary_palm` (thick trunk, dense round crown of arching fronds). Wind: frond whip (exists) plus leaflet flutter. |
-| Seasons | `veg-profile.js` `treeSeason` | From the mission date: spring and summer in leaf; late summer (M15, M16) fading with ~6 % turned leaves and apples; October turning; November–February bare (M17–M20) with marcescent oak and beech and ivy on 25–30 % of big trunks; desert evergreen with dates when ripe; snow theatre bare. `mission.vegetation.trees` overrides. |
-| Placement | `art/terrain.js` | `VARIANT_SPECIES`: `broadleaf_normandy` (oak, ash, hawthorn, apple, beech), `broadleaf`, `deciduous_bare`, `plane_tree`, `horse_chestnut`, `cypress`, `box_parterre`, `scrub_desert` / `camel_thorn`, `date_palm`; `pine_frost` (M20) turns 30 % of its pines into beech and oak. Theatre pools for variant-less trees and bushes (coast: sea buckthorn and gorse). Generic broadleaves within ~8 m of water become willow, alder or poplar. |
-| Forest areas | `forest-fill.js` `fillForest` | `tree`/`pine` structures with `points` (M04, M20) are filled with a seeded Poisson-disc wood (4.4 m, 3.7 m in the snow), trunks inside the footprint, denser and partly unique at the edge, interior trees instancing candidates. The gameplay footprint is unchanged. M20's strip becomes a mixed spruce / pine / bare beech and oak wood. |
+| Seasons | `veg-profile.js` `treeSeason` | From the mission date: spring and summer in leaf; late summer (M16, M17) fading with ~6 % turned leaves and apples; October turning; November–February bare (M18–M21) with marcescent oak and beech and ivy on 25–30 % of big trunks; desert evergreen with dates when ripe; snow theatre bare. `mission.vegetation.trees` overrides. |
+| Placement | `art/terrain.js` | `VARIANT_SPECIES`: `broadleaf_normandy` (oak, ash, hawthorn, apple, beech), `broadleaf`, `deciduous_bare`, `plane_tree`, `horse_chestnut`, `cypress`, `box_parterre`, `scrub_desert` / `camel_thorn`, `date_palm`; `pine_frost` (M21) turns 30 % of its pines into beech and oak. Theatre pools for variant-less trees and bushes (coast: sea buckthorn and gorse). Generic broadleaves within ~8 m of water become willow, alder or poplar. |
+| Forest areas | `forest-fill.js` `fillForest` | `tree`/`pine` structures with `points` (M04, M21) are filled with a seeded Poisson-disc wood (4.4 m, 3.7 m in the snow), trunks inside the footprint, denser and partly unique at the edge, interior trees instancing candidates. The gameplay footprint is unchanged. M21's strip becomes a mixed spruce / pine / bare beech and oak wood. |
 | Hedgerows | `forest-fill.js` `hedgerowPlacements`, `bocage.js` | Bocage along a polyline (`mission.vegetation.hedgerows: [{points, gaps?, h?, standards?, spacing?}]`): overlapping hawthorn / blackthorn, hazel and shrub crowns every ~1.5 m with gate gaps and oak / ash standards every 10–20 m. Visual only. Since critic round 1 the farmland fringe (§9) lays hedges out automatically where they cannot change gameplay. `tools/perf/vegshot.mjs --hedge=1` shows one. |
 | Interaction | `art/terrain.js` `brushWorld`, `vegetation.agitate`, `scrub.crush` | Walkers and vehicles moving within reach of a bush, hedge or small tree part its sprays (pushed away from them) and shake them, and the shake dies out about 0.6 s after they pass (8 strongest movers, shader `uAgit`). Moving land vehicles crush the desert scrub under them: the plant is pressed flat, splayed and browned for the rest of the mission. Visual only: cover, sight and collision stay with the structures. |
 | Look-dev | `tools/perf/vegshot.mjs` | Sandbox groves (`--grove=theatre:species,…`, `--type`, `--date`, `--hedge`) or a mission framing, zoom 1/2 frames, and `--perf` (tree cost by interleaved frames with the vegetation shown / hidden, GPU timer query when available). |
@@ -542,17 +542,17 @@ other jobs, so single numbers move by about ±0.3 ms.
 |---|---|---|---|---|---|
 | M06 Norway (123, 14), pines only | 23 → 23 | 49k → 49k | 392 → 404 | 0.53 → 0.43 | 2.35 → 2.67 |
 | M14 Normandy (3, 118) | 14 → 14 | 64k → 106k | 370 → 362 | 0.72 → 0.39 | 5.12 → 5.22 |
-| M16 Liège (190.8, 3) | 16 → 16 | 68k → 88k | 403 → 409 | 0.18 → 0.40 | 6.17 → 6.39 |
-| M20 forest edge (141.6, 10.5) | 9 → 86 | 20k → 324k | 494 → 515 | 0.11 → 1.08 | 5.99 → 7.00 |
+| M17 Liège (190.8, 3) | 16 → 16 | 68k → 88k | 403 → 409 | 0.18 → 0.40 | 6.17 → 6.39 |
+| M21 forest edge (141.6, 10.5) | 9 → 86 | 20k → 324k | 494 → 515 | 0.11 → 1.08 | 5.99 → 7.00 |
 
-- All four stay inside the §5 vegetation budget (≤ 4.0 ms). The largest rise is M20: its forest polygon used to be
+- All four stay inside the §5 vegetation budget (≤ 4.0 ms). The largest rise is M21: its forest polygon used to be
   drawn as 9 loose pines and is now a filled wood of 86 trees (77 more), all unique at this size. Bigger woods fall
   back to instanced copies past the preset's `MAX_UNIQUE` (then billboard impostors baked at load; since 2026-11-10
   the instanced 3D forest, §5.1).
-- The frame triangle totals also include the pass 1 ground cover (grass, scrub mounds): M16 4.5 M → 6.2 M.
+- The frame triangle totals also include the pass 1 ground cover (grass, scrub mounds): M17 4.5 M → 6.2 M.
 - Atlases: `foliage.webp` 1.78 MB → 0.97 MB, plus the new `foliage_n.webp` at 1.21 MB (net +0.39 MB per mission
   that has trees).
-- Tree generation runs on the workers. It took about 0.1 s for M14 and M16 and 0.9 s for M20's wood.
+- Tree generation runs on the workers. It took about 0.1 s for M14 and M17 and 0.9 s for M21's wood.
 - Tests: `tests/unit/vegetation-trees.test.mjs` (species, seeded uniqueness, seasons, forest fill, hedgerows, brushing
   and crushing). The GPU suites below pass: terrain, clipping, p3-wind, loading, render-frames, vehicles,
   smoke-missions, webbuild and p3-pavement.
@@ -588,7 +588,7 @@ other jobs, so single numbers move by about ±0.3 ms.
   drive tuft height (0.42–1.42×) and the ground colour (lighter yellow-green against darker deep green), 17 m dry
   patches, 13 m thin / dense ground, trodden bare patches, taller forb and seed-head strips on the verges and along
   walls and fences, and species drifts over 11–27 m with sharper contrast, all visible from zoom 0.5.
-- **Farmland fringe** (superseded in §10: the field hedges, standards and orchards moved past the map edge) (`bocage.js`, plan step 8, `mission.vegetation.farmland` on M13–M16 and M20): fields are packed
+- **Farmland fringe** (superseded in §10: the field hedges, standards and orchards moved past the map edge) (`bocage.js`, plan step 8, `mission.vegetation.farmland` on M13–M17 and M21): fields are packed
   into the open grass that no gameplay point or route comes near. `gameplayGeometry` collects every enemy, patrol
   route, commando, item, objective, zone, trigger, vehicle and the extraction; a field (12–40 m, rotated) must keep
   9 m from all of them over its whole area and hedge line, a lone field-edge hedge 8 m, a hedge backing a wall 6 m.
@@ -601,18 +601,18 @@ other jobs, so single numbers move by about ±0.3 ms.
 - Master merged (Atlantic Wall kit, pine needles); `art-m14` and the vegetation unit tests pass on the merge.
 - Evidence: `docs/screenshots/vegetation-before-after.jpg`, master (left) against this branch (right) at zoom 0.5, 1 and
   2 for M01 (Norway, snow), M06 (Norway thaw), M08 (oasis), M11 (desert camp), M14 beach (marram) and inland
-  (house_t), M16 (bocage, meadow), M17 (November) and M20 (Black Forest edge). Frames by `tools/perf/vegshot.mjs
+  (house_t), M17 (bocage, meadow), M18 (November) and M21 (Black Forest edge). Frames by `tools/perf/vegshot.mjs
   --mission=<id> --at=<x:z> --zooms=0.5,1,2` in both trees.
-- Cost after the round (`vegshot --perf=1 --frames=160`, same framing, shared GPU, ±0.5 ms): M20 forest edge
+- Cost after the round (`vegshot --perf=1 --frames=160`, same framing, shared GPU, ±0.5 ms): M21 forest edge
   (141.6, 10.5) tree triangles 37k → 962k (wood, understorey, orchard, hedges; 323 trees, all unique under the high
-  preset's 400), tree GPU about 0.1–0.8 ms; M16 (165, 30) 68k → 341k with the bocage fields, tree GPU about 1.2 ms. Both
+  preset's 400), tree GPU about 0.1–0.8 ms; M17 (165, 30) 68k → 341k with the bocage fields, tree GPU about 1.2 ms. Both
   inside the §5 budget (≤ 4 ms).
 - Tests after the round: unit 1195 passed, 0 failed. Full GPU suite (load average 31–40 on the shared machine): 71
   passed, 8 failed, all on timing or the 90 s per-test timeout (smoke-missions, gate-smash, bodies-blood-surfaces,
   bodies-physics-perf, characters-perf, portraits-pain, portraits-talk, touch-pixel7). touch-pixel7 passed on rerun.
   An interleaved A/B against a master snapshot under the same load fails the same way on master (gate-smash,
   bodies-physics-perf, smoke-missions and bodies-blood-surfaces all time out at 90 s on both; characters-perf and
-  portraits-pain fail on master too), and mission load times match master (M01–M03, M16 within noise). These still
+  portraits-pain fail on master too), and mission load times match master (M01–M03, M17 within noise). These still
   need one green run on a quieter machine before the merge.
 
 ## 10. Critic round 2 fixes
@@ -632,8 +632,8 @@ other jobs, so single numbers move by about ±0.3 ms.
   lattice (~56 m, 16 % of edges dropped for bigger fields), only on apron grass / bare ground ≥ 2.5 m off roads and
   water, with a gate gap per run. Every hedge stands on its earth bank: a flat-topped talus 1–1.5 m high, ~3.4 m at the
   foot, cut by the gates, added to the apron heightfield, its flanks painted bare soil with litter on top. The apron
-  vegetation now follows the mission season (bare hedges in December). M16 gets 47 hedges (1167 plants), M20 54
-  (1363); M13 is ringed by water and M15's apron continues the town paving, so they have no land for it.
+  vegetation now follows the mission season (bare hedges in December). M17 gets 47 hedges (1167 plants), M21 54
+  (1363); M13 is ringed by water and M16's apron continues the town paving, so they have no land for it.
 - **Desert bushes are 3D scrub** (`art/terrain.js scrubHero`, `terrain/terrain.js`): every mission desert bush
   (`scrub_desert`, `camel_thorn`, a variant-less bush in the desert) becomes a hero instance of the scrub.js
   archetypes (saltbush / retama mostly, camel thorn for `camel_thorn`) scaled to its structure's radius and height, on
@@ -643,7 +643,7 @@ other jobs, so single numbers move by about ±0.3 ms.
   from the twig / leaf centre line and the local half-width; the vertex shader widens anything thinner than ~1.6 px at
   the current zoom along its own cross-section. Measured with the pure translation removed (phase correlation +
   Fourier shift of a 3 cm pan, `px > 48` residual): M09 zoom 0.5 0.15 % (master 0.20 %, round 1 0.29 %), zoom 1
-  0.10 % (master 0.044 %, round 1 0.113 %): the remaining crawl at zoom 1 is the small saltbush leaves; M16 is under
+  0.10 % (master 0.044 %, round 1 0.113 %): the remaining crawl at zoom 1 is the small saltbush leaves; M17 is under
   master at both zooms.
 - **Date palms** (`palms.js`): fronds leave the crown 20–45° above horizontal (youngest steeper, oldest flat) with a
   gentle arch (25–40° of bend), glaucous lighter leaflets with little crown darkening; 70 leaf-base boots over the
@@ -656,7 +656,7 @@ other jobs, so single numbers move by about ±0.3 ms.
   continuous turf in the tufts' own season colours (`turfUniforms` from `grassPalette`): blade bundles in 6 and 11 cm
   cells lying in swathes, shadowed gaps, 5–40 cm tussock / matted patches from mip-filtered noise; band-limited (a
   bundle under ~1.5 px fades to its mean). Tuft placement is Poisson-in-patches: 2–6 m dense patches with bigger
-  clumps, thin ground between (M16 6.0 → 6.4 tufts / m², clumped).
+  clumps, thin ground between (M17 6.0 → 6.4 tufts / m², clumped).
 - **Flowers and rosettes in the wind** (`clutter.js CLUTTER_PROJECT`): the shared wind bends them from the base
   (∝ height², stem stiffness 0.16 m flowers / 0.05 m rosettes), and walkers brushing through press them over (the
   grass trail / flatten RT). The rosettes' shadow pass bends with them.
@@ -669,8 +669,8 @@ other jobs, so single numbers move by about ±0.3 ms.
   turning off the UV grid. Unit: bocage (apron, banks, gates, determinism), in-map farmland (no standards / orchards),
   birch sprays, palm dates.
 - **Load and tests after the round** (shared machine, load average 16–50 from other agents' Chromium; it never went
-  idle): terrain `readyMs` M20 3.7 / 3.6 s against master 3.0 / 2.9 s (+0.7 s, was +4–5 s; in-map hedges and orchards
-  gone, visual budget), M16 +0.5 s, M04 equal. `assets/load-budget.json` regenerated (`measure-load.mjs --budget`, M01
+  idle): terrain `readyMs` M21 3.7 / 3.6 s against master 3.0 / 2.9 s (+0.7 s, was +4–5 s; in-map hedges and orchards
+  gone, visual budget), M17 +0.5 s, M04 equal. `assets/load-budget.json` regenerated (`measure-load.mjs --budget`, M01
   high 80.3 MB). Unit 1283 passed, 0 failed. Full GPU suite: 113 passed, 7 failed; `characters-perf` passed on rerun;
   `view` (yaw-0 overshoot 2.742, a camera / apron clamp matter), `portraits-pain`, `portraits-talk`,
   `bodies-dragcarry-perf`, `bodies-physics-perf` and `gate-smash` failed 3 of 3 reruns and fail the same way on a

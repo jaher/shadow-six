@@ -133,7 +133,7 @@ export class Commando extends Unit {
     /** A guest held off-play at work among a gang (`work: 'shovel'`: LIGHTS OUT e08's Tonino on the coal quay): drawn
      * there, at it (art/shovel-work.js), until a commando reaches him — not hidden like a man in a cell. */
     this.work = spawn.work ?? null;
-    /** §3.5 guests: `follow` = tag of the unit ahead in Gilbert's single file; M17 prisoners cannot crawl. */
+    /** §3.5 guests: `follow` = tag of the unit ahead in Gilbert's single file; M18 prisoners cannot crawl. */
     this.follow = spawn.follow ?? null;
     this.noCrawl = !!(spawn.noCrawl ?? (role === 'guest' && spawn.follow));
     this.guestId = role === 'guest' ? spawn.guestId ?? spawn.id ?? null : null;
@@ -242,7 +242,7 @@ export class Commando extends Unit {
     if (this.carrying && this.carrying.kind !== 'interactable') q.swim = false; // §C.1: no swimming with a man
     if (this.downed) { q.noLinks = true; q.noWalkLinks = true; q.swim = false; } // §C.6: he crawls on the flat
     if (this.carrying && this.carrying.kind !== 'interactable' && this.carryMode === 'drag') q.noWalkLinks = true; // §C.2 not dragged up / down stairs
-    // §3.4 diving gear: plan through open water and under decks (grid.underpass, M16/M18 bridge spans); a target
+    // §3.4 diving gear: plan through open water and under decks (grid.underpass, M17/M19 bridge spans); a target
     // beyond the water falls back to the plain swim path, cut at the last wet waypoint below (moveTo)
     if (this.diving && !this._diveFallback && !q.noLinks && q.swim !== false) q.dive = true;
     return q;
@@ -575,7 +575,7 @@ export class Commando extends Unit {
       p.lastEnd = this.moveTarget ? { x: this.moveTarget.x, z: this.moveTarget.z } : null;
       if (this.diving && (!went || (this.moveTarget && Math.hypot(tp.x - this.moveTarget.x, tp.z - this.moveTarget.z) > range + 0.1))) {
         // §3.4 diving gear: the walk-up ends at the water's edge, short of the target — refuse the order
-        // instead of swimming there and doing nothing (M16 review: knife on the island pair from the water)
+        // instead of swimming there and doing nothing (M17 review: knife on the island pair from the water)
         this.pendingAbility = null;
         this.stop();
         p.refused = "Can't reach that from the water.";

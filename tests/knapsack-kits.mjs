@@ -1,6 +1,6 @@
 /**
  * Every knapsack a player can see (tests/unit/knapsack-layout.test.mjs, tests/knapsack-layout.test.mjs): each commando's
- * starting kit in every mission (BEL M1–M20, the sandboxes, the BCD sandbox; the BEL first-aid rule as game.js
+ * starting kit in every mission (BEL M1–M21, the sandboxes, the BCD sandbox; the BEL first-aid rule as game.js
  * _spawnUnits applies it), the kits a mission changes in play (the Spy in a uniform, the Sapper's remote bombs armed,
  * the Green Beret's decoy out, charges taken back, a buried Green Beret's DIG OUT shovel), the BCD role kits with every
  * BCD item, the largest counts, and every pair selected together (the knapsack shows what both carry).

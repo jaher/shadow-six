@@ -2,7 +2,7 @@
 /**
  * Where does the headless sim first leave the real game's? Plays mission `id`'s solution in both (browser: logic-only
  * Game.step; headless: headless.mjs step), samples every unit each `--every` ticks up to `--ticks`, and prints the
- * first sample/unit/field that differs.   node tools/solutions/headless-diff.mjs m17 [--every=10] [--ticks=6000]
+ * first sample/unit/field that differs.   node tools/solutions/headless-diff.mjs m18 [--every=10] [--ticks=6000]
  */
 import { startHarness } from '../../tests/harness.mjs';
 import { headlessDriver } from './headless.mjs';
@@ -10,7 +10,7 @@ import { boardPoint } from '../../src/abilities/drive.js';
 
 const args = process.argv.slice(2);
 const arg = (k, d) => { const a = args.find((x) => x.startsWith(`--${k}=`)); return a ? +a.slice(k.length + 3) : d; };
-const id = args.find((x) => !x.startsWith('--')) || 'm17';
+const id = args.find((x) => !x.startsWith('--')) || 'm18';
 const every = arg('every', 10), maxTicks = arg('ticks', 6000);
 // (a sample: one record per unit/vehicle, rounded so float noise below 1 mm is not a difference)
 const SNAP = `(w) => {

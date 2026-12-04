@@ -2,7 +2,7 @@
  * Video mode at a fixed speed, skip waits (src/debug/walkthrough.js _pace): while nobody acts the pace rises to
  * SKIP_BOOST, except while a charge that can go off by itself lies armed — a time bomb's fuse, or a remote charge once
  * its detonator is pressed (a finite fuse: the 0.2 s radio delay) — so its blast is watched at the chosen pace. A remote
- * charge lying armed (an infinite fuse) waits for its detonator, an order, and does not hold the boost (M20's lay armed
+ * charge lying armed (an infinite fuse) waits for its detonator, an order, and does not hold the boost (M21's lay armed
  * through stages K..M: 1 300 s of game played at plain 4×). The boost ramps up whatever the frame rate (at 60 frames a
  * second its steps are under 2 %: the settle on the chosen pace snapped them back). Presentation only: the run's ticks
  * and orders are the same.

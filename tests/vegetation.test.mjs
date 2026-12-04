@@ -67,8 +67,8 @@ export default async function vegetation(page, t) {
     const vg = G.world.terrain.vegetation?.group;
     if (palm && vg) out.palmWind = windMoves([vg], palm.x, (palm.y || 0) + 7, palm.z, 16);
 
-    // ---- 3. autumn leaves: per-leaf turning, no UV grid; flowers sway (M16, September; leaf card render) -----------
-    await g.loadMission('m16'); g.start(); await G.world.terrain.ready;
+    // ---- 3. autumn leaves: per-leaf turning, no UV grid; flowers sway (M17, September; leaf card render) -----------
+    await g.loadMission('m17'); g.start(); await G.world.terrain.ready;
     const leafMesh = []; G.world.terrain.vegetation?.group.traverse((o) => { if (o.name === 'vegLeaves') leafMesh.push(o); });
     const flowers = []; scene.traverse((o) => { if (o.isInstancedMesh && o.name.startsWith('clutterFlowers_')) flowers.push(o); });
     out.flowerKinds = flowers.length;

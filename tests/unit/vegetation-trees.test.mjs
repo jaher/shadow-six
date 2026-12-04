@@ -102,11 +102,11 @@ test('trees: palms have pinnate fronds of separate leaflets, a dead skirt someti
   assert.ok(ripe >= unripe, 'date bunches add geometry when ripe');
 });
 
-test('trees: seasons follow the date (M17–M20 bare, M15/M16 green with late-summer fading, desert evergreen)', () => {
+test('trees: seasons follow the date (M18–M21 bare, M16/M17 green with late-summer fading, desert evergreen)', () => {
   const by = Object.fromEntries(MISSIONS.map((m) => [m.id, vegetationProfile(m, m.theater || 'temperate').trees]));
-  for (const id of ['m17', 'm18', 'm19', 'm20', 'm01']) assert.ok(by[id].leafless, `${id}: deciduous crowns bare`);
-  for (const id of ['m13', 'm14', 'm15', 'm16']) assert.ok(!by[id].leafless, `${id}: in leaf`);
-  assert.ok(by.m16.dull > by.m14.dull && by.m16.autumn > 0, 'late summer fades and turns a few leaves');
+  for (const id of ['m18', 'm19', 'm20', 'm21', 'm01']) assert.ok(by[id].leafless, `${id}: deciduous crowns bare`);
+  for (const id of ['m13', 'm14', 'm16', 'm17']) assert.ok(!by[id].leafless, `${id}: in leaf`);
+  assert.ok(by.m17.dull > by.m14.dull && by.m17.autumn > 0, 'late summer fades and turns a few leaves');
   for (const id of ['m08', 'm09', 'm10', 'm11', 'm12']) assert.ok(!by[id].leafless, `${id}: desert trees evergreen`);
   assert.ok(by.m08.dates && !by.m12.dates, 'dates ripe in Oct–Dec (M08), not in March (M12)');
   assert.ok(!treeSeason('autumn', '1944-10-10', 'temperate').leafless, 'October: still in (turning) leaf');
@@ -118,10 +118,10 @@ test('trees: mission variants pick fitting species; forest areas are filled insi
   const norm = new Set(Array.from({ length: 40 }, (_, k) => pick({ type: 'tree', variant: 'broadleaf_normandy', x: k * 3.1, z: 7, seed: 100 + k }, 'coast')));
   assert.ok(norm.size >= 4 && [...norm].every((s) => VARIANT_SPECIES.broadleaf_normandy.includes(s)), `Normandy mix ${[...norm]}`);
   assert.equal(pick({ type: 'bush', variant: 'box_parterre', x: 1, z: 1 }, 'temperate'), 'box');
-  const m20 = MISSIONS.find((m) => m.id === 'm20');
-  const frost = m20.structures.filter((s) => s.variant === 'pine_frost').map((d, k) => pick(d, 'temperate'));
-  assert.ok(frost.some((s) => s === 'beech' || s === 'oak') && frost.some((s) => SPECIES[s].kind === 'conifer'), 'M20: mixed wood');
-  for (const id of ['m04', 'm20']) {
+  const m21 = MISSIONS.find((m) => m.id === 'm21');
+  const frost = m21.structures.filter((s) => s.variant === 'pine_frost').map((d, k) => pick(d, 'temperate'));
+  assert.ok(frost.some((s) => s === 'beech' || s === 'oak') && frost.some((s) => SPECIES[s].kind === 'conifer'), 'M21: mixed wood');
+  for (const id of ['m04', 'm21']) {
     const m = MISSIONS.find((x) => x.id === id);
     const areas = m.structures.filter((s) => TREE_TYPES.includes(s.type) && Array.isArray(s.points));
     assert.ok(areas.length, `${id}: has a forest area`);
@@ -190,7 +190,7 @@ test('farmland: in-map fields and wall hedges keep clear of gameplay; no visual-
   const near = (x, z, g, d) => g.pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < d) || g.lines.some((l) => l.some((p, i) => {
     if (!i) return false; const a = l[i - 1], vx = p[0] - a[0], vz = p[1] - a[1], L = vx * vx + vz * vz || 1;
     const t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / L)); return Math.hypot(x - a[0] - vx * t, z - a[1] - vz * t) < d; }));
-  for (const id of ['m13', 'm15', 'm16', 'm20']) {
+  for (const id of ['m13', 'm16', 'm17', 'm21']) {
     const m = MISSIONS.find((q) => q.id === id);
     assert.ok(m.vegetation?.farmland, `${id} asks for farmland`);
     const { def, grid } = loadGrid(m), g = gameplayGeometry(def), f = farmland(def, grid);
@@ -207,15 +207,15 @@ test('farmland: in-map fields and wall hedges keep clear of gameplay; no visual-
   }
 });
 
-// M13 is ringed by water and M15's apron continues the town's paving: the bocage needs open land past the edge
-const BOCAGE_MIN = { m13: 0, m14: 0, m15: 0, m16: 20, m20: 20 };
-test('bocage: Liège and M20 (and any Normandy land past the edge) get hedged small fields on earth banks past the map edges', async () => {
+// M13 is ringed by water and M16's apron continues the town's paving: the bocage needs open land past the edge
+const BOCAGE_MIN = { m13: 0, m14: 0, m16: 0, m17: 20, m21: 20 };
+test('bocage: Liège and M21 (and any Normandy land past the edge) get hedged small fields on earth banks past the map edges', async () => {
   const { loadGrid } = await import('./mission-check.mjs');
   const { apronBocage, bankField } = await import('../../src/art/terrain/bocage.js');
   const { buildApronField } = await import('../../src/world/apron-field.js');
   const { T } = await import('../../src/world/grid.js');
   let total = 0;
-  for (const id of ['m13', 'm14', 'm15', 'm16', 'm20']) {
+  for (const id of ['m13', 'm14', 'm16', 'm17', 'm21']) {
     const m = MISSIONS.find((q) => q.id === id);
     const { def, grid } = loadGrid(m), f = buildApronField(grid, def), b = apronBocage(f, def);
     assert.ok(b.hedgerows.length >= BOCAGE_MIN[id], `${id}: bocage hedges past the edges (${b.hedgerows.length})`);
@@ -238,7 +238,7 @@ test('bocage: Liège and M20 (and any Normandy land past the edge) get hedged sm
     assert.equal(JSON.stringify(apronBocage(f, def)), JSON.stringify(b), `${id}: deterministic`);
     total += plants.length;
   }
-  assert.ok(total > 1500, `bocage drawn past the edges (${total} hedge plants over M13-M16 and M20)`);
+  assert.ok(total > 1500, `bocage drawn past the edges (${total} hedge plants over M13-M17 and M21)`);
   const m01 = MISSIONS.find((q) => q.id === 'm01'), g1 = loadGrid(m01);
   assert.equal(apronBocage(buildApronField(g1.grid, g1.def), g1.def).hedgerows.length, 0, 'no bocage where the mission does not ask for it');
 });

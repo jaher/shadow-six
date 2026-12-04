@@ -40,5 +40,5 @@ TYPES = {
     'cannon': T('flak88', 'flak88_noshield', note='8.8 cm Flak 18/36 emplacement'),
     'mortar210': T('morser18_21cm'), 'mortar': T('morser18_21cm', alias='mortar210'),
     'mg_tripod': T('mg42_tripod', 'mg34_tripod', new=True),
-    # atgunM20 / van: no dedicated model yet -> the caller keeps its placeholder
+    # atgunM21 / van: no dedicated model yet -> the caller keeps its placeholder
 }

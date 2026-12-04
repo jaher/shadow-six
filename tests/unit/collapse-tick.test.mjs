@@ -1,5 +1,5 @@
 /**
- * The work a structure's fall does in its blast's tick (M18's bridge: the one own-tick over 16 ms of its walkthrough):
+ * The work a structure's fall does in its blast's tick (M19's bridge: the one own-tick over 16 ms of its walkthrough):
  *  - NavGrid.clearOwner scans with TypedArray indexOf: the same cells cleared, the same rows (and columns) bumped, as a
  *    cell loop;
  *  - navStamp / hullStamp mark dirty only the rows — and columns — whose counts change (a re-stamp over the whole map

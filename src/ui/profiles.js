@@ -5,7 +5,12 @@
  * @module ui/profiles
  */
 
+import { migrateMissionId } from '../core/mission-ids.js';
+
 export const PROFILES_KEY = 'shadowsix.profiles.v1';
+/** `ids` of the stored record: 2 = the mission ids that follow the campaign order (core/mission-ids.js); a record
+ * without it names its last operation by the old ids and is mapped once, on read (written back as 2). */
+const IDS = 2;
 export const MAX_PROFILES = 8;
 export const DEFAULT_NAME = 'COMMANDO';
 
@@ -31,13 +36,14 @@ export class Profiles {
     this.storage = storage;
     const d = read(storage) || {};
     this.list = Array.isArray(d.list) ? d.list.filter((p) => p && typeof p.name === 'string').slice(0, MAX_PROFILES) : [];
+    if (d.ids !== IDS) for (const p of this.list) if (p.last?.missionId) p.last = { ...p.last, missionId: migrateMissionId(p.last.missionId) };
     this.current = typeof d.current === 'string' ? d.current : null;
     this.firstRunDone = !!d.firstRunDone;
     if (this.current && !this.list.some((p) => p.name === this.current)) this.current = this.list[0]?.name ?? null;
   }
 
   save() {
-    write({ list: this.list, current: this.current, firstRunDone: this.firstRunDone }, this.storage);
+    write({ ids: IDS, list: this.list, current: this.current, firstRunDone: this.firstRunDone }, this.storage);
   }
 
   get needsNew() {

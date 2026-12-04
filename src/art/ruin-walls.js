@@ -5,9 +5,9 @@
  *                 soft, rain-rounded heads with gullies and collapse bites, the render spalled off in ragged patches,
  *                 slumped mud-brick talus under every collapse, sand drifted against the lee faces, the palm-log joists
  *                 of the lost roofs lying across the heads or fallen from them to the ground;
- *  - `stoneRuin`  shelled / demolished field-stone walls (M11 limestone, M16 / M18 grey Mosan rubble, M19 farmstead):
+ *  - `stoneRuin`  shelled / demolished field-stone walls (M11 limestone, M17 / M19 grey Mosan rubble, M20 farmstead):
  *                 angular heads stepping on the courses, stones on the heads and at the feet, moss and weeds;
- *  - `burntHouse` a burned-out brick house's walls (M15): brick outside, the rooms' lime plaster inside (spalled,
+ *  - `burntHouse` a burned-out brick house's walls (M16): brick outside, the rooms' lime plaster inside (spalled,
  *                 smoke-black up to the broken head), the first floor's joist pockets with charred joists hanging from
  *                 them to the floor, windows left in the walls, a chimney stack standing above the head, brick talus;
  *  - `ruinedHouse` a ruined kit house's shell (M12's medina house): rendered rubble walls broken over its walkable
@@ -208,7 +208,7 @@ export function stoneRuin(points, o) {
 }
 
 /**
- * A burned-out brick house's wall run (M15): `inner` +1 / -1, the side of the line the rooms were on (default: towards
+ * A burned-out brick house's wall run (M16): `inner` +1 / -1, the side of the line the rooms were on (default: towards
  * the run's centroid). @param {number[][]} points @param {{h: number, width: number, id?: string, theater?: string,
  *   inner?: number, chimney?: boolean, detail?: number}} o
  */

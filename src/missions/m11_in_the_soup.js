@@ -312,7 +312,7 @@ const BARRACKS = {
 const LIFT = [...PLATEAU_PROPS.map((s) => [s.id, Y]), ...MESA_PROPS.map((s) => [s.id, MESA_Y]), ['tunnel_s', Y], ['tunnel_n', Y]];
 
 // ---------------------------------------------------------------- barbed wire (docs/barbed-wire.md §12)
-/** The M4–M20 wire pass: see-through, uncrossable (B.FENCE) runs added where the wire belongs; none crosses a route
+/** The M4–M21 wire pass: see-through, uncrossable (B.FENCE) runs added where the wire belongs; none crosses a route
  *  or lengthens an approach (tests/unit/wire-placements.test.mjs). Drawn by the map's wire layer (art/wire-obstacles.js). */
 // ---------------------------------------------------------------- set dressing (M11 art pass; visual only, no block)
 /** Parked decor vehicles clear of every route (>= 8 m) and road: a Kübelwagen by the valley house, a fuel bowser by the yard tanks. */

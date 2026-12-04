@@ -154,7 +154,7 @@ function cellOrder(geo, pos, mw, index, nIdx, nTri, groups, cell, cellZ) {
   });
   // cell of each triangle (world XZ of its centroid)
   // (gi, cx, cz) → chunk number: one number for the three (a string per triangle was most of chunking a big mesh — the
-  // M16 terrain, ~90 ms in one task); a cell past ±32768 keeps its `${gi}:${cx}:${cz}` (a Map never mixes the two up)
+  // M17 terrain, ~90 ms in one task); a cell past ±32768 keeps its `${gi}:${cx}:${cz}` (a Map never mixes the two up)
   const keyOf = new Map();
   const chunks = [];
   const triChunk = new Int32Array(nTri);

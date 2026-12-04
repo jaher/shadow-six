@@ -142,7 +142,7 @@ export function buildStructure(s, ctx) {
 /** Does a structure visual (library model) carry its own walkable deck (fuel tank farm grating)? */
 function ownDeck(o) {
   let own = false;
-  // (M15: the corner block's W part carries its stone terrace and the E part its iron balcony = walkway B)
+  // (M16: the corner block's W part carries its stone terrace and the E part its iron balcony = walkway B)
   o.traverse((n) => { if (/^(fuel_tank_farm|townhouse_corner_w)/.test(n.userData?.libraryAsset || '')) own = true; });
   return own;
 }
@@ -466,8 +466,8 @@ export function stampHeadroom(world, built) {
   // nothing but what the map built (the terrain, the low surfaces) and the cell's own elevation, kept with it — no deck,
   // no movable span, no other grid layer. A cell by a bridge / deck is asked again every time; nothing is kept from the
   // map build's own stamp, made before the terrain's relief is in (M9: eaves 1.93 m over ground read 0 then, 0.035 in
-  // play). M20's HQ blast: ~7 000 cells, 3-4 ms of its tick)
-  // (kept per world, not per call: a re-stamp of the visual nav — restampStandingG, M20's gatehouses on their art — makes
+  // play). M21's HQ blast: ~7 000 cells, 3-4 ms of its tick)
+  // (kept per world, not per call: a re-stamp of the visual nav — restampStandingG, M21's gatehouses on their art — makes
   // a second head room stamp with its own listener, and each blast runs both; the second used to start cold, its
   // ground asked again for all ~3 500 cells, ~4 ms of the HQ blast's tick)
   const H = _headroomOf(world, keep);
@@ -535,7 +535,7 @@ export function stampHeadroom(world, built) {
     // (each cell's inputs as its last in-play test read them — its overhang, block, terrain and height — and what it
     // found: a cell whose inputs are the same and that had and has no bridge cell within a stride (its ground then reads
     // nothing that changes) finds the same again, without the ground's memo nor its look-ups — the cells a blast leaves
-    // alone, ~3 900 of M20's. A stamp of the map build's own (keepAll off) keeps nothing, and forgets what was kept.
+    // alone, ~3 900 of M21's. A stamp of the map build's own (keepAll off) keeps nothing, and forgets what was kept.
     // The overhang cells walked as a typed list (made again when an overhead stamp may have changed them: overVer) and
     // the cells found written to a typed buffer: this runs a few times a mission, in a blast's tick, as cold code)
     const S = _headroomSnap(H, grid, keepAll);
@@ -589,7 +589,7 @@ export function stampHeadroom(world, built) {
   const cells = stamp(false);
   const off = world.events?.on?.('structure:destroyed', () => stamp());
   // (the kept ground filled on a still screen — warmHeadroom, engine/idle-warm.js — a few ms at a time: every cell a
-  // re-stamp asks, and the ones under a structure that can be destroyed, whose cells a blast opens — M20's HQ: ~570 of
+  // re-stamp asks, and the ones under a structure that can be destroyed, whose cells a blast opens — M21's HQ: ~570 of
   // them, ~3 ms of its tick. A cache fill only)
   let warmList = null, warmAt = 0, snapAt = 0, owners = null;
   _headroomWarm.set(world, (ms) => {
@@ -772,7 +772,7 @@ export function* stampVisualNavG(world, built, points = []) {
       // …and its open edges: a deck cell whose surface drops more than a step within the body clearance (a boot
       // over the edge of a pier on the bank, of a raised crest) — not its landings, flush with the ground
       // (not for hulls — withCover 'hull': a deck's own edges are its railings and the water beside it, and the tops a
-      // deck's surface is read from take in its rail and post tops: M20's SW bridge closed a cell inside its rail's end)
+      // deck's surface is read from take in its rail and post tops: M21's SW bridge closed a cell inside its rail's end)
       if (withCover && withCover !== 'hull' && deckTops) for (const k of deckEdges(grid, b.owner, deckTops, m, free, typeof world.groundY === 'function' ? (x, z) => world.groundY(x, z) : null)) out.add(k);
       return out;
     };
@@ -1104,7 +1104,7 @@ export function stampFlatBase(world, built, extra = []) { return runSync(stampFl
 export function* stampFlatBaseG(world, built, extra = []) {
   const grid = world.grid, roots = [];
   for (const b of built) {
-    // a ballasted track with `flatBed` (M19's mine railway over the undulating coal mud) lies on a levelled bed too
+    // a ballasted track with `flatBed` (M20's mine railway over the undulating coal mud) lies on a levelled bed too
     if (b.object3d && b.type === 'rail_track' && b.def.flatBed && b.def.y == null) { roots.push(b.object3d); continue; }
     if (!b.object3d || TREE_TYPES.includes(b.type) || LINEAR_PROPS.includes(b.type) || b.def.clip === false || b.def.y != null) continue;
     if (FLAT_CATS.has(placeCat(b.def))) roots.push(b.object3d);
@@ -1145,7 +1145,7 @@ export function* stampOverheadG(world, built) {
     const cat = placeCat(b.def);
     if (cat === 'bridge' || cat === 'pier' || cat === 'flag') continue;
     // a gate's leaves swing (and it may start open, the leaves still closed at build time): its passage is no
-    // overhang (M19 gate_s: the closed leaves' tops read as a 1.8 m beam the base lorry never drove under). Its visual top
+    // overhang (M20 gate_s: the closed leaves' tops read as a 1.8 m beam the base lorry never drove under). Its visual top
     // over its own footprint still counts for gun arcs (below)
     const swings = b.def.type === 'gate';
     const raw = swings ? new Map() : yield* overheadCellsG(b.object3d, { minY: 1.8, maxY: 12, cell: grid.cell });
@@ -1766,14 +1766,14 @@ export function buildStairField(built, grid, links = []) {
 }
 
 /**
- * A solid flight's masonry (a stair link drawn as stone down to the ground: M20's castle-kit flights, mission
+ * A solid flight's masonry (a stair link drawn as stone down to the ground: M21's castle-kit flights, mission
  * `solid`): the floor cells beside its run under it — its width, its cheek walls and a man's body
  * (stair-walk besideLinkFlight's reach) — are no way on foot. The pathfinder took them for open ground and the stair
  * walk then shoved a man there back out for ever (sol/m20: stuck by the W quarter's stairs). Its foot and its top
  * stay open; so do cells at its height (a level beside it, its landing).
  * The floor at its foot's level is closed exactly where the stair walk shoves a man back out — from 0.1 m past its foot
  * to 0.1 m short of its top (besideLinkFlight) — not only where its line has risen half a metre: by the first treads
- * the pathfinder still took the floor beside them for a way (sol/m20-v2: M20's re-seated S_ne1, its foot 0.7 m from the
+ * the pathfinder still took the floor beside them for a way (sol/m20-v2: M21's re-seated S_ne1, its foot 0.7 m from the
  * crates by the V2 trailers, left the half-metre beside its first tread as the only way to the court's N end; e53 was
  * sent along it and walked on the spot for the rest of the mission). The link's own end cells stay open.
  * @returns {number} cells stamped
@@ -1845,7 +1845,7 @@ export function* buildMapGen(world, mission, opts = {}) {
   if (gate) holdLodAttach(gate);
   mission = normalizeMission(mission); // design-spec §7.3 (idempotent)
   const grid = world.grid;
-  // (`hullDrawn`: hulls clear what is drawn, not the walkers' clearance round it — grid.hullBlocked; M20)
+  // (`hullDrawn`: hulls clear what is drawn, not the walkers' clearance round it — grid.hullBlocked; M21)
   grid.hullDrawn = !!mission.hullDrawn;
   // (`deckWays`: its decks over water, and their measured railings, are ways keepWays holds open — grid.deckWays; M4.
   // 'water': its decks over water only, the measured railings stay as drawn — M7)
@@ -2018,7 +2018,7 @@ export function* buildMapGen(world, mission, opts = {}) {
     }, { meshes }));
     structures.set(s.id ?? `barrels#${d.owner - STRUCTURE_OWNER_BASE}`, { type: s.type, def: s, owner: d.owner, object3d: barrel.object3d, footprints: [], entity: barrel });
   }
-  if (meshes) wireFuelHooks(world);                      // M17 valve wheel / spout pour (art/fuel-hooks.js)
+  if (meshes) wireFuelHooks(world);                      // M18 valve wheel / spout pour (art/fuel-hooks.js)
   for (const it of mission.items || []) {
     // §3.4 a uniform declared as a clothesline item is the clothesline device (use, 1.5 s, dressed at once),
     // never a generic Hand pickup
@@ -2125,7 +2125,7 @@ export function* buildMapGen(world, mission, opts = {}) {
   // 6. mission registries (consumed by AI alarm/brain, abilities, objectives)
   if (due()) yield;
   registerMission(world, mission, structures);
-  // 6b. set-piece mechanics + data triggers + alarm-fail scripts (M4-M20, src/missions/setpieces.js)
+  // 6b. set-piece mechanics + data triggers + alarm-fail scripts (M4-M21, src/missions/setpieces.js)
   world.structures = structures;
   installSetpieces(world, mission, { meshes });
   if (due()) yield;
@@ -2160,12 +2160,12 @@ export function* buildMapGen(world, mission, opts = {}) {
   // 7. ground + water from the finished grid
   let terrain = null, unwire = null, pavedGroundY = null, wire = null;
   if (meshes) {
-    // point trees only: a forest AREA (tree type + `points`, e.g. M4/M20 'forest' footprints) has no x/z of its own
+    // point trees only: a forest AREA (tree type + `points`, e.g. M4/M21 'forest' footprints) has no x/z of its own
     const trees = realTerrain ? built.filter((b) => TREE_TYPES.includes(b.type) && Number.isFinite(b.def?.x) && Number.isFinite(b.def?.z)).map((b) => b.def) : [];
     // forest AREAS are drawn too (art/terrain/forest-fill.js): a seeded wood inside the polygon, footprint unchanged
     const forests = realTerrain ? built.filter((b) => TREE_TYPES.includes(b.type) && Array.isArray(b.def?.points)).map((b) => b.def) : [];
     // real terrain: the water system (src/art/water) owns the surface → buildTerrain returns water: null
-    // placeholder ground takes the mission's `groundPalette` (e.g. 'frost', M18 §2.4); real terrain keeps the theater
+    // placeholder ground takes the mission's `groundPalette` (e.g. 'frost', M19 §2.4); real terrain keeps the theater
     terrain = yield* buildTerrainG(grid, realTerrain ? theater : (mission.groundPalette || theater), realTerrain ? { renderer: opts.renderer, mission, trees, forests, ownWater: true, roads, gate: terrainGate || undefined,
       edgeLines: [...edgeRuns.map((r) => ({ points: r.points, hw: (r.def.width ?? 0.5) / 2 + 0.6, rail: r.def.type === 'rail_track' })), ...edgeBuildingFlatLines(edgeHouses)] } : {});
     world.scene?.add(terrain.ground);
@@ -2562,16 +2562,16 @@ export function* buildMapGen(world, mission, opts = {}) {
     /**
      * The standing visuals (placement rule (e): what a body is laid clear of, and the raised walks' clearance beside
      * them) measured again on what a mission's own art drew in place of a structure's placeholder. A mission's visuals
-     * (scripts/m20-art.js swapVisual: the castle masonry over the raised levels' placeholder rock) are built as the load
+     * (scripts/m21-art.js swapVisual: the castle masonry over the raised levels' placeholder rock) are built as the load
      * ends, after the map's stamps: the hidden rock, bulging a metre past its level, still shoved a body off a screen it
-     * lay clear of (M20 e38, into the turret's sight). Game.loadMission calls this with the swapped owners.
+     * lay clear of (M21 e38, into the turret's sight). Game.loadMission calls this with the swapped owners.
      */
     *restampStandingG(owners) {
       if (!meshes || gone || !owners?.size) return 0;
       const list = built.filter((b) => owners.has(b.owner));
       // every rule (e) stamp the build made on their placeholders, made again on the art: what they occupy at body
       // height (the visual nav, step 5c), their overhangs (and the head room under them), their standing visuals, the
-      // raised walks' clearance. (M20's SW and SE gatehouses: the kit placeholder's leaves are shut across the arch
+      // raised walks' clearance. (M21's SW and SE gatehouses: the kit placeholder's leaves are shut across the arch
       // and its arch roof is low — both gates were closed to walkers in the game while open headless, and Patrol 26
       // went round outside)
       for (const b of list) { grid.navStamp(`vis:${b.owner}`, []); grid.navStamp(`low:${b.owner}`, []); grid.hullStamp(`hull:${b.owner}`, []); grid.overStamp(`over:${b.owner}`, new Map()); }

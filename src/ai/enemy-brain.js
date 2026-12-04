@@ -850,7 +850,7 @@ export class EnemyBrain {
   _alarmShout(cause, x, z, body = false) {
     if (!this.arch.alarms) return;
     const at = { x: x ?? this.enemy.x, z: z ?? this.enemy.z };
-    this._shout('alarmShout', 'ger_alarm', at, body); // the noise carries what it is about (zone `ignoreFrom`, M18 islands)
+    this._shout('alarmShout', 'ger_alarm', at, body); // the noise carries what it is about (zone `ignoreFrom`, M19 islands)
     this._raiseZone(cause, at.x, at.z);
   }
 
@@ -1267,7 +1267,7 @@ export class EnemyBrain {
     c.jailId = jailId;
     c.speedMul = c._escortMul ?? 1;
     if (c.object3d) c.object3d.visible = false;
-    for (const item of w.mission?.jailStrips || []) c.inventory?.delete?.(item); // M17 marine loses diving gear
+    for (const item of w.mission?.jailStrips || []) c.inventory?.delete?.(item); // M18 marine loses diving gear
     w.events.emit('unit:jailed', { unit: c, jailId });
     this.target = null;
     e.target = null;
@@ -1387,7 +1387,7 @@ export class EnemyBrain {
     b.bodyNoticed = true;
     b.discovered = true;
     this.bodiesFound++;
-    // (the cry carries where the body lies, as the alarm shout does: a zone that `ignoreFrom`s the place — M18's islands,
+    // (the cry carries where the body lies, as the alarm shout does: a zone that `ignoreFrom`s the place — M19's islands,
     // whose cries reach no one — is not tripped by a bank guard's "man down!" about a body lying there)
     this._shout('mandown', 'ger_mandown', { x: b.x, z: b.z }, true);
     w.events.emit('enemy:body-found', { enemy: e, body: b });

@@ -1,3 +1,5 @@
-/** GPU apron edge-void check for m21 "Paris Burning" (matches tests/edges-void-m01.test.mjs). */
-import { runEdgesVoid } from './edges-void-lib.mjs';
-await runEdgesVoid('m21');
+/** No void past the map edges on m21 (tests/edges-void-lib.mjs; user request 2026-09-30). */
+import { voidCheck } from './edges-void-lib.mjs';
+export { TIMEOUT as timeout } from './edges-void-lib.mjs';
+
+export default (page, t) => voidCheck(page, t, 'm21');

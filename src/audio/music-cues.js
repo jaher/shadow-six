@@ -12,7 +12,7 @@ import { BEL_ORDER, belNumber } from '../missions/bel-order.js';
 const chapter = (id, from, to, theme, start, label) => Object.freeze({ id, from, to, missions: Object.freeze(BEL_ORDER.slice(from - 1, to)), theme, start, label });
 /**
  * BEL chapters by CAMPAIGN number (missions/bel-order.js; catalogue §7.1): theme on the campaign map + start stinger.
- * `missions` are the chapter's mission ids: Normandy is m13, m14, m21 (Paris Burning, 22 August 1944) and m15.
+ * `missions` are the chapter's mission ids: Normandy is m13, m14, m15 (Paris Burning, 22 August 1944) and m16.
  */
 export const CHAPTERS = Object.freeze([
   chapter('norway', 1, 7, 'campaign_norway', 'start_1', 'Norway'),
@@ -33,8 +33,8 @@ export const XFADE_OUT = 2.0;
 export const XFADE_IN = 1.5;
 
 /**
- * BEL campaign number of a mission def / id / catalogue entry: its place in the campaign ('m07' → 7, 'm21' → 15,
- * 'm15' → 16, 'm20' → 21), an entry's own `n`, 0 for the sandbox 'm00'; null when the id is no BEL mission.
+ * BEL campaign number of a mission def / id / catalogue entry: its place in the campaign ('m07' → 7, 'm15' → 15,
+ * 'm16' → 16, 'm21' → 21), an entry's own `n`, 0 for the sandbox 'm00'; null when the id is no BEL mission.
  */
 export function missionNumber(m) {
   const id = String((typeof m === 'string' || typeof m === 'number' ? m : m?.id) ?? '').trim();

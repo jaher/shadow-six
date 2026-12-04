@@ -112,47 +112,47 @@ The Marine rows the boat and spears ten guards; the Sniper shoots seven; the Gre
 
 ### Mission 15 · Paris Burning
 
-Our own mission, at its place in history between D-Day and Compiègne (22 August 1944; [docs/missions/m21.md](docs/missions/m21.md)). The Green Beret slips under the Eiffel Tower to sabotage the radio-jammer and clears the way past Les Invalides to the Concorde; the Marine dives beneath the Seine to the moored patrol boat; the Sniper shoots Oberstleutnant Kremer across the Petit Bras; the Spy, in a German officer's uniform, crosses Pont Royal into the Kommandantur and cuts the bridge demolition switch; the Sniper's shot into the fuel drums destroys the demolition truck, and all four sail west down the Seine past the Eiffel Tower. *Game time 10:57, 0 detections, all 4 commandos alive.* It has no film yet; the picture is the map.
+Our own mission, at its place in history between D-Day and Compiègne (22 August 1944; [docs/missions/m15.md](docs/missions/m15.md)). The Green Beret slips under the Eiffel Tower to sabotage the radio-jammer and clears the way past Les Invalides to the Concorde; the Marine dives beneath the Seine to the moored patrol boat; the Sniper shoots Oberstleutnant Kremer across the Petit Bras; the Spy, in a German officer's uniform, crosses Pont Royal into the Kommandantur and cuts the bridge demolition switch; the Sniper's shot into the fuel drums destroys the demolition truck, and all four sail west down the Seine past the Eiffel Tower. *Game time 10:57, 0 detections, all 4 commandos alive.* It has no film yet; the picture is the map.
 
-[![Mission 15, Paris Burning: the whole map, from the Arc de Triomphe and the Eiffel Tower in the west along the Seine to the Louvre and Notre-Dame in the east.](docs/screenshots/m21-overview.jpg)](docs/screenshots/m21-overview.jpg)
+[![Mission 15, Paris Burning: the whole map, from the Arc de Triomphe and the Eiffel Tower in the west along the Seine to the Louvre and Notre-Dame in the east.](docs/screenshots/m15-overview.jpg)](docs/screenshots/m15-overview.jpg)
 
 ### Mission 16 · The End of the Butcher
 
 The Spy takes a German uniform from a balcony, injects seven guards and holds a patrol in talk; the Marine spears one guard from under the water; the Driver parks the fuel tanker on the tram line and drives the tram into it, which destroys the headquarters as an accident, with no alarm; the Sniper shoots General Schleper with one round at the corner of his garden; all four leave in the van. *Game time 92:29 (film 9:10), 0 detections, 9 kills, all 4 commandos alive.*
 
-[![Mission 16 storyboard: a 4 × 4 contact sheet of the film, from the title card and the opening pan over the map, through the 10 chapters of the solution, to the "Mission complete" card.](docs/screenshots/storyboards/m15.jpg)](docs/screenshots/storyboards/m15.jpg)
+[![Mission 16 storyboard: a 4 × 4 contact sheet of the film, from the title card and the opening pan over the map, through the 10 chapters of the solution, to the "Mission complete" card.](docs/screenshots/storyboards/m16.jpg)](docs/screenshots/storyboards/m16.jpg)
 
 ### Mission 17 · Stop Wildfire
 
 The Spy takes the German uniform from the clothesline and drives the lorry onto the bridge with the Sniper and the Marine aboard; the Spy holds one engineer in talk while the Sniper shoots the four bridge engineers and a sentry; the passing train runs down three more guards; all three drive off in the lorry by the south road. *Game time 20:04 (film 3:15), 0 detections, 8 kills, all 3 commandos alive.*
 
-[![Mission 17 storyboard: a 4 × 4 contact sheet of the film, from the title card and the opening pan over the map, through the 5 chapters of the solution, to the "Mission complete" card.](docs/screenshots/storyboards/m16.jpg)](docs/screenshots/storyboards/m16.jpg)
+[![Mission 17 storyboard: a 4 × 4 contact sheet of the film, from the title card and the opening pan over the map, through the 5 chapters of the solution, to the "Mission complete" card.](docs/screenshots/storyboards/m17.jpg)](docs/screenshots/storyboards/m17.jpg)
 
 ### Mission 18 · Before Dawn
 
 The Spy, in a German uniform, walks through the camp to the prison yard's back gate and opens it, injects the four men of the west strip one by one, and slides the bridge out over the gorge by the lever on the winch lorry, so that the Green Beret and the Marine cross; she holds Patrol 17 at the road bridge in talk while the Green Beret knifes its three men, and injects e5 when the Green Beret's decoy has drawn him out of the yard; the Marine, swimming under water, harpoons the three men of Patrol 16 while the Spy holds them, and the Green Beret's decoy behind the bunker turns its gunner away for good; in the prison yard the Green Beret knifes e8, e9 and e10 and the Spy injects e11 and e12; on the north bank the Spy injects e14, e22, e24, e25 and e27, the Marine harpoons e15, e18, e19, e21 and the machine-gunner e23 from the river, and the Green Beret crawls over the road bridge and knifes e20 while the Spy holds him in talk; the Spy then holds Patrol 26 fifty metres from the lorry while the Green Beret opens the cage, and Claude Gilbert and his four men walk out with him, over the road bridge and up the north road, and all eight climb into the lorry. *Game time 53:48 (film 9:26), 0 detections, 27 kills, all 3 commandos alive.*
 
-[![Mission 18 storyboard: a 4 × 4 contact sheet of the film, from the title card and the opening pan over the map, through the 9 chapters of the solution, to the "Mission complete" card.](docs/screenshots/storyboards/m17.jpg)](docs/screenshots/storyboards/m17.jpg)
+[![Mission 18 storyboard: a 4 × 4 contact sheet of the film, from the title card and the opening pan over the map, through the 9 chapters of the solution, to the "Mission complete" card.](docs/screenshots/storyboards/m18.jpg)](docs/screenshots/storyboards/m18.jpg)
 
 ### Mission 19 · The Force of Circumstance
 
 The Marine dives under the bridge to the north island, harpoons the sentry beside the moored boat and carries the boat back; he harpoons the machine-gunner and a walker on the bridge island from the water and rows the Sapper over, and the Sapper takes the three German charges from the green case; the Driver takes the lorry, with the other three aboard, up to the end of the bridge deck, where the Germans take it for one of their own; the Sapper crawls out, sets a charge at each of the three marked points and, back at the lorry's door, sets all three off, so that the span falls into the Maas; all four drive out in the lorry. The Green Beret takes no part but to ride in it. *Game time 27:54 (film 4:20), 0 detections, 3 kills, all 4 commandos alive.*
 
-[![Mission 19 storyboard: a 4 × 4 contact sheet of the film, from the title card and the opening pan over the map, through the 7 chapters of the solution, to the "Mission complete" card.](docs/screenshots/storyboards/m18.jpg)](docs/screenshots/storyboards/m18.jpg)
+[![Mission 19 storyboard: a 4 × 4 contact sheet of the film, from the title card and the opening pan over the map, through the 7 chapters of the solution, to the "Mission complete" card.](docs/screenshots/storyboards/m19.jpg)](docs/screenshots/storyboards/m19.jpg)
 
 ### Mission 20 · Frustrate Retaliation
 
 The Marine dives to the moored rowboat and ferries the team across the river; the Sniper shoots three guards and a guard dog from outside the palisade; the Green Beret climbs in, knifes one guard, lays a decoy and sets three barrels by the V2 rockets; the Sniper's fifth and sixth rounds into the barrels destroy all three rockets, and the Marine lets the current carry the boat out with all four aboard. *Game time 33:43 (film 4:25), 0 detections, 5 kills, all 4 commandos alive.*
 
-[![Mission 20 storyboard: a 4 × 4 contact sheet of the film, from the title card and the opening pan over the map, through the 9 chapters of the solution, to the "Mission complete" card.](docs/screenshots/storyboards/m19.jpg)](docs/screenshots/storyboards/m19.jpg)
+[![Mission 20 storyboard: a 4 × 4 contact sheet of the film, from the title card and the opening pan over the map, through the 9 chapters of the solution, to the "Mission complete" card.](docs/screenshots/storyboards/m20.jpg)](docs/screenshots/storyboards/m20.jpg)
 
 ### Mission 21 · Operation Valhalla
 
 The Green Beret climbs the west wall and knifes fifteen guards on the terraces, in the south court and at the gate, and on the north range roof (one drawn up to a decoy on the gatehouse roof, Patrol 57 held at another); the Sniper shoots three, among them the AT gunner; the Sapper fires a remote charge from inside the Panzer III that destroys the headquarters (and the turret guard beside it); the Driver's tank gun destroys both V2 rockets and takes two guards on the way out; all six drive out in the Panzer III. *Game time 97:16 (film 11:38), 0 detections, 21 kills, all 6 commandos alive.*
 
-[![Mission 21 storyboard: a 4 × 4 contact sheet of the film, from the title card and the opening pan over the map, through the 13 chapters of the solution, to the "Mission complete" card.](docs/screenshots/storyboards/m20.jpg)](docs/screenshots/storyboards/m20.jpg)
+[![Mission 21 storyboard: a 4 × 4 contact sheet of the film, from the title card and the opening pan over the map, through the 13 chapters of the solution, to the "Mission complete" card.](docs/screenshots/storyboards/m21.jpg)](docs/screenshots/storyboards/m21.jpg)
 
-The earlier reference set, an action frame and two scene frames for each of missions 1 to 20, is catalogued in
+The earlier reference set, an action frame and two scene frames for each of the original twenty missions, is catalogued in
 [verify/reference/README.md](verify/reference/README.md).
 
 ## What you get
@@ -228,7 +228,7 @@ URL parameters:
 
 | Parameter | Effect |
 | --- | --- |
-| `?mission=m01` | Skip the title screen and load a mission (`m01`–`m20`; `m00` is the sandbox). |
+| `?mission=m01` | Skip the title screen and load a mission (`m01`–`m21`; `m00` is the sandbox). |
 | `?preset=low\|medium\|high\|ultra` | Rendering quality preset. |
 | `?test=1` | Test mode: the simulation only advances through `window.__game.advance(s)`. |
 | `?debug` | Debug mode: the DEBUG LEVEL SELECT instead of the title (see [Debug mode](#debug-mode)). `?debug=cones` also shows every vision cone. |
@@ -465,7 +465,7 @@ src/render/           vision cones, selection markers, effects
 src/art/              models, materials, terrain, water, characters
 src/ui/, src/audio/   menus, HUD, briefings, credits; audio
 src/debug/            debug mode: level select, solution replay, video mode (walkthrough), info HUD
-src/missions/         mission definitions (m00 sandbox, m01–m20 the BEL campaign, b00 the BCD sandbox;
+src/missions/         mission definitions (m00 sandbox, m01–m21 the BEL campaign, b00 the BCD sandbox;
                       expansion/: the Lights Out registry and its mission slots e01–e08)
 assets/               textures, models, HDRIs, audio, portraits, fonts (see CREDITS.md)
 vendor/               three.js r186 and addons

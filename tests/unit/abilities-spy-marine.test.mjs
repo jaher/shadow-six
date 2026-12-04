@@ -307,7 +307,7 @@ test('guests (§3.5): no items, cannot crawl in single file, followers keep 1.0 
 });
 
 test('§3.8 BEL loadouts: kits, medic, never time+remote, M7 Marine without knife, no shovel from M12', () => {
-  for (let n = 1; n <= 20; n++) {
+  for (let n = 1; n <= 21; n++) {
     const L = belLoadout(n);
     assert.ok(L, `M${n}`);
     for (const [role, inv] of Object.entries(L.inventories)) {
@@ -324,7 +324,7 @@ test('§3.8 BEL loadouts: kits, medic, never time+remote, M7 Marine without knif
   assert.equal(belLoadout(6).medic, 'sniper');
   assert.equal(belLoadout(12).medic, 'spy');
   assert.equal(belLoadout(1).medic, 'driver');
-  assert.equal(firstAidCarrier(BEL_LOADOUTS[17].team), 'spy');
-  for (const n of [9, 11, 12, 17]) assert.ok(belLoadout(n).startDisguised, `M${n} disguised`);
-  assert.equal(BEL_LOADOUTS[20].team.length, 6);
+  assert.equal(firstAidCarrier(BEL_LOADOUTS[18].team), 'spy');
+  for (const n of [9, 11, 12, 18]) assert.ok(belLoadout(n).startDisguised, `M${n} disguised`);
+  assert.equal(BEL_LOADOUTS[21].team.length, 6);
 });

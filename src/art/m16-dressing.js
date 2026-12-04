@@ -1,75 +1,39 @@
 /**
- * M16 Stop Wildfire (the Maas bridge north of Liège, 4 September 1944) second art pass: set dressing, kept in its own
- * module so the mission file (tuned by the M16 gameplay and solution work) only spreads it in. Every piece stands on a
- * rule-clean spot: ≥ 6 m off every guard's post and beat and the scripted solution's walks, drives and lines of fire
- * (tools/solutions/m16.solution.mjs; tests/unit/art-m16.test.mjs), ≥ 8 m off the start. What blocks is drawn and what
- * is drawn blocks (the lorry B.HIGH by its drawn body, the log piles, cart, drums, crates
- * and each wheat stook B.LOW, the picket fence B.FENCE: it stops feet, not eyes).
+ * M16 The End of the Butcher (Compiègne, 26 August 1944) second art pass: set dressing, kept in its own module so the
+ * mission file (tuned by the M16 gameplay and solution work) only spreads it in. Every piece stands on a rule-clean
+ * spot: ≥ 1.5 m off every ground-level beat, patrol and the scripted solution's walks (tools/solutions/m16.solution.mjs;
+ * tests/unit/art-m16.test.mjs), clear of posts, starts and the vehicles' drives. What blocks is drawn and what is
+ * drawn blocks (B.LOW heaps, tombs, the handcart; the parked Kübelwagen and the R75 by their drawn bodies).
  *
- * - the NW town: the farmhouse nw_h3's picket-fenced kitchen garden off its E corner (between the house and the tent
- *   camp), the gate on the house side standing open, a handcart left by it; cordwood against the house's NE gable;
- *   setts in front of the garrison's door (nw_grey)
- * - the E village: setts round the fountain (visual only: Patrol 11 walks the square; the village and its farm have
- *   no free ground off the beats and the NE road for anything that blocks)
- * - the tent camp: the company's Opel Blitz parked on the grass N of the tents, its fuel drums and a stack of stores
- * - the bridge island: the sappers' boat drawn up on the S beach, keel up, and a drum of firing cable by the hut
- * - the fields SE of the village: the wheat is in — three rows of stooks drying on the stubble by the map's S edge
+ * - the burned-out house (S ruins): its upper floors lie in brick heaps against the W wall and at the open S end,
+ *   charred joists run out of them (art/brick-rubble.js)
+ * - the S street by the shattered garden wall stub: the bricks swept into a heap, a handcart left by the clearers
+ * - the E square by the park: a despatch riders' stand of the Feldkommandantur — a Kübelwagen with its hood up and an
+ *   R75 combination parked on the setts
+ * - the W basin: a rowing boat moored along its wall (W1 has no stairs: nobody's water, so it is drawn only)
+ * - the cemetery: more graves (chest tombs) in the open W strip, the N row run on to the W and a middle row under the
+ *   chapel, so the rows read as a town cemetery and not three scattered stones
  */
-import { stookNavParts } from './stook-layout.js';
-
 const deg = (d) => (d * Math.PI) / 180;
-/** A point in a frame (+x along `rot`, +z its door side) → world [x, z]. */
-const local = (cx, cz, rot, lx, lz) => [cx + lx * Math.cos(rot) - lz * Math.sin(rot), cz + lx * Math.sin(rot) + lz * Math.cos(rot)];
-const R45 = deg(-45);
-const logs = (id, [x, z], rot, o = {}) => ({ id, type: 'crates', variant: 'log_pile', asset: 'log_pile_stack', x, z, rot, w: 3, d: 1.5, h: 1, block: 1, fixed: true, ...o });
-
-// --- the NW town: nw_h3's kitchen garden off the farmhouse's E corner (frame G, square to the house)
-const G = [40.3, 4.3], GW = 4.8, GD = 3.4;
-const g = (lx, lz) => local(G[0], G[1], R45, lx, lz);
-/** The picket fence round the garden, open for the gate at the SW end (towards the house). */
-export const GARDEN_FENCE = [g(-GW / 2, 0.55), g(-GW / 2, GD / 2), g(GW / 2, GD / 2), g(GW / 2, -GD / 2), g(-GW / 2, -GD / 2), g(-GW / 2, -0.55)];
-/** The garden's dug beds (bare earth, terrain only). */
-export const GARDEN_BEDS = [g(-GW / 2 + 0.4, -GD / 2 + 0.4), g(GW / 2 - 0.4, -GD / 2 + 0.4), g(GW / 2 - 0.4, GD / 2 - 0.4), g(-GW / 2 + 0.4, GD / 2 - 0.4)];
-const stooks = (id, x, z, w) => {
-  const p = { id, type: 'crates', variant: 'wheat_stooks', label: 'Wheat stooks', x, z, rot: 0, w, d: 1.3, h: 1.25, block: 1, fixed: true };
-  return { ...p, navParts: stookNavParts(p) };
-};
+const heap = (id, x, z, w, d, h, rot) => ({ id, type: 'ruins', variant: 'brick_heap', x, z, w, d, h, rot: deg(rot), block: 1, fixed: true });
+const tomb = (id, x, z, rot = 15) => ({ id, type: 'crates', variant: 'sarcophagus', x, z, rot: deg(rot), w: 2, d: 1, h: 1.1 });
 
 export const M16_DRESSING = [
-  // --- the NW town
-  { id: 'garden_fence', type: 'fence', variant: 'picket_garden', points: GARDEN_FENCE, h: 1.05, width: 0.3 },
-  // the gate leaf, hung on the S post and swung 70° into the garden
-  { id: 'garden_gate', type: 'fence', variant: 'picket_gate', points: [g(-GW / 2, 0.5), g(-GW / 2 + 0.94, 0.16)], h: 1.05, width: 0.3,
-    clipAllow: ['garden_fence'] },
-  { id: 'cart_garden', type: 'crates', variant: 'handcart', asset: 'handcart_wood', x: g(-GW / 2 - 1.8, 2.4)[0], z: g(-GW / 2 - 1.8, 2.4)[1], rot: deg(-75),
-    w: 2, d: 1.2, h: 1, block: 1, fixed: true },
-  // its beds of cabbages (ankle-high: no cover, block 0), clear of the gate's swing
-  { id: 'garden_beds', type: 'crates', variant: 'garden_beds', label: 'Kitchen garden', x: g(0.55, 0)[0], z: g(0.55, 0)[1], rot: R45, w: GW - 1.6, d: GD - 0.6, h: 0.4, block: 0, fixed: true,
-    clipAllow: ['garden_fence', 'garden_gate'] },
-  logs('logs_h3', local(30, 6.5, R45, 5.35, 0), deg(45)),
-  // --- the tent camp: the company's lorry, fuel and stores N of the tents
-  { id: 'lorry_camp', type: 'crates', variant: 'parked_lorry', x: 64, z: 6.2, rot: deg(-25), w: 6.2, d: 2.3, h: 2.2, block: 2, vehicleArt: 'opel_blitz_cargo', fixed: true },
-  { id: 'drums_camp', type: 'crates', variant: 'fuel_drums', x: 58.6, z: 3.2, rot: deg(-25), w: 3.0, d: 1.4, h: 1.6, block: 1, fixed: true },
-  { id: 'crates_camp', type: 'crates', variant: 'crate_stack', label: 'Stores', x: local(64, 6.2, deg(-25), -5.4, 0.4)[0], z: local(64, 6.2, deg(-25), -5.4, 0.4)[1],
-    rot: deg(-25), w: 2.2, d: 1.6, h: 1.4, block: 1, fixed: true },
-  // --- the bridge island
-  { id: 'boat_isl', type: 'crates', variant: 'boat_beached_overturned', x: 44.2, z: 101.6, rot: deg(-4), w: 4, d: 1.8, h: 1, block: 1, fixed: true,
-    vehicleArt: 'rowboat', vehicleArtHide: ['oar_l', 'oar_r'] },
-  { id: 'drum_isl', type: 'crates', variant: 'cable_drum', label: 'Firing cable', x: 48.2, z: 98.6, rot: deg(-30), w: 1.3, d: 1.1, h: 1.3, block: 1, fixed: true },
-  // --- the harvested fields by the S edge: three rows of stooks
-  stooks('stooks_a', 167, 142.9, 15),
-  stooks('stooks_b', 185.5, 142.9, 15),
-  stooks('stooks_c', 173, 145.6, 15),
+  // --- the burned-out house (walls (5,123)–(24,139)): heaps against the W wall and at the open S end
+  heap('heap_ruin_w', 7.6, 136.1, 4, 2.6, 0.85, 90),
+  heap('heap_ruin_s', 13.6, 137.6, 3, 1.8, 0.7, 0),
+  heap('heap_ruin_nw', 6.6, 129.6, 2.6, 1.6, 0.6, 90),
+  // --- the S street: the garden wall stub's bricks swept into a heap, and the clearers' handcart
+  heap('heap_stub', 51.6, 136.4, 3.6, 2.2, 0.75, 20.56),
+  { id: 'cart_stub', type: 'crates', variant: 'handcart', asset: 'handcart_wood', x: 55.9, z: 134.4, rot: deg(-25), w: 1.9, d: 1.4, h: 1, block: 1, fixed: true },
+  // --- the E square: the Feldkommandantur's despatch riders' stand (by the Morris column, off the p10 round)
+  { id: 'kubel_esq', type: 'crates', variant: 'parked_car', x: 77.3, z: 105.0, rot: deg(279.4), w: 3.8, d: 1.6, h: 1.6, block: 1, vehicleArt: 'kubelwagen', paint: 'grey_top', fixed: true },
+  { id: 'r75_esq', type: 'crates', variant: 'parked_motorcycle', x: 79.6, z: 104.0, rot: deg(279.4), w: 2.4, d: 1.7, h: 1.1, block: 1, vehicleArt: 'r75_sidecar', fixed: true },
+  // --- the W basin (walled all round, no stairs: nobody's water): a rowing boat moored along its E quay (drawn only)
+  { id: 'boat_w1', type: 'crates', variant: 'boat_moored', x: 8.2, z: 97.5, rot: deg(98.79), w: 4, d: 1.8, h: 0.6, block: 0, fixed: true,
+    vehicleArt: 'rowboat', vehicleArtHide: ['oar_l', 'oar_r'], vehicleArtY: -0.12 },
+  // --- the cemetery: the N row on to the W, the open W strip inside the railing, a middle row S of the chapel
+  ...[50.2, 52.7, 55.2].map((x, k) => tomb(`tomb_nw${k + 1}`, x, 1.2)),
+  tomb('tomb_ws1', 47.1, 9.4, 105), tomb('tomb_ws2', 45.9, 16.4, 105),
+  ...[64.6, 67.1].map((x, k) => tomb(`tomb_m${k + 1}`, x, 16.3)),
 ];
-
-/** Setts in front of the town garrison's door (nw_grey) and round the village fountain (visual only). */
-const F = (lx, lz) => local(178.2, 95.8, R45, lx, lz);
-export const M16_PAVEMENTS = [
-  { id: 'pave_fountain', surface: 'belgian', points: [F(-4.5, -3.2), F(-3.2, -4.5), F(3.2, -4.5), F(4.5, -3.2), F(4.5, 3.2), F(3.2, 4.5), F(-3.2, 4.5), F(-4.5, 3.2)],
-    wear: 0.6, weeds: 0.45, cracks: 0.3, puddles: 0.15, edge: 'ragged', grid: false },
-  { id: 'pave_grey', surface: 'belgian', points: [local(17, 16.5, R45, -4.4, 4.1), local(17, 16.5, R45, 4.4, 4.1), local(17, 16.5, R45, 4.4, 8.6), local(17, 16.5, R45, -4.4, 8.6)],
-    wear: 0.6, weeds: 0.5, cracks: 0.3, puddles: 0.1, edge: 'ragged', grid: false },
-];
-
-/** The garden's dug beds (terrain). */
-export const M16_TERRAIN = [{ type: 'poly', terrain: 'ground', points: GARDEN_BEDS }];

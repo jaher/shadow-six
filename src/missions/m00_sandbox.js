@@ -58,7 +58,7 @@ export default {
     { type: 'barrels', x: 55.76, z: 6.62 }, // clear of barracks1's steps (placement rule b)
     { type: 'crates', x: 47.5, z: 52 },
     // west bank
-    { type: 'house', id: 'house1', x: 16, z: 14, rot: 0, asset: 'farmhouse_mosan_b' }, // (art pass: a Flemish brick farmhouse, M16 Maas kit)
+    { type: 'house', id: 'house1', x: 16, z: 14, rot: 0, asset: 'farmhouse_mosan_b' }, // (art pass: a Flemish brick farmhouse, M17 Maas kit)
     { type: 'fence', points: [[20, 40], [32, 40], [32, 50]] },
     { type: 'crates', x: 26, z: 22 },
     { type: 'sandbags', x: 30, z: 34, rot: H, w: 3 },

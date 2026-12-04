@@ -117,7 +117,7 @@ export function bannerTexture(theater, mode = getInsignia()) {
 }
 
 /** Hanging-banner cloth material (one per theater; repainted with the flags when INSIGNIA changes).
- * Gentle sway (m20-banners-gentle-sway): a small vertex-shader swing driven by the shared FLAG_UNIFORMS
+ * Gentle sway (m21-banners-gentle-sway): a small vertex-shader swing driven by the shared FLAG_UNIFORMS
  * (same breeze as the pole flags, advanced by tickFlags). The cloth hangs from the rod (uv.y = 1 at the
  * top), so the swing grows with depth below the rod and is 0 at the rod itself: mostly lateral (local x),
  * a small out-of-plane (local z) component. Max |displacement| at the hem ≈ 2 cm at full wind (≈1.3 cm at

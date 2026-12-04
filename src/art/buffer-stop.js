@@ -1,5 +1,5 @@
 /**
- * A standard-gauge rail-built buffer stop (Schienenprellbock) at the dead end of a siding (M18 second art pass: the stub
+ * A standard-gauge rail-built buffer stop (Schienenprellbock) at the dead end of a siding (M19 second art pass: the stub
  * siding N of the station): the running rails bent up into a raking post over each rail with a back strut down to the
  * ballast, a timber buffer beam across the track at buffer height (1.06 m) with a buffer block over each rail, and the
  * Sh 2 stop board (a red square in a white rim) on a short post at the beam's centre.

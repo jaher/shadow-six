@@ -1017,7 +1017,7 @@ export class Unit extends Entity {
     const P = this._bodyPrev;
     const st = this.stance;
     // (on a ladder he goes up its line, the wall it stands against before him: a ladder's top a step inside a wall's
-    // body — M17's, M19's, M11's — had him stopped at its foot the first frame up)
+    // body — M18's, M20's, M11's — had him stopped at its foot the first frame up)
     // (nor his last 1.5 m to a ladder's foot, the ladder his next leg: the structure it is built onto — M2's MG
     // platforms, whose solid takes in their ladder — stopped him short of it, climbable only from that very spot)
     const skip = !hasObstacles(w) || !this.alive || HIDDEN_STATES.has(this.state) || this.vehicle || this.y > 1

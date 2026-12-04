@@ -104,19 +104,19 @@ test('apron geometry: the sunken seam strip never tilts the edge normals (no lit
   assert.ok(worst < 0.5, `edge normals follow the ground (worst tilt ${worst.toFixed(2)} deg)`);
 });
 
-test('apron field: M15 canal basins stop at their parapets past the W and E edges (no water on the land side)', () => {
-  const { f } = field('m15');
+test('apron field: M16 canal basins stop at their parapets past the W and E edges (no water on the land side)', () => {
+  const { f } = field('m16');
   // W1 (z 88..107 on x = 0) runs straight out between parapets at z 87.8 / 107.2: every apron cell outside them is dry
   for (let x = -40; x <= -0.5; x += 0.5) {
-    for (const z of [80, 84, 86.5, 87.4, 107.6, 108.5, 110, 114]) assert.ok(!wet(f.codeAt(x, z)), `M15 W edge: water at (${x}, ${z}) outside the W1 parapets`);
-    for (const z of [90, 97, 105]) assert.ok(wet(f.codeAt(x, z)), `M15 W edge: W1 carries on at (${x}, ${z})`);
+    for (const z of [80, 84, 86.5, 87.4, 107.6, 108.5, 110, 114]) assert.ok(!wet(f.codeAt(x, z)), `M16 W edge: water at (${x}, ${z}) outside the W1 parapets`);
+    for (const z of [90, 97, 105]) assert.ok(wet(f.codeAt(x, z)), `M16 W edge: W1 carries on at (${x}, ${z})`);
   }
   // W3 on x = 81 opens between parapets (62.8, 115.8)→(81, 118.8) and (61, 129.3)→(81, 134.2), carried on straight
   const Wm = f.W;
   for (let d = 1; d <= 40; d += 1) {
     const x = Wm + d, zn = 118.8 + d * 3 / 18.2, zs = 134.2 + d * 4.9 / 20;
-    if (zs + 1.2 < f.D + 40) assert.ok(!wet(f.codeAt(x, zs + 1.2)), `M15 E edge: water S of the W3 parapet ${d} m past the edge`);
-    assert.ok(!wet(f.codeAt(x, zn - 1.2)), `M15 E edge: water N of the W3 parapet ${d} m past the edge`);
+    if (zs + 1.2 < f.D + 40) assert.ok(!wet(f.codeAt(x, zs + 1.2)), `M16 E edge: water S of the W3 parapet ${d} m past the edge`);
+    assert.ok(!wet(f.codeAt(x, zn - 1.2)), `M16 E edge: water N of the W3 parapet ${d} m past the edge`);
   }
 });
 

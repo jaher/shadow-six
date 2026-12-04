@@ -8,7 +8,7 @@ Index: `manifest.json` (ids, roles and soldierTypes, LOD meshes, sockets, headge
 | --- | --- |
 | `commandos/` | greenberet, sniper, marine + marine_diver, sapper, driver + driver_burns, spy + spy_disguise (`.glb`, `.sidecar.json`, `.spec.json`) |
 | `enemies/` | 99 variants in 11 looks (`<type>_vNN.glb` + `.json`), `enemies_index.json` |
-| `guests/` | McRae, Informer, Gilbert, 4 M17 prisoners, tram driver, colonel briefing bust |
+| `guests/` | McRae, Informer, Gilbert, 4 M18 prisoners, tram driver, colonel briefing bust |
 | `dogs/` | 3 Alsatians with their own rig and clips |
 | `anims/` | shared clip libraries on the UAL skeleton: `base_anims`, `commando_anims`, overlays `ca_anims`, `enemy_anims`, `guest_anims` (+ per-clip meta `.json`). The prone set (low crawl with the weapon in the hands, prone idle / aim / shoot, go_prone / get_up, prone death, turns) is in base, ca, commando and guest (`tools/characters/prone`, docs/crawl-animation.md) |
 | `weapons/` | `weapons.glb` (15 props), `weapons_b.glb` (+ cigarette, wire cutters, Mills bomb); sockets grip_r, grip_l, butt, muzzle, sling_f, sling_b, tip, scope, bipod |

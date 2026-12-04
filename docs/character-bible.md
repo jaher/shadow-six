@@ -306,7 +306,7 @@ The bodies come from `mpfb_make2.py` (MakeHuman CC0 system assets, macros `gende
 | Facial hair | **Clean-shaven**, close and neat [team]. (No moustache: that belongs to the Sapper.) |
 | Glasses | **Round wire-rimmed spectacles** [team, C2; the dossier photo shows round dark lenses]. **The only commando with glasses**, and his signature. He keeps them on when disguised (plenty of German officers wore them). |
 | Expression | **Amiable, faintly amused, knowing half-smile**; "amiable character, great at conversation" [dossier]. When disguised, the mask switches to a stern, haughty German-officer face (his impersonation). |
-| Headgear | **Civilian: a tweed flat cap** (brown herringbone, eight-panel "newsboy" or flat cap) [team, C2]. The spec's **fedora and trench coat** is kept as an *alternative* outfit for urban France (M15–M17) only. **Disguised:** a German officer's peaked cap (§5.3; no skull or eagle-swastika badge). |
+| Headgear | **Civilian: a tweed flat cap** (brown herringbone, eight-panel "newsboy" or flat cap) [team, C2]. The spec's **fedora and trench coat** is kept as an *alternative* outfit for urban France (M16–M18) only. **Disguised:** a German officer's peaked cap (§5.3; no skull or eagle-swastika badge). |
 | Uniform (original) | Civilian: **brown / tan tweed jacket**, a shirt with a dark tie or cravat, a waistcoat, brown trousers, polished shoes [team, C2]. Disguise: field-grey German officer's tunic, breeches and tall boots; the peaked cap (spec). |
 | Sprite colours | Not verified. Civilian: brown-tan tones with a dark cap (the only non-military silhouette on the team). Disguised: field grey with a peaked cap, identical in silhouette to an enemy officer, **plus the glint of the round glasses** at close zoom. |
 | Gear | Pistol (he dislikes it: "not refined" [manual]); the **poison syringe** in an inside pocket; the first-aid kit (when the Driver is absent). |
@@ -485,7 +485,7 @@ Ages are real-world plausible for 1941–45. Facial hair follows Wehrmacht groom
 | **MG gunner** (`mg`) | nests, towers, bunkers | **20–32** | stocky; muscle 0.6–0.8 | none 60 %, stubble 40 % | Helmet (often with foliage or snow-camo netting); **MG34** with a belt of rounds; the gunner's tool pouch; a pistol holster instead of rifle pouches; a spare-barrel case. |
 | **Afrika Korps** (`sentry` / `soldier` in M8–M12; sprite set `ALEMDES`) | desert | **19–30** | leaner (weight 0.3–0.5) | none 55 %, stubble 40 %, moustache 5 % | **Olive / khaki tropical drill tunic** (bleached to sand), open collar; trousers or **shorts** (20 %) with **high lace-up canvas-and-leather boots**. Headgear mix: **M35 helmet painted sand** (60 %), the long-peaked **tropical field cap** (30 %), **pith helmet** (10 %, early 1942 only). **Goggles** on the cap or helmet (30 %). Skin: **tanned or sunburnt**, peeling noses, sweat-dark collars. |
 | **Winter / mountain troops** | Norway M1–M7 (M2 heavy snow) | **20–35** | average | stubble 50 % (cold), moustache 10 %, **beard 5 %** (remote posts) | Greatcoat or a **white snow smock** over the field grey (the snow map in M2); **mountain troops** (optional flavour in M3–M5): a soft **mountain cap** (Bergmütze) with a short peak, windproof anorak, **puttees and climbing boots**. Red cheeks and noses; breath fog. |
-| **Engineer / pioneer** (`engineer`, M16) | bridges, demolitions | **22–38** | sturdy, big hands | none 50 %, stubble 40 %, moustache 10 % | Helmet; field grey with **rolled sleeves**; **work gloves**; a **satchel charge** and a folding shovel; a **detonator box**; black branch colour on the shoulder straps. Must read as "busy workman" so the player spots them as the M16 threat. |
+| **Engineer / pioneer** (`engineer`, M17) | bridges, demolitions | **22–38** | sturdy, big hands | none 50 %, stubble 40 %, moustache 10 % | Helmet; field grey with **rolled sleeves**; **work gloves**; a **satchel charge** and a folding shovel; a **detonator box**; black branch colour on the shoulder straps. Must read as "busy workman" so the player spots them as the M17 threat. |
 | **Mechanic** (sprite `MECANIC`) | airfields, motor pools | **18–40** | mixed | stubble 50 % | **Grey-drill or black overalls**, a side cap (the soft boat-shaped field cap), oil smears, a spanner. |
 | **Truck driver** (`truckDriver`) / **courier** (`courier`) | roads | **20–40** | mixed | as the rifleman | Driver: a **side cap**, tunic. Courier: helmet with **goggles**, a long rubberised **motorcyclist's coat**, gauntlets. **No Feldgendarmerie gorget** (its eagle carries a swastika). |
 | **Tank / armoured-car crew** (`crew`) | Panzer II/III/IV, SdKfz 231 | **19–28** | short to medium (1.66–1.78) | none 80 %, stubble 20 % | **Black double-breasted Panzer wrap jacket** and black trousers; **black side cap** (1941: the padded black beret as an option). **Headphones** with a throat mic; pink branch piping. Only seen at close zoom, or when bailing out or dead. |
@@ -501,7 +501,7 @@ Ages are real-world plausible for 1941–45. Facial hair follows Wehrmacht groom
 - **Balkenkreuz** (the straight-armed cross) is allowed on vehicles (spec).
 - Unit numerals on shoulder straps are allowed but kept **generic**: random 1–3 digit numbers, never a real notorious unit.
 
-### 5.5 SS-Gruppenführer Helmut Schleper ("the Butcher", M15)
+### 5.5 SS-Gruppenführer Helmut Schleper ("the Butcher", M16)
 The mission is titled *The End of the Butcher*. He is the only named German in BEL.
 
 | Field | Value |
@@ -511,7 +511,7 @@ The mission is titled *The End of the Butcher*. He is the only named German in B
 | Hair / facial hair | **Grey, close-cropped at the sides, thin on top and combed flat**; clean-shaven. **No glasses, no duelling scar, no moustache**: generic, to avoid any resemblance to a real person (see §0.2). |
 | Expression | Cold, bored contempt; hands clasped behind his back on his **garden walk** (spec: the walk loop in the W courtyard). |
 | Uniform | **Field-grey general's tunic** (1944 SS generals wore field grey, not black) with **silver-grey oak-leaf collar tabs on both sides** (general-rank tabs carry no runes, which is historically right *and* compliant). Silver shoulder boards, **a peaked cap with silver cords and a plain eagle-less cap badge** (no skull). Riding breeches, tall polished boots, leather gloves, a **grey leather greatcoat** over the shoulders (optional). A tiny **unreadable ribbon bar**. |
-| Retinue | Staff car (Citroën 15 or Kübelwagen per the M15 data); an aide (an officer type, 25–30, glasses 50 %). |
+| Retinue | Staff car (Citroën 15 or Kübelwagen per the M16 data); an aide (an officer type, 25–30, glasses 50 %). |
 | Silhouette | Must read at 25 px as "**wider and slower than every other officer**": the paunch plus the grey-leather greatcoat, and a slow, heavy walk (0.8× walk speed animation). |
 
 ---
@@ -537,7 +537,7 @@ Guests are prisoners when found (spec §3.5): **no belts, no weapons, dishevelle
 | Clothing | A **red felt chechia** (the Tunisian brimless cap) and a **crumpled light linen jacket** over a collarless shirt, loose trousers, worn leather shoes. Dignified, not a stereotype: a clerk or merchant who has been beaten, with bruises and a torn sleeve. |
 | Voice | Arabic- and French-accented English, quiet, quick. |
 
-### 6.3 Claude Gilbert and 4 prisoners (M17 *Before Dawn*, Alsace, 28 Nov 1944)
+### 6.3 Claude Gilbert and 4 prisoners (M18 *Before Dawn*, Alsace, 28 Nov 1944)
 | Field | Value |
 |---|---|
 | Identity | **Claude Gilbert**, a French Resistance leader [inferred from the name and setting], held with four others in the fenced camp. They move as one group and cannot crawl (spec §3.5). |
@@ -549,7 +549,7 @@ Guests are prisoners when found (spec §3.5): **no belts, no weapons, dishevelle
 Never seen in BEL: a voice only, British and clipped (spec §7: "the Colonel"). **Do not** create a face; if a speaker card is ever needed, use a **silhouette** behind the briefing slides.
 
 ### 6.5 Animals
-**Alsatian guard dogs** (M19 only; spec): black-and-tan, 30–38 kg. Seed-vary the saddle-patch size and ear set so that neighbouring dogs differ.
+**Alsatian guard dogs** (M20 only; spec): black-and-tan, 30–38 kg. Seed-vary the saddle-patch size and ear set so that neighbouring dogs differ.
 
 ---
 

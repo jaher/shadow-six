@@ -1,6 +1,6 @@
 /**
  * M9 A Courtesy Call (Bab el Qattara, 20 October 1942) second art pass: set dressing, kept in its own module so the
- * mission file only spreads it in (as M10's / M18's). Every piece that blocks stands ≥ 6 m off every guard's post and
+ * mission file only spreads it in (as M10's / M19's). Every piece that blocks stands ≥ 6 m off every guard's post and
  * beat, the patrols' alarm runs, the tanks' drive-outs, the tanker's way to the shed front, the Spy's walk in by the NE
  * road and our lorry's road (tests/unit/art-m09.test.mjs). What blocks is drawn and what is drawn blocks (the wreck and
  * the gun by their drawn models, the pit's sandbags B.LOW, the ammunition B.LOW).

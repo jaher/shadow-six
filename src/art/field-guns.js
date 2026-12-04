@@ -1,5 +1,5 @@
 /**
- * Procedural German field guns for the M20 art pass (art/castle-kit Geo, field-grey paint): the 2 cm Flakvierling 38
+ * Procedural German field guns for the M21 art pass (art/castle-kit Geo, field-grey paint): the 2 cm Flakvierling 38
  * (four barrels on a cruciform carriage with outriggers and jacks, armoured shield, magazines, seat) emplaced on the
  * ground or in a round masonry ring on a rampart, and a towed light field gun (split trail, spoked steel wheels,
  * shield, recoil cylinder). Visual only: the mission's footprints stay the gameplay ones.
@@ -198,7 +198,7 @@ export function buildRangeBerm(o) {
 }
 
 /**
- * The range's water-gate lever (M20 §7.1): a cast-iron sluice headstock on a concrete plinth — column, gearbox with a
+ * The range's water-gate lever (M21 §7.1): a cast-iron sluice headstock on a concrete plinth — column, gearbox with a
  * pitched lid and a stencilled plate, a long hand lever with a signal-red grip, a conduit to the wall — and, beside
  * it, an iron lamp post with a bracket and a caged lamp housing. Returns {group, lamp: [x, y, z]} (the flashing red
  * glass itself is the set-piece device's lamp, moved into the housing so its blink keeps working).

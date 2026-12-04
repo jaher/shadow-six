@@ -1,6 +1,6 @@
 /**
  * sneak.mjs waitTold (a wait told to video mode) lasts its own number of ticks whether the driver tries its condition
- * every tick or, as M20's solution does (its waits throttled to ten tries a second), every sixth: counted by the clock,
+ * every tick or, as M21's solution does (its waits throttled to ten tries a second), every sixth: counted by the clock,
  * not by the condition's calls (counting calls, a half-second wait ran three seconds, past its own timeout).
  */
 import { test, assert } from './lib.mjs';

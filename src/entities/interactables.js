@@ -161,7 +161,7 @@ export class Interactable extends Entity {
     const w = this.world;
     if (w) {
       for (const u of [...this.occupants]) { this.release(u); u.takeDamage?.(1e5, source, 'explosion'); }
-      // a post's crew (enemy spawn `structure`, e.g. M17's bunker gunner) goes with the post, wherever the blast was,
+      // a post's crew (enemy spawn `structure`, e.g. M18's bunker gunner) goes with the post, wherever the blast was,
       // and lies buried in its rubble: nobody comes upon that body
       const sid = this.tag ?? this.id;
       for (const e of [...(w.enemies || [])]) {
@@ -172,11 +172,11 @@ export class Interactable extends Entity {
       // anyone standing on a collapsing crest goes down with it
       if (this._crestCells?.length || this._deckFell) this._killOnCrest(source);
       // (`blastR`, structure def: the shock wave's own radius — physics/blast-apply's reach is 2.5x it — where twice the
-      // structure's radius is no blast: M18's 85 m bridge falling into the river threw every guard on the map)
+      // structure's radius is no blast: M19's 85 m bridge falling into the river threw every guard on the map)
       const blastR = this.params?.blastR ?? this.params?.structure?.blastR;
       w.events.emit('explosion', { x: this.x, z: this.z, radius: Math.max(4, this.radius * 2), kind: 'structure', source: this, ...(blastR != null ? { blastR } : {}) });
       // `silentDestroy` (structure def): the charges that bring it down are its noise — heard map-wide in that same tick
-      // (M18's bridge: the span's own 40 m noise sent seven guards on a second search in the third charge's tick)
+      // (M19's bridge: the span's own 40 m noise sent seven guards on a second search in the third charge's tick)
       if (!(this.params?.silentDestroy || this.params?.structure?.silentDestroy)) w.emitNoise?.(this.x, this.z, 40, 'explosion', this);
       // (`standing`: its wreck keeps the structure's stamps — visual nav, solids, body solids: world/map-builder.js)
       w.events.emit('structure:destroyed', { id: this.tag ?? this.id, type: this.interactKind, owner: this.owner, ...(this._standing ? { standing: true } : null) });
@@ -324,7 +324,7 @@ export class Interactable extends Entity {
   }
 
   /**
-   * Fuel structures with a walkable deck (M8's mission walkways, a library deck such as M17's elevated grating):
+   * Fuel structures with a walkable deck (M8's mission walkways, a library deck such as M18's elevated grating):
    * remember the raised cells over the footprint (cells standing > 1 m above the surrounding ground), so the deck goes
    * with the tanks (§7).
    */
@@ -919,7 +919,7 @@ export function createExtraction(x, z, r) {
 function clotheslineMesh(spec) {
   const g = makeClothesline({ uniform: true });
   // (visual only: `visualAt` [x, z] / `visualY` / `visualRot` stand the rack where the mission's art puts it, e.g. on
-  // M15's balcony B at 4.5 m against the wall; the use point stays the spec's x, z)
+  // M16's balcony B at 4.5 m against the wall; the use point stays the spec's x, z)
   g.position.set(spec.visualAt?.[0] ?? spec.x, spec.visualY ?? 0, spec.visualAt?.[1] ?? spec.z);
   g.rotation.y = -(spec.visualRot ?? spec.rot ?? spec.heading ?? 0);
   return g;

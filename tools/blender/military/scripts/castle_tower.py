@@ -1,4 +1,4 @@
-"""Castle corner tower (M20 octagonal castle kit): octagonal rubble-stone tower 8.4 m across, 16 m to the machicolated
+"""Castle corner tower (M21 octagonal castle kit): octagonal rubble-stone tower 8.4 m across, 16 m to the machicolated
 crenellated parapet, battered talus with dressed torus, dressed quoins on every angle, arrow slits low and barred
 lancet windows higher, courtyard door, flagged fighting platform, slender octagonal slate spire with lucarnes, finial
 and vane. Courtyard (door) side = north (+Y); curtain walls attach on the W and E faces.

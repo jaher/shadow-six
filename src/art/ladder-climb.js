@@ -182,7 +182,7 @@ function deckFeetO(F) {
   // (clear of a wall's inner face behind the top: a palisade over its walk — he comes down on the walk, not into it)
   if (F.inner != null) o = Math.min(o, F.inner - LADDER.clearIn + 0.05);
   // (the link's end a short way on: there, not a step short of it — a walk of a few cm started with the trailing boot
-  // back in the parapet behind him, M20's L_in)
+  // back in the parapet behind him, M21's L_in)
   if (F.topO < o && o - F.topO < 0.45) o = F.topO;
   return o;
 }
@@ -558,12 +558,12 @@ export function ladderClimb(m, dt, guard) {
         // it folds right up, its knee turning over from one frame to the next — then down onto the top as the trailing
         // leg comes over)
         const yHi = Math.min(ov + 0.45, yTop + G.ballH + G.ankleRise + 0.93 * G.leg);
-        // (on a thick wall — M20's parapets, 0.9 m — only just over its front as the trailing foot leaves the top rung,
+        // (on a thick wall — M21's parapets, 0.9 m — only just over its front as the trailing foot leaves the top rung,
         // then on to the seat: at its middle the hip was out of that leg's reach and pulled the foot off the rung)
         const o38 = Math.max(V.oMid + 0.05, V.oF - 0.15);
         pelO = keyed([[0, o0], [0.22, 0.32], [0.38, o38], [0.5, V.oMid - 0.05], [0.62, V.oIn - 0.1], [0.8, V.oIn - 0.24], [1, V.oDeck - 0.05]], vu);
         // (the hip over the wall's front as the trailing foot leaves the top rung: no further than that leg reaches
-        // from there — M20's embrasures, the foot pulled off its rung 3-14 cm a moment early)
+        // from there — M21's embrasures, the foot pulled off its rung 3-14 cm a moment early)
         const y38r = topL.ys + G.ballH + G.ankleRise + Math.sqrt(Math.max(0.01, (0.95 * G.leg) ** 2 - (o38 - G.ankleOut) ** 2));
         pelY = keyed([[0, yTop + hipClimb], [0.22, Math.max(yTop + hipClimb, yHi)], [0.38, Math.max(yTop + hipClimb, Math.min(Math.max(ov + 0.28, yHi - 0.12), y38r))], [0.5, ov + 0.16], [0.62, ov + 0.07], [0.8, dk + hipDeck * 0.78], [1, dk + hipDeck]], vu);
         const swing = (u0, u1, from, side, out = 0) => {
@@ -573,14 +573,14 @@ export function ladderClimb(m, dt, guard) {
           const sd = side === 'l' ? 1 : -1, w = sd * K.footW, wo = sd * (K.footW + out);
           const t = clamp((vu - u0) / (u1 - u0), 0, 1);
           if (t <= 0) return { p: from.p.clone(), zone: 'rung', ys: from.ys };
-          // (the ball a foot's length off the inner face: the heel behind it went into the parapet, M20's embrasures)
+          // (the ball a foot's length off the inner face: the heel behind it went into the parapet, M21's embrasures)
           const hang = atHeight(F, Math.max(dk + G.ballH + 0.05, pelY - G.leg * 0.85), V.oIn - 0.26, w, new Vector3());
           if (t >= 1) return { p: hang, zone: 'moving', ys: dk };
           // (the trailing leg wide of the hip, its knee raised: up in front of the face out to the side, over the top
           // beside the seat — brought over close by the hip, its ankle passed through the hip joint and the knee
           // turned over in a frame)
           // (up inside the stiles first: a built ladder's stand 0.35 m over the wall top — the foot and knee out to the
-          // side in front of them went into them, M15's, M20's turret — out wide only behind them, over the top)
+          // side in front of them went into them, M16's, M21's turret — out wide only behind them, over the top)
           const way = out > 0.05 ? [from.p, atHeight(F, ov + 0.2, V.oF + 0.15, w, new Vector3()), atHeight(F, ov + 0.22, V.oF - 0.1, sd * (K.footW + out * 0.6), new Vector3()), atHeight(F, ov + 0.14, V.oIn - 0.05, wo, new Vector3()), hang]
             : [from.p, atHeight(F, ov + 0.15, V.oF + 0.05, wo, new Vector3()), atHeight(F, ov + 0.12, V.oIn - 0.1, wo, new Vector3()), hang];
           return { p: along(way, smooth(t)), zone: 'moving', ys: from.ys };
@@ -800,14 +800,14 @@ export function ladderClimb(m, dt, guard) {
         // way, its knee out to the side — a knee pointed along the leg would flip from one frame to the next)
         const trail = VT?.mode === 'vault' && s === 'l';
         // (a foot still on its rung in the move: the climb's own knee, inside the stiles — the trailing knee out to the
-        // side went past a built ladder's stile standing over the wall top and into it, M2's camp ladder, M15's,
-        // M20's turret — turning to the move's as it lifts off)
+        // side went past a built ladder's stile standing over the wall top and into it, M2's camp ladder, M16's,
+        // M21's turret — turning to the move's as it lifts off)
         const lift = !VT ? 0 : VT.mode === 'vault' ? (s === 'l' ? 0.38 : 0.12) : (s === 'l' ? 0.48 : 0.1);
         const onRung = !!VT && vu < lift + 0.06;
         if (onRung) splay = K.splay;
         // (the vault's trailing leg, its foot still on the top rung as the body goes in over the wall: the knee up and
         // over the edge in front of the wall — pointed on at the ladder, the hip over the top, it went into the wall's
-        // top: M2's stakes, M15's; then, as it lifts, the move's own knee: forward, up and a little out — whichever way
+        // top: M2's stakes, M16's; then, as it lifts, the move's own knee: forward, up and a little out — whichever way
         // the leg points, down to the rung, out to the side, down past the wall, a clear way to point (out only, it
         // turned over with the foot out to the side; well out, into a built ladder's stile over the top)
         const bUp = VT && trail ? smooth((vu - 0.15) / 0.15) : 0, bl = VT ? smooth((vu - lift + 0.02) / 0.08) : 0;

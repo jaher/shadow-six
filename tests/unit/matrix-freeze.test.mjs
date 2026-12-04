@@ -2,7 +2,7 @@
  * engine/matrix-freeze.js withSceneMatrices: a burst of renders of one scene (the load's vehicle warm-up frames: main
  * pass, GTAO normals, x-ray, mirror…) updates the scene's world matrices once, not once per render — three's
  * WebGLRenderer.render() walks the whole scene for its matrices on every call while scene.matrixWorldAutoUpdate is on
- * (M18's load: ~900 whole-scene walks, ~4 s of main thread). The matrices the renders see are those of the moment.
+ * (M19's load: ~900 whole-scene walks, ~4 s of main thread). The matrices the renders see are those of the moment.
  */
 import { test, assert } from './lib.mjs';
 import * as THREE from 'three';

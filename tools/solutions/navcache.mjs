@@ -6,7 +6,7 @@
  *                                                 navcache/<id>.easy.json, read by headless.mjs for --easy runs)
  *
  * The headless sim builds the map without meshes; the game measures a good deal on its drawn art, and a headless man
- * that walked, saw or fell on the mesh-less build left the game's run within seconds (M3, M4, M13, M17, M19 never won
+ * that walked, saw or fell on the mesh-less build left the game's run within seconds (M3, M4, M13, M18, M20 never won
  * headless). This loads the mission in the real game (headless GPU Chromium), and writes to
  * tools/solutions/navcache/<id>.json what the game has that the headless build lacks:
  *   - the whole NavGrid (grid-snap.mjs: every layer, stamp tables, links) — nav stamps, visibility, hulls, overhead, tops;

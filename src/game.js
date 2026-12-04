@@ -457,7 +457,7 @@ export class Game {
       for (const it of world.interactables || []) {
         if (staged.has(it)) continue;
         const ud = it.object3d?.userData, tag = it.tag ?? it.spawn?.id ?? it.id;
-        // (a target only a mission set-piece can bring down — M18's bridge, `indestructible` to anything but its three
+        // (a target only a mission set-piece can bring down — M19's bridge, `indestructible` to anything but its three
         // charges together: multi_charge — is staged too: its ruin was built in the blast's tick, ~0.7 ms of it)
         const f = !it.destroyed && ((it.destructible && ud?.stageAlways) || targets.has(tag)) ? ud?.prepareDestroy : null;
         const rr = f ? safe(() => f(), 'ruin staging') : null;
@@ -541,15 +541,15 @@ export class Game {
     // textures still loading: dark surfaces for the first frames), and not after the warm-up either (its programs then
     // compiled during play, the first time the camera saw them: M11's crater wellhead, a 167 ms frame in video mode).
     // The script finds it built (missions/setpieces.js; idempotent, no sim state)
-    await safeAsync(() => def.script?.visuals?.(world), 'mission visuals'); // (may be a sliced job: M20's castle)
+    await safeAsync(() => def.script?.visuals?.(world), 'mission visuals'); // (may be a sliced job: M21's castle)
     if (this.world !== world) return prog.cancel(), world;
-    // (and the ruins of what those visuals swapped in — M20's V2s, a library model in place of the placeholder: their
+    // (and the ruins of what those visuals swapped in — M21's V2s, a library model in place of the placeholder: their
     // wrecks were built, their models fetched, in the second blast's tick)
     await stageRuins();
     if (this.world !== world) return prog.cancel(), world;
-    // what that art drew in place of a structure's placeholder (`userData.artSwapped`: M20's masonry over its levels'
+    // what that art drew in place of a structure's placeholder (`userData.artSwapped`: M21's masonry over its levels'
     // rock) is what a body is laid clear of: its standing visuals measured again on it (map-builder restampStandingG)
-    // (measured once all of it is drawn: a library model swapped in may still be loading — M20's V2s over a slow link
+    // (measured once all of it is drawn: a library model swapped in may still be loading — M21's V2s over a slow link
     // were measured with nothing drawn yet, and played unstamped: engine/gameplay-inputs.js)
     const artReady = [...(world.structures?.values?.() || [])].map((s) => s?.object3d?.userData?.artSwapped && s.object3d.userData.artReady).filter((p) => p && typeof p.then === 'function');
     if (artReady.length) await safeAsync(() => awaitGameplayInput(Promise.allSettled(artReady), 'the mission art\'s library models'), 'mission art');
@@ -579,7 +579,7 @@ export class Game {
     if (this.world !== world) { safe(() => raftWarm?.done(), 'raft warm-up'); return prog.cancel(), world; }
     // (+ the Spy's take and dressing props: her caps as loose props, the officer's cap, U's bundle — art/spy-actions.js)
     const spyWarm = safe(() => spyWarmObjects(world), 'spy warm-up');
-    // (+ what the mission puts on later — a look its script gives buildings at a blast, M15's ruined wing: the def's
+    // (+ what the mission puts on later — a look its script gives buildings at a blast, M16's ruined wing: the def's
     // `warmObjects(world)` → {objects, done}, drawn in this frame only)
     const missionWarm = safe(() => def.warmObjects?.(world), 'mission warm-up');
     // (+ a fuel blast's flying drum shell: render/vfx warmObjects)
@@ -772,7 +772,7 @@ export class Game {
       const path = safe(() => this.selection?._pathLine?.(0), 'warm path');
       if (path) path.visible = true; // (made once, hidden again below: shown on every call — a warm-up frame runs in parts)
       // (and a selection ring with its x-ray ghost: the ghost draws only while the selected man is wholly hidden — the
-      // Marine under water, M18's dive — so its program came first mid-play; XRayPass draws it here with the path's)
+      // Marine under water, M19's dive — so its program came first mid-play; XRayPass draws it here with the path's)
       const ringNew = !this.selection?.rings?.[0], ring = safe(() => this.selection?._ring?.(0), 'warm ring'), ringGhost = ring?.children?.[0];
       if (ring) { few.push(ring, 'visible', ringNew ? false : ring.visible); ring.visible = true; }
       if (ringGhost) { few.push(ringGhost, 'visible', ringGhost.visible); ringGhost.visible = true; }
@@ -1048,7 +1048,7 @@ export class Game {
     const w = this.world;
     const alive = w.commandos.filter((c) => c.alive !== false && !c.removed);
     const jailed = (c) => c.state === 'jailed' || c.state === 'captured';
-    // §8.1 alarm-fail scripts (M13 sub shelled, M15 general escaped, M16 bridge blown …): src/missions/setpieces.js
+    // §8.1 alarm-fail scripts (M13 sub shelled, M16 general escaped, M17 bridge blown …): src/missions/setpieces.js
     if (w.scriptFail) return { code: 'script', reason: w.scriptFail };
     if (w.commandos.length && alive.every(jailed)) return { code: 'allLost', reason: 'ALL YOUR MEN HAVE DIED OR HAVE BEEN CAPTURED.' };
     if (CONFIG.mission.failOnCommandoDeath && w.commandos.some((c) => c.alive === false)) return { code: 'died', reason: 'ONE OR MORE OF YOUR MEN DIED…' };
@@ -1390,7 +1390,7 @@ export class Game {
 
   /**
    * Built ladders follow their links (a raised ladder shows once lowered). A mission script draws its own scenery on
-   * its first tick: the ladders are measured again then, once (a script with `.visuals` — M20's castle — had its
+   * its first tick: the ladders are measured again then, once (a script with `.visuals` — M21's castle — had its
    * scenery built and the ladders measured again as the load ended: `late` already).
    */
   _laddersFrame(w) {

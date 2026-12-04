@@ -326,7 +326,7 @@ const chainFuel = (w, other) => {
 };
 
 // ---------------------------------------------------------------- barbed wire (docs/barbed-wire.md §12)
-/** The M4–M20 wire pass: see-through, uncrossable (B.FENCE) runs added where the wire belongs; none crosses a route
+/** The M4–M21 wire pass: see-through, uncrossable (B.FENCE) runs added where the wire belongs; none crosses a route
  *  or lengthens an approach (tests/unit/wire-placements.test.mjs). Drawn by the map's wire layer (art/wire-obstacles.js). */
 const WIRE_PASS = [
   // harbour wire: concertina along the outer faces of the SW mole (by the pier gun) and the empty NW mole (no ramp, no post)

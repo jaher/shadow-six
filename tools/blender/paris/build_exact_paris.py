@@ -15,7 +15,7 @@ DRIVEN BY REAL 1940 PARIS OCCUPATION PHOTOGRAPHS (Roger-Viollet / Library of Con
      10. `atelier_verriere`       — Weathered red-brick studio/workshop with giant multi-pane arched windows & glass verrière roof
 
 100% AUTOMATED PATH / TRAIL / QUAY / STREET CLEARANCE AUDIT:
-  - Parses EVERY road, sidewalk, quay, gravel promenade & dirt footpath directly from src/missions/m21_paris_burning.js
+  - Parses EVERY road, sidewalk, quay, gravel promenade & dirt footpath directly from src/missions/m15_paris_burning.js
   - Guarantees ZERO building footprints overlap or encroach upon ANY path, trail, quay, or street (enforced by assertion!).
 """
 
@@ -31,9 +31,9 @@ from mathutils import Vector, Matrix
 sys.path.insert(0, os.path.dirname(__file__))
 from build_paris_landmarks import MeshBuilder, MAT_DEFS, clear_scene, get_mat, OUT_DIR
 
-MISSION_JS_PATH = "/workspace/src/missions/m21_paris_burning.js"
+MISSION_JS_PATH = "/workspace/src/missions/m15_paris_burning.js"
 
-# Extended 1940 occupied-Paris architectural material palette (matched in src/art/m21-paris.js)
+# Extended 1940 occupied-Paris architectural material palette (matched in src/art/m15-paris.js)
 MAT_DEFS.update({
     "obelisk_granite":     ((0.76, 0.62, 0.56, 1.0), 0.70, 0.05),
     "dome_gold":           ((0.74, 0.60, 0.26, 1.0), 0.48, 0.62),
@@ -2236,11 +2236,11 @@ def add_varied_paris_ilot(B, pts, seed_idx, is_etoile=False, is_apron=False):
 
 # ================================================================== 4. LIVE ROAD/TRAIL/QUAY PARSER & 100% ZERO-OVERLAP AUDIT!
 def load_mission_roads_from_js():
-    """Parse EVERY SINGLE road, footpath, dirt trail, gravel promenade & quay directly from src/missions/m21_paris_burning.js!"""
+    """Parse EVERY SINGLE road, footpath, dirt trail, gravel promenade & quay directly from src/missions/m15_paris_burning.js!"""
     txt = open(MISSION_JS_PATH, "r", encoding="utf-8").read()
     m_block = re.search(r"const ROADS\s*=\s*\[(.*?)\n\];", txt, re.S)
     if not m_block:
-        raise RuntimeError("Could not parse ROADS array from m21_paris_burning.js!")
+        raise RuntimeError("Could not parse ROADS array from m15_paris_burning.js!")
     roads_body = m_block.group(1)
     parsed = []
     # Match each road object `{ id: '...', ... points: [[x, z], ...] }`
@@ -2258,7 +2258,7 @@ def load_mission_roads_from_js():
             # On roads without an explicit road sidewalk (sw == 0), leave room for the block's own 1.0 m sidewalk + curb!
             hw = width * 0.5 + (sw + 0.55 if sw > 0 else 1.35)
             parsed.append((rid, pts, hw))
-    print(f"[PATH AUDIT] Parsed {len(parsed)} roads/trails/footpaths/quays directly from m21_paris_burning.js.")
+    print(f"[PATH AUDIT] Parsed {len(parsed)} roads/trails/footpaths/quays directly from m15_paris_burning.js.")
     return parsed
 
 

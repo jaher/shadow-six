@@ -93,7 +93,7 @@ const WORK_CHECK = 4096;
 
 // The rasters below sample a triangle every 0.4-0.5 cell: each cell is hit by several samples. A sample's cell is kept
 // under a small integer key (both indices within ±CELL_OFF; "i,j" otherwise) and turned into the "i,j" the results
-// keep once per cell, after the raster (a template string and its hash for every sample were most of M18's load
+// keep once per cell, after the raster (a template string and its hash for every sample were most of M19's load
 // stamps: ~3 s). Same cells, same values, same first-seen order.
 const CELL_OFF = 1 << 13, CELL_MUL = 1 << 14;
 /** A raster cell's key: a small integer (a Smi) for |i|, |j| < CELL_OFF, else the "i,j" string itself. */

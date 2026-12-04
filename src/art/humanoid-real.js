@@ -41,6 +41,7 @@ import { onDepthPass } from '../engine/depth-merge.js';
 import { assignShadowVariant } from '../engine/program-variants.js';
 import { PERF } from '../engine/perf-flags.js';
 import { depthLodParts, depthSwapOn, depthSwapOff } from './depth-lod.js';
+import { seedKey } from '../core/mission-ids.js';
 
 const ROOT = new URL('../../assets/characters/', import.meta.url);
 const url = (p) => new URL(p, ROOT).href;
@@ -113,9 +114,9 @@ const view = { px: 40, frustum: null, tick: 0 };
  * Depth LOD: the depth passes (the sun shadow map and the GTAO normal/depth prepass, engine/depth-merge.js inDepthPass)
  * draw each man one LOD coarser than his colour pass: LOD2 at the default 1x view, LOD1 zoomed in or at ?debug's
  * full-detail density. They only need his shape at the shadow map's and the AO's resolution, where the next LOD's
- * silhouette and normals give the same picture (M15's default view, 1280x720: 44 pixels differ by more than 16 levels,
+ * silhouette and normals give the same picture (M16's default view, 1280x720: 44 pixels differ by more than 16 levels,
  * single edge pixels, at most 67; at zoom 2 46 pixels, at most 44; side by side no difference to see), while the skinned
- * triangles and vertices of those passes halve (M15: 51k of a 1.49 M frame). Which parts to hide and show is asked of
+ * triangles and vertices of those passes halve (M16: 51k of a 1.49 M frame). Which parts to hide and show is asked of
  * his runtime (its setLOD one step down, then back: the visibility diff) outside any render, whenever his LOD, outfit or
  * body changed; a depth pass only flips those flags and leaves a man alone whose parts are not as they were found then
  * (a warm frame hiding duplicates, a part shown since). PERF.depthLod off = the colour LOD everywhere.
@@ -278,7 +279,8 @@ export function assignEnemyLooks(missionId, spawns) {
   const R = LIB && LIB.rt.enemies; if (!R) throw new Error('[humanoid-real] enemies not loaded');
   const sp = spawns.map(s => ({ id: String(s.id), type: enemyType(s.soldierType || s.type, s.theatre), x: s.x || 0, z: s.z || 0, squad: s.squad || null }))
     .filter(s => R.E.variantsByType[s.type]);
-  const picks = R.SK.assignSquadVariants(missionId, sp, R.E.variantsByType);
+  // (seeded with the id the mission had before the 2026-12 renumbering: the same men as always, core/mission-ids.js)
+  const picks = R.SK.assignSquadVariants(seedKey(missionId), sp, R.E.variantsByType);
   const out = new Map();
   for (const [sid, v] of picks) { R.picks.set(`${missionId}:${sid}`, v); out.set(sid, v.id); }
   return out;
@@ -333,10 +335,10 @@ function resolve(opts) {
   if (faction !== 'enemy') return { id: C[opts.role] ? opts.role : C[opts.guestId] ? opts.guestId : 'prisoner_worker' };
   const key = `${opts.missionId ?? 0}:${opts.spawnId ?? opts.seed ?? 'auto' + autoSeed++}`;
   const type = enemyType(opts.soldierType, opts.theatre);
-  if (type === 'dog') { const d = Object.keys(C).filter(k => C[k].group === 'dogs'); return { id: d[fnv1a(key) % d.length] }; }
+  if (type === 'dog') { const d = Object.keys(C).filter(k => C[k].group === 'dogs'); return { id: d[fnv1a(seedKey(key)) % d.length] }; }
   const pick = opts.variantId || (LIB.rt.enemies && LIB.rt.enemies.picks.get(key) || {}).id;
   const list = man.enemyTypes[type] || man.enemyTypes.rifleman;
-  return { id: pick || list[fnv1a(key) % list.length], key };
+  return { id: pick || list[fnv1a(seedKey(key)) % list.length], key };
 }
 
 function inView(root, radius = 1.3) {
@@ -462,7 +464,7 @@ export function createRealHumanoid(opts = {}) {
       const { E, SK } = LIB.rt.enemies;
       const variant = E.variantsByType[e.soldierType].find(v => v.id === id);
       const spawn = { id: String(opts.spawnId ?? opts.seed ?? R.key ?? id), type: e.soldierType, x: opts.x || 0, z: opts.z || 0, squad: opts.squad || null };
-      return SK.spawnSquadMember(E, opts.missionId ?? 0, spawn, variant, { posture: opts.posture !== false, extras: opts.extras !== false });
+      return SK.spawnSquadMember(E, seedKey(opts.missionId ?? 0), spawn, variant, { posture: opts.posture !== false, extras: opts.extras !== false });
     }
     const rt = LIB.rt[e.runtime]; const tpl = await template(id);
     const h = rt.create(tpl, { id, disguiseTpl });

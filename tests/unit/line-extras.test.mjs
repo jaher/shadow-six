@@ -68,12 +68,12 @@ test('line extras: every line, stamp and fan lies on its map (or runs off an edg
   }
 });
 
-test('line extras: road references match a road of the mission (M20: no-op if the castle lane re-laid it), areas name pavements', () => {
+test('line extras: road references match a road of the mission (M21: no-op if the castle lane re-laid it), areas name pavements', () => {
   for (const [id, ex] of Object.entries(LINE_EXTRAS)) {
     const m = byId.get(id), net = normalizeRoadNetwork(m);
     for (const [k, r] of (ex.roads || []).entries()) {
       const hits = net.roads.filter((road) => roadMatches(r.match, road));
-      if (id === 'm20' && !hits.length) continue; // (matched by geometry: a road the castle lane re-laid elsewhere is a no-op)
+      if (id === 'm21' && !hits.length) continue; // (matched by geometry: a road the castle lane re-laid elsewhere is a no-op)
       assert.ok(hits.length >= 1, `${id} road option ${k} (near ${r.match?.near}) matches no road`);
       assert.ok(hits.length <= 3, `${id} road option ${k} (near ${r.match?.near}) matches ${hits.length} roads (ambiguous)`);
     }
@@ -225,9 +225,9 @@ const IN_GAME_MOVES = {
   m08: [['palm_3', 38.66, 59.3]],
   m11: [['brl_q3', 95.74, 41.63], ['bush_s1', 47.27, 122.92], ['crates_c1', 46.66, 134.59], ['bush_sw4', 39.81, 127.45]],
   m14: [['rk_g3a', 71.44, 60.91]],
-  m15: [['cypress_1', 44.55, 5.06]],
-  m19: [['v2_w_gantry', 123.86, 38.99]],
-  m20: [['pole_4', 138.43, 132.07]],
+  m16: [['cypress_1', 44.55, 5.06]],
+  m20: [['v2_w_gantry', 123.86, 38.99]],
+  m21: [['pole_4', 138.43, 132.07]],
 };
 test('line extras: a wheel line keeps its whole width off everything standing; a trodden line its trodden core; neither crosses a fence or wall but at a gate', () => {
   // what stands: the mission's structures with a footprint (oriented w × d, or r; a bare point is a 0.25 m post; tree

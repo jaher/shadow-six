@@ -193,7 +193,7 @@ function burnTick(w, dt, dir) {
   const goal = S.g3Index ? S.spots.stove : onDesk ? S.spots.study : [loose.x, loose.z];
   B.leg = S.g3Index ? 'stove' : onDesk ? 'study' : 'floor';
   const b = g3.brain;
-  // he runs (ALARM_RUN: the brain's scripted runner, the same state the M16 engineers use); re-ordered if anything
+  // he runs (ALARM_RUN: the brain's scripted runner, the same state the M17 engineers use); re-ordered if anything
   // (a noise, a body, a knock-out, a load) turned him aside or left him standing short of his goal
   const d = Math.hypot(g3.x - goal[0], g3.z - goal[1]);
   const reach = B.leg === 'stove' ? E05.stoveReach : B.leg === 'study' ? E05.stoveReach : E05.pickReach;

@@ -1,7 +1,7 @@
 /**
  * Open chimney flues on screen (art/chimney-flues.js; user 2026-10-15: "Looking at mission 3 the chimneys are covered
  * by snow. They should have kind of a hole for smoke to flow out"). At the game camera, zoom 2 and 1, every chimney
- * stack / pot of the library buildings in M3 (snow), M7 (snow: kit houses, Nissen hut) and M15 (temperate, clay pots)
+ * stack / pot of the library buildings in M3 (snow), M7 (snow: kit houses, Nissen hut) and M16 (temperate, clay pots)
  * shows a dark opening: the pixels over the flue (at the rim's height) are dark, the coping round a stack's flue is
  * not (snow or stone); the smoke (ambient pool) and the falling snow are hidden while sampling. The kit houses' own
  * stacks (where drawn) and the FX placeholder stacks open the same way; every plume leaves a flue mouth.
@@ -9,7 +9,7 @@
 export const timeout = 600_000;
 
 export default async function chimneyFlues(page, t) {
-  for (const mission of ['m03', 'm07', 'm15']) {
+  for (const mission of ['m03', 'm07', 'm16']) {
     const r = await page.evaluate(async ({ mission }) => {
       const g = window.__game, G = g.game; await g.loadMission(mission); g.start(); await G.mapHandle?.ready;
       for (let i = 0; i < 16; i++) g.advance(0.25);
@@ -75,7 +75,7 @@ export default async function chimneyFlues(page, t) {
       return out;
     }, { mission });
     t.log(JSON.stringify({ mission, n: r.flues.length, kit: r.kit, fx: r.fxChimneys, flues: r.flues.map((f) => `${f.id}/${f.kind}:${JSON.stringify(f.res)}`) }));
-    t.ok(r.flues.length >= { m03: 6, m07: 7, m15: 20 }[mission], `${mission}: opened flues on screen (${r.flues.length})`);
+    t.ok(r.flues.length >= { m03: 6, m07: 7, m16: 20 }[mission], `${mission}: opened flues on screen (${r.flues.length})`);
     for (const f of r.flues) for (const zoom of [2, 1]) {
       const q = f.res[zoom];
       // zoom 1: a pot's 12 cm opening is ~5 px across → the 3 × 3 median still inside it

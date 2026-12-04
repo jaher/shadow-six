@@ -1,6 +1,6 @@
 /**
  * M10 Operation Icarus (El Agheila, 14 November 1942) second art pass: set dressing, kept in its own module so the
- * mission file only spreads it in (as M16's / M18's). Every piece that blocks stands ≥ 6 m off every guard's post and
+ * mission file only spreads it in (as M17's / M19's). Every piece that blocks stands ≥ 6 m off every guard's post and
  * beat, the barracks squads' runs, the tanks' drives and the dossier's solution walks (the W map-edge run to the
  * compound's NW corner, the decoy at its SW corner, the Sniper's way along the outside of the S wall), and out of the
  * Junkers' take-off sweep (tests/unit/art-m10.test.mjs). What blocks is drawn and what is drawn blocks (the armoured

@@ -1,4 +1,4 @@
-"""German wooden barrack hut (Mannschaftsbaracke / RAD hut) for the M20 castle courts and B5 (building-inventory
+"""German wooden barrack hut (Mannschaftsbaracke / RAD hut) for the M21 castle courts and B5 (building-inventory
 `hut_timber_barrack`): a timber frame on a low rubble plinth, small casement windows with plank shutters, a door on each
 long side with timber steps, a stovepipe through the roof, firewood, a rain butt and a notice board.
  a = vertical board-and-batten, creosote brown, grey tar-paper roof on battens

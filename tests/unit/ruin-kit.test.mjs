@@ -23,7 +23,7 @@ const mission = (id) => MISSIONS.find((m) => m.id === id);
 /** Every ruin wall / stub the kit draws, with its mission's theatre. */
 function ruinDefs() {
   const out = [];
-  for (const id of ['m08', 'm09', 'm10', 'm11', 'm15', 'm16', 'm18', 'm19']) {
+  for (const id of ['m08', 'm09', 'm10', 'm11', 'm16', 'm17', 'm19', 'm20']) {
     const m = mission(id);
     for (const s of m.structures) {
       const v = String(s.variant ?? '');
@@ -155,7 +155,7 @@ test('ruin kit: visual only — clip = false on the group and every mesh; the ga
     kit.traverse((o) => { if (o.isMesh) { assert.equal(o.userData.clip, false); assert.notEqual(o.material.visible, false); } });
     // the proxy (the old look): never drawn, its material names kept, no shadow
     let proxies = 0;
-    g.traverse((o) => { if (o.isMesh && o.userData.navProxy) { proxies++; assert.equal(o.material.visible, false); assert.ok(/^dressing:|:burnt|m19|brick-heap|^$/.test(o.material.name) || o.material.name.length > 0, o.material.name); assert.equal(o.castShadow, false); } });
+    g.traverse((o) => { if (o.isMesh && o.userData.navProxy) { proxies++; assert.equal(o.material.visible, false); assert.ok(/^dressing:|:burnt|m20|brick-heap|^$/.test(o.material.name) || o.material.name.length > 0, o.material.name); assert.equal(o.castShadow, false); } });
     assert.ok(proxies > 0, `${m.id} ${s.id}: the old look stays as the stamping source`);
     // the measures with and without the kit are the same (it is skipped) — and would not be, were it measured
     const bands = [{ minY: 0.3, maxY: 1.8, cell: 0.25, close: 0 }, { minY: 0.12, maxY: 0.3, cell: 0.25, close: 0 }];

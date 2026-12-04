@@ -1,7 +1,7 @@
 /**
- * The green case of German demolition charges on the M18 bridge island (dossier §5.1 `crate_bombs`, "an olive-green
+ * The green case of German demolition charges on the M19 bridge island (dossier §5.1 `crate_bombs`, "an olive-green
  * box"; the walkthroughs' "explosives in the green case"): an olive-painted plank chest with a fitted lid, two batten
- * bands, steel corner irons and hasps, a rope becket at each end and a paper label on the front (M18 second art pass;
+ * bands, steel corner irons and hasps, a rope becket at each end and a paper label on the front (M19 second art pass;
  * it drew as two bare plank crates). The Sapper's charges are the pickup lying in it (its small crate stays inside the
  * chest). Fills the def's w × d × h, local +X along w, +Z the front; origin on the ground. Plain colours in node.
  * @module art/explosives-case

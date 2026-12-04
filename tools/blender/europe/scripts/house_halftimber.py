@@ -7,7 +7,7 @@
      dormers + eyebrow vents and snow hooks.
  c = Picard / Flemish border: square framing with brick nogging, deep jetty on a moulded bressummer + joist ends,
      slate roof with ridge tiles / repairs / dormer, downpipes that follow the jettied wall line.
- d = Breisgau (Freiburg, M20 range barracks): red-sandstone ground floor, one jettied Fachwerk storey with Mann bracing,
+ d = Breisgau (Freiburg, M21 range barracks): red-sandstone ground floor, one jettied Fachwerk storey with Mann bracing,
      dark slate roof with dormers, a round corner turret (stair tower) with a slate cone and the flag on its finial
  e = Baden village house with a Dachreiter (small bell turret on the ridge, louvred, slate spire, weathervane)
  suffix '-ruin': shelled (stepped blast through the frame with broken studs + hanging nogging, splintered roof, heaps)

@@ -65,7 +65,7 @@ export class AIDirector {
    * §4.3 (M14 review): a rowboat under way with a commando at the oars is seen like a standing commando.
    * Every reacting enemy whose cone covers it taints it, fights it and raises his zone (the MG fire that sinks it,
    * dossier m14 §6.1). A beached or drifting boat does not count; rafts, armed boats and spawns flagged
-   * `suspicious: false` (M7, M19 keep their verified behaviour) are left alone.
+   * `suspicious: false` (M7, M20 keep their verified behaviour) are left alone.
    */
   _rowedBoats() {
     const w = this.world;

@@ -172,7 +172,7 @@ export function applyExplosion(world, x, z, cls, source = null, opts = {}) {
   }
   if (opts.emit !== false) {
     world.events.emit('explosion', { x, z, radius: reach, kind: cls, source, accident: !!opts.accident });
-    // accidents (M15 scripted blast) and the tanker's second (barrel) blast make no extra noise
+    // accidents (M16 scripted blast) and the tanker's second (barrel) blast make no extra noise
     // map-wide (§4.9) unless the mission caps how far a blast pulls investigators (`explosionPull` m, M11 D2)
     if (!opts.silent && !opts.accident) world.emitNoise(x, z, world.mission?.explosionPull ?? MAP_WIDE, 'explosion', killer, 3);
   }

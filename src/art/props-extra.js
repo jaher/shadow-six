@@ -49,7 +49,7 @@ function kitExtraMesh(type, p, ctx) {
     case 'v2_rocket': return /lying|meiller/.test(String(p.variant || '')) ? null : buildV2Rocket(p);
     case 'launch_pad': return /table|firing/.test(String(p.variant || '')) ? buildFiringTable(p) : null;
     case 'conveyor': return buildConveyor(p);
-    // `carved: true`: the mission cuts the gorge into the terrain (`carves`, art/terrain/carve.js, M17): no boulder-rim kit
+    // `carved: true`: the mission cuts the gorge into the terrain (`carves`, art/terrain/carve.js, M18): no boulder-rim kit
     case 'ravine': return p.carved ? Object.assign(new THREE.Group(), { name: 'kit:gorge:carved' }) : buildGorge(p);
     case 'rail_bridge': return buildRailBridge(p);
     case 'garage': case 'tank_shed': return buildKitShed(p, th);
@@ -488,7 +488,7 @@ function bar(g, x0, y0, x1, y1, z, t, mat) {
 }
 
 /**
- * Open through-truss sides for a `deck` bridge (M16 review: a solid 14 m slab hid the deck, the men on it and the
+ * Open through-truss sides for a `deck` bridge (M17 review: a solid 14 m slab hid the deck, the men on it and the
  * island). Pratt panels of height `trussH` (default min(h, 7)) on both sides, portal struts across the ends and,
  * with `arch: [x0, x1]` (local metres along the span), a bowstring arch rising to `h` with vertical hangers.
  */

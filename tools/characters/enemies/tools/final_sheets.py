@@ -20,7 +20,7 @@ def label(im, text, xy=(6, 6)):
 W = 1280
 lu = Image.open(os.path.join(F, 'roster_lineup.png')).convert('RGB')
 lu = lu.resize((W, int(lu.height * W / lu.width)), Image.LANCZOS)
-label(lu, 'German enemy roster: rifleman, trooper, sentry (greatcoat), NCO, officer, MG, engineer / crew, Afrika Korps x3, winter x2, Schleper (M15)')
+label(lu, 'German enemy roster: rifleman, trooper, sentry (greatcoat), NCO, officer, MG, engineer / crew, Afrika Korps x3, winter x2, Schleper (M16)')
 g1 = Image.open(os.path.join(F, 'g_game1x.png')).convert('RGB')
 g2 = Image.open(os.path.join(F, 'g_game2x.png')).convert('RGB')
 cw = W // 2

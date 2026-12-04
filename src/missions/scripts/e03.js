@@ -8,7 +8,7 @@
  *   - the rope ferry rides its cable (bcd_cable_ferry), the Marine at the rope;
  *   - o1 is done once a commando holds the binder (bcd_item_objective).
  * Here: the rope ferry's vehicle type (a flat punt, eight seats, hauled at walking pace), the soft-lock guard on the
- * main mast's one charge (mastChargesLeft / checkMastCharge, the mission's `bomb:exploded` trigger, as M20's T7) and
+ * main mast's one charge (mastChargesLeft / checkMastCharge, the mission's `bomb:exploded` trigger, as M21's T7) and
  * the mission's scenery (art/e03-dressing.js buildE03Visuals, built by Game as the load ends).
  * @module missions/scripts/e03
  */
@@ -45,7 +45,7 @@ export function mastChargesLeft(world) {
 
 /**
  * The guard (the mission's `bomb:exploded` trigger, 0.5 s after the blast): the main mast standing and no charge left
- * to bring it down → the mission fails (M7 T6, M13 T7, M14 T4, M20 T7 do the same) instead of running on, unwinnable.
+ * to bring it down → the mission fails (M7 T6, M13 T7, M14 T4, M21 T7 do the same) instead of running on, unwinnable.
  * @returns {boolean} it failed the mission
  */
 export function checkMastCharge(world, dir) {

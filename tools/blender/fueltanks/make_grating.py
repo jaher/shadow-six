@@ -1,4 +1,4 @@
-"""Open steel floor grating tile (own work, CC0) for decks the tanks show through (M8 farm, M17 platform):
+"""Open steel floor grating tile (own work, CC0) for decks the tanks show through (M8 farm, M18 platform):
 1024 x 1024 px RGBA = 0.6 m: load + cross bars every 100 mm (~55 % cover: opaque at a distance through the
 mip chain, open close up), alpha 0 in the openings (glTF alphaMode MASK). Writes 1k + 512 into the library."""
 import os, sys

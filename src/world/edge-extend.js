@@ -220,7 +220,7 @@ export function edgeStructureRuns(structures, W, D, len, o = {}) {
     }
   }
   // two walls / fences that cross out there: the one that gets there later stops at the other (a railing meets a
-  // canal's parapet instead of carrying on through it and across the water: M15 ruins_nw_rail / parapet_w1)
+  // canal's parapet instead of carrying on through it and across the water: M16 ruins_nw_rail / parapet_w1)
   const cut = out.map((r) => r.points[1]);
   for (let i = 0; i < out.length; i++) for (let j = 0; j < out.length; j++) {
     if (i === j || !BARRIER.has(out[i].def.type) || !BARRIER.has(out[j].def.type)) continue; // rails / trenches run on

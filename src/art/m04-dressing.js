@@ -9,7 +9,7 @@
  *   (men walk over it): gores radiating from the vent, the folds bunched at the skirt, the rigging lines gathered to the
  *   container's riser; cream silk a shade warmer than the snow so it reads from the default camera
  * - `log_pile_long` (B.LOW): a Holzpolter of spruce logs by the dead siding in the yard waiting for a timber wagon
- *   (art/m20-dressing.js stack), its top and shoulders under snow
+ *   (art/m21-dressing.js stack), its top and shoulders under snow
  * - `sleeper_stack` / `platelayer_stack` (B.LOW): creosoted sleepers stacked by the line; by the bridge the
  *   platelayers' store of spare rails on bearers beside them, snow on everything that faces up
  * @module art/m04-dressing
@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { dressingMaterial, boxUV, consolidate, rng, seedOf, fbm, buildCrates } from './dressing.js';
 import { paintedMaterial } from './kit-props.js';
-import { buildLogPile } from './m20-dressing.js';
+import { buildLogPile } from './m21-dressing.js';
 
 /** The variants this module draws (props.js `crates` dispatch). */
 export const M04_PIECE_RX = /^(raf_crates|log_pile_long|sleeper_stack|platelayer_stack)$/;
@@ -248,7 +248,7 @@ function snowCushion(L, wd, t, x, y, z, mat, R) {
 }
 
 /**
- * Holzpolter of spruce logs (art/m20-dressing.js) under snow on its top and shoulders, drawn half a metre inside the
+ * Holzpolter of spruce logs (art/m21-dressing.js) under snow on its top and shoulders, drawn half a metre inside the
  * footprint all round, on the loose boards and beams the placeholder drew (the same boards: what a body keeps clear of
  * round the pile, and so the walk round it, is as before).
  */

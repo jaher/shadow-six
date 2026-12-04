@@ -460,7 +460,7 @@ export function* createApronG(R, parent, t, grid, mission, theater, o = {}) {
   if (due()) yield;
   const defs = (yield* apronTreesG(f, mission, o.trees || [], theater, CONFIG.apron, (x, z) => H.flatAt(x, z) > 0.2, wetAt)).filter((d) => !hedges.length || !nearHedge(d.x, d.z));
   // a railway carried on past the edge that meets the apron's water crosses it on a low bridge (the 'once' trains run
-  // out over it, entities/rail-runout.js: M16 / M18's river south of the map)
+  // out over it, entities/rail-runout.js: M17 / M19's river south of the map)
   const trestles = railTrestles(o.flatLines || [], (x, z) => !f.inMap(x, z) && wetAt(x, z) > -0.5);
   if (trestles) parent.add(trestles);
   stats.treeDefs = defs.length; stats.hedges = boc.hedgerows.length; stats.hedgePlants = hedges.length;

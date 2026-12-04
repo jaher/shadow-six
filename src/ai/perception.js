@@ -191,7 +191,7 @@ export function canSee(viewer, target, world, o = {}) {
   const inside = target.insideStructure;
   if (inside) return inside.owner && postOwner(viewer, world) === inside.owner ? zone : 'none';
   // Roof rule (§4.2): a unit on a roof is invisible to viewers more than rooftopDelta lower, and vice versa.
-  // A mission whose raised levels are open terraces and wall walks turns it off (`rules.roofRule: false`, M20).
+  // A mission whose raised levels are open terraces and wall walks turns it off (`rules.roofRule: false`, M21).
   // `overlooks` (spawn flag): a sentry on a balcony or ledge looks DOWN past the rule (M12 jail ledge, ooc "overlooking
   // the lower level"); the men below still cannot see him, and he never sees up. (levelHides: shared with the drawn cone)
   const ty = target.y || 0;
@@ -280,7 +280,7 @@ export function probe(world, x, z) {
 
 /**
  * Dead units (any faction) that can still be found: not jailed/removed (+ world.ai.extraBodies). A spawn
- * flagged `quietBody` (the M19 caged dog) leaves no body anyone reacts to.
+ * flagged `quietBody` (the M20 caged dog) leaves no body anyone reacts to.
  */
 export function bodiesOf(world) {
   const out = [];

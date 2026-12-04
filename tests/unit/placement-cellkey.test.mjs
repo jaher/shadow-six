@@ -2,7 +2,7 @@
  * world/placement-visual.js raster cell keys: the structure rasters (planCells, overheadCells, standingCells,
  * lowSurfaces) keep a sample's cell under cellKey(i, j) — a small integer while |i|, |j| < 8192, the "i,j" string
  * otherwise — and hand back cellStr(key): exactly the template string `${i},${j}` they used to build for every sample
- * (M18's load: ~3 s of string keys). Every cell maps to one key and back, -0 reads "0", NaN / ±Infinity keep their
+ * (M19's load: ~3 s of string keys). Every cell maps to one key and back, -0 reads "0", NaN / ±Infinity keep their
  * string; and the rasters give the same cells as before.
  */
 import { test, assert } from './lib.mjs';

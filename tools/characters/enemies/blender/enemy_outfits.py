@@ -1,6 +1,6 @@
 # enemy_outfits.py - extra German outfits on top of pipeline/blender/outfits.py (bible §5.3, §5.5):
 #   greatcoat     - M40 field-grey greatcoat to mid-calf, dark-green fold-down collar, double-breasted (Norway sentries)
-#   general_coat  - grey leather greatcoat over breeches + riding boots (SS-Gruppenfuehrer Schleper, M15), no runes
+#   general_coat  - grey leather greatcoat over breeches + riding boots (SS-Gruppenfuehrer Schleper, M16), no runes
 import bpy, bmesh, math
 from mathutils import Vector
 from common import *

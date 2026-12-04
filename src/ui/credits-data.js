@@ -1056,7 +1056,7 @@ export const CREDITS_SECTIONS = [
   "text": [
    "### Buildings & bridges",
    "204 buildings and bridges (assets/models/buildings/<theater>/, assets/models/bridges/, 3 LODs each) are procedural",
-   "geometry scripted in Blender with the SHADOW SIX kit (tools/blender/; own work, CC0). The M20 castle masonry, field",
+   "geometry scripted in Blender with the SHADOW SIX kit (tools/blender/; own work, CC0). The M21 castle masonry, field",
    "guns and range props are procedural three.js geometry (src/art/castle-kit.js, src/art/field-guns.js; own work, CC0)",
    "textured from the same library. They share one texture library",
    "(assets/textures/lib/1k default, 2k albedo for the ultra preset; metadata assets/textures/lib/materials.json).",

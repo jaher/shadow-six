@@ -32,8 +32,8 @@ const fmt = (h) => `${h.id} (${h.type} ${h.variant}) ${h.dist.toFixed(2)} m from
 test('rails clear: the corridors (ballast + 0.3 m; a running hull + 0.5 m) and the drawn centre line', () => {
   assert.equal(bedHalf(2.4), 1.5);
   assert.equal(bedHalf(1.2), 1.3);
-  const m16 = railLines(MISSIONS.find((m) => m.id === 'm16'), { vehicleSize });
-  const track = m16.find((r) => r.kind === 'track'), run = m16.find((r) => r.kind === 'run');
+  const m17 = railLines(MISSIONS.find((m) => m.id === 'm17'), { vehicleSize });
+  const track = m17.find((r) => r.kind === 'track'), run = m17.find((r) => r.kind === 'run');
   assert.equal(track.half, 1.5 + CLEAR.static);
   assert.equal(run.half, 1.7 + CLEAR.running, 'the train: 3.4 m hull');
   // the Catmull-Rom centre line passes through its points and welds 0.38 m past both ends (buildRailTrack)
@@ -109,11 +109,11 @@ test('rails clear: M4 siding_a is one unbroken track, the wire runs over it ("Co
   assert.ok(hit('x_wire_main', 'train'), 'a wire over the live main line: caught (the train\'s corridor), whatever it is tagged with');
   assert.deepEqual(r.allowed.map((a) => a.id).sort(), ['wire', 'x_wire_a', 'x_wire_main'], 'only the tagged wires over a named dead track (and the rail_main drawn under the train: its run still hits)');
   // a wire over a live tram line: its own line is never allowed, tag or not
-  const m15 = MISSIONS.find((m) => m.id === 'm15'), tram = railLines(m15, { vehicleSize }).find((q) => q.id === 'tram_track');
-  const g15 = loadGrid({ ...m15, structures: [...m15.structures, wireDef('x_wire_tram', acrossLine(tram.line, 3), { tram_track: 'x', tram: 'x' })] });
+  const m16 = MISSIONS.find((m) => m.id === 'm16'), tram = railLines(m16, { vehicleSize }).find((q) => q.id === 'tram_track');
+  const g15 = loadGrid({ ...m16, structures: [...m16.structures, wireDef('x_wire_tram', acrossLine(tram.line, 3), { tram_track: 'x', tram: 'x' })] });
   const r15 = railClearance(g15.def, g15.handle.structures, { vehicleSize });
   assert.ok(r15.hits.some((h) => h.id === 'x_wire_tram' && h.kind === 'tram'), 'a wire over a tram line: caught');
-  assert.ok(!r15.allowed.length, 'M15: nothing allowed');
+  assert.ok(!r15.allowed.length, 'M16: nothing allowed');
 });
 
 test('rails clear: railAllowance: per rail id, drawn tracks only, wall / fence / wire polylines only', () => {
@@ -188,7 +188,7 @@ test('rails clear: railBeds: the drawn rail_track beds (centre line + ballast + 
   for (const b of beds) near(b.half, 1.8, 1e-9, `${b.id} half`);
 });
 
-test('rails clear: the cases fixed on 2026-10-28 stay fixed (M4 crossing shack and box, M16 platform, M7 gantry)', () => {
+test('rails clear: the cases fixed on 2026-10-28 stay fixed (M4 crossing shack and box, M17 platform, M7 gantry)', () => {
   const near = (id, sid, rid) => {
     const { def, handle } = loadGrid(MISSIONS.find((m) => m.id === id));
     const r = railClearance(def, new Map([[sid, handle.structures.get(sid)]]), { vehicleSize, near: 10 });
@@ -196,8 +196,8 @@ test('rails clear: the cases fixed on 2026-10-28 stay fixed (M4 crossing shack a
   };
   assert.ok(near('m04', 'shack_x', 'train') >= 2.2, 'the crossing shack off the main line');
   assert.ok(near('m04', 'crossing_box', 'train') >= 2.2, 'the control box off the main line');
-  assert.ok(near('m16', 'platform', 'train') >= 2.2, 'the M16 platform clear of the train');
-  assert.ok(near('m18', 'platform', 'train') >= 2.2, 'the M18 platform clear of the train');
+  assert.ok(near('m17', 'platform', 'train') >= 2.2, 'the M17 platform clear of the train');
+  assert.ok(near('m19', 'platform', 'train') >= 2.2, 'the M19 platform clear of the train');
   assert.ok(near('m07', 'gantry_post_3', 'slip_rails') >= 1.8, 'the gantry posts beside the slip rails');
 });
 
@@ -244,7 +244,7 @@ const VIEW_ALLOW = {
     gantry_post_3: { rail: 'slip_rails', max: 4, why: 'the slipway gantry straddles the slip rails by design' },
     gantry_post_4: { rail: 'slip_rails', max: 3.5, why: 'the slipway gantry straddles the slip rails by design' },
   },
-  m19: { crane: { rail: 'rail_se', max: 8, why: 'the yard crane at the SE spur\'s end, by design' } },
+  m20: { crane: { rail: 'rail_se', max: 8, why: 'the yard crane at the SE spur\'s end, by design' } },
 };
 
 test('rails in view: no building hides the rails from the default camera (pitch 40, yaw 15) beyond its allowance, in any mission', async () => {
@@ -269,8 +269,8 @@ test('rails in view: no building hides the rails from the default camera (pitch 
   assert.deepEqual(bad, []);
 });
 
-test('rails in view: the houses set back on 2026-10-29 stay clear (M16 / M18 house_road)', async () => {
-  for (const id of ['m16', 'm18']) {
+test('rails in view: the houses set back on 2026-10-29 stay clear (M17 / M19 house_road)', async () => {
+  for (const id of ['m17', 'm19']) {
     const { def, handle } = loadGrid(MISSIONS.find((m) => m.id === id));
     const hits = viewHidden(def, new Map([['house_road', handle.structures.get('house_road')]]), { vehicleSize, solids: await drawnSolids(def) });
     assert.deepEqual(hits.map((v) => `${v.id} ${v.hidden} m`), [], `${id}: house_road hides no rail head`);
@@ -281,10 +281,10 @@ test('rails in view: the houses set back on 2026-10-29 stay clear (M16 / M18 hou
   }
 });
 
-test('rails in view: M15\'s tram street set back on 2026-10-29 stays clear (the corner block, roof R, the HQ and its communs)', async () => {
+test('rails in view: M16\'s tram street set back on 2026-10-29 stays clear (the corner block, roof R, the HQ and its communs)', async () => {
   // (user 10-29 "M15, move the buildings": the three hid ~95 m of rail head as drawn — corner_block 33.5, corner_roof 30,
   // hq 32 by tools/layout/rail-view-probe.mjs — and are 9 m back from the street now, their S faces where they were)
-  const { def, handle } = loadGrid(MISSIONS.find((m) => m.id === 'm15'));
+  const { def, handle } = loadGrid(MISSIONS.find((m) => m.id === 'm16'));
   const ids = ['corner_block', 'corner_roof', 'corner_turret', 'corner_garden_wall', 'hq', 'hq_communs', 'hq_wing'];
   const hits = viewHidden(def, new Map(ids.map((id) => [id, handle.structures.get(id)])), { vehicleSize, solids: await drawnSolids(def) });
   assert.deepEqual(hits.map((v) => `${v.id} ${v.hidden} m`), [], 'nothing on the tram street\'s S side hides a rail head');

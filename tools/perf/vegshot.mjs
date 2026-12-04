@@ -2,7 +2,7 @@
 /**
  * Vegetation look-dev frames + tree perf (vegetation pass 2: broadleaves, shrubs, hedges, palms).
  *
- *   node tools/perf/vegshot.mjs --mission=m16 --at=x:z --zooms=1,2 --out=dir/prefix [--preset=high] [--perf=1] [--list=1]
+ *   node tools/perf/vegshot.mjs --mission=m17 --at=x:z --zooms=1,2 --out=dir/prefix [--preset=high] [--perf=1] [--list=1]
  *   node tools/perf/vegshot.mjs --grove=temperate:oak,beech [--type=tree] [--date=1944-09-04] [--forest=400] [--hedge=1] ...  (sandbox stand;
  *     --hedge adds a bocage hedgerow with a gate gap in front of the row)
  *

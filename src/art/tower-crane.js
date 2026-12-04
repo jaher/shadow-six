@@ -1,5 +1,5 @@
 /**
- * M17 art pass: the lattice tower crane outside the prison camp's NW wall (dossier §5.1 `crane`, building-inventory
+ * M18 art pass: the lattice tower crane outside the prison camp's NW wall (dossier §5.1 `crane`, building-inventory
  * `crane_tower_jib`): a square lattice mast on a ballasted concrete cross base, a slewing ring and operator's cab,
  * a triangular lattice jib (local +x) with the trolley and a hook block on its cables, a counter-jib with stacked
  * concrete counterweights, the tower head (A-frame) and its tie bars. Local frame: mast foot at the origin, the jib

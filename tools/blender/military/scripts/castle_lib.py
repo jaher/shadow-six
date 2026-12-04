@@ -1,4 +1,4 @@
-"""Castle kit helpers (M20 octagonal castle): battered talus, crenellated parapets on machicolation corbels, arrow slits,
+"""Castle kit helpers (M21 octagonal castle): battered talus, crenellated parapets on machicolation corbels, arrow slits,
 octagonal towers with slate spires and lucarnes. All geometry in world coordinates (kit conventions)."""
 import math
 import mil as M

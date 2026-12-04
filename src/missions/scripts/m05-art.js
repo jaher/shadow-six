@@ -176,7 +176,7 @@ export function swapVisual(world, id, visual) {
 }
 
 /**
- * The village privy (the library has no Norwegian one; the Oldenburg privy is M19's own): a plank box with a mono-pitch
+ * The village privy (the library has no Norwegian one; the Oldenburg privy is M20's own): a plank box with a mono-pitch
  * roof and a stone step, from the castle kit's privy builder.
  * @param {object} world
  * @param {string[]} ids the privy structures (variant `outhouse_plank`: no library pick, building-props VARIANT_HINTS)

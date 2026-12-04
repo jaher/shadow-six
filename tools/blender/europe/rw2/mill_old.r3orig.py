@@ -1,4 +1,4 @@
-"""Old windmill (M17 'old mill' landmark; Normandy / Flanders / Picardy):
+"""Old windmill (M18 'old mill' landmark; Normandy / Flanders / Picardy):
  a = stone tower mill: tapered rubble tower with dressed door + window surrounds, timber reefing stage on brackets,
      ogee boat cap in shingles, tail pole with chain wheel, inclined windshaft, 4 common sails (lattice of sail bars
      and hemlocks, two sails with furled canvas) as a separate rotating node 'sails'
@@ -222,7 +222,7 @@ for i in range(6):
 if base == 'a':
     K.decal('moss_patch', V((0, R0 + 0.2, 0.4)), (0, 1, 0), 2.2, 0.7, alpha=0.6)
 import kit_core as C
-C.A.meta['mission_use'] = 'generic Normandy / Flanders windmill landmark; the M17 "old mill" is watermill_b (timber mill on a deck)'
+C.A.meta['mission_use'] = 'generic Normandy / Flanders windmill landmark; the M18 "old mill" is watermill_b (timber mill on a deck)'
 if RUIN:   # shelled: cap torn open (stepped hole, splintered ribs), tower breached with loose stones, a sail down, heaps
     import random
     rq = random.Random(SEED)

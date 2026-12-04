@@ -27,6 +27,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { seedKey } from '../core/mission-ids.js';
 import { createVehicleVisual } from '../art/vehicle-library.js';
 import { vehicleArtReady, vehicleArtContext, addVehicleTicker, markShared } from '../art/vehicle-model.js';
 
@@ -55,10 +56,10 @@ export const FLYOVER_DEFAULTS = Object.freeze({
   m11: { types: ['storch', 'ju52'], interval: [220, 400] },
   m12: { types: ['ju52', 'bf109'], interval: [110, 240] },
   m13: { types: ['bf109'], interval: [200, 380] },
-  m15: { types: ['bf109', 'storch'], interval: [180, 340] },
-  m16: { types: ['storch'], interval: [260, 420] },
-  m18: { types: ['storch'], interval: [260, 420] },
-  m19: { types: ['bf109', 'ju52'], interval: [200, 380] },
+  m16: { types: ['bf109', 'storch'], interval: [180, 340] },
+  m17: { types: ['storch'], interval: [260, 420] },
+  m19: { types: ['storch'], interval: [260, 420] },
+  m20: { types: ['bf109', 'ju52'], interval: [200, 380] },
 });
 
 const BASE = { enabled: true, types: ['bf109', 'ju52'], interval: [150, 300], first: [45, 90], altitude: null, count: null };
@@ -125,7 +126,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export function flyoverSchedule(cfg, o = {}, n = 8) {
   if (!cfg) return [];
   const size = o.size || [100, 100], floor = o.floor ?? 0, sun = o.sun || null;
-  const rnd = prng(hashStr(`${o.seed ?? 1}|${o.id ?? ''}|flyovers`));
+  const rnd = prng(hashStr(`${o.seed ?? 1}|${seedKey(o.id ?? '')}|flyovers`)); // (the id the mission had before the 2026-12 renumbering)
   const out = [];
   let t = lerp(cfg.first[0], cfg.first[1], rnd());
   for (let k = 0; k < n; k++) {
@@ -337,7 +338,7 @@ export function createFlyovers(world, def, o = {}) {
   const P = {}, Q = {};
   const acquire = (type, k) => {
     let c = pool.find((q) => q.type === type && q.pass < 0);
-    if (!c) { c = buildCraft(type, art.theater, hashStr(`${def.id}|${pool.length}`), group); pool.push(c); }
+    if (!c) { c = buildCraft(type, art.theater, hashStr(`${seedKey(def.id)}|${pool.length}`), group); pool.push(c); }
     c.pass = k;
     return c;
   };
@@ -387,7 +388,7 @@ export function createFlyovers(world, def, o = {}) {
   // every aircraft the schedule's formations can call for, built now (the largest wing of each type): a craft built on
   // its first pass cloned its model and compiled its programs mid-play — a hitch, a shader compile in video mode
   const maxWing = (type) => { const T = FLYOVER_TYPES[type]; let m = 1; for (let i = 0; i < 3; i++) if (T.sizes[i] > 0) m = i + 1; return cfg.count ? Math.max(cfg.count[0], Math.min(cfg.count[1], m)) : m; };
-  for (const type of cfg.types) for (let i = 0; i < maxWing(type); i++) pool.push(buildCraft(type, art.theater, hashStr(`${def.id}|${pool.length}`), group));
+  for (const type of cfg.types) for (let i = 0; i < maxWing(type); i++) pool.push(buildCraft(type, art.theater, hashStr(`${seedKey(def.id)}|${pool.length}`), group));
   for (const c of pool) c.pass = -1;
   const ready = Promise.all(pool.map((c) => Promise.all([c.a.vis.ready, c.b.vis.ready]).catch(() => null)));
 

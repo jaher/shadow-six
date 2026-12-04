@@ -3,7 +3,7 @@ import { test, assert } from './lib.mjs';
 import { CONFIG } from '../../src/config.js';
 import { EventBus } from '../../src/core/events.js';
 import {
-  timeStars, damageLoss, damageStars, merit, rankIndex, rankName, partialStars, goldFrom, meetsM20Gate, scoreMission,
+  timeStars, damageLoss, damageStars, merit, rankIndex, rankName, partialStars, goldFrom, meetsM21Gate, scoreMission,
 } from '../../src/core/scoring.js';
 import { encodePassword, decodePassword, whiten, unwhiten, packValue, checksum, normalizeCode } from '../../src/core/passwords.js';
 import { Flow, encodePassword as flowEncode } from '../../src/core/flow.js';
@@ -31,7 +31,7 @@ test('§8.2 damage loss: guests excluded, dead = full loss, stars thresholds', (
   assert.equal(damageStars(0.61), 0);
 });
 
-test('§8.2 merit, ranks, M20 gate', () => {
+test('§8.2 merit, ranks, M21 gate', () => {
   assert.equal(merit(3, 3), 3);
   assert.equal(merit(3, 2), 2);
   assert.equal(merit(2, 2), 2);
@@ -43,8 +43,8 @@ test('§8.2 merit, ranks, M20 gate', () => {
   assert.equal(rankName(60), 'Field-Marshal');
   assert.equal(rankName(999), 'Field-Marshal');
   assert.equal(CONFIG.mission.ranks.length, 11);
-  assert.equal(meetsM20Gate(29), false);
-  assert.equal(meetsM20Gate(30), true);
+  assert.equal(meetsM21Gate(29), false);
+  assert.equal(meetsM21Gate(30), true);
   assert.equal(partialStars(31), 1);
   assert.equal(goldFrom(rankIndex(31), partialStars(31)), 31);
   assert.equal(goldFrom(rankIndex(70), partialStars(70)), 70);
@@ -66,7 +66,7 @@ test('§8.3 whitening is invertible over every 19-bit value', () => {
 test('§8.3 password round-trip for every mission, rank and star value', () => {
   const seen = new Set();
   let n = 0;
-  for (let mission = 2; mission <= 21; mission++) { // BEL slots: the id's number (21 = m21 Paris Burning, seq 40)
+  for (let mission = 2; mission <= 21; mission++) { // BEL slots (core/mission-ids.js passwordSlot; 21 = Paris Burning, seq 40)
     for (let rank = 0; rank <= 10; rank++) {
       for (let stars = 0; stars <= 31; stars++) {
         const code = encodePassword('BEL', mission, stars, rank);
@@ -156,32 +156,33 @@ test('flow state machine: title → select → briefing → playing → debrief 
   assert.equal(f.gold, 9);
 });
 
-test('flow M20 gate + password restores career', async () => {
-  const missions = Array.from({ length: 20 }, (_, i) => ({ id: `m${i + 1}`, par: { time: 100 } }));
+test('flow M21 gate + password restores career', async () => {
+  // (21 missions on the campaign's ids: the gate stands before m21; slot 19 opens m20, slot 20 m21: core/mission-ids.js)
+  const missions = Array.from({ length: 21 }, (_, i) => ({ id: `m${String(i + 1).padStart(2, '0')}`, par: { time: 100 } }));
   const g = fakeGame(missions);
   const f = new Flow(g, missions, 'BEL');
   const opened = f.enterPassword(encodePassword('BEL', 19, 5, 4)); // Lieutenant + 5
-  assert.equal(opened, 'm19');
+  assert.equal(opened, 'm20');
   assert.equal(f.gold, 29);
-  assert.ok(f.unlocked('m1') && f.unlocked('m18') && f.unlocked('m19') && !f.unlocked('m20'));
+  assert.ok(f.unlocked('m01') && f.unlocked('m19') && f.unlocked('m20') && !f.unlocked('m21'));
   const poor = { clock: 999, commandos: [{ role: 'greenberet', hp: 1, maxHp: 200 }], stats: {} };
-  const out = f.onMissionEnd(true, poor, missions[18]); // 0 merit → still Lieutenant
+  const out = f.onMissionEnd(true, poor, missions[19]); // 0 merit → still Lieutenant
   assert.equal(out.epilogue, true);
   assert.equal(out.password, null);
-  assert.ok(!f.unlocked('m20'));
-  f.current = 'm19';
+  assert.ok(!f.unlocked('m21'));
+  f.current = 'm20';
   assert.equal(await f.next(), null);
   assert.equal(f.state, 'epilogue');
-  // Captain after M19 → M20 opens
+  // Captain after M20 → M21 opens
   const f2 = new Flow(fakeGame(missions), missions, 'BEL');
   f2.enterPassword(encodePassword('BEL', 19, 5, 4));
   const good = { clock: 50, commandos: [{ role: 'greenberet', hp: 200, maxHp: 200 }], stats: {} };
-  const o2 = f2.onMissionEnd(true, good, missions[18]);
-  assert.ok(f2.unlocked('m20'));
+  const o2 = f2.onMissionEnd(true, good, missions[19]);
+  assert.ok(f2.unlocked('m21'));
   assert.equal(decodePassword(o2.password).mission, 20);
-  // the M20 password always opens it
+  // the M21 password always opens it
   const f3 = new Flow(fakeGame(missions), missions, 'BEL');
-  assert.equal(f3.enterPassword(encodePassword('BEL', 20, 0, 0)), 'm20');
+  assert.equal(f3.enterPassword(encodePassword('BEL', 20, 0, 0)), 'm21');
   assert.equal(f3.enterPassword('ZZZZZ'), null);
   assert.equal(f3.enterPassword(encodePassword('BCD', 3, 0, 6)), null, 'BCD code under BEL');
 });

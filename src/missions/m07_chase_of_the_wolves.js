@@ -443,7 +443,7 @@ const Z_VIL = [[94, 50], [113, 50], [114, 56], [118, 66], [124, 66], [130, 58], 
 const NOT_ENOUGH = 'Not enough charges left to sink the U-boats.';
 
 // ---------------------------------------------------------------- barbed wire (docs/barbed-wire.md §12)
-/** The M4–M20 wire pass: see-through, uncrossable (B.FENCE) runs added where the wire belongs; none crosses a route
+/** The M4–M21 wire pass: see-through, uncrossable (B.FENCE) runs added where the wire belongs; none crosses a route
  *  or lengthens an approach (tests/unit/wire-placements.test.mjs). Drawn by the map's wire layer (art/wire-obstacles.js). */
 const WIRE_PASS = [
   // concertina in front of the NE MG nest and round the W gun pit (on the map edge side)

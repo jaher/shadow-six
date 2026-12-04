@@ -1,5 +1,5 @@
 /**
- * A camp's stores stacked in the open (M17 second art pass: the dossier's "pile of boxes near the prison" and the
+ * A camp's stores stacked in the open (M18 second art pass: the dossier's "pile of boxes near the prison" and the
  * Kommandantur's stores on the N bank drew as two or three bare plank cubes): Wehrmacht-grey ammunition and stores
  * chests with fitted lids, batten ends, rope beckets and white stencilled bands, a couple of long rifle cases, one
  * stack lashed under a tarpaulin and a sack or two against it. A `crates` structure with `variant: 'stores_pile'`

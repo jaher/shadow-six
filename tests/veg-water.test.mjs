@@ -1,6 +1,6 @@
 /**
  * Nothing planted stands in the water, in the running game (GPU; user report 2026-10-08: "mission 1 there is  giant
- * tree standing on the water, remove it"). Every mission is loaded (M0–M10 here, M11–M20 and B00 in veg-water-2) and
+ * tree standing on the water, remove it"). Every mission is loaded (M0–M10 here, M11–M21 and B00 in veg-water-2) and
  * every live plant instance is checked against the drawn shore field (terrain.shore: the field the ground is carved
  * with and the water drawn over; tests/veg-water-lib.mjs):
  *  - the map's trees and bushes (unique and instanced; the mission's own, forest fill, understorey, hedgerows,

@@ -228,7 +228,7 @@ def build_outfit(ctx, name, opts):
         _jacket(ctx, L, o, 'tunic', (0.47, 0.40, 0.27), v=JV, contrast=0.8, dirt=0.05)
         _trousers(ctx, L, o, (0.45, 0.38, 0.26), dirt=0.05)
         _shoes(ctx, L, o, (0.14, 0.08, 0.05), rough=0.3)
-    elif name == 'tram_uniform':  # M15 civilian tram driver: dark blue serge jacket buttoned to the neck, trousers
+    elif name == 'tram_uniform':  # M16 civilian tram driver: dark blue serge jacket buttoned to the neck, trousers
         JV = (0.008, 0.22, 0.09)
         _shirt(ctx, L, o, JV, default=(0.72, 0.72, 0.70))
         _jacket(ctx, L, o, 'tunic', (0.12, 0.14, 0.22), v=JV, contrast=0.9, dirt=0.15)

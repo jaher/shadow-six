@@ -1,4 +1,4 @@
-"""Maas bridge (M16/M18): three riveted through-truss spans (Pratt side spans, Parker/camelback centre span) on
+"""Maas bridge (M17/M19): three riveted through-truss spans (Pratt side spans, Parker/camelback centre span) on
 dark ashlar river piers with cutwaters, starlings and a moulded cap cornice, rocker bearings on lowered bridge seats,
 masonry abutments with back walls, approach ramps with retaining walls, sett roadway with kerbs, cantilevered plank
 footways with lattice railings, lamps, portal signs. References: HAER Enterprise Parker truss (laced verticals,

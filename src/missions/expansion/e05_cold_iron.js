@@ -561,7 +561,7 @@ const def = {
     shoreFoam: 0.5, foam: 0.7, surf: { amp: 0.12 }, reflUnbias: true },
   weather: { wind: { preset: 'gale', dirDeg: 300, speed: 14, gustiness: 0.6 } },
   shoreShallowWidth: 1.0,
-  rules: { roofRule: false }, // the wall walk and the yard see each other (open ground, as M20's terraces)
+  rules: { roofRule: false }, // the wall walk and the yard see each other (open ground, as M21's terraces)
   baseTerrain: 'water',
   terrain: TERRAIN,
   pavements: [QUAY_PAVE],

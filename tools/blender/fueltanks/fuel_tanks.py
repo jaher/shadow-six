@@ -2,7 +2,7 @@
   blender -b --factory-startup --python-use-system-env --python fuel_tanks.py -- <outroot> <asset> [intact|destroyed] [seed] [snow]
 writes <outroot>/<name>/<name>{,_lod1,_lod2}.glb + .kit.json + .credits.json (name gets _destroyed / _snow suffixes).
 Assets: fuel_tank_h_cradle(_m) (M2 snow / temperate), fuel_tank_farm_9x7, fuel_tank_farm_85x63 (M8 desert),
-fuel_tank_quay_12, fuel_tank_quay_11 (M13 coast), oil_tank_column(_b) (M11 desert), fuel_tank_vertical_t (round temperate), fuel_tank_elevated (M17)."""
+fuel_tank_quay_12, fuel_tank_quay_11 (M13 coast), oil_tank_column(_b) (M11 desert), fuel_tank_vertical_t (round temperate), fuel_tank_elevated (M18)."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ft

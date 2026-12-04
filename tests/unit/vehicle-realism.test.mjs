@@ -129,8 +129,8 @@ test('M3: the escape truck turns round north of the dam without its nose crossin
   assert.ok(o.rev > 1 && o.gears >= 2, `a multi-point turn (${o.gears} gear changes, ${o.rev.toFixed(1)} m in reverse)`);
 });
 
-test('routes: patrol and shuttle vehicles keep their whole hull out of walls and rigs (M11 tanker, M19 lorry)', () => {
-  for (const [id, tag, secs] of [['m11', 'tanker', 90], ['m19', 'lt', 90]]) {
+test('routes: patrol and shuttle vehicles keep their whole hull out of walls and rigs (M11 tanker, M20 lorry)', () => {
+  for (const [id, tag, secs] of [['m11', 'tanker', 90], ['m20', 'lt', 90]]) {
     const sim = makeSim(getMission(id));
     const w = sim.world, v = w.vehicles.find((q) => q.tag === tag);
     const had = v._hadCells();

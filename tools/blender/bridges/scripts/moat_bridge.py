@@ -1,4 +1,4 @@
-"""M20 castle moat bridges (Gundelfingen, red Black-Forest sandstone). Road along X from the counterscarp (x<-8)
+"""M21 castle moat bridges (Gundelfingen, red Black-Forest sandstone). Road along X from the counterscarp (x<-8)
 to the gate threshold (castle side, x>+8.5); moat still water at -3.0.
   moat_bridge_draw : two segmental sandstone arches + rounded pier, parapets, cobbles, then an open drawbridge pit
                      spanned by an iron-strapped oak leaf hinged at the gate threshold (node 'leaf', pivot at the

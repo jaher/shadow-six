@@ -4,7 +4,7 @@
  * the driver walks to each door and back to the cab (src/missions/scripts/m04.js TRUCK_STOPS).
  * Found by the M4 solution (2026-10-29): three things on the drawn grid kept the lorry standing for good —
  *  - the gate passage between the two drawn gatehouses (4.5 m) left its hull no plan with the walkers' clearance
- *    (fixed: the mission's `hullDrawn`, as M20);
+ *    (fixed: the mission's `hullDrawn`, as M21);
  *  - the rear gate guard e47's post lay inside the drawn gatehouse, so he spawned out into that passage, a man of
  *    its own side the hull plans round (fixed: his post beside the gatehouse's north-east wall);
  *  - stop C's door spot lay inside the crossing shack moved off the rails: the driver never reached it and the lorry

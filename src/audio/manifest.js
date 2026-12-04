@@ -249,9 +249,9 @@ export const AMBIENCE = Object.freeze({
   summer: [['birds', 0.3, { day: true }], ['crickets', 0.32]],
   urban: [['wind', WIND_UNDER(17)], ['artillery_far', 0.16], ['dog_bark', 0.4, { sparse: 22, far: [70, 140] }]],
 });
-/** Mission-specific extra layers (§9.2): river rush M2/M3/M19, dog barks M19. */
+/** Mission-specific extra layers (§9.2): river rush M2/M3/M20, dog barks M20. */
 export const MISSION_AMBIENCE = Object.freeze({
-  m02: [['river', 0.3]], m03: [['river', 0.34]], m19: [['river', 0.26], ['dog_bark', 0.45, { sparse: 14, far: [40, 90] }]],
+  m02: [['river', 0.3]], m03: [['river', 0.34]], m20: [['river', 0.26], ['dog_bark', 0.45, { sparse: 14, far: [40, 90] }]],
 });
 
 /** Layers for a mission definition (theater + mission extras). */

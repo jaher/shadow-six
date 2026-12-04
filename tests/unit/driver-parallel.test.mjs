@@ -76,7 +76,7 @@ test('one flow: a wait label is cleared to null as before — back to the note w
   await D.until(() => w.tick >= 5, 5, 'x');
   D.waitNote('note');
   await D.until(() => w.tick >= 10, 5, 'y');
-  // (the solution still waits under its note — M20's knife moments looked for every 2 s: video mode's time-lapse runs on)
+  // (the solution still waits under its note — M21's knife moments looked for every 2 s: video mode's time-lapse runs on)
   await D.wait(2);
   D.waitNote(null);
   await D.until(() => w.tick >= 200, 5, 'z');

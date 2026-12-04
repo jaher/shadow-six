@@ -297,7 +297,7 @@ test('tainted: a man who takes no notice of commandos (officer, general: archety
     const dr = commando(w, 'driver', 21, 31.5);
     const kub = w.spawnVehicle('kubelwagen', { x: 22, z: 30, heading: 0 });
     assert.ok(kub.enter(dr));
-    assert.equal(kub.tainted, false, `the ${soldierType} saw him get in and took no notice (M15: the general in his garden)`);
+    assert.equal(kub.tainted, false, `the ${soldierType} saw him get in and took no notice (M16: the general in his garden)`);
   }
 });
 
@@ -668,10 +668,10 @@ test('plane operator (§3.5/§3.7): a role:guest McRae (guestId/tag) flies the J
   assert.equal(kub.canOperate(mc), false);
 });
 
-test('unmannable guns (§3.4): the 210 mm mortar and the M20 anti-tank gun — and any spawn flagged unmannable — are never manned', () => {
+test('unmannable guns (§3.4): the 210 mm mortar and the M21 anti-tank gun — and any spawn flagged unmannable — are never manned', () => {
   const w = mkWorld();
   const dr = commando(w, 'driver', 20, 20);
-  for (const t of ['mortar210', 'atgunM20', 'mortar', 'atgun']) {
+  for (const t of ['mortar210', 'atgunM21', 'mortar', 'atgun']) {
     const d = vehicleDef(t);
     assert.equal(d.kind, 'emplacement', t);
     assert.equal(d.unmannable, true, t);
@@ -684,7 +684,7 @@ test('unmannable guns (§3.4): the 210 mm mortar and the M20 anti-tank gun — a
   assert.equal(mortar.canEnter(dr), 'this gun can never be manned');
   assert.equal(ABILITIES.enterVehicle.canUse(dr, mortar, w), "Can't get in: this gun can never be manned.");
   assert.equal(mortar.enter(dr), false);
-  const at = w.spawnVehicle('atgunM20', { x: 40, z: 30 });
+  const at = w.spawnVehicle('atgunM21', { x: 40, z: 30 });
   assert.equal(at.canOperate(dr), false);
   assert.equal(at.canEnter(dr), 'this gun can never be manned');
   // a mission can flag any emplacement, and an ordinary cannon stays mannable by the Driver
@@ -713,7 +713,7 @@ test('placement rules (d/e): the drive probe sees a lone post anywhere across th
   assert.ok(tk2.passableAt(30, 30), 'a high gallery lets it through');
 });
 
-test('hull height: a whip aerial is no part of the hull an arch must clear (M20: the Panzer III under the inner gate)', () => {
+test('hull height: a whip aerial is no part of the hull an arch must clear (M21: the Panzer III under the inner gate)', () => {
   const w = mkWorld(), tk = w.spawnVehicle('panzer3', { x: 20, z: 30, heading: 0 });
   w.grid.hullDrawn = true; // (the mission opt-in: hulls are what is drawn)
   const box = (sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); return m; };
@@ -760,7 +760,7 @@ test('hull height: the crew and rider figures drawn on a vehicle are no part of 
   }
 });
 
-test('hull clearance (mission hullDrawn, M20): a hull clears what is drawn, not the walkers\' ring round it — elsewhere both', () => {
+test('hull clearance (mission hullDrawn, M21): a hull clears what is drawn, not the walkers\' ring round it — elsewhere both', () => {
   const w = mkWorld(), tk = w.spawnVehicle('panzer3', { x: 20, z: 30, heading: 0 }), g = w.grid;
   const ring = g.rectCells(30, 30, 1, 1), core = g.rectCells(34, 30, 1, 1), parked = g.rectCells(38, 30, 1, 1);
   g.navStamp('vis:900001', ring); // the walkers' clearance round something drawn

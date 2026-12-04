@@ -1,6 +1,6 @@
 /**
  * NavGrid.fillPoly / fillPolyG find a polygon's cells a row at a time (the edges the row crosses, sorted) instead of
- * asking pointInPolygon at every cell of the bounding box (M16's river: 100k cells x 15 edges in one load task). They
+ * asking pointInPolygon at every cell of the bounding box (M17's river: 100k cells x 15 edges in one load task). They
  * must fill exactly the cells the per-cell test fills, in the same order, with the same owner: random polygons —
  * convex, concave, self-crossing, with repeated points and flat edges, points as [x,z] or {x,z}, cut by the grid's
  * edges, vertices on cell centres and on cell lines — filled both ways into twin grids, every layer cell compared.

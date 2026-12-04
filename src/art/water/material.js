@@ -281,7 +281,7 @@ void main(){
   float NV = max(dot(N, V), 0.0);
   // ---------------------------------------------------------------- sun glint: capped sheen + sparse sparkles, crest SSS
   // The orthographic camera has ONE view direction for the whole screen, so the sun's mirror lobe on the resolved wave
-  // normal lands on every pixel at once: facing the sun at its mirror angle (yaw 45 under the 40° NW sun of M13-M15)
+  // normal lands on every pixel at once: facing the sun at its mirror angle (yaw 45 under the 40° NW sun of M13-M16)
   // the narrow GGX (peak ~2 HDR on calm water) turned whole canals and harbours into one white sheet. Split instead:
   //  - facets: the resolved waves + capillary ripples (amplified detail normals and a drifting 1-2 m wave-group field,
   //    slope sd ~0.15, a breeze; carried by a river's current) that cluster the glitter;

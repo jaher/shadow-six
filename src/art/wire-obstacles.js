@@ -39,7 +39,7 @@ export const WIRE_TYPES = ['field_fence', 'double_apron', 'knife_rest', 'concert
 export function wireTypeOf(def = {}, ctx = {}) {
   if (def.wire && WIRE_TYPES.includes(def.wire)) return def.wire;
   if (def.wire === false) return null;
-  const mw = missionWire(def, ctx.missionId);   // M4–M20 per-structure choice (art/wire-missions.js)
+  const mw = missionWire(def, ctx.missionId);   // M4–M21 per-structure choice (art/wire-missions.js)
   if (mw?.type && WIRE_TYPES.includes(mw.type)) return mw.type;
   const v = def.variant == null ? null : String(def.variant);
   if (def.type === 'wall') return v && WIRE_ALIASES[v] && /coping/.test(WIRE_ALIASES[v]) ? WIRE_ALIASES[v] : null;
@@ -567,7 +567,7 @@ function chainlink(C) {
   }
 }
 
-/** Prison wire cage (§4.8, M17): square timber posts every 3 m, strands every 15 cm, a 3-strand inward overhang. */
+/** Prison wire cage (§4.8, M18): square timber posts every 3 m, strands every 15 cm, a 3-strand inward overhang. */
 function cage(C) {
   const { run, h } = C, st = run.stations(3), posts = [];
   for (const d of st) { const P = post(C, 'square', d, h + 0.1, 0.065, { lean: 0.015, roll: Math.atan2(run.at(d).tz, run.at(d).tx) }); P.d = d; posts.push(P); }
@@ -1688,7 +1688,7 @@ function attachRuntime(h, opts) {
  */
 export function buildMissionWire(propsRoot, o = {}) {
   try {
-    // snow beads: full in winter theaters; a frost palette (M18 rimed grass) puts hoarfrost on the strands
+    // snow beads: full in winter theaters; a frost palette (M19 rimed grass) puts hoarfrost on the strands
     const snow = o.theater === 'snow' ? 1 : (o.mission?.lighting?.snow ?? (o.mission?.groundPalette === 'frost' ? 0.35 : 0));
     const layer = buildWireLayer(propsRoot, {
       groundAt: o.terrain?.heightAt || (() => 0), theater: o.theater, snow, world: o.world, grid: o.world?.grid,

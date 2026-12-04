@@ -12,7 +12,7 @@ Pipeline per GLB (100% native Three.js GLTFLoader + src/engine/glb-gzip.js, ZERO
          ~2.4 mm on 160 m city chunks).
        - NORMAL:   normalized INT8 (VEC3, 4-byte aligned byteStride=4).
        - TEXCOORD_0: FLOAT32 rounded to 1/512 (preserves arbitrary tiled UVs > 1.0 across
-         m21-paris.js runtime material swaps without requiring KHR_texture_transform).
+         m15-paris.js runtime material swaps without requiring KHR_texture_transform).
   4. Deterministic gzip -9 wrapping (mtime=0, matching tools/perf/glb_gzip.mjs &
      tests/unit/glb-gzip.test.mjs).
 """

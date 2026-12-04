@@ -11,13 +11,13 @@ import { Vehicle, VEHICLE_TYPES, canonicalType, vehicleDef } from '../../src/ent
 const ROOT = new URL('../../assets/models/vehicles/', import.meta.url);
 const MAN = JSON.parse(readFileSync(new URL('manifest.json', ROOT), 'utf8'));
 const meta = (model) => JSON.parse(readFileSync(new URL(MAN.models[model].meta, ROOT), 'utf8'));
-/** Every vehicleType the BEL missions M1-M20 spawn (M4-M20 from the missions branch, feat/missions). */
-const BEL_TYPES = ['atgunM20', 'autogyro', 'cable_car', 'cannon', 'car', 'citroen15', 'halftrack', 'horch', 'ju52', 'ju87',
+/** Every vehicleType the BEL missions M1-M21 spawn (M4-M21 from the missions branch, feat/missions). */
+const BEL_TYPES = ['atgunM21', 'autogyro', 'cable_car', 'cannon', 'car', 'citroen15', 'halftrack', 'horch', 'ju52', 'ju87',
   'kubelwagen', 'mgNest', 'mine_cart', 'minisub', 'mortar210', 'motorcycle', 'opel_blitz_tanker', 'panzer2', 'panzer3',
   'panzer4', 'patrolboat', 'raft', 'rowboat', 'sdkfz', 'train', 'tram', 'truck', 'van', 'willys'];
-const PLACEHOLDER = new Set(['atgunM20', 'cable_car', 'rope_ferry', 'sunderland']); // van → the Citroën Traction (placeholder-art pass); e03's ferry punt and e08's flying boat are mission art
+const PLACEHOLDER = new Set(['atgunM21', 'cable_car', 'rope_ferry', 'sunderland']); // van → the Citroën Traction (placeholder-art pass); e03's ferry punt and e08's flying boat are mission art
 
-test('vehicles: every mission vehicle type maps to a library model (atgunM20, cable_car → placeholder)', async () => {
+test('vehicles: every mission vehicle type maps to a library model (atgunM21, cable_car → placeholder)', async () => {
   await loadVehicleLibrary(null, { manifest: MAN });
   const used = new Set(BEL_TYPES);
   for (const m of MISSIONS) for (const t of missionVehicleTypes(m)) used.add(t);
@@ -97,10 +97,10 @@ test('vehicles: Vehicle gets the library model; destroyed → wreck + scorch; va
     v.destroy();
     assert.equal(v.model.visual.destroyed, true, 'library handle swapped to the wreck');
     assert.equal(v.model.scorch?.visible, true, 'scorch decal under the wreck');
-    assert.equal(new Vehicle({ vehicleType: 'van', x: 1, z: 1 }).model.root.userData.library, 'citroen11', 'van: the Citroën Traction (M15 civilian van)');
+    assert.equal(new Vehicle({ vehicleType: 'van', x: 1, z: 1 }).model.root.userData.library, 'citroen11', 'van: the Citroën Traction (M16 civilian van)');
     const m = new Vehicle({ vehicleType: 'motorcycle', x: 1, z: 1 }).model;
     assert.equal(m.root.userData.library, 'r75_sidecar');
-    assert.ok(createLibraryVehicleModel('atgunM20', vehicleDef('atgunM20'), {}) === null);
+    assert.ok(createLibraryVehicleModel('atgunM21', vehicleDef('atgunM21'), {}) === null);
   } finally { _resetVehicleArt(); }
   assert.equal(new Vehicle({ vehicleType: 'truck', x: 1, z: 1 }).model.library, undefined, 'library off → placeholder');
 });

@@ -2,7 +2,7 @@
 overhead balance beams pivoting on a timber gallows portal, counterweight crossbar on the rear arms (parallelogram
 linkage: leaf angle == beam angle, chains stay vertical). Masonry abutments with quay walls, fenders, bollards.
 Variants:
-  bridge_lift_lever   (M17 Alsace) single leaf, tarred timber + grey steel, lever/winch stand on the bank (node 'lever')
+  bridge_lift_lever   (M18 Alsace) single leaf, tarred timber + grey steel, lever/winch stand on the bank (node 'lever')
   bridge_bascule_double (BCD Nijmegen) double leaf, painted white, brick quays, operator's hut.
 Animated nodes (pivot = hinge): leaf_* rotate about game Z (Blender Y); balance_* rotate by the same angle about
 their pivots; chains_* translate with the beam tip. Sidecar 'anim' block documents them."""

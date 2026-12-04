@@ -1,5 +1,5 @@
 /**
- * MISSIONS set-piece mechanics for BEL M4-M20 (src/missions/setpieces*.js, art/props-extra.js):
+ * MISSIONS set-piece mechanics for BEL M4-M21 (src/missions/setpieces*.js, art/props-extra.js):
  * design-spec §7.1 key features, §7.7 types, §8.1 alarm-fail scripts.
  */
 import { test, assert } from './lib.mjs';
@@ -27,7 +27,7 @@ test('schema: setpieces/triggers normalised; unknown action and missing type rej
   assert.deepEqual(n.triggers, []);
 });
 
-test('rail: a vehicle on the crossing stops the train (M4); a grenade on the rails stops later trains (M18)', () => {
+test('rail: a vehicle on the crossing stops the train (M4); a grenade on the rails stops later trains (M19)', () => {
   const track = [{ x: 2, z: 30 }, { x: 118, z: 30 }];
   const mk = (extra = {}) => makeSim({ size: [120, 60], commandos: [{ role: 'sapper', x: 5, z: 5 }],
     vehicles: [{ vehicleType: 'train', id: 'train', x: 2, z: 30, track, schedule: { period: 30, speed: 12, delay: 0 } }, ...(extra.vehicles || [])],
@@ -86,7 +86,7 @@ test('minefield (M5): a commando stepping on a hidden mine dies; the garrison wa
   assert.ok(s.count('explosion') >= 1);
 });
 
-test('conveyor (M19): carries a crawling man along; the switch reverses it; walkers are not carried', () => {
+test('conveyor (M20): carries a crawling man along; the switch reverses it; walkers are not carried', () => {
   const s = makeSim({ size: [60, 60], commandos: [{ role: 'greenberet', x: 12, z: 30 }, { role: 'sapper', x: 14, z: 30 }],
     setpieces: [{ type: 'conveyor', id: 'belt', points: [[10, 30], [40, 30]], speed: 2, switch: { at: [8, 26], id: 'belt_sw' }, exit: [44, 34] }] }, { brains: false });
   const gb = s.cmd('greenberet'), sa = s.cmd('sapper');
@@ -103,7 +103,7 @@ test('conveyor (M19): carries a crawling man along; the switch reverses it; walk
   assert.ok(Math.hypot(gb.x - 44, gb.z - 34) < 0.01, 'set down at the exit at the far end');
 });
 
-test('current (M19): no rowing upstream; idle boats drift downstream', () => {
+test('current (M20): no rowing upstream; idle boats drift downstream', () => {
   const s = makeSim({ size: [80, 40], terrain: [water(0, 10, 80, 20)], commandos: [{ role: 'diver', x: 40, z: 5 }],
     vehicles: [{ vehicleType: 'rowboat', id: 'boat', x: 40, z: 20 }],
     setpieces: [{ type: 'current', id: 'river', area: { rect: { x: 0, z: 10, w: 80, d: 20 } }, velocity: 2, angleDeg: 0 }] }, { brains: false });
@@ -138,7 +138,7 @@ test('lock gate (M13): closed gate blocks; the supply boat horns, the operator o
   assert.equal(s.world.grid.block[k], B.NONE, 'latched open by the commando for good');
 });
 
-test('mobile bridge (M17): the lever slides it; a man on the deck when it retracts falls; crushArea on extend', () => {
+test('mobile bridge (M18): the lever slides it; a man on the deck when it retracts falls; crushArea on extend', () => {
   const s = makeSim({ size: [60, 40], commandos: [{ role: 'spy', x: 30, z: 5 }], enemies: [{ id: 'g', soldierType: 'soldier', x: 30, z: 20 }, { id: 'h', soldierType: 'soldier', x: 50, z: 20 }],
     structures: [{ type: 'ravine', x: 30, z: 20, w: 6, d: 30 }],
     setpieces: [{ type: 'mobile_bridge', id: 'mb', deck: { rect: { x: 27, z: 18, w: 6, d: 4 } }, lever: { at: [30, 8], id: 'mb_lever' }, moveTime: 2, crushArea: { x: 50, z: 20, r: 2 } }] }, { brains: false });
@@ -157,7 +157,7 @@ test('mobile bridge (M17): the lever slides it; a man on the deck when it retrac
   assert.equal(s.get('h').alive, false, 'crushed');
 });
 
-test('collapse: a charge in the tunnel mouth blocks it (M11); a bomb at a tower base kills its gunner (M19)', () => {
+test('collapse: a charge in the tunnel mouth blocks it (M11); a bomb at a tower base kills its gunner (M20)', () => {
   const s = makeSim({ size: [60, 40], commandos: [{ role: 'sapper', x: 5, z: 5 }], enemies: [{ id: 'gun', soldierType: 'mg', x: 40, z: 20, elevated: true, y: 5 }],
     setpieces: [{ type: 'collapse', id: 'tunnel', at: [15, 20], r: 3, block: { rect: { x: 12, z: 16, w: 6, d: 8 } }, event: 'TUNNEL_DOWN' },
       { type: 'collapse', id: 'tower', at: [40, 22], r: 2.5, kill: { x: 40, z: 20, r: 2 } }] }, { brains: false });
@@ -177,7 +177,7 @@ test('collapse: a charge in the tunnel mouth blocks it (M11); a bomb at a tower 
   assert.equal(s.get('gun').alive, false, 'gunner killed');
 });
 
-test('multi-charge (M18): the bridge falls only to charges on A, B and C together', () => {
+test('multi-charge (M19): the bridge falls only to charges on A, B and C together', () => {
   const s = makeSim({ size: [80, 40], commandos: [{ role: 'sapper', x: 5, z: 5 }],
     structures: [{ type: 'truss_bridge', id: 'bridge', x: 40, z: 20, w: 40, d: 8, destructible: true, indestructible: true }],
     markers: [{ id: 'A', x: 25, z: 20, r: 3 }, { id: 'B', x: 40, z: 20, r: 3 }, { id: 'C', x: 55, z: 20, r: 3 }],
@@ -194,7 +194,7 @@ test('multi-charge (M18): the bridge falls only to charges on A, B and C togethe
   assert.equal(br.destroyed, true, 'all three together');
 });
 
-test('fuel valve (M17): three turns spill the oil; a blast in the puddle lights it; men inside burn', () => {
+test('fuel valve (M18): three turns spill the oil; a blast in the puddle lights it; men inside burn', () => {
   const s = makeSim({ size: [60, 40], commandos: [{ role: 'spy', x: 10, z: 10 }], enemies: [{ id: 'g', soldierType: 'soldier', x: 32, z: 22 }],
     setpieces: [{ type: 'fuel_valve', id: 'fv', valve: { at: [10, 12], id: 'valve' }, clicks: 3, spill: { x: 30, z: 20, r: 5 }, growTime: 2, burnTime: 5 }] }, { brains: false });
   const spy = s.cmd('spy'), v = s.get('valve'), fv = s.world.setpieces.get('fv');
@@ -212,7 +212,7 @@ test('fuel valve (M17): three turns spill the oil; a blast in the puddle lights 
   assert.equal(fv.puddle, 0, 'burnt out');
 });
 
-test('firing range (M20): pistol shots inside are routine noise (below the zone heard level)', () => {
+test('firing range (M21): pistol shots inside are routine noise (below the zone heard level)', () => {
   const s = makeSim({ size: [60, 40], commandos: [{ role: 'sniper', x: 10, z: 10 }],
     setpieces: [{ type: 'firing_range', id: 'range', area: { rect: { x: 0, z: 0, w: 20, d: 20 } } }] }, { brains: false });
   s.world.emitNoise(10, 10, 18, 'pistol', null);
@@ -222,7 +222,7 @@ test('firing range (M20): pistol shots inside are routine noise (below the zone 
   assert.equal(n[1].p.level, CONFIG.stealth.noise.pistol.level, 'outside: unchanged');
 });
 
-test('gate control (M20 lever with flashing light, M17 back gate): opens water-gate cells and gate doors', () => {
+test('gate control (M21 lever with flashing light, M18 back gate): opens water-gate cells and gate doors', () => {
   const s = makeSim({ size: [60, 40], terrain: [water(20, 0, 4, 40)], commandos: [{ role: 'diver', x: 10, z: 10 }],
     structures: [{ type: 'gate', id: 'backgate', x: 40, z: 20, w: 4, rot: Math.PI / 2 }],
     setpieces: [{ type: 'gate_control', id: 'wg', control: { at: [12, 10], id: 'range_lever', blink: true, label: 'Lever' }, area: { rect: { x: 20, z: 18, w: 4, d: 2 } }, doors: ['backgate'], once: true }] }, { brains: false });
@@ -259,7 +259,7 @@ test('triggers: boarding the Panzer IV sounds the alarm (M10); delayed actions; 
 
 const withAlarm = (s) => { s.world.alarm = new Alarm(s.world); return s; };
 
-test('alarm-fail (M16): a startled sapper runs to his detonator → the bridge blows → mission lost', () => {
+test('alarm-fail (M17): a startled sapper runs to his detonator → the bridge blows → mission lost', () => {
   const s = withAlarm(makeSim({ size: [60, 40], commandos: [{ role: 'sniper', x: 5, z: 5 }],
     enemies: [{ id: 'sap', soldierType: 'engineer', x: 30, z: 20, detonator: { x: 36, z: 20 } }],
     alarmFail: { events: ['DETONATE'], message: 'THE SAPPERS BLEW THE BRIDGE.' } }));
@@ -269,7 +269,7 @@ test('alarm-fail (M16): a startled sapper runs to his detonator → the bridge b
   assert.equal(s.world.scriptFail, 'THE SAPPERS BLEW THE BRIDGE.');
 });
 
-test('alarm-fail (M15): the general runs for a Citroën on any alarm → fail when he reaches it', () => {
+test('alarm-fail (M16): the general runs for a Citroën on any alarm → fail when he reaches it', () => {
   const s = withAlarm(makeSim({ size: [60, 40], commandos: [{ role: 'sniper', x: 5, z: 5 }],
     enemies: [{ id: 'gen', soldierType: 'general', x: 20, z: 20 }],
     vehicles: [{ vehicleType: 'citroen15', id: 'car1', x: 36, z: 20 }],
@@ -280,7 +280,7 @@ test('alarm-fail (M15): the general runs for a Citroën on any alarm → fail wh
   assert.equal(s.world.scriptFail, 'SCHLEPER GOT AWAY.');
 });
 
-test('tram (M15): hide inside while it stops; running into a tanker is an accident (no alarm noise)', () => {
+test('tram (M16): hide inside while it stops; running into a tanker is an accident (no alarm noise)', () => {
   const s = makeSim({ size: [80, 40], commandos: [{ role: 'spy', x: 10, z: 22 }],
     vehicles: [{ vehicleType: 'tram', id: 'tram', x: 5, z: 20, track: [{ x: 5, z: 20 }, { x: 75, z: 20 }], schedule: { mode: 'pingpong', speed: 6, delay: 3, endWait: 5, accident: true } },
       { vehicleType: 'opel_blitz_tanker', id: 'tanker', x: 50, z: 20 }] }, { brains: false });

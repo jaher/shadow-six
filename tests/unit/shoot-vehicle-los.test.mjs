@@ -1,5 +1,5 @@
 /**
- * M15 fix round 2 (§3.3, §3.7): an occluding vehicle (OCLU stamp) never hides its own centre from a shooter.
+ * M16 fix round 2 (§3.3, §3.7): an occluding vehicle (OCLU stamp) never hides its own centre from a shooter.
  * The fuel tanker (hits:1) was unshootable: the pistol said "No line of sight." 6 m away in the open, and the
  * rifle/harpoon only took enemies/barrels. Now: grid.lineOfSight `targetHull`, rifle + harpoon accept a
  * tanker, and a pistol click on a hull aims at that vehicle. Another vehicle's hull in between still blocks.

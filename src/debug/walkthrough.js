@@ -37,6 +37,7 @@ import { ScopeShow, warmScope } from './walkthrough-scope.js';
 import { doubleFields } from '../core/shapes.js';
 import { idleWarm } from '../engine/idle-warm.js';
 import { blastPathTasks } from '../world/path-warm.js';
+import { legacyId } from '../core/mission-ids.js';
 
 export const WALK_SPEEDS = Object.freeze([0.5, 1, 2, 4]);
 /** The speed of a fresh walkthrough (no `speed` in its link): AUTO. `speed=1` is a fixed 1×. */
@@ -85,7 +86,7 @@ export const MIN_LAPSE_MS = 4;
 /**
  * AUTO: a plan the solution searches for longer than this (wall ms; its sliced search, driver.mjs PLAN_SLICE_MS a frame:
  * the clock stands still meanwhile and nobody moves) is skipped like a wait — the search gets the skip's frame budget
- * (SKIP_TICK_MS, the view redrawn every SKIP_VIEW_MS) under a "⏩ waiting" tag instead of ~6 ms of every frame (M15's
+ * (SKIP_TICK_MS, the view redrawn every SKIP_VIEW_MS) under a "⏩ waiting" tag instead of ~6 ms of every frame (M16's
  * crawls to the north-west road: ~35 s of planning, ~120 s on screen).
  */
 export const THINK_SKIP_MS = 250;
@@ -717,7 +718,7 @@ export class Walkthrough extends SolutionReplay {
       m.t = t;
     }
     // (a charge that can go off by itself — a time bomb's fuse, a remote one's once its detonator is pressed — is watched
-    // at the chosen pace; a remote charge lying armed waits for its detonator, an order (M20's lay armed through stages
+    // at the chosen pace; a remote charge lying armed waits for its detonator, an order (M21's lay armed through stages
     // K..M: 1 300 s of game played at 4× unskipped)
     const armed = this._bombs.some((b) => !b.removed && !b.exploded && Number.isFinite(b.fuse));
     const busy = m.moving || armed || t < this._calmUntil || this._held();
@@ -748,7 +749,7 @@ export class Walkthrough extends SolutionReplay {
         if (this._thinking || !this.waitLabel) { this._skipTag(); return; }
         this._lapseFromPlan();
       } else if (this._skip.plan && this._thinking) {
-        // the same wait's next look-ahead (a check every few ticks): the skip and its tag stay on through the wait — M18's
+        // the same wait's next look-ahead (a check every few ticks): the skip and its tag stay on through the wait — M19's
         // board-back wait started and ended its skip 19 times in 85 s of game, the tag blinking — a jump again at once
         // if it began as one (a plan alone)
         if (this._skip.jump) this._planTurbo();
@@ -1344,7 +1345,8 @@ export class Walkthrough extends SolutionReplay {
   /** The measured timeline kept between viewings ({total, marks: [{kind, id, t}]}), or a fresh one. */
   _tlLoad() {
     try {
-      const v = JSON.parse(localStorage.getItem(`ss-wt-timeline:${this.sol.id}`) || 'null');
+      // (stored by today's mission id; a timeline kept before the 2026-12 renumbering is under the id the mission had)
+      const v = JSON.parse(localStorage.getItem(`ss-wt-timeline2:${this.sol.id}`) || localStorage.getItem(`ss-wt-timeline:${legacyId(this.sol.id)}`) || 'null');
       if (v && Array.isArray(v.marks)) {
         const marks = v.marks.filter((m) => m && Number.isFinite(m.t));
         // (a stored length under a point the run demonstrably reached cannot be a complete run's length —
@@ -1357,7 +1359,7 @@ export class Walkthrough extends SolutionReplay {
   }
 
   _tlSave() {
-    try { localStorage.setItem(`ss-wt-timeline:${this.sol.id}`, JSON.stringify(this._tl)); } catch { /* private mode */ }
+    try { localStorage.setItem(`ss-wt-timeline2:${this.sol.id}`, JSON.stringify(this._tl)); } catch { /* private mode */ }
   }
 
   /** A point of the run was reached: its time joins the timeline (the run is deterministic: the same every play). */

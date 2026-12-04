@@ -1,4 +1,4 @@
-"""Garrison firing range (M20 castle courtyard range; generic Schiessstand): earth stop-butt berm with a timber-revetted
+"""Garrison firing range (M21 castle courtyard range; generic Schiessstand): earth stop-butt berm with a timber-revetted
 face, six target stands (posts, cross rail, board with a head-and-shoulders Kopfscheibe and ring target), marker's
 trench with plank revetment and duckboards, distance posts, roofed firing shed with sandbag rests and benches on the
 firing line, range hut, red-flag mast, warning signs. Range runs north: firing line at y=-12, targets at y=+14.

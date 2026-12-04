@@ -1,4 +1,4 @@
-# Narrow-gauge (600 mm Feldbahn / mine railway) wagons for M19 Oldenburg coal mine:
+# Narrow-gauge (600 mm Feldbahn / mine railway) wagons for M20 Oldenburg coal mine:
 #   mine_tipper = V-skip side-tipping wagon (Muldenkipper / Kipplore 0.75 m3), skip tips to either side about the rockers;
 #   mine_cart   = riveted box coal tub (Foerderwagen / Grubenwagen 0.8 m3) with end door.
 # blender -b ... --python mine_carts.py -- tipper_rust,tipper_winter,cart_rust,cart_winter|all

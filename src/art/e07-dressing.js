@@ -639,14 +639,14 @@ function fixSnowInstances(world) {
 }
 
 /**
- * The OP's 2 cm Flakvierling on the plateau, the kit model (art/field-guns.js, as M20's emplaced guns) on the def's
+ * The OP's 2 cm Flakvierling on the plateau, the kit model (art/field-guns.js, as M21's emplaced guns) on the def's
  * footprint: barrels on the north road and the valley it climbs out of (north by west), the outriggers turned off the
  * crew's boots (fk1 south-west of the mount, fk2 east of it), the ready-use boxes behind.
  */
 function buildFlak(root) {
   const g = buildFlakTowed({ x: 113.5, z: 35.5, rot: deg(240), aim: 0, y0: RIDGE_Y, seed: 'e07:op_flak' });
   g.name = 'e07:op_flak';
-  // (the same kit gun, re-dressed: whitewashed field grey and dark gunmetal as matte e07 finishes — not M20's sets)
+  // (the same kit gun, re-dressed: whitewashed field grey and dark gunmetal as matte e07 finishes — not M21's sets)
   g.traverse((m) => {
     if (!m.isMesh) return;
     const k = m.name.slice(m.name.lastIndexOf(':') + 1);

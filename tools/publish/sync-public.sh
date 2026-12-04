@@ -62,17 +62,22 @@ git -C "$DEV" archive --format=tar "$REF" | tar -x -C "$STAGE"
 rm -rf "$STAGE/docs/research-raw" "$STAGE/docs/realism-raw" "$STAGE/tests/out"
 # per-mission research dossiers quote briefings / strategy guides (TA:, Prima:) - dev-only, never published
 rm -rf "$STAGE/docs/missions"
-# ...except the mission docs the owner committed to the public repo himself (his own original mission's notes, e.g.
-# docs/missions/m21*.md for "Paris Burning"): the mirror below would delete them from public. They stay, at their dev
-# version (scrubbed and scanned below like everything else).
-if [ -d "$PUB/.git" ]; then
-  git -C "$PUB" ls-files -z -- docs/missions | while IFS= read -r -d '' f; do
-    if git -C "$DEV" cat-file -e "$REF:$f" 2>/dev/null; then
-      mkdir -p "$STAGE/$(dirname "$f")"
-      git -C "$DEV" show "$REF:$f" > "$STAGE/$f"
-    fi
-  done
-fi
+# ...except the owner's own mission docs, named one by one in docs/missions/PUBLIC-DOCS at the exported revision (his
+# notes on his own mission "Paris Burning": m15.md, m15-overview.md). An explicit allow-list, never "whatever public
+# already tracks": after the BEL renumbering a research dossier took a name public once had (m21.md is Operation
+# Valhalla's dossier now). A listed file that reads like a dossier stops the export.
+PUBLIC_DOCS="$(git -C "$DEV" show "$REF:docs/missions/PUBLIC-DOCS" 2>/dev/null | sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e 's/^[[:space:]]*//' -e '/^$/d' || true)"
+for f in $PUBLIC_DOCS; do
+  case "$f" in */*|.*) die "docs/missions/PUBLIC-DOCS: '$f' is not a file name in docs/missions/" ;; esac
+  git -C "$DEV" cat-file -e "$REF:docs/missions/$f" 2>/dev/null || die "docs/missions/PUBLIC-DOCS lists $f, which $REF does not have"
+  mkdir -p "$STAGE/docs/missions"
+  git -C "$DEV" show "$REF:docs/missions/$f" > "$STAGE/docs/missions/$f"
+  # (grep on the file, not on a pipe: under pipefail grep -q's early exit would fail the pipe and skip this check)
+  if grep -qiE 'research dossier|buildable layout|\bPrima\b|\[P\]|(^|[^A-Za-z])TA:' "$STAGE/docs/missions/$f"; then
+    die "docs/missions/$f reads like a research dossier (research dossier / buildable layout / Prima / [P] / TA: lines): not exported"
+  fi
+done
+log "owner docs exported from docs/missions: $(echo $PUBLIC_DOCS)"
 find "$STAGE" -name '*.bak*' -print0 | xargs -0 -r rm -rf
 # tracked files that nevertheless match an ignore rule
 git -C "$DEV" ls-files -c -i --exclude-standard -z | \

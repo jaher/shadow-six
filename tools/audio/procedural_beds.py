@@ -1,5 +1,5 @@
 """Procedural ambience beds for the gaps the CC0 search left open (docs/realism-pipeline.md §1.5.1:
-"coasts and harbors have no bed at all yet"; river rush for M2/M3/M19).
+"coasts and harbors have no bed at all yet"; river rush for M2/M3/M20).
 
 Pure numpy, deterministic (fixed seeds). Each bed is rendered longer than needed and folded into a
 seamless loop with an equal-power crossfade. Output: 48 kHz stereo float32 arrays; the caller encodes.

@@ -288,7 +288,7 @@ export class Debrief {
     const next = this.hud.nextMissionId();
     const foot = [];
     if (next) foot.push(['(N)EXT MISSION', 'KeyN', () => this.hud.startMission(next)]);
-    // after the last campaign mission (or the M20 gate): the epilogue — campaign_end → credits → menu (STYLE §2.5)
+    // after the last campaign mission (or the M21 gate): the epilogue — campaign_end → credits → menu (STYLE §2.5)
     const last = flow?.last;
     const final = !next && (flow?.numberOf?.(this.hud.def?.id) || 0) >= (flow?.campaign === 'BCD' ? EXPANSION_SLOTS : BEL_CATALOGUE.length);
     if (last?.won && (last.epilogue || final) && this.hud.epilogue) foot.unshift(['(E)PILOGUE', 'KeyE', () => { this.close(); this.hud.epilogue(); }]);

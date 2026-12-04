@@ -274,7 +274,7 @@ export function wireLibraryDoors(world, built) {
     if (!world.brokenPanes.includes(p.id)) world.brokenPanes.push(p.id);
   };
   // (drawn only: under a deferring host — Game.step deferVisuals — at the next frame, not inside the blast's tick:
-  // ~0.6 ms of M20's HQ blast over every pane and door of the map)
+  // ~0.6 ms of M21's HQ blast over every pane and door of the map)
   const offBlast = world.events.onLate('blast:front', (ev) => {
     for (const p of panes) {
       if (p.broken) continue;
@@ -337,7 +337,7 @@ export function* libraryDecksG(built, o = {}) {
   for (let b of built) {
     let br = b.library?.bridge;
     // `deckMeasure: false` (a long through-truss whose overhead bracing and deck seams would cut a measured deck into
-    // islands, M16): the gameplay rect is the deck at the analytic ramp to `deckTop`, its sides kept by the grid's own
+    // islands, M17): the gameplay rect is the deck at the analytic ramp to `deckTop`, its sides kept by the grid's own
     // girders — the same in the browser and headless
     const fixed = b.def?.deckMeasure === false;
     if (!br?.deck || br.deck.length < 3 || !(br.deck_top > 0.05) || fixed) {

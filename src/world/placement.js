@@ -885,7 +885,7 @@ export function ownerHeight(world) {
     if (s.owner == null) continue;
     const cat = placeCat({ type: s.type, ...s.def });
     // a building that raises a level of its own (a roof ledge walkway: a level owner, whose blocked cells blockBase
-    // measures from the ground) but stands on a terrace (`baseY`: M20's château on its 13 m terrace) tops out at the
+    // measures from the ground) but stands on a terrace (`baseY`: M21's château on its 13 m terrace) tops out at the
     // terrace + its height, not at its height (the turret guard saw over it to the strip behind it: sol/m20)
     const lift = s.def?.baseY > 0 && levels?.has(s.owner) ? s.def.baseY : 0;
     byOwner.set(s.owner, (s.def?.h ?? OBSTACLE_H[cat] ?? 2) + lift);

@@ -36,7 +36,7 @@ trodden lines the pre-trampled prints press them flat (the grass shader reads th
   `course` override (M3's camp track bent past the well). Soft roads that continue one another end to end (an end within
   1.5 m of another's, directions within ~40°) are chained into ONE course (`chainRoads`: M3's station road and works
   road), so their crown and lanes run through the joint. Width wanders ±7 % along a 19 m noise, or within a
-  `widthRange` (M11 3.5-6 m, M17 3.4-4.6 m).
+  `widthRange` (M11 3.5-6 m, M18 3.4-4.6 m).
 - **Cross-section**: the carriageway blended to the theatre's surface mix, a lighter packed crown (~40 % of the width),
   darker soft shoulders where the wheels run, the wheel lanes, a crumbly last 0.4 m, then a patchy verge. The palettes'
   own scans decide the recipes: temperate 'dirt' is a cracked clay and the meadow's tone is the tufts' season palette,
@@ -70,7 +70,7 @@ trodden lines the pre-trampled prints press them flat (the grass shader reads th
   in and out over 3 m + 2 × the shift (1 m box-filtered); where nothing fits (a hut astride the track, hedgehogs across
   the road) the lane's ruts and worn tone stop, ramped over 1.5 m, and run on past it. The setts' frozen films
   (`hardRuts`) and the ruts run past a hard end (`rutsPast`) swerve the same way. The well in M3's camp street, M6's
-  roadblock hedgehogs, the houses flush with M17's lanes and M7's quay bollards no longer stand on a rut.
+  roadblock hedgehogs, the houses flush with M18's lanes and M7's quay bollards no longer stand on a rut.
 - **Walkers**: each its own stride (0.62-0.8 m), phase and depth, so a file of walkers never prints in ranks; boot lanes
   in deep snow ~40 passes.
 
@@ -96,7 +96,7 @@ lamps, bollards, rocks, trunks; only its own end may meet its subject: the parke
 trodden line keeps its trodden core (w/2 − 0.35 m) off the props, and neither crosses a fence or wall except through a
 gate wide enough for it (unit-tested on all 21 missions). So M7's quay carts and half-track run inland of the lamp
 row (the quay strip itself, bollards at its face and lamps at its back, carries no ruts: `pairs: 0`), the beach sled is
-hauled from h_6's deck to its boat, M3's patrol walks the switchyard aisle between the cage rows, M15's cemetery paths
+hauled from h_6's deck to its boat, M3's patrol walks the switchyard aisle between the cage rows, M16's cemetery paths
 start at its gate and the bowser comes off the north street, M10's nest path goes round the wire belts' ends. The
 game's placement rules move some point props by their drawn shapes (in the browser only: a node build checks them but
 leaves them, "data shapes; not moved") — M7's quay bollards stand 3.5 m in off the water, M5's crates 1.8 m off cabin h5

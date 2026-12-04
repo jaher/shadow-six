@@ -1,9 +1,9 @@
 /**
- * BEL M19 "Frustrate Retaliation" (docs/missions/m19.md): schema + §10.5 test #14 (every start reaches every V2
- * and the boat with the intended abilities — over the trestle on foot, the Marine by water; no start in a cone;
- * every route walkable), the exact §3.8 loadout, the Kildread census, the zones (RN on the N bank, the base's
- * replayed hearing), the bridge charge, the watchtower bomb, the conveyor, the current, the cart, the objectives
- * and the boat extraction.
+ * BEL M19 "The Force of Circumstance" (docs/missions/m19.md): schema + §10.5 test #14 (every start reaches every
+ * objective and the lorry with the intended abilities, no start in a cone, every route walkable), the exact §3.8
+ * loadout, the Kildread census, the zones (islands silent, the rest RINT), the cumulative A/B/C charges (bombs and
+ * shells, not grenades), the station grenade (barracks + track), the tank on the deck, the objectives and the lorry
+ * extraction by the S road.
  * Run with the unit suite: node tests/unit/run.mjs m19
  */
 import { test, assert } from '../unit/lib.mjs';
@@ -11,23 +11,16 @@ import { checkMission, loadGrid } from '../unit/mission-check.mjs';
 import { MISSIONS, CAMPAIGNS, getMission } from '../../src/missions/index.js';
 import { validateMission } from '../../src/missions/schema.js';
 import { findPath } from '../../src/world/pathfinding.js';
-import { B } from '../../src/world/grid.js';
 import { belLoadout, spawnInventory } from '../../src/items.js';
 import { makeSim } from '../unit/abilsim.mjs';
 import { Alarm } from '../../src/ai/alarm.js';
 import { applyExplosion } from '../../src/abilities/explosions.js';
-import { createObjectives, checkObjectives, updateExtractionVehicle } from '../../src/core/objectives.js';
-import { BRIDGE, BRIDGE_CUT, bridgeDown, northBank } from '../../src/missions/scripts/m19.js';
-import { BOAT, CONVEYOR, SWITCH } from '../../src/missions/m19_frustrate_retaliation.js';
-import { ABILITIES } from '../../src/abilities/registry.js';
-import { canSee, bodiesOf } from '../../src/ai/perception.js';
-import { structureDoorPoint } from '../../src/entities/interactables.js';
+import { createObjectives, checkObjectives, updateExtractionVehicle, skipExtractionDrive } from '../../src/core/objectives.js';
+import { MARKERS, DECK } from '../../src/missions/scripts/m19.js';
 
 const M = () => getMission('m19');
 const reach = (g, a, b, role, o = {}) => !!findPath(g, a.x, a.z, b.x, b.z, { role, maxNodes: 400000, ...o });
-/** Walkable spots beside each rocket (the S side of its pad) and on the shore by the boat. */
-const V2_SPOTS = { v2_w: { x: 118, z: 43.5 }, v2_m: { x: 130, z: 40.5 }, v2_e: { x: 141, z: 50.5 } };
-const SHORE = { x: 127, z: 19 };
+const mk = (id) => MARKERS.find((m) => m.id === id);
 
 test('m19: registered in the BEL campaign, validates with no errors or warnings', () => {
   const m = M();
@@ -35,42 +28,32 @@ test('m19: registered in the BEL campaign, validates with no errors or warnings'
   const v = validateMission(m);
   assert.deepEqual(v.errors, []);
   assert.deepEqual(v.warnings, []);
-  assert.deepEqual(m.size, [151, 104]);
-  assert.equal(m.par.time, 840);
+  assert.deepEqual(m.size, [201, 150]);
+  assert.equal(m.par.time, 900);
   assert.equal(m.theater, 'temperate');
   assert.equal(m.coneColors, 'green');
-  assert.ok(m.briefing.text && m.briefing.historical && m.briefing.hints.length >= 5);
-  assert.ok(!m.alarmFail, 'no special fail (§8): an alarm is survivable');
+  assert.ok(m.briefing.text && m.briefing.hints.length >= 5);
 });
 
-test('m19: §10.5 #14 — loads; no start in a cone; routes walkable; every start reaches the V2s and the boat', () => {
-  // the checker paths the escape boat on foot (no swim): the rowboat is rowed over deep water, checked below
-  assert.deepEqual(checkMission(M()).filter((p) => p !== 'escape vehicle boat cannot reach its exit'), []);
-  const { grid: g } = loadGrid(M());
-  assert.ok(reach(g, BOAT, { x: 124, z: 1 }, 'diver', { swim: true }), 'the boat goes down the river to the N-edge exit');
+test('m19: §10.5 #14 — loads; every start reaches the bridge and the lorry; no start in a cone; routes walkable', () => {
+  assert.deepEqual(checkMission(M()), []);
+  const g = loadGrid(M()).grid;
+  const crate = M().items[0], tank = M().vehicles.find((v) => v.id === 'pz3'), raft = M().vehicles.find((v) => v.id === 'raft');
   for (const c of M().commandos) {
-    // on foot over the trestle (the S gate is open), nobody swims
-    for (const [id, p] of Object.entries(V2_SPOTS)) assert.ok(reach(g, c, p, c.role), `${c.role} walks to ${id}`);
-    assert.ok(reach(g, c, SHORE, c.role), `${c.role} walks to the boat's shore`);
+    const swim = c.role === 'diver';
+    assert.ok(reach(g, c, { x: 90.5, z: 137 }, c.role, { swim }), `${c.role} reaches the lorry`);
+    for (const m of MARKERS) assert.ok(reach(g, c, m, c.role, { swim }), `${c.role} reaches marker ${m.id} over the E approach`);
   }
-  const ma = M().commandos.find((c) => c.role === 'diver');
-  assert.ok(reach(g, ma, { x: 44, z: 92 }, 'diver', { swim: true }), 'the Marine swims to the SE bank\'s SW shore (Phase 3)');
-  assert.ok(reach(g, ma, BOAT, 'diver', { swim: true }), 'the Marine swims to the boat');
+  const at = (r) => M().commandos.find((c) => c.role === r);
+  assert.ok(reach(g, at('diver'), raft, 'diver', { swim: true }), 'the Marine swims to the boat on I_N');
+  assert.ok(reach(g, at('diver'), crate, 'diver', { swim: true }), 'the Marine (and the boat) reach the crate on I_S');
+  assert.ok(!reach(g, at('sapper'), crate, 'sapper'), 'the crate is reached only by water (ferry)');
+  assert.ok(reach(g, crate, { x: 100, z: 95 }, 'diver', { swim: true }), 'from the crate the boat lands on the E beach');
+  assert.ok(reach(g, at('driver'), { x: tank.x + 3, z: tank.z + 4 }, 'driver'), 'the Driver can get to the Panzer III');
+  assert.ok(reach(g, { x: 70, z: 22 }, raft, 'greenberet'), 'the reed neck joins the N island to the W bank (P23 walks it)');
 });
 
-test('m19: the GB climbs the white wall and the palisade by the switch; nobody else does; the belt is the others\' way in', () => {
-  const { grid: g } = loadGrid(M());
-  // shut the S gate for this check (it stands open at the start)
-  g.fillOrientedRect(122, 81.5, 4.6, 1.4, Math.atan2(-1, 4), 'block', B.HIGH);
-  const out = { x: 101.5, z: 92 }, inside = { x: 104.5, z: 76 };
-  assert.ok(reach(g, out, inside, 'greenberet'), 'GB over the white wall');
-  for (const r of ['sniper', 'sapper', 'diver']) assert.ok(!reach(g, out, inside, r, { swim: r === 'diver' }), `${r} cannot get in with the gate shut`);
-  assert.ok(reach(g, { x: 96, z: 65.5 }, { x: 101, z: 67 }, 'greenberet'), 'GB over the palisade at the switch');
-  assert.ok(g.walkableAt(...CONVEYOR.exit), 'the belt sets riders down on a walkable spot inside');
-  assert.ok(g.walkableAt(CONVEYOR.a[0], CONVEYOR.a[1]), 'the belt foot is reachable');
-});
-
-test('m19: §3.8 row 19 loadout exactly (Sniper 7 rounds + medic, Sapper trap + 2 remotes, Marine no raft; rowboat + 4 barrels)', () => {
+test('m19: §3.8 row 18 loadout exactly (GB, Marine, Sapper 2 grenades + trap, Driver medic; bombs and boat on site)', () => {
   const L = belLoadout(19);
   assert.deepEqual(M().commandos.map((c) => c.role), L.team);
   const sort = (o) => Object.fromEntries(Object.entries(o).filter(([, n]) => n).sort());
@@ -78,63 +61,38 @@ test('m19: §3.8 row 19 loadout exactly (Sniper 7 rounds + medic, Sapper trap + 
     const want = { ...L.inventories[c.role], ...(c.role === L.medic ? { firstAid: 6 } : {}) };
     assert.deepEqual(sort(spawnInventory(c.role, c.inventory)), sort(spawnInventory(c.role, want)), c.role);
   }
-  const inv = (r) => spawnInventory(r, M().commandos.find((c) => c.role === r).inventory);
-  assert.equal(inv('sniper').sniperRifle, 7);
-  assert.equal(inv('sapper').remoteBomb, 2);
-  assert.equal(inv('sapper').bearTrap, 1);
-  assert.ok(!inv('sapper').grenade && !inv('sapper').timeBomb, 'no grenades, no time bombs');
-  assert.ok(!inv('diver').inflatableBoat, 'no raft: the rowboat is on site');
-  assert.equal(L.medic, 'sniper');
-  const boat = M().vehicles.find((v) => v.id === 'boat');
-  assert.equal(boat.vehicleType, 'rowboat');
-  assert.deepEqual(boat.operators, ['diver']);
-  assert.equal(M().structures.filter((s) => s.explosive === 'barrel').length, L.site.barrels);
+  const sa = spawnInventory('sapper', M().commandos.find((c) => c.role === 'sapper').inventory);
+  assert.equal(sa.grenade, 2);
+  assert.equal(sa.bearTrap, 1);
+  assert.ok(!sa.remoteBomb && !sa.timeBomb, 'no bombs at the start');
+  assert.equal(L.medic, 'driver');
+  assert.ok(!spawnInventory('driver', M().commandos.find((c) => c.role === 'driver').inventory).smg, 'no SMG');
+  assert.deepEqual(M().items.map((i) => [i.itemId, i.count]), [['remoteBomb', 3]]);
+  const V = Object.fromEntries(M().vehicles.map((v) => [v.id, v]));
+  assert.equal(V.pz3.vehicleType, 'panzer3');
+  assert.deepEqual(V.pz3.operators, ['driver']);
+  assert.deepEqual(V.truck.operators, ['driver']);
+  assert.equal(V.raft.seats, 3, 'the boat carries the Marine + 2');
+  assert.equal(M().vehicles.filter((v) => v.vehicleType === 'mgNest').length, 2);
+  assert.equal(M().structures.filter((s) => s.explosive === 'barrel').length, 4, 'four barrels on site');
 });
 
-test('m19: enemy census = Kildread (21 walkers, 13 + 2 sentries, patrols 2/3/4/4/4, 3 MG, bunker, tower, Panzer II, driver, 3 garrisons, 4 dogs)', () => {
+test('m19: enemy census = Kildread (20 walkers, 14 sentries, 2×2 + 6×3 + 4 + 5 patrols, 2 MG, 2 bunkers, 2 SdKfz, 3 garrisons)', () => {
   const es = M().enemies;
-  const walkers = es.filter((e) => e.soldierType === 'soldier' && e.route && !e.squad);
-  assert.equal(walkers.length, 21, 'walkers');
-  const sentries = es.filter((e) => e.soldierType === 'sentry' && !e.tower);
-  assert.equal(sentries.length, 15, '13 isolated + e35 [P] + e51 [img]');
-  assert.equal(es.filter((e) => e.tower === 'tower').length, 1, 'the tower gunner');
+  assert.equal(es.filter((e) => e.soldierType === 'soldier' && e.route && !e.squad).length, 20);
+  assert.equal(es.filter((e) => e.soldierType === 'sentry').length, 14);
   const squads = {};
   for (const e of es.filter((q) => q.squad)) squads[e.squad.id] = (squads[e.squad.id] || 0) + 1;
-  assert.deepEqual(Object.values(squads).sort(), [2, 3, 4, 4, 4]);
-  assert.equal(es.filter((e) => e.soldierType === 'mg').length, 3);
-  assert.deepEqual(es.filter((e) => e.structure).map((e) => e.structure), ['bunker_n']);
-  const dogs = es.filter((e) => e.soldierType === 'dog');
-  assert.equal(dogs.length, 4);
-  assert.equal(dogs.filter((d) => d.caged).length, 1, 'one caged dog');
-  for (const d of dogs.filter((q) => q.handler)) assert.equal(es.find((e) => e.id === d.handler)?.soldierType, 'sergeant', `${d.id} heels to a patrol sergeant`);
-  const men = es.filter((e) => e.soldierType !== 'dog' && !e.vehicle);
-  assert.equal(men.length, 58, '59 men on the map (e1–e60 without e23), the lorry driver aboard');
-  assert.ok(!men.some((e) => e.id === 'e23'), 'Prima\'s 23 is the caged dog');
-  const V = Object.fromEntries(M().vehicles.map((v) => [v.id, v]));
-  assert.equal(V.tk1.vehicleType, 'panzer2');
-  assert.equal(es.filter((e) => e.vehicle === 'tk1').length, 2, 'the tank crew');
-  assert.deepEqual(es.filter((e) => e.vehicle === 'lt').map((e) => e.soldierType), ['truckDriver']);
-  assert.equal(V.cart.vehicleType, 'mine_cart');
-  assert.deepEqual(Object.keys(M().barracks).sort(), ['barr_n', 'barr_s', 'office']);
-  for (const id of Object.keys(M().barracks)) assert.ok(M().structures.find((s) => s.id === id).flag, `${id} flies a flag`);
-  assert.equal(M().barracks.office.squads[0].event, 'RN', 'the office answers the N-bank alarm');
+  assert.deepEqual(Object.values(squads).sort(), [2, 2, 3, 3, 3, 3, 3, 3, 4, 5]);
+  assert.equal(es.filter((e) => e.soldierType === 'mg').length, 2);
+  assert.deepEqual(es.filter((e) => e.structure).map((e) => e.structure).sort(), ['pb_e', 'pb_w']);
+  assert.equal(es.filter((e) => !e.vehicle).length, 69, '69 on foot');
+  assert.deepEqual(M().vehicles.filter((v) => v.vehicleType === 'sdkfz').map((v) => v.route && v.crew.length), [2, 2]);
+  assert.deepEqual(Object.keys(M().barracks).sort(), ['hut_fields', 'nw_h3', 'station']);
+  for (const id of Object.keys(M().barracks)) assert.ok(M().structures.find((s) => s.id === id).destructible, `${id} can be razed`);
 });
 
-test('m19: zones — RN near the N bunker (seen only), RINT in the base (seen; hearing replayed by the script)', () => {
-  const s = makeSim(M(), { brains: false });
-  const a = new Alarm(s.world);
-  const zs = Object.fromEntries(M().zones.map((z) => [z.id, z]));
-  assert.equal(zs.z_n.onSeen, 'RN');
-  assert.equal(zs.z_n.onHeard, null, 'shots by the start do not alarm the bunker [K]');
-  assert.equal(zs.z_base.onSeen, 'RINT');
-  assert.equal(a.zoneAt(43, 18.5)?.id, 'z_n');
-  assert.equal(a.zoneAt(130, 50)?.id, 'z_base');
-  assert.equal(a.zoneAt(121, 28)?.id, 'z_base', 'the tower foot');
-  for (const [x, z] of [[40, 2], [15, 40], [30, 60], [60, 90], [90, 75]]) assert.equal(a.zoneAt(x, z), null, `(${x}, ${z}) is outside every zone`);
-  assert.ok(northBank(40, 3) && northBank(50, 45) && !northBank(90, 70) && !northBank(130, 50), 'north-bank test');
-});
-
-/** Full M19 sim with live brains, the alarm, the director (set-pieces, triggers, script) and the objectives. */
+/** Full M19 sim with live brains, the alarm and the objectives (the director runs the triggers). */
 function m19Sim({ brains = true } = {}) {
   const s = makeSim(M(), { brains });
   const w = s.world;
@@ -145,328 +103,322 @@ function m19Sim({ brains = true } = {}) {
   w.objectives = createObjectives(s.mission.objectives);
   s.msgs = [];
   w.events.on('message', (p) => s.msgs.push(p.text));
+  // park the team out of every cone, far from everything (the SE corner behind the start wall)
+  for (const c of w.commandos) { c.x = 199; c.z = 148; }
   s.run(0.1);
-  // park the team behind the start mound (out of every cone)
   return s;
 }
 const o = (w, id) => w.objectives.find((q) => q.id === id);
-const fired = (w, ev) => w.alarm.zonesFired.filter((f) => f.event === ev).length;
 
-test('m19 hook: the team starts prone; a pistol shot at the start alarms nobody', () => {
-  const s = m19Sim(), w = s.world;
-  for (const c of w.commandos) assert.equal(c.stance, 'crawl', `${c.role} prone`);
-  w.emitNoise(39, 3, 18, 'pistol', s.cmd('sniper'));
+test('m19: the islands are silent zones listed first; the rest of the map is one RINT zone (not a loss)', () => {
+  const s = makeSim(M(), { brains: false });
+  const a = new Alarm(s.world);
+  assert.deepEqual(M().zones.map((z) => z.id), ['z_isl_n', 'z_isl_s', 'z_all']);
+  assert.equal(a.zoneAt(100, 20)?.id, 'z_isl_n', 'N island');
+  assert.equal(a.zoneAt(84, 25)?.id, 'z_isl_n', 'the reed neck');
+  assert.equal(a.zoneAt(50, 92)?.id, 'z_isl_s', 'bridge island');
+  for (const [x, z] of [[1, 1], [200, 1], [185, 30], [20, 20], [1, 149], [200, 149]]) assert.equal(a.zoneAt(x, z)?.id, 'z_all');
+  const zs = Object.fromEntries(M().zones.map((z) => [z.id, z]));
+  assert.equal(zs.z_isl_n.onSeen, null);
+  assert.equal(zs.z_isl_s.onHeard, null);
+  assert.equal(zs.z_all.onSeen, 'RINT');
+  assert.ok(!M().alarmFail, 'the siren is survivable');
+  assert.equal(a.raise('z_isl_s', 'body', 50, 92), null, 'a cry on the island reaches no one');
+});
+
+test('m19 hook: A, B, C are cumulative in any order and at any interval; bombs and shells count, grenades do not', () => {
+  const s = m19Sim(), w = s.world, bridge = w.byId('bridge');
+  assert.ok(bridge && !bridge.destroyed, 'the bridge is a target');
+  const g = w.grid, mid = { x: 45.4, z: 70.3 }; // over the W channel
+  assert.ok(g.walkableAt(mid.x, mid.z), 'deck walkable');
+  applyExplosion(w, mk('C').x, mk('C').z, 'bomb', null);
+  s.run(0.2);
+  assert.ok(s.msgs.some((m) => /Charge C has gone off \(1 of 3\)/.test(m)), 'progress C');
+  s.run(60);
+  applyExplosion(w, mk('A').x, mk('A').z, 'grenade', null);
+  s.run(0.2);
+  assert.ok(!s.msgs.some((m) => /Charge A/.test(m)), 'a grenade does not set off a charge');
+  applyExplosion(w, mk('A').x + 1, mk('A').z, 'shell', null);
+  s.run(0.2);
+  assert.ok(s.msgs.some((m) => /Charge A has gone off \(2 of 3\)/.test(m)), 'a tank shell on A counts');
+  assert.ok(!bridge.destroyed, 'two of three: still standing');
+  // a man on the span goes down with it
+  const e = s.get('p46');
+  s.run(120);
+  e.x = mid.x; e.z = mid.z; e.stop?.();
+  applyExplosion(w, mk('B').x, mk('B').z, 'bomb', null);
   s.run(0.5);
-  assert.equal(fired(w, 'RN'), 0);
-  assert.equal(fired(w, 'RINT'), 0);
-});
-
-test('m19 hook: the bridge charge drops mid-span (river again), kills whoever is on it, stops the cart, fires RN only; the tank sorties', () => {
-  const s = m19Sim(), w = s.world, g = w.grid;
-  const mid = { x: BRIDGE.x, z: BRIDGE.z };
-  assert.ok(g.walkableAt(mid.x, mid.z) && !bridgeDown(w), 'the trestle is walkable');
-  const e = s.get('e40');
-  e.x = mid.x + 2; e.z = mid.z + 1; e.stop?.();
-  const tk = s.get('tk1'), z0 = tk.z;
-  applyExplosion(w, mid.x - 1, mid.z, 'bomb', null);
-  s.run(0.3);
-  assert.ok(bridgeDown(w), 'down');
-  assert.ok(!g.walkableAt(mid.x, mid.z) && g.isWater(Math.floor(mid.x / g.cell), Math.floor(mid.z / g.cell)), 'mid-span is river');
-  assert.ok(g.walkableAt(60, 51) && g.walkableAt(77, 59.5), 'the two ends still stand');
-  assert.equal(e.alive, false, 'the man on the span goes into the river');
-  assert.ok(s.msgs.some((m) => /bridge is down/.test(m)));
-  assert.equal(fired(w, 'RN'), 1, 'RN: the N-bank alarm');
-  assert.equal(fired(w, 'RINT'), 0, 'the base 33 m away hears nothing [P]');
-  assert.ok(!w.alarm.active, 'no siren');
-  assert.ok(s.msgs.some((m) => /Alarm on the north bank/.test(m)), 'T3');
-  assert.ok(w.alarm.barracks.office.squads[0].released, 'the office squad comes out');
-  assert.ok(w.railBlocks.some((b) => Math.hypot(b.x - mid.x, b.z - mid.z) < 3), 'the track is broken');
-  s.run(8);
-  assert.ok(tk.z > z0 + 6, `the Panzer II leaves its shed (z ${tk.z.toFixed(1)})`);
-  const grid = g;
-  assert.ok(!reach(grid, { x: 50, z: 45 }, { x: 90, z: 65 }, 'sapper'), 'the N bank is cut off on foot');
-  assert.ok(reach(grid, { x: 50, z: 45 }, { x: 90, z: 65 }, 'diver', { swim: true }), 'the Marine can still swim across');
-  const n = w.enemies.filter((q) => q.alive && northBank(q.x, q.z) && q.soldierType !== 'dog');
-  assert.ok(n.length && n.every((q) => q.alertLevel >= 2), 'the N bank is on alert');
-  // the bang itself is map-wide noise (§4.4): the base may look round, but no siren and nobody leaves a barracks
-  assert.ok(!w.alarm.active && fired(w, 'RINT') === 0, 'still no siren in the base');
-  assert.ok(!w.alarm.barracks.barr_n.squads[0].released && !w.alarm.barracks.barr_s.squads[0].released, 'the base garrisons stay in');
-});
-
-test('m19 hook: the cart shuttles over the trestle; after the charge it never passes the break', () => {
-  const s = m19Sim({ brains: false }), w = s.world, cart = s.get('cart');
-  let minX = cart.x;
-  s.run(80, () => { minX = Math.min(minX, cart.x); return false; });
-  assert.ok(minX < BRIDGE.x - 5, `the cart crosses to the mine side (min x ${minX.toFixed(1)})`);
-  const s2 = m19Sim({ brains: false }), w2 = s2.world, c2 = s2.get('cart');
-  applyExplosion(w2, BRIDGE.x, BRIDGE.z, 'bomb', null);
-  let min2 = c2.x;
-  s2.run(200, () => { min2 = Math.min(min2, c2.x); return false; });
-  assert.ok(min2 > BRIDGE.x + 2, `the cart stops short of the break (min x ${min2.toFixed(1)})`);
-  void w;
-});
-
-test('m19 fix: the mine cart is harmless — e40, whose beat crosses its rails, is never run over (solution run: killed by the cart at 51 s)', () => {
-  const s = m19Sim(), w = s.world, e40 = s.get('e40'), cart = s.get('cart');
-  const runover = [];
-  w.events.on('vehicle:runover', (p) => runover.push(p.victim?.tag ?? p.victim?.id));
-  let passed = false;
-  s.run(130, () => { if (Math.hypot(cart.x - 50, cart.z - 45.5) < 2) passed = true; return false; });
-  assert.ok(passed, 'the cart came by e40\'s crossing');
-  assert.ok(e40.alive, 'e40 lives');
-  assert.deepEqual(runover, [], 'nobody run over');
-});
-
-test('m19 fix: the base lorry keeps its round — in through the S gate, 30 s at its stop beside the post e27, out again — and never sticks there (it nosed into e27 at (121, 72) and stayed for good)', () => {
-  const s = m19Sim(), w = s.world, lt = s.get('lt');
-  let stops = 0, outs = 0, at = false, home = false;
-  s.run(720, () => {
-    const inside = Math.hypot(lt.x - 120.5, lt.z - 72) < 1.8 && (lt.speed || 0) < 0.05;
-    if (inside && !at) stops++;
-    at = inside;
-    const out = lt.z > 93;
-    if (out && !home) outs++;
-    home = out;
-    return false;
-  });
-  assert.ok(stops >= 5, `stopped inside ${stops} times in 720 s`);
-  assert.ok(outs >= 5, `back out by the S gate ${outs} times`);
-  assert.ok(Math.hypot(s.get('e27').x - 122.5, s.get('e27').z - 71) < 0.5, 'e27 still on his post');
-});
-
-test('m19 hook: the base hears — shots near its men sound the siren, the caged dog\'s bark does not; a blast within 25 m does, farther does not', () => {
-  const s = m19Sim({ brains: false }), w = s.world;
-  applyExplosion(w, 70, 36, 'bomb', null); // on the N bank, ~33 m from the palisade zone
-  s.run(0.3);
-  assert.equal(fired(w, 'RINT'), 0, 'a distant blast is not the base\'s business');
-  const d3 = s.get('d3');
-  w.emitNoise(d3.x, d3.z, 18, 'bark', d3);
-  s.run(0.2);
-  assert.equal(fired(w, 'RINT'), 0, 'the caged dog barks: a cue the guards investigate, not the siren [K]');
-  w.emitNoise(112, 66, 18, 'pistol', s.cmd('greenberet'));
-  s.run(0.2);
-  assert.equal(fired(w, 'RINT'), 1, 'a pistol shot by the pen');
-  assert.ok(w.alarm.active, 'siren');
-  assert.ok(w.alarm.barracks.barr_s.squads[0].released && w.alarm.barracks.barr_n.squads[0].released, 'both base garrisons turn out');
-  const s2 = m19Sim({ brains: false }), w2 = s2.world;
-  applyExplosion(w2, 110, 100, 'bomb', null); // S of the base, 10 m off the zone
-  s2.run(0.3);
-  assert.equal(fired(w2, 'RINT'), 1, 'a blast by the base is heard');
-  const s3 = m19Sim({ brains: false }), w3 = s3.world;
-  w3.emitNoise(128, 45, 18, 'pistol', s3.cmd('greenberet'));
-  s3.run(0.2);
-  assert.equal(fired(w3, 'RINT'), 1, 'a pistol shot among the barracks');
-  const s4 = m19Sim({ brains: false }), w4 = s4.world;
-  w4.emitNoise(60, 95, 18, 'pistol', s4.cmd('diver'));
-  s4.run(0.2);
-  assert.equal(fired(w4, 'RINT') + fired(w4, 'RN'), 0, 'pistol lures on the SE bank\'s SW shore raise no alarm [K]');
-});
-
-test('m19 hook: bombs and barrels take the V2s (rocket + pad); o1 on the third; a barrel razes a barracks', () => {
-  const s = m19Sim({ brains: false }), w = s.world;
-  for (const id of ['v2_w', 'v2_m', 'v2_e']) assert.ok(w.byId(id) && !w.byId(id).destroyed, `${id} standing`);
-  applyExplosion(w, 118, 43, 'bomb', null);
-  s.run(0.3);
-  assert.ok(w.byId('v2_w').destroyed, 'a remote bomb by the W rocket');
-  assert.ok(s.msgs.some((m) => /1 of 3 rockets/.test(m)), 'T4');
-  applyExplosion(w, 131, 40.5, 'barrel', null);
-  s.run(0.3);
-  assert.ok(w.byId('v2_m').destroyed, 'a barrel by the middle rocket');
-  assert.ok(!o(w, 'o1').done);
-  // a barrel between the E rocket and barr_n takes both [P][ooc]
-  applyExplosion(w, 139, 46.5, 'barrel', null);
-  s.run(0.3);
-  assert.ok(w.byId('v2_e').destroyed, 'the E rocket');
-  assert.ok(w.alarm.barracks.barr_n.destroyed, 'barr_n razed: it sends nobody');
+  assert.ok(bridge.destroyed, 'third marker: the bridge falls');
+  assert.ok(!g.walkableAt(mid.x, mid.z), 'the span over the river is gone');
+  assert.equal(e.alive, false, 'anyone on the span dies');
   assert.ok(o(w, 'o1').done, 'o1 done');
-  assert.ok(s.msgs.some((m) => /launch site is finished/.test(m)), 'T5');
-  assert.ok(!o(w, 'o2').done, 'o2 waits for the boat');
+  assert.ok(s.msgs.some((m) => /bridge is down/.test(m)), 'T5');
 });
 
-test('m19 hook: a bomb at the watchtower\'s legs kills the gunner; the tower stays up', () => {
-  const s = m19Sim({ brains: false }), w = s.world, e52 = s.get('e52');
-  assert.ok(e52.alive && e52.y > 5, 'the gunner is on the platform');
-  applyExplosion(w, 121, 29.2, 'bomb', null);
+test('m19 hook: a grenade by the platform razes the station barracks and breaks the track: the next train stops short', () => {
+  const s = m19Sim(), w = s.world;
+  const e14 = s.get('e14');
+  applyExplosion(w, e14.x, e14.z, 'grenade', null);
+  s.run(0.5);
+  assert.ok(w.byId('station').destroyed, 'station razed');
+  assert.ok(w.alarm.barracks.station.destroyed, 'g_station sends nobody');
+  assert.equal(e14.alive, false);
+  assert.equal(w.railBlocks.length, 1, 'track damaged');
+  assert.ok(s.msgs.some((m) => /track is damaged/.test(m)));
+  const train = w.byId('train');
+  s.run(120);
+  assert.ok(Math.hypot(train.x - 200.6, train.z - 24.5) < 30 || train.x > 186, `the train never passes the station (${train.x.toFixed(1)}, ${train.z.toFixed(1)})`);
+});
+
+test('m19 hook: the Panzer III — the Driver only, immune to bombs, drives over the deck from the W bank to the E bank', () => {
+  const s = m19Sim(), w = s.world, tank = s.get('pz3');
+  s.run(0.2);
+  const sa = s.cmd('sapper'), dr = s.cmd('driver');
+  assert.ok(!tank.canOperate?.(sa), 'the Sapper cannot drive it');
+  applyExplosion(w, tank.x + 1, tank.z, 'bomb', null);
+  applyExplosion(w, tank.x - 1, tank.z, 'shell', null);
+  s.run(0.2);
+  assert.ok(!tank.destroyed, 'bombs and shells do nothing');
+  tank.x = 29; tank.z = 56.8; tank.heading = Math.atan2(DECK.b.z - DECK.a.z, DECK.b.x - DECK.a.x);
+  dr.x = tank.x - 2; dr.z = tank.z + 2;
+  assert.equal(tank.enter(dr), true, 'the Driver boards');
+  s.run(0.2);
+  assert.ok(tank.canDriveTo(88, 105.6), 'straight over the deck');
+  assert.ok(tank.driveTo(88, 105.6, true));
+  s.run(40, () => tank.x > 86);
+  assert.ok(tank.x > 86, `crossed to the E bank (${tank.x.toFixed(1)}, ${tank.z.toFixed(1)})`);
+});
+
+test('m19 hook: the Sapper picks up the three charges on I_S (message); the boat seats the Marine + 2', () => {
+  const s = m19Sim(), w = s.world, sa = s.cmd('sapper');
+  sa.inventory.set?.('remoteBomb', 3);
   s.run(0.3);
-  assert.equal(e52.alive, false, 'gunner dead');
-  assert.ok(s.msgs.some((m) => /watchtower gunner is dead/.test(m)));
-  assert.ok(w.grid.elevAt(121, 26.5) > 5, 'the platform still stands');
+  assert.ok(s.msgs.some((m) => /Three German charges/.test(m)), 'T1');
+  const raft = s.get('raft');
+  assert.equal(raft.seats ?? raft.capacity, 3);
 });
 
-test('m19 hook: the conveyor runs out of the base until its switch (red lamp) is thrown; then it carries a crawling man inside', () => {
-  const s = m19Sim({ brains: false }), w = s.world;
-  const sw = w.interactables.find((i) => (i.tag ?? i.id) === 'conv_switch');
-  assert.ok(sw && Math.hypot(sw.x - SWITCH[0], sw.z - SWITCH[1]) < 0.1, 'the switch device');
-  assert.ok(sw.blink, 'its lamp flashes');
-  const sa = s.cmd('sapper'), gb = s.cmd('greenberet');
-  const [ax, az] = CONVEYOR.a, [bx, bz] = CONVEYOR.b, L = Math.hypot(bx - ax, bz - az);
-  const at = (t) => ({ x: ax + ((bx - ax) * t) / L, z: az + ((bz - az) * t) / L });
-  Object.assign(sa, at(4)); sa.setStance?.('crawl');
-  Object.assign(gb, at(6)); gb.setStance?.('stand');
-  s.run(2);
-  const d = Math.hypot(sa.x - ax, sa.z - az);
-  assert.ok(d < 2.5, `running outwards it carries him back to the foot (${d.toFixed(1)} m)`);
-  assert.ok(Math.hypot(gb.x - at(6).x, gb.z - at(6).z) < 0.3, 'a standing man is not carried');
-  assert.equal(sw.interact(gb), true, 'thrown');
-  assert.ok(s.msgs.some((m) => /belt now runs into the base/.test(m)), 'T2');
-  s.run(20);
-  assert.ok(Math.hypot(sa.x - CONVEYOR.exit[0], sa.z - CONVEYOR.exit[1]) < 0.5, `set down inside (${sa.x.toFixed(1)}, ${sa.z.toFixed(1)})`);
-  assert.ok(w.alarm.zoneAt(sa.x, sa.z)?.id === 'z_base' && sa.x > 99, 'inside the palisade');
-});
-
-test('m19 hook: the fast river — no rowing upstream, an idle boat drifts NE, the moored boat stays put', () => {
-  const s = m19Sim({ brains: false }), w = s.world, boat = s.get('boat');
-  s.run(20);
-  assert.ok(Math.hypot(boat.x - BOAT.x, boat.z - BOAT.z) < 0.2, 'moored: no drift before it is used');
-  boat.x = 95; boat.z = 30; boat.stop?.();
-  assert.equal(boat.canDriveTo(85, 40), false, 'upstream (SW): refused');
-  assert.ok(s.msgs.some((m) => /too strong to row upstream/.test(m)));
-  assert.equal(boat.canDriveTo(102, 22), true, 'downstream (NE): fine');
-  s.run(3);
-  assert.ok(boat.x > 97 && boat.z < 28, `an idle boat drifts downstream (${boat.x.toFixed(1)}, ${boat.z.toFixed(1)})`);
-});
-
-test('m19 hook: boat before o1 waits; V2s gone + everyone aboard → out by the N edge → win; the boat lost is a loss', () => {
-  const s = m19Sim(), w = s.world, boat = s.get('boat');
-  for (const e of w.enemies) e.die('test', null); // a cleared map (the guards would answer the blasts)
-  const ma = s.cmd('diver'), gb = s.cmd('greenberet');
-  gb.x = SHORE.x; gb.z = SHORE.z; gb.stop?.();
-  s.run(0.3);
-  assert.ok(s.msgs.some((m) => /Keep it for the way out/.test(m)), 'T6');
-  const board = (c) => { c.x = boat.x + 0.5; c.z = boat.z + 1.5; c.stop?.(); return boat.enter(c); };
-  assert.equal(board(ma), true, 'the Marine boards first');
-  for (const c of w.commandos) if (c !== ma) assert.equal(board(c), true, `${c.role} boards in the shallows`);
-  s.run(2);
-  assert.notEqual(s.flags.evacPhase, 'leave', 'not before the rockets are gone');
-  for (const [x, z] of [[118, 43], [130, 40.5], [141, 50.5]]) applyExplosion(w, x, z, 'bomb', null);
+test('m19 hook: boarding before o1 does nothing; after the fall everyone in the lorry → drive-off by the S road → win (ESC skips)', () => {
+  const s = m19Sim(), w = s.world, truck = s.get('truck');
+  // a cleared map (Prima's route leaves nobody standing; otherwise the whole garrison answers the blast on the road)
+  for (const e of w.enemies) e.die('test', null);
+  for (const c of w.commandos) { c.x = truck.x; c.z = truck.z - 2; assert.equal(truck.enter(c), true, `${c.role} boards`); }
+  s.run(1);
+  assert.notEqual(s.flags.evacPhase, 'leave', 'no drive-off before the bridge is down');
+  w.byId('abc').hits = { A: 1, B: 1 };
+  applyExplosion(w, mk('C').x, mk('C').z, 'bomb', null);
   s.run(0.5);
   assert.ok(o(w, 'o1').done);
   s.run(0.5);
-  assert.equal(s.flags.evacPhase, 'leave', 'the boat pushes off');
+  assert.equal(s.flags.evacPhase, 'leave', 'drive-off started');
+  assert.ok(truck._m19Routed, 'the drive-off is path-found');
   const won = s.run(40, () => o(w, 'o2').done);
-  assert.ok(won, `out by the N edge (${boat.x.toFixed(1)}, ${boat.z.toFixed(1)})`);
+  assert.ok(won, `the lorry leaves by the S road (${truck.x.toFixed(1)}, ${truck.z.toFixed(1)})`);
   assert.ok(!w.scriptFail);
-  const s2 = m19Sim({ brains: false });
-  s2.get('boat').destroy(null, 'test');
+  // ESC
+  const s2 = m19Sim(), w2 = s2.world, t2 = s2.get('truck');
+  applyExplosion(w2, mk('A').x, mk('A').z, 'bomb', null);
+  applyExplosion(w2, mk('B').x, mk('B').z, 'shell', null);
+  applyExplosion(w2, mk('C').x, mk('C').z, 'bomb', null);
+  for (const c of w2.commandos) { c.x = t2.x; c.z = t2.z - 2; assert.equal(t2.enter(c), true); }
   s2.run(0.5);
-  assert.match(String(s2.world.scriptFail), /BOAT HAS BEEN DESTROYED/);
-  assert.doesNotMatch(String(s2.world.scriptFail), /YOU DESTROYED/, 'neutral: the guards may have done it (playtest s_g1)');
+  skipExtractionDrive(w2, s2.flags); // ESC during the drive: nothing left to skip (the win is recorded at boarding)
+  s2.run(0.2);
+  assert.ok(o(w2, 'o2').done, 'won at once');
 });
 
-test('m19: Prima\'s key sightlines — the Sniper at the shed\'s SE corner sees e3 on the pithead roof; the pithead and the tower are raised', () => {
-  const { grid: g } = loadGrid(M());
-  assert.equal(g.elevAt(8.5, 28), 4.5, 'e3 stands on the pithead roof');
-  assert.equal(g.elevAt(121, 26.5), 5.5, 'the watchtower platform');
-  assert.ok(g.lineOfSight(35, 24.5, 8.5, 28, { targetY: 4.5 + 1.7 }), 'shot on e3 from the shed corner (round 1)');
-  assert.ok(reach(g, { x: 8.5, z: 24 }, { x: 8.5, z: 30 }, 'sniper'), 'up the pithead ladder to the roof');
-  for (const [x, z] of BRIDGE_CUT) assert.ok(Number.isFinite(x) && Number.isFinite(z));
-});
-
-// ---------------------------------------------------------------- playtest fixes (review round 1)
-
-const barrelOf = (w, id) => w.interactables.find((i) => (i.tag ?? i.id) === id);
-
-test('m19 fix: the plank palisade is opaque — the guards inside never see the boat shore (playtest s_g1: the boarding seen through it)', () => {
-  const s = m19Sim({ brains: false }), w = s.world, g = w.grid;
-  for (const [x, z] of [[127, 45], [147, 37], [128.5, 41], [126, 52], [140, 40]]) {
-    for (const [bx, bz] of [[127, 19], [128.2, 22.4], [126, 25]]) assert.ok(!g.lineOfSight(x, z, bx, bz, {}), `(${x}, ${z}) → (${bx}, ${bz}) is blind`);
-  }
-  const sn = s.cmd('sniper'), e32 = s.get('e32'), e33 = s.get('e33');
-  sn.x = 128.2; sn.z = 22.4; sn.setStance('stand');
-  for (const e of [e32, e33]) { e.heading = Math.atan2(sn.z - e.z, sn.x - e.x); assert.equal(canSee(e, sn, w), 'none', `${e.id} does not see a standing man on the shore`); }
-  const boat = s.get('boat');
-  assert.equal(canSee({ ...e32, heading: Math.atan2(boat.z - e32.z, boat.x - e32.x), vision: e32.vision, alive: true }, boat, w, { dynamic: false }), 'none', 'nor the boat');
-});
-
-test('m19 fix: the canonical endgame — barrels by v2_m and v2_e, the Sniper fires them from the N shore through the planks (playtest: no way to do it)', () => {
-  const s = m19Sim({ brains: false }), w = s.world, g = w.grid;
-  const sn = s.cmd('sniper');
-  sn.x = 128.2; sn.z = 22.4; sn.setStance('stand'); sn.stop?.();
-  const b1 = barrelOf(w, 'barrel_1'), b2 = barrelOf(w, 'barrel_2');
-  b1.x = 130; b1.z = 34.5; // N of the middle rocket
-  b2.x = 143; b2.z = 45; // NE of the E rocket
-  s.run(0.1);
-  for (const b of [b1, b2]) {
-    assert.ok(!g.lineOfSight(sn.x, sn.z, b.x, b.z, {}), 'the planks hide it from the eye');
-    assert.equal(ABILITIES.sniper.canUse(sn, b, w), true, `the rifle reaches ${b.id ?? b.tag} through the fence`);
-  }
-  assert.ok(sn.issue({ type: 'ability', id: 'sniper', target: b1 }), 'order accepted');
-  s.run(2.5);
-  assert.ok(w.byId('v2_m').destroyed, 'the middle rocket goes up');
-  assert.ok(sn.issue({ type: 'ability', id: 'sniper', target: b2 }), 'second order accepted');
-  s.run(2.5);
-  assert.ok(w.byId('v2_e').destroyed, 'the E rocket goes up');
-  // the pistol has no such reach at a man behind the planks (only a rifle round goes through)
-  const gb = s.cmd('greenberet'), e31 = s.get('e31');
-  gb.x = 116; gb.z = 29; e31.x = 116; e31.z = 37; gb.setStance('stand');
-  assert.equal(ABILITIES.pistol.canUse(gb, e31, w), 'No line of sight.');
-});
-
-test('m19 fix: the caged dog shot through the pen rails from the S edge raises nothing; its body alarms nobody; the bark is no siren (playtest s_d5)', () => {
+test('m19 hook: the lorry destroyed is a loss (§8.1 message); the siren alone is not', () => {
   const s = m19Sim(), w = s.world;
-  const sn = s.cmd('sniper'), d3 = s.get('d3');
-  sn.x = 110; sn.z = 98; sn.setStance('stand'); sn.stop?.();
-  s.run(0.2);
-  assert.equal(ABILITIES.sniper.canUse(sn, d3, w), true, 'in the rifle\'s line through the fence and the pen rails');
-  const witnesses = ['e24', 'e26', 'e28'].filter((id) => canSee(s.get(id), { x: d3.x, z: d3.z, kind: 'body', alive: false }, w) !== 'none');
-  assert.ok(sn.issue({ type: 'ability', id: 'sniper', target: d3 }));
-  s.run(2);
-  assert.equal(d3.alive, false, 'the dog is dead');
-  assert.ok(!bodiesOf(w).includes(d3), 'its body is nobody\'s business');
-  s.run(30);
-  assert.equal(fired(w, 'RINT'), 0, `no siren (guards with the pen in view at the shot: ${witnesses.join(',') || 'none'})`);
-  assert.ok(!w.alarm.active);
-  for (const id of ['e24', 'e26', 'e28']) assert.notEqual(s.get(id).brain.state, 'COMBAT', `${id} is not hunting`);
-});
-
-test('m19 fix: a silent rifle kill from outside the fence sends nobody to the shooter (playtest s_g3: the Sniper at (126,25) hunted down)', () => {
-  const s = m19Sim(), w = s.world;
-  const sn = s.cmd('sniper'), e33 = s.get('e33');
-  sn.x = 126; sn.z = 25; sn.setStance('crawl'); sn.stop?.();
-  s.run(0.2);
-  assert.equal(ABILITIES.sniper.canUse(sn, e33, w), true);
-  assert.ok(sn.issue({ type: 'ability', id: 'sniper', target: e33 }));
-  s.run(2);
-  assert.equal(e33.alive, false);
-  let near = null;
-  s.run(90, () => { near = w.enemies.find((e) => e.alive && !e.removed && e.soldierType !== 'dog' && Math.hypot(e.x - sn.x, e.z - sn.z) < 8 && (e.tag ?? e.id) !== 'e52'); return !!near; });
-  assert.ok(!near, `nobody comes to the shooter (${near?.tag ?? near?.id} ${near?.brain?.state} t${w.time.toFixed(0)})`);
-  assert.ok(sn.alive, 'the Sniper lives');
-  for (const e of w.enemies) if (e.alive && e.lastSeen?.target === sn) assert.ok(Math.hypot(e.lastSeen.x - sn.x, e.lastSeen.z - sn.z) > 8, `${e.id} never placed the shooter`);
-});
-
-test('m19 fix: the base squads go back in 120 s after the siren stops; a new siren sends them out again (playtest s_k9/s_r2: 400 s blocked)', () => {
-  const s = m19Sim(), w = s.world;
-  w.alarm.fireEvent('RINT', { zoneId: 'z_base', cause: 'test', x: 130, z: 60 });
+  w.alarm.fireEvent('RINT', { zoneId: 'z_all', cause: 'test', x: 185, z: 120 });
+  s.run(3);
+  assert.ok(!w.scriptFail, 'siren: no loss');
+  assert.ok(w.alarm.active, 'siren sounding');
+  s.get('truck').destroy(s.cmd('sapper'), 'grenade');
   s.run(0.5);
-  const sq = (id) => w.alarm.barracks[id].squads[0];
-  const out = [...sq('barr_n').members, ...sq('barr_s').members];
-  assert.equal(out.length, 6, 'two squads of three turn out');
-  const pool0 = w.alarm.barracks.barr_n.pool + w.alarm.barracks.barr_s.pool;
-  s.run(25 + 100);
-  assert.ok(!w.alarm.active, 'the siren has stopped');
-  assert.ok(out.every((e) => e.alive && !e.removed), 'still out before the 120 s');
-  const home = s.run(140, () => out.every((e) => e.removed));
-  assert.ok(home, `all six back in (${out.filter((e) => !e.removed).map((e) => `${e.id}@${e.x.toFixed(0)},${e.z.toFixed(0)}/${e.brain?.state}`).join(' ')})`);
-  assert.equal(w.alarm.barracks.barr_n.pool + w.alarm.barracks.barr_s.pool, pool0 + 6, 'back in the pool');
-  assert.ok(!sq('barr_n').released && !sq('barr_s').released);
-  w.alarm.fireEvent('RINT', { zoneId: 'z_base', cause: 'test', x: 130, z: 60 });
-  s.run(0.5);
-  assert.equal(sq('barr_n').members.length + sq('barr_s').members.length, 6, 'out again on the next siren');
-  assert.ok(sq('barr_n').members.every((e) => !out.includes(e)), 'fresh men');
+  assert.match(String(w.scriptFail), /YOU DESTROYED THE TRUCK/, 'the team blew it up: §8.1 wording');
+  // review g1: the enemy destroying it does not blame the player
+  const s2 = m19Sim(), w2 = s2.world;
+  s2.get('truck').destroy(s2.get('p40_b'), 'mp40');
+  s2.run(0.5);
+  assert.match(String(w2.scriptFail), /THE TRUCK IS GONE/);
+  assert.doesNotMatch(String(w2.scriptFail), /YOU DESTROYED/);
 });
 
-test('m19 fix: every enterable hideout\'s door point sits just outside its own walls (numeric door sides)', () => {
-  for (const st of M().structures.filter((q) => q.enterable)) {
-    const [x, z] = structureDoorPoint(st);
-    const dx = Math.abs(x - st.x), dz = Math.abs(z - st.z);
-    const out = dx > st.w / 2 || dz > st.d / 2;
-    assert.ok(out && dx <= st.w / 2 + 1.5 && dz <= st.d / 2 + 1.5, `${st.id} door (${x.toFixed(1)}, ${z.toFixed(1)}) beside (${st.x}, ${st.z})`);
+test('m19 hook: a quiet start — the team drops prone behind the SE wall and 90 s pass with no siren (train, SdKfz, patrols)', () => {
+  const s = makeSim(M(), { brains: true }), w = s.world;
+  w.alarm = new Alarm(w);
+  const step = s.step;
+  s.step = (dt = 1 / 60) => { step(dt); w.alarm.update(dt); };
+  s.run(1);
+  for (const c of w.commandos) assert.equal(c.stance, 'crawl', `${c.role} prone`);
+  s.run(90);
+  assert.equal(w.alarm.active, false, 'no siren');
+  assert.ok(w.commandos.every((c) => c.alive), 'nobody hurt');
+  assert.ok(w.enemies.filter((e) => !e.vehicle).every((e) => e.alive), 'the train kills nobody on its own');
+});
+
+// ---------------------------------------------------------------- review fixes (M19 playtest)
+
+/** Live sim with the team left prone at the start (no parking): brains, alarm, objectives. */
+function m19Start() {
+  const s = makeSim(M(), { brains: true }), w = s.world;
+  w.alarm = new Alarm(w);
+  const step = s.step;
+  s.step = (dt = 1 / 60) => { step(dt); w.alarm.update(dt); };
+  s.dead = [];
+  w.events.on('unit:killed', (p) => s.dead.push({ tag: p.unit.tag ?? p.unit.role, cause: p.cause, t: w.time }));
+  return s;
+}
+
+test('m19 fix: the parked lorry is clear of the train — two full passes in 200 s, the train kills nobody', () => {
+  const s = m19Start(), w = s.world, train = s.get('train'), truck = s.get('truck');
+  assert.ok(!train._inBoxOf(truck.x, truck.z, -1e3, 1e3, 3.4 + 3 + 1), 'lorry ≥ 1 m outside the blocker box across the rails');
+  let passes = 0;
+  w.events.on('train:pass', () => passes++);
+  s.run(200);
+  assert.ok(passes >= 2, `train passes: ${passes}`);
+  assert.ok(!train.railRunning || Math.hypot(train.x - 98.4, train.z - 124.9) > 5, 'not stuck at the level crossing');
+  assert.deepEqual(s.dead.filter((d) => d.cause === 'train'), [], 'nobody under the train');
+});
+
+test('m19 fix: the islands\' cries do not reach the banks — I_N cleared while P23 walks its loop: no siren', () => {
+  const s = m19Start(), w = s.world;
+  for (const c of w.commandos) { c.x = 199; c.z = 148; }
+  s.run(0.2);
+  for (const id of ['e19', 'e20', 'e21', 'p22', 'p22_a']) s.get(id).die('test', null);
+  let found = 0;
+  w.events.on('enemy:body-found', () => found++);
+  s.run(300);
+  assert.ok(found >= 3, `the bodies are found (${found})`);
+  assert.equal(w.alarm.zonesFired.length, 0, `no zone event (${w.alarm.zonesFired.map((z) => `${z.zone}/${z.cause}`).join(' ')})`);
+  assert.equal(w.alarm.active, false);
+  // the option itself: noises from (or shouts about) the islands, and bodies there, trip nothing on the banks;
+  // the team seen on an island still does, and so does an explosion
+  const a = new Alarm(makeSim(M(), { brains: false }).world);
+  assert.equal(a.raise('z_all', 'heard', 97, 28, { sensor: 'heard' }), null, 'a cry on I_N');
+  assert.equal(a.raise('z_all', 'heard', 62, 42, { sensor: 'heard', about: { x: 91, z: 33 } }), null, 'a bank shout about I_N');
+  assert.equal(a.raise('z_all', 'body', 50, 92, { sensor: 'seen' }), null, 'a body on I_S seen from the bank');
+  assert.equal(a.raise('z_all', 'heard', 62, 42, { sensor: 'heard' }), 'RINT', 'a cry on the bank');
+  const b = new Alarm(makeSim(M(), { brains: false }).world);
+  assert.equal(b.raise('z_all', 'seen', 97, 28, { sensor: 'seen' }), 'RINT', 'the team seen on I_N');
+});
+
+test('m19 fix: a bank guard who finds a body on the bridge island cries "man down" to nobody — no siren', () => {
+  // the W-bank MG gunner e51 sees the island MG gunner e54 fall dead in his nest (the M19 solution harpoons him from
+  // the water): he kneels, cries "man down" (its noise carries where the body lies, as his alarm shout does) and
+  // searches; P50 on the W road hears him and comes to look — but the bank zone ignores cries about the islands
+  // (enemy-brain _body: the mandown cry used to carry no `about`, and its RINT brought every barracks out)
+  const s = m19Start(), w = s.world;
+  for (const c of w.commandos) { c.x = 199; c.z = 148; }
+  // (when the W road's patrol is down by the gunner's pit, within earshot of his cry)
+  const p50 = s.get('p50'), e51 = s.get('e51');
+  for (let k = 0; k < 400 && Math.hypot(p50.x - e51.x, p50.z - e51.z) > 12; k++) s.run(0.25);
+  assert.ok(Math.hypot(p50.x - e51.x, p50.z - e51.z) <= 12, 'P50 by the W-bank MG pit');
+  s.get('e54').die('test', null);
+  const found = [];
+  w.events.on('enemy:body-found', (p) => found.push(p.enemy?.tag));
+  s.run(60);
+  assert.ok(found.includes('e51'), `the W-bank gunner finds the body (${found.join(',')})`);
+  assert.equal(w.alarm.zonesFired.length, 0, `no zone event (${w.alarm.zonesFired.map((z) => `${z.zone}/${z.cause}`).join(' ')})`);
+  assert.equal(w.alarm.active, false, 'no siren');
+});
+
+test('m19 fix: an early siren with the team still prone at the start walls is survivable (180 s)', () => {
+  const s = m19Start(), w = s.world;
+  s.run(5);
+  w.alarm.fireEvent('RINT', { zoneId: 'z_all', cause: 'test', x: 90, z: 30 });
+  let near = Infinity;
+  for (let k = 0; k < 180; k++) {
+    s.run(1);
+    for (const e of w.enemies) if (e.alive && String(e.tag).startsWith('hut_fields')) for (const c of w.commandos) near = Math.min(near, Math.hypot(e.x - c.x, e.z - c.z));
   }
+  assert.ok(w.commandos.every((c) => c.alive), `all alive (${s.dead.filter((d) => !String(d.tag).startsWith('e') && !String(d.tag).includes('#')).map((d) => d.tag)})`);
+  assert.ok(near > 12, `the fields squad keeps off the start walls (${near.toFixed(1)} m)`);
+  assert.deepEqual(s.dead.filter((d) => d.cause === 'train').map((d) => d.tag), [], 'the station squad no longer walks the rails');
 });
 
-test('m19 census note: 15 isolated sentries = Kildread\'s 13 + Prima\'s 35 + the shore guard on the fan map, documented in the header', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../../src/missions/m19_frustrate_retaliation.js', import.meta.url), 'utf8');
-  assert.match(src, /e35[^\n]*e51|e51[^\n]*e35/, 'the two extra sentries are named in the deviations');
+test('m19 fix: the win is recorded at boarding — live patrols on the S road cannot lose it (dossier §10.2)', () => {
+  const s = m19Sim(), w = s.world, truck = s.get('truck');
+  let won = false;
+  w.byId('abc').hits = { A: 1, B: 1 };
+  applyExplosion(w, mk('C').x, mk('C').z, 'bomb', null);
+  s.run(0.5);
+  assert.ok(o(w, 'o1').done);
+  for (const c of w.commandos) { c.x = truck.x; c.z = truck.z - 2; assert.equal(truck.enter(c), true, `${c.role} boards`); }
+  // P41 and P40 stand on the S road, alerted
+  for (const [k, id] of ['p41', 'p41_a', 'p41_b', 'p40', 'p40_a', 'p40_b'].entries()) { const e = s.get(id); e.x = 112 + 3 * k; e.z = 136 + (k % 2); }
+  s.run(1, () => (won = !!o(w, 'o2').done));
+  assert.ok(won, 'o2 done at boarding');
+  truck.destroy(s.get('p40_b'), 'mp40');
+  s.run(0.5);
+  assert.ok(!w.scriptFail, `a won mission stays won (${w.scriptFail})`);
+});
+
+test('m19 fix: the diving Marine passes under the bridge both ways (N→S and S→N), and leaves the boat by the deck free to swim', () => {
+  const s = m19Sim({ brains: false }), ma = s.cmd('diver');
+  const dive = (x, z) => { ma.x = x; ma.z = z; ma.diving = true; ma.stance = 'dive'; ma.underwater = true; ma.stop?.(); };
+  for (const [x0, z0, x, z] of [[64, 68, 38, 91], [64.8, 69.3, 66, 92], [50, 120, 92, 42]]) {
+    dive(x0, z0);
+    assert.ok(ma.issue({ type: 'move', x, z }), `order (${x0},${z0}) → (${x},${z}) accepted`);
+    s.run(150, () => !ma.path);
+    assert.ok(Math.hypot(ma.x - x, ma.z - z) < 1, `arrived (${ma.x.toFixed(1)}, ${ma.z.toFixed(1)})`);
+  }
+  // review e2: out of the boat beside the deck in dive stance → not frozen
+  const raft = s.get('raft');
+  raft.x = 57.8; raft.z = 74.1;
+  dive(57.8, 75.6);
+  assert.equal(raft.enter(ma), true);
+  s.run(0.2);
+  assert.equal(raft.exit(ma), true, 'out');
+  assert.ok(ma.issue({ type: 'move', x: 45, z: 72 }), 'can swim away N');
+  s.run(60, () => !ma.path);
+  assert.ok(Math.hypot(ma.x - 45, ma.z - 72) < 1, `swam off (${ma.x.toFixed(1)}, ${ma.z.toFixed(1)})`);
+});
+
+test('m19 fix: the station grenade (Prima Phase 2) kills 13, 14 and 16, and the razed station sends nobody', () => {
+  const s = m19Sim(), w = s.world, sa = s.cmd('sapper');
+  const released = [];
+  w.events.on('reinforcements', (p) => released.push(p.barracksId));
+  assert.ok(Math.hypot(s.get('e13').x - s.get('e14').x, s.get('e13').z - s.get('e14').z) < 4.5, 'e13 within the lethal ring of e14');
+  const e14 = s.get('e14');
+  applyExplosion(w, e14.x, e14.z, 'grenade', sa);
+  s.run(1);
+  for (const id of ['e13', 'e14', 'e16']) assert.equal(s.get(id).alive, false, `${id} dead`);
+  assert.ok(w.byId('station').destroyed);
+  assert.ok(!released.includes('station'), `no squad from the rubble (${released})`);
+  assert.equal(w.alarm.barracks.station.pool, 6);
+});
+
+test('m19 fix: a grenade on P46 by the SW beach pulls only the men within 45 m (explosionPull), not the E/S garrison', () => {
+  const s = m19Sim(), w = s.world, p46 = s.get('p46');
+  s.run(200, () => Math.hypot(p46.x - 62.8, p46.z - 138.8) < 2);
+  const x = p46.x, z = p46.z;
+  const far = new Set(w.enemies.filter((e) => e.alive && Math.hypot(e.x - x, e.z - z) > 45));
+  // (§4.6 BODY 2026-11-09: a guard who finds one of the blast's dead while the siren sounds cries "Alarm!" on sight, and
+  // the mates in its 36 m come to search round the body — the blast itself still pulls nobody from afar: the men told by
+  // such a cry are left out)
+  const told = new Set();
+  w.events.on('noise', (n) => { if (n.body) for (const e of far) if (Math.hypot(e.x - n.x, e.z - n.z) <= n.radius) told.add(e); });
+  applyExplosion(w, x, z, 'grenade', s.cmd('sapper'));
+  s.run(20);
+  const came = [...far].filter((e) => e.alive && !told.has(e) && Math.hypot(e.x - x, e.z - z) < 40).map((e) => e.tag);
+  assert.deepEqual(came, [], 'nobody from afar converges on the blast');
+});
+
+test('m19 fix: the bridge deck is not measured on the visual (as M17): walkable at deckTop over the three markers, ramps at the ends', async () => {
+  // (sol/m18: measured, the truss's bracing and the deck seams over the piers cut the deck into islands and the rest was
+  // stamped as railing — in the real game nobody could set foot on the deck, the charges could not be planted)
+  const { libraryDecks } = await import('../../src/world/map-library.js');
+  const { B } = await import('../../src/world/grid.js');
+  const def = M().structures.find((s) => s.id === 'bridge');
+  assert.equal(def.deckMeasure, false);
+  const built = { def, type: def.type, owner: 100000, footprints: [{ shape: 'rect', x: def.x, z: def.z, w: def.w, d: def.d, rot: def.rot ?? 0, block: B.HIGH }],
+    library: { ladders: [], roofs: [], climbEdges: [], doors: [], piers: [], bridge: null, scale: [0.58, 0.99, 1], setDoorOpen() {} } };
+  let asked = 0;
+  const [deck] = libraryDecks([built], { measure: () => { asked++; return { heightAt: () => 3.2, parapet: () => true }; } });
+  assert.equal(asked, 0, 'the visual is never measured');
+  assert.ok(deck && !deck.measured, 'unmeasured: no railing stamps over the deck');
+  for (const m of MARKERS) assert.ok(Math.abs(deck.heightAt(m.x, m.z) - def.deckTop) < 1e-6, `marker ${m.id} on the level deck`);
+  const c = Math.cos(def.rot), s = Math.sin(def.rot), at = (u) => deck.heightAt(def.x + u * c, def.z + u * s);
+  assert.ok(at(def.w / 2 - 0.2) < 0.15 && at(-def.w / 2 + 0.2) < 0.15, 'ramps down to the ground at both ends');
 });

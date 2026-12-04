@@ -1,4 +1,4 @@
-"""Railway station building (French Nord / Belgian rural 'gare', c. 1880-1910; M18 Maas station, M16 map): two-storey
+"""Railway station building (French Nord / Belgian rural 'gare', c. 1880-1910; M19 Maas station, M17 map): two-storey
 station-master's block with hipped slate roof flanked by single-storey waiting-room / ticket-office wings, timber goods
 shed with loading dock at the east end, raised platform with dressed edge on the track side (north), cast-iron
 column canopy (marquise) with saw-tooth valance, clock, station lamps, benches, signs.

@@ -25,7 +25,7 @@ const PIN_FLAG = '<svg viewBox="0 0 26 38" aria-hidden="true"><path d="M5 3 L5 3
 
 /**
  * Pin label placement: each number goes right of its pin unless that collides with a pin or an earlier label, then
- * left, below or above (greedy, map units). Exact duplicates (Liège, M16 / M18) fan out first.
+ * left, below or above (greedy, map units). Exact duplicates (Liège, M17 / M19) fan out first.
  * @returns {{x:number, y:number, side:'r'|'l'|'b'|'t'}[]}
  */
 export function layoutPins(pts, lw = 38, lh = 22) {

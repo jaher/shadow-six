@@ -3,7 +3,7 @@
  * Cold first-visit download + start-up timeline of a mission, as a player sees it (perf/download-speed).
  *
  *   node tools/perf/measure-download.mjs [--root=dist | --site=https://jaher.github.io/shadow-six/]
- *        [--mbit=25] [--rtt=40] [--missions=m01,m03,m20] [--presets=low,high] [--runs=1] [--json=out.json] [--menu]
+ *        [--mbit=25] [--rtt=40] [--missions=m01,m03,m21] [--presets=low,high] [--runs=1] [--json=out.json] [--menu]
  *        [--after=12] [--q=extra=url&params] [--menu-wait=0]
  *
  * --root serves a web build (default dist/, `npm run build`) under /shadow-six/ the way GitHub Pages does: HTTP/2 over
@@ -36,7 +36,7 @@ const { startServer } = await import(pathToFileURL(join(ROOT, 'tools/serve.mjs')
 const { chromium } = await import(pathToFileURL(join(ROOT, 'node_modules/playwright-core/index.mjs')).href);
 
 const mbit = +arg('mbit', 25), rtt = +arg('rtt', 40), runs = +arg('runs', 1), after = +arg('after', 12), menuWait = +arg('menu-wait', 0);
-const missions = arg('missions', 'm01,m03,m20').split(',');
+const missions = arg('missions', 'm01,m03,m21').split(',');
 const presets = arg('presets', 'low,high').split(',');
 const extraQ = arg('q', '');
 const site = arg('site', '');

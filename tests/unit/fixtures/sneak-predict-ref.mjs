@@ -1,5 +1,5 @@
 /**
- * Reference copy of tools/solutions/sneak.mjs's look-ahead predictor as it was before the M15 perf pass (a walk of the
+ * Reference copy of tools/solutions/sneak.mjs's look-ahead predictor as it was before the M16 perf pass (a walk of the
  * beat per call, trailPoint walking back step by step): the oracle tests/unit/sneak-predict-exact.test.mjs holds the
  * optimised predict to, number for number. Verbatim (only the imports and the export list differ).
  */
@@ -104,7 +104,7 @@ function legWay(e, from, i) {
   if (!L.m.has(k)) {
     const a = r[from], q = e.pathQuery?.() ?? {};
     // (`w.sneakOwnPaths`, opt-in: the way his own move order plans — Unit.planFrom: round the clearance masks of the
-    // solids the game draws, which the plain search walks through: in the game M20's Patrol 57 went round a wagon)
+    // solids the game draws, which the plain search walks through: in the game M21's Patrol 57 went round a wagon)
     const p = w.sneakOwnPaths && typeof e.planFrom === 'function' ? e.planFrom(a.x, a.z, wp.x, wp.z) : w.findPath?.(a.x, a.z, wp.x, wp.z, q);
     // (ending where the way ends: a point the nav keeps him off — a mesh's clearance — he halts short of, WP_NEAR)
     L.m.set(k, p && p.length > 1 ? p.slice(1).map((n) => [n.x, n.z]) : null);

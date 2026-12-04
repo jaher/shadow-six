@@ -241,7 +241,7 @@ test('BODY: a commando he sees while busy with the body is challenged (BODY no l
   assert.equal(w.byId('v')._claimedBy, null, 'the body is free for the next finder');
 });
 
-test('BODY: ignoreFrom (M18 islands) — a body lying in an ignored zone trips nothing, the finder still searches', () => {
+test('BODY: ignoreFrom (M19 islands) — a body lying in an ignored zone trips nothing, the finder still searches', () => {
   const zones = [
     { id: 'isl', poly: [[30, 30], [50, 30], [50, 50], [30, 50]], onSeen: null, onHeard: null },
     { id: 'all', poly: [[0, 0], [80, 0], [80, 80], [0, 80]], onSeen: 'RINT', onHeard: 'RINT', ignoreFrom: ['isl'] },

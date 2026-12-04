@@ -40,23 +40,23 @@ switch to the library only for hinted variants; a hinted `sea_wall` tiles its 8 
 - M14 (Atlantic Wall, `manifest-atlantic-wall.json`): `military/q_m14.txt` lists the builds.
 - M13 (Le Havre docks, `manifest-le-havre.json`): `military/q_m13.txt` lists the builds (Nissen huts, brick tank garage, lock-control
   shacks, sea-lock gate with `leaf` doors, dockside jib crane, launch on its slip trolley, dock cargo stacks).
-- M15 (Compiegne, `manifest-compiegne.json`): `europe/q_m15.txt` lists the builds (`townhouse_fr.py` + `th_*.py` on `fr_common.py`:
+- M16 (Compiegne, `manifest-compiegne.json`): `europe/q_m16.txt` lists the builds (`townhouse_fr.py` + `th_*.py` on `fr_common.py`:
   the Second-Empire corner block in its three gameplay parts with mansard, lucarnes, shop fronts with striped awnings and 3D
   lettering, terrace and iron balcony B, flat roof R, round turret; the cream townhouse; `cemetery_fr.py`: family chapel, chest tombs).
 - M8 (Tell el Eisa, `manifest-tell-el-eisa.json` + `manifest-tell-el-eisa-bridge.json`): `desert/q_m08.txt` lists the builds
   (red-tile adobe row houses with the door N / W, the riveted water reservoir and its burst ruin, jerrycan supply dumps,
   the desert timber trestle over the wadi).
-- M19 (Oldenburg coal mine + V-2 base, `manifest-oldenburg.json`): `europe/q_m19.txt` lists the builds (`olden.py`, `olden_small.py`,
+- M20 (Oldenburg coal mine + V-2 base, `manifest-oldenburg.json`): `europe/q_m20.txt` lists the builds (`olden.py`, `olden_small.py`,
   `v2_kit.py` on `od_common.py`: the stilted timber mine office, the brick boiler house, corrugated-iron barracks, the tall brick
   house, the timber hut, the plank pithead with its walkable flat roof, adit portal and canted rail doorway, the coal hopper, the Ringstand-type
   observation bunker, privy, kennel, oil-drum stack, heightfield coal heap, pit props, the yard derrick, and the V-2 pad as
   its three gameplay pieces: the A4 on the firing-table ring, the Brennstand on its pad, the servicing tower; second pass: the open
   brick-and-board vehicle shed over the Panzer II, a rusty riveted air receiver, the narrow-gauge buffer stop, the cable-drum store).
-- M16 (the Maas bridge, Belgium; `manifest-maas.json`, M18 shares the map): `europe/q_m16.txt` lists the builds (Mosan brick
+- M17 (the Maas bridge, Belgium; `manifest-maas.json`, M19 shares the map): `europe/q_m17.txt` lists the builds (Mosan brick
   houses with bluestone trims and wall anchors, one with the door on the W gable, whitewashed / brick farmhouses, grey rendered
   townhouses, the village railway halt with its platform canopy, a brick field hut, the island's tarred plank shed, the round
-  camouflaged pillbox, the ridge field tent, an abandoned crawler bulldozer and its tractor-red twin for M18). Own types only;
-  M16 and M18 pick them by `asset`.
+  camouflaged pillbox, the ridge field tent, an abandoned crawler bulldozer and its tractor-red twin for M19). Own types only;
+  M17 and M19 pick them by `asset`.
 - M6 (Masi, Finnmark; `manifest-masi.json`): `norway/q_m06.txt` lists the builds (`masi_ruin.py`: the two roofless bombed log
   manors with their walkable plank deck at 3.2 m, burnt upper storey broken off along the mission's parapets / partitions,
   chimney stack, white stone stairs and ladder at the mission's links; `masi_tower.py`: the round laft log tower with its

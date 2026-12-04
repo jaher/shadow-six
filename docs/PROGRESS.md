@@ -3,6 +3,12 @@
 Goal: faithful three.js tribute/remake of *Commandos: Behind Enemy Lines* (1998) in this folder.
 Contract: `docs/ARCHITECTURE.md`. Research: `docs/research.md`. Design: `docs/design-spec.md`.
 
+> **BEL mission ids renumbered (2026-12-04, [docs/MISSION-IDS.md](MISSION-IDS.md)).** Since then every BEL id is its
+> campaign number: old `m21` → `m15` Paris Burning, `m15` → `m16` The End of the Butcher, `m16` → `m17` Stop Wildfire,
+> `m17` → `m18` Before Dawn, `m18` → `m19` The Force of Circumstance, `m19` → `m20` Frustrate Retaliation, `m20` →
+> `m21` Operation Valhalla (m00–m14, b00, e01–e08 unchanged). The entries below keep the ids, files and numbers of their
+> day: an "M15" or `m20` written before 2026-12-04 is today's M16 / `m21`.
+
 ## Plan
 1. [DONE 13:50] Research workflow → docs/research.md (282 KB) + docs/design-spec.md (157 KB, EXE/data-tagged values, M1-M3 buildable layouts, all 20+8 missions table). Was: (v1 run `wf_9ab6e06f-aff` stopped after 4/8 dims; continued in `wf_1bd7031b-616`) → `docs/research.md`, `docs/design-spec.md`
 1b. [running] Realism pipeline evaluation workflow (v1 `wf_08972e05-dc1` stopped; restarted inside `wf_1bd7031b-616`, script: ~/.claude/projects/-home-jaherrero-projects/f925f159-56cb-4b42-b065-406d3c4ffa40/workflows/scripts/research-realism-v2-wf_1bd7031b-616.js) → `docs/realism-pipeline.md` (CC0 textures/HDRI/models, characters+mocap, Piper voices + SFX, render pipeline, Blender-scripted vehicles/buildings)
@@ -1272,3 +1278,49 @@ Claude-Session: https://claude.ai/code/session_01J8AeHrBrbUrVcpvL5ZEEwr
   music-cues, core2, ui, mission-film, ui-flow and lights-out-shell checks updated to 21 missions in campaign order.
 - Media: commandos-shots/m21/campaign-slot/ (maptable-paris-15.jpg, maptable-sheet.jpg, maptable-normandy-1600.jpg,
   debrief-m14-next.jpg, briefing-m21-mission15.jpg, debrief-m21-next.jpg, briefing-m15-mission16.jpg).
+
+## 2026-12-04 — BEL mission ids follow the campaign order (chore/renumber-bel-missions)
+- User: "Needs rename, its not m21 anymore", then "And all m15+ ones too, rename". Every BEL id is its campaign number
+  again: `m21` → `m15` Paris Burning, `m15` → `m16` The End of the Butcher, `m16` → `m17` Stop Wildfire, `m17` → `m18`
+  Before Dawn, `m18` → `m19` The Force of Circumstance, `m19` → `m20` Frustrate Retaliation, `m20` → `m21` Operation
+  Valhalla (m00–m14, b00, e01–e08 unchanged; titles unchanged). Table and branch steps: docs/MISSION-IDS.md.
+- tools/dev/renumber-bel-missions.mjs (deterministic: re-run on fc3c57b20 it rebuilds both commits' trees bit for
+  bit): commit 1/2 moves the 230 files named by the seven ids to `<path>.renumber-tmp`, 2/2 gives them their new names
+  and rewrites the ids in 437 text files in one pass per line (no cascade), so git follows every move (229 of 230 seen
+  as renames). Kept: asset bytes (only paths and the narration index changed; total 807,697,038 bytes before and
+  after), docs/PROGRESS.md and RESUME.md, branch names (sol/m20-v2 …), other checkouts' paths, research sources
+  (eggie/m15.txt), SVG path data, base64 runs; verbatim user quotes restored by hand. `--adopt` takes the renumbering
+  into an older branch as a merge (a plain merge pairs m16.solution.mjs with the OLD m16: the names are a permutation),
+  `--patch` rewrites old-id patches; rehearsed on a scratch branch: clean merge, edits land under the new names.
+- Same game: src/core/mission-ids.js `seedKey` feeds every hash that took a mission id the id it had (soldier variety,
+  jitter, coats, dogs; library picks; flyovers; the castle's Geo seeds); `passwordSlot` keeps every §8.3 code on its
+  mission (Paris slot 21 = seq 40, the Butcher 15 … Valhalla 20); careers v3 (v1 / v2 mapped once), snapshots v2
+  (quick / slot / auto / exported saves), profiles' last operation, the walkthrough timeline key. BEL_LOADOUTS keyed
+  by campaign number (15 Paris … 21 Valhalla).
+- Publish: tools/publish/sync-public.sh exports owner docs from docs/missions/ only by the allow-list
+  docs/missions/PUBLIC-DOCS (m15.md, m15-overview.md: the Paris docs, ex m21*.md); a listed file that reads like a
+  research dossier stops the export (negative test: listing m21.md, now Valhalla's dossier, aborts).
+- Identity (old id on master fc3c57b20 vs new id on the branch; tools in commandos-shots/renumber/): every load digest
+  of the seven missions IDENTICAL with the old side's names mapped (grid layers, placement, entities, interactables,
+  ladders, body solids, ground, RNG, scene graph: Paris 54,798 nodes / 23,883 geometries / 26,393 materials …; the only
+  lines that moved also move between two loads of master: kit-batch instance matrices, Valhalla's deferred barbs);
+  pixels at 3 views (default, zoom 0.5, yaw 135 zoom 0.7) at the reload noise floor (e.g. Paris default A↔B 263,705 px
+  vs A↔A2 264,168); flyover schedules identical; sim-trace 14/14 IDENTICAL (7 missions, plain and --pause --defer);
+  render-budget draws / triangles identical for all seven (Paris 2322 / 7.68 M … Valhalla 441 / 2.94 M).
+- Headless: m01–m21 and e01–e08 Hard + Easy, 37 runs per side, all WIN 0/0 with end times, checkpoints, kills and
+  alarms identical to master (Paris 685.65 s, Butcher 3086.78, Wildfire 1534.15, Before Dawn 3228.93, Force 1667.65,
+  Frustrate 2015.43, Valhalla 5092.63).
+- GPU: m15, m16, m18, m19, m20-solution pass; m15-campaign-slot, ui-flow, core2-save, narration, touch-game-pixel7,
+  lights-out-shell pass. Pre-existing on master fc3c57b20, unchanged by the rename (same failure, same tick, old id):
+  m17-solution (Stop Wildfire: "the lorry to (55.3,80.5) stopped at (65.5,87.5)", t=1090.4; master m16-solution
+  fails the same) and m21-solution (Valhalla: won at 5070.2 s with 1 detection, bk_e#0.1.2 sees the Marine at
+  5063.8 s; master m20-solution the same). Headless wins both 0/0.
+- Old records and codes: tests/unit/renumber-migration.test.mjs (all 60 codes fc3c57b20 issued for slots 2–21 at three
+  careers open the same missions with the same careers and are issued again; 11 v1 / v2 careers load with the missions
+  and current mission fc3c57b20 gave them, once; v1 saves, slot list, restore, profiles; the script's rules and a
+  temp-repo run). Codes issued in the 2026-12-03/04 window when Paris was in the list with number 21 already opened
+  the next mission since fc3c57b20 for The End of the Butcher … Frustrate Retaliation (one code cannot mean two).
+- Gates: tools/ci/check.sh all green (build, site check, unit 779 + 757 + 822 + 798 = 3156 passed, 0 failed);
+  sync-public.sh --scan-only exports exactly m15.md + m15-overview.md from docs/missions.
+- Other branches (art/m21-pass1, art/faces-audit and any older one): commit, then
+  `git show master:tools/dev/renumber-bel-missions.mjs > /tmp/renumber-bel-missions.mjs && node /tmp/renumber-bel-missions.mjs --adopt && git merge master`.

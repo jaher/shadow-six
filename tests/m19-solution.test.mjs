@@ -1,13 +1,15 @@
 /**
- * M19 "Frustrate Retaliation" full solution (tools/solutions/m19.solution.mjs) played in the running game with only
- * player orders: the three V2 rockets (o1) set off by two rifle rounds through the plank palisade into barrels the
- * Green Beret laid (he climbs the palisade on his feet, both ways, timed on the posts' sweeps and the base lorry),
- * then all four out in the rowboat (o2). The game reports a win, no commando is ever spotted /
- * challenged, no vehicle tainted, all four alive — and no commando, nor the rowboat, ever inside a live cone (the
- * exposure watch; user 2026-10-08: "make sure no commando goes inside the field of view of a solider before being
- * spotted. Even the raft boat in the light shaded field of view of a soldier makes the soldier see it"). The only alarm
- * is the blast itself (the base hears explosions within 25 m, and the rockets stand inside it): nothing raises it, and
- * nobody finds a body, before the first barrel goes up. Logic only (Game.step, no frames): a long mission, many minutes.
+ * M19 "The Force of Circumstance" full solution (tools/solutions/m19.solution.mjs) played in the running game with only
+ * player orders: the three German charges on the bridge's marked points A, B and C (the lorry takes the Sapper up to the
+ * bridge's E end and back: nobody on foot near its way), set off from the lorry's door by the S road (o1: the span
+ * falls), and all four in the lorry (o2). The game reports a win, no commando is ever spotted / challenged, the
+ * lorry never tainted, all four alive, and no commando, nor the boat, ever inside a live cone (the driver's exposure
+ * watch; user 2026-10-08: "make sure no commando goes inside the field of view of a solider before being spotted. Even
+ * the raft boat in the light shaded field of view of a soldier makes the soldier see it"). The one alarm is the bridge
+ * going up (every blast sounds M19's siren: alarm.js): no siren before the detonator. The three kills (e20 on the N
+ * island, the island MG gunner e54 and walker e57) lie on the islands, whose cries reach no one: a body found there
+ * is no alarm (dossier §6.2; the W-bank gunner's "man down" about e54 too: tests/missions/m19.test.mjs).
+ * Logic only (Game.step, no frames): a long mission, several minutes.
  */
 export const timeout = 3_600_000;
 
@@ -19,43 +21,53 @@ export default async function m19Solution(page, t) {
     const { makeDriver } = await import('/tools/solutions/driver.mjs');
     const { solve } = await import('/tools/solutions/m19.solution.mjs');
     const { boardPoint } = await import('/src/abilities/drive.js');
-    const D = makeDriver(G.game.world, { step: () => { G.game.step(dt); }, dt, quiet: true, log: () => {} });
     const w = G.game.world;
-    let firstAlarm = null;
-    const aware = [];
-    const offs = [
-      w.events.on('alarm:zone', (e) => { if (firstAlarm == null) firstAlarm = { t: w.time, event: e.event ?? null }; }),
-      w.events.on('enemy:body-found', (e) => aware.push({ t: w.time, line: `${e.enemy?.tag} found ${e.body?.unit?.tag ?? e.body?.tag ?? 'a body'}` })),
-      w.events.on('enemy:state', (e) => { if (['COMBAT', 'HOLD', 'CHALLENGE', 'SEARCH', 'BODY', 'ALARM_RUN'].includes(e.to)) aware.push({ t: w.time, line: `${e.enemy?.tag} ${e.from}->${e.to}` }); }),
-    ];
+    const D = makeDriver(w, { step: () => { G.game.step(dt); }, dt, quiet: true, log: () => {} });
+    const inIsland = (x, z) => ['z_isl_n', 'z_isl_s'].includes(w.alarm?.zoneAt?.(x, z)?.id);
+    const found = [];
+    const off = w.events.on('enemy:body-found', (e) => found.push({ t: w.time, finder: e.enemy?.tag, body: e.body?.unit?.tag ?? e.body?.tag, island: inIsland(e.body?.x, e.body?.z) }));
+    // (the first blast of the mission: the first charge on the deck, set off from the lorry's door)
+    let firstBlast = null;
+    const offB = w.events.on('explosion', (e) => { if (!firstBlast) firstBlast = { t: w.time, x: e.x, z: e.z, kind: e.kind }; });
     let error = null;
     try { await solve(D, { boardPoint }); } catch (e) { error = String(e && e.message || e); }
-    for (let i = 0; i < 1200 && G.game.state === 'playing'; i++) G.game.step(dt);
-    for (const off of offs) off?.();
-    const cps = D.checkpoints;
-    const blastAt = cps.find((c) => c.name.startsWith('I2'))?.t ?? null;
+    for (let i = 0; i < 600 && G.game.state === 'playing'; i++) G.game.step(dt);
+    off?.(); offB?.();
+    const truck = w.byId('truck');
+    const cp = (id) => D.checkpoints.find((c) => c.name.split(' ')[0] === id)?.t ?? null;
     const out = {
       error, state: G.game.state, time: w.time, detections: D.detections(), exposures: D.exposureReport(),
       objectives: Object.fromEntries(w.objectives.map((o) => [o.id, o.done])),
-      alive: w.commandos.every((c) => c.alive),
-      kills: D.events.filter((e) => e.name === 'unit:killed').map((e) => e.line.split(' ')[0]),
-      awareBeforeBlast: aware.filter((a) => blastAt == null || a.t < blastAt - 1).map((a) => `${a.line} t=${a.t.toFixed(1)}`),
-      firstAlarm, blastAt,
-      checkpoints: cps.map((c) => c.name.split(' ')[0]),
+      blastAt: cp('G2'), firstBlast,
+      alarms: D.events.filter((e) => e.name === 'alarm:zone').map((e) => ({ t: e.t, line: e.line })),
+      kills: D.events.filter((e) => e.name === 'unit:killed').map((e) => ({ t: e.t, line: e.line })),
+      found, alive: w.commandos.every((c) => c.alive), aboard: w.commandos.filter((c) => c.vehicle === truck).length,
+      truck: truck ? { destroyed: !!truck.destroyed, tainted: !!truck.tainted } : null,
+      bridge: !!w.byId?.('bridge')?.destroyed || !!w.structures?.get?.('bridge')?.destroyed,
+      checkpoints: D.checkpoints.map((c) => c.name.split(' ')[0]),
     };
     D.dispose?.();
     return out;
   });
-  t.log(`m19 solution: ${r.state} at t=${r.time.toFixed(1)} s, detections ${r.detections}, exposures ${r.exposures.length}, killed before the blast ${r.kills.filter((k) => /^(e51|e31|d3|e24|e32)$/.test(k)).join(',')}, first alarm ${JSON.stringify(r.firstAlarm)} (blast at ${r.blastAt})`);
+  t.log(`m19 solution: ${r.state} at t=${r.time.toFixed(1)} s, detections ${r.detections}, exposures ${r.exposures.length}, blast at ${r.blastAt?.toFixed?.(1)}, first alarm ${r.alarms[0] ? `${r.alarms[0].t.toFixed(1)} ${r.alarms[0].line}` : 'none'}`);
   for (const l of r.exposures) t.log(`EXPOSED ${l}`);
-  for (const l of r.awareBeforeBlast) t.log(`AWARE ${l}`);
   t.equal(r.error, null, 'solution ran to the end');
-  t.equal(JSON.stringify(r.objectives), JSON.stringify({ o1: true, o2: true }), 'three rockets, then away in the rowboat');
+  t.equal(JSON.stringify(r.objectives), JSON.stringify({ o1: true, o2: true }), 'the span down, then everyone in the lorry');
   t.equal(r.state, 'won', 'the game reports the win');
   t.equal(r.detections, 0, 'never spotted, challenged or tainted');
   t.equal(r.exposures.length, 0, 'never inside a live cone, nor the boat (exposure watch)');
   t(r.alive, 'all four alive');
-  t(r.blastAt != null && r.firstAlarm && r.firstAlarm.t >= r.blastAt - 2, `no alarm before the first barrel goes up (${JSON.stringify(r.firstAlarm)})`);
-  t.equal(r.awareBeforeBlast.length, 0, 'nobody finds a body, searches or fights before the blast');
-  for (const k of ['A6', 'B4', 'C5', 'D3', 'E2', 'E4', 'F1', 'F2', 'F3', 'G4', 'G6', 'H2', 'I1', 'I3', 'I5']) t(r.checkpoints.includes(k), `checkpoint ${k}`);
+  t.equal(r.aboard, 4, 'all four in the lorry');
+  t(r.truck && !r.truck.destroyed && !r.truck.tainted, 'the lorry intact, never known for ours (nobody stepped out of its way)');
+  t(r.blastAt !== null, 'the charges set off');
+  // (the first blast is the first charge on the deck: nothing else blows up, nothing sounds the siren before it)
+  const fb = r.firstBlast, onDeck = fb && [[51.5, 78.5], [63.5, 88.5], [77.3, 99.3]].some(([x, z]) => Math.hypot(fb.x - x, fb.z - z) < 2);
+  t(onDeck && fb.t <= r.blastAt, `the first blast is a charge on the deck (${fb ? `${fb.kind} at ${fb.x.toFixed(1)},${fb.z.toFixed(1)} t=${fb.t.toFixed(2)}` : 'none'})`);
+  const early = r.alarms.filter((a) => a.t < (fb?.t ?? r.blastAt) - 0.01);
+  t.equal(early.length, 0, `no alarm before the detonator (${early.map((a) => `${a.t.toFixed(1)} ${a.line}`).join(' | ')})`);
+  const before = r.kills.filter((k) => k.t < (fb?.t ?? r.blastAt)).map((k) => k.line.split(' ')[0]).sort();
+  t.equal(JSON.stringify(before), JSON.stringify(['e20', 'e54', 'e57']), `three kills before the blast, all on the islands (${before})`);
+  const bank = r.found.filter((f) => f.t < (fb?.t ?? r.blastAt) && !f.island);
+  t.equal(bank.length, 0, `no body found anywhere but on the islands (${bank.map((f) => `${f.finder}>${f.body}`).join(' ')})`);
+  for (const k of ['A1', 'B0', 'B0b', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'D2', 'D3', 'E0', 'E0b', 'E3', 'E4', 'E6', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'G1', 'G2', 'G3']) t(r.checkpoints.includes(k), `checkpoint ${k}`);
 }

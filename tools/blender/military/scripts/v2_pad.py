@@ -1,4 +1,4 @@
-"""V-2 (A4) field launch site (M19 Oldenburg / M20): Brennstand firing table (square frame on screw-jack legs, rotating
+"""V-2 (A4) field launch site (M20 Oldenburg / M21): Brennstand firing table (square frame on screw-jack legs, rotating
 ring, pyramidal blast deflector) on a concrete pad, a 14 m A4 rocket in splinter camouflage (separate node 'rocket'),
 steel lattice servicing gantry on rails with three cantilever work platforms, railings, ladder and hoist beam,
 fuel/ oxidiser hoses, cable reels, drums. Variants: a (olive splinter), test (black/white quadrant test scheme),

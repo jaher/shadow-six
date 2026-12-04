@@ -66,7 +66,7 @@ export class DecalLayer {
     this.mesh.userData.warmShow = true; // (…but drawn in the load's program warm-up frame: Game._warmFrame)
     this.list = []; // records in instance order
     // (each record's instance matrix as written, kept: a drop from the head of the ring rewrites every instance, and a
-    // ground decal's tilt asks the floor 4 times — M20's HQ blast: ~3 ms of its tick. Forgotten for the records within
+    // ground decal's tilt asks the floor 4 times — M21's HQ blast: ~3 ms of its tick. Forgotten for the records within
     // reach of the grid rows written since (their floor may have moved: _valid), for all after a write of the grid's own)
     this._mx = new WeakMap(); this._ver = null;
     this._m = new THREE.Matrix4(); this._x = new THREE.Vector3(); this._y = new THREE.Vector3(); this._n = new THREE.Vector3(); this._p = new THREE.Vector3();

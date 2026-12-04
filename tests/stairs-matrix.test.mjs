@@ -5,7 +5,7 @@
  * uniform, the Driver also burnt (M8 on) — with his own weapon in hand, the Green Beret also with the knife out and with
  * a man on his shoulder; every German look (11) patrolling (walk) and alerted (run); the guests (McRae, the Informer,
  * a prisoner) — up and down the M3 dam's W stair, walking and running; a Green Beret and a German on M2's plat_sw
- * stair and on an M20 stone flight (a stair link). Per run, on the flight's treads (art/stair-gait.js):
+ * stair and on an M21 stone flight (a stair link). Per run, on the flight's treads (art/stair-gait.js):
  *  - the stair gait is on (weight 1) and a stepping clip plays (no idle glide, no T-pose);
  *  - the feet step from tread to tread: each foot's new foothold on another tread the way he goes (≥ 70 % of them,
  *    never more than one back — not the flat-ground walk on a slope);
@@ -174,12 +174,12 @@ export default async function stairsMatrix(page, t) {
       await um.prepareCharacters(G.missionDef);
     }
 
-    // ---------------------------------------------------------------- M2 plat_sw, an M20 stone flight
-    for (const [mid, pick, s0f, s1f] of [['m02', (fl) => fl[0], (f) => f.sFoot - 0.2, (f) => f.sTop + 0.4], ['m20', (fl) => fl.find((q) => q.kind === 'link' && q.risers.length >= 15 && q.tread > 0.3), (f) => -0.6, (f) => f.sTop + 0.6]]) {
+    // ---------------------------------------------------------------- M2 plat_sw, an M21 stone flight
+    for (const [mid, pick, s0f, s1f] of [['m02', (fl) => fl[0], (f) => f.sFoot - 0.2, (f) => f.sTop + 0.4], ['m21', (fl) => fl.find((q) => q.kind === 'link' && q.risers.length >= 15 && q.tread > 0.3), (f) => -0.6, (f) => f.sTop + 0.6]]) {
       await g.loadMission(mid); g.start();
       w = G.world;
       if (G._raf) { cancelAnimationFrame(G._raf); G._raf = null; }
-      for (let i = 0; i < 60; i++) g.step(); // (M20's opening puts every standing commando on his belly in its first half second)
+      for (let i = 0; i < 60; i++) g.step(); // (M21's opening puts every standing commando on his belly in its first half second)
       f = pick(w.stairs.flights);
       for (const [nm, mk] of [['greenberet', () => new Commando({ role: 'greenberet', x: 0, z: 0 })], ['German rifleman', () => { const e = new Enemy({ id: 'stair_x', soldierType: 'rifleman', x: 0, z: 0 }); e.brain = stub(); return e; }]]) {
         for (const run of [false, true]) {

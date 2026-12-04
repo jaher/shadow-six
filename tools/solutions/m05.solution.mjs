@@ -151,7 +151,7 @@ function segDist(x, z, ax, az, bx, bz) {
 
 /**
  * Crawl (or walk / run) along `pts` (one straight run per point) once nobody would see him anywhere on the way, as the
- * cones are predicted while he passes (routeClear, at a slow and a quick crawl), nor at its end for `hold` s (as M16).
+ * cones are predicted while he passes (routeClear, at a slow and a quick crawl), nor at its end for `hold` s (as M17).
  */
 async function hop(D, role, pts, { hold = 6, pad = 0.6, slack = 0.6, maxWait = 300, label = `${role} → (${pts.at(-1)})`, standAtEnd = false, ready = null, mode = 'crawl' } = {}) {
   const u = D.c(role), end = pts[pts.length - 1];

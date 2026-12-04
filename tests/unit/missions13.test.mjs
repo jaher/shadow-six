@@ -43,7 +43,7 @@ test('BEL missions: every commando spawns with its §3.8 BEL_LOADOUTS kit (SMG i
     const n = Number(m.id.slice(1)); // mission number from the id (m06 → 6): missions land out of order
     const L = belLoadout(n);
     assert.ok(L, `M${n} has a BEL loadout`);
-    // §3.5 guests (M10 McRae, M12 informer, M17 prisoners) spawn as role 'guest' commandos: checked against L.guests
+    // §3.5 guests (M10 McRae, M12 informer, M18 prisoners) spawn as role 'guest' commandos: checked against L.guests
     const guests = m.commandos.filter((c) => c.role === 'guest');
     assert.deepEqual(m.commandos.filter((c) => c.role !== 'guest').map((c) => c.role), L.team, `M${n} team`);
     assert.deepEqual(guests.map((c) => c.guestId ?? c.id), L.guests, `M${n} guests`);

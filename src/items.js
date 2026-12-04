@@ -102,7 +102,7 @@ export const FIXED_KIT = {
  */
 export const DEFAULT_INVENTORY = {
   greenberet: { ...FIXED_KIT.greenberet, shovel: 1 },
-  sniper: { ...FIXED_KIT.sniper }, // 5 rounds is the most common start (M2, M6, M9, M11, M16)
+  sniper: { ...FIXED_KIT.sniper }, // 5 rounds is the most common start (M2, M6, M9, M11, M17)
   diver: { ...FIXED_KIT.diver, inflatableBoat: 1 },
   sapper: { ...FIXED_KIT.sapper, timeBomb: 2 },
   driver: { ...FIXED_KIT.driver },
@@ -133,7 +133,7 @@ export function defaultInventory(role) {
  * @returns {Record<string, number>}
  */
 export function spawnInventory(role, missionInv, campaign = 'BEL') {
-  // guests (M10 McRae, M12 Informer, M17 Gilbert…) carry nothing: their only weapon is the hand (§3.8)
+  // guests (M10 McRae, M12 Informer, M18 Gilbert…) carry nothing: their only weapon is the hand (§3.8)
   const base = FIXED_KIT[role] || (role === 'guest' ? {} : { pistol: 1 });
   let inv = missionInv ? { ...base, ...missionInv } : defaultInventory(role);
   if (campaign === 'BCD' && BCD_KIT[role]) {
@@ -216,7 +216,8 @@ export function canPickUp(role, thing) {
  * `inventory` = per-role mission extras added on top of FIXED_KIT (pass as `commandos[].inventory`;
  * count 0 removes a fixed item), `site` = items found on the map (mission `items`/`interactables`),
  * `startDisguised` = the Spy starts in uniform. The first-aid kit (6 doses) follows firstAidCarrier(team).
- * SMG counts are bursts: 100 rounds = 20 bursts.
+ * SMG counts are bursts: 100 rounds = 20 bursts. Keyed by campaign number = the mission id's number (15 is our own
+ * Paris Burning; 16–21 the original's 15–20, renumbered 2026-12-04: docs/MISSION-IDS.md).
  */
 export const BEL_LOADOUTS = Object.freeze({
   1: { team: ['greenberet', 'diver', 'driver'], inventory: { greenberet: { shovel: 1 }, diver: {}, driver: { smg: 20 } }, site: { raft: 1, barrels: 5, vehicles: ['truck', 'mgNest'] } },
@@ -233,18 +234,18 @@ export const BEL_LOADOUTS = Object.freeze({
   12: { team: ['greenberet', 'sniper', 'spy'], guests: ['informer'], inventory: { greenberet: {}, sniper: { sniperRifle: 7 }, spy: {} }, startDisguised: true, site: {} },
   13: { team: ['greenberet', 'sniper', 'diver', 'sapper', 'driver'], inventory: { greenberet: {}, sniper: { sniperRifle: 4 }, diver: {}, sapper: { remoteBomb: 1 }, driver: {} }, site: { barrels: 2, vehicles: ['minisub', 'truck', 'cannon'] } },
   14: { team: ['greenberet', 'sniper', 'diver', 'sapper', 'driver'], inventory: { greenberet: {}, sniper: { sniperRifle: 8 }, diver: {}, sapper: { remoteBomb: 3 }, driver: {} }, site: { barrels: 3, vehicles: ['tank', 'rowboat', 'mgNest', 'mgNest', 'mgNest', 'mgNest', 'mgNest'] } },
-  15: { team: ['sniper', 'diver', 'driver', 'spy'], inventory: { sniper: { sniperRifle: 4 }, diver: {}, driver: {}, spy: {} }, site: { uniform: 1, vehicles: ['car', 'car', 'fuel_truck', 'truck'] } },
-  16: { team: ['sniper', 'diver', 'spy'], inventory: { sniper: { sniperRifle: 5 }, diver: {}, spy: {} }, site: { uniform: 1, spyDrives: true } },
-  17: { team: ['greenberet', 'diver', 'spy'], guests: ['gilbert', 'prisoner', 'prisoner', 'prisoner', 'prisoner'], inventory: { greenberet: {}, diver: {}, spy: {} }, startDisguised: true, site: { barrels: 1, raft: 1 } },
-  18: { team: ['greenberet', 'diver', 'sapper', 'driver'], inventory: { greenberet: {}, diver: {}, sapper: { grenade: 2 }, driver: {} }, site: { remoteBomb: 3, raft: 1, barrels: 4, vehicles: ['tank', 'mgNest', 'mgNest', 'truck'] } },
-  19: { team: ['greenberet', 'sniper', 'diver', 'sapper'], inventory: { greenberet: {}, sniper: { sniperRifle: 7 }, diver: {}, sapper: { remoteBomb: 2 } }, site: { barrels: 4, vehicles: ['rowboat'] } },
-  20: { team: ['greenberet', 'sniper', 'diver', 'sapper', 'driver', 'spy'], inventory: { greenberet: {}, sniper: { sniperRifle: 5 }, diver: {}, sapper: { grenade: 2, remoteBomb: 2 }, driver: {}, spy: {} }, site: { uniform: 1, vehicles: ['tank'] } },
-  21: { team: ['greenberet', 'sniper', 'diver', 'spy'], inventory: { greenberet: {}, sniper: { sniperRifle: 6 }, diver: {}, spy: {} }, site: { uniform: 1, barrels: 3, vehicles: ['truck', 'patrolboat'] } },
+  15: { team: ['greenberet', 'sniper', 'diver', 'spy'], inventory: { greenberet: {}, sniper: { sniperRifle: 6 }, diver: {}, spy: {} }, site: { uniform: 1, barrels: 3, vehicles: ['truck', 'patrolboat'] } },
+  16: { team: ['sniper', 'diver', 'driver', 'spy'], inventory: { sniper: { sniperRifle: 4 }, diver: {}, driver: {}, spy: {} }, site: { uniform: 1, vehicles: ['car', 'car', 'fuel_truck', 'truck'] } },
+  17: { team: ['sniper', 'diver', 'spy'], inventory: { sniper: { sniperRifle: 5 }, diver: {}, spy: {} }, site: { uniform: 1, spyDrives: true } },
+  18: { team: ['greenberet', 'diver', 'spy'], guests: ['gilbert', 'prisoner', 'prisoner', 'prisoner', 'prisoner'], inventory: { greenberet: {}, diver: {}, spy: {} }, startDisguised: true, site: { barrels: 1, raft: 1 } },
+  19: { team: ['greenberet', 'diver', 'sapper', 'driver'], inventory: { greenberet: {}, diver: {}, sapper: { grenade: 2 }, driver: {} }, site: { remoteBomb: 3, raft: 1, barrels: 4, vehicles: ['tank', 'mgNest', 'mgNest', 'truck'] } },
+  20: { team: ['greenberet', 'sniper', 'diver', 'sapper'], inventory: { greenberet: {}, sniper: { sniperRifle: 7 }, diver: {}, sapper: { remoteBomb: 2 } }, site: { barrels: 4, vehicles: ['rowboat'] } },
+  21: { team: ['greenberet', 'sniper', 'diver', 'sapper', 'driver', 'spy'], inventory: { greenberet: {}, sniper: { sniperRifle: 5 }, diver: {}, sapper: { grenade: 2, remoteBomb: 2 }, driver: {}, spy: {} }, site: { uniform: 1, vehicles: ['tank'] } },
 });
 
 /**
  * Mission `commandos[]` inventories for BEL mission `n` (§3.8): {role → inventory} ready for the spawn list.
- * @param {number} n 1..20
+ * @param {number} n 1..21 (the campaign number: the mission id's number)
  * @returns {{team: string[], inventories: Record<string, Record<string, number>>, medic: string|null, startDisguised: boolean, site: object} | null}
  */
 export function belLoadout(n) {

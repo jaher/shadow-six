@@ -1,4 +1,4 @@
-"""fuel_tank_elevated (docs/fuel-tanks.md §5.5): M17 raised twin vertical tanks with the working OIL VALVE.
+"""fuel_tank_elevated (docs/fuel-tanks.md §5.5): M18 raised twin vertical tanks with the working OIL VALVE.
 Footprint 5 x 3 x 6. Six I-section legs with X bracing (ends + north side), ring beams, open grating deck at 2.60 m
 with tube rail + toe boards, rung ladder on the south side near +X; two field-grey vertical tanks (Ø 1.90) on ring
 skirts with rust-brown cone roofs, mushroom vents, roof manholes; the -X tank's bottom outlet drops down the -X end
@@ -13,7 +13,7 @@ W, D, DECK = 5.0, 3.0, 2.60
 TR, TZ1, ROOF = 0.95, 5.00, 0.35
 XS = (-1.15, 1.15)
 TILT = math.radians(15)            # wreck: the -X half of the deck folds down at the middle legs (x = 0)
-SPOUT_X = -3.02                    # spout tip: within 0.5 m of the M17 VALVE point (3.5 m along -X from the centre)
+SPOUT_X = -3.02                    # spout tip: within 0.5 m of the M18 VALVE point (3.5 m along -X from the centre)
 
 
 def fold(p):
@@ -154,7 +154,7 @@ def tanks(S):
 def valve(S):
     """Bottom outlet of the -X tank -> through the deck -> along under it to the -X end -> down a pipe post outside the
     -X end (on the centre line, on clamps) to a big gate valve with a Ø 0.40 handwheel facing the camera (node
-    `valve`) -> spout pointing -X (anchor `spout`, tip SPOUT_X: within 0.5 m of the M17 VALVE point)."""
+    `valve`) -> spout pointing -X (anchor `spout`, tip SPOUT_X: within 0.5 m of the M18 VALVE point)."""
     pipe, clamps, vb, vw = bmn(), bmn(), bmn(), bmn()
     xo, yo = XS[0] - 0.55, -0.3
     px, py = -W / 2 - 0.12, 0.0

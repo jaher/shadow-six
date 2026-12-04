@@ -3,7 +3,7 @@
  * paths and the same cells expanded as grid.isWalkable's dive rules cell by cell — open water and shallows off a
  * bridge, no structure, no nav stamp, the vehicles when `dynamic`, never the body-clearance mask — and the
  * `underpass` cells read off the grid itself (the deck_underpass set-piece flags them with no new grid version), the
- * dive layer patched on a row-confined change like the others. M18's Marine up the river: 21 -> 12 ms a search.
+ * dive layer patched on a row-confined change like the others. M19's Marine up the river: 21 -> 12 ms a search.
  *   node tests/unit/run.mjs dive-search
  */
 import { test, assert } from './lib.mjs';
@@ -35,7 +35,7 @@ test('dive search: the girders shut the river until the set-piece flags them und
   const g = river(), opts = { swim: true, dive: true, role: 'diver' };
   const p0 = findPath(g, 10, 20, 50, 20, opts);
   assert.equal(p0, null, 'no way past the girders under water');
-  // the deck's cells over the water flagged as M16's DeckUnderpass does: no version++
+  // the deck's cells over the water flagged as M17's DeckUnderpass does: no version++
   const v = g.version;
   for (let j = 32; j <= 49; j++) for (let i = 54; i <= 65; i++) g.underpass[j * g.cols + i] = 1;
   assert.equal(g.version, v);

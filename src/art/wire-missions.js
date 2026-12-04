@@ -1,5 +1,5 @@
 /**
- * Per-mission wire choices for M4–M20 (docs/barbed-wire.md §3.2): which obstacle type each authored wire structure
+ * Per-mission wire choices for M4–M21 (docs/barbed-wire.md §3.2): which obstacle type each authored wire structure
  * draws as, keyed by mission id and structure id. Kept out of the mission data so the missions' gameplay defs
  * (footprints, cut cells, ids) stay untouched; wireTypeOf (art/wire-obstacles.js) consults it first.
  *
@@ -34,12 +34,12 @@ export const MISSION_WIRE = {
     wr_n1: { type: 'double_apron' }, wr_n2: { type: 'triple_concertina' }, wr_n3: { type: 'double_apron' },
     wr_n4: { type: 'concertina' }, wr_n5: { type: 'knife_rest', variant: 'knife_rest_steel' },
   },
-  // M15 The End of the Butcher: one row of timber knife rests across the street
-  m15: { knife_rests: { type: 'knife_rest' } },
-  // M17 Before Dawn: the prisoners' wire cage
-  m17: { pen: { type: 'cage' } },
-  // M19 Frustrate Retaliation: the dog pen is welded mesh on pipe posts, no barbs (a kennel, not a prison)
-  m19: { pen: { type: 'chainlink', kennel: true } },
+  // M16 The End of the Butcher: one row of timber knife rests across the street
+  m16: { knife_rests: { type: 'knife_rest' } },
+  // M18 Before Dawn: the prisoners' wire cage
+  m18: { pen: { type: 'cage' } },
+  // M20 Frustrate Retaliation: the dog pen is welded mesh on pipe posts, no barbs (a kennel, not a prison)
+  m20: { pen: { type: 'chainlink', kennel: true } },
 };
 
 /** Normalised mission key ('m4', 'M04', 'm04_restore_pride' → 'm04'). */

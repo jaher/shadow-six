@@ -1,6 +1,6 @@
 /**
- * Structure set-pieces (MISSIONS, design-spec §7.1): lock_gate (M13), mobile_bridge (M17), collapse (M11 tunnel,
- * M19 watchtower base), multi_charge (M18 markers A/B/C).
+ * Structure set-pieces (MISSIONS, design-spec §7.1): lock_gate (M13), mobile_bridge (M18), collapse (M11 tunnel,
+ * M20 watchtower base), multi_charge (M19 markers A/B/C).
  * @module missions/setpieces-structures
  */
 
@@ -88,7 +88,7 @@ registerSetpiece('lock_gate', LockGate);
 
 /**
  * mobile_bridge {deck:{rect|poly}, extended?=true, lever:{at:[x,z], id?} | levers:[…], moveTime?=3, crushArea?:{…}}
- * §7.1 M17: a lever slides the bridge over the ravine or back. Retracted deck cells block (a gap); anyone on the
+ * §7.1 M18: a lever slides the bridge over the ravine or back. Retracted deck cells block (a gap); anyone on the
  * deck when it retracts falls; anyone in `crushArea` when it slides out is crushed.
  */
 class MobileBridge extends SetPiece {
@@ -131,7 +131,7 @@ registerSetpiece('mobile_bridge', MobileBridge);
 /**
  * collapse {at:[x,z], r?=3, by?:['bomb'], block?:{rect|poly|x,z,r}, kill?:{area}, structure?: id, event?, message?}
  * An explosion of a listed class within r of `at` brings it down once: `block` cells become impassable (the M11
- * tunnel stops the half-track), everyone in `kill` dies (the M19 watchtower gunner), `structure` is destroyed.
+ * tunnel stops the half-track), everyone in `kill` dies (the M20 watchtower gunner), `structure` is destroyed.
  */
 class Collapse extends SetPiece {
   build(world) {
@@ -161,7 +161,7 @@ registerSetpiece('collapse', Collapse);
 
 /**
  * multi_charge {target: structureId, markers:['A','B','C'], window?=2, by?:['bomb']}
- * §7.1 M18: the target falls only when every marker (mission `markers[]`) takes a charge within `window`
+ * §7.1 M19: the target falls only when every marker (mission `markers[]`) takes a charge within `window`
  * seconds — three remote charges detonated together. Mark the target structure `indestructible: true`.
  */
 class MultiCharge extends SetPiece {

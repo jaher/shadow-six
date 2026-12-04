@@ -1,5 +1,5 @@
 # kit_g.py - guest kit (bible §6): silk scarf, sheepskin jacket tied round the waist, RAF rank slides, blanket over the
-# shoulders (M17 prisoners), drill-shirt pockets, torn sleeve/lapel patches; the LIGHTS OUT guests' kit in extra_lo()
+# shoulders (M18 prisoners), drill-shirt pockets, torn sleeve/lapel patches; the LIGHTS OUT guests' kit in extra_lo()
 # (below). Called from kit_b.extra.
 import bmesh, math
 from mathutils import Vector, Matrix

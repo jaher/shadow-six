@@ -1,5 +1,5 @@
 /**
- * M17 art pass: the prison camp's gate leaves (Before Dawn, dossier §5.2), drawn procedurally between the brick piers
+ * M18 art pass: the prison camp's gate leaves (Before Dawn, dossier §5.2), drawn procedurally between the brick piers
  * the wall runs end on (art/dressing.js brick_railing): the wrought-iron double back gate (`iron`: flat-bar frame,
  * round bars with spear points, a riveted kick plate, a lock box at the meeting stiles) and the cage's mesh door
  * (`jail_door_mesh`: angle-iron frame, diagonal brace, welded square mesh, hasp and padlock). Local frame as

@@ -19,7 +19,7 @@ const CATEGORIES = new Set(['menu', 'campaign', 'briefing', 'tutorial', 'credits
 test('music cues: every BEL mission maps to its theater by campaign number (Norway 1–7, Africa 8–12, Normandy 13–16 with Paris Burning 15, Rhine 17–19, Final Assault 20–21)', () => {
   const want = (n) => (n <= 7 ? 'norway' : n <= 12 ? 'africa' : n <= 16 ? 'normandy' : n <= 19 ? 'rhine' : 'reich');
   assert.equal(BEL_CATALOGUE.length, 21);
-  const byId = { m13: 'normandy', m14: 'normandy', m21: 'normandy', m15: 'normandy', m16: 'rhine', m17: 'rhine', m18: 'rhine', m19: 'reich', m20: 'reich' };
+  const byId = { m13: 'normandy', m14: 'normandy', m15: 'normandy', m16: 'normandy', m17: 'rhine', m18: 'rhine', m19: 'rhine', m20: 'reich', m21: 'reich' };
   for (const [id, ch] of Object.entries(byId)) assert.equal(chapterOf(id).id, ch, `${id}: ${ch}`);
   for (const c of BEL_CATALOGUE) {
     assert.equal(chapterOf(c).id, want(c.n), c.id);
@@ -29,8 +29,8 @@ test('music cues: every BEL mission maps to its theater by campaign number (Norw
   }
   assert.deepEqual(CHAPTERS.map((c) => c.start), ['start_1', 'start_2', 'start_3', 'start_4', 'start_5']);
   assert.equal(missionNumber('m07'), 7);
-  assert.equal(missionNumber('m21'), 15, 'Paris Burning is Mission 15');
-  assert.equal(missionNumber('m20'), 21, 'Operation Valhalla is Mission 21');
+  assert.equal(missionNumber('m15'), 15, 'Paris Burning is Mission 15');
+  assert.equal(missionNumber('m21'), 21, 'Operation Valhalla is Mission 21');
   assert.equal(missionNumber({ id: 'b00' }), null);
   assert.equal(chapterOf({ id: 'm00', theater: 'snow' }), null, 'the sandbox is not a campaign chapter');
   assert.equal(startCueFor({ id: 'm00', theater: 'snow' }), GENERIC_START, 'sandbox → covert start stinger');
@@ -52,9 +52,9 @@ test('music cues: screen / flow state → cue (menu, map by theater, briefing lo
   assert.equal(briefingCueFor({ id: 'm02' }), 'briefing_2');
   assert.equal(cueForState('briefing', { id: 'm03' }), 'briefing_3');
   assert.equal(briefingCueFor({ id: 'm04' }), 'briefing_1');
-  assert.equal(briefingCueFor({ id: 'm21' }), 'briefing_3', 'Paris Burning, Mission 15');
-  assert.equal(briefingCueFor({ id: 'm15' }), 'briefing_1', 'The End of the Butcher, Mission 16');
-  assert.equal(briefingCueFor({ id: 'm20' }), 'briefing_3', 'Operation Valhalla, Mission 21');
+  assert.equal(briefingCueFor({ id: 'm15' }), 'briefing_3', 'Paris Burning, Mission 15');
+  assert.equal(briefingCueFor({ id: 'm16' }), 'briefing_1', 'The End of the Butcher, Mission 16');
+  assert.equal(briefingCueFor({ id: 'm21' }), 'briefing_3', 'Operation Valhalla, Mission 21');
   assert.equal(briefingCueFor({ id: 'm00' }), 'briefing_1', 'sandbox');
   assert.equal(ONCE_THEN.campaign_end, 'credits', 'STYLE §2.5: campaign_end → credits → menu');
   assert.equal(ONCE_THEN.credits, 'menu');

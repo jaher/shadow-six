@@ -72,11 +72,11 @@ test('ui: BEL catalogue has the 21 missions in campaign order (Paris Burning 15t
   assert.equal(BEL_CATALOGUE.length, 21);
   assert.equal(BEL_CATALOGUE[0].title, 'Baptism of Fire');
   assert.equal(BEL_CATALOGUE[0].date, 'Feb 20, 1941');
-  assert.equal(catalogueEntry('m20').title, 'Operation Valhalla');
-  assert.equal(catalogueEntry('m20').n, 21);
-  assert.equal(catalogueEntry('m21').title, 'Paris Burning');
-  assert.equal(catalogueEntry('m21').n, 15);
-  assert.deepEqual(BEL_CATALOGUE.slice(12, 17).map((c) => `${c.n} ${c.id}`), ['13 m13', '14 m14', '15 m21', '16 m15', '17 m16']);
+  assert.equal(catalogueEntry('m21').title, 'Operation Valhalla');
+  assert.equal(catalogueEntry('m21').n, 21);
+  assert.equal(catalogueEntry('m15').title, 'Paris Burning');
+  assert.equal(catalogueEntry('m15').n, 15);
+  assert.deepEqual(BEL_CATALOGUE.slice(12, 17).map((c) => `${c.n} ${c.id}`), ['13 m13', '14 m14', '15 m15', '16 m16', '17 m17']);
   assert.equal(catalogueEntry({ id: 'x', title: 'Blind Justice' }).n, 5);
   assert.equal(CAMPAIGN_TABS.find((t) => t.id === 'BCD').locked, false);
   assert.equal(CAMPAIGN_TABS.find((t) => t.id === 'BCD').label, 'Lights Out');

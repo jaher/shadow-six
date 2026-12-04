@@ -27,7 +27,7 @@ const walk = (p) => (statSync(p).isFile() ? (p.endsWith('.glb') ? [p] : [])
 /** integer componentType → [min, max] of the type */
 const LIMIT = { 5120: [-128, 127], 5121: [0, 255], 5122: [-32768, 32767], 5123: [0, 65535], 5125: [0, 2 ** 32 - 1] };
 const MAX_EXTENT = 300; // m: nothing in the game is longer than the Bismarck (251 m)
-// Multi-block horizon ground aprons surrounding the 440 × 240 m Paris map (m21) legitimately span up to ~430 m
+// Multi-block horizon ground aprons surrounding the 440 × 240 m Paris map (m15) legitimately span up to ~430 m
 // across an entire outer horizon quadrant; keep MAX_EXTENT = 300 strict for all single buildings, monuments & vehicles.
 const APRON_RE = /^buildings\/paris\/paris_ilots_apron_[^/]+\.glb$/;
 const APRON_MAX_EXTENT = 450;

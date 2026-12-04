@@ -8,7 +8,7 @@
  *  - the raft's paddles left in their rowlocks never go into the ground either;
  *  - the hull is not perched: its contacts (underside samples on the ground within CONTACT, or in the water) surround
  *    its centre of mass, and wherever it lies over land it touches it (no hovering above its contact points).
- * Scenes: every mission's boats at the start (M1 raft on the peninsula's west shore, M3, M18 rafts on their banks,
+ * Scenes: every mission's boats at the start (M1 raft on the peninsula's west shore, M3, M19 rafts on their banks,
  * M13's raft by the quay, the others afloat); M1: the raft paddled off and run back into the bank (beached by the
  * player); the Marine inflating a raft at the water's edge facing the shore (bow on the bank); the raft shot until it
  * deflates on the bank (the wreck lies on the ground). Before the fix the M1 raft's stern was 22 cm into the snow.
@@ -119,7 +119,7 @@ export default async function (page, t) {
   await page.evaluate(install, [CONTACT]);
 
   // ---- every mission's boats at the start (the M1 raft on the shore first: the user's report)
-  const missions = ['m01', 'm03', 'm18', 'm13', 'm02', 'm04', 'm07', 'm14', 'm17', 'm19', 'b00'];
+  const missions = ['m01', 'm03', 'm19', 'm13', 'm02', 'm04', 'm07', 'm14', 'm18', 'm20', 'b00'];
   const onLand = [];
   for (const id of missions) {
     const res = await page.evaluate(async (id) => {
@@ -140,7 +140,7 @@ export default async function (page, t) {
     }
   }
   t.log('boats over land at the start:', onLand.join(' '));
-  t.ok(['m01:raft', 'm03:raft', 'm18:raft'].every((k) => onLand.includes(k)), 'the M1, M3 and M18 rafts start on their banks');
+  t.ok(['m01:raft', 'm03:raft', 'm19:raft'].every((k) => onLand.includes(k)), 'the M1, M3 and M19 rafts start on their banks');
 
   // ---- M1: paddled off the bank and run back into it (beached by the player), then the Marine steps out
   const beached = await page.evaluate(async () => {

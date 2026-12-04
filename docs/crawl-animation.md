@@ -14,7 +14,7 @@ All sources are public-domain US Army field manuals or our own measurements. The
 | Source | What it gives |
 |---|---|
 | **FM 21-75** *Combat Skills of the Soldier* (1984), ch. 3 "Movement", Fig. 3-2 "Crawls" (globalsecurity.org mirror `military/library/policy/army/fm/21-75/Ch3.htm`) | Low crawl, high crawl, rush, going prone and getting up. The quotes below are from this manual. |
-| **FM 3-22.9** *Rifle Marksmanship M16/M4* (2003), §4-6, Fig. 4-22 "Basic prone unsupported firing position" (`.../fm/3-22-9/c04.htm`) | Prone firing position, and the breathing cycle (the inhale/exhale diagram with the pause before the shot) |
+| **FM 3-22.9** *Rifle Marksmanship M17/M4* (2003), §4-6, Fig. 4-22 "Basic prone unsupported firing position" (`.../fm/3-22-9/c04.htm`) | Prone firing position, and the breathing cycle (the inhale/exhale diagram with the pause before the shot) |
 | `docs/research.md` §700 (original `.ANM` data) | Original BEL crawl stride: **30 u per 8-frame cycle** (walk 33, run 75). Crawl speed about 1.0 u/tick, so a cycle takes about 30 ticks = **1.5 s** and covers about **1.35 m** |
 | `docs/design-spec.md` §3.2, `CONFIG.units.crawl` | Crawl speed **0.9 m/s**. Going prone takes **0.5 s**, standing up **0.6 s**, and the unit cannot move during either |
 | UAL skeleton (measured from `UAL1_Standard.glb`) | Upper arm 0.274 m, forearm 0.273 m, hand 0.122 m, thigh 0.400 m, calf 0.429 m, shoulder to hip 0.523 m, head bone at 1.57 m, facing +Z |
@@ -142,7 +142,7 @@ is enough (`overrideUpper`-style, with the elbow effector paths shared).
 | **Harpoon gun** (`crawl`, long-gun hold) | Marine `harpoon_gun` | Same as the long gun. The spear tip stays ≥ 0.12 m above the ground. |
 | **Pistol** (`crawl_unarmed`) | GB `colt1911`, Sapper/Spy `walther_p38` | The **pistol stays holstered** while crawling, as in BEL, where the pistol is drawn only for the shot. The crawl is unarmed (below). |
 | **Knife in hand** (`crawl_knife`) | GB with the knife selected | The right fist grips the knife with the **blade forward, flat side horizontal and edge down**. The fist rests on its little-finger side on the ground at the end of the flat forearm, and the blade stays clear of the ground (tip y ≥ 0.03). The left hand is flat or lightly cupped. The pull is the same, with the knife fist stationary on the ground during power. |
-| **Unarmed** (`crawl_unarmed`) | Anyone with nothing held, guests (not the M17 prisoners, who cannot crawl) | Forearms flat. Hands are loose fists or half-open, resting on the little-finger side about 20 cm apart and never palm-planted. The same arm rhythm as the long gun. |
+| **Unarmed** (`crawl_unarmed`) | Anyone with nothing held, guests (not the M18 prisoners, who cannot crawl) | Forearms flat. Hands are loose fists or half-open, resting on the little-finger side about 20 cm apart and never palm-planted. The same arm rhythm as the long gun. |
 | **Diver in the dry suit** | Marine after `dive` (fins on) | Fins must not dig in: the **ankles are plantar-flexed** (fins flat, pointing back), and the push comes from the **inside of the knee** and the fin blade's edge, not a planted boot. The drawn-up knee reaches 20% less far out. The rebreather bag on the chest lifts the chest by +0.03 m, so shoulders are at y 0.18. The mask hangs off the chest and the forehead is up. |
 
 ## 4. The other prone states

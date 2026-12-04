@@ -570,7 +570,7 @@ async function directorMain({ id, FPS, DRY, OPENING_SEC, HAS, FRAME_WAITS: FRAME
   let err2 = null;
   try {
     // title card over the opening view
-    // (the opening view on the Green Beret, or the first live man of a team without one: M15, M16)
+    // (the opening view on the Green Beret, or the first live man of a team without one: M16, M17)
     const gb = D.c('greenberet') ?? w.commandos.find((c) => c.alive) ?? w.commandos[0];
     pitch = CUT.pitchAt?.(gb.x, gb.z) ?? pitch0;
     cam.elevation = (pitch * Math.PI) / 180;

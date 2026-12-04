@@ -146,7 +146,7 @@ export const DRESS = Object.freeze({
 
 /** The clothesline's frame: position, line axis (local X) and normal (local Z) in world x/z. */
 export function lineFrame(line) {
-  // where the line is drawn: a mission may stand the rack off its use point (`visualAt` [x, z] / `visualRot`, e.g. M15's
+  // where the line is drawn: a mission may stand the rack off its use point (`visualAt` [x, z] / `visualRot`, e.g. M16's
   // rack on the balcony, interactables.js) — the Spy reaches for the garments where they hang
   const p = line.params || {};
   const r = p.visualRot ?? p.rot ?? p.heading ?? 0;

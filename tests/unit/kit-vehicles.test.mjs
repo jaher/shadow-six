@@ -1,5 +1,5 @@
 /**
- * Placeholder-art fix round: the vehicles the library has no model for get kit models (M5 cable car, M20 anti-tank
+ * Placeholder-art fix round: the vehicles the library has no model for get kit models (M5 cable car, M21 anti-tank
  * gun), the M13 battleship is a detailed warship on its footprint, M11's switchback is one mitred road, and the
  * interactable markers are kit props — none of them falls back to the flat-colour placeholder boxes.
  * Run with the unit suite: node tests/unit/run.mjs kit-vehicles
@@ -15,9 +15,9 @@ import { Vehicle } from '../../src/entities/vehicle.js';
 const meshes = (g) => { const out = []; g.traverse((o) => { if (o.isMesh) out.push(o); }); return out; };
 
 test('kit vehicles: cable car and anti-tank gun build with the model contract, no plain placeholder box', () => {
-  for (const t of ['cable_car', 'atgunM20', 'atgun']) assert.ok(KIT_VEHICLES[t], t);
+  for (const t of ['cable_car', 'atgunM21', 'atgun']) assert.ok(KIT_VEHICLES[t], t);
   const cab = createKitVehicleModel('cable_car', { size: [3, 2.2] }, { track: [{ x: 0, z: 0, y: 0.5 }, { x: 20, z: -40, y: 16.5 }] });
-  const gun = createKitVehicleModel('atgunM20', { size: [3, 2] });
+  const gun = createKitVehicleModel('atgunM21', { size: [3, 2] });
   for (const m of [cab, gun]) {
     assert.ok(m.kit && m.root.isObject3D);
     for (const f of ['update', 'setTurretHeading', 'setGunLift', 'setDestroyed', 'dispose']) assert.equal(typeof m[f], 'function', f);
@@ -27,10 +27,10 @@ test('kit vehicles: cable car and anti-tank gun build with the model contract, n
   assert.ok(CABLE_CAR_ROPES.track > 3.5, 'the track ropes run above the cabin roof');
 });
 
-test('kit vehicles: a cable_car / atgunM20 entity uses its kit model', () => {
+test('kit vehicles: a cable_car / atgunM21 entity uses its kit model', () => {
   const v = new Vehicle({ vehicleType: 'cable_car', x: 0, z: 0, track: [{ x: 0, z: 0, y: 0.5 }, { x: 20, z: -40, y: 16.5 }], schedule: { mode: 'pingpong', speed: 2 } });
   assert.ok(v.model.kit, 'cable car');
-  const g = new Vehicle({ vehicleType: 'atgunM20', x: 0, z: 0, driveable: false });
+  const g = new Vehicle({ vehicleType: 'atgunM21', x: 0, z: 0, driveable: false });
   assert.ok(g.model.kit, 'anti-tank gun');
 });
 

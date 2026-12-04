@@ -675,7 +675,7 @@ function relabelOpened(grid, last, open, role, opts, hasLinks) {
 /**
  * Fill the static layers every search reads (staticLayers: the walk test, the step cost factors and the link flags of
  * this grid version) now — a cache fill only, the same layers a first search builds lazily: on a still screen
- * (engine/idle-warm.js) instead of the first tick of play, whose first orders paid ~2-3 ms for them (M18).
+ * (engine/idle-warm.js) instead of the first tick of play, whose first orders paid ~2-3 ms for them (M19).
  */
 export function warmPathCosts(grid) {
   if (grid?.size) stepMasksOf(staticLayers(grid, false), grid, 0); // (and the step masks on foot: made in full once)
@@ -1292,7 +1292,7 @@ function searchPath(grid, sx, sz, tx, tz, opts, openEnds, info) {
     if (!n) return null;
     // (taut, a player's man on his feet: shut in by the body-clearance mask he steps out on his way — the free cell
     // within half a metre more than the nearest one that lies most toward the goal — not back to the nearest one behind
-    // him. Not a crawler: his length does not turn or slide out where a free cell's centre does — M15, the Spy)
+    // him. Not a crawler: his length does not turn or slide out where a free cell's centre does — M16, the Spy)
     if (opts.taut && !opts.lying && walkOpts.avoid) n = stepOutToward(grid, sx, sz, tx, tz, n, walkOpts) || n;
     si = n.i; sj = n.j; start = { x: n.x, z: n.z };
     if (info) info.moved = true;
@@ -1361,7 +1361,7 @@ function searchPath(grid, sx, sz, tx, tz, opts, openEnds, info) {
   // (the common case — on foot or swimming, no ladder ends to open: `open` is grid.isWalkable(walkOpts) — tested inline
   // on the layers, cell by cell: the same answers without the call and its option lookups per neighbour)
   // (a diver too — grid.isWalkable's dive rules: the static layer staticLayers keeps for them, the underpass cells read
-  // off the grid — M18's Marine up the river: ~25k cells a search, 21 ms with the test called cell by cell)
+  // off the grid — M19's Marine up the river: ~25k cells a search, 21 ms with the test called cell by cell)
   const dive = walkOpts.dive, under = grid.underpass;
   const fast = ends === null && !!grid.block && !!grid.navBlock && !!grid.fenceHole && !!bridge && !!terrain && (!dive || !!under) && searchTuning.layers, rows = grid.rows;
   const { block, navBlock, fenceHole, dynamicBlock } = grid, dyn = walkOpts.dynamic, avoid = walkOpts.avoid;
@@ -2064,7 +2064,7 @@ export function smoothPath(grid, pts, walkOpts, { taut = false, lying = false } 
   }
   // (a crawler's path stays as the pull leaves it: his 2.35 m length rounds a corner by the curve its own waypoints
   // shape (entities/path-curve.js), and a corner pulled tighter, or a waypoint fewer, swung it into a solid beside —
-  // M14 / M15. His zigzag was the sneak executor's clicks, not these corners)
+  // M14 / M16. His zigzag was the sneak executor's clicks, not these corners)
   if (!taut || lying || out.length < 3 || out.some((p) => p.link)) return out;
   // (a taut leg never comes on to a flight of stairs where the pulled one did not: over its side the rails turn him
   // back — a link flight's cells are open ground to the grid — M12, the Spy cutting past a stair's foot stood still)

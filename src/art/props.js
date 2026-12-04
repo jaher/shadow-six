@@ -236,7 +236,7 @@ const BUILDERS = {
     if (!dressingOn(ctx)) return box(p.w, p.h ?? 1, p.d, def.mat || 'stone');
     if (p.variant === 'tower_ruin') return buildRuinTower(p); // M3's start: a ruined fieldstone watchtower (art/ruin-tower.js)
     if (p.variant === 'wall_dry_ruin') return buildRuinWall(p); // …and the broken dry-stone wall running from it
-    if (p.variant === 'brick_heap') return buildBrickHeap(p); // M15 art pass 2: a heap of bomb-broken brickwork (art/brick-rubble.js)
+    if (p.variant === 'brick_heap') return buildBrickHeap(p); // M16 art pass 2: a heap of bomb-broken brickwork (art/brick-rubble.js)
     return buildRuins({ ...p, theater: ctx.theater });
   },
   sandbags: (p, def, ctx) => (dressingOn(ctx) ? buildSandbags(p) : box(p.w, p.h ?? 1, p.d, def.mat)),
@@ -246,7 +246,7 @@ const BUILDERS = {
     : p.variant === 'field_graves' ? buildFieldGraves(p)
     : p.variant === 'vineyard' ? buildVineyard(p) : p.variant === 'beet_clamp' ? buildBeetClamp(p) : p.variant === 'stores_pile' ? buildStoresPile(p)
     : M04_PIECE_RX.test(String(p.variant ?? '')) ? buildM04Piece(p) : M07_PIECE_RX.test(String(p.variant ?? '')) ? buildM07Piece(p)
-    : buildCrates(p)), // (M17: art/fuel-drums.js, art/vineyard.js, art/field-clamp.js, art/stores-pile.js; M16: art/wheat-stooks.js; M18: art/buffer-stop.js, art/explosives-case.js; M10: art/field-graves.js; M4: art/m04-dressing.js; M7: art/m07-dressing.js)
+    : buildCrates(p)), // (M18: art/fuel-drums.js, art/vineyard.js, art/field-clamp.js, art/stores-pile.js; M17: art/wheat-stooks.js; M19: art/buffer-stop.js, art/explosives-case.js; M10: art/field-graves.js; M4: art/m04-dressing.js; M7: art/m07-dressing.js)
   generator: (p, def, ctx) => (dressingOn(ctx) ? buildGenerator(p) : box(p.w, p.h ?? 1, p.d, def.mat)),
   barracks: (p, def, ctx) => {
     // placeholder-art pass: a textured kit building when the library has no fitting asset (art/kit-buildings.js)
@@ -288,7 +288,7 @@ const BUILDERS = {
     // (`gateModel: true`: the same leaf model on a gate nobody rams — M10's mesh jail door swings open when McRae is freed)
     const bg = isBreakableGate({ ...p, type: 'gate' }) || p.gateModel ? buildBreakableGate(p) : null;
     if (bg) return bg;
-    // M17 art pass: the prison camp's wrought-iron back gate and the cage's mesh door (art/iron-gates.js)
+    // M18 art pass: the prison camp's wrought-iron back gate and the cage's mesh door (art/iron-gates.js)
     const ig = dressingOn(ctx) ? buildIronGate(p) : null;
     if (ig) return ig;
     const g = new THREE.Group();
@@ -458,7 +458,7 @@ const ROUND = {
     return g;
   },
   radio_mast: (p, def, ctx) => {
-    if (dressingOn(ctx) && p.variant === 'crane_tower_jib') return buildTowerCrane(p); // M17 art pass (art/tower-crane.js)
+    if (dressingOn(ctx) && p.variant === 'crane_tower_jib') return buildTowerCrane(p); // M18 art pass (art/tower-crane.js)
     if (dressingOn(ctx)) return buildLattice(p, { base: Math.min(1.4, (p.r ?? 0.6) * 2), top: 0.25, arms: false });
     const g = new THREE.Group(); g.add(cyl(0.08, p.r, p.h, def.mat, p.h / 2, 4)); return g;
   },
@@ -524,7 +524,7 @@ export function buildProp(type, params = {}, ctx = {}) {
   if (LINEAR_PROPS.includes(type)) return buildLinear(type, params, def, ctx);
   // realistic visual from the building library, fitted onto the placeholder's (gameplay) footprint
   const p = { ...def, ...params };
-  // `visual: false`: gameplay only (footprints, bridge cells, rails), nothing drawn — e.g. M15's street "bridges"
+  // `visual: false`: gameplay only (footprints, bridge cells, rails), nothing drawn — e.g. M16's street "bridges"
   // between the canal basins, whose parapets are the basins' own quay walls
   if (params.visual === false) {
     const res = buildPlaceholderProp(type, params, { ...ctx, dressing: false }, def);

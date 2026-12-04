@@ -9,7 +9,8 @@ import { getMission } from '../../src/missions/index.js';
  * near-misses (tolDeg < dev ≤ nearMissDeg) are listed by tools/layout/align-report.mjs for review by eye; every
  * enforced layout has been reviewed, so none may carry one (make it parallel, clearly different, or `alignFree`).
  */
-const ENFORCED = Array.from({ length: 20 }, (_, k) => `m${String(k + 1).padStart(2, '0')}`);
+// (the original twenty: m01–m21 but our own Paris Burning, m15, whose layout is the user's own)
+const ENFORCED = Array.from({ length: 21 }, (_, k) => `m${String(k + 1).padStart(2, '0')}`).filter((id) => id !== 'm15');
 
 const deg = (d) => (d * Math.PI) / 180;
 const byId = (res, id) => res.entries.find((e) => e.id === id);
@@ -139,7 +140,7 @@ for (const id of ENFORCED) {
   });
 }
 
-test('suggestions are stable: turning every checked item of m01–m20 to its suggested rot leaves nothing off', () => {
+test('suggestions are stable: turning every checked item of m01–m21 to its suggested rot leaves nothing off', () => {
   for (const id of ENFORCED) {
     const def = getMission(id), res = analyzeMission(def);
     const sug = new Map(res.entries.filter((e) => e.suggestedDeg != null).map((e) => [`${e.what}:${e.id}`, deg(e.suggestedDeg)]));

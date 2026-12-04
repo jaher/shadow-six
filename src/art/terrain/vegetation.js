@@ -784,7 +784,7 @@ export async function createVegetation(scene, placements, theater = 'temperate',
       hero = ord.slice(0, maxU); far = ord.slice(maxU);
     }
     // load budget (docs/vegetation.md §5): visual-only plants (forest-fill interiors, understorey) have their own small
-    // unique budget; past it the densest are instanced (worker generation of 300+ unique M20 plants cost +4-5 s)
+    // unique budget; past it the densest are instanced (worker generation of 300+ unique M21 plants cost +4-5 s)
     const maxV = opts.maxVisualUnique ?? Math.round(maxU * 0.3);
     if (gl && opts.instanced !== false) {
       const vis = hero.filter((p) => !p.hero && p.species !== 'fallen' && (p.visual || p.understorey || p.fill));

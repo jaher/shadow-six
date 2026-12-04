@@ -256,7 +256,7 @@ export function buildLampPost(p, theater) {
   const variant = lampVariantOf(p.variant, theater);
   const { parts } = lampParts(variant, { hooded: true });
   const g = partsToGroup(parts, `kit:lamp:${variant}`);
-  // the floodlight's loudspeaker (M17 "floodlight_loudspeaker"): a horn under the floods
+  // the floodlight's loudspeaker (M18 "floodlight_loudspeaker"): a horn under the floods
   if (/loudspeaker/.test(String(p.variant || ''))) {
     const horn = mesh(lathe([[0.05, 0], [0.07, 0.08], [0.16, 0.34], [0.2, 0.42]], 14), dressingMaterial('steel'));
     horn.rotation.z = -Math.PI / 2 + 0.35; horn.position.set(0.15, 5.9, 0);
@@ -470,7 +470,7 @@ function bronzeFigure(fh, bronze) {
   return fig;
 }
 /**
- * Roundabout fountain centrepiece (M15 Compiegne, `statueH`): a stepped island in the basin, a lower vasque spilling
+ * Roundabout fountain centrepiece (M16 Compiegne, `statueH`): a stepped island in the basin, a lower vasque spilling
  * into the pool, a fluted column with a capital and a bronze figure on top, `statueH` metres above the pavement.
  */
 function statueFountain(g, p, r, stone) {
@@ -511,7 +511,7 @@ function waterTank(g, p) {
 }
 
 /**
- * M17 art pass (`water_tank_caged`, dossier §5.1 "a small tank in a slatted cage"): a wooden stave water butt on a
+ * M18 art pass (`water_tank_caged`, dossier §5.1 "a small tank in a slatted cage"): a wooden stave water butt on a
  * timber stand, iron hoops, a shingled cone lid, inside a cage of vertical slats on four corner posts, a standpipe
  * and tap on the camp side, a drip-darkened plank under the tap.
  */
@@ -626,7 +626,7 @@ export function buildFenceKit(points, { variant = '', h = 1.8, width = 0.3, id =
   const R = rng(seedOf(id));
   if (/palisade|stockade/.test(v)) return buildWall(points, { variant: 'palisade', h, width, id });
   if (/skigard/.test(v)) return buildSkigard(points, { h, id }); // M3 art pass: Norwegian roundpole fence (art/skigard.js)
-  // M16 art pass 2: a painted picket fence round a kitchen garden (the street-furniture picket, as a gameplay fence)
+  // M17 art pass 2: a painted picket fence round a kitchen garden (the street-furniture picket, as a gameplay fence)
   if (/picket/.test(v)) return partsToGroup(fenceParts(points, 'picket', Math.min(1.2, h)), 'kit:fence_picket');
   if (/rock|rim|boulder/.test(v)) {
     for (let k = 0; k + 1 < points.length; k++) {

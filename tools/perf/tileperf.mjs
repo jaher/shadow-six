@@ -6,7 +6,7 @@
  *   node tools/perf/tileperf.mjs [--presets=low,high] [--frames=120] [--reps=2]
  *
  * Framings: the pavement gallery (every paving at once, zoom 0.8), M12 Tunis rooftops (zoom 0.5), M13 docks (zoom 1),
- * M16 meadows (zoom 0.5). Prints one JSON line per framing and preset: wall / GPU medians (ms), best of the reps.
+ * M17 meadows (zoom 0.5). Prints one JSON line per framing and preset: wall / GPU medians (ms), best of the reps.
  */
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { join, dirname, resolve } from 'node:path';
@@ -18,7 +18,7 @@ const VIEWS = [
   { m: 'gallery', zoom: 0.8, x: 40, z: 45 },
   { m: 'm12', zoom: 0.5, x: 38, z: 62 },
   { m: 'm13', zoom: 1, x: 48, z: 38 },
-  { m: 'm16', zoom: 0.5, x: 50, z: 40 },
+  { m: 'm17', zoom: 0.5, x: 50, z: 40 },
 ];
 const h = await startHarness({});
 for (const preset of arg('presets', 'low,high').split(',')) {

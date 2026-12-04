@@ -35,12 +35,12 @@ gameplay after the sim had run for a few seconds.
 | `gameplay-m12.png` | m12 "Up on the Roof" (Tunis, Tunisia · 15 March 1943) | Gameplay: commandos crossing the Tunis rooftops. |
 | `gameplay-m13.png` | m13 "David and Goliath" (Le Havre, France · 15 May 1944) | Gameplay: the battleship at berth under the harbour crane — the Goliath at rest (deck charges did not damage it, so no blast frame). |
 | `gameplay-m14.png` | m14 "D-Day Kick Off" (La Rivière, sector Juno, Normandy · 25 May 1944) | Gameplay: the beach casemate, wire and obstacles with troops ashore on Juno. |
-| `gameplay-m15.png` | m15 "The End of the Butcher" (Compiègne, France · 26 August 1944) | Gameplay: commandos on the riverside street with the tram. |
-| `gameplay-m16.png` | m16 "Stop Wildfire" (The Maas bridge near Liège, Belgium · 4 September 1944) | Gameplay: the locomotive waiting at the station by the Maas bridge line. |
-| `gameplay-m17.png` | m17 "Before Dawn" (Riveauvillé, north of Colmar, Alsace · 28 November 1944) | Gameplay: the squad moving up the snowy forest road, point man ringed. |
-| `gameplay-m18.png` | m18 "The Force of Circumstance" (The Maas bridge near Liège, Belgium · 16 December 1944) | ACTION: the Maas bridge mid-collapse into the river, charges fired at the three marked points ("THE BRIDGE IS DOWN"). |
-| `gameplay-m19.png` | m19 "Frustrate Retaliation" (A coal-mining works at Oldenburg, Germany · 12 January 1945) | ACTION: a V2 rocket destroyed on its launch pad, second rocket still standing alongside. |
-| `gameplay-m20.png` | m20 "Operation Valhalla" (Gundelfingen castle, north of Freiburg, Germany · 11 February 1945) | ACTION (aftermath): the castle HQ roof blown in and still smoking after the charge. |
+| `gameplay-m16.png` | m16 "The End of the Butcher" (Compiègne, France · 26 August 1944) | Gameplay: commandos on the riverside street with the tram. |
+| `gameplay-m17.png` | m17 "Stop Wildfire" (The Maas bridge near Liège, Belgium · 4 September 1944) | Gameplay: the locomotive waiting at the station by the Maas bridge line. |
+| `gameplay-m18.png` | m18 "Before Dawn" (Riveauvillé, north of Colmar, Alsace · 28 November 1944) | Gameplay: the squad moving up the snowy forest road, point man ringed. |
+| `gameplay-m19.png` | m19 "The Force of Circumstance" (The Maas bridge near Liège, Belgium · 16 December 1944) | ACTION: the Maas bridge mid-collapse into the river, charges fired at the three marked points ("THE BRIDGE IS DOWN"). |
+| `gameplay-m20.png` | m20 "Frustrate Retaliation" (A coal-mining works at Oldenburg, Germany · 12 January 1945) | ACTION: a V2 rocket destroyed on its launch pad, second rocket still standing alongside. |
+| `gameplay-m21.png` | m21 "Operation Valhalla" (Gundelfingen castle, north of Freiburg, Germany · 11 February 1945) | ACTION (aftermath): the castle HQ roof blown in and still smoking after the charge. |
 
 ## Per-mission scene references — non-explosion (2026-10-09)
 
@@ -81,15 +81,15 @@ are not diff targets.
 | `scene-m13-sub-pen.png` | m13 "David and Goliath" | The submarine tied up at the pier in the harbour basin. |
 | `scene-m14-juno-beach.png` | m14 "D-Day Kick Off" | The grass-roofed beach casemate with its garrison on the roof, wire and obstacles below. |
 | `scene-m14-casemate.png` | m14 "D-Day Kick Off" | A beach-defence casemate and MG positions above the Juno shore road. |
-| `scene-m15-tram.png` | m15 "The End of the Butcher" | The tram on the riverside street in Compiègne, the Spy watching from the pavement. |
-| `scene-m15-sdkfz-street.png` | m15 "The End of the Butcher" | An Sd.Kfz. half-track parked on the street as a troop column marches past. |
-| `scene-m16-station.png` | m16 "Stop Wildfire" | The station house and platform by the Maas bridge line, squad prone in the field behind. |
-| `scene-m16-rail-crossing.png` | m16 "Stop Wildfire" | A truck waiting at the level crossing as a patrol marches across the tracks. |
-| `scene-m17-dawn-road.png` | m17 "Before Dawn" | Dawn on the forest road: view cones, dialogue, and the bridge gantry ahead of the squad. |
-| `scene-m17-prison-pen.png` | m17 "Before Dawn" | The fenced prisoner pen with its guard truck, before the breakout. |
-| `scene-m18-bridge-intact.png` | m18 "The Force of Circumstance" | The Maas bridge intact — steel truss, island hut and the sandbagged MG post. |
-| `scene-m18-station.png` | m18 "The Force of Circumstance" | The little station building with its flag and a wagon on the siding. |
-| `scene-m19-v2-pads.png` | m19 "Frustrate Retaliation" | All three V2 rockets standing on their pads between the site houses, intact. |
-| `scene-m19-west-yard.png` | m19 "Frustrate Retaliation" | The west yard: fuel tanks and a tank hull under the workshop shed. |
-| `scene-m20-castle.png` | m20 "Operation Valhalla" | Gundelfingen castle intact, a commando ringed at the HQ door. |
-| `scene-m20-v2-site.png` | m20 "Operation Valhalla" | Two V2 rockets on transport trailers in the castle courtyard, guards patrolling. |
+| `scene-m16-tram.png` | m16 "The End of the Butcher" | The tram on the riverside street in Compiègne, the Spy watching from the pavement. |
+| `scene-m16-sdkfz-street.png` | m16 "The End of the Butcher" | An Sd.Kfz. half-track parked on the street as a troop column marches past. |
+| `scene-m17-station.png` | m17 "Stop Wildfire" | The station house and platform by the Maas bridge line, squad prone in the field behind. |
+| `scene-m17-rail-crossing.png` | m17 "Stop Wildfire" | A truck waiting at the level crossing as a patrol marches across the tracks. |
+| `scene-m18-dawn-road.png` | m18 "Before Dawn" | Dawn on the forest road: view cones, dialogue, and the bridge gantry ahead of the squad. |
+| `scene-m18-prison-pen.png` | m18 "Before Dawn" | The fenced prisoner pen with its guard truck, before the breakout. |
+| `scene-m19-bridge-intact.png` | m19 "The Force of Circumstance" | The Maas bridge intact — steel truss, island hut and the sandbagged MG post. |
+| `scene-m19-station.png` | m19 "The Force of Circumstance" | The little station building with its flag and a wagon on the siding. |
+| `scene-m20-v2-pads.png` | m20 "Frustrate Retaliation" | All three V2 rockets standing on their pads between the site houses, intact. |
+| `scene-m20-west-yard.png` | m20 "Frustrate Retaliation" | The west yard: fuel tanks and a tank hull under the workshop shed. |
+| `scene-m21-castle.png` | m21 "Operation Valhalla" | Gundelfingen castle intact, a commando ringed at the HQ door. |
+| `scene-m21-v2-site.png` | m21 "Operation Valhalla" | Two V2 rockets on transport trailers in the castle courtyard, guards patrolling. |

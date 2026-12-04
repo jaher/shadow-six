@@ -173,8 +173,8 @@ export function shotLosOpts(c, to, world = null, rifle = false) {
   if (world && c.vision?.overWalls) o.overWalls = { heightOf: ownerHeight(world), eyeY: (c.y || 0) + 1.4, targetTopY: (to.y || 0) + 1.0 };
   const sz = to.kind === 'vehicle' && to.def?.size;
   if (sz) o.targetHull = { x: to.x, z: to.z, w: sz[0], d: sz[1], heading: to.heading || 0 };
-  // `shotThrough` planks (M19's palisade) hide what is behind them from the guards, but a sniper's rifle round
-  // goes through them, and so does any bullet at an explosive barrel or tanker (M19: the Sniper shoots the caged
+  // `shotThrough` planks (M20's palisade) hide what is behind them from the guards, but a sniper's rifle round
+  // goes through them, and so does any bullet at an explosive barrel or tanker (M20: the Sniper shoots the caged
   // dog and the barrels by the rockets through the fence [P][ooc][fd])
   if (world && (rifle || to.interactKind === 'barrel' || (to.kind === 'vehicle' && to.def?.tanker))) {
     const pass = shotThroughOwners(world);

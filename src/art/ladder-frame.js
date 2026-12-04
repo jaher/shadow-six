@@ -402,7 +402,7 @@ function measureOnce(link, A, parts) {
     // a ladder is built: up to the deck — or over the wall's top when it stands higher than the deck (a palisade)
     const over = wallTop != null && wallTop > H + 0.25 ? wallTop : H;
     F.over = over;
-    // its line: plumb against the face — or, the foot end standing well out from it (M20's castle walls), leaning from
+    // its line: plumb against the face — or, the foot end standing well out from it (M21's castle walls), leaning from
     // half a metre in front of the foot end to the face's top edge (≤ 1 in 3)
     const sTop = F.face(over) - FRAME.standoff;
     if (sTop > 0.75 && over > 1) {
@@ -510,7 +510,7 @@ function measureOnce(link, A, parts) {
     }
     F.room = room; F.rooms = rooms;
   }
-  // the headroom over the way off at the top (a doorway's lintel: M20's tower)
+  // the headroom over the way off at the top (a doorway's lintel: M21's tower)
   // (what the ray goes into: one starting inside a palisade's stake by the head of the ladder — M2's camp ladder —
   // found the stake's own point 0.55 m up and had the climber duck under it)
   {
@@ -544,8 +544,8 @@ function measureOnce(link, A, parts) {
     if (sIn != null) { const n = Math.hypot(1, F.k); F.inner = ((F.s0 + F.k * H) - sIn) / n; }
   }
   // a wall top to sit on and go over (the vault: art/ladder-climb.js) — nothing standing on it in the way from the
-  // ladder's line to past its inner face, a man's height over it: a crenel's merlons, an eave, a doorway's head (M20's
-  // towers had him vault through their merlons, M17's eave)
+  // ladder's line to past its inner face, a man's height over it: a crenel's merlons, an eave, a doorway's head (M21's
+  // towers had him vault through their merlons, M18's eave)
   F.topClear = true; F.topHalf = Infinity;
   if ((F.over ?? H) > H + 0.25) {
     const nn = Math.hypot(1, F.k), sIn = F.inner != null ? (F.s0 + F.k * H) - F.inner * nn : F.s0 + F.k * F.over + 0.3;
@@ -556,13 +556,13 @@ function measureOnce(link, A, parts) {
       return castEntry(parts, o.set(foot.x + fx * sA + lx * (w + (F.c ?? 0)), foot.y + F.over + v, foot.z + fz * sA + lz * (w + (F.c ?? 0))), dir, Math.max(0.3, sIn - sA + 0.4)) != null;
     };
     for (const v of [0.35, 0.7, 1.0]) for (const w of [-0.15, 0, 0.15]) if (blocked(v, w)) F.topClear = false;
-    // (and how wide the way over it is — an embrasure between two merlons, M20's: the vault's trailing leg comes over
+    // (and how wide the way over it is — an embrasure between two merlons, M21's: the vault's trailing leg comes over
     // no wider than that, its foot had gone out into the merlon beside it)
     if (F.topClear) for (const sd of [-1, 1]) for (const w of [0.25, 0.35, 0.45, 0.55, 0.65]) {
       if ([0.12, 0.35].some((v) => blocked(v, sd * w))) { F.topHalf = Math.min(F.topHalf, w - 0.1); break; }
     }
   }
-  // inside a building (the brick ruins' stair to their roof, M4 / M7 / M17 / M19): walls all round halfway up — the
+  // inside a building (the brick ruins' stair to their roof, M4 / M7 / M18 / M20): walls all round halfway up — the
   // climb is out of sight in there; nothing is built (it would stick out through the roof)
   if (F.source !== 'drawn' && F.source !== 'partial') {
     const mid = o.set(foot.x + fx * Math.max(0.2, F.s0 * 0.5), foot.y + H * 0.5, foot.z + fz * Math.max(0.2, F.s0 * 0.5)).clone();
@@ -777,7 +777,7 @@ export function* fitLaddersG(world, scene) {
       F.deckSurf = surfaceNear(parts, F, F.top.y, [Math.max(-0.95, (F.topO ?? -0.5) - 0.2), Math.min(-0.2, (F.topO ?? -0.5) + 0.2)]);
     } catch (e) { console.warn('[ladder-frame]', e); F = syntheticFrame(L); }
     frames.set(L.id, F);
-    // (the walk grid has a floor at the top but the art has none there — M4 / M6 / M7 / M17 / M19's bombed houses
+    // (the walk grid has a floor at the top but the art has none there — M4 / M6 / M7 / M18 / M20's bombed houses
     // lost theirs: a built ladder would only run up through what is left of the storey below into the air)
     if (F.deck === false && F.build) { F.build = null; F.source = 'nodeck'; }
     // (built only where the ladder leads somewhere: a link whose top is no walkable ground — a library tank's or a

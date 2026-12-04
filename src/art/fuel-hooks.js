@@ -1,6 +1,6 @@
 /**
  * Runtime hooks of the fuel-tank family (docs/fuel-tanks.md §10.5), wired to the world by map-builder:
- *  - M17 `fuel_tank_elevated`: the mission's `fuel_valve` set-piece places its own valve device at VALVE, right at the
+ *  - M18 `fuel_tank_elevated`: the mission's `fuel_valve` set-piece places its own valve device at VALVE, right at the
  *    model's spout. Each use of that device (`device` event within 1.5 m of the spout) turns the model's red handwheel
  *    (GLB node `valve`) a third of a turn; from the third use the spout pours: a dark oil stream to the ground and a
  *    spreading pool under it (the set-piece owns the big spill toward the gateway and its fire). The set-piece's

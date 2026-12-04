@@ -205,7 +205,7 @@ test('music: the Norway stinger, then the chain from the stinger\'s end, each se
 });
 
 test('music: every theatre\'s start stinger is the game\'s own (Norway start_1 … Final Assault start_5, the covert start_6)', () => {
-  for (const [id, start] of [['m01', 'start_1'], ['m03', 'start_1'], ['m08', 'start_2'], ['m13', 'start_3'], ['m16', 'start_4'], ['m19', 'start_5'], ['m00', 'start_6']]) {
+  for (const [id, start] of [['m01', 'start_1'], ['m03', 'start_1'], ['m08', 'start_2'], ['m13', 'start_3'], ['m17', 'start_4'], ['m20', 'start_5'], ['m00', 'start_6']]) {
     assert.equal(startCueFor({ id }), start, id);
     const T = timeline({ mission: { startCue: start } });
     assert.equal(planMusic(T, env(), timeMap(T)).stinger.cue, start);
@@ -635,14 +635,14 @@ test('m13.cut: the wait framing is on, the Sapper\'s charge and the fuel tanks\'
   assert.deepEqual(Object.keys(await import('../../tools/solutions/m13.cut.mjs')).sort(), ['FRAME_WAITS', 'notes', 'shots', 'windows'], 'nothing else is overridden: titles, captions and cards stay the generic ones');
 });
 
-test('m15.cut: only the wait framing is switched on (the rest is the generic director\'s)', async () => {
-  const cut = await import('../../tools/solutions/m15.cut.mjs');
+test('m16.cut: only the wait framing is switched on (the rest is the generic director\'s)', async () => {
+  const cut = await import('../../tools/solutions/m16.cut.mjs');
   assert.equal(cut.FRAME_WAITS, true, 'a stealth mission of waits: the camera shows the guards the wait is for');
   assert.deepEqual(Object.keys(cut), ['FRAME_WAITS'], 'nothing else is overridden: titles, captions, cards, shots and speeds stay the generic ones');
 });
 
-test('m17.cut: only the wait framing is switched on (the rest is the generic director\'s)', async () => {
-  const cut = await import('../../tools/solutions/m17.cut.mjs');
+test('m18.cut: only the wait framing is switched on (the rest is the generic director\'s)', async () => {
+  const cut = await import('../../tools/solutions/m18.cut.mjs');
   assert.equal(cut.FRAME_WAITS, true, 'a stealth mission of waits: the camera shows the guards the wait is for');
   assert.deepEqual(Object.keys(cut), ['FRAME_WAITS'], 'nothing else is overridden: titles, captions, cards, shots and speeds stay the generic ones');
 });
@@ -671,14 +671,14 @@ test('m09.cut: only the wait framing is switched on (the rest is the generic dir
   assert.deepEqual(Object.keys(cut), ['FRAME_WAITS'], 'nothing else is overridden: titles, captions, cards, shots and speeds stay the generic ones');
 });
 
-test('m20.cut: only the wait framing is switched on (the rest is the generic director\'s)', async () => {
-  const cut = await import('../../tools/solutions/m20.cut.mjs');
+test('m21.cut: only the wait framing is switched on (the rest is the generic director\'s)', async () => {
+  const cut = await import('../../tools/solutions/m21.cut.mjs');
   assert.equal(cut.FRAME_WAITS, true, 'a stealth mission of waits: the camera shows the guards the wait is for');
   assert.deepEqual(Object.keys(cut), ['FRAME_WAITS'], 'nothing else is overridden: titles, captions, cards, shots and speeds stay the generic ones');
 });
 
-test('m16.cut: the wait framing is on, the Spy\'s wait at the clothesline is one wide shot at 32x with a note, A3 and the siren have notes that can be read (the rest is the generic director\'s)', async () => {
-  const cut = await import('../../tools/solutions/m16.cut.mjs');
+test('m17.cut: the wait framing is on, the Spy\'s wait at the clothesline is one wide shot at 32x with a note, A3 and the siren have notes that can be read (the rest is the generic director\'s)', async () => {
+  const cut = await import('../../tools/solutions/m17.cut.mjs');
   assert.equal(cut.FRAME_WAITS, true, 'a stealth mission of waits: the camera shows the guards the wait is for');
   const at = { A2: 127.58, A3: 355.9, A4: 631.85, E5: 1164.35 }, cp = (k) => at[k];
   const N = cut.notes(cp, () => undefined, []), W = cut.windows(cp, () => undefined, []), S = cut.shots(cp, () => undefined, []);
@@ -702,8 +702,8 @@ test('m16.cut: the wait framing is on, the Spy\'s wait at the clothesline is one
   assert.deepEqual(Object.keys(cut).sort(), ['FRAME_WAITS', 'notes', 'shots', 'windows'], 'nothing else is overridden: titles, captions, cards and the other speeds stay the generic ones');
 });
 
-test('m19.cut: the wait framing is on and the Green Beret\'s two long waits for the climb window are time-lapsed, the first captioned', async () => {
-  const { FRAME_WAITS, windows, notes } = await import('../../tools/solutions/m19.cut.mjs');
+test('m20.cut: the wait framing is on and the Green Beret\'s two long waits for the climb window are time-lapsed, the first captioned', async () => {
+  const { FRAME_WAITS, windows, notes } = await import('../../tools/solutions/m20.cut.mjs');
   const at = { E4: 973.7, F1: 1299.7, H1: 1746.8, H2: 1892.8 }, cp = (k) => at[k];
   assert.equal(FRAME_WAITS, true);
   const W = windows(cp, () => undefined, []), N = notes(cp, () => undefined, []);
@@ -720,9 +720,9 @@ test('m19.cut: the wait framing is on and the Green Beret\'s two long waits for 
   assert.deepEqual(notes(() => undefined, () => undefined, []), []);
 });
 
-test('m18.cut: the wait framing is on; titles and captions are the walkthrough\'s chapters and steps, the bridge\'s blast and the lorry\'s drives are filmed, the end card says what the run did', async () => {
-  const cut = await import('../../tools/solutions/m18.cut.mjs');
-  const { WALKTHROUGH: W } = await import('../../tools/solutions/m18.walkthrough.mjs');
+test('m19.cut: the wait framing is on; titles and captions are the walkthrough\'s chapters and steps, the bridge\'s blast and the lorry\'s drives are filmed, the end card says what the run did', async () => {
+  const cut = await import('../../tools/solutions/m19.cut.mjs');
+  const { WALKTHROUGH: W } = await import('../../tools/solutions/m19.walkthrough.mjs');
   assert.equal(cut.FRAME_WAITS, true, 'a stealth mission of waits: the camera shows the guards the wait is for');
   assert.deepEqual(Object.keys(cut.TITLES), W.chapters.map((c) => c.id), 'one stage title per chapter');
   assert.deepEqual(Object.keys(cut.CAPTIONS).sort(), W.steps.map((s) => s.cp).sort(), 'one caption per step: the cut words every checkpoint');

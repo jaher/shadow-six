@@ -1,5 +1,5 @@
 /**
- * M15 second art pass (Compiègne): a heap of bomb-broken brickwork — the fallen upper floors of a burned-out town
+ * M16 second art pass (Compiègne): a heap of bomb-broken brickwork — the fallen upper floors of a burned-out town
  * house swept into a mound: a low lime-mortar and brick-dust core, loose broken bricks over it, a few slabs of ceiling
  * plaster and a charred joist or two run out of it to the ground. One heap is a `ruins` structure with
  * `variant: 'brick_heap'` (art/props.js); its footprint (`w` × `d`, `h` the crest) is the mission's own gameplay
@@ -89,7 +89,7 @@ export function buildBrickHeap(p) {
 }
 
 /**
- * M15 second art pass: the shattered garden wall stub in the S street (`wall` variant `ruin_wall_stub`, the corner
+ * M16 second art pass: the shattered garden wall stub in the S street (`wall` variant `ruin_wall_stub`, the corner
  * behind which the Spy hides e3's body): a Picardy brick garden wall in English bond under a stone coping, its pier
  * standing whole at the W end, the run broken off ragged towards the E (never lower than 0.8 × its gameplay height,
  * so the drawn wall still hides what the gameplay wall hides), fallen bricks at the broken end. No plaster, no soot:

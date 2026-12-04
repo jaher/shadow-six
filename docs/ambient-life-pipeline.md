@@ -41,12 +41,12 @@ school; `tools/perf/fishclip.mjs --vis=1`).
 | habitat | when | species (adult sizes, behaviour) |
 |---|---|---|
 | fjord | `fjord` preset or a snow-theatre sea (M1, M3, M7) | Norwegian spring-spawning herring (0.29–0.37 m, schools of 45–75, upper water), saithe / pollock (0.5–0.75 m, 10–16, mid-water, along banks and piers), coastal cod (0.55–0.9 m, 2–4 near the bed), **sprat** shoals (8–13 cm, 35–60, in 0.7 m of water), **sea trout** (0.4–0.7 m, singles, leaping) |
-| sea | other seas, harbour presets (M13, M14, M16, M18) | thick-lipped grey mullet (14–24 just under the surface, hugging piers and quays, now and then leaping), European sea bass (4–7, mid-water), **sand smelt** shoals over the shallows |
+| sea | other seas, harbour presets (M13, M14, M17, M19) | thick-lipped grey mullet (14–24 just under the surface, hugging piers and quays, now and then leaping), European sea bass (4–7, mid-water), **sand smelt** shoals over the shallows |
 | medsea | the desert theatre's seas and harbours (M12 Tunis) | mullet, **gilthead bream** (0.25–0.45 m, 4–9, round the quays), sand smelt |
 | river | Norway rivers (M2, M3, M4) | brown trout (singles and pairs) and grayling shoals **holding station head-upstream** (rheotaxis) at lies they change now and then, **Atlantic salmon** in the pools (0.6–0.9 m, leaping), **minnow** shoals in the shallows |
-| lowriver | lowland rivers (M17, M19) | **chub** under the banks near the surface, **roach** shoals, **pike**, trout, minnows |
+| lowriver | lowland rivers (M18, M20) | **chub** under the banks near the surface, **roach** shoals, **pike**, trout, minnows |
 | lake | Norway lakes, a raised reservoir (M3) | perch shoals (barred flanks), trout, pike, minnows |
-| lowlake | lowland lakes and ponds (M15, M20) | perch, roach, **carp** (0.5–0.8 m, 2–4, bronze, scaled, cruising and slurping just under the surface, now and then a heavy leap), **pike** (0.6–1 m, alone, lying still at the margins, darting), minnows |
+| lowlake | lowland lakes and ponds (M16, M21) | perch, roach, **carp** (0.5–0.8 m, 2–4, bronze, scaled, cruising and slurping just under the surface, now and then a heavy leap), **pike** (0.6–1 m, alone, lying still at the margins, darting), minnows |
 
 Frozen bodies get no fish. Missions may override this with the optional field
 `ambient: {fish?: false, birds?: false, habitat?: 'fjord'|'sea'|'river'|'lake', density?: 0..2}`, which
@@ -150,7 +150,7 @@ The fish model:
 |---|---|---|
 | herring gull | Seas, harbours, fjords, big rivers. About 35 % are first-winter brown birds. | They wheel on 7–15 m circles in flap-and-glide bouts. They land on pier deck edges and pier heads (`lifePerches` from the mission's `pier` / `jetty` structures, with y from `world.groundY`) or on the water, and sit 15–50 s. |
 | hooded crow (black carrion crow on the alternate plumage) | Open snow, grass, ground or mud fields (`lifeFields`: obstacle-free 2 m grid) | They walk with alternating steps and a head-bob, hop, peck and look round (see *On the ground*), then commute between patches of the same fields. |
-| mallard (drakes and hens, half each) | Ponds, lakes, rivers slower than 1.1 m/s (M2–M4, M15, M17, M20) | A loose flock near the bank; they paddle, preen, rest, up-end to feed, and spring straight up off the water when flushed. See *Ducks*. |
+| mallard (drakes and hens, half each) | Ponds, lakes, rivers slower than 1.1 m/s (M2–M4, M16, M18, M21) | A loose flock near the bank; they paddle, preen, rest, up-end to feed, and spring straight up off the water when flushed. See *Ducks*. |
 | common eider (55 % drakes) | Northern seas and fjords (M1, M3, M7) | Rafts of 4–8 offshore; they dive for mussels, and run across the water to take off. See *Ducks*. |
 
 - **Wind.** Every bird flies *through the air mass*. Its ground velocity is its air velocity plus the WindField
@@ -346,7 +346,7 @@ It sits inside the measurement noise, and the whole feature stays within the 0.3
   scattering a minnow shoal, stranded fish out of the sim and not drawn, no fish in puddles, the M3 dam burst stunning
   fish (director), the cost of a full lake.
 - `tests/fish-visible.test.mjs` (GPU): M1 fish plainly visible at zoom 1 (pixels changed by > 45 of 765 with the fish
-  shown vs hidden: 986 vs 425 on master, must be > 700), species per theatre (M1, M2, M15, M12), leaps on M2, a swimmer scattering a
+  shown vs hidden: 986 vs 425 on master, must be > 700), species per theatre (M1, M2, M16, M12), leaps on M2, a swimmer scattering a
   shoal, the director cost.
 - `node tools/perf/fishclip.mjs --mission=m01 --zoom=1 --secs=8 --fps=30 --out=<dir> [--sp=carp] [--vis=1]
   [--startle=blast|swim] [--leap=salmon@0.4] [--follow=0.05] [--calm=1]` records fish frames, a trace (leaps, the

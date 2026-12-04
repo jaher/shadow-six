@@ -2,6 +2,8 @@
 
 This document consolidates every research report and gap follow-up in `docs/research-raw/` into a single reference for the three.js remake. It covers the original game (*Behind Enemy Lines*, "BEL") and its standalone expansion (*Beyond the Call of Duty*, "BCD" or "BCTD"). Where the first-round reports disagreed, the gap follow-ups (which went to the demo executable and the retail mission files) are used to settle the question. Anything still unsettled lists every version.
 
+**Mission numbers.** M1–M14 are the original game's. Since 2026-12-04 the original game's missions 15–20 appear in this document as **M16–M21**, their numbers (and ids `m16`–`m21`) in SHADOW SIX's campaign, where our own *Paris Burning* is M15 ([MISSION-IDS.md](MISSION-IDS.md)).
+
 ## How to read this document
 
 **Source-priority rule used to resolve contradictions** (highest first):
@@ -165,11 +167,11 @@ This document consolidates every research report and gap follow-up in `docs/rese
 - **20 missions "of increasing difficulty, divided into four campaigns"** [manual]:
   - "Seven missions inspired by the Commando raids in **Norway**" (M1-M7).
   - "Five missions in **Egypt, Libya and Tunisia** centered on the war in North Africa" (M8-M12).
-  - "Three missions in **France**, during the period that begins with the Invasion of Normandy" (M13-M15).
-  - "Five missions that take place during the **final assault on the Third Reich**" (Belgium, Alsace, Germany; M16-M20).
+  - "Three missions in **France**, during the period that begins with the Invasion of Normandy" (M13-M16).
+  - "Five missions that take place during the **final assault on the Third Reich**" (Belgium, Alsace, Germany; M17-M21).
 - The campaign is **linear**: mission N+1 unlocks only after mission N's main objective is complete.
 - **Story frame:** the late-1940 creation of the Commandos by Lt. Col. Dudley Clarke (the manual spells it "Clark"). Briefings are voiced by **Colonel Montague Smith**, heard but never seen, British-accented; he calls the player "officer", and "son" in the last mission. His actor changed from *Commandos 3* onward.
-- **Timeline:** 20 Feb 1941 to 11 Feb 1945. Missions are "freely inspired" by history: M2 references Operation Claymore (Lofoten), M13 resembles Operation Source (the 1943 X-craft attack on the *Tirpitz*), M20 is fiction (a Nazi atom-bomb plot).
+- **Timeline:** 20 Feb 1941 to 11 Feb 1945. Missions are "freely inspired" by history: M2 references Operation Claymore (Lofoten), M13 resembles Operation Source (the 1943 X-craft attack on the *Tirpitz*), M21 is fiction (a Nazi atom-bomb plot).
 - The fan wiki calls M8 the "first of four" desert missions, but the manual's grouping makes M8-M12 five; M12 (urban Tunis) apparently lacks desert camouflage [inferred].
 
 ### 2.2 Front end and options [manual]
@@ -206,7 +208,7 @@ This document consolidates every research report and gap follow-up in `docs/rese
 ### 2.5 Winning and losing
 
 **Win rule.** Complete every main objective, then get **all** surviving commandos (and any escortees) out by the prescribed extraction: a vehicle, a boat rowed to a buoy, a truck, a plane, an autogyro, or a map-edge exit point. Prima: "To complete a mission, you must achieve all its objectives… and then get all your Commandos to safety. Yes, all."
-- **M1 is the only mission with no extraction.** Its file has `OBJETIVO RADIOEXP` and no escape keys, and the demo success text is "YOU DESTROYED THE ENEMY RELAY STATION" (Kildread: "Enjoy the fire and MISSION ACCOMPLISHED!"). M2-M19 end at a vehicle, buoy or map edge; M20 ends with the tank leaving to the SW.
+- **M1 is the only mission with no extraction.** Its file has `OBJETIVO RADIOEXP` and no escape keys, and the demo success text is "YOU DESTROYED THE ENEMY RELAY STATION" (Kildread: "Enjoy the fire and MISSION ACCOMPLISHED!"). M2-M20 end at a vehicle, buoy or map edge; M21 ends with the tank leaving to the SW.
 - **Many friendly escape vehicles appear only once the objectives are done** (M3, M6, M8, M9). Some drive off by themselves once everyone is aboard (the M4 patrol boat cannot be steered). The drive-off is a scripted sequence that Esc skips.
 - Secondary targets (the M10 Stukas) add no merit (§2.6).
 
@@ -244,11 +246,11 @@ Other strings: "YOU DESTROYED THE LORRY / BOAT / JU-52, BUT YOU NEEDED IT TO ESC
 | Every man dead or captured | Loss | Code 4 |
 | One man captured | **Not** a failure; he can be rescued from the stockade | manual |
 | A commando still jailed at extraction | Escape refused ("ALL YOUR MEN MUST ESCAPE") | strings [inferred] |
-| An escortee dies (McRae, the Tunis informer, Gilbert's men) | Treat as failure [inferred]; their types `PILOTO`/`PRESO` are the same class (`BICHOALIADO`) as the commandos, and objectives say "get him and all the Commandos to the Kübelwagen" (M12), "All your characters and all the prisoners must board" (M17) | modding wiki, Prima, Kildread |
-| Main objective becomes impossible | Loss: general escapes (M15), bridge blown (M16), mini-sub destroyed by the tank (M13) | manual, guides |
+| An escortee dies (McRae, the Tunis informer, Gilbert's men) | Treat as failure [inferred]; their types `PILOTO`/`PRESO` are the same class (`BICHOALIADO`) as the commandos, and objectives say "get him and all the Commandos to the Kübelwagen" (M12), "All your characters and all the prisoners must board" (M18) | modding wiki, Prima, Kildread |
+| Main objective becomes impossible | Loss: general escapes (M16), bridge blown (M17), mini-sub destroyed by the tank (M13) | manual, guides |
 | Escape vehicle destroyed | Cannot be won; reload (M6 scrapbook: "The enemy can destroy the evacuation truck with their guns and rifles!") | strings, Kildread |
 | Extraction before the objective finishes (M2 truck leaves before the time bomb explodes) | Dialog offers **continue** / **quick load**; after continue the bomb goes off "within a few seconds" and the mission completes | eggie M2 (code 3) |
-| An alarm in certain missions | Instant or effective failure (M15, M16, M13; several "silent zone" missions). Wikipedia: "In certain missions, the sounding of an alarm will cause instant mission failure." | Wikipedia, Kildread |
+| An alarm in certain missions | Instant or effective failure (M16, M17, M13; several "silent zone" missions). Wikipedia: "In certain missions, the sounding of an alarm will cause instant mission failure." | Wikipedia, Kildread |
 
 The failure screen offers restart or quick reload (CGW: "the quick reload function that comes up with the failure screen").
 
@@ -288,20 +290,20 @@ The failure screen offers restart or quick reload (CGW: "the quick reload functi
 | 12-17 | Sergeant |
 | 18-23 | Quartermaster |
 | 24-29 | Lieutenant |
-| 30-35 | **Captain** (unlocks M20 where gated) |
+| 30-35 | **Captain** (unlocks M21 where gated) |
 | 36-41 | Major |
 | 42-47 | Colonel |
 | 48-53 | Brigadier |
 | 54-59 | General |
 | 60 | Field-Marshal |
 
-- **Mission 20 gate.** Manual: "if you prove your mettle, command may look to you to tackle a crucial 'ultra secret' mission". That is M20, *Operation Valhalla*. It needs **Captain (30 gold) by the end of M19**, otherwise the game ends after M19. The fan wiki and Ruetli both say some releases or languages open it to everyone; its password (US `C7KWW`) opens it directly.
+- **Mission 20 gate.** Manual: "if you prove your mettle, command may look to you to tackle a crucial 'ultra secret' mission". That is M21, *Operation Valhalla*. It needs **Captain (30 gold) by the end of M20**, otherwise the game ends after M20. The fan wiki and Ruetli both say some releases or languages open it to everyone; its password (US `C7KWW`) opens it directly.
 - **Farming exploit:** "Play Again" from the debrief replays the mission and its stars are **added again**, so Field-Marshal can be farmed (Steam, Ruetli).
 - **M10 Stukas:** the briefing sounds optional ("If you find time to wreck some of those Stukas…"), but Prima, Ruetli and eggie list them as objectives. Either way they add no merit: either escaping without them gives "…DIDN'T DESTROY ALL THE TARGETS" or they are ignored. There is no file field for bonus targets.
 
 ### 2.7 Passwords
 
-- A successful mission gives the password for the **next** mission. There is none for M1 and none after M20. Five characters; the manual says "Write down the password". Players report I/1 and O/0 confusion.
+- A successful mission gives the password for the **next** mission. There is none for M1 and none after M21. Five characters; the manual says "Write down the password". Players report I/1 and O/0 confusion.
 - **Every language version and profile produces different code sets**, and "all of the codes for a specific mission work" (PCGamingWiki). Cheatcc says published passwords "give the maximum score possible up to that point".
 
 **Published codes** (absolutcheats; other lists shown where known):
@@ -336,8 +338,8 @@ Other suffix examples that circulate: …S2B7 (M2), …FQBF (M3), …S5TL (M5), 
 ### 2.9 Difficulty
 
 - BEL has **no difficulty setting**. Difficulty comes from mission order and team composition. The demo `GLOBAL.STR` contains unused `SKILL: EASY/MEDIUM/HARD` strings, and the demo vision code has a global that changes cone length (probably that setting; retail value unknown, §8.1).
-- Squad size varies on purpose: M1 3 men; M5 and M8 only 2; M15 and M16 no Green Beret; M20 all 6 (the only such mission).
-- Enemy counts (Kildread): M1 ≈14, M4 ≈50+, M14 ≈70+, M18 ≈80+ plus armour.
+- Squad size varies on purpose: M1 3 men; M5 and M8 only 2; M16 and M17 no Green Beret; M21 all 6 (the only such mission).
+- Enemy counts (Kildread): M1 ≈14, M4 ≈50+, M14 ≈70+, M19 ≈80+ plus armour.
 - Consumables are scarce: sniper rounds 3-8 per mission; 6 first-aid doses; limited SMG ammo.
 - Easy/Hard first appeared in BCD (§11.4).
 
@@ -601,7 +603,7 @@ A **"forbidden" overlay** (red circle with a diagonal slash) is added whenever t
 
 ### 4.6 The enemy-sight tool ("eye") and cone display
 
-- Click the eye icon (pointer becomes a blinking eye over valid targets) then an enemy, or **Shift+click** the enemy. Works on soldiers and on **vehicles, bunkers, towers and MG nests**. A dead or empty post has no cone (AGC FAQ, M19).
+- Click the eye icon (pointer becomes a blinking eye over valid targets) then an enemy, or **Shift+click** the enemy. Works on soldiers and on **vehicles, bunkers, towers and MG nests**. A dead or empty post has no cone (AGC FAQ, M20).
 - The cone "sweeps from left to right across the mission and accompanies the soldier's every move" [manual]. SAG: a guard "always seems to snag me on the very edge of his vision range as it flickers about".
 - Drawn as a **translucent flat overlay on the ground layer, under tall sprites**, so trees and roofs cover it; walls, houses and rocks cut the fan (it is a visibility polygon, not a plain sector). Two flat tones with hard straight edges and no gradient: a lighter near band and a darker far band.
 - **Colours are hard-coded in the EXE** (`<addr>`, setter `<addr>`; saved as `COLORVISTACERCA` / `COLORVISTALEJOS "%ld %ld %ld"`):
@@ -725,7 +727,7 @@ From the per-character table at `<addr>` [EXE] (16-byte records {token, energy, 
 | Pistol | G | §5.3 |
 | Acoustic decoy ("lure") | Q drop, I on/off | Once dropped, an activator appears in the knapsack and toggles the noise repeatedly. The nearest soldiers come to investigate; some rooted sentries only turn to look. He must walk back and pick it up with H. The manual credits "Major Arthur Forester"; fandom calls it the "Phillips L12". Data: `SEGNUELO .INTERVALOSND 30` (a pulse every 1.5 s). |
 | Shovel | F | Snow or sand only. Right-click to come up. **Invisible while buried** unless someone watched him dig in; guards can walk over him. Kildread lists it in missions 1-11 only ("no shovel from here on" at M12). |
-| Climbing axe | (cursor) | Climbs "the smoothest wall and the steepest rock face"; climbable surfaces (SEC flag 64, "connections") turn the cursor into a T-like pick. Walls, cliffs, a drainpipe (M20). |
+| Climbing axe | (cursor) | Climbs "the smoothest wall and the steepest rock face"; climbable surfaces (SEC flag 64, "connections") turn the cursor into a T-like pick. Walls, cliffs, a drainpipe (M21). |
 
 - **Carry explosive fuel barrels** (the only one strong enough); right-click drops. Anyone can shoot a barrel.
 - **Carry bodies** (H, right-click to drop), shared with the Spy only.
@@ -764,9 +766,9 @@ From the per-character table at `<addr>` [EXE] (16-byte records {token, energy, 
 | Diving gear | D | The icon appears only when he stands in shallow water; he can also submerge from a boat. |
 
 - **Diving:** invisible while submerged **unless someone saw him go under** (then they know where he is and shoot). No oxygen limit in BEL. To come out, swim to shallow water, click the gear, stand up on shore. He can surface "armed and ready" (GameSpot) to knife or harpoon. Engine detail in §8.1.
-- **Only operator of boats:** the inflatable, small boats (M7, M14, M19), the one-man mini-sub with **2 torpedoes** (M13). (The M4 patrol boat drives itself.)
+- **Only operator of boats:** the inflatable, small boats (M7, M14, M20), the one-man mini-sub with **2 torpedoes** (M13). (The M4 patrol boat drives itself.)
 - **Cannot carry bodies**, so he needs the Green Beret or Spy to hide his kills (GameSpot).
-- A Marine rescued after arrest in M17 has **lost his diving gear** (fandom).
+- A Marine rescued after arrest in M18 has **lost his diving gear** (fandom).
 - **Known bug (do not copy):** if two commandos board the raft just as he deflates it, they ride along hidden "in his backpack" while he dives.
 - **Not in BEL:** throwing knives, grappling hook, climbing trees or buildings (C2).
 - **Voice:** "really sarky"; gamesof1998 hears "cockney and somewhat annoyed", which conflicts with his Australian biography. Line: "Coming right over! ……… sir."
@@ -781,7 +783,7 @@ From the per-character table at `<addr>` [EXE] (16-byte records {token, energy, 
 | Bear trap (man-trap, `CEPO`) | J | Cyanide-coated blades. Drop it on a path; the first soldier who steps on it dies silently (instant-death impact). Guards don't see the trap, but they see the body. **Works once; pick it up (H) and re-set.** Present in every mission he is deployed in. |
 | Time bomb | B | "Explodes 10 seconds after being released… run man, run" [manual]. `BOMBARET` default `.RETARDO 200`; set per instance (M4 crate bomb 150 = 7.5 s). CommandosHQ says 11 s; an unattributed web estimate says 6-7 s; fandom's 20 s is C2. Often found or captured during the mission. |
 | Remote bomb | B drop, **A** detonate | A detonator item replaces it in the knapsack; A fires bombs in placement order. |
-| Grenades | E | Thrown (range 300); out of range shows the forbidden cursor. Can be thrown over walls. **Can kill the Sapper himself** ("shrapnel cuts both ways"). Loud; usually sets off the alarm. Counts 1-4 (M4 3, M10 4, M11 1, M18 2). Blast radius not recovered (placeholder 100-150 units); fandom's "3 m" is series-wide. |
+| Grenades | E | Thrown (range 300); out of range shows the forbidden cursor. Can be thrown over walls. **Can kill the Sapper himself** ("shrapnel cuts both ways"). Loud; usually sets off the alarm. Counts 1-4 (M4 3, M10 4, M11 1, M19 2). Blast radius not recovered (placeholder 100-150 units); fandom's "3 m" is series-wide. |
 | Wire cutters ("pliers") | W | Cut a gap in wire fences; **not** German reinforced barbed wire; electrified fences must be switched off first (M3). |
 
 - **Only the Sapper can pick up, carry or activate explosives** and grenades. Explosive barrels are the exception (Green Beret carries, anyone shoots).
@@ -819,8 +821,8 @@ From the per-character table at `<addr>` [EXE] (16-byte records {token, energy, 
 | Carry bodies | H | Shared with the Green Beret |
 
 - **Disguise rules** in §7.8. Standard combo: the Spy distracts a guard while the Green Beret stabs him from behind.
-- Missions where he **starts in uniform**: M9, M11, M12, M17 (Kildread lists the uniform in his starting kit; engine flag `.EMPIEZADISFRAZADO`). Uniform **on site**: M3, M5, M7, M15, M16, M20.
-- Can climb ladders; cannot climb walls. Can drive a vehicle **only in M16** (the truck). One walkthrough "dumps" bodies into a river.
+- Missions where he **starts in uniform**: M9, M11, M12, M18 (Kildread lists the uniform in his starting kit; engine flag `.EMPIEZADISFRAZADO`). Uniform **on site**: M3, M5, M7, M16, M17, M21.
+- Can climb ladders; cannot climb walls. Can drive a vehicle **only in M17** (the truck). One walkthrough "dumps" bodies into a river.
 - **Not in BEL:** choosing a rank, chloroform, the hanger, handcuffs (BCD); unlimited uniforms that high officers see through (C2).
 - **Voice:** French. No BEL lines found. "Revenge is sweet", "Nazi scum!" and "Time to pay!" are BCD and later.
 
@@ -829,8 +831,8 @@ From the per-character table at `<addr>` [EXE] (16-byte records {token, energy, 
 | Unit | Mission | Notes |
 |---|---|---|
 | Capt. **Gregor** McRae, RAF pilot (`PILOTO`) | M10 | Prisoner in a pen; once freed he is the only one who can fly the Ju 52. The in-game briefing says Gregor; Prima's "George" is wrong. |
-| The Informer | M12 | Jailed off the courtyard; must reach the Kübelwagen. ES Wikipedia calls him Claude Gilbert, a conflation with M17. |
-| Claude Gilbert + 4 resistance men (`PRESO`) | M17 | Move as one unit: order Claude and "the other four will follow in a line". **Cannot crawl**, can run; anyone looking at them spots them. |
+| The Informer | M12 | Jailed off the courtyard; must reach the Kübelwagen. ES Wikipedia calls him Claude Gilbert, a conflation with M18. |
+| Claude Gilbert + 4 resistance men (`PRESO`) | M18 | Move as one unit: order Claude and "the other four will follow in a line". **Cannot crawl**, can run; anyone looking at them spots them. |
 | Tutorial guards | Training | Allied soldiers firing blanks |
 
 Guests are unarmed and use key 7. Whether enemies shoot escorted allies on sight is [unknown]; assume yes [inferred].
@@ -922,11 +924,11 @@ Impacts carry {type, …, damage at +0x10}; type enum at `<addr>`.
 
 ### 6.5 Explosives, barrels and destruction
 
-- **Explosive fuel barrels:** only the Green Beret lifts them (right-click drops). **Any gunshot sets one off**, including from a vehicle or MG nest (M1 can be won by the Driver firing a captured Gatling at a barrel beside the relay station). Barrels **chain-react** (eggie M19: "Test blow to make sure explosion chains"). A barrel dropped on a corpse hides it. A barrel beside a barracks can destroy the whole barracks (M5). A barrel on a rail line is detonated by a passing train.
+- **Explosive fuel barrels:** only the Green Beret lifts them (right-click drops). **Any gunshot sets one off**, including from a vehicle or MG nest (M1 can be won by the Driver firing a captured Gatling at a barrel beside the relay station). Barrels **chain-react** (eggie M20: "Test blow to make sure explosion chains"). A barrel dropped on a corpse hides it. A barrel beside a barracks can destroy the whole barracks (M5). A barrel on a rail line is detonated by a passing train.
 - **Opel Blitz fuel tanker:** explodes from **one shot from anything**.
 - **Bunkers and covered towers need Sapper explosives** ("barrels are not enough"); open towers can be sniped. An explosive at the base of a tower kills the gunner but leaves the tower (and its cone disappears). Grenades destroy a bunker only where the map allows (`.DestruyeGranada`); `CASASFUERTES` lists buildings only a bomb can destroy.
 - **Barracks:** "Some can be blown up, others not" (Ruetli); the M2 and M10 barracks cannot be destroyed (fandom).
-- **Oil and fire (M17):** open the fuel valve, shoot the puddle; the tank keeps feeding the flames and enemies path through the fire and die (fire = 100 damage).
+- **Oil and fire (M18):** open the fuel valve, shoot the puddle; the tank keeps feeding the flames and enemies path through the fire and die (fire = 100 damage).
 - **Mines:** invisible, **only in M5** (in M9 the team starts "the other side of the mines field"). Stepping near one sets it off. Patrol footprints are safe to walk in.
 - **Destruction rendering:** destructible objects swap to hidden ruin sprites (`-RUINA07.RLE`) and spawn debris types from the VOL `EXTRAINFO`; `.AUTOEXPCASAS` swaps a house's tiles automatically; `.EXTRASPRITES` is used e.g. for the Bismarck replica. A grenade thrown too near a gate can collapse and block it; wrecks block paths "once the fire has stopped burning".
 - **Noise:** "if you explode a bomb or a barrel of explosives, probably every soldier in the entire mission will be aware of your presence" [manual].
@@ -974,14 +976,14 @@ Speed converts as `VEL 1.0` = 20 units/s at 20 Hz.
 
 - SEC types: 1 shallow water, 3 deep water. **Only the Marine enters deep water**, with diving gear. Others cross only by boat; they are blocked from deep water rather than drowning [inferred]. Passengers can leave a boat only when it is anchored in shallow water (the Marine in diving gear can dive straight from a boat).
 - **Diver visibility:** manual and Kildread: invisible unless seen going under. Engine: diving (`0x800000`) is in the near-band-only class, and a diver's height drops to 0.125 × normal while his body sinks (`SEHUNDE`), so the 3D line-of-sight test is probably blocked by the water surface [inferred reconciliation, gap 0].
-- Water current per map (`.WATER` `.VELINC`, `.ANGINC`, `.SININC`); M19's river cannot be rowed upstream (Kildread claims he once swam upstream at one spot). In M13 the Marine follows a ship underwater through a harbour gate while it is open.
+- Water current per map (`.WATER` `.VELINC`, `.ANGINC`, `.SININC`); M20's river cannot be rowed upstream (Kildread claims he once swam upstream at one spot). In M13 the Marine follows a ship underwater through a harbour gate while it is open.
 
 ### 7.5 Climbing, ladders, buildings and devices
 
 - **Only the Green Beret climbs walls and cliffs** (SEC flag 64 "climbable wall", usually sector flags 448; "connections" list the sector pairs he can climb between). Right-click mid-climb leaves him hanging.
 - **Everyone uses ladders.** Some ladders are raised and must be **lowered from above** by the Green Beret (M2).
-- **Buildings:** hide inside via the door's activation pointer (invisible); **no interiors** in BEL (explorable interiors and shooting from windows are C2). Cannot hide bodies inside or shoot out. The M15 tram and the M8 Horch car can be entered to hide like a house.
-- **Switches and devices** (activation cursor "hand on a lever"): electric-fence switch (M3), faucets/fuel valves (M17), gates and harbour/lock gates (M13), road barrier (M2), **mobile bridge lever** (M17; can be toggled repeatedly, and toggling it under enemies kills them), **telephones** (M5: using one rings the other and guards near it go to answer; use it again to stop), prison doors, the outpost door (M3), the conveyor switch (M19), the water-gate lever (M20).
+- **Buildings:** hide inside via the door's activation pointer (invisible); **no interiors** in BEL (explorable interiors and shooting from windows are C2). Cannot hide bodies inside or shoot out. The M16 tram and the M8 Horch car can be entered to hide like a house.
+- **Switches and devices** (activation cursor "hand on a lever"): electric-fence switch (M3), faucets/fuel valves (M18), gates and harbour/lock gates (M13), road barrier (M2), **mobile bridge lever** (M18; can be toggled repeatedly, and toggling it under enemies kills them), **telephones** (M5: using one rings the other and guards near it go to answer; use it again to stop), prison doors, the outpost door (M3), the conveyor switch (M20), the water-gate lever (M21).
 - **Not in BEL:** poles, telegraph wires, windows, breakable doors, container searching (C2).
 
 ### 7.6 Bodies
@@ -1000,7 +1002,7 @@ Speed converts as `VEL 1.0` = 20 units/s at 20 Hz.
 - A guard usually shouts "Halt!" rather than firing at once. A passive soldier halts you at gunpoint. If you **stand still** and the squad has a `.JAIL` (a prison building `CARCEL`, or a flagged barracks acting as one), you are **marched there** and can later be freed by a teammate (the Green Beret opens the prison door with the hand; Kildread M12). The arresting sergeant shouts **"Stehen bleiben!"** and `DETENIDO.WAV` plays. Commandos have `AcDetenido` (arrestable).
 - **Arrest is done by patrols; sentries only hold** you at gunpoint and wait for a patrol or NCO (Ruetli); NCOs decide between capture and shooting. With no prison on the map, patrols fire on sight.
 - **You are shot** if you move or flee, shoot, or are seen killing; also if the guard has already seen a body; and by any MG nest, tower, armoured vehicle or alarm patrol, which fire at once.
-- Mission 2 scrapbook: "If one of your group is captured, he will be transferred in one of the prisons where you can free him." M17's briefing suggests being arrested on purpose to get inside.
+- Mission 2 scrapbook: "If one of your group is captured, he will be transferred in one of the prisons where you can free him." M18's briefing suggests being arrested on purpose to get inside.
 - Held or prisoner men cannot be multi-selected.
 - **Halt option:** Submissive / Indifferent (default Indifferent) decides whether a man moving under orders obeys the halt.
 
@@ -1095,7 +1097,7 @@ After the scan, any seen object with `.OCLU 1` (every truck and tank) removes ta
 | Grenade, bombs, barrels, fuel-truck explosions | "Probably every soldier in the entire mission" | Usually sets off the alarm |
 | Decoy | Nearest soldiers come; some sentries only turn | Pulse every 30 ticks; Kildread's "*BEEP*" trick: toggle quickly to pull only 1-2 guards |
 | Soldiers' shouts ("Halt!", "¿quién va?", "Alarm!") | Nearby soldiers | They pull in comrades |
-| Dog barking (M19) | Nearby soldiers | |
+| Dog barking (M20) | Nearby soldiers | |
 
 **Noise levels** (emitter `<addr>`):
 
@@ -1126,9 +1128,9 @@ After the scan, any seen object with `.OCLU 1` (every truck and tank) removes ta
 | **Motorcycle courier** (M4, `MOTORISTA`) | — | The one transport that raises the alarm: on a help event he runs `acBuscaAyuda` (event `RAYU`), mounts the bike, drives an `EXIT` route to the barracks and fires the exterior event `REXT`. Speed 3.5-10. |
 | **Trains** | — | Polygonal view volume; `acEmbiste` runs over anyone on the track, soldiers included; stop when blocked. |
 | **Patrol boats** | Twin MG | Very deadly. |
-| **Dogs** (Alsatians, `PERRO`) | Bite (25) | **M19 only** in BEL (one caged, others with a patrol). Follows its handler (`.AMO`), barks (`.LADRADOR`), cone 90°. Fandom's "various missions" reflects BCD maps. |
-| **Enemy sappers** (M16) | Unarmed | Run to the detonators "at the slightest alarm". |
-| **General Schleper** (M15) | Unarmed | Never raises the alarm; flees by car on any alarm. |
+| **Dogs** (Alsatians, `PERRO`) | Bite (25) | **M20 only** in BEL (one caged, others with a patrol). Follows its handler (`.AMO`), barks (`.LADRADOR`), cone 90°. Fandom's "various missions" reflects BCD maps. |
+| **Enemy sappers** (M17) | Unarmed | Run to the detonators "at the slightest alarm". |
+| **General Schleper** (M16) | Unarmed | Never raises the alarm; flees by car on any alarm. |
 | **Tutorial guards** | Blanks | Harmless. |
 | **Mines** | — | M5 only, invisible. |
 
@@ -1199,7 +1201,7 @@ After the scan, any seen object with `.OCLU 1` (every truck and tank) removes ta
 
 **Alarm causes:** a guard who finds a body; a patrol that loses a man; a kill seen by another guard (eggie); several bodies (eggie); explosions; the M4 courier; "by the book" guards; zone sensors.
 
-**Alarm-means-failure missions:** M15 (general flees), M16 (bridge blown), M13 (tank sinks the sub). Others turn deadly (M9/M10 Panzers).
+**Alarm-means-failure missions:** M16 (general flees), M17 (bridge blown), M13 (tank sinks the sub). Others turn deadly (M9/M10 Panzers).
 
 ### 8.8 Exploits and emergent tricks (worth reproducing)
 
@@ -1207,10 +1209,10 @@ After the scan, any seen object with `.OCLU 1` (every truck and tank) removes ta
 2. **"Under shot" trick** (eggie, missions 3, 5, 6, 8, 12, 14): let one commando be spotted and stand still. Each guard who sees him, or hears a comrade's "Halt, wer ist da?", turns and aims, and the other commandos knife them one by one. Works only if the held man doesn't move, the guards haven't seen a body, only ordinary guards are involved (patrols, armed vehicles and towers fire at once), and no alarm is raised. The engine explains it: standing still adds no nervousness.
 3. **Decoy chains:** "*BEEP*" toggling pulls 1-2 guards; "decoy + harpoon" kills a distracted patrol one by one.
 4. **Spy distraction lasts forever**; on a sergeant it freezes the patrol.
-5. **Vehicle kills:** running soldiers over is silent (M16 truck clears whole patrols; M15 van into a distracted patrol "with no alarms"). Train + barrel on the rails. Tram + fuel truck counts as an "accident, so nobody will complain" (no alarm).
-6. **Tainted vehicles** (oocities M15): any vehicle a commando has used is shot by enemies who see it, even empty; a car parked by the HQ gets shot up by its own guards and destroys the mansion.
+5. **Vehicle kills:** running soldiers over is silent (M17 truck clears whole patrols; M16 van into a distracted patrol "with no alarms"). Train + barrel on the rails. Tram + fuel truck counts as an "accident, so nobody will complain" (no alarm).
+6. **Tainted vehicles** (oocities M16): any vehicle a commando has used is shot by enemies who see it, even empty; a car parked by the HQ gets shot up by its own guards and destroys the mansion.
 7. **Farming stars** via Play Again.
-8. **Marine backpack bug**; **M17 arrest glitch** (Tiny halfway up the cliff lets a patrol try to arrest him, then climbs; the stuck sergeant makes every enemy ignore Tiny even during the alarm; boarding the truck while "being arrested" ends the game); **M16 stuck sapper** behind a parked truck.
+8. **Marine backpack bug**; **M18 arrest glitch** (Tiny halfway up the cliff lets a patrol try to arrest him, then climbs; the stuck sergeant makes every enemy ignore Tiny even during the alarm; boarding the truck while "being arrested" ends the game); **M17 stuck sapper** behind a parked truck.
 9. **Resolution advantage:** a higher resolution shows more map (a remake should fix the visible area).
 
 ---
@@ -1220,7 +1222,7 @@ After the scan, any seen object with `.OCLU 1` (every truck and tank) removes ta
 ### 9.1 General rules [manual unless noted]
 
 - **Boarding:** select the man or men and hover the vehicle until the activation pointer appears (it does not appear if the vehicle is out of commission or enemy-occupied). Every vehicle has a **maximum capacity**. Friendly trucks can be boarded while moving (Kildread M6).
-- **Who drives:** the **Driver** drives land vehicles; the **Marine** water vehicles; **McRae** the Ju 52; the **Spy** the truck in M16 only. With several men aboard, you move it only by selecting its driver.
+- **Who drives:** the **Driver** drives land vehicles; the **Marine** water vehicles; **McRae** the Ju 52; the **Spy** the truck in M17 only. With several men aboard, you move it only by selecting its driver.
 - **No pathfinding:** "when you are handling a vehicle you do not have the possibility of avoiding obstacles automatically… you can only set destinations that can be reached in a straight line." They stop at obstacles; steer with waypoints. GameSpot notes "occasional pathing problem trying to operate a large vehicle".
 - **Double-click = full speed**; fast driving runs soldiers over, slow driving lets them turn and shoot (M1). Kildread's M2 escape rams the road barrier at full speed and destroys it.
 - **Exiting:** select the man (portrait or keys) and click his photo in the knapsack. Boat passengers only in shallow water.
@@ -1262,15 +1264,15 @@ After the scan, any seen object with `.OCLU 1` (every truck and tank) removes ta
 | Vehicle | Missions | Who | Notes |
 |---|---|---|---|
 | Inflatable launch ("Zodiac") | 1, 2, 3, 17, 18 (and others) | Marine | The only vehicle that is also an item (H picks up/deflates; T releases in shallow water). Capacity 3. Deflates when shot. |
-| Rowboat / "light boat" | 7, 13, 14, 19 | Marine | To a buoy; M19 current forbids rowing upstream |
+| Rowboat / "light boat" | 7, 13, 14, 19 | Marine | To a buoy; M20 current forbids rowing upstream |
 | Biber-style mini-sub | 13 | Marine, 1 seat | 2 torpedoes; must hit the battleship's forward hull; second torpedo optional (patrol boat) |
-| Truck (Mercedes/Opel-like; desert variant) | 1, 2, 4, 13, 16, 18 | Driver (Spy in M16) | "A few hits" (30 bullets) |
+| Truck (Mercedes/Opel-like; desert variant) | 1, 2, 4, 13, 16, 18 | Driver (Spy in M17) | "A few hits" (30 bullets) |
 | Opel Blitz fuel tanker | 9, 11, 15 | Driver | One shot explodes it |
 | Motorcycle + sidecar | 4 | Driver | Its enemy rider carries the alarm |
 | SdKfz 231 (half-track look) | 6, 15, 18 (enemy); 7, 11 (drivable; M11 escape) | Driver | MG turret; 500 bullets or explosives |
 | Panzer II | 4, 14 (drivable); 13, 19 (enemy) | Driver | 2 MGs, no cannon; drivable one immune to small arms |
 | Panzer IV | 9 (3 enemy), 10 (4 enemy + 1 vacant, the only drivable IV) | Driver | MG + cannon; kills anything |
-| Panzer III | 18 (Kildread), 20 (Ruetli) | Driver | Like the IV; in M20 it flattens buildings, V2s and troops and leaves via the SW gate |
+| Panzer III | 18 (Kildread), 20 (Ruetli) | Driver | Like the IV; in M21 it flattens buildings, V2s and troops and leaves via the SW gate |
 | Friendly truck / jeep (Willys) / van | 3, 6, 8, 9, 15, 17, 18 | Anyone boards | Usually appears after objectives |
 | Kübelwagen | 12 | Anyone boards | Escape car; cannot be driven |
 | Enemy patrol boat | 2, 13 (enemy); 4 (escape) | Not controllable | Twin MG; M4 escape sails off by itself (`.ENEGIA 200`) |
@@ -1285,11 +1287,11 @@ After the scan, any seen object with `.OCLU 1` (every truck and tank) removes ta
 
 ### 9.4 Things vehicles can do in the world
 
-- **Run over enemies silently** (M1 truck through a pair of guards, M16 truck, M15 van).
-- **Block things:** a truck at the tank-depot door keeps the Panzer inside (M13); a truck on the bridge blocks an enemy sapper (M16); a burning lorry in the inner gate seals it against reinforcements (M4, suggested by the briefing as a "fire barrier"; Kildread destroys the entrance arch instead); a fuel truck in front of the tank shed destroys all 3 Panzers when blown (M9); a truck parked in front of the tanks blocks them (M9).
-- **Stop a train:** a motorcycle on the level crossing makes the train brake, stopping the enemy lorry so it can be taken (M4). A grenade on the track stops trains (M18).
+- **Run over enemies silently** (M1 truck through a pair of guards, M17 truck, M16 van).
+- **Block things:** a truck at the tank-depot door keeps the Panzer inside (M13); a truck on the bridge blocks an enemy sapper (M17); a burning lorry in the inner gate seals it against reinforcements (M4, suggested by the briefing as a "fire barrier"; Kildread destroys the entrance arch instead); a fuel truck in front of the tank shed destroys all 3 Panzers when blown (M9); a truck parked in front of the tanks blocks them (M9).
+- **Stop a train:** a motorcycle on the level crossing makes the train brake, stopping the enemy lorry so it can be taken (M4). A grenade on the track stops trains (M19).
 - **Wrecks block paths** once the fire burns out (eggie M10).
-- **Accidents:** tram + fuel truck destroys the M15 HQ without an alarm.
+- **Accidents:** tram + fuel truck destroys the M16 HQ without an alarm.
 
 ---
 
@@ -1382,10 +1384,10 @@ The bear trap is in every mission the Sapper is deployed in. The Green Beret's s
 
 - **Kildread's enemy taxonomy:** moving guards (fixed routes), isolated guards (stand and sweep), patrol groups, Gatling (MG) operators (nests or elevated towers), garrison "bunkers" (buildings that pour out reinforcements; fandom: M2 has "the first Garrison, a building that contains enemy troops inside"), surveillance bunkers/towers, vehicles.
 - **Silent zones:** where noise or suspicious sights trigger the alarm. M1: "the entire map is safe". M2: only anything seen "on the other side of the river". From M5 on most maps: "anything suspect … in the ENTIRE map". Exact zone polygons are published nowhere; in the engine they are named areas in `MAPA00NN.SEC` wired by the MIS sensors, and each barracks has a patrol with `.EXITHOME_EVENTS EVT`.
-- **Alarm consequences are mission-specific:** reinforcements; instant failure (M15; BCD 2, 5, 6); tanks activating (M9, M10).
+- **Alarm consequences are mission-specific:** reinforcements; instant failure (M16; BCD 2, 5, 6); tanks activating (M9, M10).
 - **Items on site:** explosive barrels, uniforms on clotheslines, air-dropped supply crates under white parachutes, sniper ammo, vehicles.
 - **Extraction:** all surviving commandos (and escortees) onto the exit vehicle or point, after the objectives; the exit vehicle only ends the mission once objectives are done and every living commando is aboard (walkthroughs always board last) [inferred general rule, supported by M6, M7, M9-M12].
-- **Theater palettes:** Norway (M1-M7) snow, pines, timber; North Africa (M8-M11) sand, desert camo and orange cones; Tunis (M12) urban Arab architecture; France/Belgium/Germany (M13-M20) green fields, stone towns, docks. The December missions (M18, M19) have **no snow**.
+- **Theater palettes:** Norway (M1-M7) snow, pines, timber; North Africa (M8-M11) sand, desert camo and orange cones; Tunis (M12) urban Arab architecture; France/Belgium/Germany (M13-M21) green fields, stone towns, docks. The December missions (M19, M20) have **no snow**.
 - **Coordinates below** are fractions of the fan-wiki stitched map, x 0 = W → 1 = E, y 0 = N → 1 = S, estimated by eye. Soldier numbers are Prima's figure numbers. "TA" = the Colonel's Tactical Advice (fandom transcription of the English voice-over); "NB" = Kildread's scrapbook re-translation of the Ctrl+B hints.
 - Reference images: every mission has a full stitched map (`C1_Mis_N_Map.png`) and BEL missions have 4 briefing stills (640×480) and a notebook map on the fan wiki. Local copies (`refs/missions/m1..m4_map_full.jpg`, `bel05..bel20_map_*.jpg`, `bcd01..bcd08_map_*.jpg`, contact sheets) and the Prima PDF (mission overview figures on PDF pages 68, 73, 80, 88 for M1-M4) are in the research scratchpad; about 176 fandom image URLs are listed in `notes/mission_refs.md`.
 
@@ -1541,7 +1543,7 @@ The bear trap is in every mission the Sapper is deployed in. The Green Beret's s
 - **Enemies:** 24 moving, 18 isolated, five 3-man patrols, 5 Gatlings, 2 garrisons: "more than fifty" (≈70+ overall per Kildread). **Alarm:** anything seen from the wall; the only safe zone is N of the start. The alarm must hold until Phase 4.
 - **Solution:** Prima clears a landing in the SW, then the first three guns, and takes the tank for gun 4. Oocities rows along the map edge to the NE, lands only the Driver and crawls him to the **empty tank**, which kills almost everyone.
 
-#### M15 The End of the Butcher
+#### M16 The End of the Butcher
 **Compiègne, 26 Aug 1944.** Map 1798×1987. **No Green Beret** (the first such mission).
 - **Team:** Sniper (**4 rounds**), Marine, Driver (first aid; 2 **Citroën 15 CVs**, the Opel Blitz and a truck on site), Spy (uniform on a ladder-reached balcony/fire escape opposite the mansion, NW). Start at the S edge; cross the river or canal.
 - **Objectives:** kill **SS-Gruppenführer Helmut Schleper** and destroy his HQ. **Any alarm anywhere** and he runs for a car: mission failed. Failure is his **reaching a car**, not the alarm itself [inferred]: Prima deliberately parks the fuel truck inside the gate, then sets off the alarm; the truck is shot and explodes, blocking his main exit; he walks to the **black car at the curb** and the Sniper shoots him with his 4th and last round.
@@ -1551,8 +1553,8 @@ The bear trap is in every mission the Sapper is deployed in. The Green Beret's s
 - **Tricks:** park the fuel truck on the **tram track**; the tram hits it, it explodes and destroys the HQ, and it "counts as an accident, so nobody will complain" (eggie). Tainted vehicles: a car parked by the HQ is shot up by its own guards and destroys the mansion (oocities). A van driven into a patrol the Spy is distracting "can wipe them out with no alarms". The tram can be entered to hide.
 - **Exit:** the truck at the **cemetery to the north**, leaving by the NW road (Kildread; gap 4 places the cemetery NE).
 
-#### M16 Stop Wildfire
-**Maas bridge north of Liège, 4 Sep 1944.** Very wide map, 4457×2135 (shared with M18).
+#### M17 Stop Wildfire
+**Maas bridge north of Liège, 4 Sep 1944.** Very wide map, 4457×2135 (shared with M19).
 - **Team:** Sniper (5), Marine, Spy (uniform on a clothesline to the S). **The Spy can drive the truck**, the only time; blocking the bridge with it is the intended way to stop a sapper. Start NE.
 - **Objective:** kill the **4** German sappers wired to the bridge **almost simultaneously** (majority count; oocities says 3). They are unarmed and **run to their detonators** at any suspicious sign, "at the slightest alarm". No timer: once the first dies your men "have no time to move" (Prima), so the window is each survivor's run time [inferred].
   - Sappers **16 and 17** stand next to the island detonator under the bridge (0.28, 0.67): almost no window; each needs **3 pistol hits**.
@@ -1563,7 +1565,7 @@ The bear trap is in every mission the Sapper is deployed in. The Green Beret's s
 - **Enemies:** 14 moving, 16 isolated, two 3-man and three 5-man patrols, 2 surveillance bunkers, 4 sappers, 3 garrisons. **Whole map silent.**
 - **Exit:** escape by truck to the S; the Spy's truck can run over whole patrols. The drive-off can be skipped with Esc.
 
-#### M17 Before Dawn
+#### M18 Before Dawn
 **Riveauvillé, north of Colmar, 28 Nov 1944.**
 - **Team:** Green Beret (1 barrel), Marine (raft), Spy (starts in uniform), plus **Claude Gilbert with 4 followers** (move as one group, can't crawl). Start SW beside a big rock outcrop below a cliff the Green Beret climbs.
 - **Objective:** free them all; "All your characters and all the prisoners must board the friendly truck" (**NW**, 0.07, 0.08). The briefing suggests letting a man be captured to get inside.
@@ -1575,14 +1577,14 @@ The bear trap is in every mission the Sapper is deployed in. The Green Beret's s
 - **Prima's phases:** mobile bridge, prison yard, old mill, "explosions and gunshots", over the river to the truck.
 - **Glitch:** the arrest glitch (§8.8). A Marine rescued after arrest has lost his diving gear.
 
-#### M18 The Force of Circumstance
-**The same Maas bridge, 16 Dec 1944** (start of the Battle of the Bulge): now blow up the bridge saved in M16.
+#### M19 The Force of Circumstance
+**The same Maas bridge, 16 Dec 1944** (start of the Battle of the Bulge): now blow up the bridge saved in M17.
 - **Team:** Green Beret (4 barrels), Marine (boat; raft on site), Sapper (2 grenades, 3 remote bombs on site), Driver (2 Gatlings, truck, **Panzer III** per Kildread).
 - **Objective:** **3 remote charges placed from the island under the bridge**, on markers A/B/C; exit by truck S/SE.
-- **Map/route:** the M16 map; the route runs **counter-clockwise**: fields SE (a barracks), the train station (a barracks), the island in the river (beachhead), the German camp, then the bridge. Trains give cover when stopped; **a grenade on the track stops trains**. No snow despite December.
+- **Map/route:** the M17 map; the route runs **counter-clockwise**: fields SE (a barracks), the train station (a barracks), the island in the river (beachhead), the German camp, then the bridge. Trains give cover when stopped; **a grenade on the track stops trains**. No snow despite December.
 - **Enemies:** 20 moving, 14 isolated, many patrols (2×2, 6×3, 1×4, 1×5), 2 Gatlings, 2 surveillance bunkers, **2 SdKfz armoured cars on patrol** (fandom: SdKfz 251s), 3 garrisons (≈80+ plus armour). Whole map silent.
 
-#### M19 Frustrate Retaliation
+#### M20 Frustrate Retaliation
 **Oldenburg, west of Bremen, 12 Jan 1945.**
 - **Team:** Green Beret (4 barrels), Sniper (7 rounds, first aid), Marine (boat on site), Sapper (trap, 2 remote bombs). Start on the N edge / W bank behind a rock.
 - **Objective:** destroy **3 V2 rockets and their launch pads**, then row **downstream** to the boat point NE.
@@ -1590,7 +1592,7 @@ The bear trap is in every mission the Sapper is deployed in. The Green Beret's s
 - **Enemies:** 21 moving, 13 isolated, several patrols, 3 Gatlings, a surveillance bunker and a tower, a **Panzer II on alert**, a truck driver, and **guard dogs** (the only dogs in BEL: one **caged** dog that barks, others with a patrol). **Silent zones:** around the N/left bunker and the S/right base.
 - **Solution:** remote charges on the watchtower and between a V2 and the barracks; barrels by the other two rockets, shot by the Sniper through the fence (eggie: "Test blow to make sure explosion chains"). Killing the tower gunner with an explosive under the tower removes its cone (AGC FAQ).
 
-#### M20 Operation Valhalla
+#### M21 Operation Valhalla
 **Gundelfingen Castle, north of Freiburg, 11 Feb 1945.** The "ultra secret" bonus mission (Captain rank required in some versions; US password **C7KWW**). Stolen "Fat Man" plans are headed for a German A-bomb project (fiction). Map 3486×2316 ("map 20" uses `POLYZOOM`, if the Revora numbering is by mission). Prima: "COMMANDOS' most difficult mission", "very picky about the order in which you kill".
 - **Team:** all 6 in two groups hiding behind rock outcrops: **Green Beret + Spy** start **W** (the Spy **without a uniform**); **Sniper, Marine, Sapper, Driver** start **E**.
 - **Loadout (no source lists it; reconstructed):** Sniper rounds undocumented (walkthroughs spend 1 or 3; use 5 [inferred]); Sapper ≥2 grenades and 1 (Prima: "his remote-control explosive" at the HQ door) or 2 (oocities: one on the gun, one on the castle) remote bombs, trap likely; Driver as medic [inferred]; Green Beret decoy; Marine speargun and diving gear; **Panzer III** on site. The uniform is on a **clothesline in the castle's W quarter, just left of the SW gate**.
@@ -1828,10 +1830,10 @@ Overall: low saturation (HSV S ≈ 0.10-0.40), mid-dark values (V ≈ 0.2-0.5); 
 |---|---|---|---|---|
 | Norway (M1-M7) | Olive-khaki grass (hue 50-80°) with patchy snow; M2 and the heavy-snow maps mostly snow; granite outcrops, conifers and round deciduous trees, asphalt roads, muddy tracks | Deep teal fjord/sea **#103f3a** (M1, M3, M4); brighter cyan river **#107083** (M2); rocky rims | Timber and log cabins with snow-laden roofs, half-timbered huts, Nissen huts, barbed-wire palisades, wooden watchtowers, fuel tanks with ladders, piers, the concrete arch dam and sluices (M3), railway gun (M6), U-boat pens (M7), cable car (M5) | Grass #4c4d27-#5c5933; dirt #7d7352; snow #dfdfde |
 | North Africa (M8-M12) | Warm sand and ochre (hue 35-39°), bleached highlights, grey concrete aprons | Rare | Airfields with Ju 52 and Stuka sprites, tents, sandbags, oil drums, drilling rigs (M11), flat-roofed white and ochre adobe town (M12 Tunis) | Sand #967e5d / #9f8866; concrete #8a7b67 |
-| France / Normandy (M13-M15) | Spring and summer greens, grey harbour concrete | Grey-teal harbour | Le Havre quays and the battleship replica, coastal casemates, dark cobbled town and cemetery | Harbour #13403d; concrete #3e5251 |
-| Belgium / Alsace / Germany (M16-M20) | Frosty late-war ground (no snow in M18/M19), muddy industrial ground (V2 pads), dark forest | River at the Liège bridge | Station and bridge, V2 gantries, the gothic castle with dark slate roofs (M20) | Mud #4b4428; forest #343b29 |
+| France / Normandy (M13-M16) | Spring and summer greens, grey harbour concrete | Grey-teal harbour | Le Havre quays and the battleship replica, coastal casemates, dark cobbled town and cemetery | Harbour #13403d; concrete #3e5251 |
+| Belgium / Alsace / Germany (M17-M21) | Frosty late-war ground (no snow in M19/M20), muddy industrial ground (V2 pads), dark forest | River at the Liège bridge | Station and bridge, V2 gantries, the gothic castle with dark slate roofs (M21) | Mud #4b4428; forest #343b29 |
 
-- **Time of day:** every screenshot examined is daylight with neutral-to-overcast light; no night missions and no falling weather. Briefings mention dawn (M9 "By dawn", M17 "Before Dawn") but the maps are painted in daylight.
+- **Time of day:** every screenshot examined is daylight with neutral-to-overcast light; no night missions and no falling weather. Briefings mention dawn (M9 "By dawn", M18 "Before Dawn") but the maps are painted in daylight.
 - **Lighting and shadows:** baked into the bitmap; key light from the **upper left of the screen**; soft short shadows falling down and to the right; darker soft pools under trees; no dynamic lighting except explosion flashes [inferred].
 
 ### 12.5 Buildings, water and destruction
@@ -1865,7 +1867,7 @@ Overall: low saturation (HSV S ≈ 0.10-0.40), mid-dark values (V ≈ 0.2-0.5); 
 - **Explosions:** large saturated yellow-to-white fireballs a few body-heights across with a short flash; `MEGAEXPL` for big blasts; objects then swap to ruins; barrels chain.
 - **Fire:** burning wrecks with the `LLAMAS` loop.
 - **Gunfire:** small orange muzzle bursts; separate sounds per weapon.
-- **Sparks:** `.CHISPAS [ .VOLMAPA CABLES ]` on electrified objects (M16 cables, M3 transformer station) with `ELECTRO`, `ELECSHOK`, `APAGELEC` sounds.
+- **Sparks:** `.CHISPAS [ .VOLMAPA CABLES ]` on electrified objects (M17 cables, M3 transformer station) with `ELECTRO`, `ELECSHOK`, `APAGELEC` sounds.
 - **Blood (uncut):** spurts when shot or knifed, **pools under corpses**. The German release removes blood and swaps corpses for gravestones (§1.3).
 
 ---
@@ -1928,7 +1930,7 @@ Overall: low saturation (HSV S ≈ 0.10-0.40), mid-dark values (V ≈ 0.2-0.5); 
 
 - "Contain the navigation mesh of a map. It is used for pathfinding and for calculating the field of view." Layout: a vertex list (float X,Y), **convex sector polygons**, bridge sectors, named **areas**, and **connections** (sector pairs the Green Beret can climb between). BCD's binary variant adds adjacency tables `TW1` (neighbour across each edge, −1 = border), `TW2` (bridge-to-ground links), `TW3` (sectors under each bridge).
 - **Per sector:** `#points kx ky bz Type Height Offset Flags`; plane z = kx·x + ky·y + bz.
-- **Type:** 0 land, 1 shallow water, **2 snow/sand (footprints)**, 3 deep water, 4 conveyor (M19).
+- **Type:** 0 land, 1 shallow water, **2 snow/sand (footprints)**, 3 deep water, 4 conveyor (M20).
 - **Flags:** 1 stair/ramp; 2 bridge; 4 not enterable by any unit (fences; cone drawn on it); 8 not enterable by commandos; **16 blocks sight** (*oclusor*); 64 climbable wall. Normal sectors 384 (128 + 256); blocked 276; walk-blocked but see-through 260 (cone not drawn) or 4 (cone drawn); climbable walls usually 448. The two sources disagree on bits 2 and 8 (the PDF lists 2 as "unknown / used by bridge sectors" and 8 as "?").
 - Height: sector planes and bridges that can be walked on and under; sight uses a 3D segment with a horizon test (§8.1).
 
@@ -2021,7 +2023,7 @@ Everything in this section is a recommendation drawn from the reports; the facts
 | Weapons | Ranges pistol 300, grenade 300, SMG 400, sniper 1000, harpoon 200 (or 100); pistol ≈3 hits, ≈6-7 shots/s, unlimited; sniper one shot, 0.5 s delay; SMG 100 rounds shown as 20 bursts of 5; knife 120; first aid +34 × 6 doses; time bomb 10 s |
 | Enemy damage (placeholders) | Rifle 80 per hit; MP40 100 per round in 5-round bursts; MG nest 100 per round; tank shell lethal; dog bite 25; fire 100; electric 20 |
 | Vehicles | Durability and seats per §9.2; straight-line driving only; double-click fast; Ctrl+click fire |
-| Scoring | Time stars from per-mission par (3 ≤ P, 2 ≤ 1.5P, 1 ≤ 2.5P); damage stars from missing team health (≤10 % / ≤30 % / ≤60 %); gold = floor(sum/2); rank every 6 gold; M20 gate at Captain |
+| Scoring | Time stars from per-mission par (3 ≤ P, 2 ≤ 1.5P, 1 ≤ 2.5P); damage stars from missing team health (≤10 % / ≤30 % / ≤60 %); gold = floor(sum/2); rank every 6 gold; M21 gate at Captain |
 | Passwords | Own-key version of the demo scheme (6-bit mission, 4-bit rank, 5-bit stars, checksum, parity, base 36 + check character); O=0, I=1 |
 | Keys | BEL bindings by default (§3); Ctrl+S / Ctrl+L quicksave (F5 as optional alias); Tab flips the right column |
 | Names | US-manual commando names by default, European names as an alternative locale; official English mission titles |
@@ -2087,9 +2089,9 @@ Everything in this section is a recommendation drawn from the reports; the facts
 | M9 ("By dawn") | 8-12°, 3500 K (optional golden hour) | Keep readable |
 | M12 (Tunis) | 45°, 5500 K | Whitewashed walls, strong contrast |
 | M13-M14 (May) | 35-45°, 6000 K, sea haze | Grey-teal, concrete |
-| M15-M16 (Aug-Sep) | 40°, 5800 K | Late-summer greens, dark cobbles |
-| M17 ("Before Dawn") | 5-10°, 7500 K blue hour (faithful: overcast daylight) | Cold blue |
-| M18-M20 (Dec-Feb) | 10-18°, 6500-7000 K, overcast | Frost; dark slate and forest for Valhalla |
+| M16-M17 (Aug-Sep) | 40°, 5800 K | Late-summer greens, dark cobbles |
+| M18 ("Before Dawn") | 5-10°, 7500 K blue hour (faithful: overcast daylight) | Cold blue |
+| M19-M21 (Dec-Feb) | 10-18°, 6500-7000 K, overcast | Frost; dark slate and forest for Valhalla |
 
   Grading: average saturation ~0.15-0.35, midtones ~0.3-0.5 value; pure saturated colour only for flags, fire, blood and UI markers.
 - **Materials:** Poly Haven and ambientCG PBR sets (grass, rock, snow, mud, asphalt, planks, corrugated iron, brick), echoing Blanco's photographed textures; self-made period vehicles (Opel Blitz, Kübelwagen, SdKfz 231, Panzers, BMW R75, Ju 52, Horch, Citroën 15 CV).
@@ -2140,7 +2142,7 @@ Everything in this section is a recommendation drawn from the reports; the facts
 | Distract duration | Indefinite vs until noise | Both (compatible) | — |
 | Patrol size | 2-5 / 2-6 + NCO / 2-8 / 1-48 | NSOLDIERS + 1 leader | tutorial, gap 8 |
 | Barracks capacity | 5 or 10 / 3 or 5 / "until empty" | Finite pools of 5 or 10 | data |
-| Dogs | M19 only vs "various missions" | M19 only in BEL; BCD maps use dogs | gap 8 |
+| Dogs | M20 only vs "various missions" | M20 only in BEL; BCD maps use dogs | gap 8 |
 | First-aid doses | 6 (Kildread), 3 or 6 (ES Wikipedia), 3 (engine default), 5 (BCD) | 6 for BEL | gap 2, gap 8 |
 | SMG ammo | 20 (CommandosHQ) vs 100 (data) | Both: 100 rounds shown as 20 bursts | EXE |
 | SMG burst size | 5 rounds per trigger (weapon table) vs parser default `TAMANO_RAFAGA` 10 | 5 per trigger for the Driver's SMG; 10 is a parser default | gap 2, gap 8 |
@@ -2164,19 +2166,19 @@ Everything in this section is a recommendation drawn from the reports; the facts
 | M11 exit | Eastwards (TA) vs west/north-west | W/NW | Prima, oocities, Kildread, NB |
 | M12 alarm | Already sounded vs off | Off at the start; the team is being hunted; two zones | gap 8 |
 | M12 vehicle | Kübelwagen (Prima) vs "plain old truck" (oocities) | Kübelwagen, not fully settled | — |
-| M12 prisoner | Informer vs Claude Gilbert (ES Wikipedia) | Informer (Gilbert is M17) | — |
-| M15 general's walk | Happens vs never happens | Unresolved; model a garden loop with a pause at the NE corner | — |
-| M15 cemetery | North (Kildread) vs NE (gap 4) | North/north-east cemetery, NW road out | — |
-| M16 sappers | 4 vs 3 | 4 | majority |
-| M20 objective | "Destroy the nuclear programme" vs HQ + 2 V2s | HQ + 2 V2s | Prima, German FAQ |
-| M20 exit | SW gate / western gate / south | SW gate | Prima, fandom |
-| M20 remote bombs | 1 (Prima) vs 2 (oocities) | Unresolved | — |
-| M20 tank guard | Anti-tank gun / mortar / heavy cannon | Unresolved | — |
+| M12 prisoner | Informer vs Claude Gilbert (ES Wikipedia) | Informer (Gilbert is M18) | — |
+| M16 general's walk | Happens vs never happens | Unresolved; model a garden loop with a pause at the NE corner | — |
+| M16 cemetery | North (Kildread) vs NE (gap 4) | North/north-east cemetery, NW road out | — |
+| M17 sappers | 4 vs 3 | 4 | majority |
+| M21 objective | "Destroy the nuclear programme" vs HQ + 2 V2s | HQ + 2 V2s | Prima, German FAQ |
+| M21 exit | SW gate / western gate / south | SW gate | Prima, fandom |
+| M21 remote bombs | 1 (Prima) vs 2 (oocities) | Unresolved | — |
+| M21 tank guard | Anti-tank gun / mortar / heavy cannon | Unresolved | — |
 | McRae's first name | George (Prima) vs Gregor | Gregor (in-game text) | gap 3 |
 | M10 failure | Scripted fail on alarm vs tanks killing you | Tanks killing you [inferred] | gap 3 |
 | M10 Stukas | Optional vs required | No merit either way | gap 7 |
 | Teams | "All six" (coregamers) for M4, M7, M9-M11 | Smaller teams (Prima, Kildread, fandom) | — |
-| Spy starts disguised | Unclear | M9, M11, M12, M17 | gap 8 |
+| Spy starts disguised | Unclear | M9, M11, M12, M18 | gap 8 |
 | `MAPA0002.MIS` | "Mission 2 script" | It is Mission 4 | gap 7, gap 8 |
 | In-mission music | None / "subtle and minimal" / MIDI cue file | Near-silent missions with short cues; `MUSICA.XMI` exists | gap 8 |
 | Marine's accent | Australian bio vs cockney performance | Unresolved | — |
@@ -2197,12 +2199,12 @@ Everything in this section is a recommendation drawn from the reports; the facts
 ## 18. Open questions
 
 - Retail values the demo executable cannot give: the par-to-stars and damage-to-stars thresholds; the retail password alphabet and keys; the retail `VISTAELIPTICA` global; whether retail ends a mission immediately when a commando dies.
-- The 18 unpublished BEL `PAR_TICKS` values and the M5-M20 `.MIS` files (zones, barracks wiring, exact loadouts): readable from an owned copy of the game.
+- The 18 unpublished BEL `PAR_TICKS` values and the M5-M21 `.MIS` files (zones, barracks wiring, exact loadouts): readable from an owned copy of the game.
 - Enemy damage per hit (rifle, MP40, MG nest), whether weapon-table field `+0x28` is damage, the SMG spread arc, the grenade blast radius, crawl speed, whether patrol `.VEL` is absolute; traceable in the demo disassembly (`acDisparar` projectile creation, `MotorGranada` explosion at `<addr>`).
 - What the BEL warning flash shows; the zoom steps; the F2-F7 layouts per key press; whether a 7th (guest) portrait slot exists; the `ALT` field of `Vista01`; the `0x13b3` focus-mode trigger; the meaning of `.NOVERHASTA`.
 - Footprint fade time, siren restart behaviour, reinforcement respawn delay, and which noise levels trip zone sensors.
 - Body and decoy alarm behaviour per patrol (`REACT_EVENTS` scripting).
-- M12's vehicle, M15's timing, M20's loadout and gun, McRae's name in other language versions.
+- M12's vehicle, M16's timing, M21's loadout and gun, McRae's name in other language versions.
 - BCD: KO duration, stone and cigarette radii, Lee-Enfield range, animal stats.
 - A full transcription of the voice clips from the "All sounds" rip.
 

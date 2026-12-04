@@ -76,13 +76,13 @@ export const HDRI_ALIASES = {
   overcast: (theater) => (theater === 'snow' ? 'overcast_snow' : 'overcast_temperate'),
   clear: 'clear_day', sunny: 'clear_day', desert: 'desert_noon', noon: (t) => (t === 'desert' ? 'desert_noon' : 'clear_day'),
   dawn: 'golden_hour', golden: 'golden_hour', sunrise: 'golden_hour', moon: 'night', moonlit: 'night',
-  // descriptive names used by the M5–M20 mission files → the vendored presets
+  // descriptive names used by the M5–M21 mission files → the vendored presets
   spring_broken_cloud: 'clear_day', winter_overcast_coast: 'overcast_snow',
   desert_clear_noon: 'desert_noon', desert_clear_morning: 'desert_noon',
   overcast_harbour_noon: 'overcast_temperate', coast_overcast_spring: 'overcast_temperate',
 };
 
-/** Descriptive LUT names used by the M5–M20 mission files → engine/grade.js GRADES ids. */
+/** Descriptive LUT names used by the M5–M21 mission files → engine/grade.js GRADES ids. */
 export const LUT_ALIASES = {
   norway_spring: 'norway', norway_winter: 'norway', desert_noon: 'desert', tunis: 'urban',
   coast_day: 'coast', coast_may: 'coast', temperate_day: 'temperate', temperate_late_summer: 'temperate',

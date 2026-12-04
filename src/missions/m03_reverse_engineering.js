@@ -364,7 +364,7 @@ export default {
     ...[[108, 54], [116, 68], [133, 63], [132, 82]].map(([x, z], k) => ({ id: `cabin_${k + 1}`, type: 'hut', variant: 'log_cabin', x, z, rot: 0, w: 6, d: 5, h: 3.5, snowRoof: true })),
     { id: 'well', type: 'well', x: 124, z: 72, rot: 0, r: 0.8 },
     { id: 'spools', type: 'crates', variant: 'cable_drum', x: 114, z: 61, rot: 0, w: 1.5, d: 1.5, h: 1.5, block: 1 },
-    // (art pass: grey European ridge tents, M16 kit tent_ridge_field, on the same footprints)
+    // (art pass: grey European ridge tents, M17 kit tent_ridge_field, on the same footprints)
     { id: 'camp_tent', type: 'tent', x: 132, z: 43, rot: 0, w: 4, d: 4, flag: true, garrison: true, asset: 'tent_ridge_field' },
     { id: 'tent2', type: 'tent', x: 141, z: 42, rot: 0, w: 4, d: 4, asset: 'tent_ridge_field' },
     // (the pine by the dam bunker's back stands at (4, 53), off p5's beat: at (6, 50) its needles touched the moved

@@ -1,7 +1,7 @@
 /**
  * Ruin kit (user 2026-11-10: "Buildings in ruins should look more realistic"): the shared generators every ruin builder
- * draws its broken masonry with — mud-brick village walls (M8, M9, M10), field-stone walls (M11, M16, M18, M19), burnt
- * brick houses (M15) and the dressing laid over the library's bombed shells (art/ruin-dress.js: M4, M6, M7, M15 …).
+ * draws its broken masonry with — mud-brick village walls (M8, M9, M10), field-stone walls (M11, M17, M19, M20), burnt
+ * brick houses (M16) and the dressing laid over the library's bombed shells (art/ruin-dress.js: M4, M6, M7, M16 …).
  *
  *  - break edge (`breakProfile`): a broken wall head that is jagged and irregular at every scale — a wandering line,
  *    collapse bites with sloping sides, corners standing higher, free ends broken down — cut into the masonry's own

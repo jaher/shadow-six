@@ -1,6 +1,6 @@
 /**
  * sneak.mjs routeClear (the solutions' "would anyone see him on this way?" — every crawl hop's wait asks it each tick)
- * was made cheaper for the M16 perf pass: a viewer's mirror refreshed once for his looks, a post's out-of-reach points
+ * was made cheaper for the M17 perf pass: a viewer's mirror refreshed once for his looks, a post's out-of-reach points
  * and the points outside every heading he may face skipped once per point (not at each of the moments tried), the
  * dummies made once per point, walkerSees' head reaches worked out only for the heads that need them, headsOf without
  * temporary arrays. It must answer exactly what the old code answered — true / false and the same first sighting (the

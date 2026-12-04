@@ -1,7 +1,7 @@
 /**
  * Stairs between their rails (user feedback 2026-10-11: "it looks like the man walk on the stairs in a way they can
  * cross the handrails, fix that"). Every flight with handrails or side walls — the M3 dam's W and E stairs, M2's
- * plat_sw stair, M20's stone flights and the stair links of M6, M9 and every M12 flight — is walked and run up and down by men coming
+ * plat_sw stair, M21's stone flights and the stair links of M6, M9 and every M12 flight — is walked and run up and down by men coming
  * at its foot or head head-on and from odd angles (±70°, ±110° off its axis), crawled up, climbed with a man on the
  * shoulder (M3), and walked by two men passing each other on it. Per frame, on its run, every sampled bone (hands,
  * forearms, shoulders, feet, knees, hips, pelvis, chest, head) keeps its radius inside the rails / walls on its side
@@ -18,12 +18,12 @@ const BONES = [['hand_l', 0.045], ['hand_r', 0.045], ['lowerarm_l', 0.045], ['lo
 
 /**
  * Where the drawn castle stands on a stone flight (the art, not the walk): contacts past `s` (m up the flight) are
- * listed, not counted. M20's S_sw runs at its top into masonry 0.11–0.17 m off its line; S_nw2 has a wall's corner
+ * listed, not counted. M21's S_sw runs at its top into masonry 0.11–0.17 m off its line; S_nw2 has a wall's corner
  * 0.10 m off its line at 3.5 m and a floor 1 m over its top treads.
  */
 const ART = {
-  'm20 S_sw': { s: 4.4, why: 'masonry 0.11-0.17 m off its line at its top' },
-  'm20 S_nw2': { s: 3.2, why: "a wall's corner 0.10 m off its line, a floor over its top treads" },
+  'm21 S_sw': { s: 4.4, why: 'masonry 0.11-0.17 m off its line at its top' },
+  'm21 S_nw2': { s: 3.2, why: "a wall's corner 0.10 m off its line, a floor over its top treads" },
   // (M2's plat_sw stands along the camp palisade: at its foot the palisade is half a metre off its line, and a man
   // coming along the palisade from that side brushes it — the palisade's own nav, not the stair's rails)
   'm02 plat_sw': { s: -9, s1: 0.5, side: 1, why: 'the camp palisade half a metre off its line at its foot' },
@@ -38,7 +38,7 @@ export default async function stairsRails(page, t) {
   // (and while working on one: RAILS_FLIGHT=S_n3 RAILS_CASE='walk down from -110' RAILS_TRACE=1 — his track every 10 frames)
   const dbg = { flight: process.env.RAILS_FLIGHT || '', kase: process.env.RAILS_CASE || '', trace: !!process.env.RAILS_TRACE };
   const all = [];
-  for (const mis of ['m03', 'm02', 'm20', 'm12', 'm06', 'm09']) {
+  for (const mis of ['m03', 'm02', 'm21', 'm12', 'm06', 'm09']) {
     if (only && !only.split(',').includes(mis)) continue;
     const r = await page.evaluate(async ({ mis, BONES, ART, dbg }) => {
       const g = window.__game, G = g.game, THREE = await import('three');
@@ -84,7 +84,7 @@ export default async function stairsRails(page, t) {
       const stub = () => ({ update() {}, attach() {}, hear() {}, onDeath() {}, isAware: () => false, state: 'IDLE', serialize: () => null, deserialize() {}, notifyKill() {}, onBodyFound() {}, distractBy: () => false, releaseDistraction() {} });
       await g.loadMission(mis); g.start();
       if (G._raf) { cancelAnimationFrame(G._raf); G._raf = null; }
-      for (let i = 0; i < 60; i++) g.step(); // (M20's opening puts every standing commando on his belly in its first half second)
+      for (let i = 0; i < 60; i++) g.step(); // (M21's opening puts every standing commando on his belly in its first half second)
       G.render(1 / 60, 1);
       const w = G.world, grid = w.grid;
       const clear = () => { for (const e of [...w.entities]) if (e.kind === 'enemy' || e.kind === 'commando' || e.kind === 'vehicle') w.remove(e); w.flushRemovals?.(); };
@@ -99,7 +99,7 @@ export default async function stairsRails(page, t) {
       const ready = async (u) => { await u.model.ready; return u; };
       const picks = {
         m03: (fl) => fl.filter((f) => f.kind === 'dam'), m02: (fl) => fl.filter((f) => f.kind === 'platform'),
-        m20: (fl) => fl.filter((f) => f.kind === 'link').slice(0, 3), m12: (fl) => fl.filter((f) => f.kind === 'link'),
+        m21: (fl) => fl.filter((f) => f.kind === 'link').slice(0, 3), m12: (fl) => fl.filter((f) => f.kind === 'link'),
         m06: (fl) => fl.filter((f) => f.kind === 'link').slice(0, 1), m09: (fl) => fl.filter((f) => f.kind === 'link').slice(0, 1),
       };
       const flights = picks[mis](w.stairs.flights);

@@ -13584,14 +13584,14 @@
     }
    ]
   },
-  "m15": {
+  "m16": {
    "lines": [
     {
      "id": "head",
      "text": "Mission 16. The End of the Butcher. Compiègne, France. August 26, 1944.",
      "files": [
-      "narration/m15/head.ogg",
-      "narration/m15/head.m4a"
+      "narration/m16/head.ogg",
+      "narration/m16/head.m4a"
      ],
      "duration": 9.97,
      "wer": 0.077,
@@ -13668,8 +13668,8 @@
      "id": "hist",
      "text": "August 1944. Paris is free, and its people are in the streets cheering General de Gaulle. The Germans are pulling back to the north-east. Among the first to go was SS-Gruppenführer Helmut Schleper, the man Paris calls the Butcher for what he did to the Resistance. He is hiding in Compiègne, and tomorrow he leaves for Berlin.",
      "files": [
-      "narration/m15/hist.ogg",
-      "narration/m15/hist.m4a"
+      "narration/m16/hist.ogg",
+      "narration/m16/hist.m4a"
      ],
      "duration": 20.52,
      "wer": 0.019,
@@ -13966,8 +13966,8 @@
      "id": "p0",
      "text": "A notorious SS commander is preparing his escape from the town. He must not leave it.",
      "files": [
-      "narration/m15/p0.ogg",
-      "narration/m15/p0.m4a"
+      "narration/m16/p0.ogg",
+      "narration/m16/p0.m4a"
      ],
      "duration": 6.47,
      "wer": 0,
@@ -14059,8 +14059,8 @@
      "id": "p1",
      "text": "You go in from the southern edge of the town, officer. Every morning Schleper takes a walk in the garden of the house he has made his headquarters, and that is when he is most exposed. Kill him, and while you are about it, bring the headquarters down as well. A van will be waiting for you in the cemetery to the north. Remember that the whole town is watched. If anyone raises the alarm, anywhere, they will bundle him into a car and he will be gone, and with him your mission. Quietly, gentlemen.",
      "files": [
-      "narration/m15/p1.ogg",
-      "narration/m15/p1.m4a"
+      "narration/m16/p1.ogg",
+      "narration/m16/p1.m4a"
      ],
      "duration": 28.595,
      "wer": 0.013,
@@ -14547,8 +14547,8 @@
      "id": "p2",
      "text": "Orders: Kill SS-Gruppenführer Helmut Schleper; Destroy his headquarters; Escape in the van by the north-west road.",
      "files": [
-      "narration/m15/p2.ogg",
-      "narration/m15/p2.m4a"
+      "narration/m16/p2.ogg",
+      "narration/m16/p2.m4a"
      ],
      "duration": 8.77,
      "wer": 0.125,
@@ -14638,14 +14638,14 @@
     }
    ]
   },
-  "m16": {
+  "m17": {
    "lines": [
     {
      "id": "head",
      "text": "Mission 17. Stop Wildfire. Maas bridge, Liège, Belgium. September 4, 1944.",
      "files": [
-      "narration/m16/head.ogg",
-      "narration/m16/head.m4a"
+      "narration/m17/head.ogg",
+      "narration/m17/head.m4a"
      ],
      "duration": 10.32,
      "wer": 0.077,
@@ -14717,8 +14717,8 @@
      "id": "hist",
      "text": "September 1944. The Allies are sweeping across Belgium, and the high command wants the Rhine crossed before winter. The Germans are falling back on the Siegfried Line and mean to leave nothing standing behind them. Next on their list is the big road bridge over the Maas at Liège. Our armour needs that bridge.",
      "files": [
-      "narration/m16/hist.ogg",
-      "narration/m16/hist.m4a"
+      "narration/m17/hist.ogg",
+      "narration/m17/hist.m4a"
      ],
      "duration": 19.795,
      "wer": 0.043,
@@ -15000,8 +15000,8 @@
      "id": "p0",
      "text": "Engineers have wired the Maas bridge to blow ahead of the Allied advance. Their detonators must never be reached.",
      "files": [
-      "narration/m16/p0.ogg",
-      "narration/m16/p0.m4a"
+      "narration/m17/p0.ogg",
+      "narration/m17/p0.m4a"
      ],
      "duration": 7.395,
      "wer": 0.118,
@@ -15108,8 +15108,8 @@
      "id": "p1",
      "text": "Listen carefully, officer; this one is delicate. Their engineers have already wired the bridge. There are four of them, each with his own charge, and they have orders to keep an eye on one another. At the first sign of trouble, any trouble anywhere, they blow it. So you cannot take them one at a time over an afternoon. You take them together, or near enough that it makes no difference. There is a lorry parked by the south road. When the last of them is down, get everybody into it and drive out. I want that bridge standing.",
      "files": [
-      "narration/m16/p1.ogg",
-      "narration/m16/p1.m4a"
+      "narration/m17/p1.ogg",
+      "narration/m17/p1.m4a"
      ],
      "duration": 32.02,
      "wer": 0.011,
@@ -15616,8 +15616,8 @@
      "id": "p2",
      "text": "Orders: Kill the four bridge engineers before any of them can fire his charge; Then get everyone into the lorry and out by the south road.",
      "files": [
-      "narration/m16/p2.ogg",
-      "narration/m16/p2.m4a"
+      "narration/m17/p2.ogg",
+      "narration/m17/p2.m4a"
      ],
      "duration": 8.395,
      "wer": 0.045,
@@ -15757,14 +15757,14 @@
     }
    ]
   },
-  "m17": {
+  "m18": {
    "lines": [
     {
      "id": "head",
      "text": "Mission 18. Before Dawn. Riquewihr, near Colmar, France. November 28, 1944.",
      "files": [
-      "narration/m17/head.ogg",
-      "narration/m17/head.m4a"
+      "narration/m18/head.ogg",
+      "narration/m18/head.m4a"
      ],
      "duration": 10.145,
      "wer": 0.071,
@@ -15836,8 +15836,8 @@
      "id": "hist",
      "text": "November 1944. The airborne gamble in Holland has failed, yet the Allies are still grinding towards the Rhine. In a small town north of Colmar the Germans have caught Claude Gilbert, who leads the Resistance in the region, with four of his people. They face a firing squad at first light.",
      "files": [
-      "narration/m17/hist.ogg",
-      "narration/m17/hist.m4a"
+      "narration/m18/hist.ogg",
+      "narration/m18/hist.m4a"
      ],
      "duration": 17.945,
      "wer": 0,
@@ -16104,8 +16104,8 @@
      "id": "p0",
      "text": "Five men of the resistance face execution at first light. Get them out before dawn.",
      "files": [
-      "narration/m17/p0.ogg",
-      "narration/m17/p0.m4a"
+      "narration/m18/p0.ogg",
+      "narration/m18/p0.m4a"
      ],
      "duration": 6.345,
      "wer": 0,
@@ -16192,8 +16192,8 @@
      "id": "p1",
      "text": "Easy to say, officer, and hard to do: get Gilbert and his four men out of that camp and bring them north. One of our lorries will be waiting in the north-west. Beside the camp a gorge cuts the road, and there is a sliding bridge over it; the lever that works it is on the north side. And if you cannot find a way in, remember that the Germans will gladly open the gate for a prisoner. Good luck.",
      "files": [
-      "narration/m17/p1.ogg",
-      "narration/m17/p1.m4a"
+      "narration/m18/p1.ogg",
+      "narration/m18/p1.m4a"
      ],
      "duration": 23.445,
      "wer": 0,
@@ -16605,8 +16605,8 @@
      "id": "p2",
      "text": "Orders: Free Claude Gilbert and his four companions; Get everyone, all five prisoners too, to the lorry in the north-west.",
      "files": [
-      "narration/m17/p2.ogg",
-      "narration/m17/p2.m4a"
+      "narration/m18/p2.ogg",
+      "narration/m18/p2.m4a"
      ],
      "duration": 7.895,
      "wer": 0,
@@ -16716,14 +16716,14 @@
     }
    ]
   },
-  "m18": {
+  "m19": {
    "lines": [
     {
      "id": "head",
      "text": "Mission 19. The Force of Circumstance. Maas bridge, Liège, Belgium. December 16, 1944.",
      "files": [
-      "narration/m18/head.ogg",
-      "narration/m18/head.m4a"
+      "narration/m19/head.ogg",
+      "narration/m19/head.m4a"
      ],
      "duration": 11.52,
      "wer": 0.071,
@@ -16805,8 +16805,8 @@
      "id": "hist",
      "text": "December 1944. Out of the fog of the Ardennes the Germans have thrown their last reserves at a thin Allied line, and the line is giving way. Their columns need the Maas crossings to keep moving west. Three months ago we fought to keep one of those bridges standing. Now it has to come down.",
      "files": [
-      "narration/m18/hist.ogg",
-      "narration/m18/hist.m4a"
+      "narration/m19/hist.ogg",
+      "narration/m19/hist.m4a"
      ],
      "duration": 18.72,
      "wer": 0.02,
@@ -17093,8 +17093,8 @@
      "id": "p0",
      "text": "The counter-offensive has begun and the bridge we saved now carries enemy armour. This time it has to fall.",
      "files": [
-      "narration/m18/p0.ogg",
-      "narration/m18/p0.m4a"
+      "narration/m19/p0.ogg",
+      "narration/m19/p0.m4a"
      ],
      "duration": 7.145,
      "wer": 0.059,
@@ -17201,8 +17201,8 @@
      "id": "p1",
      "text": "You know this ground better than anyone, officer. The difference is that this time you are on the other side of the argument. We have no charges of our own anywhere near, so you will have to use theirs: they keep a case of explosives on the island under the bridge. Put a charge on each of the three weak points of the span and bring it down. A lorry of ours will be waiting by the south road. When the bridge is gone, everybody in and drive out.",
      "files": [
-      "narration/m18/p1.ogg",
-      "narration/m18/p1.m4a"
+      "narration/m19/p1.ogg",
+      "narration/m19/p1.m4a"
      ],
      "duration": 25.32,
      "wer": 0.027,
@@ -17659,8 +17659,8 @@
      "id": "p2",
      "text": "Orders: Blow up the Maas bridge: charges at the three marked points; Then everyone into the lorry and out by the south road.",
      "files": [
-      "narration/m18/p2.ogg",
-      "narration/m18/p2.m4a"
+      "narration/m19/p2.ogg",
+      "narration/m19/p2.m4a"
      ],
      "duration": 7.895,
      "wer": 0.056,
@@ -17785,14 +17785,14 @@
     }
    ]
   },
-  "m19": {
+  "m20": {
    "lines": [
     {
      "id": "head",
      "text": "Mission 20. Frustrate Retaliation. Oldenburg, Germany. January 12, 1945.",
      "files": [
-      "narration/m19/head.ogg",
-      "narration/m19/head.m4a"
+      "narration/m20/head.ogg",
+      "narration/m20/head.m4a"
      ],
      "duration": 10.395,
      "wer": 0,
@@ -17854,8 +17854,8 @@
      "id": "hist",
      "text": "January 1945. France is free, and the Red Army is on the Vistula with Berlin in its sights. Hitler has one card left to play: the V2. His rockets are already falling on London, and nothing can stop one once it is in the air. A reconnaissance flight has found a launch site hidden in a small mining works at Oldenburg.",
      "files": [
-      "narration/m19/hist.ogg",
-      "narration/m19/hist.m4a"
+      "narration/m20/hist.ogg",
+      "narration/m20/hist.m4a"
      ],
      "duration": 20.82,
      "wer": 0,
@@ -18172,8 +18172,8 @@
      "id": "p0",
      "text": "Rockets are being readied at a mine near Oldenburg. Destroy the V2s and their launch pads.",
      "files": [
-      "narration/m19/p0.ogg",
-      "narration/m19/p0.m4a"
+      "narration/m20/p0.ogg",
+      "narration/m20/p0.m4a"
      ],
      "duration": 6.595,
      "wer": 0,
@@ -18265,8 +18265,8 @@
      "id": "p1",
      "text": "You go in from the north edge, officer, and the job is simple to say: those three launch pads must never fire again. Mind the river. It runs so fast that nobody rows against it, so think about where you cross. The mine railway and the coal conveyor both lead into the base; either could get you inside. When the rockets are gone, get everybody to the boat by the north-east shore and let the current carry you out.",
      "files": [
-      "narration/m19/p1.ogg",
-      "narration/m19/p1.m4a"
+      "narration/m20/p1.ogg",
+      "narration/m20/p1.m4a"
      ],
      "duration": 24.52,
      "wer": 0.03,
@@ -18673,8 +18673,8 @@
      "id": "p2",
      "text": "Orders: Destroy the three V2 rockets on their launch pads; Then everyone into the rowboat and out downstream by the north edge.",
      "files": [
-      "narration/m19/p2.ogg",
-      "narration/m19/p2.m4a"
+      "narration/m20/p2.ogg",
+      "narration/m20/p2.m4a"
      ],
      "duration": 7.97,
      "wer": 0,
@@ -18794,14 +18794,14 @@
     }
    ]
   },
-  "m20": {
+  "m21": {
    "lines": [
     {
      "id": "head",
      "text": "Mission 21. Operation Valhalla. Gundelfingen castle, near Freiburg, Germany. February 11, 1945.",
      "files": [
-      "narration/m20/head.ogg",
-      "narration/m20/head.m4a"
+      "narration/m21/head.ogg",
+      "narration/m21/head.m4a"
      ],
      "duration": 11.595,
      "wer": 0,
@@ -18878,8 +18878,8 @@
      "id": "hist",
      "text": "February 1945. The Red Army is in East Prussia and the end of the Reich is in sight. But a coded signal has shaken Allied headquarters: an enemy agent has stolen plans from the Manhattan Project, our atomic bomb programme. They lie in Gundelfingen castle, north of Freiburg, waiting to go east to a hidden German laboratory.",
      "files": [
-      "narration/m20/hist.ogg",
-      "narration/m20/hist.m4a"
+      "narration/m21/hist.ogg",
+      "narration/m21/hist.m4a"
      ],
      "duration": 20.695,
      "wer": 0.019,
@@ -19176,8 +19176,8 @@
      "id": "p0",
      "text": "The last great raid: a castle headquarters guarding two V2s. All six men go in together.",
      "files": [
-      "narration/m20/p0.ogg",
-      "narration/m20/p0.m4a"
+      "narration/m21/p0.ogg",
+      "narration/m21/p0.m4a"
      ],
      "duration": 7.095,
      "wer": 0,
@@ -19269,8 +19269,8 @@
      "id": "p1",
      "text": "Officer, this is the most important job we have ever handed you, and I can tell you almost nothing about it. You will be on your own. Get inside that fortress and leave nothing standing: the headquarters, and the two rockets parked in its courtyard. Then take the tank they keep there and drive out through the south-west gate. Do this and the war may be over. Fail, and heaven help us all. Every eye in London is on you and your men. Good luck, son.",
      "files": [
-      "narration/m20/p1.ogg",
-      "narration/m20/p1.m4a"
+      "narration/m21/p1.ogg",
+      "narration/m21/p1.m4a"
      ],
      "duration": 27.97,
      "wer": 0,
@@ -19712,8 +19712,8 @@
      "id": "p2",
      "text": "Orders: Blow up the headquarters; Destroy both V2 rockets; Then everyone into the tank and out through the south-west gate.",
      "files": [
-      "narration/m20/p2.ogg",
-      "narration/m20/p2.m4a"
+      "narration/m21/p2.ogg",
+      "narration/m21/p2.m4a"
      ],
      "duration": 8.945,
      "wer": 0,
@@ -33260,14 +33260,14 @@
     }
    ]
   },
-  "m21": {
+  "m15": {
    "lines": [
     {
      "id": "head",
      "text": "Mission 15. Paris Burning. Paris, France. August 22, 1944.",
      "files": [
-      "narration/m21/head.ogg",
-      "narration/m21/head.m4a"
+      "narration/m15/head.ogg",
+      "narration/m15/head.m4a"
      ],
      "duration": 9.52,
      "wer": 0,
@@ -33329,8 +33329,8 @@
      "id": "hist",
      "text": "August 1944. Paris has risen against four years of occupation while General Leclerc’s 2nd Armored Division races toward the gates. Berlin has ordered the Gross-Paris Kommandantur at Hôtel Meurice to jam FFI radios from the Eiffel Tower, blow every Seine bridge, and silence the cathedral bells of Notre-Dame.",
      "files": [
-      "narration/m21/hist.ogg",
-      "narration/m21/hist.m4a"
+      "narration/m15/hist.ogg",
+      "narration/m15/hist.m4a"
      ],
      "duration": 17.956,
      "wer": null,
@@ -33582,8 +33582,8 @@
      "id": "p0",
      "text": "Paris has risen against the occupation, and the garrison has wired the Seine bridges to blow before pulling back. Cut the detonator switch, eliminate the demolition commander and escape down the river.",
      "files": [
-      "narration/m21/p0.ogg",
-      "narration/m21/p0.m4a"
+      "narration/m15/p0.ogg",
+      "narration/m15/p0.m4a"
      ],
      "duration": 12.132,
      "wer": null,
@@ -33755,8 +33755,8 @@
      "id": "p1",
      "text": "Your team inserts across three quarters of occupied Paris, officer. On the Champ de Mars, the Green Beret slips under the Eiffel Tower arch to sabotage the Wehrmacht radio-jammer blocking Resistance comms, then fights east past Les Invalides to Pont de la Concorde. Behind Café de la Seine, the Spy secures a German officer uniform to cross Pont Royal into Hôtel Meurice and cut the master bridge detonator switch. Down on the Quai d’Orsay, the Marine dives beneath the Seine to seize the moored patrol boat at Place de la Concorde. East down Boulevard Saint-Germain, the Sniper eliminates Oberstleutnant Kremer across the Petit Bras, crosses Pont au Double onto Île de la Cité to ring the Great Bourdon Bell of Notre-Dame and hoist the Tricolore, then blows the Kommandantur demolition truck before all four escape west down the Seine past the Eiffel Tower.",
      "files": [
-      "narration/m21/p1.ogg",
-      "narration/m21/p1.m4a"
+      "narration/m15/p1.ogg",
+      "narration/m15/p1.m4a"
      ],
      "duration": 49.248,
      "wer": null,
@@ -34483,8 +34483,8 @@
      "id": "p2",
      "text": "Orders: Sabotage the Wehrmacht radio-jammer beneath the Eiffel Tower; Cut the master bridge demolition switch at Hôtel Meurice Kommandantur; Eliminate Oberstleutnant Kremer and ring the Bourdon of Notre-Dame; Destroy the demolition munitions truck in the Kommandantur yard; Escape west down the Seine past the Eiffel Tower in the patrol boat.",
      "files": [
-      "narration/m21/p2.ogg",
-      "narration/m21/p2.m4a"
+      "narration/m15/p2.ogg",
+      "narration/m15/p2.m4a"
      ],
      "duration": 19.67,
      "wer": null,

@@ -187,10 +187,10 @@ export class FX {
   spawn(kind, x, z, opts = {}) {
     let k = LEGACY[kind] || kind;
     const o = { surface: this._surfAt(x, z), ...opts };
-    // legacy stub options (mission scripts): `life` / `duration` (s) bound the fire or smoke (M15's smouldering ruin
+    // legacy stub options (mission scripts): `life` / `duration` (s) bound the fire or smoke (M16's smouldering ruin
     // spawns a 4 s tongue of fire and a 7 s plume every 1.2 s: unbounded they piled up for the rest of the mission)
     if ((kind === 'fire' || kind === 'smoke') && o.dur == null && (o.life ?? o.duration) != null) o.dur = o.life ?? o.duration;
-    // a 'fire' with a radius is a burning spill (M17's oil at the gateway, r up to 4.5 m, lethal for its whole burn): a
+    // a 'fire' with a radius is a burning spill (M18's oil at the gateway, r up to 4.5 m, lethal for its whole burn): a
     // fuel pool fire that size, holding its height for most of the burn (it was drawn as a 1 m campfire)
     if (kind === 'fire' && o.r > 0.8) { k = 'fuel_pool_fire'; o.radius ??= o.r; o.hold ??= 0.8; }
     if (kind === 'splash' && o.scale == null) o.scale = o.big ? clamp((o.radius ?? 3) / 3.5, 0.5, 1.5) : clamp((o.radius ?? 0.5) * 0.45, 0.15, 0.6);

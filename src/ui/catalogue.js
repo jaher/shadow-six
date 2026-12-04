@@ -3,8 +3,8 @@
  * Gameplay data lives in the mission defs (MISSIONS team); this is only what the menus show before a mission
  * is authored: number, title, place, date, a rough map position for the briefing's Europe map, and a short
  * historical context written by us (never copied from the original game). The rows are keyed by mission id and listed
- * in campaign order; `n` is the campaign number (missions/bel-order.js: Paris Burning, id m21, is Mission 15, and
- * m15–m20 are Missions 16–21).
+ * in campaign order; `n` is the campaign number (missions/bel-order.js: Paris Burning, id m15, is Mission 15, and
+ * m16–m21 are Missions 16–21).
  * LIGHTS OUT (our own expansion campaign, internal id 'BCD') has no fixed table: its entries come from the registered
  * mission defs themselves (src/missions/expansion/registry.js), so a slot still in preparation has no entry.
  * @module ui/catalogue
@@ -29,13 +29,13 @@ const ROWS = [
   ['m12', 'Up on the Roof', 'Tunis, Tunisia', 'Mar 15, 1943', 36.8, 10.2, 'Our informer has been taken. The rooftops of the old city are the only way to reach him.'],
   ['m13', 'David and Goliath', 'Le Havre, France', 'May 15, 1944', 49.5, 0.1, 'A battleship in the Le Havre locks threatens the invasion fleet. A midget submarine is waiting for a crew.'],
   ['m14', 'D-Day Kick Off', 'La Rivière, Normandy, France', 'May 25, 1944', 49.33, -0.5, 'Four coastal guns cover the beach where the landings will come ashore. They must be silent before the fleet arrives.'],
-  ['m21', 'Paris Burning', 'Paris, France', 'Aug 22, 1944', 48.856, 2.352, 'Paris has risen against the occupation, and the garrison has wired the Seine bridges to blow before pulling back. Cut the detonator switch, eliminate the demolition commander and escape down the river.'],
-  ['m15', 'The End of the Butcher', 'Compiègne, France', 'Aug 26, 1944', 49.4, 2.8, 'A notorious SS commander is preparing his escape from the town. He must not leave it.'],
-  ['m16', 'Stop Wildfire', 'Maas bridge, Liège, Belgium', 'Sep 4, 1944', 50.6, 5.6, 'Engineers have wired the Maas bridge to blow ahead of the Allied advance. Their detonators must never be reached.'],
-  ['m17', 'Before Dawn', 'Riquewihr, near Colmar, France', 'Nov 28, 1944', 48.1, 7.3, 'Five men of the resistance face execution at first light. Get them out before dawn.'],
-  ['m18', 'The Force of Circumstance', 'Maas bridge, Liège, Belgium', 'Dec 16, 1944', 50.6, 5.6, 'The counter-offensive has begun and the bridge we saved now carries enemy armour. This time it has to fall.'],
-  ['m19', 'Frustrate Retaliation', 'Oldenburg, Germany', 'Jan 12, 1945', 53.1, 8.2, 'Rockets are being readied at a mine near Oldenburg. Destroy the V2s and their launch pads.'],
-  ['m20', 'Operation Valhalla', 'Gundelfingen castle, near Freiburg, Germany', 'Feb 11, 1945', 48.0, 7.85, 'The last great raid: a castle headquarters guarding two V2s. All six men go in together.'],
+  ['m15', 'Paris Burning', 'Paris, France', 'Aug 22, 1944', 48.856, 2.352, 'Paris has risen against the occupation, and the garrison has wired the Seine bridges to blow before pulling back. Cut the detonator switch, eliminate the demolition commander and escape down the river.'],
+  ['m16', 'The End of the Butcher', 'Compiègne, France', 'Aug 26, 1944', 49.4, 2.8, 'A notorious SS commander is preparing his escape from the town. He must not leave it.'],
+  ['m17', 'Stop Wildfire', 'Maas bridge, Liège, Belgium', 'Sep 4, 1944', 50.6, 5.6, 'Engineers have wired the Maas bridge to blow ahead of the Allied advance. Their detonators must never be reached.'],
+  ['m18', 'Before Dawn', 'Riquewihr, near Colmar, France', 'Nov 28, 1944', 48.1, 7.3, 'Five men of the resistance face execution at first light. Get them out before dawn.'],
+  ['m19', 'The Force of Circumstance', 'Maas bridge, Liège, Belgium', 'Dec 16, 1944', 50.6, 5.6, 'The counter-offensive has begun and the bridge we saved now carries enemy armour. This time it has to fall.'],
+  ['m20', 'Frustrate Retaliation', 'Oldenburg, Germany', 'Jan 12, 1945', 53.1, 8.2, 'Rockets are being readied at a mine near Oldenburg. Destroy the V2s and their launch pads.'],
+  ['m21', 'Operation Valhalla', 'Gundelfingen castle, near Freiburg, Germany', 'Feb 11, 1945', 48.0, 7.85, 'The last great raid: a castle headquarters guarding two V2s. All six men go in together.'],
 ];
 
 /** @type {{n:number, id:string, title:string, place:string, date:string, lat:number, lon:number, context:string, campaign:'BEL'}[]} */

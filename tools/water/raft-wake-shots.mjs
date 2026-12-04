@@ -29,9 +29,9 @@ const SHOTS = [
   ['m02-turn-z2', 'm02', 'raft', P(4, 3), TURN, 2, 5.3],
   ['m02-stationary-z2', 'm02', 'raft', P(8, 3), [P(24, 3)], 2, 8, 4.6],
   ['m02-patrolboat', 'm02', 'patrolboat', P(2, 0), [P(26, 0)], 1, 5.6],
-  // other theatres: M17 Rhine-side river (temperate, muddy), M13 St-Nazaire harbour (coast)
-  ['m17-temperate', 'm17', 'raft', [50, 72], [[64, 71.5], [72, 69], [80, 65]], 1, 6],
-  ['m17-temperate-z2', 'm17', 'raft', [50, 72], [[64, 71.5], [72, 69], [80, 65]], 2, 6],
+  // other theatres: M18 Rhine-side river (temperate, muddy), M13 St-Nazaire harbour (coast)
+  ['m18-temperate', 'm18', 'raft', [50, 72], [[64, 71.5], [72, 69], [80, 65]], 1, 6],
+  ['m18-temperate-z2', 'm18', 'raft', [50, 72], [[64, 71.5], [72, 69], [80, 65]], 2, 6],
   ['m13-coast', 'm13', 'raft', [70, 166], [[54, 166], [46, 164], [38, 159]], 1, 6],
   ['m13-coast-z2', 'm13', 'raft', [70, 166], [[54, 166], [46, 164], [38, 159]], 2, 6],
   ['m13-coast-rowboat', 'm13', 'rowboat', [70, 162], [[40, 162]], 1, 6],

@@ -1,5 +1,5 @@
 /**
- * §7.3 commando spawn `stance: 'crawl'` is applied at mission start (M15 fix #6; also M04, M08, M18, M20):
+ * §7.3 commando spawn `stance: 'crawl'` is applied at mission start (M16 fix #6; also M04, M08, M19, M21):
  * the commando starts prone with no stance-change lockout; a spawn without `stance` still starts standing.
  */
 import { test, assert } from './lib.mjs';

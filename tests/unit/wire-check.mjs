@@ -1,5 +1,5 @@
 /**
- * Wire pass M4–M20 (docs/barbed-wire.md §12): the added wire runs (structure ids `wx_*`) must not change how the
+ * Wire pass M4–M21 (docs/barbed-wire.md §12): the added wire runs (structure ids `wx_*`) must not change how the
  * mission plays. Builds the mission grid twice, with and without them, and compares
  *  - every enemy route leg (spawn → first point, point → point, LOOP closure), every barracks squad leg, every
  *    vehicle route leg and the escape vehicle's drive to its exit,

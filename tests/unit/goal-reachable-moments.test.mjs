@@ -1,7 +1,7 @@
 /**
  * driver.mjs goalReachable with the planner's own further goal test (`ok`: sneak.mjs passes its `goalOk`, an arrival only
  * at given moments): a search can end only on a goal state the cell stays unseen from for the hold AND that `ok` accepts,
- * so with no such state it returns the planner's null at once (M20: the e27 crawl's two moment states, neither with the
+ * so with no such state it returns the planner's null at once (M21: the e27 crawl's two moment states, neither with the
  * corner unwatched for the 14 s hold, each search ~40 000 states for its null). Here the answer must be exactly "is there
  * a step k in [k0, kMax] with ok(c, k) and the cell unseen from k to k + holdK", brute-forced over random watch patterns.
  */

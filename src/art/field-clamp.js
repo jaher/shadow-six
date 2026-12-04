@@ -1,5 +1,5 @@
 /**
- * The field W of the M17 camp at the end of November (second art pass): ploughed for the winter, its sugar beet lifted
+ * The field W of the M18 camp at the end of November (second art pass): ploughed for the winter, its sugar beet lifted
  * and clamped at the headland by the S road — a long earth-covered mound over a straw lining, straw "chimneys" along
  * its crest to let it breathe, a few beets spilled at the end where the last cart was loaded.
  *  - buildBeetClamp(p): a `crates` structure with `variant: 'beet_clamp'` (art/props.js): local +X along its length
@@ -191,11 +191,11 @@ export function buildPloughedField(spec, groundAt = null) {
   geo.setIndex(idx);
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
-  const mat = soilMaterial(spec.tint ?? 0xffffff, 'm17:ploughed', 0.2, { vertexColors: true, transparent: true, depthWrite: false,
+  const mat = soilMaterial(spec.tint ?? 0xffffff, 'm18:ploughed', 0.2, { vertexColors: true, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
   geo.addEventListener('dispose', () => mat.dispose());   // (the map's unload disposes geometries)
   const m = new THREE.Mesh(geo, mat);
-  m.name = 'm17:ploughed'; m.receiveShadow = true; m.castShadow = false; m.renderOrder = -1;
+  m.name = 'm18:ploughed'; m.receiveShadow = true; m.castShadow = false; m.renderOrder = -1;
   m.userData.aoExclude = true;                                // a draped decal: nothing for the AO prepass
   return m;
 }

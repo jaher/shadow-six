@@ -1,4 +1,4 @@
-"""Castle curtain wall segment (M20 octagonal castle kit): 16 m of rubble-stone wall, 2.6 m thick, 9 m high, battered
+"""Castle curtain wall segment (M21 octagonal castle kit): 16 m of rubble-stone wall, 2.6 m thick, 9 m high, battered
 talus with a dressed torus, arrow slits, machicolated crenellated parapet with coping and merlon slits, flagged
 wall-walk, two inner buttresses, putlog holes, moss / damp / streaks. Outer face = south (-Y).
 Variants: a (on ground), stair (with a flight of steps up to the wall-walk), moat (talus runs down 5 m into a wet moat, waterline), ruin (breached: blast gap + rubble).

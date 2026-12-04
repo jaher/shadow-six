@@ -8,9 +8,9 @@ anims = json.load(open(_ca if os.path.exists(_ca) else os.path.join(_A, 'command
 _ga = os.path.join(OUT, 'guest_anims.json')
 gan = json.load(open(_ga if os.path.exists(_ga) else os.path.join(_A, 'guest_anims.json')))
 NAMES = {'mcrae': ('guest', 'Capt. Gregor McRae, RAF pilot'), 'informer': ('guest', 'The Informer'), 'gilbert': ('guest', 'Claude Gilbert'),
-         'prisoner_farmhand': ('guest', 'M17 prisoner: young farmhand'), 'prisoner_worker': ('guest', 'M17 prisoner: worker'),
-         'prisoner_oldman': ('guest', 'M17 prisoner: older man'), 'prisoner_clerk': ('guest', 'M17 prisoner: clerk'),
-         'colonel_bust': ('briefing', 'Colonel Montague Smith (silhouette only)'), 'civ_tram_driver': ('civilian', 'M15 tram driver'),
+         'prisoner_farmhand': ('guest', 'M18 prisoner: young farmhand'), 'prisoner_worker': ('guest', 'M18 prisoner: worker'),
+         'prisoner_oldman': ('guest', 'M18 prisoner: older man'), 'prisoner_clerk': ('guest', 'M18 prisoner: clerk'),
+         'colonel_bust': ('briefing', 'Colonel Montague Smith (silhouette only)'), 'civ_tram_driver': ('civilian', 'M16 tram driver'),
          # LIGHTS OUT player guests (keys 7 / 8; role = the game role)
          'tonino': ('tonino', 'Tonino Esposito'), 'grethe': ('grethe', 'Grethe Holm "Lark"'),
          'grethe_aux': ('grethe', 'Grethe Holm "Lark" (signals auxiliary uniform)')}
@@ -42,8 +42,8 @@ for rep in sorted(glob.glob(os.path.join(OUT, '*.report.json'))):
           'animations_supported': sorted(set(base + gk)),
           'guest_rules': {'unarmed': not (spec.get('weapon') or {}).get('secondary'), 'can_crawl': g.get('can_crawl', True), 'tied_hands_until_freed': g.get('tied_hands_until_freed', False),
                           'clips_while_tied': {'idle': 'tied_idle', 'walk': 'tied_walk (speed > 1.45 -> tied_walk_fast)', 'run': 'tied_walk capped 2.3 m/s', 'on_freed': 'freed'},
-                          'clips_while_following': {'idle': 'follow_idle', 'walk': 'follow_walk'} if g.get('group') == 'm17_prisoners' or cid == 'gilbert' else None,
-                          'crawl_orders': 'crawl/crawl_idle (go_prone / get_up transitions)' if crawl_ok else 'mapped to crouch_walk / crouch_idle (spec 3.5: M17 prisoners cannot crawl)',
+                          'clips_while_following': {'idle': 'follow_idle', 'walk': 'follow_walk'} if g.get('group') == 'm18_prisoners' or cid == 'gilbert' else None,
+                          'crawl_orders': 'crawl/crawl_idle (go_prone / get_up transitions)' if crawl_ok else 'mapped to crouch_walk / crouch_idle (spec 3.5: M18 prisoners cannot crawl)',
                           'death': 'die (standing), die_run_* when running (forward fall, root moves 1.3 m -> dead_prone), die_prone when crawling',
                           'boarding': {'board_boat': 'raft -> boat_sit', 'board_truck': 'truck bed -> idle (then sit_enter/sit + sitOn)', 'board_car': 'Kubelwagen side -> sit (+ sitOn(seat,{floorY}))',
                                        'contract': 'clip meta.travel/travelYaw/next: guestkit moves/turns the root when the clip ends and plays next with no fade'}} if role in ('guest',) + PLAYER_GUESTS else None,

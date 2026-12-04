@@ -1,20 +1,17 @@
 /**
- * M20 "Operation Valhalla" full solution (tools/solutions/m20.solution.mjs) played in the running game with only player
- * orders: the Green Beret climbs the west wall and clears a way down through the terraces and the south court, the
- * Sniper comes round outside and takes the walker on the SW wall, the gate's rear pair go, three men slip in over the
- * bridge, the N range roof is cleared (knife and rifle), the Sapper's charge goes against the headquarters, Patrol 57 is
- * parked staring at the decoy, the AT gunner is shot, four men climb into the Panzer III by their hatches unseen; the
- * charge brings the headquarters down (o1), the tank's gun the two V2s (o2), and the tank leaves by the SW gate with the
- * Spy and the Marine picked up on the way (o3). The game reports a win, no commando is ever spotted / challenged, no
- * vehicle tainted, all six alive — and no commando ever inside a live cone (the exposure watch; user 2026-10-08: "make
- * sure no commando goes inside the field of view of a solider before being spotted"). The only alarm is the charge
- * itself (no charge goes off unheard): nothing raises it, and nobody finds a body, before it goes up. Logic only
- * (Game.step, no frames): a very long mission.
+ * M20 "Frustrate Retaliation" full solution (tools/solutions/m20.solution.mjs) played in the running game with only
+ * player orders: the three V2 rockets (o1) set off by two rifle rounds through the plank palisade into barrels the
+ * Green Beret laid (he climbs the palisade on his feet, both ways, timed on the posts' sweeps and the base lorry),
+ * then all four out in the rowboat (o2). The game reports a win, no commando is ever spotted /
+ * challenged, no vehicle tainted, all four alive — and no commando, nor the rowboat, ever inside a live cone (the
+ * exposure watch; user 2026-10-08: "make sure no commando goes inside the field of view of a solider before being
+ * spotted. Even the raft boat in the light shaded field of view of a soldier makes the soldier see it"). The only alarm
+ * is the blast itself (the base hears explosions within 25 m, and the rockets stand inside it): nothing raises it, and
+ * nobody finds a body, before the first barrel goes up. Logic only (Game.step, no frames): a long mission, many minutes.
  */
-export const timeout = 5_400_000;
+export const timeout = 3_600_000;
 
 export default async function m20Solution(page, t) {
-  page.setDefaultTimeout(5_000_000);
   const r = await page.evaluate(async () => {
     const G = window.__game, dt = G.CONFIG.sim.dt;
     await G.loadMission('m20');
@@ -36,7 +33,7 @@ export default async function m20Solution(page, t) {
     for (let i = 0; i < 1200 && G.game.state === 'playing'; i++) G.game.step(dt);
     for (const off of offs) off?.();
     const cps = D.checkpoints;
-    const blastAt = cps.find((c) => c.name.startsWith('M7'))?.t ?? null;
+    const blastAt = cps.find((c) => c.name.startsWith('I2'))?.t ?? null;
     const out = {
       error, state: G.game.state, time: w.time, detections: D.detections(), exposures: D.exposureReport(),
       objectives: Object.fromEntries(w.objectives.map((o) => [o.id, o.done])),
@@ -49,16 +46,16 @@ export default async function m20Solution(page, t) {
     D.dispose?.();
     return out;
   });
-  t.log(`m20 solution: ${r.state} at t=${r.time.toFixed(1)} s, detections ${r.detections}, exposures ${r.exposures.length}, ${r.kills.length} down (${r.kills.join(' ')}), first alarm ${JSON.stringify(r.firstAlarm)} (charge at ${r.blastAt})`);
+  t.log(`m20 solution: ${r.state} at t=${r.time.toFixed(1)} s, detections ${r.detections}, exposures ${r.exposures.length}, killed before the blast ${r.kills.filter((k) => /^(e51|e31|d3|e24|e32)$/.test(k)).join(',')}, first alarm ${JSON.stringify(r.firstAlarm)} (blast at ${r.blastAt})`);
   for (const l of r.exposures) t.log(`EXPOSED ${l}`);
   for (const l of r.awareBeforeBlast) t.log(`AWARE ${l}`);
   t.equal(r.error, null, 'solution ran to the end');
-  t.equal(JSON.stringify(r.objectives), JSON.stringify({ o1: true, o2: true, o3: true }), 'the headquarters, both rockets, then away in the tank');
+  t.equal(JSON.stringify(r.objectives), JSON.stringify({ o1: true, o2: true }), 'three rockets, then away in the rowboat');
   t.equal(r.state, 'won', 'the game reports the win');
   t.equal(r.detections, 0, 'never spotted, challenged or tainted');
-  t.equal(r.exposures.length, 0, 'never inside a live cone (exposure watch)');
-  t(r.alive, 'all six alive');
-  t(r.blastAt != null && r.firstAlarm && r.firstAlarm.t >= r.blastAt - 1, `no alarm before the charge goes up (${JSON.stringify(r.firstAlarm)})`);
-  t.equal(r.awareBeforeBlast.length, 0, 'nobody finds a body, searches or fights before the charge');
-  for (const k of ['A3', 'B3', 'C3', 'D3', 'E4', 'E6', 'F5', 'G3', 'I1', 'J3', 'K2', 'L4', 'M1', 'M6', 'M7', 'M8', 'M9']) t(r.checkpoints.includes(k), `checkpoint ${k}`);
+  t.equal(r.exposures.length, 0, 'never inside a live cone, nor the boat (exposure watch)');
+  t(r.alive, 'all four alive');
+  t(r.blastAt != null && r.firstAlarm && r.firstAlarm.t >= r.blastAt - 2, `no alarm before the first barrel goes up (${JSON.stringify(r.firstAlarm)})`);
+  t.equal(r.awareBeforeBlast.length, 0, 'nobody finds a body, searches or fights before the blast');
+  for (const k of ['A6', 'B4', 'C5', 'D3', 'E2', 'E4', 'F1', 'F2', 'F3', 'G4', 'G6', 'H2', 'I1', 'I3', 'I5']) t(r.checkpoints.includes(k), `checkpoint ${k}`);
 }

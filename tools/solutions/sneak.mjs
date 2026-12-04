@@ -269,7 +269,7 @@ function legWay(e, from, i) {
   if (!L.m.has(k)) {
     const a = r[from], q = e.pathQuery?.() ?? {};
     // (`w.sneakOwnPaths`, opt-in: the way his own move order plans — Unit.planFrom: round the clearance masks of the
-    // solids the game draws, which the plain search walks through: in the game M20's Patrol 57 went round a wagon)
+    // solids the game draws, which the plain search walks through: in the game M21's Patrol 57 went round a wagon)
     const p = w.sneakOwnPaths && typeof e.planFrom === 'function' ? e.planFrom(a.x, a.z, wp.x, wp.z) : w.findPath?.(a.x, a.z, wp.x, wp.z, q);
     // (ending where the way ends: a point the nav keeps him off — a mesh's clearance — he halts short of, WP_NEAR)
     L.m.set(k, p && p.length > 1 ? p.slice(1).map((n) => [n.x, n.z]) : null);
@@ -535,7 +535,7 @@ export function walkerSees(e, q, dummy, w, tAbs, mc = null) {
  * the same answer, asked the cheap way: the heads in walkerViews' order, a head's viewer copy and cone built only when
  * the point lies in its widened cone, that cone's reach and aperture worked out first exactly as coneAt, inflateCone
  * and pointInCone do (the same arithmetic). Most heads face elsewhere: a solution's route check at a hundred moments
- * built ~20 ghosts and ~40 cones per look (M20's moment searches: ~0.3-0.9 s each, every 2 s of a wait). `m`: his
+ * built ~20 ghosts and ~40 cones per look (M21's moment searches: ~0.3-0.9 s each, every 2 s of a wait). `m`: his
  * mirror, refreshed (mirrorOf) — once per guard for a whole check while the world stands still.
  */
 const _wideFar = [];
@@ -1609,7 +1609,7 @@ export function* planSneakGen(D, tx, tz, o = {}) {
  */
 export async function waitTold(D, sec, label) {
   // (by the clock, not by the condition's calls: a solution may try its waits' conditions less often than every tick —
-  // M20 every tenth of a second — and a count of calls then ran six times too long, past the wait's own timeout)
+  // M21 every tenth of a second — and a count of calls then ran six times too long, past the wait's own timeout)
   const end = D.t + Math.round(sec / D.dt) * D.dt - 1e-6;
   await D.until(() => D.t >= end, sec + 1, label);
 }

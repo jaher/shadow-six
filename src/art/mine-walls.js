@@ -1,5 +1,5 @@
 /**
- * M19 art pass (Oldenburg coal mine): two linear wall visuals the generic wall kit drew as plain boxes.
+ * M20 art pass (Oldenburg coal mine): two linear wall visuals the generic wall kit drew as plain boxes.
  *   - ruin_wall            broken field-stone walls of a demolished farmstead: coursed stones on a rubble core, a ragged
  *                          top that never drops below 70 % of the gameplay height (it is still the cover the mission
  *                          tuned), fallen stones at the foot within 0.45 m of the face, frost-killed weeds
@@ -21,13 +21,13 @@ function mesh(geo, mat) {
 let M = null;
 function mats() {
   if (M) return M;
-  const tint = (name, c) => { const x = dressingMaterial(name).clone(); x.color = new THREE.Color(c); x.name = `${x.name}:m19`; return x; };
+  const tint = (name, c) => { const x = dressingMaterial(name).clone(); x.color = new THREE.Color(c); x.name = `${x.name}:m20`; return x; };
   M = { stone: dressingMaterial('fieldstone'), core: tint('rubble', 0x8a847a), white: tint('plasterWhite', 0xf4f1e8),
-    raw: new THREE.MeshStandardMaterial({ color: 0x8e897e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'm19:flake' }),
+    raw: new THREE.MeshStandardMaterial({ color: 0x8e897e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'm20:flake' }),
     foot: tint('concrete', 0x79756b), cap: tint('concrete', 0xb4b0a6),
-    rust: new THREE.MeshStandardMaterial({ color: 0x6e3b22, roughness: 0.9, transparent: true, opacity: 0.55, depthWrite: false, name: 'm19:rust' }),
-    soot: new THREE.MeshStandardMaterial({ color: 0x3a3732, roughness: 1, transparent: true, opacity: 0.35, depthWrite: false, name: 'm19:runoff' }),
-    weed: new THREE.MeshStandardMaterial({ color: 0x7a7350, roughness: 1, side: THREE.DoubleSide, name: 'm19:weed' }) };
+    rust: new THREE.MeshStandardMaterial({ color: 0x6e3b22, roughness: 0.9, transparent: true, opacity: 0.55, depthWrite: false, name: 'm20:rust' }),
+    soot: new THREE.MeshStandardMaterial({ color: 0x3a3732, roughness: 1, transparent: true, opacity: 0.35, depthWrite: false, name: 'm20:runoff' }),
+    weed: new THREE.MeshStandardMaterial({ color: 0x7a7350, roughness: 1, side: THREE.DoubleSide, name: 'm20:weed' }) };
   return M;
 }
 

@@ -1,5 +1,5 @@
 /**
- * M17 art pass: a dump of 200 l fuel drums on timber dunnage (crates variant `fuel_drums`): two rows standing,
+ * M18 art pass: a dump of 200 l fuel drums on timber dunnage (crates variant `fuel_drums`): two rows standing,
  * a few lying chocked on top, Wehrmacht grey, rust-brown and one red-banded petrol drum per row, rolled hoops
  * and bungs. Local frame as props.js crates (w along x, d along z, standing on y 0). Visual only.
  * @module art/fuel-drums
@@ -31,7 +31,7 @@ function drum(x, y, z, lie, rotY) {
 /**
  * @param {{w?: number, d?: number, id?: string, tiers?: number, red?: boolean}} p `tiers` 2 (M8's 2.2 m drum dumps):
  *   a second standing tier on planks over the first (whose hidden inner drums are left out); `red` false: no
- *   red-banded drums (M8's red drums are the explosive ones). Defaults draw the M17 / M3 single-tier stack unchanged.
+ *   red-banded drums (M8's red drums are the explosive ones). Defaults draw the M18 / M3 single-tier stack unchanged.
  */
 export function buildFuelDrumStack(p = {}) {
   const w = p.w ?? 4, d = p.d ?? 2, root = new THREE.Group(); root.name = 'kit:fuel_drums';
@@ -41,7 +41,7 @@ export function buildFuelDrumStack(p = {}) {
   const by = [[], [], [], []], wood = [];
   const nx = Math.max(2, Math.floor((w - 0.2) / (2 * R_DRUM + 0.04))), nz = Math.max(1, Math.floor((d - 0.1) / (2 * R_DRUM + 0.04)));
   // (tiers 2: the drums spread a hair to fill the footprint edge to edge, the dunnage under the outer rows; tiers 1
-  //  as M17 / M3 drew it)
+  //  as M18 / M3 drew it)
   const PITCH = 2 * R_DRUM + 0.04, PX = tiers === 2 ? (w - 0.2) / nx : PITCH, PZ = tiers === 2 ? (d - 0.1) / nz : PITCH, ox = (PX - PITCH) / 2, oz = (PZ - PITCH) / 2;
   const X = (i) => -w / 2 + 0.1 + ox + R_DRUM + i * PX, Z = (j) => -d / 2 + 0.05 + oz + R_DRUM + j * PZ;
   const dunZ = tiers === 2 ? [Z(0) + 0.05, Z(nz - 1) - 0.05] : [-d / 2 + 0.25, d / 2 - 0.25];

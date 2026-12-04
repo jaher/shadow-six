@@ -25,7 +25,7 @@ export const timeout = 2_400_000;
  * than their line by the room behind him. Everything else is checked as everywhere.
  */
 const ART = {
-  'm17:1': { from: 0.6, why: "a roof's eave hangs low over the wall top he climbs over (head / chest brush it)" },
+  'm18:1': { from: 0.6, why: "a roof's eave hangs low over the wall top he climbs over (head / chest brush it)" },
   'm08:6': { from: 0, who: 'greenberet', why: "the tank's cage is 0.56 m deep: the tallest man's back clears its hoops only with his knees by the rungs" },
   'm08:7': { from: 0, who: 'greenberet', why: "the tank's cage is 0.56 m deep: the tallest man's back clears its hoops only with his knees by the rungs" },
 };
@@ -33,7 +33,7 @@ const ART = {
 export default async function ladderClimb(page, t) {
   const only = process.env.LADDER_ONLY || ''; // e.g. "m08:6,m12" — a subset while working on it
   // every mission (user 2026-10-15: every ladder in the game climbed both ways — no dead ladders left)
-  const missions = ['m00', 'm01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10', 'm11', 'm12', 'm13', 'm14', 'm15', 'm16', 'm17', 'm18', 'm19', 'm20', 'b00'];
+  const missions = ['m00', 'm01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10', 'm11', 'm12', 'm13', 'm14', 'm16', 'm17', 'm18', 'm19', 'm20', 'm21', 'b00'];
   const out = [];
   for (const mis of missions) {
     if (only && !only.split(',').some((s) => s.split(':')[0] === mis)) continue;

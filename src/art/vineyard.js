@@ -1,5 +1,5 @@
 /**
- * An Alsatian vineyard at the end of November (M17 second art pass, Riveauvillé — Ribeauvillé's Riesling slopes): rows
+ * An Alsatian vineyard at the end of November (M18 second art pass, Riveauvillé — Ribeauvillé's Riesling slopes): rows
  * of vines trained high on the Vosges trellis — weathered acacia stakes every 5 m, the end posts heavier and raked back
  * on an anchor wire, a fruiting wire at 0.6 m and two above it; each vine a gnarled knee-high trunk with last year's
  * cane tied along the fruiting wire and this year's canes standing bare to the top wire (they are pruned in January),

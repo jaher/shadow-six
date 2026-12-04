@@ -1,8 +1,8 @@
-"""Watermill on a river bank (M17 'old mill', M19; generic northern France / Alsace / Belgium): three-storey mill house,
+"""Watermill on a river bank (M18 'old mill', M20; generic northern France / Alsace / Belgium): three-storey mill house,
 breast-shot timber water wheel (5.6 m, separate rotating node 'wheel' pivoted on the axle) between the mill wall and a
 stone wheel pier, stone quay/retaining wall down into the river with water-line staining, timber sluice gate with
 windlass, loading doors stacked under a hoist lucarne with beam and pulley, lean-to store, landing stage.
- a = stone mill (rubble + dressed quoins, slate)   b = M17 look: stone ground floor, tarred-plank upper storeys, shingle roof,
+ a = stone mill (rubble + dressed quoins, slate)   b = M18 look: stone ground floor, tarred-plank upper storeys, shingle roof,
  timber landing deck on piles.   River runs along Y on the +X (east) side; bank top z=0, water at WATER.
 usage: blender -b --python watermill.py -- outdir variant seed"""
 import sys, os, math, bmesh
@@ -53,7 +53,7 @@ zr = ZE + (W / 2) * math.tan(math.radians(45))
 if VAR == 'a':
     K.gable(poly, 1, ZE, zr, T, STONE, name='gable_e')
     K.gable(poly, 3, ZE, zr, T, STONE, [west[2]], name='gable_w')
-else:            # M17: half-timbered gables (square framing, lime infill) over the tarred-plank storeys
+else:            # M18: half-timbered gables (square framing, lime infill) over the tarred-plank storeys
     gz = lambda t: ZE + (W / 2 - abs(t - W / 2)) - 0.08
     K.gable(poly, 1, ZE, zr, 0.3, 'plaster_rough', name='gable_e', mat_tint=(0.95, 0.9, 0.8))
     K.gable(poly, 3, ZE, zr, 0.3, 'plaster_rough', [west[2]], name='gable_w', mat_tint=(0.95, 0.9, 0.8))
@@ -202,7 +202,7 @@ wheel_part(bm, 'cast_iron', 'wheel_axle')
 K.anchor('wheel_axle', tuple(AX), (1, 0, 0), kind='rotor', axis=[1, 0, 0], rpm=6)
 
 # ---- landing stage on piles (b) / steps down to the water (a) -----------------------------------------------------------
-if VAR == 'b':   # M17: large plank deck over the water on tarred piles (downstream bay + walkway beyond the leat wall)
+if VAR == 'b':   # M18: large plank deck over the water on tarred piles (downstream bay + walkway beyond the leat wall)
     bm, bp = bmesh.new(), bmesh.new()
     for (dx0, dx1, dy0, dy1) in ((x1, x1 + 4.2, 3.3, y1 + 7.0), (px + 0.45, px + 2.8, -8.2, y1 + 7.0)):
         n = int((dy1 - dy0) / 0.26)
@@ -261,5 +261,5 @@ KE.recenter_parts([o for o in KC.A.parts])
 sh = KC.A.meta.get('recentered_by', [0, 0])[1]
 KC.A.meta['river'] = {'bank_z': round(x1 + sh, 3), 'side': '+z', 'width': 12.0, 'water_level': WATER, 'bed': BED,
                       'note': 'bank-side asset: river flows along game X south of bank_z (wheel + headrace face the camera); carve terrain there'}
-KC.A.meta['mission_use'] = 'M17 old mill = watermill_b (timber-framed mill on a plank deck over the water); M19 = watermill_a'
+KC.A.meta['mission_use'] = 'M18 old mill = watermill_b (timber-framed mill on a plank deck over the water); M20 = watermill_a'
 finish(OUT)

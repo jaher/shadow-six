@@ -1,4 +1,4 @@
-"""Mosan (Liege / Maas valley, Belgium) village houses for the M16/M18 Maas bridge map, 1944.
+"""Mosan (Liege / Maas valley, Belgium) village houses for the M17/M19 Maas bridge map, 1944.
 Red or dark-red brick with blue-grey 'pierre bleue' (petit granit) plinth, sills, lintels and quoins, wrought-iron wall
 anchors (ancres), slate or black glazed pantile roofs, dormers, chimney stacks at the gables. Door centred on the front.
  a  8 x 8   two-storey brick house, slate roof, front dormer, estaminet sign      (house_belgian_brick)

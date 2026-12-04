@@ -235,7 +235,7 @@ export function tankAt(k, t) {
   return { p, h, yaw: (g.y0 + (g.y1 - g.y0) * (f * f * (3 - 2 * f))) * DEG, recoil: shot ? 1 - (t - shot.t) / 0.5 : 0, odo: s, alpha: 1 };
 }
 
-/** World points of the river still (m16's map: the W bank field, the sandbag pit, the pillbox, the bridge deck). */
+/** World points of the river still (m17's map: the W bank field, the sandbag pit, the pillbox, the bridge deck). */
 const W = {
   pit: [[22.0, 0, 78.4], [23.8, 0, 78.5]],                // behind the S wall of the sandbag pit (D_W)
   mg: [19.9, 1.45, 64.7],                                  // pb_w's SW embrasure

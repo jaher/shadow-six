@@ -20,7 +20,7 @@ export function createBloodLayers(sys, scene) {
   let visible = true;
   const fresh = new Set();
   // (the decal instances written in the frame, from the records as they stand: a blast's tick adds dozens and drops the
-  // oldest, each drop rewriting every instance — ~0.5 ms of M20's HQ blast; only the draw reads them)
+  // oldest, each drop rewriting every instance — ~0.5 ms of M21's HQ blast; only the draw reads them)
   let decalsDirty = false;
   return {
     uniforms: U, pools, decals, smears, stains, mask,

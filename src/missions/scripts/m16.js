@@ -1,153 +1,327 @@
 /**
- * BEL Mission 16 "Stop Wildfire": mission-local helpers (docs/missions/m16.md §6.2, §10, §14). Owned by MISSIONS.
+ * BEL Mission 16 (the original game's Mission 15) "The End of the Butcher": mission-local glue (docs/missions/m16.md §8.6, §10, §11, §14).
+ * Owned by MISSIONS. Everything here is per-mission; the engine is not touched.
  *
- *  - `deck_underpass` set-piece: the bridge's cells over water (deck and its B.LOW side girders) become
- *    `grid.underpass`: a submerged diver passes under the spans, while the girders keep walkers and surface
- *    swimmers off the deck edges (no climbing on mid-span, no stepping off onto the island).
- *  - m16Tick(world) (per 20 Hz tick, idempotent, safe after a quick load):
- *      · engineers fire DETONATE only on ARRIVAL at their plunger (dossier §14 #1: the stock `_alarmRun` lets a
- *        stopped runner fire from wherever he stands after 0.5 s). A runner who has stopped short re-paths
- *        every second and stays in ALARM_RUN;
- *      · a vehicle parked over a plunger makes it unreachable: its sapper runs up to the hull and stands there,
- *        stuck, until he is killed ([DE][fd]: the Spy parks the lorry on the E-deck detonator);
- *      · the scripted drive-off (extraction adopts the lorry): the moment it starts (o1 done, all aboard) the
- *        lorry counts as gone (`drivenOff`: the win at boarding, dossier §10.2), and the straight [exit, leave]
- *        run the engine starts is replaced by a path-found one to the S road.
+ *  - The general's flight (dossier §8.6, §14 E1/E2). The stock `general` script runs to the NEAREST staff car at
+ *    ANY heard noise. M16 needs: (a) only a real alarm (RINT), a shot or an explosion (noise level >= 2, never an
+ *    "accident") starts him running; (b) `cars` is a PRIORITY list: the yard car first, reached THROUGH the house
+ *    (garden door -> 5 s inside -> main door -> the yard), which needs the HQ standing and the yard car intact;
+ *    otherwise the curb car through the garden gate; (c) GENERAL_ESCAPED fires only when he actually reaches the
+ *    car (the stock run fires wherever a stopped runner stands after 0.5 s, see scripts/m17.js). The brain is
+ *    parked in ALARM_RUN with `goal.fired` set (its own run is then inert) and m16Tick steers him.
+ *  - The HQ demolition point (dossier §5.1, §14 E3/E6): `hq` is bomb-only for the engine; a `barrel`/`bomb` class
+ *    blast within HQ_REACH of the corner of its service range by the yard gate destroys it here. An accident blast
+ *    (the tram hitting the tanker) destroys it SILENTLY: an `accident` explosion event (FX only), no noise, so no alarm
+ *    (the stock destroy() is always noisy). The S wing and the service range go with it (ruinWing, look only).
+ *  - The drive-off: the van, once everyone is aboard after o1 + o2, path-finds to the NW road instead of the
+ *    engine's straight [exit, leave] run (it starts in the cemetery, behind a fence).
+ *  - The sunken stairs (dossier §4.2: "a body left on S1 below y −1.5 is hidden from the street, the parapet occludes
+ *    it" [K][P]). The flat build has the stair flights at street level, so a body on their lower half is taken out
+ *    of sight here instead (`hiddenBody`, as a body under a barrel): the canal's stairs hide the dead as they did.
  * @module missions/scripts/m16
  */
 
-import { T, B } from '../../world/grid.js';
-import { SetPiece, registerSetpiece } from '../setpiece-base.js';
-
-/** The three plungers (dossier §5.1, D_E moved onto the deck axis) and the four charges they fire. */
-export const DETONATORS = {
-  D_W: { x: 22.5, z: 77 },   // sapper e14, in the sandbag pit on the W bank below the bridge
-  D_I: { x: 53.6, z: 87.5 }, // sappers e16 + e17, on the island by the hut
-  D_E: { x: 85.5, z: 103.5 }, // sapper e15, on the roadway at the E end of the deck
-};
-export const CHARGES = [[45.9, 70.7], [57.6, 80.4], [69.4, 90.2], [83, 101.5]]; // piers P1–P3 + E abutment
-export const SAPPERS = ['e14', 'e15', 'e16', 'e17'];
-/** Arrival radius for a DETONATE (dossier §14 #1: ≤ 1.5 m; the brain's own test is 1.2 m). */
-export const ARRIVE = 1.2;
-/** A plunger counts as covered when it lies this far inside a hull (so the stuck man stays > ARRIVE away). */
-const COVER_IN = 0.6;
-/** He stops this close to the hull he cannot pass (tight against it: the Spy injects him in its shelter, [DE]). */
-const STOP_AT = 0.7;
-
-// ---------------------------------------------------------------- deck_underpass set-piece
+import { CONFIG } from '../../config.js';
 
 /**
- * deck_underpass {structure: id}: flags the structure's cells over water (deck and side girders) as
- * `grid.underpass`, so a submerged diver passes under the spans (NavGrid.isWalkable opts.dive,
- * Commando.moveTo). The girders stay B.LOW for everyone else: a surface swimmer can neither climb onto the
- * deck mid-span nor drop off it, and cannot cross the bridge line without diving.
+ * The HQ's demolition point and its reach: the NE corner of its N block by the yard gate — since 2026-10-29 (the house
+ * set back from the tram street so the rails show) the corner of its one-storey service range there, on the same spot:
+ * a lorry of fuel blowing up against the range (coach house, motor pool) takes the house behind it. 7.5 m, a little
+ * past the barrel damage ring (6.75): in the real game the block's mesh clearance (map-builder rule e) and the tram
+ * standing at the line's east end keep a lorry's centre ~7 m from the corner at best, so at 6.75 a fuel tanker parked
+ * against both — where the departing tram hits it — fell just short (the data-footprint nav lets it 6 m in).
  */
-class DeckUnderpass extends SetPiece {
-  build(world) {
-    const g = world.grid, rec = world.structures?.get?.(this.spec.structure);
-    if (!g?.underpass || !rec) return;
-    for (let k = 0; k < g.block.length; k++) {
-      const t = g.terrain[k];
-      if (g.owner[k] === rec.owner && (t === T.WATER || t === T.SHALLOW)) g.underpass[k] = 1;
-    }
-    // `gaps: [{x, z, r}]`: girder cells (B.LOW) of this structure inside r that stand on the bank or in the shallows
-    // (never over deep water) are opened, so a man wading in the shallows can climb onto the bridgehead there
-    // (M16 [DE]: the Marine climbs in along the E bank). Optional: M18 and older specs have none.
-    let opened = 0;
-    for (const gp of this.spec.gaps || []) {
-      const c = g.cell, r = gp.r ?? 1.5;
-      for (let j = Math.floor((gp.z - r) / c); j <= Math.floor((gp.z + r) / c); j++) {
-        for (let i = Math.floor((gp.x - r) / c); i <= Math.floor((gp.x + r) / c); i++) {
-          if (i < 0 || j < 0 || i >= g.cols || j >= g.rows || Math.hypot((i + 0.5) * c - gp.x, (j + 0.5) * c - gp.z) > r) continue;
-          const k = j * g.cols + i;
-          if (g.owner[k] !== rec.owner || g.block[k] !== B.LOW || g.terrain[k] === T.WATER) continue;
-          g.block[k] = B.NONE; opened++;
-        }
-      }
-    }
-    if (opened) g.version++;
+export const HQ_POINT = { x: 72.4, z: 49.2 };
+export const HQ_REACH = 7.5;
+/** The general's doors: the garden door (W face) and the main door (E face, onto the car yard). */
+export const GARDEN_DOOR = { x: 54.3, z: 59.8 };
+export const MAIN_DOOR = { x: 71.7, z: 58.5 };
+/** Seconds he takes to cross the house (about 17 m at a run, stairs and corridors). */
+export const HOUSE_TIME = 5;
+/** Car priority (dossier §8.6, §13 #12). */
+export const CAR_PRIORITY = ['car_yard', 'car_curb'];
+/** He has "reached his car" within this distance of its hull. */
+export const ARRIVE = 1.5;
+/** The garden (inside its wall) for the "which side of the house is he on" test. */
+export const GARDEN = [[45, 39], [58, 42.5], [59.1, 45.6], [53.4, 66.8], [48.7, 66.7], [47.3, 72], [36, 69.5]];
+export const GENERAL = 'schleper';
+/** The cemetery (inside its railing): the van's berth. */
+export const CEMETERY = [[46.83, 0], [81, 0], [81, 31], [51, 23.7], [47.3, 22.8], [41.2, 21]];
+const DT = 0.05;
+
+// ---------------------------------------------------------------- geometry
+
+export function inPoly(poly, x, z) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
+  return inside;
 }
-registerSetpiece('deck_underpass', DeckUnderpass);
-
-// ---------------------------------------------------------------- hull geometry
-
-/** (x, z) in a vehicle's hull frame: along = heading axis, side = across. */
-function local(v, x, z) {
-  const dx = x - v.x, dz = z - v.z, c = Math.cos(v.heading || 0), s = Math.sin(v.heading || 0);
-  return { along: dx * c + dz * s, side: -dx * s + dz * c };
-}
-const halfSize = (v) => { const sz = v.def?.size || [6, 2.4]; return { L: sz[0] / 2, W: sz[1] / 2 }; };
 
 /** Distance from (x, z) to a vehicle's hull rectangle (0 inside). */
 export function hullDistance(v, x, z) {
-  const p = local(v, x, z), h = halfSize(v);
-  const ax = Math.max(0, Math.abs(p.along) - h.L), sx = Math.max(0, Math.abs(p.side) - h.W);
+  const dx = x - v.x, dz = z - v.z, c = Math.cos(v.heading || 0), s = Math.sin(v.heading || 0);
+  const sz = v.def?.size || [4.5, 1.8];
+  const ax = Math.max(0, Math.abs(dx * c + dz * s) - sz[0] / 2), sx = Math.max(0, Math.abs(-dx * s + dz * c) - sz[1] / 2);
   return Math.hypot(ax, sx);
 }
 
-/** The land vehicle whose hull covers the point (x, z), or null. Trains never park on a plunger. */
-export function coveringVehicle(world, x, z) {
-  for (const v of world.vehicles || []) {
-    if (v.removed || v.def?.kind !== 'land') continue;
-    const p = local(v, x, z), h = halfSize(v);
-    if (Math.abs(p.along) <= h.L - COVER_IN && Math.abs(p.side) <= h.W - COVER_IN) return v;
+/**
+ * The lower halves of the two stair flights (the W stairs S1 go down to the S, the E stairs S2 to the W): a body lying
+ * there is below the parapets in the real, sunken canal (dossier §4.2).
+ */
+export const S1_LOW = [[26, 100.9], [31, 101.5], [31, 104], [26, 103.5]];
+export const S2_LOW = [[50.2, 106.3], [51.9, 107.3], [48.0, 122.3], [46.6, 121.8]];
+export const onLowerStairs = (x, z) => inPoly(S1_LOW, x, z) || inPoly(S2_LOW, x, z);
+
+/**
+ * A body on the lower stairs is out of sight from the street; lifted off them it is in sight again (only the bodies
+ * this rule hid: one under a barrel or buried in rubble stays hidden). After a load a hidden body lying there is the
+ * rule's again.
+ */
+export function stairsHideBodies(w) {
+  for (const e of w.enemies || []) {
+    if (e.alive !== false || e.removed) continue;
+    const low = !e.carriedBy && e.state !== 'carried' && onLowerStairs(e.x, e.z);
+    if (low) {
+      if (!e.hiddenBody) { e.hiddenBody = true; e.m16Stairs = true; } else if (e.m16Stairs === undefined) e.m16Stairs = !e.hiddenUnderBarrel;
+    } else if (e.m16Stairs) { e.hiddenBody = false; e.m16Stairs = false; }
+  }
+}
+
+const hqStanding = (w) => { const h = w.byId?.('hq'); return !!h && !h.destroyed; };
+const usableCar = (w, id) => { const v = w.byId?.(id); return v && !v.destroyed && !v.removed ? v : null; };
+
+/**
+ * The car he runs for from (x, z) (dossier §8.6): the first of CAR_PRIORITY that is intact and reachable.
+ * From the garden the yard car is reached only through the house (HQ standing); the curb car by the gate.
+ * @returns {{car: any, viaHouse: boolean}|null}
+ */
+export function chooseCar(w, x, z) {
+  const fromGarden = inPoly(GARDEN, x, z);
+  for (const id of CAR_PRIORITY) {
+    const v = usableCar(w, id);
+    if (!v) continue;
+    if (id === 'car_yard' && fromGarden) {
+      if (hqStanding(w)) return { car: v, viaHouse: true };
+      continue; // the house is burning: the yard route is cut
+    }
+    return { car: v, viaHouse: false };
   }
   return null;
 }
 
-// ---------------------------------------------------------------- per-tick glue
+// ---------------------------------------------------------------- the flight
 
-const DT = 0.05;
+function setVisible(e, on) { if (e.object3d) e.object3d.visible = on; e.m16Inside = !on; }
 
-function tickEngineers(w) {
-  for (const e of w.enemies || []) {
-    if (!e.alive || e.removed || e.soldierType !== 'engineer') continue;
-    const b = e.brain, g = b?.goal;
-    if (!b || b.state !== 'ALARM_RUN' || !g || g.fired) continue;
-    const blocker = coveringVehicle(w, g.x, g.z);
-    if (blocker) {
-      // the plunger is under the lorry: he can never arrive, so the stock "stopped short" fire never comes (his body
-      // keeps clear of the hull, world/body-clearance.js, and his run may end a little short of STOP_AT)
-      b.pt = 0;
-      // stuck against the hull: he stands at arm's length and waits (the plunger is under the lorry)
-      if (hullDistance(blocker, e.x, e.z) <= STOP_AT) { if (e.isMoving) e.stop(); b.pt = 0; continue; }
-      if (!e.isMoving) { b.pt = 0; repath(b, g); }
-      continue;
-    }
-    if (Math.hypot(g.x - e.x, g.z - e.z) > ARRIVE && !e.isMoving) { b.pt = 0; repath(b, g); }
-  }
+function park(b, e) {
+  // the stock ALARM_RUN with an already-fired goal does nothing: m16Tick steers him
+  if (b.state !== 'ALARM_RUN') b._set?.('ALARM_RUN', 'run');
+  b.goal = { x: e.x, z: e.z, fired: true, speed: CONFIG.ai.chaseSpeed, event: 'GENERAL_ESCAPED', route: null };
 }
 
-function repath(b, g) {
-  b._m16Repath = (b._m16Repath ?? 0) - DT;
-  if (b._m16Repath > 0) return;
-  b._m16Repath = 1;
-  b._go?.(g.x, g.z, g.speed);
+function plan(w, e, st) {
+  const pick = chooseCar(w, e.x, e.z);
+  st.car = pick?.car?.tag ?? pick?.car?.id ?? null;
+  st.phase = !pick ? 'stranded' : pick.viaHouse ? 'toDoor' : 'toCar';
+  st.repath = 0;
+}
+
+/** Start his run (patched in for the brain's `_scriptAlarm`: RINT via onAlarm, or a real noise via hear). */
+export function startFlight(w, e) {
+  const b = e?.brain;
+  if (!b || !e.alive || b._m16?.active) return;
+  b._m16 = { active: true, phase: 'stranded', car: null, t: 0, repath: 0 };
+  e.stop?.(); // drop the garden walk at once
+  park(b, e);
+  b._look?.(0);
+  plan(w, e, b._m16);
+  w.events?.emit('message', { text: 'Schleper is running for his car!', kind: 'warn' });
+}
+
+/** Patch the general's brain once (again after a quick load: brains are rebuilt). */
+function patch(w, e) {
+  const b = e.brain;
+  if (!b || b._m16Patched) return;
+  b._m16Patched = true;
+  const hear = b.hear.bind(b);
+  // §14 E2: footsteps, engines and the tram do not frighten him; a shot, a blast or the alarm do
+  b.hear = (n) => { if ((n?.level ?? 1) < 2 || (n?.kind === 'explosion' && n.accident)) return; hear(n); };
+  b._scriptAlarm = () => startFlight(w, e);
+  if (b.state === 'ALARM_RUN' && !b._m16) startFlight(w, e); // restored mid-run
+}
+
+function steer(b, e, x, z, st) {
+  st.repath -= DT;
+  if (e.isMoving || st.repath > 0) return;
+  st.repath = 1;
+  b._go?.(x, z, CONFIG.ai.chaseSpeed);
+}
+
+function escape(w, e, car, st) {
+  st.phase = 'gone';
+  e.stop?.();
+  w.alarm?.fireEvent?.('GENERAL_ESCAPED', { zoneId: 'z_town', cause: 'general', x: e.x, z: e.z });
+  if (car.canEnter?.(e) === true) car.enter(e);
+}
+
+function tickGeneral(w) {
+  const e = w.byId?.(GENERAL);
+  if (!e || e.removed) return;
+  if (!e.alive) { if (e.m16Inside) setVisible(e, true); return; }
+  patch(w, e);
+  const b = e.brain, st = b?._m16;
+  if (!st?.active || st.phase === 'gone') return;
+  park(b, e);
+  b.pt = 0;
+  if (st.phase === 'inside') {
+    if (!hqStanding(w)) { setVisible(e, true); e.takeDamage?.(1e5, null, 'explosion'); return; } // caught in the house
+    st.t -= DT;
+    if (st.t > 0) return;
+    const out = usableCar(w, 'car_yard') ? MAIN_DOOR : GARDEN_DOOR;
+    e.setPosition?.(out.x, out.z); e.x = out.x; e.z = out.z;
+    setVisible(e, true);
+    if (out === MAIN_DOOR) { st.phase = 'toCar'; st.car = 'car_yard'; st.repath = 0; } else plan(w, e, st);
+    return;
+  }
+  if (st.phase === 'toDoor') {
+    if (!hqStanding(w) || !usableCar(w, 'car_yard')) return plan(w, e, st);
+    if (Math.hypot(e.x - GARDEN_DOOR.x, e.z - GARDEN_DOOR.z) <= ARRIVE) {
+      e.stop?.(); st.phase = 'inside'; st.t = HOUSE_TIME; setVisible(e, false);
+      return;
+    }
+    return steer(b, e, GARDEN_DOOR.x, GARDEN_DOOR.z, st);
+  }
+  if (st.phase === 'toCar') {
+    const car = usableCar(w, st.car);
+    if (!car) return plan(w, e, st);
+    if (hullDistance(car, e.x, e.z) <= ARRIVE) return escape(w, e, car, st);
+    return steer(b, e, car.x, car.z, st);
+  }
+  // stranded: both cars gone; he stays put and re-checks now and then
+  st.t -= DT;
+  if (st.t <= 0) { st.t = 2; plan(w, e, st); if (st.phase === 'stranded') e.stop?.(); }
+}
+
+// ---------------------------------------------------------------- the HQ
+
+/** A blast of class `kind` at (x, z) that reaches the demolition point (dossier §5.1). */
+export const reachesHQ = (p) => (p?.kind === 'barrel' || p?.kind === 'bomb') && Math.hypot(p.x - HQ_POINT.x, p.z - HQ_POINT.z) <= HQ_REACH;
+
+/** Destroy the HQ: silently after an accident (no noise: no alarm), the stock noisy way otherwise. */
+export function destroyHQ(w, p = {}) {
+  const hq = w.byId?.('hq');
+  if (!hq || hq.destroyed) return false;
+  if (p.accident) {
+    hq._applyDestroyedState?.();
+    if (!hq.destroyed) { hq.destroyed = true; hq.alive = false; }
+    // the blast and the fire on the building (render/fx.js, audio) with `accident` set: the alarm ignores it
+    // (alarm.js §4.9 exception) and no noise is emitted, so nobody hears it
+    w.events?.emit('explosion', { x: hq.x, z: hq.z, radius: Math.max(4, (hq.radius || 0) * 2), kind: 'structure', source: hq, accident: true });
+    w.events?.emit('structure:destroyed', { id: 'hq', type: hq.interactKind, owner: hq.owner, accident: true });
+    // one message only: the mission trigger on structure:destroyed announces it
+  } else hq.destroy?.(p.source ?? null, p.kind || 'explosion');
+  ruinWing(w);
+  return true;
+}
+
+/** The parts that go with the house: the S wing and the service range on the tram street. */
+export const HQ_PARTS = ['hq_wing', 'hq_communs'];
+
+/**
+ * The S wing and the service range go with the house (look only: their footprints stay). Derived from the serialized
+ * `hq.destroyed`, so m16Tick re-applies it after a quick load (idempotent). @returns {boolean} any part ruined now
+ */
+export function ruinWing(w) {
+  let any = false;
+  const burnt = ruinMaterial(w);
+  for (const id of HQ_PARTS) {
+    const part = w.structures?.get?.(id)?.object3d;
+    if (!part || part.userData.m16Ruined) continue;
+    part.userData.m16Ruined = true;
+    part.scale.y = 0.35;
+    if (burnt) part.traverse?.((o) => { if (o.isMesh) o.material = burnt; });
+    any = true;
+  }
+  return any;
+}
+
+/** The material ruinWing puts on the parts: the house's first mesh's (the same burnt material it got from _applyDestroyedState). */
+function ruinMaterial(w) {
+  let burnt = null;
+  w.byId?.('hq')?.object3d?.traverse?.((o) => { if (!burnt && o.isMesh) burnt = o.material; });
+  return burnt;
 }
 
 /**
- * The drive-off starts (the engine's leave run: o1 done, everyone aboard). Dossier §10.2: the win is recorded
- * at boarding, wherever the lorry is, and never depends on the drive (M16 review: a path-found run into
- * alerted patrols blew the lorry up and lost a won mission). `drivenOff` latches `passedExit`, so o2 completes on
- * this tick's objective check; the drive itself, replaced by a path-found one to the S road exit, is scenery.
+ * For the load's program warm-up frame (mission script `warmObjects`): copies of the wing and the service range in the
+ * ruin's material, where they stand — ruinWing's look (that material on their own geometries: no tangents, no second uv
+ * set on the range) linked its programs in the blast's frame otherwise (two of them, 100-300 ms on a cold shader cache).
+ * @returns {{objects: import('three').Object3D[], done: () => void}|null}
  */
+export function ruinWarmObjects(w) {
+  const burnt = ruinMaterial(w), objects = [];
+  if (!burnt) return null;
+  for (const id of HQ_PARTS) {
+    const part = w.structures?.get?.(id)?.object3d;
+    if (!part || part.userData.m16Ruined) continue;
+    part.updateMatrixWorld(true);
+    const c = part.clone(true);
+    c.matrixAutoUpdate = false;
+    c.matrix.copy(part.matrixWorld);
+    c.traverse((o) => { if (o.isMesh) o.material = burnt; });
+    objects.push(c);
+  }
+  return { objects, done: () => { for (const o of objects) o.removeFromParent(); } };
+}
+
+// ---------------------------------------------------------------- the drive-off
+
+/** Replace the engine's straight drive-off by a path-found one to the NW road (once per drive). */
 function tickDriveOff(w) {
   const ex = w.mission?.extraction, v = ex && w.byId?.(ex.vehicleId);
   if (!v || v.destroyed || !v.path?.length || !ex.leave) return;
   const last = v.path[v.path.length - 1];
   if (v._m16Routed || Math.hypot(last.x - ex.leave.x, last.z - ex.leave.z) > 0.5) return;
   v._m16Routed = true;
-  v.drivenOff = true;
-  const road = w.findPath?.(v.x, v.z, ex.exit.x, ex.exit.z, { swim: false }) || [{ x: ex.exit.x, z: ex.exit.z }];
-  v.followPath([...road.map((p) => ({ x: p.x, z: p.z })), { x: ex.leave.x, z: ex.leave.z }], { speed: ex.leave.speed });
+  // from its cemetery berth it takes the street waypoints (a grid path hugs the walls: a 2 m-wide van snags on
+  // lamp posts and corners); from anywhere else it path-finds to the exit
+  const pts = ex.route && inPoly(CEMETERY, v.x, v.z)
+    ? [...ex.route.map(([x, z]) => ({ x, z })), { x: ex.exit.x, z: ex.exit.z }]
+    : (w.findPath?.(v.x, v.z, ex.exit.x, ex.exit.z, { swim: false }) || [{ x: ex.exit.x, z: ex.exit.z }]).map((q) => ({ x: q.x, z: q.z }));
+  v.followPath([...pts, { x: ex.leave.x, z: ex.leave.z }], { speed: ex.leave.speed });
 }
 
-/** Per-tick mission glue (trigger `tick`, once: false). */
+/**
+ * The ruin keeps smouldering (render only, via world.fx): a smoke plume and the odd tongue of fire over the
+ * N block and the wing every ~1.2 s, so the wrecked HQ reads as a ruin in the overview. Not saved: driven
+ * by world.time, so it resumes after a quick load. @returns {number} effects spawned this call
+ */
+export function smoulderHQ(w) {
+  const fx = w.fx;
+  if (!fx?.spawn) return 0;
+  const t = w.time || 0;
+  if (t < (w._m16SmokeT ?? -1)) return 0;
+  w._m16SmokeT = t + 1.2;
+  const k = (w._m16SmokeN = (w._m16SmokeN || 0) + 1);
+  const hq = w.byId?.('hq'), parts = HQ_PARTS.map((id) => w.structures?.get?.(id)?.def);
+  const pts = [hq, ...parts].filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.z));
+  let n = 0;
+  for (const [i, p] of pts.entries()) {
+    const jx = Math.sin(k * 2.3 + i) * 3, jz = Math.cos(k * 1.7 + i) * 2;
+    fx.spawn('smoke', p.x + jx, p.z + jz, { life: 7 }); n++;
+    if ((k + i) % 3 === 0) { fx.spawn('fire', p.x - jz, p.z + jx, { life: 4 }); n++; }
+  }
+  return n;
+}
+
+/** Per-tick mission glue (trigger `tick`, once: false). Idempotent, safe after a quick load. */
 export function m16Tick(world) {
-  tickEngineers(world);
+  if (world.byId?.('hq')?.destroyed) { ruinWing(world); smoulderHQ(world); } // after a quick load too
+  tickGeneral(world);
   tickDriveOff(world);
+  stairsHideBodies(world);
 }
-
-/** All four sappers dead (objective o1). */
-export const sappersDead = (w) => SAPPERS.every((id) => { const u = w.byId?.(id); return !u || u.alive === false; });

@@ -1,5 +1,5 @@
 /**
- * M16 second art pass (the Maas, 4 September 1944): a row of wheat stooks on a harvested field — the sheaves bound at
+ * M17 second art pass (the Maas, 4 September 1944): a row of wheat stooks on a harvested field — the sheaves bound at
  * the waist and stood up in pairs, ears together, to dry before carting (a "stook" / "shock" of 8–10 sheaves).
  * One row is a `crates` structure with `variant: 'wheat_stooks'` (art/props.js): `w` its length (local x), `d` its
  * depth, `n` the stooks along it; every stook stands inside its own `stookNavParts` rect (art/stook-layout.js: the

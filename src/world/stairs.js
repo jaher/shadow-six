@@ -13,7 +13,7 @@
  * Every flight in the game is uniform (one rise, one tread), but nothing below relies on it.
  *
  * Sources (map-builder buildStairField): the structures' `ramps` (M3 dam stairs, art/dam-stairs.js), the access
- * platform stairs (M2 plat_sw, art/access-platform.js) and the `ladders[]` links of kind 'stairs' (M6, M9, M12, M20:
+ * platform stairs (M2 plat_sw, art/access-platform.js) and the `ladders[]` links of kind 'stairs' (M6, M9, M12, M21:
  * flights laid out like castle-kit buildStairFlight), which the sim walks as a link (`link`: only a man on that link
  * stands on them).
  * @module world/stairs
@@ -22,7 +22,7 @@ import { stairTreads } from '../art/dam-stairs.js';
 
 /** Gameplay pace on a flight (Unit._followPath): walking × walk, running (a careful jog) × run but ≤ runMax m/s and
  *  ≤ jog treads a second (3.75 strides of two treads: on M2's narrow 29 cm treads 2.2 m/s, on the M3 dam's 38 cm 2.9 m/s;
- *  M20's 42 cm keep runMax), crawling × crawl. */
+ *  M21's 42 cm keep runMax), crawling × crawl. */
 /** No flight near: one shared, frozen empty list (StairField.near). */
 const NO_FLIGHTS = Object.freeze([]);
 export const STAIR_PACE = { walk: 0.85, run: 0.75, runMax: 3.0, jog: 7.5, crawl: 0.85 };
@@ -252,13 +252,13 @@ export class StairField {
   ofLink(id) { return this.flights.find((f) => f.link && f.link.id === id) || null; }
 
   /**
-   * A point over the treads of a solid stair link (masonry down to the ground: M20's castle-kit flights) is no ground to
+   * A point over the treads of a solid stair link (masonry down to the ground: M21's castle-kit flights) is no ground to
    * walk to: a man not on its link reaches it by one of its ends. That end — the link's lower one (its foot) or its upper
    * one (its top) — as {x, z, link}: the one on the side of `toward` along the flight (whoever the man is going after:
    * further up the flight than the point, or past its top → the top), or with no `toward` the one the point is nearer
    * along it; null when (x, z) is not over such a flight's run (between its first and last risers, within its width and
    * cheek walls).
-   * (sol/m20-v2: a squad following its leader up M20's S_n aimed at his trail on the treads; the planner took the free
+   * (sol/m20-v2: a squad following its leader up M21's S_n aimed at his trail on the treads; the planner took the free
    * cell nearest that point instead — beside the flight, in the court's corner the re-seated stairs and the crates wall
    * in — and each follower flooded the map for it every quarter of a second.)
    */

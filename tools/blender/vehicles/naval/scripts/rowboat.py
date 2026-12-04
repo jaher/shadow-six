@@ -1,5 +1,5 @@
 # Wooden rowboat: Norwegian clinker-built faering / oselvar type (double-ended, high stems), 2 oars on thole pins.
-# M7, M14, M19 (Marine rows, 2.5 m/s) + dressing in the M7 marina. blender -b ... --python rowboat.py -- wood|painted|winter|burnt|all
+# M7, M14, M20 (Marine rows, 2.5 m/s) + dressing in the M7 marina. blender -b ... --python rowboat.py -- wood|painted|winter|burnt|all
 # Dims: L 3.9 m, B 1.40 m, depth amidships 0.70 m (keel to gunwale), draft 0.20 m light, oars 2.6 m.
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

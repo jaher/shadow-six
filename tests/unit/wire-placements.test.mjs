@@ -1,5 +1,5 @@
 /**
- * Wire pass M4–M20 (docs/barbed-wire.md §12): the wire runs added to the missions (`wx_*`) resolve to a wire type,
+ * Wire pass M4–M21 (docs/barbed-wire.md §12): the wire runs added to the missions (`wx_*`) resolve to a wire type,
  * stand on the ground, and change no enemy route, barracks squad route, vehicle route or commando approach
  * (tests/unit/wire-check.mjs: path lengths with and without them).
  */
@@ -13,10 +13,10 @@ import { loadGrid } from './mission-check.mjs';
 const added = (m) => (m.structures || []).filter((s) => WIRE_ADD.test(s.id ?? ''));
 const withWire = MISSIONS.filter((m) => added(m).length);
 
-test('wire pass: the added runs are wire, with unique ids, on M4–M20 only', () => {
-  assert.ok(withWire.length >= 8, `expected the pass to wire most of M4–M20, got ${withWire.map((m) => m.id)}`);
+test('wire pass: the added runs are wire, with unique ids, on M4–M21 only', () => {
+  assert.ok(withWire.length >= 8, `expected the pass to wire most of M4–M21, got ${withWire.map((m) => m.id)}`);
   for (const m of withWire) {
-    assert.ok(/^m(0[4-9]|1\d|20)$/.test(m.id), `${m.id}: wx_ runs belong to the M4–M20 pass`);
+    assert.ok(/^m(0[4-9]|1[0-46-9]|2[01])$/.test(m.id), `${m.id}: wx_ runs belong to the M4–M21 pass (the original's missions: not our own m15)`);
     const ids = new Set();
     for (const s of added(m)) {
       assert.equal(s.type, 'fence', `${m.id} ${s.id}: a fence structure`);

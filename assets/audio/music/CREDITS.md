@@ -19,9 +19,9 @@ Loudness: front end −18 LUFS, briefings −20, stingers −16, mission score �
 | menu | title, main menu, options, load/save | D minor → F → D minor, 96 | 10.000–160.000 s |
 | campaign_norway | campaign map, Norway (M1–M7) | D Dorian, 72 | 6.667–133.333 s |
 | campaign_africa | campaign map, North Africa (M8–M12) | E Phrygian, 104 | 2.308–73.846 s |
-| campaign_normandy | campaign map, Normandy (M13–M15) | B♭ major ↔ G minor, 108 | 8.889–106.667 s |
-| campaign_rhine | campaign map, the Rhine (M16–M18) | C minor, 84 | 5.714–68.571 s |
-| campaign_reich | campaign map, Final Assault (M19–M20) | F minor (♭II), 120 | 4.000–92.000 s |
+| campaign_normandy | campaign map, Normandy (M13–M16) | B♭ major ↔ G minor, 108 | 8.889–106.667 s |
+| campaign_rhine | campaign map, the Rhine (M17–M19) | C minor, 84 | 5.714–68.571 s |
+| campaign_reich | campaign map, Final Assault (M20–M21) | F minor (♭II), 120 | 4.000–92.000 s |
 | campaign_end | epilogue, End of WWII (once, then menu) | D major → B minor → D, 66 | once |
 | briefing_1 / 2 / 3 | briefing loops (duck −8 dB under the Colonel) | D minor 80 / A minor 90 / G minor 70 | yes |
 | tutorial | tutorials screen | F major / D minor, 100 | 9.600–211.200 s |

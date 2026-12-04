@@ -23,13 +23,13 @@ Hard rules (unchanged):
 
 - **Original map renders** (our own study copies of the full-mission map images already in the scratchpad,
   `refs/missions/*_map_full.jpg`). The crops are in the session scratchpad under `tanks/ref/` (`m02_tanks_crop`,
-  `m08_tanks_crop`, `m08_blockB`, `m13_tanks`, `m17_elev`, `m11_vert_w`, `b6_push`, `b6_roof`). Nothing is copied
+  `m08_tanks_crop`, `m08_blockB`, `m13_tanks`, `m18_elev`, `m11_vert_w`, `b6_push`, `b6_roof`). Nothing is copied
   into the repo.
 - **Docs in this repo:**
   - `docs/building-inventory.md` lines 177-180 and the per-mission lists.
-  - `docs/research.md`: M2 §, M8 §, M13 §, M17 oil fire, B6 `DEPOSEMP`.
+  - `docs/research.md`: M2 §, M8 §, M13 §, M18 oil fire, B6 `DEPOSEMP`.
   - `docs/research-raw/gap-3.md` (M8 tanks with a ladder and guards 26-28 on top).
-  - `docs/research-raw/gap-4.md` (M13 remote charge; M17 valve: "Click several times, until the fuel pours onto
+  - `docs/research-raw/gap-4.md` (M13 remote charge; M18 valve: "Click several times, until the fuel pours onto
     the ground in a steady stream").
 - **Real-world photos** (Wikimedia Commons, used for study only, not shipped):
   - IWM N396 *Raid on the Lofoten Islands, 4 March 1941*, public domain. Commandos watch the fish-oil tanks burn.
@@ -50,9 +50,9 @@ Hard rules (unchanged):
 | **M11** In the Soup (Maradah) | desert | A **W yard cluster of three tall off-white vertical columns** joined by a low pipe run, and a **N pair** next to the rigs. Each column has a **hemispherical dome**, vertical riveted seams and hoop bands, a **side manhole flange**, and a **gooseneck pipe** from the dome down the side to the ground. The base is a round concrete plinth. The pipe run between them is pale, with **red flanges and handwheel valves**, plus ground clutter of small pipes. Grime streaks run down from the dome. | `oil_tanks_vertical` |
 | **M12** Up on the Roof (Tunis) | desert | The inventory lists one horizontal tank. It is **not visible** on the map render we hold. | `fuel_tank_horizontal` (unconfirmed) |
 | **M13** David and Goliath (Le Havre) | coast | NE quay by the battleship berth. **Three teal/grey-green horizontal tanks** lie side by side, touching, on **low steel trestle legs**. One **transverse catwalk with handrails** crosses all three crowns. Each crown has a **round radial manhole lid**. **Rust streaks and scorch/soot blotches** mark the shells. **Hoses lie on the quay** from the heads. Cargo bales and crates stand nearby. | `fuel_tank_horizontal` (quay) |
-| **M17** Before Dawn (Riveauvillé) | temperate | By the inner gateway of the camp. **Two squat vertical cylinders** (green-grey, rust-brown tops, small vent) stand on a **raised steel-grating platform about 3 m up** on steel legs. The platform has a **side ladder** and a railing, and a **pipe drops from the tanks down the frame** (the valve that spills the oil). So "twin tanks on a raised frame" means **vertical** twins, not horizontal. | `fuel_tank_elevated` |
+| **M18** Before Dawn (Riveauvillé) | temperate | By the inner gateway of the camp. **Two squat vertical cylinders** (green-grey, rust-brown tops, small vent) stand on a **raised steel-grating platform about 3 m up** on steel legs. The platform has a **side ladder** and a railing, and a **pipe drops from the tanks down the frame** (the valve that spills the oil). So "twin tanks on a raised frame" means **vertical** twins, not horizontal. | `fuel_tank_elevated` |
 | **B6** Eagle's Nest (Neubrandenburg) | temperate | **Four `DEPOSEMP`**: small **grey two-wheeled tank trailers** (a horizontal tank about 2.2 m long, a drawbar, and a pump or hose reel at the end) parked next to the aircraft. Elsewhere: **three rusty vertical tanks on a raised concrete platform with a stair** beside the workshop, and many **clusters of grey 200 l drums**. | `fuel_tank_pushable`: reuse `vehicles/aircraft/fuel_bowser_*` |
-| M19 | temperate | The object at (0.29, 0.17) is an **octagonal concrete pillbox in a sandbag ring**, not a tank. M19 has no fuel tank. | none |
+| M20 | temperate | The object at (0.29, 0.17) is an **octagonal concrete pillbox in a sandbag ring**, not a tank. M20 has no fuel tank. | none |
 
 Recurring traits of the original:
 1. **The tank is never alone.** Every installation has something to climb: a catwalk, a ladder, a deck or a
@@ -123,7 +123,7 @@ paint **blisters and soots black**. Catwalks twist and hang. Timber burns to cha
 - **Footprints are fixed.**
   - Every model fits the gameplay footprint the mission already declares (w × d × h, local +X = the long axis).
   - feat/align keeps the M2 pair end to end, parallel to the NE palisade, with the same rotation.
-  - feat/missions owns the M8/M11/M13/M17 entries.
+  - feat/missions owns the M8/M11/M13/M18 entries.
   - Only non-blocking dressing may poke past a footprint edge, and at most 0.3 m: hoses, a sign, a drip tray.
     Debris in the destroyed variants stays within the footprint plus 0.5 m.
 - **No interpenetration.**
@@ -156,7 +156,7 @@ paint **blisters and soots black**. Catwalks twist and hang. Timber burns to cha
 - **Gameplay hooks the models must expose** as named nodes, so code can find them:
   - `catwalk`/`deck` (the walkway height, guards' beat);
   - `ladder` (base and head points, written to the sidecar like the M8 `beat`);
-  - `valve` (M17: a handwheel pivot that the `fuel_valve` set-piece can spin);
+  - `valve` (M18: a handwheel pivot that the `fuel_valve` set-piece can spin);
   - `spout` (the oil-spill origin);
   - `blast_origin` (the fx centre).
 
@@ -246,7 +246,7 @@ separate non-blocking dressing piece `oil_pipe_run` (LOW).
 | Paint | **Off-white / ivory** (#D9D3C2), with dust-grey grime rising from the plinth, **oil/grime streaks from the dome down** (`streak_long`, `streak_rain`) and rust at the bands. The flanges and handwheels are signal red (#8E2A22), the pipes pale grey. Stencil `ÖL` with the number on the camera side. |
 | Collision | `tank` (circle), `post` (vent foot). The pipe run is LOW and crossable. |
 
-### 5.5 `fuel_tank_elevated`: M17 raised twin tanks with the oil valve (temperate)
+### 5.5 `fuel_tank_elevated`: M18 raised twin tanks with the oil valve (temperate)
 
 Footprint (feat/missions): **5 × 3 × 6** at `C(33.7, 25)`, rot `CAMP_ROT`. The `fuel_valve` set-piece's `VALVE` is at
 `C(30.2, 25)`, 3.5 m along −u: the valve sits **just beyond the −X end**, and the spill runs toward `GATEWAY`.
@@ -291,11 +291,11 @@ These pieces are built once and placed inside the tank models and by the mission
 | Snow (M1-M5, M7) | Pale cream-grey civil paint (#CFC6AE) or Dunkelgrau (#4C4F52) for military sites | Timber cribs (`log_hewn`), tarred posts, galvanised rails | Gravel, `snow`, plank bund | Snow caps, icicles, wet dark streaks (`streak_rain`), light rust |
 | Desert (M8-M12) | Red-oxide brown (M8), ivory (M11) | Steel in sun-faded sand (#B49C6E), concrete blocks | `sand`, concrete slab and kerb | Sun-chalked crowns, sand drifts, heavy rust, oil stains |
 | Coast (M13-M14) | Teal grey-green (#5E7B76) | Steel trestles, dark grey | Granite setts, concrete pads | Salt rime, rust streaks, soot blotches |
-| Temperate (M6, M15-M20) | Field-grey green (#5B6152) or Dunkelgelb (#9C8B5E, late 1944) | Black-grey steel | Mud, grass edges, gravel | Moss at the feet, rust roofs, rain streaks |
+| Temperate (M6, M16-M21) | Field-grey green (#5B6152) or Dunkelgelb (#9C8B5E, late 1944) | Black-grey steel | Mud, grass edges, gravel | Moss at the feet, rust roofs, rain streaks |
 
 Luminance check: the shell against the ground differs by at least 25 % in every theater (cream on brown and snow
 in M2, dark brown under light grating on sand in M8, teal on grey setts in M13, ivory on ochre in M11, grey-green on
-brown mud in M17).
+brown mud in M18).
 
 ## 7. Damage states
 
@@ -308,7 +308,7 @@ and a **destroyed** GLB. `building-props` already swaps to `_destroyed` on `expl
 | Horizontal (M2, M13) | The shell bursts along the upper seam. Plates **peel outward in petals** around a ragged 2-3 m hole (the Lofoten photo). The far head is **blown off**: it lies dished-side-up 1-2 m beyond the end, inside the footprint plus 0.5 m. The shell **sags onto one saddle** (tilted 4-6°, the other end on the ground). Paint is soot-black over 70 % with blistered edges, and rust shows at the hole. The catwalk twists and hangs off one side, and the stand (M2) leans with charred posts. The bund boards burn to charred stumps with gaps. Ground: a scorch decal and a dark oil-burn pool. Snow: a melted ring (wet dark ground) with snow kept only beyond about 1 m of the bund. |
 | Deck block (M8) | One corner column buckles, so the **deck drops onto the tanks** at that corner (grating bent, rails folded). Two tanks are ruptured (petals), one head is off, and the soot is heavy. The ladder is bent but still attached. The walkway is **removed** in code on destruction (guards can't stand on it). The kerb is cracked. |
 | Vertical column (M11) | The dome is blown off and lies on the sand. The shell is split vertically and peeled from the top for about half its height. The gooseneck is torn and hanging. The plinth survives, with soot streaks up from the base and pipe-run flanges blown at the nearest joint. |
-| Elevated (M17) | The legs on the −X side buckle, the deck tilts about 20° and one tank has toppled against the rail, split. The other is scorched and upright. The valve pipe is torn. |
+| Elevated (M18) | The legs on the −X side buckle, the deck tilts about 20° and one tank has toppled against the rail, split. The other is scorched and upright. The valve pipe is torn. |
 
 As built (2026-10-01), where the footprints forced a change: the far head of a horizontal tank cannot lie 1-2 m beyond
 the end (the M2 pair stands 1 m apart end to end, the quay tanks 0.4 m inside their ends), so it is torn off and
@@ -357,9 +357,9 @@ shipped GLB stays under 1 MB after gltfpack, and the AO is baked per LOD.
 | **M11** | `tank_w1-3` (`fueltank`), `tank_q1/q2` (`barrels`), all `oil_tanks_vertical` r 1.75 h 7 | `oil_tank_column`/`_b` + `oil_pipe_run` | desert |
 | M12 | one `fuel_tank_horizontal` per the inventory (not placed by feat/missions, not seen on the map render) | `fuel_tank_h_cradle` desert tint on concrete saddles, if it is placed | desert |
 | **M13** | `fuel_1` 12 × 4.5 × 5, `fuel_2` 11 × 4.5 × 5 (`fuel_tank_horizontal`, rot −10°, objective, chain) | `fuel_tank_quay_12`, `fuel_tank_quay_11` | coast |
-| **M17** | `fuel_tank` 5 × 3 × 6 (`fuel_tank_elevated`), `fuel_valve` set-piece | `fuel_tank_elevated` | temperate |
+| **M18** | `fuel_tank` 5 × 3 × 6 (`fuel_tank_elevated`), `fuel_valve` set-piece | `fuel_tank_elevated` | temperate |
 | **B6** | 4 `DEPOSEMP` pushables (not in the repo yet) | `vehicles/aircraft/fuel_bowser_grey` (existing) | temperate |
-| M19 | none (the suspected tank is a pillbox) | none | |
+| M20 | none (the suspected tank is a pillbox) | none | |
 
 Variant resolution needs no mission-data changes:
 - `fuel_tank_horizontal` resolves by theater and footprint aspect: a deck block when w/d < 1.6, a quay tank when
@@ -394,12 +394,12 @@ Variant resolution needs no mission-data changes:
 5. **Hooks.**
    - fx `blast_origin` for `_structureBlast`.
    - M8: walkway removal on destruction.
-   - M17: the `valve` node spins with each `fuel_valve` click, and the spill grows from `spout`.
+   - M18: the `valve` node spins with each `fuel_valve` click, and the spill grows from `spout`.
    - `oil_pipe_run` is generated per cluster in `building-props`.
 6. **Tests.** Every test must stay green: `node tests/unit/run.mjs` and `node tests/run.mjs` in the worktree.
    - Unit tests: variant resolution (§9 rule), mirror choice for the M2 pair, catalogue entries.
    - GPU tests:
-     - the M2, M8 (feat/missions), M13 and M17 tanks load as library models;
+     - the M2, M8 (feat/missions), M13 and M18 tanks load as library models;
      - footprint containment, so the model stays inside w × d with ≤ 0.3 m dressing;
      - clip audit clean;
      - destroyed swap.
@@ -433,7 +433,7 @@ matte soot-black shell (`ft.BURNT_MAT`), so they read charred, not taupe.
 | `fuel_tank_horizontal`, deck block (M8) | `fuel_tank_farm_9x7`, `fuel_tank_farm_85x63` (+ `_destroyed`) | §5.2 (twin fat maroon tanks under the deck, ladder at the mission ladder's x). The grating is the alpha-cutout `fuel_grating`. The mission walkway gets no plank deck from `map-builder` (the model has its own grating). On destruction the walkway goes (see below). |
 | `fuel_tank_horizontal`, quay (M13) | `fuel_tank_quay_12`, `fuel_tank_quay_11` (+ `_destroyed`) | Coast (also temperate). The ladder has no cage (it would overhang the end by 0.6 m). |
 | `oil_tanks_vertical` (M11) | `oil_tank_column`, `oil_tank_column_b` (+ `_destroyed`) + the procedural pipe run | Only for a column footprint (round, or h ≥ 5): M8's `drums_w1/w2` (`barrels`, w × d, h 2.2) stay drum piles and get the barrel blast. M11's quarry pair (explosive `barrels`) is built by `map-builder` as the library column with a HIGH r 1.75 footprint, cannot be carried, and leaves its wreck when it bursts. |
-| `fuel_tank_elevated` (M17) | `fuel_tank_elevated` (+ `_destroyed`) | glTF node `valve`; sidecar anchors `valve` and `spout` (tip 0.48 m from the mission's VALVE). |
+| `fuel_tank_elevated` (M18) | `fuel_tank_elevated` (+ `_destroyed`) | glTF node `valve`; sidecar anchors `valve` and `spout` (tip 0.48 m from the mission's VALVE). |
 | round `fueltank`, no variant | `fuel_tank_vertical_t` (+ `_destroyed`) | Temperate squat vertical tank; the sandbox depot (`m00`, r 2). Desert round tanks get `oil_tank_column`. |
 | `fuel_tank_pushable` (B6) | — | Reuses the vehicle library's `fuel_bowser_*`, as §5.6 says. |
 
@@ -444,7 +444,7 @@ before the generic variant choice, so missions need no data changes. Every type 
 **Destruction (§7, wired).**
 - `Interactable._applyDestroyedState` keeps a fuel structure's footprint blocked (`fuelWreckNav`: HIGH when 0.6 h ≥ 1.5 m)
   instead of clearing it, so reacting guards walk around the wreck, never onto it.
-- A walkable deck over the footprint (M8's mission walkways, M17's library grating: any cells standing > 1 m above the
+- A walkable deck over the footprint (M8's mission walkways, M18's library grating: any cells standing > 1 m above the
   surrounding ground) falls: its cells drop to the ground and join the wreck's footprint (M8: LOW over the collapsed
   −X/+Z quarter, HIGH elsewhere), every ladder link ending on it is disabled, and anyone standing on it dies with it.
 - `fx.js` `_structureBlast` now reads the mission def from the interactable (`params.structure`; before, every fuel
@@ -456,7 +456,7 @@ before the generic variant choice, so missions need no data changes. Every type 
 
 **Hooks (§10.5).**
 - M8 walkway removal: above.
-- M17 (`src/art/fuel-hooks.js`): every `device` event within 1.5 m of the spout (the `fuel_valve` set-piece's valve
+- M18 (`src/art/fuel-hooks.js`): every `device` event within 1.5 m of the spout (the `fuel_valve` set-piece's valve
   device) turns the handwheel a third of a turn; from the third use the spout pours (stream + spreading pool). The
   set-piece's placeholder post at VALVE is hidden; the pour stops when the wreck swaps in.
 - M11 pipe runs: `src/art/fuel-pipes.js` (§5.4).
@@ -500,11 +500,11 @@ Tests:
   footprint + 0.5 m, fire + smoke, footprints still HIGH, no guard on a wreck after 25 s of reaction, the static clip
   audit after the blast finds nothing new around the depots, objective done.
 - `tests/fuel-tanks-yard-{desert,coast,temperate}.test.mjs` (GPU) load `src/missions/dev/tank-yard.js`, the M8/M11/
-  M13/M17 tank defs of feat/missions copied into one dev map: assets per structure, containment, 3 pipe runs, the M8
+  M13/M18 tank defs of feat/missions copied into one dev map: assets per structure, containment, 3 pipe runs, the M8
   deck walkable with a guard on it; then the bomb at tank_b (wreck, deck down, guard dead, ladder off), a shot quarry
-  column, the quay pair, and the M17 valve (spout ≤ 0.5 m from VALVE, wheel turns, pour) and its wreck.
+  column, the quay pair, and the M18 valve (spout ≤ 0.5 m from VALVE, wheel turns, pour) and its wreck.
 
 Screenshots (default camera, pitch 40°, yaw 15°): `docs/screenshots/tanks-m02-before-after-z1.jpg`, `-z2.jpg`,
 `tanks-m02-destroyed.jpg`, `tanks-m08-before-after.jpg`, `tanks-m11-before-after.jpg`, `tanks-m13-before-after.jpg`,
-`tanks-m17-before-after.jpg` (zoom 1 above, zoom 2 below), and the studio sheets `tanks-studio-snow.jpg`,
+`tanks-m18-before-after.jpg` (zoom 1 above, zoom 2 below), and the studio sheets `tanks-studio-snow.jpg`,
 `tanks-studio-desert.jpg`, `tanks-studio-destroyed.jpg` (kit review renderer, zoom 1).

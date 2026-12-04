@@ -1,4 +1,4 @@
-"""Prisoner stockade kit (M10 desert cage, M17 Riveauvillé camp; Stalag-type): 12 m double barbed-wire fence (posts with
+"""Prisoner stockade kit (M10 desert cage, M18 Riveauvillé camp; Stalag-type): 12 m double barbed-wire fence (posts with
 angled outriggers, horizontal + diagonal strands, concertina between the fences, warning rail inside, floodlight pole)
 and a gate set (sally-port: outer + inner double gates with braced frames and wire mesh, guard hut, striped barrier
 boom, sign, lamp). Towers = watchtower asset. Outside = south (-Y); segment runs along X centred on the pivot.

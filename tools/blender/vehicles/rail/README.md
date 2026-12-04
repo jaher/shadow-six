@@ -28,7 +28,7 @@ Pipeline = cars_moto/naval `veh.py` (kit parts, COLOR_0 weathering, LOD0-2, bake
 | wagon_flat (R10 + military load) | wagon_flat.py | brown, winter, burnt | tarpaulin stack + ammunition boxes (`load` toggle) |
 | wagon_tank (Kesselwagen) | wagon_tank.py | grey, winter, burnt | dome hatch, outlet valve socket + fuel_leak emitter; burnt = torn tank |
 | coach (Donnerbuechse) | coach.py | green, winter, burnt | end doors, platforms, seats, hide-inside |
-| tram_fr (French 2-axle motrice, metre gauge) | tram_fr.py | green, burnt | trolley pole + retrievers (node trolley_pole: pitch/yaw), tall wooden-framed windows, route board, lifeguard trays, resistor grids, sliding bulkhead doors, M15 hide socket |
+| tram_fr (French 2-axle motrice, metre gauge) | tram_fr.py | green, burnt | trolley pole + retrievers (node trolley_pole: pitch/yaw), tall wooden-framed windows, route board, lifeguard trays, resistor grids, sliding bulkhead doors, M16 hide socket |
 | mine_tipper (Muldenkipper V-skip, 600 mm) | mine_carts.py | rust, winter | deep V skip on rocker arcs rolling on cradle rails: tip +-48 deg = rotate about the rocker centre + translate R*theta; coal toggle, push socket |
 | mine_cart (box coal tub, 600 mm) | mine_carts.py | rust, winter | end door, coal toggle |
 | railgun_k5 (K5(E) "Leopold") | railgun_k5.py | grey, dak, winter, burnt | 2 x 12-wheel bogies (4 trucks), gun node elevation 0..50, hoist, ladder_foot socket (M6 charge) |

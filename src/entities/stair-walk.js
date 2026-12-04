@@ -248,7 +248,7 @@ export function railPath(u, path, goal = null) {
             }
             const prev2 = out[out.length - 2];
             out.splice(out.length - 1, 0, A);
-            // (from beside its cheek walls: round their end, not across its corner — M20's S_n3 head, its walls' ends
+            // (from beside its cheek walls: round their end, not across its corner — M21's S_n3 head, its walls' ends
             // standing on the wall walk)
             const C = roundEnd(g, st, ux, uz, lf, u, prev2, A);
             if (C) out.splice(out.length - 2, 0, C);
@@ -291,7 +291,7 @@ const CHEEK = 0.3;
 
 /**
  * A man's line between P (beside a stair link's flight, near its end E) and A (out along its line from E): when it
- * cuts the corner of its cheek walls' end — his body over their ends, which stand to E (M20's S_n3 head on the wall
+ * cuts the corner of its cheek walls' end — his body over their ends, which stand to E (M21's S_n3 head on the wall
  * walk) — the point to go by first: out past their end as far as his body, level with P. null when the line is clear,
  * or no such point is ground at E's level. (ux, uz): the link's line out of E.
  */
@@ -317,7 +317,7 @@ function roundEnd(g, E, ux, uz, f, u, P, A) {
 
 /**
  * A man walking past a stair link's flight (not on it: its men keep to the link's line) at its foot's level: kept off
- * its solid masonry and cheek walls (M20's stone flights) — out to their outer face and his body's width.
+ * its solid masonry and cheek walls (M21's stone flights) — out to their outer face and his body's width.
  */
 function besideLinkFlight(u) {
   const F = u.world?.grid?.flights, y = u.y ?? 0;
@@ -349,7 +349,7 @@ export function onStairRun(u) {
  * On a flight's run (onStairRun), or within `pad` m of its foot or head with his way taking him onto it or just off it
  * (the waypoint he walks to, the next or the last is the flight's link): the stride a runner shows there (Unit._heelBlocked
  * → the brisk stair walk) is set before the first tread, not on it. (A run's clip handed over to the walk 0.3 m before
- * the head crossfaded over the first treads: a Green Beret running down M20's S_sw from a standstill 0.6 m before its
+ * the head crossfaded over the first treads: a Green Beret running down M21's S_sw from a standstill 0.6 m before its
  * head re-planted a foot on its tread and then skipped seven — stairs-matrix.)
  */
 export function nearStairRun(u, pad = 1.0) {

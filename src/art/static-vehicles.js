@@ -94,7 +94,7 @@ export function fitOnFootprint(model, fp, k = 1.1) {
   return Math.max(0.6, Math.min(1, (fl * k) / L, (fw * k) / W));
 }
 
-/** Static gun variants with a procedural kit model (art/field-guns.js, placed by scripts/m20-art.js). */
+/** Static gun variants with a procedural kit model (art/field-guns.js, placed by scripts/m21-art.js). */
 export const FIELD_GUN_VARIANTS = new Set(['flak38_quad_towed', 'flak38_quad_round_emplacement', 'towed_field_gun']);
 
 /**
@@ -111,7 +111,7 @@ export function dressStaticVehicles(world, def) {
     if (!isStaticVehicle(s.type, s.def) || !s.object3d) continue;
     const asset = staticVehicleAsset(s.type, s.def?.variant, s.def);
     if (!asset || !resolveVehicle(asset)) {
-      // the field guns the library lacks are drawn by art/field-guns.js (M20's art pass, the only mission using them)
+      // the field guns the library lacks are drawn by art/field-guns.js (M21's art pass, the only mission using them)
       const kit = FIELD_GUN_VARIANTS.has(s.def?.variant);
       noteVehicleArt(`${id} (${s.type}${s.def?.variant ? ' ' + s.def.variant : ''}): ${kit ? 'kit model (art/field-guns.js)' : 'no library model (placeholder)'}`);
       continue;
@@ -134,7 +134,7 @@ export function dressStaticVehicles(world, def) {
     if (Number.isFinite(s.def?.vehicleArtY)) holder.position.y = s.def.vehicleArtY;
     // `vehicleArtX` (m): slid along the structure heading (M7: each U-boat's tower over its gameplay tower block)
     if (Number.isFinite(s.def?.vehicleArtX)) holder.position.x = s.def.vehicleArtX;
-    // an 'overturned' wreck (e.g. M15's car_wreck_overturned) lies on its roof: rolled 180 deg about its long axis
+    // an 'overturned' wreck (e.g. M16's car_wreck_overturned) lies on its roof: rolled 180 deg about its long axis
     const flip = /overturned/.test(String(s.def?.variant || '')) ? new THREE.Group() : null;
     // a sunken wreck (M4's tank in the inlet, art pass): `sink` m down, `list` / `trim` degrees of roll / pitch, on an
     // ice crust (`ice`: the walkable platform round it, drawn as rafted pack ice at the deck level)

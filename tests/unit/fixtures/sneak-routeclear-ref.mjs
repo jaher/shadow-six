@@ -1,5 +1,5 @@
 /**
- * Reference copy of sneak.mjs routeClearGen / walkerSees / staticSees / headsOf as they were before the M16 perf pass
+ * Reference copy of sneak.mjs routeClearGen / walkerSees / staticSees / headsOf as they were before the M17 perf pass
  * (master 9bae3a038), with the small private helpers they use: the oracle of sneak-routeclear-exact.test.mjs. The
  * shared helpers that pass did not change (predict, walking, wheeling, postHeadings, viewersOf, seesAny, walkerViews,
  * dummyAt) are the live ones: both sides must use the same.

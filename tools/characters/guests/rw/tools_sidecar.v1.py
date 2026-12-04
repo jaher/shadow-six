@@ -5,9 +5,9 @@ OUT = os.path.join(G, 'out')
 anims = json.load(open(os.path.join(G, '..', 'out', 'anims.json')))
 gan = json.load(open(os.path.join(OUT, 'guest_anims.json')))
 NAMES = {'mcrae': ('guest', 'Capt. Gregor McRae, RAF pilot'), 'informer': ('guest', 'The Informer'), 'gilbert': ('guest', 'Claude Gilbert'),
-         'prisoner_farmhand': ('guest', 'M17 prisoner: young farmhand'), 'prisoner_worker': ('guest', 'M17 prisoner: worker'),
-         'prisoner_oldman': ('guest', 'M17 prisoner: older man'), 'prisoner_clerk': ('guest', 'M17 prisoner: clerk'),
-         'colonel_bust': ('briefing', 'Colonel Montague Smith (silhouette only)'), 'civ_tram_driver': ('civilian', 'M15 tram driver')}
+         'prisoner_farmhand': ('guest', 'M18 prisoner: young farmhand'), 'prisoner_worker': ('guest', 'M18 prisoner: worker'),
+         'prisoner_oldman': ('guest', 'M18 prisoner: older man'), 'prisoner_clerk': ('guest', 'M18 prisoner: clerk'),
+         'colonel_bust': ('briefing', 'Colonel Montague Smith (silhouette only)'), 'civ_tram_driver': ('civilian', 'M16 tram driver')}
 for rep in sorted(glob.glob(os.path.join(OUT, '*.report.json'))):
     r = json.load(open(rep)); cid = r['id']
     if cid not in NAMES:

@@ -5,6 +5,8 @@
  * @module art/unit-anim-map
  */
 
+import { seedKey } from '../core/mission-ids.js'; // (the coat hash takes the id a mission had before the 2026-12 renumbering)
+
 /** Clip candidates (first one the character has wins) per gameplay name, for humans. */
 const HUMAN = {
   idle: ['idle'], walk: ['walk'], run: ['run'], crawl_idle: ['crawl_idle'], crawl: ['crawl'], swim: ['swim', 'swim_idle'],
@@ -180,7 +182,7 @@ export function lookType(spawn, theater, missionId) {
   const t = spawn.soldierType || 'soldier';
   if (!LINE.has(t)) return t;
   if (theater === 'desert') return 'afrika';
-  if (theater === 'snow' || theater === 'winter') return fnv1a(`${missionId}:${spawn.id}:coat`) % 100 < 50 ? 'winter' : t;
+  if (theater === 'snow' || theater === 'winter') return fnv1a(`${seedKey(missionId)}:${spawn.id}:coat`) % 100 < 50 ? 'winter' : t;
   return t;
 }
 

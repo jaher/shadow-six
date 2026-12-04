@@ -1,7 +1,7 @@
 /**
  * The library's ruined models dressed with the ruin kit (art/ruin-kit.js; user 2026-11-10: "Buildings in ruins should
  * look more realistic"): the bombed brick / stone shells (house_bombed_a, house_bombed_b: M4's farm ruins and ruined
- * house, M6's ruin_s, M7's ruins field, M15's bombed block), the Norwegian field-stone ruins and rubble (M1, M4), the
+ * house, M6's ruin_s, M7's ruins field, M16's bombed block), the Norwegian field-stone ruins and rubble (M1, M4), the
  * desert tower stub and mud arch (M10, M11) and the bombed log manors' upper floors (M6).
  *
  * The models stay as they are (their meshes are what the gameplay stamps measure); the dressing is a visual-only group

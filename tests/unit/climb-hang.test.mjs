@@ -1,7 +1,7 @@
 /**
  * A climber who stops halfway over a wall (right-click: he hangs on it) and is then ordered on finishes the climb from
  * where he hangs (Unit._planFromClimb, as halfway up a ladder). Before: the new path started on the ground at the
- * link's foot, so he dropped back to it and climbed again from the bottom. M20's dossier: "The GB can stop mid-climb
+ * link's foot, so he dropped back to it and climbed again from the bottom. M21's dossier: "The GB can stop mid-climb
  * ... and wait for e1" [P "click below and then above you"] (sol/m20).
  */
 import { test, assert } from './lib.mjs';
@@ -9,7 +9,7 @@ import { makeSim } from './abilsim.mjs';
 import { getMission } from '../../src/missions/index.js';
 
 test('climb: hanging halfway up the wall, a new move order finishes the climb from his height (no drop to the foot)', () => {
-  const s = makeSim(getMission('m20'), { brains: false });
+  const s = makeSim(getMission('m21'), { brains: false });
   const gb = s.cmd('greenberet');
   gb.issue({ type: 'move', x: 15, z: 75.9 });
   s.run(40, () => (gb.y || 0) > 6);

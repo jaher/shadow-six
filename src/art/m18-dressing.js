@@ -1,59 +1,57 @@
 /**
- * M18 The Force of Circumstance (the Maas bridge north of Liège again, 16 December 1944) second art pass: set dressing,
- * kept in its own module so the mission file only spreads it in (as M16's art/m16-dressing.js). Every piece that blocks
- * stands ≥ 1 m off every guard's post and beat, the barracks squads' runs and the vehicle routes (≥ 4 m off the
- * dossier's solution spots, ≥ 8 m off the start; tests/unit/art-m18.test.mjs). What blocks is drawn and what is drawn
- * blocks (the buffer stop, the cable drum and the boat B.LOW on their footprints, the jeep by its drawn body).
+ * M18 Before Dawn (Riveauvillé, Alsace, 28 November 1944) second art pass: set dressing, kept in its own module so the
+ * mission file only spreads it in (as M17's and M19's). Every piece that blocks stands ≥ 6 m off every guard's post and
+ * beat, the patrols' and squads' runs and the vehicle routes, and off the spots the M18 solution work uses
+ * (tests/unit/art-m18.test.mjs). What blocks is drawn and what is drawn blocks: the vineyard's trellis rows B.FENCE (they
+ * stop feet, not eyes), the beet clamp B.LOW on its footprint; the ploughing and the paving are visual only.
  *
- * - the station: the freight wagon stood on the grass — the stub siding it stands on now runs in from the NE map edge
- *   under it and ends at a rail-built buffer stop with its Sh 2 board, 1.6 m short of the station's NE gable
- * - the bridge island: the green case of German charges is drawn as one (art/explosives-case.js; it drew as two bare
- *   plank crates), with a reel of firing cable beside it, and the garrison's rowing boat lies keel up on the S beach
- * - the E village: Belgian setts round the fountain (visual only, as M16: the beats cross the square)
- * - the SE fields: the line is giving way — a US jeep caught by a shell on the field W of the start walls, burnt out
- *   beside the crater
+ * - the N bank: the E end of the rail-fenced field E of the Kommandantur is a vineyard — four rows of bare November
+ *   vines on the high Alsatian trellis (art/vineyard.js), 2 m inside the fence
+ * - the field W of the camp, between its W wall and the S road: ploughed for the winter (one soft-edged soil mesh draped
+ *   on the drawn ground, its ridges a few cm high, art/field-clamp.js), the beet lifted and clamped at its S headland
+ * - the Kommandantur's setts laid at its front door (they lay 4 m E of it, under the tree round the stores)
+ * @module art/m18-dressing
  */
+import { vineNavParts, VINE } from './vineyard.js';
+
 const deg = (d) => (d * Math.PI) / 180;
 /** A point in a frame (+x along `rot`, +z its door side) → world [x, z]. */
 const local = (cx, cz, rot, lx, lz) => [cx + lx * Math.cos(rot) - lz * Math.sin(rot), cz + lx * Math.sin(rot) + lz * Math.cos(rot)];
-const R45 = deg(-45);
+const r2 = (v) => Math.round(v * 100) / 100;
 
-// --- the stub siding under the freight wagon (wagon_1 at (194, 19.5), rot −45: its axis is the siding's centre line)
-const WAGON = [194, 19.5];
-/** A point `a` m along the siding from the wagon's centre (+ towards the NE map edge). */
-const sid = (a) => local(WAGON[0], WAGON[1], R45, a, 0);
-/** The buffer stop's centre: its beam face 1 m short of the wagon's SW buffers (a −6), its back 1.6 m off the gable. */
-export const BUFFER_AT = sid(-6.65);
-/** Past the wagon's NE buffers the siding swings 6° towards the main line it leaves off the map (its junction is out
- *  there): its last 7 m end 2.3 m past the NE edge and the edge extension carries it on along that heading. (The
- *  heading also keeps the apron's forest as it was: the extension's levelled band takes no apron tree — straight on
- *  at −45° it took four, and art/apron.js seeds each tree's look by its index, so every one after them changed.) */
-const SWING = local(...sid(5.4), deg(-39), 7, 0);
-/** The siding's run: from past the NE map edge, round the swing, to the buffer stop. */
-export const SIDING = [SWING, sid(5.4), BUFFER_AT];
+// --- the N bank vineyard: the E end of the rail-fenced field, x 58.5–68, its first row 2 m S of the fence along z 27. The
+// field's W part stays grass: the M18 solution work draws e22 off his beat with a shot fired there (52, 33) and steps
+// aside to (55, 31) (fix round 1: the rows ran x 44–68 over both spots)
+const VROWS = 4, VX0 = 58.5, VX1 = 68, VW = VX1 - VX0;
+const vineyard = { id: 'vineyard_n', type: 'crates', variant: 'vineyard', label: 'Vineyard', x: (VX0 + VX1) / 2, z: r2(29 + ((VROWS - 1) * VINE.gap) / 2), rot: 0,
+  w: VW, d: r2((VROWS - 1) * VINE.gap + 1), h: VINE.h, rows: VROWS, block: 3, fixed: true };
+vineyard.navParts = vineNavParts(vineyard);
 
-// --- the bridge island: the case at (50.5, 88.5) rot 30
-const CASE = [50.5, 88.5], CASE_ROT = deg(30);
+// --- the ploughed field W of the camp: its long sides along the camp's W wall (62°, the furrows' heading; the E side 1.5 m
+// off the wall), its ends on the headlands — the N one across the field, the S one along the beet clamp by the road.
+// tree_12 stands at its W side, pole_3 off its SW corner. (fix round 1: the W side ran 18° across the furrows, so the
+// ridges' square ends stepped down it in 2 m stairs)
+const FD = deg(62), FO = [49.86, 149.88];
+const F = (u, v) => [r2(FO[0] + u * Math.cos(FD) - v * Math.sin(FD)), r2(FO[1] + u * Math.sin(FD) + v * Math.cos(FD))];
+/** NW, NE, SE, SW. */
+export const FIELD_W = [F(-5.82, 12.2), F(0, 0), F(14.6, 0), F(10.37, 12.2)];
+const clamp = { id: 'clamp_s', type: 'crates', variant: 'beet_clamp', label: 'Beet clamp', x: 46, z: 165.4, rot: deg(-9), w: 9, d: 2.4, h: 1.0, block: 1, fixed: true };
+/** The clamp's ends (its axis) in the world. */
+const clampEnds = [-1, 1].map((sg) => local(clamp.x, clamp.z, clamp.rot, (sg * clamp.w) / 2, 0).map(r2));
+/** The ploughed field (art/field-clamp.js buildPloughedField): ridges along the field, headlands across its ends, the soil
+ *  trodden flat round the clamp where the carts loaded; drawn by the mission's visuals. */
+export const M18_FIELD = { poly: FIELD_W, dir: FD, spacing: 0.7, height: 0.085, head: 2.6, seed: 1944,
+  aprons: [{ a: clampEnds[0], b: clampEnds[1], r: clamp.d / 2 + 1 }] };
 
 export const M18_DRESSING = [
-  // --- the station
-  { id: 'siding_n', type: 'rail_track', points: SIDING },
-  { id: 'buffer_n', type: 'crates', variant: 'buffer_stop_std', label: 'Buffer stop', x: BUFFER_AT[0], z: BUFFER_AT[1], rot: R45, w: 1.3, d: 2.4, h: 1.4,
-    block: 1, fixed: true },
-  // --- the bridge island
-  { id: 'reel_case', type: 'crates', variant: 'cable_drum', label: 'Firing cable', x: local(...CASE, CASE_ROT, 1.6, -0.2)[0], z: local(...CASE, CASE_ROT, 1.6, -0.2)[1],
-    rot: deg(-30), w: 0.9, d: 0.7, h: 0.9, block: 1, fixed: true },
-  { id: 'boat_isl', type: 'crates', variant: 'boat_beached_overturned', x: 44.2, z: 101.6, rot: deg(-4), w: 4, d: 1.8, h: 1, block: 1, fixed: true,
-    vehicleArt: 'rowboat', vehicleArtHide: ['oar_l', 'oar_r'] },
-  // --- the SE fields: the burnt-out jeep by its shell crater
-  { id: 'jeep_wreck', type: 'crates', variant: 'jeep_wreck_burnt', label: 'Burnt-out jeep', x: 186.2, z: 138.6, rot: deg(-30), w: 3.4, d: 1.6, h: 1.4,
-    block: 1, fixed: true, vehicleArt: 'willys_mb', wreck: true },
-  { id: 'crater_se', type: 'crater', x: 183, z: 141.4, r: 1.4 }, // (its rim and clods reach 2.1 m: 0.6 m short of the jeep's tail)
+  vineyard,
+  clamp, // the beet clamp along the field's S headland
 ];
 
-/** Setts round the village fountain (visual only), as M16's. */
-const F = (lx, lz) => local(178.2, 95.8, R45, lx, lz);
-export const M18_PAVEMENTS = [
-  { id: 'pave_fountain', surface: 'belgian', points: [F(-4.5, -3.2), F(-3.2, -4.5), F(3.2, -4.5), F(4.5, -3.2), F(4.5, 3.2), F(3.2, 4.5), F(-3.2, 4.5), F(-4.5, 3.2)],
-    wear: 0.6, weeds: 0.45, cracks: 0.3, puddles: 0.15, edge: 'ragged', grid: false },
-];
+/** The field's bare earth (terrain): the ploughing and the clamp's footprint (no grass through the soil). */
+export const M18_TERRAIN = [{ type: 'poly', terrain: 'ground', points: FIELD_W },
+  { type: 'poly', terrain: 'ground', points: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => local(clamp.x, clamp.z, clamp.rot, a * (clamp.w / 2 + 0.5), b * (clamp.d / 2 + 0.5)).map(r2)) }];
+
+/** The Kommandantur's setts: from its front door (27.14, 44.14; the house faces 46°, SE) out to the HQ spur's end. */
+const D = (lx, lz) => local(27.14, 44.14, deg(-44), lx, lz).map(r2);
+export const M18_PAVE_HQ = [D(-2.4, 0.1), D(3.0, 0.1), D(4.6, 3.6), D(3.6, 5.2), D(-1.6, 3.4)];

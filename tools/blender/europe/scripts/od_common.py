@@ -1,4 +1,4 @@
-"""Shared helpers for the M19 Oldenburg coal-mine / V2-base assets (Lower Saxony, January 1945: frost, coal dust,
+"""Shared helpers for the M20 Oldenburg coal-mine / V2-base assets (Lower Saxony, January 1945: frost, coal dust,
 no snow cover). argv after '--': outroot variant seed."""
 import sys, os, math
 sys.path.insert(0, '<claude-tmp>')

@@ -1,6 +1,6 @@
 /**
  * The film's AAC bitrate, checked before the film is encoded. ffmpeg's native AAC encoder now and then puts a burst of full-scale
- * samples on one channel at a sharp transient (M16's film: the Sniper's bolt click, 12 samples up to +0.6 dBFS in a soundtrack that
+ * samples on one channel at a sharp transient (M17's film: the Sniper's bolt click, 12 samples up to +0.6 dBFS in a soundtrack that
  * peaks at -5.5 dBFS before the encoder), and it does so at one bitrate and not at the next (192k and 256k, not 160k or 224k). The
  * soundtrack is encoded alone first, decoded and measured; a bitrate whose decode peaks over the limit is passed over for the next one.
  * Used by mix-video.mjs; the unit tests (tests/unit/mission-film.test.mjs) cover the parsing and the choice.

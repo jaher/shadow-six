@@ -3,7 +3,7 @@
  * shared 'use' ability (Hand / lever cursor) operates. Behaviour comes from hooks passed by the owning
  * set-piece: `onUse(commando, device) → bool|void`, `canUseFn(commando, device) → true|reason`.
  * Emits `device {id, sfx, x, z, on}` on every use (audio, AI "door seen used"). Placeholder mesh: a post
- * with a lever box (optional `light: true` adds a red lamp; `blink` makes it flash, §7.1 M20).
+ * with a lever box (optional `light: true` adds a red lamp; `blink` makes it flash, §7.1 M21).
  * @module missions/setpiece-device
  */
 

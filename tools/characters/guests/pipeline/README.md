@@ -124,8 +124,8 @@ const W = await loadWeapons('out/weapons.glb'); equip(h, W, 'kar98k');   // re-s
 - `web/guestkit.js`: `loadGuestLib()` = `commandos_b/out/anims.glb` (rework gaits, crawl v2, prone death) + `guests/out/guest_anims.glb` overlay (guest clips win);
   `createGuest(tpl, lib, {id})` wraps `charkit.createHumanoid` (charkit/ground/synth/weapons copied from commandos_b; previous guests copies in `web/orig_r1/`).
   - speed picks the gait: walk -> walk | walk_fast, run -> run_slow | run | run_fast, tied_walk -> tied_walk | tied_walk_fast.
-  - `setTied(bool)`: idle/walk/run -> tied_idle/tied_walk (run capped at 2.3 m/s). `setFollowing(bool)`: idle/walk -> follow_idle/follow_walk (M17 single file).
-  - M17 guests (Gilbert + 4) cannot crawl: crawl/crawl_idle -> crouch_walk/crouch_idle.
+  - `setTied(bool)`: idle/walk/run -> tied_idle/tied_walk (run capped at 2.3 m/s). `setFollowing(bool)`: idle/walk -> follow_idle/follow_walk (M18 single file).
+  - M18 guests (Gilbert + 4) cannot crawl: crawl/crawl_idle -> crouch_walk/crouch_idle.
   - stand -> crawl plays go_prone first; crawl -> stand plays get_up; die while running -> die_run_{0,25,50,75} (nearest run phase),
     forward fall, root moved 1.3 m on completion -> dead_prone. Posture changes fade 0.35 s.
   - clips with meta.travel / travelYaw / next (die_run*, board_boat, board_truck, board_car): at the end guestkit moves/turns the root and plays `next` with no fade.

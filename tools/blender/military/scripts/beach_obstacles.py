@@ -1,4 +1,4 @@
-"""Atlantic Wall beach and anti-tank obstacles (M14 La Riviere; also M6/M8/M10/M11/M15 belts):
+"""Atlantic Wall beach and anti-tank obstacles (M14 La Riviere; also M6/M8/M10/M11/M16 belts):
  tetra    = concrete tetrahedron (Tetraeder), 1.4 m, chamfered edges, wet/weed tide band, a Teller mine strapped on top
  teeth    = one dragon's tooth (Hoeckerhindernis), 1.2 m truncated pyramid on its footing, formwork lifts, moss
  hedgehog = Czech hedgehog: three 1.8 m L-angle steel beams riveted through gusset plates, rusted, sand drift

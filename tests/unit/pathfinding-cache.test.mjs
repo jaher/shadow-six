@@ -8,7 +8,7 @@ import { avoidMask, inflationTiers } from '../../src/world/body-clearance.js';
 
 function rng(seed) { return () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648); }
 
-for (const id of ['m03', 'm11', 'm20']) {
+for (const id of ['m03', 'm11', 'm21']) {
   test(`${id}: paths answered from the tick's memo are the paths fresh searches find`, () => {
     const { world: w } = headlessMission(id);
     const g = w.grid, r = rng(id.length * 7919 + 17);
@@ -33,7 +33,7 @@ for (const id of ['m03', 'm11', 'm20']) {
 }
 
 test('World.findPath: a query repeated in the same tick gets the same path, its own copy', () => {
-  const { world: w } = headlessMission('m20');
+  const { world: w } = headlessMission('m21');
   const a = w.findPath(20, 75, 60, 77, { role: 'enemy' }), b = w.findPath(20, 75, 60, 77, { role: 'enemy' });
   assert.ok(a && b, 'a path');
   assert.equal(JSON.stringify(a), JSON.stringify(b));

@@ -4,7 +4,7 @@
  *  - the clothing flutter (art/cloth-wind.js) measured each man's velocity from his position between two draws over sim
  *    time; the load's warm-up frame draws him where he was built (the world origin) at sim time 0 and the clock stands
  *    through the loading screen and the title card, so play's first frame saw a 100 m+ move in 1/60 s (M2's Green Beret
- *    705 m/s, M18 1410 m/s) and the shader, dividing by the speed capped at 20 m/s, flung coats, smocks and webbing
+ *    705 m/s, M19 1410 m/s) and the shader, dividing by the speed capped at 20 m/s, flung coats, smocks and webbing
  *    metres out — huge dark spiky "capes" that shrank over half a second, blinking frame to frame;
  *  - a vision cone whose guard turned his head out of its pre-built sector (render/vision-cone.js) was drawn with a slice
  *    missing, or not at all, until the budgeted rebuild landed a few frames later (cones blinking).

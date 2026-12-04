@@ -297,7 +297,7 @@ export const CONFIG = {
     noiseTurnHold: 8, // §4.4 holdsPost: sweep re-centred on a level-1 noise for 8 s
     arrest: { arrive: 1.5, escortSpeed: 1.8, rescueTime: 1.5 }, // §4.10
     raftShots: 3, raftUnattended: 3, // §4.3 raft seen unattended (no commando within 3 m whom the viewer sees) deflates after 3 hits
-    engineerRun: 4.5, // §4.1 M16 engineer runs to his detonator
+    engineerRun: 4.5, // §4.1 M17 engineer runs to his detonator
     courierSpeed: 9, // §4.6 ALARM_RUN motorbike
     // --- AI team additions (Stage 1) ---
     fire: { roundGap: 0.05 }, // s between rounds of an SMG burst [rec]; the MG fires its rounds weapons.mg.cadence apart
@@ -513,7 +513,7 @@ export const CONFIG = {
     ranks: ['Lance-Corporal', 'Corporal', 'Sergeant', 'Quartermaster', 'Lieutenant', 'Captain', 'Major',
       'Colonel', 'Brigadier', 'General', 'Field-Marshal'], // §8.2 one rank per 6 gold stars
     starsPerRank: 6,
-    m20MinRank: 5, // §8.2 Captain or higher unlocks M20
+    m21MinRank: 5, // §8.2 Captain or higher unlocks M21
   },
   passwords: {
     // §8.3: our own whitening keys and a 36-symbol alphabet without 0/O/1/I (padded with - + etc.).

@@ -2,7 +2,7 @@
  * Smoke: boot → title splash → front end → sandbox via the menus (live loop) → then, in test mode, every mission loads,
  * advances 20 s of simulation without errors and is screenshotted to tests/out/.
  */
-/** Every mission (M1–M20 + sandboxes) loads in turn: more than the runner's default 90 s. */
+/** Every mission (M1–M21 + sandboxes) loads in turn: more than the runner's default 90 s. */
 export const timeout = 480_000;
 
 export default async function smoke(page, t) {

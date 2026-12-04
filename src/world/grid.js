@@ -114,7 +114,7 @@ function polyFlat(points) {
  * One row j of fillPoly: the cells i0..i1 whose centre pointInPolygon finds inside, written in that order — found per
  * row, not per cell: pointInPolygon (even-odd) flips at each edge the row's line z crosses ((zi > z) !== (zj > z)) where
  * x < xc, xc = (xj - xi)(z - zi)/(zj - zi) + xi; the same numbers, worked out once per edge for the row and sorted, so
- * a centre is inside when an odd number of them lie past it. (The M16 river: 100k cells x 15 edges in one task.)
+ * a centre is inside when an odd number of them lie past it. (The M17 river: 100k cells x 15 edges in one task.)
  */
 function fillPolyRow(g, P, xs, j, i0, i1, layer, value, owner) {
   const c = g.cell, z = (j + 0.5) * c, n = P.length >> 1;
@@ -157,7 +157,7 @@ export class NavGrid {
     /** @type {Int32Array} id of the structure occupying the cell (0 = none) */
     this.owner = new Int32Array(n);
     /**
-     * 1 = open water under a deck or its girders (set-piece `deck_underpass`, M16/M18): a diver (opts.dive)
+     * 1 = open water under a deck or its girders (set-piece `deck_underpass`, M17/M19): a diver (opts.dive)
      * passes these cells whatever their block/bridge state; everyone else sees the deck and its girders.
      * Static (rebuilt with the map), not saved.
      * @type {Uint8Array}
@@ -645,7 +645,7 @@ export class NavGrid {
   clearOwner(owner) {
     let n = 0, k0 = -1, k1 = -1, i0 = Infinity, i1 = -Infinity;
     // (TypedArray indexOf jumps from one of the owner's cells to the next: a structure's destroy runs this once, in its
-    // blast's tick, where a cell-by-cell loop never optimised cost ~0.8 ms on M18's 120 000 cells; the same cells)
+    // blast's tick, where a cell-by-cell loop never optimised cost ~0.8 ms on M19's 120 000 cells; the same cells)
     const O = this.owner;
     for (let k = O.indexOf(owner); k >= 0 && k < this.size; k = O.indexOf(owner, k + 1)) {
       this.block[k] = B.NONE;
@@ -914,7 +914,7 @@ export class NavGrid {
    */
   navStamp(key, cells) {
     const prev = this._navStamps.get(key), next = new Set(cells), vis = WALKER_STAMP.test(key);
-    // (the rows of the cells whose count changes — not every row the two sets span: M18's head room re-stamp after the
+    // (the rows of the cells whose count changes — not every row the two sets span: M19's head room re-stamp after the
     // bridge's fall spans the whole map and changes ~400 cells by the bridge; staticLayers redoes the dirty rows)
     const r = { j0: Infinity, j1: -Infinity, i0: Infinity, i1: -Infinity }, cols = this.cols;
     const at = (k) => { const j = (k / cols) | 0, i = k - j * cols; if (j < r.j0) r.j0 = j; if (j > r.j1) r.j1 = j; if (i < r.i0) r.i0 = i; if (i > r.i1) r.i1 = i; };
@@ -950,7 +950,7 @@ export class NavGrid {
   /**
    * Does cell `k`'s nav block stop a hull (in a `hullDrawn` mission)? Any nav stamp but the walkers' own (a wagon
    * parked, a no-walk area), or what a structure draws there itself — not the walkers' clearances round it (a tank's
-   * nose and outline keep their own): in the browser M20's Panzer III could get neither between the hut h_w3 and the
+   * nose and outline keep their own): in the browser M21's Panzer III could get neither between the hut h_w3 and the
    * barracks nor into the SW gate's passage, past the rings round that hut and the gatehouse's towers.
    */
   hullBlocked(k) {

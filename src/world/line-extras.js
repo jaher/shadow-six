@@ -243,8 +243,8 @@ export const LINE_EXTRAS = {
       { kind: 'foot', w: 1.1, strength: 0.7, pts: [[62, 64.6], [66, 60.2], [72, 57.4], [80, 54]] },
     ],
   },
-  // ---- M15 The End of the Butcher: the tanker's arcs on the fuel lot, the cemetery's gravel paths
-  m15: {
+  // ---- M16 The End of the Butcher: the tanker's arcs on the fuel lot, the cemetery's gravel paths
+  m16: {
     lines: [
       { kind: 'vehicle', gauge: 1.85, passes: 4, strength: 0.9, pts: [[38.4, 21.6], [38.9, 17], [38.7, 12.4], [38.2, 8]] },  // the bowser off the north street
       { kind: 'vehicle', gauge: 1.85, passes: 3, strength: 0.75, pts: [[34.4, 16], [36.4, 11], [38, 7]] },
@@ -254,8 +254,8 @@ export const LINE_EXTRAS = {
       { kind: 'foot', w: 1.5, strength: 0.9, recipe: 'gravel', pts: [[60.8, 4.5], [60.9, 13.6], [60.7, 22.2]] },
     ],
   },
-  // ---- M16 Stop Wildfire: setts shoulders and ruts past the ends, the S road's splay, camp lanes, the dozer's tracks
-  m16: {
+  // ---- M17 Stop Wildfire: setts shoulders and ruts past the ends, the S road's splay, camp lanes, the dozer's tracks
+  m17: {
     roads: [
       { match: { near: [12, 39] }, hardVerge: [1.0, 1.5], rutsPast: 3.5 },
       { match: { near: [100, 118] }, hardVerge: [1.0, 1.5], rutsPast: 3.5 },
@@ -278,9 +278,9 @@ export const LINE_EXTRAS = {
       { kind: 'vehicle', gauge: 1.45, passes: 1, strength: 1, pts: [[134, 46], [130, 47.8], [127.4, 49.2]] },           // the car's skid down the bank
     ],
   },
-  // ---- M17 Before Dawn: smoothed roads with width wander, shore-side gravel, the camp lanes, cattle and headland paths,
+  // ---- M18 Before Dawn: smoothed roads with width wander, shore-side gravel, the camp lanes, cattle and headland paths,
   //      the parked vehicles' ruts
-  m17: {
+  m18: {
     roads: [
       { match: { near: [20, 48] }, widthRange: [3.4, 4.6] },
       { match: { near: [36, 46.6] }, widthRange: [3.4, 4.4] },
@@ -308,8 +308,8 @@ export const LINE_EXTRAS = {
       { kind: 'vehicle', gauge: 1.8, passes: 2, strength: 0.8, pts: [[12, 121.6], [15, 121.1], [17.4, 120.6]] },        // truck_winch
     ],
   },
-  // ---- M18 The Force of Circumstance: setts shoulders with gutter streaks, the S road's bed and fan, camp churn, the tank arc
-  m18: {
+  // ---- M19 The Force of Circumstance: setts shoulders with gutter streaks, the S road's bed and fan, camp churn, the tank arc
+  m19: {
     roads: [
       { match: { near: [12, 39] }, hardVerge: [0.8, 1.5], gutter: true, rutsPast: 3 },
       { match: { near: [100, 118] }, hardVerge: [0.8, 1.5], gutter: true, rutsPast: 3 },
@@ -327,8 +327,8 @@ export const LINE_EXTRAS = {
       { kind: 'tracked', gauge: 2.4, w: 3.1, passes: 1, strength: 1, pts: [[5.4, 16.4], [7.4, 22], [8.4, 28], [8.2, 32]] }, // pz3 → NW road
     ],
   },
-  // ---- M19 Frustrate Retaliation: ROAD_S's gravel-earth bed, twin ruts and ragged verge; tyre tracks pads ↔ road
-  m19: {
+  // ---- M20 Frustrate Retaliation: ROAD_S's gravel-earth bed, twin ruts and ragged verge; tyre tracks pads ↔ road
+  m20: {
     roads: [{ match: { near: [122, 95] }, pairs: 1, gauge: 1.8, vergeW: [0.5, 1.0], ends: { end: 'hard' } }],
     lines: [
       { kind: 'vehicle', gauge: 1.8, passes: 2, strength: 0.85, pts: [[121.4, 45], [119.6, 42.6], [118.6, 41]] },
@@ -336,10 +336,10 @@ export const LINE_EXTRAS = {
       { kind: 'vehicle', gauge: 1.8, passes: 2, strength: 0.85, pts: [[125, 52], [133, 50], [139, 48]] },
     ],
   },
-  // ---- M20 Operation Valhalla (Breisgau, February frost): approach-road verges and wheel lines, the detour round rk_e7,
+  // ---- M21 Operation Valhalla (Breisgau, February frost): approach-road verges and wheel lines, the detour round rk_e7,
   //      moat and gate lanes, cart tracks to the fields, the range's lanes, the huts' desire lines (roads matched by
   //      geometry: the castle lane re-lays the inner roads)
-  m20: {
+  m21: {
     roads: [
       { match: { near: [30, 142] }, hardVerge: [0.6, 1.0], hardRuts: 0.55 },
       { match: { near: [146, 141] }, hardVerge: [0.6, 1.0], hardRuts: 0.55 },

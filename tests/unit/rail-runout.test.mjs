@@ -31,7 +31,7 @@ test('rail run-out: the drawn consist\'s extents are the sidecars\' (manifest tr
   assert.ok(Math.abs(top - TRAIN_CONSIST.top) < 0.01 && Math.abs(half - TRAIN_CONSIST.half) < 0.01, `top ${top} half ${half}`);
   // nothing past the apron is ever in view; a top 4.55 m up leans in by h·cot(25°) at the flattest pitch
   assert.ok(Math.abs(hiddenReach() - (CONFIG.apron.width + 4.55 / Math.tan(RUNOUT.pitchMinDeg * Math.PI / 180) + RUNOUT.margin)) < 1e-9);
-  assert.ok(ONCE.length >= 3 && ['m04', 'm16', 'm18'].every((id) => ONCE.some((o) => o.m.id === id)), ONCE.map((o) => o.m.id).join());
+  assert.ok(ONCE.length >= 3 && ['m04', 'm17', 'm19'].every((id) => ONCE.some((o) => o.m.id === id)), ONCE.map((o) => o.m.id).join());
 });
 
 /** One train alone on its mission's map, ticked like the game (the vehicles, then world.time). */
@@ -105,7 +105,7 @@ for (const { m, v } of ONCE) {
   });
 }
 
-test('rail run-out: M4\'s train every 34 s gets a twin for the run-out (it outlasts the hidden spell); M16 / M18 do not', () => {
+test('rail run-out: M4\'s train every 34 s gets a twin for the run-out (it outlasts the hidden spell); M17 / M19 do not', () => {
   const ghost = (id) => {
     const { m, v } = ONCE.find((o) => o.m.id === id);
     const { train, tick } = trainWorld(m, v);
@@ -113,12 +113,12 @@ test('rail run-out: M4\'s train every 34 s gets a twin for the run-out (it outla
     return train._runout.ghost;
   };
   assert.equal(ghost('m04'), true);
-  assert.equal(ghost('m16'), false);
-  assert.equal(ghost('m18'), false);
+  assert.equal(ghost('m17'), false);
+  assert.equal(ghost('m19'), false);
 });
 
 test('rail run-out: the rails drawn past the edge run on along the train\'s track, as far as the view reaches', () => {
-  for (const id of ['m04', 'm16', 'm18']) {
+  for (const id of ['m04', 'm17', 'm19']) {
     const m = MISSIONS.find((q) => q.id === id), [W, D] = m.size;
     const train = m.vehicles.find((v) => v.vehicleType === 'train');
     const len = CONFIG.apron.width + 12;

@@ -8,7 +8,7 @@
  * ignited, an explosion event), keeps the default camera (pitch 40°, yaw 15°) centred on it, renders every
  * sim tick and saves <tag>-<scene>-z<zoom>-t<t>.png at each time and zoom (and a JPEG frame sequence for --clip).
  * Scenes: truck (M1 Opel), store (M10 bomb store), rack (M8 oil-barrel rack), tank (M8 fuel tank), gun (M6 Leopold),
- * tanker (M15 fuel tanker), bomb / shell / grenade / barrel (explosions on M1's open snow).
+ * tanker (M16 fuel tanker), bomb / shell / grenade / barrel (explosions on M1's open snow).
  */
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { join, dirname, resolve } from 'node:path';
@@ -34,7 +34,7 @@ const SCENES = {
   rack: { m: 'm08', fn: 'const s=W.byId("rack_1"); (s.ignite? s.ignite(0) : s.destroy(null,"explosion")); return {x:s.x,z:s.z};' },
   tank: { m: 'm08', fn: 'const s=W.byId("tank_a"); s.destroy(null,"explosion"); return {x:s.x,z:s.z};' },
   gun: { m: 'm06', fn: 'const s=W.byId("leopold"); s.destroy(null,"explosion"); return {x:s.x,z:s.z};' },
-  tanker: { m: 'm15', fn: 'const v=W.vehicles.find((v)=>v.def?.tanker); v.destroy(null,"test"); return {x:v.x,z:v.z};' },
+  tanker: { m: 'm16', fn: 'const v=W.vehicles.find((v)=>v.def?.tanker); v.destroy(null,"test"); return {x:v.x,z:v.z};' },
   bomb: { m: 'm01', fn: 'const p={x:46,z:128}; W.events.emit("explosion",{x:p.x,z:p.z,radius:9,kind:"bomb"}); return p;' },
   shell: { m: 'm01', fn: 'const p={x:46,z:128}; W.events.emit("explosion",{x:p.x,z:p.z,radius:5,kind:"shell"}); return p;' },
   grenade: { m: 'm01', fn: 'const p={x:46,z:128}; W.events.emit("explosion",{x:p.x,z:p.z,radius:6.75,kind:"grenade"}); return p;' },

@@ -1,5 +1,5 @@
 /**
- * Procedural castle kit (M20 Gundelfingen art pass): limestone curtain walls with a battered talus, string course,
+ * Procedural castle kit (M21 Gundelfingen art pass): limestone curtain walls with a battered talus, string course,
  * corbelled crenellated parapets and wall-walk flags; masonry terraces with coping; round and square towers with
  * slate cones; twin-tower gatehouses with a pointed arch and a raised portcullis; timber moat bridges; castle ranges.
  * Everything is sized from the mission's gameplay data (wall polylines, level polygons, footprints), so the art
@@ -41,7 +41,7 @@ export const CASTLE_SETS = {
   paint: ['steel_painted', 0x8a8f7e, 0x5d6253, 1.5, 0.7],     // Wehrmacht field grey (dunkelgrau RAL 7021 weathered)
   rubber: ['cast_iron', 0x3a3a3a, 0x222222, 1.0, 0.5],
   signal: ['steel_painted', 0xc8382a, 0x9a2a1e, 1.5, 0.6],   // signal red (lever handles, warning bands)
-  // M20 second art pass (art/m20-dressing.js): spruce bark, the pale end grain of fresh-cut logs, filled sandbags, sand
+  // M21 second art pass (art/m21-dressing.js): spruce bark, the pale end grain of fresh-cut logs, filled sandbags, sand
   bark: ['log_hewn', 0x8c7a64, 0x4d4236, 1.3, 1.3],
   endgrain: ['plaster_rough', 0xead2a2, 0xc9ab78, 0.6, 0.5],
   burlap: ['burlap_bag', 0xcfc2a0, 0x8a7d5f, 0.8, 1.1],
@@ -50,9 +50,9 @@ export const CASTLE_SETS = {
 
 const TEX = new Map(), MATS = new Map();
 let FROST = 0, TONE = null;
-/** Hoar frost on up-facing surfaces of everything built from now on (0 = none; M20's frost theater ~0.3). */
+/** Hoar frost on up-facing surfaces of everything built from now on (0 = none; M21's frost theater ~0.3). */
 export function setCastleFrost(v) { FROST = Math.max(0, Math.min(1, v || 0)); }
-/** A per-material brightness on the vertex colours of everything built from now on ({mat: k}; null = none): M20's
+/** A per-material brightness on the vertex colours of everything built from now on ({mat: k}; null = none): M21's
  *  well-kept limestone reads against the winter ground (castle pass review 2026-11-11: "dark and flat" overview). */
 export function setCastleTone(t) { TONE = t || null; }
 function tex(file, srgb) {
@@ -708,7 +708,7 @@ export function buildParapet(poly, y, yTop, o = {}) {
     }).filter(([c0, c1]) => c1 > 0 && c0 < F.L).map(([c0, c1]) => [Math.max(0, c0), Math.min(F.L, c1)]);
     for (const [p0, p1] of cutSpans([[0, F.L]], through)) segBox(G, 'ashlar', F, p0, p1, w0, w1, y - 0.1, y + H * 0.7, 1.0);
     // (o.gaps: world points where a way crosses the strip — a ladder's head, a climb, a stair — an embrasure there,
-    // GAP_HALF either side clear of merlons: the ladder had leant on one and the man stepped through it, M20's L_in)
+    // GAP_HALF either side clear of merlons: the ladder had leant on one and the man stepped through it, M21's L_in)
     const gu = (o.gaps || []).map(([x, z]) => (x - a[0]) * F.t[0] + (z - a[1]) * F.t[1]);
     for (let u = 0.1; u < F.L - 0.6; u += 1.9) {
       let pieces = cutSpans([[u, Math.min(F.L, u + 1.2)]], [...through, ...merlonThrough]);
@@ -832,13 +832,13 @@ export function buildTwinGatehouse(o) {
   const sideMerlons = o.sideMerlons ?? true;
   const sideParapet = o.sideParapet ?? {};
   const spring = 3.4, rise = 2.4;
-  // `o.zfix` (LIGHTS OUT e05's gate; off by default, so M20's gates are drawn exactly as before): no two faces share a
+  // `o.zfix` (LIGHTS OUT e05's gate; off by default, so M21's gates are drawn exactly as before): no two faces share a
   // plane — the outer face's plinth, band and string course run 1 / 2 / 1 cm past the tower's side faces and into the
   // passage instead of ending flush in their planes, the imposts stand 2 cm out of the jambs, the rebates' floors sink
   // under the setts (which run on under the leaves) instead of lying flush with the ground
   const zf = o.zfix ? 0.01 : 0;
   // the open leaves stand in rebates cut into the passage walls (LEAF_W across, RB deep, up to LEAF_TOP), flush with the
-  // stone: the whole passage width is the way through (M20: a Panzer III, 2.9 m, through the 4.5 m SW gate — leaves
+  // stone: the whole passage width is the way through (M21: a Panzer III, 2.9 m, through the 4.5 m SW gate — leaves
   // standing proud of the walls took a cell of it on each side)
   const LEAF_W = [-2.65, -0.25], LEAF_TOP = spring + 0.65, RB = 0.14;
   for (const s of [-1, 1]) {
@@ -878,7 +878,7 @@ export function buildTwinGatehouse(o) {
   // coplanar with the flanking curtains' walk tops over the overlap where the
   // walls run onto the deck — 6.11 m2 at gh_sw after the cw_sw seat, 1.67 m2 at
   // gh_se (probe-floors.mjs). Lift the deck 1 cm, the climb fix's precedent
-  // (crag wall +1 cm, m20-art.js): the flags slab thickens upward, its bottom
+  // (crag wall +1 cm, m21-art.js): the flags slab thickens upward, its bottom
   // stays seated on the tower bodies at Y-0.02, the walk stays passable — the
   // corridor probe's soldier volume starts at 7.05, the deck tops at 7.01.)
   segBox(G, 'flags', F, -P2, P2, -D2, D2, Y - 0.02, Y + 0.01, 1);
@@ -1005,7 +1005,7 @@ export function buildStairTower(o) {
   const G = new Geo(o.seed ?? `${o.x},${o.z}`), F = localFrame(o.x, o.z, o.rot ?? 0);
   const W2 = o.w / 2, D2 = o.d / 2, y0 = o.y0 ?? 0, H = y0 + o.h, doorW = o.doorSide ?? D2;
   // (o.shaft: [u0, u1] — an open stairwell shaft through the tower, full depth and full height, for a stair
-  // flight that climbs inside it (M20 blk_n, user 2026-11-15: the tower IS a stair tower, and no line outside it
+  // flight that climbs inside it (M21 blk_n, user 2026-11-15: the tower IS a stair tower, and no line outside it
   // clears the tank, its way out, P57, the AT gun's wire, the jerrycans and the T_wb terrace). The body, plinth
   // and dressed course are built as two piers either side of the shaft; the hip roof still spans the whole
   // footprint — it sits above H, the flight stays below H inside the shaft, so it does not block it. The door

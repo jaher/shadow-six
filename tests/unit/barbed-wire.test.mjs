@@ -213,12 +213,12 @@ test('map edge: a chain-link leg with the map edge ≤ 5 m outside takes its out
   assert.ok(Math.min(...open) < 3.7, 'open ground: outriggers lean outward as before');
 });
 
-test('M4–M20: every wire structure draws as its obstacle type (art/wire-missions.js); railings, plank palisades and bullet stops are not wire', () => {
+test('M4–M21: every wire structure draws as its obstacle type (art/wire-missions.js); railings, plank palisades and bullet stops are not wire', () => {
   const want = {
     m04: { wire: 'knife_rest' }, m06: { wire_n: 'double_apron', wire_bar: 'knife_rest' }, m07: { w_salient: 'coping_bracket' },
     m08: { wire_n: 'double_apron', wire_gun: 'concertina' }, m09: { w_n: 'coping_concertina', f_fw: 'chainlink' },
     m10: { belt_w1: 'double_apron', belt_rim_w: 'double_apron', wall_s: 'coping_concertina', pen: 'cage', fence_sw: 'chainlink' },
-    m11: { wire_sw: 'triple_concertina' }, m15: { knife_rests: 'knife_rest' }, m16: { belt_b: 'hedgehog_belt' }, m18: { belt_b: 'hedgehog_belt' },
+    m11: { wire_sw: 'triple_concertina' }, m16: { knife_rests: 'knife_rest' }, m17: { belt_b: 'hedgehog_belt' }, m19: { belt_b: 'hedgehog_belt' },
     m14: { wr_sw1: 'concertina', wr_s2: 'knife_rest', wr_ne1: 'hedgehog_belt', wr_n1: 'double_apron', wr_n2: 'triple_concertina' },
   };
   for (const [id, ids] of Object.entries(want)) {
@@ -233,17 +233,17 @@ test('M4–M20: every wire structure draws as its obstacle type (art/wire-missio
   const m14 = new Set(getMission('m14').structures.map((s) => wireTypeOf(s, { missionId: 'm14' })).filter(Boolean));
   for (const t of ['concertina', 'knife_rest', 'double_apron', 'triple_concertina', 'hedgehog_belt']) assert.ok(m14.has(t), `m14 has ${t}`);
   for (const v of ['iron_railing', 'iron_railing_kerb', 'wall_brick_railing', 'palisade_plank', 'bullet_stop_timber_sandbag', 'rock_rim']) {
-    assert.equal(wireTypeOf({ type: 'fence', variant: v, h: 2 }, { missionId: 'm15' }), null, v);
+    assert.equal(wireTypeOf({ type: 'fence', variant: v, h: 2 }, { missionId: 'm16' }), null, v);
   }
-  // pens: the M17 prisoners' cage, the M19 dog kennel as plain mesh, a non-wire pen untouched
+  // pens: the M18 prisoners' cage, the M20 dog kennel as plain mesh, a non-wire pen untouched
   const pen = (p, mid) => penWireRuns(p, 50, 50, 0.3, { missionId: mid });
-  const cage = pen({ id: 'pen', variant: 'wire_cage', w: 17, d: 17.2, h: 2.4, gateSide: 'S', open: 'N', mat: 'wire' }, 'm17');
+  const cage = pen({ id: 'pen', variant: 'wire_cage', w: 17, d: 17.2, h: 2.4, gateSide: 'S', open: 'N', mat: 'wire' }, 'm18');
   assert.equal(cage.length, 2, 'open N side + a gate gap on S → two runs');
   assert.ok(cage.every((o) => o.userData.wireRun.type === 'cage'));
   const len = (pts) => pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
   near(cage.reduce((a, o) => a + len(o.userData.wireRun.points), 0), 17.2 * 2 + 17 - 2.4, 1e-6, 'pen wire length');
-  assert.equal(pen({ id: 'pen', variant: 'dog_kennel', w: 9, d: 10, h: 2, gateSide: 'W', mat: 'wire' }, 'm19')[0].userData.wireRun.type, 'chainlink');
-  assert.equal(pen({ id: 'x', w: 4, d: 4, mat: 'stone' }, 'm17'), null);
+  assert.equal(pen({ id: 'pen', variant: 'dog_kennel', w: 9, d: 10, h: 2, gateSide: 'W', mat: 'wire' }, 'm20')[0].userData.wireRun.type, 'chainlink');
+  assert.equal(pen({ id: 'x', w: 4, d: 4, mat: 'stone' }, 'm18'), null);
   // the M10 belts: a hedgehog tied into every bay of the double apron
   const P = new Parts();
   buildWireRun('double_apron', [[0, 0], [45, 0]], { id: 'belt_w1', type: 'fence', variant: 'wire_on_stakes', h: 1.2, hedgehogEvery: 4.5 }, { parts: P });

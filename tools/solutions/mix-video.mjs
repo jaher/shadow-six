@@ -9,7 +9,7 @@
  * start_6), then the tension chain as the game's MusicDirector chains it, with the alert layer in while the game's own
  * ThreatTracker says guards are in combat or searching or the alarm runs (the alarm music), and the success cue at the win.
  * Ambience: the theatre's beds from the game's AMBIENCE / MISSION_AMBIENCE tables (snow and fjord wind, desert wind,
- * surf, birds, crickets, town, the M2 / M3 / M19 rivers, M3's waterfall following the camera).
+ * surf, birds, crickets, town, the M2 / M3 / M20 rivers, M3's waterfall following the camera).
  * Effects: the cue sheet the capture recorded by running the game's own audio handlers over the filmed run — shots by
  * weapon, knives, harpoons, traps, blasts, bombs and their ticking, vehicles, doors, the raft, digging, footsteps in the
  * real-time stretches, the siren — each with the game's gain and distance model from the view centre, recorded takes

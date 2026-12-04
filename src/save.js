@@ -14,10 +14,25 @@ import { Bomb, Trap, Decoy } from './abilities/charges.js';
 import { bcdPostRestore } from './ai/bcd-enemy.js';
 import { createPickup } from './entities/interactables.js';
 import { restoreHouseRules } from './core/house-rules.js';
+import { migrateMissionId } from './core/mission-ids.js';
 
 export const SAVE_KEY = 'shadowsix.quicksave.v1';
-const SAVE_VERSION = 1;
+/**
+ * Snapshot format. 1: the mission ids of the time (before 2026-12-04: 'm21' was Paris Burning, 'm15' The End of the
+ * Butcher … 'm20' Operation Valhalla); 2: the ids that follow the campaign order (core/mission-ids.js).
+ */
+export const SAVE_VERSION = 2;
 let memorySlot = null;
+
+/**
+ * A snapshot written on the old mission ids (v1) on today's ids (v2), once: a copy with its `mission` mapped
+ * (core/mission-ids.js); its career (`flow`) carries its own version and is mapped by Flow.deserialize. The stored
+ * record is rewritten as v2 at its next save. Anything else comes back as it is.
+ */
+export function migrateSnapshot(snap) {
+  if (!snap || typeof snap !== 'object' || snap.v !== 1) return snap;
+  return { ...snap, v: SAVE_VERSION, mission: migrateMissionId(snap.mission) };
+}
 
 /**
  * Serialize the running game to a plain object.
@@ -60,6 +75,7 @@ export function snapshot(game) {
  * @returns {Promise<boolean>}
  */
 export async function restore(game, snap) {
+  snap = migrateSnapshot(snap);
   if (!snap || snap.v !== SAVE_VERSION) return false;
   const prevState = game.state;
   if (snap.difficulty) game.difficulty = snap.difficulty; // BCD Easy/Hard variant must be built before the entities restore
@@ -274,7 +290,7 @@ function writeKey(key, snap) {
 function readKey(key) {
   try {
     const s = localStorage.getItem(key);
-    if (s) return JSON.parse(s);
+    if (s) return migrateSnapshot(JSON.parse(s));
   } catch { /* fall through to memory */ }
   return memorySlots.get(key) || null;
 }

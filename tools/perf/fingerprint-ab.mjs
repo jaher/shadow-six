@@ -21,7 +21,7 @@ const H = await import(pathToFileURL(join(HERE, 'tests/harness.mjs')).href);
 const { startServer } = await import(pathToFileURL(join(HERE, 'tools/serve.mjs')).href);
 const PW = await import(pathToFileURL('<repo>/node_modules/playwright-core/index.mjs').href);
 const { diffFingerprints } = await import(pathToFileURL(join(HERE, 'src/debug/gameplay-fingerprint.js')).href);
-const all = ['m00', 'm01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10', 'm11', 'm12', 'm13', 'm14', 'm15', 'm16', 'm17', 'm18', 'm19', 'm20'];
+const all = ['m00', 'm01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10', 'm11', 'm12', 'm13', 'm14', 'm16', 'm17', 'm18', 'm19', 'm20', 'm21'];
 const missions = arg('missions', '') ? arg('missions').split(',') : all;
 const browser = await PW.chromium.launch({ executablePath: H.findChrome(), headless: true, args: H.GPU_ARGS });
 

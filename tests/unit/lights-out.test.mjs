@@ -130,7 +130,7 @@ test('LIGHTS OUT in the ?debug level select: registered missions under the Light
     assert.equal(row.title, d.title);
     assert.ok(groups.find((g) => g.id === 'TEST').missions.some((m) => m.id === 'b00'), 'b00 stays a test map');
     const order = levelOrder(MISSIONS);
-    assert.ok(order.indexOf(d.id) > order.indexOf('m20') && order.indexOf(d.id) < order.indexOf('m00'), 'PageDown: BEL, then LIGHTS OUT, then test maps');
+    assert.ok(order.indexOf(d.id) > order.indexOf('m21') && order.indexOf(d.id) < order.indexOf('m00'), 'PageDown: BEL, then LIGHTS OUT, then test maps');
     assert.equal(neighbourLevel(MISSIONS, CAMPAIGNS.BCD.at(-1).id, 1), 'm00');
   });
   assert.ok(!groupMissions(MISSIONS).find((g) => g.id === 'BCD')?.missions.some((m) => m.id === slotId(free[0])));

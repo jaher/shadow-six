@@ -1,6 +1,6 @@
 /**
- * Device / hazard set-pieces (MISSIONS, design-spec §7.1): phones (M5), minefield (M5), fuel_valve (M17 oil
- * spill + fire), firing_range (M20), gate_control (M17 back-gate box, M20 lever with a flashing red light).
+ * Device / hazard set-pieces (MISSIONS, design-spec §7.1): phones (M5), minefield (M5), fuel_valve (M18 oil
+ * spill + fire), firing_range (M21), gate_control (M18 back-gate box, M21 lever with a flashing red light).
  * @module missions/setpieces-hazards
  */
 
@@ -72,7 +72,7 @@ registerSetpiece('minefield', Minefield);
 
 /**
  * fuel_valve {valve:{at:[x,z], id?, roles?}, clicks?=3, spill:{x,z,r}, growTime?=8, burnTime?=90}
- * §7.1 M17: work the valve `clicks` times (each use opens it further) and oil pours out, spreading to `spill.r`.
+ * §7.1 M18: work the valve `clicks` times (each use opens it further) and oil pours out, spreading to `spill.r`.
  * A shot or explosion in the puddle (or `ignite()`) sets it ablaze: everyone inside burns while the tank feeds it.
  */
 class FuelValve extends SetPiece {
@@ -111,9 +111,9 @@ registerSetpiece('fuel_valve', FuelValve);
 
 /**
  * firing_range {area:{poly|x,z,r|rect}, kinds?:['pistol'], live?:'range'}
- * §7.1 M20: shots of the listed noise kinds fired inside the range are routine — guards may come and look
+ * §7.1 M21: shots of the listed noise kinds fired inside the range are routine — guards may come and look
  * (level 1), but the zone's "heard" alarm never fires (level < CONFIG.stealth.zoneHeardLevel).
- * `live: 'range'` (M20 castle pass): only while the range is at practice — one of its riflemen (spawn `range`, not the
+ * `live: 'range'` (M21 castle pass): only while the range is at practice — one of its riflemen (spawn `range`, not the
  * NCO) alive and calm (IDLE / RETURN): their fire is why one more shot goes unnoticed; a silent range hears it.
  */
 export function rangeAtPractice(world) {
@@ -136,7 +136,7 @@ registerSetpiece('firing_range', FiringRange);
 /**
  * gate_control {control:{at:[x,z], id?, label?, blink?, light?, roles?}, doors?:[ids], area?:{rect|poly}, open?=false, once?=false}
  * A control box / lever that opens (and shuts) gates: `doors` are door interactables, `area` a set of grid cells
- * (a water gate) blocked while shut. `blink` = the flashing red light of M20's range lever.
+ * (a water gate) blocked while shut. `blink` = the flashing red light of M21's range lever.
  */
 class GateControl extends SetPiece {
   build(world) {

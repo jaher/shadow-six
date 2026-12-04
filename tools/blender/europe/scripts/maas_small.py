@@ -1,4 +1,4 @@
-"""Small Mosan / Belgian railway-side buildings for the M16/M18 Maas bridge map, 1944.
+"""Small Mosan / Belgian railway-side buildings for the M17/M19 Maas bridge map, 1944.
  h  6 x 5   brick field hut (garrison hut by the fields): red brick on a bluestone plinth, corrugated pent roof,
             door centred on the front, stovepipe, rain butt, a Wehrmacht notice board
  p  4 x 4   tarred plank shed on the bridge island: black-tarred boards, tar-paper gable roof, plank door, oars, net

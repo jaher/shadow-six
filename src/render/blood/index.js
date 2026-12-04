@@ -50,7 +50,7 @@ export class BloodSystem {
     this.layersReady = this.visual && !this.layers ? this._makeLayers() : Promise.resolve();
     // (drawn only — §B.0, nothing of the sim reads it: under a deferring host — Game.step deferVisuals, video mode — a
     // death's spatter, pool and stains are laid at the next draw, not inside the tick, with the blood clock wound back
-    // to the event's moment while they are: the same seeds, ages and timers. M20's HQ blast: ~0.6 ms of its tick)
+    // to the event's moment while they are: the same seeds, ages and timers. M21's HQ blast: ~0.6 ms of its tick)
     const late = typeof world.listenLate === 'function';
     const on = (ev, fn) => (late
       ? world.listenLate(ev, (e, _t, at) => {

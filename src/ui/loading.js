@@ -13,7 +13,7 @@
  * @module ui/loading
  */
 
-import { hasQuickSave, quickLoad as storeQuickLoad, loadSlot as storeLoadSlot, loadAutoSave } from '../save.js';
+import { hasQuickSave, quickLoad as storeQuickLoad, loadSlot as storeLoadSlot, loadAutoSave, SAVE_KEY, migrateSnapshot } from '../save.js';
 import { el } from './dom.js';
 import { photoPrint, cap } from './menu-kit.js';
 import { easeProgress, pickTip, loadingPhotos } from './menu-model.js';
@@ -279,7 +279,7 @@ export class Loading {
     if (!hasQuickSave()) return false;
     this.hud.menus.close(false);
     let mission = null;
-    try { mission = JSON.parse(localStorage.getItem('shadowsix.quicksave.v1') || 'null')?.mission; } catch { /* memory quicksave */ }
+    try { mission = migrateSnapshot(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'))?.mission; } catch { /* memory quicksave */ }
     const ok = await this.run({ missionId: mission ?? this.hud.def?.id, title: 'QUICK SAVE' }, () => storeQuickLoad(this.hud.game));
     if (!ok && !this.hud.world) this.hud.screens.openMain();
     return ok;

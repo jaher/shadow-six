@@ -1,4 +1,4 @@
-# French provincial 2-axle motor tram (motrice, c.1910-30, metre gauge) for M15 Compiegne: saloon with clerestory,
+# French provincial 2-axle motor tram (motrice, c.1910-30, metre gauge) for M16 Compiegne: saloon with clerestory,
 # enclosed vestibules, green/cream livery, lyre-bow pantograph ("archet"). blender ... --python tram_fr.py -- green|burnt|all
 # Dims: 9.0 m over fenders, body 2.1 m wide, wheelbase 2.8 m, wheels 0.8 m, floor 0.92 m, roof 3.25 m, bow raised to 5.5 m.
 import sys, os, math
@@ -147,7 +147,7 @@ def body(burnt):
             RP('keep_int', box, (s * 0.99, 0, ZF + 0.75), (0.06, LS - 0.2, 0.5), name='bench_back', lod='drop')
         for i, y in enumerate((-1.5, 0.0, 1.5)):
             VH.socket('seat_%d' % i, (0.8, y, ZF + 0.45), (-1, 0, 0), pose='sit')
-        VH.socket('hide', (0, 0, ZF), (0, -1, 0), note='M15: hide inside the tram', capacity=6)
+        VH.socket('hide', (0, 0, ZF), (0, -1, 0), note='M16: hide inside the tram', capacity=6)
 
 
 def truck():
@@ -250,7 +250,7 @@ def main(var, out_root):
     roof_and_bow(burnt)
     if burnt:
         VH.emitter('smoke', (0, 0, ZR), (0, 0, 1), kind2='wreck_smoulder')
-        VH.emitter('fire', (0, 1.0, ZF + 0.5), (0, 0, 1), when='destroyed', note='M15 tram vs tanker "accident"')
+        VH.emitter('fire', (0, 1.0, ZF + 0.5), (0, 0, 1), when='destroyed', note='M16 tram vs tanker "accident"')
         pv = Matrix.Translation((0, 0, 0.6))                # body slumps on the burnt truck springs, wheels stay on the rails
         R.wreck_pose(Matrix.Translation((0, 0, -0.04)) @ pv @ Matrix.Rotation(math.radians(-2.5), 4, 'Y') @ pv.inverted(),
                      unsprung=('ws', 'truck'), names=('axlebox', 'brake_block', 'brake_hanger', 'truck_', 'motor', 'lifeguard'))

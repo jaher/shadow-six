@@ -34,7 +34,7 @@ import { dryHullUniforms, packDryHulls } from './hulls.js';
  * Sun glint (material.js): the unresolved-glint sheen is soft-capped at SUN_SHEEN_CAP x the sun (2x on the sea), and a
  * sparkle facet that mirrors the sun shines SUN_GLITTER x Fresnel x the sun (~6 HDR at the 40° mirror angle). The
  * orthographic camera sees every pixel from the same direction, so an uncapped lobe whitened whole bodies at once
- * (M13-M15 at yaw 45 under the 40° NW sun). opts.sheenCap / opts.glitter override them.
+ * (M13-M16 at yaw 45 under the 40° NW sun). opts.sheenCap / opts.glitter override them.
  */
 export const SUN_SHEEN_CAP = 0.025, SUN_GLITTER = 110;
 /**

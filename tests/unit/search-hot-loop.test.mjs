@@ -1,6 +1,6 @@
 /**
  * pathfinding's A* on foot or swimming runs in hotRun (its own function over the step masks, so the optimised loop is
- * not thrown away with the rest of searchPath: M14's barrel blast, M20's HQ blast — a 25 713-cell search 12.6 ms
+ * not thrown away with the rest of searchPath: M14's barrel blast, M21's HQ blast — a 25 713-cell search 12.6 ms
  * unoptimised, ~4.5 optimised). It must be the very search searchPath's own loop is: the same path, the same cells
  * counted (searchStats: the investigation budget reads it), the same failures — with and without the step masks, over
  * walls, water and a bridge, raised decks, stair runs, ladders and climbs (links, role-gated), nav stamps, the

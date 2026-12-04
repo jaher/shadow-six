@@ -1,6 +1,6 @@
 /**
  * No tree is a single billboard (user 2026-11-10: "No trees are a single billboard. All trees are detailed"). The
- * forest missions' edges at the widest zoom — M20's winter wood and hedges past the south edge, M16's summer apron
+ * forest missions' edges at the widest zoom — M21's winter wood and hedges past the south edge, M17's summer apron
  * forest, M1's spruces — in the real game: the whole scene graph holds no impostor mesh or material, and every mesh of
  * the vegetation is either a unique tree chunk or an instanced 3D forest draw (tree-lod.js) whose every copy is a
  * whole tree's worth of triangles, never a 2-triangle card; the instanced copies are drawn in this view and cast their
@@ -8,7 +8,7 @@
  */
 export const timeout = 600_000;
 
-const VIEWS = [['m20', 141, 162], ['m16', 201, 150], ['m01', 65, 171]];
+const VIEWS = [['m21', 141, 162], ['m17', 201, 150], ['m01', 65, 171]];
 
 export default async function trees3d(page, t) {
   for (const [id, x, z] of VIEWS) {

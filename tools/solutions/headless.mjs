@@ -36,7 +36,7 @@ export function gridPrint(g) {
  * The game's mesh-measured world for mission `id`, if tools/solutions/navcache.mjs cached it against this very headless
  * build: the whole grid, the ground relief and print visibility, the body solids / doors / vehicle dims / spawn spots
  * (grid-snap.mjs, world-snap.mjs), so the headless men path, see, fall and are seen as in the game. Returns whether it
- * was applied. (Only the cached missions: M3, M4, M7, M13, M17, M19; the rest run on the plain build as before.)
+ * was applied. (Only the cached missions: M3, M4, M7, M13, M18, M20; the rest run on the plain build as before.)
  */
 function applyNavCache(world, id, variant = null) {
   // (a BCD mission's Easy variant whose map differs from Hard's — Hard-only structures or mines that stamp the grid —

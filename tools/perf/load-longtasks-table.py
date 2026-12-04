@@ -16,7 +16,7 @@ RULES = [
     ('warm-up frame drawn in parts (framesInParts)', lambda c, s: 'framesInParts' in c),
     ('fx scan (chimneys / drums)', lambda c, s: re.search(r'prescan|_scanG|_maybeChimney|_seatOnStack', c)),
     ('ladder / stair-side fitting', lambda c, s: re.search(r'fitLadders|fitStairSides|measureFrame', c)),
-    ('mission scenery (script visuals)', lambda c, s: re.search(r'buildCastleVisuals|buildM20Art|buildVisuals|buildShelfVisuals|buildPlateauVisuals|buildSummitVisuals', c)),
+    ('mission scenery (script visuals)', lambda c, s: re.search(r'buildCastleVisuals|buildM21Art|buildVisuals|buildShelfVisuals|buildPlateauVisuals|buildSummitVisuals', c)),
     ('terrain layer decode (loadLayerArray)', lambda c, s: 'loadLayerArray' in c or 'loadLayerArray' in s),
     ('map build (placement / structures / decks)', lambda c, s: re.search(r'buildMap|placeStructures|stampOverhead|libraryDecks|memoVisual|resolvePlacement', c)),
     ('terrain build (splat / noise / trails)', lambda c, s: re.search(r'createTerrain|buildSplat|preTrample|fbm|blur8', c + ' ' + s)),

@@ -7,7 +7,7 @@
  *     alert layer crossfades in on a bar line while the game's ThreatTracker says enemies are in combat / searching or
  *     the alarm runs, and out again after the calm hold), the success cue at the win;
  *   - ambience: the theatre's beds from `ambienceFor(def)` (snow / fjord wind, desert wind, surf, birds, crickets, town,
- *     the M2 / M3 / M19 rivers), positional layers (M3's waterfall) following the camera and ending when their structure
+ *     the M2 / M3 / M20 rivers), positional layers (M3's waterfall) following the camera and ending when their structure
  *     goes;
  *   - effects: every sound the run made, with the game's gains and distance model (`spatialize` from the view centre).
  * Pure: no files, no ffmpeg; the world is handed in as `env` (the game's tables + a file resolver) so it is unit-tested.

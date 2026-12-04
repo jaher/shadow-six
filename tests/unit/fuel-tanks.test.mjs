@@ -80,7 +80,7 @@ test('fuel tanks: manifest entries — 3 LODs under 1 MB, budgets, snow + destro
     const s = A[A[n].snowVariant];
     assert.ok(s?.snow && A[s.destroyedVariant]?.destroyed && s.destroyedVariant.endsWith('_destroyed_snow'), n);
   }
-  // walkable decks where guards stand (M8 deck block 4.5 m, M17 platform 2.6 m); every tank ladder's landing is
+  // walkable decks where guards stand (M8 deck block 4.5 m, M18 platform 2.6 m); every tank ladder's landing is
   // walkable too (user 2026-10-15: every ladder climbable both ways) — the cradle's catwalk + stand, the quay tank's
   // crown catwalk, the columns' rim gratings
   near(A.fuel_tank_farm_9x7.walkableRoofs[0].elev, 4.5, 0.01);
@@ -90,7 +90,7 @@ test('fuel tanks: manifest entries — 3 LODs under 1 MB, budgets, snow + destro
     assert.ok(A[n].ladders.every((l) => Math.abs(l.y - y) < 0.01), `${n}: its ladder up to its landing`);
   }
   assert.equal(A[A.fuel_tank_farm_9x7.destroyedVariant].walkableRoofs.length, 0, 'the collapsed deck is no walkway');
-  // M17: the spinnable valve node + spout anchor
+  // M18: the spinnable valve node + spout anchor
   const el = A.fuel_tank_elevated;
   assert.ok(el.nodes.includes('valve') && el.anchors.some((a) => a.name === 'valve' && a.node === 'valve'));
   const sp = el.anchors.find((a) => a.name === 'spout');

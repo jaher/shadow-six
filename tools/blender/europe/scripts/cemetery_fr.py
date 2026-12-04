@@ -1,4 +1,4 @@
-"""Compiegne town cemetery pieces (M15; building-inventory `cemetery`): a family mausoleum-chapel and chest tombs.
+"""Compiegne town cemetery pieces (M16; building-inventory `cemetery`): a family mausoleum-chapel and chest tombs.
  chapel   6 x 5 x 5 limestone family chapel: granite plinth + steps, pedimented S front with a cross acroterion, iron and
           glass door, stained-glass oculus, slate saddle roof with an iron-and-glass lantern, side lancets, moss, streaks
  tomb_a   2 x 1 chest tomb (tombeau coffre) in weathered limestone with panelled sides, chamfered lid and a cross

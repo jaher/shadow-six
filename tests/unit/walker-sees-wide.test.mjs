@@ -1,5 +1,5 @@
 /**
- * sneak.mjs walkerSeesWide (M20 perf pass): `seesAny(walkerViews(e, q, w, tAbs, m), dummy, w, margin)` — would a walking
+ * sneak.mjs walkerSeesWide (M21 perf pass): `seesAny(walkerViews(e, q, w, tAbs, m), dummy, w, margin)` — would a walking
  * guard predicted at q see the dummy, his cones widened by a margin — asked the cheap way (a head's viewer copy and
  * cone built only when the point can lie in its widened cone). The solutions decide on the answer and a run must stay
  * the same tick for tick, so both are asked the same questions over random guards (round and elliptical cones, halts

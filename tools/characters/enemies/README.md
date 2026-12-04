@@ -25,7 +25,7 @@ This set covers the German enemy roster: bible §5 and design-spec §4.1. It is 
 | crew | 6 | Black Panzer jacket and trousers, black side cap; half of them wear headphones | walther_p38 |
 | afrika | 12 | DAK tropical drill. Headgear 60 % sand M35, 30 % long-peaked cap, 10 % pith helmet. 30 % goggles, 20 % shorts, 40 % rolled sleeves | kar98k |
 | winter | 8 | White snow smock over field grey, white-washed helmet; 25 % Bergmütze | kar98k |
-| general | 1 | Schleper (M15): generic heavy-set man of about 52, grey leather greatcoat, silver boards, plain silver tabs, peaked cap with cords, riding boots | none (`walk_hands_back`; `walkSpeedScale` 0.8) |
+| general | 1 | Schleper (M16): generic heavy-set man of about 52, grey leather greatcoat, silver boards, plain silver tabs, peaked cap with cords, riding boots | none (`walk_hands_back`; `walkSpeedScale` 0.8) |
 
 Aliases in `enemykit.js`: soldier → rifleman, truckDriver → crew, courier → trooper, gunner → mg.
 

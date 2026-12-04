@@ -101,8 +101,8 @@ export function cycleOption(o, key, dir = 1) {
 }
 
 /**
- * Campaign number of a mission def: `def.number` (LIGHTS OUT), else its BEL place (missions/bel-order.js: m21 Paris
- * Burning → 15, m15 → 16 … m20 → 21), else the digits of an `mNN` id (null for sandboxes / others).
+ * Campaign number of a mission def: `def.number` (LIGHTS OUT), else its BEL place (missions/bel-order.js: m15 Paris
+ * Burning → 15, m16 → 16 … m21 → 21), else the digits of an `mNN` id (null for sandboxes / others).
  */
 export function missionNumber(def) {
   if (Number.isFinite(def?.number)) return def.number;

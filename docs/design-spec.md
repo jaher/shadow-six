@@ -60,7 +60,7 @@
    - tooltips;
    - Ctrl+B briefing notes;
    - pause, Esc menu, mission complete/failed and debrief screens.
-7. **Rules and scoring.** Win/lose rules, the 5 s grace countdown, time and damage stars, gold merit, 11 ranks, the M20 Captain gate, and passwords (§8).
+7. **Rules and scoring.** Win/lose rules, the 5 s grace countdown, time and damage stars, gold merit, 11 ranks, the M21 Captain gate, and passwords (§8).
 8. **Saving.** Quicksave and quickload (Ctrl+S/Ctrl+L) plus 10 named slots.
 9. **Fixed-step simulation.** BEL tick values are converted exactly (§10).
 10. **Realism baseline.** PBR materials, HDRI lighting, soft shadows, AO, rigged animated soldiers, period kit, recorded or neural-TTS voices, and the per-theater lighting in §2.4.
@@ -188,7 +188,7 @@
 | 4 | Sapper (`sapper`) | **Thomas Hancock "Inferno"** | EU: "Fireman" | English; born 1911, Liverpool; 1.78 m | Dry northern English |
 | 5 | Driver (`driver`) | **Sid Perkins "Tread"** | The manual once says "Sam"; later canon: Samuel Brooklyn | American; born 1910, Brooklyn; 1.83 m | Brooklyn, eager |
 | 6 | Spy (`spy`) | **René Duchamp "Spooky"** | EU: "Frenchy" | French; born 1911, Lyon; 1.79 m | French-accented English; fluent German |
-| 7 | Guest | McRae (M10 pilot), the Informer (M12), Claude Gilbert + 4 (M17) | McRae's first name: Gregor (in-game text); Prima says "George" | — | — |
+| 7 | Guest | McRae (M10 pilot), the Informer (M12), Claude Gilbert + 4 (M18) | McRae's first name: Gregor (in-game text); Prima says "George" | — | — |
 
 - The EU names ship as an optional locale string table (`names.eu`).
 - Models are realistic and period-accurate. Silhouettes must still read at 1× zoom:
@@ -212,7 +212,7 @@
 | Sapper | **130** | 2.25 | 4.5 | 0.9 | — | — | |
 | Driver | **130** | 2.25 | **5.4** | 0.9 | — | — | Fastest runner, tied with the Green Beret |
 | Spy | **160** | 2.25 | 4.5 | 0.9 | Bodies: 1.6 m/s | no | |
-| Guests | 100 | 2.25 | 4.5 | 0.9 (M17 prisoners cannot crawl) | — | — | |
+| Guests | 100 | 2.25 | 4.5 | 0.9 (M18 prisoners cannot crawl) | — | — | |
 
 - **No stamina** [inf]. Health never regenerates. The first aid kit is the only healing.
 - **Turn rate:** 540°/s for commandos [rec] (BEL turns are near-instant).
@@ -403,7 +403,7 @@ The animation names are the humanoid names from ARCHITECTURE. Each voice cue is 
   - He boards first. Others board by clicking the raft while it sits in shallow water.
   - **H on the raft** from shallow water or the bank deflates and packs it (2.0 s: in his kit then, as before), then folds it, gathers it into a pack and shoulders it (1.6 s more, `raftFold`; interruptible — a new order sends the pack straight onto his back; user 2026-10-14 "the marine very quickly deflated and folds the raft"). The pack rides on his back while he carries it. Carrying it slows him (see §3.1).
   - **An unattended deployed raft is suspicious.** Enemies who see it shoot it; it deflates (it is not destroyed) and becomes a pickup on the spot. On-site rafts that nobody has used yet are not suspicious. Attended means a commando within 3 m whom that enemy can see: a Marine under water beside it, a buried GB or a man crawling unseen in the light band attends nothing — to that enemy the raft lies there alone (seen in any band of his cone, like a raft with men in it). Pack it (H) rather than leave it in view.
-- **Other craft.** He is the only operator of water craft: patrol boat (M4, auto), rowboats (M7, M14, M19), and the mini-sub (M13; 2 torpedoes, §7.1).
+- **Other craft.** He is the only operator of water craft: patrol boat (M4, auto), rowboats (M7, M14, M20), and the mini-sub (M13; 2 torpedoes, §7.1).
 - He **cannot carry bodies**.
 
 **Sapper: Inferno**
@@ -430,7 +430,7 @@ The animation names are the humanoid names from ARCHITECTURE. Each voice cue is 
   detonator has fired it. A charge lies along the planter's heading, on the drawn ground relief under it, tilted to its
   slope (at most 30°; flat on decks, roofs and floors). The same model is in the Sapper's right hand while he plants it
   and from the grab on when he takes one back (clip-bound props `time_bomb` / `remote_bomb`); the bear trap is set
-  empty-handed. Mission charges (M3's dam and bunker charges, M7, M18 …) are the same objects.
+  empty-handed. Mission charges (M3's dam and bunker charges, M7, M19 …) are the same objects.
 - **Taking a charge back** ⚑ (SHADOW SIX house rule `recoverCharges`, on by default; **not in BEL**, where a charge once
   set stays where it is; CLASSIC 1998 turns it off; user request 2026-10-08: "there should be a way for sapper to
   collect back the explosives if not placed in the right place").
@@ -453,7 +453,7 @@ The animation names are the humanoid names from ARCHITECTURE. Each voice cue is 
     rule for enemies finding or removing charges, so none is added.
   - **Objectives.** Demolition objectives complete only when the charge goes off, so a charge taken back leaves its
     objective to do and its target standing; set again on the mark, it counts as normal. The missions' charge counts
-    (M4 `timeBombLeft`, M7 `chargesLeft`, M14 `meansLeft`, M20 `checkCharges`) count the knapsack and the ground, so a
+    (M4 `timeBombLeft`, M7 `chargesLeft`, M14 `meansLeft`, M21 `checkCharges`) count the knapsack and the ground, so a
     take never lowers them and no mission can fail or soft-lock over it; re-set remote charges join the detonator's
     order as the newest.
   - **Off the mark.** A charge set near a demolition target bound to a marker (§3.6; M3 `dam_charge`, M4 `villa_steps`,
@@ -476,10 +476,10 @@ The animation names are the humanoid names from ARCHITECTURE. Each voice cue is 
   - The knapsack shows **bursts remaining = rounds ÷ 5**. A mission gives 100 rounds, which shows as 20 [data].
   - Each click fires one 5-round burst in a ±15° fan out to 18 m; every round that hits deals 100 damage.
   - SFX `smg_burst`; noise class `smg`.
-- **Drive** land vehicles, and the truck only (as the Spy) in M16 (§3.7).
+- **Drive** land vehicles, and the truck only (as the Spy) in M17 (§3.7).
 - **Man fixed guns.** After the gunner is dead, activate the gun (0.8 s) to mount it. Then Ctrl+click fires. Click his portrait photo to dismount.
   - A manned gun leaves him exposed: he counts as standing.
-  - The 210 mm mortar and the M20 anti-tank gun can never be manned [guide].
+  - The 210 mm mortar and the M21 anti-tank gun can never be manned [guide].
 - **Medic (K)** first in the chain.
 - He has **no silent kill**.
 
@@ -527,7 +527,7 @@ The animation names are the humanoid names from ARCHITECTURE. Each voice cue is 
 - **The guests:**
   - **McRae** (M10) is the only one who can fly the Ju 52.
   - **The Informer** (M12).
-  - **Gilbert + 4** (M17) move as one group: an order to Gilbert makes the other four follow in single file at 1.0 m spacing. They can run but **cannot crawl**.
+  - **Gilbert + 4** (M18) move as one group: an order to Gilbert makes the other four follow in single file at 1.0 m spacing. They can run but **cannot crawl**.
 
 ### 3.6 Explosion classes [EXE/data where given; radii rec where not]
 
@@ -550,7 +550,7 @@ The animation names are the humanoid names from ARCHITECTURE. Each voice cue is 
 
   | Craft | Operator |
   |---|---|
-  | Land vehicles | Driver (Spy in M16) |
+  | Land vehicles | Driver (Spy in M17) |
   | Water craft | Marine |
   | Plane | McRae |
 
@@ -615,7 +615,7 @@ The animation names are the humanoid names from ARCHITECTURE. Each voice cue is 
     - The noise and alarm are unchanged: a `crash` noise of `ramNoise` 20 m, never an explosion. Sounds: a splintering
       crack, hinge straps snapping, and landing thuds (CC0, `assets/audio/CREDITS.md`). FX: wood splinters and chips,
       a snow / dust / sand puff at the base, and snow clumps off the top rail in winter theaters.
-- **Tainted vehicles.** An enemy who sees a commando board a vehicle marks it `tainted`. From then on **every enemy who sees it attacks it until it is destroyed**, even when empty. This is the M15 trick.
+- **Tainted vehicles.** An enemy who sees a commando board a vehicle marks it `tainted`. From then on **every enemy who sees it attacks it until it is destroyed**, even when empty. This is the M16 trick.
 - **Vehicle HP** in hits [data `.IMPACTOS`]:
 
   | Vehicle | Bullets to destroy | Explosions |
@@ -688,9 +688,9 @@ Every commando also carries a pistol. "(site)" marks items found on the map.
 | `courier` | Motorcyclist | none | – | soldier | If he sees anything suspicious he mounts and rides a scripted exit route to the barracks, then fires that zone's event (`REXT`). Killable en route (M4) |
 | `crew` (tank/SdKfz) | Black Panzer uniform | Vehicle weapons | per vehicle | tank or sdkfz | Stops and fires (`PARAYDISPARA`). Ignores bodies |
 | `gunner` (artillery) | Helmet | 210 mm mortar or cannon | map-wide on vehicles | cannon | Fires on sight at vehicles; the mortar kills any vehicle in one shot. Never manned by a commando |
-| `engineer` (M16 sapper) | Pioneer | none | – | soldier | **At the slightest alarm or suspicion he runs to his detonator** (4.5 m/s), and on arrival the bridge blows (fail). Each needs 3 pistol hits (200 HP) |
-| `general` (M15 Schleper) | SS general | none | – | soldier (no reaction) | Garden walk loop. Never raises the alarm himself. **On any alarm he runs to the nearest reachable staff car** and leaves; failure happens only when he reaches the car [inf] |
-| `dog` (M19 only) | Alsatian | Bite: 25 damage, 1 bite per 1.0 s [EXE 25; rec cadence] | 1.2 m | dog | Follows its handler. **Barks** (level 2) when it sees a commando, which alerts soldiers. Caged dogs only bark |
+| `engineer` (M17 sapper) | Pioneer | none | – | soldier | **At the slightest alarm or suspicion he runs to his detonator** (4.5 m/s), and on arrival the bridge blows (fail). Each needs 3 pistol hits (200 HP) |
+| `general` (M16 Schleper) | SS general | none | – | soldier (no reaction) | Garden walk loop. Never raises the alarm himself. **On any alarm he runs to the nearest reachable staff car** and leaves; failure happens only when he reaches the car [inf] |
+| `dog` (M20 only) | Alsatian | Bite: 25 damage, 1 bite per 1.0 s [EXE 25; rec cadence] | 1.2 m | dog | Follows its handler. **Barks** (level 2) when it sees a commando, which alerts soldiers. Caged dogs only bark |
 | `tutorial` | Allied in disguise | Blanks | – | soldier | Training missions only; cannot harm anyone |
 
 - **Enemy HP:** 200 [inf], so 3 pistol hits kill.
@@ -907,7 +907,7 @@ Every commando also carries a pistol. "(site)" marks items found on the map.
   | Grass, sand, mud | 6 m |
 
   Raised natural ground (the `walkways` of a `cliff` plateau or terrace and of a `road` ramp: M5 summit, M8/M10/M11
-  plateaus, M14 ridge, M20 terraces) is marked `grid.naturalElev` and reads its terrain code like the ground below.
+  plateaus, M14 ridge, M21 terraces) is marked `grid.naturalElev` and reads its terrain code like the ground below.
 
 - **Reaction** (enemy-brain `_hearSteps`; head turns are instant in BEL, SHADOW SIX turns him smoothly, §4.1). A
   post-holder, gunner or crewman turns round to the sound (≈ 1.15 s for 180°; a gunner within his traverse) and sweeps
@@ -1016,7 +1016,7 @@ Drive the cone with `alertLevel`: 0 calm, 1 suspicious or N > 0, 2 combat or ala
   - **Cannot be taken into buildings.**
   - Bodies on a roof are unseen from below (M12 roof rule).
   - **Deck-edge rule** [rec]: a body, or a prone (low) unit, lying on a raised surface higher than a viewer's eye (a wall walk, a deck: target y > viewer y + eye height 1.65 m) is hidden from that viewer by the surface edge. A man standing there stays visible, and a guard who watches a man die up there still sees him fall. Viewers on the same surface still see the body. (M2: e5's body on `walk_sw` can't be seen from inside the camp.)
-- **Body found:** BODY state (§4.6): startled, he runs to it, kneels, cries "man down", looks round, then raises the alarm through his zone. A **patrol member** finding a body, or seeing one of its own die, raises the alarm immediately [manual, guide]; so does anyone finding a **second body** or a body **while the alarm is up** ("several bodies" is an alarm cause [eggie]). Where his zone has no event (or `ignoreFrom`s the body's place, M18), or outside every zone (M1's `zones: []`), the shout and the search round the body are the ceiling: no siren, no reinforcements.
+- **Body found:** BODY state (§4.6): startled, he runs to it, kneels, cries "man down", looks round, then raises the alarm through his zone. A **patrol member** finding a body, or seeing one of its own die, raises the alarm immediately [manual, guide]; so does anyone finding a **second body** or a body **while the alarm is up** ("several bodies" is an alarm cause [eggie]). Where his zone has no event (or `ignoreFrom`s the body's place, M19), or outside every zone (M1's `zones: []`), the shout and the search round the body are the ceiling: no siren, no reinforcements.
 
 ### 4.8 Footprints
 - **Terrain.** Walking or running on terrain `SNOW` or `SAND` stamps prints. `MUD` stamps prints that are visual only [rec].
@@ -1053,7 +1053,7 @@ Drive the cone with `alertLevel`: 0 calm, 1 suspicious or N > 0, 2 combat or ala
   - a new RINT restarts it.
 - **Other events** (`REXT`, `RPER`, custom ones) release troops silently.
 - **Explosions** (map-wide noise) are heard by everyone, so they trip every zone's `onHeard`.
-- **Per-mission accident exception:** `accident:true` on a scripted explosion (M15 tram and tanker) suppresses the events.
+- **Per-mission accident exception:** `accident:true` on a scripted explosion (M16 tram and tanker) suppresses the events.
 
 **Barracks** (structures with `reinforcementSpawn` and a flag):
 
@@ -1081,8 +1081,8 @@ barracks: {pool: 5|10, squads:[{event:'RINT', size:2..4, exitRoute:[...], loop:[
 
 | Mission | Condition |
 |---|---|
-| M15 | The general reaches a car |
-| M16 | A sapper reaches a detonator |
+| M16 | The general reaches a car |
+| M17 | A sapper reaches a detonator |
 | M13 | The tank's shell hits the mini-sub |
 
 - The alarm only *starts* the failure chain; the player can still stop it by blocking the car or killing the runner.
@@ -1093,11 +1093,11 @@ barracks: {pool: 5|10, squads:[{event:'RINT', size:2..4, exitRoute:[...], loop:[
   1. The target plays `surrender` (hands up) and gets `state:'captured'`.
   2. The leader shouts `ger_arrest`.
   3. The squad escorts him at 1.8 m/s to the jail door. He is removed from the map (`state:'jailed'`) and his portrait is framed with bars.
-  4. He keeps his kit. Exception: in M17 the Marine loses his diving gear (mission flag `jailStrips:['divingGear']`).
+  4. He keeps his kit. Exception: in M18 the Marine loses his diving gear (mission flag `jailStrips:['divingGear']`).
 - **Rescue.** Any free commando activates the jail door (1.5 s) while no enemy sees him. The prisoner appears at the door, `state:'active'`.
 - **Selection rules.** A captured or jailed man, or one currently held under fire, **cannot be multi-selected** [manual]; he can be selected alone.
 - **End states.** One man captured is not a failure. **All men dead or captured is a loss.** Extraction with a man still jailed is refused ("ALL YOUR MEN MUST ESCAPE") [EXE strings].
-- **Scripted exploit (not required):** being arrested on purpose to get inside (M17 briefing) must work naturally through this system.
+- **Scripted exploit (not required):** being arrested on purpose to get inside (M18 briefing) must work naturally through this system.
 
 ### 4.11 Damage taken by commandos (summary)
 
@@ -1447,10 +1447,10 @@ Every button has a hover state (BEL's `M_` sprites).
 | M10 | 119 × 209 |
 | M11 | 101 × 153 |
 | M12 | 76 × 120 |
-| M15 | 81 × 139 |
-| M16/M18 | 201 × 150 |
-| M20 | 157 × 162 |
-| M13, M14, M17, M19 | not measured; size them from the fan maps when those missions are authored |
+| M16 | 81 × 139 |
+| M17/M19 | 201 × 150 |
+| M21 | 157 × 162 |
+| M13, M14, M18, M20 | not measured; size them from the fan maps when those missions are authored |
 
 **Par** is our time par in seconds, anchored on the only two known originals: M1 `PAR_TICKS 3100` = 155 s and M4 `PAR_TICKS 15100` = 755 s [data]. The others are [rec].
 
@@ -1477,13 +1477,16 @@ Every button has a hover state (BEL's `M_` sprites).
 | 19 | Frustrate Retaliation (Frustrated Revenge) | Germany: Oldenburg, 12 Jan 1945 | GB, Sn, Ma, Sa | Destroy 3 V2s and their launch pads | Coal mine **conveyor** (a switch reverses it; it carries crawling men in); mine cart; **fast river** (no rowing upstream); **dogs** (caged plus patrol); watchtower (bomb at its base kills the gunner) | 21 walkers, 13 sentries, several patrols, 3 MG, surveillance bunker and tower, Panzer II on alert, truck driver, dogs. Zones: N bunker; S base | Boat NE, downstream | 840 |
 | 20 | Operation Valhalla | Germany: Gundelfingen castle N of Freiburg, 11 Feb 1945 | All six (GB + Sp start W; Sn, Ma, Sa, Dr start E) | Destroy the HQ and 2 V2s | **Unlocked only at Captain (30 gold)** or by its password; octagonal castle, moat, 2 gates with bridges; only one GB climb spot (W wall below the HQ); **firing range** (pistol shots raise no alarm there); lever with a flashing red light opens the E water gate; uniform on a W-quarter clothesline; Panzer III guarded by a fixed AT gun (snipe its gunner); Flak by the HQ | 57+ numbered enemies; 4 at each gate; whole castle alarm; 2 S-corner guards must be left alive | Panzer III out the SW gate | 1080 |
 
-**Our campaign order (2026-12-04).** The table above is the 1998 original, and the mission ids `m01`–`m20` keep its
-numbers. SHADOW SIX plays one more BEL mission, our own **Paris Burning** (id `m21`, Paris, 22 August 1944,
-`docs/missions/m21.md`), at its place in history between *D-Day Kick Off* and *The End of the Butcher*. The campaign
-numbers the player reads ("Mission N" on the map table, the briefing, the debrief and the saves) follow the play order
-in `src/missions/bel-order.js`: 1–14 as above, **15 Paris Burning**, then 16 The End of the Butcher (`m15`) … 21
-Operation Valhalla (`m20`). Chapters: Norway 1–7, North Africa 8–12, Normandy 13–16, The Rhine 17–19, Final Assault
-20–21. Whatever is keyed to a mission (passwords, careers, the §8.2 gate, solutions, art, narration) uses its id.
+**Our campaign order (2026-12-04).** The table above is the 1998 original. SHADOW SIX plays one more BEL mission, our
+own **Paris Burning** (Paris, 22 August 1944, `docs/missions/m15.md`), at its place in history between *D-Day Kick
+Off* and *The End of the Butcher*. The campaign numbers the player reads ("Mission N" on the map table, the briefing,
+the debrief and the saves) follow the play order in `src/missions/bel-order.js`: 1–14 as above, **15 Paris Burning**,
+then 16 The End of the Butcher … 21 Operation Valhalla (the original's 15–20). Chapters: Norway 1–7, North Africa
+8–12, Normandy 13–16, The Rhine 17–19, Final Assault 20–21. Since the renumbering of the same day every BEL mission id
+is its campaign number (`m15` Paris Burning, `m16` The End of the Butcher … `m21` Operation Valhalla;
+`docs/MISSION-IDS.md`), and in this spec M15–M21 are those numbers. Whatever is keyed to a mission (careers, saves,
+the §8.2 gate, solutions, art, narration) uses its id; the §8.3 password slot keeps the number of the id a mission had
+when its codes were first issued (Paris Burning 21, The End of the Butcher 15 … Operation Valhalla 20).
 
 ### 7.2 The BCD ruleset: research notes on the 1999 expansion's missions
 
@@ -1560,11 +1563,11 @@ extraction: { vehicleId, exit:{x,z,r}, spawnWhen:[objectiveIds] }
   `node tools/layout/align-report.mjs` lists STRICT violations and advisory near-misses; `tests/unit/alignment.test.mjs`
   enforces the strict set (and no near-misses) for the missions in its `ENFORCED` list. `alignFree: '<reason>'`
   opts a structure out.
-  All of M1–M20 are enforced. The M4–M20 pass (2026-09-30) turned M8's tank pair 17.5° to `wire_e`'s wadi leg (decks,
+  All of the original twenty (M1–M14, M16–M21) are enforced. The M4–M21 pass (2026-09-30) turned M8's tank pair 17.5° to `wire_e`'s wadi leg (decks,
   ladders and e26's walk with it) and settled every near-miss by the smallest change that reads right on screen:
-  straightening a wobbling fence/quay/railing to the buildings' grid (M6 `w_s`, M12 `quay_n`, M14 `wr_n5`, M15
-  railings and garden wall, M19 `pal_n`, M20 two road vertices), turning a prop/hut/vehicle onto its wall or road
-  (M7, M9, M10 camp props and tent row, M11, M15, M17, M19 carts onto their rail, M20), or `alignFree` with the reason
+  straightening a wobbling fence/quay/railing to the buildings' grid (M6 `w_s`, M12 `quay_n`, M14 `wr_n5`, M16
+  railings and garden wall, M20 `pal_n`, M21 two road vertices), turning a prop/hut/vehicle onto its wall or road
+  (M7, M9, M10 camp props and tent row, M11, M16, M18, M20 carts onto their rail, M21), or `alignFree` with the reason
   where the analyzer's reference is not the right one (a bridge plunger, a rail buffer, a corner gate, a dog pen).
   Quay faces count as walls (the `quay_edge` set-piece's rings and lines): after the master merge of 2026-10-01 this
   caught M13's depot, whose two fuel tanks stood at −10° on the 0° N quay (now 0°, `fuel_2` 0.3 m N), and the
@@ -1965,9 +1968,9 @@ M1–M3 use only catalogue types, plus `raft`, `truck`, `patrolboat`, `kubelwage
 
 | Category | Types | Missions |
 |---|---|---|
-| Structures | `villa`, `rail_bridge` (trestle), `cable_car` (+ stations), `telephone`, `mine` (hidden), `railway_gun`, `uboat_pen`, `lighthouse`, `drilling_rig`, `mosque`/`minaret`, `flat_roof_house` (roof walkable, ladders), `battleship`, `lock_gate` + `control_shack`, `casemate_gun`, `tram` + `tram_track`, `cemetery`, `truss_bridge` + `detonator`, `mobile_bridge` + `lever`, `fuel_valve` (oil spill/fire), `watermill`, `v2_rocket` + `launch_pad`, `conveyor` + `mine_cart`, `castle_wall`/`castle_gate` + `moat`, `firing_range`, `water_gate` + `lever`, `flak` | M4–M20 |
-| Vehicles | `motorcycle` (sidecar), `panzer2`, `panzer3`, `panzer4`, `sdkfz` (half-track / armoured car), `opel_blitz_tanker`, `citroen15`, `horch`, `willys`, `autogyro`, `ju52`, `ju87`, `minisub`, `rowboat`, `train` (locomotive + cars) | M4–M20 |
-| Units | `dog`, `courier`, `engineer`, `general`, guest prisoners | M4, M13, M15–M17, M19 |
+| Structures | `villa`, `rail_bridge` (trestle), `cable_car` (+ stations), `telephone`, `mine` (hidden), `railway_gun`, `uboat_pen`, `lighthouse`, `drilling_rig`, `mosque`/`minaret`, `flat_roof_house` (roof walkable, ladders), `battleship`, `lock_gate` + `control_shack`, `casemate_gun`, `tram` + `tram_track`, `cemetery`, `truss_bridge` + `detonator`, `mobile_bridge` + `lever`, `fuel_valve` (oil spill/fire), `watermill`, `v2_rocket` + `launch_pad`, `conveyor` + `mine_cart`, `castle_wall`/`castle_gate` + `moat`, `firing_range`, `water_gate` + `lever`, `flak` | M4–M21 |
+| Vehicles | `motorcycle` (sidecar), `panzer2`, `panzer3`, `panzer4`, `sdkfz` (half-track / armoured car), `opel_blitz_tanker`, `citroen15`, `horch`, `willys`, `autogyro`, `ju52`, `ju87`, `minisub`, `rowboat`, `train` (locomotive + cars) | M4–M21 |
+| Units | `dog`, `courier`, `engineer`, `general`, guest prisoners | M4, M13, M16–M18, M20 |
 
 - **`drilling_rig` (M11).** Oil derrick on a drill-floor skid. The skid is the footprint (`w × d`, B.HIGH), and the bomb goes within 3 m of it. Above the skid stands an open, tapered steel lattice tower (`h` about 22 m): four legs, girts and X-bracing on every face, a monkey board at about 60 % height, and a crown block with a sheave. The travelling block hangs on the drill line, and a doghouse sits on the skid. Never a solid column.
 
@@ -1992,7 +1995,7 @@ M1–M3 use only catalogue types, plus `raft`, `truck`, `patrolboat`, `kubelwage
 | Extraction attempted while someone is jailed, or not aboard | Refused, with the message "ALL YOUR MEN MUST ESCAPE." (shown once; play continues) |
 | Escaped with the objectives not done | Dialog "YOU MANAGED TO ESCAPE, BUT YOU DIDN'T DESTROY THE TARGETS…" with **(C)ONTINUE** / **(Q)UICK LOAD**. Continue lets pending timers resolve (the M2 truck leaving before the bomb): if the objectives then complete within 15 s, it is a win; otherwise a loss |
 | Escape vehicle destroyed while still needed | Loss after 5 s: "YOU DESTROYED THE <TRUCK/BOAT/JU-52>, BUT YOU NEEDED IT TO ESCAPE." |
-| Alarm-fail script completes (M13 sub shelled, M15 general reaches a car, M16 bridge blown) | Loss: a mission-specific message |
+| Alarm-fail script completes (M13 sub shelled, M16 general reaches a car, M17 bridge blown) | Loss: a mission-specific message |
 | Main objective made impossible (target escaped or destroyed wrongly) | Loss |
 | Escortee dies | Loss (as for a commando) [inf] |
 
@@ -2043,7 +2046,7 @@ M1–M3 use only catalogue types, plus `raft`, `truck`, `patrolboat`, `kubelwage
 | 54 | General |
 | 60 | Field-Marshal |
 
-- **M20 gate.** Operation Valhalla unlocks only if the rank is **Captain or higher** after M19. Otherwise the campaign ends with an epilogue card after M19. Its password always opens it. The gate is keyed to the mission id `m20` (`RANK_GATED_MISSION` in `src/missions/bel-order.js`), not to a number: with Paris Burning in the campaign, Frustrate Retaliation (`m19`) is campaign number 20 and Operation Valhalla 21 (§7.1).
+- **M21 gate.** Operation Valhalla unlocks only if the rank is **Captain or higher** after M20. Otherwise the campaign ends with an epilogue card after M20. Its password always opens it. The gate is keyed to the mission id `m21` (`RANK_GATED_MISSION` in `src/missions/bel-order.js`), not to a number: with Paris Burning in the campaign, Frustrate Retaliation (`m20`) is campaign number 20 and Operation Valhalla 21 (§7.1).
 - **BCD** (later): start as Major, Field-Marshal at 24; passwords replay single missions.
 
 ### 8.3 Passwords [EXE codec, gap-7]
@@ -2051,9 +2054,10 @@ M1–M3 use only catalogue types, plus `raft`, `truck`, `patrolboat`, `kubelwage
 The scheme copies the demo's structure with our own keys:
 - **Bit layout (19 bits):** `v = seq(6) | stars(5) | rank(4) | chk(4)`.
   - `seq = 20·campaign + mission − 1`.
-  - `mission` is the password *slot*: for BEL the number in the mission id (`m07` → 7), so a code opens the same mission
-    whatever its campaign number (§7.1: Paris Burning moved `m15`–`m20` to numbers 16–21). Paris Burning (`m21`) has
-    slot 21, encoded as `seq = 40`, the first value past BCD's 20–39 (Easy codes included).
+  - `mission` is the password *slot*: for BEL the number of the id the mission had when its codes were first issued
+    (`src/core/mission-ids.js` `passwordSlot`: `m07` → 7, `m16` The End of the Butcher → 15 … `m21` Operation Valhalla
+    → 20), so a code opens the same mission whatever its campaign number or id (§7.1). Paris Burning (`m15`) has slot
+    21, encoded as `seq = 40`, the first value past BCD's 20–39 (Easy codes included).
   - `stars` = the gold stars toward the next rank (0–31), and `rank` = 0–10.
   - `chk = ((v>>10) + (v>>15) + (v>>5)) & 15`.
 - **Whitening:**
@@ -2105,9 +2109,9 @@ a loop seam file, listed with loop points, category and gain in `assets/audio/mu
 | `menu` | 2:44, intro + loop 10–160 s | title, main menu, options, load/save, help | Heroic, restrained march; D minor → F |
 | `campaign_norway` | 2:17, loop | campaign map, focused mission M1–M7 | Cold, lonely; D Dorian |
 | `campaign_africa` | 1:18, loop | campaign map, M8–M12 | Restless, dry; E Phrygian |
-| `campaign_normandy` | 1:51, loop | campaign map, M13–M15 | Hope with a cost (march); B♭ ↔ G minor |
-| `campaign_rhine` | 1:13, loop | campaign map, M16–M18 | Heavy, grinding; C minor |
-| `campaign_reich` | 1:35, loop | campaign map, M19–M20 (Final Assault) | Grim grandeur; F minor ♭II |
+| `campaign_normandy` | 1:51, loop | campaign map, M13–M16 | Hope with a cost (march); B♭ ↔ G minor |
+| `campaign_rhine` | 1:13, loop | campaign map, M17–M19 | Heavy, grinding; C minor |
+| `campaign_reich` | 1:35, loop | campaign map, M20–M21 (Final Assault) | Grim grandeur; F minor ♭II |
 | `campaign_end` | 1:25, once → `menu` | epilogue (End of WWII) | Elegy; D major |
 | `briefing_1`–`briefing_3` | 1:28–1:54, loop | briefing (mission n → `briefing_(1 + n mod 3)`), ducked −8 dB under the Colonel | Tense ostinato; D / A / G minor |
 | `tutorial` | 3:35, loop | tutorials screen | Brisk training camp; F major / D minor |
@@ -2136,10 +2140,10 @@ a loop seam file, listed with loop points, category and gain in `assets/audio/mu
 Positional loops, sparse, gain 0.1–0.2 [the demo's "noisy mother nature"]:
 - wind (all);
 - surf (coast, fjord);
-- river rush (M2, M3, M19; louder below the dam);
+- river rush (M2, M3, M20; louder below the dam);
 - birds (daylight, not in desert noon);
 - crickets (desert and summer);
-- dog barks (M19);
+- dog barks (M20);
 - electric hum near live fences and transformers;
 - distant engines, trains and ship horns where present.
 
@@ -2190,7 +2194,7 @@ Positional loops, sparse, gain 0.1–0.2 [the demo's "noisy mother nature"]:
 | **Tread** (Brooklyn) | select: "Yeah, boss?" · "Tread here." · "Whaddaya need?" — ack_move: "You got it." · "On my way, boss." · "Easy money." — ack_act: "Time to make some noise." — special_drive: "Hop in, fellas." · "Hold onto your helmets." · special_heal: "Hold still, this'll pinch." — cant: "Not my line of work, boss." — hurt: "Ow! They winged me!" — spotted: "Uh-oh." — death: "Aw, this ain't good…" |
 | **Spooky** (French) | select: "Oui?" · "Duchamp." · "Mon capitaine?" — ack_move: "D'accord." · "Bien sûr." · "I go." — ack_act: "A small prick… et voilà." · "Nobody will notice." — special_uniform: "Now I am one of them." — special_distract *(German, to the guard)*: "Guten Tag, Soldat. Alles ruhig?" · "Na, Kamerad — wie läuft der Dienst?" · "Stehen Sie bequem." — cant: "Non. That, I cannot do." — hurt: "Aïe! Merde…" — spotted: "Zut, they know me." — death: "Pour… la France…" |
 | **Guests** | McRae (RAF, Scottish): "Get me to that kite and I'll fly her home." · "About time, lads." — Informer: "Thank God you came." — Gilbert (French): "Mes hommes vous suivront." · "Allez, vite!" |
-| **The Colonel** (briefings, British) | The Part-2 tactical advice per mission (our text, §7.4–7.6). He calls the player "officer" and, in M20 only, "son" |
+| **The Colonel** (briefings, British) | The Part-2 tactical advice per mission (our text, §7.4–7.6). He calls the player "officer" and, in M21 only, "son" |
 
 **Enemy barks (German, native speakers or German TTS; the English gloss is for subtitles only).**
 
@@ -2351,8 +2355,8 @@ CONFIG.rulesets = { BEL: { knockouts: false, handcuffs: false, stones: false, ci
 | M6 terrain | Snowy (visuals.md) vs green spring (missions.md) | Green spring |
 | M11 exit | E (TA) vs W/NW | W/NW |
 | M12 alarm at start | Already sounded vs off | Off, but hunted |
-| M16 sapper count | 3 vs 4 | 4 |
-| M20 loadout | Undocumented | Sniper 5 rounds; Sapper 2 grenades + 2 remote bombs; Driver medic [inf] |
+| M17 sapper count | 3 vs 4 | 4 |
+| M21 loadout | Undocumented | Sniper 5 rounds; Sapper 2 grenades + 2 remote bombs; Driver medic [inf] |
 | McRae's first name | George (Prima) vs Gregor (in-game) | Gregor |
 | M1 raft position | §7.4 listed (37.5, 60.5), but on the 0.5 m nav grid that cell is snow: the T2 shore at z 60.5 runs at x 37.75, so the cell x 37.5–38 is land | (37.2, 60.5): the same spot moved 0.3 m west into the shallow rim, so the raft sits in shallow water as §3.4 requires |
 | Warning flashes | Undocumented in BEL | BCD semantics: blue while seen, red while attacked |

@@ -1011,7 +1011,7 @@ Used whenever the briefing is skipped or unavailable: loading a save, quickload,
 - At 100% it reads "PRESS ANY KEY" in the pulse style (loading a save continues automatically after 400 ms).
 - The bar never jumps backwards, and it eases toward the next real progress value.
 
-**Photo:** each mission has its own still (`assets/ui/loading/mNN.webp`, 1260×1000 for the 378×300 r print, ~100–150 KB), baked from the engine by `tools/ui/bake_mission_stills.mjs`: the mission's signature spot (the M3 dam, the M6 railway gun, the M18 bridge, the M20 castle…) through a low three-quarter perspective camera in the mission's own light, rendered at 2× and graded offline (`tools/ui/grade_stills.py`) to the briefing's photo-print look: muted chroma, warm split tone, lifted print black, cream paper white, gentle vignette. Framings live in `tools/ui/loading-shots.mjs`. Only the mission being loaded downloads its still, and the card never waits for it: it paints at once over the theatre's backdrop still when the menu already holds it, else the Europe map, and the still crossfades in (700 ms) once decoded. A still that fails falls back to the theatre still, then the map.
+**Photo:** each mission has its own still (`assets/ui/loading/mNN.webp`, 1260×1000 for the 378×300 r print, ~100–150 KB), baked from the engine by `tools/ui/bake_mission_stills.mjs`: the mission's signature spot (the M3 dam, the M6 railway gun, the M19 bridge, the M21 castle…) through a low three-quarter perspective camera in the mission's own light, rendered at 2× and graded offline (`tools/ui/grade_stills.py`) to the briefing's photo-print look: muted chroma, warm split tone, lifted print black, cream paper white, gentle vignette. Framings live in `tools/ui/loading-shots.mjs`. Only the mission being loaded downloads its still, and the card never waits for it: it paints at once over the theatre's backdrop still when the menu already holds it, else the Europe map, and the still crossfades in (700 ms) once decoded. A still that fails falls back to the theatre still, then the map.
 
 **Performance:** this screen is DOM only. It must render at 60 fps while the engine loads, so the Ken Burns is a CSS transform on a pre-decoded image.
 
@@ -1262,10 +1262,10 @@ Used whenever the briefing is skipped or unavailable: loading a save, quickload,
 
 **Code:** `debrief.js`.
 
-### S21. Campaign end and epilogue [orig: victory FMV; spec: M20 gate]
+### S21. Campaign end and epilogue [orig: victory FMV; spec: M21 gate]
 **Victory:** a B&W-to-colour **newsreel outro** in the S02 style: an engine montage of the missions, then the six line up as PhotoPrints on a table, then the credits (S12).
 
-**M19 epilogue** (the rank gate was not met):
+**M20 epilogue** (the rank gate was not met):
 - A typed **letter from H.Q.** on a PaperSheet with an IM Fell letterhead, over B3.
 - It tells the player that Operation Valhalla requires the rank of Captain.
 - Buttons: `(C)ONTINUE` and `(P)LAY AGAIN` (to earn stars).
@@ -1378,7 +1378,7 @@ The HUD (spec §6) and the menus are built from the **same materials and compone
 | `europe.svg` | Map | Ours (from Natural Earth, public domain) | SVG | S06b, S15 |
 | `diorama/{snow,temperate,desert,coast}.webp` | B1 theatre stills | Ours (engine render, graded) | WebP 1920×1080 | B1, loading fallback |
 | `keyart/spitfires-day.webp` | B1 flyover sprites | Ours (Blender, `tools/ui/splash/spitfire/`) | WebP 593×243 | B1 |
-| `loading/m00…m20.webp` | Loading-card stills | Ours (engine render, graded) | WebP 1260×1000 | S14 |
+| `loading/m00…m21.webp` | Loading-card stills | Ours (engine render, graded) | WebP 1260×1000 | S14 |
 | `keyart-layers/{sky,six,hero}.webp` | Title key art | **Gen** K1 + our paint-over | WebP 2× / 3× | S03 |
 | `intro.webm` | Newsreel | Ours (engine) + Gen stills N1–N6 | VP9 1080p / 720p | S02, S21 |
 | `brief/mNN-{a,b}.webp` | Archival-style stills | **Gen**, B-series, graded | WebP, 1.5× upscale | S15 |

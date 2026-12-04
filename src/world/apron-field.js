@@ -151,7 +151,7 @@ export function* buildApronFieldG(grid, mission = {}, o = {}) {
   explained.terrain.fill(0);
   for (const f of feats) if (f.type === 'path') yield* draw(explained, f, 1);
   // a quay-bound basin is wholly its walled polygon past the edge: its edge cells are not extruded too (the warped
-  // extrusion meandered out past the quay walls and left water on the land side of them: M15 canal W1)
+  // extrusion meandered out past the quay walls and left water on the land side of them: M16 canal W1)
   for (const f of feats) if (f.quay) yield* draw(explained, f, 1);
 
   // 1. base + 2. edge extrusion. The edge is sampled with a lateral domain warp that grows with the distance past
@@ -178,7 +178,7 @@ export function* buildApronFieldG(grid, mission = {}, o = {}) {
   for (const f of feats) if (!f.quay) yield* draw(ext, f);
   for (const f of feats) if (f.quay) yield* draw(ext, f);
   // ... and ends at its walls: the cells' staircase along a slanted wall poked out past its outer face (a dashed sliver
-  // of water on the land side, M15 W3 past the E edge). The outer half of each bounding wall run, from just inside its
+  // of water on the land side, M16 W3 past the E edge). The outer half of each bounding wall run, from just inside its
   // centre line, is land again.
   for (const f of feats) {
     if (!f.quay) continue;

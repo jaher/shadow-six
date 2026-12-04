@@ -1,4 +1,4 @@
-"""Castle gatehouse with moat bridge (M20 octagonal castle kit): rubble-stone gatehouse (10.4 x 9 m, 13 m) with an arched
+"""Castle gatehouse with moat bridge (M21 octagonal castle kit): rubble-stone gatehouse (10.4 x 9 m, 13 m) with an arched
 passage, half-raised iron-shod portcullis, open double gates, machicolated crenellated parapets, bretèche over the arch,
 blank heraldic shield, slate hip roof; two octagonal flanking towers with slate spires; timber drawbridge (separate
 node, hinge pivot) over the drawbridge pit; two-arch masonry bridge across the wet moat (voussoir rings, cutwater,

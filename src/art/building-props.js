@@ -22,6 +22,7 @@ import { pipeRunPairs, buildPipeRun } from './fuel-pipes.js';
 import { attachFuelHooks, tickFuelHooks, resetFuelHooks } from './fuel-hooks.js';
 import { setLibPreset } from './lib-tiers.js';
 import { ruinRecipe, dressRuin } from './ruin-dress.js';
+import { seedKey } from '../core/mission-ids.js';
 
 /** Catalogue type → library type (same name unless listed). `null` = no library visual (placeholder). */
 export const LIB_TYPE = { generator: null, telegraph_pole: null, radio_mast: null, sign: null, searchlight: null, lamp_post: null };
@@ -33,7 +34,7 @@ export const LIB_TYPE = { generator: null, telegraph_pole: null, radio_mast: nul
 export const VARIANT_HINTS = {
   barracks: {
     timber_long: ['barracks_a', 'barracks_b', 'barracks_c'], log_garrison: ['barracks_b', 'barracks_c', 'barracks_a'],
-    // M20 (Germany): German plank barrack huts; the range barracks is a Fachwerk house (Breisgau / Alsatian)
+    // M21 (Germany): German plank barrack huts; the range barracks is a Fachwerk house (Breisgau / Alsatian)
     hut_timber_barrack: ['hut_timber_barrack_a', 'hut_timber_barrack_b', 'hut_timber_barrack_c'],
     house_half_timber_turret: ['house_halftimber_d'],
   },
@@ -41,13 +42,13 @@ export const VARIANT_HINTS = {
     sentry_box: ['guard_hut_b'], log_cabin: ['log_cabin_a', 'log_cabin_b'], relay_station: ['guard_hut_a', 'log_cabin_a'],
     guard_hut: ['guard_hut_a'], fishing_shed: ['fishing_shed_a', 'fishing_shed_b'], boathouse: ['naust_a', 'naust_b'],
     hut_timber_barrack: ['hut_timber_barrack_a', 'hut_timber_barrack_b', 'hut_timber_barrack_c', 'hut_timber_barrack_d'],
-    open_shed_bench: null, // M20's range bench: drawn by its art module (the outhouses of M5 / M19 keep their library pick)
-    sentry_box_m20: null, // M20's painted sentry boxes (art/m20-occupation.js buildSentryBox, swapped in by scripts/m20-art.js)
+    open_shed_bench: null, // M21's range bench: drawn by its art module (the outhouses of M5 / M20 keep their library pick)
+    sentry_box_m21: null, // M21's painted sentry boxes (art/m21-occupation.js buildSentryBox, swapped in by scripts/m21-art.js)
   },
   house: {
     timber_2storey: ['house_timber_a', 'house_timber_b', 'house_timber_c'], admin_brick: ['dam_house_a', 'dam_house_b', 'house_timber_c'],
     house_half_timber_steeple: ['house_halftimber_e'], house_half_timber_turret: ['house_halftimber_d'],
-    // M20 castle masonry drawn by the mission's art module (missions/scripts/m20-art.js → art/castle-kit.js)
+    // M21 castle masonry drawn by the mission's art module (missions/scripts/m21-art.js → art/castle-kit.js)
     castle_range_block: null, stair_tower: null, stair_block: null, chateau_wing: null, house_turret_small: null, castle_church: null,
     chateau_hq: ['chateau_hq'], // the Neo-Gothic chateau HQ (tools/blender/military/scripts/chateau_hq.py)
   },
@@ -55,15 +56,15 @@ export const VARIANT_HINTS = {
   watchtower: { timber_mg: ['watchtower'], turret_round_crenellated: null, bartizan_round_decor: null, mg_platform: null }, // mg_platform: art/mg-platform.js (procedural)
   hangar: { shed: ['barn_b', 'barn_a'] },
   ruins: { rubble: null, wall_ruin: null },
-  bridge: { bridge_timber_moat: null, bridge_timber_moat_lanterns: null, footbridge_timber: null }, // (M20's: art/m20-castle.js)
+  bridge: { bridge_timber_moat: null, bridge_timber_moat_lanterns: null, footbridge_timber: null }, // (M21's: art/m21-castle.js)
   dam: { concrete_arch: ['dam_arch'] },
-  gate: { barrier_boom: null, chainlink: null, plank_gate: null, // plank_gate: a pen's own leaf (M19), never the stockade gatehouse
-    plank_double_gate: null, // M19's 4 m palisade gate: its own two plank leaves (props.js gateModel), not the 12 m gatehouse
+  gate: { barrier_boom: null, chainlink: null, plank_gate: null, // plank_gate: a pen's own leaf (M20), never the stockade gatehouse
+    plank_double_gate: null, // M20's 4 m palisade gate: its own two plank leaves (props.js gateModel), not the 12 m gatehouse
     // squeezed to a third (a 1.8 m beam over a 1.4 m passage the base lorry could never drive through)
     jail_door_mesh: null }, // M10's cage door: the mesh leaf model (props.js gateModel), not a shrunken gatehouse
   fueltank: {}, // the fuel-tank family resolves its own variants (art/fuel-tanks.js)
   tent: {}, well: { well_village: null }, // well_village: M8's plateau village well, the kit's own (art/kit-props.js) on its r 0.9
-  // Atlantic Wall (M14 art pass; reusable by M6/M7/M8/M10/M11/M15): the fit ranks the sizes, so one hint list
+  // Atlantic Wall (M14 art pass; reusable by M6/M7/M8/M10/M11/M16): the fit ranks the sizes, so one hint list
   // serves the small H612-type and the wide H679-type casemate
   casemate_gun: {
     casemate_embrasure: ['casemate_h612', 'casemate_h679'], gun_turret_block: ['gun_turret_block'], gun_pit_open: ['gun_pit_open'],
@@ -78,24 +79,24 @@ export const VARIANT_HINTS = {
   },
 };
 Object.assign(VARIANT_HINTS.barracks, { barracks_concrete_2st: ['barracks_concrete_1st', 'barracks_concrete_2st'] });
-// M17 art pass: the prison camp's iron back gate and the cage's mesh door are drawn by art/iron-gates.js (props.js gate),
+// M18 art pass: the prison camp's iron back gate and the cage's mesh door are drawn by art/iron-gates.js (props.js gate),
 // never the castle gatehouse the generic `gate` pick fitted onto them
 Object.assign(VARIANT_HINTS.gate, { iron: null, jail_door_mesh: null });
-VARIANT_HINTS.mobile_bridge = { mobile_bridge_sliding: null }; // M17: missions/scripts/m17-art.js draws the rolling bridge
+VARIANT_HINTS.mobile_bridge = { mobile_bridge_sliding: null }; // M18: missions/scripts/m18-art.js draws the rolling bridge
 Object.assign(VARIANT_HINTS.hut, { shed_concrete: ['shed_concrete'] });
 // M5 art pass: the village privy is drawn by missions/scripts/m05-art.js (castle-kit plank privy), never the sentry box
 VARIANT_HINTS.hut.outhouse_plank = null;
-// LIGHTS OUT e07: the hamlet's dog kennel is drawn by art/e07-dressing.js (the library's kennel is M19's)
+// LIGHTS OUT e07: the hamlet's dog kennel is drawn by art/e07-dressing.js (the library's kennel is M20's)
 VARIANT_HINTS.hut.dog_kennel_tyrol = null;
-// M20 art pass 2: the set dressing missions/scripts/m20-art.js draws (art/m20-dressing.js), never a library crate stack
+// M21 art pass 2: the set dressing missions/scripts/m21-art.js draws (art/m21-dressing.js), never a library crate stack
 Object.assign(VARIANT_HINTS.crates, { log_pile_spruce: null, sandbag_point: null, target_rack: null, flak_ammo_pallet: null,
   rangefinder_tripod: null, barrel_cases: null, ls_fire_point: null, wayside_cross: null });
 // M7 art pass: missions/scripts/m07-art.js draws the burnt timber frames, the fish-drying racks and the slipway's timber
 // gantry (never a brick townhouse ruin or four MG nests)
 Object.assign(VARIANT_HINTS.ruins, { burned_timber: null, fish_drying_racks: null, tower_ruin: null, wall_dry_ruin: null }); // (M3's start ruin: art/ruin-tower.js)
 VARIANT_HINTS.bunker.gantry_timber = null;
-VARIANT_HINTS.ruins.brick_heap = null; // M15 art pass 2: a heap of bomb-broken brickwork (art/brick-rubble.js), never a whole ruined house
-VARIANT_HINTS.house.hq_garage_range_brick = null; // M15 (10-29): the HQ's one-storey service range on the tram street, a kit brick range (every library house stands 9 m+)
+VARIANT_HINTS.ruins.brick_heap = null; // M16 art pass 2: a heap of bomb-broken brickwork (art/brick-rubble.js), never a whole ruined house
+VARIANT_HINTS.house.hq_garage_range_brick = null; // M16 (10-29): the HQ's one-storey service range on the tram street, a kit brick range (every library house stands 9 m+)
 VARIANT_HINTS.house.house_norse_compound = null; // the L-shaped tarred house, the red double house: m07-art.js parts
 Object.assign(VARIANT_HINTS.house, { house_concrete_2st: ['house_coastal_normandy'], paris_custom: null });
 Object.assign(VARIANT_HINTS.barracks, { paris_custom: null });
@@ -138,7 +139,7 @@ Object.assign(VARIANT_HINTS.crates, { dock_cargo: ['dock_cargo_a', 'dock_cargo_b
 export const PLACEHOLDER_HINTS = {
   villa: { hq_villa_brick: ['villa_hq'], mansion_hq_mansard: ['villa_hq_b', 'villa_hq'], mansion_hq_mansard_wing: ['villa_hq', 'villa_hq_b'] },
   cable_car_station: { lower: ['cable_station_lower'], upper_blockhouse: ['cable_station_upper'] },
-  // a station's plank platform beside the rails (M16 / M18): the plain plank deck on its footprint, not the library's
+  // a station's plank platform beside the rails (M17 / M19): the plain plank deck on its footprint, not the library's
   // T-pier — fitted onto a platform its T head stood out 4 m either side, over the track (rails clear, user 10-28)
   pier: { station_platform_planks: null },
   watermill: { watermill: ['watermill_a', 'watermill_b'] },
@@ -146,14 +147,14 @@ export const PLACEHOLDER_HINTS = {
   control_shack: { guard_hut_a: ['guard_hut_a'] },
   truss_bridge: { truss_bridge_maas: ['bridge_truss_maas'] },
   radio_mast: { wurzburg_dish: ['radar_dish_a'] },
-  // Compiegne (M15 art pass, manifest-compiegne): the Second-Empire corner block in its three gameplay parts (W part
+  // Compiegne (M16 art pass, manifest-compiegne): the Second-Empire corner block in its three gameplay parts (W part
   // with the y 4.5 terrace, flat-roofed E part, round turret), the cream townhouse with its wine shop, the cemetery's
   // family chapel and chest tombs. Visual only: the balcony, roof R, ladders and doors stay the mission's
   house: { townhouse_corner_turret: ['townhouse_corner_w'], townhouse_round_turret: ['townhouse_corner_turret'],
     townhouse_stucco_shopfront: ['townhouse_fr_stucco'], mausoleum_chapel: ['mausoleum_chapel'] },
   flat_roof_house: { townhouse_corner_flat_roof: ['townhouse_corner_flat'] },
   crates: { sarcophagus: ['tomb_chest_a', 'tomb_chest_b', 'tomb_chest_c'] },
-  // Oldenburg (M19 art pass, manifest-oldenburg): the coal mine's stilted timber office, the brick boiler house, the
+  // Oldenburg (M20 art pass, manifest-oldenburg): the coal mine's stilted timber office, the brick boiler house, the
   // base's corrugated-iron barracks, tall brick house and timber hut, the coal hopper, the round surveillance bunker,
   // the privy and the dog kennel; the three V-2 pads as their gameplay pieces (A4 rocket on the firing-table ring,
   // the Brennstand on its pad, the servicing tower). Visual only: footprints, doors, the deck and roofs stay the mission's
@@ -166,7 +167,7 @@ export const PLACEHOLDER_HINTS = {
   mine_building: { timber_adit: ['pithead_adit_de'] },
 };
 Object.assign(PLACEHOLDER_HINTS.crates, { pit_props: ['pit_props_de'] });
-// (M19 second art pass: the open brick-and-board vehicle shed over the Panzer II, the narrow-gauge buffer stop and the
+// (M20 second art pass: the open brick-and-board vehicle shed over the Panzer II, the narrow-gauge buffer stop and the
 // cable-drum store by the pads; M9's tank shed names its own asset, so its look is unchanged)
 PLACEHOLDER_HINTS.tank_shed = { tank_shed_open: ['tank_shed_de'] };
 Object.assign(PLACEHOLDER_HINTS.crates, { rail_buffer: ['rail_buffer_de'], crates_cable_drums: ['cable_drums_de'] });
@@ -258,7 +259,7 @@ export function libTypeOf(type) {
 export function pickAsset(type, p = {}, ctx = {}) {
   if (!S.ready || S.disabled) return null;
   // a structure drawn as a library vehicle (`vehicleArt`, art/static-vehicles.js) never takes a building as well
-  // (M16's burnt car was a shrunken bombed house with ladders and roofs before the vehicle hid it)
+  // (M17's burnt car was a shrunken bombed house with ladders and roofs before the vehicle hid it)
   if (p.vehicleArt) return null;
   const M = S.manifest, theater = ctx.theater;
   let cands;
@@ -296,7 +297,7 @@ export function pickAsset(type, p = {}, ctx = {}) {
   }
   const pool = scored.filter((s) => s.fit <= best + 0.18);
   const key = `${ctx.missionId ?? S.mission ?? ''}|${p.id ?? `${type}@${p.x ?? 0},${p.z ?? 0}`}`;
-  return pool[Math.floor(hash01(key) * pool.length)];
+  return pool[Math.floor(hash01(seedKey(key)) * pool.length)]; // (the id the mission had before the 2026-12 renumbering)
 }
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

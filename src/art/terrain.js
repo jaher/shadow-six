@@ -51,7 +51,7 @@ const TERRAIN_RGB = {
 };
 const THEATER_TINT = { desert: [1.08, 1.02, 0.92], snow: [1, 1, 1.04], temperate: [1, 1, 1], coast: [1, 1, 0.98], night: [0.55, 0.6, 0.75],
   frost: [0.97, 0.99, 1.04] };
-/** §2.4 frost variant (mission `groundPalette: 'frost'`, M18 December): rimed, bleached grass and dark wet mud. */
+/** §2.4 frost variant (mission `groundPalette: 'frost'`, M19 December): rimed, bleached grass and dark wet mud. */
 const PALETTE_RGB = {
   frost: { [T.GRASS]: [0x7a, 0x7e, 0x6c], [T.GROUND]: [0x6a, 0x5f, 0x50], [T.MUD]: [0x3e, 0x34, 0x2a], [T.ROAD]: [0x76, 0x6f, 0x64] },
 };
@@ -228,7 +228,7 @@ const pool = (type, theater) => DEFAULT_SPECIES[type]?.[theater === 'night' ? 't
  * Forest-fill trees vs the mission's masonry (rule b, as pruneTree does for the mission's own trees): a fill tree
  * whose crown would reach into a tall structure (a castle range, a crag, a tower) is left out — the wood stops short
  * of the wall like a cleared glacis — and one near a low obstacle gets its lowest branches lifted / crown narrowed.
- * The forest polygon is gameplay data and often overlaps the masonry it backs (M20: crag and N range).
+ * The forest polygon is gameplay data and often overlaps the masonry it backs (M21: crag and N range).
  * @param {object[]} fill fillForest / forestUnderstorey placements ({species, x, z, scale})
  * @param {object[]} [structures] mission structures
  * @returns {object[]} the kept placements (pruning hints set)
@@ -284,7 +284,7 @@ export function treePlacement(def, theater = 'temperate', k = 0) {
   let species;
   if (def.species && SPECIES[def.species]) species = def.species;
   else if (VARIANT_SPECIES[def.variant]) species = pickBy(seed, VARIANT_SPECIES[def.variant]);
-  else if (def.variant === 'pine_frost' && seed % 10 < 3) species = pickBy(seed >>> 4, ['beech', 'oak']); // M20 Black Forest edge: mixed wood
+  else if (def.variant === 'pine_frost' && seed % 10 < 3) species = pickBy(seed >>> 4, ['beech', 'oak']); // M21 Black Forest edge: mixed wood
   // pines by theater: Norway spruce + Scots pine in the snow, Aleppo pine in the desert, stone (umbrella) and Aleppo
   // pines on the coast, a Scots pine / spruce / Aleppo mix elsewhere
   else if (def.type === 'pine') species = snow ? (seed % 20 < 13 ? 'spruce' : 'scots_pine') : desert ? 'pine'
@@ -351,7 +351,7 @@ export function plantingPlan(grid, theater, { mission = null, trees = [], forest
   });
   // visual: true → no gameplay footprint and no gun-arc branch stamp (map-builder stampTreeBranches)
   const visual = (list) => list.map((p) => ({ ...p, visual: true }));
-  // forest AREAS (M04, M20): fill the polygon with a Poisson-disc wood (M20 Black Forest edge: mixed with beech/oak)
+  // forest AREAS (M04, M21): fill the polygon with a Poisson-disc wood (M21 Black Forest edge: mixed with beech/oak)
   const mine = placements.slice(); // the mission's own trees: occupied seeds for the fill
   for (const f of forests || []) {
     const fv = theater !== 'snow' && f.type === 'pine' ? 'pine_frost' : f.variant;

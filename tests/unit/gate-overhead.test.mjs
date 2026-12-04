@@ -1,6 +1,6 @@
 /** Rule (d/e) overhead clearance (world/map-builder.js stampOverhead) skips gates: their leaves swing (a gate may start
  *  open with its leaves still drawn closed at build time), so a gate's passage is never an overhang a lorry stops at
- *  (M19 gate_s: the closed leaves' tops read as a 1.8 m beam; the base lorry never drove in through the open gate). */
+ *  (M20 gate_s: the closed leaves' tops read as a 1.8 m beam; the base lorry never drove in through the open gate). */
 import * as THREE from 'three';
 import { test, assert } from './lib.mjs';
 import { NavGrid } from '../../src/world/grid.js';

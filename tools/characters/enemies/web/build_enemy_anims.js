@@ -5,7 +5,7 @@
 //   walk_hands_back / idle_hands_back   Schleper's garden walk (bible §5.5; play walk at speed 0.8x)
 //   binoculars     sergeant / officer scanning
 //   point          officer / NCO order
-//   detonate       engineer on the plunger (M16): kneel + push down (knee on the ground, toes planted, not dug in)
+//   detonate       engineer on the plunger (M17): kneel + push down (knee on the ground, toes planted, not dug in)
 //   die / dead     ENEMY override of Death01: same fall, but the arms are flung forward-out while falling and land spread
 //                  beside the body (Death01 swings the hands past the head and lays the left arm over the helmet)
 //   walk_fast / run_slow / run_fast   copied from commandos_b/out/anims.glb (gait re-synthesis of UAL Walk_Loop / Jog_Fwd_Loop

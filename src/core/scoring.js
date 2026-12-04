@@ -70,9 +70,9 @@ export function goldFrom(rank, stars) {
   return rank * CONFIG.mission.starsPerRank + stars;
 }
 
-/** §8.2 M20 gate: Operation Valhalla needs Captain (rank index CONFIG.mission.m20MinRank) or higher. */
-export function meetsM20Gate(gold) {
-  return rankIndex(gold) >= CONFIG.mission.m20MinRank;
+/** §8.2 M21 gate: Operation Valhalla needs Captain (rank index CONFIG.mission.m21MinRank) or higher. */
+export function meetsM21Gate(gold) {
+  return rankIndex(gold) >= CONFIG.mission.m21MinRank;
 }
 
 /**

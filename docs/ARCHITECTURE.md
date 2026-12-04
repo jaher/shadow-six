@@ -106,7 +106,7 @@ src/art/medina-kit.js                 ART — Tunis medina facade dressing on th
 src/art/field-guns.js                 ART — procedural field guns and range props (Flakvierling 38 towed/emplaced, field gun, searchlight, targets, bullet stops)
 src/art/fuel-tanks.js                 ART — fuel-tank family resolution (docs/fuel-tanks.md): library asset per variant/footprint/theater, blast scale, wreck nav (pure)
 src/art/fuel-pipes.js                 ART — M11 oilfield pipe runs between neighbouring columns (pairs: pure; meshes: three.js)
-src/art/fuel-hooks.js                 ART — M17 valve hooks: `device` events turn the model's handwheel, the spout pours (wired by map-builder)
+src/art/fuel-hooks.js                 ART — M18 valve hooks: `device` events turn the model's handwheel, the spout pours (wired by map-builder)
 src/art/characters/skin-min.js        ART — fast lowest-point query on skinned meshes (clip ground curves)
 src/art/body-kit.js                   ART — which vertices of a body mesh are the man and which his belt kit (bread bag, canteen, pouches: small components off the trunk bones); a lying man rests on the man
 src/art/corpse-ground.js              ART — a dead man's drawn body laid on the drawn ground (after the ragdoll pose / death clip): trunk shifted and tipped, back, head, arms, legs turned until each part's lowest point touches; cached per settled pose
@@ -118,7 +118,7 @@ src/art/railgun-wreck.js              ART — the blown-up K5 (M6 Leopold) built
 src/art/wreck-char.js                 ART — burnt look of a destroyed structure's own model: charred material copies (cached per source), world hot spots
 src/art/char-ruin.js                  ART — destroyed shape of a structure without a modelled wreck: roof sagged and holed (rafters), mast buckled, soot skirt
 src/art/ruin-kit.js                   ART — shared ruin kit (user 11-10 "Buildings in ruins should look more realistic"): break edges cut into brick / stone courses or rain-rounded mud brick, broken masonry walls (head, core, column steps, spalled render / plaster, joist pockets), rubble mounds / talus / scatter, sand drifts, charred beams resting on supports (`supportAt`), chimneys, weeds, weathering decals, a vertex-colour soot / damp / AO layer; VISUAL ONLY (`userData.clip = false`), `navProxy` keeps a replaced look as the stamping source (never drawn)
-src/art/ruin-walls.js                 ART — ruin-kit recipes: mud-brick village walls (M8 M9 M10), field-stone / limestone walls (M11 M16 M18 M19), the burnt-out brick house (M15), ruined kit houses (M12), ruined-trench footings (M10), the rubble skirt of a char ruin
+src/art/ruin-walls.js                 ART — ruin-kit recipes: mud-brick village walls (M8 M9 M10), field-stone / limestone walls (M11 M17 M19 M20), the burnt-out brick house (M16), ruined kit houses (M12), ruined-trench footings (M10), the rubble skirt of a char ruin
 src/art/ruin-dress.js                 ART — ruin-kit dressing of the library's ruined models (house_bombed_a/b, field-stone ruins and rubble, tower stub, mud arch, the log manors' decks): the model's broken heads read off its LOD (`analyseRuin`, cached per asset), notches heaped with rubble, the fallen storeys, charred rafters, soot above every window
 src/art/windsock-sock.js              ART — continuous windsock fabric (banded tube on a smooth spine through the hinge angles)
 src/render/flyovers.js                ART — ambient aircraft flyovers (seeded schedule, level library aircraft, prop discs, sun-shadow twins, engine loops)
@@ -386,7 +386,7 @@ Typed-array layers, size `cols × rows` where `cols = ceil(W/CELL)`:
   (bunker crews look out of the slit; `perception.postOwner(enemy, world)` resolves mission `structure`).
   `lineOfSight` also takes `passOwners` (Set of owner ids whose static cells do not block): `abilities/common.js
   shotLosOpts(c, to, world, rifle)` passes the owners of structures flagged **`shotThrough: true`** for a sniper
-  round (`rifle`) and for any bullet at an explosive barrel/tanker (M19 plank palisade: opaque to sight, not to rounds).
+  round (`rifle`) and for any bullet at an explosive barrel/tanker (M20 plank palisade: opaque to sight, not to rounds).
 - **Stage-0 extensions (§10.2 / §10.4 #7):**
   - `dynamicBlock: Uint8Array` (B.* values) — cleared and re-stamped **every step** (`clearDynamic()`,
     `stampDynamic(cx, cz, w, d, rotHeading, value=B.HIGH)`, `dynamicAt(x,z)`); writes bump `dynamicVersion`, never
@@ -462,7 +462,7 @@ of what burns, from the same events and with the same sizes and burn times the V
 a destroyed structure's burning wreck (`explosion` 'structure': the burning_wreck ellipse, 60 s; a fuel tank's fire round
 its wreck, 90 s; a bunker's doorway fire, 30 s), every bomb's and structure blast's burning ground (explosion_large's
 residual fire, ~16 s), a drum's spill (10 s) and an oil rack's fire (M8's store, 45 s), a destroyed vehicle while
-`vehicle.burning` (its hull + the 1.5 m where its fire hurts + half a cell), a `fire` event with a radius (M17's spill, until its `fire`
+`vehicle.burning` (its hull + the 1.5 m where its fire hurts + half a cell), a `fire` event with a radius (M18's spill, until its `fire`
 off), a mission `fx` campfire (all mission). A fire counts from its catch (burn level 0.5: a fraction of a second after the
 blast, never in the blast's own tick) to its smoulder (`SMOULDER_AT`·burn, blazeLevel 12 %: the embers after it are
 walkable). `update()` runs at the start of every tick (`World.refreshDynamicOccluders`, before anyone moves; nothing at all
@@ -477,7 +477,7 @@ flames their edge on his side (`fireEdge`: a click into a fire stops the man the
 stands in them; squad followers steer only on lines clear of fire; lanes, step-asides and nudges keep off burning cells.
 A vehicle the player's man drives plans its drive round burning cells (`Vehicle._planFree`: those its hull already
 stands on excepted); AI-driven vehicles are unchanged. The burning wreck's hull (body clearance) and its 100/s damage
-within 1.5 m, and M17's spill (deadly in its puddle), stay as they were. Saved with the world (`serialize`), the grid's
+within 1.5 m, and M18's spill (deadly in its puddle), stay as they were. Saved with the world (`serialize`), the grid's
 layer stamped again on load. Deterministic: sim events and `world.time` only.
 
 ### Entities
@@ -584,7 +584,7 @@ exactly the programs, textures and buffers a first pan / wreck swap would create
 not enough — per-object shadow flags, render-target colour space and the mirror's clip plane key the programs). First
 pan onto four vehicles +7 ms over an empty pan (was ≈ 200 ms), wreck swap +5 ms (was ≈ 30 ms) (`tests/vehint-warm`).
 The VFX library's own first blast (any explosion: barrel, grenade, wreck) still compiles its particle shaders once.
-Types without a library model keep the placeholder and are logged (`vehicleArtContext().log`): `van`, `atgunM20`,
+Types without a library model keep the placeholder and are logged (`vehicleArtContext().log`): `van`, `atgunM21`,
 `cable_car` (`LIB_VEHICLE`). `mgNest` draws the MG 34 on its tripod (the sandbag ring is the mission's structure).
 `?vehicles=0` keeps every placeholder. The library model has the placeholder contract plus hooks:
 ```js
@@ -838,7 +838,7 @@ Hook lines only elsewhere: `Interactable.setOpen/ramBreak/_applyDestroyedState/s
     - other wet, road and patch edge cells are extruded outward with a lateral domain warp (meandering shores);
     - a water polygon whose every edge exit ends at a wall run (a quay, a canal parapet) follows those walls out
       (`extendPolygonPastEdges`), is not extruded, is drawn last and is cut back from the walls (no water on the land
-      side of a quay: M12 harbour, M15 canals); `apronHeights` gives such walls a quay bank (no carve under or behind
+      side of a quay: M12 harbour, M16 canals); `apronHeights` gives such walls a quay bank (no carve under or behind
       the wall, the full bed in front of it). Raised water (`level`, the M3 reservoir) whose exits end at rock
       massifs carries on between them, its shores along their faces;
     - a shore-shallow rim is added;
@@ -1086,8 +1086,8 @@ Hook lines only elsewhere: `Interactable.setOpen/ramBreak/_applyDestroyedState/s
   buildings → characters → vehicles in order). `?earlyfetch=0` turns the early downloads off (A/B). A loader that
   fetches per-mission files LATE in the load should name them early the same way, from the code that builds the URLs.
   Measured (cold first visit, web build over HTTP/2, 40 ms RTT, interleaved A/B on a loaded shared host; seconds from
-  the click to the briefing): 25 Mbit/s m01 low 33.7 → 24.7, m01 high 28.1 → 22.1, m03 low 45.3 → 34.5, m20 low 55.9 →
-  42.0, m20 high 61.9 → 50.8; unthrottled m01 low 16.4 → 12.7, m03 low 29.2 → 25.0 — the same bytes, the link busy
+  the click to the briefing): 25 Mbit/s m01 low 33.7 → 24.7, m01 high 28.1 → 22.1, m03 low 45.3 → 34.5, m21 low 55.9 →
+  42.0, m21 high 61.9 → 50.8; unthrottled m01 low 16.4 → 12.7, m03 low 29.2 → 25.0 — the same bytes, the link busy
   41–67 % of the load instead of 34–53 %. What is left is CPU (the map build, the units' warm-ups); the art libraries'
   ~20 MB are the network-bound part at 25 Mbit/s.
   Measure: `tools/perf/measure-download.mjs` (cold first visit through MAIN → mission → briefing → first playing frame,
@@ -1222,7 +1222,7 @@ Hook lines only elsewhere: `Interactable.setOpen/ramBreak/_applyDestroyedState/s
   `tools/perf/heap-arraybuffers.mjs` (heap snapshot: ArrayBuffer retainers, `--count` live instances, `--path` GC-root
   path of a class — how the World leak below was found), `tools/perf/memshot.mjs` + `memshot-diff.py` (A/B frames);
   `tests/memory.test.mjs` (per-mission budget, no growth over a mission cycle, warm restart), `tests/memory-cycle.test.mjs`
-  (M16, every map, M16 again: within 5 % + 8 MB of the first). Across missions nothing drawn stays on the GPU by
+  (M17, every map, M17 again: within 5 % + 8 MB of the first). Across missions nothing drawn stays on the GPU by
   accident: three keeps a drawn geometry's vertex arrays (and its buffers) until the geometry is disposed, and the
   browser never frees a garbage-collected WebGL buffer — so `Game.unloadMission` disposes the chunk rows
   (`releaseAllChunks`), chunking rewrites an index in place (the water bakes upload the scene before it), session-long
@@ -1327,8 +1327,8 @@ bar, its tips and the ?debug perf graph keep moving (no task over ~50 ms on a de
   the image, then its GPU compression; `trackTextureLoad(promise)` for other loaders) is drawn as an empty texture
   until both are done. The load waits for every one of them (`texturesLoaded`, bounded at 20 s, promise-only) after
   the last scans that make such materials (`fx.prescan`) and before the first-frame probe, which uploads them; and it
-  builds the missions' own scenery first: a mission script with a `.visuals(world)` (M5, M8, M10, M11, M12, M14, M20:
-  its plateau / ramp / castle meshes, idempotent, no simulation state; M20's castle art is a sliced job) has it run as
+  builds the missions' own scenery first: a mission script with a `.visuals(world)` (M5, M8, M10, M11, M12, M14, M21:
+  its plateau / ramp / castle meshes, idempotent, no simulation state; M21's castle art is a sliced job) has it run as
   the load ends, so the script's first run on the first tick finds it built; likewise an entity model's
   `prepare(entity)` (what its first update would build: the cable car's line). `node tools/perf/first-frames.mjs
   --mission=m11` counts the draws of a version-0 texture and the luminance of a watched surface over the first frames
@@ -1643,7 +1643,7 @@ Legacy `raise(x, z, cause)` still works (= `'global'`). Emits `alarm:zone` for e
   `world.ai.extraBodies` — push non-unit body entities (`kind:'body'`) so guards can find them. `world.ai.jailDoor(id)`.
 - `src/ai/archetypes.js` — per-`soldierType` behaviour row (reacts / challenges / patrol / alarms / script).
 - Mission spawn fields read by the brain (all optional): `giro` (MG traverse deg), `handler` (dog → handler id),
-  `caged`, `quietBody` (its body alarms nobody: `perception.bodiesOf` skips it; M19 caged dog, whose script also ignores its death unless the shooter is seen), `exitRoute` (courier), `alarmEvent`, `detonator {x,z}` (engineer), `onArrive` (engineer/general event),
+  `caged`, `quietBody` (its body alarms nobody: `perception.bodiesOf` skips it; M20 caged dog, whose script also ignores its death unless the shooter is seen), `exitRoute` (courier), `alarmEvent`, `detonator {x,z}` (engineer), `onArrive` (engineer/general event),
   `alarmOnDecoyGiveUp`, `reactEvents` + `alarmRoute` (patrol switch on an event), route waypoint `event`
   (follow-up event) and **`look` in degrees** (design-spec §4.1). Structures may give a jail `door: {x, z}`.
 - Maps **without a `zones` key** (sandbox/test maps), or with `noZonesFallback: true`, behave as one map-wide zone with
@@ -1680,7 +1680,7 @@ VEHICLES additions (all backwards compatible):
 VEHICLE_TYPES / registerVehicleType(type, def) / canonicalType(type)   // §7.7 registry; legacy names are aliases
                                         // (tank→panzer2, armoredcar/halftrack→sdkfz, fuel_truck→opel_blitz_tanker, plane→ju52)
 vehicle.canOperate(unit)                // role may drive/row/fly/man it (land: driver, boat: diver, plane: mcrae, guns: driver;
-                                        // spawn.operators overrides, e.g. ['spy'] in M16)
+                                        // spawn.operators overrides, e.g. ['spy'] in M17)
 vehicle.canDriveTo(x, z) → bool         // straight-line reachability (forbidden cursor, §3.7)
 vehicle.handleOrder(unit, order)        // commando.issue hook: 'move' (run = fast) / 'stop' from the unit inside
 vehicle.takeDamage(amount, src, cause)  // bullets count hits (tanker explodes, raft deflates after 3, tanks immune);
@@ -1863,7 +1863,7 @@ Emitters add the events they own; AUDIO never needs another team to call it.
     Uint16 index, the whole index dropped (`restoreChunkIndex` rebuilds it for whoever draws the geometry whole: a
     restart's water bakes; code that only reads the triangles — tests, debug clip geometry — uses `geometryIndexArray`,
     a copy not kept). A grid row must hold ≤ 65,536 vertices (`chunk16.maxRowM`): the maps up to ~160 m wide keep
-    their 25 m rows; M4, M16 and M18 (~200 m) get 20 m rows (+2 draws a frame on desktop high).
+    their 25 m rows; M4, M17 and M19 (~200 m) get 20 m rows (+2 draws a frame on desktop high).
   - Program variants (`engine/program-variants.js`): one override material per object kind (static / instanced /
     skinned / batched / morph) for the GTAO normals and the sun shadow depth (`assignShadowVariants` every 30 frames,
     `checkShadowVariants` every frame), so three never re-derives a program between kinds; the depth ones also per
@@ -1957,7 +1957,7 @@ and items tagged `align: 'fence'` are strict (≤ `ALIGN.tolDeg` from their fenc
 else advisory. `node tools/layout/align-report.mjs [--strict] [files]` prints the table (reads files from any
 checkout, read-only); add a merged mission to `ENFORCED` in `tests/unit/alignment.test.mjs`.
 
-**Set-piece mechanics (M4-M20, `src/missions/setpieces.js`).** Mission data `setpieces: [{type, id, …}]`,
+**Set-piece mechanics (M4-M21, `src/missions/setpieces.js`).** Mission data `setpieces: [{type, id, …}]`,
 `triggers: [{on, match?, when?, once?, delay?, do:[actions]}]`, `alarmFail: {events|event, message}` and an optional
 `script(world, director)` (its optional `.visuals(world)`: the mission's own scenery, built by Game.loadMission as the
 load ends — see Responsive load); map-builder installs them (`world.setpieces`: `get(id)`, `fail(reason)`, `pieces`). Set-pieces
@@ -1976,9 +1976,12 @@ footprints may carry `elev` = walkable roof/deck height; `targetAt` anchors the 
 Scope now: the 20 missions of *Behind Enemy Lines* (BEL) only. *Beyond the Call of Duty* (BCD, 8 missions) is
 built LATER, but the code must not need restructuring for it:
 - Every mission declares `campaign: 'BEL' | 'BCD'`. `src/missions/index.js` exports campaigns as ordered lists.
-  BEL's order is `src/missions/bel-order.js` (21 missions: the original twenty plus our own Paris Burning, id `m21`,
-  played 15th): a campaign number is a place in that list (`flow.numberOf`), while passwords, careers, the §8.2 gate
-  (`m20`), solutions, art and narration files stay keyed by mission id.
+  BEL's order is `src/missions/bel-order.js` (21 missions: the original twenty plus our own Paris Burning, played
+  15th): a campaign number is a place in that list (`flow.numberOf`), and since 2026-12-04 every BEL id is its campaign
+  number (`m15` Paris Burning, `m16` The End of the Butcher … `m21` Operation Valhalla; docs/MISSION-IDS.md). Careers,
+  saves, the §8.2 gate (`m21`), solutions, art and narration files are keyed by mission id; the §8.3 password slot and
+  every seed that took a mission id keep the id the mission had before (`src/core/mission-ids.js`: `passwordSlot`,
+  `seedKey`), so old codes open the same missions and every map draws and plays as it did.
 - `CONFIG.rulesets = { BEL: {...}, BCD: {...} }` holds feature flags + numbers that differ between campaigns
   (e.g. BCD: `knockouts`, `handcuffs`, `stones/cigarette lures`, `spyChloroform`, `spyUniformFromCaptives`,
   `driverClub`, `driverRifle`, `sergeantsSeeThroughDisguise`, difficulty tweaks). The active mission's ruleset
@@ -2012,4 +2015,4 @@ BCD plan: `docs/bcd-plan.md` (written after research completes; implemented afte
   difficulty), password Skill bit, `menus.showSkill`, Commando Warnings (`ui/bcd-ui.js` → topbar).
 - *Sandbox*: `src/missions/m00_bcd_sandbox.js` (id `b00`, `dev: true`, not in `CAMPAIGNS.BCD`).
 
-**Headless nav caches (`tools/solutions/navcache/<id>.json`: M3 M4 M7 M13 M17 M19).** The headless solution runner plays over the game's mesh-measured world cached from the real game; regenerate a mission's cache after ANY map or art change to it (a stale one warns and falls back to the plain build, which drifts from the game): `CHROME=<projects>/commandos-shots/loading/tools/chrome-nv.sh node tools/solutions/navcache.mjs <id>` (e.g. `m19`); `node tools/solutions/headless-diff.mjs <id>` shows where headless and the game first part.
+**Headless nav caches (`tools/solutions/navcache/<id>.json`: M3 M4 M7 M13 M18 M20).** The headless solution runner plays over the game's mesh-measured world cached from the real game; regenerate a mission's cache after ANY map or art change to it (a stale one warns and falls back to the plain build, which drifts from the game): `CHROME=<projects>/commandos-shots/loading/tools/chrome-nv.sh node tools/solutions/navcache.mjs <id>` (e.g. `m20`); `node tools/solutions/headless-diff.mjs <id>` shows where headless and the game first part.

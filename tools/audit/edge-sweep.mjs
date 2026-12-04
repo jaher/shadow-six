@@ -35,7 +35,8 @@ const { startHarness } = await import(pathToFileURL(join(ROOT, 'tests/harness.mj
 const { DEVICES } = await import(pathToFileURL(join(ROOT, 'tests/touch-flow.mjs')).href);
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
-const MISSIONS = arg('missions', Array.from({ length: 20 }, (_, i) => `m${String(i + 1).padStart(2, '0')}`).join(',')).split(',');
+// (default: the original twenty, m01–m21 but our own Paris Burning, m15)
+const MISSIONS = arg('missions', Array.from({ length: 21 }, (_, i) => `m${String(i + 1).padStart(2, '0')}`).filter((id) => id !== 'm15').join(',')).split(',');
 const VIEWS = {
   pixel7: { touch: 'Pixel 7', width: 863, height: 360 },
   iphone14: { touch: 'iPhone 14', width: 844, height: 390 },

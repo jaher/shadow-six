@@ -298,7 +298,7 @@ function makeRuntime(vfx, { eng, gl, u, smoke, hot, amb, lights, decals, debris,
     },
     /**
      * For the load's warm-up frame (drawn there by every pass, shadow map included): a fuel blast's flying shell in its
-     * material (debris.addHero meshes are made at the blast — M15's tanker linked their program in the blast's frame).
+     * material (debris.addHero meshes are made at the blast — M16's tanker linked their program in the blast's frame).
      * @param {number} x @param {number} z where (the warm-up frame shows the whole map) @returns {{objects, done}}
      */
     warmObjects(x = 0, z = 0) {

@@ -1,4 +1,4 @@
-// guest_board.js - boarding clips for the guests (M17: raft + truck, M12: Kubelwagen, M10: McRae into the Ju 52 door).
+// guest_board.js - boarding clips for the guests (M18: raft + truck, M12: Kubelwagen, M10: McRae into the Ju 52 door).
 // Key poses on UAL frames (guest_synth.poseClip), limbs IK-planted on the vehicle. Each boarding clip ends exactly in
 // the first frame of its `next` clip displaced by meta.travel (character space, metres) and turned by meta.travelYaw
 // (deg); guestkit.js moves/turns the root by that amount when the clip ends and starts `next` with no fade.

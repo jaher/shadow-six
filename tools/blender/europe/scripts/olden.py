@@ -1,4 +1,4 @@
-"""M19 Oldenburg coal mine + V2 base buildings (north Germany, January 1945).
+"""M20 Oldenburg coal mine + V2 base buildings (north Germany, January 1945).
  o  mine_office_de     12 x 9 x 9 timber mine office (Zechenbuero) on 3 m creosoted stilts: dark-stained board-and-batten
                        hall, white six-pane casements, red plain-tile gable roof with a brick stack, an E deck with a timber stair
                        down to the SE corner (all inside the footprint), cross-braced legs, notice board, lamp, flagpole

@@ -7,7 +7,7 @@
  * structure nearest it) — not the rails themselves or ground layers. Every structure a ray passes through counts.
  * The ground truth for the static check (src/missions/rail-clearance.js viewHidden, tools/layout/rail-report.mjs --view).
  *
- *   node tools/layout/rail-view-probe.mjs m16[,m18…] [--yaw 15] [--pitch 40] [--what-if '{"m16":[{"house_road":{"dx":2,"dz":2}}]}']
+ *   node tools/layout/rail-view-probe.mjs m17[,m19…] [--yaw 15] [--pitch 40] [--what-if '{"m17":[{"house_road":{"dx":2,"dz":2}}]}']
  *
  * --what-if: variants per mission, each moving structures' drawn models (dx, dz) and scaling their fit (sx, sy, sz);
  * each is measured after the plain map ("base") and undone. Output: JSON, per mission and variant, per rail line,
@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i < 0 ? d : argv[i + 1]; };
-const list = argv.find((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--')) || 'm16';
+const list = argv.find((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--')) || 'm17';
 const mods = JSON.parse(arg('what-if', '{}'));
 const yawDeg = +arg('yaw', 15), pitchDeg = +arg('pitch', 40);
 const { startHarness } = await import(pathToFileURL(join(ROOT, 'tests/harness.mjs')).href);

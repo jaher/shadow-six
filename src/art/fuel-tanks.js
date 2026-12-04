@@ -7,7 +7,7 @@
  *                            on the OUTER end of a pair (nearest fueltank of the same mission on the local +X side → _m)
  *   fuel_tank_horizontal   → deck block (w/d < 1.6: fuel_tank_farm_9x7 | _85x63), quay tank (coast/temperate, d ≥ 4:
  *                            fuel_tank_quay_12 | _11), else the cradle tank
- *   fuel_tank_elevated     → fuel_tank_elevated (M17, with the working oil valve)
+ *   fuel_tank_elevated     → fuel_tank_elevated (M18, with the working oil valve)
  *   oil_tanks_vertical     → oil_tank_column | oil_tank_column_b (alternating by id hash; also for type `barrels`)
  *   (no variant)           → round footprint: oil_tank_column (desert) | fuel_tank_vertical_t (else); w × d: as fuel_tank_horizontal
  * @module art/fuel-tanks

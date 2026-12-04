@@ -48,20 +48,20 @@ export const SHOTS = {
   // D-Day Kick Off: the casemate gun over the beach, hedgehogs and tetrahedra, the farmhouse behind
   m14: { at: [90, 99.5], y: 2, yaw: 65, pitch: 13, dist: 48, fov: 30 },
   // The End of the Butcher: the mansion HQ's facade, the staff car, the yard patrol, the domed townhouse
-  m15: { at: [61, 64], y: 6, yaw: 90, pitch: 14, dist: 55, fov: 30 },
+  m16: { at: [61, 64], y: 6, yaw: 90, pitch: 14, dist: 55, fov: 30 },
   // Stop Wildfire: the truss bridge across the river in summer, the island and its jetty, the town
-  m16: { at: [58.6, 81.25], y: 4, yaw: 20, pitch: 14, dist: 90, fov: 30 },
+  m17: { at: [58.6, 81.25], y: 4, yaw: 20, pitch: 14, dist: 90, fov: 30 },
   // Before Dawn: the wire pen and its prisoners, the pillbox, the watchtowers
-  m17: { at: [63.7, 97], y: 1.5, yaw: 150, pitch: 20, dist: 50, fov: 30 },
+  m18: { at: [63.7, 97], y: 1.5, yaw: 150, pitch: 20, dist: 50, fov: 30 },
   // The Force of Circumstance: the same bridge in frost, low on its centre span: the island's sandbagged MG nests,
   // the river into the mist
-  m18: { at: [58.6, 81.25], y: 6, yaw: -30, pitch: 10, dist: 55, fov: 32 },
+  m19: { at: [58.6, 81.25], y: 6, yaw: -30, pitch: 10, dist: 55, fov: 32 },
   // Frustrate Retaliation: the three V-2s on their pads and gantries, the river behind
-  m19: { at: [130, 40], y: 8, yaw: 0, pitch: 12, dist: 55, fov: 32, frame: [0, -0.1] },
+  m20: { at: [130, 40], y: 8, yaw: 0, pitch: 12, dist: 55, fov: 32, frame: [0, -0.1] },
   // Operation Valhalla: the chateau HQ on its rock terrace
-  m20: { at: [20, 52], ya: 18, yaw: 28, pitch: 11, dist: 100, fov: 30, frame: [0, -0.05] },
+  m21: { at: [20, 52], ya: 18, yaw: 28, pitch: 11, dist: 100, fov: 30, frame: [0, -0.05] },
   // Paris Burning: the Eiffel Tower rising over Pont d'Iéna, the Seine and the Champ de Mars
-  m21: { at: [76, 174], y: 14, yaw: -28, pitch: 14, dist: 92, fov: 32, frame: [-0.04, -0.06] },
+  m15: { at: [76, 174], y: 14, yaw: -28, pitch: 14, dist: 92, fov: 32, frame: [-0.04, -0.06] },
 };
 
 /**
@@ -70,7 +70,7 @@ export const SHOTS = {
  */
 export const THEATRES = {
   snow: { mission: 'm07', at: [35, 150], y: 2, yaw: -70, pitch: 14, dist: 95, fov: 30, frame: [0, -0.15], people: false },
-  temperate: { mission: 'm16', at: [58.6, 81.25], y: 4, yaw: -30, pitch: 12, dist: 120, fov: 30, people: false },
+  temperate: { mission: 'm17', at: [58.6, 81.25], y: 4, yaw: -30, pitch: 12, dist: 120, fov: 30, people: false },
   desert: { mission: 'm11', at: [40, 80], y: 5, yaw: -35, pitch: 12, dist: 100, fov: 30, people: false },
   coast: { mission: 'm13', at: [50, 25], y: 5, yaw: -130, pitch: 12, dist: 110, fov: 30, people: false },
 };

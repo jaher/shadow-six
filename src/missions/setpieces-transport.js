@@ -1,6 +1,6 @@
 /**
- * Transport set-pieces (MISSIONS, design-spec §7.1): rail_line (M4/M16/M18 trains, damaged track),
- * cable_car (M5), conveyor (M19), current (M19 fast river). Also registers the rail vehicle types
+ * Transport set-pieces (MISSIONS, design-spec §7.1): rail_line (M4/M17/M19 trains, damaged track),
+ * cable_car (M5), conveyor (M20), current (M20 fast river). Also registers the rail vehicle types
  * `cable_car` and `mine_cart` (harmless rail: no kill box, never blocked).
  * @module missions/setpieces-transport
  */
@@ -27,7 +27,7 @@ export function distToPolyline(pts, x, z) {
 /**
  * rail_line {track:[[x,z]...], width?=3, stopBy?:['grenade','bomb'], blockR?=1.5}
  * An explosion of a listed class on the rails damages the track: every train stops short of it for the rest
- * of the mission (§7.1 M18 "a grenade on the track stops trains"); the stopped train is cover (occluder).
+ * of the mission (§7.1 M19 "a grenade on the track stops trains"); the stopped train is cover (occluder).
  */
 class RailLine extends SetPiece {
   build(world) {
@@ -130,7 +130,7 @@ export function cableCar({ id = 'cablecar', a, b, speed = 3, dwell = 10, delay =
 
 /**
  * conveyor {points:[[x,z],[x,z]], width?=1.6, speed?=1.2, dir?=1, switch?:{x,z|at,id?,light?,blink?}, carries?:'crawl'|'all', exit?:[x,z]}
- * §7.1 M19: the belt carries men lying on it (crawling, not walking on their own) along its direction; the
+ * §7.1 M20: the belt carries men lying on it (crawling, not walking on their own) along its direction; the
  * switch reverses it. A man reaching the far end is set down at `exit` (e.g. inside the mine building).
  */
 class Conveyor extends SetPiece {
@@ -164,7 +164,7 @@ registerSetpiece('conveyor', Conveyor);
 
 /**
  * current {area:{poly}|{x,z,r}, velocity?=2, angleDeg?=0 (flow heading, 0 = +x, 90 = +z), noUpstream?=true, drift?=true}
- * §7.1 M19 fast river: boats may not be ordered upstream (driveRules), idle boats and swimmers drift downstream.
+ * §7.1 M20 fast river: boats may not be ordered upstream (driveRules), idle boats and swimmers drift downstream.
  */
 class Current extends SetPiece {
   build(world) {

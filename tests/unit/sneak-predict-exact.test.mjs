@@ -1,6 +1,6 @@
 /**
  * sneak.mjs predict (the solutions' look-ahead: where a guard will be and face t s from now) was made cheaper for the
- * M15 perf pass — each guard's beat laid out once per sim time (routeOf), the file men's walk back along their leader's
+ * M16 perf pass — each guard's beat laid out once per sim time (routeOf), the file men's walk back along their leader's
  * way on per-tick tables (leadPt / leadSeg), their rank without arrays (mateIndex) — and must answer exactly what the
  * old code answered: the solutions decide on it, and a run must stay the same tick for tick. Here both are asked the same
  * questions in the same order over random beats (loops, ping-pong, halts with looks, paths per leg or straight, a man

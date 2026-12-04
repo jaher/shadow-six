@@ -16,7 +16,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { startHarness } = await import(pathToFileURL(join(ROOT, 'tests/harness.mjs')).href);
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
-const ALL = ['m00', ...Array.from({ length: 20 }, (_, k) => `m${String(k + 1).padStart(2, '0')}`), 'b00'];
+// (the original twenty: m01–m21 but our own Paris Burning, m15)
+const ALL = ['m00', ...Array.from({ length: 21 }, (_, k) => `m${String(k + 1).padStart(2, '0')}`).filter((id) => id !== 'm15'), 'b00'];
 const missions = arg('missions', ALL.join(',')).split(',');
 const out = resolve(arg('out', join(ROOT, 'tests/out/placeholder-audit')));
 const tag = arg('tag', 'before');

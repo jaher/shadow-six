@@ -8,23 +8,23 @@ import { SCRUB, scrubArchetype } from '../../src/art/terrain/scrub-geo.js';
 import { placeScrub, nebkhaField, SCRUB_KINDS } from '../../src/art/terrain/scrub.js';
 import { MISSIONS } from '../../src/missions/index.js';
 
-test('veg: season follows the mission date (M17–M20 winter/autumn, M14 spring, M16 late summer, M06 thaw)', () => {
+test('veg: season follows the mission date (M18–M21 winter/autumn, M14 spring, M17 late summer, M06 thaw)', () => {
   assert.equal(seasonOf('1944-05-25'), 'spring');
   assert.equal(seasonOf('1944-09-04'), 'late');
   assert.equal(seasonOf('1944-11-28'), 'autumn');
   assert.equal(seasonOf('1945-02-11'), 'winter');
   const by = Object.fromEntries(MISSIONS.map((m) => [m.id, vegetationProfile(m, m.theater || 'temperate')]));
-  for (const id of ['m18', 'm19', 'm20']) assert.equal(by[id].season, 'winter', id);
-  assert.equal(by.m17.season, 'autumn');
+  for (const id of ['m19', 'm20', 'm21']) assert.equal(by[id].season, 'winter', id);
+  assert.equal(by.m18.season, 'autumn');
   assert.equal(by.m14.season, 'spring');
-  assert.equal(by.m16.season, 'late');
+  assert.equal(by.m17.season, 'late');
   assert.equal(by.m06.season, 'thaw', 'Finnmark in May is just past the thaw');
-  for (const id of ['m18', 'm19', 'm20', 'm06']) assert.equal(by[id].flowers, 0, `${id}: no summer wildflowers in winter`);
+  for (const id of ['m19', 'm20', 'm21', 'm06']) assert.equal(by[id].flowers, 0, `${id}: no summer wildflowers in winter`);
   for (const id of ['m08', 'm09', 'm10', 'm11']) assert.ok(by[id].scrub, `${id}: desert scrub`);
   assert.ok(by.m14.dunes && by.m13.dunes, 'coast missions grow marram');
   assert.ok(!by.m01.reeds, 'no reeds in the snow theatre');
-  assert.ok(!by.m14.reeds && by.m16.reeds && by.m18.reeds, 'reeds on rivers (M16, M18 reed neck), not on the Channel beach');
-  assert.ok(by.m20.dry > by.m16.dry && by.m16.dry > by.m14.dry, 'grass dries from May to Sep to Feb');
+  assert.ok(!by.m14.reeds && by.m17.reeds && by.m19.reeds, 'reeds on rivers (M17, M19 reed neck), not on the Channel beach');
+  assert.ok(by.m21.dry > by.m17.dry && by.m17.dry > by.m14.dry, 'grass dries from May to Sep to Feb');
 });
 
 test('veg: ≥ 8 grass archetypes, all real 3D (height ≥ 0.25 × width except low forbs ≥ 0.15), deterministic', () => {

@@ -1,4 +1,4 @@
-"""Compiegne Second-Empire town blocks (M15 "The End of the Butcher"; building-inventory `townhouse_corner_turret`,
+"""Compiegne Second-Empire town blocks (M16 "The End of the Butcher"; building-inventory `townhouse_corner_turret`,
 `townhouse_stucco`). Cream limestone, channelled ground floor with period shop fronts (striped awnings, gilt lettering),
 two dressed-stone upper floors with French windows and iron balconettes, slate mansard with stone lucarnes and a zinc
 top, brick fire walls on the party sides, chimney stacks. Pivot = ground centre, front (game south) = Blender -Y.

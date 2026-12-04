@@ -8,7 +8,7 @@
  */
 
 import { CONFIG } from '../config.js';
-import { hasQuickSave, listSlots, saveSlot as storeSlot, deleteSlot, exportSave, importSave, SLOT_COUNT, AUTOSAVE_KEY } from '../save.js';
+import { hasQuickSave, listSlots, saveSlot as storeSlot, deleteSlot, exportSave, importSave, SLOT_COUNT, AUTOSAVE_KEY, SAVE_KEY, migrateSnapshot } from '../save.js';
 import { el, fmtTime } from './dom.js';
 import { photoPrint, typeField, stamp, cap, labelHTML } from './menu-kit.js';
 import { rankLabel } from './menu-model.js';
@@ -208,7 +208,7 @@ export class Menus {
   _readAuto() {
     try {
       const s = localStorage.getItem(AUTOSAVE_KEY);
-      return s ? JSON.parse(s) : null;
+      return s ? migrateSnapshot(JSON.parse(s)) : null; // (on today's mission ids: save.js migrateSnapshot)
     } catch {
       return null;
     }
@@ -354,7 +354,7 @@ export class Menus {
   /** NEW GAME → LOAD QUICK SAVED GAME focus: the quicksave's print and mission (S06). */
   quickDetail(pane) {
     let q = null;
-    try { q = JSON.parse(localStorage.getItem('shadowsix.quicksave.v1') || 'null'); } catch { q = null; }
+    try { q = migrateSnapshot(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')); } catch { q = null; }
     if (!q) return false;
     const c = catalogueEntry(q.mission) || {};
     photoPrint(pane, { grade: 'sepia', clip: true });

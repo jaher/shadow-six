@@ -46,7 +46,7 @@ export default async function () {
   const gait = (name, o, post) => { const g = resampleLoco(U, W, { name: name + '_g', ...o }); const c = overlay(U, g, name, post); c.userData = { ...g.userData, loco: true }; return add(c); };
   gait('tied_walk', { v: 1.1, spm: 108, duty: 0.63, armScale: 0.15, lift: 0.9 }, tiedArms(6, 8));
   gait('tied_walk_fast', { v: 2.2, spm: 156, duty: 0.58, armScale: 0.15, lift: 1.15 }, tiedArms(8, 4));
-  // --- single file (M17): hurried, knees a little bent, chest forward, head up on the man in front
+  // --- single file (M18): hurried, knees a little bent, chest forward, head up on the man in front
   gait('follow_walk', { v: 2.2, spm: 152, duty: 0.6, armScale: 0.75, lift: 1.1, bodyPitch: 9, pelvisDY: -0.045 }, (Rg) => rotW(Rg.B.Head, X, -7));
   const I = C.Idle_Loop;
   const fi = (t, it, yaw, extra = {}) => ({ t, src: [I, it], foot_l: 'src', foot_r: 'src', pelDY: -0.06, spine: [10, yaw * 0.4, 0], head: [-4, yaw, 0], ease: 'io', ...extra });

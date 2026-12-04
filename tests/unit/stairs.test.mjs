@@ -3,7 +3,7 @@
  * "All commandos in all clothing and all situations walk/run climb and go down stairs well", "Both commandos and
  * enemy soldiers"):
  *  - world/stairs.js: every flight of the game is registered (M3 dam stairs, M2 plat_sw, the stair links of M6, M9,
- *    M12, M20) with the treads its mesh has;
+ *    M12, M21) with the treads its mesh has;
  *  - art/stair-gait.js pure parts: footholds on one tread (no toe in a riser, no heel over the edge), swing levels,
  *    cadence (one or two treads a step), the support level continuous through a climb;
  *  - the sim (Unit._followPath, entities/stair-walk.js): the nosing line (no cell-by-cell height snaps on the dam
@@ -27,11 +27,11 @@ import '../../src/abilities/index.js';
 const grids = new Map();
 const world = (id) => { if (!grids.has(id)) { Entity.nextId = 1; grids.set(id, loadGrid(getMission(id))); } return grids.get(id); };
 
-test('stairs: every flight of the game is registered (M3 dam stairs, M2 plat_sw, the stair links of M6, M9, M12, M20)', () => {
+test('stairs: every flight of the game is registered (M3 dam stairs, M2 plat_sw, the stair links of M6, M9, M12, M21)', () => {
   const n = (id) => world(id).world.stairs.flights;
   assert.deepEqual(n('m03').map((f) => f.kind), ['dam', 'dam']);
   assert.deepEqual(n('m02').map((f) => f.kind), ['platform']);
-  for (const id of ['m06', 'm09', 'm12', 'm20']) {
+  for (const id of ['m06', 'm09', 'm12', 'm21']) {
     const want = getMission(id).ladders.filter((l) => l.kind === 'stairs').length;
     assert.equal(n(id).filter((f) => f.kind === 'link').length, want, `${id}: one flight per stair link`);
     assert.ok(n(id).every((f) => f.link && f.link.walk === 'stairs'), `${id}: tied to their links`);
@@ -62,8 +62,8 @@ test('stairs: the M2 plat_sw flight has the treads of the platform stair (art/ac
   near(levelAt(f, S.run + 0.2), S.h, 1e-9, 'the deck past the top riser');
 });
 
-test('stair gait: every foothold puts the whole sole on one tread — no toe into the riser ahead, no heel past the nosing (dam, platform, M20 short treads)', () => {
-  const flights = [world('m03').world.stairs.flights[0], world('m02').world.stairs.flights[0], ...world('m20').world.stairs.flights];
+test('stair gait: every foothold puts the whole sole on one tread — no toe into the riser ahead, no heel past the nosing (dam, platform, M21 short treads)', () => {
+  const flights = [world('m03').world.stairs.flights[0], world('m02').world.stairs.flights[0], ...world('m21').world.stairs.flights];
   let n = 0;
   for (const f of flights) {
     for (let sB = f.sFoot - 0.5; sB < f.sTop + 0.6; sB += 0.013) for (const dir of [1, -1, 0.8, -0.8]) {
@@ -169,8 +169,8 @@ test('stairs sim: the stair pace — a walk is a little slower, a run is a caref
   near(vr, Math.min(STAIR_PACE.runMax, STAIR_PACE.jog * r.f.tread), 0.05, 'the Green Beret\'s run (5.4 m/s) is a jog on the dam (2.9 m/s: 7.5 of its treads a second)');
 });
 
-test('stairs sim: M20 stair links are walked (their nosing line, no climbing clip), also with a man on the shoulder', () => {
-  const { world: w, grid } = world('m20');
+test('stairs sim: M21 stair links are walked (their nosing line, no climbing clip), also with a man on the shoulder', () => {
+  const { world: w, grid } = world('m21');
   const f = w.stairs.flights.find((q) => q.kind === 'link' && q.rise > 0.15);
   const L = f.link;
   for (const c of [...w.commandos]) w.remove(c);
@@ -197,7 +197,7 @@ test('stairs sim: M20 stair links are walked (their nosing line, no climbing cli
 });
 
 test('ladders: climbed along the ladder (its foot → its top) at the ladder pace, facing it; down backwards, still facing it', () => {
-  const { world: w, grid } = world('m19');
+  const { world: w, grid } = world('m20');
   const L = grid.links.find((l) => l.kind === 'ladder' && !l.walk);
   for (const c of [...w.commandos]) w.remove(c);
   w.flushRemovals?.();
@@ -229,7 +229,7 @@ test('ladders: climbed along the ladder (its foot → its top) at the ladder pac
 });
 
 test('ladders: a new order halfway up is taken from the ladder\'s end (no hanging in mid-air)', () => {
-  const { world: w, grid } = world('m19');
+  const { world: w, grid } = world('m20');
   const L = grid.links.find((l) => l.kind === 'ladder' && !l.walk);
   for (const c of [...w.commandos]) w.remove(c);
   w.flushRemovals?.();

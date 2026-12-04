@@ -1,4 +1,4 @@
-"""M19 Oldenburg small structures.
+"""M20 Oldenburg small structures.
  p  coal_hopper_de   4 x 4 x 5 coal bunker hopper on a creosoted timber trestle: riveted steel bin heaped with coal,
                      a slide gate and a chute to the conveyor foot (NE), ladder and a plank catwalk
  r  bunker_obs_de    5 m round surveillance bunker (Ringstand type): board-marked grey concrete drum, a thick chamfered

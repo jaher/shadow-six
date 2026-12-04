@@ -1,4 +1,4 @@
-"""V-2 (A4) on its Meillerwagen (FR-Anhaenger) in the transport position (M20 Gundelfingen, building-inventory
+"""V-2 (A4) on its Meillerwagen (FR-Anhaenger) in the transport position (M21 Gundelfingen, building-inventory
 `v2_meillerwagen`): a 14 m A4 in splinter camouflage lying in the erector cradle (three clamp rings, the folded
 work platforms), twin longerons on a rear twin-wheel bogie and a front axle with an A-frame drawbar, the folded
 hydraulic rams, chocks and a tarpaulin over the warhead. Variants: a (olive/sand splinter), b (dark green with a

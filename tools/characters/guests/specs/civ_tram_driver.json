@@ -1,6 +1,6 @@
 {
  "id": "civ_tram_driver",
- "notes": "M15 Compiegne civilian tram driver (realism-pipeline specials list): dark blue serge uniform, peaked service cap, moustache, 50s. Non-combatant civilian.",
+ "notes": "M16 Compiegne civilian tram driver (realism-pipeline specials list): dark blue serge uniform, peaked service cap, moustache, 50s. Non-combatant civilian.",
  "body": {
   "age_years": 52,
   "muscle": 0.45,

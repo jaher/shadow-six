@@ -139,10 +139,10 @@ Tile size is the real-world size one texture repeat covers.
 | green_meadow | ambientCG `Grass004` | 1.4 m | lush Normandy grass. **Texture alone reads as a flat lawn at every zoom (verifier: the biggest realism failure, 3 of 5 theaters); it needs vegetation geometry, see §1.1.4.** PH `leafy_grass` is beige (mean sRGB 151, 131, 89), so it is only an accent. |
 | snow_fresh / snow_trampled | PH `snow_02` / `snow_01` | 2 m | Norway, late-war frost. Snow needs about +1.5 exposure bias. **CORRECTED (v2):** use one snow albedo and vary only normals and roughness; the cloud-shaped patches were confirmed. |
 | snow_road | PH `aerial_mud_1` (slush ruts) | 8 m | `snow_05` chevrons repeat visibly along roads. Rejected for roads. |
-| mud / mud_tracks | PH `brown_mud_02` / `aerial_mud_1` | 1.3 / 8 m | tracks, V2 base (M19), riverbanks |
+| mud / mud_tracks | PH `brown_mud_02` / `aerial_mud_1` | 1.3 / 8 m | tracks, V2 base (M20), riverbanks |
 | gravel | PH `gravel_floor_02` | 2 m | yards, rail ballast |
 | dirt_road_tracks | PH `dirt_aerial_02` | 20 m | dirt roads with tyre tracks at the right scale |
-| cobblestone / rural | PH `cobblestone_floor_001` / `cobblestone_large_01` | 2.4 / 4 m | towns (M15, M20), courtyards |
+| cobblestone / rural | PH `cobblestone_floor_001` / `cobblestone_large_01` | 2.4 / 4 m | towns (M16, M21), courtyards |
 | paved_road | PH `aerial_asphalt_01` | 30 m | Norway asphalt, quays |
 | rock_cliff / desert cliff | PH `rock_face_03` / `cliff_side` | 2.7 / 1.8 m | cliffs, outcrops (triplanar) |
 | brick_wall | PH `red_brick` | 1.4 m | European buildings |
@@ -160,7 +160,7 @@ Tile size is the real-world size one texture repeat covers.
 **Still missing, add in production:**
 - wet beach sand and seabed (M14, BCD 1),
 - harbour concrete and quay edges (M7, M13),
-- tram and rail track (M15, M16),
+- tram and rail track (M16, M17),
 - tarmac with snow edge,
 - thatch (not needed for BEL),
 - slate with snow cover (use the snow top-mask),
@@ -204,15 +204,15 @@ There is one heightfield mesh per mission, with 2 segments per metre (render-tec
 |---|---|---|---|
 | `desert_noon` | `goegap` | Greg Zaal | M8–M11, BCD 3 (Crete) |
 | `desert_town` | `goegap` or `qwantani_noon_puresky` (Greg Zaal, Jarod Guest) | — | M12 Tunis |
-| `clear_day` | `kloofendal_48d_partly_cloudy_puresky` (Zaal, Guest); alt `kloofendal_43d_clear_puresky` (Zaal) | — | M6, M13–M16, BCD 2/4/5 |
+| `clear_day` | `kloofendal_48d_partly_cloudy_puresky` (Zaal, Guest); alt `kloofendal_43d_clear_puresky` (Zaal) | — | M6, M13–M17, BCD 2/4/5 |
 | `overcast_snow` | `snowy_park_01` | Oliksiy Yakovlyev | M1–M5, M7 (Norway, Feb–Mar) |
 | `overcast_snow_alt` | `snow_field_puresky` | Jarod Guest, Sergej Majboroda | alternate Norway sky |
-| `overcast_temperate` | `overcast_soil_puresky` | Guest, Majboroda | M18, M19, M20 (Dec–Feb, frost), BCD 6–8 |
-| `golden_hour` | `spruit_sunrise`; alt `lilienstein` (Andreas Mischok) | Greg Zaal | M17 "Before Dawn" (dawn grade), M14 option |
+| `overcast_temperate` | `overcast_soil_puresky` | Guest, Majboroda | M19, M20, M21 (Dec–Feb, frost), BCD 6–8 |
+| `golden_hour` | `spruit_sunrise`; alt `lilienstein` (Andreas Mischok) | Greg Zaal | M18 "Before Dawn" (dawn grade), M14 option |
 | `dusk` | `qwantani_dusk_2_puresky` | Zaal, Guest | optional dusk variants |
 | `night` | `moonlit_golf` (moon, EU treeline) or `rogland_clear_night` (used by render-tech); `kloppenheim_02` has town glow | Greg Zaal | optional night variants and the night theater |
 
-The original BEL is **daylight-only**: no source mentions night missions (`research-raw/visuals.md`). The "night" theater named in the architecture is therefore an optional variant; M17 and M9 dawn can use `golden_hour`.
+The original BEL is **daylight-only**: no source mentions night missions (`research-raw/visuals.md`). The "night" theater named in the architecture is therefore an optional variant; M18 and M9 dawn can use `golden_hour`.
 
 **Lighting method.** This is proven in the prototypes; auto values are in render-tech `main.js`.
 
@@ -568,7 +568,7 @@ This **replaces the architecture's "all sounds synthesized" line.** Real recorde
   - vehicles: motorcycle, boat engine, rowing, tram bell and rails, train (steam loco plus whistle), Ju 52 and autogyro propellers, cable-car motor;
   - water: surf and lapping;
   - tools and weapons: harpoon, wire cutters, shovel, decoy clockwork, spy syringe, torpedo launch and hit;
-  - world: generator hum, searchlight carbon-arc hum, church bell, bridge creak, steel door, prison-camp ambience, V2 hiss (M19), crane and floodgate machinery (M13), dam break (M3), castle bell (M20), music stingers.
+  - world: generator hum, searchlight carbon-arc hum, church bell, bridge creak, steel door, prison-camp ambience, V2 hiss (M20), crane and floodgate machinery (M13), dam break (M3), castle bell (M21), music stingers.
   - ambience: flies and canvas flap (desert), snow creak, ice and pine gusts (Norway), cows and stream (France), owl, frogs (night), aircraft (Ju 52, Stuka dive).
   - Same route for all of them: Freesound CC0 search (`tools/fs_search.py`) with the same live licence **and provenance** gate, then `sfx_build.py`; `lab/procedural.js` fills a category until then. Stingers and music: CC0 orchestral from Freesound/OpenGameArt, or commission.
   - CREDITS: a script over `manifest.json` emits `CREDITS.md` (author, URL, CC0) with provenance notes for craigsmith and qubodup.
@@ -676,7 +676,7 @@ Each asset gets an entry in `assets/registry.json` with: id, route, source URLs,
 | 15 | End of the Butcher (Compiègne, Aug 44) | temperate / clear_day | cobbles, canal park grass | French town streets, **fountain roundabout**, **mansion HQ**, canal, **tram and tracks**, cemetery, Citroën 15CV, fuel truck, van |
 | 16 | Stop Wildfire (Maas bridge, Sep 44) | temperate / clear_day | fields, roads, rail | **steel truss bridge**, river, railway with a passing train, clothesline, very wide map |
 | 17 | Before Dawn (Riveauvillé, N of Colmar, Nov 44) | temperate / golden_hour (dawn) | frost grass, rock | cliff to climb, **lever-operated mobile bridge**, **POW camp with 5 watchtowers**, old mill, bunker |
-| 18 | Force of Circumstance (Maas, Dec 44) | temperate-frost / overcast_temperate | frost fields (no snow) | same map as M16, train station, river island, German camp, Panzer III |
+| 18 | Force of Circumstance (Maas, Dec 44) | temperate-frost / overcast_temperate | frost fields (no snow) | same map as M17, train station, river island, German camp, Panzer III |
 | 19 | Frustrate Retaliation (Oldenburg, Jan 45) | temperate-frost / overcast_temperate | mud, coal, frost | **coal mine plus conveyor**, mine cart, **V2 rockets and gantries**, fast river, bridge, dogs |
 | 20 | Operation Valhalla (castle, Feb 45) | temperate-frost / overcast_temperate | cobbles, stone | **walled gothic castle** (courtyards, dark slate roofs), firing range, water gate, Panzer III, gun emplacement |
 | B1 | Dying Light (Guernsey, Jul 40) | coast / clear_day | grass cliffs, beach | white **lighthouse**, fort, radar antenna, AA batteries, sea-mine chains, cliff lift |
@@ -693,7 +693,7 @@ Each asset gets an entry in `assets/registry.json` with: id, route, source URLs,
 **Theater kits:**
 - **Norway** (M1–M7): snow, olive grass, granite, pines and birches, timber architecture, fjord water.
 - **Desert** (M8–M12, B3): sand, rock, palms, adobe and stucco, tents, airfields.
-- **Europe temperate / frost** (M6, M13–M20, B2, B4–B8): grass or frost fields, stone and brick towns, deciduous trees and conifers, rail, rivers, harbours.
+- **Europe temperate / frost** (M6, M13–M21, B2, B4–B8): grass or frost fields, stone and brick towns, deciduous trees and conifers, rail, rivers, harbours.
 
 ### 2.2 Characters (route: MPFB body (CC0) + BL uniform/kit + offline rebind; target ≤12k tris, ≤1.5 MB)
 
@@ -704,7 +704,7 @@ Each asset gets an entry in `assets/registry.json` with: id, route, source URLs,
 | Afrika Korps (tan) | rifleman, MP40, sergeant, officer, MG gunner, tank crew | 6 (material variants of the Heer meshes) |
 | Winter | rifleman and sergeant in white smocks, greatcoat sentries | 3 (material variants) |
 | Kriegsmarine / Luftwaffe (optional) | harbour guard (M7, M13), airfield crew (M10, B6) | 2 |
-| Specials | General "Butcher" (M15), POW prisoners (M17, B7), civilian tram driver (M15), Alsatian dog (M19 only: **BL** body with a keyframed trot and bark. No photoreal CC0 rigged dog was found; the Quaternius animals are stylised. Low priority.), expansion characters (the guests Grethe Holm and Tonino Esposito, the zookeeper, the Gestapo, each mission's own NPCs: docs/expansion/) | about 8, later |
+| Specials | General "Butcher" (M16), POW prisoners (M18, B7), civilian tram driver (M16), Alsatian dog (M20 only: **BL** body with a keyframed trot and bark. No photoreal CC0 rigged dog was found; the Quaternius animals are stylised. Low priority.), expansion characters (the guests Grethe Holm and Tonino Esposito, the zookeeper, the Gestapo, each mission's own NPCs: docs/expansion/) | about 8, later |
 | Briefing | Col. Montague Smith: **voice only** (the original never shows him) | 0 meshes |
 
 **Total:** about 6 commando bodies and about 14 enemy mesh variants, with theater changes as material swaps (§1.3 climate rule). The commandos also get close-up portrait renders (§1.8 talking portraits).
@@ -755,7 +755,7 @@ The §1.4 mapping table covers the 22 contract names. The full list to produce:
 | `palm` | DL ElectroNick *Palm Trees* (CC-BY) | 2 species |
 | `bush` | Terrain track (§1.8). Default: BAKE cards from PH `searsia_lucida`, `shrub_02`; ground clutter from `fir_sapling`, `pine_sapling_small` | theater |
 | `rocks`, `cliff` | DL PH boulders, cliffs, `rock_moss_set_01` (optimised to 3–5k tris); large cliffs = terrain height plus triplanar `rock_face_03` / `cliff_side` | snow top-mask |
-| `bridge` | BL: steel truss (M16/M18), trestle rail bridge (M4), stone arch, wooden footbridge, **lever-operated mobile bridge** (M17), **drawbridge** (B8) | intact / destroyed |
+| `bridge` | BL: steel truss (M17/M19), trestle rail bridge (M4), stone arch, wooden footbridge, **lever-operated mobile bridge** (M18), **drawbridge** (B8) | intact / destroyed |
 | `road`, `river`, `lake`, `sea` | CODE: terrain splat (`docs/terrain-pipeline.md`), water surface (`docs/water-pipeline.md`; interim §1.7), shore rim | — |
 | `pier` | DL PH `modular_wooden_pier` plus BL concrete quay | — |
 | `radio_mast` | BL: lattice mast, relay antenna, **radar dish** (M5), Würzburg-style | — |
@@ -787,7 +787,7 @@ The §1.4 mapping table covers the 22 contract names. The full list to produce:
 |---|---|
 | Norway | log cabin (snowy roof), timber barracks (straight and L-shaped), half-timbered hut, Nissen hut, **HQ villa** (M4), power station (M3), relay hut (M1), fishing house, boat shed, lighthouse (M7), **U-boat pen** (M7), cable-car stations (M5), radar summit base (M5), rail-yard shed |
 | Desert | whitewashed flat-roof house A/B/C (prototype `house_a`), ochre adobe house, **Tunis town blocks with walkable roofs and stairs** (M12), **mosque with dome and minaret**, desert HQ, warehouse, round water tower, oil derrick and pump (M11), tunnel mouth |
-| Europe | Normandy stone farmhouse, brick town house, French town block (M15), **mansion HQ** (M15), café, church and **cemetery** (M15, B3), train station (M18, B4), roundhouse (B4), old mill (M17), POW huts (M17, B7), casemate (M14), harbour warehouse and crane (M13), floodgate and lock (M13), mine buildings plus conveyor (M19), **V2 gantry** (M19), **gothic castle kit** (M20: curtain wall, towers, keep, courtyard buildings, slate roofs), Dutch canal houses (B8), zoo pits and cages (B2), château (B5), classical ruins (B3) |
+| Europe | Normandy stone farmhouse, brick town house, French town block (M16), **mansion HQ** (M16), café, church and **cemetery** (M16, B3), train station (M19, B4), roundhouse (B4), old mill (M18), POW huts (M18, B7), casemate (M14), harbour warehouse and crane (M13), floodgate and lock (M13), mine buildings plus conveyor (M20), **V2 gantry** (M20), **gothic castle kit** (M21: curtain wall, towers, keep, courtyard buildings, slate roofs), Dutch canal houses (B8), zoo pits and cages (B2), château (B5), classical ruins (B3) |
 
 **Facade materials (CORRECTED v2, textures verifier):** `white_stucco` rendered as a flat pinkish-white box (albedo near 1.0, grime invisible on lit faces), and `roof_09` terracotta looks chunky at the game scale. Clamp albedo to about 0.75, bake grime/AO/edge wear into the atlas (visible on lit faces too), add per-instance tint and dirt variation, and prefer smaller-scale roof tiles. Do not use `white_rough_plaster` at a 1 m repeat (it tiles like camouflage).
 
@@ -826,7 +826,7 @@ The §1.4 mapping table covers the 22 contract names. The full list to produce:
 **Totals:** about 25 BL vehicles (3 tracked) and 5 DL vehicles, each with an intact and a `burnt` variant.
 
 ### 2.7 Textures and HDRIs (route: DL, then KTX2 encode)
-- **Terrain and material sets:** the 33 slots in §1.1.3, plus about 8 missing ones (wet sand, seabed, harbour concrete, rail and tram track, snow-edge tarmac, Tunis roof tiles, tan burlap, coal and slag for M19). That is about 41 sets: about 82 MB of 1k JPG source, about 330 MB of 2k.
+- **Terrain and material sets:** the 33 slots in §1.1.3, plus about 8 missing ones (wet sand, seabed, harbour concrete, rail and tram track, snow-edge tarmac, Tunis roof tiles, tan burlap, coal and slag for M20). That is about 41 sets: about 82 MB of 1k JPG source, about 330 MB of 2k.
 - **Ship per mission:** only the theater's 6–8 terrain layers plus the building atlases actually used, packed as **texture arrays** (sampler budget 13–16 units, §1.1).
 - **KTX2 encoding is still untested** (`toktx` was missing in the textures evaluation): install KTX-Software (Apache-2.0) or use `gltf-transform` `ktx2` and measure quality and size before committing to the budgets below. Uncompressed texture arrays measured 117 MB of VRAM in the render prototype.
 - **Macro colour maps** (one per mission, low-res, level-authored) are now mandatory production assets (CORRECTED v2: fbm-noise splats read as camouflage blobs at 80 m).

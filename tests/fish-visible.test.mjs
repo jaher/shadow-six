@@ -2,7 +2,7 @@
  * Visible fish (GPU). User: "You can add some fish in the water too" (the fish were there, too deep / dark / few
  * to be seen). At game zoom 1 the fish of M1 must change a noticeable number of pixels (frame with the fish meshes
  * and their bed shadows vs without); species per theatre (M1 fjord sprat shoals, M2 Norway river salmon + minnows,
- * M15 lowland lake carp / pike / roach, M12 Tunis harbour mullet + bream); a river shows leaps over a minute; a
+ * M16 lowland lake carp / pike / roach, M12 Tunis harbour mullet + bream); a river shows leaps over a minute; a
  * swimmer scatters a shoal; the director stays cheap.
  */
 export const timeout = 300000;
@@ -44,7 +44,7 @@ export default async function (page, t) {
     out.m02 = species(L);
     for (let k = 0; k < 60 * 20; k++) g.advance(1 / 20), L.frame(1 / 20, R.camera);
     out.jumps = L.fish.stats.jumps;
-    L = await load('m15'); out.m15 = species(L);
+    L = await load('m16'); out.m16 = species(L);
     L = await load('m12'); out.m12 = species(L);
     return out;
   });
@@ -55,6 +55,6 @@ export default async function (page, t) {
   t.ok(r.ms < 1.5, `director ${r.ms?.toFixed(3)} ms for ${r.fish} fish`);
   t.ok(r.m02?.includes('salmon') && r.m02.includes('minnow') && r.m02.includes('trout'), `M2 river ${r.m02}`);
   t.ok(r.jumps >= 1, `leaps in a minute on M2 (${r.jumps})`);
-  t.ok(['carp', 'pike', 'roach', 'perch'].every((s) => r.m15?.includes(s)), `M15 lowland lakes ${r.m15}`);
+  t.ok(['carp', 'pike', 'roach', 'perch'].every((s) => r.m16?.includes(s)), `M16 lowland lakes ${r.m16}`);
   t.ok(r.m12?.includes('mullet') && r.m12.includes('bream'), `M12 Tunis harbour ${r.m12}`);
 }

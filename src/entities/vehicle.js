@@ -2,10 +2,10 @@
  * Vehicles, water craft, planes, trains/trams and fixed-gun emplacements — owned by VEHICLES
  * (docs/ARCHITECTURE.md "Vehicles & emplacements", design-spec §3.2, §3.6, §3.7, §4.2 OCLU, §7.7).
  *
- * - Registry: `VEHICLE_TYPES` (+ `registerVehicleType`) holds every BEL type (M1–M20, §7.7). Missions
+ * - Registry: `VEHICLE_TYPES` (+ `registerVehicleType`) holds every BEL type (M1–M21, §7.7). Missions
  *   spawn by type name; the legacy names of the foundation (`tank`, `armoredcar`, `fuel_truck`, `car`,
  *   `plane`, `halftrack`) are aliases.
- * - Operators (§3.7): land → Driver (spawn `operators` overrides, e.g. the Spy in M16), water craft →
+ * - Operators (§3.7): land → Driver (spawn `operators` overrides, e.g. the Spy in M17), water craft →
  *   Marine (`diver`), planes → McRae, fixed guns → Driver. Passengers fill the remaining seats (§3.2).
  * - Driving (§3.7 + 2026-10-07 car steering, entities/vehicle-maneuver.js): a land hull never pivots on the spot.
  *   `driveTo` turns toward the point on its turning circle (`def.turnRadius`) — a multi-point turn, forward and
@@ -96,7 +96,7 @@ export function operatorMatches(ops, unit) {
  *  enclosed: a boat whose men sit under a hatch (the mini-sub) — every other boat is OPEN: its men are seen (§4.2);
  *  turnRadius (land): tightest turn of the hull centre, m (entities/vehicle-maneuver.js: wheeled hulls never pivot on
  *  the spot — Opel Blitz ~14 m turning circle, Kübelwagen ~10 m; tracked hulls turn about a braked track);
- *  unmannable: no commando may ever man it (§3.4: the 210 mm mortar and the M20 anti-tank gun [guide]) — a
+ *  unmannable: no commando may ever man it (§3.4: the 210 mm mortar and the M21 anti-tank gun [guide]) — a
  *  mission can also set `unmannable: true` on any spawn.
  */
 export const VEHICLE_TYPES = {
@@ -137,9 +137,9 @@ export const VEHICLE_TYPES = {
   cannon: { kind: 'emplacement', model: 'cannon', speed: null, hits: null, size: [3, 2], occludes: false, weapons: ['cannon'], vision: 'cannon' },
   // §3.4 / §5 artillery gunner: enemy-only guns, never manned by a commando [guide]
   mortar210: { kind: 'emplacement', model: 'cannon', speed: null, hits: null, size: [3, 3], occludes: false, weapons: ['cannon'], vision: 'cannon', unmannable: true },
-  atgunM20: { kind: 'emplacement', model: 'cannon', speed: null, hits: null, size: [3, 2], occludes: false, weapons: ['cannon'], vision: 'cannon', unmannable: true },
+  atgunM21: { kind: 'emplacement', model: 'cannon', speed: null, hits: null, size: [3, 2], occludes: false, weapons: ['cannon'], vision: 'cannon', unmannable: true },
   mortar: { alias: 'mortar210' },
-  atgun: { alias: 'atgunM20' },
+  atgun: { alias: 'atgunM21' },
 };
 
 /** Legacy export name (foundation stub) — same object. */
@@ -187,7 +187,7 @@ export function vehicleDef(type) {
 const GUN_SHAPES = {
   mortar210: { len: 5.2, r: 0.17, elev: 30, pit: 2.1, carriage: [1.5, 0.8, 3.2], shield: false, trail: 2.8 },
   cannon: { len: 3.0, r: 0.09, elev: 6, pit: 1.6, carriage: [1.1, 0.55, 1.6], shield: true, trail: 1.8 },
-  atgunM20: { len: 2.6, r: 0.07, elev: 3, pit: 1.5, carriage: [1.0, 0.5, 1.4], shield: true, trail: 1.6 },
+  atgunM21: { len: 2.6, r: 0.07, elev: 3, pit: 1.5, carriage: [1.0, 0.5, 1.4], shield: true, trail: 1.6 },
   mgNest: { len: 1.0, r: 0.035, elev: 2, pit: 1.0, carriage: [0.25, 0.5, 0.25], shield: false, trail: 0 },
 };
 
@@ -288,7 +288,7 @@ function boxModel(type, def) {
 }
 
 /** Model through the ART modules: the realistic vehicle library (art/vehicle-model.js, once prepareVehicleArt ran), else
- *  the art/vehicles.js placeholders, else the local placeholder box (types the library has no model for: van, atgunM20 …). */
+ *  the art/vehicles.js placeholders, else the local placeholder box (types the library has no model for: van, atgunM21 …). */
 function modelFor(type, def, spawn = {}) {
   const real = createLibraryVehicleModel(type, def, spawn);
   if (real) return real;
@@ -325,7 +325,7 @@ function canSeeUnit(viewer, unit, world) {
 /**
  * The highest point of a mesh's triangles that are more than a sliver across (4 cm or more in x or z): a whip aerial —
  * a column of triangles a few millimetres wide — is no part of the hull a gallery or an arch must clear (it bends).
- * (M20's Panzer III measured 3.53 m by its aerial and 2.66 m by its turret hatch: it stuck under the inner gate's raised
+ * (M21's Panzer III measured 3.53 m by its aerial and 2.66 m by its turret hatch: it stuck under the inner gate's raised
  * portcullis, 3.2 m up, the only way out of the N court.) An instanced or skinned mesh counts by its bounding box.
  */
 const _sa = new THREE.Vector3(), _sb = new THREE.Vector3(), _sc = new THREE.Vector3();
@@ -531,7 +531,7 @@ export class Vehicle extends Entity {
 
   /** May `unit` operate (drive / row / fly / man) this vehicle? (§3.7 operator table) */
   canOperate(unit) {
-    if (this.def.unmannable) return false; // §3.4: the 210 mm mortar / M20 anti-tank gun are never manned
+    if (this.def.unmannable) return false; // §3.4: the 210 mm mortar / M21 anti-tank gun are never manned
     return !!unit && unit.faction === 'player' && operatorMatches(this.def.operators, unit) && this.driveable;
   }
 
@@ -1395,7 +1395,7 @@ export class Vehicle extends Entity {
   /** Can the operator's straight-line click at (x, z) move the vehicle at all? (cursor feedback) */
   canDriveTo(x, z) {
     if (!this.driveable || this.destroyed || this.vehicleKind === 'emplacement') return false;
-    if (this.world?.driveRules?.some((r) => r(this, x, z) === false)) return false; // MISSIONS rules (M19 no rowing upstream)
+    if (this.world?.driveRules?.some((r) => r(this, x, z) === false)) return false; // MISSIONS rules (M20 no rowing upstream)
     if (this._there(x, z)) return true; // already there: the order is done (driveTo stops it)
     if (this.arcDrive && this.world) return !!this._planDrive(x, z); // car-steered: a multi-point turn, then the straight line
     const b = this.turnPlan(x, z);
@@ -1922,7 +1922,7 @@ export class Vehicle extends Entity {
   }
 
   /**
-   * Trains and trams (§3.7, §7.1 M4/M15): follow `spawn.track` (polyline, points may carry `wait`) on a
+   * Trains and trams (§3.7, §7.1 M4/M16): follow `spawn.track` (polyline, points may carry `wait`) on a
    * periodic `schedule` {period, speed, delay, mode:'once'|'pingpong'}. 'once' (train): appears, runs the
    * track, disappears, repeats every period. Kills everything on foot in the kill box; stops while a
    * vehicle is on the track ahead (the M4 motorcycle trick).
@@ -1949,12 +1949,12 @@ export class Vehicle extends Entity {
     const harmless = !!this.def.harmless;
     const blocker = !harmless && this.world.vehicles.find((v) => v !== this && !v.removed && !v.def.rail && !v.destroyed
       && this._inBoxOf(v.x, v.z, 0, to + 1, half + Math.max(...v.def.size) / 2));
-    // §7.1 M15: a tram with `accident` hitting a tanker blows it up as an "accident" (no alarm noise)
+    // §7.1 M16: a tram with `accident` hitting a tanker blows it up as an "accident" (no alarm noise)
     if (blocker && blocker.def.tanker && (this.spawn.accident || this.schedule.accident)) {
       blocker.spawn.accident = true;
       blocker.destroy(this, 'accident');
     } else if (blocker) { if (this.speed > 0) this.world.events.emit('vehicle:stop', { vehicle: this }); this.speed = 0; return; }
-    // §7.1 M18 damaged track (MISSIONS set-piece `rail_line`: a grenade on the rails): world.railBlocks [{x,z,r,active}]
+    // §7.1 M19 damaged track (MISSIONS set-piece `rail_line`: a grenade on the rails): world.railBlocks [{x,z,r,active}]
     const rb = !harmless && this.world.railBlocks?.find((b) => b.active !== false && this._inBoxOf(b.x, b.z, 0, to + 1 + (b.r ?? 1), half + (b.r ?? 1)));
     if (rb) { if (this.speed > 0) this.world.events.emit('vehicle:stop', { vehicle: this }); this.speed = 0; return; }
     this.speed = S.speed;
@@ -1972,7 +1972,7 @@ export class Vehicle extends Entity {
       this.world.events.emit('vehicle:runover', { vehicle: this, victim: u });
     }
     // …and anyone whose body reaches under the hull (a crawler's legs beside the rails) — not under a `harmless`
-    // one (M19's mine cart ran over e40, whose beat crosses its rails, and left his body for e11 to find)
+    // one (M20's mine cart ran over e40, whose beat crosses its rails, and left his body for e11 to find)
     for (const u of harmless ? [] : this._bodiesUnder(this.x, this.z, this.heading, 0)) this._runoverKill(u);
     if (end) {
       if (S.mode === 'pingpong') { this.railDir = -this.railDir; this.waitT = S.endWait ?? 5; return; }

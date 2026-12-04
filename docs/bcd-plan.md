@@ -262,7 +262,7 @@ Object tokens are from the retail mission data [MIS] (summarised in `research-ra
 - BCD keeps BEL's scoring: 0–3 silver stars per category, the gold conversion table and one rank per 6 gold stars; 11 rank names [MIS `GLOBAL.STR`].
 - **Start rank Major** [Ruetli]: a new BCD career starts at `careerStartGold = 36` (rank index 6, Major, in `CONFIG.mission.ranks`). 8 missions × 3 gold = **24** more gold (`maxGold: 24`) reach **Field Marshal at 60** (index 10). The manual's "begin as Sergeant" is not used (it cannot reach Field Marshal).
 - **Separate career:** `shadowsix.career.bcd.v1`; the BEL career key and data are untouched.
-- **Passwords:** a BCD password encodes the mission, the difficulty bit and the gold. It **replays one mission and does not continue a career** [MAN]. There is no bonus mission and no M20-style gate.
+- **Passwords:** a BCD password encodes the mission, the difficulty bit and the gold. It **replays one mission and does not continue a career** [MAN]. There is no bonus mission and no M21-style gate.
 
 ### 1.14 `CONFIG.bcd`: every tunable in one place
 

@@ -51,7 +51,7 @@ test('art m06: every placeholder takes its own Masi build, fitted to the gamepla
     assert.ok(pk && pk.name === s.asset, `${s.id} → ${pk?.name}`);
     seen.add(pk.name);
     const e = pk.ext, w = s.w ?? 2 * s.r, d = s.d ?? 2 * s.r, [ew, ed] = pk.turn ? [e.d, e.w] : [e.w, e.d];
-    const tol = /^(minaret|tent)$/.test(s.type) ? 0.25 : 0.12; // one tower build serves the 4–5 m towers; the M16 tent at 0.83 scale
+    const tol = /^(minaret|tent)$/.test(s.type) ? 0.25 : 0.12; // one tower build serves the 4–5 m towers; the M17 tent at 0.83 scale
     assert.ok(Math.abs(Math.log(w / ew)) < tol && Math.abs(Math.log(d / ed)) < tol, `${s.id}: ${pk.name} ${ew.toFixed(1)}×${ed.toFixed(1)} on ${w}×${d}`);
   }
   // (ruin_s is the bombed brick house again, scripts/bombed-ruin.js: the burnt timber build stays in the add-on, unused)

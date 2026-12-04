@@ -3,7 +3,7 @@
  * climbed by the sim in no less than its posed climb's natural time over PACE (art/ladder-climb.js ladderPace: the
  * walks between its link's ends and the drawn ladder, a foot's move every 0.36 s up its rungs, the step or the vault
  * onto its deck) — the view squeezes the climb into the sim's leg. M2's camp ladder over the palisade had 2.96 s for a
- * 6.1 s climb (twice too quick: hands and feet flicked up the rungs), M17's elevated fuel tank 3.4 s for 8.9, M19's
+ * 6.1 s climb (twice too quick: hands and feet flicked up the rungs), M18's elevated fuel tank 3.4 s for 8.9, M20's
  * small water tower 2.8 s for 4.1; a ladder's leg takes `ladders[].climbTime` / structure `ladderTime` s when given.
  */
 export const timeout = 900_000;

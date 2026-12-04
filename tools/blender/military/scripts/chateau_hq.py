@@ -1,4 +1,4 @@
-"""Neo-Gothic chateau HQ (M20 Gundelfingen castle, building-inventory `chateau_hq`, the mission's objective o1):
+"""Neo-Gothic chateau HQ (M21 Gundelfingen castle, building-inventory `chateau_hq`, the mission's objective o1):
 a three-storey limestone corps de logis under a steep slate hip roof with Gothic dormers, a tall round SW tower with a
 slate candle-snuffer spire and finial (the flag), a smaller NW tower, an octagonal stair turret, a low SE wing whose
 flat roof is a crenellated walk (the roof ledge under the castle turret), a two-storey NE wing, a Gothic porch with

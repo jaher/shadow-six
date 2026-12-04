@@ -7,7 +7,7 @@
  *     drawn from station to station (static, in the cabin's parent) and end on a steel saddle portal behind each
  *     berth, guyed to a ground anchor. The carriage pitches with the ropes; the cabin hangs level and swings a
  *     little when it starts and stops.
- *   - `atgunM20` / `atgun` (M20): a 7.5 cm PaK 40 style anti-tank gun — spaced, angled double shield, long barrel
+ *   - `atgunM21` / `atgun` (M21): a 7.5 cm PaK 40 style anti-tank gun — spaced, angled double shield, long barrel
  *     with its double-baffle muzzle brake, recoil cylinders, split trails with spades, steel disc wheels on
  *     rubber tyres, field-grey paint. Its own sandbag walls are mission structures (no pit ring here).
  * Same model contract as entities/vehicle.js placeholders (root, turret, dims, gun, update, setTurretHeading,
@@ -327,7 +327,7 @@ export function createCableCarModel(type = 'cable_car', def = {}, spawn = {}, th
 // ------------------------------------------------------------------------------------------ anti-tank gun
 
 /** 7.5 cm PaK 40 style gun; turret = traversing upper carriage, cradle = elevating mass (barrel along +z). */
-export function createAtGunModel(type = 'atgunM20', def = {}) {
+export function createAtGunModel(type = 'atgunM21', def = {}) {
   const paint = paintedMaterial('steel', 0x5b5f55), dark = paintedMaterial('steel', 0x2e302d), iron = dressingMaterial('castIron');
   const tyre = paintedMaterial('steel', 0x1c1c1b), spade = paintedMaterial('steel', 0x4a4d45);
   const [l, w] = def.size || [3, 2];
@@ -386,7 +386,7 @@ export function createAtGunModel(type = 'atgunM20', def = {}) {
 /** Registry type → kit model factory (types the vehicle library has no model for). */
 export const KIT_VEHICLES = Object.freeze({
   cable_car: createCableCarModel,
-  atgunM20: createAtGunModel,
+  atgunM21: createAtGunModel,
   atgun: createAtGunModel,
 });
 

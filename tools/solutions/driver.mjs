@@ -132,7 +132,7 @@ export { walkerSees as driverWalkerSees };
  * cap (300 000: ~9 s at M3's shed ramp, the moment the Spy takes e20 aside) and return null. `seen(c, k)` is the
  * planner's own memoised test (pure while it plans), so asking it first changes nothing the search finds.
  * `ok(c, k)` (optional): the search's own further goal test (a planner's `goalOk`: an arrival only at given moments) —
- * a stay counts only if it may begin then (M20's knife moments: none of them left the corner unwatched long enough,
+ * a stay counts only if it may begin then (M21's knife moments: none of them left the corner unwatched long enough,
  * and each such search ground through ~40 000 states for its null).
  */
 export function goalReachable(a) {
@@ -447,7 +447,7 @@ export function makeDriver(world, { step, dt = 1 / 60, log = console.log, quiet 
   };
   // what the solution waits for (video mode's "⏩ waiting" tag): the labels standing — with parallel flows the last one
   // standing is shown (one flow's wait ending does not clear the other's); one flow alone says null as it always did —
-  // unless a D.waitNote stands round the wait (the solution still waits: M20's look for a knife moment every 2 s): the
+  // unless a D.waitNote stands round the wait (the solution still waits: M21's look for a knife moment every 2 s): the
   // note then, so AUTO's time-lapse runs on through the looks and the pauses between them (video mode only)
   const waiting = [];
   const topWait = () => (flows > 1 && waiting.length ? waiting[waiting.length - 1] : null);

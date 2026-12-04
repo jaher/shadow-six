@@ -1,4 +1,4 @@
-"""Shared helpers for the M15 Compiegne (Second-Empire French town) assets: mansard roofs, stone lucarnes, period shop
+"""Shared helpers for the M16 Compiegne (Second-Empire French town) assets: mansard roofs, stone lucarnes, period shop
 fronts with striped awnings and gilt 3D lettering, iron balconies. argv after '--': outroot variant seed."""
 import sys, os, math
 sys.path.insert(0, '<claude-tmp>')

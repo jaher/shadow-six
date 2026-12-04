@@ -166,10 +166,10 @@ engine.render():   RenderPass(world) → decals → [afterWorld] DepthStashPass 
   - Unresolved ripples reflect brighter, lower sky, so a river reads as moving water rather than flat dark green,
     while the roughness patches (cat's paws, slicks) are advected with the current.
   - This is still physically based, at about 2–3 % Fresnel for a flat surface at 55°.
-- **Sun glint (fix/water-glare, user report 2026-10-01: canal water in M15 rendered almost pure white).** The
+- **Sun glint (fix/water-glare, user report 2026-10-01: canal water in M16 rendered almost pure white).** The
   orthographic camera has one view direction for the whole screen, so a specular lobe on the resolved wave normal
   puts the same sun-mirror orientation on every pixel. Facing the sun at its mirror angle (Options yaw 45 under the
-  40° NW sun of M13–M15) the old narrow GGX (peak ~2 HDR on calm water) whitened whole canals (M15: 29–39 % of the
+  40° NW sun of M13–M16) the old narrow GGX (peak ~2 HDR on calm water) whitened whole canals (M16: 29–39 % of the
   water above 0.92 luma, 80 % above 0.8) and paled the harbours. The glint is now:
   - **facets**: the resolved waves plus capillary ripples (the detail normals ×0.3 and a drifting, centred 1–2 m
     fbm wave-group field, slope sd ~0.15; carried by a river's current) that cluster the glitter;
@@ -180,8 +180,8 @@ engine.render():   RenderPass(world) → decals → [afterWorld] DepthStashPass 
     only facets mirroring the sun within ~2° shine (`SUN_GLITTER` × Fresnel × sun, ~6 HDR at the 40° mirror angle,
     fainter by moonlight), so the glint is a sparse field of points that thins out away from the mirror direction.
     Each lives 0.2 s and fades in and out (twinkle; 1280 lives per shader loop, seamless).
-  - Contract (tests/water-glare.test.mjs): on M15 and M13 at yaw 0/15/30/45, ≤ 2 % of the open water above 0.92
-    luma, p95 < 0.8, mean within 0.2 of yaw 0, sparkles still present at the M15 mirror yaw, ≤ 0.5 % of the ground
+  - Contract (tests/water-glare.test.mjs): on M16 and M13 at yaw 0/15/30/45, ≤ 2 % of the open water above 0.92
+    luma, p95 < 0.8, mean within 0.2 of yaw 0, sparkles still present at the M16 mirror yaw, ≤ 0.5 % of the ground
     near white. The water mask is `dbg` 14 minus `dbg` 13 (open-water coverage drawn white / black).
 - **Caustics (must-fix 8, W-B graft).** Caustics are projected along the refracted sun ray onto the bed and blurred
   with depth.
@@ -389,7 +389,7 @@ tools/check.sh                                                          # syntax
       band only fades out the map's residual, and its mesh is split to 0.25 m over banks (`art/apron.js`; an unsplit
       neighbour takes the split cell's edge vertices into a fan, so no T-junction pinholes), so a bank crossing a map
       edge keeps its line (bank contours turn ≤ 25° per 0.5 m through every seam, or no more than 10° over an
-      authored corner within 5 m of the edge, e.g. the M16 / M18 quay rectangle: `tests/unit/apron-seam.test.mjs`,
+      authored corner within 5 m of the edge, e.g. the M17 / M19 quay rectangle: `tests/unit/apron-seam.test.mjs`,
       `tests/edges-void-<id>.test.mjs`);
     - the splat (`buildSplat` `opts.shore`): the wet bed and the shallow/deep line follow the field, and non-snow
       theatres get a damp wet-sand or mud line within 0.8 m of the shore;
@@ -439,7 +439,7 @@ tools/check.sh                                                          # syntax
   open edges round the floor inside the tube in both LODs).
 - **Boats on the ground** (`src/art/boat-rest.js`, posed in `art/vehicle-model.js`). A boat used to float flat at the
   water level whenever its centre was over a wet cell, so a hull half on the bank (the M1 raft on the peninsula's west
-  shore, M3's and M18's rafts, a raft the Marine inflates at the water's edge) had the snow or mud come up through it,
+  shore, M3's and M19's rafts, a raft the Marine inflates at the water's edge) had the snow or mud come up through it,
   and on dry land it sank by its draft. Now the hull's underside (the lowest point of every 10 cm column of its drawn
   mesh, every LOD, intact or the deflated wreck; ≤ ~400 columns on big hulls) rests on the drawn ground under it (the
   terrain mesh's own triangle, `terrain.surfaceAt`: bank, beach, shallow bed) and, where there is water, on its

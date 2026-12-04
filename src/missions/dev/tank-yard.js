@@ -1,11 +1,11 @@
 /**
  * Dev map (not in the campaign index): the fuel-tank family placed with the feat/missions defs of M8, M11, M13 and
- * M17 (copied verbatim, only translated into one 110 × 90 m yard) so the family can be loaded, reviewed and blown up
+ * M18 (copied verbatim, only translated into one 110 × 90 m yard) so the family can be loaded, reviewed and blown up
  * before those missions merge. Used by tests/fuel-tanks-missions.test.mjs. Re-theme per zone: tankYard('desert') etc.
  *   M8  (NW): tank_b 9 × 7 and tank_a 8.5 × 6.3 deck blocks with their walkways (deck y 4.5), ladders and a deck
  *             guard; drums_w1 / drums_w2 drum dumps (barrels `oil_tanks_vertical`, w × d, h 2.2).
  *   M13 (NE): fuel_1 12 × 4.5 × 5 and fuel_2 11 × 4.5 × 5, rot −10°, 5 m apart.
- *   M17 (SW): fuel_tank 5 × 3 × 6 (elevated, block 2) at rot 0.35; VALVE 3.5 m along its −u.
+ *   M18 (SW): fuel_tank 5 × 3 × 6 (elevated, block 2) at rot 0.35; VALVE 3.5 m along its −u.
  *   M11 (SE): the yard trio tank_w1-3 (fueltank) and the quarry pair tank_q1/q2 (explosive `barrels`), r 1.75 h 7.
  */
 const deg = (d) => (d * Math.PI) / 180;
@@ -19,12 +19,12 @@ const qTank = (id, x, z) => ({ id, type: 'barrels', variant: 'oil_tanks_vertical
 const wTank = (id, x, z) => ({ id, type: 'fueltank', variant: 'oil_tanks_vertical', label: 'Oil tank', x, z, rot: 0, r: 1.75, h: 7, mat: 'whitePaint',
   destructible: true, destroyedBy: ['explosion'], hp: 100 });
 
-/** M17: the elevated pair and its valve point (3.5 m along −u from the tank centre). */
-export const M17 = { x: 26, z: 66, rot: 0.35 };
-export const VALVE = { x: M17.x - 3.5 * Math.cos(M17.rot), z: M17.z - 3.5 * Math.sin(M17.rot) };
+/** M18: the elevated pair and its valve point (3.5 m along −u from the tank centre). */
+export const M18 = { x: 26, z: 66, rot: 0.35 };
+export const VALVE = { x: M18.x - 3.5 * Math.cos(M18.rot), z: M18.z - 3.5 * Math.sin(M18.rot) };
 
 /** Zone centres (camera targets for the review shots). */
-export const ZONES = { m08: [24, 22], m13: [78, 22], m17: [M17.x, M17.z], m11: [78, 58], m11q: [95, 72] };
+export const ZONES = { m08: [24, 22], m13: [78, 22], m18: [M18.x, M18.z], m11: [78, 58], m11q: [95, 72] };
 
 export function tankYard(theater = 'desert') {
   return {
@@ -45,8 +45,8 @@ export function tankYard(theater = 'desert') {
       // M13 (feat/missions m13_david_and_goliath: fuel_1 (76, 33.5), fuel_2 (77.5, 38.5))
       { id: 'fuel_1', type: 'fueltank', variant: 'fuel_tank_horizontal', label: 'Fuel tank', x: 76, z: 18.5, rot: deg(-10), w: 12, d: 4.5, h: 5, destructible: true, bombOnly: false, hp: 100 },
       { id: 'fuel_2', type: 'fueltank', variant: 'fuel_tank_horizontal', label: 'Fuel tank', x: 77.5, z: 23.5, rot: deg(-10), w: 11, d: 4.5, h: 5, destructible: true, bombOnly: false, hp: 100 },
-      // M17 (feat/missions m17_before_dawn: camp('fuel_tank', 'fueltank', 'fuel_tank_elevated', C(33.7, 25), 5, 3, 6, {block: 2}))
-      { id: 'fuel_tank', type: 'fueltank', variant: 'fuel_tank_elevated', label: 'Fuel tanks', x: M17.x, z: M17.z, rot: M17.rot, w: 5, d: 3, h: 6, block: 2,
+      // M18 (feat/missions m18_before_dawn: camp('fuel_tank', 'fueltank', 'fuel_tank_elevated', C(33.7, 25), 5, 3, 6, {block: 2}))
+      { id: 'fuel_tank', type: 'fueltank', variant: 'fuel_tank_elevated', label: 'Fuel tanks', x: M18.x, z: M18.z, rot: M18.rot, w: 5, d: 3, h: 6, block: 2,
         destructible: true, hp: 100 },
       // M11 (feat/missions m11_in_the_soup: tank_w1-3 (16, 87) (22, 82) (28, 76) → +56, −24; q1/q2 (68, 35) (73.5, 29.8) → +24, +40)
       wTank('tank_w1', 72, 63), wTank('tank_w2', 78, 58), wTank('tank_w3', 84, 52),

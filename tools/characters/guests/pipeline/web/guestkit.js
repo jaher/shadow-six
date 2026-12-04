@@ -1,7 +1,7 @@
-// guestkit.js - SHADOW SIX runtime for the GUESTS (McRae, Informer, Gilbert + 4 M17 prisoners, tram driver).
+// guestkit.js - SHADOW SIX runtime for the GUESTS (McRae, Informer, Gilbert + 4 M18 prisoners, tram driver).
 // Built on charkit.js (rework commandos_b: gait variants by speed, per-character grounding, prone death) with:
 //  * lib = shared rework anims (commandos_b/out/anims.glb) + guests/out/guest_anims.glb overlay (guest clips win)
-//  * per-guest abilities (design-spec §3.5 / §3.1 table): M17 prisoners cannot crawl -> crawl/crawl_idle map to the
+//  * per-guest abilities (design-spec §3.5 / §3.1 table): M18 prisoners cannot crawl -> crawl/crawl_idle map to the
 //    crouched walk/idle so a stray order never lies them down
 //  * states: tied (bible §6: hands tied until freed) and following (single file behind Gilbert, 1.0 m spacing)
 //    re-route the generic names: idle/walk/run -> tied_* / follow_*

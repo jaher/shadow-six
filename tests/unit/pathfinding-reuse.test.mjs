@@ -12,7 +12,7 @@ import { searchStats } from '../../src/world/pathfinding.js';
 
 function rng(seed) { return () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648); }
 
-for (const id of ['m03', 'm14', 'm20']) {
+for (const id of ['m03', 'm14', 'm21']) {
   test(`${id}: paths reused across ticks and masks are the paths fresh searches find, cells counted the same`, () => {
     const A = headlessMission(id).world, B = headlessMission(id).world;
     const g = A.grid, r = rng(id.length * 104729 + 7);

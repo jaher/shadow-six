@@ -1,13 +1,13 @@
 /**
- * BEL M20 "Operation Valhalla" (docs/missions/m20.md): schema + §10.5 test #14 (every start reaches the HQ door, both
- * V2s and the tank with the intended abilities; no start in a cone; every route walkable; the tank's way out), the
- * castle's sealing (the single GB climb spot, the water gate for the Marine only), the exact §3.8 loadout, the
- * Prima census (74 men), the zone and garrisons, the Sniper's line on the AT gunner, the roof rule off, the range
- * rule, the S-corner pair, the objectives (HQ bomb-only, V2s), the tank-lost and no-charges fails and the escape.
+ * BEL M20 "Frustrate Retaliation" (docs/missions/m20.md): schema + §10.5 test #14 (every start reaches every V2
+ * and the boat with the intended abilities — over the trestle on foot, the Marine by water; no start in a cone;
+ * every route walkable), the exact §3.8 loadout, the Kildread census, the zones (RN on the N bank, the base's
+ * replayed hearing), the bridge charge, the watchtower bomb, the conveyor, the current, the cart, the objectives
+ * and the boat extraction.
  * Run with the unit suite: node tests/unit/run.mjs m20
  */
 import { test, assert } from '../unit/lib.mjs';
-import { checkMission, loadGrid, applyIntendedAbilities } from '../unit/mission-check.mjs';
+import { checkMission, loadGrid } from '../unit/mission-check.mjs';
 import { MISSIONS, CAMPAIGNS, getMission } from '../../src/missions/index.js';
 import { validateMission } from '../../src/missions/schema.js';
 import { findPath } from '../../src/world/pathfinding.js';
@@ -15,25 +15,19 @@ import { B } from '../../src/world/grid.js';
 import { belLoadout, spawnInventory } from '../../src/items.js';
 import { makeSim } from '../unit/abilsim.mjs';
 import { Alarm } from '../../src/ai/alarm.js';
-import { canSee } from '../../src/ai/perception.js';
-import { ownerHeight } from '../../src/world/placement.js';
 import { applyExplosion } from '../../src/abilities/explosions.js';
-import { meleeReachable } from '../../src/abilities/knife.js';
 import { createObjectives, checkObjectives, updateExtractionVehicle } from '../../src/core/objectives.js';
-import { Y, ATGUN, SNIPER_POST, EXIT, V2S, WATER_GATE, CLIMB_W, checkCharges, PARAPETS, sweepPeriod } from '../../src/missions/m20_operation_valhalla.js';
-import { tryDress } from '../../src/abilities/spy.js';
-import { wagonMesh } from '../../src/missions/scripts/m20.js';
+import { BRIDGE, BRIDGE_CUT, bridgeDown, northBank } from '../../src/missions/scripts/m20.js';
+import { BOAT, CONVEYOR, SWITCH } from '../../src/missions/m20_frustrate_retaliation.js';
+import { ABILITIES } from '../../src/abilities/registry.js';
+import { canSee, bodiesOf } from '../../src/ai/perception.js';
+import { structureDoorPoint } from '../../src/entities/interactables.js';
 
 const M = () => getMission('m20');
-const reach = (g, a, b, role, o = {}) => !!findPath(g, a.x, a.z, b.x, b.z, { role, maxNodes: 600000, ...o });
-const HQ_DOOR = { x: 12, z: 64 }; // on T_hq (y 13), in front of the château's door
-const V2_SPOTS = { v2a: { x: 90, z: 53 }, v2b: { x: 90, z: 70 } };
-const TANK = { x: 82, z: 42 };
-/** Shut both gate passages (the check that walls, levels and the moat seal the castle). */
-const shutGates = (g) => {
-  g.fillOrientedRect(57, 114, 4.2, 8.5, (15 * Math.PI) / 180, 'block', B.HIGH);
-  g.fillOrientedRect(116, 114, 4.2, 8.5, (-45 * Math.PI) / 180, 'block', B.HIGH);
-};
+const reach = (g, a, b, role, o = {}) => !!findPath(g, a.x, a.z, b.x, b.z, { role, maxNodes: 400000, ...o });
+/** Walkable spots beside each rocket (the S side of its pad) and on the shore by the boat. */
+const V2_SPOTS = { v2_w: { x: 118, z: 43.5 }, v2_m: { x: 130, z: 40.5 }, v2_e: { x: 141, z: 50.5 } };
+const SHORE = { x: 127, z: 19 };
 
 test('m20: registered in the BEL campaign, validates with no errors or warnings', () => {
   const m = M();
@@ -41,148 +35,107 @@ test('m20: registered in the BEL campaign, validates with no errors or warnings'
   const v = validateMission(m);
   assert.deepEqual(v.errors, []);
   assert.deepEqual(v.warnings, []);
-  assert.deepEqual(m.size, [157, 162]);
-  assert.equal(m.par.time, 1080);
+  assert.deepEqual(m.size, [151, 104]);
+  assert.equal(m.par.time, 840);
   assert.equal(m.theater, 'temperate');
-  assert.equal(m.variant, 'frost');
   assert.equal(m.coneColors, 'green');
-  assert.equal(m.lighting.sunElevDeg, 15);
-  assert.equal(m.lighting.kelvin, 6800);
-  assert.ok(m.briefing.text && m.briefing.historical && m.briefing.hints.length >= 6);
-  assert.ok(!m.alarmFail, 'the alarm is not a loss (§9)');
-  assert.deepEqual(m.startDisguised, [], 'the Spy starts without a uniform');
-  assert.equal(m.rules.roofRule, false);
+  assert.ok(m.briefing.text && m.briefing.historical && m.briefing.hints.length >= 5);
+  assert.ok(!m.alarmFail, 'no special fail (§8): an alarm is survivable');
 });
 
-test('m20: §10.5 #14 — loads; no start in a cone; routes walkable; every start reaches the HQ door, the V2s and the tank', () => {
-  // the HQ stands on its terrace (y 13): the generic checker only looks for ground-level approaches, checked below
-  assert.deepEqual(checkMission(M()).filter((p) => p !== 'objective target hq has no walkable approach'), []);
-  const ctx = loadGrid(M()), g = ctx.grid;
-  applyIntendedAbilities(ctx);
-  assert.equal(g.elevAt(HQ_DOOR.x, HQ_DOOR.z), Y.HQ, 'the HQ door is on the HQ terrace');
-  for (const c of M().commandos) {
-    assert.ok(reach(g, c, HQ_DOOR, c.role), `${c.role} reaches the HQ door`);
-    for (const [id, p] of Object.entries(V2_SPOTS)) assert.ok(reach(g, c, p, c.role), `${c.role} reaches ${id}`);
-    assert.ok(reach(g, c, TANK, c.role), `${c.role} reaches the tank`);
-  }
-  assert.ok(reach(g, { x: 82, z: 38 }, EXIT, undefined), 'the tank\'s way out: N court → SW gate → the SW road\'s edge');
-  // the Sapper's own route to the HQ: along the battlements, up the SW bastion stairs and the inner ladder [P]
-  assert.ok(reach(g, { x: 139, z: 71 }, HQ_DOOR, 'sapper'), 'from the top of the range ladder to the HQ door');
-});
-
-test('m20: the castle is sealed — one GB climb spot on the W wall; the water gate lets only the Marine in, once opened', () => {
-  const ctx = loadGrid(M()), g = ctx.grid;
-  applyIntendedAbilities(ctx);
-  shutGates(g);
-  const C = Object.fromEntries(M().commandos.map((c) => [c.role, c]));
-  const court = { x: 82, z: 45 }, pool = { x: 133.5, z: 83 };
-  assert.ok(reach(g, C.greenberet, court, 'greenberet'), 'the GB climbs in (cl_w)');
-  for (const r of ['spy', 'sniper', 'sapper', 'driver']) assert.ok(!reach(g, C[r], court, r), `${r} cannot get in with the gates shut`);
-  assert.ok(!reach(g, C.diver, court, 'diver', { swim: true }), 'the water gate is shut at the start');
-  assert.ok(g.block[g.idx(Math.floor(139 / g.cell), Math.floor(82.25 / g.cell))] === B.HIGH, 'the grate blocks the channel');
-  // pull the lever: the channel opens for good
-  g.fillRect(WATER_GATE.x, WATER_GATE.z, WATER_GATE.w, WATER_GATE.d, 'block', B.NONE);
-  assert.ok(reach(g, C.diver, court, 'diver', { swim: true }), 'the Marine swims moat → channel → pool → the range');
-  assert.ok(g.isWater(Math.floor(pool.x / g.cell), Math.floor(pool.z / g.cell)), 'the pool is deep water ("the spring")');
-  for (const r of ['sapper', 'driver']) assert.ok(!reach(g, C[r], court, r), `${r} cannot use the channel`);
-  // the climb spot is the W wall below the HQ, from the grass N of the W group's rock
-  assert.deepEqual(CLIMB_W.roles, ['greenberet']);
-  assert.equal(g.elevAt(CLIMB_W.a[0], CLIMB_W.a[1]), Y.HQ);
-  assert.equal(g.elevAt(CLIMB_W.b[0], CLIMB_W.b[1]), 0);
-  assert.equal(M().climbLinks.length, 2, 'cl_w and the drainpipe cl_in, nothing else');
-});
-
-test('m20: levels — terraces, wall walk, turret and HQ ledge at their heights; stairs link them', () => {
+test('m20: §10.5 #14 — loads; no start in a cone; routes walkable; every start reaches the V2s and the boat', () => {
+  // the checker paths the escape boat on foot (no swim): the rowboat is rowed over deep water, checked below
+  assert.deepEqual(checkMission(M()).filter((p) => p !== 'escape vehicle boat cannot reach its exit'), []);
   const { grid: g } = loadGrid(M());
-  const at = (x, z) => g.elevAt(x, z);
-  assert.equal(at(20, 70), Y.HQ, 'T_hq');
-  assert.equal(at(29, 57), Y.TUR, 'the turret deck');
-  assert.equal(at(22, 60), Y.ROOF, 'the HQ roof ledge');
-  assert.equal(at(30, 85), Y.SW, 'the SW bastion');
-  assert.equal(at(47, 50), Y.NW, 'T_nw');
-  assert.equal(at(70, 22), Y.N, 'the N rampart');
-  assert.equal(at(60, 50), Y.WB, 'T_wb');
-  assert.equal(at(104, 47), Y.NE, 'T_ne'); // (its W walk: the castle church stands on its middle, castle pass)
-  for (const [x, z] of [[45, 103], [80, 123.5], [129, 104], [139, 90], [139, 62], [122, 36]]) assert.equal(at(x, z), Y.BAT, `wall walk at (${x}, ${z})`);
-  assert.equal(at(57, 114), 0, 'the SW gate passage is at ground level');
-  assert.equal(at(116, 114), 0, 'the SE gate passage');
-  assert.equal(at(72, 66), 0, 'the inner gate tunnel');
-  // a walk round the battlements: over both gate arches and the water gate (plank links)
-  assert.ok(reach(g, { x: 40, z: 99 }, { x: 139, z: 62 }, 'sapper'), 'the whole ring from the SW to the E wall');
-  assert.ok(reach(g, { x: 139, z: 62 }, { x: 122, z: 36 }, 'sapper'), 'on to the NE wall');
+  assert.ok(reach(g, BOAT, { x: 124, z: 1 }, 'diver', { swim: true }), 'the boat goes down the river to the N-edge exit');
+  for (const c of M().commandos) {
+    // on foot over the trestle (the S gate is open), nobody swims
+    for (const [id, p] of Object.entries(V2_SPOTS)) assert.ok(reach(g, c, p, c.role), `${c.role} walks to ${id}`);
+    assert.ok(reach(g, c, SHORE, c.role), `${c.role} walks to the boat's shore`);
+  }
+  const ma = M().commandos.find((c) => c.role === 'diver');
+  assert.ok(reach(g, ma, { x: 44, z: 92 }, 'diver', { swim: true }), 'the Marine swims to the SE bank\'s SW shore (Phase 3)');
+  assert.ok(reach(g, ma, BOAT, 'diver', { swim: true }), 'the Marine swims to the boat');
 });
 
-test('m20: §3.8 row 20 loadout exactly (all six; Sniper 5 rounds; Sapper trap + 2 grenades + 2 remotes; Driver medic; no uniform)', () => {
+test('m20: the GB climbs the white wall and the palisade by the switch; nobody else does; the belt is the others\' way in', () => {
+  const { grid: g } = loadGrid(M());
+  // shut the S gate for this check (it stands open at the start)
+  g.fillOrientedRect(122, 81.5, 4.6, 1.4, Math.atan2(-1, 4), 'block', B.HIGH);
+  const out = { x: 101.5, z: 92 }, inside = { x: 104.5, z: 76 };
+  assert.ok(reach(g, out, inside, 'greenberet'), 'GB over the white wall');
+  for (const r of ['sniper', 'sapper', 'diver']) assert.ok(!reach(g, out, inside, r, { swim: r === 'diver' }), `${r} cannot get in with the gate shut`);
+  assert.ok(reach(g, { x: 96, z: 65.5 }, { x: 101, z: 67 }, 'greenberet'), 'GB over the palisade at the switch');
+  assert.ok(g.walkableAt(...CONVEYOR.exit), 'the belt sets riders down on a walkable spot inside');
+  assert.ok(g.walkableAt(CONVEYOR.a[0], CONVEYOR.a[1]), 'the belt foot is reachable');
+});
+
+test('m20: §3.8 row 19 loadout exactly (Sniper 7 rounds + medic, Sapper trap + 2 remotes, Marine no raft; rowboat + 4 barrels)', () => {
   const L = belLoadout(20);
-  assert.deepEqual(M().commandos.map((c) => c.role).sort(), [...L.team].sort());
+  assert.deepEqual(M().commandos.map((c) => c.role), L.team);
   const sort = (o) => Object.fromEntries(Object.entries(o).filter(([, n]) => n).sort());
   for (const c of M().commandos) {
     const want = { ...L.inventories[c.role], ...(c.role === L.medic ? { firstAid: 6 } : {}) };
     assert.deepEqual(sort(spawnInventory(c.role, c.inventory)), sort(spawnInventory(c.role, want)), c.role);
   }
   const inv = (r) => spawnInventory(r, M().commandos.find((c) => c.role === r).inventory);
-  assert.equal(inv('sniper').sniperRifle, 5);
+  assert.equal(inv('sniper').sniperRifle, 7);
   assert.equal(inv('sapper').remoteBomb, 2);
-  assert.equal(inv('sapper').grenade, 2);
   assert.equal(inv('sapper').bearTrap, 1);
-  assert.ok(!inv('sapper').timeBomb, 'no time bombs');
-  assert.equal(inv('driver').firstAid, 6, 'the Driver is the medic');
-  assert.ok(!inv('driver').smg, 'no SMG');
-  assert.ok(!inv('greenberet').shovel, 'no shovel from M12 on');
-  assert.ok(!inv('spy').uniform, 'the uniform is on the clothesline');
-  assert.ok(M().interactables.some((i) => i.interactKind === 'clothesline'), 'the clothesline in the W quarter');
-  const V = Object.fromEntries(M().vehicles.map((v) => [v.id, v]));
-  assert.equal(V.pz3.vehicleType, 'panzer3');
-  assert.deepEqual(V.pz3.operators, ['driver']);
-  assert.equal(V.pz3.seats, 6, 'all six ride');
-  assert.equal(V.atgun.vehicleType, 'atgunM20');
+  assert.ok(!inv('sapper').grenade && !inv('sapper').timeBomb, 'no grenades, no time bombs');
+  assert.ok(!inv('diver').inflatableBoat, 'no raft: the rowboat is on site');
+  assert.equal(L.medic, 'sniper');
+  const boat = M().vehicles.find((v) => v.id === 'boat');
+  assert.equal(boat.vehicleType, 'rowboat');
+  assert.deepEqual(boat.operators, ['diver']);
+  assert.equal(M().structures.filter((s) => s.explosive === 'barrel').length, L.site.barrels);
 });
 
-test('m20: census = Prima 1–57 (no 41) + ours: 78 men (74 + the firing line), 4 at each gate, P26 of 4, P57 of 3, the AT gunner, 2 garrisons of 6', () => {
+test('m20: enemy census = Kildread (21 walkers, 13 + 2 sentries, patrols 2/3/4/4/4, 3 MG, bunker, tower, Panzer II, driver, 3 garrisons, 4 dogs)', () => {
   const es = M().enemies;
-  assert.equal(es.length, 78);
-  // the castle pass's firing line: three riflemen at practice and their NCO, last in the roster
-  assert.deepEqual(es.slice(-4).map((e) => e.id), ['e68', 'e69', 'e70', 'e71']);
-  assert.ok(es.slice(-4).every((e) => e.range && !e.prima));
-  const nums = new Set(es.filter((e) => e.prima).map((e) => e.prima));
-  for (let n = 1; n <= 57; n++) if (n !== 41) assert.ok(nums.has(n), `Prima's ${n} is on the map`);
-  assert.ok(!nums.has(41));
+  const walkers = es.filter((e) => e.soldierType === 'soldier' && e.route && !e.squad);
+  assert.equal(walkers.length, 21, 'walkers');
+  const sentries = es.filter((e) => e.soldierType === 'sentry' && !e.tower);
+  assert.equal(sentries.length, 15, '13 isolated + e35 [P] + e51 [img]');
+  assert.equal(es.filter((e) => e.tower === 'tower').length, 1, 'the tower gunner');
   const squads = {};
   for (const e of es.filter((q) => q.squad)) squads[e.squad.id] = (squads[e.squad.id] || 0) + 1;
-  assert.deepEqual(squads, { p26: 4, p57: 3 });
-  assert.equal(es.filter((e) => e.prima === 25).length, 4, 'Sentry 25: the four SW-gate guards');
-  assert.equal(['e58', 'e59', 'e60', 'e61'].filter((id) => es.some((e) => e.id === id)).length, 4, 'four at the SE gate');
-  const g = es.find((e) => e.id === 'e55');
-  assert.equal(g.soldierType, 'gunner');
-  assert.equal(g.emplacement, 'atgun');
-  assert.equal(M().vehicles.find((v) => v.id === 'atgun').gunner, 'e55');
-  assert.deepEqual(Object.keys(M().barracks).sort(), ['bk_e', 'bk_s']);
-  for (const [id, b] of Object.entries(M().barracks)) {
-    assert.equal(b.pool, 6, `${id} pool`);
-    assert.equal(b.squads[0].event, 'RINT');
-    assert.ok(M().structures.find((s) => s.id === id).flag, `${id} flies a flag`);
-  }
-  assert.ok(es.every((e) => e.jail === false), 'no arrests in the castle');
-  // P26 goes through both gates and round the outside
-  const r = es.find((e) => e.id === 'p26').route.points;
-  assert.ok(r.some((p) => Math.hypot(p.x - 57, p.z - 114) < 1) && r.some((p) => Math.hypot(p.x - 116, p.z - 114) < 1), 'both gates');
-  assert.ok(r.some((p) => p.z > 135), 'the S field outside');
+  assert.deepEqual(Object.values(squads).sort(), [2, 3, 4, 4, 4]);
+  assert.equal(es.filter((e) => e.soldierType === 'mg').length, 3);
+  assert.deepEqual(es.filter((e) => e.structure).map((e) => e.structure), ['bunker_n']);
+  const dogs = es.filter((e) => e.soldierType === 'dog');
+  assert.equal(dogs.length, 4);
+  assert.equal(dogs.filter((d) => d.caged).length, 1, 'one caged dog');
+  for (const d of dogs.filter((q) => q.handler)) assert.equal(es.find((e) => e.id === d.handler)?.soldierType, 'sergeant', `${d.id} heels to a patrol sergeant`);
+  const men = es.filter((e) => e.soldierType !== 'dog' && !e.vehicle);
+  assert.equal(men.length, 58, '59 men on the map (e1–e60 without e23), the lorry driver aboard');
+  assert.ok(!men.some((e) => e.id === 'e23'), 'Prima\'s 23 is the caged dog');
+  const V = Object.fromEntries(M().vehicles.map((v) => [v.id, v]));
+  assert.equal(V.tk1.vehicleType, 'panzer2');
+  assert.equal(es.filter((e) => e.vehicle === 'tk1').length, 2, 'the tank crew');
+  assert.deepEqual(es.filter((e) => e.vehicle === 'lt').map((e) => e.soldierType), ['truckDriver']);
+  assert.equal(V.cart.vehicleType, 'mine_cart');
+  assert.deepEqual(Object.keys(M().barracks).sort(), ['barr_n', 'barr_s', 'office']);
+  for (const id of Object.keys(M().barracks)) assert.ok(M().structures.find((s) => s.id === id).flag, `${id} flies a flag`);
+  assert.equal(M().barracks.office.squads[0].event, 'RN', 'the office answers the N-bank alarm');
 });
 
-test('m20: one zone for the whole castle (seen or heard → siren); the Sniper\'s 41 m line from e44\'s post to the AT gunner is clear', () => {
-  const z = M().zones;
-  assert.equal(z.length, 1);
-  assert.equal(z[0].onSeen, 'RINT');
-  assert.equal(z[0].onHeard, 'RINT');
-  const { grid: g } = loadGrid(M());
-  const d = Math.hypot(SNIPER_POST.x - ATGUN.x, SNIPER_POST.z - ATGUN.z);
-  assert.ok(d > 40 && d < 45, `inside the rifle's 45 m (${d.toFixed(1)} m)`);
-  assert.equal(g.elevAt(SNIPER_POST.x, SNIPER_POST.z), Y.BAT, 'e44\'s post is on the NE wall walk');
-  assert.ok(g.lineOfSight(SNIPER_POST.x, SNIPER_POST.z, ATGUN.x, ATGUN.z, { viewerElevated: true, viewerY: Y.BAT, targetY: 0 }), 'clear past blk_n [P][NL][fd]');
+test('m20: zones — RN near the N bunker (seen only), RINT in the base (seen; hearing replayed by the script)', () => {
+  const s = makeSim(M(), { brains: false });
+  const a = new Alarm(s.world);
+  const zs = Object.fromEntries(M().zones.map((z) => [z.id, z]));
+  assert.equal(zs.z_n.onSeen, 'RN');
+  assert.equal(zs.z_n.onHeard, null, 'shots by the start do not alarm the bunker [K]');
+  assert.equal(zs.z_base.onSeen, 'RINT');
+  assert.equal(a.zoneAt(43, 18.5)?.id, 'z_n');
+  assert.equal(a.zoneAt(130, 50)?.id, 'z_base');
+  assert.equal(a.zoneAt(121, 28)?.id, 'z_base', 'the tower foot');
+  for (const [x, z] of [[40, 2], [15, 40], [30, 60], [60, 90], [90, 75]]) assert.equal(a.zoneAt(x, z), null, `(${x}, ${z}) is outside every zone`);
+  assert.ok(northBank(40, 3) && northBank(50, 45) && !northBank(90, 70) && !northBank(130, 50), 'north-bank test');
 });
 
-/** Full M20 sim: the alarm, the director (set-pieces, triggers, script) and the objectives. */
-function m20Sim({ brains = false } = {}) {
+/** Full M20 sim with live brains, the alarm, the director (set-pieces, triggers, script) and the objectives. */
+function m20Sim({ brains = true } = {}) {
   const s = makeSim(M(), { brains });
   const w = s.world;
   w.alarm = new Alarm(w);
@@ -193,309 +146,327 @@ function m20Sim({ brains = false } = {}) {
   s.msgs = [];
   w.events.on('message', (p) => s.msgs.push(p.text));
   s.run(0.1);
+  // park the team behind the start mound (out of every cone)
   return s;
 }
 const o = (w, id) => w.objectives.find((q) => q.id === id);
 const fired = (w, ev) => w.alarm.zonesFired.filter((f) => f.event === ev).length;
-const place = (u, x, z, y = 0) => { u.x = x; u.z = z; u.y = y; u.stop?.(); };
 
-test('m20 hook: the team starts prone; the roof rule is off — a standing man on the wall walk is seen from the range, prone he is not', () => {
+test('m20 hook: the team starts prone; a pistol shot at the start alarms nobody', () => {
   const s = m20Sim(), w = s.world;
   for (const c of w.commandos) assert.equal(c.stance, 'crawl', `${c.role} prone`);
-  const gb = s.cmd('greenberet'), e16 = s.get('e16');
-  place(gb, 129, 104, Y.BAT);
-  e16.heading = Math.atan2(104 - e16.z, 129 - e16.x);
-  e16.sweepActive = false;
-  gb.setStance('stand');
-  assert.notEqual(canSee(e16, gb, w), 'none', 'the range sees a man standing on the SE battlements [P "Soldier 9 is in view"]');
-  const saved = w.mission;
-  w.mission = { ...saved, rules: { roofRule: true } };
-  assert.equal(canSee(e16, gb, w), 'none', 'with the §4.2 roof rule on he would be invisible');
-  w.mission = saved;
-  gb.setStance('crawl');
-  assert.equal(canSee(e16, gb, w), 'none', 'prone on the walk: the deck edge hides him ("keep to the centre of the path")');
+  w.emitNoise(39, 3, 18, 'pistol', s.cmd('sniper'));
+  s.run(0.5);
+  assert.equal(fired(w, 'RN'), 0);
+  assert.equal(fired(w, 'RINT'), 0);
 });
 
-test('m20 hook: a pistol shot on the range raises no alarm; the same shot in the W quarter does; the S-corner pair sound the siren', () => {
-  const s = m20Sim(), w = s.world, ma = s.cmd('diver');
-  place(ma, 128, 85);
-  w.emitNoise(128, 85, 18, 'pistol', ma);
+test('m20 hook: the bridge charge drops mid-span (river again), kills whoever is on it, stops the cart, fires RN only; the tank sorties', () => {
+  const s = m20Sim(), w = s.world, g = w.grid;
+  const mid = { x: BRIDGE.x, z: BRIDGE.z };
+  assert.ok(g.walkableAt(mid.x, mid.z) && !bridgeDown(w), 'the trestle is walkable');
+  const e = s.get('e40');
+  e.x = mid.x + 2; e.z = mid.z + 1; e.stop?.();
+  const tk = s.get('tk1'), z0 = tk.z;
+  applyExplosion(w, mid.x - 1, mid.z, 'bomb', null);
   s.run(0.3);
-  assert.equal(fired(w, 'RINT'), 0, 'range practice [P][§7.1]');
-  const s2 = m20Sim(), w2 = s2.world, gb2 = s2.cmd('greenberet');
-  place(gb2, 50, 88);
-  w2.emitNoise(50, 88, 18, 'pistol', gb2);
+  assert.ok(bridgeDown(w), 'down');
+  assert.ok(!g.walkableAt(mid.x, mid.z) && g.isWater(Math.floor(mid.x / g.cell), Math.floor(mid.z / g.cell)), 'mid-span is river');
+  assert.ok(g.walkableAt(60, 51) && g.walkableAt(77, 59.5), 'the two ends still stand');
+  assert.equal(e.alive, false, 'the man on the span goes into the river');
+  assert.ok(s.msgs.some((m) => /bridge is down/.test(m)));
+  assert.equal(fired(w, 'RN'), 1, 'RN: the N-bank alarm');
+  assert.equal(fired(w, 'RINT'), 0, 'the base 33 m away hears nothing [P]');
+  assert.ok(!w.alarm.active, 'no siren');
+  assert.ok(s.msgs.some((m) => /Alarm on the north bank/.test(m)), 'T3');
+  assert.ok(w.alarm.barracks.office.squads[0].released, 'the office squad comes out');
+  assert.ok(w.railBlocks.some((b) => Math.hypot(b.x - mid.x, b.z - mid.z) < 3), 'the track is broken');
+  s.run(8);
+  assert.ok(tk.z > z0 + 6, `the Panzer II leaves its shed (z ${tk.z.toFixed(1)})`);
+  const grid = g;
+  assert.ok(!reach(grid, { x: 50, z: 45 }, { x: 90, z: 65 }, 'sapper'), 'the N bank is cut off on foot');
+  assert.ok(reach(grid, { x: 50, z: 45 }, { x: 90, z: 65 }, 'diver', { swim: true }), 'the Marine can still swim across');
+  const n = w.enemies.filter((q) => q.alive && northBank(q.x, q.z) && q.soldierType !== 'dog');
+  assert.ok(n.length && n.every((q) => q.alertLevel >= 2), 'the N bank is on alert');
+  // the bang itself is map-wide noise (§4.4): the base may look round, but no siren and nobody leaves a barracks
+  assert.ok(!w.alarm.active && fired(w, 'RINT') === 0, 'still no siren in the base');
+  assert.ok(!w.alarm.barracks.barr_n.squads[0].released && !w.alarm.barracks.barr_s.squads[0].released, 'the base garrisons stay in');
+});
+
+test('m20 hook: the cart shuttles over the trestle; after the charge it never passes the break', () => {
+  const s = m20Sim({ brains: false }), w = s.world, cart = s.get('cart');
+  let minX = cart.x;
+  s.run(80, () => { minX = Math.min(minX, cart.x); return false; });
+  assert.ok(minX < BRIDGE.x - 5, `the cart crosses to the mine side (min x ${minX.toFixed(1)})`);
+  const s2 = m20Sim({ brains: false }), w2 = s2.world, c2 = s2.get('cart');
+  applyExplosion(w2, BRIDGE.x, BRIDGE.z, 'bomb', null);
+  let min2 = c2.x;
+  s2.run(200, () => { min2 = Math.min(min2, c2.x); return false; });
+  assert.ok(min2 > BRIDGE.x + 2, `the cart stops short of the break (min x ${min2.toFixed(1)})`);
+  void w;
+});
+
+test('m20 fix: the mine cart is harmless — e40, whose beat crosses its rails, is never run over (solution run: killed by the cart at 51 s)', () => {
+  const s = m20Sim(), w = s.world, e40 = s.get('e40'), cart = s.get('cart');
+  const runover = [];
+  w.events.on('vehicle:runover', (p) => runover.push(p.victim?.tag ?? p.victim?.id));
+  let passed = false;
+  s.run(130, () => { if (Math.hypot(cart.x - 50, cart.z - 45.5) < 2) passed = true; return false; });
+  assert.ok(passed, 'the cart came by e40\'s crossing');
+  assert.ok(e40.alive, 'e40 lives');
+  assert.deepEqual(runover, [], 'nobody run over');
+});
+
+test('m20 fix: the base lorry keeps its round — in through the S gate, 30 s at its stop beside the post e27, out again — and never sticks there (it nosed into e27 at (121, 72) and stayed for good)', () => {
+  const s = m20Sim(), w = s.world, lt = s.get('lt');
+  let stops = 0, outs = 0, at = false, home = false;
+  s.run(720, () => {
+    const inside = Math.hypot(lt.x - 120.5, lt.z - 72) < 1.8 && (lt.speed || 0) < 0.05;
+    if (inside && !at) stops++;
+    at = inside;
+    const out = lt.z > 93;
+    if (out && !home) outs++;
+    home = out;
+    return false;
+  });
+  assert.ok(stops >= 5, `stopped inside ${stops} times in 720 s`);
+  assert.ok(outs >= 5, `back out by the S gate ${outs} times`);
+  assert.ok(Math.hypot(s.get('e27').x - 122.5, s.get('e27').z - 71) < 0.5, 'e27 still on his post');
+});
+
+test('m20 hook: the base hears — shots near its men sound the siren, the caged dog\'s bark does not; a blast within 25 m does, farther does not', () => {
+  const s = m20Sim({ brains: false }), w = s.world;
+  applyExplosion(w, 70, 36, 'bomb', null); // on the N bank, ~33 m from the palisade zone
+  s.run(0.3);
+  assert.equal(fired(w, 'RINT'), 0, 'a distant blast is not the base\'s business');
+  const d3 = s.get('d3');
+  w.emitNoise(d3.x, d3.z, 18, 'bark', d3);
+  s.run(0.2);
+  assert.equal(fired(w, 'RINT'), 0, 'the caged dog barks: a cue the guards investigate, not the siren [K]');
+  w.emitNoise(112, 66, 18, 'pistol', s.cmd('greenberet'));
+  s.run(0.2);
+  assert.equal(fired(w, 'RINT'), 1, 'a pistol shot by the pen');
+  assert.ok(w.alarm.active, 'siren');
+  assert.ok(w.alarm.barracks.barr_s.squads[0].released && w.alarm.barracks.barr_n.squads[0].released, 'both base garrisons turn out');
+  const s2 = m20Sim({ brains: false }), w2 = s2.world;
+  applyExplosion(w2, 110, 100, 'bomb', null); // S of the base, 10 m off the zone
   s2.run(0.3);
-  assert.equal(fired(w2, 'RINT'), 1, 'outside the range a shot is a shot');
-  const s3 = m20Sim(), w3 = s3.world;
-  s3.get('e64').die('knife', s3.cmd('greenberet'));
-  s3.run(0.3);
-  assert.ok(fired(w3, 'RINT') >= 1 && w3.alarm.active, 'killing either S-corner guard sounds the siren (T3)');
-  assert.ok(w3.alarm.barracks.bk_e.squads[0].released && w3.alarm.barracks.bk_s.squads[0].released, 'both garrisons turn out');
+  assert.equal(fired(w2, 'RINT'), 1, 'a blast by the base is heard');
+  const s3 = m20Sim({ brains: false }), w3 = s3.world;
+  w3.emitNoise(128, 45, 18, 'pistol', s3.cmd('greenberet'));
+  s3.run(0.2);
+  assert.equal(fired(w3, 'RINT'), 1, 'a pistol shot among the barracks');
+  const s4 = m20Sim({ brains: false }), w4 = s4.world;
+  w4.emitNoise(60, 95, 18, 'pistol', s4.cmd('diver'));
+  s4.run(0.2);
+  assert.equal(fired(w4, 'RINT') + fired(w4, 'RN'), 0, 'pistol lures on the SE bank\'s SW shore raise no alarm [K]');
 });
 
-test('m20 hook: the lever (flashing red lamp) opens the water gate for good; the uniform line dresses the Spy', () => {
-  const s = m20Sim(), w = s.world, g = w.grid, gb = s.cmd('greenberet');
-  const k = g.idx(Math.floor(139 / g.cell), Math.floor(82.25 / g.cell));
-  assert.equal(g.block[k], B.HIGH, 'shut at the start');
-  const lever = w.interactables.find((i) => (i.tag ?? i.id) === 'lever_wg');
-  assert.ok(lever && lever.blink, 'the lever and its flashing lamp');
-  place(gb, 135.3, 75.5);
-  assert.equal(lever.interact(gb), true);
+test('m20 hook: bombs and barrels take the V2s (rocket + pad); o1 on the third; a barrel razes a barracks', () => {
+  const s = m20Sim({ brains: false }), w = s.world;
+  for (const id of ['v2_w', 'v2_m', 'v2_e']) assert.ok(w.byId(id) && !w.byId(id).destroyed, `${id} standing`);
+  applyExplosion(w, 118, 43, 'bomb', null);
   s.run(0.3);
-  assert.equal(g.block[k], B.NONE, 'the grate is up');
-  assert.ok(s.msgs.some((m) => /water gate is open/.test(m)), 'T1');
-  assert.notEqual(lever.canUse?.(gb) ?? true, true, 'once open it stays open');
-  const line = w.interactables.find((i) => (i.tag ?? i.id) === 'uniform_line');
-  assert.ok(line && Math.hypot(line.x - 42.5, line.z - 87.5) < 0.1, 'the clothesline in the W quarter');
+  assert.ok(w.byId('v2_w').destroyed, 'a remote bomb by the W rocket');
+  assert.ok(s.msgs.some((m) => /1 of 3 rockets/.test(m)), 'T4');
+  applyExplosion(w, 131, 40.5, 'barrel', null);
+  s.run(0.3);
+  assert.ok(w.byId('v2_m').destroyed, 'a barrel by the middle rocket');
+  assert.ok(!o(w, 'o1').done);
+  // a barrel between the E rocket and barr_n takes both [P][ooc]
+  applyExplosion(w, 139, 46.5, 'barrel', null);
+  s.run(0.3);
+  assert.ok(w.byId('v2_e').destroyed, 'the E rocket');
+  assert.ok(w.alarm.barracks.barr_n.destroyed, 'barr_n razed: it sends nobody');
+  assert.ok(o(w, 'o1').done, 'o1 done');
+  assert.ok(s.msgs.some((m) => /launch site is finished/.test(m)), 'T5');
+  assert.ok(!o(w, 'o2').done, 'o2 waits for the boat');
 });
 
-test('m20 hook: the AT gunner cannot be knifed or poisoned (shoot him); the HQ falls only to a charge; shells and grenades take the V2s', () => {
-  const s = m20Sim(), w = s.world, gb = s.cmd('greenberet'), e55 = s.get('e55');
-  place(gb, ATGUN.x, ATGUN.z + 1.2);
-  assert.equal(typeof meleeReachable(gb, e55), 'string', 'knife and syringe refused [NL "cannot be knifed"]');
-  assert.ok(!e55.covered, 'a rifle can still hit him');
-  const hq = w.byId('hq');
-  applyExplosion(w, 12, 64, 'grenade', null);
-  applyExplosion(w, 12, 64.5, 'shell', null);
-  s.run(0.2);
-  assert.ok(!hq.destroyed, 'grenades and tank shells do not bring the HQ down');
-  applyExplosion(w, 15.5, 72.5, 'bomb', null); // 22 m from its centre, 10 m off the wall
-  s.run(0.2);
-  assert.ok(!hq.destroyed, 'a charge must lie against the walls');
-  applyExplosion(w, 12, 63.5, 'bomb', null); // by the door [P]
+test('m20 hook: a bomb at the watchtower\'s legs kills the gunner; the tower stays up', () => {
+  const s = m20Sim({ brains: false }), w = s.world, e52 = s.get('e52');
+  assert.ok(e52.alive && e52.y > 5, 'the gunner is on the platform');
+  applyExplosion(w, 121, 29.2, 'bomb', null);
   s.run(0.3);
-  assert.ok(hq.destroyed && o(w, 'o1').done, 'o1: a remote bomb by the door');
-  assert.ok(s.msgs.some((m) => /headquarters is gone/.test(m)));
-  applyExplosion(w, 94, 48.5, 'shell', null);
-  s.run(0.2);
-  assert.ok(w.byId('v2a').destroyed && !o(w, 'o2').done, 'a tank shell on the first rocket');
-  applyExplosion(w, 94, 65, 'grenade', null);
-  s.run(0.3);
-  assert.ok(w.byId('v2b').destroyed && o(w, 'o2').done, 'o2: a grenade on the second');
-  assert.ok(s.msgs.some((m) => /Everyone into the tank/.test(m)));
+  assert.equal(e52.alive, false, 'gunner dead');
+  assert.ok(s.msgs.some((m) => /watchtower gunner is dead/.test(m)));
+  assert.ok(w.grid.elevAt(121, 26.5) > 5, 'the platform still stands');
 });
 
-test('m20 hook: losing the tank fails; both charges spent with the HQ standing fails; one left or the HQ down does not', () => {
-  const s = m20Sim(), w = s.world;
-  s.get('pz3').destroy(null, 'test');
+test('m20 hook: the conveyor runs out of the base until its switch (red lamp) is thrown; then it carries a crawling man inside', () => {
+  const s = m20Sim({ brains: false }), w = s.world;
+  const sw = w.interactables.find((i) => (i.tag ?? i.id) === 'conv_switch');
+  assert.ok(sw && Math.hypot(sw.x - SWITCH[0], sw.z - SWITCH[1]) < 0.1, 'the switch device');
+  assert.ok(sw.blink, 'its lamp flashes');
+  const sa = s.cmd('sapper'), gb = s.cmd('greenberet');
+  const [ax, az] = CONVEYOR.a, [bx, bz] = CONVEYOR.b, L = Math.hypot(bx - ax, bz - az);
+  const at = (t) => ({ x: ax + ((bx - ax) * t) / L, z: az + ((bz - az) * t) / L });
+  Object.assign(sa, at(4)); sa.setStance?.('crawl');
+  Object.assign(gb, at(6)); gb.setStance?.('stand');
+  s.run(2);
+  const d = Math.hypot(sa.x - ax, sa.z - az);
+  assert.ok(d < 2.5, `running outwards it carries him back to the foot (${d.toFixed(1)} m)`);
+  assert.ok(Math.hypot(gb.x - at(6).x, gb.z - at(6).z) < 0.3, 'a standing man is not carried');
+  assert.equal(sw.interact(gb), true, 'thrown');
+  assert.ok(s.msgs.some((m) => /belt now runs into the base/.test(m)), 'T2');
+  s.run(20);
+  assert.ok(Math.hypot(sa.x - CONVEYOR.exit[0], sa.z - CONVEYOR.exit[1]) < 0.5, `set down inside (${sa.x.toFixed(1)}, ${sa.z.toFixed(1)})`);
+  assert.ok(w.alarm.zoneAt(sa.x, sa.z)?.id === 'z_base' && sa.x > 99, 'inside the palisade');
+});
+
+test('m20 hook: the fast river — no rowing upstream, an idle boat drifts NE, the moored boat stays put', () => {
+  const s = m20Sim({ brains: false }), w = s.world, boat = s.get('boat');
+  s.run(20);
+  assert.ok(Math.hypot(boat.x - BOAT.x, boat.z - BOAT.z) < 0.2, 'moored: no drift before it is used');
+  boat.x = 95; boat.z = 30; boat.stop?.();
+  assert.equal(boat.canDriveTo(85, 40), false, 'upstream (SW): refused');
+  assert.ok(s.msgs.some((m) => /too strong to row upstream/.test(m)));
+  assert.equal(boat.canDriveTo(102, 22), true, 'downstream (NE): fine');
+  s.run(3);
+  assert.ok(boat.x > 97 && boat.z < 28, `an idle boat drifts downstream (${boat.x.toFixed(1)}, ${boat.z.toFixed(1)})`);
+});
+
+test('m20 hook: boat before o1 waits; V2s gone + everyone aboard → out by the N edge → win; the boat lost is a loss', () => {
+  const s = m20Sim(), w = s.world, boat = s.get('boat');
+  for (const e of w.enemies) e.die('test', null); // a cleared map (the guards would answer the blasts)
+  const ma = s.cmd('diver'), gb = s.cmd('greenberet');
+  gb.x = SHORE.x; gb.z = SHORE.z; gb.stop?.();
+  s.run(0.3);
+  assert.ok(s.msgs.some((m) => /Keep it for the way out/.test(m)), 'T6');
+  const board = (c) => { c.x = boat.x + 0.5; c.z = boat.z + 1.5; c.stop?.(); return boat.enter(c); };
+  assert.equal(board(ma), true, 'the Marine boards first');
+  for (const c of w.commandos) if (c !== ma) assert.equal(board(c), true, `${c.role} boards in the shallows`);
+  s.run(2);
+  assert.notEqual(s.flags.evacPhase, 'leave', 'not before the rockets are gone');
+  for (const [x, z] of [[118, 43], [130, 40.5], [141, 50.5]]) applyExplosion(w, x, z, 'bomb', null);
   s.run(0.5);
-  assert.match(String(w.scriptFail), /TANK HAS BEEN DESTROYED/);
-  const s2 = m20Sim(), w2 = s2.world, sa = s2.cmd('sapper');
-  sa.inventory.set('remoteBomb', 1);
-  assert.equal(checkCharges(w2, w2.setpieces), false, 'one charge left');
-  sa.inventory.set('remoteBomb', 0);
-  assert.equal(checkCharges(w2, w2.setpieces), true, 'none left');
-  assert.match(String(w2.scriptFail), /WITHOUT EXPLOSIVES/);
-  const s3 = m20Sim(), w3 = s3.world;
-  s3.cmd('sapper').inventory.set('remoteBomb', 0);
-  applyExplosion(w3, 12, 63.5, 'bomb', null);
-  s3.run(0.3);
-  assert.equal(checkCharges(w3, w3.setpieces), false, 'the HQ is down: nothing to guard');
-  assert.ok(!w3.scriptFail);
-});
-
-test('m20 hook: the AT gun kills the manned tank on its first move while its gunner lives; shot first, the tank drives out', () => {
-  const s = m20Sim({ brains: true }), w = s.world, tk = s.get('pz3'), dr = s.cmd('driver');
-  for (const e of w.enemies) if (e.tag !== 'e55') e.die('test', null);
-  place(dr, tk.x + 2, tk.z + 2);
-  assert.equal(tk.enter(dr), true, 'the Driver boards');
-  assert.equal(s.run(5, () => tk.destroyed), false, 'boarding in his sight draws no fire: he waits for the tank to move [P]');
-  assert.equal(tk.handleOrder(dr, { type: 'move', x: tk.x, z: tk.z + 10 }), true, 'the Driver moves off');
-  const lost = s.run(20, () => tk.destroyed);
-  assert.ok(lost, 'one shell from the anti-tank gun on the first move');
-  const s2 = m20Sim({ brains: true }), w2 = s2.world, tk2 = s2.get('pz3');
-  for (const e of w2.enemies) e.die('test', null); // e55 shot by the Sniper from e44's post
-  place(s2.cmd('driver'), tk2.x + 2, tk2.z + 2);
-  assert.equal(tk2.enter(s2.cmd('driver')), true);
-  assert.equal(s2.run(8, () => tk2.destroyed), false, 'nothing fires on it with e55 dead');
-});
-
-test('m20 hook: HQ + both V2s + all six in the tank at the SW road\'s edge → win; the exit before the objectives does not count', () => {
-  const s = m20Sim(), w = s.world, tk = s.get('pz3');
-  for (const e of w.enemies) e.die('test', null);
-  const dr = s.cmd('driver');
-  place(dr, tk.x + 2, tk.z + 2);
-  assert.equal(tk.enter(dr), true);
-  for (const c of w.commandos) if (c !== dr) { place(c, tk.x + 2, tk.z + 2); assert.equal(tk.enter(c), true, `${c.role} aboard`); }
-  tk.x = EXIT.x; tk.z = EXIT.z;
-  s.run(1);
-  assert.ok(!o(w, 'o3').done, 'not before the HQ and the rockets');
-  tk.x = 60; tk.z = 135; tk.passedExit = false;
-  applyExplosion(w, 12, 63.5, 'bomb', null);
-  for (const id of V2S) { const v = w.byId(id); applyExplosion(w, v.x, v.z, 'shell', null); }
+  assert.ok(o(w, 'o1').done);
   s.run(0.5);
-  assert.ok(o(w, 'o1').done && o(w, 'o2').done);
-  tk.x = EXIT.x; tk.z = EXIT.z;
-  const won = s.run(2, () => o(w, 'o3').done);
-  assert.ok(won, 'o3: out through the SW gate and off the map');
+  assert.equal(s.flags.evacPhase, 'leave', 'the boat pushes off');
+  const won = s.run(40, () => o(w, 'o2').done);
+  assert.ok(won, `out by the N edge (${boat.x.toFixed(1)}, ${boat.z.toFixed(1)})`);
   assert.ok(!w.scriptFail);
+  const s2 = m20Sim({ brains: false });
+  s2.get('boat').destroy(null, 'test');
+  s2.run(0.5);
+  assert.match(String(s2.world.scriptFail), /BOAT HAS BEEN DESTROYED/);
+  assert.doesNotMatch(String(s2.world.scriptFail), /YOU DESTROYED/, 'neutral: the guards may have done it (playtest s_g1)');
 });
 
-/** Sight from a spawn's post to a standing man at (x, z) on his level (grid LOS only: the 2.5D test perception uses). */
-const sees = (g, from, x, z) => g.lineOfSight(from.x, from.z, x, z, { viewerY: from.y || 0, targetY: g.elevAt(x, z) });
-const spawnOf = (id) => M().enemies.find((e) => e.id === id);
-
-test('m20 fix: parapets — the W quarter, T_nw and the SW battlements do not see the HQ terrace\'s S strip or the SW bastion; the turret is still seen', () => {
-  const g = loadGrid(M()).grid;
-  for (const [id, poly, y, h = 1.4] of PARAPETS) {
-    const cx = (poly[0][0] + poly[2][0]) / 2, cz = (poly[0][1] + poly[2][1]) / 2;
-    assert.ok(Math.abs(g.elevAt(cx, cz) - (y + h)) < 0.01, `${id} stands ${h} m above its level`);
-    assert.ok(h === 1.4 || /^t_par_hq_b/.test(id), `${id}: only the forecourt screen is taller`);
-  }
-  // the playtest's watchers: e29 on his walk (53, 75.8), e32 at the foot of S_gw, e30/e31 by the clothesline, e7, e33/e34
-  const watchers = [{ x: 53, z: 75.8 }, { x: 58, z: 76.5 }, spawnOf('e32'), spawnOf('e30'), spawnOf('e31'), spawnOf('e28'),
-    { x: 40, z: 98, y: Y.BAT }];
-  const strip = [[30, 73], [35.5, 75.5], [32, 74], [25, 76], [15, 76.5], [20, 72]]; // (its NE corner by e38 stays in view)
-  const bastion = [[24, 84], [30, 85], [36, 86], [27, 89.5], [31, 89.5], [35, 89.2]];
-  for (const v of watchers) {
-    for (const [x, z] of strip) assert.ok(!sees(g, v, x, z), `(${v.x},${v.z}) does not see the HQ strip at (${x},${z})`);
-    for (const [x, z] of bastion) {
-      // (user 2026-11-23 clean removal: the grid-only west stub is gone, so the BAT watcher at (40,98) now
-      // sees the bastion at (31,89.5) — that sightline is intentionally open; every other watcher/point pair
-      // stays hidden, and the open sightline is pinned positively below.)
-      if (v.x === 40 && v.z === 98 && x === 31 && z === 89.5) continue;
-      assert.ok(!sees(g, v, x, z), `(${v.x},${v.z}) does not see the SW bastion at (${x},${z})`);
-    }
-  }
-  assert.ok(sees(g, { x: 40, z: 98, y: Y.BAT }, 31, 89.5), 'the BAT watcher at (40,98) now sees the SW bastion at (31,89.5) — clean removal, user 2026-11-23');
-  // T_nw (y 7) looks over the E edge's open N part: its two sentries face away from the strip at every sweep
-  for (const id of ['e33', 'e34']) {
-    const e = spawnOf(id), reachDeg = 35 + e.post.sweep; // half the 70° cone + the sweep amplitude
-    for (const [x, z] of strip) {
-      const b = (Math.atan2(z - e.z, x - e.x) * 180) / Math.PI, h = (e.heading * 180) / Math.PI;
-      assert.ok(Math.abs(((b - h + 540) % 360) - 180) > reachDeg, `${id} never turns to (${x},${z})`);
-    }
-  }
-  assert.ok(sees(g, { x: 53, z: 75.8 }, 29.5, 56.5), 'the turret deck (y 26) is seen over the parapets [P "make sure they\'re looking away"]');
-  for (const id of ['e35', 'e36', 'e39']) assert.ok(sees(g, { x: 44, z: 73.6 }, spawnOf(id).x, spawnOf(id).z), `a tank by T_nw's corner can still shell ${id}`);
+test('m20: Prima\'s key sightlines — the Sniper at the shed\'s SE corner sees e3 on the pithead roof; the pithead and the tower are raised', () => {
+  const { grid: g } = loadGrid(M());
+  assert.equal(g.elevAt(8.5, 28), 4.5, 'e3 stands on the pithead roof');
+  assert.equal(g.elevAt(121, 26.5), 5.5, 'the watchtower platform');
+  assert.ok(g.lineOfSight(35, 24.5, 8.5, 28, { targetY: 4.5 + 1.7 }), 'shot on e3 from the shed corner (round 1)');
+  assert.ok(reach(g, { x: 8.5, z: 24 }, { x: 8.5, z: 30 }, 'sniper'), 'up the pithead ladder to the roof');
+  for (const [x, z] of BRIDGE_CUT) assert.ok(Number.isFinite(x) && Number.isFinite(z));
 });
 
-test('m20 fix: the balustrade — the door guards and e40 do not see e1\'s walk W of the turret or his body there; T_n hides e49 from the N court', () => {
-  const g = loadGrid(M()).grid;
-  const hq = ['e35', 'e36', 'e39'].map(spawnOf);
-  for (const v of hq) for (const [x, z] of [[8, 73], [13, 73], [18, 73], [15, 76.5], [10, 76], [22, 75]]) {
-    assert.ok(!sees(g, v, x, z), `${v.id} does not see (${x},${z}) on the S strip`);
+// ---------------------------------------------------------------- playtest fixes (review round 1)
+
+const barrelOf = (w, id) => w.interactables.find((i) => (i.tag ?? i.id) === id);
+
+test('m20 fix: the plank palisade is opaque — the guards inside never see the boat shore (playtest s_g1: the boarding seen through it)', () => {
+  const s = m20Sim({ brains: false }), w = s.world, g = w.grid;
+  for (const [x, z] of [[127, 45], [147, 37], [128.5, 41], [126, 52], [140, 40]]) {
+    for (const [bx, bz] of [[127, 19], [128.2, 22.4], [126, 25]]) assert.ok(!g.lineOfSight(x, z, bx, bz, {}), `(${x}, ${z}) → (${bx}, ${bz}) is blind`);
   }
-  const e40 = spawnOf('e40');
-  for (const [x, z] of [[7, 73], [12, 73], [15, 76.5], [8, 77]]) assert.ok(!sees(g, e40, x, z), `e40 does not see (${x},${z})`);
-  assert.ok(sees(g, spawnOf('e36'), 10, 64.5), 'the forecourt is still one space (e36 sees e35\'s post)');
-  // e2's post: hidden from e37's walk S by the balustrade's E piece, and beyond e40's sweep
-  for (const z of [59, 61, 63, 65]) assert.ok(!sees(g, { x: 35.5, z }, 35.5, 75.5), `e37 at (35.5,${z}) does not see e2's post`);
-  const b = (Math.atan2(75.5 - e40.z, 35.5 - e40.x) * 180) / Math.PI;
-  assert.ok(Math.abs(b - 180) > 35 + e40.post.sweep, 'e2\'s post lies outside e40\'s sweep');
-  const e50 = spawnOf('e50');
-  for (const [x, z] of [[102, 28.5], [103, 29], [100, 29]]) assert.ok(!sees(g, e50, x, z), `e50 does not see (${x},${z}) on T_n`);
+  const sn = s.cmd('sniper'), e32 = s.get('e32'), e33 = s.get('e33');
+  sn.x = 128.2; sn.z = 22.4; sn.setStance('stand');
+  for (const e of [e32, e33]) { e.heading = Math.atan2(sn.z - e.z, sn.x - e.x); assert.equal(canSee(e, sn, w), 'none', `${e.id} does not see a standing man on the shore`); }
+  const boat = s.get('boat');
+  assert.equal(canSee({ ...e32, heading: Math.atan2(boat.z - e32.z, boat.x - e32.x), vision: e32.vision, alive: true }, boat, w, { dynamic: false }), 'none', 'nor the boat');
 });
 
-test('m20 fix: the forecourt screen hides a man on his feet — the door guards and e40 never see the GB stand on the strip\'s W half (sol/m20)', () => {
-  // perception's own rule (eye 1.65 m → a standing man's chest 1.4 m): the 1.4 m balustrade hid only prone men
-  const s = m20Sim(), w = s.world, gb = s.cmd('greenberet');
-  gb.setStance('stand');
-  for (const tag of ['e35', 'e36', 'e39', 'e40']) {
-    const e = s.get(tag);
-    for (const [x, z] of [[8, 73], [13, 73], [18, 73], [15, 76.5], [10, 76], [7.3, 73], [5, 77]]) {
-      place(gb, x, z, Y.HQ);
-      e.heading = Math.atan2(z - e.z, x - e.x); e.sweepActive = false; e.headOffset = 0;
-      assert.equal(canSee(e, gb, w), 'none', `${tag} does not see a man standing at (${x},${z}) on the S strip`);
-    }
+test('m20 fix: the canonical endgame — barrels by v2_m and v2_e, the Sniper fires them from the N shore through the planks (playtest: no way to do it)', () => {
+  const s = m20Sim({ brains: false }), w = s.world, g = w.grid;
+  const sn = s.cmd('sniper');
+  sn.x = 128.2; sn.z = 22.4; sn.setStance('stand'); sn.stop?.();
+  const b1 = barrelOf(w, 'barrel_1'), b2 = barrelOf(w, 'barrel_2');
+  b1.x = 130; b1.z = 34.5; // N of the middle rocket
+  b2.x = 143; b2.z = 45; // NE of the E rocket
+  s.run(0.1);
+  for (const b of [b1, b2]) {
+    assert.ok(!g.lineOfSight(sn.x, sn.z, b.x, b.z, {}), 'the planks hide it from the eye');
+    assert.equal(ABILITIES.sniper.canUse(sn, b, w), true, `the rifle reaches ${b.id ?? b.tag} through the fence`);
   }
-  // the opening (x 23–33.5) stays open: e40 sees a man on his feet on the strip in front of it
-  const e40 = s.get('e40');
-  place(gb, 28, 73, Y.HQ);
-  e40.heading = Math.atan2(73 - e40.z, 28 - e40.x);
-  assert.notEqual(canSee(e40, gb, w), 'none', 'through the opening the forecourt still sees the strip');
+  assert.ok(sn.issue({ type: 'ability', id: 'sniper', target: b1 }), 'order accepted');
+  s.run(2.5);
+  assert.ok(w.byId('v2_m').destroyed, 'the middle rocket goes up');
+  assert.ok(sn.issue({ type: 'ability', id: 'sniper', target: b2 }), 'second order accepted');
+  s.run(2.5);
+  assert.ok(w.byId('v2_e').destroyed, 'the E rocket goes up');
+  // the pistol has no such reach at a man behind the planks (only a rifle round goes through)
+  const gb = s.cmd('greenberet'), e31 = s.get('e31');
+  gb.x = 116; gb.z = 29; e31.x = 116; e31.z = 37; gb.setStance('stand');
+  assert.equal(ABILITIES.pistol.canUse(gb, e31, w), 'No line of sight.');
 });
 
-test('m20 fix: the château stands 20 m above its terrace for sight too — the turret does not see over it to the strip behind it (sol/m20)', () => {
-  // its roof ledge walkway made it a level owner, measured from the ground (top 20 m: under the turret guard's eye at 27.65)
-  const s = m20Sim(), w = s.world, gb = s.cmd('greenberet'), e3 = s.get('e3');
-  e3.sweepActive = false; e3.headOffset = 0;
-  const k = w.grid.idx(Math.floor(15 / w.grid.cell), Math.floor(50 / w.grid.cell));
-  assert.ok(Math.abs(w.grid.blockBase(k) + ownerHeight(w)(k) - (Y.HQ + 20)) < 1e-6, 'the château tops out at 33 m');
-  for (const [x, z, st] of [[8, 73, 'stand'], [12, 73, 'stand'], [15, 76.5, 'stand'], [7.3, 73, 'crawl']]) {
-    place(gb, x, z, Y.HQ); gb.setStance(st); gb._stanceT = 0;
-    e3.heading = Math.atan2(z - e3.z, x - e3.x);
-    assert.equal(canSee(e3, gb, w), 'none', `e3 does not see (${x},${z}) behind the château`);
-    assert.equal(canSee(e3, { x, z, y: Y.HQ, kind: 'body' }, w), 'none', `nor a body there`);
-  }
-  // the strip in front of the opening and the forecourt's E part stay in his view
-  gb.setStance('stand'); gb._stanceT = 0;
-  for (const [x, z] of [[30, 73], [33, 66]]) {
-    place(gb, x, z, Y.HQ);
-    e3.heading = Math.atan2(z - e3.z, x - e3.x);
-    assert.notEqual(canSee(e3, gb, w), 'none', `e3 sees (${x},${z})`);
-  }
+test('m20 fix: the caged dog shot through the pen rails from the S edge raises nothing; its body alarms nobody; the bark is no siren (playtest s_d5)', () => {
+  const s = m20Sim(), w = s.world;
+  const sn = s.cmd('sniper'), d3 = s.get('d3');
+  sn.x = 110; sn.z = 98; sn.setStance('stand'); sn.stop?.();
+  s.run(0.2);
+  assert.equal(ABILITIES.sniper.canUse(sn, d3, w), true, 'in the rifle\'s line through the fence and the pen rails');
+  const witnesses = ['e24', 'e26', 'e28'].filter((id) => canSee(s.get(id), { x: d3.x, z: d3.z, kind: 'body', alive: false }, w) !== 'none');
+  assert.ok(sn.issue({ type: 'ability', id: 'sniper', target: d3 }));
+  s.run(2);
+  assert.equal(d3.alive, false, 'the dog is dead');
+  assert.ok(!bodiesOf(w).includes(d3), 'its body is nobody\'s business');
+  s.run(30);
+  assert.equal(fired(w, 'RINT'), 0, `no siren (guards with the pen in view at the shot: ${witnesses.join(',') || 'none'})`);
+  assert.ok(!w.alarm.active);
+  for (const id of ['e24', 'e26', 'e28']) assert.notEqual(s.get(id).brain.state, 'COMBAT', `${id} is not hunting`);
 });
 
-test('m20 fix: sentry sweeps are out of step (periods 9–12 s per post); the playtest pair e9/e20 differ', () => {
-  const posts = M().enemies.filter((e) => e.post && e.soldierType === 'sentry');
-  const periods = new Set(posts.map((e) => e.post.period));
-  assert.ok(periods.size >= 5, `${periods.size} distinct periods`);
-  for (const e of posts) assert.ok(e.post.period >= 8 && e.post.period <= 12, `${e.id} period ${e.post.period}`);
-  assert.notEqual(spawnOf('e9').post.period, spawnOf('e20').post.period);
-  assert.equal(sweepPeriod('e9'), sweepPeriod('e9'), 'deterministic');
+test('m20 fix: a silent rifle kill from outside the fence sends nobody to the shooter (playtest s_g3: the Sniper at (126,25) hunted down)', () => {
+  const s = m20Sim(), w = s.world;
+  const sn = s.cmd('sniper'), e33 = s.get('e33');
+  sn.x = 126; sn.z = 25; sn.setStance('crawl'); sn.stop?.();
+  s.run(0.2);
+  assert.equal(ABILITIES.sniper.canUse(sn, e33, w), true);
+  assert.ok(sn.issue({ type: 'ability', id: 'sniper', target: e33 }));
+  s.run(2);
+  assert.equal(e33.alive, false);
+  let near = null;
+  s.run(90, () => { near = w.enemies.find((e) => e.alive && !e.removed && e.soldierType !== 'dog' && Math.hypot(e.x - sn.x, e.z - sn.z) < 8 && (e.tag ?? e.id) !== 'e52'); return !!near; });
+  assert.ok(!near, `nobody comes to the shooter (${near?.tag ?? near?.id} ${near?.brain?.state} t${w.time.toFixed(0)})`);
+  assert.ok(sn.alive, 'the Sniper lives');
+  for (const e of w.enemies) if (e.alive && e.lastSeen?.target === sn) assert.ok(Math.hypot(e.lastSeen.x - sn.x, e.lastSeen.z - sn.z) > 8, `${e.id} never placed the shooter`);
 });
 
-test('m20 fix: T2 — the clothesline puts a uniform in the Spy\'s kit (no message); putting it on announces it', () => {
-  const s = m20Sim(), w = s.world, sp = s.cmd('spy');
-  for (const e of w.enemies) e.die('test', null);
-  const line = w.interactables.find((i) => (i.tag ?? i.id) === 'uniform_line');
-  place(sp, line.x + 0.8, line.z);
-  assert.equal(line.interact(sp), true);
+test('m20 fix: the base squads go back in 120 s after the siren stops; a new siren sends them out again (playtest s_k9/s_r2: 400 s blocked)', () => {
+  const s = m20Sim(), w = s.world;
+  w.alarm.fireEvent('RINT', { zoneId: 'z_base', cause: 'test', x: 130, z: 60 });
   s.run(0.5);
-  assert.ok(sp.has('uniform') && !sp.disguised, 'in his kit, not on');
-  assert.ok(!s.msgs.some((m) => /German uniform/.test(m)), 'no T2 yet');
-  assert.equal(tryDress(w, sp), true);
+  const sq = (id) => w.alarm.barracks[id].squads[0];
+  const out = [...sq('barr_n').members, ...sq('barr_s').members];
+  assert.equal(out.length, 6, 'two squads of three turn out');
+  const pool0 = w.alarm.barracks.barr_n.pool + w.alarm.barracks.barr_s.pool;
+  s.run(25 + 100);
+  assert.ok(!w.alarm.active, 'the siren has stopped');
+  assert.ok(out.every((e) => e.alive && !e.removed), 'still out before the 120 s');
+  const home = s.run(140, () => out.every((e) => e.removed));
+  assert.ok(home, `all six back in (${out.filter((e) => !e.removed).map((e) => `${e.id}@${e.x.toFixed(0)},${e.z.toFixed(0)}/${e.brain?.state}`).join(' ')})`);
+  assert.equal(w.alarm.barracks.barr_n.pool + w.alarm.barracks.barr_s.pool, pool0 + 6, 'back in the pool');
+  assert.ok(!sq('barr_n').released && !sq('barr_s').released);
+  w.alarm.fireEvent('RINT', { zoneId: 'z_base', cause: 'test', x: 130, z: 60 });
   s.run(0.5);
-  assert.ok(sp.disguised && s.msgs.some((m) => /in German uniform/.test(m)), 'T2 once dressed');
+  assert.equal(sq('barr_n').members.length + sq('barr_s').members.length, 6, 'out again on the next siren');
+  assert.ok(sq('barr_n').members.every((e) => !out.includes(e)), 'fresh men');
 });
 
-test('m20 fix: the tank\'s way out — a straight-leg lane from the W quarter through the SW gate; the exit road is clear to the exit centre', () => {
-  const s = m20Sim(), w = s.world, tk = s.get('pz3');
-  for (const e of w.enemies) e.die('test', null);
-  // full-hull-width nose probe (placement fix, vehicle.js _nosePoints): the lane threads h_w1/h_w2 at (55, 90)
-  const lane = [[44.5, 74.6], [41, 76], [42, 86], [55, 90], [67, 94.5], [66, 102], [58.55, 108.2], [55.06, 121.25], [53.9, 125.6], [48, 130], [32, 141], [EXIT.x, EXIT.z]];
-  for (let k = 1; k < lane.length; k++) {
-    const [ax, az] = lane[k - 1], [bx, bz] = lane[k];
-    tk.x = ax; tk.z = az; tk.heading = Math.atan2(bz - az, bx - ax);
-    const d = Math.hypot(bx - ax, bz - az);
-    assert.ok(tk.straightReach(bx, bz) >= d - 0.3, `leg (${ax},${az}) → (${bx},${bz}) is clear`);
-  }
-  tk.x = 12.1; tk.z = 151; tk.heading = Math.atan2(EXIT.z - 151, EXIT.x - 12.1);
-  assert.ok(tk.canDriveTo(EXIT.x, EXIT.z), 'an order to the exit centre is accepted (playtest: dropped at (3,156))');
-  const road = [[32, 141], [0, 157]];
-  for (const st of M().structures.filter((q) => (q.type === 'telegraph_pole' || q.type === 'rocks' || q.type === 'pine') && q.x != null)) {
-    const [a, b] = road, dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
-    const t = Math.max(0, Math.min(1, ((st.x - a[0]) * dx + (st.z - a[1]) * dz) / L2));
-    const dist = Math.hypot(st.x - a[0] - t * dx, st.z - a[1] - t * dz) - (st.r ?? (st.w ?? 0) / 2);
-    assert.ok(dist >= 3.5, `${st.id} is ${dist.toFixed(1)} m off the SW exit road`);
+test('m20 fix: every enterable hideout\'s door point sits just outside its own walls (numeric door sides)', () => {
+  for (const st of M().structures.filter((q) => q.enterable)) {
+    const [x, z] = structureDoorPoint(st);
+    const dx = Math.abs(x - st.x), dz = Math.abs(z - st.z);
+    const out = dx > st.w / 2 || dz > st.d / 2;
+    assert.ok(out && dx <= st.w / 2 + 1.5 && dz <= st.d / 2 + 1.5, `${st.id} door (${x.toFixed(1)}, ${z.toFixed(1)}) beside (${st.x}, ${st.z})`);
   }
 });
 
-test('m20 fix: the N court\'s army wagons get a wagon mesh (wheels, hood), not the prop builder\'s hut', () => {
-  const defs = M().structures.filter((q) => q.type === 'train_car');
-  assert.equal(defs.length, 2);
-  for (const d of defs) {
-    const m = wagonMesh(d);
-    const meshes = []; m.traverse((o) => o.isMesh && meshes.push(o));
-    assert.ok(meshes.length >= 7, `${d.id}: bed, 4 wheels, drawbar, hood`);
-    assert.ok(Math.hypot(m.position.x - d.x, m.position.z - d.z) < 1e-6);
-  }
-});
-
-test('m20 fix: the team lies unseen at its starts — no live cone holds a prone man there for 4 minutes (e4 saw the W group S of rk_w1)', async () => {
-  const { headlessMission } = await import('../../tools/solutions/headless.mjs');
-  const s = headlessMission('m20'), w = s.world;
-  const seen = new Set();
-  for (let i = 0, n = Math.round(240 / s.dt); i < n; i++) {
-    s.step();
-    if (i % 6) continue;
-    for (const e of w.enemies) {
-      if (!e.alive || !e.vision) continue;
-      for (const c of w.commandos) if (canSee(e, c, w) !== 'none') seen.add(`${e.tag} saw ${c.role} at ${w.time.toFixed(1)} s`);
-    }
-  }
-  assert.deepEqual([...seen].slice(0, 5), [], 'nobody sees a man at his start');
-  for (const c of w.commandos) assert.equal(c.stance, 'crawl', `${c.role} still prone`);
+test('m20 census note: 15 isolated sentries = Kildread\'s 13 + Prima\'s 35 + the shore guard on the fan map, documented in the header', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../src/missions/m20_frustrate_retaliation.js', import.meta.url), 'utf8');
+  assert.match(src, /e35[^\n]*e51|e51[^\n]*e35/, 'the two extra sentries are named in the deviations');
 });

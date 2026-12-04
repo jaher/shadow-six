@@ -1,5 +1,5 @@
 /**
- * §8.1: a won extraction never overrides the loss countdown for a dead commando (M15 fix #2: the escape objective
+ * §8.1: a won extraction never overrides the loss countdown for a dead commando (M16 fix #2: the escape objective
  * counts only the living, so the last three aboard used to win with the Spy dead on the pavement).
  * Drives Game.prototype._checkEnd on a stub game (no renderer).
  */
@@ -35,8 +35,8 @@ test('end: a won extraction with everyone alive still wins at once', () => {
   assert.deepEqual(g.ended, { won: true, reason: 'MISSION COMPLETED' });
 });
 
-test('end: _endMission is idempotent (one mission:won per run, M15 fix round 2)', () => {
-  const g = { state: 'playing', pendingEnd: null, missionDef: { id: 'm15' }, flow: null,
+test('end: _endMission is idempotent (one mission:won per run, M16 fix round 2)', () => {
+  const g = { state: 'playing', pendingEnd: null, missionDef: { id: 'm16' }, flow: null,
     world: { stats: { startTime: 0 }, time: 10 },
     events: { list: [], emit(n, p) { this.list.push([n, p]); } },
     _setState(s) { this.state = s; } };

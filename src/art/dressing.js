@@ -93,7 +93,7 @@ const SETS = {
   ballast: ['gravel_grey', 0xffffff, 0x77736c, 1.2],
   gravel: ['gravel', 0xffffff, 0x8a7f6d, 1.2],
   mud: ['mud', 0xffffff, 0x4a3d2c, 1.0],
-  stream: ['water_flow', 0x9aa8a2, 0x1d4a4c, 0.8],              // M17 art pass 2: the gorge's stream (streaks along v)
+  stream: ['water_flow', 0x9aa8a2, 0x1d4a4c, 0.8],              // M18 art pass 2: the gorge's stream (streaks along v)
   sand: ['sand', 0xffffff, 0xc2a77a, 0.8],
   cobble: ['cobblestone', 0xffffff, 0x77736b, 1.1],
   glassDirty: ['glass_dirty', 0xffffff, 0x2a3236, 0.5],
@@ -103,7 +103,7 @@ const SETS = {
   sod: ['turf_grass', 0xffffff, 0x4f5a34, 1.0],
   concreteBunker: ['concrete_bunker', 0xffffff, 0x8b8a86, 1.0],
   snow: ['snow_soft', 0xffffff, 0xdfdfde, 0.5],
-  // M16 art pass 2: the wheat stooks (art/wheat-stooks.js) — the thatch maps (dark weathered reed, ≈ 0.10 / 0.07 / 0.03
+  // M17 art pass 2: the wheat stooks (art/wheat-stooks.js) — the thatch maps (dark weathered reed, ≈ 0.10 / 0.07 / 0.03
   // linear) lifted by a linear colour gain (5th entry) to the pale gold of a fresh harvest
   straw: ['roof_thatch', 0xffffff, 0xcdb27a, 0.8, [4.6, 4.3, 3.4]],
 };
@@ -479,7 +479,7 @@ function logGeometry() {
 
 const WALL_KIND = (variant = '', mat = '') => {
   const v = String(variant);
-  if (/brick_railing/.test(v)) return 'brick'; // M17 art pass: the prison camp's low brick walls (not a stockade palisade)
+  if (/brick_railing/.test(v)) return 'brick'; // M18 art pass: the prison camp's low brick walls (not a stockade palisade)
   if (/palisade|stockade|log/.test(v)) return 'palisade';
   if (/canal_parapet/.test(v)) return 'ashlar';
   if (/medina|mosque/.test(v)) return 'limewash'; // M12 art pass: Tunis lime-washed rubble walls (sandstone coping), not brick
@@ -572,12 +572,12 @@ export function buildWall(points, o) {
   // wall a tarred board fence on posts (vertical boards, two rails, braces on the yard side, a plank cap)
   if (/^masonry_railing$/.test(String(o.variant))) return stoneRailingWall(points, { ...o, h, width }, R, 'plaster');
   if (/^timber_fence$/.test(String(o.variant))) return boardFence(points, { ...o, h, width }, R);
-  // M15 art pass: the burned-out house's shell (brick with plaster and wallpaper remnants, charred joists, jagged tops)
+  // M16 art pass: the burned-out house's shell (brick with plaster and wallpaper remnants, charred joists, jagged tops)
   if (/^ruin_burnt_walls$/.test(String(o.variant))) return ruinLook(buildBurntWall(points, o, h, width, R), burntHouse(points, { h, width, id: o.id, theater: o.theater }));
-  // M15 art pass 2: the S street's shattered brick garden wall (art/brick-rubble.js), not a burned room's party wall
+  // M16 art pass 2: the S street's shattered brick garden wall (art/brick-rubble.js), not a burned room's party wall
   if (/^ruin_wall_stub$/.test(String(o.variant))) return brokenGardenWall(points, o, h, width, R);
   if (kind === 'mudbrick' && /ruin/.test(String(o.variant))) return ruinLook(ruinedMudWall(points, { ...o, h, width }, R), mudRuin(points, { h, width, id: o.id, theater: o.theater }));
-  // M19 art pass (art/mine-walls.js): the field ruins' broken stone walls and the base's whitewashed concrete block
+  // M20 art pass (art/mine-walls.js): the field ruins' broken stone walls and the base's whitewashed concrete block
   if (o.variant === 'ruin_wall') return ruinLook(ruinedStoneWall(points, { ...o, h, width }, R), stoneRuin(points, { h, width, id: o.id, theater: o.theater, kind: 'stone', min: 0.74, capTop: h * 1.08 }));
   if (o.variant === 'whitewashed_concrete') return whitewashedBlock(points, { ...o, h, width }, R);
   // M1 art pass (art/norway-walls.js): the south bank's dry-stone wall under its plank lean-to roof
@@ -601,7 +601,7 @@ export function buildWall(points, o) {
     seg.position.set((ax + bx) / 2, h / 2, (az + bz) / 2);
     seg.rotation.y = -Math.atan2(bz - az, bx - ax);
     root.add(seg);
-    if (/canal_parapet/.test(String(o.variant))) { // M15 quay parapet: a projecting limestone coping on the dressed wall
+    if (/canal_parapet/.test(String(o.variant))) { // M16 quay parapet: a projecting limestone coping on the dressed wall
       const cap = mesh(boxUV(new THREE.BoxGeometry(L + width + 0.12, 0.14, width + 0.16), 1.4), dressingMaterial('ashlar'));
       cap.position.set(seg.position.x, h, seg.position.z); cap.rotation.y = seg.rotation.y;
       root.add(cap);
@@ -721,7 +721,7 @@ function mudBrickGeometry(R, half = 1) {
 }
 
 /**
- * M16 / M18 art pass: a shelled field wall of grey Mosan rubble stone (`ruined_stone_low`): a ragged crest about the
+ * M17 / M19 art pass: a shelled field wall of grey Mosan rubble stone (`ruined_stone_low`): a ragged crest about the
  * gameplay height (breaches down to half of it), a darker damp foot, moss on the crest and flat fallen stones along
  * both feet (under 0.14 m: they never stamp the walk grid beside the wall).
  */
@@ -766,7 +766,7 @@ function ruinedFieldWall(points, o, R) {
  * an iron railing (round bars with spear points between two flat rails) making up the gameplay height (`stone_railing`).
  */
 function stoneRailingWall(points, o, R, kind = 'stone') {
-  // M17 art pass (`brick`): the Alsatian prison camp's walls, red brick to 1.2 m under a Vosges sandstone coping, brick
+  // M18 art pass (`brick`): the Alsatian prison camp's walls, red brick to 1.2 m under a Vosges sandstone coping, brick
   // piers every ~3 m and a rusty iron railing above (dossier §5.2 `stockade_prison`)
   // M4 art pass (`plaster`): Stokkan's HQ wall, lime-rendered masonry on a dressed granite socle, granite coping and
   // pier caps, an iron railing above (dossier §4.1 `masonry_railing`)

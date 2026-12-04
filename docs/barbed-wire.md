@@ -113,7 +113,7 @@ Rust is not uniform:
     round the frame.
   - Timber (field-made) or angle-iron. It is portable and closes road gaps.
 - **Czech hedgehogs with wire.** Wire wrapped round the arms of each hedgehog and threaded hedgehog to hedgehog in
-  belts (M10, M14, M16, M18). Beach belts are tangled and sagging (ref 01).
+  belts (M10, M14, M17, M19). Beach belts are tangled and sagging (ref 01).
 - **Wall coping.** One of two forms:
   - **Brackets:** angle-iron L or Y brackets bolted to the wall or palisade top, leaning **30–45° outward** (Y
     brackets lean both ways), carrying 3–4 strands.
@@ -226,7 +226,7 @@ The cutter target stays the grid (`B.FENCE` cells). Footprints are not changed b
 | M3 | snow | `gate` `chainlink` `gate_w` | box | Chain-link gate frame with a diagonal brace and a barbed top (matches `st_fence`) | 4 m opening |
 | M3 | snow | `fence` `square` ×12 `cage_1..12`, h 2.2, `sparks:true` | placeholder; `sparks` flag **not rendered** | **Transformer cage:** chain-link 5×5 m, barbed top, warning plate, lockable gate, insulators on the transformer bushings; random spark bursts on the cage wire (fx `sparks`, a few per minute per cage while powered) | 12 × 20 m |
 
-### 3.2 feat/missions (read-only here; M4–M20)
+### 3.2 feat/missions (read-only here; M4–M21)
 
 None of these variants has a renderer: all fall back to the props.js placeholder (or to `props-extra.js` for
 `prison_pen`). Lengths are per mission, measured from the mission defs on `feat/missions` @ `c26b73d`.
@@ -241,10 +241,10 @@ None of these variants has a renderer: all fall back to the props.js placeholder
 | M10 Operation Icarus | desert | `fence` `wire_on_stakes` ×6 belts (`belt_rim_w/e`, `belt_w1/w2/e1/e2`). The code comment says *"a hedgehog on the wire every ~4.5 m is drawn by the belt mesh"*: **not implemented**. Also `wall` `wall_mudbrick_wire` ×2, `fence` `prisoner_cage` (McRae's jail), `fence_chainlink` ×6, gate `jail_door_mesh` | **Wire belt:** double-apron with hedgehogs every ~4.5 m tied in; mudbrick coping concertina; **prisoner cage** (§4.8); chain-link with a barbed top | 356 + 91 + 55 + 162 m (**the largest mission**) |
 | M11 In the Soup | desert | `fence` `concertina_hedgehog` `wire_sw`, h 1.5 | **Triple concertina** (2 + 1) with hedgehogs every ~6 m | 45 m |
 | M14 D-Day Kick-off | coast | `fence` `barbed_wire_hedgehog` ×14 belts, h 1.2, plus tetrahedra and dragon's teeth | **Beach wire:** hedgehog-and-wire belts with sagging, tangled strands (ref 01), wet dark rust with salt crust, sand drifted round the feet, some strands half buried | 170 m |
-| M15 The End of the Butcher | temperate | `fence` `knife_rest_wood` `knife_rests`, h 1.2, w 0.8 | **Knife rests** (timber), one row across the street; urban, grey | 4 m |
-| M16 Stop Wildfire / M18 The Force of Circumstance | temperate (Belgium) | `fence` `czech_hedgehog_wire` belts ×4, h 1.4, w 1.2 | **Hedgehog belt:** hedgehogs every ~3.5 m, 3 sagging strands threaded through, a low concertina at the foot | 73 m each |
-| M17 Before Dawn | temperate (Alsace) | `prison_pen` `wire_cage` `pen` 17 × 17.2 × 2.4 (gate S, open N); `well` `water_tank_caged`; `wall` `stockade_prison_brick_railing` | **Prison wire cage:** square timber posts at 3 m, dense strands every 15 cm, an inward overhang with 3 strands, a wired timber gate; tank cage in mesh | 68 m |
-| M19, M20 | temperate | plank palisades, bullet stops | No wire, except optionally a coping on `palisade_plank` (V2 base) if a later spec pass asks for it | — |
+| M16 The End of the Butcher | temperate | `fence` `knife_rest_wood` `knife_rests`, h 1.2, w 0.8 | **Knife rests** (timber), one row across the street; urban, grey | 4 m |
+| M17 Stop Wildfire / M19 The Force of Circumstance | temperate (Belgium) | `fence` `czech_hedgehog_wire` belts ×4, h 1.4, w 1.2 | **Hedgehog belt:** hedgehogs every ~3.5 m, 3 sagging strands threaded through, a low concertina at the foot | 73 m each |
+| M18 Before Dawn | temperate (Alsace) | `prison_pen` `wire_cage` `pen` 17 × 17.2 × 2.4 (gate S, open N); `well` `water_tank_caged`; `wall` `stockade_prison_brick_railing` | **Prison wire cage:** square timber posts at 3 m, dense strands every 15 cm, an inward overhang with 3 strands, a wired timber gate; tank cage in mesh | 68 m |
+| M20, M21 | temperate | plank palisades, bullet stops | No wire, except optionally a coping on `palisade_plank` (V2 base) if a later spec pass asks for it | — |
 | M5, M12, M13 | — | none | — | — |
 
 ### 3.3 Planned or other (building-inventory.md and BCD)
@@ -254,7 +254,7 @@ None of these variants has a renderer: all fall back to the props.js placeholder
 | `wire_on_stakes`, `czech_hedgehog` | building-inventory §1.3 | Covered above |
 | `fence_chainlink` | M3, M8, M9, M10 | Chain-link renderer shared with the electric fence |
 | `prisoner_cage` | M10 | Mesh cage |
-| `stockade_prison` | M17, B7 | B7: **double barbed-wire fence** with named gates N1/N2, S1/S2, E1/E2 |
+| `stockade_prison` | M18, B7 | B7: **double barbed-wire fence** with named gates N1/N2, S1/S2, E1/E2 |
 | `double_wire_fence` | B7 | Inner and outer camp fences 4–6 m apart, watchtowers (the BCD prison camp) |
 | `fence_concrete_post` | B5 | Concrete posts with wire, gatehouse, barrier |
 | `transformer_cage`, `electric_fence_switch` | M3 | §3.1 |
@@ -419,7 +419,7 @@ pattern with a pitch of 8 cm, which tells the eye "twisted" at zoom 2.
 
 **Cages (`square`, `cage`):**
 - 2.2–3 m high, gate on one face (`gateSide`);
-- prison cages: a 3-strand **inward** overhang and square timber posts (M17), dense strands every 15 cm on M17
+- prison cages: a 3-strand **inward** overhang and square timber posts (M18), dense strands every 15 cm on M18
   `wire_cage`;
 - M3 transformer cages: chain-link with a barbed top.
 
@@ -488,7 +488,7 @@ Each structure takes a weathering preset from the mission `theater`. A structure
 | **snow** (M1–M5, M7; M6 is labelled temperate but is a Norway winter map, so it gets snow when `snowCover > 0`) | Weathered zinc to rusty: about 40 % of strand length rusty, more at the barbs | Grey timber, tarred palisade stakes | **Snow on the wire:** a white rim on the top half of each strand (world-up mask in the shader, ~60 % coverage, broken by noise every 5–20 cm); clumps (instanced tiny lumps, 1–3 cm) at ~30 % of barbs and on every post top, bracket arm, knife-rest beam and coil crest; rime on the windward side (`world.wind` mean direction). **Driven by the same `PROP_SNOW.uSnowAmt` uniform** as `coverPropsWithSnow`, so a snow-amount change updates it. Icicles under strands (ultra) |
 | **desert** (M8–M12) | Dark rusted steel `#45403a` / `#56341c` with ochre dust in the twist grooves and on the upper surfaces (the first pale `#9a7d5e` camouflaged coils on the sand; reference 11 shows them as dark silhouettes) | Bleached grey timber, rusted angle-iron | Sand piled 5–10 cm at the posts and concertina feet; low specular; heat makes no change |
 | **coast** (M13–M14) | Wet dark brown-black rust with salt-white crust at the barbs and twists; a sharp specular line on top | Dark wet timber, rust-streaked steel | Below the tide line: wetness 1, a little weed (green-brown strands on hedgehog feet); sand burial of belt feet |
-| **temperate** (M6, M15–M20, BCD) | Mixed: weathered zinc with 20 % rust patches; fresh galvanised in M17's camp (well kept) | Grey timber, field-grey painted angle-iron | Rain-wet when the mission has rain (wetness uniform shared with the terrain if present) |
+| **temperate** (M6, M16–M21, BCD) | Mixed: weathered zinc with 20 % rust patches; fresh galvanised in M18's camp (well kept) | Grey timber, field-grey painted angle-iron | Rain-wet when the mission has rain (wetness uniform shared with the terrain if present) |
 | **night** (any theater with the night rig) | No change to the material; readability comes from §6.4 | — | Electric fences: faint insulator glints; sparks are bright additive |
 
 ---
@@ -757,7 +757,7 @@ feat/vehicle-integration stay trivial.
   - coping fixings are above every stake top in their span + 4 cm (the M2 regression);
   - strand paths do not enter any other structure's solid footprint;
   - belt hedgehogs are ≥ 1 m from loose hedgehogs.
-- Budget: tri and draw-call counts for each of M2, M3 (and the M4–M20 pass) are under §7's limits (hard bounds); the
+- Budget: tri and draw-call counts for each of M2, M3 (and the M4–M21 pass) are under §7's limits (hard bounds); the
   whole warm build costs under 10 reference workloads (`tests/unit/cpu-speed.mjs`, `wire-budget.mjs`): a bound in ms is
   a property of the machine (a shared CI runner reads 2–4× a desktop, and the first build in a process several times its
   warm one), so the unit tests do not assert one.
@@ -788,7 +788,7 @@ feat/vehicle-integration stay trivial.
 
 Screenshots are reviewed visually at zoom 0.5, 1 and 2 on M2 (snow coping), M3 (electric chain-link, cages) and
 m00 (field fence, cut gap). After the merge they are also reviewed on M8 (desert apron), M10 (belts and cage),
-M11 (triple concertina), M14 (beach belts) and M17 (prison cage).
+M11 (triple concertina), M14 (beach belts) and M18 (prison cage).
 
 ---
 
@@ -937,10 +937,10 @@ visuals); feat/missions hints (`wire: 'knife_rest'` for M4; `hedgehogEvery` for 
 
 ---
 
-## 12. M4–M20 wire pass (feat/barbed-wire-m4-20)
+## 12. M4–M21 wire pass (feat/barbed-wire-m4-20)
 
 The missions' own wire (M4 knife rests, M6 belts, M7/M9/M10 copings, M8/M10 aprons, M11 triple concertina, M14
-Atlantic-Wall belts, M15 knife rests, M16/M18 hedgehog belts, M17 cage) already drew through the alias table and
+Atlantic-Wall belts, M16 knife rests, M17/M19 hedgehog belts, M18 cage) already drew through the alias table and
 `art/wire-missions.js`. This pass **adds** wire where the original maps have it and the missions did not, and where
 period practice puts it. Each mission file carries a `WIRE_PASS` list (structure ids `wx_*`, `fence`, `B.FENCE`).
 
@@ -954,8 +954,8 @@ period practice puts it. Each mission file carries a `WIRE_PASS` list (structure
 | M11 | `wx_mg_e` in front of the E MG pit | |
 | M13 | `wx_mole_sw` (by the pier gun) and `wx_mole_nw` concertina on the outer faces of the moles | harbour wire; no ramp, no post there |
 | M14 | `wx_mg1`, `wx_mg4`, `wx_mg5` in front of three MG nests | |
-| M18 | `wx_mg_w`, `wx_mg_isl` (rimed by the frost palette) | |
-| M20 | `wx_atgun` in front of the anti-tank gun | |
+| M19 | `wx_mg_w`, `wx_mg_isl` (rimed by the frost palette) | |
+| M21 | `wx_atgun` in front of the anti-tank gun | |
 
 Arcs are 4–4.5 m from the nest centre, ±30–50° about the nest's `rot` (the closed side of its sandbag ring), so the
 crew's way in stays open. `fieldFence` takes `strands` (1 = a minefield marking line, the strand 12 cm under the
@@ -972,7 +972,7 @@ arc ended on a cell a diagonal walk slipped past). With the
 meshes built, every added run is drawn, its ground-level wire (every coil / strand path point below 2 m) stays out
 of every other structure's solid cell, tall (`B.HIGH`) or low (`B.LOW`: sandbags, hedgehogs, bridge parapets, ravine
 rims), read on the grid built *without* the added runs (their own fence stamp overwrites the cells they cross: the
-first M18 island coil ran its last loops through `sandbags_isl` and the old B.HIGH-only check missed it; the M8
+first M19 island coil ran its last loops through `sandbags_isl` and the old B.HIGH-only check missed it; the M8
 `wx_wadi_e` stakes, which leaned over the `wadi_n` rim and touched the bridge approach, and the M10 `wx_mg_3` end at
 hedgehog `hh_e7` were pulled clear by the same check). Touching another wire run's cells is allowed. The layer stays in the
 §7 budget (< 200 k ribbon triangles, ≤ 40 draw objects, a warm build under 10 reference workloads: `tests/unit/wire-budget.mjs`).
@@ -980,13 +980,13 @@ hedgehog `hh_e7` were pulled clear by the same check). Touching another wire run
 **Tried and dropped (screenshots or checks).** M4 pier nest (under the pines), M5 radar (the summit is a raised
 deck), M7 E gun pit (down the quay slope), M8 SW pillbox (crossed `wire_s`), M11 mesa rim (under the raised mesa
 visual), M13 S jetty (beside the explosive barrels), M14 mg2 (cut to 2 m against casemate g2) and mg3 (the N
-barracks squad runs past it), M16/M18 pillboxes (under the truss bridge), M17 pillbox and M19 nests (the arcs land on
-the river bank and water). M5, M12, M15, M16, M17 and M19 get nothing new.
+barracks squad runs past it), M17/M19 pillboxes (under the truss bridge), M18 pillbox and M20 nests (the arcs land on
+the river bank and water). M5, M12, M16, M17, M18 and M20 get nothing new.
 
 **Budget.** Layer stats after the pass (Node build, barbs deferred): M4 2 runs / 7.5 k tris, M7 11 / 26.5 k,
-M8 5 / 11.3 k, M9 9 / 32.6 k, M10 19 / 34.0 k, M11 2 / 17.1 k, M13 2 / 3.2 k, M14 17 / 19.3 k, M18 6 / 13.9 k,
-M20 1 / 0.6 k; ≤ 16 draw objects everywhere. M10 stays the largest map (unchanged but for one 7 m coil).
+M8 5 / 11.3 k, M9 9 / 32.6 k, M10 19 / 34.0 k, M11 2 / 17.1 k, M13 2 / 3.2 k, M14 17 / 19.3 k, M19 6 / 13.9 k,
+M21 1 / 0.6 k; ≤ 16 draw objects everywhere. M10 stays the largest map (unchanged but for one 7 m coil).
 
-**Not done.** M19's plank palisade (`palisade_plank`, "planks topped with wire" in the dossier) still draws the
+**Not done.** M20's plank palisade (`palisade_plank`, "planks topped with wire" in the dossier) still draws the
 props.js placeholder and has no coping: the coping needs a plank-palisade renderer, and the barbed-wire unit test
-pins `palisade_plank` as not-wire. Nests on river banks (M16, M17, M19) would need wire bent along the bank.
+pins `palisade_plank` as not-wire. Nests on river banks (M17, M18, M20) would need wire bent along the bank.

@@ -136,7 +136,7 @@ test('flames: the ground under a bomb keeps burning — its own tongues for 2.5 
 });
 
 test('flames: the smoke a fire or blast leaves is a smooth plume, never spinning sprites', () => {
-  // the smouldering columns (wrecks after their burn, buildings, bunkers, M15's ruin) and explosion_large's column after the blast
+  // the smouldering columns (wrecks after their burn, buildings, bunkers, M16's ruin) and explosion_large's column after the blast
   const col = makeMock(RECIPES).run('smoke_column', { color: 'black', rate: 1.8, scale: 1, op: 0.6 }, 6, []);
   assert.ok(col.emitted.length > 18 && col.emitted.every((p) => p.mode === MODE.SMOKE && p.aux === 2 && p.rot === 0 && !p.ambient), 'smoke_column: unspun plume wisps');
   const amb = makeMock(RECIPES).run('smoke_column', { ambient: true }, 3, []);
@@ -187,10 +187,10 @@ test('flames: game wiring — wreck burn time, bounded legacy fires, spills as p
   const subs = new Map(), world = { mission: { theater: 'snow' }, game: { options: {} }, listen(ev, fn) { if (!subs.has(ev)) subs.set(ev, []); subs.get(ev).push(fn); return () => {}; } };
   const fx = new FX(world, null);
   fx.spawn('fire', 1, 2, { life: 4 }); fx.spawn('smoke', 1, 2, { life: 7 });
-  assert.equal(fx.items[0].kind, 'fire_small'); assert.equal(fx.items[0].opts.dur, 4, 'M15 ruin: a 4 s tongue, not a fire for the rest of the mission');
+  assert.equal(fx.items[0].kind, 'fire_small'); assert.equal(fx.items[0].opts.dur, 4, 'M16 ruin: a 4 s tongue, not a fire for the rest of the mission');
   assert.equal(fx.items[1].opts.dur, 7, 'and a 7 s plume');
   fx.spawn('fire', 3, 4, { r: 4.5, duration: 120 });
-  assert.equal(fx.items[2].kind, 'fuel_pool_fire', 'M17 spill: a pool fire');
+  assert.equal(fx.items[2].kind, 'fuel_pool_fire', 'M18 spill: a pool fire');
   assert.ok(fx.items[2].opts.radius === 4.5 && fx.items[2].opts.dur === 120, 'its size and burn');
   const v = { def: { size: [6, 2.4] }, x: 5, z: 5, heading: 0, model: null };
   fx.onVehicleDestroyed({ vehicle: v });

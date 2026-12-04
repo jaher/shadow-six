@@ -218,7 +218,7 @@ class E07 extends SetPiece {
    * The pass can no longer be closed: the cornice falls to a demolition charge only (`by: ['bomb']`: grenades do not
    * touch it, the bowser's fuel-tank blast neither), the Sapper's pack holds one remote charge, and the bowser was the
    * other way. With the cornice standing, no charge left anywhere and the bowser burnt out of the bore, the mission
-   * fails instead of running on, unwinnable (as e03's main mast, M20 T7).
+   * fails instead of running on, unwinnable (as e03's main mast, M21 T7).
    * @returns {boolean} it failed the mission
    */
   checkPassLock() {

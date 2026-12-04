@@ -38,7 +38,7 @@ import { BEACHED, REST, hullUndersideTris, sampleXZ, boatRest, groundOf, waterOf
  * Every other registry type (truck, kubelwagen, panzer4, train …) uses the library type of the same name.
  */
 export const LIB_VEHICLE = Object.freeze({
-  van: 'citroen15', atgunM20: null, atgun: null, cable_car: null, // van: M15's civilian grey van → the Citroën Traction (placeholder-art pass)
+  van: 'citroen15', atgunM21: null, atgun: null, cable_car: null, // van: M16's civilian grey van → the Citroën Traction (placeholder-art pass)
   rope_ferry: null, // LIGHTS OUT e03: the mission draws the ferry's punt over the placeholder (art/e03-dressing.js)
   sunderland: null, // LIGHTS OUT e08: the mission draws the flying boat over the placeholder (art/e08-dressing.js)
 });
@@ -759,7 +759,7 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
 
   /** One simulation step of the visuals: drive, suspension, doors, lamps, exhaust. */
   // the grass under a burnt-out hull lies flat and scorched (drawn only — the trail is not recorded: the frame's work,
-  // not the tick's that wrecked it: M20's second blast)
+  // not the tick's that wrecked it: M21's second blast)
   function burn(v) {
     st.burnt = true;
     if (def.kind === 'land') v.world.terrain?.stampTrail?.('flatten', v.x, v.z, v.heading, { length: dims.l * 1.3 + 1, width: dims.w * 1.8 + 1, record: false });

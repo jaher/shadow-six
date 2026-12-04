@@ -1,11 +1,11 @@
 /**
  * Sun glare on water and pale ground (fix/water-glare). The orthographic camera sees every pixel from the same direction,
- * so with the camera facing the sun at its mirror angle (yaw 45 under the 40° NW sun of M13-M15) a specular lobe on the
- * resolved normal lands on the whole screen at once: M15's canals were ~30 % pure white (80 % of the water above 0.8 luma)
- * and its sunlit lawns blew out. Contract: at every Options yaw (0/15/30/45) on M15 (still canal) and M13 (harbour sea)
+ * so with the camera facing the sun at its mirror angle (yaw 45 under the 40° NW sun of M13-M16) a specular lobe on the
+ * resolved normal lands on the whole screen at once: M16's canals were ~30 % pure white (80 % of the water above 0.8 luma)
+ * and its sunlit lawns blew out. Contract: at every Options yaw (0/15/30/45) on M16 (still canal) and M13 (harbour sea)
  *  - at most 2 % of the open-water pixels are near white (luma > 0.92: the sun glint is sparse sparkles, not a sheet),
  *    the water's mean luma rises by at most 0.2 from yaw 0 to the mirror yaw, and its 95th percentile stays < 0.8;
- *  - the glint is still there: at the mirror yaw some sparkles (> 0.8 luma) shine on M15's canal;
+ *  - the glint is still there: at the mirror yaw some sparkles (> 0.8 luma) shine on M16's canal;
  *  - at most 0.5 % of the ground (non-water) pixels are near white.
  * Water pixels: a frame with the water drawn black (dbg 13) against one drawn as its open-water coverage (dbg 14).
  */
@@ -17,7 +17,7 @@ export default async function waterGlare(page, t) {
     const cv = G.renderer.renderer.domElement, c2 = document.createElement('canvas');
     const ctx = c2.getContext('2d', { willReadFrequently: true });
     const grab = () => { G.render(0, 1); c2.width = cv.width; c2.height = cv.height; ctx.drawImage(cv, 0, 0); return ctx.getImageData(0, 0, c2.width, c2.height).data; };
-    for (const m of ['m15', 'm13']) {
+    for (const m of ['m16', 'm13']) {
       await g.loadMission(m); g.start(); g.setPreset('high');
       const W = G.world, wt = W.water, sh = wt?.system?.shared;
       if (!sh) { out[m] = null; continue; }
@@ -62,5 +62,5 @@ export default async function waterGlare(page, t) {
       t.ok(s.groundBlown <= 0.005, `${m} yaw ${y}: ≤ 0.5 % of the ground near white (${f(s.groundBlown)})`);
     }
   }
-  if (r.m15) t.ok(r.m15.yaws[45].over80 > 0.0005, `m15 yaw 45: the sun glint still sparkles on the canal (${f(r.m15.yaws[45].over80)} of the water > 0.8)`);
+  if (r.m16) t.ok(r.m16.yaws[45].over80 > 0.0005, `m16 yaw 45: the sun glint still sparkles on the canal (${f(r.m16.yaws[45].over80)} of the water > 0.8)`);
 }

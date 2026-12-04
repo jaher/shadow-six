@@ -17,7 +17,7 @@
  *   E  the owner's villa with its west veranda (Ansbach), the barn (the garrison), the orchard
  *   S  the towpath, the ferry landing and the rope ferry's cable across the Elbe
  *
- * Conventions: headings/rot in DEGREES converted with deg(); route `look` and `post.sweep` stay in degrees (as m01-m20).
+ * Conventions: headings/rot in DEGREES converted with deg(); route `look` and `post.sweep` stay in degrees (as m01-m21).
  * Briefing in our own words (docs/expansion/README.md §0).
  * @module missions/expansion/e03_winter_quarters
  */
@@ -304,7 +304,7 @@ const def = {
     { on: 'objective', match: { id: 'o1', status: 'done' }, do: [{ message: 'The key tables are ours. Now the main mast.', kind: 'objective' }] },
     { on: 'objective', match: { id: 'o2', status: 'done' }, do: [{ message: 'The main mast is down. Everyone onto the ferry.', kind: 'objective' }] },
     // soft-lock guard: the one charge gone off with the main mast still standing (fired off its mark): nothing else
-    // can drop it, so the mission fails (scripts/e03.js checkMastCharge, as M20's T7)
+    // can drop it, so the mission fails (scripts/e03.js checkMastCharge, as M21's T7)
     { on: 'bomb:exploded', once: false, delay: 0.5, do: [{ run: (w, dir) => checkMastCharge(w, dir) }] },
   ],
   script: e03Script,

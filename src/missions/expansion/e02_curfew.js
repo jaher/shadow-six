@@ -10,13 +10,13 @@
  * everyone, Hollis and Tonino too, into the cistern (o4). If the palazzo raises its alarm while its sleeping driver is
  * free, the van drives off with the log and the mission is lost (scripts/e02.js).
  *
- * Conventions (as M12/M20): dossier headings / rot in DEGREES (0 = E, 90 = S), converted with deg(); route `look` and
+ * Conventions (as M12/M21): dossier headings / rot in DEGREES (0 = E, 90 = S), converted with deg(); route `look` and
  * `post.sweep` stay in degrees. Briefing text is our own wording. Every building is a gameplay box whose `h` is its
  * height over the level it stands on (grid.blockBase measures that level); the quarter's art is drawn by
  * missions/scripts/e02.js and art/e02-dressing.js on these very boxes.
  *
  * Deviations from the design (docs/expansion/e02.md §0 notes them too):
- *  - the levels are `cliff` polygons raised cell by cell (the M5/M20 method); the Scalinata, both salite and the
+ *  - the levels are `cliff` polygons raised cell by cell (the M5/M21 method); the Scalinata, both salite and the
  *    vehicle ramp are structure `ramps` (cells that climb, M3/M8); the bell tower is a `watchtower` deck with a ladder;
  *  - the searchlight stands at (26,47) and the belfry at (66,59): 41.8 m apart, inside the sniper rifle's 45 m (the
  *    design's (20,46) was 48 m from the belfry);
@@ -384,7 +384,7 @@ const def = {
   // the tram burns all night (VFX burning_wreck on its top; the tram's own box blocks, so no sim fire is needed)
   fx: [{ kind: 'burning_wreck', x: TRAM.x, z: TRAM.z + 0.6, size: [1.8, 8.5], h: 3.1, fuel: 'oil' }],
   script: e02Script,
-  rules: { roofRule: false }, // the levels are open streets, not roofs (as M8 / M20)
+  rules: { roofRule: false }, // the levels are open streets, not roofs (as M8 / M21)
   vanPath: VAN_PATH,
   vanStart: 8,
   // (a full moon over the bay: a cold key from the north-west strong enough to read the town by, a blue sky fill)

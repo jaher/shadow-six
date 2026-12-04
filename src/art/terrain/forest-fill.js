@@ -1,5 +1,5 @@
 /**
- * Forest AREA structures (a tree/pine type with `points`, e.g. M04 and M20 `variant: 'forest'`) → seeded
+ * Forest AREA structures (a tree/pine type with `points`, e.g. M04 and M21 `variant: 'forest'`) → seeded
  * Poisson-disc tree placements inside the polygon (docs/vegetation.md §3.10). The area's gameplay footprint is
  * unchanged (map-builder blocks it as before); this only draws the wood that was missing. Edge trees are larger and
  * kept unique; interior trees are instancing candidates (hero: false: the instanced 3D forest past the unique budget,

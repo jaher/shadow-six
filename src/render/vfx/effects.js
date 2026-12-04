@@ -344,7 +344,7 @@ export const RECIPES = {
     const f = blaze(vfx, rng, { at: pos, D: FIRE.small.D * s, L: 0.85 * s, W: 0.42 * s, dur, burn: dur < 1e5 ? dur : 0, fuel: 'wood', ramp: FIRE.small.ramp, smoke: false,
       intensity: 14 * s, radius: 6, hazeR: 0.8, haze: 0.7, lean: 0.8 });
     const e2 = RECIPES.chimney_smoke(vfx, pos.clone().setY(pos.y + 0.9 * s), { dur, rate: 8, col: [0.55, 0.55, 0.57], op: 0.24, s1: 2.6, vary: false, ambient: false }, rng);
-    // (a short flare-up — M15's smouldering ruin spawns one every few seconds — leaves no scorch: the decals are a ring of
+    // (a short flare-up — M16's smouldering ruin spawns one every few seconds — leaves no scorch: the decals are a ring of
     // 128 and would push out the blasts' and the bodies')
     if (dur > 10) vfx.decal(pos, 1.3 * s, 'scorch', { rot: rng() * 6, fade: 1 });
     return handle(f, e2);
@@ -365,7 +365,7 @@ export const RECIPES = {
   smoke_column(vfx, pos, o, rng) {
     const s = o.scale ?? 1, col = Array.isArray(o.color) ? o.color : ({ black: SOOT, grey: GREY, white: WOOD }[o.color || 'black']);
     if (o.ambient) return handle(smokeColumn(vfx, pos, rng, { dur: o.dur ?? 1e6, rate: (o.rate ?? 4) * s, decay: 1e9, spread: 0.6 * s, s0: 1.6 * s, s1: 9 * s, col, op: o.op ?? 0.85, buoy: 2.4, vy: 3.2, ambient: true }));
-    // the smouldering columns a fire leaves (wrecks after their burn, buildings, bunkers, M15's ruin): one smooth plume of
+    // the smouldering columns a fire leaves (wrecks after their burn, buildings, bunkers, M16's ruin): one smooth plume of
     // unspun wisps, as the chimneys' (blaze.js plume) — 2.2× the wisps of the old billows, each fainter and smaller at birth
     return handle(plume(vfx, rng, { at: pos, spread: 0.45 * s, dur: o.dur ?? 1e6, rate: (o.rate ?? 4) * s * 2.2, w0: 1.0 * s, w1: 8 * s, life: 12,
       col, op: (o.op ?? 0.85) * 0.75, vy: 4.5, buoy: 1.0, meander: 1.0 * Math.sqrt(s), stretch: 0.2 }));

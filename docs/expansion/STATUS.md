@@ -59,7 +59,7 @@ key. Entries in `enemies`, `vehicles`, `interactables`, `items`, `commandos` or 
 
 #### 2.2 Mission data
 
-Write the mission data like m01–m20 (design-spec §7.3, `src/missions/schema.js`): `subtitle`, `theater`, `size`,
+Write the mission data like m01–m21 (design-spec §7.3, `src/missions/schema.js`): `subtitle`, `theater`, `size`,
 `seed`, `briefing: { historical, text, objectivesSummary }`, `baseTerrain`, `terrain`, `structures`, `commandos`,
 `enemies`, `vehicles`, `interactables`, `objectives`, `extraction`, `par`, `cameraStart`, `lighting`, and so on.
 
@@ -109,7 +109,7 @@ order, and as one octopus merge.
   - `?unlock=1` (or `?dev=1`) opens every pin of the map table.
 - **`?debug` level select.**
   - The *Lights Out* group lists the registered missions, numbered by `number`.
-  - PageUp / PageDown run BEL M1–M20, then *Lights Out*, then the test maps.
+  - PageUp / PageDown run BEL M1–M21, then *Lights Out*, then the test maps.
   - `?debug&mission=e0N` loads `e0N` directly.
 - **Career.**
   - LIGHTS OUT is its own career: `game.flows.BCD`, stored under `shadowsix.career.v1.BCD`. The BEL career is

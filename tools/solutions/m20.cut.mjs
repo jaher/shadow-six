@@ -1,31 +1,49 @@
 /**
  * The cut for the M20 solution film (tools/solutions/capture-video.mjs). The generic director does the film — the walkthrough's
- * chapters and step captions, real time round the kills (the Green Beret's knife along the terraces, the courts and the north
- * range roof, the Sniper's three shots, the tank's gun at the end), the Sniper's scope before each of his shots, the Sapper's remote
- * charge and the two V2 rockets going up, the cards, the art opening from the game's briefing tour — and this file only switches on
- * what a stealth mission needs:
+ * chapters and step captions, real time round the five kills, the Sniper's scope before each of his six rounds, the three rockets
+ * going up in real time, the siren, the cards, the art opening from the game's briefing tour — and this file adds two things the
+ * generic film cannot know:
  *
- *  - FRAME_WAITS: M20 is 85 game minutes (97 before sol/m20-v2), most of them waiting for a sentry to turn his back (the Green
- *    Beret on the wall below the climb, on the terrace strip between two sweeps of the turret guard, in the south court behind
- *    the barracks' huts; the Sapper and the Driver crawling the long way round the castle; the team lying in the meadow while
- *    the gate's front pair look the other way). The speed director runs those at 16× and more (up to 32×) and the camera,
- *    staying on the man who lies still, would show a bare patch of terrace with the guards the wait is for pacing at its edge;
- *    with the wait framing the camera shows him together with the guards the walkthrough step names (docs/mission-videos.md).
- *
- * The run is never seen. Its one alarm is the charge itself (step M7, the remote charge fired from inside the Panzer III): the siren
- * sounds with the blast, and the walkthrough's own step text (the headquarters goes up and the whole castle wakes, the only alarm) goes up
- * with it, so the film needs no note of its own.
- *
- * What it did not mend in the film of 2026-10-30 (the solution before the user's re-seated stairs of 2026-11-15; sol/m20-v2 re-planned
- * stages E, F4, K2 and keeps e32 at his post): five waits in which the man lies in the lee of a hut or a wall and the guards he waits for are hidden under
- * roofs or tiny at the picture's edge, so the speed director's 16× to 32× leaves a still picture with the clock racing — the Green
- * Beret's wait at the hut for e24's beat (F2 to F3, 15.5 s of film), his wait for e22 (F3 to F5, 5 s), his wait in the pocket by the south
- * wall for the patrols to pass (J1, 10 s), the Sniper's on the west bastion terrace (J2, 7.5 s) and the Driver's in the same pocket (L2,
- * 12 s of tiny walkers). The film of 2026-10-30 has them time-lapsed after the capture (every 3rd to 6th frame of those stretches kept, 37.8 s of
- * film less: 11:38 instead of 12:16, and the speed badge there is the capture's, not the lapse's); windows at 64× or more over those steps and
- * a fixed wide shot in this cut are the way to mend them at the source (it needs a new capture, an hour). The step caption of E5 (the
- * Sniper's 40 s crawl round the south field) is the Green Beret's first sentence: the generic rule keeps the first sentences that fit
- * 160 characters, and a note with the Sniper's would mend it the same way.
+ *  - FRAME_WAITS: M20 is 34 game minutes of stealth and most of the film is waiting (the four lying at the bank's tip for a walker
+ *    to turn his back, the Green Beret in the hollow below the conveyor switch and in the gap behind the drums). The speed
+ *    director runs those at 16× and more, and the camera, staying on the man who lies still, would show a bare patch of ground;
+ *    with the wait framing it shows him together with the guards the walkthrough step names, pacing (docs/mission-videos.md).
+ *  - the two waits for the climb. The Green Beret goes over the palisade on his feet, in view of e27 and e28 across the base, and
+ *    that is possible only while the base's lorry stands by e27, e28's head is between two swings and e20 and e25 are down their
+ *    beats: a conjunction that comes round only every few minutes. He lies in the hollow below the switch from E4 for 326 game
+ *    seconds until it does (F1), and again in the gap behind the drums from H1 for 146 (H2). With the wait framing the camera
+ *    shows the yard — the lorry, e27, e28, e20, e25 and the mine cart on its rails — from one place, and at 16× to 30× the first
+ *    capture (2026-10-30) was a picture in which nothing much moved for 10 s (film 2:33 to 2:43) and again for 5 s (3:51 to 3:55),
+ *    with the clock racing: here both waits are time-lapsed (48×), the first one captioned (the second is the step caption's own:
+ *    "back over the palisade on his feet, again while the lorry stands by e27"). Both stop well before the man moves: the director
+ *    is back at 4× to 8× for the crawl to the foot of the wall and the climb.
+ * Times (game seconds) come from the logic-only pass of the same run: cp(k) = the time of checkpoint k.
  */
 
 export const FRAME_WAITS = true;
+
+const WAIT_SPEED = 48;
+
+/** the two long waits for the climb window, in game time (null when pass 1 did not run as expected) */
+function waits(cp) {
+  const e4 = cp('E4'), f1 = cp('F1'), h1 = cp('H1'), h2 = cp('H2');
+  return {
+    climbIn: e4 != null && f1 != null && f1 - e4 > 150 ? { t0: e4 + 30, t1: f1 - 35, e4, f1 } : null,  // (after the crawl into the hollow; before the crawl on to the climb)
+    climbOut: h1 != null && h2 != null && h2 - h1 > 90 ? { t0: h1 + 25, t1: h2 - 35, h1, h2 } : null, // (after the crawl into the gap; before the crawl to the foot of the wall)
+  };
+}
+
+/** a timed caption for the first time-lapse (the step caption only changes at checkpoints, and says what he will do, not that he waits) */
+export function notes(cp) {
+  const { climbIn } = waits(cp);
+  return climbIn ? [{
+    t0: climbIn.t0 - 8, t1: climbIn.t1 + 8,
+    text: 'Time-lapse: the Green Beret lies in the hollow until the lorry stands by e27, e28\'s head swings away and e20 and e25 are down their beats.',
+  }] : [];
+}
+
+/** time-lapse while the Green Beret waits for the lorry */
+export function windows(cp) {
+  const { climbIn, climbOut } = waits(cp);
+  return [climbIn, climbOut].filter(Boolean).map((w) => ({ t0: w.t0, t1: w.t1, speed: WAIT_SPEED }));
+}

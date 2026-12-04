@@ -16,5 +16,5 @@
  "kit": [],
  "headgear": {},
  "weapon": {"primary": null},
- "guest": {"key": 7, "mission": 17, "can_crawl": false, "tied_hands_until_freed": true, "group": "m17_prisoners"}
+ "guest": {"key": 7, "mission": 17, "can_crawl": false, "tied_hands_until_freed": true, "group": "m18_prisoners"}
 }

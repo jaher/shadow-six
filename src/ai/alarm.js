@@ -200,7 +200,7 @@ export class Alarm {
   }
 
   /**
-   * Optional zone `ignoreFrom: [zoneId]` (M18 islands: "cries there reach no one"): this zone's heard sensor ignores a
+   * Optional zone `ignoreFrom: [zoneId]` (M19 islands: "cries there reach no one"): this zone's heard sensor ignores a
    * noise made inside one of those zones, or an alarm shout about something inside them; a body lying inside them is
    * found and investigated but trips nothing. Sightings of the team and explosions are unaffected.
    */

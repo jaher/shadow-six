@@ -1,8 +1,8 @@
-"""Village / town cemetery (M15 Compiegne, and generic France/Belgium): enclosure wall with coping, gate piers with
+"""Village / town cemetery (M16 Compiegne, and generic France/Belgium): enclosure wall with coping, gate piers with
 ball finials and wrought-iron double gate (interactable), gravel cross paths, rows of varied graves (granite ledger
 tombs with steles, limestone headstones, cast-iron crosses, kerbed plots, a few railed plots), two family chapels
 (mausoleums) and a central calvary cross.
- a = 2.0 m rubble wall all round      b = low wall + iron railings on the street sides (M15 look), back wall full height
+ a = 2.0 m rubble wall all round      b = low wall + iron railings on the street sides (M16 look), back wall full height
 usage: blender -b --python cemetery.py -- outdir variant seed"""
 import sys, os, math, bmesh
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
