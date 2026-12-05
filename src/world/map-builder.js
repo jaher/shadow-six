@@ -20,7 +20,8 @@ import { terrainCode, LINK, T, B, MAX_STEP } from './grid.js';
 import { CONFIG } from '../config.js';
 import { pointInPolygon } from '../core/math.js';
 import { normalizeMission } from '../missions/schema.js';
-import { buildProp, LINEAR_PROPS } from '../art/props.js';
+import { buildProp, prepareProp, LINEAR_PROPS } from '../art/props.js';
+import { clearPreparedCliffs } from '../art/rock-scarp.js';
 import { edgeStructureRuns, edgeLineExtensions, edgeBuildingRows } from './edge-extend.js';
 import { buildEdgeBuildings, edgeBuildingFlatLines } from '../art/edge-buildings.js';
 import { extendPath } from './apron-field.js';
@@ -138,6 +139,18 @@ export function buildStructure(s, ctx) {
     }
   }
   return r;
+}
+
+/** buildStructure's heavy builds ahead, as a sliced job (art/props.js prepareProp: its params as buildStructureCore's). */
+function* prepareStructuresG(list, ctx) {
+  clearPreparedCliffs();
+  for (const s of list) {
+    if (s.type !== 'cliff' || isExplosiveBarrel(s)) continue;
+    const { type, segments, visualRuns, placementDropped, visualWalkways, ...params } = s;
+    if (segments || visualRuns) continue;
+    if (Array.isArray(params.points) && params.points.length >= 3 && params.x == null) [params.x, params.z] = centroid(pts2(params.points));
+    yield* prepareProp(type, params.deck ? { ...params, h: params.deckY ?? 0.6 } : params, ctx);
+  }
 }
 
 /** Does a structure visual (library model) carry its own walkable deck (fuel tank farm grating)? */
@@ -1892,10 +1905,16 @@ export function* buildMapGen(world, mission, opts = {}) {
   // 2. build every structure (meshes + footprints)
   // explosive fuel drums (`barrels` + explosive:'barrel') are dynamic Barrel entities (§3.4 carry, §3.6 barrel
   // class), not static props: no footprint (they can be carried away), spawned in step 4
+  // (`hidden`: structures the mission script's visuals hide and draw its own way: their rock is never drawn, so it is not
+  // dressed as natural rock either — art/rock-scarp.js, cliffs lane r1)
   // (`sunDir`: toward the mission's sun, world — the desert craters bake their light and shade by it, art/kit-terrain.js)
-  const ctx = { theater, grid, world, missionId: mission.id, apronWidth: mission.apron?.width ?? CONFIG.apron.width, sunDir: sunDirOf(theater, mission.lighting) };
+  const ctx = { theater, grid, world, missionId: mission.id, apronWidth: mission.apron?.width ?? CONFIG.apron.width, hidden: new Set(mission.script?.hides || []), sunDir: sunDirOf(theater, mission.lighting) };
   const first = [];
+  // (the natural rock massifs built ahead, a slice at a time — art/rock-scarp.js: the E08 bluff was one ~190 ms task —
+  // which buildStructure then takes as built)
+  yield* prepareStructuresG(mission.structures || [], ctx);
   for (const s of mission.structures || []) { first.push(isExplosiveBarrel(s) ? null : buildStructure(s, ctx)); if (due()) yield; }
+  clearPreparedCliffs();
   // terrain of every structure first (rivers, lakes): the placement rules keep scenery out of the water
   first.forEach((r, k) => { if (r) for (const fp of r.footprints) applyFootprint(grid, fp, 'terrain', STRUCTURE_OWNER_BASE + k); });
   applyShoreShallows(grid, mission.shoreShallowWidth);

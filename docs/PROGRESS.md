@@ -1527,3 +1527,43 @@ User: "check there are no missing surfaces or we see triangles from the back and
   capture, shipped thumbnail, colour/icon. No other per-mission local data was missed by the renumbering.
 - **Gates:** unit 3190/0, GPU debug-thumbs/debug-select/keys/deeplink/absent/touch ok (dev + web build), sim-trace
   m03/m15/m16 identical, navcache 16/16 unchanged, asset budget +0.72 MB. Media: commandos-shots/debug-thumbs/.
+
+## 2026-12-05: Natural cliffs: desert scarps and coastal massifs (art/cliffs-r1)
+- **User:** "There are very unrealistic cliffs on some levels, fix those too".
+- **Desert scarps (M8 plateau, M10 shelf, M11 levels and rocks).** `art/rock-scarp.js` `terrainScarp` replaces the
+  extruded `terrainPrism` walls. The faces have bedded strata, staggered joints, gullies with debris cones, a broken
+  caprock under a sandy shoulder, and fallen stone at the foot. The walkable top keeps its outline and height. Each
+  face knows its neighbours, and it stands plumb where it meets a ramp, a tunnel portal (9.5 m) or the map edge.
+- **Coastal and temperate massifs (M8 drop_s, M13 rocks_se, M14 ridge and spits, M20 cliff_w, E05 cliffs and tors,
+  E08 bluff).** `buildNaturalCliff` redraws every non-snow `buildCliff` massif with the same relief. Gameplay still
+  measures the legacy massif, vertex for vertex. `mat: 'stone'` work and the hidden script massifs are left as they
+  were (M12, M21 crag, E02, E05 ramparts).
+- **Tops (`art/rock-cap.js`).** Each top is one constrained-Delaunay sheet over its rim. It is dense at the rim and
+  coarse inside, stays within 40° of the rim beside it, and is drawn in the massif's own rock. Triangles steeper than
+  45° are side-projected. The strata are drawn on the faces only. (r1's terraced, plan-projected tops drew ruled
+  grooves and smeared streaks; the first verify failed them.)
+- **No coplanar ground.** Face feet go plumb into the ground. Stones and debris cones are cut 7 cm above the ground
+  and hang a vertical skirt. Drifts are at least 9 cm deep and have vertical edges.
+- **Load.** The natural massifs are built in map-build slices and M11's scarps in slices in its visuals. Their programs
+  are linked before the first warm-up frame (`Game._warmRockFaces`). The largest rock task is 65 ms. E05's first-frame
+  task dropped from 334/350 ms to 269/277 ms.
+- **Snow stays as it was.** M01–M05, M07, E06 and E07 keep the old meshes. Snow proof at the game camera and close:
+  branch-vs-master pixels are at master's own run-to-run noise. The only excesses are water and ice animation.
+- **Gates (independent re-verify, merged tree).**
+  - Sim-trace, plain and --pause --defer, on M8 M10 M11 M12 M13 M14 M20 M21 E5 E8: 20/20 identical.
+  - Headless, Hard and Easy, on the same 10 missions: WIN 0/0, every end time identical to master.
+  - GPU m10-solution: won at 1263.6 s, 0/0. GPU m14-solution: won at 2787.1 s, 0/0.
+  - edges-void on the 8 touched maps: pass. render-budget M8 M10 M11 M14 E5 E8: pass (draws +0 to +4,
+    triangles +0.00 to +0.13 M).
+  - `navcache.mjs --check all`: all 16 caches unchanged. check.sh: green (unit 3198 passed, 0 failed).
+  - zfight --strict on the 8 maps: the rock has 0 confirmed findings, 3 latent pairs (was 26) and 0 offscreen (was 7).
+    The 3 latent pairs are same-material, in one rock mesh each, and never show. The branch adds 0 coplanar pairs with
+    different textures. Jitter-diff over 160 close views matches master (3194 vs 3211 px), and the r1 M14 sliver is gone.
+  - faces on the 8 maps: 1254 → 1253 defects. The new ones are ≤ 14 px, one or two views each (M11 portal top 9 px).
+- **Verify.** The first verify said FAIL: smeared terrace tops on M14, M13, M11, M20 and M8 drop_s, new load long tasks
+  (E08 199 ms, M11 233 ms), and a confirmed doubled top on M14. After the fix round, the re-verify said PASS. All six
+  failing cliffs now read at least as well as master at 4 yaws × zoom 1/2. Evidence: commandos-shots/cliffs/{rev,r2,rev2}
+  (sheet: rev2/cliffs-verify-r2.jpg).
+- **Nits for later.** The sand bank's vertical edge reads as a faint hatched line at zoom 2 (M8). The M11 rim_n map-edge
+  face shows its texture tiling. Snow cliffs (M03 M04 M05 M07 E07) and the M21 crag are held. The M18 gorge boulders
+  are still to do.

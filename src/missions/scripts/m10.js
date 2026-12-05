@@ -16,7 +16,8 @@
  */
 
 import * as THREE from 'three';
-import { terrainPrism, terrainRamp, RAMP_TONES } from '../../art/kit-terrain.js';
+import { terrainRamp, RAMP_TONES } from '../../art/kit-terrain.js';
+import { terrainScarp, rampGuards, groundOnDrifts } from '../../art/rock-scarp.js';
 import { buildAirstrip } from '../../art/airstrip.js';
 import { plateauWalkways } from './m05.js';
 import { normalizeVehicleRoute } from '../../ai/vehicle-ai.js';
@@ -130,10 +131,12 @@ export function startDrive(world, id, pts) {
 /** Old flat colours of the prisms → [top, side] texture sets (art/dressing.js). */
 const PRISM_SETS = { 0x9f8866: ['sand', 'sandstone'], default: ['sand', 'sandstone'] };
 
-function prism(points, h, top, side) {
-  // placeholder-art pass: textured escarpment (art/kit-terrain.js), same shape and height as the walk surface
+function prism(points, h, top, side, ramps = [], map = null) {
+  // cliffs lane r1: a natural rock scarp (art/rock-scarp.js) in place of the extruded prism (the desert's eroded rock
+  // face, as M8 / M11); the top is the same outline at the same height (the walk surface), the face never forward of it
   const T = PRISM_SETS[top] || PRISM_SETS.default;
-  return terrainPrism(points, h, { top: T[0], side: T[1] });
+  const { plumb, keepOff } = rampGuards(ramps);
+  return terrainScarp(points, h, { top: T[0], side: 'rockOchre', theater: 'desert', id: 'm10:shelf', plumb, keepOff, map });
 }
 
 /** The shelf road's ramp: a worn track (art/kit-terrain.js wornRampTop) from the ground's sand at its foot to the shelf's. */
@@ -147,11 +150,12 @@ export function buildShelfVisuals(world, spec) {
   world._m10Visuals = true;
   const root = new THREE.Group();
   root.name = 'm10:terrain';
-  root.add(prism(spec.shelf, SHELF_Y - 0.02, 0x9f8866, 0x8a7458));
+  root.add(prism(spec.shelf, SHELF_Y - 0.02, 0x9f8866, 0x8a7458, [spec.ramp], world.width > 0 ? [world.width, world.depth] : null));
   root.add(rampMesh(spec.ramp.a, spec.ramp.b, spec.ramp.width, 0x8f7a5a, (typeof world.terrain?.surfaceAt === 'function' ? (x, z) => world.terrain.surfaceAt(x, z) : null)));
   // art pass 2: the landing ground's markings on the shelf top (the terrain's runway paint lies under the prism)
   if (spec.airstrip) root.add(buildAirstrip(spec.airstrip));
   world.scene.add(root);
+  groundOnDrifts(world, root);   // (the sand banked at the scarp's foot: the ground's own, art/rock-scarp.js)
   for (const id of spec.hide || []) { const o = world.structures?.get(id)?.object3d; if (o) o.visible = false; }
   for (const id of spec.lift || []) {
     const o = world.structures?.get(id)?.object3d;
@@ -173,5 +177,6 @@ export function m10Script(spec) {
     m10Tick(world);
   };
   script.visuals = (world) => buildShelfVisuals(world, spec);
+  script.hides = spec.hide || []; // the structures its visuals hide (map-builder: their dressing is never drawn, cliffs lane r1)
   return script;
 }

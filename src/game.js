@@ -502,6 +502,8 @@ export class Game {
     const vehReady = [...later, ...world.entities.map((e) => e.model)].map((m) => m?.ready).filter((p) => p && typeof p.then === 'function');
     if (vehReady.length) await safeAsync(() => settleWithin(Promise.all(vehReady), 8000), 'vehicle models');
     // (its programs linked aside first and its frames drawn a share of the scene per task: engine/parallel-compile.js)
+    // (the natural rock faces' own program — art/rock-scarp.js, vertex colours — linked first, on tasks of its own)
+    await safeAsync(() => this._warmRockFaces(), 'rock face programs');
     this.vehicleWarm = await safeAsync(() => warmVehicleArt(r.renderer, r.scene, r.camera, () => this.cameraRig.render(this.renderer, 0),
       { precompile: (f) => this._compileAhead(f, { parts: true }), runFrames: (f) => this._framesInParts(f) }), 'vehicle warm-up');
     for (const m of later) m.root.removeFromParent();
@@ -543,6 +545,7 @@ export class Game {
     // The script finds it built (missions/setpieces.js; idempotent, no sim state)
     await safeAsync(() => def.script?.visuals?.(world), 'mission visuals'); // (may be a sliced job: M21's castle)
     if (this.world !== world) return prog.cancel(), world;
+    await safeAsync(() => this._warmRockFaces(), 'rock face programs'); // (M8 / M10 / M11's scarps: the visuals' own)
     // (and the ruins of what those visuals swapped in — M21's V2s, a library model in place of the placeholder: their
     // wrecks were built, their models fetched, in the second blast's tick)
     await stageRuins();
@@ -853,6 +856,34 @@ export class Game {
     // `extra`: what the frame adds to the scene for itself — staged ruins… — split among the parts too)
     // (`all`: a frame of warm-up draws only — its own render-to-texture scenes too — every draw may be skipped)
     return compileAhead(r.renderer, frame, { scenes: [r.scene, r.decalScene, r.overlayScene], composer: r.composer, cancelled, scene: parts ? r.scene : null, extra, all });
+  }
+
+  /**
+   * The natural rock faces and tops (art/rock-scarp.js scarpMaterial: vertex colours, their own anti-tiling; capMaterial:
+   * the rock drawn from both sides — programs the map's other materials do not share) linked before the first warm-up
+   * frame, on tasks of their own: the frame drawn with those meshes alone, probed (engine/parallel-compile.js,
+   * `blocking`: without KHR_parallel_shader_compile too), each first use a task later. Without it the programs linked
+   * inside the first part of the first whole-map frame (cliffs verify r1: E05's 330 ms task grew to 480 ms). Nothing to
+   * do once linked. Render-only.
+   */
+  async _warmRockFaces() {
+    const r = this.renderer, gl = r?.renderer;
+    if (!gl || CONFIG.render.warmFrame === false) return;
+    const mine = new Set();
+    r.scene.traverse((o) => { if (o.isMesh && o.visible && /~(scarp|cap)$/.test(o.material?.name || '') && !gl.properties.get(o.material)?.currentProgram) mine.add(o); });
+    if (!mine.size) return;
+    const restore = [];
+    r.scene.traverse((o) => {
+      if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+      restore.push([o, o.visible, o.frustumCulled]);
+      if (mine.has(o)) o.frustumCulled = false; else o.visible = false;
+    });
+    try {
+      await compileAhead(gl, () => this.cameraRig.render(this.renderer, 0), { scenes: [r.scene, r.decalScene, r.overlayScene], composer: r.composer, blocking: true, textures: false });
+    } finally {
+      for (const [o, v, fc] of restore) { o.visible = v; o.frustumCulled = fc; }
+      if (gl.shadowMap) gl.shadowMap.needsUpdate = true;
+    }
   }
 
   /** A whole-map warm-up frame drawn for real, a share of the scene per task (engine/parallel-compile.js). */

@@ -140,6 +140,9 @@ export async function compileAhead(renderer, frame, o = {}) {
   if (o.scene) await framesInParts(o.scene, frame, { maxPerPart: o.maxPerPart, run: probe, extra: o.extra });
   else probe(frame);
   const probeMs = performance.now() - t0;
+  // (no extension — a `blocking` warm-up: the page gets a task while the GPU process links what the probe issued; the
+  // first uses below then wait less, and never inside the probe's own task)
+  if (!parallel && created.length) await nextTask();
   // 2. linked? (COMPLETION_STATUS never waits; programs finish roughly in order: one query per poll while waiting)
   const t1 = performance.now(), limit = o.timeout ?? 60000;
   for (const p of created) used.add(p);

@@ -336,5 +336,6 @@ export function m12Script(spec) {
     }
   };
   script.visuals = (world) => buildVisuals(world, spec);
+  script.hides = spec.hide || []; // the structures its visuals hide (map-builder: their dressing is never drawn, cliffs lane r1)
   return script;
 }

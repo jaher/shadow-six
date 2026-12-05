@@ -28,6 +28,7 @@ import { registerHdTexture } from '../engine/hd-textures.js';
 import { addCableNode } from './cable-attach.js';
 import { brokenGardenWall } from './brick-rubble.js';
 import { ruinLook, mudRuin, stoneRuin, burntHouse } from './ruin-walls.js';
+import { buildNaturalCliff, prepareNaturalCliffG } from './rock-scarp.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 
@@ -319,6 +320,9 @@ function offsetPoly(poly, dist) {
  * @param {object} p prop params: points (world [x,z] or {x,z}), x, z (group origin), rot, h, id, abut?, taper?, taperFloor?
  */
 export function buildCliff(p) {
+  // cliffs lane r1: a map without snow draws its massifs as natural jointed, bedded rock (art/rock-scarp.js) over this
+  // legacy mesh, which stays what gameplay measures; snow theatres keep the legacy mesh as it is (snow is frozen)
+  if (naturalCliff(p)) return buildNaturalCliff(p, legacyCliff, extendPolygonPastEdges);
   const h = p.h ?? 6, ox = p.x ?? 0, oz = p.z ?? 0, rot = p.rot ?? 0, c = Math.cos(rot), s = Math.sin(rot);
   const own = (p.artPoints || p.points || []).map((q) => (Array.isArray(q) ? q : [q.x, q.z]));
   // p.edge = {W, D, out}: a massif on a map edge carries on over the apron (world/edge-extend.js) instead of ending
@@ -464,6 +468,15 @@ export function buildCliff(p) {
   m.name = 'dressing:cliff';
   const grp = new THREE.Group(); grp.add(m); grp.name = 'dressing:cliff';
   return grp;
+}
+
+/** Is this massif drawn as natural rock (art/rock-scarp.js)? */
+const naturalCliff = (p) => !!p.theater && p.theater !== 'snow' && !p.legacy && p.natural !== false;
+const legacyCliff = (q) => buildCliff({ ...q, legacy: true });
+
+/** buildCliff's natural rock built ahead as a sliced job (engine/slice.js); buildCliff with the same `p` then takes it. */
+export function* prepareCliffG(p) {
+  if (naturalCliff(p)) yield* prepareNaturalCliffG(p, legacyCliff, extendPolygonPastEdges);
 }
 
 let LOG_GEO = null;

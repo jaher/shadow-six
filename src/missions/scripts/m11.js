@@ -18,7 +18,9 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { terrainRamp, terrainRampChain, terrainPrism } from '../../art/kit-terrain.js';
+import { terrainRamp, terrainRampChain } from '../../art/kit-terrain.js';
+import { terrainScarpG, rampGuards, groundOnDrifts } from '../../art/rock-scarp.js';
+import { runSync, runSliced, due } from '../../engine/slice.js';
 import { dressingMaterial, boxUV, boulderGeometry } from '../../art/dressing.js';
 import { paintedMaterial } from '../../art/kit-props.js';
 import { libraryVisual } from '../../art/building-props.js';
@@ -147,8 +149,10 @@ export function rigsImpossible(world) {
 
 /** Plateau / mesa (walkable top: wind-blown sand) or rock mass (bare rock top) over an eroded ochre rock face. art2
  * pass: the kit's PBR sets (art/kit-terrain.js, as M8 / M10 / M14), not the old procedural ripple / strata maps. */
-function prism(points, h, rocky = false) {
-  return terrainPrism(points, h, { top: rocky ? 'rockOchre' : 'sand', side: 'rockOchre' });
+function* prismG(points, h, rocky = false, o = {}) {
+  // cliffs lane r1: natural rock scarps (art/rock-scarp.js: jointed beds, gullies, a broken rim, fallen stone) in place of
+  // the extruded prisms; a level's top is the same outline at the same height, its face never forward of it near a foot
+  return yield* terrainScarpG(points, h, { top: rocky ? 'rockOchre' : 'sand', side: 'rockOchre', theater: 'desert', walkable: !rocky, ...o });
 }
 
 /** A white vertical oil-field tank (r, h): shell with weld rings, shallow cone roof, caged ladder, concrete plinth. */
@@ -362,13 +366,31 @@ function trackNetwork(tracks) {
 }
 
 /** Terrain prisms, ramps, crater, portals; lifted props; placeholder cliff meshes hidden. */
-export function buildVisuals(world, spec) {
+export function buildVisuals(world, spec) { return runSync(buildVisualsG(world, spec)); }
+
+/** buildVisuals as a sliced job (engine/slice.js): the levels' and rocks' scarps a slice at a time (cliffs lane r2). */
+export function* buildVisualsG(world, spec) {
   if (!world.scene || world._m11Visuals) return;
   world._m11Visuals = true;
   const root = new THREE.Group();
   root.name = 'm11:terrain';
-  for (const l of spec.levels || []) root.add(prism(l.poly, l.y - 0.02));
-  for (const r of spec.rocks || []) root.add(prism(r.poly, r.h, true));
+  // every level and rock knows the others (a face rises from a neighbour's top, or is buried in it), the ramps and the
+  // tunnel's portals keep the face plumb where they meet it
+  const masses = [...(spec.levels || []).map((l) => ({ poly: l.poly, top: l.y - 0.02 })), ...(spec.rocks || []).map((r) => ({ poly: r.poly, top: r.h }))];
+  const { plumb, keepOff } = rampGuards([...(spec.ramps || []), ...(spec.rampPads || []).map((q) => ({ a: [...q.a, q.y], b: [...q.b, q.y], width: q.width }))]);
+  // (the portal facade and its wing walls stand in a plumb face: within ~6 m of its middle, the relief back from 9.5 m — a
+  // joint opened beside the 9.4 m facade at 7 m showed the portal's inside past its jamb, faces audit r2)
+  for (const p of spec.portals || []) plumb.push([p.x, p.z, 9.5]);
+  const others = (k) => masses.filter((_, j) => j !== k);
+  const map = world.width > 0 ? [world.width, world.depth] : null;
+  for (const [k, l] of (spec.levels || []).entries()) root.add(yield* prismG(l.poly, l.y - 0.02, false, { id: `m11:level${k}`, neighbours: others(k), plumb, keepOff, map }));
+  const nl = (spec.levels || []).length;
+  // (a rock as tall as the levels beside it — the quarry's walls, which the ridge road crosses — keeps a flat top)
+  const levelTops = (spec.levels || []).map((l) => l.y - 0.02);
+  for (const [k, r] of (spec.rocks || []).entries()) {
+    root.add(yield* prismG(r.poly, r.h, true, { id: `m11:rock${k}`, neighbours: others(nl + k), plumb, keepOff, map,
+      flatTop: levelTops.some((t) => Math.abs(t - r.h) < 0.1) }));
+  }
   // the switchback up the escarpment: one mitred road with landings over the joint pads and retaining walls
   // (separate slabs crossed each other in blocky wedges at the joints)
   const R = spec.ramps || [];
@@ -380,7 +402,9 @@ export function buildVisuals(world, spec) {
     for (const p of spec.rampPads || []) root.add(rampMesh([...p.a, p.y - 0.01], [...p.b, p.y - 0.01], p.width, 0x8a7657));
     for (const r of R) root.add(rampMesh(r.a, r.b, r.width, 0x8a7657));
   }
+  if (due()) yield;
   if (spec.crater) root.add(oilCrater(spec.crater, spec.craterKeepOut, (x, z) => (typeof world.groundY === 'function' ? world.groundY(x, z) : 0) || 0));
+  if (due()) yield;
   // art2 pass: the dirt roads over the raised levels (ramp head → S portal loop, the ridge, the HQ plateau)
   if (spec.tracks?.length) { // one draw for all of them
     const m = new THREE.Mesh(trackNetwork(spec.tracks.map((t) => ({ ...t, y: t.y + 0.03 }))),
@@ -396,6 +420,7 @@ export function buildVisuals(world, spec) {
     root.add(portalMesh(p.x, p.z, p.rot, p.y));
   }
   world.scene.add(root);
+  groundOnDrifts(world, root);   // (the sand banked at the scarp's foot: the ground's own, art/rock-scarp.js)
   // the tunnel's rubble, hidden until it falls (tunnelRubble shows it; the load's warm-up frame draws it: warmShow)
   if (spec.rubble && !world._m11RubbleGrp) {
     const rb = rubbleGroup(world, spec.rubble);
@@ -476,6 +501,7 @@ export function m11Script(spec) {
     buildVisuals(world, spec);
     m11Tick(world);
   };
-  script.visuals = (world) => buildVisuals(world, spec);
+  script.visuals = (world) => runSliced(buildVisualsG(world, spec));   // (the loading screen draws between its slices)
+  script.hides = spec.hide || []; // the structures its visuals hide (map-builder: their dressing is never drawn, cliffs lane r1)
   return script;
 }

@@ -13,7 +13,8 @@
  */
 
 import * as THREE from 'three';
-import { terrainPrism, terrainRamp, terrainBed, RAMP_TONES } from '../../art/kit-terrain.js';
+import { terrainRamp, terrainBed, RAMP_TONES } from '../../art/kit-terrain.js';
+import { terrainScarp, rampGuards, groundOnDrifts } from '../../art/rock-scarp.js';
 import { rectPoly, plateauWalkways } from './m05.js';
 
 export const PLATEAU_Y = 4;
@@ -59,10 +60,12 @@ export function rampWalkways(a, b, width, steps) {
 /** Old flat colours of the prisms → [top, side] texture sets (art/dressing.js). */
 const PRISM_SETS = { 0x7d6a4c: ['sand', 'rockOchre'], default: ['sand', 'rockOchre'] }; // art pass: an eroded rock face, not ashlar
 
-function prism(points, h, top, side) {
-  // placeholder-art pass: textured escarpment (art/kit-terrain.js), same shape and height as the walk surface
+function prism(points, h, top, side, ramps = [], map = null) {
+  // cliffs lane r1: a natural rock scarp (art/rock-scarp.js: jointed beds, gullies, broken rim, fallen stone) in place of
+  // the extruded prism; the top is the same outline at the same height (the walk surface), the face never forward of it
   const T = PRISM_SETS[top] || PRISM_SETS.default;
-  return terrainPrism(points, h, { top: T[0], side: T[1] });
+  const { plumb, keepOff } = rampGuards(ramps);
+  return terrainScarp(points, h, { top: T[0], side: T[1], theater: 'desert', id: 'm08:plateau', plumb, keepOff, map });
 }
 
 /**
@@ -80,11 +83,12 @@ export function buildPlateauVisuals(world, spec) {
   world._m08Visuals = true;
   const root = new THREE.Group();
   root.name = 'm08:terrain';
-  root.add(prism(spec.plateau, PLATEAU_Y - 0.02, 0x7d6a4c, 0x5e4e38));
+  root.add(prism(spec.plateau, PLATEAU_Y - 0.02, 0x7d6a4c, 0x5e4e38, spec.ramps, world.width > 0 ? [world.width, world.depth] : null));
   const ground = (typeof world.terrain?.surfaceAt === 'function' ? (x, z) => world.terrain.surfaceAt(x, z) : null);
   for (const r of spec.ramps || []) root.add(rampMesh(r.a, r.b, r.width, 0x74644a, ground));
   for (const poly of spec.wadis || []) root.add(terrainBed(poly, 0.03, 'gravel'));
   world.scene.add(root);
+  groundOnDrifts(world, root);   // (the sand banked at the scarp's foot: the ground's own, art/rock-scarp.js)
   for (const id of spec.hide || []) { const o = world.structures?.get(id)?.object3d; if (o) o.visible = false; }
   for (const id of spec.lift || []) {
     const o = world.structures?.get(id)?.object3d;
@@ -120,5 +124,6 @@ export function m08Script(spec) {
     }
   };
   script.visuals = (world) => buildPlateauVisuals(world, spec);
+  script.hides = spec.hide || []; // the structures its visuals hide (map-builder: their dressing is never drawn, cliffs lane r1)
   return script;
 }

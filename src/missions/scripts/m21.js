@@ -193,6 +193,9 @@ export function m21Script(w) {
   w.onBelTick(() => atGunTick(w));
   w.onBelTick(() => rangeTick(w)); // the firing line at practice (castle pass)
 }
+/** The structures whose visual the art draws its own way (map-builder: no natural-rock dressing for them, cliffs lane r1):
+ * the crag, which m21-art.js swaps for its own convex rock parts. */
+m21Script.hides = ['crag'];
 // the castle's meshes alone (the art pass, its textures): built by Game as the load ends (sliced), found built by the
 // script
 m21Script.visuals = (w) => runSliced(buildCastleVisualsG(w));

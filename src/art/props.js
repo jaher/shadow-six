@@ -30,7 +30,7 @@ import { buildFuelDrumStack } from './fuel-drums.js';
 import { buildMgPlatform } from './mg-platform.js';
 import { isBreakableGate } from '../world/breakables.js';
 import { addCableNode } from './cable-attach.js';
-import { buildRocks, buildCliff, buildWall, buildTent, buildRuins, buildSandbags, buildCrates, buildGenerator, buildLattice, buildPole } from './dressing.js';
+import { buildRocks, buildCliff, prepareCliffG, buildWall, buildTent, buildRuins, buildSandbags, buildCrates, buildGenerator, buildLattice, buildPole } from './dressing.js';
 import { buildStooks, buildGardenBeds } from './wheat-stooks.js';
 import { buildBufferStop } from './buffer-stop.js';
 import { buildExplosivesCase } from './explosives-case.js';
@@ -230,8 +230,22 @@ const dressingOn = (ctx) => !!ctx && ctx.library !== false && ctx.dressing !== f
 /** Rock massifs on a map edge carry on over the scenery apron (world/edge-extend.js); null without a map / apron. */
 const cliffEdge = (ctx) => (ctx?.world?.width > 0 && ctx.apron !== false ? { W: ctx.world.width, D: ctx.world.depth, out: (ctx.apronWidth ?? CONFIG.apron.width) + 12 } : null);
 
+/** A massif's buildCliff parameters (the prop's, resolved) on this map. */
+const cliffParams = (p, ctx) => ({ ...p, edge: cliffEdge(ctx), theater: ctx.theater, natural: p.mat !== 'stone' && !ctx.hidden?.has(p.id) });
+
+/**
+ * A prop's heavy procedural build ahead of buildProp, as a sliced job (engine/slice.js): a natural rock massif
+ * (art/rock-scarp.js — the E08 bluff was one ~190 ms task, cliffs verify r1); buildProp with the same params takes it.
+ */
+export function* prepareProp(type, params, ctx) {
+  if (type !== 'cliff' || !dressingOn(ctx) || params.visual === false) return;
+  yield* prepareCliffG(cliffParams({ ...PROP_DEFAULTS.cliff, ...params, type }, ctx));   // (as buildPlaceholderProp hands it on)
+}
+
 const BUILDERS = {
-  cliff: (p, def, ctx) => (dressingOn(ctx) ? buildCliff({ ...p, edge: cliffEdge(ctx) }) : box(p.w, p.h ?? 1, p.d, def.mat || 'rock')),
+  // (cliffs lane r1: natural rock on the maps without snow — not for built work, `mat: 'stone'` levels and parapets, nor
+  // for a massif the mission script hides and draws its own way)
+  cliff: (p, def, ctx) => (dressingOn(ctx) ? buildCliff(cliffParams(p, ctx)) : box(p.w, p.h ?? 1, p.d, def.mat || 'rock')),
   ruins: (p, def, ctx) => {
     if (!dressingOn(ctx)) return box(p.w, p.h ?? 1, p.d, def.mat || 'stone');
     if (p.variant === 'tower_ruin') return buildRuinTower(p); // M3's start: a ruined fieldstone watchtower (art/ruin-tower.js)
