@@ -1516,3 +1516,14 @@ User: "check there are no missing surfaces or we see triangles from the back and
   interior_dark, thin tube ends under 3 cm, and the Paris living_city trees. The trunk caps and wire winding are held
   in snow theatres. The m06 wagon tarp-end wedge and two thin m16 wall-edge strips are dark but read as shade at the
   game camera.
+
+## 2026-12-05: Debug level select thumbnails retaken and reassigned (ui/debug-thumbs)
+- **User:** "Screenshots in debug session should be reassigned retakeb". The debug select's tiles showed captures kept
+  in IndexedDB (`dbg:<id>`) from each level's first debug play, never refreshed and not moved by the 12-04 renumbering,
+  so M15..M21 showed the wrong missions (M15 the Butcher's pool, M21 Paris).
+- **Fix:** 31 retaken thumbnails ship in assets/ui/debug-thumbs/ (tools/ui/debug-thumbs.mjs, 480x270, ~23 KB each,
+  fetched only when the select opens); live captures are stamped `ids2:<build>` and retaken on the next debug play
+  after any new build; unstamped (pre-renumbering) captures are never shown and are swept. Tile order: fresh live
+  capture, shipped thumbnail, colour/icon. No other per-mission local data was missed by the renumbering.
+- **Gates:** unit 3190/0, GPU debug-thumbs/debug-select/keys/deeplink/absent/touch ok (dev + web build), sim-trace
+  m03/m15/m16 identical, navcache 16/16 unchanged, asset budget +0.72 MB. Media: commandos-shots/debug-thumbs/.

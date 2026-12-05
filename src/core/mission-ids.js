@@ -24,6 +24,13 @@
  * @module core/mission-ids
  */
 
+/**
+ * Version of the mission ids: 1 before the renumbering, 2 since (the ids follow the campaign order). A record keyed by
+ * mission ids that cannot say which ids it was written on (the debug level select's thumbnails, debug/debug-thumbs.js)
+ * carries it, so one from before the renumbering is never taken for today's mission of the same id.
+ */
+export const IDS_VERSION = 2;
+
 /** old id → new id. */
 export const RENUMBERED = Object.freeze({ m21: 'm15', m15: 'm16', m16: 'm17', m17: 'm18', m18: 'm19', m19: 'm20', m20: 'm21' });
 

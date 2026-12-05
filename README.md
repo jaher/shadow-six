@@ -239,9 +239,11 @@ Add `?debug` to the URL (`?debug=1`, `?debug=cones` and any other value work too
 `http://localhost:8080/?debug` or `https://jaher.github.io/shadow-six/?debug`. The game skips the title splash and
 opens **DEBUG LEVEL SELECT**: every mission in the mission list, grouped as *Behind Enemy Lines* (by mission number),
 *Lights Out* (our expansion campaign: the missions finished so far) and *Sandbox / test maps*, each with its number,
-name, theater colour and icon, and a thumbnail once you have played it in debug mode (a small capture cached in the
-browser). New missions appear by themselves. Click or tap a level, or use the arrow keys and Enter. Esc (or *Main
-menu*) goes to the normal title.
+name, theater colour and icon, and a thumbnail: the one shipped with the game (`assets/ui/debug-thumbs/`, retaken from
+the real game by `node tools/ui/debug-thumbs.mjs` whenever the art changes: commit the jpgs and `thumbs.json`), or,
+once you have played the level in debug mode on this build, a capture of your own play cached in the browser (taken
+again after every new build; older ones are dropped). New missions appear by themselves. Click or tap a level, or use
+the arrow keys and Enter. Esc (or *Main menu*) goes to the normal title.
 
 Options in the overlay, remembered in `localStorage` (those marked * apply on the next launch):
 

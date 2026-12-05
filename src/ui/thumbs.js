@@ -68,6 +68,62 @@ export async function delThumb(key) {
   } catch { /* ignore */ }
 }
 
+/** Key range of the keys that start with `prefix` (string keys). */
+const range = (prefix) => globalThis.IDBKeyRange?.bound(prefix, `${prefix}￿`);
+
+/**
+ * Delete, in one readwrite transaction, every thumbnail whose key starts with `prefix` and for which `drop(value, key)`
+ * is true (the value is read inside the same transaction, so a write that lands meanwhile is judged, not lost).
+ * @returns {Promise<string[]>} the keys deleted
+ */
+export async function dropThumbs(prefix, drop) {
+  const gone = new Set();
+  for (const [k, v] of mem) if (k.startsWith(prefix) && drop(v, k)) { mem.delete(k); gone.add(k); }
+  const d = await db();
+  if (!d) return [...gone];
+  try {
+    await new Promise((res) => {
+      const tx = d.transaction(STORE, 'readwrite');
+      const rq = tx.objectStore(STORE).openCursor(range(prefix));
+      rq.onsuccess = () => {
+        const c = rq.result;
+        if (!c) return;
+        if (typeof c.key === 'string' && c.key.startsWith(prefix) && drop(c.value, c.key)) {
+          c.delete(); // (the in-memory copy was judged above: a newer write kept there stays)
+          gone.add(c.key);
+        }
+        c.continue();
+      };
+      tx.oncomplete = () => res();
+      tx.onerror = () => res();
+      tx.onabort = () => res();
+    });
+  } catch { /* ignore */ }
+  return [...gone];
+}
+
+/** Every stored [key, value] whose key starts with `prefix` (tests, tools). */
+export async function listThumbs(prefix) {
+  const out = new Map();
+  const d = await db();
+  if (d) {
+    try {
+      await new Promise((res) => {
+        const rq = d.transaction(STORE).objectStore(STORE).openCursor(range(prefix));
+        rq.onsuccess = () => {
+          const c = rq.result;
+          if (!c) return res();
+          if (typeof c.key === 'string' && c.key.startsWith(prefix)) out.set(c.key, c.value);
+          c.continue();
+        };
+        rq.onerror = () => res();
+      });
+    } catch { /* ignore */ }
+  }
+  for (const [k, v] of mem) if (k.startsWith(prefix)) out.set(k, v); // (a write still in flight is the newest)
+  return [...out];
+}
+
 /** Grab `canvas` into a w×h JPEG data URL (object-fit: cover), or null. */
 export function captureThumb(canvas, w = 512, h = 288) {
   try {

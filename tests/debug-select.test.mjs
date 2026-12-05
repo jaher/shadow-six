@@ -28,6 +28,15 @@ export default async function debugSelect(page, t) {
   const bel = sel.tiles.filter((id) => /^m(0[1-9]|[1-9]\d)$/.test(id));
   t.equal(bel.join(), [...bel].sort().join(), 'BEL tiles in campaign-number order');
   t(sel.splash !== 'splash', 'boot splash skipped');
+  // a fresh browser: every tile shows its own shipped thumbnail (src/debug/debug-thumbs.js, assets/ui/debug-thumbs/)
+  await page.waitForFunction(() => [...document.querySelectorAll('#dbg-select .dbg-thumb')].every((th) => th.dataset.thumb), null, { timeout: 15000 });
+  const thumbs = await page.evaluate(() => [...document.querySelectorAll('#dbg-select .dbg-tile')].map((b) => {
+    const th = b.querySelector('.dbg-thumb');
+    return { id: b.dataset.mission, kind: th.dataset.thumb, bg: th.style.backgroundImage };
+  }));
+  const noPic = thumbs.filter((x) => x.kind !== 'shipped' || !x.bg.includes(`debug-thumbs/${x.id}.jpg`));
+  t(!noPic.length, `every tile has its thumbnail (${noPic.map((x) => `${x.id}:${x.kind}`).join(' ')})`);
+  await page.waitForTimeout(300); // (the pictures in)
   await t.shot('debug-select');
 
   t.equal(sel.tiles.join(), (await page.evaluate(() => window.shadowSix.debug.mode.order())).join(), 'PageDown order = the select order');

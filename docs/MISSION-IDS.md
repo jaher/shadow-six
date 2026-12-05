@@ -42,7 +42,13 @@ runs. The renumbering is master's commits "Renumber BEL mission ids (1/2)" (ever
   two missions.)
 - **Records.** Careers (`shadowsix.career.v1.BEL`, record v1/v2 → v3), quick / slot / auto saves and exported saves
   (snapshot v1 → v2) and the profiles' last operation are mapped from the old ids once, when read; they are written
-  back on the new ids. The walkthrough's remembered timeline is read from its old key once.
+  back on the new ids. The walkthrough's remembered timeline is read from its old key once. The debug level select's
+  cached captures (IndexedDB `dbg:<id>`) cannot say which ids they were filed under, so they are not moved: a capture
+  carries the ids version and the build it was made by (`src/debug/debug-thumbs.js`), one without them is never
+  shown, is deleted and is retaken; until then the tile shows the shipped `assets/ui/debug-thumbs/<id>.jpg`. The other
+  browser-stored records hold no renamed id to map: the debug, audio and UI options name no mission; the tips seen
+  name only m00–m03 tips; the save slots' metadata and thumbnails are keyed by slot (the slot's mission and number come
+  from its save, migrated).
 
 ## Moving a branch that forked before the renumbering
 
