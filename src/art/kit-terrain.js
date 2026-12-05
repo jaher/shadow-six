@@ -13,8 +13,12 @@
 import * as THREE from 'three';
 import { trenchRuin } from './ruin-walls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { dressingMaterial, boxUV, consolidate, rng, seedOf, boulderGeometry } from './dressing.js';
+import { dressingMaterial, boxUV, consolidate, rng, seedOf, boulderGeometry, fbm } from './dressing.js';
 import { paintedMaterial, iceFloe, snowCrustMaterial } from './kit-props.js';
+import { setGameplayGeometry } from '../engine/gameplay-geometry.js';
+import { craterShape, sst, CRATER_FLOOR, CRATER_SKIRT_LIFT, SKIRT_FROM } from './crater-shape.js';
+
+export { CRATER_FLOOR, CRATER_SKIRT_LIFT };
 
 function mesh(geo, mat, shadow = true) {
   const m = new THREE.Mesh(geo, mat);
@@ -142,43 +146,302 @@ export function buildTrench(points, { width = 1.6, theater = 'temperate', id = '
 
 // ------------------------------------------------------------------------------------------ crater
 
-/** Shell / bomb crater (local frame): scorched floor, a thrown-up earth rim, clods and stones. */
-export function buildCraterKit(p, theater = 'temperate') {
-  const r = p.r ?? 3, g = new THREE.Group(); g.name = 'kit:crater';
-  const R = rng(seedOf(p.id ?? `${p.x},${p.z}`)), rocky = /rock/.test(String(p.variant || ''));
-  const earth = theater === 'desert' ? 'sand' : 'mud';
-  const prof = [[r * 0.05, 0.03], [r * 0.5, 0.05], [r * 0.72, 0.16], [r * 0.86, 0.32], [r * 0.95, 0.3], [r * 1.08, 0.12], [r * 1.25, 0.0]];
-  const geo = new THREE.LatheGeometry(prof.map(([a, y]) => new THREE.Vector2(a, y)), 36, 0, Math.PI * 2);
-  const P = geo.attributes.position;
-  for (let i = 0; i < P.count; i++) { // ragged rim: radial + height noise
-    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), n = 1 + 0.08 * Math.sin(a * 5 + 1.3) + 0.05 * Math.sin(a * 11 + 0.4);
-    P.setXYZ(i, x * n, y * (0.8 + 0.4 * (0.5 + 0.5 * Math.sin(a * 7 + 2.1))), z * n);
+/** A per-point hash in [0, 1) (vertex grain: no smoothing). */
+const hash2 = (x, z, s) => { let h = Math.imul(Math.floor(x) | 0, 374761393) ^ Math.imul(Math.floor(z) | 0, 668265263) ^ s; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+/**
+ * Albedo gain per theatre on the crater's earth (temperate: the library's mud — churned, clodded, contrasty — at its
+ * own tone, which M6 / M19 read as craters). The desert takes the drawn sand itself (CRATER_DESERT): the mud lifted ×5
+ * to the sand's tone read as a soft smudge with a pale, fibrous straw halo (faces audit fix round 1).
+ */
+const CRATER_GAIN = { temperate: [1.03, 1.0, 0.97] };
+/**
+ * The desert crater (linear colours over the library's `sand`, the set the shelf / plateau tops are drawn with — the
+ * ground's own tone at k = 1): `scorch` the soot-blackened, burnt sand the blast left in the bowl and along its rays;
+ * `bake` how far the sun's side of the walls is lifted and the far side dropped (the 0.3–0.4 m lip barely shades
+ * itself under a 55° desert sun); `crest` the lit line along the lip's top.
+ */
+const CRATER_DESERT = { scorch: [0.34, 0.31, 0.3], bake: 2.4, crest: 0.2 };
+
+/**
+ * Shell / bomb crater (local frame, heights over the ground: lay it on the drawn terrain with drapeOnGround, which the
+ * map builder does once the terrain exists — `userData.drape`). The shape is art/crater-shape.js craterShape: the SAME
+ * profile the gameplay ground is made of (the terrain handle's groundY adds craterReliefField under every crater), so
+ * the units' feet, a man lying down, the physics heightfield and the vision cones stand on what is drawn here. A
+ * heightfield wound up (every triangle's normal y > 0), irregular all round:
+ *  - the floor at grade (CRATER_FLOOR over the ground: never a raised disc), scorched, blotched with soot;
+ *  - the inner wall steepening to a thrown-up lip whose crest wanders in radius and height, with slumped low notches;
+ *  - the ejecta apron outside it, thrown further in a few lobes, scorch rays across it; its outer part a skirt that fades
+ *    out into the ground (vertex alpha with a ragged noise edge, CRATER_SKIRT_LIFT over it with a polygon offset:
+ *    no hard cut-out edge, nothing flush with the terrain);
+ *  - temperate: clods in clumps on the lip and the apron (a big one in each), strays further out, a little spoil on the
+ *    floor; desert: the burnt sand with its light and shade baked in (`sun`: the mission's sun, world, toward it) and a
+ *    lit crest, a few larger flat stones (weathered ochre rock) instead of the clods; `crater_rocky`: shattered rock.
+ * Draws: the body (earth + clods, one mesh, casting: the lip's shadow in the bowl, the clods'), the skirt (blended, no
+ * shadow), the rocks / stones. Gameplay measures none of it (engine/gameplay-geometry.js: NO_GAMEPLAY): the relief is
+ * in the ground itself; the stones and clods are low (≤ ~0.12 m over the sheet) and nothing stands on them.
+ * @param {object} p the crater structure {x, z, r, id, variant}
+ * @param {string} [theater] @param {{sun?: number[]}} [o] sun: world direction toward the sun (desert light bake)
+ */
+export function buildCraterKit(p, theater = 'temperate', o = {}) {
+  const S = craterShape(p), { r, H, R, sn, lobes, floorR, crestR, outerR, lobe, heightAt } = S;
+  const g = new THREE.Group(); g.name = 'kit:crater';
+  const rocky = /rock/.test(String(p.variant || '')), desert = theater === 'desert';
+  const earth = desert ? 'sand' : 'mud', gain = desert ? [1, 1, 1] : CRATER_GAIN.temperate;
+  // the sun in the kit's frame (its group turns by −rot: local = R(rot)·world)
+  const sun = new THREE.Vector3(...(o.sun || [0.3, 0.8, 0.5])).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), p.rot ?? 0);
+  /** Tone (a multiplier of the earth's albedo) at local (x, z), polar (ρ, a). */
+  const tone = (x, z, rho, a) => {
+    const fR = floorR(a), cR = crestR(a), oR = outerR(a);
+    const soot = fbm(x * 0.8, 2.5, z * 0.8, sn + 13, 3), fine = fbm(x * 3.1, 4.5, z * 3.1, sn + 19, 2);
+    const ray = Math.max(0, fbm(a * 3.2, 3.5, rho * 0.6, sn + 17, 3)) * 1.8;          // scorch rays out from the centre
+    const spoil = Math.max(0, fbm(x * 0.55 + 3.1, 5.5, z * 0.55, sn + 29, 3) - 0.12) * 1.6;  // fallen-back earth, lighter
+    if (desert) {
+      // [k, scorch 0..1]: the bowl burnt black-brown in ragged patches with paler fallen-back spoil between, the wall
+      // clearing toward the lip in streaks, the lip lumpy light and dark, the apron the sand itself with the blast's rays
+      // across it; grain at the sheet's own scale (~0.3 m): irregular at every scale, never a smooth dish
+      const grain = (hash2(x * 3.3, z * 3.3, sn) - 0.5) * 0.2, blot = sst(-0.15, 0.3, fbm(x * 1.25, 8.5, z * 1.25, sn + 31, 3));
+      const streak = Math.max(0, fbm(a * 7.5, 9.5, rho * 1.4, sn + 37, 2)) * 1.6;
+      let k, s;
+      if (rho <= fR) { k = 0.78 + 0.12 * fine + 0.3 * spoil + grain; s = Math.max(0, Math.min(1, 0.42 + 0.5 * blot + 0.15 * soot - 0.6 * spoil)); }
+      else if (rho <= cR) {
+        const t = (rho - fR) / (cR - fR);
+        k = 0.8 + 0.26 * t + 0.1 * fine + grain;
+        s = Math.max(0, Math.min(1, (0.4 + 0.45 * blot) * (1 - t) ** 1.1 + 0.45 * streak * t * (1 - t) * 2 + 0.3 * ray * t * (1 - t) - 0.4 * spoil * (1 - t)));
+      } else {
+        const u = Math.min(1, (rho - cR) / (oR - cR)), lump = fbm(a * 9, 10.5, rho * 2, sn + 43, 2);
+        k = 1.04 - 0.05 * u + 0.08 * fine + 0.12 * lump * (1 - u) + grain * (1 - 0.6 * u);
+        const spat = sst(0.3, 0.55, fbm(x * 2.2, 11.5, z * 2.2, sn + 47, 2)) * (1 - u);   // spatter: blown-out soot
+        s = Math.max(0, Math.min(0.75, (0.5 * ray + 0.3 * streak) * (1 - u) ** 1.2 * (0.6 + 0.4 * soot) + 0.45 * spat));
+        k -= 0.05 * (1 - u);
+      }
+      if (rho > fR && rho < fR + 0.1) k *= 0.86 + 0.14 * ((rho - fR) / 0.1);           // the wall's foot in its own shade
+      return [Math.max(0.3, Math.min(1.25, k)), s];
+    }
+    let k;
+    if (rho <= fR) k = 0.4 + 0.16 * soot + 0.1 * fine + 0.3 * spoil;                     // scorched floor, blotched
+    else if (rho <= cR) { const t = (rho - fR) / (cR - fR); k = 0.46 + 0.6 * t ** 1.3 + 0.1 * soot + 0.06 * fine - 0.2 * ray * t + 0.2 * spoil * (1 - t); }
+    else { const u = Math.min(1, (rho - cR) / (oR - cR)); k = 1.07 - 0.07 * u + 0.05 * fine - 0.22 * ray * (1 - u) * (0.6 + 0.4 * soot); }
+    if (rho > fR && rho < fR + 0.1) k *= 0.88 + 0.12 * ((rho - fR) / 0.1);            // the wall's foot in its own shade
+    return [Math.max(0.28, Math.min(1.14, k)), 0];
+  };
+  // ---- the heightfield: a centre vertex, then rings placed on each spoke's own landmarks (the floor's edge and the
+  // crest are rings: the profile's kinks are drawn exactly); one sheet (normals across the whole of it: no crease where
+  // the body hands over), cut at SKIRT_FROM into the opaque body and the fading skirt (the sheet is draped vertex by
+  // vertex on a ground with 0.25 m facets and the desert's nebkha mounds: spaced ~0.3 m over the floor and the wall,
+  // ~0.3 m round its rim, its chords never dip under the ground between two vertices — a 5 m crater's floor at 0.8 m
+  // spacing did, by up to 3 cm, on M10's mounds: tools/art/zfight.mjs)
+  const NA = Math.max(36, Math.min(120, Math.round((2 * Math.PI * r * 1.15) / 0.32)));
+  const n0 = Math.max(3, Math.ceil((0.47 * r) / 0.3)), n1 = Math.max(6, Math.ceil((0.39 * r) / 0.3));
+  const RINGS = [...Array.from({ length: n0 }, (_, i) => [0, (i + 1) / n0]),
+    ...Array.from({ length: n1 }, (_, i) => [1, 1 - (1 - (i + 1) / n1) ** 1.25]),   // (denser toward the crest)
+    [2, 0.1], [2, 0.24], [2, SKIRT_FROM], [2, 0.55], [2, 0.7], [2, 0.85], [2, 1]];
+  const CUT = RINGS.findIndex(([z, f]) => z === 2 && f === SKIRT_FROM), NS = RINGS.length;
+  const ringRho = (a, [zone, f]) => {
+    const fR = floorR(a), cR = crestR(a), oR = outerR(a);
+    return zone === 0 ? fR * f : zone === 1 ? fR + (cR - fR) * f : cR + (oR - cR) * f;
+  };
+  const pos = [], tk = [], ts = [], alp = [], pol = [];
+  const put = (x, y, z, rho, a, al) => { pos.push(x, y, z); const [k, s] = tone(x, z, rho, a); tk.push(k); ts.push(s); alp.push(al); pol.push(rho, a); };
+  put(0, heightAt(0, 0), 0, 0, 0, 1);
+  for (let j = 0; j < NA; j++) {
+    const a = (j / NA) * Math.PI * 2;
+    for (const sp of RINGS) {
+      const rho = ringRho(a, sp), x = Math.cos(a) * rho * r, z = Math.sin(a) * rho * r;
+      // (the skirt's alpha: 1 where it meets the body, out to 0 at the edge along a ragged, noisy line)
+      const t = Math.max(0, (sp[1] - SKIRT_FROM) / (1 - SKIRT_FROM)) * (sp[0] === 2 ? 1 : 0);
+      const al = sp[0] === 2 && sp[1] >= 1 ? 0 : Math.max(0, Math.min(1, 1.3 * (1 - t) ** 1.2 + 0.5 * fbm(x * 1.1, 6.5, z * 1.1, sn + 23, 3) * t));
+      put(x, heightAt(rho, a), z, rho, a, al);
+    }
   }
-  geo.computeVertexNormals();
-  // scorched floor fading out to the thrown-up rim: per-vertex darkening by distance from the centre
-  const flat = boxUV(geo.toNonIndexed(), 1.8), FP = flat.attributes.position, col = new Float32Array(FP.count * 3);
-  for (let i = 0; i < FP.count; i++) {
-    const t = Math.min(1, Math.hypot(FP.getX(i), FP.getZ(i)) / (r * 0.95)), k = 0.42 + 0.58 * t * t;
-    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k;
+  const V = (j, i) => 1 + ((j + NA) % NA) * NS + i, idxAll = [], idxBody = [], idxSkirt = [];
+  for (let j = 0; j < NA; j++) {
+    idxBody.push(0, V(j + 1, 0), V(j, 0));                       // (wound so the normal points up: a heightfield over x-z)
+    for (let i = 0; i + 1 < NS; i++) (i < CUT ? idxBody : idxSkirt).push(V(j, i), V(j + 1, i), V(j, i + 1), V(j + 1, i), V(j + 1, i + 1), V(j, i + 1));
   }
-  flat.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const bowl = mesh(flat, craterMaterial(earth), false); // added after consolidate (it keeps its colour attribute)
-  const n = Math.round(r * (rocky ? 6 : 3));
-  for (let k = 0; k < n; k++) {
-    const s = 0.1 + R() * (rocky ? 0.35 : 0.18), a = R() * 6.28, d = r * (0.8 + R() * 0.7);
-    const b = mesh(boulderGeometry(s, s * 0.6, s * 0.8, Math.floor(R() * 1e9), 2), dressingMaterial(rocky ? 'rockDark' : earth));
-    b.position.set(Math.cos(a) * d, 0.02, Math.sin(a) * d); b.rotation.y = R() * 6.3;
-    g.add(b);
+  idxAll.push(...idxBody, ...idxSkirt);
+  const full = new THREE.BufferGeometry();
+  full.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  full.setIndex(idxAll);
+  full.computeVertexNormals();
+  const N3 = full.attributes.normal.array, nv = pos.length / 3, col = new Float32Array(nv * 4);
+  // colours: the tone, the scorch, and (desert) the light baked in — each vertex's normal against the sun, relative to
+  // flat ground (the sun's side of the walls lifted, the far side and the wall's foot dropped), and the lit crest line
+  const sc = CRATER_DESERT.scorch, upL = sun.y;
+  for (let v = 0; v < nv; v++) {
+    let k = tk[v];
+    if (desert) {
+      const rho = pol[2 * v], a = pol[2 * v + 1], cR = crestR(a);
+      const nl = N3[3 * v] * sun.x + N3[3 * v + 1] * sun.y + N3[3 * v + 2] * sun.z;
+      const toward = Math.cos(a) * sun.x + Math.sin(a) * sun.z;                    // this spoke runs toward the sun
+      k *= Math.max(0.55, 1 + CRATER_DESERT.bake * (nl - upL));
+      k *= 1 + CRATER_DESERT.crest * Math.exp(-(((rho - cR) * r / 0.16) ** 2)) * (0.55 + 0.45 * Math.max(0, toward + 0.3));
+    }
+    const s = ts[v];
+    col[4 * v] = k * gain[0] * (1 - s + s * sc[0]); col[4 * v + 1] = k * gain[1] * (1 - s + s * sc[1]); col[4 * v + 2] = k * gain[2] * (1 - s + s * sc[2]);
+    col[4 * v + 3] = alp[v];
   }
-  consolidate(g);
-  g.add(bowl);
+  /** The part of the sheet `idx` uses (its vertices compacted, the sheet's normals kept); colour alpha only if asked. */
+  const part = (idx, alpha) => {
+    const map = new Map(), P = [], Nn = [], C = [], U = [], I = [];
+    for (const v of idx) {
+      let w = map.get(v);
+      if (w === undefined) {
+        w = map.size; map.set(v, w);
+        P.push(pos[3 * v], pos[3 * v + 1], pos[3 * v + 2]); Nn.push(N3[3 * v], N3[3 * v + 1], N3[3 * v + 2]);
+        C.push(col[4 * v], col[4 * v + 1], col[4 * v + 2]); if (alpha) C.push(col[4 * v + 3]);
+        U.push(pos[3 * v] / (desert ? 2.5 : 1.8), pos[3 * v + 2] / (desert ? 2.5 : 1.8));
+      }
+      I.push(w);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(C, alpha ? 4 : 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    geo.setIndex(I);
+    return geo;
+  };
+  const body = part(idxBody, false), skirt = part(idxSkirt, true);
+  full.dispose();
+  // ---- clods / stones: clumps on the lip and the apron (the throw lobes get them), strays further out, spoil on the
+  // floor. Low (≤ ~0.12 m over the sheet): nothing stands on them (gameplay measures none of the kit)
+  const earthParts = [body], rockParts = [], stoneParts = [];
+  const surf = (x, z) => heightAt(Math.hypot(x, z) / r, Math.atan2(z, x));
+  const clod = (x, z, s, rock) => {
+    const ry = Math.min(0.17, s * (0.5 + R() * 0.25)), geo = boulderGeometry(s * (0.8 + R() * 0.4), ry, s * (0.7 + R() * 0.3), Math.floor(R() * 1e9), s > 0.14 ? 2 : 1);
+    geo.rotateY(R() * Math.PI * 2);
+    geo.translate(x, surf(x, z) - ry * 0.35, z);                // bedded in: no clod balanced on a point
+    if (rock) { rockParts.push(geo); return; }
+    const k = 0.62 + R() * 0.4, c = new Float32Array(geo.attributes.position.count * 3); // clods of churned subsoil
+    for (let i = 0; i < c.length; i += 3) { c[i] = k * gain[0]; c[i + 1] = k * gain[1]; c[i + 2] = k * gain[2]; }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    earthParts.push(geo);
+  };
+  if (desert && !rocky) {
+    // fewer, larger flat stones: blast-broken caliche and sandstone slabs on the lip and the apron, a couple thrown out
+    const stone = (x, z, w) => {
+      const ry = Math.min(0.13, w * (0.26 + R() * 0.12)), geo = boulderGeometry(w * (0.8 + R() * 0.35), ry, w * (0.6 + R() * 0.3), Math.floor(R() * 1e9), 2);
+      geo.rotateY(R() * Math.PI * 2);
+      geo.translate(x, surf(x, z) - ry * 0.4, z);
+      stoneParts.push(geo);
+    };
+    const nClumps = Math.max(2, Math.round(r * 0.55));
+    for (let c = 0; c < nClumps; c++) {
+      const a = (c < lobes.length ? lobes[c][0] : R() * Math.PI * 2) + (R() - 0.5) * 0.6;
+      const d = r * (crestR(a) + 0.02 + R() * 0.3), cx = Math.cos(a) * d, cz = Math.sin(a) * d, n = 2 + Math.floor(R() * 3);
+      for (let k = 0; k < n; k++) {
+        const b = R() * Math.PI * 2, e = (0.25 + R() * 0.45) * Math.sqrt(R()) * (k ? 1 : 0.2);
+        stone(cx + Math.cos(b) * e, cz + Math.sin(b) * e, k ? 0.16 + R() * 0.14 : 0.32 + R() * 0.18);
+      }
+    }
+    for (let k = 0, n = Math.max(2, Math.round(r * 0.5)); k < n; k++) {               // strays, thrown further
+      const a = R() * Math.PI * 2, d = r * (1.15 + R() * 0.4) * (1 + lobe(a) * 0.5);
+      stone(Math.cos(a) * d, Math.sin(a) * d, 0.14 + R() * 0.12);
+    }
+    // grit: pebbles and small clods strewn over the bowl, thickest on the lip and thinning out over the apron
+    for (let k = 0, n = Math.round(r * 9); k < n; k++) {
+      const a = R() * Math.PI * 2, f = R(), d = r * (f < 0.35 ? 0.85 * Math.sqrt(R()) : crestR(a) + (R() - 0.3) * 0.5);
+      const w = 0.035 + R() * R() * 0.07, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const geo = boulderGeometry(w, w * (0.45 + R() * 0.3), w * (0.7 + R() * 0.3), Math.floor(R() * 1e9), 1);
+      geo.translate(x, surf(x, z) - w * 0.2, z);
+      stoneParts.push(geo);
+    }
+  } else {
+    const sizeK = rocky ? 1.55 : 1;
+    const nClumps = Math.max(3, Math.round(r * (rocky ? 1.4 : 1.1)));
+    for (let c = 0; c < nClumps; c++) {
+      const a = (c < lobes.length ? lobes[c][0] : R() * Math.PI * 2) + (R() - 0.5) * 0.6;
+      const d = r * (crestR(a) - 0.04 + R() * 0.34), cx = Math.cos(a) * d, cz = Math.sin(a) * d;
+      const n = 4 + Math.floor(R() * (rocky ? 6 : 6)), spread = 0.2 + R() * 0.25 + r * 0.05;
+      for (let k = 0; k < n; k++) {
+        const b = R() * Math.PI * 2, e = spread * Math.sqrt(R()) * (k ? 1 : 0.25), s = (k ? 0.05 + R() * 0.11 : 0.17 + R() * 0.12) * sizeK;
+        clod(cx + Math.cos(b) * e, cz + Math.sin(b) * e, s, rocky && (k === 0 || R() < 0.6));
+      }
+    }
+    for (let k = 0, n = Math.round(r * (rocky ? 2 : 1.4)); k < n; k++) { // strays, thrown further
+      const a = R() * Math.PI * 2, d = r * (1.1 + R() * 0.5) * (1 + lobe(a) * 0.6);
+      clod(Math.cos(a) * d, Math.sin(a) * d, (0.04 + R() * 0.07) * sizeK, rocky && R() < 0.5);
+    }
+    for (let k = 0, n = Math.max(1, Math.round(r * 0.5)); k < n; k++) { // spoil fallen back onto the floor
+      const a = R() * Math.PI * 2, d = r * 0.35 * Math.sqrt(R());
+      clod(Math.cos(a) * d, Math.sin(a) * d, (0.04 + R() * 0.05) * sizeK, false);
+    }
+  }
+  const em = mesh(mergeGeometries(earthParts, false), craterMaterial(earth), true); // (the lip's shadow in the bowl, the clods')
+  em.geometry.userData.craterSheet = idxBody.length / 3;          // (its first triangles are the heightfield: tests)
+  em.name = 'kit:crater';
+  g.add(em);
+  const sm = mesh(skirt, craterMaterial(earth, true), false);
+  sm.name = 'kit:crater_skirt'; sm.renderOrder = -1;
+  // (it stays in the AO prepass: left out, the body's edge stood as a step over the ground there and AO drew a dark crease)
+  g.add(sm);
+  for (const [parts, set] of [[rockParts, 'rockDark'], [stoneParts, 'rockOchre']]) {
+    if (!parts.length) continue;
+    const rm = mesh(mergeGeometries(parts, false), dressingMaterial(set), set === 'rockOchre');
+    rm.name = 'kit:crater';
+    g.add(rm);
+  }
+  for (const q of [...earthParts, ...rockParts, ...stoneParts]) q.dispose();
+  // gameplay measures none of it: the crater's relief is the ground itself (art/terrain.js groundY + craterReliefField)
+  for (const m of g.children) setGameplayGeometry(m.geometry, NO_GAMEPLAY);
+  g.userData.drape = true;
   return g;
 }
 
+/** A geometry with nothing for gameplay to measure (a crater's kit: its relief is in the ground, art/crater-shape.js). */
+const NO_GAMEPLAY = new THREE.BufferGeometry();
+
+/**
+ * Lay a ground-hugging kit (authored as heights over y = 0 in its own frame: a crater) on the drawn ground: every vertex
+ * lifted by the ground's height under it (`groundAt(x, z)`, world metres: the terrain's own triangles), its normal
+ * sheared with it (the ground's slope there: n' = (n.x − gx·n.y, n.y, n.z − gz·n.y)) — not recomputed, so pieces cut from
+ * one sheet (the crater's body and skirt) keep one shading across their seam. Idempotent (a mesh draped once is left).
+ */
+export function drapeOnGround(root, groundAt) {
+  if (!root || typeof groundAt !== 'function') return 0;
+  root.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), nw = new THREE.Vector3(), base = root.getWorldPosition(new THREE.Vector3()).y, e = 0.2;
+  const inv = new THREE.Matrix4();
+  const at = (x, z) => { const y = groundAt(x, z); return Number.isFinite(y) ? y : null; };
+  let n = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || o.userData.draped || !o.geometry?.attributes?.position) return;
+    const P = o.geometry.attributes.position, N = o.geometry.attributes.normal;
+    inv.copy(o.matrixWorld).invert();
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld);
+      const gy = at(v.x, v.z);
+      if (gy == null) continue;
+      P.setY(i, P.getY(i) + gy - base);
+      if (!N) continue;
+      const gx = ((at(v.x + e, v.z) ?? gy) - (at(v.x - e, v.z) ?? gy)) / (2 * e), gz = ((at(v.x, v.z + e) ?? gy) - (at(v.x, v.z - e) ?? gy)) / (2 * e);
+      nw.fromBufferAttribute(N, i).transformDirection(o.matrixWorld);
+      nw.set(nw.x - gx * nw.y, nw.y, nw.z - gz * nw.y).normalize().transformDirection(inv);
+      N.setXYZ(i, nw.x, nw.y, nw.z);
+    }
+    P.needsUpdate = true;
+    if (N) N.needsUpdate = true; else o.geometry.computeVertexNormals();
+    o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere();
+    o.userData.draped = true;
+    n++;
+  });
+  return n;
+}
+
 const CRATER_MATS = new Map();
-function craterMaterial(set) {
-  if (!CRATER_MATS.has(set)) { const m = dressingMaterial(set).clone(); m.vertexColors = true; m.name = `kit:crater:${set}`; CRATER_MATS.set(set, m); }
-  return CRATER_MATS.get(set);
+/** The crater's earth (vertex colours); `skirt`: its fading edge — blended, no depth write, a polygon offset forward. */
+function craterMaterial(set, skirt = false) {
+  const key = `${set}|${skirt ? 'skirt' : 'body'}`;
+  if (!CRATER_MATS.has(key)) {
+    const m = dressingMaterial(set).clone();
+    m.vertexColors = true; m.name = `kit:crater:${set}${skirt ? ':skirt' : ''}`;
+    // (both a hair forward in depth: the floor and the skirt lie a centimetre or two over the ground)
+    Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: skirt ? -4 : -2 });
+    if (skirt) Object.assign(m, { transparent: true, depthWrite: false });
+    CRATER_MATS.set(key, m);
+  }
+  return CRATER_MATS.get(key);
 }
 
 // ------------------------------------------------------------------------------------------ mission terrain
@@ -196,12 +459,217 @@ export function terrainPrism(points, h, { y0 = 0, top = 'sand', side = 'sandston
 }
 
 /**
- * Sloped ramp a → b ([x, z, y]), `width` wide: a gravel track on top, an earth / rock wedge under it to the ground.
- * `faceUp` (opt-in): the track wound so that it faces up whichever way a → b runs — wound as below, a ramp that falls
- * toward +z (or rises toward −x) faces down and is drawn from below only, so from the game's camera its track is not
- * there at all (e08's road ramp and shore path); the missions that do not ask keep their ramps as they were.
+ * Worn ramp tops (faces audit fix round 1: the user rejects smooth, uniform looks — the first pass drew dark, evenly
+ * speckled planks with hard rectangular outlines). A ramp's top is the same earth as the ground it runs out of and the
+ * plateau it climbs to: the plateau tops' own `sand` set at the plateau's texture scale (world UVs x / 3, z / 3, as
+ * terrainPrism), toned by vertex colour from the ground at its foot (`foot`) to the plateau at its head (`head`); on a
+ * track two wandering wheel ruts 35–45 % darker with a lighter crown between them, the travelled band in the painted
+ * road's tone where a road runs on at the foot (`road`); loose lighter sand at the verges; patches and grain.
+ * Its outline is broken: the verges spill 0.1–0.3 m over the side walls and sag (a noisy, wandering lip), a fading
+ * skirt runs 1–1.6 m on over the ground at the foot (laid on `groundAt`), a few stones lie along the edges.
+ * `drift` (M14's sand drift): no ruts — a trodden path — a crowned section whose shoulders roll over into soft sand
+ * sides down to the ground (no rock walls), ragged at the foot. The walk is unchanged: the top's walked width stays on
+ * the ramp's plane (world/map-builder.js fits the feet to that slab), only what lies outside it sags.
  */
-export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone', faceUp = false } = {}) {
+const RAMP_MATS = new Map();
+function rampTrackMaterial(set, skirt = false, double = false) {
+  const key = `${set}|${skirt ? 'skirt' : 'top'}|${double ? 2 : 1}`;
+  if (!RAMP_MATS.has(key)) {
+    const m = dressingMaterial(set).clone();
+    m.vertexColors = true; m.name = `kit:track:${set}${skirt ? ':skirt' : ''}${double ? ':double' : ''}`;
+    if (double) m.side = THREE.DoubleSide;
+    if (skirt) Object.assign(m, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+    RAMP_MATS.set(key, m);
+  }
+  return RAMP_MATS.get(key);
+}
+/** Linear colour multipliers of a ramp's earth: the ground at the foot, the plateau at the head, a painted road. */
+export const RAMP_TONES = {
+  sand: [1, 1, 1],
+  // M8's painted road (master at the game camera: ~ (144, 124, 99) on sand (182, 155, 120) sRGB → linear ×0.6)
+  road: [0.6, 0.62, 0.66],
+  // the desert ground at a ramp's foot: the terrain's sand draws ~10 % lighter (sRGB) than the plateau tops' `sand` set
+  // under the same sun (M8, M10 at the game camera), so a ramp's foot is lifted to it and its head is the plateau's
+  ground: [1.24, 1.23, 1.2],
+};
+const hashR = (i, j, s) => { let h = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ s; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+/**
+ * The worn top of a straight ramp a → b ([x, z, y] ends, `width`): {top, skirt, stones} geometries (skirt / stones null
+ * when there is none). `o`: {drift, road (rgb), foot (rgb), head (rgb), groundAt(x, z), lift, seed}.
+ */
+export function wornRampTop(a, b, width, o = {}) {
+  const [ax, az, ay] = a, [bx, bz, by] = b, len = Math.hypot(bx - ax, bz - az);
+  const dx = (bx - ax) / len, dz = (bz - az) / len, nx = -dz, nz = dx;      // along a → b; n: the T0 / T3 side
+  const lift = o.lift ?? 0.03, drift = !!o.drift, seed = (o.seed ?? seedOf(`${ax},${az},${bx},${bz}`)) & 0xffff, R = rng(seed);
+  const footAtB = by <= ay, sFoot = footAtB ? len : 0, out = footAtB ? 1 : -1, ySlab = (s) => ay + (by - ay) * (s / len) + lift;
+  const gAt = typeof o.groundAt === 'function' ? (x, z) => { const y = o.groundAt(x, z); return Number.isFinite(y) ? y : 0; } : () => 0;
+  const foot = o.foot || RAMP_TONES.sand, head = o.head || RAMP_TONES.sand, road = o.road || null;
+  const fromFoot = (s) => (footAtB ? len - s : s);                         // metres up the ramp from its foot
+  const n1 = (s, k) => Math.min(1, Math.max(0, 0.5 + 0.34 * fbm(s * 0.42, 1.5 + k, 0.5, seed + 3 * k, 2) + 0.28 * fbm(s * 1.9, 2.5 + k, 0.5, seed + 3 * k + 1, 2) + 0.22 * fbm(s * 5.1, 3.5 + k, 0.5, seed + 3 * k + 2, 1)));
+  const at = (s, w) => [ax + dx * s + nx * (width / 2 - w), az + dz * s + nz * (width / 2 - w)];
+  // lateral layout (w: metres from the T0 / +n edge across to the far edge at `width`), per side the spill outward
+  const K = drift ? 6 : 3, nu = Math.max(8, Math.round(width / 0.1)), nv = Math.max(4, Math.round(len / 0.15));
+  // no spill at the plateau's rim (its face); a drift's sides run on to its head, banked against what it leans on
+  // (tapered there, their outer edge rose off the ground and the sides' undersides showed from beyond the head)
+  const headTaper = drift ? () => 1 : (s) => sst(0, 1.2, len - fromFoot(s));
+  const spillW = (s, side) => 0.04 + ((drift ? 0.45 + 0.5 * n1(s, side) : 0.06 + 0.3 * n1(s, side)) - 0.04) * headTaper(s);
+  const dropOf = (s, side) => (drift ? 0.22 + 0.25 * n1(s, side + 4) : 0.05 + 0.26 * n1(s, side + 4)) * headTaper(s);
+  const cols = [];
+  for (let k = K; k >= 1; k--) cols.push(-k);
+  for (let i = 0; i <= nu; i++) cols.push(i / nu);
+  for (let k = 1; k <= K; k++) cols.push(10 + k);
+  const NC = cols.length;
+  /** A grid point (column c, along-distance s from a): [x, y, z, w, region] (region 0 the walked top, else how far out
+   * on the spill / side, 0..1). */
+  const point = (c, s) => {
+    const y0 = ySlab(s);
+    let w, y = y0, region = 0;
+    if (c >= 0 && c <= 1) {
+      w = c * width;
+      // the drift's crown: the outer fifth of the walked width rolls over toward its shoulders (≤ 7 cm)
+      if (drift) { const e = Math.abs(2 * c - 1); y -= 0.07 * sst(0.6, 1, e) ** 1.5; }
+    } else {
+      const side = c < 0 ? 0 : 1, k = c < 0 ? -c : c - 10, e = k / K, sw = spillW(s, side);
+      w = side ? width + e * sw : -e * sw;
+      const [xx, zz] = at(s, w), g = gAt(xx, zz);
+      // the lip sags over the wall and rolls down; a drift's shoulder runs on down its soft side to the ground
+      const room = Math.max(0, y0 - g - 0.035);
+      if (drift) {
+        const drop = Math.min(room, Math.max(room * sst(0, 1, e) ** 1.1, (0.07 + dropOf(s, side)) * e ** 1.3));
+        y = y0 - drop;
+        // (out from the edge: the shoulder's spill, then the side running down to the ground, never steeper than ~50°)
+        const out = Math.max(e * sw + (e > 0.5 ? (y0 - g) * 0.42 * (e - 0.5) * 2 : 0), drop * 0.85);
+        w = side ? width + out : -out;
+      } else y = y0 - Math.min(room, dropOf(s, side) * e ** 1.6);
+      region = e;
+    }
+    const [x, z] = at(s, w);
+    if (region && drift) y = Math.max(y, gAt(x, z) + 0.02);
+    return [x, y, z, w, region];
+  };
+  // the wheel ruts' lines (centre offsets across, m) and their darkness along the ramp: wandering, broken in places
+  const gauge = width >= 4 ? 0.82 : 0.66;
+  const wander = (s) => 0.12 * fbm(s * 0.22, 2.5, 0.5, seed + 11, 3) + 0.035 * fbm(s * 1.1, 3.5, 0.5, seed + 12, 2);
+  const rutLine = (s, side) => (side ? gauge : -gauge) + wander(s) + 0.03 * fbm(s * 0.8, 4.5 + side, 0.5, seed + 13, 2);
+  const rutDark = (s, side) => (0.39 + 0.07 * fbm(s * 0.5, 5.5 + side, 0.5, seed + 19, 2)) * (0.84 + 0.16 * sst(-0.35, 0.15, fbm(s * 0.9, 6.5 + side, 0.5, seed + 21, 2)));
+  // colour of the earth: the tone up the ramp, the travelled band (the road's tone), patches, verges, grain
+  const colour = (x, z, s, w, region, i, j) => {
+    const t = sst(0, len, fromFoot(s)), d = w - width / 2, dw = d - wander(s);
+    const patch = fbm(x * 0.55, 3.5, z * 0.55, seed + 23, 3), fine = fbm(x * 2.4, 7.5, z * 2.4, seed + 25, 2);
+    let k = 1 - 0.13 * sst(0.08, 0.38, patch) + 0.09 * sst(0.15, 0.45, -patch) + 0.06 * fine + (hashR(i, j, seed) - 0.5) * 0.09;
+    let band = 0;
+    if (!drift) {
+      band = 1 - sst(gauge + 0.1, gauge + 0.6 + 0.2 * fbm(s * 0.7, 8.5, 0.5, seed + 27, 2), Math.abs(dw));
+      k *= 1 - 0.07 * band * (0.6 + 0.4 * Math.abs(fbm(dw * 5, s * 0.25, 0.5, seed + 29, 2)));   // the travelled band, streaked along
+    } else {
+      k *= 1 - 0.12 * Math.exp(-(((d - wander(s) * 2) / 0.45) ** 2));            // a trodden path up the drift
+      // wind ripples across it, wandering, fading out where the path has trodden them flat
+      const ph = (s * 0.94 + d * 0.34) / 0.62 + 1.3 * fbm(x * 0.35, 12.5, z * 0.35, seed + 41, 2);
+      k *= 1 + 0.045 * Math.sin(ph * Math.PI * 2) * (1 - Math.exp(-(((d - wander(s) * 2) / 0.6) ** 2)));
+    }
+    // loose sand at the verges: a ragged band inside the edge, the spill over the walls
+    const toEdge = width / 2 - Math.abs(d) - (0.25 + 0.22 * fbm(s * 1.4, 9.5 + (d > 0 ? 1 : 0), 0.5, seed + 31, 2));
+    if (region || toEdge < 0) k *= 1.07 + 0.06 * fine;
+    // the spill's droop over the wall: loose earth going over into the wall's own shade, unevenly
+    if (region) k *= 1.02 - (drift ? 0.08 : 0.2) * region ** 1.2 * (0.7 + 0.3 * (0.5 + 0.5 * fbm(x * 1.7, 13.5, z * 1.7, seed + 43, 2)));
+    const rgb = [0, 1, 2].map((c) => foot[c] + (head[c] - foot[c]) * t);
+    if (road) { const f = band * (1 - sst(0.72, 1, t)); for (let c = 0; c < 3; c++) rgb[c] *= 1 + (road[c] - 1) * f; }
+    return rgb.map((v) => v * k);
+  };
+  const pos = [], col = [], uv = [], idx = [], wv = [];
+  const sOf = (j) => (j / nv) * len;
+  for (let j = 0; j <= nv; j++) for (let c = 0; c < NC; c++) {
+    const s = sOf(j), [x, y, z, w, region] = point(cols[c], s);
+    pos.push(x, y, z); uv.push(x / 3, z / 3); col.push(...colour(x, z, s, w, region, c, j)); wv.push(w);
+  }
+  const V = (c, j) => j * NC + c;
+  for (let j = 0; j < nv; j++) for (let c = 0; c + 1 < NC; c++) idx.push(V(c, j), V(c + 1, j), V(c, j + 1), V(c + 1, j), V(c + 1, j + 1), V(c, j + 1));
+  const faceUp = (P, I) => { // every triangle wound to face up (the sheet is a heightfield over the ground plane)
+    for (let t = 0; t < I.length; t += 3) {
+      const i0 = I[t], i1 = I[t + 1], i2 = I[t + 2];
+      const ux = P[3 * i1] - P[3 * i0], uz = P[3 * i1 + 2] - P[3 * i0 + 2], vx = P[3 * i2] - P[3 * i0], vz = P[3 * i2 + 2] - P[3 * i0 + 2];
+      if (uz * vx - ux * vz < 0) { I[t + 1] = i2; I[t + 2] = i1; }
+    }
+    return I;
+  };
+  const geoOf = (P, C, U, I, alpha) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(C, alpha ? 4 : 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    g.setIndex(faceUp(P, I));
+    g.computeVertexNormals();
+    return g;
+  };
+  const top = geoOf(pos, col, uv, idx, false);
+  // ---- the blended layer (vertex alpha): the skirt at the foot — the foot row carried on over the ground, ragged,
+  // fading out — and the wheel ruts, thin dark tyre lines a hair over the top running on over the skirt
+  const P = [], C = [], U = [], I = [];
+  const jF = footAtB ? nv : 0, SR = 5, skirtOn = !!o.groundAt;
+  const reach = (c) => (drift ? 1.6 : 1.1) + 0.6 * (0.5 + 0.5 * fbm(c * 0.21, 7.5, 0.5, seed + 29, 3));
+  if (skirtOn) {
+    const base = P.length / 3;
+    for (let r = 0; r <= SR; r++) for (let c = 0; c < NC; c++) {
+      const q = V(c, jF), t = r / SR, L = reach(c) * t, w = wv[q], spread = 0.12 * t;
+      const x = r ? pos[3 * q] + dx * out * L - nx * (width / 2 - w) * spread : pos[3 * q], z = r ? pos[3 * q + 2] + dz * out * L - nz * (width / 2 - w) * spread : pos[3 * q + 2];
+      const y = r ? gAt(x, z) + 0.016 : pos[3 * q + 1];
+      const al = r === SR ? 0 : Math.max(0, Math.min(1, 1.25 * (1 - t) ** 1.3 + 0.45 * fbm(x * 1.2, 8.5, z * 1.2, seed + 33, 3) * t));
+      P.push(x, y, z); U.push(x / 3, z / 3); C.push(...colour(x, z, sFoot, w, cols[c] < 0 ? -cols[c] / K : cols[c] > 1 ? (cols[c] - 10) / K : 0, c, nv + r + 7), al);
+    }
+    for (let r = 0; r < SR; r++) for (let c = 0; c + 1 < NC; c++) { const A = base + r * NC + c; I.push(A, A + 1, A + NC, A + 1, A + NC + 1, A + NC); }
+  }
+  if (!drift) for (const side of [0, 1]) {
+    // a ribbon of 4 vertices across (soft edges, a dark core) every 0.15 m, from just under the head on over the skirt
+    const base = P.length / 3, sHead = footAtB ? 0.3 : len - 0.3, run = len - 0.3 + (skirtOn ? 1.3 : 0), n = Math.ceil(run / 0.15);
+    for (let q = 0; q <= n; q++) {
+      const f = q / n, sAlong = fromFoot(sHead) - f * run;       // metres up from the foot (negative: out on the skirt)
+      const s = footAtB ? len - Math.max(0, sAlong) : Math.max(0, sAlong), over = Math.max(0, -sAlong);
+      const hw = 0.06 + 0.035 * fbm(s * 1.3, 10.5 + side, 0.5, seed + 37, 2), dk = rutDark(s, side) * (1 - sst(0.2, 1.3, over)) * (1 - sst(len - 1.2, len - 0.3, fromFoot(s) + over * 0));
+      const w0 = width / 2 + rutLine(s, side);
+      const rgbBase = colour(...at(s, w0), s, w0, 0, side, q);
+      for (const [o2, a2] of [[-2.2, 0], [-1, 1], [1, 1], [2.2, 0]]) {
+        let [x, z] = at(s, w0 - o2 * hw);
+        x += dx * out * over; z += dz * out * over;
+        const y = over > 0 ? gAt(x, z) + 0.02 : ySlab(s) + 0.012;
+        // (a dark tone at alpha dk / 0.65 over the top: the rut's core that much darker than the earth beside it)
+        P.push(x, y, z); U.push(x / 3, z / 3); C.push(rgbBase[0] * 0.35, rgbBase[1] * 0.35, rgbBase[2] * 0.36, a2 * Math.min(1, dk / 0.65));
+      }
+      if (q) for (let e = 0; e < 3; e++) { const A = base + (q - 1) * 4 + e, B2 = base + q * 4 + e; I.push(A, A + 1, B2, A + 1, B2 + 1, B2); }
+    }
+  }
+  const blend = I.length ? geoOf(P, C, U, I, true) : null;
+  // ---- stones along the verges and a few at the foot
+  const stones = [];
+  for (let k = 0, n = Math.max(5, Math.round(len * 0.7)); k < n; k++) {
+    const side = R() < 0.5 ? 0 : 1, s = len * (0.05 + 0.85 * R()), q = point(side ? 10 + Math.ceil(K * (0.3 + 0.5 * R())) : -Math.ceil(K * (0.3 + 0.5 * R())), s);
+    const sz = 0.07 + R() * R() * 0.16, ry = sz * (0.45 + R() * 0.25);
+    const geo = boulderGeometry(sz * (0.8 + R() * 0.4), ry, sz * (0.7 + R() * 0.3), Math.floor(R() * 1e9), 1);
+    geo.rotateY(R() * Math.PI * 2); geo.translate(q[0], q[1] - ry * 0.3, q[2]);
+    stones.push(geo);
+  }
+  if (o.groundAt) for (let k = 0, n = 2 + Math.floor(R() * 3); k < n; k++) {
+    const w = width * (-0.1 + 1.2 * R()), L = 0.3 + R() * 1.1, x = ax + dx * sFoot + dx * out * L + nx * (width / 2 - w), z = az + dz * sFoot + dz * out * L + nz * (width / 2 - w);
+    const sz = 0.08 + R() * 0.12, ry = sz * (0.45 + R() * 0.2);
+    const geo = boulderGeometry(sz, ry, sz * 0.8, Math.floor(R() * 1e9), 1);
+    geo.rotateY(R() * Math.PI * 2); geo.translate(x, gAt(x, z) + ry * 0.4, z);
+    stones.push(geo);
+  }
+  const st = stones.length ? mergeGeometries(stones.map((g) => g.index ? g.toNonIndexed() : g), false) : null;
+  for (const g of stones) g.dispose();
+  return { top, skirt: blend, stones: st };
+}
+
+/**
+ * Sloped ramp a → b ([x, z, y]), `width` wide: a worn track on top (wornRampTop), an earth / rock wedge under it to the
+ * ground. `faceUp`: the track wound so that it faces up — wound as below (T0 → T1 → T2 in plan always turns the same way,
+ * whichever way a → b runs) the track faces DOWN and is drawn from below only, so from the game's camera it is not
+ * there at all (faces audit 2026-12-04: M8's two ramps, M10's, M14's sand drift; e08 asked for it first). Every
+ * mission ramp passes it (M8, M10, M11, M14, e08); the default stays off only for a caller that wants the old winding.
+ * A gravel / sand top with faceUp is a worn track (`wear`: {drift, road, foot, head, groundAt} — wornRampTop); any other
+ * set keeps its textured slab (e08's cobbles). A drift has no rock walls: its sand sides run down to the ground.
+ */
+export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone', faceUp = false, wear = {} } = {}) {
   const [ax, az, ay] = a, [bx, bz, by] = b;
   const len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len * (width / 2), nz = (bx - ax) / len * (width / 2);
   const lift = 0.03;   // over the ground / escarpment top it meets (no z-fighting)
@@ -211,27 +679,37 @@ export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone', f
   const tile = 2.5, W = width / tile, Lt = len / tile;
   // (the track's normal's y: (T1 − T0) × (T2 − T0))
   const upY = (T[1][2] - T[0][2]) * (T[2][0] - T[0][0]) - (T[1][0] - T[0][0]) * (T[2][2] - T[0][2]);
-  if (faceUp && upY < 0) quad(T[0], T[3], T[2], T[1], [[0, 0], [0, Lt], [W, Lt], [W, 0]]);
-  else quad(T[0], T[1], T[2], T[3], [[0, 0], [W, 0], [W, Lt], [0, Lt]]);
-  const topGeo = new THREE.BufferGeometry();
-  topGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  topGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  topGeo.computeVertexNormals();
+  const worn = faceUp && (top === 'gravel' || top === 'sand'), drift = worn && !!wear.drift;
   const g = new THREE.Group(); g.name = 'kit:ramp';
-  const tm = new THREE.Mesh(topGeo, dressingMaterial(top)); tm.receiveShadow = true; g.add(tm);
-  // side walls down to the ground (the low end is open: it meets the ground)
+  if (worn) {
+    const set = wear.set || 'sand', w = wornRampTop(a, b, width, { ...wear, lift });
+    // (a drift's sand is double-sided: its banked sides end open at its head, against what it leans on — M14's casemate
+    // roof — where a look back along the roof met their undersides: faces audit, a 1.6k px see-through sliver)
+    const tm = new THREE.Mesh(w.top, rampTrackMaterial(set, false, drift)); tm.receiveShadow = true; tm.castShadow = drift; tm.name = 'kit:ramp_top'; g.add(tm);
+    if (w.skirt) { const sm = new THREE.Mesh(w.skirt, rampTrackMaterial(set, true)); sm.receiveShadow = true; sm.renderOrder = -1; sm.name = 'kit:ramp_skirt'; g.add(sm); }
+    if (w.stones) { const st = new THREE.Mesh(w.stones, dressingMaterial('rockOchre')); st.castShadow = true; st.receiveShadow = true; st.name = 'kit:ramp_stones'; g.add(st); }
+  } else {
+    if (faceUp && upY < 0) quad(T[0], T[3], T[2], T[1], [[0, 0], [0, Lt], [W, Lt], [W, 0]]);
+    else quad(T[0], T[1], T[2], T[3], [[0, 0], [W, 0], [W, Lt], [0, Lt]]);
+    const topGeo = new THREE.BufferGeometry();
+    topGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    topGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    topGeo.computeVertexNormals();
+    const tm = new THREE.Mesh(topGeo, dressingMaterial(top)); tm.receiveShadow = true; g.add(tm);
+  }
+  // side walls down to the ground (the low end is open: it meets the ground); a drift has its sand sides instead
   const sp = [], su = [];
   const wall = (p, q2) => {
     const L = Math.hypot(q2[0] - p[0], q2[2] - p[2]) / tile;
     for (const [v, w2] of [[[p[0], 0, p[2]], [0, 0]], [[q2[0], 0, q2[2]], [L, 0]], [q2, [L, q2[1] / tile]], [[p[0], 0, p[2]], [0, 0]], [q2, [L, q2[1] / tile]], [p, [0, p[1] / tile]]]) { sp.push(...v); su.push(...w2); }
   };
-  wall(T[1], T[2]); wall(T[3], T[0]);
+  if (!drift) { wall(T[1], T[2]); wall(T[3], T[0]); }
   if (Math.max(ay, by) > 0.05) wall(ay > by ? T[0] : T[2], ay > by ? T[1] : T[3]);
   const sg = new THREE.BufferGeometry();
   sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
   sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2));
   sg.computeVertexNormals();
-  const sm2 = new THREE.Mesh(sg, sideDouble(side)); sm2.castShadow = true; sm2.receiveShadow = true;
+  const sm2 = new THREE.Mesh(sg, sideDouble(drift ? (wear.set || 'sand') : side)); sm2.castShadow = true; sm2.receiveShadow = true;
   g.add(sm2);
   return g;
 }
@@ -242,7 +720,7 @@ export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone', f
  * slight batter down to the ground along both sides — no slabs crossing each other at the joints. The low end is
  * open (it meets the ground), the high end is closed.
  */
-export function terrainRampChain(ramps, { top = 'gravel', side = 'fieldstone', pads = [], tile = 2.5, batter = 0.12 } = {}) {
+export function terrainRampChain(ramps, { top = 'gravel', side = 'fieldstone', pads = [], tile = 2.5, batter = 0.12, surface = null, wear = null } = {}) {
   const n = ramps.length, P = [ramps[0].a, ...ramps.map((r) => r.b)];
   const dirs = ramps.map((r) => { const dx = r.b[0] - r.a[0], dz = r.b[1] - r.a[1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; });
   const L = [], R = [];                      // left / right edge outlines (x, z, y), joints may add landing points
@@ -272,7 +750,10 @@ export function terrainRampChain(ramps, { top = 'gravel', side = 'fieldstone', p
     if (turnLeft) { L.push(inner); R.push(...outer); } else { R.push(inner); L.push(...outer); }
   }
   // top: fan each section between consecutive left / right outline points (the outlines advance together)
-  const pos = [], uv = [], add = (p) => { pos.push(p[0], p[2], p[1]); uv.push(p[0] / tile, p[1] / tile); };
+  // (`surface`: the top drawn in the plateau's own set at its scale — M11: the escarpment's sand, x / 3 as terrainPrism —
+  // so the road reads as the plateau's earth all the way up; its wear is the mission's track network laid over it)
+  const tt = surface ? 3 : tile;
+  const pos = [], uv = [], add = (p) => { pos.push(p[0], p[2], p[1]); uv.push(p[0] / tt, p[1] / tt); };
   const triUp = (a, b, c) => { const cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (cr > 0) { add(a); add(c); add(b); } else { add(a); add(b); add(c); } };
   let i = 0, j = 0;
   // walk both outlines by accumulated length fraction (robust for the extra landing points)
@@ -281,12 +762,14 @@ export function terrainRampChain(ramps, { top = 'gravel', side = 'fieldstone', p
   while (i < L.length - 1 || j < R.length - 1) {
     if (j >= R.length - 1 || (i < L.length - 1 && cl[i + 1] <= cr[j + 1])) { triUp(L[i], L[i + 1], R[j]); i++; } else { triUp(L[i], R[j + 1], R[j]); j++; }
   }
-  const topGeo = new THREE.BufferGeometry();
-  topGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  topGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const topGeo = wear ? wornChainTop(pos, P, wear, tt) : new THREE.BufferGeometry();
+  if (!wear) {
+    topGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    topGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  }
   topGeo.computeVertexNormals();
   const g = new THREE.Group(); g.name = 'kit:ramp_chain';
-  const tm = new THREE.Mesh(topGeo, dressingMaterial(top)); tm.receiveShadow = true; g.add(tm);
+  const tm = new THREE.Mesh(topGeo, wear ? rampTrackMaterial(surface || 'sand') : dressingMaterial(surface || top)); tm.receiveShadow = true; tm.name = 'kit:ramp_top'; g.add(tm);
   // retaining walls: each outline down to the ground, battered outward; the high end closed
   const sp = [], su = [];
   const wall = (A, out) => {
@@ -310,6 +793,68 @@ export function terrainRampChain(ramps, { top = 'gravel', side = 'fieldstone', p
   sg.computeVertexNormals();
   const sm = new THREE.Mesh(sg, sideDouble(side)); sm.castShadow = true; sm.receiveShadow = true;
   g.add(sm);
+  return g;
+}
+
+/**
+ * A ramp chain's top (the fan triangles `pos`, x y z) cut into ~0.18 m pieces and worn as the plateau roads it runs into
+ * (M11's dirt tracks: scripts/m11.js TRACK_SECTION — the band 0.62 of the sand, the ruts at ±0.3 of `width` 0.42, the
+ * 0.7 m verges fading out to the plain sand), across its centreline `P` ([x, z, y] joints, corners rounded), with
+ * patches, grain and ruts that wander and fade along it: irregular, never a uniform band.
+ */
+function wornChainTop(pos, P, wear, tile) {
+  const W = wear.width ?? 3.6, seed = seedOf(`chain:${P[0][0]},${P[0][1]}`) & 0xffff;
+  let C = P.map((p) => [p[0], p[1]]);
+  for (let n = 0; n < 2; n++) { // (Chaikin, ends kept: the line a driver takes round the bends)
+    const Q = [C[0]];
+    for (let i = 0; i + 1 < C.length; i++) {
+      if (i > 0) Q.push([C[i][0] * 0.75 + C[i + 1][0] * 0.25, C[i][1] * 0.75 + C[i + 1][1] * 0.25]);
+      if (i < C.length - 2) Q.push([C[i][0] * 0.25 + C[i + 1][0] * 0.75, C[i][1] * 0.25 + C[i + 1][1] * 0.75]);
+    }
+    Q.push(C[C.length - 1]); C = Q;
+  }
+  const cum = [0]; for (let i = 1; i < C.length; i++) cum.push(cum[i - 1] + Math.hypot(C[i][0] - C[i - 1][0], C[i][1] - C[i - 1][1]));
+  /** (s along the line, d signed across it) of (x, z). */
+  const sd = (x, z) => {
+    let best = Infinity, bs = 0, bd = 0;
+    for (let i = 0; i + 1 < C.length; i++) {
+      const ax = C[i][0], az = C[i][1], ex = C[i + 1][0] - ax, ez = C[i + 1][1] - az, L2 = ex * ex + ez * ez || 1;
+      const u = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / L2)), px = ax + ex * u - x, pz = az + ez * u - z, q = px * px + pz * pz;
+      if (q < best) { best = q; bs = cum[i] + u * Math.sqrt(L2); bd = Math.sign(ex * (z - az) - ez * (x - ax)) * Math.sqrt(q); }
+    }
+    return [bs, bd];
+  };
+  const prof = [[0, 0.62], [0.18, 0.55], [0.3, 0.42], [0.5, 0.62]];
+  const colour = (x, z) => {
+    const [s, d0] = sd(x, z), d = d0 - 0.12 * fbm(s * 0.22, 2.5, 0.5, seed + 11, 3), f = Math.abs(d) / W;
+    let k;
+    if (f >= 0.5) k = 0.62 + 0.38 * sst(0, 1, (Math.abs(d) - W / 2) / (0.7 + 0.25 * fbm(s * 1.2, 3.5, 0.5, seed + 13, 2)));
+    else { let i = 0; while (i + 2 < prof.length && f > prof[i + 1][0]) i++; const [f0, k0] = prof[i], [f1, k1] = prof[i + 1]; k = k0 + (k1 - k0) * Math.min(1, Math.max(0, (f - f0) / (f1 - f0))); }
+    // the ruts fade in and out along the road, the band is streaked; patches and grain over all of it
+    const rut = Math.exp(-(((f - 0.3) * W / 0.22) ** 2)), fade = 0.75 + 0.25 * sst(-0.3, 0.2, fbm(s * 0.9, 4.5 + Math.sign(d), 0.5, seed + 17, 2));
+    k = k + (1 - fade) * rut * 0.12;
+    const patch = fbm(x * 0.55, 5.5, z * 0.55, seed + 19, 3);
+    // (grain from smooth noise, not a per-vertex hash: where the chain's fan triangles overlap at a joint — coplanar,
+    // as on master — both layers then carry the same colour, so nothing can flicker between them)
+    k *= 1 - 0.1 * sst(0.08, 0.38, patch) + 0.08 * sst(0.15, 0.45, -patch) + 0.05 * fbm(x * 2.4, 6.5, z * 2.4, seed + 21, 2) + 0.035 * fbm(x * 7.3, 14.5, z * 7.3, seed + 22, 1);
+    return [k, k * 0.97, k * 0.93];
+  };
+  const out = [], col = [], uv = [], v = new Float64Array(9);
+  for (let t = 0; t < pos.length; t += 9) {
+    for (let i = 0; i < 9; i++) v[i] = pos[t + i];
+    const L = Math.max(Math.hypot(v[3] - v[0], v[5] - v[2]), Math.hypot(v[6] - v[3], v[8] - v[5]), Math.hypot(v[0] - v[6], v[2] - v[8]));
+    const n = Math.max(1, Math.ceil(L / 0.18));
+    const B = (i, j) => { const a = i / n, b = j / n, c = 1 - a - b; return [v[0] * c + v[3] * a + v[6] * b, v[1] * c + v[4] * a + v[7] * b, v[2] * c + v[5] * a + v[8] * b]; };
+    const put = (p) => { out.push(...p); col.push(...colour(p[0], p[2])); uv.push(p[0] / tile, p[2] / tile); };
+    for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) {
+      put(B(i, j)); put(B(i + 1, j)); put(B(i, j + 1));
+      if (i + j < n - 1) { put(B(i + 1, j)); put(B(i + 1, j + 1)); put(B(i, j + 1)); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return g;
 }
 

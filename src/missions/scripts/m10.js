@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three';
-import { terrainPrism, terrainRamp } from '../../art/kit-terrain.js';
+import { terrainPrism, terrainRamp, RAMP_TONES } from '../../art/kit-terrain.js';
 import { buildAirstrip } from '../../art/airstrip.js';
 import { plateauWalkways } from './m05.js';
 import { normalizeVehicleRoute } from '../../ai/vehicle-ai.js';
@@ -136,8 +136,9 @@ function prism(points, h, top, side) {
   return terrainPrism(points, h, { top: T[0], side: T[1] });
 }
 
-function rampMesh(a, b, width, color) {
-  return terrainRamp(a, b, width, { top: 'gravel', side: 'sandstone' }); // placeholder-art pass (art/kit-terrain.js)
+/** The shelf road's ramp: a worn track (art/kit-terrain.js wornRampTop) from the ground's sand at its foot to the shelf's. */
+function rampMesh(a, b, width, color, groundAt = null) {
+  return terrainRamp(a, b, width, { top: 'gravel', side: 'sandstone', faceUp: true, wear: { foot: RAMP_TONES.ground, groundAt } });
 }
 
 /** Shelf prism + ramp; shelf props lifted to SHELF_Y; the placeholder cliff mesh hidden. */
@@ -147,7 +148,7 @@ export function buildShelfVisuals(world, spec) {
   const root = new THREE.Group();
   root.name = 'm10:terrain';
   root.add(prism(spec.shelf, SHELF_Y - 0.02, 0x9f8866, 0x8a7458));
-  root.add(rampMesh(spec.ramp.a, spec.ramp.b, spec.ramp.width, 0x8f7a5a));
+  root.add(rampMesh(spec.ramp.a, spec.ramp.b, spec.ramp.width, 0x8f7a5a, (typeof world.terrain?.surfaceAt === 'function' ? (x, z) => world.terrain.surfaceAt(x, z) : null)));
   // art pass 2: the landing ground's markings on the shelf top (the terrain's runway paint lies under the prism)
   if (spec.airstrip) root.add(buildAirstrip(spec.airstrip));
   world.scene.add(root);

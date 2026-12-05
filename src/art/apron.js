@@ -136,6 +136,14 @@ export function apronHeights(f, t, cfg = CONFIG.apron, shore = null, flatLines =
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = Math.hypot(x1 - x0, z1 - z0) / 2;
     const sw = wet(cx + A, cz + A);
     if (sw > -0.6 - r && sw < 0.6 + r) return true;
+    // a dry wadi's bank crossing the edge (terrain/carve.js, M8's gully): 2.6 m down over ~1.7 m — on the 1 m lattice
+    // its chord ran under the map's 0.25 m edge where the bank rolls over, and the background showed through the crack
+    // (faces audit: M8 at the N edge, pitch 25). Split like a shore's slope: the seam then has the map's own vertices.
+    if (t.dry) {
+      let dlo = Infinity, dhi = -Infinity;
+      for (const u of [0, 0.5, 1]) for (const v of [0, 0.5, 1]) { const d = t.dry(x0 + (x1 - x0) * u, z0 + (z1 - z0) * v); if (d < dlo) dlo = d; if (d > dhi) dhi = d; }
+      if (dhi - dlo > 0.2) return true;
+    }
     let lo = Infinity, hi = -Infinity;
     for (const u of [0, 0.5, 1]) for (const v of [0, 0.5, 1]) {
       const sd = deep(x0 + (x1 - x0) * u + A, z0 + (z1 - z0) * v + A);

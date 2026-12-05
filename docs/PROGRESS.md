@@ -1441,3 +1441,37 @@ Claude-Session: https://claude.ai/code/session_01J8AeHrBrbUrVcpvL5ZEEwr
 - **Verify.** The first independent verify said FIX: the crescent, the zigzag, a stale sheet, half-planted beds,
   gem-like flowers and the yoke. After the fix round, the re-verify said PASS. Evidence:
   commandos-shots/m21/pass1/{verify,r2,reverify}.
+
+## 2026-12-04 — Faces audit, terrain lane: craters, ramp tops, M8 gully edge (art/faces-fix-terrain)
+
+User: "check there are no missing surfaces or we see triangles from the back and see through objects".
+
+- **Faces audit tool.** `tools/art/faces.mjs` (+ `faces-core.mjs`, `faces-page.mjs`) finds triangles seen from behind,
+  see-through holes and voids at the player camera. Unit tests: `tests/unit/faces.test.mjs` and
+  `kit-terrain-faces.test.mjs`. Browser test: `tests/faces-audit.test.mjs`.
+- **Craters (M6, M10, M11, M19).** The inside-out bowls are now drawn face up. Units walk on the drawn crater:
+  `art/crater-shape.js` adds the same relief to the terrain's `groundY`. This changes gameplay on purpose. Feet and
+  lying bodies stay within p95 ≤ 8 mm of the drawn surface (`tests/crater-ground.test.mjs`). The only sim-trace change
+  is on M6: the Green Beret crosses crater_5 0.58 s earlier, and the mission is still won 0/0. Desert craters use the
+  sand and gravel albedo, with the sun's light and shade baked into them. Their rims are irregular and lobed, with
+  clods and stones on them. Vision cones now follow the crater relief.
+- **Ramp tops (M8 W and NE, M10 shelf road, M14, M11 switchback).** These were face down, and you could see through
+  them. They now face up and look like worn tracks in the earth of the ground and plateau around them, with ruts and
+  broken outlines. M14's ramp is a sand drift against the casemate. M11's switchback shows the same wear as its roads.
+- **M8 gully edge void.** The apron now splits along the wadi bank, so the background no longer shows through the
+  crack.
+- **Clutter.** Grass, clutter and scrub inside a crater are dropped without re-rolling the random draws. On M6's snow
+  views, the pixel difference outside the craters is at the noise level (5241 px against 4967 px for master vs master).
+- **Gates (re-verify, merged tree).**
+  - Headless M6 M8 M10 M11 M14 M19, Hard and Easy: WIN 0/0.
+  - GPU m06-solution won at 2169.8 s and m10-solution at 1263.6 s, both 0/0.
+  - crater-ground: ok.
+  - zfight: no new crater or ramp pairs. M11's 6 track pairs were already on master.
+  - `navcache.mjs --check all`: all 16 caches unchanged.
+  - check.sh: green (unit 3173 passed, 0 failed).
+- **Verify.** The first verify said FIX: feet floated over and sank into the craters, the ramp tops read as planks,
+  the clutter was re-rolled and the desert craters looked smudgy. After the fix round, the re-verify said PASS.
+  Evidence: commandos-shots/faces-audit/fix-terrain/{verify,r2,rev}.
+- **Open.** The drift makes the M14 casemate GLB's sand-mesh backface visible (48 px), which belongs to the faces L3 GLB
+  lane. Taste notes: the desert crater floors are soft, the ramp outlines are still mostly straight, and the M11
+  switchback's chunky joints are geometry that was already on master.

@@ -108,7 +108,9 @@ gl_Position = projectionMatrix * mvPosition;
  */
 export function createScrub(ctx, q, group, U) {
   const lod = Math.max(0.4, q.clutter ?? 1);
-  const plan = ctx.scrubPlan || [];
+  // (none drawn in a crater — terrain.js craterCover: its plan, the mound each plant stands on and every random draw
+  // stay as they were, the plant is only left out as its instance is written: the rest of the map keeps its plants)
+  const cov = ctx.opts?.cover, plan = ctx.scrubPlan || [];
   const meshes = [];
   const SU = { uScrubAmp: { value: 0.22 } };
   const patch = (sh) => {
@@ -143,19 +145,25 @@ export function createScrub(ctx, q, group, U) {
     g.setAttribute('aSway', new THREE.BufferAttribute(A.sway, 1));
     g.setAttribute('aWid', new THREE.BufferAttribute(A.wid, 4));
     g.setIndex(A.idx);
-    const im = new THREE.InstancedMesh(g, mat, list.length);
-    list.forEach((p, i) => {
+    const inC = list.map((p) => !!(cov && cov(p.x, p.z))), n = inC.reduce((s, c) => s + (c ? 0 : 1), 0);
+    const im = new THREE.InstancedMesh(g, mat, Math.max(1, n));
+    let i = -1;
+    list.forEach((p, li) => {
       // planted into its mound; a slight random tilt (dead twigs lie over further)
       const tilt = kind === 'deadtwig' ? 0.35 : 0.08;
       e.set((r() - 0.5) * tilt, p.rot, (r() - 0.5) * tilt); qt.setFromEuler(e);
-      im.setMatrixAt(i, m4.compose(ps.set(p.x, ctx.heightAt(p.x, p.z) - 0.04 * p.s, p.z), qt, sc.set(p.s, p.s * (0.85 + 0.3 * r()), p.s)));
-      const v = 0.82 + 0.36 * r();
-      im.setColorAt(i, col.setRGB(v * (0.95 + 0.1 * r()), v, v * (0.9 + 0.12 * r())));
+      const sy = p.s * (0.85 + 0.3 * r()), v = 0.82 + 0.36 * r();
+      col.setRGB(v * (0.95 + 0.1 * r()), v, v * (0.9 + 0.12 * r()));
+      if (inC[li]) return; // (in a crater: its draws taken, drawn nowhere)
+      i++;
+      im.setMatrixAt(i, m4.compose(ps.set(p.x, ctx.heightAt(p.x, p.z) - 0.04 * p.s, p.z), qt, sc.set(p.s, sy, p.s)));
+      im.setColorAt(i, col);
       const k = key(p.x, p.z);
       if (!hash.has(k)) hash.set(k, []);
       hash.get(k).push([im, i, p]);
       if (crushed.has(p.x + ',' + p.z)) flatten(im, i, p);
     });
+    if (!n) { im.dispose(); g.dispose(); continue; }
     im.name = 'scrub:' + kind; im.castShadow = true; im.receiveShadow = true;
     im.customDepthMaterial = depth;
     im.userData.archetype = kind; im.userData.tris = A.idx.length / 3; im.userData.height = A.height;

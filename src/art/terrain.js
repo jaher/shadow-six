@@ -37,6 +37,7 @@ import { polyDist } from '../world/placement-geom.js';
 import { polygonSetTest } from '../core/math.js';
 import { vegetationWetAt, onDryLand } from '../world/veg-shore.js';
 import { fbm } from './terrain/noise.js';
+import { craterReliefField } from './crater-shape.js';
 
 /** Base colour per terrain code, per theater tint. */
 const TERRAIN_RGB = {
@@ -582,6 +583,17 @@ function groundExclude(ctx, mission, grid) {
   return (x, z) => (roads ? roads.covers(x, z) : false) || inBare(x, z);
 }
 
+/**
+ * Shell craters (art/kit-terrain.js buildCraterKit: their bowl and lip, 1.2 r): no grass tuft or clutter is planted, no
+ * scrub drawn, in a fresh crater or up through its lip. Drawn cover only — the desert scrub's PLAN is left alone: its
+ * nebkha mounds are part of the heightfield the units walk on (terrain/terrain.js), the walk must not change.
+ */
+function craterCover(mission) {
+  const craters = (mission?.structures || []).filter((s) => s?.type === 'crater' && Number.isFinite(s.x) && Number.isFinite(s.z))
+    .map((s) => [s.x, s.z, ((s.r ?? 3) * 1.2) ** 2]);
+  return craters.length ? (x, z) => craters.some(([cx, cz, r2]) => (x - cx) ** 2 + (z - cz) ** 2 < r2) : undefined;
+}
+
 /** buildTerrain() as a sliced job (engine/slice.js): the same ground, pausing inside the apron / shore fields. */
 export function* buildTerrainG(grid, theater = 'temperate', ctx = {}) {
   const R = ctx.renderer || null;
@@ -640,7 +652,7 @@ export function* buildTerrainG(grid, theater = 'temperate', ctx = {}) {
     roads: ruts, paint,
     // identity of the painter (road network + forest floor polygons): lets the session cache keep the painted splat
     paintKey: paintKeyOf(ctx),
-    exclude: groundExclude(ctx, mission, grid),
+    exclude: groundExclude(ctx, mission, grid), cover: craterCover(mission),
     onSpray: ctx.onSpray, texRes: terrainLoadRes(quality, theater), mission, // mission → vegetation profile (season, mix)
     // falling snow: the mission's `snowfall` scales the flakes (0: none — a clear day on old snow; default 1 in the
     // snow theatre: art/terrain/snowfx.js)
@@ -703,6 +715,7 @@ export function* buildTerrainG(grid, theater = 'temperate', ctx = {}) {
     const i = Math.floor(x / grid.cell), j = Math.floor(z / grid.cell);
     return i >= 0 && j >= 0 && i < grid.cols && j < grid.rows && WET_CODES.has(grid.terrain[j * grid.cols + i]);
   };
+  const craterRelief = craterReliefField(mission?.structures);
   const h = {
     ground, water, ready, stats, real: true,
     /** Continuous shore field (world/shore-field.js) the banks are carved with, or null. */
@@ -722,8 +735,14 @@ export function* buildTerrainG(grid, theater = 'temperate', ctx = {}) {
     heightAt: (x, z) => (apron && (x < 0 || z < 0 || x > grid.width || z > grid.depth) ? apron.heightAt(x, z) : inner.heightAt(x, z)),
     /** The drawn ground under (x, z): the terrain mesh's own triangle (heightAt blends its quad), the apron past the edge. */
     surfaceAt: (x, z) => (apron && (x < 0 || z < 0 || x > grid.width || z > grid.depth) ? apron.heightAt(x, z) : inner.surfaceAt(x, z)),
-    /** Visual ground height for entity meshes: the undulating surface on land, 0 over water (swimmers, boats). */
-    groundY: (x, z) => (wetAt(x, z) ? 0 : h.heightAt(x, z)),
+    /**
+     * Visual ground height for entity meshes: the undulating surface on land, 0 over water (swimmers, boats) — and the
+     * shell craters' relief (art/crater-shape.js: the very profile the crater kit draws, laid on this ground), so feet,
+     * a man lying down, the physics heightfield and the vision cones stand on the crater that is drawn.
+     */
+    groundY: (x, z) => (wetAt(x, z) ? 0 : h.heightAt(x, z) + (craterRelief ? craterRelief.at(x, z) : 0)),
+    /** The craters' relief over the terrain (`at`, `circles`: where the ground has sub-metre relief), or null. */
+    craterRelief,
     materialAt: (x, z) => inner.materialAt(x, z),
     stampTrail: (...a) => inner.stampTrail(...a),
     recordTrail: (...a) => inner.recordTrail(...a),

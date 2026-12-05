@@ -271,7 +271,31 @@ const SLICE = 1.0;
 
 /** Ground-height lattice spacing (m) and tile size (lattice steps) of groundSampler. */
 const GH_STEP = 1.0, GH_TILE = 32;
+/**
+ * Inside a shell crater (world.terrain.craterRelief.circles: sub-metre relief, a 0.3–0.4 m lip over ~1 m) the lattice is
+ * GH_FINE and the cone is sliced every SLICE_FINE: on the 1 m lattice the lip stood up to 0.3 m over the cone, which the
+ * crater drawn over it then hid in patches (faces audit fix round 1). Each fine lattice point takes the highest ground
+ * within GH_ENV of it (7 samples): the cone's chords over a crest never dip more than ~4 cm under it (its Y lift is
+ * 7 cm), at worst floating ~0.13 m over the steep inner wall of a small crater.
+ */
+const GH_FINE = 0.25, SLICE_FINE = 0.3, GH_ENV = 0.2;
+const ENV_OFFS = [[0, 0], ...Array.from({ length: 6 }, (_, k) => [Math.cos((k * Math.PI) / 3) * GH_ENV, Math.sin((k * Math.PI) / 3) * GH_ENV])];
 const groundCache = new WeakMap();
+/** The crater circles ({x, z, R}) of the world's ground (art/crater-shape.js), or null. */
+function fineCircles(world) {
+  const c = world?.terrain?.craterRelief?.circles;
+  return c?.length ? c : null;
+}
+/** Does the segment (ax, az) → (bx, bz) pass within one of the circles? */
+function segNearCircles(C, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
+  for (let i = 0; i < C.length; i++) {
+    const c = C[i], t = L2 > 0 ? Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.z - az) * dz) / L2)) : 0;
+    const px = ax + dx * t - c.x, pz = az + dz * t - c.z;
+    if (px * px + pz * pz < (c.R + 0.5) * (c.R + 0.5)) return true;
+  }
+  return false;
+}
 
 /**
  * The drawn ground height under a cone vertex: world.groundY (terrain relief + paved raises: roads.raiseAt is a
@@ -284,28 +308,49 @@ export function groundSampler(world) {
   const gy = typeof world?.groundY === 'function' ? world.groundY : null;
   if (!gy) return null;
   let c = groundCache.get(world);
-  if (!c || c.gy !== gy) { c = { gy, tiles: new Map() }; groundCache.set(world, c); }
+  if (!c || c.gy !== gy) { c = { gy, tiles: new Map(), fine: new Map() }; groundCache.set(world, c); }
   if (c.fn) return c.fn;
-  const n = GH_TILE + 1, span = GH_TILE * GH_STEP, tiles = c.tiles;
-  const tile = (ti, tj) => {
-    const key = ti * 65536 + tj;
-    let t = tiles.get(key);
-    if (!t) { t = new Float32Array(n * n).fill(NaN); tiles.set(key, t); }
-    return t;
+  const n = GH_TILE + 1;
+  /** A bilinear read of `gy` on a lattice `step` m apart, each lattice point sampled once (tiles of GH_TILE steps). */
+  const lattice = (tiles, step, env = false) => {
+    const span = GH_TILE * step;
+    const tile = (ti, tj) => {
+      const key = ti * 65536 + tj;
+      let t = tiles.get(key);
+      if (!t) { t = new Float32Array(n * n).fill(NaN); tiles.set(key, t); }
+      return t;
+    };
+    const at = (t, ti, tj, i, j) => {
+      const q = j * n + i;
+      let v = t[q];
+      if (v !== v) { // (NaN: not sampled yet)
+        const x = ti * span + i * step, z = tj * span + j * step;
+        v = gy.call(world, x, z) || 0;
+        if (env) for (let e = 1; e < ENV_OFFS.length; e++) v = Math.max(v, gy.call(world, x + ENV_OFFS[e][0], z + ENV_OFFS[e][1]) || 0);
+        t[q] = v;
+      }
+      return v;
+    };
+    return (x, z) => {
+      const ti = Math.floor(x / span), tj = Math.floor(z / span);
+      const t = tile(ti, tj);
+      const fx = (x - ti * span) / step, fz = (z - tj * span) / step;
+      const i = Math.min(GH_TILE - 1, Math.floor(fx)), j = Math.min(GH_TILE - 1, Math.floor(fz)), u = fx - i, v = fz - j;
+      const a = at(t, ti, tj, i, j), b = at(t, ti, tj, i + 1, j), cc = at(t, ti, tj, i, j + 1), d = at(t, ti, tj, i + 1, j + 1);
+      return (a * (1 - u) + b * u) * (1 - v) + (cc * (1 - u) + d * u) * v;
+    };
   };
-  const at = (t, ti, tj, i, j) => {
-    const q = j * n + i;
-    let v = t[q];
-    if (v !== v) v = t[q] = gy.call(world, ti * span + i * GH_STEP, tj * span + j * GH_STEP) || 0; // (NaN: not sampled yet)
-    return v;
-  };
+  const coarse = lattice(c.tiles, GH_STEP), C = fineCircles(world);
+  if (!C) return (c.fn = coarse);
+  const fine = lattice(c.fine, GH_FINE, true);
+  // (a point within a crater's circle, or a lattice step of it: the fine lattice — the coarse one's cells there reach
+  // into the relief — else the coarse one)
   return (c.fn = (x, z) => {
-    const ti = Math.floor(x / span), tj = Math.floor(z / span);
-    const t = tile(ti, tj);
-    const fx = (x - ti * span) / GH_STEP, fz = (z - tj * span) / GH_STEP;
-    const i = Math.min(GH_TILE - 1, Math.floor(fx)), j = Math.min(GH_TILE - 1, Math.floor(fz)), u = fx - i, v = fz - j;
-    const a = at(t, ti, tj, i, j), b = at(t, ti, tj, i + 1, j), cc = at(t, ti, tj, i, j + 1), d = at(t, ti, tj, i + 1, j + 1);
-    return (a * (1 - u) + b * u) * (1 - v) + (cc * (1 - u) + d * u) * v;
+    for (let i = 0; i < C.length; i++) {
+      const q = C[i], dx = x - q.x, dz = z - q.z, R = q.R + GH_STEP * 1.5;
+      if (dx * dx + dz * dz < R * R) return fine(x, z);
+    }
+    return coarse(x, z);
   });
 }
 
@@ -606,6 +651,7 @@ export class VisionCone {
     const gs = groundSampler(world);
     const el = grid?.elevAt ? (x, z) => grid.elevAt(x, z) : null;
     const slice = gs || el ? sliceLen : Infinity; // (sliced to drape the relief and to cut the risers of raised cells finely)
+    const C = gs ? fineCircles(world) : null;          // (finer across a crater: its lip, SLICE_FINE)
     const { angles, spans } = fan, ex = fan.cone.x, ez = fan.cone.z;
     const put = (lv, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) => {
       grow(o, 18);
@@ -649,7 +695,9 @@ export class VisionCone {
           let r0a, r1a, r0b, r1b;
           if (hits === 1 && back === 1) { r0a = sa0.r0; r1a = sa0.r1; r0b = b.r0; r1b = b.r1; } else { const lo = Math.max(sa0.r0, b.r0), hi = Math.min(sa0.r1, b.r1); r0a = lo; r1a = hi; r0b = lo; r1b = hi; }
           const lv = sa0.k === NEAR ? 1 : 0;
-          const m = Math.max(1, Math.min(64, Math.ceil(Math.max(r1a - r0a, r1b - r0b) / slice)));
+          const fineHere = C && (segNearCircles(C, ex + ca * r0a, ez + sa * r0a, ex + ca * r1a, ez + sa * r1a) || segNearCircles(C, ex + cb * r0b, ez + sb * r0b, ex + cb * r1b, ez + sb * r1b));
+          const m = fineHere ? Math.max(1, Math.min(256, Math.ceil(Math.max(r1a - r0a, r1b - r0b) / Math.min(slice, SLICE_FINE))))
+            : Math.max(1, Math.min(64, Math.ceil(Math.max(r1a - r0a, r1b - r0b) / slice)));
           // corners carried from one slice to the next: each ground height is looked up once
           let Ax = ex + ca * r0a, Az = ez + sa * r0a, Bx = ex + cb * r0b, Bz = ez + sb * r0b;
           let eA = el ? el(Ax, Az) : 0, eB = el ? el(Bx, Bz) : 0;

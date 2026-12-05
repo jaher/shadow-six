@@ -184,7 +184,7 @@ function oilTankMesh(r, h) {
 
 /** A sloped road slab from a → b ([x, z, y]), `width` wide. */
 function rampMesh(a, b, width, color) {
-  return terrainRamp(a, b, width, { top: 'gravel', side: 'sandstone' }); // placeholder-art pass (art/kit-terrain.js)
+  return terrainRamp(a, b, width, { top: 'gravel', side: 'sandstone', faceUp: true }); // placeholder-art pass (art/kit-terrain.js)
 }
 
 /** Arched masonry face of a tunnel portal at (x, z) facing `rot` (rad), opening 5 × 4.5 m, standing on y. */
@@ -373,7 +373,9 @@ export function buildVisuals(world, spec) {
   // (separate slabs crossed each other in blocky wedges at the joints)
   const R = spec.ramps || [];
   const chained = R.length > 1 && R.every((r, k) => k === 0 || (r.a[0] === R[k - 1].b[0] && r.a[1] === R[k - 1].b[1]));
-  if (chained) root.add(terrainRampChain(R, { top: 'gravel', side: 'sandstone', pads: spec.rampPads || [] }));
+  // (fix round 1: drawn in the plateau's sand and worn like its roads — the same band and ruts, running on into the
+  // plateau road at the ramp head)
+  if (chained) root.add(terrainRampChain(R, { top: 'gravel', side: 'sandstone', pads: spec.rampPads || [], surface: 'sand', wear: { width: 3.6 } }));
   else {
     for (const p of spec.rampPads || []) root.add(rampMesh([...p.a, p.y - 0.01], [...p.b, p.y - 0.01], p.width, 0x8a7657));
     for (const r of R) root.add(rampMesh(r.a, r.b, r.width, 0x8a7657));

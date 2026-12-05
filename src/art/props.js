@@ -501,7 +501,7 @@ const ROUND = {
     return g;
   },
   crater: (p, def, ctx) => {
-    if (dressingOn(ctx)) return buildCraterKit(p, ctx.theater);
+    if (dressingOn(ctx)) return buildCraterKit(p, ctx.theater, { sun: ctx.sunDir || undefined });
     const g = new THREE.Group();
     const m = new THREE.Mesh(new THREE.CircleGeometry(p.r, 20), getMaterial('crater'));
     m.rotation.x = -Math.PI / 2;
@@ -609,7 +609,8 @@ function buildPlaceholderProp(type, params, ctx, def) {
     interactables = interactables || [];
     interactables.push({ interactKind: 'explosiveTarget', x, z, id: params.id, hp: params.hp ?? 100, radius: Math.max(p.w ?? 0, p.d ?? 0, (p.r ?? 1) * 2) / 2 });
   }
-  const castsShadow = type !== 'crater' && type !== 'sea' && type !== 'lake';
+  // (a crater kit sets its own: its body casts — the lip's shadow in the bowl, its clods' — its fading skirt does not)
+  const castsShadow = (type !== 'crater' || dressingOn(ctx)) && type !== 'sea' && type !== 'lake';
   group.traverse((o) => { if (o.isMesh) o.castShadow = o.castShadow && castsShadow; });
   // placeholder-art pass: whatever is still a palette primitive gets its textured finish (art/kit-materials.js)
   if (dressingOn(ctx)) kitify(group);

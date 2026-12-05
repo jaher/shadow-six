@@ -13,7 +13,7 @@
  */
 
 import * as THREE from 'three';
-import { terrainPrism, terrainRamp, terrainBed } from '../../art/kit-terrain.js';
+import { terrainPrism, terrainRamp, terrainBed, RAMP_TONES } from '../../art/kit-terrain.js';
 import { rectPoly, plateauWalkways } from './m05.js';
 
 export const PLATEAU_Y = 4;
@@ -65,9 +65,13 @@ function prism(points, h, top, side) {
   return terrainPrism(points, h, { top: T[0], side: T[1] });
 }
 
-/** A sloped road slab from a → b (x, z, y), `width` wide. */
-function rampMesh(a, b, width, color) {
-  return terrainRamp(a, b, width, { top: 'gravel', side: 'rockOchre' }); // placeholder-art pass (art/kit-terrain.js)
+/**
+ * A sloped road slab from a → b (x, z, y), `width` wide: a worn track (art/kit-terrain.js wornRampTop) — the mission's
+ * road paint runs up both ramps (T4 the W cut, T5 the NE supply track), so the travelled band carries its tone and the
+ * ruts run on from the road at the foot; its skirt lies on the drawn ground (`groundAt`).
+ */
+function rampMesh(a, b, width, color, groundAt = null) {
+  return terrainRamp(a, b, width, { top: 'gravel', side: 'rockOchre', faceUp: true, wear: { road: RAMP_TONES.road, foot: RAMP_TONES.ground, groundAt } });
 }
 
 /** Plateau prism, ramps and wadi beds; plateau props lifted to PLATEAU_Y; placeholder cliff meshes hidden. */
@@ -77,7 +81,8 @@ export function buildPlateauVisuals(world, spec) {
   const root = new THREE.Group();
   root.name = 'm08:terrain';
   root.add(prism(spec.plateau, PLATEAU_Y - 0.02, 0x7d6a4c, 0x5e4e38));
-  for (const r of spec.ramps || []) root.add(rampMesh(r.a, r.b, r.width, 0x74644a));
+  const ground = (typeof world.terrain?.surfaceAt === 'function' ? (x, z) => world.terrain.surfaceAt(x, z) : null);
+  for (const r of spec.ramps || []) root.add(rampMesh(r.a, r.b, r.width, 0x74644a, ground));
   for (const poly of spec.wadis || []) root.add(terrainBed(poly, 0.03, 'gravel'));
   world.scene.add(root);
   for (const id of spec.hide || []) { const o = world.structures?.get(id)?.object3d; if (o) o.visible = false; }

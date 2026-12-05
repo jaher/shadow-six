@@ -29,6 +29,7 @@ import { buildTerrainG, canBuildRealTerrain, TREE_TYPES, coverPropsWithSnow, set
 import { buildWaterAsync, raisedWaterMasks, gameplayWaterLevel } from '../art/water.js';
 import { buildWalkDeck, WALK_SHIFT, dressingMaterial } from '../art/dressing.js';
 import { buildDamStairs, stairTopAt } from '../art/dam-stairs.js';
+import { drapeOnGround } from '../art/kit-terrain.js';
 import { StairField, damFlights, platformFlight, linkFlight, flightLocal, lineAt } from './stairs.js';
 import { createDamWater, createDamWaterG, hasDamWater, loadDamPoolTextures } from '../render/dam-water.js';
 import { buildMissionWire } from '../art/wire-obstacles.js';
@@ -1524,6 +1525,14 @@ const ring = (r, drop) => Array.from({ length: 8 }, (_, k) => [Math.cos(k * Math
 const FOOT_OFFS = [[0, 0, 0], ...ring(0.1, 0), ...ring(FOOT_R + 0.02, 0),
   ...ring((FOOT_R + STRIDE_R) / 2, STRIDE_DROP / 2), ...ring(STRIDE_R, STRIDE_DROP)];
 
+/** World direction toward the mission's sun (engine/renderer.js setSun: compass north = −Z, east = +X), or null. */
+function sunDirOf(theater, lighting) {
+  try {
+    const L = resolveLighting(theater, lighting), az = ((L.sunAzimuth ?? 135) * Math.PI) / 180, el = ((L.sunElevation ?? 40) * Math.PI) / 180;
+    return [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)];
+  } catch { return null; }
+}
+
 /** Is (x, z) on a bridge cell of the nav grid? */
 function onBridgeCell(grid, x, z) {
   const i = Math.floor(x / grid.cell), j = Math.floor(z / grid.cell);
@@ -1883,7 +1892,8 @@ export function* buildMapGen(world, mission, opts = {}) {
   // 2. build every structure (meshes + footprints)
   // explosive fuel drums (`barrels` + explosive:'barrel') are dynamic Barrel entities (§3.4 carry, §3.6 barrel
   // class), not static props: no footprint (they can be carried away), spawned in step 4
-  const ctx = { theater, grid, world, missionId: mission.id, apronWidth: mission.apron?.width ?? CONFIG.apron.width };
+  // (`sunDir`: toward the mission's sun, world — the desert craters bake their light and shade by it, art/kit-terrain.js)
+  const ctx = { theater, grid, world, missionId: mission.id, apronWidth: mission.apron?.width ?? CONFIG.apron.width, sunDir: sunDirOf(theater, mission.lighting) };
   const first = [];
   for (const s of mission.structures || []) { first.push(isExplosiveBarrel(s) ? null : buildStructure(s, ctx)); if (due()) yield; }
   // terrain of every structure first (rivers, lakes): the placement rules keep scenery out of the water
@@ -2431,6 +2441,17 @@ export function* buildMapGen(world, mission, opts = {}) {
   // 8. water (real terrain only): built once the carved ground is ready — the bed capture renders it from above
   let water = null, fallbackWater = null, gone = false, windFx, life, damWater, lifeReady = false, pavement = null, furniture = null, streetLights = null;
   let damPrepared; // the dam's water built ahead of the first frame (handle.prepareG), which adds it to the scene
+  // 7a. ground-hugging kit authored as heights over y = 0 (art/kit-terrain.js craters: `userData.drape`) laid on the
+  // finished ground (the terrain's heights are final once it is ready). Visual only: gameplay measures none of the kit
+  // (engine/gameplay-geometry.js) — the ground the units stand on already has the crater's relief in it (the terrain
+  // handle's groundY + art/crater-shape.js craterReliefField: the very profile drawn here), whenever this runs
+  const drapeKitNow = () => {
+    if (gone || !realTerrain || typeof terrain?.surfaceAt !== 'function') return;
+    for (const b of built) {
+      const k = b.object3d?.children?.find((c) => c.userData?.drape);
+      if (k) drapeOnGround(k, (x, z) => terrain.surfaceAt(x, z));
+    }
+  };
   // 7b. step 3p pavement meshes on the finished (carved, flattened) ground: hard roads, sidewalks, kerbs, quays
   const buildPavementNow = () => {
     if (gone || !realTerrain || !terrain) return;
@@ -2507,7 +2528,7 @@ export function* buildMapGen(world, mission, opts = {}) {
      */
     gameplayReady: Promise.all([branchesStamped.catch(() => null), ...lateGameplay]).then(() => undefined),
     /** Resolves when the ground textures, grass, trees and water are built (placeholder / grid-only: at once). */
-    ready: Promise.all([branchesStamped.then(buildPavementNow).then(buildWaterNow).then(() => water?.system.texturesReady), Promise.resolve(terrain?.ready).then(() => terrain?.apronReady), libReady,
+    ready: Promise.all([branchesStamped.then(drapeKitNow).then(buildPavementNow).then(buildWaterNow).then(() => water?.system.texturesReady), Promise.resolve(terrain?.ready).then(() => terrain?.apronReady), libReady,
       // the dam pool's lace / normal textures (render/dam-water-pool.js): decoded before the first frame draws the pool
       meshes && realTerrain && hasDamWater(structures) ? loadDamPoolTextures() : null]).then(() => { lifeReady = true; }),
     /**

@@ -89,9 +89,9 @@ function prism(points, h, top, side, y0 = 0) {
   return terrainPrism(points, h, { y0, top: T[0], side: T[1] });
 }
 
-/** A sloped slab from a → b ([x, z, y]), `width` wide. */
-function rampMesh(a, b, width, color) {
-  return terrainRamp(a, b, width, { top: 'sand', side: 'rock' }); // placeholder-art pass (art/kit-terrain.js)
+/** The sand drift a → b ([x, z, y]), `width` wide: crowned, soft sand sides, ragged foot (art/kit-terrain.js wornRampTop). */
+function rampMesh(a, b, width, color, groundAt = null) {
+  return terrainRamp(a, b, width, { top: 'sand', side: 'rock', faceUp: true, wear: { drift: true, groundAt } });
 }
 
 /** Ridge + rock prisms, the sand ramp; the placeholder cliff boxes hidden. */
@@ -102,7 +102,8 @@ export function buildVisuals(world, spec) {
   root.name = 'm14:terrain';
   for (const l of spec.levels || []) root.add(prism(l.poly, l.y - 0.02, 0x7d7262, 0x645a4c));
   for (const r of spec.rocks || []) root.add(prism(r.poly, r.h, 0x756a5b, 0x5d5347));
-  for (const r of spec.ramps || []) root.add(rampMesh(r.a, r.b, r.width, 0xb3a07c));
+  const ground = (typeof world.terrain?.surfaceAt === 'function' ? (x, z) => world.terrain.surfaceAt(x, z) : null);
+  for (const r of spec.ramps || []) root.add(rampMesh(r.a, r.b, r.width, 0xb3a07c, ground));
   world.scene.add(root);
   for (const id of spec.hide || []) { const o = world.structures?.get(id)?.object3d; if (o) o.visible = false; }
 }

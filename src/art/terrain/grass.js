@@ -110,7 +110,7 @@ function mergeGroups(recs, idxCount) {
   while (size < Math.max(i1 - i0 + 1, j1 - j0 + 1)) size *= 2;
   const node = (list, x0, z0, s) => {
     let load = 0;
-    for (const r of list) load += r.n;
+    for (const r of list) load += r.load ?? r.n; // (a chunk's crater tufts dropped: it weighs as without the craters)
     if (s === 1 || list.length === 1 || load * idxCount <= MERGE_VERTS) { out.push(list); return; }
     const h = s / 2, q = [[], [], [], []];
     for (const r of list) q[(r.ci >= x0 + h ? 1 : 0) + (r.cj >= z0 + h ? 2 : 0)].push(r);
@@ -160,6 +160,9 @@ export function* createGrassG(ctx, Q) {
   let merged = true, chunkMeshes = null; // PERF.grassMerge off: the per-chunk meshes drawn instead (A/B)
   const w8 = new Float32Array(8);
   const excl = ctx.opts.exclude || null; // step 3p: no tufts through hard pavement
+  // shell craters (art/terrain.js craterCover): no tuft drawn there — dropped after the placement (buildG), which runs
+  // exactly as without them (the same random stream, the same lists, ranks and LOD keys): every tuft elsewhere stays put
+  const cov = ctx.opts.cover || null;
   /** Apron grass (addApron): {splat, ox, oz, heightAt, band} — tufts continue past the map edge and thin out. */
   let apron = null;
   const grassW = (x, z) => {
@@ -252,7 +255,7 @@ export function* createGrassG(ctx, Q) {
    */
   function mergedMesh(pg, list, q) {
     const r0 = list[0], cast = !!q.shadowsGrass || r0.name === 'reed';
-    if (list.length === 1) {
+    if (list.length === 1 && !r0.keys) {
       const g = pg.clone();
       setInst(g, r0.a, r0.b, r0.e);
       return grassMesh(g, r0.name, r0.n, [r0.cx + CHUNK / 2, r0.cz + CHUNK / 2], r0.apron, r0.box, cast);
@@ -261,7 +264,8 @@ export function* createGrassG(ctx, Q) {
     for (const r of list) N += r.n;
     const K = new Float64Array(N), M = new Uint16Array(N), I = new Uint32Array(N), order = new Uint32Array(N);
     let j = 0;
-    for (let k = 0; k < list.length; k++) for (let i = 0; i < list[k].n; i++, j++) { K[j] = i / list[k].n; M[j] = k; I[j] = i; order[j] = j; }
+    for (let k = 0; k < list.length; k++) for (let i = 0; i < list[k].n; i++, j++) { K[j] = list[k].keys ? list[k].keys[i] : i / list[k].n; M[j] = k; I[j] = i; order[j] = j; }
+    if (!N) return null; // (every tuft of these chunks in a crater)
     order.sort((x, y) => K[x] - K[y] || x - y); // (fill order is chunk-major, then i)
     const a = new Float32Array(N * 4), b = new Float32Array(N * 4), e = new Float32Array(N * 2);
     const keys = new Float64Array(N), from = new Uint16Array(N);
@@ -330,11 +334,21 @@ export function* createGrassG(ctx, Q) {
     const sets = new Map();
     for (const { cx, cz, lists, apron: out } of chunks) for (const name in lists) {
       if (due()) yield;
-      const arr = lists[name], n = arr.length / STRIDE;
+      const arr = lists[name], n0 = arr.length / STRIDE;
+      // (the craters' tufts dropped: the others keep their LOD key i / n0 — `keys` — and their rank)
+      let idx = null;
+      if (cov && !out) {
+        const inC = (i) => cov(arr[i * STRIDE], arr[i * STRIDE + 2]);
+        for (let i = 0; i < n0; i++) if (inC(i)) { idx = []; for (let k = 0; k < n0; k++) if (!inC(k)) idx.push(k); break; }
+      }
+      const n = idx ? idx.length : n0;
       const a = new Float32Array(n * 4), b = new Float32Array(n * 4), e = new Float32Array(n * 2);
-      for (let i = 0; i < n; i++) {
-        for (let c = 0; c < 4; c++) { a[i * 4 + c] = arr[i * STRIDE + c]; b[i * 4 + c] = arr[i * STRIDE + 4 + c]; }
-        e[i * 2] = arr[i * STRIDE + 8]; e[i * 2 + 1] = arr[i * STRIDE + 9];
+      const keys = idx ? new Float64Array(n) : null;
+      for (let s = 0; s < n; s++) {
+        const i = idx ? idx[s] : s;
+        for (let c = 0; c < 4; c++) { a[s * 4 + c] = arr[i * STRIDE + c]; b[s * 4 + c] = arr[i * STRIDE + 4 + c]; }
+        e[s * 2] = arr[i * STRIDE + 8]; e[s * 2 + 1] = arr[i * STRIDE + 9];
+        if (keys) keys[s] = i / n0;
       }
       const top = name === 'reed' ? 3.4 : name === 'marram' || name === 'drinn' ? 1.6 : 1.2;
       let y0 = Infinity, y1 = -Infinity;
@@ -343,13 +357,14 @@ export function* createGrassG(ctx, Q) {
       if (out) { box.min.y -= 1.5; box.max.y += 1.5; } // apron relief: a margin for its height field
       const key = name + (out ? '|apron' : '');
       if (!sets.has(key)) sets.set(key, []);
-      sets.get(key).push({ name, cx, cz, apron: !!out, n, a, b, e, box });
+      sets.get(key).push({ name, cx, cz, apron: !!out, n, a, b, e, box, ...(keys ? { keys, load: n0 } : {}) });
     }
     for (const recs of sets.values()) {
       const name = recs[0].name, ix = proto(name).index, idxCount = ix ? ix.count : proto(name).attributes.position.count;
       for (const list of mergeGroups(recs, idxCount)) {
         if (due()) yield;
         const m = mergedMesh(proto(name), list, q);
+        if (!m) continue;
         group.add(m); geos.push(m.geometry); meshes.push(m);
       }
     }
