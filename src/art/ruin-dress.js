@@ -19,6 +19,7 @@
  */
 import * as THREE from 'three';
 import { RuinKit } from './ruin-kit.js';
+import { twoSided, BACK_AO } from './two-sided.js';
 
 /** Which library models are dressed, how: masonry kind, the wall material, soot, and the parts the recipe draws. */
 export const GLB_RUINS = {
@@ -37,6 +38,34 @@ export const GLB_RUINS = {
 export function ruinRecipe(asset) {
   return GLB_RUINS[asset] ?? GLB_RUINS[String(asset).replace(/_snow$/, '')] ?? null;
 }
+
+/**
+ * A bombed shell's model drawn from both sides (art/two-sided.js; user 2026-12-04: "check there are no missing surfaces
+ * or we see triangles from the back and see through objects"): the shells are open by design — their walls have no
+ * inner faces, the cuts no caps, some panes face in — so from inside the ruin (and through every breach) the player
+ * looked through the brick. Every opaque material of a `shell` recipe's model (any LOD) but glass, interior cards and
+ * decals (SHELL_FRONT_ONLY) shows its back too, shaded as the side seen; the shadows and the gameplay measures (the
+ * same triangles) do not change. Called by the building library's load fixups (art/building-fixups.js).
+ * @returns {number} materials made two-sided
+ */
+export function shellTwoSided(root, asset) {
+  if (!ruinRecipe(asset)?.shell) return 0;
+  let n = 0;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m || m.transparent || m.side !== THREE.FrontSide || m.userData?.twoSided || SHELL_FRONT_ONLY.test(m.name || '')) continue;
+      twoSided(m, { backAo: BACK_AO.shell }); n++;
+    }
+  });
+  return n;
+}
+
+/**
+ * A shell's materials that stay front-sided: window glass (drawn as breakable panes: from inside a pane read as a black
+ * rectangle), the dark interior cards and decals (built to be seen from one side).
+ */
+export const SHELL_FRONT_ONLY = /^kit:(glass|interior_dark|decal)/;
 
 const CELL = 0.1;
 const CACHE = new Map();

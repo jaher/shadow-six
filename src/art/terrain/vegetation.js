@@ -23,6 +23,13 @@ export const MAX_UNIQUE = { low: 150, medium: 300, high: 400, ultra: 500 };
  */
 export const GAMEPLAY_TREES = 'high';
 /**
+ * Tube ends at least this thick (m, radius) are capped (treegen tube: a trunk or limb ending in the crown showed its
+ * hollow inside through the canopy gaps — tools/art/faces.mjs, user 2026-12-04 "… or we see triangles from the back and
+ * see through objects"). Drawn only: gameplay measures the bark without them. Not in the snow theatres: a cap there
+ * would take the bark's snow (the snow look stays as it is: user 2026-11-12).
+ */
+export const TRUNK_CAP = 0.03;
+/**
  * Prototypes a look (species + bare / burnt) of the instanced forest, by how many copies it has: a lone tree one, a
  * common look up to four (the commonest plants of a hedged apron — hedge, hazel — repeat least). Each copy also turns,
  * scales, widens, leans and takes its own colour.
@@ -678,6 +685,7 @@ export async function createVegetation(scene, placements, theater = 'temperate',
   }
   const wind = new THREE.Vector2(opts.wind?.x ?? 1, opts.wind?.z ?? 0.25).normalize();
   const snowDefault = opts.snow ?? (theater === 'snow' ? 1 : 0);
+  const capMin = snowDefault > 0 ? 0 : TRUNK_CAP;
   const U = {
     ...WIND_UNIFORMS, // step 4w shared wind
     uTime: { value: 0 }, uWind: { value: wind }, uWindStr: { value: opts.windStrength ?? 1 },
@@ -718,7 +726,7 @@ export async function createVegetation(scene, placements, theater = 'temperate',
    */
   async function growLodBank(plan, level) {
     // (bare, dead and burnt crowns keep more limbs and twigs: lodQuality's sparse)
-    const lplan = plan.map((p) => ({ ...p, q: lodQuality(level, p.sparse) }));
+    const lplan = plan.map((p) => ({ ...p, q: { ...lodQuality(level, p.sparse), capMin } }));
     const key = `treeLod:${level}:${dataKey((h) => { h.str(JSON.stringify(lplan)); })}`;
     const hit = cache.get(key);
     if (hit) return hit;
@@ -811,7 +819,7 @@ export async function createVegetation(scene, placements, theater = 'temperate',
    * info are kept in the session cache. @returns {Promise<{out: object[], cached: boolean, worker: boolean}>}
    */
   async function generate(chunkList, qName, nHero, { barkOnly = false } = {}) {
-    const q = TREE_QUALITY[qName];
+    const q = { ...TREE_QUALITY[qName], capMin };
     // generated meshes are a pure function of the chunks + quality: a restart reuses them (session cache)
     const sig = dataKey((h) => { h.str(JSON.stringify(q)); h.str(JSON.stringify(chunkList)); });
     const genKey = `trees:${qName}:${sig}`, barkKey = `trees-bark:${qName}:${sig}`;

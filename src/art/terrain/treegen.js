@@ -11,6 +11,7 @@ let UP = null;
 /** Provide the three.js namespace (main thread: vegetation.js; worker: treegen.worker.js). */
 export function useThree(T) { THREE = T; UP = new T.Vector3(0, 1, 0); }
 import { snorm16, half16, packedAttribute } from '../../engine/vertex-pack.js';
+import { setGameplayGeometry } from '../../engine/gameplay-geometry.js';
 import { rng } from './noise.js';
 import { makeBroadleaves } from './broadleaf.js';
 import { makeShrubs } from './shrubs.js';
@@ -154,7 +155,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export const WIND_KIND = { broad: 0, conifer: 1, palm: 2, bush: 3 };
 
 export class GeoAcc {
-  constructor() { this.p = []; this.n = []; this.uv = []; this.info = []; this.tint = []; this.tree = []; this.roots = [0, 0, 0, 1]; this.ext = []; this.idx = []; }
+  constructor() { this.p = []; this.n = []; this.uv = []; this.info = []; this.tint = []; this.tree = []; this.roots = [0, 0, 0, 1]; this.ext = []; this.idx = []; this.caps = []; this.capMin = 0; }
   get count() { return this.p.length / 3; }
   /** ext = [crown AO 0..1, signed snow catch -1..1 (sky exposure × geometric normal y)]; needle cards only. */
   vert(p, n, u, v, info, tint, ext) {
@@ -174,6 +175,9 @@ export class GeoAcc {
     for (let i = from; i < this.count; i++) this.tree[i] = id;
   }
   tri(a, b, c) { this.idx.push(a, b, c); }
+  /** A cap triangle (tube ends: drawn, never measured — toArrays puts them last, arraysToGeometry keeps them out of
+   *  the gameplay geometry). */
+  capTri(a, b, c) { this.caps.push(this.idx.length); this.idx.push(a, b, c); }
   /** Apply a Matrix4 to positions and normals from vertex `from` on. */
   transform(m, from = 0) {
     const nm = new THREE.Matrix3().getNormalMatrix(m), t = V();
@@ -192,8 +196,16 @@ export class GeoAcc {
    */
   toArrays() {
     const n = snorm16(this.n, 3, 4, 1e-4);
+    // (the tube caps last: `capFrom` = where they start, so the gameplay geometry is a prefix of the index)
+    let idx = this.idx, capFrom;
+    if (this.caps.length) {
+      const cap = new Set(this.caps), body = [], caps = [];
+      for (let t = 0; t < idx.length; t += 3) (cap.has(t) ? caps : body).push(idx[t], idx[t + 1], idx[t + 2]);
+      capFrom = body.length; idx = body.concat(caps);
+    }
     const out = { p: new Float32Array(this.p), n: n || new Float32Array(this.n), uv: new Float32Array(this.uv), info: new Float32Array(this.info),
-      tint: half16(this.tint, 3, 4), ext: snorm16(this.ext, 2) || new Float32Array(this.ext), idx: this.count > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx) };
+      tint: half16(this.tint, 3, 4), ext: snorm16(this.ext, 2) || new Float32Array(this.ext), idx: this.count > 65535 ? new Uint32Array(idx) : new Uint16Array(idx) };
+    if (capFrom !== undefined) out.capFrom = capFrom;
     if (n) { for (let k = 0; k < this.count; k++) n[k * 4 + 3] = this.tree[k]; out.roots = new Float32Array(this.roots); } else out.root = this.rootsPerVertex();
     return out;
   }
@@ -227,6 +239,14 @@ export class GeoAcc {
     if (a.ext) g.setAttribute('aExt', packedAttribute(THREE, a.ext, n));
     g.setIndex(new THREE.BufferAttribute(a.idx, 1));
     g.computeBoundingSphere();
+    // the tube caps are drawn only: gameplay (world/map-builder.js stampTreeBranchesG: gun-arc branch cells) measures the
+    // bark without them (engine/gameplay-geometry.js — the same positions, the index before the caps)
+    if (a.capFrom !== undefined && a.capFrom < a.idx.length) {
+      const gg = new THREE.BufferGeometry();
+      gg.setAttribute('position', g.attributes.position);
+      gg.setIndex(new THREE.BufferAttribute(a.idx.subarray(0, a.capFrom), 1));
+      setGameplayGeometry(g, gg);
+    }
     return g;
   }
   /** Plain Float32 geometry with per-vertex roots (test cards): no root table needed. */
@@ -281,6 +301,20 @@ function tube(acc, pts, rads, radial, barkLayer, windFn, tint, uRep) {
   for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < radial; k++) {
     const a = rows[i][k], b = rows[i][k + 1], c = rows[i + 1][k], d = rows[i + 1][k + 1];
     acc.tri(a, b, c); acc.tri(b, d, c);
+  }
+  // the open top end capped (acc.capMin: generateTree's q.capMin): a trunk or limb ending in the crown showed its hollow
+  // inside through the canopy gaps (tools/art/faces.mjs). A fan of its own vertices facing along the tube, bark-mapped
+  // round the end; the wind moves it with the ring
+  const L = pts.length - 1;
+  if (acc.capMin > 0 && L > 0 && rads[L] >= acc.capMin) {
+    const d = V().subVectors(pts[L], pts[L - 1]).normalize(), w = windFn(pts[L]), v0 = s / 0.9, ring = rows[L];
+    const P = V(), info = [barkLayer, w[0], w[1], w[2]], t = [tint[0] * 0.8, tint[1] * 0.8, tint[2] * 0.8];
+    const c = acc.vert(pts[L], d, 0.5 * uRep, v0, info, t), first = acc.count;
+    for (let k = 0; k < radial; k++) {
+      const a = (k / radial) * Math.PI * 2;
+      acc.vert(P.fromArray(acc.p, ring[k] * 3), d, (0.5 + 0.3 * Math.cos(a)) * uRep, v0 + 0.3 * Math.sin(a), info, t);
+    }
+    for (let k = 0; k < radial; k++) acc.capTri(c, first + k, first + ((k + 1) % radial));
   }
 }
 
@@ -395,6 +429,7 @@ export function generateTree(species, seed, q, bark, leaves, at, needles = leave
   const sp = SPECIES[species] || SPECIES.oak;
   const r = rng(seed * 7919 + 13);
   const b0 = bark.count, l0 = leaves.count, n0 = needles.count;
+  bark.capMin = q.capMin || 0; // (tube ends capped from this radius: vegetation.js TRUNK_CAP; 0 = open, as grown before)
   // per-instance colour variation (bark and foliage hue/brightness), autumn-ish outliers for broadleaves
   const { H, phase, tint, leafTint } = lookOf(sp, r, at);
   if (at.tint0) { if (!at.burnt) tint.fill(1); leafTint.fill(1); }

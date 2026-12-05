@@ -1475,3 +1475,44 @@ User: "check there are no missing surfaces or we see triangles from the back and
 - **Open.** The drift makes the M14 casemate GLB's sand-mesh backface visible (48 px), which belongs to the faces L3 GLB
   lane. Taste notes: the desert crater floors are soft, the ramp outlines are still mostly straight, and the M11
   switchback's chunky joints are geometry that was already on master.
+
+## 2026-12-05 — Faces audit, lane 2: cloth, ruins, bombed shells, wires, trunk caps (art/faces-fix-cloth)
+
+User: "check there are no missing surfaces or we see triangles from the back and see through objects".
+
+- **Cloth drawn from both sides.** New module `art/two-sided.js`. The kit's tent canvas, canvas, hessian and sacking
+  are single sheets: a tent's inside, an awning's underside, a curtain from behind and the inverted panels of
+  tent_command were holes. The library cloth (`building-fixups.js`) and the vehicle tarps (`vehicle-library.js`) are
+  now drawn from both sides, with each back face shaded as the side the player sees. The shadow map is unchanged, and a
+  back face takes the mirrored shadow-lookup offset. A back face writes its depth 3 cm further, so it loses every depth
+  tie. It also takes a neutral AO (cloth 0.55, shells 1.0) instead of the kit's baked aoMap, which was baked for the
+  other side and drew those faces black. In e03's own sheets, each back face is now its front triangle reversed.
+- **Bombed shells (house_bombed_a / _b, every map).** The open walls are drawn from both sides, so the player no longer
+  sees through the brick from inside the ruin. Glass, interior cards and decals stay front-sided (`SHELL_FRONT_ONLY`).
+- **Ruin kit.** The desert drifts were wound face down and were never visible, so they are no longer drawn. Their
+  random draws are kept, so the masonry and decals stay the same. Loose units tilted past about 20° become closed boxes,
+  except in snow theatres.
+- **Wires and cable ropes** are wound outward, except in snow theatres. **Tree tube tops** are capped (r ≥ 3 cm). The
+  caps are drawn only, and gameplay measures the bark without them. They are not added in snow theatres.
+- **Snow stays as it was.** In the snow theatres, only the cloth and shell faces changed. Snow proof over 96 views of
+  m01–m05, m07, e06 and e07, measured outside those faces: 86,208 px changed against master's own run-to-run noise of
+  85,428 px. Snow-white pixels: 1,596 against 1,518.
+- **Gates (independent re-verify, merged tree).**
+  - Sim-trace, plain and --pause --defer, on M3 M4 M6 M8 M10 M11 M15 M16 M21 E3 E6: 22/22 identical.
+  - Headless, Hard and Easy, on the same 11 missions: WIN 0/0, every result identical to master.
+  - GPU m10-solution: won at 1263.6 s, 0/0.
+  - render-budget M11 M16 E3: draws and triangles equal to master. Frame time is up 0.1–0.9 ms; the back faces' depth
+    write turns off early-z for these materials.
+  - `navcache.mjs --check all`: all 16 caches unchanged.
+  - check.sh: green (unit 3188 passed, 0 failed).
+  - zfight --strict on 9 maps: render flicker within −0.8 % to +0.3 % of master, and no view is worse. All 64 new
+    finding spots were shot at zoom 2 with jitter: their flicker matches master's (pre-existing ties now credited to the
+    two-sided pairs).
+- **Verify.** The first verify said FAIL: the back faces were black because of the baked aoMap (tent walls RGB 14,9,6,
+  shell brick 1,3,2, glass panes). After the fix round, the re-verify said PASS: no black or glowing back faces, and
+  only 2 dark blobs over 100 px in 130 views, both under 170 px. Evidence: commandos-shots/faces-audit/fix-cloth/{rev,r2}
+  (sheet: rev/lane2-verify-r2.jpg).
+- **Open (faces L3/L4).** e05 castle:tarp, e07 tarp, kit:canvas:<hex> dressing, e03 drapes, house_bombed_log_w
+  interior_dark, thin tube ends under 3 cm, and the Paris living_city trees. The trunk caps and wire winding are held
+  in snow theatres. The m06 wagon tarp-end wedge and two thin m16 wall-edge strips are dark but read as shade at the
+  game camera.

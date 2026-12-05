@@ -31,6 +31,7 @@ import { sharedLibTexture, isLibTexture, isLibImage } from './lib-textures.js';
 import { raftFloorFix } from './raft-hull.js';
 import { raftPaddleFix } from './paddle.js';
 import { nudgeCoplanar } from './coplanar-nudge.js';
+import { twoSided, CLOTH_MATERIAL } from './two-sided.js';
 
 const DEG = Math.PI / 180;
 /** Models whose coplanar parts are nudged apart as they load (art/coplanar-nudge.js: z-fighting; drawn geometry only —
@@ -204,6 +205,16 @@ function canvasNear(sc) {
     o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
   });
 }
+/**
+ * Cloth drawn from both sides (art/two-sided.js; user 2026-12-04: "… or we see triangles from the back and see through
+ * objects"): the tarpaulins, tilts and sacking are single sheets — the flat wagon's sheet ends from behind were holes.
+ */
+function clothSides(sc) {
+  sc.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && CLOTH_MATERIAL.test(m.name || '') && !m.transparent) twoSided(m);
+  });
+}
 const SCENE_FIXES = { raft_deployed: (sc) => { raftFloorFix(sc); raftPaddleFix(sc); }, raft_deflated: raftPaddleFix,
   opel_blitz_cargo_grey: canvasNear, opel_blitz_cargo_dak: canvasNear, opel_blitz_cargo_winter: canvasNear };
 
@@ -218,6 +229,7 @@ function loadLod(model, i, swap) {
   const p = loaderFor(swap).loadAsync(url).then((g) => {
     prepareScene(g.scene);
     SCENE_FIXES[model]?.(g.scene);
+    clothSides(g.scene); // (after canvasNear: its own canvas clones are the ones drawn)
     if (NUDGE_MODELS.test(model)) nudgeCoplanar(g.scene);
     V.gltf.set(key, g.scene); V.pending.delete(key);
     const deps = [...(g.parser?.shadowLibKeys || [])];

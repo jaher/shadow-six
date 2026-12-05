@@ -2482,7 +2482,7 @@ export function* buildMapGen(world, mission, opts = {}) {
         if (lines.length) furnVis = { ...furn, lines: [...furn.lines, ...lines] };
       }
       if (furnVis.items.length || poles.some((q) => q.def.wireTo)) {
-        furniture = buildFurniture(furnVis, { groundAt, poles });
+        furniture = buildFurniture(furnVis, { groundAt, poles, snow: theater === 'snow' || !!mission.lighting?.snow });
         world.scene?.add(furniture.group);
         if (theater === 'snow' || mission.lighting?.snow) coverPropsWithSnow(furniture.group, theater === 'snow' ? 1 : mission.lighting.snow);
         let night = false;

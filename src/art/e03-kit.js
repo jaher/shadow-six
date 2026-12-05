@@ -94,6 +94,13 @@ function rope(G, mat, a, b, sag, r = 0.02, n = 8) {
   }
 }
 /**
+ * A sheet's two faces (cloth: canvas, washing, pennants): the quad a-b-c-d (counter-clockwise from its face) and its
+ * back — the same two triangles reversed. Reversed corner order split the back along the other diagonal: on a sagging,
+ * non-planar quad half the back stood proud of the face (seen from behind / see-through: tools/art/faces.mjs) and its
+ * shadow fell on the face (the tents' patchwork shading).
+ */
+function sheet(G, mat, a, b, c, d, tone, backTone) { G.quad(mat, a, b, c, d, tone); G.quad(mat, a, d, c, b, backTone); }
+/**
  * A patch laid on a grid surface (a mended roof patch, a water stain on canvas) that follows the surface's own triangles:
  * one flat quad over a sagging, creased grid dips into it somewhere and fights it. `grid[j][i]` are the surface's points
  * (drawn as quads a = [j][i], b = [j][i + 1], c = [j + 1][i + 1], d = [j + 1][i], split a–c when `diagAC`, else d–b);
@@ -408,8 +415,7 @@ export function buildBigTop({ x, z, r, poles, sidePoles, ring: [rx, rz], ringR, 
     G.ring('e03_steel', px, BALE - 0.15, pz, 0.16, 0.42, 0.3, 14, 0.8);
     G.cyl('e03_black', px, POLE, pz, 0.14, 0.02, 0.35, 8);
     const s = pz < z ? 1 : -1;
-    C.quad('e03_canvasRed', [px, POLE - 0.1, pz], [px + 1.3, POLE - 0.35, pz + s * 0.15], [px + 1.3, POLE - 0.7, pz + s * 0.15], [px, POLE - 0.9, pz]);
-    C.quad('e03_canvasRed', [px, POLE - 0.9, pz], [px + 1.3, POLE - 0.7, pz + s * 0.15], [px + 1.3, POLE - 0.35, pz + s * 0.15], [px, POLE - 0.1, pz]);
+    sheet(C, 'e03_canvasRed', [px, POLE - 0.1, pz], [px + 1.3, POLE - 0.35, pz + s * 0.15], [px + 1.3, POLE - 0.7, pz + s * 0.15], [px, POLE - 0.9, pz], 1, 1);
   }
   // side poles (north half), each with its stake rope going up to the eave
   for (const [sx, sz] of sidePoles) G.cyl('e03_timber', sx, 0, sz, 0.07, 0.06, SIDE + 0.25, 6, 0.8);
@@ -436,8 +442,7 @@ export function buildBigTop({ x, z, r, poles, sidePoles, ring: [rx, rz], ringR, 
     for (let k = 0; k < 4; k++) {
       const t0 = k / 4, t1 = (k + 1) / 4, tone = goreTone[i] * (0.95 + RB() * 0.08) * (k === 0 ? 0.92 : 1);
       // underside drawn too (seen from below / the camera low)
-      C.quad(mat, surf(A, t0), surf(B, t0), surf(B, t1), surf(A, t1), tone);
-      C.quad(mat, surf(A, t1), surf(B, t1), surf(B, t0), surf(A, t0), 0.7 * tone);
+      sheet(C, mat, surf(A, t0), surf(B, t0), surf(B, t1), surf(A, t1), tone, 0.7 * tone);
     }
     // the scalloped valance under the eave
     const p0 = surf(A, 0), p1 = surf(B, 0), pm = surf((A + B) / 2, 0);
@@ -452,8 +457,7 @@ export function buildBigTop({ x, z, r, poles, sidePoles, ring: [rx, rz], ringR, 
     const A = lerp(a0, a1, i / nA), B = lerp(a0, a1, (i + 1) / nA), mat = i % 2 ? 'e03_canvas' : 'e03_canvasRed';
     for (let k = 0; k < 3; k++) {
       const t0 = k / 3, t1 = (k + 1) / 3, tone = goreTone[i] * (0.97 + RB() * 0.06);
-      C.quad(mat, topAt(A, t0), topAt(B, t0), topAt(B, t1), topAt(A, t1), tone);
-      C.quad(mat, topAt(A, t1), topAt(B, t1), topAt(B, t0), topAt(A, t0), 0.7 * tone);
+      sheet(C, mat, topAt(A, t0), topAt(B, t0), topAt(B, t1), topAt(A, t1), tone, 0.7 * tone);
     }
   }
   // the cut edge: a scalloped hem along the diameter, from the W eave over the peak to the E eave
@@ -550,8 +554,8 @@ function furledCanvas(C, G, px, pz, side, R) {
     const a = ((k + 0.5) / N) * TAU, y = ys[j], f = fold(a, y);
     const tone = (0.8 + 2.4 * f) * (j < 3 ? 0.88 : 1), m = stripeOf(a, y);
     const p00 = pt(j, k), p10 = pt(j + 1, k), p11 = pt(j + 1, k + 1), p01 = pt(j, k + 1);
-    C.quad(m, p00, p10, p11, p01, tone);
-    if (j < 3) C.quad(m, p01, p11, p10, p00, tone * 0.62); // (under the hem: its inside, seen from below)
+    if (j < 3) sheet(C, m, p00, p10, p11, p01, tone, tone * 0.62); // (under the hem: its inside, seen from below)
+    else C.quad(m, p00, p10, p11, p01, tone);
   }
   // the lashings: a rope round each pinch, standing just proud of the cloth
   // (each ring follows the bundle's own round there — fuller on its gathered side — and sits into the cloth)
@@ -588,7 +592,7 @@ function furledCanvas(C, G, px, pz, side, R) {
   for (let i = 0; i < n; i++) {
     const [a, m, b] = rows[i], [d, mm, c] = rows[i + 1], tone = 0.78 + R() * 0.16;
     for (const [p, q, r2, s2, tt] of [[a, m, mm, d, tone * 0.92], [m, b, c, mm, tone]]) {
-      C.quad('e03_canvas', p, q, r2, s2, tt); C.quad('e03_canvas', s2, r2, q, p, tt * 0.72);
+      sheet(C, 'e03_canvas', p, q, r2, s2, tt, tt * 0.72);
     }
   }
   // a lashing's rope end hanging beside it
@@ -711,7 +715,7 @@ export function addWashingLine(G, a, b, R) {
         const u0 = lerp(fu0, fu1, i / nu), u1 = lerp(fu0, fu1, (i + 1) / nu), v0 = lerp(fy0, fy1, j / nv), v1 = lerp(fy0, fy1, (j + 1) / nv);
         const p00 = pt(u0, v0), p10 = pt(u1, v0), p11 = pt(u1, v1), p01 = pt(u0, v1), t = tone * (0.985 + 0.03 * Math.sin(i * 2.1 + j + ph));
         const mat = K.stripes && j % 2 ? K.alt : K.mat;
-        G.quad(mat, p00, p10, p11, p01, t); G.quad(mat, p01, p11, p10, p00, t * 0.9);
+        sheet(G, mat, p00, p10, p11, p01, t, t * 0.9);
       }
     };
     if (K.legs) { panel(0, 1, 0, 0.38, 4, 2); panel(0, 0.45, 0.38, 1, 2, 3); panel(0.55, 1, 0.38, 1, 2, 3); } // (two legs below the seat)
@@ -719,8 +723,8 @@ export function addWashingLine(G, a, b, R) {
     if (K.shirt) for (const fu of [0, 1]) { // the sleeves hanging at its sides
       const top = pt(fu, 0), sd = fu ? 1 : -1, sw = 0.11;
       const q = [top, [top[0] + tx * sd * sw, top[1] - 0.04, top[2] + tz * sd * sw], [top[0] + tx * sd * (sw + 0.02) + nx * belly * 0.4, top[1] - 0.42, top[2] + tz * sd * (sw + 0.02) + nz * belly * 0.4], [top[0] + nx * belly * 0.3, top[1] - 0.36, top[2] + nz * belly * 0.3]];
-      if (sd > 0) { G.quad(K.mat, q[0], q[1], q[2], q[3], tone * 0.97); G.quad(K.mat, q[3], q[2], q[1], q[0], tone * 0.88); }
-      else { G.quad(K.mat, q[3], q[2], q[1], q[0], tone * 0.97); G.quad(K.mat, q[0], q[1], q[2], q[3], tone * 0.88); }
+      if (sd > 0) sheet(G, K.mat, q[0], q[1], q[2], q[3], tone * 0.97, tone * 0.88);
+      else sheet(G, K.mat, q[3], q[2], q[1], q[0], tone * 0.97, tone * 0.88);
     }
     for (const fu of [0.08, 0.92]) { const p = at(lerp(t0, t1, fu)); G.box('e03_timber', p[0], p[1] - 0.01, p[2], 0.022, 0.07, 0.016, Math.atan2(tz, tx), 0.7); } // pegs
     s += gw + 0.08 + R() * 0.22;
@@ -795,7 +799,7 @@ export function addRidgeTent(G, s, { roofMat = 'e03_canvasGrey', wallMat = 'e03_
   const F = localFrame(s.x, s.z, s.rot ?? 0), hu = s.w / 2, hw = s.d / 2, H = s.h, R = mulberry(seedOf(`e03:tent:${s.id ?? s.x}`));
   const P = (u, w, y) => W(F, u, w, y);
   const bays = Math.max(3, Math.round(s.w / 2.2)), bu = (2 * hu) / bays;
-  const both = (mat, a, b, c, d, t) => { G.quad(mat, a, b, c, d, t); G.quad(mat, d, c, b, a, t * 0.74); };
+  const both = (mat, a, b, c, d, t) => sheet(G, mat, a, b, c, d, t, t * 0.74);
   // the long walls: panels of 3 × 3 cells, each pulled in at its middle
   for (const s2 of [-1, 1]) for (let k = 0; k < bays; k++) {
     const u0 = -hu + k * bu, tone = 0.86 + R() * 0.16, bow = 0.08 + R() * 0.1, lift = R() < 0.25 ? 0.12 + R() * 0.1 : 0;
@@ -889,8 +893,7 @@ export function addRidgeTent(G, s, { roofMat = 'e03_canvasGrey', wallMat = 'e03_
   }
   for (const u of [-hu * 0.55, hu * 0.55]) {
     G.cyl('e03_timber', ...P(u, 0, H - 0.2), 0.07, 0.05, 1.0, 6, 0.8);
-    G.quad('e03_canvasRed', P(u, 0, H + 0.75), P(u + 0.7, 0, H + 0.6), P(u + 0.7, 0, H + 0.4), P(u, 0, H + 0.3));
-    G.quad('e03_canvasRed', P(u, 0, H + 0.3), P(u + 0.7, 0, H + 0.4), P(u + 0.7, 0, H + 0.6), P(u, 0, H + 0.75));
+    sheet(G, 'e03_canvasRed', P(u, 0, H + 0.75), P(u + 0.7, 0, H + 0.6), P(u + 0.7, 0, H + 0.4), P(u, 0, H + 0.3), 1, 1);
   }
   return F;
 }

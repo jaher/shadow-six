@@ -20,7 +20,7 @@ self.onmessage = async (e) => {
     const bark = new TG.GeoAcc(), leaf = new TG.GeoAcc(), needle = new TG.GeoAcc(), info = [];
     for (const t of c.trees) info.push(TG.generateTree(t.species, t.seed, t.q || m.q, bark, leaf, t, needle)); // (t.q: a prototype's own)
     const b = bark.count ? bark.toArrays() : null, l = leaf.count ? leaf.toArrays() : null, n = needle.count ? needle.toArrays() : null;
-    for (const a of [b, l, n]) if (a) transfer.push(...Object.values(a).map((x) => x.buffer));
+    for (const a of [b, l, n]) if (a) transfer.push(...Object.values(a).filter((x) => ArrayBuffer.isView(x)).map((x) => x.buffer)); // (capFrom: a number)
     out.push({ key: c.key, bark: b, leaf: l, needle: n, info });
   }
   self.postMessage({ job: m.job, chunks: out }, transfer);

@@ -29,6 +29,12 @@
  *  - coplanar parts (user 2026-11-18 "Make sure there is no z-fighting in the geometry"; tools/art/zfight.mjs): faces of
  *    two parts of one asset exported in the same plane, or a part's top flush with the ground, flickered → the part
  *    that shows draws a depth step nearer (its own polygonOffset material, as the ground decals do; ZFIGHT_NEAR)
+ *  - cloth (user 2026-12-04: "check there are no missing surfaces or we see triangles from the back and see through
+ *    objects"; tools/art/faces.mjs): the kit's tent canvas, canvas, hessian and sacking are single sheets — a tent's
+ *    inside, an awning's underside, a curtain from behind, the inverted roof panels of tent_command were see-through
+ *    holes → drawn from both sides, shaded as the side seen, shadows as before (art/two-sided.js)
+ *  - bombed shells (house_bombed_a / _b: open by design, no inner wall faces) → drawn from both sides
+ *    (art/ruin-dress.js shellTwoSided)
  * @module art/building-fixups
  */
 
@@ -38,6 +44,8 @@ import { openChimneyFlues } from './chimney-flues.js';
 import { roundRoofs } from './round-roofs.js';
 import { nudgeCoplanar } from './coplanar-nudge.js';
 import { separateCoplanar } from './coplanar-split.js';
+import { twoSided, CLOTH_MATERIAL } from './two-sided.js';
+import { shellTwoSided } from './ruin-dress.js';
 
 /**
  * Assets whose coplanar overlapping faces are separated at load (tools/art/zfight.mjs findings); `crossings`: also the
@@ -234,6 +242,19 @@ export function fixPalmFrond(root) {
   return n;
 }
 
+/**
+ * Cloth drawn from both sides (art/two-sided.js): every opaque single-sided kit cloth material (CLOTH_MATERIAL) of the
+ * asset — after the bunker drapes became netting (already double-sided, left alone). Once per material.
+ */
+export function fixClothSides(root) {
+  let n = 0;
+  for (const o of meshesOf(root)) for (const m of matsOf(o)) {
+    if (!CLOTH_MATERIAL.test(m.name || '') || m.transparent || m.side !== THREE.FrontSide) continue;
+    twoSided(m); n++;
+  }
+  return n;
+}
+
 /** Concrete of the U-boat pen: object-space triplanar albedo/ARM (world space, 2.5 m tiles) instead of the stretched rib UVs. */
 function fixUboatConcrete(root) {
   const cache = new Map();
@@ -276,6 +297,8 @@ export function applyAssetFixups(root, name, lod, base = 'assets/', meta = null)
   if (fixSnowNormals(root)) out.push('snow-normals'); // every asset with kit snow (snow variants, snowy ruins)
   if (fixBunkerNet(root, base, name)) out.push('camo-net'); // every kit camo net; the desert/snow bunker hessian drapes
   if (fixPalmFrond(root)) out.push('palm-frond-cutout'); // every desert asset with frond shades/thatch
+  if (fixClothSides(root)) out.push('cloth-two-sided'); // every asset with kit cloth (after the drapes became nets)
+  if (shellTwoSided(root, name)) out.push('shell-two-sided'); // the bombed shells' open walls
   if (/^uboat_pen/.test(name) && fixUboatConcrete(root)) out.push('uboat-triplanar');
   if (NUDGE_ASSETS.has(name)) { const r = nudgeCoplanar(root, { ground: true }); if (r.moved || r.doubled) out.push('coplanar-nudge'); } // after the turf → snow swap
   if (roundRoofs(root, lod)) out.push('round-roofs'); // every cone / dome of every asset (its own LOD's tolerance)

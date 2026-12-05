@@ -214,7 +214,7 @@ export function buildCableLine(track, ground, theater = 'temperate') {
   const line = consolidate(g);
   // the ropes: their own mesh, groove to groove (tests/power-lines measures its ends against the portals' nodes)
   const spans = conductorSpans(fix[0], fix[1]);
-  const geo = wireGeometry(spans, { sag: 0, seg: 1, sides: 8 });
+  const geo = wireGeometry(spans, { sag: 0, seg: 1, sides: 8, inward: theater === 'snow' }); // (snow: as before, art/furniture/street-props.js)
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
   const ropes = mesh(geo, M.iron); ropes.name = 'kit:cable_ropes';
   ropes.userData.cableSpans = spans.map((s) => ({ a: s.an, b: s.bn }));
@@ -263,7 +263,7 @@ function buildCableLineBent(track, ground, theater) {
   const line = consolidate(g);
   const spans = [];
   for (let k = 0; k + 1 < fix.length; k++) spans.push(...conductorSpans(fix[k], fix[k + 1]));
-  const geo = wireGeometry(spans, { sag: 0, seg: 1, sides: 8 });
+  const geo = wireGeometry(spans, { sag: 0, seg: 1, sides: 8, inward: theater === 'snow' }); // (snow: as before, art/furniture/street-props.js)
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
   const ropes = mesh(geo, M.iron); ropes.name = 'kit:cable_ropes';
   ropes.userData.cableSpans = spans.map((s) => ({ a: s.an, b: s.bn }));

@@ -170,7 +170,11 @@ const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], 
 const scale3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 
 /** Box corners of a unit (half extents hx, hy, hz) with chipped corners, placed by a 3×3 rotation + centre. */
-const BOX_FACES = [[0, 1, 3, 2], [4, 6, 7, 5], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]; // (no bottom: never seen)
+const BOX_FACES = [[0, 1, 3, 2], [4, 6, 7, 5], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]; // (no bottom: never seen…)
+// (… unless the unit lies steeply tilted: past ~20° (the camera's flattest pitch is 25°, the chipped corners take a
+// little) its bottom turns to the camera, and through the open box the player saw the far sides from behind —
+// tools/art/faces.mjs. Such a unit is closed)
+const BOX_FACES_CLOSED = [...BOX_FACES, [0, 4, 5, 1]];
 
 // ---------------------------------------------------------------- the break edge
 
@@ -300,7 +304,8 @@ export class RuinKit {
       corners.push([x + px * cy + pz * sy, y + py, z - px * sy + pz * cy]);
     }
     const tile = this.style.tile, ou = R() * 7, ov = R() * 7, col = colour;
-    for (const [a, b, c, dd] of BOX_FACES) {
+    // (not in the snow theatres: the snow look stays as it is — user 2026-11-12)
+    for (const [a, b, c, dd] of (Math.hypot(tiltX, tiltZ) > 0.35 && this.theater !== 'snow' ? BOX_FACES_CLOSED : BOX_FACES)) {
       const P = [corners[a], corners[b], corners[c], corners[dd]];
       // box uv: the unit's own size on the texture (one brick / stone of it), a random spot
       const span = (q, r) => Math.hypot(q[0] - r[0], q[1] - r[1], q[2] - r[2]) / tile;
@@ -812,28 +817,16 @@ export class RuinKit {
   }
 
   /**
-   * Sand drifted against a wall face (desert): a long, soft, low drift in the sand set (`sand` mesh, no shadow).
+   * Sand drifted against a wall face (desert) — not drawn. The drifts were wound face down from the start (t × n points
+   * down): culled from above, never seen (tools/art/faces.mjs, 2026-12-04: "triangles from the back"). Drawn face up
+   * they lay on the sand as flat, smooth cards with straight edges — a new look, not a fix — so the ruin keeps the look
+   * it has always had: no drift. The call still draws its numbers from the ruin's random stream (one a corner, as the
+   * drift's colours did), so every part of the ruin built after it is the same as before.
    */
-  drift(seg, side, u0, u1, h = 0.35, reach = 1.1) {
+  drift(seg, side, u0, u1) {
     if (!(this.T.drift > 0)) return;
-    const { ax, az, tx, tz, nx, nz, t } = seg, R = this.R;
     const nu = Math.max(3, Math.ceil((u1 - u0) / 0.3)), nv = 4;
-    const G = [];
-    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-      const u = lerp(u0, u1, i / nu), f = j / nv, e = Math.sin(Math.PI * i / nu);
-      const off = t / 2 - 0.02 + f * reach * (0.8 + 0.4 * (fbm(u * 0.7, 3, 0, this.seed & 0xff, 2) * 0.5 + 0.5));
-      const y = (h * e * Math.pow(1 - f, 1.6) * (0.8 + 0.4 * fbm(u * 1.1, 1, 0, 13, 2))) - (j === nv ? 0.05 : 0);
-      G.push([ax + tx * u + nx * side * off, y, az + tz * u + nz * side * off]);
-    }
-    // (in the skin's mesh where the ruin has one — the render's smooth ochre tinted to the sand: one draw less)
-    const B = this.skinSet ? this.skin : this.sand, sandK = this.skinSet ? [1.02, 0.94, 0.8] : [1, 0.98, 0.95];
-    const tile = 3, uv = (p) => [p[0] / tile, p[2] / tile];
-    const col = (p) => scale3(sandK, 0.9 + 0.1 * smooth(0, h, p[1]) + (R() - 0.5) * 0.02);
-    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-      const a = G[j * (nu + 1) + i], b = G[j * (nu + 1) + i + 1], c = G[(j + 1) * (nu + 1) + i + 1], d = G[(j + 1) * (nu + 1) + i];
-      if (side > 0) B.quad(a, b, c, d, uv(a), uv(b), uv(c), uv(d), col(a), col(b), col(c), col(d));
-      else B.quad(b, a, d, c, uv(b), uv(a), uv(d), uv(c), col(b), col(a), col(d), col(c));
-    }
+    for (let k = 0; k < nu * nv * 4; k++) this.R();
   }
 
   /**

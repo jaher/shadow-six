@@ -55,7 +55,7 @@ const _o = new THREE.Object3D();
 
 /**
  * @param {{items: object[], lines: object[]}} F expanded furniture (world/roads.js expandFurniture)
- * @param {{groundAt?:(x:number,z:number)=>number, poles?:{object3d:THREE.Object3D, def:object}[], polesById?:Map}} ctx
+ * @param {{groundAt?:(x:number,z:number)=>number, poles?:{object3d:THREE.Object3D, def:object}[], polesById?:Map, snow?:boolean}} ctx (snow: the props' snow cover lies on the wires)
  * @returns {{group, emitters: object[], stats: object, dispose(): void}}
  */
 export function buildFurniture(F, ctx = {}) {
@@ -142,7 +142,7 @@ export function buildFurniture(F, ctx = {}) {
  */
 function buildLines(F, ctx, group, geos, stats, Y, extra = []) {
   const spans = [];
-  const fenceWire = extra.length ? wireGeometry(extra, { sag: 0.05, r: 0.004, seg: 4 }) : null;
+  const fenceWire = extra.length ? wireGeometry(extra, { sag: 0.05, r: 0.004, seg: 4, inward: !!ctx.snow }) : null;
   if (fenceWire) { const m = new THREE.Mesh(fenceWire, furnitureMaterial('wire')); m.name = 'furniture:fence-wire'; geos.push(fenceWire); group.add(m); }
   for (const line of F.lines) {
     line.poles.forEach((p, k) => {
@@ -174,7 +174,7 @@ function buildLines(F, ctx, group, geos, stats, Y, extra = []) {
     if (to) spans.push(...conductorSpans(cablePoints(p.object3d), cablePoints(to.object3d)));
   }
   if (!spans.length) return;
-  const geo = wireGeometry(spans);
+  const geo = wireGeometry(spans, { inward: !!ctx.snow }); // (ctx.snow: the props' snow cover lies on them)
   const m = new THREE.Mesh(geo, furnitureMaterial('wire'));
   m.castShadow = true; m.name = 'furniture:wires';
   // each conductor's fixing nodes, in geometry order (geo.userData.spans: its end rings): tests/power-lines measures

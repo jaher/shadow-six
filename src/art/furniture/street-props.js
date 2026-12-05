@@ -187,9 +187,14 @@ export function wireGeometry(spans, o = {}) {
         sway.push(p[3] * Math.min(1, L / 25));
       }
     }
+    // (wound outward: the ring turns from n1 to n2 = d × n1, so ring step × d points out — the tube was inside-out,
+    // its near side culled and its far side's inner faces drawn: tools/art/faces.mjs. `o.inward`: the old inside-out
+    // tube, kept where the props' snow cover lies on the wires — the snow theatres: outward, the snow settled on their
+    // tops and the dark wires turned white; the snow look stays as it is, user 2026-11-12)
     for (let k = 0; k < seg; k++) for (let j = 0; j < rs; j++) {
       const i0 = base + k * rs + j, i1 = base + k * rs + (j + 1) % rs;
-      idx.push(i0, i0 + rs, i1, i1, i0 + rs, i1 + rs);
+      if (o.inward) idx.push(i0, i0 + rs, i1, i1, i0 + rs, i1 + rs);
+      else idx.push(i0, i1, i0 + rs, i1, i1 + rs, i0 + rs);
     }
   }
   const g = new THREE.BufferGeometry();
