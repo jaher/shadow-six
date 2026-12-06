@@ -3428,8 +3428,19 @@ const GLB_MAT_REMAP = {
 const PASS1_DROP = {
   'arc_de_triomphe.glb': {"stone_pale":[[36,834],[872,37],[911,16],[929,4],[935,11],[948,7],[957,820],[1779,7],[1788,11],[1803,22],[1827,7],[1836,7],[1845,2],[1851,7],[1860,2],[1864,7],[1875,7],[1892,834],[2728,37],[2767,16],[2785,4],[2791,11],[2804,7],[2813,820],[3635,7],[3644,11],[3659,22],[3683,7],[3692,7],[3701,2],[3707,7],[3716,2],[3720,7],[3731,7]],"stone_trim":[[396,218],[616,25],[643,91],[736,19],[757,4],[763,20],[787,7],[828,218],[1048,25],[1075,91],[1168,19],[1189,4],[1195,20],[1219,7],[1620,218],[1840,25],[1867,91],[1960,19],[1981,4],[1987,20],[2011,7],[2052,218],[2272,25],[2299,91],[2392,19],[2413,4],[2419,20],[2443,7],[2760,12],[2784,12],[2808,12],[2832,12],[2856,12],[2880,12],[2904,12],[2928,12],[2952,12],[2976,12],[3000,12],[3024,12],[3048,12],[3072,12],[3096,12],[3120,12],[3144,12],[3168,12],[3192,12],[3216,12],[3240,24]],"stone_aged":[[108,24],[156,24],[288,24],[336,24]],"stone_statue":[[0,808]]},
   'concorde_obelisk.glb': {"paris_green":[[0,296],[298,8],[308,4],[316,40],[358,30],[390,10],[402,14],[422,8],[436,4],[484,2],[600,2],[616,2],[624,12],[644,4],[650,4],[656,4],[662,4],[668,8],[678,4],[684,4],[690,4],[696,4],[702,8],[712,4],[718,4],[724,4],[730,4],[736,2],[758,8],[786,198],[986,8],[996,4],[1004,40],[1046,30],[1078,8],[1088,14],[1108,8]],"gold_gilt":[[48,418],[468,38],[510,6],[518,8],[528,2],[536,8],[550,14],[570,2],[576,2],[586,2],[590,10],[602,2],[608,2],[614,2],[622,4],[628,2],[634,2],[642,2],[648,2],[654,2],[660,2],[666,22],[690,2],[694,24],[724,2],[744,2],[748,4],[758,4],[764,14],[788,2],[792,12],[806,2],[810,10],[830,2],[834,14],[850,2],[854,408],[1264,38],[1306,6],[1314,8],[1324,2],[1332,8],[1346,12],[1364,2],[1370,2],[1380,2],[1384,2],[1388,2],[1394,2],[1400,2],[1408,2],[1412,2],[1418,2],[1426,2],[1432,2],[1438,2],[1444,2],[1450,22],[1474,2],[1478,22],[1526,4],[1536,2],[1540,6],[1556,2],[1560,4],[1566,2],[1570,4],[1584,2],[1588,4],[1594,2],[1598,42]]},
+  // Notre-Dame's chevet (12-06): the authored apse - plain stone_limestone cylinders and piers, the ambulatory and apse
+  // roof cones - hidden under the chevet of notre_dame.pass1.glb (tools/blender/paris/build_paris_landmarks.py build_nd_chevet)
+  'notre_dame.glb': {"stone_limestone":[[2652,396]],"roof_lead":[[40,4],[46,4],[52,26],[80,4],[86,56],[150,2],[154,4],[160,2],[164,22],[192,20]],"stone_trim":[[25060,84]]},
 };
-const PASS1_OVERLAY = { 'arc_de_triomphe.glb': 'arc_de_triomphe.pass1.glb', 'concorde_obelisk.glb': 'concorde_obelisk.pass1.glb' };
+const PASS1_OVERLAY = {
+  'arc_de_triomphe.glb': 'arc_de_triomphe.pass1.glb', 'concorde_obelisk.glb': 'concorde_obelisk.pass1.glb',
+  'notre_dame.glb': 'notre_dame.pass1.glb',
+};
+/**
+ * Overlays drawn AS PART of the authored GLB's meshes (mergeParisOverlay): no draw call more than the authored model
+ * (Notre-Dame's chevet uses only materials the cathedral already has, one mesh each).
+ */
+const PASS1_MERGE = new Set(['notre_dame.glb']);
 
 /** Drawn geometry without the replaced triangle runs; gameplay keeps measuring `geo`. */
 function dropRuns(geo, runs) {
@@ -3809,6 +3820,68 @@ export async function applyParisCoplanarPlan(root, file, plan) {
   }
 }
 
+/**
+ * Merge an art-pass overlay (PASS1_MERGE) into the authored GLB's DRAWN meshes: each overlay mesh's triangles are
+ * appended to the authored mesh of the same (shared, cached) material, moved into its space — positions, normals and
+ * UVs as floats — so the overlay costs no draw call. Gameplay keeps measuring the authored geometry (the merged one
+ * registers it: engine/gameplay-geometry.js). The bounds grow to hold the overlay. Overlay meshes with no authored twin
+ * (or other attributes) stay in `over` (returned), to be drawn as they are; the merged ones leave it.
+ */
+export function mergeParisOverlay(root, over) {
+  root.updateMatrixWorld(true);
+  over.updateMatrixWorld(true);
+  const twin = new Map();
+  root.traverse((o) => { if (o.isMesh && !Array.isArray(o.material) && !twin.has(o.material)) twin.set(o.material, o); });
+  const left = [], merged = [], M = new THREE.Matrix4(), N = new THREE.Matrix3(), v = new THREE.Vector3();
+  const ATTRS = ['position', 'normal', 'uv'];
+  over.traverse((s) => {
+    if (!s.isMesh) return;
+    const o = twin.get(s.material), ga = o?.geometry, gb = s.geometry;
+    if (!o || [ga, gb].some((g) => Object.keys(g.attributes).some((k) => !ATTRS.includes(k)) || ATTRS.some((k) => !g.attributes[k]))) { left.push(s); return; }
+    M.copy(o.matrixWorld).invert().multiply(s.matrixWorld);
+    N.getNormalMatrix(M);
+    const na = ga.attributes.position.count, nb = gb.attributes.position.count, n = na + nb;
+    const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    const A = ga.attributes, Bt = gb.attributes;
+    for (let i = 0; i < na; i++) {
+      pos[i * 3] = A.position.getX(i); pos[i * 3 + 1] = A.position.getY(i); pos[i * 3 + 2] = A.position.getZ(i);
+      nrm[i * 3] = A.normal.getX(i); nrm[i * 3 + 1] = A.normal.getY(i); nrm[i * 3 + 2] = A.normal.getZ(i);
+      uv[i * 2] = A.uv.getX(i); uv[i * 2 + 1] = A.uv.getY(i);
+    }
+    if (!ga.boundingBox) ga.computeBoundingBox();
+    const box = ga.boundingBox.clone();
+    for (let j = 0; j < nb; j++) {
+      const i = na + j;
+      v.fromBufferAttribute(Bt.position, j).applyMatrix4(M);
+      pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
+      box.expandByPoint(v);
+      v.fromBufferAttribute(Bt.normal, j).applyMatrix3(N).normalize();
+      nrm[i * 3] = v.x; nrm[i * 3 + 1] = v.y; nrm[i * 3 + 2] = v.z;
+      uv[i * 2] = Bt.uv.getX(j); uv[i * 2 + 1] = Bt.uv.getY(j);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (ga.index || gb.index) {
+      const ia = ga.index ? ga.index.array : null, ib = gb.index ? gb.index.array : null;
+      const ca = ia ? ia.length : na, cb = ib ? ib.length : nb;
+      const idx = new (n > 65535 ? Uint32Array : Uint16Array)(ca + cb);
+      for (let k = 0; k < ca; k++) idx[k] = ia ? ia[k] : k;
+      for (let k = 0; k < cb; k++) idx[ca + k] = na + (ib ? ib[k] : k);
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+    }
+    g.boundingBox = box;
+    g.computeBoundingSphere();
+    g.userData = { ...(ga.userData || {}), pass1Merged: true };
+    setGameplayGeometry(g, gameplayGeometry(ga));
+    o.geometry = g;
+    merged.push(s);
+  });
+  for (const s of merged) s.removeFromParent();   // (what is left of `over` is drawn as it is)
+  return left;
+}
+
 /** Load and cache a Blender-authored Paris GLB with Shadow Six PBR materials applied. */
 function loadParisGLB(file) {
   if (!HAS_DOM) return Promise.resolve(new THREE.Group());
@@ -3833,6 +3906,8 @@ function loadParisGLB(file) {
       const ovl = PASS1_OVERLAY[file];
       if (!ovl) { resolve(root); return; }
       loadParisGLB(ovl).then((over) => {
+        const left = PASS1_MERGE.has(file) ? mergeParisOverlay(root, over) : null;
+        if (left && !left.length) { resolve(root); return; }
         const grp = new THREE.Group();
         grp.name = 'paris:pass1_overlay';
         grp.userData.clip = false;   // drawn only: no nav / overhead / sight / top measure reads it

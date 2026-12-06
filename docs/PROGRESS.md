@@ -1624,3 +1624,37 @@ User: "Fix z fighting across all missions", "No two coplanar surfaces with diffe
   - `navcache --check all`: all 16 caches unchanged. The m15 measured world is byte-identical to master's.
   - check.sh: green (3204/0).
   - Evidence: commandos-shots/zfight-fix/paris/verify2/ (sheet media/paris-verify2.jpg).
+
+## 2026-12-06: Notre-Dame apse rebuilt (art/m15-notre-dame-apse)
+User: "Notre dam the walls that make a semicircle are not as well textured as the remaining structure".
+- **What changed.** In M15 Paris Burning, the rounded east end (the chevet) of Notre-Dame was two plain limestone
+  cylinders with stretched UVs, flat piers and smooth lead cones. It is rebuilt in the nave's own forms and materials.
+  - Eight flat bays follow the authored pier angles. Radiating chapels in the aisles' sooty stone have a plinth, a sill
+    course and a cornice, and each bay has a twin stained-glass lancet under a crocketed gable.
+  - Buttress piers carry pinnacles and the nave's double flying buttresses. Above them are a clerestory with a lancet
+    per facet and faceted lead roofs with hip rolls.
+  - The UVs are planar on each face, at the nave's texel density. The walls stretch the texture by at most 10 %; the
+    old cylinders stretched it by up to 40 %.
+- **How.** `notre_dame.glb` is unchanged and is still what gameplay measures. The chevet is a draw-only overlay,
+  `notre_dame.pass1.glb` (9.4k triangles, 137.5 KB), built by `build_nd_chevet` in
+  `tools/blender/paris/build_paris_landmarks.py`.
+  - The old apse triangles are hidden from drawing (`PASS1_DROP`). At load, `mergeParisOverlay` in
+    `src/art/m15-paris.js` merges the overlay into the cathedral's meshes of the same material, so it costs no draw call.
+  - If the overlay file fails to load, the cathedral still draws, without its apse.
+- **Verify (independent).**
+  - 30 game-camera views: zoom 1, 2 and 3 at four yaws, the three probe views and 9 views across Paris. The apse reads
+    as part of the nave's cathedral and the junctions are clean. Away from the apse, the only changes are animation
+    noise.
+  - Back faces in view, measured with a double-sided render over 18 apse views: 27,860 → 17,946 px, all of them edge
+    cracks. No face is inside out or open.
+  - Z-fighting: Notre-Dame's coplanar pairs (texpass) went from 85 to 84, and none was added. The jitter test over 17
+    apse views went from 319 to 376 px, all single pixels on edges, with 0 at the spots. The coplanar plans are up to
+    date.
+  - Draw calls are identical at 18 apse views, with 0.30 to 0.40 % more triangles. render-budget m15 stays at 2002
+    draws, the same as master. Load adds no task over 50 ms.
+- **Gates.**
+  - sim-trace m15, plain and --pause --defer: identical.
+  - Headless Hard and Easy: WIN 0/0 at 685.65 s. GPU m15-solution: pass.
+  - `navcache --check all`: all 16 caches unchanged, and the m15 measured world is byte-identical to master's.
+  - check.sh: green (3205/0).
+  - Evidence: commandos-shots/paris/notre-dame-apse/verify/ (sheet nd-verify.jpg).

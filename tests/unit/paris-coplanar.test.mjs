@@ -16,7 +16,7 @@ import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
 import { GLTFLoader } from '../../src/engine/glb-gzip.js';
 import { lodPrint, planMeshes } from '../../src/art/coplanar-baked.js';
 import { gameplayGeometry } from '../../src/engine/gameplay-geometry.js';
-import { parisGLBGeometry, applyParisCoplanarPlan, cutBlockGeometry } from '../../src/art/m15-paris.js';
+import { parisGLBGeometry, applyParisCoplanarPlan, cutBlockGeometry, mergeParisOverlay } from '../../src/art/m15-paris.js';
 import { modelTriangles, scanContacts, SEP } from '../../tools/art/paris-coplanar-core.mjs';
 
 const D = new URL('../../assets/models/buildings/paris/', import.meta.url);
@@ -100,6 +100,44 @@ test('paris coplanar plans: boxes move whole, applied each vertex lands its offs
     const added = scanContacts(Ma).filter((c) => !had.has(key(Ma, c)));
     assert.equal(added.length, 0, `${f}: ${added.length} new contacts within ${SEP.T * 1000} mm`);
   }
+});
+
+test('Notre-Dame chevet (pass-1 overlay): merged into the authored meshes, gameplay measures the authored apse, no contact', async () => {
+  // user 12-06: "Notre dam the walls that make a semicircle are not as well textured as the remaining structure"
+  const root = await scene('notre_dame.glb');
+  await applyParisCoplanarPlan(root, 'notre_dame.glb', planOf('notre_dame.glb'));
+  const over = await scene('notre_dame.pass1.glb');
+  // (loadParisGLB hands every Paris mesh its cached material: the twins share one object)
+  const mats = new Map(), tris = (g) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+  for (const r of [root, over]) r.traverse((o) => { if (o.isMesh) { const n = o.material.name; if (!mats.has(n)) mats.set(n, new THREE.MeshBasicMaterial({ name: n })); o.material = mats.get(n); } });
+  const before = new Map(), extra = new Map();
+  root.traverse((o) => { if (o.isMesh) before.set(o, o.geometry); });
+  over.traverse((o) => { if (o.isMesh) extra.set(o.material, tris(o.geometry)); });
+  const overlay = new THREE.Group();
+  over.traverse((o) => { if (o.isMesh) { const c = o.clone(); c.name = `overlay:${o.name}`; overlay.add(c); } });
+  const left = mergeParisOverlay(root, over);
+  let meshes = 0, added = 0;
+  over.traverse((o) => { if (o.isMesh) meshes++; });
+  assert.equal(meshes, 0, `${meshes} overlay meshes left unmerged (each would be a draw call more)`);
+  assert.ok(left.length === 0);
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const g0 = before.get(o), g = o.geometry;
+    assert.ok(g0, `${o.name}: a mesh more`);
+    assert.equal(gameplayGeometry(g), gameplayGeometry(g0), `${o.name}: gameplay measures the authored geometry`);
+    assert.equal(tris(g), tris(g0) + (extra.get(o.material) || 0), `${o.name}: triangles`);
+    added += extra.get(o.material) || 0;
+  });
+  assert.ok(added > 4000, `chevet triangles merged: ${added}`);
+  // the authored apse is still what gameplay measures (hidden, not removed): stone_limestone keeps its 3048 triangles
+  root.traverse((o) => { if (o.isMesh && o.material.name === 'stone_limestone') assert.equal(tris(gameplayGeometry(o.geometry)), 3048); });
+  // no face of the chevet lies in a plane with a face of the cathedral it was laid against, nor with another of its own
+  const both = await scene('notre_dame.glb');
+  both.add(overlay);
+  const M = modelTriangles(both, planMeshes);
+  const isOver = (t) => M.meshes[M.mesh[t]].o.name.startsWith('overlay:');
+  const hits = scanContacts(M).filter((c) => isOver(c.a) || isOver(c.b));
+  assert.equal(hits.length, 0, `${hits.length} coplanar contacts of the chevet within ${SEP.T * 1000} mm`);
 });
 
 test('paris coplanar plans: a plan baked on other geometry is left alone', async () => {

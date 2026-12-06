@@ -555,6 +555,119 @@ class MeshBuilder:
                     q1 = (cx + z_b, cy + math.sin(a1) * r_bead, cz + math.cos(a1) * r_bead)
                 self.strut("nd_stone_mid", q0, q1, th_b, 0.20)
 
+    # ---- explicit faces (art pass, Notre-Dame chevet): every face built with its winding set from an inside point or an
+    # outward direction, and planar UVs in its own plane (u along the face's horizontal, v up it: walls keep the box
+    # projection's texel density, 1 UV per `uv_scale` m, and its v = height, so the courses line up with the nave's) —
+    # no stretch on a facet at any angle. Each face has its own vertices (flat shaded: a polygonal wall reads faceted).
+    def face(self, mat, pts, inside=None, out=None, uvs=None, uv_scale=2.5):
+        bm = self._bm(mat)
+        uv_layer = bm.loops.layers.uv.verify()
+        P = [Vector(p) for p in pts]
+        n = Vector((0.0, 0.0, 0.0))
+        for i in range(len(P)):
+            a, b = P[i], P[(i + 1) % len(P)]
+            n.x += (a.y - b.y) * (a.z + b.z)
+            n.y += (a.z - b.z) * (a.x + b.x)
+            n.z += (a.x - b.x) * (a.y + b.y)
+        if n.length < 1e-9:
+            return
+        n.normalize()
+        c = sum(P, Vector((0.0, 0.0, 0.0))) / len(P)
+        want = Vector(out) if out is not None else (c - Vector(inside) if inside is not None else None)
+        if want is not None and n.dot(want) < 0.0:
+            P.reverse()
+            n = -n
+            if uvs is not None:
+                uvs = list(reversed(uvs))
+        if uvs is None:
+            t = Vector((0.0, 1.0, 0.0)).cross(n).normalized() if abs(n.y) < 0.999 else Vector((1.0, 0.0, 0.0))
+            b = n.cross(t)
+            s = 1.0 / uv_scale
+            uvs = [(p.dot(t) * s, p.dot(b) * s) for p in P]
+        try:
+            f = bm.faces.new([bm.verts.new(self.p(*p)) for p in P])
+        except ValueError:
+            return
+        for loop, uv in zip(f.loops, uvs):
+            loop[uv_layer].uv = uv
+        self.explicit_uv_faces.add((mat, f))
+
+    def solid(self, mat, loop_a, loop_b, uv_scale=2.5):
+        """Closed convex prism / frustum between two matching loops (loop_b may be one point: a pyramid)."""
+        pts = list(loop_a) + list(loop_b)
+        cen = tuple(sum(p[i] for p in pts) / len(pts) for i in range(3))
+        n = len(loop_a)
+        if len(loop_b) == 1:
+            for i in range(n):
+                self.face(mat, [loop_a[i], loop_a[(i + 1) % n], loop_b[0]], inside=cen, uv_scale=uv_scale)
+        else:
+            for i in range(n):
+                j = (i + 1) % n
+                self.face(mat, [loop_a[i], loop_a[j], loop_b[j], loop_b[i]], inside=cen, uv_scale=uv_scale)
+            self.face(mat, list(loop_b), inside=cen, uv_scale=uv_scale)
+        self.face(mat, list(loop_a), inside=cen, uv_scale=uv_scale)
+
+    def lbox(self, mat, F, a0, a1, y0, y1, s0, s1):
+        """Box in a local frame F(a, y, s) -> model point (a: out of the wall, y: up, s: along it)."""
+        self.solid(mat, [F(a0, y0, s0), F(a1, y0, s0), F(a1, y0, s1), F(a0, y0, s1)],
+                   [F(a0, y1, s0), F(a1, y1, s0), F(a1, y1, s1), F(a0, y1, s1)])
+
+    def beam(self, mat, pts, side, w, h, diamond=False):
+        """A member swept along a polyline (mitred joints, no doubled faces): `side` the unit vector across it (w wide),
+        h tall in the plane of the path and up; diamond: the square section turned 45 degrees (roof hip rolls)."""
+        P = [Vector(p) for p in pts]
+        S = Vector(side).normalized()
+        secs = []
+        for i, p in enumerate(P):
+            d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+            U = d.cross(S).normalized()
+            if U.y < 0.0:
+                U = -U
+            if diamond:
+                secs.append([p + S * (w * 0.5), p + U * (h * 0.5), p - S * (w * 0.5), p - U * (h * 0.5)])
+            else:
+                secs.append([p - S * (w * 0.5) - U * (h * 0.5), p + S * (w * 0.5) - U * (h * 0.5),
+                             p + S * (w * 0.5) + U * (h * 0.5), p - S * (w * 0.5) + U * (h * 0.5)])
+        for i in range(len(P) - 1):
+            mid = (P[i] + P[i + 1]) * 0.5
+            for k in range(4):
+                kn = (k + 1) % 4
+                self.face(mat, [secs[i][k], secs[i][kn], secs[i + 1][kn], secs[i + 1][k]], inside=mid)
+        d0 = (P[1] - P[0]).normalized()
+        dn = (P[-1] - P[-2]).normalized()
+        self.face(mat, secs[0], inside=P[0] + d0 * 0.05)
+        self.face(mat, secs[-1], inside=P[-1] - dn * 0.05)
+
+    def lring(self, mat, F, a0, a1, yc, sc, r_in, r_out, seg=10, pointed=0.0, full=False):
+        """Arch (half ring, ends capped) or full ring in a local frame F, a0..a1 deep: one continuous band (no voussoir
+        faces laid against each other)."""
+        def pt(th, r):
+            v = math.sin(th) * r
+            if pointed > 0.0 and not full:
+                v += pointed * r * (abs(math.sin(th)) ** 2.2)
+            return (sc + math.cos(th) * r, yc + v)
+        span = 2.0 * math.pi if full else math.pi
+        ths = [span * k / seg for k in range(seg + 1)]
+        inner = [pt(t, r_in) for t in ths]
+        outer = [pt(t, r_out) for t in ths]
+        fr = F(1.0, 0.0, 0.0)
+        o0 = F(0.0, 0.0, 0.0)
+        nrm = (fr[0] - o0[0], fr[1] - o0[1], fr[2] - o0[2])
+        back = (-nrm[0], -nrm[1], -nrm[2])
+        am = (a0 + a1) * 0.5
+        for k in range(seg):
+            i0, i1, q0, q1 = inner[k], inner[k + 1], outer[k], outer[k + 1]
+            cen = F(am, (i0[1] + i1[1] + q0[1] + q1[1]) * 0.25, (i0[0] + i1[0] + q0[0] + q1[0]) * 0.25)
+            self.face(mat, [F(a1, i0[1], i0[0]), F(a1, i1[1], i1[0]), F(a1, q1[1], q1[0]), F(a1, q0[1], q0[0])], out=nrm)
+            self.face(mat, [F(a0, i0[1], i0[0]), F(a0, i1[1], i1[0]), F(a0, q1[1], q1[0]), F(a0, q0[1], q0[0])], out=back)
+            self.face(mat, [F(a0, i0[1], i0[0]), F(a1, i0[1], i0[0]), F(a1, i1[1], i1[0]), F(a0, i1[1], i1[0])], inside=cen)
+            self.face(mat, [F(a0, q0[1], q0[0]), F(a1, q0[1], q0[0]), F(a1, q1[1], q1[0]), F(a0, q1[1], q1[0])], inside=cen)
+        if not full:
+            for k, kk in ((0, 1), (seg, seg - 1)):
+                i0, q0, i1, q1 = inner[k], outer[k], inner[kk], outer[kk]
+                cen = F(am, (i0[1] + q0[1] + i1[1] + q1[1]) * 0.25, (i0[0] + q0[0] + i1[0] + q1[0]) * 0.25)
+                self.face(mat, [F(a0, i0[1], i0[0]), F(a1, i0[1], i0[0]), F(a1, q0[1], q0[0]), F(a0, q0[1], q0[0])], inside=cen)
+
     def finalize_and_export(self, filepath, name_prefix):
         clear_scene()
         objs = []
@@ -766,6 +879,172 @@ def build_eiffel_tower():
 
 
 # ================================================================== 2. NOTRE-DAME DE PARIS (EXCRUCIATING 1944 LANDMARK DETAIL!)
+def build_nd_chevet(B, ZAP, H_NAVE, H_RIDGE):
+    """Notre-Dame's chevet (art pass, user 12-06: "Notre dam the walls that make a semicircle are not as well textured as
+    the remaining structure"): the rounded east end built in the nave's language and materials, over the authored
+    apse (plain stone_limestone cylinders, box-projected - stretched - UVs, flat piers), which gameplay keeps measuring.
+      - Plan: the authored piers' angles (-162..-18 deg every 24, plus the nave's last piers at -180 / 0) part the
+        hemicycle into 8 bays; every wall is a flat facet between two piers (polygonal, as the real apse is), never a
+        cylinder, with planar UVs in its own plane at the nave walls' texel density (MeshBuilder.face).
+      - Ground level: a radiating chapel per bay in the aisles' soot-weathered stone (nd_stone_soot), a moulded plinth,
+        a string course under the sills, a twin stained-glass lancet with mullion, transom, sub-arches, oculus and hood
+        arch (the nave's add_gothic_lancet), a crocketed gable over each window and the aisles' cornice at 7.7-8.1 m.
+      - Buttress piers at the base of every flyer: plinth with weathered top, soot lower stage, a sloped set-off, upper
+        stage (mid / soot alternating, as on the nave), soot cap, two-tier pinnacle; the nave's double-tier arched
+        flyers with a pale coping, landing on a pilaster strip of the clerestory.
+      - Clerestory (nd_stone_mid, as the nave's): a lancet per facet over a sill course, under a faceted lead roof with
+        hip rolls (the half cone it replaces had box-projected seams); the ambulatory's lead lean-to on the nave
+        aisles' own slope, faceted the same way.
+      - The nave has no gallery storey in this model (aisle, lean-to roof, clerestory), so neither has the chevet.
+    Every piece is a closed solid or a one-sided roof sheet; pieces that meet overlap by centimetres with no two faces
+    in one plane, and the bands run 1.5 deg into the nave's boxes so no end lies in their end plane z = ZAP."""
+    D = math.radians
+    PA = [-180.0, -162.0, -138.0, -114.0, -90.0, -66.0, -42.0, -18.0, 0.0]
+    EXT = 1.5
+    BA = [PA[0] - EXT] + PA[1:-1] + [PA[-1] + EXT]
+    LANCET_MATS = ("glass_lancet", "glass_lancet_b", "glass_lancet_c")
+
+    def pol(a, r, y):
+        return (r * math.cos(D(a)), y, ZAP + r * math.sin(D(a)))
+
+    def sweep(mat, A, prof, ext=None):
+        if ext is not None:   # (each band's ends in a plane of its own: no two caps laid one on the other)
+            A = [PA[0] - ext] + list(A[1:-1]) + [PA[-1] + ext]
+        rc = sum(p[0] for p in prof) / len(prof)
+        yc = sum(p[1] for p in prof) / len(prof)
+        for i in range(len(A) - 1):
+            a0, a1 = A[i], A[i + 1]
+            h = (a1 - a0) * 0.5
+            inside = pol(a0 + h, rc * math.cos(D(h)), yc)
+            for j in range(len(prof)):
+                (r0, y0), (r1, y1) = prof[j], prof[(j + 1) % len(prof)]
+                B.face(mat, [pol(a0, r0, y0), pol(a1, r0, y0), pol(a1, r1, y1), pol(a0, r1, y1)], inside=inside)
+        B.face(mat, [pol(A[0], r, y) for r, y in prof], inside=pol(A[0] + 0.5, rc, yc))
+        B.face(mat, [pol(A[-1], r, y) for r, y in prof], inside=pol(A[-1] - 0.5, rc, yc))
+
+    def frame(am, d):
+        """Local frame at angle am, d out from the apse centre: F(a, y, s) = out a, up y, along s (towards larger angles)."""
+        ca, sa = math.cos(D(am)), math.sin(D(am))
+        def F(a, y, s):
+            r = d + a
+            return (r * ca - s * sa, y, ZAP + r * sa + s * ca)
+        return F, (ca, 0.0, sa)
+
+    def facet(a0, a1, R):
+        h = (a1 - a0) * 0.5
+        F, n = frame(a0 + h, R * math.cos(D(h)))
+        return F, n, R * math.sin(D(h))
+
+    def lancet(F, n, y0, y1, hw, sc, gmat):
+        """The nave's add_gothic_lancet in a facet frame (a: out of the wall face), pieces sunk into the wall."""
+        k = hw / 0.84
+        B.face(gmat, [F(0.14, y0, sc + hw), F(0.14, y0, sc - hw), F(0.14, y1, sc - hw), F(0.14, y1, sc + hw)],
+               out=n, uvs=[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+        B.lring("stone_trim", F, -0.08, 0.41, y1 - 0.18, sc, 0.74 * k, 0.98 * k, seg=10, pointed=0.38)
+        B.lbox("stone_trim", F, -0.03, 0.28, y0 - 0.16, y0 + 0.06, sc - 0.96 * k, sc + 0.96 * k)
+        jw = max(0.07, 0.09 * k)
+        for js in (-0.88 * k, 0.88 * k):
+            B.lbox("stone_trim", F, -0.05, 0.26, y0, y1 - 0.12, sc + js - jw, sc + js + jw)
+        y_split = y1 - 0.92
+        ym = (y0 + y_split) * 0.5
+        B.lbox("stone_trim", F, 0.125, 0.23, ym - 0.05, ym + 0.05, sc - hw, sc + hw)
+        if hw >= 0.5:
+            B.lbox("stone_trim", F, 0.115, 0.25, y0, y_split + 0.10, sc - 0.075, sc + 0.075)
+            for sub in (-0.42 * k, 0.42 * k):
+                B.lring("stone_trim", F, 0.13, 0.31, y_split, sc + sub, 0.33 * k, 0.41 * k, seg=8, pointed=0.34)
+        ro = 0.32 * k
+        B.lring("stone_trim", F, 0.16, 0.28, y1 - 0.24, sc, ro - 0.0425, ro + 0.0425, seg=10, full=True)
+
+    def gable(F, n, sc, gw, yb):
+        """Crocketed gablet over a chapel window, standing on the cornice: pale panel, trim rakes, crockets, finial."""
+        ya = yb + 1.6 * gw
+        B.solid("nd_stone_pale", [F(-0.55, yb, sc - gw), F(-0.55, yb, sc + gw), F(-0.55, ya, sc)],
+                [F(0.30, yb, sc - gw), F(0.30, yb, sc + gw), F(0.30, ya, sc)])
+        t = (-n[2], 0.0, n[0])
+        for side, (a_lo, a_hi) in ((-1, (-0.03, 0.43)), (1, (-0.01, 0.45))):
+            p0 = Vector(F((a_lo + a_hi) * 0.5, yb - 0.05, sc + side * (gw + 0.06)))
+            p1 = Vector(F((a_lo + a_hi) * 0.5, ya - 0.02, sc + side * 0.10))
+            B.beam("stone_trim", [p0, p1], n, a_hi - a_lo, 0.22)
+            d = (p1 - p0).normalized()
+            U = d.cross(Vector(n)).normalized()
+            if U.y < 0.0:
+                U = -U
+            for f_c in (0.3, 0.55, 0.8):
+                c = p0 + (p1 - p0) * f_c + U * 0.13
+                q = [c - d * 0.08 - U * 0.08, c + d * 0.08 - U * 0.08, c + d * 0.08 + U * 0.08, c - d * 0.08 + U * 0.08]
+                off = Vector(n) * 0.10
+                B.solid("stone_trim", [p - off for p in q], [p + off for p in q])
+        cx = (0.22, sc)
+        B.solid("nd_stone_pale", [F(cx[0] - 0.15, ya - 0.10, sc - 0.15), F(cx[0] + 0.15, ya - 0.10, sc - 0.15),
+                                  F(cx[0] + 0.15, ya - 0.10, sc + 0.15), F(cx[0] - 0.15, ya - 0.10, sc + 0.15)],
+                [F(cx[0], ya + 0.62, sc)])
+        B.lring("nd_stone_soot", F, 0.24, 0.36, yb + (ya - yb) * 0.40, sc, 0.20 * gw, 0.28 * gw, seg=10, full=True)
+
+    # ---- ground level: radiating chapels between the buttress piers
+    sweep("nd_stone_soot", BA, [(8.4, -0.43), (8.92, -0.43), (8.92, 0.78), (8.72, 1.0), (8.4, 1.0)], ext=2.1)  # plinth
+    sweep("nd_stone_soot", BA, [(8.25, -0.36), (8.7, -0.36), (8.7, 8.14), (8.25, 8.14)])                       # chapel walls
+    sweep("stone_trim", BA, [(8.6, 1.95), (8.84, 2.0), (8.87, 2.10), (8.8, 2.22), (8.6, 2.22)], ext=2.4)        # sill course
+    sweep("stone_trim", BA, [(8.6, 7.72), (8.96, 7.78), (9.05, 7.90), (9.05, 8.10), (8.6, 8.10)], ext=2.7)      # cornice
+    for i in range(8):
+        F, n, L = facet(BA[i], BA[i + 1], 8.7)
+        sc, hw, gw = 0.0, 0.84, 0.95
+        if i in (0, 7):
+            sc, hw, gw = (0.08 if i == 0 else -0.08), 0.54, 0.62
+        lancet(F, n, 2.4, 6.4, hw, sc, LANCET_MATS[i % 3])
+        gable(F, n, sc, gw, 8.0)
+
+    # ---- clerestory: a lancet per facet over a sill course, pilaster strips where the flyers land
+    sweep("nd_stone_mid", BA, [(4.2, 8.74), (4.7, 8.74), (4.7, 14.6), (4.2, 14.6)])
+    sweep("stone_trim", BA, [(4.6, 9.42), (4.82, 9.47), (4.84, 9.58), (4.6, 9.62)], ext=-1.0)   # (stops at the nave's corner)
+    for i in range(8):
+        F, n, L = facet(BA[i], BA[i + 1], 4.7)
+        sc, hw = 0.0, 0.57
+        if i in (0, 7):
+            sc, hw = (-0.04 if i == 0 else 0.04), 0.45
+        lancet(F, n, 9.8, 13.4, hw, sc, LANCET_MATS[(i + 1) % 3])
+
+    # ---- buttress piers, pinnacles and the double-tier flyers
+    for k, a in enumerate(PA[1:-1]):
+        G, n = frame(a, 0.0)
+        t = (-n[2], 0.0, n[0])
+        upper = "nd_stone_mid" if k % 2 == 0 else "nd_stone_soot"
+        prof = [(8.35, -0.46), (10.22, -0.46), (10.22, 0.80), (10.04, 1.02), (8.35, 1.02)]
+        B.solid("nd_stone_soot", [G(r, y, -0.70) for r, y in prof], [G(r, y, 0.70) for r, y in prof])
+        B.lbox("nd_stone_soot", G, 8.4, 10.12, 0.9, 5.25, -0.62, 0.62)
+        prof = [(8.42, 5.1), (10.18, 5.1), (10.18, 5.28), (9.9, 5.78), (8.42, 5.78)]
+        B.solid("nd_stone_mid", [G(r, y, -0.66) for r, y in prof], [G(r, y, 0.66) for r, y in prof])
+        B.lbox(upper, G, 8.5, 9.94, 5.6, 11.95, -0.56, 0.56)
+        B.lbox("nd_stone_soot", G, 8.45, 10.0, 11.9, 12.38, -0.64, 0.64)
+        rc = 9.22
+        sq = lambda hs, y: [G(rc - hs, y, -hs), G(rc + hs, y, -hs), G(rc + hs, y, hs), G(rc - hs, y, hs)]
+        B.solid("nd_stone_soot", sq(0.43, 12.33), sq(0.34, 13.15))
+        B.solid("nd_stone_mid", sq(0.30, 13.10), [G(rc, 15.6, 0.0)])
+        for y_o, y_i, mat in ((11.4, 13.8, "nd_stone_mid"), (8.2, 11.0, "nd_stone_soot")):
+            pts = [G(9.4 - 4.85 * (j / 8.0), y_o + (y_i - y_o) * (j / 8.0) + math.sin(j / 8.0 * math.pi) * 0.95, 0.0)
+                   for j in range(9)]
+            B.beam(mat, pts, t, 0.48, 0.76)
+        B.beam("nd_stone_pale", [G(9.4, 12.2, 0.0), G(4.55, 14.1, 0.0)], t, 0.54, 0.34)
+        B.lbox("nd_stone_mid", G, 4.4, 4.95, 8.9, 14.35, -0.21, 0.21)
+
+    # ---- lead roofs: the ambulatory lean-to (the nave aisles' slope), the apse's faceted half cone; hip rolls
+    slope = 1.27 / 4.35
+    ya = lambda r: 8.08 + (9.0 - r) * slope
+    yr = lambda r: 14.4 + (4.98 - r) * (H_RIDGE - 14.4) / 4.98
+    apex = (0.0, H_RIDGE, ZAP)
+    for i in range(8):
+        a0, a1 = PA[i] + (0.3 if i == 0 else 0.0), PA[i + 1] - (0.3 if i == 7 else 0.0)
+        am = (a0 + a1) * 0.5
+        B.face("roof_lead", [pol(a0, 9.0, ya(9.0)), pol(a1, 9.0, ya(9.0)), pol(a1, 4.5, ya(4.5)), pol(a0, 4.5, ya(4.5))],
+               inside=pol(am, 6.5, 7.0), uv_scale=2.6)
+        B.face("roof_lead", [pol(a0, 4.98, 14.4), pol(a1, 4.98, 14.4), apex], inside=(0.0, 13.5, ZAP), uv_scale=2.6)
+    for a in PA:
+        tdir = (-math.sin(D(a)), 0.0, math.cos(D(a)))
+        B.beam("roof_lead_trim", [pol(a, 9.02, ya(9.02) + 0.03), pol(a, 4.55, ya(4.55) + 0.03)], tdir, 0.2, 0.2, diamond=True)
+        B.beam("roof_lead_trim", [pol(a, 5.0, yr(5.0) + 0.03), pol(a, 0.15, yr(0.15) + 0.03)], tdir, 0.2, 0.2, diamond=True)
+    B.solid("roof_lead_trim", [(-0.2, H_RIDGE - 0.15, ZAP - 0.2), (0.2, H_RIDGE - 0.15, ZAP - 0.2),
+                               (0.2, H_RIDGE - 0.15, ZAP + 0.2), (-0.2, H_RIDGE - 0.15, ZAP + 0.2)], [(0.0, H_RIDGE + 0.55, ZAP)])
+
+
 def build_notre_dame():
     """Museum-grade 1944 Notre-Dame de Paris modeled from real architectural photographs:
       - Authentic warm Parisian Lutetian limestone (stone_limestone / stone_trim) with aged shadow courses
@@ -1050,6 +1329,9 @@ def build_notre_dame():
                         xf + sx * (0.36 + k_ta * 0.16), 4.2, z_trm, 1.35 + k_ta * 0.24, 1.62 + k_ta * 0.24, 0.32, axis='x', seg=12, pointed=0.42)
 
     # ROUNDED 7-BAY CHEVET EAST APSE WITH RADIATING FLYING BUTTRESSES (SMOOTH-SHADED!)
+    # (art pass, 12-06: the authored apse below - plain cylinders and piers - stays what gameplay measures; it is drawn
+    # over by the chevet of build_nd_chevet, built to notre_dame.pass1.glb and merged into the drawn meshes at load)
+    B.mat_suffix = PASS1_OLD
     B.cylinder("stone_limestone", 0.0, 0.5, H_NAVE, ZAP, 4.7, 4.7, seg=18)
     B.cylinder("roof_lead", 0.0, H_NAVE - 0.1, H_RIDGE, ZAP, 4.98, 0.22, seg=18)
     B.cylinder("stone_limestone", 0.0, 0.5, H_AISLE, ZAP, 8.7, 8.7, seg=20)
@@ -1062,6 +1344,9 @@ def build_notre_dame():
         B.cylinder("stone_trim", px, 12.0, 15.0, pz, 0.52, 0.05, seg=4)
         B.strut("stone_limestone", (px * 0.95, 11.2, pz), (dx * 4.6, 13.8, ZAP + dz * 4.6), 0.46, 0.72)
         B.strut("stone_limestone", (px * 0.95, 8.2, pz),  (dx * 4.6, 10.8, ZAP + dz * 4.6), 0.42, 0.62)
+    B.mat_suffix = PASS1_NEW
+    build_nd_chevet(B, ZAP, H_NAVE, H_RIDGE)
+    B.mat_suffix = ''
 
     # VIOLLET-LE-DUC'S ICONIC 1944 CROSSING SPIRE ("LA FLÈCHE", y = 18.0 .. 44.2 m!)
     # Weathered silver-blue Parisian lead ("fleche_lead") + oxidized sage-verdigris copper patina at the openwork & Apostle canopies!
