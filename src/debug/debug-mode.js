@@ -187,11 +187,12 @@ export class DebugMode {
     this.pointer = { x: -1, y: -1 };
     this._frozen = null;
     // level select thumbnails (debug/debug-thumbs.js): this build's stamp, the shipped set's index (fetched when the
-    // select first opens), the load a pending live capture belongs to, the main-thread ms of the last capture
+    // select first opens or a debug play asks), the load a pending live capture belongs to, the main-thread ms of the
+    // last capture
     this.thumbStamp = thumbStamp();
     this._thumbIndex = null;
     this._thumbSwept = false;
-    /** Promise of the keys the select's first opening deleted (stale captures), or null before it. */
+    /** Promise of the keys the select's first opening deleted (stale captures, ones the shipped set covers), or null before it. */
     this.thumbSweep = null;
     this._thumbLoad = 0;
     this._thumbAt = 0;
@@ -397,8 +398,9 @@ export class DebugMode {
   }
 
   /**
-   * A debug play of a level whose stored capture is not this build's (or none): its live thumbnail is (re)taken
-   * THUMB_DELAY_MS after the load, once the map has settled. Not for a solution replay / video mode or options that
+   * A debug play of a level with no shipped thumbnail whose stored capture is not this build's (or none): its live
+   * thumbnail is (re)taken THUMB_DELAY_MS after the load, once the map has settled. A level the shipped set covers is
+   * never captured (its curated picture is the one shown). Not for a solution replay / video mode or options that
    * change the look (debug/debug-thumbs.js lookNeutral): such a capture would not stand for the level.
    */
   _scheduleThumb() {
@@ -406,8 +408,8 @@ export class DebugMode {
     this._thumbAt = 0;
     this._thumbFor = null;
     if (!id || this.replay || this._replayLaunch || !lookNeutral(this.options)) return;
-    getThumb(thumbKey(id)).then((rec) => {
-      if (token !== this._thumbLoad || !needsCapture(rec, this.thumbStamp)) return;
+    Promise.all([getThumb(thumbKey(id)), this._shippedThumbs()]).then(([rec, index]) => {
+      if (token !== this._thumbLoad || !needsCapture(rec, this.thumbStamp, index, id)) return;
       this._thumbAt = at;
       this._thumbFor = id;
     }).catch(() => {});
@@ -459,7 +461,10 @@ export class DebugMode {
     pending.then((url) => (url ? putThumb(thumbKey(id), thumbRecord(url, stamp)) : null)).catch(() => {});
   }
 
-  /** The shipped thumbnails' index (assets/ui/debug-thumbs/thumbs.json), fetched once, when the select first opens. */
+  /**
+   * The shipped thumbnails' index (assets/ui/debug-thumbs/thumbs.json), fetched once a page needs it: the select's first
+   * opening, or a debug play asking whether its level needs a live capture.
+   */
   _shippedThumbs() {
     if (!this._thumbIndex) {
       this._thumbIndex = fetchShippedIndex().then((j) => {
@@ -470,12 +475,16 @@ export class DebugMode {
     return this._thumbIndex;
   }
 
-  /** Once per page: delete every stored `dbg:` capture without this build's stamp (pre-renumbering ones included). */
-  _sweepThumbs() {
+  /**
+   * Once per page: delete every stored `dbg:` capture without this build's stamp (pre-renumbering ones included) and
+   * every one of a level the shipped set covers (never shown). Resolves the deleted keys.
+   */
+  _sweepThumbs(shipped) {
     if (this._thumbSwept) return;
     this._thumbSwept = true;
     const stamp = this.thumbStamp;
-    this.thumbSweep = dropThumbs(THUMB_PREFIX, (v, k) => isStaleEntry(k, v, stamp)).catch(() => []);
+    this.thumbSweep = Promise.resolve(shipped).catch(() => null)
+      .then((index) => dropThumbs(THUMB_PREFIX, (v, k) => isStaleEntry(k, v, stamp, index))).catch(() => []);
   }
 
   // ------------------------------------------------------------ level select overlay
@@ -499,7 +508,7 @@ export class DebugMode {
     this.overlay = root;
     const cur = this.currentId;
     const shipped = this._shippedThumbs();
-    this._sweepThumbs();
+    this._sweepThumbs(shipped);
     for (const grp of groupMissions(this.missions())) {
       el('h2', null, root, `${grp.label} (${grp.missions.length})`);
       const grid = el('div', 'dbg-grid', root);
@@ -518,7 +527,7 @@ export class DebugMode {
         el('small', null, meta, `${m.id} · ${m.theater}`);
         b.title = m.subtitle || m.title;
         b.addEventListener('click', () => this.launch(m.id));
-        // this build's live capture, else the shipped thumbnail, else the colour + icon (debug/debug-thumbs.js)
+        // the shipped (curated) thumbnail, else this build's live capture, else the colour + icon (debug/debug-thumbs.js)
         Promise.all([getThumb(thumbKey(m.id)), shipped]).then(([rec, index]) => {
           const src = tileSource(rec, this.thumbStamp, index, m.id);
           th.dataset.thumb = src.kind;

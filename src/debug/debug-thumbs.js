@@ -4,25 +4,30 @@
  * rules are unit-tested in node (tests/unit/debug-thumbs.test.mjs).
  *
  * A tile shows, in this order:
- *   1. the live capture of that level when it is stamped with the running build: IndexedDB 'shadowsix-ui' / 'thumbs'
- *      (ui/thumbs.js), key `dbg:<id>`, value { url: 'data:image/jpeg…', stamp: 'ids2:<build>', at };
- *   2. else the shipped thumbnail assets/ui/debug-thumbs/<id>.jpg, listed with its content hash in thumbs.json there
- *      (tools/ui/debug-thumbs.mjs retakes the whole set from the real game: run it when the art changes);
+ *   1. the shipped thumbnail assets/ui/debug-thumbs/<id>.jpg, listed with its content hash in thumbs.json there: a
+ *      curated showcase shot of the level's landmark or objective (tools/ui/debug-thumbs.mjs retakes the set from the
+ *      real game, each level from the view stored for it in tools/ui/debug-thumbs-views.json);
+ *   2. else the live capture of that level when it is stamped with the running build: IndexedDB 'shadowsix-ui' /
+ *      'thumbs' (ui/thumbs.js), key `dbg:<id>`, value { url: 'data:image/jpeg…', stamp: 'ids2:<build>', at } — the
+ *      fallback for a level that has no shipped picture (a dev / test map, a level added since the last retake);
  *   3. else the theater colour and icon.
- * The shipped index and pictures are fetched only when the select opens.
+ * The shipped index (thumbs.json, ~1.5 KB) is fetched once a page needs it: when the select opens, or when a debug play
+ * asks whether its level needs a live capture; the pictures only when the select opens.
  *
  * The stamp is `ids<IDS_VERSION>:<build>` (core/mission-ids.js IDS_VERSION: 2 since the renumbering of 2026-12-04).
  * build: the web build's commit (window.__SS_BUILD__.v, engine/deploy-check.js), so every deploy retakes; on the dev
  * server, which has no build stamp and draws whatever the tree holds after any edit, `dev-<random per page load>`: a
  * capture there counts for the page load that took it. A record without the current stamp is never shown and is
- * retaken on the next debug play of that level; the select's first opening deletes them. Every capture made before the
- * renumbering is one (a bare data URL, filed under the id its mission had then: tile M15 would have shown The End of
- * the Butcher), and is dropped, never moved: nothing in it says which ids it was filed under.
+ * retaken on the next debug play of that level; a record of a level the shipped set covers is never shown either. The
+ * select's first opening deletes both kinds. Every capture made before the renumbering is stale (a bare data URL, filed
+ * under the id its mission had then: tile M15 would have shown The End of the Butcher), and is dropped, never moved:
+ * nothing in it says which ids it was filed under.
  *
  * A live capture is taken 2.5 s into a debug play (THUMB_DELAY_MS, real time; the frame right after a render, while the
- * drawing buffer is still the frame's) of a level whose stored capture is not this build's, when the play looks like
- * a normal start: no solution replay or video mode, no time of day / wind override, no extra commandos, no forced
- * vision cones, and the mission clock still under THUMB_MAX_CLOCK (not a loaded save, not a fast time scale).
+ * drawing buffer is still the frame's) of a level with no shipped thumbnail whose stored capture is not this build's,
+ * when the play looks like a normal start: no solution replay or video mode, no time of day / wind override, no extra
+ * commandos, no forced vision cones, and the mission clock still under THUMB_MAX_CLOCK (not a loaded save, not a fast
+ * time scale).
  * @module debug/debug-thumbs
  */
 
@@ -71,9 +76,12 @@ export function isFresh(rec, stamp) {
     && typeof rec.url === 'string' && /^data:image\/(jpeg|png|webp);/.test(rec.url);
 }
 
-/** Does a debug play of the level with stored capture `rec` retake it? */
-export function needsCapture(rec, stamp) {
-  return !isFresh(rec, stamp);
+/**
+ * Does a debug play of level `id` (stored capture `rec`) take a live capture? Not when the shipped `index` has a
+ * picture of it (that one is shown), nor when `rec` is already this build's.
+ */
+export function needsCapture(rec, stamp, index = null, id = null) {
+  return !shippedUrl(index, id) && !isFresh(rec, stamp);
 }
 
 /** URL of the shipped thumbnail of `id` in the shipped `index` (its content hash busts the HTTP cache), or null. */
@@ -84,24 +92,30 @@ export function shippedUrl(index, id) {
 }
 
 /**
- * The picture of a tile: this build's live capture, else the shipped thumbnail, else none (colour + icon).
+ * The picture of a tile: the shipped thumbnail (the curated showcase shot), else this build's live capture, else none
+ * (colour + icon).
  * @returns {{kind: 'live'|'shipped'|'none', url: string|null}}
  */
 export function tileSource(rec, stamp, index, id) {
-  if (isFresh(rec, stamp)) return { kind: 'live', url: rec.url };
   const url = shippedUrl(index, id);
-  return url ? { kind: 'shipped', url } : { kind: 'none', url: null };
+  if (url) return { kind: 'shipped', url };
+  if (isFresh(rec, stamp)) return { kind: 'live', url: rec.url };
+  return { kind: 'none', url: null };
 }
 
-/** Should the store's entry `key` → `value` go (a `dbg:` record without the current stamp)? */
-export function isStaleEntry(key, value, stamp) {
-  return typeof key === 'string' && key.startsWith(THUMB_PREFIX) && !isFresh(value, stamp);
+/**
+ * Should the store's entry `key` → `value` go? A `dbg:` record without the current stamp, or one of a level the shipped
+ * `index` covers (never shown). Without an index (unreadable) only the first kind.
+ */
+export function isStaleEntry(key, value, stamp, index = null) {
+  return typeof key === 'string' && key.startsWith(THUMB_PREFIX)
+    && (!isFresh(value, stamp) || !!shippedUrl(index, key.slice(THUMB_PREFIX.length)));
 }
 
-/** Keys of `entries` ([key, value] pairs) that are stale `dbg:` records. */
-export function staleKeys(entries, stamp) {
+/** Keys of `entries` ([key, value] pairs) that are stale `dbg:` records (see isStaleEntry). */
+export function staleKeys(entries, stamp, index = null) {
   const out = [];
-  for (const [k, v] of entries || []) if (isStaleEntry(k, v, stamp)) out.push(k);
+  for (const [k, v] of entries || []) if (isStaleEntry(k, v, stamp, index)) out.push(k);
   return out;
 }
 
@@ -154,7 +168,7 @@ export function encodeThumb(canvas, quality = THUMB_QUALITY) {
   });
 }
 
-/** The shipped index (thumbs.json), or null when it cannot be read (the tiles then keep colour + icon). */
+/** The shipped index (thumbs.json), or null when it cannot be read (the tiles then show live captures, or colour + icon). */
 export async function fetchShippedIndex(fetchFn = globalThis.fetch) {
   try {
     const res = await fetchFn(SHIPPED_INDEX);

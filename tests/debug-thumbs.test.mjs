@@ -1,12 +1,14 @@
 /**
  * Debug level select thumbnails in the real game (src/debug/debug-thumbs.js; user 2026-12-05: "Screenshots in debug
- * session should be reassigned [and] retake[n]"):
- *   - a browser that kept captures from before the 2026-12-04 renumbering (bare data URLs: dbg:m15 holds The End of
- *     the Butcher) or from another build never shows them: those tiles show the shipped assets/ui/debug-thumbs/<id>.jpg,
- *     and the select's first opening deletes the stale records;
- *   - a debug play retakes the level's capture 2.5 s in when its record is not this build's (cheap: one drawImage and
- *     the toBlob call on the main thread), and the tile then shows it; a capture of this build is not retaken;
- *   - nothing of the shipped set is fetched before the select opens.
+ * session should be reassigned [and] retake[n]", then "retake the screenshots for each mission except the Paris
+ * burning one": every level ships a curated showcase picture, which a live capture must never replace):
+ *   - a tile shows the shipped assets/ui/debug-thumbs/<id>.jpg, even over a live capture of this very build; a debug
+ *     play of a level the shipped set covers takes no capture (and fetches no picture, only the small index);
+ *   - a level without a shipped picture (a dev / test map: simulated here by taking m00 out of the page's index) is
+ *     captured 2.5 s into a debug play when its record is not this build's (cheap: one drawImage and the toBlob call
+ *     on the main thread), and its tile shows that capture; a capture of this build is not retaken;
+ *   - captures from before the 2026-12-04 renumbering (bare data URLs: dbg:m15 holds The End of the Butcher), from
+ *     another build, or of a level the shipped set covers are never shown, and the select's first opening deletes them.
  */
 export const timeout = 150000;
 
@@ -51,6 +53,9 @@ export default async function debugThumbs(page, t) {
   const step = (n) => t.log(`${n} @${((Date.now() - T0) / 1000).toFixed(1)} s`);
   const thumbReqs = [];
   page.on('request', (r) => { if (/\/debug-thumbs\//.test(r.url())) thumbReqs.push(r.url()); });
+  const pics = () => thumbReqs.filter((u) => /\.jpg/.test(u));
+  const playing = (id) => page.waitForFunction((id) => window.shadowSix?.state === 'playing' && window.shadowSix.missionDef?.id === id
+    && !window.shadowSix.debug.mode._launching, id, { timeout: 70000 });
 
   step('1. old captures');
   // what an older session left: a capture from before the renumbering (a bare data URL filed under the old id), one
@@ -65,23 +70,42 @@ export default async function debugThumbs(page, t) {
   });
   await idb(page, [['dbg:m15', legacy], ['dbg:m16', { url: legacy, stamp: 'ids2:0000000000', at: 1 }], ['dbg:m00', legacy]]);
 
-  step('2. debug play (deep link): the capture is retaken, nothing of the shipped set fetched');
+  step('2. debug play (deep link) of a level with a shipped picture: no capture, no picture fetched');
   await page.goto(`${url}/index.html?debug&mission=m00`);
-  await page.waitForFunction(() => window.shadowSix?.state === 'playing' && window.shadowSix.missionDef?.id === 'm00' && !window.shadowSix.debug.mode._launching, null, { timeout: 70000 });
+  await playing('m00');
   const stamp = await page.evaluate(() => window.shadowSix.debug.mode.thumbStamp);
   const build = await page.evaluate(() => window.__SS_BUILD__?.v ?? null);
   t(build ? stamp === `ids2:${build}` : /^ids2:dev-[a-z0-9]+$/.test(stamp), `stamp: the web build's commit, or one per dev page load (${stamp})`);
+  await page.waitForTimeout(4000); // (past the capture's 2.5 s)
+  let store = await idb(page);
+  t(store['dbg:m00']?.legacy, `m00 (shipped) is not captured: its record is still the old one (${JSON.stringify(store['dbg:m00'])})`);
+  t(thumbReqs.some((u) => /thumbs\.json/.test(u)), 'the play asked the shipped index');
+  t.equal(pics().length, 0, `no shipped picture fetched before the select opens (${pics().slice(0, 3)})`);
+  // a capture of this very build of a shipped level (an older version of the game kept capturing every level)
+  await idb(page, [['dbg:m16', { url: legacy, stamp, at: 2 }]]);
+
+  step('3. a level without a shipped picture: captured, with this build\'s stamp');
+  const index = await page.evaluate(async () => {
+    const m = window.shadowSix.debug.mode;
+    const real = await m._shippedThumbs();
+    const ids = { ...real.ids };
+    delete ids.m00; // (as a dev / test map the shipped set does not cover)
+    m._thumbIndex = Promise.resolve({ ...real, ids });
+    return real;
+  });
+  t(index?.ids?.m00 && index.ids.m15, 'the shipped index lists m00 and m15');
+  await page.evaluate(() => window.shadowSix.debug.mode.launch('m00', { instant: true }));
   let rec = null;
   for (let k = 0; k < 40 && rec?.stamp !== stamp; k++) { await page.waitForTimeout(250); rec = (await idb(page))['dbg:m00']; }
-  t(rec?.stamp === stamp && rec.url.startsWith('data:image/jpeg;base64'), `m00 retaken with this build's stamp (${JSON.stringify(rec)})`);
+  t(rec?.stamp === stamp && rec.url.startsWith('data:image/jpeg;base64'), `m00 (not shipped) captured with this build's stamp (${JSON.stringify(rec)})`);
   const ms = await page.evaluate(() => window.shadowSix.debug.mode.lastThumbMs);
   t.log(`capture main-thread ${ms?.toFixed(2)} ms`);
   t(ms != null && ms < 16, `the capture is cheap (${ms} ms main thread)`);
-  t.equal(thumbReqs.length, 0, `no shipped thumbnail fetched before the select opens (${thumbReqs.slice(0, 3)})`);
+  t.equal(pics().length, 0, 'still no shipped picture fetched');
   const before = await idb(page);
-  t(before['dbg:m15']?.legacy && before['dbg:m16']?.stamp === 'ids2:0000000000', 'the old records are still there before the select opens');
+  t(before['dbg:m15']?.legacy && before['dbg:m16']?.stamp === stamp, 'the old records are still there before the select opens');
 
-  step('3. select: this build\'s capture, else the shipped one; old ones dropped');
+  step('4. select: the shipped picture, else this build\'s capture; old and covered records dropped');
   await page.keyboard.press('F10');
   await page.waitForFunction(() => {
     const th = [...document.querySelectorAll('#dbg-select .dbg-thumb')];
@@ -92,10 +116,12 @@ export default async function debugThumbs(page, t) {
     return { id: b.dataset.mission, kind: th.dataset.thumb, bg: th.style.backgroundImage };
   }));
   const m00 = tiles.find((x) => x.id === 'm00');
-  t(m00?.kind === 'live' && m00.bg.startsWith('url("data:image/jpeg'), `m00 shows its live capture (${m00?.kind})`);
+  t(m00?.kind === 'live' && m00.bg.startsWith('url("data:image/jpeg'), `m00 (not shipped) shows its live capture (${m00?.kind})`);
   const bad = tiles.filter((x) => x.id !== 'm00' && (x.kind !== 'shipped' || !x.bg.includes(`debug-thumbs/${x.id}.jpg?h=`)));
   t(!bad.length, `every other tile shows its own shipped thumbnail (${bad.map((x) => `${x.id}:${x.kind}`).join(' ')})`);
-  for (const id of ['m15', 'm16']) t(!tiles.find((x) => x.id === id).bg.includes('data:'), `${id}: the old capture is not shown`);
+  t(!tiles.find((x) => x.id === 'm16').bg.includes('data:'), 'm16: the shipped picture wins over a capture of this build');
+  t(!tiles.find((x) => x.id === 'm15').bg.includes('data:'), 'm15: the old capture is not shown');
+  t(tiles.find((x) => x.id === 'm15').bg.includes(`m15.jpg?h=${index.ids.m15}`), 'm15 shows its kept picture');
   const sizes = await page.evaluate((urls) => Promise.all(urls.map((u) => new Promise((res) => {
     const i = new Image();
     i.onload = () => res([u, i.naturalWidth, i.naturalHeight]);
@@ -104,29 +130,29 @@ export default async function debugThumbs(page, t) {
   }))), tiles.filter((x) => x.kind === 'shipped').map((x) => /url\("(.+)"\)/.exec(x.bg)[1]));
   const broken = sizes.filter(([, w, h]) => w !== 480 || h !== 270);
   t(!broken.length, `every shipped thumbnail loads at 480×270 (${broken.map((x) => x.join(' ')).join(', ')})`);
-  t(thumbReqs.some((u) => /thumbs\.json/.test(u)) && thumbReqs.some((u) => /\.jpg/.test(u)), `the select fetched the index and the pictures (${thumbReqs.length})`);
+  t(pics().length > 0, `the select fetched the pictures (${thumbReqs.length})`);
   const swept = await page.evaluate(() => window.shadowSix.debug.mode.thumbSweep);
-  t(swept.includes('dbg:m15') && swept.includes('dbg:m16') && !swept.includes('dbg:m00'), `the stale records are deleted (${swept})`);
+  t(swept.includes('dbg:m15') && swept.includes('dbg:m16') && !swept.includes('dbg:m00'), `the stale and covered records are deleted (${swept})`);
   const after = await idb(page);
   t(!after['dbg:m15'] && !after['dbg:m16'] && after['dbg:m00']?.stamp === stamp, `store after the sweep: ${Object.keys(after)}`);
   await t.shot('debug-thumbs-select');
 
-  step('4. a new build: the next debug play retakes; a current capture is not retaken');
+  step('5. a new build: the next debug play retakes; a current capture is not retaken');
   await page.evaluate(() => { const m = window.shadowSix.debug.mode; m.close(); m.thumbStamp = 'ids2:nextbuild00'; });
   await page.evaluate(() => window.shadowSix.debug.mode.launch('m00', { instant: true }));
   rec = null;
   for (let k = 0; k < 40 && rec?.stamp !== 'ids2:nextbuild00'; k++) { await page.waitForTimeout(250); rec = (await idb(page))['dbg:m00']; }
   t(rec?.stamp === 'ids2:nextbuild00', `retaken under the new stamp (${JSON.stringify(rec)})`);
   await page.evaluate(() => window.shadowSix.debug.mode.launch('m00', { instant: true }));
-  await page.waitForFunction(() => window.shadowSix?.state === 'playing' && !window.shadowSix.debug.mode._launching, null, { timeout: 30000 });
+  await playing('m00');
   await page.waitForTimeout(3500);
   const again = (await idb(page))['dbg:m00'];
   t(again?.at === rec.at, `a capture of this build is kept, not retaken (${rec.at} → ${again?.at})`);
 
-  step('5. options that change the look take no capture');
+  step('6. options that change the look take no capture');
   await page.evaluate(() => { const m = window.shadowSix.debug.mode; m.thumbStamp = 'ids2:nextbuild01'; m.setOption('timeOfDay', 'dusk'); });
   await page.evaluate(() => window.shadowSix.debug.mode.launch('m00', { instant: true }));
-  await page.waitForFunction(() => window.shadowSix?.state === 'playing' && !window.shadowSix.debug.mode._launching, null, { timeout: 30000 });
+  await playing('m00');
   await page.waitForTimeout(3500);
   const dusk = (await idb(page))['dbg:m00'];
   t(dusk?.stamp === 'ids2:nextbuild00', `no capture at dusk (${dusk?.stamp})`);

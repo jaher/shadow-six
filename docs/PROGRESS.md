@@ -1567,3 +1567,20 @@ User: "check there are no missing surfaces or we see triangles from the back and
 - **Nits for later.** The sand bank's vertical edge reads as a faint hatched line at zoom 2 (M8). The M11 rim_n map-edge
   face shows its texture tiling. Snow cliffs (M03 M04 M05 M07 E07) and the M21 crag are held. The M18 gorge boulders
   are still to do.
+
+## 2026-12-05: Debug level select thumbnails retaken as showcase shots (ui/debug-thumbs-r2)
+User: "Did you fix all mission screenshots in debug page, also retake the screenshots for each mission except the Paris burning one".
+- **What changed.** The 30 levels other than M15 are retaken from a camera framed on each mission's landmark or objective,
+  instead of the start view. Examples: the M03 dam, the M07 lighthouse and U-boat pens, the M10 airstrip with the Ju 52
+  and Stukas, the M13 battleship, the M21 chateau, the E03 big top, the E05 star fort and the E08 S-boat under the
+  floodlights. The views live in `tools/ui/debug-thumbs-views.json`, so a later retake reproduces them. M15 Paris Burning
+  is marked `keep` and is byte-identical (sha1 92460603df…).
+- **Framing.** Each subject sits inside the band the tile actually shows: 146×72 on desktop and 171×72 on a phone,
+  cover-cropped. No UI, rings or overlays appear in any shot.
+- **Source order.** The tile now uses the shipped picture first, then this build's live capture, then the colour. A level
+  with a shipped picture is never captured live, and stale captures of those levels are swept. Live capture stays as the
+  fallback for levels without a shipped picture.
+- **Size.** 31 jpgs, 720 KB in total, each at most 24 KB.
+- **Gates.** Unit and check.sh are green (3200/0). The GPU tests debug-thumbs, debug-select, debug-keys, debug-deeplink,
+  debug-absent and debug-touch pass on the dev server and on the web build. sim-trace on m03/m16 is identical, and
+  `navcache --check all` reports all caches unchanged. Sheet: commandos-shots/debug-thumbs/r2/debug-thumbs-r2-sheet.jpg.

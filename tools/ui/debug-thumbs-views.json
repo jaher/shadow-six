@@ -1,0 +1,242 @@
+{
+ "_about": "Showcase views of the debug level select thumbnails (tools/ui/debug-thumbs.mjs; assets/ui/debug-thumbs/). id -> { x, z: the subject on the map (m, +x east, +z south), y: its height (m) above the ground plane, put at the screen centre; yaw: camera yaw (deg; 0 = north up, + swings the camera east); zoom: 1 = 40 CSS px/m in a 1920x1080 window (the game camera, pitch 40); delay: seconds of play before the shot (default 2.5, the live capture's moment); free: let the camera past the player's clamp; keep: never retake (the jpg and its thumbs.json entry stay as they are); notes: what the view shows }. Framed for the tile: the subject in the middle 70% of the height (a tile shows the middle 88% on desktop, 75% on a 390 px phone).",
+ "m01": {
+  "x": 18,
+  "z": 18,
+  "y": 4,
+  "yaw": -20,
+  "zoom": 0.8,
+  "notes": "Baptism of Fire: the relay station hut and its lattice mast, the camp's snowbound barracks, the fjord shore"
+ },
+ "m02": {
+  "x": 48,
+  "z": 28,
+  "yaw": -30,
+  "zoom": 1,
+  "notes": "A Quiet Blow-Up: the fuel tank wagons in the stockade, the MG towers, the flag, the barracks"
+ },
+ "m03": {
+  "x": 40,
+  "z": 26,
+  "y": 7,
+  "yaw": -18,
+  "zoom": 0.8,
+  "notes": "Reverse Engineering: the Sysendam arch dam, its spillway jets, the stairs, the reservoir"
+ },
+ "m04": {
+  "x": 78,
+  "z": 30,
+  "y": 4,
+  "yaw": -25,
+  "zoom": 1,
+  "notes": "Restore Pride: the German HQ villa, its statue, the yard houses, the cliff and the fjord"
+ },
+ "m05": {
+  "x": 88,
+  "z": 32,
+  "y": 19,
+  "yaw": 15,
+  "zoom": 0.9,
+  "notes": "Blind Justice: the Wurzburg radar dish on the summit, its hut, the autogyro, the top station, the windsock"
+ },
+ "m06": {
+  "x": 110,
+  "z": 64,
+  "y": 2,
+  "yaw": -30,
+  "zoom": 1,
+  "notes": "Menace of the Leopold: the K5 railway gun on its spur, barrel across the frame, the fortified HQ's round tower"
+ },
+ "m07": {
+  "x": 50,
+  "z": 160,
+  "yaw": 15,
+  "zoom": 0.7,
+  "notes": "Chase of the Wolves: the two U-boats at the Arendal pen and the striped lighthouse on the mole"
+ },
+ "m08": {
+  "x": 62,
+  "z": 62,
+  "yaw": 45,
+  "zoom": 0.9,
+  "notes": "Pyrotechnics: the fuel depot, both fuel tanks under their roofs, the water reservoir, the tanker, the barrels, palms"
+ },
+ "m09": {
+  "x": 78,
+  "z": 66,
+  "y": 2,
+  "yaw": 15,
+  "zoom": 1,
+  "notes": "A Courtesy Call: the Wurzburg dish of the listening post in its sandbag ring, the radio hut, the camp behind its wall"
+ },
+ "m10": {
+  "x": 96,
+  "z": 28,
+  "yaw": 140,
+  "zoom": 0.8,
+  "notes": "Operation Icarus: the Ju 52 and both Stukas on the airstrip, its T marker, the fuel drums"
+ },
+ "m11": {
+  "x": 84,
+  "z": 38,
+  "y": 11,
+  "yaw": 15,
+  "zoom": 0.75,
+  "notes": "In the Soup: two of the four drilling rigs with their oil tanks and lorries, the tunnel portal, the domed HQ"
+ },
+ "m12": {
+  "x": 30,
+  "z": 82,
+  "y": 9,
+  "yaw": -20,
+  "zoom": 0.8,
+  "notes": "Up on the Roof: the minaret and the domed mosque over the harbour, the arcades of the medina"
+ },
+ "m13": {
+  "x": 55,
+  "z": 26,
+  "y": 4,
+  "yaw": -30,
+  "zoom": 0.7,
+  "notes": "David and Goliath: the battleship at her berth, turrets and bow, the dock crane, the fuel tanks"
+ },
+ "m14": {
+  "x": 91,
+  "z": 62,
+  "yaw": 15,
+  "zoom": 1,
+  "notes": "D-Day Kick Off: the coastal gun turret on its casemate block over the beach, Czech hedgehogs on the sand, the sea"
+ },
+ "m15": {
+  "x": 95.34,
+  "z": 183.55,
+  "yaw": 15,
+  "zoom": 1,
+  "keep": true,
+  "notes": "Paris Burning: KEPT (user 2026-12-05: retake every mission 'except the Paris burning one'). Its start view at 2.5 s: the Eiffel Tower's feet over the Champ de Mars park; recorded for reference only, never retaken"
+ },
+ "m16": {
+  "x": 61,
+  "z": 64,
+  "y": 4,
+  "yaw": 30,
+  "zoom": 0.9,
+  "notes": "The End of the Butcher: the Butcher's mansion HQ (mansard roofs, turrets), its yard and staff car"
+ },
+ "m17": {
+  "x": 59,
+  "z": 81,
+  "y": 6,
+  "yaw": -30,
+  "zoom": 0.7,
+  "notes": "Stop Wildfire: the Maas truss bridge across the river in summer, the island and its hut"
+ },
+ "m18": {
+  "x": 66,
+  "z": 100,
+  "yaw": -30,
+  "zoom": 0.9,
+  "notes": "Before Dawn: the wire pen with Gilbert and the prisoners, the camp huts, the water tower (pre-dawn light)"
+ },
+ "m19": {
+  "x": 60,
+  "z": 92,
+  "yaw": 15,
+  "zoom": 1,
+  "notes": "The Force of Circumstance: the same bridge in frost from the island: its sandbagged nests and jetty, the spans"
+ },
+ "m20": {
+  "x": 130,
+  "z": 42,
+  "y": 6,
+  "yaw": 0,
+  "zoom": 1,
+  "notes": "Frustrate Retaliation: the three V-2s on their firing tables with their service gantries, inside the palisade"
+ },
+ "m21": {
+  "x": 22,
+  "z": 52,
+  "y": 18,
+  "yaw": 28,
+  "zoom": 0.8,
+  "notes": "Operation Valhalla: the chateau HQ (the castle keep, its flags, the round turret) on its rock terrace"
+ },
+ "e01": {
+  "x": 56,
+  "z": 114,
+  "y": 2,
+  "yaw": 15,
+  "zoom": 1,
+  "notes": "Dry Stone: the trulli of the hamlet round the piazza and its well, the white road (Valle d'Itria)"
+ },
+ "e02": {
+  "x": 56,
+  "z": 64,
+  "y": 6,
+  "yaw": 15,
+  "zoom": 0.85,
+  "notes": "Curfew (night): the piazza lit by the palazzo searchlight's beam, the church's majolica dome, the lit palazzo windows"
+ },
+ "e03": {
+  "x": 66,
+  "z": 74,
+  "y": 4,
+  "yaw": 15,
+  "zoom": 0.8,
+  "notes": "Winter Quarters: the half-raised striped big top over the lions' ring, a circus wagon"
+ },
+ "e04": {
+  "x": 116,
+  "z": 40,
+  "y": 8,
+  "yaw": 15,
+  "zoom": 0.8,
+  "notes": "Black Rain: the colliery pithead: the steel headframe, the winding engine house, the washery, the water tower, the coal train"
+ },
+ "e05": {
+  "x": 58,
+  "z": 95,
+  "y": 3,
+  "yaw": 15,
+  "zoom": 0.9,
+  "notes": "Cold Iron: the star fort's gatehouse, its drawbridge over the moat, the bastion walls (dusk gale)"
+ },
+ "e06": {
+  "x": 125,
+  "z": 60,
+  "y": 2,
+  "yaw": 15,
+  "zoom": 0.8,
+  "notes": "Thin Ice: the icebreaker tug in its channel through the frozen harbour, the berth crane and quay (dusk)"
+ },
+ "e07": {
+  "x": 76,
+  "z": 120,
+  "y": 4,
+  "yaw": -30,
+  "zoom": 0.8,
+  "notes": "White Out: the alpine hotel and the cable car's lower station on the snowfield"
+ },
+ "e08": {
+  "x": 90,
+  "z": 100,
+  "y": 1,
+  "yaw": 15,
+  "zoom": 0.9,
+  "notes": "Lights Out (night): the S-boat at the floodlit quay under the school's cliff, the quay lamps"
+ },
+ "m00": {
+  "x": 44,
+  "z": 33,
+  "yaw": -30,
+  "zoom": 1.1,
+  "notes": "Sandbox: the lift bridge over the canal, the walled depot yard with its fuel tank (the objective), the hut"
+ },
+ "b00": {
+  "x": 30,
+  "z": 62,
+  "yaw": 15,
+  "zoom": 0.7,
+  "notes": "BCD Sandbox: the test stations: the canal and its drawbridge, the lion pit, the ostrich pen, the rail wagon"
+ }
+}

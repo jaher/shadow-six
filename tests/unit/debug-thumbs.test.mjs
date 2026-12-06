@@ -1,9 +1,12 @@
 /**
  * Debug level select thumbnails (src/debug/debug-thumbs.js; user 2026-12-05: "Screenshots in debug session should be
- * reassigned [and] retake[n]"): a tile shows this build's live capture, else the shipped assets/ui/debug-thumbs/<id>.jpg,
- * else its colour; a capture without this build's stamp (every one from before the 2026-12-04 renumbering: a bare data
- * URL under the id its mission had then) is never shown, is deleted and is retaken; every level the select lists has a
- * shipped thumbnail of the right size, hash and weight (tools/ui/debug-thumbs.mjs retakes the set).
+ * reassigned [and] retake[n]", then "retake the screenshots for each mission except the Paris burning one"): a tile
+ * shows the shipped assets/ui/debug-thumbs/<id>.jpg (a curated showcase shot), else this build's live capture (the
+ * fallback for a level without a shipped picture), else its colour; a level the shipped set covers is never captured
+ * live; a capture without this build's stamp (every one from before the 2026-12-04 renumbering: a bare data URL under
+ * the id its mission had then) is never shown, is deleted and is retaken; every level the select lists has a shipped
+ * thumbnail of the right size, hash and weight, retaken by tools/ui/debug-thumbs.mjs from the views in
+ * tools/ui/debug-thumbs-views.json (M15's picture is kept as it is).
  */
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -55,15 +58,28 @@ test('debug thumbs: only a data URL carrying this build\'s stamp is fresh; anyth
   assert.equal(isFresh(rec, null), false, 'no current stamp: nothing is fresh');
 });
 
-test('debug thumbs: tile source order — this build\'s capture, else the shipped thumbnail, else colour + icon', () => {
+test('debug thumbs: tile source order — the shipped thumbnail, else this build\'s capture, else colour + icon', () => {
   const live = thumbRecord(JPEG, S);
-  assert.deepEqual(tileSource(live, S, INDEX, 'm15'), { kind: 'live', url: JPEG });
-  assert.deepEqual(tileSource(live, S, null, 'e01'), { kind: 'live', url: JPEG }, 'live wins with no shipped one');
+  assert.deepEqual(tileSource(live, S, INDEX, 'm15'), { kind: 'shipped', url: `${SHIPPED_DIR}m15.jpg?h=0123456789` },
+    'the curated picture wins over a capture of this very build');
+  assert.deepEqual(tileSource(live, S, INDEX, 'e01'), { kind: 'live', url: JPEG }, 'no shipped one: the live capture');
+  assert.deepEqual(tileSource(live, S, null, 'm15'), { kind: 'live', url: JPEG }, 'index unreadable: the live capture');
   assert.deepEqual(tileSource(thumbRecord(JPEG, 'ids2:old'), S, INDEX, 'm15'), { kind: 'shipped', url: `${SHIPPED_DIR}m15.jpg?h=0123456789` });
   assert.deepEqual(tileSource(JPEG, S, INDEX, 'm16'), { kind: 'shipped', url: `${SHIPPED_DIR}m16.jpg?h=abcdef0123` }, 'a legacy capture is never shown');
   assert.deepEqual(tileSource(null, S, INDEX, 'm16'), { kind: 'shipped', url: `${SHIPPED_DIR}m16.jpg?h=abcdef0123` });
-  assert.deepEqual(tileSource(JPEG, S, INDEX, 'e01'), { kind: 'none', url: null }, 'no shipped one: colour + icon');
-  assert.deepEqual(tileSource(null, S, null, 'm15'), { kind: 'none', url: null }, 'index unreadable');
+  assert.deepEqual(tileSource(JPEG, S, INDEX, 'e01'), { kind: 'none', url: null }, 'no shipped one, a stale capture: colour + icon');
+  assert.deepEqual(tileSource(thumbRecord(JPEG, 'ids2:old'), S, INDEX, 'e01'), { kind: 'none', url: null }, 'another build');
+  assert.deepEqual(tileSource(null, S, null, 'm15'), { kind: 'none', url: null }, 'index unreadable, no capture');
+});
+
+test('debug thumbs: a level the shipped set covers is never captured live; one without is, once per build', () => {
+  assert.equal(needsCapture(null, S, INDEX, 'm15'), false, 'shipped: no capture');
+  assert.equal(needsCapture(JPEG, S, INDEX, 'm16'), false, 'shipped: a stale record is not retaken either');
+  assert.equal(needsCapture(null, S, INDEX, 'e01'), true, 'not shipped: captured');
+  assert.equal(needsCapture(thumbRecord(JPEG, 'ids2:old'), S, INDEX, 'e01'), true, 'not shipped, another build: retaken');
+  assert.equal(needsCapture(thumbRecord(JPEG, S), S, INDEX, 'e01'), false, 'not shipped, this build\'s: kept');
+  assert.equal(needsCapture(null, S, null, 'm15'), true, 'index unreadable: captured (the tile falls back to it)');
+  assert.equal(needsCapture(null, S), true, 'no index, no id: the stamp alone decides');
 });
 
 test('debug thumbs: the pre-renumbering captures never show under today\'s ids', () => {
@@ -87,25 +103,30 @@ test('debug thumbs: shipped URLs carry the content hash; odd ids / hashes give n
   assert.equal(shippedUrl({}, 'm01'), null);
 });
 
-test('debug thumbs: the sweep drops stale dbg: records only (save-slot thumbnails untouched)', async () => {
+test('debug thumbs: the sweep drops stale dbg: records and ones the shipped set covers (save-slot thumbnails untouched)', async () => {
   const fresh = thumbRecord(JPEG, S);
   assert.equal(isStaleEntry('dbg:m15', JPEG, S), true);
-  assert.equal(isStaleEntry('dbg:m15', fresh, S), false);
+  assert.equal(isStaleEntry('dbg:m15', fresh, S), false, 'no index: a capture of this build stays');
+  assert.equal(isStaleEntry('dbg:m15', fresh, S, INDEX), true, 'shipped: never shown, so dropped');
+  assert.equal(isStaleEntry('dbg:e01', fresh, S, INDEX), false, 'not shipped: this build\'s capture stays');
   assert.equal(isStaleEntry('slot0', JPEG, S), false, 'not a debug thumbnail');
+  assert.equal(isStaleEntry('slot0', fresh, S, { ids: { slot0: 'abcdef0123' } }), false, 'not a debug thumbnail');
   assert.deepEqual(staleKeys([['dbg:m15', JPEG], ['dbg:m16', thumbRecord(JPEG, 'ids2:old')], ['dbg:m17', fresh], ['slot3', JPEG]], S), ['dbg:m15', 'dbg:m16']);
+  assert.deepEqual(staleKeys([['dbg:m15', fresh], ['dbg:e01', fresh], ['dbg:e02', JPEG]], S, INDEX), ['dbg:m15', 'dbg:e02']);
   // ui/thumbs.js without IndexedDB (node): the in-memory store, same rules
-  const keys = ['dbg:m15', 'dbg:m16', 'dbg:m17', 'slot9'];
+  const keys = ['dbg:m15', 'dbg:m16', 'dbg:m17', 'dbg:e01', 'slot9'];
   try {
     await putThumb('dbg:m15', JPEG);
     await putThumb('dbg:m16', thumbRecord(JPEG, 'ids2:old'));
     await putThumb('dbg:m17', fresh);
+    await putThumb('dbg:e01', fresh);
     await putThumb('slot9', JPEG);
-    const gone = await dropThumbs(THUMB_PREFIX, (v, k) => isStaleEntry(k, v, S));
-    assert.deepEqual(gone.sort(), ['dbg:m15', 'dbg:m16']);
-    assert.deepEqual((await listThumbs(THUMB_PREFIX)).map(([k]) => k), ['dbg:m17']);
+    const gone = await dropThumbs(THUMB_PREFIX, (v, k) => isStaleEntry(k, v, S, { ids: { m17: 'abcdef0123' } }));
+    assert.deepEqual(gone.sort(), ['dbg:m15', 'dbg:m16', 'dbg:m17']);
+    assert.deepEqual((await listThumbs(THUMB_PREFIX)).map(([k]) => k), ['dbg:e01']);
     assert.equal(await getThumb('dbg:m15'), null);
     assert.equal(await getThumb('slot9'), JPEG, 'the save slot keeps its thumbnail');
-    assert.deepEqual(await getThumb('dbg:m17'), fresh);
+    assert.deepEqual(await getThumb('dbg:e01'), fresh);
   } finally {
     for (const k of keys) await delThumb(k);
   }
@@ -173,4 +194,26 @@ test('debug thumbs: every level the select lists has a shipped thumbnail (480×2
   const files = readdirSync(dir).filter((f) => f.endsWith('.jpg')).map((f) => f.slice(0, -4));
   assert.deepEqual(files.filter((id) => !listed.includes(id)), [], 'no orphan jpg');
   assert.ok(total < 1e6, `the set stays small: ${(total / 1024).toFixed(0)} KB`);
+});
+
+test('debug thumbs: every level has its showcase view stored (tools/ui/debug-thumbs-views.json); M15 Paris Burning is kept', () => {
+  const views = JSON.parse(readFileSync(new URL('tools/ui/debug-thumbs-views.json', ROOT), 'utf8'));
+  const index = JSON.parse(readFileSync(new URL(SHIPPED_INDEX, ROOT), 'utf8'));
+  const listed = groupMissions(MISSIONS).flatMap((g) => g.missions.map((m) => m.id));
+  const size = Object.fromEntries(MISSIONS.map((m) => [m.id, m.size]));
+  for (const id of listed) {
+    const v = views[id];
+    assert.ok(v && typeof v === 'object', `${id}: no view (the tool would shoot its start view)`);
+    assert.ok(typeof v.notes === 'string' && v.notes.length > 10, `${id}: say what the view shows`);
+    if (v.keep) continue;
+    for (const k of ['x', 'z', 'yaw', 'zoom']) assert.ok(Number.isFinite(v[k]), `${id}.${k}`);
+    assert.ok(v.zoom >= 0.5 && v.zoom <= 2, `${id}: zoom ${v.zoom} (the player's 0.5–2)`);
+    assert.ok(v.x >= 0 && v.z >= 0 && v.x <= size[id][0] && v.z <= size[id][1], `${id}: the subject (${v.x}, ${v.z}) is on the map`);
+    if (v.delay != null) assert.ok(v.delay >= 2.5 && v.delay <= 60, `${id}: delay ${v.delay} s`);
+  }
+  assert.deepEqual(Object.keys(views).filter((k) => !k.startsWith('_') && !listed.includes(k)), [], 'no view of a level the select does not list');
+  // user 2026-12-05: "retake the screenshots for each mission except the Paris burning one": its picture stays this one
+  assert.equal(views.m15.keep, true, 'M15 is never retaken');
+  assert.equal(index.ids.m15, '92460603df', 'M15\'s shipped picture is the one the user kept');
+  assert.equal(index.taken.m15, '581899c1f');
 });
