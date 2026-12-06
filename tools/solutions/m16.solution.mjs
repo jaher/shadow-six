@@ -287,6 +287,8 @@ const RUIN_NW = [6.6, 124.4];
  * the north-east corner (from the body's end) */
 const E2_WEST = [22.29, 121.05];
 const RUIN_WAIT = [22.5, 127.5];
+/** from the north-west corner across the house's floor to RUIN_WAIT (the way the planner laid on a start on time) */
+const RUIN_ACROSS = [[14, 124], [21.3, 127], RUIN_WAIT];
 const RUIN_BODY2 = [21.5, 126.0];
 const RUIN_OUT = [[25.3, 124.2], [25.2, 130.5], [22.5, 130.5]];
 /** on the lawn behind the broken fence west of the fountain square, a step from the gap */
@@ -679,7 +681,15 @@ export const STAGES = [
     // corner: she waits inside by its north wall, slips out through the gap behind his back, injects him as he sets
     // off east again and carries him back into the house
     const e2 = D.get('e2');
-    await crawl(D, 'spy', ...RUIN_WAIT, { box: 4 });
+    // (across the house's floor on a fixed way, in one go once nobody will see it — not on a plan made afresh: a start a
+    // second late, a player's hesitation, once had the planner lay a way into the corner by the gap, where she stuck
+    // half a minute against the wall and came to her spot after e2 had turned at the house: the next turn of his that
+    // e5 did not overlook came six minutes later)
+    await waitForSliced(D, function* (why) {
+      return (yield* routeClearGen(D, RUIN_ACROSS, { mode: 'crawl', from: [sp.x, sp.z], speed: 0.75, slack: 1.5, pad: 1.2, why }))
+        && (yield* clearForGen(D, [RUIN_WAIT], 20, { mode: 'crawl', why }));
+    }, 120, 'across the house unseen');
+    await D.path('spy', RUIN_ACROSS);
     await ambush(D, e2, { ready: (e) => Math.hypot(e.x - E2_WEST[0], e.z - E2_WEST[1]) < 2.5 && (e.brain?.atWait || Math.cos(e.heading) > 0.8), carry: RUIN_BODY2, via: RUIN_OUT, maxSec: 1500 });
     D.checkpoint('A4 e2 hidden in the burned-out house');
   }],

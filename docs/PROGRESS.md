@@ -1752,3 +1752,42 @@ from the back and see through objects").
   `navcache --check all` 16/16 unchanged. render-budget draws equal to master on 7 maps. No new load task over 50 ms.
   GPU solutions pass, m08 included. check.sh green. Assets +593 KB.
   - Evidence: commandos-shots/faces-audit/fix-glb/r2/verify/ (sheet glb-verify.jpg).
+
+## 2026-12-06: Solutions robust to timing jitter, round 2 (fix/solution-jitter)
+The reference solutions should still win when a player is a little late: headless `--jitter <seed>` waits 0 to 0.6 s
+before every move order, and `--delay` starts the solution a few ticks late. Round 2 fixes the missions that still
+lost a seed. Only `tools/solutions/*` changed (solutions, `driver.mjs`, `sneak.mjs`, the m13 and m14 walkthroughs); no
+game code.
+- **Fixed.** m03, m05, m08, m13, m14, m16 and e04 now WIN with 0 detections and 0 exposures on plain, delays 11, 23 and
+  47 and jitter seeds 1 to 10, on Hard and Easy.
+  - m03: the driver's planner takes an opt-in `subSteps` (as `sneak.mjs` does); the Sapper's crawl to the shed ramp
+    looks at posts' cones four times a step, because e21's elliptical cone swings its long near band past the edge of
+    his field of view between two 0.2 s steps (seed 10).
+  - m13: the Green Beret waits at the crates' south-east corner before the double knife (seed 1). In the escape, the
+    raft waits until no undiscovered body would be found within 60 s, and checks the way out again with the Driver
+    aboard (seed 5). Plain 3069 s becomes 3264 s, with a new 231 s wait at L10, captioned in L11.
+  - e04: `sneak.mjs` gets an opt-in `unstick` (only e04's "GB behind tl1" passes it): after 20 s lying still on the same
+    click by lorry_b's corner, he clicks a spot beside it that the game walks him to, unseen (seeds 5, 9, 10).
+  - m08: a crawler stuck just past a point round the Gatling pit clicks the next point (browser seeds 8 and 10).
+  - m14: the barrel fetch is judged for late clicks and kept out of e42's halt; its 309.5 s wait at F4 has no shorter
+    safe plan and is captioned in F5. Plain 2889 s becomes 3347 s headless (2787 to 3197 s in the browser); the
+    longest gap (377.8 s, B2) is unchanged.
+  - Round 1's fixes are kept: m05 stage B (`watchWalkers`), m14 D/F/G, m16 A, m03 H/I.
+- **Still failing (as on master, causes in commandos-shots/robustness/jitter/RESUME-NOTES.txt).** m04, m07 and m20 on
+  jitter seeds; m18 seeds 2, 3, 5, 7, 10; m19 seed 9 (fails identically on master); m08 browser seed 2 (identical on
+  master). Every plain and delay run wins.
+- **Sweep.** Master 474/540 WIN 0/0; branch 504/540, counting the Easy twins of unchanged missions.
+- **Verify (independent).** A first verify failed: the unstick was on for every mission and changed m11's GPU run and
+  e07 Easy. The builder made it opt-in; the re-verify on 6ca3f7103 (master 61850a8d0 merged in) passed.
+  - An instrumented probe over all 30 missions on Hard and 10 on Easy, headless and in the browser, plus the jitter
+    runs: the unstick is entered only in e04 (jitter 5, 9 and 10).
+  - sim-trace plain and --pause --defer identical to master: m10, m11, m12, m21, m05, m08, m18, e04, e08, and e07 on
+    Hard and Easy.
+  - Headless: 142 of 143 runs of the changed missions WIN 0/0 (the one failure, m19 seed 9, is identical on master);
+    on the final head, m13, m14 and e04 jitter 1 to 5, e04 seeds 9 and 10 and Easy 1 to 5, and every mission's plain
+    run (Hard; Easy for e01 to e08, m00 and m15) all WIN 0/0.
+  - GPU tests/<id>-solution pass for m03, m05, m08, m11, m13, m14, m16, m18, e04 and e07 (Hard and Easy).
+    debug-walkthrough-sim (m03) and cold walkthroughs m13@4 and m14@4 pass. `navcache --check all` 16/16 unchanged.
+    check.sh green.
+  - Gaps: no mission's longest gap got worse.
+  - Evidence: commandos-shots/robustness/jitter/ (jitter-r2.jpg, r2/gates3/, verify-r2/VERIFY.txt, verify-r2b/).

@@ -277,7 +277,11 @@ export const STAGES = [
     await D.go('diver', ...WATERLINE_E34, { tol: 0.6, max: 150 });
     const e34 = D.get('e34');
     // (and as everyone stands now: e31, at the east end of his beat, turns round slowly — still facing e34 as he sets off)
-    await D.until(() => Math.hypot(e34.x - dv.x, e34.z - dv.z) < 8.6 && unwitnessed(D, e34, dv, { ahead: 0.6 }) && unwitnessedNow(D, e34, dv), 300, 'e34 unwatched');
+    // (and the man who will find his body is not e36 (below): on the Marine coming a moment late — a player's
+    // hesitation on the way to the waterline — the strike falls in e31's turn away, and e36, coming down his beat,
+    // sees the body first; the Marine waits under water for e31's next look along the beach instead)
+    await D.until(() => Math.hypot(e34.x - dv.x, e34.z - dv.z) < 8.6 && unwitnessed(D, e34, dv, { ahead: 0.6 }) && unwitnessedNow(D, e34, dv)
+      && seesBodyIn(D, D.get('e31'), e34.x, e34.z, 60) + 2 < seesBodyIn(D, D.get('e36'), e34.x, e34.z, 60), 300, 'e34 unwatched, e31 the one to find him');
     D.ability('diver', 'harpoon', e34);
     await D.until(() => !e34.alive, 3, 'e34 harpooned');
     D.checkpoint('D2 e34 speared from the shallows');
@@ -568,9 +572,11 @@ function* rungsClearG(D, t0, t1, why = null, pad = 0.6, except = []) {
   // (a man at a halt sweeps his head to a clock: where it points then, give or take 0.2 s)
   const m0 = w.sneakMargin, a0 = w.sneakWalkAmp, h0 = w.sneakHaltExact;
   w.sneakMargin = 0; w.sneakWalkAmp = 0; w.sneakHaltExact = 0.2;
-  try { return yield* rungsClear0(D, t0, t1, why, pad, except); } finally { w.sneakMargin = m0; w.sneakWalkAmp = a0; w.sneakHaltExact = h0; }
+  try { return yield* rungsClear0(D, t0, t1, why, pad, except, a0); } finally { w.sneakMargin = m0; w.sneakWalkAmp = a0; w.sneakHaltExact = h0; }
 }
-function* rungsClear0(D, t0, t1, why, pad, except) {
+/** the states of a man walking his beat (or back to it): he looks straight ahead as he goes */
+const ON_BEAT = new Set(['IDLE', 'REINFORCE', 'RETURN']);
+function* rungsClear0(D, t0, t1, why, pad, except, amp0) {
   const w = D.world;
   const win = typeof t0 === 'function' ? t0 : () => [t0, t1];
   const T0 = Math.min(...RUNGS.map(([, , y]) => win(y)[0])), T1 = Math.max(...RUNGS.map(([, , y]) => win(y)[1]));
@@ -581,6 +587,14 @@ function* rungsClear0(D, t0, t1, why, pad, except) {
     if (except.includes(e)) continue;
     const moving = walking(e), far = (e.vision.far ?? 36) + pad + 1, mill = milling(e);
     if (Math.hypot(e.x - 85, e.z - 60) > far + (moving ? 1.2 * T1 + 2 : 0)) continue;
+    // (but a man walking anywhere else — to the decoy, to a noise — glances about as he goes: his glances tried, as
+    // everywhere else (sneakWalkAmp). e4 walking to the decoy at G2 had the Sapper low on the ladder in his far band,
+    // 24° off his way, 31 m off, when a player's hesitations had the descent fall in his walk)
+    w.sneakWalkAmp = ON_BEAT.has(e.brain?.state) ? 0 : amp0;
+    // (and a man on his way off his beat — to the decoy, to a noise — may stand a moment, re-plan and set off round a
+    // corner his predicted way does not take: e4, lured to the decoy, stood 2.5 s by the barracks and walked off south-east
+    // round them, the ladder in his far band. Where he stands and where he is predicted, any heading)
+    const offBeat = moving && !ON_BEAT.has(e.brain?.state);
     for (let t = Math.max(0, T0); t <= T1 + 1e-6; t += 0.1) {
       yield;
       const q = moving ? predict(e, t) : e;
@@ -591,9 +605,10 @@ function* rungsClear0(D, t0, t1, why, pad, except) {
         for (const [px, pz] of [[x, z], [x + (q.x - x) * k, z + (q.z - z) * k]]) {
           const dummy = { x: px, z: pz, y, isLow: false, isVisibleToEnemies: true, alive: true, kind: 'commando' };
           // (a squad's man wheeling where its file turns may face any way, as in routeClear)
-          const any = mill || (moving && wheeling(e, t));
+          const any = mill || offBeat || (moving && wheeling(e, t));
           const seen = (moving ? walkerSees(e, q, dummy, w, w.time + t) : staticSees(e, dummy, w, t))
-            || (any && [0, 1, 2, 3, 4, 5, 6, 7].some((r) => walkerSees(e, { x: q.x, z: q.z, y: q.y, heading: (r * Math.PI) / 4 }, dummy, w, w.time + t)));
+            || (any && [0, 1, 2, 3, 4, 5, 6, 7].some((r) => walkerSees(e, { x: q.x, z: q.z, y: q.y, heading: (r * Math.PI) / 4 }, dummy, w, w.time + t)))
+            || (offBeat && [0, 1, 2, 3, 4, 5, 6, 7].some((r) => walkerSees(e, { x: e.x, z: e.z, y: e.y, heading: (r * Math.PI) / 4 }, dummy, w, w.time + t)));
           if (seen) { why?.push(`${e.tag}:${e.brain?.state}@(${e.x.toFixed(1)},${e.z.toFixed(1)})rungs+${t.toFixed(1)}`); return false; }
         }
       }
@@ -793,9 +808,12 @@ async function waitUnseenSliced(D, check, maxSec, label) {
 
 /** (with the walkers' turns as they set off: w.sneakTurns) */
 async function ladderDown(D, role, o = {}) {
-  const w = D.world, t0 = w.sneakTurns;
-  w.sneakTurns = true;
-  try { return await ladderDown0(D, role, o); } finally { w.sneakTurns = t0; }
+  // (and each walker along the way the game's nav makes him take — sneakPaths: a man lured to the decoy goes round the
+  // turret block's west end to it, not straight; e4 so turned towards the ladder at G2 and had the Sapper on its rungs
+  // in his far band, when a player's hesitations had the descent fall in his walk)
+  const w = D.world, t0 = w.sneakTurns, p0 = w.sneakPaths;
+  w.sneakTurns = true; w.sneakPaths = true;
+  try { return await ladderDown0(D, role, o); } finally { w.sneakTurns = t0; w.sneakPaths = p0; }
 }
 async function ladderDown0(D, role, { maxSec = 1500 } = {}) {
   const u = D.c(role);
@@ -1026,7 +1044,9 @@ async function decoyRun(D, { maxSec = 900 } = {}) {
  * BARREL_DROP, in one go once nobody will see the walk there, the lift, the carry back up the passage and round the
  * shed, and the set-down.
  */
-const BRL_TO = [[55.5, 50.6], [55.6, 51.6]];
+// (the second point is where the game steps him in to lift brl_1 — 0.8 m short of the drum, its west side — not the
+// passage's end: from that spot e42, at the east end of his beat, has him at the far edge of his cone)
+const BRL_TO = [[55.5, 50.6], [54.95, 52.5]];
 /** back up the passage with the barrel, to its north end; then out round the shed to the drop spot */
 const BRL_UP = [[55.5, 50.6], [55.7, 47.6]];
 const BRL_OUT = [[55.9, 45.6], [54.2, 45.2], [52.6, 45]];
@@ -1035,6 +1055,13 @@ const BRL_HOME = [[55.9, 45.6], [55.6, 47], [55.6, 49], [55.75, 50]]; // (to H_A
 /** his pace with the drum in his arms (CONFIG.units.carryBarrel), the bracket the checks walk him at, and the turn
  * round on the spot before he walks off with it (abilities.carry.barrel: ≤ 0.6 s for an about-face) */
 const BRL_SP = CONFIG.units.carryBarrel ?? CONFIG.units.carry ?? 1.6, BRL_SPS = [BRL_SP - 0.1, BRL_SP + 0.1], BRL_TURN = 0.6;
+/**
+ * A player's hesitation before each click (up to ~0.6 s: run-headless --jitter): a run of `clicks` clicks may end up to
+ * clicks × 0.6 s late. The moments a check tries for the legs after them: from on time to that late, ≤ 0.9 s apart
+ * (each tried ±0.5 s: routeClear's slack)
+ */
+const HES = 0.6;
+const lateBy = (clicks) => { const L = clicks * HES, n = Math.ceil(L / 0.9); return Array.from({ length: n + 1 }, (_, k) => (n ? (L * k) / n : 0)); };
 /** Will nobody see the Green Beret fetch the barrel (starting in `delay` s): out of the passage to the stack, the
  * lift, back up the passage to its north end, and a few s standing there with it? */
 function barrelClear(D, brl, delay = 0, why = null) {
@@ -1044,18 +1071,32 @@ function barrelClear(D, brl, delay = 0, why = null) {
   const lenUp = Math.hypot(BRL_UP[0][0] - BRL_TO[1][0], BRL_UP[0][1] - BRL_TO[1][1]) + Math.hypot(BRL_UP[1][0] - BRL_UP[0][0], BRL_UP[1][1] - BRL_UP[0][1]);
   const tUp = tPick + 1.2 + BRL_TURN + lenUp / BRL_SP;
   return [2.1, 2.3].every((sp) => routeClear(D, BRL_TO, { mode: 'walk', from: [gb.x, gb.z], speed: sp, delay: delay + 0.7, pad: 1.2, why }))
-    && routeClear(D, [BRL_TO[1]], { mode: 'walk', from: BRL_TO[1], delay: tPick + 0.6, slack: 1, pad: 1.2, why })
-    && BRL_SPS.every((sp) => routeClear(D, BRL_UP, { mode: 'walk', from: BRL_TO[1], speed: sp, delay: tPick + 1.2 + BRL_TURN, pad: 1.2, why }))
+    && routeClear(D, [BRL_TO[1]], { mode: 'walk', from: BRL_TO[1], delay: tPick + 0.6 + HES / 2, slack: 1 + HES / 2, pad: 1.2, why })
+    && lateBy(3).every((h) => BRL_SPS.every((sp) => routeClear(D, BRL_UP, { mode: 'walk', from: BRL_TO[1], speed: sp, delay: tPick + 1.2 + BRL_TURN + h, pad: 1.2, why })))
     && routeClear(D, [BRL_UP[1]], { mode: 'walk', from: BRL_UP[1], delay: tUp + 2, slack: 2.5, pad: 1.2, why });
+}
+
+/** e42's halt at the east end of his beat, where he looks east over the beach to the stack */
+const E42_HALT = [34, 47];
+/** Will e42 stand at that halt at any moment between `t0` and `t1` s from now (predict, every 0.25 s)? */
+function e42Halted(D, t0, t1, why = null) {
+  const e = D.get('e42');
+  if (!e?.alive) return false;
+  for (let t = Math.max(0, t0); t <= t1 + 1e-6; t += 0.25) {
+    const q = predict(e, t);
+    if (Math.hypot(q.x - E42_HALT[0], q.z - E42_HALT[1]) < 1.2) { why?.push(`e42 halted east +${t.toFixed(1)}`); return true; }
+  }
+  return false;
 }
 
 /** Will nobody see him carry it out round the shed, set it down and crawl back into the passage (starting now)? */
 function dropClear(D, why = null, after = 0) {
   let L = 0, p = BRL_UP[1]; for (const q of BRL_OUT) { L += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; }
   const tDrop = after + 0.2 + BRL_TURN + L / BRL_SP;
-  return BRL_SPS.every((sp) => routeClear(D, BRL_OUT, { mode: 'walk', from: BRL_UP[1], speed: sp, delay: after + 0.2 + BRL_TURN, pad: 1.2, why }))
-    && routeClear(D, [BRL_OUT[2]], { mode: 'walk', from: BRL_OUT[2], delay: tDrop + 0.8, slack: 1, pad: 1.2, why })
-    && [0.8, 0.95].every((sp) => routeClear(D, BRL_HOME, { mode: 'crawl', from: BRL_OUT[2], speed: sp, delay: tDrop + 2.2, pad: 1.2, why }))
+  // (each run of clicks tried from on time to every click's hesitation late: lateBy)
+  return lateBy(3).every((h) => BRL_SPS.every((sp) => routeClear(D, BRL_OUT, { mode: 'walk', from: BRL_UP[1], speed: sp, delay: after + 0.2 + BRL_TURN + h, pad: 1.2, why })))
+    && routeClear(D, [BRL_OUT[2]], { mode: 'walk', from: BRL_OUT[2], delay: tDrop + 0.8 + 1.5 * HES, slack: 1 + 1.5 * HES, pad: 1.2, why })
+    && lateBy(7).every((h) => [0.8, 0.95].every((sp) => routeClear(D, BRL_HOME, { mode: 'crawl', from: BRL_OUT[2], speed: sp, delay: tDrop + 2.2 + h, pad: 1.2, why })))
     && routeClear(D, [H_A], { mode: 'crawl', from: H_A, delay: tDrop + 2.2 + 14, slack: 3, why });
 }
 
@@ -1072,7 +1113,11 @@ async function barrelRun(D, brl, { maxSec = 600 } = {}) {
     return 0.7 + a / 2.1 + 1.2 + BRL_TURN + b / BRL_SP; };
   // (each walker along the way the game's nav makes him take — sneakPaths: e42's last steps to the east end of his beat
   // bend towards its point, and from that bent line, not the straight one, he has the stack in sight)
-  await D.until(throttle(D, 0.2, () => { why.length = 0; return withPaths(D, () => barrelClear(D, brl, 0, why) && dropClear(D, why, tUp()) && dropClear(D, why, tUp() + 1.5)); }), maxSec, 'the barrel fetch unwatched')
+  // (and e42 not at the east end of his beat meanwhile: halted there he sweeps his head over the stack, 22 m off and
+  // 14° off his look, and the far band's tip reaches the lift spot with his head turned right at it — between the heads
+  // a look-ahead tries: a player's hesitations put the lift a second or two later, into such a glance)
+  let nd = D.t + 30;
+  await D.until(throttle(D, 0.2, () => { if (D.t > nd) { nd = D.t + 30; D.log?.(`DBG barrel fetch: waiting [${why.slice(0, 3).join(' ')}]`); } why.length = 0; return withPaths(D, () => !e42Halted(D, 0, tUp() + 3 * HES + 1, why) && barrelClear(D, brl, 0, why) && dropClear(D, why, tUp()) && dropClear(D, why, tUp() + 1.5)); }), maxSec, 'the barrel fetch unwatched')
     .catch((e) => { throw new Error(`${e.message} [${why.slice(0, 3).join(' ')}]`); });
   D.log?.(`DBG barrel fetch at t=${D.t.toFixed(1)}`);
   await D.stance('greenberet', 'stand');
@@ -1209,6 +1254,20 @@ async function baitKills(D, tags, { maxSec = 240, quiet = 0 } = {}) {
  * Who would find a body left at (x, z) within `horizon` s and cry out from inside an alarm zone (the first finder: a
  * post kneels where he stands, anyone else at the body), or null: nobody, or the first finds it out on the beach.
  */
+/**
+ * In how many seconds `e`, walking his beat or posted as he is, first sees a body lying at (x, z) (bodyAlarm's look,
+ * one man): Infinity if not within `horizon` s.
+ */
+function seesBodyIn(D, e, x, z, horizon) {
+  const w = D.world, d = { x, z, y: w.grid.elevAt?.(x, z) ?? 0, kind: 'body' };
+  if (!e?.alive || !e.vision) return Infinity;
+  const moving = walking(e), far = (e.vision.far ?? 36) + 1;
+  for (let t = 0; t <= horizon; t += 0.1) {
+    if (moving) { const q = predict(e, t); if (Math.hypot(q.x - x, q.z - z) <= far && walkerSees(e, q, d, w, w.time + t)) return t; }
+    else { if (Math.hypot(e.x - x, e.z - z) > far) break; if (canSee(e, d, w, { cone: coneAt(e, w.time + t) }) !== 'none') return t; }
+  }
+  return Infinity;
+}
 function bodyAlarm(D, x, z, horizon, except = []) {
   // (the first man to see a body claims it — the others leave it to him: who sees it first, not who could cry first;
   // every 0.1 s: a post's sweep may hold a body at the cone's far edge for a moment only — e45 and mg5g, 0.15 s)

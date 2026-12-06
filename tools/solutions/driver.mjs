@@ -1065,8 +1065,12 @@ export function makeDriver(world, { step, dt = 1 / 60, log = console.log, quiet 
         return L;
       };
       const seesAny = (L, d) => seesAnyHeads(L, d, w, canSee); // (one guard at one eye: walkerSees' heads, asked once)
+      // (`o.subSteps` n, opt-in — as sneak.mjs planSneak: a post's cone is also tried n − 1 times between two steps — a
+      // sweep's band edge, an elliptical cone's long near band swinging past the edge of its field, crosses a spot in a
+      // tick or two between the samples; k is then a fractional step; the cell itself only, not edgePad nearer)
+      const SUB = Math.max(1, o.subSteps ?? 1);
       const sCones = statics.map(() => []);
-      const sCone = (i, k) => { const a = sCones[i]; let c = a[k]; if (c === undefined) c = a[k] = coneAt(statics[i], now + k * DT); return c; };
+      const sCone = (i, k) => { const a = sCones[i], j = SUB > 1 ? Math.round(k * SUB) : k; let c = a[j]; if (c === undefined) c = a[j] = coneAt(statics[i], now + k * DT); return c; };
       // (seen per (cell, step): 0 unknown, 1 unseen, 2 seen — a flat byte per state instead of a Map)
       const KS = HS + 256, seenMemo = new Uint8Array(W * H * KS);
       // (each viewer's reach, and a squared-distance pre-filter: only a point surely beyond it skips the exact hypot test)
@@ -1089,6 +1093,11 @@ export function makeDriver(world, { step, dt = 1 / 60, log = console.log, quiet 
           const cone = sCone(i, k);
           seeO.cone = cone;
           if (pointInCone(cone, x, z) && canSee(e, d, w, seeO) !== 'none') { s = true; break; }
+          if (SUB > 1) {
+            for (let sub = 1; sub < SUB && !s; sub++) { const c2 = sCone(i, k + sub / SUB); seeO.cone = c2; if (pointInCone(c2, x, z) && canSee(e, d, w, seeO) !== 'none') s = true; }
+            seeO.cone = cone;
+            if (s) break;
+          }
           // at the edge of the band that matters (a crawler: the near band; a raft or a standing man: the far one) the
           // unit's own path may wander a little: the cell 1 m nearer the guard must be clear too
           const edge = mode === 'crawl' ? near : far;

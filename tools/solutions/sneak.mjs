@@ -749,6 +749,17 @@ export class ViewTable {
 
 /** A guard on the move, or one with a route he walks (a man staring at a lure stands still). */
 const lastMoved = new WeakMap();
+/**
+ * Opt-in (a solution calls it once, in solve): every guard looked at by `walking` every tick, before it runs. When a man
+ * last moved is only as fresh as the last look at him: a walker whose halt ended between two looks, on the tick before
+ * he sets off again, otherwise passes for a man stuck where he stands for 3 s and more — a post facing his halt's way
+ * (M5's e3, leaving the W end of his lane, turned up the field at the Spy) — and whether he did depends on when the
+ * solution last happened to look, which a player's hesitations change. Looking changes nothing in the world.
+ */
+export function watchWalkers(D) {
+  D.meanwhile(() => { for (const e of D.world.enemies) if (e.alive && !e.removed) walking(e); return false; });
+}
+
 export function walking(e) {
   if (e.vehEye) return true;
   const b = e.brain, now = e.world?.time ?? 0;
@@ -1603,6 +1614,34 @@ export function* planSneakGen(D, tx, tz, o = {}) {
   return out;
 }
 
+/** sneak: how long the same click may leave him where he lies before he tries one beside it (unstick) */
+const STALL_SEC = 20;
+/**
+ * sneak's way out of a stall (see there): the spots 0.5 / 1 m round the click (cx, cz) that leaves him lying where he is,
+ * nearest first, that the game's own order walks him to (Unit.planFrom: its path ends there) a good half metre nearer
+ * (gx, gz), with nobody seeing him on that path as he goes and lies there 2 s (routeClear); clicked, and walked out.
+ * @returns {Promise<boolean>} a click given
+ */
+async function unstick(D, u, o, mode, cx, cz, gx, gz, go, stopped) {
+  const w = D.world, d0 = hypot2(u.x - gx, u.z - gz), cands = [];
+  for (const r of [0.5, 1.0]) for (let k = 0; k < 8; k++) cands.push([cx + r * Math.cos((k * Math.PI) / 4), cz + r * Math.sin((k * Math.PI) / 4)]);
+  cands.sort((a, b) => hypot2(a[0] - cx, a[1] - cz) - hypot2(b[0] - cx, b[1] - cz) || hypot2(a[0] - gx, a[1] - gz) - hypot2(b[0] - gx, b[1] - gz));
+  for (const [x, z] of cands) {
+    if (!w.grid.walkableAt(x, z)) continue;
+    const p = u.planFrom?.(u.x, u.z, x, z);
+    const end = p?.[p.length - 1];
+    if (!end || p.length < 2 || hypot2(end.x - x, end.z - z) > 0.6 || hypot2(end.x - gx, end.z - gz) > d0 - 0.5) continue;
+    const pts = p.slice(1).map((q) => [q.x, q.z]);
+    const g = routeClearGen(D, pts, { mode, from: [u.x, u.z], slack: 0.5, hold: 2, except: o.except, keepWalker: o.keepWalker ?? 4 });
+    if (!(await (D.runSliced ? D.runSliced(g) : Promise.resolve(routeClear(D, pts, { mode, from: [u.x, u.z], slack: 0.5, hold: 2, except: o.except, keepWalker: o.keepWalker ?? 4 }))))) continue;
+    D.log?.(`WARN sneak ${o.label || ''}: the click (${cx.toFixed(1)},${cz.toFixed(1)}) leaves him lying at (${u.x.toFixed(2)},${u.z.toFixed(2)}): (${x.toFixed(1)},${z.toFixed(1)}) instead`);
+    try { go(x, z); } catch { continue; }
+    for (let n = 0; n < 1800 && !stopped(); n++) await D.wait(D.dt);
+    return true;
+  }
+  return false;
+}
+
 /**
  * D.wait(sec) told to video mode as a wait (`label`: AUTO runs it fast under a "⏩ waiting" tag — D.wait tells it only
  * from 2 s): the same number of ticks, round(sec / dt).
@@ -1634,7 +1673,7 @@ async function sneak0(D, tx, tz, o) {
   const who = mode === 'boat' ? 'diver' : o.role;
   const go = (x, z) => D.order(who, { type: 'move', x, z });
   const stopped = () => mode === 'boat' ? (boat.speed || 0) < 0.1 && !boat.goal : !u.path && !u.isMoving;
-  let plans = 0, fails = 0, gx = tx, gz = tz, noted = false;
+  let plans = 0, fails = 0, gx = tx, gz = tz, noted = false, stall = null, stallSeg = null;
   try {
     while (hypot2(u.x - gx, u.z - gz) > tol) {
       if (D.t - t0 > maxWait) {
@@ -1738,13 +1777,27 @@ async function sneak0(D, tx, tz, o) {
           if (D.t > ts + 0.5 && stopped() && hypot2(u.x - s.x, u.z - s.z) > tol) break;
         }
         const f = D.failed(); if (f) throw new Error(`FAILED sneaking ${o.label || ''}: ${f}`);
-        if (D.t > s.end + slack || hypot2(u.x - s.x, u.z - s.z) > tol) { late = true; break; }
+        if (D.t > s.end + slack || hypot2(u.x - s.x, u.z - s.z) > tol) { late = true; stallSeg = s; break; }
       }
       // (a plan whose legs got him nowhere — a cell the game will not take him to, by a parked hull — is planned again
       // until the guards' places give another: he lies still meanwhile, a wait for video mode; no tick changes)
       const still = hypot2(u.x - p0x, u.z - p0z) < 0.2;
       if (late && still) { D.waitNote?.(`${o.label || 'a man'}: a gap in the cones`); noted = true; } // (again: an until in between said null)
       else if (noted) { D.waitNote?.(null); noted = false; }
+      // (`o.unstick`, opt-in: the same click that leaves him where he lies, plan after plan, for STALL_SEC: a cell the
+      // game will not take a crawler to from the spot where he lies — a parked hull's corner beside the line: the order's
+      // body-clearance plan ends where he is — while nothing moves that would give another plan; he clicks a spot by it
+      // the game does walk him to, unseen on the way, as a player does. E04's GB a few centimetres off his usual spot
+      // behind lorry_b: lying still 400 s by it. Never sooner than STALL_SEC. Opt-in: on by default it also took M11's
+      // Sapper and E07's Spy (Easy) off stalls their runs wait out, and changed those runs)
+      if (o.unstick && late && still && mode !== 'boat' && stallSeg && !stallSeg.wait) {
+        if (!stall || hypot2(u.x - stall.x, u.z - stall.z) > 0.05 || hypot2(stallSeg.x - stall.sx, stallSeg.z - stall.sz) > 0.3) stall = { x: u.x, z: u.z, sx: stallSeg.x, sz: stallSeg.z, t: D.t };
+        else if (D.t - stall.t >= STALL_SEC && stopped()) {
+          const ok = await unstick(D, u, o, mode, stall.sx, stall.sz, gx, gz, go, stopped);
+          stall = null;
+          if (ok) continue;
+        }
+      } else if (!late || !still) stall = null;
       if (!late) break;
       if (hypot2(u.x - gx, u.z - gz) < 0.9 && stopped() && plans > 3) break;
       try { D.order(who, { type: 'stop' }); } catch { /* already still */ }

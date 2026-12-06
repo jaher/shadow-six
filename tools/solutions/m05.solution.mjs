@@ -21,7 +21,7 @@
  */
 import { CONFIG } from '../../src/config.js';
 import { canSee, coneAt } from '../../src/ai/perception.js';
-import { sneak, clearFor, clearForGen, routeClear, routeClearGen, unwitnessed, bodySeenGen, viewersOf, walking, predict } from './sneak.mjs';
+import { sneak, clearFor, clearForGen, routeClear, routeClearGen, unwitnessed, bodySeenGen, viewersOf, walking, predict, watchWalkers } from './sneak.mjs';
 import { mirrorOf } from './ghost.mjs';
 
 const DBG = !!(globalThis.process?.env?.M05DBG || globalThis.__M3DBG);
@@ -510,6 +510,10 @@ export async function solve(D, ctx = {}) {
   if (STOP) { const cp = D.checkpoint.bind(D); D.checkpoint = (name) => { cp(name); if (name.split(' ')[0] === STOP) throw new Error(`STOP at ${STOP}`); }; }
   // every sneak on foot in straight, decisive dashes (dash.mjs; user 2026-10-15: "making it more straight and decisive")
   D.straightDashes = true;
+  // every guard looked at every tick (sneak.watchWalkers: e3 leaving the W end of his lane, on the tick before he set off,
+  // passed for a post facing his halt's way on a run a player's hesitations had looked at him last 3 s before — and he
+  // turned up the field at the Spy as she stood up for the uniform)
+  watchWalkers(D);
   for (const [id, title, fn] of STAGES) {
     if (ctx.until && id > ctx.until) break;
     ctx.onStage?.(id, title, D.t);

@@ -809,20 +809,25 @@ export const STAGES = [
     const e15 = D.get('e15'), e17 = D.get('e17');
     await crawlOpen(D, 'greenberet', GB_UP_QUAY, { label: 'Green Beret up the east quay' });
     await crawl(D, 'greenberet', ...GB_E17, { box: 8, horizon: 300 });
-    D.checkpoint('J5 the Green Beret crawls up behind e17');
     // (east of the crates' corner: in the game their footprint reaches x 58.5)
     const IN17 = [[59, 45.8], [58.9, 42.2]];
+    // on to the crates' south-east corner first, out of every cone the whole round of e15's steps: from there the
+    // stretch to e17's back is the only crawl left in e15's 16 s (from the east end's halt round to the west end's) —
+    // crawled from GB_E17 at the halt's start it left half a second, which a player's hesitation used up (jitter 1)
+    await crawl(D, 'greenberet', ...IN17[0], { box: 6, horizon: 300 });
+    D.checkpoint('J5 the Green Beret crawls up behind e17');
     let lastJ = 0;
     await D.until(() => {
-      // (e15 sees round e17 only while he walks east: from his halt at the east end, looking north, there are 16 s)
-      if (!(e15.brain.atWait && e15.x > 50 && (e15.brain.waitT ?? 0) > 6.5)) return false;
+      // (e15 sees round e17 only while he walks east: from his halt at the east end, looking north, there are 16 s —
+      // set off within the halt's first second, so that a player's lateness still leaves seconds in hand)
+      if (!(e15.brain.atWait && e15.x > 50 && (e15.brain.waitT ?? 0) > 7.0)) return false;
       const why = [];
-      const a = routeClear(D, IN17, { mode: 'crawl', from: [gb.x, gb.z], speed: 0.8, slack: 0.8, pad: 1, why });
-      const b = exactHalt(D, () => clearBetween(D, [[e17.x + 0.8, e17.z]], 6, 9.5, 'walk', why));
+      const a = routeClear(D, IN17.slice(1), { mode: 'crawl', from: [gb.x, gb.z], speed: 0.8, slack: 0.8, pad: 1, why });
+      const b = exactHalt(D, () => clearBetween(D, [[e17.x + 0.8, e17.z]], 5, 10, 'walk', why));
       if (DBG && D.t - lastJ > 2) { lastJ = D.t; dbg(D, `e17 approach: ${a} ${b} [${why.slice(0, 3).join(' ')}]`); }
       return a && b;
     }, 600, 'e15 walking away west');
-    await D.path('greenberet', IN17, { tol: 0.4 });
+    await D.path('greenberet', IN17.slice(1), { tol: 0.4 });
     await D.until(() => unwitnessed(D, e17, gb, { ahead: 2.5, strict: true, except: [e15] }), 10, 'e17 unwatched');
     D.ability('greenberet', 'knife', e17); // (he crawls in and gets up at arm's length)
     await D.until(() => !e17.alive, 10, 'e17 knifed');
@@ -974,14 +979,37 @@ export const STAGES = [
     const IN = [[40, 159], [28.4, 152], [28.4, 140], [33, 135], R4_RAFT], OUT = [[33, 135], [28.4, 140], [28.4, 152], [24, 166], BUOY];
     // (the supply boat at her berth long enough for the raft to come in, take him aboard and get out past the gate)
     let lastR = 0;
+    // (and no body lying where a man on his round will come on it while the raft comes in and puts out again: after the
+    // tanks go up the hut's squads walk the quays, and a body they find sends a man off his round to wherever he looks —
+    // jitter 5: one found e20's by the garage as the raft came in, then one on the west quay, and from there saw the
+    // raft put out. Asked once a second: a minute ahead for every body nobody has found)
+    let bodyT = -Infinity, bodyOk = false;
+    const bodiesLie = (why) => {
+      if (D.t - bodyT < 1) return bodyOk;
+      bodyT = D.t; bodyOk = true;
+      for (const e of D.world.enemies) {
+        if (e.alive || e.removed || e.discovered || e.bodyNoticed) continue;
+        const s = bodySeen0(D, e.x, e.z, 60);
+        if (s.length) { bodyOk = false; why.push(`${e.tag}'s body found by ${s.join(',')}`); break; }
+      }
+      return bodyOk;
+    };
     await D.until(() => {
       // (the siren quiet and every man back on his beat or post: one running about can turn up anywhere in the time)
-      const a = lockFree(D, 34), rr = [], b = !D.world.alarm?.active && !roamers(D, rr), c = a && b && legsClear(D, [{ pts: IN, hold: 8, bank: [R4_TOP] }, { pts: OUT.slice(0, 3) }], null, true);
+      const a = lockFree(D, 34), rr = [], b = !D.world.alarm?.active && !roamers(D, rr), c = a && b && bodiesLie(rr) && legsClear(D, [{ pts: IN, hold: 8, bank: [R4_TOP] }, { pts: OUT.slice(0, 3) }], null, true);
       if (DBG && (D.t - lastR > 5 || (a && b && c))) { lastR = D.t; dbg(D, `ramp: lock ${a} roamers ${rr.join(' ')} legs ${c} | ${viewersOf(D.world).filter((e) => Math.hypot(e.x - 28, e.z - 137) < 50).map((e) => `${e.tag}:${e.brain?.state}/${e.brain?.phase ?? ''}@(${e.x.toFixed(0)},${e.z.toFixed(0)},${(e.heading * 57.3).toFixed(0)})${walking(e) ? 'w' : ''}`).join(' ')}`); }
       return a && b && c;
     }, 1800, 'the mole\'s ramp unwatched');
     await rowOpen(D, IN, { now: true, run: true, label: 'in to the mole\'s ramp' });
     await boardRaft(D, 'driver', ctx.boardPoint, { now: true });
+    // (looked at again with him aboard, before the raft puts out: the dock is awake, and a squad man on his round who
+    // came on a body meanwhile walks anywhere — jitter 5: one found e20's, then one more by the west quay, and from
+    // there saw the raft put out. The raft lies at the ramp, under the mole's side, until the way out is unwatched)
+    const whyOut = [];
+    // (a man off his beat — at a body, searching — turns any way: none within sight of the way out at all)
+    const roamNear = () => viewersOf(D.world).filter((e) => ROAMING.has(e.brain?.state) && [R4_RAFT, ...OUT.slice(0, 3)].some(([x, z]) => Math.hypot(e.x - x, e.z - z) < (e.vision?.far ?? 36) + 4));
+    await D.until(() => { whyOut.length = 0; const r = roamNear(); if (r.length) { whyOut.push(...r.map((e) => `${e.tag}:${e.brain.state}`)); return false; } return legsClear(D, [{ pts: OUT.slice(0, 3) }], whyOut, true); }, 600, 'the way out from the mole unwatched')
+      .catch((e) => { throw new Error(`${e.message} [${whyOut.slice(0, 3).join(' ')}]`); });
     D.checkpoint('L11 the Driver climbs in at the south-west mole');
     // (round the patrol boat's wreck, wherever she went down: a click on open water beside it, then the buoy)
     const wreck = D.world.byId('pboat'), segGap = (a, b, o) => {

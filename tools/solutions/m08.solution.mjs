@@ -447,6 +447,14 @@ async function sneak(D, role, pts, { low = true, speed = null, maxWait = 300, st
       if (!/stopped at/.test(err.message) || Math.hypot(u.x - p[0], u.z - p[1]) > 3) throw err;
       try { await D.go(role, p[0], p[1], { tol: 0.35, run }); } catch (err2) {
         if (!/stopped at/.test(err2.message)) throw err2;
+        // (already past it, the next point a step on: a crawler swung wide round the point by the Gatling pit's corner
+        // and lay stuck beyond it — a player clicks the next one; jitter 8 and 10, the GB 0.6 s later round the pit)
+        const nx = pts[pts.indexOf(p) + 1];
+        if (nx && Math.hypot(u.x - nx[0], u.z - nx[1]) < Math.hypot(p[0] - nx[0], p[1] - nx[1]) + 0.3 && Math.hypot(u.x - p[0], u.z - p[1]) < 1.5) {
+          D.log(`DBG ${role} stuck at (${u.x.toFixed(2)},${u.z.toFixed(2)}) by (${p[0]},${p[1]}): on to the next point`);
+          prev = [p[0], p[1]];
+          continue;
+        }
         D.log(`DBG ${role} stuck at (${u.x.toFixed(2)},${u.z.toFixed(2)}) on the way to (${p[0]},${p[1]}): back to (${prev[0].toFixed(2)},${prev[1].toFixed(2)}) and on`);
         await D.go(role, prev[0], prev[1], { tol: 0.35, run });
         await D.go(role, p[0], p[1], { tol: 0.35, run });

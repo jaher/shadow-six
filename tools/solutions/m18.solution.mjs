@@ -5,6 +5,8 @@
  * (Outline: see STAGES.)
  */
 import { CONFIG } from '../../src/config.js';
+import { B } from '../../src/world/grid.js';
+import { fillArea } from '../../src/missions/setpieces-structures.js';
 import { canSee, coneAt } from '../../src/ai/perception.js';
 import { injectionPlan } from '../../src/abilities/spy-actions.js';
 import { dropSpot } from '../../src/abilities/common.js';
@@ -365,6 +367,9 @@ async function settleBody(D, role, e, cands, { quiet = 300, later = [], maxSec =
     const seen = await sliced(D, asIfReleasedG(D, bodySeenG(D, e.x, e.z, quiet, { except: [e, ...later] })));
     if (!seen.length) return;
     D.log(`WARN ${e.tag}'s body at (${e.x.toFixed(1)},${e.z.toFixed(1)}) would be seen by ${seen.join(',')}: moved on`);
+    // (and the spots round where he lies, nobody would see him at for `quiet` s, after the ones given: the put-down may
+    // lay him a metre off the planned spot, in sight there — Patrol 17's p17b, on a strike a few beats late)
+    if (k === 0) cands = [...cands, ...(await sliced(D, stashCandsG(D, e, { pool: [], n: 8, quiet, later, minNb: 1, ring: 0.45, who: role })))];
     let pick = null;
     await waitFor(D, function* (why) {
       for (const c of cands) {
@@ -436,6 +441,30 @@ function fixHeldPosts(D) {
 /** D.runSliced with the held and lured posts modelled as in the waits (fixHeldPosts) */
 async function sliced(D, g) { const unfix = fixHeldPosts(D); try { return await D.runSliced(g); } finally { unfix(); } }
 const realPosts = (D, on) => { for (const e of D.world.enemies) if (e._realPost != null) e.post.heading = on ? e._realPost : e.heading; };
+/** the grid's block layer with the rolling bridge's deck open, as when it is out (made once per grid) */
+let deckOpen = null;
+/** `g` run with the rolling bridge's deck open to sight (as when it is out over the gorge), put back while it hands the
+ *  frame back and at its end: only the block layer is swapped — nothing else of the grid is touched, no version bumped */
+function* asIfBridgeOutG(D, g) {
+  const grid = D.world.grid, br = D.world.entities.find((e) => e.tag === 'mbridge');
+  if (!br || br.extended) return yield* g;
+  if (deckOpen?.grid !== grid) {
+    const f = Object.create(grid);
+    f.block = grid.block.slice(); f.version = 0;
+    fillArea(f, br.spec.deck, 'block', B.NONE);
+    deckOpen = { grid, block: f.block };
+  }
+  const real = grid.block;
+  const on = () => { grid.block = deckOpen.block; }, off = () => { grid.block = real; };
+  on();
+  try {
+    for (;;) {
+      const r = g.next();
+      if (r.done) return r.value;
+      off(); yield; on();
+    }
+  } finally { off(); }
+}
 /** asIfReleased for a generator: the held men walk again for its whole run (put back while it hands the frame back) */
 function* asIfReleasedG(D, g) {
   const held = D.world.enemies.filter((e) => e.alive && e.brain?.state === 'DISTRACTED' && e.route?.length > 1);
@@ -457,7 +486,15 @@ function* asIfReleasedG(D, g) {
 /** Would a body at (x, z) — or a step off it, where a put-down may leave it — be seen within `quiet` s? (settleBody
  *  moves one that lands further off) */
 const STASH_RING = [[0, 0], ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => [0.8 * Math.cos((k * Math.PI) / 4), 0.8 * Math.sin((k * Math.PI) / 4)])];
-function* stashSeenG(D, x, z, quiet, except, ring = 0.8) {
+function* stashSeenG(D, x, z, quiet, except, ring = 0.8, bridgeOut = false) {
+  // (`bridgeOut`: and seen with the rolling bridge out over the gorge too — stage B's bodies lie on through stage C,
+  // when the Spy slides it out: retracted, its deck's cells over the gorge block every look across (B.HIGH); out, they
+  // are open, and from the south road's west halt a patrol sees onto the strip past where they stood. A player's
+  // hesitations once had e3 struck a beat later and laid at a spot psa so saw at the very edge of his sight)
+  if (bridgeOut) {
+    const a = yield* stashSeenG(D, x, z, quiet, except, ring);
+    return a.length ? a : yield* asIfBridgeOutG(D, stashSeenG(D, x, z, quiet, except, ring));
+  }
   return yield* asIfReleasedG(D, (function* () {
     for (const [dx, dz] of STASH_RING) {
       if (ring !== 0.8 && (dx || dz)) { const s = yield* bodySeenG(D, x + (dx * ring) / 0.8, z + (dz * ring) / 0.8, quiet, { except }); if (s.length) return s; continue; }
@@ -819,7 +856,7 @@ const sk = (p) => `${p[0]},${p[1]}`;
 /** Body stashes for `v`: the free static ones and spots round him (2–12 m) nobody would look at for `quiet` s, nearest first. */
 /** a walker on his way to (x, z) (his path ends there) */
 const walkingTo = (e, x, z) => { const p = e.path?.at?.(-1) ?? e.path?.points?.at?.(-1); return !!p && Math.hypot(p.x - x, p.z - z) < 2; };
-function* stashCandsG(D, v, { pool = YARD_STASH, n = 8, quiet = 300, later = [], minNb = 4, ring: ringR = 0.8, noRing = false, who = 'spy', notFrom = null } = {}) {
+function* stashCandsG(D, v, { pool = YARD_STASH, n = 8, quiet = 300, later = [], minNb = 4, ring: ringR = 0.8, noRing = false, who = 'spy', notFrom = null, bridgeOut = false } = {}) {
   const g = D.world.grid, ring = [];
   for (let r = 2; r <= (noRing ? 0 : 12); r += 1.5) for (let a = 0; a < 2 * Math.PI; a += 1.5 / r) {
     const x = v.x + Math.cos(a) * r, z = v.z + Math.sin(a) * r;
@@ -840,7 +877,7 @@ function* stashCandsG(D, v, { pool = YARD_STASH, n = 8, quiet = 300, later = [],
     yield;
     // (a third number: that spot's own ring — a pocket the put-down lays a man in exactly, judged exactly)
     const rr = p[2] ?? ringR;
-    if (!(yield* stashSeenG(D, p[0], p[1], quiet, [v, ...later], rr)).length) free.push(rr !== 0.8 ? [p[0], p[1], rr] : [p[0], p[1]]);
+    if (!(yield* stashSeenG(D, p[0], p[1], quiet, [v, ...later], rr, bridgeOut)).length) free.push(rr !== 0.8 ? [p[0], p[1], rr] : [p[0], p[1]]);
   }
   return free;
 }
@@ -1263,7 +1300,7 @@ export const STAGES = [
     // (each body to a spot nobody would see it lie at for five minutes — the pockets behind the west rock's east side and
     // behind e1, or any such spot round the man — carried there the way his own feet would take her, unseen on it)
     const notFrom = { proto: D.get('e5'), pts: E5_WAY };
-    const stashes = function* (v) { return yield* stashCandsG(D, v, { pool: STRIP_POOL, n: 8, quiet: 300, minNb: 1, ring: 0.45, notFrom }); };
+    const stashes = function* (v) { return yield* stashCandsG(D, v, { pool: STRIP_POOL, n: 8, quiet: 300, minNb: 1, ring: 0.45, notFrom, bridgeOut: true }); };
     await strike(D, ['e2'], { stashes, maxSec: 600 });
     D.checkpoint('B2 the Spy injects the sentry e2 and carries him behind the west rock');
     // (checked every 0.4 s, not 0.2, and only from his right side: his checks are the costliest of the strip — 54 ms

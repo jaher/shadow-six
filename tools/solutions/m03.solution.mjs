@@ -183,6 +183,25 @@ function wheelersAway(D, [x, z], at, dur, why = null) {
   return true;
 }
 /**
+ * D.path, each click given again once or twice when the man stops short of it (crawling past e9's back on the lane a
+ * click a moment late, the GB once found his way shut by him for a tick and stopped where he was; a moment later the
+ * way round is there)
+ */
+async function pathOn(D, role, pts, o = {}) {
+  for (const [x, z] of pts) {
+    for (let k = 0; ; k++) {
+      try { await D.go(role, x, z, o); break; } catch (e) {
+        if (k >= 2 || !/stopped/.test(e.message)) throw e;
+        await D.wait(0.5);
+      }
+    }
+  }
+}
+
+/** a player's hesitation before a click, at most (run-headless --jitter: 0–0.6 s), and the shares of it a check tries */
+const HES = 0.6, LATE3 = [0, HES / 2, HES];
+
+/**
  * The cautious crawl: before each leg the GB checks that nobody will see it; if someone would, he digs in where he
  * is (snow) and waits under it until the leg is clear, then digs out and goes on. `finalPause` = time spent at the end.
  */
@@ -199,11 +218,16 @@ async function crawlCautiously(D, pts, { finalPause = 0, maxWait = 900, lastWhen
       const at = delay + Math.hypot(pts[k][0] - gb.x, pts[k][1] - gb.z) / 0.9, dig = CONFIG.abilities.dig;
       const next = [[pts[k + 1][0], pts[k + 1][1], 0.5]];
       if (D.routeClear('greenberet', next, { from: pts[k], delay: at })) return true;
-      return D.routeClear('greenberet', [[pts[k][0], pts[k][1], dig]], { from: pts[k], delay: at, why }) && wheelersAway(D, pts[k], at, dig, why);
+      // (on his knees at the spade meanwhile — up, as a guard sees him: tried every 0.2 s of it, a sweep's edge crossing
+      // between two looks half the dig apart once had e29, turning at the W end of his beat, catch him at it)
+      const digging = Array.from({ length: Math.ceil(dig / 0.4) }, () => [pts[k][0], pts[k][1], 0.4]);
+      return D.routeClear('greenberet', digging, { from: pts[k], delay: at, low: false, why }) && wheelersAway(D, pts[k], at, dig, why);
     };
     // (dug in, he goes the moment he may also come up out of the snow: the hop is checked from when he does — not a
     // check gone stale while the rise waits for its own moment)
-    const go = (delay, why) => when() && hopClear(delay, why) && stopSafe(delay, why) && (!gb.buried || riseOk(D, why));
+    // (and from on time to a player's hesitation late: the click comes up to HES s after the moment judged — e29 walked
+    // up the strip into the GB's hop half a second after a check that had him set off at once)
+    const go = (delay, why) => when() && LATE3.every((h) => hopClear(delay + h, why) && stopSafe(delay + h, why)) && (!gb.buried || riseOk(D, why));
     if (!go(gb.buried ? 1.5 : 0.3)) {
       if (!gb.buried) { D.ability('greenberet', 'shovel'); await D.until(() => gb.buried, 5, 'GB digs in to wait'); }
       const why = []; // (who keeps the leg covered, for the timeout message)
@@ -251,7 +275,7 @@ const N_DECOY_FENCE = [15.4, 57.3]; // his place in the snow by the fence S of t
 // the moment p5's backs are turned at the W end of its round (at 3.8 m out he was still crawling back when its
 // cones swept the strip: exposures, then combat), and the decoy spot itself is pinned by the gunner's earshot
 // (13.13 m of the decoy's 13.5 m radius). What moves instead is the crawl line's W end (see FENCE_W)
-const N_DECOY = [15.1, 56.1]; // where he drops the decoy (facing NW, it lands 0.4 m ahead of him)
+const N_DECOY = [15.1, 56.1]; // where he drops the decoy (it lands 0.4 m ahead of him, the way he came: N by W)
 const FENCE_W = [[29.5, 56.9], [25.5, 57.1], [21.5, 57.2], [18.5, 57.3], [16.9, 57.35]]; // his crawl along the fence
 // behind p5's beat. The extra point at the W end cuts the first hop back E from the fence spot to 1.5 m: as one
 // 3.1 m hop its clearance (no man of p5 within 6 m of the line, a safe stop at its end) never once lined up with
@@ -265,7 +289,9 @@ const E12_DECOY = [101, 45]; // 12 m N of e12, outside the palisade: he turns hi
 const E12_DECOY_WAY = [[92, 44.5], [101, 44.6]];
 const E6_CARRY = [[83, 58], [90, 64], [96.5, 69.5], [101.6, 73.3]]; // down the strip, out of e12's cone while he faces N
 const E8_AMBUSH = [126.0, 47.1]; // between the palisade and the W end of e8's beat (he halts there looking N): the last cell a crawler fits in before the palisade
-const E8_LANE = [[110, 47.2], [117.5, 47.5], [124.5, 47.5], E8_AMBUSH];
+// (past e9's back along z 47.2, the line the GB crawls when the clicks run on: from a halt at (117.5, 47.5) — a click a
+// moment late — the way on along 47.5 is shut at e9's elbow (119 m) for a man on his belly)
+const E8_LANE = [[110, 47.2], [117.5, 47.2], [124.5, 47.2], E8_AMBUSH];
 const E8_WAIT = [105, 46]; // the GB's place in the snow W of e9, out of e8's near band
 const E8_NICHE = [[134.5, 45], [136, 41.5]]; // the gap between the two rocks under the cliff E of the N gate
 const SPY_ROUND = [[100, 44], [116, 47.5], [130, 46], [145, 50], [146, 75], [146, 100], [138, 99], [128, 95], [120, 89], [114.5, 83.5]];
@@ -425,7 +451,7 @@ export const STAGES = [
     await D.until(() => { laneWhy.length = 0; return e8.brain.state === 'IDLE' && e8.x < 131 && (Math.cos(e8.heading) > 0.7 || !e8.isMoving) && riseOk(D, laneWhy) && laneClear(); }, 600, 'e8 setting off E, the lane unwatched')
       .catch((e) => { throw new Error(`${e.message} [${laneWhy.join(' ')}]`); });
     await gbRise(D);
-    await D.path('greenberet', E8_LANE, { tol: 0.5 });
+    await pathOn(D, 'greenberet', E8_LANE, { tol: 0.5 });
     await digIn(D);
     await D.until(() => !e8.isMoving && e8.x < 127.5 && Math.abs(deg(e8.heading) - 270) < 20, 120, 'e8 halted at the W end, looking N');
     await gbRise(D);
@@ -603,7 +629,10 @@ export const STAGES = [
     // nobody would see a man stand there, in through it, kneel, take both and back out (abilities/bunker-entry.js walk
     // in), down on his belly again and back down the ramp
     const SHED = D.world.structures.get('st_shed').def.entry, TOP = SHED.path[0];
-    await D.sneak(...SHED_RAMP_FOOT, { mode: 'crawl', role: 'sapper', box: 12, keep: 1, edgePad: 0.5, crawlPad: 1, maxWait: 600, label: 'Sapper to the shed ramp' });
+    // (e21's sweep from across the yard: his elliptical cone's long near band swings past the edge of his field of view
+    // within a tenth of a second, between two of the planner's 0.2 s steps — posts' cones looked at four times a step:
+    // a player's hesitations once had the Sapper's straight leg cross it there, 17.7 m off, for a tick: jitter 10)
+    await D.sneak(...SHED_RAMP_FOOT, { mode: 'crawl', role: 'sapper', box: 12, keep: 1, edgePad: 0.5, crawlPad: 1, subSteps: 4, maxWait: 600, label: 'Sapper to the shed ramp' });
     await D.sneak(...TOP, { mode: 'crawl', role: 'sapper', box: 6, keep: 1, edgePad: 0.5, crawlPad: 1, maxWait: 600, label: 'Sapper up the shed ramp' });
     // (on his feet there twice: getting up and through the doorway, ~1 s, and 4 s later back out until he is down on
     // his belly again, ~1 s; in between the barn's walls hide him. e21, across the yard, sweeps over the door)
@@ -693,7 +722,6 @@ export const STAGES = [
     await D.until(() => P5.every((t) => { const e = D.get(t); return !e.alive || (e.x < 12.5 && Math.cos(e.heading) < -0.3); }), 300, 'p5 past the decoy spot, off W');
     await gbRise(D);
     await D.go('greenberet', ...N_DECOY, { tol: 0.25 });
-    await D.face('greenberet', N_DECOY[0] - 1, N_DECOY[1] - 1);
     D.ability('greenberet', 'decoyDrop');
     await D.until(() => !gb.has('decoy'), 5, 'decoy down');
     await D.go('greenberet', ...N_DECOY_FENCE, { tol: 0.3 });
@@ -820,7 +848,9 @@ export const STAGES = [
     // blows under the crest
     const tI3 = D.t, OFF = [CREST_PATH[3], [59.2, 22], TRUCK_WAIT.sapper];
     await D.path('sapper', [CREST_PATH[2]], { run: true });
-    await D.until(() => D.routeClear('sapper', OFF, { speed: 4.5, low: false }) || D.t > tI3 + 8, 10, 'the E stair unwatched');
+    // (three clicks: the way tried from on time to each click's hesitation late — e30 at the far end of the strip once had
+    // him a tick in the tip of his far band on the way down, the clicks a second late)
+    await D.until(() => [0, 1, 2, 3].every((k) => D.routeClear('sapper', OFF, { speed: 4.5, low: false, delay: k * HES })) || D.t > tI3 + 8, 10, 'the E stair unwatched');
     await D.path('sapper', OFF, { run: true });
     await D.stance('sapper', 'crawl');
     await D.until(() => objective(D, 'o1') && objective(D, 'o2'), 30, 'o1 and o2');

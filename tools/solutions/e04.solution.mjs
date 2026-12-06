@@ -241,7 +241,8 @@ export const STAGES = [
     }
     D.checkpoint('E1 the station chief out cold and cuffed at his door');
     // tl1 looks west along the baths: from behind (north-east), between the lorries
-    await sneak(D, 145.0, 54.4, { mode: 'crawl', role: 'greenberet', label: 'GB behind tl1', box: 6 });
+    // (`unstick`: a click by lorry_b's corner that the game plans nowhere is replaced after 20 s by one beside it: jitter 5)
+    await sneak(D, 145.0, 54.4, { mode: 'crawl', role: 'greenberet', label: 'GB behind tl1', box: 6, unstick: true });
     await knockOut(D, 'greenberet', tl1, { reach: 4.6, quiet: 12, label: 'between the lorries', maxSec: 120 });
     const dump = findDump(D, [130, 44, 162, 62], [143, 55], 300, [tl1]);
     if (DBG) D.log(`DBG tl1 dump ${dump}`);

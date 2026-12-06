@@ -105,7 +105,7 @@ export const WALKTHROUGH = {
     { cp: 'F4', who: ['greenberet', 'sniper'], look: ['g4'],
       say: 'e_flag\'s body is found too: one more cry. Both barracks have turned out; their squads walk their rounds. Everyone lies still until the yard is quiet again.' },
     { cp: 'F5', who: 'greenberet', look: ['g4'], cones: ['e38', 'e42', 'e31'],
-      say: 'When Patrol 43 walks away, the Green Beret crawls up the beach into the passage by the shed, takes a fuel barrel from the stack and stands it 10 m from the gun pit.',
+      say: 'When Patrol 43 walks away, the Green Beret crawls into the passage by the shed and lies there for minutes: the north squad\'s round passes its end, e42 halts facing the stack. Then he stands a fuel barrel 10 m from the gun pit.',
       beats: [{ on: 'greenberet:hand', look: ['brl_1'], hold: 3 }, { on: 'greenberet:drop', look: ['g4'], hold: 3 }] },
     { cp: 'F7', who: ['greenberet', 'sniper'], look: ['boat'],
       say: 'Back behind the block. The decoy goes off, e38 and Patrol 43 walk back to their beats, and the boat picks both up while the patrol walks away west.' },
