@@ -1584,3 +1584,43 @@ User: "Did you fix all mission screenshots in debug page, also retake the screen
 - **Gates.** Unit and check.sh are green (3200/0). The GPU tests debug-thumbs, debug-select, debug-keys, debug-deeplink,
   debug-absent and debug-touch pass on the dev server and on the web build. sim-trace on m03/m16 is identical, and
   `navcache --check all` reports all caches unchanged. Sheet: commandos-shots/debug-thumbs/r2/debug-thumbs-r2-sheet.jpg.
+
+## 2026-12-05: Paris z-fighting fixed (fix/zfight-paris)
+User: "Fix z fighting across all missions", "No two coplanar surfaces with different texture".
+- **What changed.** M15 Paris Burning no longer has surfaces that share a plane and fight for the same pixels.
+  - Quay blocks now end on their joint planes instead of overlapping their neighbours. The cut is the step boundary on
+    a straight run and the bisector at a turn. The UVs stay where they were.
+  - The macro ground tone is split over road shell craters and sinks with the dented paving.
+  - Overlapping lawn bays on the Champ de Mars take separate layers, 4 mm apart.
+  - Kerb, coping and sandbag corners, drain grates, the hedgehog gusset and the Blitz bumper each step back 2 mm.
+  - Shop signs stand 5 mm proud of their windows.
+  - The 34 Paris GLBs get offline plans (`tools/art/bake-paris-coplanar.mjs`, core in
+    `tools/art/paris-coplanar-core.mjs`). Each plan moves whole boxes rigidly by 2, 4 or 8 mm (never more than 12 mm)
+    and refuses any move that would make a new contact.
+  - At load, `applyParisCoplanarPlan` applies a plan only when its fingerprint matches the GLB. The work is sliced into
+    pieces of 8 ms or less, and the authored bounds are kept. Gameplay keeps measuring the authored geometry.
+- **Before → after (m15, independent re-verify).**
+  - Whole-map flicker sweep at zoom 1 and 2: 792 findings (316,141 px) → 37 (91,398 px).
+  - Different-texture coplanar pairs the player can see: 8,962 → 167. Paris-owned: 8,909 → 114.
+  - Tiny pairs: 1,507 → 387. Pairs covered by a third surface: 10,735 → 3,966. The branch adds none.
+  - Jitter test on the 20 worst master spots plus 20 random views: 219,976 → 65,619 px. No view is worse.
+- **Residuals.**
+  - 21 L1 pavement overlaps and 16 kerb joints under the Paris inlays and crossings, unchanged from master. These
+    belong to lane fix/zfight-ground.
+  - 105 pairs on library cars, which belong to lane L3.
+  - 9 Paris pairs that are not seen at the player's zooms or lie off the map.
+  - 32 welded groups in the GLBs (doubled or clustered boxes) were parted face by face rather than as whole boxes. The
+    largest seam is 6.6 mm, under half a pixel at zoom 2, and no view shows a difference.
+- **Verify.** Round 1 (8560e839c) failed: pieces floated up to 7.64 m, 7 new pairs appeared, and the Trocadéro dropped
+  out of the shadow map (draws 2000). Round 2 passed.
+  - Applied geometry was measured at every corner of 4.86 M triangles in 37 GLBs. The largest move is 11.78 mm, and
+    every triangle moves rigidly. In game, 292 geometries are baked and no plan is skipped.
+  - The round-1 defect spots now match master, and a per-pixel depth diff over 42 views finds no floating piece.
+  - Draws are 2002, the same as master, with 0.26 % more triangles. Load adds no long task, and the frame-time A/B
+    is within noise.
+- **Gates.**
+  - sim-trace m15, plain and --pause --defer, plus m03 and m16: identical.
+  - Headless Hard and Easy: WIN 0/0 at 685.65 s, the same as master. GPU m15-solution: pass.
+  - `navcache --check all`: all 16 caches unchanged. The m15 measured world is byte-identical to master's.
+  - check.sh: green (3204/0).
+  - Evidence: commandos-shots/zfight-fix/paris/verify2/ (sheet media/paris-verify2.jpg).

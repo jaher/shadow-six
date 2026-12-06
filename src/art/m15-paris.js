@@ -25,10 +25,20 @@ import { PARIS_ILOT_POLYS } from './m15-paris-ilots.js';
 import { setStaticSolids, warmAvoidMasks } from '../world/body-clearance.js';
 import { HULL_PLANS } from './water/hulls.js';
 import { buildParisRealCivilians } from './m15-civilians.js';
-import { setGameplayGeometry } from '../engine/gameplay-geometry.js';
+import { setGameplayGeometry, gameplayGeometry } from '../engine/gameplay-geometry.js';
+import { planMeshes, lodPrint } from './coplanar-baked.js';
+import { craterDamage } from './pavement/road-mesh.js';
+import { sampleCenterline } from '../world/roads.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 const PARIS_BASE = 'assets/models/buildings/paris/';
+/**
+ * Z-fighting fix (user 12-05: "Fix z fighting across all missions", "No two coplanar surfaces with different
+ * texture"): where two built pieces share a plane, one of them steps back ZF_STEP so the depth test always picks the
+ * same one. 2 mm is 0.16 px at the closest zoom (80 px/m) and > 6 × the depth noise there (tools/art/zfight.mjs
+ * calibration: flips at 0.05 mm, model 0.19-0.31 mm): it reads as nothing, the flicker goes.
+ */
+const ZF_STEP = 0.002;
 
 const GLB_CACHE = new Map();
 const MAT_CACHE = new Map();
@@ -3437,12 +3447,375 @@ function dropRuns(geo, runs) {
   return drawn;
 }
 
+/**
+ * A box `len` × `h` × `d` (BoxGeometry, centred) whose two ends along x are cut back to a vertical joint plane each
+ * (z-fighting fix, user 12-05: "Fix z fighting across all missions", "No two coplanar surfaces with different texture").
+ * Blocks laid end to end along a polyline used to be a few cm longer than their step so the turns closed; neighbours
+ * then overlapped in one plane (tops, faces), each with its own UVs, and flickered. A cut is the joint plane in the
+ * block's own frame, x = a + b·z (the step boundary on a straight run: b = 0; the bisector at a turn: a mitre). It only
+ * ever shortens the block: where the plane lies beyond the old end (the outer side of a sharp turn) the old square end
+ * stays, with an extra vertex column where the plane leaves the block, so the union of the blocks — and the notch on
+ * the outside of a turn — is exactly what it was. Every vertex keeps the UV the old box gave that point (the texture
+ * does not move: only the doubled overlap is gone). `cutM` / `cutP`: the −x / +x end's {a, b}, or null (no neighbour).
+ */
+export function cutBlockGeometry(len, h, d, cutM, cutP) {
+  const half = len / 2, hd = d / 2;
+  const plan = [[-1, cutM], [1, cutP]].map(([e, c]) => {
+    if (!c) return null;
+    const x0 = c.a - c.b * hd, x1 = c.a + c.b * hd;                  // the plane on the two long faces
+    const out0 = e * x0 > half, out1 = e * x1 > half;                 // beyond the old end there
+    if (out0 && out1) return null;                                    // the plane misses the block: keep its end
+    return { e, a: c.a, b: c.b, zk: out0 !== out1 ? (e * half - c.a) / c.b : null };
+  });
+  if (!plan[0] && !plan[1]) return new THREE.BoxGeometry(len, h, d);
+  const kink = plan.some((p) => p && p.zk != null);
+  const geo = new THREE.BoxGeometry(len, h, d, 1, 1, kink ? 2 : 1);
+  const P = geo.attributes.position, UV = geo.attributes.uv;
+  // BoxGeometry's faces, in order (px, nx, py, ny, pz, nz): vertex grids of (gx + 1) × (gy + 1); UV is affine on each
+  const ds = kink ? 2 : 1, dims = [[ds, 1], [ds, 1], [1, ds], [1, ds], [1, 1], [1, 1]];
+  let v0 = 0;
+  for (const [gx, gy] of dims) {
+    const n = (gx + 1) * (gy + 1), o = v0, ou = o + 1, ov = o + gx + 1;
+    // the face's affine map (two in-plane axes) from three of its corners
+    const p = (i) => [P.getX(i), P.getY(i), P.getZ(i)], q = (i) => [UV.getX(i), UV.getY(i)];
+    const A = p(o), U = p(ou), V = p(ov), qa = q(o), qu = q(ou), qv = q(ov);
+    const du = [U[0] - A[0], U[1] - A[1], U[2] - A[2]], dv = [V[0] - A[0], V[1] - A[1], V[2] - A[2]];
+    const lu = du[0] ** 2 + du[1] ** 2 + du[2] ** 2, lv = dv[0] ** 2 + dv[1] ** 2 + dv[2] ** 2;
+    for (let i = o; i < o + n; i++) {
+      let x = P.getX(i), z = P.getZ(i);
+      const end = x > half - 1e-6 ? plan[1] : x < -half + 1e-6 ? plan[0] : null;
+      if (!end) continue;
+      if (end.zk != null && Math.abs(z) < 1e-9) z = end.zk;            // the extra column: where the plane leaves the block
+      const xc = end.a + end.b * z;
+      const nx = end.e > 0 ? Math.min(half, xc) : Math.max(-half, xc);
+      if (nx === x && z === P.getZ(i)) continue;
+      x = nx;
+      P.setXYZ(i, x, P.getY(i), z);
+      const r = [x - A[0], P.getY(i) - A[1], z - A[2]];
+      const su = (r[0] * du[0] + r[1] * du[1] + r[2] * du[2]) / lu, sv = (r[0] * dv[0] + r[1] * dv[1] + r[2] * dv[2]) / lv;
+      UV.setXY(i, qa[0] + (qu[0] - qa[0]) * su + (qv[0] - qa[0]) * sv, qa[1] + (qu[1] - qa[1]) * su + (qv[1] - qa[1]) * sv);
+    }
+    v0 += n;
+  }
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/** Distance in the ground plane from (x, z) to a sampled centre line [{x, z}, …] (its nearest segment), or to a list
+ *  of separate segments [a0, b0, a1, b1, …] (`pairs`). */
+function lineDistance(line, x, z, pairs = false) {
+  let best = Infinity;
+  for (let i = 0; i < line.length - 1; i += pairs ? 2 : 1) {
+    const a = line[i], b = line[i + 1], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz;
+    const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2)) : 0;
+    const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/**
+ * The macro ground-tone plane (a rotated PlaneGeometry gx × gy cells, centred at (ox, oz)) with every cell over a road
+ * shell crater ([x, z, r]; the paving's dent reaches 1.35 r) split into sub × sub cells: the same plane, the same UVs,
+ * one draw — fine enough for the drape to sink it with the dented paving (z-fighting fix 12-05). Cells elsewhere keep
+ * their triangles as they were.
+ */
+function refineMacroCells(geo, gx, gy, ox, oz, craters, sub = 8) {
+  const P = geo.attributes.position, UV = geo.attributes.uv, N = geo.attributes.normal, gx1 = gx + 1;
+  const near = (xa, za, xb, zb) => craters.some(([cx, cz, r]) => {
+    const R = 1.35 * r + 0.3, qx = Math.max(xa, Math.min(cx, xb)), qz = Math.max(za, Math.min(cz, zb));
+    return (qx - cx) ** 2 + (qz - cz) ** 2 < R * R;
+  });
+  // PlaneGeometry's cell: a (ix, iy), b (ix, iy + 1), c (ix + 1, iy + 1), d (ix + 1, iy); triangles a b d, b c d
+  const split = new Uint8Array(gx * gy);
+  let ns = 0;
+  for (let iy = 0; iy < gy; iy++) for (let ix = 0; ix < gx; ix++) {
+    const a = ix + gx1 * iy, c = ix + 1 + gx1 * (iy + 1);
+    const xa = P.getX(a) + ox, za = P.getZ(a) + oz, xc = P.getX(c) + ox, zc = P.getZ(c) + oz;
+    if (near(Math.min(xa, xc), Math.min(za, zc), Math.max(xa, xc), Math.max(za, zc))) { split[iy * gx + ix] = 1; ns++; }
+  }
+  const nv0 = P.count, s1 = sub + 1, nv = nv0 + ns * s1 * s1;
+  const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), nrm = new Float32Array(nv * 3);
+  pos.set(P.array); uv.set(UV.array); nrm.set(N.array);
+  const idx = new Uint32Array((gx * gy - ns) * 6 + ns * sub * sub * 6);
+  let k = 0, base = nv0;
+  for (let iy = 0; iy < gy; iy++) for (let ix = 0; ix < gx; ix++) {
+    const a = ix + gx1 * iy, b = ix + gx1 * (iy + 1), c = ix + 1 + gx1 * (iy + 1), d = ix + 1 + gx1 * iy;
+    if (!split[iy * gx + ix]) { idx[k++] = a; idx[k++] = b; idx[k++] = d; idx[k++] = b; idx[k++] = c; idx[k++] = d; continue; }
+    for (let j = 0; j <= sub; j++) for (let i = 0; i <= sub; i++) {
+      const u = i / sub, v = j / sub, q = base + i + s1 * j;
+      for (const [out, src, n] of [[pos, P.array, 3], [uv, UV.array, 2], [nrm, N.array, 3]]) {
+        for (let e = 0; e < n; e++) { const A = src[a * n + e]; out[q * n + e] = A + (src[d * n + e] - A) * u + (src[b * n + e] - A) * v; }
+      }
+    }
+    for (let j = 0; j < sub; j++) for (let i = 0; i < sub; i++) {
+      const p = base + i + s1 * j, q = p + s1;
+      idx[k++] = p; idx[k++] = q; idx[k++] = p + 1; idx[k++] = q; idx[k++] = q + 1; idx[k++] = p + 1;
+    }
+    base += s1 * s1;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  out.setIndex(new THREE.BufferAttribute(nv > 65535 ? idx : Uint16Array.from(idx), 1));
+  geo.dispose();
+  return out;
+}
+
+/**
+ * The geometry changes loadParisGLB makes to a freshly loaded Paris GLB mesh `o` (its authored material name
+ * `origName`): face-aligned UVs on the obelisk shaft, upright sign / shop-window UVs, the pass-1 overlays' dropped runs.
+ * Geometry only (no DOM): tools/art/bake-paris-coplanar.mjs prepares a GLB the same way before it bakes its plan.
+ */
+export function parisGLBGeometry(o, file, origName) {
+  // Project exact face-aligned [0..1]×[0..1] UVs onto the Luxor Obelisk shaft so all 3 carved hieroglyph columns align cleanly on every face!
+  if (origName === 'obelisk_granite' && o.geometry?.attributes?.position) {
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const yMin = bb.min.y, ySpan = Math.max(0.1, bb.max.y - yMin);
+    const pos = geo.attributes.position;
+    const uvs = new Float32Array(pos.count * 2);
+    const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+    const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i += 3) {
+      v0.fromBufferAttribute(pos, i); v1.fromBufferAttribute(pos, i + 1); v2.fromBufferAttribute(pos, i + 2);
+      e1.subVectors(v1, v0); e2.subVectors(v2, v0); n.crossVectors(e1, e2).normalize();
+      const lenH = Math.hypot(n.x, n.z);
+      const tx = lenH > 1e-4 ? -n.z / lenH : 1, tz = lenH > 1e-4 ? n.x / lenH : 0;
+      for (let k = 0; k < 3; k++) {
+        const vi = i + k;
+        const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
+        const halfW = Math.max(0.40, Math.hypot(vx, vz) * 0.7071);
+        const u = 0.5 + (vx * tx + vz * tz) / (2.0 * halfW);
+        const v = (vy - yMin) / ySpan;
+        uvs[vi * 2] = u;
+        uvs[vi * 2 + 1] = v;
+      }
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    o.geometry = geo;
+  }
+  // Guarantee every 1940s Paris shopfront signboard, vitrine window, lancet stained glass & obelisk plaque reads strictly right-side-up & left-to-right!
+  if ((origName.startsWith('sign_') || origName === 'glass_shop' || origName === 'glass_lancet' || origName === 'obelisk_plaque' || origName === 'metro_sign') && o.geometry?.attributes?.position && o.geometry?.attributes?.uv) {
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+    const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3();
+    const edges = [[0, 1], [1, 2], [2, 0]];
+    for (let i = 0; i < pos.count; i += 3) {
+      v0.fromBufferAttribute(pos, i); v1.fromBufferAttribute(pos, i + 1); v2.fromBufferAttribute(pos, i + 2);
+      e1.subVectors(v1, v0); e2.subVectors(v2, v0); n.crossVectors(e1, e2);
+      const lenH = Math.hypot(n.x, n.z);
+      if (lenH < 1e-6) continue;
+      // Viewer's RIGHT vector when facing outward normal n: cross((0,1,0), n) = (n.z, 0, -n.x)
+      const rx = n.z / lenH, rz = -n.x / lenH;
+      const pts = [v0, v1, v2];
+      const us = [uv.getX(i), uv.getX(i + 1), uv.getX(i + 2)];
+      const vs = [uv.getY(i), uv.getY(i + 1), uv.getY(i + 2)];
+      // Check horizontal u direction along viewer's right
+      let bestDu = 0, flipU = false;
+      for (const [a, b] of edges) {
+        const du = us[b] - us[a];
+        if (Math.abs(du) > bestDu) {
+          bestDu = Math.abs(du);
+          const dr = (pts[b].x - pts[a].x) * rx + (pts[b].z - pts[a].z) * rz;
+          flipU = (dr * du) < 0;
+        }
+      }
+      // With CanvasTexture.flipY = false, canvas top is v=0 and bottom is v=1 -> higher world Y must have LOWER v
+      let bestDv = 0, flipV = false;
+      for (const [a, b] of edges) {
+        const dv = vs[b] - vs[a];
+        if (Math.abs(dv) > bestDv) {
+          bestDv = Math.abs(dv);
+          const dy = pts[b].y - pts[a].y;
+          flipV = (dy * dv) > 0;
+        }
+      }
+      if (flipU) {
+        for (let k = 0; k < 3; k++) uv.setX(i + k, 1.0 - us[k]);
+      }
+      if (flipV) {
+        for (let k = 0; k < 3; k++) uv.setY(i + k, 1.0 - vs[k]);
+      }
+    }
+    uv.needsUpdate = true;
+    // (z-fighting fix 12-05) a shop sign is a flat board laid in the plane of the window or wall behind it — and the
+    // city-block chunks store positions on a ~3.5 mm grid, so the two cross back and forth: each sign quad stands 5 mm
+    // proud along its own face normal (positions dequantized for it; the boards are flat quads, they move whole)
+    if (origName.startsWith('sign_')) {
+      o.updateWorldMatrix(true, false);
+      const N = new THREE.Matrix3().getNormalMatrix(o.matrixWorld), Li = new THREE.Matrix3().setFromMatrix4(o.matrixWorld).invert();
+      const out = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { out[i * 3] = pos.getX(i); out[i * 3 + 1] = pos.getY(i); out[i * 3 + 2] = pos.getZ(i); }
+      for (let i = 0; i + 2 < pos.count; i += 3) {
+        v0.fromArray(out, i * 3); v1.fromArray(out, i * 3 + 3); v2.fromArray(out, i * 3 + 6);
+        e1.subVectors(v1, v0); e2.subVectors(v2, v0); n.crossVectors(e1, e2).applyMatrix3(N);
+        if (n.lengthSq() < 1e-20) continue;
+        n.normalize().multiplyScalar(0.005).applyMatrix3(Li);
+        for (let k = 0; k < 3; k++) { out[(i + k) * 3] += n.x; out[(i + k) * 3 + 1] += n.y; out[(i + k) * 3 + 2] += n.z; }
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(out, 3));
+    }
+    o.geometry = geo;
+  }
+  const runs = PASS1_DROP[file]?.[origName.replace(/\.\d+$/, '')];
+  if (runs) o.geometry = dropRuns(o.geometry, runs);
+}
+
+/** Paris GLBs without a baked coplanar plan (tools/art/bake-paris-coplanar.mjs skips them). */
+export const PARIS_COPLANAR_SKIP = new Set([]);
+
+const PLAN_BASE = `${PARIS_BASE}coplanar/`;
+let planIndex = null;
+/**
+ * A Paris GLB's baked coplanar plan (z-fighting fix 12-05: tools/art/bake-paris-coplanar.mjs — the faces of two parts
+ * the Blender models laid in one plane, parted offline), or null: fetched beside the GLB, the plan index once.
+ */
+function parisCoplanarPlan(file) {
+  if (typeof fetch !== 'function') return Promise.resolve(null);
+  planIndex ||= fetch(`${PLAN_BASE}index.json`).then((r) => (r.ok ? r.json() : null)).then((j) => new Set(j?.files || [])).catch(() => new Set());
+  return planIndex.then((ix) => (ix.has(file) ? fetch(`${PLAN_BASE}${file}.json`).then((r) => (r.ok ? r.json() : null)) : null)).catch(() => null);
+}
+
+/** A position attribute's values as floats (dequantized as three.js reads them: normalized integers / their max). */
+function floatPositions(A, out) {
+  const raw = A.isInterleavedBufferAttribute ? A.data.array : A.array;
+  const st = A.isInterleavedBufferAttribute ? A.data.stride : 3, of = A.isInterleavedBufferAttribute ? A.offset : 0;
+  const k = !A.normalized ? 1 : raw instanceof Int16Array ? 1 / 32767 : raw instanceof Int8Array ? 1 / 127 : raw instanceof Uint16Array ? 1 / 65535 : raw instanceof Uint8Array ? 1 / 255 : 1;
+  const signed = A.normalized && (raw instanceof Int16Array || raw instanceof Int8Array);
+  for (let i = 0, n = A.count; i < n; i++) {
+    const b = i * st + of;
+    for (let c = 0; c < 3; c++) { const x = raw[b + c] * k; out[i * 3 + c] = signed && x < -1 ? -1 : x; }
+  }
+  return out;
+}
+
+/**
+ * An attribute grown to `count` items, item `src[j]` copied to `count0 + j` (the same array type, normalization and
+ * values; an interleaved one comes out as a plain Float32 attribute).
+ */
+function grownAttribute(A, count0, src) {
+  const n = A.itemSize, count = count0 + src.length;
+  if (A.isInterleavedBufferAttribute) {
+    const out = new Float32Array(count * n);
+    for (let i = 0; i < count; i++) { const f = i < count0 ? i : src[i - count0]; for (let c = 0; c < n; c++) out[i * n + c] = A.getComponent(f, c); }
+    return new THREE.BufferAttribute(out, n, false);
+  }
+  const out = new A.array.constructor(count * n);
+  out.set(A.array.subarray(0, count0 * n));
+  for (let j = 0; j < src.length; j++) for (let c = 0; c < n; c++) out[(count0 + j) * n + c] = A.array[src[j] * n + c];
+  return new THREE.BufferAttribute(out, n, A.normalized);
+}
+
+/**
+ * Apply a plan (tools/art/bake-paris-coplanar.mjs, v2) to a freshly loaded GLB (its cached template: every clone shares
+ * it). The plan moves whole boxes — every triangle of a box by the same offset, never more than its cap. A moved box's
+ * vertices move once each; one it shares with triangles that stay or move otherwise (two boxes laid one into the
+ * other share their footprint's corners) is copied for it first, so nothing but the box moves. A moved mesh gets a
+ * drawn geometry of its own (positions dequantized: a few mm is not on the city blocks' ~3.5 mm grid) with the bounds
+ * of the authored one (culling and the sun shadow's casters stay as they were); gameplay keeps measuring the authored
+ * geometry (engine/gameplay-geometry.js). The main thread is handed back whenever a slice has run 8 ms (a mesh's
+ * geometry is only put in place once complete).
+ */
+export async function applyParisCoplanarPlan(root, file, plan) {
+  if (!plan?.meshes?.length || plan.v !== 2) return;
+  if (plan.print && lodPrint(root) !== plan.print) {
+    console.warn(`[m15-paris] ${file}: the GLB is not the one its coplanar plan was baked on (re-run tools/art/bake-paris-coplanar.mjs ${file}): skipped`);
+    return;
+  }
+  const byKey = new Map(planMeshes(root).map((m) => [m.key, m.o]));
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), M = new THREE.Matrix4(), L = new THREE.Matrix3(), v = new THREE.Vector3();
+  const unit = plan.unit ?? 1e-4, cap = (plan.cap ?? 0.012) + unit;
+  let t0 = performance.now();
+  const breathe = async (force = false) => {
+    if (!force && performance.now() - t0 <= 8) return;
+    await new Promise((res) => setTimeout(res, 0));
+    t0 = performance.now();
+  };
+  if (plan.meshes.reduce((n, m) => n + m.groups.reduce((k, gr) => k + gr.t.length, 0), 0) > 2000) await breathe(true);   // (a task of its own, not the GLB's)
+  for (const mp of plan.meshes) {
+    const o = byKey.get(mp.key);
+    if (!o) continue;
+    const g0 = o.geometry, I0 = g0.index, P0 = g0.getAttribute('position');
+    if (!P0) continue;
+    L.setFromMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).invert();   // root-space offset -> the mesh's own space
+    // each triangle's group (-1: stays); each vertex's user (-2 none yet, -3 used by two)
+    const nTri = (I0 ? I0.count : P0.count) / 3, grp = new Int32Array(nTri).fill(-1), offs = [];
+    mp.groups.forEach((gr, gi) => {
+      const d = Math.hypot(gr.d[0], gr.d[1], gr.d[2]) * unit <= cap;   // (never more: the bake caps its moves)
+      offs.push(d ? new THREE.Vector3(gr.d[0] * unit, gr.d[1] * unit, gr.d[2] * unit).applyMatrix3(L) : null);
+      let t = 0;
+      for (const dt of gr.t) { t += dt; if (d) grp[t / 3] = gi; }
+    });
+    let idx = I0 ? I0.array : null, count = P0.count;
+    const src = [];   // the copied vertices (copy j: vertex P0.count + j)
+    if (I0) {
+      const user = new Int32Array(P0.count).fill(-2);
+      for (let f = 0; f < nTri; f++) for (let k = 0; k < 3; k++) { const i = idx[f * 3 + k], u = user[i]; user[i] = u === -2 || u === grp[f] ? grp[f] : -3; }
+      await breathe();
+      const copies = new Map();
+      for (let f = 0; f < nTri; f++) {
+        if (grp[f] < 0) continue;
+        for (let k = 0; k < 3; k++) {
+          const i = idx[f * 3 + k];
+          if (user[i] !== -3) continue;
+          const key = i * offs.length + grp[f];
+          let j = copies.get(key);
+          if (j === undefined) { j = P0.count + src.length; copies.set(key, j); src.push(i); }
+          if (idx === I0.array) idx = (P0.count + nTri * 3 > 65535 ? Uint32Array : I0.array.constructor).from(I0.array);
+          idx[f * 3 + k] = j;
+        }
+      }
+      if (src.length && idx instanceof Uint16Array && P0.count + src.length > 65535) idx = Uint32Array.from(idx);
+      count = P0.count + src.length;
+    }
+    const pos = floatPositions(P0, new Float32Array(count * 3));
+    for (let j = 0; j < src.length; j++) for (let c = 0; c < 3; c++) pos[(P0.count + j) * 3 + c] = pos[src[j] * 3 + c];
+    await breathe();
+    const done = new Uint8Array(count);
+    for (let f = 0; f < nTri; f++) {
+      const d = grp[f] >= 0 ? offs[grp[f]] : null;
+      if (!d) continue;
+      for (let k = 0; k < 3; k++) {
+        const i = idx ? idx[f * 3 + k] : f * 3 + k;
+        if (done[i]) continue;
+        done[i] = 1;
+        pos[i * 3] += d.x; pos[i * 3 + 1] += d.y; pos[i * 3 + 2] += d.z;
+      }
+      if ((f & 8191) === 0) await breathe();
+    }
+    const g = new THREE.BufferGeometry();
+    for (const nm of Object.keys(g0.attributes)) {
+      g.setAttribute(nm, nm === 'position' ? new THREE.BufferAttribute(pos, 3) : src.length ? grownAttribute(g0.attributes[nm], P0.count, src) : g0.attributes[nm]);
+    }
+    if (I0) g.setIndex(idx === I0.array ? I0 : new THREE.BufferAttribute(idx, 1));
+    for (const gr of g0.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+    g.drawRange = { ...g0.drawRange };
+    // the authored bounds (the moved boxes stay within a few mm of them): the same culling, the same shadow casters
+    if (!g0.boundingBox) g0.computeBoundingBox();
+    if (!g0.boundingSphere) g0.computeBoundingSphere();
+    g.boundingBox = g0.boundingBox.clone();
+    g.boundingSphere = g0.boundingSphere.clone();
+    g.userData = { ...(g0.userData || {}), coplanarBaked: true };
+    setGameplayGeometry(g, gameplayGeometry(g0));
+    o.geometry = g;
+    await breathe();
+  }
+}
+
 /** Load and cache a Blender-authored Paris GLB with Shadow Six PBR materials applied. */
 function loadParisGLB(file) {
   if (!HAS_DOM) return Promise.resolve(new THREE.Group());
   if (GLB_CACHE.has(file)) return GLB_CACHE.get(file).then((g) => g.clone(true));
+  const planP = parisCoplanarPlan(file);
   const p = new Promise((resolve, reject) => {
-    getLoader().load(`${PARIS_BASE}${file}`, (gltf) => {
+    getLoader().load(`${PARIS_BASE}${file}`, async (gltf) => {
       const root = gltf.scene || new THREE.Group();
       root.traverse((o) => {
         if (!o.isMesh) return;
@@ -3453,85 +3826,10 @@ function loadParisGLB(file) {
         const matFor = (n) => parisMaterial((remap && remap[String(n || '').replace(/\.\d+$/, '')]) || n);
         if (Array.isArray(o.material)) o.material = o.material.map((m) => matFor(m?.name));
         else o.material = matFor(o.material?.name);
-        // Project exact face-aligned [0..1]×[0..1] UVs onto the Luxor Obelisk shaft so all 3 carved hieroglyph columns align cleanly on every face!
-        if (origName === 'obelisk_granite' && o.geometry?.attributes?.position) {
-          const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-          geo.computeBoundingBox();
-          const bb = geo.boundingBox;
-          const yMin = bb.min.y, ySpan = Math.max(0.1, bb.max.y - yMin);
-          const pos = geo.attributes.position;
-          const uvs = new Float32Array(pos.count * 2);
-          const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
-          const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3();
-          for (let i = 0; i < pos.count; i += 3) {
-            v0.fromBufferAttribute(pos, i); v1.fromBufferAttribute(pos, i + 1); v2.fromBufferAttribute(pos, i + 2);
-            e1.subVectors(v1, v0); e2.subVectors(v2, v0); n.crossVectors(e1, e2).normalize();
-            const lenH = Math.hypot(n.x, n.z);
-            const tx = lenH > 1e-4 ? -n.z / lenH : 1, tz = lenH > 1e-4 ? n.x / lenH : 0;
-            for (let k = 0; k < 3; k++) {
-              const vi = i + k;
-              const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
-              const halfW = Math.max(0.40, Math.hypot(vx, vz) * 0.7071);
-              const u = 0.5 + (vx * tx + vz * tz) / (2.0 * halfW);
-              const v = (vy - yMin) / ySpan;
-              uvs[vi * 2] = u;
-              uvs[vi * 2 + 1] = v;
-            }
-          }
-          geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-          o.geometry = geo;
-        }
-        // Guarantee every 1940s Paris shopfront signboard, vitrine window, lancet stained glass & obelisk plaque reads strictly right-side-up & left-to-right!
-        if ((origName.startsWith('sign_') || origName === 'glass_shop' || origName === 'glass_lancet' || origName === 'obelisk_plaque' || origName === 'metro_sign') && o.geometry?.attributes?.position && o.geometry?.attributes?.uv) {
-          const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-          const pos = geo.attributes.position;
-          const uv = geo.attributes.uv;
-          const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
-          const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3();
-          const edges = [[0, 1], [1, 2], [2, 0]];
-          for (let i = 0; i < pos.count; i += 3) {
-            v0.fromBufferAttribute(pos, i); v1.fromBufferAttribute(pos, i + 1); v2.fromBufferAttribute(pos, i + 2);
-            e1.subVectors(v1, v0); e2.subVectors(v2, v0); n.crossVectors(e1, e2);
-            const lenH = Math.hypot(n.x, n.z);
-            if (lenH < 1e-6) continue;
-            // Viewer's RIGHT vector when facing outward normal n: cross((0,1,0), n) = (n.z, 0, -n.x)
-            const rx = n.z / lenH, rz = -n.x / lenH;
-            const pts = [v0, v1, v2];
-            const us = [uv.getX(i), uv.getX(i + 1), uv.getX(i + 2)];
-            const vs = [uv.getY(i), uv.getY(i + 1), uv.getY(i + 2)];
-            // Check horizontal u direction along viewer's right
-            let bestDu = 0, flipU = false;
-            for (const [a, b] of edges) {
-              const du = us[b] - us[a];
-              if (Math.abs(du) > bestDu) {
-                bestDu = Math.abs(du);
-                const dr = (pts[b].x - pts[a].x) * rx + (pts[b].z - pts[a].z) * rz;
-                flipU = (dr * du) < 0;
-              }
-            }
-            // With CanvasTexture.flipY = false, canvas top is v=0 and bottom is v=1 -> higher world Y must have LOWER v
-            let bestDv = 0, flipV = false;
-            for (const [a, b] of edges) {
-              const dv = vs[b] - vs[a];
-              if (Math.abs(dv) > bestDv) {
-                bestDv = Math.abs(dv);
-                const dy = pts[b].y - pts[a].y;
-                flipV = (dy * dv) > 0;
-              }
-            }
-            if (flipU) {
-              for (let k = 0; k < 3; k++) uv.setX(i + k, 1.0 - us[k]);
-            }
-            if (flipV) {
-              for (let k = 0; k < 3; k++) uv.setY(i + k, 1.0 - vs[k]);
-            }
-          }
-          uv.needsUpdate = true;
-          o.geometry = geo;
-        }
-        const runs = PASS1_DROP[file]?.[origName.replace(/\.\d+$/, '')];
-        if (runs) o.geometry = dropRuns(o.geometry, runs);
+        parisGLBGeometry(o, file, origName);
       });
+      // (a plan that fails to apply leaves the model as authored: never the load)
+      try { await applyParisCoplanarPlan(root, file, await planP); } catch (err) { console.warn(`[m15-paris] ${file}: coplanar plan not applied`, err); }
       const ovl = PASS1_OVERLAY[file];
       if (!ovl) { resolve(root); return; }
       loadParisGLB(ovl).then((over) => {
@@ -4114,14 +4412,43 @@ function buildParisGroundDressing(world) {
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -1,
       name: 'paris:macro_ground_tone',
     });
-    const macroGeo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 260, 150);
+    let macroGeo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 260, 150);
     macroGeo.rotateX(-Math.PI / 2);
+    // (z-fighting fix 12-05) the tone lies 16 mm over the ground, 19 mm under the road surface — but a road's shell
+    // craters dent its paving by up to 24 mm (art/pavement/road-mesh.js: down to 11 mm over the ground), and the 2 m
+    // cells of this plane cut through the dent's shallow sides in a flickering ring (and through the broken setts the
+    // pavement strews in it). The cells over a crater are split 8 × 8 (same plane, same UVs) and, inside the road's
+    // carriageway, the drape sinks them with the paving's own dent: still 19 mm under it, the gutters' crossing as it
+    // is along every other kerb. (Outside the carriageway the tone stays where it was.)
+    const macroCraterRoads = (world.roads?.net?.roads || []).filter((r) => r.craters?.length && r.points?.length >= 2).map((r) => {
+      const A = r.art || null;
+      return { craters: r.craters, hw: (A?.width ?? r.width) / 2, line: sampleCenterline(A?.points ?? r.points, 0.5, A ? A.spline ?? true : r.spline) };
+    });
+    const macroCraters = macroCraterRoads.flatMap((r) => r.craters);
+    if (macroCraters.length) macroGeo = refineMacroCells(macroGeo, 260, 150, 0.5 * (x0 + x1), 0.5 * (z0 + z1), macroCraters);
     const macroPlane = new THREE.Mesh(macroGeo, macroMat);
     macroPlane.position.set(0.5 * (x0 + x1), 0.0, 0.5 * (z0 + z1));
     macroPlane.receiveShadow = true;
     macroPlane.renderOrder = 1;
     g.add(macroPlane);
-    g.userData._macroDrape = { mesh: macroPlane, cx: 0.5 * (x0 + x1), cz: 0.5 * (z0 + z1) };
+    // the dent each point of the plane takes (once: it depends on x, z only; the drape below re-runs as the terrain settles)
+    let macroDent = null;
+    if (macroCraterRoads.length) {
+      const P = macroGeo.attributes.position, mcx = 0.5 * (x0 + x1), mcz = 0.5 * (z0 + z1);
+      macroDent = new Float32Array(P.count);
+      for (const cr of macroCraterRoads) {
+        // (the centre line's segments near this road's craters only)
+        const near = (p) => cr.craters.some(([cx, cz, r]) => Math.hypot(p.x - cx, p.z - cz) < 1.35 * r + cr.hw + 1);
+        const segs = [];
+        for (let k = 0; k < cr.line.length - 1; k++) if (near(cr.line[k]) || near(cr.line[k + 1])) segs.push(cr.line[k], cr.line[k + 1]);
+        for (let i = 0; i < P.count; i++) {
+          const wx = mcx + P.getX(i), wz = mcz + P.getZ(i);
+          const dm = craterDamage(cr.craters, wx, wz);
+          if (dm > 0 && segs.length && lineDistance(segs, wx, wz, true) <= cr.hw) macroDent[i] = Math.max(macroDent[i], Math.min(dm, 0.8) * 0.03);
+        }
+      }
+    }
+    g.userData._macroDrape = { mesh: macroPlane, cx: 0.5 * (x0 + x1), cz: 0.5 * (z0 + z1), dent: macroDent };
   }
 
   // Quick river exclusion test so NO ground decal or debris ever floats over the Seine water!
@@ -4586,16 +4913,18 @@ function buildParisGroundDressing(world) {
     grp.position.set(cx, 0.0, cz);
     grp.rotation.y = rotY;
     const th = 0.44, h = 0.46; // top at +0.22, bottom skirt at -0.24 so edges never float on terrain undulation!
-    const mk = (bw, bd, ox, oz) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, h, bd), curbMat);
-      m.position.set(ox, -0.01, oz);
+    // (z-fighting fix 12-05: the end curbs' tops were flush with the long curbs' where they cross at the corners, two
+    // UV layouts in one plane: they now stand ZF_STEP lower — the long curb's top covers the corner, the bottom stays)
+    const mk = (bw, bd, ox, oz, drop = 0) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, h - drop, bd), curbMat);
+      m.position.set(ox, -0.01 - drop * 0.5, oz);
       m.castShadow = true; m.receiveShadow = true;
       grp.add(m);
     };
     mk(w, th, 0, -d * 0.5);
     mk(w, th, 0,  d * 0.5);
-    mk(th, d, -w * 0.5, 0);
-    mk(th, d,  w * 0.5, 0);
+    mk(th, d, -w * 0.5, 0, ZF_STEP);
+    mk(th, d,  w * 0.5, 0, ZF_STEP);
     // Raised organic variegated Parisian turf bed cleanly seated inside the granite curb box (top at y=+0.146, bottom skirt -0.20!)
     // True world-meter isotropic UVs with per-panel random angle & offset so narrow 40×3m verges NEVER stretch into parallel stripes!
     const bwBed = w - th * 0.9, bdBed = d - th * 0.9;
@@ -4634,7 +4963,9 @@ function buildParisGroundDressing(world) {
         const sw = Math.min(bwBed * 0.42, 1.8 + Rw() * 2.8);
         const sd = Math.min(bdBed * 0.78, 1.3 + Rw() * 2.1);
         dm.scale.set(sw, sd, 1);
-        dm.position.set(sx, 0.162 + k * 0.0025, sz);
+        // (z-fighting fix 12-05: from 0.162, the top of the crushed-gravel walks laid across some lawns (0.162 / 0.164):
+        // a scuff on a walk tied with it. 0.168 + k·2.5 mm keeps every scuff ≥ 4 mm over a walk, 2 mm under the pads)
+        dm.position.set(sx, 0.168 + k * 0.0025, sz);
         dm.receiveShadow = true;
         grp.add(dm);
       }
@@ -4705,8 +5036,11 @@ function buildParisGroundDressing(world) {
         const sideL = 2 * (rad + 0.16) * Math.tan(Math.PI / segs) + 0.10;
         for (let k = 0; k < segs; k++) {
           const a = ((k + 0.5) / segs) * Math.PI * 2;
-          const curb = new THREE.Mesh(new THREE.BoxGeometry(sideL, 0.26, 0.28), paleStoneMat);
-          curb.position.set(Math.cos(a) * (rad + 0.12), 0.22, Math.sin(a) * (rad + 0.12));
+          // (z-fighting fix 12-05: neighbouring curbs overlap at the corners with their tops in one plane; every
+          // other one stands ZF_STEP lower there - 8 sides: they alternate all the way round)
+          const drop = k % 2 ? ZF_STEP : 0;
+          const curb = new THREE.Mesh(new THREE.BoxGeometry(sideL, 0.26 - drop, 0.28), paleStoneMat);
+          curb.position.set(Math.cos(a) * (rad + 0.12), 0.22 - drop * 0.5, Math.sin(a) * (rad + 0.12));
           curb.rotation.y = -a + Math.PI * 0.5;
           curb.castShadow = true; curb.receiveShadow = true; grp.add(curb);
         }
@@ -4733,7 +5067,8 @@ function buildParisGroundDressing(world) {
         for (const sx of [-1, 1]) {
           for (const sz of [-1, 1]) {
             addHedge(lLen, 0.42, sx * (w * 0.5 - 0.85 - lLen * 0.5), sz * (d * 0.5 - 0.85), 0.38);
-            addHedge(0.42, lDep, sx * (w * 0.5 - 0.85), sz * (d * 0.5 - 0.85 - lDep * 0.5), 0.38);
+            // (z-fighting fix 12-05: the two arms of the L overlap at its corner, tops in one plane: this arm ZF_STEP lower)
+            addHedge(0.42, lDep, sx * (w * 0.5 - 0.85), sz * (d * 0.5 - 0.85 - lDep * 0.5), 0.38 - ZF_STEP);
           }
         }
       } else if (v === 2) {
@@ -4801,8 +5136,9 @@ function buildParisGroundDressing(world) {
         const sideL = 2 * (bRad + 0.16) * Math.tan(Math.PI / segs) + 0.12;
         for (let k = 0; k < segs; k++) {
           const a = ((k + 0.5) / segs) * Math.PI * 2;
-          const wall = new THREE.Mesh(new THREE.BoxGeometry(sideL, 0.30, 0.34), paleStoneMat);
-          wall.position.set(Math.cos(a) * (bRad + 0.12), 0.27, Math.sin(a) * (bRad + 0.12));
+          const drop = k % 2 ? ZF_STEP : 0;   // (z-fighting fix 12-05: coping tops overlap at the corners, as the curbs above)
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(sideL, 0.30 - drop, 0.34), paleStoneMat);
+          wall.position.set(Math.cos(a) * (bRad + 0.12), 0.27 - drop * 0.5, Math.sin(a) * (bRad + 0.12));
           wall.rotation.y = -a + Math.PI * 0.5;
           wall.castShadow = true; wall.receiveShadow = true; grp.add(wall);
         }
@@ -4902,9 +5238,30 @@ function buildParisGroundDressing(world) {
     g.add(grp);
   };
   const lawnBoxes = [];
+  // (z-fighting fix 12-05) a few bays are laid over each other (the Champ de Mars meadow island runs 1 m into the
+  // parterres beside it): their turf, curbs and walks met in the same planes. Each bay takes the lowest LAYER none of the
+  // bays it overlaps (curbs included) has; a layer stands 2 × ZF_STEP higher (the curbs' corner step stays inside it).
+  const bayRects = [];
+  const rectsOverlap = (p, q) => {
+    for (const r of [p, q]) for (const [ax, az] of [[r.ux, r.uz], [-r.uz, r.ux]]) {
+      const proj = (o) => {
+        const c = (o.cx - r.cx) * ax + (o.cz - r.cz) * az;
+        const e = Math.abs(o.ux * ax + o.uz * az) * o.hw + Math.abs(-o.uz * ax + o.ux * az) * o.hd;
+        return [c - e, c + e];
+      };
+      const [a0, a1] = proj(p), [b0, b1] = proj(q);
+      if (a1 <= b0 || b1 <= a0) return false;
+    }
+    return true;
+  };
   const addLawnTracked = (cx, cz, w, d, rotY, withHoops = true, ornate = false, variant = 0) => {
     addCurbLawnBay(cx, cz, w, d, rotY, withHoops, ornate, variant);
     lawnBoxes.push({ cx, cz, hw: w * 0.5 + 1.2, hd: d * 0.5 + 1.2, c: Math.cos(-rotY), s: Math.sin(-rotY) });
+    const rect = { cx, cz, ux: Math.cos(rotY), uz: -Math.sin(rotY), hw: w * 0.5 + 0.22, hd: d * 0.5 + 0.22, layer: 0 };
+    const used = new Set(bayRects.filter((o) => rectsOverlap(rect, o)).map((o) => o.layer));
+    while (used.has(rect.layer)) rect.layer++;
+    bayRects.push(rect);
+    lawnDrapeList[lawnDrapeList.length - 1].layer = rect.layer;
   };
   // Champ de Mars axis angle & Formal 1944 Parisian Stabilised-Gravel Park Esplanades ("Allées en Sable Stabilisé")
   // Cleanly Y-tiered: +15 mm above base pavement (0.007) and -13 mm below kerbed roads (0.035) -> ZERO Z-fighting!
@@ -5221,7 +5578,10 @@ function buildParisGroundDressing(world) {
       for (let i = 0; i < pos.count; i++) {
         const wx = md.cx + pos.getX(i), wz = md.cz + pos.getZ(i);
         const h = (wx >= 0 && wx <= 440 && wz >= 0 && wz <= 240) ? gy(wx, wz) : 0;
-        pos.setY(i, Math.max(0.012, h + 0.016));
+        let y = Math.max(0.012, h + 0.016);
+        // in a road's carriageway over its shell crater: sunk with the paving's own dent (30 mm × damage, at most 0.8)
+        if (md.dent?.[i] > 0) y = Math.min(y, h + 0.016 - md.dent[i]);
+        pos.setY(i, y);
       }
       pos.needsUpdate = true;
       md.mesh.geometry.computeBoundingSphere();
@@ -5251,7 +5611,7 @@ function buildParisGroundDressing(world) {
           if (h > maxH) maxH = h;
         }
       }
-      lb.grp.position.y = Math.max(0.0, maxH + 0.01);
+      lb.grp.position.y = Math.max(0.0, maxH + 0.01) + (lb.layer || 0) * 2 * ZF_STEP;
     }
   };
   world._m15DrapeFn = drapeGroundToTerrain;
@@ -5812,7 +6172,8 @@ function buildParisStreetDetail(world) {
 
   // Render instanced Slotted Gutter Storm Drain Grates ("Bouches d'Égout")
   if (drainPts.length) {
-    const drG = new THREE.BoxGeometry(0.76, 0.035, 0.36);
+    // (z-fighting fix 12-05: 2 × ZF_STEP narrower: a grate's side lay in the plane of the kerb face it abuts)
+    const drG = new THREE.BoxGeometry(0.76, 0.035, 0.36 - 2 * ZF_STEP);
     const imDr = new THREE.InstancedMesh(drG, darkIronMat, drainPts.length);
     imDr.receiveShadow = true;
     drainPts.forEach((p, i) => {
@@ -5907,51 +6268,94 @@ async function buildParisLivingCity(world) {
   const wetStoneMat = parisMaterial('stone_dark');
   const quayGraniteMat = parisMaterial('quay_granite');
   const addEmbankmentChain = (pts, withParapet = true, waterSide = 0) => {
+    // the chain's blocks in order (z-fighting fix 12-05): each block's parts end where the next block's begin — the
+    // step boundary on a straight run, the bisector of the turn at a polyline vertex (cutBlockGeometry; a part whose
+    // neighbour has no such part, at a parapet opening or a chain end, keeps its old length)
+    const segs = [];
     for (let i = 0; i < pts.length - 1; i++) {
       const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
       const dx = x1 - x0, dz = z1 - z0;
       const L = Math.hypot(dx, dz);
-      if (L < 1.5) continue;
-      const steps = Math.max(1, Math.ceil(L / 2.2));
-      const segL = L / steps;
-      const ang = -Math.atan2(dz, dx);
-      // Outward normal pointing strictly toward the Seine water channel (left-hand normal of (dx,dz) is (-dz/L, dx/L))
-      const wnx = (-dz / L) * waterSide, wnz = (dx / L) * waterSide;
-      for (let s = 0; s < steps; s++) {
-        const t = (s + 0.5) / steps;
-        const mx = x0 + dx * t, mz = z0 + dz * t;
-        const isGap = nearQuayGap(mx, mz);
-        // Thick solid cool-grey Parisian granite embankment wall dropping straight into deep Seine water (-2.2 .. +0.26 m) — ZERO sandy tan bank!
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.25, 2.46, 2.50), quayGraniteMat);
-        wall.position.set(mx + wnx * 0.72, -0.97, mz + wnz * 0.72);
-        wall.rotation.y = ang;
-        wall.castShadow = true; wall.receiveShadow = true;
-        g.add(wall);
-        // Submerged cool-grey granite riverside footing sitting cleanly UNDERWATER (top y=-0.34 m -> ZERO stark dark stripe at the waterline!)
-        if (!isGap && waterSide !== 0) {
-          const foot = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.35, 1.90, 2.60), quayGraniteMat);
-          foot.position.set(mx + wnx * 1.95, -1.29, mz + wnz * 1.95);
-          foot.rotation.y = ang;
-          foot.receiveShadow = true;
-          g.add(foot);
-        }
-        // Cool weathered grey granite overhanging quay coping stone (+0.24 .. +0.34 m) covering dry-side curb joint seamlessly
-        const cope = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.22, 0.12, 1.75), quayGraniteMat);
-        cope.position.set(mx + wnx * 0.12, 0.29, mz + wnz * 0.12);
-        cope.rotation.y = ang;
-        cope.receiveShadow = true;
-        g.add(cope);
-        // Low Parisian cool-grey granite quay parapet (+0.34 .. +0.92 m) stopping CRISP & FLUSH at all 16 bridgeheads & 3 water-steps!
-        if (withParapet && !isGap) {
-          const par = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.08, 0.56, 0.48), quayGraniteMat);
-          par.position.set(mx, 0.63, mz);
-          par.rotation.y = ang;
-          par.castShadow = true; par.receiveShadow = true;
-          g.add(par);
-        }
-      }
+      segs.push(L < 1.5 ? null : { x0, z0, dx, dz, L, ex: dx / L, ez: dz / L, steps: Math.max(1, Math.ceil(L / 2.2)) });
     }
+    const blocks = [];
+    segs.forEach((sg, i) => {
+      if (!sg) return;
+      for (let s = 0; s < sg.steps; s++) {
+        const t = (s + 0.5) / sg.steps;
+        const mx = sg.x0 + sg.dx * t, mz = sg.z0 + sg.dz * t;
+        const isGap = nearQuayGap(mx, mz);
+        blocks.push({ i, s, sg, mx, mz, foot: !isGap && waterSide !== 0, par: withParapet && !isGap });
+      }
+    });
+    /** The joint between blocks k and k + 1: a point and the plane's unit normal (along the chain), or null. */
+    const jointAfter = (k) => {
+      const a = blocks[k], b = blocks[k + 1];
+      if (!a || !b) return null;
+      if (b.i === a.i) {
+        const t = (a.s + 1) / a.sg.steps;
+        return { x: a.sg.x0 + a.sg.dx * t, z: a.sg.z0 + a.sg.dz * t, nx: a.sg.ex, nz: a.sg.ez };
+      }
+      if (b.i !== a.i + 1) return null;
+      const bx = a.sg.ex + b.sg.ex, bz = a.sg.ez + b.sg.ez, bl = Math.hypot(bx, bz);
+      if (bl < 0.5) return null;   // (a hairpin: left as it was)
+      return { x: pts[b.i][0], z: pts[b.i][1], nx: bx / bl, nz: bz / bl };
+    };
+    /** That joint as a cut {a, b} in the frame of a part centred at (cx, cz) along (ex, ez): x = a + b·z. */
+    const cutIn = (j, cx, cz, ex, ez) => {
+      if (!j) return null;
+      const en = ex * j.nx + ez * j.nz;
+      if (en < 0.3) return null;
+      return { a: ((j.x - cx) * j.nx + (j.z - cz) * j.nz) / en, b: -(-ez * j.nx + ex * j.nz) / en };
+    };
+    blocks.forEach((bk, k) => {
+      const { sg, mx, mz } = bk;
+      const segL = sg.L / sg.steps;
+      const ang = -Math.atan2(sg.dz, sg.dx);
+      // Outward normal pointing strictly toward the Seine water channel (left-hand normal of (dx,dz) is (-dz/L, dx/L))
+      const wnx = -sg.ez * waterSide, wnz = sg.ex * waterSide;
+      const jm = jointAfter(k - 1), jp = jointAfter(k);
+      const prev = blocks[k - 1], next = blocks[k + 1];
+      /** A part of this block: its old length, its centre offset towards the water; cut where the neighbour has one too. */
+      const partGeo = (len, h, d, off, has) => {
+        const cx = mx + wnx * off, cz = mz + wnz * off;
+        return cutBlockGeometry(len, h, d,
+          prev && has(prev) ? cutIn(jm, cx, cz, sg.ex, sg.ez) : null,
+          next && has(next) ? cutIn(jp, cx, cz, sg.ex, sg.ez) : null);
+      };
+      // Thick solid cool-grey Parisian granite embankment wall dropping straight into deep Seine water (-2.2 .. +0.26 m) — ZERO sandy tan bank!
+      const wall = new THREE.Mesh(partGeo(segL + 0.25, 2.46, 2.50, 0.72, () => true), quayGraniteMat);
+      wall.position.set(mx + wnx * 0.72, -0.97, mz + wnz * 0.72);
+      wall.rotation.y = ang;
+      wall.castShadow = true; wall.receiveShadow = true;
+      g.add(wall);
+      // Submerged cool-grey granite riverside footing sitting cleanly UNDERWATER (top y=-0.34 m -> ZERO stark dark stripe at the waterline!)
+      if (bk.foot) {
+        const foot = new THREE.Mesh(partGeo(segL + 0.35, 1.90, 2.60, 1.95, (b) => b.foot), quayGraniteMat);
+        foot.position.set(mx + wnx * 1.95, -1.29, mz + wnz * 1.95);
+        foot.rotation.y = ang;
+        foot.receiveShadow = true;
+        g.add(foot);
+      }
+      // Cool weathered grey granite overhanging quay coping stone (+0.24 .. +0.34 m) covering dry-side curb joint seamlessly
+      const cope = new THREE.Mesh(partGeo(segL + 0.22, 0.12, 1.75, 0.12, () => true), quayGraniteMat);
+      cope.position.set(mx + wnx * 0.12, 0.29, mz + wnz * 0.12);
+      cope.rotation.y = ang;
+      cope.receiveShadow = true;
+      g.add(cope);
+      // Low Parisian cool-grey granite quay parapet (+0.34 .. +0.92 m) stopping CRISP & FLUSH at all 16 bridgeheads & 3 water-steps!
+      if (bk.par) {
+        const par = new THREE.Mesh(partGeo(segL + 0.08, 0.56, 0.48, 0, (b) => b.par), quayGraniteMat);
+        par.position.set(mx, 0.63, mz);
+        par.rotation.y = ang;
+        par.castShadow = true; par.receiveShadow = true;
+        g.add(par);
+      }
+    });
   };
+  // (load slicing, fix round 2: the quay blocks — cut at their joints, a little dearer than plain boxes — in a task of
+  // their own, neither the Paris art build's nor the trees' and cars')
+  await new Promise((res) => setTimeout(res, 0));
   // Right Bank Seine embankment wall (water is to the SOUTH / +Z -> waterSide = +1 for E-going polyline!)
   addEmbankmentChain([
     [0, 223], [14, 209], [34, 183], [54, 154], [78, 119], [105, 105], [142, 95],
@@ -5965,6 +6369,7 @@ async function buildParisLivingCity(world) {
   // Île de la Cité island embankment walls (Grand Bras north -> waterSide = -1; Petit Bras south -> waterSide = +1; extended past x=440 so NO tan sand edge!)
   addEmbankmentChain([[358, 128], [384, 121], [416, 130], [440, 138], [478, 150]], true, -1);
   addEmbankmentChain([[360, 133], [376, 144], [404, 156], [440, 168], [478, 180]], true, 1);
+  await new Promise((res) => setTimeout(res, 0));   // (the quay blocks a task of their own: the trees and cars follow)
 
   // --- 2. PARISIAN PLANE TREES ("PLATANES") IN CAST-IRON SIDEWALK TREE-GRATES (ZERO GRASS!) ---
   const treePts = [];
@@ -6987,7 +7392,8 @@ async function buildParisLivingCity(world) {
     // Left & right sandbag bunker arcs + sentry post box
     for (const sz of [-3.4, 3.4]) {
       for (let k = 0; k < 4; k++) {
-        const sb = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.38, 0.48), sandbagMat);
+        // (z-fighting fix 12-05: the bags overlap with their long faces in one plane: every other one ZF_STEP behind)
+        const sb = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.38, 0.48 - (k % 2) * 2 * ZF_STEP), sandbagMat);
         sb.position.set(-0.6 + k * 0.42, 0.20 + (k % 2) * 0.30, sz);
         sb.castShadow = true; cg.add(sb);
       }
@@ -7006,7 +7412,9 @@ async function buildParisLivingCity(world) {
     cg.add(armGrp);
     // Grounded weathered-steel Czech hedgehog anti-tank obstacle flanking each side (bolted steel gusset + foot pads + sandbags — never a floating black X!)
     const hedgeSteelMat = new THREE.MeshStandardMaterial({ color: 0x625d56, roughness: 0.54, metalness: 0.62, name: 'paris:hedgehog_steel' });
-    const hedgeGussetGeo = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+    // (z-fighting fix 12-05: 2 × ZF_STEP taller than it was: its top lay in the plane of a Morris column's base ring at
+    // the Louvre checkpoint, which stands into one of the hedgehogs)
+    const hedgeGussetGeo = new THREE.BoxGeometry(0.28, 0.28 + 2 * ZF_STEP, 0.28);
     const hedgeFootGeo   = new THREE.BoxGeometry(0.24, 0.05, 0.24);
     for (const sz of [-2.4, 2.4]) {
       const hg = new THREE.Group();
@@ -7155,7 +7563,8 @@ async function buildParisLivingCity(world) {
     const sbG = new THREE.Group();
     sbG.position.set(259.2, 0.18, 82.0);
     for (let k = 0; k < 4; k++) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.34, 0.44), sandbagMat);
+      // (z-fighting fix 12-05: overlapping bags with their side faces in one plane: every other one ZF_STEP inside)
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.68 - (k % 2) * 2 * ZF_STEP, 0.34, 0.44), sandbagMat);
       b.position.set(0, 0.18 + (k % 2) * 0.28, -0.55 + k * 0.36); b.castShadow = true; sbG.add(b);
     }
     g.add(sbG);
@@ -7207,10 +7616,13 @@ async function buildParisLivingCity(world) {
     npG.rotation.y = -0.28;
     for (let k = 0; k < 5; k++) {
       const a = (k - 2) * 0.38;
-      const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.42), sandbagMat);
-      b1.position.set(Math.sin(a) * 1.15, 0.18, Math.cos(a) * 1.15); b1.rotation.y = a; b1.castShadow = true; npG.add(b1);
-      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.42), sandbagMat);
-      b2.position.set(Math.sin(a) * 1.15, 0.50, Math.cos(a) * 1.15); b2.rotation.y = a + 0.08; b2.castShadow = true; npG.add(b2);
+      // (z-fighting fix 12-05: neighbouring bags of a course overlap with their tops in one plane: every other one's
+      // top ZF_STEP lower, its bottom where it was)
+      const dr = (k % 2) * ZF_STEP;
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34 - dr, 0.42), sandbagMat);
+      b1.position.set(Math.sin(a) * 1.15, 0.18 - dr * 0.5, Math.cos(a) * 1.15); b1.rotation.y = a; b1.castShadow = true; npG.add(b1);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34 - dr, 0.42), sandbagMat);
+      b2.position.set(Math.sin(a) * 1.15, 0.50 - dr * 0.5, Math.cos(a) * 1.15); b2.rotation.y = a + 0.08; b2.castShadow = true; npG.add(b2);
     }
     const nc = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.68, 0.76), woodOakMat);
     nc.position.set(0, 0.34, -0.2); nc.castShadow = true; npG.add(nc);
@@ -7489,8 +7901,10 @@ async function buildParisLivingCity(world) {
             }
             // Steel front bumper with white Wehrmacht blackout-convoy end tips + WH license plate cleanly proud of nose
             const bmpW = Math.min(2.04, halfW * 1.82);
-            const bmp = new THREE.Mesh(new THREE.BoxGeometry(bmpW, 0.16, 0.10), blitzBumperMat);
-            bmp.position.set(midX, 0.60, fz + 0.05); fg.add(bmp);
+            // (z-fighting fix 12-05: the white end tips' outer faces were flush with the bumper's ends: it is 2 × ZF_STEP shorter,
+            // and its back face ZF_STEP in front of theirs, both lay on the nose plane)
+            const bmp = new THREE.Mesh(new THREE.BoxGeometry(bmpW - 2 * ZF_STEP, 0.16, 0.10 - ZF_STEP), blitzBumperMat);
+            bmp.position.set(midX, 0.60, fz + 0.05 + ZF_STEP * 0.5); fg.add(bmp);
             for (const sgn of [-1, 1]) {
               const tip = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.165, 0.11), blitzTipMat);
               tip.position.set(midX + sgn * (bmpW * 0.5 - 0.10), 0.60, fz + 0.055); fg.add(tip);
@@ -7732,6 +8146,7 @@ async function buildParisLivingCity(world) {
   // Additional open-square sandbag watch-posts & supply crate clusters (Concorde NW, Invalides, Louvre Forecourt, Champ de Mars)
   const crateG = new THREE.BoxGeometry(0.95, 0.72, 0.78);
   const sandG  = new THREE.BoxGeometry(0.86, 0.36, 0.46);
+  const sandGLow = new THREE.BoxGeometry(0.86, 0.36 - ZF_STEP, 0.46);   // (every other bag of a course: see below)
   for (const [sx, sz, ry] of [
     [204.0, 65.0, 0.35], [233, 84, -0.2], [176, 166, 0.05], [190, 118, 0.05],
     [295.0, 99.5, 0.2], [348.5, 105.0, 0.25], [44, 160, 0.55], [122, 206, 0.56],
@@ -7741,11 +8156,14 @@ async function buildParisLivingCity(world) {
     nest.rotation.y = -ry;
     for (let k = 0; k < 5; k++) {
       const a = (k - 2) * 0.38;
-      const b1 = new THREE.Mesh(sandG, sandbagMat);
-      b1.position.set(Math.sin(a) * 1.45, 0.18, Math.cos(a) * 1.45);
+      // (z-fighting fix 12-05: neighbouring bags of a course overlap with their tops in one plane: every other one's
+      // top ZF_STEP lower, its bottom where it was)
+      const dr = (k % 2) * ZF_STEP;
+      const b1 = new THREE.Mesh(dr ? sandGLow : sandG, sandbagMat);
+      b1.position.set(Math.sin(a) * 1.45, 0.18 - dr * 0.5, Math.cos(a) * 1.45);
       b1.rotation.y = a; b1.castShadow = true; nest.add(b1);
-      const b2 = new THREE.Mesh(sandG, sandbagMat);
-      b2.position.set(Math.sin(a) * 1.45, 0.52, Math.cos(a) * 1.45);
+      const b2 = new THREE.Mesh(dr ? sandGLow : sandG, sandbagMat);
+      b2.position.set(Math.sin(a) * 1.45, 0.52 - dr * 0.5, Math.cos(a) * 1.45);
       b2.rotation.y = a + 0.08; b2.castShadow = true; nest.add(b2);
     }
     const c1 = new THREE.Mesh(crateG, woodOakMat); c1.position.set(-0.4, 0.36, -0.2); c1.castShadow = true; nest.add(c1);
@@ -8143,7 +8561,8 @@ async function buildParisUrbanApron(world) {
   // East Right Bank apron (strictly x >= 440, north of Grand Bras continuation [440,127]->[660,207]!)
   addPolyPad([[440.0, 0.0], [440.0, 126.8], [660.0, 206.5], [660.0, 0.0]]);
   // East Île de la Cité & Île Saint-Louis terrace (strictly x >= 440, zero protrusion into Square Jean-XXIII, leaving Grand Bras & Petit Bras FFT water open!)
-  addPolyPad([[440.0, 137.4], [440.0, 168.6], [660.0, 241.8], [660.0, 210.8]]);
+  // (z-fighting fix 12-05: its south corner, past z = 240, lay in the South apron's plane: cut on the apron's edge)
+  addPolyPad([[440.0, 137.4], [440.0, 168.6], [654.6, 240.0], [660.0, 240.0], [660.0, 210.8]]);
   // East Left Bank apron (strictly x >= 440, south of Petit Bras continuation [440,180]->[628.8,240], disjoint from South apron!)
   addPolyPad([[440.0, 180.4], [440.0, 240.0], [628.8, 240.0]]);
 
