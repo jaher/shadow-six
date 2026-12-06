@@ -29,6 +29,8 @@ import { setGameplayGeometry, gameplayGeometry } from '../engine/gameplay-geomet
 import { planMeshes, lodPrint } from './coplanar-baked.js';
 import { craterDamage } from './pavement/road-mesh.js';
 import { sampleCenterline } from '../world/roads.js';
+import { QUAY_CHAINS, QUAY_GAPS, QUAY_PARAPET_HW, nearQuayGap, nearQuayLanding, quayOffset } from './m15-quays.js';
+import { PARIS_VEHICLE_PLACEMENTS } from './m15-cars.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 const PARIS_BASE = 'assets/models/buildings/paris/';
@@ -819,29 +821,53 @@ function makeQuayGranitePBR() {
   gD.fillStyle = '#383b3c'; gD.fillRect(0, 0, S, S);
   gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
 
-  const rows = 12, cols = 8;
-  const rh = S / rows, cw = S / cols;
-  for (let r = 0; r < rows; r++) {
-    const off = (r % 2) * (cw * 0.5);
-    const y = r * rh;
-    for (let c = -1; c <= cols; c++) {
-      const x = c * cw + off;
-      const w = cw - 6, h = rh - 6;
-      // Cool weathered Parisian granite grey (ZERO warm sand/tan!)
-      const v = 108 + Math.floor(R() * 34);
-      const cr = v - 2, cg = v + 1, cb = v + 4;
-      gD.fillStyle = `rgb(${cr},${cg},${cb})`;
-      gD.fillRect(x + 3, y + 3, w, h);
-      // Granite crystal speckles
-      for (let k = 0; k < 24; k++) {
-        gD.fillStyle = R() < 0.55 ? 'rgba(26,30,32,0.16)' : 'rgba(218,224,226,0.12)';
-        gD.fillRect(x + 6 + R() * (w - 12), y + 6 + R() * (h - 12), 3 + R() * 10, 2 + R() * 7);
+  // (canal-edges lane, user 12-06 "Edges of the canal need work"; art rule: irregular over smooth) coursed ashlar, not a
+  // brick bond: courses of three heights in a fixed cycle (the texture tiles), blocks of random length in each, every
+  // stone its own grey (cool, warm, a few rusty or greenish), chipped arrises, pitted faces, a darker bed joint
+  const COURSES = [0.105, 0.075, 0.12, 0.09, 0.075, 0.105, 0.135, 0.085, 0.11, 0.1];
+  const tot = COURSES.reduce((a, b) => a + b, 0);
+  let y = 0;
+  for (let r = 0; r < COURSES.length; r++) {
+    const h = r === COURSES.length - 1 ? S - y : Math.round((COURSES[r] / tot) * S);
+    const o = Math.floor(R() * 90);   // the course's first joint; its last stone wraps round the tile seam onto it
+    for (let x = o; x < o + S;) {
+      const w = Math.min(Math.round(S * (0.07 + R() * 0.16)), o + S - x);
+      const seed = Math.floor(R() * 1e9);
+      for (const dx of x + w > S ? [0, -S] : [0]) {
+        const Q = makeRng(seed), X = x + dx;
+        // stone tone: cool granite greys with warm and weathered strays (ZERO sandy tan)
+        const v = 98 + Math.floor(Q() * 44), k = Q();
+        const [cr, cg, cb] = k < 0.12 ? [v + 6, v, v - 6] : k < 0.2 ? [v - 4, v + 2, v - 3] : [v - 3, v, v + 4];
+        gD.fillStyle = `rgb(${cr},${cg},${cb})`;
+        gD.fillRect(X + 3, y + 3, w - 5, h - 5);
+        // pitted face + crystal speckle, now and then a lichen or iron stain
+        for (let q = 0; q < 10 + w * h / 1400; q++) {
+          gD.fillStyle = Q() < 0.55 ? 'rgba(24,28,30,0.17)' : 'rgba(220,224,226,0.11)';
+          gD.fillRect(X + 5 + Q() * (w - 10), y + 5 + Q() * (h - 10), 2 + Q() * 8, 2 + Q() * 5);
+        }
+        if (Q() < 0.18) {
+          const lx = X + 6 + Q() * (w - 12), ly = y + 6 + Q() * (h - 12), lr = 6 + Q() * 16;
+          const lg = gD.createRadialGradient(lx, ly, 1, lx, ly, lr);
+          lg.addColorStop(0, Q() < 0.5 ? 'rgba(150,150,112,0.30)' : 'rgba(96,74,52,0.26)');
+          lg.addColorStop(1, 'rgba(0,0,0,0)');
+          gD.fillStyle = lg; gD.fillRect(lx - lr, ly - lr, lr * 2, lr * 2);
+        }
+        // chipped arrises: corner bites of joint colour
+        for (let q = 0; q < 4; q++) {
+          const cs = 3 + Q() * 7, left = q % 2 === 0, top = q < 2;
+          if (Q() < 0.55) continue;
+          const cx = left ? X + 3 : X + w - 2, cy = top ? y + 3 : y + h - 2;
+          gD.fillStyle = '#3a3d3e';
+          gD.beginPath(); gD.moveTo(cx, cy); gD.lineTo(cx + (left ? cs : -cs), cy); gD.lineTo(cx, cy + (top ? cs : -cs)); gD.fill();
+        }
+        gN.fillStyle = 'rgb(128,184,234)'; gN.fillRect(X + 3, y + 3, w - 5, 4);
+        gN.fillStyle = 'rgb(128,72,234)';  gN.fillRect(X + 3, y + h - 6, w - 5, 4);
+        gN.fillStyle = 'rgb(74,128,234)';  gN.fillRect(X + 3, y + 3, 4, h - 5);
+        gN.fillStyle = 'rgb(182,128,234)'; gN.fillRect(X + w - 6, y + 3, 4, h - 5);
       }
-      gN.fillStyle = 'rgb(128,184,234)'; gN.fillRect(x + 3, y + 3, w, 4);
-      gN.fillStyle = 'rgb(128,72,234)';  gN.fillRect(x + 3, y + h - 1, w, 4);
-      gN.fillStyle = 'rgb(74,128,234)';  gN.fillRect(x + 3, y + 3, 4, h);
-      gN.fillStyle = 'rgb(182,128,234)'; gN.fillRect(x + w - 1, y + 3, 4, h);
+      x += w;
     }
+    y += h;
   }
   // Subtle damp river moss & vertical rainwater streaking + soft gradual waterline dampness at base (ZERO painted dark band!)
   for (let i = 0; i < 40; i++) {
@@ -5398,9 +5424,17 @@ function buildParisGroundDressing(world) {
     centerRing.position.set(0, 0.075, 0); centerRing.receiveShadow = true; eg.add(centerRing);
     const innerMed = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.5, 0.06, 24), curbMat);
     innerMed.position.set(0, 0.095, 0); innerMed.receiveShadow = true; eg.add(innerMed);
+    // (canal-edges lane: the esplanade's NW rim runs out onto the Left Bank quay; the corner parterres and troughs that
+    // stood on its parapet and coping, half over the Seine, are left out: a piece is built only clear of the parapet)
+    const cCdm = Math.cos(cdmAng), sCdm = Math.sin(cdmAng);
+    const offQuay = (lx, lz, hx, hz) => [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].every(([ax, az]) => {
+      const q = quayOffset(76.0 + (lx + ax) * cCdm + (lz + az) * sCdm, 174.0 - (lx + ax) * sCdm + (lz + az) * cCdm);
+      return !q || q.s <= -(QUAY_PARAPET_HW + 0.3);
+    });
     // 4 manicured stone-curbed corner lawn parterres + sculpted limestone urns + clipped topiary & low hedges (cleanly outside the 4 piers & under-arch route!)
     for (const sx of [-9.4, 9.4]) {
       for (const sz of [-9.4, 9.4]) {
+        if (!offQuay(sx, sz, 2.2, 2.2)) continue;
         const cCurb = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 4.4), curbMat);
         cCurb.position.set(sx, 0.09, sz); cCurb.receiveShadow = true; eg.add(cCurb);
         const cTurf = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.18, 3.8), lawnMat);
@@ -5415,9 +5449,9 @@ function buildParisGroundDressing(world) {
     }
     // 4 flanking low stone flower-planter troughs on the N/S/E/W outer rim of Eiffel plaza (leaves 8m wide clear central avenues!)
     const groundSolids = (world._m15GroundSolids = []);
-    const cCdm = Math.cos(cdmAng), sCdm = Math.sin(cdmAng);
     for (const sx of [-9.4, 9.4]) {
       for (const sz of [-9.4, 9.4]) {
+        if (!offQuay(sx, sz, 2.2, 2.2)) continue;
         groundSolids.push({
           kind: 'urn',
           x: 76.0 + sx * cCdm + sz * sCdm,
@@ -5427,6 +5461,7 @@ function buildParisGroundDressing(world) {
       }
     }
     for (const [px, pz, pw, pd] of [[-11.2, -4.6, 1.2, 3.6], [-11.2, 4.6, 1.2, 3.6], [11.2, -4.6, 1.2, 3.6], [11.2, 4.6, 1.2, 3.6]]) {
+      if (!offQuay(px, pz, pw / 2, pd / 2)) continue;
       const tr = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.36, pd), paleStoneMat);
       tr.position.set(px, 0.22, pz); tr.castShadow = true; tr.receiveShadow = true; eg.add(tr);
       const hg = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.3, 0.38, pd - 0.3), boxwoodMat);
@@ -6282,6 +6317,26 @@ function buildParisStreetDetail(world) {
   world._m15StreetDetail = g;
 }
 
+/**
+ * The seated Seine anglers [x, z, facing] (m15-civilians.js seats them; the rods reach out over the parapet). Each sits
+ * just behind the quay parapet, his body ≥ 0.55 m inside its inner face (canal-edges lane: two sat in it, one on its
+ * face; art/m15-quays.js, tests/unit/m15-quays.test.mjs).
+ */
+export const PARIS_ANGLER_SPOTS = [
+  // Quai de Montebello facing north over Petit Bras (m15-notre-dame bottom!)
+  [368.17, 152.9,  2.75], [381.0, 160.2,  2.80], [408.93, 172.03, 2.86], [428.5, 178.21, 2.86],
+  // Quai de Passy facing SE over SW Seine (shot 16 top-left!)
+  [ 14.5, 206.5, -0.60], [ 27.5, 189.0, -0.60],
+  // Cours Albert 1er facing south over Seine (shot 05 top!)
+  [ 92.5, 108.5,  0.35], [134.5,  94.8,  0.14], [150.5,  91.8,  0.10],
+  // Round 16 anglers furnishing 07 left quay, concorde bottom-right, 18 top quay & 16 top-left!
+  [204.05, 108.94, 3.06], [227.5, 111.8,  2.92], [239.0, 114.6,  2.92], [248.5, 117.0,  2.92],
+  [257.54, 98.65, -0.24], [267.52, 101.31, -0.24],
+  [  6.5, 214.0, -0.60], [ 36.0, 177.5, -0.60],
+  // Round 18 angler furnishing 17 top-right quay (Quai des Tuileries east of Pont Royal!)
+  [291.5, 106.85, -0.22],   // (canal-edges: 2.3 m E, clear of the Pont Royal hedgehog hh_2 moved in off the parapet)
+];
+
 // ================================================================== 1940 PARIS LIVING CITY (Seine Quays & Barges, Vehicles, Plane Trees, Benches, Kiosks, Plazas, Cafés, Markets, Checkpoints!)
 /**
  * Populates the entire 440 × 240 m Paris map with rich 1940 occupation city life (100% cosmetic — zero nav/solution impact):
@@ -6318,30 +6373,57 @@ async function buildParisLivingCity(world) {
 
   // --- 1. CONTINUOUS 3D STONE SEINE QUAY EMBANKMENT WALLS (Murs de Quai), COPING & LOW PARAPETS ---
   // Clean parapet openings directly at ALL 16 EXACT BRIDGEHEAD LANDINGS (both ends of all 8 bridges!) + 3 Marine water-steps!
-  const quayGapCenters = [
-    // Pont d'Iéna (RB & LB)
-    [51.4, 157.8, 5.2], [66.2, 169.4, 5.2],
-    // Pont de l'Alma (RB & LB)
-    [113.5, 102.7, 5.2], [118.5, 121.5, 5.2],
-    // Pont Alexandre III (RB & LB)
-    [176.8, 92.0, 5.4], [178.0, 110.0, 5.4],
-    // Pont de la Concorde (RB & LB)
-    [214.4, 89.1, 5.2], [213.2, 107.5, 5.2],
-    // Pont Royal (RB & LB)
-    [281.0, 105.5, 5.2], [277.0, 122.4, 5.2],
-    // Pont Neuf (RB & LB)
-    [355.8, 116.0, 5.2], [351.2, 138.0, 5.2],
-    // Pont au Change (RB & Île de la Cité North)
-    [395.1, 111.9, 4.2], [392.1, 123.3, 4.2],
-    // Pont au Double (Île de la Cité South & LB)
-    [394.7, 152.0, 4.2], [391.3, 164.0, 4.2],
-    // 3 Marine shallow water-step openings!
-    [222.0, 106.5, 5.8], [226.0, 92.2, 6.2], [356.0, 128.0, 4.5],
-  ];
-  const nearQuayGap = (x, z) => quayGapCenters.some(([gx, gz, gr]) => Math.hypot(x - gx, z - gz) < gr);
+  // (canal-edges lane: the chains and the openings live in art/m15-quays.js, shared with the civilians and the cars)
 
   const wetStoneMat = parisMaterial('stone_dark');
   const quayGraniteMat = parisMaterial('quay_granite');
+  // (canal-edges lane, user 12-06: "Edges of the canal need work") the quay is one material still (no new draw calls):
+  // its blocks carry vertex tones — every stone its own grey, the wall damp and darker than the dry parapet and coping —
+  // and the wall's river face its wet band, rings and ladders, built into the wall blocks' own geometry
+  quayGraniteMat.vertexColors = true;
+  const quayRng = makeRng(71944012);   // (its own sequence: the trees and the cars below keep theirs)
+  /** A block tone: grey `base` ± `spread`/2, a touch warmer or cooler, `green` added to the green channel. */
+  const quayTone = (base, spread, green) => {
+    const v = base + (quayRng() - 0.5) * spread, w = (quayRng() - 0.5) * 0.04;
+    return [v + w, v + green, v - w];
+  };
+  const paintGeo = (geo, [r, gg, b]) => {
+    const n = geo.attributes.position.count, c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { c[i * 3] = r; c[i * 3 + 1] = gg; c[i * 3 + 2] = b; }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return geo;
+  };
+  const IRON = [0.13, 0.12, 0.11];
+  const ringGeo = new THREE.TorusGeometry(0.11, 0.022, 5, 12);
+  let quayDressCount = 0;
+  /**
+   * The wall block's geometry (its own frame: x along the quay, y up from −0.97, z toward the land/water, the river
+   * face at z = 1.25 × side) with the wet algae band 1 cm proud of the river face from 0.2 m under the water to a ragged
+   * 0.06 – 0.18 m above it; on parapet blocks, every fifth a mooring ring on its plate, every thirteenth an iron ladder.
+   */
+  const dressQuayWall = (geo, segL, side, parapet, n, strip) => {
+    if (!side || !parapet) return geo;
+    const parts = [geo], fz = 1.25 * side, out = side;
+    const add = (g2, x, y, z, tone) => { g2.translate(x, y + 0.97, z); parts.push(paintGeo(g2, tone)); };
+    if (strip) parts.push(strip);   // (cut at the block joints like the wall: neighbouring bands meet, never overlap)
+    if (n % 5 === 1) {
+      const rx = (quayRng() - 0.5) * (segL - 0.6);
+      add(new THREE.BoxGeometry(0.16, 0.16, 0.02), rx, 0.14, fz + out * 0.052, IRON);
+      add(ringGeo.clone(), rx, 0.08, fz + out * 0.075, IRON);
+    }
+    if (n % 13 === 6) {
+      for (const sx of [-0.2, 0.2]) {
+        add(new THREE.BoxGeometry(0.045, 0.77, 0.045), sx, -0.135, fz + out * 0.1, IRON);
+        // (the stand-offs a little slimmer than the rails: their sides never in a rail's side plane)
+        for (const y of [0.15, -0.35]) add(new THREE.BoxGeometry(0.03, 0.03, 0.09), sx, y, fz + out * 0.05, IRON);
+      }
+      for (const y of [0.13, -0.12, -0.37]) add(new THREE.BoxGeometry(0.4, 0.03, 0.03), 0, y, fz + out * 0.1, IRON);
+    }
+    const merged = mergeGeometries(parts, false);
+    for (const p of parts) if (p !== geo) p.dispose();
+    geo.dispose();
+    return merged || geo;
+  };
   const addEmbankmentChain = (pts, withParapet = true, waterSide = 0) => {
     // the chain's blocks in order (z-fighting fix 12-05): each block's parts end where the next block's begin — the
     // step boundary on a straight run, the bisector of the turn at a polyline vertex (cutBlockGeometry; a part whose
@@ -6360,7 +6442,7 @@ async function buildParisLivingCity(world) {
         const t = (s + 0.5) / sg.steps;
         const mx = sg.x0 + sg.dx * t, mz = sg.z0 + sg.dz * t;
         const isGap = nearQuayGap(mx, mz);
-        blocks.push({ i, s, sg, mx, mz, foot: !isGap && waterSide !== 0, par: withParapet && !isGap });
+        blocks.push({ i, s, sg, mx, mz, foot: !nearQuayLanding(mx, mz) && waterSide !== 0, par: withParapet && !isGap });
       }
     });
     /** The joint between blocks k and k + 1: a point and the plane's unit normal (along the chain), or null. */
@@ -6399,29 +6481,41 @@ async function buildParisLivingCity(world) {
           next && has(next) ? cutIn(jp, cx, cz, sg.ex, sg.ez) : null);
       };
       // Thick solid cool-grey Parisian granite embankment wall dropping straight into deep Seine water (-2.2 .. +0.26 m) — ZERO sandy tan bank!
-      const wall = new THREE.Mesh(partGeo(segL + 0.25, 2.46, 2.50, 0.72, () => true), quayGraniteMat);
+      // (canal-edges lane) damp and darker than the dry parapet, every block its own tone; on its river face the wet
+      // algae band at the waterline (a ragged top), and where the parapet runs, iron mooring rings and quay ladders
+      let strip = null;
+      if (waterSide && bk.par) {
+        // the wet band: 3 cm thick, 1 cm off the river face (centre 1.995 m out), 0.3 m under the water to its ragged top
+        const top = 0.06 + quayRng() * 0.12, a = 0.88 + quayRng() * 0.24;
+        strip = paintGeo(partGeo(segL + 0.25, top + 0.3, 0.03, 1.995, (b) => b.par), [0.25 * a, 0.3 * a, 0.21 * a]);
+        strip.translate(0, (top - 0.3) / 2 + 0.97, waterSide * 1.275);   // into the wall's frame (centre 0.72 m out, y −0.97)
+      }
+      const wall = new THREE.Mesh(dressQuayWall(paintGeo(partGeo(segL + 0.25, 2.46, 2.50, 0.72, () => true), quayTone(0.76, 0.1, 0.015)),
+        segL, waterSide, bk.par, quayDressCount++, strip), quayGraniteMat);
       wall.position.set(mx + wnx * 0.72, -0.97, mz + wnz * 0.72);
       wall.rotation.y = ang;
       wall.castShadow = true; wall.receiveShadow = true;
       g.add(wall);
       // Submerged cool-grey granite riverside footing sitting cleanly UNDERWATER (top y=-0.34 m -> ZERO stark dark stripe at the waterline!)
       if (bk.foot) {
-        const foot = new THREE.Mesh(partGeo(segL + 0.35, 1.90, 2.60, 1.95, (b) => b.foot), quayGraniteMat);
+        const foot = new THREE.Mesh(paintGeo(partGeo(segL + 0.35, 1.90, 2.60, 1.95, (b) => b.foot), quayTone(0.62, 0.06, 0.01)), quayGraniteMat);
         foot.position.set(mx + wnx * 1.95, -1.29, mz + wnz * 1.95);
         foot.rotation.y = ang;
         foot.receiveShadow = true;
         g.add(foot);
       }
       // Cool weathered grey granite overhanging quay coping stone (+0.24 .. +0.34 m) covering dry-side curb joint seamlessly
-      const cope = new THREE.Mesh(partGeo(segL + 0.22, 0.12, 1.75, 0.12, () => true), quayGraniteMat);
+      const cope = new THREE.Mesh(paintGeo(partGeo(segL + 0.22, 0.12, 1.75, 0.12, () => true), quayTone(0.93, 0.1, 0)), quayGraniteMat);
       cope.position.set(mx + wnx * 0.12, 0.29, mz + wnz * 0.12);
       cope.rotation.y = ang;
       cope.receiveShadow = true;
       g.add(cope);
       // Low Parisian cool-grey granite quay parapet (+0.34 .. +0.92 m) stopping CRISP & FLUSH at all 16 bridgeheads & 3 water-steps!
       if (bk.par) {
-        const par = new THREE.Mesh(partGeo(segL + 0.08, 0.56, 0.48, 0, (b) => b.par), quayGraniteMat);
-        par.position.set(mx, 0.63, mz);
+        // (canal-edges lane: each block's top a centimetre or two off its neighbours', set by hand, not by a machine)
+        const parH = 0.545 + quayRng() * 0.03;
+        const par = new THREE.Mesh(paintGeo(partGeo(segL + 0.08, parH, 0.48, 0, (b) => b.par), quayTone(0.98, 0.14, 0)), quayGraniteMat);
+        par.position.set(mx, 0.35 + parH / 2, mz);
         par.rotation.y = ang;
         par.castShadow = true; par.receiveShadow = true;
         g.add(par);
@@ -6431,19 +6525,14 @@ async function buildParisLivingCity(world) {
   // (load slicing, fix round 2: the quay blocks — cut at their joints, a little dearer than plain boxes — in a task of
   // their own, neither the Paris art build's nor the trees' and cars')
   await new Promise((res) => setTimeout(res, 0));
-  // Right Bank Seine embankment wall (water is to the SOUTH / +Z -> waterSide = +1 for E-going polyline!)
-  addEmbankmentChain([
-    [0, 223], [14, 209], [34, 183], [54, 154], [78, 119], [105, 105], [142, 95],
-    [177, 92], [214, 89], [252, 98], [282, 106], [312, 112], [352, 117], [384, 109], [418, 118], [440, 126], [478, 138],
-  ], true, 1);
-  // Left Bank Seine embankment wall (water is to the NORTH / -Z -> waterSide = -1 for E-going polyline; aligned cleanly to TERRAIN [66,169] at Pont d'Iéna!)
-  addEmbankmentChain([
-    [26, 240], [47, 205], [66.2, 169.5], [91, 138], [113, 123], [146, 114], [178, 110],
-    [213, 107.5], [250, 115], [280, 123], [310, 128], [350, 137], [372, 155], [402, 169], [440, 181], [478, 193],
-  ], true, -1);
-  // Île de la Cité island embankment walls (Grand Bras north -> waterSide = -1; Petit Bras south -> waterSide = +1; extended past x=440 so NO tan sand edge!)
-  addEmbankmentChain([[358, 128], [384, 121], [416, 130], [440, 138], [478, 150]], true, -1);
-  addEmbankmentChain([[360, 133], [376, 144], [404, 156], [440, 168], [478, 180]], true, 1);
+  // the Right Bank, Left Bank and Île de la Cité (north, south) chains, water on the `side` hand (art/m15-quays.js)
+  // (canal-edges lane: a task per chain — with the wet band, rings and ladders the four in one task ran past 50 ms)
+  for (const ch of QUAY_CHAINS) {
+    addEmbankmentChain(ch.pts, true, ch.side);
+    await new Promise((res) => setTimeout(res, 0));
+  }
+  world._m15QuayChains = QUAY_CHAINS;
+  world._m15QuayGaps = QUAY_GAPS;
   await new Promise((res) => setTimeout(res, 0));   // (the quay blocks a task of their own: the trees and cars follow)
 
   // --- 2. PARISIAN PLANE TREES ("PLATANES") IN CAST-IRON SIDEWALK TREE-GRATES (ZERO GRASS!) ---
@@ -6515,7 +6604,9 @@ async function buildParisLivingCity(world) {
     [64.5, 185.0], [51.5, 203.0], [44.0, 216.5], [64.0, 194.0], [56.0, 207.0],
     [20.0, 182.0], [10.0, 196.0],
     // Marais / Rue de Rivoli & Ave Friedland East boulevard trees (strictly on sidewalks, clear of carriageways!)
-    [350.5, 78.0], [372.0, 78.5], [392.0, 84.0], [414.0, 76.5], [396.5, 113.0], [416.5, 118.5],
+    // (canal-edges lane: the two S-kerb trees at 396.5, 113 and 416.5, 118.5 are gone: between the Rivoli kerb and the quay
+    // there is no room for a tree; they stood in the Pont au Change bridgehead and out on the coping)
+    [350.5, 78.0], [372.0, 78.5], [392.0, 84.0], [414.0, 76.5],
     // Round 14 trees furnishing Conciergerie Square (12), Quai du Louvre (10), Eiffel approaches & Concorde flanks!
     [362.0, 130.5], [373.5, 135.5], [312.0, 108.0], [328.0, 110.0], [344.0, 112.0],
     [94.5, 151.0], [75.5, 193.5], [186.5, 72.5], [204.0, 62.0],
@@ -6722,7 +6813,7 @@ async function buildParisLivingCity(world) {
     [211.5, 65.5, 0.5], [225.5, 65.5, -0.5], [211.5, 75.5, 2.6], [225.5, 75.5, -2.6],
     [214.0, 64.5, 0.0], [223.0, 64.5, 0.0], [210.5, 70.5, 1.57], [226.5, 70.5, -1.57],
     [391.2, 135.2, 0.25], [386, 146, -2.9], [399, 150, -2.9],
-    [295, 96, 0.18], [301, 97, 0.18], [295, 108, -2.95], [301, 109, -2.95],
+    [295, 96, 0.18], [301, 97, 0.18], [295.13, 107.35, -2.95], [301.09, 108.55, -2.95], // (canal-edges: the quay pair off the parapet)
     [40.5, 154.0, -1.02], [44, 158, -1.02], [48, 150, 2.12],
     [136, 121.5, 0.14], [146, 122.8, 0.14], [136, 132.5, -3.0], [146, 133.8, -3.0],
     [424.0, 157.0, -0.31], [434, 148.0, -0.31],
@@ -6746,7 +6837,7 @@ async function buildParisLivingCity(world) {
     [87.5, 108.0, 0.44], [99.0, 103.5, 0.34], [128.0, 94.5, 0.22], [144.0, 91.5, 0.16], [160.0, 89.5, 0.12],
     // Round 16 benches furnishing 07 left quay, concorde bottom-right (Quai Anatole-France), 18 top quay (Quai des Tuileries) & 16 top-left (Quai de Passy)!
     [208.5, 111.5, 3.04], [227.0, 115.2, 2.90], [238.5, 115.2, 2.90], [248.5, 117.5, 2.90],
-    [253.0, 96.5, -0.24], [261.5, 99.6, -0.24], [267.2, 99.6, -0.24],
+    [253.0, 96.5, -0.24], [261.59, 99.26, -0.24], [267.2, 99.6, -0.24],
     [ 8.5, 207.0, -0.96], [ 21.0, 191.0, -0.96], [ 30.0, 179.5, -0.96],
     // Round 17–18 benches furnishing Place Vauban / Invalides Dome South (tile 31), west Esplanade (tile 22), Marais top-left (15) & Pont Royal NE quay (17)!
     [154.5, 214.0, 1.50], [162.8, 211.0, -1.64], [174.0, 204.5, -0.08], [184.0, 204.5, -0.08], [154.5, 146.5, 0.08],
@@ -7028,7 +7119,7 @@ async function buildParisLivingCity(world) {
     [159.0, 131.0, 1.52, 4], [159.5, 135.0, 1.52, 0], [204, 134, -1.52, 2], [204.5, 138.5, -1.52, 5],
     [296, 102, 0.18, 0], [298.8, 104.2, 0.18, 3],
     [390.5, 134.8, 0.24, 4],
-    [386.6, 133.8, 0.22, 1], [388.8, 148.6, 0.24, 5], // Parvis Notre-Dame north-west & south-west flower/book stalls (clear of Kremer & Sniper LOS!)
+    [386.6, 133.8, 0.22, 1], [389.02, 148.08, 0.24, 5], // Parvis Notre-Dame north-west & south-west flower/book stalls (clear of Kremer & Sniper LOS!)
     [401.5, 151.0, -0.31, 3], // Parvis Notre-Dame right-side flower & book stall (cleanly clear of Notre-Dame south buttresses!)
     [270.0, 133.5, 0.25, 5], [270.0, 171.5, 1.45, 1],
     // Round 14 stalls furnishing Eiffel approach, Conciergerie Square (12), Concorde NW, Quai Malaquais, Passy & Grenelle quays (16)!
@@ -7449,10 +7540,10 @@ async function buildParisLivingCity(world) {
 
   // --- 8. GERMAN OCCUPATION SANDBAG CHECKPOINTS, STRIPED DROP-ARM BARRIERS (SCHLAGBÄUME) & CZECH HEDGEHOGS ---
   const checkpoints = [
-    [66.8, 170.5, 0.58],   // Pont d'Iéna Left Bank approach
-    [112.5, 99.5, -0.26],  // Pont de l'Alma Right Bank approach (cleanly north of perpendicular Alma bridgehead!)
+    [67.56, 170.91, 0.58], // Pont d'Iéna Left Bank approach (canal-edges: its W bunker sat in the quay parapet)
+    [111.83, 96.99, -0.26], // Pont de l'Alma Right Bank approach (canal-edges: 2.6 m N, its S bunker stood in the bridge's abutment)
     [179.5, 115.5, -0.06], // Pont Alexandre III Esplanade approach
-    [200.5, 86.2,  0.14],  // Quai des Tuileries west of Place de la Concorde (100% clear of SW Concorde fountain!)
+    [200.42, 85.18, 0.14], // Quai des Tuileries west of Place de la Concorde (canal-edges: its S bunker sat on the quay parapet)
     [144.0, 58.0,  0.23],  // Champs-Élysées / Ave Montaigne checkpoint
     [290.0, 75.5,  0.14],  // Rue de Rivoli east of Hôtel Meurice Kommandantur!
     [334.0, 82.8,  0.30],  // Rue de Rivoli north of Palais du Louvre!
@@ -7706,169 +7797,8 @@ async function buildParisLivingCity(world) {
   }
 
   // --- 10. REAL 3D WWII MILITARY & 1940 PARIS CIVILIAN VEHICLES (Official Shadow Six Vehicle Library!) ---
-  const vehiclePlacements = [
-    // Champs-Élysées & Place de l'Étoile (German garrison convoy, parked staff cars & circulating star traffic!)
-    ['sdkfz251_c',        72.0,  37.5,  0.23, 'grey'],
-    ['citroen11',         36.5,  32.4,  1.83, 'grey'],
-    ['horch901',          47.1,  49.7,  0.21, 'grey_top'],
-    ['citroen11',         63.9,  34.1, -1.71, 'grey'],
-    ['r75_sidecar',       51.9,  22.1, -3.00, 'grey'],
-    ['opel_blitz_cargo', 112.0,  47.5,  0.23, 'grey'],
-    ['horch901',         124.0,  50.5,  0.23, 'grey_top'],
-    ['citroen11',        166.5,  66.2, -2.91, 'grey'],
-    ['kubelwagen',       188.0,  66.0,  0.23, 'grey_top'],
-    ['r75_sidecar',       79.0,  46.5,  0.23, 'grey'],
-    // Place de la Concorde & Rue de Rivoli (staff cars, Opel Blitz convoy trucks, motorcycles & civilian Traction Avants!)
-    ['horch901',         207.5,  60.8,  0.15, 'grey'],
-    ['opel_blitz_cargo', 238.0,  71.5, -0.08, 'grey'],
-    ['horch901',         276.5,  74.2,  0.12, 'grey_top'],
-    ['citroen11',        294.0,  73.5,  0.14, 'grey'],
-    ['opel_blitz_cargo', 316.0,  77.2,  0.22, 'grey'],
-    ['kubelwagen',       328.0,  81.2,  0.28, 'grey_top'],
-    ['opel_blitz_tanker',344.0,  83.5,  0.34, 'grey'],
-    ['r75_sidecar',      360.5,  90.5,  0.34, 'grey'],
-    ['citroen11',        376.5,  98.0,  0.34, 'grey'],
-    ['citroen11',        396.0, 104.0,  0.30, 'grey'],
-    // Ave Friedland / North Louvre boulevard convoy vehicles + Kommandantur & Parvis Notre-Dame vehicles!
-    ['opel_blitz_cargo', 298.0,  53.5,  0.22, 'grey'],
-    ['kubelwagen',       310.0,  56.5,  0.22, 'grey_top'],
-    ['horch901',         334.0,  61.5,  0.22, 'grey_top'],
-    ['citroen11',        348.0,  65.0,  0.22, 'grey'],
-    ['opel_blitz_cargo', 362.0,  68.5,  0.22, 'grey'],
-    ['horch901',         306.0,  76.0,  0.18, 'grey'],
-    ['r75_sidecar',      269.6,  80.5, -0.35, 'grey'],
-    ['opel_blitz_cargo', 243.0,  81.5,  0.08, 'grey'],
-    ['kubelwagen',       383.5, 147.8,  0.25, 'grey_top'],
-    ['opel_blitz_cargo', 388.2, 142.8,  0.30, 'grey'],
-    // Esplanade des Invalides & Champ de Mars perimeter (parked neatly along EAST curb so e_inv1 west-lane patrol is 100% clear!)
-    ['opel_blitz_cargo', 186.2, 134.0,  1.52, 'grey'],
-    ['opel_blitz_cargo', 186.8, 148.0,  1.52, 'grey'],
-    ['kubelwagen',       186.8, 162.0,  1.52, 'grey'],
-    ['horch901',         109.2, 176.8,  0.56, 'grey_top'],
-    ['citroen11',         90.0, 206.0,  0.56, 'grey'],
-    ['r75_sidecar',      128.0, 188.0,  0.56, 'grey'],
-    // Left Bank: 7th Arr., Blvd Saint-Germain & Quartier Latin (parked neatly at curbs, clear of all tactical routes!)
-    ['citroen11',        140.0, 143.5,  0.06, 'grey'],
-    ['citroen11',        244.0, 135.0,  0.28, 'grey'],
-    ['kubelwagen',       222.0, 128.0,  0.28, 'grey'],
-    ['citroen11',        332.0, 165.2,  0.24, 'grey'],
-    ['citroen11',        274.0, 187.5,  0.12, 'grey'],
-    ['r75_sidecar',      378.0, 172.0,  0.22, 'grey'],
-    ['citroen11',         44.0,  88.0,  1.72, 'grey'],
-    // Additional period occupied-Paris street traffic populating Marais/Rivoli East (shot 15), Grenelle SW (shot 16) & Saint-Germain (shot 11)!
-    ['opel_blitz_cargo', 385.0,  74.8,  0.24, 'grey'],
-    ['citroen11',        404.0,  79.5,  0.24, 'grey'],
-    ['horch901',         416.0, 111.0,  0.30, 'grey_top'],
-    ['r75_sidecar',      369.5,  72.5,  0.24, 'grey'],
-    ['citroen11',         54.0, 198.5, -1.02, 'grey'],
-    ['horch901',          62.0, 182.5,  0.56, 'grey_top'],
-    ['r75_sidecar',       46.5, 212.0, -1.02, 'grey'],
-    ['citroen11',         14.0, 188.0, -0.96, 'grey'],
-    ['citroen11',        276.0, 145.0,  0.22, 'grey'],
-    ['r75_sidecar',      264.5, 141.5,  0.28, 'grey'],
-    // Round 13 & 14 traffic + kerbside parked cars furnishing Champs-Élysées (02), Marais/Rivoli East (15), Trocadéro (03), Eiffel, Invalides (06), Concorde, Conciergerie (12), Quays (10, 11, 16)!
-    ['citroen11',         55.5, 143.2, -0.95, 'grey'],
-    ['horch901',         206.5, 118.5, -0.06, 'grey_top'],
-    ['citroen11',         98.0,  49.8,  0.23, 'grey'],
-    ['horch901',         118.0,  53.5,  0.23, 'grey_top'],
-    ['opel_blitz_cargo', 162.0,  61.5,  0.23, 'grey'],
-    ['citroen11',        129.0, 119.0, -0.14, 'grey'],
-    ['citroen11',        326.0, 162.0,  0.24, 'grey'],
-    // Champs-Élysées (shot 02) kerbside parked cars & two-way boulevard traffic!
-    ['citroen11',         86.0,  41.5,  0.23, 'grey'],
-    ['horch901',         104.0,  45.5,  0.23, 'grey_top'],
-    ['citroen11',        130.5,  51.5,  0.23, 'grey'],
-    ['r75_sidecar',      142.0,  54.5,  0.23, 'grey'],
-    ['citroen11',         92.0,  51.5,  3.37, 'grey'],
-    ['opel_blitz_cargo', 110.5,  52.8,  3.37, 'grey'],
-    ['citroen11',        134.0,  61.0,  3.37, 'grey'],
-    ['horch901',         154.0,  65.5,  3.37, 'grey_top'],
-    ['citroen11',        176.5,  68.0,  3.37, 'grey'],
-    ['r75_sidecar',      180.0,  62.5,  0.23, 'grey'],
-    // Marais / Rue de Rivoli & Ave Friedland East (shot 15) kerbside parked cars & lively traffic!
-    ['citroen11',        358.0,  71.5,  0.24, 'grey'],
-    ['horch901',         376.0,  72.0,  3.38, 'grey_top'],
-    ['citroen11',        394.0,  76.5,  0.24, 'grey'],
-    ['opel_blitz_cargo', 416.0,  82.0,  3.38, 'grey'],
-    ['r75_sidecar',      364.5,  84.5,  0.30, 'grey'],
-    ['citroen11',        384.0,  92.0,  3.44, 'grey'],
-    ['horch901',         368.0, 100.5,  0.30, 'grey_top'],
-    ['citroen11',        387.5, 102.5,  3.44, 'grey'],
-    ['r75_sidecar',      424.0, 112.0,  0.30, 'grey'],
-    // Bare-apron & quay vehicles: Eiffel approach, Conciergerie Square (12), Invalides center (06), Concorde flanks, Quai du Louvre (10), Quai Malaquais, Grenelle & Passy (16)!
-    ['citroen11',         83.0, 149.0,  0.56, 'grey'],
-    ['horch901',          62.5, 191.5,  0.56, 'grey_top'],
-    ['citroen11',        369.5, 136.5, -0.18, 'grey'],
-    ['horch901',         182.8, 158.0, -0.08, 'grey_top'],
-    ['citroen11',        190.0,  74.0,  0.22, 'grey'],
-    ['horch901',         198.0,  62.0,  3.36, 'grey_top'],
-    ['citroen11',        246.0,  76.0,  0.20, 'grey'],
-    ['r75_sidecar',      236.5,  65.5,  3.34, 'grey'],
-    ['citroen11',        222.0, 117.5, -0.18, 'grey'],
-    ['citroen11',        316.0, 110.0, -0.18, 'grey'],
-    ['horch901',         332.0, 112.0,  2.96, 'grey_top'],
-    ['citroen11',        316.5, 134.8, -0.20, 'grey'],
-    ['r75_sidecar',      336.0, 139.5,  2.94, 'grey'],
-    ['citroen11',         27.5, 176.5, -0.96, 'grey'],
-    ['citroen11',         66.0, 198.0, -1.00, 'grey'],
-    ['horch901',          75.0, 204.0,  2.14, 'grey_top'],
-    // Round 17–19 vehicles furnishing Place Vauban / Invalides Dome South (tile 31), west Esplanade (tile 22) & Marais top-left (15)!
-    ['citroen11',        164.5, 224.0,  0.12, 'grey'],
-    ['horch901',         179.0, 206.6, -0.08, 'grey_top'],
-    ['citroen11',        172.0, 190.5,  1.48, 'grey'],
-    ['citroen11',        143.0, 226.5,  0.14, 'grey'],
-    ['citroen11',        151.0, 142.0,  0.14, 'grey'],
-    ['citroen11',        189.0, 236.0,  0.10, 'grey'],
-    ['citroen11',        353.0,  55.0,  0.22, 'grey'],
-    ['horch901',         371.5,  64.5,  0.22, 'grey_top'],
-    // ALL 8 SEINE BRIDGES POPULATED IN BOTH DIRECTIONS (exact flat arch crown height, staggered outer curbs with full OBB collision so commandos path cleanly around every bridge vehicle!)
-    // 1) Pont d'Iéna (shot 03)
-    ['citroen11',         54.50, 162.98,  0.593, 'grey',     3.90],
-    ['horch901',          61.25, 162.46,  3.735, 'grey_top', 3.90],
-    // 2) Pont de l'Alma (shot 05)
-    ['citroen11',        113.20, 109.75,  1.309, 'grey',     4.18],
-    ['horch901',         118.70, 114.07,  4.451, 'grey_top', 4.18],
-    // 3) Pont Alexandre III (m15-concorde, 06)
-    ['horch901',         175.10,  98.25,  1.501, 'grey_top', 4.00],
-    ['citroen11',        179.68, 103.45,  4.643, 'grey',     4.00],
-    // 4) Pont de la Concorde (shot 07 underpass & 08!)
-    ['citroen11',        211.91,  95.26,  1.641, 'grey',     4.02],
-    ['horch901',         215.71, 101.04,  4.782, 'grey_top', 4.02],
-    // 5) Pont Royal (shots 11, 17, 18 — single staff car parked clear of central arch parapet silhouette & quay waypoints!)
-    ['horch901',         280.46, 117.21,  4.939, 'grey_top', 3.90],
-    // 6) Pont Neuf (shot 12!)
-    ['citroen11',        352.17, 122.42,  1.780, 'grey',     4.58],
-    ['opel_blitz_cargo', 355.35, 128.62,  4.922, 'grey',     4.58],
-    ['r75_sidecar',      350.16, 131.91,  1.780, 'grey',     4.58],
-    // 7) Pont au Change (shot 13!)
-    ['r75_sidecar',      391.72, 117.10,  1.833, 'grey',     2.86],
-    // 14 Moored wooden river skiffs ("rowboat") cleanly floating in open Seine water (>= 1.0 m oar-tip clearance from every concrete quay wall & clear of barges!)
-    ['rowboat',           95.5, 115.2, -0.48, 'wood'],
-    ['rowboat',          146.3,  99.2, -0.09, 'wood'],
-    ['rowboat',          195.8, 104.2, -0.07, 'wood'],
-    ['rowboat',          261.2, 105.2,  0.26, 'wood'],
-    ['rowboat',          323.6, 118.0,  0.12, 'wood'],
-    ['rowboat',          376.0, 116.8, -0.24, 'wood'],
-    ['rowboat',           48.0, 184.5, -1.04, 'wood'],
-    ['rowboat',          127.6, 114.2, -0.27, 'wood'],
-    ['rowboat',          294.2, 121.0,  0.17, 'wood'],
-    ['rowboat',          423.6, 167.2,  0.32, 'wood'],
-    // Round 15 extra moored skiffs along Petit Bras (m15-notre-dame), Passy (16) & Cours Albert 1er (05)!
-    ['rowboat',          382.0, 152.5,  0.40, 'wood'],
-    ['rowboat',          417.6, 165.4,  0.32, 'wood'],
-    ['rowboat',           14.2, 215.2, -0.86, 'wood'],
-    ['rowboat',          101.4, 112.2, -0.48, 'wood'],
-    // Round 15 kerbside parked 1940s cars along Quai de Montebello (m15-notre-dame), Quai de Passy (16) & Cours Albert 1er (05)!
-    ['citroen11',        366.0, 158.0,  0.42, 'grey'],
-    ['horch901',         416.0, 182.5,  0.30, 'grey_top'],
-    ['citroen11',          6.0, 206.0, -0.96, 'grey'],
-    ['horch901',          32.0, 172.0, -0.96, 'grey_top'],
-    ['citroen11',         94.0, 100.0, -0.40, 'grey'],
-    ['horch901',         136.0,  88.5, -0.20, 'grey_top'],
-    ['citroen11',        152.0,  86.5, -0.14, 'grey'],
-    // Round 16 parked car furnishing concorde bottom-right (Quai Anatole-France)!
-    ['citroen11',        243.5, 123.5,  0.24, 'grey'],
-  ];
+  // (canal-edges lane: the list lives in art/m15-cars.js, each street car parked at a kerb, nose with the traffic)
+  const vehiclePlacements = PARIS_VEHICLE_PLACEMENTS;
   if (vehicleLibraryReady()) {
     world.staticDryHulls = world.staticDryHulls || [];
     // Shared crisp front-fascia detail materials for Opel Blitz trucks (readable grille, glass headlights, chrome bezels, WH plate even in street shadow!)
@@ -8079,8 +8009,8 @@ async function buildParisLivingCity(world) {
     [303.0, 130.0, 16 * Math.PI / 180, false],
     // Round 14 extra Quai du Louvre (shot 10!) & Quai Malaquais (m15-left-bank!) full green book-box stands with unique colorful books & prints!
     [314.0, 111.5,  10 * Math.PI / 180, true],
-    [324.0, 113.0,  10 * Math.PI / 180, true],
-    [336.0, 114.6,  10 * Math.PI / 180, true],
+    [324.06, 112.51, 10 * Math.PI / 180, true],   // (canal-edges: the two boxes stood in the parapet)
+    [336.07, 114.01, 10 * Math.PI / 180, true],
     [316.0, 130.5,  14 * Math.PI / 180, true],
     [330.0, 133.5,  14 * Math.PI / 180, true],
     // Round 15 Bouquiniste stands furnishing Quai de Montebello/St-Michel (m15-notre-dame bottom), Quai de Passy (16 top-left) & Cours Albert 1er (05 top)!
@@ -8331,20 +8261,9 @@ async function buildParisLivingCity(world) {
     // Seated 1940s Parisian Seine Anglers ("Pêcheurs à la ligne") — mounted via photorealistic MPFB2 characters below
     g.userData._anglerWickerMat = new THREE.MeshStandardMaterial({ color: 0xbda778, roughness: 0.86, name: 'paris:angler_wicker' });
     g.userData._anglerRodMat = new THREE.MeshStandardMaterial({ color: 0x8e7444, roughness: 0.78, name: 'paris:bamboo_rod' });
-    g.userData._anglerSpots = [
-      // Quai de Montebello facing north over Petit Bras (m15-notre-dame bottom!)
-      [368.5, 152.5,  2.75], [381.0, 160.2,  2.80], [409.0, 171.8,  2.86], [428.5, 178.2,  2.86],
-      // Quai de Passy facing SE over SW Seine (shot 16 top-left!)
-      [ 14.5, 206.5, -0.60], [ 27.5, 189.0, -0.60],
-      // Cours Albert 1er facing south over Seine (shot 05 top!)
-      [ 92.5, 108.5,  0.35], [134.5,  94.8,  0.14], [150.5,  91.8,  0.10],
-      // Round 16 anglers furnishing 07 left quay, concorde bottom-right, 18 top quay & 16 top-left!
-      [204.0, 108.2,  3.06], [227.5, 111.8,  2.92], [239.0, 114.6,  2.92], [248.5, 117.0,  2.92],
-      [257.5,  98.8, -0.24], [267.5, 101.4, -0.24],
-      [  6.5, 214.0, -0.60], [ 36.0, 177.5, -0.60],
-      // Round 18 angler furnishing 17 top-right quay (Quai des Tuileries east of Pont Royal!)
-      [289.2, 106.4, -0.22],
-    ];
+    // (canal-edges lane: each angler sits just behind the quay parapet, his body ≥ 0.55 m inside its inner face — two sat
+    // in it, one on its face; art/m15-quays.js, tests/unit/m15-quays.test.mjs)
+    g.userData._anglerSpots = PARIS_ANGLER_SPOTS;
   }
 
   // --- 12. 1940s OCCUPIED PARIS CIVILIAN PEDESTRIANS & STROLLING PAIRS (150+ vibrant figures, 1.80-2.00m heroic isometric scale, bright shot-18 1940s coat palette, block: 0!) ---

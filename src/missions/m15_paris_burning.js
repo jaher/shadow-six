@@ -273,10 +273,12 @@ const STRUCTURES = [
   { id: 'sb_bridge_sw', type: 'sandbags', variant: 'roadblock_sandbag_arc', x: 276.0, z: 126.5, rot: deg(16), w: 3.0, d: 0.9, h: 1.0, block: 1 },
   { id: 'sb_bridge_ne', type: 'sandbags', variant: 'roadblock_sandbag_arc', x: 286.0, z: 104.5, rot: deg(196), w: 3.0, d: 0.9, h: 1.0, block: 1 },
   { id: 'hh_1', type: 'sandbags', variant: 'czech_hedgehog', x: 275.0, z: 123.5, w: 1.3, d: 1.3, h: 1.1, block: 1 },
-  { id: 'hh_2', type: 'sandbags', variant: 'czech_hedgehog', x: 287.0, z: 107.0, w: 1.3, d: 1.3, h: 1.1, block: 1 },
+  // (canal-edges lane: hh_2 stood across the Quai des Tuileries parapet, 0.8 m out over the coping; now behind it, E of the sandbags)
+  { id: 'hh_2', type: 'sandbags', variant: 'czech_hedgehog', x: 288.7, z: 106.0, w: 1.3, d: 1.3, h: 1.1, block: 1 },
   { id: 'sb_hq_gate', type: 'sandbags', variant: 'roadblock_sandbag_arc', x: 272.0, z: 92.0, rot: 0, w: 3.0, d: 0.9, h: 1.0, block: 1 },
   { id: 'kubel_hq', type: 'crates', variant: 'parked_car', x: 272.5, z: 84.0, rot: deg(90), w: 3.8, d: 1.6, h: 1.6, block: 1, vehicleArt: 'kubelwagen', paint: 'grey_top', fixed: true },
-  { id: 'r75_cite', type: 'crates', variant: 'parked_motorcycle', x: 374.0, z: 141.0, rot: deg(-18), w: 2.4, d: 1.7, h: 1.1, block: 1, vehicleArt: 'r75_sidecar', fixed: true },
+  // (canal-edges lane: its sidecar stood in the island's south quay parapet; 0.7 m in)
+  { id: 'r75_cite', type: 'crates', variant: 'parked_motorcycle', x: 374.4, z: 140.45, rot: deg(-18), w: 2.4, d: 1.7, h: 1.1, block: 1, vehicleArt: 'r75_sidecar', fixed: true },
 ];
 
 // ---------------------------------------------------------------- vehicles
@@ -332,7 +334,8 @@ const ENEMIES = [
   // TARGET o3a: Oberstleutnant Kremer pacing the open stone Parvis Notre-Dame in front of the cathedral's West Facade!
   { id: 'kremer', soldierType: 'officer', label: 'Oberstleutnant Kremer', x: 392.5, z: 139.0, heading: deg(90),
     route: { type: 'PINGPONG', vel: 0.95, points: [P(392.5, 139.0, 4, 270), P(392.5, 146.5, 5, 180)] } },
-  { id: 'e16', soldierType: 'sentry', x: 399.0, z: 154.0, heading: deg(225), post: { heading: deg(225), sweep: 18 } },
+  // (canal-edges lane: e16 stood on the island's south quay parapet line; 0.95 m in, behind it)
+  { id: 'e16', soldierType: 'sentry', x: 399.4, z: 153.1, heading: deg(225), post: { heading: deg(225), sweep: 18 } },
 ];
 
 // ---------------------------------------------------------------- alarm zones & barracks garrison

@@ -1658,3 +1658,33 @@ User: "Notre dam the walls that make a semicircle are not as well textured as th
   - `navcache --check all`: all 16 caches unchanged, and the m15 measured world is byte-identical to master's.
   - check.sh: green (3205/0).
   - Evidence: commandos-shots/paris/notre-dame-apse/verify/ (sheet nd-verify.jpg).
+
+## 2026-12-06: Paris quay edges and parked cars fixed (fix/canal-edges)
+User: "Edges of the canal need work, people seem to cross them, there is a car crossing the edge etc" / "Placement of
+some cars doesnt make sense in that paris mission".
+- **Walkers.** In M15 Paris Burning the quay parapet is drawn only, so the walking civilians strolled through it and
+  along the coping outside it. The Seine chains and their openings now live in `src/art/m15-quays.js`, and
+  `isGroundClear` in `src/art/m15-civilians.js` keeps every body 0.5 m inside the parapet's inner face (routes, lanes
+  and step-asides alike).
+- **What stood on the quay.** Anglers, benches, stalls, bouquinistes and checkpoints moved inland; two Rivoli trees
+  and the Eiffel parterres on the coping are gone, and the parapet stops at the Eiffel north pier. Sim moves: the
+  sentry e16, the hedgehog hh_2 and the Île de la Cité motorcycle r75_cite step 0.7 to 2 m back, behind the parapet.
+- **Parked cars.** All street cars are re-parked by `src/art/m15-cars.js`: on a drawn carriageway, parallel, 0.3 m off
+  the kerb, nose with the traffic, off lawns, squares, quays and crossings. 0 of 109 touch anything; 2 cars with no
+  free kerb are removed. The cars that blocked e12's beat on the Champs-Élysées are off it, so the m15 solution
+  runs 19 s longer (WIN 0/0 at 732 s).
+- **Quay art.** Irregular coursed ashlar, every stone its own tone, a wet band at the waterline, mooring rings and
+  iron ladders, all in the one quay material (no new draw call).
+- **Verify (independent).**
+  - Civilians, 2 × 60 s of ambient play on the Seine: 0 walker-frames touching the parapet (master 18.8k, up to
+    1.68 m past it); nearest 0.50 m; nobody stuck.
+  - Game-camera shots of all 125 car rows at zoom 1 and 2, from four yaws where buildings hide them. The "golden
+    cone" next to car 30 is the Dôme des Invalides lantern seen in perspective. Minor: on Av. Montaigne and Rue
+    Fabert cars parked on both kerbs leave 1.1 to 1.6 m between them.
+  - Z-fighting: `zfight --strict` 44 = 44 findings, all pre-existing, 0 new. texpass visible different-texture
+    pairs 554 → 550; the vehicle-library pairs keep their kind and count, only their exposure moves with the cars.
+  - render-budget m15 1988 draws (master 2002); no new load task over 50 ms; civilians' update cost unchanged.
+- **Gates.** Headless Hard and Easy WIN 0/0. GPU m15-solution Hard and Easy WIN (branch and merged). The new
+  m15-quay-edges GPU test and the m15-quays unit test pass, and both fail on master. sim-trace m16, m13, m12 and
+  e04 identical. `navcache --check all` 16/16 unchanged. check.sh green (3216/0).
+  - Evidence: commandos-shots/canal-edges/verify/ (sheet canal-verify.jpg).

@@ -9,12 +9,14 @@
  * Strictly visual (`block: 0`) and deterministically driven by `world.time`:
  *  - Smooth 60 FPS live walking via `world._onVisualFrame`, with 20 Hz `world.onBelTick` fallback.
  *  - Completely frozen when paused (`dt === 0`), while still updating frustum visibility & LOD if the camera moves.
- *  - All routes are verified against `world.grid` and `world._m15Colliders` (excluding water and the Kommandantur courtyard).
+ *  - All routes are verified against `world.grid` and `world._m15Colliders` (excluding water and the Kommandantur courtyard)
+ *    and keep half a metre inside the Seine quay parapets, which the grid does not know (art/m15-quays.js quayClear).
  * @module art/m15-civilians
  */
 import * as THREE from 'three';
 import { loadCharacter, lodFor } from './characters/guests/charkit.js';
 import { loadGuestLib, createGuest } from './characters/guests/guestkit.js';
+import { quayClear } from './m15-quays.js';
 
 const ASSET_BASE = new URL('../../assets/characters/guests/', import.meta.url).href;
 
@@ -2417,6 +2419,10 @@ export async function buildParisRealCivilians(
     if (x > 246.0 && x < 278.0 && z > 71.0 && z < 90.5) return false; // stay out of Kommandantur courtyard
     if (inBridgeFootprint(x, z, 0.5)) return false;
     if (inLawnBed(x, z)) return false;
+    // (canal-edges lane, user 12-06: "people seem to cross them") the quay parapet is drawn only: the grid's walkable
+    // ground runs on past it to the water, and walkers strolled through it and along the coping outside it. A body
+    // keeps half a metre inside the parapet's inner face (art/m15-quays.js), routes, lanes and step-asides alike
+    if (!quayClear(x, z)) return false;
     const grid = world.grid;
     if (grid) {
       if (!grid.walkableAt(x, z)) return false;
