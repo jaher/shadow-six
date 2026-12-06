@@ -17,7 +17,7 @@ import { test, assert } from './lib.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { buildKitHouse } from '../../src/art/kit-buildings.js';
 import { nudgeCoplanar, gather, facePairs, NUDGE } from '../../src/art/coplanar-nudge.js';
-import { NUDGE_ASSETS } from '../../src/art/building-fixups.js';
+import { NUDGE_ASSETS, NUDGE_BAKED } from '../../src/art/building-fixups.js';
 import { gameplayGeometry } from '../../src/engine/gameplay-geometry.js';
 import { depthModel, collectSurfaces, gatherTriangles, buildBVH, coplanarScan, coplanarFindings, makeVisibility } from '../../tools/art/zfight-core.mjs';
 import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
@@ -156,7 +156,7 @@ test('nudge: every listed library asset (LOD0, after the fixups that run before 
   globalThis.self ??= globalThis; // (GLTFLoader's texture path in node: the textures fail, the geometry loads)
   const warn = console.warn; console.warn = () => {};
   try {
-    for (const name of NUDGE_ASSETS) {
+    for (const name of [...NUDGE_ASSETS, ...NUDGE_BAKED]) {
       const a = man[name];
       assert(a?.lods?.[0], `${name} in a building manifest`);
       const root = await new Promise((res, rej) => loader.parse(readGlbArrayBuffer(new URL(`../../assets/models/${a.lods[0].url}`, import.meta.url).pathname), '', (g) => res(g.scene), rej));

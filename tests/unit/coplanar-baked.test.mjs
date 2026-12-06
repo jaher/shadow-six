@@ -11,9 +11,13 @@ import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
 import { GLTFLoader } from '../../src/engine/glb-gzip.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { BAKE_OPTS, lodPrint, applyLodPlan, planMeshes } from '../../src/art/coplanar-baked.js';
-import { applyAssetFixups, COPLANAR_SPLIT } from '../../src/art/building-fixups.js';
+import { applyAssetFixups, COPLANAR_SPLIT, NUDGE_BAKED } from '../../src/art/building-fixups.js';
+import { nudgeCoplanar } from '../../src/art/coplanar-nudge.js';
+import { applyNudgePlan } from '../../src/art/coplanar-nudge-baked.js';
+import { registerAuthoredWinding } from '../../src/art/gameplay-winding.js';
+import { gameplayGeometry } from '../../src/engine/gameplay-geometry.js';
 import { separateCoplanar } from '../../src/art/coplanar-split.js';
-import { BAKED_FLAG } from '../../src/art/building-library.js';
+import { BAKED_FLAG, prepareScene } from '../../src/art/building-library.js';
 import { BAKED_SPLIT } from '../../src/missions/expansion/e06_thin_ice.js';
 
 const B = new URL('../../assets/models/buildings/', import.meta.url);
@@ -23,10 +27,10 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: 'no-textures', loadTexture: () => Promise.resolve(null) }));
 /** The load's fixups in node: building-fixups' camo-net pass loads its textures unconditionally — an image stub for
  *  that synchronous call only (a DOM left behind would change what other test modules do at import). */
-function fixups(root, name, i) {
+function fixups(root, name, i, o) {
   const had = 'document' in globalThis;
   if (!had) globalThis.document = { createElementNS: () => ({ style: {}, addEventListener() {}, removeEventListener() {}, set src(v) { /* never loads */ } }) };
-  try { return applyAssetFixups(root, name, i, 'assets/', MAN[name]); } finally { if (!had) delete globalThis.document; }
+  try { return applyAssetFixups(root, name, i, 'assets/', MAN[name], o); } finally { if (!had) delete globalThis.document; }
 }
 /** A LOD scene as the building library prepares it (flags dropped, the load's fixups). */
 async function lodScene(name, i) {
@@ -114,4 +118,56 @@ test('coplanar-baked: a geometry other than the baked one is left alone (a stale
   const warned = [];
   assert.equal(applyLodPlan(inst, lp, { name, warn: (s) => warned.push(s) }), 0);
   assert.equal(warned.length, 1);
+});
+
+/** A LOD as art/building-library.js loadLod builds the template: authored winding registered, prepareScene, fixups(o). */
+async function libScene(name, i, o) {
+  const g = await new Promise((res, rej) => loader.parse(readGlbArrayBuffer(new URL(`../${MAN[name].lods[i].url}`, B)), '', res, rej));
+  registerAuthoredWinding(g);
+  prepareScene(g.scene);
+  fixups(g.scene, name, i, o);
+  return g.scene;
+}
+const rawPos = (A) => (A.isInterleavedBufferAttribute ? { arr: A.data.array, st: A.data.stride, of: A.offset } : { arr: A.array, st: 3, of: 0 });
+
+test('coplanar-nudge-baked: every NUDGE_BAKED asset has a plan for every LOD; applied at load it writes what the nudge writes, value for value, and gameplay keeps the authored geometry', async () => {
+  const warn = console.warn; console.warn = () => {};
+  try {
+    for (const name of NUDGE_BAKED) {
+      assert.ok(!COPLANAR_SPLIT.has(name), `${name}: one mechanism`);
+      const file = new URL(`nudge/${name}.json`, B);
+      assert.ok(existsSync(file), `${name}: a nudge plan (node tools/art/bake-coplanar.mjs ${name})`);
+      const plan = JSON.parse(readFileSync(file, 'utf8'));
+      assert.equal(plan.lods.length, MAN[name].lods.length, `${name}: a plan for every LOD`);
+      for (let i = 0; i < MAN[name].lods.length; i++) {
+        const ran = await libScene(name, i, { nudge: (r) => nudgeCoplanar(r, { ground: true }) });
+        const baked = await libScene(name, i, { nudgePlan: plan });
+        const authored = await libScene(name, i, { nudge: () => {} });
+        const A = planMeshes(ran), Bm = planMeshes(baked), C = planMeshes(authored);
+        assert.equal(A.length, Bm.length, `${name} lod${i}: meshes`);
+        for (let k = 0; k < A.length; k++) {
+          const a = A[k].o.geometry, b = Bm[k].o.geometry, c = C[k].o.geometry, where = `${name} lod${i} ${A[k].key}`;
+          const pa = rawPos(a.getAttribute('position')), pb = rawPos(b.getAttribute('position'));
+          assert.ok(pa.arr.constructor === pb.arr.constructor && pa.st === pb.st && pa.of === pb.of && pa.arr.length === pb.arr.length, `${where}: the nudge's storage`);
+          for (let j = 0; j < pa.arr.length; j++) if (pa.arr[j] !== pb.arr[j]) assert.fail(`${where}: position value ${j}: ${pb.arr[j]} (plan) vs ${pa.arr[j]} (nudge)`);
+          assert.deepEqual(Array.from(b.index?.array || []), Array.from(a.index?.array || []), `${where}: the nudge's index`);
+          // gameplay: the authored positions and index (the authored winding where the GLB records one)
+          const gb = gameplayGeometry(b), gc = gameplayGeometry(c), qb = rawPos(gb.getAttribute('position')), qc = rawPos(gc.getAttribute('position'));
+          assert.ok(qb.arr.length === qc.arr.length && qb.arr.every((v, j) => v === qc.arr[j]), `${where}: gameplay measures the authored positions`);
+          assert.deepEqual(Array.from(gb.index?.array || []), Array.from(gc.index?.array || []), `${where}: gameplay measures the authored triangles`);
+        }
+      }
+    }
+  } finally { console.warn = warn; }
+});
+
+test('coplanar-nudge-baked: a geometry other than the baked one is left alone', async () => {
+  const name = [...NUDGE_BAKED][0], plan = JSON.parse(readFileSync(new URL(`nudge/${name}.json`, B), 'utf8'));
+  const root = await libScene(name, 0, { nudge: () => {} });
+  const lp = { ...plan.lods[0], print: `${plan.lods[0].print}x` };
+  const before = planMeshes(root).map(({ o }) => [o.geometry, o.geometry.getAttribute('position')]);
+  let warned = 0;
+  assert.equal(applyNudgePlan(root, lp, { name, warn: () => warned++ }), 0);
+  assert.equal(warned, 1);
+  planMeshes(root).forEach(({ o }, k) => assert.ok(o.geometry === before[k][0] && o.geometry.getAttribute('position') === before[k][1], 'untouched'));
 });

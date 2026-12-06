@@ -7,10 +7,15 @@
  * mission applies to its own placed instance at load, in milliseconds (the split itself took up to 0.9 s a LOD on the
  * main thread). Each LOD's plan carries the fingerprint of the geometry it was baked on.
  *
- *   node tools/art/bake-coplanar.mjs church_village_b house_halftimber_a …   (default: every asset in BAKE_OPTS)
+ * The NUDGE_BAKED assets (art/building-fixups.js) get their coplanar NUDGE baked instead (art/coplanar-nudge-baked.js):
+ * each LOD loaded as the library loads it (its authored winding registered, art/building-library.js prepareScene, then
+ * applyAssetFixups up to the nudge's point), art/coplanar-nudge.js nudgeCoplanar run there and what it wrote recorded —
+ * the plan the library applies to the template at load in its place.
+ *
+ *   node tools/art/bake-coplanar.mjs church_village_b house_halftimber_a …   (default: every asset in BAKE_OPTS and NUDGE_BAKED)
  *   node tools/art/bake-coplanar.mjs --check   (exit 1 when a plan is missing or stale: tests/unit/coplanar-baked)
  *
- * Writes assets/models/buildings/coplanar/<asset>.json.
+ * Writes assets/models/buildings/coplanar/<asset>.json (BAKE_OPTS) or assets/models/buildings/nudge/<asset>.json (NUDGE_BAKED).
  */
 import { register } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -26,16 +31,19 @@ const THREE = await import('three');
 const { readGlbArrayBuffer } = await import(pathToFileURL(join(ROOT, 'tools/glb-io.mjs')).href);
 const { GLTFLoader } = await import(pathToFileURL(join(ROOT, 'src/engine/glb-gzip.js')).href);
 const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
-const { applyAssetFixups } = await import(pathToFileURL(join(ROOT, 'src/art/building-fixups.js')).href);
+const { applyAssetFixups, NUDGE_BAKED } = await import(pathToFileURL(join(ROOT, 'src/art/building-fixups.js')).href);
+const { nudgeCoplanar } = await import(pathToFileURL(join(ROOT, 'src/art/coplanar-nudge.js')).href);
+const { captureNudge } = await import(pathToFileURL(join(ROOT, 'src/art/coplanar-nudge-baked.js')).href);
+const { registerAuthoredWinding } = await import(pathToFileURL(join(ROOT, 'src/art/gameplay-winding.js')).href);
 const { separateCoplanar } = await import(pathToFileURL(join(ROOT, 'src/art/coplanar-split.js')).href);
 const { BAKE_OPTS, PLAN_UNIT, planMeshes, lodPrint } = await import(pathToFileURL(join(ROOT, 'src/art/coplanar-baked.js')).href);
-const { BAKED_FLAG } = await import(pathToFileURL(join(ROOT, 'src/art/building-library.js')).href);
+const { BAKED_FLAG, prepareScene } = await import(pathToFileURL(join(ROOT, 'src/art/building-library.js')).href);
 
 const args = process.argv.slice(2);
 const check = args.includes('--check');
 const names = args.filter((a) => !a.startsWith('--'));
-const assets = names.length ? names : Object.keys(BAKE_OPTS);
-const OUT = join(ROOT, 'assets/models/buildings/coplanar');
+const assets = names.length ? names : [...Object.keys(BAKE_OPTS), ...NUDGE_BAKED];
+const OUT = join(ROOT, 'assets/models/buildings/coplanar'), OUT_NUDGE = join(ROOT, 'assets/models/buildings/nudge');
 
 // every building manifest (the base one and the add-ons)
 const MAN = {};
@@ -43,15 +51,38 @@ for (const f of ['manifest.json', ...(JSON.parse(readFileSync(join(ROOT, 'assets
   const p = join(ROOT, 'assets/models/buildings', f.endsWith('.json') ? f : `${f}.json`);
   if (existsSync(p)) Object.assign(MAN, JSON.parse(readFileSync(p, 'utf8')).assets || {});
 }
-if (Object.keys(MAN).length < 50) {
-  // (the add-on list lives in the code: read every manifest-*.json beside the base one)
+{
+  // (the add-on list lives in the code: read every manifest-*.json beside the base one — an asset not yet found)
   const { readdirSync } = await import('node:fs');
-  for (const f of readdirSync(join(ROOT, 'assets/models/buildings')).filter((x) => /^manifest.*\.json$/.test(x))) Object.assign(MAN, JSON.parse(readFileSync(join(ROOT, 'assets/models/buildings', f), 'utf8')).assets || {});
+  for (const f of readdirSync(join(ROOT, 'assets/models/buildings')).filter((x) => /^manifest.*\.json$/.test(x))) {
+    for (const [k, v] of Object.entries(JSON.parse(readFileSync(join(ROOT, 'assets/models/buildings', f), 'utf8')).assets || {})) if (!MAN[k]) MAN[k] = v;
+  }
 }
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: 'no-textures', loadTexture: () => Promise.resolve(null) }));
 const load = (url) => new Promise((res, rej) => loader.parse(readGlbArrayBuffer(join(ROOT, 'assets/models', url)), '', res, rej));
+const loadGltf = (url) => new Promise((res, rej) => loader.parse(readGlbArrayBuffer(join(ROOT, 'assets/models', url)), '', (g) => res(g), rej));
+
+/** A NUDGE_BAKED asset's nudge plan: every LOD loaded as the library loads it, the nudge run at its point and recorded. */
+async function bakeNudge(name) {
+  const meta = MAN[name];
+  if (!meta) throw new Error(`no such asset: ${name}`);
+  const lods = [];
+  for (let i = 0; i < meta.lods.length; i++) {
+    const t0 = performance.now();
+    const g = await loadGltf(meta.lods[i].url);
+    registerAuthoredWinding(g);
+    prepareScene(g.scene);
+    let cap = null;
+    applyAssetFixups(g.scene, name, i, 'assets/', meta, { nudge: (root) => { cap = captureNudge(root, (r) => nudgeCoplanar(r, { ground: true })); } });
+    if (!cap) throw new Error(`${name} lod${i}: the nudge did not run (not in NUDGE_BAKED?)`);
+    lods.push({ lod: i, ...cap.lod });
+    const r = cap.result;
+    console.log(`${name} lod${i}: ${cap.lod.meshes.length} meshes, ${cap.lod.meshes.reduce((s, m) => s + (m.float ? m.moves.reduce((q, V) => q + V.length / 4, 0) : m.moves.reduce((q, G) => q + G.length - 3, 0)), 0)} vertices moved, ${cap.lod.meshes.reduce((s, m) => s + m.drop.length, 0)} triangles dropped (nudge: ${r.pairs} pairs, ${r.moved} parts, ${r.doubled} doubled, ${r.left.length} left) ${(performance.now() - t0).toFixed(0)} ms`);
+  }
+  return { asset: name, tool: 'tools/art/bake-coplanar.mjs v1 (nudge)', lods };
+}
 
 /** Every triangle corner of every mesh, in root space: key → Float64Array (t*9 + k*3 + c). */
 function snapshot(root) {
@@ -122,9 +153,11 @@ async function bake(name) {
 
 let bad = 0;
 mkdirSync(OUT, { recursive: true });
+mkdirSync(OUT_NUDGE, { recursive: true });
 for (const name of assets) {
-  const plan = await bake(name);
-  const file = join(OUT, `${name}.json`);
+  const nudge = NUDGE_BAKED.has(name);
+  const plan = nudge ? await bakeNudge(name) : await bake(name);
+  const file = join(nudge ? OUT_NUDGE : OUT, `${name}.json`);
   if (check) {
     const old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
     const same = old && JSON.stringify(old.lods) === JSON.stringify(plan.lods) && JSON.stringify(old.opts) === JSON.stringify(plan.opts);

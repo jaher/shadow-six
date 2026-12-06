@@ -21,7 +21,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../engine/glb-gzip.js'; // gzip-wrapped GLBs (assets/**/*.glb)
 import { keepEncodedImages } from '../engine/texture-memory.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { applyAssetFixups, DROP_LODS } from './building-fixups.js';
+import { applyAssetFixups, DROP_LODS, NUDGE_BAKED } from './building-fixups.js';
+import { loadNudgePlan } from './coplanar-nudge-baked.js';
+import { registerAuthoredWinding } from './gameplay-winding.js';
 import { scoped, touch, sceneBytes, disposeScene } from '../engine/scoped-assets.js';
 import { libTier, libStartTier, loadLibDensity } from './lib-tiers.js';
 import { sharedLibTexture, isLibTexture, isLibImage, libTextureSwapped } from './lib-textures.js';
@@ -239,9 +241,12 @@ function loadLod(name, i) {
   if (L.pending.has(key)) return L.pending.get(key);
   if (DROP_LODS[name]?.includes(i)) { L.gltf.set(key, null); return Promise.resolve(null); } // broken LOD → next finer
   const url = L.base + 'models/' + L.manifest.assets[name].lods[i].url;
-  const p = L.loader.loadAsync(url).then((g) => {
+  // (a NUDGE_BAKED asset's nudge plan, fetched beside the GLB: art/coplanar-nudge-baked.js)
+  const plan = NUDGE_BAKED.has(name) ? loadNudgePlan(name, L.base) : null;
+  const p = Promise.all([L.loader.loadAsync(url), plan]).then(([g, nudgePlan]) => {
+    registerAuthoredWinding(g); // gameplay measures the authored triangles (art/gameplay-winding.js), before any fixup
     prepareScene(g.scene);
-    g.scene.userData.fixups = applyAssetFixups(g.scene, name, i, L.base, L.manifest.assets[name]);
+    g.scene.userData.fixups = applyAssetFixups(g.scene, name, i, L.base, L.manifest.assets[name], { nudgePlan });
     // one merged mesh per multi-primitive part for the shadow map and the AO prepass (engine/depth-merge.js); window
     // glass stays out: world/map-library.js splits it into breakable panes, a geometry of its own per building
     addDepthMerge(g.scene, { exclude: paneGlass });
@@ -277,8 +282,11 @@ const LIB_MAP = /^[a-z0-9_]+_diff$/;
  */
 export const BAKED_FLAG = /^flag(\.?\d+|_lod\d+)?$/;
 
-/** Shadows, decal layering, anisotropy, baked-flag removal. Runs once per loaded GLB (clones inherit it). */
-function prepareScene(root) {
+/**
+ * Shadows, decal layering, anisotropy, baked-flag removal. Runs once per loaded GLB (clones inherit it). (Exported for
+ * tools/art/bake-coplanar.mjs: the nudge it bakes reads the decal layering.)
+ */
+export function prepareScene(root) {
   const flags = [];
   root.traverse((o) => { if (BAKED_FLAG.test(o.name)) flags.push(o); });
   for (const f of flags) f.removeFromParent();

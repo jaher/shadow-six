@@ -344,12 +344,19 @@ def _leaf_bm(bm, w, h, t, style, r, arch=None):
     beam_bm(bm, a, b, 0.09, 0.024, up=V((0, 1, 0)))
 
 
-def _place_leaf(bm, hinge, ang, right, n):
-    """Transform local leaf (x along right, y along -n, z up) to world, rotated by ang about the hinge (z axis)."""
+def _place_leaf(bm, hinge, ang, right, n, mirrored=False):
+    """Transform local leaf (x along right, y along -n, z up) to world, rotated by ang about the hinge (z axis).
+    `mirrored`: the caller already reflected the local leaf (shutter_pair's open leaves flip their thickness to y < 0).
+    A placement that reflects in all (one leaf of every shutter pair, right-hinged and the second leaf of double doors:
+    the basis (right, -n, up) is left-handed for them) turns the faces inside out: they are reversed here, so every
+    leaf faces outward (faces audit 2026-12-04, cause 8)."""
     R = Matrix.Rotation(ang, 3, 'Z')
     M = Matrix((right, -n, V((0, 0, 1)))).transposed()
     for v in bm.verts:
         v.co = hinge + R @ (M @ v.co)
+    if (M.determinant() < 0) != mirrored:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    bm.normal_update()
 
 
 def _place_leaf_rot(bm, hinge, ang):
@@ -396,7 +403,7 @@ def shutter_pair(fr, state='open', tint=None, style='plank', name='shut'):
             # opened leaves lie against the wall: thickness grows outward, ledges face out
             for v in bm.verts:
                 v.co.y = 0.03 - v.co.y
-        _place_leaf(bm, hinge, ang, right, fr.n if state == 'closed' else -fr.n)
+        _place_leaf(bm, hinge, ang, right, fr.n if state == 'closed' else -fr.n, mirrored=state != 'closed')
         out.append(part(bm, 'wood_paint', name='%s_%d' % (name, s), mat_tint=tint, uv='beam', axis=(0, 0, 1), grime=0.6))
         # strap hinges / pintles
         bm = bmesh.new()

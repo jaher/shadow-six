@@ -1,0 +1,868 @@
+{
+ "about": "Faces the game shows from both sides (tools/art/glb-winding.mjs TWINS): the master faces audit (tools/art/faces.mjs, 2026-12-04) saw them from behind in these missions; the analysis twins its triangles seen from behind and their neighbours, in every LOD of the asset.",
+ "twins": [
+  {
+   "asset": "at_wall_segment",
+   "mats": [
+    "kit:concrete_formwork~d6d6ce"
+   ],
+   "seen": "1 defects, 4 px: m14 (37, 135)"
+  },
+  {
+   "asset": "barracks_concrete_2st",
+   "mats": [
+    "kit:cast_iron"
+   ],
+   "seen": "2 defects, 84 px: m14 (64, 69), m14 (64, 72)"
+  },
+  {
+   "asset": "blockhouse_small",
+   "mats": [
+    "kit:concrete_formwork~dbdbd3",
+    "kit:steel_painted~4c514c"
+   ],
+   "seen": "7 defects, 612 px: m14 (36, 113), m14 (37, 117), m14 (39, 118), m14 (45, 137) \u2026"
+  },
+  {
+   "asset": "boiler_house_de",
+   "mats": [
+    "kit:cast_iron"
+   ],
+   "seen": "1 defects, 4 px: m20 (99, 56)"
+  },
+  {
+   "asset": "bomb_trolley_dak",
+   "mats": [
+    "kit:veh_paint"
+   ],
+   "seen": "1 defects, 24 px: m10 (92, 45)"
+  },
+  {
+   "asset": "bridge_lift_lever",
+   "mats": [
+    "kit:cast_iron"
+   ],
+   "seen": "1 defects, 80 px: m00 (38, 23)"
+  },
+  {
+   "asset": "bridge_timber_road",
+   "mats": [
+    "kit:timber_grey"
+   ],
+   "seen": "36 defects, 480188 px: m18 (16, 92), m18 (17, 90), m18 (19, 88), m18 (20, 87) \u2026"
+  },
+  {
+   "asset": "bridge_timber_trestle",
+   "mats": [
+    "kit:timber_beam",
+    "kit:timber_grey",
+    "kit:timber_tarred"
+   ],
+   "seen": "49 defects, 195044 px: m08 (80, 30), m08 (80, 31), m08 (80, 32), m08 (80, 34) \u2026"
+  },
+  {
+   "asset": "bridge_truss_maas",
+   "mats": [
+    "kit:cast_iron",
+    "kit:steel_painted"
+   ],
+   "seen": "262 defects, 453612 px: m17 (31, 65), m17 (32, 65), m17 (33, 67), m17 (34, 66) \u2026"
+  },
+  {
+   "asset": "bulldozer_rusty",
+   "mats": [
+    "kit:rust_heavy~b2a399"
+   ],
+   "seen": "6 defects, 510 px: e04 (162, 24), e04 (163, 24), e04 (164, 23), m17 (178, 121) \u2026"
+  },
+  {
+   "asset": "bulldozer_rusty_red",
+   "mats": [
+    "kit:rust_heavy~b2a399"
+   ],
+   "seen": "2 defects, 378 px: m19 (179, 122)"
+  },
+  {
+   "asset": "casemate_h612",
+   "mats": [
+    "kit:cast_iron",
+    "kit:sand",
+    "kit:sod"
+   ],
+   "seen": "5 defects, 342 px: m14 (48, 124), m14 (48, 125), m14 (50, 123), m14 (52, 119) \u2026"
+  },
+  {
+   "asset": "casemate_h679",
+   "mats": [
+    "kit:cast_iron",
+    "kit:sand"
+   ],
+   "seen": "5 defects, 757 px: m14 (82, 97), m14 (84, 98), m14 (86, 96), m14 (90, 94) \u2026"
+  },
+  {
+   "asset": "church_village_b",
+   "mats": [
+    "kit:cast_iron",
+    "kit:granite",
+    "kit:timber_beam"
+   ],
+   "seen": "12 defects, 3157 px: e06 (12, 85), e06 (12, 88), e06 (12, 91), e06 (12, 92) \u2026"
+  },
+  {
+   "asset": "citroen11_burnt",
+   "mats": [
+    "kit:veh_wreck"
+   ],
+   "seen": "5 defects, 54 px: m16 (33, 132), m16 (33, 133), m16 (34, 133), m17 (125, 49) \u2026"
+  },
+  {
+   "asset": "citroen11_grey",
+   "mats": [
+    "kit:veh_paintc"
+   ],
+   "seen": "122 defects, 1573 px: m12 (26, 119), m12 (27, 118), m15 (100, 49), m15 (113, 110) \u2026"
+  },
+  {
+   "asset": "coal_hopper_de",
+   "mats": [
+    "kit:cast_iron",
+    "kit:paint_metal~4c423a",
+    "kit:timber_grey"
+   ],
+   "seen": "14 defects, 311465 px: m20 (83, 83), m20 (83, 86), m20 (84, 84), m20 (84, 86) \u2026"
+  },
+  {
+   "asset": "crane_jib_de",
+   "mats": [
+    "kit:cast_iron~333333",
+    "kit:paint_metal~3d3d38"
+   ],
+   "seen": "5 defects, 658 px: m20 (85, 65), m20 (85, 66), m20 (88, 66), m20 (90, 66)"
+  },
+  {
+   "asset": "crane_pillar",
+   "mats": [
+    "kit:cast_iron"
+   ],
+   "seen": "29 defects, 5432 px: e06 (150, 67), e06 (151, 68), e06 (155, 68), e06 (157, 69) \u2026"
+  },
+  {
+   "asset": "drilling_rig_ms",
+   "mats": [
+    "kit:paint_metal~999387"
+   ],
+   "seen": "23 defects, 2325 px: m11 (28, 90), m11 (28, 91), m11 (29, 90), m11 (77, 34) \u2026"
+  },
+  {
+   "asset": "drum_dump_yellow_bq",
+   "mats": [
+    "kit:cast_iron~4c5147"
+   ],
+   "seen": "1 defects, 4 px: m09 (42, 100)"
+  },
+  {
+   "asset": "fishing_boat_tarred",
+   "mats": [
+    "kit:timber_grey~d8ccbc",
+    "kit:veh_paint",
+    "kit:wood_paint"
+   ],
+   "seen": "24 defects, 4433 px: e06 (38, 57), e06 (39, 54), e06 (39, 55), e06 (39, 60) \u2026"
+  },
+  {
+   "asset": "fuel_bowser_dak",
+   "mats": [
+    "kit:cast_iron",
+    "kit:veh_paint"
+   ],
+   "seen": "8 defects, 646 px: m10 (117, 40), m10 (117, 44), m10 (118, 39), m10 (118, 43) \u2026"
+  },
+  {
+   "asset": "fuel_bowser_winter",
+   "mats": [
+    "kit:cast_iron",
+    "kit:veh_paint"
+   ],
+   "seen": "4 defects, 143 px: e07 (74, 140), e07 (75, 141), e07 (77, 140), e07 (78, 141)"
+  },
+  {
+   "asset": "fuel_tank_farm_85x63",
+   "mats": [
+    "kit:bitumen_felt",
+    "kit:paint_metal~43302b"
+   ],
+   "seen": "9 defects, 730 px: m08 (64, 66), m08 (65, 63), m08 (66, 62), m08 (66, 67) \u2026"
+  },
+  {
+   "asset": "fuel_tank_farm_9x7",
+   "mats": [
+    "kit:bitumen_felt",
+    "kit:paint_metal~43302b"
+   ],
+   "seen": "9 defects, 569 px: m08 (54, 73), m08 (55, 74), m08 (56, 69), m08 (58, 75) \u2026"
+  },
+  {
+   "asset": "fuel_tank_quay_11",
+   "mats": [
+    "kit:bitumen_felt",
+    "kit:paint_metal~65837d"
+   ],
+   "seen": "8 defects, 961 px: m13 (72, 39), m13 (73, 37), m13 (73, 40), m13 (82, 37) \u2026"
+  },
+  {
+   "asset": "fuel_tank_quay_12",
+   "mats": [
+    "kit:bitumen_felt",
+    "kit:paint_metal~65837d"
+   ],
+   "seen": "11 defects, 833 px: m13 (71, 32), m13 (71, 34), m13 (71, 35), m13 (80, 36) \u2026"
+  },
+  {
+   "asset": "garage_brick",
+   "mats": [
+    "kit:cast_iron"
+   ],
+   "seen": "8 defects, 392 px: e04 (103, 44), e04 (103, 50), e04 (115, 44), e04 (115, 50) \u2026"
+  },
+  {
+   "asset": "handcar_wood",
+   "mats": [
+    "kit:veh_paint"
+   ],
+   "seen": "6 defects, 22599 px: m04 (11, 137), m04 (12, 137), m04 (12, 138), m04 (13, 138) \u2026"
+  },
+  {
+   "asset": "harbour_tug_civil",
+   "mats": [
+    "kit:veh_paint"
+   ],
+   "seen": "22 defects, 100579 px: e06 (111, 57), e06 (112, 55), e06 (114, 59), e06 (115, 54) \u2026"
+  },
+  {
+   "asset": "horch901_burnt",
+   "mats": [
+    "kit:veh_wreck"
+   ],
+   "seen": "7 defects, 296 px: m16 (28, 137), m16 (29, 135), m16 (29, 138), m20 (132, 82) \u2026"
+  },
+  {
+   "asset": "horch901_dak",
+   "mats": [
+    "kit:veh_paintc"
+   ],
+   "seen": "2 defects, 200 px: m08 (19, 61), m08 (20, 60)"
+  },
+  {
+   "asset": "horch901_grey",
+   "mats": [
+    "kit:veh_paintc"
+   ],
+   "seen": "10 defects, 573 px: m15 (207, 61), m15 (208, 61), m15 (304, 75), m15 (305, 76) \u2026"
+  },
+  {
+   "asset": "horch901_grey_top",
+   "mats": [
+    "kit:timber_grey~ccbfb2",
+    "kit:veh_paintc"
+   ],
+   "seen": "80 defects, 1663 px: e03 (127, 50), e03 (129, 49), m15 (102, 46), m15 (105, 46) \u2026"
+  },
+  {
+   "asset": "house_adobe_redtile_n1",
+   "mats": [
+    "kit:mud~bc7f5b",
+    "kit:mud~c68c66",
+    "kit:mud~cc8460"
+   ],
+   "seen": "4 defects, 4721 px: m08 (24, 83), m08 (26, 89)"
+  },
+  {
+   "asset": "house_adobe_redtile_n2",
+   "mats": [
+    "kit:mud~c68c66",
+    "kit:mud~cc8460"
+   ],
+   "seen": "2 defects, 2031 px: m08 (28, 79), m08 (29, 85)"
+  },
+  {
+   "asset": "house_adobe_redtile_n3",
+   "mats": [
+    "kit:limewash_worn~fffcf4",
+    "kit:mud~c68c66"
+   ],
+   "seen": "5 defects, 2499 px: m08 (34, 76), m08 (36, 81), m08 (37, 76)"
+  },
+  {
+   "asset": "house_adobe_redtile_w1",
+   "mats": [
+    "kit:mud~c68c66",
+    "kit:mud~cc8460"
+   ],
+   "seen": "3 defects, 2695 px: m08 (39, 77), m08 (42, 81)"
+  },
+  {
+   "asset": "house_adobe_redtile_w2",
+   "mats": [
+    "kit:limewash_worn~fffcf4",
+    "kit:mud~bc7f5b",
+    "kit:mud~c68c66",
+    "kit:mud~cc8460",
+    "kit:mud~cc9e75"
+   ],
+   "seen": "8 defects, 11429 px: m08 (43, 82), m08 (48, 86), m08 (50, 81), m08 (50, 82)"
+  },
+  {
+   "asset": "house_belgian_brick_b",
+   "mats": [
+    "kit:cast_iron",
+    "kit:timber_beam"
+   ],
+   "seen": "19 defects, 5124 px: m17 (176, 85), m17 (181, 91), m17 (182, 79), m17 (182, 91) \u2026"
+  },
+  {
+   "asset": "house_belgian_brick_w",
+   "mats": [
+    "kit:cast_iron",
+    "kit:timber_beam"
+   ],
+   "seen": "14 defects, 1573 px: m17 (190, 86), m17 (192, 76), m17 (192, 88), m17 (193, 88) \u2026"
+  },
+  {
+   "asset": "house_coastal_normandy",
+   "mats": [
+    "kit:cast_iron",
+    "kit:fieldstone_grey"
+   ],
+   "seen": "12 defects, 3010 px: m14 (15, 81), m14 (15, 83), m14 (15, 88), m14 (16, 88) \u2026"
+  },
+  {
+   "asset": "house_domed_ms_e",
+   "mats": [
+    "kit:palm_log"
+   ],
+   "seen": "4 defects, 755 px: m11 (78, 67), m11 (78, 70), m11 (81, 67), m11 (81, 70)"
+  },
+  {
+   "asset": "house_halftimber_b",
+   "mats": [
+    "kit:cast_iron",
+    "kit:interior_dark"
+   ],
+   "seen": "21 defects, 16077 px: m18 (33, 115), m18 (36, 115), m18 (36, 122), m18 (37, 116) \u2026"
+  },
+  {
+   "asset": "house_halftimber_c",
+   "mats": [
+    "kit:cast_iron",
+    "kit:interior_dark"
+   ],
+   "seen": "44 defects, 6252 px: b00 (108, 56), b00 (108, 57), b00 (108, 63), b00 (109, 63) \u2026"
+  },
+  {
+   "asset": "house_halftimber_d",
+   "mats": [
+    "kit:cast_iron",
+    "kit:interior_dark"
+   ],
+   "seen": "13 defects, 6395 px: m18 (23, 41), m18 (25, 46), m18 (27, 34), m18 (27, 41) \u2026"
+  },
+  {
+   "asset": "house_halftimber_e",
+   "mats": [
+    "kit:interior_dark"
+   ],
+   "seen": "6 defects, 866 px: e06 (39, 104), e06 (41, 107), e06 (42, 109), e06 (44, 109)"
+  },
+  {
+   "asset": "house_tall_brick_de",
+   "mats": [
+    "kit:cast_iron"
+   ],
+   "seen": "1 defects, 20 px: m20 (110, 57)"
+  },
+  {
+   "asset": "hq_domed_ms",
+   "mats": [
+    "kit:palm_log"
+   ],
+   "seen": "5 defects, 939 px: m11 (81, 18), m11 (81, 21), m11 (84, 21), m11 (87, 18) \u2026"
+  },
+  {
+   "asset": "hut_brick_be",
+   "mats": [
+    "kit:cast_iron",
+    "kit:cast_iron~4c4c4c"
+   ],
+   "seen": "10 defects, 2085 px: e03 (120, 38), e04 (157, 41), e04 (173, 65), e04 (177, 65) \u2026"
+  },
+  {
+   "asset": "hut_timber_barrack_a",
+   "mats": [
+    "kit:timber_beam"
+   ],
+   "seen": "14 defects, 3095 px: m00 (47, 8), m00 (49, 7), m00 (51, 14), m00 (51, 8) \u2026"
+  },
+  {
+   "asset": "hut_timber_de",
+   "mats": [
+    "kit:timber_beam",
+    "kit:timber_beam~726659"
+   ],
+   "seen": "6 defects, 300 px: m20 (112, 51), m20 (113, 47), m20 (115, 46), m20 (116, 47) \u2026"
+  },
+  {
+   "asset": "jetty_timber_small",
+   "mats": [
+    "kit:cast_iron"
+   ],
+   "seen": "4 defects, 446 px: m13 (51, 68), m17 (58, 97), m18 (71, 56), m19 (58, 97)"
+  },
+  {
+   "asset": "kubelwagen_burnt",
+   "mats": [
+    "kit:veh_wreck"
+   ],
+   "seen": "3 defects, 137 px: m10 (36, 171), m10 (36, 172), m10 (37, 171)"
+  },
+  {
+   "asset": "kubelwagen_dak",
+   "mats": [
+    "kit:veh_paintc"
+   ],
+   "seen": "2 defects, 35 px: m10 (8, 40), m11 (75, 67)"
+  },
+  {
+   "asset": "kubelwagen_grey",
+   "mats": [
+    "kit:veh_paintc"
+   ],
+   "seen": "4 defects, 32 px: m15 (187, 163), m15 (223, 128), m18 (76, 168), m19 (42, 11)"
+  },
+  {
+   "asset": "kubelwagen_grey_top",
+   "mats": [
+    "kit:veh_paintc"
+   ],
+   "seen": "10 defects, 86 px: m15 (188, 67), m15 (272, 84), m15 (310, 57), m15 (328, 82) \u2026"
+  },
+  {
+   "asset": "kubelwagen_winter",
+   "mats": [
+    "kit:limewash_worn"
+   ],
+   "seen": "4 defects, 61 px: e07 (49, 135), m01 (20, 13), m04 (66, 26), m07 (31, 27)"
+  },
+  {
+   "asset": "lock_control_shack",
+   "mats": [
+    "kit:steel_painted~4c544c"
+   ],
+   "seen": "2 defects, 260 px: e04 (20, 54), m13 (34, 42)"
+  },
+  {
+   "asset": "lock_control_shack_b",
+   "mats": [
+    "kit:steel_painted~4c544c",
+    "kit:wood_paint~565c59"
+   ],
+   "seen": "2 defects, 112 px: m13 (23, 141), m13 (26, 141)"
+  },
+  {
+   "asset": "mausoleum_chapel",
+   "mats": [
+    "kit:ashlar_limestone~eae2cc",
+    "kit:cast_iron",
+    "kit:limestone_smooth~eae2cc"
+   ],
+   "seen": "3 defects, 894 px: m16 (71, 10), m16 (73, 11), m16 (73, 14)"
+  },
+  {
+   "asset": "mine_cart_rust",
+   "mats": [
+    "kit:veh_paint"
+   ],
+   "seen": "25 defects, 1194 px: e04 (47, 32), e04 (48, 32), e04 (95, 83), e04 (96, 83) \u2026"
+  },
+  {
+   "asset": "mine_office_de",
+   "mats": [
+    "kit:cast_iron~4c4c4c",
+    "kit:timber_creosote~7f7266",
+    "kit:timber_grey"
+   ],
+   "seen": "10 defects, 700 px: m20 (1, 11), m20 (1, 15), m20 (10, 10), m20 (12, 10) \u2026"
+  },
+  {
+   "asset": "mine_tipper_rust",
+   "mats": [
+    "kit:cast_iron~9e7f6b",
+    "kit:veh_paint"
+   ],
+   "seen": "14 defects, 102030 px: e04 (84, 85), e04 (85, 85), m06 (48, 4), m06 (49, 4)"
+  },
+  {
+   "asset": "minisub_biber_grey",
+   "mats": [
+    "kit:veh_paint"
+   ],
+   "seen": "7 defects, 34498 px: m13 (48, 72), m13 (51, 72), m13 (51, 74), m13 (53, 73) \u2026"
+  },
+  {
+   "asset": "nissen_hut",
+   "mats": [
+    "kit:wood_paint~f8f5e1"
+   ],
+   "seen": "2 defects, 8 px: m07 (11, 24), m07 (27, 28)"
+  },
+  {
+   "asset": "oil_tank_process_ms",
+   "mats": [
+    "kit:paint_metal~999387",
+    "kit:paint_metal~c3beb1"
+   ],
+   "seen": "70 defects, 7057 px: m11 (15, 86), m11 (15, 87), m11 (15, 88), m11 (16, 86) \u2026"
+  },
+  {
+   "asset": "opel_blitz_cargo_burnt",
+   "mats": [
+    "kit:cast_iron",
+    "kit:veh_wreck"
+   ],
+   "seen": "47 defects, 4567 px: m07 (68, 100), m07 (70, 102), m07 (71, 101), m07 (71, 102) \u2026"
+  },
+  {
+   "asset": "opel_blitz_cargo_dak",
+   "mats": [
+    "kit:timber_grey~ccbfb2",
+    "kit:veh_paintc"
+   ],
+   "seen": "7 defects, 534 px: m10 (94, 112), m10 (95, 116), m10 (97, 115), m10 (97, 117) \u2026"
+  },
+  {
+   "asset": "opel_blitz_cargo_grey",
+   "mats": [
+    "kit:timber_grey~ccbfb2",
+    "kit:veh_paintc"
+   ],
+   "seen": "115 defects, 11727 px: e01 (90, 53), e01 (90, 55), e01 (93, 54), e01 (95, 53) \u2026"
+  },
+  {
+   "asset": "opel_blitz_cargo_winter",
+   "mats": [
+    "kit:limewash_worn",
+    "kit:timber_grey~ccbfb2",
+    "kit:veh_paintc"
+   ],
+   "seen": "39 defects, 4999 px: e07 (64, 152), e07 (64, 160), e07 (64, 168), e07 (65, 153) \u2026"
+  },
+  {
+   "asset": "opel_blitz_tanker_dak",
+   "mats": [
+    "kit:cast_iron",
+    "kit:veh_paintc"
+   ],
+   "seen": "10 defects, 796 px: m08 (72, 54), m08 (73, 53), m08 (74, 51), m08 (74, 54) \u2026"
+  },
+  {
+   "asset": "opel_blitz_tanker_grey",
+   "mats": [
+    "kit:cast_iron",
+    "kit:veh_paintc"
+   ],
+   "seen": "13 defects, 479 px: m15 (341, 82), m15 (343, 83), m15 (344, 85), m15 (345, 83) \u2026"
+  },
+  {
+   "asset": "pillbox_round_be",
+   "mats": [
+    "kit:concrete_formwork~b2afa5"
+   ],
+   "seen": "13 defects, 1716 px: m17 (19, 62), m17 (20, 64), m17 (21, 60), m17 (86, 115) \u2026"
+  },
+  {
+   "asset": "pit_props_de",
+   "mats": [
+    "kit:timber_creosote~665b51"
+   ],
+   "seen": "2 defects, 159 px: m20 (16, 33), m20 (88, 53)"
+  },
+  {
+   "asset": "pithead_adit_de",
+   "mats": [
+    "kit:cast_iron",
+    "kit:timber_grey"
+   ],
+   "seen": "2 defects, 68 px: m20 (12, 31), m20 (7, 26)"
+  },
+  {
+   "asset": "r75_sidecar_dak",
+   "mats": [
+    "kit:veh_paintc"
+   ],
+   "seen": "7 defects, 5250 px: m12 (18, 118), m12 (19, 117), m12 (19, 119), m12 (20, 117)"
+  },
+  {
+   "asset": "r75_sidecar_grey",
+   "mats": [
+    "kit:veh_paintc"
+   ],
+   "seen": "186 defects, 89790 px: m06 (82, 86), m06 (83, 85), m06 (83, 86), m06 (84, 85) \u2026"
+  },
+  {
+   "asset": "r75_sidecar_winter",
+   "mats": [
+    "kit:limewash_worn"
+   ],
+   "seen": "38 defects, 17565 px: m01 (36, 12), m01 (36, 13), m01 (37, 12), m04 (122, 113) \u2026"
+  },
+  {
+   "asset": "railgun_k5_grey",
+   "mats": [
+    "kit:cast_iron",
+    "rail:rivet"
+   ],
+   "seen": "57 defects, 66512 px: m06 (100, 57), m06 (100, 58), m06 (101, 58), m06 (102, 56) \u2026"
+  },
+  {
+   "asset": "rowboat_wood",
+   "mats": [
+    "kit:timber_grey~d8ccbc",
+    "kit:timber_tarred"
+   ],
+   "seen": "109 defects, 31237 px: b00 (15, 86), b00 (15, 87), b00 (15, 90), b00 (16, 87) \u2026"
+  },
+  {
+   "asset": "sea_lock_gate",
+   "mats": [
+    "kit:steel_painted~333330"
+   ],
+   "seen": "4 defects, 1533 px: m13 (26, 49), m13 (28, 49), m13 (33, 147), m13 (34, 147)"
+  },
+  {
+   "asset": "shed_concrete",
+   "mats": [
+    "kit:cast_iron",
+    "kit:steel_painted~60605b"
+   ],
+   "seen": "2 defects, 595 px: m14 (52, 51), m14 (54, 47)"
+  },
+  {
+   "asset": "sign_sperrgebiet",
+   "mats": [
+    "kit:signs"
+   ],
+   "seen": "1 defects, 13 px: m14 (43, 38)"
+  },
+  {
+   "asset": "starter_cart_dak",
+   "mats": [
+    "kit:veh_paint"
+   ],
+   "seen": "1 defects, 43 px: m10 (105, 13)"
+  },
+  {
+   "asset": "station_halt_be",
+   "mats": [
+    "kit:cast_iron~3d4c42",
+    "kit:cast_iron~4c4c4c",
+    "kit:interior_dark"
+   ],
+   "seen": "12 defects, 3160 px: m17 (182, 36), m17 (183, 27), m17 (184, 31), m17 (186, 32) \u2026"
+  },
+  {
+   "asset": "station_rail_goods",
+   "mats": [
+    "kit:steel_painted~3f4442"
+   ],
+   "seen": "2 defects, 459 px: e04 (148, 29), e06 (152, 73)"
+  },
+  {
+   "asset": "stockade_gate",
+   "mats": [
+    "kit:steel_galv~8c7260",
+    "kit:timber_grey~c6c1b7",
+    "kit:timber_tarred"
+   ],
+   "seen": "20 defects, 2556 px: m07 (27, 63), m07 (28, 63), m07 (29, 62), m07 (29, 64) \u2026"
+  },
+  {
+   "asset": "store_domed_ic",
+   "mats": [
+    "kit:paint_metal~9e997f"
+   ],
+   "seen": "2 defects, 812 px: m10 (48, 184), m10 (50, 183)"
+  },
+  {
+   "asset": "tower_round_stone",
+   "mats": [
+    "kit:cast_iron~59595b"
+   ],
+   "seen": "2 defects, 110 px: m06 (100, 76), m06 (84, 14)"
+  },
+  {
+   "asset": "townhouse_corner_flat",
+   "mats": [
+    "kit:cast_iron"
+   ],
+   "seen": "16 defects, 4944 px: m16 (19, 61), m16 (20, 59), m16 (20, 61), m16 (22, 62) \u2026"
+  },
+  {
+   "asset": "townhouse_corner_turret",
+   "mats": [
+    "kit:cast_iron"
+   ],
+   "seen": "12 defects, 3103 px: m16 (26, 61), m16 (27, 59), m16 (27, 63), m16 (27, 64) \u2026"
+  },
+  {
+   "asset": "townhouse_corner_w",
+   "mats": [
+    "kit:cast_iron",
+    "kit:interior_dark"
+   ],
+   "seen": "32 defects, 3890 px: m16 (10, 45), m16 (10, 57), m16 (11, 59), m16 (13, 46) \u2026"
+  },
+  {
+   "asset": "townhouse_fr_stucco",
+   "mats": [
+    "kit:cast_iron",
+    "kit:interior_dark",
+    "kit:steel_galv~b2b7bf"
+   ],
+   "seen": "14 defects, 1395 px: m16 (18, 9), m16 (19, 12), m16 (19, 13), m16 (20, 1) \u2026"
+  },
+  {
+   "asset": "townhouse_stucco_be_a",
+   "mats": [
+    "kit:cast_iron",
+    "kit:interior_dark",
+    "kit:plaster_white",
+    "kit:timber_beam"
+   ],
+   "seen": "25 defects, 2634 px: m17 (195, 67), m17 (195, 68), m17 (195, 76), m17 (195, 77) \u2026"
+  },
+  {
+   "asset": "townhouse_stucco_be_b",
+   "mats": [
+    "kit:cast_iron",
+    "kit:cast_iron~4c4c4c",
+    "kit:interior_dark",
+    "kit:plaster_white",
+    "kit:timber_beam"
+   ],
+   "seen": "17 defects, 2724 px: m17 (11, 16), m17 (13, 15), m17 (13, 18), m17 (15, 12) \u2026"
+  },
+  {
+   "asset": "tram_fr_green",
+   "mats": [
+    "kit:bitumen_felt~84827f",
+    "kit:veh_paint"
+   ],
+   "seen": "10 defects, 134534 px: m16 (1, 22), m16 (2, 23), m16 (3, 23), m16 (4, 23) \u2026"
+  },
+  {
+   "asset": "tunnel_portal_ms",
+   "mats": [
+    "kit:interior_dark"
+   ],
+   "seen": "4 defects, 14613 px: m11 (54, 30), m11 (55, 29)"
+  },
+  {
+   "asset": "v2_meillerwagen",
+   "mats": [
+    "kit:steel_painted~7f8c60",
+    "kit:steel_painted~878c6b",
+    "kit:steel_painted~c6bc8c"
+   ],
+   "seen": "10 defects, 2434 px: m21 (101, 53), m21 (102, 53), m21 (90, 47), m21 (91, 47) \u2026"
+  },
+  {
+   "asset": "v2_meillerwagen_b",
+   "mats": [
+    "kit:steel_painted~5b664c",
+    "kit:steel_painted~757a5b"
+   ],
+   "seen": "5 defects, 3339 px: m21 (89, 62), m21 (89, 63), m21 (89, 64), m21 (90, 61) \u2026"
+  },
+  {
+   "asset": "v2_rocket_a4",
+   "mats": [
+    "kit:paint_metal~191919",
+    "kit:paint_metal~2d3326",
+    "kit:paint_metal~444f35",
+    "kit:paint_metal~667249",
+    "kit:paint_metal~a89e75"
+   ],
+   "seen": "34 defects, 5814 px: m20 (118, 40), m20 (119, 39), m20 (119, 40), m20 (120, 40) \u2026"
+  },
+  {
+   "asset": "villa_hq",
+   "mats": [
+    "kit:cast_iron",
+    "kit:wood_paint~8c1e19"
+   ],
+   "seen": "5 defects, 1925 px: m16 (54, 60), m16 (55, 57), m16 (55, 59), m16 (55, 62) \u2026"
+  },
+  {
+   "asset": "villa_hq_b",
+   "mats": [
+    "kit:cast_iron",
+    "kit:wood_paint~8c1e19"
+   ],
+   "seen": "4 defects, 2925 px: m16 (50, 80), m16 (53, 80), m16 (55, 81), m16 (63, 80)"
+  },
+  {
+   "asset": "wagon_covered_brown",
+   "mats": [
+    "kit:veh_paint"
+   ],
+   "seen": "65 defects, 8446 px: e06 (115, 91), e06 (115, 93), e06 (117, 94), e06 (119, 91) \u2026"
+  },
+  {
+   "asset": "wagon_flat_brown",
+   "mats": [
+    "kit:veh_paint"
+   ],
+   "seen": "10 defects, 21704 px: e06 (112, 100), e06 (113, 100), e06 (118, 100), m06 (55, 10) \u2026"
+  },
+  {
+   "asset": "wagon_open_brown",
+   "mats": [
+    "kit:veh_paint"
+   ],
+   "seen": "48 defects, 5234 px: e04 (102, 17), e04 (102, 18), e04 (108, 18), e04 (109, 17) \u2026"
+  },
+  {
+   "asset": "watchtower",
+   "mats": [
+    "kit:roof_slate"
+   ],
+   "seen": "2 defects, 516 px: m20 (121, 26), m20 (121, 27)"
+  },
+  {
+   "asset": "willys_mb_burnt",
+   "mats": [
+    "kit:veh_wreck"
+   ],
+   "seen": "2 defects, 491 px: m19 (185, 140), m19 (187, 138)"
+  },
+  {
+   "asset": "windpump_ic",
+   "mats": [
+    "kit:paint_metal~dbcca8",
+    "kit:steel_galv~ccc6b7"
+   ],
+   "seen": "4 defects, 125967 px: m10 (35, 180), m10 (35, 182)"
+  },
+  {
+   "asset": "windpump_ms",
+   "mats": [
+    "kit:paint_metal~66635b",
+    "kit:steel_galv~dbd6c6"
+   ],
+   "seen": "2 defects, 1021 px: m11 (39, 79)"
+  }
+ ],
+ "fine": [
+  "bridge_truss_maas"
+ ],
+ "aboutFine": "Assets analysed at 3 cm a pixel or finer: their thin parts are lost in the default 640 px view (the Maas truss bridge: 250 girder faces still seen from behind in M17 / M19 after the default pass)."
+}

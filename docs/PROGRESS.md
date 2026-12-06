@@ -1719,3 +1719,36 @@ b7 at t=5790.25 (stage U). The run still won at 7103.7 s, with 1 exposure.
   - In the headless run, the stretch at the V5/W1 boundary grew from 112 to 181.3 s. That is stage W's first hop,
     unchanged code, waiting for the walkers' beats; the GPU timeline has 88 s there.
   - Evidence: commandos-shots/robustness/m08-gpu/ (m08-fix.jpg, GATES.txt, verify/).
+
+## 2026-12-06: Library GLB back faces and baked nudges (art/faces-fix-glb)
+User: "Fix z fighting across all missions" (faces audit, lane 3: "check there are no missing surfaces or we see triangles
+from the back and see through objects").
+- **What changed.** 830 library GLB files (373 buildings, bridges and vehicles) had parts modelled inside out, so their
+  faces were culled and the part read as missing or see-through. `tools/art/glb-winding.mjs` turns those parts the right
+  way round and gives sheets seen from both sides a reversed twin. Gameplay still measures the authored triangles: each
+  changed primitive records them, and `src/art/gameplay-winding.js` registers them at load.
+- **Baked nudges.** 32 assets whose turned faces lay flush with a neighbour are parted by nudge plans baked offline
+  (`NUDGE_BAKED`, `tools/art/bake-coplanar.mjs`, `assets/models/buildings/nudge/*.json`, applied by
+  `src/art/coplanar-nudge-baked.js`). The load writes the moved vertices instead of searching for pairs on the main
+  thread, so no load task is added. A stale plan is skipped with a warning, which leaves the asset as on master.
+- **Snow kept as it was.** On assets drawn on the snow maps (`tools/art/glb-winding-snow.json`), no roof part, nothing
+  within 30 cm of a roof and nothing that would face up is changed. No changed face lands within 1 mm of an overlapping
+  face of another material, except in assets the load parts.
+- **Trade-off.** The snow and different-material holds apply on every map, so part of round 1's fixes are back to
+  master's state: vehicle defects 1315 → 801 (round 1 reached 79), kit leaves 493 → 91, library parts 2136 → 1242. A
+  follow-up will restore them on the non-snow maps.
+- **Verify (independent, on the merged tree).**
+  - Baked plans equal the runtime nudge for every asset and LOD, value for value. Six corrupted plans are all caught.
+  - Gameplay geometry of all 830 changed files is identical to master's (4.15 M triangles).
+  - Z-fighting: `zfight --strict` on 13 maps (Paris and M17 included) 1675 → 1528 findings, 0 added. texpass visible
+    different-texture pairs 5050 / 1278 m² → 4788 / 1150 m², no map rises. Depth jitter on 148 close-ups
+    15,610 → 14,102 px, no view worse.
+  - Snow: changed snow pixels stay within master's run-to-run noise (water, falling snow), and zoom-2 roof close-ups of 8
+    snow buildings are identical.
+  - Minor, for the follow-up: from yaw 195 the M08 trestle's braces draw darker (their twins share a baked AO texel
+    near 0). The destroyed Maas truss LOD1 has more flush deck area, with no flicker measured. A missing plan file
+    fails silently.
+- **Gates.** sim-trace plain and --pause --defer identical on 10 maps. Headless Hard and Easy WIN 0/0, identical.
+  `navcache --check all` 16/16 unchanged. render-budget draws equal to master on 7 maps. No new load task over 50 ms.
+  GPU solutions pass, m08 included. check.sh green. Assets +593 KB.
+  - Evidence: commandos-shots/faces-audit/fix-glb/r2/verify/ (sheet glb-verify.jpg).

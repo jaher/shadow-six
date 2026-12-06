@@ -16,7 +16,8 @@
  *    every smoke anchor (art/chimney-flues.js)
  *  - coplanar parts (NUDGE_ASSETS; user 2026-11-18 "Make sure there is no z-fighting in the geometry"): sills, plinth
  *    bands, trims, boards exported flush with the walls / each other → the smaller part a few mm proud
- *    (art/coplanar-nudge.js; drawn geometry only)
+ *    (art/coplanar-nudge.js; drawn geometry only) — for NUDGE_BAKED the same result written from a plan baked offline
+ *    (art/coplanar-nudge-baked.js: no search on the main thread at load)
  *  - round roofs (cones, domes: the log / stone towers, domed houses, bunker and pillbox caps, tank tops): 12-28 facet
  *    surfaces of revolution read as polygons from above → re-tessellated on the true circle (with the whole rings that
  *    continue them, a dome's bead), the analytic normal where the file is flat-shaded, the artist's own where it is
@@ -43,6 +44,7 @@ import { loadCompressedTexture } from '../engine/texture-memory.js';
 import { openChimneyFlues } from './chimney-flues.js';
 import { roundRoofs } from './round-roofs.js';
 import { nudgeCoplanar } from './coplanar-nudge.js';
+import { applyNudgePlan } from './coplanar-nudge-baked.js';
 import { separateCoplanar } from './coplanar-split.js';
 import { twoSided, CLOTH_MATERIAL } from './two-sided.js';
 import { shellTwoSided } from './ruin-dress.js';
@@ -135,6 +137,24 @@ export const NUDGE_ASSETS = new Set([
   // LIGHTS OUT e07 (zfight.mjs --mission e07): the cable-car stations' doubled painted boards, beams and trims, the snow
   // twins of the guard hut and the henhouse
   'cable_station_upper_snow', 'cable_station_lower_snow', 'guard_hut_b_snow', 'henhouse_no_snow',
+]);
+
+/**
+ * The same nudge, BAKED (art/coplanar-nudge-baked.js; tools/art/bake-coplanar.mjs writes assets/models/buildings/nudge/
+ * <asset>.json): the load writes the vertices the nudge moved instead of searching the asset's coplanar pairs on the
+ * main thread (100-300 ms a LOD for these: a long task on the loading screen). The faces audit (tools/art/glb-winding.mjs)
+ * turned parts that faced inward the right way round; they now show their faces flush with a neighbour's (copings
+ * crossing at the parapet corners, lapped roof sheets, sand skirts, shutter and door boards, ruin blocks) — and M17's
+ * townhouse window frames and shutter boards fight on both of its sides. (lighthouse_b is left out: its white and red
+ * plaster bands share 18 m² of one plane the nudge cannot part; no mission draws it.)
+ */
+export const NUDGE_BAKED = new Set([
+  'townhouse_stucco_be_a', 'townhouse_stucco_be_b', 'shed_lean_to_ms', 'villa_hq_destroyed', 'watermill_b',
+  'sandbag_bunker_thatch_bq', 'sandbag_bunker_thatch_bq_destroyed', 'dam_house_b', 'church_village_a_ruin', 'lighthouse',
+  'lighthouse_destroyed', 'fuel_tank_farm_85x63', 'fuel_tank_farm_85x63_destroyed', 'fuel_tank_farm_9x7',
+  'fuel_tank_farm_9x7_destroyed', 'house_halftimber_b', 'house_halftimber_d', 'dam_house_a', 'fuel_depot', 'hq_domed_ms',
+  'station_rail_a', 'station_rail_b', 'house_adobe_a', 'house_adobe_b', 'house_domed_ms_a', 'tank_shed_open_bq',
+  'bridge_truss_maas_destroyed', 'naust_b', 'fishing_shed_b', 'house_adobe_redtile_n1', 'house_adobe_redtile_n3', 'mill_old_a',
 ]);
 
 /**
@@ -287,9 +307,11 @@ function fixUboatConcrete(root) {
 /**
  * Apply the fixes that match `name` / `lod` to a freshly loaded scene.
  * @param {object} [meta] the asset's manifest entry (its anchors: chimney flues)
+ * @param {{nudgePlan?: object|null, nudge?: (root: THREE.Object3D) => void}} [o] `nudgePlan`: a NUDGE_BAKED asset's
+ *   baked plan (art/coplanar-nudge-baked.js loadNudgePlan); `nudge`: run in its place, at its point of the load (the bake)
  * @returns {string[]} applied fix ids (for logs/tests)
  */
-export function applyAssetFixups(root, name, lod, base = 'assets/', meta = null) {
+export function applyAssetFixups(root, name, lod, base = 'assets/', meta = null, o = {}) {
   const out = [];
   // first: the flues cut the asset's own geometry (its turf → snow swap and materials do not matter to them)
   if (meta?.anchors?.length && openChimneyFlues(root, meta.anchors, { name, lod }).length) out.push('chimney-flues');
@@ -301,6 +323,10 @@ export function applyAssetFixups(root, name, lod, base = 'assets/', meta = null)
   if (shellTwoSided(root, name)) out.push('shell-two-sided'); // the bombed shells' open walls
   if (/^uboat_pen/.test(name) && fixUboatConcrete(root)) out.push('uboat-triplanar');
   if (NUDGE_ASSETS.has(name)) { const r = nudgeCoplanar(root, { ground: true }); if (r.moved || r.doubled) out.push('coplanar-nudge'); } // after the turf → snow swap
+  else if (NUDGE_BAKED.has(name)) {
+    if (o.nudge) o.nudge(root);
+    else if (applyNudgePlan(root, o.nudgePlan?.lods?.find((q) => q.lod === lod) || null, { name })) out.push('coplanar-nudge');
+  }
   if (roundRoofs(root, lod)) out.push('round-roofs'); // every cone / dome of every asset (its own LOD's tolerance)
   if (COPLANAR_SPLIT.has(name) && separateCoplanar(root, { crossings: false, ...COPLANAR_SPLIT.get(name) }).moved) out.push('coplanar-split'); // last: on the final faces
   if (fixCoplanarParts(root, name)) out.push('coplanar-near');

@@ -19,6 +19,7 @@
  */
 
 import * as THREE from 'three';
+import { refreshAuthoredWinding } from './gameplay-winding.js';
 
 const TOUCH = 0.0005; // m: a crossing face reaching less than this past the moved one only touches it
 const PAD = 0.2; // m: how far past its faces a plane of the larger surface still counts (crossing pass)
@@ -283,6 +284,7 @@ export function liftTriangles(o, M, moves) {
   for (const nm of names) g.setAttribute(nm, grown[nm]);
   writePositions(g, grown.position, writes); // (Float32 when a moved vertex leaves the quantization box)
   g.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+  refreshAuthoredWinding(g); // (gameplay: the moved positions, the authored triangles — art/gameplay-winding.js)
 }
 
 /**

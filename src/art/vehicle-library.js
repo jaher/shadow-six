@@ -22,6 +22,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from '../engine/glb-gzip.js'; // gzip-wrapped GLBs (assets/**/*.glb)
+import { registerAuthoredWinding } from './gameplay-winding.js';
 import { keepEncodedImages } from '../engine/texture-memory.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -227,6 +228,7 @@ function loadLod(model, i, swap) {
   if (!file || !isBrowser()) { V.gltf.set(key, null); return Promise.resolve(null); }
   const url = V.base + 'models/vehicles/' + file;
   const p = loaderFor(swap).loadAsync(url).then((g) => {
+    registerAuthoredWinding(g); // gameplay measures the authored triangles (art/gameplay-winding.js), before any fixup
     prepareScene(g.scene);
     SCENE_FIXES[model]?.(g.scene);
     clothSides(g.scene); // (after canvasNear: its own canvas clones are the ones drawn)
