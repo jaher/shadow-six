@@ -137,7 +137,7 @@ export const WALKTHROUGH = {
     { cp: 'T3', who: 'greenberet', look: ['e28'], cones: ['e21', 'e22'],
       say: 'He puts b6 down on the body: a barrel hides a body. His boot prints in the sand lead there and to nothing more.' },
     { cp: 'U1', who: 'greenberet', look: ['tank_a', 'tank_b'], cones: ['e21', 'e22', 'e14'],
-      say: 'Under the next lure he crawls to b7 by the third rack and carries it east, between the fuel tanks: the one spot in reach of both and of b6.' },
+      say: 'Under the next lure he crawls to b7 by the third rack, lies flat at its side until the moment his window was judged for, and only then stands and carries it east, between the fuel tanks: the one spot in reach of both and of b6.' },
     { cp: 'V1', who: 'greenberet', cones: ['e24', 'e25'],
       say: 'Everything is set. Now out, the way he came: a hop north past the barrels...' },
     { cp: 'V2', who: 'greenberet', cones: ['e24', 'e25'],

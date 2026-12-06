@@ -1688,3 +1688,34 @@ some cars doesnt make sense in that paris mission".
   m15-quay-edges GPU test and the m15-quays unit test pass, and both fail on master. sim-trace m16, m13, m12 and
   e04 identical. `navcache --check all` 16/16 unchanged. check.sh green (3216/0).
   - Evidence: commandos-shots/canal-edges/verify/ (sheet canal-verify.jpg).
+
+## 2026-12-06: M08 solution GPU test fixed (fix/m08-solution-gpu)
+GPU tests/m08-solution and m08-fire-avoid failed on master 57bf224f8: e22 saw the Green Beret stand up beside barrel
+b7 at t=5790.25 (stage U). The run still won at 7103.7 s, with 1 exposure.
+- **Cause.** A first-parent bisect points at 04b9d4f93 (Merge feat/expansion-e05), and within it at 337ccc699:
+  `buildCliff` in `src/art/dressing.js` now puts the cliff cap's outer ring on the walls' top ring. That art fix is
+  correct (it closed a see-through slit), but it moved M8's plateau rim in the mesh-measured world. The GPU run then
+  drifted from 6688.2 to 7103.7 s, and that brought out a timing flaw the solution already had. The headless run
+  (mesh-less, with no m08 nav cache) never reaches that moment.
+- **The flaw.** `carryBarrel` checked the stand-up at a barrel from 0.6 s before the planned moment. The real rise
+  is quicker than modelled, and each crawl leg may end up to 0.6 m short (D.go's tolerance). Together they put him
+  at b7 1.5 s early, while e22 turned through north at his east halt.
+- **Fix.** Only `tools/solutions/m08.solution.mjs` and the U1 caption in `m08.walkthrough.mjs` changed.
+  - Barrel carries: the crawl is checked up to 0.6 s plus 0.7 s per leg sooner, and so is the time he lies flat at
+    the barrel. He stays flat until the first moment the stand-up was checked for.
+  - Stage V's hops are judged as if each move order came up to 0.6 s late, like a player's click. With the headless
+    jitter seeds 3, 4 and 10, he crawled past e25 at V5, on master too.
+  - `underLure` also lets a lap of e24's beat go by on every seventh try. With jitter seed 6, the knife at e28 found
+    no window in 40 lures.
+- **Verify (independent).**
+  - GPU m08-solution: won 2 of 2 runs at 6410.6 s with 0 detections and 0 exposures. m08-fire-avoid passes. On
+    master both fail with the same e22 exposure.
+  - sim-trace m08: plain and --pause --defer are identical (WIN 0/0 at 6410.57 s).
+  - Headless Hard and Easy: WIN 0/0 at 10135.9 s. Delays of 0, 1500 and 3000 ms and jitter seeds 1 to 5 also
+    WIN 0/0.
+  - The debug SOLUTION replay from a cold link (m08@auto) passes. check.sh is green (3217/0).
+  - Quiet stretches over 110 s in the GPU run: 7 before, 5 now. The longest went from 333.6 to 234.9 s; it is
+    V4 to V5, two lures and a skipped lap.
+  - In the headless run, the stretch at the V5/W1 boundary grew from 112 to 181.3 s. That is stage W's first hop,
+    unchanged code, waiting for the walkers' beats; the GPU timeline has 88 s there.
+  - Evidence: commandos-shots/robustness/m08-gpu/ (m08-fix.jpg, GATES.txt, verify/).

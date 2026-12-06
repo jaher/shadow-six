@@ -317,7 +317,11 @@ export function routeSafe(D, role, pts, o) { return withMirrors(() => drain(rout
 function drain(it) { for (;;) { const r = it.next(); if (r.done) return r.value; } }
 /** routeSafe as a generator: it may hand the frame back (yield) between two viewers — a look sliced over frames */
 export function* routeSafeG(D, role, pts, { speed = 0.9, low = true, delay = 0.2, step = 0.3, pad = 1.5, slack = [-0.6, 1.2], hold = 0, minDist = 5,
-  except = [], victim = null, standLast = 0, from = null, why = null, all = globalThis.process?.env?.WHYALL, body = false, expand = true, lat = 0, fan = false } = {}) {
+  except = [], victim = null, standLast = 0, from = null, why = null, all = globalThis.process?.env?.WHYALL, body = false, expand = true, lat = 0, fan = false,
+  lag = 0, clicks = null } = {}) {
+  // (`lag`: s each move order may add — a player's click, up to 0.6 s late: the samples of a leg are checked that much
+  // later again per order given by then, the hold at the end per order of the whole way; `clicks`: the points of `pts`
+  // that are orders (default all of them; the planner's corners between them are not))
   const w = D.world, u = D.c(role);
   // (the way his feet will really go: each leg as the path planner lays it)
   if (expand && pts.length) pts = planned(D, role, pts, from ?? [u.x, u.z]);
@@ -325,16 +329,18 @@ export function* routeSafeG(D, role, pts, { speed = 0.9, low = true, delay = 0.2
   let [x, z] = from ?? [u.x, u.z], t = delay;
   let total = 0;
   { let px0 = x, pz0 = z; for (const [px, pz] of pts) { total += Math.hypot(px - px0, pz - pz0); px0 = px; pz0 = pz; } }
-  let run = 0;
-  samples.push([x, z, t, low && (standLast <= 0 || total > standLast)]);
-  for (const [px, pz, pause = 0] of pts) {
+  let run = 0, c = lag > 0 ? 1 : 0; // (c: the orders given by the time he walks a leg)
+  samples.push([x, z, t, low && (standLast <= 0 || total > standLast), 0]);
+  for (const p of pts) {
+    const [px, pz, pause = 0] = p;
     const L = Math.hypot(px - x, pz - z), n = Math.max(1, Math.ceil(L / step));
-    for (let k = 1; k <= n; k++) samples.push([x + ((px - x) * k) / n, z + ((pz - z) * k) / n, t + (L * k) / n / speed, low && (standLast <= 0 || run + (L * k) / n < total - standLast)]);
+    for (let k = 1; k <= n; k++) samples.push([x + ((px - x) * k) / n, z + ((pz - z) * k) / n, t + (L * k) / n / speed, low && (standLast <= 0 || run + (L * k) / n < total - standLast), c]);
     t += L / speed; x = px; z = pz; run += L;
-    for (let h = 0.5; h <= pause + 1e-6; h += 0.5) samples.push([x, z, t + h, low]);
+    for (let h = 0.5; h <= pause + 1e-6; h += 0.5) samples.push([x, z, t + h, low, c]);
     t += pause;
+    if (c && (!clicks || clicks.has(p))) c++;
   }
-  for (let h = 0.5; h <= hold + 1e-6; h += 0.5) samples.push([x, z, t + h, low && standLast <= 0]);
+  for (let h = 0.5; h <= hold + 1e-6; h += 0.5) samples.push([x, z, t + h, low && standLast <= 0, c && c - 1]);
   let bad = false; // (`all`: debugging, every viewer that fails it is listed in `why`)
   viewers: for (const e of w.enemies) {
     if (!e.alive || e.removed || !e.vision || except.includes(e.tag) || e.incapacitated) continue;
@@ -345,11 +351,12 @@ export function* routeSafeG(D, role, pts, { speed = 0.9, low = true, delay = 0.2
     // walker's pace and turns drift from the prediction: the full slack)
     const [s0, s1] = moving ? slack : [Math.max(slack[0], -0.6), Math.min(slack[1], 0.6)];
     const post = moving ? null : { x: e.x, z: e.z, hs: [e.heading] };
-    for (const [sx, sz, st, slow] of samples) {
+    for (const [sx, sz, st, slow, sc] of samples) {
       // (a posted man stays where he is: a spot out of his reach is out of it at every moment of the slack)
       if (post !== null && Math.hypot(post.x - sx, post.z - sz) > far + pad) continue;
       let y = null; // (the ground's height at the spot: once)
-      for (let o = s0; o <= s1 + 1e-6; o += moving ? 0.3 : 0.05) { // (a post's sweep: densely, its cone may touch a spot only for an instant)
+      const s1c = sc ? s1 + lag * sc : s1;
+      for (let o = s0; o <= s1c + 1e-6; o += moving ? 0.3 : 0.05) { // (a post's sweep: densely, its cone may touch a spot only for an instant)
         const tt = Math.max(0, st + o);
         const q = moving ? predict(e, tt) : post;
         const dd = Math.hypot(q.x - sx, q.z - sz);
@@ -478,7 +485,7 @@ const beside = (e, off, d = 1) => [e.x + Math.cos(e.heading + off) * d, e.z + Ma
  * (sand), all in one window: the rising (he stands up out of the mound, then drops flat), the crawl and the dig must
  * stay out of every cone. Buried, nobody sees him (only the men who watched him dig, and nobody does).
  */
-async function hop(D, pts, { maxWait = 300, pad = 0.5, minDist = 3, when = null, bury = true, slack = [-0.3, 0.9], fan = false } = {}) {
+async function hop(D, pts, { maxWait = 300, pad = 0.5, minDist = 3, when = null, bury = true, slack = [-0.3, 0.9], fan = false, lag = 0 } = {}) {
   const gb = D.c('greenberet');
   const RISE = CONFIG.abilities.rise ?? 1.0, UP = RISE + (CONFIG.units.stanceDown ?? 0.5) + 0.3, DIG = (CONFIG.abilities.dig ?? 2.0) + 0.6;
   const why = [], whys = [];
@@ -495,7 +502,7 @@ async function hop(D, pts, { maxWait = 300, pad = 0.5, minDist = 3, when = null,
       // (he is still under the sand for the rise itself, CONFIG.abilities.rise s; then he stands until he drops flat)
       // (our own timing is exact and the walkers' predictions good to half a metre: a tight slack for the moment he stands)
       if (up && !(yield* routeSafeG(D, 'greenberet', [], { from: [gb.x, gb.z], low: false, hold: up - RISE, delay: RISE, pad, minDist, why, slack: [Math.min(-0.5, slack[0]), Math.max(0.9, slack[1])], fan }))) return false;
-      return yield* routeSafeG(D, 'greenberet', way, { delay: up + 0.2, hold: bury ? DIG : 3, pad, minDist, why, standLast: -1, slack });
+      return yield* routeSafeG(D, 'greenberet', way, { delay: up + 0.2, hold: bury ? DIG : 3, pad, minDist, why, standLast: -1, slack, lag, clicks: lag ? new Set(pts) : null });
     })();
   }, maxWait, `GB hops to (${pts[pts.length - 1]})`).catch((e) => { throw new Error(`${e.message} [${whys.join(' | ')}]`); });
   const HD = globalThis.process?.env?.HOPDBG;
@@ -970,18 +977,35 @@ async function carryBarrel(D, id, to, { pre = [], post = [], bury = true, maxWai
   const gb = D.c('greenberet'), w = D.world;
   const b = w.interactables.find((i) => (i.tag ?? i.spawn?.id) === id);
   const why = [], whys = [];
-  let nx = 0;
+  // (he stands up at the barrel no sooner than the window was checked for: barrelPlan's `out.stand`, the earliest moment
+  // its slack covers; `early` s of lying flat at its side before that are checked too — a crawl whose legs each end up to
+  // 0.6 m short and a rise quicker than modelled put him there early: M8 2026-12, the GB stood up beside b7 1.5 s before
+  // his planned moment, 0.9 s before anything was checked, as e22's turn at his E halt swept over him)
+  const plan = {}, early = EARLY_RISE + EARLY_LEG * pre.length;
+  let decided = null, nx = 0;
   await untilLook(D, () => {
     if (D.t < nx) return false;
     nx = D.t + 0.25;
     if (why.length) { whys.push(`${D.t.toFixed(1)}:${why.join(' ')}`); if (whys.length > 5) whys.shift(); if (globalThis.process?.env?.WHY) D.log(`  why barrel ${id}: ${whys[whys.length - 1]}`); }
     why.length = 0;
     if (when && !when()) { why.push('when'); return false; }
-    return (function* () { return (yield* barrelPlanG(D, b, to, { pre, post, bury, pad, why })) != null; })();
+    return (function* () {
+      const done = yield* barrelPlanG(D, b, to, { pre, post, bury, pad, why, early, out: plan });
+      if (done == null) return false;
+      decided = D.t;
+      return true;
+    })();
   }, maxWait, `window to move ${id}`).catch((e) => { throw new Error(`${e.message} [${whys.join(' | ')}]`); });
-  await doBarrel(D, b, to, { pre, post, bury, onBody });
+  await doBarrel(D, b, to, { pre, post, bury, onBody, standAt: decided + plan.stand });
   return b;
 }
+
+/** s a move order may come late: a player's click (the robustness probe's hesitation, 0–0.6 s before each move) */
+const CLICK_LAG = 0.6;
+/** s a buried GB may be out of the sand and crawling sooner than barrelPlan's rise (UP + 0.2) has him */
+const EARLY_RISE = 0.6;
+/** s each crawl leg may end sooner than modelled: D.go's 0.6 m arrival tolerance at 0.9 m/s, and the corner cut with it */
+const EARLY_LEG = 0.7;
 
 /**
  * The barrel run's window check: from the GB where he is (or `from`, at `t0` s from now; `buried` there or not), out
@@ -991,9 +1015,12 @@ async function carryBarrel(D, id, to, { pre = [], post = [], bury = true, maxWai
  */
 function barrelPlan(D, b, to, o) { return withMirrors(() => drain(barrelPlanG(D, b, to, o))); }
 /** barrelPlan as a generator (its window checks routeSafeG) */
-function* barrelPlanG(D, b, to, { pre = [], post = [], bury = true, pad = 0.5, why = null, from = null, t0 = 0, buried = null, except = [], walkPre = false, late = 0, lag = 0 } = {}) {
+function* barrelPlanG(D, b, to, { pre = [], post = [], bury = true, pad = 0.5, why = null, from = null, t0 = 0, buried = null, except = [], walkPre = false, late = 0, lag = 0, early = 0, out = null } = {}) {
   // (`late`: s he may be behind the plan when it starts; `lag`: s more each move order may add, a player's clicks — the
   // cones are checked that much later too, phase by phase)
+  // (`early`: s he may be ahead of it on the crawl to the barrel — he then lies at its side until `out.stand` s from now,
+  // the first moment the standing below is checked for (doBarrel `standAt`); the crawl is checked that much sooner too,
+  // and the lying there)
   const sl = (k) => [-0.6, 1.2 + late + lag * k];
   const gb = D.c('greenberet');
   const RISE = CONFIG.abilities.rise ?? 1.0, UP = RISE + (CONFIG.units.stanceDown ?? 0.5) + 0.3, DIG = (CONFIG.abilities.dig ?? 2.0) + 0.6;
@@ -1006,7 +1033,10 @@ function* barrelPlanG(D, b, to, { pre = [], post = [], bury = true, pad = 0.5, w
   if (up && !(yield* routeSafeG(D, 'greenberet', [], { ...o, from: start, low: false, hold: up - RISE, delay: t0 + RISE, slack: [-0.3, 0.6 + late] }))) return null;
   const preSp = walkPre ? 2.25 : 0.9;
   const t1 = t0 + up + 0.2 + len(pre, start) / preSp + (walkPre ? (CONFIG.units.stanceUp ?? 0.6) : 0);
-  if (!(yield* routeSafeG(D, 'greenberet', walkPre ? [[start[0], start[1], CONFIG.units.stanceUp ?? 0.6], ...pre] : pre, { ...o, from: start, delay: t0 + up + 0.2, hold: 0, low: !walkPre, speed: preSp, standLast: walkPre ? 0 : -1, slack: sl(pre.length) }))) return null;
+  const slPre = early > 0 ? [-0.6 - early, sl(pre.length)[1]] : sl(pre.length);
+  if (!(yield* routeSafeG(D, 'greenberet', walkPre ? [[start[0], start[1], CONFIG.units.stanceUp ?? 0.6], ...pre] : pre, { ...o, from: start, delay: t0 + up + 0.2, hold: 0, low: !walkPre, speed: preSp, standLast: walkPre ? 0 : -1, slack: slPre }))) return null;
+  if (early > 0 && !walkPre && !(yield* routeSafeG(D, 'greenberet', [], { ...o, from: pre.length ? pre[pre.length - 1] : start, delay: Math.max(0, t1 - early), hold: early, slack: sl(pre.length) }))) return null;
+  if (out) out.stand = t1 + sl(pre.length)[0];
   // up, the pick-up, the carry and the drop, standing
   const hold1 = (walkPre ? 0 : (CONFIG.units.stanceUp ?? 0.6)) + C.pick + 0.3 + 0.6; // (+ his turn round with it)
   if (!(yield* routeSafeG(D, 'greenberet', [], { ...o, from: at, low: false, delay: t1, hold: hold1, slack: sl(pre.length) }))) return null;
@@ -1017,12 +1047,14 @@ function* barrelPlanG(D, b, to, { pre = [], post = [], bury = true, pad = 0.5, w
 }
 
 /** Carry it out (barrelPlan's moves): `onBody` — put it down on that body (it hides him) instead of on the sand. */
-async function doBarrel(D, b, to, { pre = [], post = [], bury = true, onBody = null, walkPre = false } = {}) {
+async function doBarrel(D, b, to, { pre = [], post = [], bury = true, onBody = null, walkPre = false, standAt = null } = {}) {
   const gb = D.c('greenberet');
   if (gb.buried) { D.ability('greenberet', 'shovel'); await D.until(() => !gb.buried && !gb.currentAction, 5, 'GB out of the sand'); }
   if (walkPre) await D.stance('greenberet', 'stand');
   else if (gb.stance !== 'crawl') await D.stance('greenberet', 'crawl');
   for (const p of pre) await D.go('greenberet', p[0], p[1], { tol: 0.6 });
+  // (`standAt`: not before the first moment the window was checked for — there early, he lies flat at the barrel till then)
+  if (standAt != null && D.t < standAt) await D.until(() => D.t >= standAt - 1e-6, standAt - D.t + 5, 'GB up on the window\'s beat');
   await D.stance('greenberet', 'stand');
   D.ability('greenberet', 'hand', b);
   await D.until(() => gb.carrying === b, 10, `GB picks up ${b.tag}`);
@@ -1051,9 +1083,11 @@ async function underLure(D, job, { tries = 30, label = 'lure' } = {}) {
   const staring = (e) => e.alive && e.brain.state === 'DECOY' && e.brain.phase === 'stare';
   const back = (e) => !e.alive || (e.brain.state === 'IDLE' && !e.brain.distractedBy);
   for (let k = 1; k <= tries; k++) {
-    // (every third try a lap of e24's beat is let go by: the other men's beats come round to other moments of the lure)
+    // (every third try a lap of e24's beat is let go by: the other men's beats come round to other moments of the lure;
+    // and every seventh: three tries alone, two lures and a lap, can take a whole number of the other beats — e28's,
+    // e21's, e22's — and bring the same three moments round for good: e28 never knifed in 40 lures, jitter seed 6)
     const gate = () => back(e24) && back(e25) && e24.isMoving && Math.cos(e24.heading) < -0.8 && e24.x < 53 && e24.x > 50 && e25.x < 46;
-    if (k % 3 === 0) { await D.until(gate, 400, 'e24 past'); await D.wait(8); }
+    if (k % 3 === 0 || k % 7 === 0) { await D.until(gate, 400, 'e24 past'); await D.wait(8); }
     await D.until(gate, 400, `e24 coming W along the wire (${label})`);
     D.ability('greenberet', 'decoyToggle');
     await D.until(() => staring(e24) && staring(e25), 60, 'e24 and e25 at the decoy');
@@ -1599,7 +1633,9 @@ export const STAGES = [
   ['V', 'Out of the store', async (D) => {
     // the way in, backwards, a hop at a time under the lures: N past b6 and b5 to the wire, W along its inside, round
     // its W end behind the two lured walkers and back to the spot E of the decoy
-    const out = (leg, label) => underLure(D, async (until) => { await hop(D, leg, { maxWait: Math.max(1, until - D.t - 20) }); return true; }, { label, tries: 20 });
+    // (each hop judged with a player's clicks, up to CLICK_LAG s late each: V5's seven orders round the wire's end put
+    // him up to 4 s behind the plan, crawling past e25 as he walked back from the decoy — jitter seeds 3, 4, 10)
+    const out = (leg, label) => underLure(D, async (until) => { await hop(D, leg, { maxWait: Math.max(1, until - D.t - 20), lag: CLICK_LAG }); return true; }, { label, tries: 20 });
     await out([[56.8, 52.3], [56.3, 51.8]], 'V1');
     D.checkpoint('V1 GB N of the racks');
     await out([[56.3, 47.3], [56, 40.8]], 'V2');
