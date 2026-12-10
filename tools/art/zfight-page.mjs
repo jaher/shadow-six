@@ -99,10 +99,16 @@ export function geometric(game, o = {}) {
   const minPx = o.minPx ?? 6;
   let ab = [], c = [];
   let tests = 0;
+  // texture identity of every coplanar pair (user: "No two coplanar surfaces with different texture"): same-texture
+  // pairs render identically wherever they overlap (excluded unless they flicker); different-texture ones count
+  const looks = new Map();
+  const tex = (grp) => Z.pairTexture(T, grp, { looks });
+  let tTex = 0;
   if (!only || only.has('a') || only.has('b') || only.has('d')) {
     const raw = Z.coplanarScan(T, B, model, { minPx: 0.05, pad: o.pad ?? 0.004 });
     tests = raw.tests;
-    ab = Z.coplanarFindings(T, raw, model, vis);
+    ab = Z.coplanarFindings(T, raw, model, vis, { tex: o.tex === false ? null : (grp) => { const q = performance.now(); const r = tex(grp); tTex += performance.now() - q; return r; } });
+    tTex = Math.round(tTex);
     if (H) for (const f of ab) { if (f.kind !== 'a') continue; const h = H(f.point.x, f.point.z); if (h != null && Math.abs(f.point.y - h) < 0.12) f.kind = 'd'; }
   }
   const t3 = performance.now();
@@ -112,20 +118,32 @@ export function geometric(game, o = {}) {
     const s = Z.terrainScan(T, H, terrMat, model, {});
     samples = s.length;
     c = Z.terrainFindings(T, s, model, vis);
+    // a face on the terrain is another texture than the terrain's splat unless it IS the terrain's material
+    const terrMats = new Set(terr.flatMap((r) => (Array.isArray(r.object.material) ? r.object.material : [r.object.material])));
+    const byId = new Map(surf.map((r) => [`${r.path}${r.instance >= 0 ? '#' + r.instance : ''}`, r]));
+    for (const f of c) {
+      const rec = byId.get(f.a.id);
+      const ms = rec ? (Array.isArray(rec.object.material) ? rec.object.material : [rec.object.material]) : [];
+      const same = ms.length > 0 && ms.every((m) => terrMats.has(m));
+      f.tex = { checked: 1, terrain: true, sameMat: same, sameLook: same, a: f.a.mat, b: 'terrain' };
+      f.sameTexture = same;
+    }
   }
   const t4 = performance.now();
   let findings = [...ab, ...c].filter((f) => (!only || only.has(f.kind)));
-  const dropped = { hidden: findings.filter((f) => !f.visible).length, small: findings.filter((f) => f.visible && f.px < minPx).length };
+  const brief = (f) => ({ kind: f.kind, a: f.a, b: f.b, point: f.point, px: f.px, pxAll: f.pxAll, area: f.area, sameTexture: f.sameTexture, tex: f.tex ? { sameMat: f.tex.sameMat, sameLook: f.tex.sameLook, uvMax: f.tex.uvMax, attrDiff: f.tex.attrDiff } : undefined });
+  const covered = findings.filter((f) => !f.visible), tiny = findings.filter((f) => f.visible && f.px < minPx);
+  const dropped = { hidden: covered.length, small: tiny.length };
   findings = findings.filter((f) => f.visible && f.px >= minPx);
   for (const f of findings) f.severity = Z.severityOf(f);
   ST.geo = { recs, T, B, TT, TB, H, model };
   const cats = {};
   for (const r of recs) cats[r.cls] = (cats[r.cls] || 0) + 1;
   return {
-    findings,
+    findings, covered: covered.map(brief), tiny: tiny.map(brief),
     model: model.describe(),
     stats: { surfaces: surf.length, records: recs.length, categories: cats, triangles: T.n, terrainTriangles: TT?.n ?? 0, pairTests: tests, terrainSamples: samples, dropped,
-      ms: { collect: Math.round(t1 - t0), bvh: Math.round(t2 - t1), coplanar: Math.round(t3 - t2), terrain: Math.round(t4 - t3) } },
+      ms: { collect: Math.round(t1 - t0), bvh: Math.round(t2 - t1), coplanar: Math.round(t3 - t2), texture: tTex, terrain: Math.round(t4 - t3) } },
   };
 }
 
@@ -165,8 +183,23 @@ function idSetup(scene, roots, opts = {}) {
   };
   for (const c of scene.children) visit(c, '');
   const cache = new Map();
-  const idMat = (m, id) => {
-    const k = `${id}|${m.uuid}`;
+  // (a geometry that declares the attributes its shader discards below 0 — userData.discard, zfight-core
+  // discardAttributes — draws its id with the same cut: what the game never draws cannot flicker)
+  const cutKey = (g) => (Array.isArray(g?.userData?.discard) ? g.userData.discard.filter(([nm]) => g.attributes[nm]).map(([nm, c]) => `${nm}:${g.attributes[nm].itemSize}:${c ?? 0}`).join(',') : '');
+  const withCut = (x, key) => {
+    const D = key.split(',').map((q) => q.split(':'));
+    const T = { 1: 'float', 2: 'vec2', 3: 'vec3', 4: 'vec4' }, C = 'xyzw';
+    x.onBeforeCompile = (sh) => {
+      sh.vertexShader = D.map(([nm, k], i) => `attribute ${T[k]} ${nm};\nvarying float vZfCut${i};\n`).join('') + sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n' + D.map(([nm, k, c], i) => `vZfCut${i} = ${nm}${+k > 1 ? '.' + C[+c] : ''};`).join('\n'));
+      sh.fragmentShader = D.map((_, i) => `varying float vZfCut${i};\n`).join('') + sh.fragmentShader.replace('void main() {',
+        'void main() {\n' + D.map((_, i) => `if (vZfCut${i} < 0.0) discard;`).join('\n'));
+    };
+    x.customProgramCacheKey = () => `zfcut:${key}`;
+    return x;
+  };
+  const idMat = (m, id, g) => {
+    const ck = cutKey(g), k = `${id}|${m.uuid}|${ck}`;
     let x = cache.get(k);
     if (!x) {
       x = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(((id >> 16) & 255) / 255, ((id >> 8) & 255) / 255, (id & 255) / 255, THREE.LinearSRGBColorSpace),
@@ -174,13 +207,14 @@ function idSetup(scene, roots, opts = {}) {
         polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits,
         blending: THREE.NoBlending, fog: false, toneMapped: false, colorWrite: m.colorWrite, visible: m.visible });
       if ((m.alphaTest ?? 0) > 0 && m.map) { x.map = m.map; x.alphaTest = m.alphaTest; x.color.setRGB(1, 1, 1); x.userData.idTex = true; }
+      if (ck) withCut(x, ck);
       cache.set(k, x);
     }
     return x;
   };
   for (const e of meshes) {
     const arr = Array.isArray(e.orig) ? e.orig : [e.orig];
-    const ids = arr.map((m) => (m ? idMat(m, e.id) : m));
+    const ids = arr.map((m) => (m ? idMat(m, e.id, e.o.geometry) : m));
     e.idm = Array.isArray(e.orig) ? ids : ids[0];
   }
   return {
@@ -478,18 +512,24 @@ function cropImages(fv, c, T, o = {}) {
 
 // ------------------------------------------------------------------ confirmation + crops of the real frame at a finding
 
-/** Zoom for a finding's close look: 4 for a spot under 3 m, 2 under 8 m, else 1. */
+/** Zoom for an inspection close look (opt-in --zoom4; snap's fallback): 4 for a spot under 3 m, 2 under 8 m, else 1. */
 const zoomFor = (f) => {
   const size = f.box ? Math.max(f.box.max[0] - f.box.min[0], f.box.max[2] - f.box.min[2], 0.2) : 1;
   return size < 3 ? 4 : size < 8 ? 2 : 1;
 };
 
+/** The view target (ground point) that puts world point p at the centre of the view ALONG the view direction. */
+function aimOf(F, p, yaw) {
+  const a = (yaw * Math.PI) / 180, e = (F.pitch * Math.PI) / 180, d = [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
+  const k = p.y / d[1];
+  return [p.x - d[0] * k, p.z - d[2] * k];
+}
+
 /** Put the game view on a finding (aim at the ground point under it ALONG the view) and run the flicker test there. */
 function lookAt(game, f, zoom, yaw, ids) {
   const F = cameraFacts(game);
-  const a = (yaw * Math.PI) / 180, e = (F.pitch * Math.PI) / 180, d = [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
-  const k = f.point.y / d[1];
-  const { cam, target } = gameView(game, f.point.x - d[0] * k, f.point.z - d[2] * k, zoom, yaw);
+  const [x, z] = aimOf(F, f.point, yaw);
+  const { cam, target } = gameView(game, x, z, zoom, yaw);
   const R = renderSession(game);
   R.T = targets(F.vpW, F.vpH);
   let fv;
@@ -498,26 +538,29 @@ function lookAt(game, f, zoom, yaw, ids) {
   return { cam, target, fv, R };
 }
 
-/** Screen points (px) of a finding's sample points in `cam` (null when off the view). */
-function project(cam, pts, w, h) {
+const _q = new THREE.Vector3();
+/** Screen points (px) of a finding's sample points in `cam` (null when off the view, or within `margin` px of its edge). */
+function project(cam, pts, w, h, margin = 0) {
   return pts.map((p) => {
-    const q = new THREE.Vector3(p[0], p[1], p[2]).project(cam);
+    const q = _q.set(p[0], p[1], p[2]).project(cam);
     const x = ((q.x + 1) / 2) * w, y = ((1 - q.y) / 2) * h;
-    return x >= 0 && y >= 0 && x < w && y < h && q.z > -1 && q.z < 1 ? [x, y] : null;
+    return x >= margin && y >= margin && x < w - margin && y < h - margin && q.z > -1 && q.z < 1 ? [x, y] : null;
   });
 }
 
+let STAMP = null, STAMP_N = 0;
 /** Flicker hits within r px of the projected points; ids flipping there. */
 function nearHits(fv, sp, w, h, r = 8, own = null) {
   let n = 0, mine = 0;
-  const seen = new Uint8Array(w * h), pairs = new Map();
+  if (!STAMP || STAMP.length !== w * h || STAMP_N > 2e9) { STAMP = new Int32Array(w * h); STAMP_N = 0; }
+  const tag = ++STAMP_N, pairs = new Map();
   for (const p of sp) {
     if (!p) continue;
     for (let y = Math.max(0, Math.round(p[1] - r)); y <= Math.min(h - 1, Math.round(p[1] + r)); y++) {
       for (let x = Math.max(0, Math.round(p[0] - r)); x <= Math.min(w - 1, Math.round(p[0] + r)); x++) {
         const i = y * w + x;
-        if (seen[i] || !fv.hit[i]) continue;
-        seen[i] = 1; n++;
+        if (STAMP[i] === tag || !fv.hit[i]) continue;
+        STAMP[i] = tag; n++;
         const a = fv.id0[i], b = fv.id1[i];
         if (own && (own.has(a) || own.has(b))) mine++;
         if (a !== b && a && b) { const k = a < b ? `${a}|${b}` : `${b}|${a}`; pairs.set(k, (pairs.get(k) || 0) + 1); }
@@ -527,52 +570,132 @@ function nearHits(fv, sp, w, h, r = 8, own = null) {
   return { n, mine, pairs };
 }
 
-/** The id-pass ids of a finding's two meshes (by scene path; an instance shares its mesh's id). */
-function ownIds(ids, f) {
-  const want = new Set([f.a?.id, f.b?.id].filter(Boolean).map((x) => String(x).replace(/#\d+$/, '')));
+/** id-pass ids by scene path (an instance shares its mesh's id) and the terrain's ids. */
+function idIndex(ids) {
+  const byPath = new Map(), terrain = [];
+  ids.info.forEach((m, i) => { if (!m) return; if (!byPath.has(m.path)) byPath.set(m.path, []); byPath.get(m.path).push(i); if (m.cls === 'terrain') terrain.push(i); });
+  return { byPath, terrain };
+}
+/** The id-pass ids of a finding's two meshes. */
+function ownIds(ids, f, index = idIndex(ids)) {
   const out = new Set();
-  ids.info.forEach((m, i) => { if (m && (want.has(m.path) || (f.kind === 'c' && m.cls === 'terrain'))) out.add(i); });
+  for (const x of [f.a?.id, f.b?.id]) if (x) for (const i of index.byPath.get(String(x).replace(/#\d+$/, '')) || []) out.add(i);
+  if (f.kind === 'c') for (const i of index.terrain) out.add(i);
   return out;
 }
 
 /**
- * Empirical confirmation of a geometric finding at its own spot: the flicker test at its best yaws (up to `maxYaws`, the
- * default camera yaw first) at a close zoom, counting the flicker hits within 8 px of its sample points. Also tells
- * whether the player can get it on screen at all (the camera clamp keeps the view within a few metres of the map).
- * @returns {{status:'confirmed'|'unseen'|'offscreen', near:number, yaw:number|null, zoom:number, tried:number[], pairs:object[]}}
+ * Empirical confirmation of geometric findings at the PLAYER's zooms (the game allows cfg.zoomLevels, closest 2): each
+ * finding is looked at from the default camera (default zoom at the default yaw), then at the closest player zoom from
+ * its visible yaws (the default yaw first, up to `maxYaws`) until its own meshes flicker within 8 px of its sample
+ * points. `closeZoom` (opt-in, e.g. 4: closer than the player can zoom) adds an inspection look for spots under 3 m.
+ *
+ * Budget and order: whether the camera clamp lets the player put a spot on screen is worked out first without
+ * rendering (`offscreen` costs nothing), the spots on screen are looked at biggest first, and every rendered view
+ * decides every pending finding whose sample points all lie inside it (16 px from its edges): one view serves the
+ * findings around it. `cap` = the number of views rendered (all passes).
+ * @returns {object[]} per finding {status: 'confirmed'|'unseen'|'offscreen'|'unchecked', near, nearAll, yaw, zoom,
+ *   z1: {status, near, yaw}, z2: {…}, z4?: {…}, pairs}
  */
-export function confirm(game, f, o = {}) {
+export function confirmAll(game, fs, o = {}) {
   const F = cameraFacts(game);
-  const zoom = o.zoom ?? zoomFor(f);
-  const ys = (f.yaws?.length ? f.yaws : [F.yaw]).slice();
-  ys.sort((p, q) => (p === F.yaw ? -1 : q === F.yaw ? 1 : 0));
-  const pts = f.pts?.length ? f.pts : [[f.point.x, f.point.y, f.point.z]];
+  const cc = game.cameraController, rig = game.cameraRig;
+  const zooms = o.zooms || [F.defaultZoom, F.closest];
+  const min = o.min ?? 6, radius = o.r ?? 8, margin = o.margin ?? 16;
+  const cap = o.cap ?? 800;
   const ids = o.ids || idSetup(game.renderer.scene, ST.roots);
-  const tried = [];
-  const own = ownIds(ids, f);
-  let best = null, onScreen = false;
+  const index = idIndex(ids);
+  const own = fs.map((f) => ownIds(ids, f, index));
+  const pts = fs.map((f) => (f.pts?.length ? f.pts : [[f.point.x, f.point.y, f.point.z]]));
+  const res = fs.map(() => ({ status: 'offscreen', near: 0, nearAll: 0, yaw: null, zoom: null, pairs: [] }));
+  const passes = Z.confirmPasses(fs, { defYaw: F.yaw, zooms, maxYaws: o.maxYaws ?? 3, closeZoom: o.closeZoom || null });
+  const w = F.vpW, h = F.vpH;
+  let views = 0;
+  const stats = { views: 0, passes: [] };
+  const setCam = (zoom, yaw) => {
+    if (Math.abs((cc.yawDeg ?? cc.cfg.yawDeg) - yaw) > 1e-6) { if (rig?.setYaw) rig.setYaw(yaw); else cc.setYaw(yaw); }
+    cc.setZoom(zoom, true);
+  };
+  // per stage (z1 / z2 / z4) the best look: confirmed > unseen (most hits) > unchecked (on screen, over the cap) > offscreen
+  const RANK = { confirmed: 4, unseen: 3, unchecked: 2, offscreen: 1 };
+  const record = (i, stage, zoom, yaw, nh, st = nh ? (nh.mine >= min ? 'confirmed' : 'unseen') : 'offscreen') => {
+    const prev = res[i][stage];
+    const near = nh?.mine ?? 0;
+    if (prev && prev.status !== 'skipped' && (RANK[prev.status] > RANK[st] || (prev.status === st && prev.near >= near))) return;
+    res[i][stage] = { status: st, near, nearAll: nh?.n ?? 0, yaw, zoom, pairs: nh ? [...nh.pairs.entries()].sort((p, q) => q[1] - p[1]).slice(0, 3).map(([k, n]) => ({ a: ids.info[+k.split('|')[0]]?.path, b: ids.info[+k.split('|')[1]]?.path, px: n })) : [] };
+  };
   try {
-    for (const yaw of ys.slice(0, o.maxYaws ?? 3)) {
-      const { cam, fv, R } = lookAt(game, f, zoom, yaw, ids);
-      const sp = project(cam, pts, R.T.w, R.T.h);
-      tried.push(yaw);
-      if (!sp.some(Boolean)) continue;
-      onScreen = true;
-      // the hits must be the finding's own meshes changing (not a neighbour's seam inside the radius)
-      const nh = nearHits(fv, sp, R.T.w, R.T.h, o.r ?? 8, own);
-      if (!best || nh.mine > best.mine) best = { ...nh, yaw };
-      if (nh.mine >= (o.min ?? 6)) break;
+    for (const pass of passes) {
+      // a finding confirmed in an earlier pass is not looked at again (its z2 says 'skipped' when z1 confirmed it)
+      const confirmed = (i) => ['z1', 'z2', 'z4'].some((k) => res[i][k]?.status === 'confirmed');
+      const todo = pass.members.filter((i) => !confirmed(i));
+      for (const i of pass.members) if (confirmed(i) && !res[i][pass.stage]) res[i][pass.stage] = { status: 'skipped' };
+      if (!todo.length) continue;
+      setCam(pass.zoom, pass.yaw);
+      // reach (no render): the camera clamp decides whether the spot can be put on screen at all
+      const aim = new Map(), onView = [];
+      for (const i of todo) {
+        const [x, z] = aimOf(F, fs[i].point, pass.yaw);
+        cc.centerOn(x, z);
+        const sp = project(cc.camera, pts[i], w, h);
+        if (sp.some(Boolean)) { aim.set(i, [x, z]); onView.push(i); } else record(i, pass.stage, pass.zoom, pass.yaw, null);
+      }
+      // biggest first; a view decides every pending finding wholly inside it
+      onView.sort((p, q) => (fs[q].px ?? 0) - (fs[p].px ?? 0));
+      const done = new Set();
+      // findings binned by their aim point: a view only tests its neighbours
+      const cell = 8, bins = new Map(), bk = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+      for (const i of onView) { const [x, z] = aim.get(i), k = bk(x, z); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(i); }
+      const reachM = Math.hypot(w, h) / (F.ppm1 * pass.zoom) / Math.sin((F.pitch * Math.PI) / 180) / 2 + cell;
+      let pv = 0;
+      for (const i of onView) {
+        if (done.has(i)) continue;
+        if (views >= cap) { record(i, pass.stage, pass.zoom, pass.yaw, null, 'unchecked'); continue; }
+        const { cam, fv, target } = lookAt(game, fs[i], pass.zoom, pass.yaw, ids);
+        views++; pv++;
+        // this finding: with whatever of its points the view shows (a spot bigger than the view)
+        record(i, pass.stage, pass.zoom, pass.yaw, nearHits(fv, project(cam, pts[i], w, h), w, h, radius, own[i]));
+        done.add(i);
+        // its neighbours: only when every sample point lies well inside this view
+        const r = Math.ceil(reachM / cell), cx = Math.floor(target.x / cell), cz = Math.floor(target.z / cell);
+        for (let gx = cx - r; gx <= cx + r; gx++) for (let gz = cz - r; gz <= cz + r; gz++) {
+          for (const j of bins.get(`${gx},${gz}`) || []) {
+            if (done.has(j)) continue;
+            const sp = project(cam, pts[j], w, h, margin);
+            if (!sp.every(Boolean)) continue;
+            record(j, pass.stage, pass.zoom, pass.yaw, nearHits(fv, sp, w, h, radius, own[j]));
+            done.add(j);
+          }
+        }
+      }
+      stats.passes.push({ stage: pass.stage, zoom: pass.zoom, yaw: pass.yaw, findings: todo.length, onScreen: onView.length, decided: done.size, views: pv });
     }
-  } finally { if (!o.ids) ids.dispose(); }
-  const pairs = best ? [...best.pairs.entries()].sort((p, q) => q[1] - p[1]).slice(0, 3).map(([k, n]) => ({ a: ids.info[+k.split('|')[0]]?.path, b: ids.info[+k.split('|')[1]]?.path, px: n })) : [];
-  return { status: !onScreen ? 'offscreen' : best && best.mine >= (o.min ?? 6) ? 'confirmed' : 'unseen', near: best?.mine ?? 0, nearAll: best?.n ?? 0, yaw: best?.yaw ?? null, zoom, tried, pairs };
+  } finally {
+    if (!o.ids) ids.dispose();
+    setCam(F.defaultZoom, F.yaw);
+  }
+  // the finding's status: confirmed at any stage (the first: default camera, then zoom 2, then the opt-in close look),
+  // else seen without flicker, else on screen but past the cap, else off screen
+  for (const r of res) {
+    const st = ['z1', 'z2', 'z4'].map((k) => r[k]).filter((x) => x && x.status !== 'skipped');
+    const pick = st.find((x) => x.status === 'confirmed') || st.filter((x) => x.status === 'unseen').sort((p, q) => q.near - p.near)[0]
+      || st.find((x) => x.status === 'unchecked') || st.find((x) => x.status === 'offscreen');
+    if (!pick) continue;
+    Object.assign(r, { status: pick.status, near: pick.near, nearAll: pick.nearAll, yaw: pick.yaw, zoom: pick.zoom, pairs: pick.pairs });
+    for (const k of ['z1', 'z2', 'z4']) if (r[k]) delete r[k].pairs;
+  }
+  stats.views = views;
+  ST.confirmStats = stats;
+  return res;
 }
 
-/** confirm() for many findings with one id setup. @returns {object[]} one result per finding (null past `cap`) */
-export function confirmAll(game, fs, o = {}) {
-  const ids = idSetup(game.renderer.scene, ST.roots);
-  try { return fs.map((f, i) => (i < (o.cap ?? 400) ? confirm(game, f, { ...o, ids }) : null)); } finally { ids.dispose(); }
+/** confirmAll() for one finding. */
+export function confirm(game, f, o = {}) {
+  return confirmAll(game, [f], o)[0];
 }
+
+/** Views / passes of the last confirmAll(). */
+export function confirmStats() { return ST.confirmStats; }
 
 /**
  * A crop of the game's own frame at a finding: left the plain frame, right the same with the flicker hits in red and the

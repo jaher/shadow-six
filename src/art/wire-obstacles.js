@@ -137,7 +137,7 @@ export function beamMatrix(a, b, sx, sz = sx, roll = 0) {
  * gaps), instanced parts by kind, chain-link panels, spark points and stats.
  */
 export class Parts {
-  constructor() { this.items = []; this.inst = new Map(); this.panels = []; this.sparks = []; this.guards = []; this.posts = []; this.counts = {}; }
+  constructor() { this.items = []; this.inst = new Map(); this.panels = []; this.sparks = []; this.guards = []; this.posts = []; this.counts = {}; this.postSpots = new Set(); }
   count(k, n = 1) { this.counts[k] = (this.counts[k] || 0) + n; }
   /**
    * A wire path. o: {look, r, sway, phase, rust, barbs: {spacing, points, len} | null, snow (beads 0..1), runKey,
@@ -209,7 +209,11 @@ function post(C, kind, d, h, r, o = {}) {
   const a = C.fix(d, 0, o.off ?? 0), lean = o.lean ?? 0.06;
   const lx = (C.rnd() * 2 - 1) * lean, lz = (C.rnd() * 2 - 1) * lean, sink = o.sink ?? 0.3;
   const top = [a[0] + lx * h, a[1] + h, a[2] + lz * h], base = [a[0] - lx * sink, a[1] - sink, a[2] - lz * sink];
-  C.P.add(kind, beamMatrix(base, top, r, o.rz ?? r, o.roll ?? C.rnd() * Math.PI));
+  // (two runs that meet at a corner each set their end post there: two pipes of one kind in one place, leaning a hair
+  // apart, crossed in one plane — E04's and M10's chain-link corners. The second is not drawn; its wires still hang on
+  // the spot, the random draws are the same)
+  const roll = o.roll ?? C.rnd() * Math.PI, spot = `${kind}|${Math.round(a[0] * 50)}|${Math.round(a[2] * 50)}`;
+  if (!C.P.postSpots.has(spot)) { C.P.postSpots.add(spot); C.P.add(kind, beamMatrix(base, top, r, o.rz ?? r, roll)); }
   C.P.count('posts');
   // (a cuttable run's posts: the cutters keep their hole, and its folded-back flaps, clear of them: sapper.js planHole)
   if (C.cut) C.P.posts.push({ x: a[0], z: a[2], r, clear: C.postClear ?? 0.6, id: C.def.id ?? null });

@@ -29,10 +29,22 @@ function finish(pos, pave, misc, dir, idx) {
   g.setAttribute('aPave', new THREE.Float32BufferAttribute(pave, 4));
   g.setAttribute('aPvMisc', new THREE.Float32BufferAttribute(misc, 4));
   g.setAttribute('aPvDir', new THREE.Float32BufferAttribute(dir, 2));
+  g.setAttribute('aPvCut', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3).fill(1), 1)); // clip.js
   g.setIndex(idx);
   g.computeVertexNormals();
   g.computeBoundingSphere();
+  // what the pavement shader discards (pavement-glsl.js: `if (pvEdge < 0.0) discard`, pvEdge = aPave.z: an area's grid
+  // runs a cell past its polygon under that cut; `if (vPvCut < 0.0) discard`: under a surface laid over it, clip.js) —
+  // never drawn, so tools/art/zfight clips it off too
+  g.userData.discard = [['aPave', 2], ['aPvCut', 0]];
   return g;
+}
+
+/** A joined road end's slide along its tangent at offset t (ribbonGeometries `ends`): a cut only, never an extension. */
+export function endSlide(E, i, n, t) {
+  if (i === 0) return Math.max(0, E[0] * t);
+  if (i === n - 1) return Math.min(0, E[1] * t);
+  return 0;
 }
 
 /**
@@ -46,7 +58,18 @@ export function ribbonGeometries(line, o) {
   const n = Math.max(1, Math.ceil((o.t1 - o.t0) / dt));
   for (let k = 0; k <= n; k++) ts.push(o.t0 + (o.t1 - o.t0) * k / n);
   if (o.gutter) for (const g of [-(o.hw - o.gutter), o.hw - o.gutter]) if (g > o.t0 && g < o.t1 && !ts.some((t) => Math.abs(t - g) < 0.05)) ts.push(g);
+  // (a joined end is cut on the bisector on one side of the centre line only: a row on the centre line keeps the cut's
+  // corner there, so the two roads still meet without a sliver between them)
+  if (o.ends && (o.ends[0] || o.ends[1]) && o.t0 < 0 && o.t1 > 0 && !ts.some((t) => Math.abs(t) < 1e-6)) ts.push(0);
   ts.sort((a, b) => a - b);
+  // (on the inside of a bend tighter than |t| the offset row ran backwards and the ribbon folded over itself — M21's,
+  // M17 / M19's tight corners fought, one texture laid twice with two UV runs: a point that would step back stays
+  // where its row last was, so the corner closes in a fan)
+  // (`ends` [k0, k1]: two roads joined end to end at a bend are cut on the bend's bisector where they lay over each
+  // other — the inside of the bend: each end's row slides k × t along its tangent, only ever shortening the road; the
+  // outside keeps its square ends as before: M17 / M19's station road)
+  const E = o.ends, nL = line.length;
+  const XZ = foldFree(line, ts, E && (E[0] || E[1]) ? (i, c) => endSlide(E, i, nL, ts[c]) : null);
   const out = [];
   let start = 0;
   while (start < line.length - 1) {
@@ -54,9 +77,9 @@ export function ribbonGeometries(line, o) {
     while (end < line.length - 1 && line[end].s - line[start].s < CHUNK) end++;
     const pos = [], pave = [], misc = [], dir = [], idx = [];
     for (let i = start; i <= end; i++) {
-      const p = line[i], nx = -p.tz, nz = p.tx;
-      for (const t of ts) {
-        const x = p.x + nx * t, z = p.z + nz * t;
+      const p = line[i];
+      for (let c = 0; c < ts.length; c++) {
+        const t = ts[c], x = XZ[(i * ts.length + c) * 2], z = XZ[(i * ts.length + c) * 2 + 1];
         const dmg = o.craters?.length ? craterDamage(o.craters, x, z) : 0;
         const gut = o.gutter && Math.abs(t) > o.hw - o.gutter ? -0.03 * Math.min(1, (Math.abs(t) - (o.hw - o.gutter)) / o.gutter + 0.3) : 0;
         pos.push(x, o.y(x, z) + LIFT + (o.raise || 0) + gut - Math.min(dmg, 0.8) * 0.03, z);
@@ -77,12 +100,64 @@ export function ribbonGeometries(line, o) {
 }
 
 /**
+ * Lateral offsets of a centre line without folds: x / z of every (sample, offset) pair, offset t across (+left); a
+ * point that would not advance along its sample's tangent (inside a bend tighter than |t|) stays where its row was.
+ * @param {object[]} line samples {x, z, tx, tz} @param {number[]} ts offsets @param {(i:number, c:number)=>number}
+ *   [slide] a slide along the tangent per sample and offset (a mitred end), added after
+ * @returns {Float64Array} [x, z] per sample × offset
+ */
+export function foldFree(line, ts, slide = null) {
+  const W = ts.length, out = new Float64Array(line.length * W * 2);
+  // (a polyline's corner sample carries the mean of its two segments' directions: on the inside of the turn its
+  // offsets now lie at the mitre, t / cos(half the turn), where the two segments' offset lines meet — at |t| they fell
+  // short of it and the quads either side of the corner overlapped by a sliver: M21's lane corners. The outside of the
+  // turn is laid as before)
+  const miter = line.map((p, i) => {
+    const a = line[i - 1], b = line[i + 1];
+    if (!a || !b) return 0;
+    const dx = b.x - p.x, dz = b.z - p.z, l = Math.hypot(dx, dz) || 1, c = (p.tx * dx + p.tz * dz) / l;
+    const turn = (p.x - a.x) * dz - (p.z - a.z) * dx; // > 0: turning to +t
+    return c > 0.999999 ? 0 : Math.sign(turn) * (1 / Math.max(0.5, c));
+  });
+  for (let c = 0; c < W; c++) {
+    const t = ts[c];
+    let qx = 0, qz = 0;
+    for (let i = 0; i < line.length; i++) {
+      const p = line[i], f = miter[i] && miter[i] * t > 0 ? Math.abs(miter[i]) : 1;
+      let x = p.x - p.tz * t * f, z = p.z + p.tx * t * f;
+      if (i > 0 && (x - qx) * p.tx + (z - qz) * p.tz < 1e-4) { x = qx; z = qz; } else { qx = x; qz = z; }
+      // (the end's slide after: a mitre is a cut, not a fold)
+      const m = slide ? slide(i, c) : 0;
+      out[(i * W + c) * 2] = x + p.tx * m; out[(i * W + c) * 2 + 1] = z + p.tz * m;
+    }
+    if (!slide || line.length < 3) continue;
+    // a mitre that cuts back past the next samples: those samples end on the cut too (no strip laid back over itself —
+    // E05's and M13's quay copings at their sharp corners)
+    const n = line.length, at = (i) => (i * W + c) * 2;
+    const clamp = (e, from, dir) => {
+      const ex = out[at(e)], ez = out[at(e) + 1], tx = line[e].tx, tz = line[e].tz;
+      for (let i = from; i > 0 && i < n - 1; i += dir) {
+        if (((out[at(i)] - ex) * tx + (out[at(i) + 1] - ez) * tz) * dir > 1e-6) break; // (on its own side of the cut)
+        out[at(i)] = ex; out[at(i) + 1] = ez;
+      }
+    };
+    clamp(n - 1, n - 2, -1);
+    clamp(0, 1, 1);
+  }
+  return out;
+}
+
+/**
  * Gridded area mesh over a polygon (0.5 m nodes), per-vertex signed edge distance (the shader clips at 0).
  * @param {object} a normalized area @param {(x:number,z:number)=>number} y ground height
  */
 export function areaGeometry(a, y, step = 0.5) {
   const P = a.points, xs = P.map((p) => p[0]), zs = P.map((p) => p[1]);
-  const x0 = Math.min(...xs) - step, z0 = Math.min(...zs) - step, nx = Math.ceil((Math.max(...xs) - x0) / step) + 2, nz = Math.ceil((Math.max(...zs) - z0) / step) + 2;
+  // (one lattice for every area — multiples of the step: two areas over each other have the same vertices, so they
+  // follow the ground identically and the depth order separates them exactly; on their own lattices they parted by
+  // millimetres over a hill and tied where that matched the depth step — M16's setts)
+  const x0 = Math.floor((Math.min(...xs) - step) / step) * step, z0 = Math.floor((Math.min(...zs) - step) / step) * step;
+  const nx = Math.ceil((Math.max(...xs) - x0) / step) + 2, nz = Math.ceil((Math.max(...zs) - z0) / step) + 2;
   const ca = Math.cos(a.angle || 0), sa = Math.sin(a.angle || 0), raise = a.raise + (a.kerb ? a.kerb.h : 0);
   const pos = [], pave = [], misc = [], dir = [], idx = [], sd = new Float32Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -115,19 +190,24 @@ export function extrudeProfile(line, profile, o) {
   const uvS = o.uvScale ?? 1;
   const plen = [0];
   for (let k = 1; k < profile.length; k++) plen.push(plen[k - 1] + Math.hypot(profile[k][0] - profile[k - 1][0], profile[k][1] - profile[k - 1][1]));
-  const first = line[0], last = line[line.length - 1], mk = o.mitre;
-  const at = (p, q) => {
-    const m = mk ? (p === first ? mk[0] : p === last ? mk[1] : 0) * q[0] : 0;
-    const nx = -p.tz * o.side, nz = p.tx * o.side, bx = p.x - p.tz * (o.t ?? 0) + p.tx * m, bz = p.z + p.tx * (o.t ?? 0) + p.tz * m;
-    const base = o.y(bx, bz);
-    return [bx + nx * q[0], base + q[1], bz + nz * q[0]];
+  const n = line.length, mk = o.mitre, t0 = o.t ?? 0;
+  // the base point under each profile point (its lateral offset t + side × out), without folds inside a tight bend;
+  // its height from the ground under the profile's own base line point, as before
+  const slide = mk ? (i, k) => (i === 0 ? mk[0] : i === n - 1 ? mk[1] : 0) * profile[k][0] : null;
+  const XZ = foldFree(line, profile.map((q) => t0 + o.side * q[0]), slide);
+  const B0 = foldFree(line, profile.map(() => t0), slide);
+  // (`floor(k, x, z, y)`: a profile point's height at its own x / z, from the one the base line gives — a coping's lip,
+  // 0.5 m in from the edge, stays clear of the paving under it where the ground rises inwards)
+  const at = (i, k) => {
+    const q = profile[k], j = (i * profile.length + k) * 2, y = o.y(B0[j], B0[j + 1]) + q[1];
+    return [XZ[j], o.floor ? o.floor(k, XZ[j], XZ[j + 1], y) : y, XZ[j + 1]];
   };
-  for (let i = 0; i < line.length - 1; i++) {
+  for (let i = 0; i < n - 1; i++) {
     const a = line[i], b = line[i + 1], g = G[o.group ? o.group((a.s + b.s) / 2) : 0];
     for (let k = 0; k < profile.length - 1; k++) {
       const v = g.pos.length / 3;
-      for (const [p, q, uu, vv] of [[a, profile[k], a.s, plen[k]], [b, profile[k], b.s, plen[k]], [a, profile[k + 1], a.s, plen[k + 1]], [b, profile[k + 1], b.s, plen[k + 1]]]) {
-        g.pos.push(...at(p, q)); g.uv.push(uu / uvS, vv / uvS);
+      for (const [ii, kk, uu, vv] of [[i, k, a.s, plen[k]], [i + 1, k, b.s, plen[k]], [i, k + 1, a.s, plen[k + 1]], [i + 1, k + 1, b.s, plen[k + 1]]]) {
+        g.pos.push(...at(ii, kk)); g.uv.push(uu / uvS, vv / uvS);
       }
       if (o.side > 0) g.idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); else g.idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
     }

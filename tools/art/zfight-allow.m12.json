@@ -1,31 +1,55 @@
 {
- "note": "M12 findings of tools/art/zfight.mjs left by the shared-geometry z-fighting fix (fix/zfight-shared, 2026-11-19: the kit houses' windows / copings / medina dressing and the library assets are fixed in shared code). What is left here is the mission's own geometry and layout (its platform, flights, quay, precinct walls, street kerbs, buildings and barrels placed overlapping) and the ruin kit's skin — each listed for the lane that owns it; none is shared kit / library geometry.",
- "entries": [
+ "note": "M12: no allowed entries (2026-12-05, fix/zfight-ground). Users: \"Fix z fighting across all missions\", \"No two coplanar surfaces with different texture\". Re-examined with tools/art/zfight.mjs at the player's zooms and its texture split (master b5e798462): every former entry hid confirmed flicker or different-texture coplanar pairs (`hid`: what it matched in that run), none was an intended join of one texture or of non-coplanar faces, so none is kept: they are findings again, owned by the lanes named in `removed[].owner`. Only `entries` is read by the tool; an entry needs a reason (format: tools/art/zfight-allow.json).",
+ "entries": [],
+ "removed": [
   {
    "mission": "m12",
    "a": "m12:platform",
-   "reason": "M12 mission geometry (src/missions/scripts/m12 platform): the mosque platform's plaster lies in the plane of the precinct walls' render and of the flights — the mission's own art, not shared code; left for the M12 art lane"
+   "reason": "M12 mission geometry (src/missions/scripts/m12 platform): the mosque platform's plaster lies in the plane of the precinct walls' render and of the flights — the mission's own art, not shared code; left for the M12 art lane",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: M12 platform, src/missions/scripts/m12.js)",
+   "hid": {
+    "confirmed": 35,
+    "e": 1
+   }
   },
   {
    "mission": "m12",
    "a": "m12:flights",
-   "reason": "M12 mission geometry (the flights up the roofs) flush with the platform / a house's render — the mission's own art, not shared code; left for the M12 art lane"
+   "reason": "M12 mission geometry (the flights up the roofs) flush with the platform / a house's render — the mission's own art, not shared code; left for the M12 art lane",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: M12 flights)",
+   "hid": {
+    "confirmed": 2,
+    "e": 2,
+    "diffTex": 2
+   }
   },
   {
    "mission": "m12",
    "a": "props:edgeRuns",
-   "reason": "M12 quay: the edge runs' wall laid along the quay wall in its plane — the mission's layout (edge runs + quay_n wall data), not shared code"
+   "reason": "M12 quay: the edge runs' wall laid along the quay wall in its plane — the mission's layout (edge runs + quay_n wall data), not shared code",
+   "owner": "L4-BUILDERS (WALL-LAYOUT: edge runs along quay_n)",
+   "hid": {
+    "confirmed": 2
+   }
   },
   {
    "mission": "m12",
    "a": "prop:wall:quay_n",
-   "reason": "M12 quay wall (mission wall data): its runs overlap where the polyline turns — the mission's layout, not the wall builder"
+   "reason": "M12 quay wall (mission wall data): its runs overlap where the polyline turns — the mission's layout, not the wall builder",
+   "owner": "L4-BUILDERS (WALL-BUILDER: quay_n runs)",
+   "hid": {
+    "confirmed": 3
+   }
   },
   {
    "mission": "m12",
    "a": "prop:wall:mosque_*",
    "b": "prop:wall:mosque_*",
-   "reason": "two of M12's mosque precinct walls (mission data) meet in one plane at a corner — the mission's layout"
+   "reason": "two of M12's mosque precinct walls (mission data) meet in one plane at a corner — the mission's layout",
+   "owner": "L4-BUILDERS (WALL-LAYOUT: mosque precinct walls)",
+   "hid": {
+    "confirmed": 1
+   }
   },
   {
    "mission": "m12",
@@ -36,115 +60,194 @@
     50.2
    ],
    "r": 1.5,
-   "reason": "an M12 dressing wall whose polyline doubles back on itself (mission data) — the mission's layout"
+   "reason": "an M12 dressing wall whose polyline doubles back on itself (mission data) — the mission's layout",
+   "owner": "L4-BUILDERS (WALL-BUILDER: limewash wall doubling back)",
+   "hid": {
+    "confirmed": 2
+   }
   },
   {
    "mission": "m12",
    "a": "pavement-detail:kerb",
    "kind": "d",
-   "reason": "M12 street kerbs laid over each other by the mission's street layout"
+   "reason": "M12 street kerbs laid over each other by the mission's street layout",
+   "owner": "L1-GROUND (PAVEMENT: street kerbs; fixed on fix/zfight-ground)",
+   "hid": {
+    "confirmed": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:flat_roof_house:souk",
    "b": "prop:flat_roof_house:house_e1",
-   "reason": "two M12 houses placed overlapping (joined roofs: their screeds / copings in one plane) — the mission's layout, not the kit house"
+   "reason": "two M12 houses placed overlapping (joined roofs: their screeds / copings in one plane) — the mission's layout, not the kit house",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: overlapping flat-roof houses)",
+   "hid": {
+    "confirmed": 3,
+    "e": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:flat_roof_house:souk",
    "b": "prop:flat_roof_house:house_e2",
-   "reason": "two M12 houses placed overlapping (joined roofs: their screeds / copings in one plane) — the mission's layout, not the kit house"
+   "reason": "two M12 houses placed overlapping (joined roofs: their screeds / copings in one plane) — the mission's layout, not the kit house",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: overlapping flat-roof houses)",
+   "hid": {
+    "confirmed": 3
+   }
   },
   {
    "mission": "m12",
    "a": "prop:flat_roof_house:house_e1",
    "b": "prop:flat_roof_house:house_e2",
-   "reason": "two M12 houses placed overlapping (joined roofs: their copings in one plane) — the mission's layout, not the kit house"
+   "reason": "two M12 houses placed overlapping (joined roofs: their copings in one plane) — the mission's layout, not the kit house",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: overlapping flat-roof houses)",
+   "hid": {
+    "confirmed": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:flat_roof_house:house_tile",
    "b": "prop:flat_roof_house:w_block_front",
-   "reason": "two M12 houses placed overlapping (their copings in one plane) — the mission's layout, not the kit house"
+   "reason": "two M12 houses placed overlapping (their copings in one plane) — the mission's layout, not the kit house",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: overlapping flat-roof houses)",
+   "hid": {
+    "confirmed": 1,
+    "diffTex": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:flat_roof_house:mid_block",
    "b": "prop:flat_roof_house:palace",
-   "reason": "two M12 houses placed overlapping (their copings / plinths in one plane) — the mission's layout, not the kit house"
+   "reason": "two M12 houses placed overlapping (their copings / plinths in one plane) — the mission's layout, not the kit house",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: overlapping flat-roof houses)",
+   "hid": {
+    "diffTex": 3
+   }
   },
   {
    "mission": "m12",
    "a": "prop:flat_roof_house:n_terrace",
    "b": "prop:flat_roof_house:palace",
-   "reason": "two M12 houses placed overlapping (their copings in one plane) — the mission's layout, not the kit house"
+   "reason": "two M12 houses placed overlapping (their copings in one plane) — the mission's layout, not the kit house",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: overlapping flat-roof houses)",
+   "hid": {
+    "confirmed": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:flat_roof_house:mid_block",
    "b": "prop:flat_roof_house:w_block_rear",
-   "reason": "two M12 houses placed overlapping (their copings in one plane) — the mission's layout, not the kit house"
+   "reason": "two M12 houses placed overlapping (their copings in one plane) — the mission's layout, not the kit house",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: overlapping flat-roof houses)",
+   "hid": {
+    "confirmed": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:flat_roof_house:jail_block",
    "b": "prop:flat_roof_house:w_block_front",
-   "reason": "two M12 houses placed overlapping (their copings in one plane) — the mission's layout, not the kit house"
+   "reason": "two M12 houses placed overlapping (their copings in one plane) — the mission's layout, not the kit house",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: overlapping flat-roof houses)",
+   "hid": {
+    "confirmed": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:flat_roof_house:house_e3",
    "b": "prop:flat_roof_house:arcade_house",
-   "reason": "two M12 houses placed overlapping (render against the ruin's masonry) — the mission's layout"
+   "reason": "two M12 houses placed overlapping (render against the ruin's masonry) — the mission's layout",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: overlapping flat-roof houses)",
+   "hid": {
+    "confirmed": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:barrels:eq_barrel1",
    "b": "prop:barrels:eq_barrel3",
-   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout"
+   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: barrels placed touching)",
+   "hid": {
+    "confirmed": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:barrels:eq_barrel2",
    "b": "prop:barrels:eq_barrel3",
-   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout"
+   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: barrels placed touching)",
+   "hid": {
+    "confirmed": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:barrels:eq_barrel1",
    "b": "prop:barrels:eq_barrel2",
-   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout"
+   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: barrels placed touching)",
+   "hid": {
+    "diffTex": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:barrels:barrel_t2",
    "b": "prop:barrels:barrel_t3",
-   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout"
+   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: barrels placed touching)",
+   "hid": {
+    "diffTex": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:barrels:barrel_t1",
    "b": "prop:barrels:barrel_t2",
-   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout"
+   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: barrels placed touching)",
+   "hid": {
+    "diffTex": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:barrels:barrel_t1",
    "b": "prop:barrels:barrel_t3",
-   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout"
+   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: barrels placed touching)",
+   "hid": {
+    "diffTex": 1
+   }
   },
   {
    "mission": "m12",
    "a": "prop:barrels:barrel_c2",
    "b": "prop:barrels:barrel_c4",
-   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout"
+   "reason": "M12 barrels placed touching (their staves in one plane) — the mission's layout",
+   "owner": "L4-BUILDERS (MISSION-LAYOUT: barrels placed touching)",
+   "hid": {
+    "diffTex": 1
+   }
   },
   {
    "mission": "m12",
    "a": "ruin-kit:house:arcade_house:masonry",
    "b": "ruin-kit:house:arcade_house:skin",
-   "reason": "the ruin kit's render skin (art/ruin-kit.js skinFace, 12 mm over the bulged mud-brick face) crosses the masonry at a small angle where the bulge outgrows it: a ruin-kit class of its own, not this lane's (changing it moves the measured ruin-wall geometry of every ruin mission) — listed for the ruins lane"
+   "reason": "the ruin kit's render skin (art/ruin-kit.js skinFace, 12 mm over the bulged mud-brick face) crosses the masonry at a small angle where the bulge outgrows it: a ruin-kit class of its own, not this lane's (changing it moves the measured ruin-wall geometry of every ruin mission) — listed for the ruins lane",
+   "owner": "L4-BUILDERS (RUIN-KIT: skin crossing masonry)",
+   "hid": {
+    "confirmed": 7,
+    "diffTex": 1
+   }
   },
   {
    "mission": "m12",
@@ -156,7 +259,11 @@
     99.8
    ],
    "r": 1.5,
-   "reason": "pre-existing, the same on master (media hq-balcony-decal before / after: 126 px both): hq_colonial_tunis's grime decal (kit:decals_dz) under the balcony slab lies 1-9 mm behind / in front of the ashlar and the slab's underside, and the library loader's decal polygon offset (art/building-library.js prepareScene: every library decal -1/-2) reaches across that gap at zoom 4 — a decal-offset class of the library loader, not the coplanar geometry this lane fixes; listed"
+   "reason": "pre-existing, the same on master (media hq-balcony-decal before / after: 126 px both): hq_colonial_tunis's grime decal (kit:decals_dz) under the balcony slab lies 1-9 mm behind / in front of the ashlar and the slab's underside, and the library loader's decal polygon offset (art/building-library.js prepareScene: every library decal -1/-2) reaches across that gap at zoom 4 — a decal-offset class of the library loader, not the coplanar geometry this lane fixes; listed",
+   "owner": "L3-LIBRARY (LIB-DECAL: kit:decals_dz)",
+   "hid": {
+    "e": 1
+   }
   }
  ]
 }

@@ -365,40 +365,85 @@ export function surfaceName(r, mi = 0) {
  * (record index), mat (index into mats), mats (material states), recs}. Degenerate triangles are dropped. Skinned
  * records are posed on the CPU (SkinnedMesh.getVertexPosition).
  */
+/**
+ * The linear vertex attributes whose interpolated value < 0 the mesh's own shader discards, as declared by the geometry
+ * (`geometry.userData.discard`: [[attribute, component], …] — e.g. the pavement's edge cut, pavement-glsl.js `if (pvEdge
+ * < 0.0) discard`). What a shader discards is never drawn and cannot fight: the triangles are clipped there.
+ */
+export function discardAttributes(g) {
+  const D = g?.userData?.discard;
+  if (!Array.isArray(D)) return [];
+  const get = ['getX', 'getY', 'getZ', 'getW'];
+  return D.map(([name, c]) => ({ A: g.attributes[name], f: get[c ?? 0] })).filter((d) => d.A && d.f).map((d) => (i) => d.A[d.f](i));
+}
+
+/** Clip a polygon of {p: Vector3, w: [barycentric]} to f(w) >= 0, f linear in the barycentric weights. */
+function clipBary(poly, fv) {
+  const val = (q) => q.w[0] * fv[0] + q.w[1] * fv[1] + q.w[2] * fv[2], out = [];
+  for (let k = 0; k < poly.length; k++) {
+    const P = poly[k], Q = poly[(k + 1) % poly.length], fp = val(P), fq = val(Q);
+    if (fp >= 0) out.push(P);
+    if ((fp >= 0) !== (fq >= 0)) {
+      const t = fp / (fp - fq);
+      out.push({ p: P.p.clone().lerp(Q.p, t), w: [0, 1, 2].map((j) => P.w[j] + (Q.w[j] - P.w[j]) * t) });
+    }
+  }
+  return out;
+}
+
+/** Contributions largest first; equal ones by position (the scan's order follows the BVH, which any other mesh in the
+ * scene reshapes: a pair's representative point must not move with it — --compare matches pairs by position). */
+const byPx = (p, q) => q.px - p.px || p.point[0] - q.point[0] || p.point[2] - q.point[2] || p.point[1] - q.point[1];
+
 export function gatherTriangles(recs, o = {}) {
   let total = 0;
-  for (const r of recs) for (const g of r.ranges) total += Math.floor(g.count / 3);
+  for (const r of recs) for (const g of r.ranges) total += Math.floor(g.count / 3) * (discardAttributes(r.geometry).length + 1);
   const pos = new Float32Array(total * 9), nrm = new Float32Array(total * 3), area = new Float32Array(total);
-  const owner = new Int32Array(total), mat = new Int32Array(total), local = new Int32Array(total);
+  const owner = new Int32Array(total), mat = new Int32Array(total), local = new Int32Array(total), range = new Int32Array(total);
   const mats = [], matKey = new Map();
   const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   let n = 0;
   for (let ri = 0; ri < recs.length; ri++) {
     const r = recs[ri], g = r.geometry, P = g.attributes.position, I = g.index;
-    const flip = r.matrix.determinant() < 0;
+    const flip = r.matrix.determinant() < 0, cuts = discardAttributes(g);
     const read = r.skinned ? (i, out) => r.object.getVertexPosition(i, out) : (i, out) => out.fromBufferAttribute(P, i);
-    for (const rg of r.ranges) {
+    for (let gi = 0; gi < r.ranges.length; gi++) {
+      const rg = r.ranges[gi];
       const ms = r.mats[rg.mi];
       const key = ms; let mIdx = matKey.get(key);
       if (mIdx === undefined) { mIdx = mats.length; mats.push(ms); matKey.set(key, mIdx); }
       const end = rg.start + Math.floor(rg.count / 3) * 3;
       for (let k = rg.start; k < end; k += 3) {
         const i0 = I ? I.getX(k) : k, i1 = I ? I.getX(k + 1) : k + 1, i2 = I ? I.getX(k + 2) : k + 2;
+        const j1 = flip ? i2 : i1, j2 = flip ? i1 : i2;
         read(i0, a).applyMatrix4(r.matrix);
-        read(flip ? i2 : i1, b).applyMatrix4(r.matrix);
-        read(flip ? i1 : i2, c).applyMatrix4(r.matrix);
+        read(j1, b).applyMatrix4(r.matrix);
+        read(j2, c).applyMatrix4(r.matrix);
         v.subVectors(b, a).cross(c.clone().sub(a));
         const l = v.length();
         if (!(l > 1e-10) || !Number.isFinite(l)) continue;
-        const o9 = n * 9;
-        pos[o9] = a.x; pos[o9 + 1] = a.y; pos[o9 + 2] = a.z; pos[o9 + 3] = b.x; pos[o9 + 4] = b.y; pos[o9 + 5] = b.z; pos[o9 + 6] = c.x; pos[o9 + 7] = c.y; pos[o9 + 8] = c.z;
-        nrm[n * 3] = v.x / l; nrm[n * 3 + 1] = v.y / l; nrm[n * 3 + 2] = v.z / l;
-        area[n] = l / 2; owner[n] = ri; mat[n] = mIdx; local[n] = (k - rg.start) / 3;
-        n++;
+        let tris = [[a, b, c]];
+        if (cuts.length) {
+          // the part the shader keeps (every declared attribute >= 0), fanned into triangles
+          let poly = [{ p: a.clone(), w: [1, 0, 0] }, { p: b.clone(), w: [0, 1, 0] }, { p: c.clone(), w: [0, 0, 1] }];
+          for (const f of cuts) { if (poly.length < 3) break; poly = clipBary(poly, [f(i0), f(j1), f(j2)]); }
+          tris = [];
+          for (let q = 1; q + 1 < poly.length; q++) tris.push([poly[0].p, poly[q].p, poly[q + 1].p]);
+        }
+        for (const [A, Bv, C] of tris) {
+          const ar = tris.length === 1 && A === a ? l / 2 : v.subVectors(Bv, A).cross(C.clone().sub(A)).length() / 2;
+          if (!(ar > 5e-11)) continue;
+          const o9 = n * 9;
+          pos[o9] = A.x; pos[o9 + 1] = A.y; pos[o9 + 2] = A.z; pos[o9 + 3] = Bv.x; pos[o9 + 4] = Bv.y; pos[o9 + 5] = Bv.z; pos[o9 + 6] = C.x; pos[o9 + 7] = C.y; pos[o9 + 8] = C.z;
+          v.subVectors(b, a).cross(c.clone().sub(a));
+          nrm[n * 3] = v.x / l; nrm[n * 3 + 1] = v.y / l; nrm[n * 3 + 2] = v.z / l;
+          area[n] = ar; owner[n] = ri; mat[n] = mIdx; local[n] = (k - rg.start) / 3; range[n] = gi;
+          n++;
+        }
       }
     }
   }
-  return { n, pos: pos.subarray(0, n * 9), nrm: nrm.subarray(0, n * 3), area: area.subarray(0, n), owner: owner.subarray(0, n), mat: mat.subarray(0, n), local: local.subarray(0, n), mats, recs };
+  return { n, pos: pos.subarray(0, n * 9), nrm: nrm.subarray(0, n * 3), area: area.subarray(0, n), owner: owner.subarray(0, n), mat: mat.subarray(0, n), local: local.subarray(0, n), range: range.subarray(0, n), mats, recs };
 }
 
 /** A MeshBVH over a triangle set; `map[t]` = the set's triangle of BVH triangle t (the BVH reorders its index). */
@@ -434,7 +479,10 @@ export function coplanarScan(T, B, model, o = {}) {
     intersectsBounds: (box) => box.intersectsBox(qb),
     intersectsTriangle: (tri, t) => {
       if (t <= cur) return false;
-      const ob = B.map[t], oa = curO;
+      // (each pair once, by BVH order; then measured from the one gathered first: the BVH's order changes with any other
+      // mesh in the scene, and a near-coplanar band measured from the other face differs by a pixel — a 6 px pair
+      // flipped between counted and tiny, and --compare saw it come and go)
+      const oa = Math.min(B.map[t], curO), ob = Math.max(B.map[t], curO);
       tests++;
       const c = nrm[oa * 3] * nrm[ob * 3] + nrm[oa * 3 + 1] * nrm[ob * 3 + 1] + nrm[oa * 3 + 2] * nrm[ob * 3 + 2];
       let opp = false;
@@ -517,11 +565,16 @@ export function terrainHeight(TB, top = 2000) {
  * double-sided flat ones) whose vertices come within `band` m of the terrain are sampled on a grid of ≤ `spacing` m
  * (the terrain is piecewise linear on its own grid: flush at the vertices is not flush between them). Per sample and
  * camera config: Δ = (vertical gap × |n_y|)/|n·c| + pull(face) − pull(terrain); |Δ| < ε fights, Δ < −ε is buried.
+ * Near-coplanar as kinds a / b judge it: the face within `cosPar` (4°) of the terrain's plane under the sample (a stem
+ * rooted in the ground, a ballast toe at 6° are intersections, not flush faces). Such a face that still CROSSES the
+ * terrain is within the noise only in a band 2ε / |∇Δ| wide along the crossing line: a sample counts when that band
+ * passes through it, for the band's share of its area (the measure pairBand takes of two faces crossing at a small
+ * angle; flush faces: the whole).
  * @returns {object[]} samples {t (triangle), o (owner), p [x,y,z], a (m²), g (gap m), fight (cfg mask), pxs, buried,
  *   need: depth deficit (m) at the default config}
  */
 export function terrainScan(T, heightAt, terrMat, model, o = {}) {
-  const band = o.band ?? 0.15, spacing = o.spacing ?? 0.2, maxSamples = o.maxSamples ?? 600;
+  const band = o.band ?? 0.15, spacing = o.spacing ?? 0.2, maxSamples = o.maxSamples ?? 600, cosPar = o.cosPar ?? Math.cos(4 * D2R);
   const out = [];
   const { pos, nrm } = T;
   const cfgs = model.cfgs;
@@ -547,8 +600,11 @@ export function terrainScan(T, heightAt, terrMat, model, o = {}) {
     const e = Math.max(Math.hypot(pos[p + 3] - pos[p], pos[p + 5] - pos[p + 2]), Math.hypot(pos[p + 6] - pos[p + 3], pos[p + 8] - pos[p + 5]), Math.hypot(pos[p] - pos[p + 6], pos[p + 2] - pos[p + 8]));
     let k = Math.max(1, Math.ceil(e / spacing));
     while (k * k > maxSamples && k > 1) k--;
-    const aS = T.area[t] / (k * k);
+    const aS = T.area[t] / (k * k), L = e / k;
     const slopes = cfgs.map((cf) => model.slope(n, cf.f, cf.z));
+    // the face's own height gradient (y over x, z): a face CROSSING the terrain (a stem rooted in the ground, a ballast
+    // toe) is within the noise only in a band 2ε / |∇gap| wide along the crossing line, not over its whole sample
+    const fgx = -n[0] / n[1], fgz = -n[2] / n[1], ge = 0.05;
     for (let i = 0; i < k; i++) {
       for (let j = 0; j < k - i; j++) {
         for (let up = 0; up < 2; up++) {
@@ -559,7 +615,7 @@ export function terrainScan(T, heightAt, terrMat, model, o = {}) {
           const h = heightAt(x, z);
           if (h == null) continue;
           const g = y - h;
-          let fightMask = 0, buried = 0, need = 0;
+          let fightMask = 0, buried = 0, need = 0, grad = -1;
           const pxs = new Array(cfgs.length).fill(0);
           for (const cf of cfgs) {
             const cos = dot(n, cf.f.c);
@@ -567,8 +623,23 @@ export function terrainScan(T, heightAt, terrMat, model, o = {}) {
             const ac = Math.abs(cos);
             const sl = slopes[cf.k], eps = model.eps(n, cf.f, cf.z);
             const Dl = (g * Math.abs(n[1])) / ac + model.pull(M, sl) - model.pull(terrMat, sl);
-            if (Math.abs(Dl) < eps) { fightMask |= 1 << cf.k; pxs[cf.k] = aS * ac * cf.z.ppm * cf.z.ppm; }
-            else if (Dl <= -eps) buried |= 1 << cf.k;
+            if (Math.abs(Dl) < eps + 4 * L) {
+              // the gap's gradient across the sample (terrain by central differences), lazily: the band it leaves
+              if (grad < 0) {
+                const hx0 = heightAt(x - ge, z), hx1 = heightAt(x + ge, z), hz0 = heightAt(x, z - ge), hz1 = heightAt(x, z + ge);
+                const tgx = hx0 != null && hx1 != null ? (hx1 - hx0) / (2 * ge) : 0, tgz = hz0 != null && hz1 != null ? (hz1 - hz0) / (2 * ge) : 0;
+                grad = Math.hypot(fgx - tgx, fgz - tgz);
+                // near-coplanar as kinds a / b judge it: the face within cosPar (4°) of the terrain's plane there
+                const tl = Math.hypot(tgx, 1, tgz);
+                if ((-tgx * n[0] + n[1] - tgz * n[2]) / tl < cosPar) grad = Infinity;
+              }
+              if (!Number.isFinite(grad)) { if (Dl <= -eps) buried |= 1 << cf.k; continue; }
+              const G = (grad * Math.abs(n[1])) / ac; // depth change per metre across the band
+              if (Math.abs(Dl) < eps + 0.5 * G * L) {
+                fightMask |= 1 << cf.k;
+                pxs[cf.k] = aS * ac * cf.z.ppm * cf.z.ppm * Math.min(1, (2 * eps) / Math.max(1e-12, G * L));
+              } else if (Dl <= -eps) buried |= 1 << cf.k;
+            } else if (Dl <= -eps) buried |= 1 << cf.k;
             if (cf.k === 0) need = Math.max(0, eps - Dl);
           }
           if (fightMask || (buried && g > -band)) out.push({ t, o: T.owner[t], p: [x, y, z], a: aS, g, fight: fightMask, pxs, buried, need, ny: n[1] });
@@ -657,7 +728,7 @@ export function coplanarFindings(T, contribs, model, vis, o = {}) {
       let area = 0, mask = 0;
       for (const c of grp) { for (let k = 0; k < pxs.length; k++) pxs[k] += c.pxs[k]; area += c.area; mask |= c.mask; }
       // visibility: the biggest contributions, up to 8
-      const sample = [...grp].sort((p, q) => q.px - p.px).slice(0, 8);
+      const sample = [...grp].sort(byPx).slice(0, 8);
       let visFrames = 0, visN = 0;
       for (const c of sample) { const m = vis ? vis(c.point, frameMaskOf(model, c.mask)) : frameMaskOf(model, c.mask); if (m) { visN++; visFrames |= m; } }
       const visShare = sample.length ? visN / sample.length : 0;
@@ -677,6 +748,7 @@ export function coplanarFindings(T, contribs, model, vis, o = {}) {
         box: boxOf(grp.map((c) => c.point)), pts: sample.map((c) => c.point.map(r3)),
         treatment: [treatmentText(T.mats[T.mat[c0.ta]]), treatmentText(T.mats[T.mat[c0.tb]])],
       });
+      if (o.tex) { const tx = o.tex(grp); findings[findings.length - 1].tex = tx; findings[findings.length - 1].sameTexture = sameTexture(tx); }
     }
   }
   return findings;
@@ -787,6 +859,296 @@ export function namesOf(path) {
 function brief(rec, ms) {
   const n = namesOf(rec.path);
   return { id: `${rec.path}${rec.instance >= 0 ? '#' + rec.instance : ''}`, item: n.item + (rec.instance >= 0 ? `#${rec.instance}` : ''), part: n.part, mesh: n.mesh, mat: ms?.name ?? '?', instance: rec.instance, displaced: !!rec.displaced };
+}
+
+// ------------------------------------------------------------------ texture identity (user: "No two coplanar surfaces
+// with different texture")
+
+/**
+ * Where triangle t of a gatherTriangles set came from: {rec, geometry, idx: [i0, i1, i2] (vertex indices), material
+ * (the real material object)}, or null (skinned: posed on the CPU).
+ */
+export function triangleSource(T, t) {
+  const r = T.recs[T.owner[t]];
+  if (!r || r.skinned) return null;
+  const rg = r.ranges[T.range ? T.range[t] : 0];
+  if (!rg) return null;
+  const k = rg.start + 3 * T.local[t], I = r.geometry.index;
+  const idx = I ? [I.getX(k), I.getX(k + 1), I.getX(k + 2)] : [k, k + 1, k + 2];
+  const material = Array.isArray(r.object?.material) ? r.object.material[rg.mi] : r.object?.material;
+  return { rec: r, geometry: r.geometry, idx, material };
+}
+
+const TEX_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap', 'displacementMap', 'lightMap', 'specularMap', 'clearcoatMap', 'sheenColorMap'];
+const SCALARS = ['type', 'side', 'opacity', 'transparent', 'alphaTest', 'vertexColors', 'flatShading', 'roughness', 'metalness', 'aoMapIntensity', 'emissiveIntensity', 'bumpScale', 'displacementScale', 'shininess', 'wireframe'];
+const texId = (t) => (t ? String(t.source?.uuid || t.image?.src || t.uuid) : '');
+const num = (v) => (Number.isFinite(v) ? String(Math.round(v * 1e5) / 1e5) : String(v));
+/** A uniform / value as text: textures by their image source, colours / vectors / matrices by their components. */
+function valueText(v, depth = 0) {
+  if (v == null || typeof v === 'function') return String(v);
+  if (typeof v === 'number') return num(v);
+  if (typeof v !== 'object') return String(v);
+  if (v.isTexture) return `tex:${texId(v)}:${v.matrixAutoUpdate ? [v.offset?.x, v.offset?.y, v.repeat?.x, v.repeat?.y, v.rotation].map(num).join(',') : (v.matrix?.elements || []).map(num).join(',')}`;
+  if (v.isColor) return `c:${num(v.r)},${num(v.g)},${num(v.b)}`;
+  if (v.isVector2 || v.isVector3 || v.isVector4 || v.isQuaternion) return `v:${['x', 'y', 'z', 'w'].filter((k) => k in v).map((k) => num(v[k])).join(',')}`;
+  if (v.isMatrix3 || v.isMatrix4) return `m:${v.elements.map(num).join(',')}`;
+  if (ArrayBuffer.isView(v) || Array.isArray(v)) return `[${Array.from(v, (x) => valueText(x, depth + 1)).join(',')}]`;
+  if (depth > 2) return '{…}';
+  return `{${Object.keys(v).sort().map((k) => `${k}:${valueText(v[k], depth + 1)}`).join(';')}}`;
+}
+/** Uniform-like objects a material carries for its injected shader code (userData.<x> = {uName: {value}}, ShaderMaterial uniforms). */
+function uniformText(m) {
+  const out = [];
+  const take = (tag, U) => {
+    if (!U || typeof U !== 'object') return;
+    const keys = Object.keys(U).filter((k) => U[k] && typeof U[k] === 'object' && 'value' in U[k]);
+    if (keys.length) out.push(`${tag}{${keys.sort().map((k) => `${k}=${valueText(U[k].value)}`).join(';')}}`);
+  };
+  if (m.uniforms) take('u', m.uniforms);
+  for (const k of Object.keys(m.userData || {}).sort()) take(`ud.${k}`, m.userData[k]);
+  return out.join('|');
+}
+/**
+ * What decides a material's texels, as text: type, the texture slots (by image source and transform), colour /
+ * emissive / scalars, normalScale, defines, the program cache key, the onBeforeCompile source and the uniforms of its
+ * injected shader code (pavement, anti-tiling…). Two different material objects with equal looks render alike.
+ */
+export function materialLook(m) {
+  if (!m) return '?';
+  let prog = '';
+  try { prog = String(m.customProgramCacheKey?.() ?? ''); } catch { prog = '?'; }
+  return [
+    SCALARS.map((k) => `${k}=${valueText(m[k])}`).join(';'),
+    TEX_SLOTS.map((k) => `${k}=${m[k] ? valueText(m[k]) : ''}`).join(';'),
+    `color=${m.color ? valueText(m.color) : ''};emissive=${m.emissive ? valueText(m.emissive) : ''};ns=${m.normalScale ? valueText(m.normalScale) : ''}`,
+    `defines=${m.defines ? valueText(m.defines) : ''}`, `prog=${prog}`,
+    `obc=${typeof m.onBeforeCompile === 'function' ? String(m.onBeforeCompile).slice(0, 4000) : ''}`,
+    uniformText(m),
+  ].join('\n');
+}
+/** Do two materials render alike (the same object, or equal looks)? `looks`: a Map cache of materialLook (one scan). */
+export function sameLook(A, B, looks = null) {
+  if (A === B) return true;
+  if (!A || !B) return false;
+  const L = (m) => { if (!looks) return materialLook(m); let v = looks.get(m); if (v === undefined) { v = materialLook(m); looks.set(m, v); } return v; };
+  return L(A) === L(B);
+}
+/** Is a material's texture projected from world positions (triplanar / world-space: its UVs do not matter)? */
+function worldProjected(m) {
+  let prog = '';
+  try { prog = String(m.customProgramCacheKey?.() ?? ''); } catch { /* */ }
+  return /triplanar/i.test(prog + (typeof m.onBeforeCompile === 'function' ? String(m.onBeforeCompile).slice(0, 4000) : ''));
+}
+
+/** Does a material sample any texture (a map slot, or a texture among its injected shader's uniforms)? */
+function sampled(m) {
+  if (TEX_SLOTS.some((k) => m[k])) return true;
+  const U = [m.uniforms, ...Object.values(m.userData || {})];
+  return U.some((u) => u && typeof u === 'object' && Object.values(u).some((v) => v && typeof v === 'object' && v.value?.isTexture));
+}
+
+const SKIP_ATTR = new Set(['position', 'normal', 'tangent', 'skinIndex', 'skinWeight', 'morphTarget0']);
+const _tri = new THREE.Triangle(), _bc = new THREE.Vector3(), _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+/** Barycentric weights of world point p on a source triangle (null if degenerate). */
+function baryOf(s, p) {
+  const P = s.geometry.attributes.position, M = s.rec.matrix;
+  _a.fromBufferAttribute(P, s.idx[0]).applyMatrix4(M); _b.fromBufferAttribute(P, s.idx[1]).applyMatrix4(M); _c.fromBufferAttribute(P, s.idx[2]).applyMatrix4(M);
+  _tri.set(_a, _b, _c);
+  _p.set(p[0], p[1], p[2]);
+  return _tri.getBarycoord(_p, _bc) ? [_bc.x, _bc.y, _bc.z] : null;
+}
+/** An attribute interpolated at barycentric weights w (normalized attributes in their 0..1 / -1..1 range). */
+function attrAt(s, attr, w) {
+  const out = [];
+  for (let c = 0; c < attr.itemSize; c++) out.push(w[0] * attr.getComponent(s.idx[0], c) + w[1] * attr.getComponent(s.idx[1], c) + w[2] * attr.getComponent(s.idx[2], c));
+  if (attr.normalized) { const d = attr.array instanceof Uint8Array ? 255 : attr.array instanceof Uint16Array ? 65535 : attr.array instanceof Int8Array ? 127 : attr.array instanceof Int16Array ? 32767 : 1; for (let i = 0; i < out.length; i++) out[i] /= d; }
+  return out;
+}
+const wrapD = (d) => d - Math.round(d);
+const _n3 = new THREE.Matrix3(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
+
+/**
+ * Texture identity of a coplanar pair (a group of coplanarScan contributions of two owners): at up to `o.samples`
+ * overlap points (the biggest contributions) both source triangles are compared — the material (same object or equal
+ * look, materialLook), the UVs of the texture channel each material samples (map transform applied, integer wraps
+ * ignored: a repeat lands on the same texel), every other vertex attribute the two share (vertex colours, the pavement's
+ * road-space coordinates…), and the shading normals. Returns {checked, sameMat, sameLook, uvMax, texel, colMax,
+ * attrMax, attrDiff (names), nrmMaxDeg, uvUnknown, wp, a, b (material names)}; sameTexture() reads it.
+ */
+export function pairTexture(T, grp, o = {}) {
+  const sample = [...grp].sort(byPx).slice(0, o.samples ?? 12);
+  let sameMat = true, look = true, uvMax = 0, colMax = 0, attrMax = 0, uvUnknown = 0, wp = false, checked = 0, nrmMaxDeg = 0, texel = 0;
+  const attrDiff = new Set();
+  let na = null, nb = null;
+  for (const c of sample) {
+    const A = triangleSource(T, c.ta), B = triangleSource(T, c.tb);
+    if (!A || !B || !A.material || !B.material) { uvUnknown++; continue; }
+    checked++;
+    na ||= A.material.name || A.material.type; nb ||= B.material.name || B.material.type;
+    if (A.material !== B.material) sameMat = false;
+    if (!sameLook(A.material, B.material, o.looks)) { look = false; continue; }
+    const wa = baryOf(A, c.point), wb = baryOf(B, c.point);
+    if (!wa || !wb) { uvUnknown++; continue; }
+    if (worldProjected(A.material)) wp = true;
+    else if (!sampled(A.material)) { /* (no texture at all — a flat colour: its UVs choose nothing) */ }
+    else {
+      const tex = A.material.map || A.material.normalMap || A.material.roughnessMap || null;
+      const ch = tex?.channel ?? 0, nm = ch === 0 ? 'uv' : `uv${ch}`;
+      const ua0 = A.geometry.attributes[nm], ub0 = B.geometry.attributes[nm];
+      if (tex) {
+        const im = tex.image || tex.source?.data;
+        const w = Math.max(im?.width || 0, im?.height || 0, tex.mipmaps?.[0]?.width || 0);
+        texel = Math.max(texel, w ? 1 / w : 1 / 1024);
+      }
+      if (ua0 && ub0) {
+        let ua = attrAt(A, ua0, wa), ub = attrAt(B, ub0, wb);
+        if (tex) {
+          if (tex.matrixAutoUpdate) tex.updateMatrix();
+          _v.set(ua[0], ua[1], 1).applyMatrix3(tex.matrix); ua = [_v.x, _v.y];
+          _v.set(ub[0], ub[1], 1).applyMatrix3(tex.matrix); ub = [_v.x, _v.y];
+        }
+        uvMax = Math.max(uvMax, Math.abs(wrapD(ua[0] - ub[0])), Math.abs(wrapD(ua[1] - ub[1])));
+      } else if (!!ua0 !== !!ub0) { attrDiff.add(nm); attrMax = Infinity; }
+    }
+    // every other attribute both carry (vertex colours, custom shader attributes): compared as they are
+    const names = new Set([...Object.keys(A.geometry.attributes), ...Object.keys(B.geometry.attributes)]);
+    for (const k of names) {
+      if (SKIP_ATTR.has(k) || /^uv\d?$/.test(k)) continue;
+      const x = A.geometry.attributes[k], y = B.geometry.attributes[k];
+      if (!x || !y || x.itemSize !== y.itemSize) { if (A.material.vertexColors || k !== 'color') { attrDiff.add(k); attrMax = Infinity; } continue; }
+      const va = attrAt(A, x, wa), vb = attrAt(B, y, wb);
+      let d = 0;
+      for (let i = 0; i < va.length; i++) d = Math.max(d, Math.abs(va[i] - vb[i]));
+      if (k === 'color') { if (A.material.vertexColors) colMax = Math.max(colMax, d); }
+      else { attrMax = Math.max(attrMax, d); if (d > (o.attrTol ?? 1e-3)) attrDiff.add(k); }
+    }
+    const nA = A.geometry.attributes.normal, nB = B.geometry.attributes.normal;
+    if (nA && nB) {
+      const a3 = attrAt(A, nA, wa), b3 = attrAt(B, nB, wb);
+      _v.set(a3[0], a3[1], a3[2]).applyMatrix3(_n3.getNormalMatrix(A.rec.matrix)).normalize();
+      _w.set(b3[0], b3[1], b3[2]).applyMatrix3(_n3.getNormalMatrix(B.rec.matrix)).normalize();
+      nrmMaxDeg = Math.max(nrmMaxDeg, (Math.acos(Math.min(1, Math.abs(_v.dot(_w)))) * 180) / Math.PI);
+    }
+  }
+  const r5 = (v) => (Number.isFinite(v) ? Math.round(v * 1e5) / 1e5 : v);
+  return { checked, sameMat, sameLook: look, uvMax: r5(uvMax), texel: r5(texel), colMax: r5(colMax), attrMax: Number.isFinite(attrMax) ? r5(attrMax) : 'missing', attrDiff: [...attrDiff], nrmMaxDeg: Math.round(nrmMaxDeg * 100) / 100, uvUnknown, wp, a: na, b: nb };
+}
+
+/**
+ * Same texture (the pair renders identically wherever it overlaps: excluded from "No two coplanar surfaces with
+ * different texture"): the same material or an equal look, UVs within one texel of the largest map (or a world-projected
+ * texture), vertex colours within 2/255, the other shared attributes within o.attrTol, normals within 2°. Unknown (no
+ * triangle could be checked) counts as different.
+ */
+export function sameTexture(tx, o = {}) {
+  if (!tx || !tx.checked) return false;
+  if (!tx.sameLook) return false;
+  if (tx.attrMax === 'missing' || (tx.attrDiff && tx.attrDiff.length)) return false;
+  if (tx.colMax > 2 / 255 + 1e-6 || tx.nrmMaxDeg > (o.nrmDeg ?? 2)) return false;
+  if (tx.wp) return true;
+  return tx.uvMax <= Math.max(tx.texel || 0, 1e-4) + 1e-9;
+}
+
+// ------------------------------------------------------------------ comparing two runs (lanes and verifiers gate on
+// "the branch adds no pair")
+
+/** A side's identity: its mesh path without the instance number, and its material name. */
+const sideKey = (s) => `${String(s?.id ?? s?.item ?? '?').replace(/#\d+$/, '')}[${s?.mat ?? '?'}]`;
+/**
+ * Identity of a pair: mission + both sides (mesh path, material; order-free) + its position rounded to `grid` m.
+ * (Matching uses the sides and a distance tolerance: a rounding boundary never splits one pair in two.)
+ */
+export function pairIdentity(mission, f, grid = 1) {
+  const s = [sideKey(f.a), sideKey(f.b)].sort();
+  const p = f.point || { x: 0, y: 0, z: 0 };
+  const g = (v) => Math.round(v / grid) * grid;
+  return `${mission}|${f.kind === 'e' ? 'e' : 'geo'}|${s[0]} × ${s[1]}|(${g(p.x)}, ${g(p.y)}, ${g(p.z)})`;
+}
+
+/**
+ * The pairs of a findings.json report that count: the findings (confirmed geometric + kind e) and the different-texture
+ * coplanar pairs (`diffTex`). A report written before the texture split (no `diffTex`) counts all its `latent` pairs.
+ * @returns {{mission, kind, a, b, point, bucket, px, allowed}[]}
+ */
+export function countedPairs(report) {
+  const id = report.mission;
+  const out = [];
+  const put = (f, bucket) => out.push({ mission: f.mission ?? id, kind: f.kind, a: f.a, b: f.b, point: f.point, bucket, px: f.px ?? 0, hits: f.hits ?? f.flicker?.hits ?? f.confirm?.near ?? 0, allowed: !!f.allowed, n: f.n });
+  for (const f of report.findings || []) put(f, f.kind === 'e' ? 'e' : 'confirmed');
+  if (Array.isArray(report.diffTex)) for (const f of report.diffTex) put(f, 'diffTex');
+  else for (const f of report.latent || []) put(f, 'latent');
+  return out;
+}
+
+/**
+ * Pairs added / removed between two runs (lists of countedPairs). Pairs match on mission, kind class (geometric or e)
+ * and both sides; then nearest first within `tol` m (kind e: `tolE`, its clusters move a little between runs). Left
+ * apart: `shifted` (a kind e cluster next to a base pair of its meshes) and `moved` (a geometric pair within `tolMove`
+ * m of a removed one of the same sides: the same pair at another spot, `from` = the base one).
+ * @returns {{added:object[], removed:object[], kept:number, shifted:object[], moved:object[]}}
+ */
+export function comparePairs(base, cur, o = {}) {
+  const tol = o.tol ?? 1, tolE = o.tolE ?? 3;
+  const keyOf = (p) => { const s = [sideKey(p.a), sideKey(p.b)].sort(); return `${p.mission}|${p.kind === 'e' ? 'e' : 'geo'}|${s[0]}|${s[1]}`; };
+  const groups = new Map();
+  for (const p of base) { const k = keyOf(p); if (!groups.has(k)) groups.set(k, { base: [], cur: [] }); groups.get(k).base.push(p); }
+  for (const p of cur) { const k = keyOf(p); if (!groups.has(k)) groups.set(k, { base: [], cur: [] }); groups.get(k).cur.push(p); }
+  const added = [], removed = [];
+  let kept = 0;
+  const d = (p, q) => Math.hypot(p.point.x - q.point.x, p.point.y - q.point.y, p.point.z - q.point.z);
+  for (const g of groups.values()) {
+    const pairs = [];
+    g.cur.forEach((p, i) => g.base.forEach((q, j) => { const dd = d(p, q); if (dd <= (p.kind === 'e' ? tolE : tol)) pairs.push([dd, i, j]); }));
+    pairs.sort((x, y) => x[0] - y[0]);
+    const uc = new Set(), ub = new Set();
+    for (const [, i, j] of pairs) { if (uc.has(i) || ub.has(j)) continue; uc.add(i); ub.add(j); kept++; }
+    g.cur.forEach((p, i) => { if (!uc.has(i)) added.push(p); });
+    g.base.forEach((q, j) => { if (!ub.has(j)) removed.push(q); });
+  }
+  // a kind e cluster the branch "adds" next to a base pair of the same meshes (geometric or e) is the same flicker
+  const near = (p, list) => list.some((q) => q.mission === p.mission && d(p, q) <= tolE && [sideKey(q.a), sideKey(q.b)].some((s) => s === sideKey(p.a) || s === sideKey(p.b)));
+  const addedE = added.filter((p) => p.kind === 'e'), addedG = added.filter((p) => p.kind !== 'e');
+  const eShift = addedE.filter((p) => near(p, base));
+  // a geometric pair the branch "adds" within `tolMove` m of one it removed, of the same two sides: the same pair, its
+  // spot moved (a tie made a thin crossing band, a seam shifted) — reported apart, with both px
+  const tolMove = o.tolMove ?? 3, gone = removed.filter((q) => q.kind !== 'e'), used = new Set(), moved = [];
+  for (const p of addedG) {
+    const q = gone.find((r) => !used.has(r) && keyOf(r) === keyOf(p) && d(p, r) <= tolMove);
+    if (q) { used.add(q); moved.push({ ...p, from: q }); }
+  }
+  const movedSet = new Set(moved.map((m) => `${m.point.x},${m.point.y},${m.point.z},${keyOf(m)}`));
+  const isMoved = (p) => movedSet.has(`${p.point.x},${p.point.y},${p.point.z},${keyOf(p)}`);
+  return { added: [...addedG.filter((p) => !isMoved(p)), ...addedE.filter((p) => !eShift.includes(p))], shifted: eShift, moved, removed: removed.filter((q) => !used.has(q)), kept };
+}
+
+// ------------------------------------------------------------------ confirmation plan (player zooms)
+
+/**
+ * The close looks of a confirmation run, grouped into passes of one (zoom, yaw) each — one camera setting renders views
+ * that several findings share. Every finding is looked at from the default camera (`zooms[0]` at `defYaw`), then at the
+ * closest player zoom (`zooms[1]`) from its visible yaws, the default yaw first, at most `maxYaws`; with `closeZoom` also
+ * at that zoom (opt-in: closer than the player can zoom) when the spot is under 3 m. Passes come in that order.
+ * @param {{yaws?:number[], box?:object}[]} fs @returns {{zoom:number, yaw:number, stage:string, members:number[]}[]}
+ */
+export function confirmPasses(fs, o = {}) {
+  const defYaw = o.defYaw ?? 15, zooms = o.zooms ?? [1, 2], maxYaws = o.maxYaws ?? 3;
+  const passes = new Map();
+  const put = (zoom, yaw, stage, i) => {
+    const k = `${stage}|${zoom}|${yaw}`;
+    if (!passes.has(k)) passes.set(k, { zoom, yaw, stage, members: [] });
+    passes.get(k).members.push(i);
+  };
+  const orderYaws = (f) => { const ys = (f.yaws?.length ? f.yaws : [defYaw]).slice(); ys.sort((p, q) => (p === defYaw ? -1 : q === defYaw ? 1 : 0)); return ys.slice(0, maxYaws); };
+  fs.forEach((f, i) => {
+    put(zooms[0], defYaw, 'z1', i);
+    if (zooms.length > 1) for (const y of orderYaws(f)) put(zooms[zooms.length - 1], y, 'z2', i);
+    if (o.closeZoom) {
+      const size = f.box ? Math.max(f.box.max[0] - f.box.min[0], f.box.max[2] - f.box.min[2], 0.2) : 1;
+      if (size < 3) for (const y of orderYaws(f)) put(o.closeZoom, y, 'z4', i);
+    }
+  });
+  const rank = { z1: 0, z2: 1, z4: 2 };
+  return [...passes.values()].sort((p, q) => rank[p.stage] - rank[q.stage] || (p.yaw === defYaw ? -1 : q.yaw === defYaw ? 1 : p.yaw - q.yaw));
 }
 
 // ------------------------------------------------------------------ allow-list

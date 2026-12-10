@@ -10,6 +10,7 @@ import { scopedMemo, pendingTextureBytes } from '../../engine/scoped-assets.js';
 import { AT_UNIFORMS, atNoiseTexture } from '../anti-tiling.js';
 import { HD_TEXTURES, registerHdTexture } from '../../engine/hd-textures.js';
 import { loadCompressedTexture, trackTextureLoad } from '../../engine/texture-memory.js';
+import { DEPTH_STEP } from './precedence.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 const BASE = new URL('../../../assets/textures/pavement/', import.meta.url).href;
@@ -90,12 +91,15 @@ export const tierOf = (quality) => (quality === 'low' ? '512' : '1k');
 /**
  * Material for one road / area.
  * @param {string} surface SURFACES key (hard) @param {object} o {theater, quality, wear, cracks, patches, weeds,
- *   puddles, ragged, trail:{texture, width, depth}|null, weather:{snow?, wet?}}
+ *   puddles, ragged, trail:{texture, width, depth}|null, weather:{snow?, wet?}, depth: precedence level (precedence.js:
+ *   the surface lies under `depth` others and draws that many steps farther; 0 = as before), step: polygonOffset units
+ *   per level (layerPlan's; DEPTH_STEP)}
  */
 export function pavementMaterial(surface, o = {}) {
   const S = SURFACES[surface] || SURFACES.setts, set = S.tex || 'setts';
   const th = THEATER_PAVE[o.theater] || THEATER_PAVE.temperate;
-  if (!HAS_DOM) return new THREE.MeshStandardMaterial({ color: 0x77736c, roughness: 0.9, name: `pavement:${surface}` });
+  const units = -2 + (o.step ?? DEPTH_STEP) * (o.depth || 0);
+  if (!HAS_DOM) return new THREE.MeshStandardMaterial({ color: 0x77736c, roughness: 0.9, name: `pavement:${surface}`, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: units });
   const tier = tierOf(o.quality);
   const asphaltLike = /asphalt|concrete/.test(set);
   const tile = (TILE[set] || 2) * (S.tileScale || 1);
@@ -124,7 +128,7 @@ export function pavementMaterial(surface, o = {}) {
     uPvRows: { value: rowsOf(COURSES[set]) },
     tAtNoise: (atNoiseTexture(), AT_UNIFORMS.tAtNoise),
   };
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: units });
   m.name = `pavement:${surface}`;
   m.userData.pavement = U;
   injectPavement(m, U);

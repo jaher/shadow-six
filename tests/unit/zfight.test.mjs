@@ -6,13 +6,18 @@
  *   depthWrite:false + renderOrder, or lifted → not flagged; depthWrite:false + renderOrder alone still fights the
  *   terrain (the decal is depth-TESTED against it) → flagged; doubled faces in one geometry → flagged (b);
  *   two coplanar ground layers → flagged (d), the same pair drawn depthWrite:false in renderOrder → not flagged;
- *   the image rules: a speckle cluster stays, a one-pixel intersection line goes.
+ *   the image rules: a speckle cluster stays, a one-pixel intersection line goes;
+ *   texture identity (user: "No two coplanar surfaces with different texture"): one material + the same UVs → same
+ *   texture (excluded), and so are two material objects with an equal look; other maps, UVs, shader uniforms or shader
+ *   attributes → different; --compare: added / removed pairs by mission + sides + position (identical runs: none);
+ *   the confirmation plan: the default camera first, then zoom 2 from at most 3 yaws, zoom 4 only on request.
  */
 import * as THREE from 'three';
 import { test, assert } from './lib.mjs';
 import {
   depthModel, collectSurfaces, gatherTriangles, buildBVH, coplanarScan, coplanarFindings, terrainHeight, terrainScan,
   terrainFindings, makeVisibility, materialState, canFight, pairBand, flickerClusters, unexplainedInto, matchAllow, namesOf,
+  pairTexture, sameTexture, materialLook, comparePairs, countedPairs, pairIdentity, confirmPasses,
 } from '../../tools/art/zfight-core.mjs';
 
 // the game camera (engine/camera.js): ortho, near 1, far 700, 24-bit depth, yaw 15 / pitch 40, zoom 1 and 2
@@ -179,6 +184,32 @@ test('c (negative): with polygonOffset, polygonOffset + depthWrite:false + rende
   }
 });
 
+test('c: a card crossing the terrain (a stem rooted in the ground) or a 6° toe is an intersection; a face within 4° fights in a band', () => {
+  const { mesh, hy } = slopedTerrain();
+  // a 1 × 1 m card through the terrain at 60° from level (its centre on the ground): within the noise only along the line
+  const card = (deg, name) => {
+    const g = new THREE.PlaneGeometry(1, 1, 1, 1).rotateX(-Math.PI / 2).rotateZ((deg * Math.PI) / 180);
+    const m = new THREE.Mesh(g, std(name, { side: THREE.DoubleSide })); m.position.set(1.3, hy(1.3, -0.7), -0.7); m.name = name;
+    return m;
+  };
+  const s = new THREE.Scene(); s.add(mesh); s.add(card(60, 'sprig'));
+  assert.equal(scanScene(s).length, 0, 'a steep crossing: a line, no flush area');
+  // a strip 2° off the terrain: flagged, but only its band — far less than the same strip lying flush; 6° (a ballast
+  // toe): beyond the 4° that makes two faces near-coplanar for kinds a / b
+  const toe = (tilt) => {
+    const g = new THREE.PlaneGeometry(2, 1, 8, 4).rotateX(-Math.PI / 2);
+    const P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i) + 1.3, z = P.getZ(i) - 0.7; P.setXYZ(i, x, hy(x, z) + Math.tan((tilt * Math.PI) / 180) * (x - 1.3), z); }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, std('ballast')); m.name = 'toe'; return m;
+  };
+  const px = (tilt) => { const s2 = new THREE.Scene(); s2.add(slopedTerrain().mesh); s2.add(toe(tilt)); return scanScene(s2).reduce((a, f) => a + f.px, 0); };
+  const flush = px(0), shallow = px(2), steep = px(6);
+  assert.ok(flush > 1000, `flush strip ${flush} px²`);
+  assert.ok(shallow > 0 && shallow < flush / 20, `2° (near-coplanar): its band only (${shallow} px² vs ${flush})`);
+  assert.equal(steep, 0, 'a 6° toe crosses the terrain: an intersection, as kinds a / b judge 6°');
+});
+
 test('c: depthWrite:false + renderOrder alone does not resolve a decal flush on the terrain → flagged', () => {
   const { mesh, hy } = slopedTerrain();
   const d = disc(hy, new THREE.MeshStandardMaterial({ name: 'decal', transparent: true, depthWrite: false })); d.renderOrder = 1;
@@ -245,4 +276,168 @@ test('names: the placed item, its named part and the mesh from a scene path', ()
   assert.equal(n.part, 'building:house_timber_c_snow:st_admin');
   assert.equal(n.mesh, 'mesh_0_2');
   assert.equal(namesOf('terrain:ground/terrainB/terrainB:chunk').item, 'terrainB');
+});
+
+// ------------------------------------------------------------------ texture identity, compare, confirmation plan
+
+/** Coplanar findings of a scene with their texture identity (zfight-core pairTexture / sameTexture). */
+function texScan(scene) {
+  const M = model();
+  const surf = collectSurfaces(scene).filter((r) => r.cls === 'surface');
+  const T = gatherTriangles(surf), B = buildBVH(T);
+  const raw = coplanarScan(T, B, M, { minPx: 0.05 });
+  return coplanarFindings(T, raw, M, null, { tex: (grp) => pairTexture(T, grp, { looks: new Map() }) });
+}
+const tex256 = () => { const t = new THREE.DataTexture(new Uint8Array(256 * 256 * 4), 256, 256); t.needsUpdate = true; return t; };
+
+test('texture identity: one material, the same UVs at the overlap → same texture (excluded); shifted UVs → different', () => {
+  const mat = std('plaster', { map: tex256() });
+  const s = new THREE.Scene();
+  s.add(quad(4, 4, mat, { y: 1, name: 'a' }));
+  s.add(quad(4, 4, mat, { y: 1, flipDiag: true, name: 'b' })); // the same quad, the other diagonal: identical UVs everywhere
+  const f = texScan(s);
+  assert.equal(f.length, 1, JSON.stringify(f.map((x) => x.kind)));
+  assert.ok(f[0].tex.checked > 0 && f[0].tex.sameMat && f[0].tex.uvMax < 1e-6, JSON.stringify(f[0].tex));
+  assert.equal(f[0].sameTexture, true, 'same material, same texels: renders identically (negative control)');
+  const s2 = new THREE.Scene();
+  s2.add(quad(4, 4, mat, { y: 1, name: 'a' }));
+  s2.add(quad(4, 4, mat, { y: 1, x: 0.3, flipDiag: true, name: 'b' })); // 0.3 m over 4 m = 0.075 uv: 19 texels
+  const g = texScan(s2);
+  assert.equal(g.length, 1);
+  assert.ok(g[0].tex.uvMax > 0.05, JSON.stringify(g[0].tex));
+  assert.equal(g[0].sameTexture, false, 'the same material laid with other UVs: two textures in one plane');
+});
+
+test('texture identity: a flat-colour material (no texture) is one texture whatever its UVs; with a map the UVs count', () => {
+  const s = new THREE.Scene(), flat = std('iron', { color: 0x1d1e20 });
+  s.add(quad(4, 4, flat, { y: 1, name: 'a' }));
+  s.add(quad(4, 4, flat, { y: 1, x: 0.3, flipDiag: true, name: 'b' }));
+  const f = texScan(s);
+  assert.equal(f.length, 1);
+  assert.equal(f[0].sameTexture, true, JSON.stringify(f[0].tex));
+});
+
+test('texture identity: two material objects with an equal look are one texture; another map, uniform or attribute is not', () => {
+  const map = tex256();
+  const pair = (ma, mb, patch = null) => {
+    const s = new THREE.Scene();
+    const a = quad(4, 4, ma, { y: 1, name: 'a' }), b = quad(4, 4, mb, { y: 1, flipDiag: true, name: 'b' });
+    if (patch) patch(a, b);
+    s.add(a, b);
+    const f = texScan(s);
+    assert.equal(f.length, 1);
+    return f[0];
+  };
+  assert.equal(pair(std('x', { map, color: 0x808080 }), std('y', { map, color: 0x808080 })).sameTexture, true, 'equal looks (only the names differ)');
+  assert.equal(pair(std('x', { map }), std('x', { map: tex256() })).sameTexture, false, 'another image');
+  assert.equal(pair(std('x', { map, color: 0x808080 }), std('x', { map, color: 0x807f80 })).sameTexture, false, 'another colour');
+  // injected shader code with its own uniforms (the pavement's userData.pavement): compared by value
+  const withU = (tint) => { const m = std('pavement:setts'); m.userData.pavement = { uPvTint: { value: new THREE.Color(tint) }, tPvDiff: { value: map } }; return m; };
+  assert.equal(pair(withU(0xffffff), withU(0xffffff)).sameTexture, true, 'equal uniforms');
+  assert.equal(pair(withU(0xffffff), withU(0xeeeeee)).sameTexture, false, 'another tint uniform: another look');
+  // a custom shader attribute (road-space coordinates) that differs at the overlap
+  const aPave = (g, k) => { const n = g.attributes.position.count; g.setAttribute('aPave', new THREE.Float32BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 === 0 ? k : 0)), 4)); };
+  const m1 = withU(0xffffff);
+  assert.equal(pair(m1, m1, (a, b) => { aPave(a.geometry, 0); aPave(b.geometry, 0); }).sameTexture, true, 'the same attribute values');
+  const f = pair(m1, m1, (a, b) => { aPave(a.geometry, 0); aPave(b.geometry, 2.5); });
+  assert.equal(f.sameTexture, false, 'the road-space coordinate differs: another pattern');
+  assert.ok(f.tex.attrDiff.includes('aPave'), JSON.stringify(f.tex));
+  assert.ok(materialLook(withU(0xffffff)).includes('uPvTint'), 'the look includes the injected uniforms');
+});
+
+test('sameTexture: unknown or unchecked counts as different; a world-projected texture ignores UVs', () => {
+  assert.equal(sameTexture(null), false);
+  assert.equal(sameTexture({ checked: 0 }), false);
+  assert.equal(sameTexture({ checked: 3, sameLook: true, wp: true, uvMax: 0.4, colMax: 0, nrmMaxDeg: 0, attrDiff: [] }), true);
+  assert.equal(sameTexture({ checked: 3, sameLook: true, uvMax: 0.002, texel: 1 / 256, colMax: 0, nrmMaxDeg: 0, attrDiff: [] }), true, 'within a texel');
+  assert.equal(sameTexture({ checked: 3, sameLook: true, uvMax: 0, texel: 0, colMax: 0, nrmMaxDeg: 5, attrDiff: [] }), false, 'other shading normals');
+});
+
+test('compare: added / removed pairs by mission + sides + position; identical runs add none (negative control)', () => {
+  const side = (id, mat) => ({ id, item: id, mat });
+  const P = (kind, a, b, x, z, extra = {}) => ({ mission: 'm13', kind, a, b, point: { x, y: 0.035, z }, px: 100, ...extra });
+  const belg = side('pavement/(-)', 'pavement:belgian'), setts = side('pavement/(-)', 'pavement:setts'), asph = side('pavement/(-)', 'pavement:asphalt');
+  const base = [P('d', belg, setts, 37.3, 108.8), P('d', belg, asph, 70.7, 82.2), P('e', belg, setts, 10, 10)];
+  const same = comparePairs(base, base.map((p) => ({ ...p })));
+  assert.equal(same.added.length, 0); assert.equal(same.removed.length, 0); assert.equal(same.kept, 3);
+  // the branch: the first pair 0.4 m off (sides swapped), the second fixed, a new one, the kind e cluster moved 2 m
+  const cur = [P('d', setts, belg, 37.7, 108.8), P('a', asph, setts, 5, 5), P('e', setts, belg, 12, 10)];
+  const r = comparePairs(base, cur);
+  assert.equal(r.kept, 2, JSON.stringify(r));
+  assert.deepEqual(r.added.map((p) => p.point.x), [5]);
+  assert.deepEqual(r.removed.map((p) => p.point.x), [70.7]);
+  // the same pair 2 m off (a tie turned into a thin crossing band): moved, not added
+  const mv = comparePairs(base, [P('d', belg, setts, 39.3, 108.8), P('d', belg, asph, 70.7, 82.2), P('e', belg, setts, 10, 10)]);
+  assert.equal(mv.added.length, 0); assert.equal(mv.moved.length, 1); assert.equal(mv.moved[0].from.point.x, 37.3); assert.equal(mv.removed.length, 0);
+  // another material on one side is another pair
+  const r2 = comparePairs(base, [P('d', side('pavement/(-)', 'pavement:quay'), setts, 37.3, 108.8)]);
+  assert.equal(r2.added.length, 1);
+  assert.ok(pairIdentity('m13', base[0]).startsWith('m13|geo|pavement/(-)[pavement:belgian] × pavement/(-)[pavement:setts]|(37, 0, 109)'), pairIdentity('m13', base[0]));
+});
+
+test('compare: the counted pairs of a report (findings + different texture; an old report counts all its latent pairs)', () => {
+  const f = (kind, x) => ({ kind, a: { id: 'a', mat: 'm' }, b: { id: 'b', mat: 'n' }, point: { x, y: 0, z: 0 }, px: 9 });
+  const now = countedPairs({ mission: 'e05', findings: [f('a', 1), f('e', 2)], diffTex: [f('d', 3)], sameTex: [f('b', 4)], latent: [f('d', 3), f('b', 4)] });
+  assert.deepEqual(now.map((p) => [p.bucket, p.point.x]), [['confirmed', 1], ['e', 2], ['diffTex', 3]]);
+  const old = countedPairs({ mission: 'e05', findings: [f('a', 1)], latent: [f('d', 3), f('b', 4)] });
+  assert.deepEqual(old.map((p) => p.bucket), ['confirmed', 'latent', 'latent']);
+});
+
+test('confirmation plan: the default camera first, then zoom 2 from at most 3 yaws (default first); zoom 4 only on request', () => {
+  const fs = [{ yaws: [0, 45, 15, 90], box: { min: [0, 0, 0], max: [1, 0, 1] } }, { yaws: [270], box: { min: [0, 0, 0], max: [9, 0, 9] } }];
+  const p = confirmPasses(fs, { defYaw: 15, zooms: [1, 2] });
+  assert.deepEqual(p.map((x) => `${x.stage}@${x.zoom}/${x.yaw}:${x.members.join('')}`), ['z1@1/15:01', 'z2@2/15:0', 'z2@2/0:0', 'z2@2/45:0', 'z2@2/270:1']);
+  assert.ok(!p.some((x) => x.zoom === 4), 'no look closer than the player can zoom');
+  const p4 = confirmPasses(fs, { defYaw: 15, zooms: [1, 2], closeZoom: 4 });
+  assert.deepEqual(p4.filter((x) => x.stage === 'z4').map((x) => `${x.yaw}:${x.members.join('')}`), ['15:0', '0:0', '45:0'], 'only the spot under 3 m');
+});
+
+test('discard: what a mesh\'s shader discards (declared: geometry.userData.discard) is clipped off; undeclared it fights (control)', () => {
+  // two coplanar slabs side by side; the first's grid runs 1 m past its edge under its shader's cut (attribute < 0 there)
+  const slab = (x0, x1, cutAt, name) => {
+    const g = new THREE.BufferGeometry(), P = [], C = [];
+    const xs = [x0, x0 + (x1 - x0) / 2, x1];
+    for (const z of [0, 3]) for (const x of xs) { P.push(x, 3, z); C.push(cutAt == null ? 1 : cutAt - x); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('aCut', new THREE.Float32BufferAttribute(C, 1));
+    g.setIndex([0, 3, 1, 1, 3, 4, 1, 4, 2, 2, 4, 5]);
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, std(name)); m.name = name;
+    return m;
+  };
+  const run = (declare, cutAt = 4) => {
+    const s = new THREE.Scene(), a = slab(0, 5, cutAt, 'pad'), b = slab(4, 8, null, 'next');
+    if (declare) a.geometry.userData.discard = [['aCut', 0]];
+    s.add(a, b);
+    return scanScene(s);
+  };
+  assert.equal(run(true).length, 0, 'the part past the cut is never drawn: no pair');
+  const ctl = run(false);
+  assert.equal(ctl.length, 1, 'undeclared, the 1 m strip under the cut fights (negative control)');
+  assert.ok(ctl[0].area > 2.5 && ctl[0].area < 3.5, `strip ${ctl[0].area} m²`);
+  const real = run(true, 4.6);
+  assert.equal(real.length, 1, 'a real overlap (0.6 m drawn on both) still fights');
+  assert.ok(real[0].area > 1.5 && real[0].area < 2.1, `overlap ${real[0].area} m²`);
+});
+
+test('discard: the pavement declares its shader\'s edge cut (pvEdge = aPave.z, discarded below 0)', async () => {
+  const { PAVE_FRAG_MAIN } = await import('../../src/art/pavement/pavement-glsl.js');
+  assert.ok(/float[^;]*pvEdge = vPave\.z/.test(PAVE_FRAG_MAIN) && /if \(pvEdge < 0\.0\) discard;/.test(PAVE_FRAG_MAIN), 'the shader cut');
+  const { areaGeometry } = await import('../../src/art/pavement/road-mesh.js');
+  const g = areaGeometry({ points: [[0, 0], [4, 0], [4, 3], [0, 3]], raise: 0 }, () => 0);
+  assert.deepEqual(g.userData.discard, [['aPave', 2], ['aPvCut', 0]]);
+  assert.ok(/if \(vPvCut < 0\.0\) discard;/.test(PAVE_FRAG_MAIN), 'and the cut under a surface laid over it (clip.js)');
+});
+
+test('a pair is measured the same whatever else is in the scene (the BVH order does not pick the face it is measured from)', () => {
+  const run = (extra) => {
+    const s = new THREE.Scene();
+    for (let k = 0; k < extra; k++) s.add(quad(1, 1, std(`far${k}`), { x: 40 + k * 3, y: 0, z: 40 }));
+    const a = quad(4, 3, std('wall_a'), { x: 0, y: 3, z: 0, name: 'slab_a' }), b = quad(4, 3, std('wall_b'), { x: 1.5, y: 3, z: 0.5, flipDiag: true, name: 'slab_b' });
+    b.rotation.x = 0.0004; s.add(a, b);
+    return scanScene(s).map((f) => [f.a.item, f.b.item, f.px, f.point.x, f.point.z].join());
+  };
+  const ref = run(0);
+  assert.ok(ref.length >= 1);
+  for (const n of [1, 7, 40]) assert.deepEqual(run(n), ref, `${n} other meshes`);
 });

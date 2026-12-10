@@ -1835,3 +1835,59 @@ User: "I still see through the Valhalla towers when looking from behind".
   / 2.94 M tris, the same as master. No new load task over 50 ms (the castle art task 176/195 ms on master, 184/196 ms
   on the branch). `navcache --check all` 16/16 unchanged, prints taken again. Unit m21-tower-shells 4/4. check.sh green.
   - Evidence: commandos-shots/m21-towers/verify/ (verify-sheet.jpg, gates/, views/, views2/).
+
+## 2026-12-06: Ground-layer z-fighting fixed (fix/zfight-ground)
+Users: "Fix z fighting across all missions", "No two coplanar surfaces with different texture". Hard surfaces (roads,
+squares, docks, kerbs, quays), rail bridges and wire posts no longer fight, and the z-fighting tool got stricter.
+Render-only: gameplay geometry, nav caches and every solution run are unchanged.
+- **Pavement depth order** (`src/art/pavement/precedence.js`). Where two hard surfaces lie at one height, the one under
+  the other draws a few polygon-offset steps farther (a road over the square it crosses, a later road over an earlier
+  one). A push never carries a surface past one it really lies above (a gutter, a shell crater's floor, the terrain); on
+  M15, where the gaps are a few millimetres, the step shrinks to 12 units.
+- **Cut under the upper surface** (`src/art/pavement/clip.js`). The lower surface is not drawn under the upper one's
+  drawn footprint (`aPvCut`, discarded by the pavement shader), keeping a 5 cm strip under its edge (45 cm under a ragged
+  edge) so no crack can open. A road is cut under the district setts only inside its shell craters (M15's left-bank
+  quai), never in its gutters.
+- **Geometry.** Every area sits on one 0.5 m lattice. Kerbs at the corners of kerbed squares are mitred. Two roads
+  joined end to end are cut on the bisector inside the bend only (M17 / M19's station road). Ribbons no longer fold
+  inside tight bends. Quay copings sit 2 mm higher on alternate edges and 4 mm higher per depth level, with the lip's
+  floor capped. Drain frames, rail-bridge girders, posts, cover plates and lattice bars are inset by a few millimetres;
+  gameplay still measures the authored boxes. Where two wire runs share an end post, only one is drawn.
+- **Tool** (`tools/art/zfight*.mjs`). Findings are confirmed at the player's zooms (1 and 2; zoom 4 is opt-in). Latent
+  coplanar pairs are split by texture, and different-texture pairs count under `--strict`. `--compare BASE` lists pairs
+  added and removed. What a shader discards (`geometry.userData.discard`) is clipped off. Pair points are
+  deterministic. Kind c (faces on the terrain) is judged as near-coplanar the way kinds a and b are. The m03 and m12
+  allow-lists are emptied.
+- **Verify (independent).** Merged onto master 94eac6bac (the M21 towers); the merged tree was re-checked.
+  - zfight `--strict --compare` on 14 maps (m15 m13 m12 m16 m17 m04 e08 m21 m19 m10 e05 e06 e04 m20): 0 pairs added,
+    175 removed. Counted pairs fall from 2,230 to 2,056, flicker px² from 2.44 M to 1.46 M, and diff-tex px² from 1.42 M
+    to 0.69 M. Only m13's diff-tex count rises (+1, 0.14 m²): a jetty pontoon pair from another lane's GLB was
+    confirmed flicker on master and is latent on the branch; m13's counted total falls 74 → 72.
+  - Negative controls in m13: a seeded patch of another texture inside an area, and one cut undone together with its
+    depth push, are all reported as added. The branch tool counts more than master's own tool on the same content
+    (m04 283 → 433, m10 124 → 177, e05 0 → 42, m13 49 → 74).
+  - Holes: a top-down render with the real shader at 2 cm/px compares every cut site cut and uncut, on 9 maps. No pixel
+    is lost. A per-mesh control proves the discard is seen. Pavement coverage against master at 4 cm/px: only a 4 cm
+    edge row, where the lattice moved an exact-node polygon edge (e02), and a few corner slivers under walls or water.
+  - Jitter (depth-only): 71 views fall from 89,128 to 3,591 px, and from 37,001 to 200 px near the spots. 18 views gain
+    a few dotted edge pixels, the builder's six included (M12 quay coping line, M15 crater road edge, gutter, puddle,
+    tn1). At zoom 4 these stay 1-px lines with no 2×2 patch, and the coplanar scan finds no pair at those spots: edge
+    aliasing, not coplanar flicker.
+  - Look: 35 game-camera close-ups at zoom 2 to 4 and 9 coverage spots. The art reads the same. The M17 bend wedge is
+    one clean seam where master interleaved two patterns.
+  - Snow (m01–m07, e03, e06, e07, ma / br / second master): snow ground and roofs are unchanged. The only snow-mask
+    pixels that changed are animated water (M03 dam spill, M07 ice floes) and the edges of M04's lattice bars, moved
+    4 mm. E06 shows 0.
+  - Identity:
+    - sim-trace plain and `--pause --defer` IDENTICAL on m15 m13 m12 m16 m17 m21 m04 e08 m20 m10 e04; on the merged
+      trees, m15, m13 and m21 also IDENTICAL.
+    - Headless Hard and Easy: 20 of 20 WIN 0/0, equal to master.
+    - GPU m15, m13, m12, m04 and m21 solutions won 0/0.
+    - `navcache --check all` 16/16 unchanged on the branch and on the merged tree, whose auto-merged print records
+      were already right.
+  - Perf: render-budget draws equal to master on 8 maps except M16 502 → 505, within its budget of 545. M15's pavement
+    load task grows from 510 to 597 ms (consistent, the cut's cost). There is no new task over 50 ms.
+  - Unit suite and check.sh green on the branch and on both merged trees.
+  - Held as the builder left them, all on master: M15's asphalt × belgian gutter (19.8 px², latent), M10's apron against
+    the void, M04's turnout (snow map), and pairs with other lanes' objects.
+  - Evidence: commandos-shots/zfight-fix/ground/verify/ (sheet ground-verify.jpg).

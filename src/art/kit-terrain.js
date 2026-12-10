@@ -921,8 +921,9 @@ function buildLatticeSpans(g, p, w, d, tb, steel) {
   const rivet = paintedMaterial('steel', 0x3c3f38);
   const H = 1.9, y0 = 0.36, y1 = y0 + H, half = w / 2 - 0.15, zg = d / 2 + 0.32, WL = -0.1;
   const R = rng(seedOf(p.id ?? 'lattice'));
-  const beam = (ax, ay, bx, by, z, t, mat = steel) => {
-    const L = Math.hypot(bx - ax, by - ay), m = tb(L, t, t * 0.8, mat, (ax + bx) / 2, (ay + by) / 2, z, 0.8);
+  // (`dz`: drawn that far off its authored plane — gameplay measures the authored bar, see `tb`)
+  const beam = (ax, ay, bx, by, z, t, mat = steel, dz = 0) => {
+    const L = Math.hypot(bx - ax, by - ay), m = tb(L, t, t * 0.8, mat, (ax + bx) / 2, (ay + by) / 2, z, 0.8, dz ? [L, t, t * 0.8, 0, 0, dz] : null);
     m.rotation.z = Math.atan2(by - ay, bx - ax); return m;
   };
   const c = Math.cos(p.rot ?? 0), sn = Math.sin(p.rot ?? 0);
@@ -942,14 +943,16 @@ function buildLatticeSpans(g, p, w, d, tb, steel) {
     const z = s * zg;
     tb(2 * half, 0.32, 0.24, steel, 0, y0 + 0.02, z, 0.8);                     // bottom chord
     tb(2 * half - 2.8, 0.22, 0.3, steel, 0, y1, z, 0.8);                      // top chord
-    tb(2 * half - 2.8, 0.03, 0.34, rivet, 0, y1 + 0.12, z, 0.8);              // cover plate
+    tb(2 * half - 2.82, 0.03, 0.34, rivet, 0, y1 + 0.12, z, 0.8, [2 * half - 2.8, 0.03, 0.34]); // cover plate (1 cm inside the chord's ends)
     beam(-half, y0 + 0.1, -half + 1.4, y1, z, 0.24);                          // inclined end posts
     beam(half, y0 + 0.1, half - 1.4, y1, z, 0.24);
     for (let i = 0; i <= panels; i++) {
       const x = -half + 1.4 + i * pw;
       tb(0.1, H - 0.1, 0.18, steel, x, (y0 + y1) / 2, z, 0.6);                  // verticals
       if (i < panels) {                                                       // double lattice
-        beam(x, y0 + 0.1, x + pw, y1 - 0.08, z, 0.09);
+        // (the two bars of an X crossed in one plane: one lies 4 mm proud of the other, as riveted lattice bars do —
+        // M4's crossings fought, steel × steel)
+        beam(x, y0 + 0.1, x + pw, y1 - 0.08, z, 0.09, steel, s * 0.004);
         beam(x, y1 - 0.08, x + pw, y0 + 0.1, z, 0.09);
       }
     }
@@ -1052,17 +1055,31 @@ export function buildRailBridge(p) {
   const w = p.w ?? 40, d = p.d ?? 4, h = p.h ?? 6, steelV = /steel|truss/.test(String(p.variant || ''));
   const g = new THREE.Group(); g.name = 'kit:rail_bridge';
   const steel = paintedMaterial('steel', 0x4e5248), beam = dressingMaterial('beam');
-  const tb = (bw, bh, bd, mat, x, y, z, tile = 1.5) => { const m = mesh(boxUV(new THREE.BoxGeometry(bw, bh, bd).toNonIndexed(), tile), mat); m.position.set(x, y, z); g.add(m); return m; };
+  // (`game` [w, h, d, dx, dy, dz]: a part drawn a few mm off the box it was authored as, so no two faces share a plane —
+  // the drawn box is `bw × bh × bd` offset by (dx, dy, dz) from the authored one's centre; gameplay (nav stamps, solids,
+  // ground) measures the authored `w × h × d` box exactly as before: engine/gameplay-geometry.js)
+  const tb = (bw, bh, bd, mat, x, y, z, tile = 1.5, game = null) => {
+    const geo = boxUV(new THREE.BoxGeometry(bw, bh, bd).toNonIndexed(), tile);
+    if (game) {
+      const [gw, gh, gd, dx = 0, dy = 0, dz = 0] = game;
+      if (dx || dy || dz) geo.translate(dx, dy, dz);
+      setGameplayGeometry(geo, boxUV(new THREE.BoxGeometry(gw, gh, gd).toNonIndexed(), tile));
+    }
+    const m = mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m;
+  };
   tb(w, 0.12, d, dressingMaterial('planks'), 0, 0.34, 0);
   const lattice = /lattice|trestle_steel/.test(String(p.variant || ''));
   if (lattice) buildLatticeSpans(g, p, w, d, tb, steel);
+  // (the girders end 1.5 cm inside the deck's ends: web, flanges and deck all ended at ±w/2, their end faces in one
+  // plane — M20's trestle ends fought, planks × steel; the hand-rail posts end under the rail, whose sides they shared)
+  const wg = w - 0.03;
   for (const s of lattice ? [] : [-1, 1]) {
-    tb(w, 1.1, 0.06, steel, 0, -0.2, s * (d / 2 - 0.1));          // plate girder web
-    tb(w, 0.06, 0.4, steel, 0, 0.33, s * (d / 2 - 0.1));          // top flange
-    tb(w, 0.06, 0.4, steel, 0, -0.75, s * (d / 2 - 0.1));         // bottom flange
+    tb(wg - 0.01, 1.1, 0.06, steel, 0, -0.2, s * (d / 2 - 0.1), 1.5, [w, 1.1, 0.06]);  // plate girder web (its ends 5 mm inside the flanges')
+    tb(wg, 0.06, 0.4, steel, 0, 0.33, s * (d / 2 - 0.1), 1.5, [w, 0.06, 0.4]);         // top flange
+    tb(wg, 0.06, 0.4, steel, 0, -0.75, s * (d / 2 - 0.1), 1.5, [w, 0.06, 0.4]);        // bottom flange
     for (let x = -w / 2 + 0.5; x < w / 2; x += 1.5) tb(0.05, 1.1, 0.14, steel, x, -0.2, s * (d / 2 - 0.05), 0.6); // stiffeners
-    tb(w, 0.06, 0.06, dressingMaterial('castIron'), 0, 1.25, s * (d / 2 - 0.05), 0.6);   // hand rail
-    for (let x = -w / 2; x <= w / 2; x += 2) tb(0.06, 0.85, 0.06, dressingMaterial('castIron'), x, 0.82, s * (d / 2 - 0.05), 0.6);
+    tb(w, 0.06, 0.06, dressingMaterial('castIron'), 0, 1.25, s * (d / 2 - 0.05), 0.6);   // hand rail (1.22 .. 1.28)
+    for (let x = -w / 2; x <= w / 2; x += 2) tb(0.06, 0.825, 0.06, dressingMaterial('castIron'), x, 0.82, s * (d / 2 - 0.05), 0.6, [0.06, 0.85, 0.06, 0, -0.0125, 0]); // posts 0.395 .. 1.22
   }
   // a mine trestle (M20) carries its rusty track ON the planks (sleepers spiked to the deck), like the line either side
   const mine = /mine/.test(String(p.variant || ''));

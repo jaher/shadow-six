@@ -24,6 +24,8 @@ export const PAVE_VERT_PARS = /* glsl */ `
 attribute vec4 aPave;   // s (m along), t (m across, +left), edge distance (m, inside > 0), half width (m)
 attribute vec4 aPvMisc; // crater damage 0..1, gutter width (m, kerbed roads), markings code, 1 = road ribbon / 0 = area
 attribute vec2 aPvDir;  // unit direction of v (along the road / area pattern) in world xz
+attribute float aPvCut; // < 0: under a surface laid over this one, not drawn (clip.js)
+varying float vPvCut;
 varying vec4 vPave;
 varying vec4 vPvMisc;
 varying vec2 vPvDir;
@@ -31,7 +33,7 @@ varying vec3 vPvW;
 `;
 
 export const PAVE_VERT_MAIN = /* glsl */ `
-vPave = aPave; vPvMisc = aPvMisc; vPvDir = aPvDir;
+vPave = aPave; vPvMisc = aPvMisc; vPvDir = aPvDir; vPvCut = aPvCut;
 vPvW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 `;
 
@@ -59,6 +61,7 @@ uniform vec4 uPvShuf;    // shuffle on (0/1), source margin (uv), per-slab tone 
 uniform vec4 uPvCourse;  // block shuffle: courses per repeat (0 = off), random shift (0/1), run length (uv)
 uniform float uPvRows[12]; // the scan's course boundaries (v, ascending; [n] = [0] + 1)
 uniform sampler2D tAtNoise; // shared tileable noise (art/anti-tiling.js) for the macro variation
+varying float vPvCut;
 varying vec4 vPave;
 varying vec4 vPvMisc;
 varying vec2 vPvDir;
@@ -111,6 +114,7 @@ vec2 pvP = vPave.yx;                     // metres: u across (+left), v along
 float pvRoad = vPvMisc.w, pvHW = vPave.w, pvEdge = vPave.z;
 float pvGut = vPvMisc.y > 0.01 && abs(vPave.y) > pvHW - vPvMisc.y ? 1.0 : 0.0;
 if (pvEdge < 0.0) discard; // outside the area
+if (vPvCut < 0.0) discard;  // under a surface laid over this one (clip.js)
 float pvHole = smoothstep(0.0, 0.06, vPvMisc.x - 0.7 - 0.25 * pvNoise(vPvW.xz * 2.3)); // crater core: paving blown out
 float pvMac = pvFbm(vPvW.xz * 0.11);
 float pvRag = pvFbm(vPvW.xz * 1.7) * 0.75 + pvNoise(vPvW.xz * 6.0) * 0.25;

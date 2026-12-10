@@ -15,11 +15,22 @@
  *      re-roll), with a sub-pixel shift and a sub-degree yaw (each again with a near change), and a control render;
  *      units, effects and particles hidden, water masked; clusters of changing pixels on static surfaces (thin
  *      intersection lines filtered out), named by an id pass.
- * Every geometric finding (a–d) is then CONFIRMED at its own spot: the flicker test of e at its best yaws (the default
- * camera angle first) at a close zoom, counting the changing pixels within 8 px of its sample points. Confirmed ones
- * are findings; the rest are `latent` in findings.json (coincident faces that render the same — one material, one UV
- * —, hidden under snow or water, …: listed, not gating) and `offscreen` (where the camera clamp never lets the player
- * look, e.g. dressing deep in the apron).
+ * Every geometric finding (a–d) is then CONFIRMED at its own spot at the PLAYER's zooms (cfg.zoomLevels: the game
+ * never gets closer than zoom 2): the flicker test of e from the default camera (zoom 1, yaw 15), then at zoom 2 from its
+ * visible yaws (the default first, up to 3), counting the changing pixels of its own meshes within 8 px of its sample
+ * points (--zoom4: also an inspection look at zoom 4 for spots under 3 m, closer than the player can get). The camera
+ * clamp is checked first without rendering (spots the player can never put on screen are `offscreen` for free); the
+ * views (--confirm N, default 1500) go to the spots on screen, biggest first, and each rendered view decides every
+ * pending finding whose sample points all lie inside it — Paris' thousands of spots are confirmed in a few hundred views.
+ * Buckets in findings.json:
+ *   findings   confirmed flicker (a–d) + kind e clusters                                      (count; --strict)
+ *   diffTex    coplanar, no flicker seen, DIFFERENT texture (user: "No two coplanar surfaces with different texture":
+ *              another material look, or the same one with other UVs / vertex colours / shader attributes / normals
+ *              at the overlap; zfight-core pairTexture / sameTexture)                       (count; --strict)
+ *   sameTex    coplanar, no flicker seen, renders identically (same material or equal look, UV within a texel…) (listed)
+ *   offscreen  where the camera clamp never lets the player look, e.g. dressing deep in the apron        (listed)
+ *   covered    fully covered by an opaque surface from every camera config                                 (listed)
+ *   tiny       under --min-px px² at the best camera config                                               (listed)
  * The depth noise is computed from the camera's real near / far, the depth format, float32 vertex rounding and the
  * rasterizer's sub-pixel snapping × the surface's depth slope at the default and the closest zoom, then scaled by a
  * calibration measured on this GPU (quad pairs a known gap apart; `calibration` in findings.json).
@@ -28,16 +39,22 @@
  *
  *   CHROME=…/chrome-nv.sh node tools/art/zfight.mjs --mission e01[,e02] [--out DIR] [--allow FILE] [--strict]
  *       [--only a,b,c,d,e] [--shots 40] [--zooms 1,2] [--yaw 15] [--min-px 6] [--max-views N] [--no-calibrate]
+ *       [--confirm 1500] [--zoom4] [--compare BASE [--compare-tol 1]]
+ *   node tools/art/zfight.mjs --mission m13,m15 --compare BASE --against CUR    (no browser: two runs' findings.json)
  *   CHROME=… node tools/art/zfight.mjs --sandbox b00 --units tonino,grethe,grethe_aux [--clips idle,walk,run,throw_stone,smalltalk]
  *
  * Writes <out>/findings.json, a crop per finding (<out>/<mission>-<n>.png: left the game frame, right the same with the
- * flicker hits in red and the spot's sample points ringed; kind e also <n>-heat.png at 2× pixels; latent examples
- * <mission>-L<n>.png) and the contact sheet
+ * flicker hits in red and the spot's sample points ringed; kind e also <n>-heat.png at 2× pixels; different-texture
+ * examples <mission>-L<n>.png) and the contact sheet
  * <out>/zfight-<mission>.jpg (< 2 MB). Default --out: ../commandos-shots/expansion/zfight/<mission>/ (tests/out/zfight
  * without that folder). Allow-list: --allow FILE, else tools/art/zfight-allow.json + tools/art/zfight-allow.<mission>.json
  * ({entries: [{mission, a, b?, kind?, near?: [x, z], r?, reason}]}, the intersection-allow format). --strict exits 1 on
- * any unallowed finding (latent ones do not count). --confirm N caps the close looks (default 400). One browser, one
- * page at a time. Typical cost: m03 (344k triangles + 780k terrain) ≈ 3–6 min on the RTX host.
+ * any unallowed finding or unallowed different-texture coplanar pair (sameTex / offscreen / covered / tiny do not
+ * count). --compare BASE (a findings.json, a run directory with <mission>/findings.json, or a path with <mission>)
+ * prints the counted pairs added / removed against that baseline run (pair identity: mission + both sides' mesh path and
+ * material + position, matched within --compare-tol m; kind e within 3 m) into <out>/compare.json and exits 1 when the
+ * run adds any. One browser, one page at a time. Typical cost: m03 (344k triangles + 780k terrain) ≈ 3–6 min on the RTX
+ * host.
  */
 import { mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, unlinkSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
@@ -46,7 +63,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { startHarness } = await import(pathToFileURL(join(ROOT, 'tests/harness.mjs')).href);
-const { matchAllow, severityOf } = await import(pathToFileURL(join(ROOT, 'tools/art/zfight-core.mjs')).href).catch(async () => {
+const { matchAllow, severityOf, countedPairs, comparePairs, pairIdentity } = await import(pathToFileURL(join(ROOT, 'tools/art/zfight-core.mjs')).href).catch(async () => {
   // (node without the 'three' import map: the core imports three; register the unit tests' resolve hook)
   const { register } = await import('node:module');
   register(pathToFileURL(join(ROOT, 'tests/unit/resolve-hooks.mjs')).href);
@@ -129,6 +146,49 @@ function mergeFlicker(clusters, geo) {
     });
   }
   return leftovers;
+}
+
+/** A findings.json for a mission: FILE, DIR/<mission>/findings.json, DIR/findings.json, or a path with <mission>. */
+function reportFile(spec, id) {
+  const p = resolve(spec.includes('<mission>') ? spec.replace('<mission>', id) : spec);
+  for (const c of [p, join(p, id, 'findings.json'), join(p, 'findings.json')]) if (existsSync(c) && !c.endsWith('/') && /\.json$/.test(c)) return c;
+  return null;
+}
+/**
+ * --compare BASE: the pairs that count in this run (confirmed flicker, kind e, different-texture coplanar) against a
+ * baseline run's (a findings.json, or the directory of a multi-mission run): added / removed. Pair identity = mission
+ * + both sides (mesh path, material) + position (matched within 1 m; kind e clusters within 3 m and shifted clusters
+ * of the same meshes reported apart). Lanes and verifiers gate on "the branch adds none".
+ */
+function compareWith(id, report, outDir = outFor(id)) {
+  const bf = reportFile(arg('compare'), id);
+  if (!bf) { console.log(`${id}: --compare: no baseline findings.json for ${id} under ${arg('compare')}`); return { added: [], removed: [], kept: 0, shifted: [], missing: true }; }
+  const base = JSON.parse(readFileSync(bf, 'utf8'));
+  const cmp = comparePairs(countedPairs(base), countedPairs(report), { tol: +arg('compare-tol', 1) });
+  const line = (p) => `${pairIdentity(id, p)} [${p.bucket}${p.allowed ? ', allowed' : ''}] ${p.px} px², flicker ${p.hits}`;
+  const addG = cmp.added.filter((p) => p.kind !== 'e'), addE = cmp.added.filter((p) => p.kind === 'e');
+  const px = (l) => Math.round(l.reduce((a, p) => a + (p.px || 0), 0));
+  console.log(`${id}: compare vs ${bf}${Array.isArray(base.diffTex) ? '' : ' (baseline without the texture split: all its latent pairs count)'}: `
+    + `added ${cmp.added.length} (geometric ${addG.length}, kind e ${addE.length}; ${px(cmp.added)} px²), removed ${cmp.removed.length} (${px(cmp.removed)} px²), `
+    + `moved ${cmp.moved.length} (${px(cmp.moved.map((m) => m.from))} -> ${px(cmp.moved)} px²), kept ${cmp.kept}, kind e moved ${cmp.shifted.length}`);
+  for (const p of cmp.added.slice(0, 40)) console.log(`   + ${line(p)}`);
+  for (const p of cmp.moved.slice(0, 20)) console.log(`   ~ ${line(p)}  (was ${line(p.from)})`);
+  for (const p of cmp.removed.slice(0, +arg('compare-show', 20))) console.log(`   - ${line(p)}`);
+  report.compare = { base: bf, added: cmp.added.map(line), removed: cmp.removed.map(line), moved: cmp.moved.map((p) => `${line(p)} (was ${line(p.from)})`), kept: cmp.kept, shifted: cmp.shifted.map(line) };
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, 'compare.json'), JSON.stringify(report.compare, null, 1));
+  return cmp;
+}
+let compareFail = false;
+// offline: --compare BASE --against CUR (findings.json files or run directories): no browser
+if (arg('against', null)) {
+  for (const id of missions) {
+    const cf = reportFile(arg('against'), id);
+    if (!cf) { console.log(`${id}: --against: no findings.json under ${arg('against')}`); continue; }
+    const cur = JSON.parse(readFileSync(cf, 'utf8'));
+    if (compareWith(id, cur, arg('out', null) ? outFor(id) : dirname(cf)).added.length) compareFail = true;
+  }
+  process.exit(compareFail ? 1 : 0);
 }
 
 const h = await startHarness({ viewport: VIEW });
@@ -221,21 +281,35 @@ try {
     }
     const geoF = [...geo.findings];
     const eF = mergeFlicker(fl.clusters, geoF);
-    // every geometric finding is confirmed (or not) by the flicker test at its own spot: the grid scan's clusters, else a
-    // close look at its best yaws. Unseen ones are latent (coincident faces that look the same, hidden, under water…).
-    const todo = geoF;
+    // every geometric finding is confirmed (or not) by the flicker test at its own spot, at the PLAYER's zooms: the
+    // default camera, then the closest zoom from its visible yaws (--zoom4: also an inspection look at zoom 4, closer
+    // than the player can get). Spots the camera clamp never shows are worked out first (free); the views go to the
+    // spots on screen, biggest first, and each view decides every finding inside it.
     const t1 = Date.now();
-    const conf = await page.evaluate(async (o) => { const Z = await import('/tools/art/zfight-page.mjs'); return Z.confirmAll(window.__game.game, o.fs, { cap: o.cap }); }, { fs: todo.map((f) => ({ ...f, flicker: undefined })), cap: +arg('confirm', 800) });
-    todo.forEach((f, i) => { f.confirm = conf[i] ?? { status: 'unchecked' }; });
+    const conf = await page.evaluate(async (o) => {
+      const Z = await import('/tools/art/zfight-page.mjs');
+      const r = Z.confirmAll(window.__game.game, o.fs, { cap: o.cap, closeZoom: o.closeZoom, zooms: o.zooms });
+      return { r, stats: Z.confirmStats() };
+    }, { fs: geoF.map((f) => ({ ...f, flicker: undefined, tex: undefined })), cap: +arg('confirm', 1500), closeZoom: flag('zoom4') ? 4 : null, zooms: zooms || undefined });
+    geoF.forEach((f, i) => { f.confirm = conf.r[i] ?? { status: 'unchecked' }; });
+    report.confirmStats = conf.stats;
     const eKeep = eF.filter((e) => !(e.looseOf && e.looseOf.confirm?.status === 'confirmed'));
     for (const e of eF) { if (e.looseOf) e.near = `${e.looseOf.a.item} × ${e.looseOf.b.item} (${e.looseOf.kind}, ${e.looseOf.confirm?.status})`; delete e.looseOf; }
     for (const f of geoF) if (f.flicker && f.confirm.status !== 'confirmed') delete f.flicker; // (that flicker is reported as kind e)
+    // buckets: findings = confirmed flicker + kind e; latent = coplanar, no flicker seen, split by texture: diffTex counts
+    // (user: "No two coplanar surfaces with different texture"), sameTex renders identically (excluded); offscreen: the
+    // camera clamp never shows it; covered / tiny (from the scan): fully covered by an opaque surface / < --min-px
     const findings = [...geoF.filter((f) => f.confirm.status === 'confirmed'), ...eKeep];
-    const latent = geoF.filter((f) => f.confirm.status !== 'confirmed' && f.confirm.status !== 'offscreen');
+    const latentAll = geoF.filter((f) => f.confirm.status !== 'confirmed' && f.confirm.status !== 'offscreen');
+    const diffTex = latentAll.filter((f) => !f.sameTexture), sameTex = latentAll.filter((f) => f.sameTexture);
     const offscreen = geoF.filter((f) => f.confirm.status === 'offscreen');
-    console.log(`${id}: confirmed ${geoF.length - latent.length - offscreen.length} of ${geoF.length} geometric findings at their spot (${latent.length} latent, ${offscreen.length} off screen) in ${((Date.now() - t1) / 1000).toFixed(0)} s`);
+    const unchecked = latentAll.filter((f) => f.confirm.status === 'unchecked');
+    const zc = (k) => geoF.filter((f) => f.confirm[k]?.status === 'confirmed').length;
+    console.log(`${id}: confirmed ${findings.length - eKeep.length} of ${geoF.length} geometric findings at the player's zooms (default camera ${zc('z1')}, zoom 2 ${zc('z2')}${flag('zoom4') ? `, zoom 4 ${zc('z4')}` : ''}; `
+      + `${diffTex.length} latent different-texture, ${sameTex.length} latent same-texture, ${offscreen.length} off screen, ${unchecked.length} unchecked past the cap) `
+      + `in ${((Date.now() - t1) / 1000).toFixed(0)} s, ${conf.stats?.views ?? '?'} views`);
     const allow = allowFor(id);
-    for (const f of [...findings, ...latent]) {
+    for (const f of [...findings, ...latentAll]) {
       f.mission = id;
       f.severity = Math.max(f.flicker?.hits ?? 0, f.confirm?.near ?? 0, f.kind === 'e' ? f.hits : 0) >= 40 ? 'high' : findings.includes(f) ? 'medium' : 'low';
       const al = matchAllow(allow, id, f);
@@ -244,7 +318,8 @@ try {
     const rank = { high: 0, medium: 1, low: 2 };
     const score = (f) => Math.max(f.flicker?.hits ?? 0, f.confirm?.near ?? 0, f.hits ?? 0);
     findings.sort((p, q) => (p.allowed - q.allowed) || (rank[p.severity] - rank[q.severity]) || (score(q) - score(p)) || (q.px - p.px));
-    latent.sort((p, q) => q.px - p.px);
+    diffTex.sort((p, q) => (p.allowed - q.allowed) || q.px - p.px);
+    const latent = diffTex; // (the crops' "latent" examples: the ones that count)
     // ------------------------------------------------------------ crops + sheet
     const tiles = [];
     const shoot = async (f, label, file) => {
@@ -268,17 +343,23 @@ try {
       const file = join(OUT, `${id}-${f.n}.png`);
       const r = await shoot(f, f.n, file);
       f.shot = file; f.view = { hits: r.hits, near: r.near, yaw: r.yaw, zoom: r.zoom };
-      tiles.push({ url: 'data:image/png;base64,' + readFileSync(file).toString('base64'), caption: `${f.n} latent ${f.kind} ${f.a.item} ${f.a.mat ?? ''} × ${f.b.item} ${f.b.mat ?? ''}: ${f.px} px², no flicker seen`, color: '#999' });
+      tiles.push({ url: 'data:image/png;base64,' + readFileSync(file).toString('base64'), caption: `${f.n} different texture ${f.kind} ${f.a.item} ${f.a.mat ?? ''} × ${f.b.item} ${f.b.mat ?? ''}: ${f.px} px², no flicker seen`, color: '#c9a' });
     }
-    for (const f of [...findings, ...latent]) { delete f.heatCrop; if (f.flicker) delete f.flicker.crop; }
-    const bad = findings.filter((f) => !f.allowed);
+    for (const f of [...findings, ...latentAll]) { delete f.heatCrop; if (f.flicker) delete f.flicker.crop; }
+    const bad = findings.filter((f) => !f.allowed), badTex = diffTex.filter((f) => !f.allowed);
     const byKind = {};
     for (const f of bad) byKind[f.kind] = (byKind[f.kind] || 0) + 1;
     report.stats = { geometric: geo.stats, flicker: { ...fl.stats, views: fl.views } };
-    report.summary = { findings: findings.length, unallowed: bad.length, byKind, high: bad.filter((f) => f.severity === 'high').length, latent: latent.length, offscreen: offscreen.length };
+    report.summary = { findings: findings.length, unallowed: bad.length, byKind, high: bad.filter((f) => f.severity === 'high').length,
+      z1: zc('z1'), z2: zc('z2'), diffTex: diffTex.length, diffTexUnallowed: badTex.length, sameTex: sameTex.length, offscreen: offscreen.length,
+      covered: geo.covered?.length ?? 0, tiny: geo.tiny?.length ?? 0, unchecked: unchecked.length, latent: latentAll.length };
     report.findings = findings;
-    report.latent = latent;
-    report.offscreen = offscreen.map((f) => ({ kind: f.kind, a: f.a.id, b: f.b.id, point: f.point, px: f.px }));
+    report.diffTex = diffTex;
+    report.sameTex = sameTex.map((f) => ({ kind: f.kind, a: f.a, b: f.b, point: f.point, px: f.px, confirm: f.confirm, tex: f.tex }));
+    report.latent = latentAll.map((f) => ({ kind: f.kind, a: f.a.id, b: f.b.id, point: f.point, px: f.px, sameTexture: !!f.sameTexture }));
+    report.offscreen = offscreen.map((f) => ({ mission: id, kind: f.kind, a: f.a, b: f.b, point: f.point, px: f.px, sameTexture: !!f.sameTexture }));
+    report.covered = geo.covered || [];
+    report.tiny = geo.tiny || [];
     const errs = h.errors(page).slice(errs0);
     if (errs.length) report.pageErrors = errs.slice(0, 20);
     writeFileSync(join(OUT, 'findings.json'), JSON.stringify(report, null, 1));
@@ -286,13 +367,16 @@ try {
       const url = await page.evaluate(async (o) => { const Z = await import('/tools/art/zfight-page.mjs'); return Z.sheet(o.tiles, o); }, { tiles, title: `z-fighting in ${id} (${commit}): ${bad.length} unallowed ${JSON.stringify(byKind)}`, cols: 3, tileW: 600, aspect: 0.62 });
       pngOut(join(OUT, `zfight-${id}.jpg`), url);
     }
-    console.log(`${id}: ${findings.length} findings, ${bad.length} unallowed ${JSON.stringify(byKind)}, ${latent.length} latent, in ${((Date.now() - t0) / 1000).toFixed(0)} s → ${OUT}`);
+    console.log(`${id}: ${findings.length} findings, ${bad.length} unallowed ${JSON.stringify(byKind)}; ${diffTex.length} different-texture coplanar (${badTex.length} unallowed), `
+      + `${sameTex.length} same-texture (excluded), ${offscreen.length} off screen, ${report.covered.length} covered, ${report.tiny.length} tiny, in ${((Date.now() - t0) / 1000).toFixed(0)} s → ${OUT}`);
     for (const f of bad.slice(0, 15)) console.log(`   #${f.n} [${f.severity}] ${f.kind}${f.exact ? ' (exact duplicate)' : ''} ${f.a.item} ${f.a.part ?? ''} ${f.a.mat ?? ''} × ${f.b.item} ${f.b.part ?? ''} ${f.b.mat ?? ''} at (${f.point.x}, ${f.point.y}, ${f.point.z}): ${f.px} px², flicker ${score(f)} px`);
+    for (const f of badTex.slice(0, 8)) console.log(`   ${f.n} [different texture] ${f.kind} ${f.a.item} ${f.a.mat ?? ''} × ${f.b.item} ${f.b.mat ?? ''} at (${f.point.x}, ${f.point.y}, ${f.point.z}): ${f.px} px², ${f.confirm?.status}`);
     if (errs.length) console.log('   page errors:', errs.slice(0, 3).join(' | '));
-    if (bad.length) strictFail = true;
+    if (bad.length || badTex.length) strictFail = true;
+    if (arg('compare', null)) { const cmp = compareWith(id, report); if (cmp.added.length) compareFail = true; }
     await page.close();
   }
 } finally {
   await h.close();
 }
-process.exit(flag('strict') && strictFail ? 1 : 0);
+process.exit((flag('strict') && strictFail) || compareFail ? 1 : 0);

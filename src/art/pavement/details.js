@@ -61,9 +61,11 @@ function makeDetailMaterial(name, tier) {
 
 const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
-/** Gutter drain: dark sump + cast-iron frame with longitudinal bars (local X along the kerb). */
+/** Gutter drain: dark sump + cast-iron frame with longitudinal bars (local X along the kerb). (The frame's short sides
+ * sit 2 mm inside the long sides at every face — top, bottom, end and outer: laid flush, their faces shared one plane
+ * at every corner and flickered — M15's drains, pavement-detail:iron x iron.) */
 export function drainGeometries() {
-  const bars = [box(0.56, 0.02, 0.03, 0, 0, -0.17), box(0.56, 0.02, 0.03, 0, 0, 0.17), box(0.03, 0.02, 0.37, -0.265, 0, 0), box(0.03, 0.02, 0.37, 0.265, 0, 0)];
+  const bars = [box(0.56, 0.02, 0.03, 0, 0, -0.17), box(0.56, 0.02, 0.03, 0, 0, 0.17), box(0.026, 0.016, 0.366, -0.265, 0, 0), box(0.026, 0.016, 0.366, 0.265, 0, 0)];
   for (let k = -3; k <= 3; k++) bars.push(box(0.5, 0.018, 0.022, 0, -0.002, k * 0.045));
   return { iron: mergeGeometries(bars), hole: new THREE.PlaneGeometry(0.52, 0.33).rotateX(-Math.PI / 2).translate(0, -0.012, 0) };
 }

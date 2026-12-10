@@ -12,6 +12,8 @@ import { ribbonGeometries, areaGeometry, extrudeProfile, kerbProfile, skirtProfi
 import { detailMaterial, drainGeometries, manholeGeometries, bollardGeometry, ringGeometry, instanced } from './details.js';
 import { wireGeometry } from '../furniture/street-props.js';
 import { applySway } from '../cloth-wind.js';
+import { layerPlan, fartherMaterial } from './precedence.js';
+import { clipPlan, applyCut } from './clip.js';
 
 const MARK = { centre_dashed: 1, dashed: 1, centre: 2, solid: 2, edges: 3, dashed_edges: 4 };
 const rnd = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -27,7 +29,7 @@ export function buildPavement(net, ctx = {}) {
   group.name = 'pavement';
   const Y = groundFn(ctx.heightAt), YL = (x, z) => Y(x, z) + LIFT;
   const mats = [], geos = [], quality = ctx.quality || 'medium', tier = tierOf(quality);
-  const stats = { roads: 0, areas: 0, meshes: 0, tris: 0, kerbM: 0, drains: 0, manholes: 0, bollards: 0, rails: 0 };
+  const stats = { roads: 0, areas: 0, meshes: 0, tris: 0, kerbM: 0, drains: 0, manholes: 0, bollards: 0, rails: 0, clipped: 0 };
   const details = { drains: [], manholes: [], bollards: [], rings: [], stanchions: [], chains: [], rubble: [] };
   const rubble = (craters, seed, raise = 0) => { // broken setts / tar chunks thrown around each shell crater
     const R = rnd(seed * 31 + 7);
@@ -44,30 +46,95 @@ export function buildPavement(net, ctx = {}) {
     geos.push(geo); group.add(m); stats.meshes++; stats.tris += (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
     return m;
   };
-  const mat = (surface, r, extra = {}) => {
+  const mat = (surface, r, extra = {}, depth = 0) => {
     const m = pavementMaterial(surface, { theater: ctx.theater, quality, trail: ctx.trail, weather: ctx.weather,
       wear: r.wear, cracks: r.cracks, patches: r.patches, weeds: r.weeds, puddles: r.puddles, ragged: r.edge === 'ragged', tint: r.tint,
-      ...(r.dirt ? { dirt: r.dirt } : {}), ...extra });
+      ...(r.dirt ? { dirt: r.dirt } : {}), ...extra, depth, step });
     mats.push(m);
     return m;
   };
-  const kerbMat = detailMaterial('kerb', tier), paintMat = detailMaterial('paint', tier);
-
-  for (const r of net.roads) {
-    const S = SURFACES[r.surface];
-    if (!S?.hard) continue;
-    stats.roads++;
-    // (`art`: render-only — the drawn road's own centre line and width where it must differ from the gameplay road,
-    // e.g. an approach squared onto a bridge's axis; world/roads.js keeps `points`/`width` for surfaces, footsteps,
-    // trails and ground heights, so nothing a unit stands on, hears or leaves moves)
+  const kerb0 = detailMaterial('kerb', tier), paintMat0 = detailMaterial('paint', tier);
+  // depth precedence (precedence.js): a carriageway over an area it crosses, a later road (area) over an earlier one,
+  // among the surfaces laid at one height (a carriageway; a kerb top + sidewalk per side; an area at its raise); a
+  // surface d levels down (and its kerbs, skirts, copings) draws d steps farther — the top one keeps its depth exactly
+  // (`art`: render-only — the drawn road's own centre line and width where it must differ from the gameplay road,
+  // e.g. an approach squared onto a bridge's axis; world/roads.js keeps `points`/`width` for surfaces, footsteps,
+  // trails and ground heights, so nothing a unit stands on, hears or leaves moves)
+  const hardRoads = net.roads.filter((r) => SURFACES[r.surface]?.hard).map((r) => {
     const A = r.art || null;
     const line = sampleCenterline(A?.points ?? r.points, 0.5, A ? A.spline ?? true : r.spline), hw = (A?.width ?? r.width) / 2;
+    return { r, line, hw };
+  });
+  // two roads joined end to end (one road's end on the other's start or end, nothing else there): both cut on the
+  // joint's bisector (ribbonGeometries `ends`), so they neither overlap nor part there
+  const joint = (h, end) => { const p = end ? h.line[h.line.length - 1] : h.line[0]; return { p, d: end ? [p.tx, p.tz] : [-p.tx, -p.tz] }; };
+  for (const h of hardRoads) h.ends = [0, 0];
+  const joined = new Set();
+  for (let a = 0; a < hardRoads.length; a++) for (const ea of [0, 1]) {
+    const A = joint(hardRoads[a], ea), at = [];
+    for (let b = 0; b < hardRoads.length; b++) for (const eb of [0, 1]) {
+      if (b === a && eb === ea) continue;
+      const B = joint(hardRoads[b], eb);
+      if (Math.hypot(A.p.x - B.p.x, A.p.z - B.p.z) < 0.02) at.push([b, eb, B]);
+    }
+    if (at.length !== 1 || at[0][0] === a || hardRoads[a].hw !== hardRoads[at[0][0]].hw) continue;
+    // the bisector of the two roads' directions out of the joint; this end's row slides k × t onto it
+    const B = at[0][2], ux = A.d[0] - B.d[0], uz = A.d[1] - B.d[1], ul = Math.hypot(ux, uz);
+    if (ul < 1e-6) continue;
+    const mx = -uz / ul, mz = ux / ul, p = A.p, nx = -p.tz, nz = p.tx;
+    const cr = (ax, az, bx, bz) => ax * bz - az * bx, den = cr(p.tx, p.tz, mx, mz);
+    if (Math.abs(den) < 1e-6) continue;
+    hardRoads[a].ends[ea] = -cr(nx, nz, mx, mz) / den;
+    joined.add(`${Math.min(a, at[0][0])}|${Math.max(a, at[0][0])}`);
+  }
+  const hardAreas = net.areas.filter((a) => SURFACES[a.surface]?.hard);
+  // (`dips`: how far a part sinks below the top — a crater's floor 24 mm, a kerbed road's gutter 30 mm: a push must not
+  // carry a surface past one it really lies above there)
+  const CRATER = 0.024, GUTTER = 0.03;
+  const shapes = hardAreas.map((a) => ({ points: a.points, raise: a.raise + (a.kerb ? a.kerb.h : 0), pad: true, of: a, dips: a.craters?.length ? [0, CRATER] : [0],
+    craters: a.craters, ragged: a.edge === 'ragged' && !a.kerb && !(a.raise > 0.05) }));
+  for (const h of hardRoads) {
+    const g = h.r.kerb?.gutter ? GUTTER : 0, c = h.r.craters?.length ? CRATER : 0;
+    shapes.push({ line: h.line, t0: -h.hw, t1: h.hw, raise: 0, of: h.r, dips: [...new Set([0, g, c, g + c])], hw: h.hw, gutter: g ? 0.35 : 0, craters: h.r.craters, ragged: h.r.edge === 'ragged', ri: hardRoads.indexOf(h), ends: h.ends });
+    for (const side of [1, -1]) {
+      const ok = (o) => o && (o.side === 'both' || (o.side === 'left') === (side > 0));
+      if (!ok(h.r.kerb)) continue;
+      const out = h.hw + h.r.kerb.w + (ok(h.r.sidewalk) ? h.r.sidewalk.w : 0);
+      shapes.push({ line: h.line, t0: side > 0 ? h.hw : -out, t1: side > 0 ? out : -h.hw, raise: h.r.kerb.h, of: h.r, side, ri: hardRoads.indexOf(h), ends: h.ends });
+    }
+  }
+  const plan = layerPlan(shapes, { lift: LIFT }), depths = plan.depth, step = plan.step;
+  const keyOf = (x) => (x.side ? `${x.of.id}|${x.side}` : x.of);
+  const depthOf = new Map(shapes.map((x, i) => [keyOf(x), depths[i]]));
+  // (what is cut away under the surface laid over it, clip.js)
+  const clips = clipPlan(shapes, plan, { skip: (a, b) => shapes[a].ri != null && shapes[b].ri != null && joined.has(`${Math.min(shapes[a].ri, shapes[b].ri)}|${Math.max(shapes[a].ri, shapes[b].ri)}`) }), clipOf = new Map(shapes.map((x, i) => [keyOf(x), clips.get(i) || null]));
+  const cutBy = (k) => { const c = clipOf.get(k); return c ? (g) => { stats.clipped += applyCut(g, Y, c); return g; } : (g) => g; };
+  stats.layered = depths.reduce((n, d) => n + (d > 0), 0);
+  stats.depthStep = step; stats.ties = plan.ties;
+  const pushed = new Map();
+  /** A detail material drawn `d` precedence steps farther (shared per tier and depth: same program, its own GL state). */
+  const atDepth = (m0, d) => {
+    if (!d) return m0;
+    const k = `${m0.uuid}|${d}`;
+    let m = pushed.get(k);
+    if (!m) {
+      m = fartherMaterial(m0, d, step);
+      pushed.set(k, m); mats.push(m);
+    }
+    return m;
+  };
+
+  for (const { r, line, hw, ends } of hardRoads) {
+    stats.roads++;
+    const d = depthOf.get(r) || 0;
     const gutter = r.kerb?.gutter ? 0.35 : 0;
-    const m = mat(r.surface, r);
-    for (const g of ribbonGeometries(line, { t0: -hw, t1: hw, hw, y: Y, gutter, marking: MARK[r.markings] || 0, craters: r.craters, road: 1 })) add(g, m);
+    const m = mat(r.surface, r, {}, d);
+    const cutR = cutBy(r);
+    for (const g of ribbonGeometries(line, { t0: -hw, t1: hw, hw, y: Y, gutter, marking: MARK[r.markings] || 0, craters: r.craters, road: 1, ends })) add(cutR(g), m);
     const R = rnd(r.seed);
     for (const side of [1, -1]) {
       const sideOk = (o) => o && (o.side === 'both' || (o.side === 'left') === (side > 0));
+      const ds = depthOf.get(`${r.id}|${side}`) || 0, kerbMat = sideOk(r.kerb) ? atDepth(kerb0, ds) : kerb0, paintMat = sideOk(r.kerb) ? atDepth(paintMat0, ds) : paintMat0;
       if (sideOk(r.kerb)) {
         const band = r.kerb.paint === 'blackout' ? (s) => Math.floor(s / 1.0) % 2 : null;
         const [a, b] = extrudeProfile(line, kerbProfile(r.kerb.h, r.kerb.w), { side, t: side * hw, y: YL, uvScale: 2.24, group: band });
@@ -84,8 +151,9 @@ export function buildPavement(net, ctx = {}) {
       if (sideOk(r.sidewalk) && r.kerb) {
         const i0 = hw + r.kerb.w, i1 = i0 + r.sidewalk.w;
         const t0s = side > 0 ? i0 : -i1, t1s = side > 0 ? i1 : -i0;
-        const sw = mat(r.sidewalk.surface, { ...r, wear: 0.2, patches: 0, edge: 'hard' });
-        for (const g of ribbonGeometries(line, { t0: t0s, t1: t1s, hw: i1, y: Y, raise: r.kerb.h, edge: (t) => i1 - Math.abs(t) + 1, road: 0 })) add(g, sw);
+        const sw = mat(r.sidewalk.surface, { ...r, wear: 0.2, patches: 0, edge: 'hard' }, {}, ds);
+        const cutS = cutBy(`${r.id}|${side}`);
+        for (const g of ribbonGeometries(line, { t0: t0s, t1: t1s, hw: i1, y: Y, raise: r.kerb.h, edge: (t) => i1 - Math.abs(t) + 1, road: 0, ends })) add(cutS(g), sw);
         const [sk] = extrudeProfile(line, skirtProfile(r.kerb.h), { side, t: side * i1, y: YL, uvScale: 2.24 });
         add(sk, kerbMat);
       }
@@ -101,11 +169,12 @@ export function buildPavement(net, ctx = {}) {
     if (r.craters.length) rubble(r.craters, r.seed);
   }
 
-  for (const a of net.areas) {
-    const S = SURFACES[a.surface];
-    if (!S?.hard) continue;
+  for (const a of hardAreas) {
     stats.areas++;
-    add(areaGeometry(a, Y), mat(a.surface, a, { ragged: a.edge === 'ragged' && !a.kerb && !(a.raise > 0.05) }));
+    const d = depthOf.get(a) || 0;
+    const km = new Map();
+    const kerbOf = (dd = d) => { let k = km.get(dd); if (!k) { k = atDepth(kerb0, dd); km.set(dd, k); } return k; };
+    add(cutBy(a)(areaGeometry(a, Y)), mat(a.surface, a, { ragged: a.edge === 'ragged' && !a.kerb && !(a.raise > 0.05) }, d));
     const top = a.raise + (a.kerb ? a.kerb.h : 0);
     if (a.craters.length) rubble(a.craters, a.seed, top);
     const quayEdges = new Set(a.quay ? a.quay.edges : []);
@@ -115,8 +184,16 @@ export function buildPavement(net, ctx = {}) {
         // (two quay edges meeting at a corner: their copings mitred on its bisector — laid over each other there, their
         // tops in one plane fought: e06's berth quay corner)
         const N = a.points.length, mitre = polygonMitre(a.points, i, (j) => quayEdges.has(((j % N) + N) % N));
-        const [c] = extrudeProfile(line, copingProfile(top + LIFT), { side, y: Y, uvScale: 2.24, mitre });
-        add(c, kerbMat, { shadow: true });
+        // (every other edge's coping 2 mm higher: where two meet at a corner their stones, cut on the bisector, still
+        // touched in one plane — E05's harbour corner. Laid a depth step farther instead, its lip, 5 mm over the quay,
+        // came within the step of the paving and fought it — M13's dock, E05's harbour)
+        // (its inner lip 5 mm over the paving at the lip itself, not only at the edge: on a quay rising inwards the paving
+        // came up through it — M13's harbour; never more than 5.5 cm up, the lip's face stays 1 cm tall)
+        // (and 4 mm per depth level of its area: two areas' quays along one edge — M13's moles against the dock — laid
+        // their copings over each other there)
+        const lift = top + LIFT + (i % 2) * 0.002 + d * 0.004;
+        const [c] = extrudeProfile(line, copingProfile(lift), { side, y: Y, uvScale: 2.24, mitre, floor: (k, x, z, y) => (k === 0 ? Math.min(Math.max(y, Y(x, z) + lift + 0.005), y + 0.055) : y) });
+        add(c, kerbOf(d), { shadow: true });
         const [w] = extrudeProfile(line, quayWallProfile(top + LIFT), { side, y: () => 0, uvScale: 3, mitre });
         add(w, detailMaterial('wall', tier));
         const R = rnd(a.seed + i);
@@ -139,11 +216,15 @@ export function buildPavement(net, ctx = {}) {
           details.rings.push({ x, y: top - 0.5, z, rot: Math.atan2(nx, nz) });
         }
       } else if (a.kerb) {
-        const [k] = extrudeProfile(line, kerbProfile(top + 0.025, a.kerb.w).map(([u, v]) => [-u, v]), { side, y: YL, uvScale: 2.24 });
-        add(k, kerbMat, { shadow: true });
+        // (the kerb is laid inside the edge: at a convex corner the two edges' kerbs ran on over each other, their tops
+        // in one plane with two UV runs — M15's kerbed squares; each now ends on the corner's bisector. Only ever
+        // shortened: a reflex corner keeps the gap it had)
+        const N = a.points.length, [m0, m1] = polygonMitre(a.points, i, (j) => !quayEdges.has(((j % N) + N) % N));
+        const [k] = extrudeProfile(line, kerbProfile(top + 0.025, a.kerb.w).map(([u, v]) => [-u, v]), { side, y: YL, uvScale: 2.24, mitre: [Math.min(0, m0), Math.max(0, m1)] });
+        add(k, kerbOf(), { shadow: true });
       } else if (top > 0.05) {
         const [k] = extrudeProfile(line, skirtProfile(top), { side, y: YL, uvScale: 2.24 });
-        add(k, kerbMat, { shadow: true });
+        add(k, kerbOf(), { shadow: true });
       }
     });
   }
