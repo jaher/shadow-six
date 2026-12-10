@@ -58,7 +58,7 @@ function canSee(e, d, w, o = {}) {
 /**
  * Run `fn` with the line-of-sight layer stamped without the vehicles that will not stay where they are (rail
  * vehicles on their schedule, anything under way or ordered somewhere): the planners look ahead, and a tram standing
- * between a guard and a man now may be gone when the guard looks. Restamped as the game has it afterwards.
+ * between a guard and a man now may be gone when the guard looks. The game's layer put back as it was afterwards.
  * (A rail vehicle's own path / goal are its track: it is a mover by its schedule, unless it stands `keep` s more.)
  */
 export function withoutMovers(w, fn, { keep = 0 } = {}) {
@@ -77,12 +77,23 @@ export function moversOff(w, { keep = 0 } = {}) {
   const stays = (v) => keep > 0 && (v.speed || 0) < 0.05 && (v.waitT || 0) >= keep;
   const movers = new Set((w.vehicles || []).filter((v) => (v.def?.rail && !stays(v)) || (!v.def?.rail && ((v.speed || 0) > 0.05 || v.goal || v.path))));
   if (!movers.size || !w.grid?.clearDynamic) return null;
+  // (`leave` puts back the very layer `enter` found — the stamps of the tick's start, its signature and dirty flag —
+  // not a restamp: World.refreshDynamicOccluders between two ticks drew the vehicles where they had moved since the
+  // tick's stamp and ticked the fires (a fire caught a tick early, react()'s every-15th-tick sweep run once more), so
+  // what a later look in the same moment saw, and the world, depended on how often the solution had looked)
+  const g = w.grid;
+  let saved = null, sig = 0, dirty = false;
   return {
     enter() {
-      w.grid.clearDynamic();
-      for (const e of w.entities) if (!e.removed && e.stampOccluder && !movers.has(e)) e.stampOccluder(w.grid);
+      saved = g.dynamicBlock.slice(); sig = g._dynSig; dirty = g._dynamicDirty;
+      g.clearDynamic();
+      for (const e of w.entities) if (!e.removed && e.stampOccluder && !movers.has(e)) e.stampOccluder(g);
     },
-    leave() { w.refreshDynamicOccluders(); },
+    leave() {
+      if (!saved) return;
+      g.dynamicBlock.set(saved); g._dynSig = sig; g._dynamicDirty = dirty;
+      saved = null;
+    },
   };
 }
 

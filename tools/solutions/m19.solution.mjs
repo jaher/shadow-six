@@ -745,7 +745,7 @@ async function driveLorry(D, way, { label = 'the lorry', turn = 0, maxWait = 600
  * `role` gets out of the lorry (at his seat's door: vehicle.js _exitPoint, on his belly as he got in) and crawls along
  * `pts`, once nobody would see him there as he gets out (a moment) nor on the way nor at its end for `hold` s.
  */
-async function slipOut(D, role, pts, { label = `${role} out`, hold = 4, maxWait = 600, speeds = [0.85, 0.95], car = true } = {}) {
+async function slipOut(D, role, pts, { label = `${role} out`, hold = 4, maxWait = 600, speeds = [0.85, 0.95], car = true, ...o } = {}) {
   const u = D.c(role), v = u.vehicle, seat = v.seatOf(u);
   const ex = v._exitPoint(undefined, undefined, false, u, seat);
   if (!ex) throw new Error(`${role}: no way out of the lorry`);
@@ -759,8 +759,13 @@ async function slipOut(D, role, pts, { label = `${role} out`, hold = 4, maxWait 
     // (out: standing at the door for the moment he gets down, then on his belly)
     if (!(yield* fileClearG(D, [from], { mode: 'walk', from, delay: 0, hold: 1, slack: 0.3, why, pad: 1 }))) return dbg(D, why, label);
     if (!(yield* fileClearG(D, [from], { mode: 'crawl', from, delay: 0.5, hold: 2, slack: 0.3, why, pad: 1 }))) return dbg(D, why, label);
-    const t = legTime(...from, pts, Math.min(...speeds), 1.5), t1 = legTime(...from, pts, Math.max(...speeds), 1.5);
-    for (const sp of speeds) if (!(yield* fileClearG(D, pts, { mode: 'crawl', from, speed: sp, delay: 1.5, slack: 0.6, why, pad: 1 }))) return dbg(D, why, label);
+    // (`early`: he may be out and crawling at once — the game puts a man who got in on his belly out on his belly, and
+    // the first click goes the moment he is out: M19 jitter 9 had him past (90.5, 107) 1.2 s before the 1.5 s start
+    // judged here, as p45_a's file turned at the corner to look along the road; plain had him there as early, unseen by
+    // luck), or with a hesitation before each of the clicks: the way judged on both starts)
+    const early = o.early ?? 0.3;
+    const t = legTime(...from, pts, Math.min(...speeds), 1.5), t1 = legTime(...from, pts, Math.max(...speeds), early);
+    for (const dl of [early, 1.5]) for (const sp of speeds) if (!(yield* fileClearG(D, pts, { mode: 'crawl', from, speed: sp, delay: dl, slack: 0.6, why, pad: 1 }))) return dbg(D, why, label);
     return (yield* fileClearG(D, [end], { mode: 'crawl', from: end, delay: t1, hold: hold + t - t1, slack: 0.3, why, pad: 1 })) || dbg(D, why, label);
   }, maxWait, `${label} clear`);
   D.ability(role, 'leaveVehicle');

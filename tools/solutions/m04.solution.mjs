@@ -26,11 +26,15 @@ const HALT_EXACT = 0.3;
  * Wait until `pred(why)` holds, tried every `every` s (the look-ahead is not free): the walkers' turns at their halts
  * swing their eyes across everything in between (sneakTurns), and a vehicle under way is no cover (withoutMovers).
  */
-async function waitFor(D, pred, maxSec, label, every = 0.2, { turns = TURNS } = {}) {
+async function waitFor(D, pred, maxSec, label, every = 0.2, { turns = TURNS, phase = null } = {}) {
   const why = [], stats = new Map(), tw0 = D.t;
   let next = -1;
+  // (`phase`: looked at on the sim's own clock — the ticks n·every + phase·dt — not `every` s from whenever the wait
+  // began: a window a few ticks wide is then caught at the same moment whatever a player's hesitations before it)
+  const grid = phase != null ? Math.round(every / D.dt) : 0;
   await D.until(() => {
-    if (D.t + 1e-9 < next) return false;
+    if (grid) { if (((Math.round(D.t / D.dt) - phase) % grid + grid) % grid !== 0) return false; }
+    else if (D.t + 1e-9 < next) return false;
     next = D.t + every;
     why.length = 0;
     const w = D.world, t0 = w.sneakTurns, h0 = w.sneakHaltExact;
@@ -353,14 +357,14 @@ function snipeOk(D, victim, why) {
  * The Sniper, lying where he is, drops `victim` once snipeOk holds and `extra(why)` holds (what must stay unseen
  * afterwards: the body, a man going for it).
  */
-async function snipe(D, victim, { ready = () => true, extra = null, maxSec = 600, every = 0.2 } = {}) {
+async function snipe(D, victim, { ready = () => true, extra = null, maxSec = 600, every = 0.2, phase = null } = {}) {
   const sn = D.c('sniper');
   await waitFor(D, (why) => {
     if (!victim.alive) return true;
     if (!ready(victim, why)) { why.push('not-ready'); return false; }
     if (!snipeOk(D, victim, why)) return false;
     return !extra || extra(why);
-  }, maxSec, `snipe ${victim.tag}`, every);
+  }, maxSec, `snipe ${victim.tag}`, every, { phase });
   if (!victim.alive) return;
   const off = DBG ? D.world.events.on('shot', (p) => dbg(D, `shot ${p.shooter?.role ?? p.shooter?.tag} -> ${p.target?.tag ?? p.target?.kind} ${p.weapon ?? ''}`)) : null;
   D.ability('sniper', 'sniper', victim);
@@ -1313,7 +1317,10 @@ export const STAGES = [
       goAt = D.t + go;
       return true;
     };
-    await snipe(D, e26, { extra: (why) => courierOk(why) });
+    // (looked at on the clock's 0.2 s marks, 4 ticks past each: the window is ~0.2 s wide — the body seen before the
+    // lift on one side, e28's file on the far bank seeing the drop on the other — and a look every 0.2 s from whenever
+    // the wait began fell on either side of it after a player's hesitations, the courier then dropped 5 min later)
+    await snipe(D, e26, { extra: (why) => courierOk(why), phase: 4 });
     D.checkpoint('D3 the Sniper drops the courier e26');
     // (he sets off on the moment planned at the shot)
     if (goAt > D.t + D.dt) await D.wait(goAt - D.t);

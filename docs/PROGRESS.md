@@ -1891,3 +1891,34 @@ Render-only: gameplay geometry, nav caches and every solution run are unchanged.
   - Held as the builder left them, all on master: M15's asphalt × belgian gutter (19.8 px², latent), M10's apron against
     the void, M04's turnout (snow map), and pairs with other lanes' objects.
   - Evidence: commandos-shots/zfight-fix/ground/verify/ (sheet ground-verify.jpg).
+
+## 2026-12-09: Solutions robust to timing jitter, round 3 (fix/solution-jitter-r3)
+Round 3 of the reference solutions' jitter robustness (headless `--jitter <seed>` waits 0 to 0.6 s before every move
+order, `--delay` starts a few ticks late). Only `tools/solutions/*` and one unit test changed; no game code.
+- **m19 fixed: Hard 14/14** (seed 9 failed on master). The Sapper's crawl from the lorry onto the deck (`slipOut`) is
+  also judged from a 0.3 s start: he gets out on his belly and the first click goes at once, so jitter 9 had him past
+  (90.5, 107) 1.2 s before the 1.5 s start that was judged, as p45_a's file turned at the corner. Plain is unchanged.
+- **m04: the courier shot is the same for every seed.** `waitFor` takes an opt-in `phase` and looks on the sim clock's
+  0.2 s marks (4 ticks past each), and only the courier snipe passes it. The window is about 0.2 s wide. A look every
+  0.2 s from whenever the wait began fell on either side of it after a player's hesitations, and the courier then fell
+  5 min later (seeds 1, 3, 4, 6). Every seed now drops him at 1009.07. m04 still fails every jitter seed later (stage I
+  on seeds 7 and 9, stage J on the rest: the post-blast escape fits only plain's blast tick); still 4/14.
+- **`sneak.mjs` `moversOff` / `withoutMovers` has no side effects.** `leave` puts back the dynamic sight layer that
+  `enter` found (bytes, signature, dirty flag). It used to call `World.refreshDynamicOccluders`, which restamped the
+  vehicles where they had moved since the tick's stamp and ticked the fires. Only m04 and m16 call it. New unit test
+  `sneak-movers-off` (master's version fails 2 of 3).
+- **Still failing (causes in commandos-shots/robustness/jitter/r3/NOTES-r3.txt).** m04 (stages I and J), m07 and m20
+  on jitter seeds; m18 seeds 2, 3, 5, 7, 10; m08 browser seed 2. All the same as on master. Every plain and delay run
+  wins.
+- **Sweep (builder).** Hard × 14 (plain, delays 11/23/47, jitter 1–10) on all 30 missions, plus Easy for e01–e08 and m00:
+  master 510/546 WIN 0/0, branch 511/546. No mission got worse.
+- **Verify (independent).** Merged onto master 27e14c715 (ground-layer z-fighting); the merged tree was re-checked.
+  - Diff: the 4 files only. The `sneak.mjs` change touches only the solutions' look-ahead bookkeeping, and `phase`
+    is opt-in.
+  - sim-trace plain and --pause --defer are identical to master for m04, m16, m19, m03, m08, m13, m14, m18, e04 and
+    e07 (20 of 20).
+  - Jitter re-run, Hard × 14, master vs merged: m19 13/14 → 14/14; m04 4/14 → 4/14 (every seed now past the courier);
+    m16 14/14 → 14/14. Spot checks m18 (9/14), m03 and e04 (14/14) match the builder's sweep seed for seed.
+  - GPU tests `m04-solution`, `m19-solution`, `m16-solution`, `m08-solution` and `debug-walkthrough-sim` pass. The unit
+    test passes, its negative control on master's `sneak.mjs` fails 2 of 3, and check.sh is green.
+  - Evidence: commandos-shots/robustness/jitter/ (jitter-r3.jpg, r3/sweep/TABLE.txt, r3/gates/, r3/verify/).
