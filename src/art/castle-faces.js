@@ -68,10 +68,12 @@ export const buildTerrace = (poly, y, o = {}) => (!o.G && K.terraceFacesNeeded(p
  * 2026-12-06 "I still see through the Valhalla towers when looking from behind"). Returns null when the slot is no such
  * box or no cut reaches it (dropInside as before), else the parts of it outside every cut, each a whole box
  * ({t, end0, d, ta, tb}: the box's corners at its first end (end0) move ta along its length d, the others back to tb).
+ * `minLen`: the shortest box (its plan extent, m) taken as long (M21 cuts its merlons and their coping stones too);
+ * `step`: the sampling along it (m); `merlonY`, `reach`, `minPiece`: the merlons' band over the walk and their rules.
  * @param {THREE.BufferAttribute} pos @param {number} t @param {number} h
  * @param {{x:number, z:number, r:number}[]} cuts @param {(x:number, z:number) => boolean} outerSide
  */
-export function cutLongBox(pos, t, h, cuts, outerSide) {
+export function cutLongBox(pos, t, h, cuts, outerSide, { minLen = 2.5, step = 0.05, merlonY = Infinity, reach = 0, minPiece = 0 } = {}) {
   if (t + 30 > pos.count) return null;
   const keys = new Map();
   let y0 = Infinity, y1 = -Infinity, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -80,7 +82,7 @@ export function cutLongBox(pos, t, h, cuts, outerSide) {
     if (!keys.has(k)) { keys.set(k, [x, y, z]); if (keys.size > 8) return null; }
     y0 = Math.min(y0, y); y1 = Math.max(y1, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
   }
-  if (keys.size !== 8 || Math.max(x1 - x0, z1 - z0) < 2.5 || !(y0 > h - 1.5 && y1 > h - 1.3)) return null;
+  if (keys.size !== 8 || Math.max(x1 - x0, z1 - z0) < minLen || !(y0 > h - 1.5 && y1 > h - 1.3)) return null;
   // its length: the corners' principal direction in plan
   const C = [...keys.values()], mx = C.reduce((s, p) => s + p[0], 0) / 8, mz = C.reduce((s, p) => s + p[2], 0) / 8;
   let sxx = 0, sxz = 0, szz = 0;
@@ -95,7 +97,7 @@ export function cutLongBox(pos, t, h, cuts, outerSide) {
     const x = c0[0] + (c1[0] - c0[0]) * tt + nx[0] * w, z = c0[1] + (c1[1] - c0[1]) * tt + nx[1] * w;
     return cuts.some((c) => Math.hypot(x - c.x, z - c.z) < c.r) && outerSide(x, z);
   });
-  const n = Math.max(2, Math.ceil(L / 0.05)), runs = [];
+  const n = Math.max(2, Math.ceil(L / step)), runs = [];
   let start = null, any = false;
   for (let k = 0; k <= n; k++) {
     const tt = k / n, inn = inside(tt);
@@ -103,9 +105,32 @@ export function cutLongBox(pos, t, h, cuts, outerSide) {
     if (!inn && start == null) start = tt;
     if ((inn || k === n) && start != null) { const end = inn ? (k - 1) / n : 1; if ((end - start) * L > 0.05) runs.push([start, end]); start = null; }
   }
-  if (!any) return null;
   const end0 = new Set(e0.map((p) => `${Math.round(p[0] * 1e3)},${Math.round(p[1] * 1e3)},${Math.round(p[2] * 1e3)}`));
   const d = [c1[0] - c0[0], c1[1] - c0[1]];
+  // (a merlon or its coping stone — the band from `merlonY` over the walk up —, M21 user 2026-12-09 "Fix the gap in
+  // between towers missing merlons / wall": no slot narrower than a crenel between it and a tower. One the cut misses by
+  // less than `reach` is run on into the cut; a piece the cut leaves standing a sliver short of `minPiece` (its coping
+  // 4 cm longer) is widened over the crenel beside it, one that would stand within 2 cm of the tower's face dropped.)
+  const merlonBand = y0 >= h + merlonY;
+  if (!any) {
+    if (!(merlonBand && reach > 0)) return null;
+    for (const [dir, from] of [[-1, 0], [1, 1]]) {
+      for (let k = 1; k * step <= reach; k++) {
+        const tt = from + (dir * k * step) / L;
+        if (inside(tt)) return { pieces: [{ t, end0, d, ta: dir < 0 ? tt : 0, tb: dir > 0 ? tt : 1 }] };
+      }
+    }
+    return null;
+  }
+  if (merlonBand && minPiece > 0) {
+    const extra = y0 >= h + 1.9 ? 0.04 : 0, mp = minPiece + extra;
+    for (let i = runs.length - 1; i >= 0; i--) {
+      const r = runs[i], len = (r[1] - r[0]) * L, cutBefore = r[0] > 1e-9, cutAfter = r[1] < 1 - 1e-9;
+      if (len >= mp || cutBefore === cutAfter) continue;
+      if (len <= 0.08 + extra) { runs.splice(i, 1); continue; }
+      if (cutBefore) r[1] = r[0] + mp / L; else r[0] = r[1] - mp / L;
+    }
+  }
   return { pieces: runs.map(([ta, tb]) => ({ t, end0, d, ta, tb })) };
 }
 

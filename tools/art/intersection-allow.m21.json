@@ -86,6 +86,13 @@
   },
   {
    "mission": "m21",
+   "a": "cw_*",
+   "b": "m21art:castle*",
+   "kind": "detail-cut",
+   "reason": "A curtain's parapet, its coping and its merlons run 6 cm into a D tower's shaft and flanks where they meet it (scripts/m21-art.js TOWER_CUT_IN; user 2026-12-09 \"Fix the gap in between towers missing merlons / wall\")"
+  },
+  {
+   "mission": "m21",
    "a": "cw_sw",
    "b": "gh_sw",
    "kind": "z-fight",

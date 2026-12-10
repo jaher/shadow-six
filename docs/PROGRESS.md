@@ -1922,3 +1922,51 @@ order, `--delay` starts a few ticks late). Only `tools/solutions/*` and one unit
   - GPU tests `m04-solution`, `m19-solution`, `m16-solution`, `m08-solution` and `debug-walkthrough-sim` pass. The unit
     test passes, its negative control on master's `sneak.mjs` fails 2 of 3, and check.sh is green.
   - Evidence: commandos-shots/robustness/jitter/ (jitter-r3.jpg, r3/sweep/TABLE.txt, r3/gates/, r3/verify/).
+
+## 2026-12-09: M21 MG nests off the D towers' backs, HQ Flak raised, parapet run into every D tower (fix/m21-mg-nests)
+Users: "Looks like guns pointing outward should not be behind the half tower", "Fix the gap in between towers missing
+merlons / wall". All drawn only: gameplay geometry, nav caches and every solution run are unchanged.
+- **MG nests** (`src/art/m21-occupation.js`, scenery). mg_cws and mg_cwe1 stood on the walk right behind D towers d3
+  and d4, aimed into the towers' closed backs. Each moved along its curtain to the next open stretch: the sandbag ring
+  against the parapet's inner face, the MG on its bipod on the coping in a crenel, no masonry within 6 m of the muzzle
+  across ±30°. The sandbag courses sit 5–17 mm apart (no faces in one plane). The rest of the occupation layer is byte
+  for byte as before.
+- **HQ terrace Flak** (flak_hq). Its barrels were laid NNE into the château wing's S wall 2.7 m away. It is drawn laid
+  ESE and 60° up (`FLAK_DRAWN_AIM`, `drawAs`); gameplay measures the emplacement as built.
+- **Parapet at the D towers** (`scripts/m21-art.js` `curtains` / `dropInside`, `art/castle-faces.js` `cutLongBox`). The
+  drawn parapet was cut 0.9 m wider than each tower: 0.9–1.6 m of bare walk beside all six D towers, both sides (the sun
+  through the bay, no merlons from outside). The cut now sits 6 cm inside the tower's shaft and flanks; the parapet, its
+  coping and the merlons are cut as whole pieces and run into the tower. A merlon the cut misses by less than 0.44 m runs
+  on into the tower, a piece left shorter than 0.36 m is widened over the crenel beside it, one within 2 cm of the
+  tower's face is dropped (`MERLON_RULES`; the first review found 0.10 and 0.19 m slots by d1 and d4 and a 0.10 m sliver
+  by d6). Every D tower side now has a merlon meeting the tower or a crenel of 0.46–0.50 m.
+- **Curtain ends** (scenery). The merlon rhythm runs on to the end at the SW and SE gatehouses and the water gate;
+  cw_e2 runs on into the N rampart (the wedge down to the moat by the NE round tower is closed) and T_n's E edge is
+  crenellated.
+- **Verify (independent, two rounds; the second on the tree merged with master f7b2fe780).**
+  - My own probe, not the unit test: horizontal rays through the parapet line at the wall's and the merlons' heights,
+    from outside and from the bailey, and game-camera rays at pitch 25 / 40, every 2 cm across all 12 D tower sides:
+    master is open 0.9–1.6 m at wall level on every side, the branch nowhere. Next to a tower: a merlon meeting it, or
+    a crenel of 0.46–0.50 m (merlon stubs of 0.31–0.34 m by d5 and d6). Head-on views at zoom 2 from the bailey and from
+    outside at each junction and at the gatehouse ends: no slot.
+  - The merlon ends inside the towers: no new coplanar same-facing pair (a CPU scan of every coplanar pair, master
+    against branch); nothing stands out of a tower's face. On cw_e2 (parapet set 0.33 m out) the outer corner of the
+    pieces ends 1–3 cm short of d5's and d6's round face: closed behind, a 1–2 px line at zoom 2 from a few low angles.
+  - Gameplay: all 126 M21 structures measured byte-identical (gameplayGeometry hashes on a bare world);
+    fingerprint-ab m21 IDENTICAL (48 fields); load-identity differs only in the edited meshes (plus the known
+    weapon-batch noise), e05 and e08 the same.
+  - Z-fighting: `zfight --strict --compare` 0 added (54 = 54 findings; different-texture latent 196 → 193; 9 new
+    covered pairs are the buried end caps of cw_e2's run-on; 1 new tiny pair of 0 m²). Jitter heat over 170 views
+    11,467 → 11,286 px (a second master run matches master exactly); the branch-only pixels are 1-px edge runs of at
+    most 6 px.
+  - Snow and frost: no snow code changed. Beyond-noise changes off the edited masonry are new shadows of the parapet
+    and merlons (85 % darker: bailey roofs, gatehouse walks, the ground outside d6), tree edges against the new
+    masonry, and the raised Flak barrels' shadow.
+  - sim-trace m21 plain and `--pause --defer` IDENTICAL; headless Hard and Easy WIN 0/0 at 5089.35 s; GPU m21-solution
+    passes; render-budget m21 441 draws / 2.94 M tris, as master; no new load task over 50 ms (the castle art task
+    275 / 233 ms master, 251 / 248 ms branch); `navcache --check all` 16/16 unchanged, prints taken again; unit m21
+    80/80; check.sh green.
+  - Left as on master, for later lanes: the water gate's 2.7 m span has no parapet (drawn and gameplay); a 0.10 m
+    merlon-level slot (4 cm at the wall) where cw_sw meets the SW bastion's parapet (31.2, 92.8); a 0.18 m one beside
+    the corner bartizan at cw_e2's turn (141.5, 50.2).
+  - Evidence: commandos-shots/m21-towers/mg-nests/verify/ (round 1) and verify2/ (verify-sheet.jpg, gates/, views/).

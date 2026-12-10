@@ -31,12 +31,27 @@ Object.assign(CASTLE_SETS, {
 });
 
 // ---------------------------------------------------------------- placements (world metres)
-/** Sandbagged MG positions on the walls' unwalked stretches (wall walk y 7): x, z, facing (outward heading). */
+/**
+ * Sandbagged MG positions on the walls' unwalked stretches (wall walk y 7): x, z, facing (outward heading). Each on an
+ * open stretch of its curtain between a D tower and the corner's bartizan, centred on a crenel: its ring stops at the
+ * parapet's inner face, the MG on its bipod over the coping in the crenel, the field before it open (no masonry within
+ * 6 m of the muzzle across ±30°: tests/unit/m21-tower-shells.test.mjs). (user 2026-12-09, on the D towers closed behind:
+ * "Looks like guns pointing outward should not be behind the half tower" — they stood on the walk right behind d3 and
+ * d4, aimed into the towers' backs; each moved along its curtain to the next stretch clear of the tower.)
+ */
 export const MG_NESTS = [
-  // (their rings stop at the parapet's inner face: the MG laid over it)
-  { id: 'mg_cws', x: 90.66, z: 125.92, y: 7, face: deg(105.6) },  // the S curtain between e7's turn and the S corner pair
-  { id: 'mg_cwe1', x: 130.66, z: 103.11, y: 7, face: deg(55.3) }, // the SE curtain, between e9 and e10
+  { id: 'mg_cws', x: 93.85, z: 127.45, y: 7, face: deg(105.6) },  // the S curtain between d3 and the S corner pair (e63, e64)
+  { id: 'mg_cwe1', x: 137.24, z: 99.27, y: 7, face: deg(55.3) },  // the SE curtain between d4 and the E corner (e10's S turn)
 ];
+/** An MG nest's gun (mgNest): its centre `u` along the facing from the nest's, its height over the walk (the bipod's
+ *  feet 1.2 cm into the coping, h + 1.2), the muzzle 0.95 m before its centre. */
+export const MG_NEST_GUN = { u: 1.09, y: 1.413, muzzle: 0.95, bipod: 0.75 };
+/** Where a nest's muzzle and bipod feet are ([x, y, z]): what the field-of-fire test measures from. */
+export function mgNestGun(n) {
+  const F = localFrame(n.x, n.z, n.face), y = n.y + MG_NEST_GUN.y;
+  const P = (u, w, yy) => { const [x, z] = F.at(u, w); return [x, yy, z]; };
+  return { muzzle: P(MG_NEST_GUN.u + MG_NEST_GUN.muzzle, 0, y + 0.11), feet: [-1, 1].map((s) => P(MG_NEST_GUN.u + MG_NEST_GUN.bipod, s * 0.18, y - 0.225)) };
+}
 /** Knife-rests (Spanische Reiter) pulled aside off the gate roads, and concertina along the counterscarp. */
 export const KNIFE_RESTS = [
   { id: 'kr_se1', x: 128.6, z: 120.9, rot: deg(45), len: 3.0 },
@@ -156,19 +171,26 @@ function mg34(G, x, y, z, face, tripod = false) {
   segBox(G, 'iron', F, -0.1, 0.05, 0.05, 0.16, y - 0.02, y + 0.12, 0.3);                 // drum magazine
   for (const s of [-1, 1]) { const [a, b] = F.at(0.75, s * 0.18); G.box('iron', a, y - (tripod ? 0.25 : 0.1), b, 0.03, tripod ? 0.5 : 0.25, 0.03, face, 0.25); }
 }
-/** A sandbag ring (U open behind) with the MG on its parapet, facing `face`, its floor at y. */
+/**
+ * A sandbag ring (U open behind) against the parapet's inner face, facing `face`, its floor at y; the MG on its bipod
+ * over the coping in the crenel before it (MG_NEST_GUN), its butt back over the walk at a standing gunner's shoulder.
+ */
 function mgNest(G, n) {
   const F = localFrame(n.x, n.z, n.face), R = G.R;
   for (let ring = 0; ring < 3; ring++) {
     for (let k = -4; k <= 4; k++) {
       const a = (k / 4) * deg(100), rr = 1.05, [x, z] = F.at(Math.cos(a) * rr, Math.sin(a) * rr);
-      G.box('burlap', x, n.y + 0.13 + ring * 0.24, z, 0.55, 0.24, 0.34, n.face + a + Math.PI / 2 + (R() - 0.5) * 0.2, 0.85 + R() * 0.12);
+      // (no two bags' faces in one plane or crossing at a small angle: each course 5..17 mm clear of the one under it,
+      // neighbours in a course 6 mm apart in height, the lowest course into the walk — the old courses met flush, top
+      // on bottom, and neighbours' tops lay in one plane; courses run into each other crossed their faces in a band)
+      const dy = (((k % 2) + 2) % 2) * 0.006;
+      G.box('burlap', x, n.y + 0.1 + ring * 0.251 + dy, z, 0.55, 0.24, 0.34, n.face + a + Math.PI / 2 + (R() - 0.5) * 0.2, 0.85 + R() * 0.12);
     }
   }
-  const [mx, mz] = F.at(0.8, 0);
-  mg34(G, mx, n.y + 0.78, mz, n.face);
-  // two ammunition boxes behind the gun
-  for (const s of [-1, 1]) { const [x, z] = F.at(-0.2, s * 0.6); G.box('feldgrau', x, n.y + 0.13, z, 0.36, 0.26, 0.22, n.face, 0.8); }
+  const [mx, mz] = F.at(MG_NEST_GUN.u, 0);
+  mg34(G, mx, n.y + MG_NEST_GUN.y, mz, n.face);
+  // two ammunition boxes behind the gun (1 cm into the walk, not flush on it)
+  for (const s of [-1, 1]) { const [x, z] = F.at(-0.2, s * 0.6); G.box('feldgrau', x, n.y + 0.12, z, 0.36, 0.26, 0.22, n.face, 0.8); }
 }
 /** A knife-rest (Spanischer Reiter): two timber X-frames joined by a long rail, barbed wire wound on (wires). */
 function knifeRest(G, W, k) {

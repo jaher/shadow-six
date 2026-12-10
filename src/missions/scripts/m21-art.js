@@ -9,7 +9,7 @@
  *  - gatehouses, the turret, towers, the range block, stair towers, bridges, the water gate (castle-kit builders).
  * @module missions/scripts/m21-art
  */
-import { segFrame, buildCurtain, buildParapet, buildRange, buildMoatBridge, buildStairFlight, buildWing, buildOuthouse, buildOpenShed, buildFieldWagon, buildWell, buildBasin, setCastleFrost, setCastleTone, setCastleFaces, Geo } from '../../art/castle-kit.js';
+import { segFrame, buildCurtain, buildParapet, buildRange, buildMoatBridge, buildStairFlight, buildWing, buildOuthouse, buildOpenShed, buildFieldWagon, buildWell, buildBasin, setCastleFrost, setCastleTone, setCastleFaces, Geo, segBox } from '../../art/castle-kit.js';
 // (the measured pieces drawn whole, gameplay measuring them as laid: user 2026-12-06 "I still see through the Valhalla
 // towers when looking from behind" — art/castle-faces.js)
 import { buildTerrace, buildTwinGatehouse, buildRoundTower, buildStairTower, buildInnerGate, buildWaterGate, cutLongBox, withPieces, faced } from '../../art/castle-faces.js';
@@ -32,6 +32,14 @@ const BALUSTRADE_H = 1.7; // == m21_operation_valhalla.js BALUSTRADE_H (the fore
 
 /** The castle's centre (outward normals of the curtain point away from it). */
 export const CASTLE_INSIDE = [88, 72];
+/**
+ * Where a round Flak emplacement's gun is drawn laid ({aim, elev}, rad): drawn only — gameplay measures the emplacement
+ * as built (aim −1.0, elev 0.75), drawAs. (user 2026-12-09 "Looks like guns pointing outward should not be behind the
+ * half tower", the M21 guns audit: the HQ terrace's Flak laid its barrels NNE into the château wing's S wall 2.7 m off;
+ * ESE and 60° up they clear every masonry by more than 6 m across ±30° and read raised on the sky from the default
+ * camera, the outriggers clear of its ready ammunition — tests/unit/m21-tower-shells.test.mjs.)
+ */
+export const FLAK_DRAWN_AIM = { flak_hq: { aim: (30 * Math.PI) / 180, elev: (60 * Math.PI) / 180 } };
 
 /**
  * Replace structure `id`'s placeholder children by `visual` (world coordinates). `ready`: a library model's load (it may
@@ -132,6 +140,16 @@ function drawAs(g, drawn) {
     mesh.geometry = d.geometry;
   });
 }
+/** How far inside a D tower's shaft the curtain's parapet is cut (m), and the shortest box cut there rather than dropped
+ *  or kept whole by its centre (a merlon, its coping stone, a parapet bay: m; the corbels and slits keep their centres). */
+const TOWER_CUT_IN = 0.06, CUT_BOX_MIN = 1.0;
+/**
+ * The merlons beside a D tower (no slot narrower than a crenel between a merlon and the tower — review 2026-12-09: 0.10
+ * and 0.19 m slots by d1 and d4, a 0.10 m sliver by d6): `reach`, a merlon the tower's cut misses by less (m: a slot
+ * under ~0.38 m) runs on into the tower; `minPiece`, one the cut leaves shorter (m, 6 cm of it in the tower) is widened
+ * to it over the crenel beside it. (An object: tests/unit/m21-tower-shells builds the castle without them as control.)
+ */
+export const MERLON_RULES = { reach: 0.44, minPiece: 0.36 };
 const inPolyXZ = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, zi] = p[i], [xj, zj] = p[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
 function dropInside(g, cuts, h, tops, outerSide = () => true) {
   g.traverse((mesh) => {
@@ -161,7 +179,7 @@ function dropInside(g, cuts, h, tops, outerSide = () => true) {
       // the cut kept whole: dropping the triangles whose middles fell in the cut left it an open shell, seen into from the
       // walk and through its culled far faces — user 2026-12-06 "I still see through the Valhalla towers when looking from
       // behind"; art/castle-faces.js)
-      const lb = cutLongBox(pos, t, h, cuts, outerSide);
+      const lb = cutLongBox(pos, t, h, cuts, outerSide, { minLen: CUT_BOX_MIN, step: 0.01, merlonY: 1.15, reach: MERLON_RULES.reach, minPiece: MERLON_RULES.minPiece });
       if (lb) {
         for (let v = t; v < t + 30; v++) { out[v * 3] = pos.getX(t); out[v * 3 + 1] = -60; out[v * 3 + 2] = pos.getZ(t); }
         pieces.push(...lb.pieces);
@@ -200,8 +218,11 @@ function dropInside(g, cuts, h, tops, outerSide = () => true) {
 function* curtains(w, m) {
   let n = 0;
   const inside = bodiesOf(m);
-  // the D towers' bodies over the curtains' outer edges (towerPlan: the arc centre on the outer face, its gallery r + 0.45)
-  const towerCuts = towerPlan(m).filter((t) => t.kind === 'd').map((t) => { const [x, z] = t.F.at(t.u, 2.5); return { x, z, r: t.r + 0.9 }; });
+  // the D towers' bodies over the curtains' outer edges (towerPlan: the arc centre on the outer face): the parapet is cut
+  // 6 cm inside the tower's shaft and flanks (r), so it runs up to the body and into it — user 2026-12-09 "Fix the gap in
+  // between towers missing merlons / wall": the old cut (r + 0.9, merlons dropped whole round their centres) left 0.9-1.6
+  // m of bare walk beside every D tower, both sides, the sun through the bay from the walk and no merlons from outside
+  const towerCuts = towerPlan(m).filter((t) => t.kind === 'd').map((t) => { const [x, z] = t.F.at(t.u, 2.5); return { x, z, r: t.r - TOWER_CUT_IN }; });
   // the water gate's top (its own floor at the walk's height: the curtains' ends over it are not drawn twice)
   const waterTops = (m.structures || []).filter((s) => s.type === 'water_gate').map((s) => { const c = Math.abs(Math.cos(s.rot ?? 0)) > 0.5; const hw = (c ? s.w : s.d) / 2, hd = (c ? s.d : s.w) / 2; return { x0: s.x - hw, x1: s.x + hw, z0: s.z - hd, z1: s.z + hd }; });
   // (and the gatehouses' tops, where a curtain's walk runs onto the gate's own: the gate's floor is drawn there)
@@ -232,7 +253,53 @@ function* curtains(w, m) {
     }
     if (swapVisual(w, s.id, v)) n++;
   }
+  const J = curtainEnds(m, inside);
+  if (J) w.scene.add(J);
   return n;
+}
+
+/**
+ * Where a curtain's drawn end stops short of what it meets (user 2026-12-09 "Fix the gap in between towers missing
+ * merlons / wall"; scenery: added to the scene, never measured — gameplay keeps the curtains as built):
+ *  - its merlon rhythm runs on to the end: a curtain trimmed at a gatehouse or the water gate ended its merlons up to
+ *    2.5 m short of the end (buildCurtain lays a merlon only where a whole one ends 0.3 m before it: 1.8 m bare by the
+ *    SE gatehouse, 1.25 m by the water gate); the next merlon of the rhythm is laid, cut 2 cm short of the end;
+ *  - cw_e2 runs on into the N range's rampart (T_n): trimmed where its centreline met T_n's S_ne3 landing, its outer
+ *    half stopped 1-3 m short of T_n's E face — a wedge open from the walk to the ground (the moat seen through it) by
+ *    the NE round tower, where gameplay has the walk (its walkway strip). Its drawn run goes on to u `to` of its last
+ *    segment, into T_n (the rampart's own parapet closes the corner above: castle() edges).
+ */
+const CURTAIN_END_RUN = { cw_e2: { to: 38.4 } };
+function curtainEnds(m, inside) {
+  const G = new Geo(seedKey('m21:curtain-ends')), out = new THREE.Group();
+  out.name = 'm21art:curtain-ends';
+  const mL = 1.45, mG = 0.75, half = 2.5;
+  for (const s of m.structures || []) {
+    if (s.type !== 'castle_wall' || !s.points || /crag/.test(s.variant || '')) continue;
+    const pts = trimEnds(s.points, inside, s.gateSeat ?? 0), k = pts.length - 2, F = segFrame(pts[k], pts[k + 1], CASTLE_INSIDE);
+    const h = s.h ?? 7, pTop = h + 1.1, mTop = h + 1.95, pOut = s.parapetOut ?? 0, e0 = k > 0 ? -half * 0.6 : 0;
+    const run = CURTAIN_END_RUN[s.id], E = run ? run.to : F.L;
+    if (run) {
+      // (the wall run on from the drawn end, as buildCurtain builds it, its own merlons left to the rhythm below)
+      const [x0, z0] = F.at(F.L, 0), [x1, z1] = F.at(run.to, 0);
+      out.add(buildCurtain([[x0, z0], [x1, z1]], {
+        seed: `${s.id}:end`, width: s.width ?? 5, h, inside: CASTLE_INSIDE, base: -1.6, talus: 1.1, bartizans: false,
+        parapetOut: s.parapetOut, parapetKerb: s.parapetKerb, gaps: [[(x0 + x1) / 2, (z0 + z1) / 2, 50]], name: `m21art:curtain-end:${s.id}`,
+      }));
+    }
+    // the merlons buildCurtain laid on this segment: u = e0 + 0.6 + (mL + mG) j while u + mL < F.L - 0.3
+    let u = e0 + 0.6;
+    while (u + mL < F.L - 0.3) u += mL + mG;
+    if (E - u < 0.5 || E - (u - mG) < mG + 0.15) continue; // (the bare end no wider than a crenel: as built)
+    for (; u < E - 0.5; u += mL + mG) {
+      const u1 = Math.min(u + mL, E - 0.02);
+      segBox(G, 'ashlar', F, u, u1, half - 0.33 + pOut, half + 0.3 + pOut, pTop + 0.1, mTop, 0.99);
+      segBox(G, 'dressed', F, u - 0.04, Math.min(u1 + 0.04, E - 0.01), half - 0.37 + pOut, half + 0.34 + pOut, mTop, mTop + 0.1, 1.04);
+    }
+  }
+  const g = G.build('m21art:curtain-ends:merlons', { ground: 0 });
+  if (g.children.length) out.add(g);
+  return out.children.length ? out : null;
 }
 
 /** Plan rects of the solid bodies the terraces abut (the château, its wing, the N range): no doubled faces.
@@ -334,7 +401,11 @@ function* towers(w, m) {
     else if (s.variant === 'house_turret_small') v = buildRoundTower({ x: s.x, z: s.z, r: s.w / 2, y0: 0, deckY: s.h - 1.5, door: Math.PI / 2, roof: 'cone', seed: s.id });
     else if (s.type === 'train_car') v = buildFieldWagon({ x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, h: s.h, covered: /covered/.test(s.variant || ''), shells: /shells/.test(s.variant || ''), seed: s.id });
     else if (s.variant === 'flak38_quad_towed') v = buildFlakTowed({ x: s.x, z: s.z, rot: s.rot ?? 0, seed: s.id });
-    else if (s.variant === 'flak38_quad_round_emplacement') v = buildFlakEmplacement({ x: s.x, z: s.z, r: s.r, h: s.h, y0, seed: s.id });
+    else if (s.variant === 'flak38_quad_round_emplacement') {
+      const o = { x: s.x, z: s.z, r: s.r, h: s.h, y0, seed: s.id };
+      v = buildFlakEmplacement(o);
+      if (FLAK_DRAWN_AIM[s.id]) drawAs(v, buildFlakEmplacement({ ...o, ...FLAK_DRAWN_AIM[s.id] })); // (laid on the sky: drawn only)
+    }
     else if (s.variant === 'towed_field_gun') v = buildFieldGun({ x: s.x, z: s.z, rot: s.rot ?? 0, y0, seed: s.id });
     else if (s.variant === 'target_board_bullseye') v = buildRingTarget({ x: s.x, z: s.z, face: Math.PI / 2, w: s.w, seed: s.id }); // the firing line's ring target (faces S, the line)
     else if (s.variant === 'target_frame_silhouette') v = buildTargetFrame({ x: s.x, z: s.z, rot: Math.atan2(89 - s.z, 104.5 - s.x) + Math.PI, w: s.w, h: s.h, seed: s.id }); // faces the bench
@@ -566,8 +637,13 @@ function* castle(w, m) { // eslint-disable-line require-yield
     ['t_wb', [[56.4, 62], [64, 62]], [60, 55]], ['t_wb', [[64, 62], [64, 70]], [66.5, 66]], // (its S edge E of 64 is the inner gate's own crown)
     ['t_wb', [[69.2, 69.6], [69.2, 42.4]], [62, 55]], // (its S end short of the inner gate's face: no coplanar ends)
     ['t_ne', [[102, 32.4], [102, 51]], [112, 42]], ['t_ne', [[102, 51], [127.6, 51]], [112, 42]],
+    // (user 2026-12-09 "Fix the gap in between towers missing merlons / wall": T_n's E face between the NE round tower
+    // and cw_e2's end stood bare over the 10 m drop, its S_ne3 shoulder too; each run starts at the inner face of the one
+    // before it, 12 mm lower than its neighbours: their copings overlap at the corners, never in one plane)
+    ['t_n', [[108, 14.42], [108, 20]], [107, 22], -0.012], ['t_n', [[108.02, 20], [109.27, 20]], [107, 22], -0.024],
+    ['t_n', [[109.27, 20], [109.57, 20.57]], [107, 22], -0.012],
   ];
-  for (const [id, pts, inside] of edges) { const t = S(id); if (t) rampartParapet(G, pts, t.h, { inside, gaps: stairGaps }); }
+  for (const [id, pts, inside, dy = 0] of edges) { const t = S(id); if (t) rampartParapet(G, pts, t.h + dy, { inside, gaps: stairGaps }); }
   const g = G.build('m21art:castle', { ground: 0 });
   w.scene.add(g);
   return 2;

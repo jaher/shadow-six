@@ -58,7 +58,8 @@ export function buildFlakTowed(o) {
   return G.build(o.name || 'flak', { ground: y });
 }
 
-/** Round masonry Flak emplacement on a rampart (flak variant flak38_quad_round_emplacement): ring wall + gun. */
+/** Round masonry Flak emplacement on a rampart (flak variant flak38_quad_round_emplacement): ring wall + gun, laid on
+ *  `aim` (rad, from `rot`; −1.0) at `elev` (rad; 0.75). */
 export function buildFlakEmplacement(o) {
   const G = new Geo(o.seed ?? `${o.x},${o.z}`), r = o.r ?? 2.2, y = o.y0 ?? 0, x = o.x, z = o.z, h = o.h ?? 1;
   // the ring wall as a solid annular band (Geo.ring: outer face, inner face facing the centre, top, underside,
@@ -72,7 +73,7 @@ export function buildFlakEmplacement(o) {
   const disc = [];
   for (let k = 0; k < 20; k++) { const a = (k / 20) * Math.PI * 2; disc.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); }
   flatPoly(G, 'flags', disc, y + 0.03, 0.9);
-  flakvierling(G, x, y + 0.03, z, (o.rot ?? 0) + (o.aim ?? -1.0), 0.75);
+  flakvierling(G, x, y + 0.03, z, (o.rot ?? 0) + (o.aim ?? -1.0), o.elev ?? 0.75);
   const F = localFrame(x, z, o.rot ?? 0);
   for (const u of [-1.3, -0.9]) segBox(G, 'paint', F, u - 0.18, u + 0.18, 1.2, 1.55, y + 0.03, y + 0.3, 0.75);
   return G.build(o.name || 'flak_emplacement', { ground: y });

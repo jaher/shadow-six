@@ -9,6 +9,11 @@
  *  - every tower of the castle as M21 builds it (scripts/m21-art.js on a bare world) passes;
  *  - what gameplay measures stays the build without FACES, byte for byte (the gates, the turrets, the stair towers, the
  *    N range's rampart, the curtains cut at the D towers, the keep).
+ *  - the MG nests on the walls stand clear of the D towers' backs, against an open parapet, their field of fire open,
+ *    and the HQ terrace's Flak is drawn laid on the sky, clear of the château wing (user 2026-12-09: "Looks like guns
+ *    pointing outward should not be behind the half tower");
+ *  - the curtains' parapets run up to every D tower's body on both sides, merlons at their rhythm (user 2026-12-09
+ *    "Fix the gap in between towers missing merlons / wall").
  * Run with the unit suite: node tests/unit/run.mjs m21-tower-shells
  */
 import * as THREE from 'three';
@@ -18,7 +23,9 @@ import { getMission } from '../../src/missions/index.js';
 import { Geo, buildTwinGatehouse, buildRoundTower, buildCurtain, setCastleFaces } from '../../src/art/castle-kit.js';
 import { faced } from '../../src/art/castle-faces.js';
 import { dTower, buildKeep, towerPlan } from '../../src/art/m21-castle.js';
-import { buildM21Art } from '../../src/missions/scripts/m21-art.js';
+import { buildM21Art, FLAK_DRAWN_AIM, MERLON_RULES } from '../../src/missions/scripts/m21-art.js';
+import { buildFlakEmplacement } from '../../src/art/field-guns.js';
+import { MG_NESTS, mgNestGun } from '../../src/art/m21-occupation.js';
 import { gameplayGeometry, hasGameplayGeometry } from '../../src/engine/gameplay-geometry.js';
 
 const m21 = getMission('m21');
@@ -196,4 +203,255 @@ test('m21 tower shells: gameplay measures every faced piece as built without FAC
   }
   const keepFlags = measured('hq').find((m) => /keep:flags$/.test(m.name));
   assert.ok(keepFlags && gameplayGeometry(keepFlags.geometry).attributes.position.count < keepFlags.geometry.attributes.position.count, 'the keep\'s roof walks are drawn only');
+});
+
+// ---------------------------------------------------------------- the MG nests on the walls
+/**
+ * What is wrong with an MG nest on a curtain's walk (art/m21-occupation.js MG_NESTS; user 2026-12-09, the D towers closed
+ * behind: "Looks like guns pointing outward should not be behind the half tower"): standing in a D tower's back zone (its
+ * ring within the tower's cut of the parapet, r + 0.9 round the arc's centre, + the ring's 1.3 m), its ring not against
+ * the parapet's inner face, its MG's bipod not on the coping, masonry before the muzzle within 6 m across ±30° (5° steps;
+ * level, 3° up and 3° down). T: the castle without the occupation layer (the nest's own bags are not in its way).
+ */
+function nestFaults(T, n) {
+  const out = [];
+  let nd = 0;
+  for (const t of towerPlan(m21)) {
+    if (t.kind !== 'd') continue;
+    nd++;
+    const [x, z] = t.F.at(t.u, 2.5), d = Math.hypot(n.x - x, n.z - z);
+    if (d < t.r + 0.9 + 1.3) out.push(`in D tower d${nd}'s back zone (${d.toFixed(2)} m from its axis, r ${t.r})`);
+  }
+  const ray = new THREE.Ray();
+  const hit = (o, d, far) => { ray.origin.set(...o); ray.direction.set(...d).normalize(); const h = T.bvh.raycast(ray, THREE.DoubleSide, 0.005, far); return h.length ? Math.min(...h.map((q) => q.distance)) : Infinity; };
+  const c = Math.cos(n.face), s = Math.sin(n.face);
+  // (the ring's outer radius: 1.22, 1.25 with its bags' jitter)
+  const face = hit([n.x, n.y + 0.5, n.z], [c, 0, s], 4);
+  if (!(face > 1.25 && face < 1.4)) out.push(`the parapet's inner face ${face.toFixed(2)} m from the ring's centre (1.25..1.4)`);
+  const gun = mgNestGun(n);
+  for (const f of gun.feet) {
+    const d = hit([f[0], f[1] + 0.05, f[2]], [0, -1, 0], 2);
+    if (!(d > 0.03 && d < 0.08)) out.push(`a bipod foot ${(d - 0.05).toFixed(2)} m over masonry`);
+  }
+  fan: for (let dy = -30; dy <= 30; dy += 5) for (const de of [-3, 0, 3]) {
+    const a = n.face + (dy * Math.PI) / 180, e = (de * Math.PI) / 180;
+    const d = hit(gun.muzzle, [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], 6);
+    if (d < 6) { out.push(`masonry ${d.toFixed(2)} m before the muzzle (${dy}°, ${de}°)`); break fan; }
+  }
+  return out;
+}
+
+test('m21 MG nests: on open stretches of the walls, clear of the D towers\' backs, their field of fire open (6 m, ±30°)', () => {
+  const { scene } = castle();
+  const occ = scene.getObjectByName('m21art:occupation');
+  assert.ok(occ, 'the occupation layer is built');
+  occ.visible = false;
+  let T;
+  try { T = triangles(scene); } finally { occ.visible = true; }
+  // the negative control: the nests where they stood before (on the walk right behind d3 and d4, aimed into their backs)
+  for (const n of [{ id: 'mg_cws (old)', x: 90.66, z: 125.92, y: 7, face: (105.6 * Math.PI) / 180 }, { id: 'mg_cwe1 (old)', x: 130.66, z: 103.11, y: 7, face: (55.3 * Math.PI) / 180 }]) {
+    const f = nestFaults(T, n);
+    assert.ok(f.some((q) => /back zone/.test(q)) && f.some((q) => /before the muzzle/.test(q)), `${n.id}: caught (${f.join('; ')})`);
+  }
+  assert.ok(MG_NESTS.length >= 2, 'the nests');
+  for (const n of MG_NESTS) assert.deepEqual(nestFaults(T, n), [], n.id);
+});
+
+/** Masonry within `R` m of any of `muzzles` ([x, y, z]) across ±30° (5° steps) of azimuth `az`, at `el` and 3° up and down. */
+function fieldFaults(T, muzzles, az, el, R = 6) {
+  const ray = new THREE.Ray(), out = [];
+  for (const [i, o] of muzzles.entries()) {
+    fan: for (let dy = -30; dy <= 30; dy += 5) for (const de of [-3, 0, 3]) {
+      const a = az + (dy * Math.PI) / 180, e = el + (de * Math.PI) / 180;
+      ray.origin.set(...o); ray.direction.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+      const h = T.bvh.raycast(ray, THREE.DoubleSide, 0.005, R);
+      if (h.length) { out.push(`muzzle ${i}: masonry ${Math.min(...h.map((q) => q.distance)).toFixed(2)} m off (${dy}°, ${de}°)`); break fan; }
+    }
+  }
+  return out;
+}
+
+test('m21 Flak on the HQ terrace: drawn laid on the sky, its field clear 6 m (±30°), gameplay measuring it as built', () => {
+  const { scene, structures } = castle();
+  const occ = scene.getObjectByName('m21art:occupation'), flak = structures.get('flak_hq').object3d;
+  occ.visible = false; flak.visible = false;
+  let T;
+  try { T = triangles(scene); } finally { occ.visible = true; flak.visible = true; }
+  // the four barrels' muzzles (art/field-guns.js flakvierling: the pivot 1.15 m over the floor, pairs 0.42 m either side,
+  // 0.17 m over and under, 2 m long + the flash hider), elevation 0.75 as built
+  const s = S('flak_hq'), y0 = s.baseY ?? 0, drawn = FLAK_DRAWN_AIM.flak_hq;
+  const muzzles = (az, el) => {
+    const d = [Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)], out = [];
+    for (const side of [-1, 1]) for (const up of [-0.17, 0.17]) out.push([s.x - Math.sin(az) * 0.42 * side + d[0] * 2.18, y0 + 0.03 + 1.15 + up + d[1] * 2.18, s.z + Math.cos(az) * 0.42 * side + d[2] * 2.18]);
+    return out;
+  };
+  // the negative control: as built (aim −1.0 rad, NNE) the barrels point into the château wing's S wall
+  const built = fieldFaults(T, muzzles(-1.0, 0.75), -1.0, 0.75);
+  assert.ok(built.length === 4 && built.every((f) => / off \(/.test(f)), `as built: caught (${built.join('; ')})`);
+  assert.ok(drawn && drawn.elev >= 0.75, 'flak_hq is drawn re-aimed, raised');
+  assert.deepEqual(fieldFaults(T, muzzles(drawn.aim, drawn.elev), drawn.aim, drawn.elev), [], 'drawn: its field clear');
+  // gameplay measures the emplacement as built, byte for byte; what is drawn is the re-aimed build
+  const o = { x: s.x, z: s.z, r: s.r, h: s.h, y0, seed: s.id };
+  const by = (g) => { const m = new Map(); g.traverse((q) => q.isMesh && m.set(q.name, q)); return m; };
+  const laid = by(buildFlakEmplacement(o)), aimed = by(buildFlakEmplacement({ ...o, ...drawn }));
+  let n = 0, turned = 0;
+  flak.traverse((m) => {
+    if (!m.isMesh) return;
+    n++;
+    const l = laid.get(m.name), a = aimed.get(m.name);
+    assert.ok(l && a, `${m.name}: built twice`);
+    assert.deepEqual(Array.from(gameplayGeometry(m.geometry).attributes.position.array), Array.from(l.geometry.attributes.position.array), `${m.name}: measured as built`);
+    assert.deepEqual(Array.from(m.geometry.attributes.position.array), Array.from(a.geometry.attributes.position.array), `${m.name}: drawn re-aimed`);
+    if (Array.from(a.geometry.attributes.position.array).some((v, i) => v !== l.geometry.attributes.position.array[i])) turned++;
+  });
+  assert.ok(n >= 3 && turned >= 1, `${n} meshes, ${turned} drawn otherwise than measured`);
+});
+
+// ---------------------------------------------------------------- the parapet at the D towers
+/**
+ * Openings in a curtain's parapet along its segment `F` (a castle-kit segFrame) from u0 to u1: rays from the walk (w 1.6
+ * + the parapet's shift) outward 1.8 m at the parapet wall's height (7.5) and the merlons' (8.6), every 5 cm. Returns the
+ * open runs [u0, u1] of each: the wall's must be none, the merlons' no wider than a crenel.
+ */
+function parapetRuns(T, F, u0, u1, pOut = 0) {
+  const ray = new THREE.Ray(), runs = { wall: [], merlons: [] };
+  for (const [y, k] of [[7.5, 'wall'], [8.6, 'merlons']]) {
+    let run = null;
+    for (let u = u0; u <= u1 + 1e-9; u += 0.05) {
+      const [x, z] = F.at(u, 1.6 + pOut);
+      ray.origin.set(x, y, z); ray.direction.set(F.n[0], 0, F.n[1]);
+      const open = T.bvh.raycast(ray, THREE.DoubleSide, 0, 1.8).length === 0;
+      if (open) run = run ? [run[0], u] : [u, u];
+      else if (run) { runs[k].push(run); run = null; }
+    }
+    if (run) runs[k].push(run);
+  }
+  return runs;
+}
+
+test('m21 D towers: the curtain\'s parapet runs up to every tower on both sides, wall and merlons (no bay, no slot)', () => {
+  const { scene } = castle();
+  const occ = scene.getObjectByName('m21art:occupation');
+  occ.visible = false;
+  let T;
+  try { T = triangles(scene); } finally { occ.visible = true; }
+  const width = (r) => r[1] - r[0] + 0.05;
+  // the probe sees an opening: the crenels on an open stretch (cw_s seg 0 between d2 and d3), the water gate's span
+  const Fs = towerPlan(m21).find((t) => t.kind === 'd' && t.F.L > 38).F;
+  const cren = parapetRuns(T, Fs, 18.5, 22.5), inner = cren.merlons.filter((r) => r[0] > 18.5 && r[1] < 22.5);
+  assert.ok(cren.wall.length === 0 && inner.length >= 1 && inner.every((r) => width(r) > 0.6 && width(r) < 0.9), `crenels seen (${JSON.stringify(cren)})`);
+  const Fw = { at: (u, w) => [139 + w, 85 - u], n: [1, 0] }; // (along x 139 from z 85 S over the water gate)
+  assert.ok(parapetRuns(T, Fw, 0, 4).wall.some((r) => width(r) > 2), 'the water gate\'s open span seen');
+  let nd = 0;
+  const bad = [];
+  for (const t of towerPlan(m21)) {
+    if (t.kind !== 'd') continue;
+    nd++;
+    // (its curtain: the one whose segment starts at the frame's origin; cw_e2's parapet stands 0.33 m out)
+    const [ox, oz] = t.F.at(0, 0), wall = m21.structures.find((q) => q.type === 'castle_wall' && (q.points || []).some((p) => Math.hypot(p[0] - ox, p[1] - oz) < 1e-6));
+    const pOut = wall?.parapetOut ?? 0;
+    for (const s of [-1, 1]) {
+      const a = t.u + s * (t.r - 0.3), b = t.u + s * (t.r + 2.6), runs = parapetRuns(T, t.F, Math.min(a, b), Math.max(a, b), pOut);
+      if (runs.wall.length) bad.push(`d${nd} ${s < 0 ? 'before' : 'after'}: the parapet wall open ${JSON.stringify(runs.wall.map((r) => r.map((v) => +v.toFixed(2))))}`);
+      const wide = runs.merlons.filter((r) => width(r) > 0.8);
+      if (wide.length) bad.push(`d${nd} ${s < 0 ? 'before' : 'after'}: no merlons over ${wide.map((r) => width(r).toFixed(2)).join(', ')} m`);
+    }
+  }
+  assert.equal(nd, 6, 'six D towers');
+  assert.deepEqual(bad, []);
+});
+
+test('m21 curtains: the parapet whole and crenellated along every curtain to its ends, no hole in any wall walk from above', () => {
+  const { scene } = castle();
+  const occ = scene.getObjectByName('m21art:occupation');
+  occ.visible = false;
+  let T;
+  try { T = triangles(scene); } finally { occ.visible = true; }
+  const bad = [];
+  for (const s of m21.structures.filter((q) => q.type === 'castle_wall' && /crenellated/.test(q.variant || ''))) {
+    for (let k = 0; k + 1 < s.points.length; k++) {
+      const a = s.points[k], b = s.points[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+      let n = [t[1], -t[0]];
+      if (((a[0] + b[0]) / 2 - 88) * n[0] + ((a[1] + b[1]) / 2 - 72) * n[1] < 0) n = [-n[0], -n[1]];
+      const F = { at: (u, w) => [a[0] + t[0] * u + n[0] * w, a[1] + t[1] * u + n[1] * w], n };
+      const runs = parapetRuns(T, F, 0.5, L - 0.5, s.parapetOut ?? 0);
+      for (const r of runs.wall) bad.push(`${s.id} seg ${k}: the parapet wall open u ${r[0].toFixed(2)}-${r[1].toFixed(2)}`);
+      for (const r of runs.merlons) if (r[1] - r[0] + 0.05 > 0.9) bad.push(`${s.id} seg ${k}: no merlons u ${r[0].toFixed(2)}-${r[1].toFixed(2)}`);
+    }
+  }
+  // the walks from above: over every walkway strip at the wall walk's height, rays straight down every 0.25 m; a first
+  // hit under 6 m (the ground, the moat: nothing in this bare world) is a hole in the wall's top
+  const ray = new THREE.Ray();
+  let holes = 0, rays = 0;
+  for (const s of m21.structures) for (const wk of s.walkways || []) {
+    if (wk.y < 6.5 || wk.y > 7.5) continue;
+    for (let k = 0; k + 1 < wk.points.length; k++) {
+      const a = wk.points[k], b = wk.points[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+      for (let u = 0.1; u < L; u += 0.25) for (let w = -wk.width / 2 + 0.1; w < wk.width / 2 - 0.05; w += 0.25) {
+        ray.origin.set(a[0] + t[0] * u - t[1] * w, 30, a[1] + t[1] * u + t[0] * w); ray.direction.set(0, -1, 0);
+        const h = T.bvh.raycast(ray, THREE.DoubleSide, 0, 40);
+        rays++;
+        if (!h.length || Math.min(...h.map((q) => q.distance)) > 24) { holes++; if (holes <= 5) bad.push(`${s.id}: a hole in the walk at (${ray.origin.x.toFixed(1)}, ${ray.origin.z.toFixed(1)})`); }
+      }
+    }
+  }
+  assert.ok(rays > 20000, `${rays} rays over the walks`);
+  assert.deepEqual(bad, [], `${holes} holes`);
+});
+
+/**
+ * Beside each D tower (both sides), walking away from it along the parapet line at the merlons' height (8.6) and their
+ * copings' (9.0), 1 cm steps: the opening between the tower and the first merlon (0 when a merlon meets the tower) and
+ * that merlon's width when it meets the tower. @returns {{id, level, open, merlon}[]}
+ */
+function towerSlots(T) {
+  const ray = new THREE.Ray(), out = [];
+  let nd = 0;
+  for (const t of towerPlan(m21)) {
+    if (t.kind !== 'd') continue;
+    nd++;
+    const [ox, oz] = t.F.at(0, 0), wall = m21.structures.find((q) => q.type === 'castle_wall' && (q.points || []).some((p) => Math.hypot(p[0] - ox, p[1] - oz) < 1e-6));
+    const pOut = wall?.parapetOut ?? 0;
+    for (const s of [-1, 1]) for (const [y, level] of [[8.6, 'merlon'], [9.0, 'coping']]) {
+      const seq = [];
+      for (let k = 0; k <= 300; k++) {
+        const [x, z] = t.F.at(t.u + s * (t.r - 0.2 + k * 0.01), 1.6 + pOut);
+        ray.origin.set(x, y, z); ray.direction.set(t.F.n[0], 0, t.F.n[1]);
+        seq.push(T.bvh.raycast(ray, THREE.DoubleSide, 0, 1.8).length > 0);
+      }
+      // (sample 20 is the tower's face, du = r: closed up to it; a merlon meeting the tower keeps it closed past it)
+      let i = 0; while (i < seq.length && seq[i]) i++;
+      let j = i; while (j < seq.length && !seq[j]) j++;
+      const meets = i > 22;
+      out.push({ id: `d${nd} ${s < 0 ? 'before' : 'after'}`, level, open: meets ? 0 : (j - i) * 0.01, merlon: meets ? (i - 20) * 0.01 : 0 });
+    }
+  }
+  return out;
+}
+
+test('m21 D towers: no slot narrower than a crenel between a tower and its curtain\'s first merlon, no merlon sliver', () => {
+  const { scene } = castle();
+  const occ = scene.getObjectByName('m21art:occupation');
+  occ.visible = false;
+  let T;
+  try { T = triangles(scene); } finally { occ.visible = true; }
+  // (beside a tower either a merlon runs into it, standing >= 0.25 m clear of it, or an opening of a crenel's worth,
+  // >= 0.4 m)
+  const fault = (q) => (q.merlon === 0 ? q.open < 0.4 : q.merlon < 0.25);
+  const slots = towerSlots(T);
+  assert.equal(slots.length, 24, 'six towers, two sides, two levels');
+  assert.deepEqual(slots.filter(fault).map((q) => `${q.id} ${q.level}: open ${q.open.toFixed(2)}, merlon ${q.merlon.toFixed(2)}`), []);
+  // the control: the castle built without the merlon rules has the review's slots by d1 and d4 and the sliver by d6
+  const saved = { ...MERLON_RULES };
+  Object.assign(MERLON_RULES, { reach: 0, minPiece: 0 });
+  let T0;
+  try {
+    const scene0 = new THREE.Scene(), structures = new Map();
+    for (const s of m21.structures) { const g = new THREE.Group(); scene0.add(g); structures.set(s.id, { object3d: g }); }
+    buildM21Art({ scene: scene0, structures, mission: m21, groundY: () => 0, interactables: [], onBelTick() {}, setpieces: new Map() });
+    scene0.getObjectByName('m21art:occupation').visible = false;
+    T0 = triangles(scene0);
+  } finally { Object.assign(MERLON_RULES, saved); }
+  const bad0 = towerSlots(T0).filter(fault).map((q) => q.id);
+  for (const id of ['d1 before', 'd4 before', 'd6 before']) assert.ok(bad0.includes(id), `without the rules ${id} is caught (${bad0.join(', ')})`);
 });
