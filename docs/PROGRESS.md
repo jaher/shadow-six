@@ -1791,3 +1791,47 @@ game code.
     check.sh green.
   - Gaps: no mission's longest gap got worse.
   - Evidence: commandos-shots/robustness/jitter/ (jitter-r2.jpg, r2/gates3/, verify-r2/VERIFY.txt, verify-r2b/).
+
+## 2026-12-09: M21 towers drawn whole, no see-through from behind (fix/m21-tower-backfaces)
+User: "I still see through the Valhalla towers when looking from behind".
+- **Causes.** The D towers' backs were open between the walk and the tower's inner face, where the curtain's parapet is
+  cut for the tower (`dropInside` left the cut long boxes as open shells). The arches' voussoir rings, their top edges
+  and the soffits faced into the masonry (gates, door heads), so the rings were culled from both sides and the stepped
+  notches showed through. The keep's donjon and hall were open boxes under roofs that stand back from the walls. Round
+  towers' bands, the gate crowns' and the church's roof verges and eaves, and T_n's skipped terrace edge were open.
+- **What changed.** A `setCastleFaces` switch in `src/art/castle-kit.js`, off by default: with it off every castle-kit
+  build is byte for byte as before (other missions, the e05 gate). M21 turns it on for its own art only
+  (`scripts/m21-art.js`, restored after each slice). Every piece gameplay measures is built twice by
+  `src/art/castle-faces.js`: the laid copy (FACES off) is what gameplay measures, the faced copy is only drawn. The cut
+  curtain boxes keep their whole parts (`cutLongBox`). New faces are drawn only; no snow or frost code changed.
+- **Verify (independent, on the merged tree).**
+  - My own views, none of the builder's pitch / yaw / zoom combos: 23 towers (gates, turret, bartizan, stair towers,
+    h_tur, bk_e, church tower and nave, keep donjon, hall and SW tower, the 3 round and 6 D towers) x 42 views each,
+    including pitch 25 from the bailey side and from outside. Back faces seen: 3,647,309 px on master, 8,098 on the
+    branch. 13 towers are at 0, all 6 D towers included. On the towers' own geometry 528 px are left (church E-end
+    slivers 520, the same on master, and the blk_ne door ring's corner 8). The rest is the known leftovers below.
+  - faces audit m21 (2668 views): 778 defects / 697 visible, now 407 / 369. One new entry: the keep's slate, 4 px, not
+    visible.
+  - Z-fighting: `zfight --strict` 68 findings, now 65, 0 added. No new different-texture latent pair (3 listed are two
+    master findings now latent and one master latent split at the same spot). Depth jitter on 138 close-ups of the
+    towers: 32,643 px, now 32,553; 24 views +1 to +8 px, scattered single pixels.
+  - Other missions: load-identity on all 30 maps, master vs branch. Every map is identical (e05 included) or differs only
+    where master differs from itself between two loads (character weapon batches, compressed-texture timing, M12's
+    grid timing, E02's palazzo shutters, which use Math.random). e05's frames at 4 views (its gate and
+    bastions) differ from master by less than two master loads differ from each other (view 0: 1,330 px over 10
+    levels, against 8,173).
+  - Snow and frost: no snow, frost or terrain code, material or texture changed. Game frames at 29 views (each tower
+    from behind and 6 overviews), compared with master and with a second master load: 847,823 px changed beyond load
+    noise on castle art (the closed faces and the shadows they now cast on walls and walks), 9,863 px elsewhere. The
+    elsewhere pixels are nearly all darker: ground, setts and trees now in the towers' shadow. One frosty-ground patch by the
+    bailey flagpole (about 1,460 px a view) was lit on master by low sun passing through D tower d2's open back; a ray
+    traced toward the sun now meets the closed back. Frost looks the same wherever the light did not change.
+  - Left as on master, for later lanes: bk_e's turret roof tiles (library GLB), the terrace copings' 2 cm lines
+    (t_hq, t_wb, t_sw, t_nw, t_ne), T_n's E face (258,036 px, now 5,247), the church's apse window frames, the
+    searchlights (sl_t, sl_n), the fire-point crates (ls_fire), and a small wedge of the moat wall seen through the
+    gh_se gate passage.
+- **Gates.** sim-trace m21 plain and --pause --defer identical to master. fingerprint-ab m21 identical (48 fields).
+  Headless Hard and Easy WIN 0/0 at 5089.35 s. GPU m21-solution passes (won 5049.8 s, 0/0). render-budget m21 441 draws
+  / 2.94 M tris, the same as master. No new load task over 50 ms (the castle art task 176/195 ms on master, 184/196 ms
+  on the branch). `navcache --check all` 16/16 unchanged, prints taken again. Unit m21-tower-shells 4/4. check.sh green.
+  - Evidence: commandos-shots/m21-towers/verify/ (verify-sheet.jpg, gates/, views/, views2/).

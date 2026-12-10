@@ -9,7 +9,10 @@
  *  - gatehouses, the turret, towers, the range block, stair towers, bridges, the water gate (castle-kit builders).
  * @module missions/scripts/m21-art
  */
-import { segFrame, buildCurtain, buildTerrace, buildParapet, buildTwinGatehouse, buildRoundTower, buildRange, buildStairTower, buildInnerGate, buildMoatBridge, buildWaterGate, buildStairFlight, buildWing, buildOuthouse, buildOpenShed, buildFieldWagon, buildWell, buildBasin, setCastleFrost, setCastleTone, Geo } from '../../art/castle-kit.js';
+import { segFrame, buildCurtain, buildParapet, buildRange, buildMoatBridge, buildStairFlight, buildWing, buildOuthouse, buildOpenShed, buildFieldWagon, buildWell, buildBasin, setCastleFrost, setCastleTone, setCastleFaces, Geo } from '../../art/castle-kit.js';
+// (the measured pieces drawn whole, gameplay measuring them as laid: user 2026-12-06 "I still see through the Valhalla
+// towers when looking from behind" — art/castle-faces.js)
+import { buildTerrace, buildTwinGatehouse, buildRoundTower, buildStairTower, buildInnerGate, buildWaterGate, cutLongBox, withPieces, faced } from '../../art/castle-faces.js';
 import { libraryVisual } from '../../art/building-props.js';
 import { buildCliff } from '../../art/dressing.js';
 import { due, runSync } from '../../engine/slice.js';
@@ -152,7 +155,20 @@ function dropInside(g, cuts, h, tops, outerSide = () => true) {
       }
       return keys.size === 8 && Math.max(x1 - x0, z1 - z0) < 2.5 ? { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, ymin: y0, ymax: y1 } : null;
     };
+    const pieces = [];
     for (let t = 0; t < pos.count; t += 3) {
+      // (a long box — a stretch's parapet, coping, string course or kerb — is cut where the tower stands, its parts outside
+      // the cut kept whole: dropping the triangles whose middles fell in the cut left it an open shell, seen into from the
+      // walk and through its culled far faces — user 2026-12-06 "I still see through the Valhalla towers when looking from
+      // behind"; art/castle-faces.js)
+      const lb = cutLongBox(pos, t, h, cuts, outerSide);
+      if (lb) {
+        for (let v = t; v < t + 30; v++) { out[v * 3] = pos.getX(t); out[v * 3 + 1] = -60; out[v * 3 + 2] = pos.getZ(t); }
+        pieces.push(...lb.pieces);
+        hit = true;
+        t += 27;
+        continue;
+      }
       const b = boxAt(t);
       if (b) {
         const drop = b.ymin > h - 1.5 && b.ymax > h - 1.3 && cuts.some((c) => Math.hypot(b.cx - c.x, b.cz - c.z) < c.r) && outerSide(b.cx, b.cz);
@@ -172,6 +188,7 @@ function dropInside(g, cuts, h, tops, outerSide = () => true) {
       hit = true;
     }
     if (!hit) return;
+    if (pieces.length) { mesh.geometry = withPieces(orig, out, pieces); return; }
     const drawn = orig.clone();
     drawn.setAttribute('position', new THREE.BufferAttribute(out, 3));
     drawn.computeBoundingSphere();
@@ -563,7 +580,8 @@ function* castle(w, m) { // eslint-disable-line require-yield
 function* church(w, m) { // eslint-disable-line require-yield
   const s = (m.structures || []).find((q) => q.id === 'church');
   if (!s) return 0;
-  return swapVisual(w, 'church', buildChurch({ x: s.x, z: s.z, rot: s.rot ?? 0, w: s.w, church: s.church, y0: s.baseY ?? 0, seed: 'church' })) ? 1 : 0;
+  // (drawn with castle-kit FACES, measured as laid: art/castle-faces.js)
+  return swapVisual(w, 'church', faced(buildChurch, { x: s.x, z: s.z, rot: s.rot ?? 0, w: s.w, church: s.church, y0: s.baseY ?? 0, seed: 'church' })) ? 1 : 0;
 }
 
 /**
@@ -673,7 +691,9 @@ function* keep(w, m) { // eslint-disable-line require-yield
     chimneys: [[14.07, 44.89, 34.77], [9.84, 54.72, 34.3], [23.98, 40.46, 27.8]] };
   // (gameplay measures the keep as first built — its round tower's loops' arms stood out of the wall; drawn: on the face)
   const v = buildKeep({ ...box, legacyLoops: true }), ruin = buildKeepRuin(box);
-  drawAs(v, buildKeep(box));
+  // (drawn with castle-kit FACES: the donjon and the hall roofed over at their wall tops — user 2026-12-06 "I still see
+  // through the Valhalla towers when looking from behind": their bodies stood open under the roofs, art/m21-castle.js)
+  drawAs(v, withFaces(() => buildKeep(box)));
   if (!swapVisual(w, 'hq', v)) return 0;
   ruin.applyMatrix4(o.matrixWorld.clone().invert());
   ruin.visible = false;
@@ -685,6 +705,21 @@ function* keep(w, m) { // eslint-disable-line require-yield
   o.userData.prepareDestroy = () => null;
   return 1;
 }
+
+/** A build step run with castle-kit FACES on (each slice: off whenever it pauses, like the castle frost) — the castle's
+ *  scenery, which gameplay does not measure (user 2026-12-06 "I still see through the Valhalla towers when looking from
+ *  behind": the D towers' backs, their roofs' seams, the round towers' bands; art/m21-castle.js). */
+function* facesOn(gen) {
+  for (;;) {
+    setCastleFaces(true);
+    let r;
+    try { r = gen.next(); } finally { setCastleFaces(false); }
+    if (r.done) return r.value;
+    yield r.value;
+  }
+}
+/** `fn()` with castle-kit FACES on. */
+const withFaces = (fn) => { setCastleFaces(true); try { return fn(); } finally { setCastleFaces(false); } };
 
 /** Invisible stand-ins of the drawn materials (one per material): the proxy's meshes keep their place in the scene graph
  *  (everything the gameplay measured on them stays as it was) but draw nothing — no colour, depth or shadow pass. */
@@ -792,7 +827,7 @@ export function* buildM21ArtG(w) {
     }
   };
   const stats = {};
-  for (const [k, step] of [['curtains', curtains], ['levels', levels], ['gates', gates], ['towers', towers], ['links', links], ['rockets', rockets], ['crag', crag], ['basin', basin], ['keep', keep], ['bailey', bailey], ['church', church], ['castle', castle], ['occupation', occupation], ['flags', flags], ['age', age]]) {
+  for (const [k, step] of [['curtains', curtains], ['levels', levels], ['gates', gates], ['towers', towers], ['links', links], ['rockets', rockets], ['crag', crag], ['basin', basin], ['keep', keep], ['bailey', bailey], ['church', church], ['castle', (w2, m2) => facesOn(castle(w2, m2))], ['occupation', occupation], ['flags', flags], ['age', age]]) {
     stats[k] = yield* frosted(step(w, m));
   }
   animateWaterGate(w);

@@ -16,7 +16,7 @@
  * @module art/m21-castle
  */
 import * as THREE from 'three';
-import { Geo, segFrame, segBox, localFrame, archHead, archY, portcullis, wallLantern, hipRoof, flatPoly, bartizan, CASTLE_SETS } from './castle-kit.js';
+import { Geo, segFrame, segBox, localFrame, archHead, archY, portcullis, wallLantern, hipRoof, flatPoly, bartizan, CASTLE_SETS, castleFaces } from './castle-kit.js';
 import { seedKey } from '../core/mission-ids.js';
 
 // the castle pass's extra materials (castle-kit castleMaterial reads CASTLE_SETS at call time): Breisgau plain tiles,
@@ -247,6 +247,13 @@ export function roundTower(G, o) {
     G.box('iron', x + Math.cos(a) * (r + 0.47), top + 0.95, z + Math.sin(a) * (r + 0.47), 0.04, 0.55, 0.42, a + Math.PI / 2, 0.1);
   }
   coneRoof(G, x, z, top + 1.75, r + 0.75, (r + 0.75) * (o.cone ?? 2.3), { face, seg, lucarne: r > 2.4, vane: o.vane !== false });
+  // (castle-kit FACES, user 2026-12-06 "I still see through the Valhalla towers when looking from behind": the dressed
+  // band over the foot and the two string courses are open rings standing proud of the shaft (10 cm, 1 cm) — from above
+  // one looked down past the shaft into them and out through their culled far sides: their tops closed)
+  if (castleFaces()) {
+    bandTop(G, 'dressed', x, z, y0 + Math.min(3.6, top - y0 - 2) + 0.17, r, r + 0.1, seg, 1.03);
+    for (const f of [0.42, 0.7]) bandTop(G, 'ashlar', x, z, y0 + (top - y0) * f + 0.2, r, r + 0.01, seg, 1.03);
+  }
   void R;
 }
 
@@ -298,6 +305,64 @@ export function dTower(G, F, u, r, o = {}) {
   tri(P(u - rr, back - 0.3, yE), P(u + rr, back - 0.3, yE), apex);
   G.cyl('lead', cx, yE + h - 0.15, cz, 0.15, 0.05, 0.55, 8, 0.8);
   G.cyl('iron', cx, yE + h + 0.3, cz, 0.035, 0.035, 1.3, 6, 0.4);
+  if (castleFaces()) dTowerClosed(G, F, u, r, { half, back, top, y0, walk: o.walk ?? 7, cx, cz, a0, arc, seg, yE, rr, h });
+}
+
+/** The flat top of a ring band from radius r0 to r1 at y over the arc a0..a0+arc (seg steps), facing up. */
+function bandTop(G, mat, x, z, y, r0, r1, seg, tone, a0 = 0, arc = TAU) {
+  for (let k = 0; k < seg; k++) {
+    const a = a0 + (arc * k) / seg, b = a0 + (arc * (k + 1)) / seg;
+    fan(G, mat, [[x + Math.cos(a) * r0, y, z + Math.sin(a) * r0], [x + Math.cos(a) * r1, y, z + Math.sin(a) * r1],
+      [x + Math.cos(b) * r1, y, z + Math.sin(b) * r1], [x + Math.cos(b) * r0, y, z + Math.sin(b) * r0]], [0, 1, 0], tone);
+  }
+}
+
+/**
+ * A roof slab's verge edge (between its slates and the boarding `d` under them) from the eave (w, y) up to the foot of
+ * the ridge cap ending in the same plane (`down` under the ridge `yR`): above it the cap's own end face closes the slab;
+ * drawn on, the two would lie in one plane (lead × timber). `at(w, y)`: the plane's point (w across, 0 at the ridge).
+ */
+function vergeUnderCap(at, w, y, yR, down, d) {
+  const s = Math.sign(w), k = (yR - y) / Math.abs(w);
+  return [at(w, y), at(s * (down / k), yR - down), at(s * (Math.max(0, down - d) / k), yR - down), at(w, y - d)];
+}
+
+/**
+ * A D tower closed where it was open (castle-kit FACES; user 2026-12-06 "I still see through the Valhalla towers when
+ * looking from behind"): the half-round body is a single outward shell whose back is the curtain up to the walk and
+ * the tower's inner face from 9 m — between them, over the walk, the curtain's parapet is not drawn in the tower's
+ * cut (scripts/m21-art.js dropInside), so from the castle side one looked into the hollow shell and out through its
+ * culled far side at the moat. The back is closed there between the flanks (the inner face's plane, from under the walk
+ * up to it). And the roof's seams: the half cone ends on its top ring (6 cm round the axis) while the back's hips end
+ * on the apex, a sliver open into the cone on each side, seen from behind; the eave band's top and ends were open.
+ */
+function dTowerClosed(G, F, u, r, o) {
+  const { half, back, top, walk, cx, cz, a0, arc, seg, yE, rr, h } = o;
+  const P = (uu, w, y) => { const [x, z] = F.at(uu, w); return [x, y, z]; };
+  const behind = [-F.n[0], 0, -F.n[1]];
+  fan(G, 'ashlar', [P(u - r + 0.6, back, walk - 0.1), P(u - r + 0.6, back, 9.0), P(u + r - 0.6, back, 9.0), P(u + r - 0.6, back, walk - 0.1)], behind, 0.95);
+  const apex = [cx, yE + h, cz];
+  for (const a of [a0, a0 + arc]) {
+    const c = Math.cos(a), s = Math.sin(a);
+    fan(G, 'slate', [[cx + c * rr, yE, cz + s * rr], [cx + c * 0.06, yE + h, cz + s * 0.06], apex], behind, 1.0);
+    // the eave band's end: from the shaft (r) out to its face (r + 0.2), under the gallery; then its lip past the gallery
+    const R0 = [cx + c * r, cz + s * r], R1 = [cx + c * (r + 0.2), cz + s * (r + 0.2)], R2 = [cx + c * (r + 0.15), cz + s * (r + 0.15)];
+    fan(G, 'dressed', [[R0[0], top - 0.12, R0[1]], [R1[0], top - 0.12, R1[1]], [R1[0], top, R1[1]], [R0[0], top, R0[1]]], behind, 1.0);
+    fan(G, 'dressed', [[R2[0], top, R2[1]], [R1[0], top, R1[1]], [R1[0], top + 0.02, R1[1]], [R2[0], top + 0.02, R2[1]]], behind, 1.0);
+  }
+  bandTop(G, 'dressed', cx, cz, top + 0.02, r + 0.15, r + 0.2, seg, 1.02, a0, arc);
+  // (the two string courses: open rings 1 cm proud of the shaft, as on the round towers; the upper one's ends, over the
+  // walk, open too — the lower one ends on the curtain's face)
+  const y0 = o.y0;
+  for (const f of [0.45, 0.72]) {
+    const yb = y0 + (top - y0) * f;
+    bandTop(G, 'ashlar', cx, cz, yb + 0.2, r, r + 0.01, seg, 1.03, a0, arc);
+    if (yb > walk) for (const a of [a0, a0 + arc]) {
+      const c = Math.cos(a), s = Math.sin(a);
+      fan(G, 'ashlar', [[cx + c * r, yb, cz + s * r], [cx + c * (r + 0.01), yb, cz + s * (r + 0.01)], [cx + c * (r + 0.01), yb + 0.2, cz + s * (r + 0.01)], [cx + c * r, yb + 0.2, cz + s * r]], behind, 1.03);
+    }
+  }
+  void half;
 }
 
 /** Square tower top for the corners: corner bartizans, machicolations, a steep pyramidal slate roof. */
@@ -448,6 +513,21 @@ export function gateCrown(G, o) {
       else t('boards', P(uu, weOut - 0.3, yEOut), P(uu, -we + 0.3, yE), P(uu, 0, yR - 0.15), 0.8);
     }
     segBox(G, 'lead', F, ua, ub, -0.12, 0.12, yR - 0.05, yR + 0.12, 0.85);
+    // (castle-kit FACES, user 2026-12-06 "I still see through the Valhalla towers when looking from behind": the chamber
+    // is open under its roof (the walk passes beneath), and the roof was the slates alone — under its eaves and past its
+    // gable boards one saw the slopes' culled undersides and the sky through them: the roof boarded underneath, 3 cm down)
+    // (a slab: the boarding's eaves and verges closed up to the slates)
+    if (castleFaces()) {
+      const ko = (yR - yEOut) / weOut, ki = (yR - yE) / we, d = 0.03, N = [F.n[0], 0, F.n[1]], T = [F.t[0], 0, F.t[1]];
+      fan(G, 'boards', [P(ua, 0, yR - d), P(ub, 0, yR - d), P(ub, weOut, yEOut - d), P(ua, weOut, yEOut - d)], [-N[0] * ko, -1, -N[2] * ko], 0.6);
+      fan(G, 'boards', [P(ua, 0, yR - d), P(ub, 0, yR - d), P(ub, -we, yE - d), P(ua, -we, yE - d)], [N[0] * ki, -1, N[2] * ki], 0.6);
+      fan(G, 'boards', [P(ua, weOut, yEOut), P(ub, weOut, yEOut), P(ub, weOut, yEOut - d), P(ua, weOut, yEOut - d)], N, 0.6);
+      fan(G, 'boards', [P(ua, -we, yE), P(ub, -we, yE), P(ub, -we, yE - d), P(ua, -we, yE - d)], N.map((v) => -v), 0.6);
+      // (the verges up to the lead ridge cap's foot: its end, in their planes, closes them above)
+      for (const [uu, su] of [[ua, -1], [ub, 1]]) {
+        for (const [ww, yy] of [[weOut, yEOut], [-we, yE]]) fan(G, 'boards', vergeUnderCap((w, y) => P(uu, w, y), ww, yy, yR, 0.05, d), T.map((v) => v * su), 0.6);
+      }
+    }
     const [fx, fz] = F.at(0, 0);
     G.cyl('iron', fx, yR + 0.1, fz, 0.035, 0.035, 1.4, 6, 0.4);
   }
@@ -684,6 +764,23 @@ export function buildKeep(o) {
     // the gables: the E one over the E block's terrace (a loop), the W one over the moat behind the SW tower
     fan(G, 'ashlar', [[xm, yr0 - 0.2, zh + 0.5], [xm, yr0 - 0.2, z1 - 0.7], [xm, yr0 + rise - 0.1, zc]], [1, 0, 0], 0.98);
     fan(G, 'ashlar', [[x0 + 0.4, yr0 - 0.2, zh + 0.5], [x0 + 0.4, yr0 - 0.2, z1 - 0.7], [x0 + 0.4, yr0 + rise - 0.1, zc]], [-1, 0, 0], 0.96);
+    // (castle-kit FACES, user 2026-12-06 "I still see through the Valhalla towers when looking from behind": the gables
+    // stop short of the roof — their apex 10 cm under the ridge, their rakes 0.2 m under the eaves — and through the slit
+    // one looked under the slates and out through the far slope's culled underside: each gable carried up to the roof)
+    if (castleFaces()) {
+      for (const [gx, sx, tn] of [[xm, 1, 0.98], [x0 + 0.4, -1, 0.96]]) {
+        fan(G, 'ashlar', [[gx, yr0 - 0.2, zh + 0.5], [gx, yr0 + rise - 0.1, zc], [gx, yr0 + rise, zc], [gx, yr0, zh + 0.5]], [sx, 0, 0], tn);
+        fan(G, 'ashlar', [[gx, yr0 - 0.2, z1 - 0.7], [gx, yr0 - 0.2, z1 - 0.7 + ov], [gx, yr0, z1 - 0.7 + ov], [gx, yr0 + rise, zc], [gx, yr0 + rise - 0.1, zc]], [sx, 0, 0], tn);
+      }
+      // (the slates' 10 cm verge past the E gable: boarded under, 2 cm down, and its edge closed)
+      for (const [ze, nz] of [[zh + 0.5, 1], [z1 - 0.7 + ov, -1]]) {
+        const lo = [xm, yr0 - 0.02, ze], hi = [xm, yr0 + rise - 0.02, zc];
+        fan(G, 'timber', [lo, [xm + 0.1, lo[1], ze], [xm + 0.1, hi[1], zc], hi], [0, -Math.abs(zc - ze), nz * rise], 0.6);
+        // (its edge up to the lead ridge's foot: the ridge's end, in the verge's plane, closes it above; and its eave end)
+        fan(G, 'timber', vergeUnderCap((w, y) => [xm + 0.1, y, zc + w], ze - zc, yr0, yr0 + rise, 0.05, 0.02), [1, 0, 0], 0.6);
+        fan(G, 'timber', [[xm, yr0, ze], [xm + 0.1, yr0, ze], [xm + 0.1, yr0 - 0.02, ze], [xm, yr0 - 0.02, ze]], [0, 0, -nz], 0.6);
+      }
+    }
     slit(G, wallF('E', xm), -zc, yr0 + 1.4, 1.4);
     segBox(G, 'lead', localFrame(0, 0, 0), x0 + 0.4, xm + 0.1, zc - 0.12, zc + 0.12, yr0 + rise - 0.05, yr0 + rise + 0.12, 0.85);
     for (const u of [8.4, 12.0, 15.6]) {
@@ -772,6 +869,20 @@ export function buildKeep(o) {
   }
   // ---- the round SW tower: from the moat's bed to its gallery over the hall's eaves, a tall slate cone
   roundTower(G, { x: tx, z: tz, r: tr, y0: BED_Y, top: yHall + 3.6, face: Math.PI * 0.8, cone: 2.6, legacyLoops: o.legacyLoops });
+  // (castle-kit FACES, user 2026-12-06 "I still see through the Valhalla towers when looking from behind": the donjon's
+  // and the hall's bodies are open boxes (their prisms have no top) under roofs that stand back from the walls — the
+  // pyramid 1 m in behind the machicolated parapet, the saddle 0.4-0.55 m in — and between wall and roof one looked down
+  // into the hollow and out through its culled far walls to the terrace and the moat. A flagged roof walk closes each,
+  // 2 cm under its wall top (the parapet's base course lies over its edge).)
+  // (and where no parapet stands on a wall top — the E block's E side where L_hq2 crosses to the turret, the hall's W
+  // side — the walls' last 2 cm over the roofs are single faces: seen from inside, past them at the moat; given their
+  // inner sides)
+  if (castleFaces()) {
+    flatPoly(G, 'flags', [[x0, z0], [xm, z0], [xm, zh], [x0, zh]], yDon - 0.02, 0.92);
+    flatPoly(G, 'flags', [[x0, zh], [xm, zh], [xm, z1], [x0, z1]], yHall - 0.02, 0.92);
+    fan(G, 'ashlar', [[x1, yE - 0.02, 55.4], [x1, yE, 55.4], [x1, yE, 60.5], [x1, yE - 0.02, 60.5]], [-1, 0, 0], 0.97);
+    fan(G, 'ashlar', [[x0, yHall - 0.02, zh], [x0, yHall, zh], [x0, yHall, z1], [x0, yHall - 0.02, z1]], [1, 0, 0], 0.97);
+  }
   return G.build(o.name || 'm21:keep', { ground: y0 });
 }
 

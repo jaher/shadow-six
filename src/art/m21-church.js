@@ -14,7 +14,7 @@
  * @module art/m21-church
  */
 import * as THREE from 'three';
-import { Geo, segBox, localFrame, archY } from './castle-kit.js';
+import { Geo, segBox, localFrame, archY, castleFaces } from './castle-kit.js';
 import { fan, fP, fN, portal, saddle, beam } from './m21-castle.js';
 
 const HAS_DOM = typeof document !== 'undefined';
@@ -349,6 +349,39 @@ export function buildChurch(o) {
   {
     const mid = (W.len[0] + W.len[1]) / 2, [x, z] = W.at(mid - 0.62, 0.35);
     G.box('iron', x, bel + 0.6, z, 0.9, 0.06, 0.06, Math.atan2(W.n[1], W.n[0]), 0.25); // the MG 34's barrel jacket over the sill
+  }
+  // (castle-kit FACES, user 2026-12-06 "I still see through the Valhalla towers when looking from behind": the nave's
+  // roof runs 0.35 m past its E gable over the choir, and the E gables stop 5 cm under their ridges — from the side one
+  // looked under the verge at the slates' culled undersides and through them. The verge boarded under 3 cm down, its
+  // edge closed, the gables carried up to their ridges.)
+  if (castleFaces()) {
+    const Q = (u, w, y) => { const [x, z] = F.at(u, w); return [x, y, z]; };
+    const T = [F.t[0], 0, F.t[1]], N = [F.n[0], 0, F.n[1]], d = 0.03, oh = 0.35;
+    const ye = P.naveEave, yr = P.naveRidge, ub = n1 + oh, yeo = ye - (oh * (yr - ye)) / NH;
+    for (const [w, s] of [[-NH - oh, -1], [NH + oh, 1]]) {
+      fan(G, 'timber', [Q(n1, w, yeo - d), Q(ub, w, yeo - d), Q(ub, 0, yr - d), Q(n1, 0, yr - d)], [-s * N[0], -0.9, -s * N[2]], 0.6);
+      // (up to the lead ridge cap's foot: the cap's end, in this plane, closes it above — drawn on, lead × timber in one plane)
+      const k = (yr - yeo) / Math.abs(w), wt = 0.06 / k, wb = (0.06 - d) / k;
+      fan(G, 'timber', [Q(ub, w, yeo), Q(ub, s * wt, yr - 0.06), Q(ub, s * wb, yr - 0.06), Q(ub, w, yeo - d)], T, 0.6);
+      // (the timber eave the slates' eave runs over: its end closed too; and the nave's own eave, open under its
+      // overhang, boarded at its E end, where it meets the verge)
+      fan(G, 'timber', [Q(n1, w, yeo), Q(ub, w, yeo), Q(ub, w, yeo - d), Q(n1, w, yeo - d)], [s * N[0], 0, s * N[2]], 0.6);
+      fan(G, 'timber', [Q(n1, s * NH, ye), Q(n1, w, yeo), Q(n1, s * NH, yeo)], T, 0.6);
+    }
+    // (up to 6 cm under the ridge: above, the lead ridge cap's end closes it — the choir's in the gable's plane)
+    for (const [u, hw, e, r] of [[n1, NH, ye, yr], [c1, CH, P.choirEave, P.choirRidge]]) {
+      const yc = r - 0.06, wr = (hw * (r - yc)) / (r - e), wg = (hw * (r - 0.05 - yc)) / (r - 0.05 - e);
+      for (const sw of [-1, 1]) fan(G, 'ashlar', [Q(u, sw * hw, e), Q(u, sw * wr, yc), Q(u, sw * wg, yc)], T, 0.97);
+    }
+    // (the choir's eaves end flush with its E gable, open under their overhang: their ends boarded)
+    const ce = P.choirEave, ceo = ce - (0.3 * (P.choirRidge - ce)) / CH;
+    for (const sw of [-1, 1]) fan(G, 'timber', [Q(c1, sw * CH, ce), Q(c1, sw * (CH + 0.3), ceo), Q(c1, sw * CH, ceo)], T, 0.6);
+    // (the apse's rubble plinth, a band 10 cm proud of its wall: its top closed)
+    for (let k = 0; k < seg; k++) {
+      const a0 = -Math.PI / 2 + (Math.PI * k) / seg, a1 = -Math.PI / 2 + (Math.PI * (k + 1)) / seg;
+      const p = (a, rr) => { const [x, z] = F.at(c1 + Math.cos(a) * rr, Math.sin(a) * rr); return [x, 0.6, z]; };
+      fan(G, 'rubble', [p(a0, r), p(a1, r), p(a1, r + 0.1), p(a0, r + 0.1)], [0, 1, 0], 0.9);
+    }
   }
   void up;
   const g = G.build(`m21:church`, { ground: 0 });

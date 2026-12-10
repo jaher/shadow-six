@@ -55,6 +55,18 @@ export function setCastleFrost(v) { FROST = Math.max(0, Math.min(1, v || 0)); }
 /** A per-material brightness on the vertex colours of everything built from now on ({mat: k}; null = none): M21's
  *  well-kept limestone reads against the winter ground (castle pass review 2026-11-11: "dark and flat" overview). */
 export function setCastleTone(t) { TONE = t || null; }
+let FACES = false;
+/**
+ * M21's towers drawn whole (user 2026-12-06: "I still see through the Valhalla towers when looking from behind"): while
+ * on, the builders draw every face the right way round where they had it backwards (an arch's voussoir rings, their top
+ * edges and its soffit faced into the masonry: the dressed ring culled from both faces, the notches between the
+ * stepped slices see-through) and close what they left open (a terrace face where a body covers only part of the
+ * edge; M21's towers and keep, art/m21-castle.js). Off by default: every other build is as before. M21 builds the
+ * pieces gameplay measures both ways (art/castle-faces.js: gameplay measures the build without).
+ */
+export function setCastleFaces(v) { FACES = !!v; }
+/** Is FACES on (art/m21-castle.js reads it for its own towers)? */
+export const castleFaces = () => FACES;
 function tex(file, srgb) {
   const { url, hd } = libTextureURL(file); // (hd: the full copy, after the loading screen — engine/hd-textures.js)
   // mission-scoped (engine/scoped-assets.js): freed once no kept mission uses it
@@ -569,7 +581,70 @@ export function buildTerrace(poly, y, o = {}) {
     if (o.spouts !== false && y > 3 && L >= 6) for (let u = 3 + R() * 3; u < L - 2; u += 8 + R() * 4) segBox(G, 'dressed', F, u - 0.12, u + 0.12, 0, 0.55, y - 0.55, y - 0.35, 0.85);
   }
   if (y > 1.5 && o.mitre) plinthRing(G, p, skipped, -0.2, bat + 0.14, fy, Math.min(0.55, y * 0.2), 0.92);
+  if (FACES) for (const e of terraceExposed(p, o)) terracePiece(G, e, y, fy, bat, foot, cop, !o.mitre);
   return o.G ? G : G.build(o.name || 'terrace', { ground: 0 });
+}
+
+/**
+ * The parts of a terrace's edges skipped for a body (o.skip rects) that the body does not cover: the edge is skipped
+ * when its midpoint lies by a body, but a body ending short of the edge's end left the rest without a face — M21's N
+ * range rampart (T_n): the N range stops at x 104, its level runs on to 108, and that 4 m of its N side stood open from
+ * the moat to the walk, the hollow level and the moat behind it seen through it. [{i, a, b, ta, tb}] (ta..tb along a→b).
+ */
+function terraceExposed(p, o) {
+  const out = [];
+  if (!o.skip?.length) return out;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+    if (L < 0.1 || o.skipEdge?.(a, b) || !o.skip.some(([x0, z0, x1, z1]) => mx > x0 - 0.6 && mx < x1 + 0.6 && mz > z0 - 0.6 && mz < z1 + 0.6)) continue;
+    const nx = (b[1] - a[1]) / L, nz = (a[0] - b[0]) / L; // outward (right of a→b on a CCW outline)
+    // (a point of the edge is covered when the body stands on it: within 2 cm of a rect, or up to 0.6 m off it across the edge)
+    const covered = (t) => {
+      const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+      return o.skip.some(([x0, z0, x1, z1]) => [-0.6, -0.3, 0, 0.3, 0.6].some((s) => { const qx = x + nx * s, qz = z + nz * s; return qx > x0 - 0.02 && qx < x1 + 0.02 && qz > z0 - 0.02 && qz < z1 + 0.02; }));
+    };
+    const n = Math.max(2, Math.ceil(L / 0.02));
+    let start = null;
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, c = covered(t);
+      if (!c && start == null) start = t;
+      if ((c || k === n) && start != null) { const end = c ? (k - 1) / n : 1; if ((end - start) * L > 0.05) out.push({ i, a, b, ta: start, tb: end }); start = null; }
+    }
+  }
+  return out;
+}
+/** Does FACES give this terrace faces the build without it leaves out (terraceExposed)? (art/castle-faces.js) */
+export const terraceFacesNeeded = (poly, o = {}) => terraceExposed(ccw(poly), o).length > 0;
+
+/** A fan over 3D points wound so its normal points along `dir` (any rough direction). */
+function fanTo(G, mat, pts, dir, tone = 1) {
+  const [a, b, c] = pts, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const ok = (u[1] * v[2] - u[2] * v[1]) * dir[0] + (u[2] * v[0] - u[0] * v[2]) * dir[1] + (u[0] * v[1] - u[1] * v[0]) * dir[2] >= 0;
+  for (let k = 1; k + 1 < pts.length; k++) if (ok) G.tri(mat, pts[0], pts[k], pts[k + 1], tone); else G.tri(mat, pts[0], pts[k + 1], pts[k], tone);
+}
+
+/** One exposed part of a skipped terrace edge (terraceExposed) drawn as the edge's own: the battered face, the coping,
+ *  the plinth; where it stops against the body, the batter's wedge and the coping's end closed. No R() draws: the rest
+ *  of the terrace is drawn exactly as without it. */
+function terracePiece(G, e, y, fy, bat, foot, cop, plinth) {
+  const { i, a, b, ta, tb } = e, n = foot.length, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], nrm = [d[1], -d[0]];
+  const at = (t, w) => [a[0] + (b[0] - a[0]) * t + nrm[0] * w, a[1] + (b[1] - a[1]) * t + nrm[1] * w];
+  // (an end at the edge's own corner keeps the corner's mitre; a cut end is square)
+  const A = at(ta, 0), B = at(tb, 0), A0 = ta < 1e-6 ? foot[i] : at(ta, bat), B0 = tb > 1 - 1e-6 ? foot[(i + 1) % n] : at(tb, bat);
+  const A1 = ta < 1e-6 ? cop[i] : at(ta, 0.08), B1 = tb > 1 - 1e-6 ? cop[(i + 1) % n] : at(tb, 0.08);
+  G.quad('ashlar', [A0[0], fy, A0[1]], [A[0], y - 0.3, A[1]], [B[0], y - 0.3, B[1]], [B0[0], fy, B0[1]], 1.0);
+  G.quad('dressed', [A1[0], y - 0.32, A1[1]], [A1[0], y + 0.02, A1[1]], [B1[0], y + 0.02, B1[1]], [B1[0], y - 0.32, B1[1]], 1.04);
+  G.quad('dressed', [A1[0], y + 0.02, A1[1]], [A[0], y + 0.02, A[1]], [B[0], y + 0.02, B[1]], [B1[0], y + 0.02, B1[1]], 1.04);
+  G.quad('dressed', [A1[0], y - 0.32, A1[1]], [B1[0], y - 0.32, B1[1]], [B[0], y - 0.32, B[1]], [A[0], y - 0.32, A[1]], 0.8);
+  if (y > 1.5 && plinth) segBox(G, 'rubble', segFrame(a, b, null), ta * L, tb * L, -0.2, bat + 0.14, fy, Math.min(0.55, y * 0.2), 0.92);
+  for (const [t, P, P0, P1, s] of [[ta, A, A0, A1, -1], [tb, B, B0, B1, 1]]) {
+    if (t < 1e-6 || t > 1 - 1e-6) continue;
+    const dir = [d[0] * s, 0, d[1] * s];
+    fanTo(G, 'ashlar', [[P0[0], fy, P0[1]], [P[0], y - 0.3, P[1]], [P[0], fy, P[1]]], dir, 0.9);
+    fanTo(G, 'dressed', [[P1[0], y - 0.32, P1[1]], [P1[0], y + 0.02, P1[1]], [P[0], y + 0.02, P[1]], [P[0], y - 0.32, P[1]]], dir, 0.95);
+  }
 }
 
 // ---------------------------------------------------------------- flagged walk tops
@@ -750,7 +825,10 @@ export function archHead(G, F, uc, half, w0, w1, spring, rise, yTop, mat = 'ashl
   }
   // smooth soffit (covers the slices' stepped undersides) and a voussoir ring on both faces, following the curve
   const N = 24, P = (u, w, y) => { const [x, z] = F.at(uc + u, w); return [x, y, z]; };
-  const flip = (F.t[0] * F.n[1] - F.t[1] * F.n[0]) < 0;
+  // (FACES: wound the right way round — as first built the soffit faced up and the rings and their top edges into the
+  // masonry, on every frame: the voussoirs were culled from both faces and the notches between the stepped slices
+  // showed through to the passage behind. Without FACES as before: what gameplay measures.)
+  const flip = ((F.t[0] * F.n[1] - F.t[1] * F.n[0]) < 0) !== FACES;
   const q = (mat2, a, b, c, d, tone) => (flip ? G.quad(mat2, d, c, b, a, tone) : G.quad(mat2, a, b, c, d, tone));
   for (let k = 0; k < N; k++) {
     const ua = -half + (2 * half * k) / N, ub = -half + (2 * half * (k + 1)) / N;
@@ -764,9 +842,55 @@ export function archHead(G, F, uc, half, w0, w1, spring, rise, yTop, mat = 'ashl
       if (s > 0) q('dressed', D, A0, B0, C, tone); else q('dressed', D, C, B0, A0, tone);   // the ring's top edge
     }
   }
+  if (FACES) archClosed(G, F, uc, half, w0, w1, spring, rise, yTop, mat, n, N);
   // imposts (`proud`: they stand that far out of the jambs into the opening; 0 = flush, their faces in the jambs' plane)
   segBox(G, 'dressed', F, uc - half - 0.35, uc - half + proud, w0 - 0.08, w1 + 0.08, spring - 0.25, spring, 1.05);
   segBox(G, 'dressed', F, uc + half - proud, uc + half + 0.35, w0 - 0.08, w1 + 0.08, spring - 0.25, spring, 1.05);
+}
+
+/**
+ * archHead's closures (FACES; user 2026-12-06 "I still see through the Valhalla towers when looking from behind"): the
+ * slices step over the curve (each one's foot at the higher of its two ends), so near the springing a slice stood up to
+ * a metre over the intrados, its notch closed underneath by the soffit and on the faces only as high as the ring (0.58 m)
+ * — above the ring one looked into the notch and through the soffit's back to the passage; each notch is closed in both
+ * face planes. And the rings, standing 6 cm proud of the faces, were open along the intrados and at the springings,
+ * and behind where they rise over the masonry (a door's low head: its ring's crown stands up to 0.3 m over it).
+ */
+function archClosed(G, F, uc, half, w0, w1, spring, rise, yTop, mat, n, N) {
+  const P = (u, w, y) => { const [x, z] = F.at(uc + u, w); return [x, y, z]; };
+  const o = P(0, 0, 0), along = P(1, 0, 0).map((v, k) => v - o[k]), across = P(0, 1, 0).map((v, k) => v - o[k]);
+  const Y = (u) => archY(u, half, spring, rise), du = (half * 2) / n;
+  for (let i = 0; i < n; i++) {
+    const ua = -half + i * du, ub = ua + du, ya = Y(ua), yb = Y(ub), ys = Math.max(ya, yb);
+    if (ys - Math.min(ya, yb) < 0.005) continue;
+    for (const [w, s] of [[w1, 1], [w0, -1]]) {
+      const pts = ya < yb ? [P(ua, w, ya), P(ub, w, yb), P(ua, w, ys)] : [P(ua, w, ya), P(ub, w, yb), P(ub, w, ys)];
+      fanTo(G, mat, pts, across.map((v) => v * s), 1);
+    }
+    // (and its end over the springing, where no jamb stands against it — a door head on a round wall)
+    if (i === 0 || i === n - 1) {
+      const u = i === 0 ? ua : ub, su = i === 0 ? -1 : 1, y = Y(u);
+      if (ys - y > 0.005) fanTo(G, mat, [P(u, w0, y), P(u, w1, y), P(u, w1, ys), P(u, w0, ys)], along.map((v) => v * su), 1);
+    }
+  }
+  for (const [w, s] of [[w1 + 0.06, 1], [w0 - 0.06, -1]]) {
+    for (let k = 0; k < N; k++) {
+      const ua = -half + (2 * half * k) / N, ub = -half + (2 * half * (k + 1)) / N, ya = Y(ua) - 0.02, yb = Y(ub) - 0.02;
+      // (its underside down to the soffit's edge, facing into the opening)
+      const into = [along[0] * (yb - ya), -(ub - ua), along[2] * (yb - ya)];
+      fanTo(G, 'dressed', [P(ua, w, ya + 0.02), P(ub, w, yb + 0.02), P(ub, w - s * 0.06, yb), P(ua, w - s * 0.06, ya)], into, 0.8);
+    }
+    for (const [u, su] of [[-half, -1], [half, 1]]) {
+      const y = Y(u);
+      fanTo(G, 'dressed', [P(u, w, y), P(u, w, y + 0.56), P(u, w - s * 0.06, y + 0.56), P(u, w - s * 0.06, y)], along.map((v) => v * su), 0.95);
+    }
+    for (let k = 0; k < N; k++) {
+      const ua = -half + (2 * half * k) / N, ub = -half + (2 * half * (k + 1)) / N, ta = Y(ua) + 0.56, tb = Y(ub) + 0.56;
+      if (Math.max(ta, tb) <= yTop + 1e-4) continue;
+      const ba = Math.max(yTop, Y(ua)), bb = Math.max(yTop, Y(ub)), wb = w - s * 0.06;
+      fanTo(G, 'dressed', [P(ua, wb, ba), P(ub, wb, bb), P(ub, wb, Math.max(tb, bb)), P(ua, wb, Math.max(ta, ba))], across.map((v) => -v * s), 0.9);
+    }
+  }
 }
 
 /** Raised portcullis in the arch (oak grid shod with iron), bottom at yb, inside the passage at depth w. */
