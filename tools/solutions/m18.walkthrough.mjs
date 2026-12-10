@@ -86,7 +86,7 @@ export const WALKTHROUGH = {
     { cp: 'G2', who: 'spy', look: ['e12'], cones: ['e8', 'e9', 'e11', 'e12'],
       say: 'The sentry e12 by the cage stands with his back to a hut and watches the gate and its sentry e9, who looks back at him every few seconds. The Spy talks to e12 from the south: he turns from the gate.' },
     { cp: 'G3', who: 'greenberet', look: ['e9'], cones: ['e8', 'e9', 'e10', 'e11'],
-      say: 'The Green Beret waits at the wall\'s foot west of the gate and comes in behind e9 each time e8 walks away; while e8, e10 or e11 would see the blow or the carry, he crawls back out. Then he knifes e9 and carries him out along the wall.' },
+      say: 'The Green Beret crawls past the open gate to the wall\'s foot east of it, where nobody sees a man lying. Once e8 turns away and nobody would see the blow or the carry, he walks in behind e9, knifes him and carries him out along the wall.' },
     { cp: 'G4', who: 'spy', look: ['e11'], cones: ['e8', 'e11', 'e12'],
       say: 'The Spy leaves off talking and injects e11 at the east end of his beat along the cage, a few steps behind e12\'s back, when e8 looks away.' },
     { cp: 'G5', who: 'spy', look: ['e12'], cones: ['e8', 'e12'],

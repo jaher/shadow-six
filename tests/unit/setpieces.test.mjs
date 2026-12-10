@@ -149,7 +149,10 @@ test('mobile bridge (M18): the lever slides it; a man on the deck when it retrac
   s.get('mb_lever').interact(spy);
   assert.notEqual(s.get('mb_lever').canUse(spy), true, 'busy while moving');
   s.run(2.5);
-  assert.equal(g.block[k], B.HIGH, 'retracted: gap');
+  assert.equal(g.block[k], B.FENCE, 'retracted: a gap');
+  assert.equal(g.walkableAt(30, 20), false, 'retracted: nobody walks onto the open gorge');
+  // (no deck there: the gorge is open to sight across where the deck was — B.HIGH made it a sight wall)
+  assert.equal(g.lineOfSight(27.3, 20, 32.7, 20), true, 'retracted: seen across the gap');
   assert.equal(s.get('g').alive, false, 'guard on the deck fell');
   s.get('mb_lever').interact(spy);
   s.run(2.5);
@@ -320,7 +323,7 @@ test('set-piece state survives quick save / load (world.serialize → restoreWor
   const sp = (id) => b.world.setpieces.get(id);
   assert.equal(sp('belt').dir, -1, 'conveyor direction');
   assert.equal(sp('mb').extended, false, 'bridge retracted');
-  assert.equal(b.world.grid.block[cellOf(b.world.grid, 30, 20)], B.HIGH, 'grid restored');
+  assert.equal(b.world.grid.block[cellOf(b.world.grid, 30, 20)], B.FENCE, 'grid restored');
   assert.equal(sp('fv').opened, 1, 'valve turns');
   assert.ok(!msgs.includes('go'), 'start trigger not re-fired after the load');
   assert.equal(b.world.setpieces.tstate.fired[0], 1);

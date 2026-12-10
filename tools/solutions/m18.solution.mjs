@@ -59,6 +59,9 @@ function walkerSeesF(e, q, d, w, tAbs) {
 }
 /** walkerSees with his body turned to heading `h` (a turn about at a halt) */
 const walkerSeesH = (e, q, h, d, w, tAbs) => walkerSeesF(e, { ...q, heading: h }, d, w, tAbs);
+/** (see turning: lone walkers' about-turns swept, from stage G's G4 on) */
+let loneTurns = false;
+function setLoneTurns(on) { loneTurns = on; PM.key = null; _ssMemo.clear(); }
 /** A squad man turning about at `t` (sneak.wheeling; and the patrol's leader at his halt too, which wheeling leaves
  *  out: p26a turned round by the N at his W halt and saw a body predict had behind him): any heading of the turn,
  *  either way round. A file man's turn other than at a halt: wheeling's own test. */
@@ -69,7 +72,16 @@ function turning(e, t) {
   r = false;
   const L = e.squad?.id != null ? e.brain?._leader?.() : null;
   // (sneak.wheeling: at the leader's halt the file men step up beside him, facing any way)
-  if (!L) r = false; // (a lone walker turns the way predict says: sneak.wheeling leaves him out too)
+  // (a lone walker turns the way predict says: sneak.wheeling leaves him out too — but with `loneTurns` (the prison
+  // yard's errands from G4 on) his about-turn at a halt sweeps his cone round the turn's headings: e8 turning at the
+  // south end of his beat looks across the yard's east side on his way round, where predict has him face north at once)
+  if (!L) {
+    if (loneTurns && e.route?.length > 1) {
+      const a = predict(e, Math.max(0, t - 3)).heading, b = predict(e, t + 3).heading;
+      let dh = Math.abs(a - b) % (2 * Math.PI); if (dh > Math.PI) dh = 2 * Math.PI - dh;
+      r = dh > 1;
+    } else r = false;
+  }
   else if (L !== e && L.alive && e.world?.sneakPaths && [0, -2, 2].some((o) => predict(L, Math.max(0, t + o)).halt)) r = true;
   else {
     const a = predict(e, Math.max(0, t - 3)).heading, b = predict(e, t + 3).heading;
@@ -294,7 +306,7 @@ async function walk(D, role, pts, { tol = 0.6, max = 200 } = {}) {
  * Shoulder body `e` to (x, z) along `via` and put it down there: a shouldered man is laid 0.6 m ahead of the carrier
  * (abilities/common.js dropSpot), so he stops that much short of the spot, facing it.
  */
-async function carryTo(D, role, e, [x, z], via = []) {
+async function carryTo(D, role, e, [x, z], via = [], { direct = false } = {}) {
   const u = D.c(role);
   await D.idle(role);
   // (the way the waits judged: from where the body lies, through `via`, to the spot — walked point by point, not left
@@ -304,9 +316,12 @@ async function carryTo(D, role, e, [x, z], via = []) {
   D.ability(role, 'hand', e);
   await D.until(() => u.carrying === e, 20, `grab ${e.tag}`);
   D.world.__carryT?.();
-  for (const [px, pz] of route) { try { await D.go(role, px, pz, { tol: 0.7, max: 60 }); } catch (err) { if (!/short of/.test(err.message) || Math.hypot(u.x - px, u.z - pz) > 2.5) throw err; } }
-  const L = Math.hypot(x - u.x, z - u.z), g = D.world.grid;
-  let [sx, sz] = L > 0.8 ? [x - ((x - u.x) / L) * 0.6, z - ((z - u.z) / L) * 0.6] : [u.x, u.z];
+  // (`direct`: one click, on the spot 0.6 m short of the put-down along the way's last leg — the game walks him there
+  // on its own way: a click a player makes once, not at every corner)
+  if (!direct) for (const [px, pz] of route) { try { await D.go(role, px, pz, { tol: 0.7, max: 60 }); } catch (err) { if (!/short of/.test(err.message) || Math.hypot(u.x - px, u.z - pz) > 2.5) throw err; } }
+  const [ux, uz] = direct ? (route.at(-1) ?? [u.x, u.z]) : [u.x, u.z];
+  const L = Math.hypot(x - ux, z - uz), g = D.world.grid;
+  let [sx, sz] = L > 0.8 ? [x - ((x - ux) / L) * 0.6, z - ((z - uz) / L) * 0.6] : [ux, uz];
   if (!g.walkableAt(sx, sz)) [sx, sz] = [x, z];
   // (the put-down lays him ahead of her if that is clear and he has room to lie there, else to one side or shifted
   // up to 1.5 m: abilities/common.js dropSpot. Where he would land from the straight way in is worked out first; off
@@ -849,6 +864,112 @@ async function gbTakes(D, v, pt, stash, { maxTries = 12, ready = null, later = [
   }
 }
 
+/**
+ * knifeIn's look-ahead: would the whole errand go unseen with him setting off `T0` s from now? → the plan, or null
+ * (`why`: its first entry the part that would be seen — up, walk (or crawl), at, victim, witness, fall, body, stash —
+ * then who). The timeline, as the game plays it, measured from the wall's foot east of the gate: with `walk` he gets up
+ * where he lies (0.6 s) and the knife's click walks him in at 2.06 m/s to arm's length (the knife's reach); without, the
+ * click crawls him in (he turns to the way, ~150°/s, and crawls it at 0.86 m/s) and stands him up 2.2 m from his man
+ * (crawlStandLead), the step in and the blow 1.06 s after he began to get up (`tUp`: in walk mode the same moment counted
+ * back from the blow). Then his man dead 0.6 s on, the body on his shoulder 3.0 s after `tUp`, lifted where he stood; the
+ * carry: one click, up to `lag` s late (a player's hesitation), and the game's way at 1.5–1.6 m/s; the put-down ~0.8 s (a
+ * step round the spot if he comes in off it); and him lying beside the body `hold` s.
+ */
+function* knifeInPlanG(D, v, stashes, { lag = 0.6, quiet = 300, later = [], hold = 12, slack = 0.3, walk = false } = {}, why = [], T0 = 0) {
+  const gb = D.c('greenberet'), R = (CONFIG.abilities.knife.reach ?? 1.2) + (CONFIG.abilities.crawlStandLead ?? 1);
+  const span = (a, b) => ({ mid: (a + b) / 2, half: (b - a) / 2 });
+  const no = (t) => { why.unshift(t); return null; };
+  const from = [gb.x, gb.z];
+  // the game's crawl in, as far as 2.2 m from him (the stand-up spot)
+  const full = way(D, from, [[v.x, v.z]], gb, 'crawl'), pts = [];
+  let p = from, L = 0, stand = null;
+  for (const q of full) {
+    if (Math.hypot(q[0] - v.x, q[1] - v.z) <= R) {
+      let lo = 0, hi = 1;
+      for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (Math.hypot(p[0] + (q[0] - p[0]) * m - v.x, p[1] + (q[1] - p[1]) * m - v.z) > R) lo = m; else hi = m; }
+      stand = [p[0] + (q[0] - p[0]) * lo, p[1] + (q[1] - p[1]) * lo];
+      L += Math.hypot(stand[0] - p[0], stand[1] - p[1]); pts.push(stand);
+      break;
+    }
+    L += Math.hypot(q[0] - p[0], q[1] - p[1]); pts.push(q); p = q;
+  }
+  if (!stand || !pts.length) return no('no way in');
+  const h0 = Math.atan2(pts[0][1] - from[1], pts[0][0] - from[0]), dh = Math.abs(Math.atan2(Math.sin(h0 - gb.heading), Math.cos(h0 - gb.heading)));
+  let tUp;
+  if (walk) {
+    // (`walk`: up where he lies, 0.6 s, and the walk in at 2.06 m/s — measured — to arm's length; `tUp` then stands for
+    // the moment he would have begun to get up 2.2 m from him: the same timeline on from there)
+    const W = way(D, from, [[v.x, v.z]], gb, 'stand'), wp = [];
+    let q0 = from, Lw = 0;
+    for (const q of W) { const d = Math.hypot(q[0] - v.x, q[1] - v.z); if (d <= 1.2) { const f = (Math.hypot(q0[0] - v.x, q0[1] - v.z) - 1.2) / Math.max(1e-6, Math.hypot(q[0] - q0[0], q[1] - q0[1])); const e = [q0[0] + (q[0] - q0[0]) * f, q0[1] + (q[1] - q0[1]) * f]; Lw += Math.hypot(e[0] - q0[0], e[1] - q0[1]); wp.push(e); break; } Lw += Math.hypot(q[0] - q0[0], q[1] - q0[1]); wp.push(q); q0 = q; }
+    const up = CONFIG.units.stanceUp ?? 0.6;
+    if (yield* standSeenG(D, [[from[0], from[1], 0, T0 + up / 2]], { slack: up / 2 + slack, why })) return no('up');
+    if (yield* standSeenG(D, timed(from, wp, 2.06, T0 + up), { slack, why, except: [v], lat: 0.3 })) return no('walk');
+    tUp = up + Lw / 2.06 - 1.06;
+  } else {
+    const turn = dh / ((150 * Math.PI) / 180);
+    tUp = turn + L / 0.86;
+    // the crawl (lying: the near bands only)
+    if (!(yield* routeClearG(D, pts, { mode: 'crawl', from, speed: 0.86, delay: T0 + turn, slack: slack + 0.1, keepWalker: 4, pad: 1.0, why }))) return no('crawl');
+  }
+  // on his feet at the stand-up spot (0.6 s up, the step in), then at his man's back from the blow until the lift
+  const lie = [v.x + Math.cos(v.heading) * 0.9, v.z + Math.sin(v.heading) * 0.9];
+  if (!walk && (yield* standSeenG(D, [[stand[0], stand[1], 0, T0 + tUp + 0.5]], { slack: 0.5 + slack, why, except: [v], lat: 0.3 }))) return no('up');
+  const at = span(tUp + 1.0, tUp + 3.1);
+  if (yield* standSeenG(D, [[v.x, v.z, 0, T0 + at.mid]], { slack: at.half + slack, why, except: [v] })) return no('at');
+  // he does not see him coming, standing up behind him
+  if (yield* standSeenG(D, [[stand[0], stand[1], 0, T0 + tUp + 0.5], [(stand[0] + v.x) / 2, (stand[1] + v.z) / 2, 0, T0 + tUp + 0.85]], { slack: 0.5 + slack, why, only: v, keepWalker: 0, pad: 0 })) return no('victim');
+  // the blow and the fall (judged upright: the kill rule), nobody but him to see it
+  for (let t = tUp + 1.0; t <= tUp + 2.0 + 1e-6; t += 0.2) if (!unwitnessed0(D, v, bare(gb, v.x, v.z), { at: T0 + t, ahead: 0.2, strict: true, why })) return no('witness');
+  if (yield* standSeenG(D, [[lie[0], lie[1], 0, T0 + tUp + 1.5]], { slack: 0.5 + slack, why, except: [v], pad: 0 })) return no('fall');
+  // the body where it lies until he lifts it (low: a body)
+  if (yield* standSeenG(D, [[lie[0], lie[1], 0, T0 + tUp + 2.35]], { slack: 0.7 + slack, why, except: [v], body: true, pad: 0 })) return no('body');
+  const n0 = why.length;
+  for (const c of stashes) {
+    const cw = way(D, [v.x, v.z], [c], 'greenberet', 'stand');
+    if (cw.short) { why.push(`stash (${c}) out of reach`); continue; }
+    const cl = pathLen([v.x, v.z], cw), c0 = tUp + 3.0, c1 = c0 + lag;
+    const carry = timed([v.x, v.z], cw, 1.55, T0 + (c0 + c1) / 2), sl = lag / 2 + (cl / 1.5 - cl / 1.6) / 2 + slack;
+    if (yield* standSeenG(D, carry, { slack: sl, why, except: [v], lat: 0.4 })) { why.push(`(carry to ${c})`); continue; }
+    const d0 = c0 + cl / 1.6, d1 = c1 + cl / 1.5 + 1.2, down = span(d0, d1);
+    if (yield* standSeenG(D, [[c[0], c[1], 0, T0 + down.mid]], { slack: down.half + slack, why, except: [v], lat: 0.6 })) { why.push(`(down at ${c})`); continue; }
+    const finders = yield* stashSeenMemoG(D, c[0], c[1], quiet + T0, [v, ...later], c[2] ?? 0.8);
+    if (finders.length) { why.push(`body at (${c}) seen by ${finders.join(',')}`); continue; }
+    // him lying there afterwards
+    if (!(yield* routeClearG(D, [c], { mode: 'crawl', from: c, delay: T0 + d1 + 0.5 + hold / 2, slack: hold / 2 + (d1 - d0) / 2, keepWalker: 4, pad: 1.0, why }))) { why.push(`(lying at ${c})`); continue; }
+    return { stand, L, tUp, c };
+  }
+  why.splice(0, n0);
+  return no('stash');
+}
+
+/**
+ * The Green Beret's knife on the post `v`, from where he lies out of everyone's sight, on one timed plan (no try and
+ * back off): he gets up (`walk`; else the game crawls him in), one click on the man and the game walks him in on its own
+ * way, he strikes, shoulders the body and carries it to one of `stashes` — the same timeline from the click every time,
+ * so every run that waits there takes the same moment. He sets off once nobody would see any of it (knifeInPlanG): him
+ * up and walking in, the blow and the fall, the body lying there until he lifts it, the carry (its one click up to `lag`
+ * s late) and the body there for `quiet` s (but by `later`), and him lying there afterwards for `hold` s.
+ */
+async function knifeIn(D, v, stashes, o = {}) {
+  const gb = D.c('greenberet');
+  const opt = { ...o, later: (o.later ?? []).map((t) => (typeof t === 'string' ? D.get(t) : t)).filter(Boolean) };
+  let plan = null;
+  await waitFor(D, function* (why) {
+    plan = yield* knifeInPlanG(D, v, stashes, opt, why, 0);
+    return !!plan;
+  }, o.maxSec ?? 900, `the Green Beret's knife on ${v.tag}`);
+  dbg(D, `knifeIn ${v.tag}: click at ${D.t.toFixed(2)} from (${gb.x.toFixed(2)},${gb.z.toFixed(2)}) up at (${plan.stand.map((q) => q.toFixed(2))}) +${plan.tUp.toFixed(1)}, body to (${plan.c})`);
+  if (o.walk) await D.stance('greenberet', 'stand');
+  D.order('greenberet', { type: 'ability', id: 'knife', target: v, run: false });
+  await D.until(() => !v.alive, 25, `${v.tag} knifed`);
+  await D.idle('greenberet', 5);
+  await carryTo(D, 'greenberet', v, plan.c, [], { direct: true });
+  await settleBody(D, 'greenberet', v, stashes.filter((c) => c !== plan.c), { quiet: o.quiet ?? 300, later: opt.later });
+  await D.stance('greenberet', 'crawl');
+  return plan.c;
+}
+
 /** Body stashes nobody ever looks at (static scans), each used once; `strikeAuto` picks the nearest free ones. */
 const usedStash = new Set();
 /** a stash's key in usedStash: its place (a third number, its own ring, left out) */
@@ -1204,6 +1325,10 @@ const GB_BRIDGE_S = [16.5, 99], MA_E23 = [46.9, 50.0];
  * x ~ 39.7, it always can: the Green Beret waited 600 s there in vain) */
 const SPY_E20 = [38.2, 53.3];
 const GATE_IN = [49.8, 93.8], GB_P16 = [28.4, 98.3], GATE_CORNER = [49.25, 93.25], GATE_WAIT = [46.6, 93.4], E8_SPY = [51.3, 108.4];
+/** outside the wall just east of the back gate, where nobody ever sees a man lying (the brick is higher than he is; e9
+ * at his post has his back to it): the Green Beret waits there for e9; and spots on along the wall's outside foot for his
+ * body */
+const GATE_E_WAIT = [50.7, 91.5], GATE_E_STASH = [[51.7, 91.0], [52.4, 90.6], [53.1, 90.3], [53.8, 89.9]];
 /** outside the yard's north wall, west of the gate: behind the wall from the yard, out of the turned gunner's sight */
 const GATE_W_STASH = [[45.6, 93.7], [44.6, 93.9], [43.6, 94.2], [42.6, 94.5], [47.4, 93.2]];
 /** the decoy's bearing from the gunner: just south of the bunker, behind him (DECOY_WAY's third point) */
@@ -1262,7 +1387,8 @@ function snapSpots(D) {
   if (snapped.has(w)) return;
   snapped.add(w);
   const land = [OUTSIDE_GATE, E2_WAIT, ROCK_SMALL_S, ROCK_SMALL_S2, CRANE_FOOT, CRANE_FOOT2, ROCK_W_BACK, ROCK_W_BACK2, P17_SPY, P16_SPY_W, W_HIDE, DECOY_W,
-    GB_FAR_W, SPY_DECOY_W, DECOY_N, GATE_W, GATE_E, GATE_IN, GB_P16, GATE_CORNER, GATE_WAIT, E8_SPY, GB_BRIDGE_S, MA_E23, P26_SPY,
+    GB_FAR_W, SPY_DECOY_W, DECOY_N, GATE_W, GATE_E, GATE_IN, GB_P16, GATE_CORNER, GATE_WAIT, GATE_E_WAIT, E8_SPY, GB_BRIDGE_S, MA_E23, P26_SPY,
+    ...GATE_E_STASH,
     ...GATE_W_STASH, LORRY_SIDE, LURE_E22, LURE_E22_ASIDE, SPY_E24, PEN_DOOR_STAND, MA_BANK, MA_SHORE, MA_NORTH, INSIDE_GATE,
     BRIDGE_S, BRIDGE_N, GB_CAGE_HIDE, GB_E9_WAIT, LEVER_STAND, GB_HIDE, MA_HIDE, SPY_E20,
     ...CAMP_WAY, ...SPY_SHOT_WAY, ...WATER_BACK, ...E22_LURE_HIDE, ...MARCH, ...STRIP_WEST, ...WATER_LOW, ...DECOY_WAY, ...W_STASH, ...PAST_GATE, ...NORTH_HIDDEN,
@@ -1472,14 +1598,15 @@ export const STAGES = [
       // then in behind e9 as e8 walks away south, and out west along the wall's foot with his body, where the gunner —
       // turned to the decoy — and the yard do not look)
       await D.until(() => !e13.alive || (e13.brain?.state === 'DECOY' && !e13.path && Math.hypot(e13.x - DECOY_WAY[2][0], e13.z - DECOY_WAY[2][1]) < 5), 300, 'e13 out at the decoy');
-      await dash(D, 'greenberet', () => way(D, [gb.x, gb.z], [GATE_WAIT], 'greenberet', 'crawl'), { mode: 'crawl', maxSec: 600, hold: 10, pad: 1.0, label: 'the Green Beret to the gate\'s west post' });
+      await dash(D, 'greenberet', () => way(D, [gb.x, gb.z], [GATE_E_WAIT], 'greenberet', 'crawl'), { mode: 'crawl', maxSec: 600, hold: 10, pad: 1.0, label: 'the Green Beret past the gate to the wall\'s foot east of it' });
       const v = D.get('e9');
-      const cands = await sliced(D, stashCandsG(D, v, { pool: [...GATE_W_STASH], n: 6, who: 'greenberet', ring: 0.45, minNb: 2 }));
+      const cands = await sliced(D, stashCandsG(D, v, { pool: [...GATE_E_STASH, ...GATE_W_STASH], n: 6, who: 'greenberet', ring: 0.45, minNb: 2, noRing: true }));
       dbg(D, `gb e9: stashes ${JSON.stringify(cands)}`);
-      const used = await gbTakes(D, v, [], cands, { maxTries: 200, later: [], hold: 4, pad: 1.0, quiet: 300, carrySlack: 1.0 });
+      const used = await knifeIn(D, v, cands, { quiet: 300, later: [], walk: true });
       if (used) usedStash.add(sk(used));
     }
     D.checkpoint('G3 the Green Beret knifes the gate\'s sentry e9 and carries him out along the wall');
+    setLoneTurns(true);
     // she leaves off talking (he turns back to his post) and injects e11 at the east end of his beat, a few steps behind
     // e12's back, when e8 looks away
     D.order('spy', { type: 'stop' });
@@ -1518,6 +1645,7 @@ export const STAGES = [
     // the Green Beret crawls out by the gate and west along the water's edge to the road bridge's south end (the gunner
     // looks at the decoy; nobody is left on this side of the river to see a man lying there)
     await dash(D, 'greenberet', () => way(D, [gb.x, gb.z], [GATE_IN, WATER_LOW[3], WATER_LOW[2], GB_BRIDGE_S], 'greenberet', 'crawl'), { mode: 'crawl', maxSec: 600, hold: 30, pad: 1.0, label: 'the Green Beret to the road bridge' });
+    setLoneTurns(false);
   }],
   ['H', 'The north bank', async (D) => {
     const m = D.c('diver'), gb = D.c('greenberet');
@@ -1619,6 +1747,9 @@ export const STAGES = [
       D.ability('diver', 'harpoon', e23);
       await D.until(() => !e23.alive, 3, 'e23 harpooned');
       await D.idle('diver', 3);
+      // (and down on his belly behind the nest until the road is held: from the east end of its beat Patrol 26's file
+      // sees a man standing there, 35 m off)
+      await D.stance('diver', 'crawl');
     }
     D.checkpoint('H12 the Marine harpoons the machine-gunner e23 from behind his nest: the north bank is clear');
   }],
@@ -1641,6 +1772,7 @@ export const STAGES = [
       D.ability('diver', 'dive');
       await D.until(() => !m.underwater && !m.diving, 6, 'the Marine out of his gear');
     }
+    if (m.stance === 'crawl') await D.stance('diver', 'stand');
     D.ability('diver', 'enterVehicle', truck);
     // the Green Beret walks back over the road bridge (the bunker's gunner still faces the decoy) and crawls along the
     // river path and into the yard to the cage's door; he opens it: all five come out
@@ -1694,6 +1826,7 @@ export const STAGES = [
 /** A run starts from nothing an earlier run in this page left (video mode's 'Again', a jump back: the same module
  *  instance must play the scripted run again): no stash taken, no remembered sighting or prediction. */
 function freshRun() {
+  loneTurns = false;
   usedStash.clear();
   _ssMemo.clear();
   PM.key = null;
@@ -1716,4 +1849,4 @@ export async function solve(D, ctx = {}) {
   }
   return D.checkpoints;
 }
-export const __dev = { standSeen: (...a) => standSeen(...a), bodySeen: (...a) => bodySeen0(...a), fixHeldPosts: (D) => fixHeldPosts(D), predict: (e, t) => predict(e, t), asIfReleased: (D, f) => asIfReleased(D, f), holdFacingAway: (...a) => holdFacingAway(...a), stashCands: (D, v, o) => sliced(D, asIfReleasedG(D, stashCandsG(D, v, o))), YARD_E };
+export const __dev = { knifeInPlan: (D, v, stashes, o, T0) => { const why = []; const unfix = fixHeldPosts(D); const w = D.world, t0 = w.sneakTurns; w.sneakTurns = true; try { const r = drain(knifeInPlanG(D, v, stashes, o, why, T0)); return { plan: r, why }; } finally { w.sneakTurns = t0; unfix(); } }, standSeen: (...a) => standSeen(...a), bodySeen: (...a) => bodySeen0(...a), fixHeldPosts: (D) => fixHeldPosts(D), predict: (e, t) => predict(e, t), asIfReleased: (D, f) => asIfReleased(D, f), holdFacingAway: (...a) => holdFacingAway(...a), stashCands: (D, v, o) => sliced(D, asIfReleasedG(D, stashCandsG(D, v, o))), YARD_E };

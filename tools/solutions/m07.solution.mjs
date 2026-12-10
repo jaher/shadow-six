@@ -83,7 +83,7 @@ async function timedRoute(D, role, pts, { mode = 'crawl', hold = 3, stand = 0, m
  * mode for `stay` s), checked in one go — the whole errand must stay out of every cone — then done segment by segment
  * (up to a segment marked `only: 'check'`: it and what follows are checked, the caller does them later).
  */
-async function timedPlan(D, role, segs, { maxSec = 400, label = `${role} errand`, pad = 1.0, slack = [-0.6, 1.2], keepWalker = 4, except = [], hold = 2, abort = null, when = null, every = 0.25, lat = 0 } = {}) {
+async function timedPlan(D, role, segs, { maxSec = 400, label = `${role} errand`, pad = 1.0, slack = [-0.6, 1.2], keepWalker = 4, except = [], hold = 2, abort = null, when = null, every = 0.25, lat = 0, phase = null } = {}) {
   const u = D.c(role), why = [];
   let next = -1, nd = 0;
   const speedOf = (m) => (m === 'crawl' ? CRAWL : m === 'run' ? (CONFIG.units.run?.[role] ?? CONFIG.units.run?.default ?? 4.5) : WALK);
@@ -109,17 +109,31 @@ async function timedPlan(D, role, segs, { maxSec = 400, label = `${role} errand`
   }
   function* okSegs(segs, safe) {
     let at = [u.x, u.z], t = 0.2, low = u.stance === 'crawl';
-    const o = { pad, why, slack, except, minDist: keepWalker, lat };
-    const k = (tag) => `${tag}|${at[0].toFixed(2)},${at[1].toFixed(2)}|${t.toFixed(2)}|${low}`;
+    const o0 = { pad, why, slack, except, minDist: keepWalker, lat };
+    const k0 = (tag) => `${tag}|${at[0].toFixed(2)},${at[1].toFixed(2)}|${t.toFixed(2)}|${low}`;
     for (const s of segs) {
       const m = s.mode ?? 'crawl', sl = m === 'crawl';
+      // (a segment's own `pad` / `slack`, where its timing is surer or less sure than the errand's)
+      const o = s.pad != null || s.slack ? { ...o0, ...(s.pad != null ? { pad: s.pad } : {}), ...(s.slack ? { slack: s.slack } : {}) } : o0;
+      const k = (tag) => k0(o === o0 ? tag : `${tag}~${o.pad}~${o.slack}`);
       // (a stance change on the spot: he is seen there as the higher of the two for that long)
       if (sl !== low) {
         const dt = sl ? CONFIG.units.stanceDown : CONFIG.units.stanceUp;
         if (!(yield* safe(k(`up${dt}`), [], { ...o, from: at, low: false, delay: t, hold: dt + 0.3 }))) return false;
         t += dt; low = sl;
       }
-      if (s.go) {
+      if (s.go && s.model) {
+        // (`model`: the way he really goes, timed — [x, z, t] from where he sets off, measured in the game — for a crawl
+        // the planner's straight legs at his pace do not show: a crawler turning in a gateway, swinging round a wall's
+        // end; checked from where it starts)
+        const md = s.model, pts = [];
+        for (let i = 1; i < md.length; i++) {
+          const d = Math.hypot(md[i][0] - md[i - 1][0], md[i][1] - md[i - 1][1]);
+          pts.push([md[i][0], md[i][1], Math.max(0, md[i][2] - md[i - 1][2] - d / CRAWL)]);
+        }
+        if (!(yield* safe(k(`model${s.go.join(';')}`), pts, { ...o, from: [md[0][0], md[0][1]], low, speed: CRAWL, delay: t, expand: false }))) return false;
+        t += md[md.length - 1][2]; at = [md[md.length - 1][0], md[md.length - 1][1]];
+      } else if (s.go) {
         const key = `${at[0].toFixed(2)},${at[1].toFixed(2)}>${s.go.join(';')}`;
         let way = ways.get(key);
         if (!way) ways.set(key, way = planned(D, role, s.go, at));
@@ -132,14 +146,17 @@ async function timedPlan(D, role, segs, { maxSec = 400, label = `${role} errand`
         t += d;
       }
     }
-    return yield* safe(k(`hold${hold}`), [], { ...o, from: at, low, delay: t, hold });
+    return yield* safe(k0(`hold${hold}`), [], { ...o0, from: at, low, delay: t, hold });
   }
   const runJob = (g) => (D.runSliced ? D.runSliced(g) : Promise.resolve(runGen(g)));
   let gaveUp = false;
+  // (`phase`: looked at on the sim's own clock — the ticks n·every + phase — not every `every` s from whenever the wait
+  // began: a window narrower than `every` is then found whenever a player's clicks put him there)
+  const grid = phase != null ? Math.round(every / D.dt) : 0;
   await D.untilAsync(async () => {
     if (abort?.()) return (gaveUp = true);
-    if (D.t < next) return false;
-    next = D.t + every;
+    if (grid) { if (((Math.round(D.t / D.dt) - phase) % grid + grid) % grid !== 0) return false; }
+    else { if (D.t < next) return false; next = D.t + every; }
     return runJob(okGen());
   }, maxSec, `${label} clear`).catch((e) => { throw new Error(`${e.message} [${why.slice(0, 4).join(' ')}]`); });
   if (gaveUp) { dbg(D, `${label}: gave up`); return false; }
@@ -183,8 +200,29 @@ const TO_GATE = [[27.5, 52.5], [30.4, 58], [29.8, 61.5]];
 /** through gate_n (2 m) and W along the inside of the wall to the clothesline */
 const GATE_IN = [[28.4, 66.2], [27, 67.6]];
 const LINE_AT = [19.6, 66.8];
-/** inside the gate along the wall into the walled corner by the inlet (the gap beside the gate hut), and out to the line */
-const WEDGE_IN = [[22, 62], [20.3, 60.6], [17, 61.2]], WEDGE_OUT = [[20.3, 60.8], [20.2, 62.5], LINE_AT];
+/** out of the walled corner by the inlet through the gap beside the gate hut, to the line */
+const WEDGE_OUT = [[20.3, 60.8], [20.2, 62.5], LINE_AT];
+/** the Spy's way in: a spot just N of the wall's foot by the gate where she lies (only patrol 13 at its W stop sees a
+ * man lying there; the very foot of the wall is in e16's look up the yard), and from there three clicks: past the gate
+ * (no stop in the gateway: a crawler's body sticks there), to the gap at the end of the lower wall, deep into the walled
+ * corner; SQUARE_UP: the s she lies there settling and stepping round to face the gate (about 2.5 s) */
+const GATE_WAIT = [30.4, 60.0], SPY_PASS = [[26.5, 67.5], [20.3, 60.6], [17, 61.2]], SQUARE_UP = 3;
+/** how she crawls those three legs squared up by the wall, [x, z, t] every 0.5 s, measured in the game: from the same
+ * spot and heading (30.25, 60.42, h118) every time, whatever way she came; she sticks 3.5 s turning in gate_n's slanting
+ * gap, swings out W round the turn inside it, and is deep in the corner 28 s after setting off (a player's slower clicks
+ * at the two later legs: up to 0.7 s later) */
+const SPY_PASS_MODEL = [[30.25, 60.42, 0], [30.16, 60.86, 0.5], [30.07, 61.3, 1], [29.98, 61.75, 1.5], [29.89, 62.19, 2], [29.8, 62.63, 2.5],
+  [29.7, 63.07, 3], [29.61, 63.51, 3.5], [29.52, 63.95, 4], [29.43, 64.39, 4.5], [29.34, 64.83, 5], [29.2, 65.24, 5.5], [28.92, 65.58, 6],
+  [28.54, 65.75, 6.5], [28.37, 65.88, 7], [28.36, 65.91, 7.5], [28.36, 65.91, 8], [28.33, 65.92, 8.5], [28.31, 65.91, 9], [28.26, 66.21, 9.5],
+  [27.99, 66.52, 10], [27.67, 66.83, 10.5], [27.34, 67.13, 11], [26.96, 67.34, 11.5], [26.58, 67.57, 12], [26.23, 67.85, 12.5], [25.89, 68.14, 13],
+  [25.47, 68.25, 13.5], [25.09, 68.09, 14], [24.77, 67.77, 14.5], [24.45, 67.45, 15], [24.26, 67.09, 15.5], [24.17, 66.67, 16], [23.89, 66.32, 16.5],
+  [23.6, 65.97, 17], [23.31, 65.63, 17.5], [23.03, 65.28, 18], [22.74, 64.94, 18.5], [22.45, 64.59, 19], [22.16, 64.24, 19.5], [21.89, 63.89, 20],
+  [21.67, 63.51, 20.5], [21.48, 63.1, 21], [21.31, 62.68, 21.5], [21.14, 62.27, 22], [20.97, 61.85, 22.5], [20.79, 61.43, 23], [20.62, 61.02, 23.5],
+  [20.44, 60.61, 24], [20.18, 60.29, 24.5], [19.75, 60.25, 25], [19.3, 60.26, 25.5], [18.89, 60.4, 26], [18.47, 60.58, 26.5], [18.06, 60.75, 27],
+  [17.64, 60.93, 27.5], [17.23, 61.1, 28]];
+/** the passage is judged up to 1.5 s late (a player's hesitation at each click) with a small pad (e15, e16 and patrol 13
+ * walk their beats: no prediction drift to cover) */
+const PASS_PAD = 0.4, PASS_SLACK = [-0.3, 1.5];
 /** each one's first stop past the gate, crawling (the gateway itself is no place to stop: his body sticks there) */
 const GATE_PAST = { spy: [26.5, 67.5], sapper: [29.6, 68.8], driver: [29.6, 68.8] };
 /** patrol 14's E halt (it faces the cliff there) and where the Spy stands to chat its sergeant up: S of him, so he turns
@@ -711,15 +749,25 @@ async function e20Leaves(D) {
 /** The errands, each one party's (keyed by a letter of their own; stage A runs the west's and the east's side by side) */
 export const ERRANDS = [
   ['A', 'Into the dock yard', async (D) => {
-    // round the gate hut's annex and down its E side to the foot of the wall by the gate while patrol 13 is away E (from
-    // its W stop it looks over the hut's E side and the gate), through the gate and along the inside of the wall into
-    // the walled corner by the inlet (nobody's cone reaches in there), all crawling, in one timed go; she lies there
-    // until the clothesline guards give her a moment (stage B)
+    // round the gate hut's annex and down its E side to a spot just short of the wall's foot by the gate while patrol 13
+    // is away E (from its W stop it looks over the hut's E side and the gate); there she squares up to the gate (two
+    // short steps towards it), and when the yard's two walkers inside (e15, e16: each sees the other's end of the yard)
+    // are on their way S, she crawls through the gate and along the inside of the wall into the walled corner by the
+    // inlet (nobody's cone reaches in there), all crawling. She lies there until the clothesline guards give her a moment
+    // (stage B). A crawler turning in gate_n's slanting gap sticks against its piers for 3 to 10 s, a different time from
+    // every place and heading he sets off from; squared up from the same spot she sets off from the same place and
+    // heading every time, and the passage takes the very same 28 s (SPY_PASS_MODEL). The first go only once the passage
+    // will come while she lies by the wall; the passage itself is timed afresh where she lies
     await D.stance('spy', 'crawl');
-    // (through the gate in one leg to a spot past it: a crawler told to stop in the gateway itself, between its leaves
-    // and piers, stops short and is stuck there)
-    const alts = [0, 4, 8, 12, 16, 20].map((w) => [{ go: TO_GATE }, ...(w ? [{ wait: w }] : []), { go: [GATE_PAST.spy, ...WEDGE_IN] }]);
-    await timedPlan(D, 'spy', alts, { hold: 2, label: 'spy into the walled corner', maxSec: 900 });
+    const spy = D.c('spy');
+    const PASS = { go: SPY_PASS, model: SPY_PASS_MODEL, pad: PASS_PAD, slack: PASS_SLACK };
+    const alts = [0, 5, 10, 15, 20, 25].map((w) => [{ go: [...TO_GATE.slice(0, 2), GATE_WAIT] }, { stay: SQUARE_UP + w, only: 'check' }, PASS]);
+    await timedPlan(D, 'spy', alts, { hold: 2, label: 'spy to the foot of the gate wall', maxSec: 1800, every: 1 });
+    // (squared up: she lies still, then two short steps towards the gate's inside)
+    await D.until(() => !spy.isMoving && !spy.path, 10, 'spy lies still by the wall');
+    await D.wait(0.5);
+    for (let k = 0; k < 2; k++) { await D.face('spy', ...SPY_PASS[0]); await D.wait(0.3); }
+    await timedPlan(D, 'spy', [PASS], { hold: 2, label: 'spy through the gate into the walled corner', maxSec: 60, every: 0.1 });
     CP.A1(D);
   }],
   ['C', 'The heights', async (D) => {
@@ -759,7 +807,9 @@ export const ERRANDS = [
     const gb = D.c('greenberet'), e5 = D.get('e5');
     // (when e5 has just left that halt: he finds the prints next time round, long after the GB has gone)
     const awayFor = (sec) => { for (let t = 0; t <= sec; t += 1) { const q = predictG(e5, t); if (q.wait && Math.hypot(q.x - E5_HALT[0], q.z - E5_HALT[1]) < 1.5) return false; } return true; };
-    await timedPlan(D, 'greenberet', [{ go: [...TRAIL_TO, TRAIL[0]] }, { go: TRAIL.slice(1), mode: 'walk' }, { go: TRAIL_BACK }], { hold: 3, label: 'gb lays a trail for e5', maxSec: 600, pad: 1.5 });
+    // (on the sim clock's quarter seconds — the plain run's own looks: e4's sweeping head leaves the way out of the nook clear
+    // for moments only, and with e5's and e6's beats on top the window is a fraction of a second wide)
+    await timedPlan(D, 'greenberet', [{ go: [...TRAIL_TO, TRAIL[0]] }, { go: TRAIL.slice(1), mode: 'walk' }, { go: TRAIL_BACK }], { hold: 3, label: 'gb lays a trail for e5', maxSec: 600, pad: 1.5, phase: 13 });
     CP.D1(D);
     let nl = 0;
     await D.until(() => { if (D.t > nl) { nl = D.t + 3; dbg(D, states(D, ['e5', 'e6', 'e4'])); } return e5.brain.state === 'DECOY' && e5.brain.phase === 'stare'; }, 240, 'e5 follows the trail to the decoy');

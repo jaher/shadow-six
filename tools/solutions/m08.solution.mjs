@@ -1119,6 +1119,23 @@ const SNIPER_P1 = [64.5, 35.5];
 // the Sniper's spot for the elevated guards: ~40 m from the roof and the near tank (his rifle reaches 45 m, their eyes 36 m)
 const SPQ = [64, 32];
 
+/**
+ * Run `fn` with `role`'s clicks to `to` held back while he is still turning from the last leg (his heading changed over
+ * the last tick): a click mid-turn that asks for a near about-turn may turn him either way. Where he already faces his
+ * way (or lies still) the click goes at once, as without it.
+ */
+async function facedOn(D, role, to, fn) {
+  const u = D.c(role);
+  let h = u.heading, done = false;
+  D.meanwhile(() => { h = u.heading; return done; }); // (his heading before each tick's step)
+  const go0 = D.go;
+  D.go = async (r, x, z, o) => {
+    if (r === role && x === to[0] && z === to[1]) await D.until(() => Math.abs(u.heading - h) < 1e-9, 3, `${role} done turning`);
+    return go0(r, x, z, o);
+  };
+  try { return await fn(); } finally { D.go = go0; done = true; }
+}
+
 export const STAGES = [
   ['A', 'The start yard: e1 north of the wall', async (D) => {
     D.checkpoint('A0 start');
@@ -1378,7 +1395,9 @@ export const STAGES = [
     // (not while the bridge walker e31 is at or coming to the W end of his beat, 10 m from the pit: the turn he makes
     // there, an about-turn either way round, sweeps over it)
     const e31 = D.get('e31'), e31far = () => e31.x > 84 || (e31.x > 80 && Math.cos(e31.heading) > 0.5);
-    await lureStab(D, 'e30', { approach: [[77.3, 25.3], [76.5, 21.5]], carry: [[77.3, 22], [77.4, 24.6], [76.4, 25.0], [75.2, 26.3]], maxWait: 60, pad: 0.5, when: e31far }, { tries: 25 });
+    // (out of the pit he turns about to crawl E; the click N up the lane comes only once he has finished turning: clicked
+    // on mid-turn, an about-turn that may go either way, he can swing his legs into the sandbags and stick there)
+    await facedOn(D, 'greenberet', [76.5, 21.5], () => lureStab(D, 'e30', { approach: [[77.3, 25.3], [76.5, 21.5]], carry: [[77.3, 22], [77.4, 24.6], [76.4, 25.0], [75.2, 26.3]], maxWait: 60, pad: 0.5, when: e31far }, { tries: 25 }));
     D.checkpoint('G3 e30 knifed, his body in the Gatling pit');
     // (out of the pit by its E opening on his feet — a man lying down cannot turn round inside the ring — then down)
     await sneak(D, 'greenberet', [[76.7, 25.1], [77.5, 24.2]], { low: false, minDist: 1, stay: 1, pad: 0.5 });

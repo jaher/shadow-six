@@ -659,7 +659,7 @@
   "src/missions/setpieces-bcd.js": "bdd6630d18f0c7ef",
   "src/missions/setpieces-errands.js": "89dbc7c131c9b9e0",
   "src/missions/setpieces-hazards.js": "0c15eed3f6e10e3d",
-  "src/missions/setpieces-structures.js": "a138fb483cf74389",
+  "src/missions/setpieces-structures.js": "e2e1ead1951f8d10",
   "src/missions/setpieces-transport.js": "b3ec05e6d27b35cd",
   "src/missions/setpieces.js": "3683c45c6583ea4c",
   "src/physics/blast-apply.js": "79cbe1bf7690e804",

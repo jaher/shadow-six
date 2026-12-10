@@ -98,6 +98,10 @@ const POCKET_OUT = [[99.6, 64.6], [102.1, 65.4], [104.3, 65.3], [104.3, 64.5], [
  * twice per sweep). The way there is timed to those instants with a small pad (a wider one covers the whole corner for
  * longer than the gaps between them, and with the walker e25's window on top no start would ever do) */
 const HOT_CORNER = { at: [104.7, 59], r: 1.2, pad: 0.2, slack: 0.15, wait: 1.6, guard: 'e28', label: 'the corner under e28' };
+/** back from the drum stack's S foot into the gap behind it, in two clicks: to the stack's NE corner (the game's way round
+ * its SE corner and up its E side hugs it, at x 104.25 at most: e28's near band at the far end of the base starts at
+ * x 104.55 there) and on round its N end into the gap (measured: 8.6 s and 9.4 s) */
+const ROUND_BACK = [[104.1, 64.9], POCKET];
 /** on up the inside of the W fence, out of the walker e25's near band wherever he is on his beat (he sees the foot of the
  * fence's straight stretch from the N end of it) */
 const OUT_OF_E25 = [108.6, 47.3];
@@ -154,7 +158,11 @@ function hotClear(D, from, way, speed, delay, slack, hot, why = null) {
  * `hold` s. (`then`: the next leg, to be crawled after a wait of up to `thenWait` s at the end of this one, checked too with
  * every guard but `thenExcept`: he will time that leg on them himself)
  */
-async function crawlRoute(D, role, pts, { hold = 4, maxSec = 400, label = 'crawl', pad = 0.4, slack = 1.2, step = 0.5, then = null, thenWait = 5, thenExcept = [], shift = null, hot = null, sync = null } = {}) {
+async function crawlRoute(D, role, pts, { hold = 4, maxSec = 400, label = 'crawl', pad = 0.4, slack = 1.2, step = 0.5, then = null, thenWait = 5, thenExcept = [], shift = null, hot = null, sync = null, late = 0 } = {}) {
+  // (`late` s: a player's clicks may put him that much behind the plan, never ahead of it — the window is checked from
+  // `slack` s early to `slack` + `late` s late)
+  if (late) { slack += late / 2; }
+  const D0 = 0.15 + late / 2;
   const u = D.c(role), why = [], TOL = 0.25, speed = CONFIG.units.crawl ?? 0.9;
   const end = pts[pts.length - 1];
   const model = (from, ps = pts) => wayOf(D, from, ps, { tol: TOL, role }); // (the way he really crawls)
@@ -172,8 +180,8 @@ async function crawlRoute(D, role, pts, { hold = 4, maxSec = 400, label = 'crawl
     const way = model(from, k >= 0 ? pts.slice(0, k + 1) : pts);
     len = wayLen(from, way);
     // (`shift` [dx, dz]: the way checked that far aside too — a man crawling past a corner swings out round it)
-    const first = routeClear(D, way, { mode: 'crawl', from, speed, delay: 0.15, slack, step, pad, why })
-      && (!shift || routeClear(D, way.map(([x, z]) => [x + shift[0], z + shift[1]]), { mode: 'crawl', from: [u.x + shift[0], u.z + shift[1]], speed, delay: 0.15, slack, step, pad, why }))
+    const first = routeClear(D, way, { mode: 'crawl', from, speed, delay: D0, slack, step, pad, why })
+      && (!shift || routeClear(D, way.map(([x, z]) => [x + shift[0], z + shift[1]]), { mode: 'crawl', from: [u.x + shift[0], u.z + shift[1]], speed, delay: D0, slack, step, pad, why }))
       && (k >= 0 || !hot || hotClear(D, from, way, speed, 0.15, slack, hot, why));
     if (!first) return false;
     if (k >= 0) {
@@ -182,7 +190,7 @@ async function crawlRoute(D, role, pts, { hold = 4, maxSec = 400, label = 'crawl
         || !routeClear(D, rest, { mode: 'crawl', from: at, speed, delay: t1 + hw / 2, slack: hw / 2 + slack, step, pad, why, except: [D.get(hot.guard)] })) return false;
       len += wayLen(at, rest);
     }
-    return routeClear(D, [end], { mode: 'crawl', from: end, delay: len / speed + hw / 2 + hold / 2, slack: hold / 2 + hw / 2 + 1, pad, why })
+    return routeClear(D, [end], { mode: 'crawl', from: end, delay: len / speed + hw / 2 + hold / 2 + late / 2, slack: hold / 2 + hw / 2 + 1 + late / 2, pad, why })
       && (!then || routeClear(D, then, { mode: 'crawl', from: end, speed, delay: len / speed + hw / 2 + thenWait / 2, slack: thenWait / 2 + hw / 2 + 1, step, pad, why, except: thenExcept.map((t) => D.get(t)) }));
   };
   await cautious(D, () => D.until(ok, maxSec, `${label} clear`)).catch((e) => { throw new Error(`${e.message} [${why.slice(0, 4).join(' ')}]`); });
@@ -412,8 +420,9 @@ export const STAGES = [
     await knifeE24(D);
     D.checkpoint('F2 gb knifes e24 and hides him behind the drums');
     // out of the gap and round the stack, and on N along the inside of the W fence, all in one go while the walker e25
-    // is down the S half of his beat
-    await crawlRoute(D, 'greenberet', [...POCKET_OUT, OUT_OF_E25], { label: 'round the drum stack', maxSec: 2400, slack: 0.7, step: 0.25, pad: 0.1, hot: HOT_CORNER, sync: 7 });
+    // is down the S half of his beat (past the stack's far corner, along the fence in one click: a player's hesitation at
+    // every metre of it would put him at its far end late, in e25's near band)
+    await crawlRoute(D, 'greenberet', [...POCKET_OUT.slice(0, 12), OUT_OF_E25], { label: 'round the drum stack', maxSec: 2400, slack: 0.7, step: 0.25, pad: 0.1, hot: HOT_CORNER, sync: 7 });
     D.checkpoint('F3 gb round the drum stack');
     for (const [x, z] of [[109, 43]]) await crawl(D, 'greenberet', x, z, { box: 8, keep: 1.5, edgePad: 0.75 });
     D.checkpoint('F4 gb along the inside of the west fence');
@@ -457,7 +466,10 @@ export const STAGES = [
     // (down the inside of the W fence to the foot of the drum stack's N face, where nobody looks, in one go; then
     // along its E side and into the gap behind it, in another, both while the walker e25 is down the S half of his beat)
     await crawlRoute(D, 'greenberet', [[107.5, 50.5], [104.8, 55.3], [103.5, 57.5], BELOW_STACK], { label: 'down the W fence', maxSec: 900, slack: 0.7, step: 0.25, pad: 0.4 });
-    await crawlRoute(D, 'greenberet', [...POCKET_OUT.slice(1, 12).reverse(), POCKET_OUT[0], POCKET], { label: 'back round the drum stack', maxSec: 2400, slack: 0.7, step: 0.25, pad: 0.1, hold: 1, hot: HOT_CORNER });
+    // (round the stack's SE corner and up its E side in one click — the game's way hugs it, out of e28's near band at the far
+    // end of the base, which reaches the corner only a metre further out — and on round its N end into the gap in another:
+    // two clicks, judged up to 1.2 s late)
+    await crawlRoute(D, 'greenberet', ROUND_BACK, { label: 'back round the drum stack', maxSec: 2400, slack: 0.6, late: 1.2, step: 0.25, pad: 0.1, hold: 1 });
     D.checkpoint('H1 gb back in the gap behind the drums');
     await climbOver(D, CLIMB_IN, CLIMB_OUT, { then: [HOLLOW], via: [[99.9, 66]], maxSec: 2000, home: POCKET }); // (out of the gap's mouth first: a man lying in it has no room to turn)
     D.checkpoint('H2 gb back over the palisade');

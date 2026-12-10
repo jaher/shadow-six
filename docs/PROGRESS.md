@@ -1970,3 +1970,52 @@ merlons / wall". All drawn only: gameplay geometry, nav caches and every solutio
     merlon-level slot (4 cm at the wall) where cw_sw meets the SW bastion's parapet (31.2, 92.8); a 0.18 m one beside
     the corner bartizan at cw_e2's turn (141.5, 50.2).
   - Evidence: commandos-shots/m21-towers/mg-nests/verify/ (round 1) and verify2/ (verify-sheet.jpg, gates/, views/).
+
+## 2026-12-10: Solutions robust to timing jitter, round 4 (fix/solution-jitter-r4)
+Round 4 of the reference solutions' jitter robustness (headless `--jitter <seed>` waits 0 to 0.6 s before every move
+order, `--delay` starts a few ticks late). Most of the change is in `tools/solutions/*` (m07, m08, m18 and m20 solutions
+and walkthroughs). The one game change is M18's rolling bridge: the retracted deck is now open to sight.
+- **m07 fixed: Hard 14/14** (4/14 on master: every jitter seed failed at stage A). A crawler turning in gate_n's
+  slanting gap sticks against its piers for 3 to 10 s, and how long depends on where he sets off from. The Spy now
+  crawls to a spot just short of the wall's foot by the gate, lies still and makes two short steps towards the gate.
+  She then sets off from the same place and heading every time, and the three-click passage takes the same 27.95 s
+  (`SPY_PASS_MODEL`, measured in the game). `timedPlan` checks that passage as a `model` segment, timed afresh where she
+  lies. Its new opt-in `phase` checks the Green Beret's trail step for e5 on the sim clock's quarter seconds (seed 10's
+  window there is a fraction of a second wide). Every run ends at 2237.8 to 2238.4 s (master's plain run: 2238.2).
+- **m18 fixed: Hard 14/14** (9/14 on master: seeds 2, 3, 5, 7 and 10). G3's knife on the gate sentry e9 was a loop of
+  try and back off. It is now one timed plan (`knifeIn`) from the wall's foot east of the gate: he walks in, knifes e9
+  and carries him out in one click. From G3 on, lone walkers' about-turns at their halts are swept. After H12 the
+  Marine lies down behind the MG nest. Plain now ends at 2921.7 s (master's: 3228.9).
+- **M18 rolling bridge (game).** `MobileBridge` writes its retracted deck as B.FENCE (no one can walk over it, sight
+  passes) instead of B.HIGH (a sight wall over the open gorge). Sight along the deck's strip is now the same whether the
+  bridge is out or back. The rest of the gorge is unchanged (B.HIGH). `mobile_bridge` is used in M18 only. The m18 nav
+  cache was taken again (block layer only), and the unit test `setpieces` asserts the new rule (master's code fails 2
+  of its tests). Every navcache print record was taken again: setpieces-structures.js is an input of every map.
+- **m20: Hard 13/14** (4/14 on master). H: the way back round the drum stack is two clicks hugging it (x ≤ 104.25, and
+  e28 sees a crawler there only from x 104.55). These replace 13 one-metre clicks, and `crawlRoute` gains `late`
+  (allows up to 1.2 s of a player's hesitation). F3: the fence tail after the far corner is one click. Seed 10 still
+  fails (also on master) at F3's far corner under e28. Notes: commandos-shots/robustness/jitter/r4/NOTES-r4.txt.
+- **m08 browser seed 2 fixed.** `facedOn`: the click north up the lane by the Gatling pit waits until the Green
+  Beret's heading stops changing. Clicked mid-turn, he could turn the long way round and stick in the sandbags. Headless
+  and plain browser runs end as on master (10135.9 s / 6410.57 s).
+- **Unchanged:** m04 (4/14: its stage J escape needs a restructure, not timing; that sub-lane was not merged) and
+  m19 (14/14).
+- **Sweep (builder).** Hard WIN 0/0, master 65/100 → branch 89/100 (m04, m07, m08, m18, m19 and m20 × 14; m03, m13, e04
+  and e07 spot-checked × 4). No mission got worse.
+- **Verify (independent).** Merged onto master e27b795c9; the merged tree is the branch's.
+  - Diff: only the solutions, walkthroughs, the MobileBridge line, its unit test and navcache files. The print records
+    differ only in the setpieces-structures.js hash, plus m18's grid and block layer.
+  - sim-trace plain and --pause --defer are identical to master for m01, m03, m05, m13, m16, m19, m21 and e04 (16 of
+    16).
+  - Jitter re-run, Hard × 14, master → merged: m07 4 → 14, m18 9 → 14, m20 4 → 13 (seed 10). On the branch: m08 14,
+    m19 14, m04 4. Every run matches the builder's sweep seed for seed, to the end time. Control: m18 × 14 on the
+    branch with master's MobileBridge and nav cache ends every run at the same time as with the change.
+  - m08 browser: branch plain + seeds 1–10 win 11/11. Master's seed 2 sticks 3.10 m short of (76.5, 21.5).
+  - GPU tests `m07-solution` (2238.1 s), `m08-solution` (6410.6 s), `m18-solution` (2921.7 s) and `m20-solution`
+    (2020.1 s) pass. No new quiet stretch over 110 s. The longest are m07 62.3 s, m08 233.1 s, m18 89.4 s and m20
+    313.4 s, all as on master. m18's new wait before G3 is 88.0 s. m20's H1 stretch counts 141.7 s from the last click
+    against master's 132.8 s, because 9.5 s of it is the crawl into the gap; the wait ends at the same time.
+  - GPU frames show the Spy's way in and the drum-stack crawls as the model says, crawling throughout; the Spy
+    pauses about 3 s turning inside the gate. The GPU tests and frames ran on the branch's plain run.
+  - navcache --check all: 16 of 16 unchanged. The unit suite and check.sh are green.
+  - Evidence: commandos-shots/robustness/jitter/ (jitter-r4.jpg, r4/sweep/TABLE.txt, r4/verify/).

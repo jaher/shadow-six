@@ -88,8 +88,9 @@ registerSetpiece('lock_gate', LockGate);
 
 /**
  * mobile_bridge {deck:{rect|poly}, extended?=true, lever:{at:[x,z], id?} | levers:[…], moveTime?=3, crushArea?:{…}}
- * §7.1 M18: a lever slides the bridge over the ravine or back. Retracted deck cells block (a gap); anyone on the
- * deck when it retracts falls; anyone in `crushArea` when it slides out is crushed.
+ * §7.1 M18: a lever slides the bridge over the ravine or back. Retracted, its deck cells are a gap nobody walks over
+ * but open to sight (B.FENCE: there is no deck there, only the open gorge — B.HIGH made a sight wall over it); anyone
+ * on the deck when it retracts falls; anyone in `crushArea` when it slides out is crushed.
  */
 class MobileBridge extends SetPiece {
   build(world) {
@@ -102,7 +103,7 @@ class MobileBridge extends SetPiece {
   }
   _apply(world = this.world) {
     const g = world.grid;
-    fillArea(g, this.spec.deck, 'block', this.extended ? B.NONE : B.HIGH);
+    fillArea(g, this.spec.deck, 'block', this.extended ? B.NONE : B.FENCE);
     fillArea(g, this.spec.deck, 'bridge', this.extended ? 1 : 0);
   }
   toggle() {
