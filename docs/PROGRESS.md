@@ -2019,3 +2019,49 @@ and walkthroughs). The one game change is M18's rolling bridge: the retracted de
     pauses about 3 s turning inside the gate. The GPU tests and frames ran on the branch's plain run.
   - navcache --check all: 16 of 16 unchanged. The unit suite and check.sh are green.
   - Evidence: commandos-shots/robustness/jitter/ (jitter-r4.jpg, r4/sweep/TABLE.txt, r4/verify/).
+
+## 2026-12-10: M21 parapet carried over the water gate, the last parapet slots closed (fix/m21-watergate)
+User: "Fix the gap in between towers missing merlons / wall". The four gaps the D-tower lane left on master.
+- **Water gate** (x 136.5–141.5, z 80.9–83.6; `scripts/m21-art.js` `waterGateSpan`). The gate's 2.7 m between cw_e1's
+  end and cw_e2's start had no parapet, coping or merlons: from outside the parapet line stopped at both curtain ends, a
+  bare notch down to the walk. cw_e1 now carries its parapet on over the gate as `buildCurtain` lays it, built into its
+  own Geo (the same meshes, tones and weathering, +0 draws): string course, corbels at their 1.1 m rhythm, projecting
+  parapet and coping, a merlon at the 1.45 + 0.75 m rhythm (with its arrow loop, as on ~45 % of the curtains' merlons),
+  and on the bailey side only the low kerb the walks have. The 0.33 m step into cw_e2's parapet (set further out)
+  falls in a crenel; no end face in the gate's N or S face planes. Gameplay measures the gate's parapet with cw_e1, as
+  the curtains' parapets are: navcache m21 taken again (overHi / blockTop on the gate's two edge columns, 13 cells of
+  cw_e1's overhead stamp, 2 solid quarter cells at cw_e2's walk end). Sight lines, nav stamps, links, spawns and
+  ground are unchanged; the walk over the gate is still the plank link P_wg.
+- **Slots, drawn only** (gameplay already solid there). cw_sw's start runs 10 cm into the SW bastion's face from 6 m
+  up, and an ashlar block closes the 12 cm gap at the top of the S_sw stair (`CURTAIN_BONDS`, `STAIR_TOP_CLOSE`).
+  cw_e2's last merlon before the (139, 50) corner bartizan runs on into its shaft (`bartizanCuts`, `cutLongBox` `runOn`
+  / `minY` cuts). At cw_e2's 4° bend (134, 46) the doubled corner merlon is one: seg 1's dropped, seg 2's 0.18 m shorter
+  (0.33 m slots become crenels of 0.52 and 0.75 m).
+- Unit test `m21-tower-shells`: no opening along any curtain's parapet but crenels of 0.4 m and more (control: the
+  castle built with `PARAPET_CLOSERS` off catches all four gaps); the gate's parapet measured with cw_e1, the other
+  closers drawn only.
+- **Verify (independent, on the tree merged with master d3e662fa5).**
+  - The dark bar on the new merlon over the gate (the review's question) is that merlon's arrow loop: a geometry probe
+    at the spot finds one mesh only, cw_e1's iron, 0.10 × 0.45 m and 2 cm proud of the merlon's outer face at its
+    centre, as `buildCurtain` lays the loops; from the walk the merlon's inner face is clean. P_wg's plank and rails
+    lie 2 m away (x 138.3–139.7, y 6.93–7.05); nothing else stands on the gate's top.
+  - Own views of the four spots, master against merged (outside zoom 1 / 2, bailey zoom 2 pitch 25, low perspective
+    views along the walks): the notch and the three slots closed, no floating or protruding pieces.
+  - navcache m21 master against merged: only overHi (10 cells), blockTop (10), solid (2 quarter cells) and the
+    over / solid stamps of cw_e1 change; block, elev, owner, natural levels, vis / nav / hull blocks, dynamic, links,
+    spawns and ground byte-identical. `navcache --check all` 16/16 unchanged, prints taken again (castle-faces.js and
+    m21-art.js are inputs of every map).
+  - Headless m21 Hard and Easy WIN 0/0 at 5089.35 s; jitter plain / d23 / j3 / j7 identical to master to the result
+    JSON; sim-trace plain and `--pause --defer` IDENTICAL for m21, m01, m05, m13, m16, m19 and e04; GPU m21-solution
+    passes; unit m21 82/82.
+  - Z-fighting: `zfight --strict --compare` 0 added (findings 54 → 53, different-texture 193 → 191, latent 253 → 251;
+    the two diff-texture pairs at the gate's curtain ends are now buried). Jitter heat over 27 views 346 → 350 px, a
+    second master run matching master exactly: four single pixels, three 184–418 px from the spots (terrain, a barracks
+    wall, cw_sw's face) and one on the silhouette edge of the new merlon over the gate against its coping (an edge
+    pixel like master's own on cw_e1 in that view, no coplanar pair); none at a spot.
+  - Snow: no snow or frost code touched; snow-ground pixels changed far from the new masonry 123 (49 lighter) against
+    a master-against-master noise of 177.
+  - render-budget m21 441 draws / 2.94 M tris, as master; cold load: no new task over 50 ms (the castle build task
+    193–204 ms on both sides).
+  - Evidence: commandos-shots/m21-towers/watergate/ (builder: watergate.jpg, GATES.txt) and watergate/verify/
+    (verify-sheet.jpg, gates/, views/, traces/, jitter/).

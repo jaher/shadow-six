@@ -13,17 +13,19 @@
  *    and the HQ terrace's Flak is drawn laid on the sky, clear of the château wing (user 2026-12-09: "Looks like guns
  *    pointing outward should not be behind the half tower");
  *  - the curtains' parapets run up to every D tower's body on both sides, merlons at their rhythm (user 2026-12-09
- *    "Fix the gap in between towers missing merlons / wall").
+ *    "Fix the gap in between towers missing merlons / wall"), and no gap anywhere along a curtain but crenels of 0.4 m
+ *    and more: the water gate's span closed (its parapet measured with cw_e1), the SW bastion's, the corner bartizan's
+ *    and the (134, 46) bend's slots (drawn only) — the castle without those closers as control.
  * Run with the unit suite: node tests/unit/run.mjs m21-tower-shells
  */
 import * as THREE from 'three';
 import { MeshBVH } from '../../vendor/three-mesh-bvh/index.module.js';
 import { test, assert } from './lib.mjs';
 import { getMission } from '../../src/missions/index.js';
-import { Geo, buildTwinGatehouse, buildRoundTower, buildCurtain, setCastleFaces } from '../../src/art/castle-kit.js';
+import { Geo, buildTwinGatehouse, buildRoundTower, buildCurtain, setCastleFaces, segFrame } from '../../src/art/castle-kit.js';
 import { faced } from '../../src/art/castle-faces.js';
 import { dTower, buildKeep, towerPlan } from '../../src/art/m21-castle.js';
-import { buildM21Art, FLAK_DRAWN_AIM, MERLON_RULES } from '../../src/missions/scripts/m21-art.js';
+import { buildM21Art, FLAK_DRAWN_AIM, MERLON_RULES, PARAPET_CLOSERS, CASTLE_INSIDE } from '../../src/missions/scripts/m21-art.js';
 import { buildFlakEmplacement } from '../../src/art/field-guns.js';
 import { MG_NESTS, mgNestGun } from '../../src/art/m21-occupation.js';
 import { gameplayGeometry, hasGameplayGeometry } from '../../src/engine/gameplay-geometry.js';
@@ -146,8 +148,16 @@ function buildCastle() {
   buildM21Art({ scene, structures, mission: m21, groundY: () => 0, interactables: [], onBelTick() {}, setpieces: new Map() });
   return { scene, structures };
 }
-const CASTLE = { built: null };
+const CASTLE = { built: null, control: null };
 const castle = () => (CASTLE.built ||= buildCastle());
+/** The castle without the closers of the curtains' last parapet gaps (scripts/m21-art.js PARAPET_CLOSERS): the gaps
+ *  master had (the water gate's span, the SW bastion's slot, the corner bartizan's, the (134, 46) bend's) as control. */
+const control = () => {
+  if (CASTLE.control) return CASTLE.control;
+  const saved = { ...PARAPET_CLOSERS };
+  for (const k of Object.keys(PARAPET_CLOSERS)) PARAPET_CLOSERS[k] = false;
+  try { return (CASTLE.control = buildCastle()); } finally { Object.assign(PARAPET_CLOSERS, saved); }
+};
 
 test('m21 tower shells: no tower of the castle is see-through from any side (gates, turrets, stair towers, keep, church, round and D towers)', () => {
   const { scene } = castle();
@@ -336,12 +346,18 @@ test('m21 D towers: the curtain\'s parapet runs up to every tower on both sides,
   let T;
   try { T = triangles(scene); } finally { occ.visible = true; }
   const width = (r) => r[1] - r[0] + 0.05;
-  // the probe sees an opening: the crenels on an open stretch (cw_s seg 0 between d2 and d3), the water gate's span
+  // the probe sees an opening: the crenels on an open stretch (cw_s seg 0 between d2 and d3), the water gate's span as
+  // master had it (the castle without its closers; closed now: the curtains' gaps test below)
   const Fs = towerPlan(m21).find((t) => t.kind === 'd' && t.F.L > 38).F;
   const cren = parapetRuns(T, Fs, 18.5, 22.5), inner = cren.merlons.filter((r) => r[0] > 18.5 && r[1] < 22.5);
   assert.ok(cren.wall.length === 0 && inner.length >= 1 && inner.every((r) => width(r) > 0.6 && width(r) < 0.9), `crenels seen (${JSON.stringify(cren)})`);
   const Fw = { at: (u, w) => [139 + w, 85 - u], n: [1, 0] }; // (along x 139 from z 85 S over the water gate)
-  assert.ok(parapetRuns(T, Fw, 0, 4).wall.some((r) => width(r) > 2), 'the water gate\'s open span seen');
+  const c0 = control().scene, occ0 = c0.getObjectByName('m21art:occupation');
+  occ0.visible = false;
+  let T0;
+  try { T0 = triangles(c0); } finally { occ0.visible = true; }
+  assert.ok(parapetRuns(T0, Fw, 0, 4).wall.some((r) => width(r) > 2), 'the water gate\'s open span seen (without the closers)');
+  assert.equal(parapetRuns(T, Fw, 0, 4).wall.length, 0, 'and closed');
   let nd = 0;
   const bad = [];
   for (const t of towerPlan(m21)) {
@@ -454,4 +470,83 @@ test('m21 D towers: no slot narrower than a crenel between a tower and its curta
   } finally { Object.assign(MERLON_RULES, saved); }
   const bad0 = towerSlots(T0).filter(fault).map((q) => q.id);
   for (const id of ['d1 before', 'd4 before', 'd6 before']) assert.ok(bad0.includes(id), `without the rules ${id} is caught (${bad0.join(', ')})`);
+});
+
+// ---------------------------------------------------------------- the curtains' parapets end to end
+/**
+ * Every see-through opening in a crenellated curtain's parapet (user 2026-12-09 "Fix the gap in between towers missing
+ * merlons / wall"; the review's ends probe): along each segment, 1 cm steps, horizontal rays from 10 m outside to the
+ * walk's middle (w 0.3) at the parapet wall's height (7.3, 7.7), the merlons' (8.4, 8.6, 8.8) and their copings' (9.0);
+ * a curtain's free ends scanned 1.5 m on past them (the water gate, the bastion, the gatehouses), its joints to the
+ * segment's own ends. Faults: any opening in the wall; at the merlons and copings an opening narrower than a crenel
+ * (0.4 m) — one cut by the scan's own end is not measured. @returns {string[]}
+ */
+function curtainGaps(T) {
+  const ray = new THREE.Ray(), out = [];
+  for (const s of m21.structures.filter((q) => q.type === 'castle_wall' && /crenellated/.test(q.variant || ''))) {
+    const pOut = s.parapetOut ?? 0, half = (s.width ?? 5) / 2, last = s.points.length - 2;
+    for (let k = 0; k <= last; k++) {
+      const F = segFrame(s.points[k], s.points[k + 1], CASTLE_INSIDE), u0 = k === 0 ? -1.5 : 0, u1 = k === last ? F.L + 1.5 : F.L;
+      for (const [band, ys] of [['wall', [7.3, 7.7]], ['merlon', [8.4, 8.6, 8.8]], ['coping', [9.0]]]) {
+        const runs = [];
+        let run = null;
+        const n = Math.round((u1 - u0) / 0.01);
+        for (let i = 0; i <= n; i++) {
+          const u = u0 + i * 0.01, [xo, zo] = F.at(u, half + 10 + pOut), [xi, zi] = F.at(u, 0.3), L = Math.hypot(xi - xo, zi - zo);
+          const open = ys.some((y) => { ray.origin.set(xo, y, zo); ray.direction.set((xi - xo) / L, 0, (zi - zo) / L); return !T.bvh.raycastFirst(ray, THREE.DoubleSide, 0, L); });
+          if (open) run = run ? [run[0], i] : [i, i]; else if (run) { runs.push(run); run = null; }
+        }
+        if (run) runs.push(run);
+        for (const [a, b] of runs) {
+          const wd = (b - a + 1) * 0.01, ua = u0 + a * 0.01, ub = u0 + b * 0.01, [x, z] = F.at((ua + ub) / 2, half);
+          const where = `${s.id} seg ${k} u ${ua.toFixed(2)}..${ub.toFixed(2)} (${x.toFixed(1)}, ${z.toFixed(1)})`;
+          if (band === 'wall') out.push(`the parapet wall open ${wd.toFixed(2)} m: ${where}`);
+          else if (wd < 0.4 && a > 0 && b < n) out.push(`a ${wd.toFixed(2)} m slot at the ${band}s: ${where}`);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+test('m21 curtains: no gap in any curtain\'s parapet but crenels of 0.4 m and more (the water gate, the SW bastion, the corner bartizan, the (134, 46) bend)', () => {
+  const T = (() => { const { scene } = castle(), occ = scene.getObjectByName('m21art:occupation'); occ.visible = false; try { return triangles(scene); } finally { occ.visible = true; } })();
+  assert.deepEqual(curtainGaps(T), []);
+  // the control: master's gaps, the castle built without the closers
+  const T0 = (() => { const { scene } = control(), occ = scene.getObjectByName('m21art:occupation'); occ.visible = false; try { return triangles(scene); } finally { occ.visible = true; } })();
+  const bad0 = curtainGaps(T0), near = (re, x, z) => bad0.some((q) => { const m = /\((-?[\d.]+), (-?[\d.]+)\)$/.exec(q); return re.test(q) && m && Math.hypot(+m[1] - x, +m[2] - z) < 1.6; });
+  assert.ok(bad0.some((q) => /^the parapet wall open (2\.\d\d|1\.\d\d) m: cw_e(1|2)/.test(q)) && near(/wall open/, 141.5, 82.3), `the water gate's span caught (${bad0.join('; ')})`);
+  assert.ok(near(/wall open/, 31.2, 92.8) && near(/slot at the merlons: cw_sw/, 31.2, 92.8), 'the SW bastion\'s slot caught');
+  assert.ok(near(/slot at the merlons: cw_e2 seg 0/, 141.5, 50.2), 'the corner bartizan\'s slot caught');
+  assert.ok(near(/slot at the merlons: cw_e2 seg 1/, 136.6, 44.8) && near(/slot at the merlons: cw_e2 seg 2/, 134.9, 43.4), 'the (134, 46) bend\'s slots caught');
+});
+
+test('m21 curtains: gameplay measures the water gate\'s parapet with cw_e1 (laid as built); the other closers are drawn only', () => {
+  const { structures } = castle(), { structures: s0 } = control();
+  const game = (st, id) => { const by = new Map(); st.get(id).object3d.traverse((m) => { if (m.isMesh) by.set(m.name, Array.from(gameplayGeometry(m.geometry).attributes.position.array)); }); return by; };
+  for (const id of ['cw_sw', 'cw_s', 'cw_e2', 'water_gate']) {
+    const a = game(structures, id), b = game(s0, id);
+    assert.deepEqual([...a.keys()].sort(), [...b.keys()].sort(), `${id}: the same meshes`);
+    for (const [k, v] of a) assert.ok(v.length === b.get(k).length && v.every((q, i) => q === b.get(k)[i]), `${id} ${k}: measured as without the closers`);
+  }
+  // cw_e1: its build, then the gate's parapet over the gate (x 136.45..141.9, z 80.9..83.95: the corbel astride its face)
+  const a = game(structures, 'cw_e1'), b = game(s0, 'cw_e1');
+  let added = 0;
+  for (const [k, v] of a) {
+    const v0 = b.get(k) || [];
+    assert.ok(v0.every((q, i) => q === v[i]), `cw_e1 ${k}: its build measured as before`);
+    for (let i = v0.length; i < v.length; i += 3) {
+      assert.ok(v[i] > 136.4 && v[i] < 141.9 && v[i + 2] > 80.89 && v[i + 2] < 83.95 && v[i + 1] > 5.5 && v[i + 1] < 9.1, `cw_e1 ${k}: an added vertex off the gate (${v.slice(i, i + 3).map((q) => q.toFixed(2))})`);
+      added++;
+    }
+  }
+  assert.ok(added > 200, `the gate's parapet measured (${added} vertices)`);
+  // what gameplay measures there: the parapet wall on the gate's outer face, the merlon over it, the bailey face's kerb
+  const tris = (st) => { const g = new THREE.Group(); st.get('cw_e1').object3d.traverse((m) => { if (m.isMesh) { const q = new THREE.Mesh(gameplayGeometry(m.geometry), m.material); q.applyMatrix4(m.matrixWorld); g.add(q); } }); return triangles(g); };
+  const G1 = tris(structures), G0 = tris(s0), ray = new THREE.Ray();
+  const hit = (T, o, d) => { ray.origin.set(...o); ray.direction.set(...d); return !!T.bvh.raycastFirst(ray, THREE.DoubleSide, 0, 4); };
+  for (const [o, what] of [[[139.5, 7.5, 82.25], 'the parapet wall'], [[139.5, 8.6, 81.8], 'a merlon'], [[139.5, 7.06, 82.25], 'the kerb (W)']]) {
+    const d = /W/.test(what) ? [-1, 0, 0] : [1, 0, 0];
+    assert.ok(hit(G1, o, d) && !hit(G0, o, d), `${what} over the gate: measured (and not without the closers)`);
+  }
 });

@@ -70,8 +70,10 @@ export const buildTerrace = (poly, y, o = {}) => (!o.G && K.terraceFacesNeeded(p
  * ({t, end0, d, ta, tb}: the box's corners at its first end (end0) move ta along its length d, the others back to tb).
  * `minLen`: the shortest box (its plan extent, m) taken as long (M21 cuts its merlons and their coping stones too);
  * `step`: the sampling along it (m); `merlonY`, `reach`, `minPiece`: the merlons' band over the walk and their rules.
+ * A cut with `minY` reaches only the boxes from that height up; one with `runOn` cuts nothing, only draws a merlon that
+ * stops short of it on into it (M21's corner bartizans: the merlons and their copings that do not reach the shaft).
  * @param {THREE.BufferAttribute} pos @param {number} t @param {number} h
- * @param {{x:number, z:number, r:number}[]} cuts @param {(x:number, z:number) => boolean} outerSide
+ * @param {{x:number, z:number, r:number, minY?:number, runOn?:boolean}[]} cuts @param {(x:number, z:number) => boolean} outerSide
  */
 export function cutLongBox(pos, t, h, cuts, outerSide, { minLen = 2.5, step = 0.05, merlonY = Infinity, reach = 0, minPiece = 0 } = {}) {
   if (t + 30 > pos.count) return null;
@@ -83,6 +85,7 @@ export function cutLongBox(pos, t, h, cuts, outerSide, { minLen = 2.5, step = 0.
     y0 = Math.min(y0, y); y1 = Math.max(y1, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
   }
   if (keys.size !== 8 || Math.max(x1 - x0, z1 - z0) < minLen || !(y0 > h - 1.5 && y1 > h - 1.3)) return null;
+  if (cuts.some((c) => c.minY > y0)) cuts = cuts.filter((c) => !(c.minY > y0));
   // its length: the corners' principal direction in plan
   const C = [...keys.values()], mx = C.reduce((s, p) => s + p[0], 0) / 8, mz = C.reduce((s, p) => s + p[2], 0) / 8;
   let sxx = 0, sxz = 0, szz = 0;
@@ -93,15 +96,17 @@ export function cutLongBox(pos, t, h, cuts, outerSide, { minLen = 2.5, step = 0.
   const mid = (E) => [E.reduce((a, p) => a + p[0], 0) / 4, E.reduce((a, p) => a + p[2], 0) / 4];
   const c0 = mid(e0), c1 = mid(e1), L = Math.hypot(c1[0] - c0[0], c1[1] - c0[1]);
   const half = Math.max(...C.map((p) => Math.abs((p[0] - mx) * nx[0] + (p[2] - mz) * nx[1])));
-  const inside = (tt) => [-half, 0, half].some((w) => {
+  const cutting = cuts.some((c) => c.runOn) ? cuts.filter((c) => !c.runOn) : cuts;
+  const inside = (tt, cs = cutting) => [-half, 0, half].some((w) => {
     const x = c0[0] + (c1[0] - c0[0]) * tt + nx[0] * w, z = c0[1] + (c1[1] - c0[1]) * tt + nx[1] * w;
-    return cuts.some((c) => Math.hypot(x - c.x, z - c.z) < c.r) && outerSide(x, z);
+    return cs.some((c) => Math.hypot(x - c.x, z - c.z) < c.r) && outerSide(x, z);
   });
   const n = Math.max(2, Math.ceil(L / step)), runs = [];
-  let start = null, any = false;
+  let start = null, any = false, reached = false;
   for (let k = 0; k <= n; k++) {
     const tt = k / n, inn = inside(tt);
     if (inn) any = true;
+    if (!reached && (inn || (cutting !== cuts && inside(tt, cuts)))) reached = true; // (a run-on cut it already runs into)
     if (!inn && start == null) start = tt;
     if ((inn || k === n) && start != null) { const end = inn ? (k - 1) / n : 1; if ((end - start) * L > 0.05) runs.push([start, end]); start = null; }
   }
@@ -113,11 +118,11 @@ export function cutLongBox(pos, t, h, cuts, outerSide, { minLen = 2.5, step = 0.
   // 4 cm longer) is widened over the crenel beside it, one that would stand within 2 cm of the tower's face dropped.)
   const merlonBand = y0 >= h + merlonY;
   if (!any) {
-    if (!(merlonBand && reach > 0)) return null;
+    if (!(merlonBand && reach > 0) || reached) return null;
     for (const [dir, from] of [[-1, 0], [1, 1]]) {
       for (let k = 1; k * step <= reach; k++) {
         const tt = from + (dir * k * step) / L;
-        if (inside(tt)) return { pieces: [{ t, end0, d, ta: dir < 0 ? tt : 0, tb: dir > 0 ? tt : 1 }] };
+        if (inside(tt, cuts)) return { pieces: [{ t, end0, d, ta: dir < 0 ? tt : 0, tb: dir > 0 ? tt : 1 }] };
       }
     }
     return null;

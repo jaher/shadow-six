@@ -20,7 +20,7 @@ import { buildFlakTowed, buildFlakEmplacement, buildFieldGun, buildTargetFrame, 
 import { M21_DRESSING_BUILDERS } from '../../art/m21-dressing.js';
 import { buildMoatWorks, buildTowers, gateCrown, drawbridge, bridgeEnds, buildKeep, buildKeepRuin, buildBailey, buildGuardRuin, BAILEY_PLAN, buildRingTarget, rampartParapet, towerPlan } from '../../art/m21-castle.js';
 import * as THREE from 'three';
-import { setGameplayGeometry } from '../../engine/gameplay-geometry.js';
+import { setGameplayGeometry, hasGameplayGeometry } from '../../engine/gameplay-geometry.js';
 import { buildChurch, churchFrame, planOf } from '../../art/m21-church.js';
 import { buildOccupation, buildSentryBox, KEEP_FLAG } from '../../art/m21-occupation.js';
 import { makeFlag, makeBanner } from '../../art/flags.js';
@@ -151,7 +151,7 @@ const TOWER_CUT_IN = 0.06, CUT_BOX_MIN = 1.0;
  */
 export const MERLON_RULES = { reach: 0.44, minPiece: 0.36 };
 const inPolyXZ = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, zi] = p[i], [xj, zj] = p[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
-function dropInside(g, cuts, h, tops, outerSide = () => true) {
+function dropInside(g, cuts, h, tops, outerSide = () => true, merlonCuts = []) {
   g.traverse((mesh) => {
     if (!mesh.isMesh) return;
     const orig = mesh.geometry, pos = orig.attributes.position, idx = orig.index;
@@ -179,7 +179,8 @@ function dropInside(g, cuts, h, tops, outerSide = () => true) {
       // the cut kept whole: dropping the triangles whose middles fell in the cut left it an open shell, seen into from the
       // walk and through its culled far faces — user 2026-12-06 "I still see through the Valhalla towers when looking from
       // behind"; art/castle-faces.js)
-      const lb = cutLongBox(pos, t, h, cuts, outerSide, { minLen: CUT_BOX_MIN, step: 0.01, merlonY: 1.15, reach: MERLON_RULES.reach, minPiece: MERLON_RULES.minPiece });
+      // (`merlonCuts`: the corner bartizans, reaching the merlons and their copings only — cutLongBox `minY`)
+      const lb = cutLongBox(pos, t, h, merlonCuts.length ? [...cuts, ...merlonCuts] : cuts, outerSide, { minLen: CUT_BOX_MIN, step: 0.01, merlonY: 1.15, reach: MERLON_RULES.reach, minPiece: MERLON_RULES.minPiece });
       if (lb) {
         for (let v = t; v < t + 30; v++) { out[v * 3] = pos.getX(t); out[v * 3 + 1] = -60; out[v * 3 + 2] = pos.getZ(t); }
         pieces.push(...lb.pieces);
@@ -240,16 +241,27 @@ function* curtains(w, m) {
     // z-fights there. Lift the whole crag wall 1 cm: its walk lands at 13.01,
     // 1 cm off the prism top, 4 mm above the terrace gutter (13.006) and 5 mm
     // below the lowest flag slab (13.015) — the only slot that clears all three.)
-    const v = buildCurtain(crag ? s.points : trimEnds(s.points, inside, s.gateSeat ?? 0), {
+    const pts = crag ? s.points : trimEnds(s.points, inside, s.gateSeat ?? 0);
+    const o = {
       seed: s.id, width: s.width ?? 5, h: (s.h ?? 7) + (crag ? 0.01 : 0), inside: crag ? [s.points[0][0], 60] : CASTLE_INSIDE,
       base: crag ? 0 : -1.6, talus: crag ? 0.6 : 1.1, bartizans: !crag, splitParapet: s.splitParapet, parapetOut: s.parapetOut, parapetKerb: s.parapetKerb, kerbGaps: s.kerbGaps,
       gaps: crag ? [[15, 79, 2.2]] : [], name: `curtain:${s.id}`,
-    });
+    };
+    let v;
+    if (crag) v = buildCurtain(pts, o);
+    else {
+      // (built into one Geo with its parapet over a water gate: the same meshes, tones and weathering — waterGateSpan)
+      const G = new Geo(o.seed);
+      buildCurtain(pts, { ...o, G });
+      if (PARAPET_CLOSERS.waterGate) waterGateSpan(G, m, s, pts);
+      v = G.build(o.name, { ground: 0 });
+    }
     if (!crag) {
       // (the outer half of this wall only: its inner kerb and walk edge stay whole)
       const segs = s.points.slice(0, -1).map((p, k) => segFrame(p, s.points[k + 1], CASTLE_INSIDE));
       const outerSide = (x, z) => { let best = null, bd = Infinity; for (const F of segs) { const dx = x - F.at(0, 0)[0], dz = z - F.at(0, 0)[1], u = dx * F.t[0] + dz * F.t[1], w = dx * F.n[0] + dz * F.n[1]; const d = u < 0 ? -u : u > F.L ? u - F.L : 0; if (d < bd) { bd = d; best = w; } } return best == null || best > 0.6; };
-      dropInside(v, towerCuts, s.h ?? 7, waterTops, outerSide);
+      dropInside(v, towerCuts, s.h ?? 7, waterTops, outerSide, PARAPET_CLOSERS.bartizans ? bartizanCuts(pts, (s.width ?? 5) / 2, s.h ?? 7) : []);
+      if (PARAPET_CLOSERS.bonds) bondCurtain(v, s, pts, s.h ?? 7);
     }
     if (swapVisual(w, s.id, v)) n++;
   }
@@ -259,11 +271,190 @@ function* curtains(w, m) {
 }
 
 /**
+ * The closers of the curtains' last parapet gaps (user 2026-12-09 "Fix the gap in between towers missing merlons / wall",
+ * after the D towers): `waterGate`, the parapet carried on over the water gate (waterGateSpan, measured with its
+ * curtain); `bartizans`, a merlon stopping a slot short of a corner bartizan run on into it (bartizanCuts); `bonds`, a
+ * curtain's start, or a merlon at a joint, run on or back to no slot (bondCurtain, CURTAIN_BONDS, and links()' stair
+ * top closers, STAIR_TOP_CLOSE: drawn only). An object: tests/unit/m21-tower-shells builds the castle without them as
+ * the control (the gaps master had are caught).
+ */
+export const PARAPET_CLOSERS = { waterGate: true, bartizans: true, bonds: true };
+
+/** The merlon rhythm of buildCurtain on segment F (index k of its wall): the first merlon's u it does not lay (the
+ *  next one past its last: it lays u = e0 + 0.6 + (mL + mG) j while u + mL < e1 - 0.3, e1 = F.L at the wall's end). */
+function nextMerlonU(F, k, half) {
+  let u = (k > 0 ? -half * 0.6 : 0) + 0.6;
+  while (u + 1.45 < F.L - 0.3) u += 1.45 + 0.75;
+  return u;
+}
+
+/**
+ * Where a wall's last segment runs onto a water gate's top: the segment's frame F, its index k, and the u of the gate's
+ * far face along it (E1; the near one is F.L, where the wall ends). The next wall starts there (cw_e1 → cw_e2).
+ */
+function gateSpan(m, pts) {
+  const k = pts.length - 2, F = segFrame(pts[k], pts[k + 1], CASTLE_INSIDE), [px, pz] = pts[k + 1];
+  for (const g of (m.structures || []).filter((q) => q.type === 'water_gate')) {
+    const c = Math.abs(Math.cos(g.rot ?? 0)) > 0.5, hw = (c ? g.w : g.d) / 2, hd = (c ? g.d : g.w) / 2;
+    if (Math.abs(px - g.x) > hw + 1e-3 || Math.abs(pz - g.z) > hd + 1e-3) continue; // (the wall's end on the gate's face)
+    const exit = (p, t, c0, half) => (t > 1e-9 ? (c0 + half - p) / t : t < -1e-9 ? (c0 - half - p) / t : Infinity);
+    const span = Math.min(exit(px, F.t[0], g.x, hw), exit(pz, F.t[1], g.z, hd));
+    if (!(span > 0.5 && span < 10)) continue;
+    const [qx, qz] = F.at(F.L + span, 0), next = (m.structures || []).find((q) => q.type === 'castle_wall' && q.points && Math.hypot(q.points[0][0] - qx, q.points[0][1] - qz) < 0.05);
+    return { F, k, E1: F.L + span, next };
+  }
+  return null;
+}
+
+/**
+ * The curtain's parapet over the water gate (user 2026-12-09 "Fix the gap in between towers missing merlons / wall"):
+ * cw_e1's walk ends on the gate's N face (z 83.6), cw_e2's starts on its S face (z 80.9); the gate's 2.7 m between them
+ * — its flagged top, the plank P_wg across it — had no parapet, coping or merlons on either face, and from outside the
+ * parapet line stopped at both curtain ends, a bare notch down to the walk. The wall running onto the gate carries its
+ * parapet on over it as buildCurtain lays it, into its own Geo (the same meshes, tones and weathering run on): the
+ * string course, the corbels at their 1.1 m rhythm, the projecting parapet and its coping, the merlons at the curtain's
+ * rhythm (curtainEnds lays the one astride the gate's face, drawn only, as at every curtain end), and on the bailey
+ * face the low kerb the walks either side have (a wall walk open to the bailey: no inner parapet). It runs into the
+ * next curtain's start, whose parapet stands 0.33 m further out (cw_e2's parapetOut): the step falls in a crenel, end
+ * to end with no face shared. Measured with its curtain, as the curtains' parapets are (gameplay: the gate's cells are
+ * its gate_control's — shut, a wall; open, the channel —, the walk over it the plank link; the parapet overhead there).
+ */
+function waterGateSpan(G, m, s, pts) {
+  const g = gateSpan(m, pts);
+  if (!g) return 0;
+  const { F, k, E1 } = g, E0 = F.L, R = G.R;
+  const half = (s.width ?? 5) / 2, h = s.h ?? 7, pTop = h + 1.1, mTop = h + 1.95, pOut = s.parapetOut ?? 0, mL = 1.45, mG = 0.75;
+  // (the long courses' end faces: none where the curtains' own ends close them — the same section, face to face; at
+  // the next wall's start only its part the next parapet leaves open (the step), from the walk up: no face in the plane
+  // of the gate's own N and S faces, which the curtains' ends bury)
+  const pOut2 = g.next?.parapetOut ?? pOut, step = (w0, w1, d) => (d > 0 ? [w0, Math.min(w1, w0 + d)] : [Math.max(w0, w1 + d), w1]);
+  spanBox(G, 'dressed', F, E0, E1, half - 0.05, half + 0.12, h - 1.45, h - 1.25, 1.0); // the string course
+  // the corbels: buildCurtain's run (u = e0 + 0.45 + 1.1 j while u < e1 - 0.2) on to the next wall's first
+  let u = (k > 0 ? -half * 0.6 : 0) + 0.45;
+  while (u < E0 - 0.2) u += 1.1;
+  for (; u < E1 - 0.2; u += 1.1) segBox(G, 'dressed', F, u - 0.17, u + 0.17, half - 0.1, half + 0.32 + pOut, h - 0.75, h - 0.05, 0.96, { taperOut: -0.25 });
+  // the parapet (its top under the coping) and its coping
+  const dp = pOut2 - pOut;
+  spanBox(G, 'ashlar', F, E0, E1, half - 0.35 + pOut, half + 0.32 + pOut, h - 0.08, pTop, 0.98, { top: false, end: dp ? [...step(half - 0.35 + pOut, half + 0.32 + pOut, dp), h, pTop] : false });
+  spanBox(G, 'dressed', F, E0, E1, half - 0.42 + pOut, half + 0.38 + pOut, pTop, pTop + 0.1, 1.05, { end: dp ? [...step(half - 0.42 + pOut, half + 0.38 + pOut, dp), pTop, pTop + 0.1] : false });
+  let n = 0;
+  for (u = nextMerlonU(F, k, half); u < E1 - 0.5; u += mL + mG) {
+    if (u < E0) continue; // (astride the gate's face: curtainEnds)
+    const u1 = Math.min(u + mL, E1 - 0.02), tn = 0.94 + R() * 0.1;
+    segBox(G, 'ashlar', F, u, u1, half - 0.33 + pOut, half + 0.3 + pOut, pTop + 0.1, mTop, tn);
+    segBox(G, 'dressed', F, u - 0.04, Math.min(u1 + 0.04, E1 - 0.01), half - 0.37 + pOut, half + 0.34 + pOut, mTop, mTop + 0.1, 1.04);
+    if (R() < 0.45) segBox(G, 'iron', F, (u + u1) / 2 - 0.05, (u + u1) / 2 + 0.05, half + 0.3 + pOut, half + 0.32 + pOut, pTop + 0.2, mTop - 0.2, 0.12);
+    n++;
+  }
+  // the bailey face's kerb (its foot 1.5 cm down in the gate's flags: no face in their plane)
+  spanBox(G, 'dressed', F, E0, E1, -half - 0.05, -half + 0.3, h - 0.015, h + 0.12, 1.0);
+  return n;
+}
+
+/**
+ * segBox's box (u0..u1 along F, w0..w1 across, y0..y1; no bottom) with its end faces drawn only as `start` / `end` say:
+ * false (default: the neighbour's own end closes it, face to face), true (whole) or [w0, w1, y0, y1] (that part only);
+ * `top` false: no top face.
+ */
+function spanBox(G, mat, F, u0, u1, w0, w1, y0, y1, tone = 1, { start = false, end = false, top = true } = {}) {
+  const P = (u, w, y) => { const [x, z] = F.at(u, w); return [x, y, z]; };
+  const face = (A, B, C, D, o) => { // quad A B C D (a ring) turned to face o
+    const e = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], f = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
+    const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] > 0) G.quad(mat, A, B, C, D, tone); else G.quad(mat, A, D, C, B, tone);
+  };
+  if (top) face(P(u0, w0, y1), P(u0, w1, y1), P(u1, w1, y1), P(u1, w0, y1), [0, 1, 0]);
+  face(P(u0, w0, y0), P(u1, w0, y0), P(u1, w0, y1), P(u0, w0, y1), [-F.n[0], 0, -F.n[1]]);
+  face(P(u0, w1, y0), P(u1, w1, y0), P(u1, w1, y1), P(u0, w1, y1), [F.n[0], 0, F.n[1]]);
+  for (const [u, c, s] of [[u0, start, -1], [u1, end, 1]]) {
+    if (!c) continue;
+    const [a, b, ya, yb] = c === true ? [w0, w1, y0, y1] : c;
+    face(P(u, a, ya), P(u, b, ya), P(u, b, yb), P(u, a, yb), [s * F.t[0], 0, s * F.t[1]]);
+  }
+}
+
+/** The corner bartizans buildCurtain hangs on a wall's angles (turn > 0.2, r 1.45, half + 0.6 out along the bisector),
+ *  as run-on cuts for its merlons and their copings (cutLongBox `runOn`, `minY`): one stopping short of the shaft by less
+ *  than MERLON_RULES.reach runs on into it, 6 cm inside its round face as at a D tower (cw_e2's at (139, 50): a 0.18 m
+ *  slot); those already running into it are kept as built. */
+function bartizanCuts(pts, half, h) {
+  const out = [];
+  for (let k = 0; k + 2 < pts.length; k++) {
+    const F = segFrame(pts[k], pts[k + 1], CASTLE_INSIDE), F2 = segFrame(pts[k + 1], pts[k + 2], CASTLE_INSIDE);
+    if (Math.abs(F.t[0] * F2.t[1] - F.t[1] * F2.t[0]) <= 0.2) continue;
+    const nx = F.n[0] + F2.n[0], nz = F.n[1] + F2.n[1], nl = Math.hypot(nx, nz) || 1;
+    out.push({ x: pts[k + 1][0] + (nx / nl) * (half + 0.6), z: pts[k + 1][1] + (nz / nl) * (half + 0.6), r: 1.45 - TOWER_CUT_IN, minY: h + 1.15, runOn: true });
+  }
+  return out;
+}
+
+/**
+ * Drawn-only bonds of a curtain's parapet (gameplay measures the curtain as built: what each closes is no gap in the
+ * 0.5 m grid, the walk solid there — user 2026-12-09 "Fix the gap in between towers missing merlons / wall"):
+ *  - `start` (m): cw_sw met the SW bastion's diagonal face 1-9 cm short of it (the face's batter; 4 cm at the parapet
+ *    wall, 10 cm at the merlons', the sky through it from outside): the wall's start from 6 m up — its core's top, walk,
+ *    parapet, coping, kerb — runs on 0.1 m, 5 cm into the face at the coping (links() closes the stair top beside it);
+ *  - `merlons` [[seg, 'start'|'end', u, du]]: the merlon (and its coping stone) of segment seg starting / ending at u
+ *    moved by du along it, or dropped ('drop'): at cw_e2's 4° bend (134, 46) the two segments' merlon rows overlap, two
+ *    merlons astride the joint in one 2.1 m corner merlon (their copings in one plane) with a 0.33 m slot either side
+ *    (0.25 m at the copings); seg 1's is dropped, seg 2's starts 0.18 m later (crenels 0.52 and 0.75 m).
+ */
+const CURTAIN_BONDS = { cw_sw: { start: 0.1 }, cw_e2: { merlons: [[1, 'end', 7.15, 'drop'], [2, 'start', -0.9, 0.18]] } };
+function bondCurtain(v, s, pts, h) {
+  const b = CURTAIN_BONDS[s.id];
+  if (!b) return;
+  const frames = pts.slice(0, -1).map((p, k) => segFrame(p, pts[k + 1], CASTLE_INSIDE));
+  const uOf = (F, x, z) => { const o = F.at(0, 0); return (x - o[0]) * F.t[0] + (z - o[1]) * F.t[1]; };
+  v.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const P = mesh.geometry.attributes.position, moves = new Map();
+    if (b.start) {
+      // (from 6 m up — the slot's height, the batter closing it below: the core's end leans 0.8°, its foot and the
+      // talus, cordon and string course where they were; no longer a crossing with the bastion's face than needs be)
+      const F = frames[0];
+      for (let i = 0; i < P.count; i++) if (P.getY(i) >= 6 && Math.abs(uOf(F, P.getX(i), P.getZ(i))) < 2e-3) moves.set(i, [-b.start * F.t[0], -b.start * F.t[1]]);
+    }
+    for (const [k, which, u0, du] of b.merlons || []) {
+      const F = frames[k];
+      for (let t = 0; t + 30 <= P.count; t += 3) {
+        // (the cheap tests first: in the merlon band, ending at u, as long as a merlon)
+        let y0 = Infinity, lo = Infinity, hi = -Infinity;
+        for (let i = t; i < t + 30; i++) { y0 = Math.min(y0, P.getY(i)); const u = uOf(F, P.getX(i), P.getZ(i)); lo = Math.min(lo, u); hi = Math.max(hi, u); }
+        if (y0 < h + 1.15 || hi - lo < 1.0 || Math.abs((which === 'end' ? hi : lo) - u0) > 0.06) continue;
+        const keys = new Map();
+        for (let i = t; i < t + 30 && keys.size <= 8; i++) keys.set(`${Math.round(P.getX(i) * 1e3)},${Math.round(P.getY(i) * 1e3)},${Math.round(P.getZ(i) * 1e3)}`, [P.getX(i), P.getZ(i)]);
+        if (keys.size !== 8) continue;
+        // (along this segment, not the neighbour's 4° off: the corners' principal direction in plan)
+        const C = [...keys.values()], mx = C.reduce((q, p) => q + p[0], 0) / 8, mz = C.reduce((q, p) => q + p[1], 0) / 8;
+        let sxx = 0, sxz = 0, szz = 0;
+        for (const p of C) { const dx = p[0] - mx, dz = p[1] - mz; sxx += dx * dx; sxz += dx * dz; szz += dz * dz; }
+        const ang = 0.5 * Math.atan2(2 * sxz, sxx - szz);
+        if (Math.abs(Math.cos(ang) * F.t[0] + Math.sin(ang) * F.t[1]) < 0.9995) continue;
+        const end = which === 'end' ? hi : lo;
+        for (let i = t; i < t + 30; i++) {
+          if (du === 'drop') moves.set(i, [P.getX(t) - P.getX(i), P.getZ(t) - P.getZ(i), -60]); // (collapsed, as dropInside)
+          else if (Math.abs(uOf(F, P.getX(i), P.getZ(i)) - end) < 1e-3) moves.set(i, [du * F.t[0], du * F.t[1]]);
+        }
+        t += 27;
+      }
+    }
+    if (!moves.size) return;
+    let geo = mesh.geometry;
+    if (!hasGameplayGeometry(geo)) { const d = geo.clone(); setGameplayGeometry(d, geo); geo = d; mesh.geometry = d; }
+    const Q = geo.attributes.position;
+    for (const [i, [dx, dz, y]] of moves) Q.setXYZ(i, Q.getX(i) + dx, y ?? Q.getY(i), Q.getZ(i) + dz);
+    Q.needsUpdate = true;
+    geo.computeBoundingSphere();
+  });
+}
+
+/**
  * Where a curtain's drawn end stops short of what it meets (user 2026-12-09 "Fix the gap in between towers missing
  * merlons / wall"; scenery: added to the scene, never measured — gameplay keeps the curtains as built):
  *  - its merlon rhythm runs on to the end: a curtain trimmed at a gatehouse or the water gate ended its merlons up to
  *    2.5 m short of the end (buildCurtain lays a merlon only where a whole one ends 0.3 m before it: 1.8 m bare by the
- *    SE gatehouse, 1.25 m by the water gate); the next merlon of the rhythm is laid, cut 2 cm short of the end;
+ *    SE gatehouse, 1.25 m by the water gate); the next merlon of the rhythm is laid, cut 2 cm short of the end (on the
+ *    water gate, whole: the wall's parapet runs on over the gate, waterGateSpan);
  *  - cw_e2 runs on into the N range's rampart (T_n): trimmed where its centreline met T_n's S_ne3 landing, its outer
  *    half stopped 1-3 m short of T_n's E face — a wedge open from the walk to the ground (the moat seen through it) by
  *    the NE round tower, where gameplay has the walk (its walkway strip). Its drawn run goes on to u `to` of its last
@@ -278,7 +469,10 @@ function curtainEnds(m, inside) {
     if (s.type !== 'castle_wall' || !s.points || /crag/.test(s.variant || '')) continue;
     const pts = trimEnds(s.points, inside, s.gateSeat ?? 0), k = pts.length - 2, F = segFrame(pts[k], pts[k + 1], CASTLE_INSIDE);
     const h = s.h ?? 7, pTop = h + 1.1, mTop = h + 1.95, pOut = s.parapetOut ?? 0, e0 = k > 0 ? -half * 0.6 : 0;
-    const run = CURTAIN_END_RUN[s.id], E = run ? run.to : F.L;
+    // (a wall running onto the water gate: its rhythm runs on over the gate — the merlon astride the gate's face here, the
+    // rest with the gate's parapet, measured: waterGateSpan)
+    const span = PARAPET_CLOSERS.waterGate ? gateSpan(m, pts) : null;
+    const run = CURTAIN_END_RUN[s.id], E = run ? run.to : span ? span.E1 : F.L;
     if (run) {
       // (the wall run on from the drawn end, as buildCurtain builds it, its own merlons left to the rhythm below)
       const [x0, z0] = F.at(F.L, 0), [x1, z1] = F.at(run.to, 0);
@@ -291,7 +485,7 @@ function curtainEnds(m, inside) {
     let u = e0 + 0.6;
     while (u + mL < F.L - 0.3) u += mL + mG;
     if (E - u < 0.5 || E - (u - mG) < mG + 0.15) continue; // (the bare end no wider than a crenel: as built)
-    for (; u < E - 0.5; u += mL + mG) {
+    for (; u < E - 0.5 && !(span && u >= F.L); u += mL + mG) {
       const u1 = Math.min(u + mL, E - 0.02);
       segBox(G, 'ashlar', F, u, u1, half - 0.33 + pOut, half + 0.3 + pOut, pTop + 0.1, mTop, 0.99);
       segBox(G, 'dressed', F, u - 0.04, Math.min(u1 + 0.04, E - 0.01), half - 0.37 + pOut, half + 0.34 + pOut, mTop, mTop + 0.1, 1.04);
@@ -495,12 +689,21 @@ function* rockets(w, m) {
 }
 
 /**
+ * A flight whose top stops short of the level's face, closed (m on past its top, along it): S_sw's top tread ends 12 cm
+ * short of the SW bastion's diagonal face (its coping 4 cm), a slot from the walk up past cw_sw's coping beside the
+ * curtain's start — the bailey through it from outside, over the crenel by the bastion (user 2026-12-09 "Fix the gap in
+ * between towers missing merlons / wall"). An ashlar block the flight's and its cheeks' width, from its foot to 2 cm
+ * under the landing (under the bastion's coping: no face in the paving's plane), 4 cm into the face. Drawn only.
+ */
+const STAIR_TOP_CLOSE = { S_sw: 0.16 };
+/**
  * Every `ladders[]` stone flight (kind 'stairs'; planks stay m21.js's). The climbed timber ladders are built by
  * art/ladder-frame.js against the towers' faces (drawn here from end to end, they ran into the masonry).
  */
 function* links(w, m) { // eslint-disable-line require-yield
   const G = new Geo(seedKey('m21:links'));
   let n = 0;
+  const closers = [];
   // (a flight whose top end lies inside the level it climbs to stops at that level's edge: its last steps were drawn
   // inside the terrace with the top tread on its paving and the cheek walls standing out of the floor, review 2026-11-11)
   const levels = (m.structures || []).filter((s) => s.type === 'cliff' && s.points);
@@ -515,7 +718,13 @@ function* links(w, m) { // eslint-disable-line require-yield
     let stopAt;
     for (let k = 1; k <= 200; k++) { const t = k / 200; if (onLevel(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, b.y)) { stopAt = run * t; break; } }
     buildStairFlight(a, b, { G, width: 1.8, stopAt, ...(l.id === 'S_sw' ? { flushTop: 3 } : null) });
+    if (STAIR_TOP_CLOSE[l.id] && PARAPET_CLOSERS.bonds) closers.push([a, b, Math.min(run + 0.02, stopAt ?? Infinity), STAIR_TOP_CLOSE[l.id]]);
     n++;
+  }
+  // (after every flight: Geo's tones run on as they were for the flights)
+  for (const [a, b, end, len] of closers) {
+    const F = segFrame([a.x, a.z], [b.x, b.z], null);
+    segBox(G, 'ashlar', F, end, end + len, -0.9 - 0.3, 0.9 + 0.3, Math.min(a.y, b.y) - 0.15, b.y - 0.02, 0.97);
   }
   // the GB's climbs: the cast-iron downpipe of `cl_in` ("down the drainpipe" [fd]) with its hopper and brackets
   for (const c of m.climbLinks || []) {
