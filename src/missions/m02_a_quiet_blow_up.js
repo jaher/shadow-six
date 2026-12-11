@@ -125,10 +125,14 @@ const ART_STRUCTURES = [
 ];
 /** Street furniture (visual only, never on the walk grid). */
 const ART_FURNITURE = [
-  // a kitchen garden under the snow behind cabB, picket-fenced against the S palisade
-  { type: 'fence', variant: 'picket', points: [[13.2, 112.75], [13.2, 110.6], [18.8, 110.6], [18.8, 112.75]], h: 1.0, block: false },
-  // the depot's board on the gate road's verge, and the stores' lamp
-  { type: 'sign', variant: 'wehrmacht', x: 61.6, z: 57.2, rot: deg(15), text: 'TANKLAGER\nRAUCHEN VERBOTEN', block: false },
+  // a kitchen garden under the snow on cabB's S side, picket-fenced against the S palisade, beside the cabin's door
+  // (placement review 12-10: the door is at the S face's W end, x 13.6-14.3, under its porch roof to x 14.35; the old
+  // garden from x 13.2 ran its N side a metre in front of the door step, its corner post inside the porch: now it
+  // starts 0.95 m E of the porch and stops short of the E veranda's steps and of e3's beat at x 22)
+  { type: 'fence', variant: 'picket', points: [[15.3, 112.75], [15.3, 110.6], [20, 110.6], [20, 112.75]], h: 1.0, block: false },
+  // the depot's board on the gate road's SW verge (4 m off the T4 centre line, past the bend; it stood 1.1 m off the
+  // centre line, in the carriageway), and the stores' lamp
+  { type: 'sign', variant: 'wehrmacht', x: 61.6, z: 60.7, rot: deg(15), text: 'TANKLAGER\nRAUCHEN VERBOTEN', block: false },
   { type: 'lamp', variant: 'norway_wood', x: 35.8, z: 4.6, rot: deg(-40), block: false }, // by the hut's door (its NE gable)
 ];
 
@@ -185,7 +189,10 @@ export default {
     { type: 'lamp', variant: 'norway_wood', x: 23, z: 83.5 + DZ, rot: -Math.PI / 2, hooded: true, block: false },
     { type: 'floodlight', x: 42, z: 13.5, rot: Math.PI / 2, block: false },
     { type: 'floodlight', x: 67, z: 35, rot: Math.PI, block: false },
-    { type: 'sign', variant: 'fingerpost', x: 59, z: 51, rot: -0.8, text: 'STAMSUND 2 km', block: false },
+    // the fingerpost on the gate road's NE verge just outside the gate, 4 m off the centre line, its arms along the road
+    // (placement review 12-10: at (59, 51) it stood in the middle of the road outside the boom, on the truck's straight
+    // line to the exit; here it is 2 m clear of the truck's side and 1.6 m off the outer patrol's loop)
+    { type: 'sign', variant: 'fingerpost', x: 61, z: 48.7, rot: deg(49), text: 'STAMSUND 2 km', block: false },
     { type: 'telegraph', points: [[82, 72], [70, 66], [58, 58]], spacing: 14, h: 6.5, wires: 2, block: false },
 
     ...ART_FURNITURE,

@@ -21,6 +21,9 @@
  *   stamps      [{kind: 'track'|'tire'|'drag', pts, width?, load?}] static marks (a wreck's track links, outrigger drags)
  *   areas       {pavementId: {ring?: m, wash?: m}} worn ring round a pad / dirt-oil wash outside a slab
  *   poles       [{line: telegraph index, slide: {poleIndex: Δs m}}] non-blocking poles slid along their line
+ *   keepOuts    [{x, z, r?}] discs the rut lanes still swerve round (world/roads.js roadObstacles; r 0.22 m, a post's)
+ *                 where nothing stands any more: a sign moved off a carriageway keeps the snow's ruts and worn tone
+ *                 it was drawn with (the snow look stays as it was)
  *   campRuts    {seed, mask: [{pts, w}], scuff: {poly, a, patches?}} art/camp-ruts.js (matched by the decal spec's seed):
  *                 lanes masked where a road already runs, low-alpha scuff patches over the hardpan
  *   fans        [{x, z, r, dir: [dx, dz], recipe}] mud / grit / gravel fans painted where wheels leave a surface or stop
@@ -84,6 +87,9 @@ export const LINE_EXTRAS = {
       { kind: 'drag', w: 0.6, strength: 0.8, pts: [[24.4, 76.6], [24, 74.3], [23.6, 72.6]] },
       { kind: 'drag', w: 0.6, strength: 0.8, pts: [[26.9, 77.6], [27.3, 75.4], [27.6, 73.8]] },
     ],
+    // the escape road's ruts keep the swerves they took round the fingerpost and the TANKLAGER board, which stood on
+    // the carriageway until the placement review moved them to its verges (12-10)
+    keepOuts: [{ x: 59, z: 51 }, { x: 61.6, z: 57.2 }],
   },
   // ---- M3 Reverse Engineering (Vemork, March): one rut model for the station road + works road, the camp track
   m03: {

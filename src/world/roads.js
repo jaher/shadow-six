@@ -585,6 +585,9 @@ export function roadObstacles(mission, net = null) {
     else out.push({ x: s.x, z: s.z, r: /^(pine|palm|tree)/.test(s.type || '') ? Math.min(s.r ?? 0.3, 0.4) : s.r ?? 0.25 });
   }
   if (net) for (const f of expandFurniture(net).items) if (Number.isFinite(f.x) && Number.isFinite(f.z) && f.kind !== 'fence') out.push({ x: f.x, z: f.z, r: 0.22 });
+  // (line extras `keepOuts`: where a sign or post stood on a carriageway before it moved to the verge, the ruts keep
+  //  their swerve — the snow look stays as drawn; none on most missions)
+  for (const k of lineExtrasFor(net?.missionId ?? mission?.id)?.keepOuts || []) out.push({ x: k.x, z: k.z, r: k.r ?? 0.22 });
   return out;
 }
 

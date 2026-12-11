@@ -2155,3 +2155,46 @@ order, `--delay` starts a few ticks late). Only `tools/solutions/m04.solution.mj
   - navcache --check all: 16 of 16 unchanged. The unit suite and check.sh are green (3261 passed; 3266 on the merged
     tree). On the merged tree m04 × 14, m20 plain and seeds 2, 3, 10, m07 and m18 plain end exactly as before.
   - Evidence: commandos-shots/robustness/jitter/ (jitter-r5.jpg, r5/NOTES-r5.txt, r5/verify/verify-r5.jpg).
+
+## 2026-12-10: Asset placement review: M01, M02 (fix/placement-m02 merged; fix/placement-m01 held)
+User: "Revisit all assets locations from all angles and make sure they are placed in a way that makes sense". The
+first two maps of the per-mission placement lanes. Each was surveyed from four yaws, every placed item from four
+sides, with checks for ground contact, overlaps and items standing in a lane.
+- **M02 merged** (fix/placement-m02). Three pieces of street furniture move. All are drawn only; none is on the walk
+  grid.
+  - The "STAMSUND 2 km" fingerpost stood in the middle of the gate road outside the boom, on the truck's straight
+    line to the exit. It now stands on the road's NE verge at (61, 48.7), 4 m off the centre line, its arms along the
+    road.
+  - The TANKLAGER board stood 1.1 m off the T4 centre line, in the carriageway. It now stands on the SW verge at
+    (61.6, 60.7).
+  - cabB's kitchen garden: its picket fence ran a metre in front of the door step, with the corner post inside the
+    porch. The garden now runs from x 15.3 to 20, so the door is free; the fence stops 0.8 m short of the E veranda.
+  - The escape road's ruts swerved round the two signs. To keep the snow looking as it was drawn, line extras get
+    `keepOuts`: discs the rut lanes still swerve round, read by `roadObstacles` in world/roads.js. m02 lists the two
+    old spots. No other mission has any keep-outs, and the rut model (ruts and lanes) is byte-identical to master on
+    all 31 maps.
+- **M01 held** (fix/placement-m01, sent back). Its seven fixes look right:
+  - the BMW combination moved out of barr_L_a's flagpole guy wire;
+  - the floodlight moved off barr_L_b's porch eave;
+  - the wall lamp moved onto the relay hut's gable;
+  - four snow poles moved off the road or away from lamp and telegraph posts.
+
+  But moving snow pole #6 off the bend straightened the coast road's ruts there. The rut lanes move by up to 0.92 m
+  over about 10 m: 1,058 changed snow pixels at zoom 2, against 9 to 26 between two master sessions. The fix is
+  `LINE_EXTRAS.m01.keepOuts: [{ x: 27.9, z: 134.1 }]`, which makes the m01 rut model match master's byte for byte.
+- **Verify (independent).**
+  - Look: every M02 item seen from four sides and from the game camera, master against the merge, plus ten random
+    other assets on each map. Nothing new floats, clips or blocks a door or lane.
+  - Snow, M02: on the merge every drawn mesh, instance matrix and terrain data texture matches master's, except the
+    two signs and the fence. Outside them, with wind and water clocks frozen and cameras settled, 5,426 snow pixels
+    changed against 7,736 between two master sessions.
+  - Snow, shared code: M01, M03 and M07 on the M02 tree have every mesh and data texture identical to master's, and
+    their pixels are within master-to-master noise.
+  - Gates:
+    - sim-trace: m02 plain and `--pause --defer` IDENTICAL; m01, m03, m05, m07, m13 and e04 plain IDENTICAL.
+    - Headless Hard WIN at 1437.55 s, 0/0, as on master. GPU `m02-solution` passes.
+    - `zfight --strict --compare`: 0 added; latent 34 = 34.
+    - faces 232 = 232; render-budget 313 draws, as on master; cold load: no new long task.
+    - `navcache --check all`: 16 of 16 unchanged, so the merged prints stand.
+    - check.sh is green (3,267 passed).
+  - Evidence: commandos-shots/placement/verify-m01-m02/ (verify-m01-m02.jpg one level up).

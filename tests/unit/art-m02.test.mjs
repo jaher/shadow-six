@@ -7,6 +7,8 @@ import { test, assert } from './lib.mjs';
 import { useManifest, pickAsset } from '../../src/art/building-props.js';
 import { mergeManifest, EXTRA_MANIFESTS } from '../../src/art/building-library.js';
 import { MISSIONS } from '../../src/missions/index.js';
+import { normalizeRoadNetwork, roadObstacles } from '../../src/world/roads.js';
+import { LINE_EXTRAS } from '../../src/world/line-extras.js';
 
 const P = (f) => new URL(`../../${f}`, import.meta.url);
 const merged = () => {
@@ -91,4 +93,23 @@ test('art m02: the stores stand square to the NW wall, outside it; the racks and
     const s = S(id);
     assert.ok(Math.hypot(t.x - s.x, t.z - s.z) > Math.min(s.w, s.d) / 2 + 0.6, `${id} through the pine at ${t.x},${t.z}`);
   }
+});
+
+test('art m02 placement review (12-10): no sign stands on the escape road or the truck\'s line, the kitchen garden leaves cabB\'s door free, the ruts keep their swerves', () => {
+  const road = m02.terrain.find((t) => t.type === 'path' && t.terrain === 'road');
+  const drive = [[50, 44], [56, 48.8], [78, 66]];
+  const dist = (x, z, L) => { let d = 1e9; for (let i = 0; i + 1 < L.length; i++) d = Math.min(d, segD(x, z, L[i], L[i + 1])); return d; };
+  for (const f of m02.furniture.filter((q) => q.x != null)) {
+    assert.ok(dist(f.x, f.z, road.points) >= road.width / 2 + 1, `${f.type} ${f.variant ?? ''} at ${f.x},${f.z} on the escape road`);
+    assert.ok(dist(f.x, f.z, drive) >= 1.15 + 0.8, `${f.type} ${f.variant ?? ''} at ${f.x},${f.z} in the truck's way`);
+  }
+  // cabB's door (library log_cabin_b, rot 0): x 13.6-14.3 on its S face under the porch roof to x 14.35; its E veranda from x 19.45
+  const garden = m02.furniture.find((q) => q.type === 'fence' && q.variant === 'picket');
+  const xs = garden.points.map((p) => p[0]);
+  assert.ok(Math.min(...xs) >= 14.35 + 0.8, `the garden fence in front of cabB's door (x ${Math.min(...xs)})`);
+  assert.ok(Math.max(...xs) <= 22 - 1.5, 'the garden fence on e3\'s beat (x 22)');
+  // the signs left the carriageway; the ruts keep the swerves they were drawn with round where they stood
+  const obs = roadObstacles(m02, normalizeRoadNetwork(m02));
+  for (const k of LINE_EXTRAS.m02.keepOuts) assert.ok(obs.some((o) => o.r != null && Math.hypot(o.x - k.x, o.z - k.z) < 1e-9), `keep-out ${k.x},${k.z}`);
+  for (const k of [[59, 51], [61.6, 57.2]]) assert.ok(LINE_EXTRAS.m02.keepOuts.some((q) => q.x === k[0] && q.z === k[1]), `master's sign spot ${k}`);
 });
