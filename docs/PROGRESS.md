@@ -2198,3 +2198,41 @@ sides, with checks for ground contact, overlaps and items standing in a lane.
     - `navcache --check all`: 16 of 16 unchanged, so the merged prints stand.
     - check.sh is green (3,267 passed).
   - Evidence: commandos-shots/placement/verify-m01-m02/ (verify-m01-m02.jpg one level up).
+
+## 2026-12-10: Asset placement review: M01 (fix/placement-m01)
+User: "Revisit all assets locations from all angles and make sure they are placed in a way that makes sense". M01's
+placement lane, merged after its fix round (it was held at the M01/M02 verify: moving a snow pole off the road had
+straightened the coast road's ruts).
+- **Seven items move.**
+  - The despatch rider's BMW combination (`moto_camp`) moves from x 36.5 to x 35. At its old spot one of barr_L_a's
+    flagpole guy wires ran through the sidecar; it now stands 0.6 m clear. This is the one gameplay move (a block:1
+    footprint): the grid's stamps change round it, and the ground under its old and new spots changes by up to 3 cm.
+  - The floodlight by barr_L_b moves from (43.5, 31) to (44.05, 31): its post ran through the porch roof's eave.
+  - The relay hut's wall lamp moves from x 15.05 to x 13.84, onto the hut's E gable, at the height it had: it hung
+    1.2 m out in the air over the generator lean-to.
+  - Four snow poles on the coast road move: one that stood inside the carriageway at the bend goes out onto its verge,
+    and three that stood 0.9 to 1.4 m from a road lamp or telegraph post move along their verges. Each now stands
+    about 0.5 m off the road's edge.
+- **The snow keeps its look.** `LINE_EXTRAS.m01.keepOuts` marks the moved pole's old spot, so the ruts keep their
+  master swerve there; the m01 rut model equals master's byte for byte. A new art-m01 case checks it against a fixture
+  of master's model, and fails when the keep-out is removed.
+- **Verify (independent).**
+  - The rut model (ruts and every lane) is identical to master on all 31 maps.
+  - Snow: wind and water clocks frozen, cameras settled, the moved props hidden, only the moto's pad (x 30.5-41,
+    z 8.5-14.5) masked. 1,897 snow pixels changed against 3,674 between two master sessions, and no view is over its
+    noise; the rut views at the old pole changed 0 to 6 pixels. Scene dump: every mesh and terrain data texture is
+    master's except the moved props and one terrain chunk, whose 376 changed vertices all lie inside the moto's pad
+    (|dy| <= 3 cm).
+  - The fixes were looked at from four sides and the game camera, plus ten random other assets, at the M01/M02 verify;
+    the M01 data is unchanged since.
+  - Gates:
+    - Headless: Hard plain, Easy, delays 11/23/47 and jitter 1-10, 15/15 WIN 0/0, every end time and checkpoint as
+      on master.
+    - sim-trace `--full` plain and `--pause --defer` IDENTICAL. Plain differs only through `grid.version` (the moto's
+      restamp): with that field left out of the hash it is IDENTICAL. m02, m03 and m07 plain IDENTICAL.
+    - GPU `m01-solution` passes.
+    - `zfight --strict --compare`: 0 added; latent 61 = 61.
+    - faces 288 = 288 (visible 268 -> 267); render-budget 148 draws, as on master; cold load: no new long task.
+    - `navcache --check all`: 16 of 16 unchanged, so the branch's prints stand.
+    - check.sh is green (3,269 passed).
+  - Evidence: commandos-shots/placement/verify-m01-r2/ (verify-m01.jpg one level up).

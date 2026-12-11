@@ -24,7 +24,10 @@ const DRESSING = [
   { id: 'cart_farm', type: 'crates', variant: 'handcart', asset: 'handcart_wood', x: 42.8, z: 104.8, rot: deg(200), w: 1.9, d: 1.4, h: 1, block: 1, fixed: true },
   // the camp: cordwood by the small barracks, the despatch rider's BMW combination, signal stores by the relay track
   logs('logs_camp', 13.5, 27.6, 0),
-  { id: 'moto_camp', type: 'crates', variant: 'vehicle_parked', label: 'Motorcycle', x: 36.5, z: 12.6, rot: deg(0), w: 2.4, d: 1.7, h: 1.1, block: 1, fixed: true, vehicleArt: 'r75_sidecar' },
+  // (x 35, not 36.5: barr_L_a's kit flagpole stands at (38.4, 12.3) with a guy wire to an anchor at (36.8, 13.5) — at 36.5
+  //  that wire ran through the sidecar; here the combination stands 0.6 m clear of it, on the end of its own ruts:
+  //  placement review 2026-12-10)
+  { id: 'moto_camp', type: 'crates', variant: 'vehicle_parked', label: 'Motorcycle', x: 35, z: 12.6, rot: deg(0), w: 2.4, d: 1.7, h: 1.1, block: 1, fixed: true, vehicleArt: 'r75_sidecar' },
   { id: 'crates_camp', type: 'crates', variant: 'cable_drum', x: 8.6, z: 24.5, rot: 0, w: 1.3, d: 1.1, h: 1.3, block: 1, fixed: true },
   // the peninsula: a stockfish rack (hjell) in the open field above the S shore
   { id: 'rack_pen', type: 'crates', variant: 'fish_rack', asset: 'drying_rack_a', x: 55.5, z: 87.5, rot: 0, w: 10.4, d: 3.4, h: 4.7, block: 1, fixed: true },
@@ -82,14 +85,22 @@ export default {
   furniture: [
     { type: 'lamp', variant: 'norway_wood', x: 15, z: 146.5, rot: -2.21, block: false },
     { type: 'lamp', variant: 'norway_wood', x: 31, z: 136.2, rot: -Math.PI / 2, block: false },
-    { type: 'floodlight', x: 43.5, z: 31, rot: -2.36, block: false },
+    // (placement review 2026-12-10: 0.55 m E of barr_L_b's porch corner — at x 43.5 its post ran through the porch roof's
+    //  snow-capped eave, whose edge is at x 43.42 there)
+    { type: 'floodlight', x: 44.05, z: 31, rot: -2.36, block: false },
     { type: 'floodlight', x: 7.5, z: 20, rot: -0.6, block: false },
-    { type: 'lamp', variant: 'wall_lamp', x: 15.05, z: 12, rot: 0, hooded: true, block: false },
+    // on the relay hut's E gable (board face at x 13.85), over the generator lean-to, at the height it had: at x 15.05 (the
+    // placeholder hut's wall line) its bracket hung 1.2 m out in the air above the lean-to's eave (placement review
+    // 2026-12-10; `y`: the drift under its old spot, as the furniture builder read it — the gooseneck stays 0.11 m under
+    // the gable's beam end)
+    { type: 'lamp', variant: 'wall_lamp', x: 13.84, z: 12, y: 0.6955, rot: 0, hooded: true, block: false },
     { type: 'sign', variant: 'fingerpost', x: 39.5, z: 35.5, rot: 0.6, text: 'SOLA 3 km', block: false },
-    // art pass: a milestone on the coast road and its snow poles (birch stakes marking the verges for the plough)
+    // art pass: a milestone on the coast road and its snow poles (birch stakes marking the verges for the plough), each
+    // ~0.5 m off the road's edge (placement review 2026-12-10: three stood 0.9-1.4 m from a lamp or telegraph post — moved
+    // along their verge; one stood 0.75 m inside the packed road at the bend — set out on its verge)
     { type: 'milestone', x: 44.5, z: 131.6, rot: deg(-70), text: 'STAVANGER\n14 km', block: false },
-    ...[[2.2, 147.4], [6.9, 152.8], [15.3, 145.7], [14.9, 136.3], [19.8, 141.6], [23, 128.8], [27.9, 134.1], [32.1, 129], [30.1, 135.9],
-      [38.4, 130.4], [35.6, 137.1], [48.5, 134.6], [45.7, 141.3]].map(([x, z], k) => ({ type: 'snow_pole', x, z, rot: k * 1.3, block: false })),
+    ...[[2.2, 147.4], [6.9, 152.8], [12.63, 147.99], [14.9, 136.3], [19.8, 141.6], [23, 128.8], [27.56, 135.3], [32.1, 129], [33.26, 136.81],
+      [38.4, 130.4], [35.6, 137.1], [46.87, 133.92], [45.7, 141.3]].map(([x, z], k) => ({ type: 'snow_pole', x, z, rot: k * 1.3, block: false })),
   ],
   structures: [
     // --- north landmass: the relay station (objective) and the camp

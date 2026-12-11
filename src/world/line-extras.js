@@ -74,6 +74,9 @@ export const LINE_EXTRAS = {
       { kind: 'vehicle', gauge: 1.35, passes: 2, strength: 0.85, pts: [[14, 18.8], [16.5, 15.6], [19.2, 13]] },          // the Kubelwagen
       { kind: 'vehicle', gauge: 1.1, passes: 2, strength: 0.8, pts: [[27.2, 10.4], [31, 11.2], [34.2, 12.2]] },        // the BMW combination
     ],
+    // the coast road's ruts keep the swerve they took round the snow pole that stood on the carriageway at the bend until
+    // the placement review set it out on its verge (12-10): the snow look stays as drawn
+    keepOuts: [{ x: 27.9, z: 134.1 }],
   },
   // ---- M2 A Quiet Blow-Up (Stamsund): escape road rut pairs, the village path, the gate's truck line
   m02: {

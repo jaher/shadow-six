@@ -1,0 +1,7 @@
+{
+ "about": "m01's coast-road and camp-track rut model on master 7c55b16be (before the placement review moved its furniture): sha1[0:16] of JSON.stringify(pretrampleRoads(net, {missionId, W, D, obstacles: roadObstacles(m01, net)})) and of the courses' lanes (id, kind, lanes after laneDetours) from buildRoadModel; typed arrays as arrays. The snow look is frozen: a moved prop must not change them (line extras keepOuts). Regenerate only for an intended change of the rut model.",
+ "ruts": "c2de72d4e2b629d2",
+ "lanes": "7d0f26183c8b8d15",
+ "nRuts": 11,
+ "nCourses": 11
+}

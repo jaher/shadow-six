@@ -9,6 +9,8 @@ import { mergeManifest, EXTRA_MANIFESTS } from '../../src/art/building-library.j
 import { buildWall } from '../../src/art/dressing.js';
 import { isSmokeAnchor } from '../../src/art/chimney-flues.js';
 import { MISSIONS } from '../../src/missions/index.js';
+import { normalizeRoadNetwork, roadObstacles, pretrampleRoads, buildRoadModel } from '../../src/world/roads.js';
+import { createHash } from 'node:crypto';
 
 const P = (f) => new URL(`../../${f}`, import.meta.url);
 const merged = () => {
@@ -94,4 +96,33 @@ test('art m01: the set dressing stays ≥ 1.5 m off every route and solution leg
     for (const q of [...m01.enemies, ...m01.commandos, ...m01.vehicles]) assert.ok(Math.hypot(q.x - s.x, q.z - s.z) - r >= 3, `${id} vs ${q.id ?? q.role}`);
   }
   assert.ok(m01.furniture.every((f) => f.block === false));
+});
+
+test('art m01: the coast road\'s snow poles stand on its verges, clear of the lamp and telegraph posts (placement review 2026-12-10)', () => {
+  const road = m01.terrain.find((t) => t.type === 'path' && t.terrain === 'road');
+  const hw = road.width / 2;
+  const segs = road.points.slice(1).map((b, i) => [road.points[i], b]);
+  const poles = m01.furniture.filter((f) => f.type === 'snow_pole');
+  const posts = [...m01.furniture.filter((f) => f.type !== 'snow_pole'), ...m01.structures.filter((s) => s.type === 'telegraph_pole')];
+  assert.equal(poles.length, 13);
+  for (const p of poles) {
+    const off = Math.min(...segs.map(([a, b]) => segD(p.x, p.z, a, b)));
+    // (master had one 0.54 m inside the carriageway at the bend, (27.9, 134.1): the ruts swerved round it)
+    assert.ok(off >= hw + 0.2, `snow pole (${p.x}, ${p.z}) ${off.toFixed(2)} m off the road's centre line: on the road`);
+    for (const q of posts) assert.ok(Math.hypot(q.x - p.x, q.z - p.z) >= 2, `snow pole (${p.x}, ${p.z}) beside the ${q.type} at (${q.x}, ${q.z})`);
+  }
+});
+
+test('art m01: the placement review leaves the snow\'s ruts as master drew them (rut model = master fixture; keep-out where snow pole #6 stood on the road)', () => {
+  const fx = JSON.parse(readFileSync(new URL('./fixtures/m01-ruts-master.json', import.meta.url)));
+  const rep = (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v);
+  const h = (o) => createHash('sha1').update(JSON.stringify(o, rep)).digest('hex').slice(0, 16);
+  const net = normalizeRoadNetwork(m01), obs = roadObstacles(m01, net);
+  const ruts = pretrampleRoads(net, { missionId: 'm01', W: m01.size[0], D: m01.size[1], obstacles: obs });
+  const lanes = buildRoadModel(net, m01.size[0], m01.size[1], undefined, obs).courses.map((c) => ({ id: c.id, kind: c.kind, lanes: c.lanes || null }));
+  assert.equal(ruts.length, fx.nRuts);
+  assert.equal(lanes.length, fx.nCourses);
+  assert.equal(h(ruts), fx.ruts, 'the pretrampled ruts differ from master\'s');
+  assert.equal(h(lanes), fx.lanes, 'the rut lanes (swerves) differ from master\'s');
+  assert.ok(obs.some((o) => o.r != null && Math.hypot(o.x - 27.9, o.z - 134.1) < 1e-9), 'the keep-out at snow pole #6\'s old spot');
 });
