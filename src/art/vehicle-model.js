@@ -22,6 +22,7 @@
 
 import * as THREE from 'three';
 import { loadVehicleLibrary, preloadVehicles, createVehicleVisual, vehicleLibraryReady, resolveVehicle, setVehicleZoom, setVehicleTextureQuality, liveVehicleVisuals } from './vehicle-library.js';
+import { setWindingMap } from './snow-winding.js';
 import { resolveLighting } from '../engine/lighting.js';
 import { applyCanvasCover, applyCanvasCoverG } from './cloth-wind.js';
 import { runSliced } from '../engine/slice.js';
@@ -136,6 +137,7 @@ export const vehicleArtContext = () => ({ ready: S.ready, disabled: S.disabled, 
 export async function prepareVehicleArt(def, o = {}) {
   S.theater = def?.theater || 'temperate';
   S.mission = def?.id ?? null;
+  setWindingMap(S.mission); // a snow map draws the library files as master did (art/snow-winding.js)
   S.log = [];
   try { S.night = !!resolveLighting(S.theater, def?.lighting || null)?.night; } catch { S.night = S.theater === 'night'; }
   if (typeof fetch !== 'function' || typeof document === 'undefined') return (S.ready = false);

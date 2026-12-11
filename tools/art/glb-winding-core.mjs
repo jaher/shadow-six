@@ -473,10 +473,61 @@ export function analyse(doc, opts = {}) {
     if (close.size) { const u = closes.get(key) || new Set(); for (const t of close) u.add(t); closes.set(key, u); }
     if (rows.length) report.push({ prim: prs.indexOf(x.pr), key, mesh: x.pr.mesh, p: x.pr.prim, mat: x.pr.matName, tris: g.tris.length / 3, rows });
   });
+  // (`twinAll`: pr → every triangle of the primitive gets a twin — a row of small open shells the views at 640 px see
+  // only as slivers between them: house_halftimber_d's ridge tiles, M21 bk_e)
+  if (opts.twinAll) live.forEach((x) => {
+    if (!x.count || done(x.pr) || !opts.twinAll(x.pr)) return;
+    const key = `${x.pr.mesh}:${x.pr.prim}`, u = closes.get(key) || new Set();
+    for (let t = 0; t < x.g.tris.length / 3; t++) u.add(t);
+    closes.set(key, u);
+  });
   for (const [k, c] of closes) { const f = flips.get(k); if (f) for (const t of f) c.delete(t); if (!c.size) closes.delete(k); }
-  const held = guardChanges(live, pa, flips, closes, opts);
+  // (`twinMats`: key → wanted? — twins only where the game shows the other side, decided before the guards weigh them)
+  if (opts.twinMats) for (const k of [...closes.keys()]) { const x = live.find((q) => `${q.pr.mesh}:${q.pr.prim}` === k); if (!x || !opts.twinMats(x.pr)) closes.delete(k); }
+  const pre = [];
+  if (opts.lock) pre.push(...lockState(live, pa, flips, closes, opts.lock));
+  const held = [...pre, ...guardChanges(live, pa, flips, closes, opts)];
   const skipped = geos.filter((x) => x.skip).map((x) => ({ prim: prs.indexOf(x.pr), mat: x.pr.matName, why: x.why }));
-  return { prims: prs, flips, closes, report, skipped, px: cam?.px, held };
+  const out = { prims: prs, flips, closes, report, skipped, px: cam?.px, held };
+  if (opts.lock) {
+    // what the analysis adds to the file's present state (`lock`): the changes still to make
+    const minus = (m, l) => { const o = new Map(); for (const [k, s] of m) { const r = new Set([...s].filter((t) => !l.get(k)?.has(t))); if (r.size) o.set(k, r); } return o; };
+    out.delta = { flips: minus(flips, opts.lock.flips), closes: minus(closes, opts.lock.closes) };
+  }
+  return out;
+}
+
+/**
+ * The file's present state as the base of the analysis (`lock`: { flips, closes }, key → authored triangles a fixed file
+ * has turned / twinned — fileState): kept whole (the guards never drop it), and the analysis adds only patches that agree
+ * with it — no patch turned that the file twinned (its twin would face the same way, flush), no twin of a triangle whose
+ * turn the analysis and the file see differently. Merges the lock into `flips` / `closes` (in place); returns what it
+ * held back [{key, why, tris}].
+ */
+function lockState(live, pa, flips, closes, lock) {
+  const held = [];
+  const keyOf = (x) => `${x.pr.mesh}:${x.pr.prim}`;
+  live.forEach((x, li) => {
+    const key = keyOf(x), f = flips.get(key), c = closes.get(key), lf = lock.flips.get(key), lc = lock.closes.get(key);
+    const { patch, patches: ps } = pa[li];
+    if (f && lc) {
+      const bad = new Set();
+      for (const t of f) if (!lf?.has(t) && lc.has(t)) bad.add(patch[t]);
+      let n = 0;
+      for (const p of bad) for (const t of ps[p]?.tris || []) if (!lf?.has(t) && f.delete(t)) { n++; c?.delete(t); }
+      if (n) held.push({ key, why: 'twinned in the file', tris: n });
+    }
+    if (c) {
+      let n = 0;
+      for (const t of [...c]) if (!lc?.has(t) && !!lf?.has(t) !== !!f?.has(t)) { c.delete(t); n++; }
+      if (n) held.push({ key, why: 'turned otherwise in the file', tris: n });
+    }
+    const add = (m, l) => { if (!l?.size) return; let s = m.get(key); if (!s) m.set(key, s = new Set()); for (const t of l) s.add(t); };
+    add(flips, lf); add(closes, lc);
+    if (flips.get(key)?.size === 0) flips.delete(key);
+    if (closes.get(key)?.size === 0) closes.delete(key);
+  });
+  return held;
 }
 
 /**
@@ -500,11 +551,13 @@ function guardChanges(live, pa, flips, closes, opts) {
   const byKey = new Map(live.map((x, li) => [keyOf(x), li]));
   const fn = [0, 0, 0];
   const nrm = (g, t, rev) => { faceN(g, t, fn); const l = Math.hypot(fn[0], fn[1], fn[2]) || 1; const s = rev ? -1 : 1; return [s * fn[0] / l, s * fn[1] / l, s * fn[2] / l]; };
+  // (`lock`: the file's present state — never dropped: lockState)
+  const lf = (key, t) => !!opts.lock?.flips.get(key)?.has(t), lc = (key, t) => !!opts.lock?.closes.get(key)?.has(t);
   const dropPatch = (key, t, why) => {
     const li = byKey.get(key), { patch, patches: ps } = pa[li], P = ps[patch[t]];
     const f = flips.get(key), c = closes.get(key);
     let n = 0;
-    for (const u of P ? P.tris : [t]) { if (f?.delete(u)) n++; if (c?.delete(u)) n++; }
+    for (const u of P ? P.tris : [t]) { if (!lf(key, u) && f?.delete(u)) n++; if (!lc(key, u) && c?.delete(u)) n++; }
     if (f && !f.size) flips.delete(key); if (c && !c.size) closes.delete(key);
     if (n) held.push({ key, why, tris: n });
     return n;
@@ -572,6 +625,7 @@ function guardChanges(live, pa, flips, closes, opts) {
     for (const r of faces) {
       if (!r.changed) continue;
       const key = keyOf(live[r.li]);
+      if (r.twin ? lc(key, r.t) : lf(key, r.t)) continue; // (the file's own change: a fixed obstacle, never dropped)
       if (r.twin ? !closes.get(key)?.has(r.t) : !flips.get(key)?.has(r.t)) continue; // (held this pass already)
       const mat = live[r.li].pr.matName;
       // how far behind its plane the changed face may end (a twin: up to TWIN_LEVELS levels, applyFixes separateTwins)
@@ -583,14 +637,16 @@ function guardChanges(live, pa, flips, closes, opts) {
           if (seen.has(j)) continue;
           seen.add(j);
           const q = faces[j];
-          if (q.li === r.li || live[q.li].pr.matName === mat) continue;
+          // (`coplanarAny`: a face of its own material counts too — paint on paint, its texture a few texels off; only the
+          // changed triangle's own face and twin do not)
+          if (opts.coplanarAny ? q.li === r.li && q.t === r.t : q.li === r.li || live[q.li].pr.matName === mat) continue;
           if (r.n[0] * q.n[0] + r.n[1] * q.n[1] + r.n[2] * q.n[2] < 0.999) continue;
           if (q.twin && !closes.get(keyOf(live[q.li]))?.has(q.t)) continue; // (a twin held back this pass)
           // (two twins of a pair already flush in master — both may move: either may end behind its plane)
           if (coplanarOverlap(live[r.li].g, r.t, live[q.li].g, q.t, r.n, back, q.twin ? TWIN_LEVELS * TWIN_GAP : 0) > 1e-5) { hit = true; return; }
         }
       });
-      if (hit) dropped += dropPatch(key, r.t, 'coplanar with another material');
+      if (hit) dropped += dropPatch(key, r.t, opts.coplanarAny ? 'coplanar with another face' : 'coplanar with another material');
     }
     if (!dropped) break;
   }
@@ -657,7 +713,9 @@ export function octNegate(x, y, one) {
 /**
  * Apply the fixes to the doc (keys `${mesh}:${prim}`): `flips` → the triangles' winding reversed; `closes` → each
  * triangle gets a reversed twin (new vertices copied from its own, normals negated, appended after the primitive's
- * own vertices and indices). Returns { glb: Buffer, stats, dirty }.
+ * own vertices and indices); `copies` → attribute values written to given vertices (twinAoPairs). Returns { glb: Buffer, stats,
+ * dirty, dups: key → the vertices copied for turned triangles, negs: key → the vertices whose normal / handedness was negated
+ * in place } (writeSnowRecords reads the last two).
  */
 /** How far a twin is set apart from an overlapping coplanar twin, a level (m). */
 export const TWIN_GAP = 0.0015;
@@ -696,7 +754,7 @@ function pointTriDist(p, T) {
 /** The guard's reach behind a twin's plane, in twin levels (a primitive's coplanar twins rarely take more). */
 const TWIN_LEVELS = 3;
 
-export function applyFixes(doc, flips = new Map(), closes = new Map()) {
+export function applyFixes(doc, flips = new Map(), closes = new Map(), copies = new Map(), caps = new Map(), images = new Map()) {
   if (!MeshoptEncoder) throw new Error('applyFixes: the meshoptimizer encoder is not loaded (await init({ encoder: true }))');
   const prs = primitives(doc);
   const byKey = new Map();
@@ -831,6 +889,7 @@ export function applyFixes(doc, flips = new Map(), closes = new Map()) {
   }
   // ---- flips
   const negated = new Set();
+  const negs = new Map(); // key → { NORMAL: [v…], TANGENT: [v…] } turned in place (the snow record restores them)
   for (const [key, set] of flips) {
     const pr = byKey.get(key), p = pr.p, g = primGeometry(doc, pr);
     const nt = g.tris.length / 3;
@@ -876,6 +935,8 @@ export function applyFixes(doc, flips = new Map(), closes = new Map()) {
         if (ai == null || negated.has(`${ai}:${v}`)) continue;
         negated.add(`${ai}:${v}`);
         negate(ai, v, isTan);
+        let ng = negs.get(key); if (!ng) negs.set(key, ng = { NORMAL: [], TANGENT: [] });
+        ng[attr].push(v);
         if (!isTan) stats.verts++;
       }
     }
@@ -899,6 +960,69 @@ export function applyFixes(doc, flips = new Map(), closes = new Map()) {
     });
     grow(p.indices, extra);
     stats.closedTris += tris.length; stats.newVerts += verts.length;
+  }
+  // ---- values written in the codec's own form (`copies` values, caps): a float plain or meshopt EXPONENTIAL (m · 2^e,
+  // e = −22: exact for |x| < 2, decodes to x on a 2^−22 grid), an OCTAHEDRAL normal / tangent (meshopt encodeFilterOct:
+  // x, y on the octahedron, `one`; a tangent's handedness as given), a normalized integer rounded
+  const writeVal = (attr, ai, to, xs) => {
+    const a = J.accessors[ai], st = strideOf(a), B = raw(a.bufferView), o = a.byteOffset || 0;
+    const filt = J.bufferViews[a.bufferView].extensions?.EXT_meshopt_compression?.filter || 'NONE', cs = COMP[a.componentType].BYTES_PER_ELEMENT;
+    const dv = new DataView(B.buffer, B.byteOffset, B.byteLength);
+    const S = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 }[a.componentType];
+    const put = (c, v) => ({ 5120: () => dv.setInt8(o + to * st + c * cs, v), 5121: () => dv.setUint8(o + to * st + c * cs, v), 5122: () => dv.setInt16(o + to * st + c * cs, v, true), 5123: () => dv.setUint16(o + to * st + c * cs, v, true) })[a.componentType]();
+    if (filt === 'OCTAHEDRAL') {
+      const [x, y, z] = xs, l = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1, nx = x / l, ny = y / l;
+      const u = z >= 0 ? nx : (1 - Math.abs(ny)) * (nx >= 0 ? 1 : -1), v = z >= 0 ? ny : (1 - Math.abs(nx)) * (ny >= 0 ? 1 : -1);
+      const q = (f) => Math.trunc(f * S + (f >= 0 ? 0.5 : -0.5));
+      put(0, q(u)); put(1, q(v)); put(2, S);
+      if (xs.length > 3) put(3, q(xs[3]));
+      return;
+    }
+    xs.forEach((x, c) => {
+      const at = o + to * st + c * cs;
+      if (a.componentType === 5126 && filt === 'EXPONENTIAL') { const m = Math.round(x * 4194304); if (Math.abs(m) >= 8388608) throw new Error('values: out of the exponent range'); dv.setInt32(at, ((-22 & 0xff) << 24) | (m & 0xffffff), true); }
+      else if (a.componentType === 5126 && filt === 'NONE') dv.setFloat32(at, x, true);
+      else if (a.normalized && filt === 'NONE') put(c, Math.round(x * S));
+      else throw new Error(`values: ${attr} stored as ${a.componentType} ${filt}`);
+    });
+  };
+  // ---- slab caps (`caps`: key → [{ verts: [a, b, b2, a2] wound to face out, n: [x, y, z], t: [x, y, z], uv1? }] in the
+  // node's own frame — slabCaps): a quad of copies of the two sheets' edge corners closing the open edge between them
+  for (const [key, list] of caps) {
+    const p = byKey.get(key).p, I0 = J.accessors[p.indices], isz = COMP[I0.componentType].BYTES_PER_ELEMENT;
+    const tris = [];
+    for (const q of list) {
+      const tan = p.attributes.TANGENT != null ? q.verts.map((v) => { const A = J.accessors[p.attributes.TANGENT], st = strideOf(A), B = raw(A.bufferView), dv = new DataView(B.buffer, B.byteOffset, B.byteLength), cs = COMP[A.componentType].BYTES_PER_ELEMENT, at = (A.byteOffset || 0) + v * st + 3 * cs; const w = cs === 1 ? dv.getInt8(at) : dv.getInt16(at, true); return w >= 0 ? 1 : -1; }) : null;
+      const map = dupVerts(p, q.verts), ids = q.verts.map((v) => map.get(v));
+      ids.forEach((v, i) => {
+        if (p.attributes.NORMAL != null) writeVal('NORMAL', p.attributes.NORMAL, v, q.n);
+        if (tan) writeVal('TANGENT', p.attributes.TANGENT, v, [...q.t, tan[i]]);
+        if (q.uv1 && p.attributes.TEXCOORD_1 != null) writeVal('TEXCOORD_1', p.attributes.TEXCOORD_1, v, q.uv1);
+      });
+      tris.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
+    }
+    const ia = J.accessors[p.indices];
+    if (isz === 2 && Math.max(...tris) > 65535) throw new Error('caps overflow 16-bit indices');
+    const extra = new Uint8Array(tris.length * isz), edv = new DataView(extra.buffer);
+    tris.forEach((v, i) => (isz === 2 ? edv.setUint16(i * 2, v, true) : edv.setUint32(i * 4, v, true)));
+    grow(p.indices, extra);
+    stats.capTris = (stats.capTris || 0) + tris.length / 3;
+    void ia;
+  }
+  // ---- attribute values copied from one vertex to another (`copies`: key → { attr, pairs: [[to, from], …] }, the
+  // codec's own values: what the copy decodes to is the source's, exactly — twinAoPairs)
+  for (const [key, { attr, pairs = [], values = [] }] of copies) {
+    const p = byKey.get(key)?.p, ai = p?.attributes[attr];
+    if (ai == null) throw new Error(`copies ${key}: no ${attr}`);
+    const a = J.accessors[ai], st = strideOf(a), B = raw(a.bufferView), o = a.byteOffset || 0;
+    for (const [to, from] of pairs) B.copyWithin(o + to * st, o + from * st, o + (from + 1) * st);
+    for (const [to, xs] of values) writeVal(attr, ai, to, xs); // (`values`: [[vertex, [x, y, …]], …])
+    stats.copied = (stats.copied || 0) + pairs.length + values.length;
+  }
+  // ---- images (`images`: bufferView → new bytes, e.g. a repainted AO map): a plain view, re-laid with the others
+  for (const [bv, bytes] of images) {
+    if (J.bufferViews[bv].extensions?.EXT_meshopt_compression) throw new Error('images: a compressed view');
+    dirty.set(bv, new Uint8Array(bytes));
   }
   // ---- re-encode the dirty views; the fallback buffer's layout and the binary buffer re-laid in the same order
   for (const [i, B] of dirty) {
@@ -939,7 +1063,7 @@ export function applyFixes(doc, flips = new Map(), closes = new Map()) {
   }
   const bin = Buffer.concat(parts);
   J.buffers[0].byteLength = bin.length;
-  return { glb: writeGlb(J, bin), stats, dirty: [...dirty.keys()], dups };
+  return { glb: writeGlb(J, bin), stats, dirty: [...dirty.keys()], dups, negs };
 }
 
 /**
@@ -1121,6 +1245,480 @@ export function writeRecords(master, doc) {
     n++;
   }));
   return { glb: writeGlb(J, doc.bin), n };
+}
+
+// ------------------------------------------------------------------ twins' baked occlusion
+/**
+ * The baked AO (an occlusionTexture on TEXCOORD_1) of a face exported inside out was baked from inside its part: black.
+ * Its reversed twin copies that texel and draws black where the game now shows it (M08 bridge_timber_trestle: the X
+ * braces' inverted long sides, near-black from yaw 195 — 39 % of its timber faces sit on texels ≈ 0: three lights a
+ * face's ambient by its AO, so a side away from the sun had none). Each twin patch (twins joined by their vertices)
+ * reads one texel instead: the TEXCOORD_1 of the nearest corner (≤ `maxDist` of the patch's centre) of an authored face
+ * of its primitive — neither twinned nor turned (those were inverted when the AO was baked) — whose own texel is lit
+ * (≥ `min`, the darkest of its 5 × 5 texels), the part's side across the bar first (its normal against the twin's:
+ * the side the twin stands for, baked from outside). `ao(textureIndex)` → { w, h, px: Uint8Array } decodes the
+ * occlusion image (L8). `originals`: the authored faces of those primitives baked black (mean < `black`) too — see below.
+ * Returns key → { attr: 'TEXCOORD_1', values: [[vertex, [u, v]], …], patches, darkOrig: authored patches moved,
+ * dark: patches on a dark texel (their triangles' centres, mean < `min`: the only ones moved), unmatched: of them read
+ * from farther than `maxDist` } for
+ * applyFixes `copies`.
+ */
+export function twinAoPairs(doc, { ao, maxDist = 1, min = 0.3, oppositeDot = 0.9, originals = false, black = 0.1 } = {}) {
+  const state = fileState(doc, { lenient: true }), out = new Map(), seen = new Set(), fn = [0, 0, 0];
+  for (const pr of primitives(doc)) {
+    const key = `${pr.mesh}:${pr.prim}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const rec = pr.p.extras?.[RECORD], occ = pr.mat?.occlusionTexture;
+    if (!rec || !occ || (occ.texCoord ?? 0) !== 1 || pr.p.attributes.TEXCOORD_1 == null) continue;
+    const g = primGeometry(doc, pr), nt = g.tris.length / 3;
+    if (nt <= rec.tris) continue;
+    const img = ao(occ.index), U = doc.accessor(pr.p.attributes.TEXCOORD_1);
+    // (a texel and its neighbours within `r`: the darkest — a corner of an island must not sit on its gutter, which the
+    // coarser mip levels blend in)
+    const at = (u, v, r) => {
+      const x0 = Math.floor(u * img.w), y0 = Math.floor(v * img.h);
+      let m = 255;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        const x = Math.min(img.w - 1, Math.max(0, x0 + dx)), y = Math.min(img.h - 1, Math.max(0, y0 + dy));
+        m = Math.min(m, img.px[y * img.w + x]);
+      }
+      return m / 255;
+    };
+    const unit = (t) => { faceN(g, t, fn); const l = Math.hypot(fn[0], fn[1], fn[2]) || 1; return [fn[0] / l, fn[1] / l, fn[2] / l]; };
+    const tw = state.closes.get(key) || new Set(), turned = state.flips.get(key) || new Set();
+    const C = maxDist, H = new Map(), cuv = (t) => [0, 1].map((c) => (U.get(g.tris[t * 3], c) + U.get(g.tris[t * 3 + 1], c) + U.get(g.tris[t * 3 + 2], c)) / 3);
+    const cpos = (t) => [0, 1, 2].map((d) => (g.P[g.tris[t * 3] * 3 + d] + g.P[g.tris[t * 3 + 1] * 3 + d] + g.P[g.tris[t * 3 + 2] * 3 + d]) / 3);
+    for (let t = 0; t < rec.tris; t++) {
+      if (tw.has(t) || turned.has(t)) continue;
+      const uv = cuv(t);
+      if (at(uv[0], uv[1], img.w >= 1024 ? 1 : 0) < min) continue; // (a coarse LOD's map: islands a few texels wide)
+      const c = cpos(t), cell = c.map((x) => Math.floor(x / C)).join(',');
+      let l = H.get(cell); if (!l) H.set(cell, l = []); l.push([c, unit(t), uv]);
+    }
+    // twin patches: twins joined by their (copied) vertices
+    const par = new Map(), f = (a) => { while (par.get(a) !== a) { par.set(a, par.get(par.get(a))); a = par.get(a); } return a; };
+    for (let u = rec.tris; u < nt; u++) for (let k = 0; k < 3; k++) { const v = g.tris[u * 3 + k]; if (!par.has(v)) par.set(v, v); }
+    for (let u = rec.tris; u < nt; u++) { const a = f(g.tris[u * 3]); for (let k = 1; k < 3; k++) par.set(f(g.tris[u * 3 + k]), a); }
+    const patches = new Map();
+    const addTo = (P, u) => {
+      const n = unit(u), c = cpos(u), uv = cuv(u);
+      for (let k = 0; k < 3; k++) P.verts.add(g.tris[u * 3 + k]);
+      for (let d = 0; d < 3; d++) { P.n[d] += n[d]; P.c[d] += c[d]; }
+      P.k++; P.ao += at(uv[0], uv[1], 0); P.nt++; // (its own texel: the triangles' centres)
+    };
+    for (let u = rec.tris; u < nt; u++) {
+      const r = f(g.tris[u * 3]);
+      let P = patches.get(r); if (!P) patches.set(r, P = { verts: new Set(), n: [0, 0, 0], c: [0, 0, 0], k: 0, ao: 0, nt: 0, twin: true });
+      addTo(P, u);
+    }
+    // (`originals`: the authored faces baked black too — a face the AO bake saw from inside an overlapping part, e.g. the
+    // trestle's X braces, one diagonal's faces inside the other's: their patches (one plane, joined by vertices no other
+    // face uses) read a lit texel of a face of their own facing beside them)
+    const orig = [];
+    if (originals) {
+      const op = new Map(), fo = (a) => { while (op.get(a) !== a) { op.set(a, op.get(op.get(a))); a = op.get(a); } return a; };
+      const useT = new Map(); // vertex → triangles using it (authored)
+      for (let t = 0; t < rec.tris; t++) for (let k = 0; k < 3; k++) { const v = g.tris[t * 3 + k]; let l = useT.get(v); if (!l) useT.set(v, l = []); l.push(t); }
+      for (let t = 0; t < rec.tris; t++) if (!tw.has(t) && !turned.has(t)) op.set(t, t);
+      // (joined over a shared EDGE: the two diagonals of an X brace touch at a corner and are lit differently)
+      const byEdge = new Map(), ek = (u, v) => (u < v ? `${u}_${v}` : `${v}_${u}`);
+      for (const t of op.keys()) for (let k = 0; k < 3; k++) { const e = ek(g.tris[t * 3 + k], g.tris[t * 3 + (k + 1) % 3]); let l = byEdge.get(e); if (!l) byEdge.set(e, l = []); l.push(t); }
+      for (const l of byEdge.values()) for (let i = 1; i < l.length; i++) {
+        const a = l[0], b = l[i], na = unit(a), nb = unit(b);
+        if (na[0] * nb[0] + na[1] * nb[1] + na[2] * nb[2] > 0.99) op.set(fo(b), fo(a));
+      }
+      const groups = new Map();
+      for (const t of op.keys()) { const r = fo(t); let l = groups.get(r); if (!l) groups.set(r, l = []); l.push(t); }
+      for (const ts of groups.values()) {
+        const set = new Set(ts);
+        if (ts.some((t) => [0, 1, 2].some((k) => useT.get(g.tris[t * 3 + k]).some((u) => !set.has(u))))) continue; // (a vertex shared with another face)
+        const P = { verts: new Set(), n: [0, 0, 0], c: [0, 0, 0], k: 0, ao: 0, nt: 0, twin: false };
+        for (const t of ts) addTo(P, t);
+        if (P.ao / P.nt < black) orig.push(P);
+      }
+    }
+    const values = [];
+    let unmatched = 0, dark = 0, darkOrig = 0;
+    for (const P of [...patches.values(), ...orig]) {
+      if (P.ao / P.nt >= min) continue; // (lit already: left as it is)
+      if (P.twin) dark++; else darkOrig++;
+      const c = P.c.map((x) => x / P.k), l = Math.hypot(P.n[0], P.n[1], P.n[2]) || 1, n = P.n.map((x) => x / l), b = c.map((x) => Math.floor(x / C));
+      // a twin: the side across first (its normal against the twin's); an authored face: its own facing first
+      const pref = (m) => { const d = m[0] * n[0] + m[1] * n[1] + m[2] * n[2]; return P.twin ? d <= -oppositeDot : d >= oppositeDot; };
+      let best = null, bd = Infinity;
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        for (const [q, m, uv] of H.get(`${b[0] + dx},${b[1] + dy},${b[2] + dz}`) || []) {
+          const d = Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]);
+          if (d > maxDist) continue;
+          const score = d + (pref(m) ? 0 : maxDist);
+          if (score < bd) { bd = score; best = uv; }
+        }
+      }
+      if (!best) {
+        // (none near: the nearest lit face of the primitive anywhere, the preferred facing first)
+        for (const l of H.values()) for (const [q, m, uv] of l) {
+          const score = Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]) + (pref(m) ? 0 : maxDist);
+          if (score < bd) { bd = score; best = uv; }
+        }
+        unmatched++;
+      }
+      if (!best) continue;
+      for (const v of P.verts) values.push([v, best]);
+    }
+    if (values.length || dark || darkOrig) out.set(key, { attr: 'TEXCOORD_1', values: values.sort((x, y) => x[0] - y[0]), patches: patches.size, dark, darkOrig, unmatched });
+  }
+  return out;
+}
+
+/**
+ * The baked AO of an asset whose faces were baked black from inside an overlapping part (bridge_timber_trestle: one
+ * diagonal of each X brace inside the other, 39 % of its timber faces on texels near 0 — three lights a face's ambient
+ * by its AO, so every brace side away from the sun drew black, in master too): every authored face whose AO is black at
+ * its three corners and its centre (< `black`) gets its region of the AO image painted with the texel of the nearest
+ * lit face of its own facing (its twins, which share the region, with it). `ao(textureIndex)` → { w, h, px } (L8).
+ * Returns Map(textureIndex → { w, h, px: the painted copy, faces, pixels }).
+ */
+export function aoRepaint(doc, { ao, black = 0.1, min = 0.3 } = {}) {
+  const out = new Map(), seen = new Set(), fn = [0, 0, 0];
+  for (const pr of primitives(doc)) {
+    const key = `${pr.mesh}:${pr.prim}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const occ = pr.mat?.occlusionTexture;
+    if (!occ || (occ.texCoord ?? 0) !== 1 || pr.p.attributes.TEXCOORD_1 == null) continue;
+    const g = primGeometry(doc, pr);
+    if (!g) continue;
+    const rec = pr.p.extras?.[RECORD], nt = rec ? rec.tris : g.tris.length / 3, T = g.tris, U = doc.accessor(pr.p.attributes.TEXCOORD_1);
+    if (!out.has(occ.index)) { const im = ao(occ.index); out.set(occ.index, { w: im.w, h: im.h, src: im.px, px: Uint8Array.from(im.px), faces: 0, pixels: 0 }); }
+    const O = out.get(occ.index), w = O.w, h = O.h;
+    const at = (u, v) => O.src[Math.min(h - 1, Math.max(0, Math.floor(v * h))) * w + Math.min(w - 1, Math.max(0, Math.floor(u * w)))] / 255;
+    const unit = (t) => { faceN(g, t, fn); const l = Math.hypot(fn[0], fn[1], fn[2]) || 1; return [fn[0] / l, fn[1] / l, fn[2] / l]; };
+    const uvs = (t) => [0, 1, 2].map((k) => [U.get(T[t * 3 + k], 0), U.get(T[t * 3 + k], 1)]);
+    const cen = (t) => [0, 1, 2].map((d) => (g.P[T[t * 3] * 3 + d] + g.P[T[t * 3 + 1] * 3 + d] + g.P[T[t * 3 + 2] * 3 + d]) / 3);
+    const lit = [], dark = [];
+    for (let t = 0; t < nt; t++) {
+      const q = uvs(t), c = [(q[0][0] + q[1][0] + q[2][0]) / 3, (q[0][1] + q[1][1] + q[2][1]) / 3];
+      const vals = [...q.map(([u, v]) => at(u, v)), at(c[0], c[1])];
+      if (at(c[0], c[1]) >= min) lit.push([cen(t), unit(t), Math.round(at(c[0], c[1]) * 255)]);
+      else if (Math.max(...vals) < black) dark.push(t);
+    }
+    if (!lit.length) continue;
+    for (const t of dark) {
+      const c = cen(t), n = unit(t);
+      let best = null, bd = Infinity;
+      for (const [q, m, val] of lit) {
+        const d = Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]) + (m[0] * n[0] + m[1] * n[1] + m[2] * n[2] >= 0.9 ? 0 : 1);
+        if (d < bd) { bd = d; best = val; }
+      }
+      // the face's region of the image (pixel centres inside the triangle grown by ¾ px)
+      const P2 = uvs(t).map(([u, v]) => [u * w, v * h]);
+      const area = (P2[1][0] - P2[0][0]) * (P2[2][1] - P2[0][1]) - (P2[2][0] - P2[0][0]) * (P2[1][1] - P2[0][1]);
+      if (Math.abs(area) < 1e-9) continue;
+      const x0 = Math.max(0, Math.floor(Math.min(...P2.map((p) => p[0])) - 1)), x1 = Math.min(w - 1, Math.ceil(Math.max(...P2.map((p) => p[0])) + 1));
+      const y0 = Math.max(0, Math.floor(Math.min(...P2.map((p) => p[1])) - 1)), y1 = Math.min(h - 1, Math.ceil(Math.max(...P2.map((p) => p[1])) + 1));
+      const edge = (a, b, x, y) => ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.sign(area);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const px = x + 0.5, py = y + 0.5;
+        if (edge(P2[0], P2[1], px, py) >= -0.75 && edge(P2[1], P2[2], px, py) >= -0.75 && edge(P2[2], P2[0], px, py) >= -0.75) { if (O.px[y * w + x] !== best) { O.px[y * w + x] = best; O.pixels++; } }
+      }
+      O.faces++;
+    }
+  }
+  for (const [k, O] of out) { delete O.src; if (!O.faces) out.delete(k); }
+  return out;
+}
+
+// ------------------------------------------------------------------ open slabs closed
+/**
+ * A bar the kit exported as two parallel sheets with no faces along its edges (M08 bridge_timber_trestle's X braces:
+ * a front and a back face 6 cm apart): seen at an angle the eye looks into the open edge — master saw through it, the
+ * twins of round 2 showed the far sheet's inside, a dark slot in its shade (near-black from yaw 195). The open long
+ * edges get the face the bar lacks: a quad between the two sheets' edge corners (copies of them, the normal and tangent
+ * of the edge face, the AO texel of a lit face of the part beside it — `ao` as twinAoPairs), so the bar reads solid
+ * from every side. Sheets: a planar patch of authored triangles and one facing the other way `minGap`–`maxGap` behind
+ * it whose boundary corners are its own moved along the normal (≤ 1 mm); an edge ≥ `minLen` that no face closes yet.
+ * Returns key → [{ verts: [a, b, b2, a2], n, t, uv1 }] (the node's frame) for applyFixes `caps`.
+ */
+export function slabCaps(doc, { ao = null, minGap = 0.01, maxGap = 0.12, minLen = 0.12, min = 0.3, mats = null } = {}) {
+  const out = new Map(), seen = new Set(), fn = [0, 0, 0];
+  // every face of the file (any primitive), by 0.25 m cell: a strip some face already covers (a side face in another
+  // primitive) is no open edge
+  const all = [], CG = 0.25, grid = new Map();
+  for (const pr of primitives(doc)) {
+    const g = primGeometry(doc, pr);
+    if (!g) continue;
+    for (let t = 0; t < g.tris.length / 3; t++) {
+      const Tq = [0, 1, 2].map((k) => { const v = g.tris[t * 3 + k] * 3; return [g.P[v], g.P[v + 1], g.P[v + 2]]; });
+      const i = all.length; all.push(Tq);
+      const lo = [0, 1, 2].map((c) => Math.floor(Math.min(Tq[0][c], Tq[1][c], Tq[2][c]) / CG)), hi = [0, 1, 2].map((c) => Math.floor(Math.max(Tq[0][c], Tq[1][c], Tq[2][c]) / CG));
+      for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) { const k = `${x},${y},${z}`; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(i); }
+    }
+  }
+  /** Share of the quad (4 corners, normal m) some face lying within 2 mm of its plane covers. */
+  const covered = (Q, m) => {
+    const ax = Math.abs(m[0]) > Math.abs(m[1]) ? (Math.abs(m[0]) > Math.abs(m[2]) ? 0 : 2) : (Math.abs(m[1]) > Math.abs(m[2]) ? 1 : 2), iu = (ax + 1) % 3, iv = (ax + 2) % 3;
+    const d0 = m[0] * Q[0][0] + m[1] * Q[0][1] + m[2] * Q[0][2];
+    const area = (P2) => { let a = 0; for (let i = 0; i < P2.length; i++) { const p = P2[i], q = P2[(i + 1) % P2.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+    const quad = Q.map((p) => [p[iu], p[iv]]); if (area(quad) < 0) quad.reverse();
+    const qa = Math.abs(area(quad));
+    const lo = [0, 1, 2].map((c) => Math.floor((Math.min(...Q.map((p) => p[c])) - 0.003) / CG)), hi = [0, 1, 2].map((c) => Math.floor((Math.max(...Q.map((p) => p[c])) + 0.003) / CG));
+    const seen2 = new Set(); let cov = 0;
+    for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) for (const i of grid.get(`${x},${y},${z}`) || []) {
+      if (seen2.has(i)) continue; seen2.add(i);
+      const Tq = all[i];
+      if (Tq.some((p) => Math.abs(m[0] * p[0] + m[1] * p[1] + m[2] * p[2] - d0) > 0.002)) continue;
+      let poly = Tq.map((p) => [p[iu], p[iv]]); if (area(poly) < 0) poly.reverse();
+      for (let k = 0; k < 4 && poly.length; k++) {
+        const A = quad[k], B = quad[(k + 1) % 4], side = (p) => (B[0] - A[0]) * (p[1] - A[1]) - (B[1] - A[1]) * (p[0] - A[0]), o = [];
+        for (let j = 0; j < poly.length; j++) { const p = poly[j], q = poly[(j + 1) % poly.length], sp = side(p), sq = side(q); if (sp >= 0) o.push(p); if ((sp >= 0) !== (sq >= 0)) { const r = sp / (sp - sq); o.push([p[0] + (q[0] - p[0]) * r, p[1] + (q[1] - p[1]) * r]); } }
+        poly = o;
+      }
+      if (poly.length >= 3) cov += Math.abs(area(poly));
+    }
+    return qa > 0 ? cov / qa : 1;
+  };
+  for (const pr of primitives(doc)) {
+    const key = `${pr.mesh}:${pr.prim}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (mats && !mats.has(pr.matName)) continue;
+    const g = primGeometry(doc, pr);
+    if (!g) continue;
+    const rec = pr.p.extras?.[RECORD], nt = rec ? rec.tris : g.tris.length / 3, W = g.wid, P = g.P, T = g.tris;
+    const unit = (t) => { faceN(g, t, fn); const l = Math.hypot(fn[0], fn[1], fn[2]) || 1; return [fn[0] / l, fn[1] / l, fn[2] / l]; };
+    const N = Array.from({ length: nt }, (_, t) => unit(t));
+    // every welded edge of the authored triangles (a side face closes an edge between the sheets)
+    const edges = new Set(), ek = (u, v) => (u < v ? `${u}_${v}` : `${v}_${u}`);
+    for (let t = 0; t < T.length / 3; t++) for (let k = 0; k < 3; k++) edges.add(ek(W[T[t * 3 + k]], W[T[t * 3 + (k + 1) % 3]])); // (caps made before count: run again, nothing more)
+    // planar patches: joined over welded edges, one facing, one plane
+    const par = Int32Array.from({ length: nt }, (_, i) => i), f = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+    const byEdge = new Map();
+    for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) { const e = ek(W[T[t * 3 + k]], W[T[t * 3 + (k + 1) % 3]]); let l = byEdge.get(e); if (!l) byEdge.set(e, l = []); l.push(t); }
+    for (const l of byEdge.values()) for (let i = 1; i < l.length; i++) {
+      const a = l[0], b = l[i], d = N[a][0] * N[b][0] + N[a][1] * N[b][1] + N[a][2] * N[b][2];
+      if (d > 0.999) par[f(b)] = f(a);
+    }
+    const patches = new Map();
+    for (let t = 0; t < nt; t++) { const r = f(t); let l = patches.get(r); if (!l) patches.set(r, l = []); l.push(t); }
+    const vkey = (x, y, z) => `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)}`;
+    const vat = new Map(); // a position (mm) → [vertex, welded id]
+    for (let v = 0; v < g.nv; v++) { const k = vkey(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); if (!vat.has(k)) vat.set(k, []); vat.get(k).push(v); }
+    const find = (x, y, z, inPatch) => {
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        for (const v of vat.get(`${Math.round(x * 1000) + dx},${Math.round(y * 1000) + dy},${Math.round(z * 1000) + dz}`) || []) if (inPatch.has(v) && Math.hypot(P[v * 3] - x, P[v * 3 + 1] - y, P[v * 3 + 2] - z) <= 0.001) return v;
+      }
+      return -1;
+    };
+    const info = [...patches.values()].map((ts) => {
+      const n = N[ts[0]], verts = new Set(ts.flatMap((t) => [T[t * 3], T[t * 3 + 1], T[t * 3 + 2]]));
+      const cnt = new Map();
+      for (const t of ts) for (let k = 0; k < 3; k++) { const a = T[t * 3 + k], b = T[t * 3 + (k + 1) % 3], e = ek(W[a], W[b]); const c = cnt.get(e); cnt.set(e, c ? [c[0] + 1, a, b] : [1, a, b]); }
+      const boundary = [...cnt.values()].filter((c) => c[0] === 1).map((c) => [c[1], c[2]]);
+      const v0 = T[ts[0] * 3], d = n[0] * P[v0 * 3] + n[1] * P[v0 * 3 + 1] + n[2] * P[v0 * 3 + 2];
+      const c = [0, 1, 2].map((q) => [...verts].reduce((s2, v) => s2 + P[v * 3 + q], 0) / verts.size);
+      return { ts, n, d, verts, boundary, c };
+    });
+    // lit AO texels (`ao`): the authored faces' centres
+    const occ = pr.mat?.occlusionTexture, U = occ && (occ.texCoord ?? 0) === 1 && pr.p.attributes.TEXCOORD_1 != null ? doc.accessor(pr.p.attributes.TEXCOORD_1) : null;
+    const img = U && ao ? ao(occ.index) : null, lit = [];
+    if (img) for (let t = 0; t < nt; t++) {
+      const uv = [0, 1].map((q) => (U.get(T[t * 3], q) + U.get(T[t * 3 + 1], q) + U.get(T[t * 3 + 2], q)) / 3);
+      const x = Math.min(img.w - 1, Math.max(0, Math.floor(uv[0] * img.w))), y = Math.min(img.h - 1, Math.max(0, Math.floor(uv[1] * img.h)));
+      if (img.px[y * img.w + x] / 255 >= min) lit.push([[0, 1, 2].map((q) => (P[T[t * 3] * 3 + q] + P[T[t * 3 + 1] * 3 + q] + P[T[t * 3 + 2] * 3 + q]) / 3), uv]);
+    }
+    const litNear = (m) => { let best = null, bd = Infinity; for (const [q, uv] of lit) { const dd = Math.hypot(q[0] - m[0], q[1] - m[1], q[2] - m[2]); if (dd < bd) { bd = dd; best = uv; } } return best; };
+    // the node's frame: positions and directions back through its linear part
+    const M = pr.M, A3 = [[M[0], M[4], M[8]], [M[1], M[5], M[9]], [M[2], M[6], M[10]]];
+    const det = A3[0][0] * (A3[1][1] * A3[2][2] - A3[1][2] * A3[2][1]) - A3[0][1] * (A3[1][0] * A3[2][2] - A3[1][2] * A3[2][0]) + A3[0][2] * (A3[1][0] * A3[2][1] - A3[1][1] * A3[2][0]);
+    const inv = [
+      [(A3[1][1] * A3[2][2] - A3[1][2] * A3[2][1]) / det, (A3[0][2] * A3[2][1] - A3[0][1] * A3[2][2]) / det, (A3[0][1] * A3[1][2] - A3[0][2] * A3[1][1]) / det],
+      [(A3[1][2] * A3[2][0] - A3[1][0] * A3[2][2]) / det, (A3[0][0] * A3[2][2] - A3[0][2] * A3[2][0]) / det, (A3[0][2] * A3[1][0] - A3[0][0] * A3[1][2]) / det],
+      [(A3[1][0] * A3[2][1] - A3[1][1] * A3[2][0]) / det, (A3[0][1] * A3[2][0] - A3[0][0] * A3[2][1]) / det, (A3[0][0] * A3[1][1] - A3[0][1] * A3[1][0]) / det],
+    ];
+    // a normal goes through the inverse transpose; a tangent through the inverse (the node's linear part: rotation × scale)
+    const nrmLocal = (n) => { const r = [0, 1, 2].map((i) => M[i * 4] * n[0] + M[i * 4 + 1] * n[1] + M[i * 4 + 2] * n[2]); const l = Math.hypot(...r) || 1; return r.map((x) => x / l); };
+    const dirLocal = (t) => { const r = [0, 1, 2].map((i) => inv[i][0] * t[0] + inv[i][1] * t[1] + inv[i][2] * t[2]); const l = Math.hypot(...r) || 1; return r.map((x) => x / l); };
+    const list = [];
+    const done = new Set();
+    for (let i = 0; i < info.length; i++) {
+      const A = info[i];
+      if (A.ts.length > 64) continue; // (a sheet of a bar: a few triangles, not a wall)
+      for (let j = 0; j < info.length; j++) {
+        if (i === j || done.has(`${j}|${i}`)) continue;
+        const B = info[j];
+        if (A.n[0] * B.n[0] + A.n[1] * B.n[1] + A.n[2] * B.n[2] > -0.999) continue;
+        const gap = A.d + B.d; // (B's plane: n_B · x = d_B with n_B = −n_A: the separation along n_A)
+        const sep = A.d - (-B.d);
+        if (sep < minGap || sep > maxGap) continue;
+        // every boundary corner of A has B's corner sep behind it
+        const corr = new Map();
+        let ok = true;
+        for (const [u, v] of A.boundary) for (const w of [u, v]) {
+          if (corr.has(w)) continue;
+          const x = P[w * 3] - A.n[0] * sep, y = P[w * 3 + 1] - A.n[1] * sep, z = P[w * 3 + 2] - A.n[2] * sep, m = find(x, y, z, B.verts);
+          if (m < 0) { ok = false; break; }
+          corr.set(w, m);
+        }
+        void gap;
+        if (!ok) continue;
+        done.add(`${i}|${j}`);
+        for (const [u, v] of A.boundary) {
+          const u2 = corr.get(u), v2 = corr.get(v);
+          const e = [0, 1, 2].map((q) => P[v * 3 + q] - P[u * 3 + q]), len = Math.hypot(...e);
+          if (len < minLen) continue;
+          if (edges.has(ek(W[u], W[u2])) || edges.has(ek(W[v], W[v2]))) continue; // (a face closes it already)
+          let m = [e[1] * A.n[2] - e[2] * A.n[1], e[2] * A.n[0] - e[0] * A.n[2], e[0] * A.n[1] - e[1] * A.n[0]];
+          const ml = Math.hypot(...m); m = m.map((x) => x / ml);
+          const mid = [0, 1, 2].map((q) => (P[u * 3 + q] + P[v * 3 + q]) / 2 - A.n[q] * sep / 2);
+          if (m[0] * (mid[0] - A.c[0]) + m[1] * (mid[1] - A.c[1]) + m[2] * (mid[2] - A.c[2]) < 0) m = m.map((x) => -x);
+          // wound so that (b − a) × (b2 − a) faces m (× the node's handedness)
+          const quad = [u, v, v2, u2];
+          const a = quad[0], b = quad[1], c = quad[2];
+          const x1 = [0, 1, 2].map((q) => P[b * 3 + q] - P[a * 3 + q]), x2 = [0, 1, 2].map((q) => P[c * 3 + q] - P[a * 3 + q]);
+          const fnn = [x1[1] * x2[2] - x1[2] * x2[1], x1[2] * x2[0] - x1[0] * x2[2], x1[0] * x2[1] - x1[1] * x2[0]];
+          if (covered([u, v, v2, u2].map((w) => [P[w * 3], P[w * 3 + 1], P[w * 3 + 2]]), m) > 0.05) continue; // (a face is there already)
+          const verts = (fnn[0] * m[0] + fnn[1] * m[1] + fnn[2] * m[2]) * g.sgn > 0 ? quad : [u2, v2, v, u];
+          list.push({ verts, n: nrmLocal(m), t: dirLocal(e.map((x) => x / len)), uv1: img ? litNear(mid) : null });
+        }
+      }
+    }
+    if (list.length) out.set(key, list);
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ snow maps: the file as master draws it
+/**
+ * The state of a fixed file (`cur`) against the authored triangles: per primitive key the authored triangles it turned
+ * (its record's flips) and those it twinned — the reversed copies after its authored triangles, matched to their source
+ * by position (a twin set apart is its source moved along its normal: every corner by the same offset, ≤ 6 mm), any
+ * corner first (the index codec may start a triangle at another corner). Throws when a twin matches no authored triangle.
+ * @returns {{flips: Map<string, Set<number>>, closes: Map<string, Set<number>>}}
+ */
+export function fileState(cur, { lenient = false } = {}) {
+  const flips = new Map(), closes = new Map(), seen = new Set();
+  for (const pr of primitives(cur)) {
+    const key = `${pr.mesh}:${pr.prim}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const rec = pr.p.extras?.[RECORD];
+    if (!rec) continue;
+    const F = rec.flip || [], fs = new Set();
+    for (let i = 0; i < F.length; i += 2) for (let t = F[i]; t < F[i] + F[i + 1]; t++) fs.add(t);
+    if (fs.size) flips.set(key, fs);
+    const g = primGeometry(cur, pr), nt = g.tris.length / 3;
+    if (nt <= rec.tris) continue;
+    const C = 0.01, H = new Map(), P = g.P, T = g.tris;
+    const cen = (t) => [0, 1, 2].map((d) => (P[T[t * 3] * 3 + d] + P[T[t * 3 + 1] * 3 + d] + P[T[t * 3 + 2] * 3 + d]) / 3);
+    for (let t = 0; t < rec.tris; t++) { const k = cen(t).map((x) => Math.floor(x / C)).join(','); let l = H.get(k); if (!l) H.set(k, l = []); l.push(t); }
+    const cs = new Set();
+    for (let u = rec.tris; u < nt; u++) {
+      const b = cen(u).map((x) => Math.floor(x / C)), tw = [T[u * 3], T[u * 3 + 1], T[u * 3 + 2]];
+      let best = -1, bd = Infinity;
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        for (const t of H.get(`${b[0] + dx},${b[1] + dy},${b[2] + dz}`) || []) {
+          const src = [T[t * 3], T[t * 3 + 2], T[t * 3 + 1]]; // (a twin: the source's corners reversed)
+          for (let r = 0; r < 3; r++) {
+            const q = [src[r], src[(r + 1) % 3], src[(r + 2) % 3]];
+            const off = [0, 1, 2].map((d) => P[tw[0] * 3 + d] - P[q[0] * 3 + d]), len = Math.hypot(off[0], off[1], off[2]);
+            if (len > 0.006) continue;
+            let err = 0;
+            for (let k = 1; k < 3; k++) for (let d = 0; d < 3; d++) err = Math.max(err, Math.abs(P[tw[k] * 3 + d] - P[q[k] * 3 + d] - off[d]));
+            if (err > 2e-4) continue;
+            if (len + err < bd) { bd = len + err; best = t; }
+          }
+        }
+      }
+      if (best < 0) { if (lenient) continue; throw new Error(`fileState ${key}: twin ${u} matches no authored triangle`); }
+      cs.add(best);
+    }
+    closes.set(key, cs);
+  }
+  return { flips, closes };
+}
+
+/**
+ * Snow maps draw the shipped files as master drew them (the snow look is frozen: user 2026-11-12 "Every time you change
+ * something about snow you mess up"): a file the lane fixed further (`doc`: `master`'s file plus the changes
+ * applyFixes made — `applied`, its result) carries per changed primitive, in its glTF `extras`, the record that rebuilds
+ * master's primitive at load (art/snow-winding.js):
+ *   { tris, verts: master's triangle and vertex counts, flip / rot / dup: as the gameplay record (art/gameplay-winding.js
+ *     authoredIndex rebuilds master's index — its twins too — from the first `tris`), nrm: [v, …] vertices whose normal
+ *     the fix negated in place, tan: [v, …] whose tangent handedness, auth: master's gameplay record (or none),
+ *     min / max: master's POSITION bounds when the fix widened them }
+ * Every attribute keeps master's first `verts` vertices (the fix appends after them). Returns { glb, n } — only the JSON
+ * changes; verifySnowRecords proves the rebuild exact.
+ */
+export const SNOW_RECORD = 'shadowSnowWinding';
+export function writeSnowRecords(master, doc, applied) {
+  const J = JSON.parse(JSON.stringify(doc.json));
+  let n = 0;
+  J.meshes.forEach((m, mi) => m.primitives.forEach((p, pi) => {
+    const mp = master.json.meshes[mi]?.primitives?.[pi];
+    if (p.extras) { delete p.extras[SNOW_RECORD]; if (!Object.keys(p.extras).length) delete p.extras; }
+    if (!mp || p.indices == null) return;
+    const key = `${mi}:${pi}`, mi_ = indexOf(master, mp), ci = indexOf(doc, p);
+    const verts = master.json.accessors[mp.attributes.POSITION].count, cnt = doc.json.accessors[p.attributes.POSITION].count;
+    const ng = applied.negs?.get(key);
+    if (cnt === verts && mi_.length === ci.length && mi_.every((v, i) => v === ci[i]) && !ng) return;
+    const dl = applied.dups?.get(key) || [];
+    const dupOf = (v) => { if (v - verts >= dl.length) throw new Error(`writeSnowRecords ${key}: vertex ${v} is no copy`); return dl[v - verts]; };
+    const rec = makeRecord(mi_, verts, ci, dupOf);
+    if (ng?.NORMAL.length) rec.nrm = [...ng.NORMAL].sort((a, b) => a - b);
+    if (ng?.TANGENT.length) rec.tan = [...ng.TANGENT].sort((a, b) => a - b);
+    if (mp.extras?.[RECORD]) rec.auth = mp.extras[RECORD];
+    const am = master.json.accessors[mp.attributes.POSITION], ad = doc.json.accessors[p.attributes.POSITION];
+    if (JSON.stringify([am.min, am.max]) !== JSON.stringify([ad.min, ad.max])) { rec.min = am.min; rec.max = am.max; }
+    p.extras = { ...(p.extras || {}), [SNOW_RECORD]: rec };
+    n++;
+  }));
+  return { glb: writeGlb(J, doc.bin), n };
+}
+
+/**
+ * Prove that the snow records of `doc` rebuild `master` exactly (decoded, the meshopt filters applied: what the game's
+ * loader holds): every primitive's index, each attribute's first `verts` elements with the recorded normals and
+ * handedness turned back, the POSITION bounds; primitives without a record identical; the JSON otherwise the same.
+ * Returns the list of differences (empty: exact).
+ */
+export function verifySnowRecords(master, doc) {
+  const bad = [];
+  const strip = (J) => {
+    const c = JSON.parse(JSON.stringify(J));
+    c.bufferViews.forEach((bv) => { delete bv.byteOffset; delete bv.byteLength; const e = bv.extensions?.EXT_meshopt_compression; if (e) { delete e.byteOffset; delete e.byteLength; delete e.count; } });
+    c.buffers.forEach((x) => delete x.byteLength);
+    c.accessors.forEach((x) => { delete x.byteOffset; delete x.count; delete x.min; delete x.max; });
+    c.meshes.forEach((m) => m.primitives.forEach((q) => { if (q.extras) { delete q.extras[RECORD]; delete q.extras[SNOW_RECORD]; if (!Object.keys(q.extras).length) delete q.extras; } }));
+    return JSON.stringify(c);
+  };
+  if (strip(master.json) !== strip(doc.json)) bad.push('json differs beyond counts, bounds and records');
+  doc.json.meshes.forEach((m, mi) => m.primitives.forEach((p, pi) => {
+    const mp = master.json.meshes[mi]?.primitives?.[pi], rec = p.extras?.[SNOW_RECORD] || null, key = `${mi}:${pi}`;
+    if (!mp) { bad.push(`${key}: no master primitive`); return; }
+    if (JSON.stringify(mp.extras?.[RECORD] ?? null) !== JSON.stringify(rec ? rec.auth ?? null : p.extras?.[RECORD] ?? null)) bad.push(`${key}: gameplay record differs`);
+    if (p.indices != null) {
+      const mi_ = indexOf(master, mp), ci = indexOf(doc, p), back = rec ? authoredIndex(ci, rec) : ci;
+      if (back.length !== mi_.length || back.some((v, i) => v !== mi_[i])) bad.push(`${key}: index`);
+    }
+    const verts = master.json.accessors[mp.attributes.POSITION].count;
+    if (rec && rec.verts !== verts) bad.push(`${key}: verts ${rec.verts} != ${verts}`);
+    const am = master.json.accessors[mp.attributes.POSITION], ad = doc.json.accessors[p.attributes.POSITION];
+    if (JSON.stringify([am.min, am.max]) !== JSON.stringify(rec?.min ? [rec.min, rec.max] : [ad.min, ad.max])) bad.push(`${key}: bounds`);
+    const nrm = new Set(rec?.nrm || []), tan = new Set(rec?.tan || []);
+    for (const [name, ai] of Object.entries(p.attributes)) {
+      const A = doc.accessor(ai), M = master.accessor(mp.attributes[name]);
+      if (!M || M.count !== verts || A.componentType !== M.componentType || A.n !== M.n) { bad.push(`${key}: ${name} layout`); continue; }
+      if (!rec && A.count !== M.count) { bad.push(`${key}: ${name} count`); continue; }
+      let diff = 0;
+      for (let v = 0; v < verts && diff < 3; v++) for (let c = 0; c < A.n; c++) {
+        let x = A.rawGet(v, c);
+        if ((name === 'NORMAL' && c < 3 && nrm.has(v)) || (name === 'TANGENT' && c === 3 && tan.has(v))) x = A.componentType === 5126 ? -x : (0 - x) | 0;
+        if (!Object.is(x, M.rawGet(v, c)) && !(x === 0 && M.rawGet(v, c) === 0)) { diff++; bad.push(`${key}: ${name}[${v}].${c} ${x} != ${M.rawGet(v, c)}`); break; }
+      }
+    }
+  }));
+  return bad;
 }
 
 // ------------------------------------------------------------------ review image (one view, software)

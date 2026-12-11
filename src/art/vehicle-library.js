@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../engine/glb-gzip.js'; // gzip-wrapped GLBs (assets/**/*.glb)
 import { registerAuthoredWinding } from './gameplay-winding.js';
+import { restoreSnowWinding, snowWindingFile, windingKey } from './snow-winding.js';
 import { keepEncodedImages } from '../engine/texture-memory.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -220,14 +221,18 @@ const SCENE_FIXES = { raft_deployed: (sc) => { raftFloorFix(sc); raftPaddleFix(s
   opel_blitz_cargo_grey: canvasNear, opel_blitz_cargo_dak: canvasNear, opel_blitz_cargo_winter: canvasNear };
 
 /** LOD scene (shared; instances clone it). Missing LODs (LOD1 is not shipped) resolve to null. */
+/** The cache key of a model's LOD template (a snow map draws a released file as master did: its own template, art/snow-winding.js). */
+const lodCacheKey = (model, i, swap) => `${model}#${i}#${swap ? swap[1] : ''}${windingKey(`vehicles/${V.manifest.models[model]?.lods[i] || ''}`)}`;
+
 function loadLod(model, i, swap) {
-  const key = `${model}#${i}#${swap ? swap[1] : ''}`;
+  const key = lodCacheKey(model, i, swap);
   if (V.gltf.has(key)) { if (V.gltf.get(key)) touchLod(key); return Promise.resolve(V.gltf.get(key)); }
   if (V.pending.has(key)) return V.pending.get(key);
   const file = V.manifest.models[model]?.lods[i];
   if (!file || !isBrowser()) { V.gltf.set(key, null); return Promise.resolve(null); }
-  const url = V.base + 'models/vehicles/' + file;
+  const url = V.base + 'models/vehicles/' + file, snow = snowWindingFile(`vehicles/${file}`);
   const p = loaderFor(swap).loadAsync(url).then((g) => {
+    if (snow) restoreSnowWinding(g); // a snow map: the file as master drew it (art/snow-winding.js), before anything reads it
     registerAuthoredWinding(g); // gameplay measures the authored triangles (art/gameplay-winding.js), before any fixup
     prepareScene(g.scene);
     SCENE_FIXES[model]?.(g.scene);
@@ -337,9 +342,9 @@ function buildInstance(model, swap, meta) {
   const root = new THREE.Group(); root.name = model;
   const lods = new Map();
   for (const i of shippedLods(model)) {
-    const src = V.gltf.get(`${model}#${i}#${swap ? swap[1] : ''}`);
+    const src = V.gltf.get(lodCacheKey(model, i, swap));
     if (!src) continue;
-    touchLod(`${model}#${i}#${swap ? swap[1] : ''}`);
+    touchLod(lodCacheKey(model, i, swap));
     const c = src.clone(true); c.name = `${model}_lod${i}`; c.visible = false;
     root.add(c); lods.set(i, c);
   }

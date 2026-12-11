@@ -55,8 +55,10 @@ export function registerAuthoredWinding(gltf) {
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     const a = assoc.get(o);
-    const rec = a && a.meshes != null && a.primitives != null ? json.meshes[a.meshes]?.primitives?.[a.primitives]?.extras?.[RECORD] : null;
     const g = o.geometry;
+    // (a primitive a snow map draws as master did — art/snow-winding.js — measures master's record)
+    const rec = g && 'snowAuth' in g.userData ? g.userData.snowAuth
+      : a && a.meshes != null && a.primitives != null ? json.meshes[a.meshes]?.primitives?.[a.primitives]?.extras?.[RECORD] : null;
     if (!rec || !g?.index || gameplayGeometry(g) !== g) return;
     g.userData.authoredWinding = rec; // (a copy of the geometry keeps it: BufferGeometry.copy shares userData)
     register(g);

@@ -24,6 +24,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { applyAssetFixups, DROP_LODS, NUDGE_BAKED } from './building-fixups.js';
 import { loadNudgePlan } from './coplanar-nudge-baked.js';
 import { registerAuthoredWinding } from './gameplay-winding.js';
+import { restoreSnowWinding, snowWindingFile, windingKey } from './snow-winding.js';
 import { scoped, touch, sceneBytes, disposeScene } from '../engine/scoped-assets.js';
 import { libTier, libStartTier, loadLibDensity } from './lib-tiers.js';
 import { sharedLibTexture, isLibTexture, isLibImage, libTextureSwapped } from './lib-textures.js';
@@ -235,15 +236,19 @@ export function preloadJobs(list, { theater, lods = L.lodBias ? [1, 2] : [0, 1, 
   return jobs;
 }
 
+/** The cache key of an asset's LOD template (a snow map draws a released file as master did: its own template, art/snow-winding.js). */
+const lodCacheKey = (name, i) => `${name}#${i}${windingKey(L.manifest.assets[name]?.lods[i]?.url || '')}`;
+
 function loadLod(name, i) {
-  const key = `${name}#${i}`;
+  const key = lodCacheKey(name, i);
   if (L.gltf.has(key)) { touchLod(key); return Promise.resolve(L.gltf.get(key)); }
   if (L.pending.has(key)) return L.pending.get(key);
   if (DROP_LODS[name]?.includes(i)) { L.gltf.set(key, null); return Promise.resolve(null); } // broken LOD → next finer
-  const url = L.base + 'models/' + L.manifest.assets[name].lods[i].url;
+  const url = L.base + 'models/' + L.manifest.assets[name].lods[i].url, snow = snowWindingFile(L.manifest.assets[name].lods[i].url);
   // (a NUDGE_BAKED asset's nudge plan, fetched beside the GLB: art/coplanar-nudge-baked.js)
   const plan = NUDGE_BAKED.has(name) ? loadNudgePlan(name, L.base) : null;
   const p = Promise.all([L.loader.loadAsync(url), plan]).then(([g, nudgePlan]) => {
+    if (snow) restoreSnowWinding(g); // a snow map: the file as master drew it (art/snow-winding.js), before anything reads it
     registerAuthoredWinding(g); // gameplay measures the authored triangles (art/gameplay-winding.js), before any fixup
     prepareScene(g.scene);
     g.scene.userData.fixups = applyAssetFixups(g.scene, name, i, L.base, L.manifest.assets[name], { nudgePlan });
@@ -431,8 +436,8 @@ export function createBuilding(type, params = {}, rng = null) {
     group.userData.onLodAttached?.(i, o); // dressing hooks (flags) re-run on late LODs
   };
   const jobs = a.lods.map((_, i) => {
-    const cached = L.gltf.get(`${name}#${i}`);
-    if (cached !== undefined) { if (cached) touchLod(`${name}#${i}`); attach(i, cached); return null; }
+    const cached = L.gltf.get(lodCacheKey(name, i));
+    if (cached !== undefined) { if (cached) touchLod(lodCacheKey(name, i)); attach(i, cached); return null; }
     // (a LOD that arrives while a sliced map build holds attaches joins once it lets go: holdLodAttach)
     return loadLod(name, i).then((s) => { const h = L.hold; return h ? h.then(() => attach(i, s), () => attach(i, s)) : attach(i, s); });
   }).filter(Boolean);

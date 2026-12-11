@@ -407,7 +407,8 @@ function nudgePass(G, o, prefer, focus) {
     for (const tr of G.T) if (tr.n.y > 0.999 && Math.abs(tr.d) <= o.coplanar && !parts[tr.part].skip && !parts[tr.part].snow) area.set(tr.part, (area.get(tr.part) || 0) + tr.area);
     for (const [p, a] of area) if (a >= o.minOverlap && (!focus || inFocus(p))) { nb[p].cop.push({ q: GROUND, n: UP, ov: a }); cop.push({ a: p, b: GROUND, n: UP, ov: a, gap: 0, ground: true }); }
   }
-  const fixed = (p) => p === GROUND || parts[p].skip || parts[p].snow;
+  // (`hold`: a material whose parts never move — a per-asset option, art/building-fixups.js NUDGE_OPTS)
+  const fixed = (p) => p === GROUND || parts[p].skip || parts[p].snow || !!o.hold?.test(parts[p].mat);
   const shift = new Map([[GROUND, null]]), ZERO = new THREE.Vector3();
   shift.set(GROUND, ZERO);
   const sh = (p) => shift.get(p) || ZERO;
@@ -502,7 +503,7 @@ export function selfOverlaps(G, o = NUDGE, only = null) {
   const out = [];
   for (const [pi, part] of G.parts.entries()) {
     if (only && !only.has(pi)) continue;
-    if (part.skip || part.snow || part.tris.length < 2) continue;
+    if (part.skip || part.snow || part.tris.length < 2 || o.hold?.test(part.mat)) continue;
     const tris = part.tris.filter((ti) => G.T[ti].n.y >= o.downY);
     // patches: triangles sharing a vertex index, same facing, in one plane
     const par = new Map(), fd = (a) => { while (par.get(a) !== a) { par.set(a, par.get(par.get(a))); a = par.get(a); } return a; };

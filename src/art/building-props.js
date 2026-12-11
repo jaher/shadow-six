@@ -13,6 +13,7 @@
 
 import * as THREE from 'three';
 import { loadBuildingLibrary, preloadBuildings, createBuilding, buildingMeta, setBuildingZoom, expandBuildingNames } from './building-library.js';
+import { setWindingMap } from './snow-winding.js';
 import { awaitGameplayInput } from '../engine/gameplay-inputs.js';
 import { makeFlag, dressFlags, tickFlags } from './flags.js';
 import { wreckBunker } from './bunker-ruin.js';
@@ -985,6 +986,7 @@ export function keepDrapeOnHosts(root, drapeRe, skipRe, cell = 0.5, dy = 0.8) {
  */
 export async function prepareMissionArt(mission, o = {}) {
   S.mission = mission?.id ?? null;
+  setWindingMap(S.mission); // a snow map draws the library files as master did (art/snow-winding.js)
   if (o.preset) setLibPreset(o.preset); // per-map library texture tiers for this preset (art/lib-tiers.js)
   S.structures = mission?.structures || [];
   S.log = [];

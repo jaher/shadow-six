@@ -31,13 +31,15 @@ const THREE = await import('three');
 const { readGlbArrayBuffer } = await import(pathToFileURL(join(ROOT, 'tools/glb-io.mjs')).href);
 const { GLTFLoader } = await import(pathToFileURL(join(ROOT, 'src/engine/glb-gzip.js')).href);
 const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
-const { applyAssetFixups, NUDGE_BAKED } = await import(pathToFileURL(join(ROOT, 'src/art/building-fixups.js')).href);
+const { applyAssetFixups, NUDGE_BAKED, NUDGE_OPTS } = await import(pathToFileURL(join(ROOT, 'src/art/building-fixups.js')).href);
 const { nudgeCoplanar } = await import(pathToFileURL(join(ROOT, 'src/art/coplanar-nudge.js')).href);
 const { captureNudge } = await import(pathToFileURL(join(ROOT, 'src/art/coplanar-nudge-baked.js')).href);
 const { registerAuthoredWinding } = await import(pathToFileURL(join(ROOT, 'src/art/gameplay-winding.js')).href);
 const { separateCoplanar } = await import(pathToFileURL(join(ROOT, 'src/art/coplanar-split.js')).href);
 const { BAKE_OPTS, PLAN_UNIT, planMeshes, lodPrint } = await import(pathToFileURL(join(ROOT, 'src/art/coplanar-baked.js')).href);
 const { BAKED_FLAG, prepareScene } = await import(pathToFileURL(join(ROOT, 'src/art/building-library.js')).href);
+const { restoreSnowWinding } = await import(pathToFileURL(join(ROOT, 'src/art/snow-winding.js')).href);
+const { SNOW_WINDING_FILES } = await import(pathToFileURL(join(ROOT, 'src/art/snow-winding-files.js')).href);
 
 const args = process.argv.slice(2);
 const check = args.includes('--check');
@@ -72,10 +74,12 @@ async function bakeNudge(name) {
   for (let i = 0; i < meta.lods.length; i++) {
     const t0 = performance.now();
     const g = await loadGltf(meta.lods[i].url);
+    // (the library applies these plans on every map: a file a snow map draws as master did would need a plan per look)
+    if (SNOW_WINDING_FILES.has(meta.lods[i].url)) throw new Error(`${name} lod${i}: a NUDGE_BAKED file with snow records (art/snow-winding.js) needs a plan per look`);
     registerAuthoredWinding(g);
     prepareScene(g.scene);
     let cap = null;
-    applyAssetFixups(g.scene, name, i, 'assets/', meta, { nudge: (root) => { cap = captureNudge(root, (r) => nudgeCoplanar(r, { ground: true })); } });
+    applyAssetFixups(g.scene, name, i, 'assets/', meta, { nudge: (root) => { cap = captureNudge(root, (r) => nudgeCoplanar(r, { ground: true, ...NUDGE_OPTS[name] })); } });
     if (!cap) throw new Error(`${name} lod${i}: the nudge did not run (not in NUDGE_BAKED?)`);
     lods.push({ lod: i, ...cap.lod });
     const r = cap.result;
@@ -123,6 +127,9 @@ async function bake(name) {
   for (let i = 0; i < meta.lods.length; i++) {
     const t0 = performance.now();
     const g = await load(meta.lods[i].url);
+    // (BAKE_OPTS plans are e06's — art/e06-dressing.js applies them to its own instances — and e06 is a snow map: it
+    // draws a released file as master did, art/snow-winding.js)
+    if (SNOW_WINDING_FILES.has(meta.lods[i].url)) restoreSnowWinding(g);
     const root = g.scene;
     const flags = []; root.traverse((x) => { if (BAKED_FLAG.test(x.name)) flags.push(x); }); for (const f of flags) f.removeFromParent();
     applyAssetFixups(root, name, i, 'assets/', meta);

@@ -362,7 +362,9 @@
    "asset": "house_halftimber_d",
    "mats": [
     "kit:cast_iron",
-    "kit:interior_dark"
+    "kit:interior_dark",
+    "kit:roof_tile_flat",
+    "kit:roof_tile_flat~ccb2a3"
    ],
    "seen": "13 defects, 6395 px: m18 (23, 41), m18 (25, 46), m18 (27, 34), m18 (27, 41) \u2026"
   },
@@ -862,7 +864,23 @@
   }
  ],
  "fine": [
-  "bridge_truss_maas"
+  "bridge_truss_maas",
+  "house_halftimber_d"
  ],
- "aboutFine": "Assets analysed at 3 cm a pixel or finer: their thin parts are lost in the default 640 px view (the Maas truss bridge: 250 girder faces still seen from behind in M17 / M19 after the default pass)."
+ "aboutFine": "Assets analysed at 3 cm a pixel or finer: their thin parts are lost in the default 640 px view (the Maas truss bridge: 250 girder faces still seen from behind in M17 / M19 after the default pass).",
+ "aoOutside": [
+  "bridge_timber_trestle"
+ ],
+ "aboutAoOutside": "Assets whose baked AO (occlusionTexture, TEXCOORD_1) was baked black from inside their own parts, and whose open slabs the game looks into (tools/art/glb-winding.mjs --twin-ao: glb-winding-core.mjs aoRepaint, slabCaps, twinAoPairs): the faces baked black get their AO region painted with a lit neighbour's texel, the bars exported as two sheets with open edges get those edges closed, twins still on a dark texel read a lit one (M08's trestle X braces drew near-black from yaw 195, in master too: 39 % of its timber faces sat on texels near 0)",
+ "twinAll": [
+  {
+   "asset": "house_halftimber_d",
+   "mats": [
+    "kit:roof_tile_flat",
+    "kit:roof_tile_flat~ccb2a3"
+   ],
+   "seen": "M21 bk_e (the m21 towers lane, 12-06): 1,082 px of the ridge tiles' and the roof vents' backs, slivers between the tiles"
+  }
+ ],
+ "aboutTwinAll": "Assets whose listed materials get a twin for every triangle (tools/art/glb-winding.mjs, glb-winding-core.mjs analyse twinAll): rows of small open shells (ridge tiles) the analysis' views see only as slivers between them; their materials must be among the asset's twin materials above."
 }

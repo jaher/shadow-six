@@ -158,6 +158,18 @@ export const NUDGE_BAKED = new Set([
 ]);
 
 /**
+ * Per-asset options of the coplanar nudge (art/coplanar-nudge.js NUDGE), the load's and the bake's alike
+ * (tools/art/bake-coplanar.mjs): dam_house_b's roof-edge tar paper slid off a wall along a down-facing plane it shares
+ * with the concrete slab (concrete x tar paper 0 → 0.045 m² after the nudge) → its down-facing pairs are parted too;
+ * house_halftimber_d's gable beams, a 4 mm step along the slates' underside, met more of it (roof slate x beam
+ * 0.0115 → 0.018 m², M18 / M21 at 1.1–1.2 px) → a 3 mm step (0.009 m²; ~0.12 px at the default zoom, still > 30 × the
+ * depth noise); fuel_tank_farm_9x7's red valve paint (paint_metal~b3352b): its handwheels are doubled in one plane, the
+ * copies drawn alike until the nudge slid one along it (6–19 mm) and its texture with it — paint on paint 2 texels off,
+ * M08 tank_b, 2.1 px → that paint holds still (as master drew it before the nudge: the copies coincide, one look).
+ */
+export const NUDGE_OPTS = { dam_house_b: { downY: -1.01 }, house_halftimber_d: { step: 0.003 }, fuel_tank_farm_9x7: { hold: /^kit:paint_metal~b3352b$/ } };
+
+/**
  * Drop the grass tufts from a turf primitive (M5 art review: on the snow variants they poked through the roof snow
  * as clusters of dark spikes): the tufts are small separate pieces (< 40 vertices, < 0.6 m across) beside the turf
  * slab itself, which stays. Returns the number of pieces removed.
@@ -322,10 +334,13 @@ export function applyAssetFixups(root, name, lod, base = 'assets/', meta = null,
   if (fixClothSides(root)) out.push('cloth-two-sided'); // every asset with kit cloth (after the drapes became nets)
   if (shellTwoSided(root, name)) out.push('shell-two-sided'); // the bombed shells' open walls
   if (/^uboat_pen/.test(name) && fixUboatConcrete(root)) out.push('uboat-triplanar');
-  if (NUDGE_ASSETS.has(name)) { const r = nudgeCoplanar(root, { ground: true }); if (r.moved || r.doubled) out.push('coplanar-nudge'); } // after the turf → snow swap
+  if (NUDGE_ASSETS.has(name)) { const r = nudgeCoplanar(root, { ground: true, ...NUDGE_OPTS[name] }); if (r.moved || r.doubled) out.push('coplanar-nudge'); } // after the turf → snow swap
   else if (NUDGE_BAKED.has(name)) {
+    const lp = o.nudgePlan?.lods?.find((q) => q.lod === lod) || null;
     if (o.nudge) o.nudge(root);
-    else if (applyNudgePlan(root, o.nudgePlan?.lods?.find((q) => q.lod === lod) || null, { name })) out.push('coplanar-nudge');
+    // (no plan — its file missing, a 404 — or none for this LOD: the asset draws without its nudge, said aloud)
+    else if (!lp) console.warn(`[coplanar-nudge-baked] ${name} lod${lod}: ${o.nudgePlan ? 'no plan for this LOD' : 'no baked plan (assets/models/buildings/nudge/' + name + '.json missing)'}: drawn without its coplanar nudge`);
+    else if (applyNudgePlan(root, lp, { name })) out.push('coplanar-nudge');
   }
   if (roundRoofs(root, lod)) out.push('round-roofs'); // every cone / dome of every asset (its own LOD's tolerance)
   if (COPLANAR_SPLIT.has(name) && separateCoplanar(root, { crossings: false, ...COPLANAR_SPLIT.get(name) }).moved) out.push('coplanar-split'); // last: on the final faces

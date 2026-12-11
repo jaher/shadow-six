@@ -11,7 +11,7 @@ import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
 import { GLTFLoader } from '../../src/engine/glb-gzip.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { BAKE_OPTS, lodPrint, applyLodPlan, planMeshes } from '../../src/art/coplanar-baked.js';
-import { applyAssetFixups, COPLANAR_SPLIT, NUDGE_BAKED } from '../../src/art/building-fixups.js';
+import { applyAssetFixups, COPLANAR_SPLIT, NUDGE_BAKED, NUDGE_OPTS } from '../../src/art/building-fixups.js';
 import { nudgeCoplanar } from '../../src/art/coplanar-nudge.js';
 import { applyNudgePlan } from '../../src/art/coplanar-nudge-baked.js';
 import { registerAuthoredWinding } from '../../src/art/gameplay-winding.js';
@@ -19,6 +19,8 @@ import { gameplayGeometry } from '../../src/engine/gameplay-geometry.js';
 import { separateCoplanar } from '../../src/art/coplanar-split.js';
 import { BAKED_FLAG, prepareScene } from '../../src/art/building-library.js';
 import { BAKED_SPLIT } from '../../src/missions/expansion/e06_thin_ice.js';
+import { restoreSnowWinding } from '../../src/art/snow-winding.js';
+import { SNOW_WINDING_FILES } from '../../src/art/snow-winding-files.js';
 
 const B = new URL('../../assets/models/buildings/', import.meta.url);
 const MAN = {};
@@ -32,9 +34,11 @@ function fixups(root, name, i, o) {
   if (!had) globalThis.document = { createElementNS: () => ({ style: {}, addEventListener() {}, removeEventListener() {}, set src(v) { /* never loads */ } }) };
   try { return applyAssetFixups(root, name, i, 'assets/', MAN[name], o); } finally { if (!had) delete globalThis.document; }
 }
-/** A LOD scene as the building library prepares it (flags dropped, the load's fixups). */
+/** A LOD scene as the building library prepares it (flags dropped, the load's fixups) — on e06, the map whose own
+ *  instances take the plans: a snow map, which draws a released file as master did (art/snow-winding.js). */
 async function lodScene(name, i) {
   const g = await new Promise((res, rej) => loader.parse(readGlbArrayBuffer(new URL(`../${MAN[name].lods[i].url}`, B)), '', res, rej));
+  if (SNOW_WINDING_FILES.has(MAN[name].lods[i].url)) restoreSnowWinding(g);
   const root = g.scene, flags = [];
   root.traverse((x) => { if (BAKED_FLAG.test(x.name)) flags.push(x); });
   for (const f of flags) f.removeFromParent();
@@ -140,7 +144,7 @@ test('coplanar-nudge-baked: every NUDGE_BAKED asset has a plan for every LOD; ap
       const plan = JSON.parse(readFileSync(file, 'utf8'));
       assert.equal(plan.lods.length, MAN[name].lods.length, `${name}: a plan for every LOD`);
       for (let i = 0; i < MAN[name].lods.length; i++) {
-        const ran = await libScene(name, i, { nudge: (r) => nudgeCoplanar(r, { ground: true }) });
+        const ran = await libScene(name, i, { nudge: (r) => nudgeCoplanar(r, { ground: true, ...NUDGE_OPTS[name] }) });
         const baked = await libScene(name, i, { nudgePlan: plan });
         const authored = await libScene(name, i, { nudge: () => {} });
         const A = planMeshes(ran), Bm = planMeshes(baked), C = planMeshes(authored);
@@ -170,4 +174,23 @@ test('coplanar-nudge-baked: a geometry other than the baked one is left alone', 
   assert.equal(applyNudgePlan(root, lp, { name, warn: () => warned++ }), 0);
   assert.equal(warned, 1);
   planMeshes(root).forEach(({ o }, k) => assert.ok(o.geometry === before[k][0] && o.geometry.getAttribute('position') === before[k][1], 'untouched'));
+});
+
+test('coplanar-nudge-baked: a missing plan (its file a 404) or a LOD without one is said aloud, not drawn silently without its nudge', async () => {
+  const name = [...NUDGE_BAKED][0], plan = JSON.parse(readFileSync(new URL(`nudge/${name}.json`, B), 'utf8'));
+  const warn = console.warn, said = [];
+  console.warn = (s) => said.push(String(s));
+  try {
+    for (const [what, nudgePlan] of [['no plan', null], ['no LOD 0', { ...plan, lods: plan.lods.filter((q) => q.lod !== 0) }]]) {
+      said.length = 0;
+      const g = await new Promise((res, rej) => loader.parse(readGlbArrayBuffer(new URL(`../${MAN[name].lods[0].url}`, B)), '', res, rej));
+      registerAuthoredWinding(g); prepareScene(g.scene);
+      const out = fixups(g.scene, name, 0, { nudgePlan });
+      assert.ok(!out.includes('coplanar-nudge'), `${what}: no nudge`);
+      assert.ok(said.some((s) => s.includes('[coplanar-nudge-baked]') && s.includes(name)), `${what}: a warning (${said.join(' | ')})`);
+    }
+    said.length = 0;
+    await libScene(name, 0, { nudgePlan: plan });
+    assert.ok(!said.some((s) => s.includes('[coplanar-nudge-baked]')), 'its plan: no warning');
+  } finally { console.warn = warn; }
 });

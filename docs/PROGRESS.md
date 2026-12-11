@@ -2065,3 +2065,47 @@ User: "Fix the gap in between towers missing merlons / wall". The four gaps the 
     193–204 ms on both sides).
   - Evidence: commandos-shots/m21-towers/watergate/ (builder: watergate.jpg, GATES.txt) and watergate/verify/
     (verify-sheet.jpg, gates/, views/, traces/, jitter/).
+
+## 2026-12-10: Library GLB back faces, round 3: snow maps draw master's files exactly (art/faces-fix-glb-r3)
+Users: "Fix z fighting across all missions", "No two coplanar surfaces with different texture". The snow look stays
+frozen ("Every time you change something about snow you mess up").
+- **What changed.** Round 2 held back every fix that would face up, touch a roof or lie near one in any asset a snow
+  map draws. The GLBs are shared, so those holds applied on every map. The 121 files (72 assets) a snow map draws now
+  carry those fixes (+25,845 faces turned, +3,922 twinned; nothing released lies within 1 mm of any other face of its
+  file). Each changed primitive also records master's primitive (`extras.shadowSnowWinding`). On m01-m07, e03, e06 and
+  e07, `src/art/snow-winding.js` rebuilds master's primitive as the file loads, before any fixup: its index,
+  attributes, turned normals and tangent handedness, bounds and gameplay record. Templates are cached per look, so a
+  session that plays a snow map after another map loads the file again.
+- **Other fixes.** M08's timber trestle: its X braces were open sheets with AO baked black from inside. The 144 open
+  brace edges are closed and 2,496 black-baked faces repainted. The destroyed Maas truss LOD1, `dam_house_b`,
+  `house_halftimber_d` (3 mm step) and the fuel tank farm's valve paint get per-asset nudge options (`NUDGE_OPTS`).
+  M21 bk_e's ridge tiles and vents are twinned whole. A missing nudge plan now warns.
+- **Verify (independent; final gates on the tree merged with master 712edcd65).**
+  - Snow, node: my own check, master's files through master's code against the branch files through the snow
+    restore: 121 files, 2,269 meshes, 412 primitives rebuilt, every mesh byte-identical to master's. 166 negative
+    controls all caught: the files loaded as a non-snow map, a flipped triangle, a 1-ulp normal, a nudged bound, a
+    record short of one normal or one vertex. Images, materials, textures and nodes of the 121 files equal master's.
+  - Snow, in game: 10 snow maps at 73 of my own spots (146 views, zoom 1 and 2, my own yaws and pitches), master twice
+    and the merged tree. Every one of 31,137 meshes (hidden LODs included) has master's geometry, world matrix and
+    material. Only unit bones, m05's windsock cloth and texture-streaming tiers differ, as between two master runs.
+    With the water clock frozen, 497,257 px changed against 598,848 master to master (snow pixels 84,309 against
+    89,963); no map is above its own noise. (Unfrozen, m07's sea phase follows load timing: 151,179 against 15,055.)
+    The snow maps also match master after a non-snow map in the same session.
+  - The restore runs only on the 10 snow maps (11-193 rebuilt geometries each). It runs on none of m08, m15, e04, m13,
+    m21 and m18, nor on m13 after m07. It costs 0.06 ms a file (max 0.41 ms, 7.3 ms for all 121). Cold loads of m03,
+    m05 and e06, twice each: no new long task.
+  - Non-snow, my own views (zoom 1 and 2, 8-12 yaws, pitch 38 / 55, depth jitter per view). The trestle's braces and
+    tread edges are no longer black from any yaw (jitter 4,290 -> 3,380 px). The e04 / m13 wagons' and M15 sidecars'
+    wheels draw whole, and bk_e reads the same. No view's jitter rose by more than 30 px. No black, flipped or doubled
+    faces.
+  - faces audit on m08, e04, m21, m13 and m18: library defects 340 / 213,979 px -> 279 / 57,248; vehicles 127 /
+    150,229 px -> 15 / 10,843; bk_e 905 -> 6 px. Nothing new (one e04 wagon wheelset remnant, 68 px from one view at
+    zoom 0.5, where master had 137 px).
+  - Z-fighting: `zfight --strict --compare` on 14 maps: 2,103 -> 2,101 counted pairs, 0 added (2 removed on m08),
+    flicker clusters 50 = 50. texpass: visible different-texture pairs 4,092 / 1,926.30 m² -> 4,089 / 1,926.29 m²; no
+    map rises. One new pair is m18's hq_n beam on slate from the 3 mm step: 0.001 m², 0.8 px.
+- **Gates.** sim-trace plain and `--pause --defer` IDENTICAL on m21, m08, m03, m04, m15, m13, e04 and e06. Headless
+  Hard and Easy WIN 0/0 on those eight, identical to master. `navcache --check all` 16/16 unchanged; the merged prints
+  match. render-budget: 30 maps, draws and triangles equal to master. GPU solutions m08, m15, m21, m13, e04, m04, e06
+  and m18 pass. Assets 810.7 -> 810.9 MB. check.sh green (units 3,266 / 0).
+  - Evidence: commandos-shots/faces-audit/fix-glb/r3/verify/ (verify-sheet.jpg, gates*/, shots*/).
