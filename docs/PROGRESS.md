@@ -2109,3 +2109,49 @@ frozen ("Every time you change something about snow you mess up").
   match. render-budget: 30 maps, draws and triangles equal to master. GPU solutions m08, m15, m21, m13, e04, m04, e06
   and m18 pass. Assets 810.7 -> 810.9 MB. check.sh green (units 3,266 / 0).
   - Evidence: commandos-shots/faces-audit/fix-glb/r3/verify/ (verify-sheet.jpg, gates*/, shots*/).
+
+## 2026-12-10: Solutions robust to timing jitter, round 5 (fix/solution-jitter-r5)
+Round 5 of the reference solutions' jitter robustness (headless `--jitter <seed>` waits 0 to 0.6 s before every move
+order, `--delay` starts a few ticks late). Only `tools/solutions/m04.solution.mjs`, `m04.walkthrough.mjs`,
+`m20.solution.mjs` and `m20.walkthrough.mjs` change: no game, engine, shared helper, data or nav cache file.
+- **m04 fixed: Hard 14/14** (4/14 on master: every jitter seed failed). The villa's blast throws the lorry driver's
+  body clear. In plain the statue guard e58 saw it first and stood searching over it; in every jitter seed the lawn
+  guard e59 saw it a tick or two sooner, his alarm turned e58 away, and e58 was back at his post ~11 s on, looking at
+  the strip behind the pier shed (the builder's probes). Now:
+  - The instant the villa goes up the Green Beret switches his decoy off and on: e59 turns straight back to its beep and
+    e58 finds the body in every variant. The look-ahead models his search sweep (±90° round the body's bearing).
+  - The escape is one plan (`downToTheBoat`): the Driver rides the Sapper round the shed at once on a line clear of the
+    lane, and both get off at the stair head once the pier guard e56 is down and walk the stair (a man running on its
+    boards is heard by the MG crew e55). The three on the strip crawl into the slot between the woodpile and the shed
+    and get up one by one (`manDown`, 0.6 s apart) the moment nobody would see or hear them; the last waits in the slot
+    if he must.
+  - The plant window is looked for on the sim clock's tenths (`phase`) and the charge set at a fixed moment after the
+    decision, so every variant blasts on the same tick (2082.83). Boarding waits until everyone lies still and the
+    boat is unseen by e13 from 0.45 to 1.55 s after the order.
+  - Hidden behind J: I (seeds 7, 9) the forecourt stretch from the shed back to the bridge head is looked at again once
+    the motorcycle is round by the woodpile (`fromShed`); B (seeds 3, 4, 6) `strike()` checks the man on his feet
+    tick by tick against sweeping posts.
+  - Every run ends at 2115.50 to 2115.53 s (master's plain run: 2110.88). Captions J3 and J5 rewritten.
+- **m20 fixed: Hard 14/14** (13/14 on master: seed 10 failed). F3: past the drum stack's far corner the crawler
+  swung out to x 104.75, into e28's near band, timed on the instants his head passed. Now the metre clicks up the
+  stack's E side end in one click cutting in round its far corner (103.9, 58.6), one straight on N (104.1, 55.9)
+  and one NE up the inside of the W fence (`OUT_ROUND`; `HOT_CORNER` and the sync dropped). Plain ends at 2017.15 s
+  (master's: 2019.03), F4 at 1468.6 (1468.0). Caption F3 rewritten. The pre-existing H2 wait for the lorry by e27
+  is unchanged; it now costs seeds 2 and 3 (405 / 912 s) instead of seeds 2 and 10 (912 / 1900 s on master).
+- **Verify (independent).** Checked on master 712edcd65, then merged onto c386e9a04 (GLB faces round 3 landed
+  meanwhile) and re-run there (last bullets).
+  - Diff: only the four solution and walkthrough files.
+  - Jitter re-run, Hard × 14, master → branch: m04 4 → 14, m20 13 → 14. Every run matches the builder's sweep seed for
+    seed, to the end time. Spot checks, plain and seed 5, as on master: m07 2238.2 / 2238.1 s, m18 2921.7 / 2514.87 s,
+    m08 10135.9 / 11623.63 s.
+  - GPU tests `m04-solution` and `m20-solution` pass. Browser: m04 plain, seeds 3 and 9 win (2115.50–2115.53 s); m20
+    plain (2019.57 s) and seed 10 (2274.93 s) win, 0/0.
+  - Headless tracks: through F3 the Green Beret's x stays ≤ 104.30 in z 56–61 (plain, seed 10; master's seed 10:
+    104.75), crawling throughout, no stop or reversal. In m04 the five move steadily after the blast; the only halts
+    are a 2 s queue at the ladder head and the wait by the hull for e13 (as on master).
+  - GPU frames of the m04 escape (plain and seed 7) and m20 F3: the three get up one by one, the riders walk to the
+    stair, nobody sticks or stands in the open. The longest quiet stretches are as on master: m04 161.1 s (161.7), m20
+    313.4 / 140.7 / 102.1 s (313.4 / 141.7 / 102.1); no new one over 46 s in m04.
+  - navcache --check all: 16 of 16 unchanged. The unit suite and check.sh are green (3261 passed; 3266 on the merged
+    tree). On the merged tree m04 × 14, m20 plain and seeds 2, 3, 10, m07 and m18 plain end exactly as before.
+  - Evidence: commandos-shots/robustness/jitter/ (jitter-r5.jpg, r5/NOTES-r5.txt, r5/verify/verify-r5.jpg).

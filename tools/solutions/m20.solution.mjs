@@ -88,16 +88,9 @@ const SNIPE_W = [101.8, 55];
 const CORRIDOR = [[101.5, 54], [100.75, 57.25], [100.25, 58.1], [99.4, 58.6], [98.2, 60.5]];
 /** the foot of the drum stack's S end (nobody sees it) */
 const BELOW_STACK = [102, 58.3];
-/** out of the gap, round the drum stack's corner and N along its E side a metre off it — in short legs: the game's path
- * for one long leg swings out a metre further, into e28's near band at the far end of the base; past the stack's N
- * corner a lying man swings out round it anyway: timed on e28's sweep — and on N inside the W fence */
-const POCKET_OUT = [[99.6, 64.6], [102.1, 65.4], [104.3, 65.3], [104.3, 64.5], [104.3, 63.5], [104.3, 62.5], [104.3, 61.5], [104.3, 60.5],
-  [104.3, 59.9], [104.75, 59.2], [104.6, 58.4], [104.3, 57.5], [104.5, 56.5], [104.8, 55.3], [107.5, 50.5]];
-/** past the drum stack's N corner a lying man is a few tenths of a metre inside e28's near band at the far end of the
- * base — and only while e28's head passes straight ahead (his elliptical cone reaches 18 m only there: a tenth of a second
- * twice per sweep). The way there is timed to those instants with a small pad (a wider one covers the whole corner for
- * longer than the gaps between them, and with the walker e25's window on top no start would ever do) */
-const HOT_CORNER = { at: [104.7, 59], r: 1.2, pad: 0.2, slack: 0.15, wait: 1.6, guard: 'e28', label: 'the corner under e28' };
+/** out of the gap, round the drum stack's S end and N along its E side a metre off it — in short legs: the game's path
+ * for one long leg swings out a metre further, towards e28's near band at the far end of the base (OUT_ROUND goes on) */
+const POCKET_OUT = [[99.6, 64.6], [102.1, 65.4], [104.3, 65.3], [104.3, 64.5], [104.3, 63.5], [104.3, 62.5], [104.3, 61.5], [104.3, 60.5]];
 /** back from the drum stack's S foot into the gap behind it, in two clicks: to the stack's NE corner (the game's way round
  * its SE corner and up its E side hugs it, at x 104.25 at most: e28's near band at the far end of the base starts at
  * x 104.55 there) and on round its N end into the gap (measured: 8.6 s and 9.4 s) */
@@ -105,6 +98,15 @@ const ROUND_BACK = [[104.1, 64.9], POCKET];
 /** on up the inside of the W fence, out of the walker e25's near band wherever he is on his beat (he sees the foot of the
  * fence's straight stretch from the N end of it) */
 const OUT_OF_E25 = [108.6, 47.3];
+/**
+ * Out of the gap and round the drum stack (stage F): along its S end and up its E side in metre clicks at x 104.3 (a
+ * crawler's way along it in one long click swings a metre out, to x 105.25), then one click cutting in round its far
+ * corner (103.9, 58.6) — the game's way for it stays inside x 104.25 there, where e28's near band at the far end of the
+ * base starts at x 104.55 (r4: the old click past the corner swung out to 104.75 into it, and was timed on the tenths of
+ * a second his head passed) — straight on N to (104.1, 55.9), behind the tall house from him, and NE up the inside of the
+ * W fence in one click (measured, probe/m20d-*: x ≤ 104.53 in z 55.5–61.5 in every variant)
+ */
+const OUT_ROUND = [...POCKET_OUT, [103.9, 58.6], [104.1, 55.9], [107.5, 50.5], OUT_OF_E25];
 /** the four's spots at the water's edge by the moored boat, for the last boarding (nobody sees a prone man there) */
 const WATERLINE = [['diver', 127, 19.3], ['greenberet', 125.5, 20.2], ['sniper', 128.5, 18.3], ['sapper', 130, 17.3]];
 /** the men on the N bank in sight of the river mouth (patrol pn4 and its dog, the walker e39, patrol pn3) */
@@ -420,9 +422,10 @@ export const STAGES = [
     await knifeE24(D);
     D.checkpoint('F2 gb knifes e24 and hides him behind the drums');
     // out of the gap and round the stack, and on N along the inside of the W fence, all in one go while the walker e25
-    // is down the S half of his beat (past the stack's far corner, along the fence in one click: a player's hesitation at
-    // every metre of it would put him at its far end late, in e25's near band)
-    await crawlRoute(D, 'greenberet', [...POCKET_OUT.slice(0, 12), OUT_OF_E25], { label: 'round the drum stack', maxSec: 2400, slack: 0.7, step: 0.25, pad: 0.1, hot: HOT_CORNER, sync: 7 });
+    // is down the S half of his beat: up the stack's E side in metre clicks hugging it, one click cutting in round its far
+    // corner, straight on N clear of it and one click up the fence (OUT_ROUND: never in e28's near band, so nothing to
+    // time on his head; a player's hesitations on the clicks allowed for, `late`)
+    await crawlRoute(D, 'greenberet', OUT_ROUND, { label: 'round the drum stack', maxSec: 2400, slack: 0.7, late: 1.2, step: 0.25, pad: 0.1 });
     D.checkpoint('F3 gb round the drum stack');
     for (const [x, z] of [[109, 43]]) await crawl(D, 'greenberet', x, z, { box: 8, keep: 1.5, edgePad: 0.75 });
     D.checkpoint('F4 gb along the inside of the west fence');

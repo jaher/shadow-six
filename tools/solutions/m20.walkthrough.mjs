@@ -68,7 +68,7 @@ export const WALKTHROUGH = {
     { cp: 'F2', who: 'greenberet', look: ['e24'], cones: ['e25', 'e26', 'e27', 'e28'],
       say: 'e24\'s head swings over the drum stack\'s far side every five seconds: nobody gets round it under his eyes. The Green Beret knifes him from behind and carries him into the gap, where nobody ever looks.' },
     { cp: 'F3', who: 'greenberet', look: ['e25'], cones: ['e25', 'e28'],
-      say: 'Out of the gap and round the stack while the walker e25 is down the far end of his beat. At the stack\'s far corner he waits a heartbeat for e28\'s head to swing past.' },
+      say: 'Out of the gap and round the stack while the walker e25 is down the far end of his beat, hugging it: he cuts in round its far corner, where a metre further out e28 would see him from the far end of the base.' },
     { cp: 'F4', who: 'greenberet', cones: ['e34', 'e29', 'e32'],
       say: 'Flat along the inside of the west fence, past the tall house and the hut, to the north part of the base.' },
     { cp: 'G1', who: 'greenberet', cones: ['e32', 'e29', 'e33'],

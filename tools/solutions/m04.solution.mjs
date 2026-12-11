@@ -7,6 +7,7 @@
  * do not), so its run parts from the real one and stops in stage H (e59 never turns to the decoy behind the villa).
  */
 import { shotClear } from '../../src/abilities/weapons.js';
+import { CONFIG } from '../../src/config.js';
 import { canSee, coneAt } from '../../src/ai/perception.js';
 import { runNoiseRadius, stepSurface } from '../../src/ai/running-noise.js';
 import { boardPoint } from '../../src/abilities/drive.js';
@@ -85,14 +86,15 @@ function wheelHeadings(e, t) {
  * Would anyone see a man at the timed spots `samples` ([x, z, y, t]: t s from now; `low` = prone), each tried `slack`
  * s early and late (walkers along their predicted beat with their turns, posts by their sweep)? Pushes who to `why`.
  */
-function seenAt(D, samples, { slack = 0.75, why = null, except = [], only = null, keepWalker = 3, low = false, pad = 0.6, shield = null } = {}) {
+function seenAt(D, samples, { slack = 0.75, why = null, except = [], only = null, keepWalker = 3, low = false, pad = 0.6, shield = null, fine = false } = {}) {
   const w = D.world, t0 = w.sneakTurns;
   try {
     for (const e of viewersOf(w)) {
       if (except.includes(e) || (only && e !== only)) continue;
       const far = (e.vision?.far ?? 36) + 2, moving = walking(e);
       // (a post sweeping his head may swing his cone across a point within a tenth of a second: fine steps for him)
-      const ostep = !moving && e.sweepActive ? 0.08 : 0.25;
+      // (`fine`: tick by tick — a sweep may graze a man for a single tick between two 0.08 s looks)
+      const ostep = !moving && e.sweepActive ? (fine ? 1 / 60 : 0.08) : 0.25;
       for (const [x, z, y, t] of samples) {
         for (let o = -slack; o <= slack + 1e-6; o += ostep) {
           const tt = Math.max(0, t + o);
@@ -310,7 +312,9 @@ async function strike(D, victim, { role = 'greenberet', hide = null, via = [], s
     const dest = hide ?? pick;
     const carry = hide ? timed(pick, [...via, dest], 1.6, tLift) : [];
     const tEnd = (carry.at(-1)?.[3] ?? tHit) + 0.8;
-    if (seenAt(D, [...way, ...hold(pick[0], pick[1], tHit, tLift), ...carry, ...hold(dest[0], dest[1], tEnd - 0.8, tEnd)], { slack: 0.6, why, except: [victim], shield, pad })) return false;
+    // (looked at tick by tick against the sweeping posts: in B5 e12's sweep grazed the Green Beret on his feet behind e17
+    // for one tick between two 0.08 s looks)
+    if (seenAt(D, [...way, ...hold(pick[0], pick[1], tHit, tLift), ...carry, ...hold(dest[0], dest[1], tEnd - 0.8, tEnd)], { slack: 0.6, why, except: [victim], shield, pad, fine: true })) return false;
     // the fall and the body on the ground until he has it on his shoulder
     if (bodySeen(D, pick[0], pick[1], tLift + 0.5, { except: [victim], shield }).length) { why.push('fall seen'); return false; }
     if (seenAt(D, hold(pick[0], pick[1], tHit - 0.3, tHit + 0.6), { slack: 0.3, why, except: [victim], shield })) { why.push('falling man seen'); return false; }
@@ -660,14 +664,17 @@ async function runOver(D, victim, pts, { maxWait = 300, on = false } = {}) {
   await D.until(() => !moto.goal && (moto.speed || 0) < 0.05, 15, 'the motorcycle stops');
 }
 /** the Driver drives the motorcycle along `pts` once nobody will be in its way */
-async function driveRoute(D, pts, { label = 'the motorcycle', maxWait = 300, r = 4.5 } = {}) {
+async function driveRoute(D, pts, { label = 'the motorcycle', maxWait = 300, r = 4.5, again = null } = {}) {
   const moto = motoOf(D);
   await waitFor(D, (why) => {
     const tag = inTheWay(D, pts, [moto.x, moto.z], 7, r);
     if (tag) { why.push(`${tag}@in the way`); return false; }
     return true;
   }, maxWait, `${label}: the way clear`, 0.25);
-  for (const p of pts) {
+  for (const [k, p] of pts.entries()) {
+    // (`again(k)`: a check of its own before leg k, the motorcycle waiting where it is until it holds)
+    const chk = again?.(k);
+    if (chk) await waitFor(D, chk, maxWait, `${label}: the way clear again`, 0.25);
     // (over the main line between two trains, from a stop off it: the train halts at a vehicle on its track, and its
     // hull in the way stops the motorcycle dead)
     const s0 = moto.x + moto.z - 242.6, s1 = p[0] + p[1] - 242.6;
@@ -707,6 +714,19 @@ async function getOn(D, role) {
   await waitFor(D, (why) => !seenAt(D, stand, { slack: 1.2, why, pad: 0.6 })
     && !viewersOf(D.world).some((e) => e.route?.length > 1 && Math.hypot(e.x - u.x, e.z - u.z) > 26 && seenAt(D, stand, { slack: 2.5, why, pad: 2.5, only: e })), 300, `${role} gets on unseen`, 0.1, { turns: true });
   await board(D, role, moto);
+}
+/**
+ * The Driver rides from the pier shed back to the bridge head. Turning the motorcycle round by the woodpile takes it
+ * 4-16 s of shunting (its turning circle in the tight forecourt): the way on past the forecourt walker e57's beat is
+ * looked at again once it is round, from there (judged at once, from the shed, it was out of date: e57 in its way)
+ */
+async function fromShed(D) {
+  const moto = motoOf(D);
+  await driveRoute(D, SHED_TO_BH, {
+    label: 'back to the bridge head',
+    // (round: the forecourt stretch looked at again, from where it is)
+    again: (k) => k === 2 && ((why) => { const tag = inTheWay(D, [SHED_TO_BH[2]], [moto.x, moto.z], 7, 4.5); if (tag) why.push(`${tag}@in the way (forecourt)`); return !tag; }),
+  });
 }
 /** the Driver rides from wherever he is (`way` to the stop short of the outer gate) on to the shed, the last stretch
  * (gate, arch, the yard) checked again from that stop */
@@ -773,6 +793,8 @@ function lorryDriverInTheBlast(D, tB, [px, pz]) {
 function plantWindow(D, { moto, ex, plantAt, near, waitAt }, why) {
   const e53 = D.get('e53');
   let depart = null;
+  // (he sets it at t1, the walk there timed at 1.9 m/s: he is there sooner whatever his hesitation on the way, and waits —
+  // the blast's moment the same in every case)
   const go = near ? [] : timed([ex.x, ex.z], [plantAt], 1.9, 0.3), t1 = near ? 0.4 : go.at(-1)[3], tBlast = t1 + 1.0 + 7.5;
   const back = near ? [] : timed(plantAt, [[ex.x, ex.z]], 1.9, t1 + 1.2), t2 = near ? t1 + 1.2 : back.at(-1)[3];
   // (when it goes up the stair-head walker e53 must be on the far, north-east end of his loop: the siren sends him on
@@ -798,6 +820,13 @@ function plantWindow(D, { moto, ex, plantAt, near, waitAt }, why) {
   if (depart == null) { why.push('e57@in the way out'); return null; }
   return depart;
 }
+/**
+ * The plant window is looked for on the sim clock's tenths (ticks ≡ this mod 6: the plain run's own looks), not 0.1 s
+ * from whenever the wait began: with the lorry driver at the door, e53 at the far end of his loop and the forecourt
+ * walker e57 looking away it lasts a few ticks only (2073.23-2073.33), and a player's earlier hesitations set the look's
+ * phase — a seed whose looks fell either side of it waited 110 s for the lorry's next round, into another world
+ */
+const PLANT_PHASE = 5;
 const GATE_TO_STEPS = [[109.4, 63.9], [97.4, 51.4], [94.8, 48.6], [90.8, 44.7], [89.6, 37], [86.5, 35.6], [82.0, 36.6]];
 /** the charge goes within 3 m of the steps' marker (mission `villa_steps`, r 3) */
 const STEPS_MARK = [80.5, 36.0];
@@ -986,15 +1015,14 @@ async function intoGap(D, role, spot) {
 }
 
 // ---------------------------------------------------------------- J: after the blast, down to the boat
-// (the siren: e53 walks off north-east from the far end of his loop to the blast, his back to the shed; e57 and e58
-// search round the villa steps facing away; only the pier guard e56 looks at the strip, the stair head and the stair,
-// and the MG crew e55 sweeps his gun's arc over the shed's east side now and then. So: e56 dies first, then each man
+// (the siren: e53 walks off north-east from the far end of his loop to the blast, his back to the shed; the statue guard
+// e58 finds the lorry driver's body and searches round it from his post, his head swinging ±90° round its bearing — the
+// strip by the shed at the very edge of his reach; the pier guard e56 looks at the stair head and the stair; the MG crew
+// e55 sweeps his gun's arc over the lane by the shed's east side now and then; walkers coming to the blast from the east
+// see the lane from ~10 s on, their reinforcements the shed's south side from ~13 s. So: e56 dies first, then each man
 // runs down the moment nobody would see or hear him)
-/** the motorcycle's way from where it waited for the blast to north-east of the woodpile (clear of the men's way round
- * the shed), and on, once they are past, round the shed's east side to the stair head (the riders get off there, out of
- * the MG crew e55's arc and hearing, hidden from the villa by the shed) */
+/** the motorcycle's way from where it waited for the blast to north-east of the woodpile, then on round the shed */
 const MOTO_STAGE = [[66, 38.6], [63.5, 42.5]];
-const MOTO_DOWN = [[61.8, 47.0], [61.6, 52.4], [60.6, 56.4], [52.6, 56.4]];
 /** the way down from the strip north of the pier shed (the only one): through the slot between the woodpile and the
  * shed, round the shed's east and south sides to the stair head, down the stair and along the pier deck to the ladder
  * (for the look-ahead: each man is given one order, to his spot on the landing stage) */
@@ -1002,19 +1030,25 @@ const WAY_DOWN = [[56.0, 48.2], [58.9, 48.6], [58.8, 53.8], [58.6, 54.6], [55.5,
 const STAIR_HEAD = [49.8, 56.8];
 /** (from the motorcycle by the stair head) */
 const RIDERS_DOWN = [STAIR_HEAD, ...WAY_DOWN.slice(7)];
-/** (m/s: a little under their running speed) */
-const RUN_SPEED = { greenberet: 5.0, driver: 5.0 };
+/** (m/s, a little under each man's running speed: CONFIG.units.run; the Marine carries the packed raft, 0.9 m/s off) */
+const RUN_SPEED = { greenberet: 5.2, driver: 5.2, sniper: 4.35, sapper: 4.35, diver: 3.5 };
+/** (a man running round corners and past his mates loses time: his run judged that much slower too) */
+const RUN_SLOW = [1, 0.85];
+/** m/s: a man walking (CONFIG.units.walk, a little under) — silent, where running would be heard */
+const WALK_SPEED = 2.1;
 /** `role`'s run along `pts` from (x, z), timed from t0 s (× `slow`): [x, z, 0, t, running] every 0.5 m */
-function runTimed(role, [x, z], pts, t0, slow = 1) {
+function runTimed(role, [x, z], pts, t0, slow = 1, walk = false) {
   const out = [[x, z, 0, t0, false]];
   let t = t0;
   for (const p of pts) {
-    const sp = (RUN_SPEED[role] ?? 4.2) * slow, l = Math.hypot(p[0] - x, p[1] - z), n = Math.max(1, Math.ceil(l / 0.5));
-    for (let k = 1; k <= n; k++) out.push([x + ((p[0] - x) * k) / n, z + ((p[1] - z) * k) / n, 0, t + (l * k) / n / sp, true]);
+    const sp = (walk ? WALK_SPEED : RUN_SPEED[role] ?? 4.2) * slow, l = Math.hypot(p[0] - x, p[1] - z), n = Math.max(1, Math.ceil(l / 0.5));
+    for (let k = 1; k <= n; k++) out.push([x + ((p[0] - x) * k) / n, z + ((p[1] - z) * k) / n, 0, t + (l * k) / n / sp, !walk]);
     t += l / sp; [x, z] = p;
   }
   return out;
 }
+/** after the blast: s and m of margin for a walker (seenAfterBlast) */
+const WALKER_SLACK = 0.4, WALKER_PAD = 1.5;
 /** s: a guard's head sweep fades back in over this long once a turn is done (CONFIG.ai.turn.sweepIn) */
 const SWEEP_IN = 1.0;
 /** viewers seen turning lately (heading changed within the last 0.4 s): tag → { t, dir } (trackTurns) */
@@ -1032,12 +1066,36 @@ function trackTurns(D, until) {
   });
 }
 /**
+ * A post busy with a body (the statue guard e58 over the lorry driver's): where his head will be `tt` s from now — the
+ * startle (head still), the look round (±investigate.lookSweep round the body's bearing, one swing per body.look s), then
+ * the search from his post (the same swing every search.look s, for body.search.time s). A function tt → head offsets
+ * (rad), or null when he is not such a post (enemy-brain.js _body / _search).
+ */
+function bodyLook(e) {
+  const b = e.brain, st = b?.state;
+  if (!(st === 'BODY' || st === 'SEARCH') || !(e.flags?.holdsPost || e.soldierType === 'mg' || !e.flags?.investigates)) return null;
+  if (st === 'SEARCH' && b.phase !== 'look') return null;
+  const B = CONFIG.ai.body, LS = CONFIG.ai.investigate.lookSweep * Math.PI / 180, SL = CONFIG.ai.search.look, now = (e.headOffset || 0) + (e.headCarry || 0);
+  const searchLeft = st === 'SEARCH' ? (b.searchT ?? 0) - (b.t ?? 0) : B.search.time;
+  return (tt) => {
+    let s;
+    if (st === 'SEARCH') s = B.look + b.pt + tt;
+    else if (b.phase === 'startle') { const r = B.startle - b.pt; if (tt < r) return [now, 0]; s = tt - r; }
+    else if (b.phase === 'look') s = b.pt + tt;
+    else return [now];
+    if (s < B.look) return [LS * Math.sin((2 * Math.PI * s) / B.look)];
+    const s2 = s - B.look;
+    if (st === 'SEARCH' ? s2 - b.pt > searchLeft : s2 > searchLeft) return [now, 0];
+    return [LS * Math.sin((2 * Math.PI * s2) / SL)];
+  };
+}
+/**
  * After the blast nobody stands at his post any more: the men searching round the villa, the MG crew turned to the
  * blast. Would anyone see a man at the timed spots [x, z, ·, t] — each as he faces now, his head's sweep timed (a post's
  * cone at t: perception.coneAt), a walker where he walks? (sneak.mjs seenAt tries a turned post's own heading too: the
  * search keeps them round for ~20 s.) `low`: crawling.
  */
-function seenAfterBlast(D, samples, { low = false, slack = 0.15, why = null, except = [] } = {}) {
+function seenAfterBlast(D, samples, { low = false, slack = 0.15, why = null, except = [], extra = null } = {}) {
   const w = D.world;
   for (const e of viewersOf(w)) {
     if (except.includes(e)) continue;
@@ -1046,16 +1104,39 @@ function seenAfterBlast(D, samples, { low = false, slack = 0.15, why = null, exc
     // (a man turning: every heading up to 60 degrees on round his way)
     const tn = !mv && TURNING.get(e), fan = tn && D.t - tn.t < 0.4 ? Array.from({ length: 7 }, (_, k) => e.heading + tn.dir * k * 0.175) : [];
     const hs = [e.heading, ...(tg != null ? [tg] : []), ...fan];
+    // (a post a noise turned, still at his post: he swings back to his post's heading the moment the noise's hold runs
+    // out — his post's heading too from then on, and half way back)
+    const ph = !mv && e.post?.heading != null && e.brain?.state === 'IDLE' && e.brain.noiseTurnT > 0 ? e.post.heading : null;
+    const back = ph == null ? null : [ph, Math.atan2(Math.sin(ph) + Math.sin(e.heading), Math.cos(ph) + Math.cos(e.heading))];
+    // (a post busy with a body: his head swings ±90° round its bearing, faster once he searches — bodyLook)
+    const look = mv ? null : bodyLook(e);
     let me = null; // (his ghosts read him through a mirror, made at the first: ghost.mjs)
+    // (a walker after the blast — running to it, searching — is less sure than a post: wider in time, and the man taken
+    // that much nearer him too, the far edge of his reach being where a few tenths of a second decide)
+    const sl = mv ? Math.max(slack, WALKER_SLACK) : slack;
     for (const [x, z, , t] of samples) {
-      for (const o of [-slack, 0, slack]) {
+      for (const o of [-sl, 0, sl]) {
         const tt = Math.max(0, t + o), q = mv ? predict(e, tt) : e;
         if (Math.hypot(q.x - x, q.z - z) > far) continue;
-        const d = { x, z, y: w.groundY?.(x, z) ?? 0, isLow: low, isVisibleToEnemies: true, alive: true, kind: 'commando' };
-        const seen = mv ? walkerSees(e, q, d, w, w.time + tt)
-          : hs.some((h) => {
+        const d = { x, z, y: w.groundY?.(x, z) ?? 0, isLow: low, isVisibleToEnemies: true, alive: true, kind: 'commando', ...extra };
+        const Lq = mv ? Math.hypot(q.x - x, q.z - z) : 0, dq = Lq > WALKER_PAD ? { ...d, x: x + ((q.x - x) * WALKER_PAD) / Lq, z: z + ((q.z - z) * WALKER_PAD) / Lq } : null;
+        const seen = mv ? walkerSees(e, q, d, w, w.time + tt) || (!!dq && walkerSees(e, q, dq, w, w.time + tt))
+          : (back && tt > e.brain.noiseTurnT - 0.5 ? [...hs, ...back] : hs).some((h) => {
+            const g = ghostOn(me ??= mirrorOf(e)); g.heading = h;
+            // (his swing modelled: a little wider, and the man a little nearer — the cone's reach shrinks fast as the head
+            // swings off his body's line, and a man at its very edge is seen or not by a few centimetres)
+            if (look) {
+              g.sweepActive = false; g.headCarry = 0;
+              const L = Math.hypot(e.x - x, e.z - z), d2 = L > 1 ? { ...d, x: x + ((e.x - x) * 1.0) / L, z: z + ((e.z - z) * 1.0) / L } : d;
+              // (tick by tick round the moment: a head swinging up to ~190°/s crosses a man's bearing in a few ticks)
+              for (let k = -3; k <= 3; k++) {
+                const t2 = Math.max(0, tt + k / 60);
+                if (look(t2).some((off) => [off, off * 1.1].some((o2) => { g.headOffset = o2; const cone = coneAt(g, w.time + t2); return canSee(g, d, w, { cone }) !== 'none' || canSee(g, d2, w, { cone }) !== 'none'; }))) return true;
+              }
+              return false;
+            }
             // (his head's sweep fades back in over 1 s after a turn: by then it swings its whole width again)
-            const g = ghostOn(me ??= mirrorOf(e)); g.heading = h; if (e.sweepActive) g.sweepW = Math.min(1, (e.sweepW ?? 1) + tt / SWEEP_IN);
+            if (e.sweepActive) g.sweepW = Math.min(1, (e.sweepW ?? 1) + tt / SWEEP_IN);
             return canSee(g, d, w, { cone: coneAt(g, w.time + tt) }) !== 'none';
           });
         if (seen) { why?.push(`${e.tag}@(${x.toFixed(1)},${z.toFixed(1)})+${tt.toFixed(1)}`); return true; }
@@ -1093,10 +1174,10 @@ function runWay(D, role, [fx, fz], spot, pts) {
 }
 /** would nobody see or hear `role` get up at (fx, fz) and run the way his order to `spot` takes (`pts` its shape), up on
  * the plateau (slower than planned too: a man running round corners and past his mates loses time) */
-function runClear(D, role, spot, pts, why, from = null) {
+function runClear(D, role, spot, pts, why, from = null, walk = false) {
   const u = D.c(role), f = from ?? [u.x, u.z], way = runWay(D, role, f, spot, pts);
-  for (const slow of [1, 0.8]) {
-    const s = [...hold(f[0], f[1], 0, 0.7, 0.1), ...runTimed(role, f, way, 0.7, slow)];
+  for (const slow of RUN_SLOW) {
+    const s = [...hold(f[0], f[1], 0, 0.7, 0.1), ...runTimed(role, f, way, 0.7, slow, walk)];
     if (seenAfterBlast(D, s, { why }) || heardAfterBlast(D, s, why)) return false;
   }
   return true;
@@ -1106,7 +1187,7 @@ function runClear(D, role, spot, pts, why, from = null) {
  * `after()` holds and nobody would see or hear him on the first `plateau` legs of `pts` (up on the plateau; the stair
  * and the pier below lie out of their sight); the task's function.
  */
-function runDown(D, role, pts, spot, { plateau = 7, after = () => true, label = '' } = {}) {
+function runDown(D, role, pts, spot, { plateau = 7, after = () => true, label = '', onGo = null, walk = false } = {}) {
   const u = D.c(role);
   let k = -2, nextTry = 0, lastWhy = '';
   return D.meanwhile(() => {
@@ -1114,16 +1195,17 @@ function runDown(D, role, pts, spot, { plateau = 7, after = () => true, label = 
       if (D.t < nextTry || !after()) return false;
       nextTry = D.t + 0.1;
       const why = [];
-      if (!runClear(D, role, spot, pts.slice(0, plateau), why)) { if (why[0] !== lastWhy) dbg(D, `${role} waits${label}: ${why.slice(0, 3).join(' ')}`); lastWhy = why[0]; return false; }
+      if (!runClear(D, role, spot, pts.slice(0, plateau), why, null, walk)) { if (why[0] !== lastWhy) dbg(D, `${role} waits${label}: ${why.slice(0, 3).join(' ')}`); lastWhy = why[0]; return false; }
       dbg(D, `${role} goes down${label}`);
+      onGo?.();
       if (u.stance !== 'stand') u.issue({ type: 'stance', stance: 'stand' });
       k = -1;
     }
     // (one order down to his spot on the landing stage: round the shed, down the stair, the pier, the ladder)
-    if (k < 0) { try { D.order(role, { type: 'move', x: spot[0], z: spot[1], run: true }); k = 0; } catch { /* next tick */ } return false; }
+    if (k < 0) { try { D.order(role, { type: 'move', x: spot[0], z: spot[1], run: !walk }); k = 0; } catch { /* next tick */ } return false; }
     // (there he lies down: from the plateau the landing stage lies in the far end of their sight)
     if (Math.hypot(u.x - spot[0], u.z - spot[1]) < 0.6) { if (u.stance !== 'crawl') u.issue({ type: 'stance', stance: 'crawl' }); return true; }
-    if (!u.path && !u.isMoving && !u.currentAction && !u._ladder && !u._climb) { try { D.order(role, { type: 'move', x: spot[0], z: spot[1], run: true }); } catch { /* next tick */ } }
+    if (!u.path && !u.isMoving && !u.currentAction && !u._ladder && !u._climb) { try { D.order(role, { type: 'move', x: spot[0], z: spot[1], run: !walk }); } catch { /* next tick */ } }
     return false;
   });
 }
@@ -1144,73 +1226,173 @@ async function snipeAfterBlast(D, victim, { maxSec = 12 } = {}) {
   await D.idle('sniper');
 }
 
-/** after the blast: the Sniper drops e56 (then `onShot`); all five down the pier stair to the landing stage */
+/** where the motorcycle stops by the stair head when it rides round first (off the men's way past the shed's south side) */
+// (3 m and more east of the lane and south of the men's way past the shed: its front box, ±1.35 m, never reaches a man
+// running there — the motorcycle and the men need not wait for each other)
+const MOTO_ROUND = [...MOTO_STAGE, [62.2, 47.0], [62.2, 52.4], [61.8, 57.8], [53.8, 58.4]];
+/**
+ * Where each man gets up and runs from after the blast: the lane's north end by the shed's north-east corner. The statue
+ * guard e58, over the lorry driver's body, swings his head ±90° round it: lying anywhere on the strip a man is out of
+ * his reach, and on his feet here too (the strip itself lies at the very edge of it: probe e58-hmax); the MG crew e55
+ * sees the lane only at the west end of his gun's sweep.
+ */
+const GET_UP = [58.65, 49.6];
+/** where the next man waits his turn on his belly (in the slot between the woodpile and the shed) */
+const SLOT_WAIT = { diver: [57.3, 48.25], sniper: [56.1, 48.2] };
+/** s: a man sets off down the lane no sooner than this after the man before him (he is on his feet and a few metres on) */
+const LEAD_GAP = 0.6;
+/** the stair head, and a little way down the stair's first flight (out of the MG crew's hearing of a running man) */
+const STAIR_IN = [50.6, 56.5], STAIR_PAST = [47.2, 58.1];
+/**
+ * A side task after the blast: `role`, lying on the strip, crawls on along `pts` (each leg once nobody would see him
+ * on his belly there) and, the moment `mayGo()` holds and nobody would see or hear him get up where he is and run the
+ * way down (runClear), gets up and runs down to his spot on the landing stage; `onGo` then. The task's function.
+ */
+function manDown(D, role, pts, { mayGo = () => true, ready = () => true, onGo = null, lastLeg = () => true, crawlWhen = () => true } = {}) {
+  const u = D.c(role), spot = LS_SPOT[role];
+  let state = 'lie', leg = 0, sent = null, nextTry = 0, lastWhy = '', crawlOk = false;
+  return D.meanwhile(() => {
+    if (!u.alive) return true;
+    if (state === 'lie') {
+      if (D.t < nextTry || !ready()) return false;
+      nextTry = D.t + 0.1;
+      const why = [];
+      if (mayGo() && runClear(D, role, spot, WAY_DOWN, why)) {
+        dbg(D, `${role} gets up at (${u.x.toFixed(1)},${u.z.toFixed(1)}) and runs`);
+        onGo?.();
+        if (u.path || u.isMoving) u.stop?.();
+        if (u.stance !== 'stand') u.issue({ type: 'stance', stance: 'stand' });
+        state = 'go';
+        return false;
+      }
+      if (why[0] !== lastWhy) dbg(D, `${role} lies (${u.x.toFixed(1)},${u.z.toFixed(1)}): ${why.slice(0, 3).join(' ')}`);
+      lastWhy = why[0];
+      // crawling on: each leg once it is unseen on his belly (his leg timed at 0.7 m/s, then 1 s lying at its end)
+      while (leg < pts.length && Math.hypot(u.x - pts[leg][0], u.z - pts[leg][1]) < 0.35) { leg++; crawlOk = false; }
+      if (leg >= pts.length) return false;
+      // (the last leg, to the lane's end, only once the man before him has gone from it; and not at all before
+      // `crawlWhen`: the slot is one man wide, nobody crawls past another)
+      if ((leg === pts.length - 1 && !lastLeg()) || !crawlWhen()) { if (u.path || u.isMoving) u.stop?.(); return false; }
+      if (!crawlOk) {
+        const s = timed([u.x, u.z], [pts[leg]], 0.7, 0), t1 = s.at(-1)[3];
+        const cw = [];
+        if (seenAfterBlast(D, [...s, ...hold(pts[leg][0], pts[leg][1], t1, t1 + 1.0)], { low: true, why: cw, slack: 0.3 })) { if (cw[0] !== lastWhy) dbg(D, `${role} holds his crawl: ${cw.slice(0, 2).join(' ')}`); lastWhy = cw[0]; if (u.path || u.isMoving) u.stop?.(); return false; }
+        crawlOk = true;
+      }
+      if (sent !== pts[leg] || (!u.path && !u.isMoving)) { if (u.stance !== 'crawl') u.issue({ type: 'stance', stance: 'crawl' }); try { D.order(role, { type: 'move', x: pts[leg][0], z: pts[leg][1] }); sent = pts[leg]; } catch { /* next tick */ } }
+      return false;
+    }
+    // (running round the shed to the stair head, walking down the stair's first flight — on its boards a running man is
+    // heard by the MG crew e55, who would turn and sweep the lane for the next man — then running on to his spot on the
+    // landing stage)
+    const legs = [[STAIR_IN, true], [STAIR_PAST, false], [spot, true]];
+    if (state === 'go') { state = 0; sent = null; }
+    let [p, run] = legs[state];
+    if (state < 2 && Math.hypot(u.x - p[0], u.z - p[1]) < 0.8) { state++; [p, run] = legs[state]; }
+    if (state === 2 && Math.hypot(u.x - spot[0], u.z - spot[1]) < 0.6) { if (u.stance !== 'crawl') u.issue({ type: 'stance', stance: 'crawl' }); return true; }
+    if (sent !== p || (!u.path && !u.isMoving && !u.currentAction && !u._ladder && !u._climb)) { try { D.order(role, { type: 'move', x: p[0], z: p[1], run }); sent = p; } catch { /* next tick */ } }
+    return false;
+  });
+}
+/**
+ * After the blast, the escape as one plan: the Driver rides the Sapper round the shed's east side to the stair head at
+ * once and both go down first; meanwhile the Green Beret and the Marine crawl to the lane (on their bellies nobody up
+ * here sees them), the Sniper drops the pier guard e56 and follows; one by one, each gets up at the lane's end and runs
+ * down when nobody would see or hear him, the next one crawling up once he is through.
+ */
 async function downToTheBoat(D, { onShot = null } = {}) {
   const moto = motoOf(D), e56 = D.get('e56');
-  if (DBG) { // (who looks where after the blast, and where the men are)
-    const t0 = D.t, tags = ['e53', 'e55', 'e57', 'e58', 'e59', 'e13'];
-    let next = t0;
-    D.meanwhile(() => {
-      if (D.t < next) return D.t > t0 + 60;
-      next += 0.5;
-      dbg(D, 'TRACE ' + tags.map((t) => { const e = D.get(t); return e?.alive ? `${t}(${e.x.toFixed(1)},${e.z.toFixed(1)} h${Math.round(((e.heading * 57.3) % 360 + 360) % 360)} ${e.brain?.state ?? ''})` : `${t}-`; }).join(' ')
-        + ` moto(${moto.x.toFixed(1)},${moto.z.toFixed(1)}) ` + D.world.commandos.map((c) => `${c.role.slice(0, 2)}(${c.x.toFixed(1)},${c.z.toFixed(1)}${c._ladder ? 'L' : ''}${c.stance === 'crawl' ? 'c' : ''})`).join(' '));
-      return false;
-    });
-  }
-  // the motorcycle off to north-east of the woodpile, out of the way (e53 walks off north-east, his back to it)
-  const stage = rideAlong(D, MOTO_STAGE);
   let down = false;
   trackTurns(D, () => down);
   // (the blast turns heads: the first second, nobody moves)
   await D.wait(1.0);
+  const tasks = [];
+  // the riders: round the shed at once, off by the stair head once e56 is down and nobody would see them, and down
+  let rState = 'wait', rNext = 0, ride = null;
+  const ORDER = ['greenberet', 'diver', 'sniper'];
+  const goT = new Map();
+  const exitsOf = () => ['driver', 'sapper'].map((r) => { const u = D.c(r); return moto._exitPoint?.(undefined, undefined, false, u, moto.seatOf?.(u)) ?? { x: moto.x, z: moto.z }; });
+  const riders = D.meanwhile(() => {
+    if (D.t < rNext) return false;
+    rNext = D.t + 0.1;
+    if (rState === 'wait') {
+      // (not while one of ours is on its way: its front box would run him down)
+      if (ORDER.some((r) => { const u = D.c(r); return u.alive && timed([moto.x, moto.z], MOTO_ROUND, 7, 0).some(([x, z]) => Math.hypot(u.x - x, u.z - z) < 2.6); })) return false;
+      const tag = inTheWay(D, MOTO_ROUND, [moto.x, moto.z], 7, 4.5);
+      if (tag) { dbg(D, `riders wait: ${tag} in the way`); return false; }
+      ride = rideAlong(D, MOTO_ROUND); rState = 'ride'; return false;
+    }
+    if (rState === 'ride') { if (!D.pending(ride)) rState = 'off'; return false; }
+    if (rState === 'off') {
+      if (e56?.alive) return false;
+      const ex = exitsOf(), why = [];
+      if (!['driver', 'sapper'].every((r, k) => !seenAfterBlast(D, hold(ex[k].x, ex[k].z, 0, 1.0, 0.1), { why })
+        && runClear(D, r, LS_SPOT[r], RIDERS_DOWN.slice(0, 2), why, [ex[k].x, ex[k].z], true))) { dbg(D, `riders wait to get off: ${why.slice(0, 3).join(' ')}`); return false; }
+      for (const r of ['driver', 'sapper']) D.ability(r, 'leaveVehicle');
+      rState = 'leaving'; return false;
+    }
+    if (rState === 'leaving') {
+      if (D.c('driver').vehicle || D.c('sapper').vehicle) return false;
+      // (they walk: on the stair's boards a running man is heard by the MG crew e55, who would turn and sweep the lane)
+      for (const r of ['driver', 'sapper']) tasks.push(runDown(D, r, RIDERS_DOWN, LS_SPOT[r], { plateau: 2, label: ' (rider)', walk: true }));
+      return true;
+    }
+    return false;
+  });
+  // the three on the strip, one after another: each crawls on towards the lane (on his belly nobody up here sees him)
+  // and gets up and runs down the moment nobody would see or hear him from where he lies — the man before him already
+  // on his way (the slot and the lane are one man wide)
+  const via = (r) => { const u = D.c(r); return u.x < 55.6 ? [[Math.max(u.x, 54.6), 48.05]] : []; };
+  // (the first crawls to the lane's end, the second into the slot behind him, the third waits where he lies)
+  const QSPOT = [[56.6, 48.15], SLOT_WAIT.diver, SLOT_WAIT.sniper];
+  // (the last waits in the slot, short of the lane's end: there he lies out of everyone's reach for as long as it takes —
+  // at the lane's end the MG crew and the searchers from the east would have him in their near band sooner or later)
+  const CRAWL = Object.fromEntries(ORDER.map((r, k) => [r, k === 0 ? [...via(r), QSPOT[0], GET_UP] : k === 1 ? [...via(r), QSPOT[k], GET_UP] : [...via(r), QSPOT[k], SLOT_WAIT.diver]]));
+  const shot = { done: !e56?.alive };
+  ORDER.forEach((r, k) => {
+    const prev = ORDER[k - 1];
+    const mayGo = () => (!prev || !D.c(prev).alive || (goT.has(prev) && D.t >= goT.get(prev) + LEAD_GAP));
+    const ready = () => r !== 'sniper' || (shot.done && !D.c('sniper').currentAction);
+    const lastLeg = () => !prev || !D.c(prev).alive || goT.has(prev);
+    // (the last stays where he lies until the man before him is through the slot to his waiting place, or gone: nobody
+    // crawls past another)
+    const crawlWhen = k === 2 ? () => lastLeg() || D.c(prev).x > QSPOT[2][0] + 0.9 : () => true;
+    tasks.push(manDown(D, r, CRAWL[r], { mayGo, ready, lastLeg, crawlWhen, onGo: () => goT.set(r, D.t) }));
+  });
   if (e56?.alive) await snipeAfterBlast(D, e56);
+  shot.done = true;
   onShot?.();
-  // one after another they run round the shed and down, each when nobody would see him: the MG crew e55 sweeps his
-  // gun's arc over the shed's east side now and then; the Green Beret, ready first, goes at once
-  const tJ4 = D.t;
-  const tasks = ['greenberet', 'diver', 'sniper'].map((r, k) => runDown(D, r, WAY_DOWN, LS_SPOT[r], { after: () => D.t > tJ4 + 0.5 * k }));
-  await D.until(() => !D.pending(stage), 20, 'the motorcycle by the woodpile');
-  // once the three are past the shed's south side, the Driver rides on round the shed to the stair head
-  const past = (r) => { const u = D.c(r); return !u.alive || u.x < 52.2 || u.z > 58.5; };
-  await D.until(() => ['greenberet', 'diver', 'sniper'].every(past), 40, 'the three past the shed');
-  await waitFor(D, (why) => { const tag = inTheWay(D, MOTO_DOWN, [moto.x, moto.z], 7, 4.5); if (tag) why.push(`${tag}@in the way`); return !tag; }, 20, 'the way to the stair head clear', 0.1);
-  const ride = rideAlong(D, MOTO_DOWN);
-  await D.until(() => !D.pending(ride), 20, 'the motorcycle at the stair head');
-  // the Driver and the Sapper off together, unseen, and down the stair
-  const exits = ['driver', 'sapper'].map((r) => { const u = D.c(r); return moto._exitPoint?.(undefined, undefined, false, u, moto.seatOf?.(u)) ?? { x: moto.x, z: moto.z }; });
-  await waitFor(D, (why) => ['driver', 'sapper'].every((r, k) => !seenAfterBlast(D, hold(exits[k].x, exits[k].z, 0, 1.0, 0.1), { why })
-    && runClear(D, r, LS_SPOT[r], RIDERS_DOWN.slice(0, 2), why, [exits[k].x, exits[k].z])), 30, 'the riders get off by the stair head', 0.1);
-  for (const r of ['driver', 'sapper']) D.ability(r, 'leaveVehicle');
-  await D.until(() => !D.c('driver').vehicle && !D.c('sapper').vehicle, 5, 'the riders off the motorcycle');
-  for (const r of ['driver', 'sapper']) tasks.push(runDown(D, r, RIDERS_DOWN, LS_SPOT[r], { plateau: 2 }));
-  await D.until(() => tasks.every((f) => !D.pending(f)), 60, 'everyone down the pier stair');
+  await D.until(() => !D.pending(riders) && tasks.every((f) => !D.pending(f)), 75, 'everyone down the pier stair');
   down = true;
 }
 
 /** all aboard at once while e13 across the water looks away from the boat (the boat hides the landing stage from him,
  * not the men on its deck): they stand up first, hidden from him by the hull (nobody up on the plateau looking), and
  * step aboard in one of his sweep's gaps (about a second) */
+/**
+ * s from the order: the first men aboard (the three by the hull: 0.53 s) to the last and the escape counted (the two
+ * behind them, once the hull is free: 1.25-1.39 s) — measured in every variant (probe/board-*), with a margin
+ */
+const BOARD_T = [0.45, 1.55];
 async function allAboard(D) {
   const boat = D.world.vehicles.find((v) => v.vehicleType === 'patrolboat');
   const ROLES = ['greenberet', 'sniper', 'diver', 'driver', 'sapper'];
   const standing = (t1) => ROLES.flatMap((r) => { const u = D.c(r); return hold(u.x, u.z, 0, t1, 0.15); });
+  // (the boat with men in it: in plain view, its own hull no cover — each viewer as he will look then: a post by his
+  // own sweep, a walker where he walks; seenAfterBlast)
   const boatSeen = (why, t0, t1) => {
-    const d = { x: boat.x, z: boat.z, y: 0, isLow: false, isVisibleToEnemies: true, alive: true, kind: 'commando', state: 'inVehicle', vehicle: boat };
-    for (const e of viewersOf(D.world)) {
-      if (Math.hypot(e.x - boat.x, e.z - boat.z) > (e.vision?.far ?? 36) + 6) continue;
-      for (let t = t0; t <= t1 + 1e-6; t += 0.05) {
-        const q = walking(e) ? predict(e, t) : e;
-        if (walking(e) ? walkerSees(e, q, d, D.world, D.world.time + t) : staticSees(e, d, D.world, t)) { why.push(`${e.tag}@sees the boat +${t.toFixed(1)}`); return true; }
-      }
-    }
-    return false;
+    const s = []; for (let t = t0; t <= t1 + 1e-6; t += 0.05) s.push([boat.x, boat.z, 0, t]);
+    return seenAfterBlast(D, s, { why, slack: 0.05, extra: { state: 'inVehicle', vehicle: boat } });
   };
+  // (each lying still on his spot first: a man still shuffling into place holds up the two behind him at the hull)
+  await D.until(() => ROLES.every((r) => { const u = D.c(r); return !u.isMoving && !u.path && !u.currentAction && !u.pendingAbility && !(u._stanceT > 0); }), 15, 'everyone still on the landing stage');
   // (on their feet by the hull: nobody up on the plateau would see them for the next few seconds)
   await waitFor(D, (why) => !seenAfterBlast(D, standing(4), { why }), 60, 'nobody on the plateau looking at the landing stage', 0.1);
   for (const r of ROLES) if (D.c(r).stance !== 'stand') D.c(r).issue({ type: 'stance', stance: 'stand' });
   await D.wait(0.8); // (getting up takes 0.6 s)
-  await waitFor(D, (why) => !boatSeen(why, 0, 1.3) && !seenAfterBlast(D, standing(1.3), { why }), 20, 'e13 across the water looking away from the boat', 0.05);
+  // (the boat with the first men in it unseen until the last is in — and the escape counted: BOARD_T; his sweep leaves
+  // it alone 1.0 and 1.5 s by turns)
+  await waitFor(D, (why) => !boatSeen(why, BOARD_T[0], BOARD_T[1]) && !seenAfterBlast(D, standing(BOARD_T[1]), { why }), 20, 'e13 across the water looking away from the boat', 0.05);
   for (const r of ROLES) D.ability(r, 'enterVehicle', boat);
   await D.until(() => D.world.commandos.every((c) => c.vehicle === boat), 5, 'everyone aboard');
 }
@@ -1452,7 +1634,7 @@ export const STAGES = [
     const moto = motoOf(D), sn = D.c('sniper'), crate = crateOf(D);
     await dropAt(D, 'greenberet');
     D.checkpoint('I1 the Green Beret lies by the pier shed');
-    await driveRoute(D, SHED_TO_BH, { label: 'back to the bridge head' });
+    await fromShed(D);
     await getOn(D, 'sniper');
     await driveRoute(D, BH_TO_CRATE, { label: 'to the air-drop' });
     const rounds = sn.inventory?.get?.('sniperRifle') ?? 0;
@@ -1464,7 +1646,7 @@ export const STAGES = [
     await toShed(D, CRATE_TO_GATE);
     await dropAt(D, 'sniper');
     D.checkpoint('I3 the Sniper lies by the pier shed');
-    await driveRoute(D, SHED_TO_BH, { label: 'back to the bridge head' });
+    await fromShed(D);
     await getOn(D, 'diver');
     await toShed(D);
     await dropAt(D, 'diver');
@@ -1473,7 +1655,7 @@ export const STAGES = [
     // bridge head in time for the lorry's next round in to the villa (its driver's errand at the villa door is when the
     // charge must go up: see stage J)
     const drv = D.c('driver'), bursts = drv.inventory?.get?.('smg') ?? 0;
-    await driveRoute(D, SHED_TO_BH, { label: 'back to the bridge head' });
+    await fromShed(D);
     await driveRoute(D, BH_TO_CRATE, { label: 'to the air-drop' });
     await getOff(D, 'driver', { dur: 9, extra: [[crate.x, crate.z + 1.2], [crate.x + 0.6, crate.z + 1.0]], label: 'at the air-drop' });
     D.ability('driver', 'hand', crate);
@@ -1515,18 +1697,31 @@ export const STAGES = [
     dbg(D, `steps: waits for the blast at (${waitAt})`);
     dbg(D, `steps: moto (${moto.x.toFixed(1)},${moto.z.toFixed(1)}) exit (${ex.x.toFixed(1)},${ex.z.toFixed(1)}) plants at (${plantAt[0].toFixed(1)},${plantAt[1].toFixed(1)})`);
     let depart = null;
-    await waitFor(D, (why) => (depart = plantWindow(D, { moto, ex, plantAt, near, waitAt }, why)) != null, 600, 'the Sapper at the villa steps unseen', 0.1, { turns: true });
+    await waitFor(D, (why) => {
+      depart = plantWindow(D, { moto, ex, plantAt, near, waitAt }, why);
+      return depart != null;
+    }, 600, 'the Sapper at the villa steps unseen', 0.1, { turns: true, phase: PLANT_PHASE });
+    // (the moment he sets it: as plantWindow timed it — sooner there, he waits; so the blast comes on the same tick however
+    // he hesitated on his way to the spot)
+    const tSet = D.t + (near ? 0.4 : 0.3 + Math.hypot(plantAt[0] - ex.x, plantAt[1] - ex.z) / 1.9);
     depart += D.t;
     D.ability('sapper', 'leaveVehicle');
     await D.until(() => !sp.vehicle, 3, 'the Sapper off');
     if (!near) await D.go('sapper', ...plantAt, { tol: 0.3, max: 8 });
+    if (D.t < tSet - 1e-6) await D.until(() => D.t >= tSet - 1e-6, 3, 'the moment to set it');
     D.ability('sapper', 'timeBomb');
     await D.until(() => (sp.inventory.get('timeBomb') ?? 0) === 0 && !sp.currentAction, 5, 'the charge set');
     await board(D, 'sapper', moto);
     D.checkpoint('J2 the Sapper sets the charge on the villa steps');
+
     if (depart > D.t) await D.wait(depart - D.t);
     await drive(D, moto, ...waitAt, { tol: 2.0 }); // (handed over within 1.5 m: it rolls on to the point and stops there)
     await D.until(() => objective(D, 'o1'), 20, 'the villa blown');
+    // the instant it goes up the Green Beret switches his decoy behind the villa off and on again: its first beep turns
+    // the lawn guard e59 straight back to it, before the blast's turn has brought the lorry driver's body into his sight —
+    // so the statue guard e58 finds it first, stays over it searching, and never turns back to the strip by the shed
+    // (e59 finding it first, his alarm turned e58 his way, and e58 was back at his post ~11 s on, looking at the strip)
+    { const dec = decoyOf(D, D.c('greenberet')); if (dec?.on) { D.ability('greenberet', 'decoyToggle'); D.ability('greenberet', 'decoyToggle'); } }
     D.checkpoint('J3 the headquarters goes up');
     // the siren: e53 walks off north-east to the blast, every eye on the villa: the Sniper drops the pier guard e56 and
     // everybody runs down the pier stair to the landing stage, the Driver and the Sapper by way of the motorcycle
@@ -1556,4 +1751,4 @@ export async function solve(D, ctx = {}) {
   return D.checkpoints;
 }
 /** (development probes: tools/solutions/.m04p) */
-export const _dev = { downToTheBoat, allAboard, plantWindow, seenAtX: (...a) => seenAt(...a), inTheWayX: (...a) => inTheWay(...a), STEPS_TO_BACK, STEPS_MARK, seenAt, hold, shedDoor, motoOf, driveRoute, inTheWay, truckAt, CRATE_TO_GATE, GATE_TO_SHED, CORRIDOR_TO_SHED, SHED_TO_BH, BH_TO_GATE, crateOf, drive, TO_CRATE, trainHits, deckRunSamples, timed, hold, trainShields, trainCentreAt };
+export const _dev = { seenAfterBlast, bodyLook, downToTheBoat, allAboard, plantWindow, seenAtX: (...a) => seenAt(...a), inTheWayX: (...a) => inTheWay(...a), STEPS_TO_BACK, STEPS_MARK, seenAt, hold, shedDoor, motoOf, driveRoute, inTheWay, truckAt, CRATE_TO_GATE, GATE_TO_SHED, CORRIDOR_TO_SHED, SHED_TO_BH, BH_TO_GATE, crateOf, drive, TO_CRATE, trainHits, deckRunSamples, timed, hold, trainShields, trainCentreAt };
