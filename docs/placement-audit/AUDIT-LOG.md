@@ -240,3 +240,29 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
   - Unit tests: `art-m19.test.mjs` 11/11, `tests/missions/m19.test.mjs` 21/21, `collision-integrity.test.mjs` 3/3.
   - Browser solution (as-is, no recomputation needed): `WIN`, `t=1933.95s`, `o1/o2: true`, 0 detections, 0 exposures, `state=won`.
   - Visually verified before/after pair in Headless Chromium.
+
+---
+
+## M20 — Frustrate Retaliation (Peenemünde / Rocket Site)
+- **Assets checked:** V2 launch pads & bunkers, mine railway, `floodlight` `(133, 31.6)`, Wehrmacht warning signs, `nest_17` MG nest, perimeter fences, all street furniture & vehicles.
+- **Findings:** Visually verified clean — zero placement edits needed.
+- **Verification:**
+  - Unit tests: `art-m20.test.mjs` 6/6, `tests/missions/m20.test.mjs` 25/25, `navcache-print.test.mjs` 3/3, `collision-integrity.test.mjs` 3/3.
+  - Browser solution (as-is): `WIN`, `t=2266.43s`, `o1/o2: true`, 0 detections, 0 exposures, `state=won`.
+
+---
+
+## M21 — Operation Valhalla (Black Forest Castle)
+- **Assets checked:** Castle keeps, towers (`t_ne`, etc.), barracks (`bk_e`), houses (`h_s2`), V2 bunker, courtyard stairs (`S_sw`, `S_ne1` — collision fixed in `8759d435`), `MUNITIONSLAGER` sign `(113.2, 106.6)`, `sl_n` searchlight, lamps, SW bench (all clean), warning signs, vehicles.
+- **Problems found & fixed:**
+  1. **`RAUCHEN VERBOTEN` sign** in `src/missions/m21_operation_valhalla.js`: stood at `(101.8, 45.5)` buried in `t_ne` turret wall. Moved to `(100.2, 46.8)` (`block: false`).
+     - Pair: `~/placement-audit-screenshots/m21/sign-v2a-before.png` / `sign-v2a-after.png`
+  2. **`ACHTUNG! FEINDBEOBACHTUNG` sign** in `src/missions/m21_operation_valhalla.js`: stood at `(70.2, 107.8)` buried inside `h_s2`. Moved to `(68.6, 105.0)` `rot -30°` (`block: false`).
+     - Pair: `~/placement-audit-screenshots/m21/sign-hs2-before.png` / `sign-hs2-after.png`
+  3. **`KFZ-PARK` sign** in `src/missions/m21_operation_valhalla.js`: stood at `(121.6, 58.4)` buried inside `bk_e`'s wall/roof. Moved onto the open cobblestones in front of the vehicle bay at `(116.0, 61.2)` (`block: false`).
+     - Pair: `~/placement-audit-screenshots/m21/sign-bke-before.png` / `sign-bke-after.png`
+- **Navcache:** Regenerated `tools/solutions/navcache/m21.{json,print.json}` in real Chromium (`CHANGED: extras` only; NavGrid identical).
+- **Verification:**
+  - Unit tests: `art-m21` 6/6, `m21-art` 7/7, `m21-castle` 19/19, `m21-lanes` 5/5, `tests/missions/m21` 23/23, `navcache-print` 3/3, `collision-integrity` 3/3.
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=5049.75s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified all 3 before/after pairs in Headless Chromium.

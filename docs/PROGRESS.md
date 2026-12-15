@@ -2326,3 +2326,14 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
 - **M19 (The Force of Circumstance).** Visual-only (`block: false`) NW town square fix in `src/missions/m19_the_force_of_circumstance.js`: `bench` `(19.6, 4.2)` (clipped into `nw_h2`'s east brick wall) → `(20.2, 1.3)` `rot -45°` on the open NW cobblestones (`paris_single` lamp `(25.6, 0.8)` visually verified clean).
   - Verify: `art-m19` 11/11, `tests/missions/m19` 21/21, `collision-integrity` 3/3; browser solution as-is WIN `1933.95 s`, `o1/o2: true`, `0/0`.
   - Evidence (local): `~/placement-audit-screenshots/m19/nw-square-bench-{before,after}.png`.
+
+## 2026-12-15: Asset placement review: M20, M21 (assets-placement)
+- **M20 (Frustrate Retaliation).** Visually verified 100% clean (`floodlight` `(133, 31.6)`, both warning signs, `nest_17`, V2 pads, mine railway all clear) — zero placement edits needed.
+  - Verify: `art-m20` 6/6, `tests/missions/m20` 25/25, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `2266.43 s`, `o1/o2: true`, `0/0`.
+- **M21 (Operation Valhalla).** Three visual-only (`block: false`) castle sign fixes in `src/missions/m21_operation_valhalla.js` + regenerated `tools/solutions/navcache/m21.{json,print.json}` (`extras` only; navgrid unchanged):
+  - `RAUCHEN VERBOTEN` `(101.8, 45.5)` (buried in `t_ne` turret wall) → `(100.2, 46.8)` beside the NE corner.
+  - `ACHTUNG! FEINDBEOBACHTUNG` `(70.2, 107.8)` (buried inside `h_s2`) → `(68.6, 105.0)` `rot -30°` on the open parapet approach.
+  - `KFZ-PARK` `(121.6, 58.4)` (buried inside `bk_e` roof/wall) → `(116.0, 61.2)` on the open cobblestones in front of the vehicle bay.
+  - (`MUNITIONSLAGER` `(113.2, 106.6)`, `sl_n`, lamps, SW bench visually verified clean.)
+  - Verify: `art-m21` 6/6, `m21-art` 7/7, `m21-castle` 19/19, `m21-lanes` 5/5, `tests/missions/m21` 23/23, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `5049.75 s`, `o1/o2/o3: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m21/{sign-v2a,sign-hs2,sign-bke}-{before,after}.png`.
