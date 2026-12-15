@@ -366,10 +366,12 @@ export default {
     { type: 'telegraph', points: [[84, 67.5], [79.5, 61.5], [70, 58.8], [60, 61.4], [48, 61.6], [38.5, 56.5]], spacing: 12, h: 6.5, wires: 2, block: false },
     { type: 'lamp', variant: 'wall_lamp', x: 51.45, z: 66.6, rot: Math.PI, hooded: true, block: false },
     { type: 'lamp', variant: 'wall_lamp', x: 57.7, z: 107.05, rot: Math.PI / 2, hooded: true, block: false },
-    { type: 'floodlight', x: 47.5, z: 101.2, rot: deg(150), block: false },
+    // (moved S onto the barracks yard edge: at (47.5, 101.2) it stood 1.0 m beside the telegraph pole)
+    { type: 'floodlight', x: 48.0, z: 105.5, rot: deg(150), block: false },
     { type: 'sign', variant: 'wehrmacht', x: 17.6, z: 113.6, rot: deg(-30), text: 'SPERRGEBIET\nBETRETEN VERBOTEN', block: false },
     { type: 'sign', variant: 'wehrmacht', x: 49.6, z: 72.8, rot: Math.PI, text: 'KP.-GEF.STD.', block: false },
-    { type: 'sign', variant: 'wehrmacht', x: 53.6, z: 116.6, rot: deg(-20), text: 'BTTR. LA RIVIERE', block: false },
+    // (moved NW onto the road verge: at (53.6, 116.6) the board was buried inside gun casemate g1's N corner)
+    { type: 'sign', variant: 'wehrmacht', x: 52.0, z: 113.2, rot: deg(-20), text: 'BTTR. LA RIVIERE', block: false },
     // art pass 2: the billet's kitchen garden, picket-fenced, its gate by the front door
     { type: 'fence', variant: 'picket', points: [[18.6, 91.2], [18.6, 93.4], [14.6, 93.4], [14.6, 89.5], [18.6, 89.5], [18.6, 90]], h: 1.0, block: false },
   ],
