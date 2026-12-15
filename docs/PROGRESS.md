@@ -2354,3 +2354,11 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - Evidence (local): `~/placement-audit-screenshots/e04/{wall-lamp,eng-lamp,gate-sign}-{before,after}.png`.
 - **E05 (Cold Iron / LIGHTS OUT 5).** Visually verified clean (`guardroom|ramp_sw` intentional gatehouse/rampart masonry bond) — zero placement edits needed.
   - Verify: `e05-cold-iron` 25/25, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `1046.35 s`, `o1`–`o5: true`, `0/0`.
+
+## 2026-12-15: Asset placement review: E06–E08 — full 29-mission audit complete (assets-placement)
+- **E06 (Thin Ice / LIGHTS OUT 6).** Moved quay `harbour` lamp `[130, 73.6]` (growing straight out of the `crates_yard` cargo stack) → `[133.2, 73.6]` (`block: false`) onto open quay cobbles in `src/missions/expansion/e06_thin_ice.js`, and regenerated both `tools/solutions/navcache/e06.{json,print.json}` and `e06.easy.{json,print.json}` (`extras` only; navgrid unchanged).
+  - Verify: `line-extras-e06` 3/3, `e06-engine` 3/3, `tests/missions/e06` 12/12, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `1278.75 s`, `o1`–`o3: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/e06/harbour-lamp-{before,after}.png`.
+- **E07 (LIGHTS OUT 7), E08 (LIGHTS OUT 8).** Visually verified clean (`e07` `norway_wood` lamp `(82.6, 128.4)` cleanly in snow beside lower station; `e08` `willow_1 (3, 145)` already on dry beach above waterline via `veg-water`) — zero placement edits needed.
+  - Verify: `e07-snow` 12/12, `tests/missions/e07` 12/12, `e08-dawn` 7/7, `tests/missions/e08` 14/14, `veg-water` 7/7, `line-extras` 12/12, `navcache-print` 3/3, `collision-integrity` 3/3; browser solutions as-is: `e07` WIN `705.53 s` (`o1`–`o5 + o1b: true`, `0/0`), `e08` WIN `1689.67 s` (`o1`–`o6: true`, `0/0`).
+- **Audit complete:** All 29 playable missions (`m01`–`m21`, `e01`–`e08`) audited for asset placement and collision integrity, every fix visually verified before/after (saved locally under `~/placement-audit-screenshots/`, never committed), every mission solution verified WIN `0/0` end-to-end in real Chromium, and all 16 committed navcaches green under `navcache-print.test.mjs`.

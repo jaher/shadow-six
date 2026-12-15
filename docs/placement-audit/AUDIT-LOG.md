@@ -315,3 +315,32 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
 - **Verification:**
   - Unit tests: `e05-cold-iron` 25/25, `navcache-print` 3/3, `collision-integrity` 3/3.
   - Browser solution (as-is): `WIN`, `t=1046.35s`, `o1`–`o5: true`, 0 detections, 0 exposures, `state=won`.
+
+---
+
+## E06 — Thin Ice (LIGHTS OUT 6, Frozen Harbour)
+- **Assets checked:** Frozen harbour basin & quay, link-span & cabin, goods shed, shunting engine & tracks, crate stacks (`crates_yard`), harbour lamps, village houses, sea-ice mines.
+- **Problems found & fixed:**
+  1. **Quay `harbour` lamp** in `src/missions/expansion/e06_thin_ice.js`: stood at `[130, 73.6]` growing straight out of the middle of `crates_yard`. Moved east onto open quay stone at `[133.2, 73.6]` (`block: false`).
+     - Pair: `~/placement-audit-screenshots/e06/harbour-lamp-before.png` / `harbour-lamp-after.png`
+- **Navcache:** Regenerated both `tools/solutions/navcache/e06.{json,print.json}` and `e06.easy.{json,print.json}` in real Chromium (`CHANGED: extras` only; NavGrid identical).
+- **Verification:**
+  - Unit tests: `line-extras-e06` 3/3, `e06-engine` 3/3, `tests/missions/e06` 12/12, `navcache-print` 3/3, `collision-integrity` 3/3.
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=1278.75s`, `o1`–`o3: true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified before/after pair in Headless Chromium.
+
+---
+
+## E07 — LIGHTS OUT 7 & E08 — LIGHTS OUT 8
+- **E07:** Checked ridge, snow slopes, lower station, `norway_wood` lamp `(82.6, 128.4)` (visually verified standing cleanly in snow beside the lower station), cornice, street furniture. Zero placement edits needed.
+  - Unit tests: `e07-snow` 12/12, `tests/missions/e07` 12/12, `navcache-print` 3/3, `collision-integrity` 3/3.
+  - Browser solution (as-is): `WIN`, `t=705.53s`, `o1`–`o5 + o1b: true`, 0 detections, 0 exposures, `state=won`.
+- **E08:** Checked coastal bluff, flak drum, coal quay, ramp & stairs, flying boat, `willow_1 (3, 145)` (visually verified already stepped onto dry beach above waterline by `veg-water`), street furniture. Zero placement edits needed.
+  - Unit tests: `e08-dawn` 7/7, `tests/missions/e08` 14/14, `veg-water` 7/7, `navcache-print` 3/3, `collision-integrity` 3/3.
+  - Browser solution (as-is): `WIN`, `t=1689.67s`, `o1`–`o6: true`, 0 detections, 0 exposures, `state=won`.
+
+---
+
+## Audit Summary (All 29 Missions Complete)
+- **Scope covered:** All 29 playable missions (`m01`–`m21` BEL + `e01`–`e08` LIGHTS OUT), including engine-wide collision integrity (`stair-walk.js`, `unit.js`, `collision-integrity.test.mjs`), cross-arch `missionPrint` float normalization (`headless.mjs`), and all 16 committed navcaches (`navcache-print.test.mjs` 3/3 green).
+- **Screenshots:** All before/after pairs saved locally outside git under `~/placement-audit-screenshots/<mission>/` (zero image files committed to the repository).

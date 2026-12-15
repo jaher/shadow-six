@@ -194,7 +194,7 @@ const DRESSING = [
 
 /** Street furniture (visual only): hooded quay lamps, the ferry timetable, the Kiel fingerpost. */
 const FURNITURE = [
-  ...[[52, 73.6], [88, 73.6], [104, 73.6], [130, 73.6], [158, 66.8], [171, 62.8]].map(([x, z]) => ({ type: 'lamp', variant: 'harbour', x, z, rot: deg(270), block: false })),
+  ...[[52, 73.6], [88, 73.6], [104, 73.6], [133.2, 73.6], [158, 66.8], [171, 62.8]].map(([x, z]) => ({ type: 'lamp', variant: 'harbour', x, z, rot: deg(270), block: false })),
   { type: 'sign', variant: 'board', x: 64.5, z: 73.4, rot: deg(-90), text: 'FÄHRE GEDSER\nKEIN VERKEHR', block: false },
   { type: 'sign', variant: 'fingerpost', x: 49, z: 75.8, rot: deg(0), text: 'KIEL 61 km', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 159.5, z: 75.6, rot: deg(-90), text: 'FÄHRBETT\nZUTRITT VERBOTEN', block: false },
