@@ -232,14 +232,33 @@ export function capMaterial(set = 'rock') {
   const key = `${set}|${HAS_DOM ? base.uuid : 'node'}`;
   return scopedMemo('rock:cap-mat', CAPS, key, () => {
     const m = base.clone();   // (anti-tiling survives the clone: art/anti-tiling.js)
+    delete m.userData.snowCover;   // (clone drops addSnowCover's onBeforeCompile while copying userData: let coverPropsWithSnow re-patch)
     m.side = THREE.DoubleSide;
+    m.vertexColors = true;
     m.name = `dressing:${set}~cap`;
     m.userData.dressing = true;
     return m;
   }, { free: (m) => m.dispose() });
 }
 
-const DRIFTS = new Map();
+const DRIFTS = new Map(), TOPS = new Map();
+/**
+ * Walkable plateau top material: warms desert sand to harmonize with the terrain shader's golden floor tone
+ * (plain `dressingMaterial('sand')` read as a flat pinkish-grey cutout against the desert floor).
+ */
+export function scarpTopMaterial(set = 'sand', theater = 'desert') {
+  if (theater !== 'desert' || set !== 'sand') return dressingMaterial(set);
+  const base = dressingMaterial(set);
+  const key = `${set}|${theater}|${HAS_DOM ? base.uuid : 'node'}`;
+  return scopedMemo('rock:top-mat', TOPS, key, () => {
+    const m = base.clone();
+    delete m.userData.snowCover;
+    m.color.multiply(new THREE.Color(1.16, 1.13, 1.04));
+    m.name = `dressing:${set}~top`;
+    m.userData.dressing = true;
+    return m;
+  }, { free: (m) => m.dispose() });
+}
 /**
  * The sand banked at a scarp's foot: the top's sand set, warmed and lightened to the ground's own tone at the foot (the
  * top's set drawn as is read as pale grey patches on the warm ground — verify r1). A clone: the same program.
@@ -249,6 +268,7 @@ export function driftMaterial(set = 'sand') {
   const key = `${set}|${HAS_DOM ? base.uuid : 'node'}`;
   return scopedMemo('rock:drift-mat', DRIFTS, key, () => {
     const m = base.clone();   // (anti-tiling survives the clone: art/anti-tiling.js)
+    delete m.userData.snowCover;
     m.color.multiply(new THREE.Color(1.16, 1.14, 1.08));
     m.name = `dressing:${set}~drift`;
     m.userData.dressing = true;
@@ -259,8 +279,9 @@ export function driftMaterial(set = 'sand') {
 /** Theatre palette for the vertex colours: [rock base, varnish, dust (foot)] in linear-ish multipliers. */
 export const SCARP_LOOKS = {
   desert: { base: [1.68, 1.42, 1.08], varnish: [0.55, 0.45, 0.37], dust: [1.62, 1.45, 1.18], bed: 0.28, varn: 0.4, bedK: 1, blockK: 1, cap: [1.08, 1.02, 0.95] },
-  coast: { base: [0.98, 0.98, 0.97], varnish: [0.55, 0.57, 0.52], dust: [0.92, 0.9, 0.82], bed: 0.08, varn: 0.25, bedK: 0.45, blockK: 1.3, cap: [1.0, 1.0, 0.98] },
-  temperate: { base: [0.97, 0.98, 0.96], varnish: [0.5, 0.54, 0.46], dust: [0.86, 0.86, 0.76], bed: 0.12, varn: 0.3, bedK: 0.8, blockK: 1.1, cap: [1.0, 0.99, 0.95] },
+  coast: { base: [0.98, 0.98, 0.97], varnish: [0.55, 0.57, 0.52], dust: [0.92, 0.9, 0.82], bed: 0.08, varn: 0.25, bedK: 0.45, blockK: 1.3, cap: [0.94, 0.94, 0.92] },
+  temperate: { base: [0.97, 0.98, 0.96], varnish: [0.5, 0.54, 0.46], dust: [0.86, 0.86, 0.76], bed: 0.12, varn: 0.3, bedK: 0.8, blockK: 1.1, cap: [0.94, 0.94, 0.90] },
+  snow: { base: [0.94, 0.96, 1.0], varnish: [0.46, 0.49, 0.55], dust: [1.14, 1.18, 1.24], bed: 0.14, varn: 0.26, bedK: 0.65, blockK: 1.25, cap: [0.96, 0.98, 1.02] },
 };
 export const lookOf = (theater) => SCARP_LOOKS[theater] || SCARP_LOOKS.temperate;
 
@@ -270,10 +291,11 @@ export function faceColour(look, r, y, H, s, seed, out, rel = null) {
   let v = 1 + look.bed * r.tone + 0.07 * n(s, 0.6, y * 0.9, 1.1, sd + 41, 2);
   // shade in the recesses, joints and gullies (cheap ambient occlusion)
   v *= 1 - 0.38 * clamp(-r.d * 0.9, 0, 0.8) - 0.28 * r.crack - 0.15 * r.gully;
-  // desert varnish / weathering streaks running down from the rim, in narrow bands
+  // desert varnish / weathering streaks running down from just under the rim, in narrow bands
   const band = Math.max(0, n(s, 0.9, 0.2, 3.3, sd + 43, 3));
   const fromTop = clamp((H - y) / Math.max(1.5, H * 0.8), 0, 1);
-  const varn = look.varn * sstep(0.08, 0.42, band) * (1 - fromTop) ** 0.7 * (0.6 + 0.4 * r.hard);
+  const crestEase = 0.35 + 0.65 * sstep(0, 0.45, H - y);   // (sunlit crest avoids a harsh black ink seam along the rim)
+  const varn = look.varn * sstep(0.08, 0.42, band) * (1 - fromTop) ** 0.7 * (0.6 + 0.4 * r.hard) * crestEase;
   // dust / sand blown up the foot
   const dust = (1 - sstep(0.05, 0.75, y)) * 0.85;
   for (let c = 0; c < 3; c++) {
@@ -463,7 +485,7 @@ export function* terrainScarpG(points, h, o = {}) {
   const baseXZ = new Float32Array((N + 1) * rows * 2), disp = new Float32Array((N + 1) * rows), nrmC = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) { nrmC[i * 2] = st[i].nx; nrmC[i * 2 + 1] = st[i].nz; }
   const tile = o.tile ?? 4.2, cc = [0, 0, 0];
-  const rim = new Float32Array(N), drop = new Float32Array(N);   // the rim lip (forward of the outline, ≥ 0) and its fall
+  const rim = new Float32Array(N), drop = new Float32Array(N), rimMin = new Float32Array(N);   // the rim lip (forward of the outline, ≥ 0) and its fall
   for (let i = 0; i < N; i++) {
     rim[i] = walkable ? rel.rimLip(st[i].s) * pk[i] : 0;
     // a rounded corner's rim reaches out past the outline's sharp corner (the level's top never overhangs the rock)
@@ -471,9 +493,20 @@ export function* terrainScarpG(points, h, o = {}) {
       const q = st[i]; let dm = Infinity;
       for (let e = 0; e < poly.length; e++) { const [ax, az] = poly[e], [bx, bz] = poly[(e + 1) % poly.length], dx = bx - ax, dz = bz - az, t = clamp(((q.x - ax) * dx + (q.z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); dm = Math.min(dm, Math.hypot(ax + dx * t - q.x, az + dz * t - q.z)); }
       const k0 = Math.hypot(poly[q.corner][0] - q.x, poly[q.corner][1] - q.z);   // to the sharp corner itself
-      rim[i] = Math.max(rim[i], Math.min(k0, dm * 2.5) + 0.06);
+      rimMin[i] = Math.min(k0, dm * 2.5) + 0.06;
+      rim[i] = Math.max(rim[i], rimMin[i]);
     }
     drop[i] = walkable && !buried[i] ? Math.min(0.9, rel.crestDrop(st[i].s)) * (0.25 + 0.75 * pk[i]) * sstep(0, 0.5, freeK[i]) : 0;
+  }
+  // gentle 1-pass neighbor blend along free rims so single-station block edges do not poke up as sharp triangular teeth
+  if (walkable && N > 4) {
+    const r0 = rim.slice(), d0 = drop.slice();
+    for (let i = 0; i < N; i++) {
+      if (buried[i]) continue;
+      const a = (i - 1 + N) % N, b = (i + 1) % N;
+      rim[i] = Math.max(rimMin[i], 0.18 * r0[a] + 0.64 * r0[i] + 0.18 * r0[b]);
+      drop[i] = 0.18 * d0[a] + 0.64 * d0[i] + 0.18 * d0[b];
+    }
   }
   for (let r = 0; r < rows; r++) {
     for (let i = 0; i <= N; i++) {
@@ -557,7 +590,7 @@ export function* terrainScarpG(points, h, o = {}) {
     grp.add(cm);
   }
   if (ground.length) {
-    const gm = new THREE.Mesh(joinGeos(ground), topMaterial(o.top || 'sand'));
+    const gm = new THREE.Mesh(joinGeos(ground), scarpTopMaterial(o.top || 'sand', theater));
     gm.name = 'kit:scarp_top'; gm.castShadow = true; gm.receiveShadow = true;
     grp.add(gm);
   }
@@ -822,13 +855,25 @@ function lipGeometry(st, pos, rows, N, y0, H, rim, look, seed, tile) {
     const l2 = l1 + Math.hypot(ex - mx, ey - (my - sink), ez - mz), h2 = h1 + Math.hypot(ex - mx, ez - mz);
     uv.push(q.x / 3, q.z / 3, (mx + q.nx * (l1 - h1)) / 3, (mz + q.nz * (l1 - h1)) / 3, (ex + q.nx * (l2 - h2)) / 3, (ez + q.nz * (l2 - h2)) / 3);
   }
-  for (let i = 0; i < N; i++) for (let j = 0; j < 2; j++) { const a = i * 3 + j, b = a + 1, a2 = a + 3, b2 = a + 4; idx.push(a, a2, b2, a, b2, b); }
+  const addTri = (u, v, w) => {
+    const ax = p[u * 3], ay = p[u * 3 + 1], az = p[u * 3 + 2];
+    const bx = p[v * 3] - ax, by = p[v * 3 + 1] - ay, bz = p[v * 3 + 2] - az;
+    const cx = p[w * 3] - ax, cy = p[w * 3 + 1] - ay, cz = p[w * 3 + 2] - az;
+    const nx = by * cz - bz * cy, ny = bz * cx - bx * cz, nz = bx * cy - by * cx;
+    if (nx * nx + ny * ny + nz * nz > 1e-10) idx.push(u, v, w);
+  };
+  for (let i = 0; i < N; i++) for (let j = 0; j < 2; j++) { const a = i * 3 + j, b = a + 1, a2 = a + 3, b2 = a + 4; addTri(a, a2, b2); addTri(a, b2, b); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   upWind(g);
   g.computeVertexNormals();
+  // buried or plumb rim spans collapse their lip rows: ensure every vertex keeps a unit up-normal (no zero-length normals)
+  const Nm = g.attributes.normal;
+  for (let i = 0; i < Nm.count; i++) {
+    if (Math.hypot(Nm.getX(i), Nm.getY(i), Nm.getZ(i)) < 0.5) Nm.setXYZ(i, 0, 1, 0);
+  }
   return g;
 }
 
@@ -965,13 +1010,18 @@ function debrisCone(x, z, nx, nz, Rr, Wd, Hc, y0, R, look) {
     const u = j / RINGS;
     for (let k = 0; k <= SEG; k++) {
       const a = -Math.PI / 2 + (Math.PI * k) / SEG, ca = Math.cos(a), sa = Math.sin(a);
-      // an elliptic fan: Rr out from the face, Wd along it; the back edge tucked 0.2 m into the face
-      const px = x + nx * (Rr * u * ca - 0.2 * (1 - ca)) + tx * Wd * u * sa, pz = z + nz * (Rr * u * ca - 0.2 * (1 - ca)) + tz * Wd * u * sa;
-      const lump = j === 0 || j === RINGS ? 0 : 0.12 * (R() - 0.5) * Hc;
-      const y = y0 - 0.05 + Math.max(0, Hc * (1 - u) ** 1.3 + lump) - (j === RINGS ? 0.12 : 0);   // (the edge dives under the ground)
-      pos.push(px, y, pz); uv.push(px / 2.5, pz / 2.5);
-      const v = 0.85 + 0.2 * R();
-      col.push(look.dust[0] * v * 0.82, look.dust[1] * v * 0.82, look.dust[2] * v * 0.82);
+      // angular scree fan: jagged radial ridges & rock-tinted vertex colour grading into foot dust
+      const jitter = j === 0 || j === RINGS ? 1 : 0.86 + 0.28 * R();
+      const px = x + nx * (Rr * u * ca * jitter - 0.2 * (1 - ca)) + tx * Wd * u * sa * jitter;
+      const pz = z + nz * (Rr * u * ca * jitter - 0.2 * (1 - ca)) + tz * Wd * u * sa * jitter;
+      const lump = j === 0 || j === RINGS ? 0 : 0.26 * (R() - 0.48) * Hc * (1 - 0.5 * u);
+      const y = y0 - 0.05 + Math.max(0, Hc * (1 - u) ** 1.45 + lump) - (j === RINGS ? 0.12 : 0);   // (the edge dives under the ground)
+      pos.push(px, y, pz); uv.push(px / 2.2, pz / 2.2);
+      const v = 0.78 + 0.26 * R(), dm = sstep(0.15, 0.9, u);
+      const cr = look.base[0] * 0.82 * (1 - dm) + look.dust[0] * 0.84 * dm;
+      const cg = look.base[1] * 0.82 * (1 - dm) + look.dust[1] * 0.84 * dm;
+      const cb = look.base[2] * 0.82 * (1 - dm) + look.dust[2] * 0.84 * dm;
+      col.push(clamp(cr * v, 0, 1.4), clamp(cg * v, 0, 1.4), clamp(cb * v, 0, 1.4));
     }
   }
   const W = SEG + 1;
@@ -1135,13 +1185,17 @@ function* naturalCliffG(p, legacy, extend) {
   const thick = ring.map(([x, z], i) => rayThickness({ x, z, nx: nrm[i][0], nz: nrm[i][1] }, poly));
   const pw = ownBox && raw !== own ? ownBox[0] : Math.max(...poly.map((q) => q[0])) - Math.min(...poly.map((q) => q[0]));
   const pd = ownBox && raw !== own ? ownBox[1] : Math.max(...poly.map((q) => q[1])) - Math.min(...poly.map((q) => q[1]));
-  const batK = flat ? Math.min(0.3, 0.08 * h) : Math.min(0.3 * h, 0.2 * Math.min(pw, pd));
+  // a narrow diagonal cliff (e.g. M4 cliff_hq) has a wide AABB but thin cross-section: cap visual batter by real thickness
+  const ownThick = thick.filter((_, i) => !offMap(ring[i][0], ring[i][1])).sort((a, b) => a - b);
+  const narrowW = ownThick.length ? ownThick[Math.floor(ownThick.length * 0.25)] : Math.min(pw, pd);
+  const legacyBatK = flat ? Math.min(0.3, 0.08 * h) : Math.min(0.3 * h, 0.2 * Math.min(pw, pd));
+  const batK = flat ? legacyBatK : Math.min(legacyBatK, 0.18 * narrowW);
   const footSafe = p.footSafe ?? 2.0;
   // the legacy face's displacement at (x, z, y): dressing.js buildCliff's rows (levelsL of them, y −1.5 to h), linear between
   const levelsL = Math.max(5, Math.ceil((h + 1.5) / 1.4));
   const legacyRow = (x, z, yv) => {
     const col = fbm(x * 0.2 + z * 0.07, yv * 0.07, z * 0.2 - x * 0.05, seed, 4), fine = fbm(x * 1.1, yv * 0.9, z * 1.1, seed + 9, 2);
-    return 2.1 * col + 0.35 * fine + 0.3 * (Math.round(yv / 2.3) * 2.3 - yv) - batK * Math.pow(Math.max(0, yv / h), 1.15);
+    return 2.1 * col + 0.35 * fine + 0.3 * (Math.round(yv / 2.3) * 2.3 - yv) - legacyBatK * Math.pow(Math.max(0, yv / h), 1.15);
   };
   // (each column's legacy rows once: a column's points are all at one x, z)
   const legRows = new Map();
@@ -1239,15 +1293,32 @@ function* naturalCliffG(p, legacy, extend) {
     return squeeze(x, z, y);
   };
   simplifyRim(top, ring.map((q) => [q[0], q[1]]), (i, x, z) => {   // (towards the outline itself: its mitred inset may cross at a thin tongue)
-    for (const j of i === 0 ? [0, N] : [i]) { const q = (levels * W + j) * 3; pos[q] = x; pos[q + 2] = z; }
+    const ysNew = squeeze(x, z, top[i][1]);
+    for (const j of i === 0 ? [0, N] : [i]) { const q = (levels * W + j) * 3; pos[q] = x; pos[q + 1] = ysNew; pos[q + 2] = z; }
   });
   // (its inner points fine near the rim and coarse inside — constrained Delaunay, no slivers: art/rock-cap.js — and
   // coarser still past the map edge)
   if (due()) yield;
   const sheet = yield* capSheetG(top.map(([x, y, z]) => [x, squeeze(x, z, y), z]), capY, { seed: seed * 31 + 7, coarse: p.edge ? offMap : null });
-  // (the legacy top's plan uvs, 9 m a repeat, in the massif's own rock: r2 — no vertex colours, the master top's look)
-  const cuv = [];
-  for (let i = 0; i < sheet.pos.length / 3; i++) cuv.push(sheet.pos[i * 3] / 9 + 0.37, sheet.pos[i * 3 + 2] / 9 + 0.61);
+  // cap plan UVs at 6 m a repeat (matching the 4.5 m face crispness) + smooth vertex-colour transition across the rim
+  const cuv = [], ccol = [];
+  const nvCap = sheet.pos.length / 3;
+  for (let i = 0; i < nvCap; i++) {
+    const cx = sheet.pos[i * 3], cy = sheet.pos[i * 3 + 1], cz = sheet.pos[i * 3 + 2];
+    cuv.push(cx / 6 + 0.37, cz / 6 + 0.61);
+    const nW = 0.94 + 0.12 * fbm(cx * 0.18, cy * 0.15, cz * 0.18, seed + 61, 3) + 0.05 * fbm(cx * 0.7, 0.5, cz * 0.7, seed + 67, 2);
+    if (i < N) {
+      // rim vertex: bridge the face's rim shade into the cap's base tone (no harsh two-tone knife seam)
+      const q = (levels * W + i) * 3;
+      ccol.push(
+        clamp(colr[q] * 0.52 + look.cap[0] * nW * 0.48, 0, 1.4),
+        clamp(colr[q + 1] * 0.52 + look.cap[1] * nW * 0.48, 0, 1.4),
+        clamp(colr[q + 2] * 0.52 + look.cap[2] * nW * 0.48, 0, 1.4),
+      );
+    } else {
+      ccol.push(clamp(look.cap[0] * nW, 0, 1.4), clamp(look.cap[1] * nW, 0, 1.4), clamp(look.cap[2] * nW, 0, 1.4));
+    }
+  }
   // two meshes: the face (+ the fallen stone) in the cliff's rock, the broken top in the rock-top material; their
   // vertices are apart (the cap's own rim ring: a sharp edge)
   const faceN = base, faceI = idx.length;
@@ -1264,6 +1335,7 @@ function* naturalCliffG(p, legacy, extend) {
   const gCap = new THREE.BufferGeometry();
   gCap.setAttribute('position', new THREE.Float32BufferAttribute(sheet.pos, 3));
   gCap.setAttribute('uv', new THREE.Float32BufferAttribute(cuv, 2));
+  gCap.setAttribute('color', new THREE.Float32BufferAttribute(ccol, 3));
   gCap.setIndex(sheet.idx);
   gCap.computeVertexNormals();
   if (tapers.length) {
@@ -1276,7 +1348,7 @@ function* naturalCliffG(p, legacy, extend) {
       Nm.setXYZ(i, nx / l2, 0.9 / l2, nz / l2);
     }
   }
-  steepUV(gCap, 9, 0.7, [0.37, 0.61]);   // (a steep fall into a notch: textured from the side, not smeared down it)
+  steepUV(gCap, 6, 0.7, [0.37, 0.61]);   // (a steep fall into a notch: textured from the side, not smeared down it)
   // fallen stone at the foot, in the face's draw (decoration: gameplay measures the legacy massif alone, on the face mesh)
   let drawn = gFace;
   if (due()) yield;

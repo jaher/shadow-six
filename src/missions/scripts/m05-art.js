@@ -98,21 +98,36 @@ export function massifFace(rim, foot, o = {}) {
   return m;
 }
 
-/** Scree boulders on the massif's apron (inside the foot line: the field stays clear). */
+/** Scree boulders on the massif's apron and rugged rim outcrops (strictly inside the massif slope: field and plateau stay clear). */
 export function screeBoulders(rim, foot, o = {}) {
   const g = new THREE.Group(); g.name = 'm05:scree';
-  const n = o.count ?? 60, h = o.h ?? 16, R = resample(rim, n), F = resample(foot, n);
+  const n = Math.max(96, o.count ?? 96), h = o.h ?? 16, R = resample(rim, n), F = resample(foot, n);
   let s = seedOf(o.seed ?? 'm05:scree') >>> 0;
   const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let i = 0; i <= n; i++) {
-    const r = 0.35 + rnd() * rnd() * 1.1, run = Math.hypot(R[i][0] - F[i][0], R[i][1] - F[i][1]) || 1;
-    const u = Math.min(0.3, (r + 0.3) / run + rnd() * 0.22);
-    const x = lerp(F[i][0], R[i][0], u), z = lerp(F[i][1], R[i][1], u), y = h * faceProfile(u);
-    const b = new THREE.Mesh(boulderGeometry(r, r * (0.55 + rnd() * 0.3), r * (0.7 + rnd() * 0.5), Math.floor(rnd() * 1e9), 2),
-      dressingMaterial(rnd() < 0.6 ? 'rockDark' : 'rock'));
-    b.position.set(x, y - r * 0.25, z); b.rotation.y = rnd() * 6.28;
+  const place = (i, u, r, flat, mat) => {
+    const idx = Math.max(0, Math.min(n, i));
+    const x = lerp(F[idx][0], R[idx][0], u), z = lerp(F[idx][1], R[idx][1], u), y = h * faceProfile(u);
+    const b = new THREE.Mesh(boulderGeometry(r, r * flat, r * (0.65 + rnd() * 0.55), Math.floor(rnd() * 1e9), 2), dressingMaterial(mat));
+    b.position.set(x, y - r * flat * 0.38, z);
+    b.rotation.set((rnd() - 0.5) * 0.45, rnd() * 6.28, (rnd() - 0.5) * 0.45);
     b.castShadow = true; b.receiveShadow = true;
     g.add(b);
+  };
+  // clustered scree piles along the foot apron (irregular spacing and multi-size clumping, never a uniform single-file line)
+  for (let i = 1; i < n;) {
+    const gap = 3 + Math.floor(rnd() * 6);
+    i += gap;
+    if (i >= n) break;
+    const run = Math.hypot(R[i][0] - F[i][0], R[i][1] - F[i][1]) || 1;
+    const cluster = 2 + Math.floor(rnd() * 4);
+    for (let k = 0; k < cluster; k++) {
+      const ci = i + Math.round((rnd() - 0.5) * 3);
+      const big = k === 0 && rnd() < 0.65;
+      const r = big ? 0.65 + rnd() * 0.75 : 0.22 + rnd() * 0.45;
+      const uMin = Math.min(0.32, (r + 0.35) / run);
+      const u = Math.min(0.38, uMin + (big ? 0.04 + rnd() * 0.16 : rnd() * 0.26));
+      place(ci, u, r, 0.5 + rnd() * 0.35, rnd() < 0.55 ? 'rockDark' : 'rock');
+    }
   }
   return g;
 }

@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Geo, CASTLE_SETS, localFrame, segBox, castleMaterial } from './castle-kit.js';
 import { dressingMaterial, boulderGeometry, buildCliff, fbm, seedOf } from './dressing.js';
+import { antiTile } from './anti-tiling.js';
 import { paintedMaterial } from './kit-props.js';
 import { terrainPrism } from './kit-terrain.js';
 import { snowBlanket, snowMound, ridgeRoll, tyrolFarmhouse, onionChapel, stadel, ridgeFaceGeometryG, faceSnowG, footSurfaceAt, rimCornice, plateauSnowGeometryG, plateauSnowField, plateauSnowSurface, footDrift, quadN, triN } from './e07-kit.js';
@@ -81,6 +82,7 @@ function ridgeFaceMaterial() {
   if (FACE_MAT?.userData.src === src.uuid) return FACE_MAT; // (re-made when the face's maps are re-made: a new mission scope)
   const m = new THREE.MeshStandardMaterial({ color: 0xf0f0f2, map: src.map ?? null, normalMap: src.normalMap ?? null, roughnessMap: src.roughnessMap ?? null,
     roughness: 1, metalness: 0, ...(src.normalScale ? { normalScale: src.normalScale.clone() } : {}) });
+  if (HAS_DOM && src.map) antiTile(m, { kind: 'shift', rot: 0, grime: 0.35 });
   m.name = 'e07:ridge_face';
   addSnowCover(m, { uniforms: { uSnowAmt: propSnowAmount(), uSnowBias: { value: -0.2 } } });
   m.userData.snowCover = true;
@@ -831,12 +833,14 @@ function portalFoot(root) {
 
 function buildTunnel(root) {
   const G = new GeoV('e07:tunnel');
-  // the rock over the bore: master's massif rock (the spur's own, art/dressing.js buildCliff) from the bore's crown to
-  // the spur's broken, snowy top, run into the spur either side; plumb behind each portal (its `abut` faces are only
-  // ever recessed), so the concrete fronts stand clear of it — one spur, never a flat white slab over the road
-  const zA = TUNNEL.z0 + 0.15, zB = TUNNEL.z1 - 0.15, xA = TUNNEL.x0 - 2.4, xB = TUNNEL.x1 + 2.4;
+  // the rock over the bore: natural snow-theater massif rock matching spur_w / spur_e from the bore's crown to
+  // the spur's snowy crest; its W and E flanks extend into spur_w / spur_e and taper below their caps so no
+  // vertical seam walls poke through the snow, while `abut` keeps the N/S faces plumb behind the concrete portals
+  const zA = TUNNEL.z0 + 0.15, zB = TUNNEL.z1 - 0.15, xA = TUNNEL.x0 - 5.5, xB = TUNNEL.x1 + 5.5;
   const pts = [[xA, zA], [xB, zA], [xB, zB], [xA, zB]];
-  const roof = buildCliff({ id: 'e07:bore_rock', points: pts, h: 8.7, x: 0, z: 0, rot: 0, abut: [[pts[0], pts[1]], [pts[2], pts[3]]] });
+  const flankTaper = [64, 72, 80, 88].flatMap((z) => [{ at: [xA, z], r: 4.2, h: 7.2 }, { at: [xB, z], r: 4.2, h: 7.2 }]);
+  const roof = buildCliff({ id: 'e07:bore_rock', points: pts, h: 9.3, x: 0, z: 0, rot: 0, theater: 'snow', talus: false,
+    abut: [[pts[0], pts[1]], [pts[2], pts[3]]], taper: flankTaper });
   roof.position.y = 5.45;
   roof.name = 'e07:tunnel_rock';
   root.add(roof);
