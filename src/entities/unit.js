@@ -14,6 +14,31 @@ import { doubleFields, anyFields } from '../core/shapes.js';
 import { T, B, MAX_STEP } from '../world/grid.js';
 import { plan as avoidPlan, priority, blocks, givesWay, newPlan } from './avoidance.js';
 
+/** True when moving (ax,az) -> (bx,bz) enters or crosses a solid grid block (wall/building/fence/closed gate)
+ *  or sheer level jump (> MAX_STEP when checkElev) from an unblocked cell. Does not falsely reject visual navBlock
+ *  grazes, stepping ashore from a raft/boat in shallow water, or submerged divers passing under bridge underpasses. */
+function solidStepBlocked(g, ax, az, bx, bz, checkElev, dive = false) {
+  const c = g.cell, cols = g.cols, rows = g.rows;
+  const i0 = Math.floor(ax / c), j0 = Math.floor(az / c);
+  if (i0 < 0 || j0 < 0 || i0 >= cols || j0 >= rows) return false;
+  const k0 = j0 * cols + i0;
+  const up = dive ? g.underpass : null;
+  if (g.block[k0] !== B.NONE && !(up && up[k0])) return false; // already inside a blocked cell: allow stepping out
+  const e0 = g.elev[k0];
+  const d = hypot2(bx - ax, bz - az);
+  // Check destination cell (and intermediate cells only if step spans > half a cell, avoiding 1mm diagonal corner false positives)
+  const steps = d > c * 0.5 ? Math.ceil(d / (c * 0.5)) : 1;
+  for (let s = 1; s <= steps; s++) {
+    const t = s / steps, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+    const i = Math.floor(x / c), j = Math.floor(z / c);
+    if (i < 0 || j < 0 || i >= cols || j >= rows) return true;
+    const k = j * cols + i;
+    if (g.block[k] !== B.NONE && !(up && up[k])) return true;
+    if (checkElev && !(up && up[k]) && Math.abs(g.elev[k] - e0) > MAX_STEP) return true;
+  }
+  return false;
+}
+
 /** A climb starts once he faces its way within this (rad): turned further away he turns on the spot first. */
 export const CLIMB_TURN = 0.6;
 /** Body reach (m) kept over a wall while climbing it: torso + pack / slung rifle. */
@@ -1157,7 +1182,7 @@ export class Unit extends Entity {
     this.trackV = step / dt; // pace along the path (route progress; the lane and curve ride on top)
     const stride = step, running = this.moveMode === 'run'; // (an arrival this step resets moveMode / path)
     let dirX = 0, dirZ = 0;
-    let climbing = false, climbTurn = false;
+    let climbing = false, climbTurn = false, usedLink = false;
     const sp = this.path.length === 1 && this.path[0].steer ? this.path[0] : null;
     if (sp && step > 1e-9) { // steering at a moving slot: the walk direction turns at a body's rate (no kinks)
       const dx = sp.x - this.x, dz = sp.z - this.z, d = hypot2(dx, dz);
@@ -1177,6 +1202,7 @@ export class Unit extends Entity {
     } else { this._mdirX = 0; this._mdirZ = 0; }
     while (step > 1e-9 && this.path) {
       const wp = this.path[this.pathIndex];
+      if (wp.link) usedLink = true;
       if (isLadderLeg(wp) && w) {
         // §3.2 ladders: up / down the ladder's line (the link's foot → its top) at the ladder pace, facing the ladder
         // all the way (going down he backs down it); the view puts his hands and feet on its rungs
@@ -1260,6 +1286,24 @@ export class Unit extends Entity {
         this._applyLane(av, dt);
         this._keepApart(av, x0, z0, stride, dt);
       } else { this.x += lx0; this.z += lz0; }
+    }
+    // Hard wall / solid / level-jump guard for direct steering (`sp`, which bypasses findPath): a steer step from an
+    // unblocked cell may never cross a wall, building, fence, closed gate or sheer drop (> MAX_STEP).
+    if (sp && w?.grid && !climbing && !usedLink && !this.vehicle && (this.x !== x0 || this.z !== z0)) {
+      const g = w.grid, dive = this.stance === 'dive';
+      const onSlope = (g.ramps && (g.nearRamp(x0, z0) || g.nearRamp(this.x, this.z)))
+        || (g.flights && (g.flights.nearRun(x0, z0) || g.flights.nearRun(this.x, this.z)));
+      const checkElev = !onSlope && !dive;
+      if (solidStepBlocked(g, x0, z0, this.x, this.z, checkElev, dive)) {
+        // If turning inertia (mx,mz) swung into a solid while the straight line to sp is clear, snap along sp.
+        const sdx = sp.x - x0, sdz = sp.z - z0, sd = hypot2(sdx, sdz), st = Math.min(stride, sd);
+        const sx = sd > 1e-6 ? x0 + (sdx / sd) * st : x0, sz = sd > 1e-6 ? z0 + (sdz / sd) * st : z0;
+        if (sd > 1e-6 && !solidStepBlocked(g, x0, z0, sx, sz, checkElev, dive)) {
+          this.x = sx; this.z = sz; this._mdirX = sdx / sd; this._mdirZ = sdz / sd;
+        } else if (!solidStepBlocked(g, x0, z0, this.x, z0, checkElev, dive)) { this.z = z0; this._laneZ = 0; this._curveZ = 0; }
+        else if (!solidStepBlocked(g, x0, z0, x0, this.z, checkElev, dive)) { this.x = x0; this._laneX = 0; this._curveX = 0; }
+        else { this.x = x0; this.z = z0; this._laneX = 0; this._laneZ = 0; this._curveX = 0; this._curveZ = 0; }
+      }
     }
     // a mission `noWalk` area (M3: the foot of the dam) is never stepped into, not even by a hair over a deck's edge: a
     // squad follower steered at a slot 2 mm past the E crest stair's landing dropped 7 m onto the ground in front of
@@ -1547,9 +1591,15 @@ export class Unit extends Entity {
       hit = true;
     }
     if (!hit) return;
-    const cx = x0 + mx - this.x, cz = z0 + mz - this.z, along = cx * av.fx + cz * av.fz;
+    let cx = x0 + mx - this.x, cz = z0 + mz - this.z;
+    const along = cx * av.fx + cz * av.fz;
+    let latX = cx - along * av.fx, latZ = cz - along * av.fz;
+    // never shove a unit sideways into a solid wall, building, fence or sheer ledge
+    if ((latX || latZ) && w.grid && solidStepBlocked(w.grid, this.x, this.z, this.x + latX, this.z + latZ, true, this.stance === 'dive')) {
+      latX = 0; latZ = 0; cx = along * av.fx; cz = along * av.fz;
+    }
     this.x += cx; this.z += cz;
-    this._laneX += cx - along * av.fx; this._laneZ += cz - along * av.fz; // (the along part: the track walked less)
+    this._laneX += latX; this._laneZ += latZ; // (the along part: the track walked less)
     if (along < 0 && stride > 1e-6) {
       const kept = Math.max(0, 1 + along / stride);
       this._avScale *= kept; this.trackV *= kept;

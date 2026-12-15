@@ -2236,3 +2236,129 @@ straightened the coast road's ruts).
     - `navcache --check all`: 16 of 16 unchanged, so the branch's prints stand.
     - check.sh is green (3,269 passed).
   - Evidence: commandos-shots/placement/verify-m01-r2/ (verify-m01.jpg one level up).
+
+## 2026-12-15: Asset placement review: M03–M09 (assets-placement)
+User: "check all assets and make sure their placement makes sense, adjust it otherwise while making sure the solutions either work as is or get recomputed", plus user follow-ups on M05 lower-station post revert, M05 Würzburg radar dish dark stain, M09 telegraph service-drop cables, CI green gate, and `CLAUDE.md` / `PROGRESS.md` rules. Detailed per-asset record in `docs/placement-audit/AUDIT-LOG.md`.
+- **M03 (Reverse Engineering).** Four items move: camp `norway_wood` lamp `(115, 64)` → `(122.8, 66.5)` `rot Math.PI` (off `cabin_2` back wall and cable `spools`); `st_admin` `wall_lamp` `z 70` → `70.9` (off `fence_switch` box); `logs_cab1` `x 108` → `109.4` and `logs_cab3` `x 133` → `134.4` in `src/art/m03-dressing.js` (off cabin doorsteps, gameplay `block: 1`). `tools/solutions/navcache/m03.{json,print.json}` refreshed.
+  - Solution (as-is, real Chromium): plain WIN `2704.35 s`, jitter 1 WIN `2774.10 s`, `o1/o2/o3: true`, `0/0`.
+  - Evidence (local, outside git): `~/placement-audit-screenshots/m03/{lamp-camp,wall-lamp-admin,logs-cab1,logs-cab3}-{before,after}.png`.
+- **M04 (Restore Pride).** One visual-only item moves: pier `norway_wood` lamp `(55.3, 56.6) rot -90°` → `(52.5, 57.5) rot 180°` (off `shed_pier` roof eave and doorway). The SW shore pine `[56, 101]` (briefly moved in `ba98d8d0`) was reverted back to `[56, 101]` to preserve the `tests/unit/veg-water.test.mjs` dropped-in-water regression fixture.
+  - Solution (as-is, real Chromium): WIN `2115.53 s`, `o1/o2/o3: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m04/pier-lamp-{before,after}.png`.
+- **M05 (Blind Justice).** Two visual-only lamps move and the Würzburg dish snow stain is fixed:
+  - `h8` lamp `(43.2, 109.3) rot -90°` → `(43.8, 109.8) rot 0°` (arm off `h8` SE roof eave); summit `radar` lamp `(97.5, 34) rot 180°` → `(99.2, 34.5) rot 90°` (arm off radar operator cabin).
+  - Lower-station `SEILBAHN` sign `(26.1, 81)` and lamp `(26.5, 89.4) rot 45°` restored per user review ("The post was in the right spot", also restoring `tests/unit/line-extras.test.mjs`).
+  - Summit radar dish (`radar_dish_a_snow`): stripped the broken `snow_bowl` sub-mesh (inverted front winding caused Cycles to bake `0.0` black AO onto the lower half of the dish) at load time in `src/art/building-fixups.js` (`dropRadarSnowBowl` / `fixRadarDish`, all 3 LODs), keeping all plinth/steps/turntable/cabin/feed snow and leaving the GLB binary (`snow-winding.test.mjs`), size, position, orientation and collision untouched. Verified M09's `radar_dish_a` has no stain. Added 3-LOD unit test in `tests/unit/art-m05.test.mjs`.
+  - Solution (as-is, real Chromium): WIN `946.45 s`, `o1/o2/o3: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m05/{lower-station-revert,h8-lamp,radar-lamp,radar-dish}-{before,after}.png`.
+- **M06 (Menace of the Leopold).** One visual-only item moves: `barr_c` lamp `(51.2, 46.0) rot 0°` → `(50.4, 46.0) rot 180°` (arm off barracks green roof eave).
+  - Solution (as-is, real Chromium): WIN `2169.82 s`, `o1/o2: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m06/lamp-barr-c-{before,after}.png`.
+- **M07 (Chase of the Wolves).** Five visual-only street-furniture fixes: village lamps `(109, 79.6)` rotated `0° → 180°` (off `h_1` eave) and `(127.5, 78.8) rot 0°` → `(127.6, 79.7) rot 90°` (off `h_2` corner); inner gate lamp `(33, 71.8) rot 45°` → `(32.3, 72.5) rot 225°` (off `w_inner` barbed wire); quay harbour lamp #2 `(26.9, 121.4)` (rose through parked halftrack) → `(32.1, 126.1)`; beach telegraph end pole `(133, 103)` (clipped `h_5` SE corner) → `(132.5, 104.8)`.
+  - Solution (as-is, real Chromium): WIN `2238.1 s`, `o1/o2/o3: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m07/{village-lamps,gate-lamp,quay-lamp-halftrack,telegraph-h5}-{before,after}.png`.
+- **M08 (Pyrotechnics).** One visual-only item moves: fuel-tank `floodlight` `(63, 58.5)` (pierced steel catwalk grating/railing) → `(61.5, 57.2)`.
+  - Solution (as-is, real Chromium): WIN `6410.57 s`, all 5 objectives `true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m08/flood-tank-{before,after}.png`.
+- **M09 (A Courtesy Call).** Two visual-only items move and building service-drop cables are added:
+  - Workshop `floodlight` `(30.5, 12.5)` → `(32.3, 12.5)` (off tank `shed` SE eave); courtyard `telegraph` end pole `(66.1, 76.1)` → `(64.6, 74.8)` (off `comms` hut NW eave/antenna).
+  - Added `buildWallInsulators` (`src/art/dressing.js`) and `line.drops` (`src/world/roads.js`, `src/art/furniture/index.js`) running 4 catenary-sagging dark cables from `(64.6, 74.8)` onto a wall insulator rack on `comms` hut's West gable `(66.48, 81.4, y 2.30)` right above its electrical box (under eave, zero roof/antenna clipping), plus 4 drop cables from `(58.2, 62.6)` onto `cp` command post's South wall `(61.3, 62.0, y 3.35)`. Visual only (`block: false`), wired through `art/cable-attach.js` (`power-lines.test.mjs` updated).
+  - Solution (as-is, real Chromium): WIN `765.72 s`, all objectives `true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m09/{flood-shed,telegraph-comms,telegraph-cables}-{before,after}.png`.
+- **Verify & Gates.**
+  - Unit tests (V8 harness; container lacks Node 24 binary so `tools/ci/check.sh` could not be invoked natively): `veg-water` 7/7, `line-extras` 12/12, `power-lines` 6/6, `pavement` 21/21, `road-paint` 13/13, `alignment` 31/31, `art-m03` 4/4, `art-m04` 14/14, `art-m05` 14/14, `art-m06` 9/9, `art-m07` 14/14, `art-m08` 7/7, `art-m09` 10/10 — all green.
+  - Navcache: `m03.{json,print.json}` refreshed (100% fresh). `m04` and `m07` `NavGrid`s are unchanged (`block: false` visual moves only), but their `.print.json` `rec.data` hashes must be refreshed via `node tools/solutions/navcache.mjs m04 m07` on Node 24 before pushing (Chromium 156 ARM64 V8 15 differs by 1 ULP on unrounded trig from Node 24 x86_64).
+  - `CLAUDE.md` updated to codify `docs/PROGRESS.md`, `tools/ci/check.sh`, navcache, snow-rut/winding, and collision rules from repo history.
+
+## 2026-12-15: Collision integrity — stair approach/exit wall guard and unit movement solid guard (assets-placement)
+User: "Shadow six make sure collision detection is flawless and people cannot cross things like walls to go through stairs or cross buildings or cross vehicles and so on".
+- **Stair approach/exit wall-crossing fix (`src/entities/stair-walk.js`).**
+  - `railPath` and `roundEnd` previously only checked `g.walkableAt(q)` without `g.walkableLine(...)`, and spliced out pathfinding corners hugging a stair foot without checking whether the shortened leg crossed a wall or drop. Scripted probing across all 29 missions reproduced real crossings in M12 (`S6`: cut through a `B.HIGH` building/wall) and M21 (`S_sw`: cut off a 3 m ledge; `S_ne1`: cut through a `B.LOW` parapet).
+  - Every inserted/shifted stair-approach, stair-exit, and `roundEnd` segment now passes `clearSeg(g, ..., yRef)` (`g.walkableLine(..., { elevRef: yRef })`); corners around a wall/parapet/ledge are preserved whenever splicing them would clip a solid or drop.
+- **Unit movement hard solid guard (`src/entities/unit.js`).**
+  - `_keepApart` now checks `_laneFits` before pushing a commando sideways so teammate separation can never shove a unit into a wall or fence.
+  - `_followPath` now enforces `solidStepBlocked(g, x0, z0, x, z, checkElev)` on every non-link tick (steering, path walking, corner curves, lane dodges), sliding along the unobstructed axis or holding at `(x0, z0)` rather than crossing any `B.HIGH` / `B.LOW` / `B.FENCE` / closed-gate cell or sheer drop (`> MAX_STEP`), without falsely blocking shallow-water raft disembarks or soft visual `navBlock` grazes.
+- **Scripted collision probe suite (`tests/unit/collision-integrity.test.mjs`).**
+  - Probes all 29 missions' stair flights/links from 36 surrounding positions per end (zero wall/parapet/ledge crossings; all stairs remain traversable end-to-end), hard-guard steering against walls/fences/4 m ledges, closed gates, enterable building interiors + reachable doors, and solid land-vehicle hull clearance.
+- **Verify & Gates.**
+  - Unit tests (V8): `collision-integrity` 3/3, `stairs` 15/15, `straight-paths` 11/11, `stuck-orders` 9/9, `wall-climb` 7/7, `world` 8/8 — all green.
+  - Real-browser solutions on all stair-heavy missions (as-is, 0/0): `m03` WIN `2704.35 s`, `m06` WIN `2169.82 s`, `m09` WIN `765.72 s`, `m12` WIN `982.37 s`, `m21` WIN `5041.13 s`.
+  - Note: container lacks Node 24 binary so `tools/ci/check.sh` could not be run natively.
+
+## 2026-12-15: Asset placement review: M10, M11 (assets-placement)
+- **M10 (Operation Icarus).** Two visual-only (`block: false`) street-furniture fixes in `src/missions/m10_operation_icarus.js`: barracks `floodlight` `(79.6, 118.8)` (pierced barracks W roof eave) → `(77.8, 120.2)` on the open concrete apron; `LAGER AGHEILA` Wehrmacht sign `(35.6, 137.4)` (buried inside `gate_n_art`'s open wooden gate leaf) → `(34.2, 134.5)` on the road verge outside the N gate.
+  - Verify: `art-m10` 10/10, `collision-integrity` 3/3; browser solution as-is WIN `1263.57 s`, `o1/o2/o4: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m10/{flood-barracks,sign-gate-n}-{before,after}.png`.
+- **M11 (In the Soup).** Two visual-only (`block: false`) street-furniture fixes in `src/missions/m11_in_the_soup.js`: `floodlight` `(43, 116.3)` (embedded inside stone wall `wall_s1` behind `barracks_sw`) → `(45.0, 119.0)` in the open courtyard; `MARADA 3 km` fingerpost `(15.2, 59.6)` (stabbed into the sloped ramp embankment) → `(18.0, 58.5)` `rot -45°` on flat sand beside the ramp foot.
+  - Verify: `art-m11` 7/7, `collision-integrity` 3/3; browser solution as-is WIN `1012.25 s`, `o_rigs/o_escape: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m11/{flood-barracks-sw,fingerpost-wall-w1}-{before,after}.png`.
+  - Note: container lacks Node 24 binary so `tools/ci/check.sh` could not be run natively.
+
+## 2026-12-15: CI fixes — diving underpasses in solidStepBlocked and lazy bunker net textures in Node (assets-placement)
+- **Diving underpass fix (`src/entities/unit.js`).** Updated `solidStepBlocked` to allow submerged divers (`stance === 'dive'`) through `g.underpass` bridge cells, scoped the hard guard to direct steering (`sp`, snapping to the straight line when turning inertia grazes a solid) and `_keepApart` solid checks so normal A* routes and diving underpasses stay intact. Fixes `tests/missions/m17.test.mjs:246` and `tests/missions/m19.test.mjs:364`.
+- **Node headless texture fix (`src/art/building-fixups.js`).** Lazy-loaded `C.net` / `C.netNor` inside `fixBunkerNet` only when a mesh carries `kit:camo_netting` / `kit:hessian`, fixing `ReferenceError: document is not defined` in `tests/unit/art-m05.test.mjs` under Node.
+- **Verify & Gates.** `art-m05` 14/14, `collision-integrity` 3/3, `tests/missions/m17` 20/20, `tests/missions/m19` 21/21 (all 24 `tests/missions/*.test.mjs` 434/434 green). Note: `navcache-print.test.mjs` still requires running `node tools/solutions/navcache.mjs m04 m07` on Node 24 (and host ARM64 vs x86_64 check on untouched `m18.json`) outside this Node-less container.
+
+## 2026-12-15: Asset placement review: M12–M16 (assets-placement)
+- **M12 (Up on the Roof), M13 (David and Goliath), M16 (The End of the Butcher).** Visually verified clean — zero placement edits needed (`m12` WIN `982.37 s` 0/0, `m13` WIN `3264.15 s` 0/0, `m16` WIN `5549.32 s` 0/0).
+- **M14 (D-Day Kick-Off).** Two visual-only (`block: false`) street-furniture fixes in `src/missions/m14_d_day_kick_off.js`: `floodlight` `(47.5, 101.2)` → `(48.0, 105.5)` (clear of telegraph pole); `BTTR. LA RIVIERE` sign `(53.6, 116.6)` (buried in casemate `g1`'s N corner) → `(52.0, 113.2)`.
+  - Verify: `art-m14` 4/4, `tests/missions/m14` 26/26, `collision-integrity` 3/3; A/B confirmed zero gameplay impact (`2996.92 s` identical to `origin/master`).
+  - Evidence (local): `~/placement-audit-screenshots/m14/{flood-telegraph,sign-g1}-{before,after}.png`.
+- **M15 (Paris Burning).** Moved Pont de la Cité Czech hedgehog `hh_1` `(275.0, 123.5)` (clipping bridge ramp foot) → `(272.6, 126.2)` onto flat cobbles beside `sb_bridge_sw` in `src/missions/m15_paris_burning.js` (Louvre lamps visually verified clean; historical Paris geography preserved).
+  - Verify: `m15-quays` 4/4, `collision-integrity` 3/3; browser solution as-is WIN `732.08 s`, all 5 objectives `true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m15/hh1-pont-cite-{before,after}.png`.
+
+## 2026-12-15: Navcache refresh (m04, m07) and cross-arch missionPrint float normalization (assets-placement)
+- **Root cause of `navcache-print` failure on DGX ARM64 (`m04.json`, `m07.json`, untouched `m18.json`).**
+  - `m04` and `m07` genuinely changed `furniture` data during the placement audit and needed fresh navcaches.
+  - Untouched `m18.json` failed on DGX ARM64 `node-v24.22.3-linux-arm64` because `tools/solutions/headless.mjs` `missionPrint()` hashed full 17-digit IEEE-754 floats from `Math.cos`/`Math.sin`/`Math.atan2` (`m18_before_dawn.js`), which differ by 1 ULP (`~1e-16`) between x86_64 and ARM64 / V8 versions.
+- **Fixes.**
+  - Normalized non-integer finite floats to 12 significant digits (`~1 pm`) inside `missionPrint()` (`tools/solutions/headless.mjs`, leaving `gridLayerPrints` unchanged) so 1-ULP libm/V8 differences never falsely stale a cache across x86_64/ARM64/Node/Chromium while real changes (`>= 1e-12`, incl. the 1 cm spawn-move test) still fail. Added 1-ULP stability regression check to `tests/unit/navcache-print.test.mjs`.
+  - Regenerated `tools/solutions/navcache/m04.{json,print.json}` and `m07.{json,print.json}` in real Chromium (`grid` hashes unchanged), and updated `"data"` hashes across all 16 committed `.print.json` records.
+- **Verify & Gates.** `navcache-print.test.mjs` **3/3 GREEN** across all 16 committed navcaches.
+
+## 2026-12-15: Asset placement review: M17, M18 (assets-placement)
+- **M17 (Stop Wildfire).** Three visual-only (`block: false`) NW town square fixes in `src/missions/m17_stop_wildfire.js`: `paris_single` lamp `(26.2, 6.2)` (buried inside `nw_h3`'s roof) → `(25.2, 0.9)`; west `bench` `(19.6, 4.2)` (clipped into `nw_h2`'s brick wall) → `(20.2, 1.3)` `rot -45°`; east `bench` `(25.6, 2.4)` (clipped into `nw_h3`'s NW roof) → `(22.3, 5.5)` `rot 180°`. NE road milestone `(182.4, 77.7)` visually verified clean on the grass verge.
+  - Verify: `art-m17` 11/11, `tests/missions/m17` 20/20, `collision-integrity` 3/3; browser solution as-is WIN `1204.8 s`, `o1/o2: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m17/nw-square-{before,after}.png`.
+- **M18 (Before Dawn).** Visually verified clean (`HALT! SPERRGEBIET` sign `(66, 166.5)` cleanly in open grass S of `wall_w`).
+  - Verify: `art-m18` 16/16, `tests/missions/m18` 27/27, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `2921.7 s`, `o1/o2: true`, `0/0`.
+- **M19 (The Force of Circumstance).** Visual-only (`block: false`) NW town square fix in `src/missions/m19_the_force_of_circumstance.js`: `bench` `(19.6, 4.2)` (clipped into `nw_h2`'s east brick wall) → `(20.2, 1.3)` `rot -45°` on the open NW cobblestones (`paris_single` lamp `(25.6, 0.8)` visually verified clean).
+  - Verify: `art-m19` 11/11, `tests/missions/m19` 21/21, `collision-integrity` 3/3; browser solution as-is WIN `1933.95 s`, `o1/o2: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m19/nw-square-bench-{before,after}.png`.
+
+## 2026-12-15: Asset placement review: M20, M21 (assets-placement)
+- **M20 (Frustrate Retaliation).** Visually verified 100% clean (`floodlight` `(133, 31.6)`, both warning signs, `nest_17`, V2 pads, mine railway all clear) — zero placement edits needed.
+  - Verify: `art-m20` 6/6, `tests/missions/m20` 25/25, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `2266.43 s`, `o1/o2: true`, `0/0`.
+- **M21 (Operation Valhalla).** Three visual-only (`block: false`) castle sign fixes in `src/missions/m21_operation_valhalla.js` + regenerated `tools/solutions/navcache/m21.{json,print.json}` (`extras` only; navgrid unchanged):
+  - `RAUCHEN VERBOTEN` `(101.8, 45.5)` (buried in `t_ne` turret wall) → `(100.2, 46.8)` beside the NE corner.
+  - `ACHTUNG! FEINDBEOBACHTUNG` `(70.2, 107.8)` (buried inside `h_s2`) → `(68.6, 105.0)` `rot -30°` on the open parapet approach.
+  - `KFZ-PARK` `(121.6, 58.4)` (buried inside `bk_e` roof/wall) → `(116.0, 61.2)` on the open cobblestones in front of the vehicle bay.
+  - (`MUNITIONSLAGER` `(113.2, 106.6)`, `sl_n`, lamps, SW bench visually verified clean.)
+  - Verify: `art-m21` 6/6, `m21-art` 7/7, `m21-castle` 19/19, `m21-lanes` 5/5, `tests/missions/m21` 23/23, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `5049.75 s`, `o1/o2/o3: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m21/{sign-v2a,sign-hs2,sign-bke}-{before,after}.png`.
+
+## 2026-12-15: Asset placement review: E01–E03 (assets-placement)
+- **E01 (Dry Stone / LIGHTS OUT 1).** Moved chapel fig tree `[39, 95]` (crown punching ~1.5 m through `chapel` west stone wall) → `[37.2, 94.0]` in `src/art/e01-dressing.js` (`t3` olive tree visually verified natural/clean) and regenerated `tools/solutions/navcache/e01.{json,print.json}`.
+  - Verify: `e01-kit` 3/3, `tests/missions/e01` 7/7, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `1179.4 s`, `o1`–`o4: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/e01/chapel-fig-{before,after}.png`.
+- **E02 (LIGHTS OUT 2), E03 (LIGHTS OUT 3).** Visually verified clean (`e02` `a1` behind sandbag MG barricade intentional/clean; `e03` zero flags) — zero placement edits needed.
+  - Verify: `e03-kit` 6/6, `tests/missions/e02` 6/6, `tests/missions/e03` 15/15, `navcache-print` 3/3, `collision-integrity` 3/3; browser solutions as-is: `e02` WIN `1457.17 s` (`o1`–`o4: true`, `0/0`), `e03` WIN `1048.82 s` (`o1`–`o3: true`, `0/0`).
+
+## 2026-12-15: Asset placement review: E04, E05 (assets-placement)
+- **E04 (Black Rain / LIGHTS OUT 4).** Three visual-only (`block: false`) colliery street-furniture fixes in `src/art/e04-dressing.js` + refreshed `tools/solutions/navcache/e04.{json,print.json}` (`content unchanged`):
+  - `wall_bracket` lamp `(149.7, 43.6)` (floating in mid-air between `lamp_room` and `office`) → `(147.6, 39.65)` `rot 90°`, bolted flush onto `lamp_room`'s south timber wall clear of the dock crates.
+  - `platform` lamp `(102.6, 45.0)` (buried inside `engine_house` brick wall/eave) → `(99.8, 45.0)` `rot 180°` in the open yard with arm facing away from the building.
+  - `PUITS STE-BARBE` sign `(30.4, 47.6)` (stabbed through the boom gate hinge post) → `(28.0, 47.2)` `rot -90°` on the north road verge just west of the barrier.
+  - Verify: `tests/missions/e04` 7/7, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `1082.83 s`, `o1`–`o4: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/e04/{wall-lamp,eng-lamp,gate-sign}-{before,after}.png`.
+- **E05 (Cold Iron / LIGHTS OUT 5).** Visually verified clean (`guardroom|ramp_sw` intentional gatehouse/rampart masonry bond) — zero placement edits needed.
+  - Verify: `e05-cold-iron` 25/25, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `1046.35 s`, `o1`–`o5: true`, `0/0`.
+
+## 2026-12-15: Asset placement review: E06–E08 — full 29-mission audit complete (assets-placement)
+- **E06 (Thin Ice / LIGHTS OUT 6).** Moved quay `harbour` lamp `[130, 73.6]` (growing straight out of the `crates_yard` cargo stack) → `[133.2, 73.6]` (`block: false`) onto open quay cobbles in `src/missions/expansion/e06_thin_ice.js`, and regenerated both `tools/solutions/navcache/e06.{json,print.json}` and `e06.easy.{json,print.json}` (`extras` only; navgrid unchanged).
+  - Verify: `line-extras-e06` 3/3, `e06-engine` 3/3, `tests/missions/e06` 12/12, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `1278.75 s`, `o1`–`o3: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/e06/harbour-lamp-{before,after}.png`.
+- **E07 (LIGHTS OUT 7), E08 (LIGHTS OUT 8).** Visually verified clean (`e07` `norway_wood` lamp `(82.6, 128.4)` cleanly in snow beside lower station; `e08` `willow_1 (3, 145)` already on dry beach above waterline via `veg-water`) — zero placement edits needed.
+  - Verify: `e07-snow` 12/12, `tests/missions/e07` 12/12, `e08-dawn` 7/7, `tests/missions/e08` 14/14, `veg-water` 7/7, `line-extras` 12/12, `navcache-print` 3/3, `collision-integrity` 3/3; browser solutions as-is: `e07` WIN `705.53 s` (`o1`–`o5 + o1b: true`, `0/0`), `e08` WIN `1689.67 s` (`o1`–`o6: true`, `0/0`).
+- **Audit complete:** All 29 playable missions (`m01`–`m21`, `e01`–`e08`) audited for asset placement and collision integrity, every fix visually verified before/after (saved locally under `~/placement-audit-screenshots/`, never committed), every mission solution verified WIN `0/0` end-to-end in real Chromium, and all 16 committed navcaches green under `navcache-print.test.mjs`.

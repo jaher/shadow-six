@@ -248,9 +248,11 @@ const DRESSING = [
 const FURNITURE = [
   { type: 'lamp', variant: 'norway_wood', x: 27, z: 52, rot: deg(0), block: false },
   { type: 'lamp', variant: 'norway_wood', x: 26.5, z: 89.4, rot: deg(45), block: false },
-  { type: 'lamp', variant: 'norway_wood', x: 43.2, z: 109.3, rot: deg(-90), block: false },
+  // (moved slightly SE and turned E: at (43.2, 109.3) rot -90° its arm clipped h8's SE roof eave)
+  { type: 'lamp', variant: 'norway_wood', x: 43.8, z: 109.8, rot: deg(0), block: false },
   { type: 'lamp', variant: 'norway_wood', x: 79, z: 47.5, y: Y, rot: deg(45), block: false },
-  { type: 'lamp', variant: 'norway_wood', x: 97.5, z: 34, y: Y, rot: deg(180), block: false },
+  // (moved 1.7 m E and turned S: at (97.5, 34) rot 180° its arm reached over the railing into the radar cabin)
+  { type: 'lamp', variant: 'norway_wood', x: 99.2, z: 34.5, y: Y, rot: deg(90), block: false },
   { type: 'sign', variant: 'fingerpost', x: 2, z: 43, rot: deg(-45), text: 'HERDLA 3 km', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 26.1, z: 81, rot: deg(-30), text: 'SEILBAHN\nZUTRITT VERBOTEN', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 50, z: 104, rot: deg(-60), text: 'ACHTUNG\nMINEN!', block: false },

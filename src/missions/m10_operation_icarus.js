@@ -297,8 +297,10 @@ const PAVEMENTS = [
 const FURNITURE = [
   { type: 'floodlight', x: 47.5, z: 140.6, rot: deg(120), block: false },  // the tent yard, inside the N gate
   { type: 'floodlight', x: 90.6, z: 158.6, rot: deg(200), block: false },  // the apron by the gantry
-  { type: 'floodlight', x: 79.6, z: 118.8, rot: deg(110), block: false },  // the barracks' W end
-  { type: 'sign', variant: 'wehrmacht', x: 35.6, z: 137.4, rot: deg(-30), text: 'LAGER\nAGHEILA', block: false },
+  // (moved 1.8 m SW onto the concrete apron: at (79.6, 118.8) the pole pierced barracks' W roof eave)
+  { type: 'floodlight', x: 77.8, z: 120.2, rot: deg(110), block: false },  // the barracks' W end
+  // (moved outside the N gate onto the road verge: at (35.6, 137.4) the board stood buried inside gate_n_art's open leaf)
+  { type: 'sign', variant: 'wehrmacht', x: 34.2, z: 134.5, rot: deg(-30), text: 'LAGER\nAGHEILA', block: false },
   { type: 'sign', variant: 'fingerpost', x: 63.6, z: 72, rot: deg(-90), text: 'FLUGPLATZ', block: false },
 ];
 

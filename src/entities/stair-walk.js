@@ -186,10 +186,16 @@ export function railPath(u, path, goal = null) {
         // (lined up coming on only: going off, he turns once past the rails' ends — a run-out along the line made the
         // men behind him queue on its last treads)
         if (coming) {
+          const prevA = out.length > 1 ? out[out.length - 2] : null;
           if (d >= 0 && d < RAIL_APPROACH) {
-            // (that point onto his line — or, where that is no ground, a point on it nearer the end)
-            if (Math.abs(qo.v - lv) > 0.05) for (const sq of [qo.s, sE + out1 * Math.min(d, 0.25), sE + out1 * 0.1]) { const P = flightWorld(f, sq, lv); if (ground(P)) { if (sq === qo.s) onto = P; else pts.push(P); break; } }
-          } else if (!lined && ground(A)) pts.push(A);
+            // (that point onto his line — or, where that is no ground, a point on it nearer the end; clear of walls/ledges)
+            if (Math.abs(qo.v - lv) > 0.05) for (const sq of [qo.s, sE + out1 * Math.min(d, 0.25), sE + out1 * 0.1]) {
+              const P = flightWorld(f, sq, lv);
+              if (!ground(P) || !clearSeg(g, P.x, P.z, E.x, E.z, yE)) continue;
+              if (sq === qo.s) { if (!prevA || prevA.link || clearSeg(g, prevA.x, prevA.z, P.x, P.z, yE)) { onto = P; break; } }
+              else if (clearSeg(g, a.x, a.z, P.x, P.z, yE)) { pts.push(P); break; }
+            }
+          } else if (!lined && ground(A) && clearSeg(g, a.x, a.z, A.x, A.z, yE) && clearSeg(g, A.x, A.z, E.x, E.z, yE)) pts.push(A);
         }
         const t = coming ? 0 : 1;
         ins.push({ t, f, lv, coming, onto, pts: coming ? [...pts, E] : [E, ...pts] });
@@ -222,52 +228,75 @@ export function railPath(u, path, goal = null) {
       const st = out[out.length - 1], prev = out[out.length - 2];
       if (lf && !st.link && !prev.link) {
         const ex = st.x - p.x, ez = st.z - p.z, el = Math.hypot(ex, ez) || 1, ux = ex / el, uz = ez / el;
-        // (out along its line from its start: as far as RAIL_APPROACH, nearer when that is no ground there)
+        const ySt = st.y ?? g.elevAt(st.x, st.z);
+        // (out along its line from its start: as far as RAIL_APPROACH, nearer when blocked or off-level)
         let A = null;
         for (const D of [RAIL_APPROACH, RAIL_APPROACH * 0.7, RAIL_APPROACH * 0.5]) {
           const q = { x: st.x + ux * D, z: st.z + uz * D };
-          if (g.walkableAt(q.x, q.z) && Math.abs(g.elevAt(q.x, q.z) - g.elevAt(st.x, st.z)) < 0.4) { A = q; break; }
+          if (g.walkableAt(q.x, q.z) && Math.abs(g.elevAt(q.x, q.z) - ySt) < 0.4 && clearSeg(g, st.x, st.z, q.x, q.z, ySt)) { A = q; break; }
         }
         const dx = prev.x - st.x, dz = prev.z - st.z, d = Math.hypot(dx, dz);
         const along = (dx * ux + dz * uz), off = Math.abs(dx * uz - dz * ux);
         const lined = along > 0 && off <= 0.1 + 0.27 * along;
         if (!lined && d > 0.3 && A) {
           // (a point already out in front of it moves onto its line — far enough out that his body clears the cheek
-          // walls' ends turning in: M12's narrow flights)
-          if (along >= railBody(u) + 0.15 && along < RAIL_APPROACH && out.length > 2) out[out.length - 2] = { ...prev, x: st.x + ux * along, z: st.z + uz * along };
-          else {
-            // (the planner's own corners hugging its foot — in front of the cheek walls' ends — are left out: he goes
-            // round to the line-up point instead, M12's narrow flights)
+          // walls' ends turning in: M12's narrow flights; only when both legs stay clear of walls and ledges)
+          const M = along >= railBody(u) + 0.15 && along < RAIL_APPROACH && out.length > 2
+            ? { ...prev, x: st.x + ux * along, z: st.z + uz * along } : null;
+          const prevPrev = out.length > 2 ? out[out.length - 3] : null;
+          if (M && g.walkableAt(M.x, M.z) && Math.abs(g.elevAt(M.x, M.z) - ySt) < 0.4
+            && clearSeg(g, M.x, M.z, st.x, st.z, ySt) && (!prevPrev || prevPrev.link || clearSeg(g, prevPrev.x, prevPrev.z, M.x, M.z, ySt))) {
+            out[out.length - 2] = M;
+          } else {
+            // (the planner's own corners hugging its foot — in front of the cheek walls' ends — are left out ONLY when
+            // the resulting leg to A / C stays completely clear of walls, parapets and ledges)
             const B0 = railBody(u), hiO = lf.w / 2 + CHEEK + B0;
-            while (out.length > 2) {
-              const q = out[out.length - 2];
+            let drop = 0;
+            while (out.length - drop > 2) {
+              const q = out[out.length - 2 - drop];
               if (q.link || q.steer) break;
               const qa = (q.x - st.x) * ux + (q.z - st.z) * uz, qo = Math.abs((q.x - st.x) * uz - (q.z - st.z) * ux);
               if (!(qa < B0 + 0.15 && qa > -0.5 && qo < hiO)) break;
-              out.splice(out.length - 2, 1);
+              drop++;
             }
-            const prev2 = out[out.length - 2];
-            out.splice(out.length - 1, 0, A);
-            // (from beside its cheek walls: round their end, not across its corner — M21's S_n3 head, its walls' ends
-            // standing on the wall walk)
+            const prev2 = out[out.length - 2 - drop];
             const C = roundEnd(g, st, ux, uz, lf, u, prev2, A);
-            if (C) out.splice(out.length - 2, 0, C);
+            const okShort = C
+              ? clearSeg(g, prev2.x, prev2.z, C.x, C.z, ySt) && clearSeg(g, C.x, C.z, A.x, A.z, ySt)
+              : clearSeg(g, prev2.x, prev2.z, A.x, A.z, ySt);
+            if (okShort) {
+              if (drop) out.splice(out.length - 1 - drop, drop);
+              out.splice(out.length - 1, 0, A);
+              if (C) out.splice(out.length - 2, 0, C);
+            } else {
+              // keep the planner's wall-clearing corners; still insert A (and C) if clear from `prev`
+              const C0 = roundEnd(g, st, ux, uz, lf, u, prev, A);
+              if (C0 && clearSeg(g, prev.x, prev.z, C0.x, C0.z, ySt) && clearSeg(g, C0.x, C0.z, A.x, A.z, ySt)) {
+                out.splice(out.length - 1, 0, C0, A);
+              } else if (clearSeg(g, prev.x, prev.z, A.x, A.z, ySt)) {
+                out.splice(out.length - 1, 0, A);
+              }
+            }
           }
         }
       }
     }
     if (i > 1 && path[i - 1].link?.walk === 'stairs' && !p.link && !p.steer) {
-      // (off a stair link's end: on along its line a little way before he turns)
+      // (off a stair link's end: on along its line a little way before he turns — only when clear of walls/ledges)
       const en = out[out.length - 1], st = out[out.length - 2];
       if (en.link && st && !st.link) {
         const ex = en.x - st.x, ez = en.z - st.z, el = Math.hypot(ex, ez) || 1, ux = ex / el, uz = ez / el;
         const dx = p.x - en.x, dz = p.z - en.z, along = dx * ux + dz * uz, off = Math.abs(dx * uz - dz * ux);
+        const yEn = en.y ?? g.elevAt(en.x, en.z);
         const A = { x: en.x + ux * RAIL_APPROACH, z: en.z + uz * RAIL_APPROACH };
-        if (!(along > 0 && off <= 0.1 + 0.27 * along) && g.walkableAt(A.x, A.z) && Math.abs(g.elevAt(A.x, A.z) - (en.y ?? g.elevAt(en.x, en.z))) < 0.4 && i < path.length - 1) {
-          out.push(A);
-          // (and on to a point beside its cheek walls round their end, not across its corner)
+        if (!(along > 0 && off <= 0.1 + 0.27 * along) && g.walkableAt(A.x, A.z) && Math.abs(g.elevAt(A.x, A.z) - yEn) < 0.4
+          && clearSeg(g, en.x, en.z, A.x, A.z, yEn) && i < path.length - 1) {
           const C = roundEnd(g, en, ux, uz, F.ofLink?.(path[i - 1].link.id), u, p, A);
-          if (C) out.push(C);
+          if (C && clearSeg(g, A.x, A.z, C.x, C.z, yEn) && clearSeg(g, C.x, C.z, p.x, p.z, yEn)) {
+            out.push(A, C);
+          } else if (clearSeg(g, A.x, A.z, p.x, p.z, yEn)) {
+            out.push(A);
+          }
         }
       }
     }
@@ -284,6 +313,13 @@ export function railPath(u, path, goal = null) {
     res.push(k > 0 ? railPoint(u, out[k], k === out.length - 1) : out[k]);
   }
   return res;
+}
+
+const _CS = { elevRef: 0 };
+/** Straight segment clear of every wall, building, fence, closed gate and level jump (> MAX_STEP) at `yRef`. */
+function clearSeg(g, ax, az, bx, bz, yRef) {
+  _CS.elevRef = yRef;
+  return g.walkableLine(ax, az, bx, bz, _CS);
 }
 
 /** Cheek walls' thickness (m) on a stair link's flight (art/castle-kit.js buildStairFlight: 0.3). */
@@ -310,7 +346,8 @@ function roundEnd(g, E, ux, uz, f, u, P, A) {
   const y0 = E.y ?? g.elevAt(E.x, E.z);
   for (const ac of [body + 0.15, RAIL_APPROACH, RAIL_APPROACH + 0.4]) {
     const C = { x: E.x + ux * ac + uz * p.o, z: E.z + uz * ac - ux * p.o };
-    if (g.walkableAt(C.x, C.z) && Math.abs(g.elevAt(C.x, C.z) - y0) < 0.4) return C;
+    if (g.walkableAt(C.x, C.z) && Math.abs(g.elevAt(C.x, C.z) - y0) < 0.4
+      && clearSeg(g, P.x, P.z, C.x, C.z, y0) && clearSeg(g, C.x, C.z, A.x, A.z, y0)) return C;
   }
   return null;
 }

@@ -248,13 +248,13 @@ const FURNITURE = [
   { type: 'sign', variant: 'wehrmacht', x: 55.6, z: 129.7, rot: deg(-60), text: 'HALT!\nAUSWEIS VORZEIGEN', block: false }, // (by the drawn road, not on it)
   { type: 'sign', variant: 'wehrmacht', x: 124.5, z: 127.8, rot: deg(-135), text: 'HALT!\nSPERRGEBIET', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 101.5, z: 72.5, rot: deg(180), text: 'SCHIESSSTAND\nBETRETEN VERBOTEN', block: false },
-  { type: 'sign', variant: 'wehrmacht', x: 101.8, z: 45.5, rot: deg(180), text: 'RAUCHEN\nVERBOTEN', block: false },
+  { type: 'sign', variant: 'wehrmacht', x: 100.2, z: 46.8, rot: deg(180), text: 'RAUCHEN\nVERBOTEN', block: false },
   { type: 'sign', variant: 'fingerpost', x: 27.5, z: 146.5, rot: deg(-30), text: 'FREIBURG 9 km', block: false },
   { type: 'sign', variant: 'fingerpost', x: 145.5, z: 147.5, rot: deg(30), text: 'EMMENDINGEN 11 km', block: false },
   // the occupation layer's stencilled boards (castle pass: German, no insignia) and the junction's unit signpost
-  { type: 'sign', variant: 'wehrmacht', x: 70.2, z: 107.8, rot: deg(-45), text: 'ACHTUNG!\nFEINDBEOBACHTUNG', block: false },
+  { type: 'sign', variant: 'wehrmacht', x: 68.6, z: 105.0, rot: deg(-30), text: 'ACHTUNG!\nFEINDBEOBACHTUNG', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 78.6, z: 85.3, rot: deg(160), text: 'STAB\nEINTRITT VERBOTEN', block: false },
-  { type: 'sign', variant: 'wehrmacht', x: 121.6, z: 58.4, rot: deg(180), text: 'KFZ-PARK\nNUR MIT FAHRBEFEHL', block: false },
+  { type: 'sign', variant: 'wehrmacht', x: 116.0, z: 61.2, rot: deg(180), text: 'KFZ-PARK\nNUR MIT FAHRBEFEHL', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 113.2, z: 106.6, rot: deg(135), text: 'MUNITIONSLAGER\nRAUCHEN VERBOTEN', block: false },
   { type: 'sign', variant: 'fingerpost', x: 77.4, z: 84.8, rot: deg(20), text: 'KOMMANDANTUR / FERNSPRECHER / KFZ-PARK', block: false },
   { type: 'bench', x: 47.5, z: 88.5, rot: deg(-30), block: false },

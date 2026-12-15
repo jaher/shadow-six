@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lampParts, LAMP_LIGHT } from './lamps.js';
 import { propParts, signTexture, wireGeometry, fenceParts } from './street-props.js';
-import { dressingMaterial, buildPole } from '../dressing.js';
+import { dressingMaterial, buildPole, buildWallInsulators } from '../dressing.js';
 import { applySway } from '../cloth-wind.js';
 import { scopedMemo } from '../../engine/scoped-assets.js';
 import { cablePoints, conductorSpans } from '../cable-attach.js';
@@ -159,6 +159,16 @@ function buildLines(F, ctx, group, geos, stats, Y, extra = []) {
       p.fix = cablePoints(g);
     });
     for (let k = 0; k < line.poles.length - 1; k++) spans.push(...conductorSpans(line.poles[k].fix, line.poles[k + 1].fix));
+    for (const d of line.drops || []) {
+      const src = d.from === 'first' ? line.poles[0] : typeof d.from === 'number' ? line.poles[d.from] : line.poles[line.poles.length - 1];
+      if (!src?.fix?.length) continue;
+      const rack = buildWallInsulators({ wires: d.wires ?? line.wires, span: d.span });
+      rack.position.set(d.x, (d.ground ?? Y(d.x, d.z)) + (d.y ?? 3), d.z);
+      rack.rotation.y = -(d.rot ?? 0);
+      rack.traverse((o) => { if (o.isMesh) o.userData.ownGeo = true; });
+      group.add(rack);
+      spans.push(...conductorSpans(src.fix, cablePoints(rack)));
+    }
   }
   // mission structures: telegraph_pole {wireTo} (M1 coast road, M3 pylons, …) — orient unrotated poles across their line
   const poles = ctx.poles || [], byId = new Map(poles.filter((p) => p.def.id).map((p) => [p.def.id, p]));

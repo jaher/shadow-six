@@ -277,8 +277,10 @@ export default {
     { type: 'floodlight', x: 66.5, z: 96, rot: 2.4, block: false },
     { type: 'floodlight', x: 38, z: 93.5, rot: -Math.PI / 2, block: false },
     { type: 'lamp', variant: 'norway_wood', x: 1.5, z: 95.5, rot: -Math.PI / 2, block: false },
-    { type: 'lamp', variant: 'wall_lamp', x: 19.05, z: 70, rot: 0, hooded: true, block: false },
-    { type: 'lamp', variant: 'norway_wood', x: 115, z: 64, rot: 0, hooded: true, block: false },
+    // (moved from z 70: its hood clipped the corner of the fence_switch cabinet on the E wall)
+    { type: 'lamp', variant: 'wall_lamp', x: 19.05, z: 70.9, rot: 0, hooded: true, block: false },
+    // (moved from (115, 64) where it stood jammed behind cabin_2's snowdrift and skewered the cable spool)
+    { type: 'lamp', variant: 'norway_wood', x: 122.8, z: 66.5, rot: Math.PI, hooded: true, block: false },
     { type: 'sign', variant: 'plate', x: 7, z: 95.5, rot: 0, text: 'ADGANG\nFORBUDT', block: false },
   ],
   markers: [

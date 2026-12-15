@@ -288,7 +288,8 @@ const DRESSING = [
 const FURNITURE = [
   { type: 'lamp', variant: 'norway_wood', x: 69.5, z: 33.5, rot: deg(0), block: false },
   { type: 'lamp', variant: 'norway_wood', x: 92.2, z: 41.8, rot: deg(135), block: false },
-  { type: 'lamp', variant: 'norway_wood', x: 55.3, z: 56.6, rot: deg(-90), block: false },
+  // (moved from (55.3, 56.6) rot -90° where its arm clipped shed_pier's front roof eave and stood before its door)
+  { type: 'lamp', variant: 'norway_wood', x: 52.5, z: 57.5, rot: deg(180), block: false },
   { type: 'sign', variant: 'andreaskreuz', x: 168.2, z: 85.9, rot: deg(-45), block: false },
   { type: 'sign', variant: 'andreaskreuz', x: 161.9, z: 69.2, rot: deg(135), block: false },
   { type: 'sign', variant: 'wehrmacht', x: 112, z: 58, rot: deg(-45), text: 'STAB\nZUTRITT VERBOTEN', block: false },

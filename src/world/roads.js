@@ -1673,7 +1673,7 @@ export function expandFurniture(net) {
         const p = line.find((q) => q.s >= sk - 1e-6) || line[line.length - 1];
         poles.push({ kind: 'telegraph', x: p.x, z: p.z, rot: Math.atan2(p.tz, p.tx) + Math.PI / 2, h: f.h ?? 7, block: f.block });
       }
-      lines.push({ poles, h: f.h ?? 7, wires: f.wires ?? 4 });
+      lines.push({ poles, h: f.h ?? 7, wires: f.wires ?? 4, ...(f.drops?.length ? { drops: f.drops } : {}) });
       items.push(...poles);
     } else if (f.type === 'fence' && Array.isArray(f.points)) items.push({ kind: 'fence', variant: f.variant || 'picket', points: f.points.map(pt), h: f.h ?? 1.1, id: f.id, block: f.block });
     else items.push({ kind: f.type, variant: f.variant ?? null, x: f.x, z: f.z, rot: f.rot ?? 0, text: f.text ?? null, w: f.w, gauge: f.gauge, id: f.id, block: f.block });

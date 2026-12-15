@@ -54,7 +54,7 @@ const OLIVES_HAMLET = [[38, 99.5], [63.5, 127.5], [75, 113]]
   .map(([x, z], k) => ({ type: 'tree', variant: 'olive', x, z, r: 0.45, h: 4.8 + k * 0.4, seed: 7350 + k }));
 const ALMONDS = [[20, 5], [37, 21.5], [52, 5.5], [56, 22.5], [81, 18.5], [97, 5], [92.5, 22.5], [10.5, 57], [44, 62], [84, 97], [100.5, 111], [95, 128]]
   .map(([x, z], k) => ({ type: 'tree', variant: 'almond', x, z, r: 0.4, h: 4.5 + (k % 4) * 0.4, seed: 7400 + k }));
-const FIGS = [[39, 95], [73.5, 124], [116, 93.5]]
+const FIGS = [[37.2, 94.0], [73.5, 124], [116, 93.5]]
   .map(([x, z], k) => ({ type: 'tree', variant: 'fig', x, z, r: 0.45, h: 4.2 + k * 0.3, seed: 7500 + k }));
 
 /** Dry-stone field walls: low cover, 1 m high, 0.6 m wide; `segments` keep the field gaps. */

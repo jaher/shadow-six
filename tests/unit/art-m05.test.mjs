@@ -386,3 +386,22 @@ test('art m05 pass 2b: dropAssetAo copies a material once per building, keeps it
   assert.equal(snow.aoMapIntensity, 1, 'the library material is untouched');
   assert.equal(dropAssetAo(root, /^kit:snow/), 0, 'run twice: nothing left to switch');
 });
+
+test('art m05: radar_dish_a_snow drops the dark inverted snow_bowl sheets across all LODs while keeping plinth/cabin snow', async () => {
+  const { GLTFLoader } = await import('../../src/engine/glb-gzip.js');
+  const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
+  const { readGlbArrayBuffer } = await import('../../tools/glb-io.mjs');
+  const { applyAssetFixups } = await import('../../src/art/building-fixups.js');
+  const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  L.register(() => ({ name: 'notex', loadTexture: () => Promise.resolve(new THREE.Texture()) }));
+  for (const [lod, suffix] of [[0, ''], [1, '_lod1'], [2, '_lod2']]) {
+    const g = await new Promise((res, rej) => L.parse(readGlbArrayBuffer(P(`assets/models/buildings/norway/radar_dish_a_snow${suffix}.glb`)), '', res, rej));
+    let snow = null;
+    g.scene.traverse((o) => { if (o.isMesh && /^kit:snow(~|$)/.test(o.material?.name || '')) snow = o; });
+    assert.ok(snow, `lod${lod} snow mesh`);
+    const before = snow.geometry.index.count;
+    const applied = applyAssetFixups(g.scene, 'radar_dish_a_snow', lod);
+    assert.ok(applied.includes('radar-snow-bowl'), `lod${lod} radar-snow-bowl applied`);
+    assert.ok(snow.geometry.index.count < before && snow.geometry.index.count > 0, `lod${lod}: dropped bowl (${before} -> ${snow.geometry.index.count}), kept other snow`);
+  }
+});

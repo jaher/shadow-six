@@ -272,7 +272,8 @@ const STRUCTURES = [
   // ---- WWII GERMAN CHECKPOINTS, SANDBAGS & VEHICLES
   { id: 'sb_bridge_sw', type: 'sandbags', variant: 'roadblock_sandbag_arc', x: 276.0, z: 126.5, rot: deg(16), w: 3.0, d: 0.9, h: 1.0, block: 1 },
   { id: 'sb_bridge_ne', type: 'sandbags', variant: 'roadblock_sandbag_arc', x: 286.0, z: 104.5, rot: deg(196), w: 3.0, d: 0.9, h: 1.0, block: 1 },
-  { id: 'hh_1', type: 'sandbags', variant: 'czech_hedgehog', x: 275.0, z: 123.5, w: 1.3, d: 1.3, h: 1.1, block: 1 },
+  // (moved onto flat cobblestones beside sb_bridge_sw: at (275.0, 123.5) it overlapped pont_cite's sloped bridge foot)
+  { id: 'hh_1', type: 'sandbags', variant: 'czech_hedgehog', x: 272.6, z: 126.2, w: 1.3, d: 1.3, h: 1.1, block: 1 },
   // (canal-edges lane: hh_2 stood across the Quai des Tuileries parapet, 0.8 m out over the coping; now behind it, E of the sandbags)
   { id: 'hh_2', type: 'sandbags', variant: 'czech_hedgehog', x: 288.7, z: 106.0, w: 1.3, d: 1.3, h: 1.1, block: 1 },
   { id: 'sb_hq_gate', type: 'sandbags', variant: 'roadblock_sandbag_arc', x: 272.0, z: 92.0, rot: 0, w: 3.0, d: 0.9, h: 1.0, block: 1 },

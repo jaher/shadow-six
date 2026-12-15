@@ -284,10 +284,12 @@ const DRESSING = [
 /** Street furniture (visual only, never on the walk grid): Norwegian wooden lamp posts in the village, harbour lamps on
  *  the quay, a telegraph line along the beach road, the dockyard's no-entry board, a fingerpost, a rail fence. */
 const FURNITURE = [
-  ...[[109, 79.6, 0], [121, 82.2, 180], [127.5, 78.8, 0], [97, 76.4, 90], [33, 71.8, 45]].map(([x, z, r]) => ({ type: 'lamp', variant: 'norway_wood', x, z, rot: deg(r), block: false })),
-  // (rails clear: the first half a metre along the quay, off the slip rails)
-  ...[[13.17, 109.04], [26.9, 121.4], [41, 134.1]].map(([x, z]) => ({ type: 'lamp', variant: 'harbour', x, z, rot: deg(222), block: false })),
-  { type: 'telegraph', points: [[94, 104], [108, 107], [124, 104.5], [133, 103]], spacing: 12, h: 6.5, wires: 2, block: false },
+  // (village lamp [109, 79.6] turned W off h_1's eave; [127.6, 79.7] nudged S off h_2's corner; gate lamp [32.3, 72.5] turned SW off w_inner's barbed wire)
+  ...[[109, 79.6, 180], [121, 82.2, 180], [127.6, 79.7, 90], [97, 76.4, 90], [32.3, 72.5, 225]].map(([x, z, r]) => ({ type: 'lamp', variant: 'norway_wood', x, z, rot: deg(r), block: false })),
+  // (rails clear: the first half a metre along the quay, off the slip rails; lamp #2 moved SE along the quay from (26.9, 121.4) where its post rose through the parked halftrack)
+  ...[[13.17, 109.04], [32.1, 126.1], [41, 134.1]].map(([x, z]) => ({ type: 'lamp', variant: 'harbour', x, z, rot: deg(222), block: false })),
+  // (end pole moved from (133, 103) clipping h_5's SE corner to (132.5, 104.8) in the open snow)
+  { type: 'telegraph', points: [[94, 104], [108, 107], [124, 104.5], [132.5, 104.8]], spacing: 12, h: 6.5, wires: 2, block: false },
   { type: 'sign', variant: 'wehrmacht', x: 31.2, z: 62.6, rot: deg(-50), text: 'KRIEGSMARINE\nSPERRGEBIET', block: false },
   { type: 'sign', variant: 'fingerpost', x: 93, z: 63, rot: deg(-90), text: 'GRIMSTAD 18 km', block: false },
   { type: 'fence', variant: 'rail', points: [[121, 67.4], [128, 67.4]], h: 1.1, block: false },

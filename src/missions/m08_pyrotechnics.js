@@ -264,7 +264,8 @@ const FURNITURE = [
   { type: 'sign', variant: 'wehrmacht', x: 36.5, z: 49.2, rot: deg(-90), text: 'RAUCHEN\nVERBOTEN!', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 75.6, z: 44, rot: deg(-90), text: 'TRINKWASSER', block: false },
   { type: 'floodlight', x: 24.5, z: 67.5, rot: deg(-45), block: false },
-  { type: 'floodlight', x: 63, z: 58.5, rot: deg(-90), block: false },
+  // (moved 1.8 m NW from (63, 58.5) where its post touched the corner railing of the fuel tank catwalk)
+  { type: 'floodlight', x: 61.5, z: 57.2, rot: deg(-90), block: false },
   { type: 'floodlight', x: 52, z: 88, rot: deg(-120), block: false },
 ];
 

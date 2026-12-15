@@ -132,7 +132,7 @@ test('every mission: each telegraph / power line conductor ends ≤ 2 cm from it
     // conductors = insulators: a road line's poles carry exactly its wires, a wired structure pair as many as its towers
     for (const line of F.lines) assert.ok(line.poles.every((p) => p.fix.length === line.wires), `${def.id}: ${line.wires} insulators a pole`);
     const byId = new Map(poles.map((p) => [p.def.id, p]));
-    const expect = F.lines.reduce((s, l) => s + (l.poles.length - 1) * l.wires, 0) + poles.reduce((s, p) => {
+    const expect = F.lines.reduce((s, l) => s + (l.poles.length - 1) * l.wires + (l.drops || []).reduce((d, dr) => d + Math.min(l.wires, dr.wires ?? l.wires), 0), 0) + poles.reduce((s, p) => {
       const to = byId.get(p.def.wireTo);
       return s + (to ? Math.min(cableNodes(p.object3d).length, cableNodes(to.object3d).length) : 0);
     }, 0);

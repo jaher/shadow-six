@@ -99,7 +99,8 @@ const flightNoWalk = (id, foot, top, half = 0.9, skip = 0.05) => {
 /** Wooden lamp posts at the chapel door, by the central barracks and on the road verge below the HQ; road signs. */
 const FURNITURE = [
   { type: 'lamp', variant: 'norway_wood', x: 72.6, z: 17.8, rot: deg(90), block: false }, // W of the chapel door, ~5 m off the main line
-  { type: 'lamp', variant: 'norway_wood', x: 51.2, z: 46.0, rot: deg(0), block: false },
+  // (moved 0.8 m W and turned W: at (51.2, 46.0) rot 0° its arm poked into barr_c's green roof)
+  { type: 'lamp', variant: 'norway_wood', x: 50.4, z: 46.0, rot: deg(180), block: false },
   { type: 'lamp', variant: 'norway_wood', x: 80.5, z: 92.8, rot: deg(-90), block: false },
   { type: 'sign', variant: 'fingerpost', x: 17.5, z: 58.5, rot: deg(-45), text: 'ALTA 130 km', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 4.5, z: 29.5, rot: deg(45), text: 'SPERRGEBIET', block: false },
