@@ -32,3 +32,16 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
     - Plain: `WIN`, `t=2704.35s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
     - Jitter 1: `WIN`, `t=2774.10s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
   - Visually verified all 4 before/after pairs in Headless Chromium (`medium` preset, 1280×720).
+
+---
+
+## M04 — Restore Pride (Norway)
+- **Assets checked:** 235 structures (including `DRESSING`), 9 raw / 12 expanded street furniture items, 8 vehicles, 59 enemies, 5 commandos, HQ villa, pier stair/shed, arch & gatehouses, level crossing, SW shore & derelict rail yard.
+- **Problems found & fixed:**
+  1. **Pier shed wooden lamp (`norway_wood`)** in `src/missions/m04_restore_pride.js`: stood at `(55.3, 56.6)` (`rot: -90°`), directly in front of `shed_pier`'s doorway with its arm clipping straight into `shed_pier`'s front roof eave. Moved to `(52.5, 57.5)` (`rot: 180°`), standing cleanly beside the pier stair head and lighting the jetty approach.
+     - Pair: `~/placement-audit-screenshots/m04/pier-lamp-before.png` / `pier-lamp-after.png`
+  2. **SW shore pine (`SW_BANK` pine #6)** in `src/missions/m04_restore_pride.js`: authored at `(56, 101)` inside the fjord water (`T.WATER`). Moved onto dry snow behind the SW shore boulders at `(52.5, 106.5)`.
+     - Pair: `~/placement-audit-screenshots/m04/pine-water-before.png` / `pine-water-after.png`
+- **Verification:**
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=2115.53s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified both before/after pairs in Headless Chromium (`medium` preset, 1280×720).

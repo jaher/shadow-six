@@ -229,7 +229,8 @@ const SW_BANK = [
   // groves: the start grove hides the team; the centre grove by the wire
   ...scatter(0.5, 10, 149, 163, 12, 4101),
   ...scatter(47, 65, 128, 144, 14, 4201),
-  ...[[15.4, 96], [21, 97], [26, 104], [58.5, 118], [90, 141], [56, 101]].map(([x, z], k) => ({ type: 'pine', x, z, r: 0.45, h: 10 + (k % 4), seed: 4301 + k })),
+  // (pine #6 moved from [56, 101] in fjord water onto dry ground behind the SW shore boulders)
+  ...[[15.4, 96], [21, 97], [26, 104], [58.5, 118], [90, 141], [52.5, 106.5]].map(([x, z], k) => ({ type: 'pine', x, z, r: 0.45, h: 10 + (k % 4), seed: 4301 + k })),
 ];
 
 /** Dense pine masses: one blocking polygon each (sight and movement) + visual trees without footprints. */
@@ -288,7 +289,8 @@ const DRESSING = [
 const FURNITURE = [
   { type: 'lamp', variant: 'norway_wood', x: 69.5, z: 33.5, rot: deg(0), block: false },
   { type: 'lamp', variant: 'norway_wood', x: 92.2, z: 41.8, rot: deg(135), block: false },
-  { type: 'lamp', variant: 'norway_wood', x: 55.3, z: 56.6, rot: deg(-90), block: false },
+  // (moved from (55.3, 56.6) rot -90° where its arm clipped shed_pier's front roof eave and stood before its door)
+  { type: 'lamp', variant: 'norway_wood', x: 52.5, z: 57.5, rot: deg(180), block: false },
   { type: 'sign', variant: 'andreaskreuz', x: 168.2, z: 85.9, rot: deg(-45), block: false },
   { type: 'sign', variant: 'andreaskreuz', x: 161.9, z: 69.2, rot: deg(135), block: false },
   { type: 'sign', variant: 'wehrmacht', x: 112, z: 58, rot: deg(-45), text: 'STAB\nZUTRITT VERBOTEN', block: false },
