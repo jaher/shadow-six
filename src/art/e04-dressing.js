@@ -561,8 +561,29 @@ function buildScreens(o) {
   const tx = x1 - 6, TH = 15.5;
   bx(g, 12, 4, d, m.brickDark, tx, 2, cz, 0, 2);
   bx(g, 12, TH - 4, d, m.corr, tx, 4 + (TH - 4) / 2, cz, 0, 2.5);
-  const hip = new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(6, d / 2) * 1.02, 3.4, 4, 1), m.corr);
-  hip.position.set(tx, TH + 1.7, cz); hip.rotation.y = Math.PI / 4; hip.scale.set(1, 1, d / 12); hip.castShadow = true;
+  // Pyramid hip roof with slope-aligned corrugated iron UVs (2.5 m tile matching the main shed roof; ConeGeometry's
+  // default [0..1] UVs stretched a single tile across the entire 60 m perimeter)
+  const hipGeo = new THREE.ConeGeometry(Math.hypot(6, d / 2) * 1.02, 3.4, 4, 1).toNonIndexed();
+  hipGeo.rotateY(Math.PI / 4);
+  hipGeo.scale(1, 1, d / 12);
+  hipGeo.computeVertexNormals();
+  {
+    const P = hipGeo.attributes.position, N = hipGeo.attributes.normal, uv = new Float32Array(P.count * 2), tile = 2.5;
+    for (let i = 0; i < P.count; i += 3) {
+      const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i);
+      const hl = Math.hypot(nx, nz);
+      const hx = hl > 1e-5 ? nz / hl : 1, hz = hl > 1e-5 ? -nx / hl : 0;
+      const sx = hl > 1e-5 ? (-nx * ny) / hl : 0, sy = hl > 1e-5 ? hl : 0, sz = hl > 1e-5 ? (-nz * ny) / hl : 1;
+      for (let k = 0; k < 3; k++) {
+        const x = P.getX(i + k), y = P.getY(i + k), z = P.getZ(i + k);
+        uv[(i + k) * 2] = (x * hx + z * hz) / tile;
+        uv[(i + k) * 2 + 1] = (x * sx + y * sy + z * sz) / tile;
+      }
+    }
+    hipGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
+  const hip = new THREE.Mesh(hipGeo, m.corr);
+  hip.position.set(tx, TH + 1.7, cz); hip.castShadow = true; hip.receiveShadow = true;
   g.add(hip);
   for (const s of [-1, 1]) for (let k = 0; k < 3; k++) bx(g, 1.6, 1.3, 0.06, m.glass, tx - 3.5 + k * 3.5, TH - 3, cz + s * (d / 2 + 0.03));
   // big sliding doors: west, south, east

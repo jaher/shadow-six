@@ -280,13 +280,46 @@ export function buildKitHouse(p, theater = 'temperate') {
     if (p.roofWalk) { /* clear roof */ } else if (theater === 'desert' && w * d > 50 && R() < 0.6) g.add(tbox(1.8, 1.9, 1.6, wallMat, -w / 2 + 1.3, h + 0.95, -d / 2 + 1.2, 2.2));
     else if (theater !== 'desert' && p.chimney !== false) flueStack(g, 0.6, 0.6, h, h + 1.2, dressingMaterial('brick'), w * 0.3, -d * 0.25);
   } else {
-    // pitched roof along the longer side, 0.35 m overhang
+    // pitched roof along the longer side, 0.35 m overhang: slope-aligned UVs on roof pitches (horizontal courses along
+    // the eaves, right-side-up laps for both w >= d and w < d), wall material on the vertical gable triangles
     const along = w >= d, L = (along ? w : d) + 0.6, span = (along ? d : w) + 0.6, rise = Math.min(4, span * 0.38);
     const shape = new THREE.Shape([V2(-span / 2, 0), V2(span / 2, 0), V2(0, rise)]);
     const geo = new THREE.ExtrudeGeometry(shape, { depth: L, bevelEnabled: false });
     geo.translate(0, 0, -L / 2);
     if (along) geo.rotateY(Math.PI / 2);
-    const roof = mesh(boxUV(geo, 2), dressingMaterial(S.pitched)); roof.position.y = h; g.add(roof);
+    const nonIdx = geo.index ? geo.toNonIndexed() : geo;
+    nonIdx.computeVertexNormals();
+    const P = nonIdx.attributes.position, N = nonIdx.attributes.normal;
+    const slopePos = [], slopeUV = [], gablePos = [];
+    const tile = 2.4;
+    for (let i = 0; i < P.count; i += 3) {
+      const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i);
+      if (ny > 0.15) {
+        const hl = Math.hypot(nx, nz) || 1;
+        const hx = nz / hl, hz = -nx / hl;
+        const sx = (-nx * ny) / hl, sy = hl, sz = (-nz * ny) / hl;
+        for (let k = 0; k < 3; k++) {
+          const x = P.getX(i + k), y = P.getY(i + k), z = P.getZ(i + k);
+          slopePos.push(x, y, z);
+          slopeUV.push((x * hx + z * hz) / tile, (x * sx + y * sy + z * sz) / tile);
+        }
+      } else {
+        for (let k = 0; k < 3; k++) gablePos.push(P.getX(i + k), P.getY(i + k), P.getZ(i + k));
+      }
+    }
+    if (slopePos.length) {
+      const sg = new THREE.BufferGeometry();
+      sg.setAttribute('position', new THREE.Float32BufferAttribute(slopePos, 3));
+      sg.setAttribute('uv', new THREE.Float32BufferAttribute(slopeUV, 2));
+      sg.computeVertexNormals();
+      const roof = mesh(sg, dressingMaterial(S.pitched)); roof.position.y = h; g.add(roof);
+    }
+    if (gablePos.length) {
+      const gg = new THREE.BufferGeometry();
+      gg.setAttribute('position', new THREE.Float32BufferAttribute(gablePos, 3));
+      gg.computeVertexNormals();
+      const gable = mesh(boxUV(gg, 2.2), wallMat); gable.position.y = h; g.add(gable);
+    }
     // (`chimney: false`: none — a coach house or a garage has no hearth)
     if (p.chimney !== false) flueStack(g, 0.5, 0.5, h + rise * 0.6 - 0.5, h + rise * 0.6 + 0.5, dressingMaterial(theater === 'snow' ? 'fieldstone' : 'brick'), (along ? 1 : 0) * w * 0.25, (along ? 0 : 1) * d * 0.25);
   }
