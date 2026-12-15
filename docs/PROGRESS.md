@@ -2337,3 +2337,10 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - (`MUNITIONSLAGER` `(113.2, 106.6)`, `sl_n`, lamps, SW bench visually verified clean.)
   - Verify: `art-m21` 6/6, `m21-art` 7/7, `m21-castle` 19/19, `m21-lanes` 5/5, `tests/missions/m21` 23/23, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `5049.75 s`, `o1/o2/o3: true`, `0/0`.
   - Evidence (local): `~/placement-audit-screenshots/m21/{sign-v2a,sign-hs2,sign-bke}-{before,after}.png`.
+
+## 2026-12-15: Asset placement review: E01–E03 (assets-placement)
+- **E01 (Dry Stone / LIGHTS OUT 1).** Moved chapel fig tree `[39, 95]` (crown punching ~1.5 m through `chapel` west stone wall) → `[37.2, 94.0]` in `src/art/e01-dressing.js` (`t3` olive tree visually verified natural/clean) and regenerated `tools/solutions/navcache/e01.{json,print.json}`.
+  - Verify: `e01-kit` 3/3, `tests/missions/e01` 7/7, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `1179.4 s`, `o1`–`o4: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/e01/chapel-fig-{before,after}.png`.
+- **E02 (LIGHTS OUT 2), E03 (LIGHTS OUT 3).** Visually verified clean (`e02` `a1` behind sandbag MG barricade intentional/clean; `e03` zero flags) — zero placement edits needed.
+  - Verify: `e03-kit` 6/6, `tests/missions/e02` 6/6, `tests/missions/e03` 15/15, `navcache-print` 3/3, `collision-integrity` 3/3; browser solutions as-is: `e02` WIN `1457.17 s` (`o1`–`o4: true`, `0/0`), `e03` WIN `1048.82 s` (`o1`–`o3: true`, `0/0`).

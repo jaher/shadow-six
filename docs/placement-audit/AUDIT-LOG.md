@@ -266,3 +266,26 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
   - Unit tests: `art-m21` 6/6, `m21-art` 7/7, `m21-castle` 19/19, `m21-lanes` 5/5, `tests/missions/m21` 23/23, `navcache-print` 3/3, `collision-integrity` 3/3.
   - Browser solution (as-is, no recomputation needed): `WIN`, `t=5049.75s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
   - Visually verified all 3 before/after pairs in Headless Chromium.
+
+---
+
+## E01 — LIGHTS OUT 1 (Mediterranean Dry Stone)
+- **Assets checked:** Chapel, farmyard buildings, dry-stone walls, olive & fig trees (`t3` olive tree visually verified clean), checkpoint gate, vehicles, street furniture.
+- **Problems found & fixed:**
+  1. **Chapel fig tree (`FIGS[0]`)** in `src/art/e01-dressing.js`: stood at `[39, 95]` with its crown punching ~1.5 m into `chapel`'s west masonry wall. Moved west onto open ground at `[37.2, 94.0]`.
+     - Pair: `~/placement-audit-screenshots/e01/chapel-fig-before.png` / `chapel-fig-after.png`
+- **Navcache:** Regenerated `tools/solutions/navcache/e01.{json,print.json}` in real Chromium (`block`, `owner`, `softHi`/`softLo`, `stamps.over`, `extras`, `ground` updated for the moved trunk).
+- **Verification:**
+  - Unit tests: `e01-kit` 3/3, `tests/missions/e01` 7/7, `navcache-print` 3/3, `collision-integrity` 3/3.
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=1179.4s`, `o1`–`o4: true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified before/after pair in Headless Chromium.
+
+---
+
+## E02 — LIGHTS OUT 2 & E03 — LIGHTS OUT 3
+- **E02:** Checked village avenue, Scalinata, belfry, courtyard, MG sandbag barricade (`a1` behind sandbags visually verified intentional & clean), street furniture. Zero placement edits needed.
+  - Unit tests: `tests/missions/e02` 6/6, `navcache-print` 3/3, `collision-integrity` 3/3.
+  - Browser solution (as-is): `WIN`, `t=1457.17s`, `o1`–`o4: true`, 0 detections, 0 exposures, `state=won`.
+- **E03:** Checked Elbe landing, manor lawn, radio mast, buildings, trees, street furniture. Clean — zero placement edits needed.
+  - Unit tests: `e03-kit` 6/6, `tests/missions/e03` 15/15, `navcache-print` 3/3, `collision-integrity` 3/3.
+  - Browser solution (as-is): `WIN`, `t=1048.82s`, `o1`–`o3: true`, 0 detections, 0 exposures, `state=won`.
