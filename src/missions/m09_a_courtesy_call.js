@@ -143,10 +143,12 @@ const FURNITURE = [
   // the camp's telephone line comes in along the NE road (W verge) to the E gate; a field line runs from the command
   // post's SW corner to the radio hut's NW corner (poles off the courtyard patrol's walk)
   { type: 'telegraph', points: [[81, 6], [77, 15.5], [72.5, 25]], spacing: 10, h: 6, block: false },
-  { type: 'telegraph', points: [[58.2, 62.6], [66.1, 76.1]], spacing: 16, h: 5, block: false },
+  // (end pole moved from (66.1, 76.1) clipping comms hut's NW roof eave/antenna to (64.6, 74.8) in the open sand)
+  { type: 'telegraph', points: [[58.2, 62.6], [64.6, 74.8]], spacing: 16, h: 5, block: false },
   // camp floodlights on poles: the yard by the command post, the workshop's NE end
   { type: 'floodlight', x: 67.6, z: 54.4, rot: deg(135), block: false },
-  { type: 'floodlight', x: 30.5, z: 12.5, rot: deg(135), block: false },
+  // (moved 1.8 m E from (30.5, 12.5) where its post clipped the tank shed's SE roof corner)
+  { type: 'floodlight', x: 32.3, z: 12.5, rot: deg(135), block: false },
   // Wehrmacht direction boards (black on yellow): workshop and command post inside the gates, a fingerpost on the W road
   { type: 'sign', variant: 'wehrmacht', x: 80.6, z: 37.2, rot: deg(195), text: 'PZ.-\nWERKSTATT', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 34.4, z: 75.6, rot: deg(-45), text: 'KDO.-\nSTELLE', block: false },

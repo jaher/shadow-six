@@ -71,3 +71,16 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
 - **Verification:**
   - Browser solution (as-is, no recomputation needed): `WIN`, `t=2169.82s`, `o1/o2: true`, 0 detections, 0 exposures, `state=won`.
   - Visually verified before/after pair in Headless Chromium (`medium` preset, 1280×720).
+
+---
+
+## M09 — A Courtesy Call (North Africa)
+- **Assets checked:** 74 structures (including `M09_DRESSING`), 7 raw / 10 expanded street furniture items, 4 vehicles, 18 enemies, 5 commandos, tank shed, command post, comms hut, perimeter walls, NE road telegraph line.
+- **Problems found & fixed:**
+  1. **Tank shed floodlight (`floodlight`)** in `src/missions/m09_a_courtesy_call.js`: stood at `(30.5, 12.5)` right against and clipping the SE roof corner of `shed`. Moved 1.8 m east into the open yard at `(32.3, 12.5)`.
+     - Pair: `~/placement-audit-screenshots/m09/flood-shed-before.png` / `flood-shed-after.png`
+  2. **Comms hut telegraph end pole (`telegraph`)** in `src/missions/m09_a_courtesy_call.js`: stood at `(66.1, 76.1)` jammed into `comms`'s NW roof eave right beside its roof antenna. Moved 1.8 m NW into open sand at `(64.6, 74.8)`.
+     - Pair: `~/placement-audit-screenshots/m09/telegraph-comms-before.png` / `telegraph-comms-after.png`
+- **Verification:**
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=765.72s`, all objectives `true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified both before/after pairs in Headless Chromium (`medium` preset, 1280×720).
