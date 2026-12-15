@@ -242,7 +242,7 @@ const FURNITURE = [
   { type: 'lamp', variant: 'paris_single', x: 167.6, z: 79.4, rot: deg(-135), block: false },
   { type: 'lamp', variant: 'paris_single', x: 171.9, z: 88.1, rot: deg(45), block: false },
   { type: 'lamp', variant: 'paris_single', x: 25.6, z: 0.8, rot: deg(-90), block: false },
-  { type: 'bench', x: 19.6, z: 4.2, rot: deg(-90), block: false },
+  { type: 'bench', x: 20.2, z: 1.3, rot: deg(-45), block: false },
   // the German camp: a Wehrmacht board where the NW road meets the tents
   { type: 'sign', variant: 'wehrmacht', x: 20.5, z: 40, rot: deg(-50), text: 'HALT!\nSPERRGEBIET', block: false },
 ];

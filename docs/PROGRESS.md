@@ -2323,3 +2323,6 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - Evidence (local): `~/placement-audit-screenshots/m17/nw-square-{before,after}.png`.
 - **M18 (Before Dawn).** Visually verified clean (`HALT! SPERRGEBIET` sign `(66, 166.5)` cleanly in open grass S of `wall_w`).
   - Verify: `art-m18` 16/16, `tests/missions/m18` 27/27, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `2921.7 s`, `o1/o2: true`, `0/0`.
+- **M19 (The Force of Circumstance).** Visual-only (`block: false`) NW town square fix in `src/missions/m19_the_force_of_circumstance.js`: `bench` `(19.6, 4.2)` (clipped into `nw_h2`'s east brick wall) → `(20.2, 1.3)` `rot -45°` on the open NW cobblestones (`paris_single` lamp `(25.6, 0.8)` visually verified clean).
+  - Verify: `art-m19` 11/11, `tests/missions/m19` 21/21, `collision-integrity` 3/3; browser solution as-is WIN `1933.95 s`, `o1/o2: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m19/nw-square-bench-{before,after}.png`.

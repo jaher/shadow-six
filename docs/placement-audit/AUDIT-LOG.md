@@ -228,3 +228,15 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
 - **Verification:**
   - Unit tests: `art-m18.test.mjs` 16/16, `tests/missions/m18.test.mjs` 27/27, `navcache-print.test.mjs` 3/3, `collision-integrity.test.mjs` 3/3.
   - Browser solution (as-is): `WIN`, `t=2921.7s`, `o1/o2: true`, 0 detections, 0 exposures, `state=won`.
+
+---
+
+## M19 — The Force of Circumstance (Maas, Belgium)
+- **Assets checked:** NW town square (`nw_h1`–`nw_h3`, `red_house`, `monument`), NE `paris_single` lamp `(25.6, 0.8)` (visually verified standing cleanly in the open NE cobblestones), Maas bridge & islands, burnt car wreck (intentional), vehicles, street furniture.
+- **Problems found & fixed:**
+  1. **NW town square bench (`bench`)** in `src/missions/m19_the_force_of_circumstance.js`: stood at `(19.6, 4.2)` buried inside `nw_h2`'s east brick wall. Moved onto the open NW cobblestones facing the fountain at `(20.2, 1.3)` `rot -45°` (`block: false`).
+     - Pair: `~/placement-audit-screenshots/m19/nw-square-bench-before.png` / `nw-square-bench-after.png`
+- **Verification:**
+  - Unit tests: `art-m19.test.mjs` 11/11, `tests/missions/m19.test.mjs` 21/21, `collision-integrity.test.mjs` 3/3.
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=1933.95s`, `o1/o2: true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified before/after pair in Headless Chromium.
