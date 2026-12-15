@@ -2293,3 +2293,17 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - Verify: `art-m11` 7/7, `collision-integrity` 3/3; browser solution as-is WIN `1012.25 s`, `o_rigs/o_escape: true`, `0/0`.
   - Evidence (local): `~/placement-audit-screenshots/m11/{flood-barracks-sw,fingerpost-wall-w1}-{before,after}.png`.
   - Note: container lacks Node 24 binary so `tools/ci/check.sh` could not be run natively.
+
+## 2026-12-15: CI fixes — diving underpasses in solidStepBlocked and lazy bunker net textures in Node (assets-placement)
+- **Diving underpass fix (`src/entities/unit.js`).** Updated `solidStepBlocked` to allow submerged divers (`stance === 'dive'`) through `g.underpass` bridge cells, scoped the hard guard to direct steering (`sp`, snapping to the straight line when turning inertia grazes a solid) and `_keepApart` solid checks so normal A* routes and diving underpasses stay intact. Fixes `tests/missions/m17.test.mjs:246` and `tests/missions/m19.test.mjs:364`.
+- **Node headless texture fix (`src/art/building-fixups.js`).** Lazy-loaded `C.net` / `C.netNor` inside `fixBunkerNet` only when a mesh carries `kit:camo_netting` / `kit:hessian`, fixing `ReferenceError: document is not defined` in `tests/unit/art-m05.test.mjs` under Node.
+- **Verify & Gates.** `art-m05` 14/14, `collision-integrity` 3/3, `tests/missions/m17` 20/20, `tests/missions/m19` 21/21 (all 24 `tests/missions/*.test.mjs` 434/434 green). Note: `navcache-print.test.mjs` still requires running `node tools/solutions/navcache.mjs m04 m07` on Node 24 (and host ARM64 vs x86_64 check on untouched `m18.json`) outside this Node-less container.
+
+## 2026-12-15: Asset placement review: M12–M16 (assets-placement)
+- **M12 (Up on the Roof), M13 (David and Goliath), M16 (The End of the Butcher).** Visually verified clean — zero placement edits needed (`m12` WIN `982.37 s` 0/0, `m13` WIN `3264.15 s` 0/0, `m16` WIN `5549.32 s` 0/0).
+- **M14 (D-Day Kick-Off).** Two visual-only (`block: false`) street-furniture fixes in `src/missions/m14_d_day_kick_off.js`: `floodlight` `(47.5, 101.2)` → `(48.0, 105.5)` (clear of telegraph pole); `BTTR. LA RIVIERE` sign `(53.6, 116.6)` (buried in casemate `g1`'s N corner) → `(52.0, 113.2)`.
+  - Verify: `art-m14` 4/4, `tests/missions/m14` 26/26, `collision-integrity` 3/3; A/B confirmed zero gameplay impact (`2996.92 s` identical to `origin/master`).
+  - Evidence (local): `~/placement-audit-screenshots/m14/{flood-telegraph,sign-g1}-{before,after}.png`.
+- **M15 (Paris Burning).** Moved Pont de la Cité Czech hedgehog `hh_1` `(275.0, 123.5)` (clipping bridge ramp foot) → `(272.6, 126.2)` onto flat cobbles beside `sb_bridge_sw` in `src/missions/m15_paris_burning.js` (Louvre lamps visually verified clean; historical Paris geography preserved).
+  - Verify: `m15-quays` 4/4, `collision-integrity` 3/3; browser solution as-is WIN `732.08 s`, all 5 objectives `true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m15/hh1-pont-cite-{before,after}.png`.

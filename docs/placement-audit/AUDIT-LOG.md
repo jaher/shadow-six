@@ -151,3 +151,58 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
   - Unit tests: `art-m11.test.mjs` 7/7, `collision-integrity.test.mjs` 3/3.
   - Browser solution (as-is, no recomputation needed): `WIN`, `t=1012.25s`, `o_rigs/o_escape: true`, 0 detections, 0 exposures, `state=won`.
   - Visually verified both before/after pairs in Headless Chromium.
+
+---
+
+## M12 — Up on the Roof (Tunis)
+- **Assets checked:** Medina roofs, quay harbour lamps, lifebuoy, vehicles, stairs (incl. `S6`), all street furniture.
+- **Findings:**
+  - Visually verified quay harbour lamps and lifebuoy cleanly seated on the diagonal quay — no asset placement edits needed.
+  - Collision fix already landed in commit `8759d435` (`src/entities/stair-walk.js`: `S6` approach/exit wall crossing).
+- **Verification:**
+  - Unit tests: `art-m12.test.mjs` 7/7, `collision-integrity.test.mjs` 3/3.
+  - Browser solution (as-is): `WIN`, `t=982.37s`, 0 detections, 0 exposures, `state=won`.
+
+---
+
+## M13 — David and Goliath (Le Havre)
+- **Assets checked:** Harbour piers, dry dock, battleship, midget sub (in water by design), buildings, vehicles, street furniture.
+- **Findings:** Clean — zero placement defects.
+- **Verification:**
+  - Unit tests: `art-m13.test.mjs` 4/4, `collision-integrity.test.mjs` 3/3.
+  - Browser solution (as-is): `WIN`, `t=3264.15s`, 0 detections, 0 exposures, `state=won`.
+
+---
+
+## M14 — D-Day Kick-Off (Normandy)
+- **Assets checked:** Casemates `g1`–`g4`, beach obstacles, barbed-wire belts, MG nests, ridge, barracks, telegraph line, street furniture.
+- **Problems found & fixed:**
+  1. **Telegraph-pole floodlight (`floodlight`)** in `src/missions/m14_d_day_kick_off.js`: stood at `(47.5, 101.2)` crowding the telegraph pole. Moved south into open ground at `(48.0, 105.5)` (`block: false`).
+     - Pair: `~/placement-audit-screenshots/m14/flood-telegraph-before.png` / `flood-telegraph-after.png`
+  2. **Casemate `g1` Wehrmacht sign (`BTTR. LA RIVIERE`)** in `src/missions/m14_d_day_kick_off.js`: stood at `(53.6, 116.6)` buried inside casemate `g1`'s north concrete corner. Moved NW onto open ground at `(52.0, 113.2)` (`block: false`).
+     - Pair: `~/placement-audit-screenshots/m14/sign-g1-before.png` / `sign-g1-after.png`
+- **Verification:**
+  - Unit tests: `art-m14.test.mjs` 4/4, `tests/missions/m14.test.mjs` 26/26, `collision-integrity.test.mjs` 3/3.
+  - Visually verified both before/after pairs in Headless Chromium.
+  - A/B verified M14 furniture moves have zero gameplay impact (`2996.92s` bit-for-bit identical to `origin/master` when paired with master `unit.js`).
+
+---
+
+## M15 — Paris Burning (Paris)
+- **Assets checked:** Seine bridges (Pont de la Cité, Pont Neuf, etc.), Louvre courtyard & lamps, quays, barricades, vehicles, street furniture. Historical Paris geography preserved.
+- **Problems found & fixed:**
+  1. **Pont de la Cité Czech hedgehog (`hh_1`)** in `src/missions/m15_paris_burning.js`: sat at `(275.0, 123.5)` clipping into the bridge ramp foot. Moved onto flat cobblestones beside `sb_bridge_sw` at `(272.6, 126.2)`. (Louvre lamps visually verified clean — left untouched.)
+     - Pair: `~/placement-audit-screenshots/m15/hh1-pont-cite-before.png` / `hh1-pont-cite-after.png`
+- **Verification:**
+  - Unit tests: `m15-quays.test.mjs` 4/4, `collision-integrity.test.mjs` 3/3.
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=732.08s`, all 5 objectives `true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified before/after pair in Headless Chromium.
+
+---
+
+## M16 — The End of the Butcher (France)
+- **Assets checked:** Town square, canal & parapets (`parapet_w2_n`), burned-out house (`ruins_nw`), benches, street signs, vehicles, street furniture.
+- **Findings:** Visually verified `bench` by `parapet_w2_n` and street `sign` by `ruins_nw` clean (rotated AABB false positives) — zero placement edits needed.
+- **Verification:**
+  - Unit tests: `art-m16.test.mjs` 5/5, `collision-integrity.test.mjs` 3/3.
+  - Browser solution (as-is): `WIN`, `t=5549.32s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
