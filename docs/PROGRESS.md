@@ -2398,3 +2398,8 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - Unit tests (Chromium V8 runner; host runs native Node 24 `tools/ci/check.sh` before push): **57/57 GREEN** — `rock-scarp` 11/11 (incl. new `scarpRampEmbankment` plumb-foot & visual-only test), `art-m10` 10/10, `zfight` 27/27, `zfight-ground` 3/3, `navcache-print` 3/3, `collision-integrity` 3/3.
   - Real-browser M10 solution (as-is): WIN `1263.57 s`, `o1/o2/o4: true`, `0/0` detections/exposures.
   - Evidence (local, 4 new close-up pairs + updated shelf pair): `~/placement-audit-screenshots/m10/ramp-cliff-{front,head,east,west}-{before,after}.png`, `~/placement-audit-screenshots/m10/cliff-shelf-{before,after}.png`.
+
+## 2026-12-15: Fix kit-terrain-faces rut offset regression (cliffs-art-audit)
+- **Root cause.** Commit `e42442b3` inadvertently changed the wheel-rut vertical lift over the ramp slab in `wornRampTop` (`src/art/kit-terrain.js:678`) from `+ 0.012` to `+ 0.01`, causing `tests/unit/kit-terrain-faces.test.mjs:159` (`Math.abs(y - slab - 0.012) < 1e-3`) to sample zero rut vertices (`NaN %`).
+- **Fix.** Restored `ySlab(s, z) + 0.012` in `src/art/kit-terrain.js` (2 mm change, M10 ramp–cliff art visually identical).
+- **Verify & Gates.** **63/63 GREEN** in Chromium V8 runner (`kit-terrain-faces` 6/6, `rock-scarp` 11/11, `art-m10` 10/10, `zfight` 27/27, `zfight-ground` 3/3, `navcache-print` 3/3, `collision-integrity` 3/3); M10 solution unchanged (as-is WIN `1263.57 s`, `0/0`). Host runs native Node 24 `tools/ci/check.sh` prior to push.

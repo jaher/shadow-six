@@ -675,7 +675,7 @@ export function wornRampTop(a, b, width, o = {}) {
       for (const [o2, a2] of [[-2.2, 0], [-1, 1], [1, 1], [2.2, 0]]) {
         let [x, z] = at(s, w0 - o2 * hw);
         x += dx * out * over; z += dz * out * over;
-        const y = over > 0 ? gAt(x, z) + 0.02 : ySlab(s, z) + 0.01;
+        const y = over > 0 ? gAt(x, z) + 0.02 : ySlab(s, z) + 0.012;
         // (a dark tone at alpha dk / 0.65 over the top: the rut's core that much darker than the earth beside it)
         P.push(x, y, z); U.push(x / 3, z / 3); C.push(rgbBase[0] * 0.35, rgbBase[1] * 0.35, rgbBase[2] * 0.36, a2 * Math.min(1, dk / 0.65));
       }
