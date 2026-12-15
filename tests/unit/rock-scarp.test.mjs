@@ -1,7 +1,7 @@
 /** Cliffs lane r1 (art/rock-scarp.js): natural rock faces leave gameplay and the snow maps exactly as they were. */
 import { test, assert } from './lib.mjs';
 import { buildCliff } from '../../src/art/dressing.js';
-import { terrainScarp, rockRelief, stationsOf, ccw, rampGuards } from '../../src/art/rock-scarp.js';
+import { terrainScarp, rockRelief, stationsOf, ccw, rampGuards, scarpRampEmbankment } from '../../src/art/rock-scarp.js';
 import { gameplayGeometry } from '../../src/engine/gameplay-geometry.js';
 import { getMission } from '../../src/missions/index.js';
 
@@ -17,7 +17,7 @@ const cliffOf = (mid, id) => {
 };
 
 test('rock-scarp: a natural massif registers the legacy massif, vertex for vertex, as what gameplay measures', () => {
-  for (const [mid, id] of [['m13', 'rocks_se'], ['m14', 'ridge'], ['m20', 'cliff_w'], ['e05', 'cliff_nw'], ['e08', 'bluff'], ['m08', 'drop_s']]) {
+  for (const [mid, id] of [['m03', 'rim_s'], ['m04', 'cliff_hq'], ['m04', 'cliff_ne_e'], ['m07', 'ridge_n'], ['e07', 'spur_w'], ['m13', 'rocks_se'], ['m14', 'ridge'], ['m20', 'cliff_w'], ['e05', 'cliff_nw'], ['e08', 'bluff'], ['m08', 'drop_s']]) {
     const { m, p } = cliffOf(mid, id);
     const legacy = buildCliff(p).children[0].geometry;
     const nat = buildCliff({ ...p, theater: m.theater });
@@ -26,12 +26,13 @@ test('rock-scarp: a natural massif registers the legacy massif, vertex for verte
     assert.equal(hashPos(gameplayGeometry(mesh.geometry)), hashPos(legacy), `${mid} ${id}: gameplay = legacy`);
     assert.equal(nat.children.length, 2, `${mid} ${id}: two draws (the face with its fallen stone, the top)`);
     assert.equal(gameplayGeometry(nat.children[1].geometry).attributes.position.count, 0, `${mid} ${id}: the top measured by nobody`);
+    assert.ok(nat.children[1].geometry.attributes.color?.count === nat.children[1].geometry.attributes.position.count, `${mid} ${id}: cap carries blended rim vertex colours`);
   }
 });
 
-test('rock-scarp: snow theatres, built work and hidden massifs keep the legacy mesh untouched', () => {
+test('rock-scarp: unthemed massifs and natural:false keep the legacy mesh untouched', () => {
   const { p } = cliffOf('m04', 'cliff_ne_e');
-  const a = buildCliff(p).children[0].geometry, b = buildCliff({ ...p, theater: 'snow' });
+  const a = buildCliff(p).children[0].geometry, b = buildCliff({ ...p, theater: 'snow', natural: false });
   assert.equal(b.children.length, 1);
   assert.equal(hashPos(b.children[0].geometry), hashPos(a));
   assert.equal(gameplayGeometry(b.children[0].geometry), b.children[0].geometry, 'no stand-in on the legacy path');
@@ -89,7 +90,7 @@ test('rock-scarp: a scarp face\'s rows climb in order (no inverted quad under th
 test('rock-scarp: a massif\'s top is one sheet over its rim — no slivers, no overlap, every triangle up (cliffs r2)', () => {
   // (r1's tops: earcut over the rim with interior points as holes laid long thin fans across a ridge — the rolling height
   // on them drew ruled grooves and terraces, and two of them overlapped on M14's spit: a flicker. verify of art/cliffs-r1)
-  for (const [mid, id] of [['m14', 'rk_spit_ene'], ['m14', 'rk_ridge_ns'], ['m13', 'rocks_se'], ['m20', 'cliff_w'], ['e05', 'cliff_w1']]) {
+  for (const [mid, id] of [['m04', 'cliff_hq'], ['m04', 'cliff_ne_w'], ['m07', 'ridge_n'], ['e07', 'spur_w'], ['m14', 'rk_spit_ene'], ['m14', 'rk_ridge_ns'], ['m13', 'rocks_se'], ['m20', 'cliff_w'], ['e05', 'cliff_w1']]) {
     const { m, p } = cliffOf(mid, id);
     const G = buildCliff({ ...p, theater: m.theater }).children[1].geometry, P = G.attributes.position, I = G.index.array;
     const T = [];
@@ -151,9 +152,59 @@ test('rock-scarp: nothing of the new rock lies along or slants through the groun
   };
   const g = terrainScarp([[0, 0], [60, 0], [60, 30], [0, 30]], 4, { id: 'clear', theater: 'desert' });
   for (const m of g.children) if (m.name !== 'kit:scarp_top') assert.equal(crossing(m.geometry, 0), 0, `${m.name}: triangles slanting through the ground`);
-  for (const [mid, id] of [['m14', 'rk_spit_s'], ['m08', 'drop_s'], ['e05', 'cliff_w1']]) {
+  for (const [mid, id] of [['m04', 'cliff_hq'], ['m07', 'ridge_n'], ['e07', 'spur_w'], ['m14', 'rk_spit_s'], ['m08', 'drop_s'], ['e05', 'cliff_w1']]) {
     const { m, p } = cliffOf(mid, id);
     const face = buildCliff({ ...p, theater: m.theater }).children[0].geometry;
     assert.equal(crossing(face, 0), 0, `${mid} ${id}: the face or its fallen stone slanting through the ground`);
+  }
+});
+
+test('rock-scarp: scarp top lip produces unit normals even along buried or plumb neighbour edges', () => {
+  const poly = [[0, 0], [30, 0], [30, 20], [0, 20]];
+  const nb = [{ poly: [[30, -2], [40, -2], [40, 22], [30, 22]], top: 6 }];
+  const g = terrainScarp(poly, 6, { id: 'buried_lip', theater: 'desert', neighbours: nb, plumb: [[0, 10, 4]] });
+  const topMesh = g.children.find((m) => m.name === 'kit:scarp_top');
+  assert.ok(topMesh, 'scarp top present');
+  const Nm = topMesh.geometry.attributes.normal;
+  let bad = 0;
+  for (let i = 0; i < Nm.count; i++) {
+    const l = Math.hypot(Nm.getX(i), Nm.getY(i), Nm.getZ(i));
+    if (!Number.isFinite(l) || Math.abs(l - 1) > 1e-3) bad++;
+  }
+  assert.equal(bad, 0, `${bad} degenerate normals on kit:scarp_top`);
+});
+
+test('rock-scarp: capMaterial clears stale snowCover flag inherited from cloned base material', async () => {
+  const { dressingMaterial } = await import('../../src/art/dressing.js');
+  const { capMaterial } = await import('../../src/art/rock-scarp.js');
+  const base = dressingMaterial('rockDark');
+  const prev = base.userData.snowCover;
+  base.userData.snowCover = true;
+  try {
+    const cap = capMaterial('rockDark');
+    assert.ok(!cap.userData.snowCover, 'capMaterial must not inherit snowCover flag without the snow shader patch');
+    assert.equal(cap.vertexColors, true, 'capMaterial enables rim-blended vertex colours');
+  } finally {
+    if (prev === undefined) delete base.userData.snowCover; else base.userData.snowCover = prev;
+  }
+});
+
+test('rock-scarp: scarpRampEmbankment meets the ground plumb (zero z-fight crossings) and is visual-only', () => {
+  const g = scarpRampEmbankment([73, 49, 5], [67.5, 64, 0], 5, { id: 'm10:test_emb', theater: 'desert', headLen: 1.25, cliffZ: 49 });
+  assert.ok(g.children.some((m) => m.name === 'kit:scarp_rock'), 'sculpted rock embankment');
+  assert.ok(g.children.some((m) => m.name === 'kit:scarp_drift'), 'foot sand drifts');
+  for (const m of g.children) {
+    assert.equal(gameplayGeometry(m.geometry).attributes.position.count, 0, `${m.name}: visual only`);
+    const P = m.geometry.attributes.position, I = m.geometry.index ? m.geometry.index.array : null, n = I ? I.length : P.count;
+    let bad = 0;
+    for (let t = 0; t < n; t += 3) {
+      const q = [0, 1, 2].map((k) => { const i = I ? I[t + k] : t + k; return [P.getX(i), P.getY(i), P.getZ(i)]; });
+      const ys = q.map((v) => v[1]);
+      if (Math.min(...ys) > 0.065 || Math.max(...ys) < -0.35) continue;
+      const ux = q[1][0] - q[0][0], uy = q[1][1] - q[0][1], uz = q[1][2] - q[0][2], vx = q[2][0] - q[0][0], vy = q[2][1] - q[0][1], vz = q[2][2] - q[0][2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, L = Math.hypot(nx, ny, nz);
+      if (L > 1e-9 && Math.abs(ny / L) >= 0.25) bad++;
+    }
+    assert.equal(bad, 0, `${m.name}: ${bad} triangles slanting through the ground band`);
   }
 });

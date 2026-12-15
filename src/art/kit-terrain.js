@@ -502,17 +502,38 @@ export function wornRampTop(a, b, width, o = {}) {
   const [ax, az, ay] = a, [bx, bz, by] = b, len = Math.hypot(bx - ax, bz - az);
   const dx = (bx - ax) / len, dz = (bz - az) / len, nx = -dz, nz = dx;      // along a → b; n: the T0 / T3 side
   const lift = o.lift ?? 0.03, drift = !!o.drift, seed = (o.seed ?? seedOf(`${ax},${az},${bx},${bz}`)) & 0xffff, R = rng(seed);
-  const footAtB = by <= ay, sFoot = footAtB ? len : 0, out = footAtB ? 1 : -1, ySlab = (s) => ay + (by - ay) * (s / len) + lift;
+  const footAtB = by <= ay, sFoot = footAtB ? len : 0, out = footAtB ? 1 : -1;
+  const headExt = !drift && o.headApron ? (o.headApron.len ?? 0) : 0;
+  const headY = o.headApron?.y ?? (Math.max(ay, by) + lift);
+  const headCliffZ = !drift && o.headApron?.cliffZ != null ? o.headApron.cliffZ : null;
+  // smooth crest curve onto the level head landing; when cliffZ is given, every column stays flush at headY
+  // until clearing cliffZ (prevents an oblique shelf rim overhang from poking above one lane of the ramp)
+  const ySlab = (s, zz = null) => {
+    const f = fromFoot(s);
+    if (headExt > 0 && f >= len) return headY;
+    const raw = ay + (by - ay) * (s / len) + lift;
+    if (headCliffZ != null && zz != null) {
+      const past = zz - headCliffZ;
+      if (past <= 0) return headY;
+      if (past < 2.2) { const u = sst(0, 2.2, past); return headY * (1 - u) + raw * u; }
+      return raw;
+    }
+    if (headExt > 0 && f > len - 1.4) {
+      const u = sst(len - 1.4, len, f);
+      return raw * (1 - 0.35 * u) + headY * (0.35 * u);
+    }
+    return raw;
+  };
   const gAt = typeof o.groundAt === 'function' ? (x, z) => { const y = o.groundAt(x, z); return Number.isFinite(y) ? y : 0; } : () => 0;
   const foot = o.foot || RAMP_TONES.sand, head = o.head || RAMP_TONES.sand, road = o.road || null;
   const fromFoot = (s) => (footAtB ? len - s : s);                         // metres up the ramp from its foot
   const n1 = (s, k) => Math.min(1, Math.max(0, 0.5 + 0.34 * fbm(s * 0.42, 1.5 + k, 0.5, seed + 3 * k, 2) + 0.28 * fbm(s * 1.9, 2.5 + k, 0.5, seed + 3 * k + 1, 2) + 0.22 * fbm(s * 5.1, 3.5 + k, 0.5, seed + 3 * k + 2, 1)));
   const at = (s, w) => [ax + dx * s + nx * (width / 2 - w), az + dz * s + nz * (width / 2 - w)];
   // lateral layout (w: metres from the T0 / +n edge across to the far edge at `width`), per side the spill outward
-  const K = drift ? 6 : 3, nu = Math.max(8, Math.round(width / 0.1)), nv = Math.max(4, Math.round(len / 0.15));
+  const K = drift ? 6 : 3, nu = Math.max(8, Math.round(width / 0.1)), nv = Math.max(4, Math.round((len + headExt) / 0.15));
   // no spill at the plateau's rim (its face); a drift's sides run on to its head, banked against what it leans on
   // (tapered there, their outer edge rose off the ground and the sides' undersides showed from beyond the head)
-  const headTaper = drift ? () => 1 : (s) => sst(0, 1.2, len - fromFoot(s));
+  const headTaper = drift ? () => 1 : (s) => sst(0, 1.2, Math.max(0, len - fromFoot(s)));
   const spillW = (s, side) => 0.04 + ((drift ? 0.45 + 0.5 * n1(s, side) : 0.06 + 0.3 * n1(s, side)) - 0.04) * headTaper(s);
   const dropOf = (s, side) => (drift ? 0.22 + 0.25 * n1(s, side + 4) : 0.05 + 0.26 * n1(s, side + 4)) * headTaper(s);
   const cols = [];
@@ -523,28 +544,33 @@ export function wornRampTop(a, b, width, o = {}) {
   /** A grid point (column c, along-distance s from a): [x, y, z, w, region] (region 0 the walked top, else how far out
    * on the spill / side, 0..1). */
   const point = (c, s) => {
-    const y0 = ySlab(s);
-    let w, y = y0, region = 0;
+    let w, region = 0;
     if (c >= 0 && c <= 1) {
       w = c * width;
-      // the drift's crown: the outer fifth of the walked width rolls over toward its shoulders (≤ 7 cm)
-      if (drift) { const e = Math.abs(2 * c - 1); y -= 0.07 * sst(0.6, 1, e) ** 1.5; }
     } else {
       const side = c < 0 ? 0 : 1, k = c < 0 ? -c : c - 10, e = k / K, sw = spillW(s, side);
       w = side ? width + e * sw : -e * sw;
-      const [xx, zz] = at(s, w), g = gAt(xx, zz);
+      region = e;
+    }
+    let [x, z] = at(s, w);
+    const y0 = ySlab(s, z);
+    let y = y0;
+    if (c >= 0 && c <= 1) {
+      // the drift's crown: the outer fifth of the walked width rolls over toward its shoulders (≤ 7 cm)
+      if (drift) { const e = Math.abs(2 * c - 1); y -= 0.07 * sst(0.6, 1, e) ** 1.5; }
+    } else {
+      const side = c < 0 ? 0 : 1, e = region, sw = spillW(s, side), g = gAt(x, z);
       // the lip sags over the wall and rolls down; a drift's shoulder runs on down its soft side to the ground
       const room = Math.max(0, y0 - g - 0.035);
+      const dropMask = headCliffZ != null ? sst(-0.15, 0.5, z - headCliffZ) : 1;
       if (drift) {
         const drop = Math.min(room, Math.max(room * sst(0, 1, e) ** 1.1, (0.07 + dropOf(s, side)) * e ** 1.3));
         y = y0 - drop;
-        // (out from the edge: the shoulder's spill, then the side running down to the ground, never steeper than ~50°)
         const out = Math.max(e * sw + (e > 0.5 ? (y0 - g) * 0.42 * (e - 0.5) * 2 : 0), drop * 0.85);
         w = side ? width + out : -out;
-      } else y = y0 - Math.min(room, dropOf(s, side) * e ** 1.6);
-      region = e;
+        [x, z] = at(s, w);
+      } else y = y0 - Math.min(room, dropOf(s, side) * e ** 1.6) * dropMask;
     }
-    const [x, z] = at(s, w);
     if (region && drift) y = Math.max(y, gAt(x, z) + 0.02);
     return [x, y, z, w, region];
   };
@@ -578,7 +604,8 @@ export function wornRampTop(a, b, width, o = {}) {
     return rgb.map((v) => v * k);
   };
   const pos = [], col = [], uv = [], idx = [], wv = [];
-  const sOf = (j) => (j / nv) * len;
+  const sMin = footAtB ? -headExt : 0, sMax = footAtB ? len : len + headExt;
+  const sOf = (j) => sMin + (j / nv) * (sMax - sMin);
   for (let j = 0; j <= nv; j++) for (let c = 0; c < NC; c++) {
     const s = sOf(j), [x, y, z, w, region] = point(cols[c], s);
     pos.push(x, y, z); uv.push(x / 3, z / 3); col.push(...colour(x, z, s, w, region, c, j)); wv.push(w);
@@ -604,9 +631,9 @@ export function wornRampTop(a, b, width, o = {}) {
   };
   const top = geoOf(pos, col, uv, idx, false);
   // ---- the blended layer (vertex alpha): the skirt at the foot — the foot row carried on over the ground, ragged,
-  // fading out — and the wheel ruts, thin dark tyre lines a hair over the top running on over the skirt
+  // fading out — optional matching head apron onto the shelf, and the wheel ruts
   const P = [], C = [], U = [], I = [];
-  const jF = footAtB ? nv : 0, SR = 5, skirtOn = !!o.groundAt;
+  const jF = footAtB ? nv : 0, jH = footAtB ? 0 : nv, SR = 5, skirtOn = !!o.groundAt;
   const reach = (c) => (drift ? 1.6 : 1.1) + 0.6 * (0.5 + 0.5 * fbm(c * 0.21, 7.5, 0.5, seed + 29, 3));
   if (skirtOn) {
     const base = P.length / 3;
@@ -619,19 +646,36 @@ export function wornRampTop(a, b, width, o = {}) {
     }
     for (let r = 0; r < SR; r++) for (let c = 0; c + 1 < NC; c++) { const A = base + r * NC + c; I.push(A, A + 1, A + NC, A + 1, A + NC + 1, A + NC); }
   }
+  const headSkirtLen = !drift && o.headApron?.skirt ? o.headApron.skirt : 0;
+  if (headSkirtLen > 0) {
+    const base = P.length / 3, sHeadEnd = footAtB ? sMin : sMax;
+    const hReach = (c) => headSkirtLen * (0.72 + 0.48 * (0.5 + 0.5 * fbm(c * 0.23, 9.1, 0.5, seed + 53, 3)));
+    for (let r = 0; r <= SR; r++) for (let c = 0; c < NC; c++) {
+      const q = V(c, jH), t = r / SR, L = hReach(c) * t, w = wv[q], spread = 0.14 * t;
+      const x = r ? pos[3 * q] - dx * out * L - nx * (width / 2 - w) * spread : pos[3 * q];
+      const z = r ? pos[3 * q + 2] - dz * out * L - nz * (width / 2 - w) * spread : pos[3 * q + 2];
+      const y = headY;
+      const al = r === SR ? 0 : Math.max(0, Math.min(1, 1.22 * (1 - t) ** 1.35 + 0.4 * fbm(x * 1.2, 8.5, z * 1.2, seed + 57, 3) * t));
+      P.push(x, y, z); U.push(x / 3, z / 3); C.push(...colour(x, z, sHeadEnd, w, 0, c, r + 19), al);
+    }
+    for (let r = 0; r < SR; r++) for (let c = 0; c + 1 < NC; c++) { const A = base + r * NC + c; I.push(A, A + 1, A + NC, A + 1, A + NC + 1, A + NC); }
+  }
   if (!drift) for (const side of [0, 1]) {
-    // a ribbon of 4 vertices across (soft edges, a dark core) every 0.15 m, from just under the head on over the skirt
-    const base = P.length / 3, sHead = footAtB ? 0.3 : len - 0.3, run = len - 0.3 + (skirtOn ? 1.3 : 0), n = Math.ceil(run / 0.15);
+    // a ribbon of 4 vertices across (soft edges, a dark core) every 0.15 m, running onto the foot skirt and (if present) head apron
+    const base = P.length / 3, headRun = headExt + (headSkirtLen > 0 ? Math.min(1.0, headSkirtLen * 0.7) : -0.3);
+    const sTop = len + headRun, run = sTop + (skirtOn ? 1.3 : 0), n = Math.ceil(run / 0.15);
     for (let q = 0; q <= n; q++) {
-      const f = q / n, sAlong = fromFoot(sHead) - f * run;       // metres up from the foot (negative: out on the skirt)
+      const f = q / n, sAlong = sTop - f * run;       // metres up from the foot (negative: out on the foot skirt; > len: on the head apron)
       const s = footAtB ? len - Math.max(0, sAlong) : Math.max(0, sAlong), over = Math.max(0, -sAlong);
-      const hw = 0.06 + 0.035 * fbm(s * 1.3, 10.5 + side, 0.5, seed + 37, 2), dk = rutDark(s, side) * (1 - sst(0.2, 1.3, over)) * (1 - sst(len - 1.2, len - 0.3, fromFoot(s) + over * 0));
+      const hw = 0.06 + 0.035 * fbm(s * 1.3, 10.5 + side, 0.5, seed + 37, 2);
+      const fadeTop = headSkirtLen > 0 ? (1 - sst(len + headExt - 0.1, sTop, sAlong)) : (1 - sst(len - 1.2, len - 0.3, sAlong));
+      const dk = rutDark(s, side) * (1 - sst(0.2, 1.3, over)) * fadeTop;
       const w0 = width / 2 + rutLine(s, side);
       const rgbBase = colour(...at(s, w0), s, w0, 0, side, q);
       for (const [o2, a2] of [[-2.2, 0], [-1, 1], [1, 1], [2.2, 0]]) {
         let [x, z] = at(s, w0 - o2 * hw);
         x += dx * out * over; z += dz * out * over;
-        const y = over > 0 ? gAt(x, z) + 0.02 : ySlab(s) + 0.012;
+        const y = over > 0 ? gAt(x, z) + 0.02 : ySlab(s, z) + 0.012;
         // (a dark tone at alpha dk / 0.65 over the top: the rut's core that much darker than the earth beside it)
         P.push(x, y, z); U.push(x / 3, z / 3); C.push(rgbBase[0] * 0.35, rgbBase[1] * 0.35, rgbBase[2] * 0.36, a2 * Math.min(1, dk / 0.65));
       }
@@ -669,10 +713,10 @@ export function wornRampTop(a, b, width, o = {}) {
  * A gravel / sand top with faceUp is a worn track (`wear`: {drift, road, foot, head, groundAt} — wornRampTop); any other
  * set keeps its textured slab (e08's cobbles). A drift has no rock walls: its sand sides run down to the ground.
  */
-export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone', faceUp = false, wear = {} } = {}) {
+export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone', faceUp = false, noSides = false, wear = {} } = {}) {
   const [ax, az, ay] = a, [bx, bz, by] = b;
   const len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len * (width / 2), nz = (bx - ax) / len * (width / 2);
-  const lift = 0.03;   // over the ground / escarpment top it meets (no z-fighting)
+  const lift = wear.lift ?? 0.03;   // over the ground / escarpment top it meets (no z-fighting)
   const T = [[ax + nx, ay + lift, az + nz], [ax - nx, ay + lift, az - nz], [bx - nx, by + lift, bz - nz], [bx + nx, by + lift, bz + nz]];
   const pos = [], uv = [];
   const quad = (p0, p1, p2, p3, uvs) => { for (const [i, p] of [[0, p0], [1, p1], [2, p2], [0, p0], [2, p2], [3, p3]]) { pos.push(...p); uv.push(...uvs[i]); } };
@@ -697,20 +741,23 @@ export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone', f
     topGeo.computeVertexNormals();
     const tm = new THREE.Mesh(topGeo, dressingMaterial(top)); tm.receiveShadow = true; g.add(tm);
   }
-  // side walls down to the ground (the low end is open: it meets the ground); a drift has its sand sides instead
-  const sp = [], su = [];
-  const wall = (p, q2) => {
-    const L = Math.hypot(q2[0] - p[0], q2[2] - p[2]) / tile;
-    for (const [v, w2] of [[[p[0], 0, p[2]], [0, 0]], [[q2[0], 0, q2[2]], [L, 0]], [q2, [L, q2[1] / tile]], [[p[0], 0, p[2]], [0, 0]], [q2, [L, q2[1] / tile]], [p, [0, p[1] / tile]]]) { sp.push(...v); su.push(...w2); }
-  };
-  if (!drift) { wall(T[1], T[2]); wall(T[3], T[0]); }
-  if (Math.max(ay, by) > 0.05) wall(ay > by ? T[0] : T[2], ay > by ? T[1] : T[3]);
-  const sg = new THREE.BufferGeometry();
-  sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-  sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2));
-  sg.computeVertexNormals();
-  const sm2 = new THREE.Mesh(sg, sideDouble(drift ? (wear.set || 'sand') : side)); sm2.castShadow = true; sm2.receiveShadow = true;
-  g.add(sm2);
+  // side walls down to the ground (the low end is open: it meets the ground); a drift has its sand sides instead,
+  // and a caller using a sculpted rock-scarp embankment passes `noSides: true`
+  if (!noSides) {
+    const sp = [], su = [];
+    const wall = (p, q2) => {
+      const L = Math.hypot(q2[0] - p[0], q2[2] - p[2]) / tile;
+      for (const [v, w2] of [[[p[0], 0, p[2]], [0, 0]], [[q2[0], 0, q2[2]], [L, 0]], [q2, [L, q2[1] / tile]], [[p[0], 0, p[2]], [0, 0]], [q2, [L, q2[1] / tile]], [p, [0, p[1] / tile]]]) { sp.push(...v); su.push(...w2); }
+    };
+    if (!drift) { wall(T[1], T[2]); wall(T[3], T[0]); }
+    if (Math.max(ay, by) > 0.05) wall(ay > by ? T[0] : T[2], ay > by ? T[1] : T[3]);
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+    sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2));
+    sg.computeVertexNormals();
+    const sm2 = new THREE.Mesh(sg, sideDouble(drift ? (wear.set || 'sand') : side)); sm2.castShadow = true; sm2.receiveShadow = true;
+    g.add(sm2);
+  }
   return g;
 }
 /**
