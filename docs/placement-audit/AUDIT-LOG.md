@@ -60,3 +60,14 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
 - **Verification:**
   - Browser solution (as-is, no recomputation needed): `WIN`, `t=946.45s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
   - Visually verified all 3 before/after pairs in Headless Chromium (`medium` preset, 1280×720).
+
+---
+
+## M06 — Menace of the Leopold (Masi, Norway)
+- **Assets checked:** 125 structures (including `M06_ART2`, Leopold railway gun, rail line, chapel, central barracks, HQ, ruins & towers), 6 street furniture items, 1 vehicle, 37 enemies, 3 commandos.
+- **Problems found & fixed:**
+  1. **Central barracks (`barr_c`) wooden lamp (`norway_wood`)** in `src/missions/m06_menace_of_the_leopold.js`: stood at `(51.2, 46.0)` with `rot: 0°` (arm pointing east), so its arm and white lampshade poked directly into `barr_c`'s green roof eave. Moved 0.8 m west to `(50.4, 46.0)` and rotated `180°` so the arm extends cleanly west over the yard.
+     - Pair: `~/placement-audit-screenshots/m06/lamp-barr-c-before.png` / `lamp-barr-c-after.png`
+- **Verification:**
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=2169.82s`, `o1/o2: true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified before/after pair in Headless Chromium (`medium` preset, 1280×720).
