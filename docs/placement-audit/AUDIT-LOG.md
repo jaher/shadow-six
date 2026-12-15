@@ -45,3 +45,18 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
 - **Verification:**
   - Browser solution (as-is, no recomputation needed): `WIN`, `t=2115.53s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
   - Visually verified both before/after pairs in Headless Chromium (`medium` preset, 1280×720).
+
+---
+
+## M05 — Blind Justice (Herdla, Norway)
+- **Assets checked:** 160 structures (including `DRESSING`, `M05_DRESSING`, `M05_SUMMIT`), 10 street furniture items, 2 vehicles (cablecar + truck), 26 enemies, 2 commandos, village cabins, lower & upper cablecar stations, summit radar & barracks, south stone hut & mined field.
+- **Problems found & fixed:**
+  1. **Lower station sign (`SEILBAHN ZUTRITT VERBOTEN`) & wooden lamp (`norway_wood`)** in `src/missions/m05_blind_justice.js`: the sign at `(26.1, 81)` clipped directly into `lower_station`'s west roof eave on the edge of the beaten boot track, and the lamp at `(26.5, 89.4)` stood inside the beaten boot track. Moved the sign 2.8 m west to `(23.3, 81.2)` and the lamp 1.7 m west to `(24.8, 89.4)` (`rot: 0°`, arm reaching east over the boot track).
+     - Pair: `~/placement-audit-screenshots/m05/lower-station-sign-lamp-before.png` / `lower-station-sign-lamp-after.png`
+  2. **South stone hut (`h8`) lamp (`norway_wood`)** in `src/missions/m05_blind_justice.js`: stood at `(43.2, 109.3)` (`rot: -90°`) with its north-pointing arm clipping `h8`'s SE roof eave. Moved slightly SE to `(43.8, 109.8)` and rotated to `0°` (arm reaching east over the path).
+     - Pair: `~/placement-audit-screenshots/m05/h8-lamp-before.png` / `h8-lamp-after.png`
+  3. **Summit radar lamp (`norway_wood`)** in `src/missions/m05_blind_justice.js`: stood at `(97.5, 34)` (`y: 16`, `rot: 180°`) with its west-pointing arm reaching over the radar railing and clipping the radar operator cabin. Moved 1.7 m east to `(99.2, 34.5)` (`rot: 90°`) between the radar platform and `radar_hut`.
+     - Pair: `~/placement-audit-screenshots/m05/radar-lamp-before.png` / `radar-lamp-after.png`
+- **Verification:**
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=946.45s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified all 3 before/after pairs in Headless Chromium (`medium` preset, 1280×720).
