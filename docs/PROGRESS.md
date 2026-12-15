@@ -2269,3 +2269,18 @@ User: "check all assets and make sure their placement makes sense, adjust it oth
   - Unit tests (V8 harness; container lacks Node 24 binary so `tools/ci/check.sh` could not be invoked natively): `veg-water` 7/7, `line-extras` 12/12, `power-lines` 6/6, `pavement` 21/21, `road-paint` 13/13, `alignment` 31/31, `art-m03` 4/4, `art-m04` 14/14, `art-m05` 14/14, `art-m06` 9/9, `art-m07` 14/14, `art-m08` 7/7, `art-m09` 10/10 — all green.
   - Navcache: `m03.{json,print.json}` refreshed (100% fresh). `m04` and `m07` `NavGrid`s are unchanged (`block: false` visual moves only), but their `.print.json` `rec.data` hashes must be refreshed via `node tools/solutions/navcache.mjs m04 m07` on Node 24 before pushing (Chromium 156 ARM64 V8 15 differs by 1 ULP on unrounded trig from Node 24 x86_64).
   - `CLAUDE.md` updated to codify `docs/PROGRESS.md`, `tools/ci/check.sh`, navcache, snow-rut/winding, and collision rules from repo history.
+
+## 2026-12-15: Collision integrity — stair approach/exit wall guard and unit movement solid guard (assets-placement)
+User: "Shadow six make sure collision detection is flawless and people cannot cross things like walls to go through stairs or cross buildings or cross vehicles and so on".
+- **Stair approach/exit wall-crossing fix (`src/entities/stair-walk.js`).**
+  - `railPath` and `roundEnd` previously only checked `g.walkableAt(q)` without `g.walkableLine(...)`, and spliced out pathfinding corners hugging a stair foot without checking whether the shortened leg crossed a wall or drop. Scripted probing across all 29 missions reproduced real crossings in M12 (`S6`: cut through a `B.HIGH` building/wall) and M21 (`S_sw`: cut off a 3 m ledge; `S_ne1`: cut through a `B.LOW` parapet).
+  - Every inserted/shifted stair-approach, stair-exit, and `roundEnd` segment now passes `clearSeg(g, ..., yRef)` (`g.walkableLine(..., { elevRef: yRef })`); corners around a wall/parapet/ledge are preserved whenever splicing them would clip a solid or drop.
+- **Unit movement hard solid guard (`src/entities/unit.js`).**
+  - `_keepApart` now checks `_laneFits` before pushing a commando sideways so teammate separation can never shove a unit into a wall or fence.
+  - `_followPath` now enforces `solidStepBlocked(g, x0, z0, x, z, checkElev)` on every non-link tick (steering, path walking, corner curves, lane dodges), sliding along the unobstructed axis or holding at `(x0, z0)` rather than crossing any `B.HIGH` / `B.LOW` / `B.FENCE` / closed-gate cell or sheer drop (`> MAX_STEP`), without falsely blocking shallow-water raft disembarks or soft visual `navBlock` grazes.
+- **Scripted collision probe suite (`tests/unit/collision-integrity.test.mjs`).**
+  - Probes all 29 missions' stair flights/links from 36 surrounding positions per end (zero wall/parapet/ledge crossings; all stairs remain traversable end-to-end), hard-guard steering against walls/fences/4 m ledges, closed gates, enterable building interiors + reachable doors, and solid land-vehicle hull clearance.
+- **Verify & Gates.**
+  - Unit tests (V8): `collision-integrity` 3/3, `stairs` 15/15, `straight-paths` 11/11, `stuck-orders` 9/9, `wall-climb` 7/7, `world` 8/8 — all green.
+  - Real-browser solutions on all stair-heavy missions (as-is, 0/0): `m03` WIN `2704.35 s`, `m06` WIN `2169.82 s`, `m09` WIN `765.72 s`, `m12` WIN `982.37 s`, `m21` WIN `5041.13 s`.
+  - Note: container lacks Node 24 binary so `tools/ci/check.sh` could not be run natively.
