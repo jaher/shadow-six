@@ -2316,3 +2316,10 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - Normalized non-integer finite floats to 12 significant digits (`~1 pm`) inside `missionPrint()` (`tools/solutions/headless.mjs`, leaving `gridLayerPrints` unchanged) so 1-ULP libm/V8 differences never falsely stale a cache across x86_64/ARM64/Node/Chromium while real changes (`>= 1e-12`, incl. the 1 cm spawn-move test) still fail. Added 1-ULP stability regression check to `tests/unit/navcache-print.test.mjs`.
   - Regenerated `tools/solutions/navcache/m04.{json,print.json}` and `m07.{json,print.json}` in real Chromium (`grid` hashes unchanged), and updated `"data"` hashes across all 16 committed `.print.json` records.
 - **Verify & Gates.** `navcache-print.test.mjs` **3/3 GREEN** across all 16 committed navcaches.
+
+## 2026-12-15: Asset placement review: M17, M18 (assets-placement)
+- **M17 (Stop Wildfire).** Three visual-only (`block: false`) NW town square fixes in `src/missions/m17_stop_wildfire.js`: `paris_single` lamp `(26.2, 6.2)` (buried inside `nw_h3`'s roof) → `(25.2, 0.9)`; west `bench` `(19.6, 4.2)` (clipped into `nw_h2`'s brick wall) → `(20.2, 1.3)` `rot -45°`; east `bench` `(25.6, 2.4)` (clipped into `nw_h3`'s NW roof) → `(22.3, 5.5)` `rot 180°`. NE road milestone `(182.4, 77.7)` visually verified clean on the grass verge.
+  - Verify: `art-m17` 11/11, `tests/missions/m17` 20/20, `collision-integrity` 3/3; browser solution as-is WIN `1204.8 s`, `o1/o2: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m17/nw-square-{before,after}.png`.
+- **M18 (Before Dawn).** Visually verified clean (`HALT! SPERRGEBIET` sign `(66, 166.5)` cleanly in open grass S of `wall_w`).
+  - Verify: `art-m18` 16/16, `tests/missions/m18` 27/27, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `2921.7 s`, `o1/o2: true`, `0/0`.

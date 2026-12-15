@@ -219,9 +219,9 @@ const FURNITURE = [
   { type: 'milestone', x: 153.1, z: 106.1, rot: deg(-44), text: 'N 2\nLIEGE 11', block: false },
   { type: 'milestone', x: 182.4, z: 77.7, rot: deg(-44), text: 'N 2\nVISE 6', block: false },
   // the NW town square: a lamp and two benches by the monument; a bench by the village fountain
-  { type: 'lamp', variant: 'paris_single', x: 26.2, z: 6.2, rot: deg(-90), block: false },
-  { type: 'bench', x: 19.6, z: 4.2, rot: deg(-90), block: false },
-  { type: 'bench', x: 25.6, z: 2.4, rot: deg(90), block: false },
+  { type: 'lamp', variant: 'paris_single', x: 25.2, z: 0.9, rot: deg(-90), block: false },
+  { type: 'bench', x: 20.2, z: 1.3, rot: deg(-45), block: false },
+  { type: 'bench', x: 22.3, z: 5.5, rot: deg(180), block: false },
   { type: 'bench', x: 180.6, z: 92.4, rot: deg(-135), block: false },
 ];
 

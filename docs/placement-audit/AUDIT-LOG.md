@@ -206,3 +206,25 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
 - **Verification:**
   - Unit tests: `art-m16.test.mjs` 5/5, `collision-integrity.test.mjs` 3/3.
   - Browser solution (as-is): `WIN`, `t=5549.32s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
+
+---
+
+## M17 — Stop Wildfire (Maas, Belgium)
+- **Assets checked:** Maas steel truss bridge & pillboxes, station & railway, NE road milestone `(182.4, 77.7)` by `blk_n` (visually verified clean on grass verge), NW town square monument & surrounding houses (`nw_h1`–`nw_h3`, `nw_grey`), burnt car wreck in shallows (intentional), all street furniture.
+- **Problems found & fixed:**
+  1. **NW town square lamp (`paris_single`)** in `src/missions/m17_stop_wildfire.js`: stood at `(26.2, 6.2)` buried inside `nw_h3`'s roof (only lantern cap poking through). Moved onto the open NE cobblestone square at `(25.2, 0.9)` (`block: false`).
+  2. **NW town square benches (`bench` ×2)** in `src/missions/m17_stop_wildfire.js`: west bench `(19.6, 4.2)` clipped halfway into `nw_h2`'s east brick wall, and east bench `(25.6, 2.4)` clipped halfway into `nw_h3`'s NW roof. Moved onto open cobblestones around the monument fountain at `(20.2, 1.3)` `rot -45°` and `(22.3, 5.5)` `rot 180°` (`block: false`).
+     - Pair: `~/placement-audit-screenshots/m17/nw-square-before.png` / `nw-square-after.png`
+- **Verification:**
+  - Unit tests: `art-m17.test.mjs` 11/11, `tests/missions/m17.test.mjs` 20/20, `collision-integrity.test.mjs` 3/3.
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=1204.8s`, `o1/o2: true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified before/after pair in Headless Chromium.
+
+---
+
+## M18 — Before Dawn (Alsace, France)
+- **Assets checked:** Prison camp perimeter walls & gate (`wall_w`, `pave_gate`), `HALT! SPERRGEBIET` sign `(66, 166.5)` (visually verified standing cleanly in open grass ~2 m S of `wall_w`; diagonal AABB false positive), sliding bridge & gorge, pillbox, telegraph poles, all street furniture.
+- **Findings:** Visually verified clean — zero placement edits needed.
+- **Verification:**
+  - Unit tests: `art-m18.test.mjs` 16/16, `tests/missions/m18.test.mjs` 27/27, `navcache-print.test.mjs` 3/3, `collision-integrity.test.mjs` 3/3.
+  - Browser solution (as-is): `WIN`, `t=2921.7s`, `o1/o2: true`, 0 detections, 0 exposures, `state=won`.
