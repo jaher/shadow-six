@@ -1316,6 +1316,28 @@ export function buildPole(p) {
   xs.forEach((x, k) => addCableNode(g, k, x, H - 0.3, 0.13));
   return g;
 }
+
+/**
+ * Wall-mounted insulator rack for a building service drop: creosoted backing bar, steel brackets and `o.wires` (1–4,
+ * default 4) glass pin insulators matching buildPole(), with a `cable:<k>` node in each groove. Local +Z points out of
+ * the wall, local X runs along the wall.
+ */
+export function buildWallInsulators(o = {}) {
+  const n = Math.max(1, Math.min(POLE_INSULATORS.length, Math.round(o.wires ?? POLE_INSULATORS.length)));
+  const sp = o.span ?? 0.9;
+  const xs = n === 1 ? [0] : Array.from({ length: n }, (_, k) => -sp / 2 + (sp * k) / (n - 1));
+  const parts = [new THREE.BoxGeometry(sp + 0.24, 0.08, 0.06).translate(0, 0, 0.03)];
+  for (const x of xs) parts.push(new THREE.CylinderGeometry(0.014, 0.014, 0.16, 5).rotateX(Math.PI / 2).translate(x, 0, 0.1));
+  const geo = mergeGeometries(parts.map((g) => g.toNonIndexed()), false);
+  geo.computeVertexNormals();
+  boxUV(geo, 1.0);
+  const g = new THREE.Group(); g.name = 'dressing:wall_insulators';
+  g.add(mesh(geo, dressingMaterial('creosote')));
+  const ins = mergeGeometries(xs.map((x) => new THREE.CylinderGeometry(0.032, 0.044, 0.1, 6).translate(x, 0.05, 0.16)), false);
+  g.add(mesh(ins, insulatorGlass(), false));
+  xs.forEach((x, k) => addCableNode(g, k, x, 0.08, 0.16));
+  return g;
+}
 let GLASS = null;
 /** Shared glass of the pin / suspension insulators. */
 function insulatorGlass() {
