@@ -201,6 +201,55 @@ export function dropTurfTufts(geo, scale = 1) {
   return tuft.size;
 }
 
+/**
+ * Strip the broken `snow_bowl` piece from `radar_dish_a_snow`'s `kit:snow` mesh (all LODs): in the Blender script
+ * `snow_bowl` was built as two sheets 3 cm apart with inverted front winding, so Cycles baked 0.0 black AO onto the
+ * visible sheet, producing a large dark stain across the lower half of the dish face. The two sheets are the only
+ * `kit:snow` components spanning the dish bowl (`x1 - x0 > 4 m`, `y ∈ [3.5, 6.1]`); emplacement, steps, turntable,
+ * cabin-roof, trunnion and feed snow stay intact, revealing the clean light-grey reflector underneath.
+ */
+export function dropRadarSnowBowl(geo, matrixWorld = null) {
+  const P = geo.getAttribute('position'), I = geo.index;
+  if (!P || !I) return 0;
+  const par = new Int32Array(P.count).map((_, i) => i);
+  const f = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  const weld = new Map(), v = new THREE.Vector3(), ws = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i);
+    if (matrixWorld) v.applyMatrix4(matrixWorld);
+    ws[i * 3] = v.x; ws[i * 3 + 1] = v.y; ws[i * 3 + 2] = v.z;
+    const k = `${Math.round(v.x * 50)},${Math.round(v.y * 50)},${Math.round(v.z * 50)}`, j = weld.get(k);
+    if (j === undefined) weld.set(k, i); else par[f(i)] = f(j);
+  }
+  for (let t = 0; t < I.count; t += 3) { const a = f(I.getX(t)); par[f(I.getX(t + 1))] = a; par[f(I.getX(t + 2))] = f(a); }
+  const C = new Map();
+  for (let i = 0; i < P.count; i++) {
+    const r = f(i); let c = C.get(r);
+    if (!c) C.set(r, c = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity });
+    const x = ws[i * 3], y = ws[i * 3 + 1];
+    if (x < c.x0) c.x0 = x; if (x > c.x1) c.x1 = x;
+    if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y;
+  }
+  const drop = new Set();
+  for (const [r, c] of C) if (c.x1 - c.x0 > 4.0 && c.y0 > 3.5 && c.y1 < 6.1) drop.add(r);
+  if (!drop.size || drop.size === C.size) return 0;
+  const keep = [];
+  for (let t = 0; t < I.count; t += 3) if (!drop.has(f(I.getX(t)))) keep.push(I.getX(t), I.getX(t + 1), I.getX(t + 2));
+  geo.setIndex(keep);
+  return drop.size;
+}
+
+function fixRadarDish(root) {
+  let n = 0;
+  root.updateMatrixWorld?.(true);
+  for (const o of meshesOf(root)) {
+    if (matsOf(o).some((m) => /^kit:snow(~|$)/.test(m.name)) && !Array.isArray(o.material)) {
+      n += dropRadarSnowBowl(o.geometry, o.matrixWorld);
+    }
+  }
+  return n;
+}
+
 /** Turf faces of a snow variant → the snow material of the same asset (their grass tufts dropped). */
 function fixSnowTurf(root) {
   let snow = null;
@@ -328,6 +377,7 @@ export function applyAssetFixups(root, name, lod, base = 'assets/', meta = null,
   // first: the flues cut the asset's own geometry (its turf → snow swap and materials do not matter to them)
   if (meta?.anchors?.length && openChimneyFlues(root, meta.anchors, { name, lod }).length) out.push('chimney-flues');
   if (/_snow$/.test(name) && fixSnowTurf(root)) out.push('snow-turf');
+  if (name === 'radar_dish_a_snow' && fixRadarDish(root)) out.push('radar-snow-bowl');
   if (fixSnowNormals(root)) out.push('snow-normals'); // every asset with kit snow (snow variants, snowy ruins)
   if (fixBunkerNet(root, base, name)) out.push('camo-net'); // every kit camo net; the desert/snow bunker hessian drapes
   if (fixPalmFrond(root)) out.push('palm-frond-cutout'); // every desert asset with frond shades/thatch

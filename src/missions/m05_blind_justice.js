@@ -247,16 +247,14 @@ const DRESSING = [
  *  the start house. */
 const FURNITURE = [
   { type: 'lamp', variant: 'norway_wood', x: 27, z: 52, rot: deg(0), block: false },
-  // (moved off the beaten boot track onto its W verge; arm points E over the lane)
-  { type: 'lamp', variant: 'norway_wood', x: 24.8, z: 89.4, rot: deg(0), block: false },
+  { type: 'lamp', variant: 'norway_wood', x: 26.5, z: 89.4, rot: deg(45), block: false },
   // (moved slightly SE and turned E: at (43.2, 109.3) rot -90° its arm clipped h8's SE roof eave)
   { type: 'lamp', variant: 'norway_wood', x: 43.8, z: 109.8, rot: deg(0), block: false },
   { type: 'lamp', variant: 'norway_wood', x: 79, z: 47.5, y: Y, rot: deg(45), block: false },
   // (moved 1.7 m E and turned S: at (97.5, 34) rot 180° its arm reached over the railing into the radar cabin)
   { type: 'lamp', variant: 'norway_wood', x: 99.2, z: 34.5, y: Y, rot: deg(90), block: false },
   { type: 'sign', variant: 'fingerpost', x: 2, z: 43, rot: deg(-45), text: 'HERDLA 3 km', block: false },
-  // (moved 2.8 m W onto the W verge of the boot track: at (26.1, 81) its right corner clipped lower_station's eave)
-  { type: 'sign', variant: 'wehrmacht', x: 23.3, z: 81.2, rot: deg(-30), text: 'SEILBAHN\nZUTRITT VERBOTEN', block: false },
+  { type: 'sign', variant: 'wehrmacht', x: 26.1, z: 81, rot: deg(-30), text: 'SEILBAHN\nZUTRITT VERBOTEN', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 50, z: 104, rot: deg(-60), text: 'ACHTUNG\nMINEN!', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 74, z: 106.5, rot: deg(-90), text: 'ACHTUNG\nMINEN!', block: false },
   { type: 'fence', variant: 'rail', points: [[23, 12], [28, 11.5], [32.5, 12.8]], h: 1.2, block: false },
