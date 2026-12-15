@@ -212,7 +212,8 @@ export class Geo {
       const pos = new Float32Array(A.pos);
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.computeVertexNormals();
-      const N = geo.attributes.normal, n = pos.length / 3, tile = (CASTLE_SETS[mat] || CASTLE_SETS.ashlar)[3];
+      const N = geo.attributes.normal, n = pos.length / 3, set = CASTLE_SETS[mat] || CASTLE_SETS.ashlar, tile = set[3];
+      const roofSlope = /roof_|corrugated_|tar_paper_batten/.test(set[0]);
       const uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
       // (`weather`: a RegExp of further material keys weathered like stone — e06's brick and concrete)
       const stone = /ashlar|rubble|field|dressed|flags|setts|plaster/.test(mat) || !!weather?.test(mat), amp = /flags|setts/.test(mat) ? 0.22 : 0.1; // walk tops: worn / damp patches
@@ -221,7 +222,16 @@ export class Geo {
         const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
         const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
         const ov = A.uv[i];
-        const [u, v] = ov || (ay >= ax && ay >= az ? [x, z] : ax >= az ? [z * Math.sign(nx || 1), y] : [-x * Math.sign(nz || 1), y]);
+        let u, v;
+        if (ov) { [u, v] = ov; }
+        else if (roofSlope && ny > 0.15 && ny < 0.985) {
+          // Slope-aligned projection: u horizontal along the eave, v upslope from eave to ridge (1:1 scale, 0 deg)
+          const hl = Math.hypot(nx, nz);
+          u = (x * nz - z * nx) / hl;
+          v = (-x * nx * ny - z * nz * ny) / hl + y * hl;
+        } else {
+          [u, v] = ay >= ax && ay >= az ? [x, z] : ax >= az ? [z * Math.sign(nx || 1), y] : [-x * Math.sign(nz || 1), y];
+        }
         uv[i * 2] = u / tile; uv[i * 2 + 1] = v / tile;
         let k = A.tone[i] * (1 + amp * fbm(x * 0.08, y * 0.08, z * 0.08, s, 3));
         if (stone && ay < 0.6) {
