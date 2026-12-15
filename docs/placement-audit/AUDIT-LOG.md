@@ -1,0 +1,34 @@
+# Shadow Six — Asset Placement Audit Log
+
+Branch: `assets-placement` (based on `origin/master` `3bf77e82`).
+Before/after screenshot pairs are saved outside the repository under `~/placement-audit-screenshots/<mission>/<asset>-{before,after}.png` (max 1280px wide, same camera angle and lighting per pair; no images are committed to git).
+
+> **Environment note:** This container provides Python 3.11 + Headless Chromium 156 (WebGL2 SwiftShader) and does not have `node`/`npm` installed, so `tools/ci/check.sh` (`npm run build` / `node tests/unit/run.mjs`) cannot be executed natively here; all 3D clip audits, geometric placement checks, visual browser renders, and full real-browser solution runs (`makeDriver` + `tools/solutions/<id>.solution.mjs`) are verified directly in Headless Chromium against the live game.
+
+---
+
+## M01 — Baptism of Fire (Sola, Norway)
+- **Status:** Already reviewed & merged on `origin/master` (`3bf77e82`, `fix/placement-m01`). Re-verified via automated 3D + geometric audit: 0 unintended static clips, 0 floating props, 0 turret clips, 0 furniture/road/unit/vehicle/alignment issues. Left untouched.
+
+## M02 — A Quiet Blow-Up (Stamsund, Norway)
+- **Status:** Already reviewed & merged on `origin/master` (`931338b3`, `fix/placement-m02`). Re-verified via automated 3D + geometric audit (0 issues) and real-browser solution replay (`WIN`, `t=1200.87s`, `o1/o2: true`, 0 detections, 0 exposures). Left untouched.
+
+---
+
+## M03 — Reverse Engineering (Sysendam dam, Norway)
+- **Assets checked:** 88 structures (including `M03_DRESSING`), 7 street furniture items, 1 vehicle, 34 enemies, 4 commandos, dam/stairs/bunker, power station, east camp, south-bank farm tun.
+- **Problems found & fixed:**
+  1. **Camp wooden lamp (`norway_wood`)** in `src/missions/m03_reverse_engineering.js`: stood at `(115, 64)` jammed directly behind `cabin_2`'s back wall/snowdrift and visually skewering the `spools` cable drum. Moved to `(122.8, 66.5)` (`rot: Math.PI`) on the east verge of the camp track between `camp_barr` and `well`, illuminating the lane.
+     - Pair: `~/placement-audit-screenshots/m03/lamp-camp-before.png` / `lamp-camp-after.png`
+  2. **Admin wall lamp (`wall_lamp`)** in `src/missions/m03_reverse_engineering.js`: mounted at `(19.05, 70)` on `st_admin`'s east wall where its hooded shade clipped the top south corner of the `fence_switch` electrical cabinet. Moved south along the wall to `z: 70.9`, clearly separated from the switch cabinet while still firmly attached to the east siding.
+     - Pair: `~/placement-audit-screenshots/m03/wall-lamp-admin-before.png` / `wall-lamp-admin-after.png`
+  3. **Cabin 1 firewood stack (`logs_cab1`)** in `src/art/m03-dressing.js`: sat at `(108, 58.1)` with its west endpost right against `cabin_1`'s front doorstep. Slid 1.4 m east to `(109.4, 58.1)` under the two front windows, leaving the doorstep open and staying clear of `e10`'s patrol line.
+     - Pair: `~/placement-audit-screenshots/m03/logs-cab1-before.png` / `logs-cab1-after.png`
+  4. **Cabin 3 firewood stack (`logs_cab3`)** in `src/art/m03-dressing.js`: sat at `(133, 67.1)` with its west endpost right against `cabin_3`'s front doorstep. Slid 1.4 m east to `(134.4, 67.1)` under the two front windows, leaving the doorstep open and keeping >3.5 m clearance from `e7` (`x=138`) and >5 m from `e11`.
+     - Pair: `~/placement-audit-screenshots/m03/logs-cab3-before.png` / `logs-cab3-after.png`
+- **Verification:**
+  - Re-audit: 0 static clips, 0 floating props, 0 turret clips, 0 furniture/road/unit/vehicle/alignment issues, 0 page exceptions.
+  - Browser solution (as-is, no recomputation needed):
+    - Plain: `WIN`, `t=2704.35s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
+    - Jitter 1: `WIN`, `t=2774.10s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified all 4 before/after pairs in Headless Chromium (`medium` preset, 1280×720).

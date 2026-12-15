@@ -22,7 +22,8 @@ export const M03_DRESSING = [
   // an Opel Blitz parked in the yard's SE corner between the second barracks and the fence (the escape lorry's model)
   { id: 'lorry_st', type: 'crates', variant: 'parked_lorry', x: 64.5, z: 119, rot: deg(90), w: 6.2, d: 2.3, h: 2.2, block: 2, vehicleArt: 'opel_blitz_cargo', fixed: true },
   // --- the German camp (E bank)
-  logs('logs_cab1', 108, 58.1, 0), logs('logs_cab3', 133, 67.1, 0), logs('logs_cab4', 132, 77.8, 0),
+  // (logs_cab1 and logs_cab3 slid 1.4 m E under the front windows so both cabins' doorsteps stand clear)
+  logs('logs_cab1', 109.4, 58.1, 0), logs('logs_cab3', 134.4, 67.1, 0), logs('logs_cab4', 132, 77.8, 0),
   { id: 'cart_camp', type: 'crates', variant: 'handcart', asset: 'handcart_wood', x: 129.6, z: 76, rot: deg(30), w: 1.9, d: 1.4, h: 1, block: 1, fixed: true },
   { id: 'drums_camp', type: 'crates', variant: 'fuel_drums', x: 128.7, z: 57, rot: deg(90), w: 3.0, d: 1.4, h: 1.6, block: 1, fixed: true },
   // --- the farm on the S bank below the station (a tun: dwelling house, log byre and stabbur round a yard
