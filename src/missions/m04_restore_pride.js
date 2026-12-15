@@ -229,8 +229,7 @@ const SW_BANK = [
   // groves: the start grove hides the team; the centre grove by the wire
   ...scatter(0.5, 10, 149, 163, 12, 4101),
   ...scatter(47, 65, 128, 144, 14, 4201),
-  // (pine #6 moved from [56, 101] in fjord water onto dry ground behind the SW shore boulders)
-  ...[[15.4, 96], [21, 97], [26, 104], [58.5, 118], [90, 141], [52.5, 106.5]].map(([x, z], k) => ({ type: 'pine', x, z, r: 0.45, h: 10 + (k % 4), seed: 4301 + k })),
+  ...[[15.4, 96], [21, 97], [26, 104], [58.5, 118], [90, 141], [56, 101]].map(([x, z], k) => ({ type: 'pine', x, z, r: 0.45, h: 10 + (k % 4), seed: 4301 + k })),
 ];
 
 /** Dense pine masses: one blocking polygon each (sight and movement) + visual trees without footprints. */
