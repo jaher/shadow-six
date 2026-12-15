@@ -2284,3 +2284,12 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - Unit tests (V8): `collision-integrity` 3/3, `stairs` 15/15, `straight-paths` 11/11, `stuck-orders` 9/9, `wall-climb` 7/7, `world` 8/8 — all green.
   - Real-browser solutions on all stair-heavy missions (as-is, 0/0): `m03` WIN `2704.35 s`, `m06` WIN `2169.82 s`, `m09` WIN `765.72 s`, `m12` WIN `982.37 s`, `m21` WIN `5041.13 s`.
   - Note: container lacks Node 24 binary so `tools/ci/check.sh` could not be run natively.
+
+## 2026-12-15: Asset placement review: M10, M11 (assets-placement)
+- **M10 (Operation Icarus).** Two visual-only (`block: false`) street-furniture fixes in `src/missions/m10_operation_icarus.js`: barracks `floodlight` `(79.6, 118.8)` (pierced barracks W roof eave) → `(77.8, 120.2)` on the open concrete apron; `LAGER AGHEILA` Wehrmacht sign `(35.6, 137.4)` (buried inside `gate_n_art`'s open wooden gate leaf) → `(34.2, 134.5)` on the road verge outside the N gate.
+  - Verify: `art-m10` 10/10, `collision-integrity` 3/3; browser solution as-is WIN `1263.57 s`, `o1/o2/o4: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m10/{flood-barracks,sign-gate-n}-{before,after}.png`.
+- **M11 (In the Soup).** Two visual-only (`block: false`) street-furniture fixes in `src/missions/m11_in_the_soup.js`: `floodlight` `(43, 116.3)` (embedded inside stone wall `wall_s1` behind `barracks_sw`) → `(45.0, 119.0)` in the open courtyard; `MARADA 3 km` fingerpost `(15.2, 59.6)` (stabbed into the sloped ramp embankment) → `(18.0, 58.5)` `rot -45°` on flat sand beside the ramp foot.
+  - Verify: `art-m11` 7/7, `collision-integrity` 3/3; browser solution as-is WIN `1012.25 s`, `o_rigs/o_escape: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m11/{flood-barracks-sw,fingerpost-wall-w1}-{before,after}.png`.
+  - Note: container lacks Node 24 binary so `tools/ci/check.sh` could not be run natively.

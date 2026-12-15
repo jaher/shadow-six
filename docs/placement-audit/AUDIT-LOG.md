@@ -123,3 +123,31 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
   - Unit tests: `art-m09.test.mjs` 10/10, `power-lines.test.mjs` 6/6, `pavement.test.mjs` 21/21, `road-paint.test.mjs` 13/13.
   - Browser solution (as-is, no recomputation needed): `WIN`, `t=765.72s`, all objectives `true`, 0 detections, 0 exposures, `state=won`.
   - Visually verified all 3 before/after pairs in Headless Chromium.
+
+---
+
+## M10 — Operation Icarus (El Agheila, Libya)
+- **Assets checked:** Airfield plateau (y=5), ramp, barbed-wire belts & hedgehogs, N camp gate (`gate_n_art`), barracks, tent yard, gantry & concrete apron, telegraph poles, all street furniture.
+- **Problems found & fixed:**
+  1. **Barracks floodlight (`floodlight`)** in `src/missions/m10_operation_icarus.js`: stood at `(79.6, 118.8)` piercing straight through `barracks`'s west roof eave beside its porch. Moved 1.8 m SW onto the open concrete apron at `(77.8, 120.2)`.
+     - Pair: `~/placement-audit-screenshots/m10/flood-barracks-before.png` / `flood-barracks-after.png`
+  2. **North gate Wehrmacht sign (`LAGER AGHEILA`)** in `src/missions/m10_operation_icarus.js`: stood at `(35.6, 137.4)` completely buried inside `gate_n_art`'s open wooden gate leaf. Moved onto the open road verge outside the N gate at `(34.2, 134.5)`.
+     - Pair: `~/placement-audit-screenshots/m10/sign-gate-n-before.png` / `sign-gate-n-after.png`
+- **Verification:**
+  - Unit tests: `art-m10.test.mjs` 10/10, `collision-integrity.test.mjs` 3/3.
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=1263.57s`, `o1/o2/o4: true` (`o3` optional), 0 detections, 0 exposures, `state=won`.
+  - Visually verified both before/after pairs in Headless Chromium.
+
+---
+
+## M11 — In the Soup (Marada, Libya)
+- **Assets checked:** South tent camp, `barracks_sw`, `house_a`, `house_w`, `water_tower`, oil rigs & pump yard, ramp & upper plateau (y=6), perimeter stone walls, telegraph lines, all street furniture.
+- **Problems found & fixed:**
+  1. **Barracks floodlight (`floodlight`)** in `src/missions/m11_in_the_soup.js`: stood at `(43, 116.3)` embedded inside stone wall `wall_s1` behind `barracks_sw`. Moved SE into the open sand courtyard at `(45.0, 119.0)`.
+     - Pair: `~/placement-audit-screenshots/m11/flood-barracks-sw-before.png` / `flood-barracks-sw-after.png`
+  2. **Gate 1 fingerpost (`MARADA 3 km`)** in `src/missions/m11_in_the_soup.js`: stood at `(15.2, 59.6)` stabbed through the sloped ramp embankment beside `wall_w1`. Moved E onto flat sand beside the ramp foot at `(18.0, 58.5)` `rot: deg(-45)`.
+     - Pair: `~/placement-audit-screenshots/m11/fingerpost-wall-w1-before.png` / `fingerpost-wall-w1-after.png`
+- **Verification:**
+  - Unit tests: `art-m11.test.mjs` 7/7, `collision-integrity.test.mjs` 3/3.
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=1012.25s`, `o_rigs/o_escape: true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified both before/after pairs in Headless Chromium.

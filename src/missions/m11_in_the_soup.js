@@ -333,11 +333,13 @@ const FURNITURE = [
   { type: 'telegraph', points: [[1, 127], [14, 132.5], [27, 138.4]], spacing: 12, h: 6.5, wires: 2, block: false },
   { type: 'telegraph', points: [[30, 62.5], [40, 68], [52, 74], [61, 77.5]], spacing: 11, h: 6.5, wires: 2, block: false },
   { type: 'floodlight', x: 58.2, z: 66.2, rot: deg(-135), block: false },
-  { type: 'floodlight', x: 43, z: 116.3, rot: deg(-60), block: false },
+  // (moved SE into the open sand: at (43, 116.3) the pole stood embedded inside wall_s1 behind barracks_sw)
+  { type: 'floodlight', x: 45.0, z: 119.0, rot: deg(-60), block: false },
   { type: 'sign', variant: 'wehrmacht', x: 18.6, z: 93.2, rot: 0, text: 'RAUCHEN\nVERBOTEN!', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 41.2, z: 134.8, rot: 0, text: 'TRINKWASSER', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 50.7, z: 97.8, rot: 0, text: 'BETRIEBS-\nSTOFF', block: false }, // N of drums_y, off the crater's berm and the road
-  { type: 'sign', variant: 'fingerpost', x: 15.2, z: 59.6, rot: deg(-90), text: 'MARADA 3 km', block: false },
+  // (moved E onto flat sand beside the ramp foot: at (15.2, 59.6) the post pierced the sloped ramp embankment)
+  { type: 'sign', variant: 'fingerpost', x: 18.0, z: 58.5, rot: deg(-45), text: 'MARADA 3 km', block: false },
 ];
 
 const WIRE_PASS = [
