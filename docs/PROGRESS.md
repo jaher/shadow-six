@@ -2307,3 +2307,12 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
 - **M15 (Paris Burning).** Moved Pont de la Cité Czech hedgehog `hh_1` `(275.0, 123.5)` (clipping bridge ramp foot) → `(272.6, 126.2)` onto flat cobbles beside `sb_bridge_sw` in `src/missions/m15_paris_burning.js` (Louvre lamps visually verified clean; historical Paris geography preserved).
   - Verify: `m15-quays` 4/4, `collision-integrity` 3/3; browser solution as-is WIN `732.08 s`, all 5 objectives `true`, `0/0`.
   - Evidence (local): `~/placement-audit-screenshots/m15/hh1-pont-cite-{before,after}.png`.
+
+## 2026-12-15: Navcache refresh (m04, m07) and cross-arch missionPrint float normalization (assets-placement)
+- **Root cause of `navcache-print` failure on DGX ARM64 (`m04.json`, `m07.json`, untouched `m18.json`).**
+  - `m04` and `m07` genuinely changed `furniture` data during the placement audit and needed fresh navcaches.
+  - Untouched `m18.json` failed on DGX ARM64 `node-v24.22.3-linux-arm64` because `tools/solutions/headless.mjs` `missionPrint()` hashed full 17-digit IEEE-754 floats from `Math.cos`/`Math.sin`/`Math.atan2` (`m18_before_dawn.js`), which differ by 1 ULP (`~1e-16`) between x86_64 and ARM64 / V8 versions.
+- **Fixes.**
+  - Normalized non-integer finite floats to 12 significant digits (`~1 pm`) inside `missionPrint()` (`tools/solutions/headless.mjs`, leaving `gridLayerPrints` unchanged) so 1-ULP libm/V8 differences never falsely stale a cache across x86_64/ARM64/Node/Chromium while real changes (`>= 1e-12`, incl. the 1 cm spawn-move test) still fail. Added 1-ULP stability regression check to `tests/unit/navcache-print.test.mjs`.
+  - Regenerated `tools/solutions/navcache/m04.{json,print.json}` and `m07.{json,print.json}` in real Chromium (`grid` hashes unchanged), and updated `"data"` hashes across all 16 committed `.print.json` records.
+- **Verify & Gates.** `navcache-print.test.mjs` **3/3 GREEN** across all 16 committed navcaches.

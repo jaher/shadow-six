@@ -37,10 +37,14 @@ export const NAVCACHE_VERSION = 2;
 
 const ROOT = new URL('../../', import.meta.url);
 const sha = (x) => createHash('sha1').update(x).digest('hex').slice(0, 16);
-/** JSON of anything a grid holds (Sets, Maps, typed arrays as lists; a shared or cyclic object once). */
-function plainJSON(v) {
+/** JSON of anything a grid or mission holds (Sets, Maps, typed arrays as lists; a shared or cyclic object once).
+ *  With `round = true` (used by missionPrint), non-integer floats are normalised to 12 significant digits (~1 pm) so
+ *  1-ULP Math.sin/cos/atan2 differences across CPU architectures (x86_64 vs arm64) and V8 versions do not falsely
+ *  invalidate committed nav caches while any real authored change still flips the hash. */
+function plainJSON(v, round = false) {
   const seen = new WeakSet();
   return JSON.stringify(v, (k, x) => {
+    if (round && typeof x === 'number' && Number.isFinite(x) && !Number.isInteger(x)) return +x.toPrecision(12);
     if (x && typeof x === 'object') {
       if (seen.has(x)) return '[seen]';
       seen.add(x);
@@ -94,7 +98,7 @@ export function gridPrint(g) {
  * caches were taken on older data that built the same mesh-less grid).
  */
 export function missionPrint(id) {
-  return sha(plainJSON(getMission(id)));
+  return sha(plainJSON(getMission(id), true));
 }
 
 const fileMemo = new Map();

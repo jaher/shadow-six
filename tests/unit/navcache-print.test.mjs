@@ -79,6 +79,12 @@ test("navcache: the mission's data, the cache file and the record's format make 
       assert.equal(st.state, 'stale');
       assert.match(st.why, /data/);
     } finally { e.x = x; }
+    // a 1-ULP (~1e-15) libm trig difference across CPU architectures / V8 versions stays fresh
+    const h0 = e.heading;
+    e.heading = (h0 || 0.5) + 1e-15;
+    try {
+      assert.equal(cacheState('m21', TEXT, rec, g).state, 'fresh', '1-ULP trig jitter stays fresh');
+    } finally { e.heading = h0; }
     assert.equal(cacheState('m21', TEXT, rec, g).state, 'fresh');
     assert.equal(cacheState('m21', `${TEXT} `, rec, g).state, 'stale', 'another cache file than the record was taken with');
     assert.equal(cacheState('m21', TEXT, { ...rec, version: 1 }, g).state, 'stale', 'a format 1 record');
