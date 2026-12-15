@@ -60,14 +60,14 @@ export const E04_TREES = [
 
 // ---------------------------------------------------------------- street furniture (visual: never touches the walk grid)
 export const E04_FURNITURE = [
-  { type: 'lamp', variant: 'platform', x: 102.6, z: 45, rot: 0, block: false },
+  { type: 'lamp', variant: 'platform', x: 99.8, z: 45, rot: deg(180), block: false },
   { type: 'lamp', variant: 'platform', x: 131, z: 45.4, rot: 0, block: false },
   { type: 'lamp', variant: 'platform', x: 164.5, z: 63.2, rot: 0, block: false },
   { type: 'lamp', variant: 'platform', x: 58.6, z: 63.6, rot: 0, block: false },
-  { type: 'lamp', variant: 'wall_bracket', x: 149.7, z: 43.6, rot: deg(90), block: false },
+  { type: 'lamp', variant: 'wall_bracket', x: 147.6, z: 39.65, rot: deg(90), block: false },
   { type: 'sign', variant: 'andreaskreuz', x: 37, z: 9.0, rot: deg(-90), block: false },
   { type: 'sign', variant: 'andreaskreuz', x: 43.4, z: 15.4, rot: deg(90), block: false },
-  { type: 'sign', variant: 'wehrmacht', x: 30.4, z: 47.6, rot: deg(-90), text: 'PUITS STE-BARBE\nZUTRITT VERBOTEN', block: false },
+  { type: 'sign', variant: 'wehrmacht', x: 28.0, z: 47.2, rot: deg(-90), text: 'PUITS STE-BARBE\nZUTRITT VERBOTEN', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 159, z: 45.6, rot: deg(-90), text: 'SPERRGEBIET\nNACHRICHTEN', block: false },
   { type: 'sign', variant: 'wehrmacht', x: 168.6, z: 64.6, rot: deg(180), text: 'SEILBAHN\nLEBENSGEFAHR', block: false },
 ];

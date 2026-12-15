@@ -289,3 +289,29 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
 - **E03:** Checked Elbe landing, manor lawn, radio mast, buildings, trees, street furniture. Clean — zero placement edits needed.
   - Unit tests: `e03-kit` 6/6, `tests/missions/e03` 15/15, `navcache-print` 3/3, `collision-integrity` 3/3.
   - Browser solution (as-is): `WIN`, `t=1048.82s`, `o1`–`o3: true`, 0 detections, 0 exposures, `state=won`.
+
+---
+
+## E04 — Black Rain (LIGHTS OUT 4, Puits Sainte-Barbe Colliery)
+- **Assets checked:** Spoil heap & incline, headframe, winding engine house (`engine_house`), lamp room (`lamp_room`), chief's office (`office`), pit gate boom & sentry box, coal wagons, tramway, pithead baths, all street furniture & dressing.
+- **Problems found & fixed:**
+  1. **`wall_bracket` lamp** in `src/art/e04-dressing.js`: floated in mid-air at `(149.7, 43.6)` in the open yard between `lamp_room` and `office`. Moved to `(147.6, 39.65)` `rot 90°` (`block: false`), flush on `lamp_room`'s bare south timber wall east of the dock crates.
+     - Pair: `~/placement-audit-screenshots/e04/wall-lamp-before.png` / `wall-lamp-after.png`
+  2. **Engine-house `platform` lamp** in `src/art/e04-dressing.js`: stood at `(102.6, 45.0)` buried inside `engine_house`'s west wall/eave. Moved into the open yard at `(99.8, 45.0)` `rot 180°` (`block: false`) with its arm facing west away from the roof eave.
+     - Pair: `~/placement-audit-screenshots/e04/eng-lamp-before.png` / `eng-lamp-after.png`
+  3. **`PUITS STE-BARBE` sign** in `src/art/e04-dressing.js`: stood at `(30.4, 47.6)` intersecting the barrier boom's north hinge post. Moved to `(28.0, 47.2)` `rot -90°` (`block: false`) on the north road verge west of the gate.
+     - Pair: `~/placement-audit-screenshots/e04/gate-sign-before.png` / `gate-sign-after.png`
+- **Navcache:** Refreshed `tools/solutions/navcache/e04.{json,print.json}` in real Chromium (`content unchanged`).
+- **Verification:**
+  - Unit tests: `tests/missions/e04` 7/7, `navcache-print` 3/3, `collision-integrity` 3/3.
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=1082.83s`, `o1`–`o4: true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified all 3 before/after pairs in Headless Chromium.
+
+---
+
+## E05 — Cold Iron (LIGHTS OUT 5)
+- **Assets checked:** Harbour magazine, radio casemate, castle gatehouse (`guardroom` / `ramp_sw` — visually verified intentional masonry bond), bridge, Gestapo office, commandant's house, street furniture.
+- **Findings:** Visually verified clean — zero placement edits needed.
+- **Verification:**
+  - Unit tests: `e05-cold-iron` 25/25, `navcache-print` 3/3, `collision-integrity` 3/3.
+  - Browser solution (as-is): `WIN`, `t=1046.35s`, `o1`–`o5: true`, 0 detections, 0 exposures, `state=won`.

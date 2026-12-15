@@ -2344,3 +2344,13 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - Evidence (local): `~/placement-audit-screenshots/e01/chapel-fig-{before,after}.png`.
 - **E02 (LIGHTS OUT 2), E03 (LIGHTS OUT 3).** Visually verified clean (`e02` `a1` behind sandbag MG barricade intentional/clean; `e03` zero flags) — zero placement edits needed.
   - Verify: `e03-kit` 6/6, `tests/missions/e02` 6/6, `tests/missions/e03` 15/15, `navcache-print` 3/3, `collision-integrity` 3/3; browser solutions as-is: `e02` WIN `1457.17 s` (`o1`–`o4: true`, `0/0`), `e03` WIN `1048.82 s` (`o1`–`o3: true`, `0/0`).
+
+## 2026-12-15: Asset placement review: E04, E05 (assets-placement)
+- **E04 (Black Rain / LIGHTS OUT 4).** Three visual-only (`block: false`) colliery street-furniture fixes in `src/art/e04-dressing.js` + refreshed `tools/solutions/navcache/e04.{json,print.json}` (`content unchanged`):
+  - `wall_bracket` lamp `(149.7, 43.6)` (floating in mid-air between `lamp_room` and `office`) → `(147.6, 39.65)` `rot 90°`, bolted flush onto `lamp_room`'s south timber wall clear of the dock crates.
+  - `platform` lamp `(102.6, 45.0)` (buried inside `engine_house` brick wall/eave) → `(99.8, 45.0)` `rot 180°` in the open yard with arm facing away from the building.
+  - `PUITS STE-BARBE` sign `(30.4, 47.6)` (stabbed through the boom gate hinge post) → `(28.0, 47.2)` `rot -90°` on the north road verge just west of the barrier.
+  - Verify: `tests/missions/e04` 7/7, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `1082.83 s`, `o1`–`o4: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/e04/{wall-lamp,eng-lamp,gate-sign}-{before,after}.png`.
+- **E05 (Cold Iron / LIGHTS OUT 5).** Visually verified clean (`guardroom|ramp_sw` intentional gatehouse/rampart masonry bond) — zero placement edits needed.
+  - Verify: `e05-cold-iron` 25/25, `navcache-print` 3/3, `collision-integrity` 3/3; browser solution as-is WIN `1046.35 s`, `o1`–`o5: true`, `0/0`.
