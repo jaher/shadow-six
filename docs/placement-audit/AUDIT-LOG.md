@@ -40,26 +40,30 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
 - **Problems found & fixed:**
   1. **Pier shed wooden lamp (`norway_wood`)** in `src/missions/m04_restore_pride.js`: stood at `(55.3, 56.6)` (`rot: -90°`), directly in front of `shed_pier`'s doorway with its arm clipping straight into `shed_pier`'s front roof eave. Moved to `(52.5, 57.5)` (`rot: 180°`), standing cleanly beside the pier stair head and lighting the jetty approach.
      - Pair: `~/placement-audit-screenshots/m04/pier-lamp-before.png` / `pier-lamp-after.png`
-  2. **SW shore pine (`SW_BANK` pine #6)** in `src/missions/m04_restore_pride.js`: authored at `(56, 101)` inside the fjord water (`T.WATER`). Moved onto dry snow behind the SW shore boulders at `(52.5, 106.5)`.
-     - Pair: `~/placement-audit-screenshots/m04/pine-water-before.png` / `pine-water-after.png`
+  2. **SW shore pine (`SW_BANK` pine #6) — reverted**: originally moved from `(56, 101)` to `(52.5, 106.5)` in `ba98d8d0`, then reverted back to `(56, 101)` because `(56, 101)` is an intentional dropped-in-water regression fixture asserted by `tests/unit/veg-water.test.mjs` (the engine already drops it at load time so nothing renders in the water).
 - **Verification:**
+  - Unit tests: `veg-water.test.mjs` 7/7, `art-m04.test.mjs` 14/14, `line-extras.test.mjs` 12/12.
   - Browser solution (as-is, no recomputation needed): `WIN`, `t=2115.53s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
-  - Visually verified both before/after pairs in Headless Chromium (`medium` preset, 1280×720).
+  - Visually verified `pier-lamp` before/after pair in Headless Chromium (`medium` preset, 1280×720).
+  - Navcache note: `m04` `NavGrid` is unchanged (`block: false` visual-only move); `m04.print.json` `rec.data` requires `node tools/solutions/navcache.mjs m04` on Node 24 (not installed in container).
 
 ---
 
 ## M05 — Blind Justice (Herdla, Norway)
 - **Assets checked:** 160 structures (including `DRESSING`, `M05_DRESSING`, `M05_SUMMIT`), 10 street furniture items, 2 vehicles (cablecar + truck), 26 enemies, 2 commandos, village cabins, lower & upper cablecar stations, summit radar & barracks, south stone hut & mined field.
 - **Problems found & fixed:**
-  1. **Lower station sign (`SEILBAHN ZUTRITT VERBOTEN`) & wooden lamp (`norway_wood`)** in `src/missions/m05_blind_justice.js`: the sign at `(26.1, 81)` clipped directly into `lower_station`'s west roof eave on the edge of the beaten boot track, and the lamp at `(26.5, 89.4)` stood inside the beaten boot track. Moved the sign 2.8 m west to `(23.3, 81.2)` and the lamp 1.7 m west to `(24.8, 89.4)` (`rot: 0°`, arm reaching east over the boot track).
-     - Pair: `~/placement-audit-screenshots/m05/lower-station-sign-lamp-before.png` / `lower-station-sign-lamp-after.png`
+  1. **Lower station sign (`SEILBAHN ZUTRITT VERBOTEN`) & wooden lamp (`norway_wood`) — user-ordered revert**: moved in `6ce29b4a`, then reverted per user review (`"The post was in the right spot"`, also restoring `tests/unit/line-extras.test.mjs` boot-track clearance): `SEILBAHN` sign back at `(26.1, 81)` `rot: deg(-30)` and lower-station lamp back at `(26.5, 89.4)` `rot: deg(45)`.
+     - Pair (current vs restored): `~/placement-audit-screenshots/m05/lower-station-revert-before.png` / `lower-station-revert-after.png`
   2. **South stone hut (`h8`) lamp (`norway_wood`)** in `src/missions/m05_blind_justice.js`: stood at `(43.2, 109.3)` (`rot: -90°`) with its north-pointing arm clipping `h8`'s SE roof eave. Moved slightly SE to `(43.8, 109.8)` and rotated to `0°` (arm reaching east over the path).
      - Pair: `~/placement-audit-screenshots/m05/h8-lamp-before.png` / `h8-lamp-after.png`
   3. **Summit radar lamp (`norway_wood`)** in `src/missions/m05_blind_justice.js`: stood at `(97.5, 34)` (`y: 16`, `rot: 180°`) with its west-pointing arm reaching over the radar railing and clipping the radar operator cabin. Moved 1.7 m east to `(99.2, 34.5)` (`rot: 90°`) between the radar platform and `radar_hut`.
      - Pair: `~/placement-audit-screenshots/m05/radar-lamp-before.png` / `radar-lamp-after.png`
+  4. **Summit Würzburg radar dish (`radar_dish_a_snow`) dark stain** in `src/art/building-fixups.js`: the `snow_bowl` sub-mesh inside `kit:snow` had inverted front-sheet winding so Cycles baked 0.0 black AO onto its visible face, creating a large dark blotch across the lower half of the dish. Added load-time fixup `dropRadarSnowBowl` (`fixRadarDish` in `applyAssetFixups`, all 3 LODs) to strip the two broken `snow_bowl` sheets while keeping all emplacement/steps/turntable/cabin/feed snow and leaving size, position, orientation, collision, and GLB binary (`snow-winding.test.mjs`) unchanged. Checked all other missions: only M05 (`radar_dish_a_snow`) and M09 (`radar_dish_a`, verified clean with no `snow_bowl`) use Würzburg dishes.
+     - Pair: `~/placement-audit-screenshots/m05/radar-dish-before.png` / `radar-dish-after.png`
 - **Verification:**
+  - Unit tests: `art-m05.test.mjs` 14/14 (includes new 3-LOD `radar_dish_a_snow` test), `line-extras.test.mjs` 12/12.
   - Browser solution (as-is, no recomputation needed): `WIN`, `t=946.45s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
-  - Visually verified all 3 before/after pairs in Headless Chromium (`medium` preset, 1280×720).
+  - Visually verified all before/after pairs in Headless Chromium.
 
 ---
 
@@ -69,18 +73,53 @@ Before/after screenshot pairs are saved outside the repository under `~/placemen
   1. **Central barracks (`barr_c`) wooden lamp (`norway_wood`)** in `src/missions/m06_menace_of_the_leopold.js`: stood at `(51.2, 46.0)` with `rot: 0°` (arm pointing east), so its arm and white lampshade poked directly into `barr_c`'s green roof eave. Moved 0.8 m west to `(50.4, 46.0)` and rotated `180°` so the arm extends cleanly west over the yard.
      - Pair: `~/placement-audit-screenshots/m06/lamp-barr-c-before.png` / `lamp-barr-c-after.png`
 - **Verification:**
+  - Unit tests: `art-m06.test.mjs` 9/9, `line-extras.test.mjs` 12/12.
   - Browser solution (as-is, no recomputation needed): `WIN`, `t=2169.82s`, `o1/o2: true`, 0 detections, 0 exposures, `state=won`.
   - Visually verified before/after pair in Headless Chromium (`medium` preset, 1280×720).
 
 ---
 
+## M07 — Chase of the Wolves (Norway)
+- **Assets checked:** U-boat pens, quay & slipway, inner & outer security walls/gates, village cabins (`h_1`–`h_6`, `h_big`), beach telegraph line, parked vehicles & halftracks, all street furniture.
+- **Problems found & fixed:**
+  1. **Village wooden lamps (`norway_wood`)** in `src/missions/m07_chase_of_the_wolves.js`: rotated `(109, 79.6)` from `0°` to `180°` (cleared `h_1` eave) and moved `(127.5, 78.8) rot 0°` to `(127.6, 79.7) rot 90°` (cleared `h_2` corner).
+     - Pair: `~/placement-audit-screenshots/m07/village-lamps-before.png` / `village-lamps-after.png`
+  2. **Inner gate lamp (`norway_wood`)** in `src/missions/m07_chase_of_the_wolves.js`: moved `(33, 71.8) rot 45°` to `(32.3, 72.5) rot 225°` so pole and arm stand clear of `w_inner`'s barbed wire and illuminate the sentry box/driveway.
+     - Pair: `~/placement-audit-screenshots/m07/gate-lamp-before.png` / `gate-lamp-after.png`
+  3. **Quay harbour lamp #2 (`harbour`)** in `src/missions/m07_chase_of_the_wolves.js`: rose directly through the parked halftrack at `(26.9, 121.4)`. Moved SE along the quay bollard line to `(32.1, 126.1)`, clear of the halftrack and snow ruts.
+     - Pair: `~/placement-audit-screenshots/m07/quay-lamp-halftrack-before.png` / `quay-lamp-halftrack-after.png`
+  4. **Beach telegraph end pole (`telegraph`)** in `src/missions/m07_chase_of_the_wolves.js`: clipped `h_5`'s SE corner at `(133, 103)`. Moved into open snow at `(132.5, 104.8)`.
+     - Pair: `~/placement-audit-screenshots/m07/telegraph-h5-before.png` / `telegraph-h5-after.png`
+- **Verification:**
+  - Unit tests: `art-m07.test.mjs` 14/14, `line-extras.test.mjs` 12/12, `power-lines.test.mjs` 6/6.
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=2238.1s`, `o1/o2/o3: true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified all 4 before/after pairs in Headless Chromium.
+  - Navcache note: `m07` `NavGrid` is unchanged (`block: false` visual-only moves); `m07.print.json` `rec.data` requires `node tools/solutions/navcache.mjs m07` on Node 24.
+
+---
+
+## M08 — Pyrotechnics (North Africa)
+- **Assets checked:** Fuel depot & elevated steel tank catwalks, camp buildings, airfield/yard structures, vehicles, street furniture.
+- **Problems found & fixed:**
+  1. **Fuel-tank floodlight (`floodlight`)** in `src/missions/m08_pyrotechnics.js`: stood at `(63, 58.5)` piercing straight through the fuel tank platform's steel catwalk grating and railing. Moved NW into open sand at `(61.5, 57.2)`.
+     - Pair: `~/placement-audit-screenshots/m08/flood-tank-before.png` / `flood-tank-after.png`
+- **Verification:**
+  - Unit tests: `art-m08.test.mjs` 7/7.
+  - Browser solution (as-is, no recomputation needed): `WIN`, `t=6410.57s`, all 5 objectives `true`, 0 detections, 0 exposures, `state=won`.
+  - Visually verified before/after pair in Headless Chromium.
+
+---
+
 ## M09 — A Courtesy Call (North Africa)
-- **Assets checked:** 74 structures (including `M09_DRESSING`), 7 raw / 10 expanded street furniture items, 4 vehicles, 18 enemies, 5 commandos, tank shed, command post, comms hut, perimeter walls, NE road telegraph line.
+- **Assets checked:** 74 structures (including `M09_DRESSING`), 7 raw / 10 expanded street furniture items, 4 vehicles, 18 enemies, 5 commandos, tank shed, command post, comms hut, Würzburg dish aerial, perimeter walls, NE road & courtyard telegraph lines.
 - **Problems found & fixed:**
   1. **Tank shed floodlight (`floodlight`)** in `src/missions/m09_a_courtesy_call.js`: stood at `(30.5, 12.5)` right against and clipping the SE roof corner of `shed`. Moved 1.8 m east into the open yard at `(32.3, 12.5)`.
      - Pair: `~/placement-audit-screenshots/m09/flood-shed-before.png` / `flood-shed-after.png`
   2. **Comms hut telegraph end pole (`telegraph`)** in `src/missions/m09_a_courtesy_call.js`: stood at `(66.1, 76.1)` jammed into `comms`'s NW roof eave right beside its roof antenna. Moved 1.8 m NW into open sand at `(64.6, 74.8)`.
      - Pair: `~/placement-audit-screenshots/m09/telegraph-comms-before.png` / `telegraph-comms-after.png`
+  3. **Telegraph service-drop cables into `comms` hut and `cp` command post** (`src/art/dressing.js` `buildWallInsulators`, `src/world/roads.js`, `src/art/furniture/index.js`, `src/missions/m09_a_courtesy_call.js`): added 4 catenary-sagging dark cables from the courtyard end pole `(64.6, 74.8)` crossarm/insulators to a wall-mounted 4-insulator rack on `comms` hut's West gable `(66.48, 81.4, y=2.30)` directly above its electrical junction box (under the eave, zero roof/antenna clipping), plus 4 drop cables from pole `(58.2, 62.6)` onto `cp` command post's South wall `(61.3, 62.0, y=3.35)`. Visual only (`block: false`, no collision/nav change), wired through `cable-attach.js` so `measureCableEnds()` verifies ≤ 2 cm end accuracy.
+     - Pair: `~/placement-audit-screenshots/m09/telegraph-cables-before.png` / `telegraph-cables-after.png`
 - **Verification:**
+  - Unit tests: `art-m09.test.mjs` 10/10, `power-lines.test.mjs` 6/6, `pavement.test.mjs` 21/21, `road-paint.test.mjs` 13/13.
   - Browser solution (as-is, no recomputation needed): `WIN`, `t=765.72s`, all objectives `true`, 0 detections, 0 exposures, `state=won`.
-  - Visually verified both before/after pairs in Headless Chromium (`medium` preset, 1280×720).
+  - Visually verified all 3 before/after pairs in Headless Chromium.

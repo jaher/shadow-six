@@ -2236,3 +2236,36 @@ straightened the coast road's ruts).
     - `navcache --check all`: 16 of 16 unchanged, so the branch's prints stand.
     - check.sh is green (3,269 passed).
   - Evidence: commandos-shots/placement/verify-m01-r2/ (verify-m01.jpg one level up).
+
+## 2026-12-15: Asset placement review: M03–M09 (assets-placement)
+User: "check all assets and make sure their placement makes sense, adjust it otherwise while making sure the solutions either work as is or get recomputed", plus user follow-ups on M05 lower-station post revert, M05 Würzburg radar dish dark stain, M09 telegraph service-drop cables, CI green gate, and `CLAUDE.md` / `PROGRESS.md` rules. Detailed per-asset record in `docs/placement-audit/AUDIT-LOG.md`.
+- **M03 (Reverse Engineering).** Four items move: camp `norway_wood` lamp `(115, 64)` → `(122.8, 66.5)` `rot Math.PI` (off `cabin_2` back wall and cable `spools`); `st_admin` `wall_lamp` `z 70` → `70.9` (off `fence_switch` box); `logs_cab1` `x 108` → `109.4` and `logs_cab3` `x 133` → `134.4` in `src/art/m03-dressing.js` (off cabin doorsteps, gameplay `block: 1`). `tools/solutions/navcache/m03.{json,print.json}` refreshed.
+  - Solution (as-is, real Chromium): plain WIN `2704.35 s`, jitter 1 WIN `2774.10 s`, `o1/o2/o3: true`, `0/0`.
+  - Evidence (local, outside git): `~/placement-audit-screenshots/m03/{lamp-camp,wall-lamp-admin,logs-cab1,logs-cab3}-{before,after}.png`.
+- **M04 (Restore Pride).** One visual-only item moves: pier `norway_wood` lamp `(55.3, 56.6) rot -90°` → `(52.5, 57.5) rot 180°` (off `shed_pier` roof eave and doorway). The SW shore pine `[56, 101]` (briefly moved in `ba98d8d0`) was reverted back to `[56, 101]` to preserve the `tests/unit/veg-water.test.mjs` dropped-in-water regression fixture.
+  - Solution (as-is, real Chromium): WIN `2115.53 s`, `o1/o2/o3: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m04/pier-lamp-{before,after}.png`.
+- **M05 (Blind Justice).** Two visual-only lamps move and the Würzburg dish snow stain is fixed:
+  - `h8` lamp `(43.2, 109.3) rot -90°` → `(43.8, 109.8) rot 0°` (arm off `h8` SE roof eave); summit `radar` lamp `(97.5, 34) rot 180°` → `(99.2, 34.5) rot 90°` (arm off radar operator cabin).
+  - Lower-station `SEILBAHN` sign `(26.1, 81)` and lamp `(26.5, 89.4) rot 45°` restored per user review ("The post was in the right spot", also restoring `tests/unit/line-extras.test.mjs`).
+  - Summit radar dish (`radar_dish_a_snow`): stripped the broken `snow_bowl` sub-mesh (inverted front winding caused Cycles to bake `0.0` black AO onto the lower half of the dish) at load time in `src/art/building-fixups.js` (`dropRadarSnowBowl` / `fixRadarDish`, all 3 LODs), keeping all plinth/steps/turntable/cabin/feed snow and leaving the GLB binary (`snow-winding.test.mjs`), size, position, orientation and collision untouched. Verified M09's `radar_dish_a` has no stain. Added 3-LOD unit test in `tests/unit/art-m05.test.mjs`.
+  - Solution (as-is, real Chromium): WIN `946.45 s`, `o1/o2/o3: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m05/{lower-station-revert,h8-lamp,radar-lamp,radar-dish}-{before,after}.png`.
+- **M06 (Menace of the Leopold).** One visual-only item moves: `barr_c` lamp `(51.2, 46.0) rot 0°` → `(50.4, 46.0) rot 180°` (arm off barracks green roof eave).
+  - Solution (as-is, real Chromium): WIN `2169.82 s`, `o1/o2: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m06/lamp-barr-c-{before,after}.png`.
+- **M07 (Chase of the Wolves).** Five visual-only street-furniture fixes: village lamps `(109, 79.6)` rotated `0° → 180°` (off `h_1` eave) and `(127.5, 78.8) rot 0°` → `(127.6, 79.7) rot 90°` (off `h_2` corner); inner gate lamp `(33, 71.8) rot 45°` → `(32.3, 72.5) rot 225°` (off `w_inner` barbed wire); quay harbour lamp #2 `(26.9, 121.4)` (rose through parked halftrack) → `(32.1, 126.1)`; beach telegraph end pole `(133, 103)` (clipped `h_5` SE corner) → `(132.5, 104.8)`.
+  - Solution (as-is, real Chromium): WIN `2238.1 s`, `o1/o2/o3: true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m07/{village-lamps,gate-lamp,quay-lamp-halftrack,telegraph-h5}-{before,after}.png`.
+- **M08 (Pyrotechnics).** One visual-only item moves: fuel-tank `floodlight` `(63, 58.5)` (pierced steel catwalk grating/railing) → `(61.5, 57.2)`.
+  - Solution (as-is, real Chromium): WIN `6410.57 s`, all 5 objectives `true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m08/flood-tank-{before,after}.png`.
+- **M09 (A Courtesy Call).** Two visual-only items move and building service-drop cables are added:
+  - Workshop `floodlight` `(30.5, 12.5)` → `(32.3, 12.5)` (off tank `shed` SE eave); courtyard `telegraph` end pole `(66.1, 76.1)` → `(64.6, 74.8)` (off `comms` hut NW eave/antenna).
+  - Added `buildWallInsulators` (`src/art/dressing.js`) and `line.drops` (`src/world/roads.js`, `src/art/furniture/index.js`) running 4 catenary-sagging dark cables from `(64.6, 74.8)` onto a wall insulator rack on `comms` hut's West gable `(66.48, 81.4, y 2.30)` right above its electrical box (under eave, zero roof/antenna clipping), plus 4 drop cables from `(58.2, 62.6)` onto `cp` command post's South wall `(61.3, 62.0, y 3.35)`. Visual only (`block: false`), wired through `art/cable-attach.js` (`power-lines.test.mjs` updated).
+  - Solution (as-is, real Chromium): WIN `765.72 s`, all objectives `true`, `0/0`.
+  - Evidence (local): `~/placement-audit-screenshots/m09/{flood-shed,telegraph-comms,telegraph-cables}-{before,after}.png`.
+- **Verify & Gates.**
+  - Unit tests (V8 harness; container lacks Node 24 binary so `tools/ci/check.sh` could not be invoked natively): `veg-water` 7/7, `line-extras` 12/12, `power-lines` 6/6, `pavement` 21/21, `road-paint` 13/13, `alignment` 31/31, `art-m03` 4/4, `art-m04` 14/14, `art-m05` 14/14, `art-m06` 9/9, `art-m07` 14/14, `art-m08` 7/7, `art-m09` 10/10 — all green.
+  - Navcache: `m03.{json,print.json}` refreshed (100% fresh). `m04` and `m07` `NavGrid`s are unchanged (`block: false` visual moves only), but their `.print.json` `rec.data` hashes must be refreshed via `node tools/solutions/navcache.mjs m04 m07` on Node 24 before pushing (Chromium 156 ARM64 V8 15 differs by 1 ULP on unrounded trig from Node 24 x86_64).
+  - `CLAUDE.md` updated to codify `docs/PROGRESS.md`, `tools/ci/check.sh`, navcache, snow-rut/winding, and collision rules from repo history.
