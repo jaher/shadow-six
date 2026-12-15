@@ -17,7 +17,7 @@
 
 import * as THREE from 'three';
 import { terrainRamp, RAMP_TONES } from '../../art/kit-terrain.js';
-import { terrainScarp, rampGuards, groundOnDrifts } from '../../art/rock-scarp.js';
+import { terrainScarp, rampGuards, groundOnDrifts, scarpRampEmbankment } from '../../art/rock-scarp.js';
 import { buildAirstrip } from '../../art/airstrip.js';
 import { plateauWalkways } from './m05.js';
 import { normalizeVehicleRoute } from '../../ai/vehicle-ai.js';
@@ -139,9 +139,24 @@ function prism(points, h, top, side, ramps = [], map = null) {
   return terrainScarp(points, h, { top: T[0], side: 'rockOchre', theater: 'desert', id: 'm10:shelf', plumb, keepOff, map });
 }
 
-/** The shelf road's ramp: a worn track (art/kit-terrain.js wornRampTop) from the ground's sand at its foot to the shelf's. */
+/** The shelf road's ramp: worn track with seamless crest apron onto the shelf + sculpted rock causeway flanks & wing buttresses. */
 function rampMesh(a, b, width, color, groundAt = null) {
-  return terrainRamp(a, b, width, { top: 'gravel', side: 'sandstone', faceUp: true, wear: { foot: RAMP_TONES.ground, groundAt } });
+  const g = new THREE.Group();
+  g.name = 'm10:ramp';
+  const headLen = 1.25;
+  // match the desert scarpTopMaterial warmth (1.16, 1.13, 1.04) so the head apron melts seamlessly into the airfield shelf
+  g.add(terrainRamp(a, b, width, {
+    top: 'gravel', side: 'rockOchre', faceUp: true, noSides: true,
+    wear: {
+      foot: RAMP_TONES.ground, head: [1.16, 1.13, 1.04], lift: 0.018, groundAt,
+      headApron: { len: headLen, skirt: 1.5, y: SHELF_Y - 0.004, cliffZ: 49.0 },
+    },
+  }));
+  g.add(scarpRampEmbankment(a, b, width, {
+    id: 'm10:ramp_embank', theater: 'desert', side: 'rockOchre',
+    headLen, headY: SHELF_Y - 0.006, cliffZ: 49.0, flare: 2.2, batter: 0.28,
+  }));
+  return g;
 }
 
 /** Shelf prism + ramp; shelf props lifted to SHELF_Y; the placeholder cliff mesh hidden. */

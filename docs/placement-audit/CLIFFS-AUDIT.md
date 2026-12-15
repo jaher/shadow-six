@@ -45,6 +45,17 @@ Scope: All 15 cliff-bearing missions across all three theaters (`m03, m04, m05, 
   - Added 1-pass neighbor smoothing on free walkable `rim[]`/`drop[]` values to eliminate sharp triangular rim teeth while preserving corner overhang guards.
   - Upgraded `debrisCone` with jagged radial scree perturbation and rock-to-dust vertex colour grading.
 
+### 6. M10 Ramp–Cliff Connection (`src/art/kit-terrain.js`, `src/art/rock-scarp.js`, `src/missions/scripts/m10.js`)
+- **Defects found:**
+  - M10's ramp meets the E–W airfield shelf rim (`z = 49.0`) at a 20° angle, leaving the east head corner (`75.35, 49.86`) dangling `0.86 m` in front of the cliff face with a 5 m-deep triangular chasm, while the west half of the shelf rim (`z = 49.0`) overhung the sloping west lane of the ramp.
+  - The ramp sides were two flat vertical pale-beige `sandstone` planes (`terrainRamp`) clashing against the stratified dark-ochre `rockOchre~scarp` cliff face, and the road surface terminated in a hard rectangular step at the head.
+- **Fixes (visual-only, `emptyGameplay`, zero navgrid/collision/LOS change):**
+  - Extended `wornRampTop` / `terrainRamp` (`src/art/kit-terrain.js`) with optional `noSides` and `headApron` (`{ len, skirt, y, cliffZ }`): keeps the road crest level across its full width until clearing `cliffZ`, bridges the oblique east chasm completely onto the shelf, and feathers an alpha-blended ragged sand apron (with extended wheel ruts) seamlessly into the airfield shelf lorry tracks.
+  - Added `scarpRampEmbankment` (`src/art/rock-scarp.js`): sculpted, battered, horizontally-stratified `rockOchre` causeway walls flaring into natural wing buttresses along both sides of the escarpment, bedded talus stones (`bedOnGround`), and organic wind-blown desert sand drifts (`kit:scarp_drift` receiving the terrain shader via `groundOnDrifts`), plumb below `y = 0.3 m` (zero ground z-fighting).
+  - Wired both into `src/missions/scripts/m10.js` with desert shelf sand tone `[1.16, 1.13, 1.04]` matching `scarpTopMaterial`.
+  - Verified: `rock-scarp` 11/11 (incl. new `scarpRampEmbankment` z-fight/visual-only test), `art-m10` 10/10, `zfight` 27/27, `zfight-ground` 3/3, `navcache-print` 3/3, `collision-integrity` 3/3; M10 real-browser solution as-is WIN `1263.57 s` (`o1/o2/o4: true`, `0/0`).
+  - Local before/after pairs: `~/placement-audit-screenshots/m10/ramp-cliff-{front,head,east,west}-{before,after}.png`, `~/placement-audit-screenshots/m10/cliff-shelf-{before,after}.png`.
+
 ## Verification
 
 ### Unit Tests (195/195 GREEN in Chromium V8 runner)

@@ -1450,3 +1450,187 @@ function mergeStones(geos, R, look = SCARP_LOOKS.temperate, y0 = 0) {
   g.setAttribute('color', new THREE.BufferAttribute(C, 3));
   return g;
 }
+
+/**
+ * Sculpted, battered, stratified rock causeway flanks + flared cliff wing buttresses + talus + foot sand drifts
+ * for a ramp climbing a rock scarp (replaces flat vertical `terrainRamp` side planes so the ramp reads as cut from
+ * and built into the escarpment). Visual only (`emptyGameplay`); plumb below `y = 0.3 m` (zero ground z-fighting).
+ * @param {number[]} a high end [x, z, y] @param {number[]} b low end [x, z, y] @param {number} width
+ */
+export function scarpRampEmbankment(a, b, width, o = {}) {
+  const [hi, lo] = a[2] >= b[2] ? [a, b] : [b, a];
+  const [ax, az, ay] = hi, [bx, bz, by] = lo;
+  const len = Math.hypot(bx - ax, bz - az) || 1;
+  const dx = (bx - ax) / len, dz = (bz - az) / len, nx = -dz, nz = dx;
+  const theater = o.theater || 'desert', look = lookOf(theater);
+  const headLen = o.headLen ?? 1.15, headY = o.headY ?? ay;
+  const batter = o.batter ?? 0.28, flare = o.flare ?? 2.1, cliffZ = o.cliffZ ?? null;
+  const seed = seedOf(o.id ?? `ramp-emb:${ax},${az}:${bx},${bz}`);
+  const R = rng((seed ^ 0x9e3779b9) >>> 0);
+  const yRamp = (s, zz = null) => {
+    if (s <= 0) return headY;
+    const raw = ay + (by - ay) * (s / len);
+    if (cliffZ != null && zz != null) {
+      const past = zz - cliffZ;
+      if (past <= 0) return headY;
+      if (past < 2.2) { const u = sstep(0, 2.2, past); return headY * (1 - u) + raw * u; }
+      return raw;
+    }
+    if (headLen > 0 && s < 1.4) {
+      const u = sstep(1.4, 0, s);
+      return raw * (1 - 0.35 * u) + headY * (0.35 * u);
+    }
+    return raw;
+  };
+  const sStart = -headLen - 0.8;
+  // stop the rock flanks where the ramp drops below 0.36 m so the sandy verge/skirt meets the ground with zero z-fight
+  const sEnd = Math.max(0.5, len * (1 - 0.36 / Math.max(0.5, ay - by)));
+  const cols = Math.max(8, Math.round((sEnd - sStart) / 0.42)) + 1;
+  const rows = 16;
+  const tile = o.tile ?? 4.2, cc = [0, 0, 0];
+  const rockParts = [], stoneGeos = [];
+  const driftP = [], driftU = [], driftI = [];
+  const vertD = (x, y, z) => { driftP.push(x, y, z); driftU.push(x / 3, z / 3); return driftP.length / 3 - 1; };
+  const triD = (i0, i1, i2, ox, oy, oz) => {
+    const ux = driftP[i1 * 3] - driftP[i0 * 3], uy = driftP[i1 * 3 + 1] - driftP[i0 * 3 + 1], uz = driftP[i1 * 3 + 2] - driftP[i0 * 3 + 2];
+    const vx = driftP[i2 * 3] - driftP[i0 * 3], vy = driftP[i2 * 3 + 1] - driftP[i0 * 3 + 1], vz = driftP[i2 * 3 + 2] - driftP[i0 * 3 + 2];
+    const nxx = uy * vz - uz * vy, nyy = uz * vx - ux * vz, nzz = ux * vy - uy * vx;
+    if (nxx * ox + nyy * oy + nzz * oz >= 0) driftI.push(i0, i1, i2); else driftI.push(i0, i2, i1);
+  };
+
+  for (const sgn of [-1, 1]) {
+    const ox = sgn * nx, oz = sgn * nz;   // outward from the ramp flank
+    const runLen = sEnd - sStart;
+    const rel = rockRelief(seed + (sgn > 0 ? 101 : 307), runLen + 4, Math.max(2, ay), { closed: false, gullies: false, bedK: look.bedK, blockK: look.blockK });
+    const pos = new Float32Array(rows * cols * 3), col = new Float32Array(rows * cols * 3), uv = new Float32Array(rows * cols * 2);
+    const footPts = [];
+    for (let c = 0; c < cols; c++) {
+      const u = c / (cols - 1), s = sStart + u * runLen;
+      const ex = ax + dx * s + ox * (width / 2), ez = az + dz * s + oz * (width / 2);
+      // behind the cliff rim, tuck the embankment top 8 cm under the shelf top so no hairline pokes through the shelf sand
+      const buryTop = cliffZ != null ? 0.08 * (1 - sstep(-0.25, 0.2, ez - cliffZ)) : 0;
+      const hTop = Math.max(0.36, yRamp(s, ez) - buryTop);
+      const dzC = cliffZ != null ? Math.max(0, ez - cliffZ) : 99;
+      const wing = cliffZ != null ? flare * (1 - sstep(0, 5.4, dzC)) ** 1.4 : 0;
+      const footTuck = sstep(sEnd, sEnd - 1.3, s);   // tucks cleanly into the road verge as height approaches 0.36 m
+      for (let r = 0; r < rows; r++) {
+        // rows 0..2 sit at y = -0.65, 0.0, 0.30 (plumb ground crossing); rows 3..rows-1 climb smoothly to hTop
+        let y;
+        if (r === 0) y = -0.65;
+        else if (r === 1) y = 0.0;
+        else if (r === 2) y = 0.3;
+        else { const rt = (r - 2) / (rows - 3); y = 0.3 + rt * (hTop - 0.3); }
+        const dropY = Math.max(0, hTop - y);
+        const R0 = rel.at(u * runLen, Math.max(0, y));
+        const reliefAmp = sstep(0.18, 0.95, dropY) * sstep(0.45, 1.8, hTop) * footTuck;
+        const dBase = (0.04 + batter * dropY + wing * sstep(0.0, 1.35, dropY)) * (0.2 + 0.8 * footTuck) - 0.12 * (1 - footTuck);
+        const d = Math.max(-0.22, dBase + R0.d * 0.72 * reliefAmp);
+        const px = ex + ox * d, pz = ez + oz * d;
+        const k = (r * cols + c) * 3;
+        pos[k] = px; pos[k + 1] = y; pos[k + 2] = pz;
+        faceColour(look, { ...R0, d: R0.d * reliefAmp }, Math.max(0, y), Math.max(1.5, hTop), u * runLen, seed + (sgn > 0 ? 17 : 53), cc, rel);
+        col[k] = cc[0]; col[k + 1] = cc[1]; col[k + 2] = cc[2];
+        const kk = (r * cols + c) * 2;
+        uv[kk] = (u * runLen) / tile;
+        uv[kk + 1] = (y + 0.32 * fbm(u * runLen * 0.06, 0.2, 0.7, seed + 11, 2)) / tile;
+        if (r === 2) footPts.push({ x: px, z: pz, s, ez, hTop, wing });
+      }
+    }
+    // enforce strictly plumb crossing through the ground band [-0.35, 0.065]
+    plumbFoot(pos, rows, cols, 0, 0.3);
+    // sync footPts after plumbFoot
+    for (let c = 0; c < cols; c++) { const k = (2 * cols + c) * 3; footPts[c].x = pos[k]; footPts[c].z = pos[k + 2]; }
+    const idx = [];
+    for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
+      const a0 = r * cols + c, b0 = a0 + 1, c0 = a0 + cols, d0 = c0 + 1;
+      idx.push(a0, b0, d0, a0, d0, c0);
+    }
+    // verify outward normal winding against (ox, oz)
+    let dot = 0;
+    for (let t = 0; t < Math.min(idx.length, 300); t += 3) {
+      const i0 = idx[t], i1 = idx[t + 1], i2 = idx[t + 2];
+      const ux = pos[i1 * 3] - pos[i0 * 3], uy = pos[i1 * 3 + 1] - pos[i0 * 3 + 1], uz = pos[i1 * 3 + 2] - pos[i0 * 3 + 2];
+      const vx = pos[i2 * 3] - pos[i0 * 3], vy = pos[i2 * 3 + 1] - pos[i0 * 3 + 1], vz = pos[i2 * 3 + 2] - pos[i0 * 3 + 2];
+      dot += (uy * vz - uz * vy) * ox + (ux * vy - uy * vx) * oz;
+    }
+    if (dot < 0) for (let t = 0; t < idx.length; t += 3) { const tmp = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = tmp; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    rockParts.push(g);
+
+    // bedded talus stones nestled along the wing corner and flank foot (outside cliffZ, clear of road/wire)
+    for (let c = 1; c < cols - 2; c += 2) {
+      const fp = footPts[c];
+      if (cliffZ != null && fp.ez < cliffZ + 0.35) continue;
+      const inWing = fp.wing > 0.35;
+      if (!inWing && R() > 0.35) continue;
+      const nSt = inWing ? 1 + (R() < 0.5 ? 1 : 0) : 1;
+      for (let k = 0; k < nSt; k++) {
+        const off = (inWing ? 0.05 : 0.1) + R() * (inWing ? 0.55 : 0.35);
+        const sx = fp.x + ox * off + (R() - 0.5) * 0.45, sz = fp.z + oz * off + (R() - 0.5) * 0.45;
+        if (o.keepOff && o.keepOff(sx, sz)) continue;
+        const szR = inWing ? 0.18 + R() * 0.32 : 0.09 + R() * 0.16;
+        const ry = szR * (0.42 + R() * 0.28);
+        const bg = boulderGeometry(szR, ry, szR * (0.7 + R() * 0.45), Math.floor(R() * 1e9), 1);
+        bg.rotateY(R() * 6.28); bg.translate(sx, -0.02, sz);
+        stoneGeos.push(bg);
+      }
+    }
+
+    // wind-blown sand drift bank against the flank foot (especially in the cliff-ramp wing corner)
+    if (o.drifts ?? theater === 'desert') {
+      const run = footPts.filter((fp) => (cliffZ == null || fp.ez >= cliffZ + 0.25) && fp.hTop >= 1.1);
+      if (run.length >= 4) {
+        const ACROSS = [-0.35, 0, 0.22, 0.45], MIN = 0.09, DOWN = 0.6;
+        const sd = (seed & 0xffff) + (sgn > 0 ? 113 : 211);
+        const prof = run.map((fp, j) => {
+          const t = j / (run.length - 1), env = Math.sin(Math.PI * t) ** 0.55 * clamp(0.75 + 0.45 * fbm(fp.s * 0.45, 0.2, 5.1, sd, 2), 0.4, 1.15);
+          const hD = (0.16 + 0.12 * sstep(0, 1.2, fp.wing)) * env;
+          const far = (0.95 + 0.65 * sstep(0, 1.2, fp.wing)) * clamp(0.65 + 0.5 * fbm(fp.s * 0.35, 1.7, 2.3, sd + 1, 3), 0.45, 1.15);
+          return ACROSS.map((au) => {
+            const lump = au > 0 ? clamp(1 + 0.65 * fbm(fp.s * 1.1, au * 3.1, 0.7, sd + 2, 2), 0.45, 1.7) : 1;
+            const hh = clamp((au <= 0 ? hD : hD * (1 - au) ** 1.35) * lump, MIN, 0.3);
+            return [fp.x + ox * au * far, hh - 0.02, fp.z + oz * au * far];
+          });
+        });
+        const nA = ACROSS.length, base = driftP.length / 3, Wd = nA + 1;
+        for (const colP of prof) { for (const [x, y, z] of colP) vertD(x, y, z); const [x, , z] = colP[nA - 1]; vertD(x, -DOWN, z); }
+        for (let j = 0; j + 1 < prof.length; j++) for (let c = 0; c + 1 < Wd; c++) {
+          const a0 = base + j * Wd + c, b0 = a0 + 1, a1 = a0 + Wd, b1 = a1 + 1, skirt = c === nA - 1;
+          const d = skirt ? [ox, 0, oz] : [0, 1, 0];
+          triD(a0, a1, b1, ...d); triD(a0, b1, b0, ...d);
+        }
+        for (const j of [0, prof.length - 1]) {
+          const e0 = driftP.length / 3, prevP = prof[j === 0 ? 1 : prof.length - 2][1], curP = prof[j][1];
+          const ex2 = curP[0] - prevP[0], ez2 = curP[2] - prevP[2];
+          for (const [x, , z] of prof[j]) vertD(x, -DOWN, z);
+          for (let c = 0; c + 1 < nA; c++) { const a0 = base + j * Wd + c, b0 = a0 + 1, a1 = e0 + c, b1 = a1 + 1; triD(a0, a1, b1, ex2, 0, ez2); triD(a0, b1, b0, ex2, 0, ez2); }
+        }
+      }
+    }
+  }
+
+  const stones = mergeStones(stoneGeos, R, look, 0);
+  if (stones) rockParts.push(stones);
+  const grp = new THREE.Group();
+  grp.name = 'kit:ramp_embankment';
+  const rm = new THREE.Mesh(joinGeos(rockParts), scarpMaterial(o.side || 'rockOchre'));
+  rm.name = 'kit:scarp_rock'; rm.castShadow = true; rm.receiveShadow = true;
+  grp.add(rm);
+  if (driftI.length) {
+    const dg = new THREE.BufferGeometry();
+    dg.setAttribute('position', new THREE.Float32BufferAttribute(driftP, 3));
+    dg.setAttribute('uv', new THREE.Float32BufferAttribute(driftU, 2));
+    dg.setIndex(driftI);
+    dg.computeVertexNormals();
+    const dm = new THREE.Mesh(dg, driftMaterial(o.driftSet || 'sand'));
+    dm.name = 'kit:scarp_drift'; dm.castShadow = false; dm.receiveShadow = true;
+    grp.add(dm);
+  }
+  grp.traverse((m) => { if (m.isMesh) setGameplayGeometry(m.geometry, emptyGameplay()); });
+  return grp;
+}

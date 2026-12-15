@@ -1,7 +1,7 @@
 /** Cliffs lane r1 (art/rock-scarp.js): natural rock faces leave gameplay and the snow maps exactly as they were. */
 import { test, assert } from './lib.mjs';
 import { buildCliff } from '../../src/art/dressing.js';
-import { terrainScarp, rockRelief, stationsOf, ccw, rampGuards } from '../../src/art/rock-scarp.js';
+import { terrainScarp, rockRelief, stationsOf, ccw, rampGuards, scarpRampEmbankment } from '../../src/art/rock-scarp.js';
 import { gameplayGeometry } from '../../src/engine/gameplay-geometry.js';
 import { getMission } from '../../src/missions/index.js';
 
@@ -186,5 +186,25 @@ test('rock-scarp: capMaterial clears stale snowCover flag inherited from cloned 
     assert.equal(cap.vertexColors, true, 'capMaterial enables rim-blended vertex colours');
   } finally {
     if (prev === undefined) delete base.userData.snowCover; else base.userData.snowCover = prev;
+  }
+});
+
+test('rock-scarp: scarpRampEmbankment meets the ground plumb (zero z-fight crossings) and is visual-only', () => {
+  const g = scarpRampEmbankment([73, 49, 5], [67.5, 64, 0], 5, { id: 'm10:test_emb', theater: 'desert', headLen: 1.25, cliffZ: 49 });
+  assert.ok(g.children.some((m) => m.name === 'kit:scarp_rock'), 'sculpted rock embankment');
+  assert.ok(g.children.some((m) => m.name === 'kit:scarp_drift'), 'foot sand drifts');
+  for (const m of g.children) {
+    assert.equal(gameplayGeometry(m.geometry).attributes.position.count, 0, `${m.name}: visual only`);
+    const P = m.geometry.attributes.position, I = m.geometry.index ? m.geometry.index.array : null, n = I ? I.length : P.count;
+    let bad = 0;
+    for (let t = 0; t < n; t += 3) {
+      const q = [0, 1, 2].map((k) => { const i = I ? I[t + k] : t + k; return [P.getX(i), P.getY(i), P.getZ(i)]; });
+      const ys = q.map((v) => v[1]);
+      if (Math.min(...ys) > 0.065 || Math.max(...ys) < -0.35) continue;
+      const ux = q[1][0] - q[0][0], uy = q[1][1] - q[0][1], uz = q[1][2] - q[0][2], vx = q[2][0] - q[0][0], vy = q[2][1] - q[0][1], vz = q[2][2] - q[0][2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, L = Math.hypot(nx, ny, nz);
+      if (L > 1e-9 && Math.abs(ny / L) >= 0.25) bad++;
+    }
+    assert.equal(bad, 0, `${m.name}: ${bad} triangles slanting through the ground band`);
   }
 });
