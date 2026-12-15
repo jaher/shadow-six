@@ -48,6 +48,7 @@ import { applyNudgePlan } from './coplanar-nudge-baked.js';
 import { separateCoplanar } from './coplanar-split.js';
 import { twoSided, CLOTH_MATERIAL } from './two-sided.js';
 import { shellTwoSided } from './ruin-dress.js';
+import { fixRoofUVs } from './roof-uv-fix.js';
 
 /**
  * Assets whose coplanar overlapping faces are separated at load (tools/art/zfight.mjs findings); `crossings`: also the
@@ -395,5 +396,6 @@ export function applyAssetFixups(root, name, lod, base = 'assets/', meta = null,
   if (roundRoofs(root, lod)) out.push('round-roofs'); // every cone / dome of every asset (its own LOD's tolerance)
   if (COPLANAR_SPLIT.has(name) && separateCoplanar(root, { crossings: false, ...COPLANAR_SPLIT.get(name) }).moved) out.push('coplanar-split'); // last: on the final faces
   if (fixCoplanarParts(root, name)) out.push('coplanar-near');
+  if (fixRoofUVs(root)) out.push('roof-uv'); // repair shredded LOD1/LOD2 decimation UVs and rotated/stretched LOD0 roof UVs
   return out;
 }
