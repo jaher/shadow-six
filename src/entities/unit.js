@@ -16,23 +16,25 @@ import { plan as avoidPlan, priority, blocks, givesWay, newPlan } from './avoida
 
 /** True when moving (ax,az) -> (bx,bz) enters or crosses a solid grid block (wall/building/fence/closed gate)
  *  or sheer level jump (> MAX_STEP when checkElev) from an unblocked cell. Does not falsely reject visual navBlock
- *  grazes or stepping ashore from a raft/boat in shallow water. */
-function solidStepBlocked(g, ax, az, bx, bz, checkElev) {
+ *  grazes, stepping ashore from a raft/boat in shallow water, or submerged divers passing under bridge underpasses. */
+function solidStepBlocked(g, ax, az, bx, bz, checkElev, dive = false) {
   const c = g.cell, cols = g.cols, rows = g.rows;
   const i0 = Math.floor(ax / c), j0 = Math.floor(az / c);
   if (i0 < 0 || j0 < 0 || i0 >= cols || j0 >= rows) return false;
   const k0 = j0 * cols + i0;
-  if (g.block[k0] !== B.NONE) return false; // already inside a blocked cell: allow stepping out
+  const up = dive ? g.underpass : null;
+  if (g.block[k0] !== B.NONE && !(up && up[k0])) return false; // already inside a blocked cell: allow stepping out
   const e0 = g.elev[k0];
   const d = hypot2(bx - ax, bz - az);
-  const steps = Math.max(1, Math.ceil(d / (c * 0.25)));
+  // Check destination cell (and intermediate cells only if step spans > half a cell, avoiding 1mm diagonal corner false positives)
+  const steps = d > c * 0.5 ? Math.ceil(d / (c * 0.5)) : 1;
   for (let s = 1; s <= steps; s++) {
     const t = s / steps, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
     const i = Math.floor(x / c), j = Math.floor(z / c);
     if (i < 0 || j < 0 || i >= cols || j >= rows) return true;
     const k = j * cols + i;
-    if (g.block[k] !== B.NONE) return true;
-    if (checkElev && Math.abs(g.elev[k] - e0) > MAX_STEP) return true;
+    if (g.block[k] !== B.NONE && !(up && up[k])) return true;
+    if (checkElev && !(up && up[k]) && Math.abs(g.elev[k] - e0) > MAX_STEP) return true;
   }
   return false;
 }
@@ -1285,17 +1287,21 @@ export class Unit extends Entity {
         this._keepApart(av, x0, z0, stride, dt);
       } else { this.x += lx0; this.z += lz0; }
     }
-    // Hard wall / solid / level-jump guard: a non-link step from an unblocked cell may never cross a wall, building,
-    // fence, closed gate or sheer drop (> MAX_STEP). Steering, lane dodges or corner curves that graze a solid cell
-    // slide along the open axis or hold at (x0, z0) rather than clipping through solids.
-    if (w?.grid && !climbing && !usedLink && !this.vehicle && (this.x !== x0 || this.z !== z0)) {
-      const g = w.grid;
+    // Hard wall / solid / level-jump guard for direct steering (`sp`, which bypasses findPath): a steer step from an
+    // unblocked cell may never cross a wall, building, fence, closed gate or sheer drop (> MAX_STEP).
+    if (sp && w?.grid && !climbing && !usedLink && !this.vehicle && (this.x !== x0 || this.z !== z0)) {
+      const g = w.grid, dive = this.stance === 'dive';
       const onSlope = (g.ramps && (g.nearRamp(x0, z0) || g.nearRamp(this.x, this.z)))
         || (g.flights && (g.flights.nearRun(x0, z0) || g.flights.nearRun(this.x, this.z)));
-      const checkElev = !onSlope;
-      if (solidStepBlocked(g, x0, z0, this.x, this.z, checkElev)) {
-        if (!solidStepBlocked(g, x0, z0, this.x, z0, checkElev)) { this.z = z0; this._laneZ = 0; this._curveZ = 0; }
-        else if (!solidStepBlocked(g, x0, z0, x0, this.z, checkElev)) { this.x = x0; this._laneX = 0; this._curveX = 0; }
+      const checkElev = !onSlope && !dive;
+      if (solidStepBlocked(g, x0, z0, this.x, this.z, checkElev, dive)) {
+        // If turning inertia (mx,mz) swung into a solid while the straight line to sp is clear, snap along sp.
+        const sdx = sp.x - x0, sdz = sp.z - z0, sd = hypot2(sdx, sdz), st = Math.min(stride, sd);
+        const sx = sd > 1e-6 ? x0 + (sdx / sd) * st : x0, sz = sd > 1e-6 ? z0 + (sdz / sd) * st : z0;
+        if (sd > 1e-6 && !solidStepBlocked(g, x0, z0, sx, sz, checkElev, dive)) {
+          this.x = sx; this.z = sz; this._mdirX = sdx / sd; this._mdirZ = sdz / sd;
+        } else if (!solidStepBlocked(g, x0, z0, this.x, z0, checkElev, dive)) { this.z = z0; this._laneZ = 0; this._curveZ = 0; }
+        else if (!solidStepBlocked(g, x0, z0, x0, this.z, checkElev, dive)) { this.x = x0; this._laneX = 0; this._curveX = 0; }
         else { this.x = x0; this.z = z0; this._laneX = 0; this._laneZ = 0; this._curveX = 0; this._curveZ = 0; }
       }
     }
@@ -1588,8 +1594,10 @@ export class Unit extends Entity {
     let cx = x0 + mx - this.x, cz = z0 + mz - this.z;
     const along = cx * av.fx + cz * av.fz;
     let latX = cx - along * av.fx, latZ = cz - along * av.fz;
-    // never shove a unit sideways across a wall, building, fence or ledge
-    if ((latX || latZ) && !this._laneFits(this.x, this.z, latX, latZ)) { latX = 0; latZ = 0; cx = along * av.fx; cz = along * av.fz; }
+    // never shove a unit sideways into a solid wall, building, fence or sheer ledge
+    if ((latX || latZ) && w.grid && solidStepBlocked(w.grid, this.x, this.z, this.x + latX, this.z + latZ, true, this.stance === 'dive')) {
+      latX = 0; latZ = 0; cx = along * av.fx; cz = along * av.fz;
+    }
     this.x += cx; this.z += cz;
     this._laneX += latX; this._laneZ += latZ; // (the along part: the track walked less)
     if (along < 0 && stride > 1e-6) {

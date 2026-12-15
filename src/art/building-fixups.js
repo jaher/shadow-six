@@ -280,14 +280,14 @@ function fixSnowNormals(root) {
 
 /** Opaque hessian/net drapes → alpha-cut camouflage netting tinted like the drape. */
 function fixBunkerNet(root, base, name) {
-  C.net ??= libTex(base, 'camo_netting_diff.png', true);
-  C.netNor ??= libTex(base, 'camo_netting_nor.jpg', false);
   const snow = /_snow/.test(name), drape = /^bunker_(desert|snow)$/.test(name), cache = new Map();
   let n = 0;
   for (const o of meshesOf(root)) {
     setMat(o, (m) => {
       if (!/kit:camo_netting/.test(m.name) && !(drape && /kit:hessian/.test(m.name))) return m;
       if (!cache.has(m)) {
+        C.net ??= libTex(base, 'camo_netting_diff.png', true);
+        C.netNor ??= libTex(base, 'camo_netting_nor.jpg', false);
         const tint = m.color.clone();
         if (snow) tint.lerp(new THREE.Color(0xe9ecee), 0.75); // winter nets: white-washed garnish
         const nm = new THREE.MeshStandardMaterial({
