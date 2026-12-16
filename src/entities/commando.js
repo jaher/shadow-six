@@ -316,6 +316,7 @@ export class Commando extends Unit {
     if (this.downed) return; // §C.6: he stays down until revived
     if (stance === 'crawl' && (this.carrying || this.buried || this.hidden || this.noCrawl)) return;
     if (this.diving && stance !== 'dive') return; // gear on: only the dive ability changes stance
+    if (this.world) this.world._dirtyT0 = true;
     super.setStance(stance); // stanceDown 0.5 s / stanceUp 0.6 s (Unit.setStance)
   }
 
@@ -329,6 +330,7 @@ export class Commando extends Unit {
   issue(order) {
     if (!this.alive || !this.world) return false;
     const w = this.world;
+    w._dirtyT0 = true;
     let ok = false;
     switch (order.type) {
       case 'move':
@@ -936,6 +938,8 @@ export class Commando extends Unit {
     this.currentActionTarget = null;
     this._savedAction = d.action ?? null; // resumed by save.restoreWorld once every entity is back
     this.pendingAbility = null;
+    this.cutWire = undefined;
+    this.decoy = undefined;
     this.jailId = d.jailId ?? null;
     this.y = d.y ?? this.y;
     this.armed = null;

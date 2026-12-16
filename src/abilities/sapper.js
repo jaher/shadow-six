@@ -410,6 +410,7 @@ export function cutHoleCells(world, site, cells = null) {
 
 /** The cut seen by the visuals (art/wire-cut.js): plain data, the sim never reads it back. */
 function cutState(c, world, phase, site, extra = {}) {
+  if (world && phase === 'done') world._irreversibleVisual = true;
   c.cutWire = { phase, t0: world.time ?? 0, dur: A.cutters, x: site.x, z: site.z, nx: site.nx, nz: site.nz, tx: site.tx, tz: site.tz,
     prone: c.stance === 'crawl', ...extra };
   return c.cutWire;

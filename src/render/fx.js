@@ -707,6 +707,17 @@ export class FX {
   /** Budget report of the library (null headless). */
   stats() { return this.vfx ? this.vfx.stats() : null; }
 
+  /** Clear transient particles/decals/trails for an in-place mission reset while keeping static chimneys & pools. */
+  reset() {
+    this.vfx?.clear?.();
+    this._trails.clear();
+    this._wrecks.clear();
+    this._explosives.clear();
+    this.items.length = 0;
+    this.time = 0;
+    this._tick = 0;
+  }
+
   dispose() {
     this.disposed = true;
     for (const u of this._unsub) if (typeof u === 'function') u();

@@ -94,7 +94,7 @@ import * as FxMod from './render/fx.js';
 import * as ConeMod from './render/vision-cone.js';
 import * as HudMod from './ui/hud.js';
 import * as AudioMod from './audio/audio.js';
-import { quickSave, quickLoad, saveSlot, loadSlot, autoSave } from './save.js';
+import { quickSave, quickLoad, saveSlot, loadSlot, autoSave, snapshot, restoreWorld, restoreFencePower, restorePhysicsLayer } from './save.js';
 import { probe as probeCone } from './ai/perception.js';
 import { mgMountFrame } from './render/mg-mount.js';
 import { ScopeMagnifier } from './render/scope-magnifier.js';
@@ -683,6 +683,15 @@ export class Game {
     // close any remaining un-uploaded ImageBitmaps on hidden LODs, staged ruins, and off-scene templates
     releaseIdleBitmaps(r.scene);
     this.lastLoad = { id: def.id, preset: r.presetName, ...lp };
+    // Capture clean tick-0 snapshot + listener baselines so Debug Video / replay can reset in place without reloading
+    world._irreversibleVisual = false;
+    world._dirtyT0 = false;
+    this._t0SubsLen = world._subs.length;
+    this._t0BelLen = world._belSubs.length;
+    this._t0Difficulty = this.difficulty ?? null;
+    this._t0DebugSig = this.debug?.defOptionsSig?.() ?? '';
+    this._t0WorldKeys = new Set(Object.keys(world));
+    this._t0SnapJson = safe(() => JSON.stringify(snapshot(this)), 't0 snapshot') || null;
     if (!this.manualTick) console.info(`[load] ${def.id} (${r.presetName}): ${(lp.bytes / 1e6).toFixed(1)} MB in ${lp.files} files, ${(lp.ms / 1000).toFixed(1)} s`);
     this._setState('briefing');
     resumeHdTextures(); // (full-size textures queued — by this load or the menu's diorama — once the loading screen is down)
@@ -965,6 +974,100 @@ export class Game {
     }
     this.world = null;
     this.mapHandle = null;
+    this._t0SnapJson = null;
+  }
+
+  /**
+   * Reset the currently loaded mission back to pristine tick 0 IN PLACE, reusing the loaded static scene, terrain,
+   * water, buildings, textures, shaders, and spatial chunks instead of tearing down and reloading the mission.
+   * Returns false if no tick-0 snapshot is available, difficulty / def-transform debug options changed, or an
+   * irreversible visual mutation occurred (destroyed building/prop or cut barbed wire), signalling the caller to
+   * fall back to a warm full reload.
+   * @returns {boolean}
+   */
+  resetMissionInPlace() {
+    const w = this.world, def = this.missionDef;
+    if (!w || !def || !this._t0SnapJson || w._irreversibleVisual) return false;
+    if ((this.difficulty ?? null) !== this._t0Difficulty) return false;
+    if ((this.debug?.defOptionsSig?.() ?? '') !== this._t0DebugSig) return false;
+
+    const resetViewAndSelection = () => {
+      this._queue = [];
+      this.accumulator = 0;
+      this.pendingEnd = null;
+      this._endFlags = {};
+      this.playerPaused = false;
+      this.cameraRig.reset();
+      this.cameraRig.setBounds(def.size[0], def.size[1]);
+      const apron = this.mapHandle?.terrain?.apron;
+      if (apron) this.cameraRig.setApron(apron.field.A, apron.range);
+      const cs = def.cameraStart || w.commandos[0] || { x: def.size[0] / 2, z: def.size[1] / 2 };
+      this.cameraController.setZoom(def.cameraStart?.zoom || CONFIG.camera.defaultZoom);
+      this.cameraController.centerOn(cs.x, cs.z);
+      this.input.reset?.();
+      const first = w.commandos.find((c) => c.alive);
+      if (first) this.input.select([first]);
+    };
+
+    // Fast path: mission is already at pristine tick 0 (e.g. clicking Video right after mission load)
+    if (w.tick === 0 && w.time === 0 && !w._dirtyT0 && !this.pendingEnd && !w.scriptFail && !this._queue.length && !w.setpieces?.started) {
+      this.events?.dropLate?.();
+      resetViewAndSelection();
+      return true;
+    }
+
+    let snap;
+    try { snap = JSON.parse(this._t0SnapJson); } catch { return false; }
+    if (!snap?.world) return false;
+
+    this.events?.dropLate?.();
+
+    // 1. Unsubscribe event & 20 Hz belTick listeners registered after tick 0 (setpieces, triggers, alarmFail, mission.script)
+    while (w._subs.length > (this._t0SubsLen ?? 0)) {
+      const off = w._subs.pop();
+      try { off?.(); } catch { /* ignore */ }
+    }
+    if (w._belSubs.length > (this._t0BelLen ?? 0)) {
+      w._belSubs.length = this._t0BelLen ?? 0;
+      w._belSnap = null;
+    }
+    if (w.setpieces) {
+      w.setpieces.started = false;
+      for (const p of w.setpieces.pieces || []) { p.inited = false; p._pendingLoad = null; }
+    }
+    // Remove any post-tick-0 ad-hoc properties stamped onto world by solutions/scripts (e.g. sneakTurns, _m19Car*)
+    if (this._t0WorldKeys) {
+      for (const k of Object.keys(w)) {
+        if (!this._t0WorldKeys.has(k)) delete w[k];
+      }
+    }
+    w.scriptFail = null;
+    w.missionTimer = null;
+
+    // 2. Clear transient projectiles, VFX, trails, ripples, and vision cones
+    for (const pr of [...(w.projectiles || [])]) w.remove(pr);
+    safe(() => w.fx?.reset?.(), 'fx reset');
+    safe(() => w.terrain?.terrain?.trails?.clear?.(), 'trails reset');
+    safe(() => w.water?.system?.ripples?._clear?.(), 'ripples reset');
+    if (this.cones) {
+      safe(() => this.cones.forced?.clear?.(), 'cones reset');
+      safe(() => this.cones.update?.(), 'cones update');
+    }
+
+    // 3. Restore deterministic tick-0 simulation state (entities, grid, RNG, stats, objectives, alarm, fences, physics)
+    Entity.nextId = 1;
+    restoreWorld(w, snap.world);
+    w.flushRemovals();
+    if (snap.alarm) w.alarm?.deserialize?.(snap.alarm);
+    restoreFencePower(w, snap.fencePower);
+    restorePhysicsLayer(w, snap);
+    w.rebuildSpatial();
+    for (const e of w.entities) e.snap?.();
+    w._dirtyT0 = false;
+
+    resetViewAndSelection();
+    this.events.emit('mission:reset', { mission: def, world: w });
+    return true;
   }
 
   /** briefing → playing. */
