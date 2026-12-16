@@ -811,7 +811,7 @@ export class DebugMode {
       if (!ok || !this.game.world || this.currentId !== id) throw new Error(`mission ${id} did not load`);
       if (this.game.state === 'paused') this.game.pause(false);
       const r = new W.Walkthrough(this.game, sol, wtFile, {
-        speed: keep.speed ?? W.DEFAULT_WALK_SPEED, captions: keep.captions ?? true, skipWaits: keep.skipWaits ?? true, free: !!keep.free,
+        speed: keep.speed ?? W.DEFAULT_WALK_SPEED, captions: keep.captions ?? true, skipWaits: keep.skipWaits ?? true, free: !!keep.free, barHidden: !!keep.barHidden,
         toMarker, toTime, toTimePause, intro: !toMarker && toTime == null, introWait, manualTickAfter: mt,
         // (always in the link: no speed means AUTO, so a fixed 1× is speed=1; AUTO is speed=auto)
         onSpeed: (s) => this._setUrl((q) => q.set('speed', String(s))),
