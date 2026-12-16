@@ -102,7 +102,7 @@ import { chunkLargeMeshes, chunkLargeMeshesG, releaseAllChunks } from './engine/
 import { DynamicResolution } from './engine/dynamic-res.js';
 import { sessionCache } from './engine/asset-cache.js';
 import { deferMaterialDisposal, flushMaterialDisposal, holdingMaterials } from './engine/program-keeper.js';
-import { TextureWarmer, releaseUnloadTextures, texturesLoading, texturesLoaded } from './engine/texture-memory.js';
+import { TextureWarmer, releaseUnloadTextures, releaseIdleBitmaps, texturesLoading, texturesLoaded } from './engine/texture-memory.js';
 import { compileAhead, framesInParts, firstUseAll } from './engine/parallel-compile.js';
 import { splitInstancedMaterials } from './engine/program-variants.js';
 import { runSliced, runSync, due, nextTask } from './engine/slice.js';
@@ -680,6 +680,8 @@ export class Game {
     this.textureWarmer ||= new TextureWarmer(r.renderer);
     this.textureWarmer.clear();
     this.textureWarmer.add(r.scene);
+    // close any remaining un-uploaded ImageBitmaps (hidden LODs, staged ruins, off-scene templates) to encoded <img> stand-ins
+    releaseIdleBitmaps();
     this.lastLoad = { id: def.id, preset: r.presetName, ...lp };
     if (!this.manualTick) console.info(`[load] ${def.id} (${r.presetName}): ${(lp.bytes / 1e6).toFixed(1)} MB in ${lp.files} files, ${(lp.ms / 1000).toFixed(1)} s`);
     this._setState('briefing');

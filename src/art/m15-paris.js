@@ -16,6 +16,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from '../engine/glb-gzip.js';
+import { keepEncodedImages } from '../engine/texture-memory.js';
+import { scoped, scopedMemo, touch, sceneBytes, disposeScene, textureBytes } from '../engine/scoped-assets.js';
 import { dressingMaterial, dressingTextureSet } from './dressing.js';
 import { antiTile } from './anti-tiling.js';
 import { createVehicleVisual, vehicleLibraryReady, resolveVehicle } from './vehicle-library.js';
@@ -44,10 +46,14 @@ const ZF_STEP = 0.002;
 
 const GLB_CACHE = new Map();
 const MAT_CACHE = new Map();
+const SHARED_PARIS_TEX = new WeakSet();
 let loader = null;
 
 function getLoader() {
-  if (!loader) loader = new GLTFLoader();
+  if (!loader) {
+    loader = new GLTFLoader();
+    loader.register(keepEncodedImages); // releases GLB binary buffers + parser caches after parse
+  }
   return loader;
 }
 
@@ -1924,8 +1930,14 @@ const PAINTED_IRON_SETS = new Map();
 /** Cached makePaintedIronPBR: materials that differ only by paint colour share one texture set. */
 function paintedIronSet(o) {
   const k = JSON.stringify(o);
-  if (!PAINTED_IRON_SETS.has(k)) PAINTED_IRON_SETS.set(k, makePaintedIronPBR(o));
-  return PAINTED_IRON_SETS.get(k);
+  return scopedMemo('paris:iron', PAINTED_IRON_SETS, k, () => {
+    const set = makePaintedIronPBR(o);
+    for (const t of Object.values(set)) if (t?.isTexture) SHARED_PARIS_TEX.add(t);
+    return set;
+  }, {
+    bytes: (set) => Object.values(set || {}).reduce((s, t) => s + (t?.isTexture ? textureBytes(t) : 0), 0),
+    free: (set) => { for (const t of Object.values(set || {})) if (t?.isTexture) { SHARED_PARIS_TEX.delete(t); t.dispose(); } },
+  });
 }
 function makePaintedIronPBR({ seed = 1944, base = [232, 226, 216], plates = null, rivets = 4, chips = 90, streaks = 70,
   rust = 0.22, soot = 0.20, waterline = 0, rustRGB = '112,58,30', sootRGB = '44,38,34', chipRGB = '52,42,36', primerRGB = '128,52,34' } = {}) {
@@ -2507,7 +2519,7 @@ function tintedDressing(baseName, colorHex, opts = {}) {
 /** Resolve a Blender GLB material name to a high-detail 1944 weathered Shadow Six PBR material. */
 export function parisMaterial(rawName) {
   const key = String(rawName || 'stone_limestone').replace(/\.\d+$/, '');
-  if (MAT_CACHE.has(key)) return MAT_CACHE.get(key);
+  if (MAT_CACHE.has(key)) { touch(`paris:mat:${key}`); return MAT_CACHE.get(key); }
   let m;
   switch (key) {
     // 1940s "Brun Tour Eiffel" weathered riveted wrought iron
@@ -3427,6 +3439,17 @@ export function parisMaterial(rawName) {
     m.side = THREE.DoubleSide;
   }
   MAT_CACHE.set(key, m);
+  let texB = 0;
+  const ownTex = [];
+  for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap', 'emissiveMap', 'bumpMap']) {
+    const t = m[k];
+    if (t?.isCanvasTexture && !SHARED_PARIS_TEX.has(t)) { ownTex.push(t); texB += textureBytes(t); }
+  }
+  scoped(`paris:mat:${key}`, m, { bytes: texB, free: (mat) => {
+    if (MAT_CACHE.get(key) === mat) MAT_CACHE.delete(key);
+    for (const t of ownTex) t.dispose();
+    mat.dispose();
+  } });
   return m;
 }
 
@@ -3911,9 +3934,19 @@ export function mergeParisOverlay(root, over) {
 /** Load and cache a Blender-authored Paris GLB with Shadow Six PBR materials applied. */
 function loadParisGLB(file) {
   if (!HAS_DOM) return Promise.resolve(new THREE.Group());
-  if (GLB_CACHE.has(file)) return GLB_CACHE.get(file).then((g) => g.clone(true));
+  const ck = `paris:glb:${file}`;
+  if (GLB_CACHE.has(file)) { touch(ck); return GLB_CACHE.get(file).then((g) => g.clone(true)); }
   const planP = parisCoplanarPlan(file);
   const p = new Promise((resolve, reject) => {
+    const finish = (root) => {
+      if (GLB_CACHE.get(file) === p) {
+        scoped(ck, root, {
+          bytes: sceneBytes(root, () => true),
+          free: (g) => { if (GLB_CACHE.get(file) === p) GLB_CACHE.delete(file); disposeScene(g, () => true); },
+        });
+      }
+      resolve(root);
+    };
     getLoader().load(`${PARIS_BASE}${file}`, async (gltf) => {
       const root = gltf.scene || new THREE.Group();
       root.traverse((o) => {
@@ -3930,17 +3963,17 @@ function loadParisGLB(file) {
       // (a plan that fails to apply leaves the model as authored: never the load)
       try { await applyParisCoplanarPlan(root, file, await planP); } catch (err) { console.warn(`[m15-paris] ${file}: coplanar plan not applied`, err); }
       const ovl = PASS1_OVERLAY[file];
-      if (!ovl) { resolve(root); return; }
+      if (!ovl) { finish(root); return; }
       loadParisGLB(ovl).then((over) => {
         const left = PASS1_MERGE.has(file) ? mergeParisOverlay(root, over) : null;
-        if (left && !left.length) { resolve(root); return; }
+        if (left && !left.length) { finish(root); return; }
         const grp = new THREE.Group();
         grp.name = 'paris:pass1_overlay';
         grp.userData.clip = false;   // drawn only: no nav / overhead / sight / top measure reads it
         grp.add(over);
         root.add(grp);
-        resolve(root);
-      }, () => resolve(root));
+        finish(root);
+      }, () => finish(root));
     }, undefined, reject);
   });
   GLB_CACHE.set(file, p);

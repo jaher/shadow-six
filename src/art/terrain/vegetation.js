@@ -660,14 +660,29 @@ export const VEGETATION_STRIPS = Object.freeze(STRIP_SPECS.map(([n]) => stripFil
 export const vegetationStripUrls = (base = new URL('../../../assets/terrain/', import.meta.url).href) => VEGETATION_STRIPS.map((f) => base + f)
   .filter((u) => !cache.hasPrefix(`strip:${u}|`)); // decoded already: no fetch will come
 
+const DUMMY_ARRAY_TEX = (() => {
+  const t = new THREE.DataArrayTexture(new Uint8Array([128, 128, 255, 255]), 1, 1, 1);
+  t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
+  t.needsUpdate = true;
+  return t;
+})();
+
 export async function createVegetation(scene, placements, theater = 'temperate', opts = {}) {
   const base = opts.assetBase || new URL('../../../assets/terrain/', import.meta.url).href;
+  // Skip loading foliage or needle strips when this forest has zero trees of that kind (saves 28–84 MB GPU VRAM).
+  const needConifer = placements.some((p) => SPECIES[p.species]?.kind === 'conifer');
+  const needLeaf = placements.some((p) => { const k = SPECIES[p.species]?.kind; return k && k !== 'conifer'; });
+  const needStrip = (i) => (i === 4 || i === 5 ? needConifer : i === 0 || i === 3 ? needLeaf : true);
   // (foliage: grid of 512 px tiles; foliage_n — rg normal, b coverage, a per-leaf ids — of 256 px tiles; the half copies
   // halve the tiles)
-  const strips = await Promise.all(STRIP_SPECS.map(([n, srgb, alpha, tile]) => loadStrip(base + stripFile(n, HALF_STRIPS), srgb, alpha, tile && halved(n, HALF_STRIPS) ? tile / 2 : tile)));
+  const strips = await Promise.all(STRIP_SPECS.map(([n, srgb, alpha, tile], i) => (
+    needStrip(i)
+      ? loadStrip(base + stripFile(n, HALF_STRIPS), srgb, alpha, tile && halved(n, HALF_STRIPS) ? tile / 2 : tile)
+      : Promise.resolve(DUMMY_ARRAY_TEX)
+  )));
   const [lAlb, bAlb, bNor, lNor, nAlb, nNor] = strips;
   let gone = false;
-  const small = (i) => halved(STRIP_SPECS[i][0], HALF_STRIPS) && !strips[i].userData.hdUpgraded;
+  const small = (i) => needStrip(i) && halved(STRIP_SPECS[i][0], HALF_STRIPS) && !strips[i].userData.hdUpgraded;
   if (strips.some((t, i) => small(i))) {
     // the originals after the loading screen, in the HD queue, one strip at a time, swapped in place
     const full = STRIP_SPECS.map(([n]) => base + stripFile(n, false));

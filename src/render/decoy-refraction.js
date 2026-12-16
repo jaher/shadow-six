@@ -122,8 +122,12 @@ export class RefractionPass extends Pass {
   }
 
   setSize(w, h) {
-    this.colorRT.setSize(w, h);
-    this.depthRT.setSize(w, h);
+    // Lazy-allocate: keep 1×1 until decoy waves are actually on screen (saves 11–25 MB GPU VRAM when idle).
+    this._w = w; this._h = h;
+    if (!(this.waves?.drawn?.length > 0) && (this.colorRT.width > 1 || this.colorRT.height > 1)) {
+      this.colorRT.setSize(1, 1);
+      this.depthRT.setSize(1, 1);
+    }
   }
 
   /** Quad `q` into `target`, only inside the pixel rectangle `r` ([x0, y0, x1, y1]). */
@@ -139,9 +143,18 @@ export class RefractionPass extends Pass {
     const W = this.waves, cam = this.eng?.camera, warm = this.warm;
     this.draws = 0;
     const n = warm ? 0 : W?.drawn.length || 0;
-    if (!cam || !readBuffer.depthTexture || !(n || warm) || !(this.gain > 0)) return;
+    if (!cam || !readBuffer.depthTexture || !(n || warm) || !(this.gain > 0)) {
+      if (this.colorRT.width > 1 || this.colorRT.height > 1) {
+        this.colorRT.setSize(1, 1);
+        this.depthRT.setSize(1, 1);
+      }
+      return;
+    }
     const w = readBuffer.width, h = readBuffer.height;
-    if (this.colorRT.width !== w || this.colorRT.height !== h) this.setSize(w, h);
+    if (this.colorRT.width !== w || this.colorRT.height !== h) {
+      this.colorRT.setSize(w, h);
+      this.depthRT.setSize(w, h);
+    }
     const ortho = cam.projectionMatrix.elements[15] === 1, U = this.refract.material.uniforms, E = cam.projectionMatrix.elements;
     const un = this._union, rc = this._rect;
     if (warm) { un[0] = un[1] = 0; un[2] = un[3] = Math.min(4, w, h); } else { un[0] = w; un[1] = h; un[2] = un[3] = 0; }

@@ -26,6 +26,8 @@ import { registerHdTexture } from './hd-textures.js';
 const encoded = new WeakMap(); // ImageBitmap → Blob (its file bytes)
 const swapping = new WeakSet(); // sources whose <img> stand-in is loading
 const watched = new WeakSet(); // textures with the release hook
+const uploaded = new WeakSet(); // sources that have completed at least one GPU upload
+const watchedBitmaps = new Set(); // WeakRef<Texture>: live watched textures that may still hold an ImageBitmap
 const holding = new WeakSet(); // sources still holding a decoded copy that goes after their first upload
 const reloadOf = new WeakMap(); // data texture → reload()
 const released = new Set(); // WeakRef<Texture>: data textures whose array was dropped (reloaded on a restored context)
@@ -84,9 +86,35 @@ export function watchTexture(texture) {
   if (!texture?.isTexture || watched.has(texture) || !encoded.has(texture.source?.data)) return texture;
   watched.add(texture);
   holding.add(texture.source);
+  watchedBitmaps.add(new WeakRef(texture));
   const prev = texture.onUpdate;
-  texture.onUpdate = function (t) { prev?.call(this, t); afterUpload(t); };
+  texture.onUpdate = function (t) { prev?.call(this, t); uploaded.add(t.source); afterUpload(t); };
   return texture;
+}
+
+/**
+ * Swap a watched texture's decoded ImageBitmap for an encoded <img> stand-in without uploading it to the GPU.
+ * Frees the uncompressed RGBA decode in RAM while keeping the original file bytes ready for Three.js's first upload.
+ */
+export function releaseBitmapToImg(texture) {
+  if (!texture?.isTexture) return;
+  afterUpload(texture);
+}
+
+/**
+ * Release every still-decoded ImageBitmap that has not been uploaded (hidden LODs, staged ruins, off-scene templates,
+ * un-drawn variants): each becomes its encoded <img> stand-in so it holds ~5 % of the RAM and occupies 0 GPU bytes
+ * until actually drawn. Pixel-identical on first draw.
+ */
+export function releaseIdleBitmaps() {
+  let n = 0;
+  for (const ref of [...watchedBitmaps]) {
+    const t = ref.deref();
+    if (!t || !isBitmap(t.source?.data)) { watchedBitmaps.delete(ref); continue; }
+    afterUpload(t);
+    n++;
+  }
+  return n;
 }
 
 /** Watch every texture of the materials under `root` (a loaded glTF scene). */
@@ -441,16 +469,20 @@ const TEX_KEYS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', '
 export class TextureWarmer {
   constructor(renderer) { this.renderer = renderer; this.queue = []; this.done = 0; }
 
-  /** Queue every texture under `root` (materials and shader uniforms) still holding a decoded copy. */
+  /** Queue every texture on visible objects under `root` still needing an upload (hidden LODs / wrecks stay off GPU). */
   add(root) {
     const seen = new Set(this.queue);
-    const take = (t) => { if (t?.isTexture && !seen.has(t) && holding.has(t.source)) { seen.add(t); this.queue.push(t); } };
-    root?.traverse?.((o) => {
+    const needs = (t) => t?.isTexture && !seen.has(t) && (holding.has(t.source) || (watched.has(t) && !uploaded.has(t.source)));
+    const take = (t) => { if (needs(t)) { seen.add(t); this.queue.push(t); } };
+    const walk = (o) => {
+      if (!o || o.visible === false) return;
       for (const m of o.material ? [].concat(o.material) : []) {
         for (const k of TEX_KEYS) take(m[k]);
         for (const u of Object.values(m.uniforms || {})) take(u?.value);
       }
-    });
+      if (o.children) for (let i = 0; i < o.children.length; i++) walk(o.children[i]);
+    };
+    walk(root);
     return this.queue.length;
   }
 
@@ -463,7 +495,7 @@ export class TextureWarmer {
     const t0 = performance.now();
     while (this.queue.length) {
       const t = this.queue.shift();
-      if (!holding.has(t.source)) continue; // released meanwhile (drawn, or a sibling clone was)
+      if (!holding.has(t.source) && uploaded.has(t.source)) continue; // already uploaded (drawn, or a sibling clone was)
       try { r.initTexture(t); this.done++; } catch (e) { console.warn('[texture-memory] upload failed', e); }
       if (performance.now() - t0 >= budgetMs) break;
     }
