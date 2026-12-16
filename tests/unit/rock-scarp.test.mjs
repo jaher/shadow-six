@@ -208,3 +208,37 @@ test('rock-scarp: scarpRampEmbankment meets the ground plumb (zero z-fight cross
     assert.equal(bad, 0, `${m.name}: ${bad} triangles slanting through the ground band`);
   }
 });
+
+test('rock-scarp: cliff-top crest transitions weld rim normals across face/cap and carry vertex-coloured lip feathering', async () => {
+  const { scarpTopMaterial } = await import('../../src/art/rock-scarp.js');
+  // 1. naturalCliffG: rim ring normals between gFace and gCap are welded (no 90° shading crease)
+  const { m, p } = cliffOf('m13', 'rocks_se');
+  const nat = buildCliff({ ...p, theater: m.theater });
+  const gFace = nat.children[0].geometry, gCap = nat.children[1].geometry;
+  const fP = gFace.attributes.position, fN = gFace.attributes.normal;
+  const cP = gCap.attributes.position, cN = gCap.attributes.normal;
+  // Find matching rim vertices between gCap's first 16 rim vertices and gFace
+  let matched = 0, welded = 0;
+  for (let i = 0; i < Math.min(24, cP.count); i++) {
+    const cx = cP.getX(i), cy = cP.getY(i), cz = cP.getZ(i);
+    for (let j = 0; j < fP.count; j++) {
+      if (Math.hypot(fP.getX(j) - cx, fP.getY(j) - cy, fP.getZ(j) - cz) < 1e-4) {
+        matched++;
+        const dot = fN.getX(j) * cN.getX(i) + fN.getY(j) * cN.getY(i) + fN.getZ(j) * cN.getZ(i);
+        if (dot > 0.99) welded++;
+        break;
+      }
+    }
+  }
+  assert.ok(matched >= 10 && welded === matched, `naturalCliffG rim normals welded (${welded}/${matched})`);
+
+  // 2. terrainScarpG: scarpTopMaterial enables vertex colours and kit:scarp_top carries colour feathering on its 5-row lip
+  assert.equal(scarpTopMaterial('sand', 'desert').vertexColors, true, 'scarpTopMaterial enables vertexColors');
+  const sc = terrainScarp([[0, 0], [30, 0], [30, 20], [0, 20]], 4, { id: 'lip_feather', theater: 'desert' });
+  const topMesh = sc.children.find((q) => q.name === 'kit:scarp_top');
+  const col = topMesh.geometry.attributes.color;
+  assert.ok(col && col.count === topMesh.geometry.attributes.position.count, 'kit:scarp_top carries vertex colours');
+  let minR = 1, maxR = 0;
+  for (let i = 0; i < col.count; i++) { const r = col.getX(i); if (r < minR) minR = r; if (r > maxR) maxR = r; }
+  assert.ok(maxR > 0.98 && minR < 0.92, `lip feathers top ground (${maxR.toFixed(2)}) into caprock (${minR.toFixed(2)})`);
+});

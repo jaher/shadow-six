@@ -16,6 +16,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from '../engine/glb-gzip.js';
+import { keepEncodedImages } from '../engine/texture-memory.js';
+import { scoped, scopedMemo, touch, sceneBytes, disposeScene, textureBytes } from '../engine/scoped-assets.js';
+import { addDepthMerge } from '../engine/depth-merge.js';
 import { dressingMaterial, dressingTextureSet } from './dressing.js';
 import { antiTile } from './anti-tiling.js';
 import { createVehicleVisual, vehicleLibraryReady, resolveVehicle } from './vehicle-library.js';
@@ -44,10 +47,14 @@ const ZF_STEP = 0.002;
 
 const GLB_CACHE = new Map();
 const MAT_CACHE = new Map();
+const SHARED_PARIS_TEX = new WeakSet();
 let loader = null;
 
 function getLoader() {
-  if (!loader) loader = new GLTFLoader();
+  if (!loader) {
+    loader = new GLTFLoader();
+    loader.register(keepEncodedImages); // releases GLB binary buffers + parser caches after parse
+  }
   return loader;
 }
 
@@ -1924,8 +1931,14 @@ const PAINTED_IRON_SETS = new Map();
 /** Cached makePaintedIronPBR: materials that differ only by paint colour share one texture set. */
 function paintedIronSet(o) {
   const k = JSON.stringify(o);
-  if (!PAINTED_IRON_SETS.has(k)) PAINTED_IRON_SETS.set(k, makePaintedIronPBR(o));
-  return PAINTED_IRON_SETS.get(k);
+  return scopedMemo('paris:iron', PAINTED_IRON_SETS, k, () => {
+    const set = makePaintedIronPBR(o);
+    for (const t of Object.values(set)) if (t?.isTexture) SHARED_PARIS_TEX.add(t);
+    return set;
+  }, {
+    bytes: (set) => Object.values(set || {}).reduce((s, t) => s + (t?.isTexture ? textureBytes(t) : 0), 0),
+    free: (set) => { for (const t of Object.values(set || {})) if (t?.isTexture) { SHARED_PARIS_TEX.delete(t); t.dispose(); } },
+  });
 }
 function makePaintedIronPBR({ seed = 1944, base = [232, 226, 216], plates = null, rivets = 4, chips = 90, streaks = 70,
   rust = 0.22, soot = 0.20, waterline = 0, rustRGB = '112,58,30', sootRGB = '44,38,34', chipRGB = '52,42,36', primerRGB = '128,52,34' } = {}) {
@@ -2507,7 +2520,7 @@ function tintedDressing(baseName, colorHex, opts = {}) {
 /** Resolve a Blender GLB material name to a high-detail 1944 weathered Shadow Six PBR material. */
 export function parisMaterial(rawName) {
   const key = String(rawName || 'stone_limestone').replace(/\.\d+$/, '');
-  if (MAT_CACHE.has(key)) return MAT_CACHE.get(key);
+  if (MAT_CACHE.has(key)) { touch(`paris:mat:${key}`); return MAT_CACHE.get(key); }
   let m;
   switch (key) {
     // 1940s "Brun Tour Eiffel" weathered riveted wrought iron
@@ -3427,6 +3440,17 @@ export function parisMaterial(rawName) {
     m.side = THREE.DoubleSide;
   }
   MAT_CACHE.set(key, m);
+  let texB = 0;
+  const ownTex = [];
+  for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap', 'emissiveMap', 'bumpMap']) {
+    const t = m[k];
+    if (t?.isCanvasTexture && !SHARED_PARIS_TEX.has(t)) { ownTex.push(t); texB += textureBytes(t); }
+  }
+  scoped(`paris:mat:${key}`, m, { bytes: texB, free: (mat) => {
+    if (MAT_CACHE.get(key) === mat) MAT_CACHE.delete(key);
+    for (const t of ownTex) t.dispose();
+    mat.dispose();
+  } });
   return m;
 }
 
@@ -3911,9 +3935,19 @@ export function mergeParisOverlay(root, over) {
 /** Load and cache a Blender-authored Paris GLB with Shadow Six PBR materials applied. */
 function loadParisGLB(file) {
   if (!HAS_DOM) return Promise.resolve(new THREE.Group());
-  if (GLB_CACHE.has(file)) return GLB_CACHE.get(file).then((g) => g.clone(true));
+  const ck = `paris:glb:${file}`;
+  if (GLB_CACHE.has(file)) { touch(ck); return GLB_CACHE.get(file).then((g) => g.clone(true)); }
   const planP = parisCoplanarPlan(file);
   const p = new Promise((resolve, reject) => {
+    const finish = (root) => {
+      if (GLB_CACHE.get(file) === p) {
+        scoped(ck, root, {
+          bytes: sceneBytes(root, () => true),
+          free: (g) => { if (GLB_CACHE.get(file) === p) GLB_CACHE.delete(file); disposeScene(g, () => true); },
+        });
+      }
+      resolve(root);
+    };
     getLoader().load(`${PARIS_BASE}${file}`, async (gltf) => {
       const root = gltf.scene || new THREE.Group();
       root.traverse((o) => {
@@ -3930,17 +3964,17 @@ function loadParisGLB(file) {
       // (a plan that fails to apply leaves the model as authored: never the load)
       try { await applyParisCoplanarPlan(root, file, await planP); } catch (err) { console.warn(`[m15-paris] ${file}: coplanar plan not applied`, err); }
       const ovl = PASS1_OVERLAY[file];
-      if (!ovl) { resolve(root); return; }
+      if (!ovl) { finish(root); return; }
       loadParisGLB(ovl).then((over) => {
         const left = PASS1_MERGE.has(file) ? mergeParisOverlay(root, over) : null;
-        if (left && !left.length) { resolve(root); return; }
+        if (left && !left.length) { finish(root); return; }
         const grp = new THREE.Group();
         grp.name = 'paris:pass1_overlay';
         grp.userData.clip = false;   // drawn only: no nav / overhead / sight / top measure reads it
         grp.add(over);
         root.add(grp);
-        resolve(root);
-      }, () => resolve(root));
+        finish(root);
+      }, () => finish(root));
     }, undefined, reject);
   });
   GLB_CACHE.set(file, p);
@@ -6465,6 +6499,12 @@ async function buildParisLivingCity(world) {
       if (en < 0.3) return null;
       return { a: ((j.x - cx) * j.nx + (j.z - cz) * j.nz) / en, b: -(-ez * j.nx + ex * j.nz) / en };
     };
+    const castGeos = [], recvGeos = [];
+    const bakeQuay = (geo, x, y, z, ry, list) => {
+      if (ry) geo.rotateY(ry);
+      geo.translate(x, y, z);
+      list.push(geo);
+    };
     blocks.forEach((bk, k) => {
       const { sg, mx, mz } = bk;
       const segL = sg.L / sg.steps;
@@ -6490,37 +6530,37 @@ async function buildParisLivingCity(world) {
         strip = paintGeo(partGeo(segL + 0.25, top + 0.3, 0.03, 1.995, (b) => b.par), [0.25 * a, 0.3 * a, 0.21 * a]);
         strip.translate(0, (top - 0.3) / 2 + 0.97, waterSide * 1.275);   // into the wall's frame (centre 0.72 m out, y −0.97)
       }
-      const wall = new THREE.Mesh(dressQuayWall(paintGeo(partGeo(segL + 0.25, 2.46, 2.50, 0.72, () => true), quayTone(0.76, 0.1, 0.015)),
-        segL, waterSide, bk.par, quayDressCount++, strip), quayGraniteMat);
-      wall.position.set(mx + wnx * 0.72, -0.97, mz + wnz * 0.72);
-      wall.rotation.y = ang;
-      wall.castShadow = true; wall.receiveShadow = true;
-      g.add(wall);
+      const wallGeo = dressQuayWall(paintGeo(partGeo(segL + 0.25, 2.46, 2.50, 0.72, () => true), quayTone(0.76, 0.1, 0.015)),
+        segL, waterSide, bk.par, quayDressCount++, strip);
+      bakeQuay(wallGeo, mx + wnx * 0.72, -0.97, mz + wnz * 0.72, ang, castGeos);
       // Submerged cool-grey granite riverside footing sitting cleanly UNDERWATER (top y=-0.34 m -> ZERO stark dark stripe at the waterline!)
       if (bk.foot) {
-        const foot = new THREE.Mesh(paintGeo(partGeo(segL + 0.35, 1.90, 2.60, 1.95, (b) => b.foot), quayTone(0.62, 0.06, 0.01)), quayGraniteMat);
-        foot.position.set(mx + wnx * 1.95, -1.29, mz + wnz * 1.95);
-        foot.rotation.y = ang;
-        foot.receiveShadow = true;
-        g.add(foot);
+        const footGeo = paintGeo(partGeo(segL + 0.35, 1.90, 2.60, 1.95, (b) => b.foot), quayTone(0.62, 0.06, 0.01));
+        bakeQuay(footGeo, mx + wnx * 1.95, -1.29, mz + wnz * 1.95, ang, recvGeos);
       }
       // Cool weathered grey granite overhanging quay coping stone (+0.24 .. +0.34 m) covering dry-side curb joint seamlessly
-      const cope = new THREE.Mesh(paintGeo(partGeo(segL + 0.22, 0.12, 1.75, 0.12, () => true), quayTone(0.93, 0.1, 0)), quayGraniteMat);
-      cope.position.set(mx + wnx * 0.12, 0.29, mz + wnz * 0.12);
-      cope.rotation.y = ang;
-      cope.receiveShadow = true;
-      g.add(cope);
+      const copeGeo = paintGeo(partGeo(segL + 0.22, 0.12, 1.75, 0.12, () => true), quayTone(0.93, 0.1, 0));
+      bakeQuay(copeGeo, mx + wnx * 0.12, 0.29, mz + wnz * 0.12, ang, recvGeos);
       // Low Parisian cool-grey granite quay parapet (+0.34 .. +0.92 m) stopping CRISP & FLUSH at all 16 bridgeheads & 3 water-steps!
       if (bk.par) {
         // (canal-edges lane: each block's top a centimetre or two off its neighbours', set by hand, not by a machine)
         const parH = 0.545 + quayRng() * 0.03;
-        const par = new THREE.Mesh(paintGeo(partGeo(segL + 0.08, parH, 0.48, 0, (b) => b.par), quayTone(0.98, 0.14, 0)), quayGraniteMat);
-        par.position.set(mx, 0.35 + parH / 2, mz);
-        par.rotation.y = ang;
-        par.castShadow = true; par.receiveShadow = true;
-        g.add(par);
+        const parGeo = paintGeo(partGeo(segL + 0.08, parH, 0.48, 0, (b) => b.par), quayTone(0.98, 0.14, 0));
+        bakeQuay(parGeo, mx, 0.35 + parH / 2, mz, ang, castGeos);
       }
     });
+    const emitQuay = (list, cast) => {
+      if (!list.length) return;
+      const merged = mergeGeometries(list, false);
+      for (const geo of list) geo.dispose();
+      if (!merged) return;
+      const mesh = new THREE.Mesh(merged, quayGraniteMat);
+      mesh.castShadow = cast;
+      mesh.receiveShadow = true;
+      g.add(mesh);
+    };
+    emitQuay(castGeos, true);
+    emitQuay(recvGeos, false);
   };
   // (load slicing, fix round 2: the quay blocks — cut at their joints, a little dearer than plain boxes — in a task of
   // their own, neither the Paris art build's nor the trees' and cars')
@@ -6850,50 +6890,47 @@ async function buildParisLivingCity(world) {
 
   if (benchPts.length) {
     // Authentic Parisian slatted "Banc Davioud": 3 spaced warm-oak/painted-green seat planks, 2 tilted backrest slats & dark cast-iron armrests/legs (NEVER a flat green box!)
+    // Merged per (material, castShadow) into 3 InstancedMeshes instead of 11 (pixel-identical transforms & shadows).
     const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c4a34, roughness: 0.84, metalness: 0.04, name: 'paris:bench_slats' });
     const slatG = new THREE.BoxGeometry(1.82, 0.055, 0.115);
     const legG  = new THREE.BoxGeometry(0.085, 0.48, 0.52);
     const armG  = new THREE.BoxGeometry(0.07, 0.24, 0.44);
     const postG = new THREE.BoxGeometry(0.075, 0.44, 0.08);
-    const imS1 = new THREE.InstancedMesh(slatG, benchWoodMat, benchPts.length);
-    const imS2 = new THREE.InstancedMesh(slatG, benchWoodMat, benchPts.length);
-    const imS3 = new THREE.InstancedMesh(slatG, benchWoodMat, benchPts.length);
-    const imB1 = new THREE.InstancedMesh(slatG, benchWoodMat, benchPts.length);
-    const imB2 = new THREE.InstancedMesh(slatG, benchWoodMat, benchPts.length);
-    const imLegL = new THREE.InstancedMesh(legG, darkIronMat, benchPts.length);
-    const imLegR = new THREE.InstancedMesh(legG, darkIronMat, benchPts.length);
-    const imArmL = new THREE.InstancedMesh(armG, darkIronMat, benchPts.length);
-    const imArmR = new THREE.InstancedMesh(armG, darkIronMat, benchPts.length);
-    const imPostL = new THREE.InstancedMesh(postG, darkIronMat, benchPts.length);
-    const imPostR = new THREE.InstancedMesh(postG, darkIronMat, benchPts.length);
-    imS1.castShadow = imS2.castShadow = imS3.castShadow = imB1.castShadow = imB2.castShadow = true;
-    imLegL.castShadow = imLegR.castShadow = true;
-    const setInst = (im, i, p, lx, ly, lz, rx = 0) => {
-      const ca = Math.cos(p.ry), sa = Math.sin(p.ry);
-      dummy.position.set(p.x + ca * lx + sa * lz, ly, p.z - sa * lx + ca * lz);
+    const part = (src, lx, ly, lz, rx = 0) => { const g2 = src.clone(); if (rx) g2.rotateX(rx); g2.translate(lx, ly, lz); return g2; };
+    const mergeParts = (arr) => { const m = mergeGeometries(arr, false); for (const a of arr) a.dispose(); return m; };
+    const slatsMerged = mergeParts([
+      part(slatG, 0, 0.46,  0.155, 0),
+      part(slatG, 0, 0.455, 0.000, 0),
+      part(slatG, 0, 0.46, -0.155, 0),
+      part(slatG, 0, 0.67, -0.22, -1.36),
+      part(slatG, 0, 0.83, -0.26, -1.36),
+    ]);
+    const legsMerged = mergeParts([
+      part(legG,  0.74, 0.24, 0, 0),
+      part(legG, -0.74, 0.24, 0, 0),
+    ]);
+    const trimMerged = mergeParts([
+      part(armG,   0.86, 0.56,  0.02,  0),
+      part(armG,  -0.86, 0.56,  0.02,  0),
+      part(postG,  0.74, 0.66, -0.23, -0.20),
+      part(postG, -0.74, 0.66, -0.23, -0.20),
+    ]);
+    slatG.dispose(); legG.dispose(); armG.dispose(); postG.dispose();
+    const imSlats = new THREE.InstancedMesh(slatsMerged, benchWoodMat, benchPts.length);
+    const imLegs  = new THREE.InstancedMesh(legsMerged, darkIronMat, benchPts.length);
+    const imTrim  = new THREE.InstancedMesh(trimMerged, darkIronMat, benchPts.length);
+    imSlats.castShadow = true;
+    imLegs.castShadow = true;
+    benchPts.forEach((p, i) => {
+      dummy.position.set(p.x, 0, p.z);
       dummy.rotation.set(0, p.ry, 0);
-      if (rx) dummy.rotateX(rx);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
-      im.setMatrixAt(i, dummy.matrix);
-    };
-    benchPts.forEach((p, i) => {
-      // 3 distinct spaced seat planks with visible daylight slits
-      setInst(imS1, i, p, 0, 0.46,  0.155, 0);
-      setInst(imS2, i, p, 0, 0.455, 0.000, 0);
-      setInst(imS3, i, p, 0, 0.46, -0.155, 0);
-      // 2 tilted backrest planks with visible gap above seat
-      setInst(imB1, i, p, 0, 0.67, -0.22, -1.36);
-      setInst(imB2, i, p, 0, 0.83, -0.26, -1.36);
-      // Cast-iron scrolled side frames, armrests & backrest stanchions
-      setInst(imLegL, i, p,  0.74, 0.24, 0, 0);
-      setInst(imLegR, i, p, -0.74, 0.24, 0, 0);
-      setInst(imArmL, i, p,  0.86, 0.56, 0.02, 0);
-      setInst(imArmR, i, p, -0.86, 0.56, 0.02, 0);
-      setInst(imPostL, i, p,  0.74, 0.66, -0.23, -0.20);
-      setInst(imPostR, i, p, -0.74, 0.66, -0.23, -0.20);
+      imSlats.setMatrixAt(i, dummy.matrix);
+      imLegs.setMatrixAt(i, dummy.matrix);
+      imTrim.setMatrixAt(i, dummy.matrix);
     });
-    for (const im of [imS1, imS2, imS3, imB1, imB2, imLegL, imLegR, imArmL, imArmR, imPostL, imPostR]) {
+    for (const im of [imSlats, imLegs, imTrim]) {
       im.instanceMatrix.needsUpdate = true; g.add(im);
     }
   }
@@ -8459,6 +8496,7 @@ async function buildParisLivingCity(world) {
     warmAvoidMasks(world);
   }
 
+  addDepthMerge(g);
   world.scene.add(g);
   world._m15LivingCity = g;
 

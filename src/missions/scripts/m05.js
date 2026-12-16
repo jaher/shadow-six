@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { terrainPrism, terrainBed } from '../../art/kit-terrain.js';
 import { Enemy } from '../../entities/enemy.js';
 import { coverPropsWithSnow } from '../../art/terrain.js';
-import { massifFace, screeBoulders, buildPrivies, rimLip } from './m05-art.js';
+import { massifFace, massifCrest, screeBoulders, buildPrivies, rimLip } from './m05-art.js';
 import { carveField } from '../../art/terrain/carve.js';
 
 export const SUMMIT_Y = 16;
@@ -216,6 +216,7 @@ export function buildSummitVisuals(world, spec) {
     const top = terrainPrism(art.plateau, SUMMIT_Y - 0.02 + art.valleyDepth, { y0: art.valleyDepth > 0 ? -art.valleyDepth : 0, top: 'snow', side: 'rock', tile: 4 });
     root.add(top);
     root.add(massifFace(art.rim, art.foot, { h: SUMMIT_Y, gully: art.gully }));
+    root.add(massifCrest(art.rim, art.foot, { h: SUMMIT_Y, gully: art.gully }));
     root.add(screeBoulders(art.rim, art.foot, { h: SUMMIT_Y }));
     if (art.valley) { // the valley's rock lip on the village side (the drop reads as an edge)
       const f = carveField(art.valley.carves, { W: art.valley.size[0], D: art.valley.size[1] });

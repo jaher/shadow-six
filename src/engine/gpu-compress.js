@@ -1294,9 +1294,7 @@ export class GpuCompressor {
     if (!this.codec || this.gl.isContextLost()) return;
     this.gl.getExtension('KHR_parallel_shader_compile');
     if (this.tierAuto) {
-      this._calibrate(); // compiles the tier it picks
-      // desktop GPUs (BC7) mostly keep the full tier: have the driver compile it meanwhile
-      if (this.codec === 'bc7') { this._compile(false, 2); this._compile(true, 2); }
+      this._calibrate(); // compiles the tier it picks once calibrated (avoids compiling unused tier-2 shaders on slow GPUs)
       return;
     }
     this._compile(false); this._compile(true);

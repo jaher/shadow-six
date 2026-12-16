@@ -2446,11 +2446,24 @@ export class Vehicle extends Entity {
       this.burning = !!d.burning;
       this.wreckT = d.wreckT ?? 0;
       if (!this.burning && !this.def.raft) this._bakeWreck();
+    } else if (!d.destroyed && this.destroyed) {
+      this.destroyed = false;
+      this.alive = true;
+      this.burning = false;
+      this.wreckT = 0;
+      this.model?.setDestroyed?.(false);
     }
+    delete this._m05Takeoff;
     if (d.drive) this._restoreDrive(d.drive);
     if (d.brain) this.brain?.deserialize?.(d.brain, !!d.drive);
     // occupants are re-linked on the next update (the units may be deserialized after the vehicle)
-    this._pendingOccupants = Array.isArray(d.occupants) && d.occupants.length ? { ids: d.occupants, driver: d.driver, seats: Array.isArray(d.seats) ? d.seats : null } : null;
+    if (Array.isArray(d.occupants) && d.occupants.length) {
+      this._pendingOccupants = { ids: d.occupants, driver: d.driver, seats: Array.isArray(d.seats) ? d.seats : null };
+    } else {
+      this._pendingOccupants = null;
+      this.occupants.length = 0;
+      this.driver = null;
+    }
   }
 
   /** Restore the exact scripted-route / drive state saved by serialize() (no re-planning). */

@@ -191,6 +191,10 @@ export async function warmVehicleArt(renderer, scene, camera, renderFrame = null
   const swap = vis.filter((h) => h.destroyed === false && h.hasWreck !== false);
   await Promise.all(swap.map((h) => h.setDestroyed(true).catch(() => null)));
   const wrecks = swap.filter((h) => h.destroyed).length;
+  if (o.skipFrames) {
+    await Promise.all(swap.map((h) => h.setDestroyed(false).catch(() => null)));
+    return { ms: performance.now() - t0, visuals: vis.length, wrecks };
+  }
   const group = new THREE.Group(); group.name = 'vehicle-warmup';
   const sh = shared();
   for (const m of [sh.scorchMat, sh.beamFull, sh.beamBlackout, sh.notekPool]) group.add(new THREE.Mesh(sh.poolGeo, m));
@@ -208,15 +212,31 @@ export async function warmVehicleArt(renderer, scene, camera, renderFrame = null
   // both wreck and intact roots shown at once (instance roots are the visual's direct children)
   for (const h of vis) for (const c of h.object3d.children) if (c.isGroup && /_lod|^[a-z0-9_]+$/i.test(c.name)) c.visible = true;
   scene.add(group);
+  // Isolate vehicles + lights on WARM_LAYER so warmVehicleArt warms every vehicle/wreck/lamp shader & VBO through the
+  // real pipeline without redundantly re-rendering the entire static map (buildings/terrain/apron are warmed in _warmFrame)
+  const layerSaved = [];
+  const tagLayer = (obj) => { layerSaved.push([obj.layers, obj.layers.mask]); obj.layers.enable(WARM_LAYER); };
+  for (const h of vis) h.object3d.traverse(tagLayer);
+  group.traverse(tagLayer);
+  const shadowCams = [];
+  scene.traverse((obj) => {
+    if (!obj.isLight) return;
+    tagLayer(obj);
+    if (obj.shadow?.camera) { shadowCams.push([obj.shadow.camera.layers, obj.shadow.camera.layers.mask]); obj.shadow.camera.layers.set(WARM_LAYER); }
+  });
+  const prevCamMask = camera.layers.mask;
   const sm = renderer.shadowMap, prevAuto = sm.autoUpdate;
   const frame = renderFrame || (() => renderer.render(scene, camera));
   try {
+    camera.layers.set(WARM_LAYER);
     sm.autoUpdate = true; sm.needsUpdate = true;
     scene.updateMatrixWorld(true);
-    // twice: the first frame allocates the sun's shadow map, which the water's mirror pass waits for; the second also
-    // draws the mirror (renderer clipping plane → each vehicle material's clipped program variant). The scene's world
-    // matrices once per call, not once per render inside it (engine/matrix-freeze.js: nothing moves meanwhile)
-    const frames = () => withSceneMatrices(scene, () => { frame(); sm.needsUpdate = true; frame(); mirrorWarm(renderer, scene, camera, [...vis.map((h) => h.object3d), group]); });
+    // One pipeline frame on WARM_LAYER warms main, shadow and AO programs + textures/VBOs for all vehicles & wrecks;
+    // water mirror only uses renderer.clippingPlanes for perspective cameras (orthographic uses obliqueNear).
+    const frames = () => withSceneMatrices(scene, () => {
+      frame();
+      if (!camera.isOrthographicCamera) mirrorWarm(renderer, scene, camera, [...vis.map((h) => h.object3d), group]);
+    });
     // `precompile(frames)`: their programs linked by the driver first, without blocking (engine/parallel-compile.js)
     if (o.precompile) { await o.precompile(frames); sm.needsUpdate = true; scene.updateMatrixWorld(true); }
     // `runFrames(frames)`: drawn a share of the scene per task (Game: engine/parallel-compile.js framesInParts)
@@ -224,6 +244,9 @@ export async function warmVehicleArt(renderer, scene, camera, renderFrame = null
   } catch (e) {
     console.warn('[vehicles] warm-up failed:', e?.message || e);
   } finally {
+    camera.layers.mask = prevCamMask;
+    for (const [l, m] of shadowCams) l.mask = m;
+    for (const [l, m] of layerSaved) l.mask = m;
     scene.remove(group);
     for (let i = restore.length - 1; i >= 0; i--) { const [o, v, fc] = restore[i]; o.visible = v; o.frustumCulled = fc; }
     sm.autoUpdate = prevAuto; sm.needsUpdate = true;

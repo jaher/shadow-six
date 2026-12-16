@@ -247,13 +247,13 @@ const DRIFTS = new Map(), TOPS = new Map();
  * (plain `dressingMaterial('sand')` read as a flat pinkish-grey cutout against the desert floor).
  */
 export function scarpTopMaterial(set = 'sand', theater = 'desert') {
-  if (theater !== 'desert' || set !== 'sand') return dressingMaterial(set);
   const base = dressingMaterial(set);
   const key = `${set}|${theater}|${HAS_DOM ? base.uuid : 'node'}`;
   return scopedMemo('rock:top-mat', TOPS, key, () => {
     const m = base.clone();
     delete m.userData.snowCover;
-    m.color.multiply(new THREE.Color(1.16, 1.13, 1.04));
+    if (theater === 'desert' && set === 'sand') m.color.multiply(new THREE.Color(1.16, 1.13, 1.04));
+    m.vertexColors = true;
     m.name = `dressing:${set}~top`;
     m.userData.dressing = true;
     return m;
@@ -537,6 +537,15 @@ export function* terrainScarpG(points, h, o = {}) {
       pos[k] = q.x + q.nx * d; pos[k + 1] = y0 + yy; pos[k + 2] = q.z + q.nz * d;
       baseXZ[(r * (N + 1) + i) * 2] = q.x; baseXZ[(r * (N + 1) + i) * 2 + 1] = q.z; disp[r * (N + 1) + i] = d;
       faceColour(look, { ...R0, d }, Math.max(0, yy), H, q.s, seed, cc, rel);
+      // Feather topsoil / blown sand into the upper strata just under a walkable crest so the rock-to-ground transition
+      // reads as wind-eroded caprock rather than a hard two-tone seam
+      if (walkable && !buried[i % N] && H >= 1.2) {
+        const spillN = 0.55 + 0.45 * clamp(0.5 + 0.65 * fbm(q.s * 0.55, 1.7, 2.9, (seed & 0xffff) + 73, 2), 0, 1);
+        const topDust = sstep(ht - 0.85 * spillN, ht, yy) * 0.48 * pk[i % N];
+        if (topDust > 0.001) {
+          for (let c = 0; c < 3; c++) cc[c] = clamp(cc[c] * (1 - topDust) + look.dust[c] * 0.92 * topDust, 0, 1.4);
+        }
+      }
       col[k] = cc[0]; col[k + 1] = cc[1]; col[k + 2] = cc[2];
       const kk = (r * (N + 1) + i) * 2;
       uv[kk] = s / tile; uv[kk + 1] = (yy + 0.35 * fbm(q.s * 0.05, 0.1, 0.9, seed + 7, 2)) / tile;
@@ -567,7 +576,65 @@ export function* terrainScarpG(points, h, o = {}) {
   if (due()) yield;
   const rock = [face], ground = [];
   if (walkable) ground.push(top);
-  if (walkable) ground.push(lipGeometry(st, pos, rows, N, y0, H, rim, look, seed, tile));
+  if (walkable) {
+    const lip = lipGeometry(st, pos, rows, N, y0, H, rim, look, seed, tile);
+    // Smoothly blend normals along the shared rim seam between the eroded lip outer row and the rock face top row
+    const lipN = lip.attributes.normal, faceN = face.attributes.normal;
+    const lipRows = 5;
+    for (let i = 0; i <= N; i++) {
+      if (buried[i % N] || pk[i % N] < 0.25) continue;
+      const li = i * lipRows + (lipRows - 1);
+      const fi = (rows - 1) * W + i;
+      const ax = lipN.getX(li) * 0.52 + faceN.getX(fi) * 0.48;
+      const ay = lipN.getY(li) * 0.52 + faceN.getY(fi) * 0.48;
+      const az = lipN.getZ(li) * 0.52 + faceN.getZ(fi) * 0.48;
+      const al = Math.hypot(ax, ay, az) || 1;
+      const nx = ax / al, ny = ay / al, nz = az / al;
+      lipN.setXYZ(li, nx, ny, nz);
+      faceN.setXYZ(fi, nx, ny, nz);
+      // Softly feather one row down the rock face too so specular/sunlight rolls smoothly across the crest
+      if (rows >= 3) {
+        const fi2 = (rows - 2) * W + i;
+        const bx = faceN.getX(fi2) * 0.76 + nx * 0.24, by = faceN.getY(fi2) * 0.76 + ny * 0.24, bz = faceN.getZ(fi2) * 0.76 + nz * 0.24;
+        const bl = Math.hypot(bx, by, bz) || 1;
+        faceN.setXYZ(fi2, bx / bl, by / bl, bz / bl);
+      }
+    }
+    lipN.needsUpdate = true;
+    faceN.needsUpdate = true;
+    ground.push(lip);
+    // Scattered weathered caprock spall stones tucked onto the sloped outer crest lip (merged into rock: 0 extra draws)
+    if (o.talus !== false && H >= 1.5) {
+      const spall = crestSpallGeometry(st, pos, rows, N, y0, H, buried, pk, seed, o.keepOff || null, look);
+      if (spall) rock.push(spall);
+    }
+  } else {
+    // Non-walkable mesa / rock spit: weld rim normals by 3D position between face top row and cap rim
+    const capP = top.attributes.position, capN = top.attributes.normal, faceP = face.attributes.position, faceN = face.attributes.normal;
+    if (capP && capN) {
+      const rKey = (x, y, z) => `${Math.round(x * 200)},${Math.round(y * 200)},${Math.round(z * 200)}`;
+      const rimMap = new Map();
+      for (let i = 0; i < N; i++) {
+        const fi = (rows - 1) * W + i;
+        rimMap.set(rKey(faceP.getX(fi), faceP.getY(fi), faceP.getZ(fi)), i);
+      }
+      for (let j = 0; j < capP.count; j++) {
+        const i = rimMap.get(rKey(capP.getX(j), capP.getY(j), capP.getZ(j)));
+        if (i === undefined) continue;
+        const fi = (rows - 1) * W + i;
+        const ax = capN.getX(j) * 0.52 + faceN.getX(fi) * 0.48;
+        const ay = capN.getY(j) * 0.52 + faceN.getY(fi) * 0.48;
+        const az = capN.getZ(j) * 0.52 + faceN.getZ(fi) * 0.48;
+        const al = Math.hypot(ax, ay, az) || 1;
+        const nx = ax / al, ny = ay / al, nz = az / al;
+        capN.setXYZ(j, nx, ny, nz);
+        faceN.setXYZ(fi, nx, ny, nz);
+        if (i === 0) faceN.setXYZ((rows - 1) * W + N, nx, ny, nz);
+      }
+      capN.needsUpdate = true;
+      faceN.needsUpdate = true;
+    }
+  }
   let drift = null;
   if (o.drifts ?? theater === 'desert') {
     drift = driftGeometry(st, pos, rows, N, rel, footK, y0, seed, o.keepOff || null);
@@ -837,23 +904,53 @@ function upWind(g) {
   }
 }
 
-/** The rim lip of a walkable top: a band from the outline (at h) out to the face's top row, rounded down a little. */
+/**
+ * The rim lip of a walkable top: a 5-row smoothly rounded eroded crest shoulder from the outline (at h) out to the
+ * face's broken top row, with unfolded world-scale UVs and vertex-color feathering from top ground/sand into dusty
+ * weathered caprock along the outer rim.
+ */
 function lipGeometry(st, pos, rows, N, y0, H, rim, look, seed, tile) {
-  // three rows: the outline (a hair under the top: no z-fight with its cap), a rounded shoulder, the face's broken edge;
-  // world-scale uvs as the top's (3 m), so the ground runs on over the shoulder without a seam
-  const p = [], uv = [], idx = [];
+  const STEPS = [0, 0.24, 0.50, 0.76, 1.0];
+  const R = STEPS.length;
+  const sd = (seed & 0xffff) + 91;
+  const p = [], uv = [], col = [], idx = [];
+  // Outer caprock tint that bridges the bright top ground into the rock face's dusty upper strata
+  const edgeTint = [
+    clamp(0.76 + 0.06 * (look.dust[0] - 1), 0.64, 0.88),
+    clamp(0.70 + 0.06 * (look.dust[1] - 1), 0.58, 0.84),
+    clamp(0.62 + 0.06 * (look.dust[2] - 1), 0.52, 0.78),
+  ];
   for (let i = 0; i <= N; i++) {
     const q = st[i % N], k = ((rows - 1) * (N + 1) + i) * 3;
     const ex = pos[k], ey = pos[k + 1], ez = pos[k + 2], fall = y0 + H - ey;
-    const mx = q.x + (ex - q.x) * 0.6, mz = q.z + (ez - q.z) * 0.6, my = y0 + H - 0.18 * fall;
     // (on a rounded corner the shoulder's inner edge lies under the top's sharp corner: 4 cm under it, no z-fight)
     const sink = q.corner !== undefined ? 0.04 : 0;
-    p.push(q.x, y0 + H - sink, q.z, mx, my - sink, mz, ex, ey, ez);
-    // (the plan uvs unfolded down the shoulder: each point carried out along the normal by what its fall adds to the
-    // path from the outline — a plan projection smeared the sand down a steep shoulder, verify r1)
-    const l1 = Math.hypot(mx - q.x, my - sink - (y0 + H - sink), mz - q.z), h1 = Math.hypot(mx - q.x, mz - q.z);
-    const l2 = l1 + Math.hypot(ex - mx, ey - (my - sink), ez - mz), h2 = h1 + Math.hypot(ex - mx, ez - mz);
-    uv.push(q.x / 3, q.z / 3, (mx + q.nx * (l1 - h1)) / 3, (mz + q.nz * (l1 - h1)) / 3, (ex + q.nx * (l2 - h2)) / 3, (ez + q.nz * (l2 - h2)) / 3);
+    const spill = clamp(0.5 + 0.6 * fbm(q.s * 0.42, 0.9, 2.1, sd, 2), 0.15, 0.95);
+    let pxPrev = q.x, pyPrev = y0 + H - sink, pzPrev = q.z;
+    let lAcc = 0, hAcc = 0;
+    for (let r = 0; r < R; r++) {
+      const u = STEPS[r];
+      // Cosine roll-over: horizontal tangent at the plateau top (u=0), curving smoothly down into the cliff face (u=1)
+      const curve = 1 - Math.cos(u * Math.PI * 0.5);
+      const bump = r > 0 && r < R - 1 ? 0.032 * Math.sin(Math.PI * u) * fbm(q.s * 0.85, u * 2.5, 1.3, sd + 7, 2) * clamp(fall / 0.25, 0, 1) : 0;
+      const px = q.x + (ex - q.x) * u;
+      const pz = q.z + (ez - q.z) * u;
+      const py = r === R - 1 ? ey : (y0 + H - sink * (1 - u)) - fall * curve + bump;
+      p.push(px, py, pz);
+      if (r > 0) {
+        lAcc += Math.hypot(px - pxPrev, py - pyPrev, pz - pzPrev);
+        hAcc += Math.hypot(px - pxPrev, pz - pzPrev);
+      }
+      uv.push((px + q.nx * (lAcc - hAcc)) / 3, (pz + q.nz * (lAcc - hAcc)) / 3);
+      // Feather vertex color smoothly from pure top ground [1,1,1] into dusty caprock at the outer edge
+      const cf = sstep(0.18, 1.0, u) * (0.55 + 0.45 * (1 - spill));
+      col.push(
+        1 + (edgeTint[0] - 1) * cf,
+        1 + (edgeTint[1] - 1) * cf,
+        1 + (edgeTint[2] - 1) * cf,
+      );
+      pxPrev = px; pyPrev = py; pzPrev = pz;
+    }
   }
   const addTri = (u, v, w) => {
     const ax = p[u * 3], ay = p[u * 3 + 1], az = p[u * 3 + 2];
@@ -862,10 +959,14 @@ function lipGeometry(st, pos, rows, N, y0, H, rim, look, seed, tile) {
     const nx = by * cz - bz * cy, ny = bz * cx - bx * cz, nz = bx * cy - by * cx;
     if (nx * nx + ny * ny + nz * nz > 1e-10) idx.push(u, v, w);
   };
-  for (let i = 0; i < N; i++) for (let j = 0; j < 2; j++) { const a = i * 3 + j, b = a + 1, a2 = a + 3, b2 = a + 4; addTri(a, a2, b2); addTri(a, b2, b); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < R - 1; j++) {
+    const a = i * R + j, b = a + 1, a2 = a + R, b2 = a2 + 1;
+    addTri(a, a2, b2); addTri(a, b2, b);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   upWind(g);
   g.computeVertexNormals();
@@ -875,6 +976,57 @@ function lipGeometry(st, pos, rows, N, y0, H, rim, look, seed, tile) {
     if (Math.hypot(Nm.getX(i), Nm.getY(i), Nm.getZ(i)) < 0.5) Nm.setXYZ(i, 0, 1, 0);
   }
   return g;
+}
+
+/**
+ * Small weathered caprock spall stones tucked onto the sloped outer crest shoulder of a walkable scarp (strictly
+ * outside the walkable outline, clear of ramps/buried joints, well above ground so zero ground-crossing z-fight).
+ */
+function crestSpallGeometry(st, pos, rows, N, y0, H, buried, pk, seed, keepOff, look) {
+  const R = rng((seed * 2246822519) >>> 0);
+  const geos = [];
+  for (let i = 2; i < N; i += 2) {
+    if (buried[i] || pk[i] < 0.9 || R() > 0.34) continue;
+    const q = st[i], k = ((rows - 1) * (N + 1) + i) * 3;
+    const ex = pos[k], ey = pos[k + 1], ez = pos[k + 2];
+    const lipW = Math.hypot(ex - q.x, ez - q.z);
+    if (lipW < 0.16) continue;
+    const u = 0.55 + 0.42 * R();
+    const sx = q.x + (ex - q.x) * u, sz = q.z + (ez - q.z) * u;
+    if (keepOff && keepOff(sx, sz)) continue;
+    const sy = (y0 + H) * (1 - u) + ey * u - 0.04;
+    if (sy - y0 < 0.65) continue;
+    const szR = 0.11 + R() * 0.16;
+    const ry = szR * (0.34 + R() * 0.22);
+    const bg = boulderGeometry(szR, ry, szR * (0.72 + R() * 0.45), Math.floor(R() * 1e9), 1);
+    bg.rotateY(R() * 6.28);
+    bg.translate(sx, sy, sz);
+    geos.push(bg);
+  }
+  if (!geos.length) return null;
+  // Merge directly (no bedOnGround needed: every stone sits well above ground y0 + 0.65)
+  let nv = 0;
+  const parts = geos.map((g) => { const ng = g.index ? g.toNonIndexed() : g; nv += ng.attributes.position.count; return ng; });
+  const P = new Float32Array(nv * 3), Nn = new Float32Array(nv * 3), U = new Float32Array(nv * 2), C = new Float32Array(nv * 3);
+  let o = 0;
+  for (const ng of parts) {
+    P.set(ng.attributes.position.array, o * 3);
+    Nn.set(ng.attributes.normal.array, o * 3);
+    if (ng.attributes.uv) U.set(ng.attributes.uv.array, o * 2);
+    const v = 0.88 + 0.20 * R();
+    for (let j = 0; j < ng.attributes.position.count; j++) {
+      C[(o + j) * 3] = clamp((look.base[0] * 0.55 + look.dust[0] * 0.45) * v, 0, 1.4);
+      C[(o + j) * 3 + 1] = clamp((look.base[1] * 0.55 + look.dust[1] * 0.45) * v, 0, 1.4);
+      C[(o + j) * 3 + 2] = clamp((look.base[2] * 0.55 + look.dust[2] * 0.45) * v, 0, 1.4);
+    }
+    o += ng.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  out.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  return out;
 }
 
 /**
@@ -1258,13 +1410,25 @@ function* naturalCliffG(p, legacy, extend) {
       const O = offAt(bat), [e, t] = edgeOf[k];
       const on = abut[k] >= 0;
       const A = on ? poly[e] : O[e], B = on ? poly[(e + 1) % poly.length] : O[(e + 1) % O.length];
-      const dd = on ? Math.min(0, 0.5 * (2.1 * col + 0.35 * fine)) - 0.03 - abut[k] : d + bat;
+      // Eroded rounded crest shoulder: gently curve the upper ~24% of the cliff face inward before meeting the cap
+      // (only on cliffs ≥ 2.5 m tall & thick enough so tiny rocks/spurs never pinch; off at concrete abutments)
+      const ttTop = !on && h >= 2.5 && yy > footSafe + 0.7 ? sstep(0.76, 1.0, yy / Math.max(0.5, crestY)) : 0;
+      const shoulder = ttTop > 0 ? clamp(0.10 + 0.14 * Math.min(1, h / 6), 0.10, 0.24) * ttTop * ttTop * clamp((thick[k] - 1.5) / 4.5, 0, 1) : 0;
+      const dd = on ? Math.min(0, 0.5 * (2.1 * col + 0.35 * fine)) - 0.03 - abut[k] : d + bat - shoulder;
       const bx = A[0] + (B[0] - A[0]) * t, bz = A[1] + (B[1] - A[1]) * t, px = bx + nx * dd, pz = bz + nz * dd;
       baseXZ.push(bx, bz); disp.push(dd);
       const ys2 = squeeze(px, pz, yy);
       pos.push(px, ys2, pz);
       uv.push((i === N ? arc : arcs[k]) / tile, (ys2 + 0.4 * fbm(arcs[k] * 0.05, 0.1, 0.9, seed + 7, 2)) / tile);
       faceColour(look, { ...R0, d: R0.d * am }, Math.max(0, ys2), h, arcs[k], seed, cc, rel);
+      // Feather the top ~1.1 m of rock colour smoothly into the cap tone (organic fbm spill down cracks)
+      if (!on && crestY > 1.0) {
+        const capSpill = clamp(0.5 + 0.65 * fbm(arcs[k] * 0.45, 2.3, 1.7, seed + 71, 2), 0.2, 1.0);
+        const cf = sstep(crestY - 1.15 * capSpill, crestY, ys2) * 0.42;
+        if (cf > 0.001) {
+          for (let c2 = 0; c2 < 3; c2++) cc[c2] = clamp(cc[c2] * (1 - cf) + look.cap[c2] * cf, 0, 1.4);
+        }
+      }
       colr.push(cc[0], cc[1], cc[2]);
       if (l === levels && i < N) top.push([px, yy, pz]);
       if (i < N && Math.abs(y) < 0.17 && !on && !offMap(px, pz)) foot.push({ x: px, z: pz, nx, nz, s: arcs[k], d: R0.d });
@@ -1347,6 +1511,55 @@ function* naturalCliffG(p, legacy, extend) {
       const nx = 0.3 * Nm.getX(i), nz = 0.3 * Nm.getZ(i), l2 = Math.hypot(nx, 0.9, nz);
       Nm.setXYZ(i, nx / l2, 0.9 / l2, nz / l2);
     }
+  }
+  // Weld / smooth-blend vertex normals by exact 3D rim position between gFace top row and gCap rim (capSheetG may
+  // simplify collinear rim points, so match by position rather than raw index) — keeps concrete abutments sharp
+  {
+    const fP = gFace.attributes.position, fN = gFace.attributes.normal;
+    const cP = gCap.attributes.position, cN = gCap.attributes.normal;
+    const rKey = (x, y, z) => `${Math.round(x * 200)},${Math.round(y * 200)},${Math.round(z * 200)}`;
+    const rimMap = new Map();
+    for (let i = 0; i < N; i++) {
+      if (abut[i] >= 0) continue;
+      const fi = levels * W + i;
+      rimMap.set(rKey(fP.getX(fi), fP.getY(fi), fP.getZ(fi)), i);
+    }
+    const weldedCols = new Set();
+    for (let j = 0; j < cP.count; j++) {
+      const i = rimMap.get(rKey(cP.getX(j), cP.getY(j), cP.getZ(j)));
+      if (i === undefined) continue;
+      const fi = levels * W + i;
+      const ax = fN.getX(fi) * 0.45 + cN.getX(j) * 0.55;
+      const ay = fN.getY(fi) * 0.45 + cN.getY(j) * 0.55;
+      const az = fN.getZ(fi) * 0.45 + cN.getZ(j) * 0.55;
+      const al = Math.hypot(ax, ay, az) || 1;
+      const nx = ax / al, ny = ay / al, nz = az / al;
+      fN.setXYZ(fi, nx, ny, nz);
+      cN.setXYZ(j, nx, ny, nz);
+      if (i === 0) fN.setXYZ(levels * W + N, nx, ny, nz);
+      weldedCols.add(i);
+    }
+    // Also soften any collinear rim vertex dropped by capSheetG (interpolate its welded neighbours) and row levels - 1
+    for (let i = 0; i < N; i++) {
+      if (abut[i] >= 0) continue;
+      const fi = levels * W + i;
+      if (!weldedCols.has(i)) {
+        const ax = fN.getX(fi) * 0.45, ay = fN.getY(fi) * 0.45 + 0.55, az = fN.getZ(fi) * 0.45;
+        const al = Math.hypot(ax, ay, az) || 1;
+        fN.setXYZ(fi, ax / al, ay / al, az / al);
+        if (i === 0) fN.setXYZ(levels * W + N, ax / al, ay / al, az / al);
+      }
+      if (levels >= 2) {
+        const fi2 = (levels - 1) * W + i;
+        const nx = fN.getX(fi), ny = fN.getY(fi), nz = fN.getZ(fi);
+        const bx = fN.getX(fi2) * 0.72 + nx * 0.28, by = fN.getY(fi2) * 0.72 + ny * 0.28, bz = fN.getZ(fi2) * 0.72 + nz * 0.28;
+        const bl = Math.hypot(bx, by, bz) || 1;
+        fN.setXYZ(fi2, bx / bl, by / bl, bz / bl);
+        if (i === 0) fN.setXYZ((levels - 1) * W + N, bx / bl, by / bl, bz / bl);
+      }
+    }
+    fN.needsUpdate = true;
+    cN.needsUpdate = true;
   }
   steepUV(gCap, 6, 0.7, [0.37, 0.61]);   // (a steep fall into a notch: textured from the side, not smeared down it)
   // fallen stone at the foot, in the face's draw (decoration: gameplay measures the legacy massif alone, on the face mesh)

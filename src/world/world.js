@@ -294,9 +294,10 @@ export class World {
    */
   onBelTick(fn) {
     this._belSubs.push(fn);
+    this._belSnap = null;
     return () => {
       const i = this._belSubs.indexOf(fn);
-      if (i >= 0) this._belSubs.splice(i, 1);
+      if (i >= 0) { this._belSubs.splice(i, 1); this._belSnap = null; }
     };
   }
 
@@ -309,8 +310,9 @@ export class World {
       this._belAcc -= dt20;
       this.belTick++;
       n++;
-      for (const fn of [...this._belSubs]) {
-        try { fn(dt20, this.belTick); } catch (err) { console.error('[world] belTick handler failed', err); }
+      const subs = this._belSnap || (this._belSnap = this._belSubs.slice());
+      for (let i = 0; i < subs.length; i++) {
+        try { subs[i](dt20, this.belTick); } catch (err) { console.error('[world] belTick handler failed', err); }
       }
     }
     return n;

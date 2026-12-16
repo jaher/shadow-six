@@ -2002,5 +2002,10 @@ export class Unit extends Entity {
     this._anim = null;
     this._animOverride = null;
     if (!this.alive) this._setAnim('dead');
+    else {
+      this.vehicle = null;
+      this._setAnim('idle');
+      if (this.object3d) this.object3d.visible = !this.hidden && !this.hiddenBody && this.state !== 'inVehicle';
+    }
   }
 }

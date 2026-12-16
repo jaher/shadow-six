@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { test, assert } from './lib.mjs';
 import { useManifest, pickAsset } from '../../src/art/building-props.js';
 import { mergeManifest, EXTRA_MANIFESTS } from '../../src/art/building-library.js';
-import { massifFace, faceProfile, resample, rimLip } from '../../src/missions/scripts/m05-art.js';
+import { massifFace, massifCrest, faceProfile, resample, rimLip } from '../../src/missions/scripts/m05-art.js';
 import { carveField, carvePainter } from '../../src/art/terrain/carve.js';
 import { PALETTES } from '../../src/art/terrain/terrain-layers.js';
 import { rectPoly, polyDist } from '../../src/world/placement-geom.js';
@@ -404,4 +404,25 @@ test('art m05: radar_dish_a_snow drops the dark inverted snow_bowl sheets across
     assert.ok(applied.includes('radar-snow-bowl'), `lod${lod} radar-snow-bowl applied`);
     assert.ok(snow.geometry.index.count < before && snow.geometry.index.count > 0, `lod${lod}: dropped bowl (${before} -> ${snow.geometry.index.count}), kept other snow`);
   }
+});
+
+test('art m05: massifCrest builds a visual-only eroded snow cornice + caprock outcrops that tuck cleanly under the plateau', async () => {
+  const { gameplayGeometry } = await import('../../src/engine/gameplay-geometry.js');
+  const crest = massifCrest(ART.rim, ART.foot, { h: 16, gully: ART.gully });
+  const cornice = crest.children.find((m) => m.name === 'm05:massif_cornice');
+  const rocks = crest.children.find((m) => m.name === 'm05:massif_crest_rock');
+  assert.ok(cornice && rocks, 'cornice + merged caprock outcrops built');
+  assert.equal(gameplayGeometry(cornice.geometry).attributes.position.count, 0, 'cornice visual-only');
+  assert.equal(gameplayGeometry(rocks.geometry).attributes.position.count, 0, 'caprock visual-only');
+  const p = cornice.geometry.attributes.position, n = cornice.geometry.attributes.normal;
+  let minY = Infinity, maxY = -Infinity, badN = 0;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) < 0.9) badN++;
+  }
+  assert.ok(maxY > 16.05 && maxY < 16.65, `cornice crest rises softly above plateau (${maxY.toFixed(2)})`);
+  assert.ok(minY < 15.2, `cornice apron spills down upper face (${minY.toFixed(2)})`);
+  assert.equal(badN, 0, 'all cornice normals unit-length');
 });

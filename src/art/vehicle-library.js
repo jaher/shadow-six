@@ -29,7 +29,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { scoped, touch, sceneBytes, disposeScene } from '../engine/scoped-assets.js';
 import { libTier, loadLibDensity, setLibPreset } from './lib-tiers.js';
-import { sharedLibTexture, isLibTexture, isLibImage } from './lib-textures.js';
+import { sharedLibTexture, isLibTexture, isLibImage, gltfClonedImages } from './lib-textures.js';
 import { raftFloorFix } from './raft-hull.js';
 import { raftPaddleFix } from './paddle.js';
 import { nudgeCoplanar } from './coplanar-nudge.js';
@@ -61,14 +61,15 @@ function touchLod(key) { touch(lodKey(key), V.deps.get(key) || []); }
 
 /** GLTFLoader plugin: one Texture per external image URL across every vehicle GLB (shared lib + armour atlases). */
 class SharedTextures {
-  constructor(parser) { this.parser = parser; this.name = 'SHADOW_vehicle_shared_textures'; }
+  constructor(parser) { this.parser = parser; this.name = 'SHADOW_vehicle_shared_textures'; this.cloned = null; }
   loadTexture(index) {
     const json = this.parser.json, def = json.textures[index];
     const img = def && json.images[def.source];
     if (!img || !img.uri) return null; // embedded AO: default path
+    this.cloned ||= gltfClonedImages(json);
     const mgr = this.parser.options.manager;
     const url = new URL(img.uri, new URL(this.parser.options.path || '', globalThis.location?.href ?? 'http://localhost/')).href;
-    return sharedLibTexture(this.parser, index, mgr ? mgr.resolveURL(url) : url); // one GPU image per map, buildings too
+    return sharedLibTexture(this.parser, index, mgr ? mgr.resolveURL(url) : url, { cloned: this.cloned.has(def.source) }); // one GPU image per map, buildings too
   }
 }
 

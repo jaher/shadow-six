@@ -4,7 +4,8 @@ import { SessionCache, defaultSpare, sessionCache } from '../../src/engine/asset
 import { screenDensity, tierFor } from '../../src/engine/texel-budget.js';
 import { useLibDensity, setLibPreset, libTier } from '../../src/art/lib-tiers.js';
 import { scopedMemo, touch, sceneBytes, disposeScene, textureBytes } from '../../src/engine/scoped-assets.js';
-import { releaseDataAfterUpload, reloadReleased, releasedDataTextures, watchTexture } from '../../src/engine/texture-memory.js';
+import { releaseDataAfterUpload, reloadReleased, releasedDataTextures, watchTexture, TextureWarmer } from '../../src/engine/texture-memory.js';
+import { sharedLibTexture } from '../../src/art/lib-textures.js';
 import { terrainTexRes } from '../../src/art/terrain.js';
 import { slimShadowMap } from '../../src/engine/renderer.js';
 
@@ -162,4 +163,46 @@ test('shadow map render targets get a one-byte colour attachment (depth is what 
   assert.equal(shadow.map.texture.format, THREE.RedFormat);
   shadow.map = null;
   assert.equal(shadow.map, null);
+});
+
+test('sharedLibTexture: canonical final URL deduplicates start-tier and full-res loads, keeping cloned consumers safe', async () => {
+  const saved = { m: [...sessionCache.missions], spare: sessionCache.spare };
+  let loads = 0;
+  const mkParser = () => ({
+    json: { textures: [{ source: 0 }], samplers: [{}], materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }] },
+    textureLoader: {},
+    loadTextureImage: async () => { loads++; return new THREE.Texture({ width: 512, height: 512 }); },
+  });
+  try {
+    sessionCache.spare = 0;
+    sessionCache.beginMission('libdedup');
+    const url512 = 'http://localhost/assets/textures/lib/512/test_dedup_wall.jpg';
+    const url1k = 'http://localhost/assets/textures/lib/1k/test_dedup_wall.jpg';
+    const tA = await sharedLibTexture(mkParser(), 0, url512, { cacheUrl: url1k, hdUrl: url1k, cloned: false });
+    const tB = await sharedLibTexture(mkParser(), 0, url1k, { cloned: false });
+    assert.equal(tB, tA, 'vehicle / full-res non-cloned consumer shares the pending start-tier texture');
+    assert.equal(loads, 1);
+    const tCloned = await sharedLibTexture(mkParser(), 0, url1k, { cloned: true });
+    assert.notEqual(tCloned, tA, 'cloned consumer (KHR_texture_transform) never shares an un-upgraded start-tier texture');
+    assert.equal(loads, 2);
+  } finally {
+    for (const k of [...sessionCache.entries.keys()]) if (k.includes('test_dedup_wall')) sessionCache.delete(k);
+    sessionCache.missions = saved.m; sessionCache.spare = saved.spare;
+  }
+});
+
+test('TextureWarmer.add skips hidden subtrees (LOD1/LOD2/wrecks) and queues visible meshes only', () => {
+  const visTex = new THREE.DataArrayTexture(new Uint8Array(16), 2, 2, 1);
+  const hidTex = new THREE.DataArrayTexture(new Uint8Array(16), 2, 2, 1);
+  releaseDataAfterUpload(visTex);
+  releaseDataAfterUpload(hidTex);
+  const root = new THREE.Group();
+  const visMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ map: visTex }));
+  const hidGrp = new THREE.Group(); hidGrp.visible = false;
+  hidGrp.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ map: hidTex })));
+  root.add(visMesh, hidGrp);
+  const warmer = new TextureWarmer({});
+  warmer.add(root);
+  assert.equal(warmer.queue.length, 1);
+  assert.equal(warmer.queue[0], visTex);
 });

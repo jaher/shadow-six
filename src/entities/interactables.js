@@ -224,6 +224,7 @@ export class Interactable extends Entity {
     this.alive = false;
     this.hp = 0;
     const w = this.world;
+    if (w) w._irreversibleVisual = true;
     const wreck = w && this.owner ? fuelWreckNav(this.params?.structure) : null;
     // a standing wreck (user: "Wrecks stay solid"): its footprint blocks exactly as the intact structure's did — its
     // cells untouched — so men walk round the burnt shell and sight lines stay as they were

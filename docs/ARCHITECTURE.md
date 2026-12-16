@@ -218,6 +218,7 @@ unsubscribe function and call it between scenarios. **Canonical events** (payloa
 | `mission:loading` | `{id}` | game → ui (the menu's flyover stops before a mission builds) |
 | `mission:progress` | `{id, p, stage, bytes, expected, files, cached}` (p 0..1 monotonic; cached = files served without the network; stage lighting/buildings/characters/vehicles/terrain/units/finish/done) | game (`engine/load-progress.js`) → loading screen |
 | `mission:loaded` | `{mission, world}` | game → ui, audio |
+| `mission:reset` | `{mission, world}` (in-place deterministic reset back to tick 0 reusing loaded scene/assets, e.g. Debug Mode Video / Replay) | game → ui, debug |
 | `mission:won` / `mission:lost` | `{reason, stats, stars:{time, damage}, merit, rank, password}` | game (`game.flow.onMissionEnd`) → ui, audio |
 | `mission:refused` | `{reason}` ("ALL YOUR MEN MUST ESCAPE") | mission → ui |
 | `game:state` / `flow:state` | `{from, to}` | game / flow → ui, audio |

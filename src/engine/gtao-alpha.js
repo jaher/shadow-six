@@ -52,6 +52,7 @@ export class AlphaAwareGTAOPass extends GTAOPass {
     super(...args);
     this._aoAuto = new WeakMap();
     this._swap = [];
+    this._stack = []; // iterative scene walk stack (skips Bone subtrees without closure allocation)
     this._variants = new VariantCache(); // one normal material per program variant (instanced, skinned, …): no program churn
     // stock prepass material (and its variants, which copy userData): a merged depth mesh may stand in for meshes drawn
     // with it (engine/depth-merge.js)
@@ -82,22 +83,43 @@ export class AlphaAwareGTAOPass extends GTAOPass {
 
   _renderNormals(renderer, renderTarget, clearColor, clearAlpha) {
     // (a fill count, not swap.length = 0: emptying the array frees its store and the pushes grew it again every frame)
-    const swap = this._swap;
-    let n = 0;
-    const put = (o, m, hid) => { swap[n] = o; swap[n + 1] = m; swap[n + 2] = hid; n += 3; };
-    this.scene.traverseVisible((o) => {
+    const swap = this._swap, stack = this._stack;
+    let n = 0, sp = 0;
+    if (this.scene.visible !== false) stack[sp++] = this.scene;
+    while (sp > 0) {
+      const o = stack[--sp];
+      stack[sp] = null;
       // points / lines never write AO normals (GTAOPass._overrideVisibility, done here in the same walk)
-      if (o.isPoints || o.isLine || o.isLine2) { put(o, o.material, 1); o.visible = false; return; }
-      if (!(o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh)) return;
-      const ud = o.userData;
-      if (ud.aoExclude) { put(o, o.material, 1); o.visible = false; return; }
-      let m;
-      if (ud.aoMaterial) m = ud.aoMaterial;
-      else if (Array.isArray(o.material)) m = o.material.map((x) => this._aoPick(o, x) ?? this._aoPick(o, {}));
-      else m = this._aoPick(o, o.material) ?? this._aoPick(o, {});
-      put(o, o.material, 0);
-      o.material = m;
-    });
+      if (o.isPoints || o.isLine || o.isLine2) {
+        swap[n] = o; swap[n + 1] = o.material; swap[n + 2] = 1; n += 3;
+        o.visible = false;
+        continue;
+      }
+      if (o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh) {
+        const ud = o.userData;
+        if (ud.aoExclude) {
+          swap[n] = o; swap[n + 1] = o.material; swap[n + 2] = 1; n += 3;
+          o.visible = false;
+          continue;
+        }
+        let m;
+        if (ud.aoMaterial) m = ud.aoMaterial;
+        else if (Array.isArray(o.material)) m = o.material.map((x) => this._aoPick(o, x) ?? this._aoPick(o, {}));
+        else m = this._aoPick(o, o.material) ?? this._aoPick(o, {});
+        swap[n] = o; swap[n + 1] = o.material; swap[n + 2] = 0; n += 3;
+        o.material = m;
+      }
+      const ch = o.children;
+      if (ch && ch.length) {
+        for (let i = ch.length - 1; i >= 0; i--) {
+          const c = ch[i];
+          if (c.visible === false) continue;
+          // Bones have no renderable meshes of their own; only push if a weapon/prop is parented to a bone
+          if (c.isBone && !c.children.length) continue;
+          stack[sp++] = c;
+        }
+      }
+    }
     // same as GTAOPass._renderOverride but without scene.overrideMaterial
     renderer.getClearColor(this._originalClearColor);
     const originalClearAlpha = renderer.getClearAlpha();

@@ -58,7 +58,8 @@ const disposeHeightEntry = (v) => v.geo.dispose();
 function loadArray(url, srgb, anisotropy, tile) {
   // session cache: a restart / the next mission in the theatre reuses the decoded, uploaded array (no decode,
   // no getImageData, no texture upload); freed when the cache evicts it
-  return cache.memoAsync(`layer:${url}|${tile || 0}|${srgb ? 1 : 0}|${anisotropy}`, () => loadLayerArray(url, { srgb, anisotropy, tile }).then((t) => cache.retain(t)), {
+  const key = `layer:${url}|${tile || 0}|${srgb ? 1 : 0}|${anisotropy}`;
+  return cache.memoAsync(key, () => loadLayerArray(url, { srgb, anisotropy, tile }).then((t) => { t.userData.cacheKey = key; return cache.retain(t); }), {
     bytes: textureBytes, dispose: (t) => t.dispose(),
   });
 }
@@ -517,9 +518,17 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
         const [[a, n], d] = await Promise.all([loadRes(want), loadData(want)]);
         if (prepare && texRes === want) await prepare(d !== tDat ? [a, n, d] : [a, n]);
         if (texRes !== want) { cache.release(a); cache.release(n); if (d !== tDat) cache.release(d); return texRes; }
-        cache.release(tAlb); cache.release(tNor);
-        if (d !== tDat) { cache.release(tDat); tDat = d; U.tDat.value = d; }
+        const prevAlb = tAlb, prevNor = tNor, prevDat = tDat;
         tAlb = a; tNor = n; U.tAlb.value = a; U.tNor.value = n;
+        if (d !== prevDat) { tDat = d; U.tDat.value = d; }
+        // Evict superseded lower-res layer arrays from sessionCache so they do not stay pinned on GPU for the mission
+        const dropOld = (oldT, newT) => {
+          if (!oldT || oldT === newT) return;
+          const k = oldT.userData?.cacheKey;
+          if (k && cache.has(k)) cache.delete(k);
+          else cache.release(oldT);
+        };
+        dropOld(prevAlb, a); dropOld(prevNor, n); dropOld(prevDat, d);
       } catch (e) { texRes = 1024; }
       return texRes;
     },

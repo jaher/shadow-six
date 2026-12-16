@@ -127,3 +127,13 @@ test('art m12 pass 2: the dressing is fixed, off every house and ≥ 4 m off eve
     }
   }
 });
+
+test('art m12: buildArcades merges arches, columns/caps, and merlons into 3 draw calls', async () => {
+  const THREE = await import('three');
+  const { buildArcades } = await import('../../src/missions/scripts/m12.js');
+  const root = new THREE.Group();
+  buildArcades(root, { lines: [{ points: [[0, 0], [10, 0], [10, 10]], y: 0, h: 3, width: 0.8 }] });
+  const meshes = root.children.filter((c) => c.isMesh);
+  assert.equal(meshes.length, 3, 'arches, columns+caps, merlons merged into 3 static meshes');
+  assert.equal(meshes.filter((m) => m.castShadow).length, 1, 'only merlons cast shadow');
+});

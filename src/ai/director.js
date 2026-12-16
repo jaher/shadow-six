@@ -224,7 +224,7 @@ export class AIDirector {
 
   deserialize(d) {
     if (d?.footprints) this.footprints.deserialize(d.footprints);
-    if (d?.fled) this.fled = new Set(d.fled); // BCD: non-combatants who left the map (a `deliver` objective counts them)
+    if (d?.fled) this.fled = new Set(d.fled); else this.fled?.clear?.(); // BCD: non-combatants who left the map (a `deliver` objective counts them)
     for (const q of d?.squads || []) {
       const s = this.squad(q.id);
       s.trail = (q.trail || []).map((p) => ({ x: p.x, z: p.z }));

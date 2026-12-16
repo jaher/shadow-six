@@ -220,7 +220,15 @@ export class DebugMode {
   attach(game, hooks = {}) {
     this.game = game;
     this.hooks = hooks;
-    game.debug = { flags: this.flags, transformDef: (def) => transformDef(def, this.effectiveOptions()), mode: this };
+    game.debug = {
+      flags: this.flags,
+      transformDef: (def) => transformDef(def, this.effectiveOptions()),
+      defOptionsSig: () => {
+        const o = this.effectiveOptions();
+        return `${!!o.allCommandos}|${o.timeOfDay || 'mission'}|${o.weather || 'mission'}`;
+      },
+      mode: this,
+    };
     const W = this.win;
     // Game.render: render CPU ms, whole-frame draws / triangles (FrameDraws: Renderer.render resets renderer.info at its
     // start, after the water mirror / FFT / trail passes of the map frame), and the end of the frame for input latency
@@ -679,6 +687,48 @@ export class DebugMode {
   // ------------------------------------------------------------ SOLUTION replay
 
   /**
+   * Prepare mission `id` for deterministic playback (Video mode or SOLUTION replay). When `id` is already loaded and
+   * eligible for in-place reset, reuses the loaded scene, assets, textures, and geometry (0 reload, instant reset);
+   * otherwise falls back to `launch(id, { instant, brief: false })`.
+   */
+  async _prepareForPlayback(id, { instant = false } = {}) {
+    const g = this.game;
+    if (g?.world && this.currentId === id && g.resetMissionInPlace?.()) {
+      this.close();
+      this._lastId = id;
+      this._setUrl((q) => { q.set('mission', id); q.delete('walkthrough'); q.delete('speed'); });
+      const hud = g.hud;
+      hud?.closeAll?.();
+      hud?.hideScreens?.();
+      if (g.state === 'briefing') {
+        if (g.flow?.begin) g.flow.begin();
+        else g.start();
+        document.getElementById('briefing-fallback')?.setAttribute('hidden', '');
+      } else if (g.state !== 'playing') {
+        g._setState('playing');
+      }
+      this._applyLive();
+      g.renderer?.domElement?.focus?.();
+      return true;
+    }
+    return this.launch(id, { instant, brief: false });
+  }
+
+  /** Cached solution / walkthrough module loaders so repeat Video clicks skip module/import lookups. */
+  _loadSolutionCached(id) {
+    this._solCache ||= new Map();
+    if (!this._solCache.has(id)) this._solCache.set(id, loadSolution(id).catch((e) => { this._solCache.delete(id); throw e; }));
+    return this._solCache.get(id);
+  }
+  _loadWalkthroughCached(id) {
+    this._wtCache ||= new Map();
+    if (!this._wtCache.has(id)) {
+      this._wtCache.set(id, loadWalkthrough(id).catch((e) => { console.warn(`[debug] ${id}.walkthrough.mjs failed to load`, e); return null; }));
+    }
+    return this._wtCache.get(id);
+  }
+
+  /**
    * Load mission `id` fresh (briefing skipped, options as authored) and play its saved solution live. `toStage`:
    * fast-forward to the start of that stage first. @returns {Promise<SolutionReplay|null>}
    */
@@ -686,14 +736,15 @@ export class DebugMode {
     if (!hasSolution(id) || this._replayLaunch) return null;
     const keepSpeed = speed ?? this.replay?.speed ?? 1;
     this.stopReplay();
+    await Promise.resolve(); // let aborted replay/solution finally-blocks unwind before in-place reset
     this._replayLaunch = true;
     this._syncFlags();
     const mt = this.game.manualTick;
     this.game.manualTick = true; // (tick 0 is the solution's: no frame ticks the fresh mission before the replay)
     let started = false;
     try {
-      const sol = await loadSolution(id);
-      const ok = await this.launch(id, { instant: true, brief: false });
+      const sol = await this._loadSolutionCached(id);
+      const ok = await this._prepareForPlayback(id, { instant: true });
       if (!ok || !this.game.world || this.currentId !== id) throw new Error(`mission ${id} did not load`);
       if (this.game.state === 'paused') this.game.pause(false);
       const r = new SolutionReplay(this.game, sol, {
@@ -711,6 +762,7 @@ export class DebugMode {
       this.replay = r;
       this._replayLaunch = false;
       this._syncFlags();
+      if (this.game.world) this.game.world._dirtyT0 = true;
       r.start();
       started = true;
       // the address bar is now a shareable video-mode link: ?debug&mission=m03&walkthrough=m03[&speed=4]
@@ -744,6 +796,7 @@ export class DebugMode {
     if (!hasSolution(id)) { this._noWalkthrough(W, id); return null; }
     const keep = settings || {};
     this.stopReplay();
+    await Promise.resolve(); // let aborted replay/solution finally-blocks unwind before in-place reset
     if (!toMarker && toTime == null) { this._videoInfo = !this.capture; this._videoExpanded = false; } // a fresh start: minimized (a jump back keeps F11 / +)
     this._replayLaunch = true;
     this._syncFlags();
@@ -752,11 +805,9 @@ export class DebugMode {
     this.game.manualTick = true;
     let started = false;
     try {
-      const [sol, wtFile] = await Promise.all([loadSolution(id), loadWalkthrough(id).catch((e) => { console.warn(`[debug] ${id}.walkthrough.mjs failed to load`, e); return null; })]);
-      // a fresh start shows the LOADING screen and its progress bar (a shared link opens on a cold load: user
-      // 2026-10-12 "Add a quick way to see the state of loading with a loading bar when sending that link");
-      // a jump back reloads instantly (warm, from the session cache) and fast-forwards
-      const ok = await this.launch(id, { instant: !!toMarker || toTime != null, brief: false });
+      const [sol, wtFile] = await Promise.all([this._loadSolutionCached(id), this._loadWalkthroughCached(id)]);
+      // Reuse the already-loaded mission in place when possible (0 reload); only show the loading screen on a cold load
+      const ok = await this._prepareForPlayback(id, { instant: !!toMarker || toTime != null });
       if (!ok || !this.game.world || this.currentId !== id) throw new Error(`mission ${id} did not load`);
       if (this.game.state === 'paused') this.game.pause(false);
       const r = new W.Walkthrough(this.game, sol, wtFile, {
@@ -782,6 +833,7 @@ export class DebugMode {
       this.replay = r;
       this._replayLaunch = false;
       this._syncFlags();
+      if (this.game.world) this.game.world._dirtyT0 = true;
       r.start();
       started = true;
       // the address bar is now a shareable video-mode link: ?debug&mission=m03&walkthrough=m03&speed=auto|4|…

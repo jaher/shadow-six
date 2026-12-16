@@ -27,8 +27,8 @@ import { registerAuthoredWinding } from './gameplay-winding.js';
 import { restoreSnowWinding, snowWindingFile, windingKey } from './snow-winding.js';
 import { scoped, touch, sceneBytes, disposeScene } from '../engine/scoped-assets.js';
 import { libTier, libStartTier, loadLibDensity } from './lib-tiers.js';
-import { sharedLibTexture, isLibTexture, isLibImage, libTextureSwapped } from './lib-textures.js';
-import { HD_TEXTURES, registerHdTexture } from '../engine/hd-textures.js';
+import { sharedLibTexture, isLibTexture, isLibImage, gltfClonedImages } from './lib-textures.js';
+import { HD_TEXTURES } from '../engine/hd-textures.js';
 import { antiTile } from './anti-tiling.js';
 import { addDepthMerge, instancedProxies } from '../engine/depth-merge.js';
 
@@ -63,10 +63,11 @@ function touchLod(key) { touch(lodKey(key), L.deps.get(key) || []); }
  * KHR_texture_transform (GLTFLoader clones those textures: a clone would keep the smaller image).
  */
 class SharedLibTextures {
-  constructor(parser) { this.parser = parser; this.name = 'SHADOW_shared_lib_textures'; this.hd = new Map(); }
+  constructor(parser) { this.parser = parser; this.name = 'SHADOW_shared_lib_textures'; this.hd = new Map(); this.cloned = new Set(); }
   beforeRoot() {
     const alias = L.manifest?.textures?.aliases || {};
-    const json = this.parser.json, cloned = clonedImages(json);
+    const json = this.parser.json, cloned = gltfClonedImages(json);
+    this.cloned = cloned;
     for (const [i, im] of (json.images || []).entries()) {
       const m = im.uri && im.uri.match(/^(.*\/textures\/lib\/)1k\/([^/]+)\.(jpg|png)$/);
       if (!m) continue;
@@ -88,26 +89,11 @@ class SharedLibTextures {
     if (!img || !img.uri || !/textures\/lib\//.test(img.uri)) return null; // embedded AO etc.: default path
     const base = new URL(this.parser.options.path || '', globalThis.location?.href ?? 'http://localhost/');
     const url = new URL(img.uri, base).href;
-    const p = sharedLibTexture(this.parser, index, url); // one GPU image per map, with the vehicle library too
     const hd = this.hd.get(def.source);
-    if (hd) p.then((t) => registerHdTexture(t, new URL(hd, base).href, { onSwap: libTextureSwapped }), () => {});
-    return p;
+    const hdUrl = hd ? new URL(hd, base).href : null;
+    // Key by the final full-res URL so buildings (start tier → HD) and vehicles / cloned GLBs share one GPU texture
+    return sharedLibTexture(this.parser, index, url, { cacheUrl: hdUrl || url, hdUrl, cloned: this.cloned.has(def.source) });
   }
-}
-
-/** Image indices a glTF samples through a texture GLTFLoader clones (KHR_texture_transform, a uv set other than 0). */
-function clonedImages(json) {
-  const out = new Set();
-  const walk = (o, depth) => {
-    if (!o || typeof o !== 'object' || depth > 5) return;
-    for (const [k, v] of Object.entries(o)) {
-      if (k.endsWith('Texture') && v && typeof v.index === 'number') {
-        if (v.extensions?.KHR_texture_transform || v.texCoord > 0) { const s = json.textures?.[v.index]?.source; if (s != null) out.add(s); }
-      } else if (v && typeof v === 'object') walk(v, depth + 1);
-    }
-  };
-  for (const m of json.materials || []) walk(m, 0);
-  return out;
 }
 
 /** Resolve rng: world Rng ({next}), a () => [0,1) function, or nothing (first variant). */
