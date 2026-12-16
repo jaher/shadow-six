@@ -443,9 +443,9 @@ export const STAGES = [
     for (let tries = 0; ef.alive; tries++) {
       if (tries > 30) throw new Error('e_flag: no chance');
       await D.until(() => quietNorth(D), 1200, 'the yard quiet again');
-      await moveOpen(D, 'sniper', [[...SN_EF]], { label: 'Sniper out of the block\'s shadow', maxWait: 600, hold: 2.5, fast: 0.95 });
+      await moveOpen(D, 'sniper', [[...SN_EF]], { label: 'Sniper out of the block\'s shadow', maxWait: 600, hold: 3.5, fast: 0.95, pad: 2.0 });
       await snipe(D, ef, { maxSec: 10, strict: true }).catch((e) => D.log?.(`DBG e_flag try ${tries}: ${e.message}`));
-      await moveOpen(D, 'sniper', [[...SN_HOLD]], { label: 'Sniper back behind the block', maxWait: 300, hold: 1, fast: 0.95 });
+      await moveOpen(D, 'sniper', [[...SN_HOLD]], { label: 'Sniper back behind the block', maxWait: 300, hold: 1, fast: 0.95, pad: 2.0 });
     }
     D.checkpoint('F3 from the shore the Sniper drops e_flag, the third post by the barrels');
     // his body is found in turn (one more cry); the two lie still until the yard is quiet again
@@ -481,7 +481,7 @@ export const STAGES = [
     await D.until(() => onBeatTags(D, ['e38', 'p43a', 'p43b', 'p43c']), 120, 'the lured men back on their beats');
     await D.until(() => p43.every((e) => !e.alive || (e.x < 45 && Math.cos(e.heading) < 0)), 400, 'patrol 43 walking away west');
     await rowOpen(D, [[69, 1.6], [...LANDING_W]], { label: 'pick-up on the north beach', maxWait: 600 });
-    await moveOpen(D, 'sniper', [[...LANDING_W_SHORE]], { label: 'Sniper to the shore', maxWait: 300, fast: 0.95 });
+    await moveOpen(D, 'sniper', [[...LANDING_W_SHORE]], { label: 'Sniper to the shore', maxWait: 300, fast: 0.95, pad: 1.8 });
     await boardBoat(D, 'sniper', { pad: 1.2 });
     await moveOpen(D, 'greenberet', [[LANDING_W_SHORE[0] - 1.2, LANDING_W_SHORE[1]]], { label: 'GB to the shore', maxWait: 300, fast: 0.95 });
     await boardBoat(D, 'greenberet', { pad: 1.2 });
@@ -890,7 +890,7 @@ async function withTurnsA(D, fn) {
 function westSpell(D) {
   let best = 0;
   for (let h = 5; h <= 30; h += 5) {
-    if (!withTurns(D, () => [G3_CORNER, ...G3_WEST].every((p) => routeClear(D, [p], { mode: 'crawl', from: p, delay: h / 2, slack: h / 2, pad: 1.2 })))) break;
+    if (!withTurns(D, () => [G3_CORNER, ...G3_WEST].every((p) => routeClear(D, [p], { mode: 'crawl', from: p, delay: h / 2, slack: h / 2, pad: 2.0 })))) break;
     best = h;
   }
   return best;
@@ -910,13 +910,13 @@ async function earlyClimb(D, { maxSec = 420 } = {}) {
     if (spell < 20) { await D.wait(1); continue; }
     const tIn = D.t;
     const rest = westRest([u.x, u.z]);
-    const lying = !rest.length || await withTurnsA(D, () => moveOpen(D, 'sapper', rest, { label: 'sapper down the turret\'s west wall', maxWait: 2, hold: 6, fast: 1.1 }))
+    const lying = !rest.length || await withTurnsA(D, () => moveOpen(D, 'sapper', rest, { label: 'sapper down the turret\'s west wall', maxWait: 2, hold: 6, fast: 1.1, pad: 2.0 }))
       .then(() => true, () => false);
     if (!lying) { await D.wait(1); continue; }
-    const left = spell - (D.t - tIn) - back - 1;
+    const left = spell - (D.t - tIn) - back - 4;
     // (and given up at once should the way back come into anyone's sight in the time it takes: the walkers' beats
     // foreseen half a minute ahead drift a little)
-    const abort = throttle(D, 0.25, () => !withTurns(D, () => [G3_WEST[1], G3_WEST[0], G3_WAIT].every((p) => routeClear(D, [p], { mode: 'crawl', from: p, delay: (back + 3) / 2, slack: (back + 3) / 2, pad: 1.2 }))));
+    const abort = throttle(D, 0.25, () => !withTurns(D, () => [G3_WEST[1], G3_WEST[0], G3_WAIT].every((p) => routeClear(D, [p], { mode: 'crawl', from: p, delay: (back + 8) / 2, slack: (back + 8) / 2, pad: 2.0 }))));
     if (left > 2 && await chargeThree(D, { maxSec: left, abort }).then(() => true, (e) => { D.log?.(`DBG early climb: not in this spell (${e.message.slice(0, 120)})`); return false; })) return true;
     // (the spell nearly out: back to where he waits, north of the corner)
     await D.stance('sapper', 'crawl');

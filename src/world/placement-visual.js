@@ -289,7 +289,9 @@ function* standingCellsRaw(root, surf, o = {}, into = new Set()) {
         const i0 = idx ? idx.getX(t) : t, i1 = idx ? idx.getX(t + 1) : t + 1, i2 = idx ? idx.getX(t + 2) : t + 2;
         _a.fromBufferAttribute(pos, i0).applyMatrix4(m); _b.fromBufferAttribute(pos, i1).applyMatrix4(m); _c.fromBufferAttribute(pos, i2).applyMatrix4(m);
         if (o.maxY != null && Math.min(_a.y, _b.y, _c.y) > o.maxY) continue; // above any surface + hi (roofs)
-        const sl = snow?.(t) ? gy + wade : -Infinity; // (a drift: only what rises above the wading depth stands)
+        const isSnow = !!snow?.(t);
+        const minR = isSnow ? Math.max(lo, wade) : lo; // (a drift: only what rises above the wading depth over local surf stands)
+        const sl = isSnow ? gy + wade : -Infinity;
         if (Math.max(_a.y, _b.y, _c.y) < sl) continue;
         const L = Math.max(_a.distanceTo(_b), _b.distanceTo(_c), _c.distanceTo(_a));
         const n = Math.min(400, Math.max(1, Math.ceil(L / (cell * 0.5))));
@@ -301,7 +303,7 @@ function* standingCellsRaw(root, surf, o = {}, into = new Set()) {
             const x = a.x * u + b.x * v + c.x * w, z = a.z * u + b.z * v + c.z * w, y = a.y * u + b.y * v + c.y * w;
             if (y < sl) continue;
             const r = y - surf(x, z);
-            if (r >= lo && r <= hi) acc.add(cellKey(Math.floor(x / cell), Math.floor(z / cell)));
+            if (r >= minR && r <= hi) acc.add(cellKey(Math.floor(x / cell), Math.floor(z / cell)));
           }
           if (n > 64 && (i & 7) === 7 && due()) yield;
         }

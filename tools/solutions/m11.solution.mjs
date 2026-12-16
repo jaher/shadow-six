@@ -434,7 +434,7 @@ export const STAGES = [
   ['G', 'Fireworks', async (D) => {
     // up the west road again and round onto the ridge over the quarry
     await drive(D, [[8, 56.5, 1], [4.5, 51.5, 1], [4, 48, 1], [4, 44.5, 1], [12, 42, 1], [22, 38], [35, 35], [44, 38], [50, 45]]);
-    await drive(D, [[53, 52], [57.5, 54.5], [62, 55.5], [65, 56]]);
+    await drive(D, [[53, 52], [54.5, 54.5], [58.5, 55.0], [62, 55.5], [65, 56]]);
     D.checkpoint('G1 the half-track on the ridge');
     // the fuel truck shuttles in the quarry and stops for 4 s between the two rigs (W_mid): a burst into it then takes
     // both. The Driver fires the half-track's hull gun down into the pit from his seat: nobody gets out up here, where

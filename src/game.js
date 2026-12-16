@@ -546,6 +546,11 @@ export class Game {
     // textures still loading: dark surfaces for the first frames), and not after the warm-up either (its programs then
     // compiled during play, the first time the camera saw them: M11's crater wellhead, a 167 ms frame in video mode).
     // The script finds it built (missions/setpieces.js; idempotent, no sim state)
+    // Track each structure's Y before script.visuals() so structures lifted onto raised plateaus/terraces (M5 summit,
+    // M8 plateau, M10 shelf, M11 mesa, M12 rooftops, M21 castle terraces, E7 ridge) automatically re-stamp visual nav,
+    // standing solids, body solids and low surfaces at their real lifted elevation.
+    const yBeforeVisuals = new Map();
+    for (const s of world.structures?.values?.() || []) if (s?.object3d && s.owner != null) yBeforeVisuals.set(s.owner, s.object3d.position.y);
     await safeAsync(() => def.script?.visuals?.(world), 'mission visuals'); // (may be a sliced job: M21's castle)
     if (this.world !== world) return prog.cancel(), world;
     await safeAsync(() => this._warmRockFaces(), 'rock face programs'); // (M8 / M10 / M11's scarps: the visuals' own)
@@ -554,13 +559,17 @@ export class Game {
     await stageRuins();
     if (this.world !== world) return prog.cancel(), world;
     // what that art drew in place of a structure's placeholder (`userData.artSwapped`: M21's masonry over its levels'
-    // rock) is what a body is laid clear of: its standing visuals measured again on it (map-builder restampStandingG)
+    // rock) or lifted onto a raised level is what units collide with and stand on: measured again (map-builder restampStandingG)
     // (measured once all of it is drawn: a library model swapped in may still be loading — M21's V2s over a slow link
     // were measured with nothing drawn yet, and played unstamped: engine/gameplay-inputs.js)
     const artReady = [...(world.structures?.values?.() || [])].map((s) => s?.object3d?.userData?.artSwapped && s.object3d.userData.artReady).filter((p) => p && typeof p.then === 'function');
     if (artReady.length) await safeAsync(() => awaitGameplayInput(Promise.allSettled(artReady), 'the mission art\'s library models'), 'mission art');
     if (this.world !== world) return prog.cancel(), world;
-    const swapped = new Set([...(world.structures?.values?.() || [])].filter((s) => s?.object3d?.userData?.artSwapped && s.owner != null).map((s) => s.owner));
+    const swapped = new Set(
+      [...(world.structures?.values?.() || [])]
+        .filter((s) => s?.owner != null && (s.object3d?.userData?.artSwapped || (s.object3d && Math.abs(s.object3d.position.y - (yBeforeVisuals.get(s.owner) ?? 0)) > 0.1)))
+        .map((s) => s.owner),
+    );
     if (swapped.size && this.mapHandle?.restampStandingG) await safeAsync(() => runSliced(this.mapHandle.restampStandingG(swapped)), 'standing visuals');
     if (this.world !== world) return prog.cancel(), world;
     // (and what a model builds on its first update: `model.prepare(entity)` — the cable car's line)

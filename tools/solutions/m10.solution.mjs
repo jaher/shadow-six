@@ -550,9 +550,9 @@ export const STAGES = [
     const into = (k, end) => [...FIELD_IN, [FIELD_UP[0][0] - k * 0.8, FIELD_UP[0][1] + k * 1.6], ...FIELD_UP.slice(1, -1), end];
     // (in file, the leader first and a few seconds apart: crawling men side by side get in each other's way)
     const file = [['greenberet', into(0, FIELD_END.greenberet)], ['sapper', into(2, FIELD_END.sapper)], ['guest', into(1, FIELD_END.guest)],
-      ['driver', into(3, FIELD_END.driver)], ['sniper', [[8, 132], ...into(4, FIELD_END.sniper)]]];
+      ['driver', into(3, FIELD_END.driver)], ['sniper', [[14, 142], ...into(4, FIELD_END.sniper)]]];
     for (const [k, [r, way]] of file.entries()) {
-      if (k) await D.wait(4);
+      if (k) await D.wait(3);
       walkAlong(D, r, way);
     }
     await D.until(() => Object.entries(FIELD_END).every(([r, p]) => Math.hypot(D.c(r).x - p[0], D.c(r).z - p[1]) < 2.5 && !D.c(r).path && !D.c(r).isMoving), 300, 'the team up the wire field');
