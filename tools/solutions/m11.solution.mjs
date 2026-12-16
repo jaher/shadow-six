@@ -419,7 +419,7 @@ export const STAGES = [
     D.checkpoint('E3 the half-track back down at gate 1');
   }],
   ['F', 'Charges for the yard rigs', async (D) => {
-    await drive(D, [[22, 55.5], [29, 61], [36, 71], [50, 71], [62.4, 74.1], [73.6, 69.6], [78, 77], [89, 77]]);
+    await drive(D, [[22, 55.5], [29, 61], [36, 71], [50, 71], [62.4, 74.1], [73.6, 69.6], [78, 77], [89, 76.4]]);
     D.checkpoint('F1 the half-track beside rig_e');
     await sapperBomb(D, [90.8, 80.2], 'rig_e', {}, [[87.5, 79.6]], [95, 81.5]);
     D.checkpoint('F2 sapper sets a bomb under rig_e');

@@ -199,9 +199,10 @@ test('collision: per-mission solid collider fixes (M05 summit dressing, M10 truc
     assert.ok(s && s.block >= 1, `m05 ${id} must have block >= 1`);
     assert.ok(!g5.walkableAt(s.x, s.z), `m05 ${id} footprint at (${s.x},${s.z}) must not be walkable`);
   }
-  // M10 truck_barr & M11 bowser_y static parked vehicles block movement
+  // M10 truck_barr & M11 parked decor vehicles (bowser_y, kw_e) block movement
   assert.equal(byId.m10.structures.find((x) => x.id === 'truck_barr')?.block, 2, 'm10 truck_barr must have block: 2');
   assert.equal(byId.m11.structures.find((x) => x.id === 'bowser_y')?.block, 2, 'm11 bowser_y must have block: 2');
+  assert.ok((byId.m11.structures.find((x) => x.id === 'kw_e')?.block ?? 0) >= 1, 'm11 kw_e must have block >= 1');
   // E07 press aligned to visual printing press (71.0, 154.0) + press_gen at (73.2, 158.4)
   const e7press = byId.e07.structures.find((x) => x.id === 'press');
   const e7gen = byId.e07.structures.find((x) => x.id === 'press_gen');

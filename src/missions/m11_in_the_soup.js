@@ -317,7 +317,7 @@ const LIFT = [...PLATEAU_PROPS.map((s) => [s.id, Y]), ...MESA_PROPS.map((s) => [
 // ---------------------------------------------------------------- set dressing (M11 art pass; visual only, no block)
 /** Parked decor vehicles clear of every route (>= 8 m) and road: a Kübelwagen by the valley house, a fuel bowser by the yard tanks. */
 const DECOR_VEHICLES = [
-  { id: 'kw_e', type: 'crates', variant: 'car_parked', label: 'Kübelwagen', x: 75, z: 65.5, rot: deg(68), w: 3.8, d: 1.6, h: 1.4, block: 0, vehicleArt: 'kubelwagen' },
+  { id: 'kw_e', type: 'crates', variant: 'car_parked', label: 'Kübelwagen', x: 75, z: 65.5, rot: deg(68), w: 3.8, d: 1.6, h: 1.4, block: 1, vehicleArt: 'kubelwagen' },
   { id: 'bowser_y', type: 'crates', variant: 'truck_parked', label: 'Fuel bowser', x: 22.5, z: 93.5, rot: deg(-10), w: 4.2, d: 2, h: 2, block: 2, vehicleArt: 'fuel_bowser' },
 ];
 /** A concrete slab under the yard's tank row; gravel aprons round the four rigs (paint only, grid untouched). */
