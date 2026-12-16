@@ -2464,3 +2464,15 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - Targeted unit tests (Chromium V8 runner; host runs native Node 24 `tools/ci/check.sh` before push): **90/90 GREEN** (`rock-scarp` 12/12, `art-m05` 15/15, `art-m10` 10/10, `kit-terrain-faces` 6/6, `m03-dam-abutments` 11/11, `zfight` 27/27, `zfight-ground` 3/3, `navcache-print` 3/3, `collision-integrity` 3/3).
   - Real-browser end-to-end solutions verified as-is WIN (`0` detections, `0` exposures): `m04` (`2115.53 s`), `m05` (`946.45 s`), `m08` (`6410.57 s`), `m10` (`1263.57 s`), `m11` (`1012.25 s`).
   - Local before/after screenshot pairs (23 pairs across all 14 natural cliff missions, visually inspected, never committed/pushed): `~/placement-audit-screenshots/cliff-tops/{m03,m04,m05,m07,m08,m10,m11,m13,m14,m20,m21,e05,e07,e08}_*-{before,after}.png`.
+
+## 2026-12-16: Complete 29-mission before/after report & final verification (perf-great)
+- **Scope.** Re-measured all 29 missions (`m01`–`m21`, `e01`–`e08`) identically to the `origin/master` (`013e4a21`) baseline (`1280×720`, DPR 1, `preset='high'`, `?test=1`) and documented the complete before/after tables, pixel-diff proof, Debug Mode Video incremental playback benchmarks, and cliff-top crest transition audit in `docs/perf/PERF-GREAT.md`.
+- **29-mission before/after summary (averages across all 29 missions):**
+  - **Mission Load Time:** `62.4 → 25.9 s` (`-36.6 s`, **`-58.5%`**, up to `-78.2%` on `m01` and `-75.7%` on `e01`)
+  - **GPU Total VRAM:** `948.8 → 862.2 MB` (`-86.6 MB`, **`-9.1%`**; Textures `854.2 → 776.5 MB`, Buffers `83.4 → 74.5 MB` `-10.7%`)
+  - **Pinned `ImageBitmap`s:** `168.9 → 70.5 MB` (`-98.4 MB`, **`-58.3%`**)
+  - **Peak Process PSS (Renderer + GPU):** `2,775.4 → 2,603.1 MB` (`-172.3 MB`, **`-6.2%`**; `-217.7 MB` on `m15`)
+  - **Steady JS Heap:** `137.5 → 134.8 MB` (`-2.7 MB`, `-2.0%`)
+  - **Shader Programs Compiled:** `145.8 → 120.0` (`-25.7`, **`-17.6%`**)
+  - **Top 3 Heaviest Missions:** `m15` (PSS `4,667.6 → 4,449.9 MB`, Heap `1,446.8 → 1,336.4 MB`, GPU `1,481.2 → 1,431.8 MB`), `m04` (PSS `3,314.4 → 3,164.9 MB`, GPU `1,122.1 → 978.4 MB`), `m07` (PSS `3,284.5 → 3,161.4 MB`, GPU `1,105.9 → 1,002.3 MB`).
+- **Verify & Gates.** Final 24-suite regression gate (`memory-footprint`, `gpu-compress`, `video-incremental`, `solution-replay`, `save-determinism`, `bodies-save`, `replay-fixes-1..3`, `art-m05`, `art-m10`, `art-m12`, `rock-scarp`, `kit-terrain-faces`, `m03-dam-abutments`, `m15-quays`, `paris-coplanar`, `render-culling`, `decoy-waves`, `terrain-integration`, `zfight`, `zfight-ground`, `navcache-print`, `collision-integrity`) **204/204 GREEN** in Chromium V8 runner (host runs native Node 24 `tools/ci/check.sh` prior to push); zero `.png` files tracked/committed.
