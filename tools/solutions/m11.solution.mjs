@@ -419,7 +419,7 @@ export const STAGES = [
     D.checkpoint('E3 the half-track back down at gate 1');
   }],
   ['F', 'Charges for the yard rigs', async (D) => {
-    await drive(D, [[22, 55.5], [29, 61], [36, 71], [50, 71], [62.4, 74.1], [73.6, 69.6], [78, 77], [89, 77]]);
+    await drive(D, [[22, 55.5], [29, 61], [36, 71], [50, 71], [62.4, 74.1], [73.6, 69.6], [78, 77], [89, 76.4]]);
     D.checkpoint('F1 the half-track beside rig_e');
     await sapperBomb(D, [90.8, 80.2], 'rig_e', {}, [[87.5, 79.6]], [95, 81.5]);
     D.checkpoint('F2 sapper sets a bomb under rig_e');
@@ -434,7 +434,7 @@ export const STAGES = [
   ['G', 'Fireworks', async (D) => {
     // up the west road again and round onto the ridge over the quarry
     await drive(D, [[8, 56.5, 1], [4.5, 51.5, 1], [4, 48, 1], [4, 44.5, 1], [12, 42, 1], [22, 38], [35, 35], [44, 38], [50, 45]]);
-    await drive(D, [[53, 52], [57.5, 54.5], [62, 55.5], [65, 56]]);
+    await drive(D, [[53, 52], [54.5, 54.5], [58.5, 55.0], [62, 55.5], [65, 56]]);
     D.checkpoint('G1 the half-track on the ridge');
     // the fuel truck shuttles in the quarry and stops for 4 s between the two rigs (W_mid): a burst into it then takes
     // both. The Driver fires the half-track's hull gun down into the pit from his seat: nobody gets out up here, where

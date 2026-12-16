@@ -209,6 +209,7 @@ function* planCellsRaw(root, o = {}) {
  */
 function* overheadCellsRaw(root, o = {}, into = new Map()) {
   const minY = o.minY ?? 1.8, maxY = o.maxY ?? 12, gy = o.groundY ?? 0, cell = o.cell ?? 0.5;
+  const bnd = o.bounds || null; // optional [x0, z0, x1, z1] clip (skip off-map apron geometry)
   const TA = new THREE.Vector3(), TB = new THREE.Vector3(), TC = new THREE.Vector3();
   let work = 0;
   root.updateMatrixWorld(true);
@@ -216,6 +217,7 @@ function* overheadCellsRaw(root, o = {}, into = new Map()) {
   // new cells added to `into` as "i,j" after the raster: cellKey above)
   const acc = new Map(), seed = into.size > 0;
   const put = (x, z, y) => {
+    if (bnd && (x < bnd[0] || x > bnd[2] || z < bnd[1] || z > bnd[3])) return;
     const k = cellKey(Math.floor(x / cell), Math.floor(z / cell));
     let p = acc.get(k);
     if (!p && seed) { p = into.get(cellStr(k)); if (p) acc.set(k, p); }
@@ -235,6 +237,7 @@ function* overheadCellsRaw(root, o = {}, into = new Map()) {
         const i0 = idx ? idx.getX(t) : t, i1 = idx ? idx.getX(t + 1) : t + 1, i2 = idx ? idx.getX(t + 2) : t + 2;
         _a.fromBufferAttribute(pos, i0).applyMatrix4(m); _b.fromBufferAttribute(pos, i1).applyMatrix4(m); _c.fromBufferAttribute(pos, i2).applyMatrix4(m);
         if (Math.max(_a.y, _b.y, _c.y) - gy < minY || Math.min(_a.y, _b.y, _c.y) - gy > maxY) continue;
+        if (bnd && (Math.max(_a.x, _b.x, _c.x) < bnd[0] || Math.min(_a.x, _b.x, _c.x) > bnd[2] || Math.max(_a.z, _b.z, _c.z) < bnd[1] || Math.min(_a.z, _b.z, _c.z) > bnd[3])) continue;
         const L = Math.max(_a.distanceTo(_b), _b.distanceTo(_c), _c.distanceTo(_a));
         const n = Math.min(400, Math.max(1, Math.ceil(L / (cell * 0.4))));
         work += n * n;
@@ -286,7 +289,9 @@ function* standingCellsRaw(root, surf, o = {}, into = new Set()) {
         const i0 = idx ? idx.getX(t) : t, i1 = idx ? idx.getX(t + 1) : t + 1, i2 = idx ? idx.getX(t + 2) : t + 2;
         _a.fromBufferAttribute(pos, i0).applyMatrix4(m); _b.fromBufferAttribute(pos, i1).applyMatrix4(m); _c.fromBufferAttribute(pos, i2).applyMatrix4(m);
         if (o.maxY != null && Math.min(_a.y, _b.y, _c.y) > o.maxY) continue; // above any surface + hi (roofs)
-        const sl = snow?.(t) ? gy + wade : -Infinity; // (a drift: only what rises above the wading depth stands)
+        const isSnow = !!snow?.(t);
+        const minR = isSnow ? Math.max(lo, wade) : lo; // (a drift: only what rises above the wading depth over local surf stands)
+        const sl = isSnow ? gy + wade : -Infinity;
         if (Math.max(_a.y, _b.y, _c.y) < sl) continue;
         const L = Math.max(_a.distanceTo(_b), _b.distanceTo(_c), _c.distanceTo(_a));
         const n = Math.min(400, Math.max(1, Math.ceil(L / (cell * 0.5))));
@@ -298,7 +303,7 @@ function* standingCellsRaw(root, surf, o = {}, into = new Set()) {
             const x = a.x * u + b.x * v + c.x * w, z = a.z * u + b.z * v + c.z * w, y = a.y * u + b.y * v + c.y * w;
             if (y < sl) continue;
             const r = y - surf(x, z);
-            if (r >= lo && r <= hi) acc.add(cellKey(Math.floor(x / cell), Math.floor(z / cell)));
+            if (r >= minR && r <= hi) acc.add(cellKey(Math.floor(x / cell), Math.floor(z / cell)));
           }
           if (n > 64 && (i & 7) === 7 && due()) yield;
         }

@@ -209,8 +209,9 @@ const STRUCTURES = [
   // (enterable: its engine-room door on the yard side, where a cuffed man can be put out of sight)
   { id: 'lower_station', type: 'cable_car_station', variant: 'lower', label: 'Cable car station', x: 89, z: 125, rot: 0, w: 8, d: 6, h: 7, nav: false, enterable: true },
   { id: 'woodpile_hotel', type: 'crates', variant: 'log_pile', asset: 'log_pile_stack', x: 54.6, z: 110.6, rot: 0, w: 3, d: 1.4, h: 1.2, block: 1, fixed: true },
-  // --- the convoy: the press under its awning on the middle lorry's tailboard
-  crates('press', 70.0, 158.4, 1.4, 1.8, 1.4, 0, 'printing_press', { label: 'Press' }),
+  // --- the convoy: the press under its awning on the middle lorry's tailboard (aligned with e07-dressing.js Fp=(71,154) & Fg=(73.2,158.4))
+  crates('press', 71.0, 154.0, 1.5, 1.9, 1.56, 0, 'printing_press', { label: 'Press', fixed: true }),
+  crates('press_gen', 73.2, 158.4, 1.1, 0.65, 0.7, 8, 'generator', { label: 'Generator', visual: false, fixed: true }),
   crates('stores_s', 71.4, 168.4, 1.6, 1.2, 1.0, 10, 'ammo_boxes'),
   // --- the yard and the station lane
   crates('yard_drums', 80.6, 131.8, 1.8, 1.2, 1.0, 0, 'fuel_drums'),

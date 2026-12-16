@@ -12,7 +12,9 @@ import { World } from '../../src/world/world.js';
 import { findPath } from '../../src/world/pathfinding.js';
 import { railPath } from '../../src/entities/stair-walk.js';
 import { bodyGap, hullRect, isSolidHull } from '../../src/world/body-clearance.js';
-import { doorPoint } from '../../src/world/map-builder.js';
+import { doorPoint, navKeepPoints, stampVisualNav } from '../../src/world/map-builder.js';
+import { standingCells, SNOW_WADE } from '../../src/world/placement-visual.js';
+import * as THREE from 'three';
 import { Commando } from '../../src/entities/commando.js';
 import { Entity } from '../../src/entities/entity.js';
 import '../../src/abilities/index.js';
@@ -143,4 +145,71 @@ test('collision: closed gates block movement across them; building footprints bl
     }
   }
   assert.deepEqual(bad, [], `collision integrity failures:\n  ${bad.slice(0, 15).join('\n  ')}`);
+});
+
+test('collision: stampVisualNav stamps lifted plateau structures (stairs/porches/props) at their own elevation without touching other levels', () => {
+  const w = new World({ size: [24, 24] });
+  const g = w.grid;
+  // Raised summit plateau (elev 16) at x = 4..18, z = 4..18; surrounding ground at elev 0
+  g.fillRect(4, 4, 14, 14, 'elev', 16);
+
+  // Lifted barracks porch/stairs + deep snowbank + shallow wadeable snow on the elev=16 plateau (M05 Blind Justice class)
+  const grp = new THREE.Group();
+  grp.position.set(10, 16, 10);
+  const stairs = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.1, 1.4), new THREE.MeshBasicMaterial({ name: 'timber_steps' }));
+  stairs.position.set(0, 0.55, 2.2); // world x=9..11, z=11.5..12.9, y=16.0..17.1
+  const deepSnow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 1.2), new THREE.MeshBasicMaterial({ name: 'kit:snow' }));
+  deepSnow.position.set(2.5, 0.45, 2.2); // world x=11.7..13.3, z=11.6..12.8, y=16.0..16.9 (> SNOW_WADE)
+  const thinSnow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.2, 1.2), new THREE.MeshBasicMaterial({ name: 'kit:snow' }));
+  thinSnow.position.set(-2.5, 0.1, 2.2); // world x=6.7..8.3, z=11.6..12.8, y=16.0..16.2 (< SNOW_WADE)
+  grp.add(stairs, deepSnow, thinSnow);
+  grp.updateMatrixWorld(true);
+
+  const built = [{ owner: 100001, type: 'barracks', def: { id: 'g3_barracks', type: 'barracks', x: 10, z: 10, w: 4, d: 3 }, object3d: grp }];
+  const res = stampVisualNav(w, built, [[5, 5], [16, 16]]);
+  assert.ok(res.cells > 0, 'lifted structure must stamp visual nav cells on its plateau');
+  assert.ok(!g.walkableAt(10.0, 12.2), 'lifted barracks stairs/porch must block walking across them');
+  assert.ok(!g.walkableAt(12.5, 12.2), 'deep snowbank (> SNOW_WADE) on plateau must block walking');
+  assert.ok(g.walkableAt(7.5, 12.2), 'shallow snow (< SNOW_WADE) on plateau must stay wadeable');
+  assert.ok(g.walkableAt(10.0, 2.0), 'ground level outside plateau must remain untouched');
+});
+
+test('collision: standingCells applies SNOW_WADE relative to elevated walking surfaces', () => {
+  const grp = new THREE.Group();
+  grp.position.set(8, 16, 8);
+  const lowSnow = new THREE.Mesh(new THREE.BoxGeometry(1.0, Math.max(0.1, SNOW_WADE - 0.1), 1.0), new THREE.MeshBasicMaterial({ name: 'kit:snow' }));
+  lowSnow.position.set(0, (SNOW_WADE - 0.1) / 2, 0);
+  const highSnow = new THREE.Mesh(new THREE.BoxGeometry(1.0, SNOW_WADE + 0.5, 1.0), new THREE.MeshBasicMaterial({ name: 'kit:snow' }));
+  highSnow.position.set(3, (SNOW_WADE + 0.5) / 2, 0);
+  grp.add(lowSnow, highSnow);
+  grp.updateMatrixWorld(true);
+
+  const cells = standingCells(grp, () => 16, { cell: 0.25, wade: SNOW_WADE });
+  const key = (x, z) => `${Math.floor(x / 0.25)},${Math.floor(z / 0.25)}`;
+  assert.ok(!cells.has(key(8.0, 8.0)), 'snow below SNOW_WADE above elev=16 must not be marked standing');
+  assert.ok(cells.has(key(11.0, 8.0)), 'snow above SNOW_WADE above elev=16 must be marked standing');
+});
+
+test('collision: per-mission solid collider fixes (M05 summit dressing, M10 truck_barr, M11 bowser_y, E07 press/press_gen) and explicit array doors', () => {
+  const byId = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
+  // M05 Blind Justice summit dressing props block movement and are cut from summit plateau walks
+  const { grid: g5 } = loadGrid(byId.m05);
+  for (const id of ['gen_radar', 'crates_top', 'logs_barr']) {
+    const s = byId.m05.structures.find((x) => x.id === id);
+    assert.ok(s && s.block >= 1, `m05 ${id} must have block >= 1`);
+    assert.ok(!g5.walkableAt(s.x, s.z), `m05 ${id} footprint at (${s.x},${s.z}) must not be walkable`);
+  }
+  // M10 truck_barr & M11 parked decor vehicles (bowser_y, kw_e) block movement
+  assert.equal(byId.m10.structures.find((x) => x.id === 'truck_barr')?.block, 2, 'm10 truck_barr must have block: 2');
+  assert.equal(byId.m11.structures.find((x) => x.id === 'bowser_y')?.block, 2, 'm11 bowser_y must have block: 2');
+  assert.ok((byId.m11.structures.find((x) => x.id === 'kw_e')?.block ?? 0) >= 1, 'm11 kw_e must have block >= 1');
+  // E07 press aligned to visual printing press (71.0, 154.0) + press_gen at (73.2, 158.4)
+  const e7press = byId.e07.structures.find((x) => x.id === 'press');
+  const e7gen = byId.e07.structures.find((x) => x.id === 'press_gen');
+  assert.ok(e7press && Math.hypot(e7press.x - 71.0, e7press.z - 154.0) < 0.2, 'e07 press collider must align with visual press');
+  assert.ok(e7gen && Math.hypot(e7gen.x - 73.2, e7gen.z - 158.4) < 0.2, 'e07 press_gen collider must exist at visual generator');
+  // navKeepPoints honors explicit [x, z] door coordinates (e.g. M12 sn_hut)
+  const fakeWorld = { grid: new NavGrid(20, 20, 0.5) };
+  const keeps = navKeepPoints(fakeWorld, [{ def: { id: 'sn_hut', enterable: true, x: 53, z: 15.5, w: 5, d: 5, door: [50.2, 15.5] } }]);
+  assert.ok(keeps.some(([kx, kz]) => Math.hypot(kx - 50.2, kz - 15.5) < 0.05), 'navKeepPoints must preserve explicit [x, z] door');
 });

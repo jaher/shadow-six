@@ -37,7 +37,8 @@ export function hasher() {
 /** 64-bit hex key of whatever `fill(h)` feeds the hasher (h.str / h.num / h.floats / h.words). */
 export function dataKey(fill) { const h = hasher(); fill(h); return h.hex(); }
 
-const isMobile = (nav) => /Android|iPhone|iPad|Mobile/i.test(nav?.userAgent || '') || (nav?.maxTouchPoints > 1 && /Macintosh/.test(nav?.userAgent || ''));
+export const isMobileDevice = (nav = typeof navigator !== 'undefined' ? navigator : null) => /Android|iPhone|iPad|Mobile/i.test(nav?.userAgent || '') || (nav?.maxTouchPoints > 1 && /Macintosh/.test(nav?.userAgent || ''));
+const isMobile = isMobileDevice;
 
 /** Byte budget for a device: ~1/6 of its RAM, clamped to 256 MB … 1.5 GB (deviceMemory is capped at 8 by browsers). */
 export function defaultBudget(nav = typeof navigator !== 'undefined' ? navigator : null) {
@@ -55,11 +56,20 @@ export function defaultSpare(nav = typeof navigator !== 'undefined' ? navigator 
   return Math.round(Math.min(256, (gb * 1024) / 32) * MB);
 }
 
+/**
+ * Missions pinned during a load: 1 on mobile (shared CPU+GPU RAM — free the previous mission BEFORE allocating the
+ * next one so heavy missions like M10 Operation Icarus never overlap two missions' textures/buffers in unified RAM),
+ * 2 on desktop (quick reuse of shared assets between consecutive missions).
+ */
+export function defaultKeepMissions(nav = typeof navigator !== 'undefined' ? navigator : null) {
+  return isMobile(nav) ? 1 : 2;
+}
+
 export class SessionCache {
   /** @param {{budget?: number, keepMissions?: number, keepAfterLoad?: number, spare?: number, now?: () => number}} [o] */
   constructor(o = {}) {
     this.budget = o.budget ?? defaultBudget();
-    this.keepMissions = o.keepMissions ?? 2; // pinned while a mission loads: current + last (what it reuses stays)
+    this.keepMissions = o.keepMissions ?? defaultKeepMissions(); // pinned while a mission loads: 1 on mobile, 2 on desktop
     this.keepAfterLoad = o.keepAfterLoad ?? 1; // pinned once it has loaded (settle): the current one (instant restart)
     this.spare = o.spare ?? defaultSpare(); // bytes of unpinned entries settle() may keep (LRU)
     this.now = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
@@ -148,6 +158,16 @@ export class SessionCache {
     }, (err) => { if (this.pending.get(key) === p) this.pending.delete(key); throw err; });
     this.pending.set(key, p);
     return p;
+  }
+
+  /** Update an existing entry's byte estimate once async content (e.g. a texture image) has loaded. */
+  updateBytes(key, bytes) {
+    const e = this.entries.get(key);
+    if (!e) return;
+    const next = Math.max(0, Number(bytes) || 0);
+    this.bytes += next - e.bytes;
+    e.bytes = next;
+    this.evict();
   }
 
   /** Remove one entry (disposing it). */

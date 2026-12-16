@@ -85,18 +85,17 @@ const SUMMIT = [
 const SUMMIT_FLAT = [
   { id: 'top_deck', type: 'pier', variant: 'timber_deck', x: 64, z: 50, rot: deg(45), w: 6, d: 5, h: 0.4 },
 ];
-/** Summit dressing without a footprint (lifted visually only; nobody walks there): the dish's generator E of the
- *  operators' hut, a crate stack by the top station, firewood by the barracks. */
-const SUMMIT_DRESS = [ // (fixed: placement keeps them where authored; the plateau is no ground obstacle for them)
-  { id: 'gen_radar', type: 'generator', variant: 'genset_field', x: 104.5, z: 30, rot: deg(90), w: 2, d: 1.4, h: 1.2, block: 0, fixed: true },
-  { id: 'crates_top', type: 'crates', x: 76, z: 36.5, rot: deg(45), w: 2.2, d: 1.6, h: 1.2, block: 0, fixed: true },
-  { id: 'logs_barr', type: 'crates', variant: 'log_pile', asset: 'log_pile_stack', x: 104.5, z: 45, rot: deg(50), w: 3, d: 1.5, h: 1, block: 0, fixed: true },
+/** Summit dressing: the dish's generator E of the operators' hut, a crate stack by the top station, firewood by the barracks. */
+const SUMMIT_DRESS = [ // (fixed: placement keeps them where authored; cut out of PLATEAU_WALKS so nobody clips through them)
+  { id: 'gen_radar', type: 'generator', variant: 'genset_field', x: 104.5, z: 30, rot: deg(90), w: 2, d: 1.4, h: 1.2, block: 1, fixed: true },
+  { id: 'crates_top', type: 'crates', x: 76, z: 36.5, rot: deg(45), w: 2.2, d: 1.6, h: 1.2, block: 1, fixed: true },
+  { id: 'logs_barr', type: 'crates', variant: 'log_pile', asset: 'log_pile_stack', x: 104.5, z: 45, rot: deg(50), w: 3, d: 1.5, h: 1, block: 1, fixed: true },
 ];
 const DRUMS = [['b1', 94.7, 51.9], ['b2', 84, 55], ['b3', 86, 55.5]]
   .map(([id, x, z]) => ({ id, type: 'barrels', variant: 'fuel_explosive', explosive: 'barrel', carriable: true, x, z, r: 0.3, h: 0.9, fixed: true }));
 
 /** The plateau as walkway strips, the summit footprints cut out (they keep their block). */
-const PLATEAU_WALKS = plateauWalkways(PLATEAU, holesOf(SUMMIT));
+const PLATEAU_WALKS = plateauWalkways(PLATEAU, holesOf([...SUMMIT, ...SUMMIT_DRESS]));
 
 // ---------------------------------------------------------------- trees (dossier §5.6)
 /** Deterministic scatter in a polygon, rejecting points near `avoid` segments/points and inside blocked areas. */
@@ -177,7 +176,7 @@ const ENEMIES = [
   ...patrol('p19', 19, [[44, 99], [43.8, 97.8], [43.6, 96.6], [43.4, 95.4]], 75,
     [P(44, 99, 4, 270), ...P19_TRACK.slice(1, -1).map(([x, z]) => P(x, z)), P(98, 94, 5, 270)]),
   // ===== the summit (y 16; Prima 14–18)
-  walker('e14', 14, 63.5, 48, 35, [P(63.5, 48, 4, 180), P(74, 55, 4, 90)], { y: Y }),
+  walker('e14', 14, 63.5, 49, 35, [P(63.5, 49, 4, 180), P(74, 55, 4, 90)], { y: Y }),
   sentry('e15', 15, 97, 66, 90, 40, false, { y: Y }), // watches the east cliff: the climb lands in his cone
   sentry('e16', 16, 93.5, 48, 180, 40, false, { y: Y }), // W of the barracks, inside b1's kill radius
   walker('e17', 17, 87, 21, 0, [P(87, 21, 3, 270), P(105, 23, 3, 90)], { y: Y }),

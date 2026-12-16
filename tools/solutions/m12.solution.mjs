@@ -256,7 +256,7 @@ const L5_TOP = [46.2, 73.0], L5_FOOT = [45.6, 76.2]; // pavilion roof ↔ mosque
 const E24_STAGE = [48.0, 75.0]; // behind e24's west halt (he looks west)
 const GB_C1 = [50.0, 79.4]; // prone at the east end of the pavilion court's wall
 const E32_HOLD = [53.5, 87.5]; // south of e32's east halt
-const E31_HOLD = [42.6, 101.8]; // south of e31's west halt
+const E31_HOLD = [42.6, 101.2]; // south of e31's west halt
 const GB_E30 = [47.2, 95.6]; // prone behind e30's post
 const EAST_WALK = [[48, 78.6], [51.5, 80.5]]; // from the foot of the pavilion ladder round the court wall
 /** Where each man waits at the south end of the east walk (on the platform: out of sight of the quay below). */
@@ -462,7 +462,7 @@ export const STAGES = [
     await D.until(() => e32.brain?.state === 'DISTRACTED', 5, 'e32 listens to the Spy');
     D.checkpoint('F4 the Spy holds e32, looking south');
     // e27 halts beside him looking east: the Green Beret gets up behind him and knifes him, then e32
-    await knife(D, e27, { ready: () => e27.brain?.atWait && Math.hypot(e27.x - 52, e27.z - 86) < 0.6, reach: 7, later: [e32], label: 'at the east end of his beat' });
+    await knife(D, e27, { ready: () => e27.brain?.atWait && Math.hypot(e27.x - 52, e27.z - 86) < 0.6, reach: 7.5, later: [e32], label: 'at the east end of his beat' });
     D.checkpoint('F5 the Green Beret knifes e27 from behind');
     await knife(D, e32, { reach: 4 });
     await D.stance('greenberet', 'crawl');
@@ -500,6 +500,7 @@ export const STAGES = [
     await moveOpen(D, 'greenberet', [[48, 95.6], [50.6, 93.4], PLAT_WAIT.greenberet], { label: 'greenberet up the east walk', except: held() });
     for (const role of ['sniper', 'guest']) {
       await D.go(role, ...L5_TOP, { tol: 0.5 });
+      await D.until(() => { const e = D.get('e21'); return !e?.alive || (Math.cos(e.heading) > 0.3 && e.x > 64); }, 60, `${role} e21 walking E`);
       await D.go(role, ...L5_FOOT, { tol: 0.5 });
       await moveOpen(D, role, [...EAST_WALK, PLAT_WAIT[role]], { label: `${role} down the east walk`, except: held() });
     }

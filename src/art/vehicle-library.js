@@ -28,6 +28,7 @@ import { keepEncodedImages } from '../engine/texture-memory.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { scoped, touch, sceneBytes, disposeScene } from '../engine/scoped-assets.js';
+import { isMobileDevice } from '../engine/asset-cache.js';
 import { libTier, loadLibDensity, setLibPreset } from './lib-tiers.js';
 import { sharedLibTexture, isLibTexture, isLibImage, gltfClonedImages } from './lib-textures.js';
 import { raftFloorFix } from './raft-hull.js';
@@ -259,16 +260,17 @@ function loadLod(model, i, swap) {
 
 const shippedLods = (model) => (V.manifest.models[model]?.lods || []).map((f, i) => (f ? i : -1)).filter((i) => i >= 0);
 
-/** Load every shipped LOD + the sidecar of a model (and its wreck when asked). */
+/** Load every shipped LOD + the sidecar of a model (on mobile, LOD0 only to avoid duplicate AO/mesh buffers in unified RAM). */
 async function loadModel(model, swap, lods = null) {
-  await Promise.all([loadMeta(model), ...(lods || shippedLods(model)).map((i) => loadLod(model, i, swap))]);
+  const list = lods || (isMobileDevice() ? [0].filter((i) => V.manifest.models[model]?.lods?.[i]) : shippedLods(model));
+  await Promise.all([loadMeta(model), ...(list.length ? list : shippedLods(model)).map((i) => loadLod(model, i, swap))]);
 }
 
 /**
  * Preload types / asset names for a theater (their paint + wreck).
  * @param {string[]} list @param {{theater?: string, lods?: number[], destroyed?: boolean, onProgress?: Function}} [o]
  */
-export async function preloadVehicles(list, { theater, lods, destroyed = true, onProgress } = {}) {
+export async function preloadVehicles(list, { theater, lods = isMobileDevice() ? [0] : null, destroyed = !isMobileDevice(), onProgress } = {}) {
   const jobs = [];
   for (const t of list) {
     const T = V.manifest.types[t];
@@ -555,7 +557,8 @@ export function createVehicleVisual(type, opts = {}) {
   const show = () => {
     for (const x of [S.intact, S.wreck]) if (x) x.root.visible = x === S.cur;
     const c = S.cur; if (!c) return;
-    const want = lodForZoom(c.model, S.zoom);
+    let want = lodForZoom(c.model, S.zoom);
+    if (!c.lods.has(want) && c.lods.size) want = [...c.lods.keys()].sort((a, b) => a - b)[0];
     if (c.lod !== want) { for (const [i, l] of c.lods) l.visible = i === want; c.lod = want; }
   };
   const make = async (model, swap) => {

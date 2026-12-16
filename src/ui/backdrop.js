@@ -147,7 +147,12 @@ export class Backdrop {
     window.addEventListener('resize', this._onResize);
     this._buildEmboss();
     this._subs = [
-      hud.game.events.on('mission:loading', () => this.director.stop()),
+      hud.game.events.on('mission:loading', () => {
+        this.director.stop();
+        // Release full-screen menu still/frozen 2D canvas backing stores before mission load allocates (~8-16 MB on mobile)
+        if (this.still) { this.still.width = 1; this.still.height = 1; delete this.still.dataset.url; }
+        if (this.frozen) { this.frozen.width = 1; this.frozen.height = 1; this.frozen.classList.remove('on'); }
+      }),
     ];
     this._onVis = () => this._vis();
     document.addEventListener('visibilitychange', this._onVis);

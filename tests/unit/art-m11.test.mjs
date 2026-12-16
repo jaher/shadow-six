@@ -105,7 +105,7 @@ test('art m11: the bunker\'s deck is the walkable roof (3.5 m), the tunnel porta
   assert.match(src, /getObjectByName\?\.\('fit'\)/);
 });
 
-test('art m11: set dressing is visual only and clear of every route; decor vehicles >= 7 m from patrols', () => {
+test('art m11: set dressing is visual only and clear of every route; decor vehicles collide solidly and sit >= 7 m from patrols', () => {
   for (const f of m11.furniture) assert.equal(f.block, false, `${f.type} ${f.text ?? ''} blocks nothing`);
   for (const p of m11.pavements) assert.equal(p.grid, false, `${p.id} paints only`);
   const segs = [];
@@ -115,9 +115,9 @@ test('art m11: set dressing is visual only and clear of every route; decor vehic
     for (let i = 0; i < pts.length; i++) segs.push([pts[i], pts[Math.min(i + 1, pts.length - 1)]]);
   }
   const dseg = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz; const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz); };
-  for (const id of ['kw_e', 'bowser_y']) {
+  for (const [id, minBlock] of [['kw_e', 1], ['bowser_y', 2]]) {
     const s = byId(id);
-    assert.ok(s && s.vehicleArt && s.block === 0, id);
+    assert.ok(s && s.vehicleArt && s.block >= minBlock, `${id}: expected solid parked vehicle (block >= ${minBlock}, got ${s?.block})`);
     const d = Math.min(...segs.map(([a, b]) => dseg([s.x, s.z], a, b)));
     assert.ok(d >= 7, `${id}: ${d.toFixed(1)} m from a patrol`);
   }

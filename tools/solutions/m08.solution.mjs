@@ -1189,12 +1189,12 @@ export const STAGES = [
     // the GB walks past (standing: 25 m in the time e9 walks E and halts) while e9 goes E, then crawls on N of rw13
     const goingE = () => e9.isMoving && Math.cos(e9.heading) > 0.9 && e9.x < 46.5;
     await sneak(D, 'greenberet', [[30, 2.0], [38, 2.2], [46.5, 2.6]], { low: false, when: goingE, stay: 2 });
-    await sneak(D, 'greenberet', [[52, 2.6], [57, 2.6]], { minDist: 1 });
+    await sneak(D, 'greenberet', [[52, 2.6], [58.8, 2.6]], { minDist: 1 });
     // when he sets off back W from his E end, the GB crawls round rw13's E end into the lane (on his feet there the
     // road guard e30 below would see him past the wall's end), gets up behind him — rw14 hides him from below now —
     // and catches him up with the knife
-    const goingW = () => e9.isMoving && Math.cos(e9.heading) < -0.9 && e9.x < 55.8 && e9.x > 54;
-    await sneak(D, 'greenberet', [[58.6, 4.4], [57.3, 6.9]], { minDist: 1, stay: 1, pad: 0.5, when: goingW, maxWait: 200 });
+    const goingW = () => Math.cos(e9.heading) < -0.5 && e9.x > 54.5;
+    await sneak(D, 'greenberet', [[59.1, 4.4], [57.3, 6.9]], { minDist: 1, stay: 0, pad: 0.5, when: goingW, maxWait: 200 });
     await stab(D, 'e9', { low: false, approach: () => chaseApproach(D, e9, []), maxWait: 20, pad: 0.5 });
     D.checkpoint('C1 e9 knifed');
   }],
@@ -1203,7 +1203,7 @@ export const STAGES = [
     // end) and W along the N edge, behind the N wall of the courtyard where e11 walks his loop. The gun pit waits: the
     // rim walker e8 sees it from the E end of his beat, so the courtyard and the rim come first
     await D.stance('greenberet', 'crawl');
-    await sneak(D, 'greenberet', [[57.3, 6.9], [58.6, 4.4], [57, 2.6], [52, 2.6], [46.5, 2.6], [40, 2.4], [35, 4.5], [34.5, 6.3]], { minDist: 1, stay: 3, pad: 0.5, maxWait: 300 });
+    await sneak(D, 'greenberet', [[57.3, 6.9], [59.1, 4.4], [57, 2.6], [52, 2.6], [46.5, 2.6], [40, 2.4], [35, 4.5], [34.5, 6.3]], { minDist: 1, stay: 3, pad: 0.5, maxWait: 300 });
     D.checkpoint('Ci1 GB behind the courtyard wall');
   }],
   ['J', 'The courtyard: e11 and e7', async (D) => {
@@ -1213,7 +1213,7 @@ export const STAGES = [
     const goingE = () => e11.isMoving && Math.cos(e11.heading) > 0.9 && e11.x > 33.2 && e11.x < 34.6;
     // (his body goes out of the courtyard, behind its N wall: the decoy will bring e5 in there)
     await stab(D, 'e11', { low: false, approach: [[32.4, 7.8], [32.6, 10.6]], when: goingE, maxWait: 120, pad: 0.5,
-      carry: [[32.6, 10.4], [31.9, 8.2], [33.6, 6.6]] });
+      carry: [[32.6, 10.4], [31.9, 8.2], [34.5, 6.4]] });
     await D.stance('greenberet', 'crawl');
     D.checkpoint('J1 e11 knifed in the courtyard');
     // e7 stands at the courtyard's S opening looking SE over the depot: from behind
@@ -1225,12 +1225,12 @@ export const STAGES = [
     const gb = D.c('greenberet'), e5 = D.get('e5'), e6 = D.get('e6'), e8 = D.get('e8');
     // the decoy in the courtyard's N part, just under its N wall: in earshot of e5 (W of rw9) and of e8 only at his
     // beat's W end (e6 below the rim never hears it); the GB waits behind the wall's W end
-    const DC = [35, 11];
-    await sneak(D, 'greenberet', [[32.6, 10.4], [35, 10.4]], { minDist: 1, stay: 1, pad: 0.5 });
-    await D.face('greenberet', 35, 12);
+    const DC = [35.6, 11];
+    await sneak(D, 'greenberet', [[32.6, 10.4], [35.6, 10.4]], { minDist: 1, stay: 1, pad: 0.5 });
+    await D.face('greenberet', 35.6, 12);
     D.ability('greenberet', 'decoyDrop');
     await D.until(() => !gb.has('decoy'), 5, 'decoy down');
-    await sneak(D, 'greenberet', [[32.6, 10.4], [31.4, 8.4], [33.2, 7.2]], { minDist: 1, stay: 2, pad: 0.5 });
+    await sneak(D, 'greenberet', [[32.6, 10.4], [31.4, 8.4], [34.5, 6.6]], { minDist: 1, stay: 2, pad: 0.5 });
     D.checkpoint('K1 decoy down in the courtyard');
     // switched on while e8 walks E, away out of earshot (he is back in it 20 s later)
     const d = (e) => Math.hypot(e.x - DC[0], e.z - DC[1]);
@@ -1247,7 +1247,7 @@ export const STAGES = [
       try {
         // round the wall's W end, up behind him; his body goes behind the wall with e11's
         await stab(D, 'e5', { low: false, approach: [[31.6, 8.0], [e5.x - 0.9, e5.z - 0.6]], when: () => staring(e5) && d(e8) > ear + 1 && D.t < until, maxWait: 12, pad: 0.5,
-          carry: [[31.4, 8.6], [32.6, 7.0]] });
+          carry: [[31.4, 8.6], [34.5, 6.6]] });
         if (gb.decoy?.on) D.ability('greenberet', 'decoyToggle');
         break;
       } catch (err) {
@@ -1293,7 +1293,7 @@ export const STAGES = [
     await D.face('greenberet', 37, 12);
     D.ability('greenberet', 'decoyDrop');
     await D.until(() => !gb.has('decoy'), 5, 'decoy down');
-    await sneak(D, 'greenberet', [[32.6, 10.4], [31.4, 8.4], [33.2, 7.2]], { minDist: 1, stay: 2, pad: 0.5 });
+    await sneak(D, 'greenberet', [[32.6, 10.4], [31.4, 8.4], [34.5, 6.6]], { minDist: 1, stay: 2, pad: 0.5 });
     const staring = (e) => e.alive && e.brain.state === 'DECOY' && e.brain.phase === 'stare';
     await D.until(() => d(e8) < ear - 0.5 && e8.brain.atWait && d(e6) > ear + 0.5, 300, 'e8 at the W end of his beat, e6 out of earshot');
     D.ability('greenberet', 'decoyToggle');
@@ -1316,13 +1316,14 @@ export const STAGES = [
     // e6 last, lured off the rim to the decoy just inside the courtyard opening, where the Sniper (E of the wall's S end)
     // shoots him
     // (the Sniper waits close in under the E face of the courtyard wall, out of e6's sight however he turns at the E end)
-    const SPW = [40.1, 19.6], SP6 = [39.8, 22.6], DC6 = [36.5, 20.8];
+    const SPW = [40.1, 19.6], SP6 = [39.8, 22.2], DC6 = [36.5, 20.8];
     await sneak(D, 'greenberet', [[35, 15], [DC6[0], DC6[1] - 0.5]], { minDist: 1, stay: 1.5, pad: 0.5, maxWait: 120 });
     await D.face('greenberet', DC6[0], DC6[1] + 2);
     D.ability('greenberet', 'decoyDrop');
     await D.until(() => !gb.has('decoy'), 5, 'decoy down');
     await sneak(D, 'greenberet', [[35, 15], [32.6, 10.4], [31.4, 8.4], [33.4, 7.0]], { minDist: 1, stay: 2, pad: 0.5, maxWait: 120 });
-    await sneak(D, 'sniper', [[35, 4.5], [31.6, 7.4], [32.6, 10.4], [34, 14], [36.3, 19.6], [37.6, 21.9], [38.4, 23.2], [39.9, 22.9], [41.6, 19.6], SPW], { minDist: 1, stay: 4, pad: 0.5, maxWait: 300 }); // (into the spot from the N, as a man lying down fits it)
+    await sneak(D, 'sniper', [[35, 4.5], [31.6, 7.4], [32.6, 10.4], [34, 14], [36.3, 19.6]], { minDist: 1, stay: 2, pad: 0.5, maxWait: 300 });
+    await sneak(D, 'sniper', [[37.6, 21.9], [38.4, 23.2], [40.2, 22.0], [41.6, 19.6], SPW], { minDist: 1, stay: 4, pad: 1.5, maxWait: 300 }); // (into the spot from the N, as a man lying down fits it)
     D.checkpoint('M4 decoy down in the courtyard opening');
     // switched on while e6 halts at the E end looking S: he turns round (by the W) and steps off the rim to it; it stays on
     await D.until(() => e6.brain.atWait && e6.x > 36.5, 120, 'e6 at the E end of the rim');
@@ -1330,7 +1331,7 @@ export const STAGES = [
     await D.until(() => staring(e6), 30, 'e6 stares at the decoy');
     D.checkpoint('M5 e6 at the decoy');
     // he stares N into the courtyard: the Sniper crawls up E of the wall's end and shoots him (the body lies out of sight)
-    await sneak(D, 'sniper', [SP6], { minDist: 1, stay: 3, pad: 0.5, maxWait: 30 });
+    await sneak(D, 'sniper', [SP6], { minDist: 1, stay: 4, pad: 1.5, maxWait: 60 });
     await snipe(D, 'e6', SP6, { maxWait: 30, body: 30, bodyPad: 0.3, when: () => staring(e6) });
     D.ability('greenberet', 'decoyToggle');
     D.checkpoint('M6 e6 shot at the decoy');
@@ -1456,8 +1457,8 @@ export const STAGES = [
     // e3 by the truck yard, looking S over the start yard's S side: from behind too
     // (his corner is walled N and W: round by the E, behind the wall E of him, and along the inside of his N wall)
     // (in one go: no stop at the corner by the road guards' ground, which e4 sweeps from the S end of his beat)
-    await sneak(D, 'greenberet', [[25.8, 19.8], [25.3, 21.3], [18.3, 23.3], [17, 21.6], [16.8, 18]], { minDist: 1, stay: 3, pad: 0.5, maxWait: 300 });
-    await stab(D, 'e3', { approach: [[12, 17.6], [e3.x + 0.9, e3.z - 0.6]], maxWait: 120, pad: 0.5 });
+    await sneak(D, 'greenberet', [[25.8, 19.8], [25.3, 21.3], [18.3, 23.3], [17, 21.6], [15.8, 18.4]], { minDist: 1, stay: 3, pad: 0.5, maxWait: 300 });
+    await stab(D, 'e3', { approach: [[12.4, 18.6], [e3.x + 0.9, e3.z - 0.6]], maxWait: 120, pad: 0.5 });
     await D.stance('greenberet', 'crawl');
     D.checkpoint('Ma2 e3 knifed');
   }],
@@ -1467,7 +1468,7 @@ export const STAGES = [
     // comes along the inside of the low wall behind him
     // (he waits N of the low wall's NW end, where the wall hides him from the whole beat — just W of the wall's end e4
     // would see him walking up to his halt — and comes round the end on his feet when e4 halts there)
-    await sneak(D, 'greenberet', [[12, 17.6], [6, 19.6], [4.0, 20.6]], { minDist: 1, stay: 3, pad: 0.5, maxWait: 300 });
+    await sneak(D, 'greenberet', [[12.4, 18.6], [6, 19.6], [4.0, 20.6]], { minDist: 1, stay: 3, pad: 0.5, maxWait: 300 });
     await stab(D, 'e4', { low: false, approach: [[3.2, 21.2], [e4.route[0].x - 0.4, e4.route[0].z - 0.8]], when: () => e4.brain.atWait && e4.brain.routeIndex === 0, maxWait: 200, pad: 0.5 });
     await D.stance('greenberet', 'crawl');
     D.checkpoint('Mb1 e4 knifed');

@@ -386,23 +386,26 @@ export const STAGES = [
   }],
   ['E', 'The summit guards', async (D) => {
     // e14 paces the top station's platform and halts at its W end looking out over the valley: the Spy comes up
-    // behind him there and lays him behind the far W end of the station
+    // behind him on the timber deck and lays him at the far W edge of the deck (out of e16, e15 and p18's sight)
     const e14 = D.get('e14');
-    await kill(D, 'spy', 'e14', [[61.6, 45], [62, 42.5], [64.6, 39.5]], { when: () => e14.brain?.atWait && Math.hypot(e14.x - 63.7, e14.z - 48.2) < 1 });
+    await kill(D, 'spy', 'e14', [[63.0, 49.5], [63.2, 49.8]], { when: () => e14.brain?.atWait && Math.hypot(e14.x - 63.5, e14.z - 49.0) < 1.5 });
     D.checkpoint('E1 spy injects e14');
     // e15 watches the E cliff, where the Green Beret will climb: the Spy strolls over behind him and lays him in the
     // lee of the barracks' far end, where no beat or post ever looks
     await D.go('spy', 96.3, 62.3, { max: 120, tol: 0.8 });
     await kill(D, 'spy', 'e15', [[104.5, 56.5], [105, 58]]);
     D.checkpoint('E2 spy injects e15, the cliff watcher');
-    // e16 stands W of the barracks looking W over the drums and the summit: from behind, while Patrol 18 is away N
-    await D.go('spy', 96.2, 47.2, { max: 60, tol: 0.8 });
-    await kill(D, 'spy', 'e16', [[105, 55.5], [104, 57.8]]);
+    // e16 stands W of the barracks looking W over the drums and the summit: route cleanly over open snow S & W of the
+    // barracks (never cutting across the front porch stairs/snowdrift) while Patrol 18 is away N
+    await D.go('spy', 93.5, 56.5, { max: 60, tol: 0.8 });
+    await D.go('spy', 94.0, 47.0, { max: 60, tol: 0.8 });
+    await kill(D, 'spy', 'e16', [[105, 55.5], [104, 57.8]], { via: [[93.5, 56.5]] });
     D.checkpoint('E3 spy injects e16 by the barracks');
-    // e17 walks past the radar; at the E end of his beat he halts looking S: from behind, and against the back wall of the operators' hut
+    // e17 walks past the radar; at the E end of his beat he halts looking S: from behind, and lay him on open snow
+    // just E of the radar generator (clear of gen_radar's solid footprint)
     const e17 = D.get('e17');
     await D.go('spy', 104.5, 19.5, { max: 90, tol: 0.8 });
-    await kill(D, 'spy', 'e17', [[103.7, 29.6], [103.7, 30.5]], { when: () => e17.brain?.atWait && Math.hypot(e17.x - 104.7, e17.z - 23) < 1 });
+    await kill(D, 'spy', 'e17', [[106.3, 29.2], [105.8, 56.2]], { when: () => e17.brain?.atWait && Math.hypot(e17.x - 104.7, e17.z - 23) < 1 });
     D.checkpoint('E4 spy injects e17 by the radar');
   }],
   ['F', 'Patrol 18 and the east cliff', async (D) => {
@@ -474,7 +477,7 @@ export const STAGES = [
     D.checkpoint('H2 spy waits NW of the barracks for Patrol 18');
     let next = 0;
     const at = (e, b, r) => Math.hypot(e.x - b.x, e.z - b.z) < r;
-    await D.until(() => { if (D.t < next) return false; next = D.t + 0.1; return p18.every((e) => e.alive && at(e, b1, 4.5)) && !eyesOn(D, spy, { ahead: 1.5 }); }, 200, 'Patrol 18 halted at drum b1, backs turned');
+    await D.until(() => { if (D.t < next) return false; next = D.t + 0.1; return p18.every((e) => e.alive && at(e, b1, 4.8)) && !eyesOn(D, spy, { ahead: 1.5 }); }, 200, 'Patrol 18 halted at drum b1, backs turned');
     D.ability('spy', 'pistol', b1);
     await D.until(() => done('o2'), 5, 'the barracks razed');
     // at once, pistol still in hand, he shoots drum b2 too: its blast wrecks the radar (nobody is left alive near it)

@@ -208,7 +208,7 @@ const ENEMIES = [
   walker('e8', 8, 'PINGPONG', [P(44, 19.5, 3, 90), P(56, 18.5, 3, 90)], UP), // rim beat W of the gun; watches the depot
   walker('e9', 9, 'PINGPONG', [P(44, 7, 4, 270), P(56, 7.5, 4, 0)], UP),
   sentry('e10', null, 59.7, 14.2, 90, 50, false, UP), // the gun guard: faces S, down over the depot and the road
-  walker('e11', 11, 'LOOP', [P(33, 11), P(37.5, 11, 3, 0), P(37.5, 15), P(33, 15, 3, 180)], UP),
+  walker('e11', 11, 'LOOP', [P(33, 11), P(37.0, 11, 3, 0), P(37.0, 15), P(33, 15, 3, 180)], UP),
   sentry('e12', 12, 17.2, 28.2, 100, 30, false, UP), // the two road guards cover each other
   sentry('e13', 13, 11.8, 30.5, 80, 30, false, UP),
 

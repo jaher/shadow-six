@@ -440,8 +440,11 @@ export function navKeepPoints(world, built) {
   for (const b of built) {
     // (`doorWay: false`: a shut house whose door is only drawn — its porch / steps stay out of the walk; M1 house_s)
     if (b.def.doorWay !== false) for (const d of b.library?.doors || []) if (d.approach) keep.push([d.approach.x, d.approach.z, DOOR_KEEP_R]);
-    // (the asset's real door when there is one: structureDoors above; else the layout's door side)
-    if ((b.def.enterable || b.def.garrison) && !world.structureDoors?.has?.(b.def.id)) { const p = doorPoint(b.def); keep.push([p.x, p.z]); }
+    // (the asset's real door when there is one: structureDoors above; else the layout's door side or explicit [x, z])
+    if ((b.def.enterable || b.def.garrison) && !world.structureDoors?.has?.(b.def.id)) {
+      if (Array.isArray(b.def.door) && b.def.door.length >= 2) keep.push([b.def.door[0], b.def.door[1], DOOR_KEEP_R]);
+      else { const p = doorPoint(b.def); keep.push([p.x, p.z]); }
+    }
   }
   // link ends: the end's own spot (the climber's / ladder user's body), not the 0.9 m doorway disc
   for (const l of world.grid.links || []) { keep.push([l.a.x, l.a.z, LINK_KEEP_R]); keep.push([l.b.x, l.b.z, LINK_KEEP_R]); }
@@ -681,6 +684,15 @@ export function* stampVisualNavG(world, built, points = []) {
     return t >= r.len && t <= r.len + 0.9 && Math.abs(px * r.uz - pz * r.ux) <= r.w / 2 - 0.15;
   });
   const free = (x, z) => keep.some(([kx, kz, r = 0.9]) => Math.hypot(kx - x, kz - z) < r) || !!(grid.ramps && (grid.nearRamp(x, z, 0.3) || footLane(x, z)));
+  // Authored unit spawn and patrol waypoints must not be closed by the m > 0 clearance ring (actual geometry at m = 0 still blocks)
+  const spawnPts = [];
+  for (const list of [world.mission?.commandos, world.mission?.enemies, world.mission?.guests]) {
+    for (const u of list || []) {
+      if (Number.isFinite(u?.x) && Number.isFinite(u?.z)) spawnPts.push([u.x, u.z]);
+      for (const p of u?.route?.points || []) if (Number.isFinite(p?.x) && Number.isFinite(p?.z)) spawnPts.push([p.x, p.z]);
+    }
+  }
+  const spawnFree = (x, z) => spawnPts.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 0.45);
   let cells = 0, n = 0;
   // the ways to keep: walkable pieces before the stamps, and the points they join. In a `deckWays` mission the measured
   // decks' railings (buildMap's `deck:` stamps) are such stamps too: the pieces are labelled without them, and where they
@@ -725,18 +737,25 @@ export function* stampVisualNavG(world, built, points = []) {
         }
       }
     }
-    // (snow drifts against the walls lower than SNOW_WADE are walked over: neither a body part nor a low part)
-    const rects = yield* planCellsG(b.object3d, { minY: 0.3, maxY: 1.8, cell: 0.25, close: deck || cat === 'wall' ? 0 : 3, wade: SNOW_WADE });
+    // Lifted structures standing on a raised plateau/summit/terrace (baseY > 0.5) slice relative to their baseY and
+    // stamp cells at that same elevation; ground structures (baseY <= 0.5) keep the exact ground-only rule (elev === 0)
+    // so bridges, ramps and raised walks above them are never touched.
+    const baseY = b.object3d ? Math.round((b.object3d.position.y || 0) * 100) / 100 : 0;
+    const lifted = baseY > 0.5;
+    const elevMismatch = (k) => (lifted ? Math.abs(grid.elev[k] - baseY) > 0.6 : grid.elev[k] > 0);
+    // (snow drifts against the walls lower than SNOW_WADE are walked over: neither a body part nor a low part;
+    // a lifted walkable deck like M5's top_deck keeps its plank deck at +0.38 open and blocks props/railings >= +0.6)
+    const rects = yield* planCellsG(b.object3d, { minY: deck && lifted ? 0.6 : 0.3, maxY: 1.8, groundY: baseY, cell: 0.25, close: deck || cat === 'wall' ? 0 : 3, wade: SNOW_WADE });
     if (!rects) continue;
     // low parts (0.12–0.3 m: a ramp's side, a step's face, a plinth, a kerb): the ground beside them keeps the body
     // clearance too (a boot at the end of a stride would kick their face), but not their own tops (walked on)
-    const lowRects = (yield* planCellsG(b.object3d, { minY: 0.12, maxY: 0.3, cell: 0.25, close: 0, wade: SNOW_WADE })) || [];
-    const tops = lowRects.length ? yield* lowSurfacesG(b.object3d, { maxY: 0.6, cell: 0.25, flat: 0.8 }) : null;
-    const onTop = (x, z) => (tops.get(`${Math.floor(x / 0.25)},${Math.floor(z / 0.25)}`) ?? 0) >= 0.08;
-    const deckTops = deck ? yield* lowSurfacesG(b.object3d, { maxY: 2.5, cell: 0.25, flat: 0.8 }) : null;
+    const lowRects = (deck && lifted) ? [] : ((yield* planCellsG(b.object3d, { minY: 0.12, maxY: 0.3, groundY: baseY, cell: 0.25, close: 0, wade: SNOW_WADE })) || []);
+    const tops = lowRects.length ? yield* lowSurfacesG(b.object3d, { maxY: 0.6, groundY: baseY, cell: 0.25, flat: 0.8 }) : null;
+    const onTop = (x, z) => (tops.get(`${Math.floor(x / 0.25)},${Math.floor(z / 0.25)}`) ?? baseY) >= baseY + 0.08;
+    const deckTops = deck ? yield* lowSurfacesG(b.object3d, { maxY: 2.5, groundY: baseY, cell: 0.25, flat: 0.8 }) : null;
     // (measured now, a slice at a time, for stampAt below: the pier's waterline band and the deck's cover band)
-    if (cat === 'pier') yield* planCellsG(b.object3d, { minY: -0.6, maxY: 0.6, cell: 0.25, close: 0 });
-    if (deck && pairs.length) yield* planCellsG(b.object3d, { minY: 0.6, maxY: 1.8, cell: 0.25, close: 0 });
+    if (cat === 'pier' && !lifted) yield* planCellsG(b.object3d, { minY: -0.6, maxY: 0.6, cell: 0.25, close: 0 });
+    if (deck && pairs.length) yield* planCellsG(b.object3d, { minY: 0.6, maxY: 1.8, groundY: baseY, cell: 0.25, close: 0 });
     const lowAt = (m) => {
       const out = new Set();
       for (const r of lowRects) {
@@ -746,7 +765,7 @@ export function* stampVisualNavG(world, built, points = []) {
           const c = grid.cellCenter(i, j), k = grid.idx(i, j);
           if (c.x < x0 || c.x > x1 || c.z < z0 || c.z > z1) continue;
           // (not in a wade: a boot under the water line kicks no step face anyone sees — the M3 toe ledge stays open)
-          if (grid.block[k] !== B.NONE || grid.bridge[k] || grid.elev[k] > 0 || grid.terrain[k] === T.WATER || grid.terrain[k] === T.SHALLOW || free(c.x, c.z) || onTop(c.x, c.z)) continue;
+          if (grid.block[k] !== B.NONE || grid.bridge[k] || elevMismatch(k) || grid.terrain[k] === T.WATER || grid.terrain[k] === T.SHALLOW || free(c.x, c.z) || (lifted && m > 0 && spawnFree(c.x, c.z)) || onTop(c.x, c.z)) continue;
           out.add(k);
         }
       }
@@ -760,13 +779,13 @@ export function* stampVisualNavG(world, built, points = []) {
         for (let j = Math.max(0, c0.j); j <= Math.min(grid.rows - 1, c1.j); j++) for (let i = Math.max(0, c0.i); i <= Math.min(grid.cols - 1, c1.i); i++) {
           const c = grid.cellCenter(i, j), k = grid.idx(i, j);
           if (c.x < x0 || c.x > x1 || c.z < z0 || c.z > z1) continue;
-          if (grid.block[k] !== B.NONE || grid.bridge[k] || grid.elev[k] > 0 || grid.terrain[k] === T.WATER || free(c.x, c.z)) continue;
+          if (grid.block[k] !== B.NONE || grid.bridge[k] || elevMismatch(k) || grid.terrain[k] === T.WATER || free(c.x, c.z) || (lifted && m > 0 && spawnFree(c.x, c.z))) continue;
           out.add(k);
         }
       }
       // piers (dead ends into the water): swimmers keep the body clearance off the deck edge and the piles too (what
       // stands at the waterline, -0.6..0.6 m); a bridge's piles are left alone (the channel under it stays open)
-      if (cat === 'pier') {
+      if (cat === 'pier' && !lifted) {
         const mw = m + 0.4; // a swimmer lies along his heading: his head and fins reach further than a walker's boots
         for (const r of planCells(b.object3d, { minY: -0.6, maxY: 0.6, cell: 0.25, close: 0 }) || []) {
           const x0 = r[0][0] - mw, z0 = r[0][1] - mw, x1 = r[2][0] + mw, z1 = r[2][1] + mw;
@@ -779,10 +798,9 @@ export function* stampVisualNavG(world, built, points = []) {
         }
       }
       if (pairs.length) keepDeckAccess(pairs, out);
-      // on a deck at ground level (a dam crest, a low bridge): parapets, lamp posts and end blocks standing over deck
-      // cells (0.6-1.8 m: the deck surface itself is below) block the cells whose centre they cover, as long as the
-      // deck still joins all its ends
-      if (withCover && deck && pairs.length) for (const k of deckCover(grid, b.object3d, pairs, out, free, m)) out.add(k);
+      // on a deck (a dam crest, a low bridge, or a lifted timber deck like M5 top_deck): parapets, crates, lamp posts
+      // and end blocks standing over deck cells (0.6-1.8 m above baseY) block the cells whose centre they cover
+      if (withCover && deck && pairs.length) for (const k of deckCover(grid, b.object3d, pairs, out, free, m, baseY)) out.add(k);
       // …and its open edges: a deck cell whose surface drops more than a step within the body clearance (a boot
       // over the edge of a pier on the bank, of a raised crest) — not its landings, flush with the ground
       // (not for hulls — withCover 'hull': a deck's own edges are its railings and the water beside it, and the tops a
@@ -1081,9 +1099,10 @@ export function deckEdges(grid, owner, tops, m, free = () => false, ground = nul
  * (stampVisualNav: deckCrossing).
  * @returns {number[]} cell indices
  */
-export function deckCover(grid, root, pairs, out, free = () => false, maxM = VIS_NAV_MARGIN) {
-  const rects = planCells(root, { minY: 0.6, maxY: 1.8, cell: 0.25, close: 0 });
+export function deckCover(grid, root, pairs, out, free = () => false, maxM = VIS_NAV_MARGIN, baseY = 0) {
+  const rects = planCells(root, { minY: 0.6, maxY: 1.8, groundY: baseY, cell: 0.25, close: 0 });
   if (!rects?.length) return [];
+  const lifted = baseY > 0.5;
   const coverAt = (m) => {
     const cover = new Set();
     for (const r of rects) {
@@ -1092,7 +1111,7 @@ export function deckCover(grid, root, pairs, out, free = () => false, maxM = VIS
         const c = grid.cellCenter(i, j), k = grid.idx(i, j);
         // the body clearance as off the deck: a cell whose centre is within m of a post or a railing
         if (c.x < r[0][0] - m - 1e-6 || c.x > r[2][0] + m + 1e-6 || c.z < r[0][1] - m - 1e-6 || c.z > r[2][1] + m + 1e-6) continue;
-        if (!grid.bridge[k] || grid.elev[k] >= 0.3 || grid.navBlock[k] || free(c.x, c.z)) continue;
+        if (!grid.bridge[k] || (lifted ? Math.abs(grid.elev[k] - baseY) > 0.6 : grid.elev[k] >= 0.3) || grid.navBlock[k] || free(c.x, c.z)) continue;
         cover.add(k);
       }
     }
@@ -1151,28 +1170,30 @@ export function stampOverhead(world, built) { return runSync(stampOverheadG(worl
 
 /** stampOverhead() as a sliced job (engine/slice.js). */
 export function* stampOverheadG(world, built) {
-  const grid = world.grid;
+  const grid = world.grid, bounds = [0, 0, grid.width, grid.depth];
   let cells = 0, n = 0;
   for (const b of built) {
     if (due()) yield;
-    if (!b.object3d || TREE_TYPES.includes(b.type) || b.def.clip === false) continue;
+    if (!b.object3d || TREE_TYPES.includes(b.type) || b.def.clip === false || b.type === 'cliff') continue;
     const cat = placeCat(b.def);
     if (cat === 'bridge' || cat === 'pier' || cat === 'flag') continue;
     // a gate's leaves swing (and it may start open, the leaves still closed at build time): its passage is no
     // overhang (M20 gate_s: the closed leaves' tops read as a 1.8 m beam the base lorry never drove under). Its visual top
     // over its own footprint still counts for gun arcs (below)
     const swings = b.def.type === 'gate';
-    const raw = swings ? new Map() : yield* overheadCellsG(b.object3d, { minY: 1.8, maxY: 12, cell: grid.cell });
+    const baseY = b.object3d ? Math.round((b.object3d.position.y || 0) * 100) / 100 : 0;
+    const lifted = baseY > 0.5;
+    const raw = swings ? new Map() : yield* overheadCellsG(b.object3d, { minY: 1.8, maxY: 12, groundY: baseY, cell: grid.cell, bounds });
     const out = new Map();
     for (const [key, r] of raw) {
       const [i, j] = key.split(',').map(Number);
       if (!grid.inBounds(i, j)) continue;
       const k = grid.idx(i, j);
-      if (grid.block[k] !== B.NONE || grid.elev[k] > 0.3) continue; // footprints and raised decks: their own rules
+      if (grid.block[k] !== B.NONE || (lifted ? Math.abs(grid.elev[k] - baseY) > 0.6 : grid.elev[k] > 0.3)) continue; // footprints and raised decks: their own rules
       out.set(k, [+r[0].toFixed(2), +r[1].toFixed(2)]);
     }
     // footprint cells: the visual's real top there (a rock or a palisade taller than its data `h`) for gun arcs
-    for (const [key, r] of yield* overheadCellsG(b.object3d, { minY: 0.2, maxY: 30, cell: grid.cell })) {
+    for (const [key, r] of yield* overheadCellsG(b.object3d, { minY: 0.2, maxY: 30, groundY: baseY, cell: grid.cell, bounds })) {
       const [i, j] = key.split(',').map(Number);
       if (!grid.inBounds(i, j)) continue;
       const k = grid.idx(i, j);
@@ -1423,7 +1444,8 @@ export function* stampBodySolidsG(world, built, groundAt = null, only = null) {
     // and wall at the start, which men lie and crawl right along)
     if ((!BODY_SOLID_CATS.has(categoryOf(b.type, b.def)) && !b.def.solidOutline) || isPlatformProp(b.type)) continue; // a platform is walked on (nav + climb links)
     if (world.bodySolidsGone?.has(b.owner)) continue;
-    const gy = groundAt ? groundAt(b.def.x ?? 0, b.def.z ?? 0) : 0;
+    const baseY = b.object3d && Math.abs(b.object3d.position.y || 0) > 0.5 ? b.object3d.position.y : null;
+    const gy = baseY != null ? baseY : (groundAt ? groundAt(b.def.x ?? 0, b.def.z ?? 0) : 0);
     // (`top`: its height over the ground, for a shouldered rifle: placement.weaponRoom)
     const top = new THREE.Box3().setFromObject(b.object3d).max.y - gy;
     // (`solidOutline` / a boulder row: its real outline too — the men standing in the hollows between its rocks)
@@ -2242,13 +2264,13 @@ export function* buildMapGen(world, mission, opts = {}) {
     const cat = placeCat(b.def);
     if (b.object3d && (cat === 'bridge' || cat === 'pier')) yield* lowSurfacesG(b.object3d, { maxY: 2.0, cell: SURF_CELL, flat: 0.8 }, laneSurf);
   }
-  let deckGroundY = null, lyingGroundY = null;
+  let deckGroundY = null, lyingGroundY = null, addLowSurfaceSamples = null;
   if (decks.length || surf?.size || laneSurf?.size || world.surfaces?.length) {
     const base = world.groundY;
     const wetAt = (x, z) => { const t = grid.terrainAt?.(x, z); return t === T.WATER || t === T.SHALLOW; };
     // numeric sample keys (the feet ring looks up ~20 samples per call)
     const numKeys = (m) => { if (!m?.size) return null; const o = new Map(); for (const [k, v] of m) { const c = k.indexOf(','); o.set(+k.slice(0, c) * 131072 + +k.slice(c + 1), v); } return o; };
-    const surfN = numKeys(surf), laneN = numKeys(laneSurf);
+    const surfN = numKeys(surf) || new Map(), laneN = numKeys(laneSurf);
     const onDeckCell = (px, pz) => { const i = Math.floor(px / grid.cell), j = Math.floor(pz / grid.cell); return grid.inBounds(i, j) && grid.bridge[grid.idx(i, j)]; };
     // which 1 m squares (SURF_K × SURF_K sample cells) hold any low-surface sample: the feet ring of a man (or a chunk of
     // debris) out in the open, with no low surface and no deck within a stride, finds none — its answer is the ground
@@ -2262,6 +2284,19 @@ export function* buildMapGen(world, mission, opts = {}) {
       const was = coarseMax.get(q);
       if (was === undefined || v > was) coarseMax.set(q, v);
     }
+    addLowSurfaceSamples = (m) => {
+      if (!m?.size) return;
+      for (const [k, v] of m) {
+        const c = k.indexOf(','), si = +k.slice(0, c), sj = +k.slice(c + 1);
+        const nk = si * 131072 + sj;
+        const prev = surfN.get(nk);
+        if (prev === undefined || v > prev) surfN.set(nk, v);
+        const q = Math.floor(si / SURF_K) * 1048576 + Math.floor(sj / SURF_K);
+        coarse.add(q);
+        const was = coarseMax.get(q);
+        if (was === undefined || v > was) coarseMax.set(q, v);
+      }
+    };
     const ringEmpty = (x, z) => {
       const R = STRIDE_R; // (every sample of FOOT_OFFS lies within ±STRIDE_R of the centre on each axis)
       const ci0 = Math.floor(Math.floor((x - R) / SURF_CELL) / SURF_K), ci1 = Math.floor(Math.floor((x + R) / SURF_CELL) / SURF_K);
@@ -2274,9 +2309,14 @@ export function* buildMapGen(world, mission, opts = {}) {
       return true;
     };
     // over a raised walk (a dam crest, stair treads, a tower deck: grid elev > 0) the grid height already is the
-    // surface the feet stand on; the low surfaces / relief below it only count where they rise above it
+    // surface the feet stand on; the low surfaces / relief below it only count where they rise above it.
+    // A library deck lifted onto a raised plateau (d._liftedY > 0, e.g. M5 top_deck) reports heightAt relative to the
+    // plateau already, so do not subtract `e` a second time.
     deckGroundY = (x, z) => {
       const e = grid.elevAt(x, z), y = groundBelowDeck(x, z);
+      if (e > 0.05 && onBridgeCell(grid, x, z)) {
+        for (const d of decks) if (d._liftedY > 0.5 && d.heightAt(x, z) != null) return y;
+      }
       return e > 0.05 ? Math.max(0, y - e) : y;
     };
     // a man lying there (art/corpse-ground.js): the surface right under the point — no feet ring stepping up onto a
@@ -2284,19 +2324,19 @@ export function* buildMapGen(world, mission, opts = {}) {
     // drawn edge: a corpse put down against a crate stack was lifted 0.3 m towards its top)
     lyingGroundY = (x, z) => {
       const e = grid.elevAt(x, z);
-      let g = null, onDeck = false;
+      let g = null, onDeck = false, liftedDeck = false;
       if (onBridgeCell(grid, x, z)) {
-        for (const d of decks) { const h = d.heightAt(x, z); if (h != null) { g = h; break; } }
+        for (const d of decks) { const h = d.heightAt(x, z); if (h != null) { g = h; liftedDeck = d._liftedY > 0.5; break; } }
         if (g == null) for (const q of world.surfaces || []) { const h = q.heightAt(x, z); if (h != null) { g = h; break; } }
         onDeck = g != null;
       }
       if (g == null) g = typeof base === 'function' ? base.call(world, x, z) : 0;
-      if (surfN) {
+      if (surfN && !liftedDeck) {
         const i = Math.floor(x / SURF_CELL), j = Math.floor(z / SURF_CELL), v = surfN.get(i * 131072 + j);
         if (v !== undefined && v > g && !(onDeck && v - g > STEP_MAX)
           && surfN.has((i + 1) * 131072 + j) && surfN.has((i - 1) * 131072 + j) && surfN.has(i * 131072 + j + 1) && surfN.has(i * 131072 + j - 1)) g = v;
       }
-      return e > 0.05 ? Math.max(0, g - e) : g;
+      return e > 0.05 && !liftedDeck ? Math.max(0, g - e) : g;
     };
     const groundBelowDeck = (x, z) => {
       // on a deck (a bridge, a dam crest, a lowered drawbridge span: world.surfaces[i].heightAt → y or null) the
@@ -2597,7 +2637,34 @@ export function* buildMapGen(world, mission, opts = {}) {
      */
     *restampBodySolidsG(owners) {
       if (!meshes || gone || !owners?.size) return 0;
-      return (yield* stampBodySolidsG(world, built, solidGround, owners)).count;
+      const list = built.filter((b) => owners.has(b.owner));
+      // Stamp exact (m = 0) visual footprint on static vehicle models once their library GLBs load, closing bumper/hull
+      // protrusions past the base OBB without adding an inflated clearance ring that narrows adjacent lanes.
+      const keep = navKeepPoints(world, built);
+      const free = (x, z) => keep.some(([kx, kz, r = 0.9]) => Math.hypot(kx - x, kz - z) < r);
+      for (const b of list) {
+        if (!b.object3d || b.def.block === 0 || b.def.clip === false || b.def.enterable || b.def.garrison) continue;
+        const baseY = Math.round((b.object3d.position.y || 0) * 100) / 100;
+        const lifted = baseY > 0.5;
+        const elevMismatch = (k) => (lifted ? Math.abs(grid.elev[k] - baseY) > 0.6 : grid.elev[k] > 0);
+        const rects = yield* planCellsG(b.object3d, { minY: 0.3, maxY: 1.8, groundY: baseY, cell: 0.25, close: 0 });
+        const out = new Set();
+        for (const r of rects || []) {
+          const x0 = r[0][0], z0 = r[0][1], x1 = r[2][0], z1 = r[2][1];
+          const c0 = grid.worldToCell(x0, z0), c1 = grid.worldToCell(x1, z1);
+          for (let j = Math.max(0, c0.j); j <= Math.min(grid.rows - 1, c1.j); j++) for (let i = Math.max(0, c0.i); i <= Math.min(grid.cols - 1, c1.i); i++) {
+            const c = grid.cellCenter(i, j), k = grid.idx(i, j);
+            if (c.x < x0 || c.x > x1 || c.z < z0 || c.z > z1) continue;
+            if (grid.block[k] !== B.NONE || grid.bridge[k] || elevMismatch(k) || grid.terrain[k] === T.WATER || free(c.x, c.z)) continue;
+            out.add(k);
+          }
+        }
+        grid.navStamp(`vis:${b.owner}`, out);
+        grid.hullStamp(`hull:${b.owner}`, out);
+      }
+      const count = (yield* stampBodySolidsG(world, built, solidGround, owners)).count;
+      grid.version++;
+      return count;
     },
     /**
      * The standing visuals (placement rule (e): what a body is laid clear of, and the raised walks' clearance beside
@@ -2618,6 +2685,24 @@ export function* buildMapGen(world, mission, opts = {}) {
       const vn = yield* stampVisualNavG(world, list, missionWayPoints(mission, interactables));
       if (vn.off) { const a = visNavOff; visNavOff = () => { a?.(); vn.off(); }; }
       yield* stampOverheadG(world, list);
+      // Lifted library decks (e.g. M5 top_deck lifted +16 by script.visuals): mark as plateau-relative (heightAt stays
+      // relative to the plateau elevation so deckGroundY / lyingGroundY never double-add or subtract elev)
+      for (const d of decks) {
+        if (!owners.has(d.owner) || !d.root) continue;
+        const by = Math.round((d.root.position.y || 0) * 100) / 100;
+        if (by > 0.5) d._liftedY = by;
+      }
+      // Lifted walkable low surfaces (e.g. M5 top_deck timber planks at y=16.38, lifted porches/steps):
+      if (addLowSurfaceSamples) {
+        const extraSurf = new Map();
+        for (const b of list) {
+          if (!b.object3d || TREE_TYPES.includes(b.type) || LINEAR_PROPS.includes(b.type) || b.def.clip === false) continue;
+          const by = Math.round((b.object3d.position.y || 0) * 100) / 100;
+          if (by > 0.5) yield* lowSurfacesG(b.object3d, { maxY: 0.8, groundY: by, cell: SURF_CELL }, extraSurf);
+        }
+        addLowSurfaceSamples(extraSurf);
+      }
+      yield* stampBodySolidsG(world, built, solidGround, owners);
       for (const b of list) grid.solidStamp(`solid:${b.owner}`, []);
       grid.navStamp('walk:clear', []);
       yield* stampBodies(list); // (the head room from every overhang, then the standing visuals and the walk clearance)

@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { test, assert } from './lib.mjs';
-import { SessionCache, defaultSpare, sessionCache } from '../../src/engine/asset-cache.js';
+import { SessionCache, defaultSpare, defaultKeepMissions, isMobileDevice, sessionCache } from '../../src/engine/asset-cache.js';
 import { screenDensity, tierFor } from '../../src/engine/texel-budget.js';
 import { useLibDensity, setLibPreset, libTier } from '../../src/art/lib-tiers.js';
 import { scopedMemo, touch, sceneBytes, disposeScene, textureBytes } from '../../src/engine/scoped-assets.js';
-import { releaseDataAfterUpload, reloadReleased, releasedDataTextures, watchTexture, TextureWarmer } from '../../src/engine/texture-memory.js';
+import { releaseDataAfterUpload, reloadReleased, releasedDataTextures, watchTexture, TextureWarmer, contentHashBytes, deduplicateTextureSource } from '../../src/engine/texture-memory.js';
+import { buildShoreField } from '../../src/world/shore-field.js';
+import { overheadCells } from '../../src/world/placement-visual.js';
 import { sharedLibTexture } from '../../src/art/lib-textures.js';
 import { terrainTexRes } from '../../src/art/terrain.js';
 import { slimShadowMap } from '../../src/engine/renderer.js';
@@ -205,4 +207,61 @@ test('TextureWarmer.add skips hidden subtrees (LOD1/LOD2/wrecks) and queues visi
   warmer.add(root);
   assert.equal(warmer.queue.length, 1);
   assert.equal(warmer.queue[0], visTex);
+});
+
+test('mobile OOM guards: keepMissions=1 frees previous mission before allocating next; updateBytes updates accounting', () => {
+  const foldNav = { userAgent: 'Mozilla/5.0 (Linux; Android 15; SM-F966B) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36', deviceMemory: 8 };
+  const deskNav = { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36', deviceMemory: 8 };
+  assert.equal(isMobileDevice(foldNav), true);
+  assert.equal(isMobileDevice(deskNav), false);
+  assert.equal(defaultKeepMissions(foldNav), 1, 'mobile must evict previous mission before loading heavy mission like m10');
+  assert.equal(defaultKeepMissions(deskNav), 2, 'desktop keeps 2 missions during load');
+
+  const evicted = [];
+  const c = new SessionCache({ budget: 500, keepMissions: 1, spare: 0, now: () => clock++ });
+  c.beginMission('m09');
+  c.set('m09:big', {}, { bytes: 600, dispose: () => evicted.push('m09:big') });
+  assert.deepEqual(evicted, [], 'current mission stays pinned even above budget');
+  c.beginMission('m10');
+  assert.deepEqual(evicted, ['m09:big'], 'entering m10 on mobile immediately evicts m09 before m10 allocates');
+
+  c.set('tex:a', {}, { bytes: 400 });
+  assert.equal(c.bytes, 400);
+  c.updateBytes('tex:a', 120);
+  assert.equal(c.bytes, 120, 'updateBytes corrects pending texture estimate once real dimensions load');
+});
+
+test('contentHashBytes + deduplicateTextureSource: identical encoded bytes share one key; distinct bytes differ', () => {
+  const a = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  const b = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  const c = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13]);
+  assert.equal(contentHashBytes(a), contentHashBytes(b));
+  assert.notEqual(contentHashBytes(a), contentHashBytes(c));
+  const plain = new THREE.Texture({ width: 4, height: 4 });
+  assert.equal(deduplicateTextureSource(plain), plain);
+});
+
+test('buildShoreField dry-map fast path allocates zero Float32Arrays while matching exact -M / -M-sw values', () => {
+  const cols = 40, rows = 30, cell = 0.5;
+  const grid = { cols, rows, cell, terrain: new Uint8Array(cols * rows) }; // all ground (0)
+  const sf = buildShoreField(grid, { baseTerrain: 'sand', shoreShallowWidth: 2.5 });
+  assert.equal(sf.wet, null, 'dry map skips allocating Float32Array wet grid');
+  assert.equal(sf.deep, null, 'dry map skips allocating Float32Array deep grid');
+  assert.equal(sf.foreignCells, 0);
+  assert.equal(sf.wetAt(5, 5), -sf.margin);
+  assert.equal(sf.deepAt(5, 5), -sf.margin - 2.5);
+});
+
+test('overheadCells bounds clipping drops off-map overhang triangles (prevents shelf/cliff Map bloat)', () => {
+  // Single horizontal quad spanning x=[-20, 20], z=[-20, 20] at y=3
+  const geo = new THREE.PlaneGeometry(40, 40);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, 3, 0);
+  const mesh = new THREE.Mesh(geo);
+  mesh.updateMatrixWorld(true);
+  const full = overheadCells(mesh, { minY: 1, maxY: 5, cell: 1 });
+  const clipped = overheadCells(mesh, { minY: 1, maxY: 5, cell: 1, bounds: [0, 0, 5, 5] });
+  assert.ok(full.size > 1000, 'unclipped covers entire 40x40 quad');
+  assert.equal(clipped.size, 25, 'bounds=[0,0,5,5] clips strictly to 5x5 cells');
+  geo.dispose();
 });

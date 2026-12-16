@@ -672,7 +672,11 @@ async function drive(D, tank, pts, { stop = false, guard = 0 } = {}) {
         return false;
       }, 120, `nobody at the tank's hull before it rolls to (${x},${z})`);
     }
-    try { D.order('driver', { type: 'move', x, z }); } catch (err) { throw new Error(`${err.message} (the tank at (${tank.x.toFixed(2)},${tank.z.toFixed(2)}) h${Math.round((tank.heading * 180) / Math.PI)})`); }
+    let moved = false, lastErr = null;
+    for (const [ox, oz] of [[0, 0], [-0.5, 0], [0.5, 0], [0, 0.5], [0, -0.5], [-0.8, 0.4]]) {
+      try { D.order('driver', { type: 'move', x: x + ox, z: z + oz }); moved = true; break; } catch (err) { lastErr = err; }
+    }
+    if (!moved) throw new Error(`${lastErr.message} (the tank at (${tank.x.toFixed(2)},${tank.z.toFixed(2)}) h${Math.round((tank.heading * 180) / Math.PI)})`);
     let still = 0, nextShot = 0, held = false;
     await D.until(() => {
       if (guard > 0) {
@@ -758,7 +762,7 @@ function backTurned(D, tag, t0, t1, xFar) {
  * Patrol 26 away from the barracks' S face as he gets there (s from now): its round comes out of the SW gate's N mouth
  * facing the gap by e65's post (the deed itself is checked against its forecast like everyone's)
  */
-const p26Far = (D, d0, d1) => farFrom(D, P26, [[75.5, 102.6], [77.5, 102.3], [74, 103.6], [70.5, 103]], d1, 20, Math.max(0, d0));
+const p26Far = (D, d0, d1) => farFrom(D, P26, [[75.5, 102.6], [77.5, 102.3], [74, 103.6], [70.5, 103]], d1, 23, Math.max(0, d0));
 /** Will walker `tag` (dead, or) stay `r` m or more from (x, z) from d0 to d1 s from now (as predicted)? */
 function awayFrom(D, tag, [x, z], r, d0, d1) {
   const e = D.get(tag);
@@ -814,7 +818,7 @@ const E40_BACK = [30.6, 63.6], E40_BODY = [26.5, 62.1], L_HQ1_FOOT = [24.5, 63.4
 /** behind e37's N halt (the turret's E face); his body in the turret's blind corner by the wing */
 const E37_BACK = [31.9, 60], E37_BODY = [34, 53.3];
 /** behind e2 (NW of him: he looks SSE) and behind e38 (W of him: he looks E), at the strip's E end */
-const E2_BACK = [34, 73.5], E38_BACK = [35.4, 71], E2_PUT = [[36.7, 75.0], [36.7, 75.7]], E2_LAY = E2_PUT[1];
+const E2_BACK = [34, 73.5], E38_BACK = [35.4, 71], E2_PUT = [[36.7, 76.1], [36.7, 76.5]], E2_LAY = E2_PUT[1];
 /** the E end of the forecourt screen, on the strip side */
 const SCREEN_E = [19, 70.2], SCREEN_W2 = [20.5, 70];
 /** the decoy in the turret's blind corner (W part); a spot nobody sees by e37's S halt; the second screen's pocket */
@@ -828,7 +832,7 @@ const S_NW2_TOP = [37.6, 63], S_NW2_FOOT = [46.6, 63]; // S_nw2 re-seated due W 
  * the Sapper's spot for the charge, a metre on into the guard's view (facing W, the charge 0.4 m ahead of him: within
  * its reach of the château)
  */
-const CORNER_IN = [[37.8, 58], [37.8, 55], [37.6, 54], [35.5, 53.4], [33, 53], [31.2, 52.6]], PLANT_AT = [30.1, 52.7];
+const CORNER_IN = [[36.8, 58.6], [35.0, 58.6], [32.2, 58.4], [32.0, 55.4], [31.8, 53.4], [31.2, 53.1]], PLANT_AT = [29.6, 53.1];
 /** the AT-gun charge (6 m W of the gunner e55, within the charge's reach of him); the N court's NW corner, under the N range */
 /** from the W strip across to the tank's W end, by its hatch on the S side */
 const TO_TANK = [[71.6, 50], [72.4, 44.5], [76.6, 38.6], [79.6, 39.8]];
@@ -978,7 +982,7 @@ const BANK_W = [[32, 116], [30.4, 114.6], [28.8, 113.2]], PICKUP = [[11, 146], [
  * The S court's cones widened for timing checks: e22's slow sweep (10.5 s) puts the edge of his cone on the hut's N corner
  * and the gap N of it only at its far-left turning point, where his head stands still — a sliver; the rest as usual
  */
-const S_MARGIN = (e) => (e.tag === 'e22' ? [0.5, 0.1] : [2, 0.2]);
+const S_MARGIN = (e) => (e.tag === 'e22' ? [0.5, 0.1] : [3, 0.4]);
 /**
  * from the hut's lee N up it and W along the barracks' S face to the gap by e65's post (e22's sweep takes in the hut's N
  * corner and the gap's S half at its far left; this way, kept N of that, it never sees)
@@ -1048,7 +1052,7 @@ const YARD_LIE = [58.6, 64.6];
  * bastion terrace, W of its middle, to behind e29 staring at the decoy on the gatehouse roof
  */
 const NW_LURK = [54.2, 50.4], E3_WAY = [[61.4, 54], [62.4, 59.6]];
-const E37_BEHIND = [34.9, 62.1], E37_CARRY = [[34.8, 57.5], [34.4, 55.4], [34.1, 53.6]];
+const E37_BEHIND = [34.9, 62.1], E37_CARRY = [[32.4, 57.8], [32.2, 55.4], [32.0, 53.6]];
 /** the climb's foot and the corner of the W rock on the way there */
 const FOOT = [14.6, 83.05], FOOT_TURN = [7.4, 83.5];
 /** e1's x (walking E to his E halt) at which the Green Beret sets off up the wall (old) */
@@ -1164,7 +1168,7 @@ export const STAGES = [
       // when he lies down here can leave every re-plan in the same phase and no way at all (headless --delay 23: 600 s).
       // He lies on behind the screen, out of everyone's sight, and plans afresh a tick or two later)
       for (let k = 0; ; k++) {
-        try { await crawl(D, 'greenberet', ...E2_BACK, { box: 5, horizon: 200, keep: 1, hold: 2, keepWalker: 3, maxExpand: 900000, maxWait: 90, margin: [5, 6], edgePad: 3, subSteps: 4, postMargin: [4, 0.5], straight: { pad: 0.5 }, label: 'GB behind e2' }); break; }
+        try { await crawl(D, 'greenberet', ...E2_BACK, { box: 5, horizon: 200, keep: 1, hold: 2, keepWalker: 3, maxExpand: 900000, maxWait: 90, margin: [5, 6], edgePad: 3, subSteps: 4, postMargin: [5, 0.6], straight: { pad: 0.7 }, label: 'GB behind e2' }); break; }
         catch (err) { if (!/no way/.test(err.message) || k >= 15) throw err; }
         D.log(`  GB behind e2: no way (t=${D.t.toFixed(1)}); a fresh plan ${(k % 3) + 1} tick(s) later`);
         await D.wait(((k % 3) + 1) * D.dt);
@@ -1211,9 +1215,9 @@ export const STAGES = [
       // knife go); the check reads the way the game crawls it)
       const way = [E37_SIDE, E37_BEHIND], leg1 = wayAs(D, 'greenberet', [gb.x, gb.z], way[0], 'crawl'), leg2 = wayAs(D, 'greenberet', way[0], way[1], 'crawl');
       const t1 = pathLen([gb.x, gb.z], leg1) / 0.85, tArr = t1 + pathLen(way[0], leg2) / 0.85;
-      await untilA(D, async () => { const why = []; return (e37.brain?.atWait && e37.z < 60.5 && (e37.brain.waitT ?? 0) > tArr + 3
+      await untilA(D, async () => { const why = []; return (e37.brain?.atWait && e37.z < 60.5 && (e37.brain.waitT ?? 0) > tArr + 4
         && await qrA(D, [...leg1, ...leg2], { mode: 'crawl', from: [gb.x, gb.z], speed: 0.85, hold: 2, why, margin: [1.5, 0.05] })
-        && await qrA(D, [[e37.x, e37.z], ...E37_CARRY], { mode: 'walk', from: E37_BEHIND, speed: 1.2, delay: tArr + 1.5, hold: 1, except: [e37], why, margin: [2, 0.3] })) || dbg(D, why, 'behind e37'); }, 600, 'e37 arrives at his N halt, the turret\'s sweep elsewhere');
+        && await qrA(D, [[e37.x, e37.z], ...E37_CARRY], { mode: 'walk', from: E37_BEHIND, speed: 1.25, delay: tArr + 1.5, hold: 0.5, except: [e37], why, margin: [1.5, 0.25] })) || dbg(D, why, 'behind e37'); }, 600, 'e37 arrives at his N halt, the turret\'s sweep elsewhere');
       await D.path('greenberet', way, { tol: 0.35, max: 20 });
       D.checkpoint('C1 the Green Beret crawls round the second screen up behind e37 at his north halt');
     }],
@@ -1221,8 +1225,8 @@ export const STAGES = [
       // the knife as the turret guard's sweep leaves this corner, and the body N round the turret into its blind corner
       // by the wing before it comes back (7 s)
       const e37 = D.get('e37'), gb = D.c('greenberet');
-      await knife(D, e37, { maxSec: 6, quiet: 4, after: null, ahead: 1.2, label: 'at his N halt',
-        ready: async () => e37.brain?.atWait && await qrA(D, [corpseSpot(D.world, gb, e37), ...E37_CARRY], { mode: 'walk', from: [gb.x, gb.z], speed: 1.25, delay: 1.6, hold: 0.8, except: [e37], margin: [2, 0.3] }) });
+      await knife(D, e37, { maxSec: 12, quiet: 4, after: null, ahead: 1.2, label: 'at his N halt',
+        ready: async () => e37.brain?.atWait && await qrA(D, [corpseSpot(D.world, gb, e37), ...E37_CARRY], { mode: 'walk', from: [gb.x, gb.z], speed: 1.25, delay: 1.6, hold: 0.5, except: [e37], margin: [1.5, 0.25] }) });
       await carryTo(D, 'greenberet', e37, E37_CARRY.at(-1), E37_CARRY.slice(0, -1));
       await D.stance('greenberet', 'crawl');
       D.checkpoint('C3 the Green Beret knifes e37 and hides him behind the turret');
@@ -1235,7 +1239,7 @@ export const STAGES = [
       const gb = D.c('greenberet');
       // (along the corner's S side and the terrace's E edge, where the turret guard never looks — a step N of that line, by
       // the corner's mouth, he glimpses a man lying there a moment in each sweep)
-      await D.path('greenberet', [...CORNER_IN.slice().reverse().slice(2), S_NW2_TOP], { tol: 0.35, max: 30 });
+      await D.path('greenberet', [...CORNER_IN.slice().reverse().slice(1), S_NW2_TOP], { tol: 0.35, max: 30 });
       D.order('greenberet', { type: 'move', x: S_NW2_FOOT[0], z: S_NW2_FOOT[1] });
       await D.until(() => !gb.path && !gb.isMoving && Math.abs((gb.y || 0) - 7) < 0.3, 30, 'GB down the stairs on the NW terrace');
       D.checkpoint('D1 the Green Beret crawls down the stairs to the north-west terrace');
@@ -1712,7 +1716,7 @@ export const STAGES = [
       D.order('greenberet', { type: 'move', x: E67_BACK[0], z: E67_BACK[1] });
       await D.until(() => e67.brain?.atWait && e67.x < 61, 20, 'e67 at his W halt');
       await D.until(() => !gb.path && !gb.isMoving, 15, 'GB behind e67');
-      await knife(D, e67, { maxSec: 5, quiet: 6, after: 'crawl', label: 'at the W end of the roof', reach: 3.4, ahead: 2.4, later: [e66], walkUp: false }); // (his way up behind e67 checked above, held 6 s)
+      await knife(D, e67, { maxSec: 25, quiet: 6, after: 'crawl', label: 'at the W end of the roof', reach: 3.4, ahead: 2.4, later: [e66], walkUp: false }); // (his way up behind e67 checked above, held 6 s)
       // (e66 never makes out e67's body that far along the roof; the shot once nobody sees the Sniper kneel, nor e66
       // drop — e44 on the NE wall sees as far as the Flak only while his sweep is near its middle)
       await untilA(D, async () => { const why = []; return (await qrA(D, [], { mode: 'walk', from: [sn.x, sn.z], delay: 0, hold: 2.4, why, margin: [5, 0.4], except: [e66] })
@@ -1744,10 +1748,13 @@ export const STAGES = [
       D.order('sapper', { type: 'move', x: S_NW1_TOP[0] - 1, z: S_NW1_TOP[1] });
       await D.until(() => !sa.path && !sa.isMoving && Math.abs((sa.y || 0) - 7) < 0.3, 40, 'Sapper on the NW terrace');
       await D.path('sapper', [[50, 60], [44, 66.5], S_NW2_FOOT], { tol: 0.4, max: 60 });
-      await untilA(D, async () => { const why = []; return await qrA(D, [S_NW2_TOP, ...CORNER_IN], { mode: 'crawl', from: [sa.x, sa.z], speed: 0.75, hold: 4, why, margin: [4, 0.4] }) || dbg(D, why, 'Sapper to the HQ'); }, 300, 'the way to the turret\'s blind corner unwatched');
+      await untilA(D, async () => { const why = []; return await qrA(D, [S_NW2_TOP], { mode: 'crawl', from: [sa.x, sa.z], speed: 0.75, hold: 4, why, margin: [4, 0.4] }) || dbg(D, why, 'Sapper up stairs'); }, 300, 'stairs to HQ terrace unwatched');
       D.order('sapper', { type: 'move', x: S_NW2_TOP[0], z: S_NW2_TOP[1] });
       await D.until(() => !sa.path && !sa.isMoving && Math.abs((sa.y || 0) - 13) < 0.3, 40, 'Sapper on the HQ terrace');
-      await D.path('sapper', CORNER_IN, { tol: 0.35, max: 40 });
+      await untilA(D, async () => { const why = []; return await qrA(D, CORNER_IN, { mode: 'walk', from: [sa.x, sa.z], speed: 1.8, delay: 0.4, hold: 1.5, why, margin: [4, 0.4] }) || dbg(D, why, 'Sapper to the HQ'); }, 300, 'the way to the turret\'s blind corner unwatched');
+      await D.stance('sapper', 'stand');
+      await D.path('sapper', CORNER_IN, { tol: 0.4, max: 30 });
+      await D.stance('sapper', 'crawl');
       // (in, the plant — a suspicious act: seen as a man on his feet — and out again, in one window of the sweep)
       const inT = Math.hypot(PLANT_AT[0] - sa.x, PLANT_AT[1] - sa.z) / 0.8 + 0.5, plantT = CONFIG.weapons.remoteBomb.plant + 0.6;
       await untilA(D, async () => { const why = []; return (await qrA(D, [PLANT_AT], { mode: 'crawl', from: [sa.x, sa.z], speed: 0.8, hold: 0, slack: 0.5, why, margin: [4, 0.4] })
@@ -1760,7 +1767,12 @@ export const STAGES = [
       await D.stance('sapper', 'crawl');
       const bomb = D.world.interactables.find((i) => i.interactKind === 'bomb' && i.planter === sa);
       D.log(`  the charge at (${bomb?.x?.toFixed(2)},${bomb?.z?.toFixed(2)}), ${bomb ? Math.hypot(bomb.x - D.world.byId('hq').x, bomb.z - D.world.byId('hq').z).toFixed(2) : '?'} m from the headquarters' centre`);
-      await D.path('sapper', [...CORNER_IN.slice().reverse(), S_NW2_TOP], { tol: 0.4, max: 40 });
+      await D.path('sapper', [CORNER_IN.at(-1)], { tol: 0.35, max: 15 });
+      await untilA(D, async () => { const why = []; return await qrA(D, CORNER_IN.slice(0, -1).reverse(), { mode: 'walk', from: [sa.x, sa.z], speed: 1.8, delay: 0.4, hold: 0.5, why, margin: [3, 0.3] }) || dbg(D, why, 'Sapper out from the HQ'); }, 300, 'the way back from the turret\'s blind corner unwatched');
+      await D.stance('sapper', 'stand');
+      await D.path('sapper', CORNER_IN.slice(0, -1).reverse(), { tol: 0.4, max: 30 });
+      await D.stance('sapper', 'crawl');
+      await D.path('sapper', [S_NW2_TOP], { tol: 0.4, max: 20 });
       D.order('sapper', { type: 'move', x: S_NW2_FOOT[0], z: S_NW2_FOOT[1] });
       await D.until(() => !sa.path && !sa.isMoving && Math.abs((sa.y || 0) - 7) < 0.3, 40, 'Sapper back on the NW terrace');
       D.checkpoint('K2 the Sapper sets his remote charge in the turret\'s blind corner against the headquarters');

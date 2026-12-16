@@ -287,7 +287,7 @@ const FIELD = [
 /** An Opel Blitz parked behind the barracks (inside the apron fence, out of every walk). */
 const PARKED = [
   { id: 'truck_barr', type: 'crates', variant: 'truck_parked', label: 'Truck', vehicleArt: 'opel_blitz_cargo', x: 95.6, z: 114.8, rot: Math.atan2(46, 24), // ∥ fence_ap_e
-    w: 6, d: 2.3, h: 2.8, block: 0 },
+    w: 6, d: 2.3, h: 2.8, block: 2 },
 ];
 /** T8 the square-slab concrete apron of the E base (sand drifted over its ragged edge, oil-stained). */
 const PAVEMENTS = [

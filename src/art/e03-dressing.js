@@ -138,7 +138,19 @@ export function buildE03Visuals(world) {
   root.add(buildVeranda(E03.VERANDA, E03.VERANDA_RAILS, { wallX: villa ? villa.x - villa.w / 2 : 114 }));
   root.add(buildWaterTower(E03.TOWER[0], E03.TOWER[1], E03.TOWER_DECK));
   const landing = ms.find((s) => s.id === 'landing');
-  if (landing) root.add(buildLandingStage(landing));
+  if (landing) {
+    root.add(buildLandingStage(landing));
+    // Register the landing stage's 0.42 m timber plank surface so units stand on top of the planks instead of sinking
+    const c = Math.cos(landing.rot ?? 0), s = Math.sin(landing.rot ?? 0), hu = landing.w / 2 + 0.15, hw = landing.d / 2 + 0.15;
+    (world.surfaces ||= []).push({
+      id: 'e03:landing',
+      heightAt(x, z) {
+        const dx = x - landing.x, dz = z - landing.z;
+        const u = dx * c + dz * s, v = -dx * s + dz * c;
+        return Math.abs(u) <= hu && Math.abs(v) <= hw ? 0.42 : null;
+      },
+    });
+  }
   root.add(buildFerryCable([E03.CABLE[0][0], E03.TOWPATH_Z + 1.2], [E03.CABLE[1][0], 119.6]));
   // the masts' guys and antenna spans (the guys' bearings keep their anchors inside the fenced field)
   const GUY_AZ = { mast_a: 0.35, mast_c: Math.PI / 2 + 0.2, mast_b: Math.PI / 3 }; // (mast_b stands 6 m off the E fence: two guys at ±60° from E, one W)

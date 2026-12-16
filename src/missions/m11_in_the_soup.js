@@ -91,7 +91,7 @@ const NW_PROPS = [
   { id: 'dump_p', type: 'barrels', variant: 'drum_stack_yellow', label: 'Fuel dump', asset: 'drum_dump_yellow_bq', nav: false, x: 35.5, z: 21.5, rot: deg(8), w: 5, d: 4, h: 1.2, block: 1 },
   { id: 'dump_p2', type: 'crates', variant: 'supply_dump_desert', label: 'Supplies', asset: 'supply_dump_desert_a', nav: false, x: 39.6, z: 24.2, rot: deg(-14), w: 2.6, d: 1.6, h: 1.2, block: 2 },
 ];
-const PLATEAU_PROPS = [WRECK_R, HQ_N, ...DRUMS_HQ, ...NW_PROPS, flagpole('flag_c', 57, 55.5), flagpole('flag_hq', 88.5, 12.5), scrub('bush_n1', 7, 17), scrub('bush_n2', 20, 30), scrub('bush_n3', 41, 30)];
+const PLATEAU_PROPS = [WRECK_R, HQ_N, ...DRUMS_HQ, ...NW_PROPS, flagpole('flag_c', 59.5, 58.8), flagpole('flag_hq', 88.5, 12.5), scrub('bush_n1', 7, 17), scrub('bush_n2', 20, 30), scrub('bush_n3', 41, 30)];
 const MESA_PROPS = [SHED_M];
 /** Holes (footprints of props on a level, so they keep their block). */
 const holeOf = (s) => (s.w != null && s.d != null ? { poly: rectPoly(s.x, s.z, s.w, s.d, s.rot ?? 0) } : { x: s.x, z: s.z, r: s.r ?? 0.5 });
@@ -317,8 +317,8 @@ const LIFT = [...PLATEAU_PROPS.map((s) => [s.id, Y]), ...MESA_PROPS.map((s) => [
 // ---------------------------------------------------------------- set dressing (M11 art pass; visual only, no block)
 /** Parked decor vehicles clear of every route (>= 8 m) and road: a Kübelwagen by the valley house, a fuel bowser by the yard tanks. */
 const DECOR_VEHICLES = [
-  { id: 'kw_e', type: 'crates', variant: 'car_parked', label: 'Kübelwagen', x: 75, z: 65.5, rot: deg(68), w: 3.8, d: 1.6, h: 1.4, block: 0, vehicleArt: 'kubelwagen' },
-  { id: 'bowser_y', type: 'crates', variant: 'truck_parked', label: 'Fuel bowser', x: 22.5, z: 93.5, rot: deg(-10), w: 4.2, d: 2, h: 2, block: 0, vehicleArt: 'fuel_bowser' },
+  { id: 'kw_e', type: 'crates', variant: 'car_parked', label: 'Kübelwagen', x: 75, z: 65.5, rot: deg(68), w: 3.8, d: 1.6, h: 1.4, block: 1, vehicleArt: 'kubelwagen' },
+  { id: 'bowser_y', type: 'crates', variant: 'truck_parked', label: 'Fuel bowser', x: 22.5, z: 93.5, rot: deg(-10), w: 4.2, d: 2, h: 2, block: 2, vehicleArt: 'fuel_bowser' },
 ];
 /** A concrete slab under the yard's tank row; gravel aprons round the four rigs (paint only, grid untouched). */
 const PAVEMENTS = [

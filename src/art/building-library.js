@@ -26,6 +26,7 @@ import { loadNudgePlan } from './coplanar-nudge-baked.js';
 import { registerAuthoredWinding } from './gameplay-winding.js';
 import { restoreSnowWinding, snowWindingFile, windingKey } from './snow-winding.js';
 import { scoped, touch, sceneBytes, disposeScene } from '../engine/scoped-assets.js';
+import { isMobileDevice } from '../engine/asset-cache.js';
 import { libTier, libStartTier, loadLibDensity } from './lib-tiers.js';
 import { sharedLibTexture, isLibTexture, isLibImage, gltfClonedImages } from './lib-textures.js';
 import { HD_TEXTURES } from '../engine/hd-textures.js';
@@ -179,15 +180,17 @@ export async function loadBuildingLibrary(assets = null, opts = {}) {
 }
 
 /** Expand types / asset names into the asset names they can resolve to (incl. snow + destroyed variants). */
-export function expandBuildingNames(list, theater) {
+export function expandBuildingNames(list, theater, { destroyed = true } = {}) {
   const M = L.manifest, out = new Set();
   const add = (n) => {
     const a = M.assets[n]; if (!a) return;
     out.add(n);
     if (a.snowVariant && (!theater || theater === 'snow')) add(a.snowVariant);
-    if (a.destroyedVariant) out.add(a.destroyedVariant);
-    // a snow version without its own ruin is blown up into its base asset's (art/building-props.js ruinVariant)
-    else if (a.base && M.assets[a.base]?.destroyedVariant) out.add(M.assets[a.base].destroyedVariant);
+    if (destroyed) {
+      if (a.destroyedVariant) out.add(a.destroyedVariant);
+      // a snow version without its own ruin is blown up into its base asset's (art/building-props.js ruinVariant)
+      else if (a.base && M.assets[a.base]?.destroyedVariant) out.add(M.assets[a.base].destroyedVariant);
+    }
   };
   for (const x of list) {
     if (M.assets[x]) add(x);
@@ -213,12 +216,15 @@ export async function preloadBuildings(list, { theater, lods, placed = [], onPro
   await Promise.all(jobs.map(([n, i]) => loadLod(n, i).then(() => onProgress?.(++done, jobs.length))));
 }
 
-/** The [asset name, LOD] loads of preloadBuildings (placed models' LOD0 first, then every LOD the quality shows). */
-export function preloadJobs(list, { theater, lods = L.lodBias ? [1, 2] : [0, 1, 2], placed = [] } = {}) {
+/** The [asset name, LOD] loads of preloadBuildings (placed models' LOD0 first, then every LOD the quality shows).
+ *  On mobile devices, preload only the active zoom-1 LOD (LOD1/LOD2 stream in on demand if zoomed far out), avoiding
+ *  dozens of unused LOD GLBs, AO textures and vertex buffers in unified RAM before first frame. */
+export function preloadJobs(list, { theater, lods = isMobileDevice() ? (L.lodBias ? [1] : [0]) : (L.lodBias ? [1, 2] : [0, 1, 2]), placed = [] } = {}) {
   const jobs = [], seen = new Set();
   const add = (n, i) => { const k = `${n}#${i}`; if (!seen.has(k) && L.manifest.assets[n]?.lods[i]) { seen.add(k); jobs.push([n, i]); } };
   for (const n of placed) add(n, 0);
-  for (const n of expandBuildingNames(list, theater)) for (const i of lods) add(n, i);
+  const names = isMobileDevice() ? expandBuildingNames(list, theater, { destroyed: false }) : expandBuildingNames(list, theater);
+  for (const n of names) for (const i of lods) add(n, i);
   return jobs;
 }
 
@@ -421,7 +427,10 @@ export function createBuilding(type, params = {}, rng = null) {
     applyLod(entry, L.zoom);
     group.userData.onLodAttached?.(i, o); // dressing hooks (flags) re-run on late LODs
   };
+  const mobile = isMobileDevice();
   const jobs = a.lods.map((_, i) => {
+    // On mobile, avoid loading duplicate coarser LOD GLBs/AO textures on top of LOD0 (applyLod already falls back to LOD0)
+    if (mobile && i > 0 && i !== L.lodBias) return null;
     const cached = L.gltf.get(lodCacheKey(name, i));
     if (cached !== undefined) { if (cached) touchLod(lodCacheKey(name, i)); attach(i, cached); return null; }
     // (a LOD that arrives while a sliced map build holds attaches joins once it lets go: holdLodAttach)
