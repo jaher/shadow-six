@@ -172,7 +172,13 @@ const CSS = `
 #wt-bar [data-act=exit]{background:#4a1d19}
 #wt-bar .wt-grp{display:inline-flex;gap:2px;padding:0;border-radius:8px}
 #wt-bar .wt-grp button{min-width:44px;padding:0 4px;font-size:12px}
-#wt-bar button[hidden]{display:none}
+#wt-bar button[hidden],#wt-bar[hidden],#wt-show[hidden]{display:none}
+#wt-show{all:unset;position:fixed;z-index:8600;box-sizing:border-box;height:28px;padding:0 10px;display:inline-flex;align-items:center;
+  justify-content:center;gap:4px;border-radius:999px;background:rgba(10,11,12,.58);border:1px solid #ffcf4a55;color:#efe7d2;
+  font:700 11px/1 system-ui,sans-serif;letter-spacing:.08em;cursor:pointer;opacity:.62;transition:opacity .15s,background .15s,border-color .15s;
+  touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#wt-show::after{content:'';position:absolute;inset:-8px}
+#wt-show:hover,#wt-show:focus-visible{opacity:1;background:rgba(10,11,12,.88);border-color:#ffcf4a;color:#ffdf7a}
 #wt-bar [data-act=speed-auto]{flex-direction:column;gap:3px;min-width:48px;line-height:1}
 #wt-bar [data-act=speed-auto] .wt-k{font-size:11px;letter-spacing:.08em}
 #wt-bar [data-act=speed-auto] .wt-v{font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:0}
@@ -337,7 +343,7 @@ export class Walkthrough extends SolutionReplay {
    * @param {object|null} wtFile the mission's WALKTHROUGH (or null: chapters / captions from the solution itself)
    * @param {{speed?: number|'auto', toMarker?: {kind: string, id: string}|null, isFrozen?: () => boolean, onEnd?: Function,
    *   onSkip?: (marker: object, settings: object) => void, onExit?: () => void, captions?: boolean, skipWaits?: boolean,
-   *   free?: boolean, intro?: boolean, introWait?: boolean, onSpeed?: (s: number|'auto') => void}} o  speed: a fixed
+   *   free?: boolean, barHidden?: boolean, intro?: boolean, introWait?: boolean, onSpeed?: (s: number|'auto') => void}} o  speed: a fixed
    *   speed or 'auto' (the default); onSkip: reload + fast-forward to that marker (a jump back); intro: show the opening
    *   card (a fresh start); introWait: the card waits for ▶ Start (a shared link: nobody may be watching yet, and the
    *   click lets the sound play); onSpeed: speed changed (a fixed speed or 'auto')
@@ -362,6 +368,7 @@ export class Walkthrough extends SolutionReplay {
     this.beatIdx = 0;
     this.captions = o.captions ?? true;
     this.skipWaits = o.skipWaits ?? true;
+    this.barHidden = !!o.barHidden;
     this.director = new Director(this);
     this.director.on = !o.free;
     this._leadKeep = new FocusKeeper(); // (the step's man at work the actors' shot leads with: _actors)
@@ -420,7 +427,7 @@ export class Walkthrough extends SolutionReplay {
   /** Sim seconds per real second now (AUTO: its eased speed). */
   get rate() { return this.pacer.speed * this.pacer.boost; }
   /** Settings a reload (jump back) carries over. */
-  get settings() { return { speed: this.speedSetting, captions: this.captions, skipWaits: this.skipWaits, free: this.free }; }
+  get settings() { return { speed: this.speedSetting, captions: this.captions, skipWaits: this.skipWaits, free: this.free, barHidden: this.barHidden }; }
 
   _held() {
     return !!this.hold && !this.pacer.turbo && performance.now() < this.hold.until;
@@ -954,8 +961,8 @@ export class Walkthrough extends SolutionReplay {
     // (a skipped plan that runs on into a wait shows what it waits for now)
     const txt = `⏩ waiting: ${waitText((this._skip?.label === PLAN_WAIT && !this._thinking && this.waitLabel) || this._skip?.label || this.waitLabel || '')}`;
     if (tag.textContent !== txt) tag.textContent = txt;
-    const bar = rectOf(this._ui);
-    tag.style.top = `${Math.round((bar?.bottom ?? 60) + 8)}px`;
+    const anchor = this._barAnchor();
+    tag.style.top = `${Math.round((anchor?.bottom ?? 48) + 8)}px`;
   }
 
   _onWait(label) {
@@ -1340,6 +1347,26 @@ export class Walkthrough extends SolutionReplay {
     this._syncBar();
   }
 
+  /** Hide or restore the controls and timeline bar (`#wt-bar`) for a clean view of the walkthrough. */
+  setBarHidden(on) {
+    on = !!on;
+    if (on === this.barHidden && this._ui?.hidden === on && this._showBtn?.hidden === !on) return;
+    this.barHidden = on;
+    if (on && this._menu) this._showMenu(false);
+    if (on) this._tlDragT = null;
+    if (this._ui) this._ui.hidden = on;
+    if (this._showBtn) this._showBtn.hidden = !on;
+    this._safe = null;
+    this._layout();
+    this._syncBar();
+    if (!on) this._syncTimeline();
+  }
+
+  /** Visible top chrome under which banners / menus sit: the bar, its restore pill, or the HUD top bar. */
+  _barAnchor() {
+    return rectOf(this._ui) || rectOf(this._showBtn) || rectOf('.hud-topbar');
+  }
+
   // ------------------------------------------------------------ the timeline (time scrub)
 
   /** The measured timeline kept between viewings ({total, marks: [{kind, id, t}]}), or a fresh one. */
@@ -1527,6 +1554,7 @@ export class Walkthrough extends SolutionReplay {
       Digit1: () => this.setSpeed(0.5), Digit2: () => this.setSpeed(1), Digit3: () => this.setSpeed(2), Digit4: () => this.setSpeed(4),
       Digit5: () => this.setAuto(!this.auto), KeyA: () => this.setAuto(!this.auto),
       KeyW: () => this.setSkipWaits(!this.skipWaits), KeyC: () => this.setCaptions(!this.captions), KeyF: () => this.setFree(!this.free),
+      KeyH: () => this.setBarHidden(!this.barHidden),
       KeyL: () => this._showMenu(!this._menu),
     };
     if (map[k]) { if (!e.repeat) map[k](); return true; }
@@ -1546,7 +1574,7 @@ export class Walkthrough extends SolutionReplay {
     const chapters = this.wt.chapters.length;
     showCard({
       kind: 'intro', kicker: 'SHADOW SIX · WALKTHROUGH', title: `${n} · ${this.wt.title}`,
-      paras: [this.wt.intro || m?.briefing?.objectivesSummary || '', `${chapters} chapters${this.wt.steps.length ? `, ${this.wt.steps.length} steps` : ''}. The solution plays live in the game: pause, change the speed (AUTO paces it like a film), skip to any step.`],
+      paras: [this.wt.intro || m?.briefing?.objectivesSummary || '', `${chapters} chapters${this.wt.steps.length ? `, ${this.wt.steps.length} steps` : ''}. The solution plays live in the game: pause, change the speed (AUTO paces it like a film), skip to any step, or press H to hide the controls bar.`],
       actions: [['▶ Start', () => this._endIntro(), true], ['Chapters', () => { this._endIntro(true); this.setPaused(true); this._showMenu(true); }], ['Exit', () => this.exit()]],
     });
     if (!this.introWait) this._introTimer = setTimeout(() => { if (this._introOn) this._endIntro(); }, 9000);
@@ -1587,8 +1615,8 @@ export class Walkthrough extends SolutionReplay {
     let f = document.getElementById('wt-flash');
     if (!f) { f = el('div', null, document.body); f.id = 'wt-flash'; }
     f.textContent = text;
-    const bar = rectOf(this._ui);
-    f.style.top = `${Math.round((bar?.bottom ?? 60) + 8)}px`;
+    const anchor = this._barAnchor();
+    f.style.top = `${Math.round((anchor?.bottom ?? 48) + 8)}px`;
     clearTimeout(this._flashT);
     this._flashT = setTimeout(() => f.remove(), ms);
   }
@@ -1630,6 +1658,7 @@ export class Walkthrough extends SolutionReplay {
     btn(op, 'skip', '⏩', 'Skip waits: idle stretches play up to 4× faster (W; fixed speeds: AUTO paces the waits itself)', () => this.setSkipWaits(!this.skipWaits));
     btn(op, 'cc', 'CC', 'Captions on / off (C)', () => this.setCaptions(!this.captions));
     btn(op, 'cam', 'CAM', 'Director camera on / off: off = free camera (F)', () => this.setFree(!this.free));
+    btn(op, 'hide', 'HIDE', 'Hide controls and timeline (H)', () => this.setBarHidden(true));
     // the scrub row: the run's measured timeline — drag (or click) to any moment, −1s / +1s to step
     const tl = el('div', null, bar);
     tl.id = 'wt-tl';
@@ -1658,7 +1687,18 @@ export class Walkthrough extends SolutionReplay {
     track.addEventListener('pointermove', (e) => { if (!dragOn) return; this._tlDragT = fracOf(e) * this.tlTotal(); this._syncTimeline(); });
     track.addEventListener('pointerup', (e) => { if (!dragOn) return; dragOn = false; const t = fracOf(e) * this.tlTotal(); this._tlDragT = null; this.seekTo(t); });
     track.addEventListener('pointercancel', () => { dragOn = false; this._tlDragT = null; this._syncTimeline(); });
+    bar.hidden = this.barHidden;
     this._ui = bar;
+    const show = el('button', null, document.body, '▾ Controls');
+    show.id = 'wt-show';
+    show.type = 'button';
+    show.dataset.act = 'show';
+    show.title = 'Show controls and timeline (H)';
+    show.setAttribute('aria-label', 'Show controls and timeline (H)');
+    show.hidden = !this.barHidden;
+    guard(show);
+    show.addEventListener('click', (e) => { e.stopPropagation(); this.setBarHidden(false); });
+    this._showBtn = show;
     const cap = el('div', null, document.body);
     cap.id = 'wt-cap';
     cap.setAttribute('aria-live', 'polite');
@@ -1697,10 +1737,18 @@ export class Walkthrough extends SolutionReplay {
     const top = rectOf('.hud-topbar');
     const hr = rectOf('.hud-right');
     const rightEdge = hr ? hr.left - 6 : vw - 6;
-    bar.style.top = `${Math.round((top ? top.bottom : 0) + 4)}px`;
-    bar.style.maxWidth = `${Math.round(Math.max(200, rightEdge - 6))}px`; // (wraps rather than cover the notebook)
-    const bw = bar.getBoundingClientRect().width;
-    bar.style.left = `${Math.round(Math.max(6, Math.min((vw - bw) / 2, rightEdge - bw)))}px`;
+    if (!bar.hidden) {
+      bar.style.top = `${Math.round((top ? top.bottom : 0) + 4)}px`;
+      bar.style.maxWidth = `${Math.round(Math.max(200, rightEdge - 6))}px`; // (wraps rather than cover the notebook)
+      const bw = bar.getBoundingClientRect().width;
+      bar.style.left = `${Math.round(Math.max(6, Math.min((vw - bw) / 2, rightEdge - bw)))}px`;
+    }
+    const show = this._showBtn;
+    if (show && !show.hidden) {
+      show.style.top = `${Math.round((top ? top.bottom : 0) + 4)}px`;
+      const sw = show.getBoundingClientRect().width;
+      show.style.left = `${Math.round(Math.max(6, Math.min((vw - sw) / 2, rightEdge - sw)))}px`;
+    }
     this._cardShift();
     const hb = rectOf('.hud-right-bottom');
     const menuBtn = rectOf('.touch-menu');
@@ -1729,8 +1777,13 @@ export class Walkthrough extends SolutionReplay {
     const card = document.querySelector('.hud-speaker-card'), bar = this._ui;
     if (card && bar) {
       // (screen rects: the HUD is scaled; the card's own top is its rect less the shift already applied)
-      const b = bar.getBoundingClientRect(), r = card.getBoundingClientRect();
+      const b = rectOf(bar);
       const cur = parseFloat(document.body.style.getPropertyValue('--wt-card-shift')) || 0;
+      if (!b) {
+        if (cur !== 0) document.body.style.setProperty('--wt-card-shift', '0px');
+        return;
+      }
+      const r = card.getBoundingClientRect();
       const top0 = r.top - cur;
       const over = r.width > 0 && r.left < b.right && r.right > b.left && top0 < b.bottom;
       const shift = over ? Math.round(b.bottom + 4 - top0) : 0;
@@ -1752,7 +1805,7 @@ export class Walkthrough extends SolutionReplay {
     bar.querySelector('[data-act=cam]')?.setAttribute('aria-pressed', String(!this.free));
     bar.querySelector('[data-act=chapters]')?.setAttribute('aria-pressed', String(!!this._menu));
     Object.assign(bar.dataset, { speed: String(this.speedSetting), auto: this.auto ? '1' : '0', paused: this.paused ? '1' : '0', ff: this.pacer.turbo && !this._skip ? '1' : '0', wait: this._skip ? '1' : '0',
-      free: this.free ? '1' : '0', cc: this.captions ? '1' : '0', skip: this.skipWaits ? '1' : '0' });
+      free: this.free ? '1' : '0', cc: this.captions ? '1' : '0', skip: this.skipWaits ? '1' : '0', hidden: this.barHidden ? '1' : '0' });
     this._autoLabel(true);
   }
 
@@ -1860,16 +1913,16 @@ export class Walkthrough extends SolutionReplay {
   }
 
   _placeMenu() {
-    const box = this._menu, bar = rectOf(this._ui);
+    const box = this._menu, bar = rectOf(this._ui), anchor = bar || this._barAnchor();
     if (!box) return;
     const vw = innerWidth, vh = innerHeight;
-    const top = (bar?.bottom ?? 60) + 6;
+    const top = (anchor?.bottom ?? 48) + 6;
     const cap = this.captions ? rectOf(this._cap) : null;
     const bottom = Math.max(top + 160, (cap && cap.left < vw / 2 + 200 ? cap.top : vh) - 8);
     const w = Math.min(440, vw - 12);
     box.style.top = `${Math.round(top)}px`;
     box.style.width = `${Math.round(w)}px`;
-    box.style.left = `${Math.round(Math.max(6, Math.min((bar?.left ?? 6), vw - w - 6)))}px`;
+    box.style.left = `${Math.round(Math.max(6, Math.min(bar ? bar.left : (vw - w) / 2, vw - w - 6)))}px`;
     box.style.maxHeight = `${Math.round(Math.min(vh - top - 6, bottom - top))}px`;
   }
 
@@ -1920,6 +1973,8 @@ export class Walkthrough extends SolutionReplay {
     window.removeEventListener('resize', this._onResize);
     for (const off of this._domOffs || []) off();
     for (const off of this._offs || []) off?.();
+    this._showBtn?.remove();
+    this._showBtn = null;
     this._menu?.remove();
     this._menu = null;
     document.getElementById('wt-flash')?.remove();
