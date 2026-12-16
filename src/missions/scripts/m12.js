@@ -11,6 +11,7 @@
  */
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainPrism } from '../../art/kit-terrain.js';
 import { dressingMaterial } from '../../art/dressing.js';
 import { paintedMaterial } from '../../art/kit-props.js';
@@ -212,6 +213,13 @@ export function buildArcades(root, spec) {
   const capGeo = new THREE.BoxGeometry(0.34, 0.14, 0.34);
   const merGeo = new THREE.BoxGeometry(0.42, 0.42, 0.3);
   const mArch = paintedMaterial('plasterRough', ART.shade, { side: THREE.DoubleSide }), mCol = mat(ART.trim), mMer = mat(ART.stone); // shaded recess: rough render (was a flat colour)
+  const archParts = [], colParts = [], merParts = [];
+  const push = (arr, src, x, y, z, ry = 0) => {
+    const g = src.clone();
+    if (ry) g.rotateY(ry);
+    g.translate(x, y, z);
+    arr.push(g);
+  };
   for (const l of spec.lines || []) {
     const half = (l.width ?? 0.8) / 2 + 0.03;
     for (let k = 0; k + 1 < l.points.length; k++) {
@@ -223,24 +231,32 @@ export function buildArcades(root, spec) {
         const nx = -dz * side * half, nz = dx * side * half;
         for (let i = 0; i < n; i++) {
           const t = (i + 0.5) * (L / n);
-          const a = new THREE.Mesh(archGeo, mArch);
-          a.position.set(ax + dx * t + nx, l.y + 0.05, az + dz * t + nz);
-          a.rotation.y = yaw + (side > 0 ? 0 : Math.PI); // face outwards (+z of the shape = the wall normal on this side)
-          root.add(a);
+          push(archParts, archGeo, ax + dx * t + nx, l.y + 0.05, az + dz * t + nz, yaw + (side > 0 ? 0 : Math.PI));
         }
         for (let i = 0; i <= n; i++) {
           const t = i * (L / n), cx = ax + dx * t + nx * 1.25, cz = az + dz * t + nz * 1.25;
-          const c = new THREE.Mesh(colGeo, mCol); c.position.set(cx, l.y + 1.1, cz); root.add(c);
-          const cap = new THREE.Mesh(capGeo, mCol); cap.position.set(cx, l.y + 2.27, cz); root.add(cap);
+          push(colParts, colGeo, cx, l.y + 1.1, cz);
+          push(colParts, capGeo, cx, l.y + 2.27, cz);
         }
       }
       for (let t = 0.4; t < L; t += 0.9) {
-        const m = new THREE.Mesh(merGeo, mMer);
-        m.position.set(ax + dx * t, l.y + l.h + 0.2, az + dz * t); m.rotation.y = yaw;
-        m.castShadow = true; root.add(m);
+        push(merParts, merGeo, ax + dx * t, l.y + l.h + 0.2, az + dz * t, yaw);
       }
     }
   }
+  const addMerged = (parts, material, castShadow) => {
+    if (!parts.length) return;
+    const merged = mergeGeometries(parts, false);
+    for (const p of parts) p.dispose();
+    if (!merged) return;
+    const m = new THREE.Mesh(merged, material);
+    m.castShadow = castShadow;
+    root.add(m);
+  };
+  addMerged(archParts, mArch, false);
+  addMerged(colParts, mCol, false);
+  addMerged(merParts, mMer, true);
+  archGeo.dispose(); colGeo.dispose(); capGeo.dispose(); merGeo.dispose();
 }
 
 /** A ribbed hemispherical dome on an octagonal drum (the prayer hall; the fan map's big white dome). */

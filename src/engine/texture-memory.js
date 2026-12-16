@@ -102,15 +102,30 @@ export function releaseBitmapToImg(texture) {
 }
 
 /**
- * Release every still-decoded ImageBitmap that has not been uploaded (hidden LODs, staged ruins, off-scene templates,
- * un-drawn variants): each becomes its encoded <img> stand-in so it holds ~5 % of the RAM and occupies 0 GPU bytes
- * until actually drawn. Pixel-identical on first draw.
+ * Release every still-decoded ImageBitmap not referenced by a visible object under `root` (hidden LOD1/LOD2, staged
+ * ruins, off-scene templates, un-drawn variants): each becomes its encoded <img> stand-in so it holds ~5 % of the RAM
+ * and occupies 0 GPU bytes until drawn. Visible objects keep their exact ImageBitmap until their first GPU upload
+ * (when `afterUpload` closes it), guaranteeing bit-identical pixels.
  */
-export function releaseIdleBitmaps() {
+export function releaseIdleBitmaps(root = null) {
+  let visibleSources = null;
+  if (root) {
+    visibleSources = new Set();
+    const walk = (o) => {
+      if (!o || o.visible === false) return;
+      for (const m of o.material ? [].concat(o.material) : []) {
+        for (const k of TEX_KEYS) { const t = m[k]; if (t?.isTexture && t.source) visibleSources.add(t.source); }
+        if (m.uniforms) for (const u of Object.values(m.uniforms)) { const t = u?.value; if (t?.isTexture && t.source) visibleSources.add(t.source); }
+      }
+      if (o.children) for (let i = 0; i < o.children.length; i++) walk(o.children[i]);
+    };
+    walk(root);
+  }
   let n = 0;
   for (const ref of [...watchedBitmaps]) {
     const t = ref.deref();
     if (!t || !isBitmap(t.source?.data)) { watchedBitmaps.delete(ref); continue; }
+    if (visibleSources && visibleSources.has(t.source)) continue;
     afterUpload(t);
     n++;
   }

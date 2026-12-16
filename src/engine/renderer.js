@@ -737,31 +737,37 @@ export class Renderer {
     const H = this.shadowCasterHeight;
     // Screen-corner rays hit y=0 and y=H at DIFFERENT xz (oblique view): fit both sets of real hit
     // points, so roofs/canopies seen at a screen corner stay inside the shadow camera.
-    const pts = cameraController.groundFootprint(0).map((p) => ({ x: p.x, y: 0, z: p.z }));
+    const base = cameraController.groundFootprint(0);
     const top = cameraController.groundFootprint(H);
-    if (top.length && top[0].y === H) pts.push(...top);
-    else for (const p of pts.slice()) pts.push({ x: p.x, y: H, z: p.z }); // controller without height support
+    const hasTop = top.length > 0 && top[0].y === H;
     const sun = this.sun;
     const dist = 400;
     sun.position.copy(this.mapCenter).addScaledVector(this.sunDir, dist);
     sun.target.position.copy(this.mapCenter);
     sun.updateMatrixWorld();
     sun.target.updateMatrixWorld();
-    // Light view matrix (same as the one LightShadow builds from position → target).
+    // Light view matrix (same as the one LightShadow builds from position → target), reused without cloning.
     _m.lookAt(sun.position, sun.target.position, _up);
     _m.setPosition(sun.position);
-    const view = _m.clone().invert();
+    const view = (this._shadowView ||= new THREE.Matrix4()).copy(_m).invert();
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
     // Each hit point at y=H casts down to the ground too (its shadow receiver may be the ground under it):
-    // include the vertical segment for both sets.
-    for (const p of pts) {
-      for (const y of [0, H]) {
-        _v.set(p.x, y, p.z).applyMatrix4(view);
-        minX = Math.min(minX, _v.x); maxX = Math.max(maxX, _v.x);
-        minY = Math.min(minY, _v.y); maxY = Math.max(maxY, _v.y);
-        minZ = Math.min(minZ, _v.z); maxZ = Math.max(maxZ, _v.z);
+    // include the vertical segment for both sets (zero per-frame array/object allocations).
+    const fitList = (list) => {
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        _v.set(p.x, 0, p.z).applyMatrix4(view);
+        if (_v.x < minX) minX = _v.x; if (_v.x > maxX) maxX = _v.x;
+        if (_v.y < minY) minY = _v.y; if (_v.y > maxY) maxY = _v.y;
+        if (_v.z < minZ) minZ = _v.z; if (_v.z > maxZ) maxZ = _v.z;
+        _v.set(p.x, H, p.z).applyMatrix4(view);
+        if (_v.x < minX) minX = _v.x; if (_v.x > maxX) maxX = _v.x;
+        if (_v.y < minY) minY = _v.y; if (_v.y > maxY) maxY = _v.y;
+        if (_v.z < minZ) minZ = _v.z; if (_v.z > maxZ) maxZ = _v.z;
       }
-    }
+    };
+    fitList(base);
+    if (hasTop) fitList(top);
     const pad = 2;
     minX -= pad; maxX += pad; minY -= pad; maxY += pad;
     // Snap extents to shadow texels to avoid shimmering while panning.

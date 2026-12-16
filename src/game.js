@@ -505,7 +505,7 @@ export class Game {
     // (the natural rock faces' own program — art/rock-scarp.js, vertex colours — linked first, on tasks of its own)
     await safeAsync(() => this._warmRockFaces(), 'rock face programs');
     this.vehicleWarm = await safeAsync(() => warmVehicleArt(r.renderer, r.scene, r.camera, () => this.cameraRig.render(this.renderer, 0),
-      { precompile: (f) => this._compileAhead(f, { parts: true }), runFrames: (f) => this._framesInParts(f) }), 'vehicle warm-up');
+      { skipFrames: CONFIG.render.warmFrame === false, precompile: (f) => this._compileAhead(f, { parts: false }) }), 'vehicle warm-up');
     for (const m of later) m.root.removeFromParent();
     // (the boats' underside samples for their rest pose: now, not in the first tick — art/vehicle-model.js warmRest)
     for (const v of world.vehicles) safe(() => v.model?.warmRest?.(), 'boat rest warm-up');
@@ -680,8 +680,8 @@ export class Game {
     this.textureWarmer ||= new TextureWarmer(r.renderer);
     this.textureWarmer.clear();
     this.textureWarmer.add(r.scene);
-    // close any remaining un-uploaded ImageBitmaps (hidden LODs, staged ruins, off-scene templates) to encoded <img> stand-ins
-    releaseIdleBitmaps();
+    // close any remaining un-uploaded ImageBitmaps on hidden LODs, staged ruins, and off-scene templates
+    releaseIdleBitmaps(r.scene);
     this.lastLoad = { id: def.id, preset: r.presetName, ...lp };
     if (!this.manualTick) console.info(`[load] ${def.id} (${r.presetName}): ${(lp.bytes / 1e6).toFixed(1)} MB in ${lp.files} files, ${(lp.ms / 1000).toFixed(1)} s`);
     this._setState('briefing');
@@ -1079,26 +1079,39 @@ export class Game {
   /** Current loss condition, or null. @returns {{code:string, reason:string}|null} */
   _lossCondition(res) {
     const w = this.world;
-    const alive = w.commandos.filter((c) => c.alive !== false && !c.removed);
-    const jailed = (c) => c.state === 'jailed' || c.state === 'captured';
     // §8.1 alarm-fail scripts (M13 sub shelled, M16 general escaped, M17 bridge blown …): src/missions/setpieces.js
     if (w.scriptFail) return { code: 'script', reason: w.scriptFail };
-    if (w.commandos.length && alive.every(jailed)) return { code: 'allLost', reason: 'ALL YOUR MEN HAVE DIED OR HAVE BEEN CAPTURED.' };
-    if (CONFIG.mission.failOnCommandoDeath && w.commandos.some((c) => c.alive === false)) return { code: 'died', reason: 'ONE OR MORE OF YOUR MEN DIED…' };
+    const cmds = w.commandos, nCmd = cmds.length;
+    if (nCmd) {
+      let anyFree = false, anyDead = false;
+      for (let i = 0; i < nCmd; i++) {
+        const c = cmds[i];
+        if (c.alive === false) anyDead = true;
+        else if (!c.removed && c.state !== 'jailed' && c.state !== 'captured') anyFree = true;
+      }
+      if (!anyFree) return { code: 'allLost', reason: 'ALL YOUR MEN HAVE DIED OR HAVE BEEN CAPTURED.' };
+      if (CONFIG.mission.failOnCommandoDeath && anyDead) return { code: 'died', reason: 'ONE OR MORE OF YOUR MEN DIED…' };
+    }
     // bodies-design §C.8: every man down / captured and nobody able to help → no 60 s wait
     if (w.house?.buddyRescue && nobodyLeftToHelp(w)) return { code: 'died', reason: 'NOBODY LEFT TO HELP.' };
     const ex = w.mission?.extraction;
     if (ex?.vehicleId != null) {
       const v = w.byId(ex.vehicleId);
-      const escDone = (w.objectives || []).some((o) => o.type === 'escape' && o.done);
-      if (v && (v.destroyed || v.removed) && !escDone) {
-        const t = String(v.vehicleType || v.type || 'vehicle').toLowerCase();
-        const label = /ju|plane/.test(t) ? 'JU-52' : /boat|launch/.test(t) ? 'BOAT' : 'TRUCK';
-        return { code: 'vehicle', reason: `YOU DESTROYED THE ${label}, BUT YOU NEEDED IT TO ESCAPE.` };
+      if (v && (v.destroyed || v.removed)) {
+        const objs = w.objectives;
+        let escDone = false;
+        if (objs) for (let i = 0; i < objs.length; i++) if (objs[i].type === 'escape' && objs[i].done) { escDone = true; break; }
+        if (!escDone) {
+          const t = String(v.vehicleType || v.type || 'vehicle').toLowerCase();
+          const label = /ju|plane/.test(t) ? 'JU-52' : /boat|launch/.test(t) ? 'BOAT' : 'TRUCK';
+          return { code: 'vehicle', reason: `YOU DESTROYED THE ${label}, BUT YOU NEEDED IT TO ESCAPE.` };
+        }
       }
     }
     if (res.lost) {
-      const o = (w.objectives || []).find((x) => x.failed && x.required);
+      const objs = w.objectives;
+      let o = null;
+      if (objs) for (let i = 0; i < objs.length; i++) if (objs[i].failed && objs[i].required) { o = objs[i]; break; }
       return { code: 'objective', reason: res.reason || (o ? `MISSION FAILED: ${o.text || o.id}` : 'MISSION FAILED') };
     }
     return null;
