@@ -2598,3 +2598,58 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - Chromium V8 unit suites: **69/69 GREEN** across targeted suites (`walkthrough-hide-bar` 2/2, `walkthrough-director` 16/16, `walkthrough-fixed-ticks` 2/2, `walkthrough-overrun` 2/2, `walkthrough-replan` 2/2, `walkthrough-scope` 7/7, `walkthrough-skip-armed` 5/5, `walkthrough-smooth` 8/8, `walkthrough-still-waits` 2/2, `video-incremental` 4/4, `debug-options` 6/6, `interfaces` 10/10, plus 9/9 pure cases of `walkthrough.test.mjs`). Sandbox lacks native Node 24; host runs full `tools/ci/check.sh` before push.
   - Real-browser verification (`m01` debug Video walkthrough, `1280×720` Chromium): verified bar shown (`807×102 px`), hidden via `HIDE` button (`display: none`, only `92×28 px` `▾ Controls` pill visible, walkthrough time advancing `2.18 s → 3.23 s` unpaused), restored via `#wt-show` (`807×102 px` centered, clock live), `KeyH` hide (closing open `#wt-menu`) and restore, post-restore Pause/Play, `2×`/`AUTO` speed, `+1s` timeline seek (`5.87 s → 6.88 s`), and repeat `startWalkthrough('m01')` in-place incremental reload (`sameWorld: true`, `barCount: 1`, `showCount: 1` in `39 ms`, `0` uncaught exceptions).
   - Evidence (local only, zero images in git): `~/placement-audit-screenshots/debug-video-hide-ui/` (`m01-01-bar-shown.png`, `m01-02-bar-hidden.png`, `m01-03-bar-restored.png`).
+
+## 2026-12-16: All-29-missions solutions audit & M09 in-place Video reset root-cause fix (`solutions-audit`)
+- User report: *"Shadow six q courtesy call seems to fail the solution. Audit all solutions and make sure they pass."*
+- **Root cause (`m09` "A Courtesy Call" — game bug in `restoreWorld` / `resetMissionInPlace`, NOT a stale solution):**
+  - On a cold load, `m09.solution.mjs` (and all 29 recorded solutions) pass `WIN 0/0` (`t = 765.72 s` on `m09`, across `easy`/`normal`/`hard`, jitter seeds `1–3`, desktop `high`, mobile Fold `medium`+`gpucompress=1`, non-turbo `AUTO` Walkthrough, and `startReplay` `8×`).
+  - However, when `m09` was already loaded and the camp alarm fired during play (`RINT` — e.g. getting spotted or firing a shot before clicking **Video**), `DebugMode._prepareForPlayback` reused the mission via `Game.prototype.resetMissionInPlace()` (`restoreWorld()`), which leaked four categories of mutable entity/AI state across the reset and caused the solution to crash at `t = 74.27 s` (`FAILED while waiting knife pt_seb: sapper died`, `15` detections, `9` exposures):
+    1. `EnemyBrain.serialize()` stored `route: null` when `idleState !== 'REINFORCE'`, while `alarm._reactPatrols()` → `brain.reinforce()` overwrote `enemy.route` in place with the alarm route. On restore, `EnemyBrain.deserialize()` skipped `if (d.route)` and left `pt_sea`/`pt_seb`/`pt_sec` marching their overwritten alarm route straight into the Sapper at spawn.
+    2. `Enemy.deserialize()` never cleared or restored `enemy._reacted` (leaving all 9 reacting patrols deaf to Stage H1's real alarm) nor transient script flags (`_m20Home`, `brain._m16`, `brain._m17Repath`).
+    3. `Vehicle.deserialize()` never cleared M09's Panzer IV script state (`_m09Awake`, `_m09Vision`, dynamic `brain.route`), so `pz1`/`pz2`/`pz3` stayed permanently asleep in Stage H2 (`if (v._m09Awake) return;`) and never fired at the fuel tanker; similarly `_m16Routed`, `_m17Routed`, `_e04Away`, `_m20Out`, `wreckBaked`, `exited`, and drive paths when `!d.drive` were not reset.
+    4. `AIDirector.deserialize()` did not clear `_prev`/`disp`/`extraBodies`, drop reinforcement squads (`barr#0`) absent from the snapshot, or prune removed members from squad caches.
+- **Shared engine fixes (save/load & in-place Video reset fidelity; zero changes to gameplay, detection, LOS, nav, enemy behavior, difficulty, or graphics quality):**
+  - `src/entities/enemy.js`: Captured authored `_spawnRoute` / `_spawnRouteMode` in constructor; serialized/restored `_reacted`; cleared `discovered` and `_m20Home` on `deserialize()`.
+  - `src/ai/enemy-brain.js`: Restored `this.enemy.route` from `this.enemy._spawnRoute` when `d.route` is absent in `deserialize()`, and cleared `_m16` (when not `ALARM_RUN`) / `_m17Repath`.
+  - `src/ai/vehicle-ai.js` & `src/entities/vehicle.js`: Preserved `_spawnRoute` in `createVehicleBrain` (serializing dynamic routes when overridden and restoring `_spawnRoute` otherwise); restored `_m09Vision` → `vision`, cleared `_m09Awake`/`_m05Takeoff`/`_m16Routed`/`_m17Routed`/`_e04Away`/`_m20Out`/`wreckBaked`/`exited`, and cleared drive path/goal/speed when `!d.drive`.
+  - `src/ai/director.js` & `src/save.js`: Cleared `_prev`/`disp`/`extraBodies` and non-saved squads in `AIDirector.deserialize()`, and added `pruneSquads()` invoked at the end of `restoreWorld()`.
+  - `tests/unit/video-incremental.test.mjs`: Added regression test verifying `resetMissionInPlace()` restores alarm-overwritten patrol routes, clears `_reacted`, resets M09 Panzer IV `_m09Awake`/`_m09Vision`/dynamic `brain.route`, drops spawned reinforcement squads, and clears displacement caches.
+- **All-29-missions solutions audit table (real Headless Chromium browser map build with full GLBs & visual nav; `29/29` `WIN`, `0` detections, `0` exposures; plus `m00` tutorial `WIN` at `368.15 s`, `0/0`):**
+
+| Mission | Result | Sim Time | Detections | Exposures | Solution Changed |
+| --- | --- | ---: | ---: | ---: | --- |
+| `m01` | WIN | 1090.73 s | 0 | 0 | as-is |
+| `m02` | WIN | 1200.87 s | 0 | 0 | as-is |
+| `m03` | WIN | 2708.40 s | 0 | 0 | as-is |
+| `m04` | WIN | 2115.52 s | 0 | 0 | as-is |
+| `m05` | WIN | 1135.85 s | 0 | 0 | as-is |
+| `m06` | WIN | 2169.82 s | 0 | 0 | as-is |
+| `m07` | WIN | 2238.10 s | 0 | 0 | as-is |
+| `m08` | WIN | 8820.72 s | 0 | 0 | as-is |
+| `m09` | WIN | 765.72 s | 0 | 0 | as-is (engine reset fixed) |
+| `m10` | WIN | 1260.80 s | 0 | 0 | as-is |
+| `m11` | WIN | 1048.33 s | 0 | 0 | as-is |
+| `m12` | WIN | 1072.63 s | 0 | 0 | as-is |
+| `m13` | WIN | 3264.02 s | 0 | 0 | as-is |
+| `m14` | WIN | 3302.15 s | 0 | 0 | as-is |
+| `m15` | WIN | 732.08 s | 0 | 0 | as-is |
+| `m16` | WIN | 5549.32 s | 0 | 0 | as-is |
+| `m17` | WIN | 1204.80 s | 0 | 0 | as-is |
+| `m18` | WIN | 2612.92 s | 0 | 0 | as-is |
+| `m19` | WIN | 1933.95 s | 0 | 0 | as-is |
+| `m20` | WIN | 2019.68 s | 0 | 0 | as-is |
+| `m21` | WIN | 7022.72 s | 0 | 0 | as-is |
+| `e01` | WIN | 1179.40 s | 0 | 0 | as-is |
+| `e02` | WIN | 1457.17 s | 0 | 0 | as-is |
+| `e03` | WIN | 1048.82 s | 0 | 0 | as-is |
+| `e04` | WIN | 1082.83 s | 0 | 0 | as-is |
+| `e05` | WIN | 1046.35 s | 0 | 0 | as-is |
+| `e06` | WIN | 1278.75 s | 0 | 0 | as-is |
+| `e07` | WIN | 705.53 s | 0 | 0 | as-is |
+| `e08` | WIN | 1689.67 s | 0 | 0 | as-is |
+
+- **Verify & Gates.**
+  - Alarm → `resetMissionInPlace()` → solution re-verified `WIN 0/0` across 6 alarm-reacting / scripted-vehicle missions: `m09` (`765.72 s`, `reused: true`), `m10` (`1260.80 s`), `m13` (`3264.02 s`), `m16` (`5549.32 s`), `m17` (`1204.80 s`), `m20` (`2010.78 s`).
+  - Real-browser Debug Video walkthrough on `m09` after firing `RINT` alarm + in-place reset verified past old `74.27 s` crash point (`91.75 s`, `0/0`) through `WIN` (`765.72 s`, `0/0`, `18` killed, all 3 Panzer IVs wrecked).
+  - Chromium V8 unit suites: **130/130 GREEN** (`video-incremental` 5/5, `walkthrough-hide-bar` 2/2, `interfaces` 10/10, `navcache-print` 3/3, `m09` 20/20, `save-determinism` 2/2, `bodies-save` 5/5, `ai-body-alarm` 12/12, `alarm-route-multi` 2/2, `replay-fixes-1` 13/13, `replay-fixes-2` 6/6, `replay-fixes-3` 4/4, `solution-replay` 14/14, `vehicles` 32/32). Sandbox lacks native Node 24 for `tools/ci/check.sh` (host runs full gate before push).
+  - Evidence (local only, zero images in git): `~/placement-audit-screenshots/solutions-audit/` (`m09-01-past-crash-t85.png`, `m09-02-video-win.png`).

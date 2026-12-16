@@ -10,8 +10,10 @@ import { World } from '../../src/world/world.js';
 import { Entity } from '../../src/entities/entity.js';
 import { Commando } from '../../src/entities/commando.js';
 import { Enemy } from '../../src/entities/enemy.js';
+import { Vehicle } from '../../src/entities/vehicle.js';
 import { snapshot } from '../../src/save.js';
 import { installSetpieces } from '../../src/missions/setpieces.js';
+import { sleepTank, wakeTank } from '../../src/missions/scripts/m09.js';
 
 function makeMinimalGame(missionId = 'm01') {
   Entity.nextId = 1;
@@ -178,4 +180,90 @@ test('DebugMode._prepareForPlayback: reuses loaded mission in place when id matc
   const okIrrev = await dbg._prepareForPlayback('m05', { instant: false });
   assert.equal(okIrrev, true);
   assert.equal(launched, 2, 'irreversible visual mutation falls back to launch');
+});
+
+test('resetMissionInPlace: restores alarm-overwritten patrol routes, _reacted, M09 tank wake flags, and AI squad caches', () => {
+  Entity.nextId = 1;
+  const def = {
+    id: 'm09',
+    size: [40, 40],
+    cameraStart: { x: 20, z: 20, zoom: 1.5 },
+    objectives: [{ id: 'o1', text: 'Test', done: false }],
+    setpieces: [],
+    triggers: [],
+  };
+  const world = new World(def);
+  const gb = new Commando({ role: 'greenberet', x: 6, z: 6, heading: 0 });
+  const origPts = [{ x: 12, z: 12 }, { x: 22, z: 12 }];
+  const pat = new Enemy({
+    id: 'pt_sea', soldierType: 'soldier', x: 12, z: 12, heading: 0,
+    route: { type: 'PINGPONG', points: origPts },
+    reactEvents: ['RINT'],
+    alarmRoute: [{ x: 6, z: 6 }, { x: 8, z: 8 }],
+  });
+  const pz = new Vehicle({ id: 'pz1', vehicleType: 'panzer4', x: 18, z: 24, heading: 0, crew: [{ soldierType: 'crew' }] });
+  world.add(gb);
+  world.add(pat);
+  world.add(pz);
+  installSetpieces(world, def, { meshes: false });
+
+  const game = Object.create(Game.prototype);
+  Object.assign(game, {
+    world,
+    missionDef: def,
+    events: { emit() {}, dropLate() {} },
+    state: 'playing',
+    difficulty: 'normal',
+    _queue: [],
+    accumulator: 0,
+    pendingEnd: null,
+    _endFlags: {},
+    playerPaused: false,
+    cameraRig: { active: { setZoom() {}, centerOn() {}, getState: () => null }, reset() {}, setBounds() {}, setApron() {}, getState: () => null },
+    input: { reset() {}, select() {} },
+    debug: { defOptionsSig: () => 'false|mission|mission' },
+    _t0SubsLen: world._subs.length,
+    _t0BelLen: world._belSubs.length,
+    _t0Difficulty: 'normal',
+    _t0DebugSig: 'false|mission|mission',
+  });
+  world._irreversibleVisual = false;
+  world._dirtyT0 = false;
+  game._t0WorldKeys = new Set(Object.keys(world));
+  game._t0SnapJson = JSON.stringify(snapshot(game));
+
+  // Simulate live play with camp alarm before clicking Video:
+  // 1) Patrol reacts to RINT -> brain.reinforce overwrites pat.route & stamps pat._reacted
+  world.tick += 20;
+  world.time += 20 / 60;
+  pat._reacted = new Set(['RINT']);
+  pat.brain.reinforce([{ x: 6, z: 6 }], [{ x: 8, z: 8 }], { committed: true });
+  assert.equal(pat.route[0].x, 6, 'reinforce overwrote patrol route');
+
+  // 2) M09 sleepTank / wakeTank stamps _m09Vision, _m09Awake, and dynamic brain.route on Panzer IV
+  const origVision = pz.vision;
+  sleepTank(pz);
+  assert.equal(pz.vision, null);
+  wakeTank(pz, [[24, 35], [30, 35]]);
+  assert.equal(pz._m09Awake, true);
+  assert.ok(pz.brain.route, 'wakeTank assigned dynamic route');
+
+  // 3) Spawned reinforcement squad + commando displacement cache
+  const sq = world.ai.squad('barr#0');
+  const reinf = new Enemy({ id: 'barr#0.0', soldierType: 'soldier', x: 30, z: 30, squad: 'barr#0' });
+  world.add(reinf);
+  sq.members.add(reinf);
+  world.ai._prev.set(gb.id, { x: 35, z: 35 });
+
+  // Reset in place (as Debug Video does when mission is already loaded)
+  assert.equal(game.resetMissionInPlace(), true);
+  assert.deepEqual(pat.route.map((p) => [p.x, p.z]), [[12, 12], [22, 12]], 'authored patrol route restored after reinforce()');
+  assert.equal(pat._reacted, undefined, '_reacted cleared on reset');
+  assert.equal(pat.brain.idleState, 'IDLE');
+  assert.equal(pz._m09Awake, undefined, '_m09Awake cleared on reset');
+  assert.equal(pz._m09Vision, undefined, '_m09Vision cleared on reset');
+  assert.equal(pz.vision, origVision, 'Panzer IV vision restored');
+  assert.equal(pz.brain.route, null, 'Panzer IV dynamic brain.route cleared back to spawn route');
+  assert.equal(world.ai.squads.has('barr#0'), false, 'spawned reinforcement squad dropped');
+  assert.equal(world.ai._prev.size, 0, 'commando displacement cache cleared');
 });

@@ -2451,10 +2451,19 @@ export class Vehicle extends Entity {
       this.alive = true;
       this.burning = false;
       this.wreckT = 0;
+      this.wreckBaked = false;
       this.model?.setDestroyed?.(false);
     }
+    this.exited = false;
+    if (this._m09Vision) { this.vision = this._m09Vision; delete this._m09Vision; }
+    delete this._m09Awake;
     delete this._m05Takeoff;
+    delete this._m16Routed;
+    delete this._m17Routed;
+    delete this._e04Away;
+    delete this._m20Out;
     if (d.drive) this._restoreDrive(d.drive);
+    else { this.path = null; this.pathIndex = 0; this.goal = null; this.speed = 0; this.waitT = 0; this.reversing = false; this.blockedT = 0; this.ramDrag = 0; }
     if (d.brain) this.brain?.deserialize?.(d.brain, !!d.drive);
     // occupants are re-linked on the next update (the units may be deserialized after the vehicle)
     if (Array.isArray(d.occupants) && d.occupants.length) {

@@ -2343,7 +2343,10 @@ export class EnemyBrain {
     this._loopStart = d.loopStart ?? undefined;
     this._committedRun = !!d.committedRun;
     this._stuckRef = d.stuckRef ? { ...d.stuckRef } : null;
-    if (d.route) this.enemy.route = d.route;
+    if (d.route) this.enemy.route = d.route.map((p) => ({ ...p }));
+    else this.enemy.route = this.enemy._spawnRoute ? this.enemy._spawnRoute.map((p) => ({ ...p })) : null;
+    if (this.state !== 'ALARM_RUN') delete this._m16;
+    delete this._m17Repath;
     this.target = byId(d.targetId);
     this.enemy.target = this.target;
     this.distractedBy = byId(d.distractedBy);

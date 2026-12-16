@@ -60,8 +60,11 @@ export class Enemy extends Unit {
     /** @type {{x:number, z:number, wait?:number, look?:number}[] | null} */
     const pts = Array.isArray(spawn.route) ? spawn.route : spawn.route?.points;
     this.route = pts && pts.length ? pts.map((p) => ({ ...p })) : null;
+    /** Authored spawn route kept intact so deserialize restores patrols overwritten by alarm reinforce(). */
+    this._spawnRoute = this.route ? this.route.map((p) => ({ ...p })) : null;
     /** 'loop' | 'pingpong' (§4.1 LOOP / PINGPONG; mission route.type is upper-case). */
     this.routeMode = (spawn.route?.type || spawn.routeMode || 'pingpong').toLowerCase();
+    this._spawnRouteMode = this.routeMode;
     // (a released squad's or an alarmed patrol's new route: fields that change — core/shapes.js anyFields)
     anyFields(this, this.route, 'route'); anyFields(this, this.routeMode, 'routeMode');
     /** Static post for guards (also the "home" a patroller returns to is its route). */
@@ -163,6 +166,7 @@ export class Enemy extends Unit {
       sweepW: this.sweepW ?? null, headCarry: this.headCarry || 0, // smooth turn: sweep weight, head carried round (perception)
       lastSeen: this.lastSeen ? { ...this.lastSeen, target: this.lastSeen.target?.id ?? null } : null,
       lastHurtBy: this.lastHurtBy ? { ...this.lastHurtBy } : null,
+      ...(this._reacted?.size ? { reacted: [...this._reacted] } : null),
       brain: this.brain.serialize?.() ?? null,
       ...(this.world?.rules?.id === 'BCD' ? { bcd: bcdSerialize(this) } : null),
       // a man made during play (a barracks squad's): what save.js respawn builds him from again
@@ -180,7 +184,10 @@ export class Enemy extends Unit {
     this.coneVisible = !!d.coneVisible;
     this.knockedDown = d.knockedDown ? { ...d.knockedDown } : null;
     if (d.vel !== undefined) this.vel = d.vel;
-    if (d.routeMode) this.routeMode = d.routeMode;
+    this.routeMode = d.routeMode || this._spawnRouteMode || this.routeMode;
+    this._reacted = Array.isArray(d.reacted) && d.reacted.length ? new Set(d.reacted) : undefined;
+    this.discovered = undefined;
+    delete this._m20Home;
     if (d.idleAnim !== undefined) this.idleAnim = d.idleAnim ?? undefined;
     if (d.headOffset !== undefined) this.headOffset = d.headOffset;
     if (d.sweepActive !== undefined) this.sweepActive = d.sweepActive;
