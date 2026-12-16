@@ -2476,3 +2476,10 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - **Shader Programs Compiled:** `145.8 → 120.0` (`-25.7`, **`-17.6%`**)
   - **Top 3 Heaviest Missions:** `m15` (PSS `4,667.6 → 4,449.9 MB`, Heap `1,446.8 → 1,336.4 MB`, GPU `1,481.2 → 1,431.8 MB`), `m04` (PSS `3,314.4 → 3,164.9 MB`, GPU `1,122.1 → 978.4 MB`), `m07` (PSS `3,284.5 → 3,161.4 MB`, GPU `1,105.9 → 1,002.3 MB`).
 - **Verify & Gates.** Final 24-suite regression gate (`memory-footprint`, `gpu-compress`, `video-incremental`, `solution-replay`, `save-determinism`, `bodies-save`, `replay-fixes-1..3`, `art-m05`, `art-m10`, `art-m12`, `rock-scarp`, `kit-terrain-faces`, `m03-dam-abutments`, `m15-quays`, `paris-coplanar`, `render-culling`, `decoy-waves`, `terrain-integration`, `zfight`, `zfight-ground`, `navcache-print`, `collision-integrity`) **204/204 GREEN** in Chromium V8 runner (host runs native Node 24 `tools/ci/check.sh` prior to push); zero `.png` files tracked/committed.
+
+## 2026-12-16: Register & document canonical `mission:reset` event (`interfaces` CI fix, perf-great)
+- **Scope.** Host `tools/ci/check.sh` at `ed32f60c` passed `build` + `unit2` (831/831) + `unit3` (785/785) + `unit4` (849/849) and 815/816 of `unit1`, failing only `tests/unit/interfaces.test.mjs:61` (`event "mission:reset" missing from EVENT_NAMES / ARCHITECTURE table`, emitted by `Game.resetMissionInPlace()`).
+- **Changes (zero rendering, collision, nav, or gameplay changes).**
+  - Added `'mission:reset'` to `EVENT_NAMES` in `src/core/events.js` alongside `'mission:loaded'`.
+  - Documented `` `mission:reset` `` (`{mission, world}`) in the canonical event table in `docs/ARCHITECTURE.md`.
+- **Verify & Gates.** **71/71 GREEN** in Chromium V8 runner (`interfaces` 10/10, `video-incremental` 4/4, `solution-replay` 14/14, `save-determinism` 2/2, `memory-footprint` 11/11, `rock-scarp` 12/12, `art-m05` 15/15, `navcache-print` 3/3); zero `.png` files in git. Host re-runs native `tools/ci/check.sh` before push.
