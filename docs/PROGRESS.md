@@ -2532,3 +2532,52 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - Updated `tests/unit/art-m11.test.mjs` to assert both parked decor vehicles collide solidly (`kw_e` `block >= 1`, `bowser_y` `block >= 2`) while keeping all furniture/pavement visual-only and `>= 7 m` patrol-clearance assertions intact, and mirrored the `kw_e` assertion in `tests/unit/collision-integrity.test.mjs`.
   - Adjusted `tools/solutions/m11.solution.mjs` Stage F1 half-track halt `[89, 77] → [89, 76.4]` after solid `kw_e` shifted the half-track's arrival angle at `rig_e`.
 - **Verify & Gates.** Chromium V8 suites **56/56 GREEN** (`art-m11` 7/7, `collision-integrity` 6/6, `m11` 30/30, `navcache-print` 3/3, `interfaces` 10/10); `m11` end-to-end solution re-verified **`WIN`** (`t=1048.3s`, `0` detections, `0` exposures, `0` hard crossings, `kw_e` hardCells `4 → 0`). Zero image files in git; host re-runs native `tools/ci/check.sh` before push.
+
+## 2026-12-16: All 29 missions enemy vision-cone artifact audit & shared root-cause fixes (vision-cones-fix)
+- **Scope.** Triggered by Blind Justice (`m05`) visual artifacts in enemy vision cones and expanded to a full visual + geometry/LOS browser audit across ALL **29 missions** (`m01`–`m21`, `e01`–`e08`, **1,111** enemy cones probed across `t=0` and moving patrols `t=4 s`, zero missions skipped).
+- **Artifact classes identified (before fixes) & shared root causes.**
+  1. **Cross-elevation vertical spikes (5–60 m green/orange blades climbing walls, boulders, lamp posts, towers, and the `m05` Würzburg radar dish face):** `addLowSurfaceSamples(extraSurf)` inserted world-Y lifted-plateau low surfaces (`by + 0..0.8`, e.g. `16.8 m` on `m05`, `30.76 m` on `e07`, `13.66 m` on `m21`, `6.8 m` on `m11`, `5.8 m` on `m10`, `4.8 m` on `m08`) into flat `surfN`. Queries at `elev === 0` cells (cliff bases and building/radar/boulder cutouts from `plateauWalkways`) returned `16.8`–`30.76 m`, which `VisionCone`'s `1 m` bilinear `groundSampler` then blended onto adjacent plateau vertices (`y = elev + groundSampler = 32.8 m` on `m05`, `60.06 m` on `e07`).
+  2. **Walkers' `FOOT_OFFS` boot-ring lift painting cones up crates, barrels, bollards, benches, steps, and wall plinths (all 29 missions, up to `1,502` cells/mission):** `vision-cone.js` `groundSampler()` sampled `world.groundY` (`deckGroundY`, which includes a 33-point `0.36 m` boot-stepping ring + non-walkable prop tops), lifting cone triangles `+0.3`–`+0.7 m` across adjacent solid props and building bases.
+  3. **Vertical curtains hanging off bridges, piers, decks, cliffs, roofs, and balconies (`47,796` steep triangles across 28/29 missions):** `groundSampler` bilinearly blurred discrete deck/bridge heights (`1.28`–`3.86 m` on `m04`, `m07`, `m15`, `m17`–`m21`, `e05` and `0.38 m` `m05` `lower_deck`/`top_deck`) across `1.0 m` cells, AND `_meshSteps` `riser()` only checked `grid.elev` (ignoring `groundY` bridge/pier jumps), only split radially (missing angular bridge/balcony sides), and never tested quad centres (allowing concave balcony/cliff/heap corners to bridge over empty air on `m12`, `m16`, `e02`, `e04`, `e08`).
+  4. **Water/seabed plunges & shoreline kinks (16 water missions):** Over `T.WATER` / `T.SHALLOW` and off-map coastal `pastEdge` aprons, `terrain.groundY` plunged `-1.2` to `-14 m` to the seabed instead of clamping to the water surface (`world.waterLevelAt` / `WATER_LEVEL`).
+  5. **Convex ridge/snowdrift/kerb burial & negative road-layer dip (`m15` `-0.028` district raise, `m05`/`m01`/`e07` snowbanks):** Negative visual-layering `roads.raiseAt` (`-0.028` on `m15`) pulled `coneY` to `0.042 m` below `0.062 m` ground dressing; `1 m` coarse bilinear chords also dipped under convex terrain ridges and road crowns.
+  6. **Stair/ramp cell snapping:** `_meshSteps` sampled quantized `grid.elevAt` (`0.5 m` steps) instead of continuous `grid.surfaceY` (`grid.flights.simY` / `grid.ramps`).
+- **Shared engine fixes (visual-only; zero LOS/detection/navGrid/headroom changes, zero graphics downgrade).**
+  - `src/world/map-builder.js`: Added dedicated `world.coneGroundY(x, z)` (isolated from `world.groundY` / `deckGroundYBounds` so `headroom` and all 29 solutions remain bit-identical) with: elevation-tier filtering (`SURF_TIER_MAX = 0.9`, `LANE_TIER_MAX = 2.1`, also applied to `lyingGroundY`), zero `FOOT_OFFS` stride ring, walkable-only `blockAt === 0` low-surface filtering (plus walkable snow caps on deck cells up to `STEP_MAX`), `Math.max(0, roads.raiseAt(x, z))` floor, and `WATER_LEVEL` / `world.waterLevelAt` clamping via border-clamped `wetAtCone` for in-bounds and `pastEdge` coastal water.
+  - `src/render/vision-cone.js`: Updated `groundSampler()` to prefer `world.coneGroundY` → `world.lyingY` → `world.groundY`, bypass bilinear smearing on bridge cells and sharp steps (`hi - lo > 0.22`), and use the `0.25 m` step-safe fine envelope lattice on moderate slopes/ridges (`0.08 < hi - lo <= 0.22`); upgraded `_meshSteps` to use `grid.surfaceY` and 2D quadtree `riser2D()` (depth ≤ 2, centre + 4-corner check, `RISER_STEP = 0.55`, `BRIDGE_STEP = 0.25` at bridge transitions) and aligned `reliefAt()` with `grid.surfaceY`.
+- **All-29-mission audit coverage & verdicts (total steep triangles `47,796 → 0` across all 29 missions; floating samples `316 → 167`; zero LOS regressions).**
+  - **Fixed (`29/29` missions improved by shared fixes, `0` skipped):**
+    - `m01` (`13` cones): fixed barrel/porch `FOOT_OFFS` bleed, water plunge (`deep 939 → 0`), `steep 92 → 0`.
+    - `m02` (`16` cones): fixed prop `FOOT_OFFS` bleed (`float 6 → 4`), `steep 104 → 0`.
+    - `m03` (`34` cones): fixed `FOOT_OFFS` & dam/ramp stair draping, `steep 102 → 0`.
+    - `m04` (`58` cones): fixed pier/shore transitions (`float 5 → 1`), `steep 863 → 0`.
+    - `m05` (`26` cones): fixed `16.8 m` summit cross-elevation spikes (`maxGy 16.8 → 0`, `32.8 m` radar/station/boulder spikes gone, `hiEl 6,202 → 54`), crate/barrel/bollard bleed (`float 14 → 5`), `lower_deck`/`top_deck` curbs, `steep 8,023 → 0`.
+    - `m06` (`37` cones): fixed wall/prop `FOOT_OFFS` bleed (`float 31 → 13`), `steep 340 → 0`.
+    - `m07` (`38` cones): fixed submarine/pier curtains, crates/bollards, water plunge (`deep 2,871 → 239`, `float 10 → 4`), `steep 980 → 0`.
+    - `m08` (`32` cones): fixed `4.8 m` ruin cross-elevation spikes (`hiEl 6,738 → 115`, `float 6 → 2`), `steep 7,040 → 0`.
+    - `m09` (`18` cones): fixed camp prop `FOOT_OFFS` bleed (`float 3 → 0`), `steep 168 → 0`.
+    - `m10` (`27` cones): fixed `5.8 m` lifted-surface spikes (`float 3 → 1`), `steep 324 → 0`.
+    - `m11` (`42` cones): fixed `6.8 m` lifted-surface spikes (`hiEl 598 → 2`, `float 18 → 3`), drum/crate bleed, `steep 933 → 0`.
+    - `m12` (`41` cones): fixed concave roof/balcony overhangs (`hiEl 82 → 19`, `float 41 → 16`), `steep 546 → 0`.
+    - `m13` (`22` cones): fixed water/pier transitions (`float 6 → 4`), `steep 567 → 0`.
+    - `m14` (`62` cones): fixed coastal/bunker transitions (`float 15 → 6`), `steep 738 → 0`.
+    - `m15` (`19` cones): fixed `3.86 m` Seine bridge curtains & `-0.028` road dip (`hiEl 15,337 → 0`, `float 4 → 3`), `steep 8,101 → 0`.
+    - `m16` (`47` cones): fixed rounded wall plinths & balcony edges (`hiEl 2 → 0`, `float 14 → 6`), `steep 1,167 → 0`.
+    - `m17` (`57` cones): fixed bridge/canal transitions, `steep 757 → 0`.
+    - `m18` (`44` cones): fixed wooden bridge hanging curtains (`float 5 → 1`), `steep 2,634 → 0`.
+    - `m19` (`69` cones): fixed bridge/riverbank transitions (`float 4 → 3`), `steep 546 → 0`.
+    - `m20` (`62` cones): fixed yard/rail transitions (`float 4 → 0`), `steep 339 → 0`.
+    - `m21` (`78` cones): fixed `13.66 m` castle wall spikes (`hiEl 2,632 → 578`, `float 56 → 39`), shooting-range targets, `steep 3,678 → 0`.
+    - `e01` (`20` cones): fixed courtyard/wall `FOOT_OFFS` bleed (`float 8 → 0`), `steep 51 → 0`.
+    - `e02` (`27` cones): fixed interior/deck prop bleed, `steep 0 → 0`.
+    - `e03` (`33` cones): fixed coastal/pier transitions, `steep 330 → 0`.
+    - `e04` (`32` cones): fixed quarry/spoil-heap cliff overhangs (`hiEl 7 → 1`, `float 17 → 11`), `steep 645 → 0`.
+    - `e05` (`37` cones): fixed bridge curtains & water plunge (`deep 8,822 → 0`), `steep 883 → 0`.
+    - `e06` (`39` cones): fixed snow/ice prop bleed (`float 4 → 0`), `steep 95 → 0`.
+    - `e07` (`42` cones): fixed `30.76 m` ridge/plateau spikes (`hiEl 6,806 → 5`, `float 30 → 20`), chalet steps & hairlines, `steep 7,696 → 0`.
+    - `e08` (`56` cones): fixed terrace/flight overhangs (`hiEl 38 → 7`, `deep 7 → 0`), `steep 54 → 0`.
+- **Verify & Gates.**
+  - Solutions: all 29 missions as-is (zero `NavGrid`, `headroom`, or `perception` changes); verified `m05` end-to-end in real browser via `harness.py solve m05` → **`WIN` (`t=1135.85 s`, `o1/o2/o3` all true, `0` detections, `0` exposures)**.
+  - Added 6 targeted regression tests in `tests/unit/vision-cone-artifacts.test.mjs` covering bridge curtains/smearing, low deck step split, concave balcony overhang, `coneGroundY` vs `groundY` boot-ring isolation, smooth `grid.surfaceY` ramp draping, and `map-builder` lifted-plateau cross-elevation isolation + water clamping.
+  - Chromium V8 unit & mission suites **227/227 GREEN** (`vision-cone-artifacts` 6/6, `vision-cone` 5/5, `cone-height` 12/12, `cone-fidelity` 2/2, `vision-cone-view` 6/6, `interfaces` 10/10, `navcache-print` 3/3, `collision-integrity` 6/6, `pavement` 21/21, `art-m05` 15/15, `replay-fixes-3` 4/4, `sandbox` 8/8, `m05` 16/16, `m08` 21/21, `m11` 30/30, `m18` 27/27, `m21` 23/23, `e07` 12/12). Sandbox lacks native Node 24; host runs full `tools/ci/check.sh` before push.
+  - Evidence (local only, zero images in git): `~/placement-audit-screenshots/vision-cones-fix/m05-{before,after}/` (16 matched pairs) and `~/placement-audit-screenshots/vision-cones-fix/all29-{before,after}/<mid>/` (87 matched pairs across all 29 missions).

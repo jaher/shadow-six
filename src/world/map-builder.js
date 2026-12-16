@@ -27,7 +27,7 @@ import { buildEdgeBuildings, edgeBuildingFlatLines } from '../art/edge-buildings
 import { extendPath } from './apron-field.js';
 import { cellWetAt } from './veg-shore.js';
 import { buildTerrainG, canBuildRealTerrain, TREE_TYPES, coverPropsWithSnow, setPropSnow, wireTrailRecords, buildMaskedWater } from '../art/terrain.js';
-import { buildWaterAsync, raisedWaterMasks, gameplayWaterLevel } from '../art/water.js';
+import { buildWaterAsync, raisedWaterMasks, gameplayWaterLevel, WATER_LEVEL } from '../art/water.js';
 import { buildWalkDeck, WALK_SHIFT, dressingMaterial } from '../art/dressing.js';
 import { buildDamStairs, stairTopAt } from '../art/dam-stairs.js';
 import { drapeOnGround } from '../art/kit-terrain.js';
@@ -2264,14 +2264,24 @@ export function* buildMapGen(world, mission, opts = {}) {
     const cat = placeCat(b.def);
     if (b.object3d && (cat === 'bridge' || cat === 'pier')) yield* lowSurfacesG(b.object3d, { maxY: 2.0, cell: SURF_CELL, flat: 0.8 }, laneSurf);
   }
-  let deckGroundY = null, lyingGroundY = null, addLowSurfaceSamples = null;
+  let deckGroundY = null, lyingGroundY = null, coneGroundY = null, addLowSurfaceSamples = null;
   if (decks.length || surf?.size || laneSurf?.size || world.surfaces?.length) {
     const base = world.groundY;
     const wetAt = (x, z) => { const t = grid.terrainAt?.(x, z); return t === T.WATER || t === T.SHALLOW; };
+    // Clamped border test for vision cones (pastEdge rays running onto the off-map coastal/fjord apron inherit the edge's water code)
+    const wetAtCone = (x, z) => {
+      const i = Math.max(0, Math.min(grid.cols - 1, Math.floor(x / grid.cell)));
+      const j = Math.max(0, Math.min(grid.rows - 1, Math.floor(z / grid.cell)));
+      const t = grid.terrain[grid.idx(i, j)];
+      return t === T.WATER || t === T.SHALLOW;
+    };
     // numeric sample keys (the feet ring looks up ~20 samples per call)
     const numKeys = (m) => { if (!m?.size) return null; const o = new Map(); for (const [k, v] of m) { const c = k.indexOf(','); o.set(+k.slice(0, c) * 131072 + +k.slice(c + 1), v); } return o; };
     const surfN = numKeys(surf) || new Map(), laneN = numKeys(laneSurf);
     const onDeckCell = (px, pz) => { const i = Math.floor(px / grid.cell), j = Math.floor(pz / grid.cell); return grid.inBounds(i, j) && grid.bridge[grid.idx(i, j)]; };
+    // Max vertical rise a low-surface / landing sample may add above the current elevation tier's floor:
+    // prevents lifted-plateau samples (e.g. M5 y=16, M21 y=13, E7 y=30 in surfN) from ever leaking onto e=0 cells.
+    const SURF_TIER_MAX = 0.9, LANE_TIER_MAX = 2.1;
     // which 1 m squares (SURF_K × SURF_K sample cells) hold any low-surface sample: the feet ring of a man (or a chunk of
     // debris) out in the open, with no low surface and no deck within a stride, finds none — its answer is the ground
     // itself, without the ring's ~33 look-ups (it runs for every man every frame, and every flying chunk every tick)
@@ -2332,11 +2342,61 @@ export function* buildMapGen(world, mission, opts = {}) {
       }
       if (g == null) g = typeof base === 'function' ? base.call(world, x, z) : 0;
       if (surfN && !liftedDeck) {
+        const floorY = onDeck ? g : (e > 0.05 ? e + g : g);
+        const maxLift = onDeck ? STEP_MAX : SURF_TIER_MAX;
         const i = Math.floor(x / SURF_CELL), j = Math.floor(z / SURF_CELL), v = surfN.get(i * 131072 + j);
-        if (v !== undefined && v > g && !(onDeck && v - g > STEP_MAX)
+        if (v !== undefined && v > floorY && v - floorY <= maxLift
           && surfN.has((i + 1) * 131072 + j) && surfN.has((i - 1) * 131072 + j) && surfN.has(i * 131072 + j + 1) && surfN.has(i * 131072 + j - 1)) g = v;
       }
       return e > 0.05 && !liftedDeck ? Math.max(0, g - e) : g;
+    };
+    // Vision-cone drape surface (render/vision-cone.js): exact surface right under (x, z), relative to grid.elevAt —
+    // no walkers' 0.36 m feet ring climbing crates/barrels/bollards/walls, no non-walkable prop tops (block !== 0),
+    // no cross-elevation sample bleed, no negative road-layer dip (e.g. M15 -0.028 under +0.035 pavement offset),
+    // and water cells (including pastEdge off-map coastal apron) clamped to the water surface instead of the seabed.
+    const coneBase = pavedGroundY && terrain?.groundY
+      ? (x, z) => terrain.groundY(x, z) + Math.max(0, roads.raiseAt(x, z))
+      : (typeof base === 'function' ? (x, z) => base.call(world, x, z) : () => 0);
+    coneGroundY = (x, z) => {
+      const e = grid.elevAt(x, z);
+      if (onBridgeCell(grid, x, z)) {
+        let dh = null, lifted = false;
+        for (const d of decks) { const h = d.heightAt(x, z); if (h != null) { dh = h; lifted = d._liftedY > 0.5; break; } }
+        if (dh == null) for (const q of world.surfaces || []) { const h = q.heightAt(x, z); if (h != null) { dh = h; break; } }
+        if (dh != null) {
+          // Walkable snow caps / plank overlays on deck cells (block === 0 only; never lifts onto crates/barrels/bollards)
+          if (surfN && !lifted && grid.blockAt(x, z) === 0) {
+            const si = Math.floor(x / SURF_CELL), sj = Math.floor(z / SURF_CELL), v = surfN.get(si * 131072 + sj);
+            if (v !== undefined && v > dh && v - dh <= STEP_MAX
+              && surfN.has((si + 1) * 131072 + sj) && surfN.has((si - 1) * 131072 + sj) && surfN.has(si * 131072 + sj + 1) && surfN.has(si * 131072 + sj - 1)) dh = v;
+          }
+          return lifted ? dh : (e > 0.05 ? Math.max(0, dh - e) : dh);
+        }
+      }
+      let g = coneBase(x, z);
+      if (e <= 0.05 && wetAtCone(x, z)) {
+        const wl = typeof world.waterLevelAt === 'function' ? world.waterLevelAt(x, z) : null;
+        const wFloor = wl != null ? wl : WATER_LEVEL;
+        if (g < wFloor) g = wFloor;
+        return g;
+      }
+      if ((surfN || laneN) && grid.blockAt(x, z) === 0) {
+        const floorY = e > 0.05 ? e + g : g;
+        const si = Math.floor(x / SURF_CELL), sj = Math.floor(z / SURF_CELL), key = si * 131072 + sj;
+        const onLane = laneN && deckLanes.has(grid.idx(Math.floor(x / grid.cell), Math.floor(z / grid.cell)));
+        if (onLane && laneN.has(key)) {
+          const v = laneN.get(key);
+          if (v > floorY && v - floorY <= LANE_TIER_MAX) return e > 0.05 ? Math.max(0, v - e) : v;
+        }
+        if (surfN) {
+          const v = surfN.get(key);
+          if (v !== undefined && v > floorY && v - floorY <= SURF_TIER_MAX
+            && surfN.has((si + 1) * 131072 + sj) && surfN.has((si - 1) * 131072 + sj) && surfN.has(si * 131072 + sj + 1) && surfN.has(si * 131072 + sj - 1)) {
+            return e > 0.05 ? Math.max(0, v - e) : v;
+          }
+        }
+      }
+      return e > 0.05 ? Math.max(0, g - e) : g;
     };
     const groundBelowDeck = (x, z) => {
       // on a deck (a bridge, a dam crest, a lowered drawbridge span: world.surfaces[i].heightAt → y or null) the
@@ -2411,6 +2471,7 @@ export function* buildMapGen(world, mission, opts = {}) {
     world.groundY = deckGroundY;
     world.groundYBounds = deckGroundYBounds;
     world.lyingY = lyingGroundY;
+    world.coneGroundY = coneGroundY;
     // modelled plank / snow-cap height (deck_top is the bare structure): measured once the meshes are in
     if (meshes) {
       for (const d of decks) {
@@ -2577,6 +2638,28 @@ export function* buildMapGen(world, mission, opts = {}) {
   // the water level gameplay reads (the Marine's low decks), from the finished grid — never from the drawn water, which
   // is built later and at no fixed time (art/water.js gameplayWaterLevel)
   world.waterLevelAt = gameplayWaterLevel(world, grid, mission);
+  if (!coneGroundY && typeof world.groundY === 'function') {
+    const baseCG = pavedGroundY && terrain?.groundY
+      ? (x, z) => terrain.groundY(x, z) + Math.max(0, roads.raiseAt(x, z))
+      : world.groundY;
+    const wetAtCG = (x, z) => {
+      const i = Math.max(0, Math.min(grid.cols - 1, Math.floor(x / grid.cell)));
+      const j = Math.max(0, Math.min(grid.rows - 1, Math.floor(z / grid.cell)));
+      const t = grid.terrain[grid.idx(i, j)];
+      return t === T.WATER || t === T.SHALLOW;
+    };
+    coneGroundY = (x, z) => {
+      const e = grid.elevAt(x, z);
+      let g = baseCG.call(world, x, z) || 0;
+      if (e <= 0.05 && wetAtCG(x, z)) {
+        const wl = typeof world.waterLevelAt === 'function' ? world.waterLevelAt(x, z) : null;
+        const wFloor = wl != null ? wl : WATER_LEVEL;
+        if (g < wFloor) g = wFloor;
+      }
+      return e > 0.05 ? Math.max(0, g - e) : g;
+    };
+    world.coneGroundY = coneGroundY;
+  }
   const handle = {
     propsRoot, terrain, structures, interactables, links,
     get water() { return water; },
@@ -2738,6 +2821,7 @@ export function* buildMapGen(world, mission, opts = {}) {
       if (world.groundY === terrain?.groundY || (deckGroundY && world.groundY === deckGroundY) || (pavedGroundY && world.groundY === pavedGroundY)) world.groundY = null;
       if (world.groundYBounds?.of === deckGroundY) world.groundYBounds = null;
       if (lyingGroundY && world.lyingY === lyingGroundY) world.lyingY = null;
+      if (coneGroundY && world.coneGroundY === coneGroundY) world.coneGroundY = null;
       world.scene?.remove(propsRoot);
       if (terrain) { world.scene?.remove(terrain.ground); if (terrain.water) world.scene?.remove(terrain.water); terrain.dispose(); }
       propsRoot.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });

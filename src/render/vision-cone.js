@@ -305,14 +305,22 @@ function segNearCircles(C, ax, az, bx, bz) {
  * @returns {((x: number, z: number) => number)|null}
  */
 export function groundSampler(world) {
-  const gy = typeof world?.groundY === 'function' ? world.groundY : null;
+  const gy = typeof world?.coneGroundY === 'function' ? world.coneGroundY
+    : (typeof world?.lyingY === 'function' ? world.lyingY
+      : (typeof world?.groundY === 'function' ? world.groundY : null));
   if (!gy) return null;
   let c = groundCache.get(world);
   if (!c || c.gy !== gy) { c = { gy, tiles: new Map(), fine: new Map() }; groundCache.set(world, c); }
   if (c.fn) return c.fn;
   const n = GH_TILE + 1;
+  const grid = world?.grid || null;
+  const bridge = grid?.bridge || null;
+  const onBridge = bridge ? (x, z) => {
+    const i = Math.floor(x / grid.cell), j = Math.floor(z / grid.cell);
+    return grid.inBounds(i, j) && bridge[grid.idx(i, j)] !== 0;
+  } : null;
   /** A bilinear read of `gy` on a lattice `step` m apart, each lattice point sampled once (tiles of GH_TILE steps). */
-  const lattice = (tiles, step, env = false) => {
+  const lattice = (tiles, step, env = false, direct = null, fineFn = null) => {
     const span = GH_TILE * step;
     const tile = (ti, tj) => {
       const key = ti * 65536 + tj;
@@ -325,24 +333,37 @@ export function groundSampler(world) {
       let v = t[q];
       if (v !== v) { // (NaN: not sampled yet)
         const x = ti * span + i * step, z = tj * span + j * step;
-        v = gy.call(world, x, z) || 0;
-        if (env) for (let e = 1; e < ENV_OFFS.length; e++) v = Math.max(v, gy.call(world, x + ENV_OFFS[e][0], z + ENV_OFFS[e][1]) || 0);
+        const v0 = gy.call(world, x, z) || 0;
+        v = v0;
+        if (env) for (let e = 1; e < ENV_OFFS.length; e++) {
+          const ve = gy.call(world, x + ENV_OFFS[e][0], z + ENV_OFFS[e][1]) || 0;
+          // step-safe envelope: lift over smooth convex crests/ridges/craters without bleeding a sharp kerb/deck step outward
+          if (ve > v && ve - v0 <= 0.18) v = ve;
+        }
         t[q] = v;
       }
       return v;
     };
     return (x, z) => {
+      if (direct && onBridge && onBridge(x, z)) return direct(x, z);
       const ti = Math.floor(x / span), tj = Math.floor(z / span);
       const t = tile(ti, tj);
       const fx = (x - ti * span) / step, fz = (z - tj * span) / step;
       const i = Math.min(GH_TILE - 1, Math.floor(fx)), j = Math.min(GH_TILE - 1, Math.floor(fz)), u = fx - i, v = fz - j;
       const a = at(t, ti, tj, i, j), b = at(t, ti, tj, i + 1, j), cc = at(t, ti, tj, i, j + 1), d = at(t, ti, tj, i + 1, j + 1);
+      if (direct) {
+        const lo = Math.min(a, b, cc, d), hi = Math.max(a, b, cc, d);
+        if (hi - lo > 0.22) return direct(x, z); // sharp step (bridge/pier/deck/kerb/cliff): exact, zero bilinear smearing
+        if (fineFn && hi - lo > 0.08) return fineFn(x, z); // convex ridge / snowbank / road crown: fine envelope lattice
+      }
       return (a * (1 - u) + b * u) * (1 - v) + (cc * (1 - u) + d * u) * v;
     };
   };
-  const coarse = lattice(c.tiles, GH_STEP), C = fineCircles(world);
-  if (!C) return (c.fn = coarse);
+  const direct = (x, z) => gy.call(world, x, z) || 0;
   const fine = lattice(c.fine, GH_FINE, true);
+  const coarse = lattice(c.tiles, GH_STEP, false, direct, fine);
+  const C = fineCircles(world);
+  if (!C) return (c.fn = coarse);
   // (a point within a crater's circle, or a lattice step of it: the fine lattice — the coarse one's cells there reach
   // into the relief — else the coarse one)
   return (c.fn = (x, z) => {
@@ -649,8 +670,9 @@ export class VisionCone {
   /** Draped triangles of a sector fan into buffer `o` (lowVis 1 on the NEAR kind), in steps: one ray pair a step. */
   *_meshSteps(fan, world, grid, o, sliceLen = SLICE) {
     const gs = groundSampler(world);
-    const el = grid?.elevAt ? (x, z) => grid.elevAt(x, z) : null;
-    const slice = gs || el ? sliceLen : Infinity; // (sliced to drape the relief and to cut the risers of raised cells finely)
+    // surfaceY follows graded stair flights and ramps smoothly instead of snapping by 0.5 m grid cells
+    const el = grid?.surfaceY ? (x, z) => grid.surfaceY(x, z) : (grid?.elevAt ? (x, z) => grid.elevAt(x, z) : null);
+    const slice = gs || el ? sliceLen : Infinity; // (sliced to drape the relief and to cut the risers of raised cells/decks finely)
     const C = gs ? fineCircles(world) : null;          // (finer across a crater: its lip, SLICE_FINE)
     const { angles, spans } = fan, ex = fan.cone.x, ez = fan.cone.z;
     const put = (lv, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) => {
@@ -663,21 +685,44 @@ export class VisionCone {
       for (let q = 0; q < 6; q++) l[v + q] = lv;
       o.n = n + 18;
     };
-    // a quad between the rays (A side ra0→ra1, B side rb0→rb1) whose corners straddle a step in the raised cells (a
-    // cliff or roof edge: corners more than MAX_STEP apart) is cut finer and its parts on the riser are left out, so the
-    // cone lies on each level and never paints the face between them
+    // A quad whose corners (or centre — catches concave balcony/cliff/heap corners) span a height discontinuity > RISER_STEP
+    // (cliff, roof parapet, balcony edge, bridge/pier/deck side) is subdivided 2×2 in XZ up to depth 2 (~0.25 m); smooth
+    // walkable ramps/stairs and slopes subdivide below RISER_STEP and stay continuous, while vertical riser faces are
+    // cleanly omitted so the cone lies flat on each level and never drapes curtains down cliffs, bridge sides, or walls.
     const g = gs || (() => 0);
-    const riser = (lv, ca, sa, cb, sb, ra0, ra1, rb0, rb1, depth) => {
-      for (let q = 0; q < 3; q++) {
-        const u0 = q / 3, u1 = (q + 1) / 3;
-        const a0 = ra0 + (ra1 - ra0) * u0, a1 = ra0 + (ra1 - ra0) * u1, b0 = rb0 + (rb1 - rb0) * u0, b1 = rb0 + (rb1 - rb0) * u1;
-        const A0x = ex + ca * a0, A0z = ez + sa * a0, A1x = ex + ca * a1, A1z = ez + sa * a1;
-        const B0x = ex + cb * b0, B0z = ez + sb * b0, B1x = ex + cb * b1, B1z = ez + sb * b1;
-        const e0 = el(A0x, A0z), e1 = el(A1x, A1z), e2 = el(B0x, B0z), e3 = el(B1x, B1z);
-        if (Math.max(e0, e1, e2, e3) - Math.min(e0, e1, e2, e3) > 0.6) { if (depth < 2) riser(lv, ca, sa, cb, sb, a0, a1, b0, b1, depth + 1); continue; }
-        put(lv, A0x, Y + e0 + g(A0x, A0z), A0z, B0x, Y + e2 + g(B0x, B0z), B0z, A1x, Y + e1 + g(A1x, A1z), A1z, B1x, Y + e3 + g(B1x, B1z), B1z);
+    const hAt = el ? (x, z) => Y + el(x, z) + g(x, z) : (x, z) => Y + g(x, z);
+    const bridge = grid?.bridge || null;
+    const onBr = bridge ? (x, z) => {
+      const i = Math.floor(x / grid.cell), j = Math.floor(z / grid.cell);
+      return grid.inBounds(i, j) && bridge[grid.idx(i, j)] !== 0 ? 1 : 0;
+    } : null;
+    const RISER_STEP = 0.55, BRIDGE_STEP = 0.25;
+    const needsSplit = (ax, az, ya, bx, bz, yb, cx, cz, yc, dx, dz, yd, mx, mz, ym) => {
+      const dy = Math.max(ya, yb, yc, yd, ym) - Math.min(ya, yb, yc, yd, ym);
+      if (dy > RISER_STEP) return true;
+      if (onBr && dy > BRIDGE_STEP) {
+        const b0 = onBr(ax, az);
+        if (onBr(bx, bz) !== b0 || onBr(cx, cz) !== b0 || onBr(dx, dz) !== b0 || onBr(mx, mz) !== b0) return true;
       }
+      return false;
     };
+    const riser2D = (lv, ax, az, ya, bx, bz, yb, cx, cz, yc, dx, dz, yd, depth) => {
+      const mx = (ax + bx + cx + dx) * 0.25, mz = (az + bz + cz + dz) * 0.25, ym = hAt(mx, mz);
+      if (!needsSplit(ax, az, ya, bx, bz, yb, cx, cz, yc, dx, dz, yd, mx, mz, ym)) {
+        put(lv, ax, ya, az, bx, yb, bz, cx, yc, cz, dx, yd, dz); return;
+      }
+      if (depth >= 2) return;
+      const abx = (ax + bx) * 0.5, abz = (az + bz) * 0.5, yab = hAt(abx, abz);
+      const cdx = (cx + dx) * 0.5, cdz = (cz + dz) * 0.5, ycd = hAt(cdx, cdz);
+      const acx = (ax + cx) * 0.5, acz = (az + cz) * 0.5, yac = hAt(acx, acz);
+      const bdx = (bx + dx) * 0.5, bdz = (bz + dz) * 0.5, ybd = hAt(bdx, bdz);
+      const nd = depth + 1;
+      riser2D(lv, ax, az, ya, abx, abz, yab, acx, acz, yac, mx, mz, ym, nd);
+      riser2D(lv, abx, abz, yab, bx, bz, yb, mx, mz, ym, bdx, bdz, ybd, nd);
+      riser2D(lv, acx, acz, yac, mx, mz, ym, cx, cz, yc, cdx, cdz, ycd, nd);
+      riser2D(lv, mx, mz, ym, bdx, bdz, ybd, cdx, cdz, ycd, dx, dz, yd, nd);
+    };
+    const hasRelief = !!(el || gs);
     for (let r = 0; r + 1 < angles.length; r++) {
       const ca = Math.cos(angles[r]), sa = Math.sin(angles[r]), cb = Math.cos(angles[r + 1]), sb = Math.sin(angles[r + 1]);
       // pairSpans(spans[r], spans[r + 1], quad) and put() written out: the same quads in the same order, the same
@@ -700,15 +745,20 @@ export class VisionCone {
             : Math.max(1, Math.min(64, Math.ceil(Math.max(r1a - r0a, r1b - r0b) / slice)));
           // corners carried from one slice to the next: each ground height is looked up once
           let Ax = ex + ca * r0a, Az = ez + sa * r0a, Bx = ex + cb * r0b, Bz = ez + sb * r0b;
-          let eA = el ? el(Ax, Az) : 0, eB = el ? el(Bx, Bz) : 0;
-          let yA = Y + eA + g(Ax, Az), yB = Y + eB + g(Bx, Bz);
+          let yA = hAt(Ax, Az), yB = hAt(Bx, Bz);
           for (let q = 1; q <= m; q++) {
             const uu = q / m, ra = r0a + (r1a - r0a) * uu, rb = r0b + (r1b - r0b) * uu;
             const Cx = ex + ca * ra, Cz = ez + sa * ra, Dx = ex + cb * rb, Dz = ez + sb * rb;
-            const eC = el ? el(Cx, Cz) : 0, eD = el ? el(Dx, Dz) : 0;
-            const yC = Y + eC + g(Cx, Cz), yD = Y + eD + g(Dx, Dz);
-            if (el && Math.max(eA, eB, eC, eD) - Math.min(eA, eB, eC, eD) > 0.6) riser(lv, ca, sa, cb, sb, r0a + (r1a - r0a) * (q - 1) / m, ra, r0b + (r1b - r0b) * (q - 1) / m, rb, 1);
-            else { // put(lv, A, B, C, D)
+            const yC = hAt(Cx, Cz), yD = hAt(Dx, Dz);
+            if (hasRelief) {
+              const mx = (Ax + Bx + Cx + Dx) * 0.25, mz = (Az + Bz + Cz + Dz) * 0.25, yM = hAt(mx, mz);
+              if (needsSplit(Ax, Az, yA, Bx, Bz, yB, Cx, Cz, yC, Dx, Dz, yD, mx, mz, yM)) {
+                riser2D(lv, Ax, Az, yA, Bx, Bz, yB, Cx, Cz, yC, Dx, Dz, yD, 0);
+                Ax = Cx; Az = Cz; Bx = Dx; Bz = Dz; yA = yC; yB = yD;
+                continue;
+              }
+            }
+            { // put(lv, A, B, C, D)
               grow(o, 18);
               const a = o.a, l = o.l, n = o.n;
               a[n] = Ax; a[n + 1] = yA; a[n + 2] = Az; a[n + 3] = Bx; a[n + 4] = yB; a[n + 5] = Bz; a[n + 6] = Cx; a[n + 7] = yC; a[n + 8] = Cz;
@@ -717,7 +767,7 @@ export class VisionCone {
               for (let w = 0; w < 6; w++) l[v + w] = lv;
               o.n = n + 18;
             }
-            Ax = Cx; Az = Cz; Bx = Dx; Bz = Dz; eA = eC; eB = eD; yA = yC; yB = yD;
+            Ax = Cx; Az = Cz; Bx = Dx; Bz = Dz; yA = yC; yB = yD;
           }
         }
       }
@@ -881,7 +931,7 @@ function fanInView(fr, x, z, a0, a1, r, lo, hi, pad) {
 
 /** Widen the scratch heights (_gy0, _gy1) by the drawn height of the ground at (x, z): the cone's own (Y + raised cell + terrain). */
 function reliefAt(gs, grid, x, z) {
-  const y = Y + (grid ? grid.elevAt(x, z) : 0) + (gs ? gs(x, z) : 0);
+  const y = Y + (grid ? (grid.surfaceY ? grid.surfaceY(x, z) : grid.elevAt(x, z)) : 0) + (gs ? gs(x, z) : 0);
   if (y < _gy0) _gy0 = y; if (y > _gy1) _gy1 = y;
 }
 /**
