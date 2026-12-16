@@ -100,7 +100,7 @@ import { mgMountFrame } from './render/mg-mount.js';
 import { ScopeMagnifier } from './render/scope-magnifier.js';
 import { chunkLargeMeshes, chunkLargeMeshesG, releaseAllChunks } from './engine/chunking.js';
 import { DynamicResolution } from './engine/dynamic-res.js';
-import { sessionCache } from './engine/asset-cache.js';
+import { sessionCache, isMobileDevice } from './engine/asset-cache.js';
 import { deferMaterialDisposal, flushMaterialDisposal, holdingMaterials } from './engine/program-keeper.js';
 import { TextureWarmer, releaseUnloadTextures, releaseIdleBitmaps, texturesLoading, texturesLoaded } from './engine/texture-memory.js';
 import { compileAhead, framesInParts, firstUseAll } from './engine/parallel-compile.js';
@@ -449,11 +449,14 @@ export class Game {
     this.ladders = await safeAsync(() => runSliced(fitLaddersG(world, r.scene)), 'ladders'); // (a ladder at a time)
     if (this.world !== world) return prog.cancel(), world;
     // ruins waiting for their blast (art/building-props.js prepareDestroy: bunkers, dams): built now, off the scene —
-    // their models load while the rest does; the warm-up frame draws them; the blast only moves them into place
+    // their models load while the rest does; the warm-up frame draws them; the blast only moves them into place.
+    // On mobile devices, defer ruin staging until blast so unused destroyed GLBs/textures do not inflate initial RAM/VRAM.
+    const mobile = isMobileDevice();
     const ruins = [], staged = new Set();
     // (+ the ruins of the buildings a destroy objective names: their blast is the shot too — M11's four rigs)
     const targets = new Set((def.objectives || []).filter((o) => o.type === 'destroy').flatMap((o) => o.targets || []));
     const stageRuins = async () => {
+      if (mobile) return;
       for (const it of world.interactables || []) {
         if (staged.has(it)) continue;
         const ud = it.object3d?.userData, tag = it.tag ?? it.spawn?.id ?? it.id;
@@ -505,7 +508,7 @@ export class Game {
     // (the natural rock faces' own program — art/rock-scarp.js, vertex colours — linked first, on tasks of its own)
     await safeAsync(() => this._warmRockFaces(), 'rock face programs');
     this.vehicleWarm = await safeAsync(() => warmVehicleArt(r.renderer, r.scene, r.camera, () => this.cameraRig.render(this.renderer, 0),
-      { skipFrames: CONFIG.render.warmFrame === false, precompile: (f) => this._compileAhead(f, { parts: false }) }), 'vehicle warm-up');
+      { skipWrecks: mobile, skipFrames: CONFIG.render.warmFrame === false || mobile, precompile: (f) => this._compileAhead(f, { parts: false }) }), 'vehicle warm-up');
     for (const m of later) m.root.removeFromParent();
     // (the boats' underside samples for their rest pose: now, not in the first tick — art/vehicle-model.js warmRest)
     for (const v of world.vehicles) safe(() => v.model?.warmRest?.(), 'boat rest warm-up');
@@ -601,16 +604,18 @@ export class Game {
     // (and its wrecked shape, art/char-ruin.js: built off the scene now, a structure a task — the blast only swaps it in)
     safe(() => resetCharSpots(world), 'char spots');
     const charWarm = [];
-    for (const it of world.interactables || []) {
-      if (!it.destructible || it.destroyed || it.wreckLook?.() !== 'char') continue;
-      const ruin = safe(() => it.prepareCharWreck?.(), 'char ruin');
-      const c = safe(() => charWarmClone(it.object3d, { double: !!ruin?.double }), 'char warm-up');
-      if (c) charWarm.push(c);
-      if (ruin) charWarm.push(...(safe(() => ruin.warm(), 'char ruin warm-up') || []));
-      await nextTask();
-      if (this.world !== world) return prog.cancel(), world;
+    if (!mobile) {
+      for (const it of world.interactables || []) {
+        if (!it.destructible || it.destroyed || it.wreckLook?.() !== 'char') continue;
+        const ruin = safe(() => it.prepareCharWreck?.(), 'char ruin');
+        const c = safe(() => charWarmClone(it.object3d, { double: !!ruin?.double }), 'char warm-up');
+        if (c) charWarm.push(c);
+        if (ruin) charWarm.push(...(safe(() => ruin.warm(), 'char ruin warm-up') || []));
+        await nextTask();
+        if (this.world !== world) return prog.cancel(), world;
+      }
     }
-    if (CONFIG.render.warmFrame !== false) {
+    if (CONFIG.render.warmFrame !== false && !mobile) {
       const extra = [...ruins.flatMap((rr) => rr.roots), ...(dig?.objects || []), ...wireWarm, ...(raftWarm?.objects || []), ...(spyWarm?.objects || []), ...(missionWarm?.objects || []), ...(vfxWarm?.objects || []), ...charWarm];
       const xray = [...(dig?.xray || []), ...(raftWarm?.xray || []), ...(spyWarm?.xray || [])];
       const frame = () => this._warmFrame(extra, xray, 'world'), close = () => this._warmFrame(extra, xray, 'close');
@@ -626,6 +631,8 @@ export class Game {
       this.warmFrameMs = Math.round(performance.now() - tw);
     }
     for (const o of wireWarm) o.userData.warmDispose?.();
+    for (const c of charWarm) c.removeFromParent?.();
+    charWarm.length = 0;
     safe(() => dig?.done(), 'dig warm-up');
     safe(() => raftWarm?.done(), 'raft warm-up');
     safe(() => spyWarm?.done(), 'spy warm-up');
@@ -671,15 +678,16 @@ export class Game {
     if (CONFIG.render.warmFrame !== false) await safeAsync(() => this._compileAhead(() => this.render(0, 1, true)), 'first frame programs');
     // every program linked by the warm-ups above but not drawn yet (the effects', compiled ahead: the first blast's fire
     // pass, its smoke) has its first use now, not in the frame of the first effect that draws with it (render-only)
-    if (CONFIG.render.warmFrame !== false && this.world === world) this.firstUses = await safeAsync(() => firstUseAll(r.renderer), 'program first use');
+    if (CONFIG.render.warmFrame !== false && !mobile && this.world === world) this.firstUses = await safeAsync(() => firstUseAll(r.renderer), 'program first use');
     if (this.world !== world) return prog.cancel(), world;
     const lp = prog.done();
     // the world is built: free what earlier missions loaded and this one does not use (GPU textures, templates…)
     sessionCache.settle();
-    // what the first view does not draw is uploaded a few textures per frame during the briefing (releases its page copy)
+    // what the first view does not draw is uploaded a few textures per frame during the briefing (desktop only: on mobile
+    // unified RAM, keep off-screen textures un-uploaded until the camera actually views them to prevent OOM on heavy maps)
     this.textureWarmer ||= new TextureWarmer(r.renderer);
     this.textureWarmer.clear();
-    this.textureWarmer.add(r.scene);
+    if (!mobile) this.textureWarmer.add(r.scene);
     // close any remaining un-uploaded ImageBitmaps on hidden LODs, staged ruins, and off-scene templates
     releaseIdleBitmaps(r.scene);
     this.lastLoad = { id: def.id, preset: r.presetName, ...lp };

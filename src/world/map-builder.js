@@ -1151,18 +1151,18 @@ export function stampOverhead(world, built) { return runSync(stampOverheadG(worl
 
 /** stampOverhead() as a sliced job (engine/slice.js). */
 export function* stampOverheadG(world, built) {
-  const grid = world.grid;
+  const grid = world.grid, bounds = [0, 0, grid.width, grid.depth];
   let cells = 0, n = 0;
   for (const b of built) {
     if (due()) yield;
-    if (!b.object3d || TREE_TYPES.includes(b.type) || b.def.clip === false) continue;
+    if (!b.object3d || TREE_TYPES.includes(b.type) || b.def.clip === false || b.type === 'cliff') continue;
     const cat = placeCat(b.def);
     if (cat === 'bridge' || cat === 'pier' || cat === 'flag') continue;
     // a gate's leaves swing (and it may start open, the leaves still closed at build time): its passage is no
     // overhang (M20 gate_s: the closed leaves' tops read as a 1.8 m beam the base lorry never drove under). Its visual top
     // over its own footprint still counts for gun arcs (below)
     const swings = b.def.type === 'gate';
-    const raw = swings ? new Map() : yield* overheadCellsG(b.object3d, { minY: 1.8, maxY: 12, cell: grid.cell });
+    const raw = swings ? new Map() : yield* overheadCellsG(b.object3d, { minY: 1.8, maxY: 12, cell: grid.cell, bounds });
     const out = new Map();
     for (const [key, r] of raw) {
       const [i, j] = key.split(',').map(Number);
@@ -1172,7 +1172,7 @@ export function* stampOverheadG(world, built) {
       out.set(k, [+r[0].toFixed(2), +r[1].toFixed(2)]);
     }
     // footprint cells: the visual's real top there (a rock or a palisade taller than its data `h`) for gun arcs
-    for (const [key, r] of yield* overheadCellsG(b.object3d, { minY: 0.2, maxY: 30, cell: grid.cell })) {
+    for (const [key, r] of yield* overheadCellsG(b.object3d, { minY: 0.2, maxY: 30, cell: grid.cell, bounds })) {
       const [i, j] = key.split(',').map(Number);
       if (!grid.inBounds(i, j)) continue;
       const k = grid.idx(i, j);

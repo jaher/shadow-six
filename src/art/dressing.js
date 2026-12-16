@@ -17,7 +17,8 @@ import { applyFlap, applySway, swayWeights, canvasAttributes, transformCanvasAtt
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { libTextureURL } from './building-library.js';
 import { extendPolygonPastEdges } from '../world/edge-extend.js';
-import { scopedMemo, pendingTextureBytes } from '../engine/scoped-assets.js';
+import { scopedMemo, pendingTextureBytes, textureBytes } from '../engine/scoped-assets.js';
+import { sessionCache } from '../engine/asset-cache.js';
 import { MEDINA_GOODS_RX, buildMedinaGoods } from './medina-kit.js';
 import { ruinedStoneWall, whitewashedBlock } from './mine-walls.js';
 import { drystonePlankWall } from './norway-walls.js';
@@ -37,10 +38,11 @@ const TEX = new Map(), MATS = new Map();
 export function libTexture(file, srgb) { return tex(file, srgb); }
 function tex(file, srgb) {
   const { url, hd } = libTextureURL(file); // (hd: the full copy, after the loading screen — engine/hd-textures.js)
+  const k = url + (srgb ? '|s' : ''), ck = `dressing:tex:${k}`;
   // mission-scoped (engine/scoped-assets.js): freed once no kept mission uses it
-  return scopedMemo('dressing:tex', TEX, url + (srgb ? '|s' : ''), () => {
-    const t = loadCompressedTexture(url); // BC7 / ASTC on the GPU (engine/gpu-compress.js)
-    if (hd) registerHdTexture(t, hd);
+  return scopedMemo('dressing:tex', TEX, k, () => {
+    const t = loadCompressedTexture(url, (loaded) => sessionCache.updateBytes(ck, textureBytes(loaded))); // BC7 / ASTC on the GPU (engine/gpu-compress.js)
+    if (hd) registerHdTexture(t, hd, { onSwap: (swapped) => sessionCache.updateBytes(ck, textureBytes(swapped)) });
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 8;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;

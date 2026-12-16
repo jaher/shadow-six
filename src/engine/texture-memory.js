@@ -24,6 +24,11 @@ import { COMPRESSED_HOOKS, compressTexture, keepImage } from './gpu-compress.js'
 import { registerHdTexture } from './hd-textures.js';
 
 const encoded = new WeakMap(); // ImageBitmap → Blob (its file bytes)
+const contentKeyOf = new WeakMap(); // HTMLImageElement / ImageBitmap → content hash key (byteLength:h1:h2)
+const sharedImgByContent = new Map(); // contentKey → WeakRef<HTMLImageElement>
+const pendingImgByContent = new Map(); // contentKey → Promise<HTMLImageElement> (deduplicates concurrent GLB parses)
+const sharedSrcByContent = new Map(); // contentKey → WeakRef<THREE.Source>
+const sharedImgByUrl = new Map(); // resolved URL → WeakRef<HTMLImageElement>
 const swapping = new WeakSet(); // sources whose <img> stand-in is loading
 const watched = new WeakSet(); // textures with the release hook
 const uploaded = new WeakSet(); // sources that have completed at least one GPU upload
@@ -32,12 +37,54 @@ const holding = new WeakSet(); // sources still holding a decoded copy that goes
 const reloadOf = new WeakMap(); // data texture → reload()
 const released = new Set(); // WeakRef<Texture>: data textures whose array was dropped (reloaded on a restored context)
 const listed = new WeakSet();
-export const textureMemoryStats = { bitmapsReleased: 0, bitmapBytes: 0, dataReleased: 0, dataBytes: 0, reloaded: 0, compressedReleased: 0, compressedBytes: 0, compressedRefills: 0 };
+export const textureMemoryStats = {
+  bitmapsReleased: 0, bitmapBytes: 0, dataReleased: 0, dataBytes: 0, reloaded: 0,
+  compressedReleased: 0, compressedBytes: 0, compressedRefills: 0,
+  dedupedImages: 0, dedupedSources: 0,
+};
 
 const hasBitmap = () => typeof ImageBitmap !== 'undefined';
 const isBitmap = (x) => hasBitmap() && x instanceof ImageBitmap;
 
-/** ImageBitmapLoader that keeps each bitmap's encoded Blob, so the decode can be swapped for the bytes after upload. */
+/** Fast 64-bit FNV-1a content fingerprint over raw encoded image bytes (lossless exact-match key). */
+export function contentHashBytes(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  const len = u8.byteLength;
+  let a = 0x811c9dc5 ^ len, b = 0x01000193 ^ (len * 2654435761);
+  const n4 = len & ~3;
+  const u32 = new Uint32Array(u8.buffer, u8.byteOffset, n4 >>> 2);
+  for (let i = 0; i < u32.length; i++) {
+    const x = u32[i];
+    a = Math.imul(a ^ x, 0x01000193);
+    b = Math.imul(b ^ ((x + 0x9e3779b9) | 0), 0x5bd1e995);
+    b ^= b >>> 15;
+  }
+  for (let i = n4; i < len; i++) {
+    a = Math.imul(a ^ u8[i], 0x01000193);
+    b = Math.imul(b ^ (u8[i] + i), 0x5bd1e995);
+  }
+  // Include boundary bytes in key to make accidental collision astronomically impossible
+  const h0 = len ? (u8[0] << 24) | (u8[len >> 1] << 16) | (u8[len - 1] << 8) | (u8[(len * 3) >> 2]) : 0;
+  return `${len}:${(a >>> 0).toString(16)}:${(b >>> 0).toString(16)}:${(h0 >>> 0).toString(16)}`;
+}
+
+/** Decode an encoded Blob into an <img> without pinning a 32-bit RGBA ImageBitmap in renderer RAM. */
+function blobToImage(blob) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    const u = URL.createObjectURL(blob);
+    img.onload = () => { URL.revokeObjectURL(u); resolve(img); };
+    img.onerror = (e) => { URL.revokeObjectURL(u); reject(e); };
+    img.src = u;
+  });
+}
+
+/**
+ * GLB image loader: keeps images as encoded <img> elements (instead of pinning hundreds of uncompressed 32-bit RGBA
+ * ImageBitmaps in Chrome renderer RAM simultaneously — which spiked M10 Operation Icarus past 1.6 GB before first frame)
+ * and content-deduplicates byte-identical embedded GLB textures across LODs, buildings, vehicles and characters.
+ */
 export class EncodedBitmapLoader extends THREE.ImageBitmapLoader {
   load(url, onLoad, onProgress, onError) {
     if (url === undefined) url = '';
@@ -46,12 +93,54 @@ export class EncodedBitmapLoader extends THREE.ImageBitmapLoader {
     const scope = this;
     scope.manager.itemStart(url);
     const init = { credentials: this.crossOrigin === 'anonymous' ? 'same-origin' : 'include', headers: this.requestHeader };
+    const useImg = typeof Image !== 'undefined' && typeof URL?.createObjectURL === 'function';
     fetch(url, init)
       .then((res) => res.blob())
-      .then((blob) => createImageBitmap(blob, Object.assign({}, scope.options, { colorSpaceConversion: 'none' })).then((bmp) => { encoded.set(bmp, blob); return bmp; }))
-      .then((bmp) => { onLoad?.(bmp); scope.manager.itemEnd(url); })
+      .then(async (blob) => {
+        if (useImg) {
+          const buf = await blob.arrayBuffer();
+          const key = contentHashBytes(buf);
+          const cached = sharedImgByContent.get(key)?.deref();
+          if (cached && cached.complete && cached.naturalWidth > 0) {
+            textureMemoryStats.dedupedImages++;
+            return cached;
+          }
+          const inflight = pendingImgByContent.get(key);
+          if (inflight) {
+            textureMemoryStats.dedupedImages++;
+            return inflight;
+          }
+          const p = blobToImage(blob).then((img) => {
+            contentKeyOf.set(img, key);
+            sharedImgByContent.set(key, new WeakRef(img));
+            if (!url.startsWith('blob:') && !url.startsWith('data:')) sharedImgByUrl.set(url, new WeakRef(img));
+            return img;
+          }).finally(() => { pendingImgByContent.delete(key); });
+          pendingImgByContent.set(key, p);
+          return p;
+        }
+        const bmp = await createImageBitmap(blob, Object.assign({}, scope.options, { colorSpaceConversion: 'none' }));
+        encoded.set(bmp, blob);
+        return bmp;
+      })
+      .then((img) => { onLoad?.(img); scope.manager.itemEnd(url); })
       .catch((e) => { onError?.(e); scope.manager.itemError(url); scope.manager.itemEnd(url); });
   }
+}
+
+/** Deduplicate a texture's THREE.Source against any live source with the exact same encoded image content. */
+export function deduplicateTextureSource(tex) {
+  if (!tex?.isTexture || tex.isCompressedTexture || !tex.source) return tex;
+  const key = contentKeyOf.get(tex.source.data);
+  if (!key) return tex;
+  const existing = sharedSrcByContent.get(key)?.deref();
+  if (existing && existing !== tex.source && existing.data) {
+    tex.source = existing;
+    textureMemoryStats.dedupedSources++;
+  } else {
+    sharedSrcByContent.set(key, new WeakRef(tex.source));
+  }
+  return tex;
 }
 
 /** After `texture`'s upload: swap its ImageBitmap for an <img> of the same bytes, then close the bitmap. */
@@ -161,6 +250,7 @@ export function keepEncodedImages(parser) {
     parser._ssCompress = true;
     parser.loadTextureImage = function (textureIndex, sourceIndex, loader) {
       return load.call(this, textureIndex, sourceIndex, loader).then((tex) => {
+        deduplicateTextureSource(tex);
         const out = compressGltfTexture(parser, tex, textureIndex);
         noteHdTier(parser, tex, textureIndex); // (its colour space is set; its compression has not run yet)
         return out;
@@ -267,13 +357,25 @@ export function loadCompressedTexture(url, onLoad, onError) {
   const t = new THREE.Texture();
   let settle;
   trackTextureLoad(new Promise((ok) => { settle = ok; }));
-  new THREE.ImageLoader().load(url, (img) => {
+  const finish = (img) => {
     t.image = img;
     compressImageTexture(t).then(() => {
       if (!t.isCompressedTexture) t.needsUpdate = true;
       settle();
       onLoad?.(t);
     }, settle);
+  };
+  let absUrl = url;
+  try { if (typeof location !== 'undefined') absUrl = new URL(url, location.href).href; } catch {}
+  const cached = sharedImgByUrl.get(absUrl)?.deref();
+  if (cached && cached.complete && cached.naturalWidth > 0) {
+    textureMemoryStats.dedupedImages++;
+    Promise.resolve().then(() => finish(cached));
+    return t;
+  }
+  new THREE.ImageLoader().load(url, (img) => {
+    if (absUrl && !absUrl.startsWith('blob:') && !absUrl.startsWith('data:')) sharedImgByUrl.set(absUrl, new WeakRef(img));
+    finish(img);
   }, undefined, (e) => { settle(); if (onError) onError(e); else console.error('[texture-memory] load', url, e); });
   return t;
 }

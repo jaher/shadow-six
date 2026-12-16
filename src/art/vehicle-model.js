@@ -188,7 +188,7 @@ export async function warmVehicleArt(renderer, scene, camera, renderFrame = null
   const vis = liveVehicleVisuals();
   await Promise.all(vis.map((h) => h.ready?.catch?.(() => null)));
   // single models shown intact (consists forward to their cars); not those never destroyed (no wreck: the flyovers)
-  const swap = vis.filter((h) => h.destroyed === false && h.hasWreck !== false);
+  const swap = o.skipWrecks ? [] : vis.filter((h) => h.destroyed === false && h.hasWreck !== false);
   await Promise.all(swap.map((h) => h.setDestroyed(true).catch(() => null)));
   const wrecks = swap.filter((h) => h.destroyed).length;
   if (o.skipFrames) {

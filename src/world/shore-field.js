@@ -321,12 +321,29 @@ export function* buildShoreFieldG(codes, mission = {}, o = {}) {
   const L = lattice(ox, oz, cols * cell, rows * cell, h), N = L.N;
   const base = codeOf(mission.baseTerrain || 'ground');
   const sw = mission.shoreShallowWidth > 0 ? mission.shoreShallowWidth : 0;
+  const feats = o.feats ?? shoreFeatures(mission);
+  // Fast zero-allocation path for completely dry maps (e.g. M10 Operation Icarus, M05, M08, M11, M12...):
+  // when neither baseTerrain, features nor terrain grid contain any wet cell, wet is identically -M and deep is -M - sw
+  // everywhere (zero foreign cells, and |±M| >= 3.5 so shoreNoise never contributes). Saves ~14-21 MB RAM & ~250 ms.
+  let anyWet = isWet(base) || feats.some((f) => isWet(f.c));
+  if (!anyWet) {
+    for (let k = 0; k < terrain.length; k++) if (isWet(terrain[k])) { anyWet = true; break; }
+  }
+  if (!anyWet) {
+    const wetVal = -M, deepVal = -M - sw;
+    const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+    return {
+      ox: L.ox, oz: L.oz, res: L.h, nx: L.nx, nz: L.nz, margin: M, wet: null, deep: null, foreignCells: 0, ms,
+      wetAt: () => wetVal,
+      deepAt: () => deepVal,
+    };
+  }
   const wet = new Float32Array(N).fill(isWet(base) ? M : -M);
   const deep = new Float32Array(N).fill(base === T.WATER ? M : -M);
   const F = new Float32Array(N);
   const E = 0.25, onEdge = (p) => p[0] <= E || p[1] <= E || p[0] >= W - E || p[1] >= D - E;
   const side = (p) => (p[0] <= E ? 1 : 0) | (p[0] >= W - E ? 2 : 0) | (p[1] <= E ? 4 : 0) | (p[1] >= D - E ? 8 : 0);
-  for (const f of o.feats ?? shoreFeatures(mission)) {
+  for (const f of feats) {
     let S = null, bb;
     if (f.type === 'path') {
       const P = f.points, ws = Array.isArray(f.widths) ? f.widths : null;
