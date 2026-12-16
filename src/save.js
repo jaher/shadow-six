@@ -149,6 +149,7 @@ export function restoreWorld(w, S) {
   for (const v of w.vehicles || []) if (v._pendingOccupants) v._relinkOccupants();
   // running actions that survive a load (the Spy's distraction), now that every target is restored
   for (const c of w.commandos || []) if (c._savedAction || c._savedTransition) c.resumeSavedAction?.();
+  w.ai?.pruneSquads?.();
   // ids of entities spawned during play (placed traps, deployed rafts …) are kept from the save, so the
   // id counter must move past them — otherwise the next spawn reuses a live id (replay m02: raft and trap
   // both id 36, the raft vanished on the following load).

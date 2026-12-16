@@ -223,8 +223,13 @@ export class AIDirector {
   }
 
   deserialize(d) {
+    this._prev.clear();
+    this.disp.clear();
+    this.extraBodies.length = 0;
     if (d?.footprints) this.footprints.deserialize(d.footprints);
     if (d?.fled) this.fled = new Set(d.fled); else this.fled?.clear?.(); // BCD: non-combatants who left the map (a `deliver` objective counts them)
+    const keep = new Set((d?.squads || []).map((q) => q.id));
+    for (const id of [...this.squads.keys()]) if (!keep.has(id)) this.squads.delete(id);
     for (const q of d?.squads || []) {
       const s = this.squad(q.id);
       s.trail = (q.trail || []).map((p) => ({ x: p.x, z: p.z }));
@@ -232,6 +237,16 @@ export class AIDirector {
       s.halt = q.halt ? JSON.parse(JSON.stringify(q.halt)) : null;
       s.flip = !!q.flip;
       if (q.cols) { s.cols = new Map(q.cols); s.colsN = q.colsN; } else { s.cols = undefined; s.colsN = undefined; } // (declared fields: kept, not deleted)
+    }
+  }
+
+  /** Drop removed/despawned entities from squad membership caches after restoreWorld(). */
+  pruneSquads() {
+    for (const s of this.squads.values()) {
+      for (const m of [...s.members]) if (m.removed || this.world.byId?.(m.id) !== m) s.members.delete(m);
+      if (s.leader && (s.leader.removed || this.world.byId?.(s.leader.id) !== s.leader)) s.leader = null;
+      s._list = null;
+      s._listN = -1;
     }
   }
 

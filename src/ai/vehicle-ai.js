@@ -122,6 +122,7 @@ export function createVehicleBrain(vehicle, spawn = {}) {
     behavior,
     state: behavior,
     route,
+    _spawnRoute: route,
     dir: 1,
     target: null,
     lostT: 0,
@@ -252,6 +253,7 @@ export function createVehicleBrain(vehicle, spawn = {}) {
       return {
         state: b.state, dir: b.dir, started: b.started, pathIndex: vehicle.pathIndex, resume: b.resume ?? null,
         lostT: b.lostT, target: b.target?.id ?? null, seeded: !!b.seeded, phase: vehicle.vision?.phase ?? null, aimT: b.aimT ?? 0,
+        ...(b.route && b.route !== b._spawnRoute ? { route: { ...b.route, points: b.route.points.map((p) => ({ ...p })) } } : null),
       };
     },
     /** @param {object} d @param {boolean} [exact] the vehicle restored its exact drive state (path/waypoint/wait) */
@@ -259,6 +261,7 @@ export function createVehicleBrain(vehicle, spawn = {}) {
       if (!d) return;
       b.state = d.state ?? b.state;
       b.dir = d.dir ?? 1;
+      b.route = d.route ? normalizeVehicleRoute(d.route, vehicle) : b._spawnRoute;
       b.resume = d.resume ?? undefined;
       b.lostT = d.lostT ?? 0;
       b.aimT = d.aimT ?? 0;
