@@ -201,16 +201,15 @@ export class Notebook {
     }
   }
 
-  /** New mission: rebuild the cached sketch. */
+  /** New mission: rebuild the cached sketch at 4× open-page aspect so X/Y ink weight stays uniform at 1×–4× zoom. */
   build(def) {
     this.def = def;
     this.zoom = 1;
-    const [W, D] = def?.size || [60, 60];
-    const k = Math.min(8, 1400 / Math.max(W, D)); // px per metre for the cached paper
+    const [ow, oh] = UI.notebook.open;
     const paper = document.createElement('canvas');
-    paper.width = Math.round(W * k);
-    paper.height = Math.round(D * k);
-    drawSketch(paper.getContext('2d'), def, paper.width, paper.height);
+    paper.width = Math.round(ow * 4);
+    paper.height = Math.round(oh * 4);
+    drawSketch(paper.getContext('2d'), def, paper.width, paper.height, this.hud.world);
     this._paper = paper;
     this.redraw();
   }
@@ -255,6 +254,8 @@ export class Notebook {
     const cw = this.ov.width, ch = this.ov.height, q = this.res / RES; // strokes and dots keep their ref size
     const map = (x, z) => [((x - v.x0) / v.w) * cw, ((z - v.z0) / v.d) * ch];
     ctx.clearRect(0, 0, cw, ch);
+    // Live vehicles (tanks, trucks, boats, planes, trains, emplacements) in exact world heading
+    this._drawVehicles(ctx, w.vehicles || [], map, v, cw, ch, q);
     const fp = this.hud.game.cameraController?.groundFootprint?.(0) || [];
     if (fp.length === 4) {
       ctx.strokeStyle = '#000';
@@ -273,11 +274,14 @@ export class Notebook {
     }
     const dot = (list, color, r) => {
       ctx.fillStyle = color;
+      ctx.strokeStyle = 'rgba(245,238,220,0.85)';
+      ctx.lineWidth = 1.0 * q;
       for (const u of list) {
         if (u.alive === false || u.removed || u.state === 'inVehicle') continue;
         ctx.beginPath();
         ctx.arc(...map(u.x, u.z), r * q, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
       }
     };
     dot(w.enemies || [], '#c41e1e', 3);
@@ -285,6 +289,83 @@ export class Notebook {
     // bodies-design §C.7: a pulsing red dot for a downed man
     const down = (w.commandos || []).filter((c) => c.downed && c.alive);
     if (down.length) dot(down, `rgba(214, 30, 22, ${(0.55 + 0.45 * Math.abs(Math.sin((w.time || 0) * Math.PI))).toFixed(2)})`, 5);
+  }
+
+  /** Draw live/parked vehicles on the overlay canvas so dynamic hulls (tanks, boats, planes, trains) stay accurate. */
+  _drawVehicles(ctx, vehicles, map, v, cw, ch, q) {
+    if (!vehicles.length) return;
+    const minLenM = (3.4 * q) * (v.w / cw);
+    const minWidM = (2.0 * q) * (v.d / ch);
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (const veh of vehicles) {
+      if (!veh || veh.removed || veh.hiddenRail || veh.x == null || veh.z == null) continue;
+      const sz = veh.def?.size || [4.2, 2.0];
+      const len = Math.max(sz[0], minLenM), wid = Math.max(sz[1], minWidM);
+      const rot = veh.heading || 0, c = Math.cos(rot), s = Math.sin(rot);
+      const pt = (lx, lz) => map(veh.x + lx * c - lz * s, veh.z + lx * s + lz * c);
+      const fill = veh.destroyed ? 'rgba(72,48,38,0.62)' : 'rgba(46,56,48,0.84)';
+      const stroke = 'rgba(24,22,18,0.92)';
+      if (veh.vehicleKind === 'plane') {
+        const nose = pt(len * 0.5, 0), tail = pt(-len * 0.5, 0);
+        const wL = pt(len * 0.08, -wid * 0.5), wR = pt(len * 0.08, wid * 0.5);
+        const tL = pt(-len * 0.42, -wid * 0.2), tR = pt(-len * 0.42, wid * 0.2);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = Math.max(1.8 * q, 2.0);
+        ctx.beginPath();
+        ctx.moveTo(nose[0], nose[1]); ctx.lineTo(tail[0], tail[1]);
+        ctx.moveTo(wL[0], wL[1]); ctx.lineTo(wR[0], wR[1]);
+        ctx.stroke();
+        ctx.lineWidth = Math.max(1.1 * q, 1.2);
+        ctx.beginPath();
+        ctx.moveTo(tL[0], tL[1]); ctx.lineTo(tR[0], tR[1]);
+        ctx.stroke();
+      } else if (veh.vehicleKind === 'boat') {
+        const hw = len / 2, hd = wid / 2;
+        const hull = [pt(hw, 0), pt(hw * 0.35, -hd), pt(-hw, -hd * 0.8), pt(-hw, hd * 0.8), pt(hw * 0.35, hd)];
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.0 * q;
+        ctx.beginPath();
+        hull.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1]));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (veh.vehicleKind === 'emplacement') {
+        const [cx, cy] = map(veh.x, veh.z);
+        const [tx, ty] = pt(len * 0.75, 0);
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.1 * q;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2.2 * q, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy); ctx.lineTo(tx, ty);
+        ctx.stroke();
+      } else {
+        const hw = len / 2, hd = wid / 2;
+        const box = [pt(-hw, -hd), pt(hw, -hd), pt(hw, hd), pt(-hw, hd)];
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.0 * q;
+        ctx.beginPath();
+        box.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1]));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        if (veh.def?.turret) {
+          const [cx, cy] = map(veh.x, veh.z);
+          const [bx, by] = pt(hw * 1.35, 0);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy); ctx.lineTo(bx, by);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
   }
 
   objectivePoints(w) {

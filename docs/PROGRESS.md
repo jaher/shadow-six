@@ -2670,3 +2670,56 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
     - Drag RIGHT (`+40 px`): `(54.62, 39.12) → (39.76, 39.12)` (`-14.86 m` west)
     - Drag DOWN (`+25 px`): `(39.76, 39.12) → (39.76, 59.00)` (`+19.88 m` south, vertical unchanged)
   - Evidence (local only, zero images in git): `~/placement-audit-screenshots/notebook-minimap-drag/` (`01-before-drag.png`, `02-after-drag-left-view-east.png`).
+
+## 2026-12-17: Representative notebook minimap audit across all 29 missions (`notebook-map-representative`)
+- User order: *"Shadow six can you make sure the map is representative of the mission"* — full audit of `src/ui/sketch.js` + `src/ui/notebook.js` against ground-truth mission geometry across all 29 missions (`m01`–`m21`, `e01`–`e08`).
+- **Root causes identified before fixing:**
+  1. **Backwards rotation sign (`-rot` bug):** `src/ui/sketch.js:147` called `ctx.rotate(-(s.rot || 0))`, mirroring every rotated building, bridge, pier, and sandbag across the horizontal axis relative to `grid.fillOrientedRect`, `map-builder.js`, and `art/props.js` (`local +X → (+cos rot, +sin rot)`).
+  2. **15/19 water missions drew 0% (or near-0%) water:** `sketch.js` ignored `terrain` entries of type `poly` and `circle`, `baseTerrain`, `def.roads`, `def.pavements`, and `world.grid` (missing sea/harbors/rivers in `m01`, `m04`, `m07`, `m12`, `m13` [71% water → 2%], `m14` [44% → 0%], `m15`, `m16`, `m17`, `m18`, `m19`, `m20`, `e06`, `e08`).
+  3. **Missing structure categories & geometry shapes:** `sketch.js` only had a 14-item `BUILDINGS` whitelist and ignored `s.segments` (segmented walls/fences), `s.r` (round buildings like `trullo`, `lighthouse`, `minaret`, `cistern_tower`), `s.points` polygons (`cliff`, `ruins`), and 40+ mission structure types (`flat_roof_house`, `cliff`, `pier`, `rail_track`, `train_car`, `battleship`/`uboat`, `radio_mast`, `tent`, `ruins`, `cable_car_station`, `masseria_*`, `trullo`, `casemate_gun`, `drilling_rig`, `mosque`, `castle_wall`, `edgeBuildings`, etc.) plus all live vehicles (`world.vehicles`).
+  4. **Vanishing hairline strokes & aspect-ratio distortion:** `Notebook.build()` drew `1 px` unfilled strokes onto up to `1400 px` world-aspect canvases and downscaled unevenly onto the `183×215` open page, turning strokes into faint `<0.3 px` dust (`0.5%–1.8%` strong ink on 24/29 missions) and stretching circles into ovals.
+- **Fixes (UI minimap rendering only; zero mission geometry, collision, navgrid, LOS, detection, or solution changes):**
+  - `src/ui/sketch.js`:
+    - Added authoritative `world.grid` rasterizer (`drawGridTerrain`) painting exact water/shallows with cartographic diagonal hatching, crisp dark-navy coastlines, biome watercolor washes (`snow`, `sand`, `grass`, `mud`, `road`), road verges, elevation relief & cliff/contour lines, subtle `B.HIGH` ground-truth footprints (capturing Haussmannian edge buildings in `m15` and multi-wing courtyards), and `grid.bridge` timber/stone decks over water; retained full pure-`def` fallback (`drawDefTerrain`) supporting `poly`/`circle`/`rect`/`path`, `roads`, `pavements`, and `baseTerrain` when `world` is omitted.
+    - Fixed oriented structure geometry to transform corners in world space using exact `+rot` (`worldPt`/`rectCorners`), matching `grid.fillOrientedRect` and `art/props.js`.
+    - Added crisp scale-aware (`u = Math.max(1, Math.min(w/183, h/215))`) architectural fills and symbols for all building types (pitched roofs with ridges, flat roofs with parapets, bunkers, round towers/trulli, tents, dashed ruins), cliffs with rim hachures, rail tracks with sleepers, bridges/piers/dams, tapered naval hulls (`battleship`/`uboat`), static planes, `radio_mast` crosshairs, `segments`/`points`/rect walls/fences/wire/gates, and soft olive vegetation washes while omitting tiny street-furniture clutter.
+  - `src/ui/notebook.js`:
+    - `build(def)` now allocates `_paper` at `4×` open-page aspect (`732×860`) and passes `this.hud.world` into `drawSketch()`, ensuring uniform X/Y stroke weight at `1×`–`4×` zoom while keeping `window()`/`toWorld()`/`redraw()` linear mapping `[0,W]×[0,D] → [0,cv.w]×[0,cv.h]` 100% intact.
+    - `update()` now renders visible dynamic vehicles (`!removed && !hiddenRail` — tanks with barrel ticks, trucks, tapered boats, winged planes, trains, emplacements) in exact world heading via `_drawVehicles()` and adds subtle parchment halos to commando/enemy dots for crisp legibility over water and dark roofs.
+  - `tests/unit/sketch.test.mjs`: Added 5 unit tests verifying `+rot` orientation alignment (no mirror), pure-`def` terrain/structure rendering, scaled stroke weights, all 29 missions' draw ops + `window()`/`toWorld()`/`2×` zoom coordinate consistency, `_drawVehicles()` filtering, and grid fallback without DOM.
+- **Per-Mission Audit Table (Before → After; `Coords` = `window`/`toWorld`/zoom check, `GT W%` = grid water %, `Dr W%` = drawn water %, `Struct` = major structure centroid ink hits):**
+| Mission | Size | Coords | GT W% | Before → After Dr W% | Before → After Struct | Verdict / Fixed |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| `m01` | `65×171` | OK | 24.7 | 0.0 → 26.8 | 4/12 → 12/12 | Fixed: sea channel, island, piers, snow, roads, radio mast, boats/truck |
+| `m02` | `82×120` | OK | 24.7 | 25.4 → 26.3 | 8/14 → 14/14 | Fixed: snow wash, fuel tanks, gate, timber platform, rotated camp buildings |
+| `m03` | `148×133` | OK | 22.7 | 16.3 → 23.6 | 10/50 → 50/50 | Fixed: dam crest, reservoir/river banks, cliffs, segmented fences, buildings |
+| `m04` | `199×171` | OK | 19.5 | 0.0 → 18.4 | 17/43 → 43/43 | Fixed: fjord water, inlet, rail bridge, 5 piers, cliffs, generator, pine woods |
+| `m05` | `107×131` | OK | 0.0 | 0.0 → 0.0 | 14/32 → 32/32 | Fixed: `-rot` village flip, granite massif/plateau cliffs, cable stations, Ju-52, radar |
+| `m06` | `132×105` | OK | 0.0 | 0.0 → 0.0 | 28/60 → 60/60 | Fixed: Leopold railway gun, rail tracks, flat-roof houses, minarets, bunkers |
+| `m07` | `144×195` | OK | 31.1 | 0.0 → 26.2 | 18/55 → 55/55 | Fixed: harbor water, finger pier, both U-boats under objective rings, cliffs, rails |
+| `m08` | `112×105` | OK | 0.0 | 0.0 → 0.0 | 23/46 → 46/46 | Fixed: cliffs, fuel farm, bridge, fences, flat-roof buildings, desert roads |
+| `m09` | `103×122` | OK | 0.0 | 0.0 → 0.0 | 24/32 → 32/32 | Fixed: oasis compound buildings, flat-roof houses, gates, radar, bunker, tanks |
+| `m10` | `119×209` | OK | 0.0 | 0.0 → 0.0 | 25/49 → 49/49 | Fixed: northern escarpment cliff, airfield aprons/roads, radio masts, Ju-52s |
+| `m11` | `101×153` | OK | 0.0 | 0.0 → 0.0 | 19/55 → 55/55 | Fixed: 9 cliffs, 4 drilling rigs, 6 flat-roof houses, desert compound roads |
+| `m12` | `76×120` | OK | 20.6 | 0.0 → 20.2 | 14/36 → 36/36 | Fixed: harbor water, 17 flat-roof houses, mosques, minaret, walls |
+| `m13` | `87×188` | OK | 71.0 | 2.0 → 71.9 | 9/23 → 23/23 | Fixed: 71% harbor basins, battleship hull, lock gates, piers, control shacks |
+| `m14` | `134×209` | OK | 44.3 | 0.0 → 45.0 | 17/37 → 37/37 | Fixed: 44% Omaha sea/beach, 7 coastal cliffs, 4 casemate guns, bunkers |
+| `m15` | `440×240` | OK | 8.2 | 0.1 → 8.0 | 22/23 → 23/23 | Fixed: curving Seine, 7 bridges, Paris boulevards, Haussmannian edge blocks, `-rot` |
+| `m16` | `81×139` | OK | 9.0 | 0.0 → 8.7 | 21/37 → 36/37* | Fixed: canal water, bridges, rails, city buildings, `-rot` (*1 U-wall empty center) |
+| `m17` | `201×150` | OK | 30.4 | 0.0 → 30.5 | 26/36 → 36/36 | Fixed: river channel, rail bridge & tracks, pier, ruins, 5 tents |
+| `m18` | `90×185` | OK | 14.5 | 0.0 → 13.8 | 18/31 → 31/31 | Fixed: river, mobile/fixed bridges, pier, gate, `-rot` compound buildings |
+| `m19` | `201×150` | OK | 30.5 | 0.0 → 30.6 | 26/38 → 38/38 | Fixed: river channel, bridge, 2 rail tracks, pier, ruins, 5 tents |
+| `m20` | `151×104` | OK | 20.7 | 0.0 → 22.1 | 21/54 → 54/54 | Fixed: river, bridge, rail tracks, conveyor, cliff, V2 pads, barracks |
+| `m21` | `157×162` | OK | 7.2 | 2.9 → 9.5 | 26/66 → 66/66 | Fixed: castle moat, castle walls/gates, AA guns, `-rot` courtyard buildings |
+| `e01` | `120×140` | OK | 0.0 | 0.0 → 0.0 | 5/51 → 51/51 | Fixed: masseria buildings/walls, 9 trulli, chapel, cistern tower, roads |
+| `e02` | `100×140` | OK | 0.0 | 0.0 → 0.0 | 25/51 → 51/51 | Fixed: urban blocks, alleys, cliffs, flat-roof houses, generator |
+| `e03` | `150×120` | OK | 16.7 | 16.7 → 17.6 | 4/14 → 14/14 | Fixed: harbor shore, pier, 3 radio masts, gates, fences, snow roads |
+| `e04` | `200×110` | OK | 12.7 | 12.8 → 13.7 | 15/44 → 44/44 | Fixed: shore, 4 rail tracks, 5 cliffs, fences, gates, industrial buildings |
+| `e05` | `110×160` | OK | 28.4 | 5.8 → 31.9 | 12/38 → 35/38* | Fixed: fortress moat & sea, 19 cliffs, bastions (*3 ring-walls empty center) |
+| `e06` | `180×120` | OK | 5.8 | 0.0 → 7.0 | 13/33 → 33/33 | Fixed: icy inlet water, 4 rail tracks, 8 train cars, station buildings |
+| `e07` | `120×200` | OK | 0.0 | 0.0 → 0.0 | 11/24 → 24/24 | Fixed: snow slope, 5 cliffs, 2 cable stations, AA gun, houses, road |
+| `e08` | `200×160` | OK | 35.2 | 0.0 → 35.3 | 13/26 → 26/26 | Fixed: 35% harbor water, piers, 2 battleships, cliff, base buildings |
+- **Verify & Gates.**
+  - Solutions: all 29 missions as-is (UI minimap rendering only; zero nav/collision/LOS/sim files touched).
+  - Chromium V8 unit suites: **42/42 GREEN** (`sketch` 5/5, `notebook-touch` 10/10, `ui` 6/6, `ui-logic` 7/7, `camera-hud` 4/4, `interfaces` 10/10). Sandbox lacks native Node 24 / SSH push key (host runs full `tools/ci/check.sh`, pushes, opens PR, merges on green CI).
+  - Visual verification (local only, zero images in git): `~/placement-audit-screenshots/notebook-map-representative/` — full 29-mission BEFORE/AFTER contact sheets (`before-all29/contact-sheet-all29.png`, `after-all29/contact-sheet-all29.png`) plus live-HUD browser BEFORE/AFTER captures (`before/contact-sheet.png`, `after/contact-sheet.png` for `m01`, `m05`, `m07`, `m15`).
