@@ -1,5 +1,6 @@
 import { test, assert } from './lib.mjs';
 import { NotebookFingers, isFingerPointer, NB_TOUCH } from '../../src/ui/notebook-touch.js';
+import { Notebook } from '../../src/ui/notebook.js';
 
 /** Drive the machine like Notebook does: apply open / close to a local flag, collect every action. */
 function rig(open = false) {
@@ -118,4 +119,34 @@ test('notebook-touch: a cancelled touch (the browser took it) neither opens nor 
   o.down(5, 1, 1);
   o.cancel(5);
   assert.equal(o.open, true);
+});
+
+test('notebook-touch: horizontal drag is flipped (drag left = view east, drag right = view west); vertical stays direct', () => {
+  const pans = [];
+  let untracked = 0;
+  const nb = Object.create(Notebook.prototype);
+  nb.def = { size: [120, 80] };
+  nb.zoom = 1;
+  nb.page = { getBoundingClientRect: () => ({ width: 200, height: 200 }) };
+  nb.hud = {
+    game: {
+      cameraController: {
+        target: { x: 60, z: 40 },
+        tracking: { id: 1 },
+        untrack() { untracked++; this.tracking = null; },
+        panBy(dx, dz) { pans.push([dx, dz]); this.target.x += dx; this.target.z += dz; },
+      },
+    },
+  };
+  // Drag left (-50 px): moves view east (+30 m)
+  nb.panView(-50, 0);
+  assert.equal(untracked, 1, 'dragging minimap untracks locked unit');
+  assert.deepEqual(pans[0], [30, 0], 'drag left pans view east (+x)');
+  // Drag right (+25 px) and down (+50 px): moves view west (-15 m) and south (+20 m)
+  nb.panView(25, 50);
+  assert.deepEqual(pans[1], [-15, 20], 'drag right pans view west (-x), drag down pans view south (+z)');
+  // Zoomed 2x: half the world delta per CSS px
+  nb.zoom = 2;
+  nb.panView(-50, -50);
+  assert.deepEqual(pans[2], [15, -10], 'drag left/up at 2x zoom pans east/north scaled by window');
 });
