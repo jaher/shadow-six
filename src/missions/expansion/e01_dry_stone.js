@@ -157,7 +157,7 @@ const def = {
     { id: 't4', type: 'trullo', x: 44.6, z: 118.6, r: 3.3, h: 5.9, doorDeg: 330, chimney: 200 },
     { id: 't5', type: 'trullo', x: 56.6, z: 121.6, r: 3.5, h: 6.1, doorDeg: 270, door: deg(270), enterable: true },
     { id: 't6', type: 'trullo', x: 67.6, z: 119.6, r: 3.1, h: 5.6, doorDeg: 200 },
-    { id: 't7', type: 'trullo', x: 37.0, z: 126.0, r: 3.0, h: 5.5, doorDeg: 315 },
+    { id: 't7', type: 'trullo', x: 39.0, z: 126.0, r: 3.0, h: 5.5, doorDeg: 315 },
     { id: 't8', type: 'trullo', x: 48.4, z: 130.2, r: 3.3, h: 5.9, doorDeg: 280, chimney: 60 },
     { id: 'chapel', type: 'chapel_small', x: 44, z: 93.6, rot: 0, w: 6, d: 8, h: 7, enterable: true },
     { id: 'well', type: 'well', x: 56, z: 110, r: 0.9, fixed: true },

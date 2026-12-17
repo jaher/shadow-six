@@ -2723,3 +2723,76 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - Solutions: all 29 missions as-is (UI minimap rendering only; zero nav/collision/LOS/sim files touched).
   - Chromium V8 unit suites: **42/42 GREEN** (`sketch` 5/5, `notebook-touch` 10/10, `ui` 6/6, `ui-logic` 7/7, `camera-hud` 4/4, `interfaces` 10/10). Sandbox lacks native Node 24 / SSH push key (host runs full `tools/ci/check.sh`, pushes, opens PR, merges on green CI).
   - Visual verification (local only, zero images in git): `~/placement-audit-screenshots/notebook-map-representative/` — full 29-mission BEFORE/AFTER contact sheets (`before-all29/contact-sheet-all29.png`, `after-all29/contact-sheet-all29.png`) plus live-HUD browser BEFORE/AFTER captures (`before/contact-sheet.png`, `after/contact-sheet.png` for `m01`, `m05`, `m07`, `m15`).
+
+## 2026-12-17: All-obstacles collision & building-through-wall audit across all 29 missions (`all-obstacles-collision-audit`)
+- User orders:
+  1. *"Shadow six, make sure no commandos or soldiers can go through buildings, I saw some solution where it felt commandos went through a building by the beach"* + scope expansion *"Buildings vehicles, etc"* — audit all solid obstacles (buildings, parked/moving vehicles, aircraft, crates, walls, fences, towers, rocks/cliffs, trees, barrels, bunkers, ships/boats) across all 29 missions (`m01`–`m21`, `e01`–`e08`).
+  2. *"Make sure no building goes through a wall in shadow six. I have seen walls which should be contiguous juat being crossed by a building"* — geometric building-vs-wall & building-vs-building overlap audit across all 29 missions.
+- **Root causes identified before fixing:**
+  1. **Beach/shore & all-29 building collision audit (static 4-side + 4-corner probes + exact `0.3–1.8 m` 3D body-mesh solution-replay scan):**
+     - Probed all solid buildings/props across all 29 missions (including every beach/shore mission `m01`, `m02`, `m04`, `m07`, `m12`, `m13`, `m14`, `m17`, `m18`, `m19`, `m20`, `e03`, `e04`, `e05`, `e06`, `e08`) from 4 cardinal sides + 4 diagonal corners and replayed all 29 solutions against exact 3D body-height geometry (`0.3–1.8 m` above floor): **0** breachable solid ground-level building walls and **0** ground-level 3D building penetrations (only `e01 radio_roof` overhead slab at `h=3.4` over the enterable radio room; `m13 garage` and `m09 shed` are intentional open-south vehicle bays).
+     - Added a hard lateral-offset wall guard in `src/entities/unit.js:_followPath()` so `_applyCurve` / `_applyLane` / `_keepApart` crowd/turn offsets can never push a path-following unit into a solid `g.block !== B.NONE && !g.bridge` cell; added `!g.bridge[k]` to `solidStepBlocked()` so walkable decks/bridges over blocked ground stay passable.
+  2. **Raised-plateau vehicle, aircraft & barrel pass-through (`this.y > 1` skip + `isSolidHull` plane omission):**
+     - `src/entities/unit.js:_guardBody()` and `_planWalk()` previously skipped body clearance whenever `this.y > 1`, disabling vehicle/aircraft/barrel collision on every raised plateau and causing recorded solution replays to walk directly through raised-plateau vehicle & plane hulls: **`m05 autogyro` (`d=2.41 m, y=16`)**, **`m08 truck_p` (`d=0.67 m, y=4`)**, **`m10 ju52` (`d=6.69 m, y=5`) & `stuka_a` (`d=2.79 m, y=5`)**, **`m11 ht_n` (`d=1.09 m, y=6`) & `ht_ours` (`d=1.07 m, y=6`)**.
+     - `src/world/body-clearance.js`: `isSolidHull()` previously excluded grounded aircraft (`kind === 'plane'`); `moverShape()` skipped barrels with `(it.y || 0) > 0.3`; `hullRect()`/`moverShape()` did not resolve elevation via `world.grid.elevAt(x, z)` when `v.y === 0` on a raised plateau (`m08 truck_p`).
+  3. **Building-through-wall crossings (8 genuine crossings across 5 missions; 4 intentional rooftop-wall exceptions across 2 missions):**
+     - `world/placement.js` silently chopped contiguous walls (`visualRuns`) around buildings authored across wall lines, leaving broken stubs/pillars in `m04` (`wall_outer` × `garr1`, `tent1`, `tent2`, `jail_hut`), `m07` (`w_outer` × `hut_gate`), and `e01` (`wl_grove_e` × `t7`), plus endpoint stabs in `m11` (`wall_s1` × `barracks_sw`) and `m18` (`wall_e2` × `hut_ne`).
+     - Documented intentional architectural exceptions (NOT bugs): `m06` `ruin_w` × `rw_n1`/`rw_n2`/`rw_w` (interior partitions on walkable `y=3.2` upper floor) and `m12` `arcade_house` × `arcade_parapet_1` (`1.2 m` parapet on walkable roof). All 17 building-vs-building overlaps across 29 missions are explicit `clipAllow: true` compound joins.
+- **Fixes applied (no weakening of detection, LOS, nav, or mission difficulty):**
+  - **Shared collision (`src/world/body-clearance.js`, `src/entities/unit.js`, `src/world/map-builder.js`):**
+    - `isSolidHull(v)`: includes grounded planes (`k === 'plane' && !v.airborne && !v.flying`) while explicitly excluding aerial hanging `cable_car` gondola (`m05`).
+    - `hullRect(v, ..., world)` & `moverShape(it, world)`: record `y0 = v.y || world?.grid?.elevAt?.(x, z) || 0` and `top`; clamp aircraft `wid` to fuselage width (`2.4 m` autogyro, `3.2 m` Ju-52/Ju-87) so overhead wings do not create invisible walls while the fuselage is 100% solid; removed barrel `(it.y || 0) > 0.3` skip.
+    - Elevation-band filtering (`sameBand(uy, R)` in `bodyGap()` and `elev[k] <= R.y0 - 1.5` in `stampObstacle()`), plus `y0: gy` on outline/gate-post/switch-station static solids in `map-builder.js:stampBodySolidsG()`.
+    - `Unit._planWalk()`, `_guardBody()`, and `_arrive()`: enforce dynamic hulls & movers (`dynamicOnly = true`) on raised plateaus (`y > 1`) in both pathfinding (`avoidMask`) and step clearance (`bodyGap` / `clearPose`) while preserving full ground-level clearance (`y <= 1`) and avoiding cross-level bleed or hillside terrace/stair regressions; added lateral curve/lane/crowd wall-cell guard in `_followPath()`.
+  - **Building-through-wall mission placement fixes (+ navcaches regenerated for `m04`, `m07`, `m18`, `e01`):**
+    - `src/missions/m04_restore_pride.js`: trimmed `wall_outer` start `[100, 7.5] → [101.8, 9.15]` clear of `garr1`; shifted `tent1` `(108.5, 17) → (106.7, 18.8)` and `tent2` `(113.5, 22.5) → (111.7, 24.1)` SW off `wall_outer`; moved `jail_hut` `(95.3, 65.2) → (97.1, 66.9)` SE off `wall_outer` (with `logs_jail → (101.2, 69.0)`, pine `[97, 71] → [94.8, 72.8]`, `COURIER_RUN` & `jail_hut.exitRoute` end `[97.2, 69.2] → [99.0, 70.9]`); aligned `TRUCK_ROUTE` outer-gate approach/return waypoints onto the `45°` gate axis (`x - z = 46.0`) so `m04` lorry completes multi-lap rounds reliably (`6` gate passes, `stuck 29.7 s`).
+    - `src/missions/m07_chase_of_the_wolves.js`: moved axis-aligned `hut_gate` `(22, 56.5, 10×6) → (22.1, 51.6, 6.8×4.6)` (door `[19.5, 48.6]`, `logs_hut (22.2, 47.6)`) clear north of contiguous `w_outer`.
+    - `src/missions/m11_in_the_soup.js`: trimmed `wall_s1` start `[41, 117] → [42.2, 116.4]` cleanly abutting `barracks_sw`.
+    - `src/missions/m18_before_dawn.js`: trimmed `wall_e2` end `C(38, 28) → C(41.0, 28)` cleanly abutting `hut_ne`.
+    - `src/missions/expansion/e01_dry_stone.js`: moved trullo `t7` `(37.0, 126.0) → (39.0, 126.0)` clear east of contiguous dry-stone wall `wl_grove_e` (`x = 34.5`).
+  - **Minimal legal solution route/timing updates (5 adjusted, 24 as-is; 0 gameplay/LOS/detection weakening):**
+    - `tools/solutions/m04.solution.mjs`: `CORRIDOR_TO_VILLA_N` final stop `[67.5, 20.9] → [66.8, 21.5]` (keeps decoy inside `e59` hear radius after lorry-round shift) and added `e57` forecourt wait guard in `fromShed()` / `toShed()`.
+    - `tools/solutions/m05.solution.mjs`: `H5` `away()` requires `g3_officer` walking away (`dot > 0`, `ahead: 3.5`) / `FAR + 4` since Spy now walks cleanly around the solid `autogyro` fuselage (`+0.5 s` boarding).
+    - `tools/solutions/m07.solution.mjs`: updated `GATE_WAIT = [30.5, 59.7]`, re-measured `28 s` `SPY_PASS_MODEL`, `pad: 1.0` on Spy's approach past moved `hut_gate`, and `WEDGE_OUT[0] = [19.8, 60.1]` cleanly through the open gap between `w_outer` and `w_west`.
+    - `tools/solutions/e02.solution.mjs`: `J1` Tonino stands on his north side of Hollis (`hollis.z - 0.5`) in the narrow Salita W stair instead of squeezing past Hollis.
+    - `tools/solutions/e07.solution.mjs`: `B8` `pf1` carry waits when `h3` is walking into his south-facing turnaround (`x ∈ (63, 73)`).
+  - **Regression tests (`tests/unit/obstacle-and-wall-integrity.test.mjs`, 3/3 green):**
+    - 4-cardinal-side + 4-corner solid building & rotated building collision probe.
+    - Raised-plateau vehicle, grounded aircraft fuselage, and barrel collision (`bodyGap`, `avoidMask`, `Unit._guardBody`) + zero cross-level bleed below plateau.
+    - All-29-missions geometric building-vs-wall crossing gate (allowing only the 4 documented rooftop-wall exceptions in `m06`/`m12`).
+- **Per-Mission Audit Table (All 29 Missions — Obstacle Collision, Building-vs-Wall, Solutions):**
+| Mission | Obstacle Clips (Before → After) | Wall Crossings (Before → After) | Solution Status | Final Result |
+| --- | --- | --- | --- | --- |
+| `m01` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`1090.7s`) |
+| `m02` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`1200.9s`) |
+| `m03` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`2708.4s`) |
+| `m04` | 0 → 0 | 4 (`wall_outer` × `garr1`/`tent1`/`tent2`/`jail_hut`) → 0 | Adjusted (decoy stop + `e57` wait) | `WIN 0/0` (`2335.5s`) |
+| `m05` | 1 (`autogyro` `2.41m, y=16`) → **0** | 0 → 0 | Adjusted (`H5` `g3_officer` away check) | `WIN 0/0` (`1148.4s`) |
+| `m06` | 0 → 0 | 0 (3 rooftop walls on `ruin_w` documented) | As-is | `WIN 0/0` (`2169.8s`) |
+| `m07` | 0 → 0 | 1 (`w_outer` × `hut_gate`) → 0 | Adjusted (`GATE_WAIT`/`SPY_PASS_MODEL`/`WEDGE_OUT`) | `WIN 0/0` (`2163.4s`) |
+| `m08` | 1 (`truck_p` `0.67m, y=4`) → **0** | 0 → 0 | As-is | `WIN 0/0` (`7212.3s`) |
+| `m09` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`765.7s`) |
+| `m10` | 2 (`ju52` `6.69m`, `stuka_a` `2.79m, y=5`) → **0** | 0 → 0 | As-is | `WIN 0/0` (`1275.4s`) |
+| `m11` | 2 (`ht_n` `1.09m`, `ht_ours` `1.07m, y=6`) → **0** | 1 (`wall_s1` × `barracks_sw`) → 0 | As-is | `WIN 0/0` (`1032.2s`) |
+| `m12` | 0 → 0 | 0 (1 rooftop parapet on `arcade_house` documented) | As-is | `WIN 0/0` (`1072.6s`) |
+| `m13` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`3264.0s`) |
+| `m14` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`2806.9s`) |
+| `m15` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`732.1s`) |
+| `m16` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`5549.3s`) |
+| `m17` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`1204.8s`) |
+| `m18` | 0 → 0 | 1 (`wall_e2` × `hut_ne`) → 0 | As-is | `WIN 0/0` (`2612.9s`) |
+| `m19` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`1934.0s`) |
+| `m20` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`2019.7s`) |
+| `m21` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`7011.9s`) |
+| `e01` | 0 → 0 | 1 (`wl_grove_e` × `t7`) → 0 | As-is | `WIN 0/0` (`1179.4s`) |
+| `e02` | 0 → 0 | 0 → 0 | Adjusted (`J1` Tonino north of Hollis) | `WIN 0/0` (`1562.9s`) |
+| `e03` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`1048.8s`) |
+| `e04` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`1082.8s`) |
+| `e05` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`1046.4s`) |
+| `e06` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`1278.8s`) |
+| `e07` | 0 → 0 | 0 → 0 | Adjusted (`B8` `h3` turnaround guard) | `WIN 0/0` (`705.5s`) |
+| `e08` | 0 → 0 | 0 → 0 | As-is | `WIN 0/0` (`1689.7s`) |
+- **Verify & Gates.**
+  - Solutions: **29/29 `WIN 0/0`** (`0` detections, `0` exposures, all required objectives done) verified end-to-end in Headless Chromium on the exact final working tree; exact 3D body-mesh + vehicle-hull scan re-verified **`0/0/0/0`** clips on `m05`, `m08`, `m10`, `m11`.
+  - Chromium V8 unit suites: **336/336 GREEN** across 26 suites (`obstacle-and-wall-integrity` 3/3, `collision-integrity` 6/6, `navcache-print` 3/3, `body-clearance` 12/12, `interfaces` 10/10, `placement` 16/16, `enclosure` 6/6, `clip2` 16/16, `clip-rules` 3/3, `sketch` 5/5, `notebook-touch` 10/10, `art-m04` 14/14, `art-m07` 14/14, `art-m11` 7/7, `art-m18` 16/16, `e01-kit` 3/3, plus mission suites `m04` 33/33, `m05` 16/16, `m07` 23/23, `m08` 21/21, `m10` 17/17, `m11` 30/30, `m18` 27/27, `e01` 7/7, `e02` 6/6, `e07` 12/12). Sandbox lacks native Node 24 / SSH push key (host runs full `tools/ci/check.sh`, pushes, opens PR, merges on green CI).
+  - Visual verification (local only, zero images in git): `~/placement-audit-screenshots/collision-and-walls-audit/{before,after}/` (`m04-garr1-tent1-wall_outer.png`, `m04-jail_hut-wall_outer.png`, `m07-hut_gate-w_outer.png`, `m11-barracks_sw-wall_s1.png`, `m18-hut_ne-wall_e2.png`, `e01-t7-wl_grove_e.png`).

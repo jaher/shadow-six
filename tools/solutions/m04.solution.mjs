@@ -594,7 +594,7 @@ const GATE_TO_CORRIDOR = [[109.4, 63.9], [103.5, 59.5], [100, 55.5], [92, 58], [
 const CORRIDOR_WAIT = [[85, 64], [92, 57.5]];
 /** the corridor's blind south-west end, where e54's body lies */
 const HIDE_E54 = [76.6, 72.0], CORRIDOR_MID = [83.5, 65.5];
-const CORRIDOR_TO_VILLA_N = [[92, 57.5], [96.5, 51.8], [94.8, 48.6], [90.8, 44.7], [88.5, 37], [84, 29], [83.6, 20.9], [67.5, 20.9]];
+const CORRIDOR_TO_VILLA_N = [[92, 57.5], [96.5, 51.8], [94.8, 48.6], [90.8, 44.7], [88.5, 37], [84, 29], [83.6, 20.9], [66.8, 21.5]];
 const CORRIDOR_TO_SHED = [[85, 64], [92, 57.5], [96.5, 51.8], [94.8, 48.6], [90.8, 44.7], [80, 47], [68.5, 43.2], [63.5, 42.5], [60.5, 48.7], P_SHED];
 const BH_TO_GATE = [[138, 123.5], [140, 113.5], [133.5, 99.5], [132, 80], [122, 77], W_GATE];
 const CRATE_TO_GATE = [[186, 46], [182, 56], [160, 62], [143.3, 59.1], [132.5, 63.8], [122, 74], W_GATE];
@@ -724,15 +724,31 @@ async function fromShed(D) {
   const moto = motoOf(D);
   await driveRoute(D, SHED_TO_BH, {
     label: 'back to the bridge head',
-    // (round: the forecourt stretch looked at again, from where it is)
-    again: (k) => k === 2 && ((why) => { const tag = inTheWay(D, [SHED_TO_BH[2]], [moto.x, moto.z], 7, 4.5); if (tag) why.push(`${tag}@in the way (forecourt)`); return !tag; }),
+    // (round: the forecourt stretch looked at again, from where it is; wait for e57 well north of the lane)
+    again: (k) => k === 2 && ((why) => {
+      const e57 = D.get('e57');
+      if (e57?.alive && e57.z > 39.2) { why.push(`e57@forecourt`); return false; }
+      const tag = inTheWay(D, SHED_TO_BH.slice(2, 5), [moto.x, moto.z], 7, 4.5);
+      if (tag) why.push(`${tag}@in the way (forecourt)`);
+      return !tag;
+    }),
   });
 }
 /** the Driver rides from wherever he is (`way` to the stop short of the outer gate) on to the shed, the last stretch
  * (gate, arch, the yard) checked again from that stop */
 async function toShed(D, way = BH_TO_GATE) {
+  const moto = motoOf(D);
   await driveRoute(D, way, { label: 'to the outer gate' });
-  await driveRoute(D, GATE_TO_SHED, { label: 'to the pier shed' });
+  await driveRoute(D, GATE_TO_SHED, {
+    label: 'to the pier shed',
+    again: (k) => k === 5 && ((why) => {
+      const e57 = D.get('e57');
+      if (e57?.alive && e57.z > 39.2) { why.push('e57@forecourt'); return false; }
+      const tag = inTheWay(D, [GATE_TO_SHED[5]], [moto.x, moto.z], 7, 4.5);
+      if (tag) why.push(`${tag}@in the way (forecourt)`);
+      return !tag;
+    }),
+  });
 }
 /** where the three lie by the pier shed's west wall (no one ever sees a man lying there) */
 // (all ≥ 1.8 m north of the motorcycle's line into its stop P_SHED: its run-over box, ±1.35 m, kills friends too)

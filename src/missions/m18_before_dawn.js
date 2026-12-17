@@ -95,7 +95,7 @@ export const PEN_C = C(42.1, 8.6), PEN_GATE = C(42.1, 17.2), PEN_DOOR = C(42.1, 
 export const BACK_GATE = C(30.4, 0), GATE_BOX = C(27.4, 1.2), VALVE = C(30.2, 25);
 const CAMP = [
   brick('wall_e1', { points: [C(55.5, 0), C(55.5, 28)] }),
-  brick('wall_e2', { points: [C(55.5, 28), C(38, 28)] }),                 // buried in hut_ne W of u 40.7
+  brick('wall_e2', { points: [C(55.5, 28), C(41.0, 28)] }),                 // abuts hut_ne's east face cleanly (u 40.7)
   brick('wall_e3', { points: [C(44, 28), C(44, 61)] }),                   // runs into the map's E edge
   brick('wall_w', { points: [C(0, 0), C(0, 28), C(6, 50), C(6, 70)] }),
   brick('wall_div', { points: [C(0, 28), C(10.8, 31.5)] }),              // then hut_flag · gateway · hut_ne

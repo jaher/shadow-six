@@ -75,10 +75,17 @@ export function armsCapsule(x, z, heading, stance) {
  * Oriented hull rectangle of a vehicle (the larger of def.size and the model's measured dims).
  * @returns {{x:number, z:number, h:number, hl:number, hw:number}}
  */
-export function hullRect(v, x = v.x, z = v.z, h = v.heading) {
+export function hullRect(v, x = v.x, z = v.z, h = v.heading, world = v.world) {
   const [l, w] = v.def.size;
   const d = v.model?.dims;
-  return { x, z, h, hl: Math.max(l, d?.l || 0) / 2, hw: Math.max(w, d?.w || 0) / 2 };
+  const len = Math.max(l, d?.l || 0);
+  // Aircraft wings sit above head height; keep the fuselage/cockpit solid at human body height without turning open air
+  // around the wingtips into an invisible wall (boarding approaches the cabin door beside the fuselage).
+  const wid = v.def.kind === 'plane'
+    ? Math.min(w, v.vehicleType === 'autogyro' ? 2.4 : 3.2)
+    : Math.max(w, d?.w || 0);
+  const y0 = v.y || (world?.grid?.elevAt ? world.grid.elevAt(x, z) : 0);
+  return { x, z, h, hl: len / 2, hw: wid / 2, y0, top: 2.4 };
 }
 
 /** Signed distance from a point to an oriented rect or a disc {x, z, r} (negative inside). */
@@ -126,8 +133,9 @@ function obsRadius(R) {
 /** Is this vehicle a solid hull men can't lie or stand under (land vehicles, visible trains, their wrecks)? */
 export function isSolidHull(v) {
   if (!v || v.removed || v.hiddenRail || !v.def) return false;
+  if (v.vehicleType === 'cable_car') return false; // hanging aerial gondola beside platform, not a ground hull
   const k = v.def.kind;
-  return k === 'land' || k === 'rail';
+  return k === 'land' || k === 'rail' || (k === 'plane' && !v.airborne && !v.flying);
 }
 
 /**
@@ -152,15 +160,17 @@ function moverEntities(world) {
 }
 
 /** Obstacle shape of a mover now, or null (carried, exploded, destroyed, gone). */
-export function moverShape(it) {
+export function moverShape(it, world = it?.world) {
   if (!it || it.removed) return null;
   if (it.interactKind === 'barrel') {
-    if (it.exploded || it.carriedBy || it.alive === false || (it.y || 0) > 0.3) return null;
-    return { x: it.x, z: it.z, r: DRUM_R, src: it };
+    if (it.exploded || it.carriedBy || it.alive === false) return null;
+    const y0 = it.y || (world?.grid?.elevAt ? world.grid.elevAt(it.x, it.z) : 0);
+    return { x: it.x, z: it.z, r: DRUM_R, y0, top: 1.6, src: it };
   }
   if (it.interactKind === 'pushable') {
     if (it.destroyed || !it.size) return null;
-    return { x: it.x, z: it.z, h: it.heading ?? 0, hl: it.size[0] / 2, hw: it.size[1] / 2, src: it };
+    const y0 = it.y || (world?.grid?.elevAt ? world.grid.elevAt(it.x, it.z) : 0);
+    return { x: it.x, z: it.z, h: it.heading ?? 0, hl: it.size[0] / 2, hw: it.size[1] / 2, y0, top: 1.8, src: it };
   }
   return null;
 }
@@ -195,7 +205,7 @@ function dynamicInto(world, ignore, hasNear, nx, nz, reach, out) {
         const d = v.model?.dims;
         if (beyond(v.x - nx, v.z - nz, hypot2(Math.max(v.def.size[0], d?.l || 0), Math.max(v.def.size[1], d?.w || 0)) / 2 + reach)) continue;
       }
-      const R = hullRect(v); R.src = v; (out ||= []).push(R);
+      const R = hullRect(v, v.x, v.z, v.heading, world); R.src = v; (out ||= []).push(R);
     }
   }
   const ms = moverEntities(world);
@@ -203,7 +213,7 @@ function dynamicInto(world, ignore, hasNear, nx, nz, reach, out) {
     const it = ms[i];
     if (it === ignore || (ignArr && ignore.includes(it))) continue;
     if (hasNear && beyond(it.x - nx, it.z - nz, (it.size ? hypot2(it.size[0], it.size[1]) / 2 : DRUM_R) + reach)) continue;
-    const R = moverShape(it);
+    const R = moverShape(it, world);
     if (R) (out ||= []).push(R);
   }
   return out;
@@ -290,17 +300,37 @@ export function hullsNear(world, x, z, reach, ignore = null) {
   return staticInto(world, x, z, reach, dynamicInto(world, ignore, true, x, z, reach, null)) || NO_SOLIDS;
 }
 
+/** Does a unit standing at elevation `uy` vertically overlap obstacle `R`? */
+function sameBand(uy, R) {
+  if (R.y0 == null) return true;
+  const over = R.y0 + Math.max(SOLID_BAND_TOP, (R.top ?? 0) - 1.2);
+  return uy < over && uy + 1.5 > R.y0;
+}
+
 /**
  * Smallest gap (m) between a body at this pose and any solid obstacle (Infinity when none is near).
+ * Elevation-aware: filters obstacles against `y` (defaulting to `world.grid.elevAt(x, z)` when available) so raised
+ * plateaus enforce full vehicle/prop body clearance without cross-level false collisions. When `dynamicOnly` is true
+ * (used on raised plateaus/hills `y > 1`), only dynamic vehicle hulls and movers are checked so hillside terraces and
+ * stairs keep their authored nav grid clearances while plateau vehicles/planes remain 100% solid.
  * @param {object} world @param {number} x @param {number} z @param {number} heading @param {string} stance
  * @param {object|object[]} [ignore] entities to skip (the vehicle he is getting out of, the drum he picks up)
+ * @param {number|null} [y] optional unit elevation (m)
+ * @param {boolean} [dynamicOnly] when true, check only dynamic hulls/movers (vehicles, planes, barrels, pushables)
  */
-export function bodyGap(world, x, z, heading, stance, ignore = null) {
-  const hulls = hullsNear(world, x, z, bodyReachOf(stance) + 0.5, ignore);
+export function bodyGap(world, x, z, heading, stance, ignore = null, y = null, dynamicOnly = false) {
+  const reach = bodyReachOf(stance) + 0.5;
+  const hulls = dynamicOnly
+    ? (dynamicInto(world, ignore, true, x, z, reach, null) || NO_SOLIDS)
+    : hullsNear(world, x, z, reach, ignore);
   if (!hulls.length) return Infinity;
+  const uy = y != null ? y : (world?.grid?.elevAt ? world.grid.elevAt(x, z) : 0);
   const B = bodyParts(x, z, heading, stance);
   let g = Infinity;
-  for (const R of hulls) g = Math.min(g, partsGap(B, R));
+  for (const R of hulls) {
+    if (!sameBand(uy, R)) continue;
+    g = Math.min(g, partsGap(B, R));
+  }
   return g;
 }
 
@@ -372,6 +402,7 @@ function stampObstacle(g, mask, R, pad) {
   // above its body: a click up there plans up the ladder, not to the ground beside it. Not a terrace beside a taller
   // solid: up there only within a metre of its top)
   const over = R.y0 != null && g.elev ? R.y0 + Math.max(SOLID_BAND_TOP, (R.top ?? 0) - 1.2) : Infinity;
+  const under = R.y0 != null && g.elev ? R.y0 - 1.5 : -Infinity;
   // (rectSDF(cell centre, R) < pad written out for the cells of the square: cellCenter / rectSDF made an object and
   // boxed a number per cell, for every hull on every avoid mask a plan asks for. The rect's cos / sin are the same
   // numbers per cell; the hypot is compared through its square except within 1e-9 of the edge — the same answers)
@@ -387,7 +418,7 @@ function stampObstacle(g, mask, R, pad) {
         const ma = Math.max(a, 0), mb = Math.max(b, 0), m2 = Math.min(Math.max(a, b), 0);
         inside = !beyond(ma, mb, pad - m2) && hypot2(ma, mb) + m2 < pad;
       }
-      if (inside && !(elev?.[k] >= over)) mask[k] = 1;
+      if (inside && !(elev && (elev[k] >= over || elev[k] <= under))) mask[k] = 1;
     }
   }
 }
@@ -401,12 +432,23 @@ function stampObstacle(g, mask, R, pad) {
  * @param {object|object[]} [ignore] entities left out (see bodyGap)
  * @returns {Uint8Array|null} null when the world has no solid obstacles
  */
-export function avoidMask(world, inflate, ignore = null, prone = false) {
+export function avoidMask(world, inflate, ignore = null, prone = false, dynamicOnly = false) {
   const g = world?.grid;
   if (!g) return null;
   const pad = inflate + CELL_SLACK;
-  const base = staticMask(world, inflate, prone);
   const dyn = dynamicObstacles(world, ignore);
+  if (dynamicOnly) {
+    if (!dyn.length) return null;
+    const mask = new Uint8Array(g.cols * g.rows);
+    let any = false;
+    for (const R of dyn) {
+      if (R.y0 != null && R.y0 <= 1) continue;
+      stampObstacle(g, mask, R, pad);
+      any = true;
+    }
+    return any ? mask : null;
+  }
+  const base = staticMask(world, inflate, prone);
   if (!dyn.length) return base;
   const mask = base ? base.slice() : new Uint8Array(g.cols * g.rows);
   for (const R of dyn) stampObstacle(g, mask, R, pad);
@@ -504,11 +546,11 @@ export function inflationTiers(stance) {
 }
 
 /** Does a turn in place from h0 to h1 (shortest way) keep the body ≥ margin from every hull? */
-export function sweepClear(world, x, z, h0, h1, stance, margin, ignore = null) {
+export function sweepClear(world, x, z, h0, h1, stance, margin, ignore = null, y = null, dynamicOnly = false) {
   let d = h1 - h0;
   d = Math.atan2(Math.sin(d), Math.cos(d));
   const n = Math.max(1, Math.ceil(Math.abs(d) / (Math.PI / 36)));
-  for (let k = 1; k <= n; k++) if (bodyGap(world, x, z, h0 + (d * k) / n, stance, ignore) < margin) return false;
+  for (let k = 1; k <= n; k++) if (bodyGap(world, x, z, h0 + (d * k) / n, stance, ignore, y, dynamicOnly) < margin) return false;
   return true;
 }
 
@@ -521,8 +563,8 @@ export function sweepClear(world, x, z, h0, h1, stance, margin, ignore = null) {
  * aside rather than swung round).
  * @returns {{x:number, z:number, heading:number, moved:boolean}|null}
  */
-export function clearPose(world, x, z, heading, stance, { margin = STOP_MARGIN, ignore = null, sweep = true, maxDist = 2, walkable = null, fits = null, shiftFirst = false } = {}) {
-  const free = (px, pz, h) => bodyGap(world, px, pz, h, stance, ignore) >= margin && (!fits || fits(px, pz, h));
+export function clearPose(world, x, z, heading, stance, { margin = STOP_MARGIN, ignore = null, sweep = true, maxDist = 2, walkable = null, fits = null, shiftFirst = false, y = null, dynamicOnly = false } = {}) {
+  const free = (px, pz, h) => bodyGap(world, px, pz, h, stance, ignore, y, dynamicOnly) >= margin && (!fits || fits(px, pz, h));
   if (free(x, z, heading)) return { x, z, heading, moved: false };
   const DH = Math.PI / 12;
   const order = [];
@@ -550,7 +592,7 @@ export function clearPose(world, x, z, heading, stance, { margin = STOP_MARGIN, 
   if (shiftFirst) { const p = rings([heading]); if (p) return p; }
   for (const h of order) {
     if (!free(x, z, h)) continue;
-    if (sweep && !sweepClear(world, x, z, heading, h, stance, Math.min(margin, MOVE_MARGIN), ignore)) continue;
+    if (sweep && !sweepClear(world, x, z, heading, h, stance, Math.min(margin, MOVE_MARGIN), ignore, y, dynamicOnly)) continue;
     return { x, z, heading: h, moved: false };
   }
   return rings([heading, ...order]);

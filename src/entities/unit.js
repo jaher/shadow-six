@@ -33,7 +33,7 @@ function solidStepBlocked(g, ax, az, bx, bz, checkElev, dive = false) {
     const i = Math.floor(x / c), j = Math.floor(z / c);
     if (i < 0 || j < 0 || i >= cols || j >= rows) return true;
     const k = j * cols + i;
-    if (g.block[k] !== B.NONE && !(up && up[k])) return true;
+    if (g.block[k] !== B.NONE && !g.bridge[k] && !(up && up[k])) return true;
     if (checkElev && !(up && up[k]) && Math.abs(g.elev[k] - e0) > MAX_STEP) return true;
   }
   return false;
@@ -117,10 +117,10 @@ const IMMOBILE_STATES = new Set(['dead', 'inVehicle', 'carried', 'stunned', 'bou
 const HIDDEN_STATES = new Set(['hidden', 'inVehicle', 'carried', 'jailed']);
 
 /** Avoid masks per (sim time, inflation, ignored vehicle): every unit planning in the same step shares them. */
-function cachedAvoid(w, inf, ignore, prone = false) {
+function cachedAvoid(w, inf, ignore, prone = false, dynamicOnly = false) {
   const c = w._avoidCache && w._avoidCache.t === w.time ? w._avoidCache : (w._avoidCache = { t: w.time, m: new Map() });
-  const key = `${inf}|${prone ? 'p' : ''}|${ignore ? [].concat(ignore).map((e) => e?.id ?? '').join(',') : ''}`;
-  if (!c.m.has(key)) c.m.set(key, avoidMask(w, inf, ignore, prone));
+  const key = `${inf}|${prone ? 'p' : ''}|${dynamicOnly ? 'd' : ''}|${ignore ? [].concat(ignore).map((e) => e?.id ?? '').join(',') : ''}`;
+  if (!c.m.has(key)) c.m.set(key, avoidMask(w, inf, ignore, prone, dynamicOnly));
   return c.m.get(key);
 }
 
@@ -446,14 +446,16 @@ export class Unit extends Entity {
     const w = this.world, q = this.pathQuery(), tr = from || this.track; // (from his path track, see moveTo)
     if (bare) return w.findPath(tr.x, tr.z, x, z, q);
     // (a crawler also goes round steps, porches and plinths: his body would lie into their sides, grid.crawlStep)
-    const prone = this.stance === 'crawl' && !!w.grid?.crawlStep;
-    if ((!hasObstacles(w) && !prone) || this.y > 1) return w.findPath(tr.x, tr.z, x, z, q);
+    const raised = this.y > 1;
+    const prone = !raised && this.stance === 'crawl' && !!w.grid?.crawlStep;
+    if (!hasObstacles(w) && !prone) return w.findPath(tr.x, tr.z, x, z, q);
     const ignore = this._bodyIgnore(true);
     let best = null;
     for (const inf of inflationTiers(this.stance)) {
-      const avoid = cachedAvoid(w, inf, ignore, prone);
+      const avoid = cachedAvoid(w, inf, ignore, prone, raised);
+      if (!avoid && raised) return w.findPath(tr.x, tr.z, x, z, q);
       // a click on / under a hull: the free spot nearest it on the way from him (he stops on his side of it)
-      const t = this._freeToward(x, z, avoid, q.swim);
+      const t = this._freeToward(x, z, avoid, q.swim, raised);
       const p = w.findPath(tr.x, tr.z, t.x, t.z, { ...q, avoid, nearRadius: 3 + inf });
       if (!p) continue;
       const end = p[p.length - 1], miss = hypot2(end.x - x, end.z - z), len = pathLength(p);
@@ -496,10 +498,15 @@ export class Unit extends Entity {
    * always for a crawler, whose body lies along his approach: arriving at a slant he would lie into the solid) the
    * first free point on the line from it back to him (≤ 6 m).
    */
-  _freeToward(x, z, avoid, swim) {
+  _freeToward(x, z, avoid, swim, avoidOnly = false) {
     const g = this.world.grid, opts = { avoid, swim: !!swim };
+    if (!avoid) return { x, z };
+    if (avoidOnly) {
+      const c0 = g.worldToCell(x, z);
+      if (!g.inBounds(c0.i, c0.j) || !avoid[g.idx(c0.i, c0.j)]) return { x, z };
+    }
     const free = (px, pz) => { const c = g.worldToCell(px, pz); return g.isWalkable(c.i, c.j, opts); };
-    if (!avoid || free(x, z)) return { x, z };
+    if (free(x, z)) return { x, z };
     const d = hypot2(this.x - x, this.z - z);
     if (d < 1e-3) return { x, z };
     const ux = (this.x - x) / d, uz = (this.z - z) / d;
@@ -1045,15 +1052,16 @@ export class Unit extends Entity {
     // body — M18's, M20's, M11's — had him stopped at its foot the first frame up)
     // (nor his last 1.5 m to a ladder's foot, the ladder his next leg: the structure it is built onto — M2's MG
     // platforms, whose solid takes in their ladder — stopped him short of it, climbable only from that very spot)
-    const skip = !hasObstacles(w) || !this.alive || HIDDEN_STATES.has(this.state) || this.vehicle || this.y > 1
+    const skip = !hasObstacles(w) || !this.alive || HIDDEN_STATES.has(this.state) || this.vehicle
       || st === 'swim' || st === 'dive' || this._ladder || this._toLadderFoot(1.5);
     if (skip) { this._bodyPrev = null; return; }
     const ign = this._bodyIgnore();
-    const g = bodyGap(w, this.x, this.z, this.heading, st, ign);
+    const uy = this.y ?? 0, raised = uy > 1;
+    const g = bodyGap(w, this.x, this.z, this.heading, st, ign, uy, raised);
     if (g === Infinity) { this._bodyBlockT = 0; return this._keepBodyPrev(); }
     if (P && P.stance !== st && g < STOP_MARGIN) {
       // lying down (or getting up) here: the body falls along the heading, so pick the nearest clear one
-      const cp = clearPose(w, this.x, this.z, this.heading, st, { sweep: false, maxDist: 1.5, ignore: ign });
+      const cp = clearPose(w, this.x, this.z, this.heading, st, { sweep: false, maxDist: 1.5, ignore: ign, y: uy, dynamicOnly: raised });
       if (cp) { this.x = cp.x; this.z = cp.z; this.heading = cp.heading; this.prevHeading = cp.heading; }
       return this._keepBodyPrev();
     }
@@ -1061,11 +1069,11 @@ export class Unit extends Entity {
     // a jump no step makes (setPosition, a script or a load placing him): not a step to undo — placed inside a solid,
     // he is put at the nearest pose clear of it
     if (hypot2(this.x - P.x, this.z - P.z) > 1.5) {
-      const cp = g < 0 && clearPose(w, this.x, this.z, this.heading, st, { sweep: false, maxDist: 1.5, ignore: ign });
+      const cp = g < 0 && clearPose(w, this.x, this.z, this.heading, st, { sweep: false, maxDist: 1.5, ignore: ign, y: uy, dynamicOnly: raised });
       if (cp) { this.x = cp.x; this.z = cp.z; this.heading = cp.heading; this.prevHeading = cp.heading; }
       return this._keepBodyPrev();
     }
-    const gPrev = bodyGap(w, P.x, P.z, P.heading, st, ign);
+    const gPrev = bodyGap(w, P.x, P.z, P.heading, st, ign, uy, raised);
     if (g >= gPrev - 1e-3) return this._keepBodyPrev(); // not deeper (a vehicle came to him, or he is getting out)
     const need = Math.min(MOVE_MARGIN, gPrev);
     const c = Math.cos(P.heading), s = Math.sin(P.heading), front = st === 'crawl' || st === 'downed' ? 0.6 : 0;
@@ -1102,7 +1110,7 @@ export class Unit extends Entity {
     if (wp && mt && !(pr && pr.t > 3)) {
       const want = Math.atan2(wp.z - P.z, wp.x - P.x) + (this.moveHeadingOffset || 0);
       if (hypot2(wp.x - P.x, wp.z - P.z) > 0.05 && Math.abs(angleDiff(P.heading, want)) > 0.35) {
-        const e = 0.05, gg = (dx, dz) => bodyGap(w, P.x + dx, P.z + dz, P.heading, st, ign);
+        const e = 0.05, gg = (dx, dz) => bodyGap(w, P.x + dx, P.z + dz, P.heading, st, ign, uy, raised);
         const gx = gg(e, 0) - gg(-e, 0), gz = gg(0, e) - gg(0, -e), gl = hypot2(gx, gz), bs = Math.max(sl, this.speed * dt);
         if (gl > 1e-4) {
           const bx = P.x + (gx / gl) * bs, bz = P.z + (gz / gl) * bs;
@@ -1115,7 +1123,7 @@ export class Unit extends Entity {
     for (const [x, z, h, moved, slide] of cands) {
       if (moved || front) { if (!w.grid.walkableAt(x, z)) continue; }
       if (slide && !w.grid.walkableLine?.(P.x, P.z, x, z)) continue;
-      if (bodyGap(w, x, z, h, st, ign) >= need) { pick = [x, z, h, moved, slide]; break; }
+      if (bodyGap(w, x, z, h, st, ign, uy, raised) >= need) { pick = [x, z, h, moved, slide]; break; }
     }
     if (pick?.[4]) {
       const d = hypot2(mt.x - pick[0], mt.z - pick[1]);
@@ -1135,7 +1143,7 @@ export class Unit extends Entity {
         if (n > 3 || !t || !this.moveTo(t.x, t.z, { run, onArrive: cb })) {
           this.stop();
           this._bodyRepaths = 0;
-          const cp = st === 'crawl' || st === 'downed' ? clearPose(w, this.x, this.z, this.heading, st, { maxDist: 0, ignore: ign }) : null;
+          const cp = st === 'crawl' || st === 'downed' ? clearPose(w, this.x, this.z, this.heading, st, { maxDist: 0, ignore: ign, y: uy, dynamicOnly: raised }) : null;
           if (cp) { this.heading = cp.heading; this._turnInPlace = true; } // given up: at least lie clear of it where he is
           // a commando's walk order that ends here says so (never a man who just stops: "can't get there", Commando.issue)
           if (this.faction === 'player' && !this.pendingAbility && !this.currentAction) w.events?.emit('message', { text: `${this.nickname || this.role}: can't get there.`, kind: 'warn', unit: this });
@@ -1279,12 +1287,24 @@ export class Unit extends Entity {
     if (this._trackOff) { // (no arrival this step: an arrival baked the lane into where he stopped, _arrive)
       this._trackOff = null;
       if (this.path) {
+        const px0 = this.x, pz0 = this.z;
         this._applyCurve(dt);
         // a curve that ends abruptly (a re-path mid-corner, a patrol's next leg) hands its offset to the lane, which
         // eases it out: the body never jumps
         if (hypot2(this._curveX - cx0, this._curveZ - cz0) > 0.02) { this._laneX += cx0 - this._curveX; this._laneZ += cz0 - this._curveZ; }
         this._applyLane(av, dt);
         this._keepApart(av, x0, z0, stride, dt);
+        // Never allow lateral curve/lane/crowd offsets to push a path-following unit into a solid wall/building/fence cell.
+        if (w?.grid && this.stance !== 'dive' && !climbing && !usedLink && (this.x !== px0 || this.z !== pz0)) {
+          const g = w.grid;
+          const ic = g.worldToCell(this.x, this.z);
+          if (g.inBounds(ic.i, ic.j)) {
+            const kk = g.idx(ic.i, ic.j);
+            if (g.block[kk] !== B.NONE && !g.bridge[kk]) {
+              this.x = px0; this.z = pz0; this._curveX = 0; this._curveZ = 0; this._laneX = 0; this._laneZ = 0;
+            }
+          }
+        }
       } else { this.x += lx0; this.z += lz0; }
     }
     // Hard wall / solid / level-jump guard for direct steering (`sp`, which bypasses findPath): a steer step from an
@@ -1904,10 +1924,11 @@ export class Unit extends Entity {
     // a man lying down stops with the whole body clear of vehicle hulls: turned parallel in place when the turn
     // sweeps clear, else a short crawl to the nearest free spot first
     const w = this.world, st = this.stance;
-    if (!this._settled && (st === 'crawl' || st === 'downed') && hasObstacles(w) && !(this.y > 1)
-      && bodyGap(w, this.x, this.z, this.heading, st, this._bodyIgnore()) < STOP_MARGIN) {
+    const uy = this.y ?? 0, raised = uy > 1;
+    if (!this._settled && (st === 'crawl' || st === 'downed') && hasObstacles(w)
+      && bodyGap(w, this.x, this.z, this.heading, st, this._bodyIgnore(), uy, raised) < STOP_MARGIN) {
       this._settled = true;
-      const cp = clearPose(w, this.x, this.z, this.heading, st, { maxDist: 1.5 });
+      const cp = clearPose(w, this.x, this.z, this.heading, st, { maxDist: 1.5, y: uy, dynamicOnly: raised });
       // (_turnInPlace: the shown body pivots about his hips like the sweep checked here, not about the chest)
       if (cp && !cp.moved) { this.heading = cp.heading; this._turnInPlace = true; }
       else if (cp) {

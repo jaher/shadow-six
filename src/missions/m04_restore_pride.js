@@ -119,9 +119,10 @@ const HQ = [
   { id: 'arch', type: 'ruins', variant: 'stone_arch', x: ARCH.x, z: ARCH.z, rot: deg(135), w: 5.6, d: 0.9, h: 4.5, block: 0,
     nav: false, clip: false, asset: 'arch_gate_granite_no' }, // art pass: the granite arch (its rubble twin when `arch_fall` brings it down) // the gap stays open at ground level: no walkable library top (it would open the fence
   // ends), no visual nav block across the passage; its pillars stand on the fence ends, already blocked
-  // outer masonry wall with an iron railing; its gate between the two gatehouses
+  // outer masonry wall with an iron railing; its gate between the two gatehouses (starts at garr1's SE face so it stays
+  // contiguous without cutting into garr1, tent1, tent2, or jail_hut)
   { id: 'wall_outer', type: 'wall', variant: 'masonry_railing', mat: 'plaster', h: 4.0, width: 0.6,
-    segments: [[[100, 7.5], [127, 32], [107.3, 52.3]], [[97.5, 60], [76, 83]]] },
+    segments: [[[101.8, 9.15], [127, 32], [107.3, 52.3]], [[97.5, 60], [76, 83]]] },
   { id: 'gh_a', type: 'hut', variant: 'gatehouse_double_wall', x: 105.8, z: 53.8, rot: deg(45), w: 3, d: 3, h: 5 },
   { id: 'gh_b', type: 'hut', variant: 'gatehouse_double_wall', x: 99.0, z: 58.5, rot: deg(45), w: 3, d: 3, h: 5 },
   // boom barrier (auto for enemy vehicles: left up; never a barrier to men on foot; an explosion breaks it)
@@ -134,8 +135,8 @@ const HQ = [
   // (art pass 2: a Norwegian timber hut that fits its 4.5 × 5 m footprint, relay_station_no; the log cabin it drew was
   // squeezed to 72 % and still ran 1.7 m past its footprint, its gable porch and roof snow into house_a's W wall)
   { id: 'house_b', type: 'hut', variant: 'timber_shed', asset: 'relay_station_no_snow', x: 90.0, z: 24.5, rot: deg(42), w: 4.5, d: 5, h: 4, enterable: true },
-  { id: 'tent1', type: 'tent', variant: 'tent_large_barrack', x: 108.5, z: 17, rot: deg(42), w: 5, d: 4, h: 3, destructible: true, hp: 60 },
-  { id: 'tent2', type: 'tent', variant: 'tent_large_barrack', x: 113.5, z: 22.5, rot: deg(42), w: 5, d: 4, h: 3, destructible: true, hp: 60 },
+  { id: 'tent1', type: 'tent', variant: 'tent_large_barrack', x: 106.7, z: 18.8, rot: deg(42), w: 5, d: 4, h: 3, destructible: true, hp: 60 },
+  { id: 'tent2', type: 'tent', variant: 'tent_large_barrack', x: 111.7, z: 24.1, rot: deg(42), w: 5, d: 4, h: 3, destructible: true, hp: 60 },
   // (art pass: 2.6 m E of the dossier's (62, 12), clear of the fjord cliff's crest it straddled)
   { id: 'henhouse', type: 'hut', variant: 'henhouse', x: 64.6, z: 12, rot: 0, w: 3, d: 2, h: 2, destructible: true, hp: 30, asset: 'henhouse_no', nav: false },
   // the jetty: shed at the stair head, timber stair down the cliff, pier deck, low landing stage, MG nest
@@ -154,7 +155,7 @@ const HQ = [
   // single pines in and around the compound (the stair-head one sits off r0's loop point (70.4, 58.9)); the first stands
   // where the placement moved the dossier's (61, 22), clear of the cliff's crest, pinned there (art pass 2: the cliff's
   // drawing must not move it)
-  ...[[64.784, 23.444, true], [63, 34], [60.5, 44], [72, 46.5], [70.5, 53], [68.3, 61.8], [66, 66], [97, 71], [107, 4], [119, 14], [120, 40], [125, 46],
+  ...[[64.784, 23.444, true], [63, 34], [60.5, 44], [72, 46.5], [70.5, 53], [68.3, 61.8], [66, 66], [94.8, 72.8], [107, 4], [119, 14], [120, 40], [125, 46],
     [122, 52], [117, 57], [112, 61]].map(([x, z, fixed], k) => ({ type: 'pine', x, z, r: 0.45, h: 9 + (k % 5), seed: 401 + k, ...(fixed ? { fixed } : {}) })),
 ];
 
@@ -240,7 +241,7 @@ const forest = (id, points, box, n, seed) => [
 
 const NE_BANK = [
   // jail hut outside the outer wall (garrison of 5 + the jail for every patrol; a bomb razes it)
-  { id: 'jail_hut', type: 'barracks', variant: 'jail_cell', x: 95.3, z: 65.2, rot: deg(45), w: 5, d: 4, h: 3.5, flag: true, garrison: true,
+  { id: 'jail_hut', type: 'barracks', variant: 'jail_cell', x: 97.1, z: 66.9, rot: deg(45), w: 5, d: 4, h: 3.5, flag: true, garrison: true,
     jail: true, door: 0, destructible: true, hp: 100, enterable: true, asset: 'jail_guardhouse_no', nav: false },
   // the RAF air-drop: crate + white parachute canopy spread N (no block). Art pass 2 (art/m04-dressing.js): the supply
   // crates painted RAF green and stencilled, snow on their lids and drifted round them, and the canopy dragged out by the
@@ -274,7 +275,7 @@ const DRESSING = [
   // the HQ staff car and a despatch rider's BMW combination parked by the villa's W wall (seen past it, not hidden behind)
   { id: 'kw_villa', type: 'crates', variant: 'vehicle_parked', label: 'Staff car', x: 66, z: 25, rot: deg(90), w: 3.8, d: 1.6, h: 1.4, block: 1, fixed: true, vehicleArt: 'kubelwagen' },
   { id: 'moto_villa', type: 'crates', variant: 'vehicle_parked', label: 'Motorcycle', x: 65.8, z: 19.6, rot: deg(90), w: 2.4, d: 1.7, h: 1.1, block: 1, fixed: true, vehicleArt: 'r75_sidecar' },
-  logs('logs_hb', 86.3, 21.2, 42), logs('logs_jail', 99.5, 67.5, 45),
+  logs('logs_hb', 86.3, 21.2, 42), logs('logs_jail', 101.2, 69.0, 45),
   // (art pass 2: a crib of creosoted sleepers, art/m04-dressing.js; it drew as a log pile)
   { id: 'sleepers_y', type: 'crates', variant: 'sleeper_stack', label: 'Sleepers', x: 14.5, z: 128.5, rot: deg(40), w: 3, d: 1.5, h: 1, block: 1, fixed: true },
   { id: 'drums_corr', type: 'barrels', variant: 'inert_stack', x: 116.6, z: 26.3, rot: deg(42), w: 2.4, d: 2, h: 1, block: 1, fixed: true },
@@ -304,9 +305,9 @@ const STRUCTURES = [...HQ, ...INLET, ...SW_BANK, ...NE_BANK, ...DRESSING];
 const TRUCK_ROUTE = [
   P(198, 110.3, 15), P(175.1, 87.8), P(TRUCK_STOPS.A.x, TRUCK_STOPS.A.z, 1),
   P(165, 77.5), P(153, 65.5), P(148.8, 61.4), P(143.3, 59.1), P(137.8, 59.8), P(132.5, 63.8), P(127.4, 68.4), P(121.7, 70.2), P(115.2, 68.3),
-  P(109.4, 63.9), P(104, 58), P(97.4, 51.4), P(90.8, 44.7), P(90.1, 43), P(90, 39.9), P(90.6, 36.7), P(90.5, 34.4), P(88.7, 32),
+  P(111.0, 65.0), P(107.0, 61.0), P(104, 58), P(97.4, 51.4), P(90.8, 44.7), P(90.1, 43), P(90, 39.9), P(90.6, 36.7), P(90.5, 34.4), P(88.7, 32),
   P(TRUCK_STOPS.B.x, TRUCK_STOPS.B.z, 1),
-  P(90.6, 36.5), P(90.2, 43.2), P(94.9, 48.7), P(102.9, 56.7), P(106.4, 61), P(115, 68.2), P(121.7, 70.3), P(127.2, 68.1), P(137.3, 59.8),
+  P(90.6, 36.5), P(90.8, 44.8), P(94.8, 48.8), P(97.4, 51.4), P(104, 58), P(107.0, 61.0), P(115, 68.2), P(121.7, 70.3), P(127.2, 68.1), P(137.3, 59.8),
   P(143.3, 59), P(149.1, 61.6), P(165, 77.5), P(TRUCK_STOPS.C.x, TRUCK_STOPS.C.z, 1), P(186, 98.5),
 ];
 
@@ -402,7 +403,7 @@ const SW_ENEMIES = [
 ];
 
 /** The courier's ride: to the bike, round the bridge-head grove, along the road to the jail hut; he fires REXT at its door. */
-export const COURIER_RUN = [[122.2, 114.8], [133.1, 104.1], [125.5, 83.6], [105.5, 70.7], [97.8, 72.4], [96.6, 72.5], [96.7, 74.2], [98.5, 73.5], [97.2, 69.2]];
+export const COURIER_RUN = [[122.2, 114.8], [133.1, 104.1], [125.5, 83.6], [105.5, 70.7], [97.8, 72.4], [96.6, 72.5], [96.7, 74.2], [98.5, 73.5], [99.0, 70.9]];
 
 const NE_ENEMIES = [
   // the motorcycle courier at the E bridge head (Prima 20): never fires; on anything suspicious he rides for the
@@ -500,7 +501,7 @@ const BARRACKS = {
   ] },
   // CASA_CARCEL: PAT_REAC_SIDECAR — the courier's patrol, out to the bridge head (silent)
   jail_hut: { pool: 5, squads: [{ id: 'r4', event: 'REXT', size: 3, regen: false, exitVel: 1.5, loopVel: 1.8, sweep: 60,
-    exitRoute: pts([[97.2, 69.2]], 1.5),
+    exitRoute: pts([[99.0, 70.9]], 1.5),
     loop: pts([[134.1, 90.4], [134.2, 96.8], [131.9, 102.7], [127.7, 108.2], [122.8, 110.8], [117.6, 111.2], [113.8, 109], [109.9, 100], [107.7, 85],
       [110.6, 78.1], [117.9, 75.7], [126.6, 77.3]]) }] },
 };
