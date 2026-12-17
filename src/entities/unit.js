@@ -1287,24 +1287,12 @@ export class Unit extends Entity {
     if (this._trackOff) { // (no arrival this step: an arrival baked the lane into where he stopped, _arrive)
       this._trackOff = null;
       if (this.path) {
-        const px0 = this.x, pz0 = this.z;
         this._applyCurve(dt);
         // a curve that ends abruptly (a re-path mid-corner, a patrol's next leg) hands its offset to the lane, which
         // eases it out: the body never jumps
         if (hypot2(this._curveX - cx0, this._curveZ - cz0) > 0.02) { this._laneX += cx0 - this._curveX; this._laneZ += cz0 - this._curveZ; }
         this._applyLane(av, dt);
         this._keepApart(av, x0, z0, stride, dt);
-        // Never allow lateral curve/lane/crowd offsets to push a path-following unit into a solid wall/building/fence cell.
-        if (w?.grid && this.stance !== 'dive' && !climbing && !usedLink && (this.x !== px0 || this.z !== pz0)) {
-          const g = w.grid;
-          const ic = g.worldToCell(this.x, this.z);
-          if (g.inBounds(ic.i, ic.j)) {
-            const kk = g.idx(ic.i, ic.j);
-            if (g.block[kk] !== B.NONE && !g.bridge[kk]) {
-              this.x = px0; this.z = pz0; this._curveX = 0; this._curveZ = 0; this._laneX = 0; this._laneZ = 0;
-            }
-          }
-        }
       } else { this.x += lx0; this.z += lz0; }
     }
     // Hard wall / solid / level-jump guard for direct steering (`sp`, which bypasses findPath): a steer step from an
