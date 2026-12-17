@@ -5,7 +5,8 @@
  *
  *   CLOSED  any one-finger touch that lifts opens it; it STAYS open after the finger lifts.
  *   OPEN    TAP (moves < tapPx)  = close it again ("tap again hides it");
- *           ONE-FINGER DRAG       = move the view: the black view rectangle follows the finger (never closes);
+ *           ONE-FINGER DRAG       = move the view: horizontal drag is flipped (drag left = view east, so the black view
+ *                                   rectangle moves opposite the finger horizontally); vertical stays direct (never closes);
  *           TWO FINGERS           = pinch to zoom the sketch (never zooms the page, never closes).
  *
  * A gesture that ever became a drag or a pinch can no longer end as a tap. The dog-ear (BRIEFING NOTES) is a plain
@@ -69,7 +70,7 @@ export class NotebookFingers {
     }
     if (this.mode === 'press' && Math.hypot(x - p.x0, y - p.y0) > this.cfg.tapPx) {
       this.mode = 'drag';
-      // the whole way from where the finger landed, so the rectangle stays under it
+      // the whole way from where the finger landed, so no movement before tapPx is dropped
       return open ? [{ type: 'pan', dx: x - p.x0, dy: y - p.y0 }] : [];
     }
     if (this.mode === 'drag' && open && (dx || dy)) return [{ type: 'pan', dx, dy }];

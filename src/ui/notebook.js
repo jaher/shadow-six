@@ -124,14 +124,14 @@ export class Notebook {
     return isFingerPointer(e) || performance.now() - this._fingerT < 800;
   }
 
-  /** Drag on the open sketch: move the view so its rectangle follows the finger (CSS px on the page). */
+  /** Drag on the open sketch: horizontal drag is flipped (drag left = view east; square moves opposite the finger horizontally); vertical stays direct. */
   panView(dxPx, dyPx) {
     const r = this.page.getBoundingClientRect();
     const cam = this.hud.game.cameraController;
     if (!r.width || !r.height || !cam?.panBy) return;
     const v = this.window();
     if (cam.tracking) cam.untrack(); // the finger takes the camera back (as a drag on the map does)
-    cam.panBy((dxPx / r.width) * v.w, (dyPx / r.height) * v.d);
+    cam.panBy(-(dxPx / r.width) * v.w, (dyPx / r.height) * v.d);
   }
 
   setZoom(z) {

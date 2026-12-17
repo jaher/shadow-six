@@ -482,14 +482,14 @@ async function notebookStage(c) {
   t(!clear.covered.length && !clear.hidden && clear.inView, `${tag}: no HUD control covers the open notebook map (${JSON.stringify(clear)})`);
   t(clear.page.w >= 100 && clear.page.h >= 120, `${tag}: the open notebook map stays readable (${clear.page.w} × ${clear.page.h} px)`);
   await page.evaluate(() => { window.__game.game.hud.notebook.root.style.transition = ''; });
-  // --- ONE-FINGER DRAG on the open map moves the view (the rectangle follows the finger); it stays open
+  // --- ONE-FINGER DRAG on the open map moves the view (horizontal flipped: drag left = view east; vertical direct: drag down = view south); it stays open
   n = await NB();
   const cam0 = n.cam;
-  await c.drag([n.page.x - 20, n.page.y], [n.page.x + 20, n.page.y + 10], 8, 16);
+  await c.drag([n.page.x + 20, n.page.y], [n.page.x - 20, n.page.y + 10], 8, 16);
   await page.waitForTimeout(100);
   await tick();
   n = await NB();
-  t(n.open && n.cam.x > cam0.x + 1 && n.cam.z > cam0.z, `${tag}: a drag on the open notebook moves the view east / south and keeps it open (${cam0.x.toFixed(1)},${cam0.z.toFixed(1)} → ${n.cam.x.toFixed(1)},${n.cam.z.toFixed(1)})`);
+  t(n.open && n.cam.x > cam0.x + 1 && n.cam.z > cam0.z, `${tag}: a left/down drag on the open notebook moves the view east / south and keeps it open (${cam0.x.toFixed(1)},${cam0.z.toFixed(1)} → ${n.cam.x.toFixed(1)},${n.cam.z.toFixed(1)})`);
   // --- PINCH on the open notebook zooms the sketch, not the page or the game view
   const z0 = n.zoom, gz = n.cam.zoom;
   await c.pinch([n.page.x, n.page.y], 30, 70);

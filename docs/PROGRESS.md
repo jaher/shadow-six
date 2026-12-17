@@ -2653,3 +2653,20 @@ User: "Shadow six make sure collision detection is flawless and people cannot cr
   - Real-browser Debug Video walkthrough on `m09` after firing `RINT` alarm + in-place reset verified past old `74.27 s` crash point (`91.75 s`, `0/0`) through `WIN` (`765.72 s`, `0/0`, `18` killed, all 3 Panzer IVs wrecked).
   - Chromium V8 unit suites: **130/130 GREEN** (`video-incremental` 5/5, `walkthrough-hide-bar` 2/2, `interfaces` 10/10, `navcache-print` 3/3, `m09` 20/20, `save-determinism` 2/2, `bodies-save` 5/5, `ai-body-alarm` 12/12, `alarm-route-multi` 2/2, `replay-fixes-1` 13/13, `replay-fixes-2` 6/6, `replay-fixes-3` 4/4, `solution-replay` 14/14, `vehicles` 32/32). Sandbox lacks native Node 24 for `tools/ci/check.sh` (host runs full gate before push).
   - Evidence (local only, zero images in git): `~/placement-audit-screenshots/solutions-audit/` (`m09-01-past-crash-t85.png`, `m09-02-video-win.png`).
+
+## 2026-12-17: Notebook minimap — flip horizontal drag direction (`notebook-minimap-drag`)
+- User order: notebook minimap horizontal drag felt reversed (*"Moving square to left makes the view move to right"*); user chose to flip horizontal drag so dragging left moves the view east (`+x`), keeping vertical drag unchanged.
+- **Changes (UI touch input only; zero gameplay, LOS, detection, navgrid, graphics, or solution changes):**
+  - `src/ui/notebook.js`: Flipped horizontal sign in `Notebook.prototype.panView(dxPx, dyPx)` to `cam.panBy(-(dxPx / r.width) * v.w, (dyPx / r.height) * v.d)` (vertical unchanged) and updated JSDoc comment.
+  - `src/ui/notebook-touch.js`: Updated header and drag comments to describe the flipped horizontal behaviour honestly (drag left = view east, square moves opposite the finger horizontally; vertical stays direct).
+  - `tests/unit/notebook-touch.test.mjs`: Added unit test directly exercising `Notebook.prototype.panView()` for drag left (`+x` east), drag right (`-x` west), drag down (`+z` south), `2×` zoom scaling, and camera untrack.
+  - `tests/touch-game-flow.mjs`: Updated Stage 2c notebook drag assertion to drag left+down (`-40 px, +10 px`) and verify camera moves east/south (`cam.x > cam0.x + 1 && cam.z > cam0.z`).
+- **Verify & Gates.**
+  - Solutions: untouched (all 29 missions as-is; UI touch-drag sign only).
+  - Chromium V8 unit suites: **55/55 GREEN** (`notebook-touch` 10/10, `touch-camera` 4/4, `camera` 5/5, `camera-yaw` 22/22, `camera-hud` 4/4, `interfaces` 10/10). Sandbox lacks native Node 24 for `tools/ci/check.sh` (host runs full gate before push/PR/merge).
+  - Real-browser touch verification (`m01`, `1024×640` mobile/touch emulation, notebook page `175×215 px`):
+    - Initial target: `(39.76, 39.12)`
+    - Drag LEFT (`-40 px`): `(39.76, 39.12) → (54.62, 39.12)` (`+14.86 m` east, `0.00 m` vertical drift)
+    - Drag RIGHT (`+40 px`): `(54.62, 39.12) → (39.76, 39.12)` (`-14.86 m` west)
+    - Drag DOWN (`+25 px`): `(39.76, 39.12) → (39.76, 59.00)` (`+19.88 m` south, vertical unchanged)
+  - Evidence (local only, zero images in git): `~/placement-audit-screenshots/notebook-minimap-drag/` (`01-before-drag.png`, `02-after-drag-left-view-east.png`).
