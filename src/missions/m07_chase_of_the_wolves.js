@@ -110,8 +110,9 @@ const CLIFFS = [
 
 const BUILDINGS = [
   { id: 'hangar_nw', type: 'hangar', variant: 'quonset_hangar', x: 19, z: 26, rot: 0, w: 16, d: 11, h: 7, asset: 'nissen_hut' },
-  // (art: the cabin mirrored N-S so its door is on the N face, W end, where the hideout door is)
-  { ...house('hut_gate', 22, 56.5, 10, 6, 4, [18.5, 52.5], 'barracks_rendered_hip'), asset: 'log_cabin_b_snow', artMirror: 'z' },
+  // (art: the cabin mirrored N-S so its door is on the N face, W end, where the hideout door is; kept clear north of w_outer
+  // so the perimeter wall stays contiguous from the west edge to gate_n)
+  { ...house('hut_gate', 22.1, 51.6, 6.8, 4.6, 4, [19.5, 48.6], 'barracks_rendered_hip'), asset: 'log_cabin_b_snow', artMirror: 'z' },
   // the three garrisons (Kildread's "3 Bunkers"); a bomb or a barrel empties them for good (§4.9)
   { id: 'barr_dock', type: 'barracks', variant: 'barracks_rendered_hip', x: 10.5, z: 77, rot: 0, w: 11, d: 8, h: 6, mat: 'plaster',
     flag: true, garrison: true, destructible: true, hp: 100, door: Math.PI / 2, asset: 'barracks_c_snow' },
@@ -256,7 +257,7 @@ const DRESSING = [
   { id: 'drums_hg', type: 'barrels', variant: 'inert_stack', x: 9.5, z: 34, rot: 0, w: 2.4, d: 2, h: 1, block: 1, fixed: true },
   dress('cart_hg', 8, 24, 90, 2, 1.2, CART),
   // the W base: firewood by the gate hut and the dock barracks, the middle barracks' despatch rider
-  dress('logs_hut', 24, 51, 0, 3, 1.5, LOGS),
+  dress('logs_hut', 22.2, 47.6, 0, 3, 1.5, LOGS),
   dress('logs_bd', 3.2, 84.5, 90, 3, 1.5, LOGS),
   dress('moto_bm', 72, 76, 90, 2.4, 1.7, parked('r75_sidecar', 'Motorcycle')),
   // the dock yard: drums and cargo by the crane

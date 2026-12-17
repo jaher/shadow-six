@@ -472,7 +472,7 @@ export const STAGES = [
     // (the Spy — a sergeant on the road — walks out to u2 and talks to him from the road: u2 turns his back on the lane.
     // Tonino stands by Hollis, who stays with him)
     await D.stance('tonino', 'stand');
-    await D.go('tonino', hollis.x + 0.5, hollis.z + 0.5, { tol: 0.4 });
+    await D.go('tonino', hollis.x + 0.5, hollis.z - 0.5, { tol: 0.5 });
     await D.go('spy', GROUP_WAIT[0], GROUP_WAIT[1] - 3, { tol: 0.5 });
     await D.until(() => nearestTo(hollis) !== spy, 10, 'Hollis with Tonino');
     await walkTo(D, 'spy', SPY_U2[0], SPY_U2[1], { label: 'the Spy, a sergeant, along Via Alta to u2', disguise: 'sergeant', horizon: 90, keepWalker: 2, keep: 1 });

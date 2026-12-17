@@ -201,25 +201,25 @@ const TO_GATE = [[27.5, 52.5], [30.4, 58], [29.8, 61.5]];
 const GATE_IN = [[28.4, 66.2], [27, 67.6]];
 const LINE_AT = [19.6, 66.8];
 /** out of the walled corner by the inlet through the gap beside the gate hut, to the line */
-const WEDGE_OUT = [[20.3, 60.8], [20.2, 62.5], LINE_AT];
+const WEDGE_OUT = [[19.8, 60.1], [20.5, 61.0], [20.2, 62.5], LINE_AT];
 /** the Spy's way in: a spot just N of the wall's foot by the gate where she lies (only patrol 13 at its W stop sees a
  * man lying there; the very foot of the wall is in e16's look up the yard), and from there three clicks: past the gate
  * (no stop in the gateway: a crawler's body sticks there), to the gap at the end of the lower wall, deep into the walled
  * corner; SQUARE_UP: the s she lies there settling and stepping round to face the gate (about 2.5 s) */
-const GATE_WAIT = [30.4, 60.0], SPY_PASS = [[26.5, 67.5], [20.3, 60.6], [17, 61.2]], SQUARE_UP = 3;
+const GATE_WAIT = [30.5, 59.7], SPY_PASS = [[26.5, 67.5], [20.3, 60.6], [17, 61.2]], SQUARE_UP = 3;
 /** how she crawls those three legs squared up by the wall, [x, z, t] every 0.5 s, measured in the game: from the same
- * spot and heading (30.25, 60.42, h118) every time, whatever way she came; she sticks 3.5 s turning in gate_n's slanting
+ * spot and heading every time, whatever way she came; she sticks ~1.5 s turning in gate_n's slanting
  * gap, swings out W round the turn inside it, and is deep in the corner 28 s after setting off (a player's slower clicks
  * at the two later legs: up to 0.7 s later) */
-const SPY_PASS_MODEL = [[30.25, 60.42, 0], [30.16, 60.86, 0.5], [30.07, 61.3, 1], [29.98, 61.75, 1.5], [29.89, 62.19, 2], [29.8, 62.63, 2.5],
-  [29.7, 63.07, 3], [29.61, 63.51, 3.5], [29.52, 63.95, 4], [29.43, 64.39, 4.5], [29.34, 64.83, 5], [29.2, 65.24, 5.5], [28.92, 65.58, 6],
-  [28.54, 65.75, 6.5], [28.37, 65.88, 7], [28.36, 65.91, 7.5], [28.36, 65.91, 8], [28.33, 65.92, 8.5], [28.31, 65.91, 9], [28.26, 66.21, 9.5],
-  [27.99, 66.52, 10], [27.67, 66.83, 10.5], [27.34, 67.13, 11], [26.96, 67.34, 11.5], [26.58, 67.57, 12], [26.23, 67.85, 12.5], [25.89, 68.14, 13],
-  [25.47, 68.25, 13.5], [25.09, 68.09, 14], [24.77, 67.77, 14.5], [24.45, 67.45, 15], [24.26, 67.09, 15.5], [24.17, 66.67, 16], [23.89, 66.32, 16.5],
-  [23.6, 65.97, 17], [23.31, 65.63, 17.5], [23.03, 65.28, 18], [22.74, 64.94, 18.5], [22.45, 64.59, 19], [22.16, 64.24, 19.5], [21.89, 63.89, 20],
-  [21.67, 63.51, 20.5], [21.48, 63.1, 21], [21.31, 62.68, 21.5], [21.14, 62.27, 22], [20.97, 61.85, 22.5], [20.79, 61.43, 23], [20.62, 61.02, 23.5],
-  [20.44, 60.61, 24], [20.18, 60.29, 24.5], [19.75, 60.25, 25], [19.3, 60.26, 25.5], [18.89, 60.4, 26], [18.47, 60.58, 26.5], [18.06, 60.75, 27],
-  [17.64, 60.93, 27.5], [17.23, 61.1, 28]];
+const SPY_PASS_MODEL = [[30.18, 60.34, 0], [30.1, 60.77, 0.5], [30.01, 61.21, 1], [29.93, 61.65, 1.5], [29.85, 62.09, 2], [29.76, 62.53, 2.5],
+  [29.68, 62.98, 3], [29.6, 63.42, 3.5], [29.51, 63.86, 4], [29.43, 64.3, 4.5], [29.35, 64.74, 5], [29.23, 65.16, 5.5], [28.99, 65.51, 6],
+  [28.63, 65.74, 6.5], [28.38, 65.85, 7], [28.36, 65.94, 7.5], [28.33, 65.91, 8], [28.31, 65.94, 8.5], [28.25, 66.25, 9], [27.96, 66.55, 9.5],
+  [27.64, 66.86, 10], [27.31, 67.15, 10.5], [26.93, 67.36, 11], [26.53, 67.57, 11.5], [26.16, 67.82, 12], [25.78, 68.06, 12.5], [25.41, 68.31, 13],
+  [25.03, 68.56, 13.5], [24.64, 68.75, 14], [24.22, 68.68, 14.5], [23.89, 68.39, 15], [23.57, 68.07, 15.5], [23.25, 67.75, 16], [22.94, 67.44, 16.5],
+  [22.62, 67.12, 17], [22.35, 66.77, 17.5], [22.15, 66.38, 18], [22.02, 65.95, 18.5], [21.89, 65.52, 19], [21.76, 65.09, 19.5], [21.64, 64.66, 20],
+  [21.51, 64.23, 20.5], [21.38, 63.79, 21], [21.26, 63.36, 21.5], [21.13, 62.93, 22], [21.01, 62.5, 22.5], [20.88, 62.07, 23], [20.75, 61.63, 23.5],
+  [20.63, 61.2, 24], [20.48, 60.78, 24.5], [20.12, 60.52, 25], [19.76, 60.25, 25.5], [19.33, 60.4, 26], [18.91, 60.54, 26.5], [18.48, 60.69, 27],
+  [18.05, 60.84, 27.5], [17.63, 60.98, 28]];
 /** the passage is judged up to 1.5 s late (a player's hesitation at each click) with a small pad (e15, e16 and patrol 13
  * walk their beats: no prediction drift to cover) */
 const PASS_PAD = 0.4, PASS_SLACK = [-0.3, 1.5];
@@ -762,7 +762,7 @@ export const ERRANDS = [
     const spy = D.c('spy');
     const PASS = { go: SPY_PASS, model: SPY_PASS_MODEL, pad: PASS_PAD, slack: PASS_SLACK };
     const alts = [0, 5, 10, 15, 20, 25].map((w) => [{ go: [...TO_GATE.slice(0, 2), GATE_WAIT] }, { stay: SQUARE_UP + w, only: 'check' }, PASS]);
-    await timedPlan(D, 'spy', alts, { hold: 2, label: 'spy to the foot of the gate wall', maxSec: 1800, every: 1 });
+    await timedPlan(D, 'spy', alts, { hold: 2, label: 'spy to the foot of the gate wall', maxSec: 1800, every: 1, pad: 1.0 });
     // (squared up: she lies still, then two short steps towards the gate's inside)
     await D.until(() => !spy.isMoving && !spy.path, 10, 'spy lies still by the wall');
     await D.wait(0.5);

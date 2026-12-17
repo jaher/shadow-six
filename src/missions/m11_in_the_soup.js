@@ -175,7 +175,7 @@ const STRUCTURES = [
   //     drives through on one click, arch_e along the road at z ≈ 72)
   wall('wall_w1', [[15.6, 68.6], [23.2, 59.8]]), wall('wall_w2', [[27, 55.6], [28, 54.5], [33, 52.5], [34, 52.2]]),
   wall('wall_diag1', [[62, 57], [66.8, 68.9]]), wall('wall_diag2', [[69.2, 74.8], [74.5, 88], [73.5, 92.8]]),
-  wall('wall_s1', [[41, 117], [56.9, 108.9]]), wall('wall_s2', [[61.3, 105.6], [62, 105], [67, 102.5]]),
+  wall('wall_s1', [[42.2, 116.4], [56.9, 108.9]]), wall('wall_s2', [[61.3, 105.6], [62, 105], [67, 102.5]]),
   { id: 'tower_s', type: 'ruins', variant: 'wall_ruined_stone_tower', x: 66.2, z: 103.2, rot: 0, w: 3, d: 3, h: 5, block: 2, asset: 'tower_stub_ms', nav: false },
   // --- the E valley: the house by the half-track, rig_e, the Gatling nest, "the rock", hedgehogs under the mesa rim
   flat('house_e', 'hq_domed_terraced', 81.5, 67.5, 9, 7, 5, [82, 71.2], 0, { asset: 'house_domed_ms_e', nav: false }),

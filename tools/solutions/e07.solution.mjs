@@ -766,9 +766,14 @@ async function press(D) {
   // (only when the carry to the tailboard that follows the cuffs will go unseen too: a man left lying for his carry is
   // found — and freed — by the next man past. His way: north round h1's strip, PF1_WAY, then down to the lorry's tail)
   const pf1Load = loadSpot(D, 'lorry_press', PF1_WAY);
-  const takePf1 = takeClear(D, 'spy', 'pf1', [PF1_WAY, pf1Load], { lead: 6, hold: 3.5 });
+  const takePf1 = takeClear(D, 'spy', 'pf1', [PF1_WAY, pf1Load], { lead: 6, hold: 5.5 });
+  const h3 = D.get('h3');
+  const pf1Ready = Object.assign(async () => {
+    if (h3?.alive && h3.x > 63 && h3.x < 73 && (Math.cos(h3.heading) > 0.3 || Math.sin(h3.heading) > 0.3)) return false;
+    return takePf1();
+  }, { sliced: true });
   await knockOut(D, 'spy', 'pf1', { reach: 3.5, ahead: 3, quiet: 20, later: ['pr1'], maxSec: 300, label: 'at the press lorry\'s tail',
-    ready: takePf1 });
+    ready: pf1Ready });
   await carryAsPlanned(D, 'spy', 'pf1', takePf1);
   await loadCaptive(D, 'spy', 'pf1', 'lorry_press', { via: [PF1_WAY], at: pf1Load, ticks: true, label: '(the Feldwebel)' });
   D.checkpoint('B8 the Spy, in uniform, goes round the lorries\' cabs to the Feldwebel\'s back, chloroforms him, cuffs him and puts him in the back of his lorry');

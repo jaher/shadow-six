@@ -1450,10 +1450,10 @@ export function* stampBodySolidsG(world, built, groundAt = null, only = null) {
     const top = new THREE.Box3().setFromObject(b.object3d).max.y - gy;
     // (`solidOutline` / a boulder row: its real outline too — the men standing in the hollows between its rocks)
     if (BODY_SOLID_OUTLINE.has(categoryOf(b.type, b.def)) || b.def.solidOutline || Array.isArray(b.def.boulders)) {
-      for (const R of instanceRects(b.object3d, 0.15, 1.2, gy)) list.push({ owner: b.owner, R: { ...R, top } });
+      for (const R of instanceRects(b.object3d, 0.15, 1.2, gy)) list.push({ owner: b.owner, R: { ...R, top, y0: gy } });
       for (const q of (yield* planCellsG(b.object3d, { minY: 0.15, maxY: 1.2, groundY: gy, cell: 0.25, close: 0, fit: true, wade: SNOW_WADE })) || []) {
         const [p0, p1, , p3] = q, hl = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 2, hw = Math.hypot(p3[0] - p0[0], p3[1] - p0[1]) / 2;
-        if (hl > 0.01 && hw > 0.01) list.push({ owner: b.owner, R: { x: (q[0][0] + q[2][0]) / 2, z: (q[0][1] + q[2][1]) / 2, h: Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), hl, hw, top } });
+        if (hl > 0.01 && hw > 0.01) list.push({ owner: b.owner, R: { x: (q[0][0] + q[2][0]) / 2, z: (q[0][1] + q[2][1]) / 2, h: Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), hl, hw, top, y0: gy } });
       }
       continue;
     }
@@ -1491,11 +1491,15 @@ export function* stampBodySolidsG(world, built, groundAt = null, only = null) {
       if (p.id === 'post1' && tip != null) { u1 = Math.max(u1, tip); top = Math.max(top, L.pivot[1] + 0.07); }
       // (+ ARM_REACH: a post up to a man's hips or higher, where his swinging hands, arms and rifle reach past his body)
       const u = (u0 + u1) / 2, v = p.c[2], m = top > 0.9 ? ARM_REACH : 0;
-      list.push({ owner: `${b.owner}:posts`, R: { x: (d.x ?? 0) + u * tx - v * tz, z: (d.z ?? 0) + u * tz + v * tx, h: rot, hl: (u1 - u0) / 2 + m, hw: p.h[2] + m, top } });
+      const px = (d.x ?? 0) + u * tx - v * tz, pz = (d.z ?? 0) + u * tz + v * tx;
+      list.push({ owner: `${b.owner}:posts`, R: { x: px, z: pz, h: rot, hl: (u1 - u0) / 2 + m, hw: p.h[2] + m, top, y0: groundAt ? groundAt(px, pz) : 0 } });
     }
   }
   // switch stations (world/switch-station.js): the kiosk and its operating housing
-  for (const st of world.switchStations || []) if (st.L?.solid) list.push({ owner: `station:${st.sw?.tag ?? st.sw?.id}`, R: { ...st.L.solid } });
+  for (const st of world.switchStations || []) if (st.L?.solid) {
+    const R = st.L.solid;
+    list.push({ owner: `station:${st.sw?.tag ?? st.sw?.id}`, R: { ...R, y0: R.y0 ?? (groundAt ? groundAt(R.x, R.z) : 0) } });
+  }
   setStaticSolids(world, list);
   if (world._bodySolidsOff) return { count: list.length, off: null };
   const gone = world.bodySolidsGone || (world.bodySolidsGone = new Set());
