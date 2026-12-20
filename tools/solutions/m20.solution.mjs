@@ -577,6 +577,18 @@ async function boardTank(D, role, name) {
   await D.until(() => u.vehicle === tank, 40, `${role} in the tank`);
 }
 
+async function boardDirect(D, role, route, gate = null, stance = 'crawl', immediate = false) {
+  const tank = tankOf(D), u = D.c(role), door = boardPoint(tank, u), north = door.z < tank.z;
+  const near = [Math.min(door.x - 1.4, 81.3), door.z + (north ? -0.15 : 0.5)];
+  await D.stance(role, stance);
+  if (gate) await D.until(gate, 300, `${role} board moment`);
+  await D.path(role, [...route, ...(north ? [[78.5, 37], near] : [near])], { tol: 0.6, max: 180 });
+  const lag = 0.4 + 0.95 * Math.hypot(door.x - u.x, door.z - u.z);
+  if (!immediate) await untilA(D, async () => { const why = []; for (const q of [[door.x, door.z], [(u.x + 2 * door.x) / 3, (u.z + 2 * door.z) / 3]]) if (!await qrA(D, [], { mode: 'walk', from: q, delay: Math.max(0, lag - 0.8), hold: 2.0, slack: 0.4, why, margin: [4, 0.4] })) return dbg(D, why, `${role} boards`); return true; }, 200, `nobody to see ${role} climb into the tank`);
+  D.ability(role, 'enterVehicle', tank);
+  await D.until(() => u.vehicle === tank, 40, `${role} in the tank`);
+}
+
 /** Patrol 26's four (they walk a long loop through both gates and the S meadow, in file) */
 const P26 = ['p26', 'p26b', 'p26c', 'p26d'];
 /**
@@ -1502,8 +1514,8 @@ export const STAGES = [
   ])],
   ['K', 'The charge', stage([
     ['K1', async (D) => {
-      // the Sapper the same way round and up onto the W bastion terrace
       const sa = D.c('sapper');
+      // the Sapper the same way round and up onto the W bastion terrace
       await roundBarracks(D, 'sapper', [[74, 115.6], [77.5, 113.5], LEE, ...F_BACK], 'Sapper');
       await untilA(D, async () => { const why = []; return await qrA(D, [S_GW_FOOT, S_GW_UP[1]], { mode: 'crawl', from: [sa.x, sa.z], speed: 0.8, hold: 2, why, margin: [3, 0.2] }) || dbg(D, why, 'Sapper up the stairs'); }, 300, 'the stairs unwatched');
       D.order('sapper', { type: 'move', x: S_GW_TOP[0], z: S_GW_TOP[1] });
@@ -1573,10 +1585,10 @@ export const STAGES = [
         if (!memo.has(k)) memo.set(k, quietRoute(D, [], { mode: 'crawl', from: DECOY_FC, delay: k / 10, hold: 12, margin: [4, 0.4] }));
         return memo.get(k);
       };
+      const K26 = { p26: 22, p26b: 22, p26c: 22, p26d: 22 };
       // (Patrol 26's file walks round the barracks' N side looking up the flak court as his way crosses it: in the game
       // its last man made him out at the very edge of his near band — the planner forecasts a file man by his leader's
       // step, off it round a corner: his plans keep 22 m off each of the four, there and back)
-      const K26 = { p26: 22, p26b: 22, p26c: 22, p26d: 22 };
       for (const [x, z] of [[59.6, 78.8], [66, 76]]) await crawl(D, 'greenberet', x, z, { box: 5, hold: 4, crawlPad: 5, keepFrom: K26, label: `GB → (${x},${z})` });
       await crawl(D, 'greenberet', ...DECOY_FC, { box: 5, hold: 4, crawlPad: 5, goalOk: dropOk, keepFrom: K26, label: 'GB → the decoy\'s spot' });
       await untilA(D, async () => { const why = []; return await qrA(D, [], { mode: 'crawl', from: [gb.x, gb.z], delay: 0, hold: 2.2, why, margin: [4, 0.4] }) || dbg(D, why, 'the decoy'); }, 10, 'nobody to see the decoy set down');
@@ -1588,98 +1600,108 @@ export const STAGES = [
     }],
     ['L4', async (D) => {
       // the decoy beeps as the patrol walks by: the three go over and stare at it, their backs to the flak court
-      const p57 = D.get('p57');
+      const p57 = D.get('p57'), gb = D.c('greenberet');
       const dc = D.world.interactables.find((i) => i.interactKind === 'decoy' && !i.removed);
+      const roofNW = async (role, spot) => { const u = D.c(role); await D.stance(role, 'crawl'); await D.path(role, [[62, 67.4]], { tol: 0.4, max: 30 }); D.order(role, { type: 'move', x: S_GW_TOP[0], z: S_GW_TOP[1] }); await D.until(() => !u.path && !u.isMoving && (u.y || 0) > 3.5, 40, `${role} up S_GW`); await D.path(role, [[61, 52], S_NW1_FOOT], { tol: 0.4, max: 40 }); D.order(role, { type: 'move', x: S_NW1_TOP[0] - 1, z: S_NW1_TOP[1] }); await D.until(() => !u.path && !u.isMoving && Math.abs((u.y || 0) - 7) < 0.3, 40, `${role} up S_NW1`); await D.path(role, [[50, 46], S_N3_FOOT], { tol: 0.4, max: 60 }); D.order(role, { type: 'move', x: S_N3_TOP[0], z: S_N3_TOP[1] }); await D.until(() => !u.path && !u.isMoving && Math.abs((u.y || 0) - 10) < 0.3, 40, `${role} up S_N3`); await D.path(role, [spot], { tol: 0.4, max: 60 }); };
+      const waiters = (async () => { await roofNW('driver', [56, 17]); await roofNW('sapper', [66, 14.8]); })();
+      waiters.catch(() => {});
+      const toStairs = (async () => {
+      await D.until(() => Math.hypot(p57.x - gb.x, p57.z - gb.z) > 25, 300, 'Patrol 57 away from the yard');
+      // (then up and E along the roofs to lie halfway down the N range's E stairs, above e53's N halt: from the yard
+      // no crawl E to the halt is ever unseen — see L5 — but the roof is, and halfway down those stairs nobody below
+      // sees a crawling man)
+      await D.stance('greenberet', 'crawl');
+      await D.path('greenberet', [[62, 67.4]], { tol: 0.4, max: 30 });
+      D.order('greenberet', { type: 'move', x: S_GW_TOP[0], z: S_GW_TOP[1] });
+      await D.until(() => !gb.path && !gb.isMoving && (gb.y || 0) > 3.5, 40, 'GB up S_GW');
+      await D.path('greenberet', [[61, 52], S_NW1_FOOT], { tol: 0.4, max: 40 });
+      D.order('greenberet', { type: 'move', x: S_NW1_TOP[0] - 1, z: S_NW1_TOP[1] });
+      await D.until(() => !gb.path && !gb.isMoving && Math.abs((gb.y || 0) - 7) < 0.3, 40, 'GB up S_NW1');
+      await D.path('greenberet', [[50, 46], S_N3_FOOT], { tol: 0.4, max: 60 });
+      D.order('greenberet', { type: 'move', x: S_N3_TOP[0], z: S_N3_TOP[1] });
+      await D.until(() => !gb.path && !gb.isMoving && Math.abs((gb.y || 0) - 10) < 0.3, 40, 'GB up S_N3');
+      await D.path('greenberet', [[52, 15], [66, 14.8], [80, 20], [88, 28]], { tol: 0.4, max: 90 });
+      D.order('greenberet', { type: 'move', x: 90.5, z: 42.6 });
+      await D.until(() => gb.z >= 38, 60, 'GB halfway down the E stairs');
+      D.order('greenberet', { type: 'stop' });
+      })();
+      toStairs.catch(() => {}); // (awaited below, once Patrol 57 stares)
       await D.until(() => !p57.brain?.atWait && Math.hypot(p57.x - dc.x, p57.z - dc.z) < 12 && p57.x > 77, 300, 'Patrol 57 in earshot of the decoy');
+      await D.until(() => Math.hypot(p57.x - dc.x, p57.z - dc.z) > 20, 300, 'Patrol 57 walks on');
+      await D.until(() => !p57.brain?.atWait && Math.hypot(p57.x - dc.x, p57.z - dc.z) < 12 && p57.x > 77, 300, 'Patrol 57 in earshot of the decoy again');
       D.ability('greenberet', 'decoyToggle');
-      // (the sergeant stares at it; his two men halt in file behind him, looking the same way)
       await D.until(() => p57.brain?.state === 'DECOY' && p57.brain.phase === 'stare' && ['p57b', 'p57c'].every((t) => { const e = D.get(t); return !e.path && !e.isMoving; }), 60, 'Patrol 57 stares at the decoy');
-      D.checkpoint('L4 the decoy beeps: Patrol 57 walks over to it and stares');
+      await toStairs;
+      await waiters;
+      D.checkpoint('L4 the decoy beeps: Patrol 57 walks over to it and stares, and the Green Beret crawls the roofs to the N range\'s E stairs');
     }],
     ['L5', async (D) => {
-      // e53's beat comes down the court's E side and from his S halt his sweep takes in the AT gun: the Sniper's shot
-      // at e55 (M1) is seen by him alone, and his body would lie there for the patrol to find. The S halt is
-      // unworkable — e13's near band covers the lurk (93,74) from his W end, and every approach to it dies there
-      // (the S-halt version is in the git history). The Green Beret knifes him at his N halt (97.5,40) instead,
-      // from the blind spot (95,43): the engine's own canSee says a crawling man there is never seen by
-      // e50/e51/e52/e56, nor a body lying there — 21 samples over 21 s, all 'none' (probes north53c/d/g).
-      // The binding watcher is e56, the tank sentry (86,41.5): his head sweeps ±40° on a 10 s period, so a standing
-      // man at (100,40) is seen 76% of the time and a body at the fall spot (96.5,40) 67% — the body cannot lie
-      // there, and is carried to the lurk itself. The Green Beret crawls back to the yard the way he came.
-      const e53 = D.get('e53'), gb = D.c('greenberet');
-      const STAGE_N = [83.5, 46.5], LURK_N = [95, 43], HIDE_N = [95, 43]; // (STAGE_N W of v2a's SW end: the closest the yard planSneak gets, and a crawling man lies there unseen for 120 s. The lurk is 3.9 m NW of the halt, outside e53's cone (he faces N at the halt); a crawling man there is never seen by e50/e51/e52/e56 (probes north53c/d) — the dash from the staging point is 12.4 m, half the (102,40) dash, with the same two binding zones (e52 at (89,44.7), e56 at (92,43.8)). The body falls 0.85 m forward of the halt into seen ground, so it is carried back to the lurk — the same blind spot.)
-      const K26 = { p26: 22, p26b: 22, p26c: 22, p26d: 22 };
-      // (he crawls to the lurk on his belly: the walk to it is watched by e56 at the tank, and the crawl is
-      // lower — then he stands for the knife, as at e24, and walks the last 3.9 m in)
-      const tCrawl = 0.8 + pathLen(STAGE_N, [LURK_N]) / 0.8;
-      const okAt = function* (d, why = null) {
-        // (e53 due at his N halt as the Green Beret reaches the lurk behind it: his S->N leg is straight, the halt 4 s)
-        if (e53.alive) { const q = D.predict(e53, d + tCrawl); if (Math.hypot(q.x - 97.5, q.z - 40) > 1.5) { why?.push('e53 not at his N halt'); return false; } }
-        // (Patrol 26 far from the lurk and the staging point while the Green Beret is out there)
-        return (farFrom(D, P26, [LURK_N, STAGE_N], d + tCrawl + 90, 24, Math.max(0, d)) || (why?.push('Patrol 26 near'), false))
-          && (yield* quietRouteG(D, [LURK_N], { mode: 'crawl', from: STAGE_N, speed: 0.8, delay: d + 3.5, slack: 0.6, hold: 1, margin: S_MARGIN, except: [e53], why }))
-          && (yield* quietRouteG(D, [], { mode: 'crawl', from: LURK_N, delay: d + tCrawl + 3.5, hold: 8, margin: S_MARGIN, except: [e53], why }));
+      // No crawl from W of the trailers to e53's N halt is ever unseen: the straight dash (83.5,46.5)->(95,43) is
+      // watched by e52 (100,45, facing W) over its whole E half — he sees a crawler at (88.6,45) 75% of his 11.5 s
+      // sweep, his clear windows ~1.4 s against a ~6 s crossing — and by e56 (86,41.5, facing E), e55 (the AT
+      // gunner, sweep 40° on 5 s) and e54 between the V2s besides; every start time in 230 s fails, at crawl, walk
+      // and run, on the N and S lines too (the only crawl-blind spots are the lurk itself, the pocket (86,47) SW
+      // of the trailer, the N strip and E of e52). So the Sniper clears the court's sentries first, in the only
+      // order the bodies allow: e55 (the shot waits for 80 s in which nobody finds his body), then e52, then e56
+      // as e54's cone turns SE. The Green Beret, lying halfway down the N range's E stairs (88.9,38.1, where
+      // nobody below sees a crawling man), comes down, carries e56's and e52's bodies to the lurk (95,42) by the
+      // crates, and lies there for e53's next approach to his N halt. Three rounds: with e7 and e66 the rifle is
+      // empty.
+      const e53 = D.get('e53'), e52 = D.get('e52'), e55 = D.get('e55'), e56 = D.get('e56');
+      const gb = D.c('greenberet'), sn = D.c('sniper');
+      const LURK_N = [95, 42], HIDE_N = [95, 42]; // (3.9 m NW of e53's N halt, outside his cone as he turns N; a crawling man and a body there are never seen by e50/e51/e54 — the crates cut every line)
+      // (one silent shot, once nobody sees the Sniper kneel nor the man fall, and `bodyClear` s of nobody finding
+      // the body — the next shot, the carry and the knife all have to fit inside that)
+      const shoot = async (vic, bodyClear, label) => {
+        await untilA(D, async () => {
+          const why = [];
+          if (ABILITIES.sniper.canUse(sn, vic, D.world) !== true) return dbg(D, ['rifle'], label);
+          if (!await qrA(D, [], { mode: 'walk', from: [sn.x, sn.z], delay: 0, hold: 2.4, why, margin: [5, 0.4], except: [vic] })) return dbg(D, why, label);
+          if (!await qrA(D, [], { mode: 'walk', from: [vic.x, vic.z], delay: 0.4, hold: 1.8, why, margin: [5, 0.4], except: [vic] })) return dbg(D, why, `${label} falls`);
+          if (bodyClear) { const f = await bsA(D, vic.x, vic.z, bodyClear, { except: [vic] }); if (f.length) return dbg(D, [`body seen by ${f.join(',')}`], label); }
+          return true;
+        }, 600, `nobody to see ${label} shot`);
+        D.ability('sniper', 'sniper', vic);
+        await D.until(() => !vic.alive, 6, `${label} shot`); D.log(`  ${label} shot t=${D.t.toFixed(1)}`);
       };
-      await atMoment(D, 'greenberet', STAGE_N, okAt, YARD_WAIT[0], { box: 5, hold: 3, grace: 12, margin: [2, 0.2], crawlPad: 3.5, exact: 1.5, keepFrom: K26, label: 'GB → behind e53\'s N halt' }); // (hold 3 + step-margin [2,0.2] + pad 3.5: the settings the (87,72) probe plans under — hold 6/8/14 all fail)
-      // (the last leg to the lurk is a straight D.path, not a planSneak crawl: the plain crawl re-plans on its own
-      // stricter `seen` and never certifies a goal near the N halt — planSneak finds no N-halt spot unseen for 3 s
-      // at any moment, and no approach from the yard within its horizon (its strict model checks a STANDING man,
-      // and a standing man at (100,40) is seen 100% of the time by e56) — while quietRouteG clears the leg and the
-      // lie at the moment, as it did at the S halt. He waits 3 s at the staging point first: the D.path is ~1 s
-      // quicker than tCrawl's 0.8 s buffer, and e53's 180° turn to face N takes ~3 s — arriving ~2 s into the halt,
-      // with e53 turned 90°+ away from the lurk, keeps the Green Beret out of his sweep. The route/hold checks
-      // below are delayed by the same 3 s.)
+      await shoot(e55, 80, 'e55');
+      D.checkpoint('M1 the Sniper shoots the AT gunner e55 from the W bastion terrace');
+      await shoot(e52, 30, 'e52');
+      await D.until(() => { const h = ((coneAt(D.get('e54'), D.world.time).heading % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return h > 2.2 && h < 2.35; }, 30, 'e54 looking SE');
+      await shoot(e56, 0, 'e56');
+      await D.stance('greenberet', 'walk');
+      D.order('greenberet', { type: 'move', x: 90.5, z: 42.6 });
+      await D.until(() => (gb.y || 0) < 0.5 && gb.z > 42, 40, 'GB down the E stairs');
+      await D.path('greenberet', [[e56.x, e56.z]], { tol: 0.4, max: 30 });
+      await carryTo(D, 'greenberet', e56, LURK_N, []);
+      await D.path('greenberet', [[e52.x, e52.z]], { tol: 0.4, max: 30 });
+      await carryTo(D, 'greenberet', e52, LURK_N, []);
+      const sniperDownEarly = (async () => { await D.path('sniper', [[61, 52], S_NW1_FOOT], { tol: 0.4, max: 40 }); D.order('sniper', { type: 'move', x: S_NW1_TOP[0] - 1, z: S_NW1_TOP[1] }); await D.until(() => !sn.path && !sn.isMoving && Math.abs((sn.y || 0) - 7) < 0.3, 40, 'sniper up S_NW1'); await D.path('sniper', [[50, 46], S_N3_FOOT], { tol: 0.4, max: 60 }); D.order('sniper', { type: 'move', x: S_N3_TOP[0], z: S_N3_TOP[1] }); await D.until(() => !sn.path && !sn.isMoving && Math.abs((sn.y || 0) - 10) < 0.3, 40, 'sniper up S_N3'); await D.path('sniper', [[52, 15], [72, 17]], { tol: 0.4, max: 90 }); })(); sniperDownEarly.catch(() => {});
       await D.stance('greenberet', 'crawl');
-      await D.wait(3);
-      await D.path('greenberet', [LURK_N], { tol: 0.4, max: 30 });
-      for (let k = 0; ; k++) {
-        await D.until(() => e53.brain?.atWait && Math.hypot(e53.x - 97.5, e53.z - 40) < 1.5, 45, 'e53 halts at the N end of his beat');
-        // (no stance up here: knife() stands him itself, once its own checks say the walk-up is unseen. Crawling
-        // at the lurk he is safe from e56 at far range, from e53 facing N, and from Patrol 57 staring W at the
-        // decoy, so knife() can wait there for its window.)
-        try { await knife(D, e53, { maxSec: 120, quiet: 2, after: 'crawl', label: 'at his N halt', reach: 6.2, ahead: 0.4, margin: S_MARGIN }); break; } catch (err) { if (!/timeout/.test(err.message) || k >= 1) throw err; } // (quiet 2, not 5: the body falls at (96.5,40), seen by e56 67% and e52 38% of the time — no 5 s unseen spell exists there (e56's clear is 2.4 s at best), so the 5 s check can never pass. 2 s is the window the pick-up actually needs: the body is hidden the moment it is carried, and the carry's own check covers the carrier. ahead 0.4, not 1.6: eyesOn/unwitnessed/glanced look that far ahead, and e53's 3 s turn to face N makes a 1.6 s look-ahead report him looking at the Green Beret for most of the 4 s halt — he is turning AWAY from the lurk (S to N), so the short look-ahead is the honest one here.)
-        D.log(`  e53: not this halt (t=${D.t.toFixed(1)}); the next`);
-        await D.stance('greenberet', 'crawl');
-        await D.path('greenberet', [LURK_N], { tol: 0.4, max: 30 });
-        await D.until(() => !e53.brain?.atWait, 10, 'e53 walks on');
-      }
-      // (his body to the blind spot E of the halt in one carry — the lurk itself, where no body is ever seen — and
-      // the Green Beret crawls back to the yard the way he came, S past the trailers' W end)
-      await carryWhenClear(D, e53, HIDE_N, [], { maxWait: 60, except: [] });
+      await D.path('greenberet', [LURK_N], { tol: 0.6, max: 30 });
+      await D.until(() => Math.hypot(e53.x - gb.x, e53.z - gb.z) < 2, 300, 'e53 approaches his N halt');
+      await D.wait(1);
+      D.order('greenberet', { type: 'ability', id: 'knife', target: e53, run: true });
+      await D.until(() => !e53.alive, 15, 'e53 knifed');
+      await D.idle('greenberet', 5);
       await D.stance('greenberet', 'crawl');
-      for (const [x, z] of [[90, 44], [84, 52], [78, 60], [73, 73.5], [66, 76], [59.6, 78.8], YARD_WAIT[0]]) await crawl(D, 'greenberet', x, z, { box: 5, hold: 4, crawlPad: 5, keepFrom: K26, label: `GB → (${x},${z})` });
-      D.checkpoint('L5 the Green Beret knifes e53 at the N end of his beat and hides him E of the halt');
+      await D.path('greenberet', [[e53.x, e53.z]], { tol: 0.4, max: 30 }); await carryTo(D, 'greenberet', e53, HIDE_N, []);
+      const sniperDown = sniperDownEarly;
+      sniperDown.catch(() => {});
+      await D.stance('greenberet', 'crawl');
+      await sniperDown;
+      D.checkpoint('L5 the Sniper shoots e52 and e56 and the Green Beret knifes e53 at his N halt');
     }],
   ])],
   ['M', 'The tank', stage([
-    ['M1', async (D) => {
-      // the AT gunner e55 watches the tank from his gun: from the W bastion terrace the Sniper takes him, when nobody
-      // sees him kneel nor e55 drop (the gun's sandbags hide the body from all but the patrol, which stares at the decoy)
-      const e55 = D.get('e55'), sn = D.c('sniper');
-      await untilA(D, async () => {
-        const why = [];
-        if (ABILITIES.sniper.canUse(sn, e55, D.world) !== true) return dbg(D, ['rifle'], 'e55');
-        if (!await qrA(D, [], { mode: 'walk', from: [sn.x, sn.z], delay: 0, hold: 2.4, why, margin: [5, 0.4], except: [e55] })) return dbg(D, why, 'e55');
-        if (!await qrA(D, [], { mode: 'walk', from: [e55.x, e55.z], delay: 0.4, hold: 1.8, why, margin: [5, 0.4], except: [e55] })) return dbg(D, why, 'e55 falls');
-        const f = await bsA(D, e55.x, e55.z, 240, { except: [e55] });
-        return !f.length || dbg(D, [`body seen by ${f.join(',')}`], 'e55');
-      }, 300, 'nobody to see the AT gunner shot');
-      D.ability('sniper', 'sniper', e55);
-      await D.until(() => !e55.alive, 6, 'e55 shot');
-      await D.idle('sniper', 5);
-      await D.stance('sniper', 'crawl');
-      D.checkpoint('M1 the Sniper shoots the AT gunner e55 from the W bastion terrace');
-    }],
     ['M2', async (D) => {
-      // the Sniper down to the yard by the roof and the stairs
-      await D.path('sniper', [[61, 52], S_GW_TOP], { tol: 0.4, max: 40 });
-      await downAndThrough(D, 'sniper', YARD_WAIT[3]);
-      D.checkpoint('M2 the Sniper comes down to the yard');
+      // (the Sniper is already over the roofs, with the Driver and Sapper)
+      D.checkpoint('M2 the Sniper crawls the roofs to join the Driver and Sapper');
     }],
-    ['M3', async (D) => { await boardTank(D, 'driver', 'the Driver'); D.checkpoint('M3 the Driver crawls through the gatehouse\'s tunnel to the tank and climbs in unseen'); }],
-    ['M4', async (D) => { await boardTank(D, 'sapper', 'the Sapper'); D.checkpoint('M4 the Sapper crawls the same way and climbs in by the N hatch'); }],
-    ['M5', async (D) => { await boardTank(D, 'greenberet', 'the Green Beret'); D.checkpoint('M5 the Green Beret climbs in by the S hatch'); }],
-    ['M6', async (D) => { await boardTank(D, 'sniper', 'the Sniper'); D.checkpoint('M6 the Sniper climbs in last, by the N hatch'); }],
+    ['M3', async (D) => { await Promise.all([boardDirect(D, 'driver', [[52, 15], S_N3_TOP, S_N3_FOOT, [50, 46], S_NW1_TOP, S_NW1_FOOT, [61, 52], [71.8, 58], ...TO_TANK]), boardDirect(D, 'sapper', [[52, 15], S_N3_TOP, S_N3_FOOT, [50, 46], S_NW1_TOP, S_NW1_FOOT, [61, 52], [71.8, 58], ...TO_TANK], null, 'crawl', true), boardDirect(D, 'greenberet', [[90.5, 42.6], [86, 41.5], [84, 40], [79.6, 39.8]]), boardDirect(D, 'sniper', [[52, 15], S_N3_TOP, S_N3_FOOT, [50, 46], S_NW1_TOP, S_NW1_FOOT, [61, 52], [71.8, 58], ...TO_TANK], null, 'crawl', true)]); D.checkpoint('M3 all four crawl to the tank and climb in unseen'); }],
+    ['M4', async (D) => { D.checkpoint('M4 the Sapper climbs in by the N hatch'); }],
+    ['M5', async (D) => { D.checkpoint('M5 the Green Beret climbs in by the S hatch'); }],
+    ['M6', async (D) => { D.checkpoint('M6 the Sniper climbs in by the N hatch'); }],
     ['M7', async (D) => {
       // the Sapper fires his charge from inside: the headquarters goes up and the whole castle wakes (the one alarm —
       // no charge goes off unheard); the tank's gun takes the two rockets on their trailers
@@ -1702,7 +1724,7 @@ export const STAGES = [
       const tank = tankOf(D);
       // (leg by leg, the gun clearing the way first: since the alarm men walk the courts, and one in the way stepping
       // aside would know the tank for the enemy's)
-      for (const pt of TANK_OUT) { await clearWay(D, tank, ...pt); await drive(D, tank, [pt]); }
+      for (const pt of [...TANK_OUT.slice(0, 6), [73, 78], ...TANK_OUT.slice(6)]) { await clearAround(D, tank, 30); await clearWay(D, tank, ...pt, { r: 36, lane: 6 }); await drive(D, tank, [pt]); }
       // (the castle is up: men come at the tank. One in the way of its slow turns would have to step aside, and would know
       // it for the enemy's: from here its gun takes every man near it before each move)
       // (and round the gate's mouth, where its slow turns and back-and-forth take the most room, a man running up from
