@@ -103,8 +103,9 @@ test('single commando zoom blends, picks the same ground point and returns to ta
   rig.resize(900, 600);
   rig.setBounds(200, 200);
   const v = rig.active;
-  v.centerOn(50, 60);
+  v.centerOn(51, 61);
   v.setZoom(2);
+  const framing = v.target.clone();
   v.zoomStep(1);
   rig.update(0.2);
   assert.ok(v.shoulder.mix > 0 && v.shoulder.mix < 1);
@@ -129,6 +130,7 @@ test('single commando zoom blends, picks the same ground point and returns to ta
   rig.syncMainCamera();
   assert.ok(rig.mainCamera.isOrthographicCamera && !v.shoulder);
   near(v.zoom, 2);
+  assert.ok(v.target.equals(framing), 'a stationary look around preserves the tactical pan');
   v.zoomAt(2.5, 450, 300);
   assert.ok(v.shoulder);
   rig.reset();

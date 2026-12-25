@@ -1077,7 +1077,13 @@ export class CameraRig {
       if (this.scripted || !u.alive || !u.selected || u.vehicle || u.captured || this.input.selection.length !== 1) follow.leaving = true;
       if (!this.input.world) v.shoulder = null;
       else {
-        if (follow.mix === 1 && !follow.leaving) v.centerOn(u.x, u.z);
+        const p = u.object3d?.position || u;
+        // Leave the tactical framing alone on a stationary round trip.
+        if (follow.mix === 1 && !follow.leaving && (p.x !== follow.lastX || p.z !== follow.lastZ)) {
+          v.centerOn(p.x, p.z);
+          follow.lastX = p.x;
+          follow.lastZ = p.z;
+        }
         follow.frame(v, dt, this.input.world.grid);
       }
       if (follow.leaving && !follow.mix) v.shoulder = null;

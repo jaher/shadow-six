@@ -1290,6 +1290,20 @@ export class Game {
     // (and a static avoid mask a blast's lost solid left to rebuild: rewarmAvoidMasks) — one or the other a frame
     if (w?.grid && this.state === 'playing' && !rewarmAreas(w.grid)) rewarmAvoidMasks(w);
     const animDt = this.state === 'playing' ? dt : 0;
+    const follow = this.cameraController.shoulder;
+    let poseDt = animDt;
+    if (follow && w) {
+      // Sample the displayed transform once, including the unit's ground
+      // lift. Both the arm collision sweep and the body use this position.
+      follow.unit.syncTransform(alpha);
+      // Pose and root share one clock. A capture can draw the same instant
+      // several times (advance, explicit draw, browser repaint).
+      const now = w.time - (1 - alpha) * CONFIG.sim.dt;
+      if (this.state === 'playing') {
+        poseDt = Math.min(CONFIG.render.maxDelta, Math.max(0, now - (follow.poseTime ?? now)));
+      }
+      follow.poseTime = now;
+    }
     // §6.8: faithful pause freezes scrolling (arrows, edge, middle-drag); the ⚑ active-pause option allows it. The
     // Colonel's tour flies the camera itself (ui/briefing.js sets rig.scripted): no scrolling may fight it either.
     this.cameraRig.panLocked = (this.state === 'paused' && !this.options.activePause) || !!this.cameraRig.scripted;
@@ -1308,9 +1322,9 @@ export class Game {
       safe(() => charactersFrame(cam, this.debug ? 400 : (cc0.pxPerMeter?.() ?? 40), cc0.height, this.missionDef?.theater === 'snow'), 'characters view'); // LOD + off-screen culling/throttling
       safe(() => tickVehicles(animDt, cam || this.renderer.camera, w.wind ?? null), 'vehicles view'); // LOD by zoom, windsocks
       for (const e of w.entities) {
-        e.syncTransform?.(alpha);
+        if (e !== follow?.unit) e.syncTransform?.(alpha);
         if (e.soldierType === 'mg' && e.spawn?.tower != null) mgMountFrame(e); // platform MG laid along his facing (hand IK reads it)
-        e.renderUpdate?.(animDt);
+        e.renderUpdate?.(e === follow?.unit ? poseDt : animDt);
       }
       safe(() => transportFrame(), 'transport poses'); // carried / dragged men after both skeletons updated (§C.10)
       safe(() => barrelCarryFrame(w), 'barrel carry'); // a drum on the Green Beret's hands (after his skeleton updated)

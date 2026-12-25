@@ -140,6 +140,25 @@ async function bodyClips(lib, kit) {
   try { lib._bodyClips = await runSliced(addBodyClipsG(lib)); } catch (e) { console.warn('[humanoid-real] body clips for', kit, 'failed', e); }
 }
 
+// The two breaths in the 2.5 s action idle move the head by four cm.
+// Retain their relative timing and hand/foot coordination at a resting
+// cadence. Do this once per commando library, before retargeting and IK.
+// No second animation layer to fight a weapon handover or an aim fade.
+export function restingIdle(source) {
+  const clip = source.clone();
+  clip.duration *= 3;
+  for (const track of clip.tracks) {
+    track.scale(3);
+    const a = track.values, n = track.getValueSize();
+    for (let i = n; i < a.length; i += n) {
+      if (i === a.length - n) a.copyWithin(i, 0, n);
+      else if (track.ValueTypeName === 'quaternion') THREE.Quaternion.slerpFlat(a, i, a, 0, a, i, .16);
+      else for (let j = 0; j < n; j++) a[i+j] = THREE.MathUtils.lerp(a[j], a[i+j], .16);
+    }
+  }
+  return clip;
+}
+
 async function initCommandos(L) {
   const [CA, PK, PW, CB, CBW] = await Promise.all(['commandos_a/ca_runtime.js', 'pipeline/charkit.js',
     'pipeline/weapons.js', 'commandos_b/charkit.js', 'commandos_b/weapons.js'].map(loadRuntime));
@@ -157,6 +176,10 @@ async function initCommandos(L) {
   const [caLib, caW, bLib, bW] = await Promise.all([CA.loadCALib(), PW.loadWeapons(url('weapons/weapons.glb')), cbLib(),
     CBW.loadWeapons(url('weapons/weapons_b.glb'))]);
   await bodyClips(caLib, 'commandos_a'); await bodyClips(bLib, 'commandos_b');
+  for (const lib of [caLib, bLib]) {
+    const idle = lib.clips.get('idle');
+    if (idle) lib.clips.set('idle', restingIdle(idle));
+  }
   // the Spy's syringe: the detailed glass-and-nickel model with a moving plunger (art/syringe-prop.js)
   try { if (bW) bW.syringe = syringeWeapon(); } catch (e) { console.warn('[humanoid-real] syringe prop', e); }
   // the Sapper's charges in his hand (plant / take_charge): the same models as on the ground (art/demolition-charge.js)

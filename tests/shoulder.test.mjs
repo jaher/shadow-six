@@ -39,13 +39,32 @@ export default async function shoulder(page, t) {
   const inside = await state();
   t(inside.sky && inside.perspective, 'spread enters perspective');
   t(inside.fog[1] < before[1], 'fog follows the shorter lens distance');
+  const idle = await page.evaluate(() => {
+    const api = window.__game, g = api.game, u = g.input.selection[0];
+    const { mixer, bones } = u.model.real.inner;
+    const start = mixer.time;
+    api.advance(.05);
+    const head = bones.Head.matrixWorld.clone();
+    for (const dt of [.1,.02,.09,.033]) g.render(dt);
+    return { elapsed: mixer.time - start, same: head.equals(bones.Head.matrixWorld) };
+  });
+  t(idle.same && Math.abs(idle.elapsed - .05) < 1e-6, 'capture repaints hold the pose at the same simulation time');
   await touch('touchStart', 400);
   await touch('touchMove', 440);
   await touch('touchMove', 480);
   await touch('touchEnd');
   t(Math.abs((await state()).yaw - inside.yaw) > .1, 'one finger orbits');
   await page.keyboard.down('w');
-  await page.evaluate(() => window.__game.advance(.8));
+  const error = await page.evaluate(() => {
+    const api = window.__game, g = api.game;
+    api.advance(.8);
+    api.step();
+    g.render(1/90, .25);
+    const f = g.cameraController.shoulder, p = f.unit.object3d.position;
+    // Dotting with the view direction cancels the lateral offset.
+    return Math.abs((f.focus.x-p.x)*Math.sin(f.yaw) + (f.focus.z-p.z)*Math.cos(f.yaw));
+  });
+  t(error < 1e-6, 'focus follows the interpolated model between ticks');
   await page.keyboard.up('w');
   const moved = await state();
   t(Math.hypot(moved.x - inside.x, moved.z - inside.z) > .4, 'W moves the commando');

@@ -1,6 +1,37 @@
 import * as THREE from 'three';
 import { HAZE_RANGE } from './horizon.js';
 
+const LENGTH = 3.6, SIDE = .16;
+
+// Sweep the actual camera arm, including its lateral offset. Project the
+// nearby cells onto the arm and its perpendicular. A grazing corner starts
+// to shorten the arm before it reaches the near plane. In particular, a
+// ray parallel to a grid line cannot alternate between two rows in Paris.
+export function armLimit(grid, x, z, dx, dz) {
+  const cell = grid.cell || .5, half = cell / 2, margin = .23;
+  const speed = Math.hypot(dx, dz), radius = half * (Math.abs(dx) + Math.abs(dz));
+  const i0 = Math.floor((x + Math.min(0, dx * LENGTH) - margin) / cell);
+  const i1 = Math.floor((x + Math.max(0, dx * LENGTH) + margin) / cell);
+  const j0 = Math.floor((z + Math.min(0, dz * LENGTH) - margin) / cell);
+  const j1 = Math.floor((z + Math.max(0, dz * LENGTH) + margin) / cell);
+  let limit = LENGTH;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const cx = (i + .5) * cell, cz = (j + .5) * cell;
+    if (!grid.blockAt(cx, cz)) continue;
+    const rx = cx - x, rz = cz - z;
+    const gap = (Math.abs(rx * dz - rz * dx) - radius) / speed;
+    if (gap >= margin || rx * dx + rz * dz + radius <= 0) continue;
+    // Slab entry in metres of boom travel. The expanded box also covers
+    // the lens when the unit turns towards a wall on a long frame.
+    const tx = (Math.sign(dx) * rx - half - margin) / Math.max(1e-6, Math.abs(dx));
+    const tz = (Math.sign(dz) * rz - half - margin) / Math.max(1e-6, Math.abs(dz));
+    // Keep a direction for lookAt even when the lens is directly above.
+    const hit = Math.max(.001, tx, tz);
+    limit = Math.min(limit, THREE.MathUtils.lerp(hit, LENGTH, THREE.MathUtils.smoothstep(gap, .09, margin)));
+  }
+  return limit;
+}
+
 // The tactical camera continues to own the map clamp, zoom and saved position.
 // Blend the height of the visible plane at the subject independently of distance.
 export class Shoulder {
@@ -12,6 +43,9 @@ export class Shoulder {
     this.camera = new THREE.PerspectiveCamera();
     this.focus = new THREE.Vector3();
     this.offset = new THREE.Vector3();
+    this.lastX = unit.x;
+    this.lastZ = unit.z;
+    this.velocity = 0;
   }
 
   orbit(dx, dy) {
@@ -54,19 +88,34 @@ export class Shoulder {
     this.mix = THREE.MathUtils.clamp(this.mix + (this.leaving ? -dt : dt) / 0.55, 0, 1);
     if (!this.mix) return;
     const t = this.mix ** 2 * (3 - 2*this.mix);
-    const u = this.unit, cam = this.camera;
+    const u = this.unit.object3d?.position || this.unit, cam = this.camera;
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
-    let boom = 3.6;
-    for (let i = 0.3; i < boom; i += 0.15) {
-      if (grid.blockAt(u.x + s*i, u.z + c*i)) { boom = Math.max(0.65, i - 0.25); break; }
+    const back = Math.cos(this.pitch);
+    const limit = armLimit(grid, u.x, u.z, s*back + c*SIDE, c*back - s*SIDE);
+    // Critically damp the return to full length. The inward limit is a
+    // safety constraint, so a moving solid can never overtake the camera.
+    if (this.boom == null || limit <= this.boom) {
+      this.boom = limit;
+      this.velocity = 0;
+    } else if (dt > 0) {
+      const error = this.boom - limit, w = 16, decay = Math.exp(-w * dt);
+      const step = (this.velocity + w * error) * dt;
+      this.boom = Math.min(limit, limit + (error + step) * decay);
+      this.velocity = (this.velocity - w * step) * decay;
     }
-    const side = boom * 0.16;
-    this.focus.set(u.x + c*side, (u.y || 0) + 1.55, u.z - s*side).lerp(view.target, 1-t);
+    const boom = this.boom, side = boom * SIDE;
+    // Keep the head at a similar screen height as the arm retracts.
+    // In the last metre take the lens up over the shoulder instead of
+    // through the backpack, keeping the horizontal sweep above exact.
+    const height = 1.55 + .06 * (LENGTH - boom);
+    const rise = boom * Math.sin(this.pitch) + .9 * (1 - THREE.MathUtils.smoothstep(boom, .1, 1.1));
+    const reach = Math.hypot(back * boom, rise);
+    this.focus.set(u.x + c*side, (u.y || 0) + height, u.z - s*side).lerp(view.target, 1-t);
     const yaw = view.azimuth + Math.atan2(Math.sin(this.yaw-view.azimuth), Math.cos(this.yaw-view.azimuth))*t;
-    const pitch = THREE.MathUtils.lerp(view.elevation, this.pitch, t);
+    const pitch = THREE.MathUtils.lerp(view.elevation, Math.atan2(rise, back * boom), t);
     this.offset.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch));
-    const distance = 1 / ((1-t)/view.distance + t/boom);
-    const span = THREE.MathUtils.lerp(view.height/view.pxPerMeter(), boom*0.94, t);
+    const distance = 1 / ((1-t)/view.distance + t/reach);
+    const span = THREE.MathUtils.lerp(view.height/view.pxPerMeter(), reach*0.94, t);
     cam.position.copy(this.focus).addScaledVector(this.offset, distance);
     cam.lookAt(this.focus);
     cam.aspect = view.width/view.height;
