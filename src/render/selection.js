@@ -168,7 +168,7 @@ function footingMesh() {
         gl_FragColor = vec4(.009,.013,.024,.52*edge*edge);
       }`,
   });
-  const mesh = new THREE.InstancedMesh(plane, material, 8);
+  const mesh = new THREE.InstancedMesh(plane, material, 10);
   mesh.name = 'Squad contact shadows';
   mesh.frustumCulled = false;
   mesh.count = 0;
@@ -176,7 +176,7 @@ function footingMesh() {
   return mesh;
 }
 
-const footprint = new THREE.Matrix4(), footSize = new THREE.Vector3();
+const footprint = new THREE.Matrix4(), footSize = new THREE.Vector3(), toe = new THREE.Vector3();
 
 export class Selection {
   /**
@@ -416,7 +416,7 @@ export class Selection {
    * @param {number} dt frame delta (s)
    * @param {number} [alpha] interpolation factor between the previous and current sim tick (the decoy waves' clock)
    */
-  update(dt, alpha = 1) {
+  update(dt, alpha = 1, followed = null) {
     const w = this.world;
     if (w?.rules?.puppet) (this.bcd ||= new BcdOverlay(this.group, () => this.world)).update(w); // BCD puppet disc / knock-out arcs
     else this.bcd?.update(null);
@@ -432,6 +432,20 @@ export class Selection {
       footprint.scale(footSize.set(c.isLow ? 1.85 : 1.05, 1, .8));
       footprint.setPosition(pos.x, pos.y + .018, pos.z);
       feet.setMatrixAt(feet.count++, footprint);
+      // The model matrices have already been posed. Shrink the contact core as the foot lifts.
+      if (c === followed && !c.isLow) {
+        const bones = c.model?.real?.inner?.bones;
+        for (const ball of [bones?.ball_l, bones?.ball_r]) {
+          if (!ball || feet.count >= feet.instanceMatrix.count) continue;
+          toe.setFromMatrixPosition(ball.matrixWorld);
+          const weight = 1 - THREE.MathUtils.smoothstep(toe.y - pos.y, .07, .30);
+          if (!weight || Math.hypot(toe.x-pos.x, toe.z-pos.z) > 1) continue;
+          footprint.makeRotationY(-c.heading);
+          footprint.scale(footSize.set(.55*weight, 1, .30*weight));
+          footprint.setPosition(toe.x, pos.y + .022, toe.z);
+          feet.setMatrixAt(feet.count++, footprint);
+        }
+      }
     }
     if (feet.count) feet.instanceMatrix.needsUpdate = true;
     const sel = w ? w.commandos.filter((c) => c.selected && c.alive) : [];
@@ -451,7 +465,7 @@ export class Selection {
       // (a man in the water is drawn standing on its bed, art/swim-pose.js wadeOffset: his ring stays on the surface)
       const y = o ? (waterColumn(w, x, z) ? Math.max(o.y, surfaceY(w, x, z) + (c.y || 0)) : o.y) : surfaceY(w, x, z) + (c.y || 0);
       const r = this._ring(i);
-      r.visible = true;
+      r.visible = c !== followed;
       r.position.set(x, y + RING_LIFT, z);
       this._conform(r, x, z);
       const shape = ringShape(this.pulseT ?? now - this._selT.get(c), CHESS_RING, RING_SCALE, still);

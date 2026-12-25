@@ -292,10 +292,10 @@ export function queueIdleWarm(units) {
  * @param {import('three').Camera|false} camera the view camera; false when several views are drawn (no culling)
  * @param {number} [pxPerMetre] CSS px per metre of the game camera (40 × zoom)
  */
-export function charactersFrame(camera, pxPerMetre = PX_PER_METRE) {
+export function charactersFrame(camera, pxPerMetre = PX_PER_METRE, height = 0, snow = false) {
   FRAME.n++;
   if (!HR.characterLibrary()) return;
-  HR.setCharacterView({ camera, pxPerMetre: Math.round(pxPerMetre) });
+  HR.setCharacterView({ camera, height, snow, pxPerMetre: Math.round(pxPerMetre) });
 }
 
 function realOpts(o) {

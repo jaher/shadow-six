@@ -1304,7 +1304,7 @@ export class Game {
       const rig = this.cameraRig, cam = (rig.count ?? 1) > 1 ? false : rig.active?.camera || this.renderer.camera;
       // ?debug inspects the men: the character view runs at the full-detail density (the warm close-up's
       // 400 px/m), so bodies stay on the full-detail LOD with their kit at any inspection zoom.
-      safe(() => charactersFrame(cam, this.debug ? 400 : (cc0.pxPerMeter?.() ?? 40)), 'characters view'); // LOD + off-screen culling/throttling
+      safe(() => charactersFrame(cam, this.debug ? 400 : (cc0.pxPerMeter?.() ?? 40), cc0.height, this.missionDef?.theater === 'snow'), 'characters view'); // LOD + off-screen culling/throttling
       safe(() => tickVehicles(animDt, cam || this.renderer.camera, w.wind ?? null), 'vehicles view'); // LOD by zoom, windsocks
       for (const e of w.entities) {
         e.syncTransform?.(alpha);
@@ -1333,7 +1333,7 @@ export class Game {
     }
     if (w?.fx) safe(() => w.fx.frame?.(), 'fx frame'); // VFX sort/upload, lights, decals (sim runs in step())
     if (w?.blood) safe(() => w.blood.frame(), 'blood frame'); // pool flow sims + atlas uploads, stain uniforms
-    this.selection.update(dt, alpha);
+    this.selection.update(dt, alpha, this.cameraController.shoulder?.unit);
     this.input.update?.(dt);
     // world matrices once per frame, not once per render pass (main, GTAO normals, x-ray, water, …): with 46 skinned
     // characters (~100 nodes each) the per-pass scene.updateMatrixWorld was the single largest CPU cost
