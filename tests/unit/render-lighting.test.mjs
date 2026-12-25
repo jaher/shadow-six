@@ -118,7 +118,16 @@ test('horizon shares mission fog, restores tactical depth and reuses one mesh', 
   const fog = r.scene.fog, before = [fog.near, fog.far];
   const camera = new THREE.PerspectiveCamera(50, 1, .08, 223.6);
   camera.position.set(3, 4, 5);
-  r.updateHorizon({ camera, shoulder: { mix: 1, focus: new THREE.Vector3(3, 4, 1.4) } });
+  const view = { camera, shoulder: { mix: 1, focus: new THREE.Vector3(3, 4, 1.4) } };
+  const u = sky.material.uniforms;
+  for (const theater of ['desert', 'night', 'snow', 'coast']) {
+    r.theater = resolveLighting(theater);
+    r.updateHorizon(view, 35);
+    assert.equal(u.dry.value, Number(theater === 'desert'));
+    assert.equal(u.peaks.value, Number(theater === 'snow'));
+    assert.equal(u.night.value, Number(theater === 'night'));
+    assert.equal(u.elapsed.value, 35);
+  }
   assert.ok(sky.visible && sky.position.equals(camera.position));
   assert.ok(sky.material.uniforms.haze.value.equals(fog.color));
   assert.ok(!r.passes.ao.enabled && fog.near > 0 && fog.far < camera.far);

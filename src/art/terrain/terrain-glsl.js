@@ -21,6 +21,7 @@ uniform vec2 uTrailTexel;   // 1/trail RT size
 uniform float uTile[8];     // 1/tile metres
 uniform float uSoft[8];
 uniform float uWet[8];
+uniform float uDunes;
 uniform float uSnow[8];
 uniform float uGrass[8];
 uniform float uIce[8];
@@ -390,6 +391,58 @@ rough = clamp(rough - .12*frost*(1.-hollow), .04, 1.);
 // Do this after the turf blend so the sward and exposed soil stay coherent.
 float meadow = smoothstep(.34,.66,.55*nz.g + .3*nzL.r + .15*slN);
 albT *= mix(vec3(1.),mix(vec3(.56,.78,.65),vec3(1.19,1.13,.89),meadow),grassF*(1.-snowF));
+// Ground detail in physical units. Fade each frequency before it aliases at grazing angles.
+float footprintM = max(length(pdx),length(pdy));
+float grainK = (1.-smoothstep(.003,.026,footprintM))*(1.-puddle)*(1.-iceF);
+if (grainK > 0.) {
+  vec2 uvFine = mat2(.8,.6,-.6,.8)*p;
+  vec4 grain = textureGrad(tNoise,uvFine*.42,mat2(.8,.6,-.6,.8)*pdx*.42,mat2(.8,.6,-.6,.8)*pdy*.42);
+  float grit = grainK*(grain.b-.5);
+  albT *= 1.+grit*.46;
+  rough = clamp(rough+grit*.27,.05,1.);
+  ao *= 1.+min(0.,grit)*.24;
+  nW = normalize(nW+vec3(grain.r-.5,0.,grain.g-.5)*grainK*.24);
+}
+if (uDunes>.5) {
+  float sand = clamp(sa.r+sa.g,0.,1.)*(1.-rut)*(1.-smoothstep(.038,.14,footprintM));
+  float phase = dot(p,vec2(9.,26.))+4.*nzF.g+1.1*sin(dot(p,vec2(3.1,-.77)));
+  float crest = sin(phase)+.28*sin(phase*2.);
+  float slopeD = cos(phase)+.56*cos(phase*2.);
+  albT *= mix(vec3(1.),vec3(1.12,1.01,.86)*(1.+.104*crest),sand);
+  nW = normalize(nW+vec3(-.039,0.,.11)*slopeD*sand);
+  rough = clamp(rough+.045*crest*sand,.05,1.);
+  ao *= 1.+.09*min(0.,crest)*sand;
+}
+// Project fractured rock vertically where a bank is too steep for the XZ splat UVs.
+// Use the geometric face for the blend so a softened rim still meets its grass cleanly.
+vec3 faceCross = cross(dFdx(vWPos),dFdy(vWPos));
+float bank = 1.-smoothstep(.53,.87,abs(faceCross.y)/max(length(faceCross),1.e-10));
+vec2 strataUV = vec2(vWPos.x+vWPos.z, vWPos.y*3.);
+vec2 strataX = dFdx(strataUV), strataY = dFdy(strataUV);
+if (bank>.001) {
+  vec4 stone = textureGrad(tNoise,strataUV*.046,strataX*.046,strataY*.046);
+  vec2 st = strataUV*vec2(.56,.43)+.65*(stone.rg-.5);
+  st.y += .29*sin(st.x*.73)+.17*st.x;
+  float first = 9., second = 9.;
+  vec3 tint = vec3(.5);
+  for (int y=-1; y<=1; y++) for (int x=-1; x<=1; x++) {
+    vec2 cell = floor(st)+vec2(float(x),float(y));
+    vec3 seed = tbHash3(cell);
+    vec2 rel = cell+.12+.76*seed.xy-st;
+    float dist = dot(rel,rel);
+    if (dist < first) { second = first; first = dist; tint = seed; }
+    else second = min(second,dist);
+  }
+  float joint = 1.-smoothstep(.01,.27,second-first);
+  float detailK = 1.-smoothstep(.15,.52,max(length(strataX),length(strataY)));
+  float fissure = joint*detailK;
+  vec3 rockTint = mix(vec3(.136,.123,.108),vec3(.43,.24,.12),uDunes);
+  float mottling = .86+1.7*(stone.r-.5)+.88*(tint.z-.5)*detailK;
+  albT = mix(albT,rockTint*max(.16,mottling)*(1.-.71*fissure),bank);
+  ao *= 1.-bank*.65*fissure;
+  rough = mix(rough,.84,bank);
+  nW = normalize(nW+bank*(tint-.5)*detailK*.84);
+}
 if (uDebug > 0.5) albT = vec3(tr.r, tr.g, tr.a) * 0.8;
 diffuseColor.rgb = albT;
 float tbRough = rough;

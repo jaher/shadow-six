@@ -1298,7 +1298,7 @@ export class Game {
     this.cameraRig.syncMainCamera?.();
     if (w) {
       const cc0 = this.cameraController;
-      this.renderer.updateHorizon?.(cc0);
+      this.renderer.updateHorizon?.(cc0, w.time);
       // step 4w: publish the wind at the interpolated SIM time (frozen while paused, deterministic) before anything samples it
       if (w.wind) safe(() => w.wind.frame(Math.max(0, w.time - (1 - Math.min(1, alpha)) * CONFIG.sim.dt), cc0.target), 'wind');
       const rig = this.cameraRig, cam = (rig.count ?? 1) > 1 ? false : rig.active?.camera || this.renderer.camera;

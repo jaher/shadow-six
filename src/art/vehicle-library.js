@@ -263,6 +263,37 @@ export async function preloadVehicles(list, { theater, lods, destroyed = true, o
   await Promise.all(jobs.map((j) => j.then(() => onProgress?.(++done, jobs.length))));
 }
 
+// Irregular paint wear and oxidised metal on the solid surfaces, in local metres so
+// it stays registered on a moving vehicle. The atlas still supplies panel edges and labels.
+const weathered = new WeakSet();
+function weatherPaint(mat) {
+  if (!mat.isMeshStandardMaterial || mat.transparent || !mat.map || weathered.has(mat)) return;
+  weathered.add(mat);
+  const previous = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.customProgramCacheKey = () => key + '|paint';
+  mat.onBeforeCompile = function (sh, r) {
+    previous.call(this, sh, r);
+    sh.vertexShader = 'varying vec3 paintP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\npaintP = position;');
+    sh.fragmentShader = 'varying vec3 paintP;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `
+      #include <normal_fragment_maps>
+      float paintDetail = 1.-smoothstep(.006,.045,length(fwidth(paintP)));
+      if (paintDetail > 0.) {
+        vec3 cell = fract(floor(paintP*105.) * vec3(.1031,.113,.0973));
+        cell += dot(cell,cell.zxy+33.33);
+        float speck = fract((cell.x+cell.y)*cell.z);
+        float rust = paintDetail*smoothstep(.89,.998,speck);
+        float chip = paintDetail*(speck-.5);
+        diffuseColor.rgb *= 1.+.31*chip;
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.155,.066,.026),.36*rust);
+        roughnessFactor = clamp(roughnessFactor+.19*chip+.25*rust,.09,1.);
+        metalnessFactor *= 1.-.62*rust;
+        normal = normalize(normal+vec3(chip,chip*.65,0.)*.09);
+      }
+    `);
+  };
+}
+
 /** Shadows, anisotropy, alpha-feathered aprons (vertex alpha), glass. Runs once per loaded GLB. */
 function prepareScene(root) {
   root.traverse((o) => {
@@ -272,7 +303,8 @@ function prepareScene(root) {
     for (const m of mats) {
       if (o.geometry.attributes.color && o.geometry.attributes.color.itemSize === 4 && m.vertexColors && m.transparent) m.depthWrite = false;
       if (m.transparent) o.castShadow = !/glass|lens/i.test(m.name);
-      for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].anisotropy = 4;
+      weatherPaint(m);
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]) m[k].anisotropy = 4;
     }
   });
 }

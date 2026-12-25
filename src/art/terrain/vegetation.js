@@ -346,7 +346,10 @@ const LEAF_MAP_FRAG = /* glsl */ `
   }
   // Rich canopy interior-to-exterior depth contrast (deep shaded inner core vs warm sunlit outer foliage + per-cluster tone breakup!)
   float extS = smoothstep(0.06, 0.94, vExt.x);
-  float clusterVar = 0.82 + 0.36 * vLeaf.x;
+  float clusterVar = 0.76 + 0.48 * vLeaf.x;
+  // Warm new growth on the outside, muted blue-green in the lower canopy.
+  vec3 leafAge = mix(vec3(.81,.93,1.12),vec3(1.19,1.08,.79),extS*vLeaf.x);
+  lAlb *= leafAge;
   vec3 depthCol = mix(vec3(0.32, 0.36, 0.28), vec3(1.16, 1.20, 0.94), extS);
   diffuseColor.rgb *= lAlb * depthCol * clusterVar;
   // Balanced natural Parisian summer chlorophyll green (keeps sunlit outer leaves fresh olive while shaded interior holds depth!)

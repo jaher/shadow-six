@@ -464,11 +464,13 @@ export class Renderer {
       ${detail}
       float lightness = dot(base,vec3(.2126,.7152,.0722));
       // Gentle toe with a neutral black point and a soft shoulder.
+      // Recover variations in dark painted surfaces and uniforms without raising pure black.
+      base *= 1.+.32*(1.-smoothstep(.0,.11,lightness));
       float body = smoothstep(.025,.65,lightness);
       vec2 edge = vUv - .5;
       float falloff = 1. - .14*smoothstep(.06,.5,dot(edge,edge));
       base *= mix(vec3(.86,.94,1.035),vec3(1.19,1.14,1.06),body)*falloff;
-      gl_FragColor.rgb = base + .085*(base-vec3(dot(base,vec3(.2126,.7152,.0722))));
+      gl_FragColor.rgb = base + .125*(base-vec3(dot(base,vec3(.2126,.7152,.0722))));
     `);
     composer.addPass(passes.output);
     // per-theater grade on the display-referred image (design-spec §2.4: AgX, then a 3D LUT)
@@ -803,7 +805,7 @@ export class Renderer {
   }
 
   // Keep all consumers (including water) on the same physical fog range.
-  updateHorizon(view) {
+  updateHorizon(view, elapsed = 0) {
     const sky = this.horizon, fog = this.scene.fog;
     const mix = view.shoulder?.mix || 0;
     if (!mix && !sky.visible) return;
@@ -814,12 +816,15 @@ export class Renderer {
       const u = sky.material.uniforms;
       u.haze.value.copy(fog?.color || this.hemi.color);
       u.night.value = this.theater?.night ? 1 : 0;
+      u.dry.value = this.theater?.theaterName === 'desert' ? 1 : 0;
+      u.peaks.value = this.theater?.theaterName === 'snow' ? 1 : 0;
+      u.elapsed.value = elapsed;
     }
     if (fog && this.fogSpec) {
       const d = mix ? view.shoulder.focus.distanceTo(view.camera.position) : CONFIG.camera.distance;
       const t = mix*mix*(3-2*mix);
-      fog.near = d + THREE.MathUtils.lerp(this.fogSpec.near-60, 3, t);
-      fog.far = d + THREE.MathUtils.lerp(this.fogSpec.far, 74, t);
+      fog.near = d + THREE.MathUtils.lerp(this.fogSpec.near-60, 7, t);
+      fog.far = d + THREE.MathUtils.lerp(this.fogSpec.far, 99, t);
     }
     // GTAO compiles against the tactical depth projection.
     if (this.passes.ao) this.passes.ao.enabled = !sky.visible;
