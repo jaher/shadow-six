@@ -23,6 +23,7 @@ export const SanitizeShader = {
   name: 'SanitizeShader',
   uniforms: {
     tDiffuse: { value: null }, uMax: { value: 64.0 },
+    tFx: { value: null }, fxArea: { value: new THREE.Vector4() },
     tDepth: { value: null }, haze: { value: 0 }, air: { value: new THREE.Color() },
     invProjection: { value: new THREE.Matrix4() }, toWorld: { value: new THREE.Matrix3() },
     toSun: { value: new THREE.Vector3() },
@@ -31,6 +32,7 @@ export const SanitizeShader = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse; uniform float uMax; varying vec2 vUv;
     uniform highp sampler2D tDepth;
+    uniform sampler2D tFx; uniform vec4 fxArea;
     uniform float haze;
     uniform vec3 air, toSun;
     uniform mat4 invProjection;
@@ -55,6 +57,11 @@ export const SanitizeShader = {
           float along = max(0.,dot(normalize(offset),toSun));
           float low = 1.-smoothstep(-2.,10.,offset.y);
           float weight = haze*low*smoothstep(9.,55.,-v.z/v.w)*(1.-smoothstep(.85,2.,hi));
+          // This depth belongs to the opaque background. A roof behind a smoke
+          // cloud must not stamp its silhouette onto the front of the cloud.
+          if (all(greaterThanEqual(vUv,fxArea.xy)) && all(lessThan(vUv,fxArea.zw))) {
+            weight *= 1.-texture2D(tFx,vUv).a;
+          }
           vec3 glow = air * (vec3(.86,.95,1.1)+vec3(.68,.38,.08)*pow(along,8.));
           c.rgb = mix(c.rgb, glow, weight);
         }
@@ -75,6 +82,8 @@ export class SanitizePass extends ShaderPass {
     const r = this.engine, cam = r?.camera, u = this.uniforms;
     u.haze.value = 0;
     u.tDepth.value = null;
+    u.tFx.value = null;
+    u.fxArea.value.set(0, 0, 0, 0);
     if (cam?.isPerspectiveCamera && r.scene.fog) {
       // A GTAO swap discards depth. Its in-place blend keeps world depth
       // and WaterPass also restores depth after the surface draw.
@@ -82,6 +91,13 @@ export class SanitizePass extends ShaderPass {
       const depth = p.ao?.enabled && p.ao.needsSwap && !p.lateDecals ? p.ao.depthTexture : read.depthTexture;
       if (depth) {
         u.tDepth.value = depth;
+        const fx = p.vfx;
+        if (fx?.enabled && fx.drawn && fx.hasSmoke) {
+          const area = fx.rect;
+          u.tFx.value = fx.fxRT.texture;
+          u.fxArea.value.set(area.x / read.width, area.y / read.height,
+            (area.x + area.z) / read.width, (area.y + area.w) / read.height);
+        }
         u.haze.value = .23 * THREE.MathUtils.smoothstep(cam.fov, 18, 48);
         u.air.value.copy(r.scene.fog.color);
         u.toSun.value.copy(r.sunDir);

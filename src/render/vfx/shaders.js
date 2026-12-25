@@ -3,6 +3,7 @@
 // Hot pool: sparks, flashes, muzzle petals, tracers — HDR at full resolution after the
 // composite, manually depth-tested, with a minimum on-screen size so they read at game zoom.
 import { NOISE, BLACKBODY, DEPTH, FOG } from './glsl.js';
+import { BLAST_FIELD } from './blast-field.js';
 import { WIND_GLSL } from '../../world/wind.js';
 
 const FETCH = /* glsl */ `
@@ -32,6 +33,7 @@ ${FETCH}
 varying vec2 vUv; varying vec4 vA; varying vec4 vB; varying vec3 vWorld; varying vec3 vR; varying vec3 vU; varying vec3 vF;
 varying vec2 vRot; varying float vSize; varying float vViewZ; varying vec4 vC;
 ${NOISE}
+uniform float uOrtho, uNear;
 vec2 bzLean; // VOLUME: the fire's lean (per metre of height, world x / z)
 float bzLv; // VOLUME: its burn level
 void main(){
@@ -74,6 +76,27 @@ void main(){
   float fout = mode==0 ? pow(1.0-x, ambW ? 1.4 : 1.3) : (mode==1 ? (1.0-smoothstep(0.45,1.0,x)) : (1.0-smoothstep(0.55,1.0,x)));
   float T = 300.0+(d4.x-300.0)*exp(-age/max(d4.y,1e-3));
   vec2 c=position.xy; vec3 wp;
+  if(mode==3){
+    // Conservative projected sphere. At the near plane use the visible piece of
+    // the frustum, even if the eye is already inside the expanding cloud.
+    float r=mix(d2.x,d2.y,1.0-0.56*exp(-11.0*age)-0.44*exp(-0.94*age))*0.5;
+    vec3 vc=(viewMatrix*vec4(pos,1.0)).xyz;
+    float z=-vc.z;
+    if(z+r<uNear){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
+    float dz=max(uNear+0.001,z);
+    vec2 plane=vc.xy+2.0*c*r;
+    if(uOrtho<0.5){
+      vec2 lo=vc.xy-vec2(r), hi=vc.xy+vec2(r);
+      float a=dz/max(uNear,z-r), b=dz/(z+r);
+      plane=mix(min(lo*a,lo*b),max(hi*a,hi*b),c+0.5);
+    }
+    wp=cameraPosition+R_*plane.x+U_*plane.y-F_*dz;
+    vWorld=wp; vR=pos; vF=F_; vSize=r; vViewZ=-dz;
+    vA=vec4(d3.rgb,d3.a*fin); vB=vec4(d4.x,x,3.0,seed); vC=vec4(d6.xy,age,0.0);
+    vUv=c; vRot=vec2(0.0); vU=U_;
+    gl_Position=projectionMatrix*vec4(plane,-dz,1.0);
+    return;
+  }
   if(mode==2){
     // flame tongue: anchored at its base, tall, leaning with the wind (quadratic bend)
     float h01=c.y+0.5, H=size*max(d6.w,1.0);
@@ -104,7 +127,21 @@ void main(){
     // puffs: billboard, optionally stretched along screen-space velocity (dirt jets, fast smoke)
     vec2 sv=vec2(dot(vel,R_),dot(vel,U_)); float sl=length(sv);
     vec2 ax= sl>1e-3 ? sv/sl : vec2(0.0,1.0);
+    // Ballistic sprays narrow then disperse rather than forming curtains on descent.
+    if(mode==0 && d6.w==-2.0){
+      size*=0.30+0.35*seed;
+      fout*=0.36*(1.0-smoothstep(0.14,0.47,age));
+      pos.xz+=(pos.xz-d0.xz)*0.44;
+    }
+    if(mode==0 && d6.w==-1.0){
+      // The dust outruns the column then hugs the surface.
+      pos.y=mix(d0.y,pos.y,0.38);
+      size=mix(d2.x,d2.y,1.0-exp(-3.0*age));
+      // A low bank seen from the shoulder, its footprint from overhead.
+      sl=0.0; ax=vec2(0.0,1.0);
+    }
     float len=size*(1.0+d5.z*sl);
+    if(d6.w==-1.0) len=size*mix(0.37+0.16*seed,1.0,abs(F_.y));
     if(plumeW) len=size*(1.0+d5.z*sl*(1.0-x)*(1.0-x)); // (a fire's plume: drawn out along its rise near the fire only)
     pos.y=max(pos.y,size*0.12);
     vec2 off=ax*c.y*len+vec2(ax.y,-ax.x)*c.x*size;
@@ -112,6 +149,7 @@ void main(){
   }
   float ang=seed*6.2831+d4.w*(mode<=1 && !ambW ? min(age,2.5) : age); // (lingering smoke stops spinning: LINGER)
   vRot=vec2(cos(ang),sin(ang));
+  if(d6.w<0.0) vRot=2.0*vec2(dot(wp-pos,R_),dot(wp-pos,U_))/max(size,0.001);
   vUv=c; vA=vec4(d3.rgb, d3.a*fin*fout); vB=vec4(T,x,float(mode),seed);
   vC=vec4(d6.x, d6.y, age, d6.w);
   if(mode==4){
@@ -136,12 +174,13 @@ precision highp float;
 uniform sampler2D uPuff; uniform sampler2D uDetail; uniform float uTime;
 uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uSkyColor; uniform vec3 uGroundColor;
 uniform vec4 uLightPos[6]; uniform vec3 uLightCol[6]; uniform float uFireGain; uniform float uSoftK; uniform float uFlameGain;
-uniform highp sampler3D uVol; uniform float uVolSteps;
+uniform highp sampler3D uVol; uniform float uVolSteps, uPxWorld;
 ${DEPTH}
 ${FOG}
 varying vec2 vUv; varying vec4 vA; varying vec4 vB; varying vec3 vWorld; varying vec3 vR; varying vec3 vU; varying vec3 vF;
 varying vec2 vRot; varying float vSize; varying float vViewZ; varying vec4 vC;
 ${BLACKBODY}
+${BLAST_FIELD}
 float softFade(float fadeDist){
   float sz=sceneViewZ(gl_FragCoord.xy/uRes);
   return clamp((vViewZ-sz)/max(fadeDist,0.05),0.0,1.0);
@@ -187,6 +226,7 @@ vec3 fxLights(vec3 N, float wrapK){
 }
 void main(){
   int mode=int(vB.z+0.5); float x=vB.y, seed=vB.w, T=vB.x;
+  if(mode==3){ gl_FragColor=burst(); return; }
   float fogK=fogF(-vViewZ);
   if(mode==2){
     // procedural flame tongue: tapering body distorted by upward-scrolling noise; the noise also
@@ -275,6 +315,43 @@ void main(){
     }
     float k=vA.a*(1.0-fogK);
     gl_FragColor=vec4(mix(col,uFogColor*(1.0-tr),fogK)*k,(1.0-tr)*k);
+    return;
+  }
+  // Airborne fragments of the blast. Sample the moving gas at the near cap
+  // of each particle. Keep the pattern tied to the moving surface
+  // as the front passes the eye.
+  if(vC.w<0.0){
+    float rad2=4.0*dot(vUv,vUv);
+    if(rad2>=1.0) discard;
+    float h=sqrt(1.0-rad2);
+    float soft=softFade(vSize*(vC.w>-1.5?0.14:0.33));
+    if(uOrtho<0.5) soft*=smoothstep(0.26,1.35,-vViewZ/vSize);
+    if(soft<=0.0) discard;
+    vec3 N=normalize(vR*vRot.x+vU*vRot.y+vF*h);
+    // Perspective interpolation can leave even a constant varying a few
+    // ulps off. Exact float equality produced stripes across nearby dust.
+    int ash=int(0.5-vC.w);
+    bool wave=ash==1, jet=ash==2, fuel=ash==4;
+    vec3 q=N*0.29+vec3(2.3*seed,seed-0.10*vC.z,0.71*seed);
+    vec4 n=texture(uVol,q);
+    vec4 f=texture(uVol,q*2.8+0.27*n.brg);
+    float mass=(1.0-rad2)+0.73*(n.a-0.5)+0.46*(f.r-0.5)-0.27*x;
+    float alpha=h*smoothstep(0.02,0.75,mass)*soft*vA.a;
+    float ndl=max(0.0,0.46+dot(N,uSunDir)*0.54+0.37*(n.r-0.5));
+    vec3 col=vA.rgb*(mix(uGroundColor,uSkyColor,0.59)+uSunColor*ndl*ndl+fxLights(N,0.71));
+    if(wave){
+      // Break the front into wind-shredded crests. Most of the suspended
+      // material falls out quickly, leaving the longer-lived centre clear.
+      alpha*=smoothstep(0.10,0.77,f.a+0.7*(n.r-0.45))*1.82*(1.0-smoothstep(0.12,0.54,x));
+      col*=0.78+0.76*f.r;
+    } else if(fuel) {
+      float flame=smoothstep(820.0,1690.0,T);
+      col=col*0.63+fireEmit(min(2020.0,T*(0.68+0.38*n.a+0.21*f.b)))*uFireGain*flame;
+      alpha*=0.21;
+    } else if(!jet){
+      alpha*=ash==5?0.68:0.29;
+    }
+    gl_FragColor=vec4(mix(col,uFogColor,fogK)*alpha,alpha);
     return;
   }
   // SMOKE / FIRE puffs
@@ -491,9 +568,9 @@ void main(){
     vec3 c0=vec3(9.0,5.6,2.0), c1=vec3(2.5,0.6,0.06);
     em=mix(c0,c1,pow(u,0.42))*core*vA.a*(1.0-x);
   } else { // spark / ember: hot capsule
-    float v=abs(vUv.x)*2.0, u=abs(vUv.y)*2.0;
-    float g=(1.0-smoothstep(0.15,1.0,v))*(1.0-smoothstep(0.6,1.0,u));
-    em=blackbody(T)*bbRadiance(T)*uFireGain*1.6*g*vA.a;
+    float v=abs(vUv.x)*2.0, u=vUv.y+0.5;
+    float g=(1.0-smoothstep(0.0,0.55+0.45*u,v))*smoothstep(0.0,0.82,u)*(1.0-smoothstep(0.85,1.0,u));
+    em=blackbody(T)*bbRadiance(T)*uFireGain*(0.8+seed*0.9)*g*vA.a*(1.0-smoothstep(0.64,1.0,x));
   }
   em*=fade;
   if(dot(em,vec3(1.0))<1e-4) discard;

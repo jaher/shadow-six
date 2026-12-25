@@ -240,11 +240,11 @@ export class FX {
       if (/rack/.test(variant)) this.spawn('fuel_pool_fire', x, z, { radius: K.r, tall: K.tall, dur: K.burn, hold: K.hold, smokeK: K.smokeK, seed: (FX._hash(`rack:${x.toFixed(1)}:${z.toFixed(1)}`) * 1e6) | 0 });
       return;
     }
-    if (kind === 'grenade') return void this.spawn('grenade', x, z);
+    if (kind === 'grenade' || kind === 'mine') return void this.spawn('grenade', x, z, { mine: kind === 'mine' });
     if (kind === 'shell') return void this.spawn('explosion_small', x, z, { scale: clamp(r / 5, 0.8, 1.4) });
     if (kind === 'bomb') return void this.spawn('explosion_large', x, z, { scale: clamp(r / 9, 0.7, 1.3), ...(deckY > 0.3 ? { y: deckY } : {}) });
     if (kind === 'structure') return void this._structureBlast(x, z, r, src);
-    if (kind === 'vehicle') return void this.spawn('explosion_small', x, z, { scale: 1.2 });
+    if (kind === 'vehicle') return void this.spawn('explosion_small', x, z, { scale: 1.2, hull: true });
     // unknown class: by radius
     this.spawn(r < 5 ? 'grenade' : r < 9 ? 'explosion_small' : 'explosion_large', x, z, { scale: r < 9 ? clamp(r / 7, 0.6, 1.5) : clamp(r / 14, 0.6, 1.6) });
   }
@@ -268,13 +268,13 @@ export class FX {
       // the doorway for half a minute, thick smoke out of the caved-in roof for two minutes, then a thin grey thread
       const c = def.entry?.charge, bx = c ? c[0] : x, bz = c ? c[1] : z, door = def.entry?.path?.at(-1) ?? c ?? [x, z];
       const top = this._y(bx, bz) + Math.max(1.6, (def.h ?? 2.5) * 0.85);
-      this.spawn('explosion_large', bx, bz, { scale: clamp(r / 10, 0.7, 1.4) });
+      this.spawn('explosion_large', bx, bz, { scale: clamp(r / 10, 0.7, 1.4), masonry: true });
       this.spawn('fire_small', door[0], door[1], { scale: FIRE.bunker.scale, dur: FIRE.bunker.burn });
       this.spawn('smoke_column', bx, bz, { y: top, color: 'black', rate: 3.6, scale: 1.15, op: 0.8, dur: 120 });
       if (this.vfx) this.vfx.at(118, () => { if (!this.disposed) this.spawn('smoke_column', bx, bz, { y: top, color: 'grey', rate: 1.2, scale: 0.7, op: 0.45, dur: 240 }); });
       return;
     }
-    this.spawn('explosion_large', x, z, { scale: clamp(r / 10, 0.7, 1.4) });
+    this.spawn('explosion_large', x, z, { scale: clamp(r / 10, 0.7, 1.4), masonry: /brick|plaster|stone|concrete/.test(def.mat) });
     const S = FIRE.structure;
     if (S.skip.includes(type)) return;
     const w = def.w ?? (r * 0.9), d = def.d ?? (r * 0.9), h = Math.max(0.6, (def.h ?? 3) * 0.35);
@@ -316,11 +316,13 @@ export class FX {
     }
     // the game burns a wreck CONFIG.vehicles.wreckBurn s (§3.6): the fire dies down towards it, the 'fire' off stops it
     const burn = CONFIG.vehicles.wreckBurn;
-    const blast = def.tanker ? this.spawn('tanker_explosion', v.x, v.z, { yaw, dur: 1e6, burn }) : this.spawn('explosion_small', v.x, v.z, { scale: clamp(len / 5, 0.8, 1.5) });
+    const blast = def.tanker ? this.spawn('tanker_explosion', v.x, v.z, { yaw, h: 0.1, dur: 1e6, burn }) : this.spawn('explosion_small', v.x, v.z, { scale: clamp(len / 5, 0.8, 1.5), hull: true });
     const h = def.height ?? (v.model?.library ? Math.min(2.4, (v.model.dims?.h ?? 2) * 0.7) : len > 5.5 ? 1.9 : 1.3);
     const src = v.model?.wreckEmitter?.(v); // the library model's engine-bay / fuel-tank fire point
     const fx0 = src ? (v.x + src.x) / 2 : v.x, fz0 = src ? (v.z + src.z) / 2 : v.z;
-    const handle = def.tanker ? blast : this.spawn('burning_wreck', fx0, fz0, { size: [wid, len], h, yaw, dur: 1e6, burn });
+    // Wrecks can roll onto their side. Start the fuel bed at road level
+    // (blaze sinks it 15 cm) so the flames stay attached to the chassis.
+    const handle = def.tanker ? blast : this.spawn('burning_wreck', fx0, fz0, { size: [wid, len], h: 0.1, yaw, dur: 1e6, burn });
     this._wrecks.set(v, { handle, x: v.x, z: v.z, sx: src?.x ?? v.x, sz: src?.z ?? v.z, h, tanker: !!def.tanker, len });
   }
 

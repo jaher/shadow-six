@@ -70,11 +70,21 @@ All counts go through `vfx.n()`, which scales them by the quality tier density a
 Colours are linear albedo, lit with the same 1/π Lambert as `MeshStandardMaterial`, so smoke sits correctly
 against world surfaces in every theater.
 
+On `graphics-3rdperson`, a detonation also adds one transient volume in the existing sorted pool.
+`blast.js` supplies fuel, entrained material, a cooling light and a separate seeded spray of fragments.
+`blast-field.js` integrates density, emission and sunlight along each visible ray. The field uses the fire
+texture’s fourth channel for periodic cellular noise. The solid scene ends the path. Geometry farther away
+cannot shift the positions of earlier samples. The same shader covers tactical and shoulder views,
+including an eye inside the cloud. The preset budgets of 14, 22, 30 and 38 samples are upper bounds.
+Smaller particles carry the pressure front, soil jets, impact dust, sparks and remaining pockets of fuel.
+The camera impulse is bounded and falls away with distance in perspective or position in the tactical frame.
+The following counts describe the underlying recipes before density scaling and additional fragments.
+
 | Kind | Technique |
 |---|---|
 | `explosion_large` (E1) | HDR flash + light pulse (420 cd → 0) → 80 + 26 FIRE puffs expanding radially (high drag, 0.3 s) with a single coherent hot core from frame 1, buoyant roll-up, blackbody cooling (2000–2900 K) into lit soot → 3 staggered secondary blasts → narrow buoyant aftermath column (26 s: its first 2.5 s as before, then a smooth `plume`) → 45 instanced chunks (35% smoke-trailing, 30% burning), 200 sparks, 100 embers, shock ring (screen-space refraction) + dust skirt, scorch decal, 18 s residual flame field, heat haze, shake, chain-reaction blast (14 m) |
 | `explosion_small` | Shell / mortar: short flash, small fireball (0.6–1.4 s), dirt fountain (14 jets), dust body + dark smoke, sparks, shock + skirt, scorch |
-| `grenade` (E2) | NO fireball. 50 ms flash + 1-frame light, **dirt fountain**: 16 ballistic jets (10–18 m/s, cone ≤ 0.5 rad) of velocity-stretched dark clods (surface-dependent colour) plus 22 instanced clods. Grey-brown dust body (delayed 60 ms so the jets read first), dust skirt, crater decal |
+| `grenade` (E2) | Brief hot gas, 50 ms flash, light and dirt fountain with 16 ballistic jets (10–18 m/s, cone ≤ 0.5 rad) of velocity-stretched dark clods (surface-dependent colour) plus 22 instanced clods. Grey-brown dust body (delayed 60 ms so the jets read first), dust skirt, crater decal |
 | `barrel_explosion` (E6, hero) | Rupture flash, sooty fuel fireball (1700–2300 K, strong buoyancy → rolling mushroom in 3 waves), torn shell + lid (hero meshes, tumbling, smouldering flames when resting, glowing edges decay), chunks, then `fuel_pool_fire`. Chained barrels (`chainFrom`) get 60% fireball, no extra smoke burst and a smaller pool, so a 4-drum chain does not fog the screen |
 | `tanker_explosion` | E1 (×1.2) + 3 sequential barrel ruptures along the tank + a 60 s `burning_wreck` |
 | `burning_wreck` (E3) | A sustained volumetric fire (below) on the wreck **top** (oriented footprint, `h` = top height), sized by the footprint; `fuel` oil (vehicles, guns: black smoke) or wood (buildings); dies down towards `burn` (vehicles: the game's 20 s wreck burn; structures: their 60 s). Returns a handle |
@@ -181,7 +191,7 @@ left burning — `burning_wreck` (vehicles, buildings, guns), `fuel_pool_fire` (
 - **Sizes from the fuel**: fire diameter `D` (√ footprint area), flame height `L = 1.15·D^0.72` (a truck ≈ 3 m above the
   hull, a building ≈ 5 m; spills `1.5·D^0.72`), eddies scaled by √(3.5/D). Counts go through the emitters (quality
   density × budget pressure); the march steps follow the tier.
-- **The explosions stay byte-identical.** Fires spawned inside a blast (a drum's spill, a fuel tank's fire, a tanker's
+- **The sustained-fire pass preserved the original recipe stream.** Fires spawned inside a blast (a drum's spill, a fuel tank's fire, a tanker's
   wreck) used the blast's own random stream; the old recipe now runs DRY on that stream (no particles, lights, haze or
   decals) for as long as the blast still draws from it, and the new fire has its own stream (`forkRng`).
   `tests/unit/flames.test.mjs` hashes every blast's particles, light and haze curves, decals, debris and shake over 26 s
@@ -201,7 +211,7 @@ particle: its alpha fades over 0.5 × size in front of the engine depth, so ther
 walls, trucks or the ground. **Lingering smoke** (art/smooth-fire-smoke): a blast's puffs older than 2.5 s stop
 spinning (their angle freezes) and stop swirling: between 2.5 and 6 s their curl offset eases onto the one they had
 at 2.5 s (where and when they were then), so what is left of an explosion drifts on along smooth paths instead of
-puffs looping round as the field slides past; the blast itself (younger puffs) is unchanged.
+puffs looping round as the field slides past; the transient gas uses its own shorter advection and cooling curve.
 
 ## 4. Performance per preset
 

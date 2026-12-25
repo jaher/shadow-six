@@ -208,6 +208,7 @@ export class FxPass extends Pass {
     const nAmb = v.amb.geometry.instanceCount;
     const nSmoke = v.smoke.geometry.instanceCount + nAmb, nHot = v.hot.geometry.instanceCount, nHaze = v._fillHaze(this.mat.uniforms, w, h);
     const R = (nSmoke || nHaze) ? v._screenRect(w, h, nHaze, this.rect) : null;
+    this.hasSmoke = !!R && nSmoke > nAmb;
     if (!R && !nHot) { this.drawn = false; return; }
     this.drawn = true;
     const prevT = renderer.getRenderTarget(), prevAuto = renderer.autoClear;

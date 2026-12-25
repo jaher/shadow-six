@@ -1,7 +1,7 @@
 // Effect recipes. Every recipe is a pure function of (vfx, pos, opts, rng) -> deterministic
 // (seeded RNG per spawn, fixed-step scheduler). Counts go through vfx.n() (quality tier + budget).
 import * as THREE from 'three';
-import { MODE, HOT } from './pool.js';
+import { MODE, HOT, ASH } from './pool.js';
 import { tornShellGeometry } from './debris.js';
 import { blaze, forkRng, plume } from './blaze.js';
 // (the fires' sizes and burn times: the simulation's own (world/fires.js), so the fires the enemies keep out of are these)
@@ -42,7 +42,7 @@ export function sparks(vfx, pos, rng, n, o = {}) {
     const sp = rr(rng, o.vmin ?? 8, o.vmax ?? 28);
     vfx.emit({ hot: true, x: pos.x + d.x * 0.2, y: pos.y + d.y * 0.2, z: pos.z + d.z * 0.2, vx: d.x * sp, vy: d.y * sp, vz: d.z * sp,
       life: rr(rng, o.lmin ?? 0.6, o.lmax ?? 2.0), s0: o.size ?? 0.05, s1: (o.size ?? 0.05) * 0.6, drag: o.drag ?? 0.35, buoy: o.buoy ?? -9.8,
-      temp: rr(rng, o.tmin ?? 2000, o.tmax ?? 2800), cool: rr(rng, 0.5, 1.4) * (o.cool ?? 1), mode: HOT.SPARK, stretch: o.stretch ?? 0.035, wind: o.wind ?? 0.1, seed: rng(), shape: 1.2 });
+      opticalWeight: o.opticalWeight, temp: rr(rng, o.tmin ?? 2000, o.tmax ?? 2800), cool: rr(rng, 0.5, 1.4) * (o.cool ?? 1), mode: HOT.SPARK, stretch: o.stretch ?? 0.035, wind: o.wind ?? 0.1, seed: rng(), shape: 1.2 });
   }
 }
 export function embers(vfx, pos, rng, n, spread = 1.5, o = {}) {
@@ -62,14 +62,14 @@ export function dustRing(vfx, pos, rng, n, o = {}) {
     const a = (i / n) * Math.PI * 2 + rr(rng, -0.15, 0.15), sp = rr(rng, o.vmin ?? 14, o.vmax ?? 24), r0 = o.r0 ?? 1.2, c = mixCol(o.col ?? DUST, rng, 0.2);
     vfx.emit({ x: pos.x + Math.cos(a) * r0, y: pos.y + 0.3, z: pos.z + Math.sin(a) * r0, vx: Math.cos(a) * sp, vy: rr(rng, 0.2, 1.5), vz: Math.sin(a) * sp,
       life: rr(rng, o.lmin ?? 3, o.lmax ?? 6), s0: (o.s0 ?? 1.2) * rr(rng, 0.6, 1.3), s1: rr(rng, (o.s1 ?? 5) * 0.6, (o.s1 ?? 5) * 1.4), drag: (o.drag ?? 2.4) * rr(rng, 0.7, 1.4), buoy: o.buoy ?? 0.3,
-      ...c, op: o.op ?? 0.4, noise: 0.6, rot: rr(rng, -0.4, 0.4), mode: MODE.SMOKE, wind: 1, seed: rng(), shape: 1, erode: 0.12, stretch: 0.04 });
+      ...c, op: o.op ?? 0.4, noise: 0.6, rot: rr(rng, -0.4, 0.4), mode: MODE.SMOKE, ash: ASH.FRONT, wind: 1, seed: rng(), shape: 1, erode: 0.12, stretch: 0.04 });
   }
 }
 /** Shockwave: refraction ring + dust skirt + shake. */
 export function shockwave(vfx, pos, rng, radius, dust, strength = 1, col = DUST) {
   vfx.heatSource({ pos: V3(pos.x, pos.y + 0.2, pos.z), radius, dur: 0.45 * Math.sqrt(radius / 15), ring: true, strength: 1.2 * Math.min(strength, 1.5), fn: (a) => 1 - a / 0.5 });
   if (dust) dustRing(vfx, pos, rng, dust, { vmin: radius * 0.8, vmax: radius * 1.4, s1: 3 + radius * 0.2, lmin: 2.5, lmax: 5.5, col });
-  vfx.addShake(0.35 * strength);
+  vfx.addShake(0.35 * strength, pos);
 }
 /** Instanced chunk debris; `trail` chunks smoke/burn while flying. */
 export function chunks(vfx, pos, rng, n, o = {}) {
@@ -96,7 +96,7 @@ export function fireball(vfx, pos, rng, o = {}) {
       life: rr(rng, o.lmin ?? 1.8, o.lmax ?? 3.4) * (o.lifeK ?? 1), s0: rr(rng, 1.8, 3.0) * s * (o.size ?? 1), s1: rr(rng, 3.4, 5.4) * s * (o.size ?? 1),
       drag: rr(rng, 2.2, 3.5) * (o.dragK ?? 1), buoy: rr(rng, 4, 8) * (o.buoyK ?? 1), ...soot, op: rr(rng, 0.85, 1),
       temp: rr(rng, o.tmin ?? 2000, o.tmax ?? 2700), cool: rr(rng, 0.7, 1.4) * (o.coolK ?? 1), noise: 0.9 * s, rot: rr(rng, -0.8, 0.8),
-      mode: MODE.FIRE, wind: 0.6, seed: rng(), dtOff: -rng() * 0.02, shape: 0, erode: 0.05, fin: 0.03 });
+      mode: MODE.FIRE, ash: ASH.FUEL, opticalWeight: o.opticalWeight, wind: 0.6, seed: rng(), dtOff: -rng() * 0.02, shape: 0, erode: 0.05, fin: 0.03 });
   }
 }
 /** Lit smoke puffs (column body, aftermath). */
@@ -106,7 +106,7 @@ export function smokePuffs(vfx, pos, rng, n, o = {}) {
     vfx.emit({ x: pos.x + d.x * sp0, y: pos.y + Math.abs(d.y) * sp0 * (o.ySpread ?? 1), z: pos.z + d.z * sp0, vx: d.x * sp * (o.lat ?? 1), vy: Math.abs(d.y) * sp + (o.vy ?? 2), vz: d.z * sp * (o.lat ?? 1),
       life: rr(rng, o.lmin ?? 8, o.lmax ?? 16), s0: rr(rng, 0.8, 1.2) * (o.s0 ?? 2), s1: rr(rng, 0.8, 1.3) * (o.s1 ?? 10), drag: o.drag ?? 0.6, buoy: rr(rng, 0.7, 1.2) * (o.buoy ?? 2.2),
       ...c, op: rr(rng, 0.75, 1) * (o.op ?? 0.85), temp: o.temp ?? 0, cool: o.cool ?? 1, noise: o.noise ?? 1.6, rot: rr(rng, -0.25, 0.25),
-      mode: o.temp ? MODE.FIRE : MODE.SMOKE, wind: o.wind ?? 1, seed: rng(), shape: rng() < (o.wisp ?? 0.3) ? 1 : 0, erode: o.erode ?? 0.08,
+      mode: o.temp ? MODE.FIRE : MODE.SMOKE, ash: o.ash, wind: o.wind ?? 1, seed: rng(), shape: rng() < (o.wisp ?? 0.3) ? 1 : 0, erode: o.erode ?? 0.08,
       stretch: o.stretch ?? 0.03, fin: o.fin ?? 0.25, ambient: !!o.ambient, aux: o.ambient ? 1 : 0 });
   }
 }
@@ -157,7 +157,7 @@ export function dirtFountain(vfx, pos, rng, o = {}) {
       const f = k / per, sp = vmax * (0.35 + 0.65 * (1 - f * f)), c = mixCol(col, rng, 0.3);
       vfx.emit({ x: pos.x + dx * 0.3, y: pos.y + 0.15, z: pos.z + dz * 0.3, vx: dx * sp + rr(rng, -0.4, 0.4), vy: dy * sp, vz: dz * sp + rr(rng, -0.4, 0.4),
         life: rr(rng, 1.0, 1.9), s0: rr(rng, 0.3, 0.55) * s, s1: rr(rng, 0.9, 1.7) * s, drag: rr(rng, 0.5, 0.9), buoy: -8.5,
-        ...c, op: rr(rng, 0.85, 1), noise: 0.2, rot: rr(rng, -1, 1), mode: MODE.SMOKE, wind: 0.15, seed: rng(), shape: 0, erode: 0.06, stretch: 0.15, fin: 0.02, dtOff: -f * 0.05 });
+        ...c, op: rr(rng, 0.85, 1), noise: 0.2, rot: rr(rng, -1, 1), mode: MODE.SMOKE, ash: ASH.JET, wind: 0.15, seed: rng(), shape: 0, erode: 0.06, stretch: 0.15, fin: 0.02, dtOff: -f * 0.05 });
     }
   }
   chunks(vfx, pos, rng, Math.round(22 * s), { vmin: 5, vmax: 14 * Math.sqrt(s), upBias: 1.4, smin: 0.05 * s, smax: 0.16 * s, colors: [col, col.map((c) => c * 1.3)] });
@@ -258,14 +258,14 @@ export const RECIPES = {
     const s = o.scale ?? 1, up = (h) => pos.clone().add(V3(0, h, 0));
     flash(vfx, up(2 * s), 11 * s, [16, 9, 3.5], 0.14);
     light(vfx, up(3 * s), [1, 0.5, 0.16], 30 * s, 6, (a) => 420 * s * Math.exp(-a * 7) + 160 * s * Math.exp(-a * 0.9) * flick(a, 3));
-    fireball(vfx, pos, rng, { scale: s, n: 80, speed: 16 });
-    fireball(vfx, pos, rng, { scale: s * 0.8, n: 26, speed: 7, upBias: 1.2, buoyK: 1.6, tmax: 2900 }); // rolling cap
-    vfx.at(0.7, () => smokePuffs(vfx, up(7 * s), rng, vfx.n(22), { spread: 2.5 * s, lat: 0.4, vmin: 1, vmax: 3, vy: 3.5, s0: 3.5 * s, s1: 11 * s, lmin: 8, lmax: 15, buoy: 2.8, temp: 1200, cool: 0.4, wisp: 0.2 }));
+    fireball(vfx, pos, rng, { opticalWeight: 0.14, scale: s, n: 80, speed: 16 });
+    fireball(vfx, pos, rng, { opticalWeight: 0.18, scale: s * 0.8, n: 26, speed: 7, upBias: 1.2, buoyK: 1.6, tmax: 2900 }); // rolling cap
+    vfx.at(0.7, () => smokePuffs(vfx, up(7 * s), rng, vfx.n(22), { ash: ASH.CLOUD, spread: 2.5 * s, lat: 0.4, vmin: 1, vmax: 3, vy: 3.5, s0: 3.5 * s, s1: 11 * s, lmin: 8, lmax: 15, buoy: 2.8, temp: 1200, cool: 0.4, wisp: 0.2 }));
     for (const [dt, k] of [[0.22, 0.55], [0.45, 0.45], [0.8, 0.4]]) vfx.at(dt, () => {
       const p = pos.clone().add(V3(rr(rng, -3, 3) * s, 0, rr(rng, -3, 3) * s));
-      fireball(vfx, p, rng, { scale: s * k, n: 22, speed: 10 }); sparks(vfx, p.clone().setY(p.y + 1), rng, 30, { vmax: 20 });
+      fireball(vfx, p, rng, { opticalWeight: 0.38, scale: s * k, n: 22, speed: 10 }); sparks(vfx, p.clone().setY(p.y + 1), rng, 30, { vmax: 20 });
       light(vfx, p.clone().setY(p.y + 2), [1, 0.46, 0.14], 14 * s, 1.2, (a) => 220 * s * k * Math.exp(-a * 4));
-      vfx.addShake(0.2);
+      vfx.addShake(0.2, p);
     });
     // aftermath column (handed over from the fireball puffs; narrow and vertical)
     // (after the blast — RESIDUAL_CUT — the column keeps drawing the blast's rng, dry, and a smooth plume of unspun wisps
@@ -288,7 +288,7 @@ export const RECIPES = {
     vfx.addEmitter({ dur: 18, rate: (a) => 30 * s * Math.exp(-a / 7), fn: (a) => flames(a < RESIDUAL_CUT ? vfx : dryV, burn, rng, { rx: 2.5 * s, rz: 2.5 * s, size: 0.8 }) });
     vfx.at(RESIDUAL_CUT, () => RECIPES._residual_fire(vfx, burn, { scale: s }, forkRng(burn, vfx.time, 3)));
     fireLightAndHaze(vfx, burn, rng, { intensity: 90 * s, dur: 18, fade: (a) => Math.exp(-a / 7), radius: 10 });
-    vfx.addShake(1.1 * s);
+    vfx.addShake(1.1 * s, pos);
     vfx.blast(pos, 14 * s, rng);
   },
 
@@ -299,8 +299,8 @@ export const RECIPES = {
     light(vfx, up(1.5), [1, 0.66, 0.35], 14 * s, 0.5, (a) => 380 * s * Math.exp(-a * 14));
     fireball(vfx, pos, rng, { scale: 0.55 * s, n: 26, speed: 11, lmin: 0.6, lmax: 1.4, coolK: 0.35, tmax: 2900, dragK: 1.3 });
     dirtFountain(vfx, pos, rng, { scale: 1.3 * s, jets: 14, clod: S.clod });
-    smokePuffs(vfx, up(0.6), rng, vfx.n(16), { col: S.dust.map((c) => c * 0.62), spread: 1.2 * s, lat: 0.5, vmin: 1, vmax: 4, vy: 2.5, s0: 1.6 * s, s1: 6.5 * s, lmin: 5, lmax: 9, buoy: 1.1, drag: 1.4, op: 0.75, wisp: 0.5 });
-    smokePuffs(vfx, up(1.5), rng, vfx.n(8), { col: [0.12, 0.11, 0.1], spread: 0.8 * s, lat: 0.3, vmin: 0.5, vmax: 2, vy: 3, s0: 1.4 * s, s1: 5 * s, lmin: 5, lmax: 8, buoy: 1.6, op: 0.7 });
+    smokePuffs(vfx, up(0.6), rng, vfx.n(16), { ash: ASH.CLOUD, col: S.dust.map((c) => c * 0.62), spread: 1.2 * s, lat: 0.5, vmin: 1, vmax: 4, vy: 2.5, s0: 1.6 * s, s1: 6.5 * s, lmin: 5, lmax: 9, buoy: 1.1, drag: 1.4, op: 0.75, wisp: 0.5 });
+    smokePuffs(vfx, up(1.5), rng, vfx.n(8), { ash: ASH.CLOUD, col: [0.12, 0.11, 0.1], spread: 0.8 * s, lat: 0.3, vmin: 0.5, vmax: 2, vy: 3, s0: 1.4 * s, s1: 5 * s, lmin: 5, lmax: 8, buoy: 1.6, op: 0.7 });
     sparks(vfx, up(0.5), rng, 40, { vmin: 8, vmax: 26, lmin: 0.25, lmax: 0.8, size: 0.04 });
     shockwave(vfx, pos, rng, 11 * s, Math.round(26 * s), 0.8 * s, S.dust);
     vfx.decal(pos, 4.5 * s, 'scorch', { rot: rng() * 6 });
@@ -308,7 +308,7 @@ export const RECIPES = {
   },
 
   /** E2 hand grenade (Stielhandgranate / Mills): short flash, brown-tan dirt fountain with jets
-   *  and clods, grey-brown dust skirt. NO fireball. */
+   *  and clods, grey-brown dust skirt. The brief hot gas is added in blast.js. */
   grenade(vfx, pos, o, rng) {
     const up = (h) => pos.clone().add(V3(0, h, 0)), S = surf(o), s = o.scale ?? 1;
     flash(vfx, up(0.5), 3.2 * s, [26, 17, 8], 0.05, 26);
@@ -319,8 +319,8 @@ export const RECIPES = {
     // than bare earth: soil mixed with snow) and a thin TNT smoke core keep it readable at the game camera
     if (snow) dirtFountain(vfx, pos, rng, { scale: 0.55 * s, jets: 5, cone: 0.3, clod: SURFACE.dirt.clod.map((c, i) => c * 1.4 + SURFACE.snow.clod[i] * 0.35) });
     // dust body rising from the crater + low skirt (white snow powder on snow, brown-grey elsewhere)
-    vfx.at(0.06, () => smokePuffs(vfx, up(0.4), rng, vfx.n(14), { col: S.dust.map((c) => c * (snow ? 0.95 : 0.62)), spread: 0.8 * s, lat: 0.6, vmin: 1.5, vmax: 5, vy: 2.2, s0: 0.6 * s, s1: 5.5 * s, lmin: 4, lmax: 7, buoy: 0.8, drag: 1.8, op: 0.72, wisp: 0.55, erode: 0.12 }));
-    smokePuffs(vfx, up(1.2), rng, vfx.n(6), { col: snow ? [0.24, 0.23, 0.22] : [0.2, 0.18, 0.16], spread: 0.5 * s, lat: 0.3, vmin: 0.5, vmax: 1.5, vy: 2.4, s0: 1.0 * s, s1: 4 * s, lmin: 4, lmax: 7, buoy: 1.2, op: snow ? 0.55 : 0.6, wisp: 0.5 });
+    vfx.at(0.06, () => smokePuffs(vfx, up(0.4), rng, vfx.n(14), { ash: ASH.CLOUD, col: S.dust.map((c) => c * (snow ? 0.95 : 0.62)), spread: 0.8 * s, lat: 0.6, vmin: 1.5, vmax: 5, vy: 2.2, s0: 0.6 * s, s1: 5.5 * s, lmin: 4, lmax: 7, buoy: 0.8, drag: 1.8, op: 0.72, wisp: 0.55, erode: 0.12 }));
+    smokePuffs(vfx, up(1.2), rng, vfx.n(6), { ash: ASH.CLOUD, col: snow ? [0.24, 0.23, 0.22] : [0.2, 0.18, 0.16], spread: 0.5 * s, lat: 0.3, vmin: 0.5, vmax: 1.5, vy: 2.4, s0: 1.0 * s, s1: 4 * s, lmin: 4, lmax: 7, buoy: 1.2, op: snow ? 0.55 : 0.6, wisp: 0.5 });
     sparks(vfx, up(0.3), rng, 26, { vmin: 8, vmax: 22, lmin: 0.15, lmax: 0.45, size: 0.035 });
     shockwave(vfx, pos, rng, 7 * s, Math.round(20 * s), 0.5, S.dust);
     // the bowl itself is carved by render/blast-marks (dirty-snow ejecta on snow): only a faint powder-burn here
@@ -494,7 +494,7 @@ export const RECIPES = {
       vfx.emit({ x: pos.x, y: pos.y + 0.05, z: pos.z, vx: d.x * sp, vy: d.y * sp, vz: d.z * sp, life: rr(rng, 0.4, 0.8), s0: 0.12, s1: 0.35,
         drag: 0.8, buoy: -9, ...c, op: 0.9, mode: MODE.SMOKE, wind: 0.1, seed: rng(), shape: 1, erode: 0.15, stretch: 0.12, fin: 0.01 });
     }
-    smokePuffs(vfx, pos, rng, vfx.n(3), { col: S.dust, spread: 0.1, lat: 0.6, vmin: 0.5, vmax: 1.5, vy: 0.8, s0: 0.35, s1: 1.8, lmin: 1.2, lmax: 2.4, buoy: 0.3, drag: 2.5, op: 0.7, wisp: 1, erode: 0.2, fin: 0.03 });
+    smokePuffs(vfx, pos, rng, vfx.n(3), { ash: ASH.IMPACT, col: S.dust, spread: 0.1, lat: 0.6, vmin: 0.5, vmax: 1.5, vy: 0.8, s0: 0.35, s1: 1.8, lmin: 1.2, lmax: 2.4, buoy: 0.3, drag: 2.5, op: 0.7, wisp: 1, erode: 0.2, fin: 0.03 });
   },
 
   /** Persistent dust trail behind a moving vehicle. opts {target:Object3D, surface, width}. rate scales with speed. */
@@ -567,12 +567,14 @@ export const RECIPES = {
     const chain = !!o.chainFrom, ck = chain ? 0.6 : 1;
     flash(vfx, up(0.8 * s), 4.5 * s, [7, 3.6, 1.3], 0.09);
     light(vfx, up(2 * s), [1, 0.45, 0.12], 22 * s, 12, (a) => 260 * s * Math.exp(-a * 8) + 110 * s * Math.exp(-a * 0.7) * flick(a, 1.7));
-    // fuel fireball: cooler (sootier, deeper orange) than HE, strong buoyancy -> rolling mushroom
-    fireball(vfx, pos, rng, { scale: s * 1.3, n: 56 * ck, speed: 12, upBias: 0.9, tmin: 1700, tmax: 2300, buoyK: 2.0, dragK: 0.95, coolK: 1.5, lmin: 1.8, lmax: 3.2 });
-    vfx.at(0.12, () => fireball(vfx, up(2 * s), rng, { scale: s * 1.0, n: 34, speed: 5, upBias: 2, tmin: 1800, tmax: 2200, buoyK: 2.3, coolK: 1.4, lifeK: 1.2 }));
-    vfx.at(0.3, () => fireball(vfx, up(4 * s), rng, { scale: s * 0.8, n: 24, speed: 3.5, upBias: 3, tmin: 1600, tmax: 2000, buoyK: 2.8, coolK: 1.2, lifeK: 1.3 }));
+    // These three overlapping fuel sprays sit around a shared gas volume.
+    // Keep each translucent even as a second drum ignites behind the first.
+    const opticalWeight = 0.12;
+    fireball(vfx, pos, rng, { opticalWeight, scale: s * 1.3, n: 56 * ck, speed: 12, upBias: 0.9, tmin: 1700, tmax: 2300, buoyK: 2.0, dragK: 0.95, coolK: 1.5, lmin: 1.8, lmax: 3.2 });
+    vfx.at(0.12, () => fireball(vfx, up(2 * s), rng, { opticalWeight, scale: s * 1.0, n: 34, speed: 5, upBias: 2, tmin: 1800, tmax: 2200, buoyK: 2.3, coolK: 1.4, lifeK: 1.2 }));
+    vfx.at(0.3, () => fireball(vfx, up(4 * s), rng, { opticalWeight, scale: s * 0.8, n: 24, speed: 3.5, upBias: 3, tmin: 1600, tmax: 2000, buoyK: 2.8, coolK: 1.2, lifeK: 1.3 }));
     // black smoke rolling off the top: narrow, buoyant, then the pool-fed column
-    if (!chain) vfx.at(0.45, () => smokePuffs(vfx, up(6.5 * s), rng, vfx.n(10), { spread: 1.1 * s, lat: 0.3, vmin: 0.5, vmax: 2, vy: 4.5, s0: 2.4 * s, s1: 7 * s, lmin: 7, lmax: 12, buoy: 3.2, temp: 1100, cool: 0.5, wisp: 0.25 }));
+    if (!chain) vfx.at(0.45, () => smokePuffs(vfx, up(6.5 * s), rng, vfx.n(10), { ash: ASH.CLOUD, spread: 1.1 * s, lat: 0.3, vmin: 0.5, vmax: 2, vy: 4.5, s0: 2.4 * s, s1: 7 * s, lmin: 7, lmax: 12, buoy: 3.2, temp: 1100, cool: 0.5, wisp: 0.25 }));
     // torn shell + lid launched, tumbling, landing and smouldering
     const paint = new THREE.Color(o.color ?? 0x3f4a2a);
     const shellMat = heroMaterial(paint), lidMat = heroMaterial(paint);
@@ -583,7 +585,7 @@ export const RECIPES = {
       spin: V3(rr(rng, 6, 14), rr(rng, -3, 3), rr(rng, 4, 10)), radius: 0.03 * s, burnTime: 4, trail: 1 });
     vfx.debris.addHero(shell, { pos: up(0.45 * s), vel: V3(-hd.x * rr(rng, 3, 7), rr(rng, 7, 12) * Math.sqrt(s), -hd.z * rr(rng, 3, 7)),
       spin: V3(rr(rng, -8, 8), rr(rng, -4, 4), rr(rng, 3, 9)), radius: 0.3 * s, burnTime: rr(rng, 7, 11), trail: 1 });
-    vfx.addEmitter({ dur: 14, rate: 0, noScale: true, fn: () => {}, tick: (a) => { const g = 1.4 * Math.exp(-a / 1.6); shellMat.emissiveIntensity = a > 13.9 ? 0 : g; lidMat.emissiveIntensity = a > 13.9 ? 0 : g * 0.6; } });
+    vfx.addEmitter({ dur: 14, rate: 0, noScale: true, fn: () => {}, tick: (a) => { const g = 0.36 * Math.exp(-a / 0.7); shellMat.emissiveIntensity = a > 13.9 ? 0 : g; lidMat.emissiveIntensity = a > 13.9 ? 0 : g * 0.6; } });
     chunks(vfx, pos, rng, Math.round(14 * s), { vmin: 5, vmax: 16, smin: 0.06, smax: 0.18, trail: 0.4, burn: 0.3, colors: [[0.24, 0.28, 0.16], [0.12, 0.1, 0.08]] });
     // burning fuel spill
     const poolDur = o.poolDur ?? FIRE.barrel.burn;
@@ -591,11 +593,11 @@ export const RECIPES = {
     // the tanker's rng with its 20 s column, so it passes dryFor: the whole spill)
     vfx.at(FIRE.barrel.delay, () => blastFire('fuel_pool_fire', vfx, pos, { radius: (chain ? FIRE.barrel.chainR : FIRE.barrel.r) * s, dur: poolDur, smokeK: ck }, rng, o.dryFor ?? 0.4));
     vfx.decal(pos, 5 * s, 'scorch', { rot: rng() * 6 });
-    sparks(vfx, up(0.6 * s), rng, Math.round(110 * s * ck), { vmin: 8, vmax: 26, tmin: 1800, tmax: 2500 });
+    sparks(vfx, up(0.6 * s), rng, Math.round(110 * s * ck), { opticalWeight: 0.36, vmin: 8, vmax: 26, tmin: 1800, tmax: 2500 });
     embers(vfx, up(2 * s), rng, Math.round(50 * s), 1.5 * s, { lmin: 3, lmax: 7 });
     shockwave(vfx, pos, rng, 11 * s, Math.round(26 * s), 0.8 * s, surf(o).dust);
     vfx.heatSource({ pos: up(3 * s), radius: 4 * s, dur: 4, strength: 1.5, fn: (a) => Math.exp(-a) });
-    vfx.addShake(0.6 * s);
+    vfx.addShake(0.6 * s, pos);
     vfx.blast(pos, (o.chainRadius ?? 7) * s, rng);
   },
 
@@ -608,13 +610,13 @@ export const RECIPES = {
     RECIPES.explosion_large(vfx, up(1.2), { scale: 1.15 * s, dur: 20, surface: o.surface }, rng);
     [-span, 0, span].forEach((k, i) => vfx.at(0.15 + i * 0.2, () => {
       const p = pos.clone().addScaledVector(ax, k);
-      fireball(vfx, p.setY(pos.y + (o.h ?? 2) * 0.6), rng, { scale: s * 1.1, n: 40, speed: 9, upBias: 1.2, tmin: 1700, tmax: 2300, buoyK: 2.2, coolK: 1.4, lmin: 1.6, lmax: 2.8 });
+      fireball(vfx, p.setY(pos.y + (o.h ?? 2) * 0.6), rng, { opticalWeight: 0.32, scale: s * 1.1, n: 40, speed: 9, upBias: 1.2, tmin: 1700, tmax: 2300, buoyK: 2.2, coolK: 1.4, lmin: 1.6, lmax: 2.8 });
     }));
     sparks(vfx, up(1.2), rng, Math.round(30 * s), { vmin: 5, vmax: 14, lmin: 0.3, lmax: 0.9, stretch: 0.012 });
     embers(vfx, up(2), rng, Math.round(40 * s), 1.6 * s, { lmin: 3, lmax: 7 });
     vfx.at(FIRE.tank.delay, () => blastFire('fuel_tank_fire', vfx, pos, o, rng, 21)); // (its explosion_large column draws for 20 s)
     vfx.decal(pos, Math.max(size[0], size[1]) * 0.9, 'scorch', { rot: yaw });
-    vfx.addShake(0.6 * s);
+    vfx.addShake(0.6 * s, pos);
     vfx.blast(pos, (o.chainRadius ?? 8) * s, rng);
   },
 

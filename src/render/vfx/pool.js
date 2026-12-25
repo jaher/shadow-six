@@ -9,7 +9,10 @@ import * as THREE from 'three';
 /** Translucent pool modes (sorted, premultiplied, offscreen). */
 /** VOLUME (4): a sustained fire's raymarched volume (art/realistic-flames: flames and the soot they feed, in a sheared,
  *  yawed box over the fuel). */
-export const MODE = { SMOKE: 0, FIRE: 1, FLAME: 2, VOLUME: 4 };
+export const MODE = { SMOKE: 0, FIRE: 1, FLAME: 2, BURST: 3, VOLUME: 4 };
+// d6.w is signed. Negative codes select optical properties of blast particulates.
+// Positive codes remain reserved for ambient wisps, rising plumes and flame height.
+export const ASH = { FRONT: -1, JET: -2, CLOUD: -3, FUEL: -4, IMPACT: -5 };
 /** Hot pool modes (full resolution, unsorted, additive except for vapour). */
 export const HOT = { SPARK: 0, FLASH: 1, MUZZLE: 2, TRACER: 3 };
 
@@ -73,10 +76,16 @@ export class ParticlePool {
     d[o] = p.x; d[o + 1] = p.y; d[o + 2] = p.z; d[o + 3] = t;
     d[o + 4] = p.vx || 0; d[o + 5] = p.vy || 0; d[o + 6] = p.vz || 0; d[o + 7] = p.life;
     d[o + 8] = p.s0; d[o + 9] = p.s1 ?? p.s0; d[o + 10] = p.drag ?? 0.5; d[o + 11] = p.buoy ?? 0;
-    d[o + 12] = p.r ?? 0.1; d[o + 13] = p.g ?? 0.1; d[o + 14] = p.b ?? 0.1; d[o + 15] = p.op ?? 1;
+    d[o + 12] = p.r ?? 0.1; d[o + 13] = p.g ?? 0.1; d[o + 14] = p.b ?? 0.1; d[o + 15] = (p.op ?? 1) * (p.opticalWeight ?? 1);
     d[o + 16] = p.temp ?? 0; d[o + 17] = p.cool ?? 1; d[o + 18] = p.noise ?? 0; d[o + 19] = p.rot ?? 0;
     d[o + 20] = p.mode ?? 0; d[o + 21] = p.seed ?? 0.5; d[o + 22] = p.stretch ?? 0; d[o + 23] = p.wind ?? 1;
-    d[o + 24] = p.shape ?? 0; d[o + 25] = p.erode ?? 0; d[o + 26] = p.fin ?? 0.12; d[o + 27] = p.aux ?? 0;
+    d[o + 24] = p.shape ?? 0; d[o + 25] = p.erode ?? 0; d[o + 26] = p.fin ?? 0.12; d[o + 27] = p.ash ?? p.aux ?? 0;
+    // The pressure front travels beyond the ball of gas, slows, and
+    // entrains more dust. Bake it here so sorting uses the same trajectory.
+    if (p.ash === ASH.FRONT) {
+      d[o + 4] *= 2.05; d[o + 6] *= 2.05;
+      d[o + 8] *= 1.35; d[o + 10] *= 1.45;
+    }
     if (col < this.dirtyMin[row]) this.dirtyMin[row] = col;
     if (col + TEX_PER > this.dirtyMax[row]) this.dirtyMax[row] = col + TEX_PER;
     this.death[i] = t + p.life; this.born[i] = t;

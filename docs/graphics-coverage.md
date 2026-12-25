@@ -45,8 +45,8 @@ Mild groups the temperate day missions, from the thaw through the winter offensi
 | Water and ice | I | I | I | I | I | · | M07 reflections, E06 ice and foam contact |
 | Sky and weather | I | I | I | I | I | I | Snow haze and visibly repeated distant forms |
 | Gunfire, muzzle and impacts | I | I | I | I | I | I | M02 tactical trail subtle against snow. Check wood, masonry, moving vehicles and automatic bursts in more settings |
-| Explosion, fire and smoke | U | U | U | U | U | U | M03 burning truck, dust front and plume separation |
-| Dust, spray and disturbance | U | U | U | U | U | U | Blast over frozen and wet surfaces, disturbed leaves |
+| Explosion, fire and smoke | I | I | I | I | I | I | M03 truck and bunker, M11 drums, M21 grenade and E02 shell. Check the overlapping plumes at the M08 store and the long tail of tanker fires |
+| Dust, spray and disturbance | I | I | I | I | I | I | Surface-coloured blast front, jets and landing dust. Open water still uses the existing splash. Check ice, branches and disturbed leaves |
 | Light, contact and post | I | I | I | I | I | I | Night practicals, shadow edges, grazing specular aliasing |
 
 ## People and equipment
@@ -210,6 +210,7 @@ Use unscaled screen height to separate visibility from the dynamic render buffer
 | Lawns, ground, ice and water | Shader-dependent ramps, texture mips and reflection passes | Per pass | Compare normals, edge coverage and reflection cadence |
 | Light and post | Filtered shadow edges, preset-dependent AA and render scale | Per pass | Stress near the shadow boundary and when resolution changes |
 | Shot paths | One instanced strip with perspective-correct path coordinates, no geometry bands | Continuous | Checked the wall occlusion in both lenses and flash size after a 200 m translation. The straight flight is a visual delay, the game resolves hits immediately |
+| Blast cloud | World-space field in both cameras, 14/22/30/38 samples at most by preset. Fine eddies blend in over 13–112 CSS pixels of radius | No mesh switch | Verify overlapping fronts on a phone. Individual debris pieces and thin smoke still alias in places |
 
 ## Shot rotation
 
@@ -222,4 +223,5 @@ Use at least four asset classes from at least three missions per comparison shee
 | 12, character review | M03 winter kit, M11 weapon and grip, M21 arms and civilian, M07 harbour, E02 streets | M21 requested zoom first, then M11 Driver, M16 Sniper, E02 Spy and M03 Sapper |
 | 12, five zoom clips | M21 Green Beret at the tower, M11 Driver, E02 Spy, M03 Sapper and M16 Sniper | Trees against the sky, slab edges, small kit, distant facades |
 | 13, rifle shots | M16 railway, E02 night walls and rifle exchange, M11 downhill shot, M02 snow and water at tactical distance | M16 platform side texture and grounding, M11 sand boundary, E02 shutters, M02 low-contrast wake |
-| Due next | Locked M03 truck comparison, fuel drums, grenades and shell impacts, then vegetation and moving vehicles | M07 conifers, M21 park, M11 scrub, M16 woods, M14 dunes, E01 orchards and M20 forest floor |
+| 14, explosions | M03 rolled truck and bunker, M11 fuel drums, E02 shell and M21 grenade in both views | Isolated debris silhouettes, pressure interacting with plants, reflections over water and ice |
+| Due next | Fresh zoom clips, then vegetation and moving vehicles | M07 conifers, M21 park, M11 scrub, M16 woods, M14 dunes, E01 orchards and M20 forest floor |

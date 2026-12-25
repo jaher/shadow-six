@@ -104,8 +104,8 @@ void main(){
   gl_FragColor=vec4(col, cov*0.92);
 }`;
 
-// Tileable 3-channel 3D noise for the raymarched fire volumes (art/realistic-flames): R fbm, G ridged turbulence, B a
-// second fbm (warp). Periodic gradient noise (quintic fade) on an integer lattice wrapped every P cells, octaves at
+// Tileable 4-channel 3D noise for the raymarched fire volumes (art/realistic-flames): R fbm, G ridged turbulence, B a
+// second fbm (warp), A soft cells for explosion billows. Periodic gradient noise (quintic fade) on an integer lattice wrapped every P cells, octaves at
 // P = 4, 8, 16: the texture repeats seamlessly along x, y and z. REPEAT is set on the target's texture before its
 // first use, so three applies it to the GL texture (the 2D `detail` target gets its wrap after the bake: never applied).
 const VOLUME_FRAG = /* glsl */ `
@@ -117,12 +117,23 @@ float pn(vec3 p, float P){
   return mix(mix(mix(gc(i,f,vec3(0,0,0),P),gc(i,f,vec3(1,0,0),P),u.x),mix(gc(i,f,vec3(0,1,0),P),gc(i,f,vec3(1,1,0),P),u.x),u.y),
              mix(mix(gc(i,f,vec3(0,0,1),P),gc(i,f,vec3(1,0,1),P),u.x),mix(gc(i,f,vec3(0,1,1),P),gc(i,f,vec3(1,1,1),P),u.x),u.y),u.z);
 }
+// Periodic cellular distance in the unused alpha channel, paid once at bake time.
+float cell(vec3 p) {
+  vec3 i=floor(p), f=fract(p);
+  float d=1.0;
+  for(int z=-1;z<=1;z++) for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) {
+    vec3 k=vec3(float(x),float(y),float(z));
+    vec3 v=k-f+0.5+0.42*h3(mod(i+k,4.0));
+    d=min(d,dot(v,v));
+  }
+  return 1.0-sqrt(d);
+}
 void main(){
   vec3 p=vec3(vUv,uZ);
   float r=0.0,g=0.0,b=0.0,a=0.5,P=4.0;
   // three octaves (P = 4, 8, 16): the march steps are 0.17-0.3 m, finer eddies would only alias into noise along the rays
   for(int i=0;i<3;i++){ r+=a*pn(p*P,P); g+=a*abs(pn(p*P+vec3(17.0),P)); b+=a*pn(p*P+vec3(41.0,7.0,23.0),P); P*=2.0; a*=0.5; }
-  gl_FragColor=vec4(clamp(r*1.6+0.5,0.0,1.0), clamp(g*1.75,0.0,1.0), clamp(b*1.6+0.5,0.0,1.0), 1.0);
+  gl_FragColor=vec4(clamp(r*1.6+0.5,0.0,1.0), clamp(g*1.75,0.0,1.0), clamp(b*1.6+0.5,0.0,1.0), cell(4.0*p));
 }`;
 
 function bakeVolume(renderer, size = 64) {
