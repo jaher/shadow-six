@@ -53,4 +53,25 @@ export default async function shoulder(page, t) {
   const outside = await state();
   t(!outside.sky && !outside.perspective, 'pinch returns to tactical');
   t(outside.fog.every((n, i) => n === before[i]), 'tactical fog restored');
+
+  const high = await page.evaluate(() => {
+    const api = window.__game, g = api.game, v = g.cameraController;
+    api.setPreset('high');
+    v.setZoom(2);
+    const r = g.renderer, ao = r.passes.ao;
+    const depth = ao.normalRenderTarget.depthTexture;
+    const tactical = [r.sun.shadow.radius, r.sun.shadow.bias];
+    v.zoomStep(1);
+    g.render(.6);
+    const direct = ao.enabled && !ao.needsSwap && ao.depthTexture !== depth &&
+      r.sun.shadow.radius < tactical[0] && r.sun.shadow.bias > tactical[1];
+    v.zoomStep(-1);
+    g.render(.6);
+    return {
+      direct, error: r.renderer.getContext().getError(),
+      restored: ao.needsSwap && ao.depthTexture === depth &&
+        r.sun.shadow.radius === tactical[0] && r.sun.shadow.bias === tactical[1],
+    };
+  });
+  t(high.direct && high.restored && !high.error, 'High contact shading changes projection and restores the tactical passes');
 }

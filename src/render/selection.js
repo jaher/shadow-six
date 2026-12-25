@@ -39,6 +39,7 @@ import { DecoyWaves } from './decoy-waves.js';
 import { XRAY_LAYER } from '../engine/post-passes.js';
 import { reducedMotion } from './fx.js';
 import { CHESS_MARKER, CHESS_RING, RING_PROFILE_GLSL, ringShape } from './ring-pulse.js';
+import { ContactShadows } from './contact-shadows.js';
 import { waterColumn } from '../art/swim-pose.js';
 
 /**
@@ -148,36 +149,6 @@ function surfaceY(world, x, z) {
   return e + g;
 }
 
-// A small contact penumbra stays under the squad even at low sun angles
-// where the shadow map bias lifts an ankle off the ground. One draw, no
-// texture or depth copy. The world depth hides it behind walls and roofs.
-function footingMesh() {
-  const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const material = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
-    vertexShader: `
-      varying vec2 disc;
-      void main() {
-        disc = uv * 2. - 1.;
-        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
-      }`,
-    fragmentShader: `
-      varying vec2 disc;
-      void main() {
-        float edge = max(0., 1. - dot(disc,disc));
-        gl_FragColor = vec4(.009,.013,.024,.52*edge*edge);
-      }`,
-  });
-  const mesh = new THREE.InstancedMesh(plane, material, 10);
-  mesh.name = 'Squad contact shadows';
-  mesh.frustumCulled = false;
-  mesh.count = 0;
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  return mesh;
-}
-
-const footprint = new THREE.Matrix4(), footSize = new THREE.Vector3(), toe = new THREE.Vector3();
-
 export class Selection {
   /**
    * @param {THREE.Scene} decalScene depth-tested ground-decal scene (Renderer.decalScene)
@@ -186,7 +157,7 @@ export class Selection {
     this.scene = decalScene;
     this.group = new THREE.Group();
     this.group.name = 'selection';
-    this.feet = footingMesh();
+    this.feet = new ContactShadows();
     this.group.add(this.feet);
     this.group.renderOrder = 10;
     this.scene.add(this.group);
@@ -422,32 +393,6 @@ export class Selection {
     else this.bcd?.update(null);
     this.noise.update(dt);
     this.decoyWaves.update(dt, alpha);
-    const feet = this.feet;
-    feet.count = 0;
-    if (w) for (const c of w.commandos) {
-      const pos = c.object3d?.position;
-      if (!pos || !c.alive || c.hidden || c.buried || c.vehicle || !c.object3d.visible ||
-          feet.count >= feet.instanceMatrix.count || waterColumn(w, pos.x, pos.z)) continue;
-      footprint.makeRotationY(-c.heading);
-      footprint.scale(footSize.set(c.isLow ? 1.85 : 1.05, 1, .8));
-      footprint.setPosition(pos.x, pos.y + .018, pos.z);
-      feet.setMatrixAt(feet.count++, footprint);
-      // The model matrices have already been posed. Shrink the contact core as the foot lifts.
-      if (c === followed && !c.isLow) {
-        const bones = c.model?.real?.inner?.bones;
-        for (const ball of [bones?.ball_l, bones?.ball_r]) {
-          if (!ball || feet.count >= feet.instanceMatrix.count) continue;
-          toe.setFromMatrixPosition(ball.matrixWorld);
-          const weight = 1 - THREE.MathUtils.smoothstep(toe.y - pos.y, .07, .30);
-          if (!weight || Math.hypot(toe.x-pos.x, toe.z-pos.z) > 1) continue;
-          footprint.makeRotationY(-c.heading);
-          footprint.scale(footSize.set(.55*weight, 1, .30*weight));
-          footprint.setPosition(toe.x, pos.y + .022, toe.z);
-          feet.setMatrixAt(feet.count++, footprint);
-        }
-      }
-    }
-    if (feet.count) feet.instanceMatrix.needsUpdate = true;
     const sel = w ? w.commandos.filter((c) => c.selected && c.alive) : [];
     const now = this.clock(), still = this._still();
     for (const c of this._selT.keys()) if (!sel.includes(c)) this._selT.delete(c);

@@ -1334,13 +1334,15 @@ export class Game {
     }
     if (w?.fx) safe(() => w.fx.frame?.(), 'fx frame'); // VFX sort/upload, lights, decals (sim runs in step())
     if (w?.blood) safe(() => w.blood.frame(), 'blood frame'); // pool flow sims + atlas uploads, stain uniforms
-    this.selection.update(dt, alpha, this.cameraController.shoulder?.unit);
+    const shoulder = this.cameraController.shoulder;
+    this.selection.update(dt, alpha, shoulder?.unit);
     this.input.update?.(dt);
     // world matrices once per frame, not once per render pass (main, GTAO normals, x-ray, water, …): with 46 skinned
     // characters (~100 nodes each) the per-pass scene.updateMatrixWorld was the single largest CPU cost
     const scene = this.renderer.scene, autoMW = scene.matrixWorldAutoUpdate;
     if (draw) {
       scene.updateMatrixWorld();
+      this.selection.feet.update(w, shoulder?.unit, shoulder?.mix); // final boot matrices, including IK
       scene.matrixWorldAutoUpdate = false;
       beginDrawnFrame(); // every pose is final: each skeleton skins once for all the passes below (engine/pose-frame.js)
       safe(() => kitBegin(scene), 'kit batches'); // the Germans' kit and guns: one instanced draw per item for the platoon (art/kit-batch.js)

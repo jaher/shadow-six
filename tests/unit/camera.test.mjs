@@ -134,3 +134,27 @@ test('single commando zoom blends, picks the same ground point and returns to ta
   rig.reset();
   assert.ok(!v.shoulder);
 });
+
+test('dolly fits the sun shadow to the street even when the lens is still far behind it', () => {
+  const unit = { x: 90, z: 110, alive: true, selected: true };
+  const grid = { blockAt: () => 0 };
+  const input = { canOrder: true, selection: [unit], world: { grid }, game: { state: 'playing' }, isDown: () => false };
+  const rig = new CameraRig({ input });
+  rig.resize(800, 500);
+  rig.setBounds(200, 200);
+  const v = rig.active;
+  v.centerOn(unit.x, unit.z);
+  v.setZoom(2);
+  v.zoomStep(1);
+  rig.update(.01);
+  assert.ok(v.camera.position.distanceTo(v.shoulder.focus) > 45);
+  const corners = rig.groundFootprint();
+  for (const axis of ['x', 'z']) {
+    assert.ok(corners.some(c => c[axis] < v.shoulder.focus[axis]));
+    assert.ok(corners.some(c => c[axis] > v.shoulder.focus[axis]));
+  }
+  rig.update(.6);
+  for (const c of rig.groundFootprint()) {
+    assert.ok(Math.hypot(c.x - v.camera.position.x, c.z - v.camera.position.z) <= 45.001);
+  }
+});

@@ -196,3 +196,69 @@ test('Paris haze stays ordered during both zoom directions and clears before the
   r.horizon.geometry.dispose();
   r.horizon.material.dispose();
 });
+
+test('shoulder GTAO uses current world depth and returns the normal pass to its own target', async () => {
+  const { AlphaAwareGTAOPass } = await import('../../src/engine/gtao-alpha.js');
+  const camera = new THREE.OrthographicCamera();
+  const pass = new AlphaAwareGTAOPass(new THREE.Scene(), camera, 4, 4);
+  const normal = pass.normalRenderTarget, preset = { aoRadius: .9, aoBlend: .9 };
+  const a = { depthTexture: new THREE.DepthTexture(4, 4) };
+  const b = { depthTexture: new THREE.DepthTexture(4, 4) };
+  let normals = 0, draws = 0, dest;
+  pass._renderNormals = () => ++normals;
+  pass._renderPass = (renderer, mat, target) => { draws++; dest = target; };
+  for (const mix of [.3, 1]) {
+    const read = mix === 1 ? a : b;
+    pass.setShoulder(mix, preset);
+    pass.render(null, read === a ? b : a, read);
+    assert.equal(pass.needsSwap, false);
+    assert.equal(dest, read);
+    assert.equal(pass.gtaoMaterial.defines.PERSPECTIVE_CAMERA, 1);
+    for (const mat of [pass.gtaoMaterial, pass.pdMaterial]) {
+      assert.equal(mat.defines.NORMAL_VECTOR_TYPE, 0);
+      assert.equal(mat.uniforms.tDepth.value, read.depthTexture);
+    }
+  }
+  assert.equal(normals, 0);
+  assert.equal(draws, 6);
+  assert.ok(pass.gtaoMaterial.uniforms.radius.value < .4);
+  pass.setShoulder(0, preset);
+  pass.render(null, a, b);
+  assert.equal(normals, 1);
+  assert.equal(pass.needsSwap, true);
+  assert.equal(dest, a);
+  assert.equal(pass.gtaoMaterial.defines.PERSPECTIVE_CAMERA, 0);
+  assert.equal(pass.gtaoMaterial.defines.NORMAL_VECTOR_TYPE, 1);
+  assert.equal(pass.normalRenderTarget, normal);
+  assert.equal(pass.depthTexture, normal.depthTexture);
+  near(pass.gtaoMaterial.uniforms.radius.value, .9);
+  near(pass.blendIntensity, .9);
+  pass.dispose();
+});
+
+test('boot contacts follow the posed sole and fade on lift, without showing hidden soldiers', async () => {
+  const { ContactShadows } = await import('../../src/render/contact-shadows.js');
+  const shadows = new ContactShadows();
+  const bone = (y, z) => ({ matrixWorld: new THREE.Matrix4().makeTranslation(0, y, z) });
+  const bones = { foot_l: bone(.08, 0), ball_l: bone(.02, .14) };
+  const soldier = { object3d: new THREE.Group(), heading: 0, alive: true, model: { real: { inner: { bones } } } };
+  const world = { commandos: [soldier], enemies: [{ ...soldier, hidden: true }], vehicles: [], groundY: (x, z) => z * .1 };
+  shadows.update(world);
+  assert.equal(shadows.count, 1);
+  shadows.update(world, soldier);
+  assert.equal(shadows.count, 2);
+  const m = new THREE.Matrix4();
+  shadows.getMatrixAt(1, m);
+  near(m.elements[0], 0);
+  near(m.elements[1] / m.elements[2], .1);
+  assert.ok(m.elements[14] > 0 && m.elements[14] < .14);
+  bones.ball_l = bone(.5, .14);
+  shadows.update(world, soldier);
+  assert.equal(shadows.count, 1);
+  soldier.carriedBy = {};
+  shadows.update(world, soldier);
+  assert.equal(shadows.count, 0);
+  shadows.material.dispose();
+  shadows.geometry.dispose();
+  shadows.dispose();
+});

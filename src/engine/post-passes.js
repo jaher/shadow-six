@@ -76,10 +76,10 @@ export class SanitizePass extends ShaderPass {
     u.haze.value = 0;
     u.tDepth.value = null;
     if (cam?.isPerspectiveCamera && r.scene.fog) {
-      // GTAO swaps buffers without copying depth. Water restores depth when
-      // present, otherwise use GTAO's own full-size, cutout-aware depth.
+      // A GTAO swap discards depth. Its in-place blend keeps world depth
+      // and WaterPass also restores depth after the surface draw.
       const p = r.passes;
-      const depth = p.ao?.enabled && !p.lateDecals ? p.ao.normalRenderTarget.depthTexture : read.depthTexture;
+      const depth = p.ao?.enabled && p.ao.needsSwap && !p.lateDecals ? p.ao.depthTexture : read.depthTexture;
       if (depth) {
         u.tDepth.value = depth;
         u.haze.value = .23 * THREE.MathUtils.smoothstep(cam.fov, 18, 48);

@@ -755,8 +755,17 @@ export class Renderer {
     cam.near = Math.max(0.5, -maxZ - 40);
     cam.far = -minZ + 40;
     cam.updateProjectionMatrix();
-    // Normal bias scales with texel size so small texels don't over-offset.
-    sun.shadow.normalBias = THREE.MathUtils.clamp(texel * 1.5, 0.01, 0.08);
+    // At shoulder distance the rotating five-tap PCF disk left holes
+    // between samples, most visible on faces in dappled shade. Overlap the
+    // bilinear taps and reduce the world-space offset with the filter.
+    const t = THREE.MathUtils.smoothstep(cameraController.active?.shoulder?.mix || 0, 0, 1);
+    const soft = this.theater?.shadowSoft ?? 1;
+    const sh = sun.shadow;
+    sh.radius = THREE.MathUtils.lerp(this.preset.shadowRadius * soft, .86 + .27 * soft, t);
+    sh.normalBias = THREE.MathUtils.lerp(THREE.MathUtils.clamp(texel * 1.5, .01, .08),
+      THREE.MathUtils.clamp(texel * 1.15, .005, .045), t);
+    const depthOffset = THREE.MathUtils.clamp(texel * .45, .003, .02);
+    sh.bias = THREE.MathUtils.lerp(-.0004, -depthOffset / (cam.far - cam.near), t);
   }
 
   // ------------------------------------------------------------------ frame
@@ -809,8 +818,9 @@ export class Renderer {
       // smoothstep's edges ordered even on the first frame of the dolly.
       if (mix) fog.near = Math.min(fog.near, fog.far-10);
     }
-    // GTAO compiles against the tactical depth projection.
-    if (this.passes.ao) this.passes.ao.enabled = !sky.visible;
+    const ao = this.passes.ao;
+    if (ao?.setShoulder) ao.setShoulder(mix, this.preset);
+    else if (ao) ao.enabled = !sky.visible; // orthographic-only pass
   }
 
   /** Resize canvas, composer and passes to the container. */

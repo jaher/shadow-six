@@ -651,13 +651,18 @@ export class CameraController {
    */
   groundFootprint(y = 0, top = 1) {
     const out = [];
+    // During the dolly the camera can still be hundreds of metres behind
+    // the play area. Limit horizon rays beyond the focus, never short of it.
+    const reach = this.shoulder?.mix
+      ? Math.max(45, this.camera.position.distanceTo(this.shoulder.focus) + 22)
+      : Infinity;
     for (const [nx, ny] of [[-1, -1], [1, -1], [1, top], [-1, top]]) {
       _ndc.set(nx, ny);
       _ray.setFromCamera(_ndc, this.camera);
       _plane.constant = -y;
       const hit = _ray.ray.intersectPlane(_plane, _v);
-      if (this.shoulder?.mix && (!hit || _v.distanceTo(this.camera.position) > 45)) {
-        _ray.ray.at(45, _v);
+      if (this.shoulder?.mix && (!hit || _v.distanceToSquared(this.camera.position) > reach * reach)) {
+        _ray.ray.at(reach, _v);
         out.push({ x: _v.x, y, z: _v.z });
       } else if (hit) out.push({ x: hit.x, y, z: hit.z });
     }
