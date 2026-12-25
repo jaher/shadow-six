@@ -15,7 +15,8 @@
 import * as THREE from 'three';
 import { nearHead } from './head-form.js';
 import { guestFace, profile } from './face.js';
-import { loadCharacter, lodFor } from './characters/guests/charkit.js';
+import { loadCharacter } from './characters/guests/charkit.js';
+import { crowdLod } from './detail-bands.js';
 import { loadGuestLib, createGuest } from './characters/guests/guestkit.js';
 
 const ASSET_BASE = new URL('../../assets/characters/guests/', import.meta.url).href;
@@ -1561,18 +1562,6 @@ export async function buildParisRealCivilians(
     if (h.parts.LOD0) nearHead(h.parts.LOD0,h.info.eyeL,fitted);
   }
 
-  const pickLod = (camera) => {
-    if (!camera) return 'LOD1';
-    if (camera.isPerspectiveCamera) return 'LOD0';
-    // Orthographic camera: vertical world span = (top - bottom) / zoom; approximate CSS px/m at ~960px height
-    if (camera.isOrthographicCamera && camera.zoom > 0) {
-      const worldH = Math.abs((camera.top - camera.bottom) / camera.zoom);
-      const pxPerM = worldH > 0 ? 960 / worldH : 35;
-      return pxPerM >= 45 ? 'LOD0' : pxPerM >= 22 ? 'LOD1' : 'LOD2';
-    }
-    return 'LOD1';
-  };
-
   const N_W = walkers.length;
   const _wPx = new Float64Array(N_W);
   const _wPz = new Float64Array(N_W);
@@ -1613,7 +1602,6 @@ export async function buildParisRealCivilians(
       projScreenMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projScreenMat);
     }
-    const wantLod = pickLod(camera);
     const dt = t - _lastCivT;
     const isSmoothStep = dt > 1e-4 && dt <= 0.45;
 
@@ -1910,6 +1898,7 @@ export async function buildParisRealCivilians(
         }
       }
       w.grp.visible = true;
+      const wantLod = crowdLod(camera, w.grp.position, w.lod);
       if (w.lod !== wantLod) {
         w.h.setLOD(wantLod);
         w.lod = wantLod;
@@ -1947,6 +1936,7 @@ export async function buildParisRealCivilians(
         }
       }
       a.grp.visible = true;
+      const wantLod = crowdLod(camera, a.grp.position, a.lod);
       if (a.lod !== wantLod) {
         a.h.setLOD(wantLod);
         a.lod = wantLod;

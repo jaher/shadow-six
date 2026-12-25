@@ -184,10 +184,35 @@ test('the rifle grip follows the outgoing hold weight and leaves the animated wr
   mat.onBeforeRender();
   assert.deepEqual(u.gripWeight.value.toArray(),[0,0]);
   assert.ok(original.equals(hand.matrixWorld));
-  let count=0;
-  u.holdPalette.value.addEventListener('dispose',()=>count++);
+  const firing=u.holdPalette.value;
+  h._clipName='crawl_idle';
+  mat.onBeforeRender();
+  const carrying=u.holdPalette.value;
+  assert.notEqual(carrying,firing);
+  assert.ok(carrying.image.data.every(Number.isFinite));
+  // An outgoing weapon is too far to grab. At the sling socket the
+  // prone soldier carries it in his right hand and crawls with the left.
+  assert.deepEqual(u.gripWeight.value.toArray(),[0,0]);
+  w.rotation.y=0;
+  w.position.copy(hand.position).sub(new THREE.Vector3(-.006,-.076,.381));
+  w.updateMatrixWorld();
+  for (const clip of ['crawl_idle','crawl','prone_turn_l','prone_turn_r']) {
+    h._clipName=clip;
+    mat.onBeforeRender();
+    assert.deepEqual(u.gripWeight.value.toArray(),[1,0]);
+    assert.equal(u.holdPalette.value,carrying);
+    assert.ok(original.equals(hand.matrixWorld));
+  }
+  h._clipName='prone_aim';
+  mat.onBeforeRender();
+  assert.deepEqual(u.gripWeight.value.toArray(),[1,1]);
+  assert.equal(u.holdPalette.value,firing);
+  let released=0,unloaded=0;
+  firing.addEventListener('dispose',()=>released++);
+  carrying.addEventListener('dispose',()=>unloaded++);
   mat.dispose();
-  assert.equal(count,1);
+  assert.equal(released,1);
+  assert.equal(unloaded,1);
 });
 
 test('portrait landmarks fit the skin, ignoring equipment and inner mouth vertices', () => {

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 const { PI, cos, sin, abs } = Math;
 
-export function capShell(cap,eyeY,type) {
+export function capShell(cap,eyeY,type,steps=80) {
   const helmet = type === 'mk3', field = type === 'camo_cap';
   if (!helmet && !field && type !== 'flat_cap') return null;
   const head = cap.skeleton.bones.findIndex(b=>b.name==='Head');
@@ -15,7 +15,6 @@ export function capShell(cap,eyeY,type) {
     pos.push(x*.001,eyeY+y*.001,z*.001);
     color.push(tint.r*ao,tint.g*ao,tint.b*ao);
   }
-  const steps = 80;
   const profile = helmet ? [
     // Width, depth, height above eyes, pitch, occlusion.
     [57,69,11,1,.08],[68,87,7,1,.11],[77,99,7,1,.16],[81,101,8,1,.19],
@@ -55,7 +54,7 @@ export function capShell(cap,eyeY,type) {
   }
   if (!helmet) {
     // A solid bent visor with a rolled front hem and curved side sections.
-    const first = pos.length/3, sections = 40;
+    const first = pos.length/3, sections = steps/2;
     const rim = [[0,2,.67],[.7,2.7,1],[.94,2.6,.87],[.986,2.4,1],
       [1,1.3,1.06],[1,0,.93],[.993,-1.3,.84],[.973,-2,.54],[.7,-2,.65],[0,-2,.63]];
     const n = rim.length;

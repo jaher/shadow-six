@@ -8,8 +8,17 @@ const fingers=['index','middle','ring','pinky','thumb'];
 const size = { sniper:'no4_sniper', marine:'harpoon_gun', marine_diver:'harpoon_gun',
   spy_disguise:'walther_p38', driver:'thompson', driver_burns:'thompson', greenberet:'colt1911', sapper:'walther_p38', spy:'walther_p38' };
 
-function grasp(side,name) {
+function grasp(side,name,carry) {
   const thompson=name==='thompson', rifle=name==='no4_sniper', harpoon=name==='harpoon_gun';
+  if (carry && side==='r') {
+    // Prone carry, not the firing hand at the trigger. The No. 4 has
+    // its sling swivel 450 mm ahead of the trigger, under the fore-end.
+    const digit=(x,y,z,len)=>[[x,y,z],[31,y+26,z+3],[30,y+len-17,z+2],[19,y+len,z-3]];
+    return { wrist:vec(-34,-66,391), paths:[
+      digit(2,-43,510,71), digit(14,-40,486,73), digit(20,-37,463,67), digit(24,-33,442,54),
+      [[-37,-48,437],[-39,-16,441],[-36,6,451],[-29,25,470]],
+    ] };
+  }
   if (side==='l' && (rifle || harpoon)) {
     const z=rifle ? 339 : 305;
     const digit=(dz,y)=>[[-18,y,z+dz],[-31,y+25,z+dz-3],[-30,y+52,z+dz-1],[-17,y+68,z+dz+3]];
@@ -45,7 +54,7 @@ function grasp(side,name) {
 
 // Build a second small matrix palette once. Fit rotations in the palm frame
 // to keep the nail on the back of each finger even as it curls around the grip.
-function palette(sk,name) {
+function palette(sk,name,carry = false) {
   const data=new Float32Array(16*sk.bones.length);
   const index=new Map(sk.bones.map((b,i)=>[b.name,i]));
   const point=i=>vec().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).multiplyScalar(1000);
@@ -59,7 +68,7 @@ function palette(sk,name) {
     const bones=fingers.map(n=>['01','02','03','04_leaf'].map(k=>index.get(n+'_'+k+'_'+side)));
     if (hand==null || arm==null || bones.some(f=>f.includes(undefined))) return null;
     const from=bones.map(f=>f.map(point)), base=point(hand);
-    const {wrist,paths}=grasp(side,name);
+    const {wrist,paths}=grasp(side,name,carry);
     const to=paths.map(f=>f.map(p=>vec(...p)));
     const pose=(p,g)=>axis(p,g[0][0],g[1][0],g[3][0]);
     const palm=pose(wrist,to).multiply(pose(base,from).transpose());
@@ -105,6 +114,7 @@ const poseHeader=/* glsl */ `
     return m;
   }
   uniform vec2 gripWeight;
+  uniform float cuffInset;
   void closeHand(inout mat4 m, float bone, float f, int side, mat4 handPose, mat4 armPose) {
     int i=int(bone);
     mat4 dst=mat4(texelFetch(holdPalette,ivec2(0,i),0),texelFetch(holdPalette,ivec2(1,i),0),
@@ -117,31 +127,40 @@ const poseHeader=/* glsl */ `
   }
 `;
 
-export function fitGrip(mat,mesh,h,id) {
+export function fitGrip(mat,mesh,h,id,detail) {
   const kind=size[id];
   if (!kind) return null;
   const texture=palette(mesh.skeleton,kind);
   if (!texture) return null;
-  mat.addEventListener('dispose',()=>texture.dispose());
+  const crawl = kind==='no4_sniper' ? palette(mesh.skeleton,kind,true) : null;
+  const hold = { value:texture };
+  mat.addEventListener('dispose',()=>{ texture.dispose(); crawl?.dispose(); });
   const gripWeight={value:new THREE.Vector2()};
   const sk=mesh.skeleton;
   const hands=['r','l'].map(side=>sk.bones.findIndex(b=>b.name==='hand_'+side));
   const arms=['r','l'].map(side=>sk.bones.findIndex(b=>b.name==='lowerarm_'+side));
   const forearmTurn=[new THREE.Quaternion(),new THREE.Quaternion()];
   const armBasis=new THREE.Matrix4();
-  const offset=hands.map(i=>new THREE.Matrix4().fromArray(texture.image.data,i*16).invert());
+  const offsets=map=>hands.map(i=>new THREE.Matrix4().fromArray(map.image.data,i*16).invert());
+  const shotOffset=offsets(texture), crawlOffset=crawl && offsets(crawl);
   const aligned=[new THREE.Matrix4(),new THREE.Matrix4()],turn=[new THREE.Quaternion(),new THREE.Quaternion()];
   const pivot=[vec(),vec()],target=[vec(),vec()];
   const from=new THREE.Quaternion(), to=new THREE.Quaternion(), rotation=new THREE.Matrix4();
   const aiming=/^(aim|aim_up|aim_down|pistol_idle|shoot|rifle_shoot|kneel_shoot)$/;
   const prone=/^prone_(aim|shoot|shoot_smg)$/;
+  const crawling=/^(crawl|crawl_idle|prone_turn_[lr])$/;
   const long=kind==='thompson'||kind==='no4_sniper'||kind==='harpoon_gun';
   mat.onBeforeRender=()=>{
     const w=h.weapon;
     const clip=h._clipName||h.animClip||'';
     gripWeight.value.set(0,0);
     if (!w?.visible || w.name!=='weapon_'+kind) return;
-    if (long && h.aimW!=null && !prone.test(clip)) {
+    const carry = crawl && crawling.test(clip);
+    hold.value = carry ? crawl : texture;
+    const offset = carry ? crawlOffset : shotOffset;
+    if (carry) {
+      gripWeight.value.x=1;
+    } else if (long && h.aimW!=null && !prone.test(clip)) {
       // The long-gun rig eases the weapon back onto its sling even
       // after the new clip starts. Release it before it leaves the hands.
       gripWeight.value.setScalar(THREE.MathUtils.smoothstep(h.aimW,.56,1));
@@ -153,6 +172,9 @@ export function fitGrip(mat,mesh,h,id) {
     } else if (!long && w.parent===sk.bones[hands[0]] && /^(idle|walk|run)$/.test(clip)) {
       gripWeight.value.x=1;
     }
+    // Carry the stock with the animated hand while the close wrist
+    // correction takes over. The simulation and sockets stay untouched.
+    if (detail) gripWeight.value.multiplyScalar(detail.value);
     for (let i=0;i<2;i++) {
       if (!gripWeight.value.getComponent(i)) continue;
       const j=hands[i], bone=sk.bones[j];
@@ -161,6 +183,9 @@ export function fitGrip(mat,mesh,h,id) {
       const a=aligned[i].multiplyMatrices(bone.matrixWorld,sk.boneInverses[j]).multiply(offset[i]);
       pivot[i].setFromMatrixPosition(bone.matrixWorld);
       target[i].copy(pivot[i]).applyMatrix4(rotation.copy(a).invert()).applyMatrix4(w.matrixWorld);
+      // Release while the rifle moves to/from the sling. Crossfading
+      // between two crawl clips with the same socket keeps a full hold.
+      if (carry) gripWeight.value.x *= 1-THREE.MathUtils.smoothstep(pivot[i].distanceTo(target[i]),.04,.11);
       from.setFromRotationMatrix(rotation.extractRotation(a));
       to.setFromRotationMatrix(rotation.extractRotation(w.matrixWorld));
       const q=turn[i].multiplyQuaternions(to,from.invert());
@@ -175,16 +200,25 @@ export function fitGrip(mat,mesh,h,id) {
     }
   };
   return sh=>{
-    sh.uniforms.holdPalette={value:texture};
+    sh.uniforms.holdPalette=hold;
     for (const [name,value] of Object.entries({aligned,pivot,target,turn,forearmTurn})) sh.uniforms[name]={value};
     sh.uniforms.gripWeight=gripWeight;
+    sh.uniforms.cuffInset={value:kind==='no4_sniper' ? .34 : 0};
     sh.vertexShader=sh.vertexShader.replace('void main()',poseHeader+'\nvoid main()').replace('#include <skinbase_vertex>',`
       #include <skinbase_vertex>
       int side=position.x<0. ? 0 : 1;
       float grasp=gripWeight[side];
+      vec3 tuck=vec3(0.);
       if (grasp>.001 && abs(position.x)>.32) {
         vec3 fromWrist=vec3(abs(position.x),position.yz)*1000.-wristRoot;
-        float along=dot(fromWrist,normalize(wristRoot-elbowRoot));
+        vec3 axis=normalize(wristRoot-elbowRoot);
+        float along=dot(fromWrist,axis);
+        // On the No. 4 rig the inner wrist ends 60 mm under a loose
+        // sleeve. Draw its hidden rim inward as the hand turns over.
+        if (along< -29. && along> -75. && _mask.x>.5) {
+          tuck=(axis*along-fromWrist)*vec3(sign(position.x),1.,1.)
+            *(.001*grasp*cuffInset*(1.-smoothstep(-49.,-29.,along)));
+        }
         float f=smoothstep(-229.,-3.,along);
         if (f>0.) {
           float shift=grasp*f;
@@ -196,6 +230,6 @@ export function fitGrip(mat,mesh,h,id) {
           closeHand(boneMatW,skinIndex.w,grasp,side,pose,twist);
         }
       }
-    `);
+    `).replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed += tuck;');
   };
 }

@@ -9,6 +9,47 @@ import { restingIdle } from '../../src/art/humanoid-real.js';
 const view = { azimuth: 0, elevation: .7, target: new THREE.Vector3(), distance: 150,
   pxPerMeter: () => 80, width: 960, height: 540 };
 
+test('the lens follows prone and kneeling stances smoothly, without changing the horizontal arm', () => {
+  const grid = { blockAt: () => 0 };
+  const sample = hz => {
+    const player = { x:0, z:0, y:2, stance:'crawl' };
+    const f = new Shoulder(player,view);
+    f.frame(view,.55,grid);
+    near(f.focus.y,2.79);
+    const x = f.focus.x, z = f.focus.z;
+    let y = f.focus.y;
+    const step = () => {
+      f.frame(view,1/hz,grid);
+      assert.ok(Math.abs(f.focus.y-y)*hz < 3.4);
+      y = f.focus.y;
+      near(f.focus.x,x); near(f.focus.z,z);
+    };
+    player.kneeling = true;
+    for (let j=0; j<hz; j++) step();
+    near(y,3.17,.001);
+    player.kneeling = false;
+    for (let j=0; j<hz/6; j++) step();
+    const down = y;
+    player.stance = 'stand';
+    for (let j=0; j<hz/6; j++) step();
+    const up = y;
+    for (let j=0; j<hz; j++) step();
+    near(y,3.55,.001);
+    assert.ok(up > down && down > 2.79);
+    return up;
+  };
+  near(sample(24),sample(120));
+});
+
+test('a subject outside the clamped map view comes into frame early without changing the saved target', () => {
+  const f = new Shoulder({x:12,z:0},view);
+  f.frame(view,.275,{blockAt:()=>0});
+  assert.ok(f.focus.x > 11);
+  assert.deepEqual(view.target.toArray(),[0,0,0]);
+  const point = new THREE.Vector3(12,1.55,0).project(f.camera);
+  assert.ok(Math.abs(point.x)<.5 && Math.abs(point.y)<.5);
+});
+
 test('the first dolly frame keeps a roof and a ground corner within half a pixel of their tactical positions', () => {
   const v = new CameraController({ config: { yawDeg: 0 } });
   v.resize(1280, 720);

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { fibreMap, fibreShader } from './fibre-map.js';
 
-export function beretGeometry(cap, eyeY) {
+export function beretGeometry(cap, eyeY, steps = 96) {
   const head = cap.skeleton.bones.findIndex(b => b.name === 'Head');
   if (head < 0) return null;
   const pos = [], mask = [], joints = [], weights = [], triangles = [];
@@ -23,7 +23,6 @@ export function beretGeometry(cap, eyeY) {
     [111,56,74,8,5,.09,1,1], [115,39,51,6,4,.04,1,1],
     [118,20,26,3,2,0,1,1], [119,0,0,0,0,0,1,1],
   ];
-  const steps = 96;
   for (let i=0; i<profile.length; i++) {
     const [h,rx,rz,bulge,fall,slope,felt,ao] = profile[i];
     const tip = i === profile.length-1;
@@ -58,15 +57,18 @@ export function beretGeometry(cap, eyeY) {
   return g;
 }
 
-export function beretMaterial() {
-  const mat = new THREE.MeshStandardMaterial({ roughness: .89 });
+export const beretColour = 0x28442e;
+
+export function beretMaterial(detail = { value:1 }) {
+  const mat = new THREE.MeshStandardMaterial({ color:beretColour, roughness:.89 });
   mat.customProgramCacheKey = () => 'field-beret';
   mat.onBeforeCompile = sh => {
     sh.uniforms.fibreMap = { value: fibreMap() };
+    sh.uniforms.capDetail = detail;
     const varyings = 'varying vec3 capPos, capNormal; varying vec4 band;\n';
     sh.vertexShader = varyings + 'attribute vec4 tailor;\n' + sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\ncapPos = position; capNormal = normal; band = tailor;');
-    sh.fragmentShader = fibreShader + varyings + sh.fragmentShader.replace('#include <normal_fragment_maps>', `
+    sh.fragmentShader = fibreShader + varyings + 'uniform float capDetail;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `
       #include <normal_fragment_maps>
       vec3 w = projectionWeight(capNormal);
       vec4 nap = triplanarFibre(capPos*41.,w);
@@ -95,7 +97,10 @@ export function beretMaterial() {
       metalnessFactor = brass*.88;
       roughnessFactor = mix(roughnessFactor,.37+.14*fluff,brass);
       bump += badge*.0014+brass*.00092;
-      normal = bumped(normal,-vViewPosition,bump);
+      diffuseColor.rgb = mix(diffuse,diffuseColor.rgb,capDetail);
+      roughnessFactor = mix(.89,roughnessFactor,capDetail);
+      metalnessFactor *= capDetail;
+      normal = bumped(normal,-vViewPosition,bump*capDetail);
     `);
   };
   return mat;

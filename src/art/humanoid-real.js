@@ -38,6 +38,8 @@ import { chargeWeapon } from './demolition-charge.js';
 import { poseOncePerFrame } from '../engine/pose-frame.js';
 import { fitWeapon } from './field-arms.js';
 import { projectedBand, showPortrait } from './portrait.js';
+import { tacticalBand } from './detail-bands.js';
+import { fitUniform } from './squad-uniform.js';
 import { registerKit, unregisterKit, disposeKit } from './kit-batch.js';
 import { onDepthPass } from '../engine/depth-merge.js';
 import { assignShadowVariant } from '../engine/program-variants.js';
@@ -564,14 +566,20 @@ export function createRealHumanoid(opts = {}) {
     },
     /** LOD override in CSS px per metre (null = follow setCharacterView). */
     setLOD(pxPerMetre) { st.lodPx = pxPerMetre; applyLOD(); },
-    _view(camera, focal, changed) {
-      let band = null;
+    _view(camera, focal) {
+      let band, depth;
       if (focal) {
         const e = camera.matrixWorldInverse.elements, p = root.position;
-        const depth = -(e[2]*p.x + e[6]*(p.y+1) + e[10]*p.z + e[14]);
+        depth = -(e[2]*p.x + e[6]*(p.y+1) + e[10]*p.z + e[14]);
         band = inView(root) ? projectedBand(depth, focal, st.band) : 18;
+      } else band = tacticalBand(view.px, st.band);
+      if (band !== st.band) { st.band = band; applyLOD(); }
+      if (band === 160 && cur?.portrait) {
+        // Ramp from the tactical atlas to fibres, weathering and skin
+        // detail. The 5 m fallback also works on short phone viewports.
+        const scale = Math.max(focal,520) / Math.max(.25,depth);
+        cur.portrait.intensity.value = THREE.MathUtils.smoothstep(scale,104,145);
       }
-      if (band !== st.band || changed) { st.band = band; applyLOD(); }
     },
     /** Depth LOD: find his parts again if anything changed (outside renders: setCharacterView). */
     _depthPrep() { if (dl.stale || dl.h !== cur) depthLists(); },
@@ -614,6 +622,7 @@ export function createRealHumanoid(opts = {}) {
       live.delete(model); root.removeFromParent();
       for (const h of both()) {
         if (h.portrait) showPortrait(h, R.id, false);
+        h.uniform?.dispose();
         for (const layer of h.portrait?.layers || []) {
           layer.mat.dispose();
           if (layer.custom) layer.custom.dispose();
@@ -645,6 +654,10 @@ export function createRealHumanoid(opts = {}) {
     cur = land; cur.object.visible = true; model.inner = cur;
     if (st.colors) model.setColors(st.colors);
     model.setDisguise(st.disguise);
+    if (faction === 'player') {
+      kitOf(land); // legacy belt extras may be hidden, the pack must remain
+      fitUniform(land,R.id);
+    }
     applyLOD();
     // the Germans' kit extras and guns draw batched across the platoon (art/kit-batch.js)
     if (entry.group === 'enemies') for (const h of both()) { h._kitBatched = batchKit(h); registerKit(h._kitBatched); }
@@ -673,7 +686,7 @@ export function setCharacterView({ camera = null, pxPerMetre = null, height = 0,
   const changed = pxPerMetre != null && pxPerMetre !== view.px;
   if (changed) view.px = pxPerMetre;
   const focal = camera?.isPerspectiveCamera ? height * camera.projectionMatrix.elements[5] / 2 : 0;
-  if (changed || focal || view.focal) for (const m of live) m._view(camera, focal, changed);
+  if (changed || focal || view.focal) for (const m of live) m._view(camera, focal);
   view.focal = focal;
   if (PERF.depthLod !== false) for (const m of live) m._depthPrep(); // (depth LOD parts found again where they changed)
 }

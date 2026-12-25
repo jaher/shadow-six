@@ -16,6 +16,7 @@ import { peopleCurves } from './curved-mesh.js';
 import { armFrame, sculptBeret, beretCloth, facePlanes, uniformFolds } from './tailoring.js';
 import { fitGrip } from './field-grip.js';
 import { fitWeapon } from './field-arms.js';
+import { stowSpade } from './squad-uniform.js';
 import { fieldKit } from './field-kit.js';
 
 export function projectedBand(depth, focal, previous) {
@@ -31,7 +32,7 @@ const detail = /* glsl */ `
   varying vec3 fieldPos, fieldNormal;
   uniform vec3 fieldEye;
   uniform vec3 irisColor, features;
-  uniform float fieldTime, beard, apron, silver;
+  uniform float fieldTime, beard, apron, silver, detailWeight;
 ${spotFunction}
 `;
 
@@ -45,6 +46,10 @@ const surface = /* glsl */ `
   vec4 stain = triplanarFibre(fieldPos*4.8,weight);
   float thread = pattern.g-.5;
   float grit = pattern.b-.5;
+  vec3 baseTone = diffuseColor.rgb;
+  vec3 baseN = normal;
+  float baseR = roughnessFactor;
+  float baseM = metalnessFactor;
   // TAILOR
   vec3 q = vec3(abs(mm.x),mm.yz)-fieldEye;
   float eye = 0.;
@@ -69,7 +74,10 @@ const surface = /* glsl */ `
   }
   ${chevron}
   // FIELD UNIFORM
-  normal = bumped(normal,-vViewPosition,relief);
+  diffuseColor.rgb = mix(baseTone,diffuseColor.rgb,detailWeight);
+  roughnessFactor = mix(baseR,roughnessFactor,detailWeight);
+  metalnessFactor = mix(baseM,metalnessFactor,detailWeight);
+  normal = normalize(mix(baseN,bumped(normal,-vViewPosition,relief),detailWeight));
 `;
 
 // Iris tint and beard density are per role. Keep existing moustaches and face atlases.
@@ -78,11 +86,12 @@ const faces = {
   sapper: [0x564338,.52], marine: [0x476271,.39], spy: [0x493627,.15],
 };
 
-function portraitMaterial(mesh, landmarks, id, clock, weather, h) {
-  const base = mesh.material, hand = measureHand(mesh);
+function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
+  const base = h.uniform?.originals.get(mesh) ?? mesh.material;
+  const hand = measureHand(mesh);
   const mat = base.clone();
   const measure = profile(mesh.geometry,landmarks,id);
-  const grip = fitGrip(mat,mesh,h,id);
+  const grip = fitGrip(mat,mesh,h,id,intensity);
   const [x,z,y] = landmarks;
   const key = base.customProgramCacheKey();
   mat.customProgramCacheKey = () => key + (grip ? '|grip' : '') + (id === 'marine_diver' ? '|hood' : '|portrait') + (id === 'greenberet' ? '|tunic' : id === 'sapper' ? '|jerkin' : '');
@@ -91,6 +100,7 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h) {
     if (!sh.fragmentShader.includes('vS6Mask')) return;
     sh.uniforms.fieldEye = { value: new THREE.Vector3(Math.abs(x),y,-z).multiplyScalar(1000) };
     sh.uniforms.fieldTime = clock;
+    sh.uniforms.detailWeight = intensity;
     sh.uniforms.features = { value: measure };
     sh.uniforms.silver = { value: .048 };
     Object.assign(sh.uniforms,limbUniforms(mesh));
@@ -109,21 +119,7 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h) {
       sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nfieldPos = position; fieldNormal = normal;\n' + handShape + limbShape + facePlanes + (beret ? sculptBeret : ''));
     if (beret) {
-      // The stowed entrenching tool was rigidly weighted to the pelvis.
-      // Stow it vertically inside the pack's sleeve. The digging prop is separate.
-      sh.uniforms.packBone = { value: mesh.skeleton.bones.findIndex(b=>b.name==='spine_03') };
-      sh.vertexShader = 'uniform float packBone;\n' + sh.vertexShader.replace('#include <skinbase_vertex>', `
-        #include <skinbase_vertex>
-        bool spade = _mask.x+_mask.y < .5 && abs(position.x)<.085 && position.z<-.08 &&
-                     position.y>1.18 && position.y<1.71;
-        if (spade && packBone >= 0.) boneMatX = getBoneMatrix(packBone);
-      `).replace('#include <skinning_vertex>', `
-        if (spade) {
-          transformed.z -= .049;
-          transformed.y = mix(transformed.y,1.43,.14);
-        }
-        #include <skinning_vertex>
-      `);
+      stowSpade(sh,mesh);
     }
     if (id === 'sapper') {
       // Retract the old hard shell, including the points over the nostrils.
@@ -137,12 +133,12 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h) {
             lipP.y< -30. && lipP.y> -85.) transformed.z -= .032;
       `);
     }
-    const localSurface = surface.replace('// TAILOR', beret ? beretCloth : uniformFolds)
+    const localSurface = surface.replace('// TAILOR', beret ? beretCloth + '\nbaseTone = diffuseColor.rgb;' : uniformFolds)
       .replace('// FIELD UNIFORM', fieldFinish);
     sh.fragmentShader = handFrame + exposure + fibreShader + armFrame + limbFrame + detail + sh.fragmentShader.replace('#include <normal_fragment_maps>',
       '#include <normal_fragment_maps>\n' + localSurface).replace('#include <opaque_fragment>', `
         float edgeLight = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-        outgoingLight += (1.-eye)*(.025+.12*diffuseColor.rgb)*edgeLight*vec3(.79,.88,1.);
+        outgoingLight += detailWeight*(1.-eye)*(.025+.12*diffuseColor.rgb)*edgeLight*vec3(.79,.88,1.);
         ${cornea}
         #include <opaque_fragment>`);
     addHair(sh,id,landmarks);
@@ -156,24 +152,25 @@ export function showPortrait(h, id, near, snow = false, dust = false) {
   if (!h.info?.eyeL || !h.parts?.LOD0?.geometry.attributes._mask) return;
   if (near && !h.portrait) {
     const mesh = h.parts.LOD0, clock = { value: 0 };
-    const weather = new THREE.Vector2(+snow, +dust);
-    const mat = portraitMaterial(mesh,h.info.eyeL,h.info.id || id,clock,weather,h);
+    const weather = new THREE.Vector2(+snow, +dust), intensity = { value:1 };
+    const mat = portraitMaterial(mesh,h.info.eyeL,h.info.id || id,clock,weather,h,intensity);
     const cap = h.parts.headgear;
     const layers = [{ mesh, base: mesh.material, mat, body:true }];
     // The officer uniform is a second skinned body on the Spy's skeleton.
     const uniform=h.parts['disguise:LOD0'];
     if (uniform?.geometry.attributes._mask) {
       layers.push({mesh:uniform, base:uniform.material, body:true,
-        mat:portraitMaterial(uniform,h.info.eyeL,id,clock,weather,h)});
+        mat:portraitMaterial(uniform,h.info.eyeL,id,clock,weather,h,intensity)});
     }
     if (cap?.material?.isMeshStandardMaterial) {
       const type = h.info.headgear?.type;
       const beret = id === 'greenberet';
       const custom = beret ? beretGeometry(cap,h.info.eyeL[2]) : capShell(cap,h.info.eyeL[2],type);
-      const mat = beret && custom ? beretMaterial() : headwear(cap.material,type,weather,!!custom);
+      const mat = beret && custom ? beretMaterial(intensity) :
+        headwear(cap.material,type,weather,!!custom,h.uniform && custom ? intensity : undefined);
       layers.push({ mesh: cap, base: cap.material, mat, custom, original: cap.geometry });
     }
-    h.portrait = { kit: fieldKit(h,id,weather), layers, clock };
+    h.portrait = { kit: fieldKit(h,id,weather,intensity), layers, clock, intensity };
   }
   const p = h.portrait;
   if (p) {
@@ -199,5 +196,6 @@ export function showPortrait(h, id, near, snow = false, dust = false) {
       }
     }
     for (const mesh of p.kit) mesh.visible = near;
+    if (h.uniform) for (const mesh of h.uniform.kit) mesh.visible = !near;
   }
 }

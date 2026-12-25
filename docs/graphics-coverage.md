@@ -55,14 +55,14 @@ Increment 12 covers the shared close portrait, field kit and hand pose. The M11 
 
 | Subject | State | Inspected or changed | Weak example and next action |
 |---|---|---|---|
-| Sniper | I | M11 ready, two hands, scope, front, profile, blink, kneel, prone, boots and sling transfer. M16, E02, M11 and M02 aim, kneel, release, recoil and wake | Lower lid still pinches, the web of the thumb is too sharp, fingers are close to the guard, the wrist bends high and the rifle crosses the torso during transfer. Shape the smock hem, bandolier and gaiters, add laces and check prone sight alignment |
+| Sniper | I | M11 ready, two hands, scope, front, profile, blink, kneel, prone, boots and sling transfer. M16, E02, M11 and M02 aim, kneel, release, recoil and wake. M08 and M16 prone carry and both sides of fore-end | Lower lid still pinches, the web of the thumb is too sharp, fingers are close to the guard, the wrist bends high and the rifle crosses the torso during transfer. Shape the smock hem, bandolier and gaiters, add laces and check prone sight alignment |
 | Spy | I | M21 street clothes, round spectacles and flat cap | Serrated collar, stiff tie, jacket openings and glasses. Officer disguise shares the new body and face shading. Its original headgear needs inspection |
-| Sapper | I | M03 helmet, jerkin, four castings, pack, boots and moustache | Some notches on the armholes, shallow folds in the skirt, strap contact in crouch, boot detail |
-| Green Beret | I | M21 nape and temple, pack, arms, M07 and M11 drawn pistol | The crop follows the head but lacks loose strands. Inspect cuff, rear elbow, finger overlap on the two-handed grip and the pistol on the belt |
-| Driver | I | M11 cap, dust, haversack, gun and hand pose | Simple webbing and collar, hand contact around the front grip, burns variant needs an action comparison |
+| Sapper | I | M03 helmet, jerkin, four castings, pack, boots and moustache. M07 pack and rim through the zoom. Prone on M13 quay | Some notches on the armholes, shallow folds in the skirt, strap contact in crouch, boot detail |
+| Green Beret | I | M21 nape, temple, arms and pack through both levels. M07 and M11 drawn pistol | The crop follows the head but lacks loose strands. Inspect cuff, rear elbow, finger overlap on the two-handed grip and the pistol on the belt |
+| Driver | I | M11 cap, camouflage ramp, dust, medic satchel, gun and hand pose | Simple webbing and collar, hand contact around the front grip, burns variant needs an action comparison |
 | Marine | I | M07 harpoon, grip and diving rig, M21 watch cap and beard | Check hood seam, beard density in shade and land to water handover. Compare each uniform in motion |
 | Enemy troops | I | M21 helmet and face, M11 sleeve, cuff, kit and boots | Enemy weapons and extras retain the squad batches. Inspect each uniform, sling, steel rim and hand contact in fire and patrol poses |
-| Paris civilians | I | M21 street tests with tram driver, worker, clerk and older pedestrians | Iris discs removed. Hat scale, jagged collar openings, ear colour on clerk, glasses and sharp moustache edges remain. Check seated anglers |
+| Paris civilians | I | M21 street tests with tram driver, worker, clerk and older pedestrians. Per-person depth in perspective | Iris discs removed. Hat scale, jagged collar openings, ear colour on clerk, glasses and sharp moustache edges remain. Check seated anglers |
 | Other guests | U | Shared renderer where supported | Audit prisoners, pilots, named guests, Tonino and Grethe separately. Do not infer a pass from the Paris guests |
 
 ### Ear and nose review, increment 12
@@ -199,12 +199,13 @@ Use unscaled screen height to separate visibility from the dynamic render buffer
 
 | Class | Current transition | Deadband | Remaining work |
 |---|---|---|---|
-| Commandos and enemies | Perspective bands at 28, 60 and 104 CSS px/m, or near within 5 m. Geometry and material changes are discrete | Exit at 25, 53, 88 and 6 m. Tactical still discrete | Measure the pack, hair, weapons and helmet during slow approaches |
-| Paris civilians | Global tactical thresholds at 22 and 45 reference px/m, perspective LOD0 | None | Use per-person screen size and blend visible changes |
-| Hand weapons | Near finish follows the portrait band. Fingers follow the aim weight | Same as portrait | Verify handover through the near threshold |
+| Commandos and enemies | Tactical body, posture, cadence and equipment enter at 28, 40, 50, 60 CSS px/m. Perspective body at 28 and 60, portrait at 104 px/m or within 5 m | Tactical exits at 25, 37, 46 and 55. Perspective exits at 25, 53, 88 and 6 m | Keep measuring whole-body geometry swaps. Tactical controls use CSS pixels even if the render buffer shrinks |
+| Field uniforms | The two headgear and pack meshes share their profiles and attachments. Ramp skin, cloth, headgear and kit finish over 104–145 px/m, with a 520 px minimum focal length for short screens | Same portrait band. One mesh drawn per part | Inspect the Sapper’s front pockets and toggled eyebrows. The Driver’s alternate uniform keeps its own satchel |
+| Paris civilians | 22 and 45 reference px/m at 960 px height. Use perspective depth at each walker’s or angler’s chest | ±5% at each edge | Crowd geometry is still a discrete change. Check a full street crossing in motion |
+| Hand weapons | Near finish follows the portrait band. Hands blend with projected scale and the outgoing clip. Prone Sniper uses the front swivel | Same as portrait. Release the grip across 4–11 cm of separation | Refine the first sight of the scope and changing gun colour. Check transitions into prone aim |
 | Paris parked vehicles | Morph position, normals, UV and colour at 38–96 reference px/m. Switch indices at 35/30 | 5 px/m | Locked index changes identical in M21. Check other streets |
-| Moving vehicles | Library 0/2 switch at zoom 0.75 | None | Keep silhouettes through the switch |
-| Facades and buildings | Library 2/1/0 at zoom 0.4/0.8 plus preset bias | None | Check roofs, windows, doors and thin rails |
+| Moving vehicles | Library 0/2 switch centred at zoom 0.75 | ±5% per intact or wreck visual | Keep the cab and tyre silhouettes through the remaining hard switch |
+| Facades and buildings | Library 2/1/0 centred at zoom 0.4/0.8 plus preset bias | ±5% at each edge | Address the M13 quay silhouette, M16 dormer and M11 roof at the single remaining change |
 | Eiffel, stone and props | Static detail plus local curved surfaces on eligible meshes | Curves enter at 12 m and leave beyond 15 m | Check thin lattice and subdivision outlines |
 | Trees and scrub | Unique trees and instanced copies chosen by budget. Offscreen shadow detail dithers across 12 m | Continuous shadow band | Check close crown coverage and the edge of the shadow frustum |
 | Lawns, ground, ice and water | Shader-dependent ramps, texture mips and reflection passes | Per pass | Compare normals, edge coverage and reflection cadence |
@@ -220,6 +221,14 @@ At 960 × 540 on Low, hover by ±0.004% either side of each reference zoom. M07 
 
 After the first complete cycle the exit counts held for 15 further cycles. M21 used 3340 geometries, 1108 textures, 199 programs and an estimated 664 MiB of texture storage. M07 used 1810, 595, 254 and 287 MiB. High at rest, five seconds each, head RMS 0.131 px on M21 and 0.338 px on M07. The largest single steps during slow orbit were 0.118 and 0.078 px respectively. The remaining switches above are open issues despite the stable counts.
 
+### Zoom review, increment 16
+
+The original 51 thresholds on M03, M07, M08, M11, M13, M16 and M21 were tested from both directions on Low. At each approach, 12 frames alternate by ±0.004%. A repeat means the same class changes bands at least twice in that series. Before the change 72 of 102 approaches repeated, including buildings on 12, vehicles on 14, civilians on 4 and bodies on 42. After the change none repeated. Separately, 204 approaches to the actual new entry and exit values produced 36 single changes and no repeats. The control and revision use the same scene, subject and camera coordinates in the hover strips.
+
+A single change can still be conspicuous. At the old 0.8 threshold the busiest 240 × 133 region of the M13 quay changed by 5.49 → 0.30 mean RGB levels of 255. The M16 dormer changed by 5.01 → 0.30. At 0.75 the M08 truck changed by 3.99 → 0.26. The building change at 0.84 still shows missing parts on the coarse mesh. Check both directions of full travel and repair the silhouette before calling it seamless.
+
+Each mission ran 16 return trips with fast and slow zooms at 960 × 540, including starting positions near the map edge. M08 and M13 start outside the clamped tactical framing and enter the shot on descent. After the first cycle, exit geometry, texture and program counts held for all 15 remaining cycles. On High the stationary head RMS and maximum orbit steps match the previous review. See `/workspace/graphics-proof/16-gear/` for the full-size pairs, `boundaries.png`, `transitions.csv`, camera paths, timings and draw counts.
+
 ## Shot rotation
 
 Use at least four asset classes from at least three missions per comparison sheet. Include both camera distances, a wider setting and native close views. Label earlier passes separately and keep the source pairs and performance log outside Git. For vegetation use at least four settings. A changed lens, pose or camera requires a new control.
@@ -233,4 +242,5 @@ Use at least four asset classes from at least three missions per comparison shee
 | 13, rifle shots | M16 railway, E02 night walls and rifle exchange, M11 downhill shot, M02 snow and water at tactical distance | M16 platform side texture and grounding, M11 sand boundary, E02 shutters, M02 low-contrast wake |
 | 14, explosions | M03 rolled truck and bunker, M11 fuel drums, E02 shell and M21 grenade in both views | Isolated debris silhouettes, pressure interacting with plants, reflections over water and ice |
 | 15, zoom | M13 quay and waterline, M21 kiosk, truck and roof, M07 shadow and Sapper, M08 Sniper and wire. Same camera endpoints on three presets | M13 ship and drums in motion, M08 chain reaction. Inspect the canted railings and shadows on the road |
+| 16, equipment and zoom | M21 pack and cuff, M07 helmet, M03 tactical silhouettes, M11 cap, M13 sightline, M16 rifle, M08 prone grip, E02 Spy. Low hover strips include the M08 truck and M16 roof | M13 detonation from the quay and M08 linked barrels in motion. Review vegetation and unoccupied transport next |
 | Due next | Trees, understorey and moving vehicles | M07 conifers, M21 park, M11 scrub, M16 woods, M14 dunes, E01 orchards and M20 forest floor |

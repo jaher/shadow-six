@@ -18,6 +18,7 @@
  */
 
 import * as THREE from 'three';
+import { nearer } from './detail-bands.js';
 import { GLTFLoader } from '../engine/glb-gzip.js'; // gzip-wrapped GLBs (assets/**/*.glb)
 import { keepEncodedImages } from '../engine/texture-memory.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -377,14 +378,16 @@ function interactablesFor(name, P, params, x, z, doorNodes) {
   return out;
 }
 
-function lodFor(zoom) {
-  const lods = L.manifest ? [0.8, 0.4, 0] : [0];
-  let i = lods.findIndex((m) => zoom > m);
-  return Math.min(2, (i < 0 ? 2 : i) + L.lodBias);
+function lodFor(zoom, current) {
+  if (!L.manifest) return 0;
+  const prev = current - L.lodBias;
+  const fine = nearer(zoom, .8, prev < 0 ? null : prev === 0);
+  const middle = nearer(zoom, .4, prev < 0 ? null : prev <= 1);
+  return Math.min(2, (fine ? 0 : middle ? 1 : 2) + L.lodBias);
 }
 
 function applyLod(entry, zoom) {
-  let want = lodFor(zoom);
+  let want = lodFor(zoom, entry.current);
   while (want > 0 && !entry.lods[want]) want--;           // missing LOD file → next finer one
   if (!entry.lods[want]) want = entry.lods.findIndex(Boolean);
   entry.lods.forEach((o, i) => { if (o) o.visible = i === want; });

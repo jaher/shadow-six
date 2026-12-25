@@ -10,21 +10,24 @@ const { sin, cos, abs, sign, exp, PI } = Math;
 const bell = t => exp(-t*t);
 const twoPi = 2*PI;
 
-function packMaterial(weather, sapper) {
+function packMaterial(weather, sapper, detail) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors:true });
   mat.customProgramCacheKey = () => 'field-haversack';
   mat.onBeforeCompile = sh => {
     sh.uniforms.fibreMap = { value: fibreMap() };
     sh.uniforms.weather = { value: weather };
     sh.uniforms.tanPack = { value: +sapper };
+    sh.uniforms.packDetail = detail;
     const varyings = 'varying vec3 packPos, packNormal; varying vec4 panel;\n';
     sh.vertexShader = varyings + 'attribute vec4 tailoring;\n' +
       sh.vertexShader.replace('#include <begin_vertex>', `
         #include <begin_vertex>
         packPos = position; packNormal = normal; panel = tailoring;`);
-    sh.fragmentShader = 'uniform float tanPack;\n' + fibreShader + exposure + varyings + sh.fragmentShader.replace(
+    sh.fragmentShader = 'uniform float tanPack, packDetail;\n' + fibreShader + exposure + varyings + sh.fragmentShader.replace(
       '#include <normal_fragment_maps>', `
         #include <normal_fragment_maps>
+        vec3 base = diffuseColor.rgb * panel.w;
+        vec3 baseNormal = normal;
         vec3 w = projectionWeight(packNormal);
         vec4 weave = triplanarFibre(packPos*24.,w);
         vec4 flaws = triplanarFibre(packPos*5.2,w);
@@ -99,13 +102,17 @@ function packMaterial(weather, sapper) {
             packNormal.y,.09+.38*(1.-smoothstep(-.16,-.08,packPos.y)));
         }
         diffuseColor.rgb *= panel.w;
-        normal = bumped(normal,-vViewPosition,height);
+        if (panel.z < .5) base *= mix(vec3(.73,.79,.81),vec3(1.),tanPack);
+        diffuseColor.rgb = mix(base,diffuseColor.rgb,packDetail);
+        roughnessFactor = mix(.83,roughnessFactor,packDetail);
+        metalnessFactor *= packDetail;
+        normal = bumped(baseNormal,-vViewPosition,height*packDetail);
       `);
   };
   return mat;
 }
 
-function packGeometry() {
+function packGeometry(compact) {
   const parts = [], point = new THREE.Vector3();
   const olive = 0x5b5b3e, leatherBrown = 0x5b402c, khaki = 0x826944;
   const webbing = 0x897857;
@@ -126,8 +133,8 @@ function packGeometry() {
   // Leave loops across each broad face for sag and wrinkles as well as
   // rounding the corners. Equal positions at panel edges deform identically.
   function pouch(cx,cy,cz,w,h,d,r,tint,flap=false) {
-    const n = w > 190 ? 16 : 12;
-    const g = new THREE.BoxGeometry(2,2,2,n,n,10);
+    const n = compact ? 5 : w > 190 ? 16 : 12;
+    const g = new THREE.BoxGeometry(2,2,2,n,n,compact ? 4 : 10);
     const p = g.attributes.position, normal = g.attributes.normal;
     const out = [], base = new THREE.Vector3(), v = new THREE.Vector3();
     const half = new THREE.Vector3(w/2-r,h/2-r,d/2-r);
@@ -164,7 +171,7 @@ function packGeometry() {
 
   function wire(path,r,tint,closed=false) {
     const curve = new THREE.CatmullRomCurve3(path.map(p=>new THREE.Vector3(...p)),closed);
-    const g = new THREE.TubeGeometry(curve,closed ? 32 : 8,r,8,closed);
+    const g = new THREE.TubeGeometry(curve,compact ? 12 : closed ? 32 : 8,r,compact ? 4 : 8,closed);
     add(g,tint,brass);
   }
 
@@ -172,10 +179,11 @@ function packGeometry() {
   // thickness and a running stitch down both sides. No lifted flat ribbons.
   function strap(x,width,path,tint,type) {
     const curve = new THREE.CatmullRomCurve3(path.map(([y,z])=>new THREE.Vector3(x,y,z)));
-    const route = curve.getSpacedPoints(Math.max(16,path.length*3));
+    const route = curve.getSpacedPoints(compact ? path.length : Math.max(16,path.length*3));
     const pos=[], idx=[], attrs=[];
     const half = width*.5;
-    const cross = [[-1,0],[-.97,-1.5],[-.85,-2],[.85,-2],[.97,-1.5],[1,0],
+    const cross = compact ? [[-1,0],[-.85,-2],[.85,-2],[1,0],[.85,2],[-.85,2]] :
+                  [[-1,0],[-.97,-1.5],[-.85,-2],[.85,-2],[.97,-1.5],[1,0],
                    [.97,1.5],[.85,2],[.58,2.24],[0,2.49],[-.58,2.24],[-.85,2],[-.97,1.5]];
     const n = cross.length;
     let distance = 0;
@@ -200,11 +208,13 @@ function packGeometry() {
   }
 
   function roll() {
-    const g = new THREE.LatheGeometry([
+    const profile = [
       [0,-175],[20,-175],[41,-175],[47,-173],[50,-170],[51,-165],[51,-158],
       ...Array.from({length:47},(_,i)=>[51,(i-23)*6.6]),
       [51,158],[51,165],[50,170],[47,173],[41,175],[20,175],[0,175],
-    ].map(p=>new THREE.Vector2(...p)),40);
+    ];
+    const rings = compact ? [0,3,5,8,15,18,21,30,39,42,45,52,55,57,60].map(i=>profile[i]) : profile;
+    const g = new THREE.LatheGeometry(rings.map(p=>new THREE.Vector2(...p)),compact ? 12 : 40);
     g.rotateZ(-Math.PI/2);
     const p = g.attributes.position, t = [];
     for (let i=0; i<p.count; i++) {
@@ -218,6 +228,7 @@ function packGeometry() {
     }
     g.computeVertexNormals();
     add(g,0x827f64,blanket,i=>t[i]);
+    if (compact) return;
     for (const side of [-1,1]) {
       // Clearly separated turns at the ends of the rolled groundsheet.
       const pts=[];
@@ -244,6 +255,7 @@ function packGeometry() {
     const frame = [[-13,-13],[13,-13],[17,-12],[19,-9],[19,9],[17,12],
       [13,13],[-13,13],[-17,12],[-19,9],[-19,-9],[-17,-12]];
     wire(frame.map(([u,v])=>[x+u,-48+y+v,-289]),2.5,0xae9055,true);
+    if (compact) continue;
     wire([[x-17,-47+y,-289],[x,-47+y,-292],[x+17,-47+y,-289]],2.7,0xb39558);
     wire([[x,-47+y,-292],[x,-54+y,-292],[x,-62+y,-291]],1.5,0xcfb37e);
     for (let i=0; i<3; i++) {
@@ -254,25 +266,40 @@ function packGeometry() {
   }
   const g = mergeGeometries(parts);
   g.scale(.001,.001,.001);
+  if (compact) {
+    // At a width of ~30 pixels keep the cavities and the two broad
+    // lashings. Fold contact shading into vertex colours, with no maps.
+    const { color, tailoring } = g.attributes;
+    for (let i = 0; i < color.count; i++) {
+      const shade = tailoring.getW(i);
+      color.setXYZ(i, color.getX(i)*shade, color.getY(i)*shade, color.getZ(i)*shade);
+    }
+    g.deleteAttribute('tailoring');
+  }
   return g;
 }
 
 // All four wearers use one rigid assembly. The bone-space fit belongs on
 // the instance so no bind matrices or material tints leak between roles.
-let shared, users = 0;
-export function haversack(parent, matrix, height, sapper, weather) {
-  const mesh = new THREE.Mesh(shared ??= packGeometry(),packMaterial(weather,sapper));
+const patterns = [{users:0}, {users:0}];
+export function haversack(parent, matrix, height, sapper, weather, detail = { value:1 }, compact = false) {
+  const pattern = patterns[+compact];
+  const material = compact ? new THREE.MeshStandardMaterial({
+    vertexColors:true, roughness:.83, color:sapper ? 0xffffff : 0xe0e6e7,
+  }) : packMaterial(weather,sapper,detail);
+  const mesh = new THREE.Mesh(pattern.geometry ??= packGeometry(compact),material);
   const frame = new THREE.Matrix4().makeTranslation(0,height,0).premultiply(matrix);
   frame.decompose(mesh.position,mesh.quaternion,mesh.scale);
   mesh.name = 'Field haversack';
   mesh.userData.sharedGeometry = true;
   mesh.userData.noXray = true;
   mesh.receiveShadow = true;
-  users++;
-  mesh.material.addEventListener('dispose', () => {
-    if (--users === 0) {
-      shared.dispose();
-      shared = null;
+  pattern.users++;
+  mesh.material.addEventListener('dispose', function release() {
+    material.removeEventListener('dispose', release);
+    if (--pattern.users === 0) {
+      pattern.geometry.dispose();
+      pattern.geometry = null;
     }
   });
   parent.add(mesh);

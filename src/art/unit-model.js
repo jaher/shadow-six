@@ -296,7 +296,9 @@ export function queueIdleWarm(units) {
 export function charactersFrame(camera, pxPerMetre = PX_PER_METRE, height = 0, snow = false) {
   FRAME.n++;
   if (!HR.characterLibrary()) return;
-  HR.setCharacterView({ camera, height, snow, dust: ctx.theater === 'desert', pxPerMetre: Math.round(pxPerMetre) });
+  // Keep the authored entry points at 28 / 40 / 50 / 60. Rounding up
+  // halfway through the preceding pixel used to change the whole squad.
+  HR.setCharacterView({ camera, height, snow, dust: ctx.theater === 'desert', pxPerMetre: Math.floor(pxPerMetre) });
 }
 
 function realOpts(o) {

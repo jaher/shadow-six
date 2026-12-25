@@ -21,6 +21,7 @@
  */
 
 import * as THREE from 'three';
+import { nearer } from './detail-bands.js';
 import { GLTFLoader } from '../engine/glb-gzip.js'; // gzip-wrapped GLBs (assets/**/*.glb)
 import { keepEncodedImages } from '../engine/texture-memory.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -309,13 +310,6 @@ function prepareScene(root) {
   });
 }
 
-/** LOD index for a zoom among the shipped LODs. */
-function lodForZoom(model, zoom) {
-  const avail = shippedLods(model);
-  const want = zoom >= (V.manifest.lodPolicy?.lod0MinZoom ?? 0.75) ? 0 : 2;
-  return avail.reduce((b, i) => (Math.abs(i - want) < Math.abs(b - want) ? i : b), avail[0] ?? 0);
-}
-
 /** LOD switch for every live vehicle (orthographic camera: by zoom, not distance). */
 export function setVehicleZoom(zoom) {
   V.zoom = zoom;
@@ -562,6 +556,16 @@ export function createVehicleVisual(type, opts = {}) {
   const builder = opts.wreck !== false && typeof opts.wreckBuilder === 'function' ? opts.wreckBuilder : null;
   const object3d = new THREE.Group(); object3d.name = `vehicle:${r.asset}`;
   const S = { intact: null, wreck: null, cur: null, destroyed: false, zoom: V.zoom, last: {} };
+  // Intact and wreck visuals each retain their last displayed level.
+  // Avoid rebuilding the list of shipped levels on every zoom sample.
+  const lodForZoom = (model, zoom) => {
+    const { lod, lods } = S.cur;
+    const edge = V.manifest.lodPolicy?.lod0MinZoom ?? .75;
+    const want = nearer(zoom, edge, lod < 0 ? null : lod === 0) ? 0 : 2;
+    if (lods.has(want)) return want;
+    const avail = shippedLods(model);
+    return avail.reduce((b, i) => (Math.abs(i - want) < Math.abs(b - want) ? i : b), avail[0] ?? 0);
+  };
   const empty = { parts: new Map(), partList: [], sockets: {}, emitters: [], contacts: [], muzzles: [], lights: [], meta: null };
   const inst = () => S.cur || empty;
   const show = () => {

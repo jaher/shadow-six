@@ -100,7 +100,7 @@ export const fieldFinish = /* glsl */ `
   }
 `;
 
-export function headwear(base, type, weather, tailored) {
+export function headwear(base, type, weather, tailored, detail = { value:1 }) {
   const mat = tailored ? new THREE.MeshStandardMaterial({ vertexColors:true }) : base.clone();
   const key = tailored ? 'field-cap' : base.customProgramCacheKey();
   const steel = type === 'mk3' || type === 'm35';
@@ -111,12 +111,14 @@ export function headwear(base, type, weather, tailored) {
     sh.uniforms.fibreMap = { value: fibreMap() };
     sh.uniforms.steel = { value: +steel };
     sh.uniforms.fieldCap = { value: tailored && !steel ? (type === 'flat_cap' ? 2 : 1) : 0 };
+    sh.uniforms.capDetail = detail;
     const varyings = 'varying vec3 capPos, capNormal;\n';
     sh.vertexShader = varyings + sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\ncapPos = position; capNormal = normal;');
-    sh.fragmentShader = fibreShader + exposure + varyings + 'uniform float steel, fieldCap;\n' +
+    sh.fragmentShader = fibreShader + exposure + varyings + 'uniform float steel, fieldCap, capDetail;\n' +
       sh.fragmentShader.replace('#include <normal_fragment_maps>', `
         #include <normal_fragment_maps>
+        vec3 baseCap = diffuseColor.rgb;
         vec3 weights = projectionWeight(capNormal);
         vec4 speck = triplanarFibre(capPos*26.,weights);
         vec4 flaws = triplanarFibre(capPos*6.7,weights);
@@ -152,7 +154,12 @@ export function headwear(base, type, weather, tailored) {
           height += .0004*(speck.g-.5);
         }
         wornSurface(diffuseColor.rgb,roughnessFactor,metalnessFactor,height,speck,flaws,sunward,.04);
-        normal = bumped(normal,-vViewPosition,height);
+        // Keep the tactical dye through the handoff. The larger camouflage
+        // patches are visible long before the weave can be resolved.
+        diffuseColor.rgb = mix(baseCap,diffuseColor.rgb,capDetail);
+        metalnessFactor *= capDetail;
+        roughnessFactor = mix(.78,roughnessFactor,capDetail);
+        normal = bumped(normal,-vViewPosition,height*capDetail);
       `);
   };
   return mat;

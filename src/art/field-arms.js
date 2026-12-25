@@ -158,6 +158,13 @@ function weaponGeometry(name) {
     block(0,0,78,39,47,217,15,polished,1);
     block(0,-22,89,34,58,85,6,blue);
     block(0,3,429,40,47,573,16,walnut,1);
+    // Front sling swivel at the existing sling_f socket. The hand
+    // reaches for this fitting while crawling, well ahead of the bolt.
+    block(0,-21,450,18,9,17,3,blue);
+    drum(0,-25,450,4,30,gunmetal,true);
+    const loop=[[-14,-25],[-15,-37],[-11,-40],[11,-40],[15,-37],[14,-25]];
+    const path=new THREE.CatmullRomCurve3(loop.map(([x,y])=>new THREE.Vector3(x,y,450)));
+    add(new THREE.TubeGeometry(path,24,2.1,10),gunmetal);
     drum(0,28,482,13,693,blue);
     drum(0,29,73,19,211,gunmetal);
     for(const z of [174,292,589,706])block(0,8,z,43,65,18,14,gunmetal);
