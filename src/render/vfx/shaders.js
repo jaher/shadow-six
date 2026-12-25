@@ -1,6 +1,6 @@
 // Particle shaders. Translucent pool: lit smoke / blackbody fire puffs / procedural flame tongues,
 // premultiplied into the offscreen FX target, soft against the engine depth texture.
-// Hot pool: sparks, flashes, muzzle petals, tracers — additive HDR at full resolution after the
+// Hot pool: sparks, flashes, muzzle petals, tracers — HDR at full resolution after the
 // composite, manually depth-tested, with a minimum on-screen size so they read at game zoom.
 import { NOISE, BLACKBODY, DEPTH, FOG } from './glsl.js';
 import { WIND_GLSL } from '../../world/wind.js';
@@ -370,14 +370,40 @@ void main(){
 export const HOT_VERT = /* glsl */ `
 precision highp float;
 ${FETCH}
-uniform float uPxWorld; // world metres per output pixel (orthographic game camera)
+uniform float uPxWorld, uOrtho, uNear;
 varying vec2 vUv; varying vec4 vA; varying vec4 vB; varying float vViewZ; varying float vLen;
+varying vec4 vTrace;
+float metresPerPixel(float z){ return uPxWorld*(uOrtho>0.5?1.0:max(0.01,-z)); }
+// Extrude the actual muzzle-to-hit segment perpendicular to its projection. Carry metres across
+// and along it with perspective-correct interpolation, including when one end is behind the eye.
+void traceVertex(vec3 start, vec3 delta, vec2 times, float age, float seed, float streak, float power){
+  vec3 a=(viewMatrix*vec4(start,1.0)).xyz, d=mat3(viewMatrix)*delta;
+  float k=position.y+0.5;
+  if(uOrtho<0.5 && a.z+d.z*k > -uNear){
+    if(min(a.z,a.z+d.z)>=-uNear){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
+    k=(-uNear-a.z)/d.z;
+  }
+  vec3 p=a+k*d;
+  vec2 axis=uOrtho>0.5 ? d.xy : d.xy*(-a.z)+a.xy*d.z;
+  vec2 n=vec2(-axis.y,axis.x)/max(length(axis),1e-6);
+  float pixel=metresPerPixel(p.z);
+  float across=position.x*2.0*(0.11+0.32*min(age,1.0)+pixel*4.0);
+  p.xy+=n*across;
+  gl_Position=projectionMatrix*vec4(p,1.0);
+  vViewZ=p.z; vLen=length(d);
+  vUv=vec2(across,k*vLen);
+  vA=vec4(pixel,times.y,streak,power);
+  vB=vec4(age,times.x,3.0,seed);
+  vTrace=vec4(start+k*delta, dot(n,(mat3(viewMatrix)*uWind).xy));
+}
 void main(){
   camAxes();
   int i=int(pidx+0.5);
   vec4 d0=fetchD(i,0), d1=fetchD(i,1), d2=fetchD(i,2), d3=fetchD(i,3), d4=fetchD(i,4), d5=fetchD(i,5), d6=fetchD(i,6);
   float age=max(uTime-d0.w,0.0), life=d1.w, x=clamp(age/life,0.0,1.0);
   int mode=int(d5.x+0.5); float seed=d5.y;
+  if(mode==3){ traceVertex(d0.xyz,d1.xyz,d2.xy,age,seed,d5.z,d3.a); return; }
+  vTrace=vec4(0.0);
   float k=max(d2.z,1e-3), e=exp(-k*age), f1=(1.0-e)/k, f2=(age-f1)/k;
   vec3 acc=vec3(k*uWind.x*d5.w, d2.w, k*uWind.z*d5.w);
   vec3 pos=d0.xyz+d1.xyz*f1+acc*f2;
@@ -385,7 +411,8 @@ void main(){
   if(d4.z>0.0) pos+=d4.z*vec3(sin(uTime*3.1+seed*40.0),0.5*sin(uTime*2.3+seed*17.0),cos(uTime*2.7+seed*29.0))*0.3*(1.0-exp(-age));
   float size=mix(d2.x,d2.y,x);
   float T = 300.0+(d4.x-300.0)*exp(-age/max(d4.y,1e-3));
-  vec2 c=position.xy; vec3 wp; float minW=d6.x*uPxWorld; // d6.x = min width in pixels
+  float pixel=metresPerPixel((viewMatrix*vec4(pos,1.0)).z);
+  vec2 c=position.xy; vec3 wp; float minW=d6.x*pixel; // d6.x = min width in pixels
   if(mode==1){ // flash glow (billboard)
     float s=max(size,minW); wp=pos+(R_*c.x+U_*c.y)*s; vLen=s;
   } else {
@@ -393,11 +420,9 @@ void main(){
     if(mode==0) pos.y=max(pos.y,0.03);
     vec2 sv=vec2(dot(dir,R_),dot(dir,U_)); float sl=length(sv); vec2 ax= sl>1e-4 ? sv/sl : vec2(1.0,0.0);
     float w=max(size,minW), len;
-    if(mode==2) len=max(size*d5.z, d6.y*uPxWorld);               // muzzle petal, base at muzzle
-    else if(mode==3) len=min(d5.z, length(vel)*age+0.01);          // tracer: fixed streak length, grows from muzzle
-    else len=max(size+sl*d5.z, w*2.0);                               // spark: motion streak
+    if(mode==2) len=max(size*d5.z*sl, d6.y*pixel); // muzzle petal foreshortened along the barrel
+    else len=max(size+sl*d5.z, w*2.0);              // spark: motion streak
     float along = mode==0 ? c.y : c.y+0.5;
-    if(mode==3) along=c.y-0.5;                                        // tracer trails behind its head
     vec2 off=ax*along*len+vec2(-ax.y,ax.x)*c.x*w;
     wp=pos+R_*off.x+U_*off.y; vLen=len/max(w,1e-4);
   }
@@ -409,29 +434,62 @@ void main(){
 export const HOT_FRAG = /* glsl */ `
 precision highp float;
 uniform float uFireGain;
+uniform vec3 uSunColor, uSkyColor;
+uniform vec4 uLightPos[6]; uniform vec3 uLightCol[6];
 ${DEPTH}
 ${FOG}
 varying vec2 vUv; varying vec4 vA; varying vec4 vB; varying float vViewZ; varying float vLen;
+varying vec4 vTrace;
 ${BLACKBODY}
+float bell(float r){ return exp(-r*r); }
+// Air condenses immediately behind the front. Only the old wake curls and drifts in the wind.
+// Phase lives in metres along the path, so neither a pan nor a resolution change slides it.
+vec4 traceColor(float visibility){
+  float s=vUv.y, pixel=vA.x, since=vB.x-vB.y*s/vLen;
+  float t=clamp(since/vA.y,0.0,1.0);
+  float span=clamp(fwidth(s),0.002,2.0);
+  float behind=since*vLen/vB.y;
+  float mask=visibility*smoothstep(-0.5*span,0.5*span,behind)*vA.w;
+  float phase=s+vB.w*35.0;
+  float curl=sin(phase*2.7-4.5*t)+0.55*sin(phase*6.4+5.0*t)*(1.0-smoothstep(0.12,0.7,span));
+  float drift=clamp(vTrace.w*0.054,-0.16,0.16);
+  float y=vUv.x-t*(t*drift+0.047*curl);
+  float width=0.004+0.021*t+0.76*pixel;
+  float core=bell(y/width), fringe=bell((y+width*(1.35+curl))/(width*1.35));
+  float density=0.78+0.17*sin(phase*1.15+3.2*t)+0.15*curl;
+  float thin=1.0-smoothstep(0.03,1.0,t);
+  float alpha=mask*thin*density*(0.45*core+0.11*fringe)*smoothstep(0.0,0.40+1.7*t,s);
+  vec3 light=vec3(0.16,0.19,0.24)+uSkyColor*0.8+uSunColor*0.63;
+  for(int i=0;i<6;i++){
+    vec3 d=(uLightPos[i].xyz-vTrace.xyz)/uLightPos[i].w;
+    light+=uLightCol[i]*3.0/(1.0+dot(d,d));
+  }
+  // The short incandescent tip stays on the shot line and runs out at impact.
+  float r=vUv.x/(0.004+0.88*pixel);
+  float head=mask*bell((behind-0.4)/vA.z)*smoothstep(0.0,0.48,behind)*(bell(r)+0.16*bell(r*0.4));
+  return vec4(light*alpha+vec3(4.2,1.82,0.49)*head,alpha);
+}
 void main(){
   // manual depth test against the opaque scene (the hot pass draws after the composite)
-  if(sceneViewZ(gl_FragCoord.xy/uRes) > vViewZ+0.15) discard;
+  float gap=vViewZ-sceneViewZ(gl_FragCoord.xy/uRes);
   int mode=int(vB.z+0.5); float x=vB.y, seed=vB.w, T=vB.x;
   float fade=1.0-fogF(-vViewZ);
+  if(mode==3){
+    float lens=uOrtho>0.5 ? 0.72 : smoothstep(0.12,0.5,-vViewZ);
+    gl_FragColor=traceColor(fade*lens*smoothstep(0.0,0.10,gap)); return;
+  }
+  if(gap < -0.15) discard;
   vec3 em;
   if(mode==1){ // flash glow: albedo = HDR colour
     float r2=dot(vUv,vUv)*4.0; float g=(exp(-r2*7.0)+0.18*exp(-r2*2.2))*(1.0-smoothstep(0.6,1.0,r2));
     em=vA.rgb*g*pow(1.0-x,1.5)*vA.a;
   } else if(mode==2){ // muzzle petal: hot white core at the muzzle, orange tip, ragged edge
     float u=vUv.y+0.5, v=abs(vUv.x)*2.0;
-    float w=pow(max(sin(3.14159*pow(u,0.6)),0.0),0.9)*(1.0-0.45*u);
-    float core=(1.0-smoothstep(w*0.3,w,v))*smoothstep(0.0,0.06,u);
-    vec3 c0=vec3(10.0,7.2,3.4), c1=vec3(4.2,1.5,0.32);
-    em=mix(c0,c1,pow(u,0.7))*core*vA.a*(1.0-0.5*x);
-  } else if(mode==3){ // tracer: bright head, fading tail
-    float u=vUv.y+0.5, v=abs(vUv.x)*2.0;
-    float g=(1.0-smoothstep(0.2,1.0,v))*pow(u,1.6);
-    em=blackbody(T)*bbRadiance(T)*uFireGain*g*vA.a;
+    float r=sin(28.0*u+seed*43.0)*sin(10.0*v+seed*26.0+x*4.0);
+    float w=(0.30+0.48*sin(3.14159*pow(u,0.63)))*(1.0+0.22*r);
+    float core=bell(1.9*v/w)*smoothstep(0.0,0.04,u)*(1.0-smoothstep(0.12,1.0,u+0.085*r));
+    vec3 c0=vec3(9.0,5.6,2.0), c1=vec3(2.5,0.6,0.06);
+    em=mix(c0,c1,pow(u,0.42))*core*vA.a*(1.0-x);
   } else { // spark / ember: hot capsule
     float v=abs(vUv.x)*2.0, u=abs(vUv.y)*2.0;
     float g=(1.0-smoothstep(0.15,1.0,v))*(1.0-smoothstep(0.6,1.0,u));

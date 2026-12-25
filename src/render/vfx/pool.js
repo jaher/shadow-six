@@ -10,7 +10,7 @@ import * as THREE from 'three';
 /** VOLUME (4): a sustained fire's raymarched volume (art/realistic-flames: flames and the soot they feed, in a sheared,
  *  yawed box over the fuel). */
 export const MODE = { SMOKE: 0, FIRE: 1, FLAME: 2, VOLUME: 4 };
-/** Hot pool modes (additive, full resolution, unsorted). */
+/** Hot pool modes (full resolution, unsorted, additive except for vapour). */
 export const HOT = { SPARK: 0, FLASH: 1, MUZZLE: 2, TRACER: 3 };
 
 const PER_ROW = 256, TEX_PER = 7, ROW_W = PER_ROW * TEX_PER + 1;

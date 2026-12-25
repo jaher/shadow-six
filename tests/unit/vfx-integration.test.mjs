@@ -1,9 +1,11 @@
 /** VFX integration (docs/vfx-pipeline.md §6.2): game events → library kinds, headless (no WebGL: mapped + logged). */
 import assert from 'node:assert/strict';
+import { Object3D, Vector3 } from 'three';
 import { test } from './lib.mjs';
 import { FX } from '../../src/render/fx.js';
 import { RECIPES } from '../../src/render/vfx/effects.js';
 import { VFX_QUALITY } from '../../src/render/vfx/index.js';
+import { HOT } from '../../src/render/vfx/pool.js';
 
 function mini(options = { blood: true, censored: false }) {
   const subs = new Map();
@@ -108,6 +110,71 @@ test('vfx: shots → weapon-sized muzzle flash + impact (blood / sparks / dust);
   c.world.emit('hit', { x: 20, z: 0, surface: 'flesh', target: soldier, weapon: 'knife' });
   assert.deepEqual(c.kinds(), ['muzzle_flash'], 'censored: no blood at all');
   c.fx.dispose();
+});
+
+test('vfx: one trace reaches the exact 3D hit, with a longer wake for a sniper than a burst', () => {
+  const pos = new Vector3(10, 2, -3), to = new Vector3(22, 5, 1);
+  const particles = [], vfx = { emit: (p) => particles.push(p) };
+  for (const weapon of ['sniper', 'rifle', 'mg', 'smg', 'pistol']) RECIPES.tracer(vfx, pos, { weapon, to }, () => 0.5);
+  RECIPES.tracer(vfx, pos, { to: pos }, () => 0.5);
+  assert.equal(particles.length, 5);
+  let prev = null;
+  for (const p of particles) {
+    assert.ok(p.hot && p.mode === HOT.TRACER);
+    assert.deepEqual([p.x, p.y, p.z], pos.toArray());
+    assert.deepEqual([p.x + p.vx, p.y + p.vy, p.z + p.vz], to.toArray());
+    assert.equal(p.s0, 13 / 260);
+    assert.equal(p.life, p.s0 + p.s1);
+    if (prev) assert.ok(prev.s1 > p.s1 && prev.op > p.op);
+    else assert.ok(p.s1 >= 0.5 && p.s1 <= 1.5);
+    prev = p;
+  }
+});
+
+test('vfx: a raised shot uses the final muzzle pose, original clock and a bounded shoulder recoil', () => {
+  const { world, fx, kinds } = mini();
+  const socket = new Object3D();
+  const shooter = { kind: 'commando', x: 6, y: 8, z: 2,
+    model: { anim: 'shoot', real: { weaponName: () => 'no4_sniper', getSocket: () => socket } } };
+  world.groundY = () => 0.25;
+  world.game.cameraController = { shoulder: { unit: shooter, mix: 1 } };
+  let delay, impact;
+  fx.vfx = { time: 0, shake: 0, ambient: { entities: [], cones: [] }, frame() {}, spawn() {}, dispose() {},
+    at(d, fn) { delay = d; impact = fn; } };
+  world.emit('shot', { shooter, weapon: 'sniperRifle', hit: true, target: { kind: 'enemy', y: 11 }, to: { x: 19, z: 6 } });
+  socket.position.set(7, 9.65, 2);
+  fx.time = fx.vfx.time = 0.04;
+  fx.frame();
+  const [{ x, z, opts, t }] = fx.items;
+  assert.deepEqual([x, opts.y, z, t, opts.weapon], [7, 9.65, 2, 0, 'sniper']);
+  assert.deepEqual(opts.to, { x: 19, y: 12.65, z: 6 });
+  assert.equal(fx.vfx.time, 0.04);
+  assert.equal(delay, 13 / 260);
+  assert.deepEqual(kinds(), ['muzzle_flash']);
+  impact();
+  fx.frame();
+  assert.deepEqual(kinds(), ['muzzle_flash', 'blood_puff']);
+  assert.ok(fx.shakeOffset().y > 0 && fx.shakeOffset().y < 0.01);
+  world.game.options.reducedMotion = true;
+  assert.equal(fx.shakeOffset(), null);
+  world.game.options.reducedMotion = false;
+  fx.time = 0.21;
+  assert.equal(fx.shakeOffset(), null);
+  fx.dispose();
+});
+
+test('vfx: enemy weapon-local muzzles transform with the gun and keep their bind coordinates', () => {
+  const { world, fx } = mini();
+  const weapon = new Object3D(), point = new Vector3(0, 0, 0.75);
+  weapon.position.set(10, 1.23, 22);
+  weapon.rotation.y = Math.PI / 2;
+  const real = { inner: { weapon }, weaponName: () => 'kar98k', getSocket: () => point };
+  const shooter = { kind: 'enemy', x: 10, z: 22, model: { real } };
+  world.emit('shot', { shooter, weapon: 'rifle', to: { x: 35, z: 22 } });
+  const { x, z, opts } = fx.items[0];
+  assert.deepEqual([x, opts.y, z], [10.75, 1.23, 22]);
+  assert.deepEqual(point.toArray(), [0, 0, 0.75]);
+  fx.dispose();
 });
 
 test('vfx: kills bleed unless bloodless (syringe, explosion) or blood is off; camera shake off headless / reduced motion', () => {

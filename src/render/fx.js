@@ -26,6 +26,8 @@
 
 import * as THREE from 'three';
 import { createVfx } from './vfx/index.js';
+import { ROUND_SPEED } from './vfx/effects.js';
+import { shotTargetHeight } from '../abilities/common.js';
 import { T } from '../world/grid.js';
 import { mgMuzzle } from './mg-mount.js';
 import { fuelBlastScale, isFuelStructure } from '../art/fuel-tanks.js';
@@ -46,11 +48,10 @@ const TERRAIN_SURF = { [T.SAND]: 'sand', [T.SNOW]: 'snow', [T.GRASS]: 'grass', [
 const LEGACY = { muzzle: 'muzzle_flash', explosion: 'explosion_small', smoke: 'smoke_column', fire: 'fire_small', blood: 'blood_puff',
   splash: 'water_splash', dust: 'dust_kick', debris: 'explosion_small', tracer: 'tracer', mud: 'mud_spray' };
 /** Game weapon id → muzzle size class of the library. */
-const MUZZLE = { pistol: 'pistol', luger: 'pistol', sniper: 'sniper', rifle: 'rifle', smg: 'smg', mp40: 'smg', mg: 'mg', tankMg: 'mg', cannon: 'cannon' };
+const MUZZLE = { pistol: 'pistol', luger: 'pistol', sniper: 'sniper', sniperRifle: 'sniper', rifle: 'rifle', leeEnfield: 'rifle',
+  smg: 'smg', mp40: 'smg', thompson: 'smg', mg: 'mg', tankMg: 'mg', cannon: 'cannon' };
 const NO_FLASH = new Set(['knife', 'injection', 'syringe', 'harpoon', 'dogBite', 'electric', 'fire', 'punch']);
 const NO_BLOOD_CAUSE = new Set(['syringe', 'injection', 'drown', 'fire', 'electric', 'explosion', 'grenade', 'bomb', 'barrel', 'vehicle', 'shell', 'train', 'poison', 'punch', 'chloroform']);
-/** Seconds of the shooter→target flight used to delay impacts (the library's tracer speed). */
-const ROUND_SPEED = 260;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const _ray = new THREE.Raycaster(), _down = new THREE.Vector3(0, -1, 0);
@@ -93,6 +94,8 @@ export class FX {
       this.vfx = createVfx(scene, eng.camera, eng, { groundHeight: (x, z) => this._y(x, z), wind: this._wind() });
     }
     this._blasts = []; // recent {x, z, t, r} (chain look for drums)
+    this._rounds = []; // wait for this frame's skeletal pose
+    this._kickAt = -Infinity;
     this._suppress = []; // vehicle hull blasts already drawn by 'vehicle:destroyed'
     this._wrecks = new Map(); // vehicle → {handle, x, z}
     this._trails = new Map(); // vehicle → {proxy, handle, mudAcc}
@@ -345,7 +348,7 @@ export class FX {
     const s = e.shooter || {};
     if (e.weapon === 'tankMg') return 2.0;
     if (s.kind === 'vehicle' || s.vehicle) return s.vehicle?.def?.kind === 'emplacement' || s.def?.kind === 'emplacement' ? 1.1 : 1.8;
-    if (s.stance === 'prone' || s.stance === 'swim') return 0.3;
+    if (s.stance === 'prone' || s.stance === 'swim' || s.stance === 'crawl') return 0.3;
     if (s.stance === 'crouch' || s.stance === 'crouched') return 0.9;
     return 1.35;
   }
@@ -353,26 +356,53 @@ export class FX {
   onShot(e) {
     const f = e.from || e.shooter, t = e.to;
     if (!f || !t || NO_FLASH.has(e.weapon)) return;
+    const s = e.shooter;
+    // The event precedes the kneel / recoil pose. Keep its time, but read the bone after renderUpdate.
+    if (this.vfx && !e.muzzle && s?.soldierType !== 'mg' && s?.model?.real && s.model.anim === 'shoot'
+      && this._rounds.length < 128) {
+      this._rounds.push({ e, at: [this.time, this.vfx.time] });
+    } else this._drawShot(e);
+  }
+
+  _drawShot(e) {
+    const f = e.from || e.shooter, t = e.to, s = e.shooter, tgt = e.target;
     const dx = t.x - f.x, dz = t.z - f.z, d = Math.hypot(dx, dz) || 1;
-    // vehicle guns: the model's muzzle (art/vehicle-model.js muzzleWorld); a gunner at a platform MG: its muzzle
-    const mu = e.muzzle || (e.shooter?.soldierType === 'mg' ? mgMuzzle(e.shooter, t, (x, z) => this._y(x, z)) : null);
-    // a man standing on a raised deck / wall walk (unit y: his floor above the ground) fires from, or is hit, up there
-    const up = (u) => ((u?.kind === 'enemy' || u?.kind === 'commando') && u.y > 0.05 ? u.y : 0);
-    const fy = mu ? mu.y : this._y(f.x, f.z) + up(e.shooter) + this._muzzleY(e);
-    const tgt = e.target;
-    const ty = this._y(t.x, t.z) + (e.hit && tgt ? up(tgt) + (tgt.kind === 'vehicle' ? 1.2 : tgt.stance === 'prone' ? 0.3 : 1.1) : 0.05);
-    const mx = mu ? mu.x : f.x + (dx / d) * 0.7, mz = mu ? mu.z : f.z + (dz / d) * 0.7;
-    this.spawn('muzzle_flash', mx, mz, { y: fy, dir: V3(dx / d, (ty - fy) / d, dz / d), weapon: MUZZLE[e.weapon] || 'rifle', to: { x: t.x, y: ty, z: t.z }, day: !this._night() });
+    const weapon = MUZZLE[e.weapon] || 'rifle';
+    const floor = this._y(f.x, f.z) + (s?.y || 0);
+    let mu = e.muzzle || (s?.soldierType === 'mg' ? mgMuzzle(s, t, (x, z) => this._y(x, z)) : null);
+    const rig = s?.model?.real;
+    if (!mu && rig?.weaponName?.()) {
+      // The enemy kit keeps weapon-local points. Player and guest kits keep socket nodes.
+      const socket = rig.getSocket('muzzle');
+      const p = socket?.isVector3 ? rig.inner?.weapon?.localToWorld(socket.clone()) : socket?.getWorldPosition?.(V3());
+      // A slung gun, stale offscreen rig or a target inside the barrel needs the stance fallback.
+      if (p && p.y > floor && p.y < floor + 2.35 && Math.hypot(p.x - f.x, p.z - f.z) < 2) {
+        const ahead = ((p.x - f.x) * dx + (p.z - f.z) * dz) / d;
+        if (ahead > 0.16 && ahead < d) mu = p;
+      }
+    }
+    const reach = Math.min(0.7 / d, 0.5);
+    const mx = mu?.x ?? f.x + dx * reach, mz = mu?.z ?? f.z + dz * reach, fy = mu?.y ?? floor + this._muzzleY(e);
+    // As in Entity.syncTransform, relief is additional to the floor under a man on a roof or walkway.
+    const base = e.hit && tgt ? tgt.y : this.world.grid?.elevAt?.(t.x, t.z);
+    const ty = t.y ?? (this._y(t.x, t.z) + (base || 0) + (e.hit && tgt ? shotTargetHeight(tgt) : 0.05));
+    const path = V3(t.x - mx, ty - fy, t.z - mz);
+    const flight = path.length() / ROUND_SPEED;
+    this.spawn('muzzle_flash', mx, mz, { y: fy, dir: path.normalize(), weapon, to: { x: t.x, y: ty, z: t.z }, day: !this._night() });
+    if (s && weapon === 'sniper' && this.world.game?.cameraController?.shoulder?.unit === s) this._kickAt = this.time;
     const impact = () => {
       if (this.disposed) return;
       const dir = V3(dx / d, 0, dz / d);
-      if (e.hit && tgt && tgt.kind !== 'vehicle' && tgt.kind !== 'interactable' && tgt.kind !== 'prop') {
+      const surface = e.surface || tgt?.surface;
+      if (surface === 'wood' || surface === 'stone' || surface === 'wall') {
+        this.spawn('dust_kick', t.x, t.z, { y: ty, surface: surface === 'wall' ? 'stone' : surface, spoil: true });
+      } else if (e.hit && tgt && tgt.kind !== 'vehicle' && tgt.kind !== 'interactable' && tgt.kind !== 'prop') {
         if (this.bloodOn) this.spawn('blood_puff', t.x, t.z, { y: ty, dir: dir.multiplyScalar(0.6), decal: false });
       } else if (e.hit) this.spawn('sparks', t.x, t.z, { y: ty, dir: dir.negate().setY(0.4) });
       else if (this._wet(t.x, t.z)) this.spawn('water_splash', t.x, t.z, { scale: 0.18 });
-      else this.spawn('dust_kick', t.x, t.z);
+      else this.spawn('dust_kick', t.x, t.z, { y: ty });
     };
-    if (this.vfx) this.vfx.at(d / ROUND_SPEED, impact); else impact();
+    if (this.vfx) this.vfx.at(flight, impact); else impact();
   }
 
   /** Tank / AT cannon: big muzzle blast at the barrel end (the shell itself explodes as 'shell'). */
@@ -648,6 +678,8 @@ export class FX {
   /** Per displayed frame (Game.render): camera-dependent work (sort + GPU upload, lights, decals). */
   frame() {
     const v = this.vfx; if (!v) return;
+    for (const { e, at } of this._rounds) this._at(at, () => this._drawShot(e));
+    this._rounds.length = 0;
     const cam = this.world.game?.renderer?.camera;
     if (cam && v.camera !== cam) v.camera = cam;
     v.frame();
@@ -699,9 +731,17 @@ export class FX {
 
   /** Camera-shake offset (m, camera plane) for the camera rig; null with the reduced-motion option. */
   shakeOffset() {
-    if (!this.vfx || this.vfx.shake < 0.01) return null;
+    const age = this.time - this._kickAt;
+    if (!this.vfx || (this.vfx.shake < 0.01 && age >= 0.20)) return null;
     if (reducedMotion(this.world.game?.options?.reducedMotion)) return null;
-    return this.vfx.shakeOffset();
+    const sh = this.vfx.shake >= 0.01 ? this.vfx.shakeOffset() : null;
+    const follow = this.world.game?.cameraController?.shoulder;
+    if (!follow?.mix || age >= 0.20) return sh;
+    // A single impulse in the drawn camera plane. Never feed it back to aim, boom or tracking.
+    const k = age < 0.04 ? age / 0.04 : (0.20 - age) / 0.16;
+    const off = sh || new THREE.Vector2();
+    off.y += 0.009 * follow.mix * k * k * (3 - 2 * k);
+    return off;
   }
 
   /** Budget report of the library (null headless). */
@@ -711,6 +751,7 @@ export class FX {
     this.disposed = true;
     for (const u of this._unsub) if (typeof u === 'function') u();
     this._unsub = [];
+    this._rounds.length = 0;
     for (const c of this._chimneys) { c.mesh?.removeFromParent(); c.mesh?.traverse((o) => o.geometry?.dispose?.()); }
     this._chimneys = []; this._trails.clear(); this._wrecks.clear(); this._explosives.clear();
     this.vfx?.dispose();

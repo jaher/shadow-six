@@ -19,7 +19,7 @@ Mild groups the temperate day missions, from the thaw through the winter offensi
 | Hands and grip | I | I | I | I | I | I | Sling transfer and overlap of the two pistol hands |
 | Uniform and boots | I | I | I | I | I | I | Sapper coat skirt, boot welt and sleeve folds |
 | Pack, straps and belt kit | I | I | I | I | I | I | Plain side pouches, buckles and extreme crouch contact |
-| Carried weapons | I | I | I | I | I | I | Check muzzle alignment, sling, moving shots and scope glazing |
+| Carried weapons | I | I | I | I | I | I | Checked Sniper muzzle and enemy rifle socket in motion. Check sling transfer, running shots and scope glazing |
 | Enemies | I | I | I | I | I | I | Inspect rifleman weapon, helmets and equipment under action lighting |
 | Civilians and guests | I | I | I | I | I | I | Tram driver moustache, hats, coats and inherited guest rigs |
 | Parked motor vehicles | U | U | U | U | I | U | Paris sidecars and parked trucks outside the city |
@@ -44,7 +44,7 @@ Mild groups the temperate day missions, from the thaw through the winter offensi
 | Litter, fallen wood and stumps | U | U | U | U | U | U | M04 and M20 forest floors |
 | Water and ice | I | I | I | I | I | · | M07 reflections, E06 ice and foam contact |
 | Sky and weather | I | I | I | I | I | I | Snow haze and visibly repeated distant forms |
-| Gunfire, muzzle and impacts | U | U | U | U | U | U | Sniper trace and material response |
+| Gunfire, muzzle and impacts | I | I | I | I | I | I | M02 tactical trail subtle against snow. Check wood, masonry, moving vehicles and automatic bursts in more settings |
 | Explosion, fire and smoke | U | U | U | U | U | U | M03 burning truck, dust front and plume separation |
 | Dust, spray and disturbance | U | U | U | U | U | U | Blast over frozen and wet surfaces, disturbed leaves |
 | Light, contact and post | I | I | I | I | I | I | Night practicals, shadow edges, grazing specular aliasing |
@@ -55,7 +55,7 @@ Increment 12 covers the shared close portrait, field kit and hand pose. The M11 
 
 | Subject | State | Inspected or changed | Weak example and next action |
 |---|---|---|---|
-| Sniper | I | M11 ready, two hands, scope, front, profile, blink, kneel, prone, boots and sling transition | Lower lid still pinches, the web of the thumb is too sharp, fingers are close to the guard, the wrist bends high and the rifle crosses the torso during transfer. Shape the smock hem, bandolier and gaiters, add laces and check sight alignment under recoil |
+| Sniper | I | M11 ready, two hands, scope, front, profile, blink, kneel, prone, boots and sling transfer. M16, E02, M11 and M02 aim, kneel, release, recoil and wake | Lower lid still pinches, the web of the thumb is too sharp, fingers are close to the guard, the wrist bends high and the rifle crosses the torso during transfer. Shape the smock hem, bandolier and gaiters, add laces and check prone sight alignment |
 | Spy | I | M21 street clothes, round spectacles and flat cap | Serrated collar, stiff tie, jacket openings and glasses. Officer disguise shares the new body and face shading. Its original headgear needs inspection |
 | Sapper | I | M03 helmet, jerkin, four castings, pack, boots and moustache | Some notches on the armholes, shallow folds in the skirt, strap contact in crouch, boot detail |
 | Green Beret | I | M21 nape and temple, pack, arms, M07 and M11 drawn pistol | The crop follows the head but lacks loose strands. Inspect cuff, rear elbow, finger overlap on the two-handed grip and the pistol on the belt |
@@ -209,6 +209,7 @@ Use unscaled screen height to separate visibility from the dynamic render buffer
 | Trees and scrub | Unique trees and instanced copies chosen by budget. Offscreen shadow detail dithers across 12 m | Continuous shadow band | Check close crown coverage and the edge of the shadow frustum |
 | Lawns, ground, ice and water | Shader-dependent ramps, texture mips and reflection passes | Per pass | Compare normals, edge coverage and reflection cadence |
 | Light and post | Filtered shadow edges, preset-dependent AA and render scale | Per pass | Stress near the shadow boundary and when resolution changes |
+| Shot paths | One instanced strip with perspective-correct path coordinates, no geometry bands | Continuous | Checked the wall occlusion in both lenses and flash size after a 200 m translation. The straight flight is a visual delay, the game resolves hits immediately |
 
 ## Shot rotation
 
@@ -219,4 +220,6 @@ Use at least four asset classes from at least three missions per comparison shee
 | 11, Paris parking | M21 saloon and truck details, street, park and tactical overview | Moving vehicles and rural roads |
 | 12, character preview | M07 port, M03 Sapper, M21 street, M11 Driver and E02 night | Action poses, faces across the cast, tactical checks |
 | 12, character review | M03 winter kit, M11 weapon and grip, M21 arms and civilian, M07 harbour, E02 streets | M21 requested zoom first, then M11 Driver, M16 Sniper, E02 Spy and M03 Sapper |
-| Due next | M16 and E02 shot paths, then the locked M03 truck comparison and other blast materials | M07 conifers, M21 park, M11 scrub, M16 woods, M14 dunes, E01 orchards and M20 forest floor |
+| 12, five zoom clips | M21 Green Beret at the tower, M11 Driver, E02 Spy, M03 Sapper and M16 Sniper | Trees against the sky, slab edges, small kit, distant facades |
+| 13, rifle shots | M16 railway, E02 night walls and rifle exchange, M11 downhill shot, M02 snow and water at tactical distance | M16 platform side texture and grounding, M11 sand boundary, E02 shutters, M02 low-contrast wake |
+| Due next | Locked M03 truck comparison, fuel drums, grenades and shell impacts, then vegetation and moving vehicles | M07 conifers, M21 park, M11 scrub, M16 woods, M14 dunes, E01 orchards and M20 forest floor |

@@ -60,8 +60,9 @@ export function createVfx(scene, camera, renderer, opts = {}) {
     blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
   const smokeMat = new THREE.ShaderMaterial({ uniforms: { ...u, uPuff: { value: textures.puff.texture }, uDetail: { value: textures.detail.texture }, uVol: { value: textures.vol.texture }, uRes: { value: new THREE.Vector2(1, 1) } },
     vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG, ...premult });
+  // The wake carries opacity. Sparks, flashes and the luminous head have alpha zero and stay additive.
   const hotMat = new THREE.ShaderMaterial({ uniforms: { ...u, uRes: { value: new THREE.Vector2(1, 1) } },
-    vertexShader: HOT_VERT, fragmentShader: HOT_FRAG, ...premult, blendDst: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
+    vertexShader: HOT_VERT, fragmentShader: HOT_FRAG, ...premult, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   const QMAX = VFX_QUALITY.ultra;
   const smoke = new ParticlePool(QMAX.smokeCap, smokeMat, { sorted: true, name: 'vfx-smoke' });
   // ambient pool: same shader (own uData), stable spawn-order draw (no camera-dependent sorting → no flicker on pans)
@@ -209,8 +210,8 @@ function makeRuntime(vfx, { eng, gl, u, smoke, hot, amb, lights, decals, debris,
       this.pass._lastDepth = d; u.tDepth.value = d; u.uHasDepth.value = d ? 1 : 0;
       const c = this.camera;
       u.uNear.value = c.near; u.uFar.value = c.far; u.uOrtho.value = c.isOrthographicCamera ? 1 : 0;
-      if (c.isOrthographicCamera) u.uPxWorld.value = (c.top - c.bottom) / c.zoom / h;
-      else { const dist = c.position.length() || 50; u.uPxWorld.value = 2 * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2) * dist / h; }
+      // Perspective gives metres per pixel at unit depth. Scale by each vertex's view depth in HOT_VERT.
+      u.uPxWorld.value = 2 / (h * c.projectionMatrix.elements[5]);
       u.uPxWorld.value *= gl.getPixelRatio ? gl.getPixelRatio() : 1; // min sizes are in CSS pixels
     },
     /** Pixel rect (x,y,w,h) covering live smoke (projected AABB grown by the largest sprite) and heat sources. */

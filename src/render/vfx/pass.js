@@ -3,7 +3,7 @@
 //  1. translucent pool (smoke, fire, flames) -> offscreen premultiplied HDR target at a capped
 //     absolute resolution (soft particles against the engine depth texture);
 //  2. composite: scene * (1 - a) + fx, with heat haze that is occluded by nearer geometry;
-//  3. hot pool (sparks, flashes, muzzle petals, tracers) additively at full resolution,
+//  3. hot pool (sparks, flashes, muzzle petals, tracers) at full resolution,
 //     manually depth-tested (drawn after smoke, like the volumetric prototype's ordering).
 // When nothing is live the pass is a no-op (needsSwap=false, zero draws).
 import * as THREE from 'three';
@@ -264,7 +264,7 @@ export class FxPass extends Pass {
       FxPass._sc(readBuffer, null);
       if (this.debugAmbient) this._debugRender(renderer, w, h);
     }
-    // 3) hot additive particles at full resolution
+    // 3) hot particles at full resolution
     if (nHot) { v.hot.material.uniforms.uRes.value.set(w, h); renderer.setRenderTarget(readBuffer); renderer.render(this.hotScene, v.camera); }
     renderer.setClearColor(prevC, prevA); renderer.autoClear = prevAuto; renderer.setRenderTarget(prevT);
   }

@@ -20,6 +20,7 @@ import { createAnimal } from './animal-placeholder.js';
 import { animalLook } from './circus-animals.js';
 import { ANIMAL_TYPES } from '../ai/bcd-ranks.js';
 import { CONFIG } from '../config.js';
+import { shotTargetHeight } from '../abilities/common.js';
 import * as HR from './humanoid-real.js';
 import { idleWarm } from '../engine/idle-warm.js';
 import { GROUND_CLIPS } from './characters/commandos_b/ground.js';
@@ -402,6 +403,7 @@ export class UnitModel {
     /** The Marine: swims and dives (art/swim-pose.js poses him in the water; his wetsuit body while he is in it). */
     this.swimmer = this.player && opts.role === 'diver';
     this.anim = 'idle'; this.clip = null; this.disguised = false; this.unit = null;
+    this._sightPitch = 0; this._recoilAge = 0;
     this._o = {}; doubleFields(this, 0, '_v', '_sent'); this._last = null; this._idleN = 0; this._weapon = undefined; this._carried = false; this._stance = 'stand';
     this._guard = new BoneGuard(); this._rdGuard = new StickyGuard(); this._blend = null;
     this._guardWriter = { before: (b) => this._guard.touch(b), after() {} };
@@ -525,6 +527,26 @@ export class UnitModel {
   /** Nominal gameplay speed (m/s) of the unit right now. */
   _nominal() { const u = this.unit; return u && typeof u.speed === 'number' ? u.speed : null; }
 
+  // Feed the existing shoulder, cheek and hand IK together. Freeze the sight line on release,
+  // before the target can fall or move. Recoil starts on the frame after the shot.
+  _aimRifle(dt) {
+    const h = this.real.inner, u = this.unit, target = u?.currentActionTarget;
+    if (this.clip !== 'kneel_shoot') {
+      h.aimPitch = this._sightPitch = 0;
+      return;
+    }
+    if (this.anim === 'aim' && target) {
+      const height = (target.y || 0) + (u.world?.groundY?.(target.x, target.z) || 0) + shotTargetHeight(target);
+      const distance = Math.hypot(target.x - u.x, target.z - u.z);
+      // No. 4 bore on the kneeling rig, measured at the shoulder.
+      const pitch = Math.atan2(height - this.root.position.y - 1.04, distance) * 180 / Math.PI;
+      this._sightPitch = Math.max(-22, Math.min(22, pitch));
+    }
+    const age = this._recoilAge;
+    h.aimPitch = this._sightPitch + 1.55 * (age / 0.048) * Math.exp(1 - age / 0.048);
+    if (this.anim === 'shoot') this._recoilAge += dt;
+  }
+
   _apply(restart = false, instant = false) {
     const R = this.real, c = this._ctx();
     this._carried = c.carried; this._stance = c.stance; this._load = c.load; this._mounted = c.mounted;
@@ -537,6 +559,13 @@ export class UnitModel {
       if (v) { o.moveSpeed = v; this._v = v; this._sent = v; }
     }
     const prev = this.clip;
+    // Settle on one knee during the aim time. Restarting at the report cancelled the mixer's
+    // crossfade and moved the muzzle down a quarter metre in one frame.
+    if (c.role === 'sniper' && clip === 'kneel_shoot') {
+      o.restart = false;
+      if (!instant) o.fade = 0.36;
+      this._recoilAge = 0;
+    } else if (!instant && clip === 'idle' && prev === 'kneel_shoot') o.fade = 0.32;
     if (prev !== clip) { this._clipPrev = prev; this._clipAt = this.unit?.world?.time ?? 0; } // (art/ladder-climb.js: what played before a climb's walk)
     this.clip = clip; this._turnClip = null;
     this._mwValid = false;
@@ -647,6 +676,7 @@ export class UnitModel {
     if (this._shot && dt > 0 && (this._shot.left -= dt) <= 0) { const nx = this._shot.next; this._shot = null; if (nx) this.setAnim(nx[0], nx[1]); }
     if (R.inner && this.unit && (this._upName || this.unit._animOverride?.walked)) this._upperLayer();
     this._guard.restore();
+    if (R.inner && this.opts.role === 'sniper') this._aimRifle(dt);
     let stepped = R.update(dt);
     const root = this.root, u = this.unit;
     if (tst) { this._carryOn = true; stepped = true; this._tst = tst; this._tstDt = dt; PENDING.add(this); } // posed in transportFrame()

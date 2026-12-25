@@ -15,6 +15,7 @@ export const SURFACE = { // ground-impact colours (dust, clods)
   sand: { dust: [0.5, 0.41, 0.3], clod: [0.15, 0.11, 0.07] }, dirt: { dust: [0.36, 0.3, 0.23], clod: [0.12, 0.09, 0.06] },
   grass: { dust: [0.34, 0.31, 0.24], clod: [0.16, 0.13, 0.08] }, mud: { dust: [0.26, 0.22, 0.17], clod: [0.1, 0.08, 0.055] },
   snow: { dust: [0.85, 0.87, 0.9], clod: [0.72, 0.74, 0.78] }, stone: { dust: [0.5, 0.48, 0.45], clod: [0.35, 0.33, 0.3] },
+  wood: { dust: [0.5, 0.37, 0.21], clod: [0.27, 0.15, 0.06] },
 };
 const rr = (rng, a, b) => a + (b - a) * rng();
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -22,6 +23,10 @@ function sph(rng, out = new THREE.Vector3()) { const u = rng() * 2 - 1, a = rng(
 function mixCol(c, rng, j = 0.15) { const k = 1 + (rng() - 0.5) * j; return { r: c[0] * k, g: c[1] * k, b: c[2] * k }; }
 const flick = (age, seed, amt = 0.35) => 1 - amt * (0.5 + 0.5 * Math.sin(age * 23 + seed) * Math.sin(age * 7.3 + seed * 3) * Math.sin(age * 41 + seed * 7));
 const surf = (o) => SURFACE[o.surface] || SURFACE.dirt;
+// Visual flight only. Both the wavefront and the scheduled impact use the same path and speed.
+export const ROUND_SPEED = 260;
+// Dissipation time and optical density. Individual automatic rounds should never obscure a burst.
+const WAKE = { sniper: [0.96, 1], rifle: [0.39, 0.58], mg: [0.18, 0.38], smg: [0.14, 0.31], pistol: [0.10, 0.22] };
 
 export function flash(vfx, pos, size, hdr, life = 0.18, minPx = 0) {
   vfx.emit({ hot: true, x: pos.x, y: pos.y, z: pos.z, life, s0: size, s1: size * 1.3, drag: 1, mode: HOT.FLASH, r: hdr[0], g: hdr[1], b: hdr[2], op: 1, seed: 0.5, shape: minPx });
@@ -437,7 +442,7 @@ export const RECIPES = {
   },
 
   /** E5 muzzle flash: 2-3 frame HDR star (forward petal 0.6-1 m + 3 side petals) aligned to the
-   *  barrel, 1-frame light pool, small smoke puff, 260 m/s tracer. opts {dir, to, weapon, tracer, day}
+   *  barrel, quick light pulse, small smoke puff, 260 m/s tracer. opts {dir, to, weapon, tracer, day}
    *  day: in sunlight a muzzle flash is a small orange star that barely lights anything (no white bloom over the
    *  shooter, no light pool on the tower legs / ground below): smaller, dimmer core, short weak light. */
   muzzle_flash(vfx, pos, o, rng) {
@@ -457,22 +462,23 @@ export const RECIPES = {
     }
     if (day) {   // the core a bit ahead of the muzzle (not over the gunner), no minimum pixel size: no bloom halo at zoom
       flash(vfx, pos.clone().addScaledVector(dir, 0.18), 0.22 * W, [2.6, 1.6, 0.65], 0.035, 0);
-      light(vfx, pos.clone().addScaledVector(dir, 0.35), [1, 0.72, 0.42], 2.2 * W, 0.02, () => 4 * W);
+      light(vfx, pos.clone().addScaledVector(dir, 0.35), [1, 0.72, 0.42], 2.2 * W, 0.07, (t) => 8 * W * Math.exp(-55 * t));
     } else {
-      flash(vfx, pos.clone().addScaledVector(dir, 0.12), 0.5 * W, [7, 4.6, 2], 0.045, 14);
-      light(vfx, pos.clone().addScaledVector(dir, 0.4).setY(pos.y + 0.4), [1, 0.72, 0.42], 7 * W, 0.02, () => 45 * W);
+      flash(vfx, pos.clone().addScaledVector(dir, 0.12), 0.28 * W, [6, 3.2, 0.86], 0.045, 14);
+      light(vfx, pos.clone().addScaledVector(dir, 0.4), [1, 0.72, 0.42], 7 * W, 0.08, (t) => 60 * W * Math.exp(-42 * t));
     }
     RECIPES.smoke_puff(vfx, pos.clone().addScaledVector(dir, 0.3), { dir: dir.clone().multiplyScalar(0.8).setY(0.25), size: 0.8 * W, col: [0.62, 0.62, 0.62] }, rng);
-    if (o.tracer !== false && o.weapon !== 'pistol') RECIPES.tracer(vfx, pos.clone().addScaledVector(dir, 0.5), { dir, to: o.to, range: o.range }, rng);
+    if (o.tracer !== false) RECIPES.tracer(vfx, pos, { dir, to: o.to, range: o.range, weapon: o.weapon }, rng);
   },
 
-  /** Tracer round at 260 m/s from pos towards opts.to (or dir*range). */
+  /** One hot-pool slot for the whole trace. d1.xyz = displacement to impact, d2.xy = flight and fade in seconds. */
   tracer(vfx, pos, o, rng) {
     const to = o.to ? V3(o.to.x, o.to.y ?? pos.y, o.to.z) : pos.clone().addScaledVector((o.dir ?? V3(1, 0, 0)).clone().normalize(), o.range ?? 60);
     const d = to.clone().sub(pos), dist = d.length(); if (dist < 0.5) return;
-    d.divideScalar(dist); const sp = o.speed ?? 260;
-    vfx.emit({ hot: true, x: pos.x, y: pos.y, z: pos.z, vx: d.x * sp, vy: d.y * sp, vz: d.z * sp, drag: 0.001, buoy: 0, life: dist / sp,
-      s0: 0.06, s1: 0.06, temp: o.temp ?? 2300, cool: 1e3, mode: HOT.TRACER, stretch: o.length ?? 6, wind: 0, seed: rng(), op: 1.6, shape: 2.5 });
+    const [fade, op] = WAKE[o.weapon] ?? WAKE.rifle;
+    const flight = dist / (o.speed ?? ROUND_SPEED);
+    vfx.emit({ hot: true, x: pos.x, y: pos.y, z: pos.z, vx: d.x, vy: d.y, vz: d.z, life: flight + fade,
+      s0: flight, s1: fade, mode: HOT.TRACER, stretch: o.length ?? 1.65, seed: rng(), op });
   },
 
   /** Bullet impact on the ground: small dirt spurt + dust wisp. opts {surface, dir, spoil (a shovel-load: one small puff)} */
