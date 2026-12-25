@@ -295,7 +295,7 @@ export function queueIdleWarm(units) {
 export function charactersFrame(camera, pxPerMetre = PX_PER_METRE, height = 0, snow = false) {
   FRAME.n++;
   if (!HR.characterLibrary()) return;
-  HR.setCharacterView({ camera, height, snow, pxPerMetre: Math.round(pxPerMetre) });
+  HR.setCharacterView({ camera, height, snow, dust: ctx.theater === 'desert', pxPerMetre: Math.round(pxPerMetre) });
 }
 
 function realOpts(o) {

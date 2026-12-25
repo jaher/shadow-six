@@ -1,0 +1,222 @@
+# Shadow Six visual coverage
+
+This is the review queue for the 29 playable campaign missions on `graphics-3rdperson`. B00 is a separate benchmark. The initial Low mapping survey sampled four cameras per mission (116 views), the mission definitions and the corresponding browser grid snapshots. A sampled mission can still contain an unexamined asset. **No class has passed the campaign-wide photographic review.** Check both tactical readability and the moving shoulder camera before promoting a row.
+
+- **U** means untouched in this pass, including cases where the base renderer already does substantial work.
+- **I** means improved in this branch, including shared changes used by that group. The last column records a weak example or a check still owed.
+- **C** means a photographic candidate with convincing native-size comparison shots. **V** also requires motion, zoom-cycle, preset and resource checks across the group.
+- **·** means no example identified in the current inventory. A missing example needs confirmation when auditing scripted scenes.
+
+## Classes by setting
+
+Mild groups the temperate day missions, from the thaw through the winter offensive. Paris and night are separate. The coast includes dusk. There is no jungle theatre in this campaign. Each row inherits the mapping and transition checks in the two tables below.
+
+| Class | Snow | Desert | Coast | Mild | Paris | Night | Weak example or next check |
+|---|---|---|---|---|---|---|---|
+| Commando faces and eyes | I | I | I | I | I | I | Check eyelid edges, fixed expressions and the Spy's glasses |
+| Hair and headgear | I | I | I | I | I | I | Fine flyaway hairs and the cap line at grazing angles |
+| Arms and cuffs | I | I | I | I | I | I | Green Beret elbow crease and Sapper jerkin cutouts |
+| Hands and grip | I | I | I | I | I | I | Sling transfer and overlap of the two pistol hands |
+| Uniform and boots | I | I | I | I | I | I | Sapper coat skirt, boot welt and sleeve folds |
+| Pack, straps and belt kit | I | I | I | I | I | I | Plain side pouches, buckles and extreme crouch contact |
+| Carried weapons | I | I | I | I | I | I | Check muzzle alignment, sling, moving shots and scope glazing |
+| Enemies | I | I | I | I | I | I | Inspect rifleman weapon, helmets and equipment under action lighting |
+| Civilians and guests | I | I | I | I | I | I | Tram driver moustache, hats, coats and inherited guest rigs |
+| Parked motor vehicles | U | U | U | U | I | U | Paris sidecars and parked trucks outside the city |
+| Moving vehicles | I | I | I | I | I | I | Cab and rolling wheel detail on the M16 truck |
+| Armour and emplacements | I | I | I | I | · | I | M09 tank tracks and gun barrel close up |
+| Boats, trains and aircraft | U | U | U | U | U | · | Quay boats, aircraft cockpits, train couplers |
+| Walls and facades | I | I | I | I | I | I | M08 mudbrick, E02 shutters, Paris windows |
+| Roofs and interiors | U | U | U | U | U | U | Slate stretches, snow eaves, dark rooms |
+| Bridges and ironwork | I | I | I | I | I | I | Eiffel rivets, arch plates, tiny rails in motion |
+| Street furniture and signs | U | U | U | U | I | U | Paris rail hoops and wood end grain |
+| Crates, barrels, poles and fences | I | I | I | I | I | I | Tarred rails and identical warehouse boxes |
+| Hand tools and charges | U | U | U | U | U | U | Inspect planted charges and the cutting tool |
+| Roads, paving and soil | I | I | I | I | I | I | Grazing road detail and repeated sand |
+| Snow, sand and shorelines | I | I | I | I | I | · | M03 banks and M14 waterline |
+| Rock and cliff | I | I | I | I | · | I | Stretched granite caps and distant mountain repetitions |
+| Trunks and branching | U | U | U | U | I | U | Ground contact, bark projection, root flare |
+| Crowns and leaf clusters | U | U | U | U | U | U | M07 needles, M21 plane and chestnut crowns |
+| Shrubs and hedges | U | U | U | U | U | U | M11 dry thorns and spherical Paris topiary |
+| Grass, lawns and understorey | I | I | I | I | I | I | Check boots, sparse snow cover and dune grass |
+| Flowers, vines and ivy | U | U | U | U | U | U | Simplified Paris beds, inspect walls and winter ivy |
+| Crops and reeds | U | U | U | U | U | U | M16 fields, E04 riverbank |
+| Litter, fallen wood and stumps | U | U | U | U | U | U | M04 and M20 forest floors |
+| Water and ice | I | I | I | I | I | · | M07 reflections, E06 ice and foam contact |
+| Sky and weather | I | I | I | I | I | I | Snow haze and visibly repeated distant forms |
+| Gunfire, muzzle and impacts | U | U | U | U | U | U | Sniper trace and material response |
+| Explosion, fire and smoke | U | U | U | U | U | U | M03 burning truck, dust front and plume separation |
+| Dust, spray and disturbance | U | U | U | U | U | U | Blast over frozen and wet surfaces, disturbed leaves |
+| Light, contact and post | I | I | I | I | I | I | Night practicals, shadow edges, grazing specular aliasing |
+
+## People and equipment
+
+Increment 12 covers the shared close portrait, field kit and hand pose. The M11 Sniper review adds a second control using the first version of that work. These are open assessments at native size. A still cannot establish that a grip, seam or silhouette holds throughout a move.
+
+| Subject | State | Inspected or changed | Weak example and next action |
+|---|---|---|---|
+| Sniper | I | M11 ready, two hands, scope, front, profile, blink, kneel, prone, boots and sling transition | Lower lid still pinches, the web of the thumb is too sharp, fingers are close to the guard, the wrist bends high and the rifle crosses the torso during transfer. Shape the smock hem, bandolier and gaiters, add laces and check sight alignment under recoil |
+| Spy | I | M21 street clothes, round spectacles and flat cap | Serrated collar, stiff tie, jacket openings and glasses. Officer disguise shares the new body and face shading. Its original headgear needs inspection |
+| Sapper | I | M03 helmet, jerkin, four castings, pack, boots and moustache | Some notches on the armholes, shallow folds in the skirt, strap contact in crouch, boot detail |
+| Green Beret | I | M21 nape and temple, pack, arms, M07 and M11 drawn pistol | The crop follows the head but lacks loose strands. Inspect cuff, rear elbow, finger overlap on the two-handed grip and the pistol on the belt |
+| Driver | I | M11 cap, dust, haversack, gun and hand pose | Simple webbing and collar, hand contact around the front grip, burns variant needs an action comparison |
+| Marine | I | M07 harpoon, grip and diving rig, M21 watch cap and beard | Check hood seam, beard density in shade and land to water handover. Compare each uniform in motion |
+| Enemy troops | I | M21 helmet and face, M11 sleeve, cuff, kit and boots | Enemy weapons and extras retain the squad batches. Inspect each uniform, sling, steel rim and hand contact in fire and patrol poses |
+| Paris civilians | I | M21 street tests with tram driver, worker, clerk and older pedestrians | Iris discs removed. Hat scale, jagged collar openings, ear colour on clerk, glasses and sharp moustache edges remain. Check seated anglers |
+| Other guests | U | Shared renderer where supported | Audit prisoners, pilots, named guests, Tonino and Grethe separately. Do not infer a pass from the Paris guests |
+
+### Ear and nose review, increment 12
+
+Return to the original ear on **both** sides. In the M11 Sniper profile the replacement covered the small inner recess with a bright raised line, and the lobe doubled against the cheek. In the reverse profile the smooth outer wall sat clear of the hair and the lobe was visibly offset. Oblique and rear views exposed a broad oval back on both sides. The final version keeps the original folds, roots, colour and separate left and right shapes. Round the pointed upper corners in place. Do not add a second shell. The nose refinement stands independently.
+
+The structural check loaded all 117 human GLBs. All have a nose region. Both ear regions were present on 116, absent on the hooded diver. The largest displacement of an original ear vertex across the raw LOD0 models was 2.72 mm. The full-size images sample the cases below. No face has passed an all-pose photographic review.
+
+| Character | Ear verdict | Nose and face review |
+|---|---|---|
+| Sniper | Original with softer tips, both sides in profile, oblique and rear views | M11 bridge, tip and nostril from above and below. Check nostril shadow, cheek shading and lower eyelid in motion |
+| Green Beret | Same, check rim contact with the band when turning | M11, M21 and M07. Stubble and face planes still look uniform |
+| Sapper | Same under steel helmet | M03, M07 and M11. Check shadow under brim and junction with moustache |
+| Spy | Same. Disguise structurally checked too | M11, E02 and M21. Spectacle rims and the officer cap need review |
+| Driver | Same. Burns variant structurally checked | M07 and M11. Recheck cap shadow and nostril read on the damaged variant |
+| Marine | Same on land. Keep the full hood closed in water | M21 and M07. Check beard and hood in motion |
+| Enemy cast | Same on 99 rigs. Sampled a helmeted patrol and checked the narrow sentry separately | M07, M11, M21 and E02. Check other age and skin variants under hard light |
+| Paris crowd and guests | Same on 9 guest rigs. Sampled five Paris pedestrians | Check hat contact, clerk's rim colour and the remaining guests individually |
+
+## Vehicle queue
+
+Vehicle review follows vegetation. Check static and moving examples separately, including lighting, damage, motion, deck contact, mapping, resource stability and both zoom directions. Prioritise visibly empty cabins and wheel contact.
+
+| Subject | State | Example | Weak point to check next |
+|---|---|---|---|
+| Parked passenger cars and lorries | I | M21, including 55 cars | Grille and plate detail, interior depth, wipers, lamps, sidecars and tyres at the kerb |
+| Cars, vans and motorcycles | U | M01 car, M04 motorcycle, M08 Horch, M12 Kübelwagen, M15 Citroën and E02 van | Glazing, drivers, steering, wheel rotation and reflections |
+| Cargo and fuel trucks | I | M03 comparison truck, M11 tanker and M16 mobile truck | Windscreens, steering, cabin shadows, loaded stance, snow and dust. Preserve the original blast control |
+| Military vehicles | I | M04 and M09 tanks, M07 half-track, M11 and M18 Sd.Kfz. | Track travel, mudguards, lights and hatch details. Inspect enemy patrols |
+| Rail and cable transport | U | M15 tram, M16 and E04 train, M05 and E07 cable car, M19 cart | Wheel and rail fit, window depth, interior and couplers |
+| Boats, rafts and ferry | U | M02 and M21 patrol boats, M07 rowboat, E03 ferry | Hull profile, reflections, moisture, deck props and wake |
+| Ships and submarines | U | M07 port, M13 minisub | Rivets, conning towers, silhouette and rail stability |
+| Aircraft | U | M05 autogyro, M10 aircraft | Canopies, cockpit depth, wheel and blade silhouettes |
+
+## Mission inventory
+
+Source counts are separate from the art team’s procedurally placed assets and scripted reinforcements. The truck staged for the M03 blast comparison, for instance, is extra. Squad codes are B Green Beret, N Sniper, M Marine, S Sapper, D Driver, Y Spy, G guest, T Tonino and A Grethe. The three counts are building-like definitions, other non-tree structures and furniture records. Vehicles include mounted guns. Surfaces are the classes actually present in the terrain grid. All missions use shared sky, light, post, weapon and effects systems.
+
+| Mission | Group | Squad | Enemy starts | Vehicle types | Buildings / other / furniture | Grid surfaces |
+|---|---|---|---:|---|---|---|
+| M00 | Mild | BNS | 5 | – | 3/21/6 | ground, road, grass, water, shallow |
+| M01 | Snow | BMD | 13 | car, mgNest, raft, truck | 8/27/20 | ground, road, snow, grass, water, shallow |
+| M02 | Snow | BNMSD | 17 | patrolboat, truck | 10/26/9 | ground, road, snow, water, shallow |
+| M03 | Snow | BMSY | 34 | raft | 18/56/7 | ground, road, snow, water, shallow |
+| M04 | Snow | BNMSD | 59 | mgNest, motorcycle, panzer2, patrolboat, train, truck | 23/50/9 | ground, road, snow, grass, water, shallow |
+| M05 | Snow | BY | 26 | autogyro, cable_car | 25/45/10 | ground, snow |
+| M06 | Mild | BNS | 38 | sdkfz | 27/75/6 | ground, road, snow, grass, mud |
+| M07 | Snow | BMSDY | 38 | halftrack, mgNest, mortar210, rowboat | 30/108/12 | ground, road, snow, water, shallow |
+| M08 | Desert | BN | 32 | horch, mgNest, mortar210, truck | 15/68/7 | ground, road, sand |
+| M09 | Desert | BNSDY | 18 | opel_blitz_tanker, panzer4 | 11/50/7 | ground, road, sand |
+| M10 | Desert | BNSDG | 27 | ju52, ju87, mgNest, panzer4 | 14/140/5 | ground, road, sand, mud |
+| M11 | Desert | BNSDY | 42 | mgNest, opel_blitz_tanker, sdkfz | 21/70/8 | ground, road, sand, mud |
+| M12 | Desert | BNYG | 41 | kubelwagen | 25/54/9 | ground, road, water |
+| M13 | Coast | BNMSD | 22 | cannon, minisub, panzer2, patrolboat, raft, truck | 8/44/17 | ground, road, water, shallow |
+| M14 | Coast | BNMSD | 62 | mgNest, panzer2, rowboat | 10/113/9 | ground, road, sand, grass, water, shallow |
+| M15 | Mild | NMDY | 47 | citroen15, opel_blitz_tanker, sdkfz, tram, van | 14/91/6 | ground, road, grass, water, shallow |
+| M16 | Mild | NMY | 57 | train, truck | 21/53/12 | ground, road, grass, water, shallow |
+| M17 | Mild | BMYGGGGG | 44 | mgNest, raft, truck | 17/53/7 | ground, road, grass, water, shallow |
+| M18 | Mild | BMSD | 73 | mgNest, panzer3, raft, sdkfz, train, truck | 21/61/13 | ground, road, grass, water, shallow, mud |
+| M19 | Mild | BNMS | 65 | mgNest, mine_cart, panzer2, rowboat, truck | 16/85/8 | ground, road, grass, water, shallow, mud |
+| M20 | Mild | BNMSDY | 78 | atgunM20, panzer3 | 24/92/20 | road, grass, water, shallow, mud |
+| M21 | Paris | BNMY | 19 | patrolboat, truck | 10/34/19 | road, water, shallow |
+| E01 | Mild | BDS | 21 | truck | 18/51/0 | ground, road, grass |
+| E02 | Night | YBNTG | 33 | mgNest, van | 33/30/11 | ground, road |
+| E03 | Mild | YBSM | 45 | rope_ferry | 6/67/0 | ground, road, sand, grass, water, shallow, mud |
+| E04 | Mild | BDSN | 34 | train, truck | 12/46/10 | ground, road, grass, water, shallow, mud |
+| E05 | Coast | YBMA | 37 | mgNest | 9/60/4 | ground, road, sand, grass, water, shallow |
+| E06 | Snow | MSDYA | 49 | – | 16/36/9 | ground, road, water, shallow |
+| E07 | Snow | BDSYN | 48 | cable_car, kubelwagen, mgNest, truck | 13/28/5 | ground, road, snow, mud |
+
+## Vegetation inventory
+
+Species are from the terrain planting plan using authored points, forest footprints and the browser terrain snapshot. Paris adds the dedicated street planting. The last column lists eligible seasonal layers, including conditional ones such as ivy and reeds. Point adjustments, actual patch occupancy, background scenery and building additions require a visual inspection. A dash in the species column still allows ground cover. Start with M07, M21, M11 and M16. Follow with coast, E01, E04 and the winter woods.
+
+| Mission | Trees, shrubs and fallen wood | Season and other layers |
+|---|---|---|
+| M00 | horse chestnut, pine, plane, shrub | summer, reeds, flowers, ivy |
+| M01 | birch, oak, spruce | winter |
+| M02 | scots pine, spruce | winter |
+| M03 | scots pine, spruce | winter |
+| M04 | fallen, scots pine, spruce | winter |
+| M05 | scots pine, spruce | winter |
+| M06 | pine, scots pine, spruce | thaw |
+| M07 | scots pine, spruce | winter |
+| M08 | date palm | autumn, dry scrub, 3 scrub clumps |
+| M09 | – | autumn, dry scrub, 13 scrub clumps |
+| M10 | – | autumn, dry scrub, 12 scrub clumps |
+| M11 | date palm | autumn, dry scrub, 22 scrub clumps |
+| M12 | date palm | autumn, dry scrub |
+| M13 | – | spring, marram, flowers |
+| M14 | apple, ash, beech, birch, hawthorn, oak, poplar | spring, marram, flowers, ivy |
+| M15 | box, cypress, horse chestnut, plane | late, flowers, ivy |
+| M16 | ash, beech, birch, oak, plane, poplar | late, reeds, 2 fields, flowers, ivy |
+| M17 | apple, ash, beech, birch, oak, plane | autumn, reeds, flowers, ivy |
+| M18 | ash, beech, birch, oak, plane, poplar | winter, reeds, ivy |
+| M19 | apple, ash, beech, birch, oak, plane | winter, reeds, ivy |
+| M20 | beech, bramble, fallen, fir, hazel, oak, pine, scots pine, shrub, spruce | winter, 3 fields, ivy |
+| M21 | beech, horse chestnut, oak, plane, topiary | late, flowers, ivy |
+| E01 | almond, fig, olive, prickly pear | late, flowers, ivy |
+| E02 | – | late, flowers |
+| E03 | apple, horse chestnut, poplar, shrub, willow | spring, reeds, flowers, ivy |
+| E04 | alder, birch, hawthorn, hedge, poplar, shrub, willow | late, reeds, flowers, ivy |
+| E05 | gorse, hedge, pine, sea buckthorn, shrub, stone pine | autumn, marram, flowers, ivy |
+| E06 | apple, ash, beech, birch, oak, plane, spruce | winter |
+| E07 | beech, oak, scots pine, spruce | winter |
+
+## Material and mapping audit
+
+First survey on 7da0e34e, with follow-ups on Paris parking and near characters. The Low checker records visible mapped pixels across the 116 views. Density is approximate base texels per metre at mip zero. Stretch is the ratio of the two surface sampling scales, p95 across the sampled area. Thin trim and degenerate cap UVs can dominate small samples. The targets below are review goals for important surfaces, with separate finer detail at close range. A texture slot by itself provides no assurance of natural shading.
+
+C denotes sRGB colour. N, R, M and A denote linear normal, roughness, metalness and occlusion. H means a height signal. A procedural material can use height gradients in place of a tangent-space texture. The checker cannot measure every shader. Review those materials visually at native resolution and under motion.
+
+| Class | Inputs found | Median / target | Stretch | Verdict and next inspection |
+|---|---|---:|---:|---|
+| Skin, eyes, hair | CNRM atlas, near fibre, H and roughness | 362 / 400+ | 2.13× | Aggregate character value. Eye highlights and pores still need comparison under night lighting |
+| Uniform, webbing and leather | Same atlas plus near projections, stitches, seams and crease shading | 362 / 400+ | 2.13× | Look for bleed through cuffs and small belt pouches |
+| Weapon metal and wood | CNRM, near geometry colour, alloy mask, procedural H and R | 244 / 400+ | 1.41× | Check foreshortened wood and metal details on enemy weapons |
+| Vehicle | Mixed CNRMA, some only A | 172 / 320+ | 1.07× | Library paint sample 86. New parked Paris paint 464, tyre stretch 4.86× → 1.51× |
+| Building, timber and plaster | Mostly CNRMA, some CNRM | 200 / 256+ | 3.36× | Slate at 64 and 250.51×. Mudbrick rubble at 128 and 12.61×. Inspect eaves and ends separately |
+| Eiffel and painted iron | CNRMA | 200 / 256+ | 1.45× | Small sample, mostly stone. Need the iron lattice at grazing angles |
+| Roads, paving and kerbs | Mixed procedural, CN and CNRMA | 232 / 256+ | 1.09× | Mapped subset only. Inspect long streets for repeating groups |
+| Ground, cliffs and snow | CNR blend plus detail, CNRMA rock | 181 / 192+ | 1.72× | Snow boulder 34.15×, rock 8.18×. Check steep faces and snow margins |
+| Trees and scrub | Bark CN, alpha-tested foliage and needle arrays with normal and coverage data | pending / 256+ | pending | Inspect bark circumference, leaf edges and translucency |
+| Grass and crops | Procedural plus Paris lawn CNRMA | 400 / 192+ | 1.00× | Lawn only. Card and blade mapping needs separate sampling |
+| Furniture and props | Mainly CNRMA | 210 / 256+ | 13.17× | Tarred logs 181× and wood 27.5×. Separate cap UVs and align grain |
+| Water and ice | Flow, surface normals and reflection passes | procedural | pending | Limited mesh coverage. Inspect reflection and shore stability in motion |
+| Sky, weather and FX | Environment, procedural sky and sprites | procedural | pending | Check horizon banding, fire sheets and billboard edges |
+
+Use the Low checker, density and audit files under `~/placement-audit-screenshots/mapping/` and the 17 vehicle views in `../uv-motors/`. Base texture anisotropy varies from 1× on the character survey to 4–8× on environment assets. The new shared linear character detail tile uses trilinear mips and 8× anisotropy. Measure the older atlases under motion before paying for extra filtering on mobile.
+
+## Detail transitions
+
+Use unscaled screen height to separate visibility from the dynamic render buffer. Where a continuous refinement is already in use, test both ends of the ramp. A deadband alone cannot establish an invisible change. Numbers describe current behaviour, including open defects.
+
+| Class | Current transition | Deadband | Remaining work |
+|---|---|---|---|
+| Commandos and enemies | Perspective bands at 28, 60 and 104 CSS px/m, or near within 5 m. Geometry and material changes are discrete | Exit at 25, 53, 88 and 6 m. Tactical still discrete | Measure the pack, hair, weapons and helmet during slow approaches |
+| Paris civilians | Global tactical thresholds at 22 and 45 reference px/m, perspective LOD0 | None | Use per-person screen size and blend visible changes |
+| Hand weapons | Near finish follows the portrait band. Fingers follow the aim weight | Same as portrait | Verify handover through the near threshold |
+| Paris parked vehicles | Morph position, normals, UV and colour at 38–96 reference px/m. Switch indices at 35/30 | 5 px/m | Locked index changes identical in M21. Check other streets |
+| Moving vehicles | Library 0/2 switch at zoom 0.75 | None | Keep silhouettes through the switch |
+| Facades and buildings | Library 2/1/0 at zoom 0.4/0.8 plus preset bias | None | Check roofs, windows, doors and thin rails |
+| Eiffel, stone and props | Static detail plus local curved surfaces on eligible meshes | Curves enter at 12 m and leave beyond 15 m | Check thin lattice and subdivision outlines |
+| Trees and scrub | Unique trees and instanced copies chosen by budget. Offscreen shadow detail dithers across 12 m | Continuous shadow band | Check close crown coverage and the edge of the shadow frustum |
+| Lawns, ground, ice and water | Shader-dependent ramps, texture mips and reflection passes | Per pass | Compare normals, edge coverage and reflection cadence |
+| Light and post | Filtered shadow edges, preset-dependent AA and render scale | Per pass | Stress near the shadow boundary and when resolution changes |
+
+## Shot rotation
+
+Use at least four asset classes from at least three missions per comparison sheet. Include both camera distances, a wider setting and native close views. Label earlier passes separately and keep the source pairs and performance log outside Git. For vegetation use at least four settings. A changed lens, pose or camera requires a new control.
+
+| Pass | Recently shown | Next subjects due |
+|---|---|---|
+| 11, Paris parking | M21 saloon and truck details, street, park and tactical overview | Moving vehicles and rural roads |
+| 12, character preview | M07 port, M03 Sapper, M21 street, M11 Driver and E02 night | Action poses, faces across the cast, tactical checks |
+| 12, character review | M03 winter kit, M11 weapon and grip, M21 arms and civilian, M07 harbour, E02 streets | M21 requested zoom first, then M11 Driver, M16 Sniper, E02 Spy and M03 Sapper |
+| Due next | M16 and E02 shot paths, then the locked M03 truck comparison and other blast materials | M07 conifers, M21 park, M11 scrub, M16 woods, M14 dunes, E01 orchards and M20 forest floor |

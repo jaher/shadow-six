@@ -21,11 +21,13 @@ export const sculptBeret = /* glsl */ `
   float limb = smoothstep(.172,.245,ax);
   float shoulder = bell((arm.x-.042)/.082);
   float biceps = bell((arm.x-.18)/.076);
-  float elbow = (1.-smoothstep(.255,.31,arm.x));
+  float elbow = 1.-smoothstep(.226,.31,arm.x);
   vec3 a = vec3(ax,position.yz)-vec3(.4358,1.3982,.0262);
   float radius = dot(a,normalize(vec3(.1474,-.1415,.2104)));
   float forearm = bell((radius-.102)/.088)*smoothstep(.28,.43,ax)*smoothstep(.005,.055,radius);
-  float bulk = limb*elbow*(.021*shoulder+.018*biceps)*_mask.x + .007*forearm*_mask.x;
+  float seamCap = arm.x-.112+.006*sin(arm.y*51.+arm.z*26.);
+  float roll = bell((seamCap+.011)/.011)-.5*bell((seamCap-.004)/.014);
+  float bulk = limb*elbow*(.012*shoulder+.003*biceps+.0065*roll)*_mask.x + .003*forearm*_mask.x;
   float chest = bell((position.y-1.516)/.115)*bell((ax-.097)/.086);
   float trap = bell((position.y-1.695)/.064)*bell((ax-.121)/.066);
   float neck = bell((position.y-1.745)/.055)*bell(ax/.083);
@@ -86,7 +88,7 @@ export const beretCloth = /* glsl */ `
   float creaseSkin = bell((fieldPos.z-.316)/.008)+.64*bell((fieldPos.z-.36)/.007);
   diffuseColor.rgb *= 1.-.23*creaseSkin*palm-.12*wrist;
   diffuseColor.rgb *= mix(vec3(1.),vec3(1.04,.86,.8),palm);
-  diffuseColor.rgb *= 1.+bare*(.11*bicep-.18*groove-.28*bell(distanceToHem/.014));
+  diffuseColor.rgb *= 1.+bare*(.11*bicep-.18*groove-.59*bell(distanceToHem/.017)-.2*bell(distanceToHem/.04));
   float relief = sleeve*(.002*fold-.002*piping+.005*cuff) + fabric*.003*drape +
     bare*(.009*bicep-.004*groove)+cloth*.006*pocket;
 `;
@@ -115,7 +117,19 @@ export const facePlanes = /* glsl */ `
     float cheek = bell((qFace.y+48.)/20.)*bell((qFace.x-20.)/17.);
     float chin = bell((qFace.y+94.)/17.)*bell(position.x/.029);
     float jaw = bell((qFace.y+82.)/21.)*bell((qFace.x-22.)/15.);
-    float plane = .002*browArc+.003*malar-.0025*cheek+.002*chin+.003*jaw;
+    float plane = .0024*browArc+.0019*malar+.001*cheek+.0021*chin+.003*jaw;
     transformed += normal*plane*min(1.,outer)*smoothstep(-60.,-11.,qFace.z);
+    // Slide the lids over the globe. Offset the phase per head, keeping
+    // both eyes in sync and the corners anchored throughout the blink.
+    float phase = mod(fieldTime+fract(.127*fieldEye.y)*1.71,4.63);
+    float blink = smoothstep(3.5,3.577,phase)*(1.-smoothstep(3.603,3.737,phase));
+    float arc = qFace.y+.022*qFace.x*qFace.x;
+    float cover = (1.-smoothstep(8.,14.5,abs(qFace.x)))*(1.-smoothstep(4.8,12.,abs(arc)));
+    float lid = cover*smoothstep(-1.,4.4,qFace.z);
+    float upper = smoothstep(-3.1,.21,arc);
+    float line = -3.12+.013*qFace.x*qFace.x;
+    float close = line-qFace.y+mix(.31,-.31,upper);
+    transformed.y += lid*.001*clamp(close,-7.2,3.1)*blink;
+    transformed.z += lid*.00284*blink;
   }
 `;

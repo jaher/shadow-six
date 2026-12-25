@@ -1,0 +1,185 @@
+// Refine the parts of a head which most affect its outline. Preserve the
+// existing body mesh, skinning, UV islands and draw call. Use metres for geometry.
+import * as THREE from 'three';
+import { blendJoints } from './curved-mesh.js';
+
+const { abs, max, min }=Math;
+const mounted=new WeakMap(), forms=new WeakMap();
+
+// Round only the outer rim of the existing ears. Keep the fold, canal,
+// lobe, scalp attachment and each side's original UVs and skin weights.
+// Weld the smoothing stencil across UV splits without welding the atlas.
+function softenRim(g,tri,eyeY,peaks) {
+  const p=g.attributes.position;
+  const map=new Map(), points=[], ids=new Int32Array(p.count).fill(-1);
+  const smooth=THREE.MathUtils.smoothstep;
+  for (let i=0;i<p.count;i++) {
+    if (g.attributes._mask.getX(i)<.5) continue;
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    const side=+(x>0), peak=peaks[side];
+    if (!peak || abs(x)<peak-.025 || z<.012 || z>.077 || abs(y-eyeY+.01)>.05) continue;
+    const key=x+','+y+','+z;
+    if (!map.has(key)) {
+      const pos=new THREE.Vector3(x,y,z);
+      const w=smooth(abs(x)-peak,-.018,-.006);
+      const upper=smooth(y-eyeY,-.024,.002);
+      map.set(key,points.length);
+      points.push({pos, next:pos.clone(), ring:new Set(), w:w*(.17+.63*upper)});
+    }
+    ids[i]=map.get(key);
+  }
+  for (let i=0;i<tri.length;i+=3) {
+    const a=points[ids[tri[i]]], b=points[ids[tri[i+1]]], c=points[ids[tri[i+2]]];
+    if (!a || !b || !c) continue;
+    a.ring.add(b).add(c);
+    b.ring.add(c).add(a);
+    c.ring.add(a).add(b);
+  }
+  const d=new THREE.Vector3();
+  for (let k=0;k<5;k++) {
+    for (const a of points) {
+      if (!a.w || a.ring.size<3) continue;
+      a.next.setScalar(0);
+      for (const other of a.ring) a.next.add(other.pos);
+      a.next.multiplyScalar(1/a.ring.size);
+      d.subVectors(a.next,a.pos).clampLength(0,.00068);
+      a.next.copy(a.pos).addScaledVector(d,a.w);
+    }
+    for (const a of points) a.pos.copy(a.next);
+  }
+  for (let i=0;i<p.count;i++) {
+    if (ids[i]<0) continue;
+    const a=points[ids[i]].pos;
+    p.setXYZ(i,a.x,a.y,a.z);
+  }
+}
+
+function refine(source,eye) {
+  const {position:p,normal:n,_mask:mask}=source.attributes;
+  if (!source.index || !mask || mask.itemSize<4 || !n) return source;
+  const eyeY=1000*eye[2], eyeZ=-1000*eye[1];
+  const peaks=[0,0];
+  for (let i=0;i<p.count;i++) {
+    if (mask.getX(i)<.5 || abs(p.getY(i)-eye[2]+.019)>.037 || p.getZ(i)<.022 || p.getZ(i)>.063) continue;
+    const x=p.getX(i);
+    if (abs(x)>.068 && abs(x)<.115) peaks[+(x>0)]=max(peaks[+(x>0)],abs(x));
+  }
+  // Split only triangles touching the nose, lip or ear. Split the
+  // neighbouring triangles on their shared edge to avoid T junctions.
+  const marked=new Uint8Array(p.count);
+  for (let i=0;i<p.count;i++) {
+    if (mask.getX(i)<.5) continue;
+    const x=p.getX(i), z=p.getZ(i), peak=peaks[+(x>0)];
+    if (peak && abs(x)>peak-.021 && z>.019 && z<.071 && abs(p.getY(i)-eye[2]+.016)<.038) marked[i]=1;
+    if (abs(x)>.025) continue;
+    const y=p.getY(i)*1000-eyeY;
+    if (p.getZ(i)*1000-eyeZ>10 && y<0 && y> -65) marked[i]=1;
+  }
+  const tri=[], mid=new Map(), added=[];
+  function edge(a,b) {
+    if (!marked[a] && !marked[b]) return -1;
+    const key=min(a,b)*p.count+max(a,b);
+    if (mid.has(key)) return mid.get(key);
+    const i=p.count+added.length;
+    added.push([a,b]);
+    mid.set(key,i);
+    return i;
+  }
+  const src=source.index.array;
+  for (let i=0;i<src.length;i+=3) {
+    const a=src[i], b=src[i+1], c=src[i+2];
+    if (!marked[a] && !marked[b] && !marked[c]) { tri.push(a,b,c); continue; }
+    const d=edge(a,b),e=edge(b,c),f=edge(c,a);
+    if (d<0) tri.push(a,b,e,a,e,f,f,e,c);
+    else if (e<0) tri.push(a,d,f,d,b,c,d,c,f);
+    else if (f<0) tri.push(a,d,c,d,b,e,d,e,c);
+    else tri.push(a,d,f,d,b,e,e,c,f,d,e,f);
+  }
+  if (!added.length) return source;
+  const count=p.count+added.length;
+  const g=new THREE.BufferGeometry();
+  for (const [key,attribute] of Object.entries(source.attributes)) {
+    const size=attribute.itemSize;
+    const output=new THREE.BufferAttribute(new attribute.array.constructor(count*size),size,attribute.normalized);
+    if (!attribute.isInterleavedBufferAttribute) output.array.set(attribute.array);
+    else for (let i=0;i<p.count;i++) for (let k=0;k<size;k++) output.setComponent(i,k,attribute.getComponent(i,k));
+    g.setAttribute(key,output);
+    if (key==='skinIndex' || key==='skinWeight') continue;
+    for (let i=0;i<added.length;i++) {
+      const [a,b]=added[i];
+      for (let k=0;k<size;k++) {
+        const x=attribute.getComponent(a,k);
+        const value=(x+attribute.getComponent(b,k))*.5;
+        output.setComponent(p.count+i,k,value);
+      }
+    }
+  }
+  const {position,skinIndex,skinWeight}=g.attributes;
+  const skin=skinIndex && skinWeight && blendJoints(skinIndex,skinWeight);
+  g.setIndex(tri);
+  const v=new THREE.Vector3(),a=v.clone(),b=v.clone(),c=v.clone();
+  for (let i=0;i<added.length;i++) {
+    const [j,k]=added[i];
+    if (skin) skin(j,k,p.count+i);
+    a.fromBufferAttribute(p,j); b.fromBufferAttribute(p,k);
+    v.subVectors(b,a);
+    c.fromBufferAttribute(n,j);
+    a.lerp(b,.5).addScaledVector(c,-.108*v.dot(c));
+    c.fromBufferAttribute(n,k);
+    a.addScaledVector(c,.108*v.dot(c));
+    position.setXYZ(p.count+i,a.x,a.y,a.z);
+  }
+  if (peaks[0] || peaks[1]) softenRim(g,tri,eye[2],peaks);
+  return g;
+}
+
+// Release the patch before returning a subdivided mesh to its pool.
+export function nearHead(mesh,eye,show) {
+  const active=mounted.get(mesh);
+  if (active) {
+    if (show) return;
+    mesh.geometry=active.source;
+    if (--active.refs===0) {
+      forms.delete(active.source);
+      active.geometry.dispose();
+    }
+    mounted.delete(mesh);
+  } else if (show && eye) {
+    const source=mesh.geometry;
+    let entry=forms.get(source);
+    if (!entry) {
+      const geometry=refine(source,eye);
+      if (geometry===source) return;
+      forms.set(source,entry={source,geometry,refs:0});
+    }
+    entry.refs++;
+    mesh.geometry=entry.geometry;
+    mounted.set(mesh,entry);
+  }
+}
+
+// Keep the original range of profiles. The sidewalls meet a narrower
+// dorsum above the break and broaden into the wings below it.
+export function shapeNose(sh) {
+  sh.vertexShader='uniform vec3 features;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    vec3 facePoint=position*1000.-vec3(0.,fieldEye.y,fieldEye.z);
+    float width=fieldEye.x*.033;
+    if (_mask.x>.5 && abs(facePoint.x)<28. && facePoint.z>6. && facePoint.y<21. && facePoint.y> -72.) {
+      float x=facePoint.x/width;
+      float h=facePoint.y+features.x;
+      float side=abs(x);
+      float tip=exp(-dot(vec2(x/8.4,(h-7.)/6.3),vec2(x/8.4,(h-7.)/6.3)));
+      float bridge=exp(-pow(abs(h-29.)/18.,2.)-x*x/45.);
+      float alar=exp(-pow(abs(h-5.)/5.4,2.)-pow(abs(side-11.)/4.4,2.));
+      float columella=exp(-h*h/31.-x*x/10.);
+      float front=smoothstep(6.,18.,facePoint.z);
+      float vault=exp(-pow(abs(h-1.8)/2.6,2.)-pow(abs(side-8.3)/3.9,2.))*(1.-smoothstep(24.,34.,facePoint.z));
+      float dip=exp(-pow(abs(h-14.)/4.9,2.)-x*x/43.);
+      float shift=bridge*(1.9+.58*features.z)+1.68*tip+1.77*alar+1.21*columella-1.66*vault-.46*dip;
+      transformed.z+=front*.001*shift;
+      transformed.x+=front*.001*(sign(x)*(1.84*alar-.37*bridge)+.34*tip);
+      transformed.y+=front*.001*(.62*tip-.69*columella+.41*vault);
+    }
+  `);
+}

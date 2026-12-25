@@ -36,7 +36,7 @@ import { scoped, touch, sceneBytes, disposeScene } from '../engine/scoped-assets
 import { syringeWeapon } from './syringe-prop.js';
 import { chargeWeapon } from './demolition-charge.js';
 import { poseOncePerFrame } from '../engine/pose-frame.js';
-import { fitSlide } from './field-kit.js';
+import { fitWeapon } from './field-arms.js';
 import { projectedBand, showPortrait } from './portrait.js';
 import { registerKit, unregisterKit, disposeKit } from './kit-batch.js';
 import { onDepthPass } from '../engine/depth-merge.js';
@@ -500,7 +500,7 @@ export function createRealHumanoid(opts = {}) {
     dl.stale = true;
     for (const h of both()) {
       h.autoLOD ? h.autoLOD(px) : h.setLOD && h.setLOD(px >= 60 ? 'LOD0' : px >= 28 ? 'LOD1' : 'LOD2');
-      showPortrait(h, R.id, st.band === 160 && h === cur && px >= 60, view.snow);
+      showPortrait(h, R.id, st.band === 160 && h === cur && px >= 60, view.snow, view.dust);
       if (h._far === far) continue;
       // zoomed out: posture overlay off (1-2 px at this size, but 2 subtree matrix updates per frame), small kit off,
       // no GTAO prepass draw (contact AO of a 70 px figure is not visible)
@@ -557,7 +557,10 @@ export function createRealHumanoid(opts = {}) {
     },
     setDisguise(on) {
       st.disguise = !!on; model.disguised = st.disguise; dl.stale = true;
-      if (R.disguise && land && land.setDisguise) land.setDisguise(st.disguise);
+      if (R.disguise && land && land.setDisguise) {
+        land.setDisguise(st.disguise);
+        if (land.portrait?.active) showPortrait(land, R.id, true, view.snow, view.dust);
+      }
     },
     /** LOD override in CSS px per metre (null = follow setCharacterView). */
     setLOD(pxPerMetre) { st.lodPx = pxPerMetre; applyLOD(); },
@@ -588,7 +591,7 @@ export function createRealHumanoid(opts = {}) {
         if (!name) { if (h.weapon) h.weapon.visible = false; return null; }
         if (h.weapon && h.weaponName === name) { h.weapon.visible = true; return h.weapon; }
         const w = rt.equip(h, name); if (w) w.visible = true;
-        if (h.portrait?.active) fitSlide(h);
+        if (h.portrait?.active) fitWeapon(h);
         return w;
       })[0] || null;
     },
@@ -611,8 +614,19 @@ export function createRealHumanoid(opts = {}) {
       live.delete(model); root.removeFromParent();
       for (const h of both()) {
         if (h.portrait) showPortrait(h, R.id, false);
-        for (const layer of h.portrait?.layers || []) layer.mat.dispose();
-        for (const m of h.portrait?.kit || []) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
+        for (const layer of h.portrait?.layers || []) {
+          layer.mat.dispose();
+          if (layer.custom) layer.custom.dispose();
+        }
+        for (const m of h.portrait?.kit || []) {
+          m.removeFromParent();
+          if (!m.userData.sharedGeometry) m.geometry.dispose();
+          m.material.dispose();
+        }
+        if (h.portrait?.weapons) for (const m of h.portrait.weapons.values()) {
+          m.geometry.dispose();
+          m.material.dispose();
+        }
         if (h._kitBatched) unregisterKit(h._kitBatched);
         if (h.mixer) { h.mixer.stopAllAction(); h.mixer.uncacheRoot(h.object); }
         h.object.removeFromParent();
@@ -645,9 +659,9 @@ export function createRealHumanoid(opts = {}) {
 /**
  * Per-frame view state shared by every live character: frustum for off-screen throttling, px/m for LOD
  * (40 × zoom for the game camera; LOD0 >= 60, LOD1 >= 28 px/m; enemies use their own 120/50 thresholds).
- * @param {{camera?:THREE.Camera|false, pxPerMetre?:number,height?:number,snow?:boolean}} v camera false = disable culling / throttling
+ * @param {{camera?:THREE.Camera|false, pxPerMetre?:number,height?:number,snow?:boolean,dust?:boolean}} v camera false = disable culling / throttling
  */
-export function setCharacterView({ camera = null, pxPerMetre = null, height = 0, snow = false } = {}) {
+export function setCharacterView({ camera = null, pxPerMetre = null, height = 0, snow = false, dust = false } = {}) {
   if (camera === false) view.frustum = null;   // several views (camera rig split screen): no frustum culling
   else if (camera) {
     camera.updateMatrixWorld();
@@ -655,6 +669,7 @@ export function setCharacterView({ camera = null, pxPerMetre = null, height = 0,
     (view.frustum || (view.frustum = new THREE.Frustum())).setFromProjectionMatrix(_m4);
   }
   view.snow = snow;
+  view.dust = dust;
   const changed = pxPerMetre != null && pxPerMetre !== view.px;
   if (changed) view.px = pxPerMetre;
   const focal = camera?.isPerspectiveCamera ? height * camera.projectionMatrix.elements[5] / 2 : 0;

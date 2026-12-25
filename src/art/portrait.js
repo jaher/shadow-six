@@ -1,9 +1,22 @@
 // Near-field material layer. Work in bind space so pores and threads travel with the skin.
 // All dimensions relative to the exported eye landmarks are in millimetres.
 import * as THREE from 'three';
+import { limbUniforms, limbFrame, limbShape, limbSkin } from './limb.js';
+import { nearHead, shapeNose } from './head-form.js';
+import { smoothFace } from './face-smooth.js';
+import { armholes } from './armholes.js';
+import { capShell } from './cap-shell.js';
+import { beretGeometry, beretMaterial } from './beret.js';
+import { measureHand, handFrame, handShape, handSurface } from './knuckles.js';
+import { fieldFinish, exposure, headwear } from './field-finish.js';
+import { fibreMap, fibreShader } from './fibre-map.js';
+import { eyes, spotFunction, chevron, complexion, cornea, profile } from './face.js';
+import { addHair } from './scalp.js';
 import { peopleCurves } from './curved-mesh.js';
 import { armFrame, sculptBeret, beretCloth, facePlanes, uniformFolds } from './tailoring.js';
-import { fieldKit, fitSlide } from './field-kit.js';
+import { fitGrip } from './field-grip.js';
+import { fitWeapon } from './field-arms.js';
+import { fieldKit } from './field-kit.js';
 
 export function projectedBand(depth, focal, previous) {
   if (depth < -1) return 18;
@@ -15,165 +28,175 @@ export function projectedBand(depth, focal, previous) {
 }
 
 const detail = /* glsl */ `
-  varying vec3 fieldPos;
+  varying vec3 fieldPos, fieldNormal;
   uniform vec3 fieldEye;
-  uniform vec3 irisColor;
-  uniform float fieldTime;
-  uniform float beard;
-  float grain(vec3 p) {
-    p = fract(p * vec3(.1031,.1030,.0973));
-    p += dot(p,p.yzx+33.33);
-    return fract((p.x+p.y)*p.z);
-  }
-  float spot(vec2 p, vec2 scale) {
-    vec2 a = p / scale;
-    return exp(-dot(a,a));
-  }
+  uniform vec3 irisColor, features;
+  uniform float fieldTime, beard, apron, silver;
+${spotFunction}
 `;
 
 const surface = /* glsl */ `
   vec3 mm = fieldPos * 1000.;
   float pixel = length(fwidth(mm));
-  float fine = 1.-smoothstep(1.,5.,pixel);
-  float grit = grain(floor(mm*.86))-.5;
-  float thread = sin(mm.y*2.6+mm.x+mm.z)*sin(mm.x*2.2-mm.z*2.3);
+  float fine = 1.-smoothstep(.8,5.,pixel);
   float skin = vS6Mask.x, cloth = vS6Mask.y;
+  vec3 weight = projectionWeight(fieldNormal);
+  vec4 pattern = triplanarFibre(fieldPos*28.,weight);
+  vec4 stain = triplanarFibre(fieldPos*4.8,weight);
+  float thread = pattern.g-.5;
+  float grit = pattern.b-.5;
   // TAILOR
   vec3 q = vec3(abs(mm.x),mm.yz)-fieldEye;
   float eye = 0.;
   float sparkle = 0.;
-  if (abs(q.x)<65. && abs(q.y)<135. && q.z > -100.) {
-    // The atlas labels the eyeball separately from the eyelids.
-    eye = (1.-max(skin,cloth))*(1.-smoothstep(11.,14.,length(q)));
-    if (eye > .01) {
-      float gaze = .65*sin(floor(fieldTime*1.6)*7.);
-      vec2 d = vec2(sign(mm.x)*q.x-gaze,q.y+.25);
-      float r = length(d);
-      float iris = 1.-smoothstep(5.,6.,r);
-      vec3 color = mix(vec3(.245,.21,.19),irisColor*(.5+.35*grit-.04*d.y),iris);
-      color *= .07+.93*smoothstep(2.,2.9,r);
-      color *= 1.-.7*spot(vec2(r-5.,0.),vec2(.65,1.));
-      color *= .42+.58*(1.-smoothstep(-2.,4.,d.y));
-      sparkle = spot(d-vec2(-1.65,.9),vec2(1.12,.9));
-      diffuseColor.rgb = mix(diffuseColor.rgb,color,eye);
-    }
-    if (skin>.5) {
-      float brow = spot(vec2(q.x,q.y-16.-.12*q.x+.013*q.x*q.x),vec2(21.,4.2));
-      float socket = spot(q.xy,vec2(23.,14.));
-      float cheek = spot(q.xy+vec2(-7.,28.),vec2(21.,18.));
-      float eyelid = spot(vec2(q.x,q.y-4.+.019*q.x*q.x),vec2(13.,1.25));
-      float tear = spot(vec2(q.x,q.y+8.-.009*q.x*q.x),vec2(14.,1.55));
-      float nostril = spot(vec2(abs(mm.x)-9.,q.y+46.),vec2(4.1,2.3));
-      float lip = spot(vec2(mm.x,q.y+68.+.004*mm.x*mm.x),vec2(23.,1.7));
-      float cheekbone = spot(q.xy-vec2(11.,-19.),vec2(17.,10.));
-      float hollow = spot(q.xy-vec2(15.,-46.),vec2(16.,17.));
-      float mouth = spot(vec2(mm.x,q.y+68.+.004*mm.x*mm.x),vec2(24.,6.));
-      float jaw = smoothstep(46.,92.,-q.y+abs(mm.x)*.64)*smoothstep(-85.,-35.,q.z);
-      float hair = smoothstep(52.,66.,abs(mm.x))*smoothstep(-36.,-5.,q.y)*(1.-smoothstep(-45.,-18.,q.z));
-      float front = smoothstep(-25.,0.,q.z);
-      float occlusion = .74*eyelid+.23*tear+.63*nostril+.53*lip+.27*hollow;
-      diffuseColor.rgb *= vec3(1.035,.961,.914) * (1.-.4*socket);
-      diffuseColor.rgb *= 1.+front*(.21*cheekbone-occlusion);
-      diffuseColor.rgb *= 1.-vec3(.04,.24,.18)*mouth;
-      diffuseColor.rgb *= 1.-vec3(.03,.26,.21)*(cheek+mouth);
-      diffuseColor.rgb *= 1.-clamp(brow*(1.+grit*.64)+hair*.93,0.,.91);
-      diffuseColor.rgb *= 1.-beard*jaw*(.55+grit*fine*.48)*(1.-mouth);
-    }
+  if (skin>.5) {
+    // Pores, freckles and capillary variation at three scales. Keep their
+    // positions fixed on deforming skin with mip-filtered rest coordinates.
+    vec4 pore = triplanarFibre(fieldPos*115.,weight);
+    float pigment = (stain.b-.5)*.51+(pore.b-.5)*.55+grit*.65;
+    float freckles = smoothstep(.59,.89,pattern.b)*smoothstep(.24,.57,pore.r);
+    diffuseColor.rgb *= vec3(.988,.916,.883)*(1.+pigment-.28*freckles);
+    diffuseColor.rgb *= 1.-vec3(.04,.29,.24)*weather.x*smoothstep(.35,.79,stain.b);
+    roughnessFactor = .55+.34*(pore.b-.5)+.18*grit+.11*freckles;
+    normal = normalize(mix(nonPerturbedNormal,normal,.46));
+    relief += .00019*(pore.b-.5)-.000052*pattern.a+.00036*grit;
+    ${handSurface}
+    ${limbSkin}
   }
-  diffuseColor.rgb *= 1.+fine*(grit*(.18*skin+.38*cloth)+thread*.23*cloth);
-  roughnessFactor = mix(roughnessFactor, .54+.12*grit*fine,skin);
-  roughnessFactor = mix(roughnessFactor,.87+.08*thread*fine,cloth);
-  roughnessFactor = mix(roughnessFactor,.19,eye);
-  normal = normalize(normal+fine*(skin*.055+cloth*.11)*vec3(grit,thread,0.));
+  if (abs(q.x)<66. && abs(q.y)<135. && q.z > -88.) {
+    ${eyes}
+    ${complexion}
+  }
+  ${chevron}
+  // FIELD UNIFORM
+  normal = bumped(normal,-vViewPosition,relief);
 `;
 
 // Iris tint and beard density are per role. Keep existing moustaches and face atlases.
 const faces = {
-  greenberet: [0x435454,.78], sniper: [0x596458,.32], driver: [0x76523a,.57],
+  greenberet: [0x435454,.78], sniper: [0x475641,.75], driver: [0x76523a,.57],
   sapper: [0x564338,.52], marine: [0x476271,.39], spy: [0x493627,.15],
 };
 
-function portraitMaterial(base, landmarks, id, clock) {
+function portraitMaterial(mesh, landmarks, id, clock, weather, h) {
+  const base = mesh.material, hand = measureHand(mesh);
   const mat = base.clone();
+  const measure = profile(mesh.geometry,landmarks,id);
+  const grip = fitGrip(mat,mesh,h,id);
   const [x,z,y] = landmarks;
   const key = base.customProgramCacheKey();
-  mat.customProgramCacheKey = () => key + '|portrait' + (id === 'greenberet' ? '|tunic' : '');
+  mat.customProgramCacheKey = () => key + (grip ? '|grip' : '') + (id === 'marine_diver' ? '|hood' : '|portrait') + (id === 'greenberet' ? '|tunic' : id === 'sapper' ? '|jerkin' : '');
   mat.onBeforeCompile = (sh, renderer) => {
     base.onBeforeCompile(sh, renderer);
     if (!sh.fragmentShader.includes('vS6Mask')) return;
     sh.uniforms.fieldEye = { value: new THREE.Vector3(Math.abs(x),y,-z).multiplyScalar(1000) };
     sh.uniforms.fieldTime = clock;
-    const [iris, density] = faces[id] || [0x795435,0];
+    sh.uniforms.features = { value: measure };
+    sh.uniforms.silver = { value: .048 };
+    Object.assign(sh.uniforms,limbUniforms(mesh));
+    sh.uniforms.wristPos = { value: hand.palm };
+    sh.uniforms.handNormal = { value: hand.up };
+    sh.uniforms.fingerBase = { value: hand.roots };
+    sh.uniforms.fingerTip = { value: hand.tips };
+    sh.uniforms.fibreMap = { value: fibreMap() };
+    sh.uniforms.weather = { value: weather };
+    sh.uniforms.apron = { value: +(id === 'sapper') };
+    const [iris, density] = faces[id] || [0x795435,.32];
     sh.uniforms.irisColor = { value: new THREE.Color(iris) };
     sh.uniforms.beard = { value: density };
     const beret = id === 'greenberet';
-    sh.vertexShader = armFrame + 'uniform vec3 fieldEye; varying vec3 fieldPos;\n' +
+    sh.vertexShader = handFrame + armFrame + limbFrame + 'uniform float fieldTime; uniform vec3 fieldEye; varying vec3 fieldPos, fieldNormal;\n' +
       sh.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nfieldPos = position;\n' + facePlanes + (beret ? sculptBeret : ''));
-    const localSurface = surface.replace('// TAILOR', (beret ? beretCloth : uniformFolds) + `
-      // Convert the same fold heights into view-space surface gradients.
-      vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
-      vec3 rx = cross(dy,normal), ry = cross(normal,dx);
-      float jac = dot(dx,rx);
-      vec3 gradient = rx*dFdx(relief)+ry*dFdy(relief);
-      normal = normalize(normal-sign(jac)*gradient/max(abs(jac),1.e-8));
-    `);
-    sh.fragmentShader = armFrame + detail + sh.fragmentShader.replace('#include <normal_fragment_maps>',
+        '#include <begin_vertex>\nfieldPos = position; fieldNormal = normal;\n' + handShape + limbShape + facePlanes + (beret ? sculptBeret : ''));
+    if (beret) {
+      // The stowed entrenching tool was rigidly weighted to the pelvis.
+      // Stow it vertically inside the pack's sleeve. The digging prop is separate.
+      sh.uniforms.packBone = { value: mesh.skeleton.bones.findIndex(b=>b.name==='spine_03') };
+      sh.vertexShader = 'uniform float packBone;\n' + sh.vertexShader.replace('#include <skinbase_vertex>', `
+        #include <skinbase_vertex>
+        bool spade = _mask.x+_mask.y < .5 && abs(position.x)<.085 && position.z<-.08 &&
+                     position.y>1.18 && position.y<1.71;
+        if (spade && packBone >= 0.) boneMatX = getBoneMatrix(packBone);
+      `).replace('#include <skinning_vertex>', `
+        if (spade) {
+          transformed.z -= .049;
+          transformed.y = mix(transformed.y,1.43,.14);
+        }
+        #include <skinning_vertex>
+      `);
+    }
+    if (id === 'sapper') {
+      // Retract the old hard shell, including the points over the nostrils.
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        // The four rigid chest props have replacements on the same bone.
+        if (skinWeight.x>.998 && _mask.x+_mask.y<.5 && abs(position.x)>.04 &&
+            position.y>1.04 && position.y<1.235 && position.z>.13) transformed.xz *= .42;
+        vec3 lipP = position*1000.-vec3(0.,fieldEye.y,0.);
+        if (_mask.y>.5 && abs(lipP.x)<41. && lipP.z>109. &&
+            lipP.y< -30. && lipP.y> -85.) transformed.z -= .032;
+      `);
+    }
+    const localSurface = surface.replace('// TAILOR', beret ? beretCloth : uniformFolds)
+      .replace('// FIELD UNIFORM', fieldFinish);
+    sh.fragmentShader = handFrame + exposure + fibreShader + armFrame + limbFrame + detail + sh.fragmentShader.replace('#include <normal_fragment_maps>',
       '#include <normal_fragment_maps>\n' + localSurface).replace('#include <opaque_fragment>', `
         float edgeLight = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-        outgoingLight += (.025+.12*diffuseColor.rgb)*edgeLight*vec3(.79,.88,1.);
-        outgoingLight += eye*(sparkle*1.6+vec3(.02,.03,.045)*max(normal.y,0.));
+        outgoingLight += (1.-eye)*(.025+.12*diffuseColor.rgb)*edgeLight*vec3(.79,.88,1.);
+        ${cornea}
         #include <opaque_fragment>`);
+    addHair(sh,id,landmarks);
+    shapeNose(sh);
+    grip?.(sh);
   };
   return mat;
 }
 
-// Break up the broad, smooth highlights on wool and painted helmets.
-// Use the existing material's tint and shader hooks, including squad variation.
-function headwear(base, snow) {
-  const mat = base.clone(), key = base.customProgramCacheKey();
-  mat.customProgramCacheKey = () => key + '|headwear';
-  mat.onBeforeCompile = (sh, renderer) => {
-    base.onBeforeCompile(sh, renderer);
-    sh.uniforms.fieldSnow = { value: snow ? 1 : 0 };
-    sh.vertexShader = 'varying vec3 capPos;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\ncapPos = position;');
-    sh.fragmentShader = 'varying vec3 capPos; uniform float fieldSnow;\n' +
-      sh.fragmentShader.replace('#include <normal_fragment_maps>', `
-        #include <normal_fragment_maps>
-        vec3 grainP = fract(floor(capPos * 720.) * vec3(.1031,.113,.093));
-        grainP += dot(grainP,grainP.zxy+33.33);
-        float fleck = fract((grainP.x+grainP.y)*grainP.z);
-        float capFine = 1.-smoothstep(.001,.006,length(fwidth(capPos)));
-        diffuseColor.rgb *= 1.+(fleck-.5)*.65*capFine;
-        float frost = smoothstep(.62,.94,inverseTransformDirection(normal,viewMatrix).y);
-        diffuseColor.rgb += fieldSnow*frost*vec3(.38,.43,.52)*(.018+.22*capFine*pow(fleck,9.));
-        roughnessFactor = mix(roughnessFactor,.76,capFine*.6);
-      `);
-  };
-  return mat;
-}
-
-export function showPortrait(h, id, near, snow = false) {
+export function showPortrait(h, id, near, snow = false, dust = false) {
   if (!h.info?.eyeL || !h.parts?.LOD0?.geometry.attributes._mask) return;
   if (near && !h.portrait) {
     const mesh = h.parts.LOD0, clock = { value: 0 };
-    const mat = portraitMaterial(mesh.material,h.info.eyeL,id,clock);
+    const weather = new THREE.Vector2(+snow, +dust);
+    const mat = portraitMaterial(mesh,h.info.eyeL,h.info.id || id,clock,weather,h);
     const cap = h.parts.headgear;
-    const layers = [{ mesh, base: mesh.material, mat }];
-    if (cap?.material?.isMeshStandardMaterial) {
-      layers.push({ mesh: cap, base: cap.material, mat: headwear(cap.material,snow) });
+    const layers = [{ mesh, base: mesh.material, mat, body:true }];
+    // The officer uniform is a second skinned body on the Spy's skeleton.
+    const uniform=h.parts['disguise:LOD0'];
+    if (uniform?.geometry.attributes._mask) {
+      layers.push({mesh:uniform, base:uniform.material, body:true,
+        mat:portraitMaterial(uniform,h.info.eyeL,id,clock,weather,h)});
     }
-    h.portrait = { kit: fieldKit(h,id), layers, clock };
+    if (cap?.material?.isMeshStandardMaterial) {
+      const type = h.info.headgear?.type;
+      const beret = id === 'greenberet';
+      const custom = beret ? beretGeometry(cap,h.info.eyeL[2]) : capShell(cap,h.info.eyeL[2],type);
+      const mat = beret && custom ? beretMaterial() : headwear(cap.material,type,weather,!!custom);
+      layers.push({ mesh: cap, base: cap.material, mat, custom, original: cap.geometry });
+    }
+    h.portrait = { kit: fieldKit(h,id,weather), layers, clock };
   }
   const p = h.portrait;
   if (p) {
+    // The separate eyebrow cards fight the sculpted brow above the lids.
+    // setLOD restores the cards with the original material on zoom-out.
+    if (near && h.parts.LOD0_alpha) h.parts.LOD0_alpha.visible = false;
+    if (near && h.parts['disguise:LOD0_alpha']) h.parts['disguise:LOD0_alpha'].visible = false;
     p.active = near;
-    if (near) fitSlide(h);
+    fitWeapon(h);
     for (const layer of p.layers) {
       layer.mesh.material = near ? layer.mat : layer.base;
-      if (near) peopleCurves.attach(layer.mesh,.0045);
-      else peopleCurves.release(layer.mesh);
+      const active=near && (!layer.body || layer.mesh.visible);
+      if (active===layer.active) continue;
+      layer.active=active;
+      if (layer.custom) layer.mesh.geometry = active ? layer.custom : layer.original;
+      else if (active && layer.body) {
+        peopleCurves.attach(layer.mesh,.0045,g=>smoothFace(id === 'sapper' ? armholes(g) : g,h.info.eyeL[2]));
+        nearHead(layer.mesh,h.info.eyeL,true);
+      } else if (active) peopleCurves.attach(layer.mesh,.0045);
+      else {
+        if (layer.body) nearHead(layer.mesh,h.info.eyeL,false);
+        peopleCurves.release(layer.mesh);
+      }
     }
     for (const mesh of p.kit) mesh.visible = near;
   }

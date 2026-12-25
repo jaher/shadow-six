@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 // A midpoint can inherit eight joint influences. Combine matching bone IDs
 // before selecting the strongest four, then renormalise for linear skinning.
-function blendJoints(index, weight) {
+export function blendJoints(index, weight) {
   const ids = new Uint16Array(8), w = new Float32Array(8);
   return (i,j,k) => {
     let count = 0;
@@ -120,15 +120,16 @@ export class CurvePool {
     this.active = new Map();
   }
 
-  attach(mesh, lift) {
+  attach(mesh, lift, prepare) {
     if (this.active.has(mesh)) return;
     const source = mesh.geometry;
     let entry = this.assets.get(source);
     if (!entry) {
       const cost = source.index?.count ?? source.attributes.position.count;
       if (!cost || cost>this.remaining) return;
-      const geometry = curvedMesh(source,lift);
-      if (geometry === source) return;
+      const pattern = prepare ? prepare(source) : source;
+      const geometry = curvedMesh(pattern,lift);
+      if (geometry === pattern) return;
       this.remaining -= cost; // four children replace one triangle
       this.assets.set(source,entry = { geometry, cost, users:0 });
     }
