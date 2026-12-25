@@ -166,6 +166,7 @@ export class HUD {
   /** Push the §6.8 options other systems read as plain fields (camera, AI halt behaviour). */
   _applyGameOptions() {
     const o = this.options, g = this.game;
+    g.renderer?.setFilmEffects?.(o.grain !== false);
     if (g.cameraRig) {
       g.cameraRig.edgeScroll = o.edgeScroll !== false;
       g.cameraRig.wheelZoom = o.wheelZoom !== false;

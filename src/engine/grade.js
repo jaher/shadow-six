@@ -1,7 +1,7 @@
 /**
  * Per-theater colour grade → 3D LUT (design-spec §2.4 "AgX tone mapping, then a per-theater 3D LUT";
- * realism-pipeline §3.4 "Grading"). The LUT is display-referred: it runs after OutputPass (tone mapping +
- * sRGB encode), on sRGB values in [0,1], like a .cube from Resolve.
+ * realism-pipeline §3.4 "Grading"). The LUT is display-referred: it runs in OutputPass after tone mapping
+ * and sRGB encoding, on sRGB values in [0,1], like a .cube from Resolve.
  *
  * GRADES holds the parameters per LUT id (missions name one via `lighting.lut`); bakeLUTData() evaluates
  * gradeColor() on an N³ lattice. tools/render/bake-luts.mjs writes the same lattices to assets/luts/<id>.cube

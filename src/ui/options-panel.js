@@ -95,7 +95,7 @@ export const OPTION_HELP = {
   subSize: 'Size of the subtitle text.', subBand: 'Darkness of the band behind subtitles.',
   preset: 'Shadows, water, grass and post-processing. Lower it on older hardware.', resScale: 'Render at a fraction of the screen resolution for speed.',
   uiScale: 'Size of the in-mission interface. AUTO follows the window height.', menuBg: 'LIVE lets the battlefield behind the menus drift, with aircraft passing over now and then; STILL holds it still.',
-  grain: 'The film grain and vignette over menus and briefings.', brightness: 'Raise until the calibration emblem is barely visible.',
+  grain: 'Film grain and soft corner shading in missions, menus and briefings.', brightness: 'Raise until the calibration emblem is barely visible.',
   fullscreen: 'Use the whole screen.', intro: 'When to play the opening ident and newsreel.',
   halt: 'SUBMISSIVE: a man held at gunpoint stops obeying you. INDIFFERENT: he still obeys your orders.',
   voice: 'VERBOSE: your men acknowledge every order. LACONIC: only the lines that matter.',

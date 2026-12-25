@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HAZE_RANGE } from './horizon.js';
 
 // The tactical camera continues to own the map clamp, zoom and saved position.
 // Blend the height of the visible plane at the subject independently of distance.
@@ -71,7 +72,9 @@ export class Shoulder {
     cam.aspect = view.width/view.height;
     cam.fov = THREE.MathUtils.radToDeg(2*Math.atan(span/(2*distance)));
     cam.near = Math.max(0.08, distance - 25);
-    cam.far = distance + 220;
+    // Keep a six metre guard beyond fully opaque fog. Fitting to the
+    // tactical range in Paris submitted whole blocks hidden by haze.
+    cam.far = distance + THREE.MathUtils.lerp(220, HAZE_RANGE + 6, t);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
   }

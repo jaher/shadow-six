@@ -29,6 +29,13 @@ export default async function renderFrames(page, t) {
     g.setPreset('ultra');
     out.frames.ultra = g.frameStats();
     out.ultraPasses = g.renderStats().passes;
+    const u = R.passes.output.uniforms;
+    const grade = () => u.gradeMap.value === R.lut.texture && u.gradeStep.value === 1 / R.lut.size && u.gradeMix.value === 1;
+    out.graded = grade();
+    const film = u.film.value;
+    R.setFilmEffects(false);
+    out.filmOff = !u.film.value && grade();
+    R.setFilmEffects(film);
     R.setToneMapping('aces');
     out.frames.aces = g.frameStats();
     R.setToneMapping('agx');
@@ -108,7 +115,8 @@ export default async function renderFrames(page, t) {
     t(f.black < 0.2, `${k}: no black-frame spread (${f.black})`);
   }
   t(r.agx, 'AgX is the default tone mapping (ACES stays an option)');
-  t(r.ultraPasses.includes('SanitizePass') && r.ultraPasses.includes('LUTPass') && r.ultraPasses.includes('XRayPass'), `ultra chain: ${r.ultraPasses}`);
+  t(r.ultraPasses.includes('SanitizePass') && r.ultraPasses.includes('XRayPass'), `ultra chain: ${r.ultraPasses}`);
+  t(r.graded && r.filmOff && !r.ultraPasses.includes('LUTPass'), 'OutputPass applies the live LUT even with grain and vignette off');
   for (const id of ['m01', 'm02', 'm03']) {
     const L = r.lighting[id];
     t.equal(L.hdri, 'overcast_snow', `${id}: overcast snow HDRI`);

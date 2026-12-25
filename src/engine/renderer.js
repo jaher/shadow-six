@@ -7,7 +7,7 @@
  * - Image based lighting: PMREM from an equirect HDR supplied by the mission/theater, otherwise a
  *   procedural sky environment (three's Sky), with RoomEnvironment as last-resort fallback.
  * - EffectComposer chain per quality preset (FXAA / SMAA, GTAO, HDR-thresholded bloom) ending in OutputPass
- *   (tone mapping + colour space conversion).
+ *   (tone mapping, colour space conversion and display grade), then AA.
  * - `decalScene` holds the ground decals — vision cones, selection rings, move markers and the path preview
  *   (render/selection.js), BCD puppet disc / knock-out arcs, VFX scorch marks: drawn right after the world,
  *   depth-tested against it (no depth writes), so soldiers, vehicles, trees and buildings are drawn OVER them; tone-mapped with the world.
@@ -21,8 +21,8 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SceneryCurves } from '../art/curved-mesh.js';
-import { horizon } from './horizon.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { HAZE_RANGE, horizon } from './horizon.js';
+import { filmOutput, setFilm } from './film.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { AlphaAwareGTAOPass } from './gtao-alpha.js';
 import { gradeEquirect, gradeSkyMaterial } from './env-grade.js';
@@ -31,7 +31,6 @@ import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { LUTPass } from 'three/addons/postprocessing/LUTPass.js';
 import { LUTCubeLoader } from 'three/addons/loaders/LUTCubeLoader.js';
 import { CONFIG } from '../config.js';
 import { THEATER_LIGHTING, resolveLighting, analyzeHDR, autoEnvIntensity } from './lighting.js';
@@ -432,7 +431,7 @@ export class Renderer {
     this._runPostHooks('fx', composer, passes);
     // NaN/Inf guard before anything that spreads pixels (bloom) — realism §3.3 step 5
     if (p.sanitize) {
-      passes.sanitize = new SanitizePass(64);
+      passes.sanitize = new SanitizePass(64, this);
       composer.addPass(passes.sanitize);
     }
     if (p.bloom) {
@@ -441,45 +440,8 @@ export class Renderer {
       passes.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), p.bloomStrength ?? 0.12, p.bloomRadius ?? 0.2, p.bloomThreshold ?? 2.0);
       composer.addPass(passes.bloom);
     }
-    passes.output = new OutputPass();
-    // Recover fine texture under AA using the existing output pass. Clamp
-    // both sides of the residual to avoid dark rims on bright snow or lamps.
-    const output = passes.output.material;
-    if (p.aa === 'smaa') {
-      const pixel = new THREE.Vector2();
-      output.uniforms.pixelStep = { value: pixel };
-      passes.output.setSize = (w, h) => pixel.set(1 / w, 1 / h);
-      output.fragmentShader = output.fragmentShader.replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse; uniform vec2 pixelStep;');
-    }
-    const detail = p.aa === 'smaa' ? `
-      vec2 px = pixelStep;
-      vec3 mean = .25 * (texture2D(tDiffuse,vUv+vec2(px.x,0)).rgb
-                      + texture2D(tDiffuse,vUv-vec2(px.x,0)).rgb
-                      + texture2D(tDiffuse,vUv+vec2(0,px.y)).rgb
-                      + texture2D(tDiffuse,vUv-vec2(0,px.y)).rgb);
-      vec3 limit = clamp(.075*base,vec3(0.),vec3(.065));
-      base += clamp((base-mean)*.38, -limit, limit);
-    ` : '';
-    output.fragmentShader = output.fragmentShader.replace('// tone mapping', `
-      vec3 base = gl_FragColor.rgb;
-      ${detail}
-      float lightness = dot(base,vec3(.2126,.7152,.0722));
-      // Gentle toe with a neutral black point and a soft shoulder.
-      // Recover variations in dark painted surfaces and uniforms without raising pure black.
-      base *= 1.+.32*(1.-smoothstep(.0,.11,lightness));
-      float body = smoothstep(.025,.65,lightness);
-      vec2 edge = vUv - .5;
-      float falloff = 1. - .14*smoothstep(.06,.5,dot(edge,edge));
-      base *= mix(vec3(.86,.94,1.035),vec3(1.19,1.14,1.06),body)*falloff;
-      gl_FragColor.rgb = base + .125*(base-vec3(dot(base,vec3(.2126,.7152,.0722))));
-    `);
+    passes.output = filmOutput(p.aa === 'smaa');
     composer.addPass(passes.output);
-    // per-theater grade on the display-referred image (design-spec §2.4: AgX, then a 3D LUT)
-    if (p.lut && CONFIG.render.lut !== false) {
-      passes.lut = new LUTPass({ lut: this.lut?.texture || null, intensity: this.lut?.intensity ?? 1 });
-      passes.lut.enabled = !!this.lut?.texture;
-      composer.addPass(passes.lut);
-    }
     // Anti-aliasing runs on the display-referred (tone-mapped) image, as SMAA/FXAA expect.
     if (p.aa === 'smaa') {
       passes.aa = new SMAAPass();
@@ -491,6 +453,7 @@ export class Renderer {
     }
     this.composer = composer;
     this.passes = passes;
+    this._syncLUTPass();
   }
 
   // ------------------------------------------------------------------ lighting & environment
@@ -549,6 +512,11 @@ export class Renderer {
     return this.theater;
   }
 
+  setFilmEffects(on) {
+    this.filmEffects = on;
+    this._syncLUTPass();
+  }
+
   /**
    * Set the display-referred grade: a GRADES id (engine/grade.js), a params object, a `.cube` URL, or null (off).
    * @param {string|object|null} lut @param {number} [intensity]
@@ -580,11 +548,10 @@ export class Renderer {
   }
 
   _syncLUTPass() {
-    const pass = this.passes?.lut;
+    const pass = this.passes?.output;
     if (!pass) return;
-    pass.lut = this.lut?.texture || null;
-    pass.intensity = this.lut?.intensity ?? 1;
-    pass.enabled = !!this.lut?.texture;
+    const lut = this.preset.lut && CONFIG.render.lut !== false ? this.lut : null;
+    setFilm(pass, this.theater, lut, this.filmEffects !== false);
   }
 
   /**
@@ -836,7 +803,11 @@ export class Renderer {
       const d = mix ? view.shoulder.focus.distanceTo(view.camera.position) : CONFIG.camera.distance;
       const t = mix*mix*(3-2*mix);
       fog.near = d + THREE.MathUtils.lerp(this.fogSpec.near-60, 7, t);
-      fog.far = d + THREE.MathUtils.lerp(this.fogSpec.far, 99, t);
+      const far = d + THREE.MathUtils.lerp(this.fogSpec.far, HAZE_RANGE, t);
+      fog.far = mix ? Math.min(far, view.camera.far-1) : far;
+      // Paris starts its tactical haze 220 m past the view centre. Keep
+      // smoothstep's edges ordered even on the first frame of the dolly.
+      if (mix) fog.near = Math.min(fog.near, fog.far-10);
     }
     // GTAO compiles against the tactical depth projection.
     if (this.passes.ao) this.passes.ao.enabled = !sky.visible;

@@ -139,3 +139,60 @@ test('horizon shares mission fog, restores tactical depth and reuses one mesh', 
   sky.geometry.dispose();
   sky.material.dispose();
 });
+
+test('output grades sRGB once, keeps the Low path single-sample and unbinds stale LUTs', async () => {
+  const { filmOutput, setFilm } = await import('../../src/engine/film.js');
+  for (const sharpen of [false,true]) {
+    const pass = filmOutput(sharpen), u = pass.uniforms;
+    const glsl = pass.material.fragmentShader;
+    assert.equal(pass.material.glslVersion, THREE.GLSL3);
+    assert.ok(glsl.indexOf('AgXToneMapping(') < glsl.indexOf('sRGBTransferOETF('));
+    assert.ok(glsl.indexOf('sRGBTransferOETF(') < glsl.indexOf('texture(gradeMap,'));
+    assert.equal(glsl.match(/texture\(\s*tDiffuse/g).length, sharpen ? 5 : 1);
+    pass.setSize(1000, 500);
+    near(u.pixelStep.value.y, .002);
+    const texture = new THREE.Data3DTexture();
+    setFilm(pass, resolveLighting('night'), { texture, size:17, intensity:.6 }, false);
+    assert.equal(u.gradeMap.value,texture);
+    near(u.gradeStep.value,1/17);
+    near(u.gradeMix.value,.6);
+    assert.ok(!u.film.value && u.moon.value);
+    setFilm(pass, resolveLighting('snow'), null, true);
+    assert.ok(!u.moon.value && u.film.value);
+    assert.equal(u.gradeMap.value,null);
+    assert.equal(u.gradeMix.value,0);
+    pass.dispose();
+  }
+});
+
+test('Paris haze stays ordered during both zoom directions and clears before the shoulder far plane', async () => {
+  const { Renderer } = await import('../../src/engine/renderer.js');
+  const { horizon, HAZE_RANGE } = await import('../../src/engine/horizon.js');
+  const { Shoulder } = await import('../../src/engine/shoulder.js');
+  const r = Object.create(Renderer.prototype);
+  r.horizon = horizon(new THREE.Vector3(1, 1, 0).normalize());
+  r.scene = new THREE.Scene();
+  r.passes = {};
+  r.setFog({ color:0x98b6d0, near:280, far:920 });
+  const fog = r.scene.fog, start = [fog.near, fog.far];
+  const view = { azimuth:0, elevation:.7, target:new THREE.Vector3(), distance:150,
+    pxPerMeter:()=>80, width:900, height:600 };
+  const shoulder = view.shoulder = new Shoulder({ x:0, z:0 }, view);
+  view.camera = shoulder.camera;
+  for (const leaving of [false,true]) {
+    shoulder.leaving = leaving;
+    for (let i=0; i<61; i++) {
+      shoulder.frame(view, .55/60, { blockAt:()=>false });
+      r.updateHorizon(view);
+      assert.ok(fog.near < fog.far);
+      if (shoulder.mix) assert.ok(fog.far < view.camera.far);
+    }
+    if (!leaving) {
+      near(fog.far, 3.6 + HAZE_RANGE);
+      near(view.camera.far - fog.far, 6);
+    }
+  }
+  assert.deepEqual([fog.near,fog.far], start);
+  r.horizon.geometry.dispose();
+  r.horizon.material.dispose();
+});

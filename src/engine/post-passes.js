@@ -12,7 +12,7 @@
  *    silhouette at all: a probe draw (writes off, LessEqual depth against the same world depth, same queries)
  *    records per root whether any fragment reaches the visible surface, and the silhouette is reserved for a
  *    commando the player cannot see at all — a partly visible commando reads as himself in every mode.
- *  - makeLUTTexture: RGBA8 Data3DTexture for three's LUTPass (display-referred grade after OutputPass).
+ *  - makeLUTTexture: RGBA8 Data3DTexture for the display-referred grade inside OutputPass.
  * @module engine/post-passes
  */
 import * as THREE from 'three';
@@ -21,10 +21,20 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 export const SanitizeShader = {
   name: 'SanitizeShader',
-  uniforms: { tDiffuse: { value: null }, uMax: { value: 64.0 } },
+  uniforms: {
+    tDiffuse: { value: null }, uMax: { value: 64.0 },
+    tDepth: { value: null }, haze: { value: 0 }, air: { value: new THREE.Color() },
+    invProjection: { value: new THREE.Matrix4() }, toWorld: { value: new THREE.Matrix3() },
+    toSun: { value: new THREE.Vector3() },
+  },
   vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse; uniform float uMax; varying vec2 vUv;
+    uniform highp sampler2D tDepth;
+    uniform float haze;
+    uniform vec3 air, toSun;
+    uniform mat4 invProjection;
+    uniform mat3 toWorld;
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
       bvec3 bad = bvec3(isnan(c.r) || isinf(c.r), isnan(c.g) || isinf(c.g), isnan(c.b) || isinf(c.b));
@@ -33,15 +43,53 @@ export const SanitizeShader = {
       // keep a bounded negative component (<= 30 % of the brightest one): wide-gamut emission (the VFX fire
       // ramp) is authored slightly outside sRGB so AgX, which works in Rec.2020, keeps it saturated
       float hi = max(max(c.r, c.g), c.b);
-      gl_FragColor = vec4(clamp(c.rgb, -0.3 * max(hi, 0.0), uMax), a);
+      c.rgb = clamp(c.rgb, -0.3 * max(hi, 0.0), uMax);
+      // Low mist above the ground, thinning towards rooftops. Derive height
+      // relative to the local horizon so it also works on raised plateaux.
+      // Never veil the sky, the nearby squad, or bright fire and lamps.
+      if (haze > 0.) {
+        float depth = texture2D(tDepth,vUv).r;
+        if (depth < 1.) {
+          vec4 v = invProjection*vec4(vUv*2.-1.,depth*2.-1.,1.);
+          vec3 offset = toWorld*(v.xyz/v.w);
+          float along = max(0.,dot(normalize(offset),toSun));
+          float low = 1.-smoothstep(-2.,10.,offset.y);
+          float weight = haze*low*smoothstep(9.,55.,-v.z/v.w)*(1.-smoothstep(.85,2.,hi));
+          vec3 glow = air * (vec3(.86,.95,1.1)+vec3(.68,.38,.08)*pow(along,8.));
+          c.rgb = mix(c.rgb, glow, weight);
+        }
+      }
+      gl_FragColor = vec4(c.rgb,a);
     }`,
 };
 
 /** NaN/Inf guard + HDR clamp (realism §3.3 step 5). */
 export class SanitizePass extends ShaderPass {
-  constructor(max = 64) {
+  constructor(max = 64, engine = null) {
     super(SanitizeShader);
     this.material.uniforms.uMax.value = max;
+    this.engine = engine;
+  }
+
+  render(renderer, write, read, dt, mask) {
+    const r = this.engine, cam = r?.camera, u = this.uniforms;
+    u.haze.value = 0;
+    u.tDepth.value = null;
+    if (cam?.isPerspectiveCamera && r.scene.fog) {
+      // GTAO swaps buffers without copying depth. Water restores depth when
+      // present, otherwise use GTAO's own full-size, cutout-aware depth.
+      const p = r.passes;
+      const depth = p.ao?.enabled && !p.lateDecals ? p.ao.normalRenderTarget.depthTexture : read.depthTexture;
+      if (depth) {
+        u.tDepth.value = depth;
+        u.haze.value = .23 * THREE.MathUtils.smoothstep(cam.fov, 18, 48);
+        u.air.value.copy(r.scene.fog.color);
+        u.toSun.value.copy(r.sunDir);
+        u.invProjection.value.copy(cam.projectionMatrixInverse);
+        u.toWorld.value.setFromMatrix4(cam.matrixWorld);
+      }
+    }
+    super.render(renderer, write, read, dt, mask);
   }
 }
 
@@ -281,7 +329,7 @@ export function xrayMatcap(fill, rim, { size = 64, a0 = 0.75, edge = 0.55 } = {}
   return tex;
 }
 
-/** RGBA8 lattice (red fastest) → Data3DTexture for LUTPass. */
+/** RGBA8 lattice (red fastest) → Data3DTexture for the output shader. */
 export function makeLUTTexture(data, size) {
   const t = new THREE.Data3DTexture(data, size, size, size);
   t.format = THREE.RGBAFormat;
