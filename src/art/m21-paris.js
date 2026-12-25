@@ -27,6 +27,8 @@ import { createVegetation } from './terrain/vegetation.js';
 import { PARIS_ILOT_POLYS } from './m21-paris-ilots.js';
 import { setStaticSolids, warmAvoidMasks } from '../world/body-clearance.js';
 import { HULL_PLANS } from './water/hulls.js';
+import { parkedCars } from './parked-cars.js';
+import { parkingClearance } from './paris-parking.js';
 import { batchStreetBoxes } from './paris-batch.js';
 import { lawnMaps, gravelMaps, parkCoping, parkSurface, grassPatch } from './paris-park.js';
 import { buildParisRealCivilians } from './m21-civilians.js';
@@ -3292,6 +3294,7 @@ function swapWithGLB(world, id, file, opts = {}) {
     hideNonParis();
     mesh.name = `paris:${id}`;
     if (opts.scale) mesh.scale.setScalar(opts.scale);
+    if (opts.xOffset) mesh.position.x += opts.xOffset;
     if (opts.yOffset) mesh.position.y += opts.yOffset;
     if (opts.rotY) mesh.rotation.y += opts.rotY;
     o.add(mesh);
@@ -4865,6 +4868,190 @@ function makeRoadMarkingTexture() {
   return t;
 }
 
+/** The forecourt and boulevard dressing use the very same vehicle
+ * envelopes that get stamped into the grid, including their heading. */
+export function parisTraffic() {
+  const VEHICLE_OBB_DIMS = {
+    opel_blitz_cargo:  [6.3, 2.4],
+    opel_blitz_tanker: [6.3, 2.4],
+    sdkfz251_c:        [5.9, 2.2],
+    horch901:          [4.9, 1.9],
+    citroen11:         [4.8, 1.9],
+    kubelwagen:        [3.8, 1.6],
+    r75_sidecar:       [2.4, 1.7],
+  };
+  // Match the crown actually drawn by build_paris_bridge (metres before
+  // the GLB's per-bridge scale). Navigation keeps its authored deck model.
+  const crown = (id) => {
+    const [, file, { scale }] = PARIS_GLB_SWAPS.find(entry => entry[0] === id);
+    return scale * (file === 'pont_paris_3arch.glb' ? 4.95 : 3.05);
+  };
+  const vehiclePlacements = [
+    // Champs-Élysées & Place de l'Étoile (German garrison convoy, parked staff cars & circulating star traffic!)
+    ['sdkfz251_c',        72.0,  37.5,  0.23, 'grey'],
+    ['citroen11',         36.5,  32.4,  1.83, 'grey'],
+    ['horch901',          47.1,  49.7,  0.21, 'grey_top'],
+    ['citroen11',         63.9,  34.1, -1.71, 'grey'],
+    ['r75_sidecar',       51.9,  22.1, -3.00, 'grey'],
+    ['opel_blitz_cargo', 112.0,  47.5,  0.23, 'grey'],
+    ['horch901',         124.0,  50.5,  0.23, 'grey_top'],
+    ['citroen11',        166.5,  66.2, -2.91, 'grey'],
+    ['kubelwagen',       188.0,  66.0,  0.23, 'grey_top'],
+    ['r75_sidecar',       79.0,  46.5,  0.23, 'grey'],
+    // Place de la Concorde & Rue de Rivoli (staff cars, Opel Blitz convoy trucks, motorcycles & civilian Traction Avants!)
+    ['horch901',         207.5,  60.8,  0.15, 'grey'],
+    ['opel_blitz_cargo', 238.0,  71.5, -0.08, 'grey'],
+    ['horch901',         276.5,  74.2,  0.12, 'grey_top'],
+    ['citroen11',        294.0,  73.5,  0.14, 'grey'],
+    ['opel_blitz_cargo', 316.0,  77.2,  0.22, 'grey'],
+    ['kubelwagen',       328.0,  81.2,  0.28, 'grey_top'],
+    ['opel_blitz_tanker',344.0,  83.5,  0.34, 'grey'],
+    ['r75_sidecar',      360.5,  90.5,  0.34, 'grey'],
+    ['citroen11',        376.5,  98.0,  0.34, 'grey'],
+    ['citroen11',        396.0, 104.0,  0.30, 'grey'],
+    // Ave Friedland / North Louvre boulevard convoy vehicles + Kommandantur & Parvis Notre-Dame vehicles!
+    ['opel_blitz_cargo', 298.0,  53.5,  0.22, 'grey'],
+    ['kubelwagen',       310.0,  56.5,  0.22, 'grey_top'],
+    ['horch901',         334.0,  61.5,  0.22, 'grey_top'],
+    ['citroen11',        348.0,  65.0,  0.22, 'grey'],
+    ['opel_blitz_cargo', 362.0,  68.5,  0.22, 'grey'],
+    ['horch901',         306.0,  76.0,  0.18, 'grey'],
+    ['r75_sidecar',      269.6,  80.5, -0.35, 'grey'],
+    ['opel_blitz_cargo', 243.0,  81.5,  0.08, 'grey'],
+    ['kubelwagen',       383.5, 147.8,  0.25, 'grey_top'],
+    ['opel_blitz_cargo', 388.2, 142.8,  0.30, 'grey'],
+    // Esplanade des Invalides & Champ de Mars perimeter (parked neatly along EAST curb so e_inv1 west-lane patrol is 100% clear!)
+    ['opel_blitz_cargo', 186.2, 134.0,  1.52, 'grey'],
+    ['opel_blitz_cargo', 186.8, 148.0,  1.52, 'grey'],
+    ['kubelwagen',       186.8, 162.0,  1.52, 'grey'],
+    ['horch901',         109.2, 176.8,  0.56, 'grey_top'],
+    ['citroen11',         90.0, 206.0,  0.56, 'grey'],
+    ['r75_sidecar',      128.0, 188.0,  0.56, 'grey'],
+    // Left Bank: 7th Arr., Blvd Saint-Germain & Quartier Latin (parked neatly at curbs, clear of all tactical routes!)
+    ['citroen11',        140.0, 143.5,  0.06, 'grey'],
+    ['citroen11',        244.0, 135.0,  0.28, 'grey'],
+    ['kubelwagen',       222.0, 128.0,  0.28, 'grey'],
+    ['citroen11',        332.0, 165.2,  0.24, 'grey'],
+    ['citroen11',        274.0, 187.5,  0.12, 'grey'],
+    ['r75_sidecar',      378.0, 172.0,  0.22, 'grey'],
+    ['citroen11',         44.0,  88.0,  1.72, 'grey'],
+    // Additional period occupied-Paris street traffic populating Marais/Rivoli East (shot 15), Grenelle SW (shot 16) & Saint-Germain (shot 11)!
+    ['opel_blitz_cargo', 385.0,  74.8,  0.24, 'grey'],
+    ['citroen11',        404.0,  79.5,  0.24, 'grey'],
+    ['horch901',         416.0, 111.0,  0.30, 'grey_top'],
+    ['r75_sidecar',      369.5,  72.5,  0.24, 'grey'],
+    ['citroen11',         54.0, 198.5, -1.02, 'grey'],
+    ['horch901',          62.0, 182.5,  0.56, 'grey_top'],
+    ['r75_sidecar',       46.5, 212.0, -1.02, 'grey'],
+    ['citroen11',         14.0, 188.0, -0.96, 'grey'],
+    ['citroen11',        276.0, 145.0,  0.22, 'grey'],
+    ['r75_sidecar',      264.5, 141.5,  0.28, 'grey'],
+    // Round 13 & 14 traffic + kerbside parked cars furnishing Champs-Élysées (02), Marais/Rivoli East (15), Trocadéro (03), Eiffel, Invalides (06), Concorde, Conciergerie (12), Quays (10, 11, 16)!
+    ['citroen11',         55.5, 143.2, -0.95, 'grey'],
+    ['horch901',         206.5, 118.5, -0.06, 'grey_top'],
+    ['citroen11',         98.0,  49.8,  0.23, 'grey'],
+    ['horch901',         118.0,  53.5,  0.23, 'grey_top'],
+    ['opel_blitz_cargo', 162.0,  61.5,  0.23, 'grey'],
+    ['citroen11',        129.0, 119.0, -0.14, 'grey'],
+    ['citroen11',        326.0, 162.0,  0.24, 'grey'],
+    // Champs-Élysées (shot 02) kerbside parked cars & two-way boulevard traffic!
+    ['citroen11',         86.0,  41.5,  0.23, 'grey'],
+    ['horch901',         104.0,  45.5,  0.23, 'grey_top'],
+    ['citroen11',        130.5,  51.5,  0.23, 'grey'],
+    ['r75_sidecar',      142.0,  54.5,  0.23, 'grey'],
+    ['citroen11',         92.0,  51.5,  3.37, 'grey'],
+    ['opel_blitz_cargo', 110.5,  52.8,  3.37, 'grey'],
+    ['citroen11',        134.0,  61.0,  3.37, 'grey'],
+    ['horch901',         154.0,  65.5,  3.37, 'grey_top'],
+    ['citroen11',        176.5,  68.0,  3.37, 'grey'],
+    ['r75_sidecar',      180.0,  62.5,  0.23, 'grey'],
+    // Marais / Rue de Rivoli & Ave Friedland East (shot 15) kerbside parked cars & lively traffic!
+    ['citroen11',        358.0,  71.5,  0.24, 'grey'],
+    ['horch901',         376.0,  72.0,  3.38, 'grey_top'],
+    ['citroen11',        394.0,  76.5,  0.24, 'grey'],
+    ['opel_blitz_cargo', 416.0,  82.0,  3.38, 'grey'],
+    ['r75_sidecar',      364.5,  84.5,  0.30, 'grey'],
+    ['citroen11',        384.0,  92.0,  3.44, 'grey'],
+    ['horch901',         368.0, 100.5,  0.30, 'grey_top'],
+    ['citroen11',        387.5, 102.5,  3.44, 'grey'],
+    ['r75_sidecar',      424.0, 112.0,  0.30, 'grey'],
+    // Bare-apron & quay vehicles: Eiffel approach, Conciergerie Square (12), Invalides center (06), Concorde flanks, Quai du Louvre (10), Quai Malaquais, Grenelle & Passy (16)!
+    ['citroen11',         83.0, 149.0,  0.56, 'grey'],
+    ['horch901',          62.5, 191.5,  0.56, 'grey_top'],
+    ['citroen11',        369.5, 136.5, -0.18, 'grey'],
+    ['horch901',         182.8, 158.0, -0.08, 'grey_top'],
+    ['citroen11',        190.0,  74.0,  0.22, 'grey'],
+    ['horch901',         198.0,  62.0,  3.36, 'grey_top'],
+    ['citroen11',        246.0,  76.0,  0.20, 'grey'],
+    ['r75_sidecar',      236.5,  65.5,  3.34, 'grey'],
+    ['citroen11',        222.0, 117.5, -0.18, 'grey'],
+    ['citroen11',        316.0, 110.0, -0.18, 'grey'],
+    ['horch901',         332.0, 112.0,  2.96, 'grey_top'],
+    ['citroen11',        316.5, 134.8, -0.20, 'grey'],
+    ['r75_sidecar',      336.0, 139.5,  2.94, 'grey'],
+    ['citroen11',         27.5, 176.5, -0.96, 'grey'],
+    ['citroen11',         66.0, 198.0, -1.00, 'grey'],
+    ['horch901',          75.0, 204.0,  2.14, 'grey_top'],
+    // Round 17–19 vehicles furnishing Place Vauban / Invalides Dome South (tile 31), west Esplanade (tile 22) & Marais top-left (15)!
+    ['citroen11',        164.5, 224.0,  0.12, 'grey'],
+    ['horch901',         179.0, 206.6, -0.08, 'grey_top'],
+    ['citroen11',        172.0, 190.5,  1.48, 'grey'],
+    ['citroen11',        143.0, 226.5,  0.14, 'grey'],
+    ['citroen11',        151.0, 142.0,  0.14, 'grey'],
+    ['citroen11',        189.0, 236.0,  0.10, 'grey'],
+    ['citroen11',        353.0,  55.0,  0.22, 'grey'],
+    ['horch901',         371.5,  64.5,  0.22, 'grey_top'],
+    // ALL 8 SEINE BRIDGES POPULATED IN BOTH DIRECTIONS (exact flat arch crown height, staggered outer curbs with full OBB collision so commandos path cleanly around every bridge vehicle!)
+    // 1) Pont d'Iéna (shot 03)
+    ['citroen11',         54.50, 162.98,  0.593, 'grey',     crown('pont_iena')],
+    ['horch901',          61.25, 162.46,  3.735, 'grey_top', crown('pont_iena')],
+    // 2) Pont de l'Alma (shot 05)
+    ['citroen11',        113.20, 109.75,  1.309, 'grey',     crown('pont_alma')],
+    ['horch901',         118.70, 114.07,  4.451, 'grey_top', crown('pont_alma')],
+    // 3) Pont Alexandre III (m21-concorde, 06)
+    ['horch901',         175.10,  98.25,  1.501, 'grey_top', crown('pont_alexandre')],
+    ['citroen11',        179.68, 103.45,  4.643, 'grey',     crown('pont_alexandre')],
+    // 4) Pont de la Concorde (shot 07 underpass & 08!)
+    ['citroen11',        211.91,  95.26,  1.641, 'grey',     crown('pont_concorde')],
+    ['horch901',         215.71, 101.04,  4.782, 'grey_top', crown('pont_concorde')],
+    // 5) Pont Royal (shots 11, 17, 18 — single staff car parked clear of central arch parapet silhouette & quay waypoints!)
+    ['horch901',         280.46, 117.21,  4.939, 'grey_top', crown('pont_cite')],
+    // 6) Pont Neuf (shot 12!)
+    ['citroen11',        352.17, 122.42,  1.780, 'grey',     crown('pont_neuf')],
+    ['opel_blitz_cargo', 355.35, 128.62,  4.922, 'grey',     crown('pont_neuf')],
+    ['r75_sidecar',      350.16, 131.91,  1.780, 'grey',     crown('pont_neuf')],
+    // 7) Pont au Change (shot 13!)
+    ['r75_sidecar',      391.72, 117.10,  1.833, 'grey',     crown('pont_change')],
+    // 14 Moored wooden river skiffs ("rowboat") cleanly floating in open Seine water (>= 1.0 m oar-tip clearance from every concrete quay wall & clear of barges!)
+    ['rowboat',           95.5, 115.2, -0.48, 'wood'],
+    ['rowboat',          146.3,  99.2, -0.09, 'wood'],
+    ['rowboat',          195.8, 104.2, -0.07, 'wood'],
+    ['rowboat',          261.2, 105.2,  0.26, 'wood'],
+    ['rowboat',          323.6, 118.0,  0.12, 'wood'],
+    ['rowboat',          376.0, 116.8, -0.24, 'wood'],
+    ['rowboat',           48.0, 184.5, -1.04, 'wood'],
+    ['rowboat',          127.6, 114.2, -0.27, 'wood'],
+    ['rowboat',          294.2, 121.0,  0.17, 'wood'],
+    ['rowboat',          423.6, 167.2,  0.32, 'wood'],
+    // Round 15 extra moored skiffs along Petit Bras (m21-notre-dame), Passy (16) & Cours Albert 1er (05)!
+    ['rowboat',          382.0, 152.5,  0.40, 'wood'],
+    ['rowboat',          417.6, 165.4,  0.32, 'wood'],
+    ['rowboat',           14.2, 215.2, -0.86, 'wood'],
+    ['rowboat',          101.4, 112.2, -0.48, 'wood'],
+    // Round 15 kerbside parked 1940s cars along Quai de Montebello (m21-notre-dame), Quai de Passy (16) & Cours Albert 1er (05)!
+    ['citroen11',        366.0, 158.0,  0.42, 'grey'],
+    ['horch901',         416.0, 182.5,  0.30, 'grey_top'],
+    ['citroen11',          6.0, 206.0, -0.96, 'grey'],
+    ['horch901',          32.0, 172.0, -0.96, 'grey_top'],
+    ['citroen11',         94.0, 100.0, -0.40, 'grey'],
+    ['horch901',         136.0,  88.5, -0.20, 'grey_top'],
+    ['citroen11',        152.0,  86.5, -0.14, 'grey'],
+    // Round 16 parked car furnishing concorde bottom-right (Quai Anatole-France)!
+    ['citroen11',        243.5, 123.5,  0.24, 'grey'],
+  ];
+  return { vehiclePlacements, VEHICLE_OBB_DIMS, ...parkingClearance(vehiclePlacements, VEHICLE_OBB_DIMS) };
+}
+
 /**
  * Purely visual 1940s Paris street infrastructure & furniture across all boulevards, intersections & quays:
  *   1) Authentic Parisian "Passages Cloutés" pedestrian crossings at 30 major intersections & bridgeheads
@@ -4873,7 +5060,7 @@ function makeRoadMarkingTexture() {
  *   4) Instanced cast-iron curb bollards ("Bornes en Fonte") at corners, bridgeheads, Café de la Seine & Kommandantur
  *   5) Instanced slotted cast-iron gutter storm drain grates ("Bouches d'Égout") & round iron manhole covers
  */
-function buildParisStreetDetail(world) {
+function buildParisStreetDetail(world, parking) {
   if (!HAS_DOM || !world?.scene) return;
   const g = new THREE.Group();
   g.name = 'm21:street_detail';
@@ -4999,6 +5186,7 @@ function buildParisStreetDetail(world) {
   // Clear hero plazas / bridge decks / Kommandantur / Café de la Seine active combat tiles so furniture NEVER obstructs play!
   const clearForProp = (x, z) => {
     if (x < 6 || x > 434 || z < 6 || z > 234) return false;
+    if (parking.occupied(x, z, .2)) return false;
     if (Math.hypot(x - 50, z - 36) < 22) return false;
     if (Math.hypot(x - 218.5, z - 70.5) < 11.5) return false;
     if (x > 246 && x < 276 && z > 66 && z < 96) return false;   // Kommandantur courtyard & front
@@ -5102,6 +5290,9 @@ function buildParisStreetDetail(world) {
     color: 0xe6dec6, map: lampGlassTex, emissive: 0x2e2614, emissiveIntensity: 0.06, roughness: 0.48, metalness: 0.16, name: 'paris:lamp_glass',
   });
 
+  // A narrow street lantern fits the exposed end of the fountain
+  // footprint at (136,62). The wide octagonal base intersected the boot.
+  lampPts.push({ x: 136.44, z: 62.1, ang: .23 });
   // Render instanced classic Parisian Réverbères (base + fluted column + slender iron-ribbed glass lantern + cap)
   if (lampPts.length) {
     const baseG = new THREE.CylinderGeometry(0.11, 0.17, 0.75, 8);
@@ -5187,7 +5378,8 @@ function buildParisStreetDetail(world) {
  *      Charlemagne monument & Point Zéro medallion on Parvis Notre-Dame
  *   6) 8 bustling café terraces (tables & chairs), 12 striped-canopy market stalls & 7 German sandbag/barrier checkpoints!
  */
-async function buildParisLivingCity(world) {
+async function buildParisLivingCity(world, parking) {
+  const { vehiclePlacements, VEHICLE_OBB_DIMS } = parking;
   if (!HAS_DOM || !world?.scene) return;
   const g = new THREE.Group();
   g.name = 'm21:living_city';
@@ -5249,7 +5441,10 @@ async function buildParisLivingCity(world) {
       for (let s = 0; s < steps; s++) {
         const t = (s + 0.5) / steps;
         const mx = x0 + dx * t, mz = z0 + dz * t;
-        const isGap = nearQuayGap(mx, mz);
+        // Leave the top of the existing quay open for cars parked
+        // across it. Keep the outer wall and the waterline fixed.
+        const bay = parking.landing(mx, mz, segL, ang);
+        const isGap = nearQuayGap(mx, mz) || bay;
         // Thick solid cool-grey Parisian granite embankment wall dropping straight into deep Seine water (-2.2 .. +0.26 m) — ZERO sandy tan bank!
         const wall = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.25, 2.46, 2.50), quayGraniteMat);
         wall.position.set(mx + wnx * 0.72, -0.97, mz + wnz * 0.72);
@@ -5265,8 +5460,11 @@ async function buildParisLivingCity(world) {
           g.add(foot);
         }
         // Cool weathered grey granite overhanging quay coping stone (+0.24 .. +0.34 m) covering dry-side curb joint seamlessly
-        const cope = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.22, 0.12, 1.75), quayGraniteMat);
-        cope.position.set(mx + wnx * 0.12, 0.29, mz + wnz * 0.12);
+        const overhang = bay ? .975 : 0;
+        const cope = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.22, 0.12, 1.75 + overhang), quayGraniteMat);
+        const out = .12 + overhang / 2;
+        cope.position.set(mx + wnx * out, 0.29, mz + wnz * out);
+        if (bay) parking.stones.push(cope);
         cope.rotation.y = ang;
         cope.receiveShadow = true;
         g.add(cope);
@@ -5493,6 +5691,9 @@ async function buildParisLivingCity(world) {
       if (!tightCurb && nb.dist < 7.4) jitter = Math.min(jitter, 0.84);
       const flatDir = (nb.dist < 8.5) ? [nb.dx, nb.dz] : null;
       clearedTreePts.push(p);
+      // At (198, 61.5) the trunk was growing through a staff car. Both
+      // footprints remain stamped in exactly their original order.
+      if (parking.occupied(p.x, p.z)) continue;
       vegPlacements.push({
         species: sp,
         seed: 194400 + idx * 137,
@@ -5606,24 +5807,27 @@ async function buildParisLivingCity(world) {
     [371.2, 109.6, -0.22], [364.8, 103.5, 2.92], [355.8, 156.2, 2.75],
   ]) benchPts.push({ x: bx, z: bz, ry });
 
-  if (benchPts.length) {
+  // Some of the authored bench discs overlap parking bays. Keep the
+  // underlying obstacles and mark the exposed arcs with iron guard posts.
+  const seats = benchPts.filter(p => parking.spaceForSeat(p));
+  if (seats.length) {
     // Authentic Parisian slatted "Banc Davioud": 3 spaced warm-oak/painted-green seat planks, 2 tilted backrest slats & dark cast-iron armrests/legs (NEVER a flat green box!)
     const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c4a34, roughness: 0.84, metalness: 0.04, name: 'paris:bench_slats' });
     const slatG = new THREE.BoxGeometry(1.82, 0.055, 0.115);
     const legG  = new THREE.BoxGeometry(0.085, 0.48, 0.52);
     const armG  = new THREE.BoxGeometry(0.07, 0.24, 0.44);
     const postG = new THREE.BoxGeometry(0.075, 0.44, 0.08);
-    const imS1 = new THREE.InstancedMesh(slatG, benchWoodMat, benchPts.length);
-    const imS2 = new THREE.InstancedMesh(slatG, benchWoodMat, benchPts.length);
-    const imS3 = new THREE.InstancedMesh(slatG, benchWoodMat, benchPts.length);
-    const imB1 = new THREE.InstancedMesh(slatG, benchWoodMat, benchPts.length);
-    const imB2 = new THREE.InstancedMesh(slatG, benchWoodMat, benchPts.length);
-    const imLegL = new THREE.InstancedMesh(legG, darkIronMat, benchPts.length);
-    const imLegR = new THREE.InstancedMesh(legG, darkIronMat, benchPts.length);
-    const imArmL = new THREE.InstancedMesh(armG, darkIronMat, benchPts.length);
-    const imArmR = new THREE.InstancedMesh(armG, darkIronMat, benchPts.length);
-    const imPostL = new THREE.InstancedMesh(postG, darkIronMat, benchPts.length);
-    const imPostR = new THREE.InstancedMesh(postG, darkIronMat, benchPts.length);
+    const imS1 = new THREE.InstancedMesh(slatG, benchWoodMat, seats.length);
+    const imS2 = new THREE.InstancedMesh(slatG, benchWoodMat, seats.length);
+    const imS3 = new THREE.InstancedMesh(slatG, benchWoodMat, seats.length);
+    const imB1 = new THREE.InstancedMesh(slatG, benchWoodMat, seats.length);
+    const imB2 = new THREE.InstancedMesh(slatG, benchWoodMat, seats.length);
+    const imLegL = new THREE.InstancedMesh(legG, darkIronMat, seats.length);
+    const imLegR = new THREE.InstancedMesh(legG, darkIronMat, seats.length);
+    const imArmL = new THREE.InstancedMesh(armG, darkIronMat, seats.length);
+    const imArmR = new THREE.InstancedMesh(armG, darkIronMat, seats.length);
+    const imPostL = new THREE.InstancedMesh(postG, darkIronMat, seats.length);
+    const imPostR = new THREE.InstancedMesh(postG, darkIronMat, seats.length);
     imS1.castShadow = imS2.castShadow = imS3.castShadow = imB1.castShadow = imB2.castShadow = true;
     imLegL.castShadow = imLegR.castShadow = true;
     const setInst = (im, i, p, lx, ly, lz, rx = 0) => {
@@ -5635,7 +5839,7 @@ async function buildParisLivingCity(world) {
       dummy.updateMatrix();
       im.setMatrixAt(i, dummy.matrix);
     };
-    benchPts.forEach((p, i) => {
+    seats.forEach((p, i) => {
       // 3 distinct spaced seat planks with visible daylight slits
       setInst(imS1, i, p, 0, 0.46,  0.155, 0);
       setInst(imS2, i, p, 0, 0.455, 0.000, 0);
@@ -6516,297 +6720,37 @@ async function buildParisLivingCity(world) {
   }
 
   // --- 10. REAL 3D WWII MILITARY & 1940 PARIS CIVILIAN VEHICLES (Official Shadow Six Vehicle Library!) ---
-  const vehiclePlacements = [
-    // Champs-Élysées & Place de l'Étoile (German garrison convoy, parked staff cars & circulating star traffic!)
-    ['sdkfz251_c',        72.0,  37.5,  0.23, 'grey'],
-    ['citroen11',         36.5,  32.4,  1.83, 'grey'],
-    ['horch901',          47.1,  49.7,  0.21, 'grey_top'],
-    ['citroen11',         63.9,  34.1, -1.71, 'grey'],
-    ['r75_sidecar',       51.9,  22.1, -3.00, 'grey'],
-    ['opel_blitz_cargo', 112.0,  47.5,  0.23, 'grey'],
-    ['horch901',         124.0,  50.5,  0.23, 'grey_top'],
-    ['citroen11',        166.5,  66.2, -2.91, 'grey'],
-    ['kubelwagen',       188.0,  66.0,  0.23, 'grey_top'],
-    ['r75_sidecar',       79.0,  46.5,  0.23, 'grey'],
-    // Place de la Concorde & Rue de Rivoli (staff cars, Opel Blitz convoy trucks, motorcycles & civilian Traction Avants!)
-    ['horch901',         207.5,  60.8,  0.15, 'grey'],
-    ['opel_blitz_cargo', 238.0,  71.5, -0.08, 'grey'],
-    ['horch901',         276.5,  74.2,  0.12, 'grey_top'],
-    ['citroen11',        294.0,  73.5,  0.14, 'grey'],
-    ['opel_blitz_cargo', 316.0,  77.2,  0.22, 'grey'],
-    ['kubelwagen',       328.0,  81.2,  0.28, 'grey_top'],
-    ['opel_blitz_tanker',344.0,  83.5,  0.34, 'grey'],
-    ['r75_sidecar',      360.5,  90.5,  0.34, 'grey'],
-    ['citroen11',        376.5,  98.0,  0.34, 'grey'],
-    ['citroen11',        396.0, 104.0,  0.30, 'grey'],
-    // Ave Friedland / North Louvre boulevard convoy vehicles + Kommandantur & Parvis Notre-Dame vehicles!
-    ['opel_blitz_cargo', 298.0,  53.5,  0.22, 'grey'],
-    ['kubelwagen',       310.0,  56.5,  0.22, 'grey_top'],
-    ['horch901',         334.0,  61.5,  0.22, 'grey_top'],
-    ['citroen11',        348.0,  65.0,  0.22, 'grey'],
-    ['opel_blitz_cargo', 362.0,  68.5,  0.22, 'grey'],
-    ['horch901',         306.0,  76.0,  0.18, 'grey'],
-    ['r75_sidecar',      269.6,  80.5, -0.35, 'grey'],
-    ['opel_blitz_cargo', 243.0,  81.5,  0.08, 'grey'],
-    ['kubelwagen',       383.5, 147.8,  0.25, 'grey_top'],
-    ['opel_blitz_cargo', 388.2, 142.8,  0.30, 'grey'],
-    // Esplanade des Invalides & Champ de Mars perimeter (parked neatly along EAST curb so e_inv1 west-lane patrol is 100% clear!)
-    ['opel_blitz_cargo', 186.2, 134.0,  1.52, 'grey'],
-    ['opel_blitz_cargo', 186.8, 148.0,  1.52, 'grey'],
-    ['kubelwagen',       186.8, 162.0,  1.52, 'grey'],
-    ['horch901',         109.2, 176.8,  0.56, 'grey_top'],
-    ['citroen11',         90.0, 206.0,  0.56, 'grey'],
-    ['r75_sidecar',      128.0, 188.0,  0.56, 'grey'],
-    // Left Bank: 7th Arr., Blvd Saint-Germain & Quartier Latin (parked neatly at curbs, clear of all tactical routes!)
-    ['citroen11',        140.0, 143.5,  0.06, 'grey'],
-    ['citroen11',        244.0, 135.0,  0.28, 'grey'],
-    ['kubelwagen',       222.0, 128.0,  0.28, 'grey'],
-    ['citroen11',        332.0, 165.2,  0.24, 'grey'],
-    ['citroen11',        274.0, 187.5,  0.12, 'grey'],
-    ['r75_sidecar',      378.0, 172.0,  0.22, 'grey'],
-    ['citroen11',         44.0,  88.0,  1.72, 'grey'],
-    // Additional period occupied-Paris street traffic populating Marais/Rivoli East (shot 15), Grenelle SW (shot 16) & Saint-Germain (shot 11)!
-    ['opel_blitz_cargo', 385.0,  74.8,  0.24, 'grey'],
-    ['citroen11',        404.0,  79.5,  0.24, 'grey'],
-    ['horch901',         416.0, 111.0,  0.30, 'grey_top'],
-    ['r75_sidecar',      369.5,  72.5,  0.24, 'grey'],
-    ['citroen11',         54.0, 198.5, -1.02, 'grey'],
-    ['horch901',          62.0, 182.5,  0.56, 'grey_top'],
-    ['r75_sidecar',       46.5, 212.0, -1.02, 'grey'],
-    ['citroen11',         14.0, 188.0, -0.96, 'grey'],
-    ['citroen11',        276.0, 145.0,  0.22, 'grey'],
-    ['r75_sidecar',      264.5, 141.5,  0.28, 'grey'],
-    // Round 13 & 14 traffic + kerbside parked cars furnishing Champs-Élysées (02), Marais/Rivoli East (15), Trocadéro (03), Eiffel, Invalides (06), Concorde, Conciergerie (12), Quays (10, 11, 16)!
-    ['citroen11',         55.5, 143.2, -0.95, 'grey'],
-    ['horch901',         206.5, 118.5, -0.06, 'grey_top'],
-    ['citroen11',         98.0,  49.8,  0.23, 'grey'],
-    ['horch901',         118.0,  53.5,  0.23, 'grey_top'],
-    ['opel_blitz_cargo', 162.0,  61.5,  0.23, 'grey'],
-    ['citroen11',        129.0, 119.0, -0.14, 'grey'],
-    ['citroen11',        326.0, 162.0,  0.24, 'grey'],
-    // Champs-Élysées (shot 02) kerbside parked cars & two-way boulevard traffic!
-    ['citroen11',         86.0,  41.5,  0.23, 'grey'],
-    ['horch901',         104.0,  45.5,  0.23, 'grey_top'],
-    ['citroen11',        130.5,  51.5,  0.23, 'grey'],
-    ['r75_sidecar',      142.0,  54.5,  0.23, 'grey'],
-    ['citroen11',         92.0,  51.5,  3.37, 'grey'],
-    ['opel_blitz_cargo', 110.5,  52.8,  3.37, 'grey'],
-    ['citroen11',        134.0,  61.0,  3.37, 'grey'],
-    ['horch901',         154.0,  65.5,  3.37, 'grey_top'],
-    ['citroen11',        176.5,  68.0,  3.37, 'grey'],
-    ['r75_sidecar',      180.0,  62.5,  0.23, 'grey'],
-    // Marais / Rue de Rivoli & Ave Friedland East (shot 15) kerbside parked cars & lively traffic!
-    ['citroen11',        358.0,  71.5,  0.24, 'grey'],
-    ['horch901',         376.0,  72.0,  3.38, 'grey_top'],
-    ['citroen11',        394.0,  76.5,  0.24, 'grey'],
-    ['opel_blitz_cargo', 416.0,  82.0,  3.38, 'grey'],
-    ['r75_sidecar',      364.5,  84.5,  0.30, 'grey'],
-    ['citroen11',        384.0,  92.0,  3.44, 'grey'],
-    ['horch901',         368.0, 100.5,  0.30, 'grey_top'],
-    ['citroen11',        387.5, 102.5,  3.44, 'grey'],
-    ['r75_sidecar',      424.0, 112.0,  0.30, 'grey'],
-    // Bare-apron & quay vehicles: Eiffel approach, Conciergerie Square (12), Invalides center (06), Concorde flanks, Quai du Louvre (10), Quai Malaquais, Grenelle & Passy (16)!
-    ['citroen11',         83.0, 149.0,  0.56, 'grey'],
-    ['horch901',          62.5, 191.5,  0.56, 'grey_top'],
-    ['citroen11',        369.5, 136.5, -0.18, 'grey'],
-    ['horch901',         182.8, 158.0, -0.08, 'grey_top'],
-    ['citroen11',        190.0,  74.0,  0.22, 'grey'],
-    ['horch901',         198.0,  62.0,  3.36, 'grey_top'],
-    ['citroen11',        246.0,  76.0,  0.20, 'grey'],
-    ['r75_sidecar',      236.5,  65.5,  3.34, 'grey'],
-    ['citroen11',        222.0, 117.5, -0.18, 'grey'],
-    ['citroen11',        316.0, 110.0, -0.18, 'grey'],
-    ['horch901',         332.0, 112.0,  2.96, 'grey_top'],
-    ['citroen11',        316.5, 134.8, -0.20, 'grey'],
-    ['r75_sidecar',      336.0, 139.5,  2.94, 'grey'],
-    ['citroen11',         27.5, 176.5, -0.96, 'grey'],
-    ['citroen11',         66.0, 198.0, -1.00, 'grey'],
-    ['horch901',          75.0, 204.0,  2.14, 'grey_top'],
-    // Round 17–19 vehicles furnishing Place Vauban / Invalides Dome South (tile 31), west Esplanade (tile 22) & Marais top-left (15)!
-    ['citroen11',        164.5, 224.0,  0.12, 'grey'],
-    ['horch901',         179.0, 206.6, -0.08, 'grey_top'],
-    ['citroen11',        172.0, 190.5,  1.48, 'grey'],
-    ['citroen11',        143.0, 226.5,  0.14, 'grey'],
-    ['citroen11',        151.0, 142.0,  0.14, 'grey'],
-    ['citroen11',        189.0, 236.0,  0.10, 'grey'],
-    ['citroen11',        353.0,  55.0,  0.22, 'grey'],
-    ['horch901',         371.5,  64.5,  0.22, 'grey_top'],
-    // ALL 8 SEINE BRIDGES POPULATED IN BOTH DIRECTIONS (exact flat arch crown height, staggered outer curbs with full OBB collision so commandos path cleanly around every bridge vehicle!)
-    // 1) Pont d'Iéna (shot 03)
-    ['citroen11',         54.50, 162.98,  0.593, 'grey',     3.90],
-    ['horch901',          61.25, 162.46,  3.735, 'grey_top', 3.90],
-    // 2) Pont de l'Alma (shot 05)
-    ['citroen11',        113.20, 109.75,  1.309, 'grey',     4.18],
-    ['horch901',         118.70, 114.07,  4.451, 'grey_top', 4.18],
-    // 3) Pont Alexandre III (m21-concorde, 06)
-    ['horch901',         175.10,  98.25,  1.501, 'grey_top', 4.00],
-    ['citroen11',        179.68, 103.45,  4.643, 'grey',     4.00],
-    // 4) Pont de la Concorde (shot 07 underpass & 08!)
-    ['citroen11',        211.91,  95.26,  1.641, 'grey',     4.02],
-    ['horch901',         215.71, 101.04,  4.782, 'grey_top', 4.02],
-    // 5) Pont Royal (shots 11, 17, 18 — single staff car parked clear of central arch parapet silhouette & quay waypoints!)
-    ['horch901',         280.46, 117.21,  4.939, 'grey_top', 3.90],
-    // 6) Pont Neuf (shot 12!)
-    ['citroen11',        352.17, 122.42,  1.780, 'grey',     4.58],
-    ['opel_blitz_cargo', 355.35, 128.62,  4.922, 'grey',     4.58],
-    ['r75_sidecar',      350.16, 131.91,  1.780, 'grey',     4.58],
-    // 7) Pont au Change (shot 13!)
-    ['r75_sidecar',      391.72, 117.10,  1.833, 'grey',     2.86],
-    // 14 Moored wooden river skiffs ("rowboat") cleanly floating in open Seine water (>= 1.0 m oar-tip clearance from every concrete quay wall & clear of barges!)
-    ['rowboat',           95.5, 115.2, -0.48, 'wood'],
-    ['rowboat',          146.3,  99.2, -0.09, 'wood'],
-    ['rowboat',          195.8, 104.2, -0.07, 'wood'],
-    ['rowboat',          261.2, 105.2,  0.26, 'wood'],
-    ['rowboat',          323.6, 118.0,  0.12, 'wood'],
-    ['rowboat',          376.0, 116.8, -0.24, 'wood'],
-    ['rowboat',           48.0, 184.5, -1.04, 'wood'],
-    ['rowboat',          127.6, 114.2, -0.27, 'wood'],
-    ['rowboat',          294.2, 121.0,  0.17, 'wood'],
-    ['rowboat',          423.6, 167.2,  0.32, 'wood'],
-    // Round 15 extra moored skiffs along Petit Bras (m21-notre-dame), Passy (16) & Cours Albert 1er (05)!
-    ['rowboat',          382.0, 152.5,  0.40, 'wood'],
-    ['rowboat',          417.6, 165.4,  0.32, 'wood'],
-    ['rowboat',           14.2, 215.2, -0.86, 'wood'],
-    ['rowboat',          101.4, 112.2, -0.48, 'wood'],
-    // Round 15 kerbside parked 1940s cars along Quai de Montebello (m21-notre-dame), Quai de Passy (16) & Cours Albert 1er (05)!
-    ['citroen11',        366.0, 158.0,  0.42, 'grey'],
-    ['horch901',         416.0, 182.5,  0.30, 'grey_top'],
-    ['citroen11',          6.0, 206.0, -0.96, 'grey'],
-    ['horch901',          32.0, 172.0, -0.96, 'grey_top'],
-    ['citroen11',         94.0, 100.0, -0.40, 'grey'],
-    ['horch901',         136.0,  88.5, -0.20, 'grey_top'],
-    ['citroen11',        152.0,  86.5, -0.14, 'grey'],
-    // Round 16 parked car furnishing concorde bottom-right (Quai Anatole-France)!
-    ['citroen11',        243.5, 123.5,  0.24, 'grey'],
-  ];
   if (vehicleLibraryReady()) {
     world.staticDryHulls = world.staticDryHulls || [];
-    // Shared crisp front-fascia detail materials for Opel Blitz trucks (readable grille, glass headlights, chrome bezels, WH plate even in street shadow!)
-    const blitzGrilleTex = makeCanvasTex(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#24272a'; ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#9aa0a6'; ctx.lineWidth = 5; ctx.strokeRect(4, 4, w - 8, h - 8);
-      for (let y = 14; y < h - 14; y += 9) {
-        ctx.fillStyle = '#7e848c'; ctx.fillRect(10, y, w - 20, 4);
-        ctx.fillStyle = '#141618'; ctx.fillRect(10, y + 4, w - 20, 4);
-      }
-      // Iconic Opel Blitz chrome diagonal badge across grille center
-      ctx.strokeStyle = '#d4d8dc'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(w * 0.24, h * 0.52); ctx.lineTo(w * 0.56, h * 0.44); ctx.lineTo(w * 0.44, h * 0.56); ctx.lineTo(w * 0.76, h * 0.48); ctx.stroke();
-    });
-    const blitzPlateTex = makeCanvasTex(128, 36, (ctx, w, h) => {
-      ctx.fillStyle = '#ddd8cc'; ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#1c1e20'; ctx.lineWidth = 3; ctx.strokeRect(2, 2, w - 4, h - 4);
-      ctx.fillStyle = '#1a1c1e'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('WH 41892', w * 0.5, h * 0.53);
-    });
-    const blitzGrilleMat = new THREE.MeshStandardMaterial({ map: blitzGrilleTex, roughness: 0.42, metalness: 0.55, name: 'paris:blitz_grille' });
-    const blitzChromeMat = new THREE.MeshStandardMaterial({ color: 0xbec4ca, roughness: 0.26, metalness: 0.78, name: 'paris:blitz_chrome' });
-    const blitzLensMat   = new THREE.MeshStandardMaterial({ color: 0xeae6d8, emissive: 0x3a3628, emissiveIntensity: 0.45, roughness: 0.14, metalness: 0.18, name: 'paris:blitz_lens' });
-    const blitzBumperMat = new THREE.MeshStandardMaterial({ color: 0x767c82, roughness: 0.52, metalness: 0.45, name: 'paris:blitz_bumper' });
-    const blitzTipMat    = new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.65, metalness: 0.05, name: 'paris:blitz_tip' });
-    const blitzPlateMat  = new THREE.MeshStandardMaterial({ map: blitzPlateTex, roughness: 0.55, name: 'paris:blitz_plate' });
-    const blitzClonedMats = new Map();
-    const blitzReadyPromises = [];
-
+    const parked = parkedCars(), previous = world.nearDressing;
+    addVehicleReleaser(parked.dispose);
+    parked.guards(g, parking.posts, world);
+    world.nearDressing = (camera, time) => {
+      previous?.(camera, time);
+      parked.frame(camera, world, parking.stones);
+    };
     for (let i = 0; i < vehiclePlacements.length; i++) {
       const [asset, vx, vz, rotY, paint, deckY] = vehiclePlacements[i];
       if (!resolveVehicle(asset)) continue;
-      const vis = createVehicleVisual(asset, { theater: 'temperate', seed: 1944 + i * 17, paint });
-      if (!vis) continue;
-      addVehicleReleaser(() => vis.dispose());
       const holder = new THREE.Group();
       // Empty moored wooden skiffs ride slightly lighter (+6 cm above WATER_LEVEL = -0.10) with their hull plan cut dry
       const ground = asset === 'rowboat' ? -.04 : Math.max(.04, world.drawGroundY?.(vx, vz) ?? 0);
       holder.position.set(vx, deckY ?? ground, vz);
       holder.rotation.y = Math.PI / 2 - rotY;
-      holder.add(vis.object3d);
-
-      // Keep shaded Opel Blitz trucks readable (run AFTER vis.ready resolves so GLB meshes are mounted!)
-      if (asset === 'opel_blitz_cargo' || asset === 'opel_blitz_tanker') {
-        const pBlitz = (vis.ready || Promise.resolve()).then(() => {
-          vis.object3d.traverse((ch) => {
-            if (!ch.isMesh || !ch.material || Array.isArray(ch.material)) return;
-            const m = ch.material;
-            const mn = m.name || '';
-            if (/canvas|tarp|tire|tyre|rubber|glass|window/i.test(mn)) return;
-            if (!blitzClonedMats.has(m.uuid)) {
-              const cm = m.clone();
-              if (/veh:black/i.test(mn)) {
-                cm.color.setHex(0x4a5056);
-                cm.roughness = 0.56;
-              } else {
-                // Dark Panzer-grey is baked in baseColorTexture; lift color + subtle map-tinted ambient fill so shaded hood/fenders stay crisp & readable!
-                cm.color.setRGB(1.85, 1.92, 2.00);
-                if (cm.map) {
-                  cm.emissiveMap = cm.map;
-                  cm.emissive = new THREE.Color(0x687078);
-                  cm.emissiveIntensity = 0.48;
-                }
-                cm.roughness = 0.54;
-              }
-              cm.envMapIntensity = 1.75;
-              blitzClonedMats.set(m.uuid, cm);
-            }
-            ch.material = blitzClonedMats.get(m.uuid);
-          });
-          // Measure bounds strictly in holder local space (independent of world position/rotation!)
-          const bb = new THREE.Box3();
-          const tmpV = new THREE.Vector3();
-          holder.updateMatrixWorld(true);
-          const invH = holder.matrixWorld.clone().invert();
-          vis.object3d.traverse((ch) => {
-            if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
-            if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox();
-            const gbb = ch.geometry.boundingBox;
-            const relM = invH.clone().multiply(ch.matrixWorld);
-            for (const x of [gbb.min.x, gbb.max.x]) {
-              for (const y of [gbb.min.y, gbb.max.y]) {
-                for (const z of [gbb.min.z, gbb.max.z]) {
-                  tmpV.set(x, y, z).applyMatrix4(relM);
-                  bb.expandByPoint(tmpV);
-                }
-              }
-            }
-          });
-          if (!bb.isEmpty()) {
-            const fz = bb.max.z;
-            const midX = 0.5 * (bb.min.x + bb.max.x);
-            const halfW = 0.5 * (bb.max.x - bb.min.x);
-            const fg = new THREE.Group();
-            fg.name = 'paris:blitz_fascia';
-            // Slatted chrome-framed radiator grille + Opel lightning emblem mounted cleanly on nose face
-            const grille = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.78, 0.05), blitzGrilleMat);
-            grille.position.set(midX, 1.24, fz - 0.02); fg.add(grille);
-            // Twin round chrome-bezeled headlamps on front fenders
-            for (const sgn of [-1, 1]) {
-              const hx = midX + sgn * Math.min(0.76, halfW * 0.68);
-              const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.11, 0.18, 12), blitzChromeMat);
-              shell.rotation.x = Math.PI * 0.5; shell.position.set(hx, 1.06, fz - 0.04); fg.add(shell);
-              const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.03, 12), blitzLensMat);
-              lens.rotation.x = Math.PI * 0.5; lens.position.set(hx, 1.06, fz + 0.055); fg.add(lens);
-            }
-            // Steel front bumper with white Wehrmacht blackout-convoy end tips + WH license plate cleanly proud of nose
-            const bmpW = Math.min(2.04, halfW * 1.82);
-            const bmp = new THREE.Mesh(new THREE.BoxGeometry(bmpW, 0.16, 0.10), blitzBumperMat);
-            bmp.position.set(midX, 0.60, fz + 0.05); fg.add(bmp);
-            for (const sgn of [-1, 1]) {
-              const tip = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.165, 0.11), blitzTipMat);
-              tip.position.set(midX + sgn * (bmpW * 0.5 - 0.10), 0.60, fz + 0.055); fg.add(tip);
-            }
-            const plate = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, 0.03), blitzPlateMat);
-            plate.position.set(midX, 0.61, fz + 0.115); fg.add(plate);
-            holder.add(fg);
-          }
-        });
-        blitzReadyPromises.push(pBlitz);
+      if (parked.place(holder, asset, paint, deckY == null ? world : null)) {
+        g.add(holder);
+        continue;
       }
+      const vis = createVehicleVisual(asset, { theater: 'temperate', seed: 1944 + i * 17, paint });
+      if (!vis) continue;
+      addVehicleReleaser(() => vis.dispose());
+      holder.add(vis.object3d);
 
       g.add(holder);
       if (asset === 'rowboat' && HULL_PLANS.rowboat) {
         world.staticDryHulls.push({ object3d: vis.object3d, plan: HULL_PLANS.rowboat });
       }
     }
-    if (blitzReadyPromises.length) await Promise.all(blitzReadyPromises);
   }
 
   // --- 11. BLENDER HERO CITY PROPS: 8 Moored Seine Barges, 8 Newspaper Kiosks, 8 Concorde Statues + Charlemagne, 6 Horse Carts & 7 Wallace Fountains! ---
@@ -6933,6 +6877,12 @@ async function buildParisLivingCity(world) {
     const bg = new THREE.Group();
     bg.position.set(bx, 0.0, bz);
     bg.rotation.y = -rot;
+    // Shallower book box on the shared kerb. Its lid used to intersect
+    // the saloon's rear wing at (316,110). Keep the river face fixed.
+    if (bx === 314 && bz === 111.5) {
+      bg.scale.z = .68;
+      bg.translateZ(.115);
+    }
     if (buildBox) {
       for (const ox of [-0.95, 0.95]) {
         const body = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.96, 0.62), bouqBoxMat);
@@ -7055,7 +7005,10 @@ async function buildParisLivingCity(world) {
   const wallacePts = [
     [96.5, 190.5], [174, 134], [201.5, 68.5], [136, 62], [352, 98], [142, 152], [326, 164.5], [279.8, 167.2],
   ];
-  for (const [wx, wz] of wallacePts) placeClone(wallaceProto, wx, 0.16, wz, 0, 1.0);
+  for (const [wx, wz] of wallacePts) {
+    if (wx === 136 && wz === 62) continue;
+    placeClone(wallaceProto, wx, 0.16, wz, 0, 1.0);
+  }
 
   // --- 11b. ROUND 15 WORKING SEINE QUAYSIDE PROPS: Cargo Crates, Banded Oak Wine Barrels, Cast-Iron Mooring Bollards & 1940s Anglers ---
   // Furnishes the full length of Quai de Montebello/St-Michel (m21-notre-dame bottom), Quai de Passy (16 top-left) & Cours Albert 1er (05 top)!
@@ -7246,15 +7199,6 @@ async function buildParisLivingCity(world) {
   // Register ALL living-city obstacle footprints on world._m21Colliders, stamp exact OBB/disc colliders onto world.grid,
   // AND register every solid in world.bodySolids so commandos & enemies physically path around and NEVER clip any vehicle,
   // bridge truck, planter, fountain, stall, café table, bouquiniste box, kiosk, cart, statue, bench, or tree!
-  const VEHICLE_OBB_DIMS = {
-    opel_blitz_cargo:  [6.3, 2.4],
-    opel_blitz_tanker: [6.3, 2.4],
-    sdkfz251_c:        [5.9, 2.2],
-    horch901:          [4.9, 1.9],
-    citroen11:         [4.8, 1.9],
-    kubelwagen:        [3.8, 1.6],
-    r75_sidecar:       [2.4, 1.7],
-  };
   const colliders = [];
   for (const [rx, rz] of etoileRefugePts) colliders.push({ kind: 'refuge', x: rx, z: rz, r: 1.55, block: 2 });
   for (const [bx, bz] of etoileBollardPts) colliders.push({ kind: 'bollard', x: bx, z: bz, r: 0.35, block: 1 });
@@ -8920,11 +8864,12 @@ export function buildM21ParisArt(world) {
   }
   buildBridgeCharges(world);
   buildParisGroundDressing(world);
-  buildParisStreetDetail(world);
+  const parking = parisTraffic();
+  buildParisStreetDetail(world, parking);
   buildParisWaterWakes(world);
   buildParisFountainFX(world);
   if (!world._m21SkyTex) world._m21SkyTex = makeParisSkyTexture();
-  const livingReady = buildParisLivingCity(world);
+  const livingReady = buildParisLivingCity(world, parking);
   const apronReady = buildParisUrbanApron(world);
   const boatReady = world._m21PatrolBoatReady || Promise.resolve();
   waits.push(livingReady, apronReady, boatReady);

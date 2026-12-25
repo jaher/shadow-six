@@ -38,16 +38,22 @@ export function parkSurface(world, bays, gravel) {
     }
   }
   const bin = (x, z) => bins.get(Math.floor(x / cell) * 1024 + Math.floor(z / cell));
-  function ground(x, z) {
-    const base = world.groundY?.(x, z) || 0;
+  function ground(x, z, point = false) {
+    const base = point ? 0 : world.groundY?.(x, z) || 0;
     let h = base;
     const local = bin(x, z);
     if (local) for (const b of local) {
       const d = distance(b, x, z);
-      if (d > rim + .23) continue;
+      if (d > rim + (point ? 0 : .23)) continue;
+      for (const p of b.paths) if (distance(p, x, z) < 0) h = Math.max(h, b.grp.position.y + p.y);
+      if (point) {
+        // A tread samples the actual top at many points, without the
+        // support margin used for one character's pair of boots.
+        h = Math.max(h, b.grp.position.y + (d >= -rim ? rim : bed));
+        continue;
+      }
       // A sole straddling an edge is supported by the higher stone.
       const top = b.grp.position.y + bed + (rim - bed) * THREE.MathUtils.smoothstep(d, -rim - .13, -rim);
-      for (const p of b.paths) if (distance(p, x, z) < 0) h = Math.max(h, b.grp.position.y + p.y);
       h = Math.max(h, top + (base - top) * THREE.MathUtils.smoothstep(d, rim, rim + .23));
     }
     return h;

@@ -171,6 +171,9 @@ export class SceneryCurves extends CurvePool {
     this.last.x = Infinity;
     scene.traverse(o => {
       if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.isBatchedMesh || !o.geometry?.attributes.position) return;
+      // Refinable props own both index buffers and morph their vertices.
+      // A second swap here leaves the pool holding the wrong geometry.
+      if (o.geometry.attributes.coarsePoint) return;
       const rock = /^dressing:(rock|cliff)/.test(o.name) || /^dressing:rock/.test(o.material?.name);
       if (!rock && !/wheel|tyre|tire|barrel|trunk|vegBark|cylinder|pole|handle/i.test(o.name)) return;
       this.candidates.push({ mesh:o, lift:rock ? .067 : .003 });
