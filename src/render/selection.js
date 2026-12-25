@@ -386,8 +386,10 @@ export class Selection {
    * Per-frame refresh (render time, not sim time).
    * @param {number} dt frame delta (s)
    * @param {number} [alpha] interpolation factor between the previous and current sim tick (the decoy waves' clock)
+   * @param {object|null} [followed] commando under the shoulder camera
+   * @param {number} [mix] progress of the tactical-to-shoulder dolly
    */
-  update(dt, alpha = 1, followed = null) {
+  update(dt, alpha = 1, followed = null, mix = 1) {
     const w = this.world;
     if (w?.rules?.puppet) (this.bcd ||= new BcdOverlay(this.group, () => this.world)).update(w); // BCD puppet disc / knock-out arcs
     else this.bcd?.update(null);
@@ -410,12 +412,15 @@ export class Selection {
       // (a man in the water is drawn standing on its bed, art/swim-pose.js wadeOffset: his ring stays on the surface)
       const y = o ? (waterColumn(w, x, z) ? Math.max(o.y, surfaceY(w, x, z) + (c.y || 0)) : o.y) : surfaceY(w, x, z) + (c.y || 0);
       const r = this._ring(i);
-      r.visible = c !== followed;
+      // Fade with the descent, including on a mid-zoom reversal. Keep the
+      // selection clock running so the pulse retains its original phase.
+      const fade = c === followed ? 1 - THREE.MathUtils.smoothstep(mix, 0, .65) : 1;
+      r.visible = fade > 0;
       r.position.set(x, y + RING_LIFT, z);
       this._conform(r, x, z);
       const shape = ringShape(this.pulseT ?? now - this._selT.get(c), CHESS_RING, RING_SCALE, still);
-      setRing(r.material, shape);
-      setRing(r.children[0].material, shape, GHOST_DIM);
+      setRing(r.material, shape, fade);
+      setRing(r.children[0].material, shape, GHOST_DIM * fade);
       // x-ray ghost only while the commando himself is x-rayed (hidden): a visible soldier's ring is simply covered
       r.children[0].visible = !this.xrayHidden || !c.object3d || this.xrayHidden(c.object3d);
       const line = this._pathLine(i);

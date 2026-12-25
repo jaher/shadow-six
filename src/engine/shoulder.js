@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HAZE_RANGE } from './horizon.js';
+import { hazeSpan } from './horizon.js';
 
 const LENGTH = 3.6, SIDE = .16;
 
@@ -114,16 +114,21 @@ export class Shoulder {
     const yaw = view.azimuth + Math.atan2(Math.sin(this.yaw-view.azimuth), Math.cos(this.yaw-view.azimuth))*t;
     const pitch = THREE.MathUtils.lerp(view.elevation, Math.atan2(rise, back * boom), t);
     this.offset.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch));
-    const distance = 1 / ((1-t)/view.distance + t/reach);
+    // An orthographic lens has zero convergence. Starting the perspective
+    // dolly at the tactical clipping distance (150 m) shifted a roof edge
+    // by 20 px on the first frame. Interpolate from a long lens instead.
+    // Cap its distance to keep world coordinates precise on mobile GPUs.
+    const distance = 1 / ((1-t)/8192 + t/reach);
     const span = THREE.MathUtils.lerp(view.height/view.pxPerMeter(), reach*0.94, t);
     cam.position.copy(this.focus).addScaledVector(this.offset, distance);
     cam.lookAt(this.focus);
     cam.aspect = view.width/view.height;
     cam.fov = THREE.MathUtils.radToDeg(2*Math.atan(span/(2*distance)));
     cam.near = Math.max(0.08, distance - 25);
-    // Keep a six metre guard beyond fully opaque fog. Fitting to the
-    // tactical range in Paris submitted whole blocks hidden by haze.
-    cam.far = distance + THREE.MathUtils.lerp(220, HAZE_RANGE + 6, t);
+    // Start beyond the longest mission fog (1040 m at M16). Clipping to
+    // 220 m immediately turned the M13 quay blue. At the shoulder cull
+    // everything beyond opaque haze plus a six metre guard.
+    cam.far = distance + hazeSpan(1100, t) + 6;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
   }

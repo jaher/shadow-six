@@ -4,6 +4,22 @@ import * as THREE from 'three';
 // margin for depth precision and cull the rest in the shoulder projection.
 export const HAZE_RANGE = 99;
 
+// Interpolate optical density (inverse range). Use the same curve for the
+// camera's clip plane so it can close in quickly as the horizon comes up.
+export function hazeSpan(far, t) {
+  if (!t || far <= 0) return THREE.MathUtils.lerp(far, HAZE_RANGE, t);
+  return far * HAZE_RANGE / THREE.MathUtils.lerp(HAZE_RANGE, far, t);
+}
+
+export function fitViewFog(fog, spec, distance, t, farPlane) {
+  const span = t ? Math.min(hazeSpan(spec.far, t), farPlane - distance - 1) : spec.far;
+  // Compress both ends about the subject. Shortening only the far end
+  // increases the fog weight at the focus halfway through the zoom.
+  const start = (spec.near - 60) * (spec.far > 0 ? span / spec.far : 1);
+  fog.far = distance + span;
+  fog.near = Math.min(distance + THREE.MathUtils.lerp(start, 7, t), fog.far - 10);
+}
+
 // A background drawn only below the tactical camera. Use the same horizon
 // radiance as the distance fog so distant ground fades into the sky.
 export function horizon(sun) {

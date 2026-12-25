@@ -1350,7 +1350,7 @@ export class Game {
     if (w?.fx) safe(() => w.fx.frame?.(), 'fx frame'); // VFX sort/upload, lights, decals (sim runs in step())
     if (w?.blood) safe(() => w.blood.frame(), 'blood frame'); // pool flow sims + atlas uploads, stain uniforms
     const shoulder = this.cameraController.shoulder;
-    this.selection.update(dt, alpha, shoulder?.unit);
+    this.selection.update(dt, alpha, shoulder?.unit, shoulder?.mix);
     this.input.update?.(dt);
     // world matrices once per frame, not once per render pass (main, GTAO normals, x-ray, water, …): with 46 skinned
     // characters (~100 nodes each) the per-pass scene.updateMatrixWorld was the single largest CPU cost

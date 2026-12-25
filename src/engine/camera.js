@@ -659,7 +659,11 @@ export class CameraController {
     for (const [nx, ny] of [[-1, -1], [1, -1], [1, top], [-1, top]]) {
       _ndc.set(nx, ny);
       _ray.setFromCamera(_ndc, this.camera);
-      _plane.constant = -y;
+      // The high corners describe the near end of the visible column
+      // of casters. Below the canopy the ray already starts inside it.
+      // Missing that plane used to send the near end 45 m to the horizon
+      // in one frame, recentering every shadow during the descent.
+      _plane.constant = -(this.shoulder?.mix && y > 0 ? Math.min(y, _ray.ray.origin.y) : y);
       const hit = _ray.ray.intersectPlane(_plane, _v);
       if (this.shoulder?.mix && (!hit || _v.distanceToSquared(this.camera.position) > reach * reach)) {
         _ray.ray.at(reach, _v);

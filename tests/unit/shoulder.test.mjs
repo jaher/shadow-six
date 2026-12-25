@@ -1,11 +1,78 @@
 import { test, assert, near } from './lib.mjs';
 import * as THREE from 'three';
 import { Shoulder, armLimit } from '../../src/engine/shoulder.js';
+import { CameraController } from '../../src/engine/camera.js';
+import { fitViewFog, HAZE_RANGE } from '../../src/engine/horizon.js';
 import { projectedBand } from '../../src/art/portrait.js';
 import { restingIdle } from '../../src/art/humanoid-real.js';
 
 const view = { azimuth: 0, elevation: .7, target: new THREE.Vector3(), distance: 150,
   pxPerMeter: () => 80, width: 960, height: 540 };
+
+test('the first dolly frame keeps a roof and a ground corner within half a pixel of their tactical positions', () => {
+  const v = new CameraController({ config: { yawDeg: 0 } });
+  v.resize(1280, 720);
+  v.setBounds(200, 200);
+  v.setZoom(2);
+  v.centerOn(100, 100);
+  const points = [[107, 4, 104], [93, 0, 95]];
+  const start = points.map(p => v.worldToView(...p));
+  const f = v.shoulder = new Shoulder({ x: 100, z: 100 }, v);
+  f.frame(v, .00055, { blockAt: () => 0 });
+  for (const [i, p] of points.entries()) {
+    const q = v.worldToView(...p);
+    assert.ok(q.visible && Math.hypot(q.x - start[i].x, q.y - start[i].y) < .5);
+  }
+});
+
+test('the shadow footprint stays continuous as the camera passes below the treetops', () => {
+  for (const [width, height] of [[1280, 720], [360, 740]]) {
+    const v = new CameraController();
+    v.resize(width, height);
+    v.setBounds(200, 200);
+    v.setZoom(2);
+    v.centerOn(100, 100);
+    const f = v.shoulder = new Shoulder({ x: 100, z: 100 }, v);
+    const grid = { blockAt: () => 0 };
+    let previous = v.groundFootprint(16);
+    for (let i = 1; i <= 1000; i++) {
+      f.frame(v, .00055, grid);
+      const points = v.groundFootprint(16);
+      assert.equal(points.length, 4);
+      for (const [j, p] of points.entries()) {
+        assert.ok(Math.hypot(p.x - previous[j].x, p.z - previous[j].z) < 1);
+      }
+      previous = points;
+    }
+  }
+});
+
+test('fog at the focus clears monotonically, from the authored harbour, desert and Paris ranges to the shoulder', () => {
+  for (const spec of [{ near: 0, far: 560 }, { near: 0, far: 880 }, { near: 280, far: 920 }]) {
+    const fog = {};
+    let last = THREE.MathUtils.smoothstep(0, spec.near - 60, spec.far);
+    const f = new Shoulder({ x: 0, z: 0 }, view);
+    for (let i = 0; i <= 100; i++) {
+      const t = THREE.MathUtils.smoothstep(i / 100, 0, 1);
+      f.mix = i / 100;
+      f.frame(view, 0, { blockAt: () => 0 });
+      const d = i ? f.camera.position.distanceTo(f.focus) : view.distance;
+      const clip = f.camera.far;
+      fitViewFog(fog, spec, d, t, clip);
+      assert.ok(fog.far > fog.near);
+      if (!i) {
+        near(fog.near - d, spec.near - 60);
+        near(fog.far - d, spec.far);
+      }
+      if (i) assert.ok(fog.far < clip);
+      const weight = THREE.MathUtils.smoothstep(d, fog.near, fog.far);
+      assert.ok(weight <= last + 1e-10);
+      last = weight;
+    }
+    near(fog.near, 3.6 + 7);
+    near(fog.far, 3.6 + HAZE_RANGE);
+  }
+});
 
 test('Paris truck corner at z=175 stays clear of the offset camera along the whole film orbit', () => {
   const f = new Shoulder({ x: 106, z: 175 }, view);

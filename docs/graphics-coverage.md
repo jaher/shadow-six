@@ -30,7 +30,7 @@ Mild groups the temperate day missions, from the thaw through the winter offensi
 | Roofs and interiors | U | U | U | U | U | U | Slate stretches, snow eaves, dark rooms |
 | Bridges and ironwork | I | I | I | I | I | I | Eiffel rivets, arch plates, tiny rails in motion |
 | Street furniture and signs | U | U | U | U | I | U | Paris rail hoops and wood end grain |
-| Crates, barrels, poles and fences | I | I | I | I | I | I | Tarred rails and identical warehouse boxes |
+| Crates, barrels, poles and fences | I | I | I | I | I | I | Wire density now follows strand depth. Inspect tarred rails, cut ends and identical warehouse boxes |
 | Hand tools and charges | U | U | U | U | U | U | Inspect planted charges and the cutting tool |
 | Roads, paving and soil | I | I | I | I | I | I | Grazing road detail and repeated sand |
 | Snow, sand and shorelines | I | I | I | I | I | · | M03 banks and M14 waterline |
@@ -208,9 +208,17 @@ Use unscaled screen height to separate visibility from the dynamic render buffer
 | Eiffel, stone and props | Static detail plus local curved surfaces on eligible meshes | Curves enter at 12 m and leave beyond 15 m | Check thin lattice and subdivision outlines |
 | Trees and scrub | Unique trees and instanced copies chosen by budget. Offscreen shadow detail dithers across 12 m | Continuous shadow band | Check close crown coverage and the edge of the shadow frustum |
 | Lawns, ground, ice and water | Shader-dependent ramps, texture mips and reflection passes | Per pass | Compare normals, edge coverage and reflection cadence |
-| Light and post | Filtered shadow edges, preset-dependent AA and render scale | Per pass | Stress near the shadow boundary and when resolution changes |
+| Wire and barbs | Ribbon width and twist use local pixel size. The second set of barbs fades across 14–18 mm/px, the remainder across 30–45 mm/px | 1 mm/px outside both fades | A whole chunk drops only when its nearest tip is clear. Inspect highlights in motion and very oblique coils |
+| Camera, selection and haze | Long lens with matched framing, blended fog density and a smooth ring fade over the first 65% of travel | Reversible, no threshold | Recheck the first perspective frame as building and actor bands change |
+| Light and post | Shadow fit includes casters from the camera height once under a 16 m canopy. Filtered edges, preset-dependent AA and render scale | Continuous through the height crossing | Check texel snapping during orbit and resolution changes |
 | Shot paths | One instanced strip with perspective-correct path coordinates, no geometry bands | Continuous | Checked the wall occlusion in both lenses and flash size after a 200 m translation. The straight flight is a visual delay, the game resolves hits immediately |
 | Blast cloud | World-space field in both cameras, 14/22/30/38 samples at most by preset. Fine eddies blend in over 13–112 CSS pixels of radius | No mesh switch | Verify overlapping fronts on a phone. Individual debris pieces and thin smoke still alias in places |
+
+### Zoom review, increment 15
+
+At 960 × 540 on Low, hover by ±0.004% either side of each reference zoom. M07 and M21 repeated the tactical actor switches on all 22 reversals at 0.6875, 0.9875 and 1.4875, plus vehicle changes at 0.75. Buildings did the same at 0.8 on M07 and civilians at 0.309375 and 0.6328125 on M21. The Green Beret's pack still appears abruptly near 38% of the Paris descent. Preserve its shape earlier and check the prone Sniper's vertical framing at the M08 depot. Visible Paris civilian bodies alone accounted for about 1.02 M triangles including shadow submissions in the shoulder sample.
+
+After the first complete cycle the exit counts held for 15 further cycles. M21 used 3340 geometries, 1108 textures, 199 programs and an estimated 664 MiB of texture storage. M07 used 1810, 595, 254 and 287 MiB. High at rest, five seconds each, head RMS 0.131 px on M21 and 0.338 px on M07. The largest single steps during slow orbit were 0.118 and 0.078 px respectively. The remaining switches above are open issues despite the stable counts.
 
 ## Shot rotation
 
@@ -224,4 +232,5 @@ Use at least four asset classes from at least three missions per comparison shee
 | 12, five zoom clips | M21 Green Beret at the tower, M11 Driver, E02 Spy, M03 Sapper and M16 Sniper | Trees against the sky, slab edges, small kit, distant facades |
 | 13, rifle shots | M16 railway, E02 night walls and rifle exchange, M11 downhill shot, M02 snow and water at tactical distance | M16 platform side texture and grounding, M11 sand boundary, E02 shutters, M02 low-contrast wake |
 | 14, explosions | M03 rolled truck and bunker, M11 fuel drums, E02 shell and M21 grenade in both views | Isolated debris silhouettes, pressure interacting with plants, reflections over water and ice |
-| Due next | Fresh zoom clips, then vegetation and moving vehicles | M07 conifers, M21 park, M11 scrub, M16 woods, M14 dunes, E01 orchards and M20 forest floor |
+| 15, zoom | M13 quay and waterline, M21 kiosk, truck and roof, M07 shadow and Sapper, M08 Sniper and wire. Same camera endpoints on three presets | M13 ship and drums in motion, M08 chain reaction. Inspect the canted railings and shadows on the road |
+| Due next | Trees, understorey and moving vehicles | M07 conifers, M21 park, M11 scrub, M16 woods, M14 dunes, E01 orchards and M20 forest floor |

@@ -21,7 +21,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SceneryCurves } from '../art/curved-mesh.js';
-import { HAZE_RANGE, horizon } from './horizon.js';
+import { fitViewFog, horizon } from './horizon.js';
 import { filmOutput, setFilm } from './film.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { AlphaAwareGTAOPass } from './gtao-alpha.js';
@@ -811,12 +811,7 @@ export class Renderer {
     if (fog && this.fogSpec) {
       const d = mix ? view.shoulder.focus.distanceTo(view.camera.position) : CONFIG.camera.distance;
       const t = mix*mix*(3-2*mix);
-      fog.near = d + THREE.MathUtils.lerp(this.fogSpec.near-60, 7, t);
-      const far = d + THREE.MathUtils.lerp(this.fogSpec.far, HAZE_RANGE, t);
-      fog.far = mix ? Math.min(far, view.camera.far-1) : far;
-      // Paris starts its tactical haze 220 m past the view centre. Keep
-      // smoothstep's edges ordered even on the first frame of the dolly.
-      if (mix) fog.near = Math.min(fog.near, fog.far-10);
+      fitViewFog(fog, this.fogSpec, d, t, mix ? view.camera.far : Infinity);
     }
     const ao = this.passes.ao;
     if (ao?.setShoulder) ao.setShoulder(mix, this.preset);
