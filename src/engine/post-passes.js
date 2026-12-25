@@ -98,7 +98,10 @@ export class XRayPass extends Pass {
 
   render(renderer, writeBuffer, readBuffer) {
     this.drawn = 0;
-    const roots = this.getTargets?.() || [];
+    // The margin is linear in the tactical depth buffer. In perspective it
+    // can reveal a squadmate through the followed man's face. Retire the
+    // layer via the normal removal path, including outstanding query state.
+    const roots = this.camera.isPerspectiveCamera ? [] : this.getTargets?.() || [];
     // a root dropped from the targets (dead, buried, a Sapper in a bunker's open trench) leaves the x-ray layer: the
     // layer bit set on his meshes would draw him on (the pass renders by layer, not by the target list)
     const now = new Set();

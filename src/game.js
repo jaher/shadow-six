@@ -895,6 +895,7 @@ export class Game {
 
   /** Dispose the current world and all per-mission render objects. */
   unloadMission() {
+    this.renderer?.clearCurves?.();
     // keep the shader programs warm: the next mission's first frame reuses them (engine/program-keeper.js)
     if (this.world) deferMaterialDisposal();
     this.events?.dropLate?.(); // (the visual handlers still waiting for a draw: their world is going)

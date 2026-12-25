@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { SceneryCurves } from '../art/curved-mesh.js';
 import { horizon } from './horizon.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -804,11 +805,22 @@ export class Renderer {
     this.resize();
   }
 
+  clearCurves() {
+    this.curves?.clear();
+    this.curves = null;
+  }
+
   // Keep all consumers (including water) on the same physical fog range.
   updateHorizon(view, elapsed = 0) {
     const sky = this.horizon, fog = this.scene.fog;
     const mix = view.shoulder?.mix || 0;
     if (!mix && !sky.visible) return;
+    if (mix && !this.curves) {
+      this.curves = new SceneryCurves();
+      this.curves.enter(this.scene);
+    }
+    if (mix) this.curves?.update(view.camera.position);
+    else this.clearCurves();
     sky.visible = mix > 0;
     if (sky.visible) {
       sky.position.copy(view.camera.position);
@@ -974,6 +986,7 @@ export class Renderer {
     this.composer?.dispose();
     this._envRT?.dispose();
     this.pmrem.dispose();
+    this.clearCurves();
     this.horizon.geometry.dispose();
     this.horizon.material.dispose();
     this.renderer.dispose();

@@ -587,6 +587,7 @@ export function createRealHumanoid(opts = {}) {
     dispose() {
       live.delete(model); root.removeFromParent();
       for (const h of both()) {
+        if (h.portrait) showPortrait(h, R.id, false);
         for (const layer of h.portrait?.layers || []) layer.mat.dispose();
         for (const m of h.portrait?.kit || []) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
         if (h._kitBatched) unregisterKit(h._kitBatched);

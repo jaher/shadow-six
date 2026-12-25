@@ -1,6 +1,7 @@
 // Near-field material layer. Work in bind space so pores and threads travel with the skin.
 // All dimensions relative to the exported eye landmarks are in millimetres.
 import * as THREE from 'three';
+import { peopleCurves } from './curved-mesh.js';
 import { armFrame, sculptBeret, beretCloth, facePlanes, uniformFolds } from './tailoring.js';
 import { fieldKit, fitSlide } from './field-kit.js';
 
@@ -169,7 +170,11 @@ export function showPortrait(h, id, near, snow = false) {
   if (p) {
     p.active = near;
     if (near) fitSlide(h);
-    for (const layer of p.layers) layer.mesh.material = near ? layer.mat : layer.base;
+    for (const layer of p.layers) {
+      layer.mesh.material = near ? layer.mat : layer.base;
+      if (near) peopleCurves.attach(layer.mesh,.0045);
+      else peopleCurves.release(layer.mesh);
+    }
     for (const mesh of p.kit) mesh.visible = near;
   }
 }

@@ -1252,3 +1252,10 @@ Claude-Session: https://claude.ai/code/session_01J8AeHrBrbUrVcpvL5ZEEwr
 - Sculpt brow, cheeks, jaw and chin in millimetres from each face's own landmarks, with lid, lip and nostril shading, catchlights and per-role iris and beard variation. Skinning carries the fabric folds. Keep Beret-specific proportions off other rigs, reuse atlases and return to the original tactical material.
 - **Verify.** Near rendering only. No changes to animation clips, simulation, collision, orders, detection, routes, solutions or navcache. Same M21 browser grid and E01 jitter 1 replay conditions. Gate via upstream tools/ci/check.sh against this branch's workflow tree.
 - Evidence: ~/placement-audit-screenshots/anatomy/index.html, M07 Low. Face, shoulder, aim, shot, prone, pistol hand, enemy and tactical pairs plus a walk sequence. The existing fingers, hair and garment topology still limit extreme close-ups.
+
+## 2026-12-25: M07 close silhouettes and kit (graphics-3rdperson)
+
+- Anatomy push e0abb90e passed [Actions 51788816902](https://github.com/jaher/shadow-six/actions/runs/51788816902). Local tools/ci/check.sh passed 3,093 tests plus build/site.
+- Subdivide near character surfaces along vertex tangents, including the hands, and combine joint weights before skinning. The first M07 run exposed a missed packed normal layout. The near body now goes from 8,434 to 27,606 vertices. Round pack hems and straps and model the Colt muzzle with concentric cylinders. Keep teammate x-ray silhouettes in tactical view.
+- Share derived buffers by source and release on exit. Cap extra triangles per pool of unique geometry at 88k for people and 36k for nearby scenery including cliffs. Instanced vegetation and large batches keep their source meshes. No change to simulation, collision, navcache, mission data or solutions.
+- **Verify.** M07 Low comparisons and walk cycle in ~/placement-audit-screenshots/geometry/index.html. Check shoulder entry, movement and return in Chromium and replay under the same M21 browser grid and E01 jitter 1 conditions. Fine finger contours, the original grip pose and hard-edged props remain limits at extreme magnification.
