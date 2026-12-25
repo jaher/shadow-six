@@ -33,13 +33,14 @@ const t0 = Date.now();
 const log = (...a) => console.log(`[build ${((Date.now() - t0) / 1000).toFixed(1)}s]`, ...a);
 
 /** Git sha/date of the tree being built (falls back to CI env, then 'local'). */
+const ASSET_VERSION = "20261225.1";
 function buildInfo() {
   const git = (...a) => { try { return execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
   const sha = git('rev-parse', 'HEAD') || process.env.GITHUB_SHA || '';
   const subject = git('log', '-1', '--format=%s');
   const devSha = /Sync from dev master ([0-9a-f]{7,40})/.exec(subject)?.[1] || null;   // public repo (tools/publish)
   const date = git('log', '-1', '--format=%cI') || new Date().toISOString();
-  return { sha: sha || 'local', short: sha ? sha.slice(0, 10) : 'local', devSha, date, built: new Date().toISOString() };
+  return { ASSET_VERSION, sha: sha || 'local', short: sha ? sha.slice(0, 10) : 'local', devSha, date, built: new Date().toISOString() };
 }
 
 /** Debug solutions + walkthroughs (src/debug/solutions.js): the tools/solutions/ catalog, baked into the bundle. */

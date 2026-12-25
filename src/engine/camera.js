@@ -22,6 +22,7 @@
  */
 
 import * as THREE from 'three';
+import { Shoulder } from './shoulder.js';
 import { CONFIG } from '../config.js';
 import { clamp } from '../core/math.js';
 
@@ -44,7 +45,7 @@ export class CameraController {
     this.cfg = { ...CONFIG.camera, ...config };
     this.domElement = domElement;
     this.input = input;
-    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, this.cfg.distance * 2 + 400);
+    this.tactical = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, this.cfg.distance * 2 + 400);
     this.camera.name = 'gameCamera';
     this.target = new THREE.Vector3(0, 0, 0);
     this.azimuth = THREE.MathUtils.degToRad(this.cfg.yawDeg);
@@ -135,12 +136,32 @@ export class CameraController {
     return this.cfg.pxPerMeterAt1x * zoom;
   }
 
+  get camera() {
+    return this.shoulder?.mix ? this.shoulder.camera : this.tactical;
+  }
+
+  _shoulderZoom(inward) {
+    if (this.shoulder) {
+      this.shoulder.leaving = !inward;
+      return true;
+    }
+    const input = this.rig?.input;
+    if (!inward || this.rig?.count !== 1 || this.rig.scripted || input?.game?.state !== 'playing') return false;
+    const units = input.selection;
+    if (units.length !== 1 || units[0].vehicle || units[0].captured) return false;
+    this.shoulder = new Shoulder(units[0], this);
+    input.world.events?.emit('message', {
+      text: 'WASD to move · Right-drag or swipe to look · Click or tap to act · Zoom out to return',
+    });
+    return true;
+  }
+
   _applyTransform() {
     const mz = Math.max(this.minZoomForMap(), this.apronMinZoom()); // a resize/new map may make the view larger than the map
     if (this.zoom < mz) this.zoom = mz;
     if (this.zoomTarget < mz) this.zoomTarget = mz;
     this._clamp(); // zoom/resize change the view extents → re-clamp the target
-    const cam = this.camera;
+    const cam = this.tactical;
     const k = this.cfg.pxPerMeterAt1x;
     cam.left = -this.width / 2 / k;
     cam.right = this.width / 2 / k;
@@ -470,12 +491,14 @@ export class CameraController {
    */
   zoomStep(dir, clientX, clientY) {
     const L = this.cfg.zoomLevels;
+    if ((this.shoulder || this.zoomTarget >= L.at(-1)) && this._shoulderZoom(dir > 0)) return;
     const i = clamp(this._levelIndex(this.zoomTarget) + Math.sign(dir), 0, L.length - 1);
     this._zoomTo(L[i], clientX, clientY);
   }
 
   /** Numpad * / Backspace: back to 1× around the screen centre. */
   zoomReset() {
+    if (this.shoulder) this.shoulder.leaving = true;
     this._zoomTo(this.cfg.defaultZoom);
   }
 
@@ -485,6 +508,9 @@ export class CameraController {
    * @returns {number} the zoom applied
    */
   zoomAt(z, clientX, clientY) {
+    const max = this.cfg.zoomLevels.at(-1);
+    if (this.shoulder && z >= this.zoom * 0.94) return this.zoom;
+    if ((this.shoulder || z > max * 1.12) && this._shoulderZoom(z > max)) return this.zoom;
     const L = this.cfg.zoomLevels;
     const to = Math.max(clamp(z, L[0], L[L.length - 1]), this.minZoomForMap());
     const before = this.screenToGround(clientX, clientY);
@@ -603,6 +629,7 @@ export class CameraController {
   /** View-local CSS pixel of a world point (origin = the view's top-left). */
   worldToView(x, y, z) {
     _v.set(x, y, z).project(this.camera);
+    if (this.shoulder?.mix && (_v.z < -1 || _v.z > 1)) return { x: -Infinity, y: -Infinity, visible: false };
     return { x: ((_v.x + 1) / 2) * this.width, y: ((1 - _v.y) / 2) * this.height, visible: Math.abs(_v.x) <= 1 && Math.abs(_v.y) <= 1 };
   }
 
@@ -629,7 +656,10 @@ export class CameraController {
       _ray.setFromCamera(_ndc, this.camera);
       _plane.constant = -y;
       const hit = _ray.ray.intersectPlane(_plane, _v);
-      if (hit) out.push({ x: hit.x, y, z: hit.z });
+      if (this.shoulder?.mix && (!hit || _v.distanceTo(this.camera.position) > 45)) {
+        _ray.ray.at(45, _v);
+        out.push({ x: _v.x, y, z: _v.z });
+      } else if (hit) out.push({ x: hit.x, y, z: hit.z });
     }
     return out;
   }
@@ -720,6 +750,7 @@ export class CameraRig {
     this.uiScale = uiScale || (() => 1);
     this.hudTop = hudTop || (() => 0);
     this.views = [new CameraController({ domElement, config })];
+    this.views[0].rig = this;
     this.activeIndex = 0;
     this.count = 1;
     this.layout = 0;
@@ -847,6 +878,7 @@ export class CameraRig {
    * start as copies of the active view; each keeps its own target, zoom and tracking afterwards.
    */
   setViews(n) {
+    this.active.shoulder = null;
     n = clamp(Math.round(n), 1, 6);
     if (n === this.count) {
       this.layout = (this.layout + 1) % VIEW_LAYOUTS[n].length;
@@ -854,6 +886,7 @@ export class CameraRig {
       const src = this.active;
       while (this.views.length < n) {
         const v = new CameraController({ domElement: this.domElement, config: this.cfg });
+        v.rig = this;
         v.copyFrom(src);
         this.views.push(v);
       }
@@ -1011,7 +1044,7 @@ export class CameraRig {
 
   /** Back to one untracked view (mission load). */
   reset() {
-    for (const v of this.views) v.untrack();
+    for (const v of this.views) { v.shoulder = null; v.untrack(); }
     if (this.count !== 1 || this.activeIndex !== 0) {
       const a = this.active;
       this.views = [a];
@@ -1029,10 +1062,21 @@ export class CameraRig {
    * @param {number} dt seconds (real time)
    */
   update(dt) {
-    const pan = this.enabled && !this.panLocked ? this.panInput() : null;
+    const pan = !this.active.shoulder && this.enabled && !this.panLocked ? this.panInput() : null;
     if (this.enabled && !this.panLocked && dt > 0) this._rotateStep(dt); // freezes with user scrolling (§6.8 / scripted)
     this._syncHud(); // the UI scale (and so the bar) follows the window / Options
     for (let i = 0; i < this.count; i++) this.views[i].update(dt, i === this.activeIndex ? pan : null);
+    const v = this.active, follow = v.shoulder;
+    if (follow) {
+      const u = follow.unit;
+      if (this.scripted || !u.alive || !u.selected || u.vehicle || u.captured || this.input.selection.length !== 1) follow.leaving = true;
+      if (!this.input.world) v.shoulder = null;
+      else {
+        if (follow.mix === 1 && !follow.leaving) v.centerOn(u.x, u.z);
+        follow.frame(v, dt, this.input.world.grid);
+      }
+      if (follow.leaving && !follow.mix) v.shoulder = null;
+    }
     this._updateDom();
   }
 
@@ -1066,8 +1110,21 @@ export class CameraRig {
    * Copy the active view's camera into `mainCamera` without shake, so pre-render passes
    * (water reflections, ripple tracking, shadow fitting) see the current frame's camera pose.
    */
+  _copyProjection() {
+    // Composer passes retain the main camera by identity. Copy the lens
+    // matrices without applying OrthographicCamera.copy to a perspective lens.
+    const src = this.active.camera, dst = this.mainCamera;
+    dst.isPerspectiveCamera = !!src.isPerspectiveCamera;
+    dst.isOrthographicCamera = !dst.isPerspectiveCamera;
+    if (dst.isOrthographicCamera) dst.copy(src);
+    else {
+      THREE.Camera.prototype.copy.call(dst, src);
+      for (const k of ['near', 'far', 'fov', 'aspect', 'zoom']) dst[k] = src[k];
+    }
+  }
+
   syncMainCamera() {
-    this.mainCamera.copy(this.active.camera);
+    this._copyProjection();
     this.mainCamera.updateMatrixWorld();
   }
 
@@ -1079,7 +1136,7 @@ export class CameraRig {
    * @param {number} dt
    */
   render(R, dt) {
-    this.mainCamera.copy(this.active.camera);
+    this._copyProjection();
     // camera shake (explosions): an offset in the camera plane from `shake()` → {x, y} m, or null (none / reduced motion)
     const sh = this.shake?.();
     if (sh && (sh.x || sh.y)) { this.mainCamera.translateX(sh.x); this.mainCamera.translateY(sh.y); }

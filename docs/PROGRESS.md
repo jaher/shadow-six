@@ -1214,3 +1214,14 @@ Claude-Session: https://claude.ai/code/session_01J8AeHrBrbUrVcpvL5ZEEwr
 - The branch already contained master 04b9d4f93 (e05 Cold Iron), so no merge of master was needed; the narration manifest and render budgets keep every e01–e07 entry.
 - Verification on the branch head (e679b4d20): unit 3072 passed, 0 failed; headless e07 WIN Hard t=705.53 and Easy t=919.48, 0 detections, 0 exposures; base m00–m20 21/21 WIN 0/0 (m20 at 5092.63); GPU e07-solution won Hard (t=705.5) and Easy (t=919.5) 0/0; render-budget e07 341 draws, 1.23 M tris, 6.7 ms (budget 281 / 1.00 M / 4.8 ms with 1.25× slack, pass); tools/art/zfight.mjs --mission e07 --strict: 0 findings, 0 unallowed (76 latent), 187 flicker views, 0 clusters.
 - Media: commandos-shots/expansion/e07/ (e07-sheet.jpg, close-ups, e07-slide-car.mp4, r5–r12 before/after and verifier rounds).
+
+## 2026-12-25: Shoulder camera and graphics plan (graphics-3rdperson)
+- CameraRig copies an orthographic view into the renderer for water, shadow and post passes. Route wheel, pinch and zoom steps through the active view. Blend into a shoulder projection, retain world picking, send movement via normal path orders and leave tactical state intact.
+- Capture real mission baselines, verify controls and replays, then compare lighting, surface detail and atmosphere per mission using existing quality tiers. Keep captures outside Git.
+- This checkout predates CLAUDE.md and tools/ci. Consulted upstream 00178e76 for both. Use the checked-out workflows' Node version for the gate.
+
+## 2026-12-25: Zoom through to shoulder view (graphics-3rdperson)
+- One selected commando in a single pane can zoom past 2×. Blend to perspective, follow his position, shorten the camera arm by solids and restore orthographic projection on zoom-out. WASD sends short normal movement orders. Right-drag or swipe orbits, with ordinary weapon and interaction targeting by click or tap.
+- **Verify.** Chromium M01 loaded, wheel in, W moved the Green Beret from (16,158) to (15.53,156.26), wheel out to 2×. Unit coverage for projection, picking, blocked and open steps, pinch and reset. No mission, collision, detection or navcache files changed.
+- Baseline M01 WIN 727.87 s 0/0. M21 WIN 797.22 s 0/0 using the browser grid exported outside Git (uncached replay fails). E01 WIN 1179.4 s 0/0 with jitter seeds 1,2,3,5. Unmodified a1f5b3d3 also fails E01 without jitter at 817.97 s.
+- Evidence: /tmp/shots/m01{before,in,move,out}.jpg. Upstream tools/ci/check.sh run against an exported candidate using the branch workflow's Node 20.

@@ -1011,6 +1011,7 @@ export class Game {
   }
 
   _step(dt) {
+    this.cameraController?.shoulder?.move(this.input, dt);
     const w = this.world;
     this._flushQueue();
     const ents = w.entities;
