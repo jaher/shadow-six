@@ -1225,3 +1225,10 @@ Claude-Session: https://claude.ai/code/session_01J8AeHrBrbUrVcpvL5ZEEwr
 - **Verify.** Chromium M01 loaded, wheel in, W moved the Green Beret from (16,158) to (15.53,156.26), wheel out to 2×. Unit coverage for projection, picking, blocked and open steps, pinch and reset. No mission, collision, detection or navcache files changed.
 - Baseline M01 WIN 727.87 s 0/0. M21 WIN 797.22 s 0/0 using the browser grid exported outside Git (uncached replay fails). E01 WIN 1179.4 s 0/0 with jitter seeds 1,2,3,5. Unmodified a1f5b3d3 also fails E01 without jitter at 817.97 s.
 - Evidence: /tmp/shots/m01{before,in,move,out}.jpg. Upstream tools/ci/check.sh run against an exported candidate using the branch workflow's Node 20.
+
+## 2026-12-25: Mission lighting, ground detail and shoulder horizon (graphics-3rdperson)
+- The camera gate at 14c752f8 passed tools/ci/check.sh (Node 20, 3,089 unit tests, web build and site, 250 s). GitHub denied the dry-run push to the configured deploy key. GITHUB-ACTIONS-GREEN-20261225-1231 requires checking the actual pushed SHA before reporting publication.
+- M01 showed an abrupt charcoal sky at shoulder height. Added a sun-aligned cloud sky and blended the shared fog range with camera distance. Restore tactical fog and GTAO on exit. One reusable sky mesh, one instanced contact-shadow draw for the squad, no new texture downloads or render targets.
+- Snow hollows and roughness, grass root/tip lighting, meadow colour, water shoals, metal and stone relief use existing maps. Warm low sun, cool fill and tonal contrast run across the campaign. Low skips the four neighbour reads used to recover detail on SMAA presets.
+- **Verify.** Visual-only changes, no changes to placement, solids, vision, grid, routes or navcache. Browser asset audit matched 1,561/1,561 files (246,270,354 bytes). Baseline replays 27 default WINs plus M21 with browser grid (797.22 s) and E01 with jitter (1179.4 s), 0 detections and exposures. No solution changes. Gate via upstream tools/ci/check.sh on the Node 20 workflow tree.
+- Evidence: /tmp/shots/ (mission ID + old/final, M01 newIn/newMove/newOut), local only.

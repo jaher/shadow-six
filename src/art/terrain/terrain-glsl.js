@@ -378,6 +378,18 @@ vec3 gn = normalize(vec3(rn.x, abs(rn.z) + 0.05, rn.y));
 float disc = smoothstep(0.32, 0.12, length(inC - (tbHash2(cell + 3.3) - 0.5) * 0.4));
 float glint = 6.0 * pow(max(dot(gn, Hh), 0.0), 300.0) * step(0.55, tbHash1(cell + 7.1)) * disc;
 float tbGlint = glint * max(snowF * (1.0 - iceF), 0.0) * (1.0 - rut) * (1.0 - slushF) * uSparkle * max(dot(Ng, normalize(uSunDirW)), 0.0);
+// Break the uniform snowfield into cold drift hollows and sunlit rims.
+// Reuse the surface normal, AO and noise already sampled for the trail pass.
+float facet = clamp(dot(nW, normalize(uSunDirW)) - dot(Ng, normalize(uSunDirW)), -.35, .35);
+float frost = snowF * (1. - slushF) * (1. - iceF);
+float hollow = clamp(.32 - facet + .28*(slN-.5) + .5*(1.-ao), 0., 1.);
+albT *= mix(vec3(1.), mix(vec3(1.08,1.06,1.02), vec3(.63,.78,.99), hollow), frost);
+albT *= 1. + (.18*facet + .09*(slN2-.5)) * (1.-puddle);
+rough = clamp(rough - .12*frost*(1.-hollow), .04, 1.);
+// Broad colour islands inside grass and scrub, with darker mossy lows.
+// Do this after the turf blend so the sward and exposed soil stay coherent.
+float meadow = smoothstep(.34,.66,.55*nz.g + .3*nzL.r + .15*slN);
+albT *= mix(vec3(1.),mix(vec3(.56,.78,.65),vec3(1.19,1.13,.89),meadow),grassF*(1.-snowF));
 if (uDebug > 0.5) albT = vec3(tr.r, tr.g, tr.a) * 0.8;
 diffuseColor.rgb = albT;
 float tbRough = rough;

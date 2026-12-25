@@ -105,3 +105,28 @@ test('baked .cube files in assets/luts match engine/grade.js (re-run tools/rende
     assert.equal(readFileSync(u, 'utf8'), gradeToCube(GRADES[id], 17, `SHADOW SIX ${id}`), `${id}.cube is stale`);
   }
 });
+
+test('horizon shares mission fog, restores tactical depth and reuses one mesh', async () => {
+  const { Renderer } = await import('../../src/engine/renderer.js');
+  const { horizon } = await import('../../src/engine/horizon.js');
+  const sky = horizon(new THREE.Vector3(1, 1, 0).normalize());
+  const r = Object.create(Renderer.prototype);
+  r.horizon = sky;
+  r.scene = new THREE.Scene();
+  r.passes = { ao: { enabled: true } };
+  r.setFog({ color: 0x839cab, near: 0, far: 540 });
+  const fog = r.scene.fog, before = [fog.near, fog.far];
+  const camera = new THREE.PerspectiveCamera(50, 1, .08, 223.6);
+  camera.position.set(3, 4, 5);
+  r.updateHorizon({ camera, shoulder: { mix: 1, focus: new THREE.Vector3(3, 4, 1.4) } });
+  assert.ok(sky.visible && sky.position.equals(camera.position));
+  assert.ok(sky.material.uniforms.haze.value.equals(fog.color));
+  assert.ok(!r.passes.ao.enabled && fog.near > 0 && fog.far < camera.far);
+  r.updateHorizon({});
+  assert.ok(!sky.visible && r.passes.ao.enabled);
+  assert.ok(r.horizon === sky);
+  near(fog.near, before[0]);
+  near(fog.far, before[1]);
+  sky.geometry.dispose();
+  sky.material.dispose();
+});

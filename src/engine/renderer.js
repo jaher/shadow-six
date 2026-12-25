@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { horizon } from './horizon.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { AlphaAwareGTAOPass } from './gtao-alpha.js';
@@ -264,6 +265,8 @@ export class Renderer {
     this.scene.add(this.hemi);
     /** Unit vector pointing from the ground TOWARDS the sun. */
     this.sunDir = new THREE.Vector3(0.3, 0.7, 0.6).normalize();
+    this.horizon = horizon(this.sunDir);
+    this.scene.add(this.horizon);
     this.shadowCasterHeight = 16; // tallest expected caster (m) for shadow fitting
     /** Sun shadow casters whose shadow cannot land in a receiving view are skipped (engine/shadow-cull.js). */
     this.shadowCull = new ShadowReachCull(this.sun);
@@ -438,6 +441,35 @@ export class Renderer {
       composer.addPass(passes.bloom);
     }
     passes.output = new OutputPass();
+    // Recover fine texture under AA using the existing output pass. Clamp
+    // both sides of the residual to avoid dark rims on bright snow or lamps.
+    const output = passes.output.material;
+    if (p.aa === 'smaa') {
+      const pixel = new THREE.Vector2();
+      output.uniforms.pixelStep = { value: pixel };
+      passes.output.setSize = (w, h) => pixel.set(1 / w, 1 / h);
+      output.fragmentShader = output.fragmentShader.replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse; uniform vec2 pixelStep;');
+    }
+    const detail = p.aa === 'smaa' ? `
+      vec2 px = pixelStep;
+      vec3 mean = .25 * (texture2D(tDiffuse,vUv+vec2(px.x,0)).rgb
+                      + texture2D(tDiffuse,vUv-vec2(px.x,0)).rgb
+                      + texture2D(tDiffuse,vUv+vec2(0,px.y)).rgb
+                      + texture2D(tDiffuse,vUv-vec2(0,px.y)).rgb);
+      vec3 limit = clamp(.075*base,vec3(0.),vec3(.065));
+      base += clamp((base-mean)*.38, -limit, limit);
+    ` : '';
+    output.fragmentShader = output.fragmentShader.replace('// tone mapping', `
+      vec3 base = gl_FragColor.rgb;
+      ${detail}
+      float lightness = dot(base,vec3(.2126,.7152,.0722));
+      // Gentle toe with a neutral black point and a soft shoulder.
+      float body = smoothstep(.025,.65,lightness);
+      vec2 edge = vUv - .5;
+      float falloff = 1. - .14*smoothstep(.06,.5,dot(edge,edge));
+      base *= mix(vec3(.86,.94,1.035),vec3(1.19,1.14,1.06),body)*falloff;
+      gl_FragColor.rgb = base + .085*(base-vec3(dot(base,vec3(.2126,.7152,.0722))));
+    `);
     composer.addPass(passes.output);
     // per-theater grade on the display-referred image (design-spec §2.4: AgX, then a 3D LUT)
     if (p.lut && CONFIG.render.lut !== false) {
@@ -481,7 +513,12 @@ export class Renderer {
       }
     }
     this.setSun(L.sunAzimuth, L.sunElevation, L.sunColor, L.sunIntensity);
-    this.hemi.color.set(L.hemiSky);
+    // Low sun gives a warm key and cooler skylight. Leave authored night
+    // illumination alone so practical lights continue to define the scene.
+    const warmth = L.night ? 0 : THREE.MathUtils.clamp((65-L.sunElevation)/50, 0, 1);
+    this.sun.color.multiply(new THREE.Color(1, 1-.075*warmth, 1-.19*warmth));
+    this.sun.intensity *= 1 + .27*warmth;
+    this.hemi.color.set(L.hemiSky).multiply(new THREE.Color(1-.13*warmth, 1, 1+.18*warmth));
     this.hemi.groundColor.set(L.hemiGround);
     this.hemi.intensity = L.hemiIntensity;
     this.setExposure(L.exposure ?? 1);
@@ -765,6 +802,29 @@ export class Renderer {
     this.resize();
   }
 
+  // Keep all consumers (including water) on the same physical fog range.
+  updateHorizon(view) {
+    const sky = this.horizon, fog = this.scene.fog;
+    const mix = view.shoulder?.mix || 0;
+    if (!mix && !sky.visible) return;
+    sky.visible = mix > 0;
+    if (sky.visible) {
+      sky.position.copy(view.camera.position);
+      sky.scale.setScalar(view.camera.far * 0.9);
+      const u = sky.material.uniforms;
+      u.haze.value.copy(fog?.color || this.hemi.color);
+      u.night.value = this.theater?.night ? 1 : 0;
+    }
+    if (fog && this.fogSpec) {
+      const d = mix ? view.shoulder.focus.distanceTo(view.camera.position) : CONFIG.camera.distance;
+      const t = mix*mix*(3-2*mix);
+      fog.near = d + THREE.MathUtils.lerp(this.fogSpec.near-60, 3, t);
+      fog.far = d + THREE.MathUtils.lerp(this.fogSpec.far, 74, t);
+    }
+    // GTAO compiles against the tactical depth projection.
+    if (this.passes.ao) this.passes.ao.enabled = !sky.visible;
+  }
+
   /** Resize canvas, composer and passes to the container. */
   resize() {
     const w = Math.max(1, this.container.clientWidth || window.innerWidth);
@@ -909,6 +969,8 @@ export class Renderer {
     this.composer?.dispose();
     this._envRT?.dispose();
     this.pmrem.dispose();
+    this.horizon.geometry.dispose();
+    this.horizon.material.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

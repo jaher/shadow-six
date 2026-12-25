@@ -1,0 +1,56 @@
+/** Exercise the real canvas handlers. Drive frames explicitly for slow software WebGL. */
+export const timeout = 540_000;
+
+export default async function shoulder(page, t) {
+  await page.setViewportSize({ width: 840, height: 550 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  const touch = (type, ...xs) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: xs.map((x, id) => ({ x, y: 260, id })),
+  });
+  const pinch = async (from, to) => {
+    await touch('touchStart', 420 - from);
+    await touch('touchStart', 420 - from, 420 + from);
+    for (let i = 1; i <= 4; i++) {
+      const d = from + (to - from) * i / 4;
+      await touch('touchMove', 420 - d, 420 + d);
+    }
+    await touch('touchEnd');
+  };
+  const before = await page.evaluate(async () => {
+    const api = window.__game, g = api.game;
+    g.stop();
+    api.setPreset('medium');
+    await api.loadMission('m01');
+    api.start();
+    g.cameraController.setZoom(2);
+    g.render(.6);
+    return [g.renderer.scene.fog.near, g.renderer.scene.fog.far];
+  });
+  const state = () => page.evaluate(() => {
+    const g = window.__game.game;
+    g.render(.6);
+    const { camera, horizon, scene } = g.renderer;
+    const u = g.input.selection[0];
+    return { yaw: g.cameraController.shoulder?.yaw, sky: horizon.visible,
+      perspective: camera.isPerspectiveCamera, x: u.x, z: u.z, fog: [scene.fog.near, scene.fog.far] };
+  });
+  await pinch(70, 120);
+  const inside = await state();
+  t(inside.sky && inside.perspective, 'spread enters perspective');
+  t(inside.fog[1] < before[1], 'fog follows the shorter lens distance');
+  await touch('touchStart', 400);
+  await touch('touchMove', 440);
+  await touch('touchMove', 480);
+  await touch('touchEnd');
+  t(Math.abs((await state()).yaw - inside.yaw) > .1, 'one finger orbits');
+  await page.keyboard.down('w');
+  await page.evaluate(() => window.__game.advance(.8));
+  await page.keyboard.up('w');
+  const moved = await state();
+  t(Math.hypot(moved.x - inside.x, moved.z - inside.z) > .4, 'W moves the commando');
+  await pinch(110, 80);
+  const outside = await state();
+  t(!outside.sky && !outside.perspective, 'pinch returns to tactical');
+  t(outside.fog.every((n, i) => n === before[i]), 'tactical fog restored');
+}

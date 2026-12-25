@@ -148,6 +148,36 @@ function surfaceY(world, x, z) {
   return e + g;
 }
 
+// A small contact penumbra stays under the squad even at low sun angles
+// where the shadow map bias lifts an ankle off the ground. One draw, no
+// texture or depth copy. The world depth hides it behind walls and roofs.
+function footingMesh() {
+  const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+    vertexShader: `
+      varying vec2 disc;
+      void main() {
+        disc = uv * 2. - 1.;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      varying vec2 disc;
+      void main() {
+        float edge = max(0., 1. - dot(disc,disc));
+        gl_FragColor = vec4(.009,.013,.024,.52*edge*edge);
+      }`,
+  });
+  const mesh = new THREE.InstancedMesh(plane, material, 8);
+  mesh.name = 'Squad contact shadows';
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  return mesh;
+}
+
+const footprint = new THREE.Matrix4(), footSize = new THREE.Vector3();
+
 export class Selection {
   /**
    * @param {THREE.Scene} decalScene depth-tested ground-decal scene (Renderer.decalScene)
@@ -156,6 +186,8 @@ export class Selection {
     this.scene = decalScene;
     this.group = new THREE.Group();
     this.group.name = 'selection';
+    this.feet = footingMesh();
+    this.group.add(this.feet);
     this.group.renderOrder = 10;
     this.scene.add(this.group);
     // canvases for the chess profile: the pulse's full radius range plus the glow margin (≈1.2 half-widths)
@@ -200,6 +232,7 @@ export class Selection {
   }
 
   detach() {
+    this.feet.count = 0;
     this.noise.detach();
     this.decoyWaves.detach();
     for (const off of this._offs) off();
@@ -389,6 +422,18 @@ export class Selection {
     else this.bcd?.update(null);
     this.noise.update(dt);
     this.decoyWaves.update(dt, alpha);
+    const feet = this.feet;
+    feet.count = 0;
+    if (w) for (const c of w.commandos) {
+      const pos = c.object3d?.position;
+      if (!pos || !c.alive || c.hidden || c.buried || c.vehicle || !c.object3d.visible ||
+          feet.count >= feet.instanceMatrix.count || waterColumn(w, pos.x, pos.z)) continue;
+      footprint.makeRotationY(-c.heading);
+      footprint.scale(footSize.set(c.isLow ? 1.85 : 1.05, 1, .8));
+      footprint.setPosition(pos.x, pos.y + .018, pos.z);
+      feet.setMatrixAt(feet.count++, footprint);
+    }
+    if (feet.count) feet.instanceMatrix.needsUpdate = true;
     const sel = w ? w.commandos.filter((c) => c.selected && c.alive) : [];
     const now = this.clock(), still = this._still();
     for (const c of this._selT.keys()) if (!sel.includes(c)) this._selT.delete(c);
@@ -462,6 +507,9 @@ export class Selection {
     this.decoyWaves.dispose();
     this.detach();
     this.scene.remove(this.group);
+    this.feet.dispose();
+    this.feet.geometry.dispose();
+    this.feet.material.dispose();
     this.ringGeo.dispose();
     this.markerGeo.dispose();
     for (const r of this.rings) {

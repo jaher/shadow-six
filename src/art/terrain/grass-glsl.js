@@ -89,7 +89,8 @@ vec3 grassPos(vec3 p, inout vec3 n) {
   col = mix(col, vec3(0.36, 0.39, 0.43), uFrost * smoothstep(0.3, 1.0, t) * (0.4 + 0.6 * mzS.g));
   col *= 1.0 + min(wS.z, 1.0) * 0.16 * t * uWindStr;                 // silvery sheen as a gust front sweeps the field
   col = mix(col, vec3(0.12, 0.012, 0.008) * (0.7 + 0.6 * iScl.z), texture(tBloodG, wp * uMapG.zw).r * inMap * 0.85 * (0.35 + 0.65 * (1.0 - t * 0.6)));
-  vGCol = col;
+  // Light transmitted through thin blade tips, muted in frosted fields.
+  vGCol = col * mix(vec3(.81,.86,.89),vec3(1.24,1.13,.96),t * (1.-.35*uFrost));
   vGT = t;
   return r + iOff.xyz;
 }

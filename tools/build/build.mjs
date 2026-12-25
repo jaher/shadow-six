@@ -33,7 +33,7 @@ const t0 = Date.now();
 const log = (...a) => console.log(`[build ${((Date.now() - t0) / 1000).toFixed(1)}s]`, ...a);
 
 /** Git sha/date of the tree being built (falls back to CI env, then 'local'). */
-const ASSET_VERSION = "20261225.1";
+const ASSET_VERSION = "20261225.2";
 function buildInfo() {
   const git = (...a) => { try { return execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
   const sha = git('rev-parse', 'HEAD') || process.env.GITHUB_SHA || '';
