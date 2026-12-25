@@ -1338,6 +1338,7 @@ export class Game {
       // waits for the frame's one world-matrix update below (WaterSystem.mirrorLater / renderMirror)
       const ws = w.water?.system;
       if (ws) ws.mirrorLater = true;
+      w.nearDressing?.(this.renderer.camera, w.time);
       safe(() => this.mapHandle?.frame?.(animDt, this.renderer.camera, draw), 'terrain frame');
       if (this.ladders) safe(() => this._laddersFrame(w), 'ladders');
       this._updateCones();

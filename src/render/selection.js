@@ -145,7 +145,7 @@ export function ghostMaterial(mat, margin = GHOST_MARGIN) {
 /** Surface height (m) at a point: raised walkable cells (roofs) + visual ground relief / bridge decks. */
 function surfaceY(world, x, z) {
   const e = world?.grid?.elevAt ? world.grid.elevAt(x, z) : 0;
-  const g = typeof world?.groundY === 'function' ? world.groundY(x, z) || 0 : 0;
+  const g = (world?.drawGroundY ?? world?.groundY)?.call(world, x, z) || 0;
   return e + g;
 }
 
@@ -317,7 +317,7 @@ export class Selection {
 
   /** Bend ring `r` (centred at x,z) over the visual ground relief; flat where there is none (roofs, water). */
   _conform(r, x, z) {
-    const w = this.world, gy = typeof w?.groundY === 'function' ? w.groundY : null;
+    const w = this.world, gy = w?.drawGroundY ?? w?.groundY;
     const key = gy ? `${x.toFixed(2)},${z.toFixed(2)}` : 'flat';
     if (r.userData.key === key) return;
     r.userData.key = key;

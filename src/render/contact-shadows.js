@@ -51,8 +51,9 @@ export class ContactShadows extends THREE.InstancedMesh {
     ankle.setFromMatrixPosition(foot.matrixWorld);
     const dx = toe.x - ankle.x, dz = toe.z - ankle.z, length = Math.hypot(dx, dz);
     if (length < .02 || Math.hypot(toe.x - pos.x, toe.z - pos.z) > 1) return;
-    const atToe = world.groundY(toe.x, toe.z), atHeel = world.groundY(ankle.x, ankle.z);
-    const y = pos.y + atToe - world.groundY(pos.x, pos.z);
+    const ground = world.drawGroundY ?? world.groundY;
+    const atToe = ground.call(world, toe.x, toe.z), atHeel = ground.call(world, ankle.x, ankle.z);
+    const y = pos.y + atToe - ground.call(world, pos.x, pos.z);
     const weight = 1 - THREE.MathUtils.smoothstep(toe.y - y, .035, .23);
     if (!weight || Math.abs(atHeel - atToe) > .11) return;
     // Centre between the heel and toe. Follow the slope along the sole.

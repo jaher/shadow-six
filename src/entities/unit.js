@@ -857,16 +857,17 @@ export class Unit extends Entity {
    * instead of kicking through its edge (the feet ring of world.groundY covers the soles and the short stride).
    */
   syncTransform(alpha = 1) {
-    super.syncTransform(alpha);
     const o = this.object3d, w = this.world;
+    const ground = this.vehicle || this._ladder || this._climb || this.underwater ? w?.groundY : (w?.drawGroundY ?? w?.groundY);
+    super.syncTransform(alpha, ground);
     if (o && this._pitched) { o.rotation.x = 0; this._pitched = false; }
-    if (o && (this.stance === 'crawl' || this.stance === 'downed') && this.alive && typeof w?.groundY === 'function' && !this.vehicle) { this._lift = null; return this._crawlOverSteps(o, w); }
+    if (o && (this.stance === 'crawl' || this.stance === 'downed') && this.alive && typeof w?.groundY === 'function' && !this.vehicle) { this._lift = null; return this._crawlOverSteps(o, w, ground); }
     if (!o || typeof w?.groundY !== 'function' || LOW_STANCES.has(this.stance) || this._climb || this._ladder || this.vehicle) { this._lift = null; return; }
     if (this._moving) {
       const run = this.moveMode === 'run', reach = run ? RUN_REACH : WALK_REACH, heel = run ? RUN_HEEL : WALK_HEEL;
-      const x = o.position.x, z = o.position.z, c = Math.cos(this.heading), s = Math.sin(this.heading), g0 = w.groundY(x, z) || 0;
+      const x = o.position.x, z = o.position.z, c = Math.cos(this.heading), s = Math.sin(this.heading), g0 = ground.call(w, x, z) || 0;
       let lift = 0;
-      for (const d of [-reach, reach]) lift = Math.max(lift, (w.groundY(x + c * d, z + s * d) || 0) - g0 - heel);
+      for (const d of [-reach, reach]) lift = Math.max(lift, (ground.call(w, x + c * d, z + s * d) || 0) - g0 - heel);
       if (lift > 0) o.position.y += Math.min(lift, 0.3);
     }
     this._easeLift(o, alpha);
@@ -933,9 +934,9 @@ export class Unit extends Entity {
    * (a low surface ≤ STEP_RISE m up) the hips stay on the ground while his head or an arm would go into its side.
    * The body rises and pitches (≤ 12°, about his hips) just enough that every sample lies on what is under it.
    */
-  _crawlOverSteps(o, w) {
+  _crawlOverSteps(o, w, ground = w.groundY) {
     const g = w.grid, x = o.position.x, z = o.position.z, h = this.heading, c = Math.cos(h), s = Math.sin(h);
-    const surf = (px, pz) => (g?.elevAt ? g.elevAt(px, pz) || 0 : 0) + (w.groundY(px, pz) || 0);
+    const surf = (px, pz) => (g?.elevAt ? g.elevAt(px, pz) || 0 : 0) + (ground.call(w, px, pz) || 0);
     const y0 = surf(x, z), need = [];
     let up = false;
     for (const a of CRAWL_SAMPLES) for (const v of a > 0.2 && a < 0.7 ? CRAWL_ARMS : [-0.25, 0, 0.25]) {

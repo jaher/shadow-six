@@ -23,6 +23,32 @@ const triSet = (geo, start = 0, count = geo.index.count) => {
   return s;
 };
 
+test('chunkMesh: quantized city coordinates are decoded before binning and culling', () => {
+  const geo = new THREE.BufferGeometry();
+  const data = new THREE.InterleavedBuffer(new Int16Array([
+    8, -32768, 0, -20000, 8, -32767, 0, -20100, 8, -32760, 0, -20000,
+    8,  20000, 0,  19000, 8,  20000, 0,  19100, 8,  20100, 0,  19000,
+  ]), 4);
+  const pos = new THREE.InterleavedBufferAttribute(data, 3, 1, true);
+  geo.setAttribute('position', pos);
+  geo.setIndex([0, 1, 2, 3, 4, 5]);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial());
+  mesh.scale.setScalar(128);
+  mesh.position.set(132, 5, 100);
+  const rows = chunkMesh(mesh, { cell: 24, pad: 0 });
+  assert.equal(rows.length, 2);
+  const point = new THREE.Vector3();
+  for (const r of rows) for (const c of r.__row.cells) {
+    for (let i = c.start; i < c.start + c.count; i++) {
+      point.fromBufferAttribute(pos, geo.index.getX(i));
+      assert.ok(c.box.containsPoint(point));
+      point.applyMatrix4(mesh.matrixWorld);
+      assert.equal(c.cx, Math.floor(point.x / 24));
+      assert.equal(c.cz, Math.floor(point.z / 24));
+    }
+  }
+});
+
 test('chunkMesh: rows of cells cover every triangle once, cells hold their triangles; proxy not drawn, raycasts once', () => {
   const geo = plane();
   const before = triSet(geo).sort();

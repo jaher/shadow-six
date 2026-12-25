@@ -2420,7 +2420,7 @@ export async function buildParisRealCivilians(
     const diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     return a + diff * t;
   };
-  const tGroundY = () => (typeof world.terrain?.groundY === 'function' ? world.terrain.groundY : null);
+  const tGroundY = () => world.drawGroundY ?? (typeof world.terrain?.groundY === 'function' ? world.terrain.groundY : null);
   const frustum = new THREE.Frustum();
   const projScreenMat = new THREE.Matrix4();
   const testSphere = new THREE.Sphere(new THREE.Vector3(), 2.8);
