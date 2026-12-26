@@ -49,6 +49,7 @@ import { separateCoplanar } from './coplanar-split.js';
 import { twoSided, CLOTH_MATERIAL } from './two-sided.js';
 import { shellTwoSided } from './ruin-dress.js';
 import { fixRoofUVs } from './roof-uv-fix.js';
+import { collapseTerrace } from './collapsed-terrace.js';
 
 /**
  * Assets whose coplanar overlapping faces are separated at load (tools/art/zfight.mjs findings); `crossings`: also the
@@ -397,5 +398,6 @@ export function applyAssetFixups(root, name, lod, base = 'assets/', meta = null,
   if (COPLANAR_SPLIT.has(name) && separateCoplanar(root, { crossings: false, ...COPLANAR_SPLIT.get(name) }).moved) out.push('coplanar-split'); // last: on the final faces
   if (fixCoplanarParts(root, name)) out.push('coplanar-near');
   if (fixRoofUVs(root)) out.push('roof-uv'); // repair shredded LOD1/LOD2 decimation UVs and rotated/stretched LOD0 roof UVs
+  if (collapseTerrace(root, name)) out.push('collapsed-terrace');
   return out;
 }
