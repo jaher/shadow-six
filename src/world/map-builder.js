@@ -2396,7 +2396,12 @@ export function* buildMapGen(world, mission, opts = {}) {
           const v = surfN.get(key);
           if (v !== undefined && v > floorY && v - floorY <= SURF_TIER_MAX
             && surfN.has((si + 1) * 131072 + sj) && surfN.has((si - 1) * 131072 + sj) && surfN.has(si * 131072 + sj + 1) && surfN.has(si * 131072 + sj - 1)) {
-            return e > 0.05 ? Math.max(0, v - e) : v;
+            // The same stamp includes the sloping sides of bunker skirts.
+            // Follow kerbs, but don't pull the cone up a prop then drop it
+            // an entire tier when the next sample exceeds SURF_TIER_MAX.
+            // Decks, roads, ramps and actual terrain keep their full relief.
+            const skin = Math.min(v, floorY + 0.10);
+            return e > 0.05 ? Math.max(0, skin - e) : skin;
           }
         }
       }

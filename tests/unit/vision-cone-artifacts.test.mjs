@@ -172,3 +172,62 @@ test('map-builder: lifted plateau low surfaces never leak onto e=0 cells, and wa
   assert.ok(w.coneGroundY(25, 55) >= WATER_LEVEL - 1e-6, `off-map coastal apron clamped >= WATER_LEVEL (${w.coneGroundY(25, 55)})`);
   h.dispose();
 });
+
+test('vision cone: differently clipped wedges agree on the entire shared kerb edge', () => {
+  const w = new World({ size: [30, 30] });
+  w.coneGroundY = (x) => x >= 12.5 ? 0.162 : 0;
+  const vc = new VisionCone(guard(w), w);
+  // Two neighbouring sight spans clipped by different obstacles. The ray
+  // between them is 5.2 m long, with a raised pavement part way along.
+  const fan = {
+    cone: { x: 10, z: 10 }, angles: [-0.1, 0, 0.1],
+    spans: [4.1, 5.2, 7.7].map(r1 => [{ k: 0, r0: 0, r1 }]),
+  };
+  const o = { a: new Float32Array(512), l: new Float32Array(192), n: 0 };
+  function edge(wedges) {
+    const start = o.n;
+    wedges.next();
+    const points = new Map();
+    for (let i = start; i < o.n; i += 3) {
+      if (o.a[i + 2] === 10) points.set(o.a[i], o.a[i + 1]);
+    }
+    return [...points];
+  }
+  for (const pitch of [1, 2]) {
+    const iter = vc._meshSteps(fan, w, w.grid, o, pitch);
+    const left = edge(iter), right = edge(iter);
+    assert.ok(left.length >= 4 && left.at(-1)[1] > left[0][1] + 0.15);
+    assert.deepEqual(left, right);
+  }
+  vc.dispose();
+});
+
+test('vision cone: spans collapsed to one float at an elevated post cover no ground', () => {
+  const w = new World({ size: [130, 50] });
+  const vc = new VisionCone(guard(w, { x: 104, z: 24, heading: 0 }), w);
+  vc.update();
+  // At E01 ct1, the standing and crawling cuts are less than a micrometre
+  // apart. All three positions can collapse at world coordinates above 100.
+  const o = vc._b;
+  o.n = 9;
+  o.a.set([104, 0, 24, 104 + 1e-7, 0, 24, 104, 0, 24 + 1e-7]);
+  assert.equal(vc.drawnAt(108, 24), null);
+  assert.equal(vc.drawnAt(104, 24), null);
+  vc.dispose();
+});
+
+test('vision cone: night grading preserves the two ranges and their relative brightness', () => {
+  const w = new World({ size: [40, 40], mission: { lighting: { lut: 'night' } } });
+  const vc = new VisionCone(guard(w), w);
+  vc.update();
+  const night = vc.drawnWindow();
+  const a = vc.nearMesh.material, b = vc.farMesh.material;
+  const near = a.color.clone(), far = b.color.clone(), alpha = a.opacity;
+  w.mission.lighting.lut = 'norway';
+  vc.update();
+  assert.ok(near.g > far.g && far.g > 0 && near.g < a.color.g);
+  assert.ok(Math.abs(near.g / far.g - a.color.g / b.color.g) < 1e-6);
+  assert.equal(alpha, a.opacity);
+  assert.deepEqual(night, vc.drawnWindow());
+  vc.dispose();
+});

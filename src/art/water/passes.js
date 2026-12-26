@@ -75,7 +75,9 @@ export class WaterPass extends Pass {
     if (mask) { const c = s.camera; u.camNear.value = c.near; u.camFar.value = c.far; u.ortho.value = c.isOrthographicCamera ? 1 : 0; }
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
     const ac = renderer.autoClear; renderer.autoClear = false;
-    renderer.clear(true, true, false);
+    // The direct cone path claims stencil bits. Never inherit claims from
+    // the previous frame on water (including the scope's second target).
+    renderer.clear(true, true, !!writeBuffer?.stencilBuffer);
     this.copy.render(renderer);
     if (depth && s.waterScene.children.length && s.frames > 0) { // not before the first update() (inputs unset)
       s._frameUniforms(readBuffer, depth);

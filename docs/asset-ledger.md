@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–34 • 26 December 2026
+## Passes 27–37 • 26 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -172,6 +172,14 @@ Audit all 31 maps using the [spawn register](materials/vehicle-maps.tsv). Of 140
 
 **Geometry and materials.** At 1.45 display zoom the projected link pitch is about seven reference pixels. A 10% hysteresis band and 0.2 s complementary mask preserve the outline through the transition. Both levels retain the opening, gun angle, tipped rims and dropped chain. The seven near meshes have fewer than 60,000 triangles apiece and their distant versions stay below 6,500. Use a single [burned steel set](materials/README.md#heat-damage-on-armoured-vehicles) in place of separate large paint atlases. The six source images cost 1.50 credits. No change to impact, blast, movement or gameplay measurements.
 
+### Lines of sight • pass 37
+
+The [coverage table](materials/vision.tsv) counts every enemy with a sight profile at spawn, including the two sandboxes. The camera gallery is separate, under `/workspace/graphics-proof/37-vision/`. Keep these two checks distinct.
+
+- **Simulation.** On each build, sample every initial position at 0, 1.72 and 3.44 s of head sweep. Test 21%, 45%, 61%, 87% and 104% of the current far radius at −110%, −74%, −40%, 14%, 71% and 95% of the half-angle. Skip off-map and blocked points. Compare the window and both standing and crawling decisions against `2145af77`. All 3,441 windows and 166,770 sight results agree.
+- **Mesh.** Count each of the 83,385 sample locations once if either the presence of the sector or its near band differs from the corresponding standing or crawling test. The CPU check used to accept a span at E01 ct1 rounded to a single point even though the GPU skipped it. Excluding those reduces the count by 41. Changes to the drape account for the remaining net reduction of 22. All 134 remaining disagreements have a different band, block or elevation in the eight samples 25 cm around the point. These include two new cases at M07 e11. Retain the empty windows at six E08 elevated posts on both versions. Review cliffs and walls in M21 and M12 first.
+- **Screen.** Compare the M15 market kerb, lamp, boots and river at the three distances, M03 bank against rock and snow, M11 overlapping guards, M07 rails, M16 tree cover, M21 elevated levels, M04 coast and E02 night. The offscreen depth check works in the main view. The magnifier, split canvas and guards with different alert colours still use direct stencil draws. Subpixel glints can persist on small toes and wire. The M15 sentry's hem intersects his legs in a close cutaway. Keep the failed street and snow trials in the gallery.
+
 ### Credit ledger
 
 Billing is per source, shared across all rows that use it. The first tile and effects sources cost 0.5 Higgsfield credit each. The face studies cost 0.12 each. No game captures, retries of read-only status checks or local derivatives are billed.
@@ -197,8 +205,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Snow and shore | Wind crust, gneiss, wet sand and limestone for the next pass | 1 | 979.33 |
 | Mission dispatch recovery | Reused 33 illustrations across the 31 pages | 0 | 979.33 |
 | Burnt armour | Four shape studies and two included surface scans | 1.5 | 977.83 |
+| Sight overlays | Computed from sight rays and scene depth | 0 | 977.83 |
 
 ### Shot rotation
+
+37 follows the M03 rock toe to the M15 market, M11 compound and E02 sentries. Next compare the title, operation list and preferences on wide, folded and portrait displays. Return to the M08 ridges and M11 roads.
 
 36 moves from the M04 crossing to M09 camp, M10 wheels and M20 troop compartment. Next compare vision cones on varied ground and cover, then the main menu and the M08/M11 terrain work. Retain the follow-ups for rock, beaches, foliage, characters, barrels, intact armour and watercraft.
 

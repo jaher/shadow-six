@@ -349,8 +349,11 @@ export class ScopeMagnifier {
     this._img.ok = false; // a new target: nothing to reuse
     this.size = size;
     const mk = (depthTexture) => {
-      const rt = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: true });
-      if (depthTexture) { rt.depthTexture = new THREE.DepthTexture(size, size); rt.depthTexture.type = THREE.UnsignedIntType; }
+      const rt = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: true, stencilBuffer: true });
+      if (depthTexture) {
+        rt.depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedInt248Type);
+        rt.depthTexture.format = THREE.DepthStencilFormat;
+      }
       rt.texture.name = 'scope-lens';
       return rt;
     };

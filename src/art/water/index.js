@@ -14,7 +14,7 @@
  * WaterPass (copy colour+depth, draw water sampling both) → GTAO → bloom → output → AA].
  */
 import * as THREE from 'three';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GroundDecalPass } from '../../render/cone-pass.js';
 import { DepthStashPass, WaterPass, LateFxPass, ensureDepthTextures, FX_LAYER } from './passes.js';
 import { captureHeights, captureHeightsAsync, captureMaterial } from './fields.js';
 import { FFTOcean, FFT_PERIOD } from './fft.js';
@@ -187,7 +187,7 @@ export class WaterSystem {
       // they are depth-tested against the world + water surface and are no longer darkened by AO
       if (this.opts.lateDecals && passes && passes.decals && eng.decalScene) {
         passes.decals.enabled = false;
-        const dp = new RenderPass(eng.decalScene, eng.camera); dp.clear = false; passes.lateDecals = dp;
+        const dp = new GroundDecalPass(eng.decalScene, eng.camera); passes.lateDecals = dp;
         return [this.pass, dp, this.fxPass];
       }
       return [this.pass, this.fxPass];

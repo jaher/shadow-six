@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GroundDecalPass } from '../render/cone-pass.js';
 import { SceneryCurves } from '../art/curved-mesh.js';
 import { fitViewFog, horizon } from './horizon.js';
 import { filmOutput, setFilm } from './film.js';
@@ -219,7 +220,7 @@ export class Renderer {
       antialias: false, // AA is done in post (FXAA/SMAA)
       powerPreference: 'high-performance',
       preserveDrawingBuffer: !!opts.preserveDrawingBuffer,
-      stencil: false,
+      stencil: true, // split views draw the two cone bands directly to the canvas
     });
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = TONE_MAPPINGS[opts.toneMapping || CONFIG.render.toneMapping] ?? THREE.AgXToneMapping;
@@ -397,7 +398,7 @@ export class Renderer {
     // The composer target carries a stencil buffer, its depth pre-attached as a depth-stencil texture: the
     // water / VFX passes attach a PLAIN depth texture to any composer target that lacks one (they guard on
     // rt.depthTexture), and a plain depth attachment leaves the framebuffer with no stencil at all. The vision
-    // cones' two-tier union is resolved in this stencil (render/vision-cone.js, coneMaterial).
+    // cones use this stencil when guards have different alert palettes (render/vision-cone.js).
     const crt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, stencilBuffer: true });
     crt.depthTexture = new THREE.DepthTexture(size.x, size.y);
     crt.depthTexture.format = THREE.DepthStencilFormat;
@@ -407,8 +408,7 @@ export class Renderer {
     passes.render = new RenderPass(this.scene, this.camera);
     composer.addPass(passes.render);
     // decals share the world's depth buffer (same read buffer, no clear) → occluded by world geometry
-    passes.decals = new RenderPass(this.decalScene, this.camera);
-    passes.decals.clear = false;
+    passes.decals = new GroundDecalPass(this.decalScene, this.camera);
     composer.addPass(passes.decals);
     this._runPostHooks('afterWorld', composer, passes);
     // x-ray silhouettes need the world depth still bound to the read buffer → right after the world

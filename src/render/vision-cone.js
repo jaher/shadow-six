@@ -20,7 +20,7 @@
  * its edge, at most TURN_LAG behind his head (then the rebuild finishes at once): a cone is never drawn with a slice
  * missing (they blinked at the missions' openings, user 2026-11-08).
  *
- * Look [EXE]: flat 50% alpha, hard edges, BEL palette green (#02BC6F near / #07675A far) or desert orange
+ * Look: 50% interior alpha, filtered edges, BEL palette green (#02BC6F near / #07675A far) or desert orange
  * (#D26E02 / #6B4C01) from mission.coneColors; ground layer (Renderer.decalScene: depth-tested, so trees,
  * roofs and tall props draw over it), DRAPED over the drawn ground (grid elev + world.groundY relief, sliced every
  * 1 m) so the terrain's undulation never hides it (user 2026-10-11). No colour change by alert level unless
@@ -31,6 +31,7 @@
 
 import * as THREE from 'three';
 import { ownerHeight } from '../world/placement.js';
+import { registerSector, windowGLSL } from './cone-pass.js';
 import { CONFIG } from '../config.js';
 import { coneAt, headTheta, ellipseFar, probe as probeCone, postOwner, levelHides, targetHeight, lowCoverMode } from '../ai/perception.js';
 
@@ -441,8 +442,8 @@ function coneMaterial(u, kind) {
   // ground, identical to a dark-only pixel. The far (light) fragments draw after and pass only where the
   // stencil is still 0 (Equal test against bits 0-1), incrementing the claim as they paint — a light pixel is
   // likewise one light blend, and a light fragment can never touch a dark-claimed or light-claimed pixel.
-  // A target with no stencil buffer (bare canvas, the scope magnifier) skips the test entirely and the cones
-  // blend exactly as they did before this.
+  // This fallback serves split views, the scope and guards with different
+  // alert colours. The main view usually combines both bands in GroundDecalPass.
   mat.stencilWrite = true;
   mat.stencilFail = THREE.KeepStencilOp;
   mat.stencilZFail = THREE.KeepStencilOp;
@@ -464,13 +465,11 @@ function coneMaterial(u, kind) {
       .replace('#include <common>', '#include <common>\nattribute float lowVis;\nvarying float vLowVis;\nvarying vec2 vConeXZ;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLowVis = lowVis;\nvConeXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec2 uApex;\nuniform float uHead, uHalf, uNear, uFar, uKind;\nvarying float vLowVis;\nvarying vec2 vConeXZ;')
+      .replace('#include <common>', '#include <common>\n' + windowGLSL + '\nuniform float uKind;\nvarying vec2 vConeXZ;')
       .replace('void main() {', `void main() {
-  vec2 cdv = vConeXZ - uApex; float cdd = length(cdv);
-  float cda = atan(cdv.y, cdv.x) - uHead; cda -= 6.283185307179586 * floor((cda + 3.141592653589793) / 6.283185307179586);
-  if (cdd > uFar || (cdd > 1e-4 && abs(cda) > uHalf)) discard;
-  bool cNear = vLowVis > 0.5 && cdd <= uNear;
-  if ((uKind < 0.5) != cNear) discard;`);
+  vec2 weight = bands(vConeXZ);
+  if (weight.x <= 0.0 || ((uKind < 0.5) != (weight.y >= 0.5))) discard;`)
+      .replace('#include <opaque_fragment>', 'diffuseColor.a *= weight.x;\n#include <opaque_fragment>');
   };
   mat.customProgramCacheKey = () => 'vision-cone-sector';
   return mat;
@@ -506,6 +505,8 @@ export class VisionCone {
     this.nearMesh.frustumCulled = this.farMesh.frustumCulled = false;
     this.group.add(this.farMesh, this.nearMesh);
     this.object3d = this.group;
+    this.lift = Y;
+    registerSector(this.group, this);
     this.highlight = false;
     this._colorKey = null;
     /** The built sector {x, z, vy, el, gv, a0, a1, reach}, or null. */
@@ -741,13 +742,17 @@ export class VisionCone {
           if (hits === 1 && back === 1) { r0a = sa0.r0; r1a = sa0.r1; r0b = b.r0; r1b = b.r1; } else { const lo = Math.max(sa0.r0, b.r0), hi = Math.min(sa0.r1, b.r1); r0a = lo; r1a = hi; r0b = lo; r1b = hi; }
           const lv = sa0.k === NEAR ? 1 : 0;
           const fineHere = C && (segNearCircles(C, ex + ca * r0a, ez + sa * r0a, ex + ca * r1a, ez + sa * r1a) || segNearCircles(C, ex + cb * r0b, ez + sb * r0b, ex + cb * r1b, ez + sb * r1b));
-          const m = fineHere ? Math.max(1, Math.min(256, Math.ceil(Math.max(r1a - r0a, r1b - r0b) / Math.min(slice, SLICE_FINE))))
-            : Math.max(1, Math.min(64, Math.ceil(Math.max(r1a - r0a, r1b - r0b) / slice)));
+          // Fixed distances on each shared ray. Dividing both sides of a
+          // wedge by its longer side's slice count gave the next wedge a
+          // different height profile on the SAME ray (cracks at kerbs).
+          const pitch = fineHere ? Math.min(slice, SLICE_FINE) : slice;
+          const m = Math.max(1, Math.min(fineHere ? 256 : 64, Math.ceil(Math.max(r1a - r0a, r1b - r0b) / pitch)));
           // corners carried from one slice to the next: each ground height is looked up once
           let Ax = ex + ca * r0a, Az = ez + sa * r0a, Bx = ex + cb * r0b, Bz = ez + sb * r0b;
           let yA = hAt(Ax, Az), yB = hAt(Bx, Bz);
           for (let q = 1; q <= m; q++) {
-            const uu = q / m, ra = r0a + (r1a - r0a) * uu, rb = r0b + (r1b - r0b) * uu;
+            const ra = q === m ? r1a : Math.min(r1a, r0a + q * pitch);
+            const rb = q === m ? r1b : Math.min(r1b, r0b + q * pitch);
             const Cx = ex + ca * ra, Cz = ez + sa * ra, Dx = ex + cb * rb, Dz = ez + sb * rb;
             const yC = hAt(Cx, Cz), yD = hAt(Dx, Dz);
             if (hasRelief) {
@@ -834,6 +839,9 @@ export class VisionCone {
     let hit = -1;
     for (let t = 0; t < o.n; t += 9) {
       const x0 = A[t], z0 = A[t + 2], x1 = A[t + 3], z1 = A[t + 5], x2 = A[t + 6], z2 = A[t + 8];
+      // Sub-mm cuts at a tower foot can round all three corners to
+      // one point. Such a point would pass every half-plane test below.
+      if (x0 === x1 && x1 === x2 && z0 === z1 && z1 === z2) continue;
       const d0 = (px - x1) * (z0 - z1) - (x0 - x1) * (pz - z1), d1 = (px - x2) * (z1 - z2) - (x1 - x2) * (pz - z2), d2 = (px - x0) * (z2 - z0) - (x2 - x0) * (pz - z0);
       if (((d0 < 0) || (d1 < 0) || (d2 < 0)) && ((d0 > 0) || (d1 > 0) || (d2 > 0))) continue;
       hit = Math.max(hit, o.l[t / 3]);
@@ -847,8 +855,10 @@ export class VisionCone {
   _setColor(enemy) {
     const tint = this.opts.alertTint ?? CONFIG.stealth.alertTint;
     const lvl = Math.max(0, Math.min(2, enemy.alertLevel | 0));
-    const pal = this.opts.palette || this.world?.mission?.coneColors || enemy.world?.mission?.coneColors || 'green';
-    const key = `${pal}|${tint ? lvl : 0}|${this.highlight}`;
+    const mission = this.world?.mission ?? enemy.world?.mission;
+    const pal = this.opts.palette || mission?.coneColors || 'green';
+    const night = mission?.lighting?.lut === 'night';
+    const key = `${pal}|${night}|${tint ? lvl : 0}|${this.highlight}`;
     if (key === this._colorKey) return;
     this._colorKey = key;
     const c = paletteColors(pal);
@@ -858,8 +868,11 @@ export class VisionCone {
       near = t;
       far = new THREE.Color(t).multiplyScalar(0.55).getHex();
     }
-    this.nearMesh.material.color.setHex(near);
-    this.farMesh.material.color.setHex(far);
+    // Night exposure lifts an unlit decal well above the street. Lower
+    // linear radiance on both bands together, preserving hue and opacity.
+    const scale = night ? 0.36 : 1;
+    this.nearMesh.material.color.setHex(near).multiplyScalar(scale);
+    this.farMesh.material.color.setHex(far).multiplyScalar(scale);
     const a = this.highlight ? CONFIG.stealth.spotterHighlight.alpha : CONFIG.stealth.coneAlpha;
     this.nearMesh.material.opacity = this.farMesh.material.opacity = a;
   }
