@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { nearHead } from './head-form.js';
 import { guestFace, profile } from './face.js';
+import { townBeret } from './beret.js';
 import { loadCharacter } from './characters/guests/charkit.js';
 import { crowdLod } from './detail-bands.js';
 import { compressTexture, gpuCompressor } from '../engine/gpu-compress.js';
@@ -1504,11 +1505,8 @@ export async function buildParisRealCivilians(
   const pocketShadR = makeConformedPocketGeo(-1, -0.112, -0.120, 0.0045);
   const waistSeamL  = makeConformedPocketGeo(1, -0.043, -0.050, 0.0045);
   const waistSeamR  = makeConformedPocketGeo(-1, -0.043, -0.050, 0.0045);
-  // REBUILT Round 56 Authentic Low Soft-Cloth Basque Beret:
-  // - Low flat-crowned profile clearing skull top cleanly (y_head = 0.173 > 0.155 -> ZERO skull poke-through, still HALF the old chef-hat height!)
-  // - Front brow band sits LOW down over forehead & ears (y_local = -0.016 -> y_head = 0.073) with oval Z fit (ZERO forehead clip!)
-  // - Rim folded INWARD in 3 distinct pinch-tucks so outline is genuinely irregular (ZERO smooth ellipse!)
-  // - Pronounced lopsided folded slump on viewer's right (+X temple) sagging BELOW the headband line & curling under (ZERO rigid tilt!)
+  // Subdivide the profile before forming the folds. A straight lathe
+  // segment from the band to the crown reads as a hard brim at eye level.
   const makeBasqueBeretGeo = () => {
     const profile = [
       new THREE.Vector2(0.095, -0.016), // snug oval headband pulled LOW over forehead & ears
@@ -1520,7 +1518,9 @@ export async function buildParisRealCivilians(
       new THREE.Vector2(0.036,  0.083), // flat soft top cloth
       new THREE.Vector2(0.001,  0.081), // subtle central cloth dimple (clears headCrownY by +1.7 cm!)
     ];
-    const geo = new THREE.LatheGeometry(profile, 64);
+    const arc = new THREE.CatmullRomCurve3(profile.map(v => new THREE.Vector3(v.x,v.y,0)));
+    const curved = arc.getPoints(28);
+    const geo = new THREE.LatheGeometry(curved, 64);
     const p = geo.attributes.position;
     const cols = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
@@ -1537,7 +1537,7 @@ export async function buildParisRealCivilians(
       const tuckM = Math.exp(-Math.pow(Math.atan2(Math.sin(ang - 1.44), Math.cos(ang - 1.44)) / 0.24, 2)); // front-center brow tuck
       const tuckR = Math.exp(-Math.pow(Math.atan2(Math.sin(ang - 0.78), Math.cos(ang - 0.78)) / 0.30, 2)); // viewer's right fold crease
       const pinchIn = rimBand * (tuckL * 0.017 + tuckM * 0.012 + tuckR * 0.015);
-      const rimRipple = crownW * (Math.sin(ang * 3.0 + 0.8) * 0.006 + Math.cos(ang * 5.0 - 0.4) * 0.004);
+      const rimRipple = Math.min(1, r0/.048) * crownW * (Math.sin(ang * 3.0 + 0.8) * 0.006 + Math.cos(ang * 5.0 - 0.4) * 0.004);
       const rScale = (r0 - pinchIn + rimRipple) / r0;
       x *= rScale;
       z *= rScale;
@@ -1561,20 +1561,27 @@ export async function buildParisRealCivilians(
       const dzFold = crownW * frontMask * (pouchMid * 0.017 - creaseLow * 0.009 - creaseHigh * 0.007);
       const dyFold = crownW * frontMask * (-pouchMid * 0.005) - templeSag;
       p.setXYZ(i, x, y + slumpY + dyFold, z + dzFold);
-      // Crisp baked wool-fold self-shadowing inside pinch-tucks & overhanging fold creases (0.16 dark crease vs 1.22 lit fold crest!)
-      const foldAO = 1.0
-        - crownW * frontMask * (creaseLow * 0.74 + creaseHigh * 0.48)
-        + crownW * frontMask * pouchMid * 0.24
-        - rimBand * (tuckL * 0.58 + tuckM * 0.52 + tuckR * 0.62)
-        - templeSag * 16.0;
-      const browAO = 0.68 + 0.32 * Math.min(1, Math.max(0, (y + 0.016) / 0.036));
-      const vShade = Math.max(0.16, Math.min(1.24, foldAO * browAO));
+      // Retain the felt colour in the troughs. The curved surface already receives the sun and sky.
+      const foldAO = 1
+        - crownW * frontMask * (.21*creaseLow + .12*creaseHigh)
+        - rimBand * (.17*tuckL + .14*tuckM + .18*tuckR)
+        - templeSag * 5;
+      const browAO = .78 + .22 * Math.min(1, Math.max(0, (y + .016) / .036));
+      const vShade = Math.max(.58, foldAO * browAO);
       cols[i * 3] = vShade;
       cols[i * 3 + 1] = vShade;
       cols[i * 3 + 2] = vShade;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     geo.computeVertexNormals();
+    // Lathe duplicates the UV seam. Average both sides after sculpting.
+    const normals = geo.attributes.normal, n = new THREE.Vector3(), m = new THREE.Vector3();
+    for (let i = 0; i < curved.length; i++) {
+      const j = p.count - curved.length + i;
+      n.fromBufferAttribute(normals,i).add(m.fromBufferAttribute(normals,j)).normalize();
+      normals.setXYZ(i,n.x,n.y,n.z);
+      normals.setXYZ(j,n.x,n.y,n.z);
+    }
     return geo;
   };
   const basqueBeretGeo = makeBasqueBeretGeo();
@@ -1909,49 +1916,7 @@ export async function buildParisRealCivilians(
     return m;
   };
 
-  // Authentic readable woven Parisian dark-slate herringbone wool felt beret PBR (bold twill weave + vertex-shaded fold depth surviving 2x render!)
-  const makeBeretFeltMat = () => {
-    if (typeof document === 'undefined') return beretBaked?.mat;
-    const S = 256;
-    const cD = document.createElement('canvas'); cD.width = cD.height = S;
-    const cN = document.createElement('canvas'); cN.width = cN.height = S;
-    const gD = cD.getContext('2d'), gN = cN.getContext('2d');
-    let bs = 194409;
-    const rnd = () => { bs = (bs * 16807) % 2147483647; return (bs & 0xffff) / 65536; };
-    gD.fillStyle = '#333e4e'; gD.fillRect(0, 0, S, S);
-    gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-    // Bold coarse woven wool felt herringbone/twill ribs clearly readable at 2x close-up!
-    for (let y = 0; y < S; y += 2) {
-      for (let x = 0; x < S; x += 2) {
-        const band = Math.floor(x / 20) % 2 === 0 ? 1 : -1;
-        const w = Math.sin((x * band + y) * 0.44);
-        const cross = Math.sin((x - y * band) * 0.36) * 0.35;
-        const v = w * 0.74 + cross * 0.26;
-        gD.fillStyle = v > 0 ? `rgba(156,174,198,${(v * 0.34).toFixed(2)})` : `rgba(12,16,24,${(-v * 0.42).toFixed(2)})`;
-        gD.fillRect(x, y, 2, 2);
-        const nx = Math.round(128 + Math.cos((x * band + y) * 0.44) * 68 * band);
-        const ny = Math.round(128 + Math.cos((x * band + y) * 0.44) * 68);
-        gN.fillStyle = `rgb(${nx},${ny},220)`;
-        gN.fillRect(x, y, 2, 2);
-      }
-    }
-    // Fine brushed wool felt micro-fibers layered softly over the twill weave
-    for (let i = 0; i < 2200; i++) {
-      const x = rnd() * S, y = rnd() * S, ang = rnd() * Math.PI * 2, len = 4.0 + rnd() * 8.5;
-      const hi = rnd() > 0.48;
-      gD.strokeStyle = hi ? `rgba(152,168,192,${(0.18 + rnd() * 0.16).toFixed(2)})` : `rgba(14,18,26,${(0.20 + rnd() * 0.18).toFixed(2)})`;
-      gD.lineWidth = 1.2 + rnd() * 1.2;
-      gD.beginPath(); gD.moveTo(x, y); gD.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); gD.stroke();
-    }
-    const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
-    const normalMap = new THREE.CanvasTexture(cN);
-    for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 5); t.anisotropy = 8; }
-    return new THREE.MeshStandardMaterial({
-      color: 0xffffff, map, normalMap, normalScale: new THREE.Vector2(2.2, 2.2), vertexColors: true,
-      roughness: 0.96, metalness: 0.0, emissive: 0x0d121a, emissiveIntensity: 0.10, name: 'paris:beret_felt',
-    });
-  };
-  const beretFeltMat = makeBeretFeltMat();
+  const beretFeltMat = townBeret();
   // Soft tucked curved wool cabillou tab lying naturally along the crown (with uniform vertex color to match beretFeltMat!)
   const cabillouGeo = new THREE.TubeGeometry(
     new THREE.QuadraticBezierCurve3(

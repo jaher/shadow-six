@@ -3,6 +3,7 @@
 // are relative to the Green Beret's eyes in his own bind frame, in mm.
 import * as THREE from 'three';
 import { fibreMap, fibreShader } from './fibre-map.js';
+import { addPortraitGrain } from './portrait-grain.js';
 
 export function beretGeometry(cap, eyeY, steps = 96) {
   const head = cap.skeleton.bones.findIndex(b => b.name === 'Head');
@@ -75,6 +76,9 @@ export function beretMaterial(detail = { value:1 }) {
       float wear = triplanarFibre(capPos*7.,w).b-.5;
       float felt = band.x;
       float fluff = dot(nap.rgb-.5,vec3(.8,.27,.68));
+      #ifdef FIELD_GRAIN
+        fluff = mix(fluff,scanGrain(capPos*8.3333,w).g,.76*felt);
+      #endif
       vec3 leather = vec3(.019,.013,.009);
       vec3 wool = vec3(.025,.069,.037);
       diffuseColor.rgb = mix(leather,wool,felt)*band.y*(1.+.92*wear+.93*fluff);
@@ -102,6 +106,36 @@ export function beretMaterial(detail = { value:1 }) {
       metalnessFactor *= capDetail;
       normal = bumped(normal,-vViewPosition,bump*capDetail);
     `);
+    addPortraitGrain(sh);
+  };
+  return mat;
+}
+
+// The Paris civilians' cap and stalk share one felt material. Use physical
+// distances instead of compressing rows of cloth into the pole of the lathe.
+export function townBeret() {
+  const mat = new THREE.MeshStandardMaterial({
+    color:0x404a59, vertexColors:true, roughness:.87, name:'paris:beret_felt',
+  });
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.fibreMap = { value:fibreMap() };
+    const vars = 'varying vec3 woolP, woolN;\n';
+    sh.vertexShader = vars + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nwoolP = position; woolN = normal;');
+    sh.fragmentShader = fibreShader + vars + sh.fragmentShader.replace('#include <normal_fragment_maps>', `
+      #include <normal_fragment_maps>
+      vec3 w = projectionWeight(woolN);
+      vec4 nap = triplanarFibre(woolP*22.,w);
+      float twill = nap.g-.5;
+      #ifdef FIELD_GRAIN
+        twill = scanGrain(woolP*8.3333,w).g;
+      #endif
+      float felt = 1.03*twill+.69*(nap.b-.5);
+      diffuseColor.rgb *= max(.45,1.+felt);
+      roughnessFactor -= .21*felt;
+      normal = bumped(normal,-vViewPosition,.00056*felt);
+    `);
+    addPortraitGrain(sh);
   };
   return mat;
 }

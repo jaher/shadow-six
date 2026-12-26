@@ -12,8 +12,9 @@ import { fieldFinish, exposure, headwear } from './field-finish.js';
 import { fibreMap, fibreShader } from './fibre-map.js';
 import { eyes, spotFunction, chevron, complexion, cornea, profile } from './face.js';
 import { addHair } from './scalp.js';
+import { addPortraitGrain, skinGrain } from './portrait-grain.js';
 import { peopleCurves } from './curved-mesh.js';
-import { armFrame, sculptBeret, beretCloth, facePlanes, uniformFolds } from './tailoring.js';
+import { armFrame, sculptBeret, beretCloth, facePlanes, uniformFolds, gatherCloth } from './tailoring.js';
 import { fitGrip } from './field-grip.js';
 import { fitWeapon } from './field-arms.js';
 import { stowSpade } from './squad-uniform.js';
@@ -32,7 +33,7 @@ const detail = /* glsl */ `
   varying vec3 fieldPos, fieldNormal;
   uniform vec3 fieldEye;
   uniform vec3 irisColor, features;
-  uniform float fieldTime, beard, apron, silver, detailWeight;
+  uniform float fieldTime, beard, apron, silver, detailWeight, fieldCut;
 ${spotFunction}
 `;
 
@@ -46,6 +47,11 @@ const surface = /* glsl */ `
   vec4 stain = triplanarFibre(fieldPos*4.8,weight);
   float thread = pattern.g-.5;
   float grit = pattern.b-.5;
+  #ifdef FIELD_GRAIN
+    vec3 anchor = fieldPos + .00043*vec3(fieldEye.x,fieldEye.z,fieldEye.y);
+    vec4 swatch = scanGrain(anchor * (skin>.5 ? 11.7647 : 8.3333),weight);
+    thread = mix(thread,swatch.g,.88);
+  #endif
   vec3 baseTone = diffuseColor.rgb;
   vec3 baseN = normal;
   float baseR = roughnessFactor;
@@ -65,6 +71,7 @@ const surface = /* glsl */ `
     roughnessFactor = .55+.34*(pore.b-.5)+.18*grit+.11*freckles;
     normal = normalize(mix(nonPerturbedNormal,normal,.46));
     relief += .00019*(pore.b-.5)-.000052*pattern.a+.00036*grit;
+    ${skinGrain}
     ${handSurface}
     ${limbSkin}
   }
@@ -111,13 +118,14 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
     sh.uniforms.fibreMap = { value: fibreMap() };
     sh.uniforms.weather = { value: weather };
     sh.uniforms.apron = { value: +(id === 'sapper') };
+    sh.uniforms.fieldCut = { value: id === 'sniper' ? 1 : id.startsWith('driver') ? 2 : 0 };
     const [iris, density] = faces[id] || [0x795435,.32];
     sh.uniforms.irisColor = { value: new THREE.Color(iris) };
     sh.uniforms.beard = { value: density };
     const beret = id === 'greenberet';
-    sh.vertexShader = handFrame + armFrame + limbFrame + 'uniform float fieldTime; uniform vec3 fieldEye; varying vec3 fieldPos, fieldNormal;\n' +
+    sh.vertexShader = handFrame + armFrame + limbFrame + 'uniform float fieldTime, detailWeight; uniform vec3 fieldEye; varying vec3 fieldPos, fieldNormal;\n' +
       sh.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nfieldPos = position; fieldNormal = normal;\n' + handShape + limbShape + facePlanes + (beret ? sculptBeret : ''));
+        '#include <begin_vertex>\nfieldPos = position; fieldNormal = normal;\n' + handShape + limbShape + facePlanes + (beret ? sculptBeret : gatherCloth));
     if (beret) {
       stowSpade(sh,mesh);
     }
@@ -141,6 +149,7 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
         outgoingLight += detailWeight*(1.-eye)*(.025+.12*diffuseColor.rgb)*edgeLight*vec3(.79,.88,1.);
         ${cornea}
         #include <opaque_fragment>`);
+    addPortraitGrain(sh);
     addHair(sh,id,landmarks);
     shapeNose(sh);
     grip?.(sh);

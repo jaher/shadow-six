@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { fibreMap, fibreShader } from './fibre-map.js';
+import { smock } from './tailoring.js';
+import { addPortraitGrain } from './portrait-grain.js';
 
 // Precipitation settles on exposed upward-facing fibres and painted steel.
 // Evaluate the deposits in the bind frame so they follow the wearer as he turns.
@@ -66,12 +68,13 @@ export const fieldFinish = /* glsl */ `
       seam += (legEdge+cuff)*outer+sleeveSeam;
       sew = seam*smoothstep(-.5,.05,sin(mm.y*1.42+z*.9+x*.15))*fine;
       float creaseH = .52*wrinkle+.5*elbow*pinch+.23*press*fold+.21*shoulder*fold;
-      float light = 1.+.46*thread+.97*grit+.62*(stain.b-.5)+.31*creaseH;
+      float light = 1.+.92*thread+.69*grit+.49*(stain.b-.5)+.31*creaseH;
       float ao = .16*seam+.23*strap+.45*back+.18*press+.11*elbow;
       diffuseColor.rgb *= max(.3,light-ao+.39*sew);
       diffuseColor.rgb += (.057*scuff+.044*sew)*vec3(1.,.87,.64);
-      height += .00039*thread+.00052*grit+.0034*creaseH-.0011*seam+.0009*sew;
-      roughnessFactor = mix(.86,.59,bib)+.14*grit+.21*(stain.b-.5)-.085*scuff;
+      height += .00068*thread+.00035*grit+.0034*creaseH-.0011*seam+.0009*sew;
+      roughnessFactor = mix(.86,.59,bib)-.18*thread+.14*grit+.21*(stain.b-.5)-.085*scuff;
+      ${smock}
       metalnessFactor = 0.;
     } else if (boot>.5) {
       float sole = 1.-smoothstep(18.,22.,mm.y);
@@ -140,6 +143,9 @@ export function headwear(base, type, weather, tailored, detail = { value:1 }) {
           roughnessFactor = .58+mottling*.43+.23*pit-.26*bare;
           height -= .00022*scrape+.00036*bare+.00127*dent;
         } else {
+          #ifdef FIELD_GRAIN
+            speck.g = .5+scanGrain(capPos*8.3333,weights).g;
+          #endif
           if (fieldCap > 1.5) {
             vec2 checkUv = vec2(capPos.x+capPos.z,capPos.y-capPos.z);
             float plaid = cos(checkUv.x*345.)+cos(checkUv.y*345.);
@@ -161,6 +167,7 @@ export function headwear(base, type, weather, tailored, detail = { value:1 }) {
         roughnessFactor = mix(.78,roughnessFactor,capDetail);
         normal = bumped(normal,-vViewPosition,height*capDetail);
       `);
+    addPortraitGrain(sh);
   };
   return mat;
 }

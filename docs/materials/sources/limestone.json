@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T08:34:43.434429+00:00",
+  "credits": 0.5,
+  "file": "limestone.png",
+  "bytes": 1845030,
+  "sha256": "e4e3b9b39409919087126460ba03f503426d743ae2deac4b9f3634bdd2a68fd7",
+  "prompt": "Seamless tileable photorealistic PBR albedo texture scan of the warm pale cream Lutetian cut limestone used on Paris Haussmann facades. Exactly one continuous face of dressed building stone, approximately one square metre filled edge to edge. Fine open pores, minute fossil shell flecks and occasional faint buff mineral wisps in a calm chalky matrix. Restrained age variation, fine natural grain, no dominant feature. Seamless infinite repeat in both axes: match colour, grain and pattern continuously across opposite edges, including corners. Perfectly flat orthographic perpendicular scan. Even neutral diffuse illumination and uniform exposure, calibrated sRGB base colour only. No baked shadows, highlights, specular light, ambient occlusion, vignette, gradients, perspective, objects, text or watermark. No scene, architectural trim, windows, blocks, joint lines, mortar, frame, grid, labels or other maps."
+}

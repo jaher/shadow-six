@@ -38,6 +38,7 @@ import { chargeWeapon } from './demolition-charge.js';
 import { poseOncePerFrame } from '../engine/pose-frame.js';
 import { fitWeapon } from './field-arms.js';
 import { projectedBand, showPortrait } from './portrait.js';
+import { loadPortraitGrain } from './portrait-grain.js';
 import { tacticalBand } from './detail-bands.js';
 import { fitUniform } from './squad-uniform.js';
 import { registerKit, unregisterKit, disposeKit } from './kit-batch.js';
@@ -260,7 +261,7 @@ export async function loadCharacterLibrary({ groups = ['commandos', 'enemies', '
     const manifest = await (await fetch(url('manifest.json'))).json();
     const L = { manifest, rt: {}, tpl: new Map() };
     const init = { commandos: initCommandos, enemies: initEnemies, guests: initGuests, dogs: initDogs };
-    await Promise.all(groups.map(g => init[g](L)));
+    await Promise.all([...groups.map(g => init[g](L)), loadPortraitGrain(url('tex/field-grain.webp'))]);
     return L;
   });
   LIB = await loading;

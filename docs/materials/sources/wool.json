@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T08:56:06.578449+00:00",
+  "credits": 0.5,
+  "file": "wool.png",
+  "bytes": 2521726,
+  "sha256": "77c9fcb36be4ee8155951eb0cca237edee0b51cd557983b15c34e6c18e2e45cd",
+  "prompt": "Macro material scan of a 12 cm square of WWII field uniform wool serge, subdued olive drab, most individual yarns visible. Dense fine 2 by 2 diagonal twill, subtly heathered warm and cool yarns, short abraded nap, a few loose fibres. Naturally worn, military tailoring weight. Surface fully flat. No garment, seam, large pills, wrinkle, camouflage print or landmark stains. Seamless tileable photorealistic PBR albedo only. Match all pattern, grain and colour across opposite edges and corners on both axes for infinite repetition. A perfectly flat orthographic texture scan, perpendicular to the surface, uniform coverage edge to edge. Even neutral cross-polarized diffuse lighting, uniform exposure, calibrated sRGB. No perspective, baked shadows, highlights, ambient occlusion, shading gradient, scene, objects, borders, text, watermark, diagram, channels or other maps. One continuous texture, no collage or mirrored quadrants."
+}

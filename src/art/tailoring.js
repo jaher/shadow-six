@@ -93,6 +93,20 @@ export const beretCloth = /* glsl */ `
     bare*(.009*bicep-.004*groove)+cloth*.006*pocket;
 `;
 
+// Draw in the fabric on either side of flexing joints. Advect the fold
+// vertices with their original skin weights. A small inward bias leaves
+// clearance for the raised webbing and the second layer of a greatcoat.
+export const gatherCloth = /* glsl */ `
+  if (_mask.y>.5 && position.y<fieldEye.y*.00091) {
+    vec3 body = position*(1000./fieldEye.y);
+    float elbow = smoothstep(.15,.21,abs(body.x))*bell((body.y-.744)/.033);
+    float knees = bell((body.y-.305)/.045);
+    float waist = bell((body.y-.69)/.039);
+    float pull = min(1.,elbow+knees+.55*waist);
+    transformed += normal*detailWeight*pull*(.0036*crease(position)-.0018);
+  }
+`;
+
 // Other uniforms share the body mask but have separate skeletons. Express
 // wrinkle placement as a fraction of stature instead of Beret bone lengths.
 export const uniformFolds = /* glsl */ `
@@ -104,6 +118,57 @@ export const uniformFolds = /* glsl */ `
   float fold = crease(fieldPos);
   float relief = .0028*bunch*fold;
   diffuseColor.rgb *= 1.+bunch*(.22*fold-.055);
+`;
+
+// The field smock and driver's battledress have a plain front panel. The
+// armoury coats, civilian lapels and jerkin already have their own closures.
+// Model overlapping flaps, box pleats and horn buttons in millimetres. Their
+// colour, contact shade, roughness and relief share one set of edges.
+export const smock = /* glsl */ `
+  if (fieldCut>.5 && cloth>.5 && y>.64 && y<.905 && z>45. && x<191.) {
+    float wool = smoothstep(45.,107.,z)*(1.-smoothstep(159.,191.,x));
+    wool *= smoothstep(.64,.681,y)*(1.-smoothstep(.868,.905,y));
+    float crossChest = mm.x+1.7*sin(.018*mm.y+.011*z);
+    float flapX = abs(crossChest-3.);
+    float welt = bell((flapX-18.)/2.7);
+    float rib = 1.-smoothstep(12.,19.,flapX);
+    float tack = bell((flapX-13.8)/1.05);
+    float line = mm.y-.843*fieldEye.y;
+    float fastenerY = mod(line+35.,70.)-35.;
+    float radius = length(vec2(crossChest-3.,fastenerY));
+    float press = bell(radius/15.);
+    // Left breast. Stay clear of the diagonal bandolier on the other side.
+    vec2 p = vec2(crossChest+92.,line+82.+crossChest*.048);
+    float width = fieldCut>1.5 ? 49. : 55.;
+    p.y += 1.7*sin(.041*p.x+.8)+.8*sin(.103*p.x);
+    float u = abs(p.x+.014*p.y+.92*cos(.058*p.y));
+    float flapEnd = p.y-18.-.17*u;
+    vec2 margin = vec2(u-width,max(p.y-59.,-p.y-67.+.14*u))+6.;
+    float outer = length(max(margin,0.))+min(0.,max(margin.x,margin.y))-6.;
+    float pocketCloth = 1.-smoothstep(-3.,1.5,outer);
+    float pleat = (1.-smoothstep(11.,16.,u))*pocketCloth;
+    float flap = smoothstep(-3.,2.,flapEnd)*pocketCloth;
+    float edge = bell((outer-1.)/2.6)+pocketCloth*bell((flapEnd+2.)/2.);
+    float tuck = (1.-flap)*pocketCloth*bell((u-14.)/2.3);
+    float border = bell((outer+4.)/1.1)+pocketCloth*bell((flapEnd-4.)/1.2);
+    float fastening = length(p-vec2(0.,33.));
+    float r = min(radius,fastening);
+    float stud = wool*(1.-smoothstep(6.4,7.9,r));
+    float ring = bell((r-5.9)/1.2);
+    vec2 button = radius<fastening ? vec2(crossChest-3.,fastenerY) : p-vec2(0.,33.);
+    float perforation = bell((abs(button.x)-1.75)/.85)*bell(button.y/1.1)*fine;
+    float stitch = fine*(border+tack)*smoothstep(-.24,.25,sin(mm.y*1.68+mm.x*1.57));
+    float draw = sin(line*.17952+crossChest*.031)*bell(flapX/47.);
+    diffuseColor.rgb *= 1.+wool*(.09*rib+.11*pocketCloth+.15*flap+.09*pleat+
+      .085*draw-.39*welt-.41*edge-.24*tuck-.24*press-.42*bell(r/10.));
+    diffuseColor.rgb += wool*.072*vec3(1.,.79,.54)*stitch;
+    height += wool*(.0023*rib-.0016*welt-.0017*press+.0012*draw+.003*pocketCloth+
+      .0028*flap+.0015*pleat-.0015*(edge+tuck)+.0005*stitch);
+    vec3 horn = vec3(.087,.063,.036)*(1.+.64*grit+.69*ring-.81*perforation);
+    diffuseColor.rgb = mix(diffuseColor.rgb,horn,stud);
+    height += stud*(.0032+.0011*ring-.0012*perforation);
+    roughnessFactor = mix(roughnessFactor,.42+.17*grit,stud);
+  }
 `;
 
 // Accent the scanned facial planes relative to each model's eye sockets.

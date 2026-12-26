@@ -6,7 +6,7 @@ import { fibreMap, fibreShader } from './fibre-map.js';
 
 // Pigment, silvering, length at crown (mm), recession (mm).
 const cuts = {
-  greenberet: [0x463026,.07,5,1], sniper: [0x503c2d,.11,1.3,8],
+  greenberet: [0x463026,.07,5,1], sniper: [0x503c2d,.11,4.1,8],
   sapper: [0x583d29,.26,6,6], marine: [0x32241a,.04,4,2],
   driver: [0x79573c,.13,6,2], spy: [0x37261e,.06,7,3],
   civ_tram_driver: [0x574537,.41,8,10], prisoner_clerk: [0x473225,.08,8,5],
@@ -68,6 +68,18 @@ const groom = /* glsl */ `
     vec3 big = pp*.006+vec3(.52,.27,.75);
     float tuft = triplanarFibre(big,weights).b-.5;
     float fibre = comb.r-.5;
+    #ifdef FIELD_GRAIN
+      // Match the direction of the comb at each point, from nape to part.
+      // Fade the extra contrast when several hairs land on one pixel.
+      float strandDetail = 1.-smoothstep(.65,3.6,length(fwidth(pp)));
+      // Draw the coarse locks towards the whorl. Shear the front and rear
+      // planes in opposite directions to follow the turn over the crown.
+      vec2 fringe = vec2(.11*backUv.y,.58*backUv.y);
+      float shaft = texture2D(fieldGrain,sideUv*vec2(1.,.65)).r*weights.x +
+        texture2D(fieldGrain,topUv*vec2(1.,.65)).r*weights.y +
+        texture2D(fieldGrain,backUv-fringe*vec2(sign(pp.z),1.)).r*weights.z;
+      fibre = mix(fibre,shaft-.5,.91*strandDetail);
+    #endif
     float lengthFade = smoothstep(.8,5.,haircut.z);
     float strand = mix(comb.b-.5,fibre,.7+.3*lengthFade);
     float boundary = cropLine(pp) + 5.*tuft + 3.*(comb.b-.5) + 12.*strand;
@@ -88,7 +100,7 @@ const groom = /* glsl */ `
     float shadow = .13*smoothstep(0.,17.,boundary) + .12*nape;
     diffuseColor.rgb = mix(diffuseColor.rgb*(1.-shadow),hairRgb,density);
     normal = bumped(normal,-vViewPosition,density*(.00028*strand+.00042*tuft));
-    roughnessFactor = mix(roughnessFactor,.71-.23*gloss,density);
+    roughnessFactor = mix(roughnessFactor,.81-.16*gloss,density);
     // Fibre sheen follows the tangent on the curved surface.
     vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
     float along = mix(pp.y,pp.z,crown);
@@ -100,7 +112,7 @@ const groom = /* glsl */ `
     #if NUM_DIR_LIGHTS > 0
       vec3 source = directionalLights[0].direction;
       float grazing = dot(strandDir,normalize(viewDir+source))-.15;
-      glint += .053*exp(-grazing*grazing*10.)*max(0.,dot(source,normal));
+      glint += .031*exp(-grazing*grazing*10.)*max(0.,dot(source,normal));
     #endif
     diffuseColor.rgb += vec3(1.,.91,.81)*gloss*glint*density;
   }

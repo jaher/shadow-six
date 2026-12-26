@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T08:56:06.232758+00:00",
+  "credits": 0.5,
+  "file": "hair.png",
+  "bytes": 2054560,
+  "sha256": "945090b28ba602ccaa859e04a6771022e1e36a45a17424a55610e321184605ae",
+  "prompt": "Material study of very short, dense chestnut brown human hair fibres, a 55 mm patch. Combed downward root to tip along the vertical axis with slight organic grouping of fine straight strands and an occasional sun-lightened fibre. Irregular visible individual strands fill the entire field, restrained low contrast, warm espresso to umber. No scalp, skin, hairstyle, curls, face or hairline. Seamless tileable photorealistic PBR albedo only. Match all pattern, grain and colour across opposite edges and corners on both axes for infinite repetition. A perfectly flat orthographic texture scan, perpendicular to the surface, uniform coverage edge to edge. Even neutral cross-polarized diffuse lighting, uniform exposure, calibrated sRGB. No perspective, baked shadows, highlights, ambient occlusion, shading gradient, scene, objects, borders, text, watermark, diagram, channels or other maps. One continuous texture, no collage or mirrored quadrants."
+}

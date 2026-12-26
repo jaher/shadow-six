@@ -1,0 +1,505 @@
+Group	Observed	Members
+characters	-	field-grain weapons weapons_b
+characters/animals	E03	lion_a lioness_a ostrich_cock_a
+characters/animals	E03 B00	lion_b ostrich_hen_a
+characters/animals	E03 E07 B00	hen_brown_a hen_white_a
+characters/anims	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	base_anims ca_anims commando_anims enemy_anims guest_anims
+characters/commandos	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M18 M19 M20 M21 E01 E02 E03 E04 E05 E07 E08 B00	greenberet
+characters/commandos	M00 M02 M03 M04 M06 M07 M09 M10 M11 M13 M14 M19 M20 M21 E01 E03 E04 E06 E07 E08 B00	sapper
+characters/commandos	M00 M02 M04 M06 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M20 M21 E02 E04 E07 E08 B00	sniper
+characters/commandos	M01 M02 M03 M04 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E06 E08 B00	marine marine_diver
+characters/commandos	M01 M02 M04 M07 E01 E04 E06 E07 B00	driver
+characters/commandos	M03 M05 M07 M09 M11 M12 M15 M16 M17 M18 M21 E02 E03 E05 E06 E07 E08 B00	spy spy_disguise
+characters/commandos	M09 M10 M11 M13 M14 M16 M19 M21 E08	driver_burns
+characters/dogs	M20 E02 E04	dog_c
+characters/dogs	M20 E03 E06 E07 E08	dog_a
+characters/dogs	M20 E05 B00	dog_b
+characters/enemies	-	engineer_v03 engineer_v04
+characters/enemies	E01 E03 E05 B00	officer_v05
+characters/enemies	E03 E05 E07	officer_v02
+characters/enemies	E03 E05 E08	officer_v01
+characters/enemies	E05 E06 E08 B00	officer_v03
+characters/enemies	E05 E08	officer_v04
+characters/enemies	M00 M01 M02 M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08	sentry_v05
+characters/enemies	M00 M01 M05 M06 M13 M14 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	rifleman_v28
+characters/enemies	M00 M06 M14 M15 M16 M17 M18 M19 M20 E05 E07 E08	rifleman_v12
+characters/enemies	M00 M14 M17 M19 M20 E06 E08	rifleman_v11
+characters/enemies	M00 M15 E01 E02 E04 E05 E07 B00	officer_v00
+characters/enemies	M01 M02 M03 M04 M05 M07 E06 E07	winter_v02 winter_v07
+characters/enemies	M01 M02 M03 M04 M05 M07 M08 M09 M10 M11 M12 M13 M14 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E08	trooper_v04
+characters/enemies	M01 M02 M04 M05 M07 M08 M14 M16 M17 M18 M19 M20 M21 E02 E04 E08	trooper_v02
+characters/enemies	M01 M02 M04 M05 M07 M09 M10 M12 M14 M16 M17 M18 M19 M20 E03 E04 E05 E07 E08	trooper_v03
+characters/enemies	M01 M02 M06 M14 E02 E06 E08	rifleman_v10
+characters/enemies	M01 M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08	sentry_v02
+characters/enemies	M01 M03 M04 M05 M07 M09 M14 M16 M17 M18 M19 M20 E01 E02 E03 E04 E05 E06 E07 E08	sergeant_v02
+characters/enemies	M01 M03 M04 M07 E06 E07	winter_v01
+characters/enemies	M01 M03 M05 M07 M08 M09 M10 M11 M13 M14 M15 M16 M17 M18 M19 M20 M21 E02 E06 E07	sergeant_v05
+characters/enemies	M01 M03 M14 M20	mg_v03
+characters/enemies	M02 M03 M04 M05 M06 M07 M08 M10 M11 M12 M14 M16 M17 M18 M19 M20 M21 E01 E04 E06 E07 E08	trooper_v07
+characters/enemies	M02 M03 M04 M05 M06 M07 M09 M10 M11 M12 M14 M16 M17 M18 M19 M20 M21 E01 E03 E06 E07 E08	trooper_v01
+characters/enemies	M02 M03 M04 M05 M06 M07 M09 M12 M14 M17 M18 M19 M20 E01 E03 E08	sergeant_v01
+characters/enemies	M02 M04 M05 M06 M07 M08 M09 M10 M11 M12 M14 M16 M17 M18 M19 M20 M21 E04 E07 E08	sergeant_v04
+characters/enemies	M02 M04 M05 M07 M10 M11 M12 M14 M16 M17 M18 M19 M21 E01 E02 E03 E06 E07	sergeant_v00
+characters/enemies	M02 M04 M06 M13 M14 M16 M19 M21 E01 E02 E04 E08	rifleman_v27
+characters/enemies	M02 M04 M07 E06 E07	winter_v04
+characters/enemies	M02 M04 M07 M09 M10 M11 M12 M14 M16 M17 M18 M19 M20 E01 E03 E07 E08	trooper_v06
+characters/enemies	M02 M04 M07 M10 M14 M18 M19 M20 E02 E05 E06 E07 E08	mg_v00
+characters/enemies	M02 M04 M08 M10 M13 M14 M20 E06	mg_v01
+characters/enemies	M02 M15 M16 M17 M18 M20 E08	rifleman_v26
+characters/enemies	M03 M04 M05 M06 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	sentry_v07
+characters/enemies	M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	sentry_v01
+characters/enemies	M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E02 E03 E04 E05 E06 E08	sentry_v04
+characters/enemies	M03 M04 M05 M06 M14 M17 M20 M21 E05 E07 E08	rifleman_v07
+characters/enemies	M03 M04 M05 M07 E06 E07	winter_v03
+characters/enemies	M03 M04 M05 M07 M08 M09 M11 M14 M16 M17 M18 M19 M20 M21 E02 E08	trooper_v05
+characters/enemies	M03 M04 M05 M07 M09 M10 M11 M12 M13 M14 M15 M16 M17 M19 M20 M21 E01 E03 E07	trooper_v00
+characters/enemies	M03 M04 M07 E06 E07	winter_v06
+characters/enemies	M03 M04 M09 M17 M19 M20	crew_v05
+characters/enemies	M03 M04 M14 M17 M18 M19 M21	rifleman_v15
+characters/enemies	M03 M05 M07 E06 E07	winter_v05
+characters/enemies	M03 M13 M14 M16 M18 M19 M21 E01 E02 E03 E04 E05	rifleman_v29
+characters/enemies	M03 M16 M19	rifleman_v19
+characters/enemies	M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E07 E08	rifleman_v05
+characters/enemies	M04 M05 M13 M14 M15 M16 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E08 B00	sentry_v03
+characters/enemies	M04 M06 M07 M08 M10 M11 M14 E03	mg_v04
+characters/enemies	M04 M06 M14 M16 M19 M20 E01 E03 E08	rifleman_v03
+characters/enemies	M04 M07 E06 E07	winter_v00
+characters/enemies	M04 M07 M08 M10 M11 M12 M14 M19 M20 E03 E04 E06 E08	sergeant_v03
+characters/enemies	M04 M16 E02 E04	rifleman_v13
+characters/enemies	M05 M06 M07 M14 M15 M16 M18 M19 M20 E01 E03 E07 E08	rifleman_v18
+characters/enemies	M05 M06 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E07 E08 B00	sentry_v06
+characters/enemies	M05 M13 M20 E04 E06 E07 B00	rifleman_v04
+characters/enemies	M06 M07 M14 M16 M17 M18 M19 M20 E04 E05 E06 E08	rifleman_v16
+characters/enemies	M06 M07 M14 M16 M18 M19 M20 M21 E02 E05 E06 E07 E08	rifleman_v30
+characters/enemies	M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E08	sentry_v00
+characters/enemies	M06 M14 M15 M19 M20 E02 E08	rifleman_v14
+characters/enemies	M06 M14 M17 M19 E05 E06	rifleman_v24
+characters/enemies	M06 M19 E04 E06 E08	crew_v00
+characters/enemies	M07 M16 E01 E02	rifleman_v01
+characters/enemies	M07 M19 M21	mg_v02
+characters/enemies	M07 M20 E02 E08	rifleman_v00
+characters/enemies	M08 M09 M10 M11 M12	afrika_v01 afrika_v02 afrika_v03 afrika_v04 afrika_v05 afrika_v06 afrika_v07 afrika_v08 afrika_v11
+characters/enemies	M08 M10 M11 M12	afrika_v00 afrika_v09 afrika_v10
+characters/enemies	M09 M10 M16 E01 E02 E06	crew_v02
+characters/enemies	M09 M18 M19 E02 E04 E07	crew_v03
+characters/enemies	M10 M11 M13 M16 M19 M20 E07	crew_v01
+characters/enemies	M10 M11 M19 E07	crew_v04
+characters/enemies	M13 M14 M16 M17 M18 M19 M20 M21 E04 E05 E08	rifleman_v06
+characters/enemies	M13 M14 M16 M20 E04	rifleman_v17
+characters/enemies	M13 M14 M19 E02 E05	rifleman_v25
+characters/enemies	M13 M17 M18 M20 E03 E04 E07 E08 B00	rifleman_v22
+characters/enemies	M14	mg_v05
+characters/enemies	M14 M15	rifleman_v31
+characters/enemies	M14 M17 M18 M19 M20 M21 E07 E08 B00	rifleman_v21
+characters/enemies	M14 M18 E03 E04	rifleman_v02
+characters/enemies	M14 M21 E08	rifleman_v08
+characters/enemies	M16	general_schleper
+characters/enemies	M16 M17 M18 M19 M20 E04 E06 E08	rifleman_v23
+characters/enemies	M17	engineer_v00 engineer_v01 engineer_v02 engineer_v05
+characters/enemies	M17 E03 B00	rifleman_v09
+characters/enemies	M20 E06 E08 B00	rifleman_v20
+characters/guests	-	colonel_bust
+characters/guests	E02 E08 B00	tonino
+characters/guests	E05 B00	grethe
+characters/guests	E06 E08	grethe_aux
+characters/guests	M10	mcrae
+characters/guests	M12	informer
+characters/guests	M15	civ_tram_driver
+characters/guests	M15 E02 E08	prisoner_worker
+characters/guests	M15 E08	prisoner_farmhand prisoner_oldman
+characters/guests	M15 M18	gilbert
+characters/guests	M15 M18 E08	prisoner_clerk
+characters/weapons	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	weapons weapons_b
+fonts	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	Anton-Regular Anton-Regular-full ArchivoNarrow-VF Oswald-VF Oswald-VF-full
+fonts	M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08	SpecialElite-Regular
+fonts	M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	Staatliches-Regular
+hdri	-	snow_field_puresky_1k spruit_sunrise_1k
+hdri	E02 E08	moonlit_golf_1k
+hdri	E05 E06	qwantani_dusk_2_puresky_1k
+hdri	M00 M05 M06 M12 M15 M16 M17 E01 E03 E07 B00	kloofendal_43d_clear_puresky_1k
+hdri	M01 M02 M03 M04 M07	snowy_park_01_1k
+hdri	M08 M09 M10 M11	goegap_1k
+hdri	M13 M14 M18 M19 M20 M21 E04	overcast_soil_puresky_1k
+luts	-	coast dawn desert frost neutral night norway temperate urban
+models/bridges	-	bridge_bascule_double bridge_stone_arch1_a bridge_stone_arch1_b bridge_stone_arch3_a bridge_stone_arch3_a_destroyed bridge_stone_arch3_a_snow bridge_stone_arch3_b bridge_stone_arch5_a bridge_timber_road_snow dam_arch footbridge_arch footbridge_plank footbridge_plank_snow lock_gates pier_timber_t
+models/bridges	M00	bridge_lift_lever
+models/bridges	M01 M04 M05 M07 E07	jetty_timber_small_snow
+models/bridges	M03	dam_arch_destroyed dam_arch_snow
+models/bridges	M04	bridge_rail_trestle_snow
+models/bridges	M07	pier_timber_t_snow
+models/bridges	M08	bridge_timber_trestle
+models/bridges	M13 M17 M18 M19 E03	jetty_timber_small
+models/bridges	M16	moat_bridge_draw moat_bridge_fixed
+models/bridges	M17 M19	bridge_truss_maas bridge_truss_maas_destroyed
+models/bridges	M18	bridge_timber_road
+models/bridges	M20	bridge_rail_trestle
+models/bridges	M21	lock_gates_open
+models/buildings/desert	-	barracks_desert_a barracks_desert_a_destroyed barracks_desert_b barracks_desert_b_destroyed drilling_rig drilling_rig_destroyed fuel_depot fuel_depot_destroyed house_adobe_a house_adobe_b house_adobe_c well_desert_a well_desert_b
+models/buildings/desert	M08	house_adobe_redtile_n1 house_adobe_redtile_n2 house_adobe_redtile_n3 house_adobe_redtile_w1 house_adobe_redtile_w2 water_reservoir_round water_reservoir_round_destroyed
+models/buildings/desert	M08 M09	ammo_boxes_bq_a ammo_boxes_bq_b
+models/buildings/desert	M08 M09 M10 M11 M12	wall_octagon_breach wall_octagon_corner wall_octagon_seg
+models/buildings/desert	M08 M10	supply_dump_desert_b
+models/buildings/desert	M08 M11	supply_dump_desert_a tent_command tent_command_destroyed
+models/buildings/desert	M08 M12	house_flat_white_a
+models/buildings/desert	M09	command_post_white_bq command_post_white_bq_destroyed house_flat_white_bq house_stone_bq_a house_stone_bq_b house_stone_store_bq house_stone_store_bq_destroyed hq_domed_terraced_bq hq_domed_terraced_bq_destroyed lean_to_mud_bq sandbag_bunker_thatch_bq sandbag_bunker_thatch_bq_destroyed tank_shed_open_bq wall_octagon_gate
+models/buildings/desert	M09 E01	comms_hut_antenna_bq comms_hut_antenna_bq_destroyed
+models/buildings/desert	M09 M10	gantry_hoist_bq
+models/buildings/desert	M09 M11	drum_dump_yellow_bq
+models/buildings/desert	M10	arch_gate_mud_ic arch_mud_ic barracks_corr_ic dugout_log_ic revetment_ic sentry_hut_ic store_domed_ic store_domed_ic_destroyed tank_shed_ic_a tank_shed_ic_b tank_shed_ic_c tank_shed_ic_d tent_pyramid_ic windpump_ic
+models/buildings/desert	M10 M11	aircraft_wreck_ic
+models/buildings/desert	M10 M11 M12	crate_stack_ms_d drum_stack_ms
+models/buildings/desert	M11	barracks_domed_ms barracks_domed_ms_destroyed bunker_sandbag_timber_ms bunker_sandbag_timber_ms_destroyed crate_stack_ms_a crate_stack_ms_b crate_stack_ms_e drilling_rig_ms drilling_rig_ms_destroyed dugout_sandbag_ms house_colonial_ms_l house_colonial_ms_w house_colonial_ms_y house_domed_ms_a house_domed_ms_e hq_domed_ms hq_domed_ms_destroyed mud_tank_ms oil_tank_process_ms pipe_rack_ms shed_lean_to_ms tower_stub_ms tunnel_portal_ms windpump_ms
+models/buildings/desert	M11 E04	water_tower_legs_ms
+models/buildings/desert	M11 M12	crate_stack_ms_c
+models/buildings/desert	M12	compound_courtyard_a compound_courtyard_b house_flat_white_b house_flat_white_c hq_colonial_tunis minaret_tunis mosque_tunis warehouse_harbour_tunis
+models/buildings/europe	-	cemetery_a cemetery_b church_village_a church_village_a_ruin farmhouse_normandy_a farmhouse_normandy_a_ruin farmhouse_normandy_b farmhouse_normandy_c house_bombed_a mill_old_a mill_old_a_ruin mill_old_b shop_front_a shop_front_b shop_front_c station_rail_a station_rail_b watermill_a
+models/buildings/europe	E04 E06	station_rail_goods
+models/buildings/europe	E06	church_village_b house_halftimber_a townhouse_row_a townhouse_row_a_ruin
+models/buildings/europe	E07 E08	townhouse_row_b
+models/buildings/europe	E08	townhouse_row_c
+models/buildings/europe	M00 M02 M04 M06 M07 M16 M17 M18 M20 E01 E03 E08	garden_wall_c
+models/buildings/europe	M00 M05 M17 M18 M19 E04	shed_tarred_be
+models/buildings/europe	M00 M17 M19	farmhouse_mosan_b
+models/buildings/europe	M00 M18 M21	hut_timber_barrack_a
+models/buildings/europe	M01 M02 M03 M04 M06 M07 M17 M19 M20 E01 E06 E07 E08	garden_wall_a
+models/buildings/europe	M03 M05 M06 M17 M19	tent_ridge_field
+models/buildings/europe	M04 M06 M07 M16	house_bombed_b
+models/buildings/europe	M06 M07 M15 M16 M17 M19 E01 E06 E08	garden_wall_b
+models/buildings/europe	M16	mausoleum_chapel tomb_chest_a tomb_chest_b tomb_chest_c townhouse_corner_flat townhouse_corner_turret townhouse_corner_w townhouse_fr_stucco
+models/buildings/europe	M17	townhouse_stucco_be_b
+models/buildings/europe	M17 E04	bulldozer_rusty
+models/buildings/europe	M17 M18 M19	pillbox_round_be
+models/buildings/europe	M17 M19	farmhouse_mosan_a house_belgian_brick_a house_belgian_brick_b house_belgian_brick_c house_belgian_brick_w station_halt_be townhouse_stucco_be_a
+models/buildings/europe	M17 M19 E03 E04	hut_brick_be
+models/buildings/europe	M18	house_halftimber_b watermill_b
+models/buildings/europe	M18 E06 E08 B00	house_halftimber_c house_halftimber_c_ruin
+models/buildings/europe	M18 M21	house_halftimber_d hut_timber_barrack_c
+models/buildings/europe	M18 M21 E05	hut_timber_barrack_b
+models/buildings/europe	M19	bulldozer_rusty_red
+models/buildings/europe	M20	barracks_corr_a barracks_corr_b boiler_house_de bunker_obs_de cable_drums_de coal_heap_de coal_hopper_de crane_jib_de drum_stack_de house_tall_brick_de hut_timber_de kennel_de mine_office_de outhouse_de pit_props_de pithead_adit_de rail_buffer_de rust_tank_de tank_shed_de v2_gantry_de v2_rocket_a4 v2_table_de
+models/buildings/europe	M21	hut_timber_barrack_d
+models/buildings/europe	M21 E06	house_halftimber_e
+models/buildings/fuel	-	fuel_tank_h_cradle fuel_tank_h_cradle_destroyed fuel_tank_h_cradle_m fuel_tank_h_cradle_m_destroyed oil_tank_column oil_tank_column_b oil_tank_column_b_destroyed oil_tank_column_destroyed
+models/buildings/fuel	M00	fuel_tank_vertical_t fuel_tank_vertical_t_destroyed
+models/buildings/fuel	M02	fuel_tank_h_cradle_destroyed_snow fuel_tank_h_cradle_m_destroyed_snow fuel_tank_h_cradle_m_snow fuel_tank_h_cradle_snow
+models/buildings/fuel	M08	fuel_tank_farm_85x63 fuel_tank_farm_85x63_destroyed fuel_tank_farm_9x7 fuel_tank_farm_9x7_destroyed
+models/buildings/fuel	M13	fuel_tank_quay_11 fuel_tank_quay_11_destroyed fuel_tank_quay_12 fuel_tank_quay_12_destroyed
+models/buildings/fuel	M18 M20 E03	fuel_tank_elevated fuel_tank_elevated_destroyed
+models/buildings/military	-	bunker casemate casemate_camo casemate_destroyed firing_range firing_range_snow hangar hangar_destroyed lighthouse lighthouse_b mg_nest mg_nest_desert uboat_pen uboat_pen_snow v2_pad v2_pad_destroyed v2_pad_test watchtower_desert
+models/buildings/military	E04	hangar_a
+models/buildings/military	E06	mg_nest_destroyed mg_nest_snow watchtower_snow
+models/buildings/military	M00 M06 M16 M17 M19 M20 M21 E01 E02 E03 E04 B00	stockade_fence
+models/buildings/military	M02 M07 M13 E06	dock_cargo_a
+models/buildings/military	M02 M13	nissen_hut_b
+models/buildings/military	M03 M04 M07 E07	stockade_fence_snow
+models/buildings/military	M03 M05 E07	bunker_destroyed bunker_snow
+models/buildings/military	M04	villa_hq_snow
+models/buildings/military	M04 M16 E03	villa_hq_destroyed
+models/buildings/military	M06 M07 M08 M10 M11 M14	czech_hedgehog
+models/buildings/military	M06 M07 M16 M18 M19 M20 E01 E05 E06 E08	castle_wall castle_wall_ruin
+models/buildings/military	M06 M15 M16 M17 M18 M19 M20 M21 E01 E05 E08	castle_wall_stair
+models/buildings/military	M07	lighthouse_destroyed lighthouse_snow stockade_gate
+models/buildings/military	M07 M13	dock_cargo_d dock_cargo_e nissen_hut
+models/buildings/military	M07 M13 E06	crane_pillar
+models/buildings/military	M07 M13 M14	buoy_red
+models/buildings/military	M07 M13 M20	dock_cargo_b
+models/buildings/military	M07 M13 M20 E06	dock_cargo_c
+models/buildings/military	M07 M21 E05 E08	castle_gate castle_gate_ruin
+models/buildings/military	M08	bunker_desert
+models/buildings/military	M08 M09 M10 M11	stockade_fence_desert
+models/buildings/military	M10	stockade_gate_desert
+models/buildings/military	M13	boat_on_cradle dock_cargo_f dock_cargo_row lock_control_shack_b sea_lock_gate
+models/buildings/military	M13 E04	garage_brick lock_control_shack
+models/buildings/military	M14	at_wall_segment barracks_concrete_1st barracks_concrete_2st battery_stores_a battery_stores_b battery_stores_c beach_tetrahedron blockhouse_small casemate_h612 casemate_h612_destroyed casemate_h679 casemate_h679_destroyed dragons_teeth gun_pit_open gun_pit_open_destroyed gun_turret_block gun_turret_block_destroyed house_coastal_normandy shed_concrete sign_minen sign_sperrgebiet
+models/buildings/military	M16	villa_hq_b
+models/buildings/military	M16 E03	villa_hq
+models/buildings/military	M18 M20 E04	watchtower
+models/buildings/military	M18 M20 E04 E06	watchtower_destroyed
+models/buildings/military	M21	castle_tower castle_tower_moat castle_tower_ruin castle_wall_moat chateau_hq chateau_hq_destroyed firing_range_b v2_meillerwagen v2_meillerwagen_b v2_meillerwagen_destroyed
+models/buildings/norway	-	arch_gate_granite_no barn_a barracks_b cable_car_cabin cable_car_pylon cable_car_pylon_snow cable_station_lower cable_station_upper dam_house_a dam_house_a_snow dam_house_b dam_house_b_snow drying_rack_a drying_rack_b fishing_shed_a henhouse_no house_timber_a house_timber_b house_timber_c jail_guardhouse_no naust_a naust_b naust_b_snow radar_building_a radar_building_a_snow radar_building_ad radar_building_ad_snow relay_station_no rubble_fieldstone_low_no ruin_burned_timber ruin_fieldstone_no_a ruin_fieldstone_no_b ruin_fieldstone_no_b_snow ruin_fieldstone_no_c ruin_fieldstone_no_c_snow stabbur_no
+models/buildings/norway	E03	barn_b
+models/buildings/norway	E03 E08	guard_hut_a
+models/buildings/norway	E04	barracks_c barracks_cd log_cabin_a
+models/buildings/norway	E05	fishing_shed_b
+models/buildings/norway	E08	barracks_a barracks_ad log_cabin_b
+models/buildings/norway	M00 M01 M02 M03 M04 M05 M06 M07 M12 M13 M16 M17 M18 M19 E03 E06	handcart_wood
+models/buildings/norway	M00 M01 M02 M03 M04 M05 M06 M07 M14 M17 M18 M19 E03 E06 E07	log_pile_stack
+models/buildings/norway	M01	rubble_fieldstone_low_no_snow
+models/buildings/norway	M01 E06	barracks_a_snow barracks_ad_snow
+models/buildings/norway	M01 M02 E06 E07	guard_hut_b_snow
+models/buildings/norway	M01 M02 M03 M04 M05 M07	log_cabin_b_snow
+models/buildings/norway	M01 M02 M03 M07	barracks_c_snow barracks_cd_snow
+models/buildings/norway	M01 M02 M07	drying_rack_a_snow
+models/buildings/norway	M01 M03 M05	stabbur_no_snow
+models/buildings/norway	M01 M03 M07 E07	house_timber_c_snow
+models/buildings/norway	M01 M04	relay_station_no_destroyed relay_station_no_snow
+models/buildings/norway	M01 M07	timber_stack_no_snow
+models/buildings/norway	M02 M03 M04 M05 E06	log_cabin_a_snow
+models/buildings/norway	M02 M03 M07 E07	house_timber_b_snow
+models/buildings/norway	M02 M05 M06	lean_to_canopy
+models/buildings/norway	M03 E07	barn_a_snow
+models/buildings/norway	M03 M05 M07	barracks_b_snow
+models/buildings/norway	M04	arch_gate_granite_no_destroyed arch_gate_granite_no_snow guard_hut_a_snow jail_guardhouse_no_destroyed jail_guardhouse_no_snow ruin_fieldstone_no_a_snow
+models/buildings/norway	M04 E07	henhouse_no_destroyed henhouse_no_snow
+models/buildings/norway	M04 M07 E07	house_timber_a_snow
+models/buildings/norway	M05	radar_dish_a_snow radar_dish_ad_snow
+models/buildings/norway	M05 E07	cable_station_lower_snow cable_station_upper_snow
+models/buildings/norway	M06	chapel_stone_no chapel_stone_no_destroyed gatling_wheeled grandfather_clock house_bombed_log_ne house_bombed_log_w hq_fortified_block hq_fortified_block_destroyed hq_log_flatroof hq_log_flatroof_destroyed tower_round_log tower_round_stone
+models/buildings/norway	M06 M20	timber_stack_no
+models/buildings/norway	M07	naust_a_snow
+models/buildings/norway	M07 E06	fishing_shed_a_snow fishing_shed_b_snow
+models/buildings/norway	M09	radar_dish_a radar_dish_ad
+models/buildings/norway	M16 M20 M21 E01 E04	guard_hut_b
+models/buildings/paris	-	haussmann_courtyard haussmann_rotonde haussmann_shop
+models/buildings/paris	M15	arc_de_triomphe arc_de_triomphe.pass1 bouquiniste_stall conciergerie concorde_obelisk concorde_obelisk.pass1 ecole_militaire eiffel_tower haussmann_block haussmann_corner_cafe haussmann_kommandantur haussmann_tall invalides_dome louvre_palace metro_entrance notre_dame notre_dame.pass1 paris_barge paris_horse_cart paris_ilots_apron_e paris_ilots_apron_ne paris_ilots_apron_nw paris_ilots_apron_se paris_ilots_apron_sw paris_ilots_apron_w paris_ilots_central paris_ilots_east paris_ilots_west paris_kiosk paris_patrol_boat paris_statue_monument pont_paris_1arch pont_paris_3arch trocadero_palace wallace_fountain
+models/vehicles/aircraft	-	bf109_e_burnt bomb_trolley_grey bomb_trolley_winter chocks_grey fi156_storch_burnt fuel_bowser_grey fw_c30_autogiro_dak fw_c30_autogiro_grey ju87_b_grey starter_cart_grey starter_cart_winter
+models/vehicles/aircraft	E07	fuel_bowser_winter
+models/vehicles/aircraft	M01	ju87_b_winter
+models/vehicles/aircraft	M01 M04 M05 M07	bf109_e_winter ju52_3m_winter
+models/vehicles/aircraft	M04 M05	fi156_storch_winter
+models/vehicles/aircraft	M05	fw_c30_autogiro_burnt fw_c30_autogiro_winter windsock_winter
+models/vehicles/aircraft	M06 M16 M17 M19	fi156_storch_grey
+models/vehicles/aircraft	M08 M09 M10	ju87_b_dak
+models/vehicles/aircraft	M08 M09 M10 M11	fi156_storch_dak
+models/vehicles/aircraft	M08 M09 M10 M12	bf109_e_dak
+models/vehicles/aircraft	M10	bomb_trolley_burnt bomb_trolley_dak ju52_3m_burnt ju87_b_burnt starter_cart_burnt starter_cart_dak windsock_grey
+models/vehicles/aircraft	M10 M11	fuel_bowser_dak
+models/vehicles/aircraft	M10 M11 E07	fuel_bowser_burnt
+models/vehicles/aircraft	M10 M11 M12	ju52_3m_dak
+models/vehicles/aircraft	M13 M16 M20	bf109_e_grey
+models/vehicles/aircraft	M20	ju52_3m_grey
+models/vehicles/armour	-	flak88_noshield flak88_noshield_burnt flak88_noshield_dak flak88_noshield_grey flak88_noshield_winter flak88_winter mg42_tripod mg42_tripod_burnt mg42_tripod_burnt_albedo_512 mg42_tripod_burnt_orm_512 mg42_tripod_dak mg42_tripod_dak_albedo_512 mg42_tripod_dak_orm_512 mg42_tripod_grey mg42_tripod_grey_albedo_512 mg42_tripod_grey_orm_512 mg42_tripod_normal_512 mg42_tripod_winter mg42_tripod_winter_albedo_512 mg42_tripod_winter_orm_512 mgnest_horseshoe mgnest_horseshoe_burnt mgnest_horseshoe_dak mgnest_horseshoe_grey mgnest_horseshoe_winter mgnest_ring mgnest_ring_burnt mgnest_ring_dak mgnest_ring_grey mgnest_ring_winter morser18_21cm_grey panzer2_f_dak panzer3_j_winter panzer3_l panzer3_l_burnt panzer3_l_dak panzer3_l_grey panzer3_l_winter panzer4_f2_grey panzer4_f2_winter panzer4_g_grey panzer4_g_winter sdkfz231_8rad_winter
+models/vehicles/armour	M01 M04 M07 E07	mg34_tripod_winter mg34_tripod_winter_albedo_512 mg34_tripod_winter_orm_512
+models/vehicles/armour	M01 M04 M07 M08 M10 M11 M14 M18 M19 M20 E02 E05 E07 E08	mg34_tripod mg34_tripod_burnt mg34_tripod_burnt_albedo_512 mg34_tripod_burnt_orm_512 mg34_tripod_normal_512
+models/vehicles/armour	M04	panzer2_f_winter track_kgs_winter
+models/vehicles/armour	M04 M09 M10 M13 M14 M19 M20 M21	track_kgs_burnt
+models/vehicles/armour	M04 M13 M14 M20	panzer2_f panzer2_f_burnt
+models/vehicles/armour	M06 M07 M11 M15 M16 M19 M20	sdkfz251_c sdkfz251_c_burnt track_zpw_burnt
+models/vehicles/armour	M06 M15 M16 M19 M20	sdkfz251_c_grey track_zpw_grey
+models/vehicles/armour	M07	morser18_21cm_winter sdkfz251_c_winter track_zpw_winter
+models/vehicles/armour	M07 M08	morser18_21cm morser18_21cm_burnt
+models/vehicles/armour	M08	morser18_21cm_dak
+models/vehicles/armour	M08 M10 M11	mg34_tripod_dak mg34_tripod_dak_albedo_512 mg34_tripod_dak_orm_512
+models/vehicles/armour	M09	flak88_dak panzer3_j_dak
+models/vehicles/armour	M09 M10	panzer4_g panzer4_g_burnt panzer4_g_dak track_kgs_dak
+models/vehicles/armour	M09 M13	flak88 flak88_burnt
+models/vehicles/armour	M09 M19 M21	panzer3_j panzer3_j_burnt
+models/vehicles/armour	M10	panzer4_f2 panzer4_f2_burnt panzer4_f2_dak sdkfz231_8rad_dak
+models/vehicles/armour	M10 M16	sdkfz231_8rad sdkfz231_8rad_burnt
+models/vehicles/armour	M11	sdkfz251_c_dak track_zpw_dak
+models/vehicles/armour	M13	flak88_grey
+models/vehicles/armour	M13 M14 M19 M20 M21	track_kgs_grey
+models/vehicles/armour	M13 M14 M20	panzer2_f_grey
+models/vehicles/armour	M14 M18 M19 M20 E02 E05 E08	mg34_tripod_grey mg34_tripod_grey_albedo_512 mg34_tripod_grey_orm_512
+models/vehicles/armour	M16	sdkfz231_8rad_grey
+models/vehicles/armour	M19 M21	panzer3_j_grey
+models/vehicles/cars_moto	-	citroen11_black horch901_winter opel_blitz_tanker_winter
+models/vehicles/cars_moto	E03	horch901_grey_top
+models/vehicles/cars_moto	M00 M01 M02 M03 M04 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M17 M18 M19 M20 M21 E01 E02 E04 E07	opel_blitz_cargo_burnt
+models/vehicles/cars_moto	M00 M06 M13 M14 M15 M17 M18 M19 M20 M21 E01 E02 E04	opel_blitz_cargo_grey
+models/vehicles/cars_moto	M01 M02 M03 M04 M07 E07	opel_blitz_cargo_winter
+models/vehicles/cars_moto	M01 M04 M05 M06 M07 M12 M14 M15 M16 M17 M18 M19 M21	r75_sidecar_burnt
+models/vehicles/cars_moto	M01 M04 M05 M07	r75_sidecar_winter
+models/vehicles/cars_moto	M01 M04 M07 E07	kubelwagen_winter
+models/vehicles/cars_moto	M01 M04 M07 M10 M11 M12 M15 M16 M17 M18 M19 M20 M21 E07	kubelwagen_burnt
+models/vehicles/cars_moto	M06 M14 M15 M16 M17 M18 M19 M21	r75_sidecar_grey
+models/vehicles/cars_moto	M08	horch901_dak
+models/vehicles/cars_moto	M08 M09 M10 M11 M12	opel_blitz_cargo_dak
+models/vehicles/cars_moto	M08 M09 M11	opel_blitz_tanker_dak
+models/vehicles/cars_moto	M08 M09 M11 M15 M16 M20	opel_blitz_tanker_burnt
+models/vehicles/cars_moto	M08 M15 M16 M18 M20 M21 E03	horch901_burnt
+models/vehicles/cars_moto	M08 M19	willys_mb_burnt willys_mb_od
+models/vehicles/cars_moto	M10 M11	kubelwagen_dak
+models/vehicles/cars_moto	M10 M11 M12	kubelwagen_dak_top
+models/vehicles/cars_moto	M12	r75_sidecar_dak
+models/vehicles/cars_moto	M12 M15 M16 M17 M19 E02	citroen11_burnt citroen11_grey
+models/vehicles/cars_moto	M15 M16 M17 M18 M19 M20 M21	kubelwagen_grey_top
+models/vehicles/cars_moto	M15 M16 M18 M20 M21 E03	horch901_grey
+models/vehicles/cars_moto	M15 M16 M20	opel_blitz_tanker_grey
+models/vehicles/cars_moto	M18 M19 M21	kubelwagen_grey
+models/vehicles/naval	-	battleship_bismarck_burnt battleship_bismarck_grey raft_packed uboat_viic_grey
+models/vehicles/naval	E06	harbour_tug_burnt harbour_tug_civil harbour_tug_winter
+models/vehicles/naval	M01 M02 M03 M04 M13 M18 M19 B00	raft_deflated raft_deployed
+models/vehicles/naval	M02 M04	patrol_boat_winter
+models/vehicles/naval	M02 M04 M13 M15	patrol_boat_burnt
+models/vehicles/naval	M02 M07 E06	rowboat_winter
+models/vehicles/naval	M02 M07 M14 M15 M16 M17 M19 M20 E06 B00	rowboat_burnt
+models/vehicles/naval	M07	uboat_viic_burnt uboat_viic_winter
+models/vehicles/naval	M07 E06	fishing_boat_winter
+models/vehicles/naval	M07 M13 M15 E06	fishing_boat_burnt
+models/vehicles/naval	M13	minisub_biber_burnt minisub_biber_grey
+models/vehicles/naval	M13 M15	patrol_boat_grey
+models/vehicles/naval	M13 M15 E06	fishing_boat_tarred
+models/vehicles/naval	M14 M15 M16 M17 M19 M20 E06 B00	rowboat_wood
+models/vehicles/rail	-	rail_crane_black rail_crane_idler_black railgun_k5_winter
+models/vehicles/rail	M04	coach_winter handcar_wood loco_br52_winter tender_t30_winter
+models/vehicles/rail	M04 M06 M13 M17 M19 M21 E04 E06	wagon_covered_brown wagon_covered_burnt
+models/vehicles/rail	M04 M06 M17 M19 E04 E06	wagon_flat_brown wagon_flat_burnt
+models/vehicles/rail	M04 M17 M19 E04	coach_burnt loco_br52_burnt tender_t30_burnt wagon_open_brown wagon_open_burnt wagon_tank_burnt wagon_tank_grey
+models/vehicles/rail	M06	railgun_k5_burnt railgun_k5_grey
+models/vehicles/rail	M06 E04	mine_tipper_rust
+models/vehicles/rail	M16	tram_fr_burnt tram_fr_green
+models/vehicles/rail	M17 M19 E04	coach_green loco_br52_dr tender_t30_dr
+models/vehicles/rail	M20 E04	mine_cart_rust
+portraits	E02 E08 B00	tonino
+portraits	E05 B00	grethe
+portraits	E06 E08	grethe_aux
+portraits	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M18 M19 M20 M21 E01 E02 E03 E04 E05 E07 E08 B00	green_beret
+portraits	M00 M02 M03 M04 M06 M07 M09 M10 M11 M13 M14 M19 M20 M21 E01 E03 E04 E06 E07 E08 B00	sapper
+portraits	M00 M02 M04 M06 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M20 M21 E02 E04 E07 E08 B00	sniper
+portraits	M01 M02 M03 M04 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E06 E08 B00	marine
+portraits	M01 M02 M04 M07 M09 M10 M11 M13 M14 M16 M19 M21 E01 E04 E06 E07 E08 B00	driver
+portraits	M03 M05 M07 M09 M11 M12 M15 M16 M17 M18 M21 E02 E03 E05 E06 E07 E08 B00	spy
+terrain	-	desert desert_data snow snow_data temperate temperate_data
+terrain	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M14 M15 M16 M17 M18 M19 M20 M21 E01 E03 E04 E05 E06 E07 E08 B00	bark foliage foliage_n
+terrain	M00 M01 M02 M03 M04 M05 M06 M07 M08 M11 M12 M14 M16 M17 M18 M19 M20 M21 E01 E03 E04 E05 E06 E07 E08 B00	needles needles_n
+terrain	M00 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E08 B00	temperate_albedo_512 temperate_data_512 temperate_normal_512
+terrain	M01 M02 M03 M04 M05 M07 E06 E07	snow_albedo_512 snow_data_512 snow_normal_512
+terrain	M08 M09 M10 M11 M12	desert_albedo_512 desert_data_512 desert_normal_512
+textures/lib	-	concrete_camo_heer k5camo k5ww stele_face
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 E03 E04 E05 E06 E07 E08 B00	hessian
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	boards_weathered cast_iron door_planks glass_dirty paint_metal timber_beam timber_creosote timber_grey timber_tarred wood_paint
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E07	veh_paintc veh_tyre veh_wreck
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E05 E06 E07 E08	burlap_bag
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E03 E04 E05 E06 E07 E08 B00	decals_rgba
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08	steel_painted
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	steel_galv
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M16 M17 M18 M19 M20 M21 E03 E04 E05 E06 E07 E08 B00	curtain
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E05 E06 E07 E08 B00	plaster_rough
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M16 M17 M18 M19 M20 M21 E01 E03 E05 E06 E07 E08	fieldstone
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E03 E04 E05 E06 E07 E08 B00	interior_dark
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M16 M17 M18 M19 M20 M21 E01 E03 E04 E05 E06 E07 E08 B00	gravel
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E04 E05 E06 E07 E08 B00	rubble_stone
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M08 M10 M11 M12 M13 M14 M17 M18 M19 M20 M21 E01 E02 E05 E07 E08	rock_cliff
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M10 M11 M13 M16 M17 M18 M19 M20 M21 E01 E03 E04 E05 E06 E07 E08 B00	deck_planks
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M13 M14 M16 M18 M20 M21 E02 E03 E04 E05 E06 E07 E08	tar_paper
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M14 M17 M18 M19 M20 M21 E03 E04 E05 E06 E07 E08	log_hewn
+textures/lib	M00 M01 M02 M03 M04 M05 M06 M07 M17 M18 M19 M20 M21 E03 E04 E06 E07 E08	tar_paper_batten
+textures/lib	M00 M01 M02 M03 M04 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E06 E07 B00	canvas
+textures/lib	M00 M01 M02 M03 M04 M06 M07 M08 M09 M10 M11 M12 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	ashlar
+textures/lib	M00 M01 M02 M03 M04 M06 M07 M16 M17 M18 M19 M20 E01 E03 E04 E06 E07 E08	foliage_atlas
+textures/lib	M00 M01 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M16 M17 M18 M19 M20 M21 E03 E04 E05 E07 E08	signs
+textures/lib	M00 M01 M03 M04 M05 M07 M09 M18 M20 M21 E01 E03 E05 E06 E07	board_batten
+textures/lib	M00 M01 M03 M07 M17 M19 E07	roof_pantile_black
+textures/lib	M00 M02 M03 M04 M05 M07 M08 M09 M11 M13 M14 M18 M20 M21 E03 E04 E06 E07	concrete_slab
+textures/lib	M00 M02 M03 M04 M06 M07 M08 M09 M11 M12 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E06 E07 E08 B00	roof_terracotta
+textures/lib	M00 M02 M04 M06 M07 M08 M09 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E05 E06 E07 E08	ashlar_limestone
+textures/lib	M00 M02 M04 M06 M07 M10 M12 M16 M17 M18 M20 M21 E01 E02 E03 E05 E06 E08	plaster_limewash
+textures/lib	M00 M02 M06 M08 M09 M10 M11 M12 M13 M18 M20 E01 E03 E04	decals_dz_rgba
+textures/lib	M00 M02 M08 M13 M18 M20 E03	fuel_stencils_rgba
+textures/lib	M00 M03 M04 M05 M06 M07 M18 M21 E01 E03 E05 E06 E07	roof_shingle
+textures/lib	M00 M04 M05 M06 M07 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	brick_red
+textures/lib	M00 M04 M05 M09 M17 M18 M19 E04 E07	mesh_screen
+textures/lib	M00 M04 M06 M07 M16 E08	granite_polished
+textures/lib	M00 M08 M18 M20 E03	fuel_grating_rgba
+textures/lib	M00 M13 M16 M17 M19 M20 E03 E04 E05 E06 E07 E08	brick_dark
+textures/lib	M01 M02 M03 M04 M05 M06 M07 E06 E07	snow
+textures/lib	M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M15 M16 M17 M18 M19 M20 M21 E04 E06 E07 B00	veh_paint
+textures/lib	M01 M02 M03 M04 M05 M06 M07 M08 M09 M11 M12 M13 M14 M15 M16 M18 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	weatherboard_paint
+textures/lib	M01 M02 M03 M04 M05 M06 M07 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	fieldstone_grey
+textures/lib	M01 M02 M03 M04 M05 M06 M07 M10 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	roof_slate
+textures/lib	M01 M02 M03 M04 M05 M06 M07 M13 M16 M17 M18 M19 M21 E03 E04 E05 E06 E07 E08	granite
+textures/lib	M01 M02 M03 M04 M05 M07 E06 E07	snow_soft
+textures/lib	M01 M02 M03 M04 M05 M07 M08 M09 M10 M11 M12 M15 M17 M19 M20 E01 E07	limewash_worn
+textures/lib	M01 M02 M03 M04 M05 M07 M09 M10 M12 M16 M20 M21 E01 E03 E04 E05 E06 E07 E08	concrete_bunker
+textures/lib	M01 M02 M03 M04 M05 M07 M17 M19 M21 E03 E04 E05 E06 E07 E08	turf_grass
+textures/lib	M01 M02 M03 M04 M06 M07 M08 M09 M11 M12 M16 M17 M19 M20 E01 E03 E06 E07 E08	plaster_white
+textures/lib	M01 M02 M03 M05 M06 M07 M08 M09 M11 M17 M18 M19 M20 M21 E03 E04 E06 E07 E08	mud
+textures/lib	M01 M03 M04 M05 M07 E06 E07	timber_cladding
+textures/lib	M01 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M16 M17 M19 M20	air_fabric air_skin
+textures/lib	M01 M04 M05 M07 M10 M11 M12 M20	air_corr
+textures/lib	M01 M07 M10 M12 M18 M20 M21 E03 E04 E05 E06 E08 B00	timber_siding
+textures/lib	M02 M03 M04 M05 M07 M09 M10 M13 M14 M18 M20 E01 E02 E03 E04 E07 E08	concrete_board
+textures/lib	M02 M03 M05 M07 M08 M13 M14 M17 M18 M19 M20 M21 E04 E06 E07	concrete_formwork
+textures/lib	M02 M04 M05 M06 M07 M09 M13 M17 M19 M20 M21 E03 E04 E05 E06 E07	corrugated_galv
+textures/lib	M02 M04 M06 M08 M13 M16 M17 M19 M20 M21 E04 E05 E06	bitumen_felt
+textures/lib	M02 M07 M09 M10 M11 M12 M16 M17 M18 M19 M20 M21 E03 E04 E06	corrugated_rust
+textures/lib	M03	concrete_dam
+textures/lib	M03 M04 M05 M06 M07 M08 M11 M12 M13 M15 M17 M18 M19 M21 E02 E04 E05 E06 E07 E08 B00	tent_canvas
+textures/lib	M03 M05 M06 M07 M12 M14 M17 M18 M19 M21 E05 E06 E07 E08	sod
+textures/lib	M03 M05 M06 M07 M14 M16 M17 M18 M19 M20 M21 E01 E05 E06 E07 E08	scree_grey
+textures/lib	M03 M05 M08 M09 M10 E07	camo_netting
+textures/lib	M03 M18	water_flow
+textures/lib	M04 M05 M06 M07 M13 M16 M17 M19 M20 E04 E06 E07	steel_grating
+textures/lib	M04 M05 M06 M10 M11 M13 M16 M17 M19 M21 E04 E06 E07	veh_burnt
+textures/lib	M04 M06 M07 M16	floor_checker
+textures/lib	M04 M06 M07 M17 M18 M19 M20 E04 E06	gravel_grey
+textures/lib	M04 M06 M17 M19 E04 E06	rivet
+textures/lib	M04 M06 M17 M19 M20 E04 E06	coal
+textures/lib	M04 M17 M19 E04	heat
+textures/lib	M06 M07 M08 M09 M10 M11 M12 M14 M18 M21 E01 E06	sand
+textures/lib	M06 M07 M12 M15 M16 M17 M18 M19 M20 M21 E01 E05 E06 E08	cobblestone
+textures/lib	M07 M21 E02 E05 E08	setts_granite
+textures/lib	M08 M09 M10 M11 M12	mud_render2 mudbrick palm_log
+textures/lib	M08 M09 M10 M11 M12 E01 E02	screed_lime
+textures/lib	M08 M09 M10 M11 M12 M15	adobe_ochre
+textures/lib	M08 M09 M11 M12	palm_frond_dz
+textures/lib	M08 M09 M11 M12 M15 M16 M18 M21 E01	sandstone_ochre
+textures/lib	M08 M09 M12 M16 M21	patio_flags
+textures/lib	M08 M12	limewash_lumpy
+textures/lib	M09 M10 M11 M12 E01 E03	corrugated_zinc
+textures/lib	M09 M12 M17 M18 E01 E03 E06	roof_thatch
+textures/lib	M10 M11 E04	concrete_aggregate
+textures/lib	M12	darj_panel
+textures/lib	M12 M16 M21 E02 E05 E06 E07 E08	limestone_smooth
+textures/lib	M13 M14 M17 M18 M19 M20 M21 E03 E04 E05 E06 E07 E08 B00	roof_tile_flat
+textures/lib	M14 M16 M18 E06 E08 B00	roof_slate_b
+textures/lib	M17 E04	paint_rust_ochre
+textures/lib	M17 M18 M19	concrete_camo
+textures/lib	M17 M19 E02 E04 E06	rust_heavy
+textures/lib	M19	paint_rust_red
+textures/pavement	-	asphalt_cracked asphalt_cracked_ard brick brick_ard brick_sid grate_ard
+textures/pavement	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	flags setts
+textures/pavement	M00 M01 M03 M08 M09 M10 M11 M14 M20	concrete concrete_ard
+textures/pavement	M00 M13 M15 M17 M19 M21 E03	belgian belgian_ard belgian_sid
+textures/pavement	M12 M13 M15 M16 M18 M21 E01 E02 E08	setts_ard setts_sid
+textures/pavement	M12 M15	asphalt asphalt_ard
+textures/pavement	M13 M15 E05 E06 E08	flags_ard
+textures/pavement	M15	grate pave_fan pave_fan_ard pave_fan_sid
+ui	-	emblem emblem-height leather oak paper-aged paper-note speck-512 webbing wool-olive
+ui	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	emblem-badge-height grain-256 wordmark
+ui	M01 M02 M03 M04 M05 M06 M07 M08 M09 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E07 E08 B00	brushed-steel-mask
+ui/briefing	M00 M06 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E08 B00	france-road stuka
+ui/briefing	M00 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E08 B00	france-tank
+ui/briefing	M01 M03 M04 E06	norway-vaagso
+ui/briefing	M01 M04 E06	norway-airfield norway-landing
+ui/briefing	M02 M05 M07 E07	lofoten-craft norway-harbour norway-snow
+ui/briefing	M03	norway-commandos norway-prisoners
+ui/briefing	M08 M09 M10 M11 M12	desert
+ui/debug-thumbs	-	b00 e01 e02 e03 e04 e05 e06 e07 e08 m00 m01 m02 m03 m04 m05 m06 m07 m08 m09 m10 m11 m12 m13 m14 m15 m16 m17 m18 m19 m20 m21
+ui/diorama	-	coast desert snow temperate
+ui/icons/cursor	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	activate arrow barrel bomb cap climb crosshair eye.closed eye.open fist fist.blackjack fist.chloroform forbidden grab grenade hand.open harpoon knife move pistol pliers scope.bad scope.ok scope.ring sparkle.a sparkle.b syringe target track trap
+ui/icons/item	-	bearTrap beretta blackjack cap cartridge charge.mini chloroform cigarettes climbAxe decoy decoyActivator detonator divingGear documents firstAid grenade grenade.mini handcuffs hanger harpoon inflatableBoat knife knuckles leeEnfield lethalInjection lipstick pistol.colt1911 pistol.p38 remoteBomb shovel smg sniperRifle stones timeBomb uniform wireCutters
+ui/icons/kit	-	bearTrap.left beretta.left charge.2.left charge.3.left charge.4 charge.4.left cigarettes.left decoy.left decoyActivator decoyActivator.left detonator.left detonator@charge detonator@charge.left divingGear.left firstAid.left grenade.2.left grenade.3.left grenade.4.left grenade.5 grenade.5.left grenade.left handcuffs.left hanger.left harpoon.left inflatableBoat.left knife.left leeEnfield.left lethalInjection.left lipstick.left pack.left pistol.colt1911.left pistol.p38.left remoteBomb.left round.1.left round.10 round.10.left round.2.left round.3.left round.4.left round.5.left round.6.left round.7.left round.8.left round.9 round.9.left shovel.left smg.left sniperRifle.left stones.left timeBomb.left uniform uniform.left wireCutters.left
+ui/icons/kit	E01 E02 E03 E04 E05 E06 E07 E08 B00	cigarettes handcuffs stones
+ui/icons/kit	E01 E04 E06 E08 B00	leeEnfield
+ui/icons/kit	E02 E03 E05 E06 E07 E08 B00	hanger
+ui/icons/kit	E05 E06 E08 B00	beretta lipstick
+ui/icons/kit	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 E01 E02 E03 E04 E05 E07 E08 B00	shovel
+ui/icons/kit	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	firstAid knife pack pistol.colt1911
+ui/icons/kit	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M18 M19 M20 M21 E01 E02 E03 E04 E05 E07 E08 B00	decoy
+ui/icons/kit	M00 M02 M03 M04 M06 M07 M09 M10 M11 M13 M14 M19 M20 M21 E01 E03 E04 E06 E08 B00	bearTrap
+ui/icons/kit	M00 M02 M04 M06 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M20 M21 E02 E04 E07 E08 B00	round.1 round.2 round.3 sniperRifle
+ui/icons/kit	M00 M02 M04 M06 M08 M09 M11 M12 M13 M14 M15 M16 M17 M20 M21 E02 E04 E07 E08 B00	round.4
+ui/icons/kit	M00 M02 M06 M08 M09 M11 M12 M14 M15 M17 M20 M21 E04 E07 E08 B00	round.5
+ui/icons/kit	M00 M02 M06 M09 M11 M14 M20 M21 E01 E04 E08	charge.2
+ui/icons/kit	M00 M02 M10 E01 E08	timeBomb
+ui/icons/kit	M00 M03 E01 E03 E04 E06 E08	wireCutters
+ui/icons/kit	M00 M04 M10 M11 M19 M21 E01 E03 E04 E06 E08 B00	grenade
+ui/icons/kit	M00 M04 M10 M19 M21 E01 E03 E04 E06 E08 B00	grenade.2
+ui/icons/kit	M01 M02 M03 M04 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E06 E08 B00	divingGear harpoon
+ui/icons/kit	M01 M02 M10 E01 E04 E06 E07 E08	smg
+ui/icons/kit	M02 M04 B00	inflatableBoat
+ui/icons/kit	M03 M05 M07 M09 M11 M12 M15 M16 M17 M18 M21 E02 E03 E05 E06 E07 E08 B00	lethalInjection pistol.p38
+ui/icons/kit	M04 M10 E01 E03 E04 E08	grenade.3
+ui/icons/kit	M06 M09 M11 M13 M14 M20 M21 E03 E04 E06	detonator remoteBomb
+ui/icons/kit	M08 M12 M14 M15 M20 E04 E08	round.6
+ui/icons/kit	M10	grenade.4
+ui/icons/kit	M11 M14 E04	charge.3
+ui/icons/kit	M12 M14 M20 E08	round.7
+ui/icons/kit	M14 E08	round.8
+ui/icons/stamp	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	bars bubbles house shovel skull vehicle
+ui/icons/tool	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	camera camera.active camera.disabled camera.hover camera.pressed eye.anim eye.closed eye.open eye.open.active eye.open.disabled eye.open.hover eye.open.pressed hand hand.active hand.disabled hand.hover hand.pressed help help.active help.disabled help.hover help.pressed lamp.off lamp.on notebook notebook.active notebook.disabled notebook.hover notebook.page notebook.pressed stance.crawl stance.crawl.active stance.crawl.disabled stance.crawl.hover stance.crawl.pressed stance.stand stance.stand.active stance.stand.disabled stance.stand.hover stance.stand.pressed tag
+ui/keyart	-	fighters fire ground-coast ground-coast-depth-0 ground-desert ground-desert-depth-0 ground-snow ground-snow-depth-0 ground-temperate ground-temperate-depth-0 ground-temperate-depth-1 hero hero-1350 hero-1800 hero-2700 hero-900 sky sky-1600 sky-3200 spitfires spitfires-day tiny-portrait
+ui/loading	-	m00 m01 m02 m03 m04 m05 m06 m07 m08 m09 m10 m11 m12 m13 m14 m15 m16 m17 m18 m19 m20 m21
+water	M00 M01 M02 M03 M04 M07 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E04 E05 E06 E08 B00	foam2 waternormals

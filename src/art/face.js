@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { shapeNose } from './head-form.js';
 import { addHair } from './scalp.js';
+import { addPortraitGrain, skinGrain } from './portrait-grain.js';
 
 export const spotFunction = /* glsl */ `
   float spot(vec2 p, vec2 scale) {
@@ -158,6 +159,7 @@ export const cornea = /* glsl */ `
 // coordinates in all wardrobe variants even when their UV layouts differ.
 export function guestFace(sh,id,landmarks,measure) {
   if (!landmarks) return;
+  addPortraitGrain(sh);
   addHair(sh,id,landmarks);
   const [x,z,y]=landmarks;
   const whiskers=['gilbert','civ_tram_driver','prisoner_oldman'].includes(id);
@@ -187,6 +189,12 @@ export function guestFace(sh,id,landmarks,measure) {
         diffuseColor.rgb*=1.+grit*.34;
         normal=normalize(mix(nonPerturbedNormal,normal,.47));
         float fieldTime=0., relief=.00019*grit;
+        #ifdef FIELD_GRAIN
+          vec4 swatch=scanGrain(vBodyPos*11.7647,projectionWeight(scalpP));
+          if (skin>.5) {
+            ${skinGrain}
+          }
+        #endif
         ${eyes}
         ${complexion}
         ${chevron}

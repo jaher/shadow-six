@@ -1,0 +1,132 @@
+Rig	Group	Requested	Stage	Grade	Sources	Defect
+greenberet	commandos	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M18 M19 M20 M21 E01 E02 E03 E04 E05 E07 E08 B00	M11	open	SHW	Sideburn edge and elbow transitions
+sniper	commandos	M00 M02 M04 M06 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M20 M21 E02 E04 E07 E08 B00	M11	open	SHW	Bandolier cartridges fuse at their roots
+marine	commandos	M01 M02 M03 M04 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E06 E08 B00	M16	open	SHW	Beard edge looks painted
+marine_diver	commandos	M01 M02 M03 M04 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E06 E08 B00	M16	open	SW	Hood flattens skull and ear
+sapper	commandos	M00 M02 M03 M04 M06 M07 M09 M10 M11 M13 M14 M19 M20 M21 E01 E03 E04 E06 E07 E08 B00	M03	open	SHW	Jerkin and helmet rim look flat
+driver	commandos	M01 M02 M04 M07 E01 E04 E06 E07 B00	M16	open	SHW	Cap band and buckle lack thickness
+driver_burns	commandos	M09 M10 M11 M13 M14 M16 M19 M21 E08	M16	open	SHW	Cap band and buckle lack thickness
+spy	commandos	M03 M05 M07 M09 M11 M12 M15 M16 M17 M18 M21 E02 E03 E05 E06 E07 E08 B00	M03	open	SHW	Open zigzags under shirt collar
+spy_disguise	commandos	M03 M05 M07 M09 M11 M12 M15 M16 M17 M18 M21 E02 E03 E05 E06 E07 E08 B00	M03	open	SHW	Open zigzags under shirt collar
+afrika_v00	enemies	M08 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
+afrika_v01	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
+afrika_v02	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
+afrika_v03	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
+afrika_v04	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
+afrika_v05	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
+afrika_v06	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
+afrika_v07	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
+afrika_v08	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
+afrika_v09	enemies	M08 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
+afrika_v10	enemies	M08 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
+afrika_v11	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
+crew_v00	enemies	M06 M19 E04 E06 E08	M11	open	SHW	Earcup pad and jacket meet abruptly
+crew_v01	enemies	M10 M11 M13 M16 M19 M20 E07	M11	open	SHW	Earcup pad and jacket meet abruptly
+crew_v02	enemies	M09 M10 M16 E01 E02 E06	M11	open	SHW	Earcup pad and jacket meet abruptly
+crew_v03	enemies	M09 M18 M19 E02 E04 E07	M11	open	SHW	Earcup pad and jacket meet abruptly
+crew_v04	enemies	M10 M11 M19 E07	M11	open	SHW	Earcup pad and jacket meet abruptly
+crew_v05	enemies	M03 M04 M09 M17 M19 M20	M11	open	SHW	Earcup pad and jacket meet abruptly
+engineer_v00	enemies	M17	M11	open	SHW	Jaw planes and stiff placket
+engineer_v01	enemies	M17	M11	open	SHW	Jaw planes and stiff placket
+engineer_v02	enemies	M17	M11	open	SHW	Jaw planes and stiff placket
+engineer_v03	enemies	-	M11	open	SHW	Jaw planes and stiff placket
+engineer_v04	enemies	-	M11	open	SHW	Jaw planes and stiff placket
+engineer_v05	enemies	M17	M11	open	SHW	Jaw planes and stiff placket
+general_schleper	enemies	M16	M11	open	SHW	Brim shading and throat seam
+mg_v00	enemies	M02 M04 M07 M10 M14 M18 M19 M20 E02 E05 E06 E07 E08	M03	open	SHW	Gun silhouette crowds helmet
+mg_v01	enemies	M02 M04 M08 M10 M13 M14 M20 E06	M03	open	SHW	Gun silhouette crowds helmet
+mg_v02	enemies	M07 M19 M21	M03	open	SHW	Gun silhouette crowds helmet
+mg_v03	enemies	M01 M03 M14 M20	M03	open	SHW	Gun silhouette crowds helmet
+mg_v04	enemies	M04 M06 M07 M08 M10 M11 M14 E03	M03	open	SHW	Gun silhouette crowds helmet
+mg_v05	enemies	M14	M03	open	SHW	Gun silhouette crowds helmet
+officer_v00	enemies	M00 M15 E01 E02 E04 E05 E07 B00	M11	open	SHW	Cap visor edge and neck seam
+officer_v01	enemies	E03 E05 E08	M11	open	SHW	Cap visor edge and neck seam
+officer_v02	enemies	E03 E05 E07	M11	open	SHW	Cap visor edge and neck seam
+officer_v03	enemies	E05 E06 E08 B00	M11	open	SHW	Cap visor edge and neck seam
+officer_v04	enemies	E05 E08	M11	open	SHW	Cap visor edge and neck seam
+officer_v05	enemies	E01 E03 E05 B00	M11	open	SHW	Cap visor edge and neck seam
+rifleman_v00	enemies	M07 M20 E02 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v01	enemies	M07 M16 E01 E02	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v02	enemies	M14 M18 E03 E04	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v03	enemies	M04 M06 M14 M16 M19 M20 E01 E03 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v04	enemies	M05 M13 M20 E04 E06 E07 B00	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v05	enemies	M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E07 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v06	enemies	M13 M14 M16 M17 M18 M19 M20 M21 E04 E05 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v07	enemies	M03 M04 M05 M06 M14 M17 M20 M21 E05 E07 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v08	enemies	M14 M21 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v09	enemies	M17 E03 B00	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v10	enemies	M01 M02 M06 M14 E02 E06 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v11	enemies	M00 M14 M17 M19 M20 E06 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v12	enemies	M00 M06 M14 M15 M16 M17 M18 M19 M20 E05 E07 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v13	enemies	M04 M16 E02 E04	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v14	enemies	M06 M14 M15 M19 M20 E02 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v15	enemies	M03 M04 M14 M17 M18 M19 M21	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v16	enemies	M06 M07 M14 M16 M17 M18 M19 M20 E04 E05 E06 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v17	enemies	M13 M14 M16 M20 E04	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v18	enemies	M05 M06 M07 M14 M15 M16 M18 M19 M20 E01 E03 E07 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v19	enemies	M03 M16 M19	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v20	enemies	M20 E06 E08 B00	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v21	enemies	M14 M17 M18 M19 M20 M21 E07 E08 B00	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v22	enemies	M13 M17 M18 M20 E03 E04 E07 E08 B00	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v23	enemies	M16 M17 M18 M19 M20 E04 E06 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v24	enemies	M06 M14 M17 M19 E05 E06	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v25	enemies	M13 M14 M19 E02 E05	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v26	enemies	M02 M15 M16 M17 M18 M20 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v27	enemies	M02 M04 M06 M13 M14 M16 M19 M21 E01 E02 E04 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v28	enemies	M00 M01 M05 M06 M13 M14 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v29	enemies	M03 M13 M14 M16 M18 M19 M21 E01 E02 E03 E04 E05	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v30	enemies	M06 M07 M14 M16 M18 M19 M20 M21 E02 E05 E06 E07 E08	M16	open	SHW	Helmet and coat need wear variation
+rifleman_v31	enemies	M14 M15	M16	open	SHW	Helmet and coat need wear variation
+sentry_v00	enemies	M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E08	M03	open	SHW	Pale chin and stiff sleeve seam
+sentry_v01	enemies	M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	M03	open	SHW	Pale chin and stiff sleeve seam
+sentry_v02	enemies	M01 M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08	M03	open	SHW	Pale chin and stiff sleeve seam
+sentry_v03	enemies	M04 M05 M13 M14 M15 M16 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E08 B00	M03	open	SHW	Pale chin and stiff sleeve seam
+sentry_v04	enemies	M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E02 E03 E04 E05 E06 E08	M03	open	SHW	Pale chin and stiff sleeve seam
+sentry_v05	enemies	M00 M01 M02 M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08	M03	open	SHW	Pale chin and stiff sleeve seam
+sentry_v06	enemies	M05 M06 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E07 E08 B00	M03	open	SHW	Pale chin and stiff sleeve seam
+sentry_v07	enemies	M03 M04 M05 M06 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	M03	open	SHW	Pale chin and stiff sleeve seam
+sergeant_v00	enemies	M02 M04 M05 M07 M10 M11 M12 M14 M16 M17 M18 M19 M21 E01 E02 E03 E06 E07	M15	open	SHW	Cap rim and webbing edges
+sergeant_v01	enemies	M02 M03 M04 M05 M06 M07 M09 M12 M14 M17 M18 M19 M20 E01 E03 E08	M15	open	SHW	Cap rim and webbing edges
+sergeant_v02	enemies	M01 M03 M04 M05 M07 M09 M14 M16 M17 M18 M19 M20 E01 E02 E03 E04 E05 E06 E07 E08	M15	open	SHW	Cap rim and webbing edges
+sergeant_v03	enemies	M04 M07 M08 M10 M11 M12 M14 M19 M20 E03 E04 E06 E08	M15	open	SHW	Cap rim and webbing edges
+sergeant_v04	enemies	M02 M04 M05 M06 M07 M08 M09 M10 M11 M12 M14 M16 M17 M18 M19 M20 M21 E04 E07 E08	M15	open	SHW	Cap rim and webbing edges
+sergeant_v05	enemies	M01 M03 M05 M07 M08 M09 M10 M11 M13 M14 M15 M16 M17 M18 M19 M20 M21 E02 E06 E07	M15	open	SHW	Cap rim and webbing edges
+trooper_v00	enemies	M03 M04 M05 M07 M09 M10 M11 M12 M13 M14 M15 M16 M17 M19 M20 M21 E01 E03 E07	M03	open	SHW	Rigid lapel and webbing
+trooper_v01	enemies	M02 M03 M04 M05 M06 M07 M09 M10 M11 M12 M14 M16 M17 M18 M19 M20 M21 E01 E03 E06 E07 E08	M03	open	SHW	Rigid lapel and webbing
+trooper_v02	enemies	M01 M02 M04 M05 M07 M08 M14 M16 M17 M18 M19 M20 M21 E02 E04 E08	M03	open	SHW	Rigid lapel and webbing
+trooper_v03	enemies	M01 M02 M04 M05 M07 M09 M10 M12 M14 M16 M17 M18 M19 M20 E03 E04 E05 E07 E08	M03	open	SHW	Rigid lapel and webbing
+trooper_v04	enemies	M01 M02 M03 M04 M05 M07 M08 M09 M10 M11 M12 M13 M14 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E08	M03	open	SHW	Rigid lapel and webbing
+trooper_v05	enemies	M03 M04 M05 M07 M08 M09 M11 M14 M16 M17 M18 M19 M20 M21 E02 E08	M03	open	SHW	Rigid lapel and webbing
+trooper_v06	enemies	M02 M04 M07 M09 M10 M11 M12 M14 M16 M17 M18 M19 M20 E01 E03 E07 E08	M03	open	SHW	Rigid lapel and webbing
+trooper_v07	enemies	M02 M03 M04 M05 M06 M07 M08 M10 M11 M12 M14 M16 M17 M18 M19 M20 M21 E01 E04 E06 E07 E08	M03	open	SHW	Rigid lapel and webbing
+winter_v00	enemies	M04 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
+winter_v01	enemies	M01 M03 M04 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
+winter_v02	enemies	M01 M02 M03 M04 M05 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
+winter_v03	enemies	M03 M04 M05 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
+winter_v04	enemies	M02 M04 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
+winter_v05	enemies	M03 M05 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
+winter_v06	enemies	M03 M04 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
+winter_v07	enemies	M01 M02 M03 M04 M05 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
+civ_tram_driver	guests	M15	M15	open	SHW	Collar gaps and clipped temple
+colonel_bust	guests	-	M15	open	SHW	Collar opening and moustache
+gilbert	guests	M15 M18	M15	open	SHW	Beard silhouette and shirt edge
+informer	guests	M12	M15	open	SHW	Bare throat and cuff breaks
+mcrae	guests	M10	M15	open	SHW	Scarf and fastener shape
+prisoner_clerk	guests	M15 M18 E08	M15	open	SHW	Open neck edge and coat overlap
+prisoner_farmhand	guests	M15 E08	M15	open	SHW	Open neck edge and coat overlap
+prisoner_oldman	guests	M15 E08	M15	open	SHW	Open neck edge and coat overlap
+prisoner_worker	guests	M15 E02 E08	M15	open	SHW	Open neck edge and coat overlap
+dog_a	dogs	M20 E03 E06 E07 E08	M16	baseline	-	Angular muzzle and flat coat
+dog_b	dogs	M20 E05 B00	M16	baseline	-	Angular muzzle and flat coat
+dog_c	dogs	M20 E02 E04	M16	baseline	-	Angular muzzle and flat coat
+tonino	guests	E02 E08 B00	M15	open	SHW	Visor silhouette and red tunic
+grethe	guests	E05 B00	M15	open	SHW	Hair reads as a uniform crop
+grethe_aux	guests	E06 E08	M15	open	SHW	Hair reads as a uniform crop
+lion_a	animals	E03	M15	baseline	-	Faceted mane and jaw
+lion_b	animals	E03 B00	M15	baseline	-	Faceted mane and jaw
+lioness_a	animals	E03	M15	baseline	-	Faceted jaw and one-tone fur
+ostrich_cock_a	animals	E03	M15	baseline	-	Long neck contour and feather clumps
+ostrich_hen_a	animals	E03 B00	M15	baseline	-	Long neck contour and feather clumps
+hen_brown_a	animals	E03 E07 B00	M15	baseline	-	Flat feather colour and beak
+hen_white_a	animals	E03 E07 B00	M15	baseline	-	Flat feather colour and beak
+spy_officer	commandos	M03 M05 M07 M09 M11 M12 M15 M16 M17 M18 M21 E02 E03 E05 E06 E07 E08 B00	M03	open	SHW	Open zigzags under shirt collar
