@@ -302,6 +302,50 @@ On Paris M15 a failed image repaint removed the whole decorative crowd. Check Gi
 
 Alternate 144 measured frames per build and view in Chromium at 1280 × 720 with a pixel readback. At the Low start the median rate went from 55.9 to 54.1 fps in tactical view, from 41.8 to 35.2 at the shoulder. Shoulder calls went from 1,450 to 1,689 and triangles from 4.07 to 4.40 million. The old scene lacked both the 259 pedestrians and the 18 anglers. These are desktop results with other checks running. The open market costs more. Inspect Gilbert's ragged collar, stiff coat tails during a step, similar hats and the seated rod grip. No class has passed the campaign-wide photographic review.
 
+### Fire after destruction, increment 24
+
+Count the registered objects on master by sending their destruction events to a headless copy of the FX adapter. M01–M21 and E01–E08 on Hard have 107 starting vehicles of 29 types and 78 demolition targets of 15 types. M00 and B00 are separate here. The figures describe the effect assigned at the start position. They do not establish that a target is reachable or that the effect was inspected in motion.
+
+- **Vehicles.** 60 ordinary hull fires and three fuel tankers. 29 emplacements have short columns. Fourteen watercraft and the E08 machine gun at the mole use the water path in the headless grid. A deflation skips the blast. The Marine can also deploy a raft.
+- **Targets.** 58 ruin fires, ten tank fires, nine concrete positions with small fires at the entrance and one charge in open water. The Bismarck target uses the water path at the starting grid location. M16's scripted accident, M18's valve, set pieces, decorative traffic and the 64 registered drums have separate triggers. Check the wrecks of the rigs, rockets, submarines and rail gun individually. The generic timber fallback on several industrial targets is still weak.
+- **Other layouts.** The eight Easy loads had 15 starting vehicles and four demolition targets. E02 omits a van and E08 omits a gun. The right column below lists later vehicles separately. E06's shunter and the E07 and E08 bowsers are pushable props. Check the fire source in their scripts.
+
+| Map | Hull fires incl. tankers | Short columns | Vehicle splashes | Ruin fires | Tank fires | Door fires | Water target | Drums | Later vehicle |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| M00 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | – |
+| M01 | 2 | 1 | 1 | 2 | 0 | 0 | 0 | 5 | – |
+| M02 | 1 | 0 | 1 | 1 | 2 | 0 | 0 | 4 | – |
+| M03 | 0 | 0 | 1 | 1 | 0 | 1 | 0 | 0 | truck |
+| M04 | 4 | 3 | 1 | 6 | 0 | 0 | 0 | 0 | – |
+| M05 | 2 | 0 | 0 | 2 | 0 | 0 | 0 | 3 | – |
+| M06 | 1 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | truck |
+| M07 | 1 | 3 | 1 | 5 | 0 | 0 | 0 | 2 | – |
+| M08 | 2 | 2 | 0 | 1 | 3 | 0 | 0 | 16 | willys |
+| M09 | 4 | 0 | 0 | 5 | 0 | 1 | 0 | 4 | truck |
+| M10 | 8 | 3 | 0 | 1 | 0 | 0 | 0 | 4 | – |
+| M11 | 3 | 1 | 0 | 7 | 3 | 0 | 0 | 7 | – |
+| M12 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | – |
+| M13 | 2 | 1 | 3 | 1 | 2 | 0 | 1 | 2 | patrolboat |
+| M14 | 1 | 5 | 1 | 2 | 0 | 4 | 0 | 3 | – |
+| M15 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 2 | – |
+| M16 | 6 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | – |
+| M17 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | – |
+| M18 | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 1 | – |
+| M19 | 5 | 2 | 1 | 4 | 0 | 2 | 0 | 4 | – |
+| M20 | 3 | 3 | 1 | 6 | 0 | 0 | 0 | 4 | – |
+| M21 | 1 | 1 | 0 | 5 | 0 | 0 | 0 | 0 | – |
+| B00 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | – |
+| E01 | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | – |
+| E02 | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | – |
+| E03 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | – |
+| E04 | 3 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | – |
+| E05 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | – |
+| E06 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | – |
+| E07 | 5 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | – |
+| E08 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | sunderland |
+
+**I for the shared fire.** Compare M03's staged cargo truck by the red barn with the M01 relay hut at ignition, full burn, cooling and smoke. The old hut had a bright shelf above the floor and a working stove long after demolition. The E02 van still reads as black against its flames. Its wreck needs panel reflections, window light and heat marks. The M01 cap floats above the stack and the roof changes too abruptly. At M11 the HQ floor stands 6 m above the pit. Follow its raised root for the blast, flames and smoke. The terrace still hangs over the ruin. The M15 truck is a destructive test, separate from the solution. No setting has passed the photographic review.
+
 ## Shot rotation
 
 Use at least four asset classes from at least three missions per comparison sheet. Include both camera distances, a wider setting and native close views. Label earlier passes separately and keep the source pairs and performance log outside Git. For vegetation use at least four settings. A changed lens, pose or camera requires a new control.
@@ -328,4 +372,5 @@ Use at least four asset classes from at least three missions per comparison shee
 | 21, motion | M11 crewed tanker on patrol, wheels and guards from the road | Tyres still lift over uneven ground. Compare the rear contact patch through a turn |
 | 22, camera | M03 snow wall, M07 alley, M10 prone Driver, M15 lamp, M21 gate, M04 pine, M06 rifle, M19 field, M05 hut, M11 camp and E07 pass | M04 boughs can hide a commando. The M15 lamp overlaps the prone Spy's legs. The M21 market turn reveals too many distant materials |
 | 23, people on master | E02 tram, cap and coat, M15 street, parked trucks, quay and anglers, E08 coaling party and Sniper at the beach | E02 van in darkness, M03 fuel and canvas, M01 relay hut, desert and city fires |
-| Due next | Persistent fires, vehicle and building damage, Paris landmark textures, traffic, forest cover, armour and harbour transport | M15 lead and glass, M04 pine, M09 tracks and M13 ship. Revisit M14 dunes, E01 orchards and M21 forest floor |
+| 24, sustained fire | M01 relay hut, M03 cargo, M11 tanker and HQ, E02 van, M04 villa, M15 truck | Van and truck panel highlights, glass, permanent damage and roof supports. Check M08 tank cluster and E07 spill. |
+| Due next | Vehicle and building damage, Paris landmark textures, traffic, forest cover, armour and harbour transport | M15 lead and glass, M04 pine, M09 tracks and M13 ship. Revisit M14 dunes, E01 orchards and M21 forest floor |

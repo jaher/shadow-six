@@ -94,6 +94,19 @@ function posAt(p, t, wind) {
   return { x: p.vx * f1 + k * wind[0] * p.wind * f2, y: p.vy * f1 + p.buoy * f2, z: p.vz * f1 + k * wind[2] * p.wind * f2 };
 }
 
+test('E4: demolition stops the intact stove at every flue of that building only', () => {
+  const v = mockVfx([0, 0, 0]);
+  const stacks = ['relay', 'relay', 'villa'].map((id, i) => ({
+    id, handle: RECIPES.chimney_smoke(v, new THREE.Vector3(i, 6, 0), { activity: 1 }, v.rng),
+  }));
+  v.run(1);
+  assert.ok(v.emitted.some((p) => p.x < 1.5));
+  FX.prototype.onStructureDestroyed.call({ _chimneys: stacks }, { id: 'relay' });
+  v.emitted.length = 0;
+  v.run(5);
+  assert.ok(v.emitted.length > 0 && v.emitted.every((p) => p.x > 1.5));
+});
+
 test('E4: many faint, small ambient wisps (a continuous thin plume) that dilute within ~6–10 m of rise (calm) and sooner in wind', () => {
   const calm = mockVfx([0, 0, 0]);
   RECIPES.chimney_smoke(calm, new THREE.Vector3(0, 6, 0), { activity: 1 }, calm.rng);

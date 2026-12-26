@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { test, assert } from './lib.mjs';
 import { RECIPES } from '../../src/render/vfx/effects.js';
-import { MODE } from '../../src/render/vfx/pool.js';
+import { MODE, ParticlePool } from '../../src/render/vfx/pool.js';
 import { blazeLevel, blazePuff } from '../../src/render/vfx/blaze.js';
 import { FX } from '../../src/render/fx.js';
 import { makeMock, STREAM_CASES, caseKey } from './vfx-stream.mjs';
@@ -33,6 +33,32 @@ test('flames: every explosion is byte-identical to before (particles, lights, ha
 });
 
 const volOf = (r) => r.emitted.filter((p) => p.mode === MODE.VOLUME);
+test('flames: exactly one bed at each handover, including late mission ticks, and none after the burn', () => {
+  const pool = new ParticlePool(2, new THREE.ShaderMaterial());
+  const camera = new THREE.PerspectiveCamera(), wind = new THREE.Vector3();
+  try {
+    for (const burn of [20, 60]) {
+      const m = makeMock(RECIPES);
+      const vols = volOf(m.run('burning_wreck', { dur: 1e6, burn }, burn + 5, []));
+      assert.equal(vols.length, burn / 4);
+      assert.equal(m.emitters.length, 0, 'no runaway plume or embers after the burn');
+      assert.equal(m.lights[0].dur, burn);
+      assert.equal(m.haze[0].dur, burn);
+      assert.ok(vols[0].fin > 0 && vols.slice(1).every((p) => p.fin === 0), 'only the first bed fades in');
+      for (let tick = 0; tick < 60; tick++) {
+        const start = 1200 + tick / 60;
+        for (const p of vols) {
+          pool.emit(start + p.t, p);
+          pool.update(start + p.t, camera, wind);
+          assert.equal(pool.liveCount, 1, `overlap at ${start + p.t}`);
+        }
+        pool.update(start + burn, camera, wind);
+        assert.equal(pool.liveCount, 0);
+      }
+    }
+  } finally { pool.dispose(); }
+});
+
 const boxH = (p) => p.s0 * p.aux; // the volume box height (1.6 × the flame height)
 /** The burn level the VOLUME shader computes (shaders.js, mode 4) from the particle's curve (vx ramp, vy hold, vz burn). */
 function glslLevel(fa, ramp, hold, bn) {
@@ -95,7 +121,9 @@ test('flames: the fire breathes — its light pulses with the shader curve and f
   for (let a = 2; a < 6; a += 0.05) I.push(q.fn(a));
   const lo = Math.min(...I), hi = Math.max(...I);
   assert.ok(hi / lo > 1.4 && hi / lo < 2.6, `flicker ${lo.toFixed(1)}..${hi.toFixed(1)} cd`);
-  assert.ok(q.fn(19.5) < 0.25 * q.fn(5), 'dimmer as it dies down');
+  const bright = q.fn(5), color = q.color.clone();
+  assert.ok(q.fn(19.5) < 0.25 * bright, 'dimmer as it dies down');
+  assert.ok(q.color.g < 0.5 * color.g && q.color.b < 0.5 * color.b, 'cast light fades to ember red');
   for (const t of [0, 1.3, 7.7]) assert.ok(Math.abs(blazePuff(t, 1, 2)) <= 1.0001, 'puff in [-1, 1]');
   const v = volOf(r)[0], lv = blazeLevel(1.5, 20, 0.65);
   for (let a = 0; a < 26; a += 0.25) assert.ok(Math.abs(glslLevel(a, v.vx, v.vy, v.vz) - lv(a)) < 1e-6, `shader level = CPU level at ${a} s`);
@@ -133,6 +161,25 @@ test('flames: the ground under a bomb keeps burning — its own tongues for 2.5 
   assert.ok(v.length >= 3 && v[0].t >= 2.5 - 1e-6, 'from 2.5 s, re-emitted');
   assert.ok(v.every((p) => p.tag === 'fire'), 'its own recipe (_residual_fire)');
   assert.ok(glslLevel(10, v[0].vx, v[0].vy, v[0].vz) < 0.6 && glslLevel(14, v[0].vx, v[0].vy, v[0].vz) < 0.15, 'dying away');
+});
+
+test('flames: the tanker ignites late but the last bed ends at fire-off', () => {
+  const m = makeMock(RECIPES);
+  const r = m.run('tanker_explosion', { h: 0.1, dur: 1e6, burn: 20 }, 23, ['burning_wreck']);
+  const beds = volOf(r).filter((p) => p.tag === 'fire');
+  assert.equal(beds.length, 5);
+  assert.ok(Math.abs(beds[0].t - 1.5) < 1e-6 && beds[0].y < 0);
+  assert.equal(beds[0].vz, 18.5);
+  const last = beds.at(-1);
+  assert.ok(Math.abs(last.t + last.life - 20) < 1e-5);
+});
+
+test('flames: the cooled wreck keeps a fading thread of smoke close to the ground', () => {
+  const r = makeMock(RECIPES).run('smoke_column', { smoulder: true, dur: 120 }, 120, []);
+  const wisps = r.emitted;
+  const average = (ps, k) => ps.reduce((s, p) => s + p[k], 0) / ps.length;
+  assert.ok(wisps.length > 400 && wisps.every((p) => p.mode === MODE.SMOKE && p.aux === 2));
+  for (const k of ['op', 'vy']) assert.ok(average(wisps.slice(-40), k) < 0.8 * average(wisps.slice(0, 40), k), k);
 });
 
 test('flames: the smoke a fire or blast leaves is a smooth plume, never spinning sprites', () => {

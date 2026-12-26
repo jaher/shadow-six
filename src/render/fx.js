@@ -252,15 +252,20 @@ export class FX {
   _structureBlast(x, z, r, src) {
     const def = src?.structure || src?.params?.structure || src?.def || {};   // (Interactables keep the mission def in params)
     const type = def.type || src?.type || '';
+    // Terrain sampling looks under the raised ground drawn by M05 and M11.
+    // The placed model's root includes the plateau. Ignore small differences
+    // on normal slopes, where the charge can be offset from the pivot.
+    const ground = this._y(x, z), rootY = src?.object3d?.getWorldPosition?.(V3()).y;
+    const y = rootY > ground + 0.5 ? rootY : ground;
     if (isFuelStructure({ ...def, type }) || def.explosive === 'fuel') {
       // scaled to the tank (art/fuel-tanks.js): ruptures run along the long axis (local +X = (cos rot, sin rot))
       const k = fuelBlastScale(def), w = def.w ?? (def.r ?? 2) * 2, d = def.d ?? (def.r ?? 2) * 2;
       const long = w >= d, yaw = Math.PI / 2 - (def.rot ?? 0) - (long ? 0 : Math.PI / 2);
       // fireballs bursting along the shell, then licking flame tongues from the rupture and the pool (no spark comets)
       // (its pool bed: half of [short, long] = FIRE.tank.short / long of the footprint)
-      this.spawn('fuel_tank_blast', x, z, { yaw, dur: FIRE.tank.burn, scale: k.scale, size: [Math.min(w, d) * 0.8, Math.max(w, d) * 0.85],
+      this.spawn('fuel_tank_blast', x, z, { y, yaw, dur: FIRE.tank.burn, scale: k.scale, size: [Math.min(w, d) * 0.8, Math.max(w, d) * 0.85],
         h: Math.min(4.2, (def.h ?? 3) * 0.6), roof: def.h ?? 3, poolR: k.fire, smokeK: k.smoke });
-      this._afterFire(x, z, FIRE.tank.burn, Math.min(1.4, 1.2 * k.smoke));
+      this._afterFire(x, y + 1.2, z, FIRE.tank.burn, Math.min(1.4, 1.2 * k.smoke));
       return;
     }
     if (src?.bunker || type === 'bunker' || type === 'casemate_gun') {
@@ -274,22 +279,27 @@ export class FX {
       if (this.vfx) this.vfx.at(118, () => { if (!this.disposed) this.spawn('smoke_column', bx, bz, { y: top, color: 'grey', rate: 1.2, scale: 0.7, op: 0.45, dur: 240 }); });
       return;
     }
-    this.spawn('explosion_large', x, z, { scale: clamp(r / 10, 0.7, 1.4), masonry: /brick|plaster|stone|concrete/.test(def.mat) });
+    this.spawn('explosion_large', x, z, { y, scale: clamp(r / 10, 0.7, 1.4), masonry: /brick|plaster|stone|concrete/.test(def.mat) });
     const S = FIRE.structure;
     if (S.skip.includes(type)) return;
-    const w = def.w ?? (r * 0.9), d = def.d ?? (r * 0.9), h = Math.max(0.6, (def.h ?? 3) * 0.35);
+    const w = def.w ?? (r * 0.9), d = def.d ?? (r * 0.9);
     // timber, plaster and roofing burn with a brown-grey smoke; guns, vehicles, depots and ammunition with an oily black one
     const oily = /gun|tank|truck|vehicle|depot|fuel|ammo|bomb|plane|hangar/i.test(`${type} ${def.variant ?? ''}`);
-    this.spawn('burning_wreck', x, z, { size: [Math.min(w, S.max) * S.k, Math.min(d, S.max) * S.k], h, dur: S.burn, yaw: -(def.rot ?? 0), fuel: oily ? 'oil' : 'wood' });
-    this._afterFire(x, z + 0.3, S.burn, 0.9, h + 1.5);
+    // The old 35% of the intact height left a bright horizontal shelf in
+    // open ruins. Fuel is on the floor. The roof sets the draw of the fire.
+    this.spawn('burning_wreck', x, z, {
+      size: [Math.min(w, S.max) * S.k, Math.min(d, S.max) * S.k],
+      y, h: 0.08, roof: def.h ?? 3, dur: S.burn, yaw: -(def.rot ?? 0), fuel: oily ? 'oil' : 'wood',
+    });
+    this._afterFire(x, y + 0.4, z, S.burn, 0.9);
   }
 
   /** After a fire burns out: a smouldering, thinning column for the rest of the mission. */
-  _afterFire(x, z, delay, scale = 1, dy = 1.2) {
+  _afterFire(x, y, z, delay, scale) {
     if (!this.vfx) return;
     this.vfx.at(delay, () => {
       if (this.disposed) return;
-      this.spawn('smoke_column', x, z, { y: this._y(x, z) + dy, color: 'grey', rate: 1.6, scale, op: 0.55, dur: 1e6 });
+      this.spawn('smoke_column', x, z, { y, color: 'grey', rate: 1.6, scale, op: 0.55, dur: 1e6, smoulder: true });
     });
   }
 
@@ -316,24 +326,31 @@ export class FX {
     }
     // the game burns a wreck CONFIG.vehicles.wreckBurn s (§3.6): the fire dies down towards it, the 'fire' off stops it
     const burn = CONFIG.vehicles.wreckBurn;
-    const blast = def.tanker ? this.spawn('tanker_explosion', v.x, v.z, { yaw, h: 0.1, dur: 1e6, burn }) : this.spawn('explosion_small', v.x, v.z, { scale: clamp(len / 5, 0.8, 1.5), hull: true });
+    // Use the same road/deck height as the hull. A displaced fire socket
+    // can already be over the bank or water beside a bridge.
+    const y = this._y(v.x, v.z) + (v.y || 0);
+    const blast = def.tanker ? this.spawn('tanker_explosion', v.x, v.z, { y, yaw, h: 0.1, dur: 1e6, burn })
+      : this.spawn('explosion_small', v.x, v.z, { y, scale: clamp(len / 5, 0.8, 1.5), hull: true });
     const h = def.height ?? (v.model?.library ? Math.min(2.4, (v.model.dims?.h ?? 2) * 0.7) : len > 5.5 ? 1.9 : 1.3);
     const src = v.model?.wreckEmitter?.(v); // the library model's engine-bay / fuel-tank fire point
     const fx0 = src ? (v.x + src.x) / 2 : v.x, fz0 = src ? (v.z + src.z) / 2 : v.z;
     // Wrecks can roll onto their side. Start the fuel bed at road level
     // (blaze sinks it 15 cm) so the flames stay attached to the chassis.
-    const handle = def.tanker ? blast : this.spawn('burning_wreck', fx0, fz0, { size: [wid, len], h: 0.1, yaw, dur: 1e6, burn });
-    this._wrecks.set(v, { handle, x: v.x, z: v.z, sx: src?.x ?? v.x, sz: src?.z ?? v.z, h, tanker: !!def.tanker, len });
+    const handle = def.tanker ? blast : this.spawn('burning_wreck', fx0, fz0, { y, size: [wid, len], h: 0.1, yaw, dur: 1e6, burn });
+    this._wrecks.set(v, { handle, x: v.x, z: v.z, sx: src?.x ?? v.x, sz: src?.z ?? v.z, smokeY: y + Math.min(0.9, h * 0.55), tanker: !!def.tanker, len });
   }
 
   /** Game fire zones: a wreck's fire going out (§3.6 wreck burn) → flames stop, smouldering smoke stays. */
   onFire(e) {
     if (e.on !== false) return;
     for (const [v, w] of this._wrecks) {
-      if (Math.hypot(w.x - e.x, w.z - e.z) > 1.5 || w.out) continue;
-      w.out = true;
+      if (Math.hypot(w.x - e.x, w.z - e.z) > 1.5) continue;
+      this._wrecks.delete(v);
       w.handle?.stop?.();
-      this.spawn('smoke_column', w.sx ?? w.x, w.sz ?? w.z, { y: this._y(w.x, w.z) + w.h + 0.6, color: 'black', rate: 1.8, scale: clamp(w.len / 6, 0.5, w.tanker ? 1.1 : 1), op: 0.6, dur: 1e6 });
+      this.spawn('smoke_column', w.sx, w.sz, {
+        y: w.smokeY, color: [0.11, 0.10, 0.09],
+        rate: 1.8, scale: clamp(w.len / 6, 0.5, w.tanker ? 1.1 : 1), op: 0.6, dur: 1e6, smoulder: true,
+      });
     }
   }
 
@@ -438,7 +455,8 @@ export class FX {
 
   onStructureDestroyed(e) {
     for (const c of this._chimneys) {
-      if (c.dead || (c.id !== e.id && c.owner !== e.owner)) continue;
+      const same = (e.id != null && c.id === e.id) || (e.owner > 0 && c.owner === e.owner);
+      if (c.dead || !same) continue;
       c.dead = true; c.handle?.stop?.();
       if (c.mesh) c.mesh.visible = false;
     }

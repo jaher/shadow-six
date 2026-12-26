@@ -3,7 +3,7 @@
 // wrecks and buildings, fuel spills, tanks and campfires. Explosions keep their own recipes (effects.js); this is what
 // stays alight after them.
 //
-// A fire is built like a real fuel / timber fire seen from 40 m:
+// Fuel / timber fire seen from the shoulder or from overhead:
 //  - the FLAMES are a raymarched VOLUME (MODE.VOLUME, shaders.js) over the fuel footprint: a flame column that narrows
 //    and thins as it rises, carved by 3D turbulence (a tileable noise volume baked at load) advected upward with buoyant
 //    acceleration — solid over the fuel, licks higher up that climb, detach and burn out; yellow-white where the flame
@@ -104,7 +104,10 @@ export const FUEL = {
  *   intensity (cd), radius, hazeR, haze, embers}
  */
 export function blaze(vfx, rng, o) {
-  const F = FUEL[o.fuel] || FUEL.oil, at = o.at, D = Math.max(0.3, o.D ?? 2), dur = o.dur ?? 1e6, y0 = o.y0 ?? -0.15;
+  const F = FUEL[o.fuel] || FUEL.oil, at = o.at, D = Math.max(0.3, o.D ?? 2), y0 = o.y0 ?? -0.15;
+  // Even if a wreck is removed before fire-off, retire its plume,
+  // sparks, light and heat at the same time as the last volume.
+  const dur = Math.min(o.dur ?? 1e6, o.burn > 0 ? o.burn : Infinity);
   const L = o.L ?? 1.15 * D ** 0.72, W = o.W ?? Math.min(2.6, Math.max(0.3, 0.5 * D));
   const f = o.f ?? Math.min(2.4, Math.max(0.6, 1.5 / Math.sqrt(D))), ph = o.ph ?? rng() * 6.283;
   const sampler = o.sampler ?? ((r) => { const a = r() * 6.283, q = Math.sqrt(r()) * D * 0.4; return [Math.cos(a) * q, Math.sin(a) * q]; });
@@ -121,14 +124,15 @@ export function blaze(vfx, rng, o) {
   let vstop = false;
   const volume = (first) => {
     const age = vfx.time - t0;
-    if (vstop || age >= dur) return;
-    // (it dies 1 µs before the next one is born in the same step, so no frame shows two or none; only the fire's last
-    // volume fades out — seed 1 — the others hand over at full strength)
-    const last = dur - age <= VPER;
-    vfx.emit({ x: at.x + (bx.x ?? 0), y: at.y + y0, z: at.z + (bx.z ?? 0), vx: ramp, vy: holdT, vz: burn, life: Math.min(VPER, dur - age) + (first ? 0 : 0.02) - 1e-6,
+    // A vehicle has an open-ended emitter and a finite burn. Expire its
+    // final volume on the actual fire-off tick, even between renewals.
+    const remaining = dur - age;
+    if (vstop || remaining <= 1e-6) return;
+    const last = remaining <= VPER + 1e-6;
+    vfx.emit({ x: at.x + (bx.x ?? 0), y: at.y + y0, z: at.z + (bx.z ?? 0), vx: ramp, vy: holdT, vz: burn, life: Math.min(VPER, remaining) - 1e-6,
       s0: rb, s1: rb, drag: 1, buoy: 0, r: f, g: ph, b: F.soot, op: o.op ?? 1, temp: F.core, cool: age, noise: 0, rot: bx.yaw ?? 0,
-      mode: MODE.VOLUME, wind: 0, seed: last ? 1 : 0.5, stretch: bx.rz / bx.rx, shape: kz, erode: lean, fin: first ? 0.4 : 0.001, aux: L * 1.6 / rb, dtOff: first ? 0 : -0.02 });
-    vfx.at(VPER, () => volume(false));
+      mode: MODE.VOLUME, wind: 0, seed: last ? 1 : 0.5, stretch: bx.rz / bx.rx, shape: kz, erode: lean, fin: first ? 0.4 : 0, aux: L * 1.6 / rb });
+    if (!last) vfx.at(VPER, () => volume(false));
   };
   volume(true);
   parts.push({ stop() { vstop = true; } });
@@ -149,8 +153,11 @@ export function blaze(vfx, rng, o) {
       host.feed.push(fd); parts.push({ stop() { fd.end = -1; } });
     } else {
       const feed = [], fed = () => { let n = 0; const t = vfx.time; for (const q of feed) if (t >= q.t0 && t < q.end) n += q.rate(t); return n; };
-      const em = plume(vfx, rng, { dur, sampler: (r) => sampler(r).map((v) => v * 0.6), y: (a) => at.y + y0 + L * (0.55 + 0.3 * level(a)),
-        at, rate: (a) => rate(a) + fed(), pulse: (t) => blazePuff(t, f, ph), level, w0: Math.max(0.8 * W, 0.9), w1: Math.min(8.5, 1.25 * D + 2.4), life: 11,
+      // Start smoke within the luminous gas, following the receding fire.
+      // A fixed height left a gap above a dying wreck at shallow angles.
+      const em = plume(vfx, rng, { dur, sampler: (r) => sampler(r).map((v) => v * 0.52),
+        y: (a) => at.y + y0 + L * (0.13 + 0.44 * level(a)),
+        at, rate: (a) => rate(a) + fed(), pulse: (t) => blazePuff(t, f, ph), level, w0: Math.max(W, 0.9), w1: Math.min(8.5, 1.25 * D + 2.4), life: 11,
         col: o.smokeCol ?? F.smoke, light: o.steam ?? 0, edge: 0.2, op: F.smokeOp / 0.78 * Math.min(1, 0.45 + 0.55 * sk), vy: 5.0, buoy: 0.9, meander: 1.1 * Math.sqrt(D / 2.5), stretch: 0.12 });
       hosts.push({ x: at.x, z: at.z, r: 0.5 * D + 1.5, end, feed, alive: () => !em.stopped && vfx.time < end });
       for (let i = hosts.length - 1; i >= 0; i--) if (!hosts[i].alive()) hosts.splice(i, 1);
@@ -172,8 +179,10 @@ export function blaze(vfx, rng, o) {
     // (above the flames, never within ~1.5 m of the burning object: a point light that close burns a white spot into it)
     // (a deep orange, so a sunlit ground it reaches turns warm rather than white; never within ~2 m of the burning top)
     const t0 = vfx.time, I = o.intensity ?? Math.min(230, 42 * D ** 0.9), lp = at.clone().setY(Math.max(at.y + y0 + Math.max(0.6 * L, 2.0), gy + 2.2)), pos = lp.clone();
-    parts.push(vfx.light({ pos, color: new THREE.Color(1, 0.3, 0.06), radius: o.radius ?? 5 + 2.5 * D, dur, fn: (a) => {
+    const color = new THREE.Color(1, 0.3, 0.06);
+    parts.push(vfx.light({ pos, color, radius: o.radius ?? 5 + 2.5 * D, dur, fn: (a) => {
       const t = t0 + a, p = blazePuff(t, f, ph), lv = level(a);
+      if (o.wreck) color.setRGB(1, 0.055 + lv * (0.235 + 0.03 * p), 0.008 + 0.043 * lv);
       pos.set(lp.x + 0.12 * W * Math.sin(t * 1.9 + ph), lp.y + 0.1 * L * p * lv, lp.z + 0.12 * W * Math.cos(t * 1.4 + 2 * ph));
       return I * lv ** 1.2 * (0.72 + 0.28 * p) * (1 - 0.12 * Math.sin(t * 21 + ph) * Math.sin(t * 34.5 + 2.1 * ph));
     } }));

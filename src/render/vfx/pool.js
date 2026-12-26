@@ -37,8 +37,10 @@ export class ParticlePool {
     this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter;
     this.tex.needsUpdate = true;
     this.free = []; for (let i = this.cap - 1; i >= 0; i--) this.free.push(i);
-    this.death = new Float32Array(this.cap);
-    this.born = new Float32Array(this.cap);
+    // Compare expiry on the simulation clock. A float can round a bed's
+    // expiry past its replacement tick, drawing two fires for a frame.
+    // Birth already lives in d0.w, so only keep one timestamp per slot.
+    this.death = new Float64Array(this.cap);
     this.live = new Int32Array(this.cap); this.liveCount = 0;
     this.order = new Float32Array(this.cap);
     this.dirtyMin = new Int32Array(this.rows).fill(1e9); this.dirtyMax = new Int32Array(this.rows).fill(-1);
@@ -88,7 +90,7 @@ export class ParticlePool {
     }
     if (col < this.dirtyMin[row]) this.dirtyMin[row] = col;
     if (col + TEX_PER > this.dirtyMax[row]) this.dirtyMax[row] = col + TEX_PER;
-    this.death[i] = t + p.life; this.born[i] = t;
+    this.death[i] = t + p.life;
     return i;
   }
 

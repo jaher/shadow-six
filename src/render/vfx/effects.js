@@ -328,8 +328,8 @@ export const RECIPES = {
     vfx.blast(pos, 4 * s, rng);
   },
 
-  /** E3 persistent burning wreck: a volumetric fire (blaze.js) over the wreck top (oriented footprint, `h` = top height).
-   *  opts: {size:[x,z] (m), h (m), dur, burn (s the game burns it; the fire dies down towards it — default dur when
+  /** E3 persistent burning wreck: one volume over the oriented fuel bed. The intact roof can draw a taller fire.
+   *  opts: {size:[x,z] (m), h (fuel height), roof (m), dur, burn (s the game burns it; the fire dies down towards it — default dur when
    *  finite), yaw, fuel 'oil' (vehicles, guns) | 'wood' (buildings)} */
   burning_wreck(vfx, pos, o, rng) {
     const [sx, sz] = o.size ?? [2.2, 5.5], dur = o.dur ?? 1e6, top = pos.clone().setY(pos.y + (o.h ?? 1.6));
@@ -337,9 +337,14 @@ export const RECIPES = {
     const sampler = (r) => { const a = r() * 6.283, q = Math.sqrt(r()); const lx = Math.cos(a) * q * sx * FIRE.structure.kx, lz = Math.sin(a) * q * sz * FIRE.structure.kz; return [lx * cy + lz * sy, -lx * sy + lz * cy]; };
     // (a wreck's oil smoke is dark grey — burning paint, rubber, upholstery — with lighter grey and steam in it; a
     // building's timber smoke has some steam in it too)
-    const fuel = o.fuel ?? 'oil', oil = fuel === 'oil';
-    return blaze(vfx, rng, { at: top, sampler, box: { rx: sx * FIRE.structure.kx, rz: sz * FIRE.structure.kz, yaw }, D: Math.sqrt(sx * sz), dur, burn: o.burn ?? (dur < 1e5 ? dur : 0), hold: FIRE.structure.hold, fuel, ramp: FIRE.structure.ramp,
-      smokeCol: oil ? [0.046, 0.043, 0.041] : undefined, steam: oil ? 0.14 : 0.08 });
+    const fuel = o.fuel ?? 'oil', oil = fuel === 'oil', D = Math.sqrt(sx * sz);
+    const L = Math.min(7.8, 1.39 * D ** 0.72 + 0.22 * Math.min(o.roof ?? 0, D * 1.65));
+    return blaze(vfx, rng, {
+      at: top, sampler, box: { rx: sx * FIRE.structure.kx, rz: sz * FIRE.structure.kz, yaw },
+      D, L, dur, burn: o.burn ?? (dur < 1e5 ? dur : 0), hold: FIRE.structure.hold, fuel, ramp: FIRE.structure.ramp,
+      wreck: true, lean: 0.68, embers: oil ? 2.2 : 1.4,
+      smokeCol: oil ? [0.042, 0.037, 0.034] : undefined, steam: oil ? 0.07 : 0.05,
+    });
   },
 
   /** Campfire / small fire (wood): a small volumetric fire (short licks over a glowing bed), embers, a thin grey-white wood-smoke
@@ -369,6 +374,14 @@ export const RECIPES = {
   /** Generic persistent smoke column. opts {color:'black'|'grey'|'white'|[r,g,b], rate, dur, scale} */
   smoke_column(vfx, pos, o, rng) {
     const s = o.scale ?? 1, col = Array.isArray(o.color) ? o.color : ({ black: SOOT, grey: GREY, white: WOOD }[o.color || 'black']);
+    if (o.smoulder) {
+      // Fade overlapping wisps in place. Keep the column rooted in the
+      // wreck even on Low, where sparse rapidly rising puffs break apart.
+      return handle(plume(vfx, rng, {
+        at: pos, spread: 0.23 * s, dur: o.dur, rate: (o.rate ?? 1.8) * 2.4, w0: 1.15 * s, w1: 5.6 * s, life: 10,
+        col, op: o.op ?? 0.6, level: a => Math.exp(-a / 38), vy: 1.65, buoy: 0.65, meander: 0.47, stretch: 0.14,
+      }));
+    }
     if (o.ambient) return handle(smokeColumn(vfx, pos, rng, { dur: o.dur ?? 1e6, rate: (o.rate ?? 4) * s, decay: 1e9, spread: 0.6 * s, s0: 1.6 * s, s1: 9 * s, col, op: o.op ?? 0.85, buoy: 2.4, vy: 3.2, ambient: true }));
     // the smouldering columns a fire leaves (wrecks after their burn, buildings, bunkers, M16's ruin): one smooth plume of
     // unspun wisps, as the chimneys' (blaze.js plume) — 2.2× the wisps of the old billows, each fainter and smaller at birth
@@ -393,7 +406,8 @@ export const RECIPES = {
     // slow variation (stove draught, periods ~60–140 s) + an occasional short burst when fuel is added
     const rate = o.vary === false ? base : (a) => { const t = a + ph;
       return base * Math.max(0.55, 0.82 + 0.12 * Math.sin(t * 0.045) + 0.08 * Math.sin(t * 0.107 + 1.3) + 0.45 * Math.max(0, Math.sin(t * 0.019)) ** 16); };
-    return vfx.addEmitter({ ambient: amb, dur: o.dur ?? 1e6, rate, fn: () => {
+    // Demolition stops the intact flue. Let its existing wisps drift away.
+    return handle(vfx.addEmitter({ ambient: amb, dur: o.dur ?? 1e6, rate, fn: () => {
       const w = vfx.u.uWind.value, ws = Math.hypot(w.x, w.z), calm = 1 / (1 + 0.22 * ws);
       const c = mixCol(col, rng, 0.08);
       vfx.emit({ ambient: amb, aux: 1, x: pos.x + rr(rng, -0.05, 0.05) * s, y: pos.y + 0.04 + rr(rng, 0, 0.12) * s, z: pos.z + rr(rng, -0.05, 0.05) * s,
@@ -401,7 +415,7 @@ export const RECIPES = {
         life: rr(rng, 5, 7) * (0.45 + 0.55 * calm), s0: rr(rng, 0.3, 0.38) * s, s1: rr(rng, 0.8, 1.15) * s1 * s * (1.2 - 0.2 * calm),
         drag: 0.85, buoy: rr(rng, 0.92, 1.08), ...c, op: Math.min(0.9, rr(rng, 0.75, 1) * op * Math.min(1.45, 1 + 0.07 * ws)), noise: rr(rng, 0.25, 0.4), rot: rr(rng, -0.3, 0.3),
         mode: MODE.SMOKE, wind: rr(rng, 0.95, 1.02), seed: rng(), shape: 1, erode: 0.16, stretch: 0.6, fin: 0.12 });
-    } });
+    } }));
   },
 
   /** Small single smoke puff (rifle smoke, impact smoke). opts {dir, size, col} */
@@ -647,7 +661,13 @@ export const RECIPES = {
     // the burning wreck (the blast's rng is still drawn by its column for 20 s); the returned handle stops it (fx.js:
     // the game's 'fire' off), also before it has started
     const fire = { h: null, stopped: false, stop() { this.stopped = true; this.h?.stop(); } };
-    vfx.at(1.5, () => { fire.h = blastFire('burning_wreck', vfx, pos, { size, dur: o.dur ?? 60, h: o.h ?? 1.4, yaw, burn: o.burn }, rng, 19); if (fire.stopped) fire.h.stop(); });
+    const delay = 1.5;
+    vfx.at(delay, () => {
+      if (fire.stopped) return;
+      // The game's burn clock started with the first rupture.
+      const burn = o.burn > 0 ? Math.max(0.01, o.burn - delay) : o.burn;
+      fire.h = blastFire('burning_wreck', vfx, pos, { size, dur: o.dur ?? 60, h: o.h ?? 1.4, yaw, burn }, rng, 19);
+    });
     return fire;
   },
 

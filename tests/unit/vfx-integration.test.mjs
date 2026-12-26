@@ -50,6 +50,11 @@ test('vfx: explosion classes map to bombs / shells / grenades / drums (chain loo
   n = fx.items.length;
   world.emit('explosion', { x: 90, z: 60, radius: 8, kind: 'structure', source: { structure: { type: 'barracks', w: 10, d: 6, h: 4 } } });
   assert.deepEqual(kinds(n), ['explosion_large', 'burning_wreck']);
+  const fire = fx.items[n + 1].opts;
+  assert.ok(fire.h < 0.15 && fire.roof === 4 && fire.dur === 60, 'fire rooted in the ruin, height set by the roof');
+  n = fx.items.length;
+  world.emit('explosion', { x: 10, z: 35, radius: 7, kind: 'structure', source: { structure: { type: 'bridge' } } });
+  assert.deepEqual(kinds(n), ['explosion_large'], 'no building fire on a collapsed bridge');
   // concrete bunkers (M3 review: no blazing black hulk): the blast at the charge inside, a small fire in the doorway,
   // a smoke column out of the caved-in roof
   n = fx.items.length;
@@ -57,6 +62,38 @@ test('vfx: explosion classes map to bombs / shells / grenades / drums (chain loo
   assert.deepEqual(kinds(n), ['explosion_large', 'fire_small', 'smoke_column']);
   assert.deepEqual([fx.items[n].x, fx.items[n].z], [91, 59], 'the blast goes up at the charge inside');
   assert.deepEqual([fx.items[n + 1].x, fx.items[n + 1].z], [92, 58], 'the fire is in the doorway');
+  fx.dispose();
+});
+
+test('vfx: blast, sustained fuel and smoke share the raised floor of a plateau building', () => {
+  const { world, fx, kinds } = mini();
+  const root = new Object3D(), object3d = new Object3D();
+  root.position.y = 6;
+  root.add(object3d);
+  let callback;
+  fx.vfx = {
+    spawn: () => null,
+    at(delay, fn) { assert.equal(delay, 60); callback = fn; },
+  };
+  const source = { object3d, params: { structure: { type: 'barracks', w: 9, d: 8, h: 7 } } };
+  world.emit('explosion', { x: 84.5, z: 17.5, radius: 9, kind: 'structure', source });
+  callback();
+  assert.deepEqual(kinds(), ['explosion_large', 'burning_wreck', 'smoke_column']);
+  assert.deepEqual(fx.items.map((r) => r.opts.y), [6, 6, 6.4]);
+  fx.vfx = null;
+  fx.dispose();
+});
+
+test('vfx: a burning chassis stays on the deck when its smoke socket overhangs the water', () => {
+  const { world, fx, kinds } = mini();
+  world.groundY = (x) => x > 20 ? 0 : 0.5;
+  const model = { wreckEmitter: () => ({ x: 22, z: 20 }) };
+  world.emit('vehicle:destroyed', { vehicle: { x: 20, y: 3, z: 20, model, def: { size: [6, 2.4] } } });
+  assert.deepEqual(fx.items.map((r) => r.opts.y), [3.5, 3.5]);
+  assert.ok(fx.items[1].x > 20 && fx.items[1].opts.h < 0.15);
+  for (let i = 0; i < 2; i++) world.emit('fire', { x: 20, z: 20, on: false });
+  assert.deepEqual(kinds(2), ['smoke_column']);
+  assert.ok(fx.items[2].opts.y > 3.5 && fx.items[2].opts.y < 4.5);
   fx.dispose();
 });
 

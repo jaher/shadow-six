@@ -34,8 +34,6 @@ varying vec2 vUv; varying vec4 vA; varying vec4 vB; varying vec3 vWorld; varying
 varying vec2 vRot; varying float vSize; varying float vViewZ; varying vec4 vC;
 ${NOISE}
 uniform float uOrtho, uNear;
-vec2 bzLean; // VOLUME: the fire's lean (per metre of height, world x / z)
-float bzLv; // VOLUME: its burn level
 void main(){
   camAxes();
   int i=int(pidx+0.5);
@@ -97,32 +95,59 @@ void main(){
     gl_Position=projectionMatrix*vec4(plane,-dz,1.0);
     return;
   }
+  if(mode==4){
+    // The fuel stays put. d1 is its curve (world/fires.js), d4.y the
+    // elapsed fire time at handover. Only the first particle fades in.
+    pos=d0.xyz;
+    float ageF=age+d4.y, lv=min(1.0,0.25+0.75*ageF/max(d1.x,1e-3)), burn=d1.z;
+    float opacity=d3.a*(d6.z>0.0?fin:1.0);
+    if(burn>0.0){
+      float end=burn*0.86, hold=min(d1.y,end-1e-3);
+      if(ageF>=end) lv*=max(0.08,0.12-0.04*(ageF-end)/max(burn-end,1e-3));
+      else if(ageF>hold) lv*=1.0-0.88*pow((ageF-hold)/max(end-hold,1e-3),0.85);
+      opacity*=1.0-smoothstep(max(0.0,burn-1.5),burn,ageF);
+    }else if(seed>0.75) opacity*=1.0-smoothstep(max(0.0,life-1.5),life,age);
+    float yaw=d4.w, rx=size, rz=size*d5.z, height=size*d6.w*(0.40+0.60*lv);
+    vec3 ex=vec3(cos(yaw),0.0,-sin(yaw)), ez=vec3(sin(yaw),0.0,cos(yaw));
+    vec3 lean=(vec3(uWind.x,0.0,uWind.z)+gustPush(pos,9.0,1.0))*0.08*d6.y;
+    lean*=min(1.0,0.45/max(length(lean),0.001));
+
+    // Project *each* corner onto a common plane. The orthographic
+    // bounds cropped the front and top of the volume at shoulder range.
+    float dz=max(uNear+0.001,dot(cameraPosition-pos,F_));
+    vec2 lo=vec2(1e9), hi=-lo;
+    float front=1e9, back=-1e9;
+    for(int k=0;k<8;k++){
+      vec3 q=pos+ex*(rx*((k&1)==1?1.0:-1.0))+ez*(rz*((k&2)==2?1.0:-1.0));
+      if((k&4)==4) q+=(vec3(0.0,1.0,0.0)+lean)*height;
+      vec3 v=(viewMatrix*vec4(q,1.0)).xyz;
+      front=min(front,-v.z); back=max(back,-v.z);
+      vec2 p=uOrtho>0.5?v.xy:v.xy*(dz/max(-v.z,uNear));
+      lo=min(lo,p); hi=max(hi,p);
+    }
+    if(back<=uNear){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
+    if(uOrtho<0.5 && front<uNear){
+      // A clipped edge can out-project both endpoints. March only
+      // through the visible interval below, including from inside.
+      hi=dz/vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+      lo=-hi;
+    }
+    vec2 plane=mix(lo,hi,c+0.5);
+    float ft=d3.r*uTime, ph=d3.g;
+    float puff=0.5*sin(6.2832*ft+ph)+0.3*sin(10.9*ft+2.3*ph)+0.2*sin(3.1*ft+0.6*ph);
+    vWorld=cameraPosition+R_*plane.x+U_*plane.y-F_*dz;
+    vViewZ=-dz; vSize=height; vRot=vec2(rx,rz);
+    vA=vec4(d3.rgb,opacity); vB=vec4(d4.x,x,4.0,seed); vC=vec4(d6.x,ageF,0.0,d6.w);
+    vR=pos; vU=vec3(lean.xz,yaw); vF=vec3(lv,puff,size*d6.w/1.6); vUv=c;
+    gl_Position=projectionMatrix*vec4(plane,-dz,1.0);
+    return;
+  }
   if(mode==2){
     // flame tongue: anchored at its base, tall, leaning with the wind (quadratic bend)
     float h01=c.y+0.5, H=size*max(d6.w,1.0);
     vec3 lean=(vec3(uWind.x,0.0,uWind.z)+gustPush(pos,9.0,1.0)*1.2)*0.16*d5.w; float ll=length(lean); if(ll>0.9) lean*=0.9/ll;
     wp=pos+R_*c.x*size*(1.0-0.35*h01)+vec3(0.0,1.0,0.0)*h01*H+U_*0.0+lean*h01*h01*H;
     wp+=R_*c.x*0.0;
-  } else if(mode==4){
-    // VOLUME (sustained fire): the screen rectangle of the fire's box — base on the fuel, half-size rx × rz turned by its
-    // yaw (d4.w), height Ht, sheared downwind by the fire-level lean (gusts at its foot); the fragment raymarches it
-    pos=d0.xyz;
-    // the burn level over the fire's age (blaze.js blazeLevel: catches over d1.x s, holds to d1.y, dies down to a smoulder
-    // by 0.86·burn (d1.z), smoulders on) — one long-lived particle per bed, so its level is computed, not re-emitted
-    float fa=age+d4.y, lv=min(1.0,0.25+0.75*fa/max(d1.x,1e-3)), bn=d1.z; // (d4.y: the fire's age at this particle's birth)
-    if(bn>0.0){ float e1=bn*0.86, e0=min(d1.y,e1-1e-3);
-      if(fa>=e1) lv*=max(0.08,0.12-0.04*(fa-e1)/max(bn-e1,1e-3)); else if(fa>e0) lv*=1.0-0.88*pow((fa-e0)/max(e1-e0,1e-3),0.85); }
-    bzLv=lv;
-    float rx=size, rz=size*d5.z, Ht=size*d6.w*(0.5+0.5*lv), yaw=d4.w; // (a dying fire's box is lower: fewer pixels to march)
-    vec3 ex=vec3(cos(yaw),0.0,-sin(yaw)), ez=vec3(sin(yaw),0.0,cos(yaw));
-    vec3 lean=(vec3(uWind.x,0.0,uWind.z)+gustPush(pos,9.0,1.0))*0.08*d6.y; float ll=length(lean); if(ll>0.45) lean*=0.45/ll;
-    float r0=1e9, r1=-1e9, u0=1e9, u1=-1e9;
-    for(int k=0;k<8;k++){
-      vec3 q=pos+ex*(rx*((k&1)==1?1.0:-1.0))+ez*(rz*((k&2)==2?1.0:-1.0))+((k&4)==4?(vec3(0.0,Ht,0.0)+lean*Ht):vec3(0.0));
-      float a1=dot(q,R_), b1=dot(q,U_); r0=min(r0,a1); r1=max(r1,a1); u0=min(u0,b1); u1=max(u1,b1);
-    }
-    wp=R_*mix(r0,r1,c.x+0.5)+U_*mix(u0,u1,c.y+0.5)+F_*dot(pos,F_);
-    bzLean=lean.xz;
   } else {
     // puffs: billboard, optionally stretched along screen-space velocity (dirt jets, fast smoke)
     vec2 sv=vec2(dot(vel,R_),dot(vel,U_)); float sl=length(sv);
@@ -152,19 +177,7 @@ void main(){
   if(d6.w<0.0) vRot=2.0*vec2(dot(wp-pos,R_),dot(wp-pos,U_))/max(size,0.001);
   vUv=c; vA=vec4(d3.rgb, d3.a*fin*fout); vB=vec4(T,x,float(mode),seed);
   vC=vec4(d6.x, d6.y, age, d6.w);
-  if(mode==4){
-    // per volume, not per pixel: the fire's breathing (puffing ~1.5/sqrt(D) Hz, fire-level: the same curve drives its light,
-    // blaze.js blazePuff) → vB.w, and the uneven fuel bed (slow, large-scale: taller flames over some parts) → vC.y
-    float fz=d3.r, ph=d3.g, Sa=dot(pos,R_);
-    vB.w=0.5*sin(6.2832*fz*uTime+ph)+0.3*sin(10.9*fz*uTime+2.3*ph)+0.2*sin(3.1*fz*uTime+0.6*ph);
-    vC.y=clamp(0.5+0.28*sin(Sa*0.5+ph)+0.16*sin(Sa*1.25-uTime*0.31+2.0*ph)+0.1*sin(uTime*0.17+Sa*0.21),0.0,1.0);
-  }
   vWorld=wp; vR=R_; vU=U_; vF=F_; vSize=size;
-  if(mode==4){
-    vB.x=d4.x; // (core temperature: no cooling)
-    vR=pos; vU=vec3(bzLean,d4.w); vF=vec3(bzLv,vB.w,size*d6.w/1.6); vRot=vec2(size,size*d5.z); vSize=size*d6.w*(0.5+0.5*bzLv);
-    vA.a=d3.a*fin*(1.0-step(0.75,seed)*smoothstep(life-1.5,life,age)); // (only the fire's last volume fades out)
-  }
   vec4 mv=viewMatrix*vec4(wp,1.0); vViewZ=mv.z;
   gl_Position=projectionMatrix*mv;
 }`;
@@ -184,35 +197,6 @@ ${BLAST_FIELD}
 float softFade(float fadeDist){
   float sz=sceneViewZ(gl_FragCoord.xy/uRes);
   return clamp((vViewZ-sz)/max(fadeDist,0.05),0.0,1.0);
-}
-// VOLUME fire (mode 4): the box and the field, set by main, read by flameD
-vec3 gB, gEx, gEz; float gKz, gFx, gFz, gHs, gTt, gRx, gRz, gHt;
-// flame density at pu (box frame: base-relative, lean removed), > 0 inside a flame; hh = height / flame height,
-// nf = the tongue noise (brightness), ws = the slow warp field (soot)
-float gBs, gWv; // (flameD: the last sample's envelope term — how central and low it is in the fire —, its slow field)
-float flameD(vec3 pu, out float hh, out float nf, out float ws){
-  float y=pu.y; hh=max(y,0.0)/gHs;
-  float lx=dot(pu,gEx), lz=dot(pu,gEz);
-  float env=1.0-length(vec2(lx/gFx,lz/gFz));
-  float edge=max(max(abs(lx)/gRx,abs(lz)/gRz),y/gHt);
-  float base=0.9*env*(1.0-hh)+0.15-1.2*hh-smoothstep(0.82,0.98,edge)*3.0;
-  gBs=0.9*max(env,0.0)*(1.0-min(hh,1.0))+0.15-1.2*hh;
-  // rise: xi = ∫dY/v with v ≈ 1.2 m/s at the fuel, 3 m/s at 3 m. Tongues about twice as tall as wide at the fuel and at
-  // most ~3× at the top (the linear term caps the stretch: more read as vertical streaks over big fires)
-  float xi=(0.5*log(1.0+max(y,0.0)*1.25)+0.2*max(y,0.0))*gKz;
-  vec3 wq=(gB+pu)*gKz;
-  vec3 w=texture(uVol,vec3(wq.x*0.33+0.13,(xi-gTt*0.55)*0.42,wq.z*0.33+0.71)).rgb-0.5; // slow warp, rising at half speed
-  ws=w.g*2.0+0.4*env; gWv=w.g;                                       // (soot density; a tongue's own heat, ±0.5)
-  nf=0.5;
-  if(base<-1.45) return base;                                        // (no noise can lift it — but for a >2.5σ fleck: skip the lookup)
-  // flicker: the slow warp field's third channel rises at half the flames' speed, so tongues pass through stronger and
-  // weaker patches of it — they flare and fall back independently (no extra lookup)
-  float fl=w.b;
-  vec4 n=texture(uVol,vec3(wq.x*0.8+w.x*0.7,(xi-gTt)*0.6+w.y*0.35,wq.z*0.8+w.z*0.7));
-  nf=n.r;
-  // fbm bodies + ridged turbulence (creases, flamelets; weaker over big fires: bigger tongues)
-  // (the ridged channel's finest octave crinkles the flame skin at zoom 2: kept light, a little more at the tips)
-  return base+(n.r-0.5)*2.4+fl*0.45*(0.3+hh)+(n.g-0.32)*(0.1+0.3*hh)*min(1.0,gKz*1.15);
 }
 vec3 fxLights(vec3 N, float wrapK){
   vec3 fl=vec3(0.0);
@@ -252,69 +236,91 @@ void main(){
     return;
   }
   if(mode==4){
-    // VOLUME — a sustained fire raymarched through its box (art/realistic-flames; the user: "Fire looks like billboards,
-    // more volumetric please"). The flames are the inside of a turbulent density field: domain-warped fbm stretched
-    // upward (tongue bodies) + ridged turbulence (creases, flamelets), advected upward with buoyant acceleration
-    // (xi = ∫dY/v) while its warp rises at half the speed (the tongues deform as they rise, nothing scrolls), against a
-    // threshold that rises with height — solid over the fuel, separate tongues with dark gaps between them higher up,
-    // breaking off into flamelets at the top. The ray finds each tongue's surface (coarse march + bisection: crisp
-    // edges, no sampling noise), then measures how much flame it crosses behind it: thin tips are translucent and deep
-    // red, thick flame near the fuel opaque and yellow-white (up to two tongues deep). Above the flames the gas is soot,
-    // dark and lit by the fire from below. The opaque scene ends the ray (exact occlusion, soft where it touches).
-    vec3 wpos=vWorld; vec2 lean=vU.xy; float yaw=vU.z, lvl=vF.x, puff=vF.y, Hf=vF.z;
-    gB=vR; gRx=vRot.x; gRz=vRot.y; gHt=vSize; gKz=vC.x>0.0?vC.x:1.0; gFx=gRx/1.2; gFz=gRz/1.2; gTt=mod(uTime,50.0);
-    vec3 Fw=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
-    vec3 rd=uOrtho>0.5 ? -Fw : normalize(wpos-cameraPosition);
-    gEx=vec3(cos(yaw),0.0,-sin(yaw)); gEz=vec3(sin(yaw),0.0,cos(yaw));
-    vec3 o=wpos-gB; o.xz-=lean*o.y; vec3 d=rd; d.xz-=lean*d.y;       // box frame: base-relative, lean removed
-    vec3 ol=vec3(dot(o,gEx),o.y,dot(o,gEz)), dl=vec3(dot(d,gEx),d.y,dot(d,gEz));
-    dl=(step(0.0,dl)*2.0-1.0)*max(abs(dl),vec3(1e-5));
-    vec3 ta=(vec3(-gRx,0.0,-gRz)-ol)/dl, tb=(vec3(gRx,gHt,gRz)-ol)/dl, tmn=min(ta,tb), tmx=max(ta,tb);
-    float t0=max(max(tmn.x,tmn.y),tmn.z), t1=min(min(tmx.x,tmx.y),tmx.z);
-    float tS=(sceneViewZ(gl_FragCoord.xy/uRes)-vViewZ)/dot(rd,Fw);    // where the opaque scene stops the ray
-    float tE=min(t1,tS);
-    if(tE<=t0) discard;
-    // uneven fuel: taller flames over some parts of the bed (a slow, large-scale field at the ray's entry)
-    vec3 pe=(gB+o+d*t0)*gKz;
-    float fuel=clamp((texture(uVol,vec3(pe.x*0.09,gTt*0.02,pe.z*0.09)).b-0.5)*2.5+0.5,0.0,1.0);
-    gHs=Hf*1.1*(1.0+0.15*puff)*(0.4+0.6*lvl)*(0.75+0.5*fuel);
-    float sootK=vA.b, Tc=T, dtc=clamp(0.09+0.022*Hf,0.09,0.2), ds=dtc*0.5; // (the depth samples span ~1.5 steps: smooth)
-    int N=int(clamp(ceil((tE-t0)/dtc),4.0,uVolSteps)); dtc=(tE-t0)/float(N);
-    float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))+fract(uTime*60.0)*0.618034);
-    vec3 amb=uSkyColor*0.9+uSunColor*0.25, glow=vec3(1.0,0.36,0.09)*1.6*lvl, col=vec3(0.0);
-    float tr=1.0, t=t0+dtc*(0.2+0.6*jit), tp=t0, Dp=-1.0, hh, nf, ws; int layers=0;
-    for(int i=0;i<48;i++){
-      if(i>=N || tr<0.03 || t>=tE) break;
-      vec3 pu=o+d*t;
-      float D=flameD(pu,hh,nf,ws);
-      // soot: soft, above the flames, thick where the flames feed it, dissolving higher up
-      float sm=sootK*smoothstep(0.5,1.05,hh)*smoothstep(-0.25,0.45,ws)*(1.0-smoothstep(1.15,1.5,pu.y/Hf));
-      if(sm>0.001){ float as=1.0-exp(-sm*2.4*dtc); col+=tr*as*vec3(0.035,0.031,0.028)*(amb+glow*0.45*(1.0-smoothstep(0.7,1.3,hh))); tr*=1.0-as; }
-      if(D>0.0 && Dp<=0.0){
-        // into a tongue: its surface (3 bisection steps), then the flame the ray crosses behind it
-        float a=tp, b=t;
-        for(int k=0;k<3;k++){ float m=(a+b)*0.5; float hm,nm,wm; if(flameD(o+d*m,hm,nm,wm)>0.0) b=m; else a=m; }
-        float tau=0.0, hs=hh, bs=0.0, wv=0.0;
-        for(int k=0;k<3;k++){ float h2,n2,w2; float Dk=flameD(o+d*(b+(float(k)+0.5)*ds),h2,n2,w2); tau+=max(Dk,0.0); if(k==0){ hs=h2; bs=gBs; wv=gWv; } }
-        float soft=smoothstep(0.0,0.25,tS-b);                       // soft where it touches the geometry
-        float af=(1.0-exp(-tau*ds*16.0))*soft;
-        // temperature: hot deep in the flame near the fuel, falling with height and towards the flame's skin
-        // temperature by height in the fire and how central the flame is: yellow-white low over the fuel, orange body, deep
-        // red tips; each tongue a little hotter or cooler (the slow field: smooth across a tongue, no specks)
-        // (+ how deep the ray goes into this tongue — averaged over its 3 samples, so it follows the tongue's shape without
-        // picking out isolated specks: tongue centres hotter and brighter than their translucent edges)
-        float dep=smoothstep(0.05,0.8,tau/3.0);
-        float hot=(1.0-smoothstep(0.0,0.6,hs))*(0.4+0.6*clamp(bs,0.0,1.0));
-        float Tl=mix(1250.0,Tc,pow(clamp(hot*0.85+dep*0.3,0.0,1.0),1.2))+200.0*wv*(0.3+hot);
-        col+=tr*af*fireEmit(Tl)*uFireGain*uFlameGain*(0.62+0.55*dep)*(0.88+0.3*wv);
-        tr*=1.0-af;
-        if(++layers>=2 || af>0.55) break;                              // (a second tongue only through a translucent one)
-        t=b+3.0*ds; tp=t; Dp=flameD(o+d*t,hh,nf,ws); t+=dtc; continue;
+    // Intersect the sheared, oriented fuel box in metres along the eye ray.
+    // Start at the near plane when the lens enters the plume. Never sample
+    // through an opaque roof, even for the last partial step of a ray.
+    vec3 fw=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+    vec3 ray=uOrtho>0.5?-fw:normalize(vWorld-cameraPosition);
+    float toRay=1.0/min(-1e-5,dot(ray,fw)), yaw=vU.z;
+    vec3 base=vWorld-vR, dir=ray;
+    base.xz-=vU.xy*base.y; dir.xz-=vU.xy*dir.y;
+    mat2 axes=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
+    vec3 ro=base, rd=dir; ro.xz=axes*base.xz; rd.xz=axes*dir.xz;
+    rd=(step(0.0,rd)*2.0-1.0)*max(abs(rd),vec3(1e-5));
+    vec3 ext=vec3(vRot.x,vSize,vRot.y);
+    vec3 a=(vec3(-vRot.x,0.0,-vRot.y)-ro)/rd, b=(ext-ro)/rd;
+    vec3 nearT=min(a,b), farT=max(a,b);
+    float enter=max(max(nearT.x,nearT.z),max(nearT.y,(-uNear-vViewZ)*toRay));
+    float leave=min(min(farT.x,farT.z),farT.y);
+    float stop=min(leave,(sceneViewZ(gl_FragCoord.xy/uRes)-vViewZ)*toRay);
+    if(stop<=enter || vA.a<=0.0) discard;
+
+    float level=vF.x, puff=vF.y, L=vF.z, soot=vA.b;
+    float scale=vC.x, lit=smoothstep(0.08,0.82,level);
+    float lift=L*(0.14+0.86*level)*(1.0+0.12*puff);
+    float stride=max(min(0.045/scale,0.07),(stop-enter)/uVolSteps);
+    // Anchor the two hotter regions to the long axis of the wreck.
+    float oil=smoothstep(0.55,1.0,soot);
+    vec2 axis=vRot.x>vRot.y?vec2(1.0,0.0):vec2(0.0,1.0);
+    float spread=smoothstep(0.3,4.3,vC.y);
+    // Each layer wraps at its own integer texture period. The old 50 s
+    // time reset jumped half a turn in the slow eddies of a long burn.
+    vec3 phase=fract(uTime*vec3(0.225,0.540,1.098));
+    vec3 ambient=uSkyColor*0.82+uSunColor*0.22;
+    vec3 color=vec3(0.0);
+    float trans=1.0, t=enter;
+    for(int i=0;i<40;i++){
+      if(t>=stop || trans<0.015 || float(i)>=uVolSteps) break;
+      float ds=min(stride,stop-t), mid=t+ds*0.5;
+      t+=ds;
+      vec3 p=base+dir*mid;
+      vec2 uv=(axes*p.xz)/vRot;
+      float border=max(max(abs(uv.x),abs(uv.y)),p.y/vSize);
+      if(border>=1.0) continue;
+      float fade=1.0-smoothstep(0.62,1.0,border);
+      // Slow billows carry faster sheets. All eddies and the pockets of
+      // fuel are defined at the sample point, independent of camera yaw.
+      float y=max(0.0,p.y), h=y/lift;
+      vec2 q=(vR.xz+p.xz)*scale;
+      float rise=scale*(0.6*log(1.0+1.25*y)+0.24*y);
+      vec4 w=texture(uVol,vec3(q*0.24,rise*0.43-phase.x))-0.5;
+      vec2 warp=(w.rb+0.29*w.ga)*(0.58+0.40*min(h,1.0));
+      vec4 n=texture(uVol,vec3(q*0.54+warp,rise*0.71-phase.y+0.27*w.g));
+      float eddy=n.r-0.5;
+      float seam=n.g-0.32;
+      if(uVolSteps>16.0){
+        vec3 sub=vec3(q*1.14+warp*2.06,rise*1.28-phase.z);
+        vec4 fine=texture(uVol,sub+0.19*n.brg);
+        eddy+=0.42*(fine.b-0.5);
+        seam+=0.55*(fine.g-0.32);
       }
-      Dp=D; tp=t; t+=dtc;
+      // Lateral entrainment leaves gaps, especially above the hot bed.
+      // Compress to a few isolated tongues in the last stage.
+      float radius=length(uv+0.13*w.rb);
+      vec2 source=uv+0.36*w.rb;
+      vec2 d0=source-axis*0.39;
+      vec2 d1=source+axis*0.38;
+      float feed=max(1.0-dot(d0,d0)*4.2,spread-dot(d1,d1)*4.5);
+      float body=0.426+0.087*oil-0.715*radius-0.67*h+0.315*max(0.0,feed);
+      body+=0.62*w.r+0.58*w.b+0.19*w.a;
+      float heat=body+0.86*eddy-0.26*seam-0.24*(1.0-lit);
+      float flame=smoothstep(0.005,0.23,heat);
+      float gas=smoothstep(-0.13,0.46,body+0.56*h+0.32*n.a-0.21);
+      float ash=gas*soot*smoothstep(0.02,0.52,h)*(1.0-flame);
+      float extinction=flame*3.8+ash*4.4;
+      if(extinction<0.002) continue;
+      float alpha=1.0-exp(-extinction*ds*fade*scale);
+      float core=clamp(0.124+1.43*heat+0.19*n.a-0.22*h-0.31*seam,0.0,1.0);
+      float Tl=mix(1120.0,T,mix(0.12,1.0,lit)*core)+210.0*w.b;
+      vec3 emission=fireEmit(Tl)*uFireGain*uFlameGain;
+      emission.b*=1.0-0.72*smoothstep(2340.0,2770.0,Tl);
+      vec3 dark=vec3(0.049,0.041,0.035)*ambient;
+      vec3 scatter=dark+vec3(0.16,0.032,0.004)*level*(1.0-smoothstep(0.35,1.05,h));
+      color+=trans*alpha*mix(scatter,emission,flame*3.8/extinction);
+      trans*=1.0-alpha;
     }
     float k=vA.a*(1.0-fogK);
-    gl_FragColor=vec4(mix(col,uFogColor*(1.0-tr),fogK)*k,(1.0-tr)*k);
+    gl_FragColor=vec4(mix(color,uFogColor*(1.0-trans),fogK)*k,(1.0-trans)*k);
     return;
   }
   // Airborne fragments of the blast. Sample the moving gas at the near cap
