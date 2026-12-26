@@ -4,7 +4,7 @@
  * finger is held. With a finger (or pen) the notebook is a toggle instead:
  *
  *   CLOSED  any one-finger touch that lifts opens it; it STAYS open after the finger lifts.
- *   OPEN    TAP (moves < tapPx)  = close it again ("tap again hides it");
+ *   OPEN    TAP (moves < tapPx)  = close it again (a tap within the chart also centres the camera);
  *           ONE-FINGER DRAG       = move the view: horizontal drag is flipped (drag left = view east, so the black view
  *                                   rectangle moves opposite the finger horizontally); vertical stays direct (never closes);
  *           TWO FINGERS           = pinch to zoom the sketch (never zooms the page, never closes).

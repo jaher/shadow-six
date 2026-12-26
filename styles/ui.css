@@ -190,7 +190,7 @@
 }
 .hud-notebook .page canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.15s; }
 /* --nbk (touch screens only, notebook.js fit()): the open page shrinks to the strip above the bag so nothing covers the map */
-.hud-notebook.open { width: calc(183 * var(--r) * var(--nbk, 1)); height: calc(215 * var(--r) * var(--nbk, 1)); }
+.hud-notebook.open { width: calc(var(--nbw, 183) * var(--r) * var(--nbk, 1)); height: calc(var(--nbh, 215) * var(--r) * var(--nbk, 1)); }
 .hud-notebook.open .page canvas { opacity: 1; }
 /* rendered notebook (review: no flat CSS strip): steel coil binding with the pencil tucked in it, real paper page */
 .hud-notebook.rendered .spiral { width: calc(16 * var(--r)); right: calc(-2 * var(--r)); background: none; border-radius: 0; }
@@ -199,7 +199,7 @@
 .hud-notebook.rendered .spiral > .ico[hidden] { display: none !important; }
 .hud-notebook.rendered .page { right: calc(8 * var(--r)); background: var(--paper); }
 .hud-notebook.rendered .page > .ico.paper { position: absolute; right: 0; top: 0; width: calc(177 * var(--r)); height: calc(215 * var(--r)); max-width: none; pointer-events: none; user-select: none; }
-.hud-notebook.rendered.open .page > .ico.paper { width: calc(177 * var(--r) * var(--nbk, 1)); height: calc(215 * var(--r) * var(--nbk, 1)); }
+.hud-notebook.rendered.open .page > .ico.paper { width: calc((var(--nbw, 183) - 6) * var(--r) * var(--nbk, 1)); height: calc(var(--nbh, 215) * var(--r) * var(--nbk, 1)); }
 .hud-notebook .corner {
   position: absolute; left: 0; bottom: 0; width: calc(23 * var(--r)); height: calc(22 * var(--r)); padding: 0; border: 0; cursor: pointer; z-index: 3;
   background: linear-gradient(45deg, #8f915f 50%, transparent 50%); display: none;
@@ -333,7 +333,10 @@ html.mk-touch .hud-stance { min-width: 59px; min-height: 44px; }
 
 /* ---------------------------------------------------------------- §6.5 messages and subtitles */
 .hud-message {
-  position: absolute; left: 50%; top: calc(52 * var(--r)); transform: translateX(-50%); max-width: calc(100% - 32px);
+  --free: calc(100% - var(--book-space, 0) * var(--r));
+  position: absolute; left: calc(var(--free) / 2); top: calc(52 * var(--r)); transform: translateX(-50%); max-width: calc(var(--free) - 32px);
+  box-sizing: border-box; overflow-wrap: anywhere;
+  transition: left 0.18s ease-out, max-width 0.18s ease-out;
   padding: calc(2 * var(--r)) calc(10 * var(--r)); text-align: center; z-index: 3; pointer-events: none;
   font: 500 calc(11 * var(--r)) var(--f-ui); letter-spacing: 0.08em; text-transform: uppercase; color: #f1ead2;
   background: rgba(0, 0, 0, 0.55); text-shadow: 0 1px 0 #000;

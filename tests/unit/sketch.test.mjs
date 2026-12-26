@@ -1,7 +1,8 @@
 import { test, assert } from './lib.mjs';
 import { drawSketch } from '../../src/ui/sketch.js';
 import { Notebook } from '../../src/ui/notebook.js';
-import { getMission } from '../../src/missions/index.js';
+import { drawSurvey, pageSize, gridRef, gridInterval, plot, readPlot, survey } from '../../src/ui/survey.js';
+import { MISSIONS } from '../../src/missions/index.js';
 import { NavGrid, T, B } from '../../src/world/grid.js';
 
 /** Minimal recording 2D canvas context so sketch & notebook overlay tests run cleanly in pure Node/V8 without DOM. */
@@ -39,11 +40,6 @@ function makeRecordingCtx(w = 732, h = 860) {
   };
   return ctx;
 }
-
-const ALL_29 = [
-  ...Array.from({ length: 21 }, (_, i) => `m${String(i + 1).padStart(2, '0')}`),
-  ...Array.from({ length: 8 }, (_, i) => `e${String(i + 1).padStart(2, '0')}`),
-];
 
 test('sketch: rotated building follows +rot world convention (matches grid.fillOrientedRect & art/props.js)', () => {
   // Mission 100×100 mapped to 400×400 (sx = sz = 4): long 20×4 building at (50, 50) with rot = +π/4
@@ -98,9 +94,9 @@ test('sketch: pure-def renders poly/circle/rect water, segments walls, round tru
   assert.ok(maxLw >= 3.5, `strokes scale cleanly with canvas size (maxLw=${maxLw})`);
 });
 
-test('sketch: all 29 campaign & expansion missions render cleanly with real ink & coordinate consistency', () => {
-  for (const id of ALL_29) {
-    const def = getMission(id);
+test('sketch: all registered maps render cleanly with real ink & coordinate consistency', () => {
+  for (const def of MISSIONS) {
+    const id = def.id;
     assert.ok(def && def.size, `${id} loads`);
     const [W, D] = def.size;
     const ctx = makeRecordingCtx(732, 860);
@@ -119,14 +115,18 @@ test('sketch: all 29 campaign & expansion missions render cleanly with real ink 
     assert.equal(w1.z0, 0, `${id} 1x z0`);
     assert.equal(w1.w, W, `${id} 1x w`);
     assert.equal(w1.d, D, `${id} 1x d`);
-    const pNW = nb.toWorld({ clientX: 50, clientY: 20 });
-    const pSE = nb.toWorld({ clientX: 227, clientY: 235 });
+    assert.equal(nb.toWorld({ clientX: 50, clientY: 20 }), null, `${id} NW page margin`);
+    assert.equal(nb.toWorld({ clientX: 227, clientY: 235 }), null, `${id} SE page margin`);
+    const pNW = nb.toWorld({ clientX: 50 + w1.left, clientY: 20 + w1.top });
+    const pSE = nb.toWorld({ clientX: 227 - w1.left, clientY: 235 - w1.top });
     assert.ok(Math.abs(pNW.x) < 1e-6 && Math.abs(pNW.z) < 1e-6, `${id} NW corner maps to (0,0)`);
     assert.ok(Math.abs(pSE.x - W) < 1e-6 && Math.abs(pSE.z - D) < 1e-6, `${id} SE corner maps to (W,D)`);
 
     nb.zoom = 2;
     const w2 = nb.window();
-    assert.ok(Math.abs(w2.w - W / 2) < 1e-6 && Math.abs(w2.d - D / 2) < 1e-6, `${id} 2x window size`);
+    assert.equal(w2.scale, 2 * w1.scale, `${id} 2x scale`);
+    assert.ok(Math.abs(Math.max(W / w2.w, D / w2.d) - 2) < 1e-6, `${id} 2x on tight axis`);
+    assert.ok(w2.w <= W && w2.d <= D, `${id} spare paper never extends beyond boundary`);
     const pCenter = nb.toWorld({ clientX: 50 + 88.5, clientY: 20 + 107.5 });
     assert.ok(Math.abs(pCenter.x - (w2.x0 + w2.w / 2)) < 1e-4 && Math.abs(pCenter.z - (w2.z0 + w2.d / 2)) < 1e-4, `${id} 2x center consistent`);
   }
@@ -164,4 +164,63 @@ test('sketch: gracefully falls back to def terrain when world.grid is passed wit
   }, 366, 430, { grid });
   const total = ctx.ops.filter((o) => o.op === 'fill' || o.op === 'stroke' || o.op === 'drawImage').length;
   assert.ok(total >= 3, 'renders cleanly with world.grid whether offscreen canvas exists or falls back');
+});
+
+test('survey: same square metres for plot, live marks and picking across viewport and camera limits', () => {
+  for (const { size, id } of MISSIONS) {
+    const [W, D] = size;
+    for (const [width, height] of [[262.5, 322.5], [129.0625, 161.03125], [88.25, 113], [340, 404]]) {
+      for (const target of [{ x: 0, z: 0 }, { x: W, z: D }, { x: W / 3, z: D / 2 }]) {
+        const base = survey(size, 1, target, { width, height });
+        for (const zoom of [1, 1.5, 2.25, 4]) {
+          const v = survey(size, zoom, target, { width, height });
+          const [west, north] = plot(v, v.x0, v.z0);
+          const [east, south] = plot(v, v.x0 + v.w, v.z0 + v.d);
+          assert.ok(west > 0 && east < width && north > 0 && south < height, id);
+          assert.ok(Math.abs((east - west) / v.w - (south - north) / v.d) < 1e-10, id);
+          assert.equal(v.scale, base.scale * zoom, id);
+          assert.equal(readPlot(v, west - 1, north), null);
+          assert.equal(readPlot(v, east, south + 1), null);
+          for (const k of [0, 0.17, 0.5, 1]) {
+            const x = v.x0 + k * v.w, z = v.z0 + (1 - k) * v.d;
+            const [px, py] = plot(v, x, z);
+            const p = readPlot(v, px, py);
+            assert.ok(Math.hypot(p.x - x, p.z - z) < 1e-9, id);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('survey: Paris grid is anchored at the NW mission corner and includes partial boundary cells', () => {
+  const size = [440, 240];
+  assert.equal(gridInterval(size), 50);
+  assert.equal(gridRef(size, 0, 0), 'A1');
+  assert.equal(gridRef(size, 49.99, 50), 'A2');
+  assert.equal(gridRef(size, 50, 50), 'B2');
+  assert.equal(gridRef(size, 105.51, 173.19), 'C4');
+  assert.equal(gridRef(size, 440, 240), 'I5');
+  assert.equal(gridRef([200, 110], 200, 110), 'H5');
+});
+
+test('survey: only geographic marks on the open sheet, including landscape and small touch layouts', () => {
+  for (const { id, size } of MISSIONS) {
+    for (const limit of [156, 208, 360]) {
+      const [width, height] = pageSize(size, [183, 215], limit);
+      assert.ok(width <= Math.max(183, limit) && height <= 215, id);
+      const v = survey(size, 1, null, { width: width - 8, height });
+      const ctx = makeRecordingCtx(width, height), labels = [];
+      ctx.fillText = (text, x, y) => {
+        assert.ok(x >= 0 && x < width && y >= 0 && y < height, id);
+        labels.push(text);
+      };
+      drawSurvey(ctx, v, size);
+      assert.ok(labels.includes('N') && labels.includes('A') && labels.includes('1'), id);
+      assert.ok(labels.some(s => /^[0-9]+m$/.test(s)), id);
+      for (const s of labels) assert.match(s, /^(?:[A-Z]|[1-9]|[0-9]+m)$/, id);
+      const portrait = survey(size, 1, null, { width: 175, height: 215 });
+      assert.ok(v.scale >= portrait.scale - 1e-9, `${id} fits at least as much ink as the portrait book`);
+    }
+  }
 });

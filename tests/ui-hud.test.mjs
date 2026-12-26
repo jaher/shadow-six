@@ -174,4 +174,17 @@ export default async function uiHud(page, t) {
   });
   await page.mouse.move(640, 400);
   await t.shot('ui-hud');
+  // A long mission message must stay readable beside the chart, then return to the centre.
+  const layout = await page.evaluate(() => {
+    const { notebook: book, messages } = window.__game.game.hud;
+    messages.line.style.transition = 'none';
+    messages.show('Reach the boats east of the headquarters and take your whole team downstream. '.repeat(4));
+    book.setOpen(true);
+    book.update();
+    const line = messages.line.getBoundingClientRect(), paper = book.root.getBoundingClientRect();
+    book.setOpen(false);
+    const closed = messages.line.getBoundingClientRect();
+    return { left: line.left, gap: paper.left - line.right, centre: (closed.left + closed.right) / 2 - innerWidth / 2 };
+  });
+  t(layout.left > 0 && layout.gap > 0 && Math.abs(layout.centre) < 1, 'notebook and messages share the screen');
 }

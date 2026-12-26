@@ -1326,14 +1326,17 @@ Every button has a hover state (BEL's `M_` sprites).
 
 **Notebook minimap.**
 - **Closed:** a 33×206 spiral-bound paper strip under the eye.
-- **Opening:** hovering it for 0.25 s, or clicking it, **unfolds it leftward** to **183×215** (or the per-mission art size, e.g. 185×229).
+- **Opening:** hovering it for 0.25 s, or clicking it, **unfolds it leftward** to **183×215**. Landscape missions can use up to **244** ref px of width, with the extension limited to fit the viewport. The paper follows the mission aspect and leaves room for the grid and scale.
 - **Closing:** it folds back automatically 0.4 s after the pointer leaves. It cannot be pinned [BEL].
 - **With a finger or pen [remake]:** there is no hover (a phone fires enter / leave on finger down / up, which would
   keep it open only while the finger is held), so it is a **tap toggle**: a tap on the closed strip opens it and it
-  **stays open after the finger lifts**; a **tap on the open notebook closes it again**. A one-finger drag on the open
-  sketch moves the view (the black rectangle follows the finger) and a pinch zooms the sketch (never the page); neither
-  closes it. The folded corner still opens Briefing Notes with one tap. Notebook touches never reach the game map (no
-  orders). `src/ui/notebook-touch.js`; the mouse keeps the hover rules above.
+  **stays open after the finger lifts**. A **tap on the open chart** jumps the view to that point and closes the book.
+  Tap the binding or a paper margin to close it in place. Drag left to look east or down to look south. A pinch zooms
+  the sketch. Neither gesture closes the book or gives an order. The folded corner still opens Briefing Notes with
+  one tap. See `src/ui/notebook-touch.js` for gesture recognition.
+- **Survey grid.** North is up. Columns run east from A and rows south from 1. Square cells start at the mission's
+  north-west corner. The footer gives the camera grid reference and switches to the pointer while hovering over the
+  chart. Where space allows it also gives X/Z in metres. The scale bar changes with zoom. The grid stays fixed. Omit the title and legend.
 - **Sketch.** A hand-drawn ink sketch generated from the mission data:
   - buildings as rectangles; rocks as circles; walls as double lines;
   - wire as `XXXX`; water as hatching; roads as double lines.
@@ -1342,7 +1345,7 @@ Every button has a hover state (BEL's `M_` sprites).
   - **red circles** on primary objectives;
   - **blue dots** for commandos and guests;
   - **red dots** for enemies.
-- **Click** the sketch to jump the active view there (with a finger: drag the open sketch; a tap closes it).
+- **Click** the sketch to jump the active view there.
 - **Folded corner** (23×22, highlighted green on hover): click, or **Ctrl+B**, to open **Briefing Notes**. This is a ruled notebook page with DATE / LOCATION / MISSION in red, then the objectives and hint bullets (§7.4–7.6). Any key or click closes it. The game pauses while it is open.
 
 **Hand button** (50×65, a photo-real open palm): same as **H**.

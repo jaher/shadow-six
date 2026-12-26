@@ -138,15 +138,16 @@ test('notebook-touch: horizontal drag is flipped (drag left = view east, drag ri
       },
     },
   };
-  // Drag left (-50 px): moves view east (+30 m)
+  // Drag distance is measured on the drawn chart, excluding its paper margins.
+  const pxPerMetre = (200 - 2 * nb.window().left) / 120;
   nb.panView(-50, 0);
   assert.equal(untracked, 1, 'dragging minimap untracks locked unit');
-  assert.deepEqual(pans[0], [30, 0], 'drag left pans view east (+x)');
-  // Drag right (+25 px) and down (+50 px): moves view west (-15 m) and south (+20 m)
+  assert.deepEqual(pans[0], [50 / pxPerMetre, 0], 'drag left pans view east (+x)');
+  // Both axes cover the same metres per CSS pixel.
   nb.panView(25, 50);
-  assert.deepEqual(pans[1], [-15, 20], 'drag right pans view west (-x), drag down pans view south (+z)');
+  assert.deepEqual(pans[1], [-25 / pxPerMetre, 50 / pxPerMetre], 'drag right pans view west (-x), drag down pans view south (+z)');
   // Zoomed 2x: half the world delta per CSS px
   nb.zoom = 2;
   nb.panView(-50, -50);
-  assert.deepEqual(pans[2], [15, -10], 'drag left/up at 2x zoom pans east/north scaled by window');
+  assert.deepEqual(pans[2], [25 / pxPerMetre, -25 / pxPerMetre], 'drag left/up at 2x zoom pans east/north scaled by window');
 });

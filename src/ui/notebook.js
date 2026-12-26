@@ -4,7 +4,7 @@
  * the camera view (black rectangle), primary objectives (red circles), commandos (blue) and enemies (red dots).
  * Click = jump the view there; mouse wheel = zoom the sketch (it then scrolls with the camera). The folded corner
  * (or Ctrl+B) opens the Briefing Notes page, which pauses the game until any key or click.
- * With a finger or pen there is no hover: a tap opens it and it stays open, a tap on it closes it again, a drag moves
+ * With a finger or pen there is no hover: a tap opens it and it stays open, tapping inside the chart jumps and closes, a drag moves
  * the view and a pinch zooms the sketch (notebook-touch.js). On a touch screen the open notebook shrinks to the free
  * strip above the bag / hand / stance cluster (and the carry buttons), so nothing covers the map (fit(), --nbk).
  * @module ui/notebook
@@ -14,6 +14,7 @@ import { forcedRuleLines } from '../core/house-rules.js';
 import { el, tip } from './dom.js';
 import { iconEntry, iconHTML, toolHTML, wireToolStates } from './icon-art.js';
 import { drawSketch } from './sketch.js';
+import { pageSize, survey, plot, readPlot, drawSurvey, drawReference } from './survey.js';
 import { NotebookFingers, isFingerPointer } from './notebook-touch.js';
 import { isTouchUI } from './touch.js';
 import { UI } from './ui-config.js';
@@ -38,7 +39,6 @@ export class Notebook {
     }
     this.cv = el('canvas', 'sketch', this.page);
     this.ov = el('canvas', 'marks', this.page);
-    this.res = 0;
     this._sizeCanvases(RES);
     this.corner = tip(el('button', 'corner', this.root), 'BRIEFING NOTES (CTRL+B)');
     this.corner.type = 'button';
@@ -68,6 +68,10 @@ export class Notebook {
       const p = this.toWorld(e);
       if (p) hud.game.cameraController?.centerOn(p.x, p.z);
     });
+    this.page.addEventListener('pointermove', e => {
+      if (!isFingerPointer(e)) this.pointer = { clientX: e.clientX, clientY: e.clientY };
+    });
+    this.page.addEventListener('pointerleave', () => { this.pointer = null; });
     this._wireFingers();
     this.page.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -99,6 +103,7 @@ export class Notebook {
     this.root.addEventListener('pointerdown', (e) => {
       if (!isFingerPointer(e) || this.corner.contains(e.target)) return; // the dog-ear stays a plain button
       this._fingerT = performance.now();
+      this.pointer = null;
       clearTimeout(this._hoverT);
       clearTimeout(this._leaveT);
       e.preventDefault();
@@ -112,7 +117,12 @@ export class Notebook {
     this.root.addEventListener('pointerup', (e) => {
       if (!mine(e)) return;
       this._fingerT = performance.now();
-      act(this.fingers.up(e.pointerId, e.clientX, e.clientY, this.open));
+      const actions = this.fingers.up(e.pointerId, e.clientX, e.clientY, this.open);
+      if (actions.some(a => a.type === 'close')) {
+        const p = this.toWorld(e);
+        if (p) this.hud.game.cameraController?.centerOn(p.x, p.z);
+      }
+      act(actions);
     });
     const cancel = (e) => { if (mine(e)) act(this.fingers.cancel(e.pointerId)); };
     this.root.addEventListener('pointercancel', cancel);
@@ -129,9 +139,9 @@ export class Notebook {
     const r = this.page.getBoundingClientRect();
     const cam = this.hud.game.cameraController;
     if (!r.width || !r.height || !cam?.panBy) return;
-    const v = this.window();
+    const v = this.window(r);
     if (cam.tracking) cam.untrack(); // the finger takes the camera back (as a drag on the map does)
-    cam.panBy(-(dxPx / r.width) * v.w, (dyPx / r.height) * v.d);
+    cam.panBy(-dxPx / v.scale, dyPx / v.scale);
   }
 
   setZoom(z) {
@@ -142,7 +152,9 @@ export class Notebook {
   setOpen(on) {
     if (this.open === on) return;
     this.open = on;
+    this.pointer = null;
     if (on) this.fit();
+    else this._reservePaper(0);
     this.root.classList.toggle('open', on);
     if (on) {
       this._sizeCanvases();
@@ -150,24 +162,33 @@ export class Notebook {
     }
   }
 
+  /** Leave the message line the free part of the play area, even during a long objective announcement. */
+  _reservePaper(width) {
+    if (width === this._reserved) return;
+    this._reserved = width;
+    const style = this.hud.messages?.line.style;
+    if (width) style?.setProperty('--book-space', String(width));
+    else style?.removeProperty('--book-space');
+  }
+
   /**
-   * Canvas px per ref px for the open page: the size it is drawn at (the paper render is 177 ref px wide at the open
+   * Canvas px per ref px for the open page: the size it is drawn at (the paper follows the mission’s open
    * size, × --u / --ut and the touch fit --nbk) × DPR, never below RES. A fixed 2 left the map upscaled 1.5× on a 3×
    * phone and 2× on a 4K-at-200 % screen (blurry sketch, soft dots). Resizes both canvases when it changes.
    */
   _sizeCanvases(res) {
+    const [ow, oh] = this.paperSize || UI.notebook.open;
     if (!res) {
       const paper = this.page?.querySelector?.(':scope > .ico.paper');
-      const k = (paper?.clientWidth || 0) / 177 || (this.hud.scale || 1) * (Number(this._k) || 1);
+      const k = (paper?.clientWidth || 0) / (ow - 6) || (this.hud.scale || 1) * (Number(this._k) || 1);
       const dpr = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
       res = Math.max(RES, Math.min(RES_MAX, Math.ceil(k * dpr * 4) / 4));
     }
-    if (res === this.res) return false;
-    this.res = res;
-    const [ow, oh] = UI.notebook.open;
+    const width = Math.round(ow * res), height = Math.round(oh * res);
+    if (this.cv.width === width && this.cv.height === height) return false;
     for (const c of [this.cv, this.ov]) {
-      c.width = Math.round(ow * res);
-      c.height = Math.round(oh * res);
+      c.width = width;
+      c.height = height;
     }
     this._win = null; // the sketch must be drawn again
     return true;
@@ -180,11 +201,13 @@ export class Notebook {
    */
   fit() {
     let k = 1;
-    if (isTouchUI()) {
+    const touch = isTouchUI();
+    const s = (touch && parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ut'))) || this.hud.scale || 1;
+    const [ow, oh] = UI.notebook.open;
+    const limit = 0.41 * window.innerWidth;
+    if (touch) {
       const r = this.root.getBoundingClientRect();
-      const s = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ut')) || this.hud.scale || 1;
-      const [ow, oh] = UI.notebook.open;
-      const left = r.right - ow * s;
+      const left = r.right - Math.max(ow * s, Math.min(244 * s, limit));
       let top = Infinity;
       for (const e of this.hud.bottom?.children || []) { // bag, hand, stance, carry buttons (.hud-right-bottom)
         if (!e || e.hidden) continue;
@@ -194,6 +217,13 @@ export class Notebook {
       if (r.height && Number.isFinite(top)) k = Math.max(NB_MIN_K, Math.min(1, (top - FIT_GAP - r.top) / (oh * s)));
     }
     const v = k.toFixed(3);
+    const size = pageSize(this.def?.size || [60, 60], UI.notebook.open, limit / (s * Number(v)));
+    this._reservePaper(size[0] * Number(v) + 2); // including the right inset, in the same HUD units
+    if (size[0] !== this.paperSize?.[0] || size[1] !== this.paperSize?.[1]) {
+      this.paperSize = size;
+      this.root.style.setProperty('--nbw', String(size[0]));
+      this.root.style.setProperty('--nbh', String(size[1]));
+    }
     if (v !== this._k) {
       this._k = v;
       if (k === 1) this.root.style.removeProperty('--nbk');
@@ -201,68 +231,82 @@ export class Notebook {
     }
   }
 
-  /** New mission: rebuild the cached sketch at 4× open-page aspect so X/Y ink weight stays uniform at 1×–4× zoom. */
+  /** Cache ink north-up at the mission aspect. Limit the raster to the old 4× allocation. */
   build(def) {
     this.def = def;
     this.zoom = 1;
+    const [W, D] = def.size;
     const [ow, oh] = UI.notebook.open;
+    const scale = Math.min(ow / W, oh / D) * 4;
     const paper = document.createElement('canvas');
-    paper.width = Math.round(ow * 4);
-    paper.height = Math.round(oh * 4);
+    paper.width = Math.ceil(W * scale);
+    paper.height = Math.ceil(D * scale);
     drawSketch(paper.getContext('2d'), def, paper.width, paper.height, this.hud.world);
     this._paper = paper;
-    this.redraw();
+    this._win = null;
+    if (this.open) this.redraw();
   }
 
-  /** Visible world window of the sketch → {x0, z0, w, d}. */
-  window() {
-    const [W, D] = this.def?.size || [60, 60];
-    const w = W / this.zoom, d = D / this.zoom;
-    const cam = this.hud.game.cameraController;
-    const cx = cam?.target?.x ?? W / 2, cz = cam?.target?.z ?? D / 2;
-    const x0 = Math.max(0, Math.min(W - w, cx - w / 2)), z0 = Math.max(0, Math.min(D - d, cz - d / 2));
-    return { x0, z0, w, d };
+  window(rect = this.page.getBoundingClientRect()) {
+    return survey(this.def?.size || [60, 60], this.zoom, this.hud.game.cameraController?.target, rect);
   }
 
-  toWorld(e) {
-    const r = this.page.getBoundingClientRect();
-    if (!r.width) return null;
-    const v = this.window();
-    return { x: v.x0 + ((e.clientX - r.left) / r.width) * v.w, z: v.z0 + ((e.clientY - r.top) / r.height) * v.d };
+  toWorld(e, r = this.page.getBoundingClientRect(), v = this.window(r)) {
+    if (!r.width || !r.height) return null;
+    return readPlot(v, e.clientX - r.left, e.clientY - r.top);
   }
 
-  redraw() {
-    const ctx = this.cv.getContext('2d');
-    ctx.clearRect(0, 0, this.cv.width, this.cv.height);
-    if (!this._paper || !this.def) return;
+  /** Draw in displayed CSS pixels, correcting each axis for CSS layout, DPR and canvas rounding. */
+  _context(canvas, v) {
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(canvas.width / v.width, 0, 0, canvas.height / v.height, 0, 0);
+    ctx.clearRect(0, 0, v.width, v.height);
+    return ctx;
+  }
+
+  redraw(v = this.window()) {
+    if (!v.width || !v.height || !this._paper || !this.def) return;
+    const ctx = this._context(this.cv, v);
     const [W, D] = this.def.size;
-    const v = this.window();
     const kx = this._paper.width / W, kz = this._paper.height / D;
-    ctx.drawImage(this._paper, v.x0 * kx, v.z0 * kz, v.w * kx, v.d * kz, 0, 0, this.cv.width, this.cv.height);
-    this._win = `${v.x0.toFixed(1)},${v.z0.toFixed(1)},${this.zoom}`;
+    ctx.drawImage(this._paper, v.x0 * kx, v.z0 * kz, v.w * kx, v.d * kz, v.left, v.top, v.w * v.scale, v.d * v.scale);
+    drawSurvey(ctx, v, this.def.size);
+    this._win = v;
   }
 
-  /** Overlays: camera rectangle, objectives, commandos, enemies. */
+  /** Overlays share the same projection and clip as the cached survey. */
   update() {
     const w = this.hud.world;
-    if (!w || !this.open) return;
+    if (!w || !this.open || !this.def) return;
     this.fit(); // a resize / rotation, or the carry buttons came up
     this._sizeCanvases();
-    const v = this.window();
-    if (`${v.x0.toFixed(1)},${v.z0.toFixed(1)},${this.zoom}` !== this._win) this.redraw();
-    const ctx = this.ov.getContext('2d');
-    const cw = this.ov.width, ch = this.ov.height, q = this.res / RES; // strokes and dots keep their ref size
-    const map = (x, z) => [((x - v.x0) / v.w) * cw, ((z - v.z0) / v.d) * ch];
-    ctx.clearRect(0, 0, cw, ch);
+    const rect = this.page.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const v = this.window(rect), prev = this._win;
+    if (!prev || v.width !== prev.width || v.height !== prev.height || v.scale !== prev.scale ||
+        v.x0 !== prev.x0 || v.z0 !== prev.z0) this.redraw(v);
+    const ctx = this._context(this.ov, v);
+    const cw = v.w * v.scale, ch = v.d * v.scale, q = v.unit / 18;
+    const map = (x, z) => plot(v, x, z);
+    const cursor = this.pointer && this.toWorld(this.pointer, rect, v);
+    drawReference(ctx, v, this.def.size, cursor || this.hud.game.cameraController?.target, cursor);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(v.left, v.top, cw, ch);
+    ctx.clip();
     // Live vehicles (tanks, trucks, boats, planes, trains, emplacements) in exact world heading
     this._drawVehicles(ctx, w.vehicles || [], map, v, cw, ch, q);
     const fp = this.hud.game.cameraController?.groundFootprint?.(0) || [];
     if (fp.length === 4) {
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = 2 * q;
+      ctx.lineJoin = 'round';
       ctx.beginPath();
       fp.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...map(p.x, p.z)));
       ctx.closePath();
+      ctx.strokeStyle = 'rgba(255,244,211,0.7)';
+      ctx.lineWidth = 4 * q;
+      ctx.stroke();
+      ctx.strokeStyle = '#101e24';
+      ctx.lineWidth = 2.3 * q;
       ctx.stroke();
     }
     ctx.strokeStyle = '#b01818';
@@ -289,6 +333,7 @@ export class Notebook {
     // bodies-design §C.7: a pulsing red dot for a downed man
     const down = (w.commandos || []).filter((c) => c.downed && c.alive);
     if (down.length) dot(down, `rgba(214, 30, 22, ${(0.55 + 0.45 * Math.abs(Math.sin((w.time || 0) * Math.PI))).toFixed(2)})`, 5);
+    ctx.restore();
   }
 
   /** Draw live/parked vehicles on the overlay canvas so dynamic hulls (tanks, boats, planes, trains) stay accurate. */

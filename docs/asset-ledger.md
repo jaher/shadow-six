@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27, 28 and 30 • 26 December 2026
+## Passes 27–28 and 30–32 • 26 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -97,6 +97,19 @@ Every member of the scene index inherits its row here. The existing [material an
 | water, hdri, luts, sky, lighting and post | Open | River foam, rough reflections, shore and wake depth, landscape horizon, fog bands, night exposure and moving shadow boundaries |
 | ui, fonts | Baseline | Inspect HUD, indicators, thumbnails and briefing overlays for legibility. Keep typography, identity marks and functional icons exact. |
 
+### The field notebook • pass 32
+
+[Projection audit](materials/field-grid.tsv) covers 30 missions and B00 at 1440 × 900 and 884 × 734 CSS pixels. The control uses the original desktop page of 262.5 × 322.5 px. On the fold, the top bar scales from 1.5 to 1.473 when six or more portraits need room. This changes metres per pixel equally on both axes. The revised columns include the binding and the actual CSS pixels available beneath each roster. The last column is relative to the local graphics gallery. The map used the page edges as world bounds, which overstated north–south distances in Paris by 2.252× and east–west distances in M01 by 2.141×. The new scale fits the outline between the labels. At higher magnification spare paper along the short axis can carry more of the mission.
+
+The chart is generated from the actual terrain and structures. Keep the square grid on paper during play. The regular rule in the dispatch study was a screen-space decoration. No editor grid appeared in the production Paris camera. The sheet has no heading or legend. The narrowest pages retain the sector in place of the longer metre readout. Check the pencil edge, very small partial cells and the dog-ear in `/workspace/graphics-proof/32-map/devices.html`.
+
+| Review | Status | Remaining work |
+| --- | --- | --- |
+| Chart registration | Improved | Keep the desktop and fold comparisons with click, touch and zoom checks in the gallery. Recheck after changes to page size or projection. |
+| Short landscape page | Improved | At small sizes dense unit groups need pinch zoom for separation. The original overlapping right labels remain in the rejected trial. |
+| Riverside | Open | Angler 270 shows dark bands along the Seine. Measure the quay layers and replay the pan before closing. |
+| Paris park | Open | Revisit the sergeant's spindly trees, sparse crowns and flat grass with the retrieved vegetation studies. |
+
 ### Credit ledger
 
 Billing is per source, shared across all rows that use it. The first tile and effects sources cost 0.5 Higgsfield credit each. The face studies cost 0.12 each. No game captures, retries of read-only status checks or local derivatives are billed.
@@ -109,8 +122,15 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Soot, blistered enamel | Original sources retrieved, pending fire pass | 1 | 1,005.5 |
 | First four sitters | Rejected for graphic framing or stylisation | 0.48 | 1,005.02 |
 | Three sets of four frontal studies | Registered to the portrait atlas | 1.44 | 1,003.58 |
+| Through the transport headwear studies | Includes mission key art and clothing prepared separately | 15.25 | 988.33 |
+| Bark and cuttings | 18 sources prepared for trees and ground vegetation | 4 | 984.33 |
+| Grass, soil and leaves | Three more sources awaiting material work | 0.5 | 983.83 |
+| Tailoring, moustache and eyewear | Four studies for collar, face and fit corrections | 1.5 | 982.33 |
+| Field notebook | World-derived ink and live positions | 0 | 982.33 |
 
 ### Shot rotation
+
+32 compares the untitled notebook across the Seine, M01 and Black Rain, with the full 31-map atlas. Next check the reported riverbank in motion and the park at tree level. Continue posing the driver, Colonel and disguised Spy in side light.
 
 31 follows the market walker, bookstalls and riverbank anglers. 30 featured the driver, the disguised Spy, the Colonel and NCO uniforms in three settings. Check the Paris park and trees against the reported sergeant view and the notebook alongside the same streets. Keep the clothing defects in the comparisons.
 
