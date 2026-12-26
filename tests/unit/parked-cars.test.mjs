@@ -165,7 +165,7 @@ test('the timber grain wraps continuously around all four sides of each board', 
 test('Paris parking bays clear lamps and parapets without removing a solid', async () => {
   const { parisTraffic } = await import('../../src/art/m15-paris.js');
   const p = parisTraffic(), before = JSON.stringify(p.vehiclePlacements);
-  assert.equal(p.vehiclePlacements.length, 138);
+  assert.equal(p.vehiclePlacements.length, 136); // master kerb-parking fleet (m15-cars), 2 dropped vs graphics 138
   assert.equal(p.vehiclePlacements.filter(row => row[5] != null).length, 13);
   assert.ok(p.occupied(198, 61.5)); // trunk formerly in the roof
   assert.ok(p.occupied(136, 62));
