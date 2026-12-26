@@ -23,7 +23,7 @@ Mild groups the temperate day missions, from the thaw through the winter offensi
 | Enemies | I | I | I | I | I | I | Inspect rifleman weapon, helmets and equipment under action lighting |
 | Civilians and guests | I | I | I | I | I | I | Tram driver moustache, hats, coats and inherited guest rigs |
 | Parked motor vehicles | U | U | U | U | I | U | Paris sidecars and parked trucks outside the city |
-| Moving vehicles | I | I | I | I | I | I | Cab and rolling wheel detail on the M16 truck |
+| Moving vehicles | I | I | I | I | I | I | Tyres, wheel travel, lamps and grilles on the M16 truck |
 | Armour and emplacements | I | I | I | I | · | I | M09 tank tracks and gun barrel close up |
 | Boats, trains and aircraft | U | U | U | U | U | · | Quay boats, aircraft cockpits, train couplers |
 | Walls and facades | I | I | I | I | I | I | M08 mudbrick, E02 shutters, Paris windows |
@@ -84,18 +84,25 @@ The structural check loaded all 117 human GLBs. All have a nose region. Both ear
 
 ## Vehicle queue
 
-Vehicle review follows vegetation. Check static and moving examples separately, including lighting, damage, motion, deck contact, mapping, resource stability and both zoom directions. Prioritise visibly empty cabins and wheel contact.
+Inspect parked and moving examples separately, including lighting, damage, motion, deck contact, mapping, resource stability and both zoom directions. The road library and the Paris parking meshes use different materials.
 
 | Subject | State | Example | Weak point to check next |
 |---|---|---|---|
 | Parked passenger cars and lorries | I | M21, including 55 cars | Grille and plate detail, interior depth, wipers, lamps, sidecars and tyres at the kerb |
-| Cars, vans and motorcycles | U | M01 car, M04 motorcycle, M08 Horch, M12 Kübelwagen, M15 Citroën and E02 van | Glazing, drivers, steering, wheel rotation and reflections |
-| Cargo and fuel trucks | I | M03 comparison truck, M11 tanker and M16 mobile truck | M11 boot below closed door at (71.27, 32.56), windscreen, cabin shadows, loaded stance, snow and dust. Preserve the original blast control |
+| Cars, vans and motorcycles | I | M01 car, M04 motorcycle, M08 Horch, M12 Kübelwagen, M15 Citroën and E02 van | New weather, glass and seated reach on the cars. Check exposed knees in E02, panel relief, wheel rotation and the separate motorcycle rig |
+| Cargo and fuel trucks | I | M03 comparison truck, M11 tanker and M16 mobile truck | M11 tanker at (72, 38.5), the old boot leak seen from the grass at (71.27, 32.56) is fixed. Inspect arches, tyres, blackout lamps, bonnet, underbody and tilt on slopes. Preserve the original blast control |
 | Military vehicles | I | M04 and M09 tanks, M07 half-track, M11 and M18 Sd.Kfz. | Track travel, mudguards, lights and hatch details. Inspect enemy patrols |
 | Rail and cable transport | U | M15 tram, M16 and E04 train, M05 and E07 cable car, M19 cart | Wheel and rail fit, window depth, interior and couplers |
 | Boats, rafts and ferry | U | M02 and M21 patrol boats, M07 rowboat, E03 ferry | Hull profile, reflections, moisture, deck props and wake |
 | Ships and submarines | U | M07 port, M13 minisub | Rivets, conning towers, silhouette and rail stability |
 | Aircraft | U | M05 autogyro, M10 aircraft | Canopies, cockpit depth, wheel and blade silhouettes |
+
+### Truck cab and steering review
+
+- At the M11 tanker the driver’s pelvis sank into a solid lower body. His wrists and the wheel were inside the dashboard. A side view also exposed a boot below the door. Compare both the outside and a camera on the passenger seat. The six intact Opel variants now have an open footwell, a curved head lining, a dished steering wheel, pedals, controls, seals, wipers and mirror brackets. Hinges, sockets and the original hull remain.
+- The E02 Citroën driver used a far head and a low grip even next to the camera. Measure the character at his seat in world space. Fit the seated limbs to the wheel and floor after the hands leave the door. Check the Citroën, Kübelwagen, Horch and Willys separately in motion. A glass reflection uses the environment map. It cannot show a passing pedestrian. Some passenger knees still sit too high. The E02 guard beside the road and his suspended weapon hand need attention.
+- Measure two changes separately. In 240 M11 steering measurements the largest distance from grip centre to rim was 5.9 mm with 109 mm of vertical hand travel. A pilot reached 21 mm and slipped through a turn. The existing GPU test for the Kübelwagen exit failed on dedfc0e4 at 0.20 radians. It sampled 0.20 s into a 0.35 s reach. During the push it reads 1.01 radians with the original threshold and unchanged door timing.
+- Close views still show a flat dial face, repeated bonnet slots, stiff fingers and plain boot toes. The glass catches a very bright highlight in the winter sun. Inspect the side pillars, mirror and elbow under motion. Keep the arms, armour, transport, street assets and environmental work open. The campaign-wide photographic count remains zero of 35.
 
 ## Mission inventory
 
@@ -209,6 +216,7 @@ C denotes sRGB colour. N, R, M and A denote linear normal, roughness, metalness 
 | Uniform, webbing and leather | Same atlas plus near projections, stitches, seams and crease shading | 362 / 400+ | 2.13× | Look for bleed through cuffs and small belt pouches |
 | Weapon metal and wood | CNRM, near geometry colour, alloy mask, procedural H and R | 244 / 400+ | 1.41× | Check foreshortened wood and metal details on enemy weapons |
 | Vehicle | Mixed CNRMA, some only A | 172 / 320+ | 1.07× | Library paint sample 86. New parked Paris paint 464, tyre stretch 4.86× → 1.51× |
+| Road library panels | Original maps plus registered linear grain, roughness, height, exposed metal and oxidation. PMREM glazing with scratches. 8× requested on road maps | 494 detail / 320+ | Coordinates rounded to 1/4096 m, triplanar detail | The colour atlas density stays as above. Inspect stretched rubbers, mirror edges, windscreen seals and whitewash. Untreated armour and ships use their own pipeline |
 | Building, timber and plaster | Mostly CNRMA, some CNRM | 200 / 256+ | 3.36× | Slate at 64 and 250.51×. Mudbrick rubble at 128 and 12.61×. Inspect eaves and ends separately |
 | Eiffel and painted iron | CNRMA | 200 / 256+ | 1.45× | Small sample, mostly stone. Need the iron lattice at grazing angles |
 | Roads, paving and kerbs | Mixed procedural, CN and CNRMA | 232 / 256+ | 1.09× | Mapped subset only. Inspect long streets for repeating groups |
@@ -233,7 +241,7 @@ Use unscaled screen height to separate visibility from the dynamic render buffer
 | Paris civilians | 22 and 45 reference px/m at 960 px height. Use perspective depth at each walker’s or angler’s chest | ±5% at each edge | Crowd geometry is still a discrete change. Check a full street crossing in motion |
 | Hand weapons | Near finish follows the portrait band. Hands blend with projected scale and the outgoing clip. Prone Sniper uses the front swivel | Same as portrait. Release the grip across 4–11 cm of separation | Refine the first sight of the scope and changing gun colour. Check transitions into prone aim |
 | Paris parked vehicles | Morph position, normals, UV and colour at 38–96 reference px/m. Switch indices at 35/30 | 5 px/m | Locked index changes identical in M21. Check other streets |
-| Moving vehicles | Library 0/2 switch centred at zoom 0.75 | ±5% per intact or wreck visual | Keep the cab and tyre silhouettes through the remaining hard switch |
+| Moving vehicles | Library 0/2 switch at zoom 0.75, cab fittings within level 0 change tessellation at 42 px/m at 960 reference height | ±5% for each, independent of render buffer | Retain contours and one set of fittings. 7,180 → 16,056 triangles for shell and both doors. Inspect remaining hard change to old library level 2 and angular tyres |
 | Facades and buildings | Library 2/1/0 centred at zoom 0.4/0.8 plus preset bias | ±5% at each edge | Address the M13 quay silhouette, M16 dormer and M11 roof at the single remaining change |
 | Eiffel, stone and props | Static detail plus local curved surfaces on eligible meshes | Curves enter at 12 m and leave beyond 15 m | Check thin lattice and subdivision outlines |
 | Trees and scrub | Unique trees and instanced copies by budget. Offscreen shadow detail dithers across 12 m. Twig width follows projected size and bypasses dynamic resolution | Continuous, radius increase capped at 32 mm. Date density from preset, no zoom switch | Check the outer shadow band, coarse needles and narrow twigs in motion |
@@ -277,4 +285,5 @@ Use at least four asset classes from at least three missions per comparison shee
 | 17, trunks, crowns and wildflowers | M21 quay from the street and park, M07 harbour above and below the boughs, M11 fruit and trunk, M16 paper bark and five wildflowers. All four include shoulder and tactical. Five more views at the M01 tree behind the building | Inspect dark twigs, wetness and snow against sky, interior leaf cards and cut grass tips |
 | 17, motion | M07 Marine and harbour spruce, M11 Spy at the palms | Thin snow shelves, shoulder strap, crossing wire and coat |
 | 18, beds and field edges | M21 hedges, florist and boots, M16 bank, flower controls and prone Sniper, M11 Driver, truck, palm root and thorns, M07 Sapper and frozen ground. Tactical, shoulder and detail | Flower repetition, thin grass in motion, exposed edges on the planters and M11 cab |
-| Due next | Truck cabin, vehicle materials and motion, armour and harbour transport | M11 tanker and M08 truck, M16 wheel contact, E02 night van, M09 tracks, M13 ship. Revisit M14 dunes, E01 orchards and M20 forest floor |
+| 19, road transport | M11 crewed tanker through the windscreen and from inside, M03 winter test truck, M08 Horch and cargo truck, M15 yard and tanker, M16 truck, M21 street and E02 crewed van at night. Include tactical, shoulder, high and low angles | Angular lamps, tyre silhouettes, glass, empty back seats, fenders, wheel spin and old distance model |
+| Due next | Rolling gear, moving vehicles, armour and harbour transport | M16 wheel contact, Paris traffic, M08 Horch, M09 tracks, M13 ship. Revisit M14 dunes, E01 orchards and M20 forest floor |

@@ -29,6 +29,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { scoped, touch, sceneBytes, disposeScene } from '../engine/scoped-assets.js';
 import { libTier, loadLibDensity, setLibPreset } from './lib-tiers.js';
 import { sharedLibTexture, isLibTexture, isLibImage } from './lib-textures.js';
+import { cabDetail, fitLorryCab } from './lorry-cab.js';
+import { vehicleFinish } from './vehicle-finish.js';
 import { raftFloorFix } from './raft-hull.js';
 import { raftPaddleFix } from './paddle.js';
 import { nudgeCoplanar } from './coplanar-nudge.js';
@@ -46,7 +48,7 @@ const WHEEL_KINDS = new Set(['wheel', 'wheel_free']);
 
 const V = {
   manifest: null, base: 'assets/', manager: null, loaders: new Map(), gltf: new Map(), meta: new Map(),
-  pending: new Map(), live: new Set(), zoom: 1, quality: 'default',
+  pending: new Map(), live: new Set(), cabs: new Map(), zoom: 1, quality: 'default',
   deps: new Map(), // model#lod#paint → its shared texture cache keys (art/lib-textures.js)
 };
 
@@ -217,11 +219,14 @@ function loadLod(model, i, swap) {
   if (!file || !isBrowser()) { V.gltf.set(key, null); return Promise.resolve(null); }
   const url = V.base + 'models/vehicles/' + file;
   const p = loaderFor(swap).loadAsync(url).then((g) => {
-    prepareScene(g.scene);
+    const road = file.startsWith('cars_moto/');
+    prepareScene(g.scene, road);
     SCENE_FIXES[model]?.(g.scene);
     if (NUDGE_MODELS.test(model)) nudgeCoplanar(g.scene);
     V.gltf.set(key, g.scene); V.pending.delete(key);
     const deps = [...(g.parser?.shadowLibKeys || [])];
+    if (road && i === 0) fitLorryCab(g.scene, model);
+    if (road) vehicleFinish(g.scene, model, deps);
     V.deps.set(key, deps);
     touch(deps);
     // the mission scope owns the template: freed (GPU too) once no kept mission uses it (engine/scoped-assets.js)
@@ -296,7 +301,7 @@ function weatherPaint(mat) {
 }
 
 /** Shadows, anisotropy, alpha-feathered aprons (vertex alpha), glass. Runs once per loaded GLB. */
-function prepareScene(root) {
+function prepareScene(root, road) {
   root.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = true;
@@ -304,8 +309,8 @@ function prepareScene(root) {
     for (const m of mats) {
       if (o.geometry.attributes.color && o.geometry.attributes.color.itemSize === 4 && m.vertexColors && m.transparent) m.depthWrite = false;
       if (m.transparent) o.castShadow = !/glass|lens/i.test(m.name);
-      weatherPaint(m);
-      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]) m[k].anisotropy = 4;
+      if (!road) weatherPaint(m);
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]) m[k].anisotropy = road ? 8 : 4;
     }
   });
 }
@@ -314,6 +319,10 @@ function prepareScene(root) {
 export function setVehicleZoom(zoom) {
   V.zoom = zoom;
   for (const h of V.live) h.setZoom(zoom);
+}
+
+export function cabinView(camera) {
+  if (camera?.projectionMatrix) for (const view of V.cabs.values()) view(camera);
 }
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0), _off = new THREE.Vector3();
@@ -412,7 +421,7 @@ export function mergeParked(inst) {
     lod.traverse((o) => {
       const m = o.material;
       if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !m || Array.isArray(m) || m.transparent || o.morphTargetInfluences
-        || o.layers.mask !== 1 || o.renderOrder !== 0 || o.customDepthMaterial || o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return;
+        || o.userData.clip === false || o.layers.mask !== 1 || o.renderOrder !== 0 || o.customDepthMaterial || o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return;
       const k = `${m.uuid}|${o.castShadow}|${o.receiveShadow}|${Object.keys(o.geometry.attributes).sort().join()}`;
       (groups.get(k) || groups.set(k, []).get(k)).push(o);
     });
@@ -634,12 +643,14 @@ export function createVehicleVisual(type, opts = {}) {
     setZoom(z) { S.zoom = z; show(); },
     /** Parked model: one draw per material per LOD (see mergeParked). */
     mergeParked() { if (S.intact && !S.intact.merged) S.intact.merged = mergeParked(S.intact); return S.intact?.merged?.length ?? 0; },
-    dispose() { S.intact?.merged?.forEach((m) => m.geometry.dispose()); V.live.delete(h); object3d.removeFromParent(); for (const x of [S.intact, S.wreck]) x?.tracks.forEach((t) => t.texs.forEach((tx) => tx.dispose())); S.wreck?.dispose?.(); },
+    dispose() { S.intact?.merged?.forEach((m) => m.geometry.dispose()); V.live.delete(h); V.cabs.delete(h); object3d.removeFromParent(); for (const x of [S.intact, S.wreck]) x?.tracks.forEach((t) => t.texs.forEach((tx) => tx.dispose())); S.wreck?.dispose?.(); },
     /** The wreck instance once built (a builder's: its hot spots, debris…), else null. */
     get wreckInstance() { return S.wreck; },
   };
   h.ready = (async () => {
     S.intact = await make(r.model, r.swap);
+    const lod = S.intact.lods.get(0);
+    if (V.live.has(h) && lod?.getObjectByName('cab:shell:near')) V.cabs.set(h, cabDetail(lod));
     S.cur = S.intact;
     if (opts.destroyed) await h.setDestroyed(true); else show();
     return h;

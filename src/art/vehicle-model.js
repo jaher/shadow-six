@@ -21,7 +21,7 @@
  */
 
 import * as THREE from 'three';
-import { loadVehicleLibrary, preloadVehicles, createVehicleVisual, vehicleLibraryReady, resolveVehicle, setVehicleZoom, setVehicleTextureQuality, liveVehicleVisuals } from './vehicle-library.js';
+import { loadVehicleLibrary, preloadVehicles, createVehicleVisual, vehicleLibraryReady, resolveVehicle, cabinView, setVehicleZoom, setVehicleTextureQuality, liveVehicleVisuals } from './vehicle-library.js';
 import { resolveLighting } from '../engine/lighting.js';
 import { applyCanvasCover, applyCanvasCoverG } from './cloth-wind.js';
 import { runSliced } from '../engine/slice.js';
@@ -545,6 +545,7 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
 
   const model = {
     dims, library: true, visual: vis, ready: null, isReady: false,
+    get steering() { return st.steer; },
     /** Library type drawn (e.g. 'raft', 'rowboat', 'minisub' for registry model key 'raft'): boat crew layouts (art/boat-crew.js). */
     libType: lt,
     /** Boats: the underside samples (model space) and the last rest pose (art/boat-rest.js boatRest result) — tests. */
@@ -1049,7 +1050,7 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
   /** Inside height (model y) of a closed cab / saloon roof, or null for open vehicles (heads may clear the screen). */
   function cabRoof() {
     const md = vis.meta?.dims || {};
-    if (/opel_blitz/.test(vis.asset || '')) return (md.height_cab ?? 2.19) - 0.08;
+    if (/opel_blitz/.test(vis.asset || '')) return (md.height_cab ?? 2.19) - 0.132;
     if (/citroen|sdkfz231/.test(vis.asset || '')) return (vis.meta?.height ?? md.height ?? 1.5) - 0.09;
     if (/_top$/.test(vis.model || '')) return (md.height_top_up ?? vis.meta?.height ?? 1.6) - 0.1; // canvas top up
     return null;
@@ -1147,7 +1148,7 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
     vis.setPart(def.node, 0);
     vis.object3d.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(vis.object3d.matrixWorld).invert(), m = new THREE.Matrix4(), bb = new THREE.Box3();
-    obj.traverse((o) => { if (o.isMesh) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld))); } });
+    obj.traverse((o) => { if (o.isMesh && o.userData.clip !== false) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld))); } });
     vis.setPart(def.node, was);
     return bb.isEmpty() ? null : { min: bb.min.toArray(), max: bb.max.toArray() };
   }
@@ -1224,6 +1225,7 @@ export function markShared(obj) {
  */
 export function tickVehicles(dt, camera, wind = null) {
   if (camera && camera.zoom !== S.zoom) { S.zoom = camera.zoom; setVehicleZoom(camera.zoom); }
+  cabinView(camera);
   S.pool?.frame(dt, camera);
   for (const t of S.tickers) t(dt, wind, camera);
 }

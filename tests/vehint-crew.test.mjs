@@ -35,8 +35,10 @@ export default async function (page, t) {
     }
     // scripted exit: the driver steps out on the LEFT at his door, walks to the point; his seated figure is gone
     const side = (veh, u) => (u.x - veh.x) * -Math.sin(veh.heading) + (u.z - veh.z) * Math.cos(veh.heading);
+    const { DOOR_HAND } = await import('/src/art/door-hand.js');
     V.kub.exit(eK, 22, 44, { force: true });
-    await settle(6);
+    // Sample the push itself. At 6/30 s he is still reaching for the latch.
+    await settle(Math.ceil(30 * (DOOR_HAND.reach + DOOR_HAND.push * .7)));
     out.exit = { side: +side(V.kub, eK).toFixed(2), door: +Math.abs(V.kub.model.visual.parts.door_fl.rotation.y).toFixed(2),
       seats: [...V.kub._crewFig.occupants.values()].map((f) => f.u.spawn?.id ?? f.u.tag), visible: eK.object3d?.visible };
     // pennant flies (cloth off its rest pose; off-screen cloths are not simulated)

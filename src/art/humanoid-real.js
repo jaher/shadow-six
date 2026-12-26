@@ -569,7 +569,10 @@ export function createRealHumanoid(opts = {}) {
     _view(camera, focal) {
       let band, depth;
       if (focal) {
-        const e = camera.matrixWorldInverse.elements, p = root.position;
+        // A seated figure is in its socket's frame. Its local coordinates
+        // near (0, 0, 0) say nothing about its distance from the lens.
+        const e = camera.matrixWorldInverse.elements;
+        const p = root.userData.vehicleFigure ? _sph.center.setFromMatrixPosition(root.matrixWorld) : root.position;
         depth = -(e[2]*p.x + e[6]*(p.y+1) + e[10]*p.z + e[14]);
         band = inView(root) ? projectedBand(depth, focal, st.band) : 18;
       } else band = tacticalBand(view.px, st.band);
