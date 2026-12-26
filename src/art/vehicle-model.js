@@ -21,7 +21,8 @@
  */
 
 import * as THREE from 'three';
-import { loadVehicleLibrary, preloadVehicles, createVehicleVisual, vehicleLibraryReady, resolveVehicle, cabinView, setVehicleZoom, setVehicleTextureQuality, liveVehicleVisuals } from './vehicle-library.js';
+import { warmVehiclePasses } from './vehicle-lod.js';
+import { loadVehicleLibrary, preloadVehicles, createVehicleVisual, vehicleLibraryReady, resolveVehicle, vehicleView, setVehicleTextureQuality, liveVehicleVisuals } from './vehicle-library.js';
 import { resolveLighting } from '../engine/lighting.js';
 import { applyCanvasCover, applyCanvasCoverG } from './cloth-wind.js';
 import { runSliced } from '../engine/slice.js';
@@ -196,14 +197,15 @@ export async function warmVehicleArt(renderer, scene, camera, renderFrame = null
   group.traverse((o) => { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; });
   group.position.copy(camera.position);
   const restore = [];
+  const passes = warmVehiclePasses(scene);
+  addVehicleReleaser(passes.dispose);
   const unhide = (root) => root.traverse((o) => {
     restore.push([o, o.visible, o.frustumCulled]);
     o.frustumCulled = false;
-    if (/_lod\d$|^vehicle:/.test(o.name)) o.visible = true; // every LOD of the intact model and of the wreck
+    if (/_lod\d$|^vehicle:/.test(o.name) || (o.parent === root && o.isGroup && /_lod|^[a-z0-9_]+$/i.test(o.name))) o.visible = true;
+    passes.visit(o);
   });
   for (const h of vis) unhide(h.object3d);
-  // both wreck and intact roots shown at once (instance roots are the visual's direct children)
-  for (const h of vis) for (const c of h.object3d.children) if (c.isGroup && /_lod|^[a-z0-9_]+$/i.test(c.name)) c.visible = true;
   scene.add(group);
   const sm = renderer.shadowMap, prevAuto = sm.autoUpdate;
   const frame = renderFrame || (() => renderer.render(scene, camera));
@@ -222,6 +224,7 @@ export async function warmVehicleArt(renderer, scene, camera, renderFrame = null
     console.warn('[vehicles] warm-up failed:', e?.message || e);
   } finally {
     scene.remove(group);
+    passes.restore();
     for (let i = restore.length - 1; i >= 0; i--) { const [o, v, fc] = restore[i]; o.visible = v; o.frustumCulled = fc; }
     sm.autoUpdate = prevAuto; sm.needsUpdate = true;
     await Promise.all(swap.map((h) => h.setDestroyed(false).catch(() => null)));
@@ -733,7 +736,12 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
       const b = f.coverBox, roll = Math.min(...f.defs.map((d) => d.y));
       return { zRear: b.min.z, zFront: b.max.z, roof: b.max.y, roll };
     },
-    dispose() { S.live.delete(model); st.pennants?.dispose(); st.curtain?.dispose(); vis.object3d.traverse((o) => { if (o.userData.ownCanvas) o.material.dispose(); }); vis.dispose(); st.scorch?.removeFromParent(); root.clear(); },
+    dispose() {
+      S.live.delete(model); st.pennants?.dispose(); st.curtain?.dispose();
+      vis.dispose(); // restore the owned canvas materials if a zoom was in flight
+      vis.object3d.traverse((o) => { if (o.userData.ownCanvas) o.material.dispose(); });
+      st.scorch?.removeFromParent(); root.clear();
+    },
   };
 
   model.ready = vis.ready.then(async () => {
@@ -1220,12 +1228,14 @@ export function markShared(obj) {
 }
 
 /**
- * Per displayed frame (Game.render): LOD by the orthographic camera zoom (library lodPolicy) + registered tickers
+ * Per displayed frame (Game.render): LOD follows the view even in active pause. The sim clock still drives tickers
  * (windsocks and other wind-driven static vehicle parts, art/static-vehicles.js).
  */
-export function tickVehicles(dt, camera, wind = null) {
-  if (camera && camera.zoom !== S.zoom) { S.zoom = camera.zoom; setVehicleZoom(camera.zoom); }
-  cabinView(camera);
+export function tickVehicles(dt, camera, wind = null, viewDt = dt) {
+  if (camera) {
+    vehicleView(camera, S.zoom ? viewDt : null, camera.zoom !== S.zoom);
+    S.zoom = camera.zoom;
+  }
   S.pool?.frame(dt, camera);
   for (const t of S.tickers) t(dt, wind, camera);
 }

@@ -1320,7 +1320,7 @@ export class Game {
       // ?debug inspects the men: the character view runs at the full-detail density (the warm close-up's
       // 400 px/m), so bodies stay on the full-detail LOD with their kit at any inspection zoom.
       safe(() => charactersFrame(cam, this.debug ? 400 : (cc0.pxPerMeter?.() ?? 40), cc0.height, this.missionDef?.theater === 'snow'), 'characters view'); // LOD + off-screen culling/throttling
-      safe(() => tickVehicles(animDt, cam || this.renderer.camera, w.wind ?? null), 'vehicles view'); // LOD by zoom, windsocks
+      safe(() => tickVehicles(animDt, cam || this.renderer.camera, w.wind ?? null, dt), 'vehicles view'); // LOD by zoom, windsocks
       for (const e of w.entities) {
         if (e !== follow?.unit) e.syncTransform?.(alpha);
         if (e.soldierType === 'mg' && e.spawn?.tower != null) mgMountFrame(e); // platform MG laid along his facing (hand IK reads it)

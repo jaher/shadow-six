@@ -21,7 +21,7 @@
  */
 
 import * as THREE from 'three';
-import { nearer } from './detail-bands.js';
+import { prepareVehicleLod, vehicleScale, selectVehicleLod, releaseVehicleLod } from './vehicle-lod.js';
 import { GLTFLoader } from '../engine/glb-gzip.js'; // gzip-wrapped GLBs (assets/**/*.glb)
 import { keepEncodedImages } from '../engine/texture-memory.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -321,6 +321,27 @@ export function setVehicleZoom(zoom) {
   for (const h of V.live) h.setZoom(zoom);
 }
 
+// Run once for the active camera, never per mirror or depth pass. When
+// the tactical camera settles, keep the fast path (no walk of the fleet).
+let fading = false, perspective = false;
+export function vehicleView(camera, dt, changed) {
+  if (!camera) return;
+  const project = !!camera.isPerspectiveCamera;
+  if (changed || fading || project || perspective) {
+    if (changed || perspective) V.zoom = camera.zoom;
+    fading = false;
+    perspective = project;
+    for (const h of V.live) {
+      const c = h._inst();
+      if (!c) { h.setZoom(V.zoom); continue; }
+      const scale = project ? vehicleScale(c, camera) : V.zoom;
+      h.setZoom(scale, dt);
+      if (c.fading) fading = true;
+    }
+  }
+  cabinView(camera);
+}
+
 export function cabinView(camera) {
   if (camera?.projectionMatrix) for (const view of V.cabs.values()) view(camera);
 }
@@ -380,6 +401,7 @@ function buildInstance(model, swap, meta) {
     for (const l of lods.values()) { const n = l.getObjectByName(t.node); if (n) ownTrackMaterials(n, out); }
     tracks.push({ def: t, texs: out, offset: 0 });
   }
+  prepareVehicleLod(root);
   const mk = (list) => (list || []).map((d) => ({ ...d, object: anchor(root, lod0, d) }));
   const sockets = {};
   for (const s of mk(meta?.sockets)) sockets[s.name] = s;
@@ -565,23 +587,12 @@ export function createVehicleVisual(type, opts = {}) {
   const builder = opts.wreck !== false && typeof opts.wreckBuilder === 'function' ? opts.wreckBuilder : null;
   const object3d = new THREE.Group(); object3d.name = `vehicle:${r.asset}`;
   const S = { intact: null, wreck: null, cur: null, destroyed: false, zoom: V.zoom, last: {} };
-  // Intact and wreck visuals each retain their last displayed level.
-  // Avoid rebuilding the list of shipped levels on every zoom sample.
-  const lodForZoom = (model, zoom) => {
-    const { lod, lods } = S.cur;
-    const edge = V.manifest.lodPolicy?.lod0MinZoom ?? .75;
-    const want = nearer(zoom, edge, lod < 0 ? null : lod === 0) ? 0 : 2;
-    if (lods.has(want)) return want;
-    const avail = shippedLods(model);
-    return avail.reduce((b, i) => (Math.abs(i - want) < Math.abs(b - want) ? i : b), avail[0] ?? 0);
-  };
+  const edge = V.manifest.lodPolicy?.lod0MinZoom ?? .75;
   const empty = { parts: new Map(), partList: [], sockets: {}, emitters: [], contacts: [], muzzles: [], lights: [], meta: null };
   const inst = () => S.cur || empty;
   const show = () => {
     for (const x of [S.intact, S.wreck]) if (x) x.root.visible = x === S.cur;
-    const c = S.cur; if (!c) return;
-    const want = lodForZoom(c.model, S.zoom);
-    if (c.lod !== want) { for (const [i, l] of c.lods) l.visible = i === want; c.lod = want; }
+    if (S.cur) selectVehicleLod(S.cur, S.zoom, edge);
   };
   const make = async (model, swap) => {
     await loadModel(model, swap);
@@ -597,6 +608,8 @@ export function createVehicleVisual(type, opts = {}) {
     get lights() { return inst().lights; }, get meta() { return inst().meta; }, get destroyed() { return S.destroyed; },
     get hasWreck() { return !!(r.wreck || builder); },
     async setDestroyed(on = true) {
+      // A procedural wreck may clone the intact meshes right here.
+      if (S.cur?.fading) selectVehicleLod(S.cur, S.zoom, edge);
       S.destroyed = on;
       if (on && builder) {
         // (no await on this path: the swap is done when the call returns — a blast's tick, the warm-up's frame)
@@ -640,10 +653,27 @@ export function createVehicleVisual(type, opts = {}) {
       if (a === S.intact) drive(a, 0, S.last);
       return true;
     },
-    setZoom(z) { S.zoom = z; show(); },
+    setZoom(z, dt) {
+      S.zoom = z;
+      if (S.cur) selectVehicleLod(S.cur, z, edge, dt);
+    },
     /** Parked model: one draw per material per LOD (see mergeParked). */
-    mergeParked() { if (S.intact && !S.intact.merged) S.intact.merged = mergeParked(S.intact); return S.intact?.merged?.length ?? 0; },
-    dispose() { S.intact?.merged?.forEach((m) => m.geometry.dispose()); V.live.delete(h); V.cabs.delete(h); object3d.removeFromParent(); for (const x of [S.intact, S.wreck]) x?.tracks.forEach((t) => t.texs.forEach((tx) => tx.dispose())); S.wreck?.dispose?.(); },
+    mergeParked() {
+      if (S.intact && !S.intact.merged) {
+        releaseVehicleLod(S.intact);
+        S.intact.merged = mergeParked(S.intact);
+      }
+      return S.intact?.merged?.length ?? 0;
+    },
+    dispose() {
+      V.live.delete(h); V.cabs.delete(h); object3d.removeFromParent();
+      for (const x of [S.intact, S.wreck]) {
+        releaseVehicleLod(x);
+        x?.tracks.forEach((t) => t.texs.forEach((tx) => tx.dispose()));
+      }
+      S.intact?.merged?.forEach((m) => m.geometry.dispose());
+      S.wreck?.dispose?.();
+    },
     /** The wreck instance once built (a builder's: its hot spots, debris…), else null. */
     get wreckInstance() { return S.wreck; },
   };

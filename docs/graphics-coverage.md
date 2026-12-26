@@ -25,7 +25,7 @@ Mild groups the temperate day missions, from the thaw through the winter offensi
 | Parked motor vehicles | U | U | U | U | I | U | Paris sidecars and parked trucks outside the city |
 | Moving vehicles | I | I | I | I | I | I | Tyres, wheel travel, lamps and grilles on the M16 truck |
 | Armour and emplacements | I | I | I | I | · | I | M09 tank tracks and gun barrel close up |
-| Boats, trains and aircraft | U | U | U | U | U | · | Quay boats, aircraft cockpits, train couplers |
+| Boats, trains and aircraft | I | U | I | I | U | · | Tested snow and woodland trains and M13 boats. Review aircraft cockpits, ferry decks and couplers |
 | Walls and facades | I | I | I | I | I | I | M08 mudbrick, E02 shutters, Paris windows |
 | Roofs and interiors | U | U | U | U | U | U | Slate stretches, snow eaves, dark rooms |
 | Bridges and ironwork | I | I | I | I | I | I | Eiffel rivets, arch plates, tiny rails in motion |
@@ -92,10 +92,17 @@ Inspect parked and moving examples separately, including lighting, damage, motio
 | Cars, vans and motorcycles | I | M01 car, M04 motorcycle, M08 Horch, M12 Kübelwagen, M15 Citroën and E02 van | New weather, glass and seated reach on the cars. Check exposed knees in E02, panel relief, wheel rotation and the separate motorcycle rig |
 | Cargo and fuel trucks | I | M03 comparison truck, M11 tanker and M16 mobile truck | M11 tanker at (72, 38.5), the old boot leak seen from the grass at (71.27, 32.56) is fixed. Inspect arches, tyres, blackout lamps, bonnet, underbody and tilt on slopes. Preserve the original blast control |
 | Military vehicles | I | M04 and M09 tanks, M07 half-track, M11 and M18 Sd.Kfz. | Track travel, mudguards, lights and hatch details. Inspect enemy patrols |
-| Rail and cable transport | U | M15 tram, M16 and E04 train, M05 and E07 cable car, M19 cart | Wheel and rail fit, window depth, interior and couplers |
-| Boats, rafts and ferry | U | M02 and M21 patrol boats, M07 rowboat, E03 ferry | Hull profile, reflections, moisture, deck props and wake |
-| Ships and submarines | U | M07 port, M13 minisub | Rivets, conning towers, silhouette and rail stability |
+| Rail and cable transport | I | M04 and M16 train, M15 tram | Transition only. The distant tram has solid window panels. Inspect E04 train, M05 and E07 cable car and M19 cart separately |
+| Boats, rafts and ferry | I | M13 fishing boat and dinghy | Transition only. Inspect M02 and M21 patrol boats, M07 rowboat and E03 ferry. Waterline, wake and deck props remain weak |
+| Ships and submarines | I | M13 Biber in tactical and close views | Transition only. Review the M07 port separately. Rivets, conning tower silhouette and rail stability need work |
 | Aircraft | U | M05 autogyro, M10 aircraft | Canopies, cockpit depth, wheel and blade silhouettes |
+
+### Vehicle detail on approach
+
+- The 140 library entries ship levels 0 and 2. On a fixed tactical projection, vary just the cue from 0.65 to 0.8, hover, withdraw, then reverse partway through a change. Keep each vehicle’s pose, lens and crop the same on 36111cb2 and the candidate. In the 15 crops the median reduction in peak changed pixels was 89%. Count a pixel when the sum of absolute RGB channel changes exceeds 90. Weather in the same crop also contributes.
+- Inspect the M15 tram and the roof of the Paris truck at the midpoint. Both still show fine stipple when paused. The switch needs two levels temporarily. In the M07 crop the peak was 37% more calls for the whole frame than the costlier steady endpoint. In M04 the locomotive dropped from 4,079 to 660 changed pixels at peak. The motorcycle was a much smaller improvement, 176 to 134. The M04 High shoulder capture is obstructed by a conifer. The alternate Medium camera faces the same machine from the road.
+- Warm the shared colour program and shadow variants inside the existing loader. The M01 prototype stalled for 757 ms on the first transition. Fourteen of 15 final fixed-camera runs added no programs. E02 added three shadow programs on first use. Test the cold night path on a physical phone. A separate M15 run had one 190 ms sample during a withdrawal, with unchanged program and draw counts. Four repeats in isolation peaked at 20–25 ms.
+- Low at 960 × 540, M01, M03, M04, M07, M11, M15, M16 and M21. In 100 approaches including both hysteresis limits, no vehicle switched twice during a hover. Across 16 trips per mission, geometry, texture and program counts held from the first measured return to the last. The endpoint check advances 200 ms in one step, so use the 60 Hz strips to judge the tail of the fade. Other classes still have independent thresholds.
 
 ### Truck cab and steering review
 
@@ -202,7 +209,7 @@ The five M16 close views follow yarrow, clover, poppy, daisy and buttercup. Roun
 | M16 river, bridge approach, meadow, five flower controls | Match the curved stalk and wind weight at the joint of the seed and leaf. Taper the distant population continuously. Last pass's five wildflowers are controls | Rows of similar clumps, wide angular rosette leaves and broken lines where a reed turns edge on |
 | M07 harbour, margin and winter grass | Grass width follows pixel footprint at its own depth and frost still responds to the blade angle | Pale stem contrast, snow accumulation at the foot, hard bank edge |
 
-The ledger now has improvements somewhere in 31 of 35 classes and no campaign-wide photographic verdict. Entirely open rows are boats, trains and aircraft, roofs and interiors, hand tools and charges, and litter and fallen wood. Other rows still have open cells. The planted areas are visual only. Character soles and vehicle treads sample the support separately. The extra support in the M21 shoulder shot raises the live camera by 119 mm. A locked comparison holds both cameras at the corrected height.
+The ledger now has improvements somewhere in 32 of 35 classes and no campaign-wide photographic verdict. Entirely open rows are roofs and interiors, hand tools and charges, and litter and fallen wood. Other rows still have open cells. The planted areas are visual only. Character soles and vehicle treads sample the support separately. The extra support in the M21 shoulder shot raises the live camera by 119 mm. A locked comparison holds both cameras at the corrected height.
 
 ## Material and mapping audit
 
@@ -241,7 +248,7 @@ Use unscaled screen height to separate visibility from the dynamic render buffer
 | Paris civilians | 22 and 45 reference px/m at 960 px height. Use perspective depth at each walker’s or angler’s chest | ±5% at each edge | Crowd geometry is still a discrete change. Check a full street crossing in motion |
 | Hand weapons | Near finish follows the portrait band. Hands blend with projected scale and the outgoing clip. Prone Sniper uses the front swivel | Same as portrait. Release the grip across 4–11 cm of separation | Refine the first sight of the scope and changing gun colour. Check transitions into prone aim |
 | Paris parked vehicles | Morph position, normals, UV and colour at 38–96 reference px/m. Switch indices at 35/30 | 5 px/m | Locked index changes identical in M21. Check other streets |
-| Moving vehicles | Library 0/2 switch at zoom 0.75, cab fittings within level 0 change tessellation at 42 px/m at 960 reference height | ±5% for each, independent of render buffer | Retain contours and one set of fittings. 7,180 → 16,056 triangles for shell and both doors. Inspect remaining hard change to old library level 2 and angular tyres |
+| Moving vehicles | Blend 0/2 over 200 ms at tactical zoom 0.75 or 30 reference px/m on the nearest vehicle bound in perspective. Cab fittings refine at 42 px/m | ±5% for both, independent of render buffer | One model at rest. Watch stipple during a change and the much lighter far tram. Compare wheel travel, crew and shadow under motion |
 | Facades and buildings | Library 2/1/0 centred at zoom 0.4/0.8 plus preset bias | ±5% at each edge | Address the M13 quay silhouette, M16 dormer and M11 roof at the single remaining change |
 | Eiffel, stone and props | Static detail plus local curved surfaces on eligible meshes | Curves enter at 12 m and leave beyond 15 m | Check thin lattice and subdivision outlines |
 | Trees and scrub | Unique trees and instanced copies by budget. Offscreen shadow detail dithers across 12 m. Twig width follows projected size and bypasses dynamic resolution | Continuous, radius increase capped at 32 mm. Date density from preset, no zoom switch | Check the outer shadow band, coarse needles and narrow twigs in motion |
@@ -286,4 +293,6 @@ Use at least four asset classes from at least three missions per comparison shee
 | 17, motion | M07 Marine and harbour spruce, M11 Spy at the palms | Thin snow shelves, shoulder strap, crossing wire and coat |
 | 18, beds and field edges | M21 hedges, florist and boots, M16 bank, flower controls and prone Sniper, M11 Driver, truck, palm root and thorns, M07 Sapper and frozen ground. Tactical, shoulder and detail | Flower repetition, thin grass in motion, exposed edges on the planters and M11 cab |
 | 19, road transport | M11 crewed tanker through the windscreen and from inside, M03 winter test truck, M08 Horch and cargo truck, M15 yard and tanker, M16 truck, M21 street and E02 crewed van at night. Include tactical, shoulder, high and low angles | Angular lamps, tyre silhouettes, glass, empty back seats, fenders, wheel spin and old distance model |
+| 19, motion | M01 Driver on the frozen road and M21 Spy at the motor yard. Clipped first takes replaced after checking guard sight lines | Wheel facets in snow, hut edges and masonry in Paris |
+| 20, vehicle transitions | M04 main line, armour, truck and sidecar, M15 tram, M13 fishing boat, Biber and raft, M07 half-track, M01 road, M16 station, M11 tanker, M21 yard, E02 van and staged M03 lorry | Distant tram panels, wheel facets, deck edges and the M04 tree blocking one motorcycle view |
 | Due next | Rolling gear, moving vehicles, armour and harbour transport | M16 wheel contact, Paris traffic, M08 Horch, M09 tracks, M13 ship. Revisit M14 dunes, E01 orchards and M20 forest floor |
