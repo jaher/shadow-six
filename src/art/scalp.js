@@ -9,6 +9,7 @@ const cuts = {
   greenberet: [0x463026,.07,5,1], sniper: [0x503c2d,.11,4.1,8],
   sapper: [0x583d29,.26,6,6], marine: [0x32241a,.04,4,2],
   driver: [0x79573c,.13,6,2], spy: [0x37261e,.06,7,3],
+  tonino: [0x5c3a25,.01,6,4], grethe: [0x503323,.02,7,-4],
   civ_tram_driver: [0x574537,.41,8,10], prisoner_clerk: [0x473225,.08,8,5],
   prisoner_oldman: [0x817567,.75,6,15], gilbert: [0x695041,.53,7,11],
 };
@@ -39,10 +40,13 @@ const fit = /* glsl */ `
   if (scalpP.y > -86.) {
     // Ease the old shell into the underlying skull. Eyeballs, spectacles,
     // moustaches and headwear have separate masks/landmarks.
-    bool oldShell = _mask.x < .5 && (scalpP.y > 27. ||
+    // A few temple curls on the longer cuts extend further forward
+    // than the original military crop. Exclude the arms of glasses.
+    bool temple = haircut.x < .5 && abs(scalpP.x)>49. && scalpP.y> -36. && scalpP.z<94.;
+    bool oldShell = _mask.x < .5 && (scalpP.y > 27. || temple ||
       (scalpP.z < 59. && (_mask.y > .5 || scalpP.z < 3. || haircut.x < .5 || abs(scalpP.y-3.) > 1.7 || abs(scalpP.x) > 56.)));
     if (oldShell) {
-      transformed = mix(transformed, vec3(0.,scalpOrigin.y,scalpOrigin.z)*.001,.18);
+      transformed = mix(transformed, vec3(0.,scalpOrigin.y,scalpOrigin.z)*.001,.35);
     } else if (_mask.x > .5) {
       float growth = smoothstep(0.,28.,cropLine(scalpP));
       float len = mix(1.35,haircut.z,smoothstep(4.,85.,scalpP.y));
@@ -122,7 +126,7 @@ export function addHair(shader,id,landmarks) {
   if (!landmarks || id === 'marine_diver') return;
   let seed = 0;
   for (const c of id) seed = (seed*31+c.charCodeAt(0)) >>> 0;
-  const [tint,grey,length,age] = cuts[id.replace(/_burns|_disguise/,'')] || recruits[seed % recruits.length];
+  const [tint,grey,length,age] = cuts[id.replace(/_burns|_disguise|_aux/,'')] || recruits[seed % recruits.length];
   const [,z,y] = landmarks;
   shader.uniforms.fibreMap = { value: fibreMap() };
   shader.uniforms.cropTint = { value: new THREE.Color(tint) };

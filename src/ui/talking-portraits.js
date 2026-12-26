@@ -581,6 +581,7 @@ export class TalkingPortraits {
     const face = h === slot ? slot.host.closest?.('.hud-portrait') : null;
     face?.classList.add('tp-talking');                   // in colour while he speaks, even when not selected
     const cur = this.cur = { h, v, vs, face, t0, lead, end: t0 + len + 0.3, loop: !entry, clk, unit, entry };
+    unit?.model?.real?.voiceLine?.(true);
     // safety net: end the line on wall time too (a stalled / throttled video never calls back)
     cur.timer = setTimeout(() => { if (this.cur === cur) this._stop(); }, (len + 0.3 + PRE) * 1000 + 400);
     const go = (x) => {
@@ -636,6 +637,7 @@ export class TalkingPortraits {
     if (cur?.timer) clearTimeout(cur.timer);
     if (this._src && immediate) { try { this._src.stop(); } catch { /* already ended */ } this._src = null; }
     if (!cur) return;
+    cur.unit?.model?.real?.voiceLine?.(false);
     cur.face?.classList.remove('tp-talking');
     for (const v of cur.vs || [cur.v]) {
       v.classList.remove('on');

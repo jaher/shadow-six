@@ -1,6 +1,8 @@
 // The visible portion of the cornea is defined by the eyelid geometry.
 // Use each rig's own eye landmarks, including the narrower civilian heads.
 import * as THREE from 'three';
+import { animateHead } from './facial-relief.js';
+import { addFaceStudy, complexionStudy } from './face-study.js';
 import { shapeNose } from './head-form.js';
 import { addHair } from './scalp.js';
 import { addPortraitGrain, skinGrain } from './portrait-grain.js';
@@ -12,25 +14,7 @@ export const spotFunction = /* glsl */ `
   }
 `;
 
-// Sample just the centre strip in bind space. The overhang of the nose
-// varies by over a centimetre across the cast. The two lips face one
-// another either side of a narrow cleft. Ignore the inside of the mouth.
-export function profile(geometry, eye, id) {
-  const {position:p, normal:n, _mask:mask} = geometry.attributes;
-  let base = 0, lip = 0, count = 0;
-  for (let i=0; i<p.count; i++) {
-    if (!mask.getX(i) || Math.abs(p.getX(i))>.006) continue;
-    const down = (eye[2]-p.getY(i))*1000, front = (eye[1]+p.getZ(i))*1000;
-    if (front>30 && down>32 && down<59) base = Math.max(base,down);
-    if (front>16 && front<23 && down>62 && down<83 && Math.abs(n.getY(i))>.72) {
-      lip+=down;
-      count++;
-    }
-  }
-  const maturity = {sniper:.91,driver:.7,greenberet:.62,sapper:.86,marine:.44,
-    spy:.73,civ_tram_driver:.65,prisoner_oldman:1,gilbert:1};
-  return new THREE.Vector3(base || 49, count ? lip/count : 72, maturity[id] ?? .46);
-}
+export { profile } from './facial-relief.js';
 
 export const eyes = /* glsl */ `
     // Cover the entire curved patch including the canthi. A distance to the
@@ -41,16 +25,20 @@ export const eyes = /* glsl */ `
       float gaze = mix(sin(floor(beat)*7.),sin((floor(beat)+1.)*7.),smoothstep(.90,.99,fract(beat)));
       vec2 d = vec2(sign(mm.x)*q.x-.49*gaze,q.y+1.04);
       float r = length(d);
-      float iris = 1.-smoothstep(5.24,5.76,r);
+      float iris = 1.-smoothstep(5.58,6.06,r);
       float spoke = sin(atan(d.y,d.x)*37.+grit*11.+.6*r);
-      vec3 white = mix(vec3(.37,.32,.277),vec3(.218,.096,.075),smoothstep(7.,15.,r));
+      vec3 white = mix(vec3(.31,.276,.245),vec3(.218,.096,.075),smoothstep(7.,15.,r));
       vec3 color = mix(white,irisColor*(.98+.18*spoke+.72*grit-.08*d.y),iris);
-      color *= .059+.94*smoothstep(2.09,2.46,r);
+      color *= .046+.954*smoothstep(2.21,2.58,r);
+      float waterLine = spot(vec2(d.x,q.y+4.35-.011*q.x*q.x),vec2(13.,.53));
+      float duct = spot(vec2(q.x+11.2,q.y+1.6),vec2(3.16,2.76));
+      color = mix(color,vec3(.27,.088,.068),duct*.93);
       color *= 1.-.8*spot(vec2(r-5.29,0.),vec2(.75,1.));
       float lid = q.y+.021*q.x*q.x;
-      color *= .18+.82*(1.-smoothstep(-2.5,3.,lid));
+      color *= .11+.89*(1.-smoothstep(-1.65,3.,lid));
       color *= 1.-.67*smoothstep(7.,13.,abs(q.x));
       sparkle = spot(d-vec2(-1.46,1.25),vec2(.56,.54))+.12*spot(d-vec2(1.,-2.1),vec2(1.46,.33));
+      sparkle += .15*waterLine+.14*duct;
       diffuseColor.rgb = mix(diffuseColor.rgb,color,eye);
       normal = normalize(mix(normal,nonPerturbedNormal,eye*.96));
       roughnessFactor = mix(roughnessFactor,.22,eye);
@@ -100,19 +88,23 @@ export const complexion = /* glsl */ `
     float lipsY = y+features.y+.0033*x*x+.62*cos(.29*x)+.022*mm.x;
     float lip = spot(vec2(mm.x,lipsY),vec2(21.,1.46));
     float corners = spot(vec2(x-23.,lipsY+.3),vec2(2.8,2.));
-    float mouth = spot(vec2(mm.x,lipsY),vec2(20.,6.7));
+    float mouth = spot(vec2(mm.x,lipsY),vec2(21.,8.4))*smoothstep(6.,17.,q.z);
     float chin = spot(vec2(mm.x,lipsY+11.),vec2(15.,2.7));
     float cheekbone = spot(q.xy-vec2(11.,-19.),vec2(17.,10.));
     float hollow = spot(q.xy-vec2(15.,-46.),vec2(16.,17.));
     float crease = x-17.+noseY*.54+.006*noseY*noseY+.82*grit;
     float foldNose = spot(vec2(crease,noseY+10.),vec2(1.76,16.));
-    float orbital = .6*eyelid+.72*lash+.32*tear;
-    float ao = 1.64*nostril+.49*alar+.73*lip+.49*corners+.18*hollow+.19*chin+.45*foldNose;
-    diffuseColor.rgb *= 1.-.39*socket;
+    float orbital = .81*eyelid+.92*lash+.5*tear;
+    float creaseLid=spot(vec2(q.x,y-7.4+.022*q.x*q.x),vec2(14.,.91));
+    float lashLine=spot(vec2(q.x,y-3.9+.021*q.x*q.x+(archHair-.5)*1.95),vec2(14.5,1.3));
+    diffuseColor.rgb*=max(.12,1.-front*(.55*creaseLid+.84*lashLine));
+    relief+=.001*front*(.87*lashLine-.5*creaseLid);
+    float ao = 1.26*nostril+.42*alar+.65*lip+.49*corners+.18*hollow+.19*chin+.45*foldNose;
+    diffuseColor.rgb *= 1.-.33*socket;
     diffuseColor.rgb *= max(.081,1.+front*(.18*point+.11*wing+.18*radix+.13*cheekbone-ao-orbital-.63*creaseAge));
-    diffuseColor.rgb *= 1.-vec3(.03,.47,.38)*mouth;
+    diffuseColor.rgb *= 1.-vec3(.08,.59,.46)*mouth;
     diffuseColor.rgb *= 1.-vec3(.01,.29,.21)*(cheek+.73*bridge+.28*wing);
-    diffuseColor.rgb *= 1.-clamp(brow*(1.27-1.06*archHair),0.,.923);
+    diffuseColor.rgb *= 1.-clamp(brow*(1.47-1.18*archHair),0.,.955);
     vec3 weights = projectionWeight(vec3(mm.x,mm.y-fieldEye.y,mm.z-44.));
     vec4 shave = triplanarFibre(mm*vec3(.087,.082,.085),weights);
     float whisker = smoothstep(.47,.73,shave.r+grit*.43+shave.a);
@@ -124,6 +116,7 @@ export const complexion = /* glsl */ `
     relief += .001*front*(.62*brow-.38*orbital-.46*creaseAge-.81*lip-.56*foldNose-.6*nostril-.31*chin);
     relief += .001*front*(1.72*wing+1.39*point+1.45*radix-.92*alar+.77*septum-.95*nostril);
     relief += .00009*stubble*(whisker-.46);
+    ${complexionStudy}
   }
 `;
 
@@ -155,27 +148,37 @@ export const cornea = /* glsl */ `
   outgoingLight += eye * sparkle * (.59 + .8*min(1.,length(outgoingLight)*6.));
 `;
 
-// No extra meshes on the head. Use the same silk, iris and stubble
-// coordinates in all wardrobe variants even when their UV layouts differ.
-export function guestFace(sh,id,landmarks,measure) {
-  if (!landmarks) return;
-  addPortraitGrain(sh);
-  addHair(sh,id,landmarks);
-  const [x,z,y]=landmarks;
-  const whiskers=['gilbert','civ_tram_driver','prisoner_oldman'].includes(id);
-  sh.uniforms.fieldEye={value:new THREE.Vector3(Math.abs(x),y,-z).multiplyScalar(1000)};
-  sh.uniforms.features={value:measure};
-  sh.uniforms.beard={value:whiskers ? .32 : .23};
-  sh.uniforms.silver={value:id==='prisoner_oldman' ? .72 : id==='gilbert' ? .39 : .065};
+// Pull the old solid moustache below the face. Keep skin, glasses and
+// equipment in place. The replacements use the deformed lip coordinates.
+export function facialHair(sh,id) {
+  const density={sapper:.09,prisoner_oldman:.82,civ_tram_driver:.31,
+    gilbert:.56,informer:.12,mcrae:.16};
+  const whiskers=density[id]!=null;
+  sh.uniforms.silver={value:density[id]||.05};
   sh.uniforms.apron={value:+whiskers};
-  sh.uniforms.irisColor={value:new THREE.Color(id==='civ_tram_driver' ? 0x5d665e : 0x60452f)};
-  sh.vertexShader='uniform float apron; uniform vec3 fieldEye;\n'+sh.vertexShader.replace(
+  sh.vertexShader='uniform float apron;\n'+sh.vertexShader.replace(
     '#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 face=position*1000.-vec3(0.,fieldEye.y,fieldEye.z);
       if (apron>.5 && _mask.y>.5 && abs(face.x)<65. && face.y < -22. &&
           face.y > -100. && face.z > -45.) transformed.z -= .046;
     `);
+}
+
+// No extra meshes on the head. Use the same silk, iris and stubble
+// coordinates in all wardrobe variants even when their UV layouts differ.
+export function guestFace(sh,id,landmarks,measure,clock) {
+  if (!landmarks) return;
+  addFaceStudy(sh,id);
+  addPortraitGrain(sh);
+  addHair(sh,id,landmarks);
+  const [x,z,y]=landmarks;
+  sh.uniforms.fieldEye={value:new THREE.Vector3(Math.abs(x),y,-z).multiplyScalar(1000)};
+  sh.uniforms.features={value:measure};
+  facialHair(sh,id);
+  sh.uniforms.beard={value:sh.uniforms.apron.value ? .32 : .23};
+  sh.uniforms.irisColor={value:new THREE.Color(id==='civ_tram_driver' ? 0x5d665e : 0x60452f)};
+  sh.vertexShader='uniform vec3 fieldEye;\n'+sh.vertexShader;
   sh.fragmentShader=`uniform vec3 fieldEye, irisColor, features; uniform float apron, beard, silver;\n${spotFunction}`+
     sh.fragmentShader.replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
@@ -205,4 +208,5 @@ export function guestFace(sh,id,landmarks,measure) {
       #include <opaque_fragment>
     `);
   shapeNose(sh);
+  animateHead(sh,null,clock);
 }

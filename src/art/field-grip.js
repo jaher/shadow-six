@@ -132,6 +132,10 @@ export function fitGrip(mat,mesh,h,id,detail) {
   if (!kind) return null;
   const texture=palette(mesh.skeleton,kind);
   if (!texture) return null;
+  // The palm solver normally targets the centre of the grip. During a
+  // draw, use the same wrist offset as the closing fingers, otherwise
+  // the rolling cuff can stretch clear across the receiver.
+  h.stockWrists=['r','l'].map(side=>grasp(side,kind,false).wrist.multiplyScalar(.001));
   const crawl = kind==='no4_sniper' ? palette(mesh.skeleton,kind,true) : null;
   const hold = { value:texture };
   mat.addEventListener('dispose',()=>{ texture.dispose(); crawl?.dispose(); });
@@ -163,7 +167,8 @@ export function fitGrip(mat,mesh,h,id,detail) {
     } else if (long && h.aimW!=null && !prone.test(clip)) {
       // The long-gun rig eases the weapon back onto its sling even
       // after the new clip starts. Release it before it leaves the hands.
-      gripWeight.value.setScalar(THREE.MathUtils.smoothstep(h.aimW,.56,1));
+      if (h.drawGrip) gripWeight.value.fromArray(h.drawGrip);
+      else gripWeight.value.setScalar(THREE.MathUtils.smoothstep(h.aimW,.56,1));
     } else if (aiming.test(clip)||prone.test(clip)) {
       const c=h._clipAct ? null : h.clip?.(clip);
       const active=h._clipAct || (c && h.mixer?.existingAction(c));

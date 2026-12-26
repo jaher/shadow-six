@@ -170,31 +170,3 @@ export const smock = /* glsl */ `
     roughnessFactor = mix(roughnessFactor,.42+.17*grit,stud);
   }
 `;
-
-// Accent the scanned facial planes relative to each model's eye sockets.
-// Limit offsets to a few millimetres and keep the eyelid rim on the eyeball.
-export const facePlanes = /* glsl */ `
-  vec3 qFace = vec3(abs(position.x),position.yz)*1000.-fieldEye;
-  if (_mask.x>.5 && abs(qFace.y)<124. && qFace.z > -60.) {
-    float outer = smoothstep(2.,21.,abs(qFace.x)) + smoothstep(7.,15.,abs(qFace.y));
-    float browArc = bell((qFace.y-16.)/10.)*bell(qFace.x/26.);
-    float malar = bell((qFace.y+23.)/14.)*bell((qFace.x-14.)/23.);
-    float cheek = bell((qFace.y+48.)/20.)*bell((qFace.x-20.)/17.);
-    float chin = bell((qFace.y+94.)/17.)*bell(position.x/.029);
-    float jaw = bell((qFace.y+82.)/21.)*bell((qFace.x-22.)/15.);
-    float plane = .0024*browArc+.0019*malar+.001*cheek+.0021*chin+.003*jaw;
-    transformed += normal*plane*min(1.,outer)*smoothstep(-60.,-11.,qFace.z);
-    // Slide the lids over the globe. Offset the phase per head, keeping
-    // both eyes in sync and the corners anchored throughout the blink.
-    float phase = mod(fieldTime+fract(.127*fieldEye.y)*1.71,4.63);
-    float blink = smoothstep(3.5,3.577,phase)*(1.-smoothstep(3.603,3.737,phase));
-    float arc = qFace.y+.022*qFace.x*qFace.x;
-    float cover = (1.-smoothstep(8.,14.5,abs(qFace.x)))*(1.-smoothstep(4.8,12.,abs(arc)));
-    float lid = cover*smoothstep(-1.,4.4,qFace.z);
-    float upper = smoothstep(-3.1,.21,arc);
-    float line = -3.12+.013*qFace.x*qFace.x;
-    float close = line-qFace.y+mix(.31,-.31,upper);
-    transformed.y += lid*.001*clamp(close,-7.2,3.1)*blink;
-    transformed.z += lid*.00284*blink;
-  }
-`;

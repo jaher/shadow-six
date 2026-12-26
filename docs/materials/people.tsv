@@ -1,132 +1,132 @@
-Rig	Group	Requested	Stage	Grade	Sources	Defect
-greenberet	commandos	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M18 M19 M20 M21 E01 E02 E03 E04 E05 E07 E08 B00	M11	open	SHW	Sideburn edge and elbow transitions
-sniper	commandos	M00 M02 M04 M06 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M20 M21 E02 E04 E07 E08 B00	M11	open	SHW	Bandolier cartridges fuse at their roots
-marine	commandos	M01 M02 M03 M04 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E06 E08 B00	M16	open	SHW	Beard edge looks painted
-marine_diver	commandos	M01 M02 M03 M04 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E06 E08 B00	M16	open	SW	Hood flattens skull and ear
-sapper	commandos	M00 M02 M03 M04 M06 M07 M09 M10 M11 M13 M14 M19 M20 M21 E01 E03 E04 E06 E07 E08 B00	M03	open	SHW	Jerkin and helmet rim look flat
-driver	commandos	M01 M02 M04 M07 E01 E04 E06 E07 B00	M16	open	SHW	Cap band and buckle lack thickness
-driver_burns	commandos	M09 M10 M11 M13 M14 M16 M19 M21 E08	M16	open	SHW	Cap band and buckle lack thickness
-spy	commandos	M03 M05 M07 M09 M11 M12 M15 M16 M17 M18 M21 E02 E03 E05 E06 E07 E08 B00	M03	open	SHW	Open zigzags under shirt collar
-spy_disguise	commandos	M03 M05 M07 M09 M11 M12 M15 M16 M17 M18 M21 E02 E03 E05 E06 E07 E08 B00	M03	open	SHW	Open zigzags under shirt collar
-afrika_v00	enemies	M08 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
-afrika_v01	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
-afrika_v02	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
-afrika_v03	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
-afrika_v04	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
-afrika_v05	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
-afrika_v06	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
-afrika_v07	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
-afrika_v08	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
-afrika_v09	enemies	M08 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
-afrika_v10	enemies	M08 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
-afrika_v11	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll
-crew_v00	enemies	M06 M19 E04 E06 E08	M11	open	SHW	Earcup pad and jacket meet abruptly
-crew_v01	enemies	M10 M11 M13 M16 M19 M20 E07	M11	open	SHW	Earcup pad and jacket meet abruptly
-crew_v02	enemies	M09 M10 M16 E01 E02 E06	M11	open	SHW	Earcup pad and jacket meet abruptly
-crew_v03	enemies	M09 M18 M19 E02 E04 E07	M11	open	SHW	Earcup pad and jacket meet abruptly
-crew_v04	enemies	M10 M11 M19 E07	M11	open	SHW	Earcup pad and jacket meet abruptly
-crew_v05	enemies	M03 M04 M09 M17 M19 M20	M11	open	SHW	Earcup pad and jacket meet abruptly
-engineer_v00	enemies	M17	M11	open	SHW	Jaw planes and stiff placket
-engineer_v01	enemies	M17	M11	open	SHW	Jaw planes and stiff placket
-engineer_v02	enemies	M17	M11	open	SHW	Jaw planes and stiff placket
-engineer_v03	enemies	-	M11	open	SHW	Jaw planes and stiff placket
-engineer_v04	enemies	-	M11	open	SHW	Jaw planes and stiff placket
-engineer_v05	enemies	M17	M11	open	SHW	Jaw planes and stiff placket
-general_schleper	enemies	M16	M11	open	SHW	Brim shading and throat seam
-mg_v00	enemies	M02 M04 M07 M10 M14 M18 M19 M20 E02 E05 E06 E07 E08	M03	open	SHW	Gun silhouette crowds helmet
-mg_v01	enemies	M02 M04 M08 M10 M13 M14 M20 E06	M03	open	SHW	Gun silhouette crowds helmet
-mg_v02	enemies	M07 M19 M21	M03	open	SHW	Gun silhouette crowds helmet
-mg_v03	enemies	M01 M03 M14 M20	M03	open	SHW	Gun silhouette crowds helmet
-mg_v04	enemies	M04 M06 M07 M08 M10 M11 M14 E03	M03	open	SHW	Gun silhouette crowds helmet
-mg_v05	enemies	M14	M03	open	SHW	Gun silhouette crowds helmet
-officer_v00	enemies	M00 M15 E01 E02 E04 E05 E07 B00	M11	open	SHW	Cap visor edge and neck seam
-officer_v01	enemies	E03 E05 E08	M11	open	SHW	Cap visor edge and neck seam
-officer_v02	enemies	E03 E05 E07	M11	open	SHW	Cap visor edge and neck seam
-officer_v03	enemies	E05 E06 E08 B00	M11	open	SHW	Cap visor edge and neck seam
-officer_v04	enemies	E05 E08	M11	open	SHW	Cap visor edge and neck seam
-officer_v05	enemies	E01 E03 E05 B00	M11	open	SHW	Cap visor edge and neck seam
-rifleman_v00	enemies	M07 M20 E02 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v01	enemies	M07 M16 E01 E02	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v02	enemies	M14 M18 E03 E04	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v03	enemies	M04 M06 M14 M16 M19 M20 E01 E03 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v04	enemies	M05 M13 M20 E04 E06 E07 B00	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v05	enemies	M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E07 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v06	enemies	M13 M14 M16 M17 M18 M19 M20 M21 E04 E05 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v07	enemies	M03 M04 M05 M06 M14 M17 M20 M21 E05 E07 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v08	enemies	M14 M21 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v09	enemies	M17 E03 B00	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v10	enemies	M01 M02 M06 M14 E02 E06 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v11	enemies	M00 M14 M17 M19 M20 E06 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v12	enemies	M00 M06 M14 M15 M16 M17 M18 M19 M20 E05 E07 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v13	enemies	M04 M16 E02 E04	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v14	enemies	M06 M14 M15 M19 M20 E02 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v15	enemies	M03 M04 M14 M17 M18 M19 M21	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v16	enemies	M06 M07 M14 M16 M17 M18 M19 M20 E04 E05 E06 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v17	enemies	M13 M14 M16 M20 E04	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v18	enemies	M05 M06 M07 M14 M15 M16 M18 M19 M20 E01 E03 E07 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v19	enemies	M03 M16 M19	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v20	enemies	M20 E06 E08 B00	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v21	enemies	M14 M17 M18 M19 M20 M21 E07 E08 B00	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v22	enemies	M13 M17 M18 M20 E03 E04 E07 E08 B00	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v23	enemies	M16 M17 M18 M19 M20 E04 E06 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v24	enemies	M06 M14 M17 M19 E05 E06	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v25	enemies	M13 M14 M19 E02 E05	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v26	enemies	M02 M15 M16 M17 M18 M20 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v27	enemies	M02 M04 M06 M13 M14 M16 M19 M21 E01 E02 E04 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v28	enemies	M00 M01 M05 M06 M13 M14 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v29	enemies	M03 M13 M14 M16 M18 M19 M21 E01 E02 E03 E04 E05	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v30	enemies	M06 M07 M14 M16 M18 M19 M20 M21 E02 E05 E06 E07 E08	M16	open	SHW	Helmet and coat need wear variation
-rifleman_v31	enemies	M14 M15	M16	open	SHW	Helmet and coat need wear variation
-sentry_v00	enemies	M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E08	M03	open	SHW	Pale chin and stiff sleeve seam
-sentry_v01	enemies	M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	M03	open	SHW	Pale chin and stiff sleeve seam
-sentry_v02	enemies	M01 M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08	M03	open	SHW	Pale chin and stiff sleeve seam
-sentry_v03	enemies	M04 M05 M13 M14 M15 M16 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E08 B00	M03	open	SHW	Pale chin and stiff sleeve seam
-sentry_v04	enemies	M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E02 E03 E04 E05 E06 E08	M03	open	SHW	Pale chin and stiff sleeve seam
-sentry_v05	enemies	M00 M01 M02 M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08	M03	open	SHW	Pale chin and stiff sleeve seam
-sentry_v06	enemies	M05 M06 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E07 E08 B00	M03	open	SHW	Pale chin and stiff sleeve seam
-sentry_v07	enemies	M03 M04 M05 M06 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	M03	open	SHW	Pale chin and stiff sleeve seam
-sergeant_v00	enemies	M02 M04 M05 M07 M10 M11 M12 M14 M16 M17 M18 M19 M21 E01 E02 E03 E06 E07	M15	open	SHW	Cap rim and webbing edges
-sergeant_v01	enemies	M02 M03 M04 M05 M06 M07 M09 M12 M14 M17 M18 M19 M20 E01 E03 E08	M15	open	SHW	Cap rim and webbing edges
-sergeant_v02	enemies	M01 M03 M04 M05 M07 M09 M14 M16 M17 M18 M19 M20 E01 E02 E03 E04 E05 E06 E07 E08	M15	open	SHW	Cap rim and webbing edges
-sergeant_v03	enemies	M04 M07 M08 M10 M11 M12 M14 M19 M20 E03 E04 E06 E08	M15	open	SHW	Cap rim and webbing edges
-sergeant_v04	enemies	M02 M04 M05 M06 M07 M08 M09 M10 M11 M12 M14 M16 M17 M18 M19 M20 M21 E04 E07 E08	M15	open	SHW	Cap rim and webbing edges
-sergeant_v05	enemies	M01 M03 M05 M07 M08 M09 M10 M11 M13 M14 M15 M16 M17 M18 M19 M20 M21 E02 E06 E07	M15	open	SHW	Cap rim and webbing edges
-trooper_v00	enemies	M03 M04 M05 M07 M09 M10 M11 M12 M13 M14 M15 M16 M17 M19 M20 M21 E01 E03 E07	M03	open	SHW	Rigid lapel and webbing
-trooper_v01	enemies	M02 M03 M04 M05 M06 M07 M09 M10 M11 M12 M14 M16 M17 M18 M19 M20 M21 E01 E03 E06 E07 E08	M03	open	SHW	Rigid lapel and webbing
-trooper_v02	enemies	M01 M02 M04 M05 M07 M08 M14 M16 M17 M18 M19 M20 M21 E02 E04 E08	M03	open	SHW	Rigid lapel and webbing
-trooper_v03	enemies	M01 M02 M04 M05 M07 M09 M10 M12 M14 M16 M17 M18 M19 M20 E03 E04 E05 E07 E08	M03	open	SHW	Rigid lapel and webbing
-trooper_v04	enemies	M01 M02 M03 M04 M05 M07 M08 M09 M10 M11 M12 M13 M14 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E08	M03	open	SHW	Rigid lapel and webbing
-trooper_v05	enemies	M03 M04 M05 M07 M08 M09 M11 M14 M16 M17 M18 M19 M20 M21 E02 E08	M03	open	SHW	Rigid lapel and webbing
-trooper_v06	enemies	M02 M04 M07 M09 M10 M11 M12 M14 M16 M17 M18 M19 M20 E01 E03 E07 E08	M03	open	SHW	Rigid lapel and webbing
-trooper_v07	enemies	M02 M03 M04 M05 M06 M07 M08 M10 M11 M12 M14 M16 M17 M18 M19 M20 M21 E01 E04 E06 E07 E08	M03	open	SHW	Rigid lapel and webbing
-winter_v00	enemies	M04 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
-winter_v01	enemies	M01 M03 M04 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
-winter_v02	enemies	M01 M02 M03 M04 M05 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
-winter_v03	enemies	M03 M04 M05 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
-winter_v04	enemies	M02 M04 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
-winter_v05	enemies	M03 M05 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
-winter_v06	enemies	M03 M04 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
-winter_v07	enemies	M01 M02 M03 M04 M05 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly
-civ_tram_driver	guests	M15	M15	open	SHW	Collar gaps and clipped temple
-colonel_bust	guests	-	M15	open	SHW	Collar opening and moustache
-gilbert	guests	M15 M18	M15	open	SHW	Beard silhouette and shirt edge
-informer	guests	M12	M15	open	SHW	Bare throat and cuff breaks
-mcrae	guests	M10	M15	open	SHW	Scarf and fastener shape
-prisoner_clerk	guests	M15 M18 E08	M15	open	SHW	Open neck edge and coat overlap
-prisoner_farmhand	guests	M15 E08	M15	open	SHW	Open neck edge and coat overlap
-prisoner_oldman	guests	M15 E08	M15	open	SHW	Open neck edge and coat overlap
-prisoner_worker	guests	M15 E02 E08	M15	open	SHW	Open neck edge and coat overlap
-dog_a	dogs	M20 E03 E06 E07 E08	M16	baseline	-	Angular muzzle and flat coat
-dog_b	dogs	M20 E05 B00	M16	baseline	-	Angular muzzle and flat coat
-dog_c	dogs	M20 E02 E04	M16	baseline	-	Angular muzzle and flat coat
-tonino	guests	E02 E08 B00	M15	open	SHW	Visor silhouette and red tunic
-grethe	guests	E05 B00	M15	open	SHW	Hair reads as a uniform crop
-grethe_aux	guests	E06 E08	M15	open	SHW	Hair reads as a uniform crop
-lion_a	animals	E03	M15	baseline	-	Faceted mane and jaw
-lion_b	animals	E03 B00	M15	baseline	-	Faceted mane and jaw
-lioness_a	animals	E03	M15	baseline	-	Faceted jaw and one-tone fur
-ostrich_cock_a	animals	E03	M15	baseline	-	Long neck contour and feather clumps
-ostrich_hen_a	animals	E03 B00	M15	baseline	-	Long neck contour and feather clumps
-hen_brown_a	animals	E03 E07 B00	M15	baseline	-	Flat feather colour and beak
-hen_white_a	animals	E03 E07 B00	M15	baseline	-	Flat feather colour and beak
-spy_officer	commandos	M03 M05 M07 M09 M11 M12 M15 M16 M17 M18 M21 E02 E03 E05 E06 E07 E08 B00	M03	open	SHW	Open zigzags under shirt collar
+Rig	Group	Requested	Stage	Grade	Sources	Defect	Study	Geometry	Revision	Review	Proof
+greenberet	commandos	M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M18 M19 M20 M21 E01 E02 E03 E04 E05 E07 E08 B00	M11	open	SHW	Sideburn edge and elbow transitions	walker	open	Rest sculpt, eyelids and lips	Wide angular jaw, narrow temples under beret	28-portraits/roster.html#0-0
+sniper	commandos	M00 M02 M04 M06 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M20 M21 E02 E04 E07 E08 B00	M11	open	SHW	Bandolier cartridges fuse at their roots	heath	open	Rest sculpt, eyelids and lips	Nose to upper lip projection, crease on opening, hard turn under chin	28-portraits/roster.html#1-0
+marine	commandos	M01 M02 M03 M04 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E06 E08 B00	M16	open	SHW	Beard edge looks painted	sailor	open	Rest sculpt, eyelids and lips	Hard beard edge and ear under cap	28-portraits/roster.html#2-0
+marine_diver	commandos	M01 M02 M03 M04 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E06 E08 B00	M16	open	SW	Hood flattens skull and ear	sailor	open	Rest sculpt, eyelids and lips	Check exposed eyelids against goggles, no visible ear under hood	28-portraits/roster.html#3-0
+sapper	commandos	M00 M02 M03 M04 M06 M07 M09 M10 M11 M13 M14 M19 M20 M21 E01 E03 E04 E06 E07 E08 B00	M03	open	SHW	Jerkin and helmet rim look flat	miner	open	Rest sculpt, eyelids and lips	Short moustache edge, cheeks still smooth behind helmet shadow	28-portraits/roster.html#4-0
+driver	commandos	M01 M02 M04 M07 E01 E04 E06 E07 B00	M16	open	SHW	Cap band and buckle lack thickness	miles	open	Rest sculpt, eyelids and lips	Cheek volume, lower lid and peak of cap	28-portraits/roster.html#5-0
+driver_burns	commandos	M09 M10 M11 M13 M14 M16 M19 M21 E08	M16	open	SHW	Cap band and buckle lack thickness	miles	open	Rest sculpt, eyelids and lips	Jaw contour, age and weathering around the scar	28-portraits/roster.html#6-0
+spy	commandos	M03 M05 M07 M09 M11 M12 M15 M16 M17 M18 M21 E02 E03 E05 E06 E07 E08 B00	M03	open	SHW	Inspect the new collar lining against the tie and the jaw	marten	open	Rest sculpt, eyelids and lips, shirt facing	Check ear to spectacles and collar to mandible on head turns	28-portraits/roster.html#7-0
+spy_disguise	commandos	M03 M05 M07 M09 M11 M12 M15 M16 M17 M18 M21 E02 E03 E05 E06 E07 E08 B00	M03	open	SHW	Inspect the new collar lining against the tie and the jaw	marten	open	Rest sculpt, eyelids and lips, shirt facing	Check ear to spectacles and collar to mandible on head turns	28-portraits/roster.html#8-0
+afrika_v00	enemies	M08 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll	sand	open	Rest sculpt, eyelids and lips	Brow sockets, cheeks and helmet contact	28-portraits/roster.html#9-0
+afrika_v01	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll	sentry	open	Rest sculpt, eyelids and lips	Brow sockets, cheeks and helmet contact	28-portraits/roster.html#10-0
+afrika_v02	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll	sand	open	Rest sculpt, eyelids and lips	Brow sockets, cheeks and helmet contact	28-portraits/roster.html#11-0
+afrika_v03	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll	radio	open	Rest sculpt, eyelids and lips	Brow sockets, cheeks and helmet contact	28-portraits/roster.html#12-0
+afrika_v04	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll	walker	open	Rest sculpt, eyelids and lips	Brow sockets, cheeks and helmet contact	28-portraits/roster.html#13-0
+afrika_v05	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll	heath	open	Rest sculpt, eyelids and lips	Brow sockets, cheeks and helmet contact	28-portraits/roster.html#14-0
+afrika_v06	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll	sand	open	Rest sculpt, eyelids and lips	Brow sockets, cheeks and helmet contact	28-portraits/roster.html#15-0
+afrika_v07	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll	sentry	open	Rest sculpt, eyelids and lips	Brow sockets, cheeks and helmet contact	28-portraits/roster.html#16-0
+afrika_v08	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll	sand	open	Rest sculpt, eyelids and lips	Brow sockets, cheeks and helmet contact	28-portraits/roster.html#17-0
+afrika_v09	enemies	M08 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll	radio	open	Rest sculpt, eyelids and lips	Brow sockets, cheeks and helmet contact	28-portraits/roster.html#18-0
+afrika_v10	enemies	M08 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll	walker	open	Rest sculpt, eyelids and lips	Dark line below right eye and crease on outer lower lid	28-portraits/roster.html#19-0
+afrika_v11	enemies	M08 M09 M10 M11 M12	M11	open	SHW	Helmet strap and shirt roll	heath	open	Rest sculpt, eyelids and lips	Brow sockets, cheeks and helmet contact	28-portraits/roster.html#20-0
+crew_v00	enemies	M06 M19 E04 E06 E08	M11	open	SHW	Earcup pad and jacket meet abruptly	radio	open	Rest sculpt, eyelids and lips	Wide jaw, headset clearance and closure of lips	28-portraits/roster.html#21-0
+crew_v01	enemies	M10 M11 M13 M16 M19 M20 E07	M11	open	SHW	Earcup pad and jacket meet abruptly	walker	open	Rest sculpt, eyelids and lips	Wide jaw, headset clearance and closure of lips	28-portraits/roster.html#22-0
+crew_v02	enemies	M09 M10 M16 E01 E02 E06	M11	open	SHW	Earcup pad and jacket meet abruptly	radio	open	Rest sculpt, eyelids and lips	Long jaw and lower lip centre during speech	28-portraits/roster.html#23-0
+crew_v03	enemies	M09 M18 M19 E02 E04 E07	M11	open	SHW	Earcup pad and jacket meet abruptly	sand	open	Rest sculpt, eyelids and lips	Wide jaw, headset clearance and closure of lips	28-portraits/roster.html#24-0
+crew_v04	enemies	M10 M11 M19 E07	M11	open	SHW	Earcup pad and jacket meet abruptly	miner	open	Rest sculpt, eyelids and lips	Wide jaw, headset clearance and closure of lips	28-portraits/roster.html#25-0
+crew_v05	enemies	M03 M04 M09 M17 M19 M20	M11	open	SHW	Earcup pad and jacket meet abruptly	radio	open	Rest sculpt, eyelids and lips	Wide jaw, headset clearance and closure of lips	28-portraits/roster.html#26-0
+engineer_v00	enemies	M17	M11	open	SHW	Jaw planes and stiff placket	sentry	open	Rest sculpt, eyelids and lips	Glove and chin clearance, lower lid	28-portraits/roster.html#27-0
+engineer_v01	enemies	M17	M11	open	SHW	Jaw planes and stiff placket	sand	open	Rest sculpt, eyelids and lips	Glove and chin clearance, lower lid	28-portraits/roster.html#28-0
+engineer_v02	enemies	M17	M11	open	SHW	Jaw planes and stiff placket	radio	open	Rest sculpt, eyelids and lips	Glove and chin clearance, lower lid	28-portraits/roster.html#29-0
+engineer_v03	enemies	-	M11	open	SHW	Jaw planes and stiff placket	miles	open	Rest sculpt, eyelids and lips	Glove and chin clearance, lower lid	28-portraits/roster.html#30-0
+engineer_v04	enemies	-	M11	open	SHW	Jaw planes and stiff placket	walker	open	Rest sculpt, eyelids and lips	Glove and chin clearance, lower lid	28-portraits/roster.html#31-0
+engineer_v05	enemies	M17	M11	open	SHW	Jaw planes and stiff placket	heath	open	Rest sculpt, eyelids and lips	Glove and chin clearance, lower lid	28-portraits/roster.html#32-0
+general_schleper	enemies	M16	M11	open	SHW	Brim shading and throat seam	veteran	open	Rest sculpt, eyelids and lips	Upper lip relief, ear to hat transition	28-portraits/roster.html#33-0
+mg_v00	enemies	M02 M04 M07 M10 M14 M18 M19 M20 E02 E05 E06 E07 E08	M03	open	SHW	Gun silhouette crowds helmet	sentry	open	Rest sculpt, eyelids and lips	Mouth corners with head down, lower rim of helmet	28-portraits/roster.html#34-0
+mg_v01	enemies	M02 M04 M08 M10 M13 M14 M20 E06	M03	open	SHW	Gun silhouette crowds helmet	sand	open	Rest sculpt, eyelids and lips	Mouth corners with head down, lower rim of helmet	28-portraits/roster.html#35-0
+mg_v02	enemies	M07 M19 M21	M03	open	SHW	Gun silhouette crowds helmet	radio	open	Rest sculpt, eyelids and lips	Mouth corners with head down, lower rim of helmet	28-portraits/roster.html#36-0
+mg_v03	enemies	M01 M03 M14 M20	M03	open	SHW	Gun silhouette crowds helmet	miles	open	Rest sculpt, eyelids and lips	Mouth corners with head down, lower rim of helmet	28-portraits/roster.html#37-0
+mg_v04	enemies	M04 M06 M07 M08 M10 M11 M14 E03	M03	open	SHW	Gun silhouette crowds helmet	walker	open	Rest sculpt, eyelids and lips	Mouth corners with head down, lower rim of helmet	28-portraits/roster.html#38-0
+mg_v05	enemies	M14	M03	open	SHW	Gun silhouette crowds helmet	heath	open	Rest sculpt, eyelids and lips	Mouth corners with head down, lower rim of helmet	28-portraits/roster.html#39-0
+officer_v00	enemies	M00 M15 E01 E02 E04 E05 E07 B00	M11	open	SHW	Cap visor edge and neck seam	veteran	open	Rest sculpt, eyelids and lips	Sharp jaw to neck transition, hat and ear	28-portraits/roster.html#40-0
+officer_v01	enemies	E03 E05 E08	M11	open	SHW	Cap visor edge and neck seam	miner	open	Rest sculpt, eyelids and lips	Sharp jaw to neck transition, hat and ear	28-portraits/roster.html#41-0
+officer_v02	enemies	E03 E05 E07	M11	open	SHW	Cap visor edge and neck seam	marten	open	Rest sculpt, eyelids and lips	Sharp jaw to neck transition, hat and ear	28-portraits/roster.html#42-0
+officer_v03	enemies	E05 E06 E08 B00	M11	open	SHW	Cap visor edge and neck seam	miles	open	Rest sculpt, eyelids and lips	Sharp jaw to neck transition, hat and ear	28-portraits/roster.html#43-0
+officer_v04	enemies	E05 E08	M11	open	SHW	Cap visor edge and neck seam	veteran	open	Rest sculpt, eyelids and lips	Sharp jaw to neck transition, hat and ear	28-portraits/roster.html#44-0
+officer_v05	enemies	E01 E03 E05 B00	M11	open	SHW	Cap visor edge and neck seam	walker	open	Rest sculpt, eyelids and lips	Sharp jaw to neck transition, hat and ear	28-portraits/roster.html#45-0
+rifleman_v00	enemies	M07 M20 E02 E08	M16	open	SHW	Helmet and coat need wear variation	sentry	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#46-0
+rifleman_v01	enemies	M07 M16 E01 E02	M16	open	SHW	Helmet and coat need wear variation	sand	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#47-0
+rifleman_v02	enemies	M14 M18 E03 E04	M16	open	SHW	Helmet and coat need wear variation	radio	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#48-0
+rifleman_v03	enemies	M04 M06 M14 M16 M19 M20 E01 E03 E08	M16	open	SHW	Helmet and coat need wear variation	miles	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#49-0
+rifleman_v04	enemies	M05 M13 M20 E04 E06 E07 B00	M16	open	SHW	Helmet and coat need wear variation	walker	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#50-0
+rifleman_v05	enemies	M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E03 E05 E07 E08	M16	open	SHW	Helmet and coat need wear variation	heath	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#51-0
+rifleman_v06	enemies	M13 M14 M16 M17 M18 M19 M20 M21 E04 E05 E08	M16	open	SHW	Helmet and coat need wear variation	marten	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#52-0
+rifleman_v07	enemies	M03 M04 M05 M06 M14 M17 M20 M21 E05 E07 E08	M16	open	SHW	Helmet and coat need wear variation	veteran	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#53-0
+rifleman_v08	enemies	M14 M21 E08	M16	open	SHW	Helmet and coat need wear variation	sentry	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#54-0
+rifleman_v09	enemies	M17 E03 B00	M16	open	SHW	Helmet and coat need wear variation	sand	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#55-0
+rifleman_v10	enemies	M01 M02 M06 M14 E02 E06 E08	M16	open	SHW	Helmet and coat need wear variation	radio	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#56-0
+rifleman_v11	enemies	M00 M14 M17 M19 M20 E06 E08	M16	open	SHW	Helmet and coat need wear variation	miles	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#57-0
+rifleman_v12	enemies	M00 M06 M14 M15 M16 M17 M18 M19 M20 E05 E07 E08	M16	open	SHW	Helmet and coat need wear variation	walker	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#58-0
+rifleman_v13	enemies	M04 M16 E02 E04	M16	open	SHW	Helmet and coat need wear variation	heath	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#59-0
+rifleman_v14	enemies	M06 M14 M15 M19 M20 E02 E08	M16	open	SHW	Helmet and coat need wear variation	marten	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#60-0
+rifleman_v15	enemies	M03 M04 M14 M17 M18 M19 M21	M16	open	SHW	Helmet and coat need wear variation	veteran	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#61-0
+rifleman_v16	enemies	M06 M07 M14 M16 M17 M18 M19 M20 E04 E05 E06 E08	M16	open	SHW	Helmet and coat need wear variation	sentry	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#62-0
+rifleman_v17	enemies	M13 M14 M16 M20 E04	M16	open	SHW	Helmet and coat need wear variation	sand	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#63-0
+rifleman_v18	enemies	M05 M06 M07 M14 M15 M16 M18 M19 M20 E01 E03 E07 E08	M16	open	SHW	Helmet and coat need wear variation	radio	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#64-0
+rifleman_v19	enemies	M03 M16 M19	M16	open	SHW	Helmet and coat need wear variation	miles	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#65-0
+rifleman_v20	enemies	M20 E06 E08 B00	M16	open	SHW	Helmet and coat need wear variation	walker	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#66-0
+rifleman_v21	enemies	M14 M17 M18 M19 M20 M21 E07 E08 B00	M16	open	SHW	Helmet and coat need wear variation	heath	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#67-0
+rifleman_v22	enemies	M13 M17 M18 M20 E03 E04 E07 E08 B00	M16	open	SHW	Helmet and coat need wear variation	marten	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#68-0
+rifleman_v23	enemies	M16 M17 M18 M19 M20 E04 E06 E08	M16	open	SHW	Helmet and coat need wear variation	veteran	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#69-0
+rifleman_v24	enemies	M06 M14 M17 M19 E05 E06	M16	open	SHW	Helmet and coat need wear variation	sentry	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#70-0
+rifleman_v25	enemies	M13 M14 M19 E02 E05	M16	open	SHW	Helmet and coat need wear variation	sand	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#71-0
+rifleman_v26	enemies	M02 M15 M16 M17 M18 M20 E08	M16	open	SHW	Helmet and coat need wear variation	radio	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#72-0
+rifleman_v27	enemies	M02 M04 M06 M13 M14 M16 M19 M21 E01 E02 E04 E08	M16	open	SHW	Helmet and coat need wear variation	miles	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#73-0
+rifleman_v28	enemies	M00 M01 M05 M06 M13 M14 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	M16	open	SHW	Helmet and coat need wear variation	walker	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#74-0
+rifleman_v29	enemies	M03 M13 M14 M16 M18 M19 M21 E01 E02 E03 E04 E05	M16	open	SHW	Helmet and coat need wear variation	heath	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#75-0
+rifleman_v30	enemies	M06 M07 M14 M16 M18 M19 M20 M21 E02 E05 E06 E07 E08	M16	open	SHW	Helmet and coat need wear variation	marten	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#76-0
+rifleman_v31	enemies	M14 M15	M16	open	SHW	Helmet and coat need wear variation	veteran	open	Rest sculpt, eyelids and lips	Lower jaw turn, skin and lower lid during sighting	28-portraits/roster.html#77-0
+sentry_v00	enemies	M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E08	M03	open	SHW	Pale chin and stiff sleeve seam	sentry	open	Rest sculpt, eyelids and lips	Nose to lower lip and chin edge	28-portraits/roster.html#78-0
+sentry_v01	enemies	M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	M03	open	SHW	Pale chin and stiff sleeve seam	sand	open	Rest sculpt, eyelids and lips	Nose to lower lip and chin edge	28-portraits/roster.html#79-0
+sentry_v02	enemies	M01 M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08	M03	open	SHW	Pale chin and stiff sleeve seam	radio	open	Rest sculpt, eyelids and lips	Nose to lower lip and chin edge	28-portraits/roster.html#80-0
+sentry_v03	enemies	M04 M05 M13 M14 M15 M16 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E08 B00	M03	open	SHW	Pale chin and stiff sleeve seam	miles	open	Rest sculpt, eyelids and lips	Nose to lower lip and chin edge	28-portraits/roster.html#81-0
+sentry_v04	enemies	M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E02 E03 E04 E05 E06 E08	M03	open	SHW	Pale chin and stiff sleeve seam	walker	open	Rest sculpt, eyelids and lips	Nose to lower lip and chin edge	28-portraits/roster.html#82-0
+sentry_v05	enemies	M00 M01 M02 M03 M04 M05 M06 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08	M03	open	SHW	Pale chin and stiff sleeve seam	heath	open	Rest sculpt, eyelids and lips	Nose to lower lip and chin edge	28-portraits/roster.html#83-0
+sentry_v06	enemies	M05 M06 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E07 E08 B00	M03	open	SHW	Pale chin and stiff sleeve seam	marten	open	Rest sculpt, eyelids and lips	Nose to lower lip and chin edge	28-portraits/roster.html#84-0
+sentry_v07	enemies	M03 M04 M05 M06 M07 M13 M14 M15 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E06 E07 E08 B00	M03	open	SHW	Pale chin and stiff sleeve seam	veteran	open	Rest sculpt, eyelids and lips	Nose to lower lip and chin edge	28-portraits/roster.html#85-0
+sergeant_v00	enemies	M02 M04 M05 M07 M10 M11 M12 M14 M16 M17 M18 M19 M21 E01 E02 E03 E06 E07	M15	open	SHW	Cap rim and webbing edges	veteran	open	Rest sculpt, eyelids and lips	Cheekbones and jaw during speech	28-portraits/roster.html#86-0
+sergeant_v01	enemies	M02 M03 M04 M05 M06 M07 M09 M12 M14 M17 M18 M19 M20 E01 E03 E08	M15	open	SHW	Cap rim and webbing edges	miner	open	Rest sculpt, eyelids and lips	Cheekbones and jaw during speech	28-portraits/roster.html#87-0
+sergeant_v02	enemies	M01 M03 M04 M05 M07 M09 M14 M16 M17 M18 M19 M20 E01 E02 E03 E04 E05 E06 E07 E08	M15	open	SHW	Cap rim and webbing edges	marten	open	Rest sculpt, eyelids and lips	Cheekbones and jaw during speech	28-portraits/roster.html#88-0
+sergeant_v03	enemies	M04 M07 M08 M10 M11 M12 M14 M19 M20 E03 E04 E06 E08	M15	open	SHW	Cap rim and webbing edges	miles	open	Rest sculpt, eyelids and lips	Cheekbones and jaw during speech	28-portraits/roster.html#89-0
+sergeant_v04	enemies	M02 M04 M05 M06 M07 M08 M09 M10 M11 M12 M14 M16 M17 M18 M19 M20 M21 E04 E07 E08	M15	open	SHW	Cap rim and webbing edges	veteran	open	Rest sculpt, eyelids and lips	Cheekbones and jaw during speech	28-portraits/roster.html#90-0
+sergeant_v05	enemies	M01 M03 M05 M07 M08 M09 M10 M11 M13 M14 M15 M16 M17 M18 M19 M20 M21 E02 E06 E07	M15	open	SHW	Cap rim and webbing edges	walker	open	Rest sculpt, eyelids and lips	Cheekbones and jaw during speech	28-portraits/roster.html#91-0
+trooper_v00	enemies	M03 M04 M05 M07 M09 M10 M11 M12 M13 M14 M15 M16 M17 M19 M20 M21 E01 E03 E07	M03	open	SHW	Rigid lapel and webbing	sentry	open	Rest sculpt, eyelids and lips	Eye seating and jaw in deep helmet shadow	28-portraits/roster.html#92-0
+trooper_v01	enemies	M02 M03 M04 M05 M06 M07 M09 M10 M11 M12 M14 M16 M17 M18 M19 M20 M21 E01 E03 E06 E07 E08	M03	open	SHW	Rigid lapel and webbing	sand	open	Rest sculpt, eyelids and lips	Eye seating and jaw in deep helmet shadow	28-portraits/roster.html#93-0
+trooper_v02	enemies	M01 M02 M04 M05 M07 M08 M14 M16 M17 M18 M19 M20 M21 E02 E04 E08	M03	open	SHW	Rigid lapel and webbing	radio	open	Rest sculpt, eyelids and lips	Eye seating and jaw in deep helmet shadow	28-portraits/roster.html#94-0
+trooper_v03	enemies	M01 M02 M04 M05 M07 M09 M10 M12 M14 M16 M17 M18 M19 M20 E03 E04 E05 E07 E08	M03	open	SHW	Rigid lapel and webbing	miles	open	Rest sculpt, eyelids and lips	Eye seating and jaw in deep helmet shadow	28-portraits/roster.html#95-0
+trooper_v04	enemies	M01 M02 M03 M04 M05 M07 M08 M09 M10 M11 M12 M13 M14 M16 M17 M18 M19 M20 M21 E01 E02 E03 E04 E05 E08	M03	open	SHW	Rigid lapel and webbing	walker	open	Rest sculpt, eyelids and lips	Eye seating and jaw in deep helmet shadow	28-portraits/roster.html#96-0
+trooper_v05	enemies	M03 M04 M05 M07 M08 M09 M11 M14 M16 M17 M18 M19 M20 M21 E02 E08	M03	open	SHW	Rigid lapel and webbing	heath	open	Rest sculpt, eyelids and lips	Eye seating and jaw in deep helmet shadow	28-portraits/roster.html#97-0
+trooper_v06	enemies	M02 M04 M07 M09 M10 M11 M12 M14 M16 M17 M18 M19 M20 E01 E03 E07 E08	M03	open	SHW	Rigid lapel and webbing	marten	open	Rest sculpt, eyelids and lips	Eye seating and jaw in deep helmet shadow	28-portraits/roster.html#98-0
+trooper_v07	enemies	M02 M03 M04 M05 M06 M07 M08 M10 M11 M12 M14 M16 M17 M18 M19 M20 M21 E01 E04 E06 E07 E08	M03	open	SHW	Rigid lapel and webbing	veteran	open	Rest sculpt, eyelids and lips	Eye seating and jaw in deep helmet shadow	28-portraits/roster.html#99-0
+winter_v00	enemies	M04 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly	sentry	open	Rest sculpt, eyelids and lips	Temple to ear junction and nostrils in snow light	28-portraits/roster.html#100-0
+winter_v01	enemies	M01 M03 M04 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly	sand	open	Rest sculpt, eyelids and lips	Temple to ear junction and nostrils in snow light	28-portraits/roster.html#101-0
+winter_v02	enemies	M01 M02 M03 M04 M05 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly	radio	open	Rest sculpt, eyelids and lips	Temple to ear junction and nostrils in snow light	28-portraits/roster.html#102-0
+winter_v03	enemies	M03 M04 M05 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly	miles	open	Rest sculpt, eyelids and lips	Temple to ear junction and nostrils in snow light	28-portraits/roster.html#103-0
+winter_v04	enemies	M02 M04 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly	walker	open	Rest sculpt, eyelids and lips	Temple to ear junction and nostrils in snow light	28-portraits/roster.html#104-0
+winter_v05	enemies	M03 M05 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly	heath	open	Rest sculpt, eyelids and lips	Temple to ear junction and nostrils in snow light	28-portraits/roster.html#105-0
+winter_v06	enemies	M03 M04 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly	marten	open	Rest sculpt, eyelids and lips	Temple to ear junction and nostrils in snow light	28-portraits/roster.html#106-0
+winter_v07	enemies	M01 M02 M03 M04 M05 M07 E06 E07	M03	open	SHW	Coat meets jaw too abruptly	veteran	open	Rest sculpt, eyelids and lips	Temple to ear junction and nostrils in snow light	28-portraits/roster.html#107-0
+civ_tram_driver	guests	M15	M15	open	SHW	Collar gaps and clipped temple	veteran	open	Rest sculpt, eyelids and lips, shirt facing	Upper lip hair and coat edge at shoulder	28-portraits/roster.html#108-0
+colonel_bust	guests	-	M15	open	SHW	Collar opening and moustache	veteran	open	Rest sculpt, eyelids and lips	Neck to base and jaw contour	28-portraits/roster.html#109-0
+gilbert	guests	M15 M18	M15	open	SHW	Beard silhouette and shirt edge	veteran	open	Rest sculpt, eyelids and lips, shirt facing	Grey whisker transition at lip and coat edge	28-portraits/roster.html#110-0
+informer	guests	M12	M15	open	SHW	Bare throat and cuff breaks	sentry	open	Rest sculpt, eyelids and lips, shirt facing	Moustache corners and shoulder under coat	28-portraits/roster.html#111-0
+mcrae	guests	M10	M15	open	SHW	Scarf and fastener shape	sentry	open	Rest sculpt, eyelids and lips, shirt facing	Former floating collar, check shirt yoke during head turns	28-portraits/roster.html#112-0
+prisoner_clerk	guests	M15 M18 E08	M15	open	SHW	Open neck edge and coat overlap	marten	open	Rest sculpt, eyelids and lips, shirt facing	Spectacle fit and shoulder seam	28-portraits/roster.html#113-0
+prisoner_farmhand	guests	M15 E08	M15	open	SHW	Open neck edge and coat overlap	sand	open	Rest sculpt, eyelids and lips	Chin, shirt edge and temple	28-portraits/roster.html#114-0
+prisoner_oldman	guests	M15 E08	M15	open	SHW	Open neck edge and coat overlap	veteran	open	Rest sculpt, eyelids and lips, shirt facing	Age of jawline, roots of grey whiskers, shirt yoke	28-portraits/roster.html#115-0
+prisoner_worker	guests	M15 E02 E08	M15	open	SHW	Open neck edge and coat overlap	radio	open	Rest sculpt, eyelids and lips, shirt facing	Beard to lip boundary, sleeve and neck edges	28-portraits/roster.html#116-0
+dog_a	dogs	M20 E03 E06 E07 E08	M16	baseline	-	Angular muzzle and flat coat	-	control	No change	Angular muzzle and flat coat	28-portraits/roster.html#117-0
+dog_b	dogs	M20 E05 B00	M16	baseline	-	Angular muzzle and flat coat	-	control	No change	Angular muzzle and flat coat	28-portraits/roster.html#118-0
+dog_c	dogs	M20 E02 E04	M16	baseline	-	Angular muzzle and flat coat	-	control	No change	Angular muzzle and flat coat	28-portraits/roster.html#119-0
+tonino	guests	E02 E08 B00	M15	open	SHW	Visor silhouette and red tunic	tino	open	Rest sculpt, eyelids and lips	Mouth movement, temple near cap and scarf edge	28-portraits/roster.html#120-0
+grethe	guests	E05 B00	M15	open	SHW	Hair reads as a uniform crop	birch	open	Rest sculpt, eyelids and lips	Arch of brows, long hair under scarf, neck opening	28-portraits/roster.html#121-0
+grethe_aux	guests	E06 E08	M15	open	SHW	Hair reads as a uniform crop	birch	open	Rest sculpt, eyelids and lips	Arch of brows, long hair under scarf, neck opening	28-portraits/roster.html#122-0
+lion_a	animals	E03	M15	baseline	-	Faceted mane and jaw	-	control	No change	Faceted mane and jaw	28-portraits/roster.html#123-0
+lion_b	animals	E03 B00	M15	baseline	-	Faceted mane and jaw	-	control	No change	Faceted mane and jaw	28-portraits/roster.html#124-0
+lioness_a	animals	E03	M15	baseline	-	Faceted jaw and one-tone fur	-	control	No change	Faceted jaw and one-tone fur	28-portraits/roster.html#125-0
+ostrich_cock_a	animals	E03	M15	baseline	-	Long neck contour and feather clumps	-	control	No change	Long neck contour and feather clumps	28-portraits/roster.html#126-0
+ostrich_hen_a	animals	E03 B00	M15	baseline	-	Long neck contour and feather clumps	-	control	No change	Long neck contour and feather clumps	28-portraits/roster.html#127-0
+hen_brown_a	animals	E03 E07 B00	M15	baseline	-	Flat feather colour and beak	-	control	No change	Flat feather colour and beak	28-portraits/roster.html#128-0
+hen_white_a	animals	E03 E07 B00	M15	baseline	-	Flat feather colour and beak	-	control	No change	Flat feather colour and beak	28-portraits/roster.html#129-0
+spy_officer	commandos	M03 M05 M07 M09 M11 M12 M15 M16 M17 M18 M21 E02 E03 E05 E06 E07 E08 B00	M03	open	SHW	Inspect the new collar lining against the tie and the jaw	marten	open	Rest sculpt, eyelids and lips, shirt facing	Check ear to spectacles and collar to mandible on head turns	28-portraits/roster.html#130-0

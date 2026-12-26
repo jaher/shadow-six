@@ -1,7 +1,9 @@
 // Refine the parts of a head which most affect its outline. Preserve the
 // existing body mesh, skinning, UV islands and draw call. Use metres for geometry.
 import * as THREE from 'three';
+import { sculptHead, profile } from './facial-relief.js';
 import { blendJoints } from './curved-mesh.js';
+import { neckband } from './neckband.js';
 
 const { abs, max, min }=Math;
 const mounted=new WeakMap(), forms=new WeakMap();
@@ -54,7 +56,7 @@ function softenRim(g,tri,eyeY,peaks) {
   }
 }
 
-function refine(source,eye) {
+function refine(source,eye,id) {
   const {position:p,normal:n,_mask:mask}=source.attributes;
   if (!source.index || !mask || mask.itemSize<4 || !n) return source;
   const eyeY=1000*eye[2], eyeZ=-1000*eye[1];
@@ -71,9 +73,12 @@ function refine(source,eye) {
     if (mask.getX(i)<.5) continue;
     const x=p.getX(i), z=p.getZ(i), peak=peaks[+(x>0)];
     if (peak && abs(x)>peak-.021 && z>.019 && z<.071 && abs(p.getY(i)-eye[2]+.016)<.038) marked[i]=1;
-    if (abs(x)>.025) continue;
+    if (abs(x)>.055) continue;
     const y=p.getY(i)*1000-eyeY;
-    if (p.getZ(i)*1000-eyeZ>10 && y<0 && y> -65) marked[i]=1;
+    const forward=z*1000-eyeZ;
+    const lids=abs(abs(x)-abs(eye[0]))<.019 && abs(y)<13;
+    const muzzle=abs(x)<.03 && y<4 && y> -92;
+    if ((forward>7 && muzzle) || (forward> -6 && lids)) marked[i]=1;
   }
   const tri=[], mid=new Map(), added=[];
   function edge(a,b) {
@@ -130,31 +135,36 @@ function refine(source,eye) {
     position.setXYZ(p.count+i,a.x,a.y,a.z);
   }
   if (peaks[0] || peaks[1]) softenRim(g,tri,eye[2],peaks);
+  if (id) sculptHead(g,eye,profile(source,eye,id),id);
   return g;
 }
 
 // Release the patch before returning a subdivided mesh to its pool.
-export function nearHead(mesh,eye,show) {
+export function nearHead(mesh,eye,show,id) {
   const active=mounted.get(mesh);
   if (active) {
     if (show) return;
-    mesh.geometry=active.source;
-    if (--active.refs===0) {
-      forms.delete(active.source);
-      active.geometry.dispose();
+    active.stand?.removeFromParent();
+    const {entry}=active;
+    mesh.geometry=entry.source;
+    if (--entry.refs===0) {
+      forms.delete(entry.source);
+      entry.collar?.dispose();
+      entry.geometry.dispose();
     }
     mounted.delete(mesh);
   } else if (show && eye) {
     const source=mesh.geometry;
     let entry=forms.get(source);
     if (!entry) {
-      const geometry=refine(source,eye);
+      const geometry=refine(source,eye,id);
       if (geometry===source) return;
-      forms.set(source,entry={source,geometry,refs:0});
+      const collar=mesh.isSkinnedMesh ? neckband(geometry,id,eye[2]) : null;
+      forms.set(source,entry={source,geometry,collar,refs:0});
     }
     entry.refs++;
     mesh.geometry=entry.geometry;
-    mounted.set(mesh,entry);
+    mounted.set(mesh,{entry,stand:entry.collar?.attach(mesh)});
   }
 }
 

@@ -255,6 +255,7 @@ export function eyeElev(h) { if (!h._eyeInHead) return null; h.object.updateMatr
 // is blended from its home placement Hm (world matrix; sling/back) to the shouldered placement by wa
 export function aimRig(h, wa = 1, Hm = null) {
   const w = h.weapon;
+  h.drawGrip = null;
   if (!w || !LONG.has(h.weaponName) || !(wa > 0)) {   // restore the authored fore-end socket for other holds
     if (w && w.userData._gl0 && w.userData.sockets.grip_l) { w.userData.sockets.grip_l.position.copy(w.userData._gl0); w.userData.sockets.grip_l.updateMatrixWorld(true); }
     h._rigMem = null; return false; }
@@ -330,10 +331,43 @@ export function aimRig(h, wa = 1, Hm = null) {
 function blendRig(h, wa, Hm) {
   const B = h.bones, w = h.weapon, m = h._rigMem;
   const local = relTo(B.spine_03, w);                     // shouldered gun relative to the (fully rigged) chest
+  // Save the actual two wrist frames. A second, independent interpolation
+  // of the gun and each arm leaves the rifle floating between the hands.
+  const holds = ['r', 'l'].map(s => relTo(w, B['hand_' + s]));
   for (const n of RIG_BONES) { const post = B[n].quaternion.clone(); B[n].quaternion.copy(m[n].pre).slerp(post, wa); }
   h.object.updateMatrixWorld(true);
   const Aim = B.spine_03.matrixWorld.clone().multiply(local);
-  setWorldMatrix(w, B.spine_03, Hm ? blendM(Hm, Aim, wa) : Aim);
+  // Take the stock before lifting it clear of the sling. On the way back
+  // release in reverse order. The fore-end only comes within reach later.
+  const slung = Hm && !h._home?.twoHand;
+  const ease = THREE.MathUtils.smoothstep;
+  const t = slung ? ease(wa, .23, 1) : wa;
+  const gun = Hm ? blendM(Hm, Aim, t) : Aim;
+  const q = wquat(h.object);
+  if (slung) {
+    const arc = V(-.159, -.034, .118).applyQuaternion(q).multiplyScalar(4*t*(1-t));
+    gun.setPosition(new THREE.Vector3().setFromMatrixPosition(gun).add(arc));
+  }
+  setWorldMatrix(w, B.spine_03, gun);
+  h.drawGrip = [ease(wa, 0, .23), slung ? ease(t, .25, .81) : ease(wa, 0, .3)];
+  for (let i = 0; i < 2; i++) {
+    const f = h.drawGrip[i];
+    if (!f) continue;
+    const side = i ? '_l' : '_r';
+    const a = B['upperarm' + side], b = B['lowerarm' + side], c = B['hand' + side];
+    const hold = holds[i];
+    const wrist = h.stockWrists?.[i];
+    if (wrist) {
+      const socket = new THREE.Vector3().setFromMatrixPosition(hold);
+      hold.setPosition(socket.lerp(wrist, 1 - ease(wa, .68, 1)));
+    }
+    hold.premultiply(gun);
+    const dest = new THREE.Vector3().setFromMatrixPosition(hold);
+    const turn = new THREE.Quaternion().setFromRotationMatrix(hold.extractRotation(hold));
+    const pole = wpos(b).addScaledVector(V(i ? .24 : -.22, -.25, -.27).applyQuaternion(q),
+      f * (1 - ease(wa, .74, 1)));
+    twoBoneIKPole(a, b, c, wpos(c).lerp(dest, f), pole, wquat(c).slerp(turn, f));
+  }
 }
 // put the palm point of hand s at `g` with world rotation q, elbow toward `pole`; returns palm error (m)
 function solveArm(B, s, g, q, pole) {

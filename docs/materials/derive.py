@@ -69,14 +69,14 @@ def limestone(a):
 ROOT = Path(__file__).resolve().parent
 ATLAS = ROOT.parents[1] / "assets/characters/tex/field-grain.webp"
 
-def source(name):
+def source(name, size=1024):
     path = ROOT / "sources" / name
     record = json.loads(path.with_suffix(".json").read_text())
     png = path.with_suffix(".png")
     if sha256(png.read_bytes()).hexdigest() != record["sha256"]:
         raise ValueError(f"Source digest changed for {name}")
     with Image.open(png) as image:
-        if image.size != (1024, 1024):
+        if image.size != (size, size):
             raise ValueError(f"Unexpected scan dimensions for {name}")
         return np.array(image.convert("RGB"), dtype=np.float32)
 

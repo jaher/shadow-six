@@ -31,6 +31,29 @@ For the field scans, broad colour gradients are filtered out, the high-frequency
 
 The shader blends three projections of the undeformed surface, then computes the gradient of the combined height in the deformed frame. The same signal controls pigment modulation, occlusion in pores, fibre scattering and roughness. There is no mirrored tangent seam at the shirt panels or the skull. The hair projections follow the comb instead of the clothing axes. Approximate input densities are 4,655 samples/m on hair, 3,012 on skin and 2,133 on serge before filtering. Over the tile boundary, the mean absolute step divided by the interior step was 0.91–1.13 across all channels and both axes. Motion and lighting still need visual review at the actual game resolution.
 
+### Rebuild the head studies
+
+Run the following in the same Python environment. The inspector writes a diagnostic albedo, normal and roughness preview for each sitter.
+
+```sh
+python3 docs/materials/portraits.py --out /tmp/faces.webp --inspect /tmp/face-proof
+cmp /tmp/faces.webp assets/characters/tex/faces.webp
+```
+
+These are original synthetic face studies. The [Higgsfield records](sources/) pair each 1,536 px input with its exact prompt, UTC date, model, credit charge, byte length and digest. Four earlier treatments with graphic framing or exaggerated features were rejected. Their [records](rejected-portraits.json) preserve the prompts, costs and digests. The rejected images stay in the local proof gallery.
+
+Read the atlas row by row from the top. Fields correspond to a frontal patch 168 × 200 mm across a reference face, about 1,524 × 1,280 samples per metre before individual fitting. The finer pore and hair fields use the shared material above.
+
+| Row | Left | Centre left | Centre right | Right |
+| --- | --- | --- | --- | --- |
+| 1 | [Marten](sources/marten.json) | [Heath](sources/heath.json) | [Miles](sources/miles.json) | [Birch](sources/birch.json) |
+| 2 | [Tino](sources/tino.json) | [Walker](sources/walker.json) | [Miner](sources/miner.json) | [Sailor](sources/sailor.json) |
+| 3 | [Sand](sources/sand.json) | [Radio](sources/radio.json) | [Sentry](sources/sentry.json) | [Veteran](sources/veteran.json) |
+
+The bake registers the eyes, nose, lip cleft and chin independently. It suppresses the eyes and mouth interior and removes broad illumination from log colour. R carries local pigment, G the red to green difference and B short-range relief. All three are linear data centred on 128. The shader reconstructs relative colour, height gradients and roughness on the original skin. The relief is an estimate from image contrast. No inferred facial displacement changes gameplay geometry. The chart fades into neutral margins before its filtered footprint reaches another cell.
+
+`faces.webp` is a lossless 347,404-byte WebP. The decoded 1,024 × 768 RGBA8 allocation including mipmaps is about 4 MiB. The runtime reads only that chart. The twelve originals and the Python tools stay outside the web build.
+
 ### Source requests in priority order
 
 For a repeatable material, append the common instruction below to the material description. Store a new record instead of overwriting an existing input.

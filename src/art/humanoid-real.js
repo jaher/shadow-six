@@ -39,6 +39,7 @@ import { poseOncePerFrame } from '../engine/pose-frame.js';
 import { fitWeapon } from './field-arms.js';
 import { projectedBand, showPortrait } from './portrait.js';
 import { loadPortraitGrain } from './portrait-grain.js';
+import { loadFaceStudy } from './face-study.js';
 import { tacticalBand } from './detail-bands.js';
 import { fitUniform } from './squad-uniform.js';
 import { registerKit, unregisterKit, disposeKit } from './kit-batch.js';
@@ -261,7 +262,8 @@ export async function loadCharacterLibrary({ groups = ['commandos', 'enemies', '
     const manifest = await (await fetch(url('manifest.json'))).json();
     const L = { manifest, rt: {}, tpl: new Map() };
     const init = { commandos: initCommandos, enemies: initEnemies, guests: initGuests, dogs: initDogs };
-    await Promise.all([...groups.map(g => init[g](L)), loadPortraitGrain(url('tex/field-grain.webp'))]);
+    await Promise.all([...groups.map(g => init[g](L)), loadPortraitGrain(url('tex/field-grain.webp')),
+      loadFaceStudy(url('tex/faces.webp'))]);
     return L;
   });
   LIB = await loading;
@@ -540,6 +542,8 @@ export function createRealHumanoid(opts = {}) {
 
   const model = {
     root, object: root, characterId: R.id, entry, faction, anim: 'idle', disguised: st.disguise, moveSpeed: null, inner: null,
+    // Presentation only. Follow the portrait playing the same voice line.
+    voiceLine(active) { st.voicing = !!active; },
     setAnim(name, o = {}) {
       if (name === model.anim && !o.restart && o.moveSpeed == null && cur) return;
       model.anim = name; st.anim = name; st.o = o;
@@ -572,7 +576,13 @@ export function createRealHumanoid(opts = {}) {
       if (px >= HALF_RATE_PX && px < IDLE_RATE_PX && IDLE_LOOP.test(model.anim) && !BUSY_IDLE.has(cur._anim) && (++st.h & (HALF_IDLE.has(cur._anim) ? 1 : 3))) return false;
       const step = st.acc; st.acc = 0;
       cur.update(step);
-      if (cur.portrait) cur.portrait.clock.value += step;
+      if (cur.portrait) {
+        const {clock,speech}=cur.portrait;
+        const t=clock.value+=step;
+        const active=st.voicing || /^(talk|speak|converse)/.test(model.anim);
+        const amount=active && !model.anim.startsWith('dead') ? .52+.28*Math.sin(26*t)+.17*Math.sin(41*t+.6) : 0;
+        speech.value+=(amount-speech.value)*(1-Math.exp(-31*step));
+      }
       if ((model.anim === 'dead' || model.anim === 'dead_prone') && (st.deadT += step) > 1.5) st.frozen = true;   // settled corpse: stop stepping its mixer
       return true;
     },

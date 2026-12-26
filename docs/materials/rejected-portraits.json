@@ -1,0 +1,45 @@
+{
+  "reason": "These treatments introduced borders, text or stylised character shapes. The source files stay in the local 28-portraits gallery and do not contribute to the runtime atlas.",
+  "sources": [
+    {
+      "provider": "Higgsfield MCP",
+      "model": "text2image_soul_v2",
+      "utc": "2026-12-26T09:42:20.384778+00:00",
+      "credits": 0.12,
+      "file": "courier.png",
+      "bytes": 3198200,
+      "sha256": "21a5c60a03b336d8406cbd9326dc80619d5903fecee911bc7e849114c38bc062",
+      "prompt": "A completely original male character, a slim 38 year old French courier. Long oval face, cool light ivory complexion, mild smile lines, carefully brushed medium brown hair, narrow dark brows, thoughtful grey hazel eyes with fine lower lid wrinkles, a long slender nose, reserved thin lips, sharp jaw tapering to a dimpled chin. Clean shaven, slight traces of a beard shadow. A single highly detailed photorealistic colour cast reference for an original wartime game character. Eye-level strictly straight-on orthographic face study, head axis vertical with no turn, both ears exposed, looking straight at lens, lids open and mouth closed relaxed. Show the entire head and neck down to the top of the plain wool shirt collar, hair and chin both inside the tight, centred square crop. Dry skin with fine anatomical detail including pores, fine lines, natural asymmetry. Soft even diffuse neutral cross-polarized lighting from all directions, no baked directional shadows, no highlights or strong contrast. Smooth neutral grey backdrop. No perspective distortion, photographic tints, noise, airbrushing, smiles, other objects, glasses, headgear, jewellery, graphics, letters, watermark, border or text."
+    },
+    {
+      "provider": "Higgsfield MCP",
+      "model": "text2image_soul_v2",
+      "utc": "2026-12-26T09:42:20.939908+00:00",
+      "credits": 0.12,
+      "file": "marksman.png",
+      "bytes": 3238114,
+      "sha256": "4f06d728b7d7439807463b7ec8963564514f200c1772cc2db29b5f3609e1f7b0",
+      "prompt": "A completely original male character, a 32 year old lean wiry British reconnaissance soldier. Square high cheekbones with subtly hollow cheeks, wind-scoured tanned skin, faded freckles, compact gingery brown crew cut with shaved sides, a soft widow’s peak, creased brow and pale greenish hazel eyes under strong brows, long aquiline nose, slightly pressed lips, two days of fine auburn stubble. Light old scar through one eyebrow. A single highly detailed photorealistic colour cast reference for an original wartime game character. Eye-level strictly straight-on orthographic face study, head axis vertical with no turn, both ears exposed, looking straight at lens, lids open and mouth closed relaxed. Show the entire head and neck down to the top of the plain wool shirt collar, hair and chin both inside the tight, centred square crop. Dry skin with fine anatomical detail including pores, fine lines, natural asymmetry. Soft even diffuse neutral cross-polarized lighting from all directions, no baked directional shadows, no highlights or strong contrast. Smooth neutral grey backdrop. No perspective distortion, photographic tints, noise, airbrushing, smiles, other objects, glasses, headgear, jewellery, graphics, letters, watermark, border or text."
+    },
+    {
+      "provider": "Higgsfield MCP",
+      "model": "text2image_soul_v2",
+      "utc": "2026-12-26T09:42:21.371286+00:00",
+      "credits": 0.12,
+      "file": "mechanic.png",
+      "bytes": 2865064,
+      "sha256": "d6af0a93ca0e50b8435f905ef1da56f4717197b35317e2fcff2fe4956236a301",
+      "prompt": "A completely original male character, a stocky 40 year old motor mechanic with a broad face and deep-set grey eyes. Brown receding short hair, broad slightly bent nose, softly creased lower eyelids and strong dark brows. Careworn warm light beige weathered skin with open cheek pores and a slightly ruddy nose, laugh lines, pronounced jaw and round chin with short dark stubble. A single highly detailed photorealistic colour cast reference for an original wartime game character. Eye-level strictly straight-on orthographic face study, head axis vertical with no turn, both ears exposed, looking straight at lens, lids open and mouth closed relaxed. Show the entire head and neck down to the top of the plain wool shirt collar, hair and chin both inside the tight, centred square crop. Dry skin with fine anatomical detail including pores, fine lines, natural asymmetry. Soft even diffuse neutral cross-polarized lighting from all directions, no baked directional shadows, no highlights or strong contrast. Smooth neutral grey backdrop. No perspective distortion, photographic tints, noise, airbrushing, smiles, other objects, glasses, headgear, jewellery, graphics, letters, watermark, border or text."
+    },
+    {
+      "provider": "Higgsfield MCP",
+      "model": "text2image_soul_v2",
+      "utc": "2026-12-26T09:42:22.540420+00:00",
+      "credits": 0.12,
+      "file": "resistance.png",
+      "bytes": 2956582,
+      "sha256": "280dd67f1671ff1da9a2ea30d894deb8740900b151c3e029f5877165ce44ac81",
+      "prompt": "A completely original female character, a 29 year old north European courier with a determined gaze. Heart-shaped face and full cheekbones tapering to a small chin, fair slightly rosy natural skin with faint freckles and visible pores, soft light eyebrows, green grey eyes with fine lashes and subtle folds beneath, delicate upturned nose, naturally pink lips. Brown hair pulled back from the temples in a 1940s pinned-up style. No makeup. A single highly detailed photorealistic colour cast reference for an original wartime game character. Eye-level strictly straight-on orthographic face study, head axis vertical with no turn, both ears exposed, looking straight at lens, lids open and mouth closed relaxed. Show the entire head and neck down to the top of the plain wool shirt collar, hair and chin both inside the tight, centred square crop. Dry skin with fine anatomical detail including pores, fine lines, natural asymmetry. Soft even diffuse neutral cross-polarized lighting from all directions, no baked directional shadows, no highlights or strong contrast. Smooth neutral grey backdrop. No perspective distortion, photographic tints, noise, airbrushing, smiles, other objects, glasses, headgear, jewellery, graphics, letters, watermark, border or text."
+    }
+  ]
+}
