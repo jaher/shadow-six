@@ -157,6 +157,70 @@ test('in a narrow passage the camera rises above the pack and stays on the near 
   assert.ok(f.camera.position.y > 2 && f.camera.position.z < .5);
 });
 
+test('M03 snow wall: the short lens frames the beret and the approach without crossing cover', () => {
+  const grid = { cell: .5, blockAt: (x, z) => z >= 7 };
+  const u = { x: 103.5, z: 6.75, y: 0 };
+  for (const width of [360, 960, 1280]) {
+    const f = new Shoulder(u, view);
+    f.yaw = -Math.PI / 18;
+    f.frame({ ...view, width }, .6, grid);
+    const cam = f.camera;
+    assert.ok(f.boom < .03 && cam.position.z < 7);
+    for (const point of [new THREE.Vector3(u.x, 1.8, u.z + .2), new THREE.Vector3(u.x + .52, 1.3, u.z - 2.95)]) {
+      point.project(cam);
+      assert.ok(Math.abs(point.x) < 1 && Math.abs(point.y) < 1 && Math.abs(point.z) < 1);
+    }
+    const corner = new THREE.Vector3(1, 1, -1).unproject(cam);
+    const middle = new THREE.Vector3(0, 0, -1).unproject(cam);
+    assert.ok(corner.distanceTo(middle) <= .090001);
+  }
+});
+
+test('M10 wall: keep both ends of a crawling soldier in frame without tracking his turn', () => {
+  const grid = { cell: .5, blockAt: (x, z) => z >= 1 };
+  for (const pitch of [.04, .22, .65]) {
+    const u = { x: 0, z: 0, stance: 'crawl', heading: 0 };
+    const f = new Shoulder(u, view);
+    f.pitch = pitch;
+    f.frame(view, .6, grid);
+    for (const z of [-.84, .84]) {
+      const p = new THREE.Vector3(0, .34, z).project(f.camera);
+      assert.ok(Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && Math.abs(p.z) < 1);
+    }
+    const eye = f.camera.position.clone();
+    u.heading = Math.PI;
+    f.frame(view, 1/60, grid);
+    near(eye.distanceTo(f.camera.position), 0);
+  }
+});
+
+test('M16 post and M15 yard: a slow orbit through a rear corner never snaps the camera to the pivot', () => {
+  const post = { cell: .5, blockAt: (x, z) => x >= 24 && x < 24.5 && z >= 35.5 && z < 36 };
+  const yard = { cell: .5, blockAt: (x, z) => x >= 255.5 && x < 256.5 && z >= 89.5 && z < 91 };
+  for (const [grid, x, z] of [[post, 24.5, 35.5], [yard, 255.4, 90]]) {
+    const f = new Shoulder({ x, z }, view);
+    for (let i = 0; i <= 3600; i++) {
+      f.yaw = i * Math.PI / 1800;
+      const s = Math.sin(f.yaw), c = Math.cos(f.yaw), back = Math.cos(f.pitch);
+      const dx = s * back + c * .16, dz = c * back - s * .16;
+      const last = f.boom;
+      f.frame(view, i ? 1/60 : .6, grid);
+      const eye = f.camera.position;
+      near(eye.x, x + dx * f.boom);
+      near(eye.z, z + dz * f.boom);
+      assert.ok(!grid.blockAt(eye.x, eye.z));
+      if (i) assert.ok(Math.abs(last - f.boom) < .1);
+    }
+  }
+});
+
+test('a camera facing away from a wall holds full length across the joins between cells', () => {
+  const grid = { cell: .5, blockAt: x => x < 0 };
+  for (const x of [0, .001, .05, .2]) {
+    for (let j = 0; j <= 200; j++) near(armLimit(grid, x, j/100, 1, 0), 3.6);
+  }
+});
+
 test('the shoulder subject keeps its mesh band across pixel-density fluctuations', () => {
   let band = 160;
   for (const focal of [190, 540, 255, 218]) {

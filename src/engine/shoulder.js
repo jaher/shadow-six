@@ -1,7 +1,19 @@
 import * as THREE from 'three';
 import { hazeSpan } from './horizon.js';
 
-const LENGTH = 3.6, SIDE = .16;
+const LENGTH = 3.6, SIDE = .16, CLEARANCE = .23, LENS_RADIUS = .09;
+
+// The sweep can start within the lens margin at a wall. When travelling
+// away from the face, count the separation gained in the first 33 cm.
+// Taper this at an exposed end where the separating face may change.
+// Join consecutive wall cells so the camera doesn't pulse at each seam.
+function faceClearance(grid, gap, across, travel, nextX, nextZ) {
+  if (gap < 0 || travel <= 0) return 0;
+  if (gap >= CLEARANCE) return gap;
+  const taper = Math.max(gap, -across);
+  if (gap + taper >= CLEARANCE || travel <= taper || grid.blockAt(nextX, nextZ)) return gap + travel;
+  return gap + taper;
+}
 
 // Follow the pose, never the head bone. Breathing, recoil and the crawl
 // cycle must move relative to a stable lens. A kneeling shot can start
@@ -20,8 +32,9 @@ function sightHeight(unit) {
 // to shorten the arm before it reaches the near plane. In particular, a
 // ray parallel to a grid line cannot alternate between two rows in Paris.
 export function armLimit(grid, x, z, dx, dz) {
-  const cell = grid.cell || .5, half = cell / 2, margin = .23;
+  const cell = grid.cell || .5, half = cell / 2, margin = CLEARANCE;
   const speed = Math.hypot(dx, dz), radius = half * (Math.abs(dx) + Math.abs(dz));
+  const travel = .33 / speed;
   const i0 = Math.floor((x + Math.min(0, dx * LENGTH) - margin) / cell);
   const i1 = Math.floor((x + Math.max(0, dx * LENGTH) + margin) / cell);
   const j0 = Math.floor((z + Math.min(0, dz * LENGTH) - margin) / cell);
@@ -31,15 +44,26 @@ export function armLimit(grid, x, z, dx, dz) {
     const cx = (i + .5) * cell, cz = (j + .5) * cell;
     if (!grid.blockAt(cx, cz)) continue;
     const rx = cx - x, rz = cz - z;
-    const gap = (Math.abs(rx * dz - rz * dx) - radius) / speed;
-    if (gap >= margin || rx * dx + rz * dz + radius <= 0) continue;
+    let gap = (Math.abs(rx * dz - rz * dx) - radius) / speed;
+    if (gap >= margin) continue;
+    // Ease away from a cell when the pivot itself is inside the margin.
+    // Rejecting the whole cell the moment it passes behind the pivot
+    // releases up to 3.6 m in a single frame next to a lamp or a wall.
+    const xGap = Math.abs(rx) - half, zGap = Math.abs(rz) - half;
+    if (xGap < 0 && zGap < 0) return 0;
+    const awayX = -Math.sign(rx) * dx * travel;
+    const awayZ = -Math.sign(rz) * dz * travel;
+    gap = Math.max(gap,
+      faceClearance(grid, xGap, zGap, awayX, cx, cz - Math.sign(rz) * cell),
+      faceClearance(grid, zGap, xGap, awayZ, cx - Math.sign(rx) * cell, cz),
+      Math.min(awayX, awayZ));
+    if (gap >= margin) continue;
     // Slab entry in metres of boom travel. The expanded box also covers
     // the lens when the unit turns towards a wall on a long frame.
     const tx = (Math.sign(dx) * rx - half - margin) / Math.max(1e-6, Math.abs(dx));
     const tz = (Math.sign(dz) * rz - half - margin) / Math.max(1e-6, Math.abs(dz));
-    // Keep a direction for lookAt even when the lens is directly above.
-    const hit = Math.max(.001, tx, tz);
-    limit = Math.min(limit, THREE.MathUtils.lerp(hit, LENGTH, THREE.MathUtils.smoothstep(gap, .09, margin)));
+    const hit = Math.max(0, tx, tz);
+    limit = Math.min(limit, THREE.MathUtils.lerp(hit, LENGTH, THREE.MathUtils.smoothstep(gap, LENS_RADIUS, margin)));
   }
   return limit;
 }
@@ -118,9 +142,6 @@ export class Shoulder {
       this.velocity = (this.velocity - w * step) * decay;
     }
     const boom = this.boom, side = boom * SIDE;
-    // Keep the head at a similar screen height as the arm retracts.
-    // In the last metre take the lens up over the shoulder instead of
-    // through the backpack, keeping the horizontal sweep above exact.
     // Analytic critical damping keeps the same half-second transition
     // through an uneven frame rate and preserves velocity on reversal.
     const goal = sightHeight(this.unit);
@@ -129,29 +150,59 @@ export class Shoulder {
     this.height = goal + (error + step) * decay;
     this.lift = (this.lift - 12 * step) * decay;
     const height = this.height + .06 * (LENGTH - boom);
-    const rise = boom * Math.sin(this.pitch) + .9 * (1 - THREE.MathUtils.smoothstep(boom, .1, 1.1));
-    const reach = Math.hypot(back * boom, rise);
+    // Against cover the arm can have just a few millimetres to travel.
+    // Raise the eye above the pack and look past the head. Adding the
+    // same lead to the horizontal reach cancels the shift at the lens,
+    // so the eye stays inside the swept clearance even in a corner.
+    const close = Math.max(0, 1 - boom / 1.65);
+    const confined = close * close * (2 - close);
+    const lead = .65 * confined;
+    // Interpolate the angle, not the eye height. A fixed height change
+    // produces an abrupt tilt as the arm gets short.
+    const run = back * boom + lead;
+    const standingTilt = THREE.MathUtils.lerp(this.pitch, Math.atan2(1.55, .65), confined);
+    // A prone soldier extends almost a metre behind the pivot when he
+    // turns towards us. Frame both ends using the blended stance height
+    // so a turn or a crawl stroke cannot push the camera back and forth.
+    const prone = (1 - THREE.MathUtils.smoothstep(this.height, .79, 1.17))
+      * (1 - THREE.MathUtils.smoothstep(boom, .45, 2.4));
+    const tilt = THREE.MathUtils.lerp(standingTilt, Math.atan2(1.95, run), prone);
+    const rise = confined || prone ? run * Math.tan(tilt) : boom * Math.sin(this.pitch);
+    const reach = Math.hypot(run, rise);
     // At the map border the tactical clamp can leave the selected unit
     // outside the viewport. Pan towards him before the lens narrows.
     const wide = view.height / view.pxPerMeter();
     const gap = Math.hypot(view.target.x - u.x, view.target.z - u.z);
     const pan = THREE.MathUtils.smoothstep(gap / wide, .3, 1);
-    this.focus.set(u.x + c*side, (u.y || 0) + height, u.z - s*side)
+    this.focus.set(u.x + c*side - s*lead, (u.y || 0) + height, u.z - s*side - c*lead)
       .lerp(view.target, (1-t) * (1-pan*t) ** 3);
     const yaw = view.azimuth + Math.atan2(Math.sin(this.yaw-view.azimuth), Math.cos(this.yaw-view.azimuth))*t;
-    const pitch = THREE.MathUtils.lerp(view.elevation, Math.atan2(rise, back * boom), t);
+    const pitch = THREE.MathUtils.lerp(view.elevation, tilt, t);
     this.offset.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch));
     // An orthographic lens has zero convergence. Starting the perspective
     // dolly at the tactical clipping distance (150 m) shifted a roof edge
     // by 20 px on the first frame. Interpolate from a long lens instead.
     // Cap its distance to keep world coordinates precise on mobile GPUs.
     const distance = 1 / ((1-t)/8192 + t/reach);
-    const span = THREE.MathUtils.lerp(wide, reach*0.94, t);
+    // Widen the short lens enough to keep both the subject and the path
+    // in view. Both curves meet the ordinary lens with zero slope.
+    const width = THREE.MathUtils.lerp(.94 + .72 * confined, 1.86, prone);
+    const span = THREE.MathUtils.lerp(wide, reach * width, t);
     cam.position.copy(this.focus).addScaledVector(this.offset, distance);
+    // At an exact cell edge even the roundoff in cancelling the lead can
+    // put a retracted eye on the wrong side of the wall.
+    if (t === 1 && boom === 0) {
+      cam.position.x = u.x;
+      cam.position.z = u.z;
+    }
     cam.lookAt(this.focus);
     cam.aspect = view.width/view.height;
-    cam.fov = THREE.MathUtils.radToDeg(2*Math.atan(span/(2*distance)));
-    cam.near = Math.max(0.08, distance - 25);
+    const halfSlope = span / (2*distance);
+    cam.fov = THREE.MathUtils.radToDeg(2*Math.atan(halfSlope));
+    // Even on a wide phone keep the near-plane corners within the
+    // radius used by the sweep when the field of view widens.
+    const near = Math.min(.08, LENS_RADIUS / (halfSlope * Math.hypot(1, cam.aspect)));
+    cam.near = Math.max(near, distance - 25);
     // Start beyond the longest mission fog (1040 m at M16). Clipping to
     // 220 m immediately turned the M13 quay blue. At the shoulder cull
     // everything beyond opaque haze plus a six metre guard.
