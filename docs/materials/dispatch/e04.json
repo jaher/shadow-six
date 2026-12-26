@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:29:47.287657+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-e04.png",
+    "bytes": 7391283,
+    "sha256": "2e611b756b2c498c8d01f0a4ba9d1d32dcfa4c694c71d32147ef60138938fcaf"
+  },
+  "master": {
+    "file": "e04.webp",
+    "bytes": 1166364,
+    "sha256": "4a1a94b66f01646f3abe2748948f211c21f53683eab6870cbfbaab54d63ccee1"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Mining country in occupied Lorraine, August 1944. View through rain at the great iron headframe and brick engine house of a colliery. A steam locomotive dragging short trucks loaded with black coal past a pair of parked grey box-bodied direction-finding lorries, loop aerials on top. A slag heap steaming beyond, slag puddles in the foreground, oily cinders. Orange glow of a furnace through cool smoke and fine black summer rain. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

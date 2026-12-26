@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:25:19.971676+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-m21.png",
+    "bytes": 7980263,
+    "sha256": "02254b750876331d68cc627e5903d6bf5f005d4371c5cd3971d9254558ec3188"
+  },
+  "master": {
+    "file": "m21.webp",
+    "bytes": 1278856,
+    "sha256": "9338016b9cf83167649c9f9403287b887061608936cb7d0cf33b8b154509bb51"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Black Forest, February 1945. View past the turret of a seized dark German Panzer III medium tank on a winding road toward a fortified German hilltop castle. Two distant slender upright V-2 rockets on firing tables at the foot of the tall stone curtain wall. Gatehouse, steep dark tile roof with gables, a castle keep, frosted branches and river valley mist, low sun through dark fir trees. Secret headquarters, final raid. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

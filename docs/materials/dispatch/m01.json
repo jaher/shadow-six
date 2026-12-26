@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:20:59.893972+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-m01.png",
+    "bytes": 7117086,
+    "sha256": "4d4ea126a86dbab788ea11c56dc3c65681032aa016b5ebabbaad6a1bc1b0c48a"
+  },
+  "master": {
+    "file": "m01.webp",
+    "bytes": 1070492,
+    "sha256": "a793a0a8781c132a65f6575a2d1a16a8f6f1b85ad55f0fec1320527367f07fb6"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Wind from the North Sea, Sola coast near Stavanger on a sub-zero morning in February 1941. A lone weather-beaten dark timber signals shack, shuttered windows shining yellow and a tall guyed antenna above it on a low headland against pale cold sky. Icy granite, black telephone wires and deep snow on the roofs. Boots of the small reconnaissance party have left a single file line across virgin snow on the right. A steel motor launch far out at sea. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

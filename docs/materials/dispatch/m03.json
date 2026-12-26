@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:16:19.195890+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-m03.png",
+    "bytes": 7871987,
+    "sha256": "dcf14db5933070b61a64f184f2e6f404139fbb4cf33054b42e246e1cebf556af"
+  },
+  "master": {
+    "file": "m03.webp",
+    "bytes": 1350992,
+    "sha256": "0de9dd86e70fe56b9885d755e13d61f3270fe1b69712acbe3bf9511f6e3042a2"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Norwegian mountain hydroelectric dam high above a glacier blue gorge, March 1941 at first light. View along its snowy concrete parapet to a squat shuttered lookout bunker and a lone yellow watch light on the far bank. A dark red timber service hut with a canvas-backed lorry sits below the pines. In the lower right, one crouching British saboteur seen from behind in a snow-smudged olive steel helmet with rim and a weathered canvas pack holds a small coiled wire. Frost in the air, thin snowflakes against sheer blue granite and dark pines. Quiet and perilous. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

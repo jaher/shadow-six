@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:27:10.159974+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-m17.png",
+    "bytes": 9038424,
+    "sha256": "19731fe1601fe705001c36a4844272040ee3eba50467bdcb482f510e870a36dc"
+  },
+  "master": {
+    "file": "m17.webp",
+    "bytes": 1835622,
+    "sha256": "31ddc78f140d3922b7a43c1f9c839c2fabb1016aed05fd3a5084e1b88db43ff9"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. September 1944, Belgian bank of the Maas. A long dark riveted steel through-truss bridge rests on three stone piers over a green river with a tree-lined island. A fleeing German engineer with a steel helmet seen from behind hurries along a gravel path to the bridge abutment. A small field wooden T shaped plunger box close to camera amid reeds, two thin wires lead away. Late summer trees yellowing, warm sunlight cutting across the steel diagonals. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

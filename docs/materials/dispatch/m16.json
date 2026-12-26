@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:17:21.027563+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-m16.png",
+    "bytes": 8361998,
+    "sha256": "b4d883d0cafff922037ad794a6fccbfb86b220bf99ba7f5d509b311c7fbb07b3"
+  },
+  "master": {
+    "file": "m16.webp",
+    "bytes": 1578210,
+    "sha256": "3945172d787ce60264f409fc88959559122f3b2ad72acf9eed3f34ead2423092"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Occupied Compiègne, northern France, early morning in late August 1944. An olive-painted prewar staff car outside the iron garden gate of a French limestone country villa with tall shutters and a steep slate roof across a tree-lined canal. A senior officer with his back turned walks on the gravel terrace under the lime trees. A weathered stone footbridge, a cream delivery van disappearing between tall poplars on the towpath. In the foreground the cropped barrel and compact old scope of a 1940s wood-stocked sniper rifle visible through a dark screen of leaves. Mist just lifting, muted viridian water, golden splinters of light. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

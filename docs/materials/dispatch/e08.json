@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:26:43.420785+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-e08.png",
+    "bytes": 7226293,
+    "sha256": "54105222355d750df2174c60ec92306ddbfc329a876768b859c0a075e48bb9b5"
+  },
+  "master": {
+    "file": "e08.webp",
+    "bytes": 1107956,
+    "sha256": "4b4c2567b210923ed5f08783b3feeb70527d0afeb92a3bd61c59bdb3c48ef4b9"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Schleswig, May 1945. Last evacuation of a German naval signals school at a sheltered fjord. A low wooden patrol cutter waiting to leave a narrow wooden pier under a line of dark brick barracks and antenna masts. A small anti-aircraft position in silhouette on the mole. Two civilians in wool coats with a leather case walking quickly away from us along the quay. The lights of the waterfront dying away at blue dusk, distant smoke on the horizon, wet flags of stone. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

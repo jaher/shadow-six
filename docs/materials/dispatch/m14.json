@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:25:55.033080+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-m14.png",
+    "bytes": 7548097,
+    "sha256": "99d4b0c3efe9f349f1f4324869b00dff2686c56f675a7e4c3233ca4175e5cbfb"
+  },
+  "master": {
+    "file": "m14.webp",
+    "bytes": 1284642,
+    "sha256": "0fad67cb0d6054e7f16913a32a7d33c93ee5af0f0b078bf0ab4310626c017bde"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Stormy Normandy shore near Juno sector, May 1944, just before the landings. A row of squat Atlantic Wall concrete gun casemates receding to a headland. The long barrel of a coastal artillery gun protrudes towards the surf from the embrasure of the largest, seen from below on the sand. Wind-blown marram grass and rusting Czech hedgehog obstacles on wet sand, one black inflatable assault boat drawn up at the tide line, one shaft of sunlight scudding along the beach. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

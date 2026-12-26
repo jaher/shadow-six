@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:25:23.836199+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-m00.png",
+    "bytes": 8187599,
+    "sha256": "4a925f83b95e20dee6ea6fc8412e4f32effd997dac1bdbd15afe47d8631ea4dd"
+  },
+  "master": {
+    "file": "m00.webp",
+    "bytes": 1504974,
+    "sha256": "b1879dba80b2a9cf83c39a2b13899917798f5548d298ab4a7f4c311fd5cac174"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Secret British training camp in the early 1940s beside a shallow fast river in green hills. A taut guide rope, weathered dark rubber raft and wooden oar in the foreground. Opposite bank with an improvised fuel dump of steel drums, camouflaged low timber buildings and a wooden observation post among willows. Early misty light. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

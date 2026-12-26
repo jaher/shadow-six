@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–28 and 30–33 • 26 December 2026
+## Passes 27–34 • 26 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -150,6 +150,12 @@ The [model register](materials/fleet.tsv) lists all 140 vehicle files by family,
 
 **Evidence.** In `~/placement-audit-screenshots/garage34/`, append `-before.png` and `-final.png` to the stems in the map register. Each view is a tactical, eye-height or detail framing from the game. The M16 fold controls are in `map-inventory/vehicle34-{before,signed}/m16.png`. The local gallery is `/workspace/graphics-proof/34-coachwork/`. Rigs outside the placed set need event shots. Keep blue shadow tint in the M07 lorry check and watch the ground in M10 where the stripped tyres used to intersect the terrain.
 
+### Mission dispatches • pass 29
+
+The [page register](materials/dispatch/pages.tsv) covers 31/31 loading pages. It lists the subject, source record, individual credits, encoded bytes and changes from `ebd161ab`. Each matched pair lives in `/workspace/graphics-proof/29-dispatch/frames/`. Compare the same 64% terrain event at 1440 × 900 and 884 × 734. The map shows authored landmarks. The world and its moving units do not exist yet. Loading illustrations are separate from the in-game asset grades.
+
+Reject the first Maradah half-track silhouette and the alternate dominated by an armoured vehicle. Use the view over the bonnet with all four rigs. The first two pipe exports had invalid RIFF lengths. The first layout covered the Sapper and the short landscape layout moved transfer figures on top of the map. Keep these visible in the local review. All 31 chosen images cost 10.5 credits, plus 0.75 for the rejected alternate. The 11.25 total is part of the 15.25 already recorded below. No new jobs for recovery.
+
 ### Credit ledger
 
 Billing is per source, shared across all rows that use it. The first tile and effects sources cost 0.5 Higgsfield credit each. The face studies cost 0.12 each. No game captures, retries of read-only status checks or local derivatives are billed.
@@ -173,8 +179,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Road wrecks | Five earlier material scans, two earlier studies, no new jobs | 0 | 981.33 |
 | Desert ground | Sand, gravel, hardpack and sandstone for the next pass | 1 | 980.33 |
 | Snow and shore | Wind crust, gneiss, wet sand and limestone for the next pass | 1 | 979.33 |
+| Mission dispatch recovery | Reused 33 illustrations across the 31 pages | 0 | 979.33 |
 
 ### Shot rotation
+
+29 resumes after the road fleet. Review the dam, Maradah, Paris, canal, training and lights-out waterfront, then both widths for the full roster. Next compare the burnt Panzer II, III and IV families, including both placed wrecks and combat losses. Revisit M08 and M11 terrain after armour.
 
 34 compares the road by the M16 canal, the M07 lorry in snow, a desert radiator, the M10 light car and the M19 jeep. Return to M08 and M11 for trench edges and exposed rock. Carry the controls into the other biomes. Alternate these with armour, boats, barrels, the Paris garden, and characters in the pending collar and glasses review.
 

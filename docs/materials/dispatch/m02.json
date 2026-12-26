@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:20:58.887790+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-m02.png",
+    "bytes": 7317500,
+    "sha256": "aa331ac176e440fdfd79f219ee7ddecab32cc38309583d6a672366f4ae937f46"
+  },
+  "master": {
+    "file": "m02.webp",
+    "bytes": 1127244,
+    "sha256": "f123642f7a4bce4f19911b582a8ef47084beccdada80a415d6a5aacc823b577a"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Lofoten islands, occupied Norway, March 1941. Wide side view along the snow flurries of a bay, sharp rocky mountains across still water. Snow caps on the cylindrical storage tanks next to the blood-red timber fish oil works built on pilings. A single olive drab 1940s German Opel Blitz lorry, canvas cover, following a packed snow track towards a wooden checkpoint gate, cold exhaust hangs in the air. A thin wisp of dark smoke rises vertically behind it. A spark of muted orange from the mill fire inside. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

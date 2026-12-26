@@ -86,6 +86,14 @@ function fallbackBriefing(game, def) {
 
 async function startMission(game, id) {
   showScreen('none');
+  // Direct links have no menu in front of the scene. Show the same dispatch
+  // over the build without starting a campaign or waiting for optional audio.
+  if (game.hud?.showsBriefing && game.hud.loading) {
+    const ok = await game.hud.loading.run({ missionId: id, brief: true, direct: true },
+      () => game.loadMission(id).then(() => true));
+    if (!ok) showScreen('title');
+    return;
+  }
   try {
     await game.loadMission(id);
   } catch (err) {
@@ -94,9 +102,7 @@ async function startMission(game, id) {
     return;
   }
   if (!game.hud?.showsBriefing) fallbackBriefing(game, game.missionDef);
-  // (no loading card on this path — a ?mission= link —: the work that waits for one to close, engine/post-load.js —
-  // the bodies' HD textures, the spoken lines, the talking portraits — starts with the briefing, as after the menu's
-  // card, not at the first frame of play: M12 had 176 HD upgrades and its sounds still to do then)
+  // Fallback HUD without a loading card.
   loadScreenDown();
 }
 

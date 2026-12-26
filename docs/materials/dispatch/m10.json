@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:24:07.560939+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-m10.png",
+    "bytes": 7554506,
+    "sha256": "6c223204bb25f10406678e657ad908795ac12d7992979fe2797e3c4756bf9955"
+  },
+  "master": {
+    "file": "m10.webp",
+    "bytes": 1258894,
+    "sha256": "94a4a7f719d72d938c0db54dd4dc0b2ed40d880c29301dbc2b2de3b62d4088df"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. El Agheila airfield in occupied Libya, autumn 1942. Three-quarter nose of a parked unmarked vintage Junkers Ju 52 transport aircraft, distinctive corrugated metal skin, three radial piston engines and stationary two-bladed propellers, one on the blunt nose and one on each wing. Tail low on the ground. A canvas windsock and low hangars, a worried airman in a brown leather flying helmet seen from behind a wire fence, morning haze over the desert landing strip. No markings. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

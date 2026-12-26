@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:27:39.321090+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-m11c.png",
+    "bytes": 7427174,
+    "sha256": "8d01f49e48d138dd5e602a6c396c8b368297ad48477c77d5fa9f0104caff7997"
+  },
+  "master": {
+    "file": "m11.webp",
+    "bytes": 1160042,
+    "sha256": "037461ed45e4dfe31f5b165a2b299ff73ffb4821570758cb4417cd55e41b3f30"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Libya, the Maradah oil oasis, December 1942. Four black riveted steel lattice oil derricks with platforms at the top over the palms and the brilliant hot sands in the middle distance, all four standing tall fully visible and widely separated at irregular distances. White hand-built pump shack, tidy short rows of steel oil drums. View from the deck of a captured dark Afrika Korps sand coloured Sd.Kfz. 251/1 armoured halftrack. Lower right glimpse just a little of the lip of a battered sloping steel armour shield around the muzzle of a period MG34 and a coil of heavy hawser, no people and no other vehicles. Faint wind-lifted sand, hard intense noon light against pale turquoise sky. No modern beam pumps. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

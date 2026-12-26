@@ -205,13 +205,13 @@ export function oxbloodLUT(stops = OXBLOOD_STOPS) {
   return lut;
 }
 
-/**
- * Missions with a baked loading-card still (S14: assets/ui/loading/<id>.webp, tools/ui/bake_mission_stills.mjs — a
- * graded engine render of the mission's signature spot). Listed, not probed: a mission without one never requests it.
- */
-export const LOADING_STILLS = new Set(Array.from({ length: 22 }, (_, i) => `m${String(i).padStart(2, '0')}`));
+/** Mission dispatch art packed by tools/ui/dispatch.mjs. Never probe unknown save IDs. */
+export const LOADING_STILLS = new Set([
+  ...Array.from({ length: 22 }, (_, i) => 'm' + String(i).padStart(2, '0')),
+  'b00', ...Array.from({ length: 8 }, (_, i) => 'e0' + (i + 1)),
+]);
 
-/** Theatres with a baked B1s backdrop still (assets/ui/diorama/<theater>.webp, the same baker). */
+/** Theatres with a baked B1s backdrop still (assets/ui/diorama/<theater>.webp, tools/ui/bake_mission_stills.mjs). */
 export const STILL_THEATERS = ['temperate', 'snow', 'desert', 'coast'];
 
 /** The B1s still of a theatre (temperate stands in for one without its own). */

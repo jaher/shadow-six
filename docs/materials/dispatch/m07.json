@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:24:47.663508+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-m07.png",
+    "bytes": 7440278,
+    "sha256": "c76db2a7a9b4e2408be55248ff54227fff37f671bcc782235afb2e02ab1bea2c"
+  },
+  "master": {
+    "file": "m07.webp",
+    "bytes": 1117320,
+    "sha256": "2dce0aa3e8d4ccf6fd9db0603f37e11d6a8cd9ea5c43d56f6ac39cc3a5f30664"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Arendal harbour on an icy still winter night in February 1942. Two dark long WWII German Type VII submarines alongside one another, a wet black conning tower and taut aerial leads in profile against amber light inside the concrete U-boat pens. View from a wet timber pier with a coil of rope. Snow blows across the glare of a single searchlight beam, icy navy reflections across glacial blue water in the lower half. One small empty wooden rowing boat. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

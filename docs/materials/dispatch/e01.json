@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:28:16.863133+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-e01.png",
+    "bytes": 8741340,
+    "sha256": "285de2606e51c8f5bbe87f500e740527caa3b861f130375725b285597e800d51"
+  },
+  "master": {
+    "file": "e01.webp",
+    "bytes": 1737994,
+    "sha256": "c2400ca8dc8adbf4807994a0fc78bd8084c8927d5acf3d2768932182a096f234"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. September 1943 in the Puglia countryside. A stone masseria with whitewashed trulli, conical grey stone roofs, old twisted olive trees and low dry stone walls. A small wooden intercept hut beside a tall lattice radio mast and a field-grey German wireless lorry in the yard. Watch from behind an olive trunk, close rocks, golden slant of light across drought-blanched fields and dust suspended in hot air. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

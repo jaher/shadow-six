@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:25:19.142913+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-m19.png",
+    "bytes": 8139602,
+    "sha256": "f7f3e28d7c641f810f1d552dfbcda9dc50757a351eb091da5d187882910973fa"
+  },
+  "master": {
+    "file": "m19.webp",
+    "bytes": 1407994,
+    "sha256": "75ed8a796665c5fa809c79ce9cb06c1747f5cf59adbb9b8ffa3f33248fa45776"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. During the Ardennes counteroffensive in December 1944, a heavy cloud of diesel exhaust as a column of Panzer III tanks with narrow tracks, six road wheels and long guns drives toward the camera across a long dark riveted steel through-truss bridge on tall stone piers over the Maas river in Belgium. Low oblique view from below on ice-slick stones. Leafless poplars, rusting wreckage, steel grey light and winter haze against muddy water. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

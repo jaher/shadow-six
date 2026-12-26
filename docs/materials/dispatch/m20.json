@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:25:19.550658+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-m20.png",
+    "bytes": 8132506,
+    "sha256": "4e58321b97cf920b47d5622a9ff8329597a7a606473ebd735c0ac022214d10bd"
+  },
+  "master": {
+    "file": "m20.webp",
+    "bytes": 1388824,
+    "sha256": "f8eb46c40f95bf74242b6c6981a90c4ce2d554221677fa4bd35f2e76080a9697"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. At a German coal-mining works in Oldenburg in January 1945, three upright slender black and white WWII A4 V-2 rockets with pointed noses and short fins stand separately on ground-level firing tables amongst pine trees. Mine headframe, coal carts and cables on the left. A dark canal in the foreground with a flat-bottomed rowing boat. Winter frost on rails and thin steam in the icy dawn, minute figures in greatcoats. No gantry or modern launch facility. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

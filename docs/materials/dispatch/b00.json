@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:26:41.881912+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-b00.png",
+    "bytes": 7443165,
+    "sha256": "e110192655d6c5186c0f053fd901b72cd10ff49896acf8ef9deef3c3878640ea"
+  },
+  "master": {
+    "file": "b00.webp",
+    "bytes": 1138220,
+    "sha256": "83c04b69784573aa7900a190b43452e18756b6dfc96228354ab2ce65cca4a812"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. British clandestine operations training station beside an English estuary in 1943. A green canvas rucksack with leather straps, coiled hemp rope, steel grappling hook and binoculars on a battered wooden jetty beside a small moored open rowing boat, a canvas-covered obstacle course with a climbing wall and telegraph poles on a green slope beyond. Light rain clearing, pearly reflections in a narrow inlet. A trainee in khaki crossing behind. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

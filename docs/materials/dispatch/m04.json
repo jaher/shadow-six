@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:23:08.465329+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-m04.png",
+    "bytes": 8041965,
+    "sha256": "7c2b0478c5f2c2a26eb896bd040dbbfd2e484c5a2c57816b9e3cd2cc363f9680"
+  },
+  "master": {
+    "file": "m04.webp",
+    "bytes": 1430116,
+    "sha256": "beaa1ae16290e6b49df2e437b491eafb9852ba6e58248a2222d7a841409fb0e9"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. March 1941 outside Trondheim. A sentry bundled into a heavy wool greatcoat with a German steel helmet, seen as a tiny silhouette on the broad double staircase to the grand porch of a requisitioned late Victorian Norwegian white timber villa, black staff car parked at the steps. Evening light through high dark spruce trees. A half open wood gate, tracks leading in fresh snow. In the distance through the trees a glimpse of the dark blue fjord. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

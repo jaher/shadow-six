@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:27:10.515639+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-m18.png",
+    "bytes": 7199107,
+    "sha256": "98a4fbcb07b60aabdeced5af337040ad82b245a2c9f6ccdd622935c830cdb326"
+  },
+  "master": {
+    "file": "m18.webp",
+    "bytes": 1025898,
+    "sha256": "45513881e7c153e01c02f73128a2dd6b3fc15fa8e9153cf8dde3b9beda8944b1"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Alsatian wine village near Colmar the hour before dawn in late November 1944. Looking from the dark arch of a passage down a wet cobbled street to a makeshift wooden prison pen in a half-timbered courtyard, five distant men in worn civilian coats standing close together under one guarded yellow lamp. A pale thread of light in a deep blue sky over steep tiled roofs. Soft wreaths of breath, still fog in the vineyard beyond. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

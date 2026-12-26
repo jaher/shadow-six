@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:31:11.297723+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-e05.png",
+    "bytes": 7806483,
+    "sha256": "759da9e87817fde6d96a837c9bdc5b7457eb377a2872c3ce835bb99ef82e341b"
+  },
+  "master": {
+    "file": "e05.webp",
+    "bytes": 1320088,
+    "sha256": "929b5e960931839dd6a8ffb51e9141cccabeb49b0f0d81660558edfde5a2b180"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. A bleak rocky island off Bornholm in October 1944. The lowered timber drawbridge passes under the arched sally port of a squat brick and granite sea fort, rusty iron chains. Tall radio masts rising from the far battery. A small black rubber boat with oars drawn into the shelter of a rocky cove in the foreground. Baltic spray whipped over dark rocks, copper late autumn grass and a bruised sky with light breaking at sea. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

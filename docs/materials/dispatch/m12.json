@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:24:09.205185+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-m12.png",
+    "bytes": 7662319,
+    "sha256": "bb511d59d6ea45be99e68d48c2fd8c54b5ccbdb0414a4d06f103fd1762018576"
+  },
+  "master": {
+    "file": "m12.webp",
+    "bytes": 1290746,
+    "sha256": "ef9778d31cf642eabacc844bda2bc13a0cd7b329d97b85de1f13626a0dd7e485"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Old city of Tunis just before sunset, March 1943. View over an aged white limewashed parapet and a terracotta water jar towards a warren of connected flat roofs. A little iron barred cell window faces a tiled courtyard guarded by a soldier in field grey. A blue shutter, burnt sienna awnings, narrow arches, distant minaret and the bay of Tunis picked out in the sun. One low taut rope runs to a neighbouring roof. Suspenseful empty streets. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

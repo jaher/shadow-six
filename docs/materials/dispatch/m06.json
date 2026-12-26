@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:24:45.722115+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-m06.png",
+    "bytes": 7416932,
+    "sha256": "7058363154cf915e8559e641fc0d59cf6a1bb8fd7e13cb3e1bb5d3712c053f25"
+  },
+  "master": {
+    "file": "m06.webp",
+    "bytes": 1258320,
+    "sha256": "56611fc698d9168e92bff27e47c4c98c3d2697583bdde8ca13e9bfe53584dacd"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Sápmi tundra in the midnight sun in May 1941. Low viewpoint looking past the trackside ballast and steel rails at the long profile of an immense German K5 railway artillery piece, a very long thick dark barrel raised slightly on a massive carriage bridging two huge multi-axle rail bogies. A single small figure in field grey gives the scale. Loose netting over the camp at the far edge of silver birches in bud, lingering snow on distant low fells. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

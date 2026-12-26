@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:24:07.006920+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-m09.png",
+    "bytes": 7530301,
+    "sha256": "b14e04821dce311c8a31450ce10ab23f1ec72ac2c51e55aa79c97b261f4c4b55"
+  },
+  "master": {
+    "file": "m09.webp",
+    "bytes": 1196502,
+    "sha256": "8d898c7ac73ae4c71e9ccd286cc043fb229d06eabb5a3359fb2e4ff6153d589e"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. German command post at Bab el Qattara in the desolate Egyptian desert in October 1942. Low sandbagged concrete bunker with long slit embrasure dug into the slope below a lattice radio aerial and canvas command tents. Observe from the lee of an ochre eroded limestone outcrop. One compact sand-coloured German Panzer II with short tiny gun moving across the foreground. Sand in suspension in the hot white sun, wires against bleached sky. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:28:17.953154+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-e02.png",
+    "bytes": 7204367,
+    "sha256": "36c1b437ba928d60da0223a6b50e39fd59b022c038ca05e69774b0305c7771a0"
+  },
+  "master": {
+    "file": "e02.webp",
+    "bytes": 1101176,
+    "sha256": "6f11db284400126eaac58f78bf29529c54fe1da391e705ba5c448c70ee12992e"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Naples during the September uprising 1943, in the blue hour of a strict curfew. A steep narrow staircase descends past a terracotta palazzo, green shutters and washing on lines towards the dark harbour and Vesuvius. A WWII searchlight at a roof parapet cuts diagonally across drifting wood smoke. In the centre a single man in a soft cloth flat cap peers from the shadow of a passageway at a parked radio van, amber glints on worn stone. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

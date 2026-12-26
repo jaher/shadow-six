@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:36:24.591217+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-e06.png",
+    "bytes": 7323817,
+    "sha256": "7431402d620aee61caa09e12efab165a2790ef5009a19ccc112818fbd8af5efe"
+  },
+  "master": {
+    "file": "e06.webp",
+    "bytes": 1068802,
+    "sha256": "e31913b2b30501c262d1810bbda3eb2501296299e6dfd075f7feb847aeca5b19"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. German Baltic ferry port frozen over, January 1945. A sealed rusty brown timber railway goods wagon waits on steel rails running down a ferry slip straight to the ice. Looking from below the pier towards the watchman's small searchlight tower silhouetted against warm industrial lamp glow, dark brick warehouses, chains and derricks. Thin plates of cracked ice with dark water between them, blowing powdered snow rising in the beam of a searchlight. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

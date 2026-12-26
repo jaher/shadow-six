@@ -1,0 +1,32 @@
+Map	Title	Subject	Source and prompt	Credits	Runtime bytes	Delta bytes	Desktop and fold	Matched frames
+m00	Sandbox	River crossing	m00.json	0.75	148496	8286	Reviewed	m00-{desktop,fold}-{before,final}.png
+m01	Baptism of Fire	Norwegian signal station	m01.json	0	155184	14804	Reviewed	m01-{desktop,fold}-{before,final}.png
+m02	A Quiet Blow-Up	Depot and escape lorry	m02.json	0	142294	6192	Reviewed	m02-{desktop,fold}-{before,final}.png
+m03	Reverse Engineering	Sysen dam	m03.json	0	160786	14606	Reviewed	m03-{desktop,fold}-{before,final}.png
+m04	Restore Pride	Headquarters villa	m04.json	0.75	154134	6314	Reviewed	m04-{desktop,fold}-{before,final}.png
+m05	Blind Justice	Radar array	m05.json	0.75	143276	84084	Reviewed	m05-{desktop,fold}-{before,final}.png
+m06	Menace of the Leopold	Railway gun	m06.json	0	161408	11190	Reviewed	m06-{desktop,fold}-{before,final}.png
+m07	Chase of the Wolves	Submarine pens	m07.json	0	135626	-952	Reviewed	m07-{desktop,fold}-{before,final}.png
+m08	Pyrotechnics	Barrel store	m08.json	0.75	148584	3286	Reviewed	m08-{desktop,fold}-{before,final}.png
+m09	A Courtesy Call	Communications post	m09.json	0.75	151304	18450	Reviewed	m09-{desktop,fold}-{before,final}.png
+m10	Operation Icarus	Airfield	m10.json	0.75	144160	51118	Reviewed	m10-{desktop,fold}-{before,final}.png
+m11	In the Soup	Four derricks	m11.json	0.75	160750	16754	Reviewed	m11-{desktop,fold}-{before,final}.png
+m12	Up on the Roof	Tunis rooftops	m12.json	0.75	159272	50694	Reviewed	m12-{desktop,fold}-{before,final}.png
+m13	David and Goliath	Battleship bow	m13.json	0	148236	57760	Reviewed	m13-{desktop,fold}-{before,final}.png
+m14	D-Day Kick Off	Coastal gun	m14.json	0	139428	22786	Reviewed	m14-{desktop,fold}-{before,final}.png
+m15	Paris Burning	Seine and patrol launch	m15.json	0	160888	25960	Reviewed	m15-{desktop,fold}-{before,final}.png
+m16	The End of the Butcher	Canal and garden	m16.json	0	139632	-2112	Reviewed	m16-{desktop,fold}-{before,final}.png
+m17	Stop Wildfire	Truss bridge	m17.json	0	149778	9640	Reviewed	m17-{desktop,fold}-{before,final}.png
+m18	Before Dawn	Prison yard	m18.json	0	156480	14210	Reviewed	m18-{desktop,fold}-{before,final}.png
+m19	The Force of Circumstance	Armour on the bridge	m19.json	0.75	156746	41780	Reviewed	m19-{desktop,fold}-{before,final}.png
+m20	Frustrate Retaliation	V2 launch site	m20.json	0.75	157884	77526	Reviewed	m20-{desktop,fold}-{before,final}.png
+m21	Operation Valhalla	Castle	m21.json	0.75	151592	53520	Reviewed	m21-{desktop,fold}-{before,final}.png
+b00	BCD Sandbox	Boat training	b00.json	0.75	155124	155124	Reviewed	b00-{desktop,fold}-{before,final}.png
+e01	Dry Stone	Puglia listening station	e01.json	0	148806	148806	Reviewed	e01-{desktop,fold}-{before,final}.png
+e02	Curfew	Palazzo searchlight	e02.json	0	160440	160440	Reviewed	e02-{desktop,fold}-{before,final}.png
+e03	Winter Quarters	Riding school	e03.json	0	154404	154404	Reviewed	e03-{desktop,fold}-{before,final}.png
+e04	Black Rain	Colliery	e04.json	0	153364	153364	Reviewed	e04-{desktop,fold}-{before,final}.png
+e05	Cold Iron	Island fort	e05.json	0	161670	161670	Reviewed	e05-{desktop,fold}-{before,final}.png
+e06	Thin Ice	Sealed wagon	e06.json	0	137390	137390	Reviewed	e06-{desktop,fold}-{before,final}.png
+e07	White Out	Cable car	e07.json	0.75	148418	148418	Reviewed	e07-{desktop,fold}-{before,final}.png
+e08	Lights Out	Waterfront extraction	e08.json	0.75	145662	145662	Reviewed	e08-{desktop,fold}-{before,final}.png

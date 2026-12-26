@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:25:53.722175+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-m13.png",
+    "bytes": 7139158,
+    "sha256": "d3906e8d7c53e24fcda9b0042cd39edd13c0aa091c774287d6b459ffb669dd4d"
+  },
+  "master": {
+    "file": "m13.webp",
+    "bytes": 1034354,
+    "sha256": "7208388c2af82c4aee0baaffc6eb1cd2cae62de13a194fa67759b56be583ff51"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. The locks at Le Havre, France, May 1944. From water level beside the riveted wet steel hatch of a tiny midget submarine, the towering dark bow, anchor and two massive forward gun turrets of a German battleship in the lock loom over the viewer, opposite the oil tanks and black lattice cranes of the French docks. Very early morning sea mist catching silver light, tiny amber points of dock lights mirrored on deep green water. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

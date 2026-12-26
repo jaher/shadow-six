@@ -91,3 +91,14 @@ Run `python3 docs/materials/oxide.py --inspect /tmp/oxide`. The recipe checks th
 The diffuse colour and normal tiles are 512² over 63 cm, about 813 texels per metre. Packed linear occlusion, roughness and metalness share one 256² tile. Only the diffuse map is sRGB. The geometry registers position in the vehicle's rest frame before the doors, axles or hull move. Surface gradients from the three projections perturb one view-space normal. Use the unposed derivatives for mip choice, with the relief fading from 9 to 43 mm per pixel. Colour and material channels remain at distance. GPU compression uses the engine's device selection.
 
 These WebPs total 185,076 bytes. In a fresh output directory the mean absolute errors after decoding were 4.49, 2.99 and 8.62 respectively on the 0–255 scale. Check the recessed parts of the wheels and plate at oblique angles on a physical handset before closing this review.
+
+## Mission loading illustrations
+
+The [31 dispatches](dispatch/pages.tsv) have individual sources, prompts, timestamps and Higgsfield receipts in `dispatch/<id>.json`. The accompanying WebP is the source master, encoded once from the original PNG using libwebp quality 93 with compression level 6 and yuv420p. Retain the original PNGs separately in the local `29-dispatch/sources` gallery. The 39,622,934 bytes of masters stay outside the web build. Repack all pages or specify one or more mission IDs after the command.
+
+```sh
+node tools/ui/dispatch.mjs --out=/tmp/dispatch-test
+diff -qr /tmp/dispatch-test assets/ui/loading
+```
+
+Set `FFMPEG` to an ffmpeg executable with libwebp if required. Scaling preserves aspect and crops to the central 1260 × 1000. The packer bounds high-frequency grain in busy foliage to keep quality at 65 or above. Encoder versions can change the exact bytes. Only the selected operation requests an illustration. Theatre stills and the drawn Europe chart remain available if decoding fails. The older engine still baker now writes its mission studies to its raw directory to protect the illustrations.

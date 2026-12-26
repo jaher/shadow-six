@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:24:06.630329+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-m08.png",
+    "bytes": 7619192,
+    "sha256": "cad97b38c436f57616b29878e74a03a57831a9deb471c6fdf7816088fdc0e572"
+  },
+  "master": {
+    "file": "m08.webp",
+    "bytes": 1292588,
+    "sha256": "14458e16b693187286aa19a5510364a4068c293b4468c67794cea783decda2e9"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Forward Afrika Korps fuel depot in Egypt west of El Alamein in October 1942. A stack of weathered fuel drums under a torn strip of camouflage net in the shadowed foreground. Two large battered cylindrical storage tanks on concrete footings, a spidery ladder and raised water reservoir behind. One small open sand-coloured military car on a timber crossing. Late afternoon dry apricot light, fine sand lifted by wind and a great bank of approaching dust. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

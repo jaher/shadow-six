@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:23:09.101661+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-m05.png",
+    "bytes": 7922621,
+    "sha256": "b82fe4ac976598ed22d31a6c11560a7a22c578690eac5e28039a312bed467c60"
+  },
+  "master": {
+    "file": "m05.webp",
+    "bytes": 1392336,
+    "sha256": "e7bdab27d4312e8b5e169228e675c3fc1c817871972db0dc0762820142ea2222"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Herdla island above the North Sea in a cold gale, Norway May 1941. A rectangular lattice mattress antenna grid of the early Freya radar system atop its stout revolving pedestal shelter, on a windswept granite summit streaked with last snow and heather. One little red cable car on a pair of taut black lines disappearing into the snowy gully below the station. Sunlight breaks through jagged slate storm clouds at sea beyond. No modern dishes. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

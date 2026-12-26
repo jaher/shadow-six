@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:17:20.520749+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-m15.png",
+    "bytes": 7849494,
+    "sha256": "47cf0b74d5fa2e4dea576c362b6d6f1e03b08fa42a7e16c256182efc57e4d233"
+  },
+  "master": {
+    "file": "m15.webp",
+    "bytes": 1311020,
+    "sha256": "84ac6627887d6a3cf0c1d76b05c7e937be74721dc3ea15a751fbc782842a55dc"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Paris, a tense late afternoon in August 1944. From the dark sandstone steps of a Seine quay a single British raider in a dark green beret and worn field jacket, seen from behind with a canvas haversack, looks towards the unmistakable full silhouette of the Eiffel Tower over a low stone bridge. One low, dark 1940s river patrol launch sends a silver wake into the reflections. Limestone apartment buildings and plane trees glowing in rays of slanting amber sunlight, a faint smoke column beyond the rooftops. A city holding its breath. No modern skyline or tourist crowds. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

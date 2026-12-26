@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:29:44.423645+00:00",
+  "credits": 0,
+  "original": {
+    "file": "plate-e03.png",
+    "bytes": 7610500,
+    "sha256": "ed12b4daf8e256e1a1d2b7d13c37ae5a82927feb8987d14a792ebc0f7887cc33"
+  },
+  "master": {
+    "file": "e03.webp",
+    "bytes": 1135062,
+    "sha256": "ca2811f51c4aba4cfcd2838934312253a19f3427d861ec66bfc4ba66065c3d4e"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. A German wireless listening post in a Bohemian manor riding school by the Elbe, April 1944. Wide arches of a former stable house open onto a muddy cobbled yard, tall mounted gable roof and a lattice radio mast. A dark chestnut horse in the foreground stable doorway, saddlery on a wooden rail, glimpse of a flat wooden cable ferry in the silver river beyond the orchard. Soft light under low clouds and delicate white spring blossom. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}

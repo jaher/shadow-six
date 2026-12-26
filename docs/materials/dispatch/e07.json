@@ -1,0 +1,17 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T11:26:41.628394+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "plate-e07.png",
+    "bytes": 7598215,
+    "sha256": "4bc220d26eb566a610f67cb214ebdfe62a60a17c9cb7b8f712121dd9dcc9fbb6"
+  },
+  "master": {
+    "file": "e07.webp",
+    "bytes": 1251286,
+    "sha256": "3052f3d3fb4d3ef4389e097e7701b6fea5b343b3b2966e59ad86c285ec2d7908"
+  },
+  "prompt": "An original full bleed frame from a prestige Second World War feature shot on location with practical scenery. Austrian Alps, morning high in the Ötztal in March 1945. A small enclosed crimson 1930s cable car hanging on steel cables over a dizzying icy drop approaches a station perched by an alpine summit hotel. A snowbound military convoy of three dark canvas lorries parked in a hairpin bend below. Icicles, sun hard on the snow above the clouds, blowing spindrift threatening a whiteout, lone dark figure for scale. Compose across the image in three depth planes. Keep all essential action within the middle two thirds and centre the main silhouette just to the right of centre, with a subdued shadow on the far left. A readable icon at small size, convincing physically real light and period 1940s details under magnification. 40mm spherical lens at human height, restrained colour negative with deep cool charcoal shadows and honey highlights, very fine film grain. It must look like genuine colour photography. One unbroken landscape photograph only. No lettering, writing, logos, symbols, titles, watermarks, poster panels, borders, modern kit, graphic treatment, painterly strokes or CGI."
+}
