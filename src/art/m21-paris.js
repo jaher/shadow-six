@@ -5718,31 +5718,14 @@ async function buildParisLivingCity(world, parking) {
         workers: 0,
         season: { autumn: 0.08, dull: 0.34 },
       });
-      // Keep leaf-card interior shading deep (low emissive 0.06 so sunlit outer edges contrast crisply against shaded inner crown clusters!)
-      const touchedLeafMats = new Set();
-      g.traverse((o) => {
-        if (!o.isMesh) return;
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        for (const mt of mats) {
-          if (!mt || touchedLeafMats.has(mt)) continue;
-          if (mt.alphaTest && mt.alphaTest > 0.1) {
-            touchedLeafMats.add(mt);
-            if (mt.color) mt.color.setHex(0xe8f0d6);
-            if (mt.emissive) {
-              mt.emissive.setHex(0x222e18);
-              mt.emissiveIntensity = 0.06;
-            }
-            if (typeof mt.roughness === 'number') mt.roughness = Math.min(mt.roughness, 0.86);
-            mt.needsUpdate = true;
-          }
-        }
-      });
-      const cam = world.camera || (typeof window !== 'undefined' ? window.shadowSix?.camera : null);
-      veg.update(0.016, cam);
+      // This park is outside the terrain’s forest update. Keep the sun
+      // direction in view space. Wind still follows the shared field.
+      const previous = world.nearDressing;
+      world.nearDressing = (camera, time, dt = 0) => {
+        previous?.(camera, time, dt);
+        veg.update(dt, camera);
+      };
       world._m21Vegetation = veg;
-      if (world.onBelTick) {
-        world.onBelTick(() => veg.update(0.05, world.camera || (typeof window !== 'undefined' ? window.shadowSix?.camera : null)));
-      }
     } catch (err) {
       console.warn('[m21-paris] official createVegetation failed:', err);
     }
@@ -6725,8 +6708,8 @@ async function buildParisLivingCity(world, parking) {
     const parked = parkedCars(), previous = world.nearDressing;
     addVehicleReleaser(parked.dispose);
     parked.guards(g, parking.posts, world);
-    world.nearDressing = (camera, time) => {
-      previous?.(camera, time);
+    world.nearDressing = (camera, time, dt) => {
+      previous?.(camera, time, dt);
       parked.frame(camera, world, parking.stones);
     };
     for (let i = 0; i < vehiclePlacements.length; i++) {

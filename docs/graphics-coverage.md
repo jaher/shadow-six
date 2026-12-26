@@ -35,11 +35,11 @@ Mild groups the temperate day missions, from the thaw through the winter offensi
 | Roads, paving and soil | I | I | I | I | I | I | Grazing road detail and repeated sand |
 | Snow, sand and shorelines | I | I | I | I | I | · | M03 banks and M14 waterline |
 | Rock and cliff | I | I | I | I | · | I | Stretched granite caps and distant mountain repetitions |
-| Trunks and branching | U | U | U | U | I | U | Ground contact, bark projection, root flare |
-| Crowns and leaf clusters | U | U | U | U | U | U | M07 needles, M21 plane and chestnut crowns |
+| Trunks and branching | I | I | I | I | I | U | Recheck narrow forks, low palm stubs and root-to-paving contact |
+| Crowns and leaf clusters | I | I | I | I | I | U | M07 comb shapes against sky, M16 oak at the near plane, M21 distant twigs |
 | Shrubs and hedges | U | U | U | U | U | U | M11 dry thorns and spherical Paris topiary |
 | Grass, lawns and understorey | I | I | I | I | I | I | Check boots, sparse snow cover and dune grass |
-| Flowers, vines and ivy | U | U | U | U | U | U | Simplified Paris beds, inspect walls and winter ivy |
+| Flowers, vines and ivy | U | U | I | I | U | U | New meadow flowers. Check yarrow florets, Paris beds, wall growth and winter ivy |
 | Crops and reeds | U | U | U | U | U | U | M16 fields, E04 riverbank |
 | Litter, fallen wood and stumps | U | U | U | U | U | U | M04 and M20 forest floors |
 | Water and ice | I | I | I | I | I | · | M07 reflections, E06 ice and foam contact |
@@ -169,6 +169,23 @@ Species are from the terrain planting plan using authored points, forest footpri
 | E06 | apple, ash, beech, birch, oak, plane, spruce | winter |
 | E07 | beech, oak, scots pine, spruce | winter |
 
+### Tree and wildflower checks, increment 17
+
+The controlled comparisons use M21 horse chestnut 206730 and plane 203853, M07 spruce 705 and Scots pine 713, M11 date palms 1103 and 1101, M16 oak 2672818558 and birch 3937203677. These eight trees are unique, outside the instanced forest. The M20, M16 and M01 forest test separately checks prototype draws and shadow copies. No dense forest or night scene has reached the photographic bar.
+
+| High sample | Trunk p95 stretch before → after | Remaining issue |
+|---|---|---|
+| M21 park and street | 2.98 → 1.32, 3.90 → 1.32 | Some thin branches still break up against the sky. The large park hedge masks the tree foot |
+| M07 spruce and Scots pine | 8.96 → 1.36, 8.77 → 1.18 | Snow still looks thin from some angles below the boughs |
+| M11 palms | 3.52 → 1.30, 3.52 → 1.31 | Close fruit can show chords. A low frond crosses the trunk near the fence. A full rectangular tile still covers each narrow blade at 7.19× |
+| M16 oak and birch | 4.63 → 1.43, 4.07 → 1.27 | Blurred leaves inside the oak. Birch measurement precedes the local flake warp |
+
+The local mapping file measures triangle area in the generated 3D mesh and UVs at the full 512 px tile size. It groups woody surfaces by flex, so some stiff stems and roots count with trunks. The branch p95 reaches 3.85×. M11 had 796 collapsed blade triangles across the two trees and has zero in this capture. Inspect the checker alongside the original-colour material. Albedo, normal and coverage share their sampling coordinates but the rendered density still depends on the mip level and streaming state.
+
+A separate roof-clearance check on M01 spruce 102 keeps the hanging tips above the obstruction without shedding their triangles. A low ring shape and exposed sticks are visible in the south view.
+
+The five M16 close views follow yarrow, clover, poppy, daisy and buttercup. Rounded heads now move with the stems. Yarrow still resembles a single daisy. Sawn tips on dry grass, the Paris lawn edge, roadside hedges, coastal grass, small crops and reeds need dedicated inspection. The shared leaf material touches some shrub and ivy cards. Those classes remain open until their own review.
+
 ## Material and mapping audit
 
 First survey on 7da0e34e, with follow-ups on Paris parking and near characters. The Low checker records visible mapped pixels across the 116 views. Density is approximate base texels per metre at mip zero. Stretch is the ratio of the two surface sampling scales, p95 across the sampled area. Thin trim and degenerate cap UVs can dominate small samples. The targets below are review goals for important surfaces, with separate finer detail at close range. A texture slot by itself provides no assurance of natural shading.
@@ -185,7 +202,7 @@ C denotes sRGB colour. N, R, M and A denote linear normal, roughness, metalness 
 | Eiffel and painted iron | CNRMA | 200 / 256+ | 1.45× | Small sample, mostly stone. Need the iron lattice at grazing angles |
 | Roads, paving and kerbs | Mixed procedural, CN and CNRMA | 232 / 256+ | 1.09× | Mapped subset only. Inspect long streets for repeating groups |
 | Ground, cliffs and snow | CNR blend plus detail, CNRMA rock | 181 / 192+ | 1.72× | Snow boulder 34.15×, rock 8.18×. Check steep faces and snow margins |
-| Trees and scrub | Bark CN, alpha-tested foliage and needle arrays with normal and coverage data | pending / 256+ | pending | Inspect bark circumference, leaf edges and translucency |
+| Trees and scrub | Trunks CN with R from pigment and normal variation. Leaf CN, coverage, vein roughness and vertex AO | 774–2182 trunks, 294–719 leafy sprays / 256+ | 1.18–1.43× trunks | Eight unique High trees below. Scrub, fruit skin and shadow transitions need closer inspection |
 | Grass and crops | Procedural plus Paris lawn CNRMA | 400 / 192+ | 1.00× | Lawn only. Card and blade mapping needs separate sampling |
 | Furniture and props | Mainly CNRMA | 210 / 256+ | 13.17× | Tarred logs 181× and wood 27.5×. Separate cap UVs and align grain |
 | Water and ice | Flow, surface normals and reflection passes | procedural | pending | Limited mesh coverage. Inspect reflection and shore stability in motion |
@@ -207,7 +224,7 @@ Use unscaled screen height to separate visibility from the dynamic render buffer
 | Moving vehicles | Library 0/2 switch centred at zoom 0.75 | ±5% per intact or wreck visual | Keep the cab and tyre silhouettes through the remaining hard switch |
 | Facades and buildings | Library 2/1/0 centred at zoom 0.4/0.8 plus preset bias | ±5% at each edge | Address the M13 quay silhouette, M16 dormer and M11 roof at the single remaining change |
 | Eiffel, stone and props | Static detail plus local curved surfaces on eligible meshes | Curves enter at 12 m and leave beyond 15 m | Check thin lattice and subdivision outlines |
-| Trees and scrub | Unique trees and instanced copies chosen by budget. Offscreen shadow detail dithers across 12 m | Continuous shadow band | Check close crown coverage and the edge of the shadow frustum |
+| Trees and scrub | Unique trees and instanced copies by budget. Offscreen shadow detail dithers across 12 m. Twig width follows projected size and bypasses dynamic resolution | Continuous, radius increase capped at 32 mm. Date density from preset, no zoom switch | Check the outer shadow band, coarse needles and narrow twigs in motion |
 | Lawns, ground, ice and water | Shader-dependent ramps, texture mips and reflection passes | Per pass | Compare normals, edge coverage and reflection cadence |
 | Wire and barbs | Ribbon width and twist use local pixel size. The second set of barbs fades across 14–18 mm/px, the remainder across 30–45 mm/px | 1 mm/px outside both fades | A whole chunk drops only when its nearest tip is clear. Inspect highlights in motion and very oblique coils |
 | Camera, selection and haze | Long lens with matched framing, blended fog density and a smooth ring fade over the first 65% of travel | Reversible, no threshold | Recheck the first perspective frame as building and actor bands change |
@@ -243,4 +260,6 @@ Use at least four asset classes from at least three missions per comparison shee
 | 14, explosions | M03 rolled truck and bunker, M11 fuel drums, E02 shell and M21 grenade in both views | Isolated debris silhouettes, pressure interacting with plants, reflections over water and ice |
 | 15, zoom | M13 quay and waterline, M21 kiosk, truck and roof, M07 shadow and Sapper, M08 Sniper and wire. Same camera endpoints on three presets | M13 ship and drums in motion, M08 chain reaction. Inspect the canted railings and shadows on the road |
 | 16, equipment and zoom | M21 pack and cuff, M07 helmet, M03 tactical silhouettes, M11 cap, M13 sightline, M16 rifle, M08 prone grip, E02 Spy. Low hover strips include the M08 truck and M16 roof | M13 detonation from the quay and M08 linked barrels in motion. Review vegetation and unoccupied transport next |
-| Due next | Trees, understorey and moving vehicles | M07 conifers, M21 park, M11 scrub, M16 woods, M14 dunes, E01 orchards and M20 forest floor |
+| 16, motion | M13 Sapper on the quay and M08 Sniper at the fuel depot | Ship railings, shed detail change and truck glass |
+| 17, trunks, crowns and wildflowers | M21 quay from the street and park, M07 harbour above and below the boughs, M11 fruit and trunk, M16 paper bark and five wildflowers. All four include shoulder and tactical. Five more views at the M01 tree behind the building | Inspect dark twigs, wetness and snow against sky, interior leaf cards and cut grass tips |
+| Due next | Ground cover and hedges, then military and moving vehicles | M16 dry grass, M21 park, M11 scrub, M14 dunes, E01 orchards, M20 forest floor and the M08 truck |

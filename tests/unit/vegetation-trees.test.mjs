@@ -1,7 +1,7 @@
 /** Trees, shrubs, hedges and palms (docs/vegetation.md pass 2): species architecture, seasons, forests, interaction. */
 import { test, assert } from './lib.mjs';
 import * as THREE from 'three';
-import { generateTree, GeoAcc, TREE_QUALITY, SPECIES, LEAF_LAYERS, useThree } from '../../src/art/terrain/treegen.js';
+import { generateTree, GeoAcc, TREE_QUALITY, SPECIES, BARK_LAYERS, LEAF_LAYERS, useThree } from '../../src/art/terrain/treegen.js';
 import { treePlacement, VARIANT_SPECIES, TREE_TYPES } from '../../src/art/terrain.js';
 import { vegetationProfile, treeSeason } from '../../src/art/terrain/veg-profile.js';
 import { fillForest, inPoly, hedgerowPlacements } from '../../src/art/terrain/forest-fill.js';
@@ -100,6 +100,58 @@ test('trees: palms have pinnate fronds of separate leaflets, a dead skirt someti
   for (let i = 0; i < town.leaf.count; i++) assert.equal(town.leaf.info[i * 4], pl, 'town palms are pruned (no dead skirt)');
   const ripe = gen('date_palm', 4, { dates: true }).bark.count, unripe = gen('date_palm', 4, { dates: false }).bark.count;
   assert.ok(ripe >= unripe, 'date bunches add geometry when ripe');
+});
+
+test('trees: bark joins on whole turns and follows narrowing trunks', () => {
+  for (const species of ['spruce', 'birch', 'plane', 'date_palm']) {
+    const { bark } = gen(species, 705);
+    const uv = bark.uv;
+    const point = (i) => new THREE.Vector3().fromArray(bark.p, i * 3);
+    const widths = [];
+    // Each trunk ring starts at u = 0. The next tube restarts both coordinates.
+    for (let a = 0; a < bark.count;) {
+      let b = a + 1;
+      while (b + 1 < bark.count && uv[2 * b + 2] !== 0) b++;
+      assert.ok(point(a).distanceTo(point(b)) < 1e-8, species + ': closed trunk seam');
+      assert.ok(Number.isInteger(uv[2 * b]) && uv[2 * b] >= 1);
+      if (b + 1 >= bark.count || uv[2 * b + 3] === 0) break;
+      widths.push(point(a).distanceTo(point(b + 1)) / (uv[2 * b + 3] - uv[2 * a + 1]));
+      a = b + 1;
+    }
+    assert.ok(widths.length > 2 && widths.every((x) => x > 0 && Number.isFinite(x)));
+    assert.ok(Math.min(...widths) < 0.8 * Math.max(...widths), species + ': shorter grain near narrow sections');
+  }
+});
+
+test('trees: date detail stays in the wood batch without moving the crown or reseeding the fronds', () => {
+  const marker = BARK_LAYERS.indexOf('palm') + 0.25;
+  const hasDates = (b) => b.info.some((v, i) => i % 4 === 0 && v === marker);
+  for (const [tier, detail, budget] of [['low', 1, 16000], ['medium', 2, 30000], ['high', 3, 36000]]) {
+    const q = { ...TREE_QUALITY[tier], palmDetail: detail };
+    const bare = gen('date_palm', 4, { dates: false }, q);
+    const control = gen('date_palm', 4, { dates: true }, TREE_QUALITY[tier]);
+    const { bark, leaf, info } = gen('date_palm', 4, { dates: true }, q);
+    assert.deepEqual(info, control.info, tier + ': same height, crown and trunk radii');
+    assert.deepEqual(leaf.p, bare.leaf.p, tier + ': fruit never displaces a frond');
+    assert.ok(leaf.count > 0.9 * control.leaf.count && leaf.count < control.leaf.count);
+    for (let i = 0; i < leaf.count; i += 4) {
+      const p = new THREE.Vector3().fromArray(leaf.p, 3 * i);
+      assert.ok(p.distanceTo(new THREE.Vector3().fromArray(leaf.p, 3 * (i + 3))) > 0.001, 'no collapsed tip');
+    }
+    assert.ok(!hasDates(bare.bark) && !hasDates(control.bark) && hasDates(bark));
+    assert.ok((bark.idx.length + leaf.idx.length) / 3 <= budget, tier + ': bounded palm geometry');
+    const point = (i) => new THREE.Vector3().fromArray(bark.p, i * 3);
+    const normal = new THREE.Vector3();
+    for (let t = 0; t < bark.idx.length; t += 3) {
+      const [a, b, c] = bark.idx.slice(t, t + 3);
+      if (bark.info[4 * a] !== marker) continue;
+      assert.equal(bark.info[4 * b], marker);
+      assert.equal(bark.info[4 * c], marker);
+      const p = point(a);
+      const face = point(b).sub(p).cross(point(c).sub(p)).normalize();
+      assert.ok(face.dot(normal.fromArray(bark.n, a * 3)) > 0.75, 'smooth outward normals including both caps');
+    }
+  }
 });
 
 test('trees: seasons follow the date (M17–M20 bare, M15/M16 green with late-summer fading, desert evergreen)', () => {

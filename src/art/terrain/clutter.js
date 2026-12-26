@@ -26,35 +26,61 @@ function stoneGeo(seed) {
   return g;
 }
 
-function flowerGeo(petals, stemH, headR, cup = 0.5) {
-  const parts = [];
-  const stem = new THREE.CylinderGeometry(0.004, 0.005, stemH, 3, 1, true); stem.translate(0, stemH / 2, 0);
-  const head = new THREE.CircleGeometry(headR, petals * 2); head.rotateX(-Math.PI / 2);
-  const pa = head.attributes.position;
-  for (let i = 1; i < pa.count; i++) { // scalloped petal outline, petals rising into a cup (3D head, not a disc)
-    const x = pa.getX(i), z = pa.getZ(i), a = Math.atan2(z, x);
-    const k = 0.6 + 0.4 * Math.abs(Math.cos((a * petals) / 2));
-    pa.setX(i, x * k); pa.setZ(i, z * k); pa.setY(i, headR * k * cup);
+function flowerGeo(petals, stemH, headR) {
+  const stem = new THREE.CylinderGeometry(0.004, 0.005, stemH, 6, 1, true);
+  stem.translate(0, stemH / 2, 0);
+  stem.deleteAttribute('uv');
+  stem.setAttribute('aHead', new THREE.BufferAttribute(new Float32Array(stem.attributes.position.count), 1));
+  // A domed centre, cupped poppies and buttercups, shallower rays on
+  // daisies and yarrow. The small flowers still use a single triangle fan.
+  const cup = petals < 7, lobes = petals === 16 ? 10 : petals;
+  const stride = cup ? 9 : petals === 8 ? 6 : 5;
+  const sides = lobes * stride, head = new THREE.BufferGeometry();
+  const centre = cup ? 0 : headR * 0.42;
+  const positions = [0, centre, 0], pigment = [0.25], index = [];
+  for (const row of cup ? [0.54, 1] : [1]) {
+    const start = pigment.length;
+    for (let i = 0; i < sides; i++) {
+      const a = Math.PI * 2 * i / sides;
+      const lip = Math.sin(Math.PI * (i % stride) / stride);
+      const depth = petals === 12 ? 0.58 : cup ? 0.24 : 0.17;
+      const radius = headR * row * (1 - depth * (1 - lip ** 0.58) * row) * (1 + 0.06 * Math.cos(3 * a));
+      const y = headR * (cup ? 0.68 * row * row : 0.14) * (0.82 + lip * 0.18 + 0.12 * Math.sin(2 * a));
+      positions.push(Math.cos(a) * radius, y, -Math.sin(a) * radius);
+      pigment.push(0.25 + 0.75 * row * (0.79 + 0.21 * lip));
+      const j = start + i, k = start + (i + 1) % sides;
+      if (start === 1) index.push(0, j, k);
+      else index.push(j - sides, j, k, j - sides, k, k - sides);
+    }
   }
-  head.rotateX(0.25); head.translate(0, stemH, 0); head.computeVertexNormals();
-  // two stem leaves (lanceolate, rising) so a flower is a plant, not a lollipop
-  const lv = [];
+  head.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  head.setAttribute('aHead', new THREE.Float32BufferAttribute(pigment, 1));
+  head.setIndex(index);
+  head.rotateX(0.28); head.translate(0, stemH, 0); head.computeVertexNormals();
+  // Bring the tip of the stem right up under the tilted receptacle.
+  const tip = stem.attributes.position;
+  for (let i = 0; i < tip.count; i++) {
+    if (tip.getY(i) > stemH * 0.5) tip.setXYZ(i, tip.getX(i), stemH + centre * Math.cos(0.28), tip.getZ(i) + centre * Math.sin(0.28));
+  }
+  // A curved lanceolate pair. The negative range shades the leaf tips.
+  const leaves = new THREE.BufferGeometry(), lv = [], marks = [], li = [];
   for (const [y, a] of [[0.25, 0.4], [0.5, 3.6]]) {
-    const c = Math.cos(a), sn = Math.sin(a), L = stemH * 0.32, w = headR * 0.35 + 0.004;
-    lv.push([0, stemH * y, 0], [c * L * 0.5 - sn * w, stemH * (y + 0.08), sn * L * 0.5 + c * w], [c * L, stemH * (y + 0.2), sn * L], [c * L * 0.5 + sn * w, stemH * (y + 0.08), sn * L * 0.5 - c * w]);
+    const c = Math.cos(a), sn = Math.sin(a), L = stemH * 0.36;
+    const first = marks.length;
+    for (let j = 0; j <= 4; j++) {
+      const t = j / 4, w = Math.sin(t * Math.PI) * (headR * 0.46 + 0.005) + 0.0008;
+      for (const side of [-1, 1]) {
+        lv.push(c * L * t - sn * w * side, stemH * (y + 0.13 * t + 0.1 * t * t) + w * side * 0.16, sn * L * t + c * w * side);
+        marks.push(-t);
+      }
+      const i = first + 2 * j;
+      if (j) li.push(i - 2, i - 1, i, i, i - 1, i + 1);
+    }
   }
-  const leaves = new THREE.BufferGeometry();
-  leaves.setAttribute('position', new THREE.Float32BufferAttribute(lv.flat(), 3));
-  leaves.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); leaves.computeVertexNormals();
-  for (const g of [stem, head]) { g.deleteAttribute('uv'); parts.push(g); }
-  parts.push(leaves);
-  // colour: stem green (0), head uses instance colour (1) → encode with a vertex attribute
-  const cs = new Float32Array(stem.attributes.position.count).fill(0), ch = new Float32Array(head.attributes.position.count).fill(1);
-  ch[0] = 0.5; // darker centre
-  stem.setAttribute('aHead', new THREE.BufferAttribute(cs, 1)); head.setAttribute('aHead', new THREE.BufferAttribute(ch, 1));
-  leaves.setAttribute('aHead', new THREE.BufferAttribute(new Float32Array(8), 1));
-  const m = mergeSimple(parts);
-  return m;
+  leaves.setAttribute('position', new THREE.Float32BufferAttribute(lv, 3));
+  leaves.setAttribute('aHead', new THREE.Float32BufferAttribute(marks, 1));
+  leaves.setIndex(li); leaves.computeVertexNormals();
+  return mergeSimple([stem, head, leaves]);
 }
 
 /**
@@ -214,7 +240,10 @@ export function* createClutterG(ctx, q, group, U = null) {
     fMat.onBeforeCompile = (sh) => {
       sh.vertexShader = 'attribute float aHead;\nvarying float vHead;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHead = aHead;');
       sh.fragmentShader = 'varying float vHead;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb = vHead < 0.25 ? vec3(0.05, 0.09, 0.02) : vHead < 0.75 ? diffuseColor.rgb * 0.35 + vec3(0.12, 0.09, 0.0) : diffuseColor.rgb;`);
+        vec3 stalk = mix(vec3(0.037, 0.070, 0.012), vec3(0.15, 0.24, 0.038), -vHead);
+        vec3 pollen = mix(vec3(0.074, 0.021, 0.006), vec3(0.68, 0.34, 0.022), smoothstep(0.02, 0.34, diffuseColor.g));
+        vec3 ray = diffuseColor.rgb * (0.65 + 0.49 * vHead);
+        diffuseColor.rgb = vHead <= 0.0 ? stalk : mix(pollen, ray, smoothstep(0.39, 0.51, vHead));`);
     };
     windClutter(fMat, U, 0.16, 0.4, 'clutterFlowerW'); // thin stems: a soft bend
     const nF = Math.round(W * D * 2.2 * dens);
@@ -233,7 +262,7 @@ export function* createClutterG(ctx, q, group, U = null) {
       const n = list.reduce((k, q) => k + q[2], 0);
       if (!n) continue;
       const hm = (f.h[0] + f.h[1]) / 2;
-      const im = new THREE.InstancedMesh(flowerGeo(f.petals, hm, f.r / 0.6, 0.9), fMat, n);
+      const im = new THREE.InstancedMesh(flowerGeo(f.petals, hm, f.r * 1.14 / 0.6), fMat, n);
       let i = 0;
       list.forEach(([x, z, ok]) => {
         const h = f.h[0] + (f.h[1] - f.h[0]) * r();

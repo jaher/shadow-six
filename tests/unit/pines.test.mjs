@@ -159,3 +159,19 @@ test('pines: a hard floor (crown lifted over an obstacle) lifts a sagging limb w
     assert.equal(under, 0, `spruce ${seed}: no wood under the floor beyond the trunk`);
   }
 });
+
+test('pines: raised tips stay clear of a roof without losing the hanging combs on M01 spruce 102', () => {
+  const tree = { scale: 10 / 14, crownBase: 5.4 };
+  const roof = { y: 4.75, r: 0.35 };
+  for (const preset of ['high', 'medium', 'low']) {
+    const plain = gen('spruce', 102, preset, tree);
+    const raised = gen('spruce', 102, preset, { ...tree, clear: [...WALK, roof] });
+    assert.deepEqual(raised.n.idx, plain.n.idx, preset + ' retains every spray');
+    assert.deepEqual(raised.n.uv, plain.n.uv, preset + ' preserves needle mapping');
+    for (let i = 0; i < raised.n.count; i++) {
+      const y = raised.n.p[i * 3 + 1];
+      assert.ok(y >= roof.y, preset + ' has a tip at ' + y);
+      assert.ok(Number.isFinite(raised.n.n[i * 3 + 1]));
+    }
+  }
+});
