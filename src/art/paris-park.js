@@ -7,7 +7,9 @@ const rim = .22, bed = .146, cell = 16;
 
 function distance(bay, x, z) {
   const dx = x - bay.cx, dz = z - bay.cz;
-  return Math.max(Math.abs(dx * bay.c - dz * bay.s) - bay.w * .5, Math.abs(dx * bay.s + dz * bay.c) - bay.d * .5);
+  const u = Math.abs(dx * bay.c - dz * bay.s), v = Math.abs(dx * bay.s + dz * bay.c);
+  if (bay.radius) return bay.octagon ? Math.max(u, v, (u + v) * Math.SQRT1_2) - bay.radius : Math.hypot(u, v) - bay.radius;
+  return Math.max(u - bay.w * .5, v - bay.d * .5);
 }
 
 /** Raised dressing rests on the highest point sampled by the terrain drape.
@@ -22,10 +24,16 @@ export function parkSurface(world, bays, gravel) {
     bay.s = s;
     bay.paths = [];
     for (const path of bay.grp.children) {
-      if (path.material !== gravel || path.position.y <= 0 || path.geometry?.type !== 'BoxGeometry') continue;
-      const { width, depth } = path.geometry.parameters;
+      if (path.position.y <= 0 || (path.material !== gravel && !path.userData.parkStep)) continue;
+      const { width, depth, height, radialSegments, radiusTop } = path.geometry.parameters;
+      const octagon = radialSegments === 8;
+      const radius = octagon ? radiusTop * Math.cos(Math.PI / 8) : radiusTop;
       const a = rotY + path.rotation.y;
-      bay.paths.push({ cx, cz, w: width, d: depth, c: Math.cos(a), s: Math.sin(a), y: path.position.y + .02 });
+      const { x, y, z } = path.position;
+      bay.paths.push({
+        cx: cx + c * x + s * z, cz: cz + c * z - s * x, y: y + height * .5,
+        w: width, d: depth, radius, octagon, c: Math.cos(a), s: Math.sin(a),
+      });
     }
     const rx = (Math.abs(c * w) + Math.abs(s * d)) * .5 + .6;
     const rz = (Math.abs(s * w) + Math.abs(c * d)) * .5 + .6;
@@ -45,7 +53,12 @@ export function parkSurface(world, bays, gravel) {
     if (local) for (const b of local) {
       const d = distance(b, x, z);
       if (d > rim + (point ? 0 : .23)) continue;
-      for (const p of b.paths) if (distance(p, x, z) < 0) h = Math.max(h, b.grp.position.y + p.y);
+      for (const p of b.paths) {
+        const edge = distance(p, x, z);
+        if (edge > (point ? 0 : .19)) continue;
+        const rise = (p.y - bed) * (point ? 1 : 1 - THREE.MathUtils.smoothstep(edge, .04, .19));
+        h = Math.max(h, b.grp.position.y + bed + rise);
+      }
       if (point) {
         // A tread samples the actual top at many points, without the
         // support margin used for one character's pair of boots.

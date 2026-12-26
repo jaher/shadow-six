@@ -2,8 +2,8 @@
  * Ground-cover archetype meshes (docs/vegetation.md §3.1, §3.7): 10 seeded tuft shapes for the instanced grass system
  * instead of two. Every archetype is real 3D (curved blades, cupped forb leaves, seed panicles, reed stems with leaf
  * ribbons and plumes), shares one vertex layout and one material:
- *   position, normal, aBlade (t root→tip used for wind + shading, side -1/0/1 for sub-pixel widening, lateral xz),
- *   aPart (0 blade / leaf, 1 seed head / plume / awn).
+ *   position, normal, aBlade (t root→tip used for wind + shading, signed half-width in metres, lateral xz),
+ *   aPart (0 blade / leaf, 1..2 spikelet base → tip).
  * @module terrain-b/grass-arch
  */
 import * as THREE from 'three';
@@ -34,7 +34,7 @@ function blade(B, o) {
       const ww = w * (1 - t * taper);
       B.pos.push(cx - lx * ww, y, cz - lz * ww, cx + lx * ww, y, cz + lz * ww);
       B.nor.push(nX, 0.35, nZ, nX, 0.35, nZ);
-      B.bl.push(tw, -1, lx, lz, tw, 1, lx, lz);
+      B.bl.push(tw, -ww, lx, lz, tw, ww, lx, lz);
       B.part.push(part, part);
     } else {
       B.pos.push(cx, y, cz); B.nor.push(nX, 0.35, nZ); B.bl.push(tw, 0, lx, lz); B.part.push(part);
@@ -43,17 +43,23 @@ function blade(B, o) {
   for (let s = 0; s < seg - 1; s++) { const i = base + s * 2; B.idx.push(i, i + 1, i + 3, i, i + 3, i + 2); }
   const i = base + (seg - 1) * 2; B.idx.push(i, i + 1, i + 2);
   // returns the tip so seed heads can hang from it
-  return { x: bx + dx * lean * h, z: bz + dz * lean * h, y: y0 + h * (1 - droop), dx, dz };
+  return { bx, bz, y0, h, lean, dx, dz, droop, seg };
 }
 
-/** Small triangle (seed spikelet / plume barb / awn) hanging from p in direction (dx, dy, dz). */
-function barb(B, p, d, len, w, t, part = 1) {
+/** A seed, widest just below its attachment, tapering into an awn.
+ * aPart carries the distance down the awn so the base never flutters. */
+function barb(B, p, d, len, w, t) {
   const base = B.pos.length / 3;
-  const lx = -d[2], lz = d[0], ll = Math.hypot(lx, lz) || 1;
-  B.pos.push(p[0] - lx / ll * w, p[1], p[2] - lz / ll * w, p[0] + lx / ll * w, p[1], p[2] + lz / ll * w,
-    p[0] + d[0] * len, p[1] + d[1] * len, p[2] + d[2] * len);
-  for (let k = 0; k < 3; k++) { B.nor.push(d[0] * 0.3, 0.8, d[2] * 0.3); B.bl.push(t, 0, lx / ll, lz / ll); B.part.push(part); }
-  B.idx.push(base, base + 1, base + 2);
+  const ll = Math.hypot(d[0], d[2]) || 1, lx = -d[2] / ll, lz = d[0] / ll;
+  for (const [u, side] of [[0, 0], [.35, -1], [.35, 1], [1, 0]]) {
+    const lift = side ? len * .067 : 0;
+    B.pos.push(p[0] + d[0] * len * u + lx * side * w, p[1] + d[1] * len * u + lift,
+      p[2] + d[2] * len * u + lz * side * w);
+    B.nor.push(d[0] * .3, .8, d[2] * .3);
+    B.bl.push(t, w * side, lx, lz);
+    B.part.push(1 + u);
+  }
+  B.idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
 }
 
 /** Cupped, ovate leaf (forbs: plantain, clover, dock seedlings): 3 rows × 3 columns, edges raised, rising `elev`. */
@@ -77,14 +83,25 @@ function leaf(B, o) {
   }
 }
 
-/** Grass panicle: spikelets along the top of a stem tip, nodding outward (seed heads, drinn awns). */
-function panicle(B, tip, h, n, len, r, droopy = 0.6) {
+/** Match the piecewise stem, including the quadratic wind weights at its
+ * knots. Attaching to the straight line below its tip left floating seeds. */
+function onStem(stem, t) {
+  const a = Math.floor(t * stem.seg) / stem.seg;
+  const t2 = a * a + (t - a) * (2 * a + 1 / stem.seg);
+  const reach = stem.lean * stem.h * t2;
+  return [stem.bx + stem.dx * reach, stem.y0 + stem.h * (t - stem.droop * t2), stem.bz + stem.dz * reach, Math.sqrt(t2)];
+}
+
+/** Spikelets along the top of a stem, nodding outward. Reeds have
+ * longer, narrower awns than grain and desert grasses. */
+function panicle(B, tip, n, len, r, droopy = 0.6, tilt = tip) {
   for (let k = 0; k < n; k++) {
-    const f = k / n, y = tip.y - f * h * 0.22;
+    const f = k / n, p = onStem(tip, 1 - f * .22);
     const ang = r() * Math.PI * 2;
-    const d = [Math.cos(ang) * 0.6 + tip.dx * 0.5, -droopy * (0.3 + 0.7 * r()), Math.sin(ang) * 0.6 + tip.dz * 0.5];
+    const d = [Math.cos(ang) * 0.6 + tilt.dx * 0.5, -droopy * (0.3 + 0.7 * r()), Math.sin(ang) * 0.6 + tilt.dz * 0.5];
     const dl = Math.hypot(...d); d[0] /= dl; d[1] /= dl; d[2] /= dl;
-    barb(B, [tip.x - tip.dx * f * 0.02, y, tip.z - tip.dz * f * 0.02], d, len * (0.6 + 0.6 * r()), len * 0.22, 1 - f * 0.22);
+    const l = len * (.6 + .6 * r());
+    barb(B, p, d, l, len * (len > .1 ? .102 : .113), p[3]);
   }
 }
 
@@ -118,7 +135,7 @@ export const ARCHETYPES = {
     for (let k = 0; k < stems; k++) {
       const a = r() * Math.PI * 2, h = 0.5 + 0.32 * r();
       const tip = blade(B, { bx: Math.cos(a) * 0.03, bz: Math.sin(a) * 0.03, a, h, w: 0.0022, lean: 0.12 + 0.12 * r(), droop: 0.05, seg: 5, taper: 0.4 });
-      panicle(B, tip, h, 7, 0.035, r, 0.7);
+      panicle(B, tip, 7, 0.035, r, 0.7);
     }
   },
   forb(B, r) {
@@ -136,7 +153,7 @@ export const ARCHETYPES = {
     for (let k = 0; k < 3; k++) { // feathery awned heads above the fountain
       const a = r() * Math.PI * 2, h = 0.7 + 0.3 * r();
       const tip = blade(B, { bx: Math.cos(a) * 0.04, bz: Math.sin(a) * 0.04, a, h, w: 0.002, lean: 0.25, droop: 0.08, seg: 5, taper: 0.4 });
-      panicle(B, tip, h, 6, 0.06, r, 0.9);
+      panicle(B, tip, 6, 0.06, r, 0.9);
     }
   },
   // farmland (bocage.js fields): a drill-row clump of ripe wheat (upright stalks, nodding ears) and cut stubble
@@ -145,8 +162,9 @@ export const ARCHETYPES = {
     for (let k = 0; k < stalks; k++) {
       const a = r() * Math.PI * 2, rad = 0.05 * Math.sqrt(r()), h = 0.78 + 0.22 * r();
       const tip = blade(B, { bx: Math.cos(a) * rad, bz: Math.sin(a) * rad, a, h, w: 0.004, lean: 0.06 + 0.06 * r(), droop: 0.03, seg: 5, taper: 0.6 });
-      panicle(B, tip, h, 5, 0.075, r, 0.25);
-      blade(B, { bx: Math.cos(a) * rad, bz: Math.sin(a) * rad, y0: h * 0.35, a: a + 1.5, h: 0.22, w: 0.008, lean: 1.1, droop: 0.6, seg: 3, tOff: 0.35, tScl: 0.3 });
+      panicle(B, tip, 5, 0.075, r, 0.25);
+      const [bx, y0, bz, tOff] = onStem(tip, .35);
+      blade(B, { bx, bz, y0, a: a + 1.5, h: 0.22, w: 0.008, lean: 1.1, droop: 0.6, seg: 3, tOff, tScl: 0.3 });
     }
   },
   stubble: (B, r, n) => {
@@ -162,13 +180,12 @@ export const ARCHETYPES = {
       const leaves = 4 + ((r() * 3) | 0);
       for (let l = 0; l < leaves; l++) { // alternate leaf ribbons, arching out and drooping
         const tl = 0.18 + 0.6 * (l / leaves) + 0.05 * r(), la = a + (l % 2 ? Math.PI : 0) + (r() - 0.5) * 1.2;
-        const sx = bx + Math.cos(a) * lean * h * tl * tl, sz = bz + Math.sin(a) * lean * h * tl * tl;
-        blade(B, { bx: sx, bz: sz, y0: h * tl, a: la, h: 0.3 + 0.18 * r(), w: 0.011, lean: 1.4, droop: 0.75, seg: 3, tOff: tl, tScl: 0.25 });
+        const [sx, sy, sz, weight] = onStem(tip, tl);
+        blade(B, { bx: sx, bz: sz, y0: sy, a: la, h: 0.3 + 0.18 * r(), w: 0.011, lean: 1.4, droop: 0.75, seg: 4, tOff: weight, tScl: 0.25 });
       }
       // plume: a nodding, feathery panicle leaning to one side
       const side = a + (r() - 0.5);
-      const pt = { ...tip, dx: Math.cos(side), dz: Math.sin(side) };
-      panicle(B, pt, h, 9, 0.16, r, 0.75);
+      panicle(B, tip, 9, .16, r, .75, { dx: Math.cos(side), dz: Math.sin(side) });
     }
   },
 };

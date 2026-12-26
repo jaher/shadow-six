@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { test, assert } from './lib.mjs';
+import { test, assert, near } from './lib.mjs';
 import { surface, softBox } from '../../src/art/surface.js';
 import { parkSurface, grassPatch } from '../../src/art/paris-park.js';
 import { batchStreetBoxes } from '../../src/art/paris-batch.js';
+import { parisGarden } from '../../src/art/paris-garden.js';
 
 test('park: rotated rim, paths, turf and redrape affect drawing alone', () => {
   const grp = new THREE.Group(), gravel = new THREE.MeshStandardMaterial();
@@ -13,7 +14,6 @@ test('park: rotated rim, paths, turf and redrape affect drawing alone', () => {
   const groundY = () => .04, world = { groundY };
   const bay = { cx: 16, cz: 16, rotY: Math.PI / 2, grp, w: 12, d: 4 };
   const park = parkSurface(world, [bay], gravel);
-  const near = (a, b) => assert.ok(Math.abs(a - b) < .00001);
   near(park.ground(17, 17), .156);
   near(park.ground(16, 17), .172);
   near(park.ground(18, 17), .23);
@@ -27,6 +27,57 @@ test('park: rotated rim, paths, turf and redrape affect drawing alone', () => {
   near(park.ground(17, 17), .356);
   assert.equal(world.groundY, groundY);
   assert.equal(world.groundY(17, 17), .04);
+});
+
+test('park: offset soil and circular rims support boots after the bay turns', () => {
+  const grp = new THREE.Group();
+  const bed = new THREE.Mesh(softBox(2.5, .16, 1, .035));
+  bed.position.set(2, .185, .5);
+  bed.userData.parkStep = true;
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(.8, .85, .3, 40));
+  pot.position.set(-2, .19, .5);
+  pot.userData.parkStep = true;
+  grp.add(bed, pot);
+  const park = parkSurface({}, [{ grp, cx: 20, cz: 10, rotY: Math.PI / 2, w: 12, d: 6 }], null);
+  grp.position.y = .02;
+  near(park.ground(20.5, 8), .285);
+  assert.equal(park.grass(20.5, 8), -Infinity);
+  assert.equal(park.ground(21.1, 8, true), park.grass(22, 8));
+  assert.ok(park.ground(21.1, 8) > park.ground(21.1, 8, true));
+  near(park.ground(20.5, 12), .36);
+  assert.ok(park.ground(21.2, 12.7, true) < .2);
+});
+
+test('park: beds share indexed stems and petals without stray faces or colour bleed', () => {
+  const garden = parisGarden(), bed = new THREE.Group(), market = new THREE.Group();
+  bed.add(new THREE.Mesh(garden.cone, garden.box), new THREE.Mesh(garden.ball, garden.box));
+  garden.plant(bed, 0, .24, 1, 0xf26e56, 7, .2, .31);
+  const frame = garden.finish(bed);
+  garden.plant(market, 0, 1, 0, 0xfcfcfc, 4, .1, .25);
+  garden.bouquets();
+  const flower = bed.children.find(m => m.material.name === 'paris:bouquet');
+  const tips = bed.children.find(m => m.material.name === 'paris:shoots');
+  assert.equal(bed.children.length, 3);
+  assert.equal(flower.count, 7);
+  assert.equal(market.children.length, 1);
+  assert.equal(market.children[0].count, 4);
+  assert.equal(flower.geometry, market.children[0].geometry);
+  const { index, attributes: { veins, position } } = flower.geometry;
+  const tri = new THREE.Triangle();
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = index.array.subarray(i, i + 3);
+    assert.equal(veins.getX(a), veins.getX(b));
+    assert.equal(veins.getX(b), veins.getX(c));
+    tri.setFromAttributeAndIndices(position, a, b, c);
+    assert.ok(tri.getArea() > 0);
+  }
+  const cam = new THREE.PerspectiveCamera(), matrices = tips.instanceMatrix.array.slice();
+  for (let k = 0; k < 15; k++) {
+    cam.position.z = 3; frame(cam, k); assert.ok(tips.visible);
+    cam.position.z = 20; frame(cam, k); assert.ok(!tips.visible);
+    frame(new THREE.OrthographicCamera(), k); assert.ok(!tips.visible);
+  }
+  assert.deepEqual(tips.instanceMatrix.array, matrices);
 });
 
 test('park: one blade buffer, stable roots across retreat and re-entry', () => {

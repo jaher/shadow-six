@@ -37,10 +37,10 @@ Mild groups the temperate day missions, from the thaw through the winter offensi
 | Rock and cliff | I | I | I | I | · | I | Stretched granite caps and distant mountain repetitions |
 | Trunks and branching | I | I | I | I | I | U | Recheck narrow forks, low palm stubs and root-to-paving contact |
 | Crowns and leaf clusters | I | I | I | I | I | U | M07 comb shapes against sky, M16 oak at the near plane, M21 distant twigs |
-| Shrubs and hedges | U | U | U | U | U | U | M11 dry thorns and spherical Paris topiary |
+| Shrubs and hedges | U | I | U | U | I | U | M11 branch burial, the inner hedge surface in M21 and low woody hedge outlines in M16 |
 | Grass, lawns and understorey | I | I | I | I | I | I | Check boots, sparse snow cover and dune grass |
-| Flowers, vines and ivy | U | U | I | I | U | U | New meadow flowers. Check yarrow florets, Paris beds, wall growth and winter ivy |
-| Crops and reeds | U | U | U | U | U | U | M16 fields, E04 riverbank |
+| Flowers, vines and ivy | U | U | I | I | I | U | Shared Paris flower silhouette. Check yarrow florets, wall growth and winter ivy |
+| Crops and reeds | U | U | U | I | U | U | M16 reeds against the sky, wheat ears in the fields and E04 riverbank |
 | Litter, fallen wood and stumps | U | U | U | U | U | U | M04 and M20 forest floors |
 | Water and ice | I | I | I | I | I | · | M07 reflections, E06 ice and foam contact |
 | Sky and weather | I | I | I | I | I | I | Snow haze and visibly repeated distant forms |
@@ -90,7 +90,7 @@ Vehicle review follows vegetation. Check static and moving examples separately, 
 |---|---|---|---|
 | Parked passenger cars and lorries | I | M21, including 55 cars | Grille and plate detail, interior depth, wipers, lamps, sidecars and tyres at the kerb |
 | Cars, vans and motorcycles | U | M01 car, M04 motorcycle, M08 Horch, M12 Kübelwagen, M15 Citroën and E02 van | Glazing, drivers, steering, wheel rotation and reflections |
-| Cargo and fuel trucks | I | M03 comparison truck, M11 tanker and M16 mobile truck | Windscreens, steering, cabin shadows, loaded stance, snow and dust. Preserve the original blast control |
+| Cargo and fuel trucks | I | M03 comparison truck, M11 tanker and M16 mobile truck | M11 boot below closed door at (71.27, 32.56), windscreen, cabin shadows, loaded stance, snow and dust. Preserve the original blast control |
 | Military vehicles | I | M04 and M09 tanks, M07 half-track, M11 and M18 Sd.Kfz. | Track travel, mudguards, lights and hatch details. Inspect enemy patrols |
 | Rail and cable transport | U | M15 tram, M16 and E04 train, M05 and E07 cable car, M19 cart | Wheel and rail fit, window depth, interior and couplers |
 | Boats, rafts and ferry | U | M02 and M21 patrol boats, M07 rowboat, E03 ferry | Hull profile, reflections, moisture, deck props and wake |
@@ -186,6 +186,17 @@ A separate roof-clearance check on M01 spruce 102 keeps the hanging tips above t
 
 The five M16 close views follow yarrow, clover, poppy, daisy and buttercup. Rounded heads now move with the stems. Yarrow still resembles a single daisy. Sawn tips on dry grass, the Paris lawn edge, roadside hedges, coastal grass, small crops and reeds need dedicated inspection. The shared leaf material touches some shrub and ivy cards. Those classes remain open until their own review.
 
+### Ground detail, increment 18
+
+| Setting and evidence | Change | Still open |
+|---|---|---|
+| M21 Champ de Mars, stone beds, planter, fountain and florist | Merge the hedge bodies by bed. Share one folded flower mesh between 19 park and 9 market groups. Fill close silhouettes with wind-driven shoots. Correct the draw height on offset, rotated and round beds | Petal edge chords at macro distance, soil repetition and identical flower shapes. Bench and urn profiles, bare ground and sparse lawns |
+| M11 palm root, grass beside the tanker and two shrubs | Angle palm shoots away from the trunk. Use the current lens for stem size, round the leaf outline and anchor pairs of saltbush leaves on twigs | Thin stalks against sky still break up, and some lower leaves run under the sand |
+| M16 river, bridge approach, meadow, five flower controls | Match the curved stalk and wind weight at the joint of the seed and leaf. Taper the distant population continuously. Last pass's five wildflowers are controls | Rows of similar clumps, wide angular rosette leaves and broken lines where a reed turns edge on |
+| M07 harbour, margin and winter grass | Grass width follows pixel footprint at its own depth and frost still responds to the blade angle | Pale stem contrast, snow accumulation at the foot, hard bank edge |
+
+The ledger now has improvements somewhere in 31 of 35 classes and no campaign-wide photographic verdict. Entirely open rows are boats, trains and aircraft, roofs and interiors, hand tools and charges, and litter and fallen wood. Other rows still have open cells. The planted areas are visual only. Character soles and vehicle treads sample the support separately. The extra support in the M21 shoulder shot raises the live camera by 119 mm. A locked comparison holds both cameras at the corrected height.
+
 ## Material and mapping audit
 
 First survey on 7da0e34e, with follow-ups on Paris parking and near characters. The Low checker records visible mapped pixels across the 116 views. Density is approximate base texels per metre at mip zero. Stretch is the ratio of the two surface sampling scales, p95 across the sampled area. Thin trim and degenerate cap UVs can dominate small samples. The targets below are review goals for important surfaces, with separate finer detail at close range. A texture slot by itself provides no assurance of natural shading.
@@ -203,7 +214,8 @@ C denotes sRGB colour. N, R, M and A denote linear normal, roughness, metalness 
 | Roads, paving and kerbs | Mixed procedural, CN and CNRMA | 232 / 256+ | 1.09× | Mapped subset only. Inspect long streets for repeating groups |
 | Ground, cliffs and snow | CNR blend plus detail, CNRMA rock | 181 / 192+ | 1.72× | Snow boulder 34.15×, rock 8.18×. Check steep faces and snow margins |
 | Trees and scrub | Trunks CN with R from pigment and normal variation. Leaf CN, coverage, vein roughness and vertex AO | 774–2182 trunks, 294–719 leafy sprays / 256+ | 1.18–1.43× trunks | Eight unique High trees below. Scrub, fruit skin and shadow transitions need closer inspection |
-| Grass and crops | Procedural plus Paris lawn CNRMA | 400 / 192+ | 1.00× | Lawn only. Card and blade mapping needs separate sampling |
+| Grass and crops | Procedural blade folds and normals, Paris lawn CNRMA | 400 / 192+ | 1.00× | Lawn only. Blades use local width and stem position |
+| Paris planting | Boxwood and soil use sRGB colour, tangent slopes and packed linear cavity and roughness. Shoots, petals and desert leaf veins use local coordinates | Boxwood 685 and soil 233 / 192+ | Triplanar hedge, soil density at cap centres | Inspect the soil at the rim, the repeated hedge interior and the buckling near the tips of wide leaves |
 | Furniture and props | Mainly CNRMA | 210 / 256+ | 13.17× | Tarred logs 181× and wood 27.5×. Separate cap UVs and align grain |
 | Water and ice | Flow, surface normals and reflection passes | procedural | pending | Limited mesh coverage. Inspect reflection and shore stability in motion |
 | Sky, weather and FX | Environment, procedural sky and sprites | procedural | pending | Check horizon banding, fire sheets and billboard edges |
@@ -225,6 +237,7 @@ Use unscaled screen height to separate visibility from the dynamic render buffer
 | Facades and buildings | Library 2/1/0 centred at zoom 0.4/0.8 plus preset bias | ±5% at each edge | Address the M13 quay silhouette, M16 dormer and M11 roof at the single remaining change |
 | Eiffel, stone and props | Static detail plus local curved surfaces on eligible meshes | Curves enter at 12 m and leave beyond 15 m | Check thin lattice and subdivision outlines |
 | Trees and scrub | Unique trees and instanced copies by budget. Offscreen shadow detail dithers across 12 m. Twig width follows projected size and bypasses dynamic resolution | Continuous, radius increase capped at 32 mm. Date density from preset, no zoom switch | Check the outer shadow band, coarse needles and narrow twigs in motion |
+| Boxwood, flowers and grass | Hedge shoots grow between 8 and 3 m. Flower geometry is shared at all distances. Blade finish fades with projected width. Perspective grass density tapers over 14–52 mm/px from the view centre | Continuous. Cull the hedge tips wholly outside 8 m, after they retract. Grass chunks retain all partially faded ranks | Remaining dashes in tall grass, shimmer at shallow angles and repetitive shoots |
 | Lawns, ground, ice and water | Shader-dependent ramps, texture mips and reflection passes | Per pass | Compare normals, edge coverage and reflection cadence |
 | Wire and barbs | Ribbon width and twist use local pixel size. The second set of barbs fades across 14–18 mm/px, the remainder across 30–45 mm/px | 1 mm/px outside both fades | A whole chunk drops only when its nearest tip is clear. Inspect highlights in motion and very oblique coils |
 | Camera, selection and haze | Long lens with matched framing, blended fog density and a smooth ring fade over the first 65% of travel | Reversible, no threshold | Recheck the first perspective frame as building and actor bands change |
@@ -262,4 +275,6 @@ Use at least four asset classes from at least three missions per comparison shee
 | 16, equipment and zoom | M21 pack and cuff, M07 helmet, M03 tactical silhouettes, M11 cap, M13 sightline, M16 rifle, M08 prone grip, E02 Spy. Low hover strips include the M08 truck and M16 roof | M13 detonation from the quay and M08 linked barrels in motion. Review vegetation and unoccupied transport next |
 | 16, motion | M13 Sapper on the quay and M08 Sniper at the fuel depot | Ship railings, shed detail change and truck glass |
 | 17, trunks, crowns and wildflowers | M21 quay from the street and park, M07 harbour above and below the boughs, M11 fruit and trunk, M16 paper bark and five wildflowers. All four include shoulder and tactical. Five more views at the M01 tree behind the building | Inspect dark twigs, wetness and snow against sky, interior leaf cards and cut grass tips |
-| Due next | Ground cover and hedges, then military and moving vehicles | M16 dry grass, M21 park, M11 scrub, M14 dunes, E01 orchards, M20 forest floor and the M08 truck |
+| 17, motion | M07 Marine and harbour spruce, M11 Spy at the palms | Thin snow shelves, shoulder strap, crossing wire and coat |
+| 18, beds and field edges | M21 hedges, florist and boots, M16 bank, flower controls and prone Sniper, M11 Driver, truck, palm root and thorns, M07 Sapper and frozen ground. Tactical, shoulder and detail | Flower repetition, thin grass in motion, exposed edges on the planters and M11 cab |
+| Due next | Truck cabin, vehicle materials and motion, armour and harbour transport | M11 tanker and M08 truck, M16 wheel contact, E02 night van, M09 tracks, M13 ship. Revisit M14 dunes, E01 orchards and M20 forest floor |

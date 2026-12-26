@@ -2,7 +2,9 @@
 import { test, assert } from './lib.mjs';
 import * as THREE from 'three';
 import { seasonOf, vegetationProfile, GRASS_TYPES, GT, pickWeighted } from '../../src/art/terrain/veg-profile.js';
-import { ARCHETYPES, archetypeGeometry } from '../../src/art/terrain/grass-arch.js';
+import { ARCHETYPES, archetypeGeometry, blade, makeBuf, panicle } from '../../src/art/terrain/grass-arch.js';
+import { grassCoverage, grassFootprint } from '../../src/art/terrain/grass.js';
+import { stoneGeo } from '../../src/art/terrain/clutter.js';
 import { placeGround, clumpField, STRIDE } from '../../src/art/terrain/grass-place.js';
 import { SCRUB, scrubArchetype } from '../../src/art/terrain/scrub-geo.js';
 import { placeScrub, nebkhaField, SCRUB_KINDS } from '../../src/art/terrain/scrub.js';
@@ -42,6 +44,28 @@ test('veg: ≥ 8 grass archetypes, all real 3D (height ≥ 0.25 × width except 
   const reed = archetypeGeometry('reed', 9, 11); reed.computeBoundingBox();
   assert.ok(reed.boundingBox.max.y > 1.5, 'reeds are tall');
   assert.ok(Array.from(reed.attributes.aPart.array).some((v) => v === 1), 'reeds carry plumes');
+});
+
+test('veg: each seed grows from the curved stalk with matching wind displacement', () => {
+  const b = makeBuf();
+  const tip = blade(b, { bx: .1, bz: -.2, y0: .08, h: 2, a: 1.5, w: .004, lean: .31, droop: .2, seg: 5 });
+  const end = b.part.length;
+  panicle(b, tip, 9, .16, () => .32);
+  const centre = (k, axis) => {
+    const i = 6 * k + axis;
+    return k === tip.seg ? b.pos[i] : (b.pos[i] + b.pos[i + 3]) * .5;
+  };
+  for (let i = end; i < b.part.length; i += 4) {
+    assert.equal(b.part[i], 1);
+    assert.equal(b.part[i + 3], 2);
+    const weight = b.bl[i * 4] ** 2;
+    const k = Math.min(tip.seg - 1, Math.floor(Math.sqrt(weight) * tip.seg));
+    const fraction = (weight * tip.seg ** 2 - k * k) / (2 * k + 1);
+    for (let axis = 0; axis < 3; axis++) {
+      const point = (1 - fraction) * centre(k, axis) + fraction * centre(k + 1, axis);
+      assert.ok(Math.abs(b.pos[i * 3 + axis] - point) < 1e-8);
+    }
+  }
 });
 
 test('veg: weighted pick and clump field', () => {
@@ -108,6 +132,63 @@ test('veg: coast sand grows marram clumps above the strand; desert sand grows sp
   assert.ok(drinn > 5 && drinn < 64 * 48 * 0.1, `sparse drinn (${drinn})`);
 });
 
+test('veg: grass width follows depth and the current lens without inherited tactical bounds', () => {
+  const p = new THREE.PerspectiveCamera(55, 16 / 9, .1, 300), plane = new THREE.Vector4();
+  p.position.set(-3, 1.2, 4);
+  p.lookAt(4, 0, 4);
+  p.updateMatrixWorld();
+  const width = z => {
+    const root = new THREE.Vector3(0, 0, -z).applyMatrix4(p.matrixWorld);
+    return plane.dot(new THREE.Vector4(...root.toArray(), 1));
+  };
+  const stride = grassFootprint(p, 720, plane);
+  assert.ok(Math.abs(width(20) - 22 * stride) < 1e-7);
+  assert.ok(Math.abs(width(10) * 2 - width(20)) < 1e-7);
+  const a = plane.clone();
+  p.top = 400; p.bottom = -400;
+  grassFootprint(p, 720, plane);
+  assert.deepEqual(plane, a);
+  grassFootprint(new THREE.OrthographicCamera(-20, 20, 9, -9), 720, plane);
+  assert.equal(width(30), width(3));
+  assert.ok(Math.abs(width(10) - .0275) < 1e-7);
+});
+
+test('veg: a grass chunk retains all fading stems through zoom and skips fully faded ranks', () => {
+  const view = new THREE.Vector4(10, 20, 5, 1);
+  // 16 m chunks, shortest ground distance to this chunk at z = 20.
+  const fraction = (distance, slope) => grassCoverage(18 + distance, 20, view, slope);
+  assert.equal(fraction(0, .002), 1);
+  assert.equal(fraction(120, 0), .7);
+  assert.equal(fraction(6, .002), .7);
+  let last = .7;
+  for (let i = 6; i < 30; ++i) {
+    const f = fraction(i, .002);
+    assert.ok(f <= last && last - f < .04);
+    // Even the nearest stem has this much room in the chunk prefix.
+    for (const dx of [0, 4, 16]) {
+      const shader = .7 * (1 - .72 * THREE.MathUtils.smoothstep((i + dx) * .002, .014, .052));
+      assert.ok(f >= shader - 1e-8);
+    }
+    last = f;
+  }
+  assert.ok(last > 0 && last < .2);
+});
+
+test('veg: weathered pebbles share all above-ground edges at the old triangle budget', () => {
+  for (let seed = 31; seed <= 34; seed++) {
+    const { attributes: { position, normal }, index } = stoneGeo(seed);
+    assert.equal(index.count / 3, 80);
+    assert.ok(position.count < 50);
+    const edges = new Set();
+    for (let k = 0; k < index.count; k++) {
+      const a = index.getX(k), b = index.getX(k % 3 === 2 ? k - 2 : k + 1);
+      if (!edges.delete(b + ',' + a)) edges.add(a + ',' + b);
+      assert.ok(Math.abs(new THREE.Vector3().fromBufferAttribute(normal, a).length() - 1) < 1e-6);
+    }
+    for (const edge of edges) assert.ok(edge.split(',').every(i => position.getY(Number(i)) < 0));
+  }
+});
+
 test('veg: desert scrub archetypes are 3D volumes, ≤ 2k tris, and none lies flat', () => {
   for (const kind of SCRUB_KINDS) for (const seed of [1, 2]) {
     const A = scrubArchetype(kind, seed, 1);
@@ -115,6 +196,8 @@ test('veg: desert scrub archetypes are 3D volumes, ≤ 2k tris, and none lies fl
     assert.ok(tris > 150 && tris < 2000, `${kind}: ${tris} tris`);
     assert.ok(A.height >= 0.2 * 2 * A.radius, `${kind}: height ${A.height.toFixed(2)} ≥ 0.2 × width ${(2 * A.radius).toFixed(2)}`);
     assert.ok(A.sway.every((s) => s >= 0 && s <= 1));
+    assert.equal(A.leaf.length, A.sway.length * 2);
+    assert.equal(A.leaf.includes(3), kind === 'camelthorn' || kind === 'saltbush');
     assert.ok(!A.pos.some(Number.isNaN));
   }
   assert.ok(scrubArchetype('saltbush', 1, 0.4).idx.length < scrubArchetype('saltbush', 1, 1).idx.length, 'low preset trims leaves');

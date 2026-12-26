@@ -236,7 +236,15 @@ export function makePalms(h) {
       for (let k = 0; k < ns; k++) {
         const sa = r() * 6.28, base = V(Math.cos(sa) * (r0 + 0.35), 0.1, Math.sin(sa) * (r0 + 0.35));
         const nf = 6 + ((r() * 5) | 0);
-        for (let f = 0; f < nf; f++) frond(bark, leaves, base, sa + f * 2.39996, 0.9 - 0.12 * f + (r() - 0.5) * 0.3, 1 + 0.7 * r(), { ...o, f: 100 + f, dry: false });
+        // The young shoots emerge below the sand and fan away from the
+        // root flare. Preserve the structural generator and its random stream.
+        if (detail) base.y = -.075;
+        for (let f = 0; f < nf; f++) {
+          const turn = f * 2.39996;
+          const az = sa + (detail ? Math.atan2(Math.sin(turn), Math.cos(turn)) * .46 : turn);
+          const el = (detail ? 1.22 - .69 * f / (nf - 1) : .9 - .12 * f) + (r() - .5) * .3;
+          frond(bark, leaves, base, az, el, 1 + .7 * r(), { ...o, f: 100 + f, dry: false });
+        }
       }
     }
     return crown;

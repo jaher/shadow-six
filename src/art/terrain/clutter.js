@@ -11,17 +11,31 @@ import { makeBuf, leaf, blade, panicle } from './grass-arch.js';
 import { onDryLand, GROUND_SHORE_MARGIN } from '../../world/veg-shore.js';
 import { due, runSync } from '../../engine/slice.js';
 
-function stoneGeo(seed) {
-  const g = new THREE.IcosahedronGeometry(1, 1);
-  const r = rng(seed), p = g.attributes.position, v = new THREE.Vector3();
+/** Keep the 80-triangle budget. A shared ring, including its wrap edge,
+ * erodes as one surface instead of pulling adjacent facets apart. The
+ * submerged foot sits below the lowest point of the exposed stone. */
+export function stoneGeo(seed) {
+  const ring = 16, r = rng(seed), g = new THREE.BufferGeometry();
   const sx = 0.7 + 0.6 * r(), sz = 0.7 + 0.6 * r(), sy = 0.35 + 0.3 * r();
-  const bumps = [0, 1, 2].map(() => new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize());
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    let d = 1; for (const b of bumps) d -= Math.max(0, v.dot(b) - 0.55) * 0.9;
-    v.multiplyScalar(d * (0.9 + 0.2 * r()));
-    p.setXYZ(i, v.x * sx, Math.max(v.y * sy, -0.1), v.z * sz);
+  const phase = r() * 6.28, pos = [0, sy, 0], color = [1.04, 1.02, 1], index = [];
+  for (const angle of [.53, 1.03, 1.87]) {
+    const start = pos.length / 3;
+    for (let i = 0; i < ring; ++i) {
+      const a = i * Math.PI * 2 / ring;
+      const ridge = Math.sin(a * 3 + phase + .6 * angle);
+      const radius = Math.sin(angle) * (.98 + ridge * .086 + .04 * Math.sin(a * 5));
+      const y = sy * (Math.cos(angle) + ridge * .064);
+      pos.push(sx * radius * Math.cos(a), y, -sz * radius * Math.sin(a));
+      const shade = .62 + .38 * Math.max(0, y / sy) + .14 * r();
+      color.push(shade, shade, shade * (1 - ridge * .042));
+      const j = start + i, k = start + (i + 1) % ring;
+      if (start === 1) index.push(0, j, k);
+      else index.push(j - ring, j, k, j - ring, k, k - ring);
+    }
   }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+  g.setIndex(index);
   g.computeVertexNormals();
   return g;
 }
@@ -96,7 +110,7 @@ function rosetteGeo(seed, spike) {
   leaf(B, { a: r() * 6.283, L: 0.1, W: 0.022, elev: 1.25, curl: 0.12 });
   if (spike) { // seed spike: a stem with spikelets (dock / plantain)
     const tip = blade(B, { bx: 0, bz: 0, a: r() * 6.283, h: 0.32 + 0.12 * r(), w: 0.004, lean: 0.06, seg: 3, taper: 0.5 });
-    panicle(B, tip, 0.4, 8, 0.02, r, 0.2);
+    panicle(B, tip, 8, 0.02, r, 0.2);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
@@ -195,7 +209,7 @@ export function* createClutterG(ctx, q, group, U = null) {
   if (dens <= 0) return { update() {}, dispose() {} };
 
   // --- stones -----------------------------------------------------------------------------------------
-  const stoneMat = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0 });
+  const stoneMat = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, vertexColors: true });
   if (src === 'snow' && ctx.addSnowCover) ctx.addSnowCover(stoneMat, { amount: 0.8 });
   const stones = [[], [], [], []];
   const tries = Math.round(W * D * 1.6 * dens);
