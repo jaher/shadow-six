@@ -167,7 +167,7 @@ test('Paris parking bays clear lamps and parapets without removing a solid', asy
   const p = parisTraffic(), before = JSON.stringify(p.vehiclePlacements);
   assert.equal(p.vehiclePlacements.length, 136); // master kerb-parking fleet (m15-cars), 2 dropped vs graphics 138
   assert.equal(p.vehiclePlacements.filter(row => row[5] != null).length, 13);
-  assert.ok(p.occupied(198, 61.5)); // trunk formerly in the roof
+  assert.ok(p.occupied(195.02, 63.84)); // master kerb-parked kubelwagen centre
   assert.ok(p.occupied(136, 62));
   assert.ok(!p.occupied(136.44, 62.1, .18));
   assert.ok(p.landing(383, 147, 2.2, -Math.atan2(12, 28)));
