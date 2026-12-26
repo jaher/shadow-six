@@ -166,6 +166,19 @@ float atGrime = 0.0, atNrmK = 1.0, atRoughD = 0.0;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.9), dust * 0.35);
   atRoughD = (atGrime * 0.06 + dust * 0.08 - damp * 0.1 * uAtCfg.w) * k;
   atNrmK = 1.0 - 0.3 * dust;
+  // A smaller grain than the scanned tile, projected across seams. Match the cavities
+  // in colour, normal amplitude and roughness, using the noise already bound for grime.
+  float closeK = 1.-smoothstep(.008,.064,length(fwidth(wp)));
+  vec2 faceUV = mix(vec2(wp.x+wp.z,wp.y),wp.xz,up);
+  vec2 fx = dFdx(faceUV), fy = dFdy(faceUV);
+  if (closeK > 0.) {
+    vec4 pore = textureGrad(tAtNoise,faceUV*.73,fx*.73,fy*.73);
+    float wear = (pore.b-.5)*closeK;
+    float pits = smoothstep(.61,.86,pore.a)*closeK;
+    diffuseColor.rgb *= 1.+.49*wear-.29*pits;
+    atRoughD += .23*wear+.11*pits;
+    atNrmK *= 1.+.40*closeK+.21*pits;
+  }
 }
 `;
 // AT_ARM_RM / AT_ARM_AO: metalness / AO share the roughness map (one ARM texture): sampled once (3 taps on hex)

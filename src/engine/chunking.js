@@ -160,13 +160,21 @@ function cellOrder(geo, pos, mw, index, nIdx, nTri, groups, cell, cellZ) {
   const triChunk = new Int32Array(nTri);
   const P = pos.array, st = pos.isInterleavedBufferAttribute ? pos.data.stride : pos.itemSize, off = pos.isInterleavedBufferAttribute ? pos.offset : 0;
   const Parr = pos.isInterleavedBufferAttribute ? pos.data.array : P;
+  // KHR_mesh_quantization stores Paris blocks in signed shorts with a large
+  // transform on the node. The GPU decodes them before applying that matrix.
+  const packed = pos.normalized;
   for (let t = 0; t < nTri; t++) {
     const gi = triGroup[t];
     if (gi < 0) { triChunk[t] = -1; continue; }
     let x = 0, y = 0, z = 0;
     for (let c = 0; c < 3; c++) {
-      const v = vi(t * 3 + c) * st + off;
-      x += Parr[v]; y += Parr[v + 1]; z += Parr[v + 2];
+      const i = vi(t * 3 + c);
+      if (packed) {
+        x += pos.getX(i); y += pos.getY(i); z += pos.getZ(i);
+      } else {
+        const v = i * st + off;
+        x += Parr[v]; y += Parr[v + 1]; z += Parr[v + 2];
+      }
     }
     x /= 3; y /= 3; z /= 3;
     const wx = mw[0] * x + mw[4] * y + mw[8] * z + mw[12], wz = mw[2] * x + mw[6] * y + mw[10] * z + mw[14];
@@ -201,7 +209,15 @@ function cellOrder(geo, pos, mw, index, nIdx, nTri, groups, cell, cellZ) {
       }
     }
   }
-  chunks.forEach((c, i) => c.box.set(new THREE.Vector3(mn[i * 3], mn[i * 3 + 1], mn[i * 3 + 2]), new THREE.Vector3(mx[i * 3], mx[i * 3 + 1], mx[i * 3 + 2])));
+  // Normalization is monotone, so decode just the six endpoints per cell.
+  if (packed) for (let i = 0; i < mn.length; i++) {
+    mn[i] = THREE.MathUtils.denormalize(mn[i], Parr);
+    mx[i] = THREE.MathUtils.denormalize(mx[i], Parr);
+  }
+  chunks.forEach((c, i) => {
+    c.box.min.fromArray(mn, i * 3);
+    c.box.max.fromArray(mx, i * 3);
+  });
   return { chunks, order, at, IA, out };
 }
 

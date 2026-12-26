@@ -196,11 +196,13 @@ export class TouchGame {
 
   _pan({ dx, dy }) {
     if (!this._active || this.rig?.panLocked) return 'locked';
+    if (this.cam.shoulder) { this.cam.shoulder.orbit(dx, dy); return "orbit"; }
     this.cam.panScreen(-dx, -dy);
     return 'pan';
   }
 
   _panend({ vx, vy }) {
+    if (this.cam?.shoulder) return;
     if (!this._active || this.rig?.panLocked) return;
     const m = TOUCH_PAN.maxPxS, s = Math.hypot(vx, vy);
     const k = s > m ? m / s : 1;

@@ -1,0 +1,129 @@
+import * as THREE from 'three';
+import { waterColumn } from '../art/swim-pose.js';
+
+const footprint = new THREE.Matrix4(), toe = new THREE.Vector3(), ankle = new THREE.Vector3();
+const capacity = 64;
+
+/** Depth-tested decals in one draw. Only the squad needs them at map scale. */
+export class ContactShadows extends THREE.InstancedMesh {
+  constructor() {
+    const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    plane.setAttribute('opacity', new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1)
+      .setUsage(THREE.DynamicDrawUsage));
+    const material = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+      vertexShader: `
+        attribute float opacity;
+        varying vec3 disc;
+        void main() {
+          disc = vec3(uv * 2. - 1., opacity);
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
+        }`,
+      fragmentShader: `
+        varying vec3 disc;
+        void main() {
+          float edge = max(0., 1. - dot(disc.xy,disc.xy));
+          float falloff = mix(edge * edge, edge, smoothstep(.55, .82, disc.z));
+          gl_FragColor = vec4(.009,.013,.024,disc.z * falloff);
+        }`,
+    });
+    super(plane, material, capacity);
+    this.name = 'Squad contact shadows';
+    this.frustumCulled = false;
+    this.count = 0;
+    this.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  }
+
+  _stamp(x, y, z, dx, dz, length, width, opacity, slope = 0) {
+    if (this.count === capacity) return;
+    footprint.set(
+      dx * length, 0, -dz * width, x,
+      slope * length, 1, 0, y,
+      dz * length, 0, dx * width, z,
+      0, 0, 0, 1);
+    this.geometry.attributes.opacity.setX(this.count, opacity);
+    this.setMatrixAt(this.count++, footprint);
+  }
+
+  _boot(world, pos, ball, foot, fade) {
+    if (!ball || !foot) return;
+    toe.setFromMatrixPosition(ball.matrixWorld);
+    ankle.setFromMatrixPosition(foot.matrixWorld);
+    const dx = toe.x - ankle.x, dz = toe.z - ankle.z, length = Math.hypot(dx, dz);
+    if (length < .02 || Math.hypot(toe.x - pos.x, toe.z - pos.z) > 1) return;
+    const ground = world.drawGroundY ?? world.groundY;
+    const atToe = ground.call(world, toe.x, toe.z), atHeel = ground.call(world, ankle.x, ankle.z);
+    const y = pos.y + atToe - ground.call(world, pos.x, pos.z);
+    const weight = 1 - THREE.MathUtils.smoothstep(toe.y - y, .035, .23);
+    if (!weight || Math.abs(atHeel - atToe) > .11) return;
+    // Centre between the heel and toe. Follow the slope along the sole.
+    this._stamp(toe.x - .34 * dx, y + .34 * (atHeel - atToe) + .012, toe.z - .34 * dz,
+      dx / length, dz / length, .59, .34, .86 * weight * fade, (atToe - atHeel) / length);
+  }
+
+  _unit(world, unit, bootFade, fade = 1) {
+    const pos = unit.object3d?.position;
+    if (!pos || !unit.alive || unit.hidden || unit.buried || unit.vehicle || unit.carriedBy || unit._ladder ||
+        unit.underwater || !unit.object3d.visible || waterColumn(world, pos.x, pos.z)) return;
+    this._stamp(pos.x, pos.y + .018, pos.z, Math.cos(unit.heading), Math.sin(unit.heading),
+      unit.isLow ? 1.85 : 1.05, .8, .52 * fade);
+    const bones = bootFade && !unit.isLow && unit.model?.real?.inner?.bones;
+    if (bones && world.groundY) {
+      this._boot(world, pos, bones.ball_l, bones.foot_l, bootFade);
+      this._boot(world, pos, bones.ball_r, bones.foot_r, bootFade);
+    }
+  }
+
+  // The contact socket itself rotates with the tyre. Its parent is the
+  // hub. Use the axle column for steering and the surface under that hub
+  // for height, independent of suspension travel, roll and wheel phase.
+  _wheels(world, v, fade) {
+    const model = v.model, ground = world.drawGroundY ?? world.groundY;
+    if (!fade || !world.groundY || model?.visual?.meta?.group !== 'cars_moto' || model.visual.destroyed) return;
+    const pos = v.object3d.position;
+    const lift = pos.y - world.groundY(pos.x,pos.z);
+    for (const k of model.contacts) {
+      const hub = k.object?.parent;
+      if (!hub || !k.width || !/^wheel_[fr][lr]$/.test(hub.name)) continue;
+      const e = hub.matrixWorld.elements, x = e[12], z = e[14];
+      const width = Math.hypot(e[0],e[2]);
+      if (!width) continue;
+      const dx = -e[2]/width, dz = e[0]/width;
+      const front = ground.call(world,x+dx*.16,z+dz*.16);
+      const back = ground.call(world,x-dx*.16,z-dz*.16);
+      if (Math.abs(front-back) > .13) continue;
+      const y = lift + .5*(front+back), gap = e[13] - hub.position.y*width - y;
+      const shade = fade * (1 - THREE.MathUtils.smoothstep(Math.abs(gap),.065,.21));
+      if (shade) this._stamp(x,y+.022,z,dx,dz,.63*width,k.width*width+.26,
+        shade*.86,(front-back)/.32);
+    }
+  }
+
+  update(world, followed, blend = 1) {
+    this.count = 0;
+    if (!world) return;
+    for (const unit of world.commandos) this._unit(world, unit, unit === followed ? blend : 0);
+    const focus = followed?.object3d?.position;
+    if (focus) {
+      for (const unit of world.enemies) {
+        const d = unit.object3d?.position.distanceToSquared(focus);
+        if (d < 18 * 18) this._unit(world, unit,
+          blend * (1 - THREE.MathUtils.smoothstep(d, 5 * 5, 7 * 7)),
+          blend * (1 - THREE.MathUtils.smoothstep(d, 14 * 14, 18 * 18)));
+      }
+      for (const v of world.vehicles) {
+        const pos = v.object3d?.position;
+        if (v.vehicleKind !== 'land' || !pos || !v.object3d.visible || v.hidden ||
+            pos.distanceToSquared(focus) >= 24 * 24 || waterColumn(world, pos.x, pos.z)) continue;
+        const [length, width] = v.def.size;
+        this._stamp(pos.x, pos.y + .025, pos.z, Math.cos(v.heading), Math.sin(v.heading),
+          length * 1.25, width * 1.45, .72 * blend * (1 - THREE.MathUtils.smoothstep(pos.distanceToSquared(focus), 400, 576)));
+        this._wheels(world, v, blend * (1 - THREE.MathUtils.smoothstep(pos.distanceToSquared(focus), 144, 256)));
+      }
+    }
+    if (this.count) {
+      this.geometry.attributes.opacity.needsUpdate = true;
+      this.instanceMatrix.needsUpdate = true;
+    }
+  }
+}

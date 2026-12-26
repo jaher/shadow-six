@@ -109,7 +109,8 @@ export function mapAnim(name, c = {}) {
     case 'dead': return ['dead'];
     case 'stab': return a === 'syringe' ? ['syringe', 'stab'] : ['stab'];
     case 'plant': return a === 'trap' ? ['set_trap', 'plant'] : a === 'decoyDrop' ? ['pickup', 'plant'] : ['plant'];
-    case 'shoot': return c.role === 'sniper' && a === 'sniper' ? ['kneel_shoot', 'shoot'] : ['shoot'];
+    case 'aim':
+    case 'shoot': return c.role === 'sniper' && a === 'sniper' ? ['kneel_shoot', name] : HUMAN[name];
     case 'use':
       if (c.faction === 'enemy') return ['crouch_idle', 'use'];   // body check kneel (enemy-brain 'kneel' phase)
       if (a === 'shovel') return ['dig', 'bury', 'use'];

@@ -16,8 +16,8 @@ and the vertex shader evaluates motion analytically: drag, buoyancy, wind and cu
 a blackbody curve into lit soot, so there is no pop at the fireball-to-smoke hand-off. The pool is drawn by one
 engine post pass (`FxPass`, the idea from A) into an offscreen premultiplied HDR target at a capped absolute
 resolution. It is soft against a shared engine depth texture and composited with depth-occluded heat haze.
-The additive "hot" pool is drawn after the composite, at full resolution. It holds sparks, embers, muzzle
-petals, tracers and flashes, and is manually depth-tested (the sparks-after-volumes ordering from B).
+The "hot" pool is drawn after the composite, at full resolution. It holds sparks, embers, muzzle
+petals, tracers and flashes. Only the vapour wake carries opacity. The emissive parts have zero alpha and add light in the same draw. All test the scene depth.
 Several new pieces answer the judges' must-fixes:
 - a procedural flame-tongue sprite;
 - a dirt-fountain grenade;
@@ -34,7 +34,7 @@ RenderPass(scene) → RenderPass(decalScene: vision cones + VFX decals) → [GTA
              engine depth: GTAO.depthTexture (high/ultra) or composer RT DepthTexture (low/medium)
 FxPass: 1) smoke/fire/flame pool → fxRT (RGBA16F premultiplied, height ≤ 540/720/900/1080 by preset)
         2) composite  scene·(1−a) + fx, with heat haze (skipped where geometry is in front of the source)
-        3) hot pool (sparks, petals, tracers, flashes), additive at full resolution, depth-tested in the shader
+        3) hot pool (sparks, petals, tracers, flashes), full resolution, depth-tested in the shader
         When nothing is live: no-op (needsSwap=false, 0 draws).
 ```
 
@@ -70,11 +70,21 @@ All counts go through `vfx.n()`, which scales them by the quality tier density a
 Colours are linear albedo, lit with the same 1/π Lambert as `MeshStandardMaterial`, so smoke sits correctly
 against world surfaces in every theater.
 
+On `graphics-3rdperson`, a detonation also adds one transient volume in the existing sorted pool.
+`blast.js` supplies fuel, entrained material, a cooling light and a separate seeded spray of fragments.
+`blast-field.js` integrates density, emission and sunlight along each visible ray. The field uses the fire
+texture’s fourth channel for periodic cellular noise. The solid scene ends the path. Geometry farther away
+cannot shift the positions of earlier samples. The same shader covers tactical and shoulder views,
+including an eye inside the cloud. The preset budgets of 14, 22, 30 and 38 samples are upper bounds.
+Smaller particles carry the pressure front, soil jets, impact dust, sparks and remaining pockets of fuel.
+The camera impulse is bounded and falls away with distance in perspective or position in the tactical frame.
+The following counts describe the underlying recipes before density scaling and additional fragments.
+
 | Kind | Technique |
 |---|---|
 | `explosion_large` (E1) | HDR flash + light pulse (420 cd → 0) → 80 + 26 FIRE puffs expanding radially (high drag, 0.3 s) with a single coherent hot core from frame 1, buoyant roll-up, blackbody cooling (2000–2900 K) into lit soot → 3 staggered secondary blasts → narrow buoyant aftermath column (26 s: its first 2.5 s as before, then a smooth `plume`) → 45 instanced chunks (35% smoke-trailing, 30% burning), 200 sparks, 100 embers, shock ring (screen-space refraction) + dust skirt, scorch decal, 18 s residual flame field, heat haze, shake, chain-reaction blast (14 m) |
 | `explosion_small` | Shell / mortar: short flash, small fireball (0.6–1.4 s), dirt fountain (14 jets), dust body + dark smoke, sparks, shock + skirt, scorch |
-| `grenade` (E2) | NO fireball. 50 ms flash + 1-frame light, **dirt fountain**: 16 ballistic jets (10–18 m/s, cone ≤ 0.5 rad) of velocity-stretched dark clods (surface-dependent colour) plus 22 instanced clods. Grey-brown dust body (delayed 60 ms so the jets read first), dust skirt, crater decal |
+| `grenade` (E2) | Brief hot gas, 50 ms flash, light and dirt fountain with 16 ballistic jets (10–18 m/s, cone ≤ 0.5 rad) of velocity-stretched dark clods (surface-dependent colour) plus 22 instanced clods. Grey-brown dust body (delayed 60 ms so the jets read first), dust skirt, crater decal |
 | `barrel_explosion` (E6, hero) | Rupture flash, sooty fuel fireball (1700–2300 K, strong buoyancy → rolling mushroom in 3 waves), torn shell + lid (hero meshes, tumbling, smouldering flames when resting, glowing edges decay), chunks, then `fuel_pool_fire`. Chained barrels (`chainFrom`) get 60% fireball, no extra smoke burst and a smaller pool, so a 4-drum chain does not fog the screen |
 | `tanker_explosion` | E1 (×1.2) + 3 sequential barrel ruptures along the tank + a 60 s `burning_wreck` |
 | `burning_wreck` (E3) | A sustained volumetric fire (below) on the wreck **top** (oriented footprint, `h` = top height), sized by the footprint; `fuel` oil (vehicles, guns: black smoke) or wood (buildings); dies down towards `burn` (vehicles: the game's 20 s wreck burn; structures: their 60 s). Returns a handle |
@@ -83,8 +93,8 @@ against world surfaces in every theater.
 | `chimney_smoke` (E4) | **Ambient** (own pool, readability-limited, §6.4). A thin, continuous plume anchored on the stack top: ~32 faint wisps/s × `activity` (0 cold · 0.45 faint · 1 · 1.5 busy) with a slow draught/stoking modulation (periods 60–140 s). Stack-sized at birth (0.3–0.38 m, born within 12 cm above the stack, 0.12 s fade-in) → ~0.9 m; leave at 1.3–1.6 m/s, rise on buoyancy, bend over with `world.wind` (mean + gust fronts in the shader) and dilute within ~6–10 m of rise in calm air, sooner and flatter in wind (life × 0.45–1; opacity × up to 1.45 in wind so the longer, more diluted plume still reads). One coherent curl-noise field for all ambient wisps whose amplitude grows slowly with age (narrow at the stack, meanders and tears further out); velocity-stretched wisp cells with soft rims; alpha ∝ (1 − age)^1.6. Shading is smooth only (soft dome normal, density self-shadow, Henyey-Greenstein forward scatter on thin edges, bluer as it ages): atlas normal detail on wisps a few dozen pixels wide read as grain and boiled. Light bluish-grey (snow albedo [0.27, 0.3, 0.38], displayed a little darker than the snow; elsewhere [0.33, 0.34, 0.38]) |
 | `smoke_column` | Persistent column (`color: black/grey/white`): a smooth `plume` (unspun wisps in the shared curl field, as a fire's); `{ambient: true}` keeps the chimney-layer column |
 | `smoke_puff` | Rifle / impact smoke: 5 small torn wisps along `dir` |
-| `muzzle_flash` (E5) | **2–3 frame** (45 ms) HDR star aligned to the barrel: a forward petal 0.65–0.95 m (×weapon factor: pistol 0.65, MG 1.1) + 3 side petals at 120°, explicit yellow→orange HDR ramp (10→4), min on-screen size 7×28 px so it reads at 40–50 m view width. 45 ms flash sprite, **1-frame light pool** (45 cd, 20 ms), smoke puff, and a 260 m/s tracer (not for pistols) |
-| `tracer` | Additive streak with a fixed 6 m length and a bright head, 260 m/s, width ≥ 2.5 px |
+| `muzzle_flash` (E5) | 45 ms barrel flash with foreshortened petals and an HDR core. Minimum sizes use view depth. A pooled light decays over 70 ms by day and 80 ms at night. Smoke and the trace start at the firing end. |
+| `tracer` | One quad from muzzle to impact. At 260 m/s the bright head leads a condensation wake lit by sky, sun and the six pooled lights. The wake dissipates over 0.96 s for the Sniper, 0.39 s for rifles and 0.10–0.18 s for pistols and automatic fire. |
 | `dust_kick` | Bullet impact: 6 stretched ballistic grains + 3 dust wisps, surface-coloured |
 | `vehicle_dust_trail` | Handle-returning emitter following `opts.target` (Object3D); rate is proportional to speed |
 | `mud_spray` | Wet dark clumps, ballistic, plus instanced clods |
@@ -181,7 +191,7 @@ left burning — `burning_wreck` (vehicles, buildings, guns), `fuel_pool_fire` (
 - **Sizes from the fuel**: fire diameter `D` (√ footprint area), flame height `L = 1.15·D^0.72` (a truck ≈ 3 m above the
   hull, a building ≈ 5 m; spills `1.5·D^0.72`), eddies scaled by √(3.5/D). Counts go through the emitters (quality
   density × budget pressure); the march steps follow the tier.
-- **The explosions stay byte-identical.** Fires spawned inside a blast (a drum's spill, a fuel tank's fire, a tanker's
+- **The sustained-fire pass preserved the original recipe stream.** Fires spawned inside a blast (a drum's spill, a fuel tank's fire, a tanker's
   wreck) used the blast's own random stream; the old recipe now runs DRY on that stream (no particles, lights, haze or
   decals) for as long as the blast still draws from it, and the new fire has its own stream (`forkRng`).
   `tests/unit/flames.test.mjs` hashes every blast's particles, light and haze curves, decals, debris and shake over 26 s
@@ -201,7 +211,7 @@ particle: its alpha fades over 0.5 × size in front of the engine depth, so ther
 walls, trucks or the ground. **Lingering smoke** (art/smooth-fire-smoke): a blast's puffs older than 2.5 s stop
 spinning (their angle freezes) and stop swirling: between 2.5 and 6 s their curl offset eases onto the one they had
 at 2.5 s (where and when they were then), so what is left of an explosion drifts on along smooth paths instead of
-puffs looping round as the field slides past; the blast itself (younger puffs) is unchanged.
+puffs looping round as the field slides past; the transient gas uses its own shorter advection and cooling curve.
 
 ## 4. Performance per preset
 
@@ -326,7 +336,7 @@ In node tests there is no WebGL renderer. The adapter still maps every event and
 | `explosion` `structure` | Fuel tank → `tanker_explosion` + a 90 s `fuel_pool_fire`, then a smoke column. Other structures → `explosion_large` + a 60 s `burning_wreck` on the flattened footprint, then a smouldering column for the rest of the mission |
 | `explosion` in water | The water system spawns the `water_splash` column (the FX draws it itself when there is no water system) |
 | `vehicle:destroyed` | `explosion_small` (or `tanker_explosion` for the Opel Blitz tanker) + a `burning_wreck` on the hull top, oriented by the heading. The hull's own `vehicle`/silent `barrel` blasts are folded in rather than drawn twice. When the game's `fire` off event arrives (§3.6 wreck burn, 20 s), the flames stop and a black smouldering `smoke_column` stays. Boats → splash + blast; MG nests → blast + a short column |
-| `shot` | `muzzle_flash` 0.7 m ahead of the muzzle, aligned to the target. Muzzle height follows stance (standing 1.35, crouched 0.9, prone 0.3), MG nest (1.1), vehicle MG (1.8) and tank MG (2.0). Weapon size classes: pistol/luger, rifle, sniper, smg/mp40, mg/tankMg. Every weapon except pistols gets a 260 m/s tracer. When the round arrives: `blood_puff` on a soldier (unless blood is off or censored), `sparks` on a vehicle, otherwise `dust_kick` or a small `water_splash` |
+| `shot` | Read a mounted muzzle or a drawn weapon socket after the skeletal pose, with stance fallback. Preserve the event clock. Use the actual 3D segment and speed for the impact delay. Soldier hits respect blood and censor settings. Metal sparks, wood and masonry dust, ground and water spray use the existing recipes. This delay affects only FX. |
 | `vehicle:fire` `cannon` | Cannon-sized `muzzle_flash` + blast smoke. The shell explodes as `shell` |
 | `hit` | Knife or harpoon on flesh → `blood_puff`. Projectile on a wall or metal → `sparks` |
 | `unit:killed` | `blood_puff` + blood pool decal, except for bloodless causes (syringe, drowning, fire, electric, explosions, train) or when blood is off or censored |
@@ -433,7 +443,7 @@ wisps) for the ambient pool draw, the scene copy, the tone band and the limiter.
 |---|---|
 | C smoke carpet (4-drum chain fogs 20 m at 2.5–8 s) | Fireball puff end size −30% (3.4–5.4 m ×1.3), life −20%, buoyancy +25–50%. The post-fireball burst goes from 30 to 10 puffs and chained drums add none. Pool column rate −30% with narrow spawn (`lat` 0.25–0.4). Columns rise at ~6 m/s terminal speed, so from 55° they displace up the screen |
 | Soft particles (needs engine depth) | Every translucent sprite fades over 0.5 × size against `fxDepth`, and flames over 0.3 × size. Hot particles are manually depth-tested. Depth is shared (GTAO's texture or a composer DepthTexture); there is no duplicated prepass |
-| E5 muzzle flash unreadable | 45 ms directional star (forward petal 0.65–0.95 m + 3 side petals), HDR yellow→orange, minimum 7×28 CSS px on screen, 45 ms flash, 1-frame (20 ms) 45 cd light pool, smoke puff, 260 m/s tracer. No vertical bloom streak and no head glow (the flash sprite is 0.5 m and positioned 0.7 m ahead of the soldier) |
+| E5 muzzle flash unreadable | The projected barrel flash has a 7 × 28 CSS pixel minimum on its forward petal. The perspective camera scales this per particle. Night shots illuminate the shooter, smoke and adjacent scenery. |
 | Fire tongues (E3, pool, tanker, campfire) | New procedural FLAME sprite (tall, anchored, wind-leaning, flickering). Wreck flames spawn on the hull top and rise 1.5–3 m above it. The Mantaflow tall-domain re-sim was done but not shipped (see §3) |
 | E2 grenade | 16-jet brown dirt fountain + clods + short flash + grey-brown skirt. No fireball, no cotton balls. Visibly bigger than B's (about 5–6 m tall at 0.6 s) |
 | Fireball onset | Single coherent hot core from frame 1 (C's radial puffs, high drag). No disc/decal phase. The barrel flash is cut to HDR 7 so it no longer blows out white; E1 keeps a short (0.14 s) HDR-16 flash |

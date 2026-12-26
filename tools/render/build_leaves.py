@@ -6,8 +6,8 @@ crowns, marcescent brown leaves, ivy, gorse, acacia and hawthorn.
   python3 tools/render/build_leaves.py      # -> assets/terrain/foliage.webp, foliage_n.webp, foliage.json
 
 Every layer is one card: v runs from the twig base (v=0, image row 0) to the tip (v=1), the twig axis on u=0.5.
-Leaves are rasterised at 4x supersampling as two half-blade polygons (left / right of the midrib, each with its own
-tilted normal: the fold), on twigs with side shoots, then box-filtered down.
+Leaves are rasterised at 4x supersampling with a curved fold, central rib, secondary veins and margins,
+on twigs with side shoots, then box-filtered down.
 
   foliage.webp    sRGB albedo, opaque, layers in a grid of 512 px tiles (colour bled into the gaps so mips never
                   darken; the gaps hold a darker bleed = shaded crown interior)
@@ -15,8 +15,7 @@ tilted normal: the fold), on twigs with side shoots, then box-filtered down.
                   derives the leaf mass from a blurred mip of B (crown AO, translucency through thin edges).
 
 The conifer and palm tiles of the previous atlas (ambientCG LeafSet / PineNeedles scans, CC0, and procedural palm
-fronds) are carried over unchanged from git (`git show <rev>:assets/terrain/foliage.webp`): their old alpha becomes
-the coverage channel.
+fronds) are carried over unchanged from git (`git show <rev>:assets/terrain/foliage.webp`): packed layers keep their coverage channel.
 """
 import io, json, math, os, random, subprocess
 import numpy as np
@@ -28,9 +27,9 @@ T = 512          # albedo tile
 TN = 256         # normal / coverage tile
 SS = 4           # supersampling
 N = T * SS
-GAP = 0.55       # albedo of the bled gap texels relative to the leaves
+GAP = 0.72       # albedo of the bled gap texels relative to the leaves
 COLS = 8         # grid columns (WebP max side 16383)
-OLD_REV = os.environ.get('OLD_FOLIAGE_REV', '670816bd')
+OLD_REV = os.environ.get('OLD_FOLIAGE_REV', 'a1f5b3d3')
 KEEP = ['spruce', 'fir', 'pine', 'palm', 'palmdry']
 
 
@@ -90,6 +89,7 @@ class Canvas:
         n = box(Nn, TN); a = box(A, TN)
         out_n = n / np.maximum(a[..., None], 1e-4)
         out_n = out_n * a[..., None] ** 0.25 + 128 * (1 - a[..., None] ** 0.25)
+        # Leave the coverage and leaf IDs lossless. Limit the entropy of the two slope channels.
         f = N // TN
         ids = np.asarray(self.idm, dtype=np.uint8)[f // 2::f, f // 2::f].copy()
         for _ in range(4):   # leaf ids bleed over the gaps / twigs so bilinear taps at a leaf rim keep the leaf's id
@@ -100,7 +100,7 @@ class Canvas:
                 nb = np.roll(np.roll(ids, dy, 0), dx, 1)
                 take = gap & (nb != 255) & (ids == 255)
                 ids[take] = nb[take]
-        nor = np.dstack([np.clip(out_n, 0, 255), a * 255, ids]).astype(np.uint8)
+        nor = np.dstack([np.clip(np.round(out_n / 4) * 4, 0, 255), a * 255, ids]).astype(np.uint8)
         return Image.fromarray(alb, 'RGB'), Image.fromarray(nor, 'RGBA')
 
 
@@ -156,39 +156,84 @@ def shape_fn(kind, lobes=0, r=None):
 
 
 def draw_leaf(cv, b, d, L, wr, kind, col, r, lobes=0, serr=0.0, under=None, fold=0.45, ao=1.0, vein=0.12, curl=0.35):
-    """One leaf blade from base b along unit dir d (pixel units at SS): 2 halves x 2 length segments, each with its own
-    normal (midrib fold + curl). `under`: colour of the pale underside shown when the leaf is flipped."""
-    own = not cv.hold
-    if own:
-        cv.cur = cv.new_id()
-    f = shape_fn(kind, lobes, r)
+    """Rasterize a blade in its own longitudinal / transverse coordinates at 4×.
+    Shape, pigment and normals share the same bent rib and secondary veins. Keep
+    the RNG sequence independent of resolution, including for off-tile blades.
+    """
+    leaf_id = (cv.cur or 255) if cv.hold else cv.new_id()
+    profile = shape_fn(kind, lobes, r)
     p = (-d[1], d[0])
     W = L * wr * 0.5
     flip = under is not None and r.random() < 0.3
-    c0 = under if flip else col
-    jit = 1 + (r.random() - 0.5) * 0.22
+    base = under if flip else col
+    jit = (0.90 + 0.2 * r.random()) * (0.55 + 0.45 * ao)
     hue = (r.random() - 0.5) * 0.12
-    c0 = (c0[0] * jit * (1 + hue), c0[1] * jit, c0[2] * jit * (1 - hue)) 
-    c0 = tuple(c * ao for c in c0)
-    tilt = ((r.random() - 0.5) * 0.9, (r.random() - 0.5) * 0.9)
-    K = 14
-    ts = [i / K for i in range(K + 1)]
-    teeth = lambda i: 1 - serr * (i % 2)
-    edge = {s: [(b[0] + d[0] * L * t + p[0] * s * W * f(t) * teeth(i), b[1] + d[1] * L * t + p[1] * s * W * f(t) * teeth(i)) for i, t in enumerate(ts)] for s in (-1, 1)}
-    mid = [(b[0] + d[0] * L * t, b[1] + d[1] * L * t) for t in ts]
-    h = K // 2
-    for s in (-1, 1):
-        for seg, (i0, i1) in enumerate(((0, h), (h, K))):
-            poly = mid[i0:i1 + 1] + list(reversed(edge[s][i0:i1 + 1]))
-            fx = p[0] * s * fold + d[0] * (curl if seg else -curl * 0.3) + tilt[0]
-            fy = p[1] * s * fold + d[1] * (curl if seg else -curl * 0.3) + tilt[1]
-            sh = (0.9 if seg == 0 else 1.0) * (1.04 if s > 0 else 0.96)
-            cv.poly(poly, tuple(c * sh for c in c0), (fx, fy, 1))
-    if vein > 0 and L > 40:   # paler midrib
-        vc = tuple(min(255, c * (1 + vein * 2.5)) for c in c0)
-        cv.d[0].line([mid[0], mid[int(K * 0.85)]], fill=tuple(int(c) for c in vc), width=max(1, int(L * 0.025)))
-    if own:
-        cv.cur = None
+    colour = np.array([base[0] * (1 + hue), base[1], base[2] * (1 - hue)], dtype=np.float32) * jit
+    tilt = ((r.random() - 0.5) * 0.74, (r.random() - 0.5) * 0.74)
+    phase = leaf_id * 0.916
+    f = np.array([profile(i / 96) for i in range(97)], dtype=np.float32)
+    # The midrib bows laterally by up to 12% of the half-width.
+    bounds = [tuple(b[k] + d[k] * l + p[k] * w for k in (0, 1))
+              for l in (0, L) for w in (-1.2 * W, 1.2 * W)]
+
+    def extent(v):
+        return max(0, math.floor(min(v))), min(N, math.ceil(max(v)))
+
+    (x0, x1), (y0, y1) = map(extent, zip(*bounds))
+    if x0 >= x1 or y0 >= y1:
+        return
+    x = np.arange(x0, x1, dtype=np.float32) + (0.5 - b[0])
+    y = np.arange(y0, y1, dtype=np.float32)[:, None] + (0.5 - b[1])
+    t = (x * d[0] + y * d[1]) / L
+    u = (x * p[0] + y * p[1]) / W - 0.12 * np.sin(t * 3.14159) * math.sin(phase)
+    i = np.clip(t * 96, 0, 95.9999)
+    j = i.astype(np.int32)
+    w = f[j] + (i - j) * (f[j + 1] - f[j])
+    w *= 1 + 0.045 * np.sin(t * 12 + np.sign(u) * phase) + 0.016 * np.sin(t * 69 + phase)
+    w *= 1 - serr * abs(2 * np.mod(t * 14, 1) - 1)
+    take = (abs(u) < w) & (t > 0) & (t < 1)
+    if not take.any():
+        return
+    t, u, w = t[take], u[take], w[take]
+    v = abs(u)
+    margin = v / np.maximum(w, 0.001)
+    rib = np.exp(-((v / (0.037 - t * 0.023)) ** 2))
+    side = (t - (0.18 + 0.08 * t) * v - 0.08 * v * v) * (6.5 + math.sin(phase)) + 0.065 * u
+    side += 0.10 * np.sin(t * 14 + u + phase)
+    if wr < 0.2:  # palm leaflets have parallel ribs
+        side = 8 * u + 0.6 * np.sin(t * 3.14)
+    line = np.mod(side + 0.5, 1) - 0.5
+    branches = np.exp(-((line / 0.052) ** 2)) * (1 - 0.8 * margin)
+    edge = np.maximum(0, (margin - 0.90) * 10)
+    # Mottling follows the blade rather than the atlas or the camera.
+    mottled = np.sin(u * 9.3 + t * 27 + 1.6 * np.sin(t * 9 + phase))
+    stipple = np.sin(u * 32.7 + t * 110 + 2 * mottled + np.sin(u * 41 - t * 78))
+    texture = mottled * 0.54 + stipple * 0.46
+    tone = 0.95 + 0.11 * t + 0.06 * texture + 0.045 * np.sin(t * 17 + u * 8 + phase)
+    tone += (2.4 * vein + 0.10) * rib + 0.18 * branches + 0.09 * edge
+    alb = colour * tone[:, None]
+    alb[:, 0] *= 1 + 0.16 * edge + 0.08 * rib + 0.07 * texture
+    # A curved cross-section and a midrib crease. The fold opens at
+    # the tip. Derivatives of the raised veins deflect the surface.
+    fold_n = np.tanh(u * 11) * fold * (0.62 - 0.24 * t)
+    across = fold_n + (0.14 + 0.3 * fold) * u + 0.08 * np.sin(phase + t * 18)
+    along = curl * (1.6 * t - 0.62) + 0.11 * np.sin(6.283 * side) * v
+    across += rib * u * 8
+    along += branches * line * 2.2
+    nx = p[0] * across + d[0] * along + tilt[0]
+    ny = p[1] * across + d[1] * along + tilt[1]
+    scale = 127 / np.sqrt(1 + nx * nx + ny * ny)
+    dst = (y1 - y0, x1 - x0)
+    mask = Image.fromarray(take.astype(np.uint8) * 255)
+    patch = np.zeros((*dst, 3), dtype=np.uint8)
+    patch[take] = np.clip(alb, 0, 255).astype(np.uint8)
+    cv.alb.paste(Image.fromarray(patch), (x0, y0), mask)
+    patch[take, 0] = 128 + nx * scale
+    patch[take, 1] = 128 + ny * scale
+    patch[take, 2] = 255
+    cv.nor.paste(Image.fromarray(patch), (x0, y0), mask)
+    cv.a.paste(255, (x0, y0, x1, y1), mask)
+    cv.idm.paste(leaf_id, (x0, y0, x1, y1), mask)
 
 
 def draw_palmate(cv, b, d, L, n, col, r, depth=0.45, ao=1.0, under=None):
@@ -201,7 +246,8 @@ def draw_palmate(cv, b, d, L, n, col, r, depth=0.45, ao=1.0, under=None):
         a = (k / (n - 1) - 0.5) * spread if n > 1 else 0
         ld = rot(d, a)
         Lk = L * (1 - 0.35 * abs(k / (n - 1) - 0.5) * 2) if n > 1 else L
-        draw_leaf(cv, b, ld, Lk, 0.55 + depth * 0.5, 'ovate', col, r, ao=ao, fold=0.3, vein=0.15 if k == n // 2 else 0, under=under)
+        draw_leaf(cv, b, ld, Lk, 0.44 + depth * 0.38, 'ovate', col, r, ao=ao, fold=0.27,
+                  vein=0.15 if k == n // 2 else 0.075, serr=0.042, under=under)
     if not held:
         cv.cur, cv.hold = None, False
 
@@ -500,9 +546,23 @@ def leaflet(seed, col, dry):
 
 
 def old_tiles():
-    """The conifer / palm tiles of the previous atlas (RGBA strip of 512 px tiles) -> {name_v: (albedo, normal)}."""
+    """Read the legacy layers from a packed atlas or, with OLD_FOLIAGE_REV, the older RGBA strip."""
     raw = subprocess.run(['git', 'show', f'{OLD_REV}:assets/terrain/foliage.webp'], cwd=ROOT, capture_output=True, check=True).stdout
     meta = json.loads(subprocess.run(['git', 'show', f'{OLD_REV}:assets/terrain/foliage.json'], cwd=ROOT, capture_output=True, check=True).stdout)
+    if 'cols' in meta:
+        # The campaign snapshot already has packed, isolated layers.
+        # Reuse the ten legacy scan layers, without baking their alpha again.
+        alb = Image.open(io.BytesIO(raw)).convert('RGB')
+        packed = subprocess.run(['git', 'show', f'{OLD_REV}:assets/terrain/foliage_n.webp'],
+                                cwd=ROOT, capture_output=True, check=True).stdout
+        nor = Image.open(io.BytesIO(packed)).convert('RGBA')
+        assert meta['size'] == T and meta['normalSize'] == TN
+
+        def tile(img, i, size):
+            y, x = divmod(i, meta['cols'])
+            return img.crop((x * size, y * size, (x + 1) * size, (y + 1) * size))
+        return {name: (tile(alb, i, T), tile(nor, i, TN)) for i, name in enumerate(meta['layers'])
+                if name.rsplit('_', 1)[0] in KEEP}
     im = Image.open(io.BytesIO(raw)).convert('RGBA')
     s = meta['size']
     out = {}
@@ -558,7 +618,7 @@ def main():
         for v in (0, 1):
             a, nn = old[f'{n}_{v}'] if n in KEEP else res[(n, v)]
             albs.append(a); nors.append(nn); names.append(f'{n}_{v}')
-    grid(albs, T).save(os.path.join(OUT, 'foliage.webp'), quality=88, method=6)
+    grid(albs, T).save(os.path.join(OUT, 'foliage.webp'), quality=86, method=6)
     grid(nors, TN).save(os.path.join(OUT, 'foliage_n.webp'), lossless=True, exact=True, method=6)
     json.dump({'size': T, 'normalSize': TN, 'cols': COLS, 'layers': names,
                'sources': 'procedural leaf / twig sprays (tools/render/build_leaves.py), own work, CC0; conifer and palm tiles: '

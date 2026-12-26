@@ -7,7 +7,7 @@
  * - Image based lighting: PMREM from an equirect HDR supplied by the mission/theater, otherwise a
  *   procedural sky environment (three's Sky), with RoomEnvironment as last-resort fallback.
  * - EffectComposer chain per quality preset (FXAA / SMAA, GTAO, HDR-thresholded bloom) ending in OutputPass
- *   (tone mapping + colour space conversion).
+ *   (tone mapping, colour space conversion and display grade), then AA.
  * - `decalScene` holds the ground decals — vision cones, selection rings, move markers and the path preview
  *   (render/selection.js), BCD puppet disc / knock-out arcs, VFX scorch marks: drawn right after the world,
  *   depth-tested against it (no depth writes), so soldiers, vehicles, trees and buildings are drawn OVER them; tone-mapped with the world.
@@ -20,7 +20,9 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SceneryCurves } from '../art/curved-mesh.js';
+import { fitViewFog, horizon } from './horizon.js';
+import { filmOutput, setFilm } from './film.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { AlphaAwareGTAOPass } from './gtao-alpha.js';
 import { gradeEquirect, gradeSkyMaterial } from './env-grade.js';
@@ -29,7 +31,6 @@ import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { LUTPass } from 'three/addons/postprocessing/LUTPass.js';
 import { LUTCubeLoader } from 'three/addons/loaders/LUTCubeLoader.js';
 import { CONFIG } from '../config.js';
 import { THEATER_LIGHTING, resolveLighting, analyzeHDR, autoEnvIntensity } from './lighting.js';
@@ -264,6 +265,8 @@ export class Renderer {
     this.scene.add(this.hemi);
     /** Unit vector pointing from the ground TOWARDS the sun. */
     this.sunDir = new THREE.Vector3(0.3, 0.7, 0.6).normalize();
+    this.horizon = horizon(this.sunDir);
+    this.scene.add(this.horizon);
     this.shadowCasterHeight = 16; // tallest expected caster (m) for shadow fitting
     /** Sun shadow casters whose shadow cannot land in a receiving view are skipped (engine/shadow-cull.js). */
     this.shadowCull = new ShadowReachCull(this.sun);
@@ -428,7 +431,7 @@ export class Renderer {
     this._runPostHooks('fx', composer, passes);
     // NaN/Inf guard before anything that spreads pixels (bloom) — realism §3.3 step 5
     if (p.sanitize) {
-      passes.sanitize = new SanitizePass(64);
+      passes.sanitize = new SanitizePass(64, this);
       composer.addPass(passes.sanitize);
     }
     if (p.bloom) {
@@ -437,14 +440,8 @@ export class Renderer {
       passes.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), p.bloomStrength ?? 0.12, p.bloomRadius ?? 0.2, p.bloomThreshold ?? 2.0);
       composer.addPass(passes.bloom);
     }
-    passes.output = new OutputPass();
+    passes.output = filmOutput(p.aa === 'smaa');
     composer.addPass(passes.output);
-    // per-theater grade on the display-referred image (design-spec §2.4: AgX, then a 3D LUT)
-    if (p.lut && CONFIG.render.lut !== false) {
-      passes.lut = new LUTPass({ lut: this.lut?.texture || null, intensity: this.lut?.intensity ?? 1 });
-      passes.lut.enabled = !!this.lut?.texture;
-      composer.addPass(passes.lut);
-    }
     // Anti-aliasing runs on the display-referred (tone-mapped) image, as SMAA/FXAA expect.
     if (p.aa === 'smaa') {
       passes.aa = new SMAAPass();
@@ -456,6 +453,7 @@ export class Renderer {
     }
     this.composer = composer;
     this.passes = passes;
+    this._syncLUTPass();
   }
 
   // ------------------------------------------------------------------ lighting & environment
@@ -481,7 +479,12 @@ export class Renderer {
       }
     }
     this.setSun(L.sunAzimuth, L.sunElevation, L.sunColor, L.sunIntensity);
-    this.hemi.color.set(L.hemiSky);
+    // Low sun gives a warm key and cooler skylight. Leave authored night
+    // illumination alone so practical lights continue to define the scene.
+    const warmth = L.night ? 0 : THREE.MathUtils.clamp((65-L.sunElevation)/50, 0, 1);
+    this.sun.color.multiply(new THREE.Color(1, 1-.075*warmth, 1-.19*warmth));
+    this.sun.intensity *= 1 + .27*warmth;
+    this.hemi.color.set(L.hemiSky).multiply(new THREE.Color(1-.13*warmth, 1, 1+.18*warmth));
     this.hemi.groundColor.set(L.hemiGround);
     this.hemi.intensity = L.hemiIntensity;
     this.setExposure(L.exposure ?? 1);
@@ -507,6 +510,11 @@ export class Renderer {
     }
     this.setTheater(theater, def?.lighting || null, { hdrTexture: hdr });
     return this.theater;
+  }
+
+  setFilmEffects(on) {
+    this.filmEffects = on;
+    this._syncLUTPass();
   }
 
   /**
@@ -571,11 +579,10 @@ export class Renderer {
   }
 
   _syncLUTPass() {
-    const pass = this.passes?.lut;
+    const pass = this.passes?.output;
     if (!pass) return;
-    pass.lut = this.lut?.texture || null;
-    pass.intensity = this.lut?.intensity ?? 1;
-    pass.enabled = !!this.lut?.texture;
+    const lut = this.preset.lut && CONFIG.render.lut !== false ? this.lut : null;
+    setFilm(pass, this.theater, lut, this.filmEffects !== false);
   }
 
   /**
@@ -785,8 +792,17 @@ export class Renderer {
     cam.near = Math.max(0.5, -maxZ - 40);
     cam.far = -minZ + 40;
     cam.updateProjectionMatrix();
-    // Normal bias scales with texel size so small texels don't over-offset.
-    sun.shadow.normalBias = THREE.MathUtils.clamp(texel * 1.5, 0.01, 0.08);
+    // At shoulder distance the rotating five-tap PCF disk left holes
+    // between samples, most visible on faces in dappled shade. Overlap the
+    // bilinear taps and reduce the world-space offset with the filter.
+    const t = THREE.MathUtils.smoothstep(cameraController.active?.shoulder?.mix || 0, 0, 1);
+    const soft = this.theater?.shadowSoft ?? 1;
+    const sh = sun.shadow;
+    sh.radius = THREE.MathUtils.lerp(this.preset.shadowRadius * soft, .86 + .27 * soft, t);
+    sh.normalBias = THREE.MathUtils.lerp(THREE.MathUtils.clamp(texel * 1.5, .01, .08),
+      THREE.MathUtils.clamp(texel * 1.15, .005, .045), t);
+    const depthOffset = THREE.MathUtils.clamp(texel * .45, .003, .02);
+    sh.bias = THREE.MathUtils.lerp(-.0004, -depthOffset / (cam.far - cam.near), t);
   }
 
   // ------------------------------------------------------------------ frame
@@ -800,6 +816,43 @@ export class Renderer {
     if (s === (this.dynamicScale ?? 1)) return;
     this.dynamicScale = s;
     this.resize();
+  }
+
+  clearCurves() {
+    this.curves?.clear();
+    this.curves = null;
+  }
+
+  // Keep all consumers (including water) on the same physical fog range.
+  updateHorizon(view, elapsed = 0) {
+    const sky = this.horizon, fog = this.scene.fog;
+    const mix = view.shoulder?.mix || 0;
+    if (!mix && !sky.visible) return;
+    if (mix && !this.curves) {
+      this.curves = new SceneryCurves();
+      this.curves.enter(this.scene);
+    }
+    if (mix) this.curves?.update(view.camera.position);
+    else this.clearCurves();
+    sky.visible = mix > 0;
+    if (sky.visible) {
+      sky.position.copy(view.camera.position);
+      sky.scale.setScalar(view.camera.far * 0.9);
+      const u = sky.material.uniforms;
+      u.haze.value.copy(fog?.color || this.hemi.color);
+      u.night.value = this.theater?.night ? 1 : 0;
+      u.dry.value = this.theater?.theaterName === 'desert' ? 1 : 0;
+      u.peaks.value = this.theater?.theaterName === 'snow' ? 1 : 0;
+      u.elapsed.value = elapsed;
+    }
+    if (fog && this.fogSpec) {
+      const d = mix ? view.shoulder.focus.distanceTo(view.camera.position) : CONFIG.camera.distance;
+      const t = mix*mix*(3-2*mix);
+      fitViewFog(fog, this.fogSpec, d, t, mix ? view.camera.far : Infinity);
+    }
+    const ao = this.passes.ao;
+    if (ao?.setShoulder) ao.setShoulder(mix, this.preset);
+    else if (ao) ao.enabled = !sky.visible; // orthographic-only pass
   }
 
   /** Resize canvas, composer and passes to the container. */
@@ -946,6 +999,9 @@ export class Renderer {
     this.composer?.dispose();
     this._envRT?.dispose();
     this.pmrem.dispose();
+    this.clearCurves();
+    this.horizon.geometry.dispose();
+    this.horizon.material.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

@@ -94,3 +94,69 @@ test('§2.3 multi-view layouts tile the canvas; F-key repeat cycles; shrinking k
   assert.equal(rig2.layout, 1);
   assert.equal(rig2.views[1].zoom, 2);
 });
+
+test('single commando zoom blends, picks the same ground point and returns to tactical', () => {
+  const unit = { x: 50, z: 60, alive: true, selected: true };
+  const grid = { blockAt: () => 0, walkableAt: () => true };
+  const input = { canOrder: true, selection: [unit], world: { grid }, game: { state: 'playing', enqueue: f => f() }, isDown: () => false };
+  const rig = new CameraRig({ input });
+  rig.resize(900, 600);
+  rig.setBounds(200, 200);
+  const v = rig.active;
+  v.centerOn(51, 61);
+  v.setZoom(2);
+  const framing = v.target.clone();
+  v.zoomStep(1);
+  rig.update(0.2);
+  assert.ok(v.shoulder.mix > 0 && v.shoulder.mix < 1);
+  rig.update(0.5);
+  rig.syncMainCamera();
+  assert.ok(rig.mainCamera.isPerspectiveCamera);
+  const p = v.worldToScreen(50, 0, 60);
+  const g = v.screenToGround(p.x, p.y);
+  near(g.x, 50);
+  near(g.z, 60);
+  const moves = [];
+  input.orderMove = (...args) => moves.push(args);
+  input.held = new Set(['KeyW']);
+  grid.walkableAt = () => false;
+  v.shoulder.move(input, 0.2);
+  assert.equal(moves.length, 0);
+  grid.walkableAt = () => true;
+  v.shoulder.move(input, 0.2);
+  assert.ok(moves[0][1] < 60);
+  v.zoomStep(-1);
+  rig.update(0.6);
+  rig.syncMainCamera();
+  assert.ok(rig.mainCamera.isOrthographicCamera && !v.shoulder);
+  near(v.zoom, 2);
+  assert.ok(v.target.equals(framing), 'a stationary look around preserves the tactical pan');
+  v.zoomAt(2.5, 450, 300);
+  assert.ok(v.shoulder);
+  rig.reset();
+  assert.ok(!v.shoulder);
+});
+
+test('dolly fits the sun shadow to the street even when the lens is still far behind it', () => {
+  const unit = { x: 90, z: 110, alive: true, selected: true };
+  const grid = { blockAt: () => 0 };
+  const input = { canOrder: true, selection: [unit], world: { grid }, game: { state: 'playing' }, isDown: () => false };
+  const rig = new CameraRig({ input });
+  rig.resize(800, 500);
+  rig.setBounds(200, 200);
+  const v = rig.active;
+  v.centerOn(unit.x, unit.z);
+  v.setZoom(2);
+  v.zoomStep(1);
+  rig.update(.01);
+  assert.ok(v.camera.position.distanceTo(v.shoulder.focus) > 45);
+  const corners = rig.groundFootprint();
+  for (const axis of ['x', 'z']) {
+    assert.ok(corners.some(c => c[axis] < v.shoulder.focus[axis]));
+    assert.ok(corners.some(c => c[axis] > v.shoulder.focus[axis]));
+  }
+  rig.update(.6);
+  for (const c of rig.groundFootprint()) {
+    assert.ok(Math.hypot(c.x - v.camera.position.x, c.z - v.camera.position.z) <= 45.001);
+  }
+});

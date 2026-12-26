@@ -59,6 +59,46 @@ export class AlphaAwareGTAOPass extends GTAOPass {
     this.normalMaterial.userData.aoStock = true;
   }
 
+  // In perspective the world has already written depth, including the
+  // irregular outlines of grass and cutouts. Let GTAO reconstruct normals
+  // there instead of drawing the entire street a second time.
+  setShoulder(mix, preset) {
+    const t = THREE.MathUtils.smoothstep(mix, 0, 1);
+    const u = this.gtaoMaterial.uniforms;
+    u.radius.value = THREE.MathUtils.lerp(preset.aoRadius ?? .8, .31, t);
+    u.thickness.value = THREE.MathUtils.lerp(1.2, .21, t);
+    this.blendIntensity = THREE.MathUtils.lerp(preset.aoBlend ?? 1, .68, t);
+    const perspective = mix > 0;
+    if (this._shoulder === perspective) return;
+    this._shoulder = perspective;
+    this.gtaoMaterial.defines.PERSPECTIVE_CAMERA = perspective ? 1 : 0;
+    if (!perspective) {
+      const target = this.normalRenderTarget;
+      this.setGBuffer(target.depthTexture, target.texture);
+      this._renderGBuffer = true;
+    }
+    this.gtaoMaterial.needsUpdate = this.pdMaterial.needsUpdate = true;
+  }
+
+  render(renderer, write, read) {
+    const direct = this._shoulder && this.output === GTAOPass.OUTPUT.Default && !this.renderToScreen;
+    this.needsSwap = !direct;
+    if (!this._shoulder) return super.render(renderer, write, read);
+    if (this.depthTexture !== read.depthTexture) this.setGBuffer(read.depthTexture);
+    if (!direct) return super.render(renderer, write, read);
+    // Blend in place. Retaining the world depth on the read buffer keeps
+    // water, FX and haze in sync and avoids a full-resolution colour copy.
+    this.output = GTAOPass.OUTPUT.Off;
+    try {
+      super.render(renderer, write, read);
+    } finally {
+      this.output = GTAOPass.OUTPUT.Default;
+    }
+    this.blendMaterial.uniforms.intensity.value = this.blendIntensity;
+    this.blendMaterial.uniforms.tDiffuse.value = this.gtaoMap;
+    this._renderPass(renderer, this.blendMaterial, read);
+  }
+
   /** @returns {THREE.Material|null|undefined} material for the prepass; null = exclude; undefined = stock */
   _aoPick(obj, mat) {
     if (!mat) return undefined;
@@ -153,5 +193,8 @@ export class AlphaAwareGTAOPass extends GTAOPass {
 
   dispose() {
     super.dispose();
+    // r186 leaves both of these shader programs alive across preset changes.
+    this.gtaoMaterial.dispose();
+    this.blendMaterial.dispose();
   }
 }

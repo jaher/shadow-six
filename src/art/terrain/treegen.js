@@ -281,20 +281,29 @@ function perp(d) {
 /** Tube along points with parallel-transport frames. */
 function tube(acc, pts, rads, radial, barkLayer, windFn, tint, uRep) {
   let nrm = perp(V().subVectors(pts[1], pts[0]).normalize());
-  let s = 0;
+  // Keep an integral wrap at the seam. Follow the taper along the bark
+  // instead of stretching the same 90 cm of grain down a pencil-thin twig.
+  const turns = Math.min(uRep, Math.max(1, Math.round(2 * Math.PI * rads[0] / 0.76)));
+  const birch = barkLayer === BARK_LAYERS.indexOf('birch');
+  let v = 0;
   const rows = [];
   for (let i = 0; i < pts.length; i++) {
     const d = V().subVectors(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]).normalize();
     nrm.sub(d.clone().multiplyScalar(nrm.dot(d))).normalize();
     const bin = V().crossVectors(d, nrm);
-    if (i > 0) s += pts[i].distanceTo(pts[i - 1]);
+    if (i > 0) {
+      const circumference = Math.PI * (rads[i - 1] + rads[i]);
+      const grain = Math.max(0.12, Math.min(0.94, circumference / turns));
+      // Birch's fragment shader stacks two growth scales on the paper.
+      v += Math.hypot(pts[i].distanceTo(pts[i - 1]), rads[i] - rads[i - 1]) / (grain * (birch ? 1.5 : 1));
+    }
     const row = [];
     const w = windFn(pts[i]);
     for (let k = 0; k <= radial; k++) {
       const a = (k / radial) * Math.PI * 2;
       const n = nrm.clone().multiplyScalar(Math.cos(a)).addScaledVector(bin, Math.sin(a));
       const p = pts[i].clone().addScaledVector(n, rads[i]);
-      row.push(acc.vert(p, n, (k / radial) * uRep, s / 0.9, [barkLayer, w[0], w[1], w[2]], tint));
+      row.push(acc.vert(p, n, (k / radial) * turns, v, [barkLayer, w[0], w[1], w[2]], tint));
     }
     rows.push(row);
   }

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { rng, fbm } from './noise.js';
 import { scrubArchetype } from './scrub-geo.js';
 import { WIND_GLSL } from '../../world/wind.js';
+import { GRASS_FOOTPRINT } from './grass-glsl.js';
 
 const ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const SCRUB_KINDS = ['camelthorn', 'saltbush', 'retama', 'deadtwig'];
@@ -78,12 +79,11 @@ export function nebkhaField(list, wind) {
 const SCRUB_PROJECT = /* glsl */ `
 vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_INSTANCING
-  // twigs / thorns thinner than ~1.6 px at this zoom are widened to it along their own cross-section (uMinW: world m
-  // per px × 1.1, set by grass.update): a 3 cm pan no longer flickers whole sprig silhouettes on and off
+  // Widen twigs thinner than ~1.6 px at the depth of this shrub.
   float iS = max(length(instanceMatrix[0].xyz), 1e-3);
-  mvPosition.xyz += aWid.xyz * max(uMinW * 0.75 / iS - aWid.w, 0.0); // ≥ ~1.6 px wide: below that the twig crawls
-  mvPosition = instanceMatrix * mvPosition;
   vec3 ip = instanceMatrix[3].xyz;
+  mvPosition.xyz += aWid.xyz * max(bladeWidth(ip) * 0.75 / iS - aWid.w, 0.0);
+  mvPosition = instanceMatrix * mvPosition;
 #else
   vec3 ip = vec3(0.0);
 #endif
@@ -115,8 +115,30 @@ export function createScrub(ctx, q, group, U) {
   const SU = { uScrubAmp: { value: 0.22 } };
   const patch = (sh) => {
     Object.assign(sh.uniforms, U, SU);
-    sh.vertexShader = WIND_GLSL + 'attribute float aSway;\nattribute vec4 aWid;\nuniform float uWindStr;\nuniform float uScrubAmp;\nuniform float uMinW;\n' +
-      sh.vertexShader.replace('#include <project_vertex>', SCRUB_PROJECT);
+    sh.vertexShader = WIND_GLSL + GRASS_FOOTPRINT + `
+      attribute float aSway;
+      attribute vec4 aWid;
+      attribute vec2 aLeaf;
+      varying vec2 vLeaf;
+      uniform float uWindStr;
+      uniform float uScrubAmp;
+    ` + sh.vertexShader.replace('#include <project_vertex>', 'vLeaf = aLeaf;\n' + SCRUB_PROJECT);
+    // Use the same outline in the sun pass. At a pixel or less, retain
+    // coverage instead of cutting holes in a distant saltbush.
+    sh.fragmentShader = 'varying vec2 vLeaf;\n' + sh.fragmentShader
+      .replace('#include <clipping_planes_fragment>', `
+        #include <clipping_planes_fragment>
+        vec2 q = vec2(vLeaf.x, vLeaf.y - 2.);
+        float radius2 = dot(q, q);
+        float aa = min(1., fwidth(radius2) * .31);
+        bool blade = vLeaf.y > .5;
+        if (blade && radius2 > 1.04 + aa) discard;`)
+      .replace('#include <color_fragment>', `
+        #include <color_fragment>
+        if (blade) {
+          float vein = 1. - smoothstep(.02, .19, abs(q.x));
+          diffuseColor.rgb *= .84 + .31 * q.y + .12 * radius2 + .31 * vein;
+        }`);
   };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
   mat.onBeforeCompile = patch; mat.customProgramCacheKey = () => 'scrubB';
@@ -144,6 +166,7 @@ export function createScrub(ctx, q, group, U) {
     g.setAttribute('color', new THREE.BufferAttribute(A.col, 3));
     g.setAttribute('aSway', new THREE.BufferAttribute(A.sway, 1));
     g.setAttribute('aWid', new THREE.BufferAttribute(A.wid, 4));
+    g.setAttribute('aLeaf', new THREE.BufferAttribute(A.leaf, 2));
     g.setIndex(A.idx);
     const inC = list.map((p) => !!(cov && cov(p.x, p.z))), n = inC.reduce((s, c) => s + (c ? 0 : 1), 0);
     const im = new THREE.InstancedMesh(g, mat, Math.max(1, n));

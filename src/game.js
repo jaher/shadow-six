@@ -954,6 +954,7 @@ export class Game {
 
   /** Dispose the current world and all per-mission render objects. */
   unloadMission() {
+    this.renderer?.clearCurves?.();
     // keep the shader programs warm: the next mission's first frame reuses them (engine/program-keeper.js)
     if (this.world) deferMaterialDisposal();
     this.events?.dropLate?.(); // (the visual handlers still waiting for a draw: their world is going)
@@ -1164,6 +1165,7 @@ export class Game {
   }
 
   _step(dt) {
+    this.cameraController?.shoulder?.move(this.input, dt);
     const w = this.world;
     this._flushQueue();
     const ents = w.entities;
@@ -1454,6 +1456,20 @@ export class Game {
     // (and a static avoid mask a blast's lost solid left to rebuild: rewarmAvoidMasks) — one or the other a frame
     if (w?.grid && this.state === 'playing' && !rewarmAreas(w.grid)) rewarmAvoidMasks(w);
     const animDt = this.state === 'playing' ? dt : 0;
+    const follow = this.cameraController.shoulder;
+    let poseDt = animDt;
+    if (follow && w) {
+      // Sample the displayed transform once, including the unit's ground
+      // lift. Both the arm collision sweep and the body use this position.
+      follow.unit.syncTransform(alpha);
+      // Pose and root share one clock. A capture can draw the same instant
+      // several times (advance, explicit draw, browser repaint).
+      const now = w.time - (1 - alpha) * CONFIG.sim.dt;
+      if (this.state === 'playing') {
+        poseDt = Math.min(CONFIG.render.maxDelta, Math.max(0, now - (follow.poseTime ?? now)));
+      }
+      follow.poseTime = now;
+    }
     // §6.8: faithful pause freezes scrolling (arrows, edge, middle-drag); the ⚑ active-pause option allows it. The
     // Colonel's tour flies the camera itself (ui/briefing.js sets rig.scripted): no scrolling may fight it either.
     this.cameraRig.panLocked = (this.state === 'paused' && !this.options.activePause) || !!this.cameraRig.scripted;
@@ -1463,17 +1479,18 @@ export class Game {
     this.cameraRig.syncMainCamera?.();
     if (w) {
       const cc0 = this.cameraController;
+      this.renderer.updateHorizon?.(cc0, w.time);
       // step 4w: publish the wind at the interpolated SIM time (frozen while paused, deterministic) before anything samples it
       if (w.wind) safe(() => w.wind.frame(Math.max(0, w.time - (1 - Math.min(1, alpha)) * CONFIG.sim.dt), cc0.target), 'wind');
       const rig = this.cameraRig, cam = (rig.count ?? 1) > 1 ? false : rig.active?.camera || this.renderer.camera;
       // ?debug inspects the men: the character view runs at the full-detail density (the warm close-up's
       // 400 px/m), so bodies stay on the full-detail LOD with their kit at any inspection zoom.
-      safe(() => charactersFrame(cam, this.debug ? 400 : (cc0.pxPerMeter?.() ?? 40)), 'characters view'); // LOD + off-screen culling/throttling
-      safe(() => tickVehicles(animDt, cam || this.renderer.camera, w.wind ?? null), 'vehicles view'); // LOD by zoom, windsocks
+      safe(() => charactersFrame(cam, this.debug ? 400 : (cc0.pxPerMeter?.() ?? 40), cc0.height, this.missionDef?.theater === 'snow'), 'characters view'); // LOD + off-screen culling/throttling
+      safe(() => tickVehicles(animDt, cam || this.renderer.camera, w.wind ?? null, dt), 'vehicles view'); // LOD by zoom, windsocks
       for (const e of w.entities) {
-        e.syncTransform?.(alpha);
+        if (e !== follow?.unit) e.syncTransform?.(alpha);
         if (e.soldierType === 'mg' && e.spawn?.tower != null) mgMountFrame(e); // platform MG laid along his facing (hand IK reads it)
-        e.renderUpdate?.(animDt);
+        e.renderUpdate?.(e === follow?.unit ? poseDt : animDt);
       }
       safe(() => transportFrame(), 'transport poses'); // carried / dragged men after both skeletons updated (§C.10)
       safe(() => barrelCarryFrame(w), 'barrel carry'); // a drum on the Green Beret's hands (after his skeleton updated)
@@ -1487,6 +1504,7 @@ export class Game {
       // waits for the frame's one world-matrix update below (WaterSystem.mirrorLater / renderMirror)
       const ws = w.water?.system;
       if (ws) ws.mirrorLater = true;
+      w.nearDressing?.(this.renderer.camera, w.time, animDt);
       safe(() => this.mapHandle?.frame?.(animDt, this.renderer.camera, draw), 'terrain frame');
       if (this.ladders) safe(() => this._laddersFrame(w), 'ladders');
       this._updateCones();
@@ -1497,13 +1515,15 @@ export class Game {
     }
     if (w?.fx) safe(() => w.fx.frame?.(), 'fx frame'); // VFX sort/upload, lights, decals (sim runs in step())
     if (w?.blood) safe(() => w.blood.frame(), 'blood frame'); // pool flow sims + atlas uploads, stain uniforms
-    this.selection.update(dt, alpha);
+    const shoulder = this.cameraController.shoulder;
+    this.selection.update(dt, alpha, shoulder?.unit, shoulder?.mix);
     this.input.update?.(dt);
     // world matrices once per frame, not once per render pass (main, GTAO normals, x-ray, water, …): with 46 skinned
     // characters (~100 nodes each) the per-pass scene.updateMatrixWorld was the single largest CPU cost
     const scene = this.renderer.scene, autoMW = scene.matrixWorldAutoUpdate;
     if (draw) {
       scene.updateMatrixWorld();
+      this.selection.feet.update(w, shoulder?.unit, shoulder?.mix); // final boot matrices, including IK
       scene.matrixWorldAutoUpdate = false;
       beginDrawnFrame(); // every pose is final: each skeleton skins once for all the passes below (engine/pose-frame.js)
       safe(() => kitBegin(scene), 'kit batches'); // the Germans' kit and guns: one instanced draw per item for the platoon (art/kit-batch.js)

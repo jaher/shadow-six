@@ -36,6 +36,10 @@ import { scoped, touch, sceneBytes, disposeScene } from '../engine/scoped-assets
 import { syringeWeapon } from './syringe-prop.js';
 import { chargeWeapon } from './demolition-charge.js';
 import { poseOncePerFrame } from '../engine/pose-frame.js';
+import { fitWeapon } from './field-arms.js';
+import { projectedBand, showPortrait } from './portrait.js';
+import { tacticalBand } from './detail-bands.js';
+import { fitUniform } from './squad-uniform.js';
 import { registerKit, unregisterKit, disposeKit } from './kit-batch.js';
 import { onDepthPass } from '../engine/depth-merge.js';
 import { assignShadowVariant } from '../engine/program-variants.js';
@@ -142,6 +146,25 @@ async function bodyClips(lib, kit) {
   try { lib._bodyClips = await runSliced(addBodyClipsG(lib)); } catch (e) { console.warn('[humanoid-real] body clips for', kit, 'failed', e); }
 }
 
+// The two breaths in the 2.5 s action idle move the head by four cm.
+// Retain their relative timing and hand/foot coordination at a resting
+// cadence. Do this once per commando library, before retargeting and IK.
+// No second animation layer to fight a weapon handover or an aim fade.
+export function restingIdle(source) {
+  const clip = source.clone();
+  clip.duration *= 3;
+  for (const track of clip.tracks) {
+    track.scale(3);
+    const a = track.values, n = track.getValueSize();
+    for (let i = n; i < a.length; i += n) {
+      if (i === a.length - n) a.copyWithin(i, 0, n);
+      else if (track.ValueTypeName === 'quaternion') THREE.Quaternion.slerpFlat(a, i, a, 0, a, i, .16);
+      else for (let j = 0; j < n; j++) a[i+j] = THREE.MathUtils.lerp(a[j], a[i+j], .16);
+    }
+  }
+  return clip;
+}
+
 async function initCommandos(L) {
   const [CA, PK, PW, CB, CBW] = await Promise.all(['commandos_a/ca_runtime.js', 'pipeline/charkit.js',
     'pipeline/weapons.js', 'commandos_b/charkit.js', 'commandos_b/weapons.js'].map(loadRuntime));
@@ -159,6 +182,10 @@ async function initCommandos(L) {
   const [caLib, caW, bLib, bW] = await Promise.all([CA.loadCALib(), PW.loadWeapons(url('weapons/weapons.glb')), cbLib(),
     CBW.loadWeapons(url('weapons/weapons_b.glb'))]);
   await bodyClips(caLib, 'commandos_a'); await bodyClips(bLib, 'commandos_b');
+  for (const lib of [caLib, bLib]) {
+    const idle = lib.clips.get('idle');
+    if (idle) lib.clips.set('idle', restingIdle(idle));
+  }
   // the Spy's syringe: the detailed glass-and-nickel model with a moving plunger (art/syringe-prop.js)
   try { if (bW) bW.syringe = syringeWeapon(); } catch (e) { console.warn('[humanoid-real] syringe prop', e); }
   // the Sapper's charges in his hand (plant / take_charge): the same models as on the ground (art/demolition-charge.js)
@@ -494,10 +521,11 @@ export function createRealHumanoid(opts = {}) {
     st.deadT = 0; st.frozen = false;
   };
   const applyLOD = () => {
-    const px = st.lodPx ?? view.px, far = px < HALF_RATE_PX;
+    const px = st.lodPx ?? st.band ?? view.px, far = px < HALF_RATE_PX;
     dl.stale = true;
     for (const h of both()) {
       h.autoLOD ? h.autoLOD(px) : h.setLOD && h.setLOD(px >= 60 ? 'LOD0' : px >= 28 ? 'LOD1' : 'LOD2');
+      showPortrait(h, R.id, st.band === 160 && h === cur && px >= 60, view.snow, view.dust);
       if (h._far === far) continue;
       // zoomed out: posture overlay off (1-2 px at this size, but 2 subtree matrix updates per frame), small kit off,
       // no GTAO prepass draw (contact AO of a 70 px figure is not visible)
@@ -538,11 +566,12 @@ export function createRealHumanoid(opts = {}) {
       // move against the root every frame, and a pose that only catches up every other frame makes the planted foot
       // slide on alternate frames — the walk reads as a jerk (playtest)
       // (a standing idle — a breathing loop — at 15 Hz: it pays for the walkers' full rate)
-      const px = st.lodPx ?? view.px;
+      const px = st.lodPx ?? st.band ?? view.px;
       if (px < HALF_RATE_PX && !LOCO.has(model.anim) && !CRAWLING.test(model.anim) && (++st.h & (IDLE_LOOP.test(model.anim) ? 3 : 1))) return false;
       if (px >= HALF_RATE_PX && px < IDLE_RATE_PX && IDLE_LOOP.test(model.anim) && !BUSY_IDLE.has(cur._anim) && (++st.h & (HALF_IDLE.has(cur._anim) ? 1 : 3))) return false;
       const step = st.acc; st.acc = 0;
       cur.update(step);
+      if (cur.portrait) cur.portrait.clock.value += step;
       if ((model.anim === 'dead' || model.anim === 'dead_prone') && (st.deadT += step) > 1.5) st.frozen = true;   // settled corpse: stop stepping its mixer
       return true;
     },
@@ -553,11 +582,31 @@ export function createRealHumanoid(opts = {}) {
     },
     setDisguise(on) {
       st.disguise = !!on; model.disguised = st.disguise; dl.stale = true;
-      if (R.disguise && land && land.setDisguise) land.setDisguise(st.disguise);
+      if (R.disguise && land && land.setDisguise) {
+        land.setDisguise(st.disguise);
+        if (land.portrait?.active) showPortrait(land, R.id, true, view.snow, view.dust);
+      }
     },
     /** LOD override in CSS px per metre (null = follow setCharacterView). */
     setLOD(pxPerMetre) { st.lodPx = pxPerMetre; applyLOD(); },
-    _applyLOD: applyLOD,
+    _view(camera, focal) {
+      let band, depth;
+      if (focal) {
+        // A seated figure is in its socket's frame. Its local coordinates
+        // near (0, 0, 0) say nothing about its distance from the lens.
+        const e = camera.matrixWorldInverse.elements;
+        const p = root.userData.vehicleFigure ? _sph.center.setFromMatrixPosition(root.matrixWorld) : root.position;
+        depth = -(e[2]*p.x + e[6]*(p.y+1) + e[10]*p.z + e[14]);
+        band = inView(root) ? projectedBand(depth, focal, st.band) : 18;
+      } else band = tacticalBand(view.px, st.band);
+      if (band !== st.band) { st.band = band; applyLOD(); }
+      if (band === 160 && cur?.portrait) {
+        // Ramp from the tactical atlas to fibres, weathering and skin
+        // detail. The 5 m fallback also works on short phone viewports.
+        const scale = Math.max(focal,520) / Math.max(.25,depth);
+        cur.portrait.intensity.value = THREE.MathUtils.smoothstep(scale,104,145);
+      }
+    },
     /** Depth LOD: find his parts again if anything changed (outside renders: setCharacterView). */
     _depthPrep() { if (dl.stale || dl.h !== cur) depthLists(); },
     /** Depth LOD: flip him to his depth parts (on: only if they are as found; @returns {boolean} flipped) or back. */
@@ -576,6 +625,7 @@ export function createRealHumanoid(opts = {}) {
         if (!name) { if (h.weapon) h.weapon.visible = false; return null; }
         if (h.weapon && h.weaponName === name) { h.weapon.visible = true; return h.weapon; }
         const w = rt.equip(h, name); if (w) w.visible = true;
+        if (h.portrait?.active) fitWeapon(h);
         return w;
       })[0] || null;
     },
@@ -597,6 +647,21 @@ export function createRealHumanoid(opts = {}) {
     dispose() {
       live.delete(model); root.removeFromParent();
       for (const h of both()) {
+        if (h.portrait) showPortrait(h, R.id, false);
+        h.uniform?.dispose();
+        for (const layer of h.portrait?.layers || []) {
+          layer.mat.dispose();
+          if (layer.custom) layer.custom.dispose();
+        }
+        for (const m of h.portrait?.kit || []) {
+          m.removeFromParent();
+          if (!m.userData.sharedGeometry) m.geometry.dispose();
+          m.material.dispose();
+        }
+        if (h.portrait?.weapons) for (const m of h.portrait.weapons.values()) {
+          m.geometry.dispose();
+          m.material.dispose();
+        }
         if (h._kitBatched) unregisterKit(h._kitBatched);
         if (h.mixer) { h.mixer.stopAllAction(); h.mixer.uncacheRoot(h.object); }
         h.object.removeFromParent();
@@ -615,6 +680,10 @@ export function createRealHumanoid(opts = {}) {
     cur = land; cur.object.visible = true; model.inner = cur;
     if (st.colors) model.setColors(st.colors);
     model.setDisguise(st.disguise);
+    if (faction === 'player') {
+      kitOf(land); // legacy belt extras may be hidden, the pack must remain
+      fitUniform(land,R.id);
+    }
     applyLOD();
     // the Germans' kit extras and guns draw batched across the platoon (art/kit-batch.js)
     if (entry.group === 'enemies') for (const h of both()) { h._kitBatched = batchKit(h); registerKit(h._kitBatched); }
@@ -629,16 +698,22 @@ export function createRealHumanoid(opts = {}) {
 /**
  * Per-frame view state shared by every live character: frustum for off-screen throttling, px/m for LOD
  * (40 × zoom for the game camera; LOD0 >= 60, LOD1 >= 28 px/m; enemies use their own 120/50 thresholds).
- * @param {{camera?:THREE.Camera|false, pxPerMetre?:number}} v camera false = disable culling / throttling
+ * @param {{camera?:THREE.Camera|false, pxPerMetre?:number,height?:number,snow?:boolean,dust?:boolean}} v camera false = disable culling / throttling
  */
-export function setCharacterView({ camera = null, pxPerMetre = null } = {}) {
+export function setCharacterView({ camera = null, pxPerMetre = null, height = 0, snow = false, dust = false } = {}) {
   if (camera === false) view.frustum = null;   // several views (camera rig split screen): no frustum culling
   else if (camera) {
     camera.updateMatrixWorld();
     _m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     (view.frustum || (view.frustum = new THREE.Frustum())).setFromProjectionMatrix(_m4);
   }
-  if (pxPerMetre != null && pxPerMetre !== view.px) { view.px = pxPerMetre; for (const m of live) m._applyLOD(); }
+  view.snow = snow;
+  view.dust = dust;
+  const changed = pxPerMetre != null && pxPerMetre !== view.px;
+  if (changed) view.px = pxPerMetre;
+  const focal = camera?.isPerspectiveCamera ? height * camera.projectionMatrix.elements[5] / 2 : 0;
+  if (changed || focal || view.focal) for (const m of live) m._view(camera, focal);
+  view.focal = focal;
   if (PERF.depthLod !== false) for (const m of live) m._depthPrep(); // (depth LOD parts found again where they changed)
 }
 

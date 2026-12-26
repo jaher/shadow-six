@@ -37,12 +37,17 @@ export function makeBroadleaves(h) {
     if (n.y < 0) n.negate();
     const base = p.clone().addScaledVector(up, -size * 0.06);
     // two quads: the tip half bends down by `droop` (sprays sag under their own weight)
-    const mid = base.clone().addScaledVector(u, 0.5);
-    const tip = mid.clone().addScaledVector(u, 0.5).add(V(0, -size * droop, 0));
+    const bend = Math.sin(w[2] * 17.7 + layer);
+    const mid = base.clone().addScaledVector(u, 0.5).addScaledVector(n, size * (0.047 + 0.038 * bend));
+    const tip = base.clone().add(u).add(V(0, -size * droop, 0));
+    // Twist the outer leaflets around the stem. Keep the same six vertices
+    // and texture footprint, so there is no extra geometry on small shrubs.
+    const tipEdge = r.clone().applyAxisAngle(up, 0.42 * bend);
+    const tipNormal = n.clone().applyAxisAngle(up, 0.42 * bend);
     const info = (f) => [layer, w[0], w[1] + f, w[2]];
     const a = acc.vert(base.clone().sub(r), n, 0, 0, info(0), tint), b = acc.vert(base.clone().add(r), n, 1, 0, info(0), tint);
     const c = acc.vert(mid.clone().add(r), n, 1, 0.5, info(0.25), tint), d = acc.vert(mid.clone().sub(r), n, 0, 0.5, info(0.25), tint);
-    const e = acc.vert(tip.clone().add(r), n, 1, 1, info(0.5), tint), f = acc.vert(tip.clone().sub(r), n, 0, 1, info(0.5), tint);
+    const e = acc.vert(tip.clone().add(tipEdge), tipNormal, 1, 1, info(0.5), tint), f = acc.vert(tip.clone().sub(tipEdge), tipNormal, 0, 1, info(0.5), tint);
     acc.tri(a, b, c); acc.tri(a, c, d); acc.tri(d, c, e); acc.tri(d, e, f);
   }
 
@@ -288,9 +293,9 @@ export function makeBroadleaves(h) {
       const w = [Math.pow(Math.max(0, cp.y) / H, 1.5), 1, phase + r() * 6.28];
       const sh = (0.85 + 0.3 * r()) * boughShade;
       if (isParis && !bare) {
-        // Real 3D multi-angle leaf-cluster volume: 3 smaller crossed cards at staggered depths & ±48° dihedral tilts so close-range canopies
-        // NEVER read as flat 2D billboard slabs, with sunlit outer sprays contrasting softly against shaded inner foliage and real sky gaps!
-        const subS = size * 0.60;
+        // Fan outward from a single attachment on the twig. Offsets bend
+        // each growth direction instead of detaching the three stems.
+        const subS = size * 0.68;
         const wSpan = (sp.sprayW ?? 1) * 0.92;
         const drp = weep ? 0.05 : 0.14 + 0.12 * r();
         const outerBoost = Math.min(1.24, 0.90 + 0.32 * Math.min(1, env.norm(cp)));
@@ -303,12 +308,13 @@ export function makeBroadleaves(h) {
           { off: right.clone().multiplyScalar(-subS * 0.24).addScaledVector(out, -subS * 0.18).add(V(0, -subS * 0.12, 0)), roll: -0.90 + (r() - 0.5) * 0.25, pitch: 0.42, sMul: 0.84, shMul: 0.76, warm: [0.90, 0.96, 0.94] },
         ];
         for (const cf of configs) {
-          const u2 = up.clone().applyAxisAngle(right, cf.pitch).applyAxisAngle(n, cf.roll * 0.45).normalize();
-          const r2 = right.clone().applyAxisAngle(up, cf.roll).normalize();
-          const p2 = cp.clone().add(cf.off);
+          const u2 = up.clone().applyAxisAngle(right, cf.pitch).applyAxisAngle(n, cf.roll * 0.45)
+            .addScaledVector(cf.off, 0.85 / subS).normalize();
+          const r2 = right.clone().applyAxisAngle(up, cf.roll);
+          r2.addScaledVector(u2, -r2.dot(u2)).normalize();
           const s2 = sh * cf.shMul;
           const tnt2 = [leafTint[0] * s2 * cf.warm[0], leafTint[1] * s2 * cf.warm[1], leafTint[2] * s2 * cf.warm[2]];
-          spray(leaves, p2, u2, r2, subS * cf.sMul, wSpan, layer, w, tnt2, drp);
+          spray(leaves, cp, u2, r2, subS * cf.sMul, wSpan, layer, w, tnt2, drp);
         }
       } else {
         const tnt = bare && !marc ? [tint[0] * sh, tint[1] * sh, tint[2] * sh] : [leafTint[0] * sh, leafTint[1] * sh, leafTint[2] * sh];

@@ -16,7 +16,7 @@
  */
 import * as THREE from 'three';
 import { WIND_UNIFORMS } from '../../world/wind.js';
-import { GRASS_PARS, GRASS_NORMAL, GRASS_BEGIN, GRASS_BEGIN_DEPTH, GRASS_COLOR } from './grass-glsl.js';
+import { GRASS_FALLOFF, GRASS_PARS, GRASS_NORMAL, GRASS_BEGIN, GRASS_BEGIN_DEPTH, GRASS_COLOR } from './grass-glsl.js';
 import { rng, fbm } from './noise.js';
 const smoothstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 import { splatAt } from './terrain-layers.js';
@@ -69,7 +69,7 @@ export function grassMaterials(U) {
     sh.vertexShader = GRASS_PARS + sh.vertexShader
       .replace('#include <beginnormal_vertex>', GRASS_NORMAL)
       .replace('#include <begin_vertex>', GRASS_BEGIN);
-    sh.fragmentShader = 'varying vec3 vGCol;\nvarying float vGT;\n' + sh.fragmentShader
+    sh.fragmentShader = 'varying vec3 vGCol;\nvarying float vGT;\nvarying vec2 vFold;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', GRASS_COLOR)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal); nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -144,10 +144,10 @@ export function* createGrassG(ctx, Q) {
     ...WIND_UNIFORMS, // step 4w shared wind (world/wind.js); uWind/uWindStr kept: legacy dir + a 0..1 multiplier
     uTime: { value: 0 }, uWind: { value: ctx.windDir.clone() }, uWindStr: { value: ctx.opts.windStrength ?? 1 },
     tTrail: { value: trails.texture }, tFlatG: { value: trails.flatTexture }, tNoiseG: { value: ctx.tNoise },
-    uMapG: { value: new THREE.Vector4(W, D, 1 / W, 1 / D) }, uMinW: { value: 0.02 }, uLodW: { value: 1 },
+    uMapG: { value: new THREE.Vector4(W, D, 1 / W, 1 / D) }, uBladeWidth: { value: new THREE.Vector4(0, 0, 0, .02) }, uLodW: { value: 1 },
     uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunI: { value: 3 },
     tBloodG: { value: BLANK_MASK }, // set by render/blood (grass blades soaked red-brown where blood lies)
-    uLodV: { value: new THREE.Vector4(W / 2, D / 2, 1e4, 1) }, uFrost: { value: 0 },
+    uStride: { value: 0 }, uLodV: { value: new THREE.Vector4(W / 2, D / 2, 1e4, 1) }, uFrost: { value: 0 },
   };
   // docs/vegetation.md §3.0: season / mix from the mission date and place (veg-profile.js)
   const prof = ctx.veg || vegetationProfile(ctx.opts.mission || null, ctx.theater, ctx.src);
@@ -376,7 +376,7 @@ export function* createGrassG(ctx, Q) {
   }
   let curQ = Q;
   yield* buildG(Q);
-  const _v = new THREE.Vector3(), _t = new THREE.Vector3();
+  const _v = new THREE.Vector3(), _t = new THREE.Vector3(), logical = new THREE.Vector2();
   return {
     group, uniforms: U,
     get instanceCount() { return (merged ? meshes : chunkMeshes).reduce((s, m) => s + m.geometry.instanceCount, 0); },
@@ -387,16 +387,23 @@ export function* createGrassG(ctx, Q) {
       U.uTime.value = time;
       U.tTrail.value = trails.texture;
       if (camera) {
-        // world metres per pixel → minimum blade width (≈1.1 px)
-        const h = (camera.top - camera.bottom) / camera.zoom;
-        const px = h / (ctx.gl.domElement.height || 1080);
-        U.uMinW.value = px * 1.1;
-        // must-fix 9: zoom + distance density LOD (coverage kept by widening blades), ultra capped in TERRAIN_QUALITY
-        const pxPerM = 1 / px, frac = Math.min(1, Math.max(0.4, pxPerM / 55));
-        U.uLodW.value = 1 / Math.sqrt(frac);
-        const halfW = (camera.right - camera.left) / camera.zoom / 2;
+        // The main camera keeps its identity during the dolly. Its old
+        // orthographic bounds say nothing about the current lens.
+        // CSS pixels keep plant density independent of dynamic resolution.
+        const height = ctx.gl.getSize(logical).y || 1080;
+        const stride = grassFootprint(camera, height, U.uBladeWidth.value);
         _t.set(0, 0, -1).applyQuaternion(camera.quaternion);
-        const k = _t.y < -1e-3 ? -camera.position.y / _t.y : 0; // view centre on the ground plane
+        // Limit the ground intersection at a grazing angle so a tilt
+        // through the horizon does not send the density centre to infinity.
+        const k = camera.isPerspectiveCamera ? Math.max(3.6, camera.position.y / Math.max(.35, -_t.y))
+          : (_t.y < -1e-3 ? -camera.position.y / _t.y : 0);
+        const distance = camera.isPerspectiveCamera ? k : 1;
+        const px = stride * distance;
+        const pxPerM = 1 / px, frac = Math.min(1, Math.max(0.4, pxPerM / 55));
+        const slope = camera.isPerspectiveCamera ? stride : 0;
+        U.uStride.value = slope;
+        U.uLodW.value = 1 / Math.sqrt(frac);
+        const halfW = distance / camera.projectionMatrix.elements[0];
         const vcx = camera.position.x + _t.x * k, vcz = camera.position.z + _t.z * k;
         U.uLodV.value.set(vcx, vcz, Math.max(halfW, 1), frac);
         if ((PERF.grassMerge !== false) !== merged) useMerged(PERF.grassMerge !== false);
@@ -404,18 +411,16 @@ export function* createGrassG(ctx, Q) {
         for (const m of merged ? meshes : chunkMeshes) {
           const u = m.userData;
           if (u.members) {
-            // merged: the largest of its chunks' fractions; the prefix of tufts with in-chunk position i/n below it
-            let near = false;
+            // Submit the largest visible prefix of any constituent chunk.
+            // Every extra tuft in the other chunks has already faded to zero.
+            let coverage = 0;
             for (const mb of u.members) {
-              const dx = Math.max(0, Math.abs(mb.x - vcx) - CHUNK / 2), dz = Math.max(0, Math.abs(mb.z - vcz) - CHUNK / 2);
-              if (!(Math.hypot(dx, dz) / Math.max(halfW, 1) > 0.92)) { near = true; break; }
+              coverage = Math.max(coverage, grassCoverage(mb.x, mb.z, U.uLodV.value, slope));
+              if (coverage === frac) break;
             }
-            // (i < ceil(n f) ⟺ i/n < f; the margin only ever adds a tuft the fade hides)
-            m.geometry.instanceCount = Math.max(1, below(u.keys, frac * (near ? 1 : 0.7) + 1e-9));
+            m.geometry.instanceCount = Math.max(1, below(u.keys, coverage + 1e-9));
           } else {
-            // nearest point of the chunk to the view centre: the shader fades by each instance's own distance
-            const dx = Math.max(0, Math.abs(u.c[0] - vcx) - CHUNK / 2), dz = Math.max(0, Math.abs(u.c[1] - vcz) - CHUNK / 2);
-            const f = frac * (Math.hypot(dx, dz) / Math.max(halfW, 1) > 0.92 ? 0.7 : 1);
+            const f = grassCoverage(u.c[0], u.c[1], U.uLodV.value, slope);
             m.geometry.instanceCount = Math.max(1, Math.min(u.n, Math.ceil(u.n * f)));
           }
           tris += m.geometry.instanceCount;
@@ -448,4 +453,27 @@ export function* createGrassG(ctx, Q) {
     get profile() { return prof; },
     get scrub() { return scrub; },
   };
+}
+
+/** 1.1 pixels in metres at each root. Clip W is 1 in the tactical
+ * projection and positive view depth in perspective. */
+export function grassFootprint(camera, height, plane) {
+  const stride = 2 / (height * camera.projectionMatrix.elements[5]);
+  if (camera.isPerspectiveCamera) {
+    const v = camera.matrixWorldInverse.elements;
+    plane.set(-v[2], -v[6], -v[10], -v[14]);
+  } else plane.set(0, 0, 0, 1);
+  plane.multiplyScalar(1.1 * stride);
+  return stride;
+}
+
+/** Upper bound at the nearest point in a 16 m chunk. Retain the entire
+ * transition band and use the same slope as the animated colour and depth. */
+export function grassCoverage(x, z, view, slope) {
+  const dx = Math.max(0, Math.abs(x - view.x) - CHUNK / 2);
+  const dz = Math.max(0, Math.abs(z - view.y) - CHUNK / 2);
+  const distance = Math.sqrt(dx * dx + dz * dz);
+  const { start, end, amount } = GRASS_FALLOFF;
+  const fraction = view.w * (distance > view.z * .92 ? .7 : 1);
+  return fraction * (1 - amount * smoothstep(start, end, distance * slope));
 }

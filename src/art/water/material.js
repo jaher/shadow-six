@@ -329,7 +329,11 @@ void main(){
   float crest = bodyType > 1.5 ? clamp((vWorld.y - level)*0.9, 0.0, 1.0) : 0.0;
   vec2 lh = normalize(L.xz + 1e-4);
   vec3 sss = scatterColor*sunColor*visS*sssStrength*crest*(0.35 + 0.65*pow(max(dot(vh, -lh), 0.0), 2.0))*sunUp;
-  col += spec + sss*(1.0 - Favg);
+  // Sunlit shallows reveal the bed through a turquoise band. Deep
+  // channels remain cool and dark. Keep the reflected sky and glints clean.
+  float shoal = (1.0-smoothstep(0.2,2.1,col0))*visS*(1.0-night)*(1.0-Favg);
+  col *= mix(vec3(.88,.97,1.03),vec3(.87,1.15,1.09),shoal);
+  col += spec + sss*(1.0 - Favg)*(1.0+0.45*shoal);
   // ---------------------------------------------------------------- foam (W-B lace + coverage threshold)
   // lace density (uniformly distributed 0..1) at two scales; rivers: advected, stretched along the current into thin
   // streaks; sea/lake: carried by the wave slopes and a slow drift

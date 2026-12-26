@@ -131,10 +131,13 @@ function makeDressingMaterial(name) {
   if (!HAS_DOM) m = new THREE.MeshStandardMaterial({ color: flat, roughness: 0.9 });
   else {
     const arm = tex(`${file}_arm.jpg`, false);
+    // Stronger relief on porous finishes, tighter highlights on painted
+    // hardware. Keep the original ARM maps and shared texture cache.
+    const relief = /stone|brick|rock|concrete|timber|boards/.test(file) ? nrm * 1.17 : nrm;
     m = new THREE.MeshStandardMaterial({
       color: tint, map: tex(`${file}_diff.jpg`, true), normalMap: tex(`${file}_nor.jpg`, false),
-      normalScale: new THREE.Vector2(nrm, nrm), roughnessMap: arm, metalnessMap: arm, aoMap: arm, aoMapIntensity: 0.8,
-      roughness: 1, metalness: 1,
+      normalScale: new THREE.Vector2(relief, relief), roughnessMap: arm, metalnessMap: arm, aoMap: arm, aoMapIntensity: 1,
+      roughness: /steel|metal/.test(file) ? .84 : 1, metalness: 1,
     });
     antiTile(m, { lib: file });   // hex tiling / low-frequency swap + world-space macro variation (art/anti-tiling.js)
     if (gain) m.color.setRGB(...gain);

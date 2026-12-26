@@ -30,6 +30,8 @@ test('action-specific clips: prone deaths, syringe, dig, uniform, cutters, trap,
   assert.equal(mapAnim('use', { actionId: 'uniform' })[0], 'change_clothes');
   assert.equal(mapAnim('use', { actionId: 'cutters' })[0], 'cut_wire');
   assert.equal(mapAnim('plant', { actionId: 'trap' })[0], 'set_trap');
+  assert.equal(mapAnim('aim', { role: 'sniper', actionId: 'sniper' })[0], 'kneel_shoot');
+  assert.equal(mapAnim('aim', { role: 'sniper', actionId: 'pistol' })[0], 'aim');
   assert.equal(mapAnim('shoot', { role: 'sniper', actionId: 'sniper' })[0], 'kneel_shoot');
   assert.equal(mapAnim('shoot', { role: 'greenberet', actionId: 'pistol' })[0], 'shoot');
   assert.equal(mapAnim('use', { faction: 'enemy' })[0], 'crouch_idle');

@@ -19,6 +19,9 @@ import { GLTFLoader } from '../engine/glb-gzip.js';
 import { keepEncodedImages } from '../engine/texture-memory.js';
 import { scoped, scopedMemo, touch, sceneBytes, disposeScene, textureBytes } from '../engine/scoped-assets.js';
 import { addDepthMerge } from '../engine/depth-merge.js';
+import { chunkLargeMeshesG } from '../engine/chunking.js';
+import { runSliced } from '../engine/slice.js';
+import { CONFIG } from '../config.js';
 import { dressingMaterial, dressingTextureSet } from './dressing.js';
 import { antiTile } from './anti-tiling.js';
 import { createVehicleVisual, vehicleLibraryReady, resolveVehicle } from './vehicle-library.js';
@@ -34,6 +37,12 @@ import { craterDamage } from './pavement/road-mesh.js';
 import { sampleCenterline } from '../world/roads.js';
 import { QUAY_CHAINS, QUAY_GAPS, QUAY_PARAPET_HW, nearQuayGap, nearQuayLanding, quayOffset } from './m15-quays.js';
 import { PARIS_VEHICLE_PLACEMENTS } from './m15-cars.js';
+import { parkedCars } from './parked-cars.js';
+import { parkingClearance } from './paris-parking.js';
+import { batchStreetBoxes } from './paris-batch.js';
+import { parisGarden } from './paris-garden.js';
+import { softBox } from './surface.js';
+import { lawnMaps, gravelMaps, parkCoping, parkSurface, grassPatch } from './paris-park.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 const PARIS_BASE = 'assets/models/buildings/paris/';
@@ -1199,54 +1208,6 @@ function makeSidewalkPavePBR() {
     return t;
   };
   return { map: wrap(cD, true), normalMap: wrap(cN, false), roughnessMap: wrap(cR, false) };
-}
-
-/**
- * High-res (1024×1024) PBR Authentic 1944 Parisian Crushed Limestone Park Gravel ("Sable Stabilisé / Gravier de Paris")
- * for Champ de Mars, Esplanade des Invalides, Tuileries & park walks — fine pebble grain, swept tracks & damp tree-drip wear (ZERO flat sterile untextured white/grey!).
- */
-function makeParisStabiliseGravelPBR() {
-  if (!HAS_DOM) return {};
-  const S = 1024;
-  const cD = document.createElement('canvas'); cD.width = cD.height = S;
-  const gD = cD.getContext('2d');
-  const cN = document.createElement('canvas'); cN.width = cN.height = S;
-  const gN = cN.getContext('2d');
-  const R = makeRng(194463);
-
-  // Authentic Parisian crushed-limestone stabilisé (cool pale warm-grey limestone sand — contrasts cleanly against grey cobbles & olive-green lawns!)
-  gD.fillStyle = '#aba597'; gD.fillRect(0, 0, S, S);
-  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-
-  // Broad organic footpath wear, damp rain runoff & compacted earth mottling
-  for (let i = 0; i < 95; i++) {
-    const mx = R() * S, my = R() * S, mr = 24 + R() * 88;
-    const gr = gD.createRadialGradient(mx, my, 3, mx, my, mr);
-    const v = R();
-    gr.addColorStop(0, v < 0.45 ? `rgba(128,120,104,${(0.14 + R() * 0.14).toFixed(2)})` : v < 0.8 ? `rgba(194,188,172,${(0.16 + R() * 0.12).toFixed(2)})` : `rgba(88,84,74,${(0.14 + R() * 0.12).toFixed(2)})`);
-    gr.addColorStop(1, 'rgba(146,140,126,0)');
-    gD.fillStyle = gr; gD.beginPath(); gD.arc(mx, my, mr, 0, Math.PI * 2); gD.fill();
-  }
-  // Fine crushed Seine-gravel & limestone grit pebbles with micro normal bump!
-  for (let i = 0; i < 24000; i++) {
-    const x = R() * S, y = R() * S, sz = 1.5 + R() * 3.2;
-    const v = R();
-    gD.fillStyle = v < 0.35 ? 'rgba(80,76,66,0.34)' : v < 0.72 ? 'rgba(212,206,190,0.34)' : 'rgba(148,140,122,0.28)';
-    gD.fillRect(x, y, sz, sz);
-    if (i % 2 === 0) {
-      gN.fillStyle = v < 0.5 ? 'rgb(104,114,242)' : 'rgb(152,142,242)';
-      gN.fillRect(x, y, sz, sz);
-    }
-  }
-  const wrap = (canvas, srgb) => {
-    const t = new THREE.CanvasTexture(canvas);
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(3, 3);
-    t.anisotropy = 8;
-    return t;
-  };
-  return { map: wrap(cD, true), normalMap: wrap(cN, false) };
 }
 
 /** High-res (512×512) segmented chiseled French granite curb stone blocks ("Bordures en Granit"). */
@@ -4003,6 +3964,7 @@ function swapWithGLB(world, id, file, opts = {}) {
     hideNonParis();
     mesh.name = `paris:${id}`;
     if (opts.scale) mesh.scale.setScalar(opts.scale);
+    if (opts.xOffset) mesh.position.x += opts.xOffset;
     if (opts.yOffset) mesh.position.y += opts.yOffset;
     if (opts.rotY) mesh.rotation.y += opts.rotY;
     o.add(mesh);
@@ -4105,114 +4067,6 @@ function makeGroundDecalTexture(kind) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
-}
-
-/** Procedural 1024×1024 PBR worn, patchy 1940 occupied-Paris park grass ("Pelouse, Août 1944") — tired, sun-parched late-August
- *  meadow turf with crisp micro grass-blade texture, normalMap blade relief, roughnessMap dew/dry variation & ZERO mowing stripes! */
-function makeParisLawnPBR() {
-  if (!HAS_DOM) return {};
-  const S = 1024;
-  const c = document.createElement('canvas'); c.width = c.height = S;
-  const g = c.getContext('2d');
-  const cN = document.createElement('canvas'); cN.width = cN.height = S;
-  const gN = cN.getContext('2d');
-  const cR = document.createElement('canvas'); cR.width = cR.height = S;
-  const gR = cR.getContext('2d');
-  const R = makeRng(19440899);
-  g.fillStyle = '#3f5729'; g.fillRect(0, 0, S, S);
-  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-  gR.fillStyle = 'rgb(228,228,228)'; gR.fillRect(0, 0, S, S);
-
-  // Seamless toroidal radial blotch helper so zero tile edges ever appear even before antiTile hex blending!
-  const drawWrapBlob = (ctx, x, y, rx, ry, rot, col, a) => {
-    for (const ox of [-S, 0, S]) {
-      for (const oy of [-S, 0, S]) {
-        const cx = x + ox, cy = y + oy;
-        const mR = Math.max(rx, ry);
-        if (cx + mR < 0 || cx - mR > S || cy + mR < 0 || cy - mR > S) continue;
-        ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.scale(1, ry / rx);
-        const gr = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
-        gr.addColorStop(0, `rgba(${col},${a.toFixed(3)})`);
-        gr.addColorStop(0.62, `rgba(${col},${(a * 0.42).toFixed(3)})`);
-        gr.addColorStop(1, `rgba(${col},0)`);
-        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
-    }
-  };
-
-  // 1) Broad organic painterly meadow drifts, shaded damp moss pools, dry late-August tawny straw & worn bare-earth patches!
-  for (let i = 0; i < 110; i++) {
-    const x = R() * S, y = R() * S;
-    const rx = 56 + R() * 135, ry = 38 + R() * 98, rot = R() * Math.PI;
-    const pick = R();
-    if (pick < 0.30)      { drawWrapBlob(g, x, y, rx, ry, rot, '98,128,54',  0.26 + R() * 0.22); drawWrapBlob(gR, x, y, rx, ry, rot, '210,210,210', 0.35); }
-    else if (pick < 0.58) { drawWrapBlob(g, x, y, rx, ry, rot, '24,46,16',   0.28 + R() * 0.22); drawWrapBlob(gR, x, y, rx, ry, rot, '196,196,196', 0.40); }
-    else if (pick < 0.82) { drawWrapBlob(g, x, y, rx, ry, rot, '142,132,68', 0.26 + R() * 0.20); drawWrapBlob(gR, x, y, rx, ry, rot, '246,246,246', 0.45); }
-    else                  { drawWrapBlob(g, x, y, rx, ry, rot, '118,98,66',  0.28 + R() * 0.22); drawWrapBlob(gR, x, y, rx, ry, rot, '252,252,252', 0.50); }
-  }
-
-  // 2) Medium irregular patchy turf tufts, clover clumps & dry-grass mottling
-  for (let i = 0; i < 620; i++) {
-    const x = R() * S, y = R() * S;
-    const rx = 10 + R() * 38, ry = 8 + R() * 28, rot = R() * Math.PI;
-    const pick = R();
-    if (pick < 0.34)      drawWrapBlob(g, x, y, rx, ry, rot, '104,134,54', 0.22 + R() * 0.16);
-    else if (pick < 0.66) drawWrapBlob(g, x, y, rx, ry, rot, '20,42,14',   0.24 + R() * 0.16);
-    else if (pick < 0.86) drawWrapBlob(g, x, y, rx, ry, rot, '152,138,72', 0.22 + R() * 0.14);
-    else                  drawWrapBlob(g, x, y, rx, ry, rot, '110,90,60',  0.24 + R() * 0.16);
-  }
-
-  // 3) Subtle, broken irregular worn pedestrian scuff trails
-  for (let i = 0; i < 8; i++) {
-    let px = R() * S, py = R() * S, ang = R() * Math.PI * 2;
-    const steps = 10 + Math.floor(R() * 12);
-    for (let s = 0; s < steps; s++) {
-      ang += (R() - 0.5) * 0.45;
-      px = (px + Math.cos(ang) * (24 + R() * 18) + S) % S;
-      py = (py + Math.sin(ang) * (24 + R() * 18) + S) % S;
-      drawWrapBlob(g, px, py, 20 + R() * 24, 15 + R() * 18, ang, '124,106,70', 0.16 + R() * 0.12);
-    }
-  }
-
-  // 4) Crisp high-contrast grass-blade clusters, dark soil/thatch pinpoints, clover flecks & 3D blade-tuft normalMap!
-  for (let i = 0; i < 85000; i++) {
-    const x = R() * S, y = R() * S;
-    const pick = R();
-    const ang = R() * Math.PI;
-    const bw = 1.1 + R() * 1.6, bh = 2.4 + R() * 4.4;
-    if (pick < 0.34)      g.fillStyle = 'rgba(14,32,8,0.46)';      // deep grass-tuft root shadow
-    else if (pick < 0.64) g.fillStyle = 'rgba(120,152,64,0.42)';   // crisp sunlit grass blade tip
-    else if (pick < 0.80) g.fillStyle = 'rgba(168,152,82,0.38)';   // dry late-August straw wisp
-    else if (pick < 0.92) g.fillStyle = 'rgba(84,112,42,0.40)';    // mid meadow blade
-    else                  g.fillStyle = 'rgba(92,76,48,0.42)';     // fine earth / thatch speck
-    g.save(); g.translate(x, y); g.rotate(ang);
-    g.fillRect(-bw * 0.5, -bh * 0.5, bw, bh);
-    g.restore();
-    // Perturb turf normalMap & roughnessMap for tactile sunlit grass micro-relief at 1:1 in 02 & 04!
-    if ((i & 1) === 0) {
-      const nx = Math.round(92 + R() * 72), ny = Math.round(92 + R() * 72);
-      gN.fillStyle = `rgb(${nx},${ny},232)`;
-      gN.fillRect(x, y, 2.0 + R() * 2.2, 2.0 + R() * 2.2);
-    }
-    if ((i & 3) === 0) {
-      const rv = pick < 0.64 ? 202 : 244;
-      gR.fillStyle = `rgb(${rv},${rv},${rv})`;
-      gR.fillRect(x, y, 2.5, 2.5);
-    }
-  }
-  const wrap = (cv, srgb) => {
-    const t = new THREE.CanvasTexture(cv);
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
-    return t;
-  };
-  return {
-    map: wrap(c, true),
-    normalMap: wrap(cN, false),
-    roughnessMap: wrap(cR, false),
-  };
 }
 
 /** Procedural 512×512 decorative Parisian plaza paving inlay textures:
@@ -4614,14 +4468,24 @@ function buildParisGroundDressing(world) {
   curbMat.polygonOffset = true; curbMat.polygonOffsetFactor = -2.0; curbMat.polygonOffsetUnits = -3;
   const paleStoneMat = parisMaterial('stone_pale');
   const ironHoopMat = parisMaterial('paris_green');
-  const lawnPBR = makeParisLawnPBR();
+  const coping = parkCoping();
   const lawnMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, ...lawnPBR, normalScale: new THREE.Vector2(1.25, 1.25), roughness: 1.0, metalness: 0.0,
+    ...lawnMaps(), normalScale: new THREE.Vector2(.67, .67), roughness: 1.0,
     polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -3,
     name: 'paris:pelouse_lawn',
   });
-  // Isotropic hex-tiling + world-space macro weathering so NO lawn ever tiles or shows uniform stadium-pitch bands!
-  if (HAS_DOM) antiTile(lawnMat, { kind: 'iso', macro: 1.65 });
+  // Uneven watering and foot traffic should remain legible across an
+  // entire parterre, even when blades have shrunk into their last mip.
+  lawnMat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      vec3 turf = texture(tAtNoise, vAtW.xz / 9.1).rgb;
+      float tuft = texture(tAtNoise, vAtW.xz / 2.7).a;
+      float wear = smoothstep(.32, .72, dot(turf, vec3(.48, .19, .17)) + tuft * .16);
+      diffuseColor.rgb *= mix(vec3(.42, .70, .59), vec3(1.10, .91, .80), wear) * (.78 + .44 * tuft);
+    `);
+  };
+  antiTile(lawnMat, { kind: 'iso', macro: 1.65 });
   // Feathered dusty bare-earth wear patches for corners, path edges, benches & tree bases on every 1940 Paris lawn!
   const wornEarthMat = (() => {
     if (!HAS_DOM) return new THREE.MeshBasicMaterial({ visible: false });
@@ -4697,16 +4561,16 @@ function buildParisGroundDressing(world) {
       name: `paris:flowerbed_${theme}`,
     });
   };
-  const boxwoodMat = makeBoxwoodMat();
+  const boxwoodMatMaster = makeBoxwoodMat();
   const flowerRoseMat = makeFlowerbedMat('crimson_rose');
   const flowerCobaltMat = makeFlowerbedMat('cobalt_delph');
   const flowerGoldMat = makeFlowerbedMat('gold_marigold');
   const flowerWhiteMat = makeFlowerbedMat('white_hydrangea');
-  const hoopGeo = new THREE.TorusGeometry(0.28, 0.025, 5, 8, Math.PI);
-  const urnPedGeo = new THREE.BoxGeometry(0.56, 0.44, 0.56);
-  const urnBowlGeo = new THREE.CylinderGeometry(0.32, 0.16, 0.46, 10);
-  const urnTopGeo = new THREE.SphereGeometry(0.28, 8, 6);
-  const topiaryGeo = new THREE.ConeGeometry(0.42, 1.15, 8);
+  const hoopGeoMaster = new THREE.TorusGeometry(0.28, 0.025, 5, 8, Math.PI);
+  const urnPedGeoMaster = new THREE.BoxGeometry(0.56, 0.44, 0.56);
+  const urnBowlGeoMaster = new THREE.CylinderGeometry(0.32, 0.16, 0.46, 10);
+  const urnTopGeoMaster = new THREE.SphereGeometry(0.28, 8, 6);
+  const topiaryGeoMaster = new THREE.ConeGeometry(0.42, 1.15, 8);
   const bloomClusterGeo = new THREE.DodecahedronGeometry(0.22, 0);
 
   // --- Art pass 1 (user 12-04: "Paris, garden flowers need some work"): late-August bedding plants, instanced ---
@@ -5016,13 +4880,20 @@ function buildParisGroundDressing(world) {
   /** two themes side by side along local x (split at `sx`), wavering boundary */
   const splitZones = (a, b, sx, k) => (x, z) => (x - sx + (zoneNoise(x / 0.8, z / 0.8, k) - 0.5) * 0.9 < 0 ? a : b);
 
-  const gravelPBR = makeParisStabiliseGravelPBR();
+  // (merge: master's makeParisStabiliseGravelPBR gravel is superseded by graphics' gravelMaps() below)
+  const garden = parisGarden();
+  const { box: boxwoodMat, ball: urnTopGeo, cone: topiaryGeo } = garden;
+  const hoopGeo = new THREE.TorusGeometry(.28, .025, 12, 28, Math.PI);
+  const urnPedGeo = softBox(.56, .44, .56, .023);
+  const urnBowlGeo = new THREE.CylinderGeometry(.32, .16, .46, 32);
+
   const gravelPathMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, ...gravelPBR, normalScale: new THREE.Vector2(1.15, 1.15),
+    ...gravelMaps(), normalScale: new THREE.Vector2(.84, .84),
     roughness: 0.96, metalness: 0.0,
     polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -1,
     name: 'paris:gravel_path',
   });
+  antiTile(gravelPathMat, { kind: 'iso', macro: 1.45 });
   const basinWaterMat = parisMaterial('fountain_water');
   const bronzeFntMat  = parisMaterial('paris_green');
   const darkIronFntMat = parisMaterial('iron_wrought');
@@ -5060,18 +4931,19 @@ function buildParisGroundDressing(world) {
     mk(w, th, 0,  d * 0.5);
     mk(th, d, -w * 0.5, 0, ZF_STEP);
     mk(th, d,  w * 0.5, 0, ZF_STEP);
+    grp.add(coping(w, d));
     // Raised organic variegated Parisian turf bed cleanly seated inside the granite curb box (top at y=+0.146, bottom skirt -0.20!)
     // True world-meter isotropic UVs with per-panel random angle & offset so narrow 40×3m verges NEVER stretch into parallel stripes!
     const bwBed = w - th * 0.9, bdBed = d - th * 0.9;
     const bedGeo = new THREE.BoxGeometry(bwBed, 0.346, bdBed);
-    if (variant !== 4) {
+    {
       const uv = bedGeo.attributes.uv;
       const pos = bedGeo.attributes.position;
       const Rl = makeRng(Math.floor(cx * 53 + cz * 37 + w * 13 + d * 7));
       const ang = Rl() * Math.PI * 2;
       const ca = Math.cos(ang), sa = Math.sin(ang);
       const uOff = Rl() * 10.0, vOff = Rl() * 10.0;
-      const uvInv = 0.145; // ~6.9 m per 1024px tile in true world meters -> crisp grass-blade grain at 1:1 in 02 & 04!
+      const uvInv = 1 / (variant === 4 ? 1.65 : 1.28);
       for (let i = 0; i < uv.count; i++) {
         const lx = pos.getX(i), lz = pos.getZ(i);
         const rx = lx * ca - lz * sa;
@@ -5105,27 +4977,25 @@ function buildParisGroundDressing(world) {
         grp.add(dm);
       }
     }
-    lawnDrapeList.push({ grp, cx, cz, w, d, rotY });
+    lawnDrapeList.push({ grp, cx, cz, w, d, rotY, variant });
     // Low Parisian dark-green wrought-iron lawn hoop railings ("arceaux de pelouse") lining perimeter!
     if (withHoops) {
       const hoopFree = (ox, oz) => !inPlanter(cx + ox * Math.cos(rotY) + oz * Math.sin(rotY), cz - ox * Math.sin(rotY) + oz * Math.cos(rotY), 0.35);
-      for (const sz of [-d * 0.5 + 0.36, d * 0.5 - 0.36]) {
-        for (let ox = -w * 0.5 + 1.0; ox <= w * 0.5 - 1.0; ox += 1.45) {
-          if (!hoopFree(ox, sz)) continue;
-          const hp = new THREE.Mesh(hoopGeo, ironHoopMat);
-          hp.position.set(ox, 0.146, sz);
-          grp.add(hp);
+      const frames = [];
+      for (const sign of [-1, 1]) {
+        for (let x = 1 - w / 2; x <= w / 2 - 1; x += 1.45) {
+          if (!hoopFree(x, sign * (d / 2 - .36))) continue;
+          frames.push(new THREE.Matrix4().makeTranslation(x, .146, sign * (d / 2 - .36)));
+        }
+        for (let z = 1 - d / 2; z <= d / 2 - 1; z += 1.45) {
+          if (!hoopFree(sign * (w / 2 - .36), z)) continue;
+          frames.push(new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(sign * (w / 2 - .36), .146, z));
         }
       }
-      for (const sx of [-w * 0.5 + 0.36, w * 0.5 - 0.36]) {
-        for (let oz = -d * 0.5 + 1.0; oz <= d * 0.5 - 1.0; oz += 1.45) {
-          if (!hoopFree(sx, oz)) continue;
-          const hp = new THREE.Mesh(hoopGeo, ironHoopMat);
-          hp.position.set(sx, 0.146, oz);
-          hp.rotation.y = Math.PI * 0.5;
-          grp.add(hp);
-        }
-      }
+      const hoops = new THREE.InstancedMesh(hoopGeo, ironHoopMat, frames.length);
+      frames.forEach((m, i) => hoops.setMatrixAt(i, m));
+      hoops.receiveShadow = true;
+      grp.add(hoops);
     }
     const addUrn = (ux, uz, sc = 1.0) => {
       const ped = new THREE.Mesh(urnPedGeo, paleStoneMat);
@@ -5137,8 +5007,22 @@ function buildParisGroundDressing(world) {
     };
     const leafDarkMat = new THREE.MeshStandardMaterial({ color: 0x2a4020, roughness: 0.90, name: 'paris:leaf_dark' });
     const bedSeed = Math.floor(cx * 31 + cz * 17);
+    // Support the rendered soles and contact patch on the stone and soil.
+    const addStep = (mesh) => {
+      mesh.userData.parkStep = true;
+      grp.add(mesh);
+    };
+    const flowers = (fx, fz, radX, radZ, hex, count, seedOff) => {
+      const random = makeRng(Math.floor(cx * 31 + cz * 17 + seedOff * 97));
+      for (let k = 0; k < count; ++k) {
+        const a = k * 2.4 + random() * .32;
+        const r = Math.sqrt((k + .5) / count);
+        garden.plant(grp, fx + Math.cos(a) * radX * r, .24, fz + Math.sin(a) * radZ * r,
+          hex, 4, .193, .24 + .18 * random());
+      }
+    };
     const addHedge = (bw, bd, ox, oz, hH = 0.38) => {
-      const hm = new THREE.Mesh(new THREE.BoxGeometry(bw, hH, bd), boxwoodMat);
+      const hm = new THREE.Mesh(garden.hedge(bw, hH, bd), boxwoodMat);
       hm.position.set(ox, 0.146 + hH * 0.5, oz);
       hm.castShadow = true; hm.receiveShadow = true;
       grp.add(hm);
@@ -5154,7 +5038,7 @@ function buildParisGroundDressing(world) {
         const pathZ = new THREE.Mesh(new THREE.BoxGeometry(pW, 0.04, d - th * 1.1), gravelPathMat);
         pathZ.position.set(0, 0.142, 0); pathZ.receiveShadow = true; grp.add(pathZ);
         const cPad = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(1.4, d * 0.22), Math.min(1.5, d * 0.23), 0.10, 16), paleStoneMat);
-        cPad.position.set(0, 0.14, 0); cPad.receiveShadow = true; grp.add(cPad);
+        cPad.position.set(0, 0.14, 0); cPad.receiveShadow = true; addStep(cPad);
         addUrn(0, 0, 1.15);
         for (const sx of [-(w * 0.34), w * 0.34]) {
           for (const sz of [-(d * 0.30), d * 0.30]) {
@@ -5174,13 +5058,13 @@ function buildParisGroundDressing(world) {
           // (z-fighting fix 12-05: neighbouring curbs overlap at the corners with their tops in one plane; every
           // other one stands ZF_STEP lower there - 8 sides: they alternate all the way round)
           const drop = k % 2 ? ZF_STEP : 0;
-          const curb = new THREE.Mesh(new THREE.BoxGeometry(sideL, 0.26 - drop, 0.28), paleStoneMat);
+          const curb = new THREE.Mesh(softBox(sideL, 0.26 - drop, 0.28, .022, 1.2), paleStoneMat);
           curb.position.set(Math.cos(a) * (rad + 0.12), 0.22 - drop * 0.5, Math.sin(a) * (rad + 0.12));
           curb.rotation.y = -a + Math.PI * 0.5;
-          curb.castShadow = true; curb.receiveShadow = true; grp.add(curb);
+          curb.castShadow = true; curb.receiveShadow = true; addStep(curb);
         }
-        const fSoil = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.94, rad * 1.02, 0.22, 8), soilMat1);
-        fSoil.position.set(0, 0.20, 0); fSoil.rotation.y = Math.PI / 8; fSoil.receiveShadow = true; grp.add(fSoil);
+        const fSoil = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.94, rad * 1.02, 0.22, 8), garden.soil);
+        fSoil.position.set(0, 0.20, 0); fSoil.rotation.y = Math.PI / 8; fSoil.receiveShadow = true; addStep(fSoil);
         // Sculpted 3D rounded boxwood & dark-foliage border shrubs breaking up the octagonal rim!
         const R1 = makeRng(Math.round(cx * 31 + cz * 17) + 101);
         const shrubs1 = [[0, 0, 0.4]];   // (fix round: the urn's pedestal and the clipped shrubs stay unplanted)
@@ -5188,7 +5072,7 @@ function buildParisGroundDressing(world) {
         for (let k = 0; k < nSh1; k++) {
           const a = (k / nSh1) * Math.PI * 2 + (R1() - 0.5) * 0.22;
           const rr = rad * (0.62 + R1() * 0.30);
-          const sh = new THREE.Mesh(urnTopGeo, k % 3 === 0 ? leafDarkMat : boxwoodMat);
+          const sh = new THREE.Mesh(urnTopGeo, boxwoodMat);
           sh.position.set(Math.cos(a) * rr, 0.34 + R1() * 0.10, Math.sin(a) * rr);
           const sc = 0.72 + R1() * 0.58;
           sh.scale.set(sc * 1.15, sc * 0.65, sc * 1.05);
@@ -5197,6 +5081,10 @@ function buildParisGroundDressing(world) {
         }
         // crimson, blush-pink and ivory bedding in drifts over the whole soil top, an alyssum edging along the curb
         plantBedOver(grp, fSoil, ringZones(['white', 'pink', 'red'], [0.42, 0.7], bedSeed + 1), bedSeed + 1, shrubs1, 'alyssum');
+        // Dense multi-height 3D crimson-rose, blush-pink & ivory-white flower clusters crowning the raised soil bed!
+        flowers(0, 0, rad * 0.84, rad * 0.84, 0xc9362c, 16, 1);
+        flowers(0, 0, rad * 0.66, rad * 0.66, 0xe98297, 12, 11);
+        flowers(0, 0, rad * 0.48, rad * 0.48, 0xf2ebd9, 8, 21);
         addUrn(0, 0, 0.98);
         const lLen = Math.min(2.6, w * 0.24), lDep = Math.min(1.8, d * 0.24);
         for (const sx of [-1, 1]) {
@@ -5224,16 +5112,16 @@ function buildParisGroundDressing(world) {
         const rad = Math.min(w, d) * 0.22;
         const fx = -w * 0.22, fz = d * 0.16;
         const soilMat3 = gardenSoilMat;
-        const fRim = new THREE.Mesh(new THREE.CylinderGeometry(rad + 0.24, rad + 0.28, 0.22, 18), paleStoneMat);
-        fRim.position.set(fx, 0.19, fz); fRim.castShadow = true; fRim.receiveShadow = true; grp.add(fRim);
-        const fBed = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 0.24, 18), soilMat3);
-        fBed.position.set(fx, 0.20, fz); fBed.receiveShadow = true; grp.add(fBed);
+        const fRim = new THREE.Mesh(new THREE.CylinderGeometry(rad + 0.24, rad + 0.28, 0.22, 40), paleStoneMat);
+        fRim.position.set(fx, 0.19, fz); fRim.castShadow = true; fRim.receiveShadow = true; addStep(fRim);
+        const fBed = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 0.24, 40), garden.soil);
+        fBed.position.set(fx, 0.20, fz); fBed.receiveShadow = true; addStep(fBed);
         const R3 = makeRng(Math.round(cx * 29 + cz * 19) + 303);
         const shrubs3 = [];
         for (let k = 0; k < 10; k++) {
           const a = (k / 10) * Math.PI * 2 + (R3() - 0.5) * 0.25;
           const rr = rad * (0.58 + R3() * 0.32);
-          const sh = new THREE.Mesh(urnTopGeo, k % 2 === 0 ? boxwoodMat : leafDarkMat);
+          const sh = new THREE.Mesh(urnTopGeo, boxwoodMat);
           sh.position.set(fx + Math.cos(a) * rr, 0.34 + R3() * 0.08, fz + Math.sin(a) * rr);
           const sc = 0.65 + R3() * 0.45;
           sh.scale.set(sc * 1.15, sc * 0.62, sc * 1.05);
@@ -5241,6 +5129,8 @@ function buildParisGroundDressing(world) {
           shrubs3.push([sh.position.x, sh.position.z, 0.28 * sc * 0.6]);
         }
         plantBedOver(grp, fBed, ringZones(['white', 'gold'], [0.5], bedSeed + 3), bedSeed + 3, shrubs3, 'ageratum');
+        flowers(fx, fz, rad * 0.85, rad * 0.85, 0xe9a324, 14, 3);
+        flowers(fx, fz, rad * 0.58, rad * 0.58, 0xf2ebd9, 8, 13);
         for (const [bx, bz] of [[w * 0.26, -d * 0.18], [w * 0.18, d * 0.20], [-w * 0.30, -d * 0.22]]) {
           const sh = new THREE.Mesh(urnTopGeo, boxwoodMat);
           sh.position.set(bx, 0.40, bz); sh.scale.set(2.1, 1.25, 1.9); sh.castShadow = true; grp.add(sh);
@@ -5310,10 +5200,10 @@ function buildParisGroundDressing(world) {
         // irregular spilling 3D foliage cushions & dense clustered blossoms (ZERO flat patterned decal pasted on lawn!)
         const dSize = Math.min(w, d) * 0.44;
         const soilMat = gardenSoilMat;
-        const fRim = new THREE.Mesh(new THREE.BoxGeometry(dSize + 0.42, 0.22, dSize + 0.42), paleStoneMat);
-        fRim.position.set(0, 0.17, 0); fRim.rotation.y = Math.PI * 0.25; fRim.castShadow = true; fRim.receiveShadow = true; grp.add(fRim);
-        const fSoil = new THREE.Mesh(new THREE.BoxGeometry(dSize - 0.06, 0.25, dSize - 0.06), soilMat);
-        fSoil.position.set(0, 0.185, 0); fSoil.rotation.y = Math.PI * 0.25; fSoil.receiveShadow = true; grp.add(fSoil);
+        const fRim = new THREE.Mesh(softBox(dSize + 0.42, 0.22, dSize + 0.42, .022, 1.2), paleStoneMat);
+        fRim.position.set(0, 0.17, 0); fRim.rotation.y = Math.PI * 0.25; fRim.castShadow = true; fRim.receiveShadow = true; addStep(fRim);
+        const fSoil = new THREE.Mesh(softBox(dSize - .06, .25, dSize - .06, .055, .55), garden.soil);
+        fSoil.position.set(0, 0.185, 0); fSoil.rotation.y = Math.PI * 0.25; fSoil.receiveShadow = true; addStep(fSoil);
         // Sculpted 3D mounded leafy shrub border breaking up the geometric edges organically
         const R5 = makeRng(Math.round(cx * 31 + cz * 17) + 505);
         const shrubs5 = [];
@@ -5330,6 +5220,10 @@ function buildParisGroundDressing(world) {
         }
         // marigold, ivory and dusty-rose drifts over the whole diamond, an ageratum edging along the curb
         plantBedOver(grp, fSoil, ringZones(['pink', 'white', 'gold'], [0.4, 0.68], bedSeed + 5), bedSeed + 5, shrubs5, 'ageratum');
+        // Dense multi-height 3D marigold, ivory-hydrangea & dusty-rose flower clusters crowning the raised soil bed!
+        flowers(0, 0, dSize * 0.42, dSize * 0.42, 0xe9a324, 16, 5);
+        flowers(0, 0, dSize * 0.34, dSize * 0.34, 0xf2ebd9, 10, 15);
+        flowers(0, 0, dSize * 0.26, dSize * 0.26, 0xe98297, 8, 25);
         addUrn(-(w * 0.34), -(d * 0.32), 0.90);
         addUrn( (w * 0.34),  (d * 0.32), 0.90);
         addUrn(-(w * 0.34),  (d * 0.32), 0.90);
@@ -5345,11 +5239,13 @@ function buildParisGroundDressing(world) {
         const walk = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, 0.04, 1.35), gravelPathMat);
         walk.position.set(0, 0.142, 0); walk.receiveShadow = true; grp.add(walk);
         const bw = Math.min(w * 0.34, 5.2), bd = Math.min(d * 0.34, 2.5);
-        const fRim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.36, 0.14, bd + 0.36), paleStoneMat);
-        fRim.position.set(w * 0.22, 0.16, -d * 0.12); fRim.receiveShadow = true; grp.add(fRim);
-        const fBed = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.16, bd), gardenSoilBedMat);   // (art pass 1: loam, was a flower-dot carpet)
-        fBed.position.set(w * 0.22, 0.185, -d * 0.12); fBed.receiveShadow = true; grp.add(fBed);
+        const fRim = new THREE.Mesh(softBox(bw + 0.36, 0.14, bd + 0.36, .022, 1.2), paleStoneMat);
+        fRim.position.set(w * 0.22, 0.16, -d * 0.12); fRim.receiveShadow = true; addStep(fRim);
+        const fBed = new THREE.Mesh(softBox(bw, .16, bd, .037, .55), garden.soil);
+        fBed.position.set(w * 0.22, 0.185, -d * 0.12); fBed.receiveShadow = true; addStep(fBed);
         plantBedOver(grp, fBed, splitZones('white', 'pink', w * 0.22, bedSeed + 6), bedSeed + 6, [], 'ageratum');
+        flowers(w * 0.22 - bw * 0.18, -d * 0.12, bw * 0.30, bd * 0.42, 0xf2ebd9, 10, 6);
+        flowers(w * 0.22 + bw * 0.18, -d * 0.12, bw * 0.30, bd * 0.42, 0xe98297, 10, 16);
         for (const [bx, bz, sc] of [[w * 0.30, d * 0.26, 2.1], [w * 0.12, d * 0.28, 1.7], [-w * 0.36, -d * 0.28, 1.9], [-w * 0.36, d * 0.28, 1.8]]) {
           const sh = new THREE.Mesh(urnTopGeo, boxwoodMat);
           sh.position.set(bx, 0.40, bz); sh.scale.set(sc, sc * 0.62, sc); sh.castShadow = true; grp.add(sh);
@@ -5358,11 +5254,13 @@ function buildParisGroundDressing(world) {
         // 7: Formal Parisian park grove lawn with clipped topiary cones & elongated RECTANGULAR cobalt-blue delphinium & white-lily border (ZERO circular purple stamp!)
         const bw = Math.min(w * 0.48, 4.6), bd = Math.min(d * 0.24, 2.1);
         const ox = w * 0.12, oz = -d * 0.12;
-        const rim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.34, 0.14, bd + 0.34), paleStoneMat);
-        rim.position.set(ox, 0.16, oz); rim.receiveShadow = true; grp.add(rim);
-        const fRect = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.16, bd), gardenSoilBedMat);
-        fRect.position.set(ox, 0.185, oz); fRect.receiveShadow = true; grp.add(fRect);
+        const rim = new THREE.Mesh(softBox(bw + 0.34, 0.14, bd + 0.34, .022, 1.2), paleStoneMat);
+        rim.position.set(ox, 0.16, oz); rim.receiveShadow = true; addStep(rim);
+        const fRect = new THREE.Mesh(softBox(bw, .16, bd, .037, .55), garden.soil);
+        fRect.position.set(ox, 0.185, oz); fRect.receiveShadow = true; addStep(fRect);
         plantBedOver(grp, fRect, splitZones('cobalt', 'white', ox, bedSeed + 7), bedSeed + 7, [], 'alyssum');
+        flowers(ox - bw * 0.16, oz, bw * 0.32, bd * 0.42, 0x4269c4, 10, 7);
+        flowers(ox + bw * 0.20, oz, bw * 0.28, bd * 0.40, 0xf2ebd9, 8, 17);
         for (const [tx, tz] of [[-w * 0.30, -d * 0.22], [-w * 0.24, d * 0.20], [w * 0.28, d * 0.24]]) {
           const cone = new THREE.Mesh(topiaryGeo, boxwoodMat);
           cone.position.set(tx, 0.72, tz); cone.scale.setScalar(0.95); cone.castShadow = true; grp.add(cone);
@@ -5498,7 +5396,7 @@ function buildParisGroundDressing(world) {
       if (!offQuay(px, pz, pw / 2, pd / 2)) continue;
       const tr = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.36, pd), paleStoneMat);
       tr.position.set(px, 0.22, pz); tr.castShadow = true; tr.receiveShadow = true; eg.add(tr);
-      const hg = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.3, 0.38, pd - 0.3), boxwoodMat);
+      const hg = new THREE.Mesh(garden.hedge(pw - .3, .38, pd - .3), boxwoodMat);
       hg.position.set(px, 0.50, pz); hg.castShadow = true; eg.add(hg);
       groundSolids.push({
         kind: 'planter',
@@ -5634,15 +5532,13 @@ function buildParisGroundDressing(world) {
     planterSolids.push({ kind: 'planter', x: px, z: pz, h: -ry, hl: pw / 2, hw: pd / 2, block: 1 });
     const pg = new THREE.Group();
     pg.position.set(px, 0.0, pz); pg.rotation.y = ry;
-    const cb = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.32, pd), paleStoneMat);
+    const cb = new THREE.Mesh(softBox(pw, .32, pd, .024), paleStoneMat);
     cb.position.y = 0.18; cb.castShadow = true; cb.receiveShadow = true; pg.add(cb);
     // Sculpted 3D foliage mounds + varied-height floral clusters inside each stone planter (never a flat green box!)
-    const soil = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.32, 0.30, pd - 0.32), gardenSoilMat);
-    soil.position.y = 0.22; pg.add(soil);
-    // (art pass 1: a few clipped box mounds at the ends, bedding plants between them - was a row of box balls each
-    // crowned by one coloured blob)
-    const nMounds = Math.max(2, Math.round(pw * 0.6));
     const boxes = [];
+    const soil = new THREE.Mesh(softBox(pw - .32, .30, pd - .32, .045, .55), garden.soil);
+    soil.position.y = .22; soil.receiveShadow = true; pg.add(soil);
+    const nMounds = Math.max(3, Math.round(pw * 1.4));
     for (let k = 0; k < nMounds; k++) {
       const tx = ((k + 0.5) / nMounds - 0.5) * (pw - 0.7) * (k % 2 ? 1 : 0.96);
       const tz = ((k % 2) * 2 - 1) * (pd * 0.12);
@@ -5650,6 +5546,10 @@ function buildParisGroundDressing(world) {
       sh.position.set(tx, 0.44 + (k % 2) * 0.04, tz);
       sh.scale.set(0.62, 0.5, 0.58); sh.castShadow = true; pg.add(sh);
       boxes.push([tx, tz, 0.15]);
+      sh.position.set(tx, 0.44 + (k % 2) * 0.05, tz);
+      sh.scale.set(0.95, 0.62, 0.85); sh.castShadow = true; pg.add(sh);
+      const colour = k % 3 === 0 ? 0xf2ebd9 : (px > 300 ? 0xc9362c : 0xe9a324);
+      garden.plant(pg, tx * .92, .35, -tz * .6, colour, 5, .19, .29 + (k % 3) * .05);
     }
     const pTheme = px > 300 ? 'red' : (pz > 180 ? 'gold' : 'pink');
     plantBedOver(pg, soil, () => pTheme, Math.round(px * 13 + pz * 7), boxes, EDGE_FOR[pTheme]);
@@ -5706,6 +5606,25 @@ function buildParisGroundDressing(world) {
   addLawnTracked(115.0, 134.0, 11.0, 4.8, -0.22, true, true, 0);
   addLawnTracked(364.0, 107.0, 10.0, 4.6, -0.22, true, true, 2);
   world._m15LawnBoxes = lawnBoxes;
+  world._m21LawnBoxes = lawnBoxes;
+  // Take the grain across the long gravel allées and their narrow cross paths
+  // at the same scale. The gravel beds have their own randomised UVs above.
+  g.traverse((m) => {
+    if (m.position.y < 0) return;
+    const gardenSoil = m.material === garden.soil && m.geometry.type === 'CylinderGeometry';
+    if (!gardenSoil && m.material !== gravelPathMat) return;
+    const tile = gardenSoil ? .55 : 1.65;
+    const { uv, position } = m.geometry.attributes;
+    for (let k = 0; k < uv.count; ++k) uv.setXY(k, position.getX(k) / tile, -position.getZ(k) / tile);
+  });
+  const park = parkSurface(world, lawnDrapeList, gravelPathMat);
+  world.drawGroundY = park.ground;
+  const cutGrass = grassPatch(g, park.grass);
+  const dressGarden = garden.finish(g);
+  world.nearDressing = (camera, time) => {
+    cutGrass(camera, time);
+    dressGarden(camera, time);
+  };
 
   // Drape macro ground-tone plane, gravel walks & every curbed lawn bay cleanly ABOVE terrainB undulation (heightAmp=0.35m)
   // so NO terrain mound ever buries Champ de Mars, Invalides, Cours la Reine, Gros-Caillou or the wide-angle ground overlay!
@@ -5985,6 +5904,8 @@ function buildParisGroundDressing(world) {
 
   world.scene.add(g);
   world._m15GroundDressing = g;
+  world._m21GroundDressing = g;
+  return garden;
 }
 
 // ================================================================== 1940s PARIS STREET DETAIL (Crossings, Markings, Lamps, Bollards, Drains & Manholes!)
@@ -6040,6 +5961,25 @@ function makeRoadMarkingTexture() {
   return t;
 }
 
+/** The forecourt and boulevard dressing use the very same vehicle
+ * envelopes that get stamped into the grid, including their heading. */
+export function parisTraffic() {
+  const VEHICLE_OBB_DIMS = {
+    opel_blitz_cargo:  [6.3, 2.4],
+    opel_blitz_tanker: [6.3, 2.4],
+    sdkfz251_c:        [5.9, 2.2],
+    horch901:          [4.9, 1.9],
+    citroen11:         [4.8, 1.9],
+    kubelwagen:        [3.8, 1.6],
+    r75_sidecar:       [2.4, 1.7],
+  };
+  // (merge: the placements are master's canal-edges list in art/m15-cars.js — the same fleet re-parked at
+  // kerbs, two cars with no free kerb dropped, bridge deck heights baked in. Graphics' parkingClearance
+  // below is computed from that list, so rendering, colliders and parking clearance share one source.)
+  const vehiclePlacements = PARIS_VEHICLE_PLACEMENTS;
+  return { vehiclePlacements, VEHICLE_OBB_DIMS, ...parkingClearance(vehiclePlacements, VEHICLE_OBB_DIMS) };
+}
+
 /**
  * Purely visual 1940s Paris street infrastructure & furniture across all boulevards, intersections & quays:
  *   1) Authentic Parisian "Passages Cloutés" pedestrian crossings at 30 major intersections & bridgeheads
@@ -6048,7 +5988,7 @@ function makeRoadMarkingTexture() {
  *   4) Instanced cast-iron curb bollards ("Bornes en Fonte") at corners, bridgeheads, Café de la Seine & Kommandantur
  *   5) Instanced slotted cast-iron gutter storm drain grates ("Bouches d'Égout") & round iron manhole covers
  */
-function buildParisStreetDetail(world) {
+function buildParisStreetDetail(world, parking) {
   if (!HAS_DOM || !world?.scene) return;
   const g = new THREE.Group();
   g.name = 'm15:street_detail';
@@ -6174,6 +6114,7 @@ function buildParisStreetDetail(world) {
   // Clear hero plazas / bridge decks / Kommandantur / Café de la Seine active combat tiles so furniture NEVER obstructs play!
   const clearForProp = (x, z) => {
     if (x < 6 || x > 434 || z < 6 || z > 234) return false;
+    if (parking.occupied(x, z, .2)) return false;
     if (Math.hypot(x - 50, z - 36) < 22) return false;
     if (Math.hypot(x - 218.5, z - 70.5) < 11.5) return false;
     if (x > 246 && x < 276 && z > 66 && z < 96) return false;   // Kommandantur courtyard & front
@@ -6277,6 +6218,9 @@ function buildParisStreetDetail(world) {
     color: 0xe6dec6, map: lampGlassTex, emissive: 0x2e2614, emissiveIntensity: 0.06, roughness: 0.48, metalness: 0.16, name: 'paris:lamp_glass',
   });
 
+  // A narrow street lantern fits the exposed end of the fountain
+  // footprint at (136,62). The wide octagonal base intersected the boot.
+  lampPts.push({ x: 136.44, z: 62.1, ang: .23 });
   // Render instanced classic Parisian Réverbères (base + fluted column + slender iron-ribbed glass lantern + cap)
   if (lampPts.length) {
     const baseG = new THREE.CylinderGeometry(0.11, 0.17, 0.75, 8);
@@ -6383,7 +6327,8 @@ export const PARIS_ANGLER_SPOTS = [
  *      Charlemagne monument & Point Zéro medallion on Parvis Notre-Dame
  *   6) 8 bustling café terraces (tables & chairs), 12 striped-canopy market stalls & 7 German sandbag/barrier checkpoints!
  */
-async function buildParisLivingCity(world) {
+async function buildParisLivingCity(world, parking, garden) {
+  const { vehiclePlacements, VEHICLE_OBB_DIMS } = parking;
   if (!HAS_DOM || !world?.scene) return;
   const g = new THREE.Group();
   g.name = 'm15:living_city';
@@ -6468,6 +6413,51 @@ async function buildParisLivingCity(world) {
       const dx = x1 - x0, dz = z1 - z0;
       const L = Math.hypot(dx, dz);
       segs.push(L < 1.5 ? null : { x0, z0, dx, dz, L, ex: dx / L, ez: dz / L, steps: Math.max(1, Math.ceil(L / 2.2)) });
+      if (L < 1.5) continue;
+      const steps = Math.max(1, Math.ceil(L / 2.2));
+      const segL = L / steps;
+      const ang = -Math.atan2(dz, dx);
+      // Outward normal pointing strictly toward the Seine water channel (left-hand normal of (dx,dz) is (-dz/L, dx/L))
+      const wnx = (-dz / L) * waterSide, wnz = (dx / L) * waterSide;
+      for (let s = 0; s < steps; s++) {
+        const t = (s + 0.5) / steps;
+        const mx = x0 + dx * t, mz = z0 + dz * t;
+        // Leave the top of the existing quay open for cars parked
+        // across it. Keep the outer wall and the waterline fixed.
+        const bay = parking.landing(mx, mz, segL, ang);
+        const isGap = nearQuayGap(mx, mz) || bay;
+        // Thick solid cool-grey Parisian granite embankment wall dropping straight into deep Seine water (-2.2 .. +0.26 m) — ZERO sandy tan bank!
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.25, 2.46, 2.50), quayGraniteMat);
+        wall.position.set(mx + wnx * 0.72, -0.97, mz + wnz * 0.72);
+        wall.rotation.y = ang;
+        wall.castShadow = true; wall.receiveShadow = true;
+        g.add(wall);
+        // Submerged cool-grey granite riverside footing sitting cleanly UNDERWATER (top y=-0.34 m -> ZERO stark dark stripe at the waterline!)
+        if (!isGap && waterSide !== 0) {
+          const foot = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.35, 1.90, 2.60), quayGraniteMat);
+          foot.position.set(mx + wnx * 1.95, -1.29, mz + wnz * 1.95);
+          foot.rotation.y = ang;
+          foot.receiveShadow = true;
+          g.add(foot);
+        }
+        // Cool weathered grey granite overhanging quay coping stone (+0.24 .. +0.34 m) covering dry-side curb joint seamlessly
+        const overhang = bay ? .975 : 0;
+        const cope = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.22, 0.12, 1.75 + overhang), quayGraniteMat);
+        const out = .12 + overhang / 2;
+        cope.position.set(mx + wnx * out, 0.29, mz + wnz * out);
+        if (bay) parking.stones.push(cope);
+        cope.rotation.y = ang;
+        cope.receiveShadow = true;
+        g.add(cope);
+        // Low Parisian cool-grey granite quay parapet (+0.34 .. +0.92 m) stopping CRISP & FLUSH at all 16 bridgeheads & 3 water-steps!
+        if (withParapet && !isGap) {
+          const par = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.08, 0.56, 0.48), quayGraniteMat);
+          par.position.set(mx, 0.63, mz);
+          par.rotation.y = ang;
+          par.castShadow = true; par.receiveShadow = true;
+          g.add(par);
+        }
+      }
     }
     const blocks = [];
     segs.forEach((sg, i) => {
@@ -6775,6 +6765,9 @@ async function buildParisLivingCity(world) {
       if (!tightCurb && nb.dist < 7.4) jitter = Math.min(jitter, 0.84);
       const flatDir = (nb.dist < 8.5) ? [nb.dx, nb.dz] : null;
       clearedTreePts.push(p);
+      // At (198, 61.5) the trunk was growing through a staff car. Both
+      // footprints remain stamped in exactly their original order.
+      if (parking.occupied(p.x, p.z)) continue;
       vegPlacements.push({
         species: sp,
         seed: 194400 + idx * 137,
@@ -6824,6 +6817,14 @@ async function buildParisLivingCity(world) {
       if (world.onBelTick) {
         world.onBelTick(() => veg.update(0.05, world.camera || (typeof window !== 'undefined' ? window.shadowSix?.camera : null)));
       }
+      // This park is outside the terrain’s forest update. Keep the sun
+      // direction in view space. Wind still follows the shared field.
+      const previous = world.nearDressing;
+      world.nearDressing = (camera, time, dt = 0) => {
+        previous?.(camera, time, dt);
+        veg.update(dt, camera);
+      };
+      world._m21Vegetation = veg;
     } catch (err) {
       console.warn('[m15-paris] official createVegetation failed:', err);
     }
@@ -6888,7 +6889,10 @@ async function buildParisLivingCity(world) {
     [371.2, 109.6, -0.22], [364.8, 103.5, 2.92], [355.8, 156.2, 2.75],
   ]) benchPts.push({ x: bx, z: bz, ry });
 
-  if (benchPts.length) {
+  // Some of the authored bench discs overlap parking bays. Keep the
+  // underlying obstacles and mark the exposed arcs with iron guard posts.
+  const seats = benchPts.filter(p => parking.spaceForSeat(p));
+  if (seats.length) {
     // Authentic Parisian slatted "Banc Davioud": 3 spaced warm-oak/painted-green seat planks, 2 tilted backrest slats & dark cast-iron armrests/legs (NEVER a flat green box!)
     // Merged per (material, castShadow) into 3 InstancedMeshes instead of 11 (pixel-identical transforms & shadows).
     const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c4a34, roughness: 0.84, metalness: 0.04, name: 'paris:bench_slats' });
@@ -6916,12 +6920,12 @@ async function buildParisLivingCity(world) {
       part(postG, -0.74, 0.66, -0.23, -0.20),
     ]);
     slatG.dispose(); legG.dispose(); armG.dispose(); postG.dispose();
-    const imSlats = new THREE.InstancedMesh(slatsMerged, benchWoodMat, benchPts.length);
-    const imLegs  = new THREE.InstancedMesh(legsMerged, darkIronMat, benchPts.length);
-    const imTrim  = new THREE.InstancedMesh(trimMerged, darkIronMat, benchPts.length);
+    const imSlats = new THREE.InstancedMesh(slatsMerged, benchWoodMat, seats.length);
+    const imLegs  = new THREE.InstancedMesh(legsMerged, darkIronMat, seats.length);
+    const imTrim  = new THREE.InstancedMesh(trimMerged, darkIronMat, seats.length);
     imSlats.castShadow = true;
     imLegs.castShadow = true;
-    benchPts.forEach((p, i) => {
+    seats.forEach((p, i) => {
       dummy.position.set(p.x, 0, p.z);
       dummy.rotation.set(0, p.ry, 0);
       dummy.scale.set(1, 1, 1);
@@ -7362,11 +7366,6 @@ async function buildParisLivingCity(world) {
   const breadCrustMat  = new THREE.MeshStandardMaterial({ map: makeOrganicTex('crust'), roughness: 0.82, name: 'paris:stall_bread' });
   const cheeseRindMat  = new THREE.MeshStandardMaterial({ map: makeOrganicTex('cheese'), roughness: 0.72, name: 'paris:stall_cheese' });
   const cheeseCutMat   = new THREE.MeshStandardMaterial({ color: 0xf2e4b8, roughness: 0.56, name: 'paris:stall_cheese_cut' });
-  const foliageDarkMat = new THREE.MeshStandardMaterial({ color: 0x2d4e24, roughness: 0.86, name: 'paris:stall_foliage' });
-  const bloomRoseMat   = new THREE.MeshStandardMaterial({ color: 0xb22e30, roughness: 0.76, name: 'paris:stall_roses' });
-  const bloomMimosaMat = new THREE.MeshStandardMaterial({ color: 0xdca832, roughness: 0.80, name: 'paris:stall_mimosa' });
-  const bloomLavMat    = new THREE.MeshStandardMaterial({ color: 0x765896, roughness: 0.82, name: 'paris:stall_lavender' });
-  const bloomLilyMat   = new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 0.78, name: 'paris:stall_lilies' });
   const bottleGrnMat   = new THREE.MeshStandardMaterial({ color: 0x1a3520, roughness: 0.24, metalness: 0.14, name: 'paris:stall_bottle' });
   const bottleFoilMat  = new THREE.MeshStandardMaterial({ color: 0x8e2220, roughness: 0.42, metalness: 0.25, name: 'paris:stall_foil' });
   const bottleLblMat   = new THREE.MeshStandardMaterial({ color: 0xe6dac0, roughness: 0.82, name: 'paris:stall_label' });
@@ -7385,8 +7384,6 @@ async function buildParisLivingCity(world) {
   // Shared detailed goods geometries
   const fruitGeo    = new THREE.SphereGeometry(0.068, 7, 6);
   const cabbageGeo  = new THREE.IcosahedronGeometry(0.092, 1);
-  const bloomGeo    = new THREE.DodecahedronGeometry(0.055, 0);
-  const leafBushGeo = new THREE.DodecahedronGeometry(0.145, 1);
   const baguetteGeo = new THREE.CapsuleGeometry(0.044, 0.44, 4, 7);
   const bouleGeo    = new THREE.SphereGeometry(0.14, 9, 7);
   const cheeseGeo   = new THREE.CylinderGeometry(0.22, 0.22, 0.11, 14, 1, false, 0, Math.PI * 1.65);
@@ -7490,25 +7487,15 @@ async function buildParisLivingCity(world) {
       }
     } else if (kind === 1) {
       // Florist stall: rimmed terracotta pots & zinc pails overflowing with leafy multi-blossom bouquets!
-      const flowerSpecs = [
-        [-0.80, terraPotMat, bloomRoseMat], [-0.26, zincPailMat, bloomMimosaMat],
-        [ 0.26, terraPotMat, bloomLavMat],  [ 0.80, zincPailMat, bloomLilyMat],
-      ];
-      for (let fi = 0; fi < flowerSpecs.length; fi++) {
-        const [cx, pMat, fMat] = flowerSpecs[fi];
-        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.095, 0.24, 9), pMat);
-        pot.position.set(cx, topY + 0.12, 0.05); pot.castShadow = true; sg.add(pot);
-        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.142, 0.036, 9), pMat);
-        rim.position.set(cx, topY + 0.23, 0.05); sg.add(rim);
-        const bush = new THREE.Mesh(leafBushGeo, foliageDarkMat);
-        bush.position.set(cx, topY + 0.30, 0.05); bush.scale.set(1.15, 0.85, 1.15); sg.add(bush);
-        for (let b = 0; b < 7; b++) {
-          const a = b * 1.05 + fi;
-          const r = b === 0 ? 0.02 : 0.085 + (b % 2) * 0.04;
-          const bl = new THREE.Mesh(bloomGeo, fMat);
-          bl.position.set(cx + Math.cos(a) * r, topY + 0.37 + (b % 3) * 0.035, 0.05 + Math.sin(a) * r);
-          bl.scale.setScalar(0.85 + (b % 3) * 0.18); sg.add(bl);
-        }
+      for (const [cx, potMat, colour] of [
+        [-.80, terraPotMat, 0xc23136], [-.26, zincPailMat, 0xe6aa28],
+        [.26, terraPotMat, 0x9065b3], [.80, zincPailMat, 0xf7ecdd],
+      ]) {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(.135, .095, .24, 28), potMat);
+        pot.position.set(cx, topY + .12, .05); pot.castShadow = true; sg.add(pot);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(.148, .142, .036, 28), potMat);
+        rim.position.set(cx, topY + .23, .05); sg.add(rim);
+        garden.plant(sg, cx, topY + .225, .05, colour, 9, .113, .237);
       }
     } else if (kind === 2) {
       // Boulangerie: scored flour-dusted baguettes in woven wicker basket + crusty pain de campagne boules!
@@ -7834,10 +7821,17 @@ async function buildParisLivingCity(world) {
   }
 
   // --- 10. REAL 3D WWII MILITARY & 1940 PARIS CIVILIAN VEHICLES (Official Shadow Six Vehicle Library!) ---
-  // (canal-edges lane: the list lives in art/m15-cars.js, each street car parked at a kerb, nose with the traffic)
-  const vehiclePlacements = PARIS_VEHICLE_PLACEMENTS;
+  // (canal-edges lane: the list lives in art/m15-cars.js, each street car parked at a kerb, nose with the traffic;
+  // it arrives via parking.vehiclePlacements from parisTraffic())
   if (vehicleLibraryReady()) {
     world.staticDryHulls = world.staticDryHulls || [];
+    const parked = parkedCars(), previous = world.nearDressing;
+    addVehicleReleaser(parked.dispose);
+    parked.guards(g, parking.posts, world);
+    world.nearDressing = (camera, time, dt) => {
+      previous?.(camera, time, dt);
+      parked.frame(camera, world, parking.stones);
+    };
     // Shared crisp front-fascia detail materials for Opel Blitz trucks (readable grille, glass headlights, chrome bezels, WH plate even in street shadow!)
     const blitzGrilleTex = makeCanvasTex(128, 128, (ctx, w, h) => {
       ctx.fillStyle = '#24272a'; ctx.fillRect(0, 0, w, h);
@@ -7868,13 +7862,18 @@ async function buildParisLivingCity(world) {
     for (let i = 0; i < vehiclePlacements.length; i++) {
       const [asset, vx, vz, rotY, paint, deckY] = vehiclePlacements[i];
       if (!resolveVehicle(asset)) continue;
+      const holder = new THREE.Group();
+      // Empty moored wooden skiffs ride slightly lighter (+6 cm above WATER_LEVEL = -0.10) with their hull plan cut dry
+      const ground = asset === 'rowboat' ? -.04 : Math.max(.04, world.drawGroundY?.(vx, vz) ?? 0);
+      holder.position.set(vx, deckY ?? ground, vz);
+      holder.rotation.y = Math.PI / 2 - rotY;
+      if (parked.place(holder, asset, paint, deckY == null ? world : null)) {
+        g.add(holder);
+        continue;
+      }
       const vis = createVehicleVisual(asset, { theater: 'temperate', seed: 1944 + i * 17, paint });
       if (!vis) continue;
       addVehicleReleaser(() => vis.dispose());
-      const holder = new THREE.Group();
-      // Empty moored wooden skiffs ride slightly lighter (+6 cm above WATER_LEVEL = -0.10) with their hull plan cut dry
-      holder.position.set(vx, deckY != null ? deckY : (asset === 'rowboat' ? -0.04 : 0.04), vz);
-      holder.rotation.y = Math.PI / 2 - rotY;
       holder.add(vis.object3d);
 
       // Keep shaded Opel Blitz trucks readable (run AFTER vis.ready resolves so GLB meshes are mounted!)
@@ -7964,7 +7963,6 @@ async function buildParisLivingCity(world) {
         world.staticDryHulls.push({ object3d: vis.object3d, plan: HULL_PLANS.rowboat });
       }
     }
-    if (blitzReadyPromises.length) await Promise.all(blitzReadyPromises);
   }
 
   // --- 11. BLENDER HERO CITY PROPS: 8 Moored Seine Barges, 8 Newspaper Kiosks, 8 Concorde Statues + Charlemagne, 6 Horse Carts & 7 Wallace Fountains! ---
@@ -8091,6 +8089,12 @@ async function buildParisLivingCity(world) {
     const bg = new THREE.Group();
     bg.position.set(bx, 0.0, bz);
     bg.rotation.y = -rot;
+    // Shallower book box on the shared kerb. Its lid used to intersect
+    // the saloon's rear wing at (316,110). Keep the river face fixed.
+    if (bx === 314 && bz === 111.5) {
+      bg.scale.z = .68;
+      bg.translateZ(.115);
+    }
     if (buildBox) {
       for (const ox of [-0.95, 0.95]) {
         const body = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.96, 0.62), bouqBoxMat);
@@ -8218,7 +8222,10 @@ async function buildParisLivingCity(world) {
   const wallacePts = [
     [96.5, 190.5], [174, 134], [201.5, 68.5], [136, 62], [352, 98], [142, 152], [326, 164.5], [279.8, 167.2],
   ];
-  for (const [wx, wz] of wallacePts) placeClone(wallaceProto, wx, 0.16, wz, 0, 1.0);
+  for (const [wx, wz] of wallacePts) {
+    if (wx === 136 && wz === 62) continue;
+    placeClone(wallaceProto, wx, 0.16, wz, 0, 1.0);
+  }
 
   // --- 11b. ROUND 15 WORKING SEINE QUAYSIDE PROPS: Cargo Crates, Banded Oak Wine Barrels, Cast-Iron Mooring Bollards & 1940s Anglers ---
   // Furnishes the full length of Quai de Montebello/St-Michel (m15-notre-dame bottom), Quai de Passy (16 top-left) & Cours Albert 1er (05 top)!
@@ -8398,15 +8405,6 @@ async function buildParisLivingCity(world) {
   // Register ALL living-city obstacle footprints on world._m15Colliders, stamp exact OBB/disc colliders onto world.grid,
   // AND register every solid in world.bodySolids so commandos & enemies physically path around and NEVER clip any vehicle,
   // bridge truck, planter, fountain, stall, café table, bouquiniste box, kiosk, cart, statue, bench, or tree!
-  const VEHICLE_OBB_DIMS = {
-    opel_blitz_cargo:  [6.3, 2.4],
-    opel_blitz_tanker: [6.3, 2.4],
-    sdkfz251_c:        [5.9, 2.2],
-    horch901:          [4.9, 1.9],
-    citroen11:         [4.8, 1.9],
-    kubelwagen:        [3.8, 1.6],
-    r75_sidecar:       [2.4, 1.7],
-  };
   const colliders = [];
   for (const [rx, rz] of etoileRefugePts) colliders.push({ kind: 'refuge', x: rx, z: rz, r: 1.55, block: 2 });
   for (const [bx, bz] of etoileBollardPts) colliders.push({ kind: 'bollard', x: bx, z: bz, r: 0.35, block: 1 });
@@ -8497,6 +8495,11 @@ async function buildParisLivingCity(world) {
   }
 
   addDepthMerge(g);
+  garden.bouquets();
+  batchStreetBoxes(g, [
+    ...bookMatSets, openBookMat, bookMatSets[0][2], stallClothMat, bouqBoxMat, etoileBenchWood,
+    stoneCurbMat, greenIronMat, darkIronMat, quayGraniteMat, woodOakMat, sandbagMat, redStripeMat, whiteMat,
+  ], quayGraniteMat);
   world.scene.add(g);
   world._m15LivingCity = g;
 
@@ -9039,6 +9042,12 @@ async function buildParisUrbanApron(world) {
     }
   }
 
+  // This district loads after the map-wide chunk pass. A single trim mesh
+  // can span 200 m. Keep its shared vertex buffers and cull rows in both
+  // the camera and the sun pass. Padding is in the GLB's local coordinates.
+  if (CONFIG.render.chunking?.enabled !== false) {
+    await runSliced(chunkLargeMeshesG(group, { cell: 26, maxCell: 48, cellTris: 2400, minTris: 9000, pad: .001 }));
+  }
   world.scene.add(group);
   world._m15Apron = group;
 }
@@ -10063,12 +10072,14 @@ export function buildM15ParisArt(world) {
     }));
   }
   buildBridgeCharges(world);
-  buildParisGroundDressing(world);
-  buildParisStreetDetail(world);
+  const garden = buildParisGroundDressing(world);
+  const parking = parisTraffic();
+  buildParisStreetDetail(world, parking);
   buildParisWaterWakes(world);
   buildParisFountainFX(world);
   if (!world._m15SkyTex) world._m15SkyTex = makeParisSkyTexture();
-  const livingReady = buildParisLivingCity(world);
+  if (!world._m21SkyTex) world._m21SkyTex = world._m15SkyTex;
+  const livingReady = buildParisLivingCity(world, parking, garden);
   const apronReady = buildParisUrbanApron(world);
   const boatReady = world._m15PatrolBoatReady || Promise.resolve();
   waits.push(livingReady, apronReady, boatReady);

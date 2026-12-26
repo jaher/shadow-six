@@ -62,13 +62,13 @@ export class Entity {
    * Copy the (interpolated) simulation transform to object3d.
    * @param {number} [alpha=1] 0 = previous tick, 1 = current tick
    */
-  syncTransform(alpha = 1) {
+  syncTransform(alpha = 1, surface = this.world?.groundY) {
     const o = this.object3d;
     if (!o) return;
     const a = alpha;
     const x = this.prevX + (this.x - this.prevX) * a, z = this.prevZ + (this.z - this.prevZ) * a;
     // visual ground relief (final terrain undulation; 0 over water and flat under structures): meshes only
-    const gy = this.world?.groundY ? this.world.groundY(x, z) : 0;
+    const gy = surface ? surface.call(this.world, x, z) : 0;
     o.position.set(x, this.prevY + (this.y - this.prevY) * a + gy, z);
     o.rotation.y = headingToRotY(lerpAngle(this.prevHeading, this.heading, a));
   }

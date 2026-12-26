@@ -21,8 +21,9 @@
  */
 
 import * as THREE from 'three';
-import { loadVehicleLibrary, preloadVehicles, createVehicleVisual, vehicleLibraryReady, resolveVehicle, setVehicleZoom, setVehicleTextureQuality, liveVehicleVisuals } from './vehicle-library.js';
+import { loadVehicleLibrary, preloadVehicles, createVehicleVisual, vehicleLibraryReady, resolveVehicle, setVehicleZoom, vehicleView, setVehicleTextureQuality, liveVehicleVisuals } from './vehicle-library.js';
 import { setWindingMap } from './snow-winding.js';
+import { warmVehiclePasses } from './vehicle-lod.js';
 import { resolveLighting } from '../engine/lighting.js';
 import { applyCanvasCover, applyCanvasCoverG } from './cloth-wind.js';
 import { runSliced } from '../engine/slice.js';
@@ -203,14 +204,15 @@ export async function warmVehicleArt(renderer, scene, camera, renderFrame = null
   group.traverse((o) => { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; });
   group.position.copy(camera.position);
   const restore = [];
+  const passes = warmVehiclePasses(scene);
+  addVehicleReleaser(passes.dispose);
   const unhide = (root) => root.traverse((o) => {
     restore.push([o, o.visible, o.frustumCulled]);
     o.frustumCulled = false;
-    if (/_lod\d$|^vehicle:/.test(o.name)) o.visible = true; // every LOD of the intact model and of the wreck
+    if (/_lod\d$|^vehicle:/.test(o.name) || (o.parent === root && o.isGroup && /_lod|^[a-z0-9_]+$/i.test(o.name))) o.visible = true;
+    passes.visit(o);
   });
   for (const h of vis) unhide(h.object3d);
-  // both wreck and intact roots shown at once (instance roots are the visual's direct children)
-  for (const h of vis) for (const c of h.object3d.children) if (c.isGroup && /_lod|^[a-z0-9_]+$/i.test(c.name)) c.visible = true;
   scene.add(group);
   // Isolate vehicles + lights on WARM_LAYER so warmVehicleArt warms every vehicle/wreck/lamp shader & VBO through the
   // real pipeline without redundantly re-rendering the entire static map (buildings/terrain/apron are warmed in _warmFrame)
@@ -248,6 +250,7 @@ export async function warmVehicleArt(renderer, scene, camera, renderFrame = null
     for (const [l, m] of shadowCams) l.mask = m;
     for (const [l, m] of layerSaved) l.mask = m;
     scene.remove(group);
+    passes.restore();
     for (let i = restore.length - 1; i >= 0; i--) { const [o, v, fc] = restore[i]; o.visible = v; o.frustumCulled = fc; }
     sm.autoUpdate = prevAuto; sm.needsUpdate = true;
     await Promise.all(swap.map((h) => h.setDestroyed(false).catch(() => null)));
@@ -571,6 +574,7 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
 
   const model = {
     dims, library: true, visual: vis, ready: null, isReady: false,
+    get steering() { return st.steer; },
     /** Library type drawn (e.g. 'raft', 'rowboat', 'minisub' for registry model key 'raft'): boat crew layouts (art/boat-crew.js). */
     libType: lt,
     /** Boats: the underside samples (model space) and the last rest pose (art/boat-rest.js boatRest result) — tests. */
@@ -758,7 +762,12 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
       const b = f.coverBox, roll = Math.min(...f.defs.map((d) => d.y));
       return { zRear: b.min.z, zFront: b.max.z, roof: b.max.y, roll };
     },
-    dispose() { S.live.delete(model); st.pennants?.dispose(); st.curtain?.dispose(); vis.object3d.traverse((o) => { if (o.userData.ownCanvas) o.material.dispose(); }); vis.dispose(); st.scorch?.removeFromParent(); root.clear(); },
+    dispose() {
+      S.live.delete(model); st.pennants?.dispose(); st.curtain?.dispose();
+      vis.dispose(); // restore the owned canvas materials if a zoom was in flight
+      vis.object3d.traverse((o) => { if (o.userData.ownCanvas) o.material.dispose(); });
+      st.scorch?.removeFromParent(); root.clear();
+    },
   };
 
   model.ready = vis.ready.then(async () => {
@@ -1075,7 +1084,7 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
   /** Inside height (model y) of a closed cab / saloon roof, or null for open vehicles (heads may clear the screen). */
   function cabRoof() {
     const md = vis.meta?.dims || {};
-    if (/opel_blitz/.test(vis.asset || '')) return (md.height_cab ?? 2.19) - 0.08;
+    if (/opel_blitz/.test(vis.asset || '')) return (md.height_cab ?? 2.19) - 0.132;
     if (/citroen|sdkfz231/.test(vis.asset || '')) return (vis.meta?.height ?? md.height ?? 1.5) - 0.09;
     if (/_top$/.test(vis.model || '')) return (md.height_top_up ?? vis.meta?.height ?? 1.6) - 0.1; // canvas top up
     return null;
@@ -1173,7 +1182,7 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
     vis.setPart(def.node, 0);
     vis.object3d.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(vis.object3d.matrixWorld).invert(), m = new THREE.Matrix4(), bb = new THREE.Box3();
-    obj.traverse((o) => { if (o.isMesh) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld))); } });
+    obj.traverse((o) => { if (o.isMesh && o.userData.clip !== false) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld))); } });
     vis.setPart(def.node, was);
     return bb.isEmpty() ? null : { min: bb.min.toArray(), max: bb.max.toArray() };
   }
@@ -1245,11 +1254,14 @@ export function markShared(obj) {
 }
 
 /**
- * Per displayed frame (Game.render): LOD by the orthographic camera zoom (library lodPolicy) + registered tickers
+ * Per displayed frame (Game.render): LOD follows the view even in active pause. The sim clock still drives tickers
  * (windsocks and other wind-driven static vehicle parts, art/static-vehicles.js).
  */
-export function tickVehicles(dt, camera, wind = null) {
-  if (camera && camera.zoom !== S.zoom) { S.zoom = camera.zoom; setVehicleZoom(camera.zoom); }
+export function tickVehicles(dt, camera, wind = null, viewDt = dt) {
+  if (camera) {
+    vehicleView(camera, S.zoom ? viewDt : null, camera.zoom !== S.zoom);
+    S.zoom = camera.zoom;
+  }
   S.pool?.frame(dt, camera);
   for (const t of S.tickers) t(dt, wind, camera);
 }

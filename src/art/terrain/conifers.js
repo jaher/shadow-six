@@ -117,31 +117,43 @@ export function makeConifers(env) {
    * Arched spray card along `path` from f0 to f1: 3 rows × 3 columns, centre on the branch, edges dropped by
    * `arch` (snow sits on the convex top), rolled by `roll`. info(p) → [layer, sway, flex, phase]; ext(p, nGeom).
    */
-  function spray(acc, path, f0, f1, W, arch, roll, layer, info, tint, ext, curtain = 0) {
+  function spray(acc, path, f0, f1, W, arch, roll, layer, info, tint, ext, curtain = 0, floor = -Infinity) {
     const rows = [], nr = curtain ? 2 : 3;   // a narrow curtain strip needs no middle row
+    // Twist the two wings independently along the limb, leaving its snapped
+    // centre line, branch-clearance geometry and random sequence alone.
+    const phase = 3.7 * path[0].y + roll * 13.7 + f0 * 9;
     for (let k = 0; k < nr; k++) {
       const f = lerp(f0, f1, k / (nr - 1)), { p, d } = along(path, f);
       let s = V().crossVectors(d, UP);
       if (s.lengthSq() < 1e-4) s.set(1, 0, 0);
-      s.normalize().applyAxisAngle(d, roll);
+      const twist = Math.sin(phase + k * 1.83);
+      s.normalize().applyAxisAngle(d, roll + 0.26 * twist);
       const nUp = V().crossVectors(s, d).normalize();
       if (nUp.y < 0) { nUp.negate(); s.negate(); }
+      // Curve the flexible tips over an obstacle. The outer edge of a
+      // spray can be a metre below its lifted branch. Preserve the reach
+      // and texture of each wing by folding it outwards as it bends.
+      const rim = floor === -Infinity ? floor : floor + 0.05 * Math.hypot(p.x, p.z); // final lean can reach 0.0425 radians
       const row = [];
       if (!curtain) {
-        const slope = (2 * arch) / Math.max(0.2, W);
         for (const c of [-1, 0, 1]) {
-          const q = p.clone().addScaledVector(s, (c * W) / 2).addScaledVector(nUp, -arch * Math.abs(c));
+          const width = W * (k === 1 ? 0.54 : 0.43) * (1 + c * 0.15 * twist);
+          const drop = arch * (1.17 + c * 0.31 * Math.cos(phase - k));
+          const slope = drop / Math.max(0.1, width);
+          const q = p.clone().addScaledVector(s, c * width).addScaledVector(nUp, -drop * Math.abs(c));
           const n = nUp.clone().addScaledVector(s, c * slope).normalize();
+          if (q.y < rim + 0.2) foldTip(q, p, rim, n, 0.54 + 0.41 * c * twist);
           row.push(acc.vert(q, n, (c + 1) / 2, k / (nr - 1), info(q), tint, ext(q, n)));
         }
       } else {             // hanging comb: u=0 on the branch, u=1 hangs down and out to side `curtain` (±1)
-        const hd = V(0, -1, 0).addScaledVector(s, curtain * 0.28).normalize();   // hangs under the limb, inside the crown
+        const hd = V(0, -1, 0).addScaledVector(s, curtain * (0.28 + 0.24 * twist)).addScaledVector(d, -0.17).normalize();
         const top = p.clone().addScaledVector(s, curtain * W * 0.12).addScaledVector(nUp, -0.04);
         const n = V().crossVectors(hd, d).normalize();
         if (n.dot(s) * curtain < 0) n.negate();
         for (const c of [0, 1]) {
-          const q = top.clone().addScaledVector(hd, c * W);
-          row.push(acc.vert(q, n, c, k / (nr - 1), info(q), tint, ext(q, n)));
+          const q = top.clone().addScaledVector(hd, c * W * (0.85 + 0.24 * twist));
+          const face = q.y < rim + 0.2 ? foldTip(q, p, rim, n.clone(), 0.66 + 0.28 * twist) : n;
+          row.push(acc.vert(q, face, c, k / (nr - 1), info(q), tint, ext(q, face)));
         }
       }
       rows.push(row);
@@ -151,6 +163,19 @@ export function makeConifers(env) {
       const a = rows[k][c], b = rows[k][c + 1], cc = rows[k + 1][c], dd = rows[k + 1][c + 1];
       acc.tri(a, b, dd); acc.tri(a, dd, cc);
     }
+  }
+
+  // Start turning upwards 20 cm above the clearance plane. Vary the
+  // turn between shoots so the lifted tier doesn't form a flat shelf.
+  function foldTip(q, base, rim, normal, turn) {
+    const f = 0.2 / (rim + 0.4 - q.y);
+    const dy = q.y - base.y;
+    q.y = rim + 0.2 * f + turn * (1 - f) * (rim + 0.2 - q.y);
+    const dx = q.x - base.x, dz = q.z - base.z;
+    const gain = Math.min(1.8, Math.sqrt(1 + Math.max(0, dy * dy - (q.y - base.y) ** 2) / Math.max(0.001, dx * dx + dz * dz)));
+    q.x = base.x + gain * dx;
+    q.z = base.z + gain * dz;
+    return normal.setY(normal.y * gain / Math.max(0.35, f * f)).normalize();
   }
 
   /** Flat-ish card (pine tufts and caps): base at p, growing along `up`. */
@@ -178,6 +203,12 @@ export function makeConifers(env) {
     const nW = Math.max(4, Math.round((H * (1 - cb)) / gap));
     const dTT = gap / (H * (1 - cb));
     const foliage = sp.leaf !== null;
+    // An elevated crown develops broader sprays where it has space.
+    const opening = sp.maxWidth ? 0 : sstep(0.15, 0.5, cb);
+    let floor = -Infinity;
+    if (sp.clear) for (const c of Array.isArray(sp.clear) ? sp.clear : [sp.clear]) {
+      if (!c.wood) floor = Math.max(floor, c.y + 0.04);
+    }
     // spray scale: a small tree has more, smaller sprays (a few tree-sized cards read as cardboard)
     // qs: fewer, longer sprays at the low preset (q.sprayLen: the instanced forest's reduced levels, tree-lod.js)
     const sc = clamp(H / 10, 0.38, 1), qs = q.sprayLen ?? (q.cards < 0.6 ? 1.3 : 1);
@@ -216,20 +247,21 @@ export function makeConifers(env) {
       const nS = Math.max(1, Math.round(len / ((0.9 + 0.3 * r()) * sc * qs)));
       for (let k = 0; k < nS; k++) {
         const f0 = Math.max(small ? 0.05 : 0.14, k / nS - 0.1), f1 = (k + 1) / nS + (k === nS - 1 ? 0.12 : 0.08);
-        const L = (f1 - f0) * len;
-        const W = L * (0.95 + 0.3 * r()) * (sp.sprayW ?? 1);
+        const W = (f1 - f0) * len * (0.95 + 0.3 * r()) * (sp.sprayW ?? 1);
         const outer = k === nS - 1;
         const layer = tt > 0.86 ? NL('spruce_top') : NL('spruce_0') + (r() < 0.5 ? 0 : 1);
         const sh = (0.86 + 0.24 * r()) * (outer ? 1.06 : 0.9 + 0.06 * k);
         const tn = shade(leafTint, sh, !outer && r() < 0.18 ? 0.5 + 0.5 * r() : 0);
-        // every spray, the outer one too: it runs past the tip (f1 up to 1.12) and carries the snow load
-        spray(ndk, path, f0, f1, W, W * (0.1 + 0.14 * (1 - tt)), (r() - 0.5) * 0.5, layer, info(layer), tn, extAt(tt, 1));
-        if (!L.drop) crown.push(along(path, (f0 + f1) / 2).p);
+        // The upturned tip carries the outer snow load beyond the wood.
+        const reach = outer ? opening * Math.min(0.14, 0.36 / len) : 0;
+        spray(ndk, path, f0, f1 + reach, W * (1 + 0.18 * opening), W * (0.1 + 0.14 * (1 - tt)),
+          (r() - 0.5) * 0.5, layer, info(layer), tn, extAt(tt, 1), 0, floor);
+        // As before, derive the crown envelope from the unextended
+        // branch centres, including the pruned branches.
+        crown.push(along(path, (f0 + f1) / 2).p);
       }
-      // hanging comb curtains under the longer limbs (both sides), darker and unexposed; none under a limb lifted
-      // over an obstacle (they would hang onto it)
+      // Hanging combs on lifted limbs fold back over the obstacle too.
       if (!small && len > 0.9 && H > 6 && q.cards >= 0.6 && r() < (sp.curtain ?? 0) * Math.min(1, q.cards)) {
-        const ck = L.lifted ? SINK : ndk;
         for (const side of [-1, 1]) {
           if (r() < 0.25) continue;
           const f0 = 0.25 + 0.15 * r(), f1 = Math.min(1.05, f0 + 0.45 + 0.35 * r());
@@ -238,8 +270,8 @@ export function makeConifers(env) {
           const nst = Math.max(1, Math.round(((f1 - f0) * len) / 0.55));
           for (let k = 0; k < nst; k++) {
             const a0 = f0 + ((f1 - f0) * k) / nst, a1 = a0 + ((f1 - f0) / nst) * (0.72 + 0.2 * r());
-            spray(ck, path, a0, a1, hang * (0.75 + 0.45 * r()), 0, (r() - 0.5) * 0.4, NL('spruce_curtain'), info(NL('spruce_curtain')), shade(leafTint, 0.9 + 0.14 * r()),
-              (pp, n) => [extAt(tt, 0.92)(pp, n)[0], 0], side);   // whole comb per strip: a v sub-range cut the hanging twigs with straight edges
+            spray(ndk, path, a0, a1, hang * (0.75 + 0.45 * r()), 0, (r() - 0.5) * 0.4, NL('spruce_curtain'), info(NL('spruce_curtain')), shade(leafTint, 0.9 + 0.14 * r()),
+              (pp, n) => [extAt(tt, 0.92)(pp, n)[0], 0], side, floor);   // whole comb per strip: a v sub-range cut the hanging twigs with straight edges
           }
         }
       }

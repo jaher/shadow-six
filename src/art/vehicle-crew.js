@@ -17,6 +17,7 @@
 import { Vector3 } from 'three';
 import { createUnitModel, characterContext } from './unit-model.js';
 import { createBoatCrew } from './boat-crew.js';
+import { cabPose } from './cab-pose.js';
 import { bodyCapsules } from './strap-curtain.js';
 import { closeKey, openKey, shutKey, reachDoor, doorPoint, turnWorld, fitGrip, crouch } from './door-hand.js';
 
@@ -358,14 +359,15 @@ export function createCrewFigures(v) {
     return rearIsLast(u, rearFigs, promisedRear);
   };
   /**
-   * A figure's skeleton overlay (after the clip): stooping under a roof / the canvas (`ceil`), then his hand on a door
-   * (`hand`). Returns the figure's overlay state; an overlay with neither is removed.
+   * A figure's skeleton overlay (after the clip): seated at the controls,
+   * stooping under a roof / the canvas, or reaching for a door.
    */
   const figOverlay = (m) => {
     if (!m._fig) {
       m._fig = { ceil: null, hand: null };
       m.overlay = (mm, dt, guard) => {
         const F = mm._fig;
+        if (F.cab) return F.cab(guard, dt);
         let on = F.ceil ? stoopUnder(mm, vis0(), F.ceil, guard, F.points) : false;
         const h = F.hand;
         if (h?.key && h.key.w > 0.001) {
@@ -383,7 +385,7 @@ export function createCrewFigures(v) {
     }
     return m._fig;
   };
-  const tidyOverlay = (m) => { if (m._fig && !m._fig.ceil && !m._fig.hand) { m.overlay = null; m._fig = null; } };
+  const tidyOverlay = (m) => { if (m._fig && !m._fig.ceil && !m._fig.hand && !m._fig.cab) { m.overlay = null; m._fig = null; } };
   const handOverlay = (m, h) => { figOverlay(m).hand = h; };
   const letGo = (m, h) => {
     if (m._fig) { m._fig.hand = null; tidyOverlay(m); }
@@ -514,6 +516,7 @@ export function createCrewFigures(v) {
     for (const [u, f] of occ) {
       if (list.includes(u) && f.k === seatOf(u)) continue;
       occ.delete(u);
+      if (f.m._fig) f.m._fig.cab = null;
       letGo(f.m, f.hand); f.hand = null;
       // he got out at his door: the seated figure climbs down to where he stands, then his own model takes over
       // (a commando, who stands where he got out; an enemy rider sent off on an errand walks off at once)
@@ -801,6 +804,14 @@ export function createCrewFigures(v) {
           f.m.update(dt);
           // seated: settle once the clip has blended in (0.35 s of animation; the model steps off screen too)
           if (!f.settled && f.m.real?.inner && (f.t += dt) > 0.35) settle(f);
+          if (f.settled && !f.hand && f.triedCab !== true) {
+            f.triedCab = true;
+            const pose = cabPose(f.m, f.seat, v.model);
+            if (pose) {
+              figOverlay(f.m).cab = pose;
+              pose(f.m._guard, dt); // the first visible frame, too
+            }
+          }
         }
         const vis = on && f.settled;
         if (f.m.root.visible !== vis) f.m.root.visible = vis;

@@ -3,7 +3,7 @@
  *
  * Every element thinner than a pixel (line wire, barbs, concertina loops, guys, ties, snow beads on a strand) is a
  * COVERAGE-WIDENED SEGMENT RIBBON ("phone-wire AA", Persson, GPU Pro 5): the vertex shader expands each segment in
- * view space to at least `uWirePx · minPx` and hands the fragment `coverage = trueWidth / drawnWidth`, so a 5 mm wire
+ * view space to at least `minPx` pixels and hands the fragment `coverage = trueWidth / drawnWidth`, so a 5 mm wire
  * at 0.2 px is drawn as a ~1 px line at 20 % alpha instead of a dotted, crawling raster. Short segments (barb points,
  * ties) are also extended ALONG their length to ≥ 1 px with the length ratio folded into the coverage, so a 15 mm
  * barb point never pops between pixel centres while the camera pans. The fragment rebuilds a cylinder normal across
@@ -277,6 +277,8 @@ export class WireBuffer {
     if (!beads) {   // even records first, then odd: the far LOD draws every other barb (instanceCount / 2)
       const o = new Float32Array(data.length), h = Math.ceil(n / 2);
       for (let i = 0; i < n; i++) o.set(data.subarray(i * INST_STRIDE, (i + 1) * INST_STRIDE), ((i & 1) ? h + (i >> 1) : i >> 1) * INST_STRIDE);
+      // The spare fourth component flags the half which fades first. No extra instance stream.
+      for (let i = h; i < n; i++) o[i * INST_STRIDE + 3] = 1;
       data = o;
     }
     const ib = new THREE.InstancedInterleavedBuffer(data instanceof Float32Array ? data : new Float32Array(data), INST_STRIDE);
@@ -318,7 +320,7 @@ class ChunkedInst {
   }
 }
 
-/** Per-instance floats: pos.xyz, ground (0: instances cast no projected shadow), tan.xyz, roll, rust, len|size, kind, arc, sway weight, phase. */
+/** Per-instance floats: pos.xyz, odd barb (set on packing), tan.xyz, roll, rust, len|size, kind, arc, sway weight, phase. */
 export const INST_STRIDE = 14;
 /**
  * Barb base: two tip-to-tip lines through the knot (each line = two opposite points, leaning ±35° along the strand,
@@ -338,21 +340,23 @@ const BEAD_BASE = [4, -1, -1, 4, 1, -1, 4, -1, 1, 4, 1, 1];
 // ------------------------------------------------------------------------------------------------ materials
 
 /**
- * Shared per-frame uniforms: uWirePx = world size of one drawing-buffer pixel (set from the camera in
+ * Shared per-frame uniforms: uWirePx = world size of one drawing-buffer pixel at unit depth (from
  * onBeforeRender), uWireMinPx = minimum drawn width in px, uWireGain = readability gain on coverage (≥ 1: the eye
- * reads a wire band slightly heavier than its true area), uBarbVis = barb LOD fade, uSunDir = towards the sun.
+ * reads a wire band slightly heavier than its true area), uSunDir = towards the sun.
  */
 export const WIRE_UNIFORMS = {
   uWirePx: { value: 0.025 },
   uWireMinPx: { value: 1.0 },   // minimum HALF-width in px
   uWireGain: { value: 3.0 },
-  uBarbVis: { value: 1 },
-  uBarbDecim: { value: 1 },   // 2 when the far LOD draws every other barb (knot + one line): coverage doubled
   uSunDir: { value: new THREE.Vector3(-0.54, 0.64, -0.54) },
 };
 
 /** Barb LOD fade from the pixel footprint (m/px): full ≤ 3 cm/px, gone ≥ 4.5 cm/px (zoom 0.5 at DPR 1). */
 export const barbVisFor = (px) => 1 - Math.min(1, Math.max(0, (px - 0.03) / 0.015));
+
+// Fade out the second row of barbs and the shorter crossed tips before dropping their triangles.
+export const BARB_FULL_PX = 0.014;
+const BARB_SPARSE_PX = 0.018;
 
 const WIRE_VERT_PARS = WIND_GLSL + /* glsl */ `
 #ifdef WIRE_INST
@@ -360,7 +364,7 @@ attribute vec3 aB; attribute vec4 iPos; attribute vec4 iTan; attribute vec4 iPar
 #else
 attribute vec3 aTan; attribute vec4 aInfo; attribute vec2 aWind; attribute vec3 aMat;
 #endif
-uniform float uWirePx; uniform float uWireMinPx; uniform vec3 uSunDir; uniform float uBarbVis; uniform float uBarbDecim;
+uniform float uWirePx; uniform float uWireMinPx; uniform vec3 uSunDir;
 varying vec4 vWire; varying vec3 vSideV; varying vec3 vWMat; varying vec3 vTanV; varying vec2 vSeg;
 `;
 const WIRE_VERT_MAIN = /* glsl */ `
@@ -369,13 +373,11 @@ vec3 wC; vec3 wTv; float wSide; float wEnd; float wR; float wArc; vec3 wM; vec2 
   vec3 wT0 = normalize(iTan.xyz);
   vec3 wE1 = vec3(-wT0.z, 0.0, wT0.x); float wL1 = length(wE1); wE1 = wL1 > 1e-3 ? wE1 / wL1 : vec3(1.0, 0.0, 0.0);
   vec3 wE2 = cross(wT0, wE1);
-  wSide = aB.y; wEnd = aB.z; wSw = iWind; wArc = iParam.w; wM = vec3(iParam.x, 1.0, iPos.w);
+  wSide = aB.y; wEnd = aB.z; wSw = iWind; wArc = iParam.w; wM = vec3(iParam.x, 1.0, 0.0);
   if (iParam.z > 1.5) {            // snow bead: a short fat segment riding on top of the strand
     wC = iPos.xyz + vec3(0.0, iTan.w * 0.6, 0.0); wTv = wT0 * iParam.y; wR = iTan.w; wM.y = 2.0;
   } else if (aB.x > 3.5) {         // the barb's wrap knot (darker: wraps and grooves, kind 1.25)
     wC = iPos.xyz; wTv = wT0 * 0.006; wR = 0.0045; wM.y = 1.25;
-    // near LOD: the knot is drawn as a ≥ 3 px dot (the strand's line is 2 px), so the barbs read as dark ticks
-    if (uBarbDecim < 1.5) wMinK = 1.6;
   } else {                         // one barb line: tip → knot → opposite tip, rolled round the strand, ±35° lean
     float wNp = iParam.z > 0.5 ? 2.0 : 4.0;
     float wAng = iTan.w + aB.x * 1.5708;
@@ -402,10 +404,23 @@ if (wSw.x > 1e-4) {
   wR = wR * 1.5 + 0.006 * min(wH, 3.0);      // penumbra widens with height
 #endif
 vec3 vT = mat3(viewMatrix) * wTv;
-float wSl = length(vT.xy);
-vec2 wDir = wSl > 1e-7 ? vT.xy / wSl : vec2(1.0, 0.0);
-vec2 wSd = vec2(-wDir.y, wDir.x);
+// Use the same local pixel footprint for widening, tips, rust detail and the projected shadow.
+// In perspective the screen tangent also depends on depth change along the strand.
 float wPx = uWirePx;
+vec2 wScreen = vT.xy;
+if (!isOrthographic) {
+  vec3 wEye = (viewMatrix * vec4(wC, 1.0)).xyz;
+  float wDepth = max(0.05, -wEye.z);
+  wPx *= wDepth;
+  wScreen += wEye.xy * (vT.z / wDepth);
+}
+#ifdef WIRE_INST
+  float wSparse = smoothstep(${BARB_FULL_PX}, ${BARB_SPARSE_PX}, wPx);
+  if (wM.y == 1.25) wMinK = mix(1.6, 1.0, wSparse);
+#endif
+float wSl = length(wScreen);
+vec2 wDir = wSl > 1e-7 ? wScreen / wSl : vec2(1.0, 0.0);
+vec2 wSd = vec2(-wDir.y, wDir.x);
 // half-width ≥ uWireMinPx px: a sub-pixel wire becomes a 2-px tent whose samples sum to the same coverage at any
 // sub-pixel phase (partition of unity) → no crawl while the view slides
 float wW = max(wR, uWireMinPx * wMinK * wPx);
@@ -420,12 +435,18 @@ if (abs(wEnd) > 0.5) {
   vSeg = vec2(wEnd, min(1.0, wPx / wHH));
 }
 // barbs: the eye reads a barb as a tick heavier than its 2 mm wire (and the strand core is already saturated)
-if (wMinK > 1.0) wCov = max(wCov, 0.1);   // the readability knot: a saturated core whatever its true area
-if (wM.y > 0.5 && wM.y < 1.5) wCov *= uBarbVis * 3.0 * uBarbDecim;
+if (wM.y > 0.5 && wM.y < 1.5) {
+  #ifdef WIRE_INST
+    if (wM.y == 1.25) wCov = max(wCov, 0.1 * (1.0 - wSparse));
+    wCov *= mix(1.0, iPos.w > 0.5 ? 0.0 : 2.0, wSparse);
+    if (aB.x == 1.0) wCov *= 1.0 - wSparse;
+  #endif
+  wCov *= 3.0 * (1.0 - clamp((wPx - 0.03) / 0.015, 0.0, 1.0));
+}
 vWire = vec4(wSide, wCov, min(1.0, wPx / wW), wArc);
 vSideV = vec3(wSd, 0.0);
 vTanV = vT;
-vWMat = wM;
+vWMat = vec3(wM.xy, wPx);
 vec3 transformed = wC + vec3(wOff, 0.0) * mat3(viewMatrix);
 `;
 
@@ -434,10 +455,10 @@ varying vec4 vWire; varying vec3 vSideV; varying vec3 vWMat; varying vec3 vTanV;
 // coverage profile across (and along, for short segments): a box with an anti-aliased edge for wide ribbons,
 // blending to a normalised tent (mean 1) as the ribbon shrinks to its 2-px minimum
 float wireProfile(float a, float e) { e = clamp(e, 0.0, 1.0); return mix(1.0 - smoothstep(1.0 - e, 1.0, a), 2.0 * max(0.0, 1.0 - a), e); }
-uniform float uWireGain; uniform float uWirePx;
+uniform float uWireGain;
 uniform vec3 uZinc; uniform vec3 uRustCol; uniform vec3 uDustCol;
 uniform vec4 uLook;     // rust base, dust, wet, snow
-uniform vec4 uLook2;    // seed, reinforced, readability gain at zoom ≤ 1, -
+uniform vec4 uLook2;    // seed, reinforced, readability gain at zoom ≤ 1, near strand gain
 float wHash(float x) { return fract(sin(x * 127.1 + 311.7) * 43758.5453); }
 float wNoise(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(wHash(i), wHash(i + 1.0), f); }
 float wRough; float wMetal;
@@ -446,7 +467,10 @@ const WIRE_FRAG_COLOR = /* glsl */ `
 float wA = vWire.x, wAa = abs(wA);
 float wProf = wireProfile(wAa, vWire.z) * (vSeg.y > 0.0 ? wireProfile(abs(vSeg.x), vSeg.y) : 1.0);
 // per-look readability gain (dark coils on bright sand) fading in as the pixel footprint grows past zoom ~1.5
-float wGain = uWireGain * mix(1.0, max(1.0, uLook2.z), smoothstep(0.011, 0.016, uWirePx));
+float wGain = uWireGain * mix(1.0, max(1.0, uLook2.z), smoothstep(0.011, 0.016, vWMat.z));
+// On bright sand the bands of twisted wire saturated together, hiding the knots.
+// Keep the winding distinct up close and recover full coverage as the view widens.
+if (vWMat.y < 0.5) wGain *= mix(uLook2.w, 1.0, smoothstep(0.013, 0.021, vWMat.z));
 float wAlpha = clamp(vWire.y * wGain * wProf, 0.0, 1.0);
 float wKind = vWMat.y;
 vec3 wNv = normalize(vSideV * wA + vec3(0.0, 0.0, 1.0) * sqrt(max(0.0, 1.0 - wA * wA)));
@@ -458,7 +482,7 @@ float wRm = smoothstep(0.3, 0.8, wRust);
 vec3 wCol = mix(uZinc * (0.9 + 0.2 * wN3), uRustCol * (0.8 + 0.4 * wN2), wRm);
 // the 2-strand twist: grooves every half lay (8 cm lay), only once a pixel is fine enough to resolve them
 float wTwist = 0.5 + 0.5 * sin(6.2832 * (vWire.w / 0.04) + wA * 2.6);
-float wTv = 1.0 - smoothstep(0.004, 0.012, uWirePx);
+float wTv = 1.0 - smoothstep(0.004, 0.012, vWMat.z);
 wCol *= mix(1.0, 0.72 + 0.28 * wTwist, wTv * (wKind < 0.5 ? 1.0 : 0.0));
 // dust in the grooves and on the upper surfaces (desert)
 wCol = mix(wCol, uDustCol, uLook.y * (0.35 + 0.65 * smoothstep(0.0, 0.7, wNw.y)) * (0.6 + 0.4 * wN2));
@@ -516,7 +540,7 @@ export const WIRE_LOOKS = {
   fresh: { zinc: 0x8c8f90, rust: 0x7a3f20, dust: 0x9a8a70, rustBase: -0.25, dust_: 0, wet: 0, gain: 1.3 },
   temperate: { zinc: 0x5e6264, rust: 0x5e3420, dust: 0x8a7a60, rustBase: 0.32, dust_: 0, wet: 0.05, gain: 1.6 },
   snow: { zinc: 0x45484b, rust: 0x5a2e18, dust: 0x9a9080, rustBase: 0.4, dust_: 0, wet: 0.15, gain: 1.4 },
-  desert: { zinc: 0x45403a, rust: 0x56341c, dust: 0x8f7858, rustBase: 0.5, dust_: 0.14, wet: 0, gain: 1.8 },
+  desert: { zinc: 0x45403a, rust: 0x56341c, dust: 0x8f7858, rustBase: 0.5, dust_: 0.14, wet: 0, gain: 1.8, strand: 0.7 },
   coast: { zinc: 0x3e3834, rust: 0x3e2416, dust: 0xd8d4c8, rustBase: 0.55, dust_: 0.08, wet: 0.75, gain: 1.5 },
   night: { zinc: 0x7c7f81, rust: 0x7a4024, dust: 0x8a7a60, rustBase: 0.15, dust_: 0, wet: 0.1, gain: 1.3 },
   reinforced: { zinc: 0x2b2f36, rust: 0x3a2a22, dust: 0x8a7a60, rustBase: -0.2, dust_: 0, wet: 0.05, gain: 1.4 },
@@ -539,7 +563,7 @@ export function wireMaterial(lookName = 'temperate', o = {}) {
   const U = {
     uZinc: { value: col3(look.zinc) }, uRustCol: { value: col3(look.rust) }, uDustCol: { value: col3(look.dust) },
     uLook: { value: new THREE.Vector4(look.rustBase, look.dust_, look.wet, o.snow ?? 0) },
-    uLook2: { value: new THREE.Vector4((o.seed ?? 0) % 97, lookName === 'reinforced' ? 1 : 0, look.gain ?? 1, 0) },
+    uLook2: { value: new THREE.Vector4((o.seed ?? 0) % 97, lookName === 'reinforced' ? 1 : 0, look.gain ?? 1, look.strand ?? 1) },
   };
   m.userData.wire = U;
   m.userData.snowCover = true;   // coverPropsWithSnow: the wire draws its own snow
@@ -583,19 +607,12 @@ export function wireShadowMaterial(strength = 0.4) {
 }
 
 /** Keep uWirePx in step with whatever camera draws the wire (game view, bed capture, screenshots). */
-const _sz = new THREE.Vector2();
+const _sz = new THREE.Vector2(), _centre = new THREE.Vector3();
 export function wirePxHook(renderer, scene, camera) {
   const rt = renderer.getRenderTarget?.();
   const hpx = rt ? rt.height : renderer.getDrawingBufferSize(_sz).y;
-  let px = 0.025;
-  if (camera.isOrthographicCamera) px = (camera.top - camera.bottom) / Math.max(1e-6, camera.zoom) / Math.max(1, hpx);
-  else if (camera.isPerspectiveCamera) px = 2 * Math.tan((camera.fov * Math.PI) / 360) * 30 / Math.max(1, hpx);
-  WIRE_UNIFORMS.uWirePx.value = px;
-  WIRE_UNIFORMS.uBarbVis.value = barbVisFor(px);
-  WIRE_UNIFORMS.uBarbDecim.value = px > BARB_FULL_PX ? 2 : 1;
+  WIRE_UNIFORMS.uWirePx.value = 2 / (camera.projectionMatrix.elements[5] * Math.max(1, hpx));
 }
-/** Pixel footprint (m/px) up to which every barb is drawn whole (an X + knot); coarser: every other one, knot + 1 line. */
-export const BARB_FULL_PX = 0.014;
 
 /** A ribbon mesh (strands or their shadow) for a WireBuffer geometry. */
 export function wireMesh(geo, material, name) {
@@ -606,9 +623,20 @@ export function wireMesh(geo, material, name) {
   m.onBeforeRender = geo.isInstancedBufferGeometry
     ? (r, sc, cam) => {
       wirePxHook(r, sc, cam);
-      const beads = !geo.userData.barbs, far = WIRE_UNIFORMS.uBarbDecim.value > 1;
-      geo.instanceCount = beads ? geo.userData.n : WIRE_UNIFORMS.uBarbVis.value <= 0 ? 0 : far ? Math.ceil(geo.userData.n / 2) : geo.userData.n;
-      if (!beads) geo.setDrawRange(0, far ? 12 : Infinity);
+      if (!geo.userData.barbs) return;
+      // Cull only when even the nearest tip is already invisible. The deadband is entirely
+      // outside the fade so it cannot hide an emerging barb on a fast reverse zoom.
+      let px = WIRE_UNIFORMS.uWirePx.value;
+      if (cam.isPerspectiveCamera) {
+        const b = geo.boundingSphere;
+        const z = _centre.copy(b.center).applyMatrix4(cam.matrixWorldInverse).z;
+        px *= Math.max(0.05, -z - b.radius);
+      }
+      const sparse = px >= BARB_SPARSE_PX + (geo.drawRange.count === 12 ? 0 : 0.001);
+      const hidden = px >= 0.045 + (geo.instanceCount === 0 ? 0 : 0.001);
+      const n = geo.userData.n;
+      geo.instanceCount = hidden ? 0 : sparse ? Math.ceil(n / 2) : n;
+      geo.setDrawRange(0, sparse ? 12 : Infinity);
     }
     : wirePxHook;
   return m;

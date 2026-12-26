@@ -1,7 +1,6 @@
 /**
- * Desert shrub archetypes (docs/vegetation.md §3.2): real low-poly 3D plants that replace the flat star rosettes.
- * Seeded builders fill {pos, nor, col, sway, idx}: woody stems are 3-sided tubes, fine twigs crossed ribbons, leaves
- * and thorns tiny quads with crown-shell normals (the bush shades as one volume). `sway` 0 at the root → 1 at the
+ * Desert shrub archetypes (docs/vegetation.md §3.2). Smooth stem tubes, fine twigs and folded leaves.
+ * Leaf coordinates are packed as two signed bytes. `sway` 0 at the root → 1 at the
  * outer twig tips drives the wind bend. Pure (no THREE) so the unit tests can measure them.
  * @module terrain-b/scrub-geo
  */
@@ -11,11 +10,15 @@ const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] 
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-function makeB() { return { pos: [], nor: [], col: [], sway: [], wid: [], idx: [], h: 0.5 }; }
+function makeB() { return { pos: [], nor: [], col: [], sway: [], wid: [], leaf: [], idx: [], h: 0.5 }; }
 
 /** wd: [dx, dy, dz, half-width] — the unit offset of this vertex from its centre line and the local half-width, so
  * the shader can widen sub-pixel twigs to ≥ ~1 px (no crawling silhouettes while the camera pans). */
-function vtx(B, p, n, c, s, wd = [0, 0, 0, 1]) { B.pos.push(...p); B.nor.push(...n); B.col.push(...c); B.sway.push(s); B.wid.push(...wd); return B.pos.length / 3 - 1; }
+function vtx(B, p, n, c, s, wd, x = 0, y = 0) {
+  B.pos.push(...p); B.nor.push(...n); B.col.push(...c);
+  B.sway.push(s); B.wid.push(...wd); B.leaf.push(x, y);
+  return B.pos.length / 3 - 1;
+}
 const W4 = (d, k, w) => [d[0] * k, d[1] * k, d[2] * k, w];
 
 /** Orthonormal frame around a direction. */
@@ -25,16 +28,15 @@ function frame(d) {
   return [u, v];
 }
 
-/** 3-sided tube segment p0→p1 (no caps). */
+/** Overlap the ends into the adjoining joint. */
 function tube(B, p0, p1, r0, r1, c0, c1, s0, s1) {
   const d = norm([p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]]), [u, v] = frame(d), b = B.pos.length / 3;
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI * 2, o = add([0, 0, 0], u, Math.cos(a)), n = add(o, v, Math.sin(a));
-    vtx(B, add(p0, n, r0), n, c0, s0, W4(n, 1, r0));
-    vtx(B, add(p1, n, r1), n, c1, s1, W4(n, 1, r1));
-  }
-  for (let k = 0; k < 3; k++) {
-    const i = b + k * 2, j = b + ((k + 1) % 3) * 2;
+  const foot = add(p0, d, -.35 * r0), tip = add(p1, d, .35 * r1);
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2, n = add(add([0, 0, 0], u, Math.cos(a)), v, Math.sin(a));
+    vtx(B, add(foot, n, r0), n, c0, s0, W4(n, 1, r0));
+    vtx(B, add(tip, n, r1), n, c1, s1, W4(n, 1, r1));
+    const i = b + k * 2, j = b + ((k + 1) % 6) * 2;
     B.idx.push(i, j, i + 1, j, j + 1, i + 1);
   }
 }
@@ -50,13 +52,17 @@ function ribbon(B, p0, p1, w, c, s0, s1) {
   }
 }
 
-/** Leaf / thorn quad at p, pointing along d; normal = crown shell (outward from `centre`, biased up). */
+/** The two flanks of an elliptical leaf catch the light separately. */
 function leafQ(B, p, d, len, w, c, s, centre) {
   const [u] = frame(d), b = B.pos.length / 3;
   const n = norm(add(norm([p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]]), [0, 0.7, 0]));
-  vtx(B, add(p, u, -w), n, c, s, W4(u, -1, w)); vtx(B, add(p, u, w), n, c, s, W4(u, 1, w));
-  vtx(B, add(add(p, d, len), u, -w * 0.3), n, c, s, W4(u, -1, w * 0.3)); vtx(B, add(add(p, d, len), u, w * 0.3), n, c, s, W4(u, 1, w * 0.3));
-  B.idx.push(b, b + 1, b + 3, b, b + 3, b + 2);
+  const tip = add(p, d, len);
+  for (const side of [-1, 1]) {
+    const flank = norm(add(n, u, .45 * side));
+    vtx(B, add(p, u, side * w), flank, c, s, W4(u, side, w), side, 1);
+    vtx(B, add(tip, u, side * w * .64), flank, c, s, W4(u, side, w * .64), side, 3);
+  }
+  B.idx.push(b, b + 2, b + 3, b, b + 3, b + 1);
 }
 
 /** Rotate direction d by a random cone of half-angle `ang` and bend toward `bias`. */
@@ -88,6 +94,7 @@ function branchy(B, r, o) {
         leafQ(B, lp, ld, o.leafLen * (0.6 + 0.8 * r()), o.leafW * (0.7 + 0.6 * r()), c, s0 + (s1 - s0) * f, centre);
       }
       q = q1; s0 = s1; rad *= 0.75;
+      if (o.joints) o.joints.push({ q, s: s0 });
       B.h = Math.max(B.h, q[1]);
     }
     if (depth < o.depth) {
@@ -119,15 +126,25 @@ export const SCRUB = {
   }),
   /** Saltbush / Haloxylon: a dense grey-green ball, 0.5–1.1 m, jointed stems inside. */
   saltbush(B, r, lod) {
-    branchy(B, r, { stems: 5, elev: [0.3, 0.9], len: 0.6, rad: 0.012, depth: 1, kids: [2, 3], spread: 0.6, leafPer: 0, wood: C.wood });
+    const joints = [];
+    branchy(B, r, { joints, stems: 5, elev: [0.3, 0.9], len: 0.6, rad: 0.012, depth: 1, kids: [2, 3], spread: 0.6, leafPer: 0, wood: C.wood });
     const n = Math.round(300 * lod), rx = 0.55, ry = 0.45, centre = [0, 0.38, 0];
-    for (let k = 0; k < n; k++) {
+    // Opposite leaf pairs on a branchlet reaching the crown. Root every
+    // branchlet at an actual woody joint and share its wind weight.
+    for (let k = 0; k < n; k += 2) {
       const a = r() * Math.PI * 2, y = r() * 2 - 1, sh = Math.pow(r(), 0.35); // denser towards the shell
       const rr = Math.sqrt(1 - y * y) * sh;
       const p = [Math.cos(a) * rr * rx, centre[1] + y * sh * ry * (y < 0 ? 0.75 : 1), Math.sin(a) * rr * rx];
       if (p[1] < 0.03) continue;
-      const d = jitter(r, norm([p[0], p[1] - centre[1] + 0.3, p[2]]), 0.9);
-      leafQ(B, p, d, 0.065 + 0.04 * r(), 0.018 + 0.01 * r(), r() < 0.2 ? C.saltDry : C.salt, Math.min(1, p[1] / 0.75), centre);
+      const distance = ({ q }) => (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2;
+      const parent = joints.reduce((a, b) => distance(a) < distance(b) ? a : b);
+      const sway = Math.min(1, p[1] / .75);
+      ribbon(B, parent.q, p, .003, C.twig, parent.s, sway);
+      const d = norm([p[0], p[1] - centre[1] + .3, p[2]]);
+      for (const side of [-1, 1]) {
+        const leaf = jitter(r, d, .57, [side * d[2], 0, -side * d[0]], .8);
+        leafQ(B, p, leaf, .075 + .04 * r(), .022 + .01 * r(), r() < .2 ? C.saltDry : C.salt, sway, centre);
+      }
     }
     B.h = Math.max(B.h, centre[1] + ry);
   },
@@ -162,6 +179,6 @@ export function scrubArchetype(name, seed = 1, lod = 1) {
   let hy = 0; for (let i = 1; i < B.pos.length; i += 3) hy = Math.max(hy, B.pos[i]);
   return {
     pos: new Float32Array(B.pos), nor: new Float32Array(B.nor), col: new Float32Array(B.col), sway: new Float32Array(B.sway), wid: new Float32Array(B.wid),
-    idx: B.idx, height: hy, radius: rad,
+    leaf: new Int8Array(B.leaf), idx: B.idx, height: hy, radius: rad,
   };
 }

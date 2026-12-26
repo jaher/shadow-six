@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { ParticlePool } from './pool.js';
 import { SMOKE_VERT, SMOKE_FRAG, HOT_VERT, HOT_FRAG } from './shaders.js';
 import { bakeVfxTextures } from './textures.js';
+import { addBlastCloud } from './blast.js';
 import { Debris } from './debris.js';
 import { LightPool } from './lights.js';
 import { Decals } from './decals.js';
@@ -60,8 +61,9 @@ export function createVfx(scene, camera, renderer, opts = {}) {
     blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
   const smokeMat = new THREE.ShaderMaterial({ uniforms: { ...u, uPuff: { value: textures.puff.texture }, uDetail: { value: textures.detail.texture }, uVol: { value: textures.vol.texture }, uRes: { value: new THREE.Vector2(1, 1) } },
     vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG, ...premult });
+  // The wake carries opacity. Sparks, flashes and the luminous head have alpha zero and stay additive.
   const hotMat = new THREE.ShaderMaterial({ uniforms: { ...u, uRes: { value: new THREE.Vector2(1, 1) } },
-    vertexShader: HOT_VERT, fragmentShader: HOT_FRAG, ...premult, blendDst: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
+    vertexShader: HOT_VERT, fragmentShader: HOT_FRAG, ...premult, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   const QMAX = VFX_QUALITY.ultra;
   const smoke = new ParticlePool(QMAX.smokeCap, smokeMat, { sorted: true, name: 'vfx-smoke' });
   // ambient pool: same shader (own uData), stable spawn-order draw (no camera-dependent sorting → no flicker on pans)
@@ -95,7 +97,6 @@ export function createVfx(scene, camera, renderer, opts = {}) {
     light(req) { req.t0 = this.time + (req.delay || 0); return lights.add(req); },
     heatSource(h) { h.t0 = this.time; haze.push(h); return h; },
     decal(pos, size, kind = 'scorch', o = {}) { return decals.add(this.time, { x: pos.x, y: this.groundHeight(pos.x, pos.z), z: pos.z }, size, kind, o); },
-    addShake(a) { this.shake = Math.min(1.5, this.shake + a); if (this.onShake) this.onShake(a); },
     /** Register a prop that detonates when a blast reaches it (chain reactions). kind: 'barrel_explosion'|'tanker_explosion'|... */
     addExplosive(object3D, kind = 'barrel_explosion', o = {}) { const ex = { obj: object3D, kind, opts: o, armed: true }; this.explosives.push(ex); return ex; },
     removeExplosive(object3D) { this.explosives = this.explosives.filter((e) => e.obj !== object3D); },
@@ -111,11 +112,14 @@ export function createVfx(scene, camera, renderer, opts = {}) {
     },
     /** Spawn an effect. pos: Vector3 or {x,y,z}. Persistent effects return a handle with stop(). */
     spawn(kind, pos, o = {}) {
-      const r = RECIPES[ALIASES[kind] || kind];
+      const name = ALIASES[kind] || kind;
+      const r = RECIPES[name];
       if (!r) throw new Error('unknown vfx kind ' + kind);
       const rng = this.rand(o.seed);
       const p = pos.isVector3 ? pos.clone() : V3(pos.x ?? 0, pos.y ?? 0, pos.z ?? 0);
-      return r(this, p, o, rng) || null;
+      const handle = r(this, p, o, rng);
+      addBlastCloud(this, name, p, o);
+      return handle || null;
     },
     /** Advance with a fixed internal step (deterministic regardless of frame rate). */
     update(dt) {
@@ -209,20 +213,36 @@ function makeRuntime(vfx, { eng, gl, u, smoke, hot, amb, lights, decals, debris,
       this.pass._lastDepth = d; u.tDepth.value = d; u.uHasDepth.value = d ? 1 : 0;
       const c = this.camera;
       u.uNear.value = c.near; u.uFar.value = c.far; u.uOrtho.value = c.isOrthographicCamera ? 1 : 0;
-      if (c.isOrthographicCamera) u.uPxWorld.value = (c.top - c.bottom) / c.zoom / h;
-      else { const dist = c.position.length() || 50; u.uPxWorld.value = 2 * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2) * dist / h; }
+      // Perspective gives metres per pixel at unit depth. Scale by each vertex's view depth in HOT_VERT.
+      u.uPxWorld.value = 2 / (h * c.projectionMatrix.elements[5]);
       u.uPxWorld.value *= gl.getPixelRatio ? gl.getPixelRatio() : 1; // min sizes are in CSS pixels
     },
     /** Pixel rect (x,y,w,h) covering live smoke (projected AABB grown by the largest sprite) and heat sources. */
     _screenRect(w, h, nHaze, out) {
       const c = this.camera; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-      const add = (p, rx, ry) => { _w.copy(p).project(c); const px = (_w.x * 0.5 + 0.5) * w, py = (_w.y * 0.5 + 0.5) * h;
-        x0 = Math.min(x0, px - rx); x1 = Math.max(x1, px + rx); y0 = Math.min(y0, py - ry); y1 = Math.max(y1, py + ry); };
-      const ppm = c.isOrthographicCamera ? h / ((c.top - c.bottom) / c.zoom) : h / 20;
       for (const P of [smoke, amb]) {
         if (!P.liveCount) continue;
         const b = P.box, m = P.maxSize * 0.75 + (P === amb ? 4 : 2); // ambient: + gust push / curl margin
-        for (let i = 0; i < 8; i++) add(_v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y + P.maxSize * 0.6 : b.min.y, i & 4 ? b.max.z : b.min.z), m * ppm, m * ppm);
+        // Grow the box in view space before projection. A pixel pad at a
+        // fixed depth clips near blasts and projecting through z=0 gives NaN.
+        let front = false, back = false;
+        for (let i = 0; i < 8; i++) {
+          _v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y + P.maxSize * 0.6 : b.min.y, i & 4 ? b.max.z : b.min.z);
+          _v.applyMatrix4(c.matrixWorldInverse);
+          if (c.isPerspectiveCamera) {
+            if (_v.z + m >= -c.near) back = true;
+            if (_v.z - m >= -c.near) continue;
+            front = true;
+            if (back) break;
+          }
+          _w.copy(_v).applyMatrix4(c.projectionMatrix);
+          const px = (_w.x * 0.5 + 0.5) * w, py = (_w.y * 0.5 + 0.5) * h;
+          const ppm = h * c.projectionMatrix.elements[5] * 0.5;
+          const pad = c.isPerspectiveCamera ? m * (ppm + Math.max(Math.abs(px - w * 0.5), Math.abs(py - h * 0.5))) / (-_v.z - m) : m * ppm;
+          x0 = Math.min(x0, px - pad); x1 = Math.max(x1, px + pad);
+          y0 = Math.min(y0, py - pad); y1 = Math.max(y1, py + pad);
+        }
+        if (front && back) return out.set(0, 0, w, h);
       }
       if (nHaze) { const U = this.pass.mat.uniforms; for (let i = 0; i < U.uNH.value; i++) { const q = U.uHaze.value[i]; const r = q.z * h * 1.25 + 8;
         const px = q.x * w, py = q.y * h; x0 = Math.min(x0, px - r); x1 = Math.max(x1, px + r); y0 = Math.min(y0, py - r); y1 = Math.max(y1, py + r); } }
@@ -233,13 +253,16 @@ function makeRuntime(vfx, { eng, gl, u, smoke, hot, amb, lights, decals, debris,
     /** Project live heat sources to screen space (strongest NHAZE). Returns count. */
     _fillHaze(U, w, h) {
       const c = this.camera, t = this.time; let n = 0;
-      const vh = c.isOrthographicCamera ? (c.top - c.bottom) / c.zoom : 30;
       for (const q of haze) {
         if (n >= NHAZE) break;
         const a = t - q.t0; const k = (q.fn ? q.fn(a) : 1) * Math.min(1, a / 0.15);
         if (k <= 0.01) continue;
-        _w.copy(q.pos).project(c); if (Math.abs(_w.x) > 1.3 || Math.abs(_w.y) > 1.3) continue;
         _v.copy(q.pos).applyMatrix4(c.matrixWorldInverse);
+        if (c.isPerspectiveCamera && -_v.z <= c.near) continue;
+        const vh = 2 * (c.isOrthographicCamera ? 1 : -_v.z) / c.projectionMatrix.elements[5];
+        _w.copy(_v).applyMatrix4(c.projectionMatrix);
+        const gap = Math.max((Math.abs(_w.x) - 1) * w / h, Math.abs(_w.y) - 1);
+        if (gap > 2.5 * q.radius / vh) continue;
         const ringR = q.ring ? (a / q.dur) : 0;
         U.uHaze.value[n].set(_w.x * 0.5 + 0.5, _w.y * 0.5 + 0.5, q.radius / vh, (q.strength ?? 1) * k);
         U.uHaze2.value[n].set(_v.z, q.radius * 2, q.ring ? 1 : q.fire ? 2 : 0, ringR); n++;
@@ -309,6 +332,22 @@ function makeRuntime(vfx, { eng, gl, u, smoke, hot, amb, lights, decals, debris,
       m.castShadow = true; m.receiveShadow = true; m.position.set(x, 0.5, z);
       return { objects: [m], done: () => { m.removeFromParent(); m.geometry.dispose(); } };
     },
+    // The tactical camera is high above the map. Use its visible footprint
+    // there and actual distance from the eye in shoulder view. Cap overlapping
+    // shocks so a chain reaction cannot throw the subject out of frame.
+    addShake(a, pos) {
+      const c = this.camera;
+      if (pos && c) {
+        if (c.isOrthographicCamera) {
+          _w.copy(pos).project(c);
+          a *= 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(_w.x), Math.abs(_w.y)), 0.35, 1.65);
+        } else {
+          a *= 1 - THREE.MathUtils.smoothstep(c.position.distanceTo(pos), 14, 58);
+        }
+      }
+      this.shake = Math.min(0.39, this.shake + a);
+      if (this.onShake) this.onShake(a);
+    },
     /** Deterministic camera-shake offset (m, camera plane) for the host camera controller. */
     shakeOffset() { const t = this.time, a = this.shake * this.shake * 0.35;
       return new THREE.Vector2(Math.sin(t * 61.3) * 0.6 + Math.sin(t * 37.1), Math.cos(t * 53.7) * 0.6 + Math.sin(t * 29.3 + 1)).multiplyScalar(a); },
@@ -321,7 +360,7 @@ function makeRuntime(vfx, { eng, gl, u, smoke, hot, amb, lights, decals, debris,
         fxRes: p.fxRT ? [p.fxRT.width, p.fxRT.height] : null };
     },
     clear() {
-      this.events = []; this.emitters = []; lights.clear(); debris.clear(); decals.clear(); haze.length = 0;
+      this.events = []; this.emitters = []; this.shake = 0; lights.clear(); debris.clear(); decals.clear(); haze.length = 0;
       smoke.clear(); hot.clear(); amb.clear(); this.time = 0; this.acc = 0; for (const ex of this.explosives) ex.armed = true;
       this._plumeHosts = []; // (blaze.js: the plumes nearby fires feed)
     },

@@ -2,16 +2,26 @@
 import * as THREE from 'three';
 
 function chunkGeometry(seedRand) {
-  const g = new THREE.IcosahedronGeometry(0.5, 0);
+  const g = new THREE.IcosahedronGeometry(0.5, 1);
   const p = g.attributes.position;
-  const m = new Map();
+  // Weld the UV copies before calculating normals. One instanced draw for
+  // everything from a clod of frozen soil to a small piece of peeled steel.
+  const m = new Map(), points = [], indices = [];
   for (let i = 0; i < p.count; i++) {
-    const key = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
-    if (!m.has(key)) m.set(key, 0.6 + seedRand() * 0.6);
-    const s = m.get(key); p.setXYZ(i, p.getX(i) * s, p.getY(i) * s * 0.6, p.getZ(i) * s);
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const key = [x, y, z].map((v) => Math.round(v * 1000)).join();
+    if (!m.has(key)) {
+      m.set(key, points.length / 3);
+      const s = 0.73 + seedRand() * 0.4;
+      points.push(x * s, y * s * 0.6, z * s);
+    }
+    indices.push(m.get(key));
   }
-  g.computeVertexNormals();
-  return g;
+  const chunk = new THREE.BufferGeometry();
+  chunk.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  chunk.setIndex(indices);
+  chunk.computeVertexNormals();
+  return chunk;
 }
 
 /** Torn open barrel shell: jagged, peeled cylinder segment. */
@@ -40,7 +50,7 @@ export class Debris {
   constructor(scene, cap = 600, groundHeight = null) {
     this.gh = groundHeight || (() => 0); this.maxCap = cap;
     let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    this.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.1, flatShading: true });
+    this.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.76, metalness: 0.08 });
     this.mesh = new THREE.InstancedMesh(chunkGeometry(rnd), this.mat, cap);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
@@ -97,7 +107,9 @@ export class Debris {
     let n = 0;
     for (const it of this.items) {
       if (it.hero) { it.hero.position.copy(it.p); it.hero.quaternion.copy(it.q); continue; }
-      this._m.compose(it.p, it.q, this._s.setScalar(it.size));
+      this._s.setScalar(it.size);
+      if (it.sheet) this._s.multiply(it.sheet);
+      this._m.compose(it.p, it.q, this._s);
       if (n < this.maxCap) { this.mesh.setMatrixAt(n, this._m); this.mesh.setColorAt(n, it.col); n++; }
     }
     this.mesh.count = n;

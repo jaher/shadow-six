@@ -1795,10 +1795,19 @@ Emitters add the events they own; AUDIO never needs another team to call it.
 ### Renderer (foundation) — `game.renderer` (`src/engine/renderer.js`)
 - **Post chain** (three EffectComposer): world RenderPass → decal RenderPass → *`afterWorld` hooks* → XRayPass →
   AlphaAwareGTAOPass (high/ultra) → *`afterAO` hooks* → *`fx` hooks* → SanitizePass → UnrealBloom → OutputPass (AgX, or ACES/
-  Neutral via `setToneMapping`) → LUTPass (per-theater grade) → SMAA/FXAA → overlay scene (untonemapped, always on
+  Neutral via `setToneMapping`, then sRGB and the theater LUT in the same draw) → SMAA/FXAA → overlay scene (untonemapped, always on
   top: talking portraits). The decal RenderPass draws `decalScene` (vision cones, selection rings /
   markers / path, BCD puppet disc / knock-out arcs, scorch decals) depth-tested against the world; XRayPass also draws the decal scene's `XRAY_LAYER`
   ghosts (selection under an x-rayed commando).
+- `engine/film.js` keeps linear detail recovery ahead of tone mapping and samples the display LUT after encoding.
+  Film Grain toggles the vignette and static dither. In perspective, SanitizePass reads the existing depth
+  to thin ground mist toward rooftops. The shoulder camera ends six metres beyond opaque haze at full zoom.
+- The sun shadow fits the street through the zoom. The cap on horizon rays is measured beyond the focus
+  while the camera is still high over the map. `render/contact-shadows.js` fits a single batch of ground
+  decals to the final pose, including the direction and lift of each boot close to the camera.
+- On High and Ultra the tactical GTAO pass draws cutout-aware normals. In perspective it reconstructs
+  normals from world depth and blends directly into the scene. `ao.depthTexture` follows the read buffer
+  until the tactical view restores the normal target. No extra geometry pass or render target is needed.
 - `renderer.addPostHook('afterWorld'|'afterAO'|'fx', (composer, passes, renderer) => Pass|Pass[]|void) → unhook`.
   Called on every composer rebuild (preset change): return NEW passes each time (the old ones are disposed).
   `afterWorld`: the read buffer still holds the opaque world colour + depth (depth stash, soft particles);

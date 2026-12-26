@@ -4,12 +4,12 @@
  * needle material, so only a chunk mixing broadleaves and conifers has a third) with frustum culling. Past the unique
  * budget (MAX_UNIQUE: the scenery apron's whole forest, dense stands on the lower presets) trees are instanced copies
  * of real 3D prototypes with the same shaders (tree-lod.js): no tree is ever a flat card.
- * Textures: CC0 bark scans, ambientCG leaf-scan cluster cards and the baked needle-spray atlas in sampler2DArrays.
+ * Textures: CC0 bark scans, procedural leaf sprays and the baked needle-spray atlas in sampler2DArrays.
  * Shader: wind sway (trunk) + flutter (cards), bent crown normals, leaf translucency, snow cover, alpha-tested shadows.
  * @module terrain-b/vegetation
  */
 import * as THREE from 'three';
-import { generateTree, GeoAcc, TREE_QUALITY, TREE_LOD, lodQuality, SPECIES, LEAF_LAYERS, useThree, vertexRoot, treeLook, WIND_KIND } from './treegen.js';
+import { generateTree, GeoAcc, TREE_QUALITY, TREE_LOD, lodQuality, SPECIES, BARK_LAYERS, LEAF_LAYERS, useThree, vertexRoot, treeLook, WIND_KIND } from './treegen.js';
 import { packLodBank, lodTextures, disposeLodTextures, LodForest, LOD_VERT_GLSL, LOD_DITHER_GLSL, LOD_BUCKET_FILL } from './tree-lod.js';
 import { WIND_GLSL, WIND_UNIFORMS } from '../../world/wind.js';
 useThree(THREE);
@@ -102,7 +102,7 @@ import { takeReload } from '../../engine/texture-memory.js';
 /** GPU compression per strip (engine/gpu-compress.js): the *_n maps carry the alpha-tested coverage in blue (weighted
  * up); foliage_n's alpha holds per-leaf ids read as exact values (autumn turning, twig = 255) → stays uncompressed. */
 const STRIP_COMPRESS = { 'foliage_n.webp': { compress: false }, 'needles_n.webp': { weights: [1, 1, 3, 1] } };
-const stripOpts = (url, srgb, alpha, tile) => ({ srgb, anisotropy: 4, wrap: alpha ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping, tile,
+const stripOpts = (url, srgb, alpha, tile) => ({ srgb, anisotropy: alpha ? 4 : 8, wrap: alpha ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping, tile,
   ...(STRIP_COMPRESS[url.split('/').pop().replace('.half.', '.')] || {}) });
 function loadStrip(url, srgb, alpha, tile) {
   // session cache (engine/asset-cache.js): decoded + uploaded once per page, freed on eviction
@@ -192,12 +192,15 @@ vec3 vegWind(vec3 p) {
   // 1. trunk: static lean (drag ∝ v²) + sway at the tree's natural frequency (≈ 3.5/H Hz), cantilever h² profile
   float f0 = clamp(3.5 / H, 0.18, 1.3);
   float lean = (ws * ws * 0.1 + gp * 0.04 * (0.3 + ws)) * stiff;
-  float osc = sin(6.2831 * f0 * t + aInfo.w) * (0.01 * uWindStr + 0.045 * ws + 0.05 * gp) * stiff;
-  float oscL = sin(6.2831 * f0 * 1.37 * t + aInfo.w * 1.7) * (0.005 * uWindStr + 0.02 * ws + 0.02 * gp) * stiff;
+  // Wood and leaves grow from one root. The per-spray flutter phase must
+  // never drive whole-trunk motion or a gust will pull them metres apart.
+  float phase = 6.2831 * fract(dot(aRoot.xz, vec2(0.619, 0.357)));
+  float osc = sin(6.2831 * f0 * t + phase) * (0.01 * uWindStr + 0.045 * ws + 0.05 * gp) * stiff;
+  float oscL = sin(6.2831 * f0 * 1.37 * t + phase * 1.7) * (0.005 * uWindStr + 0.02 * ws + 0.02 * gp) * stiff;
   float h = clamp(rel.y / H, 0.0, 1.2);
   vec2 trunk = (wd * (lean + osc) + wn * oscL) * H * h * h;
   // 2. branches: flex × distance from the trunk, own frequency and phase from the branch position
-  float bf = 1.0 + 0.7 * fract(aInfo.w * 0.159), bph = aInfo.w * 3.1 + dot(rel, vec3(0.7, 0.4, 0.6));
+  float bf = 1.0 + 0.7 * phase * 0.159, bph = phase * 3.1 + dot(rel, vec3(0.7, 0.4, 0.6));
   float bamp = aInfo.z * (0.012 * uWindStr + 0.05 * ws + 0.08 * gp) * (0.3 + length(rel.xz) * 0.3) * stiff;
   vec3 off = vec3(wd.x, 0.0, wd.y) * (sin(6.2831 * bf * t + bph) * 0.6 + 0.6 * ws) * bamp
     + vec3(wn.x, 0.0, wn.y) * sin(6.2831 * bf * 0.83 * t + bph * 0.7) * bamp * 0.35
@@ -224,6 +227,9 @@ vec3 vegWind(vec3 p) {
 #ifdef VEG_LEAF
   // 4. leaf / needle flutter (high frequency, per card phase; needles are stiffer)
   float fr = 5.0 + 5.0 * fract(aInfo.w * 7.3), fa = aInfo.z * (0.003 * uWindStr + 0.018 * ws + 0.03 * gp) * (kind > 0.5 && kind < 1.5 ? 0.4 : 1.0);
+#ifndef VEG_NEEDLE
+  fa *= vVUv.y;
+#endif
   off += vec3(sin(t * fr * 3.1 + aInfo.w * 7.0 + p.y * 2.0), sin(t * fr * 3.9 + aInfo.w * 3.0) * 0.7, cos(t * fr * 3.4 + aInfo.w * 5.0 + p.x * 2.0)) * fa;
 #endif
   p.xz += trunk;
@@ -235,8 +241,8 @@ vec3 vegWind(vec3 p) {
 /** begin_vertex of the vegetation programs (`lod`: the pulled vertex lodFetch() made at the start of main()). */
 const vbegin = (lod = false) => /* glsl */ `
 ${lod ? '' : 'aRoot = vegRoot();'}
-vec3 transformed = vegWind(${lod ? 'lPos' : 'position'});
 vVUv = vec3(${lod ? 'lUv' : 'uv'}, aInfo.x);
+vec3 transformed = vegWind(${lod ? 'lPos' : 'position'});
 vTint = aTint;
 vFlex = aInfo.z;
 vScWP = transformed;
@@ -246,6 +252,23 @@ vExt = aExt;
 #ifndef VEG_NEEDLE
 vLeaf = vec2(fract(aInfo.w * 4.1231 + aInfo.y * 17.0), floor(aRoot.w / 100.0));
 #endif
+#else
+// Root-local bark variation stays attached through gusts and LOD changes.
+vVUv.xy += fract(aRoot.xz * vec2(0.433, 0.718));
+// Broadleaves already have soilGrade baked into the root flare.
+if (aRoot.w >= 100.0 && aRoot.w < 300.0) {
+  float height = ${lod ? 'lPos' : 'position'}.y - aRoot.y;
+  vTint *= mix(vec3(0.59, 0.53, 0.43), vec3(1.0), smoothstep(0.0, 0.67, height));
+}
+// A distant twig can fall between samples and leave a detached canopy.
+// Grow only its radius, continuously, once 12 mm fits inside one sample.
+// Use a fixed display height to keep dynamic resolution out of the loop.
+if (aRoot.w < 100.0 && vFlex > 0.0) {
+  float depth = isOrthographic ? 1.0 : -(modelViewMatrix * vec4(transformed, 1.0)).z;
+  float footprint = (2.0 / 720.0) * depth / projectionMatrix[1][1];
+  transformed += vScWN * smoothstep(0.14, 0.45, vFlex) * clamp(0.56 * footprint - 0.006, 0.0, 0.032);
+  vScWP = transformed;
+}
 #endif
 `;
 
@@ -321,10 +344,12 @@ export function vegetationSunSync(o, U, renderer = null) {
 const LEAF_MAP_FRAG = /* glsl */ `
   vec4 tN = texture(tArrN, vVUv);
   float lMass = clamp(textureLod(tArrN, vVUv, 2.0).b * 1.6, 0.0, 1.0);   // local leaf density (spray core vs blade)
-  // Crisper irregular outer leaf-card alpha trim (breaks up flat blobby outer edges at close range so sky peeks between leaves!)
-  float edgeCut = 0.50 + 0.16 * smoothstep(0.55, 1.0, vExt.x) + (vLeaf.x - 0.5) * 0.08;
-  if (leafAlpha(tN.b) < edgeCut) discard;
+  // Use the same cutout in the depth, normal and colour passes. Keep derivatives
+  // defined at the silhouette and use the alpha footprint for specular AA.
   vec3 lAlb = texture(tArr, vVUv).rgb * vTint;
+  float cover = leafAlpha(tN.b);
+  float blade = 1.0 - smoothstep(0.983, 0.998, tN.a);
+  float vein = clamp(length(tN.xy - 0.5) * 2.2, 0.0, 1.0);
   // seasons, broadleaves and shrubs only (vLeaf.y kind 0 / 3): y dulls late-summer leaves, x = share of cards turned
   if (vLeaf.y < 0.5 || vLeaf.y > 2.5) {
     float lum = dot(lAlb, vec3(0.3, 0.59, 0.11));
@@ -351,19 +376,20 @@ const LEAF_MAP_FRAG = /* glsl */ `
       lAlb = pow(clamp(o, 0.0, 1.0), vec3(2.2));
     }
   }
-  // Rich canopy interior-to-exterior depth contrast (deep shaded inner core vs warm sunlit outer foliage + per-cluster tone breakup!)
-  float extS = smoothstep(0.06, 0.94, vExt.x);
-  float clusterVar = 0.82 + 0.36 * vLeaf.x;
-  vec3 depthCol = mix(vec3(0.32, 0.36, 0.28), vec3(1.16, 1.20, 0.94), extS);
-  diffuseColor.rgb *= lAlb * depthCol * clusterVar;
-  // Balanced natural Parisian summer chlorophyll green (keeps sunlit outer leaves fresh olive while shaded interior holds depth!)
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 0.50, diffuseColor.g * 0.88, diffuseColor.b * 0.36), 0.42);
+  // Crown AO, leaf age and the baked pigment affect different scales.
+  // Preserve the cool part of the skylight under a warm sun.
+  float extS = smoothstep(0.10, 1.0, vExt.x);
+  float newGrowth = clamp(extS * (0.28 + 0.72 * vLeaf.x), 0.0, 1.0);
+  vec3 chlorophyll = mix(vec3(0.86, 0.97, 1.15), vec3(1.21, 1.09, 0.82), newGrowth);
+  vec3 depthCol = mix(vec3(0.69, 0.73, 0.84), vec3(1.04, 1.06, 0.95), extS);
+  diffuseColor.rgb *= lAlb * depthCol * (0.84 + 0.30 * vLeaf.x) * mix(vec3(1.0), chlorophyll, blade);
 `;
 const LEAF_NORMAL_FRAG = /* glsl */ `
-  vec3 mN = vec3((tN.rg * 2.0 - 1.0) * 0.85, 0.0);
+  vec3 mN = vec3((tN.rg * 2.0 - 1.0) * mix(0.94, 0.50, smoothstep(1.3, 3.0, cover)), 0.0);
   mN.z = sqrt(max(0.0, 1.0 - dot(mN.xy, mN.xy)));
   vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition);
   vec2 st0 = dFdx(vVUv.xy), st1 = dFdy(vVUv.xy);
+  if (cover < 0.5) discard;
   vec3 q1p = cross(q1, normal), q0p = cross(normal, q0);
   vec3 tT = q1p * st0.x + q0p * st1.x, tB = q1p * st0.y + q0p * st1.y;
   float tdet = max(dot(tT, tT), dot(tB, tB)), tsc = tdet == 0.0 ? 0.0 : inversesqrt(tdet);
@@ -414,21 +440,39 @@ function makeMaterials(tex, U, kind, lod = null) {
     sh.vertexShader = vegVertex(sh.vertexShader, leaf, false, lod);
     let f = sh.fragmentShader;
     f = f.replace('#include <map_fragment>', leaf ? LEAF_MAP_FRAG : `
-      vec4 tA = texture(tArr, vVUv);
-      diffuseColor.rgb *= tA.rgb * vTint;`);
+      // Texture array lookups round to the nearest layer. A quarter layer
+      // marks the date skin, carrying pigment in vTint and grain in palm bark.
+      float fruit = step(0.12, vVUv.z - floor(vVUv.z + 0.5));
+      // Break up the synthetic birch's circular scars with real exfoliating
+      // bark. Both U scales are integral so the growth lines join at the back.
+      bool birch = abs(vVUv.z - ${BARK_LAYERS.indexOf('birch')}.0) < 0.5;
+      vec3 growth = vVUv, paper = vec3(0.0);
+      vec3 paperUv = vec3(vVUv.xy * vec2(1.0, 1.43), ${BARK_LAYERS.indexOf('plane')}.0);
+      if (birch) {
+        paper = texture(tArr, paperUv).rgb;
+        growth.y *= 1.73;
+        growth.xy += (paper.rg - 0.17) * vec2(0.13, 0.092);
+      }
+      vec4 tA = texture(tArr, growth);
+      vec3 barkN = texture(tArrN, growth).rgb * 2.0 - 1.0;
+      if (birch) {
+        vec3 peel = texture(tArrN, paperUv).rgb * 2.0 - 1.0;
+        float splitWood = 1.0 - smoothstep(0.10, 0.43, tA.g);
+        vec3 inner = vec3(0.075, 0.043, 0.035) + paper * 0.75;
+        tA.rgb = mix(tA.rgb * (0.72 + 1.42 * paper), inner, splitWood);
+        barkN = normalize(barkN + vec3(peel.xy * 0.68, 0.0));
+      }
+      float lightWood = smoothstep(0.018, 0.31, dot(tA.rgb, vec3(0.30, 0.55, 0.15)));
+      float split = min(1.0, dot(barkN.xy, barkN.xy) * 2.4);
+      diffuseColor.rgb *= mix(tA.rgb, vec3(0.78 + lightWood * 0.48), fruit) * vTint * (1.0 - 0.14 * split);
+      barkN.xy *= 1.0 - 0.84 * fruit;`);
     if (leaf) {
-      // no back-face flip: bent crown normals give the volumetric look
       // no back-face flip: bent crown normals give the volumetric look; the spray atlas adds per-leaf normals on top
       f = f.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
         .replace('#include <normal_fragment_maps>', LEAF_NORMAL_FRAG)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-          // must-fix 6/7: translucent, back-lit cards. Sunlight transmitted through the thin leaf blades (not the dense
-          // spray cores, not twigs): diffuse through the faces turned from the sun plus a forward-scatter lobe round
-          // the sun's direction, seen only from the side away from the sun (a front-lit crown keeps its look) and only
-          // where the sun reaches the leaf — directLight after the light loop is the scene's one directional light
-          // times its shadow here, so a crown's own shade and other trees' shadows do not glow. Canopy multiple
-          // scattering on the ambient (shade stays green, the crown core darker by the crown AO), with a faint
-          // unshadowed share here. (Tuned per theatre at the game camera: art pass of the uSunV fix.)
+          // Direct transmission is modulated by the scene's sun shadow.
+          // A weaker sky term reaches the undersides of clustered blades.
           vec3 Ls = normalize(uSunV);
           vec3 Vd = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition);
           float nl = dot(normal, Ls), nv = dot(normal, Vd);
@@ -440,22 +484,23 @@ function makeMaterials(tex, U, kind, lod = null) {
           #else
           vec3 sunL = vec3(uSunI);
           #endif
-          float shadeLift = 0.02 + 0.06 * smoothstep(0.25, -0.45, nl);
-          vec3 trans = diffuseColor.rgb * vec3(0.32, 0.78, 0.24) * (shadeLift * uSunI + sunL * (0.12 * back + 0.08 * trl)) * thin * (1.0 - scCov);
-          reflectedLight.directDiffuse = reflectedLight.directDiffuse * vec3(0.56, 1.04, 0.44) + trans * mix(0.76, 1.0, vExt.x);
-          reflectedLight.indirectDiffuse *= 0.90 * mix(0.76, 1.0, vExt.x);
-          // Kill white dielectric specular glare on sunlit/back-lit matte leaf cards (prevents pale grey-white crowns through Pont Royal arch!)
-          reflectedLight.directSpecular *= 0.06;
-          reflectedLight.indirectSpecular *= 0.10;`);
+          float shade = smoothstep(-0.15, 0.55, -nl);
+          float lamina = blade * (1.0 - scCov);
+          float transmission = (0.42 + 0.58 * thin) * lamina;
+          vec3 pigment = diffuseColor.rgb * vec3(1.10, 1.04, 0.73);
+          reflectedLight.directDiffuse += pigment * sunL * transmission * (0.21 * back + 0.44 * trl);
+          reflectedLight.indirectDiffuse *= mix(0.86, 1.04, extS);
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.84, 0.96, 1.08)
+            * min(3.0, uSunI) * (0.053 + 0.043 * shade + 0.024 * thin) * lamina;
+          // Keep soft highlights on the waxy cuticle, even in shadow.
+          reflectedLight.directSpecular *= mix(0.13, 0.42, lamina * extS);
+          reflectedLight.indirectSpecular *= 0.29;`);
     } else {
       f = f.replace('#include <normal_fragment_maps>', `
-        vec3 mapN = texture(tArrN, vVUv).xyz * 2.0 - 1.0;
-        mapN.xy *= 1.4;
-        normal = normalize(tbn * mapN);`)
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        // Balanced warm bark fill (keeps detail in shade without bleaching sunlit distant trunks white!)
-        reflectedLight.indirectDiffuse *= 1.15;
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.05, 0.045, 0.035);`);
+        // The normal map is linear. Attenuate subpixel bark fissures before
+        // they collapse into narrow specular highlights on distant twigs.
+        vec3 mapN = vec3(barkN.xy * mix(1.31, 0.64, smoothstep(0.23, 0.86, vFlex)), barkN.z);
+        normal = normalize(tbn * mapN);`);
     }
     // bark: thin limbs and twigs (flex) hold little snow — snow-capped twigs drew a white skeleton through pine crowns
     f = f.replace('#include <color_fragment>', `#include <color_fragment>
@@ -467,7 +512,10 @@ function makeMaterials(tex, U, kind, lod = null) {
       // snow-laden leafy crown
       if (abs(vVUv.z - ${TWIG_LAYER + 0.5}) < 0.75) scCov *= 0.12;` : ''}
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.9), scCov);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.6, scCov);');
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(${leaf
+          ? 'mix(0.90, 0.74 + vein * 0.10 + 0.06 * smoothstep(1.15, 2.8, cover), blade)'
+          : 'mix(0.93 - 0.14 * lightWood + 0.06 * split, 0.40 + split * 0.12, fruit)'}, 0.65, scCov);`);
     sh.fragmentShader = 'uniform highp sampler2DArray tArr;\nuniform highp sampler2DArray tArrN;\n' + (leaf ? 'uniform vec3 uAut[24];\n' : '') + 'uniform vec3 uSunV;\nuniform float uSunI;\nuniform vec4 uSeason;\nvarying vec3 vVUv;\nvarying vec3 vTint;\nvarying float vFlex;\n'
       + (leaf ? 'varying vec2 vExt;\nvarying vec2 vLeaf;\n' + LEAF_ALPHA_GLSL : '') + SNOW_COVER_GLSL + f;
   };
@@ -561,14 +609,14 @@ function makeNeedleMaterials(tex, U, lod = null) {
       float ao = vExt.x * mix(1.0, 0.85, mass);
       diffuseColor.rgb *= texture(tNA, vVUv).rgb * vTint * mix(1.0, ao * ao, 0.7);
       // Rich deep summer conifer pine-green albedo (prevents pale grey-white fir/spruce crowns in sunlight!)
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 0.36, diffuseColor.g * 0.84, diffuseColor.b * 0.32), 0.74);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 0.75, diffuseColor.g * 0.88, diffuseColor.b * 1.17), 0.70);
       // snow: crevices between lumps and the thin clump edges are greyer (needles show through)
       vec3 snowC = vec3(0.82, 0.86, 0.92) * mix(0.8, 1.0, vExt.x) * (0.86 + 0.14 * sl) * mix(0.78, 1.0, smoothstep(0.3, 0.85, scRaw))
         * (0.84 + 0.24 * smoothstep(0.3, 0.8, cl));   // rounded clumps: lit crowns, greyer hollows (also in shade)
       float sH = scRaw * (cl * 0.025 + sl * 0.005);          // lump height (m) for the snow bump normal: from the smooth load,
       // not scCov (its per-needle stencil steps gave the bump one-pixel cliffs: black dashes inside the clumps)
       diffuseColor.rgb = mix(diffuseColor.rgb, snowC, scCov);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.6, scCov);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.81 + 0.09 * mass, 0.64, scCov);')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <normal_fragment_maps>', `
         vec3 mN = vec3((tN.rg * 2.0 - 1.0) * (1.0 - smoothstep(0.1, 0.45, scCov)), 0.0);   // snow: no needle-edge normals
@@ -598,22 +646,22 @@ function makeNeedleMaterials(tex, U, lod = null) {
         float trl = fs * fs * smoothstep(-0.3, 0.3, 0.15 - nl * sign(nv + 1e-4));
         float back = max(-nl, 0.0) * smoothstep(-0.2, 0.5, nv);
         float thin = 0.2 + 0.8 * (1.0 - mass);
-        vec3 nCol = diffuseColor.rgb * vec3(0.95, 1.1, 0.6);   // light through needles picks up their green twice
+        vec3 nCol = diffuseColor.rgb * vec3(0.97, 1.04, 0.89);
         #if NUM_DIR_LIGHTS > 0
         vec3 sunL = directLight.color;
         #else
         vec3 sunL = vec3(uSunI);
         #endif
-        reflectedLight.directDiffuse = reflectedLight.directDiffuse * vec3(0.54, 1.02, 0.44) + nCol * (0.02 * uSunI + sunL * (0.12 * back + 0.24 * trl * (0.1 + 0.9 * thin))) * (1.0 - scCov);
-        reflectedLight.directSpecular *= 0.06;
-        reflectedLight.indirectSpecular *= 0.10;
+        reflectedLight.directDiffuse = reflectedLight.directDiffuse * mix(vec3(0.82, 0.97, 0.85), vec3(1.0), scCov) + nCol * (0.034 * uSunI + sunL * (0.12 * back + 0.24 * trl * (0.1 + 0.9 * thin))) * (1.0 - scCov);
+        reflectedLight.directSpecular *= 0.18;
+        reflectedLight.indirectSpecular *= 0.24;
         // snow bounce + canopy multiple scattering: shaded skirts over bright snow stay dark GREEN, not black/blue.
         // The snow load lies on the sprays' upper faces and sees the open sky, not the crown-side half of it the card
         // normal gives: +50 % sky on it, so in the crowns' own shade (the needles receive the sun's shadow) it still
         // reads as snow, blue-grey, not as grey dirt
         float gB = uSnowAmt > 0.001 ? 1.0 : 0.4;
         reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * 1.45 * mix(1.0, ao, 0.4) * (1.0 + 0.5 * scCov)
-          + nCol * uSunI * 0.05 * gB * ao * (1.0 - scCov);`);
+          + nCol * uSunI * 0.082 * gB * ao * (1.0 - scCov);`);
     sh.fragmentShader = 'uniform vec3 uSunV;\nuniform float uSunI;\nvarying vec3 vTint;\nvarying vec2 vExt;\nvarying float vFlex;\n' + NEEDLE_FRAG_PARS + SNOW_COVER_GLSL + f;
   };
   mat.customProgramCacheKey = () => 'vegB-needle' + L;
@@ -741,7 +789,7 @@ export async function createVegetation(scene, placements, theater = 'temperate',
    */
   async function growLodBank(plan, level) {
     // (bare, dead and burnt crowns keep more limbs and twigs: lodQuality's sparse)
-    const lplan = plan.map((p) => ({ ...p, q: { ...lodQuality(level, p.sparse), capMin } }));
+    const lplan = plan.map((p) => ({ ...p, q: { ...lodQuality(level, p.sparse), capMin, palmDetail: 1 } }));
     const key = `treeLod:${level}:${dataKey((h) => { h.str(JSON.stringify(lplan)); })}`;
     const hit = cache.get(key);
     if (hit) return hit;
@@ -834,7 +882,8 @@ export async function createVegetation(scene, placements, theater = 'temperate',
    * info are kept in the session cache. @returns {Promise<{out: object[], cached: boolean, worker: boolean}>}
    */
   async function generate(chunkList, qName, nHero, { barkOnly = false } = {}) {
-    const q = { ...TREE_QUALITY[qName], capMin };
+    const palms = !barkOnly && chunkList.some((c) => c.trees.some((t) => SPECIES[t.species]?.kind === 'palm'));
+    const q = palms ? { ...TREE_QUALITY[qName], capMin, palmDetail: qName === 'low' ? 1 : qName === 'medium' ? 2 : 3 } : { ...TREE_QUALITY[qName], capMin };
     // generated meshes are a pure function of the chunks + quality: a restart reuses them (session cache)
     const sig = dataKey((h) => { h.str(JSON.stringify(q)); h.str(JSON.stringify(chunkList)); });
     const genKey = `trees:${qName}:${sig}`, barkKey = `trees-bark:${qName}:${sig}`;
@@ -859,9 +908,9 @@ export async function createVegetation(scene, placements, theater = 'temperate',
     }
     if (!cached && barkOnly) cache.set(barkKey, out.map((r) => ({ key: r.key, bark: r.bark, info: r.info })), { bytes: chunkBytes });
     else if (!cached) cache.set(genKey, out, { bytes: chunkBytes });
-    return { out, cached, worker };
+    return { out, cached, worker, palms };
   }
-  /** Quality of the tree set last built (drawn), null before the first. */
+  /** Quality drawn, or null before the first build or when a separate measurement is needed. */
   let builtQuality = null;
   async function build() {
     const t0 = performance.now();
@@ -953,7 +1002,9 @@ export async function createVegetation(scene, placements, theater = 'temperate',
     stats.unique = hero.length;
     stats.drawCalls = group.children.length;
     stats.genMs = Math.round(performance.now() - t0);
-    builtQuality = qName;
+    // Even on High a decorated palm is not the geometry used to stamp gun
+    // arcs. The plain High measurements use a distinct session-cache key.
+    builtQuality = gen.palms ? null : qName;
   }
   building = build();
   await building;

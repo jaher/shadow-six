@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { test, assert, near } from './lib.mjs';
-import { catenary, measuredSag, barbStations, concertinaPath, wireLod, barbVisFor, WireBuffer, arcLengths, INST_STRIDE } from '../../src/art/barbed-wire.js';
+import { catenary, measuredSag, barbStations, concertinaPath, wireLod, barbVisFor, WireBuffer, wireMesh, WIRE_UNIFORMS, arcLengths, INST_STRIDE } from '../../src/art/barbed-wire.js';
 import { wireTypeOf, wireLookOf, WIRE_TYPES, buildWireRun, buildWireLayer, Parts, assembleRibbons, cutPath, curlTail, panelGeometry, Run, bedArcs, restStations, KNIFE_FOOT } from '../../src/art/wire-obstacles.js';
 import { buildWall } from '../../src/art/dressing.js';
 import { World } from '../../src/world/world.js';
@@ -68,6 +68,40 @@ test('strand: catenary sag, barb spacing and orientation data', () => {
     near(Math.hypot(...t), 1, 1e-6, 'barb carries the unit strand tangent');
     assert.ok(buf.barb[i + 9] > 0.012 && buf.barb[i + 9] < 0.02, 'barb point 12–20 mm');
   }
+});
+
+test('wire LOD: wait for the nearest barb to finish fading, with slack for reversals', () => {
+  const buf = new WireBuffer();
+  const n = buf.barbs([[0, 1, -5], [0, 1, 0]], { rnd: () => 0.5 });
+  const g = buf.instGeometry(), half = Math.ceil(n / 2);
+  assert.ok(n > 10);
+  for (let i = 0; i < n; i++) assert.equal(g.attributes.iPos.getW(i), i < half ? 0 : 1);
+  const mesh = wireMesh(g, new THREE.MeshBasicMaterial(), 'test');
+  const r = { getRenderTarget: () => ({ height: 1000 }) };
+  const cam = new THREE.PerspectiveCamera(90, 1, 0.01, 1100);
+  cam.zoom = 2;
+  cam.updateProjectionMatrix();
+  function look(depth, count) {
+    cam.position.z = depth + g.boundingSphere.center.z + g.boundingSphere.radius;
+    cam.updateMatrixWorld();
+    mesh.onBeforeRender(r, null, cam);
+    near(WIRE_UNIFORMS.uWirePx.value, 0.001, 1e-9);
+    assert.equal(g.instanceCount, count);
+    assert.equal(g.drawRange.count, count === n ? Infinity : 12);
+  }
+  look(15, n);
+  look(18.5, n);
+  look(20, half);
+  look(18.5, half);
+  look(45.5, half);
+  look(47, 0);
+  look(45.5, 0);
+  look(44, half);
+  look(17, n);
+  // The same 2 cm footprint in tactical projection is independent of depth.
+  mesh.onBeforeRender(r, null, new THREE.OrthographicCamera(-10, 10, 10, -10));
+  assert.equal(g.instanceCount, half);
+  near(WIRE_UNIFORMS.uWirePx.value, 0.02, 1e-9);
 });
 
 test('field fence + double apron: sag in range, strands clear the ground, apron narrowed at solids', () => {

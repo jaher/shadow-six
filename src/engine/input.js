@@ -355,7 +355,7 @@ export class Input {
     const w = this.world;
     if (!w) return null;
     const cam = this.game.cameraController;
-    const ppm = this._pxPerMeter();
+    const scale = this._pxPerMeter();
     let best = null, bestD = Infinity;
     for (const e of w.entities) {
       if (e.removed || e.kind === 'prop' || e.kind === 'projectile') continue;
@@ -364,6 +364,11 @@ export class Input {
       const mound = !!e.buried && e.kind === 'commando';
       const midY = mound ? 0.1 : e.pickHeight ?? (e.isLow || e.alive === false ? 0.25 : 0.9);
       const p = cam.worldToScreen(e.x, (e.y || 0) + midY, e.z);
+      // A distant soldier projects to fewer pixels in the shoulder view.
+      const ppm = cam.shoulder?.mix
+        ? Math.abs(cam.worldToScreen(e.x, (e.y || 0) + midY + 0.5, e.z).y - p.y) * 2
+        : scale;
+      if (!Number.isFinite(ppm)) continue;
       const r = Math.max(MOUSE.minPickPx, (mound ? CONFIG.abilities.moundPickRadius : e.pickRadius ?? CONFIG.units.pickRadius) * ppm);
       // Standing humanoids: accept a vertical capsule from feet to head.
       const dx = clientX - p.x;
@@ -635,6 +640,7 @@ export class Input {
     this._setMods(e);
     const g = this.game;
     if (!this.world) return;
+    if (g.cameraController?.shoulder && /^Key[WASD]$/.test(e.code) && !this.mods.ctrl) { e.preventDefault(); return; }
     let action = this.keyAction(e);
     const ctrl = this.mods.ctrl;
     const defs = !ctrl && !e.altKey ? this.abilitiesForCode(e.code) : [];
@@ -749,6 +755,11 @@ export class Input {
     if (!this.active) return;
     const p = this._press;
     if (p && p.button === 2) {
+      if (this.game.cameraController?.shoulder) {
+        this.game.cameraController.shoulder.orbit(e.movementX, e.movementY);
+        p.orbit = true;
+        return;
+      }
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       if (!p.box && Math.hypot(dx, dy) > MOUSE.dragThresholdPx) p.box = true;
       if (p.box) this._drawBox(p.x, p.y, e.clientX, e.clientY);
@@ -765,7 +776,7 @@ export class Input {
     this._press = null;
     this.domElement.releasePointerCapture?.(e.pointerId);
     this._hideBox();
-    if (!p || p.button !== e.button || !this.active) return;
+    if (!p || p.orbit || p.button !== e.button || !this.active) return;
     const mods = { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey };
     if (e.button === 2) {
       if (p.box) this.boxSelect(p.x, p.y, e.clientX, e.clientY);

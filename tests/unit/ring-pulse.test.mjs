@@ -40,6 +40,26 @@ test('ring pulse: chess fragment profile (peak 0.8·a on the centre line, soft g
   assert.ok(ringAlpha(0.37, 0.28, 0.40, 1) < 0.8 && ringAlpha(0.37, 0.28, 0.40, 1) > 0.35 * Math.exp(-3), 'falls off smoothly');
 });
 
+test('the shoulder dolly fades and restores the followed ring and its ghost, including on a reversal', () => {
+  const sel = new Selection(new THREE.Scene());
+  const a = { selected: true, alive: true, x: 0, z: 0 };
+  const b = { ...a, x: 4 };
+  sel.attach({ commandos: [a, b], events: { on: () => () => {} } });
+  sel.pulseT = .4;
+  sel.update(0);
+  const [ring, other] = sel.rings;
+  const full = ring.material.opacity, ghost = ring.children[0].material.opacity;
+  for (const mix of [0, .325, 1, .325, 0]) {
+    sel.update(0, 1, a, mix);
+    const amount = mix === .325 ? .5 : 1 - mix;
+    assert.equal(ring.visible, amount > 0);
+    near(ring.material.opacity, full * amount);
+    near(ring.children[0].material.opacity, ghost * amount);
+    near(other.material.opacity, full);
+  }
+  sel.dispose();
+});
+
 test('ring pulse: Selection rings pulse from each commando\'s own selection time (real clock)', () => {
   const scene = new THREE.Scene();
   const sel = new Selection(scene);

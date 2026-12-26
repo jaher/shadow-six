@@ -105,3 +105,160 @@ test('baked .cube files in assets/luts match engine/grade.js (re-run tools/rende
     assert.equal(readFileSync(u, 'utf8'), gradeToCube(GRADES[id], 17, `SHADOW SIX ${id}`), `${id}.cube is stale`);
   }
 });
+
+test('horizon shares mission fog, restores tactical depth and reuses one mesh', async () => {
+  const { Renderer } = await import('../../src/engine/renderer.js');
+  const { horizon } = await import('../../src/engine/horizon.js');
+  const sky = horizon(new THREE.Vector3(1, 1, 0).normalize());
+  const r = Object.create(Renderer.prototype);
+  r.horizon = sky;
+  r.scene = new THREE.Scene();
+  r.passes = { ao: { enabled: true } };
+  r.setFog({ color: 0x839cab, near: 0, far: 540 });
+  const fog = r.scene.fog, before = [fog.near, fog.far];
+  const camera = new THREE.PerspectiveCamera(50, 1, .08, 223.6);
+  camera.position.set(3, 4, 5);
+  const view = { camera, shoulder: { mix: 1, focus: new THREE.Vector3(3, 4, 1.4) } };
+  const u = sky.material.uniforms;
+  for (const theater of ['desert', 'night', 'snow', 'coast']) {
+    r.theater = resolveLighting(theater);
+    r.updateHorizon(view, 35);
+    assert.equal(u.dry.value, Number(theater === 'desert'));
+    assert.equal(u.peaks.value, Number(theater === 'snow'));
+    assert.equal(u.night.value, Number(theater === 'night'));
+    assert.equal(u.elapsed.value, 35);
+  }
+  assert.ok(sky.visible && sky.position.equals(camera.position));
+  assert.ok(sky.material.uniforms.haze.value.equals(fog.color));
+  assert.ok(!r.passes.ao.enabled && fog.near > 0 && fog.far < camera.far);
+  r.updateHorizon({});
+  assert.ok(!sky.visible && r.passes.ao.enabled);
+  assert.ok(r.horizon === sky);
+  near(fog.near, before[0]);
+  near(fog.far, before[1]);
+  sky.geometry.dispose();
+  sky.material.dispose();
+});
+
+test('output grades sRGB once, keeps the Low path single-sample and unbinds stale LUTs', async () => {
+  const { filmOutput, setFilm } = await import('../../src/engine/film.js');
+  for (const sharpen of [false,true]) {
+    const pass = filmOutput(sharpen), u = pass.uniforms;
+    const glsl = pass.material.fragmentShader;
+    assert.equal(pass.material.glslVersion, THREE.GLSL3);
+    assert.ok(glsl.indexOf('AgXToneMapping(') < glsl.indexOf('sRGBTransferOETF('));
+    assert.ok(glsl.indexOf('sRGBTransferOETF(') < glsl.indexOf('texture(gradeMap,'));
+    assert.equal(glsl.match(/texture\(\s*tDiffuse/g).length, sharpen ? 5 : 1);
+    pass.setSize(1000, 500);
+    near(u.pixelStep.value.y, .002);
+    const texture = new THREE.Data3DTexture();
+    setFilm(pass, resolveLighting('night'), { texture, size:17, intensity:.6 }, false);
+    assert.equal(u.gradeMap.value,texture);
+    near(u.gradeStep.value,1/17);
+    near(u.gradeMix.value,.6);
+    assert.ok(!u.film.value && u.moon.value);
+    setFilm(pass, resolveLighting('snow'), null, true);
+    assert.ok(!u.moon.value && u.film.value);
+    assert.equal(u.gradeMap.value,null);
+    assert.equal(u.gradeMix.value,0);
+    pass.dispose();
+  }
+});
+
+test('Paris haze stays ordered during both zoom directions and clears before the shoulder far plane', async () => {
+  const { Renderer } = await import('../../src/engine/renderer.js');
+  const { horizon, HAZE_RANGE } = await import('../../src/engine/horizon.js');
+  const { Shoulder } = await import('../../src/engine/shoulder.js');
+  const r = Object.create(Renderer.prototype);
+  r.horizon = horizon(new THREE.Vector3(1, 1, 0).normalize());
+  r.scene = new THREE.Scene();
+  r.passes = {};
+  r.setFog({ color:0x98b6d0, near:280, far:920 });
+  const fog = r.scene.fog, start = [fog.near, fog.far];
+  const view = { azimuth:0, elevation:.7, target:new THREE.Vector3(), distance:150,
+    pxPerMeter:()=>80, width:900, height:600 };
+  const shoulder = view.shoulder = new Shoulder({ x:0, z:0 }, view);
+  view.camera = shoulder.camera;
+  for (const leaving of [false,true]) {
+    shoulder.leaving = leaving;
+    for (let i=0; i<61; i++) {
+      shoulder.frame(view, .55/60, { blockAt:()=>false });
+      r.updateHorizon(view);
+      assert.ok(fog.near < fog.far);
+      if (shoulder.mix) assert.ok(fog.far < view.camera.far);
+    }
+    if (!leaving) {
+      near(fog.far, 3.6 + HAZE_RANGE);
+      near(view.camera.far - fog.far, 6);
+    }
+  }
+  assert.deepEqual([fog.near,fog.far], start);
+  r.horizon.geometry.dispose();
+  r.horizon.material.dispose();
+});
+
+test('shoulder GTAO uses current world depth and returns the normal pass to its own target', async () => {
+  const { AlphaAwareGTAOPass } = await import('../../src/engine/gtao-alpha.js');
+  const camera = new THREE.OrthographicCamera();
+  const pass = new AlphaAwareGTAOPass(new THREE.Scene(), camera, 4, 4);
+  const normal = pass.normalRenderTarget, preset = { aoRadius: .9, aoBlend: .9 };
+  const a = { depthTexture: new THREE.DepthTexture(4, 4) };
+  const b = { depthTexture: new THREE.DepthTexture(4, 4) };
+  let normals = 0, draws = 0, dest;
+  pass._renderNormals = () => ++normals;
+  pass._renderPass = (renderer, mat, target) => { draws++; dest = target; };
+  for (const mix of [.3, 1]) {
+    const read = mix === 1 ? a : b;
+    pass.setShoulder(mix, preset);
+    pass.render(null, read === a ? b : a, read);
+    assert.equal(pass.needsSwap, false);
+    assert.equal(dest, read);
+    assert.equal(pass.gtaoMaterial.defines.PERSPECTIVE_CAMERA, 1);
+    for (const mat of [pass.gtaoMaterial, pass.pdMaterial]) {
+      assert.equal(mat.defines.NORMAL_VECTOR_TYPE, 0);
+      assert.equal(mat.uniforms.tDepth.value, read.depthTexture);
+    }
+  }
+  assert.equal(normals, 0);
+  assert.equal(draws, 6);
+  assert.ok(pass.gtaoMaterial.uniforms.radius.value < .4);
+  pass.setShoulder(0, preset);
+  pass.render(null, a, b);
+  assert.equal(normals, 1);
+  assert.equal(pass.needsSwap, true);
+  assert.equal(dest, a);
+  assert.equal(pass.gtaoMaterial.defines.PERSPECTIVE_CAMERA, 0);
+  assert.equal(pass.gtaoMaterial.defines.NORMAL_VECTOR_TYPE, 1);
+  assert.equal(pass.normalRenderTarget, normal);
+  assert.equal(pass.depthTexture, normal.depthTexture);
+  near(pass.gtaoMaterial.uniforms.radius.value, .9);
+  near(pass.blendIntensity, .9);
+  pass.dispose();
+});
+
+test('boot contacts follow the posed sole and fade on lift, without showing hidden soldiers', async () => {
+  const { ContactShadows } = await import('../../src/render/contact-shadows.js');
+  const shadows = new ContactShadows();
+  const bone = (y, z) => ({ matrixWorld: new THREE.Matrix4().makeTranslation(0, y, z) });
+  const bones = { foot_l: bone(.08, 0), ball_l: bone(.02, .14) };
+  const soldier = { object3d: new THREE.Group(), heading: 0, alive: true, model: { real: { inner: { bones } } } };
+  const world = { commandos: [soldier], enemies: [{ ...soldier, hidden: true }], vehicles: [], groundY: (x, z) => z * .1 };
+  shadows.update(world);
+  assert.equal(shadows.count, 1);
+  shadows.update(world, soldier);
+  assert.equal(shadows.count, 2);
+  const m = new THREE.Matrix4();
+  shadows.getMatrixAt(1, m);
+  near(m.elements[0], 0);
+  near(m.elements[1] / m.elements[2], .1);
+  assert.ok(m.elements[14] > 0 && m.elements[14] < .14);
+  bones.ball_l = bone(.5, .14);
+  shadows.update(world, soldier);
+  assert.equal(shadows.count, 1);
+  soldier.carriedBy = {};
+  shadows.update(world, soldier);
+  assert.equal(shadows.count, 0);
+  shadows.material.dispose();
+  shadows.geometry.dispose();
+  shadows.dispose();
+});
