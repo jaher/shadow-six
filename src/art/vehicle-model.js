@@ -32,6 +32,7 @@ import { createStrapCurtain } from './strap-curtain.js';
 import { doorRig, boardFrac } from './door-hand.js';
 import { addPennants } from './vehicle-pennants.js';
 import { T, B } from '../world/grid.js';
+import { headingToRotY } from '../core/math.js';
 import { KIT_VEHICLES } from './kit-vehicles.js';
 import { BEACHED, REST, hullUndersideTris, sampleXZ, boatRest, groundOf, waterOf, terrainReady } from './boat-rest.js';
 
@@ -338,7 +339,9 @@ function shared() {
     const x = u * 2 - 1, y = v * 2 - 1, r = Math.hypot(x * 1.0, y * 1.0);
     const n = 0.5 * rnd(Math.floor(u * 12), Math.floor(v * 12)) + 0.5 * rnd(Math.floor(u * 29), Math.floor(v * 29));
     const e = Math.max(0, Math.min(1, (1.02 - r - 0.2 * n) / 0.45)), a = e * e * (3 - 2 * e) * (0.8 + 0.2 * n);
-    return [(1 - a * 0.9) ** 2, 1]; // linear multiply factor: soot darkens the ground to ~5-15 % in the middle
+    // This multiplies the blast decal and the cast shadow. Keep some of
+    // the road visible where they overlap, especially under a fuel truck.
+    return [1 - a * 0.65, 1];
   });
   const pool = (color, k) => new THREE.MeshBasicMaterial({ map: beam, color: new THREE.Color(color).multiplyScalar(k), transparent: true,
     blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
@@ -615,6 +618,7 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
     setGunLift(a) { st.lift = Number.isFinite(a) ? a : 0; if (vis.meta && !st.destroyed) vis.update(0, { speed: 0, steer: st.steer, turretYaw: mountYaw(), gunPitch: st.lift }); },
     setDestroyed(on) {
       st.destroyed = !!on;
+      if (!on) st.burnt = false;
       vis.setDestroyed(st.destroyed);
       for (const g of st.pennants?.list || []) g.visible = !st.destroyed;
       for (const g of st.lamps) g.visible = false;
@@ -800,9 +804,12 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
     // the scorch joins the engine's ground-decal scene (drawn over the terrain before AO, like the VFX decals)
     const ds = v.world.fx?.vfx?.decals?.scene;
     if (st.scorch && ds) {
-      root.updateMatrixWorld(true);
-      const m = st.scorch; m.matrixAutoUpdate = false; m.matrix.copy(m.matrixWorld);
-      m.matrix.elements[13] = (v.world.groundY?.(v.x, v.z) || 0) + 0.03;
+      // Anchor to the road or deck, independently of any tilt left from
+      // a previous hit. The relief alone omits M11's six-metre plateau.
+      const m = st.scorch;
+      const y = (v.y || 0) + (v.world.groundY?.(v.x, v.z) || 0);
+      m.matrixAutoUpdate = false;
+      m.matrix.makeRotationY(headingToRotY(v.heading)).scale(m.scale).setPosition(v.x, y + 0.03, v.z);
       ds.add(m); m.matrixWorldNeedsUpdate = true;
     }
   }

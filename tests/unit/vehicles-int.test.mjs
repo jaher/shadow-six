@@ -105,6 +105,32 @@ test('vehicles: Vehicle gets the library model; destroyed → wreck + scorch; va
   assert.equal(new Vehicle({ vehicleType: 'truck', x: 1, z: 1 }).model.library, undefined, 'library off → placeholder');
 });
 
+test('vehicles: the scorch stays level at the deck height, including a second destruction after restore', async () => {
+  await loadVehicleLibrary(null, { manifest: MAN });
+  _setVehicleArt({ theater: 'desert' });
+  try {
+    const v = new Vehicle({ vehicleType: 'truck', x: 10, z: 11, id: 'burn' });
+    await v.model.ready;
+    v.destroy();
+    const marks = [];
+    v.world = { groundY: () => 0.12, fx: { vfx: { decals: { scene: { add(m) { marks.push(m); } } } } } };
+    v.model.root.rotation.x = 0.1;
+    for (const y of [6, 0]) {
+      v.y = y;
+      v.model.setDestroyed(true);
+      v.model.update(1 / 60, v);
+      v.model.frame();
+      const m = marks.pop();
+      assert.equal(m, v.model.scorch);
+      const a = m.matrix.elements;
+      assert.ok(Math.abs(a[13] - (y + 0.15)) < 1e-6);
+      assert.equal(Math.abs(a[1]) + Math.abs(a[9]), 0);
+      v.model.setDestroyed(false);
+      assert.equal(m.visible, false);
+    }
+  } finally { _resetVehicleArt(); }
+});
+
 test('vehicles: land registry footprints cover the real models (no hull poking through walls)', () => {
   for (const [t, d] of Object.entries(VEHICLE_TYPES)) {
     if (d.alias || d.kind !== 'land' || PLACEHOLDER.has(t)) continue;

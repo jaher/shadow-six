@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { headingToRotY } from '../core/math.js';
 import { GateSmashVisuals } from './gate-smash-visuals.js';
+import { setWreckRoll } from './wreck-rest.js';
 
 const _m = new THREE.Matrix4(), _m0 = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1);
 const _qt = new THREE.Quaternion(), _ax = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
@@ -251,20 +252,32 @@ export class PhysicsVisuals {
   _vehicles(w) {
     const V = CONFIG.physics.vehicles, now = w.time;
     for (const v of w.vehicles) {
-      const f = v.blastFlip, o = v.object3d;
-      if (f && o) { // thrown over: the roll eases in with a small bounce and stays (the wreck lies on its side / roof)
-        const k = Math.min(1, Math.max(0, (now - f.t0) / V.flipTime)), e = 1 - Math.pow(1 - k, 3);
-        const ang = f.ang * e + Math.sin(Math.min(1, k * 1.4) * Math.PI) * 0.12;
-        _ax.set(f.dz, 0, -f.dx).normalize();
-        // syncTransform only writes rotation.y (Euler): restart from the pure yaw, or the tilt would accumulate per frame
-        o.quaternion.setFromAxisAngle(_up, headingToRotY(v.heading));
-        o.quaternion.premultiply(_qt.setFromAxisAngle(_ax, ang));
-        o.position.y += Math.abs(Math.sin(ang)) * 0.45 + (1 - Math.cos(ang)) * 0.35;
-        o.matrixWorldNeedsUpdate = true;
+      const f = v.blastFlip, r = v.blastRock, o = v.object3d;
+      if (!o) continue;
+      if (v.destroyed) {
+        // Clear any pre-impact rock. Boats retain their waterline, guns their
+        // mount and aircraft their landing gear, including old saves with a flip.
+        if (v._rocked) { o.rotation.set(0, headingToRotY(v.heading), 0); v._rocked = false; }
+        const wreck = v.model?.visual?.wreckInstance;
+        if (!wreck || v.def.kind !== 'land') continue;
+        const heavy = v.def.armor === 'heavy' || v.def.armor === 'light' || v.def.armored;
+        let angle = 0;
+        if (f && !heavy) {
+          const k = Math.min(1, Math.max(0, (now - f.t0) / V.flipTime)), e = 1 - Math.pow(1 - k, 3);
+          angle = f.ang * e + Math.sin(Math.min(1, k * 1.4) * Math.PI) * 0.12;
+        } else if (r) {
+          const t = Math.max(0, now - r.t0);
+          const amp = Math.min(heavy ? V.heavyRoll : V.lightRoll, r.dv * (heavy ? 4 : 9)) * Math.PI / 180;
+          if (t < 2.5 * (heavy ? V.heavyTime : 1.6))
+            angle = amp * Math.exp(-V.damping * 0.5 * t) * Math.sin(t * 2 * Math.PI / (heavy ? 0.8 : 1.1));
+        }
+        // Only the side of the impulse chooses the direction. A head-on
+        // blast used to pitch the nose several metres through the road.
+        const dir = f && !heavy ? f : r;
+        if (dir && dir.dx * Math.sin(v.heading) - dir.dz * Math.cos(v.heading) > 0) angle = -angle;
+        setWreckRoll(wreck, angle);
         continue;
       }
-      const r = v.blastRock;
-      if (!o) continue;
       // the rock rebuilds the pure yaw every frame; once it ends, put the yaw back once (syncTransform only writes
       // rotation.y, so a leftover tilt would stay in the Euler x / z)
       if (!r) { if (v._rocked) { o.rotation.set(0, headingToRotY(v.heading), 0); v._rocked = false; } continue; }

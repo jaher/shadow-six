@@ -48,3 +48,19 @@ Both MS ruin exports lost their supporting walls but retained the floor and the 
 - The triangle contact survey of all 60 ruined or destroyed library models at three detail levels is a screen for defects. Deliberate decal offsets, open water and raised foundations require review in context. A connected mesh can still look unsupported.
 - At the original 35 mm contact tolerance with an 85 mm floor allowance, the two original full-detail ruins had 15 and 16 detached groups. All six repaired variants passed with 15 mm contact and a 5 mm floor allowance. With 2 mm contact the only offsets were the separate limewash patches, drawn 12 mm proud by the ruin kit.
 - The original and repaired Firefox scenes use the same camera at (73.8, 8.2, 25.85), looking at (84.5, 8.85, 17.5) with a 43° field of view. The Medium full-burn frames used 149 and 123 draw calls. The retained controls and the Low tactical pair are in the local pass 25 gallery.
+
+## Pass 26 • 26 December 2026
+
+The extended baseline at 2fdc87c7 has 1,290 frames in five phases. These cover all 79 explosive targets, 64 barrels, 114 vehicles including the six event spawns, and the E06 starting scene as a negative control. All 31 maps loaded. The captures retain blocked views and the instance names, cameras and time of each observation. The browser probe triggers destruction directly to exercise the damage art. It can trigger mission loss.
+
+Of 114 vehicle tests, 104 entered the destroyed state. The simulation supplied historical flip records for 69 of them, including 20 armoured vehicles, 34 other land vehicles, 12 watercraft and three aircraft. The old display applied those records about an arbitrary world axis. At 67 seconds 23 had a longitudinal axis with an absolute vertical component above 0.9. In 40 of the 54 land cases at least one rendered vertex was over a metre below the centre ground height. That height includes the local plateau or deck.
+
+| Representative instance | Previous defect | Correction and remaining check |
+| --- | --- | --- |
+| M11 ht_n, ht_ours | Front end nearly upright. The lowest vertices were 2.08 and 2.13 m underground. | Armoured hulls rock and settle on their tracks. Scorch follows the ground at the 6 m plateau or valley. |
+| M09 pz2 | Tank pitched vertically through the shed floor. | Preserve track support. Check small turret fittings separately. |
+| M03 evac_truck, M08 truck_p | 2.42 and 2.33 m of penetration respectively. | Roll around the long axis. Check the separate broken parapet on M08. |
+| M04 truck, M13 truck | The first side-rest trial put the weight of the lorry on the edge of its open door. | Set both burnt Blitz cab variants nearly shut at the hinge. Keep the fixed ground decal in place of the two stains in the rotating mesh. |
+| M13 supply, M05 autogyro | Boat tilted almost vertically. Autogyro buried in its 16 m landing pad. | Keep the water rest and the aircraft undercarriage. Verify masts and propellers in the component audit. |
+
+The 2 mm tick sweep is relative to a **flat suspension plane**. The game still uses its existing sampled suspension on slopes. The road silhouettes are cached per wreck and detail level. Checking the lowest point is necessary but cannot prove every part of a wreck is attached. The local audit retains the original frames and also flags disconnected parts for separate inspection.
