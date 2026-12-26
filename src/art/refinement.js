@@ -62,8 +62,8 @@ export function coarseIndex(high, pieces) {
 }
 
 /** Use the main camera's projected scale in colour, reflection and shadow
- * passes. The reference is 540 CSS pixels high, independent of DPR / DRS. */
-export function refinement() {
+ * passes. The default reference is 540 lines, independent of DPR / DRS. */
+export function refinement(pivot = null, referenceHeight = 540) {
   const plane = new THREE.Vector4(), lod = { value: plane };
   function frame(camera) {
     if (camera.isOrthographicCamera) plane.set(0, 0, 0, 1);
@@ -71,7 +71,7 @@ export function refinement() {
       const a = camera.matrixWorldInverse.elements;
       plane.set(-a[2], -a[6], -a[10], -a[14]);
     }
-    plane.multiplyScalar(1 / (270 * camera.projectionMatrix.elements[5]));
+    plane.multiplyScalar(2 / (referenceHeight * camera.projectionMatrix.elements[5]));
   }
   function active(position, visible) {
     const depth = plane.x * position.x + plane.y * position.y + plane.z * position.z + plane.w;
@@ -81,17 +81,21 @@ export function refinement() {
   function apply(m) {
     if (materials.has(m)) return materials.get(m);
     const mat = m.clone(), base = m.onBeforeCompile;
-    mat.customProgramCacheKey = () => m.customProgramCacheKey() + '|refine';
+    mat.customProgramCacheKey = () => m.customProgramCacheKey() + (pivot ? '|refinePivot' : '|refine');
     mat.onBeforeCompile = function (shader, renderer) {
       base.call(this, shader, renderer);
       shader.uniforms.lodPlane = lod;
+      // A wheel's quantisation origin orbits the axle by several metres.
+      // Use the hub, including in the main camera's shadow and AO passes.
+      if (pivot) shader.uniforms.refinePivot = { value: pivot };
       shader.vertexShader = `
         uniform vec4 lodPlane;
+        ${pivot ? 'uniform vec3 refinePivot;' : ''}
         attribute vec3 coarsePoint, coarseNormal, coarseColor;
         attribute vec2 coarseUV;
       ` + shader.vertexShader
         .replace('#include <uv_vertex>', `
-          float metresPerPixel = abs(dot(modelMatrix[3], lodPlane));
+          float metresPerPixel = abs(dot(${pivot ? 'modelMatrix * vec4(refinePivot,1.)' : 'modelMatrix[3]'}, lodPlane));
           float refine = 1.-smoothstep(1./96., 1./38., metresPerPixel);
           vec2 surfaceUV = mix(coarseUV,uv,refine);
           #define uv surfaceUV

@@ -72,6 +72,13 @@ export function prepareVehicleLod(root) {
   });
 }
 
+/** A model with its own vertex deformation already provides both passes.
+ * Keep those programs through the vehicle fade, just like its colour. */
+export function prepareVehicleDetail(detail) {
+  prepare(detail.shadow);
+  prepare(detail.normal);
+}
+
 function masked(base, uniform, cache) {
   let m = cache.get(base);
   if (m) return m;
@@ -93,7 +100,7 @@ export function warmVehiclePasses(scene) {
   return {
     visit(o) {
       const m = o.material;
-      if (!o.isMesh || !o.visible || !o.castShadow || !m || Array.isArray(m) || o.isSkinnedMesh) return;
+      if (!o.isMesh || !o.visible || !o.castShadow || !m || Array.isArray(m) || o.isSkinnedMesh || o.customDepthMaterial) return;
       const key = [m.shadowSide ?? 's'+m.side, +!!m.map, +!!m.alphaMap].join('/');
       if (variants.has(key)) return;
       // A reserve vehicle can be outside the scene or hidden by its parent.

@@ -98,6 +98,67 @@ function wipers(p) {
   return p.y > 1.846 && p.y < 2.032 && p.z > 1.35 && p.z < 1.4;
 }
 
+// Crown and turned-under edges of the two sweeps in blitz.py. Restrict
+// the cut to the profile stations so it misses the lamp and chassis.
+const widthStations = [.43,.44,.61,.84,.96,1.005,1.015,1.003,.995,.95,.45];
+function frontWing(p) {
+  const x = Math.abs(p.x);
+  if (p.z < 1.045 || p.z > 2.985 || p.y < .514 || p.y > 1.053) return false;
+  if (!widthStations.some(w => Math.abs(w-x) < .001)) return false;
+  const r = Math.hypot(p.y-.455,p.z-2.39);
+  return (r > .476 && r < .605) || (p.z < 1.48 && (p.z < 1.069 || p.z > 1.32 || x > .46) && p.y < .76 && p.y > .53);
+}
+function rearWing(p) {
+  const r = Math.hypot(p.y-.455,p.z+1.21);
+  return p.y>.63 && r>.531 && r<.574 &&
+    Math.abs(Math.abs(Math.abs(p.x)-.82)-.275)<.006;
+}
+function towEye(p) {
+  return p.z>2.97 && p.y<.509 && Math.abs(Math.abs(p.x)-.62)<.017;
+}
+
+function wheelArch(b, s, front, paint) {
+  const z = front ? 2.39 : -1.21, r = front ? .56 : .57;
+  const nodes = [];
+  if (front) nodes.push(new THREE.Vector3(0,.53,2.945));
+  for (let i=0; i<=12; ++i) {
+    const a = (front ? 168-128*i/12 : 160-140*i/12) * Math.PI/180;
+    nodes.push(new THREE.Vector3(0,.455+r*Math.sin(a),z-r*Math.cos(a)));
+  }
+  if (front) nodes.push(new THREE.Vector3(0,.72,1.39),new THREE.Vector3(0,.62,1.06));
+  const turns = b.close ? (front ? 58 : 38) : (front ? 18 : 14);
+  const line = new THREE.CatmullRomCurve3(nodes).getSpacedPoints(turns);
+  // Across the crown, over the return, back along the underside.
+  const section = front ? [
+    [.43,-.006],[.51,.017],[.653,.033],[.81,.034],[.91,.02],[.965,.005],
+    [.993,-.008],[1.006,-.021],[1.011,-.04],[1.014,-.059],[1.012,-.067],
+    [1.007,-.07],[1.001,-.068],[.998,-.062],[.993,-.038],[.986,-.023],
+    [.969,-.014],[.905,.006],[.813,.02],[.65,.018],[.525,.004],[.43,-.02],
+  ] : [
+    [.54,-.028],[.544,-.012],[.552,-.004],[.579,0],[.81,.009],[1.047,0],
+    [1.081,-.005],[1.092,-.012],[1.098,-.023],[1.1,-.031],[1.098,-.035],
+    [1.091,-.037],[1.081,-.026],[1.06,-.017],[.81,-.005],[.568,-.018],[.551,-.032],
+  ];
+  const profile = b.close ? section : section.filter((_,i) =>
+    (front ? [0,2,4,6,10,13,15,18,21] : [0,2,4,6,9,11,13,16]).includes(i));
+  if (s<0) profile.reverse();
+  const width = profile.length;
+  const path = line.map((a,j) => {
+    const t = line[Math.min(turns,j+1)].clone().sub(line[Math.max(0,j-1)]).normalize();
+    return profile.map(([x,h]) => [s*x,a.y-h*t.z,a.z+h*t.y]);
+  });
+  b.add(sheet(width,turns,(u,v,i,j) => [...path[j][i%width],u,v],true),paint);
+  const faces = THREE.ShapeUtils.triangulateShape(profile.map(([x,y]) => new THREE.Vector2(s*x,y)),[]);
+  for (const j of [0,turns]) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(path[j].flat(),3));
+    const indices = faces.flat();
+    g.setIndex(j ? indices.reverse() : indices);
+    g.computeVertexNormals();
+    b.add(g,paint);
+  }
+}
+
 function cut(mesh, tests) {
   const g = mesh.geometry, ix = g.index;
   const P = g.attributes.position, a = new THREE.Vector3(), b = a.clone(), c = a.clone();
@@ -284,7 +345,7 @@ export function fitLorryCab(root, model) {
   const dark = snow ? 0x54595b : desert ? 0x574534 : 0x303334;
   root.traverse(o => {
     if (!o.isMesh || o.geometry.index?.count < 450) return;
-    if (/veh_paint|limewash/.test(o.material.name)) cut(o, [lower, lining, dash, louvre, mirror]);
+    if (/veh_paint|limewash/.test(o.material.name)) cut(o, [lower, lining, dash, louvre, mirror, frontWing, rearWing, towEye]);
     else if (o.material.name === 'veh:black') cut(o, [instruments, wipers]);
   });
   const m = new THREE.MeshStandardMaterial({ name: 'cab:fittings', vertexColors: true });
@@ -292,6 +353,10 @@ export function fitLorryCab(root, model) {
     const body = new Fittings(close);
     cab(body, paint, dark);
     for (const s of sides) {
+      wheelArch(body, s, true, paint);
+      wheelArch(body, s, false, paint);
+      body.add(new THREE.TorusGeometry(.05,.015,close ? 10 : 6,close ? 32 : 12)
+        .rotateY(Math.PI/2).translate(s*.62,.44,3.04), dark, 1);
       screen(body, s);
       door(s > 0 ? left : right, s, paint, dark, m, close);
       bonnet(body, s, paint, dark);

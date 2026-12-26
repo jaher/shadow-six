@@ -27,7 +27,19 @@ test('lorry cab: all six intact truck variants open, measurement meshes and rig 
       assert.equal(gameplayGeometry(o.geometry), source.measured);
       removed += Math.max(0, source.drawn-o.geometry.index.count);
     }
-    assert.equal(removed, 514*3, id);
+    // The original cab, plus each side's front wing, rear wing and tow eye.
+    assert.equal(removed, (514 + 2*(412+128+80))*3, id);
+    // Do not cut the chassis crossmember behind the running boards.
+    let crossmember = 0;
+    for (const [o] of before) {
+      const { index, attributes } = o.geometry, v = new THREE.Vector3();
+      for (const i of index.array) {
+        v.fromBufferAttribute(attributes.position, i).applyMatrix4(o.matrixWorld);
+        if (Math.abs(Math.abs(v.x)-.43)<.001 && Math.abs(Math.abs(v.z-1.11)-.04)<.001
+            && Math.abs(Math.abs(v.y-.68)-.06)<.001) ++crossmember;
+      }
+    }
+    assert.equal(crossmember, 12*3);
     const batch = [];
     scene.traverse(o => {
       if (!o.isMesh || before.has(o)) return;
@@ -49,7 +61,16 @@ test('lorry cab: all six intact truck variants open, measurement meshes and rig 
       return batch.filter(o => o.visible).reduce((n, o) => n+o.geometry.index.count, 0);
     };
     const far = show(36), close = show(52);
-    assert.ok(far < close/2 && close < 17000*3);
+    // Retain the original cab budget separately. Each side adds two
+    // sweeps with caps and a tow eye, in the existing cab draw.
+    const runningGear = (front, rear, eye) => {
+      const wing = ([turns, width]) => turns*width*2 + (width-2)*2;
+      return 2*3*(wing(front) + wing(rear) + eye[0]*eye[1]*2);
+    };
+    const nearCab = close - runningGear([58,22], [38,17], [10,32]);
+    const farCab = far - runningGear([18,9], [14,8], [6,12]);
+    assert.ok(farCab < nearCab/2 && nearCab < 17000*3);
+    assert.ok(far < close/2 && far < 8700*3 && close < 25500*3);
     for (const px of [41, 43, 41, 42]) assert.equal(show(px), close);
     for (const px of [39, 43, 41, 42]) assert.equal(show(px), far);
     const other = scene.clone();

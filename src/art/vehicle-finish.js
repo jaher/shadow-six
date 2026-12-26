@@ -157,9 +157,109 @@ const other = `
   normal = normalize(normal - grad*.89);
 `;
 
-function apply(m, tile, deposit, truck) {
+// One monochrome emboss die for the fleet. Five independent rows, no
+// brands or painted-on highlights. Polar U wraps along the circumference.
+const dieKey = 'veh:sidewall-die';
+function sidewallDie(deps) {
+  deps.push(dieKey);
+  const cached = sessionCache.get(dieKey);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  ['7.50 - 20', '7.00 - 18', '165 - 400', '5.25 - 16', '6.00 - 16'].forEach((size,i) => {
+    const y = 24*i+12;
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillText(size, 512, y);
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(i<2 ? '6  P L Y' : '4  P L Y', 355, y);
+    ctx.fillText('C O R D', 672, y);
+    ctx.fillText(size, 89, y);
+    ctx.fillText('Nº  0 4 1 2', 925, y);
+  });
+  const pixels = ctx.getImageData(0,0,c.width,c.height).data;
+  const a = new Uint8Array(c.width*c.height);
+  for (let i = 0; i < a.length; i++) a[i] = pixels[4*i+3];
+  const die = new THREE.DataTexture(a,c.width,c.height,THREE.RedFormat);
+  die.name = dieKey;
+  die.wrapS = THREE.RepeatWrapping;
+  die.anisotropy = 8;
+  die.magFilter = THREE.LinearFilter;
+  die.minFilter = THREE.LinearMipmapLinearFilter;
+  die.generateMipmaps = true;
+  die.needsUpdate = true;
+  return scoped(dieKey, die, { bytes: textureBytes(die)/4, free: t => t.dispose() });
+}
+
+const rolling = `
+  float code = floor(vPanel.w + .5);
+  bool sidewall = code == 4., tyre = sidewall || code == 5.;
+  float h = 0.;
+  vec2 wx = dFdx(vWheel), wy = dFdy(vWheel), span = abs(wx)+abs(wy);
+  float detail = (1.-smoothstep(.009,.038,span.y)) * closePaint;
+  float fleck = 0.;
+  if (panelSize < .006) {
+    vec2 uv0 = vec2(p.z+.41*p.x,p.y-.54*p.x);
+    vec2 u0x = vec2(px.z+.41*px.x,px.y-.54*px.x);
+    vec2 u0y = vec2(py.z+.41*py.x,py.y-.54*py.x);
+    fleck = (textureGrad(uWear,uv0*6.33,u0x*6.33,u0y*6.33).r-.5)
+      * (1.-smoothstep(.0015,.006,panelSize));
+  }
+  if (tyre) {
+    float edge = 0., groove = 0.;
+    float radial = vWheel.y;
+    if (sidewall) {
+      float ring = abs(radial-.46);
+      vec2 label = vec2(vWheel.x+.5, (uMould.x*24.+12.-(radial-.46)*105.)/128.);
+      vec2 slope = vec2(1.,-105./128.);
+      float raised = textureGrad(uDie,label,wx*slope,wy*slope).r * (1.-smoothstep(.078,.11,ring));
+      // Rolled beads and paired protection ribs around the lettering.
+      float distanceToRib = min(abs(ring-.142),min(abs(radial-.137),abs(radial-.644)));
+      float rib = 1.-smoothstep(.002,.019,distanceToRib);
+      float fine = (.5+.5*cos(6.2831853*radial*32.)) * smoothstep(.16,.21,ring)
+        * (1.-smoothstep(.006,.016,span.y));
+      edge = detail*(raised+.54*rib+.26*fine);
+      h = (.0013*raised + .0011*rib + .00031*fine)*detail;
+      groove = smoothstep(.005,.016,distanceToRib)*(1.-smoothstep(.016,.03,distanceToRib))*detail;
+    } else {
+      float t = abs(radial);
+      float channel = min(abs(t-.56),abs(t-.21));
+      groove = (1.-smoothstep(.009,.047,channel))*detail;
+      h = -.0026*groove;
+    }
+    float mud = max(0.,.016 + .42*grain + .28*dirt + .56*scratch + .51*fleck);
+    // Preserve the occlusion of a recessed tread even under pale dust.
+    float cavity = smoothstep(.002,.032,diffuseColor.g);
+    diffuseColor.rgb *= 1. + grain*1.12 + .67*edge - .57*groove + fleck*.94;
+    diffuseColor.rgb = mix(diffuseColor.rgb, deposit, mud*(sidewall ? .41 : .74)*closePaint*cavity);
+    roughnessFactor = clamp(.68 + .36*grain + .14*dirt - .22*edge,.37,.96);
+    metalnessFactor = 0.;
+  } else {
+    float chrome = float(code == 3.);
+    float bright = max(float(code == 1.),chrome);
+    float worn = max(nick,scratch*.57);
+    float dust = dirt*(.172-.12*chrome)*smoothstep(.003,.074,diffuseColor.g);
+    metalnessFactor = max(bright,worn)*(.91-dust);
+    roughnessFactor = clamp(.47-.15*bright-.2*chrome+.29*grain+dust-.13*worn,.115,.95);
+    diffuseColor.rgb *= 1.+grain*1.29 - .21*dirt + .62*fleck;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34,.30,.24), worn*.56);
+    diffuseColor.rgb = mix(diffuseColor.rgb, deposit, dust);
+  }
+  h += fleck*.00048;
+  vec3 emboss = dFdx(h)*rx+dFdy(h)*ry;
+  emboss *= sign(detR)*min(1./max(1e-10,abs(detR)),.55/max(length(emboss),1e-8));
+  normal = normalize(normal - grad*(tyre?1.83:.84) - emboss);
+`;
+
+function apply(m, tile, deposit, truck, deps) {
+  const mould = m.userData.mould;
+  const die = mould && sidewallDie(deps);
   const glass = /veh:glass/.test(m.name);
-  const finish = glass ? pane : m.name === 'cab:fittings' ? hardware
+  const finish = mould ? rolling : glass ? pane : m.name === 'cab:fittings' ? hardware
     : /veh_paint|limewash/.test(m.name) ? enamel : other;
   if (glass) {
     m.depthWrite = false;
@@ -169,15 +269,24 @@ function apply(m, tile, deposit, truck) {
     m.color.setHex(0x283940);
   }
   const previous = m.onBeforeCompile, signature = m.customProgramCacheKey();
-  m.customProgramCacheKey = () => signature + '|panel' + [pane, hardware, enamel, other].indexOf(finish);
+  m.customProgramCacheKey = () => signature + '|panel' + [pane, hardware, enamel, other, rolling].indexOf(finish);
   m.onBeforeCompile = function (sh,r) {
     previous.call(this, sh, r);
     sh.uniforms.uWear = { value: tile };
     sh.uniforms.deposit = { value: deposit };
+    const warp = mould ? ' vPanel.xyz += (transformed-position)*uMould.y; vWheel = surfaceUV;' : '';
     sh.vertexShader = 'attribute vec4 panel; varying vec4 vPanel;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvPanel = vec4(panel.xyz/4096.,panel.w);');
+      '#include <begin_vertex>\nvPanel = vec4(panel.xyz/4096.,panel.w);' + warp);
     sh.fragmentShader = 'varying vec4 vPanel; uniform sampler2D uWear; uniform vec3 deposit;\n' + sh.fragmentShader
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + readWear + finish);
+    if (mould) {
+      sh.uniforms.uDie = { value: die };
+      sh.uniforms.uMould = { value: new THREE.Vector2(mould.type,mould.scale) };
+      const code = 'uniform vec2 uMould; varying vec2 vWheel;\n';
+      // refinement() supplies the same blended vertex and UV in every pass.
+      sh.vertexShader = code + sh.vertexShader;
+      sh.fragmentShader = code + 'uniform sampler2D uDie;\n' + sh.fragmentShader;
+    }
     if (glass) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
       'outgoingLight += reflectedLight.indirectSpecular * 2.35;\n#include <opaque_fragment>');
   };
@@ -193,7 +302,7 @@ export function vehicleFinish(root, model, deps) {
     if (!o.isMesh || !o.material?.isMeshStandardMaterial) return;
     const m = o.material;
     if (m.transparent && !/veh:glass/.test(m.name)) return;
-    if (!m.map && !/^(veh:(glass|black|chrome|gunmetal|leather)|cab:)/.test(m.name)) return;
+    if (!m.map && !/^(veh:(glass|black|chrome|gunmetal|leather|wheel)|cab:)/.test(m.name)) return;
     panelCoordinates(o.geometry, o.matrixWorld);
     if (used.has(m)) return;
     if (!tile) {
@@ -205,6 +314,6 @@ export function vehicleFinish(root, model, deps) {
       deps.push(key);
     }
     used.add(m);
-    apply(m, tile, deposit, model.startsWith('opel_blitz_'));
+    apply(m, tile, deposit, model.startsWith('opel_blitz_'), deps);
   });
 }

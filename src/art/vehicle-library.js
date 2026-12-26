@@ -30,6 +30,7 @@ import { scoped, touch, sceneBytes, disposeScene } from '../engine/scoped-assets
 import { libTier, loadLibDensity, setLibPreset } from './lib-tiers.js';
 import { sharedLibTexture, isLibTexture, isLibImage } from './lib-textures.js';
 import { cabDetail, fitLorryCab } from './lorry-cab.js';
+import { fitRoadWheels, wheelDetail } from './road-wheels.js';
 import { vehicleFinish } from './vehicle-finish.js';
 import { raftFloorFix } from './raft-hull.js';
 import { raftPaddleFix } from './paddle.js';
@@ -48,7 +49,7 @@ const WHEEL_KINDS = new Set(['wheel', 'wheel_free']);
 
 const V = {
   manifest: null, base: 'assets/', manager: null, loaders: new Map(), gltf: new Map(), meta: new Map(),
-  pending: new Map(), live: new Set(), cabs: new Map(), zoom: 1, quality: 'default',
+  pending: new Map(), live: new Set(), details: new Map(), zoom: 1, quality: 'default',
   deps: new Map(), // model#lod#paint → its shared texture cache keys (art/lib-textures.js)
 };
 
@@ -226,7 +227,9 @@ function loadLod(model, i, swap) {
     V.gltf.set(key, g.scene); V.pending.delete(key);
     const deps = [...(g.parser?.shadowLibKeys || [])];
     if (road && i === 0) fitLorryCab(g.scene, model);
+    const wheels = road && i === 0 && fitRoadWheels(g.scene, model);
     if (road) vehicleFinish(g.scene, model, deps);
+    if (wheels) wheels();
     V.deps.set(key, deps);
     touch(deps);
     // the mission scope owns the template: freed (GPU too) once no kept mission uses it (engine/scoped-assets.js)
@@ -343,7 +346,7 @@ export function vehicleView(camera, dt, changed) {
 }
 
 export function cabinView(camera) {
-  if (camera?.projectionMatrix) for (const view of V.cabs.values()) view(camera);
+  if (camera?.projectionMatrix) for (const view of V.details.values()) view(camera);
 }
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0), _off = new THREE.Vector3();
@@ -666,7 +669,7 @@ export function createVehicleVisual(type, opts = {}) {
       return S.intact?.merged?.length ?? 0;
     },
     dispose() {
-      V.live.delete(h); V.cabs.delete(h); object3d.removeFromParent();
+      V.live.delete(h); V.details.delete(h); object3d.removeFromParent();
       for (const x of [S.intact, S.wreck]) {
         releaseVehicleLod(x);
         x?.tracks.forEach((t) => t.texs.forEach((tx) => tx.dispose()));
@@ -680,7 +683,11 @@ export function createVehicleVisual(type, opts = {}) {
   h.ready = (async () => {
     S.intact = await make(r.model, r.swap);
     const lod = S.intact.lods.get(0);
-    if (V.live.has(h) && lod?.getObjectByName('cab:shell:near')) V.cabs.set(h, cabDetail(lod));
+    if (V.live.has(h) && lod) {
+      const cab = lod.getObjectByName('cab:shell:near') && cabDetail(lod);
+      const wheels = wheelDetail(lod);
+      if (cab || wheels) V.details.set(h, camera => { cab?.(camera); wheels?.(camera); });
+    }
     S.cur = S.intact;
     if (opts.destroyed) await h.setDestroyed(true); else show();
     return h;

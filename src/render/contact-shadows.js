@@ -74,6 +74,31 @@ export class ContactShadows extends THREE.InstancedMesh {
     }
   }
 
+  // The contact socket itself rotates with the tyre. Its parent is the
+  // hub. Use the axle column for steering and the surface under that hub
+  // for height, independent of suspension travel, roll and wheel phase.
+  _wheels(world, v, fade) {
+    const model = v.model, ground = world.drawGroundY ?? world.groundY;
+    if (!fade || !world.groundY || model?.visual?.meta?.group !== 'cars_moto' || model.visual.destroyed) return;
+    const pos = v.object3d.position;
+    const lift = pos.y - world.groundY(pos.x,pos.z);
+    for (const k of model.contacts) {
+      const hub = k.object?.parent;
+      if (!hub || !k.width || !/^wheel_[fr][lr]$/.test(hub.name)) continue;
+      const e = hub.matrixWorld.elements, x = e[12], z = e[14];
+      const width = Math.hypot(e[0],e[2]);
+      if (!width) continue;
+      const dx = -e[2]/width, dz = e[0]/width;
+      const front = ground.call(world,x+dx*.16,z+dz*.16);
+      const back = ground.call(world,x-dx*.16,z-dz*.16);
+      if (Math.abs(front-back) > .13) continue;
+      const y = lift + .5*(front+back), gap = e[13] - hub.position.y*width - y;
+      const shade = fade * (1 - THREE.MathUtils.smoothstep(Math.abs(gap),.065,.21));
+      if (shade) this._stamp(x,y+.022,z,dx,dz,.63*width,k.width*width+.26,
+        shade*.86,(front-back)/.32);
+    }
+  }
+
   update(world, followed, blend = 1) {
     this.count = 0;
     if (!world) return;
@@ -93,6 +118,7 @@ export class ContactShadows extends THREE.InstancedMesh {
         const [length, width] = v.def.size;
         this._stamp(pos.x, pos.y + .025, pos.z, Math.cos(v.heading), Math.sin(v.heading),
           length * 1.25, width * 1.45, .72 * blend * (1 - THREE.MathUtils.smoothstep(pos.distanceToSquared(focus), 400, 576)));
+        this._wheels(world, v, blend * (1 - THREE.MathUtils.smoothstep(pos.distanceToSquared(focus), 144, 256)));
       }
     }
     if (this.count) {
