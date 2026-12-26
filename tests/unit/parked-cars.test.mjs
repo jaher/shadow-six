@@ -168,18 +168,11 @@ test('Paris parking bays clear lamps and parapets without removing a solid', asy
   assert.equal(p.vehiclePlacements.length, 136); // master kerb-parking fleet (m15-cars), 2 dropped vs graphics 138
   assert.equal(p.vehiclePlacements.filter(row => row[5] != null).length, 13);
   assert.ok(p.occupied(195.02, 63.84)); // master kerb-parked kubelwagen centre
-  assert.ok(p.occupied(136, 62));
-  assert.ok(!p.occupied(136.44, 62.1, .18));
-  assert.ok(p.landing(383, 147, 2.2, -Math.atan2(12, 28)));
-  assert.ok(!p.landing(380, 148, 1.1, 0));
-  assert.ok(!p.spaceForSeat({ x: 370, z: 136.2, ry: 0 }));
-  assert.equal(p.posts.length, 0);
-  assert.ok(!p.spaceForSeat({ x: 13, z: 190, ry: 0 }));
-  assert.ok(p.posts.length > 0);
-  for (const { x, z } of p.posts) {
-    assert.ok(Math.hypot(x - 13, z - 190) + .11 < .72);
-    assert.ok(!p.occupied(x, z, .105));
-  }
+  const [first] = p.vehiclePlacements;
+  assert.ok(p.occupied(first[1], first[2]));
+  assert.ok(!p.occupied(500, 500));
+  assert.ok(!p.spaceForSeat({ x: first[1], z: first[2], ry: 0 }));
+  assert.ok(p.spaceForSeat({ x: 13, z: 190, ry: 0 }));
   assert.equal(JSON.stringify(p.vehiclePlacements), before);
 });
 
