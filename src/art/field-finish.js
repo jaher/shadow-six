@@ -105,7 +105,8 @@ export const fieldFinish = /* glsl */ `
 
 export function headwear(base, type, weather, tailored, detail = { value:1 }) {
   const mat = tailored ? new THREE.MeshStandardMaterial({ vertexColors:true }) : base.clone();
-  const key = tailored ? 'field-cap' : base.customProgramCacheKey();
+  const service = type === 'officer_cap' && tailored;
+  const key = service ? 'visor-cap' : tailored ? 'field-cap' : base.customProgramCacheKey();
   const steel = type === 'mk3' || type === 'm35';
   mat.customProgramCacheKey = () => key + '|headwear';
   mat.onBeforeCompile = (sh, renderer) => {
@@ -113,9 +114,11 @@ export function headwear(base, type, weather, tailored, detail = { value:1 }) {
     sh.uniforms.weather = { value: weather };
     sh.uniforms.fibreMap = { value: fibreMap() };
     sh.uniforms.steel = { value: +steel };
-    sh.uniforms.fieldCap = { value: tailored && !steel ? (type === 'flat_cap' ? 2 : 1) : 0 };
+    sh.uniforms.fieldCap = { value: tailored && !steel && !service ? (type === 'flat_cap' ? 2 : 1) : 0 };
     sh.uniforms.capDetail = detail;
-    const varyings = 'varying vec3 capPos, capNormal;\n';
+    const varyings = 'varying vec3 capPos, capNormal;\n' + (service ? 'varying vec4 visorFinish;\n' : '');
+    if (service) sh.vertexShader = 'attribute vec4 capFinish;\n' + sh.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nvisorFinish=capFinish;');
     sh.vertexShader = varyings + sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\ncapPos = position; capNormal = normal;');
     sh.fragmentShader = fibreShader + exposure + varyings + 'uniform float steel, fieldCap, capDetail;\n' +
@@ -159,6 +162,18 @@ export function headwear(base, type, weather, tailored, detail = { value:1 }) {
           roughnessFactor = .81+.16*pit;
           height += .0004*(speck.g-.5);
         }
+        ${service ? `
+          // Only fittings and cord carry metal. Keep the peak broad and
+          // glossy with much finer grain than the dyed serge over it.
+          float faceMm = 1000.*abs(capPos.x);
+          float seam = visorFinish.z*(1.-smoothstep(.1,1.1,faceMm))*(1.-smoothstep(.8,3.,fwidth(faceMm)));
+          float phase = visorFinish.w;
+          float cord = cos(phase)*step(1.,phase)*(1.-smoothstep(1.7,3.14,fwidth(phase)));
+          diffuseColor.rgb *= 1.+.24*cord-.35*seam;
+          roughnessFactor -= visorFinish.x*(.53-.26*pit+.07*cord);
+          metalnessFactor = visorFinish.y;
+          height = height*(1.-.9*visorFinish.x)+.00025*cord-.00046*seam;
+        ` : ''}
         wornSurface(diffuseColor.rgb,roughnessFactor,metalnessFactor,height,speck,flaws,sunward,.04);
         // Keep the tactical dye through the handoff. The larger camouflage
         // patches are visible long before the weave can be resolved.

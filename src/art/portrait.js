@@ -35,7 +35,7 @@ const detail = /* glsl */ `
   varying vec3 fieldPos, fieldNormal;
   uniform vec3 fieldEye;
   uniform vec3 irisColor, features;
-  uniform float fieldTime, beard, apron, silver, detailWeight, fieldCut;
+  uniform float fieldTime, beard, apron, silver, detailWeight, fieldCut, visor;
 ${spotFunction}
 `;
 
@@ -81,6 +81,12 @@ const surface = /* glsl */ `
     ${eyes}
     ${complexion}
   }
+  // The narrow contact line follows the fitted band in bind space. Leave
+  // eyelids, lenses and the uncovered forehead of the civilian Spy alone.
+  if (visor>.5 && skin>.5 && q.y>-20.) {
+    float brow = (mm.z-52.)*.2+18.;
+    diffuseColor.rgb *= 1.-.39*smoothstep(brow-15.,brow+1.,q.y);
+  }
   ${chevron}
   // FIELD UNIFORM
   diffuseColor.rgb = mix(baseTone,diffuseColor.rgb,detailWeight);
@@ -120,6 +126,8 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
     sh.uniforms.weather = { value: weather };
     sh.uniforms.fieldCut = { value: id === 'sniper' ? 1 : id.startsWith('driver') ? 2 : 0 };
     const [iris, density] = faces[id] || [0x795435,.32];
+    const wearingCap = h.visor && (mesh === h.parts['disguise:LOD0'] || h.visor.cap === h.parts.headgear);
+    sh.uniforms.visor = { value: wearingCap ? 1 : 0 };
     sh.uniforms.irisColor = { value: new THREE.Color(iris) };
     sh.uniforms.beard = { value: density };
     const beret = id === 'greenberet';
@@ -170,7 +178,12 @@ export function showPortrait(h, id, near, snow = false, dust = false) {
       layers.push({mesh:uniform, base:uniform.material, body:true,
         mat:portraitMaterial(uniform,h.info.eyeL,id,clock,weather,h,intensity)});
     }
-    if (cap?.material?.isMeshStandardMaterial) {
+    if (h.visor) {
+      const mesh=h.visor.cap;
+      const mat=headwear(mesh.material,'officer_cap',weather,true,intensity);
+      layers.push({ mesh, base:mesh.material, mat, custom:h.visor.detail(), original:mesh.geometry });
+    }
+    if (cap?.material?.isMeshStandardMaterial && cap!==h.visor?.cap) {
       const type = h.info.headgear?.type;
       const beret = id === 'greenberet';
       const custom = beret ? beretGeometry(cap,h.info.eyeL[2]) : capShell(cap,h.info.eyeL[2],type);

@@ -41,6 +41,7 @@ import { projectedBand, showPortrait } from './portrait.js';
 import { loadPortraitGrain } from './portrait-grain.js';
 import { loadFaceStudy } from './face-study.js';
 import { tacticalBand } from './detail-bands.js';
+import { fitVisors } from './visor-cap.js';
 import { fitUniform } from './squad-uniform.js';
 import { registerKit, unregisterKit, disposeKit } from './kit-batch.js';
 import { onDepthPass } from '../engine/depth-merge.js';
@@ -659,6 +660,7 @@ export function createRealHumanoid(opts = {}) {
       live.delete(model); root.removeFromParent();
       for (const h of both()) {
         if (h.portrait) showPortrait(h, R.id, false);
+        h.visor?.dispose();
         h.uniform?.dispose();
         for (const layer of h.portrait?.layers || []) {
           layer.mat.dispose();
@@ -695,6 +697,7 @@ export function createRealHumanoid(opts = {}) {
       kitOf(land); // legacy belt extras may be hidden, the pack must remain
       fitUniform(land,R.id);
     }
+    fitVisors(land,R.id);
     applyLOD();
     // the Germans' kit extras and guns draw batched across the platoon (art/kit-batch.js)
     if (entry.group === 'enemies') for (const h of both()) { h._kitBatched = batchKit(h); registerKit(h._kitBatched); }
