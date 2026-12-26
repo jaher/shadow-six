@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–28 and 30–32 • 26 December 2026
+## Passes 27–28 and 30–33 • 26 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -107,8 +107,30 @@ The chart is generated from the actual terrain and structures. Keep the square g
 | --- | --- | --- |
 | Chart registration | Improved | Keep the desktop and fold comparisons with click, touch and zoom checks in the gallery. Recheck after changes to page size or projection. |
 | Short landscape page | Improved | At small sizes dense unit groups need pinch zoom for separation. The original overlapping right labels remain in the rejected trial. |
-| Riverside | Open | Angler 270 shows dark bands along the Seine. Measure the quay layers and replay the pan before closing. |
+| Riverside | Improved | Compare angler 270 with the cap and bank controls in pass 33. |
 | Paris park | Open | Revisit the sergeant's spindly trees, sparse crowns and flat grass with the retrieved vegetation studies. |
+
+### The Seine • pass 33
+
+The [shore survey](materials/shorelines.tsv) starts with every mission and B00. Count each water cell once, trace axis-aligned banks and compare the authored water heights and pavement descriptors. There are 443,086 wet cells on 22 maps and 10,525.5 m of cell edges. No missing or duplicated water cells were found.
+
+On each wet map, sample loaded solid horizontal surfaces within nine cells of a water edge. Probe at local cell fractions (0.427, 0.531), inside each projected triangle of at least 0.01 m², from −0.65 to 6.5 m with up to 1 mm of vertical variation. Count depth ties within 1 mm, including hidden pairs. The last three numerical columns give pairs, distinct locations and the largest group of adjacent affected cells. This misses vertical faces, narrow slivers, offset decals and moving objects. The sample is a screening tool. Confirm visibility from play before changing a construction.
+
+| Surface | Grade | Evidence and follow-up |
+| --- | --- | --- |
+| Quay, four chains | Improved | Paris had 36,525 ties across 17,668 sites, including 33,136 between the two wall systems. Removing the duplicate and cutting rounded boxes to the joint planes leaves zero ties on the quay, 76 elsewhere. Keep the movement comparison with the separate draw controls. |
+| Granite and ashlar | Improved | [Material bake](materials/README.md#seine-retaining-wall-and-coping). Two even courses under the granite instead of stretched mortar. The underwater toe still reads as a straight ledge. Check longer runs for repeating stains. |
+| Other banks | Open | 81,391 hits across 22 maps after the change. Review 389 potential pairs at 297 locations on 15 maps. Start at M21's outer moat, M04 and M07's jetties, M12's northern wall and M15's kiosks and books. Inspect sloping banks separately. |
+
+Follow a 217 × 15 grid of world positions through 91 frames at each of four angles and two viewport sizes. Across 3,893,613 valid three-frame samples, luma changes above 32/255 which immediately reverse above the same threshold fall from 330,082 to 36. The remaining samples coincide with thin occluders, including the angler and fishing gear. In the tactical wall view alone the RMS step falls from 39.77 to 1.17 on desktop and 40.19 to 1.22 on the fold, with no such reversals. See `/workspace/graphics-proof/33-shore/` for the supplied shot, isolated layers, trials, desktop and fold frames, Firefox repeat, flags and raw scans.
+
+Low on GB10, 1280 × 720, BC7, synchronous pixel readback. Estimated immutable texture storage across the context fell from 628 to 620 MiB. Compare frames at fixed pose, allowing for host contention. No physical fold timing was taken.
+
+| Angle | Calls | Triangles | fps |
+| --- | --- | --- | --- |
+| Tactical | 688 → 698 | 1,862,874 → 1,819,849 | 35.09 → 51.81 |
+| Shoulder | 2,788 → 2,771 | 4,936,505 → 4,868,022 | 23.92 → 28.57 |
+| Close | 2,801 → 2,795 | 4,655,749 → 4,653,687 | 24.33 → 22.42 |
 
 ### Credit ledger
 
@@ -127,8 +149,13 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Grass, soil and leaves | Three more sources awaiting material work | 0.5 | 983.83 |
 | Tailoring, moustache and eyewear | Four studies for collar, face and fit corrections | 1.5 | 982.33 |
 | Field notebook | World-derived ink and live positions | 0 | 982.33 |
+| Vehicle materials | Paint, worn steel, rust and boards prepared for the fleet | 1 | 981.33 |
+| M16 wrecks | Two included period studies | 0 | 981.33 |
+| Seine | Two included scans for the walls and coping | 0 | 981.33 |
 
 ### Shot rotation
+
+33 follows the four Paris banks in motion. Keep the other missions as shoreline controls. Next compare the M16 roadside wrecks and the fleet, the sergeant's park, collars and eyewear. Across M08, M11 and the other regions, rotate to relief, cliffs, boulders, beaches, vegetation, flowers and barrels.
 
 32 compares the untitled notebook across the Seine, M01 and Black Rain, with the full 31-map atlas. Next check the reported riverbank in motion and the park at tree level. Continue posing the driver, Colonel and disguised Spy in side light.
 

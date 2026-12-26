@@ -39,6 +39,7 @@ import { QUAY_CHAINS, QUAY_GAPS, QUAY_PARAPET_HW, nearQuayGap, nearQuayLanding, 
 import { PARIS_VEHICLE_PLACEMENTS } from './m15-cars.js';
 import { parkedCars } from './parked-cars.js';
 import { parkingClearance } from './paris-parking.js';
+import { quayMaterial, quaySlab, quayUV } from './quay-stone.js';
 import { batchStreetBoxes } from './paris-batch.js';
 import { parisGarden } from './paris-garden.js';
 import { softBox } from './surface.js';
@@ -819,92 +820,6 @@ function makeAntiqueGoldPBR() {
     return t;
   };
   return { map: wrap(cD, true), normalMap: wrap(cN, false), roughnessMap: wrap(cR, false) };
-}
-
-/**
- * High-res (1024×1024) Cool Weathered Parisian Grey Granite Ashlar for ALL Seine Quay Walls, Coping & Parapets (ZERO sandy tan!).
- */
-function makeQuayGranitePBR() {
-  if (!HAS_DOM) return {};
-  const S = 1024;
-  const cD = document.createElement('canvas'); cD.width = cD.height = S;
-  const gD = cD.getContext('2d');
-  const cN = document.createElement('canvas'); cN.width = cN.height = S;
-  const gN = cN.getContext('2d');
-  const R = makeRng(194491);
-
-  // Dark cool slate-grey recessed granite mortar
-  gD.fillStyle = '#383b3c'; gD.fillRect(0, 0, S, S);
-  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-
-  // (canal-edges lane, user 12-06 "Edges of the canal need work"; art rule: irregular over smooth) coursed ashlar, not a
-  // brick bond: courses of three heights in a fixed cycle (the texture tiles), blocks of random length in each, every
-  // stone its own grey (cool, warm, a few rusty or greenish), chipped arrises, pitted faces, a darker bed joint
-  const COURSES = [0.105, 0.075, 0.12, 0.09, 0.075, 0.105, 0.135, 0.085, 0.11, 0.1];
-  const tot = COURSES.reduce((a, b) => a + b, 0);
-  let y = 0;
-  for (let r = 0; r < COURSES.length; r++) {
-    const h = r === COURSES.length - 1 ? S - y : Math.round((COURSES[r] / tot) * S);
-    const o = Math.floor(R() * 90);   // the course's first joint; its last stone wraps round the tile seam onto it
-    for (let x = o; x < o + S;) {
-      const w = Math.min(Math.round(S * (0.07 + R() * 0.16)), o + S - x);
-      const seed = Math.floor(R() * 1e9);
-      for (const dx of x + w > S ? [0, -S] : [0]) {
-        const Q = makeRng(seed), X = x + dx;
-        // stone tone: cool granite greys with warm and weathered strays (ZERO sandy tan)
-        const v = 98 + Math.floor(Q() * 44), k = Q();
-        const [cr, cg, cb] = k < 0.12 ? [v + 6, v, v - 6] : k < 0.2 ? [v - 4, v + 2, v - 3] : [v - 3, v, v + 4];
-        gD.fillStyle = `rgb(${cr},${cg},${cb})`;
-        gD.fillRect(X + 3, y + 3, w - 5, h - 5);
-        // pitted face + crystal speckle, now and then a lichen or iron stain
-        for (let q = 0; q < 10 + w * h / 1400; q++) {
-          gD.fillStyle = Q() < 0.55 ? 'rgba(24,28,30,0.17)' : 'rgba(220,224,226,0.11)';
-          gD.fillRect(X + 5 + Q() * (w - 10), y + 5 + Q() * (h - 10), 2 + Q() * 8, 2 + Q() * 5);
-        }
-        if (Q() < 0.18) {
-          const lx = X + 6 + Q() * (w - 12), ly = y + 6 + Q() * (h - 12), lr = 6 + Q() * 16;
-          const lg = gD.createRadialGradient(lx, ly, 1, lx, ly, lr);
-          lg.addColorStop(0, Q() < 0.5 ? 'rgba(150,150,112,0.30)' : 'rgba(96,74,52,0.26)');
-          lg.addColorStop(1, 'rgba(0,0,0,0)');
-          gD.fillStyle = lg; gD.fillRect(lx - lr, ly - lr, lr * 2, lr * 2);
-        }
-        // chipped arrises: corner bites of joint colour
-        for (let q = 0; q < 4; q++) {
-          const cs = 3 + Q() * 7, left = q % 2 === 0, top = q < 2;
-          if (Q() < 0.55) continue;
-          const cx = left ? X + 3 : X + w - 2, cy = top ? y + 3 : y + h - 2;
-          gD.fillStyle = '#3a3d3e';
-          gD.beginPath(); gD.moveTo(cx, cy); gD.lineTo(cx + (left ? cs : -cs), cy); gD.lineTo(cx, cy + (top ? cs : -cs)); gD.fill();
-        }
-        gN.fillStyle = 'rgb(128,184,234)'; gN.fillRect(X + 3, y + 3, w - 5, 4);
-        gN.fillStyle = 'rgb(128,72,234)';  gN.fillRect(X + 3, y + h - 6, w - 5, 4);
-        gN.fillStyle = 'rgb(74,128,234)';  gN.fillRect(X + 3, y + 3, 4, h - 5);
-        gN.fillStyle = 'rgb(182,128,234)'; gN.fillRect(X + w - 6, y + 3, 4, h - 5);
-      }
-      x += w;
-    }
-    y += h;
-  }
-  // Subtle damp river moss & vertical rainwater streaking + soft gradual waterline dampness at base (ZERO painted dark band!)
-  for (let i = 0; i < 40; i++) {
-    const mx = R() * S, my = R() * S, mr = 24 + R() * 74;
-    const gr = gD.createRadialGradient(mx, my, 4, mx, my, mr);
-    gr.addColorStop(0, R() < 0.7 ? 'rgba(28,34,36,0.20)' : 'rgba(56,66,54,0.14)');
-    gr.addColorStop(1, 'rgba(28,34,36,0)');
-    gD.fillStyle = gr; gD.beginPath(); gD.arc(mx, my, mr, 0, Math.PI * 2); gD.fill();
-  }
-  const wg = gD.createLinearGradient(0, S * 0.72, 0, S);
-  wg.addColorStop(0.0, 'rgba(28,34,38,0.0)');
-  wg.addColorStop(1.0, 'rgba(28,34,38,0.22)');
-  gD.fillStyle = wg; gD.fillRect(0, S * 0.72, S, S * 0.28);
-  const wrap = (canvas, srgb) => {
-    const t = new THREE.CanvasTexture(canvas);
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
-    return t;
-  };
-  return { map: wrap(cD, true), normalMap: wrap(cN, false) };
 }
 
 /**
@@ -2606,15 +2521,6 @@ export function parisMaterial(rawName) {
         color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.9, 1.9),
         roughness: 0.85, metalness: 0.0, name: 'paris:arc_terrace',
       });
-      break;
-    }
-    case 'quay_granite': {
-      const pbr = makeQuayGranitePBR();
-      m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.95, 1.95),
-        roughness: 0.86, metalness: 0.02, name: 'paris:quay_granite',
-      });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', macro: 1.45 });
       break;
     }
     case 'wood_timber':
@@ -6355,11 +6261,8 @@ async function buildParisLivingCity(world, parking, garden) {
   // (canal-edges lane: the chains and the openings live in art/m15-quays.js, shared with the civilians and the cars)
 
   const wetStoneMat = parisMaterial('stone_dark');
-  const quayGraniteMat = parisMaterial('quay_granite');
-  // (canal-edges lane, user 12-06: "Edges of the canal need work") the quay is one material still (no new draw calls):
-  // its blocks carry vertex tones — every stone its own grey, the wall damp and darker than the dry parapet and coping —
-  // and the wall's river face its wet band, rings and ladders, built into the wall blocks' own geometry
-  quayGraniteMat.vertexColors = true;
+  const quayGraniteMat = quayMaterial('granite');
+  const quayMasonryMat = quayMaterial('ashlar');
   const quayRng = makeRng(71944012);   // (its own sequence: the trees and the cars below keep theirs)
   /** A block tone: grey `base` ± `spread`/2, a touch warmer or cooler, `green` added to the green channel. */
   const quayTone = (base, spread, green) => {
@@ -6372,37 +6275,8 @@ async function buildParisLivingCity(world, parking, garden) {
     geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
     return geo;
   };
-  const IRON = [0.13, 0.12, 0.11];
-  const ringGeo = new THREE.TorusGeometry(0.11, 0.022, 5, 12);
+  const ringGeo = new THREE.TorusGeometry(.105, .018, 8, 24);
   let quayDressCount = 0;
-  /**
-   * The wall block's geometry (its own frame: x along the quay, y up from −0.97, z toward the land/water, the river
-   * face at z = 1.25 × side) with the wet algae band 1 cm proud of the river face from 0.2 m under the water to a ragged
-   * 0.06 – 0.18 m above it; on parapet blocks, every fifth a mooring ring on its plate, every thirteenth an iron ladder.
-   */
-  const dressQuayWall = (geo, segL, side, parapet, n, strip) => {
-    if (!side || !parapet) return geo;
-    const parts = [geo], fz = 1.25 * side, out = side;
-    const add = (g2, x, y, z, tone) => { g2.translate(x, y + 0.97, z); parts.push(paintGeo(g2, tone)); };
-    if (strip) parts.push(strip);   // (cut at the block joints like the wall: neighbouring bands meet, never overlap)
-    if (n % 5 === 1) {
-      const rx = (quayRng() - 0.5) * (segL - 0.6);
-      add(new THREE.BoxGeometry(0.16, 0.16, 0.02), rx, 0.14, fz + out * 0.052, IRON);
-      add(ringGeo.clone(), rx, 0.08, fz + out * 0.075, IRON);
-    }
-    if (n % 13 === 6) {
-      for (const sx of [-0.2, 0.2]) {
-        add(new THREE.BoxGeometry(0.045, 0.77, 0.045), sx, -0.135, fz + out * 0.1, IRON);
-        // (the stand-offs a little slimmer than the rails: their sides never in a rail's side plane)
-        for (const y of [0.15, -0.35]) add(new THREE.BoxGeometry(0.03, 0.03, 0.09), sx, y, fz + out * 0.05, IRON);
-      }
-      for (const y of [0.13, -0.12, -0.37]) add(new THREE.BoxGeometry(0.4, 0.03, 0.03), 0, y, fz + out * 0.1, IRON);
-    }
-    const merged = mergeGeometries(parts, false);
-    for (const p of parts) if (p !== geo) p.dispose();
-    geo.dispose();
-    return merged || geo;
-  };
   const addEmbankmentChain = (pts, withParapet = true, waterSide = 0) => {
     // the chain's blocks in order (z-fighting fix 12-05): each block's parts end where the next block's begin — the
     // step boundary on a straight run, the bisector of the turn at a polyline vertex (cutBlockGeometry; a part whose
@@ -6413,51 +6287,6 @@ async function buildParisLivingCity(world, parking, garden) {
       const dx = x1 - x0, dz = z1 - z0;
       const L = Math.hypot(dx, dz);
       segs.push(L < 1.5 ? null : { x0, z0, dx, dz, L, ex: dx / L, ez: dz / L, steps: Math.max(1, Math.ceil(L / 2.2)) });
-      if (L < 1.5) continue;
-      const steps = Math.max(1, Math.ceil(L / 2.2));
-      const segL = L / steps;
-      const ang = -Math.atan2(dz, dx);
-      // Outward normal pointing strictly toward the Seine water channel (left-hand normal of (dx,dz) is (-dz/L, dx/L))
-      const wnx = (-dz / L) * waterSide, wnz = (dx / L) * waterSide;
-      for (let s = 0; s < steps; s++) {
-        const t = (s + 0.5) / steps;
-        const mx = x0 + dx * t, mz = z0 + dz * t;
-        // Leave the top of the existing quay open for cars parked
-        // across it. Keep the outer wall and the waterline fixed.
-        const bay = parking.landing(mx, mz, segL, ang);
-        const isGap = nearQuayGap(mx, mz) || bay;
-        // Thick solid cool-grey Parisian granite embankment wall dropping straight into deep Seine water (-2.2 .. +0.26 m) — ZERO sandy tan bank!
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.25, 2.46, 2.50), quayGraniteMat);
-        wall.position.set(mx + wnx * 0.72, -0.97, mz + wnz * 0.72);
-        wall.rotation.y = ang;
-        wall.castShadow = true; wall.receiveShadow = true;
-        g.add(wall);
-        // Submerged cool-grey granite riverside footing sitting cleanly UNDERWATER (top y=-0.34 m -> ZERO stark dark stripe at the waterline!)
-        if (!isGap && waterSide !== 0) {
-          const foot = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.35, 1.90, 2.60), quayGraniteMat);
-          foot.position.set(mx + wnx * 1.95, -1.29, mz + wnz * 1.95);
-          foot.rotation.y = ang;
-          foot.receiveShadow = true;
-          g.add(foot);
-        }
-        // Cool weathered grey granite overhanging quay coping stone (+0.24 .. +0.34 m) covering dry-side curb joint seamlessly
-        const overhang = bay ? .975 : 0;
-        const cope = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.22, 0.12, 1.75 + overhang), quayGraniteMat);
-        const out = .12 + overhang / 2;
-        cope.position.set(mx + wnx * out, 0.29, mz + wnz * out);
-        if (bay) parking.stones.push(cope);
-        cope.rotation.y = ang;
-        cope.receiveShadow = true;
-        g.add(cope);
-        // Low Parisian cool-grey granite quay parapet (+0.34 .. +0.92 m) stopping CRISP & FLUSH at all 16 bridgeheads & 3 water-steps!
-        if (withParapet && !isGap) {
-          const par = new THREE.Mesh(new THREE.BoxGeometry(segL + 0.08, 0.56, 0.48), quayGraniteMat);
-          par.position.set(mx, 0.63, mz);
-          par.rotation.y = ang;
-          par.castShadow = true; par.receiveShadow = true;
-          g.add(par);
-        }
-      }
     }
     const blocks = [];
     segs.forEach((sg, i) => {
@@ -6465,8 +6294,12 @@ async function buildParisLivingCity(world, parking, garden) {
       for (let s = 0; s < sg.steps; s++) {
         const t = (s + 0.5) / sg.steps;
         const mx = sg.x0 + sg.dx * t, mz = sg.z0 + sg.dz * t;
-        const isGap = nearQuayGap(mx, mz);
-        blocks.push({ i, s, sg, mx, mz, foot: !nearQuayLanding(mx, mz) && waterSide !== 0, par: withParapet && !isGap });
+        // Parking uses the same joint cuts as the rest of the bank.
+        const bay = parking.landing(mx, mz, sg.L / sg.steps, -Math.atan2(sg.dz, sg.dx));
+        blocks.push({ i, s, sg, mx, mz, bay,
+          foot: !nearQuayLanding(mx, mz) && waterSide !== 0,
+          par: withParapet && !bay && !nearQuayGap(mx, mz),
+        });
       }
     });
     /** The joint between blocks k and k + 1: a point and the plane's unit normal (along the chain), or null. */
@@ -6489,7 +6322,7 @@ async function buildParisLivingCity(world, parking, garden) {
       if (en < 0.3) return null;
       return { a: ((j.x - cx) * j.nx + (j.z - cz) * j.nz) / en, b: -(-ez * j.nx + ex * j.nz) / en };
     };
-    const castGeos = [], recvGeos = [];
+    const castGeos = [], recvGeos = [], masonry = [], iron = [];
     const bakeQuay = (geo, x, y, z, ry, list) => {
       if (ry) geo.rotateY(ry);
       geo.translate(x, y, z);
@@ -6504,53 +6337,87 @@ async function buildParisLivingCity(world, parking, garden) {
       const jm = jointAfter(k - 1), jp = jointAfter(k);
       const prev = blocks[k - 1], next = blocks[k + 1];
       /** A part of this block: its old length, its centre offset towards the water; cut where the neighbour has one too. */
-      const partGeo = (len, h, d, off, has) => {
+      const partGeo = (len, h, d, off, has, { edge, row = null, seatFrom } = {}) => {
         const cx = mx + wnx * off, cz = mz + wnz * off;
-        return cutBlockGeometry(len, h, d,
-          prev && has(prev) ? cutIn(jm, cx, cz, sg.ex, sg.ez) : null,
-          next && has(next) ? cutIn(jp, cx, cz, sg.ex, sg.ez) : null);
+        const l = prev && has(prev) ? cutIn(jm, cx, cz, sg.ex, sg.ez) : null;
+        const r = next && has(next) ? cutIn(jp, cx, cz, sg.ex, sg.ez) : null;
+        const geo = edge ? quaySlab(len, h, d, l, r, k, edge)
+          : quayUV(cutBlockGeometry(len, h, d, l, r), segL * (bk.s + .5), row);
+        // Contact under the cap and in the lee of each step. On a
+        // projecting slab the local Z coordinate spans the support.
+        const pos = geo.attributes.position, seat = new Float32Array(pos.count);
+        if (seatFrom === undefined) seat.fill(row === null ? 1 : .42);
+        else for (let j = 0; j < pos.count; j++) seat[j] = pos.getZ(j) * waterSide + off - seatFrom;
+        geo.setAttribute('seating', new THREE.BufferAttribute(seat, 1));
+        return geo;
       };
-      // Thick solid cool-grey Parisian granite embankment wall dropping straight into deep Seine water (-2.2 .. +0.26 m) — ZERO sandy tan bank!
-      // (canal-edges lane) damp and darker than the dry parapet, every block its own tone; on its river face the wet
-      // algae band at the waterline (a ragged top), and where the parapet runs, iron mooring rings and quay ladders
-      let strip = null;
+      // Wall top at +.26, submerged toe at −.34 and water at −.10 m.
+      const n = quayDressCount++;
       if (waterSide && bk.par) {
-        // the wet band: 3 cm thick, 1 cm off the river face (centre 1.995 m out), 0.3 m under the water to its ragged top
-        const top = 0.06 + quayRng() * 0.12, a = 0.88 + quayRng() * 0.24;
-        strip = paintGeo(partGeo(segL + 0.25, top + 0.3, 0.03, 1.995, (b) => b.par), [0.25 * a, 0.3 * a, 0.21 * a]);
-        strip.translate(0, (top - 0.3) / 2 + 0.97, waterSide * 1.275);   // into the wall's frame (centre 0.72 m out, y −0.97)
+        // Keep the original two waterline samples per dressed block so
+        // all fittings, cap heights and colour choices remain in place.
+        const plate = .15 + quayRng() * .02, bracket = .018 + quayRng() * .003;
+        const add = (geo, x, y, out) => {
+          geo.translate(x, y, waterSide * (1.97 + out));
+          bakeQuay(geo, mx, 0, mz, ang, iron);
+        };
+        if (n % 5 === 1) {
+          const x = (quayRng() - .5) * (segL - .6);
+          add(softBox(plate, plate, .024, .005, .5, 1), x, .14, .01);
+          add(new THREE.CylinderGeometry(.025, .025, .09, 12).rotateX(Math.PI / 2), x, .18, .052);
+          add(ringGeo.clone(), x, .08, .076);
+        }
+        if (n % 13 === 6) {
+          for (const x of [-.2, .2]) {
+            add(new THREE.CylinderGeometry(.023, .023, .77, 12), x, -.135, .1);
+            for (const y of [.15, -.35]) add(new THREE.CylinderGeometry(bracket, bracket, .1, 8).rotateX(Math.PI / 2), x, y, .048);
+          }
+          for (const y of [.13, -.12, -.37]) add(new THREE.CylinderGeometry(.015, .015, .4, 10).rotateZ(Math.PI / 2), 0, y, .1);
+        }
       }
-      const wallGeo = dressQuayWall(paintGeo(partGeo(segL + 0.25, 2.46, 2.50, 0.72, () => true), quayTone(0.76, 0.1, 0.015)),
-        segL, waterSide, bk.par, quayDressCount++, strip);
-      bakeQuay(wallGeo, mx + wnx * 0.72, -0.97, mz + wnz * 0.72, ang, castGeos);
-      // Submerged cool-grey granite riverside footing sitting cleanly UNDERWATER (top y=-0.34 m -> ZERO stark dark stripe at the waterline!)
+      const overhang = bk.bay ? .975 : 0, out = .12 + overhang / 2;
+      const wall = paintGeo(partGeo(segL + .25, 2.46, 2.5, .72, () => true,
+        { edge: .017, seatFrom: .995 + overhang - .218 }), quayTone(.76, .1, .015));
+      bakeQuay(wall, mx + wnx * .72, -.97, mz + wnz * .72, ang, castGeos);
       if (bk.foot) {
-        const footGeo = paintGeo(partGeo(segL + 0.35, 1.90, 2.60, 1.95, (b) => b.foot), quayTone(0.62, 0.06, 0.01));
+        const footGeo = paintGeo(partGeo(segL + .35, 1.9, 2.6, 1.95, b => b.foot), quayTone(.62, .06, .01));
         bakeQuay(footGeo, mx + wnx * 1.95, -1.29, mz + wnz * 1.95, ang, recvGeos);
       }
-      // Cool weathered grey granite overhanging quay coping stone (+0.24 .. +0.34 m) covering dry-side curb joint seamlessly
-      const copeGeo = paintGeo(partGeo(segL + 0.22, 0.12, 1.75, 0.12, () => true), quayTone(0.93, 0.1, 0));
-      bakeQuay(copeGeo, mx + wnx * 0.12, 0.29, mz + wnz * 0.12, ang, recvGeos);
-      // Low Parisian cool-grey granite quay parapet (+0.34 .. +0.92 m) stopping CRISP & FLUSH at all 16 bridgeheads & 3 water-steps!
+      // One coping per station. Only the water side widens at a parking bay.
+      const copeGeo = paintGeo(partGeo(segL + .22, .12, 1.75 + overhang, out, () => true,
+        { edge: .012, seatFrom: bk.par ? 0 : undefined }), quayTone(.93, .1, 0));
+      if (bk.bay) {
+        const stone = new THREE.Mesh(copeGeo, quayGraniteMat);
+        stone.position.set(mx + wnx * out, .29, mz + wnz * out);
+        stone.rotation.y = ang;
+        stone.receiveShadow = true;
+        parking.stones.push(stone);
+        g.add(stone);
+      } else bakeQuay(copeGeo, mx + wnx * out, .29, mz + wnz * out, ang, recvGeos);
       if (bk.par) {
-        // (canal-edges lane: each block's top a centimetre or two off its neighbours', set by hand, not by a machine)
-        const parH = 0.545 + quayRng() * 0.03;
-        const parGeo = paintGeo(partGeo(segL + 0.08, parH, 0.48, 0, (b) => b.par), quayTone(0.98, 0.14, 0));
-        bakeQuay(parGeo, mx, 0.35 + parH / 2, mz, ang, castGeos);
+        // Two 20 cm courses and a single cap. The overhang shades the
+        // top course. Keep the existing .48 m footprint and crown height.
+        const capH = .145 + quayRng() * .03, tone = quayTone(.98, .14, 0);
+        const base = partGeo(segL + .08, .4, .436, 0, b => b.par, { row: 2 * (bk.i % 4) });
+        const cap = partGeo(segL + .08, capH, .48, 0, b => b.par, { edge: .022 });
+        bakeQuay(paintGeo(base, tone), mx, .55, mz, ang, masonry);
+        bakeQuay(paintGeo(cap, tone), mx, .75 + capH / 2, mz, ang, castGeos);
       }
     });
-    const emitQuay = (list, cast) => {
+    const emitQuay = (list, mat, cast) => {
       if (!list.length) return;
       const merged = mergeGeometries(list, false);
       for (const geo of list) geo.dispose();
       if (!merged) return;
-      const mesh = new THREE.Mesh(merged, quayGraniteMat);
+      const mesh = new THREE.Mesh(merged, mat);
       mesh.castShadow = cast;
       mesh.receiveShadow = true;
       g.add(mesh);
     };
-    emitQuay(castGeos, true);
-    emitQuay(recvGeos, false);
+    emitQuay(castGeos, quayGraniteMat, true);
+    emitQuay(recvGeos, quayGraniteMat, false);
+    emitQuay(masonry, quayMasonryMat, true);
+    emitQuay(iron, darkIronMat, true);
   };
   // (load slicing, fix round 2: the quay blocks — cut at their joints, a little dearer than plain boxes — in a task of
   // their own, neither the Paris art build's nor the trees' and cars')
@@ -6560,6 +6427,12 @@ async function buildParisLivingCity(world, parking, garden) {
   for (const ch of QUAY_CHAINS) {
     addEmbankmentChain(ch.pts, true, ch.side);
     await new Promise((res) => setTimeout(res, 0));
+  }
+  ringGeo.dispose();
+  // Only the quay is in this group so far. Keep the long banks out of
+  // the main, shadow and water passes beyond each camera's visible rows.
+  if (CONFIG.render.chunking?.enabled !== false) {
+    await runSliced(chunkLargeMeshesG(g, { cell: 38, maxCell: 54, cellTris: 1800, minTris: 3200, pad: .001 }));
   }
   world._m15QuayChains = QUAY_CHAINS;
   world._m15QuayGaps = QUAY_GAPS;
@@ -8498,8 +8371,8 @@ async function buildParisLivingCity(world, parking, garden) {
   garden.bouquets();
   batchStreetBoxes(g, [
     ...bookMatSets, openBookMat, bookMatSets[0][2], stallClothMat, bouqBoxMat, etoileBenchWood,
-    stoneCurbMat, greenIronMat, darkIronMat, quayGraniteMat, woodOakMat, sandbagMat, redStripeMat, whiteMat,
-  ], quayGraniteMat);
+    stoneCurbMat, greenIronMat, darkIronMat, woodOakMat, sandbagMat, redStripeMat, whiteMat,
+  ]);
   world.scene.add(g);
   world._m15LivingCity = g;
 

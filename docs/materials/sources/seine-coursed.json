@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T13:45:43.425257+00:00",
+  "credits": 0,
+  "file": "seine-coursed.png",
+  "bytes": 2368413,
+  "sha256": "eb64998642b7408cec25cb28b53a6adb515d05bf00f5003b1130b769c55d86d4",
+  "prompt": "Straight-on two metre by two metre patch of historic Paris quay wall, weathered rough-faced pale grey granite ashlar masonry, eight level horizontal courses of 25 cm each, broad roughly squared stones averaging 60 cm wide, running bond, naturally worn slightly rounded edges, narrow and shallow lime mortar joints. Subtle varied dove grey, warm grey, a few iron stain marks, diverse mineral grain and faint mineral staining, many fine chisel marks on the stone, sober and credible. Keep horizontal courses absolutely level. Dry wall with no plants or fixtures, no water. Seamless tileable photorealistic PBR albedo, normal-looking diffuse colours with no directional shading. Edges must wrap horizontally AND vertically including corner continuations. Orthographic flat texture scan filling the square edge to edge, perfectly parallel to the image plane. Even neutral cross-polarized lighting. No baked shadows, highlights, reflections, sun, ambient occlusion, vignette, perspective, objects, inscriptions, text, border, watermark, people, tooling or diagrams. Full natural microdetail, not a render. Single surface, no split screen or sample panels."
+}

@@ -1,0 +1,32 @@
+map	setting	water_bodies	wet_cells	bank_edges_m	paved_areas	horizontal_hits	depth_ties	tie_sites	largest_cluster	review
+m00	temperate	lake	1680	120	3	908	26	13	2	Brick wall trim
+m01	snow	fjord	11000	251.5	1	206	6	6	6	Jetty beam and snow
+m02	snow	clear	9710	334	0	72	1	1	1	Granite detail
+m03	snow	clear,fjord	17902	474.5	2	132	0	0	0	No sampled tie
+m04	snow	clear	26540	544.5	0	1428	64	56	26	Snow jetty and track ballast
+m05	snow	-	0	0	0	-	-	-	-	Dry
+m06	temperate	-	0	0	0	-	-	-	-	Dry
+m07	snow	fjord,fjord	34939	343	0	1852	42	42	9	Paint and canvas, snow jetty
+m08	desert	-	0	0	2	-	-	-	-	Dry
+m09	desert	-	0	0	1	-	-	-	-	Dry
+m10	desert	-	0	0	1	-	-	-	-	Dry
+m11	desert	-	0	0	5	-	-	-	-	Dry
+m12	desert	lake	7499	170.5	7	2613	17	9	4	Limewash wall and north quay joints
+m13	coast	sea	46443	678.5	5	1005	7	6	3	Sea gate leaves and flak carriage
+m14	coast	sea	49597	487	3	0	0	0	0	No sampled tie
+m15	temperate	harbor,harbor	34781	1508	13	56775	76	39	21	No remaining quay ties. Inspect kiosks, books, barrels
+m16	temperate	lake,lake,lake	4057	224	7	793	21	12	2	Ashlar corners
+m17	temperate	sea	36681	729	4	2550	3	3	1	Tarred timber and beams
+m18	temperate	river	9641	227	2	977	10	5	2	Brick railing, fieldstone and timber
+m19	temperate	sea	36744	730	3	2559	4	4	1	Timber and MG mount
+m20	temperate	river	12996	418.5	1	782	0	0	0	No sampled tie
+m21	temperate	lake	7362	1101	2	3380	92	85	14	Outer moat coping, west bridge and pool
+b00	temperate	lake	2240	96	0	144	0	0	0	No sampled tie
+e01	temperate	-	0	0	3	-	-	-	-	Dry
+e02	temperate	-	0	0	1	-	-	-	-	Dry
+e03	temperate	river	12000	150	1	331	0	0	0	No sampled tie
+e04	temperate	slurry	11200	200	0	752	0	0	0	No sampled tie
+e05	coast	sea,harbor	19961	1091	1	2196	6	2	1	Magazine dressing
+e06	snow	harbor,harbor	5014	305.5	3	710	14	14	10	Vehicle canvas and concrete trim
+e07	snow	-	0	0	0	-	-	-	-	Dry
+e08	temperate	sea	45099	342	2	1226	0	0	0	No sampled tie

@@ -9,13 +9,14 @@
  *    authored ones; and the moves part contacts without making new ones;
  *  - the quay blocks' joint cuts (cutBlockGeometry): a cut block ends on its joint plane and keeps the old block's UVs.
  */
-import { test, assert } from './lib.mjs';
+import { test, assert, near } from './lib.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import * as THREE from 'three';
 import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
 import { GLTFLoader } from '../../src/engine/glb-gzip.js';
 import { lodPrint, planMeshes } from '../../src/art/coplanar-baked.js';
 import { gameplayGeometry } from '../../src/engine/gameplay-geometry.js';
+import { quaySlab, quayUV } from '../../src/art/quay-stone.js';
 import { parisGLBGeometry, applyParisCoplanarPlan, cutBlockGeometry, mergeParisOverlay } from '../../src/art/m15-paris.js';
 import { modelTriangles, scanContacts, SEP } from '../../tools/art/paris-coplanar-core.mjs';
 
@@ -166,4 +167,45 @@ test('quay block joint cuts: a straight joint and a turn end on their planes, th
   assert.ok(kink >= 4, 'an extra vertex column where the plane leaves the block');
   // no cut at all: the plain box
   assert.equal(cutBlockGeometry(2.45, 1, 2, null, null).attributes.position.count, 24);
+});
+
+test('quay slab: a rounded coping stays between both mitres, including the water-side overhang', () => {
+  const left = { a: -1.05, b: -.22 }, right = { a: 1.05, b: .18 };
+  for (const [h, d, edge] of [[2.46, 2.5, .017], [.12, 1.75, .012], [.12, 2.725, .012], [.16, .48, .022]]) {
+    const g = quaySlab(2.32, h, d, left, right, 53, edge);
+    const { position: p, normal: n, uv } = g.attributes;
+    let start = 0, end = 0, rounded = 0;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i);
+      const a = x - left.a - left.b * z, b = right.a + right.b * z - x;
+      assert.ok(a >= -1e-6 && b >= -1e-6);
+      if (Math.abs(a) < 1e-6) start++;
+      if (Math.abs(b) < 1e-6) end++;
+      if (n.getY(i) > .01 && n.getY(i) < .99) rounded++;
+      near(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)), 1);
+      assert.ok(Number.isFinite(uv.getX(i) + uv.getY(i)));
+    }
+    assert.ok(start && end && rounded);
+    assert.equal(g.parameters.depth, d);
+    g.dispose();
+  }
+});
+
+test('quay UV: 40 cm of parapet shows two courses at the same scale on either side of a joint', () => {
+  const u = [[], []];
+  for (const [k, len] of [[0, 2], [1, 1.72]]) {
+    const end = len / 2;
+    const box = cutBlockGeometry(len + .08, .4, .436, { a: -end, b: 0 }, { a: end, b: 0 });
+    const { position: p, normal: n, uv } = quayUV(box, k * 2 + end, 4).attributes;
+    for (let i = 0; i < p.count; i++) {
+      const face = n.getZ(i);
+      if (!face) continue;
+      near(uv.getY(i) * 8, p.getY(i) > 0 ? 6 : 4);
+      near(uv.getX(i) * 1.6, face * (k * 2 + end + p.getX(i)));
+      if (p.getX(i) * (k ? -1 : 1) > 0) u[k].push(uv.getX(i));
+    }
+    box.dispose();
+  }
+  assert.equal(u[0].length, 4);
+  assert.deepEqual(u[0], u[1]);
 });

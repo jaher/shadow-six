@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T13:45:41.179745+00:00",
+  "credits": 0,
+  "file": "seine-granite.png",
+  "bytes": 2470542,
+  "sha256": "bf1955bdbc17de2a69cd08f53a0221ccbab1d9e5e2daa9c12885de87c6bd4dc1",
+  "prompt": "One continuous unbroken 90 cm square of pale weathered fine-grained grey granite, the top of an old Paris riverside parapet. Silver quartz grains, fine peppercorn flecks of dark mica and warm taupe feldspar in a restrained neutral grey body. Faint pitting, old bush hammer marks softened by a century of exposure, a few restrained lichen stains and water freckles. A single stone surface. No lines, grout joints, blocks, extreme bands or dramatic cracks. Seamless tileable photorealistic PBR albedo, normal-looking diffuse colours with no directional shading. Edges must wrap horizontally AND vertically including corner continuations. Orthographic flat texture scan filling the square edge to edge, perfectly parallel to the image plane. Even neutral cross-polarized lighting. No baked shadows, highlights, reflections, sun, ambient occlusion, vignette, perspective, objects, inscriptions, text, border, watermark, people, tooling or diagrams. Full natural microdetail, not a render. Single surface, no split screen or sample panels."
+}

@@ -73,3 +73,9 @@ For a repeatable material, append the common instruction below to the material d
 | Crates | Vertical weathered pine grain over 60 cm, subtle pores and fine checks, no plank boundaries | Follow plank cut |
 
 Use isolated reference studies for eyes, head and hand anatomy, leaf silhouettes, fire and smoke. A tiled human face or a repeating flame silhouette would impose the wrong geometry. For foliage request a natural branch of small backlit-free leaves on a neutral matte, no connected background, no hard shadow. For flame use a pure black matte and for soot smoke a white one. Keep the complete silhouette clear of all four borders. Extract and inspect opacity before applying any lighting.
+
+### Seine retaining wall and coping
+
+Rebuild with `python3 docs/materials/quay.py --inspect /tmp/quay`. The two original Higgsfield scans, [granite](sources/seine-granite.json) and [ashlar](sources/seine-coursed.json), stay out of the site build. The six runtime files total 599,208 bytes. Both tile in metric coordinates along the bank. The coping uses 512 samples per 0.95 m and the wall uses 768 per 1.60 m. These pitches suit the block depths and the eight courses in the scan. Align the bed joint to the repeat before removing the residual brightness step. Check both wrapped axes in the inspection sheets, especially the staggered mortar across the left and right edges.
+
+Relief is an estimate based on local mineral grain, pits and the deeper joints. Derive tangent normals from filtered height with physical spacing. Import only diffuse colour as sRGB. The linear half-size ARM shares occlusion and roughness with blue at zero for stone. Wetting and discolouration follow the river height in the material. Keep the stone grain fixed to the blocks when changing course depth or turning a corner.

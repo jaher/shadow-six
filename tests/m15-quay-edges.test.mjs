@@ -19,6 +19,26 @@ export default async function m15QuayEdges(page, t) {
   const r = await page.evaluate(async () => {
     const { quayOffset, quayClear, QUAY_PARAPET_HW, QUAY_WALK_CLEAR } = await import('/src/art/m15-quays.js');
     const g = window.__game.game, w = g.world, grid = w.grid, C = grid.cell;
+    // A legacy set of uncoloured instances once drew over the four cut
+    // chains, at exactly the same depths. Inspect the actual scene after
+    // street batching, including the shelf hidden by the parapet.
+    const { Raycaster, Vector3 } = await import('three');
+    const banks = [];
+    w._m15LivingCity.traverseVisible(o => {
+      if (o.geometry && o.material?.name?.startsWith('paris:quay_')) banks.push(o);
+    });
+    const incomplete = banks.filter(o => !o.material.vertexColors ||
+      o.geometry.attributes.color?.count !== o.geometry.attributes.position.count);
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 4);
+    const depths = [];
+    const scale = Math.hypot(37, 7.5);
+    for (const x of [235.164, 238.076, 239.534, 241.342]) {
+      for (const [off, level] of [[-.58, .35], [.36, .35], [1.32, .26], [2.28, -.34]]) {
+        ray.ray.origin.set(x + 7.5 * off / scale, 1.19, 107.5 + (x - 213) * 7.5 / 37 - 37 * off / scale);
+        const hits = ray.intersectObjects(banks, false).map(h => h.point.y);
+        if (hits.filter(y => Math.abs(y - level) < .001).length !== 1) depths.push({ x, off, level, hits });
+      }
+    }
     const civ = w._m15Civilians;
     civ.revalidate?.();
     const water = (x, z) => { const i = Math.floor(x / C), j = Math.floor(z / C); if (!grid.inBounds(i, j)) return false; const k = grid.idx(i, j); return grid.terrain[k] === 5 && !grid.bridge[k]; };
@@ -83,12 +103,15 @@ export default async function m15QuayEdges(page, t) {
       const p = a.grp.position;
       if (!quayClear(p.x, p.z)) bad.anglers.push(`${p.x.toFixed(1)},${p.z.toFixed(1)} s ${s(p.x, p.z).toFixed(2)}`);
     }
-    return { bad, ground, moving, minRoute: +minRoute.toFixed(3), minWalk: +minWalk.toFixed(3), clear: QUAY_WALK_CLEAR, stats: civ.stats };
+    return { bad, ground, moving, minRoute: +minRoute.toFixed(3), minWalk: +minWalk.toFixed(3), clear: QUAY_WALK_CLEAR, stats: civ.stats,
+      depths, incomplete: incomplete.length };
   });
   t.log(`m15 quays: ${r.moving}/${r.ground} ground walkers moving, nearest route point ${r.minRoute} m inside the parapet face, nearest walker ${r.minWalk} m; stats ${JSON.stringify(r.stats)}`);
   t.ok(r.bad.route.length === 0, `walker routes cross the quay parapet: ${r.bad.route.join('; ')}`);
   t.ok(r.bad.walk.length === 0, `walkers touch the quay parapet: ${r.bad.walk.join('; ')}`);
   t.ok(r.bad.statics.length === 0, `street furniture on the quay parapet / over the water: ${r.bad.statics.join('; ')}`);
   t.ok(r.bad.anglers.length === 0, `anglers in the quay parapet: ${r.bad.anglers.join('; ')}`);
+  t.ok(!r.incomplete, `${r.incomplete} uncoloured quay surfaces`);
+  t.ok(!r.depths.length, `missing or duplicated bank surfaces: ${JSON.stringify(r.depths)}`);
   t.ok(r.moving >= r.ground * 0.9, `most ground walkers still walk (${r.moving}/${r.ground})`);
 }

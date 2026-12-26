@@ -3,7 +3,7 @@ import { softBox } from './surface.js';
 
 /** Instance rigid, unmodified BoxGeometry dressing only. Keep shadows,
  * material groups and modest spatial bounds for frustum culling. */
-export function batchStreetBoxes(parent, materials, quay) {
+export function batchStreetBoxes(parent, materials) {
   const allow = new Set(materials), batches = new Map();
   parent.updateMatrixWorld(true);
   const local = new THREE.Matrix4().copy(parent.matrixWorld).invert();
@@ -12,7 +12,7 @@ export function batchStreetBoxes(parent, materials, quay) {
     const { width: w, height: h, depth: d } = m.geometry.parameters;
     const a = m.matrixWorld.elements;
     const mat = m.material, id = Array.isArray(mat) ? mat[1].id : mat.id;
-    const k = [id, Math.floor(a[12] / 44), Math.floor(a[14] / 44), m.castShadow, m.receiveShadow, mat === quay ? h : 0].join('/');
+    const k = [id, Math.floor(a[12] / 44), Math.floor(a[14] / 44), m.castShadow, m.receiveShadow].join('/');
     if (!batches.has(k)) batches.set(k, []);
     batches.get(k).push({ m, w, h, d });
   });
@@ -31,15 +31,11 @@ export function batchStreetBoxes(parent, materials, quay) {
   paper.addGroup(0, 3 * step, 0);
   paper.addGroup(step * 3, step, 1);
   paper.addGroup(step * 4, step * 2, 2);
-  const walls = new Map(), matrix = new THREE.Matrix4(), scale = new THREE.Vector3();
+  const matrix = new THREE.Matrix4(), scale = new THREE.Vector3();
   for (const list of batches.values()) {
     if (list.length < 2) continue;
-    const { m: first, h, d } = list[0], mat = first.material;
-    let base = unit;
-    if (mat === quay) {
-      if (!walls.has(h)) walls.set(h, softBox(2.25, h, d, .015, 2.25, 1));
-      base = walls.get(h);
-    } else if (Array.isArray(mat)) base = paper;
+    const first = list[0].m, mat = first.material;
+    const base = Array.isArray(mat) ? paper : unit;
     const mesh = new THREE.InstancedMesh(base, mat, list.length);
     mesh.name = 'paris:batch:' + (mat.name || 'book');
     mesh.castShadow = first.castShadow;
