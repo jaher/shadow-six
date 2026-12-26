@@ -22,6 +22,7 @@
 
 import * as THREE from 'three';
 import { loadVehicleLibrary, preloadVehicles, createVehicleVisual, vehicleLibraryReady, resolveVehicle, setVehicleZoom, vehicleView, setVehicleTextureQuality, liveVehicleVisuals } from './vehicle-library.js';
+import { armourZone } from './oxidation.js';
 import { setWindingMap } from './snow-winding.js';
 import { warmVehiclePasses } from './vehicle-lod.js';
 import { resolveLighting } from '../engine/lighting.js';
@@ -138,6 +139,7 @@ export const vehicleArtContext = () => ({ ready: S.ready, disabled: S.disabled, 
  */
 export async function prepareVehicleArt(def, o = {}) {
   S.theater = def?.theater || 'temperate';
+  armourZone.set(/snow|winter/.test(S.theater) ? 1 : 0, S.theater === 'desert' ? 1 : 0);
   S.mission = def?.id ?? null;
   setWindingMap(S.mission); // a snow map draws the library files as master did (art/snow-winding.js)
   S.log = [];

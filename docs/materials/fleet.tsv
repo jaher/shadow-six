@@ -49,19 +49,19 @@ armour	mgnest_ring	mgnest_ring_burnt	yes	-	-	Open	Damage, char and grounding. Su
 armour	morser18_21cm	morser18_21cm	no	M07 M08	-	Open	Suspension clearance, track links, seams, hatches and weapon detail
 armour	morser18_21cm	morser18_21cm_burnt	yes	M07 M08	-	Open	Damage, char and grounding. Suspension clearance, track links, seams, hatches and weapon detail
 armour	panzer2_f	panzer2_f	no	M04 M13 M14 M20	-	Open	Track shoes, return rollers, weld seams, mantle and hull
-armour	panzer2_f	panzer2_f_burnt	yes	M04 M13 M14 M20	M04/wreck_tank	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer2_f	panzer2_f_burnt	yes	M04 M13 M14 M20	M04/wreck_tank	Improved 36	Ice cover interrupts the contact view in M04. Inspect welds and exposed engine.
 armour	panzer3_j	panzer3_j	no	M09 M19 M21	-	Open	Track shoes, return rollers, weld seams, mantle and hull
-armour	panzer3_j	panzer3_j_burnt	yes	M09 M19 M21	M09/wreck_pz3	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer3_j	panzer3_j_burnt	yes	M09 M19 M21	M09/wreck_pz3	Improved 36	Soot pattern still shared. Refine skirt lips and the return idler.
 armour	panzer3_l	panzer3_l	no	-	-	Open	Track shoes, return rollers, weld seams, mantle and hull
-armour	panzer3_l	panzer3_l_burnt	yes	-	-	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer3_l	panzer3_l_burnt	yes	-	-	Improved 36	Library alternate only. Confirm the longer gun in play when fielded.
 armour	panzer4_f2	panzer4_f2	no	M10	M10/tank_repair	Open	Track shoes, return rollers, weld seams, mantle and hull
-armour	panzer4_f2	panzer4_f2_burnt	yes	M10	-	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer4_f2	panzer4_f2_burnt	yes	M10	-	Improved 36	The M10 repair model is intact. No in-mission wreck comparison for this alternate.
 armour	panzer4_g	panzer4_g	no	M09 M10	-	Open	Track shoes, return rollers, weld seams, mantle and hull
-armour	panzer4_g	panzer4_g_burnt	yes	M09 M10	-	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer4_g	panzer4_g_burnt	yes	M09 M10	-	Improved 36	Repeat hits share a breach pattern. Inspect interior depth and welds.
 armour	sdkfz231_8rad	sdkfz231_8rad	no	M10 M16	-	Open	Suspension clearance, track links, seams, hatches and weapon detail
-armour	sdkfz231_8rad	sdkfz231_8rad_burnt	yes	M10 M16	M10/wreck_sdkfz	Open	Damage, char and grounding. Suspension clearance, track links, seams, hatches and weapon detail
+armour	sdkfz231_8rad	sdkfz231_8rad_burnt	yes	M10 M16	M10/wreck_sdkfz	Improved 36	Flat mudguard supports. Check curved guard frame and dark centre holes.
 armour	sdkfz251_c	sdkfz251_c	no	M06 M07 M11 M15 M16 M19 M20	-	Open	Suspension clearance, track links, seams, hatches and weapon detail
-armour	sdkfz251_c	sdkfz251_c_burnt	yes	M06 M07 M11 M15 M16 M19 M20	M20/wreck_ht	Open	Damage, char and grounding. Suspension clearance, track links, seams, hatches and weapon detail
+armour	sdkfz251_c	sdkfz251_c_burnt	yes	M06 M07 M11 M15 M16 M19 M20	M20/wreck_ht	Improved 36	Refine dashboard, rear hinges, bench springs and blackened floor in low light.
 cars_moto	citroen11	citroen11_black	no	-	-	Open	Platework, cab glazing, interior, hinges, chassis and rubber
 cars_moto	citroen11	citroen11_burnt	yes	M12 M15 M16 M17 M19 E02	M16/wreck_1 M17/wreck_car M19/wreck_car	34 oxide + rims and lamps	Burned interior, bar joints, heat gradients, soot and door profiles
 cars_moto	citroen11	citroen11_grey	no	M12 M15 M16 M17 M19 E02	M12/car_q	Open	Platework, cab glazing, interior, hinges, chassis and rubber

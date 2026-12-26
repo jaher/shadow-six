@@ -52,7 +52,7 @@ import { nobodyLeftToHelp } from './entities/downed.js';
 import { beginDrawnFrame, endDrawnFrame } from './engine/pose-frame.js';
 import { uploadQueued, clearGeometryUploads, geometryUploadsPending } from './engine/geometry-warm.js';
 import { kitBegin, kitEnd } from './art/kit-batch.js';
-import { prepareCharacters, awaitUnitModels, warmUnitModels, warmUnitModelsG, queueIdleWarm, queueAheadModels, charactersFrame, transportFrame, releaseCharacters } from './art/unit-model.js';
+import { prepareCharacters, acceptLateCharacters, awaitUnitModels, warmUnitModels, warmUnitModelsG, queueIdleWarm, queueAheadModels, charactersFrame, transportFrame, releaseCharacters } from './art/unit-model.js';
 import { idleWarm } from './engine/idle-warm.js';
 import { awaitGameplayInput } from './engine/gameplay-inputs.js';
 import { knifeKillFrame, queueContactMarks } from './art/knife-kill.js';
@@ -477,6 +477,7 @@ export class Game {
     if (ck?.enabled !== false) this.chunkStats = await safeAsync(() => (chunkLargeMeshesG ? runSliced(chunkLargeMeshesG(r.scene, ck)) : chunkLargeMeshes(r.scene, ck)), 'chunking');
     if (this.world !== world) return prog.cancel(), world;
     prog.stage('units');
+    safe(() => acceptLateCharacters(def), 'late character library');
     await safeAsync(() => runSliced(this._spawnUnitsG(world, def)), 'spawn'); // (a unit at a time: engine/slice.js)
     if (this.world !== world) return prog.cancel(), world;
     await safeAsync(() => awaitUnitModels(world.entities.filter((e) => e.model?.ready)), 'character bodies');

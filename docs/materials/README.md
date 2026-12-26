@@ -102,3 +102,11 @@ diff -qr /tmp/dispatch-test assets/ui/loading
 ```
 
 Set `FFMPEG` to an ffmpeg executable with libwebp if required. Scaling preserves aspect and crops to the central 1260 × 1000. The packer bounds high-frequency grain in busy foliage to keep quality at 65 or above. Encoder versions can change the exact bytes. Only the selected operation requests an illustration. Theatre stills and the drawn Europe chart remain available if decoding fails. The older engine still baker now writes its mission studies to its raw directory to protect the illustrations.
+
+### Heat damage on armoured vehicles
+
+Run `python3 docs/materials/armour.py --inspect /tmp/plate` with the same dependencies as `oxide.py`. Compare a new directory from `--out` against `assets/textures/fleet/scale_*.webp`. Only three derived tiles go to the web build. The six originals each have an adjacent JSON receipt with the prompt, date, model, original byte count, hash and charge.
+
+- Higgsfield studies of [light](sources/light-hull.json), [medium](sources/medium-hull.json) and [long-barrelled](sources/long-hull.json) tanks and a [half-track](sources/half-hull.json) inform the shape of a thrown track, burnt paint, hatch silhouette and empty fittings. The hulls, running gear spacing, barrels and contact frames follow the existing game rigs. Generated mechanical details are unreliable as measurements.
+- The [enamel](sources/chalk-hull.json) and [heat scale](sources/carbon-hull.json) supply the two fields. Use chroma to separate surviving paint from exposed steel and suppress broad lighting. Estimate height from pits, thin flakes and their raised margins. That same height produces normal and crevice occlusion. Roughness and metal fraction respond to the enamel boundary. These are estimates from colour.
+- Use a 92 cm repeat over the rest pose with three plane projections and explicit derivatives. The diffuse (sRGB, 44,802 bytes) and normal (linear, 89,242 bytes) tiles are 512², about 557 texels per metre. Occlusion, roughness and metal fraction (linear RGB, 12,854 bytes) share a 256² tile. Only abrasion and heat are painted onto the actual damage geometry. Lower frequency deposits are shared with the vehicle detail texture. Verify seams at the cupola lip, near the drive wheel and around the torn plate.

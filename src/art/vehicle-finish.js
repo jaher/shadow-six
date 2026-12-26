@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { sessionCache } from '../engine/asset-cache.js';
 import { scoped, textureBytes } from '../engine/scoped-assets.js';
 import { hash2, pfbm, rng } from './terrain/noise.js';
-import { oxidation, oxideMaps, oxideUniforms } from './oxidation.js';
+import { armourScale, armourZone, oxidation, oxideMaps, oxideUniforms } from './oxidation.js';
 
 const key = 'veh:enamel-grain';
 const smooth = THREE.MathUtils.smoothstep;
@@ -259,7 +259,8 @@ const rolling = `
 function apply(m, tile, deposit, model, deps) {
   const burnt = model.endsWith('_burnt');
   const iron = burnt && m.name === 'kit:cast_iron';
-  const scale = (m.name === 'kit:veh_wreck' || iron) && oxideMaps(m, deps);
+  const armour = m.name === 'veh:armourShell';
+  const scale = (armour || m.name === 'kit:veh_wreck' || iron) && oxideMaps(m, deps, armour ? 'scale' : 'oxide');
   if (iron) m.color.setRGB(.027,.026,.023);
   if (burnt && m.name === 'veh:tar') {
     m.color.setRGB(.084,.068,.057);
@@ -268,7 +269,7 @@ function apply(m, tile, deposit, model, deps) {
   const mould = m.userData.mould;
   const die = mould && sidewallDie(deps);
   const glass = /veh:glass/.test(m.name);
-  const finish = scale ? oxidation : mould ? rolling : glass ? pane : m.name === 'cab:fittings' ? hardware
+  const finish = armour ? armourScale : scale ? oxidation : mould ? rolling : glass ? pane : m.name === 'cab:fittings' ? hardware
     : /veh_paint|limewash/.test(m.name) ? enamel : other;
   if (glass) {
     m.depthWrite = false;
@@ -278,11 +279,15 @@ function apply(m, tile, deposit, model, deps) {
     m.color.setHex(0x283940);
   }
   const previous = m.onBeforeCompile, signature = m.customProgramCacheKey();
-  m.customProgramCacheKey = () => signature + '|panel' + [pane, hardware, enamel, other, rolling, oxidation].indexOf(finish);
+  m.customProgramCacheKey = () => signature + '|panel' + [pane, hardware, enamel, other, rolling, oxidation, armourScale].indexOf(finish);
   m.onBeforeCompile = function (sh,r) {
     previous.call(this, sh, r);
     sh.uniforms.uWear = { value: tile };
     sh.uniforms.deposit = { value: deposit };
+    if (armour) {
+      sh.uniforms.uArmourZone = { value: armourZone };
+      sh.fragmentShader = 'uniform vec2 uArmourZone;\n' + sh.fragmentShader;
+    }
     if (scale) {
       sh.uniforms.uScaleColour = { value: scale.diff };
       sh.uniforms.uScaleNormal = { value: scale.nor };
@@ -323,7 +328,7 @@ export function vehicleFinish(root, model, deps) {
     const m = o.material;
     if (m.transparent && !/veh:glass/.test(m.name)) return;
     if (!m.map && !/^(kit:veh_wreck|veh:(glass|black|chrome|gunmetal|leather|wheel)|cab:)/.test(m.name)
-        && !(model.endsWith('_burnt') && /^(kit:cast_iron|veh:tar)$/.test(m.name))) return;
+        && !(model.endsWith('_burnt') && /^(kit:cast_iron|veh:tar|veh:armourShell)$/.test(m.name))) return;
     panelCoordinates(o.geometry, o.matrixWorld);
     if (used.has(m)) return;
     if (!tile) {

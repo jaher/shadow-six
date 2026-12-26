@@ -1,6 +1,7 @@
 /** Settle a placed wreck once its original hull has been measured. */
 import * as THREE from 'three';
 import { LIFT } from './pavement/road-mesh.js';
+import { armourWreck } from './armour-wreck.js';
 import { gameplayGeometry, setGameplayGeometry } from '../engine/gameplay-geometry.js';
 
 // On the overturned open Horch the windscreen hinges back and the two
@@ -64,7 +65,8 @@ const shadows = new WeakMap();
 export function wreckShadows(world) { return shadows.get(world); }
 
 export function settleStaticWreck(wreck, holder, flip, world, def) {
-  if (wreck?.meta?.group !== 'cars_moto') return;
+  const shell = armourWreck(wreck?.model);
+  if (!shell && wreck?.meta?.group !== 'cars_moto') return;
   if (world.roads?.covers(def.x,def.z)) holder.position.y += LIFT;
   if (flip && wreck.model === 'horch901_burnt') {
     const free = [];
@@ -81,6 +83,19 @@ export function settleStaticWreck(wreck, holder, flip, world, def) {
   const dx = Math.cos(def.rot || 0), dz = Math.sin(def.rot || 0);
   const group = shadows.get(world) || [];
   shadows.set(world,group);
+  if (shell) {
+    // The model carries 27 mm of sink for a moving chassis. The parked
+    // examples stand on level ground. Seat the rims just below the sand.
+    holder.position.y += (wreck.model.startsWith('sdkfz231') ? .015 : .023)*scale;
+    const y=p.y+.009;
+    group.push([p.x,y,p.z,dx,dz,dims.length*scale*1.29,dims.width*scale*1.5,.72]);
+    wreck.lods.get(0)?.traverse(o => {
+      if (!/^wheel_(?:[RL]\d|F[LR])$/.test(o.name)) return;
+      o.getWorldPosition(p);
+      group.push([p.x,y,p.z,dx,dz,.98*scale,.63*scale,.76]);
+    });
+    return;
+  }
   group.push([p.x,p.y+.011,p.z,dx,dz,dims.length*scale*1.28,dims.width*scale*1.39,flip ? .82 : .58]);
   if (flip) return;
   const y = p.y+.009;

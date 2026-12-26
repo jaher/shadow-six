@@ -69,6 +69,7 @@ const CORPSE_BUDGET_MS = 1.5, CORPSE_STALE = 6, CORPSE_BUDGET = { frame: -1, ms:
 const CORPSE_REST_AT = 1.2, CORPSE_REST_EASE = 0.35;
 
 const ctx = { ready: false, missionId: null, missionNo: 0, theater: 'temperate' };
+let pendingCast;
 /** Rendered-frame counter (charactersFrame): a character whose subtree matrices are current for this frame is
  *  skipped by every later scene.updateMatrixWorld of the frame (water mirror, render passes). */
 const FRAME = { n: 0 };
@@ -95,13 +96,35 @@ const squadId = (s) => (s.squad && typeof s.squad === 'object' ? s.squad.id ?? n
  */
 export async function prepareCharacters(def, { timeoutMs = 20000 } = {}) {
   ctx.ready = false;
+  pendingCast = null;
   if (!def || !charactersEnabled()) return false;
   ctx.missionId = def.id ?? 'm'; ctx.missionNo = missionNumber(def.id); ctx.theater = def.theater || 'temperate';
+  const request = { def, expired: false };
+  pendingCast = request;
   let timer;
   try {
     await Promise.race([HR.loadCharacterLibrary(),
-      new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('character library timeout')), timeoutMs); })]);
+      new Promise((_, rej) => { timer = setTimeout(() => {
+        request.expired = true;
+        rej(new Error('character library timeout'));
+      }, timeoutMs); })]);
   } finally { clearTimeout(timer); }
+  if (pendingCast !== request) return false;
+  pendingCast = null;
+  return assignCast(def);
+}
+
+/** The shared fetch can complete during terrain and solid construction.
+ * Take one synchronous decision before the first spawn, never partway
+ * through the squad. A failed or unfinished download keeps the fallback. */
+export function acceptLateCharacters(def) {
+  if (!pendingCast?.expired || pendingCast.def !== def) return false;
+  pendingCast = null;
+  if (!charactersEnabled() || !HR.characterLibrary()) return false;
+  return assignCast(def);
+}
+
+function assignCast(def) {
   const spawns = (def.enemies || []).filter((e) => e.soldierType !== 'dog' && !ANIMAL_TYPES.includes(e.soldierType) && e.id != null && !e.body)
     .map((e) => ({ id: String(e.id), soldierType: lookType(e, ctx.theater, ctx.missionId), x: e.x || 0, z: e.z || 0, squad: squadId(e) }));
   HR.assignEnemyLooks(ctx.missionId, spawns);
@@ -116,7 +139,7 @@ export async function prepareCharacters(def, { timeoutMs = 20000 } = {}) {
 }
 
 /** Stop creating real characters (mission unloaded) and drop every live one. */
-export function releaseCharacters() { ctx.ready = false; AHEAD.clear(); HR.disposeAllCharacters?.(); }
+export function releaseCharacters() { pendingCast = null; ctx.ready = false; AHEAD.clear(); HR.disposeAllCharacters?.(); }
 
 /**
  * Bodies built ahead for men the simulation will only spawn later — a barracks' reinforcements (ai/alarm.js

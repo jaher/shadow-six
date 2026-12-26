@@ -156,6 +156,22 @@ The [page register](materials/dispatch/pages.tsv) covers 31/31 loading pages. It
 
 Reject the first Maradah half-track silhouette and the alternate dominated by an armoured vehicle. Use the view over the bonnet with all four rigs. The first two pipe exports had invalid RIFF lengths. The first layout covered the Sapper and the short landscape layout moved transfer figures on top of the map. Keep these visible in the local review. All 31 chosen images cost 10.5 credits, plus 0.75 for the rejected alternate. The 11.25 total is part of the 15.25 already recorded below. No new jobs for recovery.
 
+### Burnt armour • pass 36
+
+Audit all 31 maps using the [spawn register](materials/vehicle-maps.tsv). Of 140 fleet entries, seven road wrecks and now seven burnt armour entries have new finishes. Keep all 14 open for close-range review. The [model register](materials/fleet.tsv) records the outstanding defects. Five burnt armour types occur on the ground in 12 maps. M15 also lists the 251 in its extra library requests. The long III is an alternate and the M10 tank under repair uses the intact F2.
+
+| Subject | Placed | Mobile in mission | Check |
+| --- | --- | --- | --- |
+| Panzer II F | M04 crossing | M04, M13, M14, M20 | Preserve the submerged deck. Check barrel, exposed drive and open hatch against ice and trees. |
+| Panzer III J | M09 | M19, M21 | Check the torn return, wheel contact and dark recess. The protected M19 tank resists the test blast. |
+| Panzer IV G | — | M09 ×3, M10 ×5 | Check both track runs, dropped gun, fighting compartment and displaced shoes. Repeated damage is still recognisable. |
+| Sd.Kfz. 231 | M10 | M16 | Check grille hinges and buckled wheels. Mudguards and fittings remain simple. |
+| Sd.Kfz. 251 | M20 | M06, M07, M11 ×2, M19 ×2 | Examine empty seat frames, dashboard and steering wheel in shade. The floor is still sparse. |
+
+**Framings.** Match camera, time and resolution on the four placed wrecks and 21 mobile subjects. Compare `~/placement-audit-screenshots/armour36/` (placed), `strike36/` (bomb and 24 seconds of simulation) and `reserve36/` (visual-only wreck in the starting position). The reserve images allow inspection where a test bomb ends the mission, crew prevent a shoulder capture or protection stops the hit. They do not demonstrate a kill. Compare `-before.png` and `-final.png`. The gallery at `/workspace/graphics-proof/36-armour/` includes the first dark turret and over-repeated plating.
+
+**Geometry and materials.** At 1.45 display zoom the projected link pitch is about seven reference pixels. A 10% hysteresis band and 0.2 s complementary mask preserve the outline through the transition. Both levels retain the opening, gun angle, tipped rims and dropped chain. The seven near meshes have fewer than 60,000 triangles apiece and their distant versions stay below 6,500. Use a single [burned steel set](materials/README.md#heat-damage-on-armoured-vehicles) in place of separate large paint atlases. The six source images cost 1.50 credits. No change to impact, blast, movement or gameplay measurements.
+
 ### Credit ledger
 
 Billing is per source, shared across all rows that use it. The first tile and effects sources cost 0.5 Higgsfield credit each. The face studies cost 0.12 each. No game captures, retries of read-only status checks or local derivatives are billed.
@@ -180,8 +196,12 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Desert ground | Sand, gravel, hardpack and sandstone for the next pass | 1 | 980.33 |
 | Snow and shore | Wind crust, gneiss, wet sand and limestone for the next pass | 1 | 979.33 |
 | Mission dispatch recovery | Reused 33 illustrations across the 31 pages | 0 | 979.33 |
+| Burnt armour | Four shape studies and two included surface scans | 1.5 | 977.83 |
 
 ### Shot rotation
+
+36 moves from the M04 crossing to M09 camp, M10 wheels and M20 troop compartment. Next compare vision cones on varied ground and cover, then the main menu and the M08/M11 terrain work. Retain the follow-ups for rock, beaches, foliage, characters, barrels, intact armour and watercraft.
+
 
 29 resumes after the road fleet. Review the dam, Maradah, Paris, canal, training and lights-out waterfront, then both widths for the full roster. Next compare the burnt Panzer II, III and IV families, including both placed wrecks and combat losses. Revisit M08 and M11 terrain after armour.
 

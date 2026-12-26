@@ -35,6 +35,7 @@ import { sharedLibTexture, isLibTexture, isLibImage, gltfClonedImages } from './
 import { cabDetail, fitLorryCab } from './lorry-cab.js';
 import { fitRoadWheels, wheelDetail } from './road-wheels.js';
 import { vehicleFinish } from './vehicle-finish.js';
+import { armourDamage, armourWreck } from './armour-wreck.js';
 import { fitWreckPanels } from './salvage.js';
 import { raftFloorFix } from './raft-hull.js';
 import { raftPaddleFix } from './paddle.js';
@@ -80,8 +81,8 @@ class SharedTextures {
 }
 
 /** A GLTFLoader whose LoadingManager rewrites texture URLs for an armour paint swap (null = none). */
-function loaderFor(swap) {
-  const key = swap ? swap.join('>') : '';
+function loaderFor(swap, stripped) {
+  const key = stripped ? 'stripped' : swap ? swap.join('>') : '';
   if (V.loaders.has(key)) return V.loaders.get(key);
   const mgr = new THREE.LoadingManager();
   if (V.manager?.onError) mgr.onError = V.manager.onError;
@@ -89,7 +90,10 @@ function loaderFor(swap) {
   const l = new GLTFLoader(mgr);
   l.setMeshoptDecoder(MeshoptDecoder);
   l.register(keepEncodedImages); // decoded images leave page memory once on the GPU (engine/texture-memory.js)
-  l.register((parser) => new SharedTextures(parser));
+  // A charred shell uses one set of metric maps. Avoid decoding both
+  // atlas sizes and five paint channels that never reach the screen.
+  if (stripped) l.register(() => ({ name: 'SHADOW_bare_plate', loadTexture: async () => null }));
+  else l.register((parser) => new SharedTextures(parser));
   V.loaders.set(key, l);
   return l;
 }
@@ -238,11 +242,12 @@ function loadLod(model, i, swap) {
   const file = V.manifest.models[model]?.lods[i];
   if (!file || !isBrowser()) { V.gltf.set(key, null); return Promise.resolve(null); }
   const url = V.base + 'models/vehicles/' + file, snow = snowWindingFile(`vehicles/${file}`);
-  const p = loaderFor(swap).loadAsync(url).then((g) => {
+  const stripped = armourWreck(model);
+  const p = loaderFor(swap, stripped).loadAsync(url).then((g) => {
     if (snow) restoreSnowWinding(g); // a snow map: the file as master drew it (art/snow-winding.js), before anything reads it
     registerAuthoredWinding(g); // gameplay measures the authored triangles (art/gameplay-winding.js), before any fixup
     const road = file.startsWith('cars_moto/');
-    prepareScene(g.scene, road);
+    prepareScene(g.scene, road || stripped);
     SCENE_FIXES[model]?.(g.scene);
     clothSides(g.scene); // (after canvasNear: its own canvas clones are the ones drawn)
     if (NUDGE_MODELS.test(model)) nudgeCoplanar(g.scene);
@@ -251,7 +256,8 @@ function loadLod(model, i, swap) {
     if (road && i === 0) fitLorryCab(g.scene, model);
     if (road && i === 0) fitWreckPanels(g.scene, model);
     const wheels = road && i === 0 && fitRoadWheels(g.scene, model);
-    if (road) vehicleFinish(g.scene, model, deps);
+    if (stripped) armourDamage(g.scene, model, i === 0);
+    if (road || stripped) vehicleFinish(g.scene, model, deps);
     if (wheels) wheels();
     V.deps.set(key, deps);
     touch(deps);
@@ -271,9 +277,10 @@ function loadLod(model, i, swap) {
 
 const shippedLods = (model) => (V.manifest.models[model]?.lods || []).map((f, i) => (f ? i : -1)).filter((i) => i >= 0);
 
-/** Load every shipped LOD + the sidecar of a model (on mobile, LOD0 only to avoid duplicate AO/mesh buffers in unified RAM). */
+/** Phones skip duplicate AO atlases. Bare armour shares one map set at
+ * both distances, so keep its small tactical mesh even on mobile. */
 async function loadModel(model, swap, lods = null) {
-  const list = lods || (isMobileDevice() ? [0].filter((i) => V.manifest.models[model]?.lods?.[i]) : shippedLods(model));
+  const list = lods || (isMobileDevice() && !armourWreck(model) ? [0].filter((i) => V.manifest.models[model]?.lods?.[i]) : shippedLods(model));
   await Promise.all([loadMeta(model), ...(list.length ? list : shippedLods(model)).map((i) => loadLod(model, i, swap))]);
 }
 
@@ -423,7 +430,7 @@ function buildInstance(model, swap, meta) {
     if (WHEEL_KINDS.has(def.kind)) wheels.push(p);
   }
   const tracks = [];
-  for (const t of meta?.tracks || []) {
+  for (const t of armourWreck(model) ? [] : meta?.tracks || []) {
     const out = [];
     for (const l of lods.values()) { const n = l.getObjectByName(t.node); if (n) ownTrackMaterials(n, out); }
     tracks.push({ def: t, texs: out, offset: 0 });
@@ -433,7 +440,11 @@ function buildInstance(model, swap, meta) {
   const sockets = {};
   for (const s of mk(meta?.sockets)) sockets[s.name] = s;
   // (`partList`: the parts in the map's order, walked every tick by drive / driveRods without an iterator)
-  return { model, root, lods, parts, partList: [...parts.values()], wheels, tracks, texs, meta, sockets, muzzles: mk(meta?.muzzles),
+  // Wrecks keep the opening and the asymmetric running gear in both
+  // bands. Wait until a link spans ~7 reference pixels for individual
+  // pins and studs. Use the same hysteresis and fade as the live vehicle.
+  const detailEdge = armourWreck(model) ? 1.45 : undefined;
+  return { model, root, lods, detailEdge, parts, partList: [...parts.values()], wheels, tracks, texs, meta, sockets, muzzles: mk(meta?.muzzles),
     emitters: mk(meta?.emitters), lights: mk(meta?.lights), contacts: mk(meta?.contacts), odo: 0, lod: -1 };
 }
 
@@ -621,7 +632,10 @@ export function createVehicleVisual(type, opts = {}) {
     for (const x of [S.intact, S.wreck]) if (x) x.root.visible = x === S.cur;
     if (S.cur?.detail && V.live.has(h)) V.details.set(h, S.cur.detail);
     else V.details.delete(h);
-    if (S.cur) selectVehicleLod(S.cur, S.zoom, edge);
+    // A placed wreck has its body stamped before the first view. Preserve
+    // the original choice of measurement mesh, down to M20's cell order.
+    // Only the subsequent camera updates need its new detail threshold.
+    if (S.cur) selectVehicleLod(S.cur, S.zoom, opts.destroyed ? edge : S.cur.detailEdge ?? edge);
   };
   const make = async (model, swap) => {
     await loadModel(model, swap);
@@ -644,7 +658,7 @@ export function createVehicleVisual(type, opts = {}) {
     get hasWreck() { return !!(r.wreck || builder); },
     async setDestroyed(on = true) {
       // A procedural wreck may clone the intact meshes right here.
-      if (S.cur?.fading) selectVehicleLod(S.cur, S.zoom, edge);
+      if (S.cur?.fading) selectVehicleLod(S.cur, S.zoom, S.cur.detailEdge ?? edge);
       S.destroyed = on;
       if (on && builder) {
         // (no await on this path: the swap is done when the call returns — a blast's tick, the warm-up's frame)
@@ -690,7 +704,7 @@ export function createVehicleVisual(type, opts = {}) {
     },
     setZoom(z, dt) {
       S.zoom = z;
-      if (S.cur) selectVehicleLod(S.cur, z, edge, dt);
+      if (S.cur) selectVehicleLod(S.cur, z, S.cur.detailEdge ?? edge, dt);
     },
     /** Parked model: one draw per material per LOD (see mergeParked). */
     mergeParked() {
