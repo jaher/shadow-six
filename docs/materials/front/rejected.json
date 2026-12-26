@@ -1,0 +1,38 @@
+[
+  {
+    "provider": "Higgsfield MCP",
+    "model": "nano_banana_3",
+    "utc": "2026-12-26T18:41:04.176407+00:00",
+    "credits": 0,
+    "original": {
+      "file": "base-snow.png",
+      "bytes": 7747713,
+      "sha256": "735b4e0413450531898d1a29e3fe61950af53d517fab05e6937d15a4b4ec2440"
+    },
+    "prompt": "Remake the attached 3D reference as a real location, a full frame photoreal high-end aerial still from an epic World War II film. Maintain the original 16:9 frame, perspective and PRECISE screen layout of large objects, streets, ground levels and skyline in every detail, because animation will line up to these. No change of camera, no crop, no tilt. A small occupied fishing port on the Norwegian coast in 1941, during the blue hour just as the sun breaks from behind the mountains on the left, golden light on the uppermost roofs contrasting with glacial blues. A white weather-stained lighthouse with a muted red band on the right. Clear the road by its base. Snow crust, fresh ruts, weathered red and ochre wooden sheds with slate roofs, frosted pines, dense cables on the dark iron dock crane at left. Preserve the two close steel submarines and the horizon; sharply focused rivets, bollards, metal rails and snow dust on decks. Oily icy midnight-blue fjord, moving ripples and broken reflections, low mist behind distant islands, deep mountain valleys JUST visible in the distance through diffused light. Apply modern cinematic film colour with balanced natural greens, muted gold sun, rich cool blue shadows and tiny sharp tactile details in the landscape visible all the way into the distance. Clear pale luminous daytime sky across the top 15 percent of the frame. Convey a tense and secretive atmosphere without adding an explosion or battle. Empty of people, ground vehicles and aircraft, NO text, watermarks, flags, titles, borders, graphics, linework, sepia, tourist postcard feel, collage, toy models, tilt shift, defocus, low-poly, illustration, or game rendering.",
+    "reference": {
+      "revision": "bcc78a386a1475bd48bd331df5460ec0c4600faa",
+      "path": "assets/ui/diorama/snow.webp",
+      "sha256": "f259b7afccd59845fc783c8efc70415af443a05c8e9678e3eb01101a980a5e35"
+    },
+    "reason": "Missing half-track on the left wharf"
+  },
+  {
+    "provider": "Higgsfield MCP",
+    "model": "nano_banana_3",
+    "utc": "2026-12-26T18:41:02.376143+00:00",
+    "credits": 0,
+    "original": {
+      "file": "base-temperate.png",
+      "bytes": 7334229,
+      "sha256": "a98b0a987c0aa136c60d6c51ec3876bb168325680330b8d62449d92421fd9a08"
+    },
+    "prompt": "Remake the attached 3D reference as a real location, a full frame photoreal high-end aerial still from an epic World War II film. Maintain the original 16:9 frame, perspective and PRECISE screen layout of large objects, streets, ground levels and skyline in every detail, because animation will line up to these. No change of camera, no crop, no tilt. Lowland northern France just after rain, early autumn 1944. First rays of dawn on the banks of a winding river. Preserve all THREE dark painted iron railway truss spans and their diagonal braces across the foreground river at their exact screen positions, pale stone piers rising from lively green-blue water, narrow grassy island. Match the empty paths on both banks. Wet timber, rich damp earth, a weathered farmhouse on the left, natural mature plane trees and shrubs, rough partly harvested fields, long bands of wispy low mist catching muted amber beams. A few warm points from village windows. Painterly depth created by ACTUAL sunlight on atmospheric vapour. Apply modern cinematic film colour with balanced natural greens, muted gold sun, rich cool blue shadows and tiny sharp tactile details in the landscape visible all the way into the distance. Clear pale luminous daytime sky across the top 15 percent of the frame. Convey a tense and secretive atmosphere without adding an explosion or battle. Empty of people, ground vehicles and aircraft, NO text, watermarks, flags, titles, borders, graphics, linework, sepia, tourist postcard feel, collage, toy models, tilt shift, defocus, low-poly, illustration, or game rendering.",
+    "reference": {
+      "revision": "bcc78a386a1475bd48bd331df5460ec0c4600faa",
+      "path": "assets/ui/diorama/temperate.webp",
+      "sha256": "09de033702196bfa2c0189ab51eae238b6871df323462f3f9cc5cd2029c20070"
+    },
+    "reason": "Missing sandbag position by the bridge"
+  }
+]

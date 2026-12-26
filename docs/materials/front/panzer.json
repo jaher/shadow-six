@@ -1,0 +1,22 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T18:39:19.282648+00:00",
+  "credits": 0,
+  "original": {
+    "file": "raid-panzer.png",
+    "bytes": 6555732,
+    "sha256": "352d78dafc8894c825390189aa14f5f885b81ff1eba783d0ff19fc27d29f174a"
+  },
+  "master": {
+    "file": "panzer.webp",
+    "bytes": 938180,
+    "sha256": "aaff420e0b463debeb3d5a18ad54dec0835c841d8fd65372eefa2a1e97d1bd46"
+  },
+  "prompt": "Rephotograph this exact layout as an epic photorealistic period feature film establishing shot. Preserve the camera projection, horizon height, and exact position, dimensions, orientation and outline of the single 1943 Panzer IV on the horizon lower right. Its tracks rest 84 percent down the frame. Its hull stretches from 59 to 81 percent across the canvas. Barrel points right. It is struck, blackened and silent with a subtle orange glow through hatch seams. No flames, smoke plume, sparks or flare over the vehicle: all fire and smoke are added separately later. Improve into a real practical period tank, detailed interlocking tracks, scorched steel plates and rolled edges in dramatic edge light. Near the horizon sun breaks through amber dust and burnt sienna clouds behind it, softly illuminating low haze over undulating scarred and muddy fields, a few ragged fence posts at far left and a wet rutted road at the bottom reflecting the sky. The top 60% of this composition is a stunning ocean of stormy blue charcoal clouds lit from below. Subtle photographic halation in very bright edges, rich black point, deep cool shadows, quiet center. No humans, planes, graphics, type, watermark, UI, illustration or miniature look.",
+  "reference": {
+    "revision": "bcc78a386a1475bd48bd331df5460ec0c4600faa",
+    "path": "assets/ui/keyart/sky-1600.webp",
+    "sha256": "6aa668d079e89c91a308a5a798a53b5595613b9378e63ed98ecb0743721de1b6"
+  }
+}

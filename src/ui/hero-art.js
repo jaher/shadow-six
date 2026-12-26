@@ -1,9 +1,9 @@
 /**
- * The title splash hero (S03 key art, tools/ui/keyart/herohd): an offline Cycles render shipped in four heights,
+ * The title splash hero (S03 key art, tools/ui/keyart/front.py): Higgsfield plates packaged in four heights,
  * 2:3, as AVIF with a WebP fallback. The splash shows it at the full viewport height (styles/menus.css .bt-l.hero), so
  * the variant is the smallest one at least as tall as the viewport in device pixels, capped at the 2700 px master:
  * a 1080p screen gets 1350, 1440p 1800, 4K (and phone portrait, ~2400 px) 2700. Behind him, the background plate
- * (the burning tank in its field over the sky, tools/ui/keyart/herohd/backdrop.py) comes in two widths; sky.svg is
+ * (the burning tank in its field over the sky, tools/ui/keyart/front.py) comes in two widths; sky.svg is
  * the fallback of both.
  * @module ui/hero-art
  */
@@ -13,17 +13,17 @@ export const HERO_HEIGHTS = [900, 1350, 1800, 2700];
 
 /**
  * The head in the art (beret top to chin, the beret's overhang to the far ear), as fractions of the image (0..1, y
- * down; tools/ui/keyart/herohd/facebox.py): the splash layout
+ * down, measured on the keyed image). The splash layout
  * keeps the wordmark, tagline and prompt off it (tests/ui-hero.test.mjs).
  */
-export const HERO_FACE = { x0: 0.362, y0: 0.16, x1: 0.608, y1: 0.338 };
+export const HERO_FACE = { x0: 0.351, y0: 0.164, x1: 0.602, y1: 0.374 };
 
 /**
  * The figure's silhouette, row by row: 24 bands down the image, each the [x0, x1] fractions of its opaque span (null:
  * empty), measured on the art's alpha. The splash's Spitfires keep their bursts out of it on every form factor
  * (splash-planes.js).
  */
-export const HERO_ROWS = [null, null, null, null, [0.412, 0.583], [0.15, 0.588], [0.157, 0.593], [0.167, 0.582], [0.175, 0.72], [0.2, 0.798], [0.178, 0.82], [0.148, 0.827], [0.15, 0.83], [0.148, 0.83], [0.183, 0.815], [0.29, 0.815], [0.223, 0.813], [0.218, 0.813], [0.21, 0.818], [0.207, 0.822], [0.208, 0.82], [0.222, 0.803], [0.277, 0.722], [0.277, 0.722]];
+export const HERO_ROWS = [null, null, null, [0.491, 0.527], [0.39, 0.594], [0.359, 0.595], [0.352, 0.593], [0.381, 0.798], [0.382, 0.821], [0.278, 0.803], [0.243, 0.793], [0.226, 0.811], [0.215, 0.827], [0.208, 0.842], [0.196, 0.847], [0.178, 0.863], [0.186, 0.864], [0.184, 0.842], [0.184, 0.839], [0.178, 0.827], [0.175, 0.817], [0.169, 0.811], [0.177, 0.809], [0.228, 0.777]];
 
 /**
  * @param {number} cssHeight viewport height in CSS px

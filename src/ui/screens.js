@@ -17,7 +17,7 @@ import { rankName } from '../core/scoring.js';
 import { hasQuickSave } from '../save.js';
 import { el } from './dom.js';
 import { photoPrint, passwordCells, typeField, stamp, nameTape } from './menu-kit.js';
-import { profileNameChar, rankLabel } from './menu-model.js';
+import { loadingPhotos, profileNameChar, rankLabel } from './menu-model.js';
 import { catalogueEntry } from './catalogue.js';
 import { lightsOutPane } from './lights-out-art.js';
 import { CREDITS_INTRO, CREDITS_SECTIONS } from './credits-data.js';
@@ -80,6 +80,7 @@ export class Screens {
 
   mainSpec() {
     const hud = this.hud, inM = this.inMission;
+    const select = () => this.map.open(this.flow?.campaign || 'BEL');
     return {
       id: 'main',
       title: 'MAIN MENU',
@@ -96,8 +97,19 @@ export class Screens {
       // in mission: Esc / R / right-click / pad B resume; no RESUME row is added (contract item 8)
       hints: inM ? [['Escape', '(R)ESUME'], ['Enter', 'SELECT'], ['ArrowUp', 'MOVE']] : [['Enter', 'SELECT'], ['ArrowUp', 'MOVE']],
       onBack: inM ? () => hud.menus.close(true) : () => false,
-      keys: inM ? { KeyR: () => hud.menus.close(true) } : { KeyC: () => this.continueCampaign(true) }, // (R)ESUME / (C)ONTINUE
-      render: (box, kit, card) => this._profileTab(card),
+      keys: inM ? { KeyR: () => hud.menus.close(true) } : { KeyC: () => this.continueCampaign(true), KeyM: select }, // (R)ESUME / (C)ONTINUE
+      render: (box, kit, card) => {
+        if (inM) return;
+        el('div', 'mk-front-brand', box, 'SHADOW SIX');
+        const route = el('button', 'mk-route', card);
+        route.type = 'button';
+        route.setAttribute('aria-keyshortcuts', 'M');
+        el('span', 'mk-route-icon', route).setAttribute('aria-hidden', 'true');
+        el('span', null, route, 'MISSION SELECT');
+        el('kbd', null, route, 'M').setAttribute('aria-hidden', 'true');
+        route.addEventListener('click', select);
+        this._profileTab(card);
+      },
       onStart: inM ? () => hud.menus.close(true) : () => this.continueCampaign(true),
     };
   }
@@ -209,7 +221,21 @@ export class Screens {
         { label: 'LIGHTS OUT', id: 'BCD', onSelect: () => this.openLightsOut() },
         { label: 'EXIT', onSelect: () => this.kit.pop() },
       ],
-      detail: (r, pane) => (r.id === 'BCD' ? lightsOutPane(pane, this.lightsOutInfo()) : false),
+      detail: (r, pane) => {
+        if (r.id === 'BCD') return lightsOutPane(pane, this.lightsOutInfo());
+        if (r.id !== 'BEL' || this.inMission) return false;
+        const next = this.nextMission(this.flowOf('BEL'));
+        const op = catalogueEntry(next?.id || 'm01');
+        if (!op) return false;
+        const print = photoPrint(pane, { src: loadingPhotos(op.id)[0], clip: true });
+        print.classList.add('mk-campaign-print');
+        print.querySelector('img').onerror = () => { print.hidden = true; };
+        const note = el('div', 'card', pane);
+        el('b', null, note, `MISSION ${op.n} · ${op.title.toUpperCase()}`);
+        el('div', null, note, op.place);
+        el('div', null, note, op.date);
+        return true;
+      },
     });
   }
 
@@ -441,7 +467,8 @@ export class Screens {
         if (extra) el('span', 'lic', p, extra);
       }
     };
-    el('div', 'mk-wm mk-rollmark', sc).setAttribute('aria-label', 'SHADOW SIX');
+    if (this.inMission) el('div', 'mk-wm mk-rollmark', sc).setAttribute('aria-label', 'SHADOW SIX');
+    else el('div', 'mk-rollmark', sc, 'SHADOW SIX');
     sect('SHADOW SIX', [['GAME, CODE AND TEXT', 'The SHADOW SIX team, built with Claude'], ['ENGINE', 'three.js (MIT licence)']]);
     sect('A TRIBUTE TO', TRIBUTE);
     const byTitle = Object.fromEntries(CREDITS_SECTIONS.map((s) => [s.title, s]));

@@ -180,6 +180,17 @@ The [coverage table](materials/vision.tsv) counts every enemy with a sight profi
 - **Mesh.** Count each of the 83,385 sample locations once if either the presence of the sector or its near band differs from the corresponding standing or crawling test. The CPU check used to accept a span at E01 ct1 rounded to a single point even though the GPU skipped it. Excluding those reduces the count by 41. Changes to the drape account for the remaining net reduction of 22. All 134 remaining disagreements have a different band, block or elevation in the eight samples 25 cm around the point. These include two new cases at M07 e11. Retain the empty windows at six E08 elevated posts on both versions. Review cliffs and walls in M21 and M12 first.
 - **Screen.** Compare the M15 market kerb, lamp, boots and river at the three distances, M03 bank against rock and snow, M11 overlapping guards, M07 rails, M16 tree cover, M21 elevated levels, M04 coast and E02 night. The offscreen depth check works in the main view. The magnifier, split canvas and guards with different alert colours still use direct stencil draws. Subpixel glints can persist on small toes and wire. The M15 sentry's hem intersects his legs in a close cutaway. Keep the failed street and snow trials in the gallery.
 
+### Title and front end • pass 38
+
+| Asset and scope | Status | Verification and next check |
+| --- | --- | --- |
+| Title portrait and field | Improved | [Six retained sources](materials/front). Inspect the brow, sling matte and tank fire from 720p to 4K. The portrait is a cutout and does not upgrade the playable face. Check the rifle edge at high contrast. |
+| Snow, crossing, desert and harbour | Improved | Look for the restored half-track and sandbags. Check animated formations and infantry separately. The old ground masks still approximate the edges of the new fine scenery. |
+| Main, new user, campaigns, options and credits | Improved | Hit-test Main and Mission Select at five sizes. Try a previous operation, narrow portrait, short landscape and the Exit row. Small settings lists scroll. The folded and cover sizes are browser viewports. |
+| In-mission screen and world | Separate | Pause, mission cartography and gameplay share no new campaign controls. The 31 dispatches keep their own key art. Returning to terrain and rock in pass 35. |
+
+Compare the paired captures in `~/placement-audit-screenshots/menu38/`. Use `{desktop,fold,phone,land}-{main,splash,newgame,single,lights,bel,tut,options,credits,first,name,map,main-temperate,main-coast,main-desert}-{before,proof}.png`. Main defaults to snow. The additional `-dgx.png` frames are from GUI Firefox. Earlier attempts and sources stay in `/workspace/graphics-proof/38-front/`.
+
 ### Credit ledger
 
 Billing is per source, shared across all rows that use it. The first tile and effects sources cost 0.5 Higgsfield credit each. The face studies cost 0.12 each. No game captures, retries of read-only status checks or local derivatives are billed.
@@ -206,8 +217,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Mission dispatch recovery | Reused 33 illustrations across the 31 pages | 0 | 979.33 |
 | Burnt armour | Four shape studies and two included surface scans | 1.5 | 977.83 |
 | Sight overlays | Computed from sight rays and scene depth | 0 | 977.83 |
+| Title and four theatres | Six accepted sources and two rejected drafts | 1.50 | 976.33 |
 
 ### Shot rotation
+
+38 covers the title portrait, four theatres, fold controls, campaign previews, settings and credits. Next compare M08 dunes and walls with M11 plateau, M09 yard, M10 ramp and M12 tracks.
 
 37 follows the M03 rock toe to the M15 market, M11 compound and E02 sentries. Next compare the title, operation list and preferences on wide, folded and portrait displays. Return to the M08 ridges and M11 roads.
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Bake alternate engine stills to --raw for review and the
- * B1s theatre backdrops (§1.10: assets/ui/diorama/<theater>.webp) from the real engine: each mission loaded at the
+ * Bake alternate mission and theatre stills to --raw for review. The runtime assets come from
+ * tools/ui/dispatch.mjs and tools/ui/keyart/front.py. This captures the
+ * B1s theatre backdrops from the real engine: each mission loaded at the
  * ultra preset in headless GPU Chromium (?test=1), settled, then framed on its signature spot by a low three-quarter
  * perspective camera (tools/ui/still-camera.js; the shots are in tools/ui/loading-shots.mjs). Rendered at 2× the
  * output size, then graded to the briefing's photo-print look and downsampled by tools/ui/grade_stills.py.
@@ -51,7 +52,7 @@ if (trials) {
   }
 } else {
   for (const [id, shot] of Object.entries(SHOTS)) if (want(id)) jobs.push({ key: id, mission: id, shot, size: MISSION_SIZE, kind: 'mission', out: join(RAW, `${id}.webp`) });
-  for (const [th, shot] of Object.entries(THEATRES)) if (want(th)) jobs.push({ key: `theatre-${th}`, mission: shot.mission, shot, size: BACKDROP_SIZE, kind: 'backdrop', out: join(ROOT, 'assets/ui/diorama', `${th}.webp`) });
+  for (const [th, shot] of Object.entries(THEATRES)) if (want(th)) jobs.push({ key: `theatre-${th}`, mission: shot.mission, shot, size: BACKDROP_SIZE, kind: 'backdrop', out: join(RAW, `theatre-${th}.webp`) });
 }
 if (!jobs.length) { console.log('nothing to bake (unknown ids?)', names); process.exit(1); }
 

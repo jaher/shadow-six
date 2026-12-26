@@ -1,13 +1,14 @@
 /**
  * LIGHTS OUT, our own expansion campaign (internal id 'BCD'): its detail pane on the SINGLE PLAYER campaign choice and
- * on the LIGHTS OUT card (docs/menus-art-direction.md S06a). An original night print drawn here as inline SVG (no image
- * file, nothing from the 1998/1999 games): a hooded field lamp going dark over a harbour under an Alpine ridge, six
+ * on the LIGHTS OUT card (docs/menus-art-direction.md S06a). The E01 dispatch art with the campaign stencil.
+ * The original ink illustration doubles as an offline fallback: a hooded field lamp going dark over a harbour under an Alpine ridge, six
  * figures filing along the quay, LIGHTS OUT sprayed through a stencil. Below it the typed card: 8 MISSIONS ·
  * 1943–1945 · CAREER STARTS AT MAJOR · n OF 8 READY.
  * @module ui/lights-out-art
  */
 
 import { el } from './dom.js';
+import { loadingPhotos } from './menu-model.js';
 import { CLIP_SVG } from './menu-kit.js';
 
 let uid = 0;
@@ -41,7 +42,7 @@ export function lightsOutSVG() {
     .map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 0.55 : 0.85}" opacity="${0.35 + (i % 4) * 0.12}"/>`).join('');
   const letters = TITLE.map(([ch, x], i) => `<text x="${x}" y="64" transform="rotate(${((i * 37) % 7) - 3} ${x} 52)">${ch}</text>`).join('');
   const bridges = BRIDGES.map((x) => `<rect x="${x - 0.9}" y="34" width="1.8" height="34" fill="#000"/>`).join('');
-  return `<svg class="mk-lo-svg" viewBox="0 0 320 180" role="img" aria-label="Lights Out: a field lamp going dark over a night harbour under the Alps, six men filing along the quay">
+  return `<svg class="mk-lo-svg" viewBox="0 0 320 180" role="img" aria-label="Lights Out campaign">
 <defs>
   <linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#04070b"/><stop offset=".62" stop-color="#121c29"/><stop offset="1" stop-color="#22303d"/></linearGradient>
   <linearGradient id="${id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1922"/><stop offset="1" stop-color="#03060a"/></linearGradient>
@@ -71,6 +72,8 @@ export function lightsOutSVG() {
 <path d="M55 79 h14 l3.5 9 h-21z" fill="#05080b" stroke="#2a3644" stroke-width=".6"/>
 <circle cx="64" cy="90.5" r="7" fill="url(#${id}g)"/>
 <ellipse cx="64" cy="89.4" rx="2.4" ry="1.4" fill="#ffcf86" opacity=".9"/>
+<image href="${loadingPhotos('e01')[0]}" width="320" height="180" preserveAspectRatio="xMidYMid slice"/>
+<rect x="0" y="22" width="320" height="62" fill="#09171c" opacity=".63"/>
 <g font-family="Staatliches, Oswald, 'Arial Narrow', sans-serif" font-size="34" text-anchor="middle" letter-spacing="0" mask="url(#${id}m)">
   <g fill="#e8dca0" filter="url(#${id}b)" opacity=".28">${letters}</g>
   <g fill="#e8dca0" filter="url(#${id}r)" opacity=".94">${letters}</g>

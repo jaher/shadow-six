@@ -452,8 +452,12 @@ export class MenuKit {
     else if (kind === 'bind') b.append(cap(r.value ?? '—', 'mk-bindcap'));
     else if (r.value != null) el('span', 'mk-value', b, `: ${r.value}`);
     if (r.sub) el('span', 'mk-sub', b, r.sub);
-    b.addEventListener('pointerenter', (e) => {
-      if (e.pointerType === 'mouse' && this.device !== 'touch') this.focus(i, { via: 'mouse' });
+    // ScrollIntoView and a returning card can move a row under a stationary
+    // pointer. Keep the keyboard or pad selection until the mouse moves.
+    const front = this.layer.dataset.bg === 'frontend';
+    b.addEventListener(front ? 'pointermove' : 'pointerenter', (e) => {
+      const hover = front || this.device !== 'touch';
+      if (e.pointerType === 'mouse' && hover) this.focus(i, { via: 'mouse' });
     });
     b.addEventListener('click', (e) => {
       e.stopPropagation();

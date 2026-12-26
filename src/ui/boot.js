@@ -1,8 +1,8 @@
 /**
  * Boot (docs/menus-art-direction.md S01, S03 + amendments A5, B10, B12): the fan-tribute disclaimer on black paper,
  * our 16 mm film-leader ident (3·2·1 sweep, burn-through to the embossed emblem and wordmark), then the title splash:
- * one frontal hero in three parallax layers before the burning emplacement, a distant bomber formation that now
- * and then crosses the sky and puts a small stick of bombs on the far field (splash-planes.js), ≤ 30 embers, the worn wordmark, the red
+ * one frontal hero in three parallax layers before the burning tank, a distant bomber formation that now
+ * and then crosses the sky and puts a small stick of bombs on the far field (splash-planes.js), ≤ 30 embers, the ivory wordmark, the amber
  * tagline and "LOADING…" over a filling brass rule that turns into a pulsing "PRESS ANY KEY". The first input also
  * unlocks Web Audio and fades the menu loop in (B10). S02 (the newsreel) hooks in here once its film exists.
  * @module ui/boot
@@ -195,14 +195,14 @@ export class Boot {
         e.style.cssText = `--x:${(i * 37) % 100}%;--d:${2.4 + ((i * 13) % 17) / 6}s;--delay:${-((i * 7) % 23) / 5}s;--dx:${((i * 29) % 21) - 10}px`;
       }
     }
-    // the hero: an offline Cycles render (tools/ui/keyart/herohd) in four heights, AVIF with a WebP fallback, the
+    // the hero: a keyed studio portrait (tools/ui/keyart/front.py) in four heights, AVIF with a WebP fallback, the
     // smallest one at least as tall as the viewport in device pixels (hero-art.js); a resize (rotation, fullscreen)
     // only ever upgrades it; the SVG only if it fails to load
     const pic = el('picture', null, art);
     const avif = el('source', null, pic);
     avif.type = 'image/avif';
     const hero = el('img', 'bt-l hero', pic);
-    hero.alt = 'A commando stands before a burning gun emplacement';
+    hero.alt = 'A commando stands before a burning tank';
     hero.decoding = 'async';
     hero.addEventListener('error', () => {
       if (hero.src.endsWith('.svg')) return;
@@ -231,7 +231,7 @@ export class Boot {
     };
     watchDpr();
     const top = el('div', 'bt-top', sp);
-    const wm = el('div', 'mk-wm bt-wordmark', top); // worn-steel fill clipped to the wordmark outlines
+    const wm = el('div', 'bt-wordmark', top, 'SHADOW SIX');
     wm.setAttribute('role', 'img');
     wm.setAttribute('aria-label', 'SHADOW SIX');
     el('p', 'bt-tagline', top, 'SIX SPECIALISTS. BEHIND ENEMY LINES.');

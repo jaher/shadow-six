@@ -2,11 +2,10 @@
  * Menu backgrounds (docs/menus-art-direction.md §1.10 + amendments A2, B12, and the user's realistic front end,
  * 2026-11-08: "Main menu stills needs work, more realistic please airplanes dont look good there"):
  *  - 'frontend' B1: the theatre the profile last reached as a lit, cinematic three-quarter view with a band of sky
- *    (the theatre's still, assets/ui/diorama/<theater>.webp, baked from the engine by tools/ui/bake_mission_stills.mjs),
+ *    (the theatre's still, assets/ui/diorama/<theater>.webp, see tools/ui/keyart/front.py),
  *    in the front end's one filmic grade over the still's own balance (an SVG filter baked into its canvas once per
  *    still and size: no CSS filter on a full-screen layer), drifting in a slow Ken Burns (a CSS transform on the compositor: no frame of ours, and the
- *    3D view is not drawn at all behind it); a dark band behind the emblem and the menu column; the solid lit badge
- *    with its 30 s light sweep. Now and then soldiers fight on its ground, on the river with a Panzer IV crossing the
+ *    3D view is not drawn at all behind it); the menu column on a compass that also masks the action. Now and then soldiers fight on its ground, on the river with a Panzer IV crossing the
  *    bridge and firing on them (menu-ground.js: user, "Can we have rhe soldiers fighting and maybe a tank crossing the
  *    bridge shooting"), the title splash's Spitfires cross its sky and bomb its far ground (menu-bombers.js), and a few
  *    seconds after each pass Bf 109s and Spitfires fight in it (menu-dogfight.js: user, "Can we have a dog fight
@@ -62,11 +61,8 @@ export function menuGradeFilter(theater) {
   return id;
 }
 
-/**
- * The badge's disc in its own box (assets/ui/emblem-badge-height.svg, 640×480 r; tools/ui/make_emblem.py RING): the
- * centre as fractions of the box, the inner face's radius as a fraction of its width (158 × 1.02 of 1000 units, 2 per r).
- */
-export const DISC = { x: 0.5, y: 0.375, r: (158 * 1.02) / 2 / 640 };
+// Usable inner radius as a fraction of the square compass canvas.
+const DISC_RADIUS = 198 / 512;
 
 /** An inline SVG filter doing freeze()'s oxblood grade (luminance 54/183/19 ÷ 256 → oxbloodLUT), made once; its id. */
 let OX_FILTER = null;
@@ -128,7 +124,6 @@ export class Backdrop {
     this.frozen = el('canvas', 'bd-frozen', this.root);
     this.emblem = el('div', 'bd-emblem', this.root);
     this.emboss = el('canvas', 'bd-emboss', this.emblem);
-    this.sheen = el('div', 'bd-sheen', this.emblem);
     this.vig = el('div', 'bd-vig', this.root);
     this.stillImg = null;
     this.theater = null;
@@ -136,7 +131,7 @@ export class Backdrop {
     this._onResize = () => {
       clearTimeout(this._rsT);
       this._rsT = setTimeout(() => {
-        this._buildEmboss(); this._drawStill(); this._discLayout();
+        this._drawStill(); this._discLayout();
         for (const a of [this.dogfight, this.ground]) a.resized(this.planes.clientWidth, this.planes.clientHeight);
       }, 150);
     };
@@ -145,11 +140,15 @@ export class Backdrop {
     this._classMO?.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     document.fonts?.ready?.then(() => this._discSoon());
     window.addEventListener('resize', this._onResize);
-    this._buildEmboss();
     this._subs = [
       hud.game.events.on('mission:loading', () => {
         this.director.stop();
         // Release full-screen menu still/frozen 2D canvas backing stores before mission load allocates (~8-16 MB on mobile)
+        this.emboss.width = this.emboss.height = 1;
+        this.embossReady = false;
+        this.stillImg = null;
+        this.ready = false;
+        this.root.classList.remove('viewing');
         if (this.still) { this.still.width = 1; this.still.height = 1; delete this.still.dataset.url; }
         if (this.frozen) { this.frozen.width = 1; this.frozen.height = 1; this.frozen.classList.remove('on'); }
       }),
@@ -225,78 +224,71 @@ export class Backdrop {
     this.root.classList.add('viewing');
   }
 
-  /**
-   * The badge (assets/ui/emblem-badge-height.svg, laid out in 640×480 r: the raven over the ring, no plate) as a solid
-   * iron badge lit from the upper left — the parts' heights, a soft normal-map term, darkened grooves and a crisp
-   * bright "tin-plate" edge (A6) — over a soft drop shadow: the scene never shows through it (review of the realistic
-   * front end). Its highlight alone becomes the mask of the slow brass light sweep.
-   */
-  async _buildEmboss() {
-    const run = (this._embossRun = (this._embossRun || 0) + 1);
-    const r = (this.emblem.offsetWidth || 640 * Math.min(innerWidth / 640, innerHeight / 480)) / 640 * (this._embossK || 1);
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    const w = Math.max(64, Math.min(2048, Math.round(640 * r * dpr))), h = Math.round(w * 0.75);
-    const pr = w / 640; // px per r
-    let img = this._badgeImg;
-    if (!img) {
-      img = new Image();
-      img.src = 'assets/ui/emblem-badge-height.svg';
-      this._badgeImg = img;
+  /** The same pixels that mark the compass on screen tell the air and ground
+   * directors where it will obscure action. Draw once per size. */
+  _buildEmboss() {
+    const canvas = this.emboss;
+    const width = (this.emblem.offsetWidth || 512) * (this._embossK || 1);
+    const n = Math.min(1280, Math.ceil(width * Math.min(2, devicePixelRatio || 1)));
+    if (this.embossReady && canvas.width === n) return;
+    canvas.width = canvas.height = n;
+    const g = canvas.getContext('2d');
+    g.setTransform(n / 512, 0, 0, n / 512, n / 2, n / 2);
+    const ring = (r, color, w = 0) => {
+      g.beginPath();
+      g.arc(0, 0, r, 0, 2 * Math.PI);
+      if (w) { g.lineWidth = w; g.strokeStyle = color; g.stroke(); }
+      else { g.fillStyle = color; g.fill(); }
+    };
+    const brass = g.createLinearGradient(-183, -175, 160, 217);
+    for (const [p, color] of [[0, '#ecd098'], [.22, '#997449'], [.48, '#ebce8b'], [.7, '#896639'], [1, '#d7ae65']]) {
+      brass.addColorStop(p, color);
     }
-    try { await img.decode(); } catch { return; }
-    if (run !== this._embossRun) return;
-    const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-    const a = mk(), b = mk();
-    const ga = a.getContext('2d', { willReadFrequently: true }), gb = b.getContext('2d', { willReadFrequently: true });
-    ga.drawImage(img, 0, 0, w, h);
-    const blur = Math.max(1, 1.6 * pr);
-    gb.filter = `blur(${blur.toFixed(1)}px)`;
-    gb.drawImage(img, 0, 0, w, h);
-    let A, B;
-    try {
-      A = ga.getImageData(0, 0, w, h).data;
-      B = gb.getImageData(0, 0, w, h).data;
-    } catch { return; }
-    const out = new ImageData(w, h), hi = new ImageData(w, h);
-    const O = out.data, HI = hi.data;
-    const ks = 1 / (70 / blur), kc = 1 / 70; // soft / crisp gradient normalisers (0..255 height steps)
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1; x < w - 1; x++) {
-        const i = (y * w + x) * 4;
-        const dx = 4, dy = w * 4;
-        // light from the upper left: a slope rising toward +x / +y faces it
-        const s = ((B[i + dx] - B[i - dx]) + (B[i + dy] - B[i - dy])) * 0.3536 * ks;
-        const e = ((A[i + dx] - A[i - dx]) + (A[i + dy] - A[i - dy])) * 0.3536 * kc;
-        const lit = Math.min(1, Math.max(0, s)) * 0.11 + Math.min(1, Math.max(0, e)) * 0.2;
-        const cov = A[i + 3] / 255;
-        if (cov < 0.01) continue;
-        // solid gunmetal: the sunken disc behind the rows dark, the ring and the raven lighter; the soft relief lit
-        // from the upper left, grooves darkened, and a crisp brass-bright edge where a part faces the light (A6)
-        const edge = Math.min(1, Math.max(0, e)), groove = Math.min(1, Math.max(0, -e));
-        const v = (18 + 0.19 * A[i]) * (1 + 1.5 * Math.max(-0.6, Math.min(1, s))) * (1 - 0.45 * groove), hl = 160 * edge ** 1.2;
-        O[i] = Math.min(255, v + hl); O[i + 1] = Math.min(255, v * 1.01 + hl * 0.93); O[i + 2] = Math.min(255, v * 1.05 + hl * 0.76); O[i + 3] = Math.round(cov * 245);
-        if (lit > 0.01) { HI[i] = HI[i + 1] = HI[i + 2] = 255; HI[i + 3] = Math.round(Math.min(1, lit * 4) * 255); }
+    const face = g.createLinearGradient(0, -240, 0, 220);
+    face.addColorStop(0, 'rgba(31,44,43,.96)');
+    face.addColorStop(.4, 'rgba(15,24,23,.96)');
+    face.addColorStop(1, 'rgba(10,17,16,.94)');
+    ring(244, '#070d0cd9');
+    ring(241, brass, 1.4);
+    ring(237, '#847052', .8);
+    ring(234, face);
+    // A faint engraved compass rose under the controls. No texture fetch,
+    // animated highlights or extra compositor layers.
+    ring(174, '#d3b58320', .8);
+    ring(164, '#d3b58318', .7);
+    ring(96, '#d3b58316', .7);
+    for (let i = 0; i < 16; i++) {
+      g.save();
+      g.rotate(i * Math.PI / 8);
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(0, -193 + (i % 2 ? 66 : i % 4 ? 32 : 0));
+        g.lineTo(32 * side, -50);
+        g.lineTo(0, 0);
+        g.fillStyle = side === 1 ? '#d3b5830b' : '#060c0c46';
+        g.fill();
       }
+      g.restore();
     }
-    const c = this.emboss, solid = mk();
-    solid.getContext('2d').putImageData(out, 0, 0);
-    c.width = w;
-    c.height = h;
-    const gc = c.getContext('2d');
-    gc.filter = `blur(${(3 * pr).toFixed(1)}px) brightness(0)`;   // its drop shadow on the scene, lower right
-    gc.globalAlpha = 0.6;
-    gc.drawImage(img, 1.5 * pr, 2.5 * pr, w, h);
-    gc.filter = 'none';
-    gc.globalAlpha = 1;
-    gc.drawImage(solid, 0, 0);
-    const m = mk();
-    m.getContext('2d').putImageData(hi, 0, 0);
-    m.toBlob?.((blob) => {
-      if (!blob || run !== this._embossRun) return;
-      if (this._sheenURL) URL.revokeObjectURL(this._sheenURL);
-      this._sheenURL = URL.createObjectURL(blob);
-      this.sheen.style.setProperty('--sheen-mask', `url('${this._sheenURL}')`);
-    });
+    ring(218, '#b9a2777a', 1);
+    ring(214, '#dbc08828', .7);
+    for (let i = 0; i < 180; i++) {
+      g.save();
+      g.rotate(i * Math.PI / 90);
+      const major = i % 15 === 0;
+      g.fillStyle = major ? brass : '#d3be8d8a';
+      g.fillRect(major ? -1 : -.5, -233, major ? 2 : 1, major ? 12 : i % 5 ? 4 : 8);
+      if (i % 45 === 0) {
+        g.fillStyle = i === 0 ? '#e9874b' : brass;
+        g.beginPath();
+        g.moveTo(0, -248);
+        g.lineTo(6, -233);
+        g.lineTo(-6, -233);
+        g.fill();
+        g.fillRect(-1, -214, 2, 12);
+      }
+      g.restore();
+    }
     this.embossReady = true;
   }
 
@@ -330,8 +322,10 @@ export class Backdrop {
    */
   _discLayout() {
     const em = this.emblem, card = this.hud.kit?.card, list = card?.querySelector('.mk-box > .mk-list');
-    const plain = !!list && !list.hidden && list.children.length > 0 && !/\b(centred|wide|slots)\b/.test(list.className) && !list.querySelector('.opt');
-    if (this.mode !== 'frontend' || this.root.hidden || !plain || !em.offsetWidth) {
+    const plain = !!list && !card.matches('.mk-campaigns, .mk-options, .mk-tutorials') && !list.hidden && list.children.length > 0 && !/\b(centred|wide|slots)\b/.test(list.className) && !list.querySelector('.opt');
+    const showing = this.mode === 'frontend' && !this.root.hidden && plain;
+    em.classList.toggle('on', showing);
+    if (!showing || !em.offsetWidth) {
       list?.classList.remove('disc');
       this._seat(1, 0);
       this.disc = null;
@@ -347,8 +341,8 @@ export class Backdrop {
       list.style.gridTemplateRows = n % 2 ? `repeat(${half}, auto) auto` : `repeat(${half}, auto)`;
       if (n % 2) Object.assign(rows[n - 1].style, { gridColumn: '1 / span 2', gridRow: String(half + 1), justifySelf: 'center' });
     }
-    const W = this.root.clientWidth, H = this.root.clientHeight, ew = em.offsetWidth, eh = em.offsetHeight;
-    const cx = W / 2 + (DISC.x - 0.5) * ew, cy0 = H / 2 + (DISC.y - 0.5) * eh, r0 = DISC.r * ew, margin = Math.max(8, 0.08 * r0);
+    const W = this.root.clientWidth, H = this.root.clientHeight;
+    const cx = W / 2, cy0 = H / 2, r0 = DISC_RADIUS * em.offsetWidth, margin = Math.max(8, .06 * r0);
     const reach = () => { // the farthest row corner from the column's centre, and the column's height
       const lr = list.getBoundingClientRect(), mx = (lr.left + lr.right) / 2, my = (lr.top + lr.bottom) / 2;
       let m = 0;
@@ -366,7 +360,10 @@ export class Backdrop {
     const k = Math.max(1, (m + margin) / r0);
     // between the card's title and its foot: the disc slides down when the column would reach the title
     const t = card.querySelector('.mk-title')?.getBoundingClientRect();
-    const feet = [...card.querySelectorAll('.mk-footer, .mk-hints')].map((e) => e.getBoundingClientRect()).filter((q) => q.height);
+    // Reserve the note line even before a disabled option gains focus, so
+    // the menu doesn't jump and the explanation stays clear of the last row.
+    const foot = '.mk-footer, .mk-hints, .mk-route, [data-card=main] .mk-note, [data-card=newgame] .mk-note';
+    const feet = [...card.querySelectorAll(foot)].map((e) => e.getBoundingClientRect()).filter((q) => q.height);
     const top = t?.height ? t.bottom + margin : 0, bottom = Math.min(H, ...feet.map((q) => q.top)) - margin;
     let dy = Math.max(0, top - (cy0 - lh / 2));
     if (cy0 + dy + lh / 2 > bottom) dy = Math.max(top - (cy0 - lh / 2), bottom - lh / 2 - cy0);
@@ -378,12 +375,15 @@ export class Backdrop {
     this.disc = { cx, cy: cy0 + dy, r: r0 * k, k, fit };
   }
 
-  /** The badge grown by k about its disc and slid down by dy (px); its emboss is rebuilt sharper when it grows. */
+  /** Scale the dial about its centre and keep its marks crisp at the displayed size. */
   _seat(k, dy) {
     const em = this.emblem;
     if (k === 1 && !dy) { em.style.removeProperty('--disc-k'); em.style.removeProperty('--disc-dy'); }
     else { em.style.setProperty('--disc-k', k.toFixed(3)); em.style.setProperty('--disc-dy', `${dy.toFixed(1)}px`); }
-    if (Math.abs(k - (this._embossK || 1)) > 0.12) { this._embossK = k; this._buildEmboss(); }
+    if (em.classList.contains('on')) {
+      this._embossK = k;
+      this._buildEmboss();
+    }
   }
 
   /** The canvas filter grading this theatre's still (and the planes over it): its SVG grade, else the CSS one. */
@@ -414,18 +414,18 @@ export class Backdrop {
 
   /**
    * The screen as the dogfight seats a fight on it (dogfight-plan.js regionOf), in the scene's own CSS px (the Ken
-   * Burns drift is mapped out): its size, the still's cover, the badge over a 64-column grid (from the embossed badge
+   * Burns drift is mapped out): its size, the still's cover, the dial over a 64-column grid (from the compass
    * as laid out, its growth on a phone included) and the card's text box. Null until the badge is up.
    */
   _fightRegion() {
     const w = this.planes.clientWidth, h = this.planes.clientHeight;
-    if (!this.embossReady || w < 200 || h < 150) return null;
+    if ((this.emblem.classList.contains('on') && !this.embossReady) || w < 200 || h < 150) return null;
     const cr = this.planes.getBoundingClientRect(), er = this.emboss.getBoundingClientRect();
     const cols = 64, rows = Math.max(8, Math.round(h / (w / cols))), g = document.createElement('canvas');
     g.width = cols; g.height = rows;
     const x = g.getContext('2d', { willReadFrequently: true });
     x.setTransform(cols / cr.width, 0, 0, rows / cr.height, -cr.left * cols / cr.width, -cr.top * rows / cr.height);
-    x.drawImage(this.emboss, er.left, er.top, er.width, er.height);
+    if (this.emblem.classList.contains('on')) x.drawImage(this.emboss, er.left, er.top, er.width, er.height);
     let A;
     try { A = x.getImageData(0, 0, cols, rows).data; } catch { return null; }
     const badge = new Uint8Array(cols * rows);
@@ -521,7 +521,6 @@ export class Backdrop {
     cancelAnimationFrame(this._discRaf);
     clearTimeout(this._discT);
     window.removeEventListener('resize', this._onResize);
-    if (this._sheenURL) URL.revokeObjectURL(this._sheenURL);
     for (const off of this._subs) off?.();
     document.removeEventListener('visibilitychange', this._onVis);
     this.root.remove();

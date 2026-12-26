@@ -1,0 +1,22 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T18:45:06.318370+00:00",
+  "credits": 0,
+  "original": {
+    "file": "post-temperate.png",
+    "bytes": 7363566,
+    "sha256": "ef3901bfff73348575dd8c9ebed8442161d88f952c61652b13a8c64aa1c04c1a"
+  },
+  "master": {
+    "file": "temperate.webp",
+    "bytes": 1208570,
+    "sha256": "26e9ffa87188039c2ea84c176120f4a924a456b84a72542426a7261ed823d5b1"
+  },
+  "prompt": "Remake the attached 3D reference as a real location, a full frame photoreal high-end aerial still from an epic World War II film. Maintain the original 16:9 frame, perspective and PRECISE screen layout of large objects, streets, ground levels and skyline in every detail, because animation will line up to these. No change of camera, no crop, no tilt. Lowland northern France just after rain, early autumn 1944. First rays of dawn on the banks of a winding river. Preserve all THREE dark painted iron railway truss spans and their diagonal braces across the foreground river at their exact screen positions, pale stone piers rising from lively green-blue water, narrow grassy island. Match the empty paths on both banks. Wet timber, rich damp earth, a weathered farmhouse on the left, natural mature plane trees and shrubs, rough partly harvested fields, long bands of wispy low mist catching muted amber beams. A few warm points from village windows. Painterly depth created by ACTUAL sunlight on atmospheric vapour. Apply modern cinematic film colour with balanced natural greens, muted gold sun, rich cool blue shadows and tiny sharp tactile details in the landscape visible all the way into the distance. Clear pale luminous daytime sky across the top 15 percent of the frame. Convey a tense and secretive atmosphere without adding an explosion or battle. Maintain every foreground landmark, prop, and obstruction in precisely its current place. The original tiny L-shaped sandbag barricade in the near grassy field, JUST right of the tree trunk and just below the round pillbox, MUST remain, with its height and position unchanged at 17 percent across, 62 percent down the full frame. Keep the matching small sandbag cover beside the timber boathouse and jetty on the centre island. One empty iron truss bridge in three spans on old stone pillars; keep each girder in place. Empty of people, moving vehicles and aircraft, NO text, watermarks, flags, titles, borders, graphics, linework, sepia, tourist postcard feel, collage, toy models, tilt shift, defocus, low-poly, illustration, or game rendering.",
+  "reference": {
+    "revision": "bcc78a386a1475bd48bd331df5460ec0c4600faa",
+    "path": "assets/ui/diorama/temperate.webp",
+    "sha256": "09de033702196bfa2c0189ab51eae238b6871df323462f3f9cc5cd2029c20070"
+  }
+}

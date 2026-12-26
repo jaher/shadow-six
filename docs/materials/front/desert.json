@@ -1,0 +1,22 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T18:41:03.857603+00:00",
+  "credits": 0.75,
+  "original": {
+    "file": "base-desert.png",
+    "bytes": 7926758,
+    "sha256": "3d937d253563f3401f405ff4e133731ef63b24907bbfadf7fcdd9087031d131a"
+  },
+  "master": {
+    "file": "desert.webp",
+    "bytes": 1406820,
+    "sha256": "ca5457899899ac1f1b15727f5827cf85ed24c29a47720e9eff769969581f60b6"
+  },
+  "prompt": "Remake the attached 3D reference as a real location, a full frame photoreal high-end aerial still from an epic World War II film. Maintain the original 16:9 frame, perspective and PRECISE screen layout of large objects, streets, ground levels and skyline in every detail, because animation will line up to these. No change of camera, no crop, no tilt. Libya in late 1942. Preserve the number and positions of old lattice oil derricks, storage tanks, command post and the cliff road with the small tunnel opening. Rework the bare geometric rock walls into eroded layered ochre sandstone with gullies, strata and natural realistic wind-scoured edges. Intricate ironwork and catwalks on the towers. Cracked rammed-earth walls with white limewash peeling back to expose brick on the domed roof building in the lower right, thin palm fronds, tracks in the sand. Crisp desert light from the low morning sun creates long slate-grey shadows. Gold dust in the air, distant dunes just visible through the haze, bright pale sky. Apply modern cinematic film colour with balanced natural greens, muted gold sun, rich cool blue shadows and tiny sharp tactile details in the landscape visible all the way into the distance. Clear pale luminous daytime sky across the top 15 percent of the frame. Convey a tense and secretive atmosphere without adding an explosion or battle. Empty of people, ground vehicles and aircraft, NO text, watermarks, flags, titles, borders, graphics, linework, sepia, tourist postcard feel, collage, toy models, tilt shift, defocus, low-poly, illustration, or game rendering.",
+  "reference": {
+    "revision": "bcc78a386a1475bd48bd331df5460ec0c4600faa",
+    "path": "assets/ui/diorama/desert.webp",
+    "sha256": "0f508ed19869fec0e83979817254446cc878514ef660651f5b0cdef9decfaa1d"
+  }
+}
