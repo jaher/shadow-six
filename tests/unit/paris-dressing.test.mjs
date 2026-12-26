@@ -4,6 +4,26 @@ import { surface, softBox } from '../../src/art/surface.js';
 import { parkSurface, grassPatch } from '../../src/art/paris-park.js';
 import { batchStreetBoxes } from '../../src/art/paris-batch.js';
 import { parisGarden } from '../../src/art/paris-garden.js';
+import { parisAlbedo } from '../../src/art/m15-civilians.js';
+
+test('Paris: only the hair and unblanketed coats need writable copies of the loaded JPEG', () => {
+  const draws = [], tpl = { gltf: { scene: new THREE.Group() } };
+  const image = { naturalWidth: 1024, naturalHeight: 1024, width: 200, height: 200 };
+  const doc = { createElement(type) {
+    assert.equal(type, 'canvas');
+    return { getContext: () => ({ drawImage: (...args) => draws.push(args) }) };
+  } };
+  for (const id of ['gilbert', 'prisoner_clerk', 'prisoner_oldman', 'prisoner_worker']) {
+    const dest = parisAlbedo(id, tpl, image, doc);
+    assert.equal(dest.width, 1024);
+    assert.equal(dest.height, 1024);
+    assert.deepEqual(draws.pop(), [image, 0, 0]);
+  }
+  for (const id of ['civ_tram_driver', 'prisoner_farmhand']) {
+    assert.equal(parisAlbedo(id, tpl, image, doc), image);
+  }
+  assert.equal(draws.length, 0);
+});
 
 test('park: rotated rim, paths, turf and redrape affect drawing alone', () => {
   const grp = new THREE.Group(), gravel = new THREE.MeshStandardMaterial();

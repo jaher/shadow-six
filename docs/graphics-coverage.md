@@ -1,6 +1,6 @@
 # Shadow Six visual coverage
 
-This is the review queue for the 29 playable campaign missions on `graphics-3rdperson`. B00 is a separate benchmark. The initial Low mapping survey sampled four cameras per mission (116 views), the mission definitions and the corresponding browser grid snapshots. A sampled mission can still contain an unexamined asset. **No class has passed the campaign-wide photographic review.** Check both tactical readability and the moving shoulder camera before promoting a row.
+The first 22 passes and their inventory use the 29 campaign missions on `graphics-3rdperson`. Master adds E08 for a total of 30. B00 is a separate benchmark. From pass 23 use the [current IDs](MISSION-IDS.md), including M15 for Paris. The initial Low mapping survey sampled four cameras per mission (116 views), the mission definitions and the corresponding browser grid snapshots. A sampled mission can still contain an unexamined asset. **No class has passed the campaign-wide photographic review.** Check both tactical readability and the moving shoulder camera before promoting a row.
 
 - **U** means untouched in this pass, including cases where the base renderer already does substantial work.
 - **I** means improved in this branch, including shared changes used by that group. The last column records a weak example or a check still owed.
@@ -63,7 +63,8 @@ Increment 12 covers the shared close portrait, field kit and hand pose. The M11 
 | Marine | I | M07 harpoon, grip and diving rig, M21 watch cap and beard | Check hood seam, beard density in shade and land to water handover. Compare each uniform in motion |
 | Enemy troops | I | M21 helmet and face, M11 sleeve, cuff, kit and boots | Enemy weapons and extras retain the squad batches. Inspect each uniform, sling, steel rim and hand contact in fire and patrol poses |
 | Paris civilians | I | M21 street tests with tram driver, worker, clerk and older pedestrians. Per-person depth in perspective | Iris discs removed. Hat scale, jagged collar openings, ear colour on clerk, glasses and sharp moustache edges remain. Check seated anglers |
-| Other guests | U | Shared renderer where supported | Audit prisoners, pilots, named guests, Tonino and Grethe separately. Do not infer a pass from the Paris guests |
+| Tonino | I | E02 tram and E08 coal quay. Corrected the wind shader on the tactical uniform | Collar, shovel grip and near face still need a motion review |
+| Other guests | U | Shared renderer where supported | Audit prisoners, pilots, other named guests and Grethe separately. Do not infer a pass from the Paris guests |
 
 ### Ear and nose review, increment 12
 
@@ -293,6 +294,14 @@ The discarded M15 film take reused the horizontal arm length as the lens distanc
 
 On GB10 in Chromium, alternate 144 frames per build per view at 1280 × 720. M21 Low at spawn, looking towards cover, went from 33.1 to 34.6 fps, 1,601 to 1,471 draws and 4.22 to 4.23 M triangles at 666 MiB. By the gate, the wider view raised draws from 504 to 724 and triangles from 1.49 to 1.98 M, with 45.5 to 43.3 fps and 667 to 668 MiB. A separate turn towards the market reached 710 MiB. Replaying the new view on the parent activated 69 more texture allocations totalling 45.14 MiB, of which 32 MiB came from Notre-Dame. This is a first-use cost on Low. Prioritise those materials and distant draw calls. Handset measurements are outstanding.
 
+### People on master, increment 23
+
+Preparing night and city controls for the fire review exposed two rendering failures on 04477861. On E02 a cap appeared alone at intermediate distances. The coat inherited the hat's later wind hook. E08 also generated duplicate declarations when compiling Tonino's uniform in isolation, though the coal quay looked intact in the running game. Both now produce one wind displacement. The close portrait already rendered on the control.
+
+On Paris M15 a failed image repaint removed the whole decorative crowd. Check Gilbert, the three coats with a blanket removed, the farmhand and the driver. Reuse the maps across outfits. BC7 on GB10 kept the largest maps at 1024 px. The Low start used 601 MiB without the crowd, 679 MiB in the first repair and 625 MiB with compression. Without a GPU codec the crowd maps top out at 512 px, but scene-wide storage still reached 1,088 MiB in a forced uncompressed test. This remains a memory risk on devices without a hardware codec.
+
+Alternate 144 measured frames per build and view in Chromium at 1280 × 720 with a pixel readback. At the Low start the median rate went from 55.9 to 54.1 fps in tactical view, from 41.8 to 35.2 at the shoulder. Shoulder calls went from 1,450 to 1,689 and triangles from 4.07 to 4.40 million. The old scene lacked both the 259 pedestrians and the 18 anglers. These are desktop results with other checks running. The open market costs more. Inspect Gilbert's ragged collar, stiff coat tails during a step, similar hats and the seated rod grip. No class has passed the campaign-wide photographic review.
+
 ## Shot rotation
 
 Use at least four asset classes from at least three missions per comparison sheet. Include both camera distances, a wider setting and native close views. Label earlier passes separately and keep the source pairs and performance log outside Git. For vegetation use at least four settings. A changed lens, pose or camera requires a new control.
@@ -318,4 +327,5 @@ Use at least four asset classes from at least three missions per comparison shee
 | 21, road wheels | M11 tanker, M15 parked Citroën, M03 staged cargo, M08 Horch, M12 Kübelwagen, M04 snow road, M16 low front, M21 Paris yard, E02 occupied van and M01 rear axle. 133 pairs, 33 Low, 24 Medium, 76 High | Raised paving, light covers, car wings, turn on uneven ground and Willys spare |
 | 21, motion | M11 crewed tanker on patrol, wheels and guards from the road | Tyres still lift over uneven ground. Compare the rear contact patch through a turn |
 | 22, camera | M03 snow wall, M07 alley, M10 prone Driver, M15 lamp, M21 gate, M04 pine, M06 rifle, M19 field, M05 hut, M11 camp and E07 pass | M04 boughs can hide a commando. The M15 lamp overlaps the prone Spy's legs. The M21 market turn reveals too many distant materials |
-| Due next | Paris landmark textures and traffic, forest cover, armour and harbour transport | M21 lead and glass, M04 pine, M09 tracks and M13 ship. Revisit M14 dunes, E01 orchards and M20 forest floor |
+| 23, people on master | E02 tram, cap and coat, M15 street, parked trucks, quay and anglers, E08 coaling party and Sniper at the beach | E02 van in darkness, M03 fuel and canvas, M01 relay hut, desert and city fires |
+| Due next | Persistent fires, vehicle and building damage, Paris landmark textures, traffic, forest cover, armour and harbour transport | M15 lead and glass, M04 pine, M09 tracks and M13 ship. Revisit M14 dunes, E01 orchards and M21 forest floor |

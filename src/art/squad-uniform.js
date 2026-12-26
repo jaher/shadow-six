@@ -31,10 +31,13 @@ export function stowSpade(sh,mesh) {
 function uniformMaterial(base, h, id) {
   const mat = base.clone();
   const tunic = id === 'greenberet';
+  // Capture the shader with its key. Tonino's hat retains the original
+  // material and receives its own wind hook after we fit this uniform.
+  const compile = base.onBeforeCompile.bind(base);
   const key = base.customProgramCacheKey();
   mat.customProgramCacheKey = () => key + (tunic ? '|tunic' : '|uniform');
   mat.onBeforeCompile = (sh,renderer) => {
-    base.onBeforeCompile(sh,renderer);
+    compile(sh,renderer);
     if (!sh.fragmentShader.includes('vS6Mask')) return;
     if (tunic) {
       const coords = 'varying vec3 fieldPos;\n' + armFrame;

@@ -18,6 +18,7 @@ import { nearHead } from './head-form.js';
 import { guestFace, profile } from './face.js';
 import { loadCharacter } from './characters/guests/charkit.js';
 import { crowdLod } from './detail-bands.js';
+import { compressTexture, gpuCompressor } from '../engine/gpu-compress.js';
 import { loadGuestLib, createGuest } from './characters/guests/guestkit.js';
 import { quayClear } from './m15-quays.js';
 
@@ -857,8 +858,7 @@ function rasterBodyTexels(tpl, S, pick) {
  * to that tone by its local mean (a small masked blur, so the weave stays), easing in over 4 cm under the line. The tie,
  * the shirt and anything lighter than the coat are left alone (colour / tone tests). Returns the line height or 0.
  */
-function liftBlanketShade(id, tpl, canvas) {
-  if (!/^prisoner_(clerk|oldman|worker)$/.test(id) || typeof document === 'undefined') return 0;
+function liftBlanketShade(tpl, canvas) {
   const S = canvas.width;
   const R = rasterBodyTexels(tpl, S, (cx, cy, cz, cloth) => cloth && cy > 0.8 && cy < 1.62);
   if (!R) return 0;
@@ -956,6 +956,46 @@ function flagBodyCloth(tpl) {
   });
 }
 
+const removeBlanket = /^prisoner_(clerk|oldman|worker)$/;
+
+/** TextureLoader supplies an image. Only four Paris atlases need a writable copy, shared by all their outfits. */
+export function parisAlbedo(id, tpl, image, doc = globalThis.document) {
+  if (!image || !doc || (id !== 'gilbert' && !removeBlanket.test(id))) return image;
+  const canvas = doc.createElement('canvas');
+  canvas.width = image.naturalWidth || image.width;
+  canvas.height = image.naturalHeight || image.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: id !== 'gilbert' });
+  if (!ctx) return image;
+  ctx.drawImage(image, 0, 0);
+  if (id === 'gilbert') greyGilbertHair(tpl, canvas);
+  else liftBlanketShade(tpl, canvas);
+  return canvas;
+}
+
+// Keep the six sets of maps within 24 MiB including mipmaps. A 1K block-compressed
+// map and a half-size RGBA fallback have the same footprint. The encoder skips
+// live canvases, so freeze each finished repaint and rebuild it on context loss.
+async function packCrowdMap(tex, repaint) {
+  if (!tex) return;
+  const source = tex.image;
+  const image = repaint ? repaint(source) : source;
+  if (gpuCompressor()) {
+    const bitmap = image !== source && typeof createImageBitmap === 'function'
+      ? await createImageBitmap(image).catch(() => null) : null;
+    tex.image = bitmap || image;
+    await compressTexture(tex, { reload: async () => repaint ? repaint(source) : source });
+    if (tex.isCompressedTexture) return;
+    bitmap?.close();
+  }
+  const small = document.createElement('canvas');
+  small.width = Math.min(512, image.width);
+  small.height = Math.min(512, image.height);
+  const ctx = small.getContext('2d');
+  if (ctx) ctx.drawImage(image, 0, 0, small.width, small.height);
+  tex.image = ctx ? small : image;
+  tex.needsUpdate = true;
+}
+
 /** Upgrade a guest GLB template's body PBR textures to enhanced 1024px `hd/` sculpted-face & herringbone-wool maps. */
 async function upgradeGuestHdTextures(id, tpl) {
   if (typeof Image === 'undefined' || !tpl?.gltf?.scene) return;
@@ -974,14 +1014,14 @@ async function upgradeGuestHdTextures(id, tpl) {
       () => res(null),
     );
   });
-  // Keep each atlas intact. The parametric face layer fits landmarks
-  // on the mesh, so separate UV layouts need no canvas repaint.
   const [albedo, normal, orm] = await Promise.all([
     loadTex('albedo', true), loadTex('normal', false), loadTex('orm', false),
   ]);
   if (!albedo && !normal && !orm) return;
-  if (id === 'gilbert' && albedo?.image) { greyGilbertHair(tpl, albedo.image); albedo.needsUpdate = true; }
-  if (albedo?.image && liftBlanketShade(id, tpl, albedo.image)) albedo.needsUpdate = true;
+  await Promise.all([
+    packCrowdMap(albedo, image => parisAlbedo(id, tpl, image)),
+    packCrowdMap(normal), packCrowdMap(orm),
+  ]);
   const touched = new Set();
   tpl.gltf.scene.traverse((o) => {
     if (!o.isMesh || !o.material || o.name === 'LOD0_alpha') return;
@@ -1065,7 +1105,7 @@ async function upgradeGuestHdTextures(id, tpl) {
 function stripPrisonerBlanket(id, tpl) {
   // (the farmhand keeps his: under it his pale shirt carries the blanket's baked occlusion and dirt as dark camouflage-like
   // blotches, worse than the shawl itself)
-  if (!/^prisoner_(clerk|oldman|worker)$/.test(id) || !tpl?.gltf?.scene) return 0;
+  if (!removeBlanket.test(id) || !tpl?.gltf?.scene) return 0;
   let dropped = 0;
   tpl.gltf.scene.traverse((o) => {
     if (!o.isMesh || !/^LOD[0-2]$/.test(o.name) || !o.geometry?.index) return;
@@ -1267,6 +1307,13 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0, heroEy
   };
   mat.customProgramCacheKey = () => head ? 's6shade_paris_civ_crop_v8' : 's6shade_paris_civ_v8';
   return mat;
+}
+
+// A scene update normally visits every bone, even in hidden subtrees. The
+// crowd checks a world-space sphere first and sets the current pose before
+// re-entry, so a hidden walker or angler needs no matrix propagation.
+function visiblePose(force) {
+  if (this.visible) THREE.Object3D.prototype.updateMatrixWorld.call(this, force);
 }
 
 /**
@@ -1954,7 +2001,7 @@ export async function buildParisRealCivilians(
     captureHandRest(h);
   };
 
-  // --- 1. SEATED SEINE ANGLERS (28 photorealistic MPFB2 fishermen sitting on stools with fishing rods!) ---
+  // Seated Seine anglers
   const anglerGroup = new THREE.Group();
   anglerGroup.name = 'm15:seine_anglers';
   const stoolGeo = new THREE.BoxGeometry(0.44, 0.44, 0.36);
@@ -1997,6 +2044,7 @@ export async function buildParisRealCivilians(
     rod.castShadow = true;
     ag.add(rod);
 
+    ag.updateMatrixWorld = visiblePose;
     anglerGroup.add(ag);
     anglers.push({
       grp: ag, h, sitAct,
@@ -2008,7 +2056,7 @@ export async function buildParisRealCivilians(
   });
   parentGroup.add(anglerGroup);
 
-  // --- 2. WALKING PARISIAN CIVILIANS (239 photorealistic MPFB2 pedestrians on verified routes!) ---
+  // Walking Parisians
   const civGroup = new THREE.Group();
   civGroup.name = 'm15:walking_civilians';
   const civHandles = [];
@@ -2047,6 +2095,7 @@ export async function buildParisRealCivilians(
     }
     h.mixer.update(0);
     h.setLOD('LOD1');
+    h.object.updateMatrixWorld = visiblePose;
     civGroup.add(h.object);
 
     civHandles.push({
@@ -2804,7 +2853,9 @@ export async function buildParisRealCivilians(
         _wNomX[i] += ox; _wNomZ[i] += oz; _wPx[i] += ox; _wPz[i] += oz;
       }
     }
-    for (let iter = 0; iter < 4; iter++) {
+    // Paused frames below restore the last offsets and discard this solve.
+    const iterations = isSmoothStep || isJump ? 4 : 0;
+    for (let iter = 0; iter < iterations; iter++) {
       _wDx.fill(0);
       _wDz.fill(0);
       for (let i = 0; i < walkers.length; i++) {

@@ -9,6 +9,7 @@ import { World } from '../../src/world/world.js';
 import { VerletCloth, CLOTHS } from '../../src/art/cloth.js';
 import { makeFlag, tickFlags } from '../../src/art/flags.js';
 import { computeFlutter, applyClothWind } from '../../src/art/cloth-wind.js';
+import { fitUniform } from '../../src/art/squad-uniform.js';
 import { makeClothesline } from '../../src/art/clothesline.js';
 import { buildTent } from '../../src/art/dressing.js';
 import { normalizeMission } from '../../src/missions/schema.js';
@@ -116,6 +117,27 @@ function skinned() {
   m.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4()); // explicit bind matrix: keep the given inverses
   return m;
 }
+
+test('E02: Tonino shares a hat atlas with his coat but each shader gets just one flutter', () => {
+  const coat = skinned(), hat = skinned();
+  hat.material = coat.material;
+  const h = { parts: { LOD0: coat }, bones: {}, info: { eyeL: [0.032, -0.13, 1.65] } };
+  fitUniform(h, 'tonino');
+  assert.notEqual(coat.material, hat.material);
+  for (const mesh of [hat, coat]) {
+    assert.ok(applyClothWind(mesh, a => new THREE.Float32BufferAttribute(a, 2)));
+  }
+  for (const mesh of [hat, coat]) {
+    const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
+    mesh.material.onBeforeCompile(shader);
+    assert.equal(shader.vertexShader.match(/attribute vec2 aFlutter;/g)?.length, 1);
+    assert.equal(shader.vertexShader.match(/uniform vec2 uClothVel;/g)?.length, 1);
+    assert.equal(shader.vertexShader.match(/transformed \+= \(cwO/g)?.length, 1);
+    assert.ok(shader.uniforms.uClothVel);
+  }
+  h.uniform.dispose();
+  assert.equal(coat.material, hat.material);
+});
 
 test('clothing: flutter weights from the bind pose (coat skirt ≫ trousers, skin 0, cuffs light)', () => {
   const w = computeFlutter(skinned());
