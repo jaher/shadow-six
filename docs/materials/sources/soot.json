@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T09:12:08.489865+00:00",
+  "credits": 0.5,
+  "file": "soot.png",
+  "bytes": 2210210,
+  "sha256": "0f8966534bd47f2b6c7ed1a54200328ca40d25d4e181c67351636b4897b270d7",
+  "prompt": "Single 65 cm square area of heavily soot-stained limestone masonry, map of carbon deposition. Deep neutral charcoal powder and fine specks of black ash, small uneven patches of pale buff substrate. Cloudy carbon-rich soot built up in organically branching layers. No block or brick boundaries, cracks or directional stains. Seamless tileable photorealistic PBR albedo only. Match all pattern, grain and colour across opposite edges and corners on both axes for infinite repetition. A perfectly flat orthographic texture scan, perpendicular to the surface, uniform coverage edge to edge. Even neutral cross-polarized diffuse lighting, uniform exposure, calibrated sRGB. No perspective, baked shadows, highlights, ambient occlusion, shading gradient, scene, objects, borders, text, watermark, diagram, channels or other maps. One continuous texture, no collage or mirrored quadrants."
+}

@@ -35,6 +35,7 @@ import { sharedLibTexture, isLibTexture, isLibImage, gltfClonedImages } from './
 import { cabDetail, fitLorryCab } from './lorry-cab.js';
 import { fitRoadWheels, wheelDetail } from './road-wheels.js';
 import { vehicleFinish } from './vehicle-finish.js';
+import { fitWreckPanels } from './salvage.js';
 import { raftFloorFix } from './raft-hull.js';
 import { raftPaddleFix } from './paddle.js';
 import { nudgeCoplanar } from './coplanar-nudge.js';
@@ -248,6 +249,7 @@ function loadLod(model, i, swap) {
     V.gltf.set(key, g.scene); V.pending.delete(key);
     const deps = [...(g.parser?.shadowLibKeys || [])];
     if (road && i === 0) fitLorryCab(g.scene, model);
+    if (road && i === 0) fitWreckPanels(g.scene, model);
     const wheels = road && i === 0 && fitRoadWheels(g.scene, model);
     if (road) vehicleFinish(g.scene, model, deps);
     if (wheels) wheels();
@@ -617,12 +619,20 @@ export function createVehicleVisual(type, opts = {}) {
   const inst = () => S.cur || empty;
   const show = () => {
     for (const x of [S.intact, S.wreck]) if (x) x.root.visible = x === S.cur;
+    if (S.cur?.detail && V.live.has(h)) V.details.set(h, S.cur.detail);
+    else V.details.delete(h);
     if (S.cur) selectVehicleLod(S.cur, S.zoom, edge);
   };
   const make = async (model, swap) => {
     await loadModel(model, swap);
     const x = buildInstance(model, swap, V.meta.get(model));
     object3d.add(x.root);
+    const lod = x.lods.get(0);
+    if (lod) {
+      const cab = lod.getObjectByName('cab:shell:near') && cabDetail(lod);
+      const wheels = wheelDetail(lod);
+      if (cab || wheels) x.detail = camera => { cab?.(camera); wheels?.(camera); };
+    }
     return x;
   };
   const h = {
@@ -704,12 +714,6 @@ export function createVehicleVisual(type, opts = {}) {
   };
   h.ready = (async () => {
     S.intact = await make(r.model, r.swap);
-    const lod = S.intact.lods.get(0);
-    if (V.live.has(h) && lod) {
-      const cab = lod.getObjectByName('cab:shell:near') && cabDetail(lod);
-      const wheels = wheelDetail(lod);
-      if (cab || wheels) V.details.set(h, camera => { cab?.(camera); wheels?.(camera); });
-    }
     S.cur = S.intact;
     if (opts.destroyed) await h.setDestroyed(true); else show();
     return h;

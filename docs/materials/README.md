@@ -79,3 +79,15 @@ Use isolated reference studies for eyes, head and hand anatomy, leaf silhouettes
 Rebuild with `python3 docs/materials/quay.py --inspect /tmp/quay`. The two original Higgsfield scans, [granite](sources/seine-granite.json) and [ashlar](sources/seine-coursed.json), stay out of the site build. The six runtime files total 599,208 bytes. Both tile in metric coordinates along the bank. The coping uses 512 samples per 0.95 m and the wall uses 768 per 1.60 m. These pitches suit the block depths and the eight courses in the scan. Align the bed joint to the repeat before removing the residual brightness step. Check both wrapped axes in the inspection sheets, especially the staggered mortar across the left and right edges.
 
 Relief is an estimate based on local mineral grain, pits and the deeper joints. Derive tangent normals from filtered height with physical spacing. Import only diffuse colour as sRGB. The linear half-size ARM shares occlusion and roughness with blue at zero for stone. Wetting and discolouration follow the river height in the material. Keep the stone grain fixed to the blocks when changing course depth or turning a corner.
+
+### Burnt steel and paint
+
+Run `python3 docs/materials/oxide.py --inspect /tmp/oxide`. The recipe checks the original source hashes through `derive.py`. All seven inputs below come from Higgsfield. Each JSON file records the model, prompt, timestamp, credits, original byte count and SHA-256. Its sibling PNG is the original file. Only three derived maps enter the game.
+
+- [Enamel](sources/paint.json), [worn steel](sources/steel.json) and [iron oxide](sources/rust.json) supply paint colour, exposed metal and corrosion.
+- [Blistered paint](sources/blister.json) and [carbon](sources/soot.json) locate the broken paint edges, dull soot and pits. Tone and grain are used to estimate relief and roughness. There is no measured depth or gloss in a colour photograph.
+- [Traction](sources/ambre-shell.json) and [Horch](sources/horch-shell.json) are shape and colour studies. Check all dimensions against the game's rigs. Neither generated study is a blueprint.
+
+The diffuse colour and normal tiles are 512² over 63 cm, about 813 texels per metre. Packed linear occlusion, roughness and metalness share one 256² tile. Only the diffuse map is sRGB. The geometry registers position in the vehicle's rest frame before the doors, axles or hull move. Surface gradients from the three projections perturb one view-space normal. Use the unposed derivatives for mip choice, with the relief fading from 9 to 43 mm per pixel. Colour and material channels remain at distance. GPU compression uses the engine's device selection.
+
+These WebPs total 185,076 bytes. In a fresh output directory the mean absolute errors after decoding were 4.49, 2.99 and 8.62 respectively on the 0–255 scale. Check the recessed parts of the wheels and plate at oblique angles on a physical handset before closing this review.

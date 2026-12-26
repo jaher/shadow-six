@@ -1,5 +1,5 @@
 /**
- * Intact road wheels. The five sections use the original dimensions in
+ * Intact road wheels and their fire-stripped rims. The five sections use the original dimensions in
  * tools/blender/vehicles/cars_moto/scripts. Keep every pivot, steering
  * parent, contact point, rig and measurement mesh in the exported GLB.
  */
@@ -110,6 +110,20 @@ class Wheel {
     }
   }
 
+  // The bead of a burnt tyre hangs off its seat in places. A thin
+  // waved loop replaces the straight black segments around the rim.
+  wire() {
+    const start = this.f.length, n = 72, bands = 6;
+    this.grid(samples(n,3), samples(bands,2), (i,j) => {
+      const a = TAU*i/n, t = TAU*j/bands;
+      const lift = (.5+.5*Math.cos(a)) * (.009+.007*Math.sin(3*a+this.sign));
+      const x = this.width*.419 + .004*Math.cos(t) + .003*Math.sin(a*5);
+      const r = this.rim*1.001 + lift + .004*Math.sin(t);
+      this.vertex(x,r,a,drum,11,i/n,j/bands);
+    });
+    for (let i=0;i<=n;i++) this.weld.push(start+i,start+i+bands*(n+1));
+  }
+
   // One sector of the web. Sweep a rolled vent down from the annulus
   // into the brake drum, matching the rim loops on both long edges.
   vent(i, face) {
@@ -135,7 +149,7 @@ class Wheel {
 
   metal() {
     const {rim:r,type,pigment:body,count} = this, w = this.width*.5;
-    const bright = type === 2, face = bright ? 0xaaa495 : body;
+    const bright = type === 2 && !this.stripped, face = bright ? 0xaaa495 : body;
     const n = 12*count;
     this.lathe([
       [-w*.79,0,.26,dark],[-w*.8,r*.88,.23,dark],[-w*.65,r*.95,.63],
@@ -143,7 +157,7 @@ class Wheel {
       [w*.986,r*1.022,1,rimFinish],[w*.995,r*.995,1],[w*.95,r*.972,.83],
       [w*.8,r*.958,.55],[w*.6,r*.923,.27],[w*.57,r*.867,.4],
       [w*.70,r*.835,.9],[w*.84,r*.822,1],[w*.88,r*.8,1],
-    ].reverse(),n,face,paint,3,[0,0,2,3,3,5,6,6,8,8,10,10,12,12,14]);
+    ].reverse(),n,face,paint,3,[0,0,2,3,3,5,6,6,8,this.stripped ? 9 : 8,10,10,12,12,14]);
     this.lathe([[w*.82,0,.4],[w*.81,r*.24,.43],[w*.74,r*.30,.47],
       [w*.74,r*.50,.61],[w*.81,r*.55,.89],[w*.88,r*.58,1]],n,face,paint,3,[0,0,2,3,3,5]);
     for (let i=0; i<count; ++i) this.vent(i,face);
@@ -192,7 +206,6 @@ class Wheel {
 }
 
 function specFor(model) {
-  if (model.endsWith('_burnt')) return;
   if (model.startsWith('opel_blitz_')) return wheels[0];
   if (model.startsWith('horch901_')) return wheels[1];
   if (model.startsWith('citroen11_')) return wheels[2];
@@ -207,7 +220,8 @@ export function fitRoadWheels(root, model) {
   if (!spec) return;
   const pigment = model.endsWith('winter') ? 0xb3b4ad : model.includes('_dak') ? 0x9b835b
     : model.endsWith('_od') ? 0x5c613d : 0x6e7374;
-  const material = new THREE.MeshStandardMaterial({ name: 'veh:wheel', vertexColors: true });
+  const stripped = model.endsWith('_burnt');
+  const material = new THREE.MeshStandardMaterial({ name: stripped ? 'kit:veh_wreck' : 'veh:wheel', vertexColors: true });
   const parts = [], forms = new Map();
   let pivot;
   root.updateMatrixWorld(true);
@@ -215,14 +229,22 @@ export function fitRoadWheels(root, model) {
     if (!/^(wheel_[fr][lr]|spare_[lr])$/.test(hub.name)) return;
     const meshes = [];
     hub.traverse(o => { if (o.isMesh) meshes.push(o); });
-    if (meshes.length !== 2 || !meshes.some(o => o.material.name === 'veh:tyre')) return;
+    const expected = stripped ? 'kit:veh_wreck' : 'veh:tyre';
+    if (meshes.length !== 2 || !meshes.some(o => o.material.name === expected)) return;
     const twin = spec === wheels[0] && hub.name.startsWith('wheel_r');
     for (const mesh of meshes) {
-      const b = new Wheel(hub, spec, pigment);
-      const build = mesh.material.name === 'veh:tyre' ? 'tyre' : 'metal';
+      const b = new Wheel(hub, spec, stripped ? 0x625243 : pigment);
+      if (stripped) {
+        b.stripped = true;
+        // The wreck already sits down on the axles. Let the rolled bead
+        // reach the ground, including the small lean of a damaged axle.
+        if (hub.name.startsWith('wheel_')) b.rim = b.centre.y / 1.024;
+      }
+      const build = mesh.material.name === 'veh:tyre' ? 'tyre'
+        : stripped && mesh.material.name === 'veh:soot' ? 'wire' : 'metal';
       // Same-side wheels (including the Horch spares) have identical
       // dequantisation transforms. Only the panel and measurement differ.
-      const key = build + b.sign + (twin ? 'pair' : '');
+      const key = build + b.sign + (twin ? 'pair' : '') + '/' + b.rim;
       let form = forms.get(key);
       if (!form) {
         if (twin) b.offset = .125;
@@ -240,7 +262,9 @@ export function fitRoadWheels(root, model) {
       setGameplayGeometry(high,gameplayGeometry(mesh.geometry));
       mesh.geometry = high;
       pivot ??= b.centre.applyMatrix4(mesh.matrixWorld.clone().invert());
-      material.userData.mould = { type: b.type, scale: mesh.matrixWorld.elements[0] };
+      const scale = mesh.matrixWorld.elements[0];
+      if (stripped) material.userData.rolled = scale;
+      else material.userData.mould = { type: b.type, scale };
       mesh.material = material;
       parts.push({ mesh, index:form.low.index });
     }
@@ -251,7 +275,10 @@ export function fitRoadWheels(root, model) {
     // allowing the mesh on each wheel to select its own index buffer.
     // Only refine a tread at 68-173 px/m in the 540-line reference.
     // The 54/63 px/m index change stays inside the fully collapsed band.
-    const detail = refinement(pivot,300), refined = detail.apply(material);
+    // Even at the tightest tactical scale (9 m high), stripped rims
+    // stay below 30 in this reference. They use the collapsed indices
+    // after returning from perspective as well as on first entry.
+    const detail = refinement(pivot,stripped ? 252 : 300), refined = detail.apply(material);
     prepareVehicleDetail(detail);
     parts[0].mesh.geometry.addEventListener('dispose', detail.dispose);
     for (const {mesh, index} of parts) {

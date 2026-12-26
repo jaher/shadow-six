@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { waterColumn } from '../art/swim-pose.js';
+import { wreckShadows } from '../art/wreck-fit.js';
 
 const footprint = new THREE.Matrix4(), toe = new THREE.Vector3(), ankle = new THREE.Vector3();
 const capacity = 64;
@@ -121,6 +122,8 @@ export class ContactShadows extends THREE.InstancedMesh {
         this._wheels(world, v, blend * (1 - THREE.MathUtils.smoothstep(pos.distanceToSquared(focus), 144, 256)));
       }
     }
+    const parked = wreckShadows(world);
+    if (parked) for (const stamp of parked) this._stamp(...stamp);
     if (this.count) {
       this.geometry.attributes.opacity.needsUpdate = true;
       this.instanceMatrix.needsUpdate = true;

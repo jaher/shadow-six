@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T13:37:04.709867+00:00",
+  "credits": 0.5,
+  "file": "rust.png",
+  "bytes": 2032279,
+  "sha256": "c78a69be5b64eb3e43f072bbb5dd26b30d2c8da9f698dec4fef493bb093e3c5f",
+  "prompt": "Material scan of fine-grained mottled ferrous rust, 25 cm across. Restrained deep iron brown, muted brick orange patches and a little charcoal black oxide. Fine pitting, crumbly areas, irregular corrosion blooms and small dark mineral inclusions. No paint, panels, screws, dominant blisters, objects or bright colours. Seamless tileable photorealistic PBR albedo only. Match all pattern, grain and colour across opposite edges and corners on both axes for infinite repetition. A perfectly flat orthographic texture scan, perpendicular to the surface, uniform coverage edge to edge. Even neutral cross-polarized diffuse lighting, uniform exposure, calibrated sRGB. No perspective, baked shadows, highlights, ambient occlusion, shading gradient, scene, objects, borders, text, watermark, diagram, channels or other maps. One continuous texture, no collage or mirrored quadrants."
+}

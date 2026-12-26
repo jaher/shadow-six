@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T13:37:01.049158+00:00",
+  "credits": 0,
+  "file": "paint.png",
+  "bytes": 1424561,
+  "sha256": "4773adb474a7d14395c721f254ba4cbed2eec9b507062cbb113ac1f69183cefc",
+  "prompt": "Square metre of gently weathered period army vehicle enamel paint on steel, muted field grey green. Faint fine abrasion, rubbed pigmentation, sun bleaching, a few tiny flecks of exposed dark primer. No panel gaps, raised parts, metal edges, bolts, illustrations, logos, letters or insignia. Seamless tileable photorealistic PBR albedo only. Match all pattern, grain and colour across opposite edges and corners on both axes for infinite repetition. A perfectly flat orthographic texture scan, perpendicular to the surface, uniform coverage edge to edge. Even neutral cross-polarized diffuse lighting, uniform exposure, calibrated sRGB. No perspective, baked shadows, highlights, ambient occlusion, shading gradient, scene, objects, borders, text, watermark, diagram, channels or other maps. One continuous texture, no collage or mirrored quadrants."
+}

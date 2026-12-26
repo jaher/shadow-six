@@ -1,0 +1,141 @@
+Group	Family	Model	Destroyed	Requests	Static examples	Finish	Open check
+aircraft	bf109_e	bf109_e_burnt	yes	-	-	Open	Damage, char and grounding. Spinner, wing section, skin panels and weathering
+aircraft	bf109_e	bf109_e_dak	no	M08 M09 M10 M12	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	bf109_e	bf109_e_grey	no	M13 M16 M20	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	bf109_e	bf109_e_winter	no	M01 M04 M05 M07	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	bomb_trolley	bomb_trolley_burnt	yes	M10	-	Open	Damage, char and grounding. Spinner, wing section, skin panels and weathering
+aircraft	bomb_trolley	bomb_trolley_dak	no	M10	M10/af_trolley	Open	Spinner, wing section, skin panels and weathering
+aircraft	bomb_trolley	bomb_trolley_grey	no	-	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	bomb_trolley	bomb_trolley_winter	no	-	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	chocks	chocks_grey	no	-	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	fi156_storch	fi156_storch_burnt	yes	-	-	Open	Damage, char and grounding. Spinner, wing section, skin panels and weathering
+aircraft	fi156_storch	fi156_storch_dak	no	M08 M09 M10 M11	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	fi156_storch	fi156_storch_grey	no	M06 M16 M17 M19	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	fi156_storch	fi156_storch_winter	no	M04 M05	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	fuel_bowser	fuel_bowser_burnt	yes	M10 M11 E07	-	Open	Damage, char and grounding. Spinner, wing section, skin panels and weathering
+aircraft	fuel_bowser	fuel_bowser_dak	no	M10 M11	M10/af_bowser M11/bowser_y	Open	Spinner, wing section, skin panels and weathering
+aircraft	fuel_bowser	fuel_bowser_grey	no	-	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	fuel_bowser	fuel_bowser_winter	no	E07	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	fw_c30_autogiro	fw_c30_autogiro_burnt	yes	M05	-	Open	Damage, char and grounding. Spinner, wing section, skin panels and weathering
+aircraft	fw_c30_autogiro	fw_c30_autogiro_dak	no	-	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	fw_c30_autogiro	fw_c30_autogiro_grey	no	-	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	fw_c30_autogiro	fw_c30_autogiro_winter	no	M05	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	ju52_3m	ju52_3m_burnt	yes	M10	-	Open	Damage, char and grounding. Spinner, wing section, skin panels and weathering
+aircraft	ju52_3m	ju52_3m_dak	no	M10 M11 M12	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	ju52_3m	ju52_3m_grey	no	M20	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	ju52_3m	ju52_3m_winter	no	M01 M04 M05 M07	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	ju87_b	ju87_b_burnt	yes	M10	-	Open	Damage, char and grounding. Spinner, wing section, skin panels and weathering
+aircraft	ju87_b	ju87_b_dak	no	M08 M09 M10	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	ju87_b	ju87_b_grey	no	-	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	ju87_b	ju87_b_winter	no	M01	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	starter_cart	starter_cart_burnt	yes	M10	-	Open	Damage, char and grounding. Spinner, wing section, skin panels and weathering
+aircraft	starter_cart	starter_cart_dak	no	M10	M10/af_starter	Open	Spinner, wing section, skin panels and weathering
+aircraft	starter_cart	starter_cart_grey	no	-	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	starter_cart	starter_cart_winter	no	-	-	Open	Spinner, wing section, skin panels and weathering
+aircraft	windsock	windsock_grey	no	M10	M10/af_windsock	Open	Spinner, wing section, skin panels and weathering
+aircraft	windsock	windsock_winter	no	M05	M05/windsock_top	Open	Spinner, wing section, skin panels and weathering
+armour	flak88	flak88	no	M09 M13	M09/flak_se	Open	Suspension clearance, track links, seams, hatches and weapon detail
+armour	flak88	flak88_burnt	yes	M09 M13	-	Open	Damage, char and grounding. Suspension clearance, track links, seams, hatches and weapon detail
+armour	flak88_noshield	flak88_noshield	no	-	-	Open	Suspension clearance, track links, seams, hatches and weapon detail
+armour	flak88_noshield	flak88_noshield_burnt	yes	-	-	Open	Damage, char and grounding. Suspension clearance, track links, seams, hatches and weapon detail
+armour	mg34_tripod	mg34_tripod	no	M01 M04 M07 M08 M10 M11 M14 M18 M19 M20 E02 E05 E07 E08	-	Open	Suspension clearance, track links, seams, hatches and weapon detail
+armour	mg34_tripod	mg34_tripod_burnt	yes	M01 M04 M07 M08 M10 M11 M14 M18 M19 M20 E02 E05 E07 E08	-	Open	Damage, char and grounding. Suspension clearance, track links, seams, hatches and weapon detail
+armour	mg42_tripod	mg42_tripod	no	-	-	Open	Suspension clearance, track links, seams, hatches and weapon detail
+armour	mg42_tripod	mg42_tripod_burnt	yes	-	-	Open	Damage, char and grounding. Suspension clearance, track links, seams, hatches and weapon detail
+armour	mgnest_horseshoe	mgnest_horseshoe	no	-	-	Open	Suspension clearance, track links, seams, hatches and weapon detail
+armour	mgnest_horseshoe	mgnest_horseshoe_burnt	yes	-	-	Open	Damage, char and grounding. Suspension clearance, track links, seams, hatches and weapon detail
+armour	mgnest_ring	mgnest_ring	no	-	-	Open	Suspension clearance, track links, seams, hatches and weapon detail
+armour	mgnest_ring	mgnest_ring_burnt	yes	-	-	Open	Damage, char and grounding. Suspension clearance, track links, seams, hatches and weapon detail
+armour	morser18_21cm	morser18_21cm	no	M07 M08	-	Open	Suspension clearance, track links, seams, hatches and weapon detail
+armour	morser18_21cm	morser18_21cm_burnt	yes	M07 M08	-	Open	Damage, char and grounding. Suspension clearance, track links, seams, hatches and weapon detail
+armour	panzer2_f	panzer2_f	no	M04 M13 M14 M20	-	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer2_f	panzer2_f_burnt	yes	M04 M13 M14 M20	M04/wreck_tank	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer3_j	panzer3_j	no	M09 M19 M21	-	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer3_j	panzer3_j_burnt	yes	M09 M19 M21	M09/wreck_pz3	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer3_l	panzer3_l	no	-	-	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer3_l	panzer3_l_burnt	yes	-	-	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer4_f2	panzer4_f2	no	M10	M10/tank_repair	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer4_f2	panzer4_f2_burnt	yes	M10	-	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer4_g	panzer4_g	no	M09 M10	-	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	panzer4_g	panzer4_g_burnt	yes	M09 M10	-	Open	Track shoes, return rollers, weld seams, mantle and hull
+armour	sdkfz231_8rad	sdkfz231_8rad	no	M10 M16	-	Open	Suspension clearance, track links, seams, hatches and weapon detail
+armour	sdkfz231_8rad	sdkfz231_8rad_burnt	yes	M10 M16	M10/wreck_sdkfz	Open	Damage, char and grounding. Suspension clearance, track links, seams, hatches and weapon detail
+armour	sdkfz251_c	sdkfz251_c	no	M06 M07 M11 M15 M16 M19 M20	-	Open	Suspension clearance, track links, seams, hatches and weapon detail
+armour	sdkfz251_c	sdkfz251_c_burnt	yes	M06 M07 M11 M15 M16 M19 M20	M20/wreck_ht	Open	Damage, char and grounding. Suspension clearance, track links, seams, hatches and weapon detail
+cars_moto	citroen11	citroen11_black	no	-	-	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	citroen11	citroen11_burnt	yes	M12 M15 M16 M17 M19 E02	M16/wreck_1 M17/wreck_car M19/wreck_car	34 oxide + rims and lamps	Burned interior, bar joints, heat gradients, soot and door profiles
+cars_moto	citroen11	citroen11_grey	no	M12 M15 M16 M17 M19 E02	M12/car_q	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	horch901	horch901_burnt	yes	M08 M15 M16 M18 M20 M21 E03	M16/wreck_2 M20/wreck_car	34 oxide + rims and lamps	Open steering wheel, spare brackets, doors and burn pattern
+cars_moto	horch901	horch901_dak	no	M08	-	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	horch901	horch901_grey	no	M15 M16 M18 M20 M21 E03	M18/car_hq M21/vp_staff	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	horch901	horch901_grey_top	no	E03	-	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	horch901	horch901_winter	no	-	-	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	kubelwagen	kubelwagen_burnt	yes	M01 M04 M07 M10 M11 M12 M15 M16 M17 M18 M19 M20 M21 E07	M10/wreck_dismantled	34 oxide + rims and lamps	Burned interior, bar joints, heat gradients, soot and door profiles
+cars_moto	kubelwagen	kubelwagen_dak	no	M10 M11	M10/af_kubel M11/kw_e	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	kubelwagen	kubelwagen_dak_top	no	M10 M11 M12	M10/af_kubel M11/kw_e	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	kubelwagen	kubelwagen_grey	no	M18 M19 M21	M18/kubel_gate M19/kubel_camp M21/vp_kubel	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	kubelwagen	kubelwagen_grey_top	no	M15 M16 M17 M18 M19 M20 M21	M15/kubel_hq M16/kubel_esq M17/kubel_town M18/kubel_gate M19/kubel_camp M20/car_office M21/vp_kubel	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	kubelwagen	kubelwagen_winter	no	M01 M04 M07 E07	M04/kw_villa M07/kubel_hg	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	opel_blitz_cargo	opel_blitz_cargo_burnt	yes	M00 M01 M02 M03 M04 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M17 M18 M19 M20 M21 E01 E02 E04 E07	M07/wreck_rf M08/wreck_e M10/wreck_1 M10/truck_wreck M11/wreck_r	34 oxide + rims and lamps	Top bows, black plate, side vents, bed and tyre ash
+cars_moto	opel_blitz_cargo	opel_blitz_cargo_dak	no	M08 M09 M10 M11 M12	M10/truck_barr M12/truck_q M12/truck_e	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	opel_blitz_cargo	opel_blitz_cargo_grey	no	M00 M06 M13 M14 M15 M17 M18 M19 M20 M21 E01 E02 E04	M00/lorry_paddock M06/truck_ne M06/lorry_x M14/van_g4 M17/lorry_camp M18/truck_winch M19/truck_camp M20/lorry_yard M21/vp_truck E02/mp_lorry1 E02/mp_lorry2	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	opel_blitz_cargo	opel_blitz_cargo_winter	no	M01 M02 M03 M04 M07 E07	M03/lorry_st M07/blitz_hg	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	opel_blitz_tanker	opel_blitz_tanker_burnt	yes	M08 M09 M11 M15 M16 M20	-	34 oxide + rims and lamps	Top bows, black plate, side vents, bed and tyre ash
+cars_moto	opel_blitz_tanker	opel_blitz_tanker_dak	no	M08 M09 M11	M08/tanker_e	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	opel_blitz_tanker	opel_blitz_tanker_grey	no	M15 M16 M20	M20/tanker_s	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	opel_blitz_tanker	opel_blitz_tanker_winter	no	-	-	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	r75_sidecar	r75_sidecar_burnt	yes	M01 M04 M05 M06 M07 M12 M14 M15 M16 M17 M18 M19 M21	-	34 oxide	Sidecar wire spokes, bead, fuel tank and headlamp
+cars_moto	r75_sidecar	r75_sidecar_dak	no	M12	M12/moto_q	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	r75_sidecar	r75_sidecar_grey	no	M06 M14 M15 M16 M17 M18 M19 M21	M06/moto_hq M14/moto_t M15/r75_cite M16/r75_esq M17/moto_station M18/moto_hq M19/moto_station M21/vp_moto	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	r75_sidecar	r75_sidecar_winter	no	M01 M04 M05 M07	M01/moto_camp M04/moto_villa M05/moto_hq M07/moto_bm	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+cars_moto	willys_mb	willys_mb_burnt	yes	M08 M19	M19/jeep_wreck	34 oxide + rims and lamps	Grille, handles, cabin and upholstery
+cars_moto	willys_mb	willys_mb_od	no	M08 M19	-	Open	Platework, cab glazing, interior, hinges, chassis and rubber
+naval	battleship_bismarck	battleship_bismarck_burnt	yes	-	-	Open	Damage, char and grounding. Waterline fouling, deck seams, openings and wakes
+naval	battleship_bismarck	battleship_bismarck_grey	no	-	-	Open	Waterline fouling, deck seams, openings and wakes
+naval	fishing_boat	fishing_boat_burnt	yes	M07 M13 M15 E06	-	Open	Damage, char and grounding. Waterline fouling, deck seams, openings and wakes
+naval	fishing_boat	fishing_boat_tarred	no	M13 M15 E06	E06/cutter_ice	Open	Waterline fouling, deck seams, openings and wakes
+naval	fishing_boat	fishing_boat_winter	no	M07 E06	M07/boat_m1 M07/boat_m2 M07/boat_m3 M07/boat_m4 M07/boat_m5 M07/boat_m6 M07/boat_m7 M07/boat_m8 M07/boat_m9 M07/boat_m10 M07/boat_m11 M07/boat_m12 M07/boat_m13 M07/boat_m14 M07/boat_m15 E06/cutter_ice	Open	Waterline fouling, deck seams, openings and wakes
+naval	harbour_tug	harbour_tug_burnt	yes	E06	-	Open	Damage, char and grounding. Waterline fouling, deck seams, openings and wakes
+naval	harbour_tug	harbour_tug_civil	no	E06	E06/tug	Open	Waterline fouling, deck seams, openings and wakes
+naval	harbour_tug	harbour_tug_winter	no	E06	E06/tug	Open	Waterline fouling, deck seams, openings and wakes
+naval	minisub_biber	minisub_biber_burnt	yes	M13	-	Open	Tower rail, hydroplanes, periscope, flood slots and underwater plating
+naval	minisub_biber	minisub_biber_grey	no	M13	-	Open	Tower rail, hydroplanes, periscope, flood slots and underwater plating
+naval	patrol_boat	patrol_boat_burnt	yes	M02 M04 M13 M15	-	Open	Damage, char and grounding. Waterline fouling, deck seams, openings and wakes
+naval	patrol_boat	patrol_boat_grey	no	M13 M15	-	Open	Waterline fouling, deck seams, openings and wakes
+naval	patrol_boat	patrol_boat_winter	no	M02 M04	-	Open	Waterline fouling, deck seams, openings and wakes
+naval	raft	raft_deflated	yes	M01 M02 M03 M04 M13 M18 M19 B00	-	Open	Damage, char and grounding. Waterline fouling, deck seams, openings and wakes
+naval	raft	raft_deployed	no	M01 M02 M03 M04 M13 M18 M19 B00	-	Open	Waterline fouling, deck seams, openings and wakes
+naval	raft	raft_packed	no	-	-	Open	Waterline fouling, deck seams, openings and wakes
+naval	rowboat	rowboat_burnt	yes	M02 M07 M14 M15 M16 M17 M19 M20 B00 E06	-	Open	Damage, char and grounding. Waterline fouling, deck seams, openings and wakes
+naval	rowboat	rowboat_winter	no	M02 M07 E06	M02/boat_s1 M02/boat_s2 M02/boat_s3 M07/boat_b1 M07/boat_b2 M07/boat_b3 M07/boat_b4 M07/boat_b5 M07/boat_b6 M07/boat_b7 M07/boat_b8 M07/boat_b9 M07/boat_b10 M07/boat_b11 M07/boat_b12 M07/boat_b13 M07/boat_b14 M07/faering_ml E06/boat_ice_1 E06/boat_ice_2	Open	Waterline fouling, deck seams, openings and wakes
+naval	rowboat	rowboat_wood	no	M14 M15 M16 M17 M19 M20 B00 E06	M16/boat_w1 M17/boat_isl M19/boat_isl E06/boat_ice_1 E06/boat_ice_2	Open	Waterline fouling, deck seams, openings and wakes
+naval	uboat_viic	uboat_viic_burnt	yes	M07	-	Open	Tower rail, hydroplanes, periscope, flood slots and underwater plating
+naval	uboat_viic	uboat_viic_grey	no	-	-	Open	Tower rail, hydroplanes, periscope, flood slots and underwater plating
+naval	uboat_viic	uboat_viic_winter	no	M07	M07/uboat_1 M07/uboat_2	Open	Tower rail, hydroplanes, periscope, flood slots and underwater plating
+rail	coach	coach_burnt	yes	M04 M17 M19 E04	-	Open	Damage, char and grounding. Bogie joints, buffers and worn roof edges
+rail	coach	coach_green	no	M17 M19 E04	-	Open	Bogie joints, buffers and worn roof edges
+rail	coach	coach_winter	no	M04	M04/wagon_coach	Open	Bogie joints, buffers and worn roof edges
+rail	handcar	handcar_wood	no	M04	M04/handcar_y	Open	Bogie joints, buffers and worn roof edges
+rail	loco_br52	loco_br52_burnt	yes	M04 M17 M19 E04	-	Open	Damage, char and grounding. Bogie joints, buffers and worn roof edges
+rail	loco_br52	loco_br52_dr	no	M17 M19 E04	-	Open	Bogie joints, buffers and worn roof edges
+rail	loco_br52	loco_br52_winter	no	M04	M04/wagon_loco	Open	Bogie joints, buffers and worn roof edges
+rail	mine_cart	mine_cart_rust	no	M20 E04	M20/cart_n0 M20/cart_n1 M20/cart_n2 M20/cart_n3 M20/cart_n4 M20/cart_empty E04/tub_1 E04/tub_3	Open	Bogie joints, buffers and worn roof edges
+rail	mine_tipper	mine_tipper_rust	no	M06 E04	M06/cart_n E04/tub_2	Open	Bogie joints, buffers and worn roof edges
+rail	rail_crane	rail_crane_black	no	-	-	Open	Bogie joints, buffers and worn roof edges
+rail	rail_crane_idler	rail_crane_idler_black	no	-	-	Open	Bogie joints, buffers and worn roof edges
+rail	railgun_k5	railgun_k5_burnt	yes	M06	-	Open	Damage, char and grounding. Bogie joints, buffers and worn roof edges
+rail	railgun_k5	railgun_k5_grey	no	M06	M06/leopold	Open	Bogie joints, buffers and worn roof edges
+rail	railgun_k5	railgun_k5_winter	no	-	-	Open	Bogie joints, buffers and worn roof edges
+rail	tender_t30	tender_t30_burnt	yes	M04 M17 M19 E04	-	Open	Damage, char and grounding. Bogie joints, buffers and worn roof edges
+rail	tender_t30	tender_t30_dr	no	M17 M19 E04	-	Open	Bogie joints, buffers and worn roof edges
+rail	tender_t30	tender_t30_winter	no	M04	-	Open	Bogie joints, buffers and worn roof edges
+rail	tram_fr	tram_fr_burnt	yes	M16	-	Open	Damage, char and grounding. Bogie joints, buffers and worn roof edges
+rail	tram_fr	tram_fr_green	no	M16	-	Open	Bogie joints, buffers and worn roof edges
+rail	wagon_covered	wagon_covered_brown	no	M04 M06 M13 M17 M19 M21 E04 E06	M04/wagon_box M06/wagon_cov M13/wagon_e M19/wagon_1 M21/wagon_ammo M21/wagon_crate E06/wagon_a1 E06/wagon_a2 E06/wagon_a3 E06/wagon_b2 E06/wagon_b3 E06/wagon_c1 E06/wagon_c2	Open	Bogie joints, buffers and worn roof edges
+rail	wagon_covered	wagon_covered_burnt	yes	M04 M06 M13 M17 M19 M21 E04 E06	-	Open	Damage, char and grounding. Bogie joints, buffers and worn roof edges
+rail	wagon_flat	wagon_flat_brown	no	M04 M06 M17 M19 E04 E06	M06/flatcar_aa M06/flatcar_logs E06/wagon_b1	Open	Bogie joints, buffers and worn roof edges
+rail	wagon_flat	wagon_flat_burnt	yes	M04 M06 M17 M19 E04 E06	-	Open	Damage, char and grounding. Bogie joints, buffers and worn roof edges
+rail	wagon_open	wagon_open_brown	no	M04 M17 M19 E04	E04/cw1 E04/cw2 E04/cw3 E04/cw4 E04/cw5 E04/cw6 E04/cw7 E04/cw8 E04/cw9 E04/cw10 E04/cw11 E04/cw12 E04/cw13	Open	Bogie joints, buffers and worn roof edges
+rail	wagon_open	wagon_open_burnt	yes	M04 M17 M19 E04	-	Open	Damage, char and grounding. Bogie joints, buffers and worn roof edges
+rail	wagon_tank	wagon_tank_burnt	yes	M04 M17 M19 E04	-	Open	Damage, char and grounding. Bogie joints, buffers and worn roof edges
+rail	wagon_tank	wagon_tank_grey	no	M04 M17 M19 E04	-	Open	Bogie joints, buffers and worn roof edges

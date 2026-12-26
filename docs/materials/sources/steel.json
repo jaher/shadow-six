@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T13:37:03.321453+00:00",
+  "credits": 0,
+  "file": "steel.png",
+  "bytes": 1732396,
+  "sha256": "66d26958e4639a7cdefcb4e4aff39005126d00a79c4baf5f00fbd994927a6bf3",
+  "prompt": "Material scan of a worn steel sheet, 30 cm across. Gunmetal neutral grey burnished areas with fine hairline abrasion, vertical rolling grain, powdery oxidized streaks and tiny pits, intermittent unpolished darker metal where oil has collected. No heavy rust, bolts, panels, holes, seams or discrete shapes. Seamless tileable photorealistic PBR albedo only. Match all pattern, grain and colour across opposite edges and corners on both axes for infinite repetition. A perfectly flat orthographic texture scan, perpendicular to the surface, uniform coverage edge to edge. Even neutral cross-polarized diffuse lighting, uniform exposure, calibrated sRGB. No perspective, baked shadows, highlights, ambient occlusion, shading gradient, scene, objects, borders, text, watermark, diagram, channels or other maps. One continuous texture, no collage or mirrored quadrants."
+}

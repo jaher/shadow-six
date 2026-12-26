@@ -132,6 +132,24 @@ Low on GB10, 1280 × 720, BC7, synchronous pixel readback. Estimated immutable t
 | Shoulder | 2,788 → 2,771 | 4,936,505 → 4,868,022 | 23.92 → 28.57 |
 | Close | 2,801 → 2,795 | 4,655,749 → 4,653,687 | 24.33 → 22.42 |
 
+### Road wrecks • Pass 34
+
+The [model register](materials/fleet.tsv) lists all 140 vehicle files by family, including 45 burnt variants and the deflated raft. The [31-map register](materials/vehicle-maps.tsv) includes 109 authored vehicle declarations, the spawn candidates, and 155 static library placements. Sixteen are already wrecks when play begins. Models requested are the same Hard observations used for the scene index. The static column associates a placed family with compatible variants requested on that map. A request may be a preload. The registers exclude procedural decoration such as the Paris street fleet from the file count.
+
+| Library | Models | Requested | Maps | Open review |
+| --- | ---: | ---: | ---: | --- |
+| Cars and motorcycles | 28 | 25 | 27 | Seven burnt finishes improved. Six new sets of lamps and rims. Five families have placed wrecks. Check intact cabs, seats, handles, canopy bows, truck beds and the motorcycle. |
+| Armour and gun positions | 28 | 18 | 20 | Five static wreck controls. Inspect tracks, road wheels, castings, welds and gun mounts in motion. |
+| Naval | 22 | 18 | 15 | Resolve deck scale, waterline corrosion, running gear, periscopes and wakes on surface craft and both submarines. |
+| Railway and tram | 27 | 24 | 10 | Check running gear and glazing on moving and parked stock, buffers, wagon cargo and the railway gun. |
+| Aircraft and airfield gear | 35 | 24 | 16 | Check the engine cowling, airfoil thickness, painted panels, wheel contacts, bowser and transport gear. |
+
+**Scope.** M16's opening shot shows the Traction and the overturned staff car. The red tanker is at the opposite end of the map. Compare the street at full size against the two Higgsfield references. The first colour trial obscured the doors and exaggerated mottling. An early roof fold misread padded vertices. A third trial left a polygonal wire outboard of the steel lip. Keep all three rejections visible. The final frame still has square pillar ends, a thin canopy framework, repeated burn colour and a sparse cabin. No whole family meets the photographic bar yet.
+
+**Mapping and distance.** See [bake and sources](materials/README.md#burnt-steel-and-paint). The intact rigs, collision vertices and measurement transforms are retained. Projected wheel radius controls smooth refinement through the existing index bands. In the 540-line reference the stripped wheel's index thresholds are 64.3 and 75 px/m. Refinement opens at 81.4 and finishes at 205.7 px/m. The 60 px/m tactical maximum falls below both thresholds. Two authored vehicle shells share the existing 0.2 s mask transition. Zoom-cycle and handset review remain open.
+
+**Evidence.** In `~/placement-audit-screenshots/garage34/`, append `-before.png` and `-final.png` to the stems in the map register. Each view is a tactical, eye-height or detail framing from the game. The M16 fold controls are in `map-inventory/vehicle34-{before,signed}/m16.png`. The local gallery is `/workspace/graphics-proof/34-coachwork/`. Rigs outside the placed set need event shots. Keep blue shadow tint in the M07 lorry check and watch the ground in M10 where the stripped tyres used to intersect the terrain.
+
 ### Credit ledger
 
 Billing is per source, shared across all rows that use it. The first tile and effects sources cost 0.5 Higgsfield credit each. The face studies cost 0.12 each. No game captures, retries of read-only status checks or local derivatives are billed.
@@ -152,8 +170,13 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Vehicle materials | Paint, worn steel, rust and boards prepared for the fleet | 1 | 981.33 |
 | M16 wrecks | Two included period studies | 0 | 981.33 |
 | Seine | Two included scans for the walls and coping | 0 | 981.33 |
+| Road wrecks | Five earlier material scans, two earlier studies, no new jobs | 0 | 981.33 |
+| Desert ground | Sand, gravel, hardpack and sandstone for the next pass | 1 | 980.33 |
+| Snow and shore | Wind crust, gneiss, wet sand and limestone for the next pass | 1 | 979.33 |
 
 ### Shot rotation
+
+34 compares the road by the M16 canal, the M07 lorry in snow, a desert radiator, the M10 light car and the M19 jeep. Return to M08 and M11 for trench edges and exposed rock. Carry the controls into the other biomes. Alternate these with armour, boats, barrels, the Paris garden, and characters in the pending collar and glasses review.
 
 33 follows the four Paris banks in motion. Keep the other missions as shoreline controls. Next compare the M16 roadside wrecks and the fleet, the sergeant's park, collars and eyewear. Across M08, M11 and the other regions, rotate to relief, cliffs, boulders, beaches, vegetation, flowers and barrels.
 
