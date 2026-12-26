@@ -16,6 +16,14 @@ export const spotFunction = /* glsl */ `
 
 export { profile } from './facial-relief.js';
 
+// Follow the low band in bind space, leaving skin outside the cap alone.
+export const capContact = /* glsl */ `
+  if (visor>.5 && skin>.5 && q.y>-20.) {
+    float brow = (mm.z-52.)*.2+18.;
+    diffuseColor.rgb *= 1.-.39*smoothstep(brow-15.,brow+1.,q.y);
+  }
+`;
+
 export const eyes = /* glsl */ `
     // Cover the entire curved patch including the canthi. A distance to the
     // centre alone leaves crescents of the baked iris beside the new one.
@@ -167,7 +175,7 @@ export function facialHair(sh,id) {
 
 // No extra meshes on the head. Use the same silk, iris and stubble
 // coordinates in all wardrobe variants even when their UV layouts differ.
-export function guestFace(sh,id,landmarks,measure,clock) {
+export function guestFace(sh,id,landmarks,measure,clock,visor) {
   if (!landmarks) return;
   addFaceStudy(sh,id);
   addPortraitGrain(sh);
@@ -175,11 +183,12 @@ export function guestFace(sh,id,landmarks,measure,clock) {
   const [x,z,y]=landmarks;
   sh.uniforms.fieldEye={value:new THREE.Vector3(Math.abs(x),y,-z).multiplyScalar(1000)};
   sh.uniforms.features={value:measure};
+  sh.uniforms.visor={value:visor ? 1 : 0};
   facialHair(sh,id);
   sh.uniforms.beard={value:sh.uniforms.apron.value ? .32 : .23};
   sh.uniforms.irisColor={value:new THREE.Color(id==='civ_tram_driver' ? 0x5d665e : 0x60452f)};
   sh.vertexShader='uniform vec3 fieldEye;\n'+sh.vertexShader;
-  sh.fragmentShader=`uniform vec3 fieldEye, irisColor, features; uniform float apron, beard, silver;\n${spotFunction}`+
+  sh.fragmentShader=`uniform vec3 fieldEye, irisColor, features; uniform float apron, beard, silver, visor;\n${spotFunction}`+
     sh.fragmentShader.replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
       float eye=0., sparkle=0.;
@@ -200,6 +209,7 @@ export function guestFace(sh,id,landmarks,measure,clock) {
         #endif
         ${eyes}
         ${complexion}
+        ${capContact}
         ${chevron}
         normal=bumped(normal,-vViewPosition,relief);
       }

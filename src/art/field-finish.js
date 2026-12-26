@@ -177,10 +177,12 @@ export function headwear(base, type, weather, tailored, detail = { value:1 }) {
         wornSurface(diffuseColor.rgb,roughnessFactor,metalnessFactor,height,speck,flaws,sunward,.04);
         // Keep the tactical dye through the handoff. The larger camouflage
         // patches are visible long before the weave can be resolved.
-        diffuseColor.rgb = mix(baseCap,diffuseColor.rgb,capDetail);
-        metalnessFactor *= capDetail;
-        roughnessFactor = mix(.78,roughnessFactor,capDetail);
-        normal = bumped(normal,-vViewPosition,height*capDetail);
+        float blendCap = capDetail;
+        ${service ? 'blendCap *= 1.-smoothstep(3.2,4.8,length(vViewPosition));' : ''}
+        diffuseColor.rgb = mix(baseCap,diffuseColor.rgb,blendCap);
+        metalnessFactor *= blendCap;
+        roughnessFactor = mix(.78,roughnessFactor,blendCap);
+        normal = bumped(normal,-vViewPosition,height*blendCap);
       `);
     addPortraitGrain(sh);
   };

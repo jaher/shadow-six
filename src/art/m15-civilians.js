@@ -17,6 +17,8 @@ import * as THREE from 'three';
 import { nearHead } from './head-form.js';
 import { guestFace, profile } from './face.js';
 import { townBeret } from './beret.js';
+import { headwear } from './field-finish.js';
+import { fitVisors } from './visor-cap.js';
 import { loadCharacter } from './characters/guests/charkit.js';
 import { crowdLod } from './detail-bands.js';
 import { compressTexture, gpuCompressor } from '../engine/gpu-compress.js';
@@ -1304,7 +1306,7 @@ function makeClothVariantMaterial(baseMat, tintHex, mixAmt, satMul = 1.0, heroEy
         }
         #include <opaque_fragment>`,
       );
-    if (head) guestFace(sh,head.id,head.eyeL,head.measure,head.clock);
+    if (head) guestFace(sh,head.id,head.eyeL,head.measure,head.clock,head.visor);
   };
   mat.customProgramCacheKey = () => head ? 's6shade_paris_civ_crop_v8' : 's6shade_paris_civ_v8';
   return mat;
@@ -1911,7 +1913,8 @@ export async function buildParisRealCivilians(
     const key = `${presetIdx}:${baseMat.uuid}:${!!info}`;
     if (variantMats.has(key)) return variantMats.get(key);
     const p = WARDROBE_PRESETS[presetIdx];
-    const head = info?.eyeL && {id:info.id, eyeL:info.eyeL, measure:profile(geometry,info.eyeL,info.id), clock:faceClock};
+    const head = info?.eyeL && {id:info.id, eyeL:info.eyeL, measure:profile(geometry,info.eyeL,info.id),
+      clock:faceClock, visor:p.hg==='own' && info.headgear?.type==='officer_cap'};
     const m = makeClothVariantMaterial(baseMat, p.tint, p.mix, p.sat, p.id === 'civ_tram_driver', head);
     variantMats.set(key, m);
     return m;
@@ -1932,6 +1935,7 @@ export async function buildParisRealCivilians(
     cabillouGeo.setAttribute('color', new THREE.BufferAttribute(cc, 3));
   }
 
+  const capFinish = base => headwear(base, 'officer_cap', new THREE.Vector2(), true);
   const applyWardrobe = (h, presetIdx) => {
     const p = WARDROBE_PRESETS[presetIdx];
     const ownHg = h.parts?.headgear || null;
@@ -1963,6 +1967,9 @@ export async function buildParisRealCivilians(
         o.material = getVariantMat(presetIdx, o.material, o === h.parts.LOD0 ? h.info : null, o.geometry);
       }
     });
+    // These guests bypass the squad's humanoid factory. Fit only the caps
+    // still in use after the wardrobe has replaced some of them with berets.
+    if (p.hg === 'own') fitVisors(h, p.id, capFinish);
     attachParisTailoring(h, p);
     captureHandRest(h);
   };
@@ -2503,6 +2510,7 @@ export async function buildParisRealCivilians(
     if (!!person.nearHead===!!fitted) return;
     person.nearHead=fitted;
     const h=person.h;
+    h.visor?.setClose(fitted);
     if (h.parts.LOD0) nearHead(h.parts.LOD0,h.info.eyeL,fitted,h.info.id);
   }
 
@@ -3149,6 +3157,12 @@ export async function buildParisRealCivilians(
     });
   }
 
+  world._subs?.push(() => {
+    for (const { h } of [...walkers, ...anglers]) {
+      h.visor?.dispose();
+      if (h.parts.LOD0) nearHead(h.parts.LOD0,h.info.eyeL,false);
+    }
+  });
   world._m15Civilians = {
     list: walkers,
     anglers,

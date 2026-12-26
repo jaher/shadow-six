@@ -199,7 +199,7 @@ export function visorCap(fit, head, id, close) {
 // One low-resolution shell per source geometry, shared by all squad members.
 // The high-resolution shell is only allocated when a cap is seen close up.
 const patterns = new WeakMap();
-export function fitVisors(h, id) {
+export function fitVisors(h, id, crowdFinish) {
   if (!h.info?.eyeL || !h.parts || h.visor) return;
   for (const prefix of ['', 'disguise:']) {
     const cap=h.parts[prefix+'headgear'], body=h.parts[prefix+'LOD0'];
@@ -226,11 +226,21 @@ export function fitVisors(h, id) {
       cap.geometry=source;
       cap.material=old;
       if (--set.count===0) {
+        set.close?.geometry.dispose();
+        set.close?.material.dispose();
         set.shell.dispose();
         set.material.dispose();
         patterns.delete(source);
       }
     } };
+    // Walking and seated townsfolk use the same wardrobe, with no individual
+    // weather or pose uniforms. Keep one close shell through repeated passes
+    // down a street. The squad has its own portrait material per character.
+    if (crowdFinish) h.visor.setClose = near => {
+      if (near) set.close ??= { geometry:set.detail(), material:crowdFinish(set.material) };
+      cap.geometry = near ? set.close.geometry : set.shell;
+      cap.material = near ? set.close.material : set.material;
+    };
     break;
   }
 }

@@ -12,7 +12,7 @@ import { beretGeometry, beretMaterial } from './beret.js';
 import { measureHand, handFrame, handShape, handSurface } from './knuckles.js';
 import { fieldFinish, exposure, headwear } from './field-finish.js';
 import { fibreMap, fibreShader } from './fibre-map.js';
-import { eyes, spotFunction, chevron, complexion, cornea, profile, facialHair } from './face.js';
+import { eyes, spotFunction, chevron, complexion, cornea, profile, facialHair, capContact } from './face.js';
 import { addHair } from './scalp.js';
 import { addPortraitGrain, skinGrain } from './portrait-grain.js';
 import { peopleCurves } from './curved-mesh.js';
@@ -81,12 +81,7 @@ const surface = /* glsl */ `
     ${eyes}
     ${complexion}
   }
-  // The narrow contact line follows the fitted band in bind space. Leave
-  // eyelids, lenses and the uncovered forehead of the civilian Spy alone.
-  if (visor>.5 && skin>.5 && q.y>-20.) {
-    float brow = (mm.z-52.)*.2+18.;
-    diffuseColor.rgb *= 1.-.39*smoothstep(brow-15.,brow+1.,q.y);
-  }
+  ${capContact}
   ${chevron}
   // FIELD UNIFORM
   diffuseColor.rgb = mix(baseTone,diffuseColor.rgb,detailWeight);

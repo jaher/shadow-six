@@ -110,3 +110,47 @@ test('the live officer disguise shares its fitted shell and leaves the civilian 
   b.visor.dispose();
   assert.equal(releases, 1);
 });
+
+test('walkers and anglers share one detailed uniform without linking their zoom or animation', async () => {
+  const id = 'civ_tram_driver';
+  const scene = await rig(id);
+  const source = scene.getObjectByName('headgear');
+  let allocations = 0;
+  const outfit = () => {
+    const h = { info: scene.userData.shadowSix,
+      parts: { headgear: source.clone(), LOD0: scene.getObjectByName('LOD0') } };
+    fitVisors(h, id, base => { allocations++; return base.clone(); });
+    return h;
+  };
+  const walker = outfit(), seated = outfit();
+  const a = walker.visor.cap, b = seated.visor.cap;
+  const shell = a.geometry, base = a.material;
+  assert.equal(allocations, 0);
+  assert.notEqual(shell, source.geometry);
+  assert.equal(shell, b.geometry);
+  walker.visor.setClose(true);
+  assert.notEqual(a.geometry, shell);
+  assert.equal(b.geometry, shell);
+  assert.equal(b.material, base);
+  const detail = a.geometry, mat = a.material;
+  const released = [];
+  for (const part of [detail, mat, shell, base]) {
+    part.addEventListener('dispose', () => released.push(part));
+  }
+  for (let i = 0; i < 15; i++) {
+    seated.visor.setClose(true);
+    assert.equal(b.geometry, detail);
+    assert.equal(b.material, mat);
+    seated.visor.setClose(false);
+    assert.equal(b.geometry, shell);
+    assert.equal(b.material, base);
+  }
+  assert.equal(allocations, 1);
+  walker.visor.dispose();
+  assert.equal(a.geometry, source.geometry);
+  assert.equal(a.material, source.material);
+  assert.equal(released.length, 0);
+  seated.visor.dispose();
+  assert.equal(released.length, 4);
+  assert.equal(new Set(released).size, 4);
+});
