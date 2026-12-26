@@ -102,7 +102,6 @@ test('trees: palms have pinnate fronds of separate leaflets, a dead skirt someti
   assert.ok(ripe >= unripe, 'date bunches add geometry when ripe');
 });
 
-test('trees: seasons follow the date (M18–M21 bare, M16/M17 green with late-summer fading, desert evergreen)', () => {
 test('trees: bark joins on whole turns and follows narrowing trunks', () => {
   for (const species of ['spruce', 'birch', 'plane', 'date_palm']) {
     const { bark } = gen(species, 705);
@@ -155,7 +154,7 @@ test('trees: date detail stays in the wood batch without moving the crown or res
   }
 });
 
-test('trees: seasons follow the date (M17–M20 bare, M15/M16 green with late-summer fading, desert evergreen)', () => {
+test('trees: seasons follow the date (M18–M21 bare, M16/M17 green with late-summer fading, desert evergreen)', () => {
   const by = Object.fromEntries(MISSIONS.map((m) => [m.id, vegetationProfile(m, m.theater || 'temperate').trees]));
   for (const id of ['m18', 'm19', 'm20', 'm21', 'm01']) assert.ok(by[id].leafless, `${id}: deciduous crowns bare`);
   for (const id of ['m13', 'm14', 'm16', 'm17']) assert.ok(!by[id].leafless, `${id}: in leaf`);

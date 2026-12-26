@@ -316,7 +316,7 @@ function tube(acc, pts, rads, radial, barkLayer, windFn, tint, uRep) {
   // round the end; the wind moves it with the ring
   const L = pts.length - 1;
   if (acc.capMin > 0 && L > 0 && rads[L] >= acc.capMin) {
-    const d = V().subVectors(pts[L], pts[L - 1]).normalize(), w = windFn(pts[L]), v0 = s / 0.9, ring = rows[L];
+    const d = V().subVectors(pts[L], pts[L - 1]).normalize(), w = windFn(pts[L]), v0 = v, ring = rows[L];
     const P = V(), info = [barkLayer, w[0], w[1], w[2]], t = [tint[0] * 0.8, tint[1] * 0.8, tint[2] * 0.8];
     const c = acc.vert(pts[L], d, 0.5 * uRep, v0, info, t), first = acc.count;
     for (let k = 0; k < radial; k++) {

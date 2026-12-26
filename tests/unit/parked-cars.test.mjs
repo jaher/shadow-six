@@ -163,7 +163,7 @@ test('the timber grain wraps continuously around all four sides of each board', 
 });
 
 test('Paris parking bays clear lamps and parapets without removing a solid', async () => {
-  const { parisTraffic } = await import('../../src/art/m21-paris.js');
+  const { parisTraffic } = await import('../../src/art/m15-paris.js');
   const p = parisTraffic(), before = JSON.stringify(p.vehiclePlacements);
   assert.equal(p.vehiclePlacements.length, 138);
   assert.equal(p.vehiclePlacements.filter(row => row[5] != null).length, 13);
@@ -226,7 +226,7 @@ test('the scenery subdivision pass leaves the spare tyre under its own LOD contr
 });
 
 test('the short saloon clears the unmodified Wallace fountain and keeps its wheels on the kerb', async () => {
-  const { PARIS_GLB_SWAPS } = await import('../../src/art/m21-paris.js');
+  const { PARIS_GLB_SWAPS } = await import('../../src/art/m15-paris.js');
   assert.deepEqual(PARIS_GLB_SWAPS.find(([id]) => id === 'wallace_2')[2], {});
   const fleet = parkedCars(), holder = new THREE.Group(), yaw = -.18;
   holder.position.set(369.5, 0, 136.5);
