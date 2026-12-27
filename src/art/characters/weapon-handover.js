@@ -6,6 +6,7 @@
 // placement key changes (parent bone, or the runtime's own h._wKey), the gun is blended in character-root space from
 // where it was last drawn to its new placement over DUR seconds.
 import * as THREE from 'three';
+import { drawArc, hasRifleSling } from './pack-fit.js';
 
 export const DUR = 0.25;
 const _inv = new THREE.Matrix4(), _m = new THREE.Matrix4();
@@ -35,6 +36,9 @@ export function weaponHandover(h, dt) {
     const last = new THREE.Matrix4().compose(st.lq.p, st.lq.q, st.lq.s);
     st.from = st.lp === h.object ? last : _inv.clone().multiply(st.lp.matrixWorld).multiply(last);
     st.t = 0;
+    const packed = hasRifleSling(h.info?.id);
+    st.sling = !packed ? 0 : st.lp === h.bones.spine_03 ? 1 : w.parent === h.bones.spine_03 ? -1 : 0;
+    st.transfer = packed && !st.sling && h._wKey === 'pg:r' && st.key === 'pg:l';
   }
   st.key = key;
   if (st.from) {
@@ -46,6 +50,18 @@ export function weaponHandover(h, dt) {
       _inv.copy(h.object.matrixWorld).invert();
       const cur = _m.multiplyMatrices(_inv, w.matrixWorld);            // intended placement, character-root space
       const shown = blend(st.from, cur, e, new THREE.Matrix4());
+      if (st.sling) {
+        shown.premultiply(h.object.matrixWorld);
+        drawArc(h,shown,st.sling > 0 ? e : 1 - e);
+        shown.premultiply(_inv);
+      } else if (st.transfer) {
+        // Lift the stock off the shoulder while passing the support
+        // grip over to the right wrist to push up from prone.
+        shown.premultiply(h.object.matrixWorld);
+        const lift = new THREE.Vector3(0,0,.16*4*e*(1-e));
+        lift.applyQuaternion(h.bones.spine_03.getWorldQuaternion(new THREE.Quaternion()));
+        shown.setPosition(lift.add(new THREE.Vector3().setFromMatrixPosition(shown))).premultiply(_inv);
+      }
       st.keep = { p: w.position.clone(), q: w.quaternion.clone(), s: w.scale.clone() };
       _m.copy(w.parent.matrixWorld).invert().multiply(h.object.matrixWorld).multiply(shown);   // root space -> parent space
       _m.decompose(w.position, w.quaternion, w.scale); w.updateMatrixWorld(true);

@@ -2,29 +2,12 @@
 // retain the shared atlas and skeleton. Only the close shader draws the
 // detailed face, shaped fingers, brass fittings and weather deposits.
 import * as THREE from 'three';
+import { stowSpade } from './characters/pack-fit.js';
 import { fieldKit } from './field-kit.js';
 import { armFrame, sculptBeret, beretCloth } from './tailoring.js';
 import { beretColour, beretGeometry } from './beret.js';
 import { capShell } from './cap-shell.js';
 import { addHair } from './scalp.js';
-
-export function stowSpade(sh,mesh) {
-  // The stowed entrenching tool was rigidly weighted to the pelvis.
-  // Stow it vertically inside the pack's sleeve. The digging prop is separate.
-  sh.uniforms.packBone = { value: mesh.skeleton.bones.findIndex(b=>b.name==='spine_03') };
-  sh.vertexShader = 'uniform float packBone;\n' + sh.vertexShader.replace('#include <skinbase_vertex>', `
-    #include <skinbase_vertex>
-    bool spade = _mask.x+_mask.y < .5 && abs(position.x)<.085 && position.z<-.08 &&
-                 position.y>1.18 && position.y<1.71;
-    if (spade && packBone >= 0.) boneMatX = getBoneMatrix(packBone);
-  `).replace('#include <skinning_vertex>', `
-    if (spade) {
-      transformed.z -= .049;
-      transformed.y = mix(transformed.y,1.43,.14);
-    }
-    #include <skinning_vertex>
-  `);
-}
 
 // The rolled sleeve extends past the original torn shoulder. Always use
 // the same cuff, insignia and underarm, even on the coarse skinned body.
@@ -43,7 +26,6 @@ function uniformMaterial(base, h, id) {
       const coords = 'varying vec3 fieldPos;\n' + armFrame;
       sh.vertexShader = coords + sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nfieldPos = position;\n' + sculptBeret);
-      stowSpade(sh,h.parts.LOD0);
       sh.fragmentShader = coords + sh.fragmentShader.replace('#include <normal_fragment_maps>', `
         #include <normal_fragment_maps>
         float skin = vS6Mask.x, cloth = vS6Mask.y;
@@ -62,6 +44,7 @@ export function fitUniform(h,id) {
   for (const name of ['LOD0','LOD1','LOD2']) {
     const m = h.parts[name];
     if (!m?.geometry.attributes._mask) continue;
+    if (id === 'greenberet') stowSpade(m);
     const base = m.material;
     if (!materials.has(base)) materials.set(base,uniformMaterial(base,h,id));
     originals.set(m,base);

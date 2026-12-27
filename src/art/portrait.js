@@ -19,7 +19,6 @@ import { peopleCurves } from './curved-mesh.js';
 import { armFrame, sculptBeret, beretCloth, uniformFolds, gatherCloth } from './tailoring.js';
 import { fitGrip } from './field-grip.js';
 import { fitWeapon } from './field-arms.js';
-import { stowSpade } from './squad-uniform.js';
 import { fieldKit } from './field-kit.js';
 
 export function projectedBand(depth, focal, previous) {
@@ -129,9 +128,6 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
     sh.vertexShader = handFrame + armFrame + limbFrame + 'uniform float fieldTime, detailWeight; uniform vec3 fieldEye; varying vec3 fieldPos, fieldNormal;\n' +
       sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nfieldPos = position; fieldNormal = normal;\n' + handShape + limbShape + (beret ? sculptBeret : gatherCloth));
-    if (beret) {
-      stowSpade(sh,mesh);
-    }
     if (id === 'sapper') {
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `
         #include <begin_vertex>

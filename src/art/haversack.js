@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fibreMap, fibreShader } from './fibre-map.js';
+import { hasRifleSling } from './characters/pack-fit.js';
 import { exposure } from './field-finish.js';
 
 const canvas = 0, tape = 1, leather = 2, brass = 3, blanket = 4;
@@ -112,7 +113,7 @@ function packMaterial(weather, sapper, detail) {
   return mat;
 }
 
-function packGeometry(compact) {
+function packGeometry(compact, sling) {
   const parts = [], point = new THREE.Vector3();
   const olive = 0x5b5b3e, leatherBrown = 0x5b402c, khaki = 0x826944;
   const webbing = 0x897857;
@@ -152,6 +153,13 @@ function packGeometry(compact) {
       const belly = outside*(1-t*t)*(flap ? 5.5 : 8.5) + ridge*(.45+.55*t*t) - 4*pull;
       const sag = outside*(flap ? 4.5 : 2.1)*(1.-pull);
       base.z += cz-exposed*belly;
+      // Curve the inside of the lower panel round the belt when leaning back.
+      if (cy === 0) {
+        const heel = THREE.MathUtils.smoothstep(-y,67,155);
+        const inner = THREE.MathUtils.smoothstep(z,-31,72);
+        base.z -= 38*heel*inner;
+        v.y -= .52*inner*sin(PI*heel);
+      }
       base.x += cx+sign(x)*u*u*(sin(y*.14+z*.12)*1.8+(1-t*t)*2.);
       base.y += cy-sag+sin(x*.068+cx)*1.2;
       p.setXYZ(i,base.x,base.y,base.z);
@@ -177,12 +185,12 @@ function packGeometry(compact) {
 
   // Webbing follows a three-dimensional section, with rolled edges, physical
   // thickness and a running stitch down both sides. No lifted flat ribbons.
-  function strap(x,width,path,tint,type) {
+  function strap(x,width,path,tint,type,across = false) {
     const curve = new THREE.CatmullRomCurve3(path.map(([y,z])=>new THREE.Vector3(x,y,z)));
     const route = curve.getSpacedPoints(compact ? path.length : Math.max(16,path.length*3));
     const pos=[], idx=[], attrs=[];
     const half = width*.5;
-    const cross = compact ? [[-1,0],[-.85,-2],[.85,-2],[1,0],[.85,2],[-.85,2]] :
+    const cross = compact ? [[-.98,-2],[.98,-2],[.98,2],[-.98,2]] :
                   [[-1,0],[-.97,-1.5],[-.85,-2],[.85,-2],[.97,-1.5],[1,0],
                    [.97,1.5],[.85,2],[.58,2.24],[0,2.49],[-.58,2.24],[-.85,2],[-.97,1.5]];
     const n = cross.length;
@@ -204,6 +212,7 @@ function packGeometry(compact) {
     g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
     g.setIndex(idx);
     g.computeVertexNormals();
+    if (across) g.rotateZ(-PI/2);
     add(g,tint,type,i=>attrs[i]);
   }
 
@@ -222,7 +231,7 @@ function packGeometry(compact) {
       const {x,y,z}=point, theta=Math.atan2(y,z), r=Math.hypot(y,z);
       const tension = bell((abs(x)-78)/21);
       const f = 1-.132*tension+.02*sin(5*theta+x*.055)+.017*sin(x*.117);
-      point.set(x,194+y*f-.00012*x*x,-156+z*f);
+      point.set(x*.80,179+y*f-.00012*x*x,-205+z*f);
       p.setXYZ(i,point.x,point.y,point.z);
       t.push([175-abs(x),theta*48,.99-.48*tension-.13*bell((abs(x)-172)/4)]);
     }
@@ -234,21 +243,32 @@ function packGeometry(compact) {
       const pts=[];
       for (let i=0;i<=108;i++) {
         const theta=twoPi*i/24, r=4+.38*i;
-        pts.push(new THREE.Vector3(side*(174.8+.48*sin(theta*2)),190.4+r*sin(theta),-156+r*cos(theta)));
+        pts.push(new THREE.Vector3(side*.80*(174.8+.48*sin(theta*2)),175.4+r*sin(theta),-205+r*cos(theta)));
       }
       add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),140,1.8,6),0x524d36,blanket);
     }
   }
 
-  pouch(0,0,-148,303,312,148,35,olive);
-  pouch(0,89,-204,318,139,77,23,khaki,true);
+  // Narrow the panel against the shoulder blades. The wider outer
+  // pockets and the bedroll sit behind the swing of the upper arms.
+  pouch(0,0,-148,230,312,148,35,olive);
+  pouch(0,89,-204,278,139,77,23,khaki,true);
   roll();
+  if (sling) {
+    // The quick-release pads sit *under* the stock. A closed strap
+    // over the rifle would trap the barrel when the player draws it.
+    strap(-192,21,[[-136,-204],[-136,-254],[-125,-281],[-100,-286],[-87,-286],
+      [-67,-279],[-63,-246],[-63,-206]],leatherBrown,leather,true);
+    strap(2,26,[[-136,-189],[-136,-248],[-126,-280],[-111,-286],[-76,-286],
+      [-66,-282],[-62,-236],[-62,-208]],leatherBrown,leather,true);
+  }
   for (const s of [-1,1]) {
     const x = 78*s, y = s*1.8;
+    strap(x,32,[[-87,-88],[-64,-74],[16,-75],[94,-76],[145,-82],[166,-112],[170,-183]],webbing,tape);
     pouch(x,-76,-228,142,144,85,23,khaki);
     pouch(x,-43+y,-259,146,64,42,13,olive,true);
-    strap(x,33,[[17,-207],[19,-240],[34,-247],[78,-249],[135,-245],[155,-230],
-      [178,-204],[206,-205],[232,-188],[243,-157],[238,-130],[219,-111],[190,-108],[147,-121]],webbing,tape);
+    strap(x,33,[[17,-207],[19,-240],[34,-247],[78,-249],[135,-245],[161,-249],
+      [179,-254],[201,-249],[220,-232],[228,-205],[221,-179],[202,-161],[176,-157],[139,-150]],webbing,tape);
     strap(x,27,[[-123,-257],[-119,-273],[-111,-276],[-77,-279],[-62,-285],
       [-37,-285],[-14,-281],[-5,-258],[-7,-226]],leatherBrown,leather);
     // Rounded brass frame, roller, tongue and punched eyelets.
@@ -265,7 +285,9 @@ function packGeometry(compact) {
     }
   }
   const g = mergeGeometries(parts);
-  g.scale(.001,.001,.001);
+  // Keep the roll within the shoulders. Both meshes are cut to the same
+  // pattern so the straps and latches stay registered through a zoom.
+  g.scale(.00082,.001,.00086);
   if (compact) {
     // At a width of ~30 pixels keep the cavities and the two broad
     // lashings. Fold contact shading into vertex colours, with no maps.
@@ -279,16 +301,15 @@ function packGeometry(compact) {
   return g;
 }
 
-// All four wearers use one rigid assembly. The bone-space fit belongs on
-// the instance so no bind matrices or material tints leak between roles.
-const patterns = [{users:0}, {users:0}];
-export function haversack(parent, matrix, height, sapper, weather, detail = { value:1 }, compact = false) {
-  const pattern = patterns[+compact];
+// Share assemblies by size and sling. Fit and tint are per wearer's instance.
+const patterns = Array.from({length:4}, () => ({users:0}));
+export function haversack(parent, frame, id, weather, detail = { value:1 }, compact = false) {
+  const sling = hasRifleSling(id), sapper = id === 'sapper';
+  const pattern = patterns[+compact + 2*sling];
   const material = compact ? new THREE.MeshStandardMaterial({
     vertexColors:true, roughness:.83, color:sapper ? 0xffffff : 0xe0e6e7,
   }) : packMaterial(weather,sapper,detail);
-  const mesh = new THREE.Mesh(pattern.geometry ??= packGeometry(compact),material);
-  const frame = new THREE.Matrix4().makeTranslation(0,height,0).premultiply(matrix);
+  const mesh = new THREE.Mesh(pattern.geometry ??= packGeometry(compact,sling),material);
   frame.decompose(mesh.position,mesh.quaternion,mesh.scale);
   mesh.name = 'Field haversack';
   mesh.userData.sharedGeometry = true;

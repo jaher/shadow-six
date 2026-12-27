@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { skinnedMinY } from '../skin-min.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { drawArc } from '../pack-fit.js';
 import { loadAnimLibrary, createHumanoid } from '../pipeline/charkit.js';
 import { equip, HOLD, twoBoneIK } from '../pipeline/weapons.js';
 import { wpos, wquat, setWorldQuat, twoBoneIKPole, handQuat, palmPoint, rotWorld } from './ca_ik.js';
@@ -203,6 +204,12 @@ function captureHome(h, clipName) {
     else if (c[key]) { h._home.parent = c[key].parent; h._home.local = c[key].local.clone(); }
   }
   // hold changed (sling <-> back): slide the gun over 0.3 s from where it was drawn last frame
+  // The prone grip is already cross-faded by weaponHandover. Applying
+  // another fade here leaves the rifle halfway through the pack.
+  if (h.info?.id === 'sniper' && prev && prev.parent !== w.parent) {
+    h._homeBlend = null;
+    return;
+  }
   if (h._wLast && prev && prev.visible && w.visible && !(prev.parent === w.parent && prev.local.equals(h._home.local))) h._homeBlend = { from: h._wLast.clone(), t: 0, dur: 0.3 };
 }
 function weaponPost(h, dt, ik) {
@@ -337,19 +344,26 @@ function blendRig(h, wa, Hm) {
   for (const n of RIG_BONES) { const post = B[n].quaternion.clone(); B[n].quaternion.copy(m[n].pre).slerp(post, wa); }
   h.object.updateMatrixWorld(true);
   const Aim = B.spine_03.matrixWorld.clone().multiply(local);
-  // Take the stock before lifting it clear of the sling. On the way back
-  // release in reverse order. The fore-end only comes within reach later.
+  // The home matrix was recorded before the chest turned. Keep the
+  // stock on its mount until the palm can reach round the pack.
   const slung = Hm && !h._home?.twoHand;
   const ease = THREE.MathUtils.smoothstep;
-  const t = slung ? ease(wa, .23, 1) : wa;
+  const packed = slung && h.info?.id === 'sniper' && h._home?.parent === B.spine_03;
+  const t = packed ? ease(wa, .27, 1) : slung ? ease(wa, .23, 1) : wa;
+  if (packed) Hm = B.spine_03.matrixWorld.clone().multiply(h._home.local);
   const gun = Hm ? blendM(Hm, Aim, t) : Aim;
   const q = wquat(h.object);
-  if (slung) {
+  if (slung && !drawArc(h, gun, t)) {
     const arc = V(-.159, -.034, .118).applyQuaternion(q).multiplyScalar(4*t*(1-t));
     gun.setPosition(new THREE.Vector3().setFromMatrixPosition(gun).add(arc));
   }
+  if (packed) {
+    const slip = ease(wa,.145,.285) * (1-ease(t,0,.34));
+    const out = V(-.117,0,-.009).applyQuaternion(wquat(B.spine_03)).multiplyScalar(slip);
+    gun.setPosition(new THREE.Vector3().setFromMatrixPosition(gun).add(out));
+  }
   setWorldMatrix(w, B.spine_03, gun);
-  h.drawGrip = [ease(wa, 0, .23), slung ? ease(t, .25, .81) : ease(wa, 0, .3)];
+  h.drawGrip = [packed ? ease(wa,0,.27) : ease(wa, 0, .23), slung ? ease(t, .25, .81) : ease(wa, 0, .3)];
   for (let i = 0; i < 2; i++) {
     const f = h.drawGrip[i];
     if (!f) continue;
@@ -366,7 +380,12 @@ function blendRig(h, wa, Hm) {
     const turn = new THREE.Quaternion().setFromRotationMatrix(hold.extractRotation(hold));
     const pole = wpos(b).addScaledVector(V(i ? .24 : -.22, -.25, -.27).applyQuaternion(q),
       f * (1 - ease(wa, .74, 1)));
-    twoBoneIKPole(a, b, c, wpos(c).lerp(dest, f), pole, wquat(c).slerp(turn, f));
+    const palm = wpos(c).lerp(dest, f);
+    if (packed && !i) {
+      palm.addScaledVector(V(-.169,-.09,-.02).applyQuaternion(q), 4*f*(1-f));
+      pole.addScaledVector(V(-.3,-.1,0).applyQuaternion(q), f*(1-ease(wa,.38,.7)));
+    }
+    twoBoneIKPole(a, b, c, palm, pole, wquat(c).slerp(turn, f));
   }
 }
 // put the palm point of hand s at `g` with world rotation q, elbow toward `pole`; returns palm error (m)

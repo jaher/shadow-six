@@ -5,6 +5,7 @@ import { GLTFLoader } from '../../../engine/glb-gzip.js'; // gzip-wrapped GLBs (
 import { keepEncodedImages } from '../../../engine/texture-memory.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { proneGrip } from '../prone-grips.js';
+import { stowBesidePack } from '../pack-fit.js';
 
 const LONG = new Set(['kar98k', 'mp40', 'mg34', 'mg42', 'no4_sniper', 'thompson', 'harpoon_gun']);
 // hold per clip for long guns (default 'sling'); pistols/knives/syringe/bombs are 'hand' while the clip uses them
@@ -226,6 +227,7 @@ function solve(h, clipName) {
     } else if (hold === 'drop') {
       w.visible = false;
     } else {   // sling over the right shoulder (muzzle up) or flat on the back (crawl/swim/carry)
+      if (stowBesidePack(h, w)) return;
       const s3 = wpos(B.spine_03);
       if (hold === 'back') place(w, B.spine_03, s3.clone().addScaledVector(fwd, -0.17).addScaledVector(left, 0.05).addScaledVector(up, 0.02), left.clone().multiplyScalar(-1).addScaledVector(up, 0.35).normalize(), fwd.clone().negate());
       else place(w, B.spine_03, s3.clone().addScaledVector(fwd, -0.13).addScaledVector(left, -0.13).addScaledVector(up, -0.08), up.clone().addScaledVector(left, 0.18).addScaledVector(fwd, -0.12).normalize(), fwd.clone().negate());

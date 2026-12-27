@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–39 • 26–27 December 2026
+## Passes 27–40 • 26–27 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -212,6 +212,31 @@ The [survey](materials/ground.tsv) counts 99 cliff and 158 rock definitions on 3
 **Proof.** The [maps and packing](materials/README.md#desert-hardpan-and-jointed-beds) use six Higgsfield studies. Compare `~/placement-audit-screenshots/land39/m08-opening-{before,final}.png` and `m11-yard-{before,final}.png`. The same pattern covers each map's opening, shoulder and ground studies. See the gallery `/workspace/graphics-proof/39-desert/index.html` for full frames and tier results.
 
 
+### Pack clearance • pass 40
+
+[Loadout register](materials/loadouts.tsv) • 130 model IDs. The four field packs attach to the upper spine. Other characters carry different equipment. The late Driver uses a belt bag, the diver wears breathing gear and 58 guards carry a bread bag. Audit those sewn or rigid accessories separately from the field pack. Animals have no human equipment. All appearance grades stay open.
+
+| Wearer | Reproduced | Correction | Remaining check |
+| --- | --- | --- | --- |
+| M15 Green Beret | Upper arms enter the roll, half the belt pick follows the shovel. | Rebind the entire blade and grip inside the main compartment. Keep the pick on the pelvis. | Paired attack, enemy rifle and arms |
+| M03 Sapper | The jerkin and helmet pass through the canvas. | Fit the padded face behind the coat. Curve the heel clear of the belt. | Charge and carried props |
+| M11 Sniper | Rifle and scope buried in the pack. A second fade drags the stock through it when getting up. | Bind the sling in the same frame, release outward before rotating forward. | Cheek weld and individual finger contacts |
+| M01 Driver | Magazine overlaps the outer pockets, shoulder intersects webbing. | Offset for the drum width. Lift the stock when swapping prone grips. | Forearm and hand contacts |
+| M16 Burns | No supplemental field pack. | Leave the late kit alone as a comparison. | Medic bag and cap scale |
+
+**Evidence.** At 20 phases on 28 shared clips the original body intersects both sizes in all 2,240 samples per size. Both slung guns intersect in all 1,120 tests per size. Repeat on the final mesh and stress the two production clip sets, including prone overrides and derived motions, via `PACK_FIT_SAMPLES=40 node tests/unit/run.mjs pack-fit`. This compares triangle surfaces including all three skinned body levels. A separate mixer run covers withdrawal, aim, shoot, reload and the prone handover. Sampling cannot establish separation for every possible blend, GPU-only tailoring, gear inside the body mesh or the two-person knife scene. Reject the first closed loops over the barrel and the early roll that still caught the Sniper's sleeve in a fall.
+
+**Cost.** Keep one assembly per visible wearer, shared by pattern. No added texture or draw pass. Alternating Chromium renders at 1280 × 720 on DGX1, Low, gave M11 tactical 123.5 → 119.0 fps (173 draws) and profile 133.3 → 138.9 (83 draws). M15 tactical 54.3 → 52.6 (697 draws), shoulder 32.5 → 32.9 (2,321 draws). Profile added about 2.7k triangles in M11 and 1.1k in Paris. The same Paris shoulder pass allocated 581 MiB of tracked texture storage in each build. Static GPU readbacks still need a handset check. The alternating samples include the intermediate closed sling, so compare the final captures for its release pads. Actual frame cost varies with streaming.
+
+### Open reviews • 27 December
+
+- Check the M08 village ramp and all other grades from the foot, lip and sides. Compare continuous walking height, collision and cover to the rendered surface. Preserve the high ground and replay the original solutions, updating affected paths if a layout changes.
+- Capture knife contacts through approach, strike, release and landing, then compare bare head and headgear proportions against shoulder span in all postures. Keep M15, M16, M03 and M07 in the comparison.
+- Remove automatic playback freezes in guided and regular solution modes. Keep simulation time for patrols, fuse burns and movement. Test a muzzle-to-impact Sniper camera in both modes without introducing holds.
+- Check dunes, sand, scarps, boulders, water edges and the eight snow settings (M01–05, M07, E06–07). Audit roofs and façades together for repeating bays, slate, plaster, sheet metal, tile, wood and local repairs. Revisit vegetation, flowers, barrels, armour and vessels.
+- Compare existing and revised light shafts, material maps, planar reflections, atmospheric perspective and close-only depth of field. Keep tactical markers, sight cones and silhouettes sharp. Compare frame time and memory on both wide and fold layouts. Keep the before, rejected and accepted frames.
+
+
 ### Credit ledger
 
 Billing is per source, shared across all rows that use it. The first tile and effects sources cost 0.5 Higgsfield credit each. The face studies cost 0.12 each. No game captures, retries of read-only status checks or local derivatives are billed.
@@ -240,8 +265,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Sight overlays | Computed from sight rays and scene depth | 0 | 977.83 |
 | Title and four theatres | Six accepted sources and two rejected drafts | 1.50 | 976.33 |
 | Wadi and joints | Two included sources for the rock matrix and hardpan. Reuse the earlier four. | 0 | 976.33 |
+| Body and terrain references | Two sand and four costume studies for upcoming reviews. One request deferred by the concurrency limit and completed afterwards. | 0 | 976.33 |
 
 ### Shot rotation
+
+40 covers the M01 Thompson, M11 rifle, M03 pack, M15 tools and M16 prone control. Local gallery `/workspace/graphics-proof/40-packs/`. Next show M08 from both sides of the ramp, the knife pair in snow and daylight, and the timing of a guided solution.
 
 39 compares the M08 lorry and ravine, M11 switchback, M09 sand, M10 airfield and M12 quay. Next inspect backpacks through knife attacks, dune crests and sand in close-up, then M03 rocks, M04 HQ, the M05 valley, M07 coastal granite and E07 ridges. Keep the terrain silhouettes on all 31 maps open until checked in both directions.
 

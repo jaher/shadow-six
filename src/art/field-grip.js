@@ -144,7 +144,7 @@ export function fitGrip(mat,mesh,h,id,detail) {
   const hands=['r','l'].map(side=>sk.bones.findIndex(b=>b.name==='hand_'+side));
   const arms=['r','l'].map(side=>sk.bones.findIndex(b=>b.name==='lowerarm_'+side));
   const forearmTurn=[new THREE.Quaternion(),new THREE.Quaternion()];
-  const armBasis=new THREE.Matrix4();
+  const armBasis=new THREE.Matrix4(), axis=vec();
   const offsets=map=>hands.map(i=>new THREE.Matrix4().fromArray(map.image.data,i*16).invert());
   const shotOffset=offsets(texture), crawlOffset=crawl && offsets(crawl);
   const aligned=[new THREE.Matrix4(),new THREE.Matrix4()],turn=[new THREE.Quaternion(),new THREE.Quaternion()];
@@ -191,6 +191,12 @@ export function fitGrip(mat,mesh,h,id,detail) {
       // Release while the rifle moves to/from the sling. Crossfading
       // between two crawl clips with the same socket keeps a full hold.
       if (carry) gripWeight.value.x *= 1-THREE.MathUtils.smoothstep(pivot[i].distanceTo(target[i]),.04,.11);
+      // During a draw the wrist is already following the IK arc. Pulling
+      // the sleeve a second time before contact leaves it paper thin.
+      if (kind==='no4_sniper' && h.drawGrip && !carry) {
+        const reach=1-THREE.MathUtils.smoothstep(pivot[i].distanceTo(target[i]),.04,.13);
+        gripWeight.value.setComponent(i, gripWeight.value.getComponent(i)*reach);
+      }
       from.setFromRotationMatrix(rotation.extractRotation(a));
       to.setFromRotationMatrix(rotation.extractRotation(w.matrixWorld));
       const q=turn[i].multiplyQuaternions(to,from.invert());
@@ -201,6 +207,14 @@ export function fitGrip(mat,mesh,h,id,detail) {
       armBasis.multiplyMatrices(sk.bones[k].matrixWorld,sk.boneInverses[k]).multiply(offset[i]);
       from.setFromRotationMatrix(rotation.extractRotation(armBasis));
       const r=forearmTurn[i].multiplyQuaternions(to,from.invert());
+      // Aiming can pitch the stock across the sleeve. Let the wrist bend,
+      // but only apply the twist component along the elbow-to-wrist axis
+      // to the sleeve itself. A full swing folds the cuff through the arm.
+      if (kind==='no4_sniper') {
+        axis.setFromMatrixPosition(sk.bones[k].matrixWorld).sub(pivot[i]).normalize();
+        const d=axis.x*r.x+axis.y*r.y+axis.z*r.z;
+        r.set(axis.x*d,axis.y*d,axis.z*d,r.w).normalize();
+      }
       if (r.w<0) r.set(-r.x,-r.y,-r.z,-r.w);
     }
   };
