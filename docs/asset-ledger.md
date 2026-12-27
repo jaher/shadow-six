@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–37 • 26 December 2026
+## Passes 27–39 • 26–27 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -191,6 +191,27 @@ The [coverage table](materials/vision.tsv) counts every enemy with a sight profi
 
 Compare the paired captures in `~/placement-audit-screenshots/menu38/`. Use `{desktop,fold,phone,land}-{main,splash,newgame,single,lights,bel,tut,options,credits,first,name,map,main-temperate,main-coast,main-desert}-{before,proof}.png`. Main defaults to snow. The additional `-dgx.png` frames are from GUI Firefox. Earlier attempts and sources stay in `/workspace/graphics-proof/38-front/`.
 
+### Desert ground • pass 39
+
+The [survey](materials/ground.tsv) counts 99 cliff and 158 rock definitions on 31 maps. Each number counts a placement or group, not its individual stones. An unnamed placement uses its zero-based structure index. Some cliffs are built structures. The three terrain cuts are separate. This pass changes five maps. The other 26 have a named check in the register.
+
+| Map | Matched shots on Low | Changed | Still open |
+| --- | ---: | --- | --- |
+| M08 | 13 | Gravel with rubble and wear around 15 ruined walls, paired wheel marks, ramp shoulders and the cut under the trestle | The red drum sits high. Panel edges in the mud brick, truck canvas, wheel contact and sparse gully floor need work. |
+| M09 | 6 | Sand ripples follow changing wind exposure. Gravel comes through in pockets. | The distance loses relief. One inspection camera hits a wall. Keep that frame for diagnosis. |
+| M10 | 7 | New airstrip hardpan, ramp, rock face and shoulder spill | The runway edge and wire silhouette are hard. Inspect the aircraft and kerosene drums separately. |
+| M11 | 17 | Joined bank, cut into the plateau, continuous wheel wear through the summit and a fan of dust at the toe | The verge still needs erosion, especially by the short vertical returns. Large isolated scree and the straight plateau skyline are conspicuous. The earth probe inside the bank is unusable. |
+| M12 | 5 | New exposed ground around existing paths | The waterfront and platform are mostly covered by stone. A dedicated paved-ground pass remains open. |
+
+**Rejected.** Long strata alone resembled timber. The first gravel showed repeated bands at height. Joining the old panels still left sharp triangular patches above the landing. The M08 sandbank had a black edge where its 7 cm return took the vertical rock shader. See the discarded stages in `/workspace/graphics-proof/39-desert/evolution.png`.
+
+**Measurements.** M11's 12 separate supports opened by 0.23–1.02 m at ground level. The continuous cut has no exposed upright boundary. The largest centreline error at 63 samples is 6 mm after the existing 30 mm lift, down from 454 mm. Both pads have support at the four corners. A reverse view exposed a 30 cm lip across the actual tyre path. The visual cut now meets the grade at the top. The earlier strips floated by 5–11 cm. The new track field covers the upper 64 m of the map in one 1,024 × 640 single-channel texture (0.83 MiB with mips), removing a separate draw. The old measurement geometry remains registered. No change to collision, line of sight, digging or trail queries.
+
+**Cost.** On DGX1 in Chromium, Low at 1,280 × 720, alternately render the parent and the patch. Four groups of 30 timed frames per build after warmup. M08 opening 96.2 → 93.5 fps, 261 → 263 draws, 1,239,436 → 1,307,628 triangles, 147 → 150 MiB of estimated texture allocations. Shoulder 63.7 → 64.9 fps, 717 → 719 draws, 2,325,711 → 2,405,183 triangles, 182 → 184 MiB. These include render passes and readback. Fold tests emulate a viewport on the same GPU.
+
+**Proof.** The [maps and packing](materials/README.md#desert-hardpan-and-jointed-beds) use six Higgsfield studies. Compare `~/placement-audit-screenshots/land39/m08-opening-{before,final}.png` and `m11-yard-{before,final}.png`. The same pattern covers each map's opening, shoulder and ground studies. See the gallery `/workspace/graphics-proof/39-desert/index.html` for full frames and tier results.
+
+
 ### Credit ledger
 
 Billing is per source, shared across all rows that use it. The first tile and effects sources cost 0.5 Higgsfield credit each. The face studies cost 0.12 each. No game captures, retries of read-only status checks or local derivatives are billed.
@@ -218,8 +239,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Burnt armour | Four shape studies and two included surface scans | 1.5 | 977.83 |
 | Sight overlays | Computed from sight rays and scene depth | 0 | 977.83 |
 | Title and four theatres | Six accepted sources and two rejected drafts | 1.50 | 976.33 |
+| Wadi and joints | Two included sources for the rock matrix and hardpan. Reuse the earlier four. | 0 | 976.33 |
 
 ### Shot rotation
+
+39 compares the M08 lorry and ravine, M11 switchback, M09 sand, M10 airfield and M12 quay. Next inspect backpacks through knife attacks, dune crests and sand in close-up, then M03 rocks, M04 HQ, the M05 valley, M07 coastal granite and E07 ridges. Keep the terrain silhouettes on all 31 maps open until checked in both directions.
 
 38 covers the title portrait, four theatres, fold controls, campaign previews, settings and credits. Next compare M08 dunes and walls with M11 plateau, M09 yard, M10 ramp and M12 tracks.
 

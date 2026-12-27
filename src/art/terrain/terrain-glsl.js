@@ -22,6 +22,12 @@ uniform float uTile[8];     // 1/tile metres
 uniform float uSoft[8];
 uniform float uWet[8];
 uniform float uDunes;
+#ifdef DESERT_GRAVEL
+uniform sampler2D tPan, tPanNormal;
+#endif
+#ifdef DESERT_GORGE
+uniform sampler2D tBeds, tBedsNormal;
+#endif
 uniform float uSnow[8];
 uniform float uGrass[8];
 uniform float uIce[8];
@@ -403,20 +409,72 @@ if (grainK > 0.) {
   ao *= 1.+min(0.,grit)*.24;
   nW = normalize(nW+vec3(grain.r-.5,0.,grain.g-.5)*grainK*.24);
 }
-if (uDunes>.5) {
-  float sand = clamp(sa.r+sa.g,0.,1.)*(1.-rut)*(1.-smoothstep(.038,.14,footprintM));
-  float phase = dot(p,vec2(9.,26.))+4.*nzF.g+1.1*sin(dot(p,vec2(3.1,-.77)));
-  float crest = sin(phase)+.28*sin(phase*2.);
-  float slopeD = cos(phase)+.56*cos(phase*2.);
-  albT *= mix(vec3(1.),vec3(1.12,1.01,.86)*(1.+.104*crest),sand);
-  nW = normalize(nW+vec3(-.039,0.,.11)*slopeD*sand);
-  rough = clamp(rough+.045*crest*sand,.05,1.);
-  ao *= 1.+.09*min(0.,crest)*sand;
+#ifdef DESERT_GRAVEL
+{
+  // Wind sorts the deposit. Sheltered sand keeps broad pale ripples,
+  // exposed ground breaks into darker, rough-edged pockets of gravel.
+  float clean = clamp(sa.r+sa.g,0.,1.);
+  float intact = (1.-rut)*(1.-puddle)*(1.-wetF);
+  vec2 along = vec2(.876,.482);
+  vec2 lee = vec2(dot(p,along),dot(p,vec2(-along.y,along.x)));
+  vec3 gust = texture(tNoise,lee*vec2(.028,.088)+.051*nz.xy).rgb;
+  float scour = smoothstep(.4,.68,.54*gust.g+.34*nz.r+.12*nzF.a);
+  float pan = clamp(.14 + .7*scour + .28*(1.-clean),0.,.91)*intact;
+  vec2 uv = (vWPos.xz + 1.15*(nz.gb-.5) + .38*(gust.rg-.5)) / 3.;
+  vec3 earth = texture(tPan,uv).rgb;
+  vec3 flakes = texture(tPanNormal,uv).xyz*2.-1.;
+  vec3 loess = mix(vec3(.73,.65,.57),vec3(1.12,1.1,1.04),smoothstep(.27,.7,nzL.b));
+  albT = mix(albT,earth*loess,pan);
+  albT *= mix(vec3(.92,.86,.79),vec3(1.05,1.04,.97),smoothstep(.28,.67,1.-gust.b));
+  float pebbles = pan*(1.-smoothstep(.17,.41,earth.g));
+  rough = mix(rough,.89-.18*pebbles,pan);
+  ao *= 1.-.15*pebbles;
+  nW = normalize(nW+vec3(flakes.x,0.,flakes.y)*pan*1.16);
+
+  // Ridges bifurcate as the wind turns. Attenuate each band over its
+  // projected pixel width, also at oblique angles and on the apron.
+  vec2 phases = vec2(dot(p,vec2(5.7,12.9)),dot(p,vec2(14.,18.3)))
+              + gust.rb*16. + nzF.br*2.7 + nz.ga*22.;
+  vec2 visible = 1.-smoothstep(vec2(.8),vec2(2.9),fwidth(phases));
+  float across = smoothstep(.32,.7, gust.r+.3*(nzF.a-.5));
+  vec2 ripple = visible*vec2(across,1.-across)*intact*clean*(1.-scour);
+  float ridge = dot(ripple,sin(phases));
+  vec2 slope = ripple * (cos(phases) + .34*cos(phases*2.));
+  albT *= 1.+.059*ridge;
+  nW = normalize(nW+vec3(-.055,0.,.125)*slope.x+vec3(-.08,0.,.105)*slope.y);
+  ao *= 1.+.064*min(0.,ridge);
 }
+#endif
 // Project fractured rock vertically where a bank is too steep for the XZ splat UVs.
 // Use the geometric face for the blend so a softened rim still meets its grass cleanly.
 vec3 faceCross = cross(dFdx(vWPos),dFdy(vWPos));
 float bank = 1.-smoothstep(.53,.87,abs(faceCross.y)/max(length(faceCross),1.e-10));
+#ifdef DESERT_GRAVEL
+// A sand drift ends in a vertical return into the ground. Its last
+// few centimetres should shade as sand, even on a perfectly steep rim.
+float toe = bank * (1.-smoothstep(.09,.33,abs(vWPos.y)));
+nW = normalize(mix(nW, vec3(.02,1.,.01), toe*.87));
+bank *= 1. - toe;
+#endif
+#ifdef DESERT_GORGE
+// Two vertical projections. A diagonal gully makes x+z constant along
+// one wall. Weight the two tangents by projected area instead.
+vec3 bed = vWPos*.25, bx = dFdx(bed), by = dFdy(bed);
+if (bank>.001) {
+  vec2 w = abs(faceCross.zx);
+  w *= w;
+  w /= max(1.e-15, w.x+w.y);
+  vec3 cut = w.x * textureGrad(tBeds, bed.xy, bx.xy, by.xy).rgb
+           + w.y * textureGrad(tBeds, bed.zy, bx.zy, by.zy).rgb;
+  vec2 nx = w.x * (textureGrad(tBedsNormal,bed.xy,bx.xy,by.xy).rg*2.-1.);
+  vec2 nz = w.y * (textureGrad(tBedsNormal,bed.zy,bx.zy,by.zy).rg*2.-1.);
+  vec3 grainN = vec3(nx.x,nx.y+nz.y,nz.x);
+  nW = normalize(nW + bank*(grainN - dot(grainN,Ng)*Ng));
+  albT = mix(albT, cut*mix(vec3(.64,.58,.54),vec3(1.22,1.13,1.04),nzL.r), bank);
+  ao *= 1.-bank*.26*(1.-smoothstep(.04,.22,cut.g));
+  rough = mix(rough,.92-.16*cut.r,bank);
+}
+#else
 vec2 strataUV = vec2(vWPos.x+vWPos.z, vWPos.y*3.);
 vec2 strataX = dFdx(strataUV), strataY = dFdy(strataUV);
 if (bank>.001) {
@@ -443,6 +501,7 @@ if (bank>.001) {
   rough = mix(rough,.84,bank);
   nW = normalize(nW+bank*(tint-.5)*detailK*.84);
 }
+#endif
 if (uDebug > 0.5) albT = vec3(tr.r, tr.g, tr.a) * 0.8;
 diffuseColor.rgb = albT;
 float tbRough = rough;

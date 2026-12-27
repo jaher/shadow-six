@@ -1,0 +1,32 @@
+map	setting	substrate	paint	carves	cliff_defs	rock_defs	cliffs	rocks	pass39	open_check	pair_folder
+m00	temperate	grass	road ground shallow	-	0	1	-	#20	baseline	Training lake grass and road transition	-
+m01	snow	snow	ground water grass road	-	0	5	-	rocks_drv rocks_s1 rocks_s2 islet_1 islet_2	baseline	Fjord scree under the driver rock	-
+m02	snow	snow	water snow ground road	-	0	5	-	rocks_n1 rocks_n2 rocks_n3 islet1 islet2	baseline	Exposed stone on the north snowline	-
+m03	snow	snow	water shallow ground road	-	5	3	rim_s rim_e abut_e cliff_e cliff_w	start_rocks rocks_farm1 rocks_farm2	baseline	Snow rim and boulder row by the farm	-
+m04	snow	snow	grass snow ground road water shallow	-	3	7	cliff_hq cliff_ne_w cliff_ne_e	rocks_yard1 rocks_yard2 rocks_rim rock_s rocks_x1 rocks_x2 rocks_x3	baseline	HQ granite spire and road cut	-
+m05	snow	snow	ground	valley	3	8	valley_rim summit massif	rim_rock rocks_w1 rocks_w2 rocks_w3 rock_sw rock_top_1 rock_top_2 rock_top_3	baseline	Carved valley and plateau cap ice	-
+m06	temperate	grass	road ground snow	-	0	8	-	start_rocks sw_rocks gat_rocks rock_1 rock_2 rock_3 rock_4 se_rocks	baseline	Soot and debris at the snow and earth boundary	-
+m07	snow	snow	ground road water shallow	-	4	14	cliff_n ridge_n spur_ne crags_e	rocks_salient rock_start rock_nw rock_pocket rock_chain_1 rock_chain_2 rock_chain_3 rock_mole_1 rock_mole_2 rock_mole_3 rock_mole_4 rock_mole_5 rock_mole_6 rock_mole_7	baseline	Coastal ledges, north cliff and snow drifts	-
+m08	desert	sand	sand ground road	wadi	5	2	plateau wadi_n wadi_mid wadi_se drop_s	rocks_e1 rocks_e2	improved, open	Wadi deposits, ruin footings and drum contact	land39/m08-*
+m09	desert	sand	ground road	-	0	0	-	-	improved, open	Wheel imprints, unbroken sand and distant silhouettes	land39/m09-*
+m10	desert	sand	ground road	-	1	4	shelf	rocks_e1 rocks_e2 rocks_e3 rocks_e4	improved, open	Airfield shelf and road shoulders	land39/m10-*
+m11	desert	sand	ground road	-	11	1	rim_n tunnel_rock quarry_w quarry_s quarry_e spur_start rocks_g2 crater plateau_n plateau_hq mesa_se	rock_e	improved, open	Upper terrace transition, isolated talus and the yard gate	land39/m11-*
+m12	desert	ground	water road	-	1	0	mosque_platform	-	improved, open	Mosque platform and courtyard paving	land39/m12-*
+m13	coast	water	road ground shallow	-	1	0	rocks_se	-	baseline	Stone lip at southeast coastal inlet	-
+m14	coast	water	sand grass ground	-	7	10	rk_boulders_e rk_spit_ene rk_spit_s rk_spit_sw rk_ridge_ns rk_gap ridge	rk_sw rk_41 rk_nw rk_nb rk_g4 rk_17 rk_bn rk_g3a rk_g3b rk_e1	baseline	Beach wet line and dune rocks	-
+m15	temperate	road	water road shallow	-	0	0	-	-	baseline	Grass seams on the paved park edges	-
+m16	temperate	road	grass ground water shallow	-	0	0	-	-	baseline	Cobble road at canal and verges	-
+m17	temperate	grass	water grass ground road	-	0	7	-	rock_e1 rock_e2 rock_e3 rock_k rock_e5 rock_w1 rock_w2	baseline	Eastern boulders and grass contact	-
+m18	temperate	grass	water ground road	gorge	0	11	-	rock_c1 rock_c2 rock_c3 rock_c4 rock_bn rock_mill rock_ne rock_small rock_w rock_start1 rock_start2	baseline	Carved gorge floor and boulder walls	-
+m19	temperate	grass	water grass shallow ground road mud	-	0	7	-	rock_e1 rock_e2 rock_e3 rock_k rock_e5 rock_w1 rock_w2	baseline	Mud and river shallows	-
+m20	temperate	ground	grass mud road water	-	1	23	cliff_w	coal_n rock_mound rock_start_w rock_small rock_ne1 rock_ne2 rock_w1 rock_w2 rock_13 rock_w3 coal_se coal_w rock_se1 rock_se2 rock_se3 rock_se4 rock_se5 rock_se6 rock_se7 rock_se8 rock_yard rock_s rock_ne	baseline	Coal heaps and mine cliff	-
+m21	temperate	grass	mud road water	-	16	13	crag t_ne t_wb t_nw t_n t_sw t_hq t_par_hq_e t_par_hq_s t_par_sw_e t_par_sw_s t_par_sw_jog t_par_sw_w t_par_hq_b t_par_hq_b2 t_par_n	rk_w1 rk_w2 rk_w3 rk_w4 rk_w5 rk_w6 rk_e1 rk_e2 rk_e3 rk_e4 rk_e5 rk_e6 rk_e7	baseline	Crag and terraces below limestone ramparts	-
+b00	temperate	grass	water road sand	-	0	0	-	-	baseline	Sandbox sand-water blend	-
+e01	temperate	ground	grass	-	0	2	-	knoll_rocks knoll_rocks2	baseline	Knoll boulders and turf	-
+e02	temperate	road	ground	-	7	0	lvl_b lvl_c bal_w bal_e genset_bump fountain_bump mp_kennel_bump	-	baseline	Tufa edges and retaining courses	-
+e03	temperate	grass	water sand ground	-	0	0	-	-	baseline	Bare sand at water edge	-
+e04	temperate	ground	grass mud water road	-	9	2	heap_r0 heap_r1 heap_r2 heap_en heap_es heap_top heap_path_a heap_landing heap_path_b	coal_w coal_e	baseline	Slag, heap paths and mine face	-
+e05	coast	water	ground grass sand road water	-	19	18	ramp_n ramp_w ramp_e ramp_sw ramp_se b_nw b_ne b_se b_sw cliff_nw cliff_n cliff_ne cliff_w1 cliff_w2 tor_1 tor_2 tor_3 tor_4 tor_5	rk_c1 rk_c2 rk_c3 rk_s1 rk_s2 rk_n2 rk_n4 rk_w4 rk_e1 rk_e2 rk_e3 rk_e4 rk_t1 rk_t2 rk_t3 rk_t4 rk_t5 rk_t6	baseline	Granite sea wall and beach	-
+e06	snow	ground	ground water	-	0	1	-	coal_heap	baseline	Coal and ice on slag mound	-
+e07	snow	snow	road mud ground	-	5	6	ridge_face ridge_top spur_w spur_e cornice_bank	rocks_dz rocks_dz_w rocks_dz_e rib_1 rib_2 rib_3	baseline	Snow banks around the west spur	-
+e08	temperate	grass	grass road ground sand water	-	1	0	bluff	-	baseline	Grass verge and bluff at the sand	-

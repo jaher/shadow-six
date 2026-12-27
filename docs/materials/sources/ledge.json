@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T14:27:39.322175+00:00",
+  "credits": 0.5,
+  "file": "ledge.png",
+  "bytes": 2145992,
+  "sha256": "62976eac4fc6e5d4bbec9396e2e7d165e7474fb5945cabe9c99d42cf7306aa20",
+  "prompt": "A 3 metre square of bedded golden pale North African sandstone cliff, a geological field scan. Realistically varied gently horizontal cross-bedding with a few fine reddish ochre and cool pale mineral bands. Irregular fragments and tiny alveolar weathering. Densely layered, fine frost cracks, a few natural joints. No deep fissures or undercuts, just actual mineral colours and fine sedimentary structure. Keep the bedding continuous horizontally through the tile borders. Seamless tileable photorealistic PBR albedo, normal-looking diffuse colours with no directional shading. Edges must wrap horizontally AND vertically including corner continuations. Orthographic flat texture scan filling the square edge to edge, perfectly parallel to the image plane. Even neutral cross-polarized lighting. No baked shadows, highlights, reflections, sun, ambient occlusion, vignette, perspective, objects, inscriptions, text, border, watermark, people, tooling or diagrams. Full natural microdetail, not a render. Single surface, no split screen or sample panels."
+}

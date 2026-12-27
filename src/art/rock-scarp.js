@@ -37,6 +37,7 @@ import { scopedMemo } from '../engine/scoped-assets.js';
 import { setGameplayGeometry } from '../engine/gameplay-geometry.js';
 import { runSync, due } from '../engine/slice.js';
 import { capSheetG, steepUV } from './rock-cap.js';
+import { desertSurface } from './terrain/desert.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -178,7 +179,8 @@ const MATS = new Map();
  * The rock face material: the dressing set's maps with a vertex colour layer (beds, recess shade, varnish, dust) and
  * the strata kept level (anti-tiling with no rotation: the rock_cliff texture's beds stay horizontal).
  */
-export function scarpMaterial(set = 'rockOchre') {
+export function scarpMaterial(set = 'rockOchre', theater) {
+  if (theater === 'desert' && set === 'rockOchre') return desertSurface('face');
   const base = dressingMaterial(set);
   const key = `${set}|${HAS_DOM ? base.uuid : 'node'}`;
   return scopedMemo('rock:scarp-mat', MATS, key, () => {
@@ -247,12 +249,12 @@ const DRIFTS = new Map(), TOPS = new Map();
  * (plain `dressingMaterial('sand')` read as a flat pinkish-grey cutout against the desert floor).
  */
 export function scarpTopMaterial(set = 'sand', theater = 'desert') {
+  if (theater === 'desert' && set === 'sand') return desertSurface('pan');
   const base = dressingMaterial(set);
   const key = `${set}|${theater}|${HAS_DOM ? base.uuid : 'node'}`;
   return scopedMemo('rock:top-mat', TOPS, key, () => {
     const m = base.clone();
     delete m.userData.snowCover;
-    if (theater === 'desert' && set === 'sand') m.color.multiply(new THREE.Color(1.16, 1.13, 1.04));
     m.vertexColors = true;
     m.name = `dressing:${set}~top`;
     m.userData.dressing = true;
@@ -484,7 +486,7 @@ export function* terrainScarpG(points, h, o = {}) {
   const pos = new Float32Array((N + 1) * rows * 3), col = new Float32Array((N + 1) * rows * 3), uv = new Float32Array((N + 1) * rows * 2);
   const baseXZ = new Float32Array((N + 1) * rows * 2), disp = new Float32Array((N + 1) * rows), nrmC = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) { nrmC[i * 2] = st[i].nx; nrmC[i * 2 + 1] = st[i].nz; }
-  const tile = o.tile ?? 4.2, cc = [0, 0, 0];
+  const tile = o.tile ?? (theater === 'desert' ? 4 : 4.2), cc = [0, 0, 0];
   const rim = new Float32Array(N), drop = new Float32Array(N), rimMin = new Float32Array(N);   // the rim lip (forward of the outline, ≥ 0) and its fall
   for (let i = 0; i < N; i++) {
     rim[i] = walkable ? rel.rimLip(st[i].s) * pk[i] : 0;
@@ -648,11 +650,11 @@ export function* terrainScarpG(points, h, o = {}) {
   const grp = new THREE.Group();
   grp.name = 'kit:terrain_scarp';
   if (o.keepParts) grp.userData.parts = { face, top };   // (tests)
-  const rm = new THREE.Mesh(joinGeos(rock), scarpMaterial(o.side || 'rockOchre'));
+  const rm = new THREE.Mesh(joinGeos(rock), scarpMaterial(o.side || 'rockOchre', theater));
   rm.name = 'kit:scarp_rock'; rm.castShadow = true; rm.receiveShadow = true;
   grp.add(rm);
   if (!walkable) {
-    const cm = new THREE.Mesh(top, topMaterial(o.top || o.side || 'rockOchre'));   // (the prism's top: its own set, as on master)
+    const cm = new THREE.Mesh(top, theater === 'desert' ? desertSurface('cap') : topMaterial(o.top || o.side || 'rockOchre'));
     cm.name = 'kit:scarp_cap'; cm.castShadow = true; cm.receiveShadow = true;
     grp.add(cm);
   }
@@ -1700,7 +1702,7 @@ export function scarpRampEmbankment(a, b, width, o = {}) {
   const sEnd = Math.max(0.5, len * (1 - 0.36 / Math.max(0.5, ay - by)));
   const cols = Math.max(8, Math.round((sEnd - sStart) / 0.42)) + 1;
   const rows = 16;
-  const tile = o.tile ?? 4.2, cc = [0, 0, 0];
+  const tile = o.tile ?? (theater === 'desert' ? 4 : 4.2), cc = [0, 0, 0];
   const rockParts = [], stoneGeos = [];
   const driftP = [], driftU = [], driftI = [];
   const vertD = (x, y, z) => { driftP.push(x, y, z); driftU.push(x / 3, z / 3); return driftP.length / 3 - 1; };
@@ -1831,7 +1833,7 @@ export function scarpRampEmbankment(a, b, width, o = {}) {
   if (stones) rockParts.push(stones);
   const grp = new THREE.Group();
   grp.name = 'kit:ramp_embankment';
-  const rm = new THREE.Mesh(joinGeos(rockParts), scarpMaterial(o.side || 'rockOchre'));
+  const rm = new THREE.Mesh(joinGeos(rockParts), scarpMaterial(o.side || 'rockOchre', theater));
   rm.name = 'kit:scarp_rock'; rm.castShadow = true; rm.receiveShadow = true;
   grp.add(rm);
   if (driftI.length) {

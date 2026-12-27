@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T14:27:38.004269+00:00",
+  "credits": 0,
+  "file": "erg.png",
+  "bytes": 2397467,
+  "sha256": "12a60cdd1045b60acb0043630a610e826ee0625384e2d344fd5ac3641d6ffeb3",
+  "prompt": "Two metres by two metres of flat pale buff Libyan desert sand against sandstone. An intimate look straight down at ivory feldspar, quartz and yellow ochre grains mixed in a dry drift. Only very faint and low wind ripples wandering loosely horizontally with tiny crescent ripples intersecting them, subdued tone variation that is distributed evenly. No shadows or dunes. No footprints, tyre tracks or large identifiable rocks. A very fine golden mineral texture for a game ground layer. Seamless tileable photorealistic PBR albedo, normal-looking diffuse colours with no directional shading. Edges must wrap horizontally AND vertically including corner continuations. Orthographic flat texture scan filling the square edge to edge, perfectly parallel to the image plane. Even neutral cross-polarized lighting. No baked shadows, highlights, reflections, sun, ambient occlusion, vignette, perspective, objects, inscriptions, text, border, watermark, people, tooling or diagrams. Full natural microdetail, not a render. Single surface, no split screen or sample panels."
+}

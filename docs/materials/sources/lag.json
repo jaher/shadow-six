@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T14:27:38.540857+00:00",
+  "credits": 0,
+  "file": "lag.png",
+  "bytes": 2328968,
+  "sha256": "dd02acbaa42a65291837b705f20793e70fec8a9b66576aee4012935180b9e1f9",
+  "prompt": "Two metres by two metres of ochre Saharan desert pavement on tawny sand, naturally scattered clusters of worn chert fragments and pebbles, stone chips in a fine-grained buff clay matrix. Plausible sizes between 6 and 80 mm, contrast between warm limestone and cool dark flint and veins of silica. The fine sediment between the stones looks matte. No obvious large shapes, cast shadows, grasses, tracks or lines. Seamless tileable photorealistic PBR albedo, normal-looking diffuse colours with no directional shading. Edges must wrap horizontally AND vertically including corner continuations. Orthographic flat texture scan filling the square edge to edge, perfectly parallel to the image plane. Even neutral cross-polarized lighting. No baked shadows, highlights, reflections, sun, ambient occlusion, vignette, perspective, objects, inscriptions, text, border, watermark, people, tooling or diagrams. Full natural microdetail, not a render. Single surface, no split screen or sample panels."
+}

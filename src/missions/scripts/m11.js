@@ -19,6 +19,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainRamp, terrainRampChain } from '../../art/kit-terrain.js';
+import { roadDust } from '../../art/terrain/hardpan.js';
+import { rampMouth } from '../../art/terrain/cut-bank.js';
+import { desertSurface } from '../../art/terrain/desert.js';
 import { terrainScarpG, rampGuards, groundOnDrifts } from '../../art/rock-scarp.js';
 import { runSync, runSliced, due } from '../../engine/slice.js';
 import { dressingMaterial, boxUV, boulderGeometry } from '../../art/dressing.js';
@@ -307,10 +310,6 @@ function oilCrater(poly, keepOut = [], gy = () => 0) {
   return grp;
 }
 
-/** A dirt track along `points` ([x, z]), `width` wide, at height y (the plateau / ridge / HQ roads: the mission's
- * `terrain` paths lie on the ground under the raised levels, unseen): wheel-worn sand darker than the plateau top, two
- * ruts, 0.7 m verges fading into the plateau's sand. Mitred joins, world UVs (x / 3, z / 3, as the prism tops). */
-const TRACK_SECTION = [[-0.5, 0.7, 1], [-0.5, 0, 0.62], [-0.3, 0, 0.42], [-0.18, 0, 0.55], [0, 0, 0.62], [0.18, 0, 0.55], [0.3, 0, 0.42], [0.5, 0, 0.62], [0.5, 0.7, 1]]; // (linear vertex colours)
 /** Chaikin corner-cutting (ends kept): the tracks' polyline corners become curves. */
 function smoothTrack(points, passes = 2) {
   let P = points;
@@ -326,45 +325,6 @@ function smoothTrack(points, passes = 2) {
   }
   return P;
 }
-/** One strip of a track's cross-section (`from`..`to` of TRACK_SECTION) along `points`. */
-function trackStrip(points, width, y, from, to) {
-  const pos = [], uv = [], col = [], idx = [], sec = TRACK_SECTION.slice(from, to + 1), S = sec.length;
-  for (let i = 0; i < points.length; i++) {
-    const p = points[i], a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
-    let dx = b[0] - a[0], dz = b[1] - a[1];
-    const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-    const nx = -dz, nz = dx;
-    let k = 1;
-    if (i > 0 && i < points.length - 1) { // mitre: the half-width along the bisector's normal
-      const ux = p[0] - a[0], uz = p[1] - a[1], ul = Math.hypot(ux, uz) || 1;
-      k = 1 / Math.max(0.5, nx * (-uz / ul) + nz * (ux / ul));
-    }
-    for (const [f, verge, c] of sec) {
-      const o = (f * width + Math.sign(f) * verge) * k, x = p[0] + nx * o, z = p[1] + nz * o;
-      pos.push(x, y, z); uv.push(x / 3, z / 3); col.push(c, c * 0.97, c * 0.93);
-    }
-    if (i > 0) for (let j = 0; j < S - 1; j++) { const q = (i - 1) * S + j, r = q + S; idx.push(q, r, q + 1, q + 1, r, r + 1); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx); g.computeVertexNormals();
-  if (g.attributes.normal.getY(0) < 0) { g.setIndex(idx.map((_, k) => idx[k - (k % 3) + [0, 2, 1][k % 3]])); g.computeVertexNormals(); } // face up
-  return g;
-}
-/**
- * The tracks as layers (one geometry): every soft verge first, then each track's worn bed a little higher than the
- * one before, so where tracks join or cross nothing z-fights (a verge never paints over a rut).
- */
-function trackNetwork(tracks) {
-  const last = TRACK_SECTION.length - 1, geos = [];
-  const lines = tracks.map((t) => ({ ...t, pts: smoothTrack(t.points) }));
-  for (const t of lines) { geos.push(trackStrip(t.pts, t.width, t.y, 0, 1), trackStrip(t.pts, t.width, t.y, last - 1, last)); }
-  lines.forEach((t, k) => geos.push(trackStrip(t.pts, t.width, t.y + 0.02 + 0.012 * k, 1, last - 1)));
-  return mergeGeometries(geos);
-}
-
 /** Terrain prisms, ramps, crater, portals; lifted props; placeholder cliff meshes hidden. */
 export function buildVisuals(world, spec) { return runSync(buildVisualsG(world, spec)); }
 
@@ -383,7 +343,11 @@ export function* buildVisualsG(world, spec) {
   for (const p of spec.portals || []) plumb.push([p.x, p.z, 9.5]);
   const others = (k) => masses.filter((_, j) => j !== k);
   const map = world.width > 0 ? [world.width, world.depth] : null;
-  for (const [k, l] of (spec.levels || []).entries()) root.add(yield* prismG(l.poly, l.y - 0.02, false, { id: `m11:level${k}`, neighbours: others(k), plumb, keepOff, map }));
+  for (const [k, l] of (spec.levels || []).entries()) {
+    const last = spec.ramps?.at(-1);
+    const outline = !k && last ? rampMouth(l.poly, last) : l.poly;
+    root.add(yield* prismG(outline, l.y - 0.02, false, { id: `m11:level${k}`, neighbours: others(k), plumb, keepOff, map }));
+  }
   const nl = (spec.levels || []).length;
   // (a rock as tall as the levels beside it — the quarry's walls, which the ridge road crosses — keeps a flat top)
   const levelTops = (spec.levels || []).map((l) => l.y - 0.02);
@@ -397,19 +361,27 @@ export function* buildVisualsG(world, spec) {
   const chained = R.length > 1 && R.every((r, k) => k === 0 || (r.a[0] === R[k - 1].b[0] && r.a[1] === R[k - 1].b[1]));
   // (fix round 1: drawn in the plateau's sand and worn like its roads — the same band and ruts, running on into the
   // plateau road at the ramp head)
-  if (chained) root.add(terrainRampChain(R, { top: 'gravel', side: 'sandstone', pads: spec.rampPads || [], surface: 'sand', wear: { width: 3.6 } }));
-  else {
+  if (chained) {
+    root.add(terrainRampChain(R, { top: 'gravel', side: 'sandstone', pads: spec.rampPads || [], surface: 'sand', wear: { width: 3.6 } }));
+    root.add(roadDust(R[0].a, R[0].b, world.terrain?.surfaceAt?.bind(world.terrain)));
+  } else {
     for (const p of spec.rampPads || []) root.add(rampMesh([...p.a, p.y - 0.01], [...p.b, p.y - 0.01], p.width, 0x8a7657));
     for (const r of R) root.add(rampMesh(r.a, r.b, r.width, 0x8a7657));
   }
   if (due()) yield;
   if (spec.crater) root.add(oilCrater(spec.crater, spec.craterKeepOut, (x, z) => (typeof world.groundY === 'function' ? world.groundY(x, z) : 0) || 0));
   if (due()) yield;
-  // art2 pass: the dirt roads over the raised levels (ramp head → S portal loop, the ridge, the HQ plateau)
-  if (spec.tracks?.length) { // one draw for all of them
-    const m = new THREE.Mesh(trackNetwork(spec.tracks.map((t) => ({ ...t, y: t.y + 0.03 }))),
-      vertexColourMaterial('sand', 'm11:track'));
-    m.receiveShadow = true; m.name = 'm11:tracks'; root.add(m);
+  // One wear field crosses the last ramp, both plateau tops and the ridge.
+  // Start part way up the last run so that the tracks turn onto the road.
+  if (spec.tracks?.length) {
+    const lines = spec.tracks.map(({ points, width }, k) => {
+      const path = !k && chained ? [R.at(-1).a, ...points] : points;
+      return { width, points: smoothTrack(path) };
+    });
+    const worn = desertSurface('m11-tracks', lines);
+    root.traverse((m) => {
+      if (m.name === 'kit:scarp_top' || m.name === 'kit:ramp_top') m.material = worn;
+    });
   }
   // the portals: the library's sandstone faces (M11 art pass, `tunnel_portal_ms`, lifted by spec.lift) when they
   // loaded; else this procedural arch, and the placeholder slab hides

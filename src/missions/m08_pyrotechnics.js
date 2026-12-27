@@ -400,6 +400,7 @@ export default {
   script: m08Script({
     plateau: PLATEAU,
     ramps: [RAMP_W, RAMP_NE],
+    ruinEdges: RUIN_WALLS.map(([, points]) => points),
     wadis: [], // art pass: the wadis are carved into the terrain (`carves`), no painted bed
     hide: ['plateau', 'wadi_n', 'wadi_mid', 'wadi_se'],
     lift: LIFT,

@@ -110,3 +110,22 @@ Run `python3 docs/materials/armour.py --inspect /tmp/plate` with the same depend
 - Higgsfield studies of [light](sources/light-hull.json), [medium](sources/medium-hull.json) and [long-barrelled](sources/long-hull.json) tanks and a [half-track](sources/half-hull.json) inform the shape of a thrown track, burnt paint, hatch silhouette and empty fittings. The hulls, running gear spacing, barrels and contact frames follow the existing game rigs. Generated mechanical details are unreliable as measurements.
 - The [enamel](sources/chalk-hull.json) and [heat scale](sources/carbon-hull.json) supply the two fields. Use chroma to separate surviving paint from exposed steel and suppress broad lighting. Estimate height from pits, thin flakes and their raised margins. That same height produces normal and crevice occlusion. Roughness and metal fraction respond to the enamel boundary. These are estimates from colour.
 - Use a 92 cm repeat over the rest pose with three plane projections and explicit derivatives. The diffuse (sRGB, 44,802 bytes) and normal (linear, 89,242 bytes) tiles are 512², about 557 texels per metre. Occlusion, roughness and metal fraction (linear RGB, 12,854 bytes) share a 256² tile. Only abrasion and heat are painted onto the actual damage geometry. Lower frequency deposits are shared with the vehicle detail texture. Verify seams at the cupola lip, near the drive wheel and around the torn plate.
+
+## Desert hardpan and jointed beds
+
+Rebuild using the same Python environment as the field detail. Inspect the relief under a low light before comparing it on a mission.
+
+```sh
+python3 docs/materials/desert.py --inspect /tmp/desert-proof
+```
+
+| Material | Higgsfield inputs | Tiles | Data |
+| --- | --- | --- | --- |
+| Ground and roads | [Windblown sand](sources/erg.json), [gravel](sources/lag.json), [traffic](sources/yard.json), [broken shale](sources/wadi.json) | 3 m, 341 albedo pixels/m | Subtract the repeated silt pattern. Add world-space deposits. Derive height from inclusions, grains and flakes. |
+| Escarpments and the M08 wadi | [Beds](sources/ledge.json), [joints](sources/joint.json) | 4 m, 256 albedo pixels/m | Use the beds for the rock matrix only. Use a periodic minimum-error cut around the fractures in the second scan. |
+
+The four earlier images cost one credit together. The two additional images were included. Each JSON has the job time, prompt, source byte count, hash and actual charge.
+
+The PNGs stay here. The game uses six WebPs under `assets/textures/desert` totalling 926,626 bytes. The colour maps are 1,024² sRGB, normals 512² linear, packed ARM 256² lossless linear. Blue stays zero on both mineral surfaces. The renderer can compress on upload. The low plain keeps its existing splat layers, trail data and wetness. It reads extra albedo and normal detail from the gravel, and from the beds on the carved wadi only. Raised surfaces use all three maps. The texture keys and materials follow mission cache lifetime.
+
+These are synthesized estimates of physical properties. The generated studies, height images and in-game results are separate. See the [31-map survey](ground.tsv) and [visual review](../asset-ledger.md#desert-ground--pass-39).

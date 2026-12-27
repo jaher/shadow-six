@@ -13,6 +13,7 @@
  */
 
 import * as THREE from 'three';
+import { ruinedYard } from '../../art/terrain/hardpan.js';
 import { terrainRamp, terrainBed, RAMP_TONES } from '../../art/kit-terrain.js';
 import { terrainScarp, rampGuards, groundOnDrifts } from '../../art/rock-scarp.js';
 import { rectPoly, plateauWalkways } from './m05.js';
@@ -86,6 +87,9 @@ export function buildPlateauVisuals(world, spec) {
   root.add(prism(spec.plateau, PLATEAU_Y - 0.02, 0x7d6a4c, 0x5e4e38, spec.ramps, world.width > 0 ? [world.width, world.depth] : null));
   const ground = (typeof world.terrain?.surfaceAt === 'function' ? (x, z) => world.terrain.surfaceAt(x, z) : null);
   for (const r of spec.ramps || []) root.add(rampMesh(r.a, r.b, r.width, 0x74644a, ground));
+  if (spec.ruinEdges) {
+    root.add(ruinedYard(spec.ruinEdges, [[14, 30], [14.15, 27.4], [13.65, 24.7], [12.3, 22.96], [10.7, 22.35]], PLATEAU_Y - .02));
+  }
   for (const poly of spec.wadis || []) root.add(terrainBed(poly, 0.03, 'gravel'));
   world.scene.add(root);
   groundOnDrifts(world, root);   // (the sand banked at the scarp's foot: the ground's own, art/rock-scarp.js)

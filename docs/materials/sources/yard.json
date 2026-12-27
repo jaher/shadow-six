@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T14:27:39.064524+00:00",
+  "credits": 0.5,
+  "file": "yard.png",
+  "bytes": 2003487,
+  "sha256": "ef2acb4f98c5b3ca1c2ce160f571fc8450abff3242aa12467015ccdc76707852",
+  "prompt": "Two metres square of sun-dried, trafficked light taupe ochre dusty camp ground in the 1940s Sahara, faint crazed fractures, compacted slightly gritty patches of hardpan disturbed by traffic, smooth worn areas, a few tiny flints and gravel. Natural grain and edges. Uniform statistical distribution. No recognizable objects, tracks, directional grooves, human marks or identifiable features. Seamless tileable photorealistic PBR albedo, normal-looking diffuse colours with no directional shading. Edges must wrap horizontally AND vertically including corner continuations. Orthographic flat texture scan filling the square edge to edge, perfectly parallel to the image plane. Even neutral cross-polarized lighting. No baked shadows, highlights, reflections, sun, ambient occlusion, vignette, perspective, objects, inscriptions, text, border, watermark, people, tooling or diagrams. Full natural microdetail, not a render. Single surface, no split screen or sample panels."
+}

@@ -134,9 +134,13 @@ export default async function (page, t) {
       const plaster = dressingMaterial('plasterWhite'), brick = dressingMaterial('brick');
       piece(plaster, 85, 3, 16, 6, 8, true); piece(plaster, 91, 3, 16, 6, 8, true);        // floor: shared edge x = 88
       piece(brick, 65, 3.5, 30, 6, 4, false); piece(brick, 71, 3.5, 30, 6, 4, false);      // wall: shared edge x = 68
-      G.render(1 / 60, 1);
-      for (let k = 0; k < 50 && ![plaster, brick].every((m) => m.map?.image && m.normalMap?.image); k++) await new Promise((res) => setTimeout(res, 100));
-      await new Promise((res) => setTimeout(res, 500)); // decoded + uploaded
+      // These probes are added after the loading screen. With GPU compression
+      // the decoded image exists before the map has any uploadable levels.
+      const { texturesLoaded } = await import('/src/engine/texture-memory.js');
+      if (!await texturesLoaded()) throw Error('Timed out loading the seam probes');
+      for (const m of [plaster, brick]) {
+        if (![m.map, m.normalMap, m.roughnessMap].every((t) => t?.version > 0)) throw Error('Missing seam probe map on ' + m.name);
+      }
       const step = (cx, cz, y, X, along) => { // mean |L(X + d) - L(X - d)| along the line x = X, vs the same across lines inside the pieces
         G.cameraController.setZoom(2, true); G.cameraController.centerOn(cx, cz);
         for (let k = 0; k < 3; k++) G.render(1 / 60, 1);
@@ -188,19 +192,23 @@ export default async function (page, t) {
     await load('m11', 'high');
     for (const u of [...G.world.commandos, ...G.world.enemies]) if (u.object3d) u.object3d.visible = false;
     out.m11 = measure({ zoom: 0.5, cx: 26, cz: 26, rect: [6, 16, 40, 38], y: 6, T: 12 });
-    // the textures its prisms draw tile (no step where a repeat ends) and have no creases: a straight seam in a texture
-    // becomes a straight seam on the plateau every repeat, and more under hex tiling. Since M11 art pass 2 (cf444e8fb)
-    // the prisms are library PBR sets (art/kit-terrain.js terrainPrism → dressing 'sand' / 'rockOchre', 3 m repeat), not
-    // the procedural DataTextures: their maps are GPU-compressed in place, so the albedo files they load are read here
+    // Check the actual plateau and scarp albedos. Like the old
+    // library pair, their images can already be compressed on the GPU.
     {
-      const { dressingTextureSet } = await import('/src/art/dressing.js');
-      const { libTextureURL } = await import('/src/art/building-library.js');
-      const sets = [];
-      G.renderer.scene.getObjectByName('m11:terrain')?.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.map && /^dressing:/.test(m.name) && !sets.includes(m.name.slice(9))) sets.push(m.name.slice(9)); });
+      const maps = new Map();
+      G.renderer.scene.getObjectByName('m11:terrain')?.traverse((o) => {
+        if (!o.isMesh || !['kit:scarp_rock', 'kit:scarp_top'].includes(o.name)) return;
+        const m = o.material;
+        if (!m.map || !m.normalMap || !m.roughnessMap || m.map.colorSpace !== 'srgb' ||
+          m.normalMap.colorSpace || m.roughnessMap.colorSpace || m.aoMap !== m.roughnessMap ||
+          m.metalnessMap !== m.roughnessMap) throw Error('Missing PBR set on ' + o.name);
+        maps.set(o.name, m.map.name);
+      });
       out.m11tex = [];
-      for (const set of sets.slice(0, 2)) {
-        const file = `${dressingTextureSet(set)}_diff.jpg`, u = libTextureURL(file);
-        const bmp = await createImageBitmap(await (await fetch(u.hd || u.url)).blob());
+      for (const [set, url] of maps) {
+        const wanted = set === 'kit:scarp_top' ? '/pan_diff.webp' : '/beds_diff.webp';
+        if (!url.endsWith(wanted)) throw Error('Unexpected albedo on ' + set);
+        const bmp = await createImageBitmap(await (await fetch(url)).blob());
         const n = Math.min(bmp.width, bmp.height), cv = new OffscreenCanvas(n, n), cx = cv.getContext('2d');
         cx.drawImage(bmp, 0, 0, n, n);
         const data = cx.getImageData(0, 0, n, n).data, px = (x, y) => data[((y % n) * n + (x % n)) * 4];
@@ -213,7 +221,7 @@ export default async function (page, t) {
             if (x % 32 === 0) { crease += d2; nc++; } else { flat += d2; nf++; }
           }
         }
-        out.m11tex.push({ set, file: (u.hd || u.url).split('/').slice(-2).join('/'), wrapStep: +(wrap / (2 * n) / (inner / (2 * n * (n - 2)))).toFixed(2), crease: +((crease / nc) / (flat / nf)).toFixed(2) });
+        out.m11tex.push({ set, file: url.split('/').slice(-2).join('/'), wrapStep: +(wrap / (2 * n) / (inner / (2 * n * (n - 2)))).toFixed(2), crease: +((crease / nc) / (flat / nf)).toFixed(2) });
       }
     }
 

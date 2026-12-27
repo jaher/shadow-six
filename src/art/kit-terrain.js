@@ -16,6 +16,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dressingMaterial, boxUV, consolidate, rng, seedOf, boulderGeometry, fbm } from './dressing.js';
 import { paintedMaterial, iceFloe, snowCrustMaterial } from './kit-props.js';
 import { setGameplayGeometry } from '../engine/gameplay-geometry.js';
+import { desertSurface } from './terrain/desert.js';
+import { bendStations, cutBank, cutRoad } from './terrain/cut-bank.js';
 import { craterShape, sst, CRATER_FLOOR, CRATER_SKIRT_LIFT, SKIRT_FROM } from './crater-shape.js';
 
 export { CRATER_FLOOR, CRATER_SKIRT_LIFT };
@@ -701,7 +703,20 @@ export function wornRampTop(a, b, width, o = {}) {
   }
   const st = stones.length ? mergeGeometries(stones.map((g) => g.index ? g.toNonIndexed() : g), false) : null;
   for (const g of stones) g.dispose();
-  return { top, skirt: blend, stones: st };
+  // Start at ground level, follow the actual outer vertices of the
+  // spill (both width and drop vary) and cross the high end.
+  const rim = () => {
+    const edge = [];
+    const take = (c, j) => {
+      const i = 3 * (footAtB ? V(NC - 1 - c, nv - j) : V(c, j));
+      edge.push([pos[i], pos[i + 2], pos[i + 1]]);
+    };
+    for (let j = 0; j < nv; j++) take(0, j);
+    for (let c = 0; c < NC; c++) take(c, nv);
+    for (let j = nv - 1; j >= 0; j--) take(NC - 1, j);
+    return edge;
+  };
+  return { top, skirt: blend, stones: st, rim };
 }
 
 /**
@@ -725,12 +740,15 @@ export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone', f
   const upY = (T[1][2] - T[0][2]) * (T[2][0] - T[0][0]) - (T[1][0] - T[0][0]) * (T[2][2] - T[0][2]);
   const worn = faceUp && (top === 'gravel' || top === 'sand'), drift = worn && !!wear.drift;
   const g = new THREE.Group(); g.name = 'kit:ramp';
+  let bank;
   if (worn) {
     const set = wear.set || 'sand', w = wornRampTop(a, b, width, { ...wear, lift });
     // (a drift's sand is double-sided: its banked sides end open at its head, against what it leans on — M14's casemate
     // roof — where a look back along the roof met their undersides: faces audit, a 1.6k px see-through sliver)
-    const tm = new THREE.Mesh(w.top, rampTrackMaterial(set, false, drift)); tm.receiveShadow = true; tm.castShadow = drift; tm.name = 'kit:ramp_top'; g.add(tm);
-    if (w.skirt) { const sm = new THREE.Mesh(w.skirt, rampTrackMaterial(set, true)); sm.receiveShadow = true; sm.renderOrder = -1; sm.name = 'kit:ramp_skirt'; g.add(sm); }
+    const desert = !drift && set === 'sand';
+    if (desert && !noSides && side === 'rockOchre') bank = cutBank(w.rim(), .06);
+    const tm = new THREE.Mesh(w.top, desert ? desertSurface('pan') : rampTrackMaterial(set, false, drift)); tm.receiveShadow = true; tm.castShadow = drift; tm.name = 'kit:ramp_top'; g.add(tm);
+    if (w.skirt) { const sm = new THREE.Mesh(w.skirt, desert ? desertSurface('skirt') : rampTrackMaterial(set, true)); sm.receiveShadow = true; sm.renderOrder = -1; sm.name = 'kit:ramp_skirt'; g.add(sm); }
     if (w.stones) { const st = new THREE.Mesh(w.stones, dressingMaterial('rockOchre')); st.castShadow = true; st.receiveShadow = true; st.name = 'kit:ramp_stones'; g.add(st); }
   } else {
     if (faceUp && upY < 0) quad(T[0], T[3], T[2], T[1], [[0, 0], [0, Lt], [W, Lt], [W, 0]]);
@@ -755,8 +773,8 @@ export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone', f
     sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
     sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2));
     sg.computeVertexNormals();
-    const sm2 = new THREE.Mesh(sg, sideDouble(drift ? (wear.set || 'sand') : side)); sm2.castShadow = true; sm2.receiveShadow = true;
-    g.add(sm2);
+    if (bank) setGameplayGeometry(bank, sg);
+    g.add(mesh(bank || sg, bank ? desertSurface('face') : sideDouble(drift ? (wear.set || 'sand') : side)));
   }
   return g;
 }
@@ -770,6 +788,8 @@ export function terrainRamp(a, b, width, { top = 'gravel', side = 'sandstone', f
 export function terrainRampChain(ramps, { top = 'gravel', side = 'fieldstone', pads = [], tile = 2.5, batter = 0.12, surface = null, wear = null } = {}) {
   const n = ramps.length, P = [ramps[0].a, ...ramps.map((r) => r.b)];
   const dirs = ramps.map((r) => { const dx = r.b[0] - r.a[0], dz = r.b[1] - r.a[1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; });
+  const desert = wear && surface === 'sand';
+  const stations = [];
   const L = [], R = [];                      // left / right edge outlines (x, z, y), joints may add landing points
   const nrm = (d) => [-d[1], d[0]];           // left normal
   for (let k = 0; k <= n; k++) {
@@ -777,6 +797,7 @@ export function terrainRampChain(ramps, { top = 'gravel', side = 'fieldstone', p
     if (k === 0 || k === n) {
       const d = dirs[k === 0 ? 0 : n - 1], q = nrm(d);
       L.push([P[k][0] + q[0] * hw, P[k][1] + q[1] * hw, y]); R.push([P[k][0] - q[0] * hw, P[k][1] - q[1] * hw, y]);
+      if (desert) stations.push([L.at(-1), R.at(-1)]);
       continue;
     }
     const d1 = dirs[k - 1], d2 = dirs[k], n1 = nrm(d1), n2 = nrm(d2);
@@ -794,6 +815,7 @@ export function terrainRampChain(ramps, { top = 'gravel', side = 'fieldstone', p
       const near = (c) => Math.hypot(c[0] - e1[0], c[1] - e1[1]);
       outer = near(c1) < near(c2) ? [e1, c1, c2, e2] : [e1, c2, c1, e2];
     }
+    if (desert) stations.push(...bendStations(P[k], inner, outer, d1, d2, turnLeft));
     if (turnLeft) { L.push(inner); R.push(...outer); } else { R.push(inner); L.push(...outer); }
   }
   // top: fan each section between consecutive left / right outline points (the outlines advance together)
@@ -809,14 +831,18 @@ export function terrainRampChain(ramps, { top = 'gravel', side = 'fieldstone', p
   while (i < L.length - 1 || j < R.length - 1) {
     if (j >= R.length - 1 || (i < L.length - 1 && cl[i + 1] <= cr[j + 1])) { triUp(L[i], L[i + 1], R[j]); i++; } else { triUp(L[i], R[j + 1], R[j]); j++; }
   }
-  const topGeo = wear ? wornChainTop(pos, P, wear, tt) : new THREE.BufferGeometry();
+  const dye = wear && chainColour(P, wear);
+  const road = desert && cutRoad(stations, P, dye, tt);
+  const topGeo = wear ? wornChainTop(pos, road ? null : dye, tt) : new THREE.BufferGeometry();
   if (!wear) {
     topGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     topGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   }
-  topGeo.computeVertexNormals();
+  if (road) setGameplayGeometry(road.top, topGeo);
+  else topGeo.computeVertexNormals();
   const g = new THREE.Group(); g.name = 'kit:ramp_chain';
-  const tm = new THREE.Mesh(topGeo, wear ? rampTrackMaterial(surface || 'sand') : dressingMaterial(surface || top)); tm.receiveShadow = true; tm.name = 'kit:ramp_top'; g.add(tm);
+  const material = desert ? desertSurface('pan') : wear ? rampTrackMaterial(surface || 'sand') : dressingMaterial(surface || top);
+  const tm = mesh(road ? road.top : topGeo, material, false); tm.name = 'kit:ramp_top'; g.add(tm);
   // retaining walls: each outline down to the ground, battered outward; the high end closed
   const sp = [], su = [];
   const wall = (A, out) => {
@@ -838,8 +864,9 @@ export function terrainRampChain(ramps, { top = 'gravel', side = 'fieldstone', p
   sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
   sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2));
   sg.computeVertexNormals();
-  const sm = new THREE.Mesh(sg, sideDouble(side)); sm.castShadow = true; sm.receiveShadow = true;
-  g.add(sm);
+  const bank = road && cutBank(road.rim, batter);
+  if (bank) setGameplayGeometry(bank, sg);
+  g.add(mesh(bank || sg, bank ? desertSurface('face') : sideDouble(side)));
   return g;
 }
 
@@ -849,7 +876,7 @@ export function terrainRampChain(ramps, { top = 'gravel', side = 'fieldstone', p
  * 0.7 m verges fading out to the plain sand), across its centreline `P` ([x, z, y] joints, corners rounded), with
  * patches, grain and ruts that wander and fade along it: irregular, never a uniform band.
  */
-function wornChainTop(pos, P, wear, tile) {
+function chainColour(P, wear) {
   const W = wear.width ?? 3.6, seed = seedOf(`chain:${P[0][0]},${P[0][1]}`) & 0xffff;
   let C = P.map((p) => [p[0], p[1]]);
   for (let n = 0; n < 2; n++) { // (Chaikin, ends kept: the line a driver takes round the bends)
@@ -886,13 +913,21 @@ function wornChainTop(pos, P, wear, tile) {
     k *= 1 - 0.1 * sst(0.08, 0.38, patch) + 0.08 * sst(0.15, 0.45, -patch) + 0.05 * fbm(x * 2.4, 6.5, z * 2.4, seed + 21, 2) + 0.035 * fbm(x * 7.3, 14.5, z * 7.3, seed + 22, 1);
     return [k, k * 0.97, k * 0.93];
   };
+  return colour;
+}
+
+// Preserve the exact survey triangles, even under the continuous road.
+function wornChainTop(pos, colour, tile) {
   const out = [], col = [], uv = [], v = new Float64Array(9);
   for (let t = 0; t < pos.length; t += 9) {
     for (let i = 0; i < 9; i++) v[i] = pos[t + i];
     const L = Math.max(Math.hypot(v[3] - v[0], v[5] - v[2]), Math.hypot(v[6] - v[3], v[8] - v[5]), Math.hypot(v[0] - v[6], v[2] - v[8]));
     const n = Math.max(1, Math.ceil(L / 0.18));
     const B = (i, j) => { const a = i / n, b = j / n, c = 1 - a - b; return [v[0] * c + v[3] * a + v[6] * b, v[1] * c + v[4] * a + v[7] * b, v[2] * c + v[5] * a + v[8] * b]; };
-    const put = (p) => { out.push(...p); col.push(...colour(p[0], p[2])); uv.push(p[0] / tile, p[2] / tile); };
+    const put = (p) => {
+      out.push(...p);
+      if (colour) { col.push(...colour(p[0], p[2])); uv.push(p[0] / tile, p[2] / tile); }
+    };
     for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) {
       put(B(i, j)); put(B(i + 1, j)); put(B(i, j + 1));
       if (i + j < n - 1) { put(B(i + 1, j)); put(B(i + 1, j + 1)); put(B(i, j + 1)); }
@@ -900,8 +935,10 @@ function wornChainTop(pos, P, wear, tile) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (colour) {
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  }
   return g;
 }
 
