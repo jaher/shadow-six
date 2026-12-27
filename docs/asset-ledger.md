@@ -292,6 +292,16 @@ F9 plays the original orders. F8 presents the same run with captions and camera 
 
 Local evidence in `/workspace/graphics-proof/44-clocks/` includes the rejected Firefox run, pause controls, clocks by mission and the E08 comparison.
 
+### Headless checks • pass 44
+
+| Check | Previous Node | Measured Node | Live browser |
+| --- | --- | --- | --- |
+| M10 airfield | Sapper died at the dugout, 6 detections, 5 exposures | Win 1,275.40 s | Win 1,275.40 s |
+| M14 battery | 600 s timeout at the shed | Win 2,881.93 s | Win 3,302.15 s |
+| E06 Easy | Old harbour stamps | Win 1,157.20 s | Ice and shore resampled in the Easy layout |
+
+The test runner reads each updated snapshot only when its checks allow it. M14 reaches all 44 checkpoints with the same kill list. The first timing difference is at F3. Compare the browser runs when reviewing camera timing. Local controls and updated results are in `/workspace/graphics-proof/44-clocks/`. The two new measurements are for Node only and never sent to phones.
+
 ### Open reviews • 27 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
