@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { loadBuildingLibrary, preloadBuildings, createBuilding, buildingMeta, setBuildingZoom, expandBuildingNames } from './building-library.js';
 import { setWindingMap } from './snow-winding.js';
+import { keepApronOnFloor } from './roof-snow.js';
 import { awaitGameplayInput } from '../engine/gameplay-inputs.js';
 import { makeFlag, dressFlags, tickFlags } from './flags.js';
 import { wreckBunker } from './bunker-ruin.js';
@@ -797,7 +798,9 @@ export function floorAsset(root, y0) {
     for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(toRoot); if (v.y < y0) low.push(i); }
     o.userData.artFloor = y0;
     if (!low.length) return;
-    o.geometry = o.geometry.clone();
+    const src = o.geometry;
+    o.geometry = src.clone();
+    keepApronOnFloor(src, o.geometry);
     const Q = o.geometry.attributes.position;
     for (const i of low) { v.fromBufferAttribute(Q, i).applyMatrix4(toRoot); v.y = y0; v.applyMatrix4(back); Q.setXYZ(i, v.x, v.y, v.z); }
     Q.needsUpdate = true; o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere();

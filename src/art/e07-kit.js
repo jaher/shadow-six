@@ -90,7 +90,9 @@ export function snowBlanket(G, E0, E1, R1, R0, o = {}) {
     const dL = u - verge * (0.45 + 1.5 * f01(n2(v * 0.55, 1.3, 21))) - bite(23);
     const dR = Lu - u - verge * (0.45 + 1.5 * f01(n2(v * 0.55, 4.1, 22))) - bite(24);
     const dTop = Lv - v - (bare * (0.1 + 1.25 * f01(n2(u * 0.28, 4.4, 25)) ** 1.6) + 0.06);
-    const dEave = v + 0.02 - slides * 2.4 * Math.max(0, n2(u * 0.36, 6.1, 27) - 0.22);
+    // At v = 0 a 2 cm ceiling made the 12 cm roll threshold unreachable
+    // even where no snow had slid. Leave a loaded lip on the small roofs.
+    const dEave = v + Math.min(.64, th * 2) - slides * 2.4 * Math.max(0, n2(u * 0.36, 6.1, 27) - 0.22);
     const nh = fbm(p[0] * 0.42, p[1] * 0.2, p[2] * 0.42, s + 31, 3) + 0.45 * fbm(p[0] * 1.1, p[1] * 0.4, p[2] * 1.1, s + 33, 2);
     const dHole = (0.7 - 0.5 * bare - nh) * 1.5;
     const f = Math.min(dL, dR, dTop, dEave, dHole);
@@ -178,46 +180,6 @@ export function snowBlanket(G, E0, E1, R1, R0, o = {}) {
     }
   }
   return { N };
-}
-
-/**
- * The roll of snow over a ridge line R0 → R1 (covering the joint of two blankets): lumpy, and broken where the wind
- * has scoured the ridge bare — each stretch swells from nothing and pinches off again.
- */
-export function ridgeRoll(G, R0, R1, { r = 0.32, seed = 'ridge', mat = 'e07RoofSnow', n, gaps = 0.35 } = {}) {
-  const s = seedOf(seed) & 0xffff, L = len(sub(R1, R0)), steps = n ?? Math.max(6, Math.round(L / 0.35));
-  const t = norm(sub(R1, R0)), side = norm(cross(t, [0, 1, 0]));
-  const on = (c) => fbm(c[0] * 0.45, c[1] * 0.2, c[2] * 0.45, s + 7, 2) > (gaps - 0.5) * 0.6;
-  const rings = [];
-  for (let i = 0; i <= steps; i++) {
-    const c = lerp3(R0, R1, i / steps);
-    rings.push({ c, on: on(c), k: 1 + 0.55 * fbm(c[0] * 0.8, c[1], c[2] * 0.8, s, 2) + 0.2 * fbm(c[0] * 2.4, c[1], c[2] * 2.4, s + 3, 1) });
-  }
-  // stretch ends: the radius eases in over two rings either side of a gap
-  const ease = rings.map((_, i) => {
-    let d = 99;
-    for (let j = 0; j <= steps; j++) if (!rings[j].on) d = Math.min(d, Math.abs(i - j));
-    if (!rings[i].on) return 0;
-    return smooth(Math.min(1, (d - 0.5) / 2.2)) * smooth(Math.min(i, steps - i) / 1.5 + 0.35);
-  });
-  const ring = (i) => {
-    const { c, k } = rings[i], rr = r * k * ease[i];
-    const pts = [];
-    for (let a = 0; a <= 6; a++) {
-      const ang = Math.PI * (a / 6), w = 1 + 0.25 * fbm(c[0] * 1.6 + a, c[1], c[2] * 1.6, s + 11, 1);
-      pts.push(add(c, add(mul(side, Math.cos(ang) * rr * 1.6 * w), [0, Math.sin(ang) * rr * 0.75 * w + rr * 0.12 - 0.04 * (1 - ease[i]), 0])));
-    }
-    return pts;
-  };
-  const R = rings.map((_, i) => ring(i));
-  for (let i = 0; i < steps; i++) {
-    if (ease[i] < 1e-3 && ease[i + 1] < 1e-3) continue;
-    for (let a = 0; a < 6; a++) {
-      const p = R[i][a], q = R[i + 1][a], q1 = R[i + 1][a + 1], p1 = R[i][a + 1];
-      const mid = mul(add(add(p, q), add(q1, p1)), 0.25), nrm = norm(sub(mid, add(lerp3(rings[i].c, rings[i + 1].c, 0.5), [0, -0.1, 0])));
-      quadN(G, mat, p, q, q1, p1, nrm, 1.02);
-    }
-  }
 }
 
 /** A lumpy cap of snow over a flat top (a chimney's cap, a woodpile, a post): domed, overhanging a hand's breadth. */
@@ -399,10 +361,7 @@ export function tyrolFarmhouse(G, p) {
     // fascia (the shingle edge's thickness) along the eave
     quadN(G, 'e07Trim', e0, e1, add(e1, [0, -0.14, 0]), add(e0, [0, -0.14, 0]), [F.t[0] * su, 0, F.t[1] * su], 0.8);
     for (let w = zN + 0.4; w < zS; w += 0.95) segBox(G, 'e07Trim', F, su > 0 ? hw : -uE + 0.02, su > 0 ? uE - 0.02 : -hw, w - 0.07, w + 0.07, EAVE - 0.3, EAVE - 0.12, 0.78); // rafter tails
-    // snow: the blanket, thicker on the north (lee) plane
-    snowBlanket(G, e0, e1, r1, r0, { seed: `${seed}:snow${su}`, th: 0.3 + (R(50 + su) * 0.12), lip: 0.22, droop: 0.32, verge: 0.18 });
   }
-  ridgeRoll(G, P(0, zN + 0.15, yR + 0.2), P(0, zS - 0.15, yR + 0.2), { r: 0.3, seed: `${seed}:ridge` });
   for (const sw of [-1, 1]) { // verge boards and purlin heads under the gable eaves
     for (const su of [-1, 1]) quadN(G, 'e07Trim', P(su * uE, sw * (hd + ovG), yE), P(0, sw * (hd + ovG), yR + 0.15), P(0, sw * (hd + ovG), yR - 0.12), P(su * uE, sw * (hd + ovG), yE - 0.27), [F.n[0] * sw, 0, F.n[1] * sw], 0.85);
     for (const u of [-hw * 0.66, 0, hw * 0.66]) {
@@ -427,7 +386,12 @@ export function tyrolFarmhouse(G, p) {
   }
   // the Söller across the front at the upper floor, the loft gallery under the gable
   soeller(G, Ff, -hw - 0.2, hw + 0.2, GF + 0.25, 1.05, front, { seed: S % 13, broken: Math.round(R(5) * 20) + 3 });
-  soeller(G, Ff, -hw * 0.6, hw * 0.6, EAVE + 0.75, 0.8, front, { seed: S % 7, mat: 'e07Boards' });
+  // Limit the gallery by the roof height above the outside of each
+  // corner post. A fixed fraction of the footprint put both handrails
+  // through the shingles, especially on the shallowest of the four farms.
+  const floor = EAVE + .6;
+  const reach = Math.min(hw * .6, (yR - floor - 1.10) / Math.tan(pitch) - .06);
+  if (reach > .5) soeller(G, Ff, -reach, reach, floor, .8, front, { seed: S % 7, mat: 'e07Boards' });
   for (const su of [-1, 1]) {
     const Fs = localFrame(...F.at(su * hw, 0), (p.rot ?? 0) - su * Math.PI / 2); // (+w out of the long wall)
     const m = Math.max(1, Math.round((2 * hd) / 3.2));
@@ -479,7 +443,11 @@ export function tyrolFarmhouse(G, p) {
   // snow drifted against the windward (north) gable, dug out before the stable door (its leaves: u ±0.9 of Fb)
   const Fn = localFrame(...F.at(0, -hd - 0.12), (p.rot ?? 0) + Math.PI);
   wallDrift(G, Fn, -hw, hw, 0, 1, { h: 0.7, depth: 1.0, seed: `${seed}:dn`, clear: [[-1.35, 1.35]] });
-  return { ridgeY: yR, eaveY: EAVE };
+  return {
+    ridgeY: yR, eaveY: EAVE,
+    roof: { frame: F, lo: zN, hi: zS, turn: true, span: uE, ridge: yR + .15,
+      pitch: (yR + .15 - yE) / uE, flues: [[cu, cw]] },
+  };
 }
 
 // ---------------------------------------------------------------- the chapel
@@ -515,9 +483,7 @@ export function onionChapel(G, p) {
     const n = norm(cross(sub(e1, e0), sub(r0, e0))), nn = n[1] < 0 ? mul(n, -1) : n;
     quadN(G, 'e07Shingle', e0, e1, r1, r0, nn, 0.95);
     quadN(G, 'e07Trim', add(e0, [0, -0.1, 0]), add(e1, [0, -0.1, 0]), add(r1, [0, -0.1, 0]), add(r0, [0, -0.1, 0]), mul(nn, -1), 0.6);
-    snowBlanket(G, e0, e1, r1, r0, { seed: `${seed}:snow${su}`, th: 0.26, lip: 0.16, droop: 0.24, verge: 0.12 });
   }
-  ridgeRoll(G, P(0, n0 - 0.15, yR + 0.12), P(0, n1, yR + 0.12), { r: 0.24, seed: `${seed}:ridge` });
   // the apse: a half-octagon at the north end under its own hipped roof
   {
     const c = F.at(0, n0), r = hw, segs = 4;
@@ -572,6 +538,8 @@ export function onionChapel(G, p) {
   segBox(G, 'dressed', Fd, -0.7, 0.7, 0, 0.5, 0, 0.25, 0.9);
   segBox(G, 'dressed', Fd, -0.6, 0.6, 0, 0.28, 0.25, 0.48, 0.9);
   wallDrift(G, localFrame(...F.at(0, n0 - 0.05), (p.rot ?? 0) + Math.PI), -hw, hw, 0, 1, { h: 0.55, depth: 0.9, seed: `${seed}:dn` });
+  return { roof: { frame: F, lo: n0 - .3, hi: n1 + .2, turn: true, span: hw + .45, ridge: yR + .1,
+    pitch: Math.tan(pitch) + .1 / (hw + .45) } };
 }
 
 // ---------------------------------------------------------------- the hay barn
@@ -604,10 +572,10 @@ export function stadel(G, p) {
     const n = norm(cross(sub(e1, e0), sub(r0, e0))), nn = n[1] < 0 ? mul(n, -1) : n;
     quadN(G, 'e07Shingle', e0, e1, r1, r0, nn, 0.9);
     quadN(G, 'e07Trim', add(e0, [0, -0.1, 0]), add(e1, [0, -0.1, 0]), add(r1, [0, -0.1, 0]), add(r0, [0, -0.1, 0]), mul(nn, -1), 0.6);
-    snowBlanket(G, e0, e1, r1, r0, { seed: `${seed}:snow${sw}`, th: 0.34, lip: 0.24, droop: 0.34, verge: 0.16 });
   }
-  ridgeRoll(G, P(-hw - ov + 0.15, 0, yR + 0.12), P(hw + ov - 0.15, 0, yR + 0.12), { r: 0.3, seed: `${seed}:ridge` });
   wallDrift(G, localFrame(...F.at(0, -hd), (p.rot ?? 0) + Math.PI), -hw, hw, 0, 1, { h: 0.7, depth: 1.2, seed: `${seed}:dn` });
+  return { roof: { frame: F, lo: -hw - ov, hi: hw + ov, span: hd + ov, ridge: yR + .08,
+    pitch: Math.tan(pitch) + .08 / (hd + ov) } };
 }
 
 // ---------------------------------------------------------------- the ridge: the face and the cornice

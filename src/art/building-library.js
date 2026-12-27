@@ -32,6 +32,7 @@ import { libTier, libStartTier, loadLibDensity } from './lib-tiers.js';
 import { sharedLibTexture, isLibTexture, isLibImage, gltfClonedImages } from './lib-textures.js';
 import { HD_TEXTURES } from '../engine/hd-textures.js';
 import { antiTile } from './anti-tiling.js';
+import { kitSnow, addRoofSnow, buryRidgeIvy } from './roof-snow.js';
 import { addDepthMerge, instancedProxies } from '../engine/depth-merge.js';
 
 const BLOCK = { NONE: 0, LOW: 1, HIGH: 2, FENCE: 3 }; // == world/grid.js B
@@ -244,7 +245,9 @@ function loadLod(name, i) {
     if (snow) restoreSnowWinding(g); // a snow map: the file as master drew it (art/snow-winding.js), before anything reads it
     registerAuthoredWinding(g); // gameplay measures the authored triangles (art/gameplay-winding.js), before any fixup
     prepareScene(g.scene);
+    const removeApron = kitSnow(g.scene, name);
     g.scene.userData.fixups = applyAssetFixups(g.scene, name, i, L.base, L.manifest.assets[name], { nudgePlan });
+    removeApron?.();
     // one merged mesh per multi-primitive part for the shadow map and the AO prepass (engine/depth-merge.js); window
     // glass stays out: world/map-library.js splits it into breakable panes, a geometry of its own per building
     addDepthMerge(g.scene, { exclude: paneGlass });
@@ -421,11 +424,15 @@ export function createBuilding(type, params = {}, rng = null) {
   group.userData.building = name;
   const entry = { group, lods: [null, null, null], current: -1 };
   const doorNodes = {};
+  const winter = params.snow || params.theater === 'snow';
+  let first = true;
   const attach = (i, src) => {
     if (!src) return;
     const o = src.clone(true);
     o.name = `lod${i}`;
     entry.lods[i] = o; group.add(o);
+    buryRidgeIvy(o, name, winter);
+    if (first) { addRoofSnow(group, name, a, null, winter); first = false; }
     if (i === 0) o.traverse((n) => { if (n.name && n.name.startsWith('door_')) doorNodes[n.name] = n; });
     applyLod(entry, L.zoom);
     group.userData.onLodAttached?.(i, o); // dressing hooks (flags) re-run on late LODs
@@ -504,6 +511,8 @@ export async function createBuildingBatch(type, placements, rng = null) {
     if (L.hold) await L.hold.catch(() => {}); // (filled once a sliced map build lets go: holdLodAttach)
     // p.matrix: full placement (e.g. fitted onto a gameplay footprint, non-uniform scale); else x/z/rot
     const place = list.map((p) => p.matrix ? p.matrix.clone() : m.clone().compose(new THREE.Vector3(p.x ?? 0, 0, p.z ?? 0), q.clone().setFromAxisAngle(up, -(p.rot ?? 0)), one));
+    const winter = list.every(p => p.roofSnow || p.snow || p.theater === 'snow');
+    if (scenes.some(Boolean)) addRoofSnow(group, name, L.manifest.assets[name], place, winter);
     scenes.forEach((sc, i) => {
       if (!sc) return;
       sc.updateMatrixWorld(true);
@@ -514,6 +523,7 @@ export async function createBuildingBatch(type, placements, rng = null) {
         const im = new THREE.InstancedMesh(o.geometry, o.material, place.length);
         place.forEach((pm, k) => im.setMatrixAt(k, m.multiplyMatrices(pm, o.matrixWorld)));
         im.castShadow = o.castShadow; im.receiveShadow = o.receiveShadow; im.renderOrder = o.renderOrder;
+        buryRidgeIvy(im, name, winter);
         im.computeBoundingSphere();
         const dg = o.userData.depthGroup;
         if (dg !== undefined) { im.userData.depthGroup = dg; im.userData.depthGeo = o.userData.depthGeo; if (!firstOf.has(dg)) firstOf.set(dg, im); }

@@ -1,0 +1,43 @@
+Kit	Scene graph instances including hidden E07 proxies	Support	Sections	Triangle count per instance	Icicles	Original / revised image stem	Review
+barn_a_snow	M03 x1, E07 x1	gable + gable	2	18432	38	m03-eave	Improved. Inspect each valley and cross roof.
+barracks_a_snow	M01 x1, E06 x1	gable	1	12690	30	m01-kit-barr_L_a	Improved. Inspect snow contact along the trough.
+barracks_b_snow	M03 x1, M05 x1, M07 x1	gable	1	9548	26	m03-kit-st_barr1	Improved. Inspect the underside in oblique light.
+barracks_c_snow	M01 x1, M02 x1, M03 x1, M07 x2	gable + gable	2	11204	26	m03-ridge-cap	Improved. Inspect each valley and cross roof.
+cable_station_lower_snow	M05 x1, E07 x1	gable	1	9846	21	m05-kit-lower_station	Improved. Inspect snow contact along the trough.
+cable_station_upper_snow	M05 x1, E07 x1	gable	1	9846	21	m05-kit-top_station	Improved. Inspect the underside in oblique light.
+church_village_b	E06 x1	gable + gable + gable + gable	4	30978	53	e06-section-church	Improved. Inspect each valley and cross roof.
+fishing_shed_a_snow	M07 x1, E06 x1	gable	1	6774	13	m07-kit-h_6	Improved. Inspect the underside in oblique light.
+fishing_shed_b_snow	M07 x1, E06 x1	gable	1	5178	8	e06-kit-net_shed_s	Improved. Inspect the underside in oblique light.
+guard_hut_a_snow	M04 x3	gable	1	3008	5	m04-kit-gh_a	Improved. Inspect the underside in oblique light.
+guard_hut_b_snow	M01 x1, M02 x1, E07 x1	hip	1	2106	5	m01-section-sbox	Improved. Inspect the underside in oblique light.
+henhouse_no_snow	M04 x1, E07 x1	lean-to	1	1992	1	m04-section-henhouse	Improved. Inspect the underside in oblique light.
+house_halftimber_a	E06 x1	gable	1	10398	21	e06-section-house_a	Improved. Inspect the underside in oblique light.
+house_halftimber_c	E06 x1	gable	1	9658	19	e06-section-house_b	Improved. Inspect snow contact along the trough.
+house_halftimber_e	E06 x1	gable	1	10002	18	e06-section-house_c	Improved. Inspect snow contact along the trough.
+house_timber_a_snow	M04 x1, M07 x4, E07 x3	gable	1	8898	18	m04-glaze	Improved. Inspect snow contact along the trough.
+house_timber_b_snow	M02 x1, M03 x1, M07 x3, E07 x1	gable	1	8154	13	m03-kit-farm_house	Improved. Inspect snow contact along the trough.
+house_timber_c_snow	M01 x1, M03 x1, M07 x2, E07 x1	gable	1	9948	19	m01-glaze	Improved. Inspect snow contact along the trough.
+jail_guardhouse_no_snow	M04 x1	gable	1	3582	5	m04-kit-jail_hut	Improved. Inspect the underside in oblique light.
+lean_to_canopy	M02 x1, M05 x1	lean-to	1	3926	6	m02-section-shed_sw	Improved. Inspect the underside in oblique light.
+lighthouse_snow	-	gable	1	7476	14	-	Mesh test only. No direct instance in this census.
+log_cabin_a_snow	M02 x1, M03 x2, M04 x1, M05 x2	gable	1	3844	7	m02-kit-cab1	Improved. Inspect the underside in oblique light.
+log_cabin_b_snow	M01 x1, M02 x2, M03 x1, M04 x2, M07 x1	gable	1	6528	12	m02-kit-cabB	Improved. Inspect the underside in oblique light.
+naust_a_snow	M07 x1	gable	1	7566	15	m07-kit-boathouse	Improved. Inspect the underside in oblique light.
+nissen_hut	M07 x1	barrel	1	7998	24	m07-section-hangar_nw	Improved. Inspect the underside in oblique light.
+nissen_hut_b	M02 x1	barrel	1	6736	20	m02-section-store_hut	Improved. Inspect the underside in oblique light.
+relay_station_no_snow	M01 x1, M04 x1	gable	1	3648	5	m01-kit-relay_hut	Improved. Inspect the underside in oblique light.
+shed_tarred_be	M05 x2	gable	1	3114	8	m05-section-h1_annex	Improved. Inspect the underside in oblique light.
+stabbur_no_snow	M01 x1, M03 x1, M05 x1	gable	1	2926	5	m01-kit-stabbur	Improved. Inspect the underside in oblique light.
+station_rail_goods	E06 x1	gable	1	8188	12	e06-section-goods_shed	Improved. Inspect the underside in oblique light.
+tent_ridge_field	M03 x2	gable	1	2762	5	m03-section-camp_tent	Improved. Inspect the underside in oblique light.
+townhouse_row_a	-	gable + gable + gable	3	20708	23	-	Mesh test only. No direct instance in this census.
+townhouse_row_b	E07 x1	gable + gable + gable	3	19768	20	—	Hidden proxy in E07. Inspect the alpine hotel below.
+villa_hq_snow	M04 x1	hip + gable + hip	3	26270	40	m04-reverse-villa	Improved. Inspect snow contact along the trough.
+watchtower_snow	-	hip	1	3188	7	-	Mesh test only. No direct instance in this census.
+e07:hotel	E07 x1	custom gable	1	22808	36	e07-hotel-flue	Improve weathering below the eaves. Check the small projections at close range.
+e07:farm1	E07 x1	custom gable	1	11202	16	e07-village	Improve weathering below the eaves. Check the small projections at close range.
+e07:farm2	E07 x1	custom gable	1	11292	17	e07-farm-depth	Improve weathering below the eaves. Check the small projections at close range.
+e07:farm3	E07 x1	custom gable	1	11854	20	e07-village	Improve weathering below the eaves. Check the small projections at close range.
+e07:farm4	E07 x1	custom gable	1	12012	25	e07-village	Improve weathering below the eaves. Check the small projections at close range.
+e07:chapel	E07 x1	custom gable	1	4452	7	e07-chapel-crown	Improve weathering below the eaves. Check the small projections at close range.
+e07:barn	E07 x1	custom gable	1	8012	13	e07-barn-cornice	Improve weathering below the eaves. Check the small projections at close range.

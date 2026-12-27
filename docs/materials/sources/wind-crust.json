@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-27T19:03:52.367495+00:00",
+  "credits": 0,
+  "file": "wind-crust.png",
+  "bytes": 1749267,
+  "sha256": "8b37ace296d997d16a43f2e3b5d01d370f58da66a8ffd81597520713f2d36dee",
+  "prompt": "Seamless tileable photorealistic PBR albedo. Flat orthographic top-down scan of 1.2 metres of crisp refrozen winter snow on a windswept roof, filling entire frame evenly to all edges. Very fine granular icy crystals, chalky off-white patches, wind scoured shallow wavelets, small raised blisters, some slightly blue-grey denser and harder refrozen patches, pitting near thaw lines. A few subtle tiny flecks of soot. Calm authentic distribution of grains and natural material value variation. Diffuse even neutral cross polarised light, no baked shadows, occlusion, white clipping, perspective, highlights, footprints, objects, borders, sun, text or watermarks. Feature only the snow surface, no building visible."
+}

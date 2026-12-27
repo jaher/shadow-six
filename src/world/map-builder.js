@@ -1586,7 +1586,7 @@ export const INSTANCE_MIN = 3;
  * InstancedMesh per mesh and LOD (building-library createBuildingBatch), fitted with each structure's matrix.
  * @returns {Promise[]} batch handles
  */
-export function batchLibraryRepeats(libBuilt, parent, log = []) {
+export function batchLibraryRepeats(libBuilt, parent, log = [], roofSnow = false) {
   const groups = new Map(), own = new Map();
   for (const b of libBuilt) {
     const d = b.def;
@@ -1609,7 +1609,9 @@ export function batchLibraryRepeats(libBuilt, parent, log = []) {
   const out = [];
   for (const [asset, list] of groups) {
     if (list.length < INSTANCE_MIN) continue;
-    const placements = list.map((b) => ({ matrix: b.library.matrix }));
+    // The asset has already been resolved and measured. Passing a theater
+    // here would let the batch substitute another model for that footprint.
+    const placements = list.map((b) => ({ matrix: b.library.matrix, roofSnow }));
     // (a ruined model's dressing — art/ruin-dress.js, visual only — is the copy's own: it stays, moved under `parent`
     // where it stood)
     for (const b of list) {
@@ -2543,7 +2545,7 @@ export function* buildMapGen(world, mission, opts = {}) {
   // repeats → instanced batches, only now: every visual measurement above (low surfaces under the feet, standing
   // visuals, head room) reads the repeats' own meshes, which the batch disposes (clip-2: M3 cabins' porch boards)
   if (due()) yield;
-  const batches = meshes ? batchLibraryRepeats(libBuilt, propsRoot, libLog) : [];
+  const batches = meshes ? batchLibraryRepeats(libBuilt, propsRoot, libLog, theater === 'snow') : [];
   world.waterObstacles = libraryWaterObstacles(libBuilt);
   const doors = wireLibraryDoors(world, libBuilt);
   world.buildingLog = libLog;

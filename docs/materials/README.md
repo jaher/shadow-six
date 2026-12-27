@@ -129,3 +129,19 @@ The four earlier images cost one credit together. The two additional images were
 The PNGs stay here. The game uses six WebPs under `assets/textures/desert` totalling 926,626 bytes. The colour maps are 1,024² sRGB, normals 512² linear, packed ARM 256² lossless linear. Blue stays zero on both mineral surfaces. The renderer can compress on upload. The low plain keeps its existing splat layers, trail data and wetness. It reads extra albedo and normal detail from the gravel, and from the beds on the carved wadi only. Raised surfaces use all three maps. The texture keys and materials follow mission cache lifetime.
 
 These are synthesized estimates of physical properties. The generated studies, height images and in-game results are separate. See the [31-map survey](ground.tsv) and [visual review](../asset-ledger.md#desert-ground--pass-39).
+
+## Snow on pitched roofs
+
+The weathering comes from four original Higgsfield studies. [Wind crust](sources/wind-crust.json) supplies the surface scan. Compare [the thaw](sources/roof-thaw.json), [an eave](sources/gable-drift.json) and [the wind-loaded side](sources/wind-slab.json) for the profile, folds and size of the overhang relative to the timber fascia. All four were included. Each record links the source file, model, date, prompt and digest.
+
+Run `python3 -B docs/materials/crust.py` in the same environment as the field maps. Isolate local contrast on a periodic tile before estimating a small height field from the ice pellets. Treat pits and refrozen patches consistently across the colour, relief and data maps. These are estimates from the scan. They carry no chimney or sky shadows.
+
+| Map in `assets/textures/snow/` | Pixels | Encoding | Bytes |
+| --- | --- | --- | ---: |
+| crust_diff.webp | 512 × 512 | sRGB | 40,708 |
+| crust_nor.webp | 512 × 512 | Tangent normal, linear, lossless WebP after signed quantisation | 310,444 |
+| crust_arm.webp | 256 × 256 | AO in red and roughness in green, linear, lossless WebP after quantisation | 33,982 |
+
+One repeat spans 1.2 local metres on the pitch, about 427 colour and normal samples per metre before building scale. Unroll the arch on the Nissen huts and give the return around the eaves its own UV length. Three maps are shared. Runtime cost is 385,134 transfer bytes before GPU transcoding. Authoring PNGs stay outside the site.
+
+See [the roof census](winter-roofs.tsv). The counts refer to individual library groups in the scene graph, including art-only harbour houses. E07 hides seven proxies. Its second set of rows counts the independent pitched roofs over the actual hotel and village. Do not add the two counts. A dash means no direct observation in that census. Read each stem as `~/placement-audit-screenshots/snow43/<stem>-{before,final}.png`. For the source-to-render sequence and rejected attempts see `/workspace/graphics-proof/43-eaves/` on the capture machine.

@@ -263,6 +263,22 @@ The [31-map inventory](materials/grades.tsv) led to E08. Probe the paving in the
 
 **Routes.** Checkpoint G originally failed after the change. Of four points tested on the terrace, the old corner could not start the climb back out. Three positions won. Use the nearest, (80.25, 86.3), and move the second and third waiting positions 50 cm into the shore cut. E08 wins in 1,689.37 s, then 1,693.50 and 1,692.32 s with jitter seeds 1 and 2. All six objectives, no detections or exposures. No change to guard logic, movement speed, detection rules or timers.
 
+### Winter roof profiles • pass 43
+
+[Mesh and camera register](materials/winter-roofs.tsv). Eight winter missions, 82 library groups in the scene graph, 32 distinct kits. Seven groups in E07 are hidden behind individual alpine buildings. Check their visible shingles separately. The generator covers 35 intact roof kits with 46 sections. Exercise the three additional kits by geometry tests. The chart counts one retained copy of each section regardless of building LOD. All remain open against the photographic target.
+
+| Scene | Defect at 67345533 | Change and checks | Further review |
+| --- | --- | --- | --- |
+| M03 shed and loft vent | Overlapping snow polygons, dark rings and flat hanging panels | Roll both slopes into one crest. Thicken the sheltered shoulder and add a separate cap over the vent. Of 348 samples on the M03 slates, the 5th, median and 95th percentile depths are 17, 33 and 55 cm in kit space. Check 194 overhang crossings and the far corner of the vent. | The frost reads better in side light. Fine crumb, icicle transparency and the distant skyline remain weak. |
+| M01 and M04 timber houses, M05 station, M07 waterfront | Troughs cut black lines through snow. The M04 villa used planar snow on the hips. | Measure the trough at its outer lip. 529 of 1,464 test rays missed a closed return in the first gutter trial. Another 320 had less than 87 mm clearance. All pass after the refit. | Individual gutter brackets and the weatherboard paint need closer material review. |
+| M02 and M07 stores, M05 lean-to | Corrugations and sheds looked painted white. | Accumulate above the springing line of the arch. Leave the steep lower corrugations visible. Load the lean-to towards the lower edge. | Examine the window caps, road contact and corrugations at the back. |
+| E06 church and timber houses | Shared roofs had a flat coat. The E06 ridge supported a strip of black leaf cards. | Use mission-specific sheets over the main roof and transepts. Hide the leaf cards on the winter instance. | Dormers still use kit materials. Inspect decorative slate seams after the façade pass. |
+| E07 summit hotel, four farms, hay barn and chapel | Custom gables replaced the library roofs. A 2 cm ceiling on snow at the edge could never trigger a 12 cm roll. A separate ridge roll floated over gaps. Gable faces pointed inward and both gallery posts crossed the roof. | Follow both shingle planes with one surface. Bank around the flues. Restrict the south thaw to the hotel deck. Close the collar and gables. Fit the rail below the slope, with 11 cm under the planks on all four farms. Test the underside and both lips on the six village roofs. | Check the small roof hoods and onion dome separately. The weatherboards and hotel lettering need work. |
+| Other intact roofs | Direct observations did not include every catalogue variant. | Geometry checks include the watchtower, lighthouse and first townhouse row. | The far lighthouse level retains an old snow patch 17 cm above a sampled bearing near the tower. Verify that join in a live placement. Flat walkable bunkers, gates, ruined roofs and most small appendages retain their original covering. |
+
+Rejected trials remain visible in the local gallery. The first had sharp exposed triangular bays. The second still broke the edge. The third closed it but lacked wind relief in the shaded slope. A low camera later caught a narrow view through the vent snow. Carry the verge 52 mm further over the slate. Compare the controls, rolls, contact sheets and original pixels at `/workspace/graphics-proof/43-eaves/`.
+
+
 ### Open reviews • 27 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -302,8 +318,12 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Wadi and joints | Two included sources for the rock matrix and hardpan. Reuse the earlier four. | 0 | 976.33 |
 | Body and terrain references | Two sand and four costume studies for upcoming reviews. One request deferred by the concurrency limit and completed afterwards. | 0 | 976.33 |
 | Face, uniform and stone studies | Two three-view head studies, two paired uniform studies and two mineral scans for upcoming passes. All six included. | 0 | 976.33 |
+| Harbour stones | E08 setts and granodiorite. Two included jobs. | 0 | 976.33 |
+| Winter roofs | One crust scan, three barn studies and two Sniper jaw views for the next rig review. Six included jobs. | 0 | 976.33 |
 
 ### Shot rotation
+
+43 covers the M03 shed and cupola, M01 guard post, M02 stores, M04 villa, M05 cable station, M07 harbour, E06 houses and E07 hotel. Next show solution progress in motion and compare weapon carry and contact between several characters.
 
 42 follows the E08 shore, road, quay and Green Beret through the M12 west and alley stairs. Controls in M03, M08, M10 and M11. Next show the M03 shed and snow roof variations.
 

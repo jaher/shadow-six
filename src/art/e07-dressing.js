@@ -22,7 +22,8 @@ import { dressingMaterial, boulderGeometry, buildCliff, fbm, seedOf } from './dr
 import { antiTile } from './anti-tiling.js';
 import { paintedMaterial } from './kit-props.js';
 import { terrainPrism } from './kit-terrain.js';
-import { snowBlanket, snowMound, ridgeRoll, tyrolFarmhouse, onionChapel, stadel, ridgeFaceGeometryG, faceSnowG, footSurfaceAt, rimCornice, plateauSnowGeometryG, plateauSnowField, plateauSnowSurface, footDrift, quadN, triN } from './e07-kit.js';
+import { addAlpineRoof } from './roof-snow.js';
+import { snowBlanket, snowMound, tyrolFarmhouse, onionChapel, stadel, ridgeFaceGeometryG, faceSnowG, footSurfaceAt, rimCornice, plateauSnowGeometryG, plateauSnowField, plateauSnowSurface, footDrift, quadN, triN } from './e07-kit.js';
 import { addSnowCover } from './terrain/snowfx.js';
 import { terrainMaterial } from './terrain/terrain.js';
 import { unfoldedGroundMaterial } from './e07-snow.js';
@@ -1138,7 +1139,7 @@ function nameBoard(text, w, h) {
   return m;
 }
 
-function* buildHotelG(root) {
+export function* buildHotelG(root) {
   const G = new Geo('e07:hotel'), { x: cx, z: cz, w: W, d: D } = HOTEL, hx = W / 2, hz = D / 2;
   const PL = 0.7, GF = 3.6, BAND = 3.85, UP = 9.7, RIDGE = 13.2, EAVE_Z = 1.4, EAVE_X = 1.0;
   const F = localFrame(cx, cz, 0); // u = x, w = z (south +)
@@ -1165,19 +1166,43 @@ function* buildHotelG(root) {
   const P = (u, y, w) => { const [x, z] = F.at(u, w); return [x, y, z]; };
   for (const side of [1, -1]) {
     const ze = side > 0 ? zS : zN;
-    G.quad('e07Shingle', P(xa, yE, ze), P(xb, yE, ze), P(xb, RIDGE, 0), P(xa, RIDGE, 0), 1);
-    G.quad('e07Shingle', P(xb, yE - 0.18, ze), P(xa, yE - 0.18, ze), P(xa, RIDGE - 0.18, 0), P(xb, RIDGE - 0.18, 0), 0.6);
-    if (side < 0) { G.quad('e07Shingle', P(xa, yE, ze), P(xa, RIDGE, 0), P(xb, RIDGE, 0), P(xb, yE, ze), 1); }
-    // snow on the plane: the lumpy blanket, thicker on the north (lee) side, rolled over the eave with its icicles
-    // (the south plane faces the March sun: more of it melted bare, its eave shed in stretches)
-    snowBlanket(G, P(xa, yE, ze), P(xb, yE, ze), P(xb, RIDGE, 0), P(xa, RIDGE, 0), { seed: `e07:hotel${side}`, th: side > 0 ? 0.32 : 0.44, lip: 0.24, droop: 0.36, verge: 0.2, bare: side > 0 ? 1.0 : 0.65, slides: side > 0 ? 1.3 : 0.8 });
-    for (let u = xa + 0.4; u < xb; u += 1.1) segBox(G, 'e07Trim', F, u - 0.08, u + 0.08, side > 0 ? hz : ze, side > 0 ? ze : -hz, yE - 0.32, yE - 0.12, 0.8); // rafter ends
+    const n = [0, Math.abs(ze), side * (RIDGE - yE)];
+    const top = [P(xa, yE, ze), P(xb, yE, ze), P(xb, RIDGE, 0), P(xa, RIDGE, 0)];
+    const base = top.map(([x, y, z]) => [x, y - .18, z]);
+    quadN(G, 'e07Shingle', ...top, n);
+    quadN(G, 'e07Shingle', ...base, n.map(t => -t), .6);
+    quadN(G, 'e07Trim', top[0], top[1], base[1], base[0], [0, 0, side], .82);
+    for (const i of [0, 1]) {
+      quadN(G, 'e07Trim', top[i], top[3 - i], base[3 - i], base[i], [i ? 1 : -1, 0, 0], .9);
+    }
+    // Carry the rafter tails up the pitch to the wall. A horizontal
+    // beam only touched the very edge of the deck.
+    const faces = [[0, 0, side], [1, 0, 0], [0, 0, -side], [-1, 0, 0]];
+    for (let u = xa + .4; u < xb; u += 1.1) {
+      const x0 = u - .08, x1 = u + .08, wall = side * hz;
+      const low = yE - .36, high = low + (RIDGE - yE) * (1 - hz / zS);
+      const corners = [P(x0, low, ze), P(x1, low, ze), P(x1, high, wall), P(x0, high, wall)];
+      const heads = corners.map(([x, y, z]) => [x, y + .20, z]);
+      quadN(G, 'e07Trim', ...corners, [0, -1, 0], .7);
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        quadN(G, 'e07Trim', corners[i], corners[j], heads[j], heads[i], faces[i], .84);
+      }
+    }
   }
-  ridgeRoll(G, P(xa + 0.25, RIDGE + 0.05, 0), P(xb - 0.25, RIDGE + 0.05, 0), { r: 0.36, seed: 'e07:hotel_ridge' });
   for (const su of [-1, 1]) { // the gables
     const u = su * (hx + 0.05);
-    G.tri('e07Logs', P(u, UP, su > 0 ? -hz : hz), P(u, UP, su > 0 ? hz : -hz), P(u, RIDGE - 0.1, 0), 1);
-    G.quad('e07Trim', P(su * (hx + EAVE_X), yE - 0.02, zS), P(su * (hx + EAVE_X), RIDGE + 0.02, 0), P(su * (hx + EAVE_X + 0.04), RIDGE + 0.02, 0), P(su * (hx + EAVE_X + 0.04), yE - 0.02, zS), 0.8);
+    // The eaves extend past the log wall. Raise the collar to the deck
+    // at the wall plane and face both gables outwards. The old triangles
+    // faced into the loft, leaving a 70 cm strip of sky above the collar.
+    const top = RIDGE - .12, collar = top - (RIDGE - yE) * hz / zS;
+    const n = [su, 0, 0];
+    quadN(G, 'e07Logs', P(u, UP, -hz), P(u, UP, hz), P(u, collar, hz), P(u, collar, -hz), n);
+    triN(G, 'e07Logs', P(u, collar, -hz), P(u, collar, hz), P(u, top, 0), n);
+  }
+  for (const side of [-1, 1]) {
+    const x = hx + .05, z = side * hz, y = RIDGE - .12 - (RIDGE - yE) * hz / zS;
+    quadN(G, 'e07Logs', P(-x, UP, z), P(x, UP, z), P(x, y, z), P(-x, y, z), [0, 0, side]);
   }
   // chimneys
   for (const u of [-5.2, 5.6]) {
@@ -1215,6 +1240,10 @@ function* buildHotelG(root) {
   if (due()) yield;
   const hotel = G.build('e07:hotel', { ground: 0, damp: 0.9, streaks: 0.12, moss: 0.05 });
   if (due()) yield;
+  // The library townhouse here is a hidden placeholder. Fit the actual
+  // shingle planes, including the hot face looking south over the terrace.
+  addAlpineRoof(hotel, { frame: F, lo: xa, hi: xb, ridge: RIDGE, span: zS,
+    pitch: (RIDGE - yE) / zS, flues: [[-5.2, -2.15], [5.6, -2.15]], south: true, deck: .18 });
   root.add(softSnow(hotel));
   // the name board under the south eaves
   const nb = nameBoard('HOTEL HOCHJOCH', 7.2, 0.8);
@@ -1689,10 +1718,11 @@ function* buildHamletG(root, world) {
     const st = world.structures?.get(id), sp = st?.def ?? (world.mission?.structures || []).find((q) => q.id === id);
     if (!sp) continue;
     const G = new Geo(`e07:${id}`), p = { x: sp.x, z: sp.z, w: sp.w, d: sp.d, rot: sp.rot ?? 0, seed: `e07:${id}` };
-    if (kind === 'farm') tyrolFarmhouse(G, p);
-    else if (kind === 'chapel') onionChapel(G, p);
-    else stadel(G, p);
-    root.add(softSnow(G.build(`e07:${id}`, { ground: 0, damp: 0.7, streaks: 0.14, moss: 0.04 })));
+    const build = kind === 'farm' ? tyrolFarmhouse : kind === 'chapel' ? onionChapel : stadel;
+    const { roof } = build(G, p);
+    const building = softSnow(G.build(`e07:${id}`, { ground: 0, damp: 0.7, streaks: 0.14, moss: 0.04 }));
+    addAlpineRoof(building, roof);
+    root.add(building);
   }
   // the dog's kennel by farm2: a plank box on a sill, a pitched shingle roof under snow, straw at the door, the chain
   const k = (world.mission?.structures || []).find((q) => q.id === 'kennel') ?? world.structures?.get('kennel')?.def;
