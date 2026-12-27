@@ -893,6 +893,17 @@ export class Unit extends Entity {
     const ground = this.vehicle || this._ladder || this._climb || this.underwater ? w?.groundY : (w?.drawGroundY ?? w?.groundY);
     super.syncTransform(alpha, ground);
     if (o && this._pitched) { o.rotation.x = 0; this._pitched = false; }
+    // The desert shelf roads have stepped navigation heights. Follow the
+    // visible grade at the interpolated position, including on a paused
+    // frame. Easing an offset from simY would reintroduce every 40 cm step.
+    if (o && w?.shelfRoadAt && this.alive && !this.vehicle && !this._climb && !this._ladder && !this.carriedBy) {
+      const { x, y, z } = o.position, road = w.shelfRoadAt(x, z, y);
+      if (road) {
+        o.position.y = road(x, z);
+        this._lift = null;
+        return;
+      }
+    }
     if (o && (this.stance === 'crawl' || this.stance === 'downed') && this.alive && typeof w?.groundY === 'function' && !this.vehicle) { this._lift = null; return this._crawlOverSteps(o, w, ground); }
     if (!o || typeof w?.groundY !== 'function' || LOW_STANCES.has(this.stance) || this._climb || this._ladder || this.vehicle) { this._lift = null; return; }
     if (this._moving) {

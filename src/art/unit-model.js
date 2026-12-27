@@ -36,7 +36,7 @@ import { BoneGuard, StickyGuard, capturePose, mixPose } from './pose-blend.js';
 import { proneGround, PRONE_CLIP } from './prone-ground.js';
 import { restOnGround, corpseGround, warmCorpse, CORPSE_BONES } from './corpse-ground.js';
 import { turnStep } from './turn-step.js';
-import { stairGait, stairGround, stairStep, rampGround } from './stair-gait.js';
+import { stairGait, stairGround, stairStep, rampGround, shelfGait } from './stair-gait.js';
 import { ladderClimb, ladderEndShift } from './ladder-climb.js';
 import { climbPlanOf } from './wall-climb.js';
 import { railArms } from './rail-arms.js';
@@ -763,6 +763,7 @@ export class UnitModel {
     // on a flight of stairs: each foot on a tread, the body rising / sinking tread by tread (art/stair-gait.js); on a
     // ladder: hands and feet on its rungs (art/ladder-climb.js)
     if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && (this._sg || u?.world?.stairs?.size)) stepped = stairGait(this, dt, this._guard) || stepped;
+    if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && u?.world?.shelfRoadAt) stepped = shelfGait(this, this._guard) || stepped;
     // a stance transition on a flight: neither _prone (excludes transitions) nor stairGait (locomotion only) owns
     // the body - the transition ground guard keeps the pelvis out of the treads (see _trGuard)
     if (R.inner && !this.dog) stepped = this._trGuard(tst) || stepped;

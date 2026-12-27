@@ -1,0 +1,32 @@
+map	setting	graded_strips	authored_runs	review	finding	grade41_views
+m00	temperate	-	-	inventory	No authored graded strips or structure ramp runs.	-
+m01	snow	-	-	inventory	No authored graded strips or structure ramp runs.	-
+m02	snow	-	-	inventory	No authored graded strips or structure ramp runs.	-
+m03	snow	-	dam/stair_w dam/stair_e st_shed/shed_ramp	control	Shed has its own ramp profile and curbs. Dam uses separate stair flights. Inspect snow edge.	shed edge head foot
+m04	snow	-	-	different	Timber pier geometry. No graded shelf road.	-
+m05	snow	-	-	inventory	No authored graded strips or structure ramp runs.	-
+m06	temperate	-	-	inventory	No authored graded strips or structure ramp runs.	-
+m07	snow	-	-	different	Steel gangways. No graded shelf road.	-
+m08	desert	ramp_w ramp_ne	-	improved	Two oblique joins cut. West and supply tracks traversed both ways. Sandbags and cliff shading open.	village lip top supply approach flank eastNE step
+m09	desert	-	-	inventory	No authored graded strips or structure ramp runs.	-
+m10	desert	ramp	-	improved	Airfield apron meets a shared grade. Wire unchanged. Check long bank silhouette.	ramp head edge rise
+m11	desert	ramp_w1 ramp_w2 ramp_w3	-	control	Earlier rebuild has a continuous surface. Inspect inside switchback heights and foot contact.	ramp turn shoulder
+m12	desert	-	-	different	Hut models the stairhead. No shelf road.	-
+m13	coast	-	-	different	Submarine pontoon deck. No graded shelf road.	-
+m14	coast	ramp_g2	-	control	Sand drift meets concrete deck. Inspect the seam and walking poses on the slope.	ramp foot head side
+m15	temperate	-	-	inventory	No authored graded strips or structure ramp runs.	-
+m16	temperate	-	-	inventory	No authored graded strips or structure ramp runs.	-
+m17	temperate	-	-	different	Station platforms. No graded shelf road.	-
+m18	temperate	-	-	inventory	No authored graded strips or structure ramp runs.	-
+m19	temperate	-	-	different	Station platforms. No graded shelf road.	-
+m20	temperate	-	-	different	Coal conveyor is equipment.	-
+m21	temperate	-	-	different	Tower, school stairs and bridges need their own checks.	-
+b00	temperate	-	-	inventory	No authored graded strips or structure ramp runs.	-
+e01	temperate	-	-	inventory	No authored graded strips or structure ramp runs.	-
+e02	temperate	-	scalinata/scal salita_w/sal_w salita_e/sal_e ramp_n/ramp lowh/lowh_stair	open	Via Alta has about 10 cm of coping across the approach. Check kerb and door clearance.	head center cut
+e03	temperate	-	-	different	Barn earthwork is blocked cover, not a walk up to the bridge.	-
+e04	temperate	heap_path_a heap_path_b	-	open	Upper edge drops off in last 10 cm at blocked end. Check lower path toe and join at bend.	ramp upper lower base
+e05	coast	-	-	inventory	No authored graded strips or structure ramp runs.	-
+e06	snow	-	-	inventory	No authored graded strips or structure ramp runs.	-
+e07	snow	-	-	inventory	No authored graded strips or structure ramp runs.	-
+e08	temperate	shore_path road_ramp cliff_stair	-	open	Centre line on shore and road detours past one missing row at each crest. Inspect cliff stair separately.	shore stair ramp head edge foot

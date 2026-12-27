@@ -145,6 +145,8 @@ export function ghostMaterial(mat, margin = GHOST_MARGIN) {
 /** Surface height (m) at a point: raised walkable cells (roofs) + visual ground relief / bridge decks. */
 function surfaceY(world, x, z) {
   const e = world?.grid?.elevAt ? world.grid.elevAt(x, z) : 0;
+  const road = world?.shelfRoadAt?.(x, z, e);
+  if (road) return road(x, z);
   const g = (world?.drawGroundY ?? world?.groundY)?.call(world, x, z) || 0;
   return e + g;
 }
@@ -316,8 +318,8 @@ export class Selection {
   }
 
   /** Bend ring `r` (centred at x,z) over the visual ground relief; flat where there is none (roofs, water). */
-  _conform(r, x, z) {
-    const w = this.world, gy = w?.drawGroundY ?? w?.groundY;
+  _conform(r, x, z, y) {
+    const w = this.world, gy = w?.shelfRoadAt?.(x, z, y) ?? w?.drawGroundY ?? w?.groundY;
     const key = gy ? `${x.toFixed(2)},${z.toFixed(2)}` : 'flat';
     if (r.userData.key === key) return;
     r.userData.key = key;
@@ -417,7 +419,7 @@ export class Selection {
       const fade = c === followed ? 1 - THREE.MathUtils.smoothstep(mix, 0, .65) : 1;
       r.visible = fade > 0;
       r.position.set(x, y + RING_LIFT, z);
-      this._conform(r, x, z);
+      this._conform(r, x, z, y);
       const shape = ringShape(this.pulseT ?? now - this._selT.get(c), CHESS_RING, RING_SCALE, still);
       setRing(r.material, shape, fade);
       setRing(r.children[0].material, shape, GHOST_DIM * fade);

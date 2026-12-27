@@ -228,14 +228,31 @@ The [survey](materials/ground.tsv) counts 99 cliff and 158 rock definitions on 3
 
 **Cost.** Keep one assembly per visible wearer, shared by pattern. No added texture or draw pass. Alternating Chromium renders at 1280 × 720 on DGX1, Low, gave M11 tactical 123.5 → 119.0 fps (173 draws) and profile 133.3 → 138.9 (83 draws). M15 tactical 54.3 → 52.6 (697 draws), shoulder 32.5 → 32.9 (2,321 draws). Profile added about 2.7k triangles in M11 and 1.1k in Paris. The same Paris shoulder pass allocated 581 MiB of tracked texture storage in each build. Static GPU readbacks still need a handset check. The alternating samples include the intermediate closed sling, so compare the final captures for its release pads. Actual frame cost varies with streaming.
 
+### Approaches to the plateau • pass 41
+
+[Grade inventory](materials/grades.tsv) covers all 31 maps. Eight have authored grade strips or explicit structure runs. Three straight desert roads improved. Other openings, stair flights, terraced paths and non-walkable ramps are listed separately. A visual control does not count as a fix.
+
+| Cut, crest to foot (x, z) | Width | Largest mismatch with the straight grade | Largest rise in one frame at 30 Hz | Open |
+| --- | ---: | ---: | ---: | --- |
+| M08 village (14, 30) → (15, 44) | 5 m | 635.5 → 23.1 mm | 400 → 21.3 mm | Long exposed bank |
+| M08 gun (66.2, 17.4) → (72, 29) | 3 m | 643.1 → 23.7 mm | 400 → 24.7 mm | Similar sandbags at the crest |
+| M10 airfield (73, 49) → (67.5, 64) | 5 m | 374.5 → 25.4 mm | 385 → 27.6 mm | Far wire aliasing |
+
+**Contact.** Sample seven longitudinal lines every 5 cm. Of 6,027 rays into the opaque support, the number more than 5 cm off the intended grade falls from 551 to zero. The new road rolls off over 54 cm at the lip. The first attempt left the old walking jumps. A trial with vertex indices then failed on a change of mesh. Retain the supports on the ankle and toe joints instead. On 1,290 uphill and downhill frames the Green Beret's lowest boot point stayed between 17 mm below and 9 mm above the fitted road, including turns. Check finer tread and boot shading separately.
+
+**Cost.** Same [Higgsfield material set](materials/README.md#desert-hardpan-and-jointed-beds), no additional maps. At 1,280 × 720 in Chromium Low, the first alternating readbacks of M08's village gave 133 → 119 fps, 235 draws, 1.253 → 1.259 M triangles and 149 MiB of tracked texture storage. At the crest 135 → 159 fps, 235 draws, 1.298 → 1.303 M triangles, 150 MiB. M10 from below gave 118 → 118 fps, 427 → 426 draws, 1.363 → 1.400 M triangles and 218 MiB. See `41-ramps/metrics.html` for all presets and the repeat. These are DGX1 measurements. Fold layout is emulated.
+
+**Survey findings.** M11 uses single-piece turns. M14 has a bank of sand. E02 has a raised coping across its paved slope. In E04, check both the heap path and its blocked top edge. In E08 the harbour road and shore stair both have a missing half-metre row in the navigation height field at the landing. Check that change separately against Ansbach's walk and the escape timing.
+
+
 ### Open reviews • 27 December
 
-- Check the M08 village ramp and all other grades from the foot, lip and sides. Compare continuous walking height, collision and cover to the rendered surface. Preserve the high ground and replay the original solutions, updating affected paths if a layout changes.
+- Test E08 landings, E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
 - Capture knife contacts through approach, strike, release and landing, then compare bare head and headgear proportions against shoulder span in all postures. Keep M15, M16, M03 and M07 in the comparison.
 - Remove automatic playback freezes in guided and regular solution modes. Keep simulation time for patrols, fuse burns and movement. Test a muzzle-to-impact Sniper camera in both modes without introducing holds.
 - Check dunes, sand, scarps, boulders, water edges and the eight snow settings (M01–05, M07, E06–07). Audit roofs and façades together for repeating bays, slate, plaster, sheet metal, tile, wood and local repairs. Revisit vegetation, flowers, barrels, armour and vessels.
 - Compare existing and revised light shafts, material maps, planar reflections, atmospheric perspective and close-only depth of field. Keep tactical markers, sight cones and silhouettes sharp. Compare frame time and memory on both wide and fold layouts. Keep the before, rejected and accepted frames.
-
+- Use the new Higgsfield face and costume studies across the 120 human entries. Follow the hat, skin, hair, clothing, hand and equipment registers through all distances. Ten nonhuman models have their own geometry.
 
 ### Credit ledger
 
@@ -266,8 +283,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Title and four theatres | Six accepted sources and two rejected drafts | 1.50 | 976.33 |
 | Wadi and joints | Two included sources for the rock matrix and hardpan. Reuse the earlier four. | 0 | 976.33 |
 | Body and terrain references | Two sand and four costume studies for upcoming reviews. One request deferred by the concurrency limit and completed afterwards. | 0 | 976.33 |
+| Face, uniform and stone studies | Two three-view head studies, two paired uniform studies and two mineral scans for upcoming passes. All six included. | 0 | 976.33 |
 
 ### Shot rotation
+
+41 shows M08 and M10 approaches, boots and banks. Compare the M03 shed, M11 landing, M14 drift and E02, E04 and E08 in the local gallery `/workspace/graphics-proof/41-ramps/`. Follow the harbour route and the half-track wheels next.
 
 40 covers the M01 Thompson, M11 rifle, M03 pack, M15 tools and M16 prone control. Local gallery `/workspace/graphics-proof/40-packs/`. Next show M08 from both sides of the ramp, the knife pair in snow and daylight, and the timing of a guided solution.
 

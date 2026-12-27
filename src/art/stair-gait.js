@@ -513,6 +513,72 @@ function turnLooseGun(h, pivot, qW) {
   w.updateMatrixWorld(true);
 }
 
+// A continuous incline needs no tread scheduler. Keep the animated foot's
+// swing, toe roll and yaw. Sample the sole on the rendered outfit, rotate
+// it into the tangent plane and solve back to the hip. The guard restores
+// every offset before the next mixer update, even on a paused frame.
+const up = new Vector3(0, 1, 0), ankle = new Vector3(), normal = new Vector3(), boot = new Quaternion();
+export function shelfGait(m, guard) {
+  const u = m.unit, root = m.root.position, h = m.real.inner, B = h.bones;
+  if (!B || !u.alive || u.vehicle || u._ladder || u._climb || u.carriedBy ||
+      u._stanceT > 0 || (u.stance !== 'stand' && u.stance !== 'crouch')) return false;
+  const road = u.world.shelfRoadAt(root.x, root.z, root.y);
+  if (!road) return false;
+  // Flex the knees on the slope so the trailing leg can still reach.
+  const dx = road(root.x+.5,root.z) - road(root.x-.5,root.z);
+  const dz = road(root.x,root.z+.5) - road(root.x,root.z-.5);
+  const flex = Math.min(.078, .22 * Math.hypot(dx, dz));
+  const body = m._body();
+  if (!flex || body === m.root) return false;
+  guard.touch(body);
+  body.position.y -= flex;
+  body.updateMatrixWorld(true);
+  for (const s of SIDES) {
+    const thigh = B['thigh_' + s], calf = B['calf_' + s], foot = B['foot_' + s], ball = B['ball_' + s];
+    if (!thigh || !calf || !foot || !ball) continue;
+    const { x, z } = foot.getWorldPosition(ankle);
+    normal.set(road(x-.12, z) - road(x+.12, z), .24, road(x, z-.12) - road(x, z+.12)).normalize();
+    guard.touch(thigh); guard.touch(calf); guard.touch(foot);
+    foot.getWorldQuaternion(boot);
+    _q.setFromUnitVectors(up, normal);
+    boot.premultiply(_q);
+    let dy = road(x, z) - root.y + flex;
+    // Project the three sole samples with the same ankle rotation before
+    // solving. Let a foot clear in the swing but land it flush at rest.
+    const sole = h['rampSole_' + s] ??= contactPoints(h, B, s, { A: ankle, Bl: ball.getWorldPosition(_w) });
+    if (sole.length) {
+      let gap = Infinity;
+      for (const { bone, local } of sole) {
+        const p = _v.copy(local).applyMatrix4(bone.matrixWorld).sub(ankle).applyQuaternion(_q).add(ankle);
+        gap = Math.min(gap, p.y + dy - road(p.x, p.z));
+      }
+      const contact = 1 - clamp((gap - .046) / .065, 0, 1);
+      dy -= clamp(gap, -.08, .06) * contact * Math.min(1, flex / .03);
+    }
+    ankle.y += dy;
+    inReach(ankle, thigh.getWorldPosition(_v), legLength(h, s) * .996);
+    twoBoneIK(thigh, calf, foot, ankle);
+    foot.quaternion.copy(calf.getWorldQuaternion(_pq).invert()).multiply(boot);
+    foot.updateMatrixWorld(true);
+  }
+  return true;
+}
+
+// A skinned mesh can change its geometry in place at a zoom threshold.
+// Remember the sole in the corresponding joint frames, never as indices
+// into a mesh which might have fewer vertices on the next frame.
+function contactPoints(h, B, side, pose) {
+  const samples = soleVertices(h, B, side, pose) || [];
+  return samples.map(({ m, i }) => {
+    const { skinIndex, skinWeight } = m.geometry.attributes;
+    let best = 0;
+    for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, best)) best = k;
+    const bone = m.skeleton.bones[skinIndex.getComponent(i, best)];
+    const point = m.getVertexPosition(i, new Vector3()).applyMatrix4(m.matrixWorld);
+    return { bone, local: bone.worldToLocal(point) };
+  });
+}
+
 /** Move `ank` toward the hip just enough to be within `L` of it. */
 function inReach(ank, hip, L) {
   const d = ank.distanceTo(hip);
@@ -893,6 +959,8 @@ export function stairStep(u) {
  * @returns {((x:number, z:number) => number|null) & {maxTilt?:number} | null}
  */
 export function rampGround(u) {
+  const road = u?.world?.shelfRoadAt?.(u.x, u.z, u.y);
+  if (road) return road;
   const g = u?.world?.grid;
   if (!g?.ramps) return null;
   let r = null;

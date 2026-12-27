@@ -35,11 +35,11 @@ export class ContactShadows extends THREE.InstancedMesh {
     this.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   }
 
-  _stamp(x, y, z, dx, dz, length, width, opacity, slope = 0) {
+  _stamp(x, y, z, dx, dz, length, width, opacity, slope = 0, cross = 0) {
     if (this.count === capacity) return;
     footprint.set(
       dx * length, 0, -dz * width, x,
-      slope * length, 1, 0, y,
+      slope * length, 1, cross * width, y,
       dz * length, 0, dx * width, z,
       0, 0, 0, 1);
     this.geometry.attributes.opacity.setX(this.count, opacity);
@@ -52,7 +52,7 @@ export class ContactShadows extends THREE.InstancedMesh {
     ankle.setFromMatrixPosition(foot.matrixWorld);
     const dx = toe.x - ankle.x, dz = toe.z - ankle.z, length = Math.hypot(dx, dz);
     if (length < .02 || Math.hypot(toe.x - pos.x, toe.z - pos.z) > 1) return;
-    const ground = world.drawGroundY ?? world.groundY;
+    const ground = world.shelfRoadAt?.(pos.x, pos.z, pos.y) ?? world.drawGroundY ?? world.groundY;
     const atToe = ground.call(world, toe.x, toe.z), atHeel = ground.call(world, ankle.x, ankle.z);
     const y = pos.y + atToe - ground.call(world, pos.x, pos.z);
     const weight = 1 - THREE.MathUtils.smoothstep(toe.y - y, .035, .23);
@@ -66,8 +66,11 @@ export class ContactShadows extends THREE.InstancedMesh {
     const pos = unit.object3d?.position;
     if (!pos || !unit.alive || unit.hidden || unit.buried || unit.vehicle || unit.carriedBy || unit._ladder ||
         unit.underwater || !unit.object3d.visible || waterColumn(world, pos.x, pos.z)) return;
-    this._stamp(pos.x, pos.y + .018, pos.z, Math.cos(unit.heading), Math.sin(unit.heading),
-      unit.isLow ? 1.85 : 1.05, .8, .52 * fade);
+    const dx = Math.cos(unit.heading), dz = Math.sin(unit.heading);
+    const road = world.shelfRoadAt?.(pos.x, pos.z, pos.y);
+    const slope = road ? road(pos.x+.5*dx, pos.z+.5*dz) - road(pos.x-.5*dx, pos.z-.5*dz) : 0;
+    const cross = road ? road(pos.x-.5*dz, pos.z+.5*dx) - road(pos.x+.5*dz, pos.z-.5*dx) : 0;
+    this._stamp(pos.x, pos.y + .018, pos.z, dx, dz, unit.isLow ? 1.85 : 1.05, .8, .52 * fade, slope, cross);
     const bones = bootFade && !unit.isLow && unit.model?.real?.inner?.bones;
     if (bones && world.groundY) {
       this._boot(world, pos, bones.ball_l, bones.foot_l, bootFade);

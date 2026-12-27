@@ -16,8 +16,8 @@
  */
 
 import * as THREE from 'three';
-import { terrainRamp, RAMP_TONES } from '../../art/kit-terrain.js';
-import { terrainScarp, rampGuards, groundOnDrifts, scarpRampEmbankment } from '../../art/rock-scarp.js';
+import { addShelfRoads } from '../../art/terrain/shelf-road.js';
+import { groundOnDrifts } from '../../art/rock-scarp.js';
 import { buildAirstrip } from '../../art/airstrip.js';
 import { plateauWalkways } from './m05.js';
 import { normalizeVehicleRoute } from '../../ai/vehicle-ai.js';
@@ -128,45 +128,13 @@ export function startDrive(world, id, pts) {
 
 // ------------------------------------------------------------------ visuals (browser only)
 
-/** Old flat colours of the prisms → [top, side] texture sets (art/dressing.js). */
-const PRISM_SETS = { 0x9f8866: ['sand', 'sandstone'], default: ['sand', 'sandstone'] };
-
-function prism(points, h, top, side, ramps = [], map = null) {
-  // cliffs lane r1: a natural rock scarp (art/rock-scarp.js) in place of the extruded prism (the desert's eroded rock
-  // face, as M8 / M11); the top is the same outline at the same height (the walk surface), the face never forward of it
-  const T = PRISM_SETS[top] || PRISM_SETS.default;
-  const { plumb, keepOff } = rampGuards(ramps);
-  return terrainScarp(points, h, { top: T[0], side: 'rockOchre', theater: 'desert', id: 'm10:shelf', plumb, keepOff, map });
-}
-
-/** The shelf road's ramp: worn track with seamless crest apron onto the shelf + sculpted rock causeway flanks & wing buttresses. */
-function rampMesh(a, b, width, color, groundAt = null) {
-  const g = new THREE.Group();
-  g.name = 'm10:ramp';
-  const headLen = 1.25;
-  // match the desert scarpTopMaterial warmth (1.16, 1.13, 1.04) so the head apron melts seamlessly into the airfield shelf
-  g.add(terrainRamp(a, b, width, {
-    top: 'gravel', side: 'rockOchre', faceUp: true, noSides: true,
-    wear: {
-      foot: RAMP_TONES.ground, head: [1.16, 1.13, 1.04], lift: 0.018, groundAt,
-      headApron: { len: headLen, skirt: 1.5, y: SHELF_Y - 0.004, cliffZ: 49.0 },
-    },
-  }));
-  g.add(scarpRampEmbankment(a, b, width, {
-    id: 'm10:ramp_embank', theater: 'desert', side: 'rockOchre',
-    headLen, headY: SHELF_Y - 0.006, cliffZ: 49.0, flare: 2.2, batter: 0.28,
-  }));
-  return g;
-}
-
 /** Shelf prism + ramp; shelf props lifted to SHELF_Y; the placeholder cliff mesh hidden. */
 export function buildShelfVisuals(world, spec) {
   if (!world.scene || world._m10Visuals) return;
   world._m10Visuals = true;
   const root = new THREE.Group();
   root.name = 'm10:terrain';
-  root.add(prism(spec.shelf, SHELF_Y - 0.02, 0x9f8866, 0x8a7458, [spec.ramp], world.width > 0 ? [world.width, world.depth] : null));
-  root.add(rampMesh(spec.ramp.a, spec.ramp.b, spec.ramp.width, 0x8f7a5a, (typeof world.terrain?.surfaceAt === 'function' ? (x, z) => world.terrain.surfaceAt(x, z) : null)));
+  addShelfRoads(root, world, 'm10:shelf', spec.shelf, SHELF_Y, [spec.ramp]);
   // art pass 2: the landing ground's markings on the shelf top (the terrain's runway paint lies under the prism)
   if (spec.airstrip) root.add(buildAirstrip(spec.airstrip));
   world.scene.add(root);

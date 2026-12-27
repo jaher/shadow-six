@@ -14,8 +14,9 @@
 
 import * as THREE from 'three';
 import { ruinedYard } from '../../art/terrain/hardpan.js';
-import { terrainRamp, terrainBed, RAMP_TONES } from '../../art/kit-terrain.js';
-import { terrainScarp, rampGuards, groundOnDrifts } from '../../art/rock-scarp.js';
+import { terrainBed, RAMP_TONES } from '../../art/kit-terrain.js';
+import { addShelfRoads } from '../../art/terrain/shelf-road.js';
+import { groundOnDrifts } from '../../art/rock-scarp.js';
 import { rectPoly, plateauWalkways } from './m05.js';
 
 export const PLATEAU_Y = 4;
@@ -58,35 +59,13 @@ export function rampWalkways(a, b, width, steps) {
 
 // ------------------------------------------------------------------ visuals (browser only)
 
-/** Old flat colours of the prisms → [top, side] texture sets (art/dressing.js). */
-const PRISM_SETS = { 0x7d6a4c: ['sand', 'rockOchre'], default: ['sand', 'rockOchre'] }; // art pass: an eroded rock face, not ashlar
-
-function prism(points, h, top, side, ramps = [], map = null) {
-  // cliffs lane r1: a natural rock scarp (art/rock-scarp.js: jointed beds, gullies, broken rim, fallen stone) in place of
-  // the extruded prism; the top is the same outline at the same height (the walk surface), the face never forward of it
-  const T = PRISM_SETS[top] || PRISM_SETS.default;
-  const { plumb, keepOff } = rampGuards(ramps);
-  return terrainScarp(points, h, { top: T[0], side: T[1], theater: 'desert', id: 'm08:plateau', plumb, keepOff, map });
-}
-
-/**
- * A sloped road slab from a → b (x, z, y), `width` wide: a worn track (art/kit-terrain.js wornRampTop) — the mission's
- * road paint runs up both ramps (T4 the W cut, T5 the NE supply track), so the travelled band carries its tone and the
- * ruts run on from the road at the foot; its skirt lies on the drawn ground (`groundAt`).
- */
-function rampMesh(a, b, width, color, groundAt = null) {
-  return terrainRamp(a, b, width, { top: 'gravel', side: 'rockOchre', faceUp: true, wear: { road: RAMP_TONES.road, foot: RAMP_TONES.ground, groundAt } });
-}
-
 /** Plateau prism, ramps and wadi beds; plateau props lifted to PLATEAU_Y; placeholder cliff meshes hidden. */
 export function buildPlateauVisuals(world, spec) {
   if (!world.scene || world._m08Visuals) return;
   world._m08Visuals = true;
   const root = new THREE.Group();
   root.name = 'm08:terrain';
-  root.add(prism(spec.plateau, PLATEAU_Y - 0.02, 0x7d6a4c, 0x5e4e38, spec.ramps, world.width > 0 ? [world.width, world.depth] : null));
-  const ground = (typeof world.terrain?.surfaceAt === 'function' ? (x, z) => world.terrain.surfaceAt(x, z) : null);
-  for (const r of spec.ramps || []) root.add(rampMesh(r.a, r.b, r.width, 0x74644a, ground));
+  addShelfRoads(root, world, 'm08:plateau', spec.plateau, PLATEAU_Y, spec.ramps || [], RAMP_TONES.road);
   if (spec.ruinEdges) {
     root.add(ruinedYard(spec.ruinEdges, [[14, 30], [14.15, 27.4], [13.65, 24.7], [12.3, 22.96], [10.7, 22.35]], PLATEAU_Y - .02));
   }
