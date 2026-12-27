@@ -25,8 +25,9 @@ const FLAK_CREW = ['fk3', 'fk1', 'fk2', 'fkg'];
  * rule), the climb to its top, its top on the bluff. */
 const PATH_FOOT = [8, 95.2], PATH_HIDE = [8, 83], PATH_CLIMB = [[8, 80], [8, 78], [8, 76.4]], PATH_TOP = [8, 75.2];
 /** Where the men wait in the cutting (y 2.5–5.4: out of sight of both levels), along its west side so that another can
- * pass them on its east side (it is 2 m wide): front (north) to back. */
-const CUT = [[7.15, 81.2], [7.15, 82.6], [7.15, 84.0], [7.15, 85.4], [7.15, 86.8], [7.15, 88.2]];
+ * pass them on its east side. Step in one cell at the second and third
+ * stops, where the rocks narrow the usable ledge. Front to back. */
+const CUT = [[7.15, 81.2], [7.65, 82.6], [7.65, 84.0], [7.15, 85.4], [7.15, 86.8], [7.15, 88.2]];
 /** Where the nose sentry's body is laid, in the cutting below the bluff's line of sight (y < 6). */
 const OB1_STASH = [8.6, 80.4];
 
@@ -741,7 +742,8 @@ const SHORE = { foot: CLIMB_FOOT, climb: CLIMB, top: TOP, speed: CLIMB_SPEED, sl
  * crossing the bluff wait between the shore path's cutting and the ramp's. Their places along the flight's north side
  * (st1 lies there too, a metre and a half west of the last: ST1_LIE); the way up and down keeps to its south side.
  */
-const STAIR_HEAD = [79.6, 86.4];
+// Turn on the open paving, clear of the inside corner of the new landing.
+const STAIR_HEAD = [80.25, 86.3];
 /**
  * (the first man down takes the lowest place, so nobody passes another on the way down; the way up and down keeps to
  * the flight's south side, 1.05 m off the men waiting along its north side.) Each place is where the game stands a man

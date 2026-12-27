@@ -27,6 +27,29 @@ import '../../src/abilities/index.js';
 const grids = new Map();
 const world = (id) => { if (!grids.has(id)) { Entity.nextId = 1; grids.set(id, loadGrid(getMission(id))); } return grids.get(id); };
 
+test('M12: round the low wall and enter the S1 roof stair from its foot', () => {
+  const m = getMission('m12'), { world: w, grid } = loadGrid(m);
+  m.script(w); // the terrace walls are added after the roofs
+  assert.ok(grid.walkableAt(9.75,42.25), 'passage through the dividing wall');
+  assert.ok(grid.blockAt(10.25,42.75), 'courtyard parapet');
+  assert.ok(grid.blockAt(10.5,40.25), 'solid flight');
+  const u = w.add(new Commando({ role: 'greenberet', x: 8.2, z: 40.94 }));
+  for (const z of [40.945, 42.655]) {
+    u.setPosition(8.2, z);
+    u.y = 4;
+    assert.ok(u.moveTo(10.55, 36.6));
+    const link = u.path.findIndex(p => p.link?.walk === 'stairs');
+    assert.ok(link >= 3);
+    const entry = u.path[link-2], foot = u.path[link-1];
+    assert.equal(entry.x, foot.x);
+    assert.ok(entry.z >= foot.z+.5, 'aligned before reaching the stair');
+    for (let i = 1; i < link; i++) {
+      const p = u.path[i-1], q = u.path[i];
+      assert.ok(grid.walkableLine(p.x,p.z,q.x,q.z,{ elevRef: 4 }));
+    }
+  }
+});
+
 test('stairs: every flight of the game is registered (M3 dam stairs, M2 plat_sw, the stair links of M6, M9, M12, M21)', () => {
   const n = (id) => world(id).world.stairs.flights;
   assert.deepEqual(n('m03').map((f) => f.kind), ['dam', 'dam']);

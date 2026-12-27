@@ -893,7 +893,7 @@ export class Unit extends Entity {
     const ground = this.vehicle || this._ladder || this._climb || this.underwater ? w?.groundY : (w?.drawGroundY ?? w?.groundY);
     super.syncTransform(alpha, ground);
     if (o && this._pitched) { o.rotation.x = 0; this._pitched = false; }
-    // The desert shelf roads have stepped navigation heights. Follow the
+    // Some hills have stepped navigation heights. Follow the
     // visible grade at the interpolated position, including on a paused
     // frame. Easing an offset from simY would reintroduce every 40 cm step.
     if (o && w?.shelfRoadAt && this.alive && !this.vehicle && !this._climb && !this._ladder && !this.carriedBy) {

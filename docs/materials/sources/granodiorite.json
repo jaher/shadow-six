@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-27T18:23:50.259017+00:00",
+  "credits": 0,
+  "file": "granodiorite.png",
+  "bytes": 2583258,
+  "sha256": "18fce0b68d90d1c7dcd4ddc5717c3a6a1d2a4de429fbc2fdba20026bd9a8557f",
+  "prompt": "High-resolution photogrammetry material scan of cold grey granodiorite stone from glaciated Scandinavian shore, granular greys and white feldspar, a few pale quartz seams, scant subdued sage crustose lichen on an old split, eroded fractures with dark iron traces, pores and fine pitting. Scan covers a continuous 1.5 metre square outcrop face with the rock material filling the whole frame from edge to edge. Make seamless tileable, flat orthographic texture scan, even neutral lighting, no baked shadows/highlights/perspective/objects/text/watermark, photorealistic PBR albedo, true restrained rock pigments and extremely detailed tactile microstructure. No loose rocks, no horizon, no foliage, no vignetting or lighting gradient. No regular rectangular blocks, no paving, no conspicuous repeated details, no relief painted as shadows."
+}

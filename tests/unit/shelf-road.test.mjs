@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
 import { createCommando } from '../../src/art/characters/commandos_a/ca_runtime.js';
 import { BoneGuard } from '../../src/art/pose-blend.js';
-import { shelfGait } from '../../src/art/stair-gait.js';
+import { shelfGait, solePoints } from '../../src/art/stair-gait.js';
 import { getMission } from '../../src/missions/index.js';
 import { findPath } from '../../src/world/pathfinding.js';
 import { Unit } from '../../src/entities/unit.js';
@@ -111,6 +111,19 @@ test('M08 boots retain contact through LOD and repeated, paused poses', async ()
       h.setLOD(lod);
       root.updateMatrixWorld(true);
       assert.ok(shelfGait(model, guard));
+      // A zoom can also replace the geometry on the very same skinned
+      // mesh. A cached vertex number could now be an elbow or out of range.
+      const sole = h.rampSole_l, geo = { sole_l: sole };
+      const mesh0 = sole[0].m, original = mesh0.geometry;
+      const before = solePoints(h.bones, 'l', geo);
+      try {
+        mesh0.geometry = new THREE.BufferGeometry();
+        const after = solePoints(h.bones, 'l', geo);
+        assert.equal(after.length, 3);
+        for (let i = 0; i < after.length; i++) assert.ok(after[i].distanceTo(before[i]) < 1e-6);
+      } finally {
+        mesh0.geometry = original;
+      }
       // Compare the real boot vertices to the ground, independent of
       // the three probes used for inverse kinematics.
       const mesh = h.parts[lod], att = mesh.geometry.attributes;

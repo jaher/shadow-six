@@ -275,6 +275,18 @@ export function railPath(u, path, goal = null) {
                 out.splice(out.length - 1, 0, C0, A);
               } else if (clearSeg(g, prev.x, prev.z, A.x, A.z, ySt)) {
                 out.splice(out.length - 1, 0, A);
+              } else {
+                // A is reachable from the bottom step, but the approach
+                // from the side can clip an outside parapet (M12 S1).
+                // Try the shorter alignments before keeping the raw leg.
+                for (const d of [RAIL_APPROACH*.7, RAIL_APPROACH*.5]) {
+                  const q = { x: st.x + ux*d, z: st.z + uz*d };
+                  if (!clearSeg(g, st.x, st.z, q.x, q.z, ySt)) continue;
+                  const corner = roundEnd(g, st, ux, uz, lf, u, prev, q);
+                  if (!corner && !clearSeg(g, prev.x, prev.z, q.x, q.z, ySt)) continue;
+                  out.splice(out.length - 1, 0, ...(corner ? [corner, q] : [q]));
+                  break;
+                }
               }
             }
           }

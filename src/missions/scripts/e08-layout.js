@@ -38,8 +38,23 @@ export const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 export const SHORE_PATH = { a: [8, 74.4, Y], b: [8, 94.4, 0], width: 3, steps: 20 };
 /** The road ramp: a cutting from the bluff top by the barracks down to the coal quay, 5 m wide. */
 export const ROAD_RAMP = { a: [140, 66.4, Y], b: [140, 86.6, 0], width: 5, steps: 20 };
+/** Paving spans the space between each cut and its first descending tread. */
+function landing({ a: [x, z], width }, start) {
+  return box(x - width/2, start, x + width/2, z);
+}
+export const ROAD_HEAD = landing(ROAD_RAMP, 64.8);
+export const SHORE_HEAD = landing(SHORE_PATH, 73.4);
+export const RETAINERS = [-1, 1].map(side => {
+  const width = .5, x = ROAD_RAMP.a[0] + side * (ROAD_RAMP.width + width) / 2;
+  return { points: [[x, 66], [x, 86.4]], width, h: Y + .8 };
+});
 /** The cliff stair: from the terrace's balustrade gap east down the cliff face to the naval quay, 2.4 m wide. */
 export const CLIFF_STAIR = { a: [79.4, 87.3, Y], b: [97.6, 87.3, 0], width: 2.4, steps: 20 };
+
+// The turn from the balustrade is level right across the opening.
+// The patrol and its route through the checkpoint retain their anchors.
+export const QUAY_HEAD = box(79.4, 86, 81.5, 88.5);
+export const QUAY_RUN = { ...CLIFF_STAIR, a: [81.5, 87.3, Y] };
 
 /** The bluff (T2): the whole north half, its south edge the cliff at z 86, two cuttings (the shore path, the ramp). */
 export const BLUFF = [

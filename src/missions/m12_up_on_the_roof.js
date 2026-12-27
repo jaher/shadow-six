@@ -76,8 +76,8 @@ const FLIGHTS = {
   // (S1 on its own line at the roofs' W edge, out of e5's beat along the balcony: 0.96 m wide, its one cheek on the W
   // side — the open E side clear of the top-floor window; its top tread 0.4 m into w_block_rear's wall (the last riser
   // is the wall's) so its foot leaves a 1.5 m way past it from the balcony onto house_tile)
-  // (it climbs over the low parapet between house_tile and w_block_front: that parapet stops where its cheek begins)
-  S1: { F: [10.55, 37.6], u: [0, -1], y0: 4, y1: 8, tr: 0.21, heading: 270, upper: 'w_block_rear', width: 0.96, cheeks: 'w', over: ['house_tile', 'w_block_front'] },
+  // Leave the turn from house_tile clear up to the courtyard coping at z 42.78.
+  S1: { F: [10.55, 37.6], u: [0, -1], y0: 4, y1: 8, tr: 0.21, heading: 270, upper: 'w_block_rear', width: 0.96, cheeks: 'w', over: ['house_tile', 'w_block_front'], landing: 1.16 },
   C1: { F: [37.435, 22.75], u: [0.866, -0.5], y0: 8, y1: 10, tr: 0.24, heading: 330, upper: 'palace_c' }, // palace roof → raised roof
   S3: { F: [70, 66.0], u: [0, -1], y0: 4.5, y1: 8, tr: 0.22, heading: 270, upper: 'house_e2' },          // house_e3 → house_e2
   S4: { F: [55.0, 78.8], u: [1, 0], y0: 2.2, y1: 4.5, tr: 0.23, heading: 0, upper: 'house_e3' }, // platform → house_e3 (over the alley)
@@ -96,7 +96,7 @@ for (const f of Object.values(FLIGHTS)) {
  * or, `whole`, all along it (a roof edge the flight stands over). */
 const parapetGap = (f, h, whole = false) => {
   const c = Math.cos(h.rot ?? 0), sn = Math.sin(h.rot ?? 0), half = (f.width ?? FLIGHT_W) / 2 + 0.35;
-  const t0 = whole ? -Math.hypot(f.F[0] - f.a[0], f.F[1] - f.a[1]) : -0.4; // (to the foot: the parapet goes on from the cheek's end)
+  const t0 = whole ? -Math.hypot(f.F[0] - f.a[0], f.F[1] - f.a[1]) - (f.landing ?? 0) : -0.4;
   const pts = [[-half, t0], [half, t0], [half, 0.4], [-half, 0.4]].map(([v, t]) => {
     const x = f.F[0] - f.u[1] * v + f.u[0] * t, z = f.F[1] + f.u[0] * v + f.u[1] * t, dx = x - h.x, dz = z - h.z;
     return [dx * c + dz * sn, -dx * sn + dz * c];
@@ -524,7 +524,10 @@ export default {
     flights: Object.values(FLIGHTS).map((f) => ({ a: { x: f.a[0], y: f.y0, z: f.a[1] }, b: { x: f.b[0], y: f.y1, z: f.b[1] }, width: f.width ?? FLIGHT_W, cheeks: f.cheeks })),
     // (the flights' feet stand mid-roof: no parapet gap round them; the gaps the stair links' old ends opened stay —
     // the walls between terraces they let men through, the routes everyone takes)
-    parapets: { roofs: ROOFS, keep: PLANKS, doors: [...DOORWAYS, ...OLD_STAIR_ENDS], noGap: Object.values(FLIGHTS).map((f) => f.a) },
+    // Keep the same passage in the low cover mask. A single parapet cell
+    // here used to force a diagonal entry through the cheek of S1.
+    parapets: { roofs: ROOFS, keep: [...PLANKS, { points: [[9.5,42.25],[10.5,42.25]], r: .24 }],
+      doors: [...DOORWAYS, ...OLD_STAIR_ENDS], noGap: Object.values(FLIGHTS).map((f) => f.a) },
     southZone: { id: 'z_sehq', poly: Z_SEHQ },
     // fix round 2 art pass: blind arcades on the mosque's inner walls, a ribbed dome on the prayer hall
     arcades: { lines: MOSQUE_WALLS.map((w) => ({ points: w.points, y: LEVEL.P, h: w.h, width: w.width })) },

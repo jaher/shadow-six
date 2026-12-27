@@ -10,9 +10,10 @@
  * @module art/e08-kit
  */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dressingMaterial, boxUV, consolidate, rng, seedOf, boulderGeometry } from './dressing.js';
 import { paintedMaterial } from './kit-props.js';
+import { quarryStone } from './terrain/quarry.js';
 import { windowGlass } from './kit-buildings.js';
 import { canvasTexture, grain, streak, smudge, blob, rgba } from './e08-paint.js';
 
@@ -573,8 +574,8 @@ function vcBoxGeo(x0, y0, z0, x1, y1, z1, col, tile = 1.5, seg = 0) {
 /**
  * The cliff stair (review r2, finding 1: "one flat, featureless dark-red brick wedge … its coping steps down in 20
  * even sawtooth steps … no piers, no tone variation, weathering or soot, and no handrail on an 8 m drop"): a straight
- * flight a → b ([x, z, y]), `width` wide, `n` granite treads (each a solid block down to `floor`, a little tone of its
- * own, worn paler down its middle), carried on the drop side (`side` +1: left of the run) by a brick retaining wall:
+ * flight a → b ([x, z, y]), `width` wide. The granite from stoneFlight is carried
+ * on the drop side (`side` +1: left of the run) by a brick retaining wall:
  *   - its face broken by piers 3.4–3.9 m apart (proud of it, each with its granite cap above the coping);
  *   - a raking granite coping between the piers (one slope with the flight, no sawtooth), an iron handrail on posts
  *     over it, run from pier to pier;
@@ -582,63 +583,21 @@ function vcBoxGeo(x0, y0, z0, x1, y1, z1, col, tile = 1.5, seg = 0) {
  *     damp dark and green at its foot, and an iron tie plate or two; a blue-brick plinth along its foot.
  * Visual only (the gameplay is the walkway strips). The wall's inner face is the parapet over the treads.
  */
-export function stairFlight(a, b, width, n, { floor = 0, side = 1, seed = 11 } = {}) {
+export function stairFlight(a, b, width, { floor = 0, side = 1, seed = 11 } = {}) {
   const g = new THREE.Group(); g.name = 'e08:flight';
   const plain = new THREE.Group(); plain.name = 'e08:flight';
   const [ax, az, ay] = a, [bx2, bz2, by] = b, L = Math.hypot(bx2 - ax, bz2 - az), rot = Math.atan2(bz2 - az, bx2 - ax);
-  const c = Math.cos(rot), s = Math.sin(rot), run = L / n;
+  const c = Math.cos(rot), s = Math.sin(rot);
   // local frame: u along the run (0 at a), w across (+ towards the wall side); world = a + u·(c, s) + w·(-s, c)·side
   const W = (u, w) => [ax + u * c - w * s * side, az + u * s + w * c * side];
   const rake = (u) => ay + (by - ay) * (u / L); // (the tread line: each tread's top at its middle)
-  const R = rng(seed), RT = rng(seed + 101); // (RT: the treads' and the tie plates' own draws — R keeps the piers' layout)
-  // ---- the treads (review r3: the r2 treads were identical smooth blocks, their wear never drawn — one colour per
-  // face): each a granite slab with a nosing 3.5 cm proud of the riser below it, laid on a block of the flight's core.
-  // The slab is cut in ~0.14 m cells so its colouring reads inside it: a tone and a cast of its own (some warmer, some
-  // greyer), the trodden line paler down the middle, the dirt dark in the back of the tread against the riser above,
-  // along the wall's foot and against the rock, moss greening the back corners, the nosing chipped dark here and there.
-  // The risers (the blocks' faces) stay in shadow, darker. Visual only (the gameplay is the walkway strips).
-  const tread = [], up1 = by > ay ? -1 : 1; // (up1: the downhill direction along u, +1 when the flight descends a → b)
-  const dirtOf = (k, u, w) => {
-    const back = up1 > 0 ? u - k * run : (k + 1) * run - u; // (how far in from the tread's back, against the riser above)
-    return Math.max(1 - smooth01(0.02, 0.3, back), smooth01(width / 2 - 0.42, width / 2 - 0.02, w), 0.8 * smooth01(width / 2 - 0.36, width / 2, -w));
-  };
-  for (let k = 0; k < n; k++) {
-    const u0 = k * run - 0.01, u1 = (k + 1) * run + 0.01, top = ay + (by - ay) * ((k + 0.5) / n);
-    const tone = 0.5 + 0.32 * RT(), cast = RT(), chip = RT(); // (on the pale ashlar: grey stone a shade under the coping)
-    const tint = [0.93 + 0.08 * cast, 0.96, 1.02 - 0.08 * cast];
-    // the slab: the tread's top 7 cm, its nosing proud of the riser on the downhill side; its back 1.2 cm short of the
-    // block's (no back face in one plane with the block's), its rock-side end 2 cm proud (none in the block's side plane)
-    const sa = up1 > 0 ? u0 + 0.012 : u0 - 0.035, sb = up1 > 0 ? u1 + 0.035 : u1 - 0.012;
-    const slabCol = ([x, y, z]) => {
-      const u = (x - ax) * c + (z - az) * s, w = (z - az) * c * side - (x - ax) * s * side; // (along; across ±w/2)
-      let v = tone * (0.88 + 0.24 * vn2(x * 2.1, z * 2.1 + k, 3)) * (0.96 + 0.08 * vn2(x * 7.3, z * 6.1, 4));
-      if (y > top - 0.004) {
-        const trod = 1 - smooth01(0.12, 0.8, Math.abs(w - 0.08 * Math.sin(k * 1.7)) / (width / 2));
-        v *= (1 + 0.24 * trod) * (1 - 0.42 * dirtOf(k, u, w) * (1 - 0.6 * trod));
-        const nose = up1 > 0 ? sb - u : u - sa; // (the nosing's edge: chips where the stone has spalled)
-        if (nose < 0.09) v *= 1 - 0.35 * smooth01(0.55, 0.85, vn2(w * 5.3 + k * 3.1, chip * 9, 5)) * (1 - nose / 0.09);
-        const moss = smooth01(0.6, 0.95, dirtOf(k, u, w)) * smooth01(0.35, 0.7, vn2(u * 3.1, w * 3.1, 6));
-        const col = new THREE.Color(tint[0] * v, tint[1] * v, tint[2] * v);
-        if (moss > 0) col.lerp(new THREE.Color(0.3 * v, 0.4 * v, 0.24 * v), 0.6 * moss);
-        return col;
-      }
-      v *= 0.84; // (the nosing's front and ends: the arris rounded off, a little shadowed)
-      return new THREE.Color(tint[0] * v, tint[1] * v, tint[2] * v);
-    };
-    const [s0x, s0z] = W(sa, -width / 2 - 0.02), [s1x, s1z] = W(sb, width / 2 + 0.08);
-    // (the stone's texture at 4 m: a tread shows one slab and a joint, not a run of small blocks)
-    tread.push(vcBoxGeo(Math.min(s0x, s1x), top - 0.07, Math.min(s0z, s1z), Math.max(s0x, s1x), top, Math.max(s0z, s1z), slabCol, 4, 0.14));
-    // the block under it, its top 5 mm up inside the slab: the riser — in shadow, dirty at its foot where the tread below
-    // meets it (into the wall by 0.1 m: the block's end never stands in the plane of the wall's inner face)
-    const riserCol = ([x, y, z]) => {
-      const v = tone * 0.7 * (0.9 + 0.2 * vn2(x * 1.9, y * 2.3 + z, 7)) * (1 - 0.3 * (1 - smooth01(top - 0.75, top - 0.4, y)));
-      return new THREE.Color(tint[0] * v, tint[1] * v, tint[2] * v);
-    };
-    // (its top always 5 mm inside the slab: the r3 build's 0.2 m floor on a block's height put the foot tread's block top
-    // in the slab's top plane — the whole tread fought; a tread that low needs no block)
-    const [p0x, p0z] = W(u0, -width / 2), [p1x, p1z] = W(u1, width / 2 + 0.1);
-    if (top - 0.065 > floor + 0.02) tread.push(vcBoxGeo(Math.min(p0x, p1x), floor, Math.min(p0z, p1z), Math.max(p0x, p1x), top - 0.065, Math.max(p0z, p1z), riserCol, 1.2));
-  }
+  const R = rng(seed), RT = rng(seed + 101);
+  // One closed masonry core, with no vertical joins under the walk.
+  const backing = vcBoxGeo(0, floor-.36, -width/2-.11, L, ay, width/2+.1, () => new THREE.Color(.55,.52,.47));
+  const pos = backing.attributes.position;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > floor) pos.setY(i, rake(pos.getX(i))-.255);
+  backing.computeVertexNormals();
+  boxUV(backing, 1.8).rotateY(-rot).translate(ax, 0, az);
   // ---- the retaining wall: inner face at w0, outer at w1, its top the rake + `up`
   const w0 = width / 2, w1 = width / 2 + 0.4, up = 0.6, yBot = floor - 0.25;
   const topAt = (u) => rake(u) + up;
@@ -778,21 +737,32 @@ export function stairFlight(a, b, width, n, { floor = 0, side = 1, seed = 11 } =
   }
 
   // (the treads in the coping's stone, toned grey: the granite set read blue-black under the moon, its tones lost)
-  const steps = mesh(mergeGeometries(tread, false), vcOf('treadStone', E08M.trim)); steps.name = 'e08:flight-treads';
+  const steps = mesh(backing, quarryStone('granodiorite'));
+  steps.name = 'e08:flight-core';
   g.add(wall, steps);
   // the raking coping between the piers (sunk a centimetre into the wall's top: no shared plane) and the handrail
   for (let k = 0; k + 1 < piers.length; k++) {
     const ua = piers[k] + PW / 2 - 0.02, ub = piers[k + 1] - PW / 2 + 0.02;
     const wm = (w0 + w1) / 2, [x0, z0] = W(ua, wm), [x1, z1] = W(ub, wm);
     beam(plain, E08M.trim(), [x0, topAt(ua) + 0.05, z0], [x1, topAt(ub) + 0.05, z1], 0.52, 0.12);
-    // the handrail: posts set in the coping, a round-section rail from pier to pier
-    const railH = 0.5, posts = Math.max(1, Math.round((ub - ua) / 1.5));
-    const [r0x, r0z] = W(ua - 0.02, wm), [r1x, r1z] = W(ub + 0.02, wm);
-    beam(plain, E08M.iron(), [r0x, topAt(ua) + 0.11 + railH, r0z], [r1x, topAt(ub) + 0.11 + railH, r1z], 0.05, 0.05);
-    beam(plain, E08M.iron(), [r0x, topAt(ua) + 0.11 + railH * 0.45, r0z], [r1x, topAt(ub) + 0.11 + railH * 0.45, r1z], 0.03, 0.03);
-    for (let q = 1; q < posts + 1; q++) {
-      const u = ua + ((ub - ua) * q) / (posts + 1), [px, pz] = W(u, wm);
-      beam(plain, E08M.iron(), [px, topAt(u) + 0.1, pz], [px, topAt(u) + 0.13 + railH, pz], 0.035, 0.035);
+    // Posts at both ends as well as between the piers. The old square
+    // rails ended in air on the high side of each coping.
+    const iron = E08M.iron(), posts = Math.max(2, Math.ceil((ub-ua)/1.18));
+    const span = (offset, radius) => {
+      const a = new THREE.Vector3(x0, topAt(ua)+offset, z0);
+      const b = new THREE.Vector3(x1, topAt(ub)+offset, z1);
+      const bar = mesh(new THREE.CylinderGeometry(radius, radius, a.distanceTo(b), 12, 1, true), iron);
+      bar.position.lerpVectors(a, b, .5);
+      bar.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), b.sub(a).normalize());
+      plain.add(bar);
+    };
+    span(.597, .026);
+    span(.344, .015);
+    for (let q = 0; q <= posts; q++) {
+      const u = ua + (ub-ua)*q/posts, [px,pz] = W(u, wm), y = topAt(u);
+      cyl(plain, iron, px,y+.08,pz, .024, .53);
+      cyl(plain, iron, px,y+.072,pz, .055, .104, 16, .038);
+      cyl(plain, iron, px,y+.567,pz, .037, .062, 16, .032);
     }
   }
   // the iron tie plates (an anchor's cross) on the panels' faces, 3 cm proud (placed with the brick: their rust below)
@@ -826,42 +796,15 @@ const coalDust = () => memo('coalDust', () => {
   m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; m.name = 'e08:coal_dust'; return m;
 });
 
-/**
- * The shore path's climb (review r2, finding 4: "a flat, uniform mauve ribbon … no steps, stones, gravel or wear … a
- * hard square edge on the sand"): rough steps cut in the rock a → b ([x, z, y]) — one tread a walkway strip, at the
- * strip's height (rampWalkways: the feet meet stone) —, each its own tone, worn paler down the trodden line and dark at
- * its edges; below the bluff's face (`cliffZ`) the steps ride a spur of the bluff's own rock, its flanks falling steep
- * and lumpy from under the treads' lips to the beach, its toe broken by fallen blocks; loose stones along the treads;
- * at the foot the path's gravel spills out over the sand in a ragged fan, its rim the sand's own tone (no edge).
- * Visual only.
- */
-export function shoreSteps(a, b, width, n, { cliffZ = 86, seed = 51, ground = 0 } = {}) {
-  const g = new THREE.Group(); g.name = 'e08:shore-steps';
+/** Spur supporting the worn path where it emerges from the cut in the cliff. */
+export function shoreSpur(a, b, width, height, beach, { cliffZ = 86, seed = 51, ground = 0 } = {}) {
+  const g = new THREE.Group(); g.name = 'e08:shore-spur';
   const [ax, az, ay] = a, [bx2, bz2, by] = b, L = Math.hypot(bx2 - ax, bz2 - az), ux = (bx2 - ax) / L, uz = (bz2 - az) / L;
-  const px = -uz, pz = ux, R = rng(seed), run = L / n;
+  const px = -uz, pz = ux, R = rng(seed);
   const W = (s, w) => [ax + ux * s + px * w, az + uz * s + pz * w];
-  const sOf = (x, z) => (x - ax) * ux + (z - az) * uz, wOf = (x, z) => (x - ax) * px + (z - az) * pz;
+  const sOf = (x, z) => (x - ax) * ux + (z - az) * uz;
   const zAt = (s) => az + uz * s;
-  const treads = [];
-  for (let k = 0; k < n; k++) {
-    const top = ay + (by - ay) * ((k + 0.5) / n), s0 = k * run, s1 = (k + 1) * run + 0.02, tone = 0.84 + 0.22 * R();
-    const inCut = zAt(s1) <= cliffZ + 0.3, wl = width / 2 + (inCut ? 0.12 : -0.05 - 0.2 * R()), wr = width / 2 + (inCut ? 0.12 : -0.05 - 0.2 * R());
-    const col = ([x, y, z]) => {
-      const w = wOf(x, z), onTop = y > top - 0.02;
-      let v = tone * (0.9 + 0.16 * vn2(x * 1.6, z * 1.6 + y, seed + 1));
-      if (onTop) v *= 1.0 + 0.16 * (1 - smooth01(0.15, 0.9, Math.abs(w + 0.15 * Math.sin(z * 1.3)))) - 0.2 * smooth01(0.95, 1.45, Math.abs(w));
-      else v *= 0.78; // (the risers and sides: shadowed rock)
-      return new THREE.Color(v * 0.98, v * 0.96, v * 0.92);
-    };
-    const [p0x, p0z] = W(s0, -wl), [p1x, p1z] = W(s1, wr);
-    treads.push(vcBoxGeo(Math.min(p0x, p1x), ground - 0.2, Math.min(p0z, p1z), Math.max(p0x, p1x), top, Math.max(p0z, p1z), col, 1.1, 0.75));
-  }
-  g.add(mesh(mergeGeometries(treads, false), vcOf('rock', () => dressingMaterial('rock'))));
-  // below the bluff's face the steps ride a spur of the bluff's own rock: its flanks fall steep and ragged from under the
-  // treads' lips to the beach (lumps standing out of the face, the toe sunk in the sand and broken by fallen blocks) —
-  // no embankment of earth, no flat slab. (Each flank's top edge runs a quarter metre under the tread line, inside the
-  // treads' blocks: the treads' own rock sides show a lip over it.)
-  const sC = Math.max(0, sOf(ax, cliffZ)), rockVC = vcOf('rock', () => dressingMaterial('rock'));
+  const sC = Math.max(0, sOf(ax, cliffZ)), stone = quarryStone('granodiorite');
   const rake = (s) => ay + (by - ay) * Math.min(1, Math.max(0, s / L));
   const toe = [];
   for (const sg of [-1, 1]) {
@@ -874,36 +817,53 @@ export function shoreSteps(a, b, width, n, { cliffZ = 86, seed = 51, ground = 0 
       const [x, z] = W(s, w); return [x, y, z];
     };
     const col = ([x, y, z]) => {
-      let v = 0.78 + 0.3 * vn2(x * 1.1 + y * 0.6, z * 1.1, seed + 5) + 0.1 * (vn2(x * 4.1, y * 4.7 + z, seed + 10) - 0.5);
+      let v = 0.31 + 0.23 * vn2(x * 1.1 + y * 0.6, z * 1.1, seed + 5) + 0.1 * (vn2(x * 4.1, y * 4.7 + z, seed + 10) - 0.5);
       v *= 1 - 0.25 * (1 - smooth01(ground, ground + 0.5, y)); // (the toe: damp from the sand)
       return new THREE.Color(v, v * 0.98, v * 0.95);
     };
-    const nu = Math.ceil((L + 0.2 - (sC - 0.8)) / 0.4);
-    g.add(mesh(gridFace(at, nu, 7, col, ([x, y, z]) => [(x + z) / 2.2, y / 2.2], [sg * px, 0.35, sg * pz]), rockVC));
+    const nu = Math.ceil((L - sC + 1) / .18);
+    // Unwrap along the fall line and weld before deriving smooth normals.
+    const face = gridFace(at, nu, 14, col, ([x,y,z]) => [sOf(x,z)/1.8,
+      (y*.84 - sg*((x-ax)*px + (z-az)*pz)*.54)/1.8], [sg*px,.35,sg*pz]);
+    face.deleteAttribute('normal');
+    const slope = mergeVertices(face);
+    slope.computeVertexNormals();
+    g.add(mesh(slope, stone));
     for (let s = sC + 0.3; s < L + 0.3; s += 0.8 + 1.1 * R()) toe.push([s, sg, reachAt(s)]);
   }
-  // fallen blocks along the toe, half sunk in the sand, and a few out on the beach
-  {
-    const blocks = [];
-    for (const [s, sg, reach] of toe) {
-      const r = 0.2 + 0.32 * R(), w = sg * (width / 2 + reach - 0.1 + 0.55 * R()), [x, z] = W(s, w);
-      const b2 = boulderGeometry(r * (1 + 0.6 * R()), r * (0.6 + 0.3 * R()), r, Math.floor(R() * 1e9), 2);
-      b2.rotateY(R() * 6.28); b2.translate(x, ground - r * 0.3, z); blocks.push(b2.index ? b2.toNonIndexed() : b2);
-    }
-    const bg = mergeGeometries(blocks, false);
-    if (bg) { for (const k of Object.keys(bg.attributes)) if (!['position', 'normal', 'uv'].includes(k)) bg.deleteAttribute(k); g.add(mesh(bg, dressingMaterial('rock'))); }
-  }
-  // loose stones along both edges and a few on the treads
   const stones = [];
-  for (let s = 0.4; s < L + 1.5; s += 0.55 + 0.7 * R()) for (const sg of [-1, 1]) {
-    if (R() < 0.3) continue;
-    const top = s < L ? ay + (by - ay) * ((Math.floor(s / run) + 0.5) / n) : ground, inCut = zAt(s) <= cliffZ;
-    const r = 0.12 + 0.22 * R(), w = sg * (width / 2 - (inCut ? 0.25 : 0.32 + 0.12 * R())); // (outside the cut: on the treads, clear of their lips)
-    const [x, z] = W(s, w), b2 = boulderGeometry(r * (1 + 0.5 * R()), r * 0.7, r, Math.floor(R() * 1e9), 2);
-    b2.translate(x, top - r * 0.25, z); stones.push(b2);
+  // A polar projection follows a broken face over its crown. The only
+  // singularity lies at the buried pole. Put the stain at the sand line.
+  function spall(s, w, rx, ry, rz, detail, surface) {
+    const [x,z] = W(s,w), floor = surface(x,z);
+    const geo = boulderGeometry(rx, ry, rz, Math.floor(R()*1e9), detail);
+    geo.rotateY(6.28*R());
+    const { position: v, uv } = geo.attributes;
+    const exposure = .45 + .32*R(), colors = [];
+    for (let k = 0; k < v.count; k++) {
+      const u = v.getX(k), h = v.getY(k) - ry*.45, a = v.getZ(k);
+      const r = Math.hypot(u,a);
+      const f = Math.atan2(r,h)*Math.sqrt(rx*rz) / (1.8*Math.max(.00001,r));
+      uv.setXY(k, x + u*f, z - a*f);
+      const c = exposure*(.36 + .64*smooth01(.01, .72, h/ry));
+      colors.push(c, c*.99, c*(.91 - .08*smooth01(-.1,.38,h)));
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.translate(x, floor - ry*.45, z);
+    stones.push(geo);
   }
-  const sg2 = mergeGeometries(stones.map((q) => (q.index ? q.toNonIndexed() : q)), false);
-  if (sg2) { for (const k of Object.keys(sg2.attributes)) if (!['position', 'normal', 'uv'].includes(k)) sg2.deleteAttribute(k); g.add(mesh(sg2, dressingMaterial('rock'))); }
+  for (const [s,sg,reach] of toe) {
+    const r = .16 + .27*R(), w = sg*(width/2 + reach - .07 + .68*R());
+    spall(s,w,r*(1+.69*R()),r*(.65+.56*R()),r,5,beach);
+    if (R() < .55) spall(s+.26,w+.3*sg,r*.38,r*.28,r*.41,3,beach);
+  }
+  // Leave the walking line clear. Lay chips on the flat of each step.
+  for (let s = .5; s < L-.2; s += .5) for (const sg of [-1, 1]) {
+    if (R() < .69) continue;
+    const r = .041+.081*R(), w = sg * (width/2 - .08 - .16*R());
+    spall(s,w,r*(1+.38*R()),r*.62,r,3,height);
+  }
+  if (stones.length) g.add(mesh(mergeGeometries(stones, false), stone));
   // (the foot: the gravel washed out over the sand is painted into the ground itself — the mission's line extras, a fan
   // and the beach's trodden lines, world/line-extras-expansion.js — so it feathers into the sand; review r3: the r2 fan
   // was a mesh lying on the sand, its gravel-textured rim never the sand's tone, and it read as a hard-edged mauve patch)

@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-27T18:36:18.642203+00:00",
+  "credits": 0,
+  "file": "setts.png",
+  "bytes": 2263858,
+  "sha256": "0b919dc452dd9fd0873d5881cfbee047df52adba495083e1080b05742d8e1709",
+  "prompt": "Photographic, seamless and tileable PBR albedo texture. Fill the entire frame evenly to all four edges with a flat orthographic top-down cross-polarized scan of the tread-worn TENDERLY ROUNDED tops of hand-split grey blue granite stone setts on a 1930s Northern European naval quay. Sixteen irregular short courses running horizontally in running bond across the whole square. Each stone about twice as wide as tall with very narrow dark gaps of gritty sand, muted warm buff, iron streaks, quartz inclusions, broken corners. Weathered but structurally sound and nearly flat. No perspective. Perfectly even neutral skylight, no baked lighting, shadows, ambient occlusion, bright highlights or moisture glare, no objects, tools, plants, markings, lettering, text, borders or watermark. Physically plausible small differences in local colour. No single patch that would repeat visibly. Real scanned microtexture, not a render. Square edge to edge texture."
+}

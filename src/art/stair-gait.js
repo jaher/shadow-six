@@ -30,6 +30,7 @@
  */
 import { Vector3, Quaternion, LoopOnce } from 'three';
 import { twoBoneIK } from './characters/pipeline/weapons.js';
+import { twoBoneIKPole } from './characters/commandos_a/ca_ik.js';
 import { flightLocal, flightWorld, levelAt, levelIndex, levelSpan, lineAt } from '../world/stairs.js';
 import { unitFlight } from '../entities/stair-walk.js';
 
@@ -134,6 +135,13 @@ function eligible(m) {
   return true;
 }
 
+// Some missions use graded earth for navigation even where the visible
+// surface has treads. Use the same pose solver without changing sim pace.
+function shownFlight(u, pad, side = .15) {
+  return unitFlight(u, pad, side) ??
+    u.world?.renderFlights?.flightAtP(u.x, u.z, u.y ?? 0, pad, side, .6);
+}
+
 /** Top bone of the skeleton (for a matrix refresh of the whole subtree). */
 function topBone(h) {
   if (!h._boneTop) { let b = h.bones.pelvis || h.bones.thigh_l; while (b.parent && b.parent !== h.object) b = b.parent; h._boneTop = b; }
@@ -203,11 +211,11 @@ export function stairGait(m, dt, guard) {
   const h = m.real?.inner, B = h?.bones, u = m.unit;
   if (!B || !B.pelvis || !B.thigh_l || !B.calf_l || !B.foot_l || !B.ball_l || !B.thigh_r || !B.calf_r || !B.foot_r || !B.ball_r) return false;
   let S = m._sg;
-  const field = u?.world?.stairs;
+  const field = u?.world?.stairs?.size ? u.world.stairs : u?.world?.renderFlights;
   const ok = GAIT.on && eligible(m) && !!field?.size;
   // (from GAIT.warm m off it his steps are measured — step length, swing time, where the clip lands a foot — with
   // nothing written; within GAIT.pad / GAIT.side of its run the layer poses him)
-  const near = ok ? unitFlight(u, GAIT.warm, GAIT.warm) : null;
+  const near = ok ? shownFlight(u, GAIT.warm, GAIT.warm) : null;
   // (his middle between its rails: a man walking past outside them is not on its treads — his feet would be put on
   // them through the rail, user 2026-10-11)
   const at = near && near.s >= near.f.sFoot - GAIT.pad && near.s <= near.f.sTop + GAIT.pad && Math.abs(near.v) <= Math.min(near.f.w / 2 + GAIT.side, (near.f.clear ?? near.f.w / 2) + 0.05) ? near : null;
@@ -241,6 +249,7 @@ export function stairGait(m, dt, guard) {
   }
   if (dt > 0 || S.px == null) { S.px = root.position.x; S.pz = root.position.z; }
   S.vb = Math.hypot(S.vx, S.vz);
+  if (f.kind === 'stone' || (f.solid && f.tread >= .36 && f.rise <= .21)) return stoneGait(m, S, guard, dt, B, h, root, fwdX, fwdZ);
   // (what is learned of the gait — swing time and travel, landing spot, step length — belongs to the clip that plays:
   // a run shown as a walk on the stairs starts afresh, its step length kept per clip)
   if (S.clip !== m.clip) {
@@ -457,6 +466,14 @@ export function stairGait(m, dt, guard) {
     // blended with the clip's own ankle (lifted with the body) while the layer fades
     const clipA = _w.copy(c.A).setY(c.A.y + dy * W8);
     if (W8 < 1) ank.lerp(clipA, 1 - W8);
+    // On a steep descent the dropped pelvis and the clip's heel lift can
+    // coincide. An ankle level with the hip leaves no stable bend plane
+    // and sends the knee sideways. Trim only the excess swing. The sole
+    // check below still lifts the boot over the actual nosing.
+    if (T.swing && along < 0) {
+      const drop = legLength(h, s)*.24;
+      ank.y = Math.min(ank.y, thigh.getWorldPosition(_v).y - drop);
+    }
     // (a target out of the leg's reach — the body gone on ahead of a foot — is pulled in along the leg: a straight
     // leg reaching past it would swing the foot through the stairs)
     inReach(ank, thigh.getWorldPosition(new Vector3()), legLength(h, s) * 0.995);
@@ -486,6 +503,19 @@ export function stairGait(m, dt, guard) {
       ank.y += lift; inReach(ank, thigh.getWorldPosition(new Vector3()), legLength(h, s) * 0.995);
       twoBoneIK(thigh, calf, foot, ank);
     }
+    // Keep the knee pointing in the heading of the step on a deep
+    // downhill bend. The free solve can choose a lateral pole as the
+    // heel passes under the hip. Preserve the solved boot and its pitch.
+    if (along < 0 && f.link) {
+      const hip = thigh.getWorldPosition(_v), pole = calf.getWorldPosition(_w);
+      const lateral = Math.abs((pole.x-hip.x)*fwdZ - (pole.z-hip.z)*fwdX);
+      if (lateral > .15) {
+        const k = smooth((lateral-.15)/.18);
+        hip.x += .5*fwdX;
+        hip.z += .5*fwdZ;
+        twoBoneIKPole(thigh, calf, foot, foot.getWorldPosition(new Vector3()), pole.lerp(hip,k));
+      }
+    }
     F.last = ank;
     // (what the sole shows: its lowest point over what it rests on — its tread, a nosing it rolls over — tests read it)
     let gap = Infinity; for (const p of solePoints(B, s, geo)) gap = Math.min(gap, p.y - supportOf(S, p.x, p.y, p.z));
@@ -513,6 +543,94 @@ function turnLooseGun(h, pivot, qW) {
   w.updateMatrixWorld(true);
 }
 
+// Broad, regular masonry. Phase by distance so a boot stays put through
+// a turn, a change of frame rate, or the approach from an idle stance.
+// Walking alternates adjacent treads. A jog takes two at a time, with
+// briefer ground contact. Retracing the route reverses the arc.
+export function stoneStep(f, s, parity, stride = 1) {
+  const first = f.risers[0] - f.tread/2;
+  const q = (s-first)/(stride*f.tread);
+  const stance = stride === 1 ? .5 : .31;
+  const k = stride*(Math.floor((q + stance - parity)/2)*2 + parity);
+  const t = clamp((q - k/stride - stance)/(2 - stance*2), 0, 1);
+  const level = i => f.levels[clamp(i, 0, f.levels.length-1)];
+  const lift = Math.sin(Math.PI*t);
+  return {
+    s: first + (k + stride*2*smooth(t))*f.tread,
+    y: level(k) + (level(k+2*stride) - level(k))*smooth(t) + .17*lift,
+    lift, k, planted: t === 0,
+  };
+}
+
+function stoneGait(m, S, guard, dt, B, h, root, fwdX, fwdZ) {
+  const f = S.f, pos = root.position, { s, v } = flightLocal(f, pos.x, pos.z);
+  const W = S.w;
+  if (!W) { resetBody(m, S); return false; }
+  const geo = footGeo(h);
+  const pace = Math.abs(S.vx*f.ux + S.vz*f.uz);
+  const moving = smooth((pace-.12)/.55);
+  const mid = levelIndex(f, s), origin = f.risers[0] - f.tread/2;
+  const rest = origin + mid*f.tread;
+  const stride = m.unit.isRunning ? 2 : 1;
+  const targets = {};
+  const over = Math.cos((s-origin)*2*Math.PI/(stride*f.tread));
+  let dy = -.14 + moving*.044*over;
+  for (const side of SIDES) {
+    const foot = B['foot_'+side], ball = B['ball_'+side], thigh = B['thigh_'+side];
+    guard.touch(foot); guard.touch(thigh); guard.touch(B['calf_'+side]);
+    const left = side === 'l', gait = stoneStep(f, s, left ? 0 : 1, stride);
+    const lift = gait.lift*moving;
+    const centre = rest + moving*(gait.s-rest);
+    const lateral = (left ? 1 : -1)*.12;
+    // Project both components of the stance. Keeping only the component
+    // across the stair brings the ankles together on a quarter turn.
+    const t = flightWorld(f, centre + lateral*(fwdZ*f.ux - fwdX*f.uz),
+      v - lateral*(fwdZ*f.uz + fwdX*f.ux));
+    const ankle = foot.getWorldPosition(new Vector3());
+    const ballDir = ball.getWorldPosition(new Vector3()).sub(ankle).normalize();
+    const pitch = .53 + .36*lift;
+    const forward = new Vector3(fwdX*Math.cos(pitch), -Math.sin(pitch), fwdZ*Math.cos(pitch));
+    const turn = new Quaternion().setFromUnitVectors(ballDir, forward);
+    const orient = foot.getWorldQuaternion(new Quaternion());
+    orient.slerp(orient.clone().premultiply(turn), W);
+    foot.quaternion.copy(foot.parent.getWorldQuaternion(_pq).invert()).multiply(orient);
+    foot.updateMatrixWorld(true);
+    const sole = geo['sole_'+side] ??= soleVertices(h, B, side, { A: ankle, Bl: ball.getWorldPosition(_w) });
+    const floor = f.levels[mid]*(1-moving)+moving*gait.y;
+    const aim = new Vector3(t.x - .085*fwdX, sole ? -Infinity : floor + .11, t.z - .085*fwdZ);
+    // Clear the next riser before the toes reach it, including during
+    // a stop with one boot still swinging past a stone edge.
+    if (sole) for (const sample of sole) {
+      const p = contactWorld(sample, _v).sub(ankle);
+      const front = flightLocal(f, aim.x+p.x, aim.z+p.z).s;
+      const i = levelIndex(f, front), next = f.risers[i];
+      let lip = f.levels[i];
+      if (next != null) lip += (f.levels[i+1]-lip)*smooth(1-(next-front)/.036);
+      aim.y = Math.max(aim.y, Math.max(lip, floor) - p.y);
+    }
+    const hip = thigh.getWorldPosition(_v), length = legLength(h, side)*.995;
+    dy = Math.min(dy, aim.y-hip.y+Math.sqrt(Math.max(0, length**2 - (hip.x-aim.x)**2 - (hip.z-aim.z)**2)));
+    targets[side] = ankle.lerp(aim, W);
+    const F = S.feet[side];
+    const k = moving > 0 ? gait.k : mid;
+    F.planted = !moving || gait.planted;
+    if (!F.planted) F.plant = null;
+    else if (F.plant?.k !== k) F.plant = { x: t.x, y: floor, z: t.z, k: clamp(k,0,f.risers.length) };
+    F.flat = F.planted && W === 1;
+  }
+  S.dy = Math.max(-.36, Math.min(dy,(S.dy ?? dy)+dt*.9));
+  const body = m._body();
+  body.position.y = S.dy*W;
+  S.bodyY = true;
+  body.updateMatrixWorld(true);
+  for (const side of SIDES) {
+    twoBoneIK(B['thigh_'+side], B['calf_'+side], B['foot_'+side], targets[side]);
+    S.feet[side].gap = -soleDeficit(S, B, side, 0, geo, true);
+  }
+  return true;
+}
+
+
 // A continuous incline needs no tread scheduler. Keep the animated foot's
 // swing, toe roll and yaw. Sample the sole on the rendered outfit, rotate
 // it into the tangent plane and solve back to the hip. The guard restores
@@ -523,7 +641,7 @@ export function shelfGait(m, guard) {
   if (!B || !u.alive || u.vehicle || u._ladder || u._climb || u.carriedBy ||
       u._stanceT > 0 || (u.stance !== 'stand' && u.stance !== 'crouch')) return false;
   const road = u.world.shelfRoadAt(root.x, root.z, root.y);
-  if (!road) return false;
+  if (!road || road.flight) return false;
   // Flex the knees on the slope so the trailing leg can still reach.
   const dx = road(root.x+.5,root.z) - road(root.x-.5,root.z);
   const dz = road(root.x,root.z+.5) - road(root.x,root.z-.5);
@@ -545,11 +663,11 @@ export function shelfGait(m, guard) {
     let dy = road(x, z) - root.y + flex;
     // Project the three sole samples with the same ankle rotation before
     // solving. Let a foot clear in the swing but land it flush at rest.
-    const sole = h['rampSole_' + s] ??= contactPoints(h, B, s, { A: ankle, Bl: ball.getWorldPosition(_w) });
+    const sole = h['rampSole_' + s] ??= soleVertices(h, B, s, { A: ankle, Bl: ball.getWorldPosition(_w) }) || [];
     if (sole.length) {
       let gap = Infinity;
-      for (const { bone, local } of sole) {
-        const p = _v.copy(local).applyMatrix4(bone.matrixWorld).sub(ankle).applyQuaternion(_q).add(ankle);
+      for (const sample of sole) {
+        const p = contactWorld(sample, _v).sub(ankle).applyQuaternion(_q).add(ankle);
         gap = Math.min(gap, p.y + dy - road(p.x, p.z));
       }
       const contact = 1 - clamp((gap - .046) / .065, 0, 1);
@@ -567,16 +685,27 @@ export function shelfGait(m, guard) {
 // A skinned mesh can change its geometry in place at a zoom threshold.
 // Remember the sole in the corresponding joint frames, never as indices
 // into a mesh which might have fewer vertices on the next frame.
-function contactPoints(h, B, side, pose) {
-  const samples = soleVertices(h, B, side, pose) || [];
-  return samples.map(({ m, i }) => {
-    const { skinIndex, skinWeight } = m.geometry.attributes;
-    let best = 0;
-    for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, best)) best = k;
-    const bone = m.skeleton.bones[skinIndex.getComponent(i, best)];
-    const point = m.getVertexPosition(i, new Vector3()).applyMatrix4(m.matrixWorld);
-    return { bone, local: bone.worldToLocal(point) };
-  });
+function bindContact({ m, i }) {
+  const { position, skinIndex, skinWeight } = m.geometry.attributes;
+  const bind = new Vector3().fromBufferAttribute(position, i).applyMatrix4(m.bindMatrix);
+  const parts = [];
+  for (let k = 0; k < 4; k++) {
+    const weight = skinWeight.getComponent(i, k);
+    if (!weight) continue;
+    const joint = skinIndex.getComponent(i, k);
+    const local = bind.clone().applyMatrix4(m.skeleton.boneInverses[joint]);
+    parts.push({ local, bone: m.skeleton.bones[joint], weight });
+  }
+  return { m, parts };
+}
+
+const contribution = new Vector3();
+function contactWorld({ m, parts }, out) {
+  out.set(0, 0, 0);
+  for (const { bone, local, weight } of parts) {
+    out.addScaledVector(contribution.copy(local).applyMatrix4(bone.matrixWorld), weight);
+  }
+  return out.applyMatrix4(m.bindMatrixInverse).applyMatrix4(m.matrixWorld);
 }
 
 /** Move `ank` toward the hip just enough to be within `L` of it. */
@@ -634,7 +763,7 @@ function riserExit(S, B, s, geo) {
 /** World points of a foot's sole (heel, ball, toe tip). */
 export function solePoints(B, s, geo) {
   const V = geo?.['sole_' + s];
-  if (V) return V.map(({ m, i }) => m.getVertexPosition(i, new Vector3()).applyMatrix4(m.matrixWorld));
+  if (V) return V.map(point => contactWorld(point, new Vector3()));
   const A = B['foot_' + s].getWorldPosition(new Vector3()), Bl = B['ball_' + s].getWorldPosition(new Vector3());
   const T = B['ball_leaf_' + s] ? B['ball_leaf_' + s].getWorldPosition(new Vector3()) : Bl.clone().sub(A).multiplyScalar(0.5).add(Bl);
   const heel = heelOf(B, s, geo, A, Bl);
@@ -646,7 +775,7 @@ export function solePoints(B, s, geo) {
  * The sole of a boot as three of its mesh vertices (skinned to the foot / ball / toe bones; the outfit and level of
  * detail shown), picked once in a flat-footed stance of the clip: the back of the heel and the tip of the toe (in the
  * lowest 3.5 cm of the boot), the lowest under the ball; with how far the sole reaches behind / ahead of the ball.
- * @returns {{m:object, i:number}[] & {heelD:number, toeD:number}|null}
+ * @returns {ReturnType<typeof bindContact>[] & {heelD:number, toeD:number}|null}
  */
 function soleVertices(h, B, s, c) {
   const want = new Set(['foot_' + s, 'ball_' + s, 'ball_leaf_' + s]), P = [];
@@ -674,7 +803,7 @@ function soleVertices(h, B, s, c) {
   const toe = low.reduce((a, b) => (at(b.p) > at(a.p) ? b : a));
   const sb = at(c.Bl), nearBall = P.filter((q) => Math.abs(at(q.p) - sb) < 0.03);
   const ball = (nearBall.length ? nearBall : low).reduce((a, b) => (b.p.y < a.p.y ? b : a));
-  const V = [heel, ball, toe].map(({ m, i }) => ({ m, i }));
+  const V = [heel, ball, toe].map(bindContact);
   V.heelD = sb - at(heel.p); V.toeD = at(toe.p) - sb; // (how far the sole reaches behind / ahead of the ball, m)
   return V;
 }
@@ -926,8 +1055,8 @@ function resetCadence(S) {
  * @returns {((x:number, z:number) => number|null) & {maxTilt?:number} | null}
  */
 export function stairGround(u) {
-  if (!GAIT.on || !u?.world?.stairs?.size) return null;
-  const at = unitFlight(u, 0.9);
+  if (!GAIT.on || !(u?.world?.stairs?.size || u?.world?.renderFlights?.size)) return null;
+  const at = shownFlight(u, 0.9);
   if (!at) return null;
   const f = at.f;
   const fn = (x, z) => { const { s, v } = flightLocal(f, x, z); return Math.abs(v) > f.w / 2 + 0.6 ? null : lineAt(f, s); };
@@ -943,8 +1072,8 @@ export function stairGround(u) {
  * @returns {((x:number, z:number) => number|null) | null}
  */
 export function stairStep(u) {
-  if (!GAIT.on || !u?.world?.stairs?.size) return null;
-  const at = unitFlight(u, 0.9);
+  if (!GAIT.on || !(u?.world?.stairs?.size || u?.world?.renderFlights?.size)) return null;
+  const at = shownFlight(u, 0.9);
   if (!at) return null;
   const f = at.f;
   return (x, z) => { const { s, v } = flightLocal(f, x, z); return Math.abs(v) > f.w / 2 + 0.6 ? null : levelAt(f, s); };

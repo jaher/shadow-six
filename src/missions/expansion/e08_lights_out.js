@@ -16,9 +16,9 @@
 import { registerExpansionMission } from './registry.js';
 import { joinStructures } from '../schema.js';
 import {
-  Y, DECK_Y, FLAK_Y, SHORE_PATH, ROAD_RAMP, CLIFF_STAIR, BLUFF, BLUFF_ART, RANGES, GATEWAY, TOWER, STAIR_HALL, BARRACKS, GATEHOUSE,
+  Y, DECK_Y, FLAK_Y, SHORE_PATH, ROAD_RAMP, BLUFF, BLUFF_ART, RANGES, GATEWAY, TOWER, STAIR_HALL, BARRACKS, GATEHOUSE,
   WALL_RUNS, GATE, FLAK, COURT, NOOR, QUAY, COAL_QUAY, MOLE, SBOAT, SBOAT_HATCH, GENHOUSE, GEN_LEVER, SHEDS, IT_HUT, LIGHTER,
-  FLYING_BOAT, rect, box,
+  FLYING_BOAT, rect, box, ROAD_HEAD, SHORE_HEAD, RETAINERS, QUAY_HEAD, QUAY_RUN,
 } from '../scripts/e08-layout.js';
 import { levelStrips } from '../scripts/m11.js';
 import { rampWalkways } from '../scripts/m08.js';
@@ -127,14 +127,19 @@ const LEVELS = [
   // (the road ramp's cutting is walled in brick on both sides, x 137.0–137.5 and 142.5–143.0: there the rock stands plumb
   // half a metre behind the outline, behind the walls — its relief never pushes through them into the cutting)
   // (its rock drawn on BLUFF_ART: east of the ramp the crest wanders back from the line in bays and gullies)
-  { id: 'bluff', type: 'cliff', variant: 'e08_bluff', points: BLUFF, artPoints: BLUFF_ART, h: Y, block: 2, rockMat: 'rock', clipAllow: ['trunk'], walkways: levelStrips(BLUFF, [...BLUFF_HOLES, ...TREE_HOLES], Y),
+  { id: 'bluff', type: 'cliff', variant: 'e08_bluff', points: BLUFF, artPoints: BLUFF_ART, h: Y, block: 2, rockMat: 'rock', clipAllow: ['trunk'],
+    // Keep the extra level strips off the graded roads. Their descent starts at the far edge of the paving.
+    walkways: [...levelStrips(BLUFF, [...BLUFF_HOLES, ...TREE_HOLES], Y),
+      ...levelStrips(ROAD_HEAD, [], Y), ...levelStrips(SHORE_HEAD, [], Y),
+      ...RETAINERS.map(({ points, width }) => ({ points, width, y: Y }))],
     abut: [[[ROAD_RAMP.a[0] - ROAD_RAMP.width / 2, 66], [ROAD_RAMP.a[0] - ROAD_RAMP.width / 2, 86], 0.55], [[ROAD_RAMP.a[0] + ROAD_RAMP.width / 2, 86], [ROAD_RAMP.a[0] + ROAD_RAMP.width / 2, 66], 0.55]] },
   { id: 'shore_path', type: 'road', variant: 'e08_shore_path', points: [SHORE_PATH.a.slice(0, 2), SHORE_PATH.b.slice(0, 2)], width: SHORE_PATH.width, visual: false,
     walkways: rampWalkways(SHORE_PATH.a, SHORE_PATH.b, SHORE_PATH.width, SHORE_PATH.steps) },
   { id: 'road_ramp', type: 'road', variant: 'e08_road_ramp', points: [ROAD_RAMP.a.slice(0, 2), ROAD_RAMP.b.slice(0, 2)], width: ROAD_RAMP.width, visual: false,
     walkways: rampWalkways(ROAD_RAMP.a, ROAD_RAMP.b, ROAD_RAMP.width, ROAD_RAMP.steps) },
-  { id: 'cliff_stair', type: 'road', variant: 'e08_cliff_stair', points: [CLIFF_STAIR.a.slice(0, 2), CLIFF_STAIR.b.slice(0, 2)], width: CLIFF_STAIR.width, visual: false,
-    walkways: rampWalkways(CLIFF_STAIR.a, CLIFF_STAIR.b, CLIFF_STAIR.width, CLIFF_STAIR.steps) },
+  { id: 'cliff_stair', type: 'road', variant: 'e08_cliff_stair', points: [[QUAY_HEAD[0][0], QUAY_RUN.a[1]], QUAY_RUN.b.slice(0, 2)], width: QUAY_RUN.width, visual: false,
+    walkways: [{ points: [[QUAY_HEAD[0][0], QUAY_RUN.a[1]], QUAY_RUN.a.slice(0, 2)], width: QUAY_RUN.width, y: Y },
+      ...rampWalkways(QUAY_RUN.a, QUAY_RUN.b, QUAY_RUN.width, QUAY_RUN.steps)] },
 ];
 
 /** The harbour at the bluff's foot (y 0). */
@@ -181,6 +186,9 @@ const TREES = [...BLUFF_TREES, ...SHORE_TREES];
 
 const STRUCTURES = joinStructures([
   ...LEVELS, ...SCHOOL, ...TOWER_WALLS, ...STAIR_HALL_WALLS, ...PERIMETER, ...CADET_BARRACKS, FLAK_BASTION, ...BALUSTRADE, ...BLUFF_PROPS, ...HARBOUR, ...TREES,
+  // At bluff level the parapet blocks walking but does not screen a standing man.
+  ...RETAINERS.map((wall, i) => ({ id: 'retaining_' + i, type: 'wall', variant: 'e08_balustrade',
+    ...wall, baseY: Y, h: wall.h - Y, block: 1, visual: false })),
 ], [['range_n_w', 'range_w'], ['range_n_e', 'range_e'], ['range_e', 'range_s']]); // the quadrangle's ranges meet at its corners
 
 // ---------------------------------------------------------------- the team (design §5)

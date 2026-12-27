@@ -762,7 +762,7 @@ export class UnitModel {
     if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && (stepped || this._pg?.active)) stepped = this._prone(dt) || stepped;
     // on a flight of stairs: each foot on a tread, the body rising / sinking tread by tread (art/stair-gait.js); on a
     // ladder: hands and feet on its rungs (art/ladder-climb.js)
-    if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && (this._sg || u?.world?.stairs?.size)) stepped = stairGait(this, dt, this._guard) || stepped;
+    if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && (this._sg || u?.world?.stairs?.size || u?.world?.renderFlights?.size)) stepped = stairGait(this, dt, this._guard) || stepped;
     if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && u?.world?.shelfRoadAt) stepped = shelfGait(this, this._guard) || stepped;
     // a stance transition on a flight: neither _prone (excludes transitions) nor stairGait (locomotion only) owns
     // the body - the transition ground guard keeps the pelvis out of the treads (see _trGuard)

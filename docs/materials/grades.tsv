@@ -1,4 +1,4 @@
-map	setting	graded_strips	authored_runs	review	finding	grade41_views
+map	setting	graded_strips	authored_runs	review	finding	proof_views
 m00	temperate	-	-	inventory	No authored graded strips or structure ramp runs.	-
 m01	snow	-	-	inventory	No authored graded strips or structure ramp runs.	-
 m02	snow	-	-	inventory	No authored graded strips or structure ramp runs.	-
@@ -11,7 +11,7 @@ m08	desert	ramp_w ramp_ne	-	improved	Two oblique joins cut. West and supply trac
 m09	desert	-	-	inventory	No authored graded strips or structure ramp runs.	-
 m10	desert	ramp	-	improved	Airfield apron meets a shared grade. Wire unchanged. Check long bank silhouette.	ramp head edge rise
 m11	desert	ramp_w1 ramp_w2 ramp_w3	-	control	Earlier rebuild has a continuous surface. Inspect inside switchback heights and foot contact.	ramp turn shoulder
-m12	desert	-	-	different	Hut models the stairhead. No shelf road.	-
+m12	desert	-	S1 S4	improved	Open the turn through the dividing wall on S1. Limit heel rise descending S4. Other roof stairs remain under review.	medina42 wall landing S1-84 S4-104
 m13	coast	-	-	different	Submarine pontoon deck. No graded shelf road.	-
 m14	coast	ramp_g2	-	control	Sand drift meets concrete deck. Inspect the seam and walking poses on the slope.	ramp foot head side
 m15	temperate	-	-	inventory	No authored graded strips or structure ramp runs.	-
@@ -29,4 +29,4 @@ e04	temperate	heap_path_a heap_path_b	-	open	Upper edge drops off in last 10 cm 
 e05	coast	-	-	inventory	No authored graded strips or structure ramp runs.	-
 e06	snow	-	-	inventory	No authored graded strips or structure ramp runs.	-
 e07	snow	-	-	inventory	No authored graded strips or structure ramp runs.	-
-e08	temperate	shore_path road_ramp cliff_stair	-	open	Centre line on shore and road detours past one missing row at each crest. Inspect cliff stair separately.	shore stair ramp head edge foot
+e08	temperate	shore_path road_ramp cliff_stair	-	improved	Landing rows restored. Level turn from the bluff. Solid retaining walls. Crown and wheel ruts, two stone flights. Check foot clearance into idle.	harbour42 port foot shore sand bow quay

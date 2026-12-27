@@ -21,12 +21,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   Y, DECK_Y, FLAK_Y, BLUFF_ART, RANGES, TOWER, STAIR_HALL, BARRACKS, GATEHOUSE, WALL_RUNS, GATE, FLAK, SHORE_PATH, ROAD_RAMP,
-  CLIFF_STAIR, MOLE, BEACON, SBOAT, GENHOUSE, GEN_LEVER, SHEDS, IT_HUT, LIGHTER, PARADE, TERRACE, FLYING_BOAT, box,
+  SHORE_HEAD, ROAD_HEAD, RETAINERS,
+  QUAY_RUN, QUAY_HEAD, MOLE, BEACON, SBOAT, GENHOUSE, GEN_LEVER, SHEDS, IT_HUT, LIGHTER, PARADE, TERRACE, FLYING_BOAT, box,
 } from '../missions/scripts/e08-layout.js';
 import { dressingMaterial, consolidate, boulderGeometry, rng } from './dressing.js';
 import { ambientLifeOf } from '../render/ambient-life.js';
 import { resolveLighting } from '../engine/lighting.js';
-import { terrainRamp } from './kit-terrain.js';
+import { StairField } from '../world/stairs.js';
+import { harbourRoad, stoneFlight } from './terrain/harbour-cut.js';
 import { groundPoly, wornRibbon, vcMat, wayProfile, sodColor, distToLine } from './e08-ground.js';
 import { paintedMaterial } from './kit-props.js';
 import { makeFlag, FLAG_UNIFORMS } from './flags.js';
@@ -34,7 +36,7 @@ import { resolveWind } from '../world/wind.js';
 import { LIFT as PAVE_LIFT } from './pavement/road-mesh.js';
 import {
   E08M, bx, ab, cyl, beam, flatPoly, hipRoofGeo, schoolRange, signalTower, brickWall, balustrade, stairFlight,
-  bollard, quayEdge, timberShed, coalHeap, schnellboot, coalLighter, generatorSet, setLit, flyingBoat, trainingCutter, trailerBowser, weatheredBrick, shoreSteps, coalSpill,
+  bollard, quayEdge, timberShed, coalHeap, schnellboot, coalLighter, generatorSet, setLit, flyingBoat, trainingCutter, trailerBowser, weatheredBrick, shoreSpur, coalSpill,
 } from './e08-kit.js';
 import { flakPoint } from './e08-flak.js';
 import { E08_DAWN, dawnKey, dawnFactor, dawnRig, lerpGrade, lightDir } from './e08-dawn.js';
@@ -237,20 +239,24 @@ export function buildE08Art(w) {
   root.add(S);
   // ---- the ways down
   const ways = new THREE.Group(); ways.name = 'e08:ways';
-  ways.add(shoreSteps(SHORE_PATH.a, SHORE_PATH.b, SHORE_PATH.width, SHORE_PATH.steps, { cliffZ: 86 })); // (review r2: rough steps, not a ribbon)
-  ways.add(terrainRamp(ROAD_RAMP.a, ROAD_RAMP.b, ROAD_RAMP.width, { top: 'cobble', side: 'brick', faceUp: true }));
-  // (each cutting's head: the bluff's outline stops 0.4 m short of where the way's slope begins, and the slot between
-  // dropped to the harbour — a flat strip of the way's own paving over it, flush with the slope's top edge and run back
-  // to the road, so the road goes on into the ramp and the path into its cutting)
-  const r0 = ROAD_RAMP.a[0] - ROAD_RAMP.width / 2, r1 = ROAD_RAMP.a[0] + ROAD_RAMP.width / 2, s0 = SHORE_PATH.a[0] - SHORE_PATH.width / 2, s1 = SHORE_PATH.a[0] + SHORE_PATH.width / 2;
-  ways.add(groundPoly([[r0, 64.8], [r1, 64.8], [r1, ROAD_RAMP.a[1]], [r0, ROAD_RAMP.a[1]]], Y + 0.03, dressingMaterial('cobble'), { tile: 2.5, maxLen: () => 3 }));
-  ways.add(groundPoly([[s0, 73.4], [s1, 73.4], [s1, SHORE_PATH.a[1]], [s0, SHORE_PATH.a[1]]], Y + 0.03, dressingMaterial('gravel'), { tile: 2.5, maxLen: () => 3 }));
-  for (const xw of [ROAD_RAMP.a[0] - ROAD_RAMP.width / 2 - 0.25, ROAD_RAMP.a[0] + ROAD_RAMP.width / 2 + 0.25]) { // the cutting's retaining walls
+  const path = stoneFlight(SHORE_PATH, SHORE_HEAD);
+  const quay = stoneFlight(QUAY_RUN, QUAY_HEAD);
+  const road = harbourRoad(ROAD_RAMP, ROAD_HEAD, w.terrain);
+  ways.add(path.mesh, road.mesh, shoreSpur(SHORE_PATH.a, SHORE_PATH.b, SHORE_PATH.width, path.height, (x,z) => w.terrain?.surfaceAt?.(x,z) ?? 0));
+  w.renderFlights = new StairField([path.flight, quay.flight]);
+  w.shelfRoadAt = (x, z, level) => road.support(x, z, level) || path.support(x, z, level) || quay.support(x, z, level);
+  for (const { points, width, h } of RETAINERS) {
     // (weathered, review r3: the damp at the foot follows the ramp's slope down the cutting, the coping's drip, mottle)
     const rampY = (x, z) => Y * Math.min(1, Math.max(0, (ROAD_RAMP.b[1] - z) / (ROAD_RAMP.b[1] - ROAD_RAMP.a[1])));
-    ways.add(brickWall([[xw, 66], [xw, 86.4]], { y0: 0, h: Y + 0.8, railing: 0, pierEvery: 5, t: 0.5, weather: { seed: 91 + Math.round(xw), foot: rampY, dv: 0.3, damp: 1.2 } }));
+    ways.add(brickWall(points, { y0: 0, h, railing: 0, pierEvery: 5, t: width, weather: { seed: 91 + Math.round(points[0][0]), foot: rampY, dv: 0.3, damp: 1.2 } }));
   }
-  ways.add(stairFlight(CLIFF_STAIR.a, CLIFF_STAIR.b, CLIFF_STAIR.width, 20, { floor: 0, side: 1 }));
+  // Masonry below the landing runs into the pier of the stair wall.
+  const landing = new THREE.Group();
+  const [x,z] = QUAY_HEAD[0], [x1,z1] = QUAY_HEAD[2];
+  ab(landing, E08M.brickDark(), x, -.035, z-.02, x1+.01, Y-.18, z1+.27, 1.45);
+  ab(landing, E08M.trim(), x-.08, Y-.26, z-.04, x1+.04, Y-.06, z1+.29, 1.45);
+  landing.add(balustrade([[78.6,85.5],[x,z+.18],[x,z1+.15],[x1,z1+.15]], Y));
+  ways.add(landing, quay.mesh, stairFlight(QUAY_RUN.a, QUAY_RUN.b, QUAY_RUN.width));
   // the bluff's crest east of the ramp (review r2, finding 10): its rock drawn on BLUFF_ART (bays and gullies behind
   // the line), and along its rim a broken line of outcrops — lumps of the same rock half sunk in the top, some leaning
   // out over the face — so the crest reads as a ragged edge, not a smooth band

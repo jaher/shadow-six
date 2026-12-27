@@ -245,9 +245,27 @@ The [survey](materials/ground.tsv) counts 99 cliff and 158 rock definitions on 3
 **Survey findings.** M11 uses single-piece turns. M14 has a bank of sand. E02 has a raised coping across its paved slope. In E04, check both the heap path and its blocked top edge. In E08 the harbour road and shore stair both have a missing half-metre row in the navigation height field at the landing. Check that change separately against Ansbach's walk and the escape timing.
 
 
+### Landings and stone staircases • pass 42
+
+The [31-map inventory](materials/grades.tsv) led to E08. Probe the paving in the renderer and the world independently. The holes at both entrances were underneath intact artwork. A walker heading straight for the other side would detour onto a wall or past the rock.
+
+| Place | Observed at b54ed119 | Change and evidence | Remaining review |
+| --- | --- | --- | --- |
+| E08 coal quay | 10 missing half-metre cells at z 66.25. Two brick walls were passable. | Bridge the missing 40 cm at the head. Match the supports at y 8, the brick tops at 8.8. Measure wheel ruts and crown on 2,005 points. | Long regular courses on the brick sides |
+| E08 shore | Six missing cells at z 74.25. A 40 cm rise at each navigation strip. | Support the landing, subdivide the visible run into 40 worn treads. Largest root step in the 30 Hz crossing falls to 30.1 mm. | Small boot errors during the blend onto and off the steps |
+| E08 terrace | Cut stone overlapped the side wall. The old descent started partway through the turn. | Hold the turn level up to x 81.5. Seat the rail ends on posts. Probe every tread on three lines. | Jagged distant bluff and repeating brick piers |
+| M12 west block | The divider closed the intended approach. A Green Beret approached S1 through its cheek. | Stop both roof walls before the turn. Open the connecting tile. Shorten the line-up at 70° to avoid the outer parapet. Keep the outside wall and solid stair. | Simple stucco and coping, seam where the two roof coverings meet |
+| M12 alley | On frame 104 of the Chromium descent the right ankle rose to the hip. The knee reached 5 cm through the rail. | Limit excess heel lift. Guide deep bends forward, including C1 and S6 on the run. Retain the ground check. Compare frames 101–108. | The neighbouring roof and sky in the isolated pose test need the full gameplay lighting pass |
+
+**Surface.** [Setts](materials/sources/setts.json) at 328 px/m and [granodiorite](materials/sources/granodiorite.json) at 356 px/m. Rebuild from the two Higgsfield sources with `python3 docs/materials/cuttings.py`. The sources cost 0 credits on the included lane. Last balance 976.33. Use sRGB colour, linear tangent normals and half-size linear AO and roughness with metal zero. Follow the actual distance along the cut and unfold the treads. Weld the spur. Bury the projection poles under the stones. Six WebPs add 957,036 bytes only on E08.
+
+**Budget.** Seven matched 1,280 × 720 Chromium Low views in alternating order, 840 readbacks per version. Median 8.7 → 8.9 ms (115 → 112 fps), p95 13.9 → 14.4 ms. At the shore landing 174 → 171 draws and 1,404,473 → 1,445,809 triangles. The highest texture allocation in this sample rises from 298 to 301 MiB. These are DGX figures. Fold layout checks use an emulated display. No physical phone timing.
+
+**Routes.** Checkpoint G originally failed after the change. Of four points tested on the terrace, the old corner could not start the climb back out. Three positions won. Use the nearest, (80.25, 86.3), and move the second and third waiting positions 50 cm into the shore cut. E08 wins in 1,689.37 s, then 1,693.50 and 1,692.32 s with jitter seeds 1 and 2. All six objectives, no detections or exposures. No change to guard logic, movement speed, detection rules or timers.
+
 ### Open reviews • 27 December
 
-- Test E08 landings, E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
+- Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
 - Capture knife contacts through approach, strike, release and landing, then compare bare head and headgear proportions against shoulder span in all postures. Keep M15, M16, M03 and M07 in the comparison.
 - Remove automatic playback freezes in guided and regular solution modes. Keep simulation time for patrols, fuse burns and movement. Test a muzzle-to-impact Sniper camera in both modes without introducing holds.
 - Check dunes, sand, scarps, boulders, water edges and the eight snow settings (M01–05, M07, E06–07). Audit roofs and façades together for repeating bays, slate, plaster, sheet metal, tile, wood and local repairs. Revisit vegetation, flowers, barrels, armour and vessels.
@@ -286,6 +304,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Face, uniform and stone studies | Two three-view head studies, two paired uniform studies and two mineral scans for upcoming passes. All six included. | 0 | 976.33 |
 
 ### Shot rotation
+
+42 follows the E08 shore, road, quay and Green Beret through the M12 west and alley stairs. Controls in M03, M08, M10 and M11. Next show the M03 shed and snow roof variations.
 
 41 shows M08 and M10 approaches, boots and banks. Compare the M03 shed, M11 landing, M14 drift and E02, E04 and E08 in the local gallery `/workspace/graphics-proof/41-ramps/`. Follow the harbour route and the half-track wheels next.
 
