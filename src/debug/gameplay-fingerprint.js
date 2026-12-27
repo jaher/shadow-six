@@ -28,8 +28,8 @@ function hasher() {
   };
 }
 const bytesOf = (ta) => new Uint8Array(ta.buffer, ta.byteOffset, ta.byteLength);
-const hashBytes = (ta) => { const h = hasher(); h.bytes(bytesOf(ta)); return h.hex(); };
-const hashStr = (s) => { const h = hasher(); h.str(s); return h.hex(); };
+export const hashBytes = (ta) => { const h = hasher(); h.bytes(bytesOf(ta)); return h.hex(); };
+export const hashStr = (s) => { const h = hasher(); h.str(s); return h.hex(); };
 
 /** Keys never followed: drawn objects, back references, caches. */
 const SKIP_KEY = /^(_|object3d$|mesh$|model$|world$|game$|scene$|visual$|vis$|library$|root$|group$|material$|geometry$|parent$|events$|brain$|ai$|physics$|body$|anim)/;

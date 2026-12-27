@@ -27,6 +27,7 @@ import { idleWarm } from '../engine/idle-warm.js';
 import { ROLE_NAMES } from '../ui/catalogue.js';
 import { CONFIG } from '../config.js';
 import { loadWalkthrough } from './solutions.js';
+import { matchesOrders, playOrders } from './solution-orders.js';
 import { normalizeWalkthrough } from './walkthrough-data.js';
 import { Director, FocusKeeper, SHOT_SPAN, freeRect } from './walkthrough-director.js';
 import { ActionHolds } from './action-hold.js';
@@ -303,7 +304,7 @@ export class SolutionReplay {
       this._frameNo++; // (the driver's sliced work counts per frame: makeDriver `frame`)
       g.events?.flushLate?.();
       this._frame(dt);
-      // a still screen (video mode's title and chapter cards): queued cache fills (engine/idle-warm.js), ≥ 1 a frame and
+      // a still screen (video mode's opening title and jumps): queued cache fills (engine/idle-warm.js), ≥ 1 a frame and
       // more while they take under IDLE_WARM_MS together (the title card warms a squad's ~150 fitted clips in a few s)
       if (idleWarm.pending && this._stillScreen?.()) idleWarm.runFor(IDLE_WARM_MS);
       // fast-forward: the view only every TURBO_VIEW_MS; the frames between just grant ticks (and wake the driver)
@@ -372,7 +373,12 @@ export class SolutionReplay {
   async _run(D) {
     let outcome = 'done', error = null;
     try {
-      await this.sol.solve(D, { ...this.sol.ctx, onStage: (id, title) => this._onStage(id, title) });
+      // A matching start has already been planned by the real solver. Only the inputs are cached.
+      // Custom rules, difficulty, geometry or spawns fall back to the live planner before tick zero.
+      const onStage = (id, title) => this._onStage(id, title);
+      this.usingOrders = matchesOrders(this.world, D.dt, this.sol.orders);
+      if (this.usingOrders) await playOrders(D, this.sol.orders, onStage, () => this.stopped);
+      else await this.sol.solve(D, { ...this.sol.ctx, onStage });
       // let the game's own end check run (the win screen), as the regression test does
       for (let i = 0; i < 600 && this.game.state === 'playing' && !this.stopped; i++) await D.wait(this.simDt);
     } catch (e) {
@@ -471,6 +477,24 @@ export class SolutionReplay {
 
   /** What the solution is waiting for now (the driver's until label, a sneak's gap), or null. */
   _onWait(label) { this.waitLabel = label || null; }
+
+  /** A planned tactical wait can last minutes of mission time (patrol gaps
+   * on M08). Count down to the next order in the existing caption. Never
+   * advance the game clock or change the viewer's chosen pace to show it. */
+  _waitClock() {
+    if (!this.usingOrders || !this.waitLabel || this.paused || this.pacer.turbo) return '';
+    const rows = this.sol.orders.rows;
+    let i = this._nextOrderIndex || 0;
+    while (i < rows.length && (rows[i][0] <= this.ticks || rows[i][1] !== 'order')) i++;
+    this._nextOrderIndex = i;
+    if (i >= rows.length) return '';
+    const seconds = Math.ceil((rows[i][0] - this.ticks) * this.simDt);
+    if (seconds < 8 && i !== this._counting) return ''; // short waits need no tag
+    if (this.world.commandos.some((c) => c.alive && (c._moving || c.vehicle?._moving || c.boat?._moving ||
+      c.pendingAbility || (c.currentAction && c.currentActionId !== 'distract')))) return '';
+    this._counting = i;
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  }
 
   /** The host's context a hold remembers (the walkthrough: the step on screen). */
   _holdMeta() { return {}; }
@@ -849,10 +873,12 @@ export class SolutionReplay {
     this._capAt = now;
     const st = this.stage;
     const head = st ? `Step ${st.id} · ${st.title}` : 'Solution replay';
+    const next = this._waitClock();
     let sub;
     if (this.pacer.turbo) sub = `⏩ fast-forward to step ${this.toMarker?.id ?? ''}…`;
     else if (this._flash && now < this._flash) sub = 'The replay is playing — Esc / STOP to take control';
     else if (this.lastCheckpoint && this.world.time - this.lastCheckpoint.t < 6) sub = `✔ ${this.lastCheckpoint.name}`;
+    else if (next) sub = `Next order in ${next} of game time`;
     else sub = this.lastOrder || '';
     if (this.paused) sub = `❚❚ paused${sub ? ' · ' + sub : ''}`;
     const key = head + '|' + sub;

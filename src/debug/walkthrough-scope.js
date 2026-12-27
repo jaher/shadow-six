@@ -301,8 +301,8 @@ export class ScopeShow {
   frame(dt) {
     if (!this.on) return;
     const wk = this.wk, p = wk.pacer, S = SCOPE_SHOW, k = this.k;
-    // (a jump, a scrub, a skipped wait; a chapter card holding the clock: the scope is not left frozen up)
-    if (p.turbo || wk.stopped || wk._held?.()) { this.end(); return; }
+    // A chapter caption can overlap the shot. Keep aiming through it.
+    if (p.turbo || wk.stopped || wk._introOn) { this.end(); return; }
     const still = wk.paused;
     if (!still) this.s += Math.min(dt, 0.1);
     const seg = this.seg, t = this.world.time;

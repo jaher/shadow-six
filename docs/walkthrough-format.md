@@ -2,17 +2,35 @@
 
 Debug mode's **WATCH WALKTHROUGH** plays a mission's scripted solution live in the game, as a guided film: a camera
 director frames each moment, a caption panel narrates who does what and why, and a chapter card opens each stage. It
-reads two files per mission, both in `tools/solutions/`:
+uses two authored files and a generated order schedule under `tools/solutions/`.
 
 | File | Who writes it | What it holds |
 |---|---|---|
 | `mNN.solution.mjs` | the solution | `STAGES` + `solve(D, ctx)` (driver API: `tools/solutions/driver.mjs`). Stage ids and `D.checkpoint('<id> …')` calls are the anchors the walkthrough hangs on. |
 | `mNN.walkthrough.mjs` | the solution's author too | chapter titles, one narration step per checkpoint, optional camera and cone cues. Text only: no game code, no imports needed. |
+| `orders/mNN.mjs` | `record-orders.mjs` | Orders, wait cues, chapters and checkpoints indexed by simulation tick. |
 
 **Nothing else to register.** Video mode lists every mission that has a `mNN.solution.mjs`; the walkthrough file is
 picked up next to it (the dev server lists the folder, the web build bundles every `*.solution.mjs` /
 `*.walkthrough.mjs` it finds). A solution without a walkthrough file still plays, with the stage titles and the
 checkpoint names as captions. A mission without a solution shows "No walkthrough yet".
+
+### Keeping both playback modes moving
+
+After changing a solution or the map it plays on, run `node tools/solutions/record-orders.mjs m03` with the
+affected mission IDs. Run it again with `--check` to compare the files against a fresh browser solve. Use
+`all` to verify the complete set. The recorder requires a win with zero detections and zero exposures.
+Review the new orders and play the mission before committing them.
+
+Both modes load only the selected mission’s inputs. At a matching start they issue each click to the live
+unit on the original simulation tick. The game still runs every movement, patrol, action, fuse and sight check.
+If the schedule is missing or the initial layout, rules or spawns differ, the solver plans live.
+Live searches can still take time on custom starts.
+
+The opening title waits for Start. Chapter captions then stay on screen while the action continues.
+During a long wait for a patrol, the timer shows mission time until the next order. Manual speed and
+pause remain under player control. AUTO can use spare frame time to advance quiet stretches faster,
+then slows for an action, a trap or an explosion.
 
 Check a file with `node tests/unit/run.mjs walkthrough` (it validates every `*.walkthrough.mjs` against its solution
 and its mission). Format version: **1** (stable; new fields will only ever be optional).

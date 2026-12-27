@@ -76,11 +76,13 @@ const validId = (id) => typeof id === 'string' && /^[a-z]\d{2}[a-z0-9_-]*$/.test
 export async function loadSolution(id) {
   await loadCatalog();
   if (!hasSolution(id) || !validId(id)) throw new Error(`no saved solution for ${id}`);
-  const [mod, driver, drive] = await Promise.all([
+  const [mod, driver, drive, orders] = await Promise.all([
     import(`../../tools/solutions/${id}.solution.mjs`), import('../../tools/solutions/driver.mjs'), import('../abilities/drive.js'),
+    // Optional, disposable input schedule. A new mission or an unavailable file still plays via solve().
+    import(`../../tools/solutions/orders/${id}.mjs`).then((f) => f.default).catch(() => null),
   ]);
   if (typeof mod.solve !== 'function') throw new Error(`${id}.solution.mjs exports no solve()`);
-  return { id, solve: mod.solve, stages: (mod.STAGES || []).map(([sid, title]) => ({ id: sid, title })), makeDriver: driver.makeDriver,
+  return { id, solve: mod.solve, orders, stages: (mod.STAGES || []).map(([sid, title]) => ({ id: sid, title })), makeDriver: driver.makeDriver,
     SolutionAborted: driver.SolutionAborted, ctx: { boardPoint: drive.boardPoint } };
 }
 

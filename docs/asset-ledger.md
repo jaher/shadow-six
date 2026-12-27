@@ -279,11 +279,24 @@ The [31-map inventory](materials/grades.tsv) led to E08. Probe the paving in the
 Rejected trials remain visible in the local gallery. The first had sharp exposed triangular bays. The second still broke the edge. The third closed it but lacked wind relief in the shaded slope. A low camera later caught a narrow view through the vent snow. Carry the verge 52 mm further over the slate. Compare the controls, rolls, contact sheets and original pixels at `/workspace/graphics-proof/43-eaves/`.
 
 
+### Playback • pass 44
+
+F9 plays the original orders. F8 presents the same run with captions and camera direction. The comparison uses the original E08 crossing at 1×, Firefox on M03 and a fixed 30 Hz presentation clock for both modes on all 30 solutions. The controls measure old pauses. The order and checkpoint reference comes from a fresh run of each solver on the current maps.
+
+| Subject | Before | Change | Still worth checking |
+| --- | --- | --- | --- |
+| E08 Noor crossing | The free camera still worked during a search for a safe swimming route. | Load the matching orders on demand and swim in real game time. | Custom layouts or rules can still need the live search. |
+| M03 opening and M08 village | Reading a chapter stopped the world. It was hard to tell a patrol wait from a stalled clock. | Let the actors and guards continue under the caption. Show a countdown during long quiet gaps. | At manual 1× an actual patrol wait can take minutes. AUTO depends on the time left after drawing. |
+| M21 patrol | A repeated wait label cancelled its own time-lapse on each recheck. | Resolve the label once per simulation tick. Slow down for action. | Keep the later Sniper camera independent of this clock. |
+| Browser and map variants | The first Firefox run missed an exact key because of rounding. | Quantize the measured spawn and hull fields for comparison. Retain the map layers, settings and seed. | Compare regenerated input lists after scenery, driver or route changes. |
+
+Local evidence in `/workspace/graphics-proof/44-clocks/` includes the rejected Firefox run, pause controls, clocks by mission and the E08 comparison.
+
 ### Open reviews • 27 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
 - Capture knife contacts through approach, strike, release and landing, then compare bare head and headgear proportions against shoulder span in all postures. Keep M15, M16, M03 and M07 in the comparison.
-- Remove automatic playback freezes in guided and regular solution modes. Keep simulation time for patrols, fuse burns and movement. Test a muzzle-to-impact Sniper camera in both modes without introducing holds.
+- Time the Sniper camera from muzzle to impact in guided and regular playback without introducing holds.
 - Check dunes, sand, scarps, boulders, water edges and the eight snow settings (M01–05, M07, E06–07). Audit roofs and façades together for repeating bays, slate, plaster, sheet metal, tile, wood and local repairs. Revisit vegetation, flowers, barrels, armour and vessels.
 - Compare existing and revised light shafts, material maps, planar reflections, atmospheric perspective and close-only depth of field. Keep tactical markers, sight cones and silhouettes sharp. Compare frame time and memory on both wide and fold layouts. Keep the before, rejected and accepted frames.
 - Use the new Higgsfield face and costume studies across the 120 human entries. Follow the hat, skin, hair, clothing, hand and equipment registers through all distances. Ten nonhuman models have their own geometry.
@@ -320,8 +333,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Face, uniform and stone studies | Two three-view head studies, two paired uniform studies and two mineral scans for upcoming passes. All six included. | 0 | 976.33 |
 | Harbour stones | E08 setts and granodiorite. Two included jobs. | 0 | 976.33 |
 | Winter roofs | One crust scan, three barn studies and two Sniper jaw views for the next rig review. Six included jobs. | 0 | 976.33 |
+| Façade references | Paris standing seam zinc and limewash, two included studies. Raw borders need correction before use. | 0 | 976.33 |
 
 ### Shot rotation
+
+44 follows the E08 crossing through a planner stop, compares captions and manual pause on the M03 river and checks progression under free camera movement. Next inspect the M02 store fence, alpine rails, warm-climate yards and Paris boundaries. Then compare stacked crates, drums and casks before returning to actors.
 
 43 covers the M03 shed and cupola, M01 guard post, M02 stores, M04 villa, M05 cable station, M07 harbour, E06 houses and E07 hotel. Next show solution progress in motion and compare weapon carry and contact between several characters.
 

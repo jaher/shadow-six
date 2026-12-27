@@ -40,6 +40,8 @@ export const AUTO_PACE = Object.freeze({
    * (PerfCeiling.rateFor) up to this, eased in and out like any other speed.
    */
   skipMax: 24,
+  /** AUTO only, when a long, uneventful stretch is known in advance. */
+  scheduledMax: 60,
   /** The films' cruise (walk 4×, crawl 8×, idle 16×) under the 4× ceiling, and above it while the frame rate holds. */
   cruise: Object.freeze({ walk: 4, crawl: 4, idle: 4 }),
   turboCruise: Object.freeze({ walk: 4, crawl: 6, idle: 8 }),
@@ -91,7 +93,7 @@ export const EVENT_WINDOWS = Object.freeze({
 });
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const LOG_MIN = Math.log2(AUTO_PACE.min), LOG_MAX = Math.log2(AUTO_PACE.skipMax);
+const LOG_MIN = Math.log2(AUTO_PACE.min), LOG_MAX = Math.log2(AUTO_PACE.scheduledMax);
 /** Is commando `c` aboard a vehicle that is going somewhere (rowed, driven: a goal or a route; turning on the spot too)? */
 export const underWay = (c) => { const v = c?.vehicle; return !!v && !v.removed && !!(v.goal || v.path); };
 const ALERT_RE = /^(ALERT|COMBAT|SEARCH|INVESTIGATE|ALARM)/;
@@ -126,12 +128,15 @@ export function readTime(text) {
 /**
  * The speed AUTO wants now. `sig`: a PaceSensor.sample(); `o`: {ceiling (4, or up to 8 while the frame rate holds),
  * reading (wall s left to read the caption), climax (the last chapter is on), skip (a skipped true wait: its
- * time-lapse speed, up to skipMax — the cruise of the wait; every ease below still applies: a guard walking onto a
+ * time-lapse speed, normally up to skipMax, higher with clearFor seconds to the next scheduled input; every ease below still applies: a guard walking onto a
  * trap brings it down as smoothly as any other moment)}. Returns {rate, why}.
  */
 export function paceTarget(sig = {}, o = {}) {
   const P = AUTO_PACE;
-  const skip = o.skip > 0 ? clamp(o.skip, P.min, P.skipMax) : 0;
+  // Give the spring over a second of wall time to return to ordinary lapse
+  // speed before the next order. Live events below always take precedence.
+  const capAhead = Number.isFinite(o.clearFor) ? clamp((o.clearFor - 6) * 0.8, P.skipMax, P.scheduledMax) : P.skipMax;
+  const skip = o.skip > 0 ? clamp(o.skip, P.min, capAhead) : 0;
   const ceil = skip || clamp(o.ceiling ?? P.max, P.min, P.turboMax);
   const cruise = ceil > P.max ? P.turboCruise : P.cruise;
   const motion = sig.motion || 'idle';
@@ -174,7 +179,7 @@ export class AutoPace {
    */
   step(target, dt, max = AUTO_PACE.turboMax) {
     const P = AUTO_PACE;
-    const g = Math.min(Math.log2(clamp(target, P.min, P.skipMax)), Math.log2(clamp(max, P.min, P.skipMax)));
+    const g = Math.min(Math.log2(clamp(target, P.min, P.scheduledMax)), Math.log2(clamp(max, P.min, P.scheduledMax)));
     this.target = 2 ** g;
     if (!(dt > 0)) return this.rate;
     if (g < this.x - 0.03) this.hold = P.upHold;

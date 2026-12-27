@@ -66,7 +66,7 @@ export const SKIP_TICK_MS = 16;
 export const SKIP_VIEW_MS = 66;
 /**
  * A skipped true wait is a time-lapse drawn every frame (user 2026-10-22, M2: "why the boat doesnt flow smoothly" —
- * its skips were drawn 4-12 times a second): as fast as the frame allows, up to AUTO_PACE.skipMax — the ticks of a frame
+ * its skips were drawn 4-12 times a second): as fast as the frame allows. The ticks of a frame
  * get what its draw leaves of its vsync slot, or of a LAPSE_FRAME_MS frame (≥ 30 fps with the solution's plan slices on top) — eased in and out like any
  * other speed (_autoBudget).
  */
@@ -355,12 +355,12 @@ export class Walkthrough extends SolutionReplay {
     this.onJumpBack = o.onSkip || null;
     this.onExit = o.onExit || null;
     const outer = this.isFrozen;
-    this.isFrozen = () => outer() || this._held();
+    this.isFrozen = () => outer() || !!this._introOn;
     this.wt = normalizeWalkthrough(wtFile, { id: sol.id, stages: sol.stages, missionTitle: game.missionDef?.title });
     this.markers = this._buildMarkers();
     this.markerIndex = -1;
     this.chapterId = null;
-    this._blastWarm = null;   // the last chapter card's path warm-up tasks (_chapterCard)
+    this._blastWarm = null;   // warm path code behind the title or a jump
     this.doneCps = [];
     this.step = null;
     this.stepWall = performance.now();
@@ -429,12 +429,13 @@ export class Walkthrough extends SolutionReplay {
   /** Settings a reload (jump back) carries over. */
   get settings() { return { speed: this.speedSetting, captions: this.captions, skipWaits: this.skipWaits, free: this.free, barHidden: this.barHidden }; }
 
+  /** The caption is on screen. Only the opening title waits for Start. */
   _held() {
     return !!this.hold && !this.pacer.turbo && performance.now() < this.hold.until;
   }
 
   _animScale() {
-    if (this.pacer.paused || this._held() || this._thinking) return 0;
+    if (this.paused || this.isFrozen() || this._thinking) return 0;
     return this.pacer.turbo ? 8 : this.pacer.speed * this.pacer.boost;
   }
 
@@ -465,7 +466,8 @@ export class Walkthrough extends SolutionReplay {
   start() {
     const w = this.world;
     const on = (name, fn) => w.events?.on?.(name, fn);
-    // (the title card, a held chapter card, a jump: still screens — the HD upgrades go on at the briefing's pace there)
+    // The title and jumps have spare frames for work that could hitch during play.
+    // Keep the chapter captions over live action, with the normal moving-view budget.
     this._still = () => this._stillScreen();
     this.game.stillScreen = this._still;
     this._offs = [
@@ -503,6 +505,10 @@ export class Walkthrough extends SolutionReplay {
       this._jumpFrom = -1;
     }
     if (this.showIntro) { this._introOn = true; this.hold = { until: performance.now() + 1e9, kind: 'intro' }; }
+    if (this.showIntro || this.toMarker || this._seekT != null) {
+      this._blastWarm = blastPathTasks(w);
+      for (const t of this._blastWarm) idleWarm.add('blast paths', () => { if (this.world === w) t(); });
+    }
     const done = super.start(); // (runs the solution up to its first tick: stage A starts in here)
     // (the run's measured length completes the timeline — this viewing's bar, and the next one's from the
     // start. Only a run that played to the win measures it: the replay promise also resolves for a stopped,
@@ -559,7 +565,7 @@ export class Walkthrough extends SolutionReplay {
     this._endSkip();
     this.chapterId = id;
     this._tlMark('stage', id, this.world.time);
-    // AUTO: a chapter starts at 1× (after its card); the last one's blast and escape are the climax
+    // AUTO: a chapter starts at 1× under its caption; the last one's blast and escape are the climax
     this._lastChapterT0 = this.wt.chapters[this.wt.chapters.length - 1]?.id === id ? this.world.time : null;
     if (this.auto && !this.pacer.turbo) this._autoReset(1);
     this._marker('stage', id);
@@ -808,8 +814,9 @@ export class Walkthrough extends SolutionReplay {
     // play again: no cut, the speed goes on from there
     // (a time-lapse is worth it only well above the play's speed: a moment near — a trap 4 s off — plays on instead)
     const lapseB = this._autoBudget(true);
-    const lapse = Math.max(ceiling, Math.min(AUTO_PACE.skipMax, this.autoCeiling.rateFor(lapseB * FIT_SHARE, this._slotMs(lapseB))));
-    const ts = quiet ? paceTarget(sig, { skip: lapse, reading: 0, climax }) : null;
+    const clearFor = quiet ? this._scheduledLead() : 0;
+    const lapse = Math.max(ceiling, Math.min(AUTO_PACE.scheduledMax, this.autoCeiling.rateFor(lapseB * FIT_SHARE, this._slotMs(lapseB))));
+    const ts = quiet ? paceTarget(sig, { skip: lapse, clearFor, reading: 0, climax }) : null;
     // (hysteresis: a time-lapse starts from 1.5× the play's own speed and goes on down to 1.1× it — a speed hovering
     // round one threshold must not start and stop it every second, its tag and the camera's cut to the wait with it)
     const play = Math.min(ceiling, AUTO_PACE.max);
@@ -941,7 +948,22 @@ export class Walkthrough extends SolutionReplay {
     return super._pause();
   }
 
+  /** Seconds before the next input, checkpoint, or stage. A fast time-lapse
+   * still requires an idle squad, no active action or imminent moment, and
+   * the host budget to draw every frame. Ordinary play never uses this. */
+  _scheduledLead() {
+    if (!this.usingOrders || !this.auto || this.free || !this.waitLabel) return 0;
+    const rows = this.sol.orders.rows;
+    let i = this._nextCue || 0;
+    while (i < rows.length && (rows[i][0] <= this.ticks || rows[i][1] === 'wait')) i++;
+    this._nextCue = i;
+    return i < rows.length ? (rows[i][0] - this.ticks) * this.simDt : 0;
+  }
+
   _step() {
+    // Resolve a cleared label before the next tick. An immediate recheck
+    // with the same label in this tick is still the same patrol wait.
+    if (this.usingOrders && this._skip && !this.waitLabel) this._endSkip();
     const r = super._step();
     if (r) this._workEnd = performance.now(); // (no tick may run now: this frame's ticks and look-ahead end here)
     return r;
@@ -967,6 +989,12 @@ export class Walkthrough extends SolutionReplay {
 
   _onWait(label) {
     super._onWait(label);
+    if (this.usingOrders && this._skip) {
+      // M21 checks the same guard repeatedly, clearing and reasserting the
+      // wait in one tick. Restarting AUTO each time held a 94 s gap at 1×.
+      if (!label) return;
+      if (label !== this._skip.label) this._endSkip();
+    }
     if (!label) { // (the wait is over: the ticks of this frame stop here, the play goes on at AUTO's pace)
       this._waitEndT = this.world.time; // (a look-ahead started now, after a skipped one: _thinkGrace)
       this._endSkip();
@@ -1526,7 +1554,7 @@ export class Walkthrough extends SolutionReplay {
 
   nextStep() {
     if (!this.wt.steps.length) { const k = this.wt.chapters.findIndex((c) => c.id === this.chapterId); const c = this.wt.chapters[k + 1]; return c ? this.jumpChapter(c.id) : false; }
-    if (this.hold && this._held()) { this.hold = null; return true; } // a chapter card: on with the play
+    if (this.hold && this._held()) { this.hold = null; return true; } // dismiss the chapter caption
     const i = this.stepIndex;
     return this.jumpStep(Math.max(0, i + 1));
   }
@@ -1590,10 +1618,9 @@ export class Walkthrough extends SolutionReplay {
     this._syncBar();
   }
 
-  /** The title card, a chapter card held on screen, or a jump's fast-forward: nothing plays that a 20–40 ms frame
-   *  would show (a jump to a later chapter drains the queue on its way: the bodies built ahead are there when it lands). */
+  /** Cache work may take a whole frame behind the opening title or a jump. */
   _stillScreen() {
-    return this.pacer.turbo || this._introOn || (this.hold?.kind === 'chapter' && this._held());
+    return this.pacer.turbo || !!this._introOn;
   }
 
   _chapterCard() {
@@ -1601,13 +1628,6 @@ export class Walkthrough extends SolutionReplay {
     if (!c) return;
     this.hold = { until: performance.now() + Math.min(5200, 2400 + (c.say || '').length * 22), kind: 'chapter' };
     this._capKey = null;
-    // (the card is a still screen: the path code a blast runs — labelling floods, patched layers, long searches — run on
-    // a scratch copy of the grid there, so a blast in the chapter finds it compiled: world/path-warm.js. In small tasks,
-    // a few a frame; a newer card's warm-up drops what is left of the last one)
-    const w = this.world;
-    this._blastWarm?.cancel();
-    this._blastWarm = blastPathTasks(w);
-    for (const t of this._blastWarm) idleWarm.add('blast paths', () => { if (this.world === w) t(); });
   }
 
   _flashMsg(text, ms = 3500) {
@@ -1826,8 +1846,9 @@ export class Walkthrough extends SolutionReplay {
     const wt = this.wt, ch = wt.chapters.find((c) => c.id === chId);
     const chapterMode = this._held() && this.hold?.kind === 'chapter' && ch;
     const n = wt.steps.length;
-    let pos = st ? `${st.cp} · ${wt.steps.indexOf(st) + 1}/${n}` : ch ? `${ch.id}` : '';
-    pos += ` · ${fmtTime(this.world.time)}`;
+    const stepPos = st ? `${st.cp} · ${wt.steps.indexOf(st) + 1}/${n}` : ch ? `${ch.id}` : '';
+    const next = chapterMode ? '' : this._waitClock();
+    const pos = stepPos + ' · ' + fmtTime(this.world.time) + (next ? ' · next ' + next : '');
     let status = '';
     if (this._skip) status = `⏩ waiting: ${waitText(this._skip.label)}`;
     else if (this.pacer.turbo) {
@@ -1847,10 +1868,9 @@ export class Walkthrough extends SolutionReplay {
     else if (st === this.step && this.beat?.say) { say = this.beat.say; who = st?.who || []; }
     else if (st) { say = st.say; who = st.who; }
     else say = this.lastOrder || '';
-    // AUTO: a new caption is read at no more than 2.5×, from when it shows with the clock running (a card holds the clock
-    // itself; a fast-forward's captions are not read)
+    // A fresh step gets reading time once the chapter caption clears. AUTO plays the caption at 1×.
     if (st && !this._held() && !this.pacer.turbo && say !== this._readSay) { this._readSay = say; this._readUntil = performance.now() + readTime(say) * 1000; }
-    const key = [head, pos.replace(/ · \d+:\d\d$/, ''), status, say, who.join(), chapterMode ? 1 : 0, Math.floor(this.world.time)].join('|');
+    const key = [head, stepPos, status, say, who.join(), chapterMode ? 1 : 0, Math.floor(this.world.time) + '/' + next].join('|');
     if (key === this._capKey) return;
     // only the clock moved on (a second of game time): its text in place — the same caption, not rebuilt every second
     // (each rebuild was a handful of elements, their styles and layout made anew: steady garbage in the page's heap)
@@ -1964,6 +1984,7 @@ export class Walkthrough extends SolutionReplay {
     if (this._released) return;
     super._release();
     if (this.game.stillScreen === this._still) this.game.stillScreen = null;
+    this._blastWarm?.cancel();
     clearTimeout(this._introTimer);
     clearTimeout(this._scopeWarmT);
     this.scope.detach();

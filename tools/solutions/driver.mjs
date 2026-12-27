@@ -295,7 +295,7 @@ export function makeDriver(world, { step, dt = 1 / 60, log = console.log, quiet 
       for (;;) {
         const r = it.next();
         if (r.done) { done = true; return r.value; }
-        if (pause && performance.now() - t0 > PLAN_SLICE_MS) { around?.leave(); await pause(); halt(); around?.enter(); t0 = sliceNew(); }
+        if (pause && performance.now() - t0 > PLAN_SLICE_MS) { around?.leave(); await pause(); halt(); around?.enter(); t0 = resumeSlice(); }
       }
     } finally {
       if (!done) it.return?.(); // (aborted between slices: the plan's own finally blocks put back what it set)
@@ -412,13 +412,19 @@ export function makeDriver(world, { step, dt = 1 / 60, log = console.log, quiet 
     if (f !== sliceFrame) { sliceT0 = performance.now(); sliceFrame = f; }
     return sliceT0;
   };
-  const sliceNew = () => { if (!frame) sliceT0 = performance.now(); else sliceStart(); return sliceT0; };
+  // A jump or AUTO can fit another slice in this same frame. Once granted,
+  // start its budget here. Reusing the exhausted one asked for a promise at
+  // every yield (millions of them on M21). Ticks still share a frame's budget.
+  const resumeSlice = () => {
+    sliceFrame = frame?.() ?? null;
+    return (sliceT0 = performance.now());
+  };
   const tick1 = async () => {
     halt(); if (side.length) runSide();
     const f0 = frame ? (sliceStart(), sliceFrame) : null, t0 = performance.now();
     const r = step(); if (r && typeof r.then === 'function') await r; halt(); if (watch) watchTick();
     if (frame && frame() === f0) sliceT0 += performance.now() - t0; // (a tick in this frame: not the slice's work)
-    sliceNew();
+    if (frame) sliceStart(); else resumeSlice();
   };
   // parallel flows (D.parallel): two parties ordered at once, each in its own async flow. The world steps once every
   // flow waits on a tick (a barrier), so each flow's waits are driven by the same ticks, in a fixed order (the order the
@@ -500,6 +506,11 @@ export function makeDriver(world, { step, dt = 1 / 60, log = console.log, quiet 
       if (noting) waiting.push(noting);
       onWait?.(noting ?? topWait());
     },
+    /** Recorded inputs already carry every wait label. Advance through the
+     * same gated, exposure-checked ticks without inventing extra captions. */
+    async waitTicks(n) {
+      for (let i = 0; i < n; i++) await tick();
+    },
     async wait(sec) {
       const n = Math.round(sec / dt), said = sec >= 2 && !!onWait; // (a timer of 2 s or more is a wait too: video mode skips it)
       const l = `a ${+sec.toFixed(1)} s pause`;
@@ -536,7 +547,7 @@ export function makeDriver(world, { step, dt = 1 / 60, log = console.log, quiet 
       throw new Error(`timeout ${maxSec}s waiting ${label}`);
     },
     /** a player order (commando.issue); throws with the refusal text when the game refuses it */
-    order(role, o) {
+    order(role, o, quietCue = !!noting) {
       halt();
       const u = D.c(role) || D.get(role);
       if (!u.issue(o)) {
@@ -544,7 +555,7 @@ export function makeDriver(world, { step, dt = 1 / 60, log = console.log, quiet 
         throw new Error(`order refused ${role} ${JSON.stringify({ ...o, target: tgt })}: ${JSON.stringify(u.lastRefusal?.text ?? null)}`);
       }
       // (an order given while a waitNote stands — a sneak's futile leg, planned again — is part of that wait: `quiet`)
-      onOrder?.(role, u, o, noting ? { quiet: true } : undefined);
+      onOrder?.(role, u, o, quietCue ? { quiet: true } : undefined);
       return true;
     },
     ability(role, id, target) { return D.order(role, { type: 'ability', id, target: target ?? D.c(role) }); },
@@ -916,7 +927,7 @@ export function makeDriver(world, { step, dt = 1 / 60, log = console.log, quiet 
      */
     async breathe() {
       if (!pause || performance.now() - sliceStart() <= PLAN_SLICE_MS) return;
-      await pause(); halt(); sliceNew();
+      await pause(); halt(); resumeSlice();
     },
     /**
      * A side task while the solution goes on with something else: `fn` is called every tick (before it runs) until it
