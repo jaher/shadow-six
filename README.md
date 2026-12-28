@@ -230,8 +230,15 @@ URL parameters:
 | --- | --- |
 | `?mission=m01` | Skip the title screen and load a mission (`m01`–`m21`; `m00` is the sandbox). |
 | `?preset=low\|medium\|high\|ultra` | Rendering quality preset. |
+| `?graphics` | Choose a GPU preference and quality before the game starts. Combine with a direct link such as `?mission=m15&graphics`. |
+| `?renderer=auto\|webgl2\|low-power` | Prefer the fast GPU, use the system default or prefer the power-saving GPU. The browser decides which device it can use. |
 | `?test=1` | Test mode: the simulation only advances through `window.__game.advance(s)`. |
 | `?debug` | Debug mode: the DEBUG LEVEL SELECT instead of the title (see [Debug mode](#debug-mode)). `?debug=cones` also shows every vision cone. |
+
+From the title menu, **Options → Video options → Restart in graphics setup** opens the same panel. The choice applies to
+this launch. The game renders in WebGL 2, including the depth and stencil buffers used for the map and vision cones.
+The optional WebGPU check reports browser support and releases its test device. If WebGL 2 is blocked, close other 3D
+tabs or enable browser graphics acceleration, then use **Try again**.
 
 ## Debug mode
 

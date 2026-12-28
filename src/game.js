@@ -134,7 +134,7 @@ function settleWithin(p, ms) {
 export class Game {
   /**
    * @param {HTMLElement} container element that receives the canvas (#view)
-   * @param {{manualTick?: boolean, preset?: string, hudRoot?: HTMLElement, preserveDrawingBuffer?: boolean}} [opts]
+   * @param {{manualTick?: boolean, preset?: string, hudRoot?: HTMLElement, preserveDrawingBuffer?: boolean, surface?: object}} [opts]
    */
   constructor(container, opts = {}) {
     this.container = container;
@@ -162,7 +162,7 @@ export class Game {
 
     /** Player options (§2.3, §5, §6.8). activePause: orders allowed while paused (⚑ option, off = faithful). */
     this.options = { activePause: false, edgeScroll: true, edgeScrollOverHud: true, warnings: true, cheats: false, ...(opts.options || {}) };
-    this.renderer = new Renderer(container, { preset: opts.preset, preserveDrawingBuffer: opts.preserveDrawingBuffer });
+    this.renderer = new Renderer(container, { surface: opts.surface, preset: opts.preset, preserveDrawingBuffer: opts.preserveDrawingBuffer });
     /** Multi-view camera rig (§2.3); `cameraController` is its active view. */
     this.cameraRig = new CameraRig({ domElement: this.renderer.domElement, uiScale: () => this.hud?.uiScale || 1, hudTop: () => this.hud?.topBarHeight || 0 });
     this.cameraRig.edgeScroll = this.options.edgeScroll;

@@ -209,7 +209,7 @@ function keepPixelStoreKnown(r) {
 export class Renderer {
   /**
    * @param {HTMLElement} container element the canvas is appended to
-   * @param {{preset?: string, toneMapping?: string, exposure?: number, preserveDrawingBuffer?: boolean}} [opts]
+   * @param {{preset?: string, toneMapping?: string, exposure?: number, preserveDrawingBuffer?: boolean, surface?: {canvas: HTMLCanvasElement, powerPreference: WebGLPowerPreference}}} [opts]
    */
   constructor(container, opts = {}) {
     this.container = container;
@@ -217,8 +217,9 @@ export class Renderer {
     this.preset = QUALITY_PRESETS[this.presetName] || QUALITY_PRESETS.high;
 
     const r = new THREE.WebGLRenderer({
+      canvas: opts.surface?.canvas,
       antialias: false, // AA is done in post (FXAA/SMAA)
-      powerPreference: 'high-performance',
+      powerPreference: opts.surface?.powerPreference || 'high-performance',
       preserveDrawingBuffer: !!opts.preserveDrawingBuffer,
       stencil: true, // split views draw the two cone bands directly to the canvas
     });

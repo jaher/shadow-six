@@ -1,5 +1,6 @@
 /**
  * Boot: WebGL check → Game → preload assets (loading screen) → title screen.
+ * ?graphics opens graphics setup before renderer creation.
  * URL params: ?test=1 (manual ticking + window.__game), ?mission=<id> (skip title), ?preset=low|medium|high|ultra,
  * ?debug[=…] (debug level select + quick keys + info HUD, debug/debug-mode.js; `?debug&mission=m05` deep-links,
  * `?debug&walkthrough=m03[&speed=4|auto]` opens video mode on its title card; no speed: AUTO).
@@ -16,16 +17,12 @@ import { installOfflineCache } from './engine/offline-cache.js';
 import { installDeployCheck } from './engine/deploy-check.js';
 import { PRESET_CHOSEN_KEY, bootPreset, gpuName, mobilePreset } from './engine/device.js';
 import { touchFirst } from './ui/touch.js';
+import { prepareGraphics } from './ui/graphics-setup.js';
 import { loadOptions } from './ui/ui-config.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.get('test') === '1';
 const $ = (id) => document.getElementById(id);
-
-function webglOk() {
-  // No probe context here: a throwaway context triggers CONTEXT_LOST warnings when collected.
-  return typeof window.WebGL2RenderingContext === 'function';
-}
 
 function setLoading(p, text) {
   const fill = $('loading-fill');
@@ -122,10 +119,7 @@ function buildTitle(game) {
 }
 
 async function boot() {
-  if (!webglOk()) {
-    setLoading(0, 'WebGL 2 is required.');
-    return;
-  }
+  const display = await prepareGraphics(params, TEST);
   // ?debug: installed before the Game so its key listener runs ahead of the HUD's (nothing exists without the param)
   let storage = null;
   try { storage = window.localStorage; } catch { storage = null; }
@@ -133,9 +127,10 @@ async function boot() {
   // phones / tablets start on a mobile preset (engine/device.js); the GPU name refines it once the context exists
   let chosen = false;
   try { chosen = localStorage.getItem(PRESET_CHOSEN_KEY) === '1'; } catch { /* private mode */ }
-  const dev = { param: params.get('preset'), touch: touchFirst(), options: { ...loadOptions(), presetChosen: chosen } };
+  const dev = { param: display.quality === 'auto' ? null : display.quality, touch: touchFirst(), options: { ...loadOptions(), presetChosen: chosen } };
   const game = new Game($('view'), {
     manualTick: TEST,
+    surface: display,
     preset: bootPreset(dev) || undefined,
     preserveDrawingBuffer: TEST,
     hudRoot: $('hud'),

@@ -190,6 +190,16 @@ function detail(r, pane) {
 export function openGroup(hud, group) {
   const kit = hud.kit;
   const rows = groupRows(group).map(([k, l, kind]) => (k === 'rule' ? { kind: 'rule' } : optionRow(hud, k, l, kind)));
+  if (!hud.world && group === 'VIDEO OPTIONS') {
+    rows.push({ label: 'RESTART IN GRAPHICS SETUP', onSelect: () => {
+      // A title-screen action only. Never offer to reload during an operation.
+      if (hud.world) return;
+      const url = new URL(location.href);
+      url.hash = 'graphics';
+      history.replaceState(history.state, '', url.href);
+      location.reload();
+    } });
+  }
   rows.push({ kind: 'rule' }, { label: '(R)ESET TO DEFAULTS', onSelect: () => resetGroup(hud, group) }, { label: 'EXIT', onSelect: () => kit.pop() });
   kit.open({
     id: `opt-${group}`, title: group, bg: hud.world ? 'mission' : 'frontend', className: 'mk-options mk-optsub', rows, detail, colw: 420,
