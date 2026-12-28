@@ -4,13 +4,14 @@
 // once, on a body that is still cross-fading out of the old pose, so the gun popped (a No.4 stood vertical for ~6
 // frames after a prone shot). Runs after every other weapon post-solve of a character (charkit update): when the
 // placement key changes (parent bone, or the runtime's own h._wKey), the gun is blended in character-root space from
-// where it was last drawn to its new placement over DUR seconds.
+// where it was last drawn to its new placement over DUR seconds. A slung long gun also has a short reach to its clip.
 import * as THREE from 'three';
 import { guideStock, holdsStock } from './commandos_a/prone-stock.js';
 import { drawArc, hasRifleSling } from './pack-fit.js';
 import { restStock } from './enemies/stock-rest.js';
 
 export const DUR = 0.25;
+const REACH = .14; // hand travels to the clip while the actor is already dropping
 const _inv = new THREE.Matrix4(), _m = new THREE.Matrix4();
 const _pa = new THREE.Vector3(), _qa = new THREE.Quaternion(), _sa = new THREE.Vector3();
 const _pb = new THREE.Vector3(), _qb = new THREE.Quaternion(), _sb = new THREE.Vector3();
@@ -45,7 +46,7 @@ export function handoverPhase(transfer) {
  * @param {{weapon?:THREE.Object3D, object:THREE.Object3D, _wKey?:string}} h humanoid instance @param {number} dt seconds
  */
 export function weaponHandover(h, dt) {
-  h.stockPhase = null;
+  h.stockPhase = h.swivelGrip = null;
   const w = h.weapon, st = h._ho || (h._ho = { key: null, lp: null, lq: null, from: null, t: 0, set: null, keep: null, w: null });
   // undo last frame's blended override when the runtime did not re-place the gun since (fixed bone-local grips)
   if (st.set && w && w.position.equals(st.set.p) && w.quaternion.equals(st.set.q)) { w.position.copy(st.keep.p); w.quaternion.copy(st.keep.q); w.scale.copy(st.keep.s); }
@@ -75,18 +76,29 @@ export function weaponHandover(h, dt) {
     st.t = 0;
     const packed = hasRifleSling(h.info?.id);
     st.sling = !packed ? 0 : st.lp === h.bones.spine_03 ? 1 : w.parent === h.bones.spine_03 ? -1 : 0;
+    // Keep the first part of the draw on the moving back. On return
+    // put the stock on that same mount before releasing the grip.
+    st.pick = st.fitting && (key === 'pg:r' || st.key === 'pg:r') ? st.sling : 0;
+    if (st.pick > 0) st.mount = last;
     st.transfer = packed && !st.sling && h._wKey === 'pg:r' && st.key === 'pg:l';
   }
   st.key = key;
   let transfer = 0;
   if (st.from) {
     st.t += dt;
-    if (st.t >= DUR) st.from = null;
+    if (st.t >= DUR + (st.pick ? REACH : 0)) st.from = null;
     else {
       h.object.updateMatrixWorld(true);                                 // bones are current only after this (rare: blends)
       _inv.copy(h.object.matrixWorld).invert();
       const cur = _m.multiplyMatrices(_inv, w.matrixWorld);            // intended placement, character-root space
-      const e = handoverPhase(st);
+      let e = handoverPhase(st), grasp = 0;
+      if (st.pick) {
+        const t = st.pick > 0 ? st.t : REACH + DUR - st.t;
+        grasp = THREE.MathUtils.smoothstep(t, 0, REACH);
+        e = THREE.MathUtils.smoothstep(t, REACH, REACH + DUR);
+        if (st.pick > 0) st.from.multiplyMatrices(_inv, h.bones.spine_03.matrixWorld).multiply(st.mount);
+        else e = 1 - e;
+      }
       const shown = blend(st.from, cur, e, new THREE.Matrix4(), st.unhook);
       if (st.unhook) {
         // Peel the stock away from the belt roll first. On the way
@@ -104,12 +116,12 @@ export function weaponHandover(h, dt) {
         shown.elements[12] -= .27*bow;
         shown.elements[14] += .46*bow;
       }
-      if (st.sling) {
+      if (st.sling && !st.pick) {
         shown.premultiply(h.object.matrixWorld);
         drawArc(h,shown,st.sling > 0 ? e : 1 - e);
         shown.premultiply(_inv);
       }
-      if (st.fitting) guideStock(h, shown, e, st.pass);
+      if (st.fitting) guideStock(h, shown, e, st.pass, st.pick, grasp);
       else if (st.transfer) {
         // Lift the stock off the shoulder while passing the support
         // grip over to the right wrist to push up from prone.

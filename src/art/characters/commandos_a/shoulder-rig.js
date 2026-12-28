@@ -94,6 +94,24 @@ function cheek(h, stock, bore) {
   if (scope) h.eyeToSight = pupil.distanceTo(w.localToWorld(vec(0, scope.position.y, scope.position.z - .14)));
 }
 
+
+// The optical axis sits above the bore. Account for parallax at the
+// actual target range and keep the last correction through recoil.
+export function sightLine(h, origin, bore) {
+  if (h.weaponName !== 'no4_sniper') return false;
+  if (h.scopeMark) {
+    const local = h.scopeMark.clone().sub(origin).applyQuaternion(bore.clone().invert());
+    const yaw = Math.atan2(local.x, local.z);
+    const pitch = Math.atan2(local.y - .028, Math.hypot(local.x, local.z));
+    const stable = 1 - smoothstep(Math.abs(yaw), .045, .145);
+    const turn = h.scopeTurn ||= new Quaternion();
+    turn.setFromEuler(new Euler(-clamp(pitch, -.07, .07) * stable, yaw * stable, 0, 'YXZ'));
+  }
+  if (!h.scopeTurn) return false;
+  bore.multiply(h.scopeTurn);
+  return true;
+}
+
 export function mountStock(h, stock, bore, gl0, zMin) {
   const { weapon: w, bones: b } = h;
   const s = w.userData.sockets;
@@ -120,6 +138,13 @@ export function mountStock(h, stock, bore, gl0, zMin) {
   h.buttLift = stock.lift;
   const scale = w.scale.x || 1;
   const origin = pocket.clone().sub(s.butt.position.clone().multiplyScalar(scale).applyQuaternion(bore));
+
+  if (sightLine(h, origin, bore)) {
+    x.copy(X).applyQuaternion(bore);
+    y.copy(Y).applyQuaternion(bore);
+    z.copy(Z).applyQuaternion(bore);
+    origin.copy(pocket).sub(s.butt.position.clone().multiplyScalar(scale).applyQuaternion(bore));
+  }
 
   // Project a sphere of radius arm length onto the fore-end. The 15 mm
   // reserve at the elbow prevents a straight-arm lock. A continuous

@@ -24,6 +24,18 @@ function rotKeep(b, q, keep) {
   b.quaternion.premultiply(pq.clone().invert().multiply(q).multiply(pq)); b.updateMatrixWorld(true);
   keep.forEach((k, i) => { k.quaternion.copy(k.parent.getWorldQuaternion(_q2).invert().multiply(saved[i])); k.updateMatrixWorld(true); });
 }
+// A braced rifle is attached to the support wrist. Move its elbow
+// around the line to that wrist, rather than moving the sight off
+// the eye. Ease the rotation out when the elbow is fully extended.
+function elbowAround(B, s, dy) {
+  const upper = B['upperarm_' + s], hand = B['hand_' + s];
+  const start = upper.getWorldPosition(_a);
+  const axis = hand.getWorldPosition(_b).sub(start).normalize();
+  const arm = B['lowerarm_' + s].getWorldPosition(_v).sub(start);
+  const gain = axis.z * arm.x - axis.x * arm.z;
+  const angle = MathUtils.clamp(dy * gain / (gain * gain + .0004), -.4, .4);
+  rotKeep(upper, _q.setFromAxisAngle(axis, angle), [hand]);
+}
 function elbowBy(B, s, dy) {
   const S = B['upperarm_' + s].getWorldPosition(_a), E = B['lowerarm_' + s].getWorldPosition(_b);
   const d0 = E.clone().sub(S).normalize(), d1 = E.clone().add(_v.set(0, dy, 0)).sub(S).normalize();
@@ -64,7 +76,11 @@ export function proneGround(st, o) {
   let turnDir = 0;
   if (o.prone && o.dt > 0) {
     let d = yaw - st.visYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-    const rate = TURN * (o.moving ? 1.5 : 1) * o.dt;
+    let rate = TURN * (o.moving ? 1.5 : 1) * o.dt;
+    if (o.aimLeft != null) {
+      const left = Math.max(o.dt, o.aimLeft - .13);
+      rate = Math.max(rate, Math.min(Math.PI * 2.5, Math.abs(d) / left) * o.dt);
+    }
     st.visYaw += MathUtils.clamp(d, -rate, rate);
     turnDir = Math.abs(d) > 0.12 ? Math.sign(d) : 0;
   }
@@ -79,7 +95,11 @@ export function proneGround(st, o) {
     pitch = MathUtils.clamp(-Math.atan2(gc - gf, 1.3), -mt, mt);   // head end up = negative x rotation
     roll = MathUtils.clamp(Math.atan2(gl - gr, 0.6), -MAX_TILT, MAX_TILT);
   }
-  const k = o.dt > 0 ? Math.min(1, o.dt * 8) : 1;
+  // A last fraction of roll applied after the wrists are braced is
+  // magnified by the scope. Let a turning marksman settle on the bank
+  // before firing. Unarmed turns and normal crawling keep their rate.
+  const settle = o.braced && o.aimLeft != null ? 1 - MathUtils.smoothstep(o.aimLeft, .12, .30) : 0;
+  const k = o.dt > 0 ? Math.min(1, o.dt * (8 + 14 * settle)) : 1;
   st.pitch = st.pitch == null ? pitch : st.pitch + (pitch - st.pitch) * k;
   st.roll = st.roll == null ? roll : st.roll + (roll - st.roll) * k;
   const active = o.prone || Math.abs(st.pitch) > 1e-4 || Math.abs(st.roll) > 1e-4;
@@ -106,7 +126,7 @@ export function proneGround(st, o) {
     return base + along * Math.tan(-st.pitch) + lat * Math.tan(st.roll);
   };
   for (const s of ['l', 'r']) {
-    if (B['lowerarm_' + s]) { const e = B['lowerarm_' + s].getWorldPosition(_b); const dy = MathUtils.clamp(o.groundY(e.x, e.z) - plane(e), -0.08, 0.08); if (Math.abs(dy) > 0.008) elbowBy(B, s, dy); }
+    if (B['lowerarm_' + s]) { const e = B['lowerarm_' + s].getWorldPosition(_b); const dy = MathUtils.clamp(o.groundY(e.x, e.z) - plane(e), -0.08, 0.08); if (Math.abs(dy) > 0.008) (o.braced ? elbowAround : elbowBy)(B, s, dy); }
     if (B['foot_' + s]) { const f = B['foot_' + s].getWorldPosition(_b); const dy = MathUtils.clamp(o.groundY(f.x, f.z) - plane(f), -0.08, 0.1); if (Math.abs(dy) > 0.008) ankleBy(B, s, dy); }
   }
   // extremity floor: the relief above aims the elbow / ankle against the fitted PLANE, but a limb's end past

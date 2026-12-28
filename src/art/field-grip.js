@@ -149,7 +149,7 @@ export function fitGrip(mat,mesh,h,id,detail) {
   // the rolling cuff can stretch clear across the receiver.
   h.stockWrists=['r','l'].map(side=>grasp(side,kind,false).wrist.multiplyScalar(.001));
   const crawl = STOCK[kind] ? palette(mesh.skeleton,kind,true) : null;
-  const hold = { value:texture };
+  const hold = { value:texture }, swivel = new THREE.Matrix4();
   mat.addEventListener('dispose',()=>{ texture.dispose(); crawl?.dispose(); });
   const gripWeight={value:new THREE.Vector2()};
   const sk=mesh.skeleton;
@@ -173,7 +173,10 @@ export function fitGrip(mat,mesh,h,id,detail) {
     if (!w?.visible || w.name!=='weapon_'+kind) return;
     const phase=h.stockPhase;
     const transfer=crawl && phase!=null;
-    const carry=crawl && (transfer ? phase<.74 : crawling.test(clip));
+    // The fitted palm stays around the fore-end during the whole
+    // descent and rise, even once the handover itself has completed.
+    const packed = h._wKey==='pg:r' && (kind==='no4_sniper' || h._driverRig);
+    const carry=crawl && (transfer ? phase<.74 : crawling.test(clip) || packed);
     hold.value = carry ? crawl : texture;
     const offset = carry ? crawlOffset : shotOffset;
     if (transfer) {
@@ -191,7 +194,7 @@ export function fitGrip(mat,mesh,h,id,detail) {
     } else if (aiming.test(clip)||prone.test(clip)) {
       const c=h._clipAct ? null : h.clip?.(clip);
       const active=h._clipAct || (c && h.mixer?.existingAction(c));
-      const f=active?.getEffectiveWeight() ?? 1;
+      const f=prone.test(clip) && h.braceWeight!=null ? h.braceWeight : active?.getEffectiveWeight() ?? 1;
       gripWeight.value.set(f,clip==='pistol_idle' ? 0 : f);
     } else if (!long && w.parent===sk.bones[hands[0]] && /^(idle|walk|run)$/.test(clip)) {
       gripWeight.value.x=1;
@@ -211,7 +214,10 @@ export function fitGrip(mat,mesh,h,id,detail) {
       // aim may move the support palm a hand's breadth toward the breech.
       if (i && h.foreEndSlide) target[i].z += h.foreEndSlide;
       if (!i && transfer && carry) target[i].z+=h.handShift;
-      target[i].applyMatrix4(w.matrixWorld);
+      // The right palm rolls around the cylindrical rifle fore-end
+      // before the rest of the arm turns. Keep the fingers with it.
+      const frame = !i && transfer && h.swivelGrip ? swivel.multiplyMatrices(w.matrixWorld,h.swivelGrip) : w.matrixWorld;
+      target[i].applyMatrix4(frame);
       // Release while the rifle moves to/from the sling. Crossfading
       // between two crawl clips with the same socket keeps a full hold.
       // A posed preview can use the prone clip without a shoulder
@@ -227,7 +233,7 @@ export function fitGrip(mat,mesh,h,id,detail) {
         gripWeight.value.setComponent(i, gripWeight.value.getComponent(i)*reach);
       }
       from.setFromRotationMatrix(rotation.extractRotation(a));
-      to.setFromRotationMatrix(rotation.extractRotation(w.matrixWorld));
+      to.setFromRotationMatrix(rotation.extractRotation(frame));
       const q=turn[i].multiplyQuaternions(to,from.invert());
       if (q.w<0) q.set(-q.x,-q.y,-q.z,-q.w);
       // A pronated wrist can turn through almost 180 degrees relative to

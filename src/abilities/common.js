@@ -183,6 +183,11 @@ export function shotLosOpts(c, to, world = null, rifle = false) {
   return o;
 }
 
+// A fatal hit can place a body clear of a railing before 'shot' is
+// delivered. Remember the point the rifle was aimed at for the visual
+// flight only, without changing the event consumed by replay and AI.
+export const sniperContacts = new WeakMap();
+
 /** Height above a target's feet a commando's shot must reach (m): a man as perception sees him (chest and head, or a
  * low man's back), a barrel's body, a vehicle above its hull. */
 export function shotTargetHeight(to) {

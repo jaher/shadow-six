@@ -549,7 +549,8 @@ vec4 traceColor(float visibility){
   }
   // The short incandescent tip stays on the shot line and runs out at impact.
   float r=vUv.x/(0.004+0.88*pixel);
-  float head=mask*bell((behind-0.4)/vA.z)*smoothstep(0.0,0.48,behind)*(bell(r)+0.16*bell(r*0.4));
+  float tip=min(0.4,0.5*vA.z);
+  float head=mask*bell((behind-tip)/vA.z)*smoothstep(0.0,1.2*tip,behind)*(bell(r)+0.16*bell(r*0.4));
   return vec4(light*alpha+vec3(4.2,1.82,0.49)*head,alpha);
 }
 void main(){

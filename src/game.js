@@ -1501,6 +1501,7 @@ export class Game {
       if (raftPassWanted(w)) safe(() => raftActionsFrame(w, alpha, CONFIG.sim.dt), 'raft actions');
       if (w.switchStations?.length) safe(() => switchStationsFrame(w, alpha, CONFIG.sim.dt), 'switch stations'); // levers + the operator's hand
       if (this.physicsVisuals) safe(() => this.physicsVisuals.frame(), 'physics visuals'); // props, vehicle rock, censored bodies
+      if (w.fx) safe(() => w.fx.posedShots?.(), 'posed shots');
       // trails, grass, trees; the water's offscreen passes (FFT, caustics, ripples) only for a drawn frame — its mirror
       // waits for the frame's one world-matrix update below (WaterSystem.mirrorLater / renderMirror)
       const ws = w.water?.system;

@@ -26,8 +26,9 @@
 
 import * as THREE from 'three';
 import { createVfx } from './vfx/index.js';
+import { SniperCamera } from '../engine/sniper-camera.js';
 import { ROUND_SPEED } from './vfx/effects.js';
-import { shotTargetHeight } from '../abilities/common.js';
+import { shotTargetHeight, sniperContacts } from '../abilities/common.js';
 import { T } from '../world/grid.js';
 import { mgMuzzle } from './mg-mount.js';
 import { fuelBlastScale, isFuelStructure } from '../art/fuel-tanks.js';
@@ -112,6 +113,11 @@ export class FX {
     this._unsub = [
       on('explosion', (e) => this.onExplosion(e)),
       on('shot', (e) => this.onShot(e)),
+      on('ability:start', ({ id, unit, target }) => {
+        if (id !== 'sniper' || unit?.role !== 'sniper' || !this.vfx) return;
+        this.bulletCam ||= new SniperCamera(this, reducedMotion);
+        this.bulletCam.aim(unit, target);
+      }),
       on('unit:killed', (e) => this.onKilled(e)),
       on('vehicle:destroyed', (e) => this.onVehicleDestroyed(e)),
       on('vehicle:fire', (e) => this.onVehicleFire(e)),
@@ -367,6 +373,10 @@ export class FX {
     const s = e.shooter || {};
     if (e.weapon === 'tankMg') return 2.0;
     if (s.kind === 'vehicle' || s.vehicle) return s.vehicle?.def?.kind === 'emplacement' || s.def?.kind === 'emplacement' ? 1.1 : 1.8;
+    // A kneeling Sniper can still have a 'crawl' stance. When the
+    // socket is unavailable, match the raised shoulder instead of firing
+    // just above the dirt.
+    if (s.role === 'sniper' && s.kneeling && MUZZLE[e.weapon] === 'sniper') return 1.17;
     if (s.stance === 'prone' || s.stance === 'swim' || s.stance === 'crawl') return 0.3;
     if (s.stance === 'crouch' || s.stance === 'crouched') return 0.9;
     return 1.35;
@@ -376,21 +386,43 @@ export class FX {
     const f = e.from || e.shooter, t = e.to;
     if (!f || !t || NO_FLASH.has(e.weapon)) return;
     const s = e.shooter;
+    const contact = sniperContacts.get(e);
+    const shown = contact && e.target?.alive === false && s?.role === 'sniper' && this.vfx
+      ? e.target.model?.hitPose?.(contact) : null;
     // The event precedes the kneel / recoil pose. Keep its time, but read the bone after renderUpdate.
     if (this.vfx && !e.muzzle && s?.soldierType !== 'mg' && s?.model?.real && s.model.anim === 'shoot'
       && this._rounds.length < 128) {
-      this._rounds.push({ e, at: [this.time, this.vfx.time] });
-    } else this._drawShot(e);
+      this._rounds.push({ e, at: [this.time, this.vfx.time], shown });
+    } else this._drawShot(e, shown);
   }
 
-  _drawShot(e) {
-    const f = e.from || e.shooter, t = e.to, s = e.shooter, tgt = e.target;
+  _drawShot(e, shown) {
+    const contact = sniperContacts.get(e);
+    const f = e.from || e.shooter, t = contact || e.to, s = e.shooter, tgt = e.target;
     const dx = t.x - f.x, dz = t.z - f.z, d = Math.hypot(dx, dz) || 1;
     const weapon = MUZZLE[e.weapon] || 'rifle';
     const floor = this._y(f.x, f.z) + (s?.y || 0);
+    // As in Entity.syncTransform, relief is additional to the floor under a man on a roof or walkway.
+    const base = e.hit && tgt ? tgt.y : this.world.grid?.elevAt?.(t.x, t.z);
+    const ty = contact ? this._y(t.x, t.z) + contact.height
+      : t.y ?? (this._y(t.x, t.z) + (base || 0) + (e.hit && tgt ? shotTargetHeight(tgt) : 0.05));
     let mu = e.muzzle || (s?.soldierType === 'mg' ? mgMuzzle(s, t, (x, z) => this._y(x, z)) : null);
     const rig = s?.model?.real;
-    if (!mu && rig?.weaponName?.()) {
+    if (!mu && weapon === 'sniper' && s?.vehicle?.isOpenBoat) {
+      // The passenger's land model is hidden and follows the hull,
+      // even when firing abeam. Project from the visible seat instead.
+      const seat = s.vehicle._crewFig?.occupants?.get(s);
+      const actor = seat?.m;
+      if (actor?.root.visible && !seat.out) {
+        const gun = actor.real.inner;
+        if (gun?.seatAim?.amount > .99 && gun.weapon?.visible) mu = actor.real.getSocket('muzzle')?.getWorldPosition(V3());
+        const shoulder = !mu && actor.real.getSocket('upperarm_r')?.getWorldPosition(V3());
+        if (shoulder) {
+          const aim = V3(t.x, ty, t.z);
+          mu = shoulder.lerp(aim, Math.min(.5, 1.12 / shoulder.distanceTo(aim)));
+        }
+      }
+    } else if (!mu && rig?.weaponName?.()) {
       // The enemy kit keeps weapon-local points. Player and guest kits keep socket nodes.
       const socket = rig.getSocket('muzzle');
       const p = socket?.isVector3 ? rig.inner?.weapon?.localToWorld(socket.clone()) : socket?.getWorldPosition?.(V3());
@@ -402,12 +434,19 @@ export class FX {
     }
     const reach = Math.min(0.7 / d, 0.5);
     const mx = mu?.x ?? f.x + dx * reach, mz = mu?.z ?? f.z + dz * reach, fy = mu?.y ?? floor + this._muzzleY(e);
-    // As in Entity.syncTransform, relief is additional to the floor under a man on a roof or walkway.
-    const base = e.hit && tgt ? tgt.y : this.world.grid?.elevAt?.(t.x, t.z);
-    const ty = t.y ?? (this._y(t.x, t.z) + (base || 0) + (e.hit && tgt ? shotTargetHeight(tgt) : 0.05));
     const path = V3(t.x - mx, ty - fy, t.z - mz);
-    const flight = path.length() / ROUND_SPEED;
-    this.spawn('muzzle_flash', mx, mz, { y: fy, dir: path.normalize(), weapon, to: { x: t.x, y: ty, z: t.z }, day: !this._night() });
+    const distance = path.length(), to = { x: t.x, y: ty, z: t.z };
+    let flight = distance / ROUND_SPEED, followed = 0;
+    if (this.vfx && weapon === 'sniper' && s?.role === 'sniper') {
+      this.bulletCam ||= new SniperCamera(this, reducedMotion);
+      followed = this.bulletCam.launch(V3(mx, fy, mz), V3(t.x, ty, t.z), tgt);
+      if (followed) {
+        flight = followed;
+        if (shown) tgt.model.meetRound(this.time, flight, shown);
+      }
+    }
+    this.spawn('muzzle_flash', mx, mz, { y: fy, dir: path.normalize(), weapon, to, day: !this._night(),
+      ...(followed ? { speed: distance / flight, traceLength: 0.12 } : {}) });
     if (s && weapon === 'sniper' && this.world.game?.cameraController?.shoulder?.unit === s) this._kickAt = this.time;
     const impact = () => {
       if (this.disposed) return;
@@ -449,6 +488,9 @@ export class FX {
   onKilled(e) {
     const u = e.unit; if (!u || u.kind === 'vehicle') return;
     if (!this.bloodOn || NO_BLOOD_CAUSE.has(e.cause)) return;
+    // A followed rifle shot places its mist at the actual contact on
+    // arrival. Avoid a second, premature burst at the sentry's feet.
+    if (e.cause === 'sniperRifle' && this.bulletCam?.aiming && this.bulletCam.target === u) return;
     // a restrained blood mist; the pool, spatter and stains belong to render/blood (world.blood, bodies-design §B)
     this.spawn('blood_puff', u.x, u.z, { y: this._y(u.x, u.z) + 0.35, dir: V3(0, -0.2, 0), decal: !this.world.blood });
   }
@@ -695,11 +737,29 @@ export class FX {
     this.vfx?.advance(dt);
   }
 
+  // Resolve posed sockets before preparing reflections and shadows. In
+  // a quick pair, the next aim can overlap the previous lens return.
+  // Frame the second shot now, even when it has no incoming aim move.
+  posedShots() {
+    if (!this._rounds.length) return;
+    const start = this.bulletCam?.start, aiming = this.bulletCam?.aiming;
+    for (const { e, at, shown } of this._rounds) this._at(at, () => this._drawShot(e, shown));
+    this._rounds.length = 0;
+    const flight = this.bulletCam;
+    if (flight?.view && !flight.aiming && (aiming || start !== flight.start)) {
+      flight.frame();
+      const game = this.world.game;
+      game.cameraRig.syncMainCamera?.();
+      // A long virtual lens with the previous tactical fog can turn the
+      // entire first frame blue when firing uphill from a distant perch.
+      game.renderer?.updateHorizon?.(game.cameraController, this.world.time);
+    }
+  }
+
   /** Per displayed frame (Game.render): camera-dependent work (sort + GPU upload, lights, decals). */
   frame() {
     const v = this.vfx; if (!v) return;
-    for (const { e, at } of this._rounds) this._at(at, () => this._drawShot(e));
-    this._rounds.length = 0;
+    this.posedShots();
     const cam = this.world.game?.renderer?.camera;
     if (cam && v.camera !== cam) v.camera = cam;
     v.frame();
@@ -769,6 +829,8 @@ export class FX {
 
   /** Clear transient particles/decals/trails for an in-place mission reset while keeping static chimneys & pools. */
   reset() {
+    if (this.bulletCam) { this.bulletCam.clear(); this.bulletCam.skipUntil = 0; }
+    this._rounds.length = 0;
     this.vfx?.clear?.();
     this._trails.clear();
     this._wrecks.clear();
@@ -780,6 +842,7 @@ export class FX {
 
   dispose() {
     this.disposed = true;
+    this.bulletCam?.dispose();
     for (const u of this._unsub) if (typeof u === 'function') u();
     this._unsub = [];
     this._rounds.length = 0;

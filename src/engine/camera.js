@@ -136,8 +136,15 @@ export class CameraController {
     return this.cfg.pxPerMeterAt1x * zoom;
   }
 
+  /** The near lens for this frame. A rifle flight borrows the view without
+   * changing either the shoulder controls or the tactical camera. */
+  get nearView() {
+    return this.bulletCam?.mix ? this.bulletCam : this.shoulder;
+  }
+
   get camera() {
-    return this.shoulder?.mix ? this.shoulder.camera : this.tactical;
+    const lens = this.nearView;
+    return lens?.mix ? lens.camera : this.bulletCam?.lead || this.tactical;
   }
 
   _shoulderZoom(inward) {
@@ -490,6 +497,7 @@ export class CameraController {
    * @param {number} dir +1 zoom in, −1 zoom out
    */
   zoomStep(dir, clientX, clientY) {
+    this.bulletCam?.interrupt();
     const L = this.cfg.zoomLevels;
     if ((this.shoulder || this.zoomTarget >= L.at(-1)) && this._shoulderZoom(dir > 0)) return;
     const i = clamp(this._levelIndex(this.zoomTarget) + Math.sign(dir), 0, L.length - 1);
@@ -498,6 +506,7 @@ export class CameraController {
 
   /** Numpad * / Backspace: back to 1× around the screen centre. */
   zoomReset() {
+    this.bulletCam?.interrupt();
     if (this.shoulder) this.shoulder.leaving = true;
     this._zoomTo(this.cfg.defaultZoom);
   }
@@ -508,17 +517,18 @@ export class CameraController {
    * @returns {number} the zoom applied
    */
   zoomAt(z, clientX, clientY) {
+    this.bulletCam?.interrupt();
     const max = this.cfg.zoomLevels.at(-1);
     if (this.shoulder && z >= this.zoom * 0.94) return this.zoom;
     if ((this.shoulder || z > max * 1.12) && this._shoulderZoom(z > max)) return this.zoom;
     const L = this.cfg.zoomLevels;
     const to = Math.max(clamp(z, L[0], L[L.length - 1]), this.minZoomForMap());
-    const before = this.screenToGround(clientX, clientY);
+    const before = this.screenToGround(clientX, clientY, 0, this.tactical);
     this._zoomTween = null;
     this._panTween = null;
     this.zoom = this.zoomTarget = to;
     this._applyTransform();
-    const after = before && this.screenToGround(clientX, clientY);
+    const after = before && this.screenToGround(clientX, clientY, 0, this.tactical);
     if (after) this.panBy(before.x - after.x, before.z - after.z);
     return this.zoom;
   }
@@ -528,7 +538,7 @@ export class CameraController {
     if (Math.abs(to - this.zoomTarget) < 1e-6 && !this._zoomTween) return;
     let anchor = null;
     if (clientX !== undefined && clientY !== undefined) {
-      const g = this.screenToGround(clientX, clientY);
+      const g = this.screenToGround(clientX, clientY, 0, this.tactical);
       if (g) anchor = { gx: g.x, gz: g.z, ox: g.x - this.target.x, oz: g.z - this.target.z, z0: this.zoom };
     }
     this.zoomTarget = to;
@@ -615,12 +625,14 @@ export class CameraController {
 
   /**
    * Ground point (y = `height`) under a client-space pixel, or null if the ray misses.
+   * Picks use the visible camera. Wheel and pinch anchors belong to the
+   * underlying tactical view even while a round is returning control.
    * @returns {{x:number, z:number} | null}
    */
-  screenToGround(clientX, clientY, height = 0) {
+  screenToGround(clientX, clientY, height = 0, camera = this.camera) {
     const o = this._origin();
     _ndc.set(((clientX - o.left) / this.width) * 2 - 1, -((clientY - o.top) / this.height) * 2 + 1);
-    _ray.setFromCamera(_ndc, this.camera);
+    _ray.setFromCamera(_ndc, camera);
     _plane.constant = -height;
     const hit = _ray.ray.intersectPlane(_plane, _v);
     return hit ? { x: hit.x, z: hit.z } : null;
@@ -629,7 +641,7 @@ export class CameraController {
   /** View-local CSS pixel of a world point (origin = the view's top-left). */
   worldToView(x, y, z) {
     _v.set(x, y, z).project(this.camera);
-    if (this.shoulder?.mix && (_v.z < -1 || _v.z > 1)) return { x: -Infinity, y: -Infinity, visible: false };
+    if (this.nearView?.mix && (_v.z < -1 || _v.z > 1)) return { x: -Infinity, y: -Infinity, visible: false };
     return { x: ((_v.x + 1) / 2) * this.width, y: ((1 - _v.y) / 2) * this.height, visible: Math.abs(_v.x) <= 1 && Math.abs(_v.y) <= 1 };
   }
 
@@ -653,8 +665,9 @@ export class CameraController {
     const out = [];
     // During the dolly the camera can still be hundreds of metres behind
     // the play area. Limit horizon rays beyond the focus, never short of it.
-    const reach = this.shoulder?.mix
-      ? Math.max(45, this.camera.position.distanceTo(this.shoulder.focus) + 22)
+    const lens = this.nearView;
+    const reach = lens?.mix
+      ? Math.max(45, this.camera.position.distanceTo(lens.focus) + 22)
       : Infinity;
     for (const [nx, ny] of [[-1, -1], [1, -1], [1, top], [-1, top]]) {
       _ndc.set(nx, ny);
@@ -663,9 +676,9 @@ export class CameraController {
       // of casters. Below the canopy the ray already starts inside it.
       // Missing that plane used to send the near end 45 m to the horizon
       // in one frame, recentering every shadow during the descent.
-      _plane.constant = -(this.shoulder?.mix && y > 0 ? Math.min(y, _ray.ray.origin.y) : y);
+      _plane.constant = -(lens?.mix && y > 0 ? Math.min(y, _ray.ray.origin.y) : y);
       const hit = _ray.ray.intersectPlane(_plane, _v);
-      if (this.shoulder?.mix && (!hit || _v.distanceToSquared(this.camera.position) > reach * reach)) {
+      if (lens?.mix && (!hit || _v.distanceToSquared(this.camera.position) > reach * reach)) {
         _ray.ray.at(reach, _v);
         out.push({ x: _v.x, y, z: _v.z });
       } else if (hit) out.push({ x: hit.x, y, z: hit.z });
@@ -825,7 +838,11 @@ export class CameraRig {
     });
     this._on(document, 'pointerout', (e) => { if (!e.relatedTarget) this._pointer.inside = false; });
     this._on(window, 'blur', () => { this._pointer.inside = false; this._drag = null; });
+    this._on(window, 'keydown', (e) => {
+      if (/^(Escape|Arrow.+|Key[WASD])$/.test(e.code)) this.active.bulletCam?.interrupt();
+    });
     this._on(el, 'pointerdown', (e) => {
+      this.active.bulletCam?.interrupt();
       if (e.button !== 1 || !this.enabled) return;
       e.preventDefault();
       if (this.panLocked) return; // §6.8 faithful pause: no middle-drag scrolling
@@ -887,6 +904,7 @@ export class CameraRig {
    * start as copies of the active view; each keeps its own target, zoom and tracking afterwards.
    */
   setViews(n) {
+    this.active.bulletCam?.clear();
     this.active.shoulder = null;
     n = clamp(Math.round(n), 1, 6);
     if (n === this.count) {
@@ -1053,7 +1071,7 @@ export class CameraRig {
 
   /** Back to one untracked view (mission load). */
   reset() {
-    for (const v of this.views) { v.shoulder = null; v.untrack(); }
+    for (const v of this.views) { v.bulletCam?.clear(); v.shoulder = null; v.untrack(); }
     if (this.count !== 1 || this.activeIndex !== 0) {
       const a = this.active;
       this.views = [a];
@@ -1092,6 +1110,7 @@ export class CameraRig {
       }
       if (follow.leaving && !follow.mix) v.shoulder = null;
     }
+    v.bulletCam?.frame();
     this._updateDom();
   }
 
@@ -1153,7 +1172,7 @@ export class CameraRig {
   render(R, dt) {
     this._copyProjection();
     // camera shake (explosions): an offset in the camera plane from `shake()` → {x, y} m, or null (none / reduced motion)
-    const sh = this.shake?.();
+    const sh = this.active.bulletCam?.mix ? null : this.shake?.();
     if (sh && (sh.x || sh.y)) { this.mainCamera.translateX(sh.x); this.mainCamera.translateY(sh.y); }
     this.mainCamera.updateMatrixWorld();
     if (this.count === 1) {

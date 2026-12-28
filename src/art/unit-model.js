@@ -13,7 +13,7 @@
  * speed of the rendered root (no foot sliding at any speedMul / vel), commandos swap the weapon prop per action.
  * @module art/unit-model
  */
-import { MeshDepthMaterial, Object3D, Matrix4, Vector3, Quaternion, BufferAttribute, LoopOnce } from 'three';
+import { MeshDepthMaterial, Object3D, Matrix4, Vector3, MathUtils, Quaternion, BufferAttribute, LoopOnce } from 'three';
 import { applyClothWind } from './cloth-wind.js';
 import { createHumanoid } from './humanoid.js';
 import { createAnimal } from './animal-placeholder.js';
@@ -27,7 +27,7 @@ import { GROUND_CLIPS } from './characters/commandos_b/ground.js';
 import { GROUND_CLIPS as GUEST_GROUND_CLIPS } from './characters/guests/ground.js';
 import { applyRagdollPose, rememberIdle, captureBase, lyingBase } from './ragdoll-pose.js';
 import { liveView } from '../physics/ragdoll.js';
-import { mapAnim, LOCOMOTION, actionWeapon, CARRY_WEAPON, lookType, guestCharacter, missionNumber, chargeProp } from './unit-anim-map.js';
+import { mapAnim, LOCOMOTION, weaponClass, actionWeapon, CARRY_WEAPON, lookType, guestCharacter, missionNumber, chargeProp } from './unit-anim-map.js';
 /** Clip-bound hand props of LIGHTS OUT's guests (guests runtime PROPS): Tonino's stone, the cigarette packs both throw. */
 const GUEST_PROPS = { tonino: ['stone', 'cig_pack'], grethe: ['cig_pack'] };
 import { transportState, transportClip, poseTransported, captureStart, groundDraggedLegs, dragGroundWeight, localOf, localRot, setBody } from './transport-pose.js';
@@ -570,16 +570,33 @@ export class UnitModel {
   // before the target can fall or move. Recoil starts on the frame after the shot.
   _aimRifle(dt) {
     const h = this.real.inner, u = this.unit, target = u?.currentActionTarget;
-    if (this.clip !== 'kneel_shoot') {
+    const kneel = this.clip === 'kneel_shoot';
+    const lying = this.clip === 'prone_aim' || this.clip === 'prone_shoot';
+    // A quick second aim may start during the tail of the previous
+    // bolt cycle. Follow the order, even if its clip is still queued.
+    const aiming = target && (kneel || lying) && u._animOverride?.name === 'aim';
+    if (aiming) {
+      const height = (target.y || 0) + (u.world?.groundY?.(target.x, target.z) || 0) + shotTargetHeight(target);
+      (h.scopeMark ||= new Vector3()).set(target.x, height, target.z);
+    } else if (!h.trackingShot || u?._animOverride?.name !== 'shoot') h.scopeMark = null;
+    // A moving victim can turn the unit again on the firing tick.
+    // Refit once to the last live point after that turn, not to its body.
+    h.trackingShot = !!aiming;
+    if (!kneel && !lying) h.scopeTurn = null;
+    if (!kneel) {
+      if (aiming) {
+        const a = Math.atan2(h.scopeMark.y - this.root.position.y - .4, Math.hypot(target.x - u.x, target.z - u.z));
+        h.scopeRise = MathUtils.damp(h.scopeRise || 0, a, 12, dt);
+      } else if (!lying && !(h.braceWeight > .001)) h.scopeRise = 0;
       h.aimPitch = this._sightPitch = 0;
       return;
     }
-    if (this.anim === 'aim' && target) {
-      const height = (target.y || 0) + (u.world?.groundY?.(target.x, target.z) || 0) + shotTargetHeight(target);
+    if (aiming) {
+      const height = h.scopeMark.y;
       const distance = Math.hypot(target.x - u.x, target.z - u.z);
       // No. 4 bore on the kneeling rig, measured at the shoulder.
       const pitch = Math.atan2(height - this.root.position.y - 1.04, distance) * 180 / Math.PI;
-      this._sightPitch = Math.max(-22, Math.min(22, pitch));
+      this._sightPitch = Math.max(-30, Math.min(55, pitch));
     }
     const age = this._recoilAge;
     h.aimPitch = this._sightPitch + 1.55 * (age / 0.048) * Math.exp(1 - age / 0.048);
@@ -634,12 +651,19 @@ export class UnitModel {
     if (!this.player) return;
     const want = c.weapon;
     if (want === this._weapon) return;
+    const sheathing = this._weapon === 'knife';
     this._weapon = want;
     const w = this.real.setWeapon(want || null);
     if (w && !w.userData.prepared) { w.userData.prepared = true; prepareMeshes(w); }
     // commandos_b (Spy, Sapper, Driver): setWeapon shows the prop; the runtime's hold for the clip playing decides (a
     // pistol stays out of her hand in idle — it showed in her fist after the syringe was put away)
     if (w && this.real.entry?.runtime === 'commandos_b') this.real.inner?.solveWeapon?.(this.real.inner.animClip || this.clip);
+    // Equip can reveal the holstered Colt on an unarmed crawl. Reapply
+    // the active grip, including the standing carry restored after a stab.
+    if (w && this.real.entry?.runtime === 'commandos_a' && weaponClass(want) === 'pistol') {
+      const clip = this._upName || this.real.inner?._clipName || this.clip;
+      this.real.inner?.solveWeapon?.(sheathing && clip === 'idle' ? 'pistol_idle' : clip);
+    }
   }
 
   setAnim(name, o = {}) {
@@ -653,6 +677,49 @@ export class UnitModel {
       && ((name === 'ladder' && this.unit._ladder && steepLadder(this.unit._ladder.link)) || (name === 'climb' && this.unit._climb && climbPlanOf(this.unit)))) { this.anim = name; this._o = { ...o, loop: true }; return; }
     this.anim = name; this._o = o;
     this._apply(!!o.restart);
+  }
+
+  /** The hit is already resolved. Remember the last displayed stance
+   * before the first draw of the fall, including its original heading.
+   * Use the measured contact in case the sentry was walking between draws. */
+  hitPose(at) {
+    if (!this.real?.inner || this.dog || this.fallback || this.unit?.vehicle) return null;
+    const pose = capturePose(this);
+    if (!pose) return null;
+    const p = this.root.position.clone();
+    p.x = at.x; p.z = at.z;
+    // The sentry's rifle is a sibling of the skeleton. Its own drop
+    // solver would otherwise put it at his knees while he still stands.
+    const gun = this.real.inner.weapon;
+    const held = gun?.visible ? { gun, p: gun.position.clone(), q: gun.quaternion.clone() } : null;
+    return { pose, p, q: this.root.quaternion.clone(), held };
+  }
+
+  meetRound(start, flight, shown) {
+    if (shown) this._arrival = { start, until: start + flight, ...shown };
+  }
+
+  _contactPose(weight) {
+    const { pose, held } = this._arrival;
+    if (held && held.gun === this.real.inner.weapon && held.gun.visible) {
+      this._guard.touch(held.gun);
+      held.gun.position.lerp(held.p, weight);
+      held.gun.quaternion.slerp(held.q, weight);
+    }
+    return mixPose(this, pose, weight, this._guard);
+  }
+
+  // The mixer and body simulation never wait. Blend out onto the running
+  // fall clip before its normal hand-off to the settled body at 1.2 s.
+  _contactWeight(u) {
+    const a = this._arrival, t = u?.world?.fx?.time;
+    if (!u || u.alive || u._rd || u.bodyPose || u.carriedBy || u.vehicle || u.hiddenBody ||
+        !(t >= a.start && t < a.until + 0.39)) {
+      this._arrival = null;
+      return 0;
+    }
+    const v = Math.max(0, (t - a.until) / 0.39);
+    return 1 - v * v * (3 - 2 * v);
   }
 
   update(dt, unit) {
@@ -669,6 +736,11 @@ export class UnitModel {
     if (this.swimmer && this.unit) {
       const u = this.unit, wet = !u.vehicle && u.state !== 'inVehicle' && (u.stance === 'swim' || u.stance === 'dive' || !!u.diving);
       if (wet !== !!this._wet) { this._wet = wet; R.setWet?.(wet ? true : null); }
+    }
+    const contact = this._arrival && this._contactWeight(this.unit);
+    if (contact) {
+      this.root.position.lerp(this._arrival.p, contact);
+      this.root.quaternion.slerp(this._arrival.q, contact);
     }
     this._rootMatrix();
     if (R.inner && this.unit && (this.unit.state === 'carried') !== this._carried) this._apply(false, true);
@@ -779,6 +851,7 @@ export class UnitModel {
       const k = Math.min(1, Math.max(0, ((u.world?.time ?? 0) - (u.deathTime ?? 0) - CORPSE_REST_AT) / CORPSE_REST_EASE));
       if (k > 0 && this._restCorpse(this._guardWriter, k)) stepped = true;
     }
+    if (contact) stepped = this._contactPose(contact) || stepped;
     if (stepped || !this._mwValid || !this._mw.equals(root.matrix)) {
       baseUpdateMW.call(root, true);
       this._mw.copy(root.matrix); this._mwValid = true;
@@ -901,7 +974,10 @@ export class UnitModel {
     const w = u?.world, ey = u?.y || 0;
     // a settle turn (Unit._arrive / _guardBody: turned clear of a hull in place) pivots about his hips, as its sweep was
     // checked, not about the chest
-    const res = proneGround(st, { root: this.root, body: this._body(), bones: inner.bones, dt, prone, pivot: u?._turnInPlace ? 0 : undefined, done: u?._turnInPlace ? () => { u._turnInPlace = false; } : undefined,
+    const aimLeft = this.opts.role === 'sniper' && (this.clip === 'prone_aim' || this.clip === 'prone_shoot') && u?._animOverride?.name === 'aim'
+      ? u._animOverride.t : inner.scopeMark ? 0 : null;
+    const braced = this.opts.role === 'sniper' && inner._wKey === 'pg:l' && inner.braceWeight > .98;
+    const res = proneGround(st, { aimLeft, braced, root: this.root, body: this._body(), bones: inner.bones, dt, prone, pivot: u?._turnInPlace ? 0 : undefined, done: u?._turnInPlace ? () => { u._turnInPlace = false; } : undefined,
       moving: LOCOMOTION.has(this.anim) && this._v > 0.1, ...this._proneGround(w, u, ey) });
     st.active = res.active;
     const turn = prone && res.turnDir && this.anim === 'crawl_idle' ? (res.turnDir > 0 ? 'prone_turn_l' : 'prone_turn_r') : null;

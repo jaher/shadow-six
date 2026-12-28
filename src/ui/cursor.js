@@ -214,6 +214,12 @@ export class CursorLayer {
   lensState() {
     let sc = null;
     try { sc = this.scripted?.() || null; } catch { sc = null; }
+    // Keep the sight cue running under the flight for a quick follow-up
+    // shot, without drawing a second magnified view over the round.
+    if (this.hud.game?.cameraController?.bulletCam?.mix) {
+      this._pre = { native: true };
+      return (this._lens = null);
+    }
     if (sc) { this._pre = { id: 'scope', scripted: true }; return (this._lens = sc); }
     const r = (this._pre = this.resolve());
     if (r.id !== 'scope' || r.native) return (this._lens = null);

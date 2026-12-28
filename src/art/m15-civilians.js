@@ -3157,8 +3157,13 @@ export async function buildParisRealCivilians(
     });
   }
 
+  // Art-only pedestrians never go in the sim. Lend the moving root
+  // positions to the flight camera so it clears them even off screen.
+  const crowd = [...walkers, ...anglers];
+  const roots = world.cameraExtras = crowd.map(({ grp }) => grp.position);
   world._subs?.push(() => {
-    for (const { h } of [...walkers, ...anglers]) {
+    if (world.cameraExtras === roots) world.cameraExtras = null;
+    for (const { h } of crowd) {
       h.visor?.dispose();
       if (h.parts.LOD0) nearHead(h.parts.LOD0,h.info.eyeL,false);
     }

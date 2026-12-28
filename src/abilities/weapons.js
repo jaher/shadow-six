@@ -13,7 +13,7 @@
 
 import { registerAbility } from './registry.js';
 import { CONFIG, KILL } from '../config.js';
-import { timedTask, enemyNear, freeToAct, bark, inReach, shotSight } from './common.js';
+import { timedTask, enemyNear, freeToAct, bark, inReach, shotSight, shotTargetHeight, sniperContacts } from './common.js';
 
 const W = CONFIG.weapons;
 
@@ -46,12 +46,15 @@ function vehicleAtPoint(world, x, z) {
 /** Apply one bullet of `dmg` to target (unit/barrel/vehicle) and emit `shot`. */
 export function fireBullet(world, shooter, target, dmg, weapon, cause = weapon) {
   const hit = !!target && (target.alive !== false || target.interactKind === 'barrel') && typeof target.takeDamage === 'function';
+  const contact = hit && weapon === 'sniper' && { x: target.x, z: target.z, height: (target.y || 0) + shotTargetHeight(target) };
   world.stats.shots++;
   if (hit) {
     world.stats.shotsHit++;
     target.takeDamage(dmg, shooter, target.kind === 'vehicle' ? 'bullet' : cause);
   }
-  world.events.emit('shot', { from: { x: shooter.x, z: shooter.z }, to: { x: target.x, z: target.z }, shooter, target: hit ? target : null, hit, weapon });
+  const shot = { from: { x: shooter.x, z: shooter.z }, to: { x: target.x, z: target.z }, shooter, target: hit ? target : null, hit, weapon };
+  if (contact) sniperContacts.set(shot, contact);
+  world.events.emit('shot', shot);
   return hit;
 }
 

@@ -32,6 +32,7 @@
  * @module art/boat-crew
  */
 import * as THREE from 'three';
+import { shotTargetHeight } from '../abilities/common.js';
 import { makePaddleMesh, PADDLE_SHAPE, SIDE_PADDLE } from './paddle.js';
 import { twoBoneIKPole, wpos, wquat, handFrame, handQuat } from './characters/commandos_a/ca_ik.js';
 import { T as TERRAIN } from '../world/grid.js';
@@ -1208,6 +1209,61 @@ export function createBoatCrew(v, deps) {
     if (Math.abs(rig.yawW) > 1e-6 || o.rotation.y !== 0) o.rotation.y = Math.abs(rig.yawW) > 1e-6 ? rig.yawW : 0;
   }
 
+  // The original UnitModel is hidden in the boat. Use the visible
+  // passenger's own No. 4 and shoulder rig without moving his feet.
+  function seatRifle(f, dt) {
+    const { u, m } = f, h = m.real.inner;
+    if (!h?._shoulder || f.pose === 'tubePaddle') return;
+    if (m.real.weaponName() !== 'no4_sniper') m.real.setWeapon('no4_sniper');
+    const shot = h.seatAim ||= {
+      amount: 0, draw: 0, elapsed: 1, rotation: new THREE.Quaternion(), from: new THREE.Quaternion(),
+      point: new THREE.Vector3(), wanted: new THREE.Quaternion(), angles: new THREE.Euler(),
+    };
+    const target = u.currentActionTarget;
+    const aim = !f.out && target && u.currentActionId === 'sniper' && u._animOverride?.name === 'aim';
+    if (aim) {
+      if (!shot.aiming) {
+        shot.from.copy(shot.rotation);
+        shot.traverse = shot.draw > .5;
+      }
+      shot.point.set(target.x, (target.y || 0) + groundAt(target.x, target.z) + shotTargetHeight(target), target.z);
+      shot.elapsed = 0;
+    }
+    shot.aiming = !!aim;
+    const t = shot.elapsed;
+    if (!aim) shot.elapsed += dt;
+    shot.draw = clamp(shot.draw + dt * (!f.out && t < .56 ? 2 : -1.9), 0, 1);
+    shot.amount = smooth(shot.draw);
+    const stern = f.pose === 'bench' && (f.k === 1 || f.k === 4);
+    if (stern && f.place && !f.tr) m.root.position.y = f.place.y;
+    if (!shot.amount) return;
+    // Keep the stock beside the rower when walking to the stern.
+    // Once seated, rise on planted feet for a shot down the boat.
+    if (stern) {
+      const tr = f.tr;
+      if (tr?.dir === 'in') {
+        const k = clamp((tr.t - tr.P.t1) / tr.P.t2, 0, 1);
+        const x = .37 * Math.sin(PI * clamp(2.5 * k, 0, 1)) * smooth(shot.draw / .4);
+        m.root.position.x += (f.k === 1 ? 1 : -1) * (x - .53 * Math.sin(PI * k * k) * shot.amount);
+      }
+      m.root.position.y += .32 * seatW(f) * smooth(shot.draw / .55);
+    }
+    const neck = wpos(h.bones.neck_01);
+    const dx = shot.point.x - neck.x, dz = shot.point.z - neck.z;
+    const d = Math.hypot(dx, dz);
+    const pitch = Math.atan2(shot.point.y - neck.y, d);
+    // The bore runs 113 mm to the right of the neck pivot.
+    const heading = Math.atan2(dx, dz) + Math.atan2(.113, d);
+    const kick = .027 * (t / .048) * Math.exp(1 - t / .048);
+    shot.wanted.setFromEuler(shot.angles.set(-pitch - kick, heading, 0, 'YXZ'));
+    // On a quick second shot he keeps the stock shouldered. Turn
+    // smoothly from the previous target instead of snapping across.
+    if (aim) {
+      if (!shot.traverse) m.root.getWorldQuaternion(shot.from);
+      shot.rotation.slerpQuaternions(shot.from, shot.wanted, smooth((.6 - u._animOverride.t) / .45));
+    } else shot.rotation.copy(shot.wanted);
+  }
+
   function step(f, dt) {
     const m = f.m;
     if (!f.ready) {
@@ -1226,7 +1282,12 @@ export function createBoatCrew(v, deps) {
       const q = pathPoint(P, tr.S, seatTarget(f), Math.min(tr.t, P.dur), 'in');
       setClip(f, q.clip);
       m.root.position.set(q.x, q.y, q.z);
-      face(f, q.face ? Math.atan2(q.face.x - q.x, q.face.z - q.z) : Z.yaw, dt, q.face ? 9 : 6);
+      const overShoulder = m.real.inner?.seatAim?.amount > .01;
+      if (overShoulder) {
+        let turn = wrapPi(Z.yaw - m.root.rotation.y);
+        if (turn < -2.5 && f.k === 1) turn += PI * 2;
+        m.root.rotation.y += clamp(turn, -6.6 * dt, 6.6 * dt);
+      } else face(f, q.face ? Math.atan2(q.face.x - q.x, q.face.z - q.z) : Z.yaw, dt, q.face ? 9 : 6);
       if (tr.t >= P.dur + 0.15) { if (!f.place) measure(f); const Z2 = seatTarget(f); m.root.position.set(Z2.x, Z2.y, Z2.z); m.root.rotation.y = Z2.yaw; f.tr = null; }
     } else if (tr?.dir === 'out') {
       tr.t += dt;
@@ -1245,6 +1306,7 @@ export function createBoatCrew(v, deps) {
       face(f, yaw, dt, 9);
       if (tr.t >= tr.P.dur) { finishOut(f); return; }
     }
+    if (f.u.role === 'sniper') seatRifle(f, dt);
     m.update(dt);
     const show = shown && !v.destroyed && (f.out || (f.u.vehicle === v && f.u.alive !== false));
     if (m.root.visible !== show) m.root.visible = show;

@@ -4,7 +4,7 @@
 import { Euler, Matrix4, Quaternion, Vector3, MathUtils } from 'three';
 import { BoneGuard } from '../../pose-blend.js';
 import { wpos, wquat, setWorldQuat, rotWorld, twoBoneIKPole, handQuat } from './ca_ik.js';
-import { stockFor } from './shoulder-rig.js';
+import { sightLine, stockFor } from './shoulder-rig.js';
 
 const V = (...v) => new Vector3(...v);
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
@@ -29,7 +29,7 @@ const presets = {
   },
 };
 presets.driver_burns = presets.driver;
-const bones = ['spine_03', 'clavicle_l', 'clavicle_r', 'neck_01', 'Head',
+const bones = ['spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'neck_01', 'Head',
   'upperarm_r', 'lowerarm_r', 'hand_r', 'upperarm_l', 'lowerarm_l', 'hand_l'];
 
 function stockOrigin(h, fit, stock, bore) {
@@ -106,6 +106,7 @@ export function restStock(h) {
   for (const [a, clip] of h._acts) {
     if ((clip === 'prone_aim' || clip === 'prone_shoot' || clip === 'prone_shoot_smg') && a.enabled && a.isScheduled()) weight += a.getEffectiveWeight();
   }
+  h.braceWeight = Math.min(1, weight);
   if (!(weight > .001)) return;
   const entering = h._wKey === 'pg:l';
   const home = entering ? null : w.matrixWorld.clone();
@@ -115,7 +116,7 @@ export function restStock(h) {
     guard.touch(b[name]);
     (seen[name] || (seen[name] = Q())).copy(b[name].quaternion);
   }
-  const up = it(Y, wquat(h.object)), L = wpos(b.lowerarm_l), R = wpos(b.lowerarm_r);
+  const up = it(Y, wquat(h.object));
   const bore = wquat(h.object);
   if (entering) {
     const turned = wquat(w);
@@ -125,13 +126,42 @@ export function restStock(h) {
     const settled = MathUtils.smoothstep(weight, .64, 1) / (1 + (error / .065) ** 2);
     bore.slerp(turned, settled);
   }
-  const x = it(X, bore), y = it(Y, bore), z = it(Z, bore);
+  const x = it(X, bore);
+  if (h.scopeRise) {
+    // Hinge around the horizontal cross-axis. Using the tilted
+    // shoulder as the hinge yaws the bore on a side slope. Keep
+    // the chest raised when shooting down, clear of the parapet.
+    const forward = it(Z, bore);
+    const across = V(forward.z, 0, -forward.x).normalize();
+    const a = MathUtils.clamp(h.scopeRise - Math.asin(forward.y), -.23, 1);
+    const rise = -a * MathUtils.smoothstep(Math.abs(a), .03, .09);
+    const arch = rise > 0 ? -rise * .75 : rise;
+    const turn = Q().setFromAxisAngle(across, arch / 3);
+    for (const spine of [b.spine_01, b.spine_02, b.spine_03]) rotWorld(spine, turn);
+    bore.premultiply(turn.setFromAxisAngle(across, rise));
+    x.copy(X).applyQuaternion(bore);
+  }
+  const y = it(Y, bore), z = it(Z, bore);
+  const L = wpos(b.lowerarm_l), R = wpos(b.lowerarm_r);
   rotWorld(b.spine_03, Q().setFromAxisAngle(x, fit.arch));
   for (const [side, angles] of [['r', fit.right], ['l', fit.left]]) {
     rotWorld(b['clavicle_' + side], Q().setFromAxisAngle(z, angles[0]));
     rotWorld(b['clavicle_' + side], Q().setFromAxisAngle(y, angles[1]));
   }
-  const origin = stockOrigin(h, fit, stock, bore);
+  let origin = stockOrigin(h, fit, stock, bore);
+  const level = entering && h.scopeMark ? bore.clone() : null;
+  if (entering && sightLine(h, origin, bore)) {
+    origin = stockOrigin(h, fit, stock, bore);
+    // The cheek rotates with the stock and shifts its pivot. Correct
+    // this small parallax once more, especially on short downhill shots.
+    if (level) {
+      sightLine(h, origin, bore.copy(level));
+      origin = stockOrigin(h, fit, stock, bore);
+    }
+    x.copy(X).applyQuaternion(bore);
+    y.copy(Y).applyQuaternion(bore);
+    z.copy(Z).applyQuaternion(bore);
+  }
   const pose = new Matrix4().compose(origin, bore, V(1, 1, 1));
   const trigger = V(...stock.trigger).multiplyScalar(.001).applyMatrix4(pose);
   const grip = V(...stock.forearm).addScaledVector(Z, fit.grip).multiplyScalar(.001).applyMatrix4(pose);
@@ -151,7 +181,7 @@ export function restStock(h) {
     let u = MathUtils.smoothstep(weight, 0, 1);
     if (h._driverRig && h._clipName === 'get_up') u = MathUtils.lerp(weight, u, .113);
     for (const name of bones) b[name].quaternion.slerp(seen[name], 1 - u);
-    b.spine_03.updateMatrixWorld(true);
+    b.spine_01.updateMatrixWorld(true);
   }
   if (entering) h.foreEndSlide = (fit.grip - stock.support) * .001;
   (home || pose).premultiply(w.parent.matrixWorld.clone().invert()).decompose(w.position, w.quaternion, w.scale);
@@ -222,7 +252,7 @@ export function holdsStock(h) {
 // Clear the shoulder before swinging the stock outward. The short
 // harpoon has a vertical magazine that needs extra room at the elbow.
 // Apply the same curve in reverse on the way back onto the ground.
-export function guideStock(h, shown, e, direction) {
+export function guideStock(h, shown, e, direction, pickup, grasp) {
   const m = shown.elements, lift = 4 * e * (1 - e);
   const rifle = h.weaponName === 'no4_sniper';
   const p = direction > 0 ? e : 1 - e;
@@ -236,6 +266,8 @@ export function guideStock(h, shown, e, direction) {
     // A direct rise has the elbow under the shoulder much sooner
     // than moving back into a crawl. Clear the stock over the wrist.
     if (h._clipName === 'get_up') m[14] += (rifle ? .447 : .4) * p * p * lift;
+  } else if (pickup) {
+    unclip(h, shown, rifle, pickup > 0 ? e : 1 - e, grasp, lift);
   } else if (!rifle) {
     m[12] -= (h._driverRig ? .409 : .294) * lift;
     m[14] -= (h._driverRig ? .235 : .26) * lift;
@@ -252,4 +284,69 @@ export function guideStock(h, shown, e, direction) {
     m[13] += Math.max(0, .001 - bottom);
   }
   if (direction) passStock(h, shown, p);
+  else if (pickup) gripSwivel(h, shown, rifle, pickup > 0 ? e : 1 - e, grasp);
+}
+
+// One path from pack to hand. Two independent arcs used to move the
+// Thompson beyond the reach of a fully extended arm. Roll the drum
+// around the long axis so the vertical grip faces the incoming palm.
+function unclip(h, shown, rifle, t, grasp, lift) {
+  const m = shown.elements, step = MathUtils.smoothstep;
+  let back = .025 * step(grasp, .55, .99) * (1 - step(t, .08, .28));
+  m[12] -= .39 * lift;
+  m[14] -= .135 * lift;
+  if (!rifle) {
+    const roll = step(grasp, .065, .83) * (1 - step(t, .05, .76));
+    shown.multiply(new Matrix4().makeRotationZ((h.info.id === 'driver_burns' ? -3.22 : -2.87) * roll));
+    back += .096 * grasp * (1 - step(grasp, .5, .88));
+    const away = roll * step(grasp, .64, 1);
+    m[12] -= .06 * away;
+    // The unladen Driver has a shallower seat and a hip bag.
+    m[14] -= (h.info.id === 'driver_burns' ? .18 : .095) * away;
+  }
+  const shift = V(0, 0, -back).applyQuaternion(wquat(h.bones.spine_03)).applyQuaternion(wquat(h.object).invert());
+  shown.setPosition(shift.add(V().setFromMatrixPosition(shown)));
+}
+
+function gripSwivel(h, shown, rifle, t, grasp) {
+  const b = h.bones, arm = b.upperarm_r, elbow = b.lowerarm_r, hand = b.hand_r;
+  const guard = h._proneGuard || (h._proneGuard = new BoneGuard());
+  for (const bone of [arm, elbow, hand]) guard.touch(bone);
+
+  const root = h.object.matrixWorld, world = wquat(h.object), step = MathUtils.smoothstep;
+  const swivel = rifle ? new Matrix4().makeRotationZ(-1.64 * (1 - step(t, .08, .55))) : null;
+  const grip = carryWrist(h, rifle);
+  if (swivel) grip.applyMatrix4(swivel);
+  grip.applyMatrix4(shown);
+
+  // During a shortened bend the shoulder can be further behind. Allow
+  // the gun to come inboard but never undo the ground clearance.
+  const a = wpos(arm), f = wpos(elbow), w = wpos(hand);
+  const max = a.distanceTo(f) + f.distanceTo(w) - .001;
+  const delta = grip.clone().sub(a.clone().applyMatrix4(root.clone().invert()));
+  if (delta.length() > max) {
+    delta.setLength(max - delta.length());
+    delta.y = Math.max(0, delta.y);
+    shown.setPosition(V().setFromMatrixPosition(shown).add(delta));
+    grip.add(delta);
+  }
+  const hold = h.info.id === 'driver_burns' ? step(grasp, 0, .87) : grasp;
+  const goal = w.clone().lerp(grip.applyMatrix4(root), hold);
+  goal.addScaledVector(it(V(-.121, 0, -.171), world), 4 * hold * (1 - hold));
+  const out = rifle ? V(-.58, -.19, -.11) : V(-.55, -.16, -.09);
+  const pole = f.lerp(a.add(out.applyQuaternion(world)), Math.sqrt(grasp) * (1 - step(t, .11, .82)));
+
+  // Steer the palm itself as well as the detailed knuckles. The
+  // tactical mesh has no finger shader and can otherwise cross the bag.
+  const frame = Q().setFromRotationMatrix(shown).premultiply(world);
+  if (swivel) frame.multiply(Q().setFromRotationMatrix(swivel));
+  const along = rifle ? V(.31, .19, .94) : V(.75, -.14, .66);
+  const axis = wpos(b.middle_01_r).sub(w).normalize();
+  const aligned = Q().setFromUnitVectors(axis, along.applyQuaternion(frame).normalize()).multiply(wquat(hand));
+  const turn = !rifle && h._wKey === 'std' ? .4 : .86;
+  const angle = turn * step(hold, .54, .93) * (1 - step(t, .02, .56));
+  twoBoneIKPole(arm, elbow, hand, goal, pole, wquat(hand).slerp(aligned, angle));
+  h.swivelGrip = swivel;
+  h.handShift = 0;
+  h.stockPhase = 0;
 }

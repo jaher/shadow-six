@@ -399,11 +399,24 @@ The field map replaces the 512² RGB data image with a 512² RGBA image. Its tra
 - **Draw cost.** In those High sequences the median frame rate went from 24.4 to 23.3 fps, 43.0 to 38.8 fps and 80.0 to 79.4 fps. On the separate Firefox High bridge profile, adding the mirror costs 4,727 draws and 7.48 M triangles on a refresh frame beyond the 3,967 scene and 915 shadow draws. Review off-water geometry, the fountain and the reflected scene budget.
 - **Low.** Two 180-frame visits per version with reversed order. The boat adds 0.3 ms in both visits. The averaged medians for the bridge and bookstall each differ by less than 0.2 ms. The hull shot keeps 2,591 draws, 4.46 M triangles and 592 MiB of immutable texture storage. Fold keeps 2,119 draws, 3.81 M triangles and 605 MiB at 35.6 → 35.5 fps.
 
+### Sniper, rifle and contact • pass 51
+
+The shooter, guide and simulation share the original order. The flight camera temporarily owns the view. The original camera keeps its zoom, shoulder arm, pan target and director. An interrupted aim or a change of view releases the lens. Reduced motion, free camera, fast seek and split-screen keep the existing shorter trace.
+
+| Case | Evidence | Remaining judgement |
+| --- | --- | --- |
+| Sight | M09 earth, M13 water and M16 masonry in the original glass came from projecting a perspective view onto a ground plane. Compare the same pixel at 2–45 m, with sway, shifted frusta and a moving lens. | The old circular sight remains. Two screen-space rifle trials were rejected for insufficient depth. Build a physical receiver, ocular, stock, bolt and grip with a live lens in shoulder view. Keep the tactical view clear. |
+| Rifle | Carry the stock from sling to hand going prone. Seat the No. 4 under the eye and point the barrel with the shot. Check both benches on M14 and M20. Keep the holstered pistol down until the Green Beret draws. | Inspect wrist loading, cuff folds and hand contact in the optical view. The range poses in M11 and M16 are staged. The camera follows the elbow in the two sleeve sequences, differing by up to 5.12 mm between takes. |
+| Follow | Trace 72 recorded orders on 18 maps from three views, two screen shapes and two ground models. The 864 returns and 21,048 sampled flight positions pass the lens clearance and frustum checks. The wide M08 test puts the target’s feet outside the guide margin for seven steps. M14 portrait crosses 82° for one sample. Each occurs with both ground models. | Visibility still depends on actual depth. The terrain test flags 302 intervening rays, including tall ledges. The pine at M04 and a parapet on E08 briefly mask the shot. Retain those views for review. |
+| Arrival | Keep the victim in the last living pose until the visual round arrives. Blend back to the running fall. Debris, sounds, fuel explosions and damage use the existing clock. M20 originally put the lens beside a rocket. A higher view over tall equipment clears the second blast. | M13 and M20 fuel ignites before the longer visual trace arrives. Holding the live hazard back can hide damage. Review weapon separation and blast landing on slopes next. |
+
+**Evidence.** In the local `/workspace/graphics-proof/51-flight/` gallery compare four guided sequences, eight direct takes and five costume and rifle sequences. The 11 guided shot events and outcomes match their controls. Guided frame times follow the existing pace controller. M20 has one additional draw on return. Compare by world tick using the sync tables. The eight direct takes use a fixed cadence. The CPU test samples camera volume and projection. Pixel visibility needs the rendered controls. Keep the two tests distinct.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
 - Revisit the Sniper’s sling transfer and shoulder web, cuff-to-sleeve contact, and the service coats. Compare the 120 head and shoulder measurements in motion.
-- Time the Sniper camera from muzzle to impact in guided and regular playback without introducing holds.
+- Replace the shoulder sight and check the tactical pointer. Audit impact poses, weapon drop and the support under the resting body. Check tree attachments and grass at ground level.
 - Check dunes, sand, scarps, boulders, water edges and the eight snow settings (M01–05, M07, E06–07). Audit roofs and façades together for repeating bays, slate, plaster, sheet metal, tile, wood and local repairs. Revisit vegetation, flowers, barrels, armour and vessels.
 - Compare existing and revised light shafts, material maps, planar reflections, atmospheric perspective and close-only depth of field. Keep tactical markers, sight cones and silhouettes sharp. Compare frame time and memory on both wide and fold layouts. Keep the before, rejected and accepted frames.
 - Use the new Higgsfield face and costume studies across the 120 human entries. Follow the hat, skin, hair, clothing, hand and equipment registers through all distances. Ten nonhuman models have their own geometry.
@@ -447,9 +460,12 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Paris market reference | One included study of apples, cabbages, citrus and the poplar boxes. Pending the market pass. | 0 | 976.33 |
 | Carry and dress | One included sling study. Reuse three pose and two lapel studies. | 0 | 976.33 |
 | Water and ice | Two included Higgsfield studies. Pack the river ice and foam detail into one map. Preserve the coarse coverage. | 0 | 976.33 |
+| Sniper follow | One copper jacket study. Two included optical studies stay local with the rejected trials. Reuse the sling and head references. | 0 | 976.33 |
 | Last stride | Animation timing only. Reuse the fitted cast and prior references. No new images generated. | 0 | 976.33 |
 
 ### Shot rotation
+
+51 alternates M09 desert camp, M16 canal, M04 snow, M13 fuel, E08 tower and gun crew, the M14 beach, M20 launch pad and M11 cuffs. Next compare the rifle close to the eye with the tactical target, then hits on banks and the conifer, broadleaf and scrub canopies.
 
 50 compares the M15 launch and bookstall at the quay, the M13 submarine, M07 sea ice, the E06 harbour and the M03 dam before and after a breach. Next switch to the Sniper from the desert, woodland and docks. Return to E06 floes and M07 transport after the camera tests.
 

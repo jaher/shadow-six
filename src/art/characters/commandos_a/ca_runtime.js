@@ -97,6 +97,7 @@ export function createCommando(tpl, lib, opts = {}) {
     if (q && a && a.time + dt * a.getEffectiveTimeScale() >= a.getClip().duration - 1e-4) {   // transition done: hand over
       h._queued = null; play(q.name, { ...q.o, fade: 0.1 });
       if (h._onClipSwap) h._onClipSwap(q.name);   // weapon hold of the clip that now plays (go_prone kept the gun slung)
+      else h.solveWeapon?.(q.name);   // a pistol or knife without a long-gun rig
     }
     baseUpdate(dt);
   };
@@ -260,13 +261,32 @@ function captureHome(h, clipName) {
   }
   if (h._wLast && prev && prev.visible && w.visible && !(prev.parent === w.parent && prev.local.equals(h._home.local))) h._homeBlend = { from: h._wLast.clone(), t: 0, dur: 0.3 };
 }
+// An upright No.4 fits between the knees and rail. The long stock
+// on the back of a seated soldier would pass through the next man.
+function seatCarry(h) {
+  const q = wquat(h.object);
+  const p = wpos(h.bones.pelvis).add(V(-.21, .515, .37).applyQuaternion(q));
+  const axis = q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.82, 0, .09, 'ZXY')));
+  return new THREE.Matrix4().compose(p, axis, h.weapon.scale);
+}
+
+function seatWrist(h, stock) {
+  const b = h.bones, w = h.weapon, axis = wquat(w);
+  const x = V(1, 0, 0).applyQuaternion(axis);
+  const reach = V(0, -.8, .55).applyQuaternion(axis);
+  const hand = handQuat(b, 'r', 1, reach, x);
+  const trigger = w.localToWorld(V(...stock.trigger).multiplyScalar(.001));
+  const pole = wpos(b.upperarm_r).add(V(-.79, -.22, -.14).applyQuaternion(wquat(h.object).slerp(axis, THREE.MathUtils.smoothstep(h.seatAim.amount, .2, .72))));
+  twoBoneIKPole(b.upperarm_r, b.lowerarm_r, b.hand_r, trigger, pole, hand);
+}
+
 function weaponPost(h, dt, ik) {
   const w = h.weapon; if (!w) return;
   // a hand weapon swapped in for an action (the Marine's knife): it stays in the fist where equip() put it — the
   // long-gun home (the harpoon gun's place on his back) is not its place (the knife was drawn on his back)
   if (!LONG.has(h.weaponName)) { aimRig(h, 0, null); h.aimW = 0; h._wLast = null; return; }
   const S3 = h.bones.spine_03; h.object.updateMatrixWorld(true);
-  const wa = aimWeight(h);
+  const wa = h.seatAim?.amount || aimWeight(h);
   // home placement in world space (optionally sliding from the previous hold)
   let Hm = null;
   if (h._homePending && h.solveWeapon) {
@@ -286,8 +306,17 @@ function weaponPost(h, dt, ik) {
     aimRig(h, 0, null);   // resets the rig state / fore-end socket
     if (h._home) h._twoHand = h._home.twoHand;   // the rig set it while aiming
     if (h._home && Hm) { setWorldMatrix(w, h._home.parent, Hm); if (!h._homeBlend) { w.matrix.copy(h._home.local); w.matrix.decompose(w.position, w.quaternion, w.scale); w.updateMatrixWorld(true); } w.visible = h._home.visible; }
-    ik && ik(dt);
-    restStock(h);
+    if (h.seatAim) {
+      rigBegin(h);
+      setWorldMatrix(w, S3, seatCarry(h));
+      seatWrist(h, stockFor(h));
+      rigEnd(h);
+      w.visible = true;
+      h.drawGrip = [1, 0];
+    } else {
+      ik && ik(dt);
+      restStock(h);
+    }
   }
   h._wLast = relTo(S3, w);
 }
@@ -327,6 +356,7 @@ export function aimRig(h, wa = 1, Hm = null) {
   const sc = w.scale.x || 1;
   const y = Up.clone().addScaledVector(D, -Up.dot(D)).normalize(), x = new THREE.Vector3().crossVectors(y, D);
   const Qw = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, D));
+  if (h.seatAim?.amount) Qw.copy(h.seatAim.rotation);
   const butt = s.butt ? s.butt.position.clone() : V(0, 0, -0.3);
   const gl0 = s.grip_l ? (w.userData._gl0 || (w.userData._gl0 = s.grip_l.position.clone())).clone() : null;
   // the support hand may hold anywhere on the fore-end: from grip_l back to FORE_MIN (weapon-local z) - the rig picks the
@@ -335,9 +365,11 @@ export function aimRig(h, wa = 1, Hm = null) {
   const zMin = gl0 ? Math.min(gl0.z, minimum ?? gl0.z - .12) : 0;
   const stock = h._shoulder && gl0 && s.butt && stockFor(h);
   if (stock) {
+    if (h.seatAim && wa < .999) Hm = seatCarry(h);
     mountStock(h, stock, Qw, gl0, zMin);
     h.headPitch = eyeElev(h);
     if (wa < 0.999) blendRig(h, wa, Hm);
+    if (h.seatAim) seatWrist(h, stock);
     h.aimW = wa;
     rigEnd(h);
     return true;
@@ -410,7 +442,7 @@ function blendRig(h, wa, Hm) {
   const Aim = B.spine_03.matrixWorld.clone().multiply(local);
   // The home matrix was recorded before the chest turned. Keep the
   // stock on its mount until the palm can reach round the pack.
-  const slung = Hm && !h._home?.twoHand;
+  const slung = Hm && !h.seatAim && !h._home?.twoHand;
   const ease = THREE.MathUtils.smoothstep;
   const packed = slung && (h.info?.id === 'sniper' || h._driverRig) && h._home?.parent === B.spine_03;
   const t = packed ? ease(wa, .27, 1) : slung ? ease(wa, .23, 1) : wa;
@@ -433,8 +465,17 @@ function blendRig(h, wa, Hm) {
     // Lift the drum over the crown as the sling comes forward.
     gun.setPosition(V(0, .116 * high, 0).applyQuaternion(q).add(V().setFromMatrixPosition(gun)));
   }
+  if (h.seatAim) {
+    const clear = V(-.076, .09 * (1 - t), .155).applyQuaternion(q).multiplyScalar(4*t*(1-t));
+    gun.setPosition(V().setFromMatrixPosition(gun).add(clear));
+    // Keep some bend in the trigger elbow while turning across the
+    // seat. A straight line at full reach puts his sleeve in the butt.
+    const arm = V(...fitted.trigger).multiplyScalar(.001).applyMatrix4(gun).sub(wpos(B.upperarm_r));
+    const excess = arm.length() - (armLen(B, 'r') - .106);
+    if (excess > 0) gun.setPosition(V().setFromMatrixPosition(gun).sub(arm.setLength(excess)));
+  }
   setWorldMatrix(w, B.spine_03, gun);
-  h.drawGrip = [packed ? ease(wa,0,.27) : ease(wa, 0, .23), slung ? ease(t, .25, .81) : ease(wa, 0, .3)];
+  h.drawGrip = h.seatAim ? [1, ease(wa, .42, .83)] : [packed ? ease(wa,0,.27) : ease(wa, 0, .23), slung ? ease(t, .25, .81) : ease(wa, 0, .3)];
   for (let i = 0; i < 2; i++) {
     const f = h.drawGrip[i];
     if (!f) continue;

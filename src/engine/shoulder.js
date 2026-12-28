@@ -7,11 +7,11 @@ const LENGTH = 3.6, SIDE = .16, CLEARANCE = .23, LENS_RADIUS = .09;
 // away from the face, count the separation gained in the first 33 cm.
 // Taper this at an exposed end where the separating face may change.
 // Join consecutive wall cells so the camera doesn't pulse at each seam.
-function faceClearance(grid, gap, across, travel, nextX, nextZ) {
+function faceClearance(grid, gap, across, travel, nextX, nextZ, eyeY) {
   if (gap < 0 || travel <= 0) return 0;
   if (gap >= CLEARANCE) return gap;
   const taper = Math.max(gap, -across);
-  if (gap + taper >= CLEARANCE || travel <= taper || grid.blockAt(nextX, nextZ)) return gap + travel;
+  if (gap + taper >= CLEARANCE || travel <= taper || grid.blockAt(nextX, nextZ) || grid.elevAt?.(nextX, nextZ) > eyeY - CLEARANCE) return gap + travel;
   return gap + taper;
 }
 
@@ -31,7 +31,7 @@ function sightHeight(unit) {
 // nearby cells onto the arm and its perpendicular. A grazing corner starts
 // to shorten the arm before it reaches the near plane. In particular, a
 // ray parallel to a grid line cannot alternate between two rows in Paris.
-export function armLimit(grid, x, z, dx, dz) {
+export function armLimit(grid, x, z, dx, dz, eyeY = Infinity, rise = 0) {
   const cell = grid.cell || .5, half = cell / 2, margin = CLEARANCE;
   const speed = Math.hypot(dx, dz), radius = half * (Math.abs(dx) + Math.abs(dz));
   const travel = .33 / speed;
@@ -42,7 +42,11 @@ export function armLimit(grid, x, z, dx, dz) {
   let limit = LENGTH;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const cx = (i + .5) * cell, cz = (j + .5) * cell;
-    if (!grid.blockAt(cx, cz)) continue;
+    // A walkable level above us can still contain the eye (M21's 7 m
+    // terrace behind a man on the 4 m one). Sweep it like a wall, easing
+    // out vertically when the lens clears the crown of a ramp.
+    const top = grid.blockAt(cx, cz) ? Infinity : grid.elevAt?.(cx, cz);
+    if (!(top > eyeY - margin || top === Infinity)) continue;
     const rx = cx - x, rz = cz - z;
     let gap = (Math.abs(rx * dz - rz * dx) - radius) / speed;
     if (gap >= margin) continue;
@@ -54,8 +58,8 @@ export function armLimit(grid, x, z, dx, dz) {
     const awayX = -Math.sign(rx) * dx * travel;
     const awayZ = -Math.sign(rz) * dz * travel;
     gap = Math.max(gap,
-      faceClearance(grid, xGap, zGap, awayX, cx, cz - Math.sign(rz) * cell),
-      faceClearance(grid, zGap, xGap, awayZ, cx - Math.sign(rx) * cell, cz),
+      faceClearance(grid, xGap, zGap, awayX, cx, cz - Math.sign(rz) * cell, eyeY),
+      faceClearance(grid, zGap, xGap, awayZ, cx - Math.sign(rx) * cell, cz, eyeY),
       Math.min(awayX, awayZ));
     if (gap >= margin) continue;
     // Slab entry in metres of boom travel. The expanded box also covers
@@ -63,6 +67,7 @@ export function armLimit(grid, x, z, dx, dz) {
     const tx = (Math.sign(dx) * rx - half - margin) / Math.max(1e-6, Math.abs(dx));
     const tz = (Math.sign(dz) * rz - half - margin) / Math.max(1e-6, Math.abs(dz));
     const hit = Math.max(0, tx, tz);
+    if (top !== Infinity) gap = Math.max(gap, eyeY + rise * hit - top);
     limit = Math.min(limit, THREE.MathUtils.lerp(hit, LENGTH, THREE.MathUtils.smoothstep(gap, LENS_RADIUS, margin)));
   }
   return limit;
@@ -129,7 +134,8 @@ export class Shoulder {
     const u = this.unit.object3d?.position || this.unit, cam = this.camera;
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const back = Math.cos(this.pitch);
-    const limit = armLimit(grid, u.x, u.z, s*back + c*SIDE, c*back - s*SIDE);
+    const limit = armLimit(grid, u.x, u.z, s*back + c*SIDE, c*back - s*SIDE,
+      (u.y || 0) + this.height, Math.sin(this.pitch));
     // Critically damp the return to full length. The inward limit is a
     // safety constraint, so a moving solid can never overtake the camera.
     if (this.boom == null || limit <= this.boom) {

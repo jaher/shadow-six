@@ -9,6 +9,7 @@
 //  * posture-aware transitions: standing <-> prone goes through go_prone / get_up (no 0.2 s cross-fade teleport);
 //    run -> die uses die_run (stumble forward) and longer fades between very different poses
 import * as THREE from 'three';
+import { fitCuffs } from '../cuff-fit.js';
 import { loadAnimLibrary, createHumanoid, VARIANTS, PRONE } from './charkit.js';
 import { attachSkirtRig, SKIRT_RIG } from './skirt-rig.js';
 
@@ -111,6 +112,7 @@ const POSTURE = (n) => /^(crawl|die_prone|dead_prone|go_prone)/.test(n) ? 'prone
   : /^(sit|drive|boat_sit|board_)/.test(n) ? 'seat' : /^crouch|^follow_idle/.test(n) ? 'crouch' : 'stand';
 
 export function createGuest(tpl, lib, opts = {}) {
+  fitCuffs(tpl);
   const id = opts.id || (tpl.url || '').split('/').pop().replace('.glb', '');
   const cfg = GUESTS[id] || { canCrawl: true };
   if (cfg.backShade && !tpl._s6Back) {   // once per template: its materials are shared by every instance

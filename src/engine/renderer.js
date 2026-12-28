@@ -826,14 +826,17 @@ export class Renderer {
   // Keep all consumers (including water) on the same physical fog range.
   updateHorizon(view, elapsed = 0) {
     const sky = this.horizon, fog = this.scene.fog;
-    const mix = view.shoulder?.mix || 0;
+    const close = view.nearView || view.shoulder;
+    const mix = close?.mix || 0;
     if (!mix && !sky.visible) return;
-    if (mix && !this.curves) {
+    // A subsecond rifle flight should reuse the current detail budget.
+    // Scanning and re-tessellating props here would stall the impact.
+    if (mix && !this.curves && !view.bulletCam) {
       this.curves = new SceneryCurves();
       this.curves.enter(this.scene);
     }
-    if (mix) this.curves?.update(view.camera.position);
-    else this.clearCurves();
+    if (!mix) this.clearCurves();
+    else if (!view.bulletCam) this.curves?.update(view.camera.position);
     sky.visible = mix > 0;
     if (sky.visible) {
       sky.position.copy(view.camera.position);
@@ -846,7 +849,7 @@ export class Renderer {
       u.elapsed.value = elapsed;
     }
     if (fog && this.fogSpec) {
-      const d = mix ? view.shoulder.focus.distanceTo(view.camera.position) : CONFIG.camera.distance;
+      const d = mix ? close.focus.distanceTo(view.camera.position) : CONFIG.camera.distance;
       const t = mix*mix*(3-2*mix);
       fitViewFog(fog, this.fogSpec, d, t, mix ? view.camera.far : Infinity);
     }

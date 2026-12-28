@@ -482,7 +482,7 @@ export const RECIPES = {
       light(vfx, pos.clone().addScaledVector(dir, 0.4), [1, 0.72, 0.42], 7 * W, 0.08, (t) => 60 * W * Math.exp(-42 * t));
     }
     RECIPES.smoke_puff(vfx, pos.clone().addScaledVector(dir, 0.3), { dir: dir.clone().multiplyScalar(0.8).setY(0.25), size: 0.8 * W, col: [0.62, 0.62, 0.62] }, rng);
-    if (o.tracer !== false) RECIPES.tracer(vfx, pos, { dir, to: o.to, range: o.range, weapon: o.weapon }, rng);
+    if (o.tracer !== false) RECIPES.tracer(vfx, pos, { dir, to: o.to, range: o.range, weapon: o.weapon, speed: o.speed, length: o.traceLength }, rng);
   },
 
   /** One hot-pool slot for the whole trace. d1.xyz = displacement to impact, d2.xy = flight and fade in seconds. */

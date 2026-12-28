@@ -91,19 +91,33 @@ export function glassRadius(scale = 1) {
 }
 
 /**
- * Point `cam` (an OrthographicCamera) at the lens window: the main camera's pose, layers and depth range, the
- * frustum cut to the magnified square around client px (x, y) of `view` (a CameraController).
- * @returns {THREE.OrthographicCamera} cam
+ * Match the main pose, projection type, layers and depth range. Crop the
+ * frustum to the magnified square around client px (x, y) of `view`.
+ * @returns {THREE.OrthographicCamera|THREE.PerspectiveCamera} cam
  */
 export function aimLensCamera(cam, main, view, x, y, radius, sway = null) {
   const o = view._origin ? view._origin() : { left: 0, top: 0 };
-  const f = lensFrustum(x - o.left, y - o.top, view.width, view.height, view.pxPerMeter(), radius, SCOPE.magnification, sway);
   cam.position.copy(main.position);
   cam.quaternion.copy(main.quaternion);
-  cam.left = f.left; cam.right = f.right; cam.top = f.top; cam.bottom = f.bottom;
   cam.near = main.near; cam.far = main.far; cam.zoom = 1;
   cam.layers.mask = main.layers.mask;
-  cam.updateProjectionMatrix();
+  const w = view.width, h = view.height, vx = x-o.left, vy = y-o.top;
+  if (main.isPerspectiveCamera) {
+    // A metres-per-pixel crop aligns at just one range. Crop the actual
+    // projection instead, including any off-axis shift. The rig's stable
+    // main camera identity is shared between both types of projection.
+    const p = main.projectionMatrix.elements;
+    const side = 2*radius/SCOPE.magnification;
+    const scaleX = (h*p[5])/(w*p[0]);
+    const cx = w/2 + (vx+(sway?.x||0)-w/2+p[8]*w/2)*scaleX;
+    const cy = vy+(sway?.y||0)-p[9]*h/2;
+    cam.fov = THREE.MathUtils.radToDeg(2*Math.atan(1/p[5]));
+    cam.setViewOffset(w,h,cx-side*scaleX/2,cy-side/2,side*scaleX,side);
+  } else {
+    const f = lensFrustum(vx,vy,w,h,view.pxPerMeter(),radius,SCOPE.magnification,sway);
+    cam.left = f.left; cam.right = f.right; cam.top = f.top; cam.bottom = f.bottom;
+    cam.updateProjectionMatrix();
+  }
   cam.updateMatrixWorld(true);
   return cam;
 }
@@ -146,8 +160,14 @@ const _hipsOf = new WeakMap();
 const _c = new THREE.Vector3();
 const _uv = new THREE.Vector2();
 
-/** Grow an orthographic camera's frustum by `k` about its centre. */
+/** Grow the lens window about its own centre to include the reuse margin. */
 function widen(cam, k) {
+  if (cam.isPerspectiveCamera) {
+    const v = cam.view;
+    cam.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX+v.width*(1-k)/2,
+      v.offsetY+v.height*(1-k)/2, v.width*k, v.height*k);
+    return cam;
+  }
   const cx = (cam.left + cam.right) / 2, cy = (cam.top + cam.bottom) / 2;
   const hx = ((cam.right - cam.left) / 2) * k, hy = ((cam.top - cam.bottom) / 2) * k;
   cam.left = cx - hx; cam.right = cx + hx; cam.top = cy + hy; cam.bottom = cy - hy;
@@ -244,8 +264,9 @@ export class ScopeMagnifier {
   /** @param {import('../engine/renderer.js').Renderer} R engine renderer */
   constructor(R) {
     this.R = R;
-    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1000);
-    this.camera.name = 'scopeCamera';
+    this.camera = this.tactical = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1000);
+    this.shoulder = new THREE.PerspectiveCamera();
+    this.camera.name = this.shoulder.name = 'scopeCamera';
     this.rtA = null; // world colour + depth texture (the water samples them)
     this.rtB = null; // world + water (+ FX, decals, highlight) when the map has water
     this.size = 0;
@@ -256,7 +277,8 @@ export class ScopeMagnifier {
     /** Last frame: {ms, size, drawn, target, reusedNow, renderMs (last full render)}, counters (tests / debug overlay). */
     this.stats = { ms: 0, size: 0, drawn: false, target: null, frames: 0, calls: 0, renders: 0, reused: 0, reusedNow: false, renderMs: 0 };
     /** The image in the lens target: what it was rendered for (reuse check, see _reusable). */
-    this._img = { ok: false, scene: null, target: null, span: 0, q: new THREE.Quaternion(), vp: new THREE.Matrix4() };
+    this._img = { ok: false, scene: null, target: null, span: 0, q: new THREE.Quaternion(), vp: new THREE.Matrix4(),
+      perspective: false, pos: new THREE.Vector3(), sy: 0, near: 0, far: 0 };
     this._age = 0;
     this._ema = 0; // smoothed CPU ms of a lens render
     this._emaReuse = 0; // … and of a frame that reuses the image
@@ -282,10 +304,20 @@ export class ScopeMagnifier {
     const img = this._img, cam = this.camera;
     if (!img.ok || img.scene !== scene || this._age >= lensReuseFrames(this._ema, this._emaReuse)) return null;
     if ((target?.id ?? null) !== img.target) return null;
-    if (Math.abs(cam.right - cam.left - img.span) > img.span * 1e-4) return null; // zoomed
-    if (Math.abs(cam.quaternion.dot(img.q)) < 1 - 1e-7) return null; // rotated
-    // ortho camera, same rotation and scale: the new window is the old image shifted
-    _c.set((cam.left + cam.right) / 2, (cam.top + cam.bottom) / 2, -cam.near).applyMatrix4(cam.matrixWorld).applyMatrix4(img.vp);
+    if (!!cam.isPerspectiveCamera !== img.perspective) return null;
+    if (img.perspective) {
+      // Translation causes parallax. Only slide the cached crop when
+      // the eye, angle and both projection scales are unchanged.
+      const p = cam.projectionMatrix.elements;
+      if (!cam.position.equals(img.pos) || cam.near !== img.near || cam.far !== img.far
+          || Math.abs(cam.quaternion.dot(img.q)) < 1-1e-12
+          || Math.abs(p[0]-img.span) > 1e-7 || Math.abs(p[5]-img.sy) > 1e-7) return null;
+      _c.set(0,0,0).unproject(cam).applyMatrix4(img.vp);
+    } else {
+      if (Math.abs(cam.right - cam.left - img.span) > img.span * 1e-4) return null;
+      if (Math.abs(cam.quaternion.dot(img.q)) < 1 - 1e-7) return null;
+      _c.set((cam.left + cam.right) / 2, (cam.top + cam.bottom) / 2, -cam.near).applyMatrix4(cam.matrixWorld).applyMatrix4(img.vp);
+    }
     const x = _c.x * 0.5 + 0.5, y = _c.y * 0.5 + 0.5, lim = (0.5 * SCOPE.margin) / (1 + SCOPE.margin) - 0.01;
     if (!(Math.abs(x - 0.5) <= lim && Math.abs(y - 0.5) <= lim)) return null;
     return _uv.set(x, y);
@@ -399,7 +431,9 @@ export class ScopeMagnifier {
     this._ensure(lensTargetSize(radius, pr));
     this._hookScene(R.scene);
     const sway = s.sway ? breathSway(s.time || 0, SCOPE.swayRef * (radius / SCOPE.glassRadiusRef)) : null;
-    const cam = aimLensCamera(this.camera, ctx.camera || view.camera, view, s.x, s.y, radius, sway);
+    const main = ctx.camera || view.camera;
+    this.camera = main.isPerspectiveCamera ? this.shoulder : this.tactical;
+    const cam = aimLensCamera(this.camera, main, view, s.x, s.y, radius, sway);
     const target = !s.bad ? s.target : null;
     const u = this.quad.material.uniforms;
     const uv = this._reusable(target, R.scene);
@@ -418,7 +452,12 @@ export class ScopeMagnifier {
       const img = this._img;
       img.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       widen(cam, 1 / (1 + SCOPE.margin)); // back to the glass window (what `camera` reports)
-      img.ok = true; img.scene = R.scene; img.target = st.target; img.span = cam.right - cam.left;
+      img.ok = true; img.scene = R.scene; img.target = st.target;
+      img.perspective = !!cam.isPerspectiveCamera;
+      img.pos.copy(cam.position);
+      img.near = cam.near; img.far = cam.far;
+      img.span = img.perspective ? cam.projectionMatrix.elements[0] : cam.right-cam.left;
+      img.sy = cam.projectionMatrix.elements[5];
       img.q.copy(cam.quaternion);
       u.uC.value.set(0.5, 0.5);
       this._age = 0;
