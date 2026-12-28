@@ -34,7 +34,9 @@ import { transportState, transportClip, poseTransported, captureStart, groundDra
 import { carrierContact, loadSway, loadGait } from './transport-contact.js';
 import { BoneGuard, StickyGuard, capturePose, mixPose } from './pose-blend.js';
 import { proneGround, PRONE_CLIP } from './prone-ground.js';
-import { restOnGround, corpseGround, warmCorpse, CORPSE_BONES } from './corpse-ground.js';
+import { impactPose } from './impact-pose.js';
+import { releaseWeapon } from './fallen-weapon.js';
+import { restOnGround, settlePull, corpseGround, warmCorpse, CORPSE_BONES } from './corpse-ground.js';
 import { turnStep } from './turn-step.js';
 import { stairGait, stairGround, stairStep, rampGround, shelfGait } from './stair-gait.js';
 import { ladderClimb, ladderEndShift } from './ladder-climb.js';
@@ -852,6 +854,8 @@ export class UnitModel {
       if (k > 0 && this._restCorpse(this._guardWriter, k)) stepped = true;
     }
     if (contact) stepped = this._contactPose(contact) || stepped;
+    if (this._impulse && u) stepped = impactPose(this, u) || stepped;
+    if (R.inner?._wpost && u) stepped = releaseWeapon(this, u, contact) || stepped;
     if (stepped || !this._mwValid || !this._mw.equals(root.matrix)) {
       baseUpdateMW.call(root, true);
       this._mw.copy(root.matrix); this._mwValid = true;
@@ -925,7 +929,9 @@ export class UnitModel {
     const list = this._cgBones || (this._cgBones = CORPSE_BONES.map((n) => B[n]).filter(Boolean));
     const root = this.root, sig = this._cgSigArr || (this._cgSigArr = new Float64Array(list.length * 7 + 7));
     // the pose this pass starts from: the written bones' local values + the root
-    let same = !!this._cgCache && k === this._cgCache.k, j = 0;
+    const pull = settlePull(this);
+    const rolling = this._rdLast?.live && this._cgFlight?.adjusting && this._cgFlight.at !== this._cgFlight.drawn;
+    let same = !rolling && this._cgCache?.pull === pull && k === this._cgCache.k, j = 0;
     const put = (v) => { if (sig[j] !== v) { same = false; sig[j] = v; } j++; };
     for (const b of list) { put(b.quaternion.x); put(b.quaternion.y); put(b.quaternion.z); put(b.quaternion.w); put(b.position.x); put(b.position.y); put(b.position.z); }
     put(root.position.x); put(root.position.y); put(root.position.z); put(root.quaternion.x); put(root.quaternion.y); put(root.quaternion.z); put(root.quaternion.w);
@@ -951,9 +957,9 @@ export class UnitModel {
     const t0 = performance.now();
     const raw = list.map((b) => ({ q: b.quaternion.clone(), p: b.position.clone() }));
     const pre = k < 1 ? capturePose(this) : null;
-    const res = restOnGround(this, ground, writer, this._cgLog || null);
+    const res = restOnGround(this, ground, writer, this._cgLog || null, pull);
     if (pre) { mixPose(this, pre, 1 - k, null); baseUpdateMW.call(root, true); }
-    this._cgCache = { k, at: now, solved: true, v: list.map((b) => ({ q: b.quaternion.clone(), p: b.position.clone() })),
+    this._cgCache = { k, pull, at: now, solved: true, v: list.map((b) => ({ q: b.quaternion.clone(), p: b.position.clone() })),
       d: list.map((b, i) => ({ q: b.quaternion.clone().multiply(raw[i].q.invert()), p: b.position.clone().sub(raw[i].p) })) };
     CORPSE_BUDGET.ms += performance.now() - t0;
     return !!res;

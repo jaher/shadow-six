@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–48 • 26–28 December 2026
+## Passes 27–53 • 26–28 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -428,6 +428,17 @@ The tactical pointer, shoulder lens and flight use one world target. In the old 
 **Evidence.** Local results in `/workspace/graphics-proof/52-sight/`. Match cameras, motion and timing using the accompanying frames, captures and register. Inspect handle contact in the isolated geometry as well as in play.
 
 
+### Pass 53 · muzzle to ground
+
+Compare the route of the camera with a fixed view of the same shot. Use the earlier view as the control even where it looks through a tree. The flight comparison matches input and time. Only the stationary observer keeps an identical camera through contact.
+
+| Subject | What changed and what was tested | Still open |
+| --- | --- | --- |
+| M09 desert, M16 canal, M04 railway | The round leaves a short-lived centre and a broken wake. The camera keeps the original aim point in the frame throughout each shoulder flight. Test the tactical entry and M13 fuel target separately. | The first wake was too bright. The M04 pine still obstructs part of the glass. Thin nearby sprays only, keep trunks and solid branches, and revisit flat snow on the cut ends. |
+| Patrols, sentries, crew, officers and heavy weapons | Across 99 rigs and three bands, compare 21,384 probes with posed meshes. Locate steel before the coat, with a separate skin or fabric contact when present. Resolve painted marks at arrival, including deferred playback and the blood toggle. | 597 of 7,128 fixed-height probes grazed the original silhouette. The nearest visual contact was within 69.4 mm. This never redirects a round. Missing rigs keep a fallback. The probe cannot see shader-only displacement. |
+| Body and gun | A hit moves the torso, head and arms with the incoming direction. Check weapon release on slopes and beside walls, paired knife work, uphill blast landings and repeated draws between ticks. Measure the moving hand and the final rifle support. | No simulation of torn cloth or ricochet. Tight corridors, stairs, prone drops and repeated rounds on a moving target deserve more angles. Check the shooter's hand around the stock in the next pass. |
+| Review | Keep matching images, rejected trials and timing data in `/workspace/graphics-proof/53-impact/`. The only new source is a study of wool lint outside the build. | All classes remain open. A DGX1 fold viewport does not establish phone performance. |
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -479,8 +490,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Sniper follow | One copper jacket study. Two included optical studies stay local with the rejected trials. Reuse the sling and head references. | 0 | 976.33 |
 | Last stride | Animation timing only. Reuse the fitted cast and prior references. No new images generated. | 0 | 976.33 |
 | Shoulder sight | Four included studies of a hand on walnut, folded skin, walnut and blued steel. Reuse prior optical, copper, grip and sling studies. | 0 | 976.33 |
+| Round contact | One included wool and lint study. Use prior smoke and copper studies. | 0 | 976.33 |
 
 ### Shot rotation
+
+53 covers the M09 guard, M16 canal sentry, M04 railway and M13 fuel target. Compare live and fixed cameras. Next rotate to hand and rifle contact, M15 bridge profiles and laden craft, then winter branches, grass and desert vegetation.
 
 52 compares the M09 desert camp and M04 bridge on both cameras with the M13 harbour, M16 canal and the hands of eight characters. Next inspect impact and settling on a slope, a night approach, a close knife attack and a blast. Include the hat lining, trees, grass and the Seine bridge profile in later comparisons.
 

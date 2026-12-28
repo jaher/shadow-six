@@ -50,6 +50,15 @@ function lowest(regions, n, w) {
   return contact.dot(n);
 }
 
+// The same envelope grounds the released gun through its roll.
+export function stockFloor(h, up) {
+  const shape = rests[h.weaponName];
+  if (shape) return -lowest(shape, up, h.weapon);
+  // A sidearm can leave the officer's hand during a shot.
+  return .016 * Math.abs(up.x) + .052 * Math.max(0, -up.y) + .102 * Math.max(0, up.y)
+    + .043 * Math.max(0, up.z) + .20 * Math.max(0, -up.z);
+}
+
 // Find the smallest change in tilt that lifts the low end clear, pivoting
 // around the supporting fist. If both ends touch, let the hand rise too.
 export function restStock(h) {

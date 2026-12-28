@@ -785,3 +785,30 @@ test('sniper flight: frame a fuel store inside a ring of launch equipment', () =
   }
   s.fx.dispose();
 });
+
+test('sniper flight: the M09 height change keeps both the guard and the round in frame', () => {
+  const s = range('shoulder'), g = s.world.grid;
+  s.target.x = 50;
+  s.target.z = 44;
+  g.blockTop = new Float32Array(g.block.length);
+  for (let j = 130; j < 134; ++j) for (let i = 97; i < 103; ++i) {
+    const k = g.idx(i, j);
+    g.block[k] = 1;
+    g.blockTop[k] = 3.05;
+  }
+  s.aim();
+  const c = s.fire();
+  assert.ok(Math.max(...c.clearance.lift) > 1);
+  for (let i = 0; i <= 90; ++i) {
+    const view = s.draw(c.start + c.flight * i / 90);
+    for (const point of [c.nose, c.to]) {
+      const p = point.clone().project(view);
+      assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) < 1, 'lost track at ' + i);
+    }
+  }
+  const witness = s.draw(c.start + c.flight + .13);
+  const head = new Vector3(50, 1.75, 44).project(witness);
+  const feet = new Vector3(50, 0, 44).project(witness);
+  assert.ok(head.y - feet.y > .65, 'hold for the first recoil');
+  s.fx.dispose();
+});

@@ -424,6 +424,29 @@ const vegVertex = (vs, leaf, needle, lod, depthNormal = false) => {
   return lod ? pulled(v) : v;
 };
 
+// Only the leaves between the lens and an aimed shot can fill the
+// foreground with a single giant card. Thin those sprays in both colour
+// and normals. Opaque branches, shadow casters and vision stay intact.
+function clearSpray(material, shader, gap) {
+  material.onBeforeRender = (_r, _s, camera) => {
+    gap.value = camera.userData?.sprayCut || 0;
+  };
+  shader.uniforms.uSprayCut = gap;
+  shader.vertexShader = 'varying vec3 vSprayEye;\n' + shader.vertexShader.replace('#include <project_vertex>',
+    '#include <project_vertex>\n vSprayEye = mvPosition.xyz;');
+  shader.fragmentShader = 'uniform float uSprayCut;\nvarying vec3 vSprayEye;\n' +
+    shader.fragmentShader.replace('void main() {', `void main() {
+      if (uSprayCut > 0.01) {
+        float reach = uSprayCut + vSprayEye.z;
+        float radius = 0.56 + 0.073 * min(11.0, -vSprayEye.z) + 0.70 * (1.0 - smoothstep(1.0, 4.0, -vSprayEye.z));
+        float edge = length(vSprayEye.xy) - radius;
+        float mask = smoothstep(0.0, 1.45, reach) * (1.0 - smoothstep(0.0, 0.30, edge));
+        float h = fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584))));
+        if (h < mask) discard;
+      }`);
+}
+
+
 /**
  * Bark or leaf-card materials (colour + shadow depth). `lod` ({u, us}: the instanced forest's textures and the draw's
  * first instance slot for the colour and the shadow pass, tree-lod.js LodForest.meshes): the same shaders on pulled
@@ -518,6 +541,7 @@ function makeMaterials(tex, U, kind, lod = null) {
           : 'mix(0.93 - 0.14 * lightWood + 0.06 * split, 0.40 + split * 0.12, fruit)'}, 0.65, scCov);`);
     sh.fragmentShader = 'uniform highp sampler2DArray tArr;\nuniform highp sampler2DArray tArrN;\n' + (leaf ? 'uniform vec3 uAut[24];\n' : '') + 'uniform vec3 uSunV;\nuniform float uSunI;\nuniform vec4 uSeason;\nvarying vec3 vVUv;\nvarying vec3 vTint;\nvarying float vFlex;\n'
       + (leaf ? 'varying vec2 vExt;\nvarying vec2 vLeaf;\n' + LEAF_ALPHA_GLSL : '') + SNOW_COVER_GLSL + f;
+    if (leaf) clearSpray(mat, sh, U.uSprayCut);
   };
   const L = lod ? '-lod' : '';
   mat.customProgramCacheKey = () => 'vegB-' + kind + L;
@@ -663,6 +687,7 @@ function makeNeedleMaterials(tex, U, lod = null) {
         reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * 1.45 * mix(1.0, ao, 0.4) * (1.0 + 0.5 * scCov)
           + nCol * uSunI * 0.082 * gB * ao * (1.0 - scCov);`);
     sh.fragmentShader = 'uniform vec3 uSunV;\nuniform float uSunI;\nvarying vec3 vTint;\nvarying vec2 vExt;\nvarying float vFlex;\n' + NEEDLE_FRAG_PARS + SNOW_COVER_GLSL + f;
+    clearSpray(mat, sh, U.uSprayCut);
   };
   mat.customProgramCacheKey = () => 'vegB-needle' + L;
   const alphaOnly = (base, key, u) => {
@@ -670,6 +695,7 @@ function makeNeedleMaterials(tex, U, lod = null) {
       Object.assign(sh.uniforms, U, { tNA: { value: tex.alb }, tNN: { value: tex.nor } }, u);
       sh.vertexShader = vegVertex(sh.vertexShader, true, true, lod, key === 'depth');
       sh.fragmentShader = NEEDLE_FRAG_PARS + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (needleAlpha(texture(tNN, vVUv).b) < 0.5) discard;');
+      if (key === 'ao') clearSpray(base, sh, U.uSprayCut);
       if (lod && key === 'depth') sh.fragmentShader = dithered(sh.fragmentShader);
     };
     base.customProgramCacheKey = () => 'vegB-needle' + key + L;
@@ -690,6 +716,7 @@ function aoNormalMaterial(tex, U) {
     Object.assign(sh.uniforms, U, { tArrN: { value: tex } });
     sh.vertexShader = vegVertex(sh.vertexShader, true, false, null);
     sh.fragmentShader = 'uniform highp sampler2DArray tArrN;\nvarying vec3 vVUv;\n' + LEAF_ALPHA_GLSL + sh.fragmentShader.replace('void main() {', LEAF_DISCARD);
+    clearSpray(m, sh, U.uSprayCut);
   };
   m.customProgramCacheKey = () => 'vegB-aonormal';
   return m;
@@ -750,6 +777,7 @@ export async function createVegetation(scene, placements, theater = 'temperate',
   const snowDefault = opts.snow ?? (theater === 'snow' ? 1 : 0);
   const capMin = snowDefault > 0 ? 0 : TRUNK_CAP;
   const U = {
+    uSprayCut: { value: 0 },
     ...WIND_UNIFORMS, // step 4w shared wind
     uTime: { value: 0 }, uWind: { value: wind }, uWindStr: { value: opts.windStrength ?? 1 },
     uSnowAmt: { value: snowDefault }, uSnowBias: { value: 0 },

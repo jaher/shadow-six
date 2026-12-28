@@ -19,7 +19,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { adaptClip } from '../../src/art/characters/pipeline/charkit.js';
 import { bodyKit, KIT_SIZE } from '../../src/art/body-kit.js';
-import { restOnGround, CORPSE_BONES } from '../../src/art/corpse-ground.js';
+import { restOnGround, settlePull, CORPSE_BONES } from '../../src/art/corpse-ground.js';
+import { applyRagdollPose } from '../../src/art/ragdoll-pose.js';
+import { StickyGuard } from '../../src/art/pose-blend.js';
 import { fieldAt } from '../../src/physics/statics.js';
 
 const A = new URL('../../assets/characters/', import.meta.url).pathname;
@@ -147,4 +149,113 @@ test('fieldAt: the heightfield as built is never under the triangulation of its 
   const v = fieldAt(f, 1.75, 1.25);
   assert.ok(v > 0.25 && v <= 0.45, `beside a raised sample: on its ramp (${v.toFixed(3)})`);
   assert.equal(fieldAt(null, 1, 1), null);
+});
+
+test('a moving blast over a bank keeps its flight arc but still clears the bank', async () => {
+  const slope = (x, z) => .16 * x + .21 * z;
+  const m = await body('enemies/rifleman_v12.glb', 'dead');
+  const world = { time: 0 };
+  const record = { live: true, mode: 'blast', b: [0, 0, 0] };
+  m.unit = { world };
+  m._rdLast = record;
+  oldGrounding(m, .16);
+  const before = gaps(m, slope);
+  assert.ok(before.all > .02 && before.all < .3, String(before.all));
+  assert.equal(settlePull(m), 0);
+  world.time = 1 / 60; record.b[0] += .1;
+  const pull = settlePull(m);
+  assert.equal(pull, 0);
+  restOnGround(m, slope, null, null, pull);
+  const flying = gaps(m, slope);
+  assert.ok(Math.abs(flying.head - before.head) < 1e-6);
+  // Upward clearance works at full strength even while crossing the bank.
+  const bank = (x, z) => slope(x, z) + flying.chest + .1;
+  assert.ok(gaps(m, bank).chest < -.02);
+  restOnGround(m, bank, null, null, pull);
+  assert.ok(gaps(m, bank).chest > -.04);
+  for (let i = 0; i < 60; i++) {
+    world.time += 1 / 60;
+    settlePull(m);
+  }
+  assert.equal(settlePull(m), 1);
+  m._rdLast = { ...record, live: false };
+  assert.equal(settlePull(m), 1);
+  m._rdLast = { ...record, mode: 'settle' };
+  assert.equal(settlePull(m), 1);
+});
+
+test('blast settling follows the measured pelvis speed across drawing rates', () => {
+  for (const hz of [15, 30, 60, 120]) {
+    const m = { _rdLast: { live: true, mode: 'blast', b: [0, 0, 0] }, unit: { world: { time: 0 } } };
+    assert.equal(settlePull(m), 0);
+    let weight = 0;
+    for (let t = 1; t <= hz; t++) {
+      m.unit.world.time = t / hz;
+      m._rdLast.b[2] = Math.min(t / hz, .6) * 5;
+      const next = settlePull(m);
+      if (t / hz <= .6) assert.equal(next, 0);
+      assert.ok(next >= weight && next <= 1);
+      assert.equal(settlePull(m), next);
+      weight = next;
+    }
+    assert.ok(Math.abs(weight - (1 - Math.exp(-3.6))) < .001, String(hz));
+  }
+});
+
+test('a change of support on the bank cannot whip a settling wrist around the elbow', async () => {
+  const m = await body('enemies/crew_v00.glb');
+  const ground = () => 0;
+  const world = { time: 0 };
+  m.unit = { world };
+  m._rdLast = { mode: 'blast', live: true, b: [0, 0, 0] };
+  oldGrounding(m);
+  const bones = m.real.inner.bones;
+  const raw = CORPSE_BONES.map(name => bones[name]).filter(Boolean)
+    .map(b => [b, b.position.clone(), b.quaternion.clone()]);
+  const wrist = () => bones.hand_r.getWorldPosition(new THREE.Vector3());
+  settlePull(m);
+  world.time = 1;
+  restOnGround(m, ground, null, null, settlePull(m));
+  const start = wrist(), end = bones.lowerarm_r;
+  const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(end.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+  let last = start;
+  for (let t = 1; t <= 24; t++) {
+    world.time += 1 / 60;
+    for (const [b, p, q] of raw) { b.position.copy(p); b.quaternion.copy(q); }
+    end.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, 1.1));
+    m.root.updateMatrixWorld(true);
+    restOnGround(m, ground, null, null, settlePull(m));
+    const next = wrist();
+    const step = next.distanceTo(last);
+    assert.ok(step < .1, 'wrist motion ' + step + ' at tick ' + t);
+    const gap = gaps(m, ground).hands;
+    assert.ok(gap > -.04, 'hand through ground ' + gap);
+    last = next;
+  }
+  assert.ok(last.distanceTo(start) > .12, 'the arm must finish the turn');
+});
+
+test('a second draw of a blast at the same time keeps the same limbs', async () => {
+  const m = await body('enemies/rifleman_v12.glb');
+  const B = m.real.inner.bones, guard = new StickyGuard();
+  const wrist = () => B.hand_r.getWorldPosition(new THREE.Vector3());
+  const start = wrist();
+  const original = B.upperarm_r.quaternion.clone();
+  const pose = { mode: 'blast', t0: 0, p0: [0, 0, 0], a: [0, 0, 0, Math.PI / 2 - .7], s: [], b: [] };
+  const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), .62);
+  for (let i = 0; i < 11; ++i) {
+    pose.s.push(0, 0, 0, 1);
+    pose.b.push(.13, .15, 0, ...rot.toArray());
+  }
+  assert.ok(applyRagdollPose(m, pose, .09, guard));
+  const first = wrist();
+  assert.ok(first.distanceTo(start) > .04);
+  for (let n = 0; n < 4; ++n) {
+    applyRagdollPose(m, pose, .09, guard);
+    assert.ok(wrist().distanceTo(first) < 1e-6);
+  }
+  applyRagdollPose(m, pose, .15, guard);
+  assert.ok(wrist().distanceTo(first) > .02);
+  guard.release();
+  assert.ok(B.upperarm_r.quaternion.equals(original));
 });

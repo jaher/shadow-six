@@ -248,6 +248,33 @@ export function warmCorpse(model) {
 /** Bones the pass may write: the pelvis (moved) and the joints it turns. */
 export const CORPSE_BONES = ['pelvis', ...new Set(STAGES.map((s) => s.pivot))];
 
+// Rapier already supplies the flight arc. A live blast can put the
+// hips within reach of the uphill bank for just one frame. Pulling
+// the rest of the body onto it turns the head through a large arc,
+// then flings it back as the supporting triangle changes.
+export function settlePull(model) {
+  const r = model._rdLast, now = model.unit?.world?.time;
+  if (!r?.live || r.mode !== 'blast' || now == null) return 1;
+  const x = r.b[0], y = r.b[1], z = r.b[2];
+  const d = model._cgFlight;
+  if (d?.rec !== r) {
+    model._cgFlight = { rec: r, x, y, z, at: now, k: 0 };
+    return 0;
+  }
+  const dt = now - d.at;
+  if (dt > 0) {
+    // The pelvis is the least noisy part. Ramp the downward correction
+    // in below 2 m/s. Upward clearance is never attenuated.
+    const speed = Math.hypot(x - d.x, y - d.y, z - d.z) / dt;
+    const target = Math.min(1, Math.max(0, (2 - speed) / 1.6));
+    d.k += (target - d.k) * (1 - Math.exp(-dt * 9));
+    if (d.k > .999) d.k = 1;
+    d.x = x; d.y = y; d.z = z; d.at = now;
+  }
+  return d.k;
+}
+
+
 /**
  * Lay the drawn body of a dead man on the ground (see the module doc). Call after the pose is on the skeleton and the
  * root's world matrix is current.
@@ -255,9 +282,10 @@ export const CORPSE_BONES = ['pelvis', ...new Set(STAGES.map((s) => s.pivot))];
  * @param {(x:number, z:number) => number} ground surface height
  * @param {{before?:Function, after?:Function}|null} writer guard around each bone write (StickyGuard / BoneGuard)
  * @param {Array|null} [log] diagnostics: per stage [pivot, gap before, gap after, angle]
+ * @param {number} pull strength of downward adjustment while a blast settles
  * @returns {{moved:boolean, shift:number, turns:number}|null}
  */
-export function restOnGround(model, ground, writer = null, log = null) {
+export function restOnGround(model, ground, writer = null, log = null, pull = 1) {
   const B = model?.real?.inner?.bones, mesh = bodyMesh(model);
   if (!B || !mesh || !ground || !B.pelvis) return null;
   const S = samplesOf(mesh), pv = B.pelvis.getWorldPosition(new Vector3()), G = groundLattice(model, ground, pv.x, pv.z);
@@ -271,7 +299,7 @@ export function restOnGround(model, ground, writer = null, log = null) {
   if (Number.isFinite(lo.gap) && Math.abs(lo.gap) > TOL) {
     const m = lo.gap;
     air = m <= AIR0 ? 1 : Math.max(0, 1 - (m - AIR0) / (AIR1 - AIR0));
-    shift = Math.max(-DOWN_MAX, Math.min(UP_MAX, -m)) * air;
+    shift = Math.max(-DOWN_MAX, Math.min(UP_MAX, -m)) * air * (m > 0 ? pull : 1);
     if (Math.abs(shift) > 1e-4) {
       const pel = B.pelvis;
       writer?.before(pel);
@@ -284,6 +312,7 @@ export function restOnGround(model, ground, writer = null, log = null) {
   }
   log?.push(['trunk', +lo.gap.toFixed(4), +shift.toFixed(4)]);
   if (air <= 0) return { moved: false, shift: 0, turns: 0 }; // up in the air (thrown by a blast, on a crate): as it is
+  air *= pull;
   // the trunk's axis (a limb lying across the body is not pushed down through it)
   const neck = B.neck_01 || B.spine_03;
   B.pelvis.getWorldPosition(_a); (neck || B.pelvis).getWorldPosition(_b);
@@ -343,6 +372,84 @@ export function restOnGround(model, ground, writer = null, log = null) {
   // same work live and baked: the pose does not change at the bake; a converged joint costs one look at its samples)
   STAGES.forEach(stage);
   STAGES.forEach(stage);
+  if (model._rdLast?.live && model._rdLast.mode === 'blast' && model._cgFlight) {
+    rollArms(model, mesh, S, K, G, writer, pull);
+  }
   root.updateMatrixWorld(true);
   return { moved: Math.abs(shift) > 1e-4 || turns > 0, shift, turns };
+}
+
+const shoulders = ['upperarm_l', 'upperarm_r'].map(name => STAGES.findIndex(s => s.pivot === name));
+
+// An upright forearm can change its lowest point from palm to fingertips
+// in one tick. Bound the arm's travel through the two valid poses. When
+// the shortest arc would go underground, lift at whichever joint gives
+// the hand more leverage. Keep the original solve as a safe endpoint.
+function rollArms(model, mesh, S, K, ground, writer, pull) {
+  const B = model.real.inner.bones, state = model._cgFlight;
+  state.adjusting = false;
+  state.drawn = state.at;
+  for (const i of shoulders) {
+    const arm = B[STAGES[i].pivot], elbow = B[STAGES[i + 1].pivot];
+    if (!arm || !elbow) continue;
+    const last = state[i] ||= { a: new Quaternion(), b: new Quaternion(), at: state.at };
+    const dt = state.at - last.at;
+    if (dt > 0 && dt < .15 && pull > .02) {
+      // Approximate wrist travel in metres from shoulder and elbow arcs.
+      const arc = .54 * arm.quaternion.angleTo(last.a) + .31 * elbow.quaternion.angleTo(last.b);
+      if (arc > 5 * dt) {
+        writer?.before(arm); writer?.before(elbow);
+        turnArm(mesh, S, K, ground, arm, elbow, last, i, 5 * dt / arc);
+        writer?.after(arm); writer?.after(elbow);
+        state.adjusting = true;
+      }
+    }
+    last.at = state.at;
+    last.a.copy(arm.quaternion);
+    last.b.copy(elbow.quaternion);
+  }
+}
+
+function turnArm(mesh, S, K, ground, arm, elbow, last, i, fraction) {
+  const set = S.stages[i], lo = {}, branch = subtree(mesh, arm);
+  const floor = lowest(set, K, ground, lo).gap;
+  const a = arm.quaternion.clone(), b = elbow.quaternion.clone();
+  function measure() {
+    arm.updateMatrixWorld(true);
+    skinMatrices(mesh, K, branch);
+    return lowest(set, K, ground, lo).gap;
+  }
+  function tryPose(t) {
+    arm.quaternion.copy(last.a).slerp(a, t);
+    elbow.quaternion.copy(last.b).slerp(b, t);
+    return measure();
+  }
+  let gap = tryPose(fraction);
+  const need = Math.min(-.008, floor - .004);
+  for (let n = 0; n < STEPS && gap < need; n++) {
+    _d0.set(lo.x, lo.y, lo.z).sub(arm.getWorldPosition(_j));
+    _d1.set(lo.x, lo.y, lo.z).sub(elbow.getWorldPosition(_j));
+    let pivot = arm;
+    if (Math.hypot(_d1.x, _d1.z) > Math.hypot(_d0.x, _d0.z) &&
+        lowest(S.stages[i + 1], K, ground, lo).gap < gap + .001) {
+      _d0.copy(_d1);
+      pivot = elbow;
+    }
+    _ax.crossVectors(_d0, _up);
+    const radius = _ax.length();
+    if (radius < .02) break;
+    pivot.parent.getWorldQuaternion(_pq);
+    _ax.divideScalar(radius).applyQuaternion(_pq.invert());
+    _qt.setFromAxisAngle(_ax, Math.min(.18, (.002 + need - gap) / radius));
+    pivot.quaternion.premultiply(_qt);
+    gap = measure();
+  }
+  if (gap >= need) return;
+  let blocked = fraction, clear = 1;
+  for (let n = 0; n < 4; n++) {
+    const mid = (blocked + clear) * .5;
+    if (tryPose(mid) < need) blocked = mid;
+    else clear = mid;
+  }
+  tryPose(clear);
 }

@@ -455,7 +455,7 @@ precision highp float;
 ${FETCH}
 uniform float uPxWorld, uOrtho, uNear;
 varying vec2 vUv; varying vec4 vA; varying vec4 vB; varying float vViewZ; varying float vLen;
-varying vec4 vTrace;
+varying vec4 vTrace; varying vec2 vTwist;
 float metresPerPixel(float z){ return uPxWorld*(uOrtho>0.5?1.0:max(0.01,-z)); }
 // Extrude the actual muzzle-to-hit segment perpendicular to its projection. Carry metres across
 // and along it with perspective-correct interpolation, including when one end is behind the eye.
@@ -477,6 +477,11 @@ void traceVertex(vec3 start, vec3 delta, vec2 times, float age, float seed, floa
   vUv=vec2(across,k*vLen);
   vA=vec4(pixel,times.y,streak,power);
   vB=vec4(age,times.x,3.0,seed);
+  // Project rotating eddies in a fixed shot frame rather than the camera frame.
+  vec3 front=normalize(delta);
+  vec3 side=normalize(cross(front,abs(front.y)<0.98?vec3(0,1,0):vec3(1,0,0)));
+  vec3 normal=vec3(n,0.0)*mat3(viewMatrix);
+  vTwist=vec2(dot(normal,side),dot(normal,cross(front,side)));
   vTrace=vec4(start+k*delta, dot(n,(mat3(viewMatrix)*uWind).xy));
 }
 void main(){
@@ -486,7 +491,7 @@ void main(){
   float age=max(uTime-d0.w,0.0), life=d1.w, x=clamp(age/life,0.0,1.0);
   int mode=int(d5.x+0.5); float seed=d5.y;
   if(mode==3){ traceVertex(d0.xyz,d1.xyz,d2.xy,age,seed,d5.z,d3.a); return; }
-  vTrace=vec4(0.0);
+  vTrace=vec4(0.0); vTwist=vec2(0.0);
   float k=max(d2.z,1e-3), e=exp(-k*age), f1=(1.0-e)/k, f2=(age-f1)/k;
   vec3 acc=vec3(k*uWind.x*d5.w, d2.w, k*uWind.z*d5.w);
   vec3 pos=d0.xyz+d1.xyz*f1+acc*f2;
@@ -522,35 +527,56 @@ uniform vec4 uLightPos[6]; uniform vec3 uLightCol[6];
 ${DEPTH}
 ${FOG}
 varying vec2 vUv; varying vec4 vA; varying vec4 vB; varying float vViewZ; varying float vLen;
-varying vec4 vTrace;
+varying vec4 vTrace; varying vec2 vTwist;
 ${BLACKBODY}
 float bell(float r){ return exp(-r*r); }
-// Air condenses immediately behind the front. Only the old wake curls and drifts in the wind.
-// Phase lives in metres along the path, so neither a pan nor a resolution change slides it.
+// Measure age from the nose crossing this exact section of the flight.
+// Near the round two thin rims of moisture peel away from the pressure core.
+// Broaden only the older parcel, in world metres, without moving the shot.
 vec4 traceColor(float visibility){
   float s=vUv.y, pixel=vA.x, since=vB.x-vB.y*s/vLen;
   float t=clamp(since/vA.y,0.0,1.0);
-  float span=clamp(fwidth(s),0.002,2.0);
+  float span=clamp(fwidth(s),0.0002,2.0);
   float behind=since*vLen/vB.y;
   float mask=visibility*smoothstep(-0.5*span,0.5*span,behind)*vA.w;
   float phase=s+vB.w*35.0;
   float curl=sin(phase*2.7-4.5*t)+0.55*sin(phase*6.4+5.0*t)*(1.0-smoothstep(0.12,0.7,span));
   float drift=clamp(vTrace.w*0.054,-0.16,0.16);
+  float u=clamp(behind,0.0,1.0);
+  // At wide angles the two sides resolve into one antialiased strand.
+  // Suppress individual eddies before a camera can undersample them.
+  float detail=(1.0-smoothstep(0.018,0.16,span))*(1.0-smoothstep(0.002,0.011,pixel));
+  float mixIn=smoothstep(0.028,0.19,u);
+  float spiral=phase*33.0-5.0*t+1.7*curl;
+  vec2 rolls=vec2(cos(spiral),sin(spiral));
+  float pull=dot(rolls,vTwist);
   float y=vUv.x-t*(t*drift+0.047*curl);
-  float width=0.004+0.021*t+0.76*pixel;
-  float core=bell(y/width), fringe=bell((y+width*(1.35+curl))/(width*1.35));
-  float density=0.78+0.17*sin(phase*1.15+3.2*t)+0.15*curl;
-  float thin=1.0-smoothstep(0.03,1.0,t);
-  float alpha=mask*thin*density*(0.45*core+0.11*fringe)*smoothstep(0.0,0.40+1.7*t,s);
+  y-=detail*mixIn*(0.0013+0.0019*u)*pull;
+  float radius=(0.0018+0.0048*sqrt(u)+0.016*t)*(1.0+0.12*detail*pull);
+  float width=0.0016+0.0025*u+0.025*t+0.74*pixel;
+  float sep=radius*detail*(1.0-smoothstep(0.045,0.45,t));
+  float body=bell(y/width);
+  float rim=bell((abs(y)-sep)/width);
+  float lace=0.5+0.5*dot(rolls,vec2(vTwist.y,-vTwist.x));
+  float shape=mix(body,0.32*body+0.68*rim,detail);
+  float fringe=bell((y+(curl+0.75)*width*1.4)/(width*1.8));
+  float density=0.78+0.15*sin(phase*1.15+3.2*t)+0.17*curl;
+  float thin=(1.0-smoothstep(0.0,1.0,t)) * (1.0-0.68*detail*smoothstep(0.0,0.14,t));
+  float alpha=mask*thin*density*(0.40*shape+0.10*fringe)*smoothstep(0.0,0.40+1.7*t,s);
+  alpha*=mix(1.0,mixIn*(0.38+0.35*lace),detail);
+  // Let the last eddies dissipate before the impact point.
+  alpha*=smoothstep(0.0,0.40+t*0.54,vLen-s);
   vec3 light=vec3(0.16,0.19,0.24)+uSkyColor*0.8+uSunColor*0.63;
   for(int i=0;i<6;i++){
     vec3 d=(uLightPos[i].xyz-vTrace.xyz)/uLightPos[i].w;
     light+=uLightCol[i]*3.0/(1.0+dot(d,d));
   }
-  // The short incandescent tip stays on the shot line and runs out at impact.
-  float r=vUv.x/(0.004+0.88*pixel);
+  // In close pursuit, show the jacket ahead of the vapour. At game scale
+  // retain a luminous glint so a fast pistol shot still reads at 30 Hz.
+  float r=vUv.x/(0.0035+0.88*pixel);
   float tip=min(0.4,0.5*vA.z);
   float head=mask*bell((behind-tip)/vA.z)*smoothstep(0.0,1.2*tip,behind)*(bell(r)+0.16*bell(r*0.4));
+  head*=1.0-0.88*detail;
   return vec4(light*alpha+vec3(4.2,1.82,0.49)*head,alpha);
 }
 void main(){

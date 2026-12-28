@@ -1,0 +1,41 @@
+# SHADOW SIX: rules for every commit and push
+
+## CI and testing gates
+- CI on GitHub (`.github/workflows/ci.yml` and `pages.yml`) must always be green.
+- Run `tools/ci/check.sh` before every commit and push: it runs the same steps locally (`npm ci`, `npm run build`, the Pages site checks, all four unit-test shards) on the committed tree, on the workflows' Node 24 version, in about 5 minutes.
+- Never commit or push with a failing check. Fix the cause first — a failing test is a real problem until proven otherwise; do not loosen or weaken a test to hide a regression (e.g., `tests/unit/veg-water.test.mjs`, `tests/unit/line-extras.test.mjs`).
+- Add targeted unit tests alongside non-trivial fixes (e.g., `tests/unit/art-m01.test.mjs` in `3bf77e82`, `tests/unit/art-m02.test.mjs` in `931338b3`, `tests/unit/snow-winding.test.mjs` in `fda5580d`, `tests/unit/power-lines.test.mjs`).
+
+## Progress log (`docs/PROGRESS.md`) and commit structure
+- Every mission or feature commit must append a summary entry to the bottom of `docs/PROGRESS.md` in the same style as the M01/M02 placement-review and merge entries (`3bf77e82`, `931338b3`, `3314e262`, `fda5580d`, `8742d047`), in addition to any detailed audit log (such as `docs/placement-audit/AUDIT-LOG.md`):
+  - Heading: `## YYYY-MM-DD: <Topic / Mission> (<branch-or-scope>)`
+  - Motivation/scope line, concrete bullet list of findings and fixes (item IDs, old → new coordinates/rotations, visual-only vs gameplay/grid impact, collision findings/fixes).
+  - `- **Verify.**` / `- **Gates:**` section recording: visual check, solution verification (as-is or recomputed, WIN time, objectives, detections/exposures `0/0`, jitter runs when run), collision probes, `navcache --check all` / refreshed caches, and `tools/ci/check.sh` pass count (or explicit note if a sandbox lacks Node 24).
+  - `- Evidence:` naming the local screenshot folder/pairs.
+- Keep one focused commit per mission or scoped change. Commit messages must state what changed, solution status (as-is or recomputed + WIN time + `0/0`), collision check result, navcache status, and `tools/ci/check.sh` / unit-test result.
+- Do **not** commit or push audit screenshots to git; store before/after pairs locally outside the repo (`~/placement-audit-screenshots/<mission>/`) and name them in the audit log / `PROGRESS.md` evidence line.
+
+## Map, snow, and navcache invariants (from `3bf77e82`, `931338b3`, `fda5580d`, `ec60dedd`)
+- **Nav caches (`tools/solutions/navcache/*.{json,print.json}`)**: format-2 print records hash every `NavGrid` layer, the mission's authored data (`missionPrint`), and every browser input file. Whenever a navcached mission (`m03, m04, m07, m13, m18, m20, m21, e01..e08`) or shared map-build source changes, refresh its cache with `node tools/solutions/navcache.mjs <id>` (or `all`) on Node 24 so `tests/unit/navcache-print.test.mjs` stays green.
+- **Snow rut model (`src/world/line-extras.js`)**: moving street furniture near snow ruts can alter `roadObstacles`-driven rut swerves (`src/world/roads.js`). Check `tests/unit/line-extras.test.mjs`, and add `LINE_EXTRAS.<id>.keepOuts` when moving an obstacle that existing ruts swerved around (see M01 `3bf77e82` and M02 `931338b3`).
+- **Snow GLB winding guard (`src/art/snow-winding.js`)**: snow maps draw guarded library GLBs byte-for-byte as master (`tests/unit/snow-winding.test.mjs`, `fda5580d`). Prefer load-time geometry/material fixups in `src/art/building-fixups.js` over mutating guarded GLB binaries.
+- **Collision integrity**: every mission change must keep solid collision airtight (walls, buildings, vehicles, fences, closed doors/gates, stairs/ramps/railings) and verify both blocked crossings and legitimate routes.
+
+## Shadow Six release checklist
+
+- This is the canonical project guide. `CLAUDE.md` points to `AGENTS.md`. Edit the target once and verify both names return the same contents. Read `docs/PROGRESS.md` for the current baseline before starting.
+- Work on `master`. Preserve unfinished work. Stage only the files you own, read the entire diff, check every referenced asset is tracked and verify actual response byte lengths. Increment `ASSET_VERSION` in `tools/build/build.mjs` on every commit, including reverts.
+- Serve the site and test actual gameplay in DGX1 Firefox and Chromium. Check loader completion, scene rendering, the changed feature, movement and actions, tactical to shoulder zoom and the return. Inspect console, WebGL and network errors. Serialize GPU and browser work. If using parallel workers, use CPU work in the same harness with disjoint scopes. Do not launch other containers or Codex sessions.
+- Audit all 31 maps for shared defects. Preserve gameplay, solid collision, cover, sightlines, detection, route timing, tactical clarity and saved games. If an authorized layout change affects a solution, update it and replay end to end. Verify all 30 solutions and E06 Easy win at zero detections and exposures. Check for idle gaps in playback. Never bypass a failed check or relax its limits.
+- Ship small finished increments promptly, usually within an hour of active work. Push to `master` without force. Verify `git ls-remote origin refs/heads/master` equals the full local commit. Wait for **both CI and Pages** and every job on that exact SHA and branch to complete successfully before resuming features. Investigate failures and cancellations from their logs, fix the cause and repeat the gates. Document any proven external failure and run ID in the progress log. Report the commit and links to the successful runs. Check the live version and deployed bytes.
+- Screenshots stay local. Keep videos outside Git for delivery through Drive. Never commit captured frames, recordings, test galleries, credentials, unrelated tools or work from another project.
+
+## Game graphics and proof
+
+Use the [renderer checklist](docs/renderer-checklist.md) for every art pass. Review all twelve techniques against the mission, camera and quality preset.
+
+- Combine **procedural noise**, **normal maps**, **ambient occlusion** and a **roughness map** with real silhouettes, worn edges, correct metalness and grounded contact. Keep detail attached to the surface. Check seams, scale, motion and distant mips.
+- Match the **HDRI sky**, **soft shadows**, **planar reflection** and **subsurface scattering** to the location, time of day and material. Keep folds, skin, foliage, water and snow readable in sun and shade.
+- Use **particles**, **volumetric light**, **motion blur** and **color grade** with restraint. Keep gameplay information sharp. Motion blur defaults off. Keep cinematic depth of field confined to faces and close optics. Preserve tactical focus, precise aim and visibility of the target.
+- Review existing Higgsfield studies before requesting original references or PBR sources. Record model, prompt, date, source, rights, bytes and balance before and after each batch. Use the included plan when available. Never count an estimate as billed spend or attribute other images to Higgsfield.
+- Track open defects in `docs/asset-ledger.md`. Compare matched tactical, shoulder and close views, motion and native crops across at least three missions and four classes. Keep rejected trials visible. Label controls, settings, measurements and limits. Report frame time, draws, triangles and texture memory. Check Low on a fold viewport and preserve shared materials, culling and stable zoom. Clearly distinguish hardware measurements from emulation.

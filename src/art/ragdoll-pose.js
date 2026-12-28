@@ -164,6 +164,14 @@ export function applyRagdollPose(model, rec, now = 0, guard = null) {
   }
   // blast blend-in from the animated pose (0.15 s)
   const blend = rec.mode === 'blast' && rec.t0 != null ? Math.min(1, Math.max(0, (now - rec.t0) / 0.15)) : 1;
+  // The renderer can draw twice between simulation ticks. Reuse that
+  // tick's animation sample, not the result of the previous partial
+  // blend. Let the mixer supply a fresh source as the fall advances.
+  if (blend < 1 && model._rdSource?.rec !== rec) {
+    model._rdSource = { rec, q: bones.map(() => new Quaternion()), pelvis: new Vector3() };
+  } else if (blend === 1) model._rdSource = null;
+  const source = model._rdSource, repeat = source?.at === now;
+  if (source) source.at = now;
   model.root.updateMatrixWorld(true);
   for (let i = 0; i < bones.length; i++) {
     const { b, seg, seg2, w } = bones[i];
@@ -172,13 +180,19 @@ export function applyRagdollPose(model, rec, now = 0, guard = null) {
     const parent = b.parent;
     guard?.before(b);
     parent.matrixWorld.decompose(_v, _qr, _s);
-    if (blend < 1) { b.matrixWorld.decompose(_p, _q, _s); target.copy(_q.slerp(target, blend)); }
+    if (source) {
+      if (!repeat) b.matrixWorld.decompose(_p, source.q[i], _s);
+      target.copy(_q.copy(source.q[i]).slerp(target, blend));
+    }
     b.quaternion.copy(_qr.invert().multiply(target));
     if (i === 0) {
       // pelvis position: the spawn-relative displacement of the pelvis body, applied to the base pelvis
       _v.copy(base.pelvis).applyQuaternion(_qa).add(_p.set(ax, ay, az)).sub(_s.set(rec.p0[0], rec.p0[1], rec.p0[2]));
       _v.applyQuaternion(D[0]).add(_p.set(rec.b[0] + nx, rec.b[1], rec.b[2] + nz));
-      if (blend < 1) { b.getWorldPosition(_s); _v.lerp(_s, 1 - blend); }
+      if (source) {
+        if (!repeat) b.getWorldPosition(source.pelvis);
+        _v.lerp(source.pelvis, 1 - blend);
+      }
       parent.worldToLocal(_v);
       b.position.copy(_v);
     }

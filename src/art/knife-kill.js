@@ -26,6 +26,7 @@
  */
 import { Vector3, Quaternion, Matrix4, Object3D } from 'three';
 import { twoBoneIKPole } from './characters/commandos_a/ca_ik.js';
+import { plantKnifeWeapon } from './fallen-weapon.js';
 import { strikeStep } from './characters/standing-rest.js';
 import { samplePose, capturePose, mixPose } from './pose-blend.js';
 import { stepAt } from '../abilities/knife-contact.js';
@@ -294,6 +295,7 @@ function victimBody(world, rec, m, B, M, AM, t) {
 
     const k = ramp(t, H + 0.55, H + (behind ? KK.behindEnd : KK.frontEnd));
     const Wt = k > 0 ? blendM(Wc, gunW, k) : Wc;
+    if (t >= H) plantKnifeWeapon(m, Wt, t - H);
     gun.parent.updateWorldMatrix(true, false);
     Wt.premultiply(gun.parent.matrixWorld.clone().invert()).decompose(gun.position, gun.quaternion, gun.scale);
     gun.updateMatrixWorld(true);
@@ -306,7 +308,10 @@ function victimBody(world, rec, m, B, M, AM, t) {
 function releaseGun(Wc, F, B, M, root, t, rec, world, weapon) {
   const behind = rec.side === 'behind';
   const start = behind ? 0 : rec.close * 0.21;
-  const clear = behind ? 0.23 * rec.close + 0.115 : rec.close + 0.062;
+  // A longer step in gives the butt time to pass behind the elbow.
+  // Spend that time sliding it off the shoulder in a shallower arc.
+  const room = behind ? ramp(rec.close, 0.11, 0.21) : 0;
+  const clear = behind ? 0.23 * rec.close + 0.115 + 0.045 * room : rec.close + 0.062;
   const slip = ramp(t, start, clear);
   const rotate = ramp(t, clear * 0.66, clear + 0.39);
   const loose = ramp(t, clear, clear + 0.46);
@@ -328,9 +333,9 @@ function releaseGun(Wc, F, B, M, root, t, rec, world, weapon) {
   const falling = blendM(upright, down, rotate).setPosition(p);
   Wc.copy(blendM(Wc, falling, slip));
   const arc = 4 * slip * (1 - slip);
-  Wc.setPosition(p.setFromMatrixPosition(Wc).addScaledVector(F.f, -0.06 * arc)
+  Wc.setPosition(p.setFromMatrixPosition(Wc).addScaledVector(F.f, -(0.06 + 0.033 * room) * arc)
     .addScaledVector(F.u, 0.05 * arc));
-  slipGun(Wc, F, 0.55 * slip + 0.45 * rotate);
+  slipGun(Wc, F, 0.55 * slip + 0.45 * rotate, room);
   if (behind && weapon === 'mp40') {
     const palm = ramp(t, 0, 0.052) * (1 - ramp(t, 0.066, 0.16));
     // Keep the MP40 magazine outboard until it has passed the wrist.
@@ -350,15 +355,15 @@ const swing = [
   [   1,    5,   62,  -39,  203, -122],
   [   0,    0,    0,    0,    0,    0],
 ];
-function slipGun(gun, F, fraction) {
+function slipGun(gun, F, fraction, room) {
   const k = fraction * (swing.length - 1), i = Math.min(Math.floor(k), swing.length - 2);
   const a = swing[Math.max(i - 1, 0)], b = swing[i], c = swing[i + 1], d = swing[Math.min(swing.length - 1, i + 2)];
   const t = k - i, s = t * t, r = s * t;
   const key = j => 0.001 * (b[j] + 0.5 * (c[j] - a[j]) * t +
     (a[j] - 2.5 * b[j] + 2 * c[j] - 0.5 * d[j]) * s + 0.5 * (3 * (b[j] - c[j]) + d[j] - a[j]) * r);
   const offset = new Vector3().setFromMatrixPosition(gun)
-    .addScaledVector(F.f, key(0)).addScaledVector(F.u, key(1)).addScaledVector(F.l, -key(2));
-  const spin = new Vector3(key(3), key(4), key(5));
+    .addScaledVector(F.f, key(0)).addScaledVector(F.u, key(1) * (1 - room * 0.55)).addScaledVector(F.l, -key(2));
+  const spin = new Vector3(key(3), key(4), key(5)).multiplyScalar(1 - room * 0.35);
   const angle = spin.length();
   if (angle) gun.multiply(new Matrix4().makeRotationAxis(spin.normalize(), angle));
   gun.setPosition(offset);

@@ -188,7 +188,7 @@ const exercise = withActors(async (actor, id, victim, angle, distance = 4, near 
     assert.equal(target.real.inner.clipAlias.idle, 'idle_hands_back');
   }
   assert.ok(a.issue({ type: 'ability', id: 'knife', target: b }));
-  let rec, hit, checked = 0;
+  let rec, hit, lastGun, checked = 0;
   for (let i = 0; i < 460; ++i) {
     if (subframe < 1) { a.savePrev(); b.savePrev(); }
     s.step();
@@ -210,6 +210,19 @@ const exercise = withActors(async (actor, id, victim, angle, distance = 4, near 
     knifeKillFrame(s.world, alpha);
     const tick = Math.round((s.world.time - rec.t0 - rec.hit) * 60);
     if (tick > 64) break;
+    // A rear grab from a run-up used to kick the long barrel over
+    // 23 cm per 60 Hz tick as the stock came off the shoulder.
+    const gun = b.model.real.inner.weapon;
+    if (behind && rec.close >= 0.21 && b.alive && gun?.visible) {
+      const sockets = gun.userData.sockets;
+      const points = [sockets.grip_r, sockets.muzzle, sockets.butt].filter(Boolean)
+        .map(p => new Vector3().copy(p).applyMatrix4(gun.matrixWorld));
+      if (lastGun) for (let j = 0; j < points.length; j++) {
+        const step = points[j].distanceTo(lastGun[j]);
+        assert.ok(step < 0.18, [id, victim, tick, 'slipping stock step', step].join(' '));
+      }
+      lastGun = points;
+    }
     if (!sweep && !ticks.has(tick) && !(crawl && tick >= -24 && tick <= -16)) continue;
     const label = [id, victim, Math.round(angle * 180 / Math.PI), rec.side, tick].join(' ');
     clearance(a, b, behind, label);

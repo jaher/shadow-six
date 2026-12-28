@@ -90,6 +90,7 @@ export function glassRadius(scale = 1) {
  */
 export function aimLensCamera(cam, main, view, x, y, radius, sway = null) {
   const o = view._origin ? view._origin() : { left: 0, top: 0 };
+  cam.userData.sprayCut = main.userData?.sprayCut || 0;
   cam.position.copy(main.position);
   cam.quaternion.copy(main.quaternion);
   cam.near = main.near; cam.far = main.far; cam.zoom = 1;

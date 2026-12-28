@@ -189,3 +189,7 @@ node tools/art/bake-sight-hands.mjs --check
 | `sight-hands.glb` | The same No. 4 and the issued Sniper hands, posed in the weapon frame with sleeve cuffs. Store local occlusion from 32 hemisphere directions. Bake with `node tools/art/bake-sight-hands.mjs`. | 254,763 |
 
 The maps take about 0.67 MiB together if expanded to RGBA8 including mipmaps. The packed hands and rifle have 20,712 and 60,380 triangles respectively. Their maximum position errors are 0.008 and 0.016 mm. The live optical surface is separate.
+
+## Pass 53 · small impacts
+
+[sources/lint53.json](sources/lint53.json) records the prompt, model, date, bytes and SHA-256 for the [wool reference](sources/lint53.png). This original Higgsfield study on the included plan cost 0 credits (976.33 before and after). Reuse the existing copper and smoke studies for the wake and steel. The reference helps set the size, contrast and brief outward motion of lint around a button. There is no added runtime map or atlas. The game builds the effect from the visible surface normal, existing particle pool and tracer shader. The full-resolution reference stays with the art records and outside the shipped game.

@@ -11,6 +11,7 @@
  * BLOOD off or CENSORED on → no blood at all (nothing is recorded, the layers are hidden).
  * @module render/blood
  */
+import { shotContacts } from '../../abilities/common.js';
 import { CONFIG } from '../../config.js';
 import {
   bloodEnabled, woundClass, surfaceAt, surfaceCode, rng32, seedOf, range, budgets, recycleIndex, recycleStain, stepInPool,
@@ -127,6 +128,19 @@ export class BloodSystem {
     let dx = 0, dz = 1;
     if (src && src.x != null) { const d = Math.hypot(u.x - src.x, u.z - src.z) || 1; dx = (u.x - src.x) / d; dz = (u.z - src.z) / d; }
     else { const a = r() * Math.PI * 2; dx = Math.cos(a); dz = Math.sin(a); }
+    // Damage events precede the shot event. Record everything now for
+    // save/restore, but let the drawn marks share the round's arrival.
+    const track = this.visual && this.world.fx?.vfx && (shotContacts.get(e) || shotContacts.get(u));
+    if (track) {
+      this._incoming = { at: this.time };
+      track.marks = this._incoming;
+    }
+    try {
+      this._markHit(u, w, dx, dz, r);
+    } finally { this._incoming = null; }
+  }
+
+  _markHit(u, w, dx, dz, r) {
     const wp = this.woundPos(u, w.spec.wound);
     if (w.spec.spatter) this._spatter(u, wp, dx, dz, w.spec, r);
     // entry + exit wounds (§B.4): one slot each on the victim
@@ -211,6 +225,7 @@ export class BloodSystem {
     if (!o.n && this._inWater(x, z)) return null;
     const sf = o.sf ?? surfaceCode(this._surf(x, z));
     const d = { id: this.nextId++, k, x: +x.toFixed(3), y: +(o.y ?? this._floorY(x, z)).toFixed(3), z: +z.toFixed(3), n: o.n || null, s: +size.toFixed(3), r: +rot.toFixed(3), op: +op.toFixed(3), t0: this.time - (o.age || 0), sf };
+    if (this._incoming) d._shot = this._incoming;
     this.decals.push(d);
     const cap = this.budget.decals;
     if (this.decals.length > cap) this.layers?.dropDecals?.(this.decals.splice(0, this.decals.length - cap)); // redraws all, d included
@@ -293,6 +308,7 @@ export class BloodSystem {
     const slot = { bone, off: off.map((v) => +v.toFixed(3)), radius: +r.toFixed(3), t0: this.time, kind };
     const cap = this.budget.stains;
     if (list.length >= cap) list.splice(recycleStain(list), 1);
+    if (this._incoming) slot._shot = this._incoming;
     list.push(slot);
     this.layers?.stainsChanged?.(u, list);
     return slot;

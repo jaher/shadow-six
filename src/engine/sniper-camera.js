@@ -418,6 +418,17 @@ export class SniperCamera {
     // The optical axis needs some downward pitch even on an uphill
     // shot. Otherwise an oblique approach can graze the next terrace.
     pitchGoal = Math.max(this.aiming ? 0.35 : this.fuel ? this.sprayPitch : 0.23, pitchGoal);
+    // A tall obstacle can lift the camera far above the physical round.
+    // Spending that entire lift as down-pitch loses the target in a view
+    // of the ground. Keep a third of the field above the shot direction
+    // until contact. The same optical-axis sweep still clears obstacles.
+    if (!this.aiming && !this.fuel && !this.scope) {
+      const progress = (this.fx.time - this.start) / this.flight;
+      const dip = Math.asin(clamp(-this.dir.y, -1, 1));
+      const settle = smootherstep(progress, 0.62, 1.05);
+      pitchGoal = Math.min(pitchGoal, Math.max(0.23, dip + 0.25) + 0.09 * settle);
+      distance = Math.max(distance, Math.min(distance + 1.9, (angle.y + this.drop) / Math.sin(pitchGoal)));
+    }
     let turn = Math.atan2(angle.x, angle.z) - yaw;
     turn += 2 * Math.PI * Math.round(((this.turn || 0) - turn) / (2 * Math.PI));
     this.turn = turn;
@@ -429,7 +440,15 @@ export class SniperCamera {
     // Ease above the ground on the way back to a ground-level shoulder,
     // instead of flying backwards at head height through all the cover.
     const returning = !this.aiming && (this.cancelAt ?? this.fx.time) >= this.start + this.flight + DWELL;
-    const crane = near && returning ? Math.sin(Math.PI * w) ** 2 : 0;
+    // Give the first recoil time to register before translating back
+    // across the range. Keep yaw and the control hand-off on their own
+    // original clock. Cancellation should always respond immediately.
+    let homeMix = w;
+    if (returning && !this.fuel && !this.scope) {
+      const left = this.cancelAt == null ? w : this.cancelWeight;
+      if (left > 0) homeMix = (1 - smootherstep(1 - left, 0.09, 1)) * (w / left);
+    }
+    const crane = near && returning ? Math.sin(Math.PI * homeMix) ** 2 : 0;
     const lift = crane * Math.min(14, this.length * 0.43);
     let p = lerp(lerp(pitch, pitchGoal, w), 0.56, crane);
     // A ledge can rotate the offset much faster than the lens should
@@ -448,15 +467,16 @@ export class SniperCamera {
     }
     this.lastPose = this.fx.time;
     this.lastPitch = p;
-    let reach = lift + Math.exp(lerp(Math.log(entry), Math.log(distance), w));
-    let size = lift + Math.exp(lerp(Math.log(span), Math.log(distance * 0.86), w));
+    let reach = lift + Math.exp(lerp(Math.log(entry), Math.log(distance), homeMix));
+    let size = lift + Math.exp(lerp(Math.log(span), Math.log(distance * 0.86), homeMix));
     this.focus.copy(this.nose);
     this.focus.y -= this.drop;
     if (handoff) this.focus.addScaledVector(this.handoff.offset, handoff);
-    this.focus.lerp(home, near && returning ? 1 - w : (1 - w) ** 3);
+    this.focus.lerp(home, near && returning ? 1 - homeMix : (1 - homeMix) ** 3);
     const c = this.camera;
     // Share just a numeric model id with character LOD, including on a
     // direct release without a preceding aim. A barrel has no actor id.
+    c.userData.sprayCut = Math.max(near?.camera.userData?.sprayCut || 0, 13 * smootherstep(w, 0, .6));
     c.userData.flightTarget = this.target?.model?.root?.id ?? -1;
     c.position.copy(this.focus).addScaledVector(angle.set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)), reach);
     reach = this.clearEye(reach);

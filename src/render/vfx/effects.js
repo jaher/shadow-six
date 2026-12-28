@@ -549,6 +549,44 @@ export const RECIPES = {
     if (s >= 0.5) flash(vfx, pos.clone().setY(pos.y + 0.5), 2.5 * s, [8, 5.5, 3], 0.05, 16);
   },
 
+  /** Close shot on a posed soldier. Fine lint leaves the coat, while
+   * small metal flecks glance away from the rim of a helmet. The optional
+   * body point can be behind webbing or a slung rifle. */
+  round_hit(vfx, pos, o, rng) {
+    const n = o.normal;
+    const cloth = o.surface === 'sand' ? [.40, .31, .20] :
+      o.surface === 'snow' ? [.43, .44, .43] : [.26, .24, .18];
+    const count = vfx.n(o.metal ? 4 : 5);
+    for (let i = 0; i < count; ++i) {
+      const d = sph(rng).addScaledVector(n, .95).normalize();
+      d.multiplyScalar(o.metal ? rr(rng, 1.9, 4.5) : rr(rng, .55, 1.55));
+      const bit = { x: pos.x, y: pos.y, z: pos.z, vx: d.x, vy: d.y + .22, vz: d.z,
+        life: rr(rng, .10, .23), seed: rng(), wind: .09 };
+      if (o.metal) {
+        vfx.emit({ ...bit, hot: true, mode: HOT.SPARK, s0: .012, s1: .004, drag: 1.8, buoy: -8,
+          temp: rr(rng, 1400, 2200), cool: 4, stretch: .014, shape: .65 });
+      } else {
+        vfx.emit({ ...bit, mode: MODE.SMOKE, ...mixCol(cloth, rng, .42),
+          s0: .015, s1: .045, drag: 2.8, buoy: -3.5, op: .84, shape: 1, erode: .11, stretch: .018, fin: .004 });
+      }
+    }
+    smokePuffs(vfx, pos.clone().addScaledVector(n, .018), rng, vfx.n(2), {
+      col: o.metal ? [.28, .27, .26] : cloth, spread: .018, lat: .55, vmin: .17, vmax: .55, vy: .055,
+      s0: .076, s1: .34, lmin: .23, lmax: .38, buoy: .08, drag: 2.9, op: .58,
+      wind: .19, wisp: 1, erode: .21, fin: .008,
+    });
+    if (!o.body) return;
+    // Keep the entry response small enough that the expression and motion
+    // remain legible. Stains and ground deposits use the regular layers.
+    const drops = vfx.n(4);
+    for (let i = 0; i < drops; ++i) {
+      const d = sph(rng).addScaledVector(n, .6).multiplyScalar(rr(rng, .48, 1.15));
+      vfx.emit({ x: o.body.x, y: o.body.y, z: o.body.z, vx: d.x, vy: d.y + .22, vz: d.z,
+        life: rr(rng, .17, .28), s0: .025, s1: .049, drag: 1, buoy: -8, r: .16, g: .018, b: .012,
+        op: .92, mode: MODE.SMOKE, wind: 0, seed: rng(), erode: .15, stretch: .024, fin: .005 });
+    }
+  },
+
   /** Blood puff on a hit: small dark-red mist + droplets + decal (muted, as in the 1998 original). */
   blood_puff(vfx, pos, o, rng) {
     const dir = (o.dir ?? V3(0, 0, 0)).clone();

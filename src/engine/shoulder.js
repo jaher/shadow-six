@@ -177,6 +177,10 @@ export class Shoulder {
     const reach = Math.hypot(run, rise);
     // At the map border the tactical clamp can leave the selected unit
     // outside the viewport. Pan towards him before the lens narrows.
+    const aiming = this.unit.role === 'sniper' &&
+      (this.unit.world?.game?.input?.targeting?.abilityId === 'sniper' || this.unit.currentActionId === 'sniper');
+    cam.userData.sprayCut = THREE.MathUtils.damp(cam.userData.sprayCut || 0,
+      t * (aiming ? 13 : 0), 16, dt);
     const wide = view.height / view.pxPerMeter();
     const gap = Math.hypot(view.target.x - u.x, view.target.z - u.z);
     const pan = THREE.MathUtils.smoothstep(gap / wide, .3, 1);

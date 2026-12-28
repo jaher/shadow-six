@@ -147,16 +147,18 @@ export class StainLayer {
       let n = 0;
       for (const s of list) {
         if (n >= MAXS) break;
+        if (s._shot?.until > time) continue;
         if (!s._bind) {
           const b = R?.getSocket?.(s.bone);
           if (!b?.matrixWorld || !e.sm) continue;
           const h = u.heading || 0, c = Math.cos(h), sn = Math.sin(h);
           b.getWorldPosition(_p);
           _v.set(_p.x + s.off[0] * c - s.off[2] * sn, _p.y + s.off[1], _p.z + s.off[0] * sn + s.off[2] * c);
+          if (s.kind === 'entry' && s._shot?.point) _v.copy(s._shot.point);
           s._bind = toBindSpace(e.sm, b, _v);
           if (!s._bind) continue;
         }
-        const age = Math.max(0, time - s.t0);
+        const age = Math.max(0, time - (s._shot?.until ?? s.t0));
         const r = S.start + (s.radius - S.start) * (1 - Math.exp(-3 * age / S.grow));
         e.P[n].set(s._bind.p.x, s._bind.p.y, s._bind.p.z, r * s._bind.k);
         e.Q[n].set(age, s.kind === 'spray' ? 2 : s.kind === 'exit' ? 1 : 0, 0, 0);

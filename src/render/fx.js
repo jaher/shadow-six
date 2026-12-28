@@ -26,9 +26,11 @@
 
 import * as THREE from 'three';
 import { createVfx } from './vfx/index.js';
+import { takeImpulse } from '../art/impact-pose.js';
+import { roundStrike } from '../art/round-surface.js';
 import { SniperCamera } from '../engine/sniper-camera.js';
 import { ROUND_SPEED } from './vfx/effects.js';
-import { shotTargetHeight, sniperContacts } from '../abilities/common.js';
+import { shotTargetHeight, shotContacts } from '../abilities/common.js';
 import { T } from '../world/grid.js';
 import { mgMuzzle } from './mg-mount.js';
 import { fuelBlastScale, isFuelStructure } from '../art/fuel-tanks.js';
@@ -125,6 +127,17 @@ export class FX {
       on('hit', (e) => this.onHit(e)),
       on('structure:destroyed', (e) => this.onStructureDestroyed(e)),
     ];
+    // A walkthrough can queue several simulation ticks before the draw.
+    // The unit key lives only inside takeDamage. Carry its flight across
+    // that gap by the original event identity, without editing the event.
+    if (world.events?.onLate) {
+      const capture = e => {
+        if (!world.events.deferring) return;
+        const contact = shotContacts.get(e?.unit);
+        if (contact) shotContacts.set(e, contact);
+      };
+      this._unsub.push(world.events.on('unit:damaged', capture), world.events.on('unit:killed', capture));
+    }
   }
 
   get count() { return this.items.length; }
@@ -386,8 +399,8 @@ export class FX {
     const f = e.from || e.shooter, t = e.to;
     if (!f || !t || NO_FLASH.has(e.weapon)) return;
     const s = e.shooter;
-    const contact = sniperContacts.get(e);
-    const shown = contact && e.target?.alive === false && s?.role === 'sniper' && this.vfx
+    const contact = shotContacts.get(e);
+    const shown = contact && e.target?.alive === false && this.vfx
       ? e.target.model?.hitPose?.(contact) : null;
     // The event precedes the kneel / recoil pose. Keep its time, but read the bone after renderUpdate.
     if (this.vfx && !e.muzzle && s?.soldierType !== 'mg' && s?.model?.real && s.model.anim === 'shoot'
@@ -397,7 +410,7 @@ export class FX {
   }
 
   _drawShot(e, shown) {
-    const contact = sniperContacts.get(e);
+    const contact = shotContacts.get(e);
     const f = e.from || e.shooter, t = contact || e.to, s = e.shooter, tgt = e.target;
     const dx = t.x - f.x, dz = t.z - f.z, d = Math.hypot(dx, dz) || 1;
     const weapon = MUZZLE[e.weapon] || 'rifle';
@@ -440,14 +453,17 @@ export class FX {
     if (this.vfx && weapon === 'sniper' && s?.role === 'sniper') {
       this.bulletCam ||= new SniperCamera(this, reducedMotion);
       followed = this.bulletCam.launch(V3(mx, fy, mz), V3(t.x, ty, t.z), tgt);
-      if (followed) {
-        flight = followed;
-        if (shown) tgt.model.meetRound(this.time, flight, shown);
-      }
+      if (followed) flight = followed;
     }
+    if (shown) tgt.model.meetRound(this.time, flight, shown);
     this.spawn('muzzle_flash', mx, mz, { y: fy, dir: path.normalize(), weapon, to, day: !this._night(),
       ...(followed ? { speed: distance / flight, traceLength: 0.12 } : {}) });
     if (s && weapon === 'sniper' && this.world.game?.cameraController?.shoulder?.unit === s) this._kickAt = this.time;
+    // Bursts can resolve twice on the same victim between draws.
+    // Tie each mark to its own flight and keep the original damage time.
+    const arrival = this.time + flight;
+    const marks = contact?.marks;
+    if (marks) marks.until = marks.at + flight;
     const impact = () => {
       if (this.disposed) return;
       const dir = V3(dx / d, 0, dz / d);
@@ -455,7 +471,18 @@ export class FX {
       if (surface === 'wood' || surface === 'stone' || surface === 'wall') {
         this.spawn('dust_kick', t.x, t.z, { y: ty, surface: surface === 'wall' ? 'stone' : surface, spoil: true });
       } else if (e.hit && tgt && tgt.kind !== 'vehicle' && tgt.kind !== 'interactable' && tgt.kind !== 'prop') {
-        if (this.bloodOn) this.spawn('blood_puff', t.x, t.z, { y: ty, dir: dir.multiplyScalar(0.6), decal: false });
+        // The camera and tracer keep their original target. At arrival
+        // sample only the held rig, never a later frame of the falling body.
+        const strike = contact && tgt.model && (shown || tgt.alive) && roundStrike(tgt.model, to, path, true);
+        if (strike) {
+          const p = strike.point;
+          takeImpulse(tgt.model, p, path, arrival);
+          if (marks) marks.point = strike.body;
+          this.spawn('round_hit', p.x, p.z, { y: p.y, normal: strike.normal, metal: strike.metal,
+            body: this.bloodOn ? strike.body : null });
+        } else if (this.bloodOn) {
+          this.spawn('blood_puff', to.x, to.z, { y: to.y, dir: dir.multiplyScalar(.6), decal: false });
+        }
       } else if (e.hit) this.spawn('sparks', t.x, t.z, { y: ty, dir: dir.negate().setY(0.4) });
       else if (this._wet(t.x, t.z)) this.spawn('water_splash', t.x, t.z, { scale: 0.18 });
       else this.spawn('dust_kick', t.x, t.z, { y: ty });
@@ -488,9 +515,10 @@ export class FX {
   onKilled(e) {
     const u = e.unit; if (!u || u.kind === 'vehicle') return;
     if (!this.bloodOn || NO_BLOOD_CAUSE.has(e.cause)) return;
-    // A followed rifle shot places its mist at the actual contact on
-    // arrival. Avoid a second, premature burst at the sentry's feet.
-    if (e.cause === 'sniperRifle' && this.bulletCam?.aiming && this.bulletCam.target === u) return;
+    // Impacts have their own visual clock. Avoid a premature burst
+    // at the victim's feet while the round is still in flight.
+    if ((this.vfx && (shotContacts.has(e) || shotContacts.has(u))) ||
+        (e.cause === 'sniperRifle' && this.bulletCam?.aiming && this.bulletCam.target === u)) return;
     // a restrained blood mist; the pool, spatter and stains belong to render/blood (world.blood, bodies-design §B)
     this.spawn('blood_puff', u.x, u.z, { y: this._y(u.x, u.z) + 0.35, dir: V3(0, -0.2, 0), decal: !this.world.blood });
   }
