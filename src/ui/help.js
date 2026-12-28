@@ -186,13 +186,20 @@ export class Help {
       for (const a of list) {
         if (!binds[a]) continue;
         const dt = el('dt', null, dl);
-        dt.append(cap((SHIFT_BINDINGS.has(a) ? 'SHIFT+' : '') + keyName(binds[a][0])));
+        const code = binds[a][0];
+        const pan = /^pan/.test(a) && code?.startsWith('Arrow');
+        dt.append(cap((pan ? 'ALT+' : SHIFT_BINDINGS.has(a) ? 'SHIFT+' : '') + keyName(code)));
         el('dd', 'mk-typed', dl, a.replace(/([A-Z])/g, ' $1').replace(/(\d)/, ' $1').toUpperCase());
       }
     };
     put(L, groups[0][0], groups[0][1]);
     if (this.page === 0) {
       put(L, groups[1][0], groups[1][1]);
+      const walk = el('dl', 'mk-keys', L);
+      for (const [key, label] of [['ARROWS', 'WALK ONE MAN · ALT TO PAN'], ['WASD', 'WALK IN SHOULDER VIEW']]) {
+        el('dt', null, walk).append(cap(key));
+        el('dd', 'mk-typed', walk, label);
+      }
       // a finger has no mouse: the touch gestures (design-spec §5.4) and the notebook map's tap toggle (§6.4)
       const touch = this.hud.kit?.device === 'touch';
       el('h4', null, R, touch ? 'TOUCH' : 'MOUSE');

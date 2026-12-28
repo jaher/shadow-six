@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { walkFromKeys } from './key-walk.js';
 import { RifleMount } from './rifle-mount.js';
 import { hazeSpan } from './horizon.js';
 
@@ -81,7 +82,7 @@ export class Shoulder {
     this.unit = unit;
     this.yaw = view.azimuth;
     this.pitch = 0.22;
-    this.mix = this.cooldown = 0;
+    this.mix = 0;
     this.camera = new THREE.PerspectiveCamera();
     this.focus = new THREE.Vector3();
     this.offset = new THREE.Vector3();
@@ -98,35 +99,16 @@ export class Shoulder {
     this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.004, 0.04, 0.65);
   }
 
+  // Keep forward on the visible heading throughout a dolly back out
+  // from a rotated shoulder view, including the wrap through north.
+  viewYaw(view) {
+    if (!view || this.mix === 1) return this.yaw;
+    const d = this.yaw - view.azimuth;
+    return view.azimuth + Math.atan2(Math.sin(d), Math.cos(d))*this.mix*this.mix*(3 - 2*this.mix);
+  }
+
   move(input, dt) {
-    const u = this.unit;
-    if (this.leaving || !input.canOrder || !u.selected || u.vehicle || u.captured || input.selection.length !== 1) return;
-    const key = k => Number(input.held.has('Key' + k));
-    const x = key('D') - key('A'), z = key('S') - key('W');
-    const length = Math.hypot(x, z);
-    if (!length || input.mods?.ctrl || input.targeting) {
-      // Stop only our own outstanding step. A subsequent click owns its path.
-      if (this.destination && this.destination === u.moveTarget && !u.currentAction) u.issue({ type: 'stop' });
-      this.destination = null;
-      this.cooldown = 0;
-      return;
-    }
-    this.cooldown -= dt;
-    if (this.cooldown > 0) return;
-    this.cooldown = 0.14;
-    const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
-    const dx = (x*c + z*s) / length, dz = (z*c - x*s) / length;
-    // Short, walkable destinations only. The simulation still resolves the
-    // actual path, dynamic collisions, stance, detection and action locks.
-    let d = 0;
-    for (let i = 1; i <= 5; i++) {
-      if (!input.world.grid.walkableAt(u.x + dx*i*0.16, u.z + dz*i*0.16)) break;
-      d = i * 0.16;
-    }
-    if (d >= 0.32) {
-      input.orderMove(u.x + d*dx, u.z + d*dz);
-      input.game.enqueue(() => { this.destination = u.moveTarget; });
-    }
+    walkFromKeys(input, dt, this);
   }
 
   frame(view, dt, grid) {
@@ -188,7 +170,7 @@ export class Shoulder {
     const pan = THREE.MathUtils.smoothstep(gap / wide, .3, 1);
     this.focus.set(u.x + c*side - s*lead, (u.y || 0) + height, u.z - s*side - c*lead)
       .lerp(view.target, (1-t) * (1-pan*t) ** 3);
-    const yaw = view.azimuth + Math.atan2(Math.sin(this.yaw-view.azimuth), Math.cos(this.yaw-view.azimuth))*t;
+    const yaw = this.viewYaw(view);
     const pitch = THREE.MathUtils.lerp(view.elevation, tilt, t);
     this.offset.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch));
     // An orthographic lens has zero convergence. Starting the perspective

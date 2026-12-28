@@ -159,7 +159,7 @@ export class CameraController {
     if (units.length !== 1 || units[0].vehicle || units[0].captured) return false;
     this.shoulder = new Shoulder(units[0], this);
     input.world.events?.emit('message', {
-      text: 'WASD to move · Right-drag or swipe to look · Click or tap to act · Zoom out to return',
+      text: 'Arrows or WASD to move · Right-drag or swipe to look · Click or tap to act · Zoom out to return',
     });
     return true;
   }
@@ -880,7 +880,7 @@ export class CameraRig {
   panInput() {
     let x = 0, y = 0;
     const inp = this.input;
-    if (inp?.isDown) {
+    if (inp?.isDown && !inp.arrowUnit) {
       if (inp.isDown('panLeft')) x -= 1;
       if (inp.isDown('panRight')) x += 1;
       if (inp.isDown('panUp')) y -= 1;
@@ -1095,6 +1095,9 @@ export class CameraRig {
     this._syncHud(); // the UI scale (and so the bar) follows the window / Options
     for (let i = 0; i < this.count; i++) this.views[i].update(dt, i === this.activeIndex ? pan : null);
     const v = this.active, follow = v.shoulder;
+    const walker = this.input?.arrowUnit;
+    if (!follow && walker?.selected && this.enabled && !this.panLocked && !v.tracking && !v.tweening &&
+        !v.isVisible(walker.x, walker.z, 32, walker.y)) v.recenterOn(walker.x, walker.z);
     if (follow) {
       const u = follow.unit;
       if (this.scripted || !u.alive || !u.selected || u.vehicle || u.captured || this.input.selection.length !== 1) follow.leaving = true;

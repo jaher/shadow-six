@@ -22,6 +22,7 @@
 import { ABILITIES, abilityInCampaign } from '../abilities/index.js';
 import { CONFIG } from '../config.js';
 import { abilitiesForKey, codeOf } from './hotkeys.js';
+import { claimArrows, hasArrows, isWalkKey, walkFromKeys } from './key-walk.js';
 import { TouchGame } from '../input/touch-game.js';
 import { shotTarget } from '../abilities/weapons.js';
 import { openWaterRefusal } from '../entities/commando.js';
@@ -199,6 +200,7 @@ export class Input {
     this.domElement = domElement;
     this.bindings = KEY_BINDINGS;
     this.held = new Set();
+    this.arrowUnit = this.walkStep = null;
     /** Active targeting: {abilityId, def, commando, commandos[]} | null */
     this.targeting = null;
     /** 'track' after clicking the HUD camera icon: the next unit click is tracked (§2.3). */
@@ -289,6 +291,8 @@ export class Input {
     // §4.10: a captured or jailed man, or one held under fire, cannot be multi-selected — he can
     // only be selected alone (portrait, key, a click, or a box that holds nobody else).
     if (next.size > 1) for (const c of [...next]) if (!multiSelectable(c)) next.delete(c);
+    const walker = this.arrowUnit || this.game.cameraController?.shoulder?.unit;
+    if (walker && (next.size !== 1 || !next.has(walker))) this.cancelWalkKeys();
     for (const c of w.commandos) c.selected = next.has(c);
     if (this.targeting) {
       const t = this.targeting, keep = t.commandos.filter((c) => c.selected);
@@ -423,6 +427,7 @@ export class Input {
     if (!abilityInCampaign(def, this.game.world?.campaign)) return false; // not in this campaign's ruleset
     const owners = this.selection.filter((c) => c.abilities?.includes(abilityId));
     if (!owners.length) return false;
+    this.cancelWalkKeys();
     // bodies-design §C.5: H while dragging lifts, Shift+H while shouldering lowers (def.redirect → a self order)
     const red = def.redirect?.(owners[0]);
     if (red) {
@@ -540,7 +545,8 @@ export class Input {
    * (fitWaterSlots).
    * @returns {object[]} the orders issued
    */
-  orderMove(x, z, run = false) {
+  orderMove(x, z, run = false, walking = false) {
+    if (!walking && this.held?.size) this.cancelWalkKeys();
     const sel = this.selection;
     const orders = [];
     const s = MOUSE.formationSpacing;
@@ -603,12 +609,31 @@ export class Input {
     const el = this.domElement;
     this._on(window, 'keydown', (e) => this._keyDown(e));
     this._on(window, 'keyup', (e) => this._keyUp(e));
-    this._on(window, 'blur', () => { this.held.clear(); this.mods = { shift: false, ctrl: false, alt: false }; });
+    this._on(window, 'blur', () => this.clearHeldKeys());
     this._on(el, 'contextmenu', (e) => e.preventDefault());
     this._on(el, 'pointerdown', (e) => this._pointerDown(e));
     this._on(window, 'pointermove', (e) => this._pointerMove(e));
     this._on(window, 'pointerup', (e) => this._pointerUp(e));
     this._on(el, 'pointerleave', () => { this._hover.inside = false; this._hideTooltip(); });
+  }
+
+  clearHeldKeys() {
+    this.held.clear();
+    this.arrowUnit = null;
+    this.mods = { shift: false, ctrl: false, alt: false };
+  }
+
+  // A click takes over immediately, including one delivered in the same
+  // tick as a key press. Require a fresh press after a click or focus loss.
+  cancelWalkKeys() {
+    if (this.arrowUnit || this.game.cameraController?.shoulder) {
+      for (const code of this.held) if (isWalkKey(code)) this.held.delete(code);
+      this.arrowUnit = null;
+    }
+  }
+
+  walk(dt) {
+    if (this.arrowUnit || this.walkStep) walkFromKeys(this, dt);
   }
 
   _setMods(e) {
@@ -617,6 +642,7 @@ export class Input {
 
   _keyUp(e) {
     this.held.delete(e.code);
+    if (this.arrowUnit && !hasArrows(this)) this.arrowUnit = null;
     this._setMods(e);
     this._refreshCursor();
   }
@@ -635,9 +661,11 @@ export class Input {
 
   _keyDown(e) {
     const tag = e.target && e.target.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
-    this.held.add(e.code);
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+    if (e.repeat && !this.held.has(e.code) && isWalkKey(e.code)) { e.preventDefault(); return; }
     this._setMods(e);
+    if (!e.repeat) claimArrows(this, e.code);
+    this.held.add(e.code);
     const g = this.game;
     if (!this.world) return;
     if (g.cameraController?.shoulder && /^Key[WASD]$/.test(e.code) && !this.mods.ctrl) { e.preventDefault(); return; }
@@ -830,6 +858,7 @@ export class Input {
     const li = this._lastIssue;
     this._lastIssue = null;
     if (isDouble && li && now - li.t <= MOUSE.doubleClickMs && this.canOrder) {
+      this.cancelWalkKeys();
       for (const c of li.commandos) g.enqueue(() => c.issue({ type: 'ability', id: li.id, target: li.target, run: true }));
       return 'ability';
     }
@@ -861,6 +890,7 @@ export class Input {
     const ch = mods.shift ? null : this.chargeAt(clientX, clientY);
     if (ch) {
       if (!this.canOrder) return 'refused';
+      this.cancelWalkKeys();
       g.enqueue(() => {
         const c = ch.sapper; // (a pistol still drawn without its cursor goes away first, as for a move click)
         if (c.alive && c.armed === 'pistol') (c.holster ? c.holster() : c.issue?.({ type: 'cancel' }));
@@ -913,6 +943,7 @@ export class Input {
    * @returns {string} 'cancel'|'context'|'none'
    */
   rightClick() {
+    this.cancelWalkKeys();
     if (this.targeting) {
       this.cancelTargeting(); // (a weapon's cursor: the drawn pistol is holstered, §3.2 — cancelTargeting)
       return 'cancel';
@@ -941,6 +972,7 @@ export class Input {
     const veh = this.pickEntity(clientX, clientY, (e) => e.kind === 'vehicle' && !e.destroyed);
     const walkers = sel.filter((c) => !c.vehicle && c.abilities.includes('enterVehicle'));
     if (!veh || !walkers.length) return false;
+    this.cancelWalkKeys();
     for (const c of walkers) this.game.enqueue(() => c.issue({ type: 'ability', id: 'enterVehicle', target: veh }));
     return true;
   }
@@ -1031,6 +1063,8 @@ export class Input {
 
   /** Called when a mission is loaded/unloaded. */
   reset() {
+    this.clearHeldKeys();
+    this.walkStep = null;
     this.targeting = null;
     this.mode = null;
     this.menuOpen = false;

@@ -394,7 +394,8 @@ The controls follow the original game.
 | `C` / `S` | Posture button | Lie down and crawl / stand up |
 | `X` knife, `G` pistol, `R` sniper rifle, `J` harpoon or trap, `B` bomb, `A` detonator, `E` grenade, `L` injection, `W` wire cutters, `K` first aid, `U` uniform, `Q` decoy, `T` boat, `D` diving gear, `F` shovel | Tap the item in the knapsack, then tap the target | Knapsack items (each commando only has his own) |
 | `Tab` | — | Move the knapsack panel to the other side |
-| Arrow keys, screen edges, middle drag | **One-finger drag** (flick to coast); two fingers also pan | Pan the camera |
+| Arrow keys, also WASD in shoulder view | **Tap** a destination | Walk one selected commando on screen. Combine directions to move diagonally. Release to stop, or click to take over. |
+| Alt + arrows, screen edges, middle drag | **One-finger drag** (flick to coast); two fingers also pan | Pan the tactical camera. Plain arrows also pan with a group, no visible selection or a split view. |
 | Mouse wheel, numpad `+` / `-` (or `=` / `-`) | **Pinch** with two fingers (spread = zoom in, about the fingers' midpoint) | Zoom; numpad `*` or `Backspace` resets |
 | `Home` | — | Centre on the selection |
 | `P`, `Esc` | **MENU** button (bottom left) | Pause and objectives, cancel |
