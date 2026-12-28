@@ -26,6 +26,8 @@ import { E01_WALL_RX, buildE01Wall } from './e01-kit.js';
 import { brickDepotWall } from './depot-walls.js';
 import { loadCompressedTexture } from '../engine/texture-memory.js';
 import { registerHdTexture } from '../engine/hd-textures.js';
+import { dressYardFence, dressGardenWall } from './furniture/yard-fence.js';
+import { fenceFinish, splitPalisade, pierRails } from './furniture/split-fence.js';
 import { addCableNode } from './cable-attach.js';
 import { brokenGardenWall } from './brick-rubble.js';
 import { ruinLook, mudRuin, stoneRuin, burntHouse } from './ruin-walls.js';
@@ -543,7 +545,7 @@ export function buildWall(points, o) {
   const R = rng(seedOf(o.id ?? points.flat().join(',')));
   if (kind === 'palisade') {
     const mats = [], M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
-    const rails = new THREE.Group(), stakes = [];
+    const rails = new THREE.Group(), stakes = [], runs = [];
     for (let k = 0; k + 1 < points.length; k++) {
       const [ax, az] = points[k], [bx, bz] = points[k + 1], L = Math.hypot(bx - ax, bz - az);
       if (L < 1e-3) continue;
@@ -569,21 +571,31 @@ export function buildWall(points, o) {
       // two split-log rails on the inside face
       for (const c of chunks) for (const y of [h * 0.28, h * 0.72]) {
         const len = c.d1 - c.d0, mid = (c.d0 + c.d1) / 2, off = 0.2 + c.sh;
-        const rail = mesh(new THREE.BoxGeometry(len, 0.16, 0.1), dressingMaterial('logsTarred'));
+        const rail = mesh(new THREE.BoxGeometry(len, 0.16, 0.1), fenceFinish());
         rail.position.set(ax + tx * mid - tz * off, y, az + tz * mid + tx * off);
         rail.rotation.y = -Math.atan2(bz - az, bx - ax);
         rails.add(rail);
+        const corner = !first && c === chunks[0] ? c.d0 : 0;
+        runs.push({ x: ax + tx*c.d0, z: az + tz*c.d0, tx, tz, len, y, h, shift: c.sh, corner });
       }
     }
-    const inst = new THREE.InstancedMesh(logGeometry(), dressingMaterial('logs'), Math.max(1, mats.length));
+    const inst = new THREE.InstancedMesh(logGeometry(), fenceFinish(), Math.max(1, mats.length));
     mats.forEach((m, i) => inst.setMatrixAt(i, m));
     inst.count = mats.length;
     inst.castShadow = inst.receiveShadow = true;
-    inst.computeBoundingSphere();
     inst.name = 'palisade';
-    root.add(inst, consolidate(rails));
+    consolidate(rails);
+    // A village stock fence and a defended camp can both be built
+    // from timber. Only the camps carry iron straps and security wire.
+    const coping = /wire/.test(String(o.variant));
+    const security = coping || o.id === 'camp_wall' || o.variant === 'palisade_plank';
+    splitPalisade(inst, rails, runs, o.theater === 'snow', security);
+    root.add(inst, rails);
     // barbed-wire coping (art/wire-obstacles.js coping_bracket): brackets on the tallest stakes, strands clear of every top
-    if (/wire/.test(String(o.variant))) root.userData.wireRun = { type: 'coping_bracket', def: { id: o.id, variant: o.variant, type: 'wall', h }, points, coping: { stakes } };
+    if (security) root.userData.wireRun = {
+      type: 'coping_bracket', def: { id: o.id, variant: o.variant, type: 'wall', h }, points,
+      coping: { stakes, trimOnly: !coping },
+    };
     return root;
   }
   // M4 art pass (Stokkan): the HQ's outer wall is rendered masonry on a granite socle under an iron railing; the inner
@@ -636,6 +648,7 @@ export function buildWall(points, o) {
       root.add(cap);
     }
   }
+  if (o.variant === 'wood_fence_broken') return dressGardenWall(consolidate(root), points, h);
   // M11's ruined stone walls (`wall_ruined_stone`): the plain boxes stay the stamping source, drawn as broken masonry
   if (/ruined_stone/.test(String(o.variant)) && kind === 'stone') {
     // (broken down to ~2 m in places — still over a man's eyes: the gameplay wall hides what it hides — big fallen blocks)
@@ -790,7 +803,7 @@ function stoneRailingWall(points, o, R, kind = 'stone') {
   // pier caps, an iron railing above (dossier §4.1 `masonry_railing`)
   const brick = kind === 'brick', plaster = kind === 'plaster', h = o.h, width = o.width, root = new THREE.Group(); root.name = `dressing:wall:${kind}_railing`;
   const stone = dressingMaterial(brick ? 'brick' : plaster ? 'plasterRough' : 'fieldstone'), cope = dressingMaterial(brick ? 'sandstone' : 'granite'), damp = dressingMaterial(plaster ? 'granite' : 'rubble'), iron = dressingMaterial('castIron');
-  const hb = Math.max(0.6, h - (brick ? 1.0 : plaster ? 1.1 : 0.75)), bars = [];
+  const hb = Math.max(0.6, h - (brick ? 1.0 : plaster ? 1.1 : 0.75)), bars = [], bays = [];
   for (let k = 0; k + 1 < points.length; k++) {
     const [ax, az] = points[k], [bx, bz] = points[k + 1], L = Math.hypot(bx - ax, bz - az);
     if (L < 1e-3) continue;
@@ -807,6 +820,7 @@ function stoneRailingWall(points, o, R, kind = 'stone') {
     const cap = mesh(boxUV(new THREE.BoxGeometry(Lw + 0.06, 0.12, width + 0.1), 1.2), cope); cap.position.set(cx, hb + 0.06, cz); cap.rotation.y = rot; root.add(cap);
     const np = Math.max(1, Math.round(L / 3.2)), mx = (ax + bx) / 2, mz = (az + bz) / 2;
     const u0 = -L / 2 + (eA > 0 || !flush ? 0 : ph), u1 = L / 2 - (eB > 0 || !flush ? 0 : ph);
+    bays.push({ mx, mz, tx, tz, u0, u1, np });
     for (let i = 0; i <= np; i++) {                    // piers with pyramid caps
       const u = u0 + ((u1 - u0) * i) / np, px = mx + tx * u, pz = mz + tz * u;
       const pier = mesh(boxUV(new THREE.BoxGeometry(width + 0.16, h - 0.08, width + 0.16), 1.4), stone); pier.position.set(px, (h - 0.08) / 2, pz); pier.rotation.y = rot; root.add(pier);
@@ -822,7 +836,9 @@ function stoneRailingWall(points, o, R, kind = 'stone') {
   }
   if (bars.length) root.add(mesh(mergeGeometries(bars.map((g) => g.toNonIndexed())), iron));
   for (const g of bars) g.dispose();
-  return consolidate(root);
+  consolidate(root);
+  pierRails(root, iron, bays, hb, h, width);
+  return root;
 }
 
 /**
@@ -866,7 +882,7 @@ function boardFence(points, o, R) {
   if (posts.length) root.add(mesh(boxUV(mergeGeometries(posts), 1.2), dressingMaterial('creosote')));
   if (rails.length) root.add(mesh(boxUV(mergeGeometries(rails), 1.6), dressingMaterial('beam')));
   for (const g of [...boards, ...posts, ...rails]) g.dispose();
-  return root;
+  return dressYardFence(root, points, h, false, o.theater === 'snow');
 }
 
 /** Irregular flat patch outline (ShapeGeometry, local XY, centred), `n` jittered points. */

@@ -13,6 +13,7 @@
  * rendering is 100% live in Shadow Six's WebGL2 renderer.
  * @module art/m15-paris
  */
+import { concordeRail } from './custom-rails.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from '../engine/glb-gzip.js';
@@ -6825,6 +6826,7 @@ async function buildParisLivingCity(world, parking, garden) {
     if (k % 2 === 1) {
       const L = Math.hypot(x1 - x0, z1 - z0);
       const bal = new THREE.Mesh(new THREE.BoxGeometry(L - 2.0, 0.86, 0.42), stoneWallMat);
+      concordeRail(bal);
       bal.position.set(0.5 * (x0 + x1), 0.46, 0.5 * (z0 + z1));
       bal.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
       bal.castShadow = true; bal.receiveShadow = true;

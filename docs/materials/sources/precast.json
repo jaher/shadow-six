@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-27T23:13:47.362438+00:00",
+  "credits": 0,
+  "file": "precast.png",
+  "bytes": 2309803,
+  "sha256": "5e1632283a69b2c1c277631312e4e53d65461905286edaf27d0f854fda65d022",
+  "prompt": "Photorealistic PBR albedo scan of a 60 by 60 centimetre square sample of old unpainted cast concrete like 1930s European precast security fence posts. Medium warm grey portland cement, fine embedded washed gravel aggregate, random tiny bugholes, small dark sand specks, traces of pale efflorescence. Continuous even scale from edge to edge. Seamless tileable in X and Y. Flat perpendicular orthographic texture scan under completely even neutral shadowless cross-polarised lighting. Base colour only. No directional lighting, baked shadows, highlights, ambient occlusion, seams, expansion joints, cracks reaching an edge, perspective, objects, text, lettering, borders or watermark."
+}

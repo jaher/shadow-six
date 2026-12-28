@@ -23,10 +23,10 @@ import { makeFlag } from './flags.js';
 import { libraryVisual, libraryHinted } from './building-props.js';
 import { buildKitHouse, buildKitTower, buildKitShed, buildV2Rocket, buildFiringTable, buildMineHeadframe, buildConveyor } from './kit-buildings.js';
 import { buildLighthouse } from './lighthouse.js';
-import { dressingMaterial } from './dressing.js';
+import { penStock } from './pen-stock.js';
 import { buildGorge, buildRailBridge } from './kit-terrain.js';
 import { kitify } from './kit-materials.js';
-import { buildDetonator, buildLeverBox, paintedMaterial } from './kit-props.js';
+import { buildDetonator, buildLeverBox } from './kit-props.js';
 import { E01_EXTRA_DEFAULTS, buildE01Extra } from './e01-kit.js'; // LIGHTS OUT e01: trulli, the masseria, the cistern
 
 /**
@@ -384,12 +384,13 @@ function meshFor(type, p) {
       if (p.gun) { const b = box(3.4, 0.2, 0.2, 'metal', 1.4); b.position.x = 1.2; g.add(b); }
       return g;
     case 'pen': {
+      const corners = new Set();
       const t = type === 'prison_pen' || type === 'cemetery' ? 0.1 : 0.6;
       for (const [sx, sz] of Object.values(SIDE)) {
         const side = Object.keys(SIDE).find((k) => SIDE[k][0] === sx && SIDE[k][1] === sz);
         if (side === p.open) continue;
         const along = sx === 0 ? p.w : p.d;
-        if (type === 'prison_pen' && p.mat === 'wire') { g.add(wireSide(p, sx, sz, along, side === p.gateSide)); continue; }
+        if (type === 'prison_pen' && p.mat === 'wire') { g.add(wireSide(p, sx, sz, along, side === p.gateSide, corners)); continue; }
         const wall = box(sx === 0 ? along : t, p.h, sx === 0 ? t : along, p.mat);
         wall.position.set((sx * p.w) / 2, p.h / 2, (sz * p.d) / 2);
         g.add(wall);
@@ -518,19 +519,32 @@ function trussSides(g, p) {
  * One see-through side of a wire pen (B.FENCE: guards see through it, so it must read as mesh, not a slab):
  * posts every ~2.5 m, a top and a bottom rail and strands of wire; the gate side keeps its 2.4 m gap.
  */
-function wireSide(p, sx, sz, along, gate) {
+function wireSide(p, sx, sz, along, gate, corners) {
   const side = new THREE.Group();
   side.position.set((sx * p.w) / 2, 0, (sz * p.d) / 2);
   side.rotation.y = sx === 0 ? 0 : Math.PI / 2;
   const runs = gate ? [[-along / 2, -1.2], [1.2, along / 2]] : [[-along / 2, along / 2]];
   for (const [a, b] of runs) {
     const len = b - a, mid = (a + b) / 2, posts = Math.max(1, Math.round(len / 2.5));
-    // (placeholder-art pass: textured steel posts and rails; the mesh strands galvanised wire, dark with weather)
-    const steel = dressingMaterial('steel'), galv = paintedMaterial('galv', 0x55585a);
-    for (let q = 0; q <= posts; q++) { const post = box(0.1, p.h, 0.1, 'metal'); post.material = steel; post.position.x = a + (q * len) / posts; side.add(post); }
-    for (const y of [0.08, p.h - 0.05]) { const r = box(len, 0.06, 0.06, 'metal', y); r.material = steel; r.position.x = mid; side.add(r); }
-    for (let y = 0.35; y < p.h - 0.15; y += 0.3) { const w = box(len, 0.02, 0.02, 'wire', y); w.material = galv; w.position.x = mid; w.castShadow = false; side.add(w); }
-    for (let x = a + 0.5; x < b - 0.2; x += 0.5) { const w = box(0.02, p.h - 0.1, 0.02, 'wire'); w.material = galv; w.position.x = x; w.castShadow = false; side.add(w); }
+    const add = (kind, x, w, h, d, y) => {
+      const fine = kind === 'stay' || kind === 'strand';
+      const m = box(w,h,d,fine ? 'wire' : 'metal',y);
+      m.position.x = x;
+      m.castShadow = !fine;
+      side.add(penStock(m,kind,x*.271 + m.position.y*.137 + sx*.28 + sz*.17));
+    };
+    for (let q=0; q<=posts; q++) {
+      const x = a + (q*len)/posts;
+      // The east and west sides are yawed by +90°, so their local +X
+      // is the pen's −Z. Share sockets with the north and south runs.
+      const px = sx*p.w/2 + (sx ? 0 : x), pz = sz*p.d/2 - (sx ? x : 0);
+      const k = Math.round(1000*px) + ',' + Math.round(1000*pz);
+      add(corners.has(k) ? 'socket' : 'post',x,.1,p.h,.1);
+      corners.add(k);
+    }
+    for (const y of [.08,p.h-.05]) add('rail',mid,len,.06,.06,y);
+    for (let y=.35; y<p.h-.15; y+=.3) add('strand',mid,len,.02,.02,y);
+    for (let x=a+.5; x<b-.2; x+=.5) add('stay',x,.02,p.h-.1,.02);
   }
   return side;
 }

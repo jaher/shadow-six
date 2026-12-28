@@ -3,6 +3,7 @@
  * The original polygon and graded walkways remain in the mission data. */
 import { terrainRamp, RAMP_TONES } from '../kit-terrain.js';
 import { rampGuards, terrainScarp } from '../rock-scarp.js';
+import { shelfSurface } from './shelf-level.js';
 
 const LIFT = .014;
 function cut(outline, { a, b, width }) {
@@ -69,7 +70,7 @@ export function addShelfRoads(root, world, id, polygon, y, ramps, road = null) {
     outline = join.outline;
     return join;
   });
-  root.add(terrainScarp(outline, y - .02, {
+  root.add(terrainScarp(outline, shelfSurface(y), {
     id, map, top: 'sand', side: 'rockOchre', theater: 'desert', ...rampGuards(ramps),
   }));
   ramps.forEach(({ a, b, width }, i) => {

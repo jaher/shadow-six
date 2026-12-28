@@ -6,6 +6,7 @@
  * @module art/furniture
  */
 import * as THREE from 'three';
+import { splitFence } from './split-fence.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lampParts, LAMP_LIGHT } from './lamps.js';
 import { propParts, signTexture, wireGeometry, fenceParts } from './street-props.js';
@@ -118,6 +119,14 @@ export function buildFurniture(F, ctx = {}) {
   const wireSpans = [];
   for (const it of F.items) {
     if (it.kind !== 'fence') continue;
+    if (it.variant === 'picket' || it.variant === 'rail') {
+      for (const m of splitFence(it.points, it.variant, it.h, Y, ctx.snow)) {
+        m.name = `furniture:fence:${it.variant}`;
+        geos.push(m.geometry); group.add(m);
+      }
+      stats.fences = (stats.fences || 0) + 1;
+      continue;
+    }
     const P = fenceParts(it.points, it.variant, it.h, Y);
     for (const [mname, list] of Object.entries(P)) {
       if (!list.length) continue;

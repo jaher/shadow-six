@@ -17,6 +17,7 @@
  * Node (unit tests): plain colours, no textures (castle-kit).
  * @module art/e03-kit
  */
+import { verandaRail } from './custom-rails.js';
 import * as THREE from 'three';
 import { Geo, CASTLE_SETS, localFrame, segBox, hipRoof } from './castle-kit.js';
 import { rng, seedOf } from './dressing.js';
@@ -1124,6 +1125,7 @@ export function buildVeranda(V, rails, { wallX }) {
   rod(G, 'e03_steel', P(xl - 0.06, zB - 0.1, yl - 0.08), P(x0 - 0.1, zB - 0.1, yl - 0.5), 0.04, 5, 0.7);        // downpipe at the S end
   rod(G, 'e03_steel', P(x0 - 0.1, zB - 0.1, yl - 0.5), P(x0 - 0.1, zB - 0.1, 0.2), 0.04, 5, 0.7);
   segBox(G, 'e03_green', F, xl - 0.02, xl + 0.05, zA, zB, yl - 0.26, yl - 0.04, 0.9);                            // fascia
+  const railStart = G.parts.get('e03_cream').pos.length/3;
   // balustrade on the rail lines: top rail, bottom rail, balusters (one per spot: where two runs meet each put one
   // there, the same box twice)
   const placed = new Set();
@@ -1149,7 +1151,9 @@ export function buildVeranda(V, rails, { wallX }) {
   fb(G, 'e03_timber', F, 113.1, 57.6, Y, 0.5, 0.75, 0.45, 0.85);
   fb(G, 'e03_oxblood', F, 113.1, 57.6, 0.87, 0.36, 0.14, 0.36, 0.9);
   G.cyl('e03_gold', 113.0, 1.02, 57.6, 0.04, 0.22, 0.32, 12, 1, { caps: false });
-  return G.build('e03:veranda', { damp: 0.3 });
+  const built = G.build('e03:veranda', { damp: 0.3 });
+  verandaRail(built,railStart,rails);
+  return built;
 }
 
 // ------------------------------------------------------------------ the water tower

@@ -16,7 +16,9 @@ export const MISSION_WIRE = {
   // M6 Menace of the Leopold: double-apron belts on angle pickets; the road barricade is a knife rest by its hedgehogs
   m06: { wire_bar: { type: 'knife_rest', variant: 'knife_rest_steel' } },
   // M8 Pyrotechnics: double-apron rim lines; the gun position gets a single concertina on the rim
-  m08: { wire_gun: { type: 'concertina' } },
+  // The layer merges in world space before the mission raises the
+  // plateau props. The detached coil needs the same four metre lift.
+  m08: { wire_gun: { type: 'concertina', baseY: 4 } },
   // M10 Operation Icarus: the field belts are double aprons with a hedgehog tied in every ~4.5 m (the mission's own
   // comment: "a hedgehog on the wire every ~4.5 m is drawn by the belt mesh"); the rim belts plain double aprons
   m10: {

@@ -207,6 +207,9 @@ export function edgeStructureRuns(structures, W, D, len, o = {}) {
   const out = [];
   for (const s of structures || []) {
     if (!EDGE_RUN_TYPES.includes(s?.type)) continue;
+    // A raised perimeter ends with its shelf. The scenery apron beyond
+    // is low ground (M10 used to suspend two extra 102 m belts over it).
+    if (s.type === 'fence' && s.baseY > 0) continue;
     const v = String(s.variant ?? '');
     if (/shed|hangar|house|barn/.test(v)) continue;
     const L = /ruin|burnt|broken/.test(v) ? 9 : len;

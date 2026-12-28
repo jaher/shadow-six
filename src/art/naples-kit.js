@@ -531,9 +531,11 @@ export function balustrade(G, a, b, y, o = {}) {
     const s = (L * (i + 0.5)) / n; // (none where a pier stands: half inside it, a face in its plane)
     if (Math.abs(s - Math.round(s / (L / np0)) * (L / np0)) < clear) continue;
     const x = a[0] + dx * (i + 0.5), z = a[1] + dz * (i + 0.5);
+    const first = G.parts.get(bal).tone.length;
     G.box(bal, x, by + bh * 0.2, z, 0.12, bh * 0.4, 0.12, rot, 0.95);
     G.box(bal, x, by + bh * 0.62, z, 0.17, bh * 0.44, 0.17, rot, 0.9);
     G.box(bal, x, by + bh * 0.92, z, 0.11, bh * 0.16, 0.11, rot, 0.95);
+    if (bal === 'np_marble') (G._balusters ||= []).push([first,G.parts.get(bal).tone.length,x,by,z,bh,CASTLE_SETS[bal][3]]);
   }
   // piers every ~3 m: 4 cm over the handrail, at least as wide as it, one per spot (two runs meeting at a corner share
   // it: their rails' and plinths' ends lie inside it) — a pier flush with the rail, or two piers on one corner, put

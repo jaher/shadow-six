@@ -145,3 +145,27 @@ Run `python3 -B docs/materials/crust.py` in the same environment as the field ma
 One repeat spans 1.2 local metres on the pitch, about 427 colour and normal samples per metre before building scale. Unroll the arch on the Nissen huts and give the return around the eaves its own UV length. Three maps are shared. Runtime cost is 385,134 transfer bytes before GPU transcoding. Authoring PNGs stay outside the site.
 
 See [the roof census](winter-roofs.tsv). The counts refer to individual library groups in the scene graph, including art-only harbour houses. E07 hides seven proxies. Its second set of rows counts the independent pitched roofs over the actual hotel and village. Do not add the two counts. A dash means no direct observation in that census. Read each stem as `~/placement-audit-screenshots/snow43/<stem>-{before,final}.png`. For the source-to-render sequence and rejected attempts see `/workspace/graphics-proof/43-eaves/` on the capture machine.
+
+## Field fences and railings
+
+The [31-map census](fences.tsv) counts authored fence records including wire atop other structures. The centreline column measures the resolved polyline runs after clipping for doors and neighboring solids. It omits pens and custom railings without resolved lines. The placement list retains the longer authored measurements. The wire column lists generated parts. A wall and the wire above it can appear in both columns. The [placement list](fence-settings.tsv) gives the coordinates, nearest structure, setting and finish of each record. Proximity alone can be misleading. M02 has log houses on one side of the river and a fortified enclosure on the other. In M03 there are cabins **inside** the military compound.
+
+The final column of the census lists views in the local gallery under `sentry45-checked/<map>-<view>-{before,final}.png`, using lower-case map IDs. M01, M12 and E06 have no independent ground fence and serve as controls. Keep building parapets, balcony hardware, vehicle handholds and platform rails separate.
+
+Use the dependencies above and run each generator from the repository root.
+
+| Generator | Higgsfield source and purpose |
+| --- | --- |
+| `python3 -B docs/materials/split_timber.py` | Bend [greyed Scots pine](sources/split-timber.json) and [sawn fir](sources/timber.json) together around the knots, carrying the same fibres through all channels. |
+| `python3 -B docs/materials/picket_iron.py` | Mix [steel](sources/steel.json) and [rust](sources/rust.json) for the oxides and exposed metal on brackets, straps, poles and defensive obstacles. |
+| `python3 -B docs/materials/precast.py` | Sample [porous concrete](sources/precast.json) for post seats on military mesh. |
+
+The [winter fence](sources/wire-fence.json), [cabin yard](sources/rural-paling.json), [barracks](sources/stockade.json) and [steel perimeter](sources/steel-perimeter.json) are construction references. The [limestone study](sources/limestone.json) also informed the turned stonework. The split timber and concrete scans and four new construction studies cost 0 credits. Balance before and after was 976.33. The 0.5 credits each for fir and rust are historical costs, with no new charge for reuse.
+
+| Field set | Repeat in metres | Colour | Tangent normals | AO, roughness, metal | Runtime bytes |
+| --- | ---: | --- | --- | --- | ---: |
+| split | 0.88 | 512², 72,746 | 512², 148,520 | 256², 20,940 | 242,206 |
+| picket | 0.30 | 256², 18,674 | 256², 34,406 | 256², 41,206 | 94,286 |
+| footing | 0.60 | 256², 18,268 | 256², 61,034 | 256², 25,634 | 104,936 |
+
+Use sRGB for colour and linear data for the other two maps. Keep zero metalness on wood and concrete. Vary oxidation, roughness and exposed metal together on the fasteners and poles. Run grain along each member, vary its origin between posts and hold it fixed in object space. Turned stone uses arc length for V and a compromise circumference between the shaft and the widest moulding for U. The nine shared WebPs take 441,428 bytes on disk and about 5 MiB with full RGBA8 mip chains before GPU compression.

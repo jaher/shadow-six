@@ -22,6 +22,7 @@ import { dressingMaterial, boulderGeometry, buildCliff, fbm, seedOf } from './dr
 import { antiTile } from './anti-tiling.js';
 import { paintedMaterial } from './kit-props.js';
 import { terrainPrism } from './kit-terrain.js';
+import { terraceGuards } from './furniture/yard-fence.js';
 import { addAlpineRoof } from './roof-snow.js';
 import { snowBlanket, snowMound, tyrolFarmhouse, onionChapel, stadel, ridgeFaceGeometryG, faceSnowG, footSurfaceAt, rimCornice, plateauSnowGeometryG, plateauSnowField, plateauSnowSurface, footDrift, quadN, triN } from './e07-kit.js';
 import { addSnowCover } from './terrain/snowfx.js';
@@ -1255,16 +1256,11 @@ function buildTerrace(root) {
   const G = new Geo('e07:terrace'), { x, z, w, d } = TERRACE, F = localFrame(x, z, 0), hw = w / 2, hd = d / 2;
   segBox(G, 'rubble', F, -hw - 0.05, hw + 0.05, -hd - 0.05, hd + 0.05, -0.15, 0.02, 0.85);
   for (let u = -hw; u < hw - 0.05; u += 0.22) segBox(G, 'planks', F, u + 0.01, u + 0.21, -hd, hd, 0.02, 0.055, 0.9 + ((u * 13) % 1) * 0.12);
-  const post = (px, pz) => { const Fp = localFrame(px, pz, 0); segBox(G, 'e07Trim', Fp, -0.07, 0.07, -0.07, 0.07, 0.05, 1.05, 0.9); };
-  const rail = (a, b) => {
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), Fr = localFrame(a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0]));
-    segBox(G, 'e07Trim', Fr, 0, L, -0.05, 0.05, 0.92, 1.02, 0.92);
-    segBox(G, 'e07Trim', Fr, 0, L, -0.04, 0.04, 0.12, 0.2, 0.9);
-    for (let u = 0.15; u < L - 0.05; u += 0.2) segBox(G, 'e07Trim', Fr, u - 0.055, u + 0.055, -0.025, 0.025, 0.2, 0.92, 0.84 + ((u * 7) % 1) * 0.1);
-    for (let u = 0; u <= L + 0.01; u += L / Math.ceil(L / 1.4)) post(...Fr.at(u, 0));
-  };
-  // (the def's rails: open on the yard at the south end, and the side steps down to the station lane at z 119–122.6)
-  rail([75.2, 115.2], [80.8, 115.2]); rail([80.8, 115.2], [80.8, 119.0]); rail([80.8, 122.6], [80.8, 124.8]); rail([80.8, 124.8], [79.2, 124.8]);
+  // Follow the two terrace fences. The lane and south stair stay open.
+  terraceGuards(root, [
+    [[75.2,115.2],[80.8,115.2],[80.8,119]],
+    [[80.8,122.6],[80.8,124.8],[79.2,124.8]],
+  ]);
   // Vering's desk (papers, a map case, a lamp) and his chair; the radio table with its set and whip aerial
   const table = (tx, tz, tw, td, th, rot = 0) => {
     const Ft = localFrame(tx, tz, rot);

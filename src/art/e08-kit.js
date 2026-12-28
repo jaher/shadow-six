@@ -9,6 +9,7 @@
  * Frame: world metres, y up; `rot` in the mission's sense (heading: +x towards +z), so a mesh turns by -rot about y.
  * @module art/e08-kit
  */
+import { schoolIron, terraceStone } from './custom-rails.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dressingMaterial, boxUV, consolidate, rng, seedOf, boulderGeometry } from './dressing.js';
@@ -476,7 +477,7 @@ export function signalTower(o) {
 /** A brick wall with a stone coping along `points` at base y0, `h` high, iron railing above (`railing` m). `weather`
  * (an options object for brickFacade, or true): the brick of its axis-aligned runs and their piers weathered — damp at
  * the foot, the coping's drip, mottle (review r3: the ramp's walls were "large, perfectly uniform, clean brick planes"). */
-export function brickWall(points, { y0 = 0, h = 1.8, t = 0.42, railing = 0.6, pierEvery = 4.2, mat = E08M.brick(), weather = null } = {}) {
+export function brickWall(points, { y0 = 0, h = 1.8, t = 0.42, railing = 0.6, pierEvery = 4.2, opening = null, mat = E08M.brick(), weather = null } = {}) {
   const g = new THREE.Group(); g.name = 'e08:wall';
   const walls = [], axisBox = (cx, cz, L, T, rot, y1) => { // an axis-aligned run's box, or null (a slanting run keeps its plain box)
     const c = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
@@ -507,12 +508,13 @@ export function brickWall(points, { y0 = 0, h = 1.8, t = 0.42, railing = 0.6, pi
     }
   }
   const out = consolidate(g);
+  if (railing>0) schoolIron(out,E08M.iron(),points,{ base:y0+h,railing,opening,pierEvery,pierWidth:pw });
   if (walls.length) out.add(brickFacade(walls, { eave: y0 + h, damp: 0.9, ...(weather === true ? {} : weather) }));
   return out;
 }
 
 /** A stone balustrade (posts and a rail) along `points` at y0. */
-export function balustrade(points, y0) {
+export function balustrade(points, y0, {joinEnd=false}={}) {
   const g = new THREE.Group(); g.name = 'e08:balustrade';
   for (let i = 0; i + 1 < points.length; i++) {
     const [ax, az] = points[i], [bx2, bz2] = points[i + 1], L = Math.hypot(bx2 - ax, bz2 - az), rot = Math.atan2(bz2 - az, bx2 - ax);
@@ -522,7 +524,9 @@ export function balustrade(points, y0) {
     for (let k = 0.2; k < L; k += 0.42) cyl(g, E08M.trim(), ax + c * k, y0 + 0.18, az + s * k, 0.09, 0.68, 7, 0.07); // balusters
     for (let k = 0; k <= L + 0.01; k += 6) bx(g, E08M.trim(), ax + c * Math.min(k, L), y0, az + s * Math.min(k, L), 0.5, 1.05, 0.5, rot, 1); // posts (2 cm proud of the base)
   }
-  return consolidate(g);
+  const out = consolidate(g);
+  terraceStone(out.children[0],points,y0,joinEnd);
+  return out;
 }
 
 // ------------------------------------------------------------------------------------------ stairs and cuttings

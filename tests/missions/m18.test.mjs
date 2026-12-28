@@ -5,6 +5,8 @@
  * and the lorry extraction.
  * Run with the unit suite: node tests/unit/run.mjs m18
  */
+import { Vector3 } from 'three';
+import { gameplayGeometry } from '../../src/engine/gameplay-geometry.js';
 import { test, assert } from '../unit/lib.mjs';
 import { checkMission, loadGrid } from '../unit/mission-check.mjs';
 import { MISSIONS, CAMPAIGNS, getMission } from '../../src/missions/index.js';
@@ -438,9 +440,12 @@ test('m18 fix: the wire cage is drawn as posts and mesh, not solid slabs (its si
   const meshes = [];
   object3d.traverse((o) => { if (o.isMesh) meshes.push(o); });
   assert.ok(meshes.length > 30, `posts and strands (${meshes.length} meshes)`);
-  for (const m of meshes) {
-    const pa = m.geometry.parameters, dims = [pa.width, pa.height, pa.depth].sort((a, b) => a - b);
-    assert.ok(!(dims[0] >= 0.08 && dims[1] > 1), `no opaque panel (${pa.width.toFixed(2)}×${pa.height.toFixed(2)}×${pa.depth.toFixed(2)})`);
+  // Inspect the actual rolled tubes as well as the boxes used by cover and LOS.
+  for (const m of meshes) for (const g of new Set([m.geometry, gameplayGeometry(m.geometry)])) {
+    g.computeBoundingBox();
+    const dims = g.boundingBox.getSize(new Vector3()).toArray().sort((a, b) => a - b);
+    assert.ok(dims.every((d) => d > 0));
+    assert.ok(!(dims[0] >= 0.08 && dims[1] > 1), `no opaque panel (${dims.map(d => d.toFixed(3)).join('×')})`);
   }
 });
 

@@ -9,7 +9,11 @@
  * @module art/wire-obstacles
  */
 import * as THREE from 'three';
+import { scopedMemo } from '../engine/scoped-assets.js';
+import { rolledSections, ironFinish, footingFinish, stockUV } from './wire-stock.js';
+import { fenceFinish, sectionBatch } from './furniture/split-fence.js';
 import { addSnowCover } from './terrain/snowfx.js';
+import { shelfSurface } from './terrain/shelf-level.js';
 import { missionWire } from './wire-missions.js';
 import { WireBuffer, KIND, catenary, concertinaPath, wireRng, wireSeed, wireMaterial, wireShadowMaterial, wireMesh, arcLengths, WIRE_UNIFORMS, BARB_TRIS } from './barbed-wire.js';
 
@@ -213,11 +217,12 @@ function post(C, kind, d, h, r, o = {}) {
   // apart, crossed in one plane — E04's and M10's chain-link corners. The second is not drawn; its wires still hang on
   // the spot, the random draws are the same)
   const roll = o.roll ?? C.rnd() * Math.PI, spot = `${kind}|${Math.round(a[0] * 50)}|${Math.round(a[2] * 50)}`;
-  if (!C.P.postSpots.has(spot)) { C.P.postSpots.add(spot); C.P.add(kind, beamMatrix(base, top, r, o.rz ?? r, roll)); }
+  const first = !C.P.postSpots.has(spot);
+  if (first) { C.P.postSpots.add(spot); C.P.add(kind, beamMatrix(base, top, r, o.rz ?? r, roll)); }
   C.P.count('posts');
   // (a cuttable run's posts: the cutters keep their hole, and its folded-back flaps, clear of them: sapper.js planHole)
   if (C.cut) C.P.posts.push({ x: a[0], z: a[2], r, clear: C.postClear ?? 0.6, id: C.def.id ?? null });
-  return { a, top, lx, lz, at: (y) => [a[0] + lx * y, a[1] + y, a[2] + lz * y] };
+  return { a, top, lx, lz, first, at: (y) => [a[0] + lx * y, a[1] + y, a[2] + lz * y] };
 }
 
 /** Field fence (§4.2): timber stakes 2.5–3 m apart, 4–8 strands on the outside face, strainer braces at the ends. */
@@ -296,15 +301,17 @@ function coil(C, o = {}) {
   for (let k = 1; k < run.p.length; k++) {
     const a0 = run.at(run.s[k - 1] + 0.01), a = [run.p[k - 1][0] + a0.nx * off, run.p[k - 1][1] + a0.nz * off], b = [run.p[k][0] + a0.nx * off, run.p[k][1] + a0.nz * off];
     const ground = o.ground || C.G;
-    const path = concertinaPath(a, b, { diameter: dia, pitch, lift: o.lift ?? 0, segments: 14 }, C.rnd, ground);
+    // Thirds of the original intervals retain every clip and contact
+    // point. Chord error on an 80 cm turn drops from 10 mm to 1.1 mm.
+    const segments = 42;
+    const path = concertinaPath(a, b, { diameter: dia, pitch, lift: o.lift ?? 0, segments }, C.rnd, ground);
     const L = run.s[k] - run.s[k - 1], n = path.length - 1;
     const sArr = path.map((_, i) => run.s[k - 1] + (L * i) / n);
     C.P.wire(path, { look: C.look, r: 0.0026, sway: 0, swayFn: () => 0.08, phase: C.rnd(), rust: C.rnd() * 0.3, barbs: { spacing: reinf ? 0.075 : 0.12, points: 4 },
       snow: C.snow, runKey: C.runKey, sArr, cuttable: C.cut, tails: 'hard', coil: true, onGround: !o.ground && !(o.lift > 0) });
     C.P.count('coilLoops', Math.round(L / pitch));
     // clips where neighbouring loops touch: 3 a loop, dark
-    const segs = 14;
-    for (let i = segs; i < path.length; i += segs) for (const j of [0, 5, 9]) { const p = path[i - segs + j]; if (p) C.tie(p, [run.at(run.s[k - 1]).tx, 0, run.at(run.s[k - 1]).tz]); }
+    for (let i = segments; i < path.length; i += segments) for (const j of [0, 15, 27]) { const p = path[i - segments + j]; if (p) C.tie(p, [run.at(run.s[k - 1]).tx, 0, run.at(run.s[k - 1]).tz]); }
   }
   if (o.pickets !== false) for (let d = 1.0; d < run.length - 0.5; d += 4.5) post(C, 'screw', d, (o.lift ?? 0) + dia * 0.75, 0.009, { off: o.off ?? 0, lean: 0.05, sink: 0.4 });
 }
@@ -495,6 +502,14 @@ function copingBracket(C) {
     for (const sd of yBrackets ? [-1, 1] : [1]) {
       const r0 = stakes.length ? b.r + 0.025 : 0;
       const at = (a) => [b.x + ox * (r0 + sd * a * Math.sin(D35)), baseY + a * Math.cos(D35), b.z + oz * (r0 + sd * a * Math.sin(D35))];
+      // The stake may lean away from the bracket. A through pin
+      // and a flat iron seat hold the heel to the nearest timber.
+      if (stakes.length) {
+        const foot = at(-.05), side = b.r + .025 - .05 * Math.sin(D35);
+        const pivot = (r,y) => [b.x+ox*r,foot[1]+y,b.z+oz*r];
+        C.P.add('angleThin', beamMatrix(pivot(-.03,0),pivot(side+.026,0),.034,.034));
+        C.P.add('angleThin', beamMatrix(pivot(side,-.092),pivot(side,.022),.052,.03));
+      }
       C.P.add('angleThin', beamMatrix(at(-0.08), at(b.ds[2] + 0.07), 0.035, 0.035, sd > 0 ? 0.3 : 3.4));
       b.pts[sd] = b.ds.map(at);
     }
@@ -506,7 +521,7 @@ function copingBracket(C) {
   }
   C.brackets = br;
   // body guard (placement rule e): the palisade + coping as one standing barrier along the authored line
-  if (stakes.length) C.P.guards.push({ points: run.p, y0: base0 + C.h - 0.2, y1: base0 + C.h + 0.4 });
+  if (stakes.length && !cp.trimOnly) C.P.guards.push({ points: run.p, y0: base0 + C.h - 0.2, y1: base0 + C.h + 0.4 });
 }
 
 /** Concertina laid along a wall top (§4.7), pinned by short brackets every 3 m. */
@@ -539,11 +554,19 @@ function chainlink(C) {
     const end = d === 0 || d === run.length;
     const P = post(C, 'pipe', d, kennel ? h : cage ? h + 0.35 : h, end ? 0.045 : 0.032, { lean: 0.008, sink: 0.4 });
     P.d = d; posts.push(P);
+    if (!cage && P.first) {
+      // Flat-topped, cast in place. A tilted post passes through the
+      // seat without leaning the plinth or pulling it out of a bank.
+      const q = run.at(d), r = end ? .052 : .041;
+      C.P.add('footing', new THREE.Matrix4().makeRotationY(Math.atan2(q.nx,q.nz)).setPosition(...P.a));
+      for (const y of [.17, meshTop-.006]) C.P.add('pipe', beamMatrix(P.at(y-.026), P.at(y+.026), r));
+    }
     if (!cage) {   // outward arm at 45°
       const sg = armSide(d) * C.out, up = sg ? 0.45 : 0.5;
       const a = P.at(h - 0.02), arm = (f) => { const q = run.at(d); return [a[0] + q.nx * sg * 0.45 * f, a[1] + up * f, a[2] + q.nz * sg * 0.45 * f]; };
       C.P.add('angleThin', beamMatrix(arm(0), arm(1.08), 0.035, 0.035, 0.5));
       P.arm = [0.33, 0.66, 1].map(arm);
+      if (sg) C.P.add('angleThin', beamMatrix(P.at(h-.27),arm(.51),.021,.021,.65));
     } else P.arm = kennel ? [] : [P.at(h + 0.12), P.at(h + 0.3)];
     if (electric) for (const p of P.arm) { C.P.add('insulator', beamMatrix([p[0], p[1] - 0.06, p[2]], [p[0], p[1] + 0.02, p[2]], 0.022)); }
     if (electric || def.sparks) C.P.sparks.push(...P.arm.map((p) => ({ x: p[0], y: p[1], z: p[2], id: def.id })));
@@ -557,16 +580,24 @@ function chainlink(C) {
     for (const y of live) {
       const off = (P, q) => { const p = P.at(y); return [p[0] + q.nx * C.out * 0.12, p[1], p[2] + q.nz * C.out * 0.12]; };
       C.span(off(A, a), off(B, b), A.d, B.d, { sag: 0.01, barbs: null, sway: 0.08, r: 0.0022 });
-      if (k === 1) C.P.add('insulator', beamMatrix(off(A, a), [off(A, a)[0] - a.nx * C.out * 0.1, y, off(A, a)[2] - a.nz * C.out * 0.1], 0.016));
-      C.P.add('insulator', beamMatrix(off(B, b), [off(B, b)[0] - b.nx * C.out * 0.1, y, off(B, b)[2] - b.nz * C.out * 0.1], 0.016));
+      const socket = (post, q) => {
+        const p = off(post,q);
+        C.P.add('insulator', beamMatrix(p, [p[0] - q.nx*C.out*.1, p[1], p[2] - q.nz*C.out*.1], .016));
+      };
+      if (k === 1) socket(A,a);
+      socket(B,b);
     }
   }
   // enamel warning plates: every ~30 m on fences, one per cage
   const plates = kennel ? [] : cage ? [run.length * 0.375] : Array.from({ length: Math.max(1, Math.floor(run.length / 30)) }, (_, i) => 15 + i * 30).filter((d) => d < run.length - 1);
   for (const d of plates) {
-    const q = run.at(d), p = C.fix(d, 1.45, 0.02);
-    C.P.add('plate', new THREE.Matrix4().compose(new THREE.Vector3(p[0] + q.nx * C.out * 0.01, p[1], p[2] + q.nz * C.out * 0.01),
-      new THREE.Quaternion().setFromAxisAngle(_Y, Math.atan2(q.nx * C.out, q.nz * C.out)), new THREE.Vector3(0.32, 0.22, 0.01)));
+    // Bolt the sign to a real post away from a cuttable opening.
+    const post = posts.reduce((a,b) => Math.abs(a.d-d) < Math.abs(b.d-d) ? a : b);
+    const q = run.at(post.d), y = Math.min(1.36,meshTop-.23), p = post.at(y);
+    const radius = post.d === 0 || post.d === run.length ? .045 : .032;
+    C.P.add('plate', new THREE.Matrix4().compose(
+      new THREE.Vector3(p[0]+q.nx*C.out*(radius+.004),p[1],p[2]+q.nz*C.out*(radius+.004)),
+      new THREE.Quaternion().setFromAxisAngle(_Y, Math.atan2(q.nx*C.out,q.nz*C.out)), new THREE.Vector3(.32,.22,.01)));
     C.P.count('plates');
   }
 }
@@ -820,16 +851,27 @@ export function assembleRibbons(parts, gaps = new Map(), groundAt = () => 0, o =
 /** assembleRibbons in steps (a generator: yields every few items, returns what assembleRibbons returns). */
 export function* assembleRibbonsG(parts, gaps = new Map(), groundAt = () => 0, o = {}) {
   const buffers = new Map(), stat = { cuts: 0, tails: 0 };
-  const bufOf = (look) => { if (!buffers.has(look)) buffers.set(look, new WireBuffer(groundAt)); return buffers.get(look); };
+  const bufOf = (look, floor = groundAt) => {
+    if (!buffers.has(look)) buffers.set(look, new WireBuffer(floor));
+    const buf = buffers.get(look);
+    // A single draw can span the gun terrace and the valley. Default
+    // samples for cut tails must use the same bed as the uncut strand.
+    buf.groundAt = floor;
+    return buf;
+  };
   for (let k = 0; k < parts.items.length; k++) { assembleItem(parts.items[k], k, bufOf, gaps, groundAt, o, stat); if ((k & 7) === 7) yield; }
   // the snipped weave round each hole in a chain-link panel, and the bits of wire he snipped off lying by it
   if (o.holes?.size && o.strands !== false) {
     let q = 0;
     for (const p of parts.panels) {
       const hs = p.cuttable ? o.holes.get(p.runKey) : null;
-      if (hs) for (const H of hs) if (H.d + (H.w ?? HOLE.w) / 2 > p.da && H.d - (H.w ?? HOLE.w) / 2 < p.db) stat.fray = (stat.fray || 0) + holeFray(bufOf(p.look || 'temperate'), p, H, groundAt, wireRng(0xf4a7 + 31 * q++));
+      const bed = o.decks?.get(p.runKey) || groundAt;
+      if (hs) for (const H of hs) if (H.d + (H.w ?? HOLE.w) / 2 > p.da && H.d - (H.w ?? HOLE.w) / 2 < p.db) stat.fray = (stat.fray || 0) + holeFray(bufOf(p.look || 'temperate', bed), p, H, bed, wireRng(0xf4a7 + 31 * q++));
     }
-    for (const hs of o.holes.values()) for (const H of hs) stat.bits = (stat.bits || 0) + holeBits(bufOf(H.look || 'temperate'), H, groundAt, wireRng(0xb175 + 17 * q++));
+    for (const [key, hs] of o.holes) {
+      const bed = o.decks?.get(key) || groundAt;
+      for (const H of hs) stat.bits = (stat.bits || 0) + holeBits(bufOf(H.look || 'temperate', bed), H, bed, wireRng(0xb175 + 17 * q++));
+    }
   }
   return { buffers, ...stat };
 }
@@ -841,12 +883,14 @@ export function* assembleRibbonsG(parts, gaps = new Map(), groundAt = () => 0, o
  * the ground in place (before any barb pass).
  */
 export function assembleItem(it, k, bufOf, gaps, groundAt, o, stat) {
-  const buf = bufOf(it.look || 'temperate'), rnd = wireRng(0x5eed + k), rndB = wireRng(0xb4eb + k * 7);
+  groundAt = o.decks?.get(it.runKey) || groundAt;
+  const buf = bufOf(it.look || 'temperate', groundAt), rnd = wireRng(0x5eed + k), rndB = wireRng(0xb4eb + k * 7);
   const strands = o.strands !== false, barbs = !!it.barbs && o.barbs !== false;
   if (!strands && !barbs) return;
   let gs = null;
   if (strands) {
-    const clear = it.coil ? 0.004 : it.minClear ?? 0.03;
+    // The flat shelf has no bumps to clear. Rest each turn on its radius.
+    const clear = it.coil ? (o.decks?.has(it.runKey) ? it.r : .004) : it.minClear ?? .03;
     gs = new Float32Array(it.path.length);   // ground under every point, once: the clamp + the shadow projection share it
     for (let i = 0; i < it.path.length; i++) { const p = it.path[i]; gs[i] = groundAt(p[0], p[2]); if (!it.tie && !it.noClamp) p[1] = Math.max(p[1], gs[i] + clear); }
   }
@@ -894,7 +938,9 @@ export function panelGeometry(panels, gaps = new Map(), holes = new Map()) {
     for (const [f, y] of [[f0, y00], [f1, y10], [f0, y01], [f1, y11]]) {
       const x = p.a[0] + (p.b[0] - p.a[0]) * f, z = p.a[1] + (p.b[1] - p.a[1]) * f, g0 = p.ga + (p.gb - p.ga) * f;
       pos.push(x, g0 + y, z);
-      uv.push((f * L) / PANEL_TILE, (y - p.bottom) / PANEL_TILE);
+      // The cut flaps already use distance along the whole run.
+      // Restarting at every post breaks the weave at both joins.
+      uv.push(((p.da ?? 0) + f * L) / PANEL_TILE, (y - p.bottom) / PANEL_TILE);
     }
     idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
   };
@@ -1191,14 +1237,15 @@ export function holeBits(buf, H, groundAt = () => 0, rnd = Math.random) {
  * 1.4 m across. One ground-hugging grid per hole (uv −1..1 across it, for holeShadeMaterial); null when no hole has a
  * position. Pure.
  */
-export function holeShadeGeometry(holes, groundAt = () => 0) {
+export function holeShadeGeometry(holes, groundAt = () => 0, decks) {
   const pos = [], uv = [], idx = [], NU = 6, NV = 6;
-  for (const hs of holes.values()) for (const H of hs) {
+  for (const [key, hs] of holes) for (const H of hs) {
     if (!Number.isFinite(H.x)) continue;
+    const floor = decks?.get(key) || groundAt;
     const n = H.n || [H.tz, -H.tx], k = pos.length / 3;
     for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
       const a = (i / NU) * 2 - 1, b = (j / NV) * 2 - 1, x = H.x + H.tx * a * 0.6 + n[0] * b * 0.7, z = H.z + H.tz * a * 0.6 + n[1] * b * 0.7;
-      pos.push(x, groundAt(x, z) + 0.012, z); uv.push(a, b);
+      pos.push(x, floor(x, z) + 0.012, z); uv.push(a, b);
     }
     for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const q = k + j * (NU + 1) + i; idx.push(q, q + NU + 1, q + 1, q + 1, q + NU + 1, q + NU + 2); }
   }
@@ -1218,16 +1265,17 @@ let _geos = null;
 function instanceGeometries() {
   if (_geos) return _geos;
   const up = (g) => g.translate(0, 0.5, 0);
-  const shape = (pts) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); return s; };
-  const extrude = (sh) => { const g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false }); g.rotateX(-Math.PI / 2); return g; };   // depth → +y
-  const t = 0.12;   // flange thickness as a fraction of the section
-  const L = extrude(shape([[-0.5, -0.5], [0.5, -0.5], [0.5, -0.5 + t], [-0.5 + t, -0.5 + t], [-0.5 + t, 0.5], [-0.5, 0.5]]));
-  const I = extrude(shape([[-0.5, -0.5], [0.5, -0.5], [0.5, -0.5 + t], [t / 2, -0.5 + t], [t / 2, 0.5 - t], [0.5, 0.5 - t], [0.5, 0.5], [-0.5, 0.5], [-0.5, 0.5 - t], [-t / 2, 0.5 - t], [-t / 2, -0.5 + t], [-0.5, -0.5 + t]]));
-  const stake = up(new THREE.CylinderGeometry(0.92, 1, 1, 7, 1));
-  const bob = new THREE.LatheGeometry([[0.001, 0], [1, 0.1], [0.62, 0.4], [0.95, 0.64], [0.001, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 5);   // 40 tris: 3 px at zoom 2
+  const stake = up(new THREE.CylinderGeometry(.92, 1, 1, 14));
+  const bob = new THREE.LatheGeometry([[.001,0],[1,.1],[.62,.4],[.95,.64],[.001,1]].map(([x,y]) => new THREE.Vector2(x,y)), 9);
+  const mould = sectionBatch(.60);
+  mould.cut((a,h,b) => [a,h,b], [
+    [-.184,.15,.15,0,.24], [.036,.149,.149,0,.66],
+    [.146,.138,.138], [.165,.123,.123,0,1.06], [.168,.118,.118],
+  ], [1,.97,.95],0,0);
   _geos = {
-    stake, stakeGrey: stake, square: up(new THREE.BoxGeometry(1, 1, 1)), beam: up(new THREE.BoxGeometry(1, 1, 1)),
-    angle: L, angleThin: L, ibeam: I, screw: up(new THREE.CylinderGeometry(1, 1, 1, 6, 1)), pipe: up(new THREE.CylinderGeometry(1, 1, 1, 8, 1)),
+    footing: mould.geometry(),
+    ...rolledSections(), stake, stakeGrey: stake,
+    screw: up(new THREE.CylinderGeometry(1,1,1,10)), pipe: up(new THREE.CylinderGeometry(1,1,1,14)),
     insulator: bob, plate: new THREE.BoxGeometry(1, 1, 1),
   };
   return _geos;
@@ -1244,17 +1292,26 @@ function dataTex(n, fn, srgb = true) {
 }
 
 let _chain = null, _plate = null;
-/** Chain-link coverage texture: 2 × 2 diamonds of 2.8 mm wire per tile, a rounded highlight across each wire. */
+// Orthogonal cylinders. Alternate the high wire at each crossing and
+// taper the normals outside the strand, so mips tend to a flat normal.
+function weave(u, v, normal) {
+  const x = 2*(u+v), y = 2*(u-v), i = Math.round(x), j = Math.round(y);
+  const a = x-i, b = y-j, d = Math.min(Math.abs(a),Math.abs(b));
+  const cov = THREE.MathUtils.clamp((.072-d)/.012,0,1);
+  const first = Math.max(Math.abs(a),Math.abs(b)) < .066 ? (i+j)%2 === 0 : Math.abs(a) <= Math.abs(b);
+  if (normal) {
+    const t = THREE.MathUtils.clamp((first ? a : b)/.064,-.93,.93) * cov;
+    const n = t * Math.SQRT1_2;
+    return [.5+.5*n, .5+.5*(first?n:-n), .5+.5*Math.sqrt(1-t*t), 1];
+  }
+  const zinc = first ? .205 : .184;
+  return [zinc, zinc+.011, zinc+.022, cov];
+}
 function chainTexture() {
-  if (_chain) return _chain;
-  const w = 0.06;    // wire half-width in tile units (a touch heavier than 2.8 mm: the weave's double bends)
-  _chain = dataTex(128, (u, v) => {
-    const a = Math.abs(((u + v) * 2) % 1 - 0.5) * 2, b = Math.abs(((u - v + 2) * 2) % 1 - 0.5) * 2;   // 0 on a wire
-    const d = Math.min(1 - a, 1 - b) / 2;   // distance (tile units) to the nearest wire
-    const cov = 1 - Math.min(1, Math.max(0, (d - w) / 0.012));
-    const sh = 0.75 + 0.25 * Math.cos(Math.min(1, d / w) * Math.PI / 2);
-    return [0.2 * sh, 0.21 * sh, 0.22 * sh, cov];   // weathered galvanising: dark against snow and sand
-  });
+  if (!_chain) _chain = {
+    map: dataTex(128,(u,v) => weave(u,v,false)),
+    normalMap: dataTex(128,(u,v) => weave(u,v,true),false),
+  };
   return _chain;
 }
 /** Enamel warning plate: yellow field, black border and lightning bolt. */
@@ -1277,33 +1334,39 @@ const _kindMats = new Map();
  * a 45° knife-rest leg completely) and coverPropsWithSnow leaves them alone.
  */
 function kindMaterial(kind, theater, base, snow = 0) {
-  const key = `${kind}|${theater}|${snow}`;
-  if (_kindMats.has(key)) return _kindMats.get(key);
-  const rusty = theater === 'desert' || theater === 'coast';
-  let m;
-  if (kind === 'insulator') m = new THREE.MeshStandardMaterial({ color: 0xece8dc, roughness: 0.18, metalness: 0 });
-  else if (kind === 'plate') m = new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.35, metalness: 0.1 });
-  else if (/stake|square|beam/.test(kind)) {
-    const w = base('logs');
-    m = new THREE.MeshStandardMaterial({ map: w.map || null, normalMap: w.normalMap || null, color: w.map ? (theater === 'desert' ? 0xfffaf0 : 0xf0ece6) : 0x7a7268, roughness: 0.88, metalness: 0 });
-  }
-  else if (kind === 'pipe') { m = base('galv').clone(); m.metalness = 0.55; m.roughness = 0.6; m.color = new THREE.Color(0xc4c8cc); }
-  else {
-    m = base('steel').clone();
-    m.color = new THREE.Color(rusty || kind === 'screw' || kind === 'ibeam' ? 0x8a5a3e : 0x8d9278);
-    if (rusty) m.color.multiplyScalar(0.85);
-    m.metalnessMap = null; m.aoMap = null; m.metalness = 0.3;
-  }
-  m.name = `wire:${kind}`;
-  if (snow > 0 && kind !== 'plate') addSnowCover(m, { amount: snow, bias: kind === 'insulator' ? -0.1 : /beam|plate/.test(kind) ? -0.25 : -0.5 });
-  m.userData.snowCover = true;
-  _kindMats.set(key, m);
-  return m;
+  // 'ibeam' is rolled iron. A suffix match on 'beam' made every
+  // anti-tank hedgehog draw as rough timber.
+  const wood = /^(stake|stakeGrey|square|beam)$/.test(kind);
+  const source = wood ? fenceFinish() : kind === 'pipe' ? base('galv') : null;
+  const key = `${kind}|${theater}|${snow}|${source?.map?.uuid || '-'}`;
+  return scopedMemo('wire:stock', _kindMats, key, () => {
+    let m;
+    if (kind === 'footing') m = footingFinish();
+    else if (kind === 'insulator') m = new THREE.MeshStandardMaterial({ color: 0xece8dc, roughness: .18 });
+    else if (kind === 'plate') m = new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: .35, metalness: .1 });
+    else {
+      // Copy the maps but skip the library clone hook. Rolled stock
+      // uses a single unwrap instead of the masonry anti-tile shader.
+      m = source ? new THREE.MeshStandardMaterial().copy(source) : ironFinish(kind, theater === 'desert' || theater === 'coast');
+      delete m.userData.antiTiling;
+      if (wood) {
+        m.color.set(theater === 'desert' ? 0xf0dfc2 : 0xc4c0b4);
+        m.metalness = 0;
+        m.vertexColors = false;
+      }
+      if (kind === 'pipe') { m.color.set(0xc4c8cc); m.metalness = .63; m.roughness = .78; }
+      stockUV(m, kind, wood);
+    }
+    m.name = `wire:${kind}`;
+    if (snow > 0 && kind !== 'plate') addSnowCover(m, { amount: snow, bias: kind === 'insulator' ? -.1 : kind.endsWith('beam') ? -.25 : -.5 });
+    m.userData.snowCover = true;
+    return m;
+  }, { free: m => m.dispose() });
 }
 
 function chainMaterial() {
   if (_kindMats.has('chain')) return _kindMats.get('chain');
-  const m = new THREE.MeshStandardMaterial({ map: chainTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.7, metalness: 0.3, alphaTest: 0 });
+  const m = new THREE.MeshStandardMaterial({ ...chainTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.7, metalness: 0.3, alphaTest: 0 });
   m.forceSinglePass = true;   // a transparent DoubleSide mesh would draw twice (back faces, then front)
   m.userData.aoExclude = true;
   // once the 55 mm diamonds fall below ~2 px the mips average them to a flat veil: keep the weave's diagonal ridges
@@ -1312,10 +1375,12 @@ function chainMaterial() {
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       { vec2 fw = fwidth(vMapUv); float cf = smoothstep(0.1, 0.3, max(fw.x, fw.y));
         float rd = sin(6.2832 * (vMapUv.x + vMapUv.y) * 0.25) * sin(6.2832 * (vMapUv.x - vMapUv.y) * 0.25);
-        diffuseColor.rgb *= mix(1.0, 0.75 + 0.35 * rd * rd, cf);
-        diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + 1.4 * cf) * mix(1.0, 0.45 + 1.1 * rd * rd, cf)); }`);
+        // Past the sampling limit use the spatial mean of sin²(x)sin²(y).
+        float weave = mix(rd * rd, .25, smoothstep(.36, .88, max(fw.x, fw.y)));
+        diffuseColor.rgb *= mix(1.0, 0.75 + 0.35 * weave, cf);
+        diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + 1.4 * cf) * mix(1.0, 0.45 + 1.1 * weave, cf)); }`);
   };
-  m.customProgramCacheKey = () => 'wire-chain-2';
+  m.customProgramCacheKey = () => 'wire-chain-3';
   _kindMats.set('chain', m);
   return m;
 }
@@ -1364,8 +1429,14 @@ function holeShadeMaterial(theater) {
  */
 export function buildWireLayer(root, opts = {}) {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const tagged = [];
-  root.traverse((o) => { if (o.userData?.wireRun) tagged.push(o.userData.wireRun); });
+  // Existing run indices seed the weave and identify cuttable spans
+  // in saved games. Add purely decorative coping after those spans.
+  const tagged = [], trim = [];
+  root.traverse(o => {
+    const r = o.userData?.wireRun;
+    if (r) (r.coping?.trimOnly ? trim : tagged).push(r);
+  });
+  tagged.push(...trim);
   if (!tagged.length) return null;
   const theater = opts.theater || 'temperate', snow = opts.snow ?? (theater === 'snow' ? 1 : 0), G = opts.groundAt || (() => 0);
   const grid = opts.grid || opts.world?.grid || null;
@@ -1378,17 +1449,26 @@ export function buildWireLayer(root, opts = {}) {
     for (const p of r.points) { c[0] += p[0]; c[1] += p[1]; c[2]++; }
     cen.set(k, c);
   }
-  const parts = new Parts(), runs = [];
+  const parts = new Parts(), runs = [], decks = new Map();
+  let shelf = null;
   tagged.forEach((r, i) => {
     const mw = missionWire(r.def, opts.missionId), type = mw?.type || r.type || wireTypeOf(r.def, { missionId: opts.missionId });
     if (!type) return;
     if (mw) r = { ...r, def: { ...r.def, ...mw } };
     const c = cen.get(r.def.id ?? r.def.variant ?? '?'), runKey = `${r.def.id ?? 'wire'}#${i}`;
-    // a run on a raised level stands `baseY` over the terrain (M10's rim wire on the y-5 airfield shelf, whose walk
-    // surface is walkway strips over a flat heightmap: on the terrain it drew inside the shelf prism, unseen)
-    const lift = r.def.baseY > 0 ? r.def.baseY : 0, Gr = lift ? (x, z) => G(x, z) + lift : G;
+    // M08 and M10 each have one raised plateau above the field.
+    const level = r.def.baseY > 0 ? shelfSurface(r.def.baseY) : null;
+    const Gr = level == null ? G : () => level;
+    const start = parts.items.length;
     const C = buildWireRun(type, r.points, r.def, { parts, groundAt: Gr, look: wireLookOf(r.def, theater), snow, theater, runKey, runIndex: i,
       inside: c && c[2] > 2 ? [c[0] / c[2], c[1] / c[2]] : null, solidAt, offMap, coping: r.coping, rails: opts.rails });
+    if (level != null) {
+      shelf ??= new THREE.Vector2(level, grid?.width ?? 1e6);
+      decks.set(runKey, Gr);
+      // The short ties have no cuttable run identifier. Give them
+      // the same shadow receiver without making them cuttable.
+      for (let j=start; j<parts.items.length; j++) parts.items[j].runKey ??= runKey;
+    }
     if (C) runs.push({ key: runKey, type, def: r.def, run: C.run, cut: C.cut, brackets: C.brackets || null });
   });
   const group = new THREE.Group();
@@ -1399,6 +1479,7 @@ export function buildWireLayer(root, opts = {}) {
   for (const [kind, mats] of parts.inst) {
     const im = new THREE.InstancedMesh(geos[kind], kindMaterial(kind, theater, base, snow), mats.length);
     mats.forEach((m, i) => im.setMatrixAt(i, m));
+    if (kind === 'footing') im.userData.clip = false;
     im.name = `wire:${kind}`; im.castShadow = kind !== 'insulator'; im.receiveShadow = true;
     if (/insulator|plate|screw|angleThin/.test(kind)) im.userData.aoExclude = true;   // too small for the GTAO prepass
     im.computeBoundingSphere();
@@ -1458,7 +1539,7 @@ export function buildWireLayer(root, opts = {}) {
     if (!job) return false;
     const t = now(), items = parts.items;
     while (job.k < items.length) {
-      assembleItem(items[job.k], job.k, job.bufOf, gaps, G, { strands: false, holes }, job.stat);
+      assembleItem(items[job.k], job.k, job.bufOf, gaps, G, { strands: false, holes, decks }, job.stat);
       if ((++job.k & 31) === 0 && now() - t > budget) break;
     }
     job.ms += now() - t;
@@ -1475,7 +1556,7 @@ export function buildWireLayer(root, opts = {}) {
   function* rebuildG() {
     // (a hole's flaps settled: their cut ends are drawn in their final pose; until then, while they swing, none)
     for (const hs of holes.values()) for (const H of hs) H.settled = openAt(H, opts.world?.time ?? Infinity) >= 1;
-    const asm = yield* assembleRibbonsG(parts, gaps, G, { barbs: false, holes });
+    const asm = yield* assembleRibbonsG(parts, gaps, G, { barbs: false, holes, decks });
     const made = [], madeFlaps = [];
     let tris = 0, verts = 0;
     for (const [look, buf] of asm.buffers) {
@@ -1483,7 +1564,7 @@ export function buildWireLayer(root, opts = {}) {
       if (geo) {
         tris += buf.triangles; verts += buf.vertexCount;
         const m = wireMesh(geo, wireMaterial(look, { snow }), `wire:strands:${look}`);
-        const sh = wireMesh(geo, wireShadowMaterial(opts.night ? 0.12 : snow > 0 ? 0.42 : theater === 'desert' ? 0.62 : 0.4), `wire:shadow:${look}`);
+        const sh = wireMesh(geo, wireShadowMaterial(opts.night ? 0.12 : snow > 0 ? 0.42 : theater === 'desert' ? 0.62 : 0.4, shelf), `wire:shadow:${look}`);
         made.push(m, sh);
       }
       for (const ig of buf.instGeometries(true)) {   // the strands' own snow beads
@@ -1507,7 +1588,7 @@ export function buildWireLayer(root, opts = {}) {
         made.push(fm); madeFlaps.push(fm);
       }
     }
-    const sg = holeShadeGeometry(holes, G);
+    const sg = holeShadeGeometry(holes, G, decks);
     if (sg) { const sm = new THREE.Mesh(sg, holeShadeMaterial(theater)); sm.name = 'wire:holeShade'; sm.renderOrder = 1; sm.userData.aoExclude = true; made.push(sm); }
     // the swap: the old strands, panels, flaps and hollows out, the new ones in (in the order they were made)
     for (const m of ribbons) { group.remove(m); m.geometry.dispose(); }

@@ -1,0 +1,32 @@
+map	title	climate	records	centreline_m	catalogue_variants	wire_hardware	review	local_proof_45
+M00	Sandbox	temperate	3	146	brick_depot_wire×2, field_fence	angleThin×92,stakeGrey×11	Wire and supports	wide, shoulder, street, detail
+M01	Baptism of Fire	snow	0	0	-	-	Control, no ground fence	wide, shoulder
+M02	A Quiet Blow-Up	snow	3	247.3729	picket, palisade_wire, palisade	angleThin×153	Settlement pales, cabin enclosure and reinforced north camp	wide, shoulder, street, detail, loft, rail, tips, kitchen, pale, shoe, wire, fixing, belt, joint, furn6-side, furn6-end, furn6-yard, furn6-wide, camp, camp-rail, camp-entry, camp-socket, military, path, farmgate, backrail
+M03	Reverse Engineering	snow	15	667.0898	electric, square×12, palisade, skigard	pipe×345,footing×83,angleThin×338,insulator×581,plate×19	Battered farm skigard, station enclosure, electrical supports	wide, shoulder, street, detail, end, farm, stakes, wire, fixing, belt, joint, skigard-low, skigard-seam, skigard-wide, barracks, station, socket-ice, crossbar, station-path, path
+M04	Restore Pride	snow	5	407.244	timber_fence, masonry_railing, rock_rim, wire_on_stakes, concertina	stake×36,beam×9,screw×2	Inner stockade, cap and outer ironwork	wide, shoulder, street, detail, top, brace, passage, spear, socket, perimeter, rim, slope
+M05	Blind Justice	snow	1	9.709	rail	-	Two-point sloping bearers	wide, shoulder, street, detail, furn9
+M06	Menace of the Leopold	temperate	16	252.1669	stone_railing×12, barbed_wire×4	angle×37,screw×44	Wire and supports	spear, socket, perimeter, shoulder
+M07	Chase of the Wolves	snow	10	262.7322	rail, wall_stone_zigzag×7, concertina×2	angleThin×188,screw×3	Snowy rail and coping	wide, shoulder, street, detail, furn11
+M08	Pyrotechnics	desert	7	241.3323	wire_on_stakes×7	screw×169,angle×84	Gun coil seated at 3.98 m, field belts below	wide, shoulder, street, detail, face, gate, belt, ground
+M09	A Courtesy Call	desert	16	425.2022	mudbrick_wire×10, mesh_iron×5, field_fence	angleThin×137,pipe×84,footing×28,plate×2,stakeGrey×4,angle×35	Wire and supports	wide, shoulder, street, detail, south, watch, cast
+M10	Operation Icarus	desert	16	637.3457	wire_on_stakes×6, wall_mudbrick_wire×2, prisoner_cage, fence_chainlink×6, concertina	angle×95,screw×192,angleThin×157,square×18,pipe×162,footing×54,plate×4,ibeam×183	Last posts and shadows at the 4.98 m airfield edge	wire, fixing, belt, shoulder, aerodrome, mast-foot, mast, edge, under, lip, east
+M11	In the Soup	desert	2	51.7216	concertina_hedgehog, concertina	screw×12,ibeam×21	Wire and supports	wire, fixing, belt, shoulder
+M12	Up on the Roof	desert	0	0	-	-	Control, roof parapets are building geometry	wide, courtyard
+M13	David and Goliath	coast	2	26.537	concertina×2	screw×6	Wire and supports	wide, shoulder, street, detail
+M14	D-Day Kick Off	coast	18	205.0519	picket, barbed_wire_hedgehog×14, concertina×3	screw×51,angle×39,ibeam×96	Wire and supports	wide, shoulder, street, detail, wire, fixing, belt, furn8
+M15	Paris Burning	temperate	2	44.6116	wall_brick_railing×2	-	Also four stone screens at Concorde	spear, socket, perimeter, shoulder, concorde, stem, plaza
+M16	The End of the Butcher	temperate	12	241.4991	wall_brick_railing×6, iron_railing, iron_railing_kerb×2, knife_rest_wood, wood_fence_broken×2	stakeGrey×4,beam×1	Two former brick fallbacks, kerbs and churchyard iron	wide, shoulder, street, detail, oblique, iron, finial, church, graveyard, spear, socket, perimeter
+M17	Stop Wildfire	temperate	6	89.3981	czech_hedgehog_wire×4, picket_garden, picket_gate	ibeam×60	Braced rural gate, hinge straps and enclosure	wide, shoulder, street, detail, gate, wire, fixing, belt, garden_gate-inner, garden_gate-joint, garden_fence
+M18	Before Dawn	temperate	11	310.8702	rail×3, stockade_prison_brick_railing×7, wire_cage	-	Twin panel junctions, prison pen	wide, shoulder, street, detail, animal, pen, posts, kennel, spear, socket, perimeter, furn4, furn5, furn6
+M19	The Force of Circumstance	temperate	6	86.5846	czech_hedgehog_wire×4, concertina×2	ibeam×60,screw×3	Wire and supports	wire, fixing, belt, shoulder
+M20	Frustrate Retaliation	temperate	5	150.1372	palisade_plank×4, dog_kennel	angleThin×174	Wire on braced stockade, kennel return	wide, shoulder, street, detail, pen, posts, kennel, joint, hardwood, brace, defence
+M21	Operation Valhalla	temperate	1	4.1487	concertina	screw×1	Fortification merlons are separate from the wire	wide, shoulder, street, detail
+B00	BCD Sandbox	temperate	1	39	fence	-	Rails and posts	wide, shoulder, street, detail, run01
+E01	Dry Stone	temperate	1	123.6	chainlink	pipe×126,footing×42,angleThin×84,plate×4	Wire and supports	wide, shoulder, street, detail, wire-post
+E02	Curfew	temperate	3	33.1	chainlink×3	pipe×39,footing×13,angleThin×26,plate×1	Also piazza, palazzo and belfry balusters	wide, shoulder, street, detail, piazza, tufa, scalinata
+E03	Winter Quarters	temperate	5	322.0469	chainlink×2, ring_kerb, paddock_rail, veranda_rail	pipe×183,footing×61,angleThin×121,plate×5	Paddock and veranda. The ring kerb is not a fence.	wide, shoulder, street, detail, veranda, steps, house, paddock, mast
+E04	Black Rain	temperate	2	195.2	chainlink×2	pipe×204,footing×68,angleThin×136,plate×6	Wire and supports	wide, shoulder, street, detail, roadblock
+E05	Cold Iron	coast	1	46	post_and_wire	stakeGrey×24	Wire and supports	wide, shoulder, street, detail
+E06	Thin Ice	snow	0	0	-	-	Control, lighthouse and platform rails are separate	timber, shoulder
+E07	White Out	snow	2	0	rail_timber×2	-	Twin terraces by the Alpine stairs	wide, shoulder, street, detail, junction, angels
+E08	Lights Out	temperate	2	333.38	wall_brick_railing×2	-	Also two gate leaves and three cliff runs	spear, socket, perimeter, shoulder, leaves, topbar, entry, turn, profile, moulding, cliff

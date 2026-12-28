@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-27T21:04:45.941147+00:00",
+  "credits": 0,
+  "file": "split-timber.png",
+  "bytes": 2197067,
+  "sha256": "31f2fa7c22f7cb6bed9e0575af4824278eac865ce0d3b18c876cdbbf99c49589",
+  "prompt": "Seamless tileable photorealistic PBR base colour albedo of a single unpainted Scots pine fence post face exposed outdoors for 18 years. Flat orthographic texture scan. World extent 32 x 32 cm of continuous pale grey weathered timber, wood fibres run perfectly upright up and down the image, faded warm taupe winter wood with silver-grey ridges, oxidised split fibres, a few small splintered checks and ochre lichen speckles, tiny ridges along the vertical grain and subtle natural water stains, fine pore structure. No cut edges or gaps, no adjacent boards, no plank seams, no panels, very few knots. Fill the entire square to every edge with the continuous material. Exact repeating tile in both directions. Even neutral diffuse lighting, cross polarised, no baked-in shadow or highlights, no perspective, objects, hardware, text, watermark, labels, border or backdrop. Natural midtone brightness, documentary realism."
+}

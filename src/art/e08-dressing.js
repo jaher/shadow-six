@@ -17,6 +17,7 @@
  * Visual only: nothing here reads or writes the simulation.
  * @module art/e08-dressing
  */
+import { schoolIron } from './custom-rails.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -178,7 +179,7 @@ export function buildE08Art(w) {
   S.add(brickWall([[61.25, TOWER.z + TOWER.d / 2], [61.25, 74]], { y0: Y, h: 3.6, railing: 0, pierEvery: 9, weather: { seed: 75 } }));
   const hd = new THREE.Group(); ab(hd, E08M.door(), 62.7, Y, 62.2, 64.3, Y + 2.4, 62.4); ab(hd, E08M.trim(), 62.4, Y + 2.4, 62.0, 64.6, Y + 2.7, 62.6); S.add(consolidate(hd));
   // the perimeter wall and the gate
-  for (const [k, run] of WALL_RUNS.entries()) S.add(brickWall(run, { y0: Y, h: 1.8, railing: 0.6, weather: { seed: 81 + k, du: 0.6, damp: 0.7 } }));
+  for (const [k, run] of WALL_RUNS.entries()) S.add(brickWall(run, { y0: Y, h: 1.8, railing: 0.6, opening: GATE, weather: { seed: 81 + k, du: 0.6, damp: 0.7 } }));
   const gate = new THREE.Group();
   for (const px of [GATE.x - GATE.w / 2 - 0.45, GATE.x + GATE.w / 2 + 0.45]) {
     ab(gate, E08M.brick(), px - 0.45, Y, GATE.z - 0.45, px + 0.45, Y + 3.1, GATE.z + 0.45);
@@ -190,12 +191,18 @@ export function buildE08Art(w) {
     for (const yy of [Y + 0.15, Y + 1.25, Y + 2.25]) beam(gate, E08M.iron(), [hx, yy, GATE.z], [hx + c * L * -sg * 0 + s * 0, yy, GATE.z + L], 0.06);
     for (let k = 0.15; k < L; k += 0.16) beam(gate, E08M.iron(), [hx + c * 0, Y + 0.1, GATE.z + k], [hx, Y + 2.35, GATE.z + k], 0.025);
   }
-  S.add(consolidate(gate));
+  consolidate(gate);
+  const leaves = [-1,1].map(sg => {
+    const x = GATE.x+sg*GATE.w/2;
+    return [[x,GATE.z],[x,GATE.z+GATE.w/2]];
+  });
+  schoolIron(gate,E08M.iron(),leaves,{ base:Y, gate:true });
+  S.add(gate);
   // the flak point (review r3: master's Flakvierling, searchlight and sandbags on a weathered, cast drum)
   const fl = flakPoint({ x: FLAK.x, z: FLAK.z, y0: Y, r: FLAK.r, h: FLAK_Y - Y });
   S.add(fl.group);
   // the terrace's balustrade (its gap is the cliff stair's head) and the flagpole with a signal hoist
-  S.add(balustrade([[10.5, 85.5], [78.6, 85.5]], Y));
+  S.add(balustrade([[10.5, 85.5], [78.6, 85.5]], Y, {joinEnd:true}));
   S.add(balustrade([[81.6, 85.5], [136.5, 85.5]], Y));
   const pole = new THREE.Group();
   ab(pole, E08M.trim(), 77.2, Y, 50.2, 78.8, Y + 0.5, 51.8);

@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-26T13:37:05.752111+00:00",
+  "credits": 0.5,
+  "file": "timber.png",
+  "bytes": 2135293,
+  "sha256": "c372d8636204aec584a798e811c10a4288f8a856c58aef711ac2dc1b9370846b",
+  "prompt": "Dry fir plank surface, 40 cm wide. Single uninterrupted face of rough-sawn aged softwood, vertical straight grain from top to bottom, muted honey-tan earlywood and dark latewood, scattered worn grey grain lines and fine saw cuts, no dominant knots. No board edges, panel gaps, nails, cracks, stains or varnish. Seamless tileable photorealistic PBR albedo only. Match all pattern, grain and colour across opposite edges and corners on both axes for infinite repetition. A perfectly flat orthographic texture scan, perpendicular to the surface, uniform coverage edge to edge. Even neutral cross-polarized diffuse lighting, uniform exposure, calibrated sRGB. No perspective, baked shadows, highlights, ambient occlusion, shading gradient, scene, objects, borders, text, watermark, diagram, channels or other maps. One continuous texture, no collage or mirrored quadrants."
+}

@@ -17,6 +17,7 @@ import { dressingMaterial, consolidate, rng, seedOf, boxUV, buildWall, boulderGe
 import { lampParts } from './furniture/lamps.js';
 import { propParts, signTexture, fenceParts } from './furniture/street-props.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { splitFence, castRailing } from './furniture/split-fence.js';
 import { buildSkigard } from './skigard.js';
 import { smoothLathe, ringSegments } from './round-roofs.js';
 
@@ -616,6 +617,20 @@ export function buildMarkerProp(kind) {
 
 // ------------------------------------------------------------------------------------------ fences
 
+function splitRun(points, type, h, gate = false) {
+  // Keep the old exact face positions for any gameplay measurement.
+  const group = new THREE.Group(), part = type === 'picket' ? 'white' : 'wood';
+  group.name = 'kit:fence_' + type;
+  const reference = fenceParts(points, type, h)[part];
+  if (reference.length) {
+    const legacy = mergeGeometries(reference.map(g => g.toNonIndexed()), false);
+    const [draw] = splitFence(points, type, h, () => 0, false, legacy, gate);
+    draw.name = group.name + ':' + part;
+    group.add(draw);
+  }
+  return group;
+}
+
 /**
  * Linear `fence` runs by variant (world coords, like props.js buildLinear): brick dwarf wall + iron railing, a stone
  * kerb + railing, a plank palisade, a rock rim along a cliff edge, else a rustic post-and-rail fence.
@@ -624,10 +639,10 @@ export function buildMarkerProp(kind) {
 export function buildFenceKit(points, { variant = '', h = 1.8, width = 0.3, id = 'fence' } = {}) {
   const v = String(variant || ''), g = new THREE.Group(); g.name = `kit:fence:${v || 'rail'}`;
   const R = rng(seedOf(id));
-  if (/palisade|stockade/.test(v)) return buildWall(points, { variant: 'palisade', h, width, id });
+  if (/palisade|stockade/.test(v)) return buildWall(points, { variant: v, h, width, id });
   if (/skigard/.test(v)) return buildSkigard(points, { h, id }); // M3 art pass: Norwegian roundpole fence (art/skigard.js)
-  // M17 art pass 2: a painted picket fence round a kitchen garden (the street-furniture picket, as a gameplay fence)
-  if (/picket/.test(v)) return partsToGroup(fenceParts(points, 'picket', Math.min(1.2, h)), 'kit:fence_picket');
+  // M17 kitchen garden and its swung leaf share the same collision measurements.
+  if (/picket/.test(v)) return splitRun(points, 'picket', Math.min(1.2, h), v === 'picket_gate');
   if (/rock|rim|boulder/.test(v)) {
     for (let k = 0; k + 1 < points.length; k++) {
       const [ax, az] = points[k], [bx, bz] = points[k + 1], L = Math.hypot(bx - ax, bz - az);
@@ -645,8 +660,8 @@ export function buildFenceKit(points, { variant = '', h = 1.8, width = 0.3, id =
     const wall = buildWall(points, { variant: /brick/.test(v) ? 'brick' : 'stone_kerb', mat: /brick/.test(v) ? 'brick' : 'stone', h: base, width: Math.max(0.3, width), id });
     g.add(wall);
     const P = fenceParts(points, 'railing', Math.max(0.8, h - base), () => base);
-    g.add(partsToGroup(P, 'kit:railing'));
+    g.add(castRailing(partsToGroup(P, 'kit:railing'), points, Math.max(0.8, h - base), base));
     return g;
   }
-  return partsToGroup(fenceParts(points, 'rail', Math.min(1.3, h)), 'kit:fence_rail');
+  return splitRun(points, 'rail', Math.min(1.3, h));
 }

@@ -40,14 +40,17 @@ export function addSnowCover(material, o = {}) {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vScWP;\nvarying vec3 vScWN;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       {
-        vec4 scp = vec4(transformed, 1.0); vec3 scn = objectNormal;
-        #ifdef USE_INSTANCING
-          scp = instanceMatrix * scp; scn = mat3(instanceMatrix) * scn;
-        #endif
+        vec4 scp = vec4(transformed, 1.0);
         #ifdef USE_BATCHING
-          scp = batchingMatrix * scp; scn = mat3(batchingMatrix) * scn;
+          scp = batchingMatrix * scp;
         #endif
-        vScWP = (modelMatrix * scp).xyz; vScWN = normalize(mat3(modelMatrix) * scn);
+        #ifdef USE_INSTANCING
+          scp = instanceMatrix * scp;
+        #endif
+        vScWP = (modelMatrix * scp).xyz;
+        // Three has already applied inverse scale and the normal matrix.
+        // A position transform would turn a tall post's sides towards the sky.
+        vScWN = transformDirectionByInverseViewMatrix(transformedNormal, viewMatrix);
       }`);
     sh.fragmentShader = SNOW_COVER_GLSL + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>

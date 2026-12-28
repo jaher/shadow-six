@@ -365,6 +365,9 @@ attribute vec3 aB; attribute vec4 iPos; attribute vec4 iTan; attribute vec4 iPar
 attribute vec3 aTan; attribute vec4 aInfo; attribute vec2 aWind; attribute vec3 aMat;
 #endif
 uniform float uWirePx; uniform float uWireMinPx; uniform vec3 uSunDir;
+#ifdef WIRE_SHELF
+  uniform vec2 uWireShelf;
+#endif
 varying vec4 vWire; varying vec3 vSideV; varying vec3 vWMat; varying vec3 vTanV; varying vec2 vSeg;
 `;
 const WIRE_VERT_MAIN = /* glsl */ `
@@ -401,6 +404,10 @@ if (wSw.x > 1e-4) {
   float wH = max(0.0, wC.y - wM.z);
   wC -= uSunDir * (wH / max(uSunDir.y, 0.2));
   wC.y = wM.z + 0.025;
+  #ifdef WIRE_SHELF
+    bool onShelf = abs(wM.z - uWireShelf.x) < 0.001;
+    if (onShelf) wC.y = wM.z + 0.001;
+  #endif
   wR = wR * 1.5 + 0.006 * min(wH, 3.0);      // penumbra widens with height
 #endif
 vec3 vT = mat3(viewMatrix) * wTv;
@@ -448,6 +455,11 @@ vSideV = vec3(wSd, 0.0);
 vTanV = vT;
 vWMat = vec3(wM.xy, wPx);
 vec3 transformed = wC + vec3(wOff, 0.0) * mat3(viewMatrix);
+#ifdef WIRE_SHELF
+  // The shadow has no rust or wear lookup. Use the spare interpolator
+  // to clip projected quads at the west and east ends of the airfield.
+  vWMat.z = onShelf ? min(transformed.x, uWireShelf.y - transformed.x) : 1.0;
+#endif
 `;
 
 const WIRE_FRAG_PARS = /* glsl */ `
@@ -474,6 +486,20 @@ if (vWMat.y < 0.5) wGain *= mix(uLook2.w, 1.0, smoothstep(0.013, 0.021, vWMat.z)
 float wAlpha = clamp(vWire.y * wGain * wProf, 0.0, 1.0);
 float wKind = vWMat.y;
 vec3 wNv = normalize(vSideV * wA + vec3(0.0, 0.0, 1.0) * sqrt(max(0.0, 1.0 - wA * wA)));
+// Snow is a clump on a wire, not a white length of cut cable. Curve
+// the tips within the existing quad. Keep the tent filter for fine wires.
+if (wKind > 1.5 && wKind < 2.5) {
+  float extent = max(vSeg.y, vWire.z);
+  float form = 1.0 - smoothstep(0.35, 1.0, extent);
+  float endSlope = vSeg.x * abs(vSeg.x);
+  float r2 = endSlope * endSlope + wA * wA;
+  float edge = max(0.05, 2.0 * extent);
+  wAlpha *= mix(1.0, 1.0 - smoothstep(1.0 - edge, 1.0 + edge, r2), form);
+  vec3 lengthDir = vec3(vSideV.y, -vSideV.x, 0.0);
+  vec3 bead = vSideV * wA + lengthDir * endSlope;
+  bead.z = sqrt(max(0.0, 1.0 - r2));
+  wNv = normalize(mix(wNv, bead, form));
+}
 vec3 wNw = normalize((vec4(wNv, 0.0) * viewMatrix).xyz);
 float wS = vWire.w + uLook2.x * 17.0;
 float wN1 = wNoise(wS * 0.9), wN2 = wNoise(wS * 6.3 + 3.0), wN3 = wNoise(wS * 23.0 + 7.0);
@@ -584,11 +610,15 @@ export function wireMaterial(lookName = 'temperate', o = {}) {
 }
 
 /** Soft ground shadow of the same ribbons, cast along uSunDir (shared by every look). `strength` 0..1. */
-export function wireShadowMaterial(strength = 0.4) {
-  const key = `shadow|${strength}`;
+export function wireShadowMaterial(strength = 0.4, shelf = null) {
+  const key = `shadow|${strength}|${shelf?.x}|${shelf?.y}`;
   if (_mats.has(key)) return _mats.get(key);
   const m = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const U = { uShadowAmt: { value: strength } };
+  if (shelf) {
+    m.defines = { WIRE_SHELF: 1 };
+    U.uWireShelf = { value: shelf };
+  }
   m.userData.wire = U; m.userData.snowCover = true; m.userData.aoExclude = true;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, WIND_UNIFORMS, WIRE_UNIFORMS, U);
@@ -599,9 +629,12 @@ export function wireShadowMaterial(strength = 0.4) {
         float wireProfile(float a, float e) { e = clamp(e, 0.0, 1.0); return mix(1.0 - smoothstep(1.0 - e, 1.0, a), 2.0 * max(0.0, 1.0 - a), e); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float wProf = wireProfile(abs(vWire.x), max(vWire.z, 0.6));   // soft penumbra
+        #ifdef WIRE_SHELF
+          wProf *= smoothstep(0.0, 0.05, vWMat.z);
+        #endif
         diffuseColor.a = clamp(vWire.y * uWireGain * wProf, 0.0, 1.0) * uShadowAmt * step(vWMat.y, 1.5);`);
   };
-  m.customProgramCacheKey = () => 'wire-shadow-1';
+  m.customProgramCacheKey = () => 'wire-shadow-2';
   _mats.set(key, m);
   return m;
 }

@@ -14,6 +14,7 @@
  * @module art/e02-art
  */
 import * as THREE from 'three';
+import { piazzaRails } from './custom-rails.js';
 import { Geo, buildBlock, buildPalazzoWing, buildChurch, buildCampanile, buildSlab, buildSteps, buildWall, buildStairhead,
   balustrade, glowMesh, faces, at, fbox, slab3, buildHouse, windowAt, doorAt, groundWear } from './naples-kit.js';
 import { buildSearchlight } from './field-guns.js';
@@ -80,7 +81,7 @@ export function* buildE02ArtG(w) {
   const groundY = (x, z) => (z >= B_EDGE ? Y.A : z >= C_EDGE ? Y.B : Y.C);
   const lit = [];
   const ctx = { open, groundY, lit };
-  const build = (G, name, ground) => { const g = G.build(name, { ground, damp: 1.4, streaks: 0.3, moss: 0.15 }); root.add(g); return g; };
+  const build = (G, name, ground) => { const g = G.build(name, { ground, damp: 1.4, streaks: 0.3, moss: 0.15 }); piazzaRails(g,G._balusters); root.add(g); return g; };
 
   // ---------------------------------------------------------------- the levels
   {

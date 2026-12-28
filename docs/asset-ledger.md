@@ -302,7 +302,22 @@ Local evidence in `/workspace/graphics-proof/44-clocks/` includes the rejected F
 
 The test runner reads each updated snapshot only when its checks allow it. M14 reaches all 44 checkpoints with the same kill list. The first timing difference is at F3. Compare the browser runs when reviewing camera timing. Local controls and updated results are in `/workspace/graphics-proof/44-clocks/`. The two new measurements are for Node only and never sent to phones.
 
-### Open reviews • 27 December
+### Cabins, camps and railings • pass 45
+
+The [location register](materials/fence-settings.tsv) keeps the setting, material, neighbouring building, placement and reason for each of 174 records. Some records describe several sides or are clipped by doors and larger solids. The [mission table](materials/fences.tsv) identifies the resolved runs, wire hardware and matching camera names for all 31 maps. Compare `~/placement-audit-screenshots/sentry45-checked/<map>-<view>-{before,final}.png` in `/workspace/graphics-proof/45-fences/`.
+
+| Setting | Records | What failed | Revision | Open review |
+| --- | ---: | --- | --- | --- |
+| Military | 118 | M02 camp and village looked alike. M08 had buried wire, M18 and M20 doubled posts, the iron obstacles used a wood material. | Back boards, bindings, braces and guarded returns at timber camps. Cast feet at full size steel fences. Welded tube joints, supported insulators, rolled steel and continuous mesh coordinates. | Check long, bright wire against snow on a physical Fold. No change to the height of cover or the cuttable spans. |
+| Rural timber | 17 | M02 had white pickets in front of logs. Rails missed their bearings on a grade. M16's two broken fences drew as brick. | Rough cleft paling, log bays, braced gate, sloping bearers and bound M03 farm poles. Project the grain along each piece. Winter accumulation rests on top and at the foot. | Close-up tint and knot frequency improved after the first two trials. The timber still shares a small repeat and some end grain shows side fibres. |
+| Urban rail | 23 | Iron passed through pier caps. Several carved stone runs were solid blocks or pairs of boxes. | Fit bars to the masonry bays. Turn stone posts in M15, E02 and E08. Retain the raised stair entrances and the stone foot. | Narrow railings can still alias on slow pans. Inspect stone wear with the façade pass. |
+| Other boundaries | 16 | The census includes separate balcony, terrace and rock edges. | E03 veranda posts, E07 timber terrace and E08 gate fittings. Keep the original gaps to doors and stairs. | Rock rims and building parapets remain in the terrain and roof reviews. |
+
+**Checks.** All 57 compared placement references matched. The 3,930 lower and upper rail contacts in the timber compounds now seat in the poles. Retain the plan coordinates of 107,955 original wire points in 15,728 paths and 1,240 post contacts. M08's first raised coil missed the ground because the 4 m route datum sits 20 mm above the sand cap. Seat all 22 turns on the cap by the wire radius. Check 421 lifted points, their ties and the ground under them independently of the lower wire. M10's 2,147 elevated points follow the same 20 mm adjustment. End both belts on their last driven posts. The earlier continuations hung 5 m above the scenery beyond the airfield. Constrain the projected shadows to the deck, including after a cut.
+
+**Earlier trials.** Keep the dark knots, over-white poles, missing corner and the initial M08 camera below the shelf in the local review. A locked tripod uses the same near and far planes and transform for each pair. Fold measurements use touch emulation on DGX1.
+
+### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
 - Capture knife contacts through approach, strike, release and landing, then compare bare head and headgear proportions against shoulder span in all postures. Keep M15, M16, M03 and M07 in the comparison.
@@ -344,8 +359,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Harbour stones | E08 setts and granodiorite. Two included jobs. | 0 | 976.33 |
 | Winter roofs | One crust scan, three barn studies and two Sniper jaw views for the next rig review. Six included jobs. | 0 | 976.33 |
 | Façade references | Paris standing seam zinc and limewash, two included studies. Raw borders need correction before use. | 0 | 976.33 |
+| Field enclosures | Two snow and pine studies, two timber enclosures, an airfield perimeter and precast concrete. Reuse the fir, rust and steel samples. | 0 | 976.33 |
 
 ### Shot rotation
+
+45 contrasts the M02 cabin stockade and defended camp, the M03 farm, the M08 gun terrace, the M17 gate, M20 kennel, M15 stonework and the E08 school. Next compare cargo, fuel drums, wagons, harbour stock and crate markings.
 
 44 follows the E08 crossing through a planner stop, compares captions and manual pause on the M03 river and checks progression under free camera movement. Next inspect the M02 store fence, alpine rails, warm-climate yards and Paris boundaries. Then compare stacked crates, drums and casks before returning to actors.
 

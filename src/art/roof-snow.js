@@ -26,7 +26,8 @@ function scan(channel) {
   }, { bytes: pendingTextureBytes, free: t => t.dispose() });
 }
 
-function finish() {
+/** Wind-hardened grains shared with winter fence caps. */
+export function windCrust() {
   return scopedMemo('roof', finishes, 'crust', () => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true });
     m.name = 'roof:wind-crust';
@@ -141,7 +142,7 @@ export function addRoofSnow(parent, name, meta, placements, winter = false) {
     bytes: g => 2 * (g.index.array.byteLength + Object.values(g.attributes).reduce((n, a) => n + a.array.byteLength, 0)),
     free: g => g.dispose(),
   });
-  const o = placements ? new THREE.InstancedMesh(geo, finish(), placements.length) : new THREE.Mesh(geo, finish());
+  const o = placements ? new THREE.InstancedMesh(geo, windCrust(), placements.length) : new THREE.Mesh(geo, windCrust());
   if (placements) placements.forEach((matrix, i) => o.setMatrixAt(i, matrix));
   o.name = 'roof-drift:' + name;
   o.userData.clip = false;
@@ -157,7 +158,7 @@ export function addAlpineRoof(parent, { frame, flues = [], ...section }) {
   const [x, z] = frame.at(0, 0);
   const anchors = flues.map(([u, v]) => ({ kind: 'chimney', pos: [u, 0, v] }));
   const geo = buildDrift({ deck: .10, ...section, center: 0, phase: x * .7 + z * .53 }, anchors);
-  const mesh = new THREE.Mesh(geo, finish());
+  const mesh = new THREE.Mesh(geo, windCrust());
   mesh.name = 'roof-drift:' + parent.name;
   mesh.userData.clip = false;
   mesh.rotation.y = -frame.rot;
