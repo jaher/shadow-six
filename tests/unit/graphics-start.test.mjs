@@ -1,5 +1,4 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from './lib.mjs';
 import { checkWebGPU, openSurface, startupChoices } from '../../src/engine/startup-graphics.js';
 
 function driver(...responses) {

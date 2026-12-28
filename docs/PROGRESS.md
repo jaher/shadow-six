@@ -3326,3 +3326,11 @@ Chromium can expose the WebGL 2 interface while refusing every context. With gra
 - **Verify.** Block WebGL in Chromium, change settings and retry. Eight screen sizes fit, including 568 × 320. Refuse the first context and recover on the system GPU in M11. Block both attempts, restore access, then retry into M03 in Chromium and M15 in DGX1 Firefox. The depth and stencil buffers are present. Reject the optional WebGPU device on all 31 desktop and 31 fold panels. Each requests just its own existing Higgsfield dispatch, 135,626 to 161,670 bytes. No new art or credit spend. The preceding grip release `cfca6023` passed CI 52307470023 and Pages 52307469944.
 - **Evidence.** Compare `rise`, the clipped `signalA` trial and `signalB` at `~/placement-audit-screenshots/welcome56/`. See `/workspace/graphics-proof/56-signal/` for the gallery, recovery sequence and release records.
 - **Gates.** No mission, collision, route, sightline or solution changes. Verify 18 browser bakes, the 30 existing solutions and E06 Easy with 0/0, M15 movement and zoom return, served bytes and Node 24 `tools/ci/check.sh`. Record the gate results and run times in the commit.
+
+## 2026-12-28: count graphics recovery checks in the unit shards (master)
+
+The startup cases passed under Node's own runner. The project runner counts and propagates failures through a separate registry.
+
+- **Change.** Register all six cases with `tests/unit/lib.mjs`. Keep every assertion, refusal path and timeout. Check the filtered run and the full shard totals. No renderer or asset changes beyond version 20261228.14.
+- **Evidence.** The launch build `c613140c` passed CI 52313369910 and Pages 52313369901. The same screens and recovery tests apply to this registration change. See `/workspace/graphics-proof/56-signal/` for the 62 screen checks and the before and after field captures.
+- **Gates.** Keep all 18 navigation bakes identical. Recheck the 30 solutions and E06 Easy, collision, M15 movement and zoom return, served bytes, DGX1 Firefox and Chromium, and the Node 24 gate. Results in the commit.
