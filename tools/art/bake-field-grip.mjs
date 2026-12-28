@@ -8,7 +8,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from '../../src/engine/glb-gzip.js';
 import { readGlbArrayBuffer } from '../glb-io.mjs';
 import { curvedMesh } from '../../src/art/curved-mesh.js';
-import { stockSkin } from '../../src/art/sight-hands.js';
+import { stockSkin } from './sight-fit.mjs';
 
 const model=new URL('../../assets/characters/commandos/sniper.glb',import.meta.url);
 const output=new URL('../../assets/characters/weapons/field-grip.bin',import.meta.url);

@@ -263,10 +263,10 @@ export class CursorLayer {
       }
       const scope = r.id === 'scope';
       this.root.classList.toggle('bad', !!r.forbidden);
-      this.forb.hidden = !r.forbidden || (scope && !!this.hud.game.scopeMagnifier?.stats.drawn); // the shader draws the prohibition mark
+      this.forb.hidden = !r.forbidden || (scope && !!this.hud.game.scopeMagnifier?.stats.settled); // the shader draws the prohibition mark
       this.root.classList.toggle('blink', !!r.blink);
       this._lensUpdate(scope);
-      const p = scope && this._lens && this.hud.game.scopeMagnifier?.stats?.drawn ? this._lens : this.pos;
+      const p = scope && this._lens && this.hud.game.scopeMagnifier?.stats?.settled ? this._lens : this.pos;
       this.root.style.transform = `translate(${p.x}px, ${p.y}px)`;
     } else {
       this.current = 'arrow';
@@ -289,7 +289,7 @@ export class CursorLayer {
 
   /** The live glass carries the wire and no-shot mark. Keep only the distance label in the HUD. */
   _lensUpdate(scope) {
-    const L = this._lens, on = !!(scope && L && this.hud.game.scopeMagnifier?.stats?.drawn);
+    const L = this._lens, on = !!(scope && L && this.hud.game.scopeMagnifier?.stats?.settled);
     // A slow stream keeps the ordinary target pointer usable. Never
     // show a detached reticle or a flat gun while the pose is in flight.
     if (scope) this.root.dataset.cursor = on ? 'scope' : 'target';

@@ -45,6 +45,16 @@ The first four rows cover the 31 map definitions. Lighting and location checks o
 
 The entries below separate renderer support, evidence in a particular shot, and work that still needs a trial. The proof register is grouped by setting because a successful snow test says little about sea reflections. Paths are relative to `src/`. The field register names local artefacts under `graphics-proof/`. A study of one camera cannot close an entire row.
 
+### Establish the shape and scale
+
+Check against a measured object in the scene and a period reference. For the rifle, compare finger lengths, stock thickness, trigger reach, glass diameter and eye relief in millimetres. For scenery, compare the approach grade, headroom, hull or wheel contact and visible clearance in metres. Record a side view, a silhouette and a moving pair before changing lighting.
+
+| Source or defect | Built path or gap | Decision and test |
+| --- | --- | --- |
+| Photogrammetry and Higgsfield | The [source register](materials/README.md) records generated studies and derived assets. A generated view has no calibrated scale or multi-view correspondence. | For a scan, keep acquisition rights and scale, remove baked light, repair holes and retopologize. For a generated study, verify the outline and material against independent dimensions. Re-light both under a second key. |
+| Incorrect proportions, broken contact, twisted anatomy or a missing silhouette | The live renderer can draw new geometry, authored rigs and baked pose correctives. | Remodel the asset when the defect persists in a neutral material. Inspect joints, held items and hidden faces at the extrema of each pose. Retest UV stretch, normal direction, shadow, LOD, collision and replay. |
+| Correct scale and materials | Skin, steel, cloth and wood may share a mesh. The projected size of each feature varies with distance. | Give the feature a physical width and map scale. Check roughness in moving highlights, metalness at a chip, thickness in backlight and contact shadows at joins. Check the same join at tactical scale. |
+
 ### Light, surfaces and sampling
 
 | Technique | Built path or gap | Decision and test |
@@ -91,3 +101,15 @@ These shots exercise the named subjects. They do not isolate every shader in the
 - [Preserve alpha coverage in mips](https://www.ludicon.com/castano/blog/articles/computing-alpha-mipmaps/) when a cutout canopy thins with distance. Compare the area of the shadow too.
 - [Blend surface gradients](https://jcgt.org/published/0009/03/04/) when decals, procedural bumps and triplanar materials share a surface. Use [stochastic tiling](https://eheitzresearch.wordpress.com/722-2/) with registered colour and data taps to protect the mean and avoid repeating patterns.
 - Compare [separate branch and leaf motion](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis) against the same branch at rest. Check [wave profiles and surface derivatives](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models) against a fixed hull and a drifting one.
+
+## Human characters
+
+Use the [human rendering audit](human-rendering.md) to review anatomy, costume fit, corrective poses and the lighting of skin, hair, eyes and cloth. Check both hands in motion on the actual equipment, including the eye model and the budget fallback. Keep measurements separate from visual approval.
+
+| Inspection | Techniques to try and how to judge them |
+| --- | --- |
+| Skin in side light | Compare PBR roughness, oil, pore normals and curvature with subsurface scattering at the cheeks, ears, nose and fingers. Check sweat, dirt, wetness, crease AO, rim and fill as the actor turns. |
+| Eyes and expression | Test corneal refraction, iris parallax, wet tear line, lid closure, lashes, saccades and blinking. Check the FACS facial rig, blendshapes and wrinkle maps across expressions. Watch lip sync, teeth, tongue and mouth cavity during speech. |
+| Hair at the silhouette | Check hair cards, Kajiya–Kay or Marschner anisotropy, brows, stubble, beard, hairline and nape against bright and dark backgrounds. |
+| Clothing and equipment | Check cloth simulation, secondary motion, fabric weave, sheen and fuzz. Inspect leather, webbing and metal attachments for separation, wear and contact shadows. |
+| A moving body | Check anatomy and proportions, breathing, idle motion, skeletal animation, IK/FK handover, foot IK on uneven ground, hand and finger IK, nails, muscle correctives, pose-space deformation and skin sliding. Inspect ragdoll transitions, hit reactions and wound decals on the moving mesh. |

@@ -201,6 +201,12 @@ function passStock(h, shown, phase) {
   const close = MathUtils.smoothstep(phase, .625, .945);
   const start = hand.z;
   h.handShift = phase * (end.z - start);
+  // The left hand takes the weight just behind the swivel. Keep
+  // the carrying fist forward until the other fingertips clear.
+  const carry = rifle && !h._lowKnee;
+  if (carry) {
+    h.handShift *= .17 + .83 * MathUtils.smoothstep(phase, .48, .62);
+  }
   hand.lerp(end, close);
   hand.z = start + h.handShift;
   h.foreEndSlide = (fit.grip - stock.support) * .001;
@@ -216,13 +222,15 @@ function passStock(h, shown, phase) {
     hand.x -= .012 * lift;
     hand.y -= .008 * lift;
   }
-  if (rifle && phase > .6) {
+  const closeIn = carry && !rising;
+  const begin = closeIn ? .14 : .60;
+  if (rifle && phase > begin) {
     // Interrupting a crawl can leave the shoulder further behind the
     // breech. Slide the gun back with the hand before the elbow locks.
     const pull = wpos(b.upperarm_r).applyMatrix4(pose.clone().invert()).sub(hand);
-    const extra = Math.min(.14 * lift, pull.length() - .47);
+    const extra = Math.min((closeIn ? .26 : .14) * lift, pull.length() - .47);
     if (extra > 0) {
-      pull.setLength(extra * MathUtils.smoothstep(phase, .6, .76));
+      pull.setLength(extra * MathUtils.smoothstep(phase, begin, closeIn ? .37 : .76));
       const shift = new Matrix4().makeTranslation(pull);
       pose.multiply(shift);
       shown.multiply(shift);

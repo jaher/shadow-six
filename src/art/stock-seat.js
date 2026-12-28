@@ -70,7 +70,7 @@ const {smoothstep}=MathUtils;
 const v=(...args)=>new Vector3(...args);
 // Pressure-fit wrist centres and the vectors to their inner cuff rings.
 const wrist=[v(-.047,.005,-.089),v(.054,-.057,.262),v(-.034,-.066,.391)];
-const rim=[v(-.0284,-.0219,-.0161),v(.0097,-.0184,-.0246),v(-.0121,-.0168,-.0187)];
+const rim=[v(-.0397,-.0145,-.0314),v(.0107,-.0209,-.0259),v(-.0132,-.0189,-.0210)];
 
 export function stockSeat(mesh) {
   const tube=new Vector4(), frame=[new Matrix4(),new Matrix4()];
@@ -85,6 +85,13 @@ export function stockSeat(mesh) {
     // in time. Zooming out cannot accidentally reopen a settled fist.
     if (!path.y) return;
     amount=MathUtils.clamp(amount/path.y,0,1);
+    if(side && carry && !h._lowKnee) {
+      // Ease the thumb around the opposite cuff before closing the
+      // fingers. The same curve releases them in reverse on recovery.
+      d.multiplyScalar(1-smoothstep(amount,0,.19));
+      const clearance=smoothstep(amount,.03,.122)*(1-smoothstep(amount,.14,.249));
+      d.addScaledVector(arm.setFromMatrixColumn(gun,0),.054*clearance);
+    }
     const fold=smoothstep(amount,0,alt ? .46 : side ? .18 : h.drawGrip ? .30 : .116);
     // The trigger wrist turns nearly half a revolution. Start the turn
     // on reach, before the pull onto the grip moves the wrist itself.
@@ -115,11 +122,19 @@ export function stockSeat(mesh) {
 
     // The fingers open around the bands during the hand-over and leave
     // the fore-end below the incoming support palm.
+    if (side) return;
     const lift=4*fold*(1-fold);
     if(alt && h.swivelGrip) d.set(-.059,.082,0).multiplyScalar(lift);
     else if(alt) d.set(0,-.094,0).multiplyScalar(smoothstep(phase,.448,.568)*smoothstep(amount,.12,.68));
     else d.set(0,0,0);
     if (h._lowKnee<0 && alt) d.y-=.037*smoothstep(phase,.57,.67)*(1-smoothstep(phase,.705,.74));
+    if (alt && !h.swivelGrip && !h._lowKnee) {
+      // Approach the open supporting palm from below. On recovery
+      // the wrist is already further forward on the fore-end.
+      const pass=smoothstep(phase,.511,.638)*(1-smoothstep(phase,.684,.76));
+      d.x-=.018*pass;
+      d.y-=.057*pass;
+    }
     d.applyMatrix4(rot.extractRotation(h.weapon.matrixWorld));
     d.applyMatrix4(rot.extractRotation(mesh.bindMatrixInverse));
   }
@@ -131,12 +146,24 @@ export function stockSeat(mesh) {
       gun.multiplyMatrices(mesh.bindMatrixInverse,h.weapon.matrixWorld);
       const z=h.foreEndSlide??0, roll=carry&&h.swivelGrip?.elements;
       weight.z=+carry;
+      // Bring the open left hand from below as the stock approaches.
+      // Make the correction before the fingers curl, including the
+      // frames when the left hand is free of the grip palette.
+      const phase=path.x;
+      const approach=carry && !h._lowKnee && h._clipName!=='get_up' ?
+        smoothstep(phase,.24,.401)*(1-smoothstep(phase,.46,.609)) : 0;
+      shift[1].setFromMatrixColumn(gun,1).multiplyScalar(-.036*approach);
+      if (carry && !h._lowKnee && h._clipName==='get_up') {
+        const exit=smoothstep(phase,.26,.328)*(1-smoothstep(phase,.392,.44));
+        shift[1].setFromMatrixColumn(gun,0).multiplyScalar(-.025*exit);
+      }
       tube.set(roll?roll[0]:1,roll?roll[1]:0,carry&&h.stockPhase!=null?h.handShift*1000:0,
                MathUtils.clamp(z,-.12,-.106)-z);
     },
     shader(sh) {
       const fields={seatFrame:frame,seatArm:twist,seatRim:sink,seatWrist:current,seatArc:shift,seatFit:weight,seatMove:tube,seatPath:path,seatGun:gun};
       for (const [name,value] of Object.entries(fields)) sh.uniforms[name]={value};
+      if (sh.fragmentShader) sh.fragmentShader='#define SEATED_STOCK\nvarying vec4 seatedFinger;\n'+sh.fragmentShader;
       sh.vertexShader=header+sh.vertexShader
         .replace('#include <skinnormal_vertex>',normal)
         .replace('#include <skinning_vertex>',`#include <skinning_vertex>
@@ -148,12 +175,21 @@ export function stockSeat(mesh) {
               vec3 motion=openGrip(side,seatAlong,f,gripPressure,closedGrip,transformed);
               transformed+=mat3(seatGun)*motion*seatPath.y;
             }
+          }
+          // During handover redirect the sleeve and wrist together.
+          // Applying the whole arc to the pads alone stretches the palm.
+          if (abs(position.x)>.32 && seatPath.x>0. && seatFit.z>.5 && seatPath.y>0.) {
+            vec3 d=vec3(abs(position.x),position.yz)*1000.-wristRoot;
+            float a=dot(d,normalize(wristRoot-elbowRoot));
+            float reach=side==0 ? seatFit.x : 1.;
+            transformed+=seatArc[side]*(reach*seatPath.y*smoothstep(-220.,-70.,a));
           }`);
     },
   };
 }
 
 const header=/* glsl */ `
+  varying vec4 seatedFinger;
   attribute float stockSlot;
   uniform mat4 seatFrame[2], seatGun;
   uniform vec2 seatPath;
@@ -220,7 +256,11 @@ const header=/* glsl */ `
       move.y-=lift*25.*(1.-smoothstep(-20.,-6.,p.y));
       move.y-=(1.-smoothstep(127.,166.,z))*33.*(1.-smoothstep(-22.,-6.,p.y));
       float sweep=smoothstep(190.,232.,-seatMove.z)*(1.-smoothstep(262.,301.,-seatMove.z));
-      move.x+=(sweep*10.+lift*14.+4.*(1.-smoothstep(148.,172.,z)))*sign(p.x)*smoothstep(0.,16.,abs(p.x));
+      // Open the carrying fingers by four millimetres as their
+      // pads roll off the rounded section, before passing the band.
+      float peel=smoothstep(.448,.49,seatPath.x)*(1.-smoothstep(.49,.59,seatPath.x));
+      peel*=1.-smoothstep(110.,148.,-seatMove.z);
+      move.x+=(peel*4.+sweep*10.+lift*14.+4.*(1.-smoothstep(148.,172.,z)))*sign(p.x)*smoothstep(0.,16.,abs(p.x));
       move*=smoothstep(1.,30.,-seatMove.z);
     }
     return vec3(move*.001,0.);
@@ -229,6 +269,7 @@ const header=/* glsl */ `
 
 const normal=/* glsl */ `
   #include <skinnormal_vertex>
+  seatedFinger=vec4(0.);
   vec3 seatedPoint=vec3(0.), closedGrip=vec3(0.);
   float seatAlong=0.;
   float gripPressure=0.;
@@ -240,19 +281,28 @@ const normal=/* glsl */ `
     float a=dot(rel,normalize(wristRoot-elbowRoot));
     seatAlong=a;
     gripPressure=seatFit[side];
+    // Evaluate the nail coordinates before sliding or rolling the
+    // fitted hand. Their axes stay fixed to the pressure pose.
+    seatedFinger=vec4(fit.xyz*1000.,gripPressure*seatPath.y);
     if (side==0 && seatFit.z>.5)
       fit.xyz+=stockRelief(fit.xyz)*smoothstep(-25.,35.,a);
-    if (a<14.) {
+    if (a<44.) {
       float w=1.-smoothstep(-46.,14.,a);
+      // Spread the trigger hand's turn over the wrist instead of
+      // folding the inner ring against the base of the palm on draw.
+      float bend=side==0 ? 1.-smoothstep(.91,.986,seatArm[side].w) : 0.;
+      float t=clamp((44.-a)/90.,0.,1.);
+      w=mix(w,mix(t,smoothstep(0.,1.,t),.15),bend);
       vec4 q=normalize(mix(vec4(0.,0.,0.,1.),seatArm[side],w));
       vec3 u=fit.xyz-seatWrist[side];
       u+=2.*cross(q.xyz,cross(q.xyz,u)+q.w*u);
-      fit.xyz=seatWrist[side]+u*(1.-.26*w)+seatRim[side]*w;
+      fit.xyz=seatWrist[side]+u*(1.-.26*w-.22*bend*w*(1.-w))+seatRim[side]*w;
       n+=2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);
     }
     if (side==1) fit.z+=seatMove.w*smoothstep(-44.,21.,a);
     closedGrip=fit.xyz;
-    seatedPoint=(seatFrame[side]*vec4(fit.xyz,1.)).xyz+seatArc[side]*smoothstep(-36.,68.,a);
+    seatedPoint=(seatFrame[side]*vec4(fit.xyz,1.)).xyz;
+    if (seatPath.x<=0.) seatedPoint+=seatArc[side]*smoothstep(-36.,68.,a);
     objectNormal=mix(objectNormal,mat3(seatFrame[side])*n,gripPressure*seatPath.y);
   }
 `;

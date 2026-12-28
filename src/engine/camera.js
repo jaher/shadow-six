@@ -23,6 +23,7 @@
 
 import * as THREE from 'three';
 import { Shoulder } from './shoulder.js';
+import { takeSight } from './rifle-mount.js';
 import { CONFIG } from '../config.js';
 import { clamp } from '../core/math.js';
 
@@ -1176,7 +1177,9 @@ export class CameraRig {
     if (sh && (sh.x || sh.y)) { this.mainCamera.translateX(sh.x); this.mainCamera.translateY(sh.y); }
     this.mainCamera.updateMatrixWorld();
     if (this.count === 1) {
-      R.render(dt);
+      const shooter = takeSight(this.active);
+      try { R.render(dt); }
+      finally { if (shooter) shooter.visible = true; }
       return;
     }
     const r = R.renderer;
@@ -1195,7 +1198,9 @@ export class CameraRig {
       r.setScissor(x, yb, w, h);
       r.autoClear = true;
       r.toneMapping = prevTone;
-      r.render(R.scene, v.camera);
+      const shooter = takeSight(v);
+      try { r.render(R.scene, v.camera); }
+      finally { if (shooter) shooter.visible = true; }
       r.autoClear = false;
       if (R.decalScene?.children.length) r.render(R.decalScene, v.camera);
       if (R.overlayScene?.children.length) {

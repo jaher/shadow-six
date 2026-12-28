@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RifleMount } from './rifle-mount.js';
 import { hazeSpan } from './horizon.js';
 
 const LENGTH = 3.6, SIDE = .16, CLEARANCE = .23, LENS_RADIUS = .09;
@@ -89,6 +90,7 @@ export class Shoulder {
     this.velocity = 0;
     this.height = sightHeight(unit);
     this.lift = 0;
+    if (unit.role === 'sniper') this.mount = new RifleMount();
   }
 
   orbit(dx, dy) {
@@ -204,6 +206,26 @@ export class Shoulder {
     if (t === 1 && boom === 0) {
       cam.position.x = u.x;
       cam.position.z = u.z;
+    }
+    // Move up the sight side of the shoulder. Slide the pivot with
+    // the eye so the shot camera borrows the same yaw, pitch and reach.
+    if (this.mount) {
+      const mount = this.mount;
+      const shot = view.bulletCam;
+      mount.follow(shot, this.unit);
+      const up = this.mix === 1 && !this.leaving && (shot ? mount.seating : !!mount.request);
+      const pose = mount.step(dt, up, this.unit.world?.game?.hud?.kit?.reducedMotion);
+      if (pose && !mount.reduce && t > .6) {
+        const { x, y, z } = cam.position, d = this.offset;
+        const across = mount.right, up = mount.up, down = Math.sin(pitch);
+        d.set(-d.x + c*across - s*down*up, -d.y + Math.cos(pitch)*up,
+          -d.z - s*across - c*down*up);
+        const limit = armLimit(grid, x, z, d.x, d.z, y, d.y);
+        const advance = mount.advance * THREE.MathUtils.smootherstep(t,.6,1)
+          * THREE.MathUtils.smootherstep(boom,1.35,2.5) * Math.min(boom, limit);
+        this.focus.addScaledVector(d,advance);
+        cam.position.addScaledVector(d,advance);
+      }
     }
     cam.lookAt(this.focus);
     cam.aspect = view.width/view.height;

@@ -304,7 +304,7 @@ function weaponPost(h, dt, ik) {
   // long-gun home (the harpoon gun's place on his back) is not its place (the knife was drawn on his back)
   if (!LONG.has(h.weaponName)) { aimRig(h, 0, null); h.aimW = 0; h._wLast = null; return; }
   const S3 = h.bones.spine_03; h.object.updateMatrixWorld(true);
-  const wa = h._lowKnee < 0 ? 0 : h.seatAim?.amount || aimWeight(h);
+  const wa = h._lowKnee < 0 ? 0 : h.seatAim?.amount || Math.max(aimWeight(h), h.sightLift || 0);
   if (h._lowKnee > 0) h._wKey = 'pg:l';
   if (h._lowKnee < 0 && h._kneeBody) {
     const fraction = aimWeight(h);

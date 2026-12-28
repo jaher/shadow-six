@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–53 • 26–28 December 2026
+## Passes 27–55 • 26–28 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -450,6 +450,15 @@ Compare the same click and clock. The cyan line follows the bore, the gold line 
 | Sniper, winter sentry and rifleman | M11, M03 and M16, active and prone. Ray samples cover the walnut grip on both rifles and the sight model. The No. 4 fit checks palm contact at full and reduced budgets. 976 transition samples at 22 cadences cleared the stock in the M16 hand test. | The first kneel trial lost the rifle, the second raised it over the head. Keep both alongside the corrected movement. A later test caught a buried foot. At 60 and 120 Hz the worst front toe clearance improved from −575 mm in the 60 Hz trial to +5 mm at both rates. Inspect the point of the heel and separation at the lower pack. The new contact check still allows a stretched index, straight support fingers and an overlarge thumb. Check lengths, seams and nails through a full draw. Repeat for other weapons. Keep face, cuffs and skin open. |
 | Local review | `/workspace/graphics-proof/54-zero/` contains the controls, rejections, measured axes and camera metadata. The reference lives with the [source notes](materials/README.md). | None of these rows certifies all poses or a photoreal finish. |
 
+### Shouldering the rifle and shaping a hand • pass 55
+
+| Subject | Evidence | Still open |
+| --- | --- | --- |
+| Sniper in play | M09 High at 60 Hz and M16 High at 30 Hz show the transition from the side of the stock, the centre of the optic and the move over the receiver on release. At full aim both project the bore and the sampled target onto the wire within 0.01 px. Check M04 reversals and M09 fold and tactical controls separately. | Inspect the brief handoff between character and eye rig. A draw isolation test traced M16’s aqua paving to the projected vision cone in both flights. Review its opacity from the round camera. Check cold starts separately from the warm captures. |
+| Sniper and winter rifleman | M11 trigger, fore-end and hand, M03 guard, M15 reverse angle and M16 prone transitions. Check hand shape on both sight and field meshes. The two payloads grew 628 bytes in total. | The supporting pads still need scrutiny across weapon variants. Check where the sleeve meets the shoulder on the transition into prone. |
+| [All human rigs](materials/cast-rigs.tsv) | [Anatomy checks](human-rendering.md) cover 120 humans and ten fingers per rig. The measured nail footprint stays on the intended digit in the bind pose. | The Sniper’s fitted grips use separate coordinate systems. Grethe has angular tips and several resting hands stay tightly curled. The winter rifleman crowds the cheek and the support palm can miss the timber. Keep those grips, nail relief under raking light, eyes and expression open. The unsupported hand grazes the trousers or coat during the prone transitions across all 120 humans. |
+| Local proof | `/workspace/graphics-proof/55-rise/` has the controls, rejected trials, films, registered poses and performance records. | The eye moves during the lift. Match on input and tick. For exact camera comparisons use the fixed views. |
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -503,8 +512,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Shoulder sight | Four included studies of a hand on walnut, folded skin, walnut and blued steel. Reuse prior optical, copper, grip and sling studies. | 0 | 976.33 |
 | Round contact | One included wool and lint study. Use prior smoke and copper studies. | 0 | 976.33 |
 | Optical alignment and stock fit | One included walnut and metal inlet study. Reused steel and wire studies for the camp gate. | 0 | 976.33 |
+| Rifle lift and hands | Two included Higgsfield studies of finger spacing and short, worn nails. | 0 | 976.33 |
 
 ### Shot rotation
+
+55 tracks the approach to the glass in M09, a canal shot in M16, M04 reversals and the fingers on both rifles in M03, M11 and M15. Next follow the free hand past the hip through a crawl and check skin and eyes. Then test the eight M15 spans, a laden launch, quay lighting and reflection.
 
 54 moves from the M09 gatehouse and M04 firs to the M13 drum, M16 parapet, M11 Sniper and winter sentry. Next follow the eye and stock from the side, measure finger shape, then compare the eight M15 spans, a laden launch passing beneath them, riverside lighting and reflection on the Seine.
 

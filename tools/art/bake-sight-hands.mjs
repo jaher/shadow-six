@@ -11,7 +11,7 @@ import { MeshoptEncoder } from 'meshoptimizer';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from '../../src/engine/glb-gzip.js';
 import { readGlbArrayBuffer } from '../glb-io.mjs';
-import { makeSightHands } from '../../src/art/sight-hands.js';
+import { makeSightHands } from './sight-fit.mjs';
 import { unpackAssembly } from '../../src/art/sight-bake.js';
 
 const model=new URL('../../assets/characters/commandos/sniper.glb',import.meta.url);

@@ -1,3 +1,4 @@
+import { gripShape } from './grip-shape.mjs';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { extendGrip, stockSeat, unpackGrip } from '../../src/art/stock-seat.js';
@@ -68,10 +69,13 @@ test('No. 4 field grip keeps the ten pads seated on the stock and clear of the g
       assert.ok(plate.length/16<=2048,'WebGL 2 minimum palette height');
       assert.deepEqual(plate.subarray(0,raw.length),raw);
       const seats=new Float64Array(10).fill(Infinity),verts=new BufferAttribute(new Float32Array(P.count*3),3);
+      const normal=new BufferAttribute(new Float32Array(P.count*3),3);
       for(const i of ids) {
         rest.fromBufferAttribute(position,i).multiplyScalar(1000);
         const slot=P.getX(i)*4;
         assert.ok(slot>=raw.length&&slot+3<plate.length);
+        const n=plate[slot+3];
+        normal.setXYZ(i,(n&255)-128,((n>>>8)&255)-128,((n>>>16)&255)-128);
         point.fromArray(plate,slot).multiplyScalar(1000);
         const left=rest.x>0;
         if(left)point.z+=shift;
@@ -82,6 +86,7 @@ test('No. 4 field grip keeps the ten pads seated on the stock and clear of the g
           seats[pad]=Math.min(seats[pad],stock.closestPointToPoint(point).distance);
         }
       }
+      if (shift===-120) gripShape(carry?'carry':'field',indices,verts,position,normal,1000);
       for(const [i,d] of seats.entries())assert.ok(d>.75&&d<2.01,shift+' pad '+i+' clearance '+d);
       const geo=new BufferGeometry().setIndex(indices).setAttribute('position',verts);
       const bvh=new MeshBVH(geo);

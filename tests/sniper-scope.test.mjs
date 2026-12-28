@@ -7,7 +7,7 @@
  * Saves tests/out/sniper-scope-{valid,invalid,zoom05,zoom1}.png.
  */
 /** Lens placement in device pixels: luminance on rings at 0.85 R (inside the vignetted glass) and the free sky quadrant at 1.85 R (beyond the metal and clear of the stock),
- *  with the lens and without (targeting off for one frame). */
+ *  with the lens and without (assembly hidden for one frame). */
 async function placement(page) {
   return page.evaluate(() => {
     const G = window.__game.game, r = G.renderer.renderer, gl = r.getContext(), inp = G.input, L = G.hud.cursor._lens;
@@ -25,10 +25,15 @@ async function placement(page) {
     };
     G.render(0, 1);
     const on = { inner: ring(0.85), outer: ring(1.85), drawn: G.scopeMagnifier.stats.drawn, size: G.scopeMagnifier.stats.size, pr, radius: L.radius };
-    const tg = inp.targeting; inp.targeting = null;
-    G.render(0, 1);
-    const off = { inner: ring(0.85), outer: ring(1.85) };
-    inp.targeting = tg;
+    // The rifle now physically lowers after cancel. Compare at an
+    // identical eye position with just that draw removed for one frame.
+    const sight = G.scopeMagnifier.sight.scene;
+    let off;
+    sight.visible = false;
+    try {
+      G.render(0, 1);
+      off = { inner:ring(.85), outer:ring(1.85) };
+    } finally { sight.visible = true; }
     return { on, off };
   });
 }
@@ -147,11 +152,26 @@ async function shoulderStage(page, t, setup, aim) {
     draw();
     await G.scopeMagnifier.sight.pending;
     draw();
-    return {point:q,boom:v.shoulder.boom, tactical, during, populated:!!G.scopeMagnifier.sight.hands?.isMesh, cursor:inp.cursor};
+    const rise = [];
+    for (let n=0; n<13; n++) {
+      draw(1/30);
+      const eye = G.scopeMagnifier.sight;
+      rise.push([v.shoulder.mount.value, eye.camera.position.x, isSight()]);
+    }
+    const held = pick(en);
+    inp._updateTargetCursor(held.x,held.y);
+    cur.setAim(held.x,held.y);
+    draw();
+    return {point:held,rise,reduce:!!G.hud.kit?.reducedMotion,boom:v.shoulder.boom, tactical, during, populated:!!G.scopeMagnifier.sight.hands?.isMesh, cursor:inp.cursor};
   },{sid:setup.sn,id:aim.id});
   t.log('wheel control '+JSON.stringify(a));
   t(a.tactical.clean && a.tactical.cold,'tactical targeting draws no scope, reticle, hands or extra lens pass');
   t(a.during===0,'no optic during transition');
+  t(a.rise.at(-1)[0]===1 && a.rise.at(-1)[1]===0 && a.rise.at(-1)[2],'eye seats on the physical axis');
+  if(!a.reduce){
+    t(a.rise.some(([m,x,on])=>m>.1 && m<.9 && x>.005 && on),'camera starts beside the physical tube');
+    t(a.rise.every(([m],i)=>!i || m>=a.rise[i-1][0]),'continuous mount before the shot');
+  }
   t(a.populated && a.cursor!=='forbidden','real shoulder rig and clear shot');
   Object.assign(aim,a.point);
 }
@@ -393,7 +413,11 @@ export default async function sniperScope(page, t) {
       // from each tactical zoom and yaw.
       view.setZoom(2);view.zoomStep(1);
       for(let k=0;k<15 && view.shoulder?.mix<1;k++)G.render(.05,1);
-      return window.__lookAtTarget(en);
+      const q=window.__lookAtTarget(en);
+      cur.setAim(q.x,q.y);
+      for (let i=0;i<14;i++) G.render(1/30,1);
+      if (view.shoulder.mount.value!==1) throw Error('failed to raise the rifle after zoom');
+      return view.worldToScreen(en.x,(en.y||0)+.9,en.z);
     }, { id: aim.id, sx: aim.sx, sz: aim.sz, zoom, yaw });
     await page.mouse.move(p.x + 2, p.y + 2);
     await page.mouse.move(p.x, p.y);
@@ -453,10 +477,10 @@ export default async function sniperScope(page, t) {
       G.scopeMagnifier.frame(st, { view: G.cameraController, camera: G.renderer.camera, water: G.world.water?.system });
       const lens = read();
       const drawn = G.scopeMagnifier.stats.drawn;
-      const tg = inp.targeting; inp.targeting = null;
-      G.render(0, 1);
-      const frame = read();
-      inp.targeting = tg;
+      const sight = G.scopeMagnifier.sight.scene;
+      let frame;
+      sight.visible = false;
+      try { G.render(0,1); frame = read(); } finally { sight.visible = true; }
       return { lens, frame, drawn };
     }, p);
     const d = Math.hypot(m.lens[0] - m.frame[0], m.lens[1] - m.frame[1], m.lens[2] - m.frame[2]);
@@ -601,6 +625,18 @@ export default async function sniperScope(page, t) {
     return { drawn: G.scopeMagnifier.stats.drawn, frames: G.scopeMagnifier.stats.frames - f0, lens: G.hud.cursor.root.classList.contains('lens') };
   });
   t(!off.drawn && off.frames === 0 && !off.lens, 'no magnifier once the rifle is put away');
+  const lowered = await page.evaluate(() => {
+    const G=window.__game.game, v=G.cameraController, m=G.scopeMagnifier;
+    const n=m.stats.frames;
+    const trail=[];
+    for(let i=0;i<13;i++) {
+      G.render(1/30,1);
+      trail.push(v.shoulder.mount.value);
+    }
+    return { trail, off:!m.stats.rifle && !m.stats.drawn, extra:m.stats.frames-n };
+  });
+  t(lowered.off && !lowered.extra && lowered.trail.at(-1)===0,'cancel lowers the rig without another lens pass');
+  t(lowered.trail.every((m,i)=>!i || m<=lowered.trail[i-1]),'smooth release');
 
   // --- HiDPI / big screen: 1920×1080 CSS at DPR 2 (HUD scale 2): target sized to glass × canvas pixel ratio, placed right
   await page.evaluate(() => window.__game.game.stop()); // the first page is done: stop its loop so it does not compete with the second

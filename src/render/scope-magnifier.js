@@ -21,9 +21,10 @@
  */
 
 import * as THREE from 'three';
-import { ShoulderSight, atShoulder } from './shoulder-sight.js';
+import { ShoulderSight, atShoulder, loweringSight } from './shoulder-sight.js';
 import { xrayMatcap } from '../engine/post-passes.js';
 import { kitSolo } from '../art/kit-batch.js';
+import { takeSight } from '../engine/rifle-mount.js';
 
 /** Tunables. Sizes are BEL reference px (the cursor art is 88 × 88, its glass r ≈ 36). */
 export const SCOPE = {
@@ -381,7 +382,7 @@ export class ScopeMagnifier {
    * @returns {boolean} drawn
    */
   frame(s, ctx) {
-    this.stats.rifle = false;
+    this.stats.rifle = this.stats.settled = false;
     const st = this.stats;
     st.drawn = false;
     st.target = null;
@@ -395,7 +396,8 @@ export class ScopeMagnifier {
     this._hookScene(R.scene);
     // The shoulder already breathes along the stock. Offsetting just the
     // texture here would walk the target underneath a stationary crosshair.
-    const sway = s.sway && !atShoulder(view) ? breathSway(s.time || 0, SCOPE.swayRef * (radius / SCOPE.glassRadiusRef)) : null;
+    const inHand = atShoulder(view) || loweringSight(view);
+    const sway = s.sway && !inHand ? breathSway(s.time || 0, SCOPE.swayRef * (radius / SCOPE.glassRadiusRef)) : null;
     const main = ctx.camera || view.camera;
     this.camera = main.isPerspectiveCamera ? this.shoulder : this.tactical;
     const cam = aimLensCamera(this.camera, main, view, s.x, s.y, radius, sway);
@@ -403,7 +405,7 @@ export class ScopeMagnifier {
     // The glass has a much narrower field than the main shoulder view.
     // Keep nearby alpha-cut sprays out of the way of an approved shot,
     // stopping short of the mark. Branches and solids still write depth.
-    if (target && atShoulder(view) && s.range > 0) {
+    if (target && inHand && s.range > 0) {
       cam.userData.sprayCut = Math.max(cam.userData.sprayCut, Math.min(24, s.range - .6));
     }
     const u = this.uniforms;
@@ -417,7 +419,9 @@ export class ScopeMagnifier {
     } else {
       widen(cam, 1 + SCOPE.margin); // the image covers the glass window and a margin around it
       const t1 = performance.now();
-      st.calls = this._renderWorld(r, ctx.water, target);
+      const shooter = takeSight(view);
+      try { st.calls = this._renderWorld(r, ctx.water, target); }
+      finally { if (shooter) shooter.visible = true; }
       const ms = performance.now() - t1;
       this._ema = this._ema ? this._ema * 0.75 + ms * 0.25 : ms;
       const img = this._img;
@@ -559,15 +563,28 @@ export class ScopeMagnifier {
     }
   }
 
+  // A cancelled shot stops targeting immediately. Recede through the
+  // last glass while the pupil closes. No second world draw on release.
+  lower(view, s) {
+    const st = this.stats;
+    st.drawn = st.rifle = st.settled = false;
+    st.target = null;
+    if (this.out && this.sight) {
+      this._composite(this.R.renderer, s, Math.max(4,s.radius), view);
+      st.settled = false;
+    }
+  }
+
   // A standalone projection probe may warm the offscreen targets. Only
   // a shoulder camera gets to draw this texture into the main framebuffer.
   _composite(r, s, radius, view) {
-    if (!atShoulder(view)) return;
+    if (!atShoulder(view) && !loweringSight(view)) return;
     const u = this.uniforms;
     u.tLens.value = this.out.texture;
     u.uBad.value = s.bad ? 1 : 0;
     this.prepareSight(view.shoulder.unit);
     this.stats.rifle = this.sight.draw(r,view,s,radius,u);
+    this.stats.settled = this.stats.rifle && (view.shoulder.mount?.value ?? 1) > .99;
   }
 
   /**

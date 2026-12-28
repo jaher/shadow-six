@@ -1,3 +1,4 @@
+import { gripShape } from './grip-shape.mjs';
 // Both meshes are the ones used on screen. The first-person pose shares
 // rest-space measurements, never the live body's visibility, clock or rig.
 import * as THREE from 'three';
@@ -6,7 +7,8 @@ import { MeshBVH } from '../../vendor/three-mesh-bvh/index.module.js';
 import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
 import { GLTFLoader } from '../../src/engine/glb-gzip.js';
 import { fitWeapon, releaseWeapons, sightRifle } from '../../src/art/field-arms.js';
-import { makeSightHands, displaySightHands } from '../../src/art/sight-hands.js';
+import { makeSightHands } from '../../tools/art/sight-fit.mjs';
+import { displaySightHands } from '../../src/art/sight-hands.js';
 import { measureHand } from '../../src/art/knuckles.js';
 import { unpackAssembly } from '../../src/art/sight-bake.js';
 import { test, assert } from './lib.mjs';
@@ -30,6 +32,7 @@ test('sight hands reproduce the active Sniper geometry in order without posing t
   assert.equal(shown.parent,null);
   const a=made.geometry,b=shown.geometry;
   assert.notEqual(b,geometry);
+  gripShape('sight',b.index.array,b.attributes.position,b.attributes.cloth,b.attributes.normal);
   assert.deepEqual(a.index.array,b.index.array,'triangle and winding order');
   for(const [name,tol] of [['position',1/128],['faceDir',1/254],['normal',1/254],['cloth',1/32]]) {
     const src=a.attributes[name], dst=b.attributes[name];

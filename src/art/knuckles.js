@@ -27,6 +27,90 @@ export function measureHand(mesh) {
 }
 
 export const handFrame = /* glsl */ `
+
+  #if defined(FIXED_GRIP) || defined(SEATED_STOCK)
+  // Measured distal joints of the pressure fit, in rifle millimetres.
+  // The elbow and wrist move after these coordinates are recorded.
+  // The alternate hold wraps from the far side of the fore-end.
+  vec4 no4Nail(vec3 a,out vec3 span) {
+    bool carry=a.z>417.;
+    if (carry) a=vec3(-a.x,a.y+4.,a.z-174.);
+    bool support=a.z>130.;
+    bool thumb=support ? a.x>0. : a.y> -10.;
+    vec3 pole,dorsal,joint;
+    float width,halfLen;
+    if (thumb) {
+      pole=normalize(support ? vec3(-.36,.31,.88) : vec3(.06,-.62,.78));
+      dorsal=support ? vec3(.94,.32,.19) : vec3(.96,.21,.04);
+      joint=support ? (carry?vec3(25.,20.,340.):vec3(21.5,28.,349.)) : vec3(26.6,-.6,-45.);
+      width=6.06; halfLen=7.;
+    } else if (support) {
+      float z=a.z>366.?376.:a.z>343.?355.:a.z>322.?333.:312.;
+      float y=z>366.?16.:z>343.?20.:z>322.?17.6:5.7;
+      pole=normalize(vec3(.52,.83,.12));
+      dorsal=vec3(-.84,.51,.08);
+      joint=vec3(-25.6,y,z);
+      if (carry) joint+=vec3(-.6,z>366.?1.8:0.,z>366.?2.:z>343.?0.:-1.5);
+      width=z<322.?4.1:5.03; halfLen=z<322.?5.6:6.72;
+    } else if (a.z> -10.) {
+      // The index turns inward under the trigger bow.
+      pole=normalize(vec3(.99,-.16,-.13));
+      dorsal=vec3(-.16,-.94,.25);
+      joint=vec3(-5.,-32.,24.);
+      width=4.9; halfLen=5.3;
+    } else {
+      float z=a.z> -52.?-42.:a.z> -72.?-63.:-81.;
+      pole=normalize(vec3(.28,.95,-.1));
+      dorsal=vec3(.95,-.3,-.06);
+      joint=vec3(z> -52.?21.6:z> -72.?22.8:20.9,z> -52.?-20.:z> -72.?-29.3:-40.3,z);
+      width=z< -72.?4.27:5.1; halfLen=z< -72.?6.:6.67;
+    }
+    dorsal=normalize(dorsal-pole*dot(dorsal,pole));
+    vec3 r=a-joint-pole*(thumb?1.5:support?1.38:2.12);
+    span=vec3(dot(r,cross(pole,dorsal)),dot(r,pole),dot(r,dorsal));
+    vec2 uv=span.xy/vec2(width,halfLen);
+    // A curved root leads to a straighter, slightly tapered free edge.
+    uv.x*=1.+.075*smoothstep(.12,.88,uv.y);
+    uv.y+=(.068+.12*smoothstep(-.21,.46,uv.y))*uv.x*uv.x;
+    float border=mix(length(uv),pow(dot(uv*uv,uv*uv),.25),.58);
+    float visible=smoothstep(1.,4.,span.z)*(1.-smoothstep(12.,15.,span.z));
+    return vec4(uv,border,visible);
+  }
+  #endif
+  // UV runs from the curved root (−1) to the projecting free edge (+1).
+  // Use the same nail bed in the living hand and the rifle camera. All
+  // relief stays in the skin height field so it follows the bent joint.
+  void nailPlate(vec4 tip, float grain, float fleck, float fine,
+                 inout vec3 albedo, inout float rough, inout float relief) {
+    if (tip.w <= .001 || tip.z >= 1.45) return;
+    vec2 uv=tip.xy;
+    float bed=1.-smoothstep(.86,1.06,tip.z);
+    float root=uv.y+.66-.13*uv.x*uv.x;
+    float halfMoon=1.-smoothstep(-.11,.10,root);
+    float margin=uv.y-.79+.11*uv.x*uv.x+.057*fleck;
+    float ivory=smoothstep(-.069,.068,margin);
+    float grime=1.-smoothstep(.01,.112,abs(margin+.037));
+    float trench=(1.-smoothstep(.005,.119,abs(tip.z-1.016)))*
+      (1.-smoothstep(.34,.81,uv.y)*.65);
+    float fold=1.-smoothstep(.017,.17,abs(tip.z-1.172));
+    // Keratin grows along the finger. Suppress the tiny longitudinal
+    // variation as the plate falls below a few pixels.
+    float rib=sin(uv.x*53.+uv.y*.7+grain*1.67)+.38*sin(uv.x*93.-uv.y);
+    float striae=fine*rib;
+    float cover=tip.w*bed;
+    float rim=min(1.,uv.x*uv.x+.21*uv.y*uv.y);
+    vec3 colour=vec3(.63,.276,.235)*(1.+.05*fleck+.021*striae-.16*rim);
+    colour=mix(colour, vec3(.79,.492,.407), .73*halfMoon);
+    colour=mix(colour, vec3(.84,.643,.435), .8*ivory);
+    colour*=1.-.21*grime*(1.+grain);
+    albedo=mix(albedo,colour,.81*cover);
+    albedo*=1.+tip.w*(.065*fold-.22*trench);
+    rough=mix(rough,.318+.047*grain+.093*ivory+.015*striae,cover);
+    relief*=1.-.9*cover;
+    relief+=tip.w*(bed*(.000105-.000090*rim+.000002*striae)
+                 +.000032*fold-.000049*trench-.000017*grime*bed);
+  }
+
   uniform vec3 wristPos, handNormal;
   uniform vec3 fingerBase[5], fingerTip[5];
   float pad(vec3 d,float radius) {
@@ -83,8 +167,13 @@ export const handSurface = /* glsl */ `
     float vein = network*ceiling;
     float t = av + sin(acrossHand*.104)*1.4 + .15*acrossHand + .6*natural.g;
     float folds = (.42*bell((t-6.)/1.35) + .31*bell(t/1.16) + .19*bell((t+4.)/1.3))*bell(section/27.);
-    float crescent = 0., ridge = 0., nailEdge = 0.;
-    float tendon = 0., indent = 0., knuckle = 0., cuticle = 0., nail = 0., dirt = 0.;
+    float ridge = 0.;
+    vec4 plateUV = vec4(0.,0.,2.,0.);
+    #ifndef FIXED_GRIP
+      float spanMM = clamp(length(fingerTip[1]-wristPos)-207.,-23.,23.);
+      float sizeK = 1.+.0025*spanMM;
+    #endif
+    float tendon = 0., indent = 0., knuckle = 0., dirt = 0.;
     for (int i=0; i<5; ++i) {
       vec3 mid = fingerBase[i];
       vec3 dir = fingerTip[i]-mid;
@@ -118,20 +207,55 @@ export const handSurface = /* glsl */ `
       float groove = bell((abs(crossD)-radius*1.14)/3.3)*bell((along+5.)/25.);
       dirt = max(dirt,groove*back+.5*stripe*(1.-top));
       #ifndef FIXED_GRIP
-      vec2 tip = vec2(crossD/(radius*.68),(along-len+10.)/7.8);
-      float plate = pow(dot(tip*tip,tip*tip),.25);
-      float exposed = top*(1.-smoothstep(10.,15.,around));
-      float keratin = exposed*(1.-smoothstep(.91,1.06,plate));
-      nail = max(nail,keratin);
-      crescent = max(crescent,keratin*bell((tip.y+.86+.18*tip.x*tip.x)*5.));
-      nailEdge = max(nailEdge,keratin*smoothstep(.54,.88,tip.y));
-      cuticle = max(cuticle,exposed*bell((plate-1.04)/.13));
+      // The marker at each bone tip projects past the actual fingertip
+      // by 2–11 mm on the median rig. Fit each bed in the distal plane.
+      // Components are lateral and axial setbacks, half-width and half-length.
+      vec4 fitMM = i==0 ? vec4(1.25,14.4,4.68,6.32) :
+                   i==1 ? vec4(.72,17.8,5.32,6.84) :
+                   i==2 ? vec4(1.7,12.4,4.95,6.23) :
+                   i==3 ? vec4(.6,15.8,4.06,5.7) : vec4(1.35,22.35,5.55,6.7);
+      float lateral = crossD+fitMM.x*sizeK;
+      vec2 tip = vec2(lateral,along-len+fitMM.y-.109*spanMM)/(fitMM.zw*sizeK);
+      tip.x *= 1.+.075*smoothstep(.12,.88,tip.y);
+      tip.y += (.068+.12*smoothstep(-.21,.46,tip.y))*tip.x*tip.x;
+      vec3 nailUp = cross(axis,dir);
+      float depthMM = dot(d,nailUp)+(i==4 ? 8. : 3.);
+      float rim = length(vec2(lateral,depthMM))/sizeK;
+      float exposed = smoothstep(.06,.65,dot(dorsal,nailUp))*(1.-smoothstep(10.,14.,rim));
+      float margin = mix(length(tip),pow(dot(tip*tip,tip*tip),.25),.58);
+      if (margin<plateUV.z && exposed>.03) plateUV=vec4(tip,margin,exposed);
       #endif
     }
+    #ifdef SEATED_STOCK
+    if (seatedFinger.w>0.) {
+      // A gripping thumb twists well past the rest-pose palm normal.
+      // Use one set of nail beds for the live and sight poses.
+      vec3 segment;
+      vec4 tip=no4Nail(seatedFinger.xyz,segment);
+      float blend=seatedFinger.w;
+      if (blend>.5) {
+        plateUV=tip;
+        plateUV.w*=smoothstep(.5,.84,blend);
+      } else plateUV.w*=1.-smoothstep(.16,.5,blend);
+      // Warm extensor creases follow the bend alongside each nail.
+      float arch=segment.y+12.+.031*segment.x*segment.x+.64*natural.g;
+      float bend=bell(arch/6.)*bell(segment.x/10.)*smoothstep(-3.,4.,segment.z);
+      float lines=bell(arch*1.24)+.59*bell((arch-2.1)*1.73)+.38*bell((arch+1.85)*1.87);
+      knuckle+=.64*blend*bend;
+      indent+=.57*lines*blend*bend;
+    }
+    #endif
     float wristD = dot(hp-wristPos,normalize(fingerBase[1]-wristPos));
     float cuffShadow = bell((wristD+5.)/17.);
     float red = min(1.,knuckle+.2*tendon+.16*ridge);
-    float palmSkin = (1.-nail)*cover;
+    // The two palmar creases sweep around the thumb mound and under
+    // the knuckles. Use hand coordinates, never a world projection.
+    float thumbCurve=acrossHand+18.-.25*av+.009*(av-46.)*(av-46.)+.81*natural.g;
+    float graspLine=av+.18*acrossHand+.006*acrossHand*acrossHand-76.+.7*natural.g;
+    float life=bell(thumbCurve/1.08)*bell((av-43.)/35.);
+    folds+=(1.-back)*(.65*life+bell(section/40.)*(.52*bell(graspLine/1.22)
+          +.44*bell((graspLine+15.-.4*acrossHand)/1.46)));
+    float palmSkin = cover;
     float furrows = clamp(folds + .72*indent+.26*ridge, 0.,1.);
     float soil = smoothstep(.09,.49,.31*furrows+.58*dirt-.36*natural.g+.24*grit);
     float reliefMM = .047*natural.r + .065*natural.g;
@@ -146,10 +270,13 @@ export const handSurface = /* glsl */ `
     float grazing = 1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
     tone += vec3(.168,.053,.022)*grazing*grazing;
     diffuseColor.rgb *= mix(vec3(1.),clamp(tone,vec3(.29),vec3(1.39)),palmSkin);
-    diffuseColor.rgb *= 1.-.26*cuffShadow-.36*cuticle;
-    diffuseColor.rgb *= 1.+vec3(.16,.14,.17)*nail+.28*nailEdge+.105*crescent;
-    roughnessFactor += (.115*soil-.085*natural.r+.07*natural.g-.075*red+.035*dirt)*palmSkin-.19*nail;
-    relief += .001*(.52*tendon-.28*furrows-.24*cuticle+.19*nail+.47*knuckle-.25*dirt+
+    diffuseColor.rgb *= 1.-.26*cuffShadow;
+    roughnessFactor += (.115*soil-.085*natural.r+.07*natural.g-.075*red+.035*dirt)*palmSkin;
+    relief += .001*(.52*tendon-.28*furrows+.47*knuckle-.25*dirt+
               .29*vein + reliefMM*poresMM*palmSkin);
+    #ifndef FIXED_GRIP
+      float ridges=1.-smoothstep(.14,.66,length(fwidth(mm)));
+      nailPlate(plateUV,grit,natural.g,ridges,diffuseColor.rgb,roughnessFactor,relief);
+    #endif
   }
 `;

@@ -97,7 +97,7 @@ import * as AudioMod from './audio/audio.js';
 import { quickSave, quickLoad, saveSlot, loadSlot, autoSave, snapshot, restoreWorld, restoreFencePower, restorePhysicsLayer } from './save.js';
 import { probe as probeCone } from './ai/perception.js';
 import { mgMountFrame } from './render/mg-mount.js';
-import { atShoulder } from './render/shoulder-sight.js';
+import { atShoulder, loweringSight, sightPoint } from './render/shoulder-sight.js';
 import { ScopeMagnifier } from './render/scope-magnifier.js';
 import { chunkLargeMeshes, chunkLargeMeshesG, releaseAllChunks } from './engine/chunking.js';
 import { DynamicResolution } from './engine/dynamic-res.js';
@@ -1624,16 +1624,35 @@ export class Game {
     }
     // A stale cursor during zoom, a borrowed round camera or an overview
     // walkthrough can never present a rifle over the tactical world.
-    const s = this.hud?.cursor?.lensState?.() || null;
-    if (!s || !atShoulder(view)) {
+    const next = this.hud?.cursor?.lensState?.() || null;
+    const active = atShoulder(view);
+    let s = active ? next : null;
+    const mount = arm?.mount;
+    if (mount) {
+      mount.ask(s && this.scopeMagnifier?.sight?.rifle ? s : null, this.hud?.cursor?.pos, view);
+      if (s) mount.last = s;
+      else if (!mount.value) mount.last = null;
+      else if (active || loweringSight(view)) {
+        s = mount.last;
+        if (s && (mount.seating || mount.over)) {
+          const p = sightPoint(view,this.world,s.target,true);
+          if (p) { s.x=p.x; s.y=p.y; }
+        }
+      }
+    }
+    if (!s || (!active && !loweringSight(view)) || (mount && !mount.value)) {
       if (this.scopeMagnifier) {
         const stats = this.scopeMagnifier.stats;
-        stats.drawn = stats.rifle = false;
+        stats.drawn = stats.rifle = stats.settled = false;
         stats.target = null;
       }
       return;
     }
     this.scopeMagnifier ||= new ScopeMagnifier(this.renderer);
+    if (!next && !mount?.seating) {
+      this.scopeMagnifier.lower(view,s);
+      return;
+    }
     const one = (this.cameraRig.count ?? 1) === 1; // one view: the frame's camera (with shake); several: the active view's
     this.scopeMagnifier.frame(s, { view: this.cameraController, camera: one ? this.renderer.camera : null, water: this.world?.water?.system || null });
   }

@@ -34,6 +34,8 @@
 
 Use the [renderer checklist](docs/renderer-checklist.md) for every art pass. Review all twelve techniques against the mission, camera and quality preset.
 
+- **Remodel when the form is wrong.** You have standing permission to resculpt or replace any asset that cannot meet the realism target through material work alone. This includes characters, hands, weapons, vehicles, boats, buildings, terrain and vegetation. Establish real scale and proportions from appropriate references, test the moving silhouette, contact and occlusion, then fit the UVs and materials. Retain the collision and solution checks above.
+- Compare photogrammetry with authored geometry and Higgsfield studies where helpful. Record scale, rights and origin. Remove baked lighting from captured albedo. Check contact shadows, reflected light, curvature and wear in a different lighting setup from the reference.
 - Combine **procedural noise**, **normal maps**, **ambient occlusion** and a **roughness map** with real silhouettes, worn edges, correct metalness and grounded contact. Keep detail attached to the surface. Check seams, scale, motion and distant mips.
 - Match the **HDRI sky**, **soft shadows**, **planar reflection** and **subsurface scattering** to the location, time of day and material. Keep folds, skin, foliage, water and snow readable in sun and shade.
 - Use **particles**, **volumetric light**, **motion blur** and **color grade** with restraint. Keep gameplay information sharp. Motion blur defaults off. Keep cinematic depth of field confined to faces and close optics. Preserve tactical focus, precise aim and visibility of the target.
@@ -44,8 +46,14 @@ Use the [renderer checklist](docs/renderer-checklist.md) for every art pass. Rev
 
 Before adding a pass, identify the defect in a matched pair and check the [implementation and evidence register](docs/renderer-checklist.md#advanced-techniques). Record the route actually used by the map and preset. Compare a moving subject as well as the still frame. Measure the cheapest solution first. Retain a readable mobile fallback.
 
-- For light transport, compare PBR metallic-roughness with image-based lighting (IBL), global illumination from light probes or lightmaps, GTAO or HBAO, cascaded shadows and PCSS contact shadows. Use ray tracing and path tracing for offline references where useful.
+- For light transport, compare PBR metallic-roughness with image-based lighting (IBL), global illumination (GI) from light probes or lightmaps, GTAO or HBAO, cascaded shadows and PCSS contact shadows. Use ray tracing and path tracing for offline references where useful.
 - For surfaces, consider anisotropic filtering, LOD and impostors, tessellation and displacement, parallax occlusion mapping, decals, triplanar projection, vertex painting and splat maps. Inspect curvature, cavity, edge wear, clearcoat, sheen, anisotropy, transmission and screen-space reflections.
 - For water and air, check Gerstner or FFT water, caustics, refraction, foam, wetness, puddles, snow accumulation, foliage translucency and wind, atmospheric scattering, volumetric fog and clouds, god rays, weather and day-night changes.
 - For people, review anisotropic hair shading, eye and teeth shaders, cloth simulation, IK, ragdoll contact, morph targets and the facial rig in motion.
-- For the camera, compare HDR, ACES or AgX tone mapping and LUTs, bloom, depth of field, chromatic aberration, vignette, film grain, lens flare, TAA, upscaling, temporal accumulation and denoising. Keep optics, thin wires, silhouettes, cones, paths and type stable. Enable an effect only when the comparison earns its cost.
+- For the camera, compare HDR, ACES or AgX tone mapping and LUTs, bloom, depth of field, chromatic aberration, vignette, film grain, lens flare, TAA, upscaling, temporal accumulation and temporal denoising. Keep optics, thin wires, silhouettes, cones, paths and type stable. Enable an effect only when the comparison earns its cost.
+
+### Human characters
+
+- Start with the [human techniques audit](docs/human-rendering.md), the cast ledger, the closest licensed Higgsfield study and a same-pose control. Check proportions, anatomy, eyes, ears, hairlines, cuffs, fingers, nails, straps and headgear in profile and in motion.
+- Evaluate subsurface scattering in skin, ears and nose, PBR roughness and oil, pore normals, sweat, dirt, wetness, wound decals, curvature maps, crease AO, contact shadows, rim and fill. Check wrinkle maps and blendshapes, FACS facial rig, lip sync, teeth, tongue and mouth cavity. Review corneal refraction, iris parallax, wet tear line, lashes, eye saccades and blinking, hair cards, Kajiya–Kay or Marschner anisotropy, brows, stubble and beards.
+- Test skeleton and IK/FK, foot IK, hand and finger IK on real grips, muscle and pose-space correctives, skin sliding, breathing and idle micro-motion, cloth simulation, secondary motion, fabric PBR weave, sheen and fuzz, leather and metal kit, ragdoll and hit reactions. Verify placement through transitions at both detail budgets and in tactical, shoulder and close views. Record what remains open.

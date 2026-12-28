@@ -573,6 +573,12 @@ export class UnitModel {
   _aimRifle(dt) {
     const h = this.real.inner, u = this.unit, target = u?.currentActionTarget;
     const kneel = this.clip === 'kneel_shoot';
+    // Just the render rig. Let the arms and head start the same draw
+    // while the camera is still behind the sling. A prone soldier
+    // already carries the rifle, and must keep his prone handover.
+    const arm = u?.world?.game?.cameraController?.shoulder;
+    h.sightLift = u && arm?.unit === u && (this.clip === 'idle' || kneel && !h._lowKnee)
+      ? arm.mount?.lift || 0 : 0;
     const lying = this.clip === 'prone_aim' || this.clip === 'prone_shoot';
     // A quick second aim may start during the tail of the previous
     // bolt cycle. Follow the order, even if its clip is still queued.
