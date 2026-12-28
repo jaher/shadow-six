@@ -1,6 +1,7 @@
 // Pack and long gun must use the *same* bind frame. Solving a sling from
 // the current world up vector puts it through the bag when standing up
 // from prone, and caches that pose on the Sniper until the next clip.
+import { fitStandingClip } from './standing-rest.js';
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 
 // Rearward offset (metres) beyond the bag's padded face. Measured on the
@@ -19,19 +20,47 @@ export function packFrame(h, id) {
 }
 
 export function hasRifleSling(id) {
-  return id === 'sniper' || id === 'driver';
+  return id === 'sniper' || id === 'driver' || id === 'driver_burns';
 }
 
-export function stowBesidePack(h, weapon) {
+// Use the same diagonal on return as on pickup. The world axes of
+// a crouching shooter put the harpoon stock through his belt on recovery.
+function stowHarpoon(h, weapon) {
+  const sk = h.parts?.LOD0?.skeleton;
+  const back = h.bones.spine_03;
+  const i = sk?.bones.indexOf(back);
+  if (i == null || i < 0) return false;
+  const rest = sk.boneInverses[i].clone().invert();
+  const pivot = new Vector3().setFromMatrixPosition(rest).add(new Vector3(-.13, -.08, -.149));
+  const barrel = new Vector3(.18, 1, -.12).normalize();
+  const right = new Vector3(0, 0, -1).cross(barrel).normalize();
+  const basis = rest.makeBasis(right, barrel.clone().cross(right), barrel).setPosition(pivot);
+  basis.premultiply(sk.boneInverses[i]).decompose(weapon.position, weapon.quaternion, weapon.scale);
+  back.add(weapon);
+  return true;
+}
+
+export function stowBesidePack(h, weapon, hold) {
+  if (hold === 'sling' && h.weaponName === 'harpoon_gun') return stowHarpoon(h, weapon);
   if (!hasRifleSling(h.info?.id)) return false;
-  const frame = packFrame(h, h.info?.id);
+  // The scarred Driver still has his medic bag on his right hip but
+  // carries no field pack. Use the same coat bind, without adding kit.
+  const light = h.info.id === 'driver_burns';
+  const frame = packFrame(h, light ? 'driver' : h.info.id);
   if (!frame) return false;
-  // Lash the flat side to the rear of the bag, muzzle up, scope inboard.
-  // A magazine facing into the bag would reach through to the right arm.
+  // Bind the gun to the rear of the pack with the trigger guard facing
+  // the reaching palm. Clear the scope, adjuster and metal butt plate.
   const mount = new Matrix4().makeRotationX(-Math.PI / 2)
     .premultiply(new Matrix4().makeRotationY(-Math.PI / 2));
   const smg = h.weaponName === 'thompson';
-  mount.setPosition(-.1, smg ? -.060 : -.132, smg ? -.278 : -.268);
+  if (!smg) mount.multiply(new Matrix4().makeRotationZ(MathUtils.degToRad(170)));
+  if (light) {
+    // Cross the back. The muzzle clears the right ear and the butt
+    // hangs above the left belt, away from the medical pouch.
+    mount.premultiply(new Matrix4().makeRotationZ(.39));
+    mount.premultiply(new Matrix4().makeRotationX(-.065));
+    mount.setPosition(.056, .115, -.120);
+  } else mount.setPosition(-.1, smg ? -.060 : -.132, smg ? -.288 : -.281);
   frame.multiply(mount).decompose(weapon.position, weapon.quaternion, weapon.scale);
   h.bones.spine_03.add(weapon);
   return true;
@@ -73,6 +102,7 @@ export function stowSpade(mesh) {
 // Widen the right elbow's arc as the palm plants to get up after a fall.
 // Axes are in the track's parent space (spine and right clavicle).
 export function fitPackMotion(id, clip) {
+  fitStandingClip(id, clip);
   const reload = clip.name === 'reload';
   if ((!reload && clip.name !== 'stand_up') || !setback.has(id)) return;
   const name = reload ? 'clavicle_l.quaternion' : 'upperarm_r.quaternion';

@@ -131,7 +131,13 @@ export function createHumanoid(tpl, lib, { lod = 'LOD0' } = {}) {
       return a;
     },
     bodyBlend,
-    update(dt) { bodyBlend.advance(dt * mixer.timeScale); mixer.update(dt); for (const f of h._post) f(dt); weaponHandover(h, dt); },
+    update(dt) {
+      bodyBlend.advance(dt * mixer.timeScale);
+      mixer.update(dt);
+      for (const f of h._post) f(dt);
+      weaponHandover(h, dt);
+      h.portrait?.updateSling?.(); // both swivels follow the final weapon, including changes of grip
+    },
     _post: [],
     autoLOD(pxPerMetre) { h.setLOD(lodFor(pxPerMetre)); },
     setLOD(name) { for (const [n, m] of Object.entries(parts)) if (/^LOD\d/.test(n.split('_')[0])) m.visible = n.startsWith(name); },

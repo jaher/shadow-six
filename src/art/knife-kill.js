@@ -10,12 +10,12 @@
  *  FROM BEHIND  the step in (leg IK: lead foot, then trail foot) to chest-on-back contact (a deep pack keeps him a
  *               little further back, leaning over it); left palm over the victim's mouth pulls the head back, the
  *               knife comes round his right side, its tip drawn across the FRONT of the throat at the hit frame; the
- *               victim's arms jerk up to the attacker's forearms; cut, he sags back against him (knees giving), is let
+ *               victim raises his hands to the forearms and sags down as his knees give. He is let
  *               go, drops to his knees and pitches forward onto his face, ending exactly in the pose the mixer shows
  *               of his corpse (die_prone at the prone corpse spot the sim chose), so the settle ragdoll takes over
  *               as for any man who died lying on his belly.
  *  FROM THE FRONT  the step in to chest-to-chest; left hand on the victim's right collar, the blade driven in under
- *               his ribs at zero distance; he grabs the knife arm and doubles over, is pushed off and the death clip
+ *               his ribs at zero distance. He braces against both arms, folds sideways and the death clip
  *               (a crumple, then the fall back) takes over from the doubled-over pose.
  *
  * Contact geometry comes from the bodies themselves (per character, from the skinned LOD0 mesh in its idle pose):
@@ -26,7 +26,9 @@
  */
 import { Vector3, Quaternion, Matrix4, Object3D } from 'three';
 import { twoBoneIKPole } from './characters/commandos_a/ca_ik.js';
-import { clipPose, capturePose, mixPose } from './pose-blend.js';
+import { strikeStep } from './characters/standing-rest.js';
+import { samplePose, capturePose, mixPose } from './pose-blend.js';
+import { stepAt } from '../abilities/knife-contact.js';
 import { headingToRotY, lerpAngle } from '../core/math.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -119,6 +121,9 @@ function frameOf(root) {
 // ------------------------------------------------------------------ contact landmarks (per character, from its mesh)
 
 const MARKS = new Map();
+// A character can clasp both hands behind him in his signature idle.
+// Measure his back in the same unencumbered stance used during contact.
+const neutral = m => samplePose(m.real.inner.clip?.('idle'));
 /**
  * Queue (engine/idle-warm.js: the walkthrough's still screens) the contact landmarks of every body in `units` — one
  * task per character: the measure walks a skinned mesh's every vertex (~10 ms), the first knife kill's frame otherwise.
@@ -150,7 +155,7 @@ export function contactMarks(m) {
   const keep = capturePose(m), body = m._body?.();
   const bq = body?.quaternion.clone(), bp = body?.position.clone();
   if (body && body !== root) { body.quaternion.identity(); body.position.set(0, 0, 0); }
-  const idle = clipPose(m, 'idle', 0);
+  const idle = neutral(m);
   if (idle) { for (const [k, q] of idle.q) if (B[k]) B[k].quaternion.copy(q); if (idle.pelvis) B.pelvis.position.copy(idle.pelvis); }
   upd(root);
   const L = (n) => root.worldToLocal(wp(B[n]));
@@ -226,7 +231,7 @@ function pairFrame(world, rec, now) {
   const VM = contactMarks(vm), AM = contactMarks(am);
   if (!VM || !AM) return false;
   rec.vis ||= {};
-  if (vOn) victimBody(world, rec, vm, VB, VM, t);
+  if (vOn) victimBody(world, rec, vm, VB, VM, AM, t);
   if (aOn) attacker(world, rec, am, AB, AM, vm, VB, VM, t);
   if (vOn) victimHands(rec, vm, VB, am, AB, t);
   if (vOn) finish(vm);
@@ -250,7 +255,7 @@ function victimHeading(rec, t) {
   return lerpAngle(P.v.h, P.vh, ramp(t, 0, Math.max(0.08, rec.close)));
 }
 
-function victimBody(world, rec, m, B, M, t) {
+function victimBody(world, rec, m, B, M, AM, t) {
   const P = rec.plan, H = rec.hit, root = m.root, body = m._body?.();
   const behind = rec.side === 'behind';
   // the mixer's pose as the sim placed him (after the hit: the corpse clip at the corpse spot): the end of the fall
@@ -261,7 +266,6 @@ function victimBody(world, rec, m, B, M, t) {
   const gun = m.real.inner.weapon, gunW = gun?.visible !== false ? gun?.matrixWorld.clone() : null;
   if (gun && gunW && (!rec.vis.gunRel || t < rec.close - 0.16)) {
     rec.vis.gunRel = B.spine_03.matrixWorld.clone().invert().multiply(gunW);
-    rec.vis.gunRelP = B.pelvis.matrixWorld.clone().invert().multiply(gunW);
   }
   // he is drawn where he was held (the sim moved a pitched-forward corpse ahead at the hit)
   const out = behind ? 0 : ramp(t, H + 0.28, H + KK.frontEnd - 0.04);
@@ -275,26 +279,91 @@ function victimBody(world, rec, m, B, M, t) {
   }
   const F = frameOf(root);
   // standing base: his idle (from the grab on); before it, his own clip
-  const idle = clipPose(m, 'idle', 0);
+  const idle = neutral(m);
   const wb = t >= H ? 1 : ramp(t, rec.close - 0.16, rec.close - 0.02);
   if (idle && wb > 1e-3) mixPose(m, idle, wb, m._guard);
   upd(root);
   const g = ramp(t, rec.close - 0.06, rec.close + 0.1);                 // grabbed
-  if (behind) victimBehind(world, rec, m, B, M, F, t, g, L);
+  if (behind) victimBehind(world, rec, m, B, M, AM, F, t, g, L);
   else victimFront(world, rec, m, B, M, F, t, g, L, out);
   const rel = rec.vis.gunRel;
   if (gun && gunW && rel && gun.parent) {
     upd(root);
-    // slung: carried by his chest; a man doubled over lets it swing (half way to where his hips would carry it)
-    let Wc = B.spine_03.matrixWorld.clone().multiply(rel);
-    if (!behind && rec.vis.gunRelP) Wc = blendM(Wc, B.pelvis.matrixWorld.clone().multiply(rec.vis.gunRelP), 0.6);
-    const k = t < H ? 0 : behind ? ramp(t, H + 0.78, H + KK.behindEnd) : out;
+    const Wc = B.spine_03.matrixWorld.clone().multiply(rel);
+    const slip = releaseGun(Wc, F, B, M, root, t, rec, world, m.real.inner.weaponName);
+
+    const k = ramp(t, H + 0.55, H + (behind ? KK.behindEnd : KK.frontEnd));
     const Wt = k > 0 ? blendM(Wc, gunW, k) : Wc;
     gun.parent.updateWorldMatrix(true, false);
     Wt.premultiply(gun.parent.matrixWorld.clone().invert()).decompose(gun.position, gun.quaternion, gun.scale);
     gun.updateMatrixWorld(true);
+    m.real.inner.portrait?.updateSling?.(1 - slip);
   }
 }
+// Let the stock slip off the shoulder before the long barrel rolls
+// down alongside the fallen guard. Keep the two motions separate,
+// particularly for a close-range grab with almost no step-in time.
+function releaseGun(Wc, F, B, M, root, t, rec, world, weapon) {
+  const behind = rec.side === 'behind';
+  const start = behind ? 0 : rec.close * 0.21;
+  const clear = behind ? 0.23 * rec.close + 0.115 : rec.close + 0.062;
+  const slip = ramp(t, start, clear);
+  const rotate = ramp(t, clear * 0.66, clear + 0.39);
+  const loose = ramp(t, clear, clear + 0.46);
+  const slide = ramp(t, clear * 0.5, clear + 0.29);
+  const axis = F.u.clone().addScaledVector(F.l, -0.26).addScaledVector(F.f, 0.14).normalize();
+  const across = F.f.clone().cross(axis).normalize();
+  const upright = new Matrix4().makeBasis(across, axis.clone().cross(across), axis);
+  const landing = F.f.clone().addScaledVector(F.l, behind ? -0.14 : -0.19).normalize();
+  const x = F.l.clone().negate().cross(landing).normalize();
+  const down = new Matrix4().makeBasis(x, landing.clone().cross(x), landing);
+  const p = wp(B.pelvis)
+    .addScaledVector(F.l, -0.51)
+    .addScaledVector(F.f, behind ? -0.18 : -0.26);
+  const height = root.position.y + M.s3y - 0.07;
+  const ground = root.position.clone().addScaledVector(F.l, behind ? -0.68 : -0.84).addScaledVector(F.f, behind ? 0.38 : -0.32);
+  p.lerp(ground, slide);
+  const floor = world.groundY ? world.groundY(p.x, p.z) + (rec.v.y || 0) : root.position.y;
+  p.y = height + (floor + 0.05 - height) * loose;
+  const falling = blendM(upright, down, rotate).setPosition(p);
+  Wc.copy(blendM(Wc, falling, slip));
+  const arc = 4 * slip * (1 - slip);
+  Wc.setPosition(p.setFromMatrixPosition(Wc).addScaledVector(F.f, -0.06 * arc)
+    .addScaledVector(F.u, 0.05 * arc));
+  slipGun(Wc, F, 0.55 * slip + 0.45 * rotate);
+  if (behind && weapon === 'mp40') {
+    const palm = ramp(t, 0, 0.052) * (1 - ramp(t, 0.066, 0.16));
+    // Keep the MP40 magazine outboard until it has passed the wrist.
+    Wc.multiply(new Matrix4().makeRotationZ(-1.25 * palm));
+  }
+  return slip;
+}
+
+// Small offsets behind the coat and around the elbow (millimetres
+// along the guard's axes, rotation in local milliradians).
+const swing = [
+  [   0,    0,    0,    0,    0,    0],
+  [ -68,  210,   56, -168, -258, -160],
+  [  29,   99,  102, -318, -148, -373],
+  [  74,  -69,  206, -182,   28, -282],
+  [  60,  -57,  116, -128,  176, -224],
+  [   1,    5,   62,  -39,  203, -122],
+  [   0,    0,    0,    0,    0,    0],
+];
+function slipGun(gun, F, fraction) {
+  const k = fraction * (swing.length - 1), i = Math.min(Math.floor(k), swing.length - 2);
+  const a = swing[Math.max(i - 1, 0)], b = swing[i], c = swing[i + 1], d = swing[Math.min(swing.length - 1, i + 2)];
+  const t = k - i, s = t * t, r = s * t;
+  const key = j => 0.001 * (b[j] + 0.5 * (c[j] - a[j]) * t +
+    (a[j] - 2.5 * b[j] + 2 * c[j] - 0.5 * d[j]) * s + 0.5 * (3 * (b[j] - c[j]) + d[j] - a[j]) * r);
+  const offset = new Vector3().setFromMatrixPosition(gun)
+    .addScaledVector(F.f, key(0)).addScaledVector(F.u, key(1)).addScaledVector(F.l, -key(2));
+  const spin = new Vector3(key(3), key(4), key(5));
+  const angle = spin.length();
+  if (angle) gun.multiply(new Matrix4().makeRotationAxis(spin.normalize(), angle));
+  gun.setPosition(offset);
+}
+
 function blendM(A, Z, k) {
   const pa = new Vector3(), qa = new Quaternion(), sa = new Vector3(), pz = new Vector3(), qz = new Quaternion(), sz = new Vector3();
   A.decompose(pa, qa, sa); Z.decompose(pz, qz, sz);
@@ -303,17 +372,17 @@ function blendM(A, Z, k) {
 const lerpRot = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 /** Planted-feet leg IK with the pelvis moved to `pel` (world), knees bending forward. */
-function legsTo(m, B, F, feet, w = 1) {
+function legsTo(m, B, F, feet, lead = 0.12) {
   for (const s of ['l', 'r']) {
     const th = B['thigh_' + s], ca = B['calf_' + s], fo = B['foot_' + s];
     const f = feet[s];
-    const pole = wp(ca).addScaledVector(F.f, 0.6).addScaledVector(F.l, s === 'l' ? 0.12 : -0.12);
-    limbIK(m, th, ca, fo, f.p, pole, w, f.q);
+    const pole = wp(ca).addScaledVector(F.f, 0.6).addScaledVector(F.l, s === 'l' ? lead : -0.12);
+    limbIK(m, th, ca, fo, f.p, pole, 1, f.q);
   }
 }
 const feetOf = (B) => ({ l: { p: wp(B.foot_l), q: wq(B.foot_l) }, r: { p: wp(B.foot_r), q: wq(B.foot_r) } });
 
-function victimBehind(world, rec, m, B, M, F, t, g, L) {
+function victimBehind(world, rec, m, B, M, AM, F, t, g, L) {
   const H = rec.hit, E = rec.dur;
   const s = ramp(t, H + 0.02, H + 0.3);         // cut: knees give, he sags back against him
   const k = ramp(t, H + 0.26, H + 0.6);          // let go: down onto his knees
@@ -323,19 +392,28 @@ function victimBehind(world, rec, m, B, M, F, t, g, L) {
   const rel = ramp(t, E - 0.04, E + 0.16);       // the attacker lets go
   const back = F.l.clone();                       // + about his left axis = pitch forward / down
   const feet = feetOf(B);
-  // pelvis: sag (down, back into the attacker), then the kneel over his planted feet
-  if (s > 0 || k > 0) {
+  // Match shoulder heights by bending the victim's knees for a shorter
+  // attacker. The Marine can get his forearm around a tall guard this way.
+  const duck = clamp(0.175 + M.s3y - AM.s3y, 0, 0.221) * ramp(t, rec.close - 0.205, rec.close + 0.015);
+  if (s > 0 || k > 0 || duck > 0) {
     const p0 = wp(B.pelvis), thigh = wp(B.thigh_l).distanceTo(wp(B.calf_l)), shin = wp(B.calf_l).distanceTo(wp(B.foot_l));
     const mid = feet.l.p.clone().lerp(feet.r.p, 0.5);
-    const sag = p0.clone().addScaledVector(F.u, -0.15 * s).addScaledVector(F.f, -0.035 * s);
-    const kneel = mid.clone().addScaledVector(F.f, shin * 0.72);
-    kneel.y = Math.min(feet.l.p.y, feet.r.p.y) - 0.04 + thigh * 0.98;
+    const sag = p0.clone().addScaledVector(F.u, -0.15 * s - duck).addScaledVector(F.f, 0.042 * s);
+    // Tuck both feet to a common line under the heels. In the staggered
+    // idle stance one knee would pivot below ground and kick the attacker.
+    const end = mid.clone().addScaledVector(F.f, 0.217);
+    for (const side of ['l', 'r']) {
+      const foot = end.clone().addScaledVector(F.l, side === 'l' ? 0.105 : -0.105).addScaledVector(F.u, 0.085);
+      feet[side].p.lerp(foot, k);
+    }
+    const kneel = end.clone().addScaledVector(F.f, shin * 0.86).addScaledVector(F.u, thigh * 0.97 + 0.035);
     setPelvisWorld(m, B, sag.lerp(kneel, k));
     // the feet go onto their toes as the shins come down (plantar flexion about his left axis)
     if (k > 0) for (const sd of ['l', 'r']) feet[sd].q = new Quaternion().setFromAxisAngle(back, 1.05 * k).multiply(feet[sd].q);
     legsTo(m, B, F, feet);
   }
   // torso: arched back while the head is pulled back; slumps after the cut, folds forward on his knees
+  turn(m, B.spine_01, F.f, -0.12 * ramp(t, rec.close - 0.20, rec.close - 0.01) * (1 - rel));
   const arch = -0.07 * g * (1 - rel), slump = 0.05 * s + 0.16 * k;
   turn(m, B.spine_01, back, slump * 0.5);
   turn(m, B.spine_02, back, arch + slump * 0.7);
@@ -344,16 +422,16 @@ function victimBehind(world, rec, m, B, M, F, t, g, L) {
   const loll = ramp(t, E - 0.02, E + 0.25);     // released: the head drops
   turn(m, B.neck_01, back, -0.22 * pull + 0.35 * loll);
   turn(m, B.Head, back, -0.26 * pull + 0.3 * loll);
-  // pulled back onto the attacker's left shoulder: his head tilts to his left (the right of his throat bared)
-  turn(m, B.neck_01, F.f, -0.12 * pull);
-  turn(m, B.Head, F.f, -0.16 * pull);
+  // Keep the brim inside the crook of the left elbow during the pull.
+  turn(m, B.neck_01, F.f, 0.01 * pull);
+  turn(m, B.Head, F.f, 0.03 * pull);
   // the fall: everything above the knees rotates forward about the knee line (toward where his corpse will lie: ahead,
   // or a clear diagonal), the shins stay on the ground
   if (f > 0) {
     const fh = rec.plan.fall ?? rec.plan.v.h, fl = new Vector3(Math.sin(fh), 0, -Math.cos(fh));
     const kl = wp(B.calf_l), kr = wp(B.calf_r), pivot = kl.clone().lerp(kr, 0.5);
     const keep = ['calf_l', 'foot_l', 'calf_r', 'foot_r'].map((n) => [n, wq(B[n])]);
-    const R = new Quaternion().setFromAxisAngle(fl, f * 1.42);
+    const R = new Quaternion().setFromAxisAngle(fl, f * 1.27);
     const pp = wp(B.pelvis).sub(pivot).applyQuaternion(R).add(pivot);
     setPelvisWorld(m, B, pp);
     setWQ(m, B.pelvis, R.clone().multiply(wq(B.pelvis)));
@@ -371,15 +449,20 @@ function victimFront(world, rec, m, B, M, F, t, g, L, out) {
   const feet = feetOf(B);
   if (d > 0) {
     const p0 = wp(B.pelvis);
-    setPelvisWorld(m, B, p0.addScaledVector(F.u, -0.07 * d).addScaledVector(F.f, -0.07 * d));
+    setPelvisWorld(m, B, p0.addScaledVector(F.u, -0.13 * d).addScaledVector(F.f, -0.235 * d));
     legsTo(m, B, F, feet);
   }
-  const flinch = 0.05 * g;
-  turn(m, B.spine_01, fwd, flinch + 0.22 * d);
-  turn(m, B.spine_02, fwd, flinch + 0.26 * d);
-  turn(m, B.spine_03, fwd, 0.2 * d);
-  turn(m, B.neck_01, fwd, 0.1 * g + 0.12 * d);
-  turn(m, B.Head, fwd, 0.08 * g + 0.22 * d);
+  // Offset the two heads before they meet. Let the knees and hips give
+  // on impact and fold diagonally, leaving room for the attacker's head.
+  const evade = ramp(t, rec.close - 0.19, rec.close - 0.015);
+  turn(m, B.spine_01, F.f, -(0.27 + 0.18 * d) * evade);
+  turn(m, B.neck_01, F.f, -0.10 * evade);
+  const flinch = 0.005 * g;
+  turn(m, B.spine_01, fwd, flinch + 0.1 * d);
+  turn(m, B.spine_02, fwd, flinch + 0.1 * d);
+  turn(m, B.spine_03, fwd, 0.08 * d);
+  turn(m, B.neck_01, fwd, 0.095 * g + 0.02 * d);
+  turn(m, B.Head, fwd, 0.065 * g + 0.10 * d);
   // pushed off the blade: the death clip (a crumple, then the fall back) takes over from here
   if (L && out > 0) writeBlend(m, B, snap(B), L, out);
 }
@@ -389,21 +472,34 @@ function victimHands(rec, vm, VB, am, AB, t) {
   const H = rec.hit, c = rec.close;
   const behind = rec.side === 'behind';
   const w = behind ? ramp(t, c - 0.06, c + 0.2) * (1 - ramp(t, H + 0.06, H + 0.36))
-    : ramp(t, c - 0.06, c + 0.18) * (1 - ramp(t, H + 0.25, H + 0.45));
+    : ramp(t, c + 0.015, c + 0.235) * (1 - ramp(t, H + 0.08, H + 0.23));
   if (w <= 1e-3) return;
   const F = frameOf(vm.root);
   const fore = (s, k) => wp(AB['lowerarm_' + s]).lerp(wp(AB['hand_' + s]), k);
-  // from behind: left hand on the arm over his mouth, right on the knife arm's wrist; from the front: both on the
-  // knife arm (left on the wrist, right on the forearm), clutching it as it goes in
-  const tl = behind ? fore('l', 0.55) : fore('r', 0.8);
-  const tr = behind ? fore('r', 0.6) : fore('r', 0.45).addScaledVector(F.l, -0.04);
-  for (const [s, tgt] of [['l', tl], ['r', tr]]) {
+  // Each hand braces against the nearest forearm. Project the grip
+  // direction across that forearm and put the palm on the outer surface.
+  for (const s of ['l', 'r']) {
+    const left = s === 'l', side = left ? 1 : -1;
+    const arm = behind ? s : (left ? 'r' : 'l');
+    const centre = fore(arm, behind ? (left ? 0.55 : 0.6) : (left ? 0.13 : 0.6));
+    const axis = fore(arm, 1).sub(fore(arm, 0)).normalize();
+    const surface = F.l.clone().multiplyScalar(side * (behind ? 0.8 : 0.72)).addScaledVector(F.u, behind ? -0.25 : 0.35)
+      .addScaledVector(F.f, behind ? 0.56 : -0.92).projectOnPlane(axis).normalize();
+    const palm = handQ(VB, s, F.u.clone().addScaledVector(F.f, 0.16), surface.clone().negate());
+    const wrist = centre.addScaledVector(surface, behind ? 0.11 : (left ? 0.148 : 0.14)).sub(palm.off.applyQuaternion(palm.q));
     const ua = VB['upperarm_' + s], la = VB['lowerarm_' + s], ha = VB['hand_' + s];
-    const side = s === 'l' ? 1 : -1;
-    const pole = wp(ua).addScaledVector(F.l, 0.35 * side).addScaledVector(F.u, -0.45).addScaledVector(F.f, -0.1);
-    // the palm (not the wrist) on the forearm
-    const palm = wp(ha).lerp(wp(VB['middle_01_' + s] || ha), 0.55).sub(wp(ha));
-    limbIK(vm, ua, la, ha, tgt.clone().sub(palm.multiplyScalar(0.8)), pole, w);
+    const pole = wp(ua).addScaledVector(F.l, 0.52 * side).addScaledVector(F.u, -0.46).addScaledVector(F.f, !behind && !left ? -0.2 : 0.19);
+    if (behind) {
+      limbIK(vm, ua, la, ha, wrist, pole, w, palm.q);
+    } else {
+      // Hands rise close to the chest before reaching over the knife arm.
+      const lift = ramp(w, 0.05, 0.72), reach = ramp(w, 0.33, 1);
+      const p = wp(ha), aim = p.clone().lerp(wrist, reach);
+      aim.y = p.y + (wrist.y - p.y) * lift;
+      aim.addScaledVector(F.f, -0.11 * 4 * w * (1 - w));
+      if (left && t > H) aim.addScaledVector(F.l, 0.077 * 4 * w * (1 - w));
+      limbIK(vm, ua, la, ha, aim, pole, ramp(w, 0, 0.35), wq(ha).slerp(palm.q, lift));
+    }
   }
 }
 
@@ -425,14 +521,31 @@ function attacker(world, rec, m, B, M, vm, VB, VM, t) {
   const P = rec.plan, root = m.root, c = rec.close, H = rec.hit, E = rec.dur;
   const behind = rec.side === 'behind';
   const vis = rec.vis;
+  // The turning soldier's far boot and helmet swing across the path of
+  // a short side approach. Give the turn its room before the final step.
+  // Use the same checked arc and contact time as the simulation.
+  const bearing = behind ? Math.atan2(P.v.z-P.from.z, P.v.x-P.from.x) : P.vh;
+  const delta = Math.atan2(Math.sin(bearing-P.v.h),Math.cos(bearing-P.v.h));
+  const across = ramp(Math.abs(delta), 0.24, behind ? 0.94 : 1.32);
+  const phase = Math.min(1,t/c);
+  const advance = t * (1 - across * (behind ? -0.4 : 0.86) * (1-phase));
+  if (across && t < c) {
+    const place = stepAt(P,advance);
+    root.position.x += (place.x-root.position.x)*across;
+    root.position.z += (place.z-root.position.z)*across;
+    root.rotation.y = lerpRot(root.rotation.y, headingToRotY(place.h), across);
+    upd(root);
+  }
   // weight of the whole overlay over his own clip: in at the start, out after the action (quicker once he walks off:
   // his feet leave their contact stance)
   if (t > E && vis.walkAt == null && (rec.a.path || rec.a._moving)) vis.walkAt = t;
-  const W = ramp(t, 0, 0.14) * (1 - ramp(t, E, E + KK.aOut)) * (vis.walkAt != null ? 1 - ramp(t, vis.walkAt, vis.walkAt + 0.1) : 1);
+  const W = ramp(t, 0, Math.min(0.14, c * 0.65)) * (1 - ramp(t, E, E + KK.aOut)) * (vis.walkAt != null ? 1 - ramp(t, vis.walkAt, vis.walkAt + 0.1) : 1);
   const vF = frameOf(vm.root);
   // a deep pack on the victim's back (or webbing on either chest) keeps him a little further off than the sim's
   // contact distance: drawn back along the line, leaning over it
-  const need = behind ? (-VM.backZ) + M.chestZ + 0.005 : VM.chestZ + M.chestZ - 0.05;   // face to face: pressed in a little
+  const coat = /greatcoat|general_coat/.test(vm.real.inner.info?.outfit || '');
+  const need = behind ? -VM.backZ + M.chestZ + 0.005 + 0.5 * clamp(0.57 - M.arm, 0, 0.05)
+    : VM.chestZ + M.chestZ - (coat ? 0.04 : 0.05);
   const extra = clamp(need - P.dist, -0.08, 0.3);
   const wOff = ramp(t, 0, Math.max(0.06, c)) * (1 - ramp(t, E + 0.05, E + KK.aOut + 0.25)) * (vis.walkAt != null ? 1 - ramp(t, vis.walkAt, vis.walkAt + 0.3) : 1);
   const dir = new Vector3(P.to.x - P.v.x, 0, P.to.z - P.v.z).normalize();
@@ -450,8 +563,11 @@ function attacker(world, rec, m, B, M, vm, VB, VM, t) {
   const fwd = F.l.clone();              // + about his left axis = lean forward
   // feet: where the clip put them at the start of the step, and where the idle stance puts them at the contact spot
   const pre = capturePose(m);
-  const idle = clipPose(m, 'idle', 0);
-  if (idle) mixPose(m, idle, 1, m._guard);
+  const idle = neutral(m);
+  if (idle) {
+    mixPose(m, idle, 1, m._guard);
+    strikeStep(m.real.inner.clip('idle'), B);
+  }
   upd(root);
   // the idle stance at the contact spot (the step's end), carried over from where the root is drawn now
   const fin = new Vector3(P.to.x, 0, P.to.z).addScaledVector(dir, extra);
@@ -461,12 +577,17 @@ function attacker(world, rec, m, B, M, vm, VB, VM, t) {
   const qD = qFin.clone().multiply(wq(root).invert());
   const feetEnd = feetOf(B);
   for (const sd of ['l', 'r']) { feetEnd[sd].p.applyMatrix4(D); feetEnd[sd].q.premultiply(qD); }
-  if (world.groundY) for (const sd of ['l', 'r']) feetEnd[sd].p.y += world.groundY(feetEnd[sd].p.x, feetEnd[sd].p.z) - (fin.y - (rec.a.y || 0));
   // step targets: lead foot first, then the trail foot (lifted on an arc); after it, planted at the contact stance
+  // Keep the lead knee outside the other man's stance. Use the final
+  // heading even while the step is arcing around him.
+  const left = new Vector3(1, 0, 0).applyQuaternion(qFin), forward = new Vector3(0, 0, 1).applyQuaternion(qFin);
+  feetEnd.l.p.addScaledVector(left, behind ? 0.17 : 0.125).addScaledVector(forward, behind ? -0.21 : -0.19);
+  if (!behind) feetEnd.r.p.addScaledVector(forward, -0.285).addScaledVector(left, 0.165);
+  if (world.groundY) for (const sd of ['l', 'r']) feetEnd[sd].p.y += world.groundY(feetEnd[sd].p.x, feetEnd[sd].p.z) - (fin.y - (rec.a.y || 0));
   const step = Math.hypot(P.to.x - P.from.x, P.to.z - P.from.z) + Math.abs(extra) > 0.08;
   const feet = { l: { ...feetEnd.l }, r: { ...feetEnd.r } };
   if (step && t < c + 0.08) {
-    const kL = smooth(t / Math.max(0.05, c * 0.68)), kR = ramp(t, c * 0.3, c + 0.05);
+    const kL = smooth(advance / Math.max(0.05, c * 0.68)), kR = ramp(advance, c * 0.3, c + 0.05);
     for (const [sd, k] of [['l', kL], ['r', kR]]) {
       const a0 = vis.feet0[sd], a1 = feetEnd[sd];
       const p = a0.p.clone().lerp(a1.p, k).addScaledVector(F.u, KK.lift * Math.sin(Math.PI * clamp(k, 0, 1)));
@@ -480,26 +601,45 @@ function attacker(world, rec, m, B, M, vm, VB, VM, t) {
   const vRef = behind ? at(VB, 'Head', VM.mouth).y : wp(VB.upperarm_r).y;
   const tall = clamp(wp(B.upperarm_l).y - vRef - (behind ? 0.03 : 0.08), 0, 0.14) * ramp(t, c - 0.2, c + 0.05);
   const drop = 0.035 * ramp(t, c - 0.1, c + 0.05) + tall + 0.08 * sagFollow;
-  const hipsBack = behind ? 0 : 0.07 * ramp(t, c - 0.1, H - 0.1);
-  const pel = wp(B.pelvis).addScaledVector(F.u, -drop).addScaledVector(F.f, -hipsBack);
+  const meet = ramp(t, c - 0.18, c - 0.02);
+  const pel = wp(B.pelvis).addScaledVector(F.u, -drop);
+  if (!behind) {
+    // A winter coat carries its belt kit outside the wool. Keep space
+    // during the wind-up and close it as the guard rocks back.
+    const room = coat ? 0.04 * (1 - ramp(t, H - 0.095, H)) : 0;
+    pel.addScaledVector(F.f, -(0.015 + room) * meet).addScaledVector(F.l, 0.05 * meet);
+  }
+  if (behind && t < c) {
+    const point = new Vector3(root.position.x - P.v.x, 0, root.position.z - P.v.z).normalize();
+    // As the feet leave the narrower ready stance, hold the hips back
+    // until the lead knee has cleared the stock on the guard's shoulder.
+    pel.addScaledVector(point, (0.265 + 0.03 * across) * Math.sin(Math.PI * phase));
+  }
   setPelvisWorld(m, B, pel);
   rec.vis.drop = drop;
   // ---- hand targets on the victim's body as posed this frame
   const vRight = vF.l.clone().negate();
-  const wl = ramp(t, c - 0.2, c + 0.06) * (1 - ramp(t, E - 0.02, E + 0.2));
-  const wr = ramp(t, c - 0.22, c + 0.03) * (1 - ramp(t, E - 0.02, E + 0.22));
+  const wl = ramp(t, Math.max(c - 0.2, 0), c + (behind ? 0.10 : 0.06)) * (1 - ramp(t, E - 0.02, E + 0.2));
+  const wr = ramp(t, Math.max(c - 0.22, behind ? 0.002 : 0), c + (behind ? 0.145 : 0.03)) * (1 - ramp(t, E - 0.02, E + 0.22));
   const T = {};
   if (wl > 1e-3) {
     if (behind) {   // left palm over his mouth and chin, flat on his face, fingers across to his right
       const mouth = at(VB, 'Head', VM.mouth).lerp(at(VB, 'Head', VM.chin), 0.3);
       const hf = faceDir(VB, VM);
-      const reach = 1 - ramp(t, c - 0.08, c + 0.02);
-      T.l = { target: mouth.clone().addScaledVector(hf, 0.02).addScaledVector(vF.l, 0.2 * reach).addScaledVector(hf, 0.1 * reach),
-        fDir: vRight.clone().addScaledVector(F.u, 0.1), nDir: hf.clone().negate(), pole: [0.55, -0.35, -0.1] };
+      // Cup the jaw from below the brim, clearing the cheek before
+      // lifting the wrist away from the shoulder as he starts to fall.
+      const reach = 1 - ramp(t, c - 0.08, c + 0.072) + ramp(t, H + 0.005, E + 0.015);
+      const target = mouth.addScaledVector(vF.l, 0.335 * reach).addScaledVector(hf, 0.037 + 0.06 * Math.sin(Math.PI * reach))
+        .addScaledVector(F.u, (-0.13 + 0.09 * ramp(t, H + 0.215, H + 0.31)) * reach);
+      // Dip the elbow once the wrist is inside the brim. Lift it
+      // again as the jaw clears, before the guard's shoulders fall.
+      const bend = ramp(t, c + 0.08, H) * (1 - ramp(t, H + 0.075, H + 0.165));
+      T.l = { target, fDir: vRight.clone().addScaledVector(F.u, 0.43), nDir: hf.clone().negate(), pole: [1, -0.3 - 0.14 * bend, -0.03] };
     } else {        // left hand on his right collar, fingers over the shoulder
-      const col = wp(VB.clavicle_r || VB.upperarm_r).lerp(wp(VB.upperarm_r), 0.55).addScaledVector(F.u, 0.06).addScaledVector(vF.f, 0.06);
+      const col = wp(VB.clavicle_r || VB.upperarm_r).lerp(wp(VB.upperarm_r), 0.96)
+        .addScaledVector(F.u, 0.042).addScaledVector(vF.f, 0.142).addScaledVector(F.l, 0.085);
       const reach = 1 - ramp(t, c - 0.08, c + 0.02);
-      T.l = { target: col.addScaledVector(F.f, -0.18 * reach), fDir: F.u.clone().addScaledVector(F.f, 0.4), nDir: F.f.clone(), pole: [0.45, -0.5, -0.15] };
+      T.l = { target: col.addScaledVector(F.f, -0.18 * reach), fDir: F.u.clone().addScaledVector(F.f, 0.4), nDir: F.f.clone(), pole: [0.4, -0.5, -0.15] };
     }
     T.l.q = handQ(B, 'l', T.l.fDir, T.l.nDir);
     T.l.wrist = T.l.target.clone().sub(T.l.q.off.clone().applyQuaternion(T.l.q.q));
@@ -508,19 +648,26 @@ function attacker(world, rec, m, B, M, vm, VB, VM, t) {
   if (wr > 1e-3 && tipS) {
     const hq = wq(B.hand_r), hp = wp(B.hand_r), inv = hq.clone().invert();
     const tipOff = wp(tipS).sub(hp).applyQuaternion(inv);
-    const ax = wp(tipS).sub(gripS ? wp(gripS) : hp).applyQuaternion(inv).normalize();
-    const palmN = palmNormal(B, 'r').applyQuaternion(inv);
-    let tip, d, n, pole;
+    const blade = wp(tipS).sub(gripS ? wp(gripS) : hp);
+    const length = blade.length(), ax = blade.applyQuaternion(inv).normalize();
+    let tip, d, pole;
     if (behind) {
       const th = at(VB, 'neck_01', VM.throat);
       const hf = VM.neckFwd.clone().applyQuaternion(wq(VB.neck_01)).setY(0).normalize();
       // round his right side to the front of his neck: the tip set at the front of the throat, driven in at the hit
       // (into the front of the neck, angled in toward the spine), then drawn across it to his left
       const u = ramp(t, c - 0.04, H - 0.1), inn = ramp(t, H - 0.08, H), past = ramp(t, H + 0.01, H + 0.14);
-      d = vF.l.clone().addScaledVector(hf, -0.3).addScaledVector(F.u, -0.08).normalize();
+      d = vF.l.clone().addScaledVector(hf, -0.13).addScaledVector(F.u, -0.129).normalize();
       tip = th.clone().addScaledVector(d, -0.06 * (1 - inn) + 0.012 * inn).addScaledVector(vRight, 0.14 * (1 - u)).addScaledVector(hf, 0.08 * (1 - u))
-        .addScaledVector(vF.l, 0.05 * past);
-      n = vF.f.clone().negate().addScaledVector(F.u, -0.35);  // palm toward his throat (knuckles forward)
+        .addScaledVector(vF.l, -0.025 * past).addScaledVector(F.u, 0.030).addScaledVector(hf, 0.003);
+      // Lift the point over a raised collar when the guard buckles.
+      tip.addScaledVector(F.u, 0.030 * ramp(t, H, H + 0.068) * (1 - ramp(t, H + 0.12, H + 0.22)));
+      // Turn the point out around the grip before lowering the elbow.
+      // A vertical withdrawal would drag the knife down through the kit.
+      const withdraw = ramp(t, H + 0.045, H + 0.21);
+      tip.addScaledVector(d, -length);
+      d.applyAxisAngle(F.u, -1.15 * withdraw);
+      tip.addScaledVector(d, length).addScaledVector(hf, 0.042 * withdraw).addScaledVector(vRight, 0.13 * withdraw);
       pole = [-0.55, -0.3, -0.1];
     } else {
       // a low thrust in under his ribs from the attacker's right hip: the fist beside the bellies, the blade angled
@@ -529,28 +676,39 @@ function attacker(world, rec, m, B, M, vm, VB, VM, t) {
       const wind = ramp(t, c - 0.12, H - 0.16) * (1 - ramp(t, H - 0.12, H - 0.01)), inn = ramp(t, H - 0.05, H);
       d = F.f.clone().multiplyScalar(0.55).addScaledVector(F.u, 0.4).addScaledVector(F.l, 0.75).normalize();
       tip = belly.clone().addScaledVector(d, -0.2 * wind + 0.035 * inn - 0.03 * (1 - inn) * (1 - wind)).addScaledVector(F.u, -0.03 * (1 - inn));
-      n = F.l.clone().addScaledVector(F.u, 0.3);                 // palm inward (thumb up)
+      tip.addScaledVector(F.u, -0.016 * ramp(t, H, H + 0.046));
+      tip.addScaledVector(d, -0.065 * ramp(t, H + 0.13, H + 0.27));
       pole = [-0.4, -0.45, -0.3];
     }
-    const q = alignHand(ax, palmN, d, n);
-    T.r = { tip, q, pole, wrist: tip.clone().sub(tipOff.clone().applyQuaternion(q)), tipS };
+    // The grip runs from the little finger to the index finger.
+    // Use the elbow side of the forearm to pick the wrist roll about
+    // the blade. The old palm normal folded the wrist back on itself.
+    const heel = tipOff.clone().addScaledVector(ax, -length);
+    const grip = tip.clone().addScaledVector(d, -length);
+    const elbow = wp(B.upperarm_r).addScaledVector(F.f, 0.06).addScaledVector(F.l, -0.18).addScaledVector(F.u, -0.20);
+    const q = alignHand(ax, heel, d, grip.clone().sub(elbow));
+    const reserve = grip.clone().addScaledVector(d, -0.055);
+    T.r = { tip, q, pole, reserve, wrist: tip.clone().sub(tipOff.clone().applyQuaternion(q)), tipS };
   }
   // ---- lean (and turn the shoulders) until both hands reach their targets
   const reachLen = 0.97 * M.arm;
-  const short = () => Math.max(T.l ? wp(B.upperarm_l).distanceTo(T.l.wrist) - reachLen : 0, T.r ? wp(B.upperarm_r).distanceTo(T.r.wrist) - reachLen : 0);
+  const short = () => Math.max(T.l ? wp(B.upperarm_l).distanceTo(T.l.wrist) - reachLen : 0, T.r ? wp(B.upperarm_r).distanceTo(behind ? T.r.reserve : T.r.wrist) - reachLen : 0);
   const spineLean = (x) => { turn(m, B.spine_01, fwd, x * 0.3); turn(m, B.spine_02, fwd, x * 0.35); turn(m, B.spine_03, fwd, x * 0.35); };
-  // (face to face: his hips go back, the lean keeps his chest on the victim's)
-  let lean = behind ? (0.05 + extra * 0.6) * ramp(t, 0, c + 0.05) : 0.06 * ramp(t, 0, c + 0.05) + 2.4 * hipsBack;
+  // Stagger the heads laterally and lead with the shoulders. Reaching
+  // entirely by pitching the spine forced the skull through the helmet.
+  let lean = behind ? (0.07 + extra * 0.6) * meet : 0.02 * meet;
+  const reachScale = ramp(M.arm, 0.525, 0.60);
+  turn(m, B.spine_01, F.f, (behind ? 0.10 + 0.08 * reachScale : -0.22) * meet);
   spineLean(lean);
-  // shoulders forward round him first (clavicles protracted), then the lean
-  const hug = behind ? Math.max(wl, wr) : 0.5 * Math.max(wl, wr);
-  turn(m, B.clavicle_l, F.u, -0.3 * hug); turn(m, B.clavicle_r, F.u, 0.3 * hug);
+  const hug = (behind ? 1.45 : 0.7) * Math.max(wl, wr);
+  turn(m, B.clavicle_l, F.u, (behind ? -0.42 : -0.3) * hug);
+  turn(m, B.clavicle_r, F.u, (behind ? 0.47 : 0.3) * hug);
   // (the reach lean comes in with the hands, never ahead of them)
   let more = 0;
   for (let it = 0; it < 3 && (T.l || T.r); it++) {
     const over = short();
     if (over <= 0.004) break;
-    const dm = clamp(over / 0.5, 0, 0.52 - lean - more);
+    const dm = clamp(over / 0.5, 0, (behind ? 0.20 + 0.033 * (1 - reachScale) : 0.04) - lean - more);
     if (dm <= 1e-3) break;
     spineLean(dm); more += dm;
   }
@@ -569,11 +727,29 @@ function attacker(world, rec, m, B, M, vm, VB, VM, t) {
     turn(m, B.neck_01, F.f, 0.24 * hb); turn(m, B.Head, F.f, 0.18 * hb); turn(m, B.Head, F.u, -0.35 * hb);
     turn(m, B.neck_01, fwd, -0.12 * hb);
   }
-  legsTo(m, B, F, feet);
+  legsTo(m, B, F, feet, behind ? 0.12 : 0.56);
   const poleAt = (s, p) => wp(B['upperarm_' + s]).addScaledVector(F.l, p[0]).addScaledVector(F.u, p[1]).addScaledVector(F.f, p[2]);
-  if (T.l) limbIK(m, B.upperarm_l, B.lowerarm_l, B.hand_l, T.l.wrist, poleAt('l', T.l.pole), wl, T.l.q.q);
+  // Solve a curved path for each wrist before IK. Blending only the
+  // final bone rotations swept hands through the guard as the pose faded.
+  const reach = (s, target, w, q) => {
+    const a = B['upperarm_' + s], b = B['lowerarm_' + s], hand = B['hand_' + s];
+    const side = s === 'l' ? 1 : -1, arc = 4 * w * (1 - w);
+    const aim = wp(hand).lerp(target.wrist, w);
+    if (behind) {
+      const shoulder = wp(a);
+      const lift = ramp(w, 0, 0.54) * (1 - ramp(w, 0.52, 0.9));
+      aim.y += (Math.max(target.wrist.y, shoulder.y + 0.11) - aim.y) * lift;
+      aim.addScaledVector(F.l, side * arc * 0.21);
+      // Keep enough bend to pass the elbow around the helmet.
+      if (s === 'l') aim.sub(shoulder).clampLength(0, M.arm * (0.858 + 0.03 * reachScale)).add(shoulder);
+    } else {
+      aim.addScaledVector(F.l, side * arc * (s === 'l' ? 0.14 : 0.055)).addScaledVector(F.f, -0.14 * arc);
+    }
+    limbIK(m, a, b, hand, aim, poleAt(s, target.pole), ramp(w, 0, behind ? 0.15 : 0.3), wq(hand).slerp(q, w));
+  };
+  if (T.l) reach('l', T.l, wl, T.l.q.q);
   if (T.r) {
-    limbIK(m, B.upperarm_r, B.lowerarm_r, B.hand_r, T.r.wrist, poleAt('r', T.r.pole), wr, T.r.q);
+    reach('r', T.r, wr, T.r.q);
     rec.vis.tipErr = wp(T.r.tipS).distanceTo(T.r.tip);
   }
   // blend the whole overlay over his own clip (in at the start, from the last pose shown before the action: the stab

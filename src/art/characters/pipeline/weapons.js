@@ -73,6 +73,26 @@ export function twoBoneIK(a, b, c, target) {
   return wpos(c).distanceTo(target);
 }
 
+// The upright hold runs from little finger to index with the pommel
+// clear of the cuff. In a crawl the point follows the planted forearm.
+// Both are local to the fist, so turn between them with the actual
+// stance clip. A body-space blend pulled the knife through the thigh.
+const across = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.17, .08, 0));
+function seatKnife(h, w, low) {
+  const knuckle = h.bones.middle_01_r.position.y;
+  w.position.set(-.23 * knuckle, .805 * knuckle, -.002);
+  w.quaternion.copy(across);
+  if (low) {
+    const a = h._clipAct;
+    const t = a ? a.time / a.getClip().duration : 1;
+    const u = h._clipName === 'get_up' ? 1 - t : h._clipName === 'go_prone' ? t : 1;
+    const amount = THREE.MathUtils.smoothstep(u, .065, .43);
+    w.position.lerp(low.position, amount);
+    w.quaternion.slerp(low.rotation, amount);
+  }
+  w.updateMatrixWorld(true);
+}
+
 // equip(h, lib, name, {clip}) — attaches (and re-solves on every setAnim). Returns the weapon object.
 export function equip(h, lib, name, { clip = null } = {}) {
   if (!lib || !lib[name]) return null;
@@ -108,7 +128,26 @@ function solve(h, clipName) {
   h._wKey = pg ? (pg.hide ? 'hide' : 'pg:' + pg.hand) : 'std';   // weapon-handover.js: blend prone grip <-> other holds
   if (pg) {
     if (pg.hide) { w.visible = false; B.hand_r.add(w); return; }
-    B['hand_' + pg.hand].add(w); pg.local.decompose(w.position, w.quaternion, w.scale); w.updateMatrixWorld(true);
+    B['hand_' + pg.hand].add(w);
+    if (name === 'knife' && B.middle_01_r) {
+      h._wKey = 'std';
+      const low = w.userData.crawlGrip ||= {
+        position: new THREE.Vector3().setFromMatrixPosition(pg.local),
+        rotation: new THREE.Quaternion().setFromRotationMatrix(pg.local),
+      };
+      seatKnife(h, w, low);
+      if (!h._knifeRoll) {
+        h._knifeRoll = true;
+        h._post.push(() => {
+          if (h._clipName !== 'get_up' && h._clipName !== 'go_prone') return;
+          const blade = h.weapon;
+          if (blade?.visible && blade.userData.crawlGrip) seatKnife(h, blade, blade.userData.crawlGrip);
+        });
+      }
+      return;
+    }
+    pg.local.decompose(w.position, w.quaternion, w.scale);
+    w.updateMatrixWorld(true);
     return;
   }
   if (LONG.has(name)) {
@@ -121,7 +160,7 @@ function solve(h, clipName) {
     } else if (hold === 'drop') {
       w.visible = false;
     } else {   // sling over the right shoulder (muzzle up) or flat on the back (crawl/swim/carry)
-      if (stowBesidePack(h, w)) return;
+      if (stowBesidePack(h, w, hold)) return;
       const s3 = wpos(B.spine_03);
       if (hold === 'back') place(w, B.spine_03, s3.clone().addScaledVector(fwd, -0.17).addScaledVector(left, 0.05).addScaledVector(up, 0.02), left.clone().multiplyScalar(-1).addScaledVector(up, 0.35).normalize(), fwd.clone().negate());
       else place(w, B.spine_03, s3.clone().addScaledVector(fwd, -0.13).addScaledVector(left, -0.13).addScaledVector(up, -0.08), up.clone().addScaledVector(left, 0.18).addScaledVector(fwd, -0.12).normalize(), fwd.clone().negate());
@@ -129,6 +168,11 @@ function solve(h, clipName) {
   } else {
     const clips = HAND_CLIPS[name] || [];
     if (clipName && !clips.includes(clipName)) { w.visible = false; B.hand_r.add(w); return; }
+    if (name === 'knife' && B.middle_01_r) {
+      B.hand_r.add(w);
+      seatKnife(h, w);
+      return;
+    }
     const pr = palm(B, 'r');
     const z = wpos(B.hand_r).sub(wpos(B.lowerarm_r)).normalize();
     place(w, B.hand_r, pr, z, up);

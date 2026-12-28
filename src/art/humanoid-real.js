@@ -36,7 +36,7 @@ import { scoped, touch, sceneBytes, disposeScene } from '../engine/scoped-assets
 import { syringeWeapon } from './syringe-prop.js';
 import { chargeWeapon } from './demolition-charge.js';
 import { poseOncePerFrame } from '../engine/pose-frame.js';
-import { fitWeapon } from './field-arms.js';
+import { fitWeapon, releaseWeapons } from './field-arms.js';
 import { clearHeadCache } from './head-form.js';
 import { projectedBand, showPortrait } from './portrait.js';
 import { loadPortraitGrain } from './portrait-grain.js';
@@ -682,10 +682,7 @@ export function createRealHumanoid(opts = {}) {
           if (!m.userData.sharedGeometry) m.geometry.dispose();
           m.material.dispose();
         }
-        if (h.portrait?.weapons) for (const m of h.portrait.weapons.values()) {
-          m.geometry.dispose();
-          m.material.dispose();
-        }
+        releaseWeapons(h.portrait);
         if (h._kitBatched) unregisterKit(h._kitBatched);
         if (h.mixer) { h.mixer.stopAllAction(); h.mixer.uncacheRoot(h.object); }
         h.object.removeFromParent();

@@ -1,7 +1,7 @@
 Rig	Headgear	RawHeads	RawLength	RawTemple	RawNeck	Heads	Length	Temple	Neck	LOD2	LOD1	LOD0	Close	Shoulders	Samples	JawDelta	Review
 greenberet	beret	8.30	240	162	133	8.30	240	162	133	227	227	227	227	550	66	3.78	stature
-sniper	none	7.32	253	155	114	7.32	253	155	114	-	-	-	-	490	66	14.92	jaw weighting
-marine	watch_cap	7.24	251	162	109	7.24	251	162	109	180	180	180	182	501	66	10.89	jaw weighting
+sniper	none	7.32	253	155	114	7.32	253	155	114	-	-	-	-	490	66	6.46	check pose
+marine	watch_cap	7.24	251	162	109	7.24	251	162	109	180	180	180	182	501	66	3.06	check pose
 marine_diver	hood	7.00	259	204	184	7.00	259	204	184	-	-	-	-	502	66	0.00	hood included
 sapper	mk3	7.62	234	157	127	7.62	234	157	127	270	270	270	270	471	66	4.05	wide brim
 driver	camo_cap	7.38	249	160	139	7.38	249	160	139	200	200	200	201	474	66	5.84	check pose

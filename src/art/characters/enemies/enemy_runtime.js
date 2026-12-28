@@ -294,6 +294,10 @@ export function installRuntime(h, scratch, cache, lib) {
   const play = (name, o, src) => {
     sightline(h,name);
     const a = orig(name, o);
+    // A cut (spawn, transport or explicit pose) has already moved the
+    // skeleton. Do not float a root-space weapon from the last action
+    // for another quarter second after the hands have teleported.
+    if (a && o?.fade === 0 && name !== h._holdClip) h._ho = null;
     if (a) { h._holdClip = name; h._holdAction = a; h._requested = src; }
     return a;
   };

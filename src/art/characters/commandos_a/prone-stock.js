@@ -1,0 +1,255 @@
+// The authored prone clips carry the gun by the forward swivel. Keep
+// their barrel direction, lean and recoil. Fit both hands, the butt
+// and the right eye to the issued gun, with each elbow still braced.
+import { Euler, Matrix4, Quaternion, Vector3, MathUtils } from 'three';
+import { BoneGuard } from '../../pose-blend.js';
+import { wpos, wquat, setWorldQuat, rotWorld, twoBoneIKPole, handQuat } from './ca_ik.js';
+import { stockFor } from './shoulder-rig.js';
+
+const V = (...v) => new Vector3(...v);
+const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
+const Q = () => new Quaternion();
+const it = (v, q) => v.clone().applyQuaternion(q);
+const presets = {
+  driver: {
+    look: [.371, -.38, .621], stem: [-.642, .8, .42], arch: -.194, relief: 6, grip: 222,
+    right: [1.037, .712], left: [.14, -.667],
+  },
+  sniper: {
+    look: [-.049, -.336, .43], stem: [-.424, .8, .472], arch: -.148, relief: 23, grip: 151,
+    right: [.49, .735], left: [-.256, -.613],
+  },
+  marine: {
+    look: [.245, -.25, .43], stem: [-.627, .8, .598], arch: -.24, relief: 0, grip: 146,
+    right: [.65, .533], left: [-.024, -.39],
+  },
+  marine_diver: {
+    look: [.096, -.30, .43], stem: [-.941, .8, .66], arch: -.076, relief: 17, grip: 138,
+    right: [.65, .56], left: [-.009, -.787],
+  },
+};
+presets.driver_burns = presets.driver;
+const bones = ['spine_03', 'clavicle_l', 'clavicle_r', 'neck_01', 'Head',
+  'upperarm_r', 'lowerarm_r', 'hand_r', 'upperarm_l', 'lowerarm_l', 'hand_l'];
+
+function stockOrigin(h, fit, stock, bore) {
+  const b = h.bones, bind = h._shoulder;
+  const head = Q().setFromEuler(new Euler(...fit.look, 'YXZ')).premultiply(bore);
+  const neck = wquat(b.spine_03).multiply(bind.back).slerp(head, .61);
+  const from = it(bind.stem, neck).normalize();
+  const to = V(...fit.stem).normalize().applyQuaternion(bore);
+  const swing = Q().setFromUnitVectors(from, to);
+  setWorldQuat(b.neck_01, swing.multiply(neck).multiply(bind.neck));
+  setWorldQuat(b.Head, head.multiply(bind.head));
+  const eye = h._eyeInHead.clone().applyMatrix4(b.Head.matrixWorld);
+  return eye.sub(V(0, stock.sight[0], stock.sight[1] - fit.relief * .001).applyQuaternion(bore));
+}
+
+// Intersect the shoulder and wrist spheres with the plane of the
+// authored elbow. Their circles meet at two points. Pick the outer
+// one on each side so the forearms support the weight of the rifle.
+function brace(b, side, up, elbow, wrist, q) {
+  const arm = b['upperarm_' + side], fore = b['lowerarm_' + side], hand = b['hand_' + side];
+  const s = wpos(arm), f = wpos(fore), e = wpos(hand);
+  const dh = elbow.sub(s).dot(up), height = wrist.clone().sub(s).dot(up);
+  const r2 = Math.max(0, s.distanceToSquared(f) - dh * dh);
+  const t2 = Math.max(0, f.distanceToSquared(e) - (height - dh) ** 2);
+  const along = wrist.clone().sub(s).addScaledVector(up, -height);
+  const d = Math.max(.0001, along.length());
+  along.normalize();
+  const a = (r2 + d * d - t2) / (2 * d);
+  const outward = Math.sqrt(Math.max(1e-8, r2 - a * a));
+  const pole = s.addScaledVector(up, dh).addScaledVector(along, a);
+  pole.addScaledVector(along.cross(up), side === 'r' ? outward : -outward);
+  twoBoneIKPole(arm, fore, hand, wrist, pole, q);
+}
+
+// Wrist relative to the forward grip. The Thompson's pistol grip sits
+// behind the muzzle, with a wide drum just behind the curling fingers.
+function carryWrist(h, rifle) {
+  if (h._driverRig) return V(-.101, -.022, .187);
+  return V(-.034, -.066, rifle ? .391 : .246);
+}
+
+function carryStock(h, rifle, guard) {
+  const w = h.weapon, b = h.bones, diver = h.info.id === 'marine_diver';
+  const world = wquat(h.object);
+  const cant = h._driverRig ? [.016, .826, 3.086]
+    : rifle ? [.091, 1.013, 1.866] : diver ? [.182, .852, 1.517] : [.003, .911, 1.731];
+  if (!diver && !h._driverRig) {
+    // Bring the long barrel forward as the arm drops beside the hip.
+    const reach = wpos(b.hand_r).sub(wpos(b.pelvis)).dot(it(Z, world));
+    cant[1] -= (rifle ? .74 : .38) * (1 - MathUtils.smoothstep(reach, -.05, .36));
+  }
+  const look = Q().setFromEuler(new Euler(...cant, 'YXZ')).premultiply(world);
+  const wrist = wpos(b.hand_r), carry = carryWrist(h, rifle);
+  if (!rifle) {
+    const elbow = wpos(b.lowerarm_r);
+    for (const bone of [b.upperarm_r, b.lowerarm_r, b.hand_r]) guard.touch(bone);
+    const delta = h._driverRig ? V(-.025, .042, 0) : diver ? V(-.047, .017, .027) : V(-.023, .023, -.015);
+    const goal = wrist.add(delta.applyQuaternion(world));
+    twoBoneIKPole(b.upperarm_r, b.lowerarm_r, b.hand_r, goal, elbow);
+    wrist.copy(wpos(b.hand_r));
+  }
+  const grip = wrist.sub(carry.applyQuaternion(look));
+  const transform = new Matrix4().compose(grip, look, V(1, 1, 1));
+  transform.premultiply(w.parent.matrixWorld.clone().invert()).decompose(w.position, w.quaternion, w.scale);
+  w.updateMatrixWorld(true);
+}
+
+export function restStock(h) {
+  const fit = presets[h.info?.id], stock = stockFor(h);
+  if (!fit || !stock || !h._shoulder || !h.weapon?.visible) return;
+  const b = h.bones, w = h.weapon;
+  if (h._wKey === 'pg:r') carryStock(h, h.weaponName === 'no4_sniper', h._proneGuard || (h._proneGuard = new BoneGuard()));
+  let weight = 0;
+  for (const [a, clip] of h._acts) {
+    if ((clip === 'prone_aim' || clip === 'prone_shoot' || clip === 'prone_shoot_smg') && a.enabled && a.isScheduled()) weight += a.getEffectiveWeight();
+  }
+  if (!(weight > .001)) return;
+  const entering = h._wKey === 'pg:l';
+  const home = entering ? null : w.matrixWorld.clone();
+  const guard = h._proneGuard || (h._proneGuard = new BoneGuard());
+  const seen = h._restPose || (h._restPose = {});
+  for (const name of bones) {
+    guard.touch(b[name]);
+    (seen[name] || (seen[name] = Q())).copy(b[name].quaternion);
+  }
+  const up = it(Y, wquat(h.object)), L = wpos(b.lowerarm_l), R = wpos(b.lowerarm_r);
+  const bore = wquat(h.object);
+  if (entering) {
+    const turned = wquat(w);
+    const error = bore.angleTo(turned);
+    // The support hand rolls through its final degrees just before it
+    // takes the weight. Attenuate that roll while preserving recoil.
+    const settled = MathUtils.smoothstep(weight, .64, 1) / (1 + (error / .065) ** 2);
+    bore.slerp(turned, settled);
+  }
+  const x = it(X, bore), y = it(Y, bore), z = it(Z, bore);
+  rotWorld(b.spine_03, Q().setFromAxisAngle(x, fit.arch));
+  for (const [side, angles] of [['r', fit.right], ['l', fit.left]]) {
+    rotWorld(b['clavicle_' + side], Q().setFromAxisAngle(z, angles[0]));
+    rotWorld(b['clavicle_' + side], Q().setFromAxisAngle(y, angles[1]));
+  }
+  const origin = stockOrigin(h, fit, stock, bore);
+  const pose = new Matrix4().compose(origin, bore, V(1, 1, 1));
+  const trigger = V(...stock.trigger).multiplyScalar(.001).applyMatrix4(pose);
+  const grip = V(...stock.forearm).addScaledVector(Z, fit.grip).multiplyScalar(.001).applyMatrix4(pose);
+  const rq = handQuat(b, 'r', 1, z.clone().multiplyScalar(.55).addScaledVector(y, -.8), x);
+  const lq = handQuat(b, 'l', 1, z.clone().multiplyScalar(.7).addScaledVector(x, -.7), y);
+  if (h._driverRig) {
+    // Lower the wide sleeve cuffs beside the drum while the support
+    // hand closes on the Thompson's short vertical grip.
+    L.addScaledVector(up, -.031);
+    R.addScaledVector(up, -.014);
+  }
+  brace(b, 'r', up, R, trigger, rq);
+  brace(b, 'l', up, L, grip, lq);
+  if (weight < 1) {
+    // UnitModel already eases the Driver out of the prone pose over a
+    // short rise. A second full smoothstep snaps the chin up halfway.
+    let u = MathUtils.smoothstep(weight, 0, 1);
+    if (h._driverRig && h._clipName === 'get_up') u = MathUtils.lerp(weight, u, .113);
+    for (const name of bones) b[name].quaternion.slerp(seen[name], 1 - u);
+    b.spine_03.updateMatrixWorld(true);
+  }
+  if (entering) h.foreEndSlide = (fit.grip - stock.support) * .001;
+  (home || pose).premultiply(w.parent.matrixWorld.clone().invert()).decompose(w.position, w.quaternion, w.scale);
+  w.updateMatrixWorld(true);
+}
+
+// Transfer the weight to the support hand and slide the right wrist
+// back along the fore-end. The gun's hand-bone parent is changing, so
+// use the pose that will actually be drawn in the shared hand-over.
+function passStock(h, shown, phase) {
+  const fit = presets[h.info.id], stock = stockFor(h);
+  const b = h.bones, rifle = h.weaponName === 'no4_sniper';
+  const pose = h.object.matrixWorld.clone().multiply(shown);
+  const guard = h._proneGuard || (h._proneGuard = new BoneGuard());
+  const hand = carryWrist(h, rifle);
+  const end = V(...stock.trigger).multiplyScalar(.001);
+  const close = MathUtils.smoothstep(phase, .625, .945);
+  const start = hand.z;
+  h.handShift = phase * (end.z - start);
+  hand.lerp(end, close);
+  hand.z = start + h.handShift;
+  h.foreEndSlide = (fit.grip - stock.support) * .001;
+  const lift = 4 * phase * (1 - phase);
+  hand.x -= .041 * 4 * close * (1 - close);
+  hand.y -= .035 * 4 * close * (1 - close);
+  if (!rifle) {
+    hand.x -= .024 * lift;
+    hand.y -= .018 * lift;
+  }
+  const rising = h._clipName === 'get_up';
+  if (rifle || rising) {
+    hand.x -= .012 * lift;
+    hand.y -= .008 * lift;
+  }
+  if (rifle && phase > .6) {
+    // Interrupting a crawl can leave the shoulder further behind the
+    // breech. Slide the gun back with the hand before the elbow locks.
+    const pull = wpos(b.upperarm_r).applyMatrix4(pose.clone().invert()).sub(hand);
+    const extra = Math.min(.14 * lift, pull.length() - .47);
+    if (extra > 0) {
+      pull.setLength(extra * MathUtils.smoothstep(phase, .6, .76));
+      const shift = new Matrix4().makeTranslation(pull);
+      pose.multiply(shift);
+      shown.multiply(shift);
+    }
+  }
+  const support = V(...stock.forearm).addScaledVector(Z, fit.grip).multiplyScalar(.001);
+  support.x += (h._driverRig ? .031 : .012) * lift;
+  for (const s of ['r', 'l']) {
+    const arm = b['upperarm_' + s], fore = b['lowerarm_' + s], wrist = b['hand_' + s];
+    for (const bone of [arm, fore, wrist]) guard.touch(bone);
+    const target = (s === 'r' ? hand : support).applyMatrix4(pose);
+    const aim = s === 'r' ? target : wpos(wrist).lerp(target, MathUtils.smoothstep(phase, .10, .63));
+    const pole = wpos(fore).addScaledVector(it(X, wquat(h.object)), (s === 'r' ? -.28 : .19) * lift);
+    if (s === 'r' && (rifle || rising)) {
+      const q = Q().setFromRotationMatrix(pose);
+      pole.addScaledVector(V(-.14, -.16, 0).applyQuaternion(q), lift);
+    }
+    twoBoneIKPole(arm, fore, wrist, aim, pole);
+  }
+  h.stockPhase = phase;
+}
+
+export function holdsStock(h) {
+  return !!(h._shoulder && stockFor(h) && presets[h.info?.id]);
+}
+
+// Clear the shoulder before swinging the stock outward. The short
+// harpoon has a vertical magazine that needs extra room at the elbow.
+// Apply the same curve in reverse on the way back onto the ground.
+export function guideStock(h, shown, e, direction) {
+  const m = shown.elements, lift = 4 * e * (1 - e);
+  const rifle = h.weaponName === 'no4_sniper';
+  const p = direction > 0 ? e : 1 - e;
+  if (direction) {
+    m[12] += (rifle ? -.165 + .083 * p ** 3 + .2 * lift * p : -.18) * lift;
+    m[13] += (rifle ? .086 + .086 * p ** 3 + .175 * lift : .087 + .12 * lift) * lift;
+    m[14] += (rifle ? .083 + .895 * p ** 8 : .072 + .53 * p ** 8) * lift;
+    // Detach the butt from the cheek first. The hand-out starts
+    // immediately even if the next command interrupts a stance blend.
+    m[12] -= .125 * Math.sqrt(lift) * p ** 16;
+    // A direct rise has the elbow under the shoulder much sooner
+    // than moving back into a crawl. Clear the stock over the wrist.
+    if (h._clipName === 'get_up') m[14] += (rifle ? .447 : .4) * p * p * lift;
+  } else if (!rifle) {
+    m[12] -= (h._driverRig ? .409 : .294) * lift;
+    m[14] -= (h._driverRig ? .235 : .26) * lift;
+  }
+  // During the short blend between holds, a muzzle or sight can dip
+  // below the ground, even when both end poses clear it.
+  const pos = h.weapon.geometry?.attributes.position;
+  if (pos) {
+    let bottom = Infinity;
+    for (let i = 0; i < pos.count; ++i) {
+      const y = pos.getX(i) * m[1] + pos.getY(i) * m[5] + pos.getZ(i) * m[9] + m[13];
+      bottom = Math.min(bottom, y);
+    }
+    m[13] += Math.max(0, .001 - bottom);
+  }
+  if (direction) passStock(h, shown, p);
+}

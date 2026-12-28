@@ -5,11 +5,14 @@
 //  createCommando(tpl,lib,opts)  = charkit.createHumanoid + prone-aware deaths (die -> die_prone / dead -> dead_prone
 //                         when the last pose was prone) + stored anim name for the weapon rig
 //  equipCA(h, W, name)    = weapons.equip + per-frame long-gun SHOULDER RIG (butt in the shoulder pocket, bore along the
-//                         facing, cheek weld by neck/head CCD, right hand on the wrist of the stock, left hand under the
+//                         facing, cheek weld with a shared neck turn, right hand on the wrist of the stock, left hand under the
 //                         fore-end, pole-vector two-bone IK) instead of the setAnim-time pistol-style solve.
 import * as THREE from 'three';
 import { skinnedMinY } from '../skin-min.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { stockFor, shoulderLandmarks, mountStock } from './shoulder-rig.js';
+import { drawStock } from './draw-stock.js';
+import { restStock } from './prone-stock.js';
 import { drawArc } from '../pack-fit.js';
 import { loadAnimLibrary, createHumanoid } from '../pipeline/charkit.js';
 import { equip, HOLD, twoBoneIK } from '../pipeline/weapons.js';
@@ -89,6 +92,7 @@ export function createCommando(tpl, lib, opts = {}) {
   };
   const baseUpdate = h.update;
   h.update = (dt) => {
+    h._proneGuard?.restore();
     const q = h._queued, a = h._clipAct;
     if (q && a && a.time + dt * a.getEffectiveTimeScale() >= a.getClip().duration - 1e-4) {   // transition done: hand over
       h._queued = null; play(q.name, { ...q.o, fade: 0.1 });
@@ -96,15 +100,59 @@ export function createCommando(tpl, lib, opts = {}) {
     }
     baseUpdate(dt);
   };
+  measureShoulder(h);
+  return h;
+}
+
+function measureShoulder(h) {
   // eye (right) in Head-bone space, from the build's eye landmarks (Blender coords -> three: x, z, -y) and bind pose
   const info = h.info || {};
   if (info.eyeR) {
     const sk = Object.values(h.parts).find(p => p.isSkinnedMesh).skeleton;
     const i = sk.bones.findIndex(b => b.name === 'Head');
     const e = new THREE.Vector3(info.eyeR[0], info.eyeR[2], -info.eyeR[1]);
+    h._shoulder = shoulderLandmarks(sk, e);
     h._eyeInHead = e.applyMatrix4(sk.boneInverses[i]);
   }
-  return h;
+}
+
+// The Driver uses the second animation library, where UnitModel owns
+// stance changes. Observe its existing actions and keep that scheduler.
+export function equipDriverStock(h, clip) {
+  if (!h._driverRig) {
+    measureShoulder(h);
+    if (!h._shoulder) return;
+    h._driverRig = true;
+    h._acts = new Map();
+    if (h.animClip) {
+      const active = h.mixer.existingAction(h.clip(h.animClip));
+      if (active) {
+        h._clipName = h.animClip;
+        h._clipAct = active;
+        h._acts.set(active, h.animClip);
+      }
+    }
+    const update = h.update, set = h.setAnim;
+    h.update = dt => {
+      h._proneGuard?.restore();
+      update(dt);
+    };
+    h.setAnim = (name, options) => {
+      const action = set(name, options);
+      if (action) {
+        h._clipName = h.animClip || name;
+        h._clipAct = action;
+        h._acts.set(action, h._clipName);
+      }
+      if (h.weaponName === 'thompson') captureHome(h, h._clipName || name);
+      return action;
+    };
+    h._post.push(dt => {
+      if (h.weaponName === 'thompson' && h.weapon?.visible) weaponPost(h, dt);
+    });
+  }
+  h._home = null; h._homeBlend = null; h._wLast = null;
+  captureHome(h, clip || h.animClip || 'idle');
 }
 
 // ---------------- per-character grounding of lying clips ----------------
@@ -206,7 +254,7 @@ function captureHome(h, clipName) {
   // hold changed (sling <-> back): slide the gun over 0.3 s from where it was drawn last frame
   // The prone grip is already cross-faded by weaponHandover. Applying
   // another fade here leaves the rifle halfway through the pack.
-  if (h.info?.id === 'sniper' && prev && prev.parent !== w.parent) {
+  if (prev && prev.parent !== w.parent && (h._driverRig || h.info?.id === 'sniper' || h.weaponName === 'harpoon_gun' && isProneHold(clipName))) {
     h._homeBlend = null;
     return;
   }
@@ -239,6 +287,7 @@ function weaponPost(h, dt, ik) {
     if (h._home) h._twoHand = h._home.twoHand;   // the rig set it while aiming
     if (h._home && Hm) { setWorldMatrix(w, h._home.parent, Hm); if (!h._homeBlend) { w.matrix.copy(h._home.local); w.matrix.decompose(w.position, w.quaternion, w.scale); w.updateMatrixWorld(true); } w.visible = h._home.visible; }
     ik && ik(dt);
+    restStock(h);
   }
   h._wLast = relTo(S3, w);
 }
@@ -263,12 +312,17 @@ export function eyeElev(h) { if (!h._eyeInHead) return null; h.object.updateMatr
 export function aimRig(h, wa = 1, Hm = null) {
   const w = h.weapon;
   h.drawGrip = null;
+  h.foreEndSlide = 0;
   if (!w || !LONG.has(h.weaponName) || !(wa > 0)) {   // restore the authored fore-end socket for other holds
     if (w && w.userData._gl0 && w.userData.sockets.grip_l) { w.userData.sockets.grip_l.position.copy(w.userData._gl0); w.userData.sockets.grip_l.updateMatrixWorld(true); }
     h._rigMem = null; return false; }
   const B = h.bones, s = w.userData.sockets; rigBegin(h);
   const rq = wquat(h.object), F = V(0, 0, 1).applyQuaternion(rq), Up = V(0, 1, 0).applyQuaternion(rq), Lf = V(1, 0, 0).applyQuaternion(rq);
-  const pitch = THREE.MathUtils.degToRad(h.aimPitch || 0);
+  // The target vanishes on release. Keep the last sight line as the
+  // mixer fades the kneel track, instead of levelling in a single frame.
+  if (h._clipName === 'kneel_shoot') h._heldPitch = h.aimPitch || 0;
+  const lowering = h._clipName !== 'kneel_shoot' && h._aimClip === 'kneel_shoot';
+  const pitch = THREE.MathUtils.degToRad((lowering ? h._heldPitch : h.aimPitch) || 0);
   const D = F.clone().applyAxisAngle(Lf, -pitch).normalize();
   const sc = w.scale.x || 1;
   const y = Up.clone().addScaledVector(D, -Up.dot(D)).normalize(), x = new THREE.Vector3().crossVectors(y, D);
@@ -277,7 +331,17 @@ export function aimRig(h, wa = 1, Hm = null) {
   const gl0 = s.grip_l ? (w.userData._gl0 || (w.userData._gl0 = s.grip_l.position.clone())).clone() : null;
   // the support hand may hold anywhere on the fore-end: from grip_l back to FORE_MIN (weapon-local z) - the rig picks the
   // most forward point the left arm reaches after blading (real No.4 / harpoon holds sit 0.18-0.34 m ahead of the trigger)
-  const zMin = gl0 ? Math.min(gl0.z, FORE_MIN[h.weaponName] ?? gl0.z - 0.12) : 0;
+  const minimum = h._driverRig && h.weaponName === 'thompson' ? .185 : FORE_MIN[h.weaponName];
+  const zMin = gl0 ? Math.min(gl0.z, minimum ?? gl0.z - .12) : 0;
+  const stock = h._shoulder && gl0 && s.butt && stockFor(h);
+  if (stock) {
+    mountStock(h, stock, Qw, gl0, zMin);
+    h.headPitch = eyeElev(h);
+    if (wa < 0.999) blendRig(h, wa, Hm);
+    h.aimW = wa;
+    rigEnd(h);
+    return true;
+  }
   const place = (lift = 0) => {   // butt in the shoulder pocket (front of the joint between clavicle and humeral head)
     const pocket = wpos(B.upperarm_r).lerp(wpos(B.clavicle_r), 0.45).addScaledVector(F, 0.045).addScaledVector(Up, -0.005 + lift);
     const pos = pocket.clone().sub(butt.clone().multiplyScalar(sc).applyQuaternion(Qw));
@@ -348,19 +412,26 @@ function blendRig(h, wa, Hm) {
   // stock on its mount until the palm can reach round the pack.
   const slung = Hm && !h._home?.twoHand;
   const ease = THREE.MathUtils.smoothstep;
-  const packed = slung && h.info?.id === 'sniper' && h._home?.parent === B.spine_03;
+  const packed = slung && (h.info?.id === 'sniper' || h._driverRig) && h._home?.parent === B.spine_03;
   const t = packed ? ease(wa, .27, 1) : slung ? ease(wa, .23, 1) : wa;
   if (packed) Hm = B.spine_03.matrixWorld.clone().multiply(h._home.local);
   const gun = Hm ? blendM(Hm, Aim, t) : Aim;
   const q = wquat(h.object);
-  if (slung && !drawArc(h, gun, t)) {
+  const fitted = h._shoulder && stockFor(h);
+  const elbow = slung && fitted ? drawStock(h, gun, q, t) : null;
+  if (slung && !elbow && !drawArc(h, gun, t)) {
     const arc = V(-.159, -.034, .118).applyQuaternion(q).multiplyScalar(4*t*(1-t));
     gun.setPosition(new THREE.Vector3().setFromMatrixPosition(gun).add(arc));
   }
-  if (packed) {
+  if (packed && !elbow) {
     const slip = ease(wa,.145,.285) * (1-ease(t,0,.34));
     const out = V(-.117,0,-.009).applyQuaternion(wquat(B.spine_03)).multiplyScalar(slip);
     gun.setPosition(new THREE.Vector3().setFromMatrixPosition(gun).add(out));
+  }
+  if (h._driverRig && packed) {
+    const high = ease(t, .255, .475) * (1 - ease(t, .57, .78));
+    // Lift the drum over the crown as the sling comes forward.
+    gun.setPosition(V(0, .116 * high, 0).applyQuaternion(q).add(V().setFromMatrixPosition(gun)));
   }
   setWorldMatrix(w, B.spine_03, gun);
   h.drawGrip = [packed ? ease(wa,0,.27) : ease(wa, 0, .23), slung ? ease(t, .25, .81) : ease(wa, 0, .3)];
@@ -371,7 +442,7 @@ function blendRig(h, wa, Hm) {
     const a = B['upperarm' + side], b = B['lowerarm' + side], c = B['hand' + side];
     const hold = holds[i];
     const wrist = h.stockWrists?.[i];
-    if (wrist) {
+    if (wrist && !fitted) {
       const socket = new THREE.Vector3().setFromMatrixPosition(hold);
       hold.setPosition(socket.lerp(wrist, 1 - ease(wa, .68, 1)));
     }
@@ -385,6 +456,13 @@ function blendRig(h, wa, Hm) {
       palm.addScaledVector(V(-.169,-.09,-.02).applyQuaternion(q), 4*f*(1-f));
       pole.addScaledVector(V(-.3,-.1,0).applyQuaternion(q), f*(1-ease(wa,.38,.7)));
     }
+    if (h._driverRig && packed) {
+      const hand = i ? V(.032, -.024, 0) : V(-.028, -.062, -.01);
+      const shift = i ? ease(wa, .5, .7) * (1 - ease(wa, .85, .98))
+        : ease(wa, .06, .22) * (1 - ease(wa, .52, .66));
+      palm.addScaledVector(hand.applyQuaternion(wquat(w)), shift);
+    }
+    if (!i && elbow) pole.lerp(elbow, ease(wa, .18, .31));
     twoBoneIKPole(a, b, c, palm, pole, wquat(c).slerp(turn, f));
   }
 }

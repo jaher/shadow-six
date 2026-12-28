@@ -5,7 +5,8 @@
 //   2. elbows: each upper arm is re-aimed so the forearm's lowest vertex touches the ground (planted frames) or skims
 //      1.5 cm above it (reach frames, meta.contacts.el) - the forearm keeps its world orientation, so it stays flat
 //   3. legs: two-bone IK moves each ankle so the lowest leg / boot vertex touches the ground (knee plane kept)
-// Only pelvis.position and the arm / leg chains change; the result replaces the adapted clip in the template cache.
+// Transition clips also fit the spine and redistribute their internal keys over the original clip duration.
+// Only the adapted clip in the per-template cache changes.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { skinnedMinY } from './skin-min.js';
@@ -197,6 +198,9 @@ export function fitProneClip(tpl, clip, meta = {}, ratio = 1) {
   // arms reach so the palms stay on the ground (longer legs lift the shoulders; the authored UAL arms fall short)
   const HANDS = tr && !!(meta.contacts && meta.contacts.hd), HST = { pitch: 0, gap: 0 };
   const names = [...(HANDS ? ['spine_01'] : []), ...ARM, ...LEG].filter((k) => B[k]), EL = { l: [], r: [] }, Q = Object.fromEntries(names.map((k) => [k, new Float32Array(n * 4)])), P = new Float32Array(n * 3);
+  const pace = HANDS && B.Head && (clip.name === 'get_up' || clip.name === 'go_prone');
+  const focus = pace ? [B.Head, B.pelvis, B.hand_l, B.hand_r, B.ball_l, B.ball_r] : null;
+  const travel = pace ? [] : null;
   const par = B.pelvis.parent;
   for (let f = 0; f < n; f++) {
     poseAt(times[f]);
@@ -244,6 +248,7 @@ export function fitProneClip(tpl, clip, meta = {}, ratio = 1) {
         HST.pitch = Math.max(HST.pitch, pitch); HST.gap = Math.max(HST.gap, w.l * gap('l'), w.r * gap('r'));
       }
     }
+    if (travel) travel.push(focus.map(b => wp(b || B.Head)));
     for (const s of ['l', 'r']) EL[s].push(wp(B['lowerarm_' + s]));
     for (const k of names) B[k].quaternion.toArray(Q[k], f * 4);
     B.pelvis.position.toArray(P, f * 3);
@@ -252,17 +257,107 @@ export function fitProneClip(tpl, clip, meta = {}, ratio = 1) {
   //    trunk and forearm fits above) the planted elbow drifts 25-55 cm/s against the ground (review). Per planted run
   //    the elbow is pinned to its best-fit ground point (moving back at the root speed in clip space), reached by the
   //    scapula (clavicle) + upper-arm aim; the correction is eased across the reach frames in between.
-  if (meta.contacts && meta.contacts.el && !tr) pinElbows(S, clip, meta, times, EL, (f) => {
+  const fitted = (f) => {
     poseAt(times[f]);
     for (const k of names) B[k].quaternion.fromArray(Q[k], f * 4);
     B.pelvis.position.fromArray(P, f * 3); root.updateMatrixWorld(true);
-  }, (f) => { for (const k of names) B[k].quaternion.toArray(Q[k], f * 4); }, meta.loco && meta.groundSpeed ? meta.groundSpeed * ratio : 0);
+  };
+  if (meta.contacts && meta.contacts.el && !tr) pinElbows(S, clip, meta, times, EL, fitted,
+    (f) => { for (const k of names) B[k].quaternion.toArray(Q[k], f * 4); }, meta.loco && meta.groundSpeed ? meta.groundSpeed * ratio : 0);
+  if (clip.name === 'crawl_knife' && B.lowerarm_r && B.hand_r) {
+    // The planted elbow is the pivot. Keep the fist and point outside
+    // the jacket as the body advances past it on the return stroke.
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let f = 0; f < n; ++f) {
+      fitted(f);
+      const reach = wp(B.hand_r).sub(wp(B.lowerarm_r));
+      const yaw = Math.atan2(reach.x, reach.z);
+      const keep = 0.14;
+      rotKeep(B.lowerarm_r, _q.setFromAxisAngle(up, keep * Math.tanh(yaw / keep) - yaw), []);
+      B.lowerarm_r.quaternion.toArray(Q.lowerarm_r, f * 4);
+    }
+  }
   const repl = new Set([...names.map((k) => k + '.quaternion'), 'pelvis.position']);
   const tracks = clip.tracks.filter((t) => !repl.has(t.name));
   tracks.push(new THREE.VectorKeyframeTrack('pelvis.position', times, P));
   for (const k of names) tracks.push(new THREE.QuaternionKeyframeTrack(k + '.quaternion', times, Q[k]));
-  const out = new THREE.AnimationClip(clip.name, clip.duration, tracks);
+  const out = new THREE.AnimationClip(clip.name, clip.duration, travel ? paceTransition(times, travel, tracks) : tracks);
+  if (travel) fitSwing(S,travel,out.tracks);
   out.userData = { ...(clip.userData || {}), proneFit: { trunk: [Math.min(...d), Math.max(...d)].map((x) => +x.toFixed(3)),
     ...(HANDS ? { hands: { pitchDeg: +(HST.pitch * 180 / Math.PI).toFixed(1), gap: +HST.gap.toFixed(3) } } : null) } };
   return out;
+}
+
+// The planted-palm fit can release the spine in a single thirtieth of
+// a second. Preserve the solved poses and the clip endpoints, but share
+// the push-up time according to motion in the fitted skeleton. A foot
+// can travel twice as far as the head during the same interval. Keep a
+// 25 mm floor so small weight shifts do not get compressed to one tick.
+function paceTransition(times, travel, tracks) {
+  const first = 1, last = times.length-2, weights = [1, 1.25, .72, .72, .5, .5];
+  if (last<=first) return tracks;
+  const clock=times.slice();
+  let distance=0;
+  for (let i=first+1; i<=last; i++) {
+    let length=0;
+    for (const [j,scale] of weights.entries())
+      length=Math.max(length,scale*travel[i][j].distanceTo(travel[i-1][j]));
+    distance+=.025+length;
+    clock[i]=distance;
+  }
+  for (let i=first+1; i<last; i++) clock[i]=times[first]+(times[last]-times[first])*clock[i]/distance;
+  clock[last]=times[last];
+  // Fitted tracks already have all frames, but authored rotation tracks
+  // may omit redundant keys. Interpolate those before moving the knots.
+  return tracks.map(t=>{
+    if (t.times===times) { t.times=clock; return t; }
+    const dim=t.getValueSize(), values=new Float32Array(dim*times.length), it=t.createInterpolant();
+    for (let i=0;i<times.length;i++) values.set(it.evaluate(times[i]),dim*i);
+    return new t.constructor(t.name,clock,values);
+  });
+}
+
+// Catch the arc between keys when a leg swings under the body. Both
+// endpoints can be above ground while the rotating shin carries the toe
+// below it halfway through. Refit the shoe only on fast intervals, and
+// keep the added keys local to its three leg tracks.
+function fitSwing(S, travel, tracks) {
+  const B = S.B, clock = tracks[0].times;
+  const interp = tracks.filter(t=>t.name==='pelvis.position' || /^(pelvis|thigh|calf|foot|ball)(_[lr])?\.quaternion$/.test(t.name))
+    .map(t=>({ out:B[t.name.split('.')[0]][t.name.split('.')[1]], it:t.createInterpolant()}));
+  for (const [side,slot] of [['l',4],['r',5]]) {
+    const joints = ['thigh_', 'calf_', 'foot_'].map(s=>s+side);
+    const keys = joints.map(k=>tracks.find(t=>t.name===k+'.quaternion'));
+    if (keys.some(k=>!k)) continue;
+    const times = [], values = [[],[],[]];
+    const add = f=>{
+      times.push(clock[f]);
+      for (let j=0;j<3;j++) {
+        const q=keys[j].values, k=f*4;
+        values[j].push(q[k],q[k+1],q[k+2],q[k+3]);
+      }
+    };
+    add(0);
+    for (let i=1;i<clock.length;i++) {
+      const dist = travel[i][slot].distanceTo(travel[i-1][slot]);
+      const slices=dist>.089 ? Math.ceil(dist/.058) : 1;
+      for (let j=1;j<slices;j++) {
+        const time=THREE.MathUtils.lerp(clock[i-1],clock[i],j/slices);
+        for (const {out,it} of interp) out.fromArray(it.evaluate(time));
+        S.root.updateMatrixWorld(true);
+        const dy=CLEAR+.003-minOf(S,S.reg['leg_'+side]);
+        if (dy<=0) continue;
+        ankleBy(B,side,dy);
+        times.push(time);
+        for (let k=0;k<3;k++) B[joints[k]].quaternion.toArray(values[k],values[k].length);
+      }
+      add(i);
+    }
+    if (times.length===clock.length) continue;
+    const knots = new Float32Array(times);
+    for (let j=0;j<3;j++) {
+      keys[j].values = new Float32Array(values[j]);
+      keys[j].times = knots;
+    }
+  }
 }

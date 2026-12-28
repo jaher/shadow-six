@@ -5,11 +5,15 @@ import { GLTFLoader } from '../../../engine/glb-gzip.js'; // gzip-wrapped GLBs (
 import { keepEncodedImages } from '../../../engine/texture-memory.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { proneGrip } from '../prone-grips.js';
+import { equipDriverStock } from '../commandos_a/ca_runtime.js';
 import { stowBesidePack } from '../pack-fit.js';
 
 const LONG = new Set(['kar98k', 'mp40', 'mg34', 'mg42', 'no4_sniper', 'thompson', 'harpoon_gun']);
 // hold per clip for long guns (default 'sling'); pistols/knives/syringe/bombs are 'hand' while the clip uses them
 export const HOLD = { aim: 'aim', aim_up: 'aim', aim_down: 'aim', shoot: 'aim', rifle_shoot: 'aim', kneel_shoot: 'aim', reload: 'aim',
+  // Match UnitModel._wantWeapon when the same gun is equipped through
+  // a fall. A clip change must not put it back on a downed unit.
+  downed_fall: 'drop', downed_idle: 'drop', downed_crawl: 'drop', carried: 'drop', being_dragged: 'drop',
   // prone clips (crawl*, prone_*) are not listed: their hold is the hand grip of prone-grips.js (weapon in the hands)
   crouch_idle: 'sling', crouch_walk: 'sling', go_prone: 'back', get_up: 'back', die_prone: 'drop', dead_prone: 'drop', swim: 'back', swim_idle: 'back', dive: 'back',
   climb: 'back', drag: 'back', carry_idle: 'back', carry_walk: 'back', carry_barrel: 'back', die: 'drop', dead: 'drop', surrender: 'drop', handsup_held: 'drop' };
@@ -186,7 +190,7 @@ export function equip(h, lib, name, { clip = null } = {}) {
   if (!h._ikInstalled) {
     h._ikInstalled = true;
     h._post.push(() => {
-      if (!h.weapon || !h.weapon.parent) return;
+      if (!h.weapon || !h.weapon.parent || h._driverRig && h.weaponName === 'thompson') return;
       if (h._aimLong) { aimLong(h); return; }
       if (!h._twoHand) return;
       const t = wpos(h.weapon.userData.sockets.grip_l);
@@ -195,7 +199,9 @@ export function equip(h, lib, name, { clip = null } = {}) {
     const orig = h.setAnim;
     h.setAnim = (n, o) => { const a = orig(n, o); if (h.weapon) solve(h, h.animClip || n); return a; };   // hold of the clip that plays
   }
+  if (h._driverRig && name === 'thompson') clip ??= h.animClip;
   solve(h, clip);
+  if (name === 'thompson' && /^driver(?:_burns)?$/.test(h.info?.id)) equipDriverStock(h, clip);
   return w;
 }
 
@@ -217,6 +223,10 @@ function solve(h, clipName) {
   }
   if (LONG.has(name)) {
     const hold = HOLD[clipName] || 'sling';
+    if (hold === 'aim' && h._driverRig && name === 'thompson') {
+      h.object.add(w);
+      return; // the shared shoulder solver reads both fading actions
+    }
     if (hold === 'aim') {           // rework: shouldered every frame from the skeleton (not from the fading pose at setAnim)
       h.object.add(w); h._aimLong = true; h._twoHand = !!w.userData.sockets.grip_l; aimLong(h);
     } else if (hold === 'lowready') {

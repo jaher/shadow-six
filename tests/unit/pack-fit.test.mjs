@@ -146,3 +146,40 @@ for (const id of ['greenberet','sniper','driver','sapper']) {
     for (const mesh of kit.flat()) mesh.material.dispose();
   });
 }
+
+// The late Driver has just the medic bag on his right hip. The old
+// shoulder position cut the bottom of the stock off inside that bag,
+// which shares the pelvis skin with the trousers.
+test('the scarred Driver carries the Thompson clear of the medic bag and coat', async () => {
+  const id = 'driver_burns', gltf = await glb('commandos/' + id);
+  const lib = await library(false), kit = await glb('weapons/weapons_b');
+  const h = createHumanoid({ gltf, info:meta(gltf), _clipCache:new Map() }, lib);
+  assert.equal(fieldKit(h,id,null,null).length, 0, 'no additional field pack');
+  const root = kit.scene.getObjectByName('thompson');
+  equipB(h, { thompson:{root} }, 'thompson', {clip:'idle'});
+  const gun = probe(h.weapon);
+  const bodies = ['LOD0','LOD1','LOD2','headgear'].map(name => probe(h.parts[name]));
+  const down = ['downed_fall','downed_idle','downed_crawl','being_dragged','carried'];
+  for (const clip of down) {
+    h.setAnim(clip, {fade:0});
+    h.update(0);
+    assert.ok(!h.weapon.visible, 'unarmed during ' + clip);
+  }
+  const samples = Number(process.env.PACK_FIT_SAMPLES);
+  const duty = { idle:0, walk:.38, run:.59, climb:.5, stand_up:.17, crouch_idle:.21, drive:.34, sit:.29 };
+  for (const clip of samples ? lib.clips.keys() : Object.keys(duty)) {
+    const action = h.setAnim(clip, {fade:0});
+    action.paused = true;
+    if (!(clip in duty) && (h.weapon.parent !== h.bones.spine_03 || !h.weapon.visible)) continue;
+    assert.ok(h.weapon.visible && h.weapon.parent === h.bones.spine_03, 'slung in ' + clip);
+    for (let i = 0; i < (samples || 1); ++i) {
+      action.time = (samples ? i/samples : duty[clip]) * action.getClip().duration;
+      h.update(0);
+      h.object.updateMatrixWorld(true);
+      for (const [lod, body] of bodies.entries()) {
+        body.pose();
+        assert.ok(!crosses(body,gun), [id, clip, i, lod].join(' '));
+      }
+    }
+  }
+});

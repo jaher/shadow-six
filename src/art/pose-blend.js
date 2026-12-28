@@ -56,7 +56,12 @@ export function clipPose(model, name, t = 0, frac = false) {
   const h = model?.real?.inner;
   if (!h?.clip) return null;
   const n = (h.clipAlias && h.clipAlias[name]) || name;
-  const clip = h.clip(n);
+  return samplePose(h.clip(n), t, frac);
+}
+
+/** Pose from a specific adapted clip. Use for anatomical measurements
+ * that require the same neutral stance even on rigs with idle aliases. */
+export function samplePose(clip, t = 0, frac = false) {
   if (!clip) return null;
   let per = CACHE.get(clip);
   if (!per) CACHE.set(clip, (per = new Map()));

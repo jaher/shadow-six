@@ -1,7 +1,7 @@
 import { assert, test } from './lib.mjs';
 import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Matrix4, Ray, ShaderLib, Vector3 } from 'three';
 import { MeshBVH } from '../../vendor/three-mesh-bvh/index.module.js';
-import { actor } from '../../tools/characters/measure-heads.mjs';
+import { withActors, eachCast } from './actor-fixture.mjs';
 import { skinIslands } from '../../src/art/body-kit.js';
 
 function garments(g) {
@@ -26,7 +26,7 @@ function coat(g) {
 
 test('the 17 layered uniforms have one two-sided, continuously dyed coat at each scale', async () => {
   const series = prefix => Array.from({ length: 8 }, (_, i) => prefix + '_v0' + i);
-  for (const id of [...series('winter'), ...series('sentry'), 'general_schleper']) {
+  await eachCast([...series('winter'), ...series('sentry'), 'general_schleper'], async (actor, id) => {
     const h = await actor(id);
     assert.ok(h._hgMerged, id + ' packed headgear');
     for (const level of ['LOD0', 'LOD1', 'LOD2']) {
@@ -47,7 +47,7 @@ test('the 17 layered uniforms have one two-sided, continuously dyed coat at each
         assert.ok(shader.uniforms.s6Split.value + .03 < tail.box.min.y, label + ' waist seam');
       }
     }
-  }
+  });
 });
 
 function surface(m, component, below = Infinity) {
@@ -66,7 +66,7 @@ function surface(m, component, below = Infinity) {
   return new MeshBVH(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(xyz, 3)));
 }
 
-test('the Paris sentry has no exposed hoop at the waist after skinning', async () => {
+test('the Paris sentry has no exposed hoop at the waist after skinning', withActors(async actor => {
   const h = await actor('sentry_v05', 'm15', 'e9');
   h.setAnim('idle', { fade: 0, loop: true });
   for (let i = 0; i < 23; i++) h.update(1 / 60);
@@ -87,9 +87,9 @@ test('the Paris sentry has no exposed hoop at the waist after skinning', async (
     hits++;
   }
   assert.ok(hits >= 24);
-});
+}));
 
-test('the Paris coat clears both knees through walking, aiming and firing', async () => {
+test('the Paris coat clears both knees through walking, aiming and firing', withActors(async actor => {
   const h = await actor('sentry_v05', 'm15', 'e9');
   const m = h.parts.LOD0, g = m.geometry, [tail] = coat(g);
   const legs = garments(g).find(c => c.vertices.length > 400 && c.box.min.y < .45 && c.box.max.y > .77);
@@ -108,4 +108,4 @@ test('the Paris coat clears both knees through walking, aiming and firing', asyn
       assert.ok(!overlap, name + ' step ' + i);
     }
   }
-});
+}));

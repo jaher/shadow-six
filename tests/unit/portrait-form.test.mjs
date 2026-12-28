@@ -1,3 +1,4 @@
+import { withActors, eachCast } from './actor-fixture.mjs';
 import {profile} from '../../src/art/facial-relief.js';
 import {test,assert} from './lib.mjs';
 import {readFileSync} from 'node:fs';
@@ -241,15 +242,14 @@ test('short heads use their own lips and speech leaves the corners facing out',a
   }
 });
 
-test('returning from tactical reuses two fitted bodies, never live GPU buffers or stands',async()=>{
+test('returning from tactical reuses two fitted bodies, never live GPU buffers or stands', withActors(async actor => {
   const {showPortrait}=await import('../../src/art/portrait.js');
   const {clearHeadCache}=await import('../../src/art/head-form.js');
-  const {actor}=await import('../../tools/characters/measure-heads.mjs');
   const {peopleCurves}=await import('../../src/art/curved-mesh.js');
   const budget=peopleCurves.remaining;
   const units=[];
   for (const id of ['spy','tonino','sniper']) {
-    const h=await actor(id);
+    const h = await actor(id);
     h.setLOD('LOD0');
     const mesh=h.parts.LOD0;
     units.push({id,h,mesh,source:mesh.geometry});
@@ -293,21 +293,21 @@ test('returning from tactical reuses two fitted bodies, never live GPU buffers o
   assert.notEqual(enter(guest),second);
   leave(guest);
   clearHeadCache();
-});
+}));
 
 
 test('the Colonel and the thirteen uniformed moustaches follow the upper lip',async()=>{
   const {facialHair}=await import('../../src/art/face.js');
-  const {actor}=await import('../../tools/characters/measure-heads.mjs');
   const {characters}=JSON.parse(readFileSync(new URL('manifest.json',root)));
   const issued=Object.keys(characters).filter(k=>characters[k].face?.facialHair==='moustache');
   assert.equal(issued.length,13);
   const review=['colonel_bust','sapper','civ_tram_driver',...issued];
-  for(const id of [...review,'spy','sniper','winter_v03']){
-    const h=await actor(id), sh={uniforms:{},vertexShader:THREE.ShaderLib.standard.vertexShader};
+  await eachCast([...review,'spy','sniper','winter_v03'], async (actor, id) => {
+    const h = await actor(id);
+    const sh={uniforms:{},vertexShader:THREE.ShaderLib.standard.vertexShader};
     facialHair(sh,id,h.info.enemy);
     assert.equal(sh.uniforms.apron.value,+review.includes(id),id);
-    if(!review.includes(id))continue;
+    if(!review.includes(id))return;
     assert.equal(sh.uniforms.silver.value>.5,id==='colonel_bust');
     const {position:p,_mask:mask}=h.parts.LOD0.geometry.attributes;
     const [,z,y]=h.info.eyeL;
@@ -320,5 +320,5 @@ test('the Colonel and the thirteen uniformed moustaches follow the upper lip',as
       trapped++;
     }
     assert.ok(trapped>40,id);
-  }
+  });
 });

@@ -397,6 +397,7 @@ function victimInject(world, rec, m, B, M, t) {
     gun.parent.updateWorldMatrix(true, false);
     Wt.premultiply(gun.parent.matrixWorld.clone().invert()).decompose(gun.position, gun.quaternion, gun.scale);
     gun.updateMatrixWorld(true);
+    m.real.inner.portrait?.updateSling?.(1 - k);
   }
 }
 function blendM(A, Z, k) {

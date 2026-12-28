@@ -4,8 +4,9 @@
 // per seed: M31 mess tin on the Y-strap back, rolled Zeltbahn across the back of the belt, entrenching tool on the left
 // hip, helmet band (+ foliage sprigs), gas-cape pouch on the chest strap. Items are placed from the man's own skinned
 // surface (back / hip / helmet extents measured at spawn) and parented to spine_03 / pelvis / Head, so they follow
-// the animation. Budget: <= ~900 tris for all extras on one man, 1 shared material per item kind.
+// the animation. The tin, shelter roll and carrier use one material and three static mesh batches.
 import * as THREE from 'three';
+import { fieldItem } from './squad-carry.js';
 import { mulberry32 } from '../pipeline/variety.js';
 import { sessionCache, dataKey } from '../../../engine/asset-cache.js';
 import { geometryHash } from '../../../world/placement-visual.js';
@@ -14,18 +15,7 @@ const M = {};
 function mat(k) {
   if (M[k]) return M[k];
   const S = (c, ro, me = 0) => new THREE.MeshStandardMaterial({ color: new THREE.Color(...c), roughness: ro, metalness: me });
-  if (k === 'zelt') {   // splinter camo (Splittertarn-like, generic): angular patches + rain strokes
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-    g.fillStyle = '#8a8466'; g.fillRect(0, 0, 64, 64); const r = mulberry32(77);
-    for (const col of ['#5f6644', '#6e5a40', '#4d5a3c']) for (let i = 0; i < 5; i++) {
-      g.fillStyle = col; g.beginPath(); const x = r() * 64, y = r() * 64; g.moveTo(x, y);
-      for (let k = 0; k < 3; k++) g.lineTo(x + (r() - 0.5) * 40, y + (r() - 0.5) * 40); g.fill(); }
-    g.strokeStyle = '#3f4a33'; for (let i = 0; i < 40; i++) { const x = r() * 64, y = r() * 64; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 1, y + 5); g.stroke(); }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
-    M[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 });
-  }
-  else M[k] = { tin: S([0.075, 0.085, 0.06], 0.55, 0.3), steel: S([0.04, 0.04, 0.038], 0.5, 0.6), leather: S([0.018, 0.015, 0.012], 0.6),
-    wood: S([0.12, 0.07, 0.035], 0.7), band: S([0.02, 0.02, 0.018], 0.8), leaf: S([0.03, 0.05, 0.015], 0.85), leaf2: S([0.06, 0.07, 0.02], 0.85),
+  M[k] = { band: S([0.02, 0.02, 0.018], 0.8), leaf: S([0.03, 0.05, 0.015], 0.85), leaf2: S([0.06, 0.07, 0.02], 0.85),
     cape: S([0.07, 0.075, 0.055], 0.85) }[k];
   if (k === 'leaf' || k === 'leaf2') M[k].side = THREE.DoubleSide;
   return M[k];
@@ -61,12 +51,24 @@ function surfaceNow(root, inv) {
   const pts = [], v = new THREE.Vector3();
   root.traverse(o => {
     if (!o.isSkinnedMesh || !o.visible || !o.geometry.attributes._mask || o.name === 'headgear') return;
+    // SkinnedMesh.getVertexPosition already applies the bone transform.
     const n = o.geometry.attributes.position.count;
-    for (let i = 0; i < n; i += 2) { o.getVertexPosition(i, v); o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(inv); pts.push(v.x, v.y, v.z); }
+    for (let i = 0; i < n; i += 2) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(inv); pts.push(v.x, v.y, v.z); }
   });
   return pts;
 }
 const backZ = (P, y, hw = 0.07) => { let z = 0; for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i + 1] - y) < 0.025 && Math.abs(P[i]) < hw) z = Math.min(z, P[i + 2]); return z; };
+// The rifle stands on a diagonal across the middle of the back.
+// Sample the local cloth where the tin, roll and blade actually rest.
+function patchZ(P, x, y) {
+  let depth=-Infinity;
+  for (let i=0; i<P.length; i+=3) {
+    const a=Math.abs(P[i]-x), b=Math.abs(P[i+1]-y);
+    if (a>.084 || b>.067 || P[i+2]>0) continue;
+    depth=Math.max(depth,-P[i+2]-.65*Math.max(0,a-.028)-.36*Math.max(0,b-.038));
+  }
+  return -Math.max(.059,Math.min(depth,.15));
+}
 const sideX = (P, y, s) => { let x = 0; for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i + 1] - y) < 0.025 && P[i + 2] < 0.02) x = s > 0 ? Math.max(x, P[i]) : Math.min(x, P[i]); return x; };
 
 function place(h, bone, obj, pos, rotY = 0, rotX = 0, rotZ = 0) {
@@ -80,25 +82,22 @@ export function addExtras(h, j, info) {
   const belt = info.beltZ || (info.sockets || {}).beltZ || 1.05;
   // mess tin (kidney shape ~ 17 x 11 x 8 cm) high on the back, lid strap
   if (r() < 0.55) {
-    const y = belt + 0.2 + r() * 0.04, z = backZ(P, y) - 0.045;
-    const g = new THREE.Group();
-    const body = mesh(geo(THREE.CapsuleGeometry, 0.04, 0.1, 3, 10), 'tin'); body.scale.set(1, 1, 0.95); g.add(body);
-    const strap = mesh(geo(THREE.BoxGeometry, 0.1, 0.012, 0.085), 'leather'); strap.position.y = 0.02; g.add(strap);
-    place(h, 'spine_03', g, new THREE.Vector3((r() - 0.5) * 0.04, y, z), 0, 0, Math.PI / 2 + (r() - 0.5) * 0.2); got.push('mess_tin');
+    const y = belt + .171 + r() * .018, x = -.153 + (r()-.5)*.012, z = patchZ(P, -.096, y) - .035;
+    const g = fieldItem('mess_tin');
+    place(h, 'spine_03', g, new THREE.Vector3(x, y, z), .16, 0, (r() - .5) * .09); got.push('mess_tin');
   }
   // rolled Zeltbahn across the back above the belt
   if (r() < 0.4) {
-    const y = belt + 0.07, z = backZ(P, y, 0.1) - 0.05;
-    const roll = mesh(geo(THREE.CylinderGeometry, 0.045, 0.045, 0.36, 10), 'zelt');
-    place(h, 'spine_01', roll, new THREE.Vector3(0, y, z), 0, 0, Math.PI / 2); got.push('zeltbahn');
+    const y=belt+.066, z=patchZ(P,-.074,y)-.041;
+    const roll = fieldItem('zeltbahn');
+    roll.scale.y=.87; // Fold the corners in between the sling and rising wrist.
+    place(h, 'spine_01', roll, new THREE.Vector3(-.099, y, z), .15, 0, Math.PI / 2 - .06); got.push('zeltbahn');
   }
   // entrenching tool (blade in leather carrier + handle) behind the left hip
   if (r() < 0.5) {
-    const s = 1, y = belt - 0.13, x = sideX(P, y, s) * 0.85, z = backZ(P, y, 0.2) * 0.4 - 0.02;
-    const g = new THREE.Group();
-    const bl = mesh(geo(THREE.BoxGeometry, 0.15, 0.17, 0.02), 'leather'); g.add(bl);
-    const hd = mesh(geo(THREE.CylinderGeometry, 0.014, 0.014, 0.3, 6), 'wood'); hd.position.y = 0.2; g.add(hd);
-    place(h, 'pelvis', g, new THREE.Vector3(x + 0.02, y, z), -0.9 * s, 0.1, 0.15); got.push('shovel');
+    const y=belt-.119, x=sideX(P,y,1)*.967, z=-.018;
+    const g = fieldItem('shovel');
+    place(h, 'pelvis', g, new THREE.Vector3(x, y, z), -1.32, -.04, -.04); got.push('shovel');
   }
   // gas-cape pouch on the chest (gas-mask can strap)
   if (r() < 0.3) {

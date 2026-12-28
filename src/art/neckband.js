@@ -2,6 +2,7 @@
 // opening. Measure in the same rest frame as the neck, then skin the roll
 // with the weights of the local anatomy so the collar bends with the throat.
 import * as THREE from 'three';
+import { dressCollar } from './dress-collar.js';
 import { fibreMap, fibreShader } from './fibre-map.js';
 
 const shirts={
@@ -68,7 +69,10 @@ function tuck(g,id,eyeY) {
 }
 
 export function neckband(geometry,id,eyeY) {
-  if (!shirts[id] || !geometry.attributes.skinIndex) return;
+  if (!geometry.attributes.skinIndex) return;
+  const dress = dressCollar(geometry,eyeY,id);
+  if (dress) return facing(dress,0xffffff);
+  if (!shirts[id]) return;
   const fit=skinFit(geometry,eyeY);
   if (!fit) return;
   const pos=[],uv=[],tint=[],bones=[],weights=[],tri=[];
@@ -138,7 +142,12 @@ export function neckband(geometry,id,eyeY) {
     v.fromBufferAttribute(n,i).add(u.fromBufferAttribute(n,i+cuts)).normalize();
     for (const a of [i,i+cuts]) n.setXYZ(a,v.x,v.y,v.z);
   }
-  const material=new THREE.MeshStandardMaterial({color:shirts[id],vertexColors:true,roughness:.86});
+  tuck(geometry,id,eyeY);
+  return facing(g,shirts[id]);
+}
+
+function facing(g,color) {
+  const material=new THREE.MeshStandardMaterial({color,vertexColors:true,roughness:.86});
   material.onBeforeCompile=sh=>{
     sh.uniforms.fibreMap={value:fibreMap()};
     sh.vertexShader='varying vec2 collarUV;\n'+sh.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\ncollarUV=uv;');
@@ -153,9 +162,12 @@ export function neckband(geometry,id,eyeY) {
       diffuseColor.rgb*=.46+.38*twill.g+.47*twill.b-.23*piping+.31*thread;
       roughnessFactor+=.17*(twill.g-.5)-.12*thread;
       normal=bumped(normal,-vViewPosition,.00023*twill.g+.00038*thread-.00032*piping);
+      if (collarUV.y < -90.) {
+        metalnessFactor=.76+.21*twill.g;
+        roughnessFactor=.31+.26*twill.b;
+      }
     `);
   };
-  tuck(geometry,id,eyeY);
   return {
     attach(mesh) {
       const stand=new THREE.SkinnedMesh(g,material);

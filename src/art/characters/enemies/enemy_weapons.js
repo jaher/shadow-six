@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { twoBoneIK } from '../pipeline/weapons.js';
 import { updBones } from './enemy_runtime.js';
 import { proneGrip } from '../prone-grips.js';
+import { linkHardware } from './issue-links.js';
 
 export const LONG = new Set(['kar98k', 'mp40', 'mg34', 'mg42', 'no4_sniper', 'thompson', 'harpoon_gun']);
 // per gun: hold mode for 'aim' + support-hand point (weapon local; +Z muzzle, +Y up). Kar98k: palm under the fore-stock
@@ -81,15 +82,83 @@ function swivel(B, s, want, k) {
   return ang;
 }
 
+// The two projecting legs of the carried MG34 reached through the head
+// of anyone close behind the gunner. Fold them under the barrel jacket
+// when moving. Fixed emplacements are separate models. The two morphs
+// implement a hinge (cos − 1, sin), so the legs never shorten mid-fold.
+const folded = new WeakMap();
+const hinge = 1.228;
+function foldBipod(src) {
+  if (folded.has(src)) return folded.get(src);
+  const g = src.clone(), axis = V().set(1, 0, 0), p = V(), d = V();
+  for (const key of ['position', 'normal']) {
+    const pos = g.attributes[key], base = src.attributes.position;
+    const turn = new THREE.Float32BufferAttribute(new Float32Array(pos.count * 3), 3);
+    const swing = turn.clone();
+    for (let i = 0; i < pos.count; i++) {
+      const z = base.getZ(i);
+      if (z < .62 || z > .76 || Math.abs(base.getX(i)) < .035 || base.getY(i) > .015) continue;
+      const pivot = key === 'position' ? .744 : 0;
+      p.fromBufferAttribute(pos, i);
+      p.z -= pivot;
+      p.applyAxisAngle(axis, hinge);
+      pos.setXYZ(i, p.x, p.y, p.z + pivot);
+      turn.setXYZ(i, 0, p.y, p.z);
+      d.crossVectors(axis, p);
+      swing.setXYZ(i, d.x, d.y, d.z);
+    }
+    g.morphAttributes[key] = [turn, swing];
+  }
+  g.morphTargetsRelative = true;
+  folded.set(src, g);
+  src.addEventListener('dispose', () => { g.dispose(); folded.delete(src); });
+  return g;
+}
+
+// For a prone gunner, rotate the feet down only as far as his local
+// support plane allows. Measure in the weapon's frame (child of h.object).
+// Fold them clear at the start of a transfer out of the firing pose.
+function deployBipod(h, dt) {
+  const w = h.weapon;
+  const down = /^prone_(aim|shoot)/.test(h._holdClip);
+  const last = h._bipod ?? Number(down), step = Math.max(0, dt) * (down ? 4 : 15);
+  const t = h._bipod = down ? Math.min(1, last + step) : Math.max(0, last - step);
+  let limit = h._openBipod ?? 0;
+  if (down) {
+    // Lowest foot corners relative to the hinge (±58, −9, −256 mm)
+    // trace a circle. Resolve the lower corner under the rifle's roll.
+    const m = w.matrix.elements, y = m[5], z = m[9];
+    const height = m[13] + .744*z - .058*Math.abs(m[1]) - .001;
+    const a = .009 * y + .256 * z, b = .256 * y - .009 * z;
+    const sine = height / Math.max(.0001, Math.hypot(a, b));
+    limit = h._openBipod = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(sine, -1, 1)) - Math.atan2(a, b), 0, 1.05);
+  }
+  const angle = -smooth(t) * limit;
+  w.morphTargetInfluences[0] = Math.cos(angle) - 1;
+  w.morphTargetInfluences[1] = Math.sin(angle);
+}
+
 export function equipEnemy(h, lib, name) {
   if (!lib || !lib[name]) return null;
   if (h.weapon) h.weapon.removeFromParent();
   const w = lib[name].root.clone(true); w.name = 'weapon_' + name;
   const S = {}; w.traverse(c => { const m = c.name.match(/(grip_r|grip_l|butt|muzzle|sling_f|sling_b|tip|scope|bipod)$/); if (m && c !== w) S[m[1]] = c.position.clone(); });
+  if (name === 'mg34' && S.bipod && w.geometry) {
+    w.geometry = foldBipod(w.geometry);
+    w.updateMorphTargets();
+  }
+  w.geometry = linkHardware(w.geometry, name);
   w.userData.sockets = S; w.traverse(c => { if (c.isMesh) c.castShadow = true; });
   h.weapon = w; h.weaponName = name; h.object.add(w);
   h._bind = h._bind || bindInfo(h);
-  if (!h._wpost) { h._wpost = true; h._post.push((dt) => solveEnemyWeapon(h, dt)); }
+  if (!h._wpost) {
+    h._wpost = true;
+    h.guideIssue = guideTransfer;
+    h._post.push(dt => {
+      solveEnemyWeapon(h, dt);
+      if (h.weaponName === 'mg34' && h.weapon?.morphTargetInfluences) deployBipod(h, dt);
+    });
+  }
   h._holdClip = 'idle';
   return w;
 }
@@ -208,13 +277,45 @@ function holdPose(h, hold, F, out = new THREE.Matrix4()) {
 }
 const _bpa = new THREE.Vector3(), _bqa = new THREE.Quaternion(), _bsa = new THREE.Vector3(), _bpb = new THREE.Vector3(), _bqb = new THREE.Quaternion(), _bsb = new THREE.Vector3();
 const _bM = new THREE.Matrix4(), _hM1 = new THREE.Matrix4(), _hM2 = new THREE.Matrix4();
-function blendM(A, Bm, s) { // (scratch result: setWorld copies it at once)
+const _shoulderQ = new THREE.Quaternion(-.166,.410,.498,-.746).normalize();
+const _drawQ = Q(), _drawV = V(), _pivot=V(), _rotate=new THREE.Matrix4();
+// Smooth the forward swivel speed around the shoulder. Smoothstep
+// alone accelerates twice, while the rifle peels off the back and again
+// as it turns broadside. Sample the inverse arc length of the long
+// Kar98k sweep with eased ends. Interpolate the same knots in both
+// directions. Durations and blend weights still come from the mixer.
+const DRAW = [
+  0, .0111, .0462, .0810, .1091, .1391, .1863, .2417, .2966, .3439, .3871, .4273,
+  .4658, .5042, .5467, .5919, .6420, .6994, .7603, .8173, .8699, .9181, .9619, .9904, 1,
+];
+function drawPhase(t) {
+  const last=DRAW.length-1, x=last*THREE.MathUtils.clamp(t,0,1);
+  const i=Math.min(last-1,Math.floor(x)), f=x-i;
+  const a=DRAW[i], b=DRAW[i+1];
+  const left=i ? .5*(b-DRAW[i-1]) : 0, right=i+1<last ? .5*(DRAW[i+2]-a) : 0;
+  return a+(b-a)*smooth(f)+f*(1-f)*((1-f)*left-f*right);
+}
+
+function blendM(A, Bm, s, rootQ, draw) { // (scratch result: setWorld copies it at once)
   const pa = _bpa, qa = _bqa, sa = _bsa, pb = _bpb, qb = _bqb, sb = _bsb; A.decompose(pa, qa, sa); Bm.decompose(pb, qb, sb);
+  // The stowed and ready frames differ by almost half a turn. Slerp
+  // across that limit flips which side the muzzle takes mid-draw. Pass
+  // the right shoulder on the same side each time, outside the torso.
+  if (draw) {
+    const u=draw>0?s:1-s, gate=4*u*(1-u);
+    _drawQ.copy(rootQ).multiply(_shoulderQ);
+    const q=s<.5 ? qa.slerp(_drawQ,2*s) : _drawQ.slerp(qb,2*s-1);
+    const peel=THREE.MathUtils.smoothstep(u,.175,.71), out=THREE.MathUtils.smoothstep(u,0,.15);
+    const dx=-.575*gate*out, dz=gate*(.025+.65*(u-.5)-.39*(1-peel));
+    pa.lerp(pb,s).add(_drawV.set(dx,0,dz).applyQuaternion(rootQ));
+    return _bM.compose(pa,q,_ONE);
+  }
   return _bM.compose(pa.lerp(pb, s), qa.slerp(qb, s), _ONE);
 }
 const smooth = (x) => x * x * (3 - 2 * x);
 
 export function solveEnemyWeapon(h, dt = 0) {
+  h.slingSeat = 0;
   const w = h.weapon; if (!w) return;
   const B = h.bones, name = h.weaponName, S = w.userData.sockets, clip = h._holdClip || 'idle', act = h._holdAction;
   updBones(h);
@@ -242,7 +343,28 @@ export function solveEnemyWeapon(h, dt = 0) {
   h._wKey = pg ? (pg.hide ? 'hide' : 'pg:' + pg.hand) : HOLD_E[clip] === 'drop' ? 'drop' : 'std';   // weapon-handover.js
   if (pg) {
     if (pg.hide) { w.visible = false; return; }
-    setWorld(w, _gM.copy(B['hand_' + pg.hand].matrixWorld).multiply(pg.local)); h._dropM = null; return;
+    _gM.copy(B['hand_' + pg.hand].matrixWorld).multiply(pg.local);
+    if ((clip==='get_up' || clip==='go_prone') && act && (name==='mp40' || ((name==='kar98k' || name==='mg34') && S.sling_f))) {
+      // The folded stock needs a wider path as the trail elbow
+      // descends. Use the authored crawl grip as the pivot so the
+      // magazine or forward swivel stays in the fist the whole time.
+      const step=THREE.MathUtils.smoothstep, rising=clip==='get_up';
+      const t=act.time/act.getClip().duration, u=rising ? 1-t : t;
+      const low=step(u,.52,.72)*(1-step(u,.91,1));
+      const high=rising ? step(t,.64,.83) : 0;
+      const mp=name==='mp40', mg=name==='mg34';
+      if (mp) _pivot.set(0,-.15,.19); else _pivot.copy(S.sling_f);
+      _pivot.applyMatrix4(_gM);
+      const yaw=(mp ? .60 : mg ? -.34 : .25)*high + (mp ? .65 : mg ? 0 : .21)*low;
+      // Roll the folded stock outward as the helmet passes above the
+      // magazine. Keep the hand on the well through both directions.
+      const guard=mp ? step(u,.68,.788)*(1-step(u,.827,.913)) : 0;
+      _rotate.makeRotationAxis(up,yaw-.32*guard);
+      if (guard) _rotate.premultiply(_bM.makeRotationAxis(fwd,.59*guard));
+      _drawV.copy(_pivot).applyMatrix4(_rotate).negate().add(_pivot);
+      _gM.premultiply(_rotate.setPosition(_drawV));
+    }
+    setWorld(w,_gM); h._dropM = null; return;
   }
   if (!LONG.has(name)) {   // pistol
     if (!HAND_CLIPS.includes(clip)) { w.visible = false; return; }
@@ -263,8 +385,8 @@ export function solveEnemyWeapon(h, dt = 0) {
       const dead = clip === 'die' || clip === 'dead';
       const dl = (h._rt && h._rt.dropLoc) || [-0.55, -0.25];
       // prone: where it left the fist, moved out beside his right arm (not under the torso), muzzle forward
-      const loc = dead ? new THREE.Vector3(dl[0], 0, dl[1]) : prone ? new THREE.Vector3(Math.min(w.position.x - 0.12, -0.42), 0, w.position.z - 0.05) : new THREE.Vector3(-0.1, 0, 0.45);
-      const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dead ? 0.5 : prone ? -0.12 : 1.35);
+      const loc = dead ? new THREE.Vector3(dl[0] - .415, 0, dl[1] + .75) : prone ? new THREE.Vector3(Math.min(w.position.x - 0.12, -0.42), 0, w.position.z - 0.05) : new THREE.Vector3(-0.1, 0, 0.45);
+      const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dead ? -.13 : prone ? -0.12 : 1.35);
       const ql = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2).premultiply(yaw);
       if (!w.userData.lbox) { w.updateMatrixWorld(true); const inv = w.matrixWorld.clone().invert(), bb = new THREE.Box3();
         w.traverse(o => { if (o.isMesh) { o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld.clone().premultiply(inv))); } }); w.userData.lbox = bb; }
@@ -290,11 +412,22 @@ export function solveEnemyWeapon(h, dt = 0) {
   const cur = holdPose(h, hold, F, _hM1); // (this frame's poses: their matrices are scratch, used just below)
   // cross-fade between holds with the incoming action's weight (idle->aim no longer snaps the gun 0.5-0.75 m in one frame)
   const prevHold = h._prevHold && h._prevHold !== 'drop' && h._prevHold !== hold ? h._prevHold : null;
-  const aw = act ? act.getEffectiveWeight() : 1, s = prevHold && aw < 0.999 ? smooth(THREE.MathUtils.clamp(aw, 0, 1)) : 1;
+  const aw = act ? act.getEffectiveWeight() : 1;
+  let s = prevHold && aw < 0.999 ? smooth(THREE.MathUtils.clamp(aw, 0, 1)) : 1;
   if (s >= 1) h._prevHold = null;
   const prev = s < 1 ? holdPose(h, prevHold, F, _hM2) : null;
-  setWorld(w, prev ? blendM(prev.M, cur.M, s) : cur.M);
-  if (hold === 'sling' && !prev) slingPress(h, w);
+  const draw=prevHold==='sling' && cur.two ? 1 : hold==='sling' && prev?.two ? -1 : 0;
+  if (prev && draw) s=draw>0 ? drawPhase(aw) : 1-drawPhase(1-aw);
+  // Solve the actual stow position before interpolating. Dropping
+  // its contact offset during a draw changed the stock depth abruptly.
+  const stowed=hold==='sling'?cur:prevHold==='sling'?prev:null;
+  if (stowed) {
+    setWorld(w,stowed.M);
+    slingPress(h,w);
+    if (prev) stowed.M.copy(w.matrixWorld);
+  }
+  if (prev || !stowed) setWorld(w,prev ? blendM(prev.M,cur.M,s,rootQ,draw) : cur.M);
+  h.slingSeat = hold==='sling'?s:prevHold==='sling'?1-s:0;
   const hw = prev ? (cur.two && prev.two ? 1 : cur.two ? s : prev.two ? 1 - s : 0) : (cur.two ? 1 : 0);
   if (hw <= 0) return;
   const Mw = w.matrixWorld, dir = V().setFromMatrixColumn(Mw, 2).normalize();
@@ -305,7 +438,11 @@ export function solveEnemyWeapon(h, dt = 0) {
     const u = THREE.MathUtils.clamp(t / Math.max(0.1, act.getClip().duration), 0, 1), k = Math.sin(Math.PI * Math.min(1, u * 1.6)) ** 2;
     tr = gr.clone().addScaledVector(dir, 0.1 * k).addScaledVector(gy, 0.05 * k).addScaledVector(gx, -0.05 * k);
   }
-  h.ikErrorR = handTo(B, 'r', tr, dir.clone().multiplyScalar(0.45).addScaledVector(gy, -0.75).addScaledVector(gx, 0.3), hw);
+  // Catch the fore-stock while the sling is still on the upper arm.
+  // The firing hand slides back to the trigger as the muzzle comes level.
+  const take = draw ? Math.min(1,hw/.36) : hw;
+  if (draw) tr = tr.clone().addScaledVector(dir,.12*(1-THREE.MathUtils.smoothstep(hw,.23,.64)));
+  h.ikErrorR = handTo(B, 'r', tr, dir.clone().multiplyScalar(0.45).addScaledVector(gy, -0.75).addScaledVector(gx, 0.3), take);
   const sh = (cur.shoulder ? (prev ? s : 1) : 0) + (prev && prev.shoulder ? 1 - s : 0);
   if (sh > 0) h.elbowSwing = swivel(B, 'r', up.clone().multiplyScalar(-ELBOW[0]).addScaledVector(left, -ELBOW[1]).addScaledVector(fwd, -ELBOW[2]), sh * hw);
   h.ikError = handTo(B, 'l', sp, gx.clone().multiplyScalar(-0.85).addScaledVector(dir, 0.45).addScaledVector(gy, 0.15), hw);
@@ -334,3 +471,29 @@ function headOnStock(h, B, rootQ, k) {
 }
 // right elbow direction in the shoulder hold (down, out to the right, back): forearm under the jaw line
 export const ELBOW = [0.9, 0.4, 0.1];
+
+// During a prone hand-over the mixer drives the new grip before the
+// weapon gets there. Solve on the displayed stock after interpolation.
+// The reach sphere intersects the gun axis in a finite interval: slide
+// the palm along that interval, then settle at the authored fist socket.
+function guideTransfer(h, amount, sling) {
+  const w=h.weapon, B=h.bones, shoulder=wpos(B.upperarm_r);
+  const q=V().copy(shoulder).applyMatrix4(_swi.copy(w.matrixWorld).invert());
+  const mp=h.weaponName==='mp40', sockets=w.userData.sockets;
+  const mark=mp ? V().set(0,-.15,.19) : sockets.sling_f || sockets.grip_r;
+  const z=THREE.MathUtils.clamp(q.z,-.12,mp ? .19 : .22);
+  const blend=Math.min(1,amount/(sling ? .51 : .23));
+  const pt=V().set(-.009,.002,z).lerp(mark,THREE.MathUtils.smoothstep(amount,.34,.99));
+  const elbow=wpos(B.lowerarm_r), wrist=wpos(B.hand_r);
+  const span=shoulder.distanceTo(elbow)+elbow.distanceTo(wrist)-.002;
+  const off=palm(B,'r').sub(wrist).applyQuaternion(w.getWorldQuaternion(_drawQ).invert());
+  q.add(off);
+  const r=Math.sqrt(Math.max(0, span*span-(q.x-pt.x)**2-(q.y-pt.y)**2));
+  const clamped=THREE.MathUtils.clamp(THREE.MathUtils.clamp(pt.z,q.z-r,q.z+r),-.135,mp ? .27 : .45);
+  pt.z=THREE.MathUtils.lerp(clamped,pt.z,THREE.MathUtils.smoothstep(amount,.56,1));
+  pt.applyMatrix4(w.matrixWorld);
+  const axis=pt.clone().sub(shoulder);
+  const pull=THREE.MathUtils.smoothstep(axis.length(),span-.08,span+.025)*blend;
+  if (pull>0) aimHand(B,'r',palm(B,'r').sub(wrist).normalize().lerp(axis.normalize(),pull));
+  handTo(B,'r',pt,null,blend);
+}

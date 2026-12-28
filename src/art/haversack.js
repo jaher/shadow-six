@@ -177,9 +177,9 @@ function packGeometry(compact, sling) {
     add(g,tint,canvas,i=>out[i]);
   }
 
-  function wire(path,r,tint,closed=false) {
+  function wire(path,r,tint,closed=false,steps=closed ? 32 : 8) {
     const curve = new THREE.CatmullRomCurve3(path.map(p=>new THREE.Vector3(...p)),closed);
-    const g = new THREE.TubeGeometry(curve,compact ? 12 : closed ? 32 : 8,r,compact ? 4 : 8,closed);
+    const g = new THREE.TubeGeometry(curve,compact ? 12 : steps,r,compact ? 4 : 8,closed);
     add(g,tint,brass);
   }
 
@@ -257,10 +257,18 @@ function packGeometry(compact, sling) {
   if (sling) {
     // The quick-release pads sit *under* the stock. A closed strap
     // over the rifle would trap the barrel when the player draws it.
-    strap(-192,21,[[-136,-204],[-136,-254],[-125,-281],[-100,-286],[-87,-286],
-      [-67,-279],[-63,-246],[-63,-206]],leatherBrown,leather,true);
-    strap(2,26,[[-136,-189],[-136,-248],[-126,-280],[-111,-286],[-76,-286],
-      [-66,-282],[-62,-236],[-62,-208]],leatherBrown,leather,true);
+    strap(-192,24,[[-116,-203],[-142,-225],[-158,-259],[-151,-284],[-138,-298],
+      [-122,-296.5],[-106,-294.5],[-93,-292],[-78,-284],[-66,-269],[-63,-206]],leatherBrown,leather,true);
+    strap(2,28,[[-82,-150],[-123,-212],[-143,-254],[-143,-289],[-135,-301],
+      [-123,-300],[-108,-297],[-93,-293],[-78,-284],[-66,-267],[-62,-208]],leatherBrown,leather,true);
+    if (!compact) {
+      // Closed brass slides over the outward fold. Leave the rifle-side
+      // face clear for the upward release when the soldier shoulders it.
+      for (const [x,y,r] of [[-156.5,191,15.5],[-145,-3,17.5]]) {
+        wire([[x-5.5,y-r+2,-272],[x,y-r,-272],[x+5.5,y-r+2,-272],[x+5.5,y+r-2,-272],
+          [x,y+r,-272],[x-5.5,y+r-2,-272]],2.2,0xb39558,true,20);
+      }
+    }
   }
   for (const s of [-1,1]) {
     const x = 78*s, y = s*1.8;

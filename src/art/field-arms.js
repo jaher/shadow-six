@@ -2,6 +2,8 @@
 // frame of weapons.glb. All existing grip, sling and effect sockets stay put.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { swivel } from './characters/enemies/issue-links.js';
+import { showSling } from './characters/enemies/gun-sling.js';
 import { softBox } from './surface.js';
 import { fibreMap, fibreShader } from './fibre-map.js';
 
@@ -103,7 +105,109 @@ function weaponGeometry(name) {
     block(0,y,z,24,5,14,1.4,blue);
     for (const s of [-1,1]) block(s*7,y+3.4,z,8,8,14,1.5,gunmetal);
   }
-  if (name==='weapon_colt1911'||name==='weapon_walther_p38') {
+
+  // Issued long guns keep their GLB grip, support and muzzle landmarks.
+  // The receiver overlaps the furniture at both ends. At the shoulder
+  // the joints read as a collar, hinge or band with a worn metal edge.
+  const eyes=swivel[name.slice(7)];
+  if (eyes) for (const [x,y,z] of eyes) {
+    // Two steel mounts on the same part as the webbing ends. The eye
+    // is tied through the stock by the stud, even on the MP40 strut.
+    drum(1000*x-8,1000*y,1000*z,4,18,blue,true);
+    add(new THREE.TorusGeometry(7.2,2,8,16).rotateY(PI/2).translate(1000*x,1000*y,1000*z),chrome,0,.54);
+    block(1000*x,1000*y,1000*z,4,5,17,1.9,gunmetal);
+  }
+  if (name==='weapon_mg34') {
+    block(0,-19,-201,40,97,292,16,walnut,1,-.065);
+    block(0,-30,-345,39.5,97,8,4,blue,0,-.073);
+    block(0,16,-34,42,53,80,7,blue);
+    block(0,29,135,50,64,276,6,gunmetal);
+    block(0,60,113,46,9,213,4,blue);
+    for (const x of [-24,24]) {
+      block(x,43,117,4,10,161,1.9,oxidised);
+      for (const z of [5,50,212,251]) drum(x,16,z,4,4,chrome,true);
+    }
+    grip(-43,0,false);
+    block(-36,16,170,47,33,46,4,blue);
+    block(-72,19,170,37,10,21,4,gunmetal);
+    drum(0,40,526,21,514,blue);
+    for (const z of [280,353,580,734,779]) drum(0,40,z,22.7,15,gunmetal);
+    // Stamped vents on the jacket. The groove stays in the steel frame.
+    for (const x of [-20.1,20.1]) {
+      for (let i=0; i<15; ++i) block(x,40,306+i*30,3,12,20,1.4,bore);
+    }
+    block(0,68,284,21,26,90,4,blue);
+    block(0,81,301,18,12,116,3,gunmetal);
+    block(0,16,744,34,46,31,6,blue);
+    drum(0,0,744,11,123,gunmetal,true);
+    for (const x of [-61,61]) drum(x,0,744,7,4,chrome,true);
+    drum(0,40,843,9,146,gunmetal);
+    drum(0,40,895,15,46,blue);
+    muzzle(40,920,14);
+    block(0,68,769,4,18,14,1.9,blue);
+    // Only the folding legs participate in the source morph targets.
+    const legs=pieces.reduce((n,p)=>n+p.attributes.position.count,0);
+    for (const x of [-48,48]) {
+      drum(x,0,616,8,249,blue);
+      drum(x,0,670,9,109,gunmetal);
+      block(x,0,496,20,18,16,3,blue);
+      drum(x,0,739,11,19,blue,true);
+    }
+    const g=mergeGeometries(pieces).scale(.001,.001,.001);
+    for (const key of ['position','normal']) {
+      const a=g.attributes[key];
+      const turn=new THREE.Float32BufferAttribute(new Float32Array(a.count*3),3), swing=turn.clone();
+      for (let i=legs; i<a.count; ++i) {
+        const y=a.getY(i),z=a.getZ(i)-(key==='position'?.744:0);
+        turn.setXYZ(i,0,y,z);
+        swing.setXYZ(i,0,-z,y);
+      }
+      g.morphAttributes[key]=[turn,swing];
+    }
+    g.morphTargetsRelative=true;
+    return g;
+  } else if (name==='weapon_kar98k') {
+    block(0,-52,-206,41,111,278,19,walnut,1,-.151);
+    block(0,-72,-343,39,117,11,4,blue);
+    block(0,-30,-35,35,66,115,12,polished,1,-.31);
+    block(0,-7,321,38,50,646,11,walnut,1);
+    block(0,17,405,32,34,402,10,polished,1);
+    block(0,13,93,32,29,242,6,blue);
+    drum(0,30,102,11,366,gunmetal);
+    drum(0,28,526,8,604,blue);
+    block(0,-31,88,33,17,103,4,blue);
+    wire([[-14,-16],[-40,-9],[-46,13],[-36,45],[-10,47]],2.4,gunmetal);
+    wire([[-5,13],[-25,8],[-34,14]],2.2,chrome);
+    drum(-30,30,60,4.4,54,gunmetal,true);
+    add(new THREE.SphereGeometry(7,18,12).translate(-55,30,60),gunmetal,0,.44);
+    block(0,35,179,19,16,66,3,blue);
+    rearSight(45,145);
+    for (const z of [460,620]) block(0,4,z,42,79,12,6,blue);
+    drum(0,28,815,11,14,gunmetal);
+    block(0,46,815,5,18,11,1.9,blue);
+    muzzle(28,830,8);
+  } else if (name==='weapon_mp40') {
+    drum(0,45,104,19,281,blue);
+    block(0,12,66,34,39,143,9,oxidised);
+    block(0,21,-10,38,34,45,5,gunmetal);
+    for (const x of [-18,18]) {
+      drum(x,19,-140,6.5,255,gunmetal);
+      drum(x,17,-18,13,9,gunmetal,true);
+      drum(x,14,-265,9,8,blue,true);
+    }
+    block(0,-6,-264,46,56,14,4,blue);
+    grip(-37,0,false);
+    block(0,-9,190,35,99,53,5,blue);
+    block(0,-149,189,29,201,38,3,gunmetal);
+    block(0,-247,189,30,7,41,2,blue);
+    for (const x of [-14,14]) block(x,-154,186,2.4,176,3,1,oxidised);
+    block(0,64,14,27,10,50,4,blue);
+    rearSight(69,3);
+    drum(0,45,336,11,204,gunmetal);
+    for (const z of [243,264,405,430]) drum(0,45,z,14,15,blue);
+    block(0,61,405,6,22,14,2,gunmetal);
+    muzzle(45,440,11);
+  } else if (name==='weapon_colt1911'||name==='weapon_walther_p38') {
     const colt=name==='weapon_colt1911';
     const end=colt?166:111;
     grip(-41,0,colt);
@@ -219,9 +323,49 @@ function weaponGeometry(name) {
   return mergeGeometries(pieces).scale(.001,.001,.001);
 }
 
+// A platoon can visit portrait range over the life of a level. Retain
+// only one immutable assembly and finish per issue, even if several men
+// enter the same shot. Each wearer keeps his own transform, MG fold and
+// deforming webbing. Drop the buffers when the last wearer leaves.
+const batches=new Map();
+const owners=new WeakMap();
+function display(name) {
+  const shared=swivel[name.slice(7)];
+  let item=shared && batches.get(name);
+  if (!item) {
+    const g=weaponGeometry(name);
+    if (!g) return;
+    item={name,geometry:g,material:steelAndWalnut(),count:0};
+    if (shared) batches.set(name,item);
+  }
+  const mesh=new THREE.Mesh(item.geometry,item.material);
+  if (shared) {
+    item.count++;
+    owners.set(mesh,item);
+  }
+  return mesh;
+}
+
+export function releaseWeapons(portrait) {
+  const weapons=portrait?.weapons;
+  if (!weapons) return;
+  for (const m of weapons.values()) {
+    const item=owners.get(m);
+    if (item) {
+      owners.delete(m);
+      if (--item.count) continue;
+      batches.delete(item.name);
+    }
+    m.geometry.dispose();
+    m.material.dispose();
+  }
+  weapons.clear();
+}
+
 // The runtime may replace the root mid-pose. Restore the old visual before
 // attaching to a new root, never edit its visibility, transform or children.
 export function fitWeapon(h) {
+  showSling(h);
   const p=h.portrait, w=p.active ? h.weapon : null;
   const prev=p.held;
   if (prev && w===prev.root) return;
@@ -236,9 +380,8 @@ export function fitWeapon(h) {
   if (!p.weapons) p.weapons=new Map();
   let mesh=p.weapons.get(w.name);
   if (!mesh) {
-    const g=weaponGeometry(w.name);
-    if (!g) return;
-    mesh=new THREE.Mesh(g,steelAndWalnut());
+    mesh=display(w.name);
+    if (!mesh) return;
     mesh.name='Finish '+w.name;
     mesh.receiveShadow=true;
     mesh.userData.noXray=true;

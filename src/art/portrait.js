@@ -203,7 +203,7 @@ export function showPortrait(h, id, near, snow = false, dust = false) {
       layer.active=active;
       if (layer.custom) layer.mesh.geometry = active ? layer.custom : layer.original;
       else if (active && layer.body) {
-        const {eyeL}=h.info, role=h.info.id || id;
+        const {eyeL}=h.info, role=layer.mesh===h.parts['disguise:LOD0'] ? 'spy_disguise' : h.info.id || id;
         peopleCurves.attach(layer.mesh,.0045,(source,lift)=>fitHead(source,eyeL,role,lift,
           g=>smoothFace(id === 'sapper' ? armholes(g) : g,eyeL[2])));
         nearHead(layer.mesh,eyeL,true,role);

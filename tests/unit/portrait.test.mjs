@@ -1,4 +1,5 @@
 import { test, assert } from './lib.mjs';
+import { withActors } from './actor-fixture.mjs';
 import * as THREE from 'three';
 import { profile } from '../../src/art/face.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -23,7 +24,7 @@ test('perspective LOD budgets the close subject independently of distant soldier
   assert.equal(projectedBand(5.4,210,64),36);
 });
 
-test('portrait gear follows bones and exits without changing the shared tactical material', () => {
+test('portrait gear follows bones and exits without changing the shared tactical material', withActors(actor => {
   const spine = new THREE.Bone(), weapon = new THREE.Group();
   weapon.name = 'weapon_colt1911';
   const geometry = new THREE.BoxGeometry();
@@ -31,7 +32,7 @@ test('portrait gear follows bones and exits without changing the shared tactical
   const base = new THREE.MeshStandardMaterial();
   const mesh = new THREE.SkinnedMesh(geometry,base);
   mesh.bind(new THREE.Skeleton([spine]));
-  const h = { bones:{ spine_03:spine }, parts:{ LOD0:mesh }, weapon, info:{ eyeL:[.033,-.15,1.88] } };
+  const h = actor.own({ bones:{ spine_03:spine }, parts:{ LOD0:mesh }, weapon, info:{ eyeL:[.033,-.15,1.88] } }, 'greenberet');
   showPortrait(h,'greenberet',false);
   assert.equal(h.portrait,undefined);
   showPortrait(h,'greenberet',true);
@@ -45,7 +46,7 @@ test('portrait gear follows bones and exits without changing the shared tactical
   showPortrait(h,'greenberet',true);
   assert.equal(mesh.material,near);
   assert.equal(spine.children.length,1);
-});
+}));
 
 test('close-up shader keeps Beret tailoring off other rigs and shares the tactical atlas', () => {
   const base = new THREE.MeshStandardMaterial({ map:new THREE.Texture() });
@@ -109,8 +110,8 @@ test('rolled hat brims follow the head bone on rigs with differing bone orders',
   }
 });
 
-test('near gun swaps and returns keep the original muzzle, visibility and render resources', () => {
-  const h={portrait:{active:true}};
+test('near gun swaps and returns keep the original muzzle, visibility and render resources', withActors(actor => {
+  const h = actor.own({ portrait:{ active:true } });
   for (const kind of ['colt1911','walther_p38','no4_sniper','harpoon_gun','thompson']) {
     const w=h.weapon=new THREE.Mesh(), muzzle=new THREE.Object3D();
     w.userData.sockets={muzzle};
@@ -141,7 +142,7 @@ test('near gun swaps and returns keep the original muzzle, visibility and render
     h.portrait.active=true;
   }
   assert.equal(h.portrait.weapons.size,5);
-});
+}));
 
 test('the rifle grip follows the outgoing hold weight and leaves the animated wrist untouched', () => {
   const bones=[];

@@ -1,7 +1,7 @@
 import { test, assert } from './lib.mjs';
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Vector3 } from 'three';
 import { MeshBVH } from '../../vendor/three-mesh-bvh/index.module.js';
-import { actor } from '../../tools/characters/measure-heads.mjs';
+import { eachCast } from './actor-fixture.mjs';
 import { showPortrait } from '../../src/art/portrait.js';
 import { wearsGlasses } from '../../src/art/spectacles.js';
 
@@ -33,9 +33,8 @@ function face(g,eye,id) {
 
 test('panto frames fit ten individual bridges and turn behind both ears', async()=>{
   assert.ok(!wearsGlasses('sniper'));
-  for(const id of ['spy','spy_disguise','prisoner_clerk','officer_v05','rifleman_v05',
-    'rifleman_v28','sentry_v05','winter_v02','winter_v03','winter_v07']) {
-    const h=await actor(id);
+  await eachCast(['spy','spy_disguise','prisoner_clerk','officer_v05','rifleman_v05', 'rifleman_v28','sentry_v05','winter_v02','winter_v03','winter_v07'], async (actor, id) => {
+    const h = await actor(id);
     h.setLOD('LOD0');
     const m=h.parts.LOD0, source=m.geometry, eye=h.info.eyeL;
     showPortrait(h,id,true);
@@ -73,5 +72,5 @@ test('panto frames fit ten individual bridges and turn behind both ears', async(
     assert.equal(freed,4);
     assert.equal(m.geometry,source);
     assert.ok(!m.getObjectByName('Spectacles'));
-  }
+  });
 });

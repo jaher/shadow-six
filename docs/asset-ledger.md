@@ -361,10 +361,27 @@ Run 94 cm in front of a fixed lens, brake for one tick and return to idle. Measu
 
 The local `48-stride/` gallery includes the full run in `frames.html`, `all-people.csv` for the CPU results and `stops.csv` for twelve browser pairs. The 1,280 × 720 DGX1 Low measurements include synchronous pixel readback. M15 tactical took 32.0 → 32.3 ms with 570 draws and 529 MiB of estimated texture storage. The close Firefox view cost 83 → 84 ms with 2,112 draws and 556 MiB. This demanding angle still needs a rendering cost review.
 
+### Arms, webbing and collar fit • pass 49
+
+Use `49-carry/seven-maps.jpg` for the overview and `frames.html` for the full sequences. M00 and M01 use real knife commands at staged positions with the unrelated patrols removed. The portrait and weapon poses are staged in the live mission renderer. Compare ordinary movement in M03, M07, M11, M15 and M16 as a separate check.
+
+| Subject | Evidence and status | Open work |
+| --- | --- | --- |
+| Green Beret and Marine | Check both approaches against all 99 enemy bodies. M00 rear closest head pivots 106 → 344 mm. M01 front 37 → 340 mm for Green Beret, 27 → 311 mm for Marine. | Fingers on the blocking hand and elbow timing during release. The blade and palm deliberately touch the target. |
+| Sniper, Marine and Driver long guns | Recheck stock, cheek and grip on both sides of level, with prone aim and repeated recoil. Lowest M11 Sniper rifle vertex in the browser sequence −165 → +22 mm. | M11 reverse angle shows the inner web of the left strap through the collar. The forward thumb, small fingers and the initial reach from the sling need further work. Inspect M16 Driver too. |
+| 74 issued long guns and stowed gear | Share the metalwork. Keep sling deformation and bipod pose local to the wearer. The 79 sampled placements include the 74 rigs plus five repeated mission roles. No sampled kit item crossed a sling, gun or second item after fitting. | The stock still swings quickly. Tension and grip merit another check on interrupted clips and steep ground. |
+| MP40 and helmets | The intermediate yaw fix hit both helmet meshes on each of eight models. The outward roll cleared 11,520 poses at 720 samples per direction. | M16 trooper_v00 sleeve crossings fell from 53 to 44 of 66 close frames. Two points got worse. Refit the receiver on tick 110 and the wire butt on tick 178. |
+| Sapper, Green Beret, Spy, prisoners and guests | All 120 people complete both rise and descent. No sampled sole went more than 10 mm below the support plane, from 175 of 240 transitions. | The plane test excludes terrain, banks and moving decks. Check the greatcoat over the knee and cloth at the waist. |
+| Eight sentries, six officers, Colonel, Spy in uniform and tram driver | New collar facing on all 17. Brass fasteners on two. Chin closure on the Colonel and disguised Spy. Inspect `material-trials.png` for the two rejected UV mappings. | The side profile remains stiff. The Colonel and driver's breast panels still bulge and the patch pockets need better drape. |
+| M07 ground view, Low | 91.7 → 87.7 fps, 292 → 289 draws, 1.53 → 1.57 M triangles, 231 → 232 MiB. Lowest MG vertex −350 → +2 mm. | Synchronized DGX1 measurements include frame readback. Check the physical fold separately. |
+| M15 e5 street movement, Low | 27.5 → 28.0 fps, 925 → 926 draws, 3.23 → 3.25 M triangles. 536 MiB in both. Rise at tick 178 fell from 208 to 77 mm. | The first part of the drop still moves 109 mm at tick 48. M11 e1 changes heading 45° at tick 74 on both builds. Inspect the full cycle. |
+
+Each measurement has a limited scope. The human roster still needs material, fit and movement review. No photoreal grade is closed by the numeric tests.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
-- Capture knife contacts through approach, strike, release and landing, then compare bare head and headgear proportions against shoulder span in all postures. Keep M15, M16, M03 and M07 in the comparison.
+- Revisit the Sniper’s sling transfer and shoulder web, cuff-to-sleeve contact, and the service coats. Compare the 120 head and shoulder measurements in motion.
 - Time the Sniper camera from muzzle to impact in guided and regular playback without introducing holds.
 - Check dunes, sand, scarps, boulders, water edges and the eight snow settings (M01–05, M07, E06–07). Audit roofs and façades together for repeating bays, slate, plaster, sheet metal, tile, wood and local repairs. Revisit vegetation, flowers, barrels, armour and vessels.
 - Compare existing and revised light shafts, material maps, planar reflections, atmospheric perspective and close-only depth of field. Keep tactical markers, sight cones and silhouettes sharp. Compare frame time and memory on both wide and fold layouts. Keep the before, rejected and accepted frames.
@@ -407,9 +424,12 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Freight | Two included case and drum studies. Reuse timber, iron oxide, paint, steel and waxed duck. The historical timber and oxide charges stay with the original batch. | 0 | 976.33 |
 | Fit and facial details | Nine earlier Higgsfield references. Original panto and silver whisker receipts each record the existing 0.75 charge. | 0 | 976.33 |
 | Paris market reference | One included study of apples, cabbages, citrus and the poplar boxes. Pending the market pass. | 0 | 976.33 |
+| Carry and dress | One included sling study. Reuse three pose and two lapel studies. | 0 | 976.33 |
 | Last stride | Animation timing only. Reuse the fitted cast and prior references. No new images generated. | 0 | 976.33 |
 
 ### Shot rotation
+
+49 covers M00 and M01 knife strikes, M03 winter issue, M07 MG legs, M11 prone Sniper, M15 conductor, Colonel, Spy and street patrol, and M16 Driver and rifle. Next rotate to the waterline and reflected buildings across ice, river and harbour, then the live Sniper lens.
 
 48 follows the M03 rifleman and Sapper, M11 Sniper and Afrika guard, M15 street patrol, M07 pack and M16 rear view. Next inspect the knife from both sides and follow the issue straps over the shoulder into the prone pose.
 

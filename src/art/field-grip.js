@@ -2,6 +2,7 @@
 // in mm. The off hand either cups the firing hand or wraps the fore-end.
 // These poses feed only the near vertex shader, never the gameplay skeleton.
 import * as THREE from 'three';
+import { STOCK } from './characters/commandos_a/shoulder-rig.js';
 
 const vec = (...p)=>new THREE.Vector3(...p);
 const fingers=['index','middle','ring','pinky','thumb'];
@@ -11,26 +12,37 @@ const size = { sniper:'no4_sniper', marine:'harpoon_gun', marine_diver:'harpoon_
 function grasp(side,name,carry) {
   const thompson=name==='thompson', rifle=name==='no4_sniper', harpoon=name==='harpoon_gun';
   if (carry && side==='r') {
-    // Prone carry, not the firing hand at the trigger. The No. 4 has
-    // its sling swivel 450 mm ahead of the trigger, under the fore-end.
+    // The crawling hand holds the fore-end by its sling swivel.
+    if (thompson) {
+      const curl = (y,z) => [[-24,y,z],[2,y-4,z+20],[23,y-3,z+14],[25,y-1,z-9]];
+      return {wrist:vec(-101,-22,187), paths:[
+        curl(-15,263),curl(-36,265),curl(-57,266),curl(-77,269),
+        [[-30,-44,185],[-21,-22,193],[9,-25,196],[31,-25,215]],
+      ]};
+    }
+    // The harpoon's forward attachment is 145 mm closer to the breech.
+    const shift = harpoon ? -145 : 0;
     const digit=(x,y,z,len)=>[[x,y,z],[31,y+26,z+3],[30,y+len-17,z+2],[19,y+len,z-3]];
-    return { wrist:vec(-34,-66,391), paths:[
+    const paths=[
       digit(2,-43,510,71), digit(14,-40,486,73), digit(20,-37,463,67), digit(24,-33,442,54),
       [[-37,-48,437],[-39,-16,441],[-36,6,451],[-29,25,470]],
-    ] };
+    ];
+    if (shift) for (const path of paths) for (const p of path) p[2]+=shift;
+    return { wrist:vec(-34,-66,391+shift), paths };
   }
   if (side==='l' && (rifle || harpoon)) {
-    const z=rifle ? 339 : 305;
+    const { support:z, forearm:[x,y,dz] }=STOCK[name];
     const digit=(dz,y)=>[[-18,y,z+dz],[-31,y+25,z+dz-3],[-30,y+52,z+dz-1],[-17,y+68,z+dz+3]];
     return {
-      wrist:vec(48,-47,z-77),
+      wrist:vec(x,y,z+dz),
       paths:[digit(35,-32),digit(11,-34),digit(-11,-33),digit(-33,-32),
         [[32,-23,z-53],[29,5,z-45],[28,27,z-29],[19,33,z+3]]],
     };
   }
   if (side==='l' && thompson) {
     const digit=(y,z)=>[[22,y,z],[5,y-4,z+22],[-20,y-4,z+16],[-27,y-2,z-7]];
-    return {wrist:vec(41,-77,156),paths:[digit(-26,261),digit(-47,263),digit(-68,265),digit(-85,268),
+    const { forearm:[x,y,dz], support }=STOCK[name];
+    return {wrist:vec(x,y,dz + support),paths:[digit(-26,261),digit(-47,263),digit(-68,265),digit(-85,268),
       [[29,-52,182],[19,-30,191],[-13,-27,194],[-31,-26,214]]]};
   }
   if (side==='l') {
@@ -40,13 +52,13 @@ function grasp(side,name,carry) {
   }
   if (rifle) {
     const digit=(z,y)=>[[-28,y,z],[-15,y-22,z+13],[10,y-22,z+17],[24,y-9,z+8]];
-    return {wrist:vec(-47,5,-89),paths:[
+    return {wrist:vec(...STOCK[name].trigger),paths:[
       [[-29,-18,0],[-25,-31,24],[-10,-33,30],[7,-36,18]],
       digit(-25,-25),digit(-46,-31),digit(-66,-39),
       [[-24,17,-67],[5,16,-49],[26,13,-35],[30,-13,-21]]]};
   }
   const digit=(y,z)=>[[-23,y,z],[7,y-3,z+14],[26,y,z+3],[26,y+3,z-22]];
-  return {wrist:vec(-23,-28,-82),paths:[
+  return {wrist:harpoon || thompson ? vec(...STOCK[name].trigger) : vec(-23,-28,-82),paths:[
     [[-28,-6,28],[-23,-7,55],[-10,-7,67],[6,-10,55]],
     digit(-32,21),digit(-53,15),digit(-74,7),
     [[-12,-2,-45],[16,-3,-34],[29,-3,-5],[30,-10,28]]]};
@@ -136,7 +148,7 @@ export function fitGrip(mat,mesh,h,id,detail) {
   // draw, use the same wrist offset as the closing fingers, otherwise
   // the rolling cuff can stretch clear across the receiver.
   h.stockWrists=['r','l'].map(side=>grasp(side,kind,false).wrist.multiplyScalar(.001));
-  const crawl = kind==='no4_sniper' ? palette(mesh.skeleton,kind,true) : null;
+  const crawl = STOCK[kind] ? palette(mesh.skeleton,kind,true) : null;
   const hold = { value:texture };
   mat.addEventListener('dispose',()=>{ texture.dispose(); crawl?.dispose(); });
   const gripWeight={value:new THREE.Vector2()};
@@ -159,10 +171,17 @@ export function fitGrip(mat,mesh,h,id,detail) {
     const clip=h._clipName||h.animClip||'';
     gripWeight.value.set(0,0);
     if (!w?.visible || w.name!=='weapon_'+kind) return;
-    const carry = crawl && crawling.test(clip);
+    const phase=h.stockPhase;
+    const transfer=crawl && phase!=null;
+    const carry=crawl && (transfer ? phase<.74 : crawling.test(clip));
     hold.value = carry ? crawl : texture;
     const offset = carry ? crawlOffset : shotOffset;
-    if (carry) {
+    if (transfer) {
+      // Slide the open right hand along the stock. Both palettes use
+      // the same support hand. The trigger fingers close on arrival.
+      const close=THREE.MathUtils.smoothstep;
+      gripWeight.value.set(1-close(phase,.595,.735)+close(phase,.77,.98),close(phase,.28,.63));
+    } else if (carry) {
       gripWeight.value.x=1;
     } else if (long && h.aimW!=null && !prone.test(clip)) {
       // The long-gun rig eases the weapon back onto its sling even
@@ -187,13 +206,23 @@ export function fitGrip(mat,mesh,h,id,detail) {
       // skeleton. Only the near colour pass receives the two displacements.
       const a=aligned[i].multiplyMatrices(bone.matrixWorld,sk.boneInverses[j]).multiply(offset[i]);
       pivot[i].setFromMatrixPosition(bone.matrixWorld);
-      target[i].copy(pivot[i]).applyMatrix4(rotation.copy(a).invert()).applyMatrix4(w.matrixWorld);
+      target[i].copy(pivot[i]).applyMatrix4(rotation.copy(a).invert());
+      // Stay on the same patch of fore-end as the IK wrist. An uphill
+      // aim may move the support palm a hand's breadth toward the breech.
+      if (i && h.foreEndSlide) target[i].z += h.foreEndSlide;
+      if (!i && transfer && carry) target[i].z+=h.handShift;
+      target[i].applyMatrix4(w.matrixWorld);
       // Release while the rifle moves to/from the sling. Crossfading
       // between two crawl clips with the same socket keeps a full hold.
-      if (carry) gripWeight.value.x *= 1-THREE.MathUtils.smoothstep(pivot[i].distanceTo(target[i]),.04,.11);
+      // A posed preview can use the prone clip without a shoulder
+      // solver. Only reject distant prone wrists on fitted stocks.
+      if (carry || transfer || (h._shoulder && crawl && prone.test(clip))) {
+        const reach=1-THREE.MathUtils.smoothstep(pivot[i].distanceTo(target[i]),.04,.11);
+        gripWeight.value.setComponent(i, gripWeight.value.getComponent(i)*reach);
+      }
       // During a draw the wrist is already following the IK arc. Pulling
       // the sleeve a second time before contact leaves it paper thin.
-      if (kind==='no4_sniper' && h.drawGrip && !carry) {
+      if ((kind==='no4_sniper' || h._driverRig) && h.drawGrip && !carry) {
         const reach=1-THREE.MathUtils.smoothstep(pivot[i].distanceTo(target[i]),.04,.13);
         gripWeight.value.setComponent(i, gripWeight.value.getComponent(i)*reach);
       }
