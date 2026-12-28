@@ -3,6 +3,7 @@
 // detailed face, shaped fingers, brass fittings and weather deposits.
 import * as THREE from 'three';
 import { stowSpade } from './characters/pack-fit.js';
+import { fitHipBag } from './characters/hip-bags.js';
 import { fieldKit } from './field-kit.js';
 import { armFrame, sculptBeret, beretCloth } from './tailoring.js';
 import { beretColour, beretGeometry } from './beret.js';
@@ -60,8 +61,10 @@ export function fitUniform(h,id) {
     cap.material = new THREE.MeshStandardMaterial(beret ?
       { color:beretColour, roughness:.89 } : { vertexColors:true, roughness:.78 });
   }
+  const detachBag = fitHipBag(h,id);
   const kit = fieldKit(h,id,null,null,true);
   h.uniform = { kit, originals, dispose() {
+    detachBag?.();
     if (shell) {
       shell.dispose();
       cap.material.dispose();

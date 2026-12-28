@@ -467,6 +467,16 @@ Compare the same click and clock. The cyan line follows the bore, the gold line 
 | 83 humans using the four shared resting motions | On a 12-point comparison, 492 of 1,968 free hand samples intersected the body or kit. Four of 24 held-bag samples caught the skirt. Both counts fell to zero. | Special poses on the remaining 37 rigs. The fingers still look stiff at some angles. |
 | M03 Sapper and rifleman, M11 Sniper and guard, M15 Driver and tram driver, E08 Grethe in both outfits | Compare tactical, shoulder and detail views in `/workspace/graphics-proof/57-palm/`. See `contacts.csv` for all 120 rigs and [human rendering](human-rendering.md) for repeatable checks. | Sniper’s rifle transfer, cuff fit and belt need further work. Skin and cropped hair are still below the reference. |
 
+### Belt cases • pass 59
+
+| Subject | Result | Open |
+| --- | --- | --- |
+| Sapper • M03 snow, M11 plateau | The thigh broke through the cover in 14 of 35 poses. The revised case stayed clear in 35 of 35. Follow both belt loops when he drops and rolls. | His separate right holster still catches a bent leg. The high haversack can lift off the jerkin. |
+| Driver and Burns • M11 and M16 | Six of 35 poses per outfit exposed cloth through the white case. No exposed cuts on the second pass. The first trial had no physical belt loops. | The concealed back seam rests on the hip. Check the holster and the rifle in rapid interrupted transitions. |
+| Control and motion | The 120 Hz stand, prone, crawl and recovery sequence cleared the case fronts in 846 frames. Compare M08 on a fold viewport, the M03 sentry and E08 Tonino. | A staged pose tests kit in mission light. A raw jump straight from run to crawl can swing the stock across the belt. Verify action blends separately. |
+
+Open `/workspace/graphics-proof/59-belts/index.html` for the paired poses, first trial, source references and measurements. The [loadout register](materials/loadouts.tsv) covers the other rigs. Keep them open until their own views pass.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -524,6 +534,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Open hands | One included Higgsfield study of relaxed fingers, the thumb and the palm arch. | 0 | 976.33 |
 
 ### Shot rotation
+
+59 follows the Sapper and Driver from tactical scale down to the waist, with snow, desert, woodland and a night control. 58 used the keyboard in M01, M03, M11 and M15. Next compare Grethe’s sling in both outfits, the upper pack attachments and rifle handoffs.
 
 57 follows fingers past the Sapper’s pouch in M03, the Sniper and guard in M11, the tram uniform in Paris and Grethe’s bag in E08. Next watch the support elbow, the strap on the shoulder and the trigger wrist through the whole transfer.
 

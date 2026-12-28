@@ -103,6 +103,18 @@ export function stowSpade(mesh) {
 // Axes are in the track's parent space (spine and right clavicle).
 export function fitPackMotion(id, clip) {
   fitStandingClip(id, clip);
+  // Keep the left elbow outside the folded satchel until he plants
+  // his palm. The right arm still clears the pack on the existing arc.
+  if (id === 'sapper' && clip.name === 'stand_up') {
+    const arm = clip.tracks.find(t => t.name === 'upperarm_l.quaternion');
+    const axis = new Vector3(.8,-.53,.3).normalize(), turn = new Quaternion(), q = new Quaternion();
+    if (arm) for (let i = 0; i < arm.times.length; i++) {
+      const w = .27 * (1 - MathUtils.smoothstep(arm.times[i] / clip.duration,.025,.142));
+      if (!w) break;
+      turn.setFromAxisAngle(axis,w);
+      q.fromArray(arm.values,i*4).premultiply(turn).normalize().toArray(arm.values,i*4);
+    }
+  }
   const reload = clip.name === 'reload';
   if ((!reload && clip.name !== 'stand_up') || !setback.has(id)) return;
   const name = reload ? 'clavicle_l.quaternion' : 'upperarm_r.quaternion';
