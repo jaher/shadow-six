@@ -19,6 +19,7 @@
  * missions/scripts/m21-art.js in place of the catalogue placeholder.
  * @module art/m21-dressing
  */
+import { flakStores } from './flak-stores.js';
 import { Geo, localFrame, segBox } from './castle-kit.js';
 import { tube } from './field-guns.js';
 
@@ -162,7 +163,8 @@ export function buildFlakAmmo(o) {
     segBox(G, 'iron', F, u0 + 0.16, u0 + 0.26, w0 + 0.13, w0 + 0.17, y0 + 0.25, y0 + 0.28, 0.5);   // handle
   }
   for (let k = 0; k < 4; k++) segBox(G, 'paint', F, -L2 + 0.2 + k * 0.2, -L2 + 0.27 + k * 0.2, W2 - 0.3, W2 - 0.08, 0, 0.32, 0.6); // magazines
-  return G.build(o.name || 'flak_ammo', { ground: o.y0 ?? 0, damp: 0, streaks: 0, moss: 0 });
+  const measured = G.build(o.name || 'flak_ammo', { ground: o.y0 ?? 0, damp: 0, streaks: 0, moss: 0 });
+  return flakStores(measured, o, G.R, true);
 }
 
 /** 1 m rangefinder (Em 34 type) on its tripod: three legs, the head, the tube with its end hoods and eyepiece. */
@@ -189,7 +191,8 @@ export function buildBarrelCases(o) {
     segBox(G, 'paint', F, -L2 + 0.05, L2 - 0.05, w - 0.12, w + 0.12, 0.07, 0.3, t);
     for (const s of [-1, 1]) segBox(G, 'iron', F, s * (L2 - 0.02) - 0.03, s * (L2 - 0.02) + 0.03, w - 0.04, w + 0.04, 0.15, 0.22, 0.45);
   }
-  return G.build(o.name || 'barrel_cases', { ground: o.y0 ?? 0, damp: 0, streaks: 0, moss: 0 });
+  const measured = G.build(o.name || 'barrel_cases', { ground: o.y0 ?? 0, damp: 0, streaks: 0, moss: 0 });
+  return flakStores(measured, o, G.R, false);
 }
 
 /** Luftschutz fire point: a bucket rack (three red buckets), the sand box with its shovel, a beater, a water tub. */

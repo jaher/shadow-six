@@ -38,6 +38,7 @@ import { craterDamage } from './pavement/road-mesh.js';
 import { sampleCenterline } from '../world/roads.js';
 import { QUAY_CHAINS, QUAY_GAPS, QUAY_PARAPET_HW, nearQuayGap, nearQuayLanding, quayOffset } from './m15-quays.js';
 import { PARIS_VEHICLE_PLACEMENTS } from './m15-cars.js';
+import { parisFreight } from './freight-paris.js';
 import { parkedCars } from './parked-cars.js';
 import { parkingClearance } from './paris-parking.js';
 import { quayMaterial, quaySlab, quayUV } from './quay-stone.js';
@@ -7559,6 +7560,12 @@ async function buildParisLivingCity(world, parking, garden) {
 
   // --- 9b. OCCUPIED GROSS-PARIS KOMMANDANTUR COURTYARD (Hôtel Meurice Motor Yard: Sentry Box, Sandbags, Munitions Crates & Hedgehogs!) ---
   const hqPropColliders = [];
+  const freight = parisFreight(world), beforeFreight = world.nearDressing;
+  addVehicleReleaser(freight.dispose);
+  world.nearDressing = (camera, time, dt) => {
+    beforeFreight?.(camera,time,dt);
+    freight.frame(camera);
+  };
   // Wooden Wehrmacht sentry post box ("Schilderhaus") flanking the south gate (clear of Spy gate entry at x=261 & e8 patrol!)
   const sBox = new THREE.Group();
   sBox.position.set(257.6, 0.18, 89.0);
@@ -7569,23 +7576,7 @@ async function buildParisLivingCity(world, parking, garden) {
   g.add(sBox);
   hqPropColliders.push([257.6, 89.0, 0.75]);
   // Corner curved sandbag guard posts + munitions crate stacks tucked cleanly against Kommandantur walls!
-  const hqCrates = [
-    [248.4, 88.0, 0.5], [271.6, 88.2, -0.5],
-    [248.5, 79.4, 0.0], [255.2, 79.4, 0.1], [267.8, 79.4, -0.1], [272.4, 79.4, 0.0],
-  ];
-  for (const [hx, hz, hry] of hqCrates) {
-    const hg = new THREE.Group();
-    hg.position.set(hx, 0.18, hz);
-    hg.rotation.y = hry;
-    const c1 = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.78, 0.85), woodOakMat);
-    c1.position.set(-0.25, 0.39, 0); c1.castShadow = true; hg.add(c1);
-    const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.66, 0.72), sandbagMat);
-    c2.position.set(0.48, 0.33, 0.15); c2.castShadow = true; hg.add(c2);
-    const c3 = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.54, 0.68), greenIronMat);
-    c3.position.set(0.05, 1.02, -0.05); c3.rotation.y = 0.22; c3.castShadow = true; hg.add(c3);
-    g.add(hg);
-    hqPropColliders.push([hx, hz, 0.95]);
-  }
+  freight.add(g, hqPropColliders, 'hq');
   // Flanking grounded weathered-steel Czech hedgehogs just outside the Kommandantur south gate piers (cleanly clear of x=261 gate opening!)
   {
     const hqSteelMat = new THREE.MeshStandardMaterial({ color: 0x625d56, roughness: 0.54, metalness: 0.62, name: 'paris:hq_hedgehog_steel' });
@@ -7635,24 +7626,7 @@ async function buildParisLivingCity(world, parking, garden) {
     g.add(sbG);
     hqPropColliders.push([259.2, 82.0, 0.68]);
     // Round 22 Kommandantur courtyard military dressing (shot 09 — fills bare gravel courtyard cleanly clear of Spy x=261 lane, e8 z=86.2 & e9!)
-    const hqExtraStacks = [
-      [271.2, 82.6,  0.35], // East inner-wall ammo & sandbag post
-      [261.2, 79.4, -0.15], // North inner-wall field radio & supply crates beside canopy
-      [254.2, 88.0,  0.20], // South-west truck-yard sandbagged supply barrels (100% clear of demo_truck, Spy & corner crates!)
-    ];
-    for (const [ex, ez, ery] of hqExtraStacks) {
-      const eg = new THREE.Group();
-      eg.position.set(ex, 0.18, ez);
-      eg.rotation.y = ery;
-      const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.72, 0.78), woodOakMat);
-      b1.position.set(-0.22, 0.36, 0); b1.castShadow = true; eg.add(b1);
-      const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.86, 10), greenIronMat);
-      b2.position.set(0.48, 0.43, 0.12); b2.castShadow = true; eg.add(b2);
-      const b3 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.36, 0.48), sandbagMat);
-      b3.position.set(0.05, 0.88, -0.04); b3.castShadow = true; eg.add(b3);
-      g.add(eg);
-      hqPropColliders.push([ex, ez, 0.92]);
-    }
+    freight.add(g, hqPropColliders, 'ammo');
     // Twin courtyard wrought-iron lamp standards framing the Kommandantur motor yard (100% clear of Spy & all patrols!)
     for (const [lx, lz] of [[259.6, 88.6], [248.4, 83.8]]) {
       const lg = new THREE.Group();
@@ -7664,20 +7638,13 @@ async function buildParisLivingCity(world, parking, garden) {
       g.add(lg);
       hqPropColliders.push([lx, lz, 0.40]);
     }
-    // NW truck-yard supply tarp + munitions stack (clear of demo_truck 253.8,84.2 & e10 250,83.5!)
-    const nwG = new THREE.Group();
-    nwG.position.set(251.8, 0.18, 80.1);
-    const c1 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.78, 1.0), oliveMat);
-    c1.position.y = 0.39; c1.castShadow = true; nwG.add(c1);
-    const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.56, 0.72), woodOakMat);
-    c2.position.set(0.15, 1.05, 0); c2.rotation.y = 0.24; c2.castShadow = true; nwG.add(c2);
-    g.add(nwG);
-    hqPropColliders.push([251.8, 80.1, 0.90]);
+    // NW truck-yard case stack clear of the demolition truck.
+    freight.add(g, hqPropColliders, 'yard');
   }
   // Parvis Notre-Dame Wehrmacht sandbag watch-post & supply crates (clear of Kremer 392.5,139..146.5 & Sniper!)
   {
     const npG = new THREE.Group();
-    npG.position.set(383.2, 0.14, 136.5);
+    npG.position.set(383.2, freight.ground(383.2, 136.5) - .01, 136.5);
     npG.rotation.y = -0.28;
     for (let k = 0; k < 5; k++) {
       const a = (k - 2) * 0.38;
@@ -7689,8 +7656,7 @@ async function buildParisLivingCity(world, parking, garden) {
       const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34 - dr, 0.42), sandbagMat);
       b2.position.set(Math.sin(a) * 1.15, 0.50 - dr * 0.5, Math.cos(a) * 1.15); b2.rotation.y = a + 0.08; b2.castShadow = true; npG.add(b2);
     }
-    const nc = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.68, 0.76), woodOakMat);
-    nc.position.set(0, 0.34, -0.2); nc.castShadow = true; npG.add(nc);
+    freight.post(g, 383.2, 136.5, .28, 'parvis');
     g.add(npG);
     hqPropColliders.push([383.2, 136.5, 1.25]);
   }
@@ -8065,31 +8031,30 @@ async function buildParisLivingCity(world, parking, garden) {
   }
 
   // Additional open-square sandbag watch-posts & supply crate clusters (Concorde NW, Invalides, Louvre Forecourt, Champ de Mars)
-  const crateG = new THREE.BoxGeometry(0.95, 0.72, 0.78);
   const sandG  = new THREE.BoxGeometry(0.86, 0.36, 0.46);
   const sandGLow = new THREE.BoxGeometry(0.86, 0.36 - ZF_STEP, 0.46);   // (every other bag of a course: see below)
-  for (const [sx, sz, ry] of [
-    [204.0, 65.0, 0.35], [233, 84, -0.2], [176, 166, 0.05], [190, 118, 0.05],
+  for (const [sx, sz, ry, site='watch'] of [
+    [204.0, 65.0, 0.35, 'kerb'], [233, 84, -0.2], [176, 166, 0.05], [190, 118, 0.05, 'lawn'],
     [295.0, 99.5, 0.2], [348.5, 105.0, 0.25], [44, 160, 0.55], [122, 206, 0.56],
   ]) {
     const nest = new THREE.Group();
-    nest.position.set(sx, 0.04, sz);
+    nest.position.set(sx, 0, sz);
     nest.rotation.y = -ry;
     for (let k = 0; k < 5; k++) {
       const a = (k - 2) * 0.38;
       // (z-fighting fix 12-05: neighbouring bags of a course overlap with their tops in one plane: every other one's
       // top ZF_STEP lower, its bottom where it was)
       const dr = (k % 2) * ZF_STEP;
+      // Match each course to its own paving or lawn.
+      const base = freight.ground(sx + Math.sin(a-ry)*1.45, sz + Math.cos(a-ry)*1.45);
       const b1 = new THREE.Mesh(dr ? sandGLow : sandG, sandbagMat);
-      b1.position.set(Math.sin(a) * 1.45, 0.18 - dr * 0.5, Math.cos(a) * 1.45);
+      b1.position.set(Math.sin(a) * 1.45, base + 0.18 - dr * 0.5, Math.cos(a) * 1.45);
       b1.rotation.y = a; b1.castShadow = true; nest.add(b1);
       const b2 = new THREE.Mesh(dr ? sandGLow : sandG, sandbagMat);
-      b2.position.set(Math.sin(a) * 1.45, 0.52 - dr * 0.5, Math.cos(a) * 1.45);
+      b2.position.set(Math.sin(a) * 1.45, base + 0.52 - dr * 0.5, Math.cos(a) * 1.45);
       b2.rotation.y = a + 0.08; b2.castShadow = true; nest.add(b2);
     }
-    const c1 = new THREE.Mesh(crateG, woodOakMat); c1.position.set(-0.4, 0.36, -0.2); c1.castShadow = true; nest.add(c1);
-    const c2 = new THREE.Mesh(crateG, woodOakMat); c2.position.set(0.55, 0.36, -0.35); c2.rotation.y = 0.28; c2.castShadow = true; nest.add(c2);
-    const c3 = new THREE.Mesh(crateG, woodOakMat); c3.position.set(0.05, 1.04, -0.28); c3.rotation.y = -0.18; c3.castShadow = true; nest.add(c3);
+    freight.post(g, sx, sz, ry, site);
     g.add(nest);
   }
 
@@ -8105,43 +8070,8 @@ async function buildParisLivingCity(world, parking, garden) {
   // --- 11b. ROUND 15 WORKING SEINE QUAYSIDE PROPS: Cargo Crates, Banded Oak Wine Barrels, Cast-Iron Mooring Bollards & 1940s Anglers ---
   // Furnishes the full length of Quai de Montebello/St-Michel (m15-notre-dame bottom), Quai de Passy (16 top-left) & Cours Albert 1er (05 top)!
   {
-    const barrelMat = new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.86, name: 'paris:wine_barrel' });
-    const tarpMat   = new THREE.MeshStandardMaterial({ color: 0x6f6856, roughness: 0.92, name: 'paris:cargo_tarp' });
-    const barrelGeo = new THREE.CylinderGeometry(0.32, 0.30, 0.84, 10);
-    const hoopBGeo  = new THREE.CylinderGeometry(0.335, 0.335, 0.05, 10);
-    const quayCargoSpots = [
-      // Quai de Montebello / St-Michel (m15-notre-dame bottom!)
-      [354.0, 146.5, 0.44], [384.0, 164.5, 0.36], [414.0, 176.5, 0.30], [432.0, 182.0, 0.30],
-      // Quai de Passy Right Bank (shot 16 top-left!)
-      [  8.0, 210.0, -0.96], [ 20.0, 195.0, -0.96], [ 34.0, 176.0, -0.96],
-      // Cours Albert 1er / Quai de New-York (shot 05 top!)
-      [ 96.0, 105.5, -0.40], [124.0,  96.5, -0.22], [140.0,  92.5, -0.16], [156.0,  90.0, -0.12],
-      // Round 16 cargo crates & wine barrels furnishing 07 left quay, concorde bottom-right, 18 top quay & 16 top-left!
-      [202.0, 109.8,  0.06], [215.8, 110.2,  0.12], [234.5, 115.0,  0.24], [248.5, 121.0,  0.24],
-      [250.5,  96.0,  0.24], [260.0,  98.4,  0.24], [270.0, 101.0,  0.24],
-      [ 27.0, 184.5, -0.96],
-      // Round 18 cargo cluster furnishing 17 top-right quay (Quai des Tuileries east of Pont Royal!)
-      [289.2, 103.8,  0.22],
-    ];
-    for (const [qx, qz, qry] of quayCargoSpots) {
-      const qg = new THREE.Group();
-      qg.position.set(qx, 0.08, qz);
-      qg.rotation.y = qry;
-      const c1 = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.78, 0.84), woodOakMat);
-      c1.position.set(-0.34, 0.39, 0); c1.castShadow = true; c1.receiveShadow = true; qg.add(c1);
-      const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.56, 0.68), tarpMat);
-      c2.position.set(-0.28, 1.04, -0.04); c2.rotation.y = 0.22; c2.castShadow = true; qg.add(c2);
-      for (const [bx, bz] of [[0.52, -0.22], [0.56, 0.34]]) {
-        const br = new THREE.Mesh(barrelGeo, barrelMat);
-        br.position.set(bx, 0.42, bz); br.castShadow = true; qg.add(br);
-        for (const hy of [0.22, 0.62]) {
-          const hp = new THREE.Mesh(hoopBGeo, darkIronMat);
-          hp.position.set(bx, hy, bz); qg.add(hp);
-        }
-      }
-      g.add(qg);
-      hqPropColliders.push([qx, qz, 0.90]);
-    }
+    // Goods clear the raised kerbs within their original pitches.
+    freight.add(g, hqPropColliders, 'quay');
 
     // 44 Cast-iron Parisian mooring bollards ("bornes d'amarrage") spaced every ~8-10 m along the Seine quay parapets (block: 0)
     const bollPts = [];

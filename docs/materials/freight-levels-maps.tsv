@@ -1,0 +1,32 @@
+map	changed props	L0 batch delta	L0 triangle delta	L0 wire delta bytes	L1 batch delta	L1 triangle delta	L1 wire delta bytes	L2 batch delta	L2 triangle delta	L2 wire delta bytes	subjects
+m00	1	0	0	0	0	272	-1309	0	452	4859	handcart_wood x1
+m01	1	0	0	0	0	272	-1309	0	452	4859	handcart_wood x1
+m02	2	0	0	0	0	272	-1309	0	865	10642	dock_cargo_a x1, handcart_wood x1
+m03	1	0	0	0	0	272	-1309	0	452	4859	handcart_wood x1
+m04	1	0	0	0	0	272	-1309	0	452	4859	handcart_wood x1
+m05	2	0	0	0	0	544	-1309	0	904	4859	handcart_wood x2
+m06	1	0	0	0	0	272	-1309	0	452	4859	handcart_wood x1
+m07	6	0	0	0	0	900	5481	0	2519	45674	dock_cargo_a x1, dock_cargo_b x1, dock_cargo_c x1, dock_cargo_d x1, dock_cargo_e x1, handcart_wood x1
+m08	2	0	0	0	-2	173	6178	0	65	3819	ammo_boxes_bq_a x1, ammo_boxes_bq_b x1
+m09	6	0	968	0	-5	1263	6178	0	231	626	ammo_boxes_bq_a x2, ammo_boxes_bq_b x3, drum_dump_yellow_bq x1
+m10	2	0	4362	0	0	3592	0	0	538	2128	crate_stack_ms_d x1, drum_stack_ms x1
+m11	3	0	5330	0	0	4414	0	0	622	-1065	crate_stack_ms_d x1, drum_dump_yellow_bq x1, drum_stack_ms x1
+m12	4	0	8724	0	0	7456	-1309	0	1284	6987	crate_stack_ms_d x1, drum_stack_ms x2, handcart_wood x1
+m13	18	0	0	0	0	1488	8830	0	8346	55988	dock_cargo_a x6, dock_cargo_b x5, dock_cargo_c x1, dock_cargo_d x2, dock_cargo_e x1, dock_cargo_f x2, handcart_wood x1
+m14	3	0	0	0	0	0	0	0	0	0	battery_stores_a x1, battery_stores_b x1, battery_stores_c x1
+m15	0	0	0	0	0	0	0	0	0	0	-
+m16	1	0	0	0	0	272	-1309	0	452	4859	handcart_wood x1
+m17	1	0	0	0	0	272	-1309	0	452	4859	handcart_wood x1
+m18	1	0	0	0	0	272	-1309	0	452	4859	handcart_wood x1
+m19	1	0	0	0	0	272	-1309	0	452	4859	handcart_wood x1
+m20	4	0	400	0	0	894	0	1	1791	19152	dock_cargo_b x1, dock_cargo_c x1, drum_stack_de x1, rust_tank_de x1
+m21	0	0	0	0	0	0	0	0	0	0	-
+b00	0	0	0	0	0	0	0	0	0	0	-
+e01	0	0	0	0	0	0	0	0	0	0	-
+e02	0	0	0	0	0	0	0	0	0	0	-
+e03	1	0	0	0	0	272	-1309	0	452	4859	handcart_wood x1
+e04	0	0	0	0	0	0	0	0	0	0	-
+e05	0	0	0	0	0	0	0	0	0	0	-
+e06	3	0	0	0	0	272	-1309	0	1048	14458	dock_cargo_a x1, dock_cargo_c x1, handcart_wood x1
+e07	0	0	0	0	0	0	0	0	0	0	-
+e08	0	0	0	0	0	0	0	0	0	0	-

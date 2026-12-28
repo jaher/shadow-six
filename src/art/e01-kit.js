@@ -28,6 +28,7 @@
 import * as THREE from 'three';
 import { dressingMaterial, boxUV, consolidate, boulderGeometry, rng, seedOf } from './dressing.js';
 import { buildKitHouse } from './kit-buildings.js';
+import { stackedCases } from './freight-yard.js';
 import { smoothLathe } from './round-roofs.js';
 import { navProxy } from './ruin-kit.js';
 
@@ -608,7 +609,8 @@ export function buildE01Prop(p) {
       const x = (R() - 0.5) * Math.max(0, w - cw), z = (R() - 0.5) * Math.max(0, d - cd), y = k % 3 === 2 ? 0.5 : 0;
       const c = tbox(cw, ch, cd, R() < 0.5 ? paint(0x5c5a42, 0.8) : M.beam(), x, y + ch / 2, z, 0.8); c.rotation.y = (R() - 0.5) * 0.3; g.add(c);
     }
-    return consolidate(g);
+    const packing = [...g.children];
+    return n === 3 || n === 8 ? stackedCases(consolidate(g), packing, R) : consolidate(g);
   }
   if (v === 'jars') { // terracotta storage jars (capase) against a wall
     const n = Math.max(2, Math.round(w / 0.55));

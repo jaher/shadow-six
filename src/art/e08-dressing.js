@@ -26,6 +26,7 @@ import {
   QUAY_RUN, QUAY_HEAD, MOLE, BEACON, SBOAT, GENHOUSE, GEN_LEVER, SHEDS, IT_HUT, LIGHTER, PARADE, TERRACE, FLYING_BOAT, box,
 } from '../missions/scripts/e08-layout.js';
 import { dressingMaterial, consolidate, boulderGeometry, rng } from './dressing.js';
+import { DepotLoads } from './depot-loads.js';
 import { ambientLifeOf } from '../render/ambient-life.js';
 import { resolveLighting } from '../engine/lighting.js';
 import { StairField } from '../world/stairs.js';
@@ -416,7 +417,11 @@ export function buildE08Art(w) {
   // (she casts off: the water's bed capture leaves her out — no shore line drawn round her berth, none left behind)
   sboat.userData.waterIgnore = true;
   const misc = new THREE.Group(); // the fuel point, Ansbach's trunk, a gangway, the crates by the sheds
-  for (const [dx, dz] of [[0, 0], [0.7, 0.2], [-0.6, 0.3]]) cyl(misc, E08M.red(), 112 + dx, 0, 93.2 + dz, 0.3, 0.9, 10);
+  const supplies = new DepotLoads();
+  for (const [dx, dz, yaw] of [[0, 0, .52], [.7, .2, 2.82], [-.6, .3, -.73]]) {
+    supplies.drum(112 + dx, 93.2 + dz, 0x942e1f, yaw, { height: .90 });
+  }
+  supplies.attach(H, 'e08:fuel-point');
   ab(misc, E08M.iron(), 111.2, 0, 92.6, 111.6, 1.5, 93.0);
   ab(misc, paintedMat(0x5b3a24), 85.9, 0, 98.25, 87.1, 0.75, 98.95); ab(misc, E08M.iron(), 85.85, 0.72, 98.2, 87.15, 0.78, 99.0);
   beam(misc, E08M.planks(), [90, 0.2, 99.6], [90, SBOAT.deckY + 0.1, SBOAT.z - SBOAT.d / 2 + 0.2], 1.0, 0.08);

@@ -109,6 +109,11 @@ export function iceFloe(R, cx, cz, rx, rz, y, th = 0.12, { n = 12, tilt = 0, tin
 
 // ------------------------------------------------------------------------------------------ drums and casks
 
+import { drumGroups, portableDrum } from './freight-drums.js';
+import { caseDrift, dispatchCase } from './freight-cases.js';
+import { freightFinish } from './freight.js';
+import { singleCask } from './freight-cask.js';
+
 let DRUM = null;
 /** 200 l steel drum: chimes, two rolling hoops, slightly domed lid (r 0.29, h 0.88), base at y = 0. */
 function drumGeometry() {
@@ -155,14 +160,14 @@ export function fuelDrum(color = 0x7a2a1a, rustOnly = false) {
 }
 
 /** Explosive fuel drum of the Barrel entity: a red-painted 200 l drum (the original's red barrels). */
-export function buildExplosiveDrum(variant = '') {
+export function buildExplosiveDrum(variant = '', seed = 0) {
   const g = new THREE.Group(); g.name = 'kit:explosive_drum';
   const v = String(variant || '');
-  if (/rack/.test(v)) return buildDrumRack(g);
+  if (/rack/.test(v)) return buildDrumRack(g, seed);
   const d = fuelDrum(/blue/.test(v) ? 0x2c4a6e : /yellow/.test(v) ? 0xb8942c : /green|olive/.test(v) ? 0x4a5038 : 0x8a2c1c);
   d.scale.set(1.1, 1.02, 1.1);   // r 0.32, h 0.9 like the gameplay barrel
   d.rotation.y = 0.6;
-  g.add(d);
+  g.add(portableDrum(d, seed));
   return g;
 }
 
@@ -171,7 +176,7 @@ export function buildExplosiveDrum(variant = '') {
  * four red drums upright, two more lying across them in timber chocks, a lashing strap; inside a 1.3 m square so it
  * stays within the node's blocking circle.
  */
-function buildDrumRack(g) {
+function buildDrumRack(g, seed) {
   g.name = 'kit:barrel_rack';
   const wood = dressingMaterial('planks');
   for (const z of [-0.5, 0, 0.5]) { const b = mesh(new THREE.BoxGeometry(1.3, 0.08, 0.1), wood); b.position.set(0, 0.04, z); g.add(b); }
@@ -185,7 +190,8 @@ function buildDrumRack(g) {
   }
   for (const x of [-0.3, 0.3]) { const c = mesh(new THREE.BoxGeometry(0.12, 0.1, 1.25), wood); c.position.set(x, 1.06, 0); g.add(c); }
   const strap = mesh(new THREE.BoxGeometry(0.04, 0.6, 1.3), dressingMaterial('steel')); strap.position.set(0, 1.3, 0); g.add(strap);
-  return consolidate(g);
+  const drums = g.children.filter(o => o.name === 'kit:drum');
+  return drumGroups(consolidate(g), drums, true, seed);
 }
 
 /** `barrels` cluster: three drums (or casks) inside the 1.2 × 1.1 footprint, seeded tilt / turn. */
@@ -206,7 +212,9 @@ export function buildDrumCluster(p) {
       g.add(d);
     }
   });
-  return consolidate(g);
+  if (wood) return p.r <= .4 ? singleCask(consolidate(g), R()*Math.PI*2) : consolidate(g);
+  const drums = [...g.children];
+  return drumGroups(consolidate(g), drums, false, seedOf(p.id ?? `${p.x},${p.z}`));
 }
 
 // ------------------------------------------------------------------------------------------ lamps, searchlight
@@ -579,7 +587,7 @@ export function buildLeverBox(p) {
  * post with its hasp and padlock (`jail`), a plank supply crate with rope beckets (`crate`, `ammo` olive-painted),
  * a field telephone in its wooden case on a post (`phone`), a pipe riser with a handwheel (`valve`), else the lever box.
  */
-export function buildMarkerProp(kind) {
+export function buildMarkerProp(kind, snow = false, phase = 0) {
   const g = new THREE.Group(); g.name = `kit:marker:${kind}`;
   const iron = dressingMaterial('castIron'), brass = paintedMaterial('steel', 0x9a7a2a);
   if (kind === 'jail') {
@@ -592,11 +600,25 @@ export function buildMarkerProp(kind) {
     return consolidate(g);
   }
   if (kind === 'crate' || kind === 'ammo') {
-    const wood = kind === 'ammo' ? paintedMaterial('planks', 0x5d6440) : dressingMaterial('planks');
-    g.add(tbox(0.7, 0.5, 0.5, wood, 0, 0.25, 0, 0.5));
-    for (const x of [-0.33, 0.33]) g.add(tbox(0.05, 0.52, 0.52, dressingMaterial('beam'), x, 0.25, 0, 0.4));
-    for (const z of [-0.26, 0.26]) g.add(tbox(0.18, 0.04, 0.03, dressingMaterial('burlap'), 0, 0.38, z, 0.2));
-    return consolidate(g);
+    // Keep the old five measured pieces together in the marker's local
+    // frame. One fir and iron draw also carries the latches and loops.
+    const parts = [new THREE.BoxGeometry(.7, .5, .5).translate(0, .25, 0)];
+    for (const x of [-.33, .33]) parts.push(new THREE.BoxGeometry(.05, .52, .52).translate(x, .25, 0));
+    for (const z of [-.26, .26]) parts.push(new THREE.BoxGeometry(.18, .04, .03).translate(0, .38, z));
+    const box = mesh(mergeGeometries(parts, false), freightFinish('fir'));
+    const spec = { w: .71, h: .51, d: .55, y: 0, olive: kind === 'ammo' };
+    dispatchCase(box, spec, rng(seedOf(kind)));
+    // consolidate() named each child after its group. The placement
+    // raster skips marker meshes so a pickup cannot flatten the shore.
+    box.name = g.name;
+    g.add(box);
+    if (snow) {
+      const cap = mesh(caseDrift(spec, phase), dressingMaterial('snow'));
+      cap.name = g.name + ':snow';
+      cap.userData.clip = false;
+      g.add(cap);
+    }
+    return g;
   }
   if (kind === 'phone') {
     g.add(tbox(0.12, 1.2, 0.12, dressingMaterial('creosote'), 0, 0.6, -0.08, 0.6));

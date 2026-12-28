@@ -396,11 +396,13 @@ export function* buildE05ArtG(w) {
   // from the gate to the camp on the glacis
   {
     const G = new Geo('e05:yard-stores');
-    yardStores(G, 73.4, 58.6, 0);
+    const loads = yardStores(G, 73.4, 58.6, 0);
     woodStack(G, 39.6, 57.2, Math.PI / 2, 3.2);
-    for (const [x, z] of [[68.75, 54.3], [68.8, 55.15], [69.55, 54.7]]) { G.cyl('paint', x, 0, z, 0.29, 0.29, 0.88, 12, 0.5); G.cyl('iron', x, 0.88, z, 0.3, 0.29, 0.03, 12, 0.4); }
-    G.cyl('timber', 39.6, 0, 60.7, 0.38, 0.34, 0.9, 12, 0.6); // a water butt under the house's west eaves
-    G.cyl('iron', 39.6, 0.9, 60.7, 0.39, 0.39, 0.04, 12, 0.35);
+    for (const [x, z, angle] of [[68.75, 54.3, .18], [68.8, 55.15, 1.71], [69.55, 54.7, -.42]]) {
+      loads.drum(x, z, 0x4b5144, angle, { height: .9 });
+    }
+    loads.cask(39.6, 60.7, .38, .90, .46);
+    loads.attach(root, 'e05:stores');
     // the tall stacks under tarpaulins that hide a man (the mission's `stores_tall` sight blockers, drawn on their boxes)
     for (const s of m.structures || []) if (s.variant === 'stores_tall') tallStores(G, s);
     root.add(G.build('e05:yard-stores', { ground: 0, damp: 0.3, moss: 0.1 }));

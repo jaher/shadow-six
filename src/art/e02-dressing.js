@@ -5,6 +5,7 @@
  * tufa house never turns into a Norman farmhouse fitted onto its footprint.
  * @module art/e02-dressing
  */
+import { LIFT } from './pavement/road-mesh.js';
 import { VARIANT_HINTS } from './building-props.js';
 
 const deg = (d) => (d * Math.PI) / 180;
@@ -106,20 +107,42 @@ function slab3s(G, mat, a, b, w, t) {
   }
 }
 
-/** The insurgents' barricade junk: crates, a wardrobe on its back, mattresses, barrels, sandbags, torn-up setts. */
+/** The two tram barricades. A prone wardrobe supports the top row.
+ * Random centres and independent heights used to hang crates above
+ * Via Marina or sink them into the stones. */
 export function buildBarricade(G, s) {
-  const R = mulberry(s.seed ?? (s.x * 31 + s.z));
-  const x0 = s.x - s.w / 2, z0 = s.z - s.d / 2;
-  const n = Math.max(3, Math.round((s.w * s.d) / 0.9));
-  for (let i = 0; i < n; i++) {
-    const x = x0 + 0.4 + R() * (s.w - 0.8), z = z0 + 0.4 + R() * (s.d - 0.8), k = R();
-    if (k < 0.35) G.box('np_timber', x, 0.3 + R() * 0.25, z, 0.6 + R() * 0.4, 0.55 + R() * 0.3, 0.5 + R() * 0.4, R() * 3, 0.7 + R() * 0.3);
-    else if (k < 0.55) G.cyl('np_rust', x, 0, z, 0.3, 0.3, 0.9, 10, 0.7 + R() * 0.2);
-    else if (k < 0.75) G.box('np_sack', x, 0.02 + (0.3 + (i % 5) * 0.012) / 2, z, 0.75, 0.3 + (i % 5) * 0.012, 0.45, R() * 3, 0.85); // (heights differ: two overlapping had one top)
-    else if (k < 0.88) G.box('np_cloth', x, 0.15 + R() * 0.4, z, 1.8, 0.2, 0.9, R() * 3, 0.65);
-    else G.box('np_basalt', x, (0.22 + (i % 5) * 0.012) / 2, z, 0.5, 0.22 + (i % 5) * 0.012, 0.5, R() * 3, 0.8);
+  const {at, box, crate} = joinery(G,s), wide = s.w > 3;
+  const x = wide ? -.13 : 0, z = wide ? .43 : .263;
+  box('np_door', x,LIFT+.235,z,1.85,.47,.71,.68);
+  for (const sign of [-1,1]) {
+    box('np_door',x+sign*.46,LIFT+.485,z,.915,.03,.69,.83);
+    box('np_iron',x+sign*.07,LIFT+.508,z-.245,.035,.016,.045,.8);
   }
-  G.box('np_door', s.x, Math.min(s.h, 1.4) * 0.45, s.z, Math.min(s.w, 1.9), 0.5, Math.min(s.d, 0.9), 0.3, 0.7); // a wardrobe on its back
+
+  function sack(u,h,v,w,d,depth,fabric='np_sack') {
+    const loop = (sy,width) => Array.from({length:24}, (_,i)=>{
+      const a=i*Math.PI/12;
+      const round = p => Math.sign(p)*Math.sqrt(Math.abs(p));
+      return at(u+w*.5*width*round(Math.cos(a)),h+sy*depth,v+d*.5*width*round(Math.sin(a)));
+    });
+    const rim = cloth(G, fabric, [loop(0,.72), loop(.18,.94), loop(.63,1), loop(.96,.84)], .8,.014);
+    for (let i=0; i<24; i++) G.tri(fabric,at(u,h+depth,v),rim[(i+1)%24],rim[i],.87);
+  }
+
+  if (!wide) {
+    crate(-.52,LIFT,-.397,.84,.745,.54);
+    crate( .52,LIFT,-.397,.84,.80,.54);
+    sack(.24,LIFT+.5,z,.76,.41,.345);
+    return;
+  }
+  crate(.50,LIFT,-.49,.83,.735,.83);
+  crate(1.48,LIFT,-.49,.83,.641,.83);
+  for(const offset of [-.45,.45]) sack(x+offset,LIFT+.5,z,.79,.43,.345);
+  sack(-1.57,LIFT,.24,.82,.35,.32);
+  sack(-1.62,LIFT,.69,.85,.35,.28);
+  sack(-.47,LIFT,-.45,.80,.55,.31);
+  sack(1.54,LIFT,.43,1.14,.78,.32,'np_cloth');
+  for(const u of [-1.78,-1.23]) box('np_basalt',u,LIFT+.125,-.494,.49,.25,.68,.8);
 }
 
 /** The piazza's fountain: a piperno basin on two steps, dark water, a pedestal with a stucco figure pouring a jar. */
@@ -173,24 +196,126 @@ export function buildKennel(G, s, y) {
   void r0; void r1;
 }
 
-/** A Neapolitan handcart: a plank bed on two big wheels, shafts on the ground, a few crates aboard. */
-export function buildHandcart(G, s) {
-  const rot = s.rot ?? 0, c = Math.cos(rot), sn = Math.sin(rot);
-  G.box('np_timber', s.x, 0.7, s.z, s.w * 0.75, 0.08, s.d * 0.9, rot, 0.8);
-  for (const k of [-1, 1]) {
-    G.cyl('np_timber', s.x - sn * k * s.d * 0.5, 0.0, s.z + c * k * s.d * 0.5, 0.06, 0.06, 0.02, 4, 0.7);
-    G.box('np_timber', s.x - sn * k * s.d * 0.48, 0.5, s.z + c * k * s.d * 0.48, 1.0, 1.0, 0.07, rot, 0.6); // wheel (flat disc stand-in)
-    G.box('np_timber', s.x + c * s.w * 0.55 - sn * k * 0.35, 0.38, s.z + sn * s.w * 0.55 + c * k * 0.35, 1.3, 0.06, 0.06, rot - 0.45, 0.75); // shafts to the ground
+// Unwrap in metres, with one seam on the back. Box projection swapped
+// axes within a single fold on bent canvas and around sack corners.
+function cloth(G, mat, rows, shade, gain) {
+  const mid = rows[1], u = [0];
+  function length(a, b) { return Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]); }
+  for (let i=0; i<mid.length; i++) u.push(u[i] + length(mid[i], mid[(i+1)%mid.length]));
+  let v=0;
+  for (let k=1; k<rows.length; k++) {
+    const a=rows[k-1], b=rows[k], w=v+length(a[0], b[0]);
+    for (let i=0; i<a.length; i++) {
+      const j=(i+1)%a.length;
+      G.quadUV(mat, a[i], b[i], b[j], a[j],
+        [[u[i],v],[u[i],w],[u[i+1],w],[u[i+1],v]], shade+gain*k);
+    }
+    v=w;
   }
-  G.box('np_timber', s.x, 0.92, s.z, 0.6, 0.36, 0.5, rot + 0.2, 0.75);
+  return rows.at(-1);
 }
 
-/** A fish stall shut for the night: trestles, a board, crates, an oilcloth thrown over. */
+// The lower quarter is on the raised basoli. Build in each prop's frame
+// and use the Naples timber, iron and canvas batches already in the scene.
+function joinery(G, s) {
+  const angle = s.rot || 0, c = Math.cos(angle), n = Math.sin(angle);
+  const at = (u, y, v) => [s.x + c*u - n*v, y, s.z + n*u + c*v];
+  const box = (mat, x, y, z, w, h, d, tone) => G.box(mat, ...at(x, y, z), w, h, d, angle, tone);
+  function strut(a, h, b, y, z, width, depth, tone) {
+    const k = width / (2 * Math.hypot(b-a, y-h)), dx = (y-h)*k, dy = (a-b)*k;
+    const end = t => [at(a+t*dx, h+t*dy, z-depth/2), at(a+t*dx, h+t*dy, z+depth/2),
+      at(b+t*dx, y+t*dy, z+depth/2), at(b+t*dx, y+t*dy, z-depth/2)];
+    G.hexa('np_timber', [...end(1), ...end(-1)], tone, {bottom:true});
+  }
+  function crate(x, y, z, w, h, d) {
+    const step = (h-.045)/3;
+    for (let i=0; i<3; i++) box('np_timber', x, y+(i+.5)*step, z, w-.02, step, d-.02, .66+.074*i);
+    for (const k of [-1,1]) {
+      const u = x + k*w*.33;
+      box('np_timber', u, y+h-.0225, z, .058, .045, d-.02, .94);
+      for (const q of [-1,1]) box('np_iron', u, y+(h-.045)/2, z+q*(d-.01)/2, .039, h-.045, .01, .68);
+    }
+  }
+  return {at, box, strut, crate};
+}
+
+/** A two-wheeled cart on Via Marina, with both shafts resting on the stones. */
+export function buildHandcart(G, s) {
+  const {at, box, strut, crate} = joinery(G, s);
+  const x = -.3, r = (1-LIFT)/2, y = r+LIFT;
+  for (let i=0; i<6; i++) box('np_timber', x,.71,(i-2.5)*.15, 1.62,.06,.15, .70+.04*i);
+  G.quad('np_timber', at(x-.81,.68,-.45), at(x+.81,.68,-.45), at(x+.81,.68,.45), at(x-.81,.68,.45), .56);
+  box('np_iron',x,y,0, .054,.054,1.19,.67);
+  // A turned iron tyre around a wood felloe. The ring UV runs around
+  // the circumference so the grain does not swap axes on the diagonals.
+  function ring(z, section, n) {
+    const turn = Math.PI*2, step = turn/n;
+    const P = ([radius, v], a) => at(x+radius*Math.cos(a), y+radius*Math.sin(a), z+v);
+    for (let i=0; i<n; i++) for (let j=1; j<section.length; j++) {
+      const a=i*step, b=a+step, p=section[j-1], q=section[j];
+      const k=Math.hypot(p[0]-q[0], p[1]-q[1]), u=turn * section[2][0] / n;
+      G.quadUV(q[2] ? 'np_iron' : 'np_timber', P(p,a), P(p,b), P(q,b), P(q,a),
+        [[u*i,0],[u*(i+1),0],[u*(i+1),k],[u*i,k]], q[2] ? .76 : .82);
+    }
+  }
+  for (const k of [-1,1]) {
+    const z = k*.534;
+    ring(z, [[r-.061,-.035],[r-.008,-.035],[r,-.029,1],[r,.029,1],[r-.008,.035,1],[r-.061,.035],[r-.061,-.035]], 40);
+    ring(z, [[.026,-.059],[.074,-.059,1],[.081,-.052,1],[.081,.052],[.074,.059,1],[.026,.059,1]], 24);
+    for (let j=0; j<12; j++) {
+      const c=Math.cos(j*Math.PI/6), n=Math.sin(j*Math.PI/6);
+      strut(x+.078*c, y+.078*n, x+(r-.059)*c, y+(r-.059)*n, z, .036,.042,.86);
+    }
+    box('np_timber', x,(.68+y+.027)/2,k*.33,.176,.68-y-.027,.12,.57);
+    box('np_timber', x,.824,k*.426,1.62,.168,.048,.88);
+    for (const l of [-1,1]) box('np_iron',x+l*.664,.81,k*.463,.04,.244,.026,.65);
+    // The shoulders meet the bed. Fit the flat end shoes to the ground.
+    const shoe = .066;
+    const mortise = (u,h) => [at(u-.054,h,k*.33-.031), at(u-.054,h,k*.33+.031),
+      at(u+.054,h,k*.33+.031), at(u+.054,h,k*.33-.031)];
+    G.hexa('np_timber', [...mortise(1.13,shoe), ...mortise(.285,.68)], .81, {top:false});
+    box('np_iron',1.13,(shoe+LIFT)/2,k*.33,.116,shoe-LIFT,.073,.78);
+  }
+  crate(x,.74,0,.67,.36,.55);
+}
+
+/** A closed fish stall. A short oilcloth skirt falls over the tabletop. */
 export function buildStall(G, s) {
-  G.box('np_timber', s.x, 0.85, s.z, s.w, 0.06, s.d, s.rot ?? 0, 0.75);
-  for (const k of [-0.4, 0.4]) G.box('np_timber', s.x + k * s.w, 0.42, s.z, 0.08, 0.84, s.d * 0.9, s.rot ?? 0, 0.6);
-  G.box('np_clothB', s.x, 1.05, s.z, s.w + 0.2, 0.3, s.d + 0.2, s.rot ?? 0, 0.55);
-  G.box('np_timber', s.x + s.w * 0.25, 0.2, s.z + 0.1, 0.55, 0.4, 0.4, 0, 0.7);
+  const {at, box, crate} = joinery(G, s);
+  const w=s.w/2-.07, d=s.d/2-.07;
+  // The square corners of full-width planks would poke through the hem.
+  const end = z => w-.29 + Math.sqrt(.298**2 - Math.max(0,Math.abs(z)-d+.29)**2);
+  for (let i=0; i<8; i++) {
+    const a=(i-4)*d/4, b=a+d/4;
+    const plank = y => [at(-end(a),y,a), at(-end(b),y,b), at(end(b),y,b), at(end(a),y,a)];
+    G.hexa('np_timber',[...plank(.82),...plank(.88)],.67+.04*(i%3),{bottom:true});
+  }
+  for (const k of [-1,1]) {
+    const x=k*.4*s.w;
+    box('np_timber',x,.77,0,.112,.1,d*1.88,.61);
+    for (const q of [-1,1]) box('np_timber',x,(.72+LIFT)/2,q*(d-.116),.084,.72-LIFT,.084,.74);
+    box('np_timber',x,.228,0,.068,.072,2*d-.316,.66);
+  }
+  crate(.60,LIFT,.10,.56,.4,.45);
+  box('np_timber',0,1.029,0,w*1.5,.298,d*1.06,.67); // covered tray resting on the table
+  const profile = [[.052,.836],[.036,.927],[.015,1.05],[-.023,1.13],[-.11,1.185],[-.25,1.195]];
+  const loops = profile.map(([off,y],i)=>{
+    const pts = [];
+    function corner(k) { return [(k===0||k===3?1:-1)*(w-.29), (k<2?1:-1)*(d-.29)]; }
+    for (let k=0; k<4; k++) {
+      const [x,z] = corner(k), [xx,zz] = corner((k+1)%4), knots=k%2 ? 4 : 10;
+      for (let j=0; j<7+knots; j++) {
+        const t=Math.max(0,j-7)/knots, a=(k+Math.min(1,j/7))*Math.PI/2;
+        const fold = Math.sin(5*a+Math.PI*i/10 + t*Math.PI*(k%2 ? 4 : 8));
+        const radius=.29+off+.012*fold;
+        pts.push(at(x+(xx-x)*t+radius*Math.cos(a),y+(.005+.017*(1-i/5)*Math.sin(t*Math.PI))*fold,
+          z+(zz-z)*t+radius*Math.sin(a)));
+      }
+    }
+    return pts;
+  });
+  const rim = cloth(G,'np_clothB',loops,.59,.047);
+  for(let i=0;i<rim.length;i++) G.tri('np_clothB',at(0,1.178,0),rim[(i+1)%rim.length],rim[i],.87);
 }
 
 /** Rifles leaning against the tram (the insurgents'): a few thin stocks and barrels. */
@@ -199,10 +324,4 @@ export function buildRifles(G, s) {
     const zz = s.z - s.d / 2 + 0.3 + k * (s.d - 0.6) / 3;
     slab3s(G, 'np_timber', [s.x, 0.02, zz], [s.x + 0.32, 1.05, zz + 0.05], 0.05, 0.05);
   }
-}
-
-/** Seeded random (the dressing's own; dressing.js rng is the art's). */
-function mulberry(a) {
-  let t = Math.floor(a * 1000) >>> 0;
-  return () => { t = (t + 0x6d2b79f5) >>> 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r ^= r + Math.imul(r ^ (r >>> 7), 61 | r); return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
 }

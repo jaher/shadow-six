@@ -1,0 +1,45 @@
+# Timber cases and fuel drums
+
+The [31-map inventory](freight.tsv) starts with 684 mission slots under `crates` and `barrels`. The catalogue also uses those names for vehicles, barriers and scenery supplied by mission scripts. Of those slots, 265 select a library model, 67 disable visuals, 36 use a different kit builder, 11 are timber debris or cable reels and two are process columns. The remaining 303 slots went through a shared builder comparison. Of these, 142 kept their original geometry and 161 changed. The [class ledger](freight-open.tsv) also tracks separately placed kit, scripted loads, pickup markers and unresolved cargo. A CPU contact check does not establish visual quality in motion.
+
+For local comparisons, use the map and sample names in the class ledger under `~/placement-audit-screenshots/freight46-checked/<map>-<sample>-{before,final}.png`. Additional unchanged loads in the last two open rows and the fruit stall are in `freight46-lots`. A sample is one view of a group, sometimes in a second mission. A dash marks a separate or dynamic asset. The local gallery includes wide shots, shoulder views, rejected frames and warm measurements.
+
+## Shared builders
+
+- Across 27 maps the 161 affected placements include 124 timber cases on 48 sites, 56 individual drums, 84 steel drums in 28 clusters, 13 individual wooden casks, 36 drums in six strapped racks and 313 drums on dunnage in ten depots. The thirteen M12 single-cask slots used to spawn groups of three. One 668 mm cask now fits each 700 mm place. The original measured clearance stays wider than the visible goods.
+- The [railway cases](sources/cases48.json) guide board spacing, rope handles, endgrain reinforcement and ironwork. Low stacks split one bay in depth and raised boxes bridge two level bearers. A separating-axis test on the 48 seeded case layouts found 24 with intersections deeper than 2 mm and seven with unsupported top boxes. Neither remains in those local layouts.
+- The [period drums](sources/drums48.json) guide the rolled chimes, worn hoop edges, recessed ends, filler and vent. The M08 two-tier stacks used to miss 45 standing drums at the base and 71 on the upper deck. Probing the lowest rim against the bearer now finds wood under all 231 standing drums there. All 21 horizontal depot drums across the maps now bear on crossbars at their hoops. The support columns count these 137 depot misses separately from case contacts. The demolition racks use an external tie in place of a block through the shells.
+
+The original gameplay measurements remain in place. A CPU comparison matched the per-mesh transforms, measured positions and indices across all 303 generic and explosive slots. The body-solid builder returned identical rectangles and tops for the 99 affected static placements. The other 62 are explosives. These are local geometry checks. Check shadows, neighbouring props and bearing surfaces on final terrain in the game.
+
+Each mesh counts once per placement before frustum culling, batching or shadows. The comparison across the 161 placements gives 301 draws both ways and 328,136 → 800,464 triangles. Vertex attributes and indices together total 31,501,056 → 31,305,428 bytes, counting each displayed buffer once per placement. This sum across maps excludes retained gameplay geometry, loader scratch space and textures. M08 is the heaviest shared build with 61 draws, 130,208 → 223,908 triangles and 12,499,968 → 8,148,260 bytes of display arrays. The last two columns show these array sizes by map.
+
+The proof coordinates are authored centres. The distance is the nearest sampled order origin or spawn in the reference walkthrough, in metres. It helps choose close checks and does not measure distance along the whole route.
+
+## Material sources
+
+Run `python3 docs/materials/freight.py` with NumPy, SciPy and Pillow/WebP. The script checks each scan digest. The new case and drum studies used the included Higgsfield lane at zero credits. They guide the forms. Surface maps use existing [paint](sources/paint.json), [steel](sources/steel.json), [oxide](sources/rust.json), [rough-sawn fir](sources/timber.json) and [waxed duck](sources/paraffin.json) sources. Oxide and timber each cost 0.5 credits previously.
+
+Diffuse maps use sRGB. The tangent normals and packed occlusion, roughness and metal maps are linear. The 512² diffuse and normal tiles cover 55 cm per fir repeat, 89 cm per drum repeat and 31 cm per canvas repeat. The 256² response maps share that registration. Fine highlights and wear are estimated from colour. The grain runs along each plank. Iron uses a separate strip of the timber atlas with padded edges. Drum V follows the meridian and U closes on two whole repeats. Each lid has a planar mapping. A separate 512 × 128 paint mask supplies the numbers.
+
+The ten runtime WebPs total 389,674 bytes. Fir uses 143,556 bytes, drum enamel 111,968, duck 122,566 and marks 11,584. All four together would occupy about 2.33 MiB in 4×4 BC7 or ASTC blocks or 9.33 MiB as RGBA8 with mips. The actual allocation depends on the device and the materials requested by each mission.
+
+## Scripted cargo and pickups
+
+The [component counts](freight-scripted.tsv) cover isolated builders or whole dressing passes as labelled. Rows overlap where individual objects also belong to a larger batch. Template examples and thrown packets have no static placement count.
+
+- E01 fits 14 cases in three storage bays. Paired rays find support under all four upper cases. In E02 two fallen wardrobes, a fish stall and a handcart now reach the 35 mm paving, retaining their tops. The old wardrobe bases floated 345 mm above it. One crate corner went 98 mm below it.
+- M15 has 30 quay, headquarters and truck-yard groups. The load footprints retained at least 15 mm inside their original radii. Battened chests, paired casks and steel drums meet the road or paving separately. The watch-post count covers eight posts and the Notre-Dame parvis after street batching.
+- M07 and E06 fish trays and creel laths use the same fir regions, with end grain across the cut and continuous grain round the arch. The two layers of coiled line retain the measured clearance. Four covered loads span M07 and M18. The M12 carts and sack bays keep their original measured tops.
+- M04 and M07 have separate RAF dressing and snow-capped pickup markers. M03, M19, E03 and E05 contain five individual pickups. On M19 the courier case stays 9.19 mm inside the nearest long panel of the rotated chest. Thrown lures and their saved replacements use a 90 × 30 × 60 mm packet.
+- E04, E05 and E08 receive scripted depot stock. M07 keeps the lighthouse’s merged cast iron. M21 adds field cans, long barrel cases and ammunition pallets. The church portal has three cases on a fitted bench, separate from the fuel point.
+
+## Library meshes and display levels
+
+The [level table](freight-levels.tsv) records 17 rebuilt GLBs across 12 models. The [31-map level table](freight-levels-maps.tsv) also includes in-memory corrections to M14 battery stores and M20 fuel equipment. Across 22 maps, 65 placements use these 17 model families. Two M20 fuel structures sit outside the original crates and barrels catalogue. Level deltas compare the actual meshes after display corrections and assume every instance is visible. Wire deltas count each distinct file once per map and level. Mobile devices may skip a level.
+
+M07 and M13 dock loads E and F and M14 stores A–C have 100 mm runners and 35 mm boards. A 3 mm component test over all fifteen combinations of model and level found 96 raised groups before fitting and none after. M09–M12 use separate supports for the yellow fuel dump and the desert service rack. In M20 sixteen bevelled sleepers carry eight horizontal conveyor drums. All 48 hoop-to-bearer checks across the three levels were within 0.005 mm. The air receiver keeps its 718-triangle mesh at every zoom once loaded. Its coarse files remain available to the loader.
+
+Rebuild with `node tools/art/freight-lods.mjs OUTPUT` in a checkout with the development dependencies installed. The replacements use the finest triangle streams and the lower levels’ palettes and ambient occlusion images. Keep the original five low dock files A–E as sources. Their active replacements use `_load_lod2.glb`. F uses `dock_cargo_f_lod2.glb` directly. The 17 rebuilt meshes, 12 kit JSON files and four manifests matched a clean rebuild byte for byte.
+
+The active GLBs total 624,460 → 698,210 compressed bytes, an increase of 73,750. The decoded files total 773,900 → 984,304 bytes. Five retained sources add 128,712 bytes on disk and the metadata grew by 85 bytes. No new textures are required by these mesh corrections. The silhouette columns measure mean projected mask intersection over union against the finest level at four headings, excluding decals. The first two use the raw mesh streams and the last uses the corrected display geometry. Inspect the tier boundaries in motion, especially small catches, hoops and tie wire. The unchanged M13 cargo row, M15 market slats and remaining desert loads stay open in the class ledger.

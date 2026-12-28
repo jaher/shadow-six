@@ -1,0 +1,35 @@
+map	packet	component	draws before	draws after	tri before	tri after high	tri after coarse	notes
+m07	depot	lighthouse	15	15	16414	20214	20214	includes two drums in unchanged merged iron
+e04	depot	baths group	7	6	9444	25188	25188	eight drums
+e05	depot	scripted yard pass	175	177	58812	75442	75442	five drums one cask three cases
+e08	depot	dressing pass	316	316	859254	865182	865182	three drums
+m21	occupation	occupation group	15	15	8044	38664	38664	six drums eight cans six cases
+m21	rampart	ammunition pallet	4	4	400	18080	18080	twelve cases plus four magazines
+m21	rampart	barrel cases	3	3	80	2976	2976	two cases
+m15	watch	isolated street-box batch	22	20	12132	45312	33712	nine paired case and sandbag sites after batchStreetBoxes
+m21	rampart	church	12	12	4742	9454	9454	three portal cases with a fitted bench
+m03	mission items	pickup	1	1	12	1460	1460	bombs_shed
+m04	mission items	raf_crates	3	4	744	4264	4264	crate_drop
+m04	mission items	crate	3	2	60	3444	3444	drop
+m07	mission items	raf_crates	3	4	744	4264	4264	airdrop
+m07	mission items	stores_pile	5	5	992	13900	13900	stores_pk
+m07	mission items	fish_gear	4	4	1350	9380	9380	gear_ml
+m07	mission items	crate	3	2	60	3444	3444	drop
+m12	mission items	bale_cart	16	16	2544	13136	13136	cart_court, cart_q1, cart_q3, yard_bales
+m12	mission items	crates_sacks	6	6	2232	12120	12120	crates_q1, yard_sacks, eq_sacks
+m12	mission items	barrel_cart	3	3	1020	4844	4844	cart_q2
+m18	mission items	stores_pile	15	15	3328	47032	47032	crates_u, crates_n1, crates_n2
+m19	mission items	explosives_case	5	5	468	1516	1516	crate_bombs
+m19	mission items	pickup	1	1	12	1432	1432	bombs_crate
+e03	mission items	pickup	1	1	12	1460	1460	binder
+e05	mission items	pickup	2	2	24	2920	2920	index, callbook
+e06	mission items	fish_gear	4	4	956	7232	7232	nets_w
+e01	yard	packing_cases	5	5	168	21896	21896	14 cases in three military storage stacks
+e02	Naples	isolated load palette	6	7	280	4554	4554	four groups before merging with the surrounding dressing
+m15	Paris	quay	160	20	5280	142400	72960	20 loads before street batching
+m15	Paris	HQ	18	6	216	25512	17160	six loads before street batching
+m15	Paris	extra HQ	9	6	192	9972	7188	three drums alongside their case pairs before street batching
+m15	Paris	yard	2	1	24	2844	1916	one stack before street batching
+any	dynamic	landed lure	1	1	12	84	84	one thrown packet or restored save, not a static placement
+any	template	ordinary crate or ammo marker	3	1	60	1572	1572	non-winter form, no additional mission sites counted
+any	template	snow crate or ammo marker	3	2	60	3444	3444	includes cap, M04 and M07 counted individually above

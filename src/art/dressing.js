@@ -19,6 +19,7 @@ import { libTextureURL } from './building-library.js';
 import { extendPolygonPastEdges } from '../world/edge-extend.js';
 import { scopedMemo, pendingTextureBytes, textureBytes } from '../engine/scoped-assets.js';
 import { sessionCache } from '../engine/asset-cache.js';
+import { medinaLoads } from './medina-loads.js';
 import { MEDINA_GOODS_RX, buildMedinaGoods } from './medina-kit.js';
 import { ruinedStoneWall, whitewashedBlock } from './mine-walls.js';
 import { drystonePlankWall } from './norway-walls.js';
@@ -1146,12 +1147,16 @@ export function buildSandbags(p) {
   return g;
 }
 
+import { TIMBER_CASE, timberCases } from './freight-cases.js';
+import { freightFinish } from './freight.js';
+
 /** Crates: stacked wooden crates; 'cable_drum' → wooden cable drum; 'timber_debris' → loose planks and beams. */
 export function buildCrates(p) {
   const w = p.w ?? 2, d = p.d ?? 2, h = p.h ?? 1.1, R = rng(seedOf(p.id ?? `${p.x},${p.z}`)), v = String(p.variant ?? '');
-  if (MEDINA_GOODS_RX.test(v)) return consolidate(buildMedinaGoods(p)); // M12 art pass: carts, sacks, baskets (art/medina-kit.js)
+  if (MEDINA_GOODS_RX.test(v)) return medinaLoads(consolidate(buildMedinaGoods(p)),p,R); // M12 art pass: carts, sacks, baskets (art/medina-kit.js)
   const g = new THREE.Group(); g.name = 'dressing:crates';
-  const wood = dressingMaterial('planks');
+  const cases = TIMBER_CASE.test(v) ? [] : null;
+  const wood = cases ? freightFinish('fir') : dressingMaterial('planks');
   if (/drum/.test(v)) {
     const r = Math.min(w, d, h) / 2;
     for (const s of [-1, 1]) {
@@ -1179,9 +1184,11 @@ export function buildCrates(p) {
     const b = mesh(boxUV(new THREE.BoxGeometry(s, s * 0.8, s), 0.9), wood);
     b.position.set(top ? 0 : (k ? 1 : -1) * cs * 0.52, top ? cs * 0.8 + s * 0.4 : s * 0.4, top ? 0 : (R() - 0.5) * 0.3);
     b.rotation.y = (R() - 0.5) * 0.35;
+    cases?.push({ x:b.position.x, z:b.position.z, rot:b.rotation.y, s, top, deck:top ? cs*.8 : 0 });
     g.add(b);
   }
-  return consolidate(g);
+  consolidate(g);
+  return cases ? timberCases(g, cases, R) : g;
 }
 
 let PORCELAIN = null;

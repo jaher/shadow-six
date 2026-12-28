@@ -15,6 +15,8 @@
  * @module art/m21-occupation
  */
 import * as THREE from 'three';
+import { DepotLoads } from './depot-loads.js';
+import { fieldCan } from './field-cans.js';
 import { Geo, segBox, localFrame, CASTLE_SETS } from './castle-kit.js';
 import { seedKey } from '../core/mission-ids.js';
 import { WireBuffer, catenary, concertinaPath, wireMaterial, wireMesh, wireRng } from './barbed-wire.js';
@@ -223,37 +225,36 @@ function timber(G, A, B, t = 0.1) {
   const q = (a, b, cc, dd) => { G.tri('timber', a, b, cc, 0.7); G.tri('timber', a, cc, dd, 0.7); };
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; q(r0[i], r1[i], r1[j], r0[j]); q(r0[j], r1[j], r1[i], r0[i]); }
 }
-/** Fuel drums (200 l, dark yellow and field grey) standing in two rows; one lying on its side. */
-function drums(G, d) {
-  const F = localFrame(d.x, d.z, d.rot), n = d.n, R = G.R;
-  for (let k = 0; k < n; k++) {
-    const u = -((Math.ceil(n / 2) - 1) * 0.66) / 2 + Math.floor(k / 2) * 0.66, w = (k % 2 ? 0.33 : -0.33);
-    const [x, z] = F.at(u, w), mat = k % 3 === 2 ? 'feldgrau' : 'dunkelgelb';
-    G.cyl(mat, x, 0, z, 0.29, 0.29, 0.88, 14, 0.8 + R() * 0.15);
-    for (const y of [0.29, 0.59]) G.cyl(mat, x, y - 0.02, z, 0.305, 0.305, 0.04, 14, 0.7, { caps: false });
-    G.cyl('iron', x + 0.12, 0.88, z + 0.05, 0.05, 0.05, 0.03, 8, 0.4);
+/** Supply dumps, two draws for all three sites. Preserve the authored
+ * placement and random sequence for the camouflage nets and other art.
+ * localFrame rotates +x toward +z, the cases use the opposite convention. */
+function storeDumps(R) {
+  const loads = new DepotLoads(), grain = new Geo('m21:stores').R;
+  const fieldGrey = 0x737869, ochre = 0xb39662;
+  for (const d of DUMPS) {
+    const F = localFrame(d.x, d.z, d.rot);
+    const ammo = d.kind === 'ammo', drums = d.kind === 'drums';
+    const rows = ammo ? 3 : 2, pitch = ammo ? .75 : drums ? .66 : .36;
+    const middle = (Math.ceil(d.n / rows) - 1) / 2;
+    for (let k = 0; k < d.n; k++) {
+      const u = (Math.floor(k / rows) - middle) * pitch, row = k % rows;
+      if (drums) {
+        const [x, z] = F.at(u, row ? .33 : -.33);
+        loads.drum(x, z, k % 3 === 2 ? fieldGrey : ochre, 2 * Math.PI * R() - d.rot, { height: .91 });
+      } else if (ammo) {
+        const [x, z] = F.at(u + (R() - .5) * .05, 0), rot = -d.rot - (R() - .5) * .06;
+        const c = loads.timber.colour, start = c.length, shade = .83 + R() * .15;
+        loads.cases([{ x, y: row * .3, z, rot, w: .678, d: .42, h: .3 }], grain);
+        // Some of the top cases were painted over their fir planks.
+        const wash = row === 2 ? [.53, .81, .89] : [1, 1, 1];
+        for (let j = start; j < c.length; j++) c[j] *= shade * wash[j % 3];
+      } else {
+        const [x, z] = F.at(u, -.12);
+        fieldCan(loads.steel, x, .47 * row, z, d.rot, k % 4 === 3 ? ochre : fieldGrey, k * .317);
+      }
+    }
   }
-}
-/** Jerrycans (Wehrmachtskanister) in a stack against the wall: field grey, the pressed X, the triple handle. */
-function jerrycans(G, d) {
-  const F = localFrame(d.x, d.z, d.rot), n = d.n;
-  for (let k = 0; k < n; k++) {
-    const u = -((Math.ceil(n / 2) - 1) * 0.36) / 2 + Math.floor(k / 2) * 0.36, row = k % 2;
-    const [x, z] = F.at(u, -0.12 + row * 0.0), y = row * 0.47;
-    G.box(k % 4 === 3 ? 'dunkelgelb' : 'feldgrau', x, y + 0.235, z, 0.165, 0.47, 0.345, d.rot + Math.PI / 2, 0.8);
-    G.box('iron', x, y + 0.5, z, 0.09, 0.04, 0.16, d.rot + Math.PI / 2, 0.5);
-    for (const s of [-1, 1]) G.box('feldgrau', x + Math.cos(d.rot) * 0.0, y + 0.235, z, 0.17, 0.05, 0.38, d.rot + Math.PI / 2 + s * 0.94, 0.95);
-  }
-}
-/** Ammunition boxes (wooden, stencilled rope handles) stacked three high. */
-function ammoBoxes(G, d) {
-  const F = localFrame(d.x, d.z, d.rot), n = d.n, R = G.R;
-  for (let k = 0; k < n; k++) {
-    const u = -((Math.ceil(n / 3) - 1) * 0.75) / 2 + Math.floor(k / 3) * 0.75, layer = k % 3;
-    const [x, z] = F.at(u + (R() - 0.5) * 0.05, 0);
-    G.box(layer === 2 ? 'feldgrau' : 'planks', x, 0.15 + layer * 0.3, z, 0.7, 0.28, 0.42, d.rot + (R() - 0.5) * 0.06, 0.75 + R() * 0.15);
-    G.box('iron', x, 0.29 + layer * 0.3, z, 0.72, 0.02, 0.06, d.rot, 0.4);
-  }
+  return loads;
 }
 /** A camouflage net (one merged mesh) over a sagging grid: rows of points (y per point), quads between them. */
 function netGrid(pos, uv, idx, rows) {
@@ -303,7 +304,7 @@ export function buildOccupation(m, o = {}) {
     // its pickets
     for (const t of [0, 0.5, 1]) { const [a, b] = c.points; G.box('iron', a[0] + (b[0] - a[0]) * t, 0.5, a[1] + (b[1] - a[1]) * t, 0.04, 1.0, 0.04, 0, 0.35); }
   }
-  for (const d of DUMPS) (d.kind === 'drums' ? drums : d.kind === 'jerrycans' ? jerrycans : ammoBoxes)(G, d);
+  const loads = storeDumps(G.R);
   radioMast(G, W, KEEP_MAST);
   // the searchlight on the SE gatehouse's E tower
   {
@@ -359,6 +360,7 @@ export function buildOccupation(m, o = {}) {
   }
   const out = G.build('m21art:occupation', { ground: 0 });
   out.name = 'm21art:occupation';
+  loads.attach(out, 'm21:stores');
   if (idx.length) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

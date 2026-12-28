@@ -40,6 +40,9 @@
  */
 
 import * as THREE from 'three';
+import { fitDrumChocks } from './drum-chocks.js';
+import { fitDesertDrums } from './desert-drums.js';
+import { fitLoadBearings } from './load-bearings.js';
 import { loadCompressedTexture } from '../engine/texture-memory.js';
 import { openChimneyFlues } from './chimney-flues.js';
 import { roundRoofs } from './round-roofs.js';
@@ -118,6 +121,11 @@ export function fixCoplanarParts(root, name) {
  * half as bright, crude slabs) → the dam stays on LOD1 when zoomed out.
  */
 export const DROP_LODS = { dam_arch: [2], dam_arch_snow: [2], dam_arch_destroyed: [2], barracks_concrete_1st: [2], barracks_concrete_2st: [2] };
+
+// The receiver's reduced meshes lose the flange and sleepers, yet their
+// combined bounds still define rifle clearance. Keep them attached for
+// measurement and draw the single 718-triangle receiver at every zoom.
+export const KEEP_FINE_LOD = new Set(['rust_tank_de']);
 
 /**
  * Assets whose coplanar parts are nudged apart at load (art/coplanar-nudge.js; user 2026-11-18 "Make sure there is no
@@ -398,6 +406,9 @@ export function applyAssetFixups(root, name, lod, base = 'assets/', meta = null,
   if (COPLANAR_SPLIT.has(name) && separateCoplanar(root, { crossings: false, ...COPLANAR_SPLIT.get(name) }).moved) out.push('coplanar-split'); // last: on the final faces
   if (fixCoplanarParts(root, name)) out.push('coplanar-near');
   if (fixRoofUVs(root)) out.push('roof-uv'); // repair shredded LOD1/LOD2 decimation UVs and rotated/stretched LOD0 roof UVs
+  if (fitDrumChocks(root, name, lod)) out.push('drum-chocks');
+  if (fitDesertDrums(root, name, lod)) out.push('desert-drums');
+  if (fitLoadBearings(root, name, lod)) out.push('load-bearings');
   if (collapseTerrace(root, name)) out.push('collapsed-terrace');
   return out;
 }

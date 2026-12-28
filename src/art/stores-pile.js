@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three';
 import { dressingMaterial, consolidate, boxUV } from './dressing.js';
+import { coverStores } from './covered-stores.js';
 import { paintedMaterial } from './kit-props.js';
 
 function rng(seed) { let a = seed >>> 0 || 1; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -62,5 +63,6 @@ export function buildStoresPile(p = {}) {
     const s = new THREE.SphereGeometry(0.26, 8, 6).scale(1, 1.25, 0.8);
     const m = new THREE.Mesh(s, M.sack); m.position.set(tx - tw * 0.2 + k * 0.42, 0.28, tz + tw * 0.45 + 0.25); m.rotation.set((R() - 0.5) * 0.3, R() * 3, 0.15); m.castShadow = true; g.add(m);
   }
-  return consolidate(g);
+  consolidate(g);
+  return coverStores(g, M, { big, w, d, H, L, W, cx, z0, tx, tz, tw, th }, R);
 }

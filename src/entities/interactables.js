@@ -37,7 +37,9 @@ import { RULES } from '../world/placement.js';
 import { fuelWreckNav, inLocalQuarter } from '../art/fuel-tanks.js';
 import { buildExplosiveDrum, buildMarkerProp } from '../art/kit-props.js';
 import { gripBones } from '../art/barrel-carry.js';
-import { dressingMaterial, boxUV } from '../art/dressing.js';
+import { rng, seedOf } from '../art/dressing.js';
+import { freightFinish } from '../art/freight.js';
+import { dispatchCase, landedPacket } from '../art/freight-cases.js';
 import { charObject, addCharSpots, structureSpots } from '../art/wreck-char.js';
 import { prepareCharRuin } from '../art/char-ruin.js';
 
@@ -718,7 +720,7 @@ export class Barrel extends Interactable {
     }
     if (!this.object3d) {
       // a red-painted 200 l steel drum (art/kit-props.js; placeholder-art pass: was a plain red cylinder)
-      const g = buildExplosiveDrum(o.variant ?? o.structure?.variant);
+      const g = buildExplosiveDrum(o.variant ?? o.structure?.variant, seedOf(o.id ?? `${this.x},${this.z}`));
       g.position.set(this.x, 0, this.z);
       this.object3d = g;
     }
@@ -901,7 +903,12 @@ export function admitAtSpawn(world, unit, structureId) {
 }
 
 export function createPickup(itemId, x, z, count = 1, extra = {}) {
-  const m = new THREE.Mesh(boxUV(new THREE.BoxGeometry(PICKUP_SIZE[0], 0.35, PICKUP_SIZE[1]).toNonIndexed(), 0.5), dressingMaterial('planks')); // a plank crate (placeholder-art pass)
+  const [w, d] = PICKUP_SIZE;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, .35, d).toNonIndexed(), freightFinish('fir'));
+  // M19 packs the remote charges inside a chest turned thirty degrees.
+  const depth = itemId === 'remoteBomb' ? .365 : d;
+  if (extra.pack) landedPacket(m);
+  else dispatchCase(m, { w, d: depth, h: .355, y: -.18, olive: itemId === 'documents' }, rng(seedOf(`${itemId}:${x},${z}`)));
   m.position.set(x, 0.18, z);
   m.castShadow = true;
   return new Interactable({ interactKind: 'pickup', x, z, itemId, count, object3d: m, tag: extra.id ?? null, ...extra });
@@ -927,8 +934,8 @@ function clotheslineMesh(spec) {
 }
 
 /** Small placeholder marker mesh for a device (art replaces it through the prop interfaces). */
-function markerMesh(kind, x, z) {
-  const m = buildMarkerProp(kind); // placeholder-art pass: textured kit props (were flat-colour boxes, MARKER_COLORS)
+function markerMesh(kind, x, z, snow) {
+  const m = buildMarkerProp(kind, snow, 13 * x + 19 * z);
   m.position.set(x, 0, z);
   m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return m;
@@ -939,7 +946,7 @@ function markerMesh(kind, x, z) {
  * {interactKind|kind, x, z, id?, ...} — barrel | switch | lever | valve | phone | clothesline | ammo | crate |
  * jail | ladder | door (enterable hideout) | pickup.
  * @param {object} spec
- * @param {{meshes?: boolean}} [opts]
+ * @param {{meshes?: boolean, snow?: boolean}} [opts]
  */
 export function createInteractable(spec, opts = {}) {
   const kind = spec.interactKind || spec.kind;
@@ -948,10 +955,10 @@ export function createInteractable(spec, opts = {}) {
   if (INTERACTABLE_KINDS[kind]) return INTERACTABLE_KINDS[kind](base, opts); // registered kinds (BCD mechanics)
   switch (kind) {
     case 'barrel': return new Barrel(base);
-    case 'ammo': return new Interactable({ ...base, itemId: 'sniperRifle', count: spec.count ?? CONFIG.abilities.ammoBox ?? 3, object3d: meshes ? markerMesh(kind, spec.x, spec.z) : null });
+    case 'ammo': return new Interactable({ ...base, itemId: 'sniperRifle', count: spec.count ?? CONFIG.abilities.ammoBox ?? 3, object3d: meshes ? markerMesh(kind, spec.x, spec.z, opts.snow) : null });
     case 'pickup': return createPickup(spec.itemId, spec.x, spec.z, spec.count ?? 1, { id: spec.id, ...(spec.uniform ? { uniform: spec.uniform } : null) });
     case 'clothesline': return new Interactable({ ...base, count: 1, object3d: meshes ? clotheslineMesh(spec) : null });
-    default: return new Interactable({ ...base, object3d: meshes ? markerMesh(kind, spec.x, spec.z) : null });
+    default: return new Interactable({ ...base, object3d: meshes ? markerMesh(kind, spec.x, spec.z, opts.snow) : null });
   }
 }
 
@@ -1004,7 +1011,8 @@ export function spawnMissionInteractables(world, mission, opts = {}) {
     const link = world.grid.links.find((g) => g.kind === 'ladder' && Math.hypot(g.b.x - top.x, g.b.z - top.z) < 0.01 && Math.hypot(g.a.x - l.x, g.a.z - l.z) < 0.01);
     add(new Interactable({ interactKind: 'ladder', x: top.x, z: top.z, top, linkId: l.linkId ?? link?.id ?? null, id: l.id ?? null }));
   }
-  for (const spec of mission.interactables || []) add(createInteractable(spec, opts));
+  const appearance = mission.theater === 'snow' ? { ...opts, snow: true } : opts;
+  for (const spec of mission.interactables || []) add(createInteractable(spec, appearance));
   return out;
 }
 

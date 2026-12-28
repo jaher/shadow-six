@@ -14,6 +14,8 @@
  * @module art/m21-church
  */
 import * as THREE from 'three';
+import { Freight, freightFinish } from './freight.js';
+import { appendCases } from './freight-cases.js';
 import { Geo, segBox, localFrame, archY, castleFaces } from './castle-kit.js';
 import { fan, fP, fN, portal, saddle, beam } from './m21-castle.js';
 
@@ -181,6 +183,33 @@ function clockFace(G, Ff, u, y, r = 0.85) {
   beam(G, 'iron', fP(Ff, u, 0.12, y), fP(Ff, u + Math.cos(-0.05) * r * 0.82, 0.12, y + Math.sin(-0.05) * r * 0.82), 0.04, 0.06, 0.2);
 }
 
+/** A low loading table beside the portal. The measured cases started
+ * 62 cm above the terrace and the two bottom boxes occupied the same
+ * space. Keep the table under their footprint, clear of the stair. */
+function portalStores(mesh, wall, R) {
+  const load = new Freight();
+  for (const z of [-.18, .18]) {
+    load.board(0, .522, z, 1.184, .106, .072, 0, .6);
+    load.board(0, .16, z, .978, .068, .052, 0, .50);
+    for (const x of [-.53, .53]) {
+      // The dressed strip and flagstones on the terrace sit 15–20 mm
+      // above its nominal level. Fit each leg to its own stone.
+      const foot = z > 0 ? (x > 0 ? .015 : .020) : (x > 0 ? .018 : .016);
+      load.board(x, (.469 + foot) / 2, z, .082, .469 - foot, .082, 1, .52);
+    }
+  }
+  for (const x of [-.53, .53]) load.board(x, .41, 0, .072, .075, .278, 2, .52);
+  for (let i = 0; i < 4; i++) load.board(0, .5975, (i - 1.5) * .142, 1.254, .045, .14, 0, .70 + .05 * i);
+  appendCases(load, [
+    { x: .31, y: .62, z: 0, rot: 0, w: .593, d: .54, h: .53 },
+    { x: -.31, y: .62, z: .01, rot: 0, w: .593, d: .54, h: .53 },
+    { x: .16, y: 1.15, z: 0, rot: .025, w: .86, d: .52, h: .55 },
+  ], R);
+  const [x, z] = wall.at(-2.1, .475);
+  mesh.geometry = load.geometry().rotateY(-Math.atan2(wall.t[1], wall.t[0])).translate(x, 0, z);
+  mesh.material = freightFinish('fir');
+}
+
 /**
  * The castle church. o: {x, z, rot, w (the structure: its bounding box), seed}. Returns a Group (one mesh per material
  * plus the leaded lights).
@@ -337,7 +366,7 @@ export function buildChurch(o) {
   for (const [u, y, w2] of [[-1.9, 0.6, 0.5], [-1.9, 1.15, 0.45], [-2.3, 0.6, 0.45]]) {
     const [x, z] = W.at(u, w2);
     G.box('paint', x, y + 0.27, z, 0.9, 0.5, 0.55, Math.atan2(W.t[1], W.t[0]) + 0.05 * R(), 0.85);
-    G.box('iron', x, y + 0.53, z, 0.92, 0.04, 0.57, Math.atan2(W.t[1], W.t[0]), 0.3);
+    if (!castleFaces()) G.box('iron', x, y + 0.53, z, 0.92, 0.04, 0.57, Math.atan2(W.t[1], W.t[0]), 0.3);
   }
   for (const Ff of [W, Nf]) {
     const mid = (Ff.len[0] + Ff.len[1]) / 2;
@@ -385,6 +414,7 @@ export function buildChurch(o) {
   }
   void up;
   const g = G.build(`m21:church`, { ground: 0 });
+  if (castleFaces()) portalStores(g.getObjectByName('m21:church:paint'), W, R);
   g.add(leadedLights(lights));
   g.name = 'm21:church';
   // (on a terrace: the whole church stands on its level, `y0` m up — in world coordinates like the rest of the castle)

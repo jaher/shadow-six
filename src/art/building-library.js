@@ -22,7 +22,7 @@ import { nearer } from './detail-bands.js';
 import { GLTFLoader } from '../engine/glb-gzip.js'; // gzip-wrapped GLBs (assets/**/*.glb)
 import { keepEncodedImages } from '../engine/texture-memory.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { applyAssetFixups, DROP_LODS, NUDGE_BAKED } from './building-fixups.js';
+import { applyAssetFixups, DROP_LODS, KEEP_FINE_LOD, NUDGE_BAKED } from './building-fixups.js';
 import { loadNudgePlan } from './coplanar-nudge-baked.js';
 import { registerAuthoredWinding } from './gameplay-winding.js';
 import { restoreSnowWinding, snowWindingFile, windingKey } from './snow-winding.js';
@@ -395,7 +395,7 @@ function lodFor(zoom, current) {
 }
 
 function applyLod(entry, zoom) {
-  let want = lodFor(zoom, entry.current);
+  let want = entry.keepFine && entry.lods[0] ? 0 : lodFor(zoom, entry.current);
   while (want > 0 && !entry.lods[want]) want--;           // missing LOD file → next finer one
   if (!entry.lods[want]) want = entry.lods.findIndex(Boolean);
   entry.lods.forEach((o, i) => { if (o) o.visible = i === want; });
@@ -422,7 +422,7 @@ export function createBuilding(type, params = {}, rng = null) {
   group.position.set(x, 0, z);
   group.rotation.y = -rot;
   group.userData.building = name;
-  const entry = { group, lods: [null, null, null], current: -1 };
+  const entry = { group, lods: [null, null, null], current: -1, keepFine: KEEP_FINE_LOD.has(name) };
   const doorNodes = {};
   const winter = params.snow || params.theater === 'snow';
   let first = true;

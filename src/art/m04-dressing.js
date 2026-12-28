@@ -15,6 +15,10 @@
  * @module art/m04-dressing
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { setGameplayGeometry } from '../engine/gameplay-geometry.js';
+import { dropBindings } from './freight-cases.js';
+import { freightFinish } from './freight.js';
 import { dressingMaterial, boxUV, consolidate, rng, seedOf, fbm, buildCrates } from './dressing.js';
 import { paintedMaterial } from './kit-props.js';
 import { buildLogPile } from './m21-dressing.js';
@@ -65,7 +69,6 @@ function mats() {
     oliveDark: paintedMaterial('steel', 0x2a3320, { roughness: 0.8 }),
     cell: paintedMaterial('steel', 0x9c8b5c, { roughness: 0.8 }),          // the inner cells: khaki
     band: paintedMaterial('steel', 0xd2a72c, { roughness: 0.7 }),          // the reception party's colour band (contents)
-    crate: paintedMaterial('planks', 0x6a7550),                              // the supply crates' boards, painted RAF green
     web: paintedMaterial('canvas', 0xb9ae8c),                               // webbing straps, the riser
     iron: dressingMaterial('castIron'),
     creosote: dressingMaterial('creosote'),
@@ -108,7 +111,8 @@ function stencilMaterial(text) {
 export function buildRafCrates(p) {
   const M = mats(), g = new THREE.Group(); g.name = 'dressing:raf_crates';
   const stack = buildCrates({ ...p, variant: 'airdrop_crate' });
-  stack.traverse((o) => { if (o.isMesh) o.material = M.crate; });
+  const fir = freightFinish('planks');
+  stack.traverse((o) => { if (o.isMesh) o.material = fir; });
   g.add(stack);
   // (the crates as buildCrates laid them: two, side by side, each s × 0.8 s × s, turned a little)
   const R0 = rng(seedOf(p.id ?? `${p.x},${p.z}`)), cs = Math.min(p.w ?? 2, p.d ?? 2) * 0.55, R = rng(seedOf(`${p.id ?? 'raf'}:snow`));
@@ -117,21 +121,69 @@ export function buildRafCrates(p) {
   crates.forEach((c, k) => {
     const top = c.s * 0.8, frame = new THREE.Group(); frame.position.set(c.x, 0, c.z); frame.rotation.y = c.rot; g.add(frame);
     // snow on the lid (inside its edges)
-    frame.add(snowCushion(c.s - 0.08, c.s - 0.08, 0.07, 0, top, 0, M.snow, R));
+    const cap = snowCushion(c.s - 0.08, c.s - 0.08, 0.07, 0, top, 0, M.snow, R);
+    cap.geometry.computeBoundingBox();
+    c.crown = Math.fround(cap.position.y + cap.geometry.boundingBox.max.y);
+    frame.add(cap);
     const st = stencilMaterial(labels[k]);
     if (st) {
       const face = mesh(new THREE.PlaneGeometry(c.s * 0.8, c.s * 0.4), st, false);
       face.position.set(0, top * 0.5, c.s / 2); frame.add(face); // the face towards the camera (+z)
     }
   });
-  // drift banked against the crates (low snow: waded, no body)
-  g.add(snowMound(R, -0.3, 0.1, 0.95, 0.62, 0.22, M.snow));
-  g.add(snowMound(R, 0.45, -0.05, 0.75, 0.55, 0.16, M.snow));
+  // Keep the original measurements of the drift and both lids.
+  const banks = [snowMound(R, -0.3, 0.1, 0.95, 0.62, 0.22, M.snow),
+    snowMound(R, 0.45, -0.05, 0.75, 0.55, 0.16, M.snow)];
+  g.add(...banks);
   // the riser: webbing from under the W crate out along the snow towards the canopy (N, −z)
   const riser = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.35, 0.05, -0.2), new THREE.Vector3(-0.42, 0.04, -0.62),
     new THREE.Vector3(-0.38, 0.03, -1.0), new THREE.Vector3(-0.5, 0.03, -1.4)]);
   g.add(mesh(new THREE.TubeGeometry(riser, 12, 0.022, 4, false), M.web, false));
-  return consolidate(g);
+  consolidate(g);
+  // The original boxes have metric UVs centred at zero. Keep the long
+  // direction of the grain along the board, clear of the iron edge.
+  const core = g.children.find(o => o.material === fir).geometry;
+  const { uv, normal, position } = core.attributes, paint = [];
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i), v = uv.getY(i), top = Math.abs(normal.getY(i)) > .9;
+    const dark = .52 + .43 * Math.min(1, 3 * position.getY(i));
+    uv.setXY(i, .39 + .88 * (top ? u : v), 1.51 * (top ? v : u));
+    paint.push(.37 * dark, .60 * dark, .30 * dark);
+  }
+  core.setAttribute('color', new THREE.Float32BufferAttribute(paint, 3));
+  const drift = g.children.find(o => o.material === M.snow);
+  const snow = crates.map(c => driftedLid(c));
+  for (const bank of banks) snow.push(bank.geometry.toNonIndexed().translate(...bank.position.toArray()));
+  const rolled = mergeGeometries(snow, false);
+  setGameplayGeometry(rolled, drift.geometry);
+  drift.geometry = rolled;
+  const ties = mesh(dropBindings(crates), freightFinish('fir'));
+  ties.name = 'RAF case bindings';
+  ties.userData.clip = false;
+  g.add(ties);
+  return g;
+}
+
+// Compress the thin cap over each iron, feather into the lid at the
+// perimeter. The stencil face remains visible under the leeward roll.
+function driftedLid({ x, z, s, rot, crown }) {
+  const g = new THREE.PlaneGeometry(s, s, 24, 24).rotateX(-Math.PI/2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const a = p.getX(i), b = p.getZ(i);
+    const lip = Math.min(s*.5 - Math.abs(a), s*.5 - Math.abs(b));
+    const wind = .64 + .24*Math.sin(9*a+x) + .12*Math.sin(21*b + 11*a);
+    const edge = THREE.MathUtils.smoothstep(lip, .004, .059 + .018*Math.sin(40*b - 16*a));
+    const crease = Math.exp(-Math.pow((Math.abs(a) - .424*s)/.027, 2));
+    p.setY(i, .081*wind*edge*(1-.31*crease) - .002);
+  }
+  // Rifle clearance reads the top of the group. Keep the original
+  // peak on each crate without cutting a flat patch in the drift.
+  g.computeBoundingBox();
+  const scale = (crown - .8*s) / g.boundingBox.max.y;
+  for (let i = 0; i < p.count; i++) p.setY(i, .8*s + p.getY(i)*scale);
+  g.computeVertexNormals();
+  return boxUV(g.toNonIndexed(), 1.2).rotateY(rot).translate(x, 0, z);
 }
 
 // ------------------------------------------------------------------------------------------ the canopy

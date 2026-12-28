@@ -15,6 +15,7 @@
  * @module art/e04-dressing
  */
 import * as THREE from 'three';
+import { DepotLoads } from './depot-loads.js';
 import { dressingMaterial, boxUV, consolidate } from './dressing.js';
 import { paintedMaterial } from './kit-props.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -865,7 +866,7 @@ function buildYardProps(world) {
   const m = mats(), by = new Map(), add = (mat, g) => { if (!by.has(mat)) by.set(mat, []); by.get(mat).push(g.toNonIndexed()); };
   const place = (g, x, y, z, ry = 0, rx = 0, rz = 0) => { g.rotateX(rx); g.rotateZ(rz); g.rotateY(ry); g.translate(x, y, z); return g; };
   const wood = m.propWood ??= paintedMaterial('weatherboard', 0x7a6248), woodDark = m.woodDark ??= paintedMaterial('weatherboard', 0x4a3a2c);
-  const drumBlack = m.drumBlack ??= paintedMaterial('steel', 0x22231f), drumRust = m.drumRust ??= paintedMaterial('steel', 0x6a3f24);
+  const supplies = new DepotLoads();
   const slag = m.slag ??= (() => { const mm = m.ballast.clone(); mm.vertexColors = true; mm.color = new THREE.Color(0xffffff); mm.normalMap = null; mm.roughness = 0.85; mm.name = 'e04:slag'; triplanar(mm, 1 / 1.6); return mm; })();
   for (const st of world.structures?.values?.() ?? []) {
     const d = st.def ?? st.spawn ?? st, v = String(d.variant ?? ''), x = d.x, z = d.z, rot = d.rot ?? 0, seed = (x * 13.7 + z * 7.3) | 0;
@@ -925,15 +926,22 @@ function buildYardProps(world) {
         }
       }
     } else if (v === 'oil_drums') {
-      // a cluster of drums, black and rusted, two lying on their sides
+      // Six standing drums and two on the rolling hoops. The former
+      // +0.9 m offset put both horizontal drums outside the 2.4 m yard.
       for (let k = 0; k < 8; k++) {
-        const down = k >= 6, [px, pz] = at(((k % 3) - 1) * 0.66 + (down ? 0.3 : 0), (Math.floor(k / 3) - 1) * 0.66 + (rnd(seed + k) - 0.5) * 0.1);
-        add(rnd(seed + k * 5) < 0.4 ? drumRust : drumBlack, place(new THREE.CylinderGeometry(0.29, 0.29, 0.88, 12), px, down ? 0.29 : 0.44, pz + (down ? 0.9 : 0), -rot + rnd(k) * 3, 0, down ? Math.PI / 2 : 0));
+        const lying = k >= 6;
+        const [px, pz] = lying
+          ? at(k === 6 ? -.54 : .54, .79)
+          : at((k % 3 - 1) * .66, (Math.floor(k / 3) - 1) * .66 + (rnd(seed + k) - .5) * .1);
+        const paint = rnd(seed + k * 5) < .4 ? 0x894a2a : 0x363731;
+        const yaw = -rot + (lying ? (k === 6 ? .11 : -.07) : rnd(k) * 3);
+        supplies.drum(px, pz, paint, yaw, { lying });
       }
     }
   }
   const g = new THREE.Group();
   g.name = 'e04:yard-props';
+  supplies.attach(g, 'e04:baths');
   for (const [mat, list] of by) { const mesh = new THREE.Mesh(mergeGeometries(list, false), mat); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); }
   return g;
 }

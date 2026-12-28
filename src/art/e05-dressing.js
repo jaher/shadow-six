@@ -14,6 +14,7 @@
  * @module art/e05-dressing
  */
 import * as THREE from 'three';
+import { DepotLoads } from './depot-loads.js';
 import { Geo, CASTLE_SETS, segBox, localFrame, hipRoof, castleMaterial } from './castle-kit.js';
 
 // ---------------------------------------------------------------- materials (castle-kit sets, Baltic palette §13)
@@ -878,11 +879,19 @@ export function yardStores(G, x, z, rot = 0) {
   G.box('canvas', x, 0.62, z, 2.6, 1.24, 1.4, rot, 0.72);
   G.box('canvas', x, 1.27, z, 2.3, 0.08, 1.15, rot, 0.68, 0.18);
   for (const u of [-0.7, 0.7]) { const [lx, lz] = at(u, 0); G.box('rubber', lx, 0.67, lz, 0.05, 1.33, 1.46, rot, 0.5); } // (over the cover's top)
-  // ammunition boxes (field grey, a couple stacked), two fuel drums
-  for (const [u, w, yy, r2] of [[1.85, -0.3, 0, 0.1], [1.85, 0.35, 0, -0.05], [1.8, 0.0, 0.34, 0.3]]) {
-    const [bx, bz] = at(u, w); G.box('paint', bx, yy + 0.17, bz, 0.72, 0.34, 0.38, rot + r2, 0.62);
+  const supplies = new DepotLoads();
+  // The upper box crosses both lower lids. Both sets of battens must
+  // meet the boarding under its ends, clear of the canvas and wall.
+  const cases = [[-.30, 0, .04], [.35, 0, -.04], [.025, .34, Math.PI / 2]].map(([w, y, a]) => {
+    const [bx, bz] = at(1.83, w);
+    return { x: bx, y, z: bz, w: .70, d: .43, h: .34, rot: -rot - a };
+  });
+  supplies.cases(cases, seededRandom('e05:stores'));
+  for (const [u, w, a] of [[-1.8, -.25, .25], [-1.85, .42, 1.82]]) {
+    const [dx, dz] = at(u, w);
+    supplies.drum(dx, dz, 0x515849, a - rot, { height: .9 });
   }
-  for (const [u, w] of [[-1.8, -0.25], [-1.85, 0.42]]) { const [dx, dz] = at(u, w); G.cyl('paint', dx, 0, dz, 0.29, 0.29, 0.88, 12, 0.5); G.cyl('iron', dx, 0.88, dz, 0.3, 0.29, 0.03, 12, 0.4); }
+  return supplies;
 }
 /** Deterministic 0..1 stream from a string (mulberry32 over a string hash): the stacks' crates and folds. */
 export function seededRandom(seed) {

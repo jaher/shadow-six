@@ -317,6 +317,19 @@ The [location register](materials/fence-settings.tsv) keeps the setting, materia
 
 **Earlier trials.** Keep the dark knots, over-white poles, missing corner and the initial M08 camera below the shelf in the local review. A locked tripod uses the same near and far planes and transform for each pair. Fold measurements use touch emulation on DGX1.
 
+### Supply cases, casks and drums • pass 46
+
+Use the [inventory and rebuild notes](materials/freight.md), [mission counts](materials/freight.tsv), [scripted groups](materials/freight-scripted.tsv), [library levels](materials/freight-levels-maps.tsv) and [remaining examples](materials/freight-open.tsv) together. Several pickup cases sit among the fixed loads. The 684 named slots include suppressed models and non-cargo scenery. Four distinct reviews follow.
+
+| Setting | Visible defect | Work | Keep open |
+| --- | --- | --- | --- |
+| M04 and M07 drops, M03 loft, M19 explosive | A solid block with little surface definition. The first snow cover shifted the pickup's reference height. | Braced lids, bindings, snow overhang and steel corners. Retain the collision solids, peaks and names used for route preparation. | Shoulder views of compact charges and hand placement during pickup. |
+| M08 fuel yards, M09–M12 depots | Missed supports, repeating drums and bars through shells. | Seat 231 upright drums and six horizontal drums in M08. Recess the ends, vary enamel, plugs and numbers, bear horizontal loads on their hoops. Preserve the checked top of the M10 pile. | Small catches, distant rings, four other stacks and two dump models. |
+| M07 and E06 fish boxes, M15 quays, E02 carts | Stripes across the cut, elevated boxes and wheels made of square panels. | Turn the grain at the lath ends, fit stacked cases individually and align the hubs to the road. Change the coil profile while retaining the peak. | Coil still reads smooth under snow. Check post and pier occlusion, the separate M13 cargo row and M15 market stalls. |
+| M14 gun stores, M18 canvas, M20 conveyor and M21 supply point | Unsupported groups, missing bearers at coarse zoom, cases passing through the table. | Fit runners and planks, rework the cords, keep sleepers under the drums and fit the bench legs to the stones. | Hard folds in tied ends, partly hidden shelf contents, local roof and door clipping around camera positions. |
+
+**Proof.** See `/workspace/graphics-proof/46-freight/index.html` and `~/placement-audit-screenshots/freight46-checked/<map>-<view>-{before,final}.png`. Keep the failed M07 laths beside the earlier and current wood in `mole.jpg`. Low on DGX1, median of 17 warm renders including pixel readback. The mole went from 9.8 to 11.1 ms at 289 draws, 937,801 → 961,191 triangles and 241 → 242 MiB estimated texture storage. The M15 wide quay went from 19.8 to 19.3 ms, 769 → 759 draws, 1,865,651 → 1,878,467 triangles and 658 → 660 MiB. Fold is a touch viewport on the same machine.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -360,8 +373,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Winter roofs | One crust scan, three barn studies and two Sniper jaw views for the next rig review. Six included jobs. | 0 | 976.33 |
 | Façade references | Paris standing seam zinc and limewash, two included studies. Raw borders need correction before use. | 0 | 976.33 |
 | Field enclosures | Two snow and pine studies, two timber enclosures, an airfield perimeter and precast concrete. Reuse the fir, rust and steel samples. | 0 | 976.33 |
+| Freight | Two included case and drum studies. Reuse timber, iron oxide, paint, steel and waxed duck. The historical timber and oxide charges stay with the original batch. | 0 | 976.33 |
 
 ### Shot rotation
+
+46 compares the M04 air drop, M08 racks, M07 mole, M18 lashings, M03 loft and M15 quay with the regional freight inventory. Next compare equipment fit and posture on the six specialists, guards and civilians with hands, weapons and headwear visible.
 
 45 contrasts the M02 cabin stockade and defended camp, the M03 farm, the M08 gun terrace, the M17 gate, M20 kennel, M15 stonework and the E08 school. Next compare cargo, fuel drums, wagons, harbour stock and crate markings.
 

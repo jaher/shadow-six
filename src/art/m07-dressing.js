@@ -17,6 +17,8 @@
 import * as THREE from 'three';
 import { dressingMaterial, consolidate, rng, seedOf, fbm, boxUV } from './dressing.js';
 import { paintedMaterial, buildSignVariant } from './kit-props.js';
+import { Freight, freightFinish } from './freight.js';
+import { setGameplayGeometry } from '../engine/gameplay-geometry.js';
 import { silkMaterial } from './m04-dressing.js';
 
 /** The `crates` variants this module draws (props.js dispatch). */
@@ -122,6 +124,7 @@ export function buildFishGear(p) {
   const g = new THREE.Group(); g.name = 'dressing:fish_gear';
   const tar = paintedMaterial('planks', 0x4a3d30), lath = paintedMaterial('planks', 0x8a7458), net = paintedMaterial('canvas', 0x6f6a58);
   const rope = paintedMaterial('canvas', 0xa8956c);
+  const boxes = [], pots = [];
   // fish boxes: 0.8 × 0.5 × 0.3, two rows on the -z half, the top layer a little askew
   const bw = 0.8, bd = 0.5, bh = 0.3, nx = Math.max(1, Math.floor((w * 0.55) / bw));
   for (let k = 0; k < nx; k++) for (let layer = 0; layer < (h > 0.7 ? 2 : 1); layer++) {
@@ -133,7 +136,7 @@ export function buildFishGear(p) {
       s.position.set(sx * (bw / 2 - 0.015), bh * 0.46, sz * (bd / 2 - 0.015)); box.add(s);
     }
     const floor = mesh(boxUV(new THREE.BoxGeometry(bw - 0.04, 0.03, bd - 0.04), 0.6), tar); floor.position.y = 0.03; box.add(floor);
-    g.add(box);
+    g.add(box); boxes.push(box);
   }
   // creels on the +z half: plank base, three hoops, laths along the top, a net over one end
   const cl = 0.75, cw = 0.48, n2 = Math.max(1, Math.floor((w * 0.9) / (cl + 0.12)));
@@ -150,15 +153,133 @@ export function buildFishGear(p) {
     }
     const end = mesh(new THREE.CircleGeometry(cw / 2 - 0.03, 10, 0, Math.PI), net, false);
     end.position.set(cl / 2 - 0.05, 0.04, 0); end.rotation.y = Math.PI / 2; c.add(end);
-    g.add(c);
+    g.add(c); pots.push(c);
   }
   // a coil of rope on the boxes
   const coil = mesh(new THREE.TorusGeometry(0.2, 0.05, 6, 14), rope);
   coil.rotation.x = Math.PI / 2; coil.position.set(-w / 2 + bw / 2 + 0.05, (h > 0.7 ? 2 : 1) * bh + 0.05, -d / 2 + bd / 2 + 0.05); g.add(coil);
-  return consolidate(g);
+  // Keep the original measured stack and all seeded placements. The
+  // four visible batches share its mesh transforms and shadow flags.
+  consolidate(g);
+  const [chests,wood,meshEnd,line] = g.children.filter(o => o.isMesh);
+  const top = boxes.filter(b => b.position.x < boxes[0].position.x + bw/2).at(-1);
+  fishTrays(chests,boxes,top);
+  fishPots(wood,meshEnd,pots);
+  const path = [];
+  // Wind a second course back over the first. Keep the two courses
+  // between the battens and the original top used for rifle clearance.
+  for (let i=0; i<=120; i++) {
+    const t = i / 24, a = t * 2*Math.PI;
+    const r = .21 - .048*Math.min(2.5, t, 5-t);
+    const y = .046 * THREE.MathUtils.smoothstep(t, 2.16, 2.84);
+    path.push(new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r));
+  }
+  const hemp = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path),144,.023,10);
+  hemp.computeBoundingBox();
+  line.geometry.computeBoundingBox();
+  const box = hemp.boundingBox, foot = top.position.y+bh;
+  const gain = (line.geometry.boundingBox.max.y-foot) / (box.max.y-box.min.y);
+  const pos = hemp.attributes.position;
+  for (let i=0; i<pos.count; i++) pos.setY(i, foot+gain*(pos.getY(i)-box.min.y));
+  hemp.translate(top.position.x,0,top.position.z);
+  setGameplayGeometry(hemp,line.geometry);
+  line.geometry = hemp;
+  return g;
 }
 
 /** A `crates` piece of this module by variant. */
 export function buildM07Piece(p) {
   return buildFishGear(p);
+}
+
+// Tarred boards with hand holes in the ends and a pair of cross battens
+// under the line. Each rim now meets the next floor at exactly 300 mm.
+function fishTrays(target,boxes,top) {
+  const b = new Freight();
+  for (const box of boxes) {
+    const start = b.p.length;
+    b.board(0,.012,0,.746,.024,.444,0,.30);
+    for (const side of [-1,1]) {
+      const x = side*.386;
+      b.board(0,.075,side*.237,.796,.150,.026,0,.36);
+      b.board(0,.225,side*.237,.796,.150,.026,0,.48);
+      b.board(x,.096,0,.024,.192,.448,2,.46);
+      for (const j of [-1,1]) b.board(x,.226,j*.15,.024,.068,.148,2,.40);
+      b.board(x,.28,0,.024,.04,.448,2,.54);
+      for (const j of [-1,1]) b.board(side*.36,.162,j*.192,.028,.276,.064,1,.39);
+      if (box===top) b.board(side*.086,.286,0,.092,.028,.448,2,.60);
+    }
+    const c=Math.cos(box.rotation.y), s=Math.sin(box.rotation.y);
+    for (let i=start; i<b.p.length; i+=3) {
+      for (const v of [b.p,b.n]) {
+        const x=v[i], z=v[i+2]; v[i]=x*c+z*s; v[i+2]=z*c-x*s;
+      }
+      b.p[i]+=box.position.x; b.p[i+1]+=box.position.y; b.p[i+2]+=box.position.z;
+    }
+  }
+  b.finish(target);
+  target.material=freightFinish('planks');
+}
+
+// A single split lath has no seams running through it. The old board
+// sheet put a dark joint across the bent wood every few centimetres.
+function lath(h, d, phase) {
+  const g = new THREE.BoxGeometry(.75,h,d);
+  const { position:p, normal:n, uv } = g.attributes;
+  for (let i=0;i<p.count;i++) {
+    const end = Math.abs(n.getX(i))>.5;
+    const across = Math.abs(n.getZ(i))>.5 ? p.getY(i) : p.getZ(i);
+    uv.setXY(i,.39+across*Math.min(1.8,.59/d), phase+(end ? p.getY(i) : p.getX(i))/.55);
+  }
+  return g;
+}
+
+// Put the base on the mole and bed the bent laths into its top. The old
+// semicircular painted disc is now an open mesh tied to the end hoop.
+function fishPots(wood,net,pots) {
+  const drawn = new THREE.Group();
+  for (const pot of pots) {
+    const frame = new THREE.Group();
+    frame.position.copy(pot.position); frame.quaternion.copy(pot.quaternion); drawn.add(frame);
+    const bottom = mesh(lath(.04,.48,pot.position.x),wood.material);
+    bottom.position.y = .02;
+    frame.add(bottom);
+    for (const x of [-.325,0,.325]) {
+      const g = new THREE.TorusGeometry(.22,.014,10,24,Math.PI);
+      const uv = g.attributes.uv;
+      for (let i=0;i<uv.count;i++) uv.setXY(i,.31+.16*uv.getY(i),x+uv.getX(i)*Math.PI*.22/.55);
+      const arch = mesh(g,wood.material);
+      arch.position.set(x,.04,0); arch.rotation.y=Math.PI/2;
+      frame.add(arch);
+    }
+    for (let a=Math.PI/20; a<Math.PI; a+=Math.PI/10) {
+      const bar = mesh(lath(.017,.038,a+pot.position.x),wood.material);
+      bar.position.set(0,.04+.24*Math.sin(a),.24*Math.cos(a));
+      bar.rotation.x=Math.PI/2-a;
+      frame.add(bar);
+    }
+    for (let k=-3; k<=3; k++) {
+      const z = k*.054, h = Math.sqrt(.22**2-z*z);
+      const vertical = mesh(new THREE.CylinderGeometry(.004,.004,h,5,1,true),net.material,false);
+      vertical.position.set(.325,.04+h*.5,z); frame.add(vertical);
+      if (k<1) continue;
+      const cord = mesh(new THREE.CylinderGeometry(.004,.004,2*h,5,1,true),net.material,false);
+      cord.position.set(.329,.04+z,0); cord.rotation.x=Math.PI/2; frame.add(cord);
+    }
+  }
+  for (const item of consolidate(drawn).children) {
+    if (!item.isMesh) continue;
+    const target=item.material===wood.material ? wood : net;
+    setGameplayGeometry(item.geometry,target.geometry);
+    target.geometry=item.geometry;
+    if (target===wood) {
+      const {position:p} = item.geometry.attributes, tint = [];
+      for (let i=0; i<p.count; i++) {
+        const dye = .6+.19*Math.sin(5*p.getX(i)+17*p.getZ(i));
+        tint.push(dye, .85*dye, .69*dye);
+      }
+      item.geometry.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
+      target.material=freightFinish('planks');
+    }
+  }
 }

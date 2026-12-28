@@ -34,8 +34,9 @@
  * @module art/lighthouse
  */
 import * as THREE from 'three';
+import { DepotLoads } from './depot-loads.js';
 import { dressingMaterial, boxUV, consolidate, rng, seedOf } from './dressing.js';
-import { paintedMaterial, fuelDrum, buildSignVariant } from './kit-props.js';
+import { paintedMaterial, buildSignVariant } from './kit-props.js';
 import { windowGlass } from './kit-buildings.js';
 import { WIND_UNIFORMS } from '../world/wind.js';
 import { addDepthMerge } from '../engine/depth-merge.js';
@@ -754,8 +755,18 @@ function footDressing(g, M) {
   const R = rng(seedOf('m07lighthouse'));
   g.add(bank(R, -12, 82, [[2.9, 0.62], [3.5, 0.60], [3.64, 0.55], [3.85, 0.44], [4.1, 0.29], [4.35, 0.14], [4.55, 0.05], [4.7, 0.0], [4.8, -0.045]], M.snow));
   g.add(bank(R, 95, 200, [[2.9, 0.30], [3.2, 0.29], [3.38, 0.23], [3.55, 0.13], [3.68, 0.04], [3.74, 0.0], [3.8, -0.045]], M.snow));
-  for (const [th, ry] of [[100, 0.4], [112, -1.1]]) { const d = fuelDrum(0x4f4c47); d.material = M.iron; place(d, th === 100 ? 3.46 : 3.45, th, 0); d.rotation.y += ry; g.add(d); }
-  const coil = mesh(new THREE.TorusGeometry(0.20, 0.05, 6, 14).rotateX(Math.PI / 2), M.screen); place(coil, 3.46, 100, 0.93); g.add(coil);
+  const supplies = new DepotLoads();
+  for (const [th, ry] of [[100, .4], [112, -1.1]]) {
+    const [x, , z] = at(th === 100 ? 3.46 : 3.45, th, 0);
+    supplies.drum(x, z, 0x4f4c47, ry - rad(th));
+  }
+  // Consolidate into the tower's existing blackened iron finish. The two
+  // turns sit on the recessed lid between the filler caps and rolled rim.
+  supplies.attach(g, 'm07:paraffin', M.iron);
+  for (const y of [.875, .911]) {
+    const coil = mesh(new THREE.TorusGeometry(.244, .018, 12, 40).rotateX(Math.PI / 2), M.screen);
+    g.add(place(coil, 3.46, 100, y));
+  }
 }
 
 /** The Kriegsmarine lookout on the gallery: a canvas windbreak lashed to the rail on the windward side (θ 215 / 238),

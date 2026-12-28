@@ -6,18 +6,13 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { dressingMaterial } from './dressing.js';
+import { Freight, freightFinish } from './freight.js';
+import { depotDrums } from './freight-drums.js';
 
 const R_DRUM = 0.29, H_DRUM = 0.88;
-let PAINTS = null;
-function paints() {
-  if (PAINTS) return PAINTS;
-  const tint = (hex, name) => { const m = dressingMaterial('steel').clone(); m.color = new THREE.Color(hex); m.name = `fuel_drums:${name}`; return m; };
-  PAINTS = [tint(0x5b5f57, 'grey'), tint(0x6b4a33, 'rust'), tint(0x4a4f3a, 'olive'), tint(0x8a3226, 'red')];
-  return PAINTS;
-}
+const PAINTS = [0x5b5f57, 0x6b4a33, 0x4a4f3a, 0x8a3226];
 
-/** One drum standing (or lying along x when `lie`) at (x, y, z): shell with two rolled hoops and a bung. */
+/** Original drum for the gameplay stamp, standing or laid along z. */
 function drum(x, y, z, lie, rotY) {
   const g = [new THREE.CylinderGeometry(R_DRUM, R_DRUM, H_DRUM, 16)];
   for (const t of [-0.3, 0.3]) g.push(new THREE.TorusGeometry(R_DRUM + 0.005, 0.012, 4, 16).rotateX(Math.PI / 2).translate(0, t * H_DRUM, 0));
@@ -25,7 +20,7 @@ function drum(x, y, z, lie, rotY) {
   const m = mergeGeometries(g.map((q) => q.toNonIndexed()), false);
   for (const q of g) q.dispose();
   if (lie) m.rotateX(Math.PI / 2); // lying across the stack (axis along z), bung up-side
-  return m.rotateY(rotY).translate(x, y, z);
+  return { measured:m.rotateY(rotY).translate(x,y,z), place:[x,y,z,lie,rotY] };
 }
 
 /**
@@ -69,8 +64,57 @@ export function buildFuelDrumStack(p = {}) {
     const x = -w / 2 + 0.1 + 2 * R_DRUM + 0.02 + i * (2 * R_DRUM + 0.04) + (tiers === 2 ? Math.floor(nx / 3) * PX : 0);
     by[Math.floor(R() * 3)].push(drum(x, yTop + R_DRUM, 0, true, 0));
   }
-  const mats = paints();
-  by.forEach((list, k) => { if (list.length) { const m = new THREE.Mesh(mergeGeometries(list, false), mats[k]); m.castShadow = m.receiveShadow = true; m.name = 'kit:fuel_drums:drums'; root.add(m); } });
-  const wm = new THREE.Mesh(mergeGeometries(wood, false), dressingMaterial('planks')); wm.castShadow = wm.receiveShadow = true; root.add(wm);
+  // Preserve the exact placed circles, random stream and measurement
+  // meshes. The drawn shells sit on *both* bearers in every bay.
+  const timbers = new Freight(), lying = [];
+  // Keep the overall height used for body clearance, including the old
+  // raised bung for one standing row or the largest torus on its side.
+  // Make room for the top planks in the thickness of the ground bearers.
+  const rise = nx>2 ? R_DRUM + .307 - (.04 + 2*.292) : .025;
+  const floor = .1 + rise, deck = yTop + rise;
+  const dz = Math.max(.44-d/2, (Z(0)+Z(nz-1))/2);
+  for (let j=0; j<nz; j++) {
+    for (const side of [-.16,.16]) {
+      const z = Z(j)+side;
+      timbers.board(0,floor/2,z,w-.18,floor,.12,0,.69);
+      if (tiers===1) continue;
+      timbers.board(0,y2+rise-.025,z,w-.18,.05,.14,0,.87);
+      // The hidden interior of wide double stacks has no lower drums.
+      // Support those long spans on posts over the bearers below.
+      if (j>0 && j<nz-1) for (let i=2; i<nx-1; i+=2) {
+        if (top.has(i*1000+j)) timbers.board(X(i),floor+H_DRUM/2,z,.115,H_DRUM,.106,1,.51);
+      }
+    }
+  }
+  by.forEach((list,k) => {
+    if (!list.length) return;
+    const m = new THREE.Mesh(mergeGeometries(list.map(q=>q.measured),false), freightFinish('drum'));
+    const positions = list.map(q => {
+      const [x,y,z,lie,angle] = q.place;
+      if (lie) {
+        lying.push(x);
+        return [x,deck+.04+.292,dz,true,angle];
+      }
+      const i = Math.round((x-X(0))/PX), j = Math.round((z-Z(0))/PZ);
+      // Hidden interior barrels have less silhouette than the outside row.
+      const inner = i>0 && i<nx-1 && j>0 && j<nz-1;
+      return [(x+X(i))/2,y+rise,(z+Z(j))/2,false,angle,inner];
+    });
+    depotDrums(m,positions,PAINTS[k]);
+    m.castShadow = m.receiveShadow = true;
+    m.name = 'kit:fuel_drums:drums';
+    root.add(m);
+  });
+  if (lying.length) for (const side of [-.17,.17]) {
+    const z = dz+side;
+    timbers.board(0,deck+.02,z,w-.18,.04,.12,0,.8);
+    for (const x of [Math.min(...lying)-.255,Math.max(...lying)+.255]) {
+      timbers.board(x,deck+.093,z,.06,.106,.115,1,.58);
+    }
+  }
+  const wm = new THREE.Mesh(mergeGeometries(wood,false),freightFinish('fir'));
+  timbers.finish(wm);
+  wm.castShadow = wm.receiveShadow = true;
+  root.add(wm);
   return root;
 }

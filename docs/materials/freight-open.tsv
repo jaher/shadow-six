@@ -1,0 +1,48 @@
+map	location	path	status	defect or next check	local sample views
+m03	bombs_shed	entities/interactables.js createPickup	candidate	A banded case on the local floor. Check the time-bomb icon, reach and lid markings inside the shed.	fusesCase
+m04,m07	drop	art/m04-dressing.js buildRafCrates and art/kit-props.js buildMarkerProp	candidate	RAF packing and crate markers share the original sites. Inspect snow, straps and pickup alignment on both maps.	rafCleat dropCase
+m07	lighthouse	art/lighthouse.js fuelDrum	candidate	depot. Two paraffin drums and rope on the recessed lid. Existing lighthouse iron remains on the merged batch.	lightDetail
+m07,e06	fish_gear	art/m07-dressing.js	candidate	Both tray rims support the next layer, including the rope battens. Check woven net edges and snow against the quay.	moleDetail netsDetail
+e03,e06,m00,m01,m02,m03,m04,m05,m06,m07,m12,m13,m16,m17,m18,m19	17 handcarts	library handcart_wood	candidate	Both lower levels now have connected rims and deck supports. Inspect the lever on the original finest look.	m05/handcartDetail
+m07,m18	stores_pile	art/covered-stores.js via art/stores-pile.js	candidate	One covered load in M07 and three in M18. Inspect the folded duck, rope shadows and the ground at the hem.	storespkRear cratesuRear
+m08,m09,m10,m11,m12	desert ammunition and stores	library desert entries	candidate	Rebuilt lower ammunition, pump drums, slit stack and desert cases. Check the yellow barrel pump at long zoom and the upper crate on the yard stack.	munitionsaDetail munitionsbDetail
+m11	process columns	world/map-builder.js fuel column	separate	Two explosive columns retain their tall rig and wreck	-
+m09	drums_y	art/desert-drums.js drum_dump_yellow_bq	CPU supported	Two horizontal yellow drums now rest on both crossbars and the standing load meets the deck. Check low vantage and pump contact.	yellowHoops yellowDeck
+m10	dump_drums_e	art/desert-drums.js drum_stack_ms	CPU supported	Separate service can now rests above the sand, upright rows and stencils fit. Inspect at the fence.	serviceDetail
+m11	dump_p	art/desert-drums.js drum_dump_yellow_bq	CPU supported	Second yellow dump. Off route between works. Inspect the pump and post.	pumpDetail
+m11	drums_y	art/desert-drums.js drum_stack_ms	CPU supported	Check shifted edge of service can and curved stencil placement on the southern stock.	maradahMarks maradahFoot
+m12	yard_drums and drums_e	art/desert-drums.js drum_stack_ms	CPU supported	Two stacks, four upper drums on lower rims. Check kerb contact and surrounding masonry.	yardDetail jettyRims
+m12	13 barrel_wood	art/freight-cask.js	improved	One 0.668 m cask per 0.7 m slot. Tightest spacing now 82 mm. The measured three-cask clearance remains wider than the visible goods.	wineDetail
+m12	five carts and three sack bays	art/medina-loads.js	candidate	Wheel rims on the floor, bearing posts, separate bales and supported sacks. Verify street levels and clearance on the sloped edge.	barrelcartDetail balecartDetail sacksDetail
+m02,m07,m13,m20,e06	dock cargo A through D	library military entries	candidate	Four alternate far geometries keep the pallet and its load. Verify the mid level sacks on B.	m13/dockaDetail m13/dockbDetail m13/dockcDetail m13/dockdDetail
+m07,m13	dock cargo E	library dock_cargo_e	candidate	M07 crates_bh and M13 crate_mw. Both rows seated. Restored stencils and boards. Compare the lower berth and house side of the sack course.	dockeDetail
+m13	dock cargo F	library dock_cargo_f	candidate	M13 crates_3box_2 and crates_3box_3. Seated pallet, mixed steel drums and cases. Check the distant shared timber finish.	dockfDetail dockfSDetail
+m13	dock cargo row	library dock_cargo_row	open	row_s. CPU component check found no raised disconnected group in the three levels. Check apparent joins and contact in motion.	dockrowDetail
+m14	battery_stores	library battery_stores_a through battery_stores_c	candidate	M14 cr_g4 A, cr_s1 B and cr_s2 C. 100 mm runners fitted to 35 mm boards at each detail level. Canvas cap seated on A. Check shell baskets.	batteryaDetail batterybDetail batterycDetail
+m15	6 Kommandantur stacks	art/freight-paris.js hq	improved	Twin 0.74 m supports with a third case spanning the battens. Check shadows under the lid and behind the wall.	hqDetail
+m15	3 extra HQ stacks	art/freight-paris.js ammo	improved	The drum now stands alongside two cases clear of the raised paving. Inspect from the demolition truck.	truckDetail
+m15	20 quay stacks	art/freight-paris.js quay	improved	Forty staved casks clear of the two-case loads and the curb. Inspect the mixed-height pair on Quai de Montebello.	quayDetail
+m15	truck yard	art/freight-paris.js yard	improved	The upper case sits on the 0.78 m lower case. Check from the truck bay.	truckWalk
+m15	Notre-Dame	art/m15-paris.js npG	candidate	watch. One case on 57 mm paving. Check the translucent pavement inlay and nearby bags.	parvisDetail
+m15	8 watch posts	art/freight-paris.js post	candidate	watch. Twenty-four cases. Verify park edge, bag shadows, and tactical visibility on all eight sites.	watchDetail
+m15	greengrocer	art/m15-paris.js market stalls	open	Separate slat and fruit geometry	fruitFine
+m19	crate_bombs	art/explosives-case.js and entities/interactables.js createPickup	candidate	The turned chest now clears the inner pickup by 9.19 mm at the closest long panel. Check before and after collection.	fusesCase
+m20	drums_conv	library drum_stack_de via fueltank	CPU supported	16 bevelled sleepers between 20 standing and 8 horizontal drums, tested on all LODs. Check end view for wear and contact at the hoops.	conveyorDetail bearingEnd
+m20	drum_rust	library rust_tank_de via fueltank	CPU supported	One air receiver. Inspection neck seated inside the shell. Preserve existing 718-triangle mesh including both sleepers at every zoom.	receiverDetail receiverFoot
+m21	dump_vp and ammo_nc	art/m21-occupation.js DUMPS	candidate	occupation. Six rolled drums and six timber cases. Two columns bear on the underlying lids. Check head-on light.	dumpDetail ammoDetail
+m21	cans_nc	art/field-cans.js	candidate	occupation. Eight cans with three grip rails supporting each upper base. Inspect filler and rib edges.	cansDetail
+m21	barrel_cases	art/m21-dressing.js buildBarrelCases	candidate	rampart. Two long cases on two original sleepers. Original standing geometry preserved. Check end fittings.	gunsDetail
+m21	flak_n_ammo	art/flak-stores.js	candidate	rampart. Twelve boxes on nine slats, no upper case on a raised handle. Inspect paint and magazine shapes.	flakDetail
+m21	church portal	art/m21-church.js	candidate	Three cases now carried on a timber bench with four individually fitted feet. The church portal has no fuel drums. Compare both sides of the terrace.	portalDetail
+e01	cases_yard, cases_gate, cases_south	art/freight-yard.js	improved	The 14 cases fill the existing clearances in level rows. Paired rays find support under all four upper cases. Inspect case corners against the yard walls.	yardDetail
+e02	Naples handcart and fish stall	art/e02-dressing.js	candidate	The shaft ends previously reached 718 mm beyond the block. Verify both shoes, the timber load, oilcloth and trestles.	marinaDetail stallDetail
+e02	Tram barricades	art/e02-dressing.js	candidate	Both wardrobes were 345 mm above the stone and a crate corner was 98 mm below. The four loads start at the 35 mm paving. Check clearance.	pressDetail pressSDetail
+e03,e05	binder, index, callbook	entities/interactables.js createPickup	candidate	Three document pickups. Verify the marks and readability of the three separate interaction icons.	binderCase indexCase ordersCase
+e04	drums_baths	art/e04-dressing.js oil_drums	candidate	depot. Six standing and two resting on their rolling hoops inside the 2.4 m yard. Check overhead clearance at the baths.	bathsDetail
+e05	yardStores and yard	art/e05-dressing.js and missions/scripts/e05-art.js	candidate	depot. Five steel drums, a water cask and three ammunition cases. Upper case rests on both lids. Check canvas and barrels.	transverseDetail canvasDetail
+e08	fuel point	art/e08-dressing.js misc	candidate	depot. Three rolled fuel drums preserve the 0.9 m height. Check the fuel point sign at grazing angles.	pointDetail
+any	ammo and crate templates	art/kit-props.js buildMarkerProp	candidate	One case plus a separate snow cap in winter. Check icon visibility when highlighted.	m04/dropCase
+any	landed lure	art/freight-cases.js landedPacket	candidate	90 × 30 × 60 mm packet instead of a half-metre chest. Check thrown and restored instances.	-
+m08,m10,m11	four supply dumps	library supply_dump_desert_a and supply_dump_desert_b	open	Unchanged loads. Check sand contact under the sacks and the smallest cases at long zoom.	eastLot westLot supplyLot upperLot
+m11,m12	five other desert stacks	library crate_stack_ms_a, b, c and e	open	Only type D received a rebuilt far level. Inspect these four remaining forms at their tier boundaries.	classALot classBLot classCLot classELot
+m20	one cable reel and two pit groups	library cable_drums_de and pit_props_de	separate	Industrial fittings and cable spools are separate from oil drums. Check the cable edges at distance.	-
