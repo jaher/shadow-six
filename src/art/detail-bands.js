@@ -20,6 +20,16 @@ export function tacticalBand(px, previous) {
   return 18;
 }
 
+// In a single rifle flight the whole starting squad can cross 104 px/m
+// together, leave the frame and come back. Keep existing portraits attached,
+// admit the subject at the usual threshold, and use native LOD0 for anyone
+// else passing the lens. The ordinary shoulder view has no focus marker.
+export function flightBand(next, previous, focus, id) {
+  if (focus == null) return next;
+  if (previous === 160) return previous;
+  return next === 160 && focus !== id ? 64 : next;
+}
+
 // The Paris crowd uses a reference height of 960 for the tactical view.
 // Carry that convention through perspective, measuring depth at the chest
 // of each pedestrian. Using distance to the lens includes lateral offset

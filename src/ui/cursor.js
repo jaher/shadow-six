@@ -3,22 +3,14 @@
  * hidden there; over the HUD the plain arrow is used). Sources, highest priority first:
  *  1. UI tool modes: 'track' (camera icon, 4 orange arrows), 'eye' (eye icon or Shift; blinks 2 Hz over an
  *     enemy), 'hand' (H: open hand with forbidden overlay → animated grab over something to take);
- *  2. the input's targeting ability (knife, pistol, scope 88 px red/ok, crosshair, syringe, cap, …) with the
+ *  2. the input's targeting ability (knife, pistol, scope, crosshair, syringe, cap, …) with the
  *     red forbidden overlay when `input.cursor === 'forbidden'`;
  *  3. hover context: with the Sapper selected, the grabbing hand over a placed charge (click → he takes it back, house
  *     rule recoverCharges); the eye over an enemy soldier (click → his vision cone, with or without men selected); with
  *     men selected: activation (operable thing), climbing pick (GB over a climbable), move.
  * Also shows the 0.6 s twin-star destination sparkle for 'ui:move-marker'.
- * The sniper scope is a live 2× magnifier (render/scope-magnifier.js draws the world into the glass right after
- * the frame, from `lensState()`); this layer then swaps the scope sprite for the clear ring + the reticle and the
- * range read-out. The reticle is always dark; no shot shows as a dark circle-and-slash mark, greyed "NO SHOT" range
- * text and a dimmed, desaturated glass. Without WebGL the plain sprite stays. On a touch screen the soft cursor is hidden
- * (fingers do not hover: menus.css) except this lens — `.lens` on the layer while the magnifier draws — so a finger's scope
- * has its ring, cross and range too (pos follows the finger's pointer moves, below).
- * A scripted aim (setScripted: video mode's Sniper scope before a shot, debug/walkthrough-scope.js) puts the same scope —
- * the lens, its ring, reticle and range — where the walkthrough aims it, on touch screens too, over whatever the pointer
- * shows (the native pointer is left alone).
- * @module ui/cursor
+ * From the shoulder the Sniper uses the depth-tested glass in render/shoulder-sight.js. This layer shows
+ * a small range label above the weapon in that view, and the ordinary targeting pointer in an overview.
  */
 
 import { perception } from '../ai/perception.js';
@@ -28,23 +20,10 @@ import { CURSORS, FORBIDDEN, SPARKLE, cursorArt, spriteFor } from './cursor-spri
 import { iconEntry, iconHTML } from './icon-art.js';
 import { UI } from './ui-config.js';
 import { boardingHint } from '../abilities/drive.js';
+import { atShoulder } from '../render/shoulder-sight.js';
 import { glassRadius } from '../render/scope-magnifier.js';
 import { isTouchUI } from './touch.js';
 
-/** Scope reticle (88-unit box, glass r 36): BEL's three heavy posts, a fine cross with mil-dots and holdover marks.
- *  Always near-black like an etched optical reticle (never tinted by the shot state; user request 2026-09-30). */
-export const RETICLE_INK = '#0d0e0c';
-const RETICLE = (() => {
-  const c = RETICLE_INK;
-  let d = '';
-  for (const k of [-10, -5, 5, 10]) d += `<circle cx="${44 + k}" cy="44" r="0.75"/><circle cx="44" cy="${44 + k}" r="0.75"/>`;
-  const marks = [[49, 3], [54, 2.2], [58, 1.5]].map(([y, w]) => `<path d="M${44 - w} ${y}h${2 * w}"/>`).join('');
-  return `<svg class="ret" viewBox="0 0 88 88" xmlns="http://www.w3.org/2000/svg" fill="${c}" stroke="${c}">`
-    + `<path d="M8 44h22M58 44h22M44 58v22" stroke-width="2.6" stroke-linecap="butt"/>`
-    + `<path d="M30 44h28M44 8v50" stroke-width="0.7"/><g stroke-width="0.6">${marks}</g><g stroke="none">${d}<circle cx="44" cy="44" r="0.9"/></g>`
-    // no shot: a small dark circle-and-slash etched in the lower-right of the glass (shown by .bad only)
-    + `<g class="ns" fill="none" stroke-width="1.3"><circle cx="63" cy="63" r="4.2"/><path d="M60 66l6-6"/></g></svg>`;
-})();
 const isView = (t) => !!t && (t.tagName === 'CANVAS' && !!t.closest?.('#view'));
 
 export class CursorLayer {
@@ -166,6 +145,7 @@ export class CursorLayer {
     const tg = input?.targeting;
     if (tg) {
       let id = spriteFor(tg.def?.cursor && tg.def.cursor !== 'target' ? tg.def.cursor : tg.abilityId);
+      if (id === 'scope' && !atShoulder(g.cameraController)) id = 'target';
       if (id === 'fist') id = fistVariant(tg.abilityId); // BCD knock-outs: bare fist, the Driver's blackjack, the Spy's pad
       return { id, forbidden: input.cursor === 'forbidden' };
     }
@@ -220,6 +200,12 @@ export class CursorLayer {
       this._pre = { native: true };
       return (this._lens = null);
     }
+    // Keep stepping the director's aim cue in all views. Only a settled
+    // shoulder camera should ever put a gun between the viewer and the map.
+    if (sc && !atShoulder(this.hud.game.cameraController)) {
+      this._pre = { native: true };
+      return (this._lens = null);
+    }
     if (sc) { this._pre = { id: 'scope', scripted: true }; return (this._lens = sc); }
     const r = (this._pre = this.resolve());
     if (r.id !== 'scope' || r.native) return (this._lens = null);
@@ -234,7 +220,7 @@ export class CursorLayer {
     const gp = target || this.hud.game.cameraController?.screenToGround?.(this.pos.x, this.pos.y);
     const range = c && gp ? Math.hypot(gp.x - c.x, gp.z - c.z) : null;
     return (this._lens = {
-      x: this.pos.x, y: this.pos.y, radius: glassRadius(this.hud.scale || 1), bad: !!r.forbidden, target, range,
+      x: this.pos.x, y: this.pos.y, radius: Math.max(34, Math.min(innerHeight * .111, glassRadius(this.hud.scale || 1) * 1.24)), bad: !!r.forbidden, target, range,
       time: this.hud.clock || 0, sway: !this.hud.kit?.reducedMotion,
     });
   }
@@ -248,14 +234,12 @@ export class CursorLayer {
     this.pos = { x, y, over: !!over };
   }
 
-  /** Lens DOM: the clear scope ring, the reticle and the range read-out (shown while the magnifier draws). */
+  /** Only the text belongs in the HUD. */
   _lensDom() {
     const s = this.hud.scale || 1;
     if (this.lens?.scale === s) return this.lens;
-    this.lens?.root.remove(); // HUD scale changed: rebuild at the new size (the ring's file follows it: icon-art.js fitIcon)
+    this.lens?.root.remove();
     const root = el('div', 'lens', this.root);
-    // (.fl: the muzzle flash of a scripted shot, over the glass and under the reticle)
-    root.innerHTML = (iconHTML('cursor/scope.ring', { scale: s }) || '') + '<div class="fl"></div>' + RETICLE;
     const rng = el('div', 'rng', root);
     this.lens = { root, rng, text: '', scale: s };
     return this.lens;
@@ -265,18 +249,18 @@ export class CursorLayer {
     const r = this._pre || this.resolve();
     this._pre = null;
     if (r.scripted && this._lens?.scripted) { this._scriptedUpdate(this._lens); this._markers(); return; }
-    if (this.root.classList.contains('scripted')) { this.root.classList.remove('scripted', 'flash'); this.current = null; }
+    if (this.root.classList.contains('scripted')) { this.root.classList.remove('scripted'); this.current = null; }
     const show = !r.native;
     this.root.hidden = !show;
     document.body.classList.toggle('ui-softcursor', show);
     if (show) {
       if (this.current !== r.id || this._scale !== (this.hud.scale || 1)) {
         this.current = r.id;
-        this._sprite(r.id);
+        this._sprite(r.id === 'scope' ? 'target' : r.id);
       }
       const scope = r.id === 'scope';
       this.root.classList.toggle('bad', !!r.forbidden);
-      this.forb.hidden = !r.forbidden || scope; // the scope turns red instead
+      this.forb.hidden = !r.forbidden || (scope && !!this.hud.game.scopeMagnifier?.stats.drawn); // the shader draws the prohibition mark
       this.root.classList.toggle('blink', !!r.blink);
       this._lensUpdate(scope);
       this.root.style.transform = `translate(${this.pos.x}px, ${this.pos.y}px)`;
@@ -291,24 +275,27 @@ export class CursorLayer {
   _scriptedUpdate(L) {
     this.root.hidden = false;
     this.root.classList.add('scripted');
-    if (this.current !== 'scope' || this._scale !== (this.hud.scale || 1)) { this.current = 'scope'; this._sprite('scope'); }
+    if (this.current !== 'scope' || this._scale !== (this.hud.scale || 1)) { this.current = 'scope'; this._sprite('target'); }
     this.root.classList.remove('bad', 'blink');
     this.forb.hidden = true;
     this._lensUpdate(true);
-    this.root.classList.toggle('flash', !!L.flash);
     const k = Number.isFinite(L.scale) && L.scale > 0 ? L.scale : 1;
     this.root.style.transform = `translate(${L.x}px, ${L.y}px)${k !== 1 ? ` scale(${k.toFixed(3)})` : ''}`;
   }
 
-  /** Magnifier on: ring + reticle replace the opaque scope sprite; range / NO SHOT read-out. */
+  /** The live glass carries the wire and no-shot mark. Keep only the distance label in the HUD. */
   _lensUpdate(scope) {
     const L = this._lens, on = !!(scope && L && this.hud.game.scopeMagnifier?.stats?.drawn);
+    // A slow stream keeps the ordinary target pointer usable. Never
+    // show a detached reticle or a flat gun while the pose is in flight.
+    if (scope) this.root.dataset.cursor = on ? 'scope' : 'target';
     this.root.classList.toggle('lens', on);
     if (!on) {
       if (this.lens) this.lens.root.hidden = true;
       return;
     }
     const d = this._lensDom();
+    d.root.style.setProperty('--glass', L.radius+'px');
     d.root.hidden = false;
     const m = L.range == null ? '' : `${Math.round(L.range)} m`;
     const text = L.bad && L.target ? `NO SHOT${m ? ` · ${m}` : ''}` : m;
@@ -318,7 +305,7 @@ export class CursorLayer {
   /** Show sprite `id`: the rendered cursor (+ its blink / out-of-range frame), else the SVG sketch. */
   _sprite(id) {
     const art = cursorArt(id) || cursorArt('target');
-    // cursors are 32 ref px (the scope 88), scaled with the HUD (review: a fixed 32-CSS-px cursor was half the HUD's
+    // cursors are 32 ref px, scaled with the HUD (review: a fixed 32-CSS-px cursor was half the HUD's
     // scale at 1080p and a third of it at 4K)
     const s = (this._scale = this.hud.scale || 1);
     const k = (UI.cursorSize / 32) * s;

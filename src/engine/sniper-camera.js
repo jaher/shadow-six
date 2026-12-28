@@ -455,6 +455,9 @@ export class SniperCamera {
     if (handoff) this.focus.addScaledVector(this.handoff.offset, handoff);
     this.focus.lerp(home, near && returning ? 1 - w : (1 - w) ** 3);
     const c = this.camera;
+    // Share just a numeric model id with character LOD, including on a
+    // direct release without a preceding aim. A barrel has no actor id.
+    c.userData.flightTarget = this.target?.model?.root?.id ?? -1;
     c.position.copy(this.focus).addScaledVector(angle.set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)), reach);
     reach = this.clearEye(reach);
     c.lookAt(this.focus);

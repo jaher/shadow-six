@@ -1,19 +1,11 @@
 /**
  * Sniper-scope magnifier (design-spec §5.3 "scope (88 px, 2× magnifier)").
  *
- * While the sniper rifle's 88-ref-px scope cursor is up, the glass of the scope shows a live 2× view of the world
- * under the cursor:
- *  - a second OrthographicCamera copies the game camera (same yaw, pitch, position, near/far, layers), with its
- *    frustum cut down to the square around the cursor's ray (so it is centred on the cursor's ground point at
- *    every zoom level, yaw option and multi-view layout) and half the extent → exactly 2× the main view;
- *  - it renders the world into a small HDR target sized to the glass at HUD scale × canvas pixel ratio (×1.5
- *    supersampling, capped; plus a 50% margin for reuse), then the water (the water system's own WaterPass, re-run
- *    against the lens target), late FX, ground decals, and — when the shot is valid — the target enemy again with an
- *    additive rim matcap;
- *  - a composite quad draws it into the main canvas inside the glass circle, after the frame: tone mapping and
- *    sRGB like the output pass, a slight cool glass tint, chromatic fringe and lens vignette toward the rim, a
- *    soft glint, a dimmed, desaturated glass when there is no shot, and a subtle breathing sway of the image (off with reduced
- *    motion). The ring, reticle and range read-out are DOM on top (ui/cursor.js).
+ * Targeting from the Sniper's shoulder crops the camera through the cursor at twice the scene magnification.
+ * Draw the world (water, late FX, decals and a rim highlight on the valid target included) into one small HDR
+ * target at HUD scale × canvas pixel ratio, supersampled with a margin for reuse. The live image, reticle
+ * and glint are shaded inside the convex glass, depth tested against a separate view of the posed rifle and
+ * hands. Only the range read-out is DOM. The tactical camera has no eyepiece.
  * Cost (design-spec §5.3 budget: < 0.5 ms CPU a frame, amortised):
  *  - the shadow maps and world matrices are reused from the main frame (no shadow re-render, no scene matrix walk),
  *    and skinned men are not re-skinned (see _hookScene);
@@ -24,18 +16,19 @@
  *    when its smoothed cost is over 80% of the budget the image (rendered with a margin) is reused for up to
  *    `maxReuse` frames, shifted under the cursor in the composite, keeping the amortised cost under the budget.
  *    Zoom, rotation, a new target or a move past the margin always render afresh.
- * Nothing is rendered or allocated until the scope first appears.
+ * The gun prepares during the approach to the shoulder. The lens only renders when aiming.
  * @module render/scope-magnifier
  */
 
 import * as THREE from 'three';
+import { ShoulderSight, atShoulder } from './shoulder-sight.js';
 import { xrayMatcap } from '../engine/post-passes.js';
 import { kitSolo } from '../art/kit-batch.js';
 
 /** Tunables. Sizes are BEL reference px (the cursor art is 88 × 88, its glass r ≈ 36). */
 export const SCOPE = {
   magnification: 2,
-  glassRadiusRef: 36, // the ring art covers r > 35.5 ref px; the glass quad runs under the ring's inner edge
+  glassRadiusRef: 36, // reference size for sway and authored aim cues
   supersample: 1.5,
   maxTarget: 512, // RT side cap (4K at uiScale 3 and DPR 2 would want ~650)
   swayRef: 1.1, // breathing sway amplitude (ref px of the magnified image)
@@ -122,37 +115,6 @@ export function aimLensCamera(cam, main, view, x, y, radius, sway = null) {
   return cam;
 }
 
-const COMPOSITE_VS = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-const COMPOSITE_FS = /* glsl */ `
-#define NS_DIM ${SCOPE.noShot.dim.toFixed(3)}
-#define NS_DESAT ${SCOPE.noShot.desat.toFixed(3)}
-uniform sampler2D tLens; uniform float uBad, uPx, uK; uniform vec2 uC; // uC/uK: the glass window inside the (wider) lens image
-varying vec2 vUv;
-void main(){
-  vec2 d = vUv - 0.5;
-  float r = length(d) * 2.0;
-  float aa = 2.0 / max(uPx, 8.0);
-  float a = 1.0 - smoothstep(1.0 - aa, 1.0, r);
-  if (a <= 0.0) discard;
-  // radial chromatic fringe toward the rim (glass dispersion)
-  vec2 ca = d * 0.012 * r * r * uK, uv = uC + d * uK;
-  vec3 col = vec3(texture2D(tLens, uv + ca).r, texture2D(tLens, uv).g, texture2D(tLens, uv - ca).b);
-  col *= vec3(0.93, 0.99, 1.03);                             // cool glass tint
-  col *= mix(1.0, 0.38, smoothstep(0.52, 1.0, r));           // lens vignette
-  // Mix the neutral tint in linear light.
-  col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), NS_DESAT * uBad);
-  gl_FragColor = vec4(col, a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-  // glint after tone mapping (display space): a soft highlight at the upper left of the glass
-  float g = smoothstep(0.34, 0.0, length(vUv - vec2(0.3, 0.74)));
-  gl_FragColor.rgb += vec3(0.05, 0.06, 0.07) * g;
-  // Keep the no-shot cue legible over snow. Tone mapping compresses
-  // highlights, so attenuate the finished glass by the display ratio.
-  gl_FragColor.rgb *= mix(1.0, NS_DIM, uBad);
-}`;
-
-const _vp = new THREE.Vector4();
 const _frustum = new THREE.Frustum();
 const _pv = new THREE.Matrix4();
 const _sph = new THREE.Sphere();
@@ -270,7 +232,7 @@ export class ScopeMagnifier {
     this.rtA = null; // world colour + depth texture (the water samples them)
     this.rtB = null; // world + water (+ FX, decals, highlight) when the map has water
     this.size = 0;
-    this.quad = null;
+    this.uniforms = null;
     this.hlMat = null;
     this.waterPass = null;
     this._waterSys = null;
@@ -361,18 +323,13 @@ export class ScopeMagnifier {
     this._hid.length = 0;
   }
 
-  _ensure(size) {
-    if (!this.quad) {
-      const mat = new THREE.ShaderMaterial({
-        vertexShader: COMPOSITE_VS, fragmentShader: COMPOSITE_FS, transparent: true, depthTest: false, depthWrite: false,
-        toneMapped: true, uniforms: { tLens: { value: null }, uBad: { value: 0 }, uPx: { value: 100 }, uK: { value: 1 / (1 + SCOPE.margin) }, uC: { value: new THREE.Vector2(0.5, 0.5) } },
-      });
-      mat.name = 'scope-lens';
-      this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
-      this.quad.frustumCulled = false;
-      this.quadScene = new THREE.Scene();
-      this.quadScene.add(this.quad);
-      this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  _prepareMaterials() {
+    if (!this.uniforms) {
+      this.uniforms = {
+        tLens: { value: null }, uBad: { value: 0 }, uPx: { value: 100 },
+        uNoShot: { value: new THREE.Vector2(SCOPE.noShot.desat, SCOPE.noShot.dim) },
+        uK: { value: 1 / (1 + SCOPE.margin) }, uC: { value: new THREE.Vector2(0.5, 0.5) },
+      };
       const H = SCOPE.highlight;
       this.hlMat = new THREE.MeshMatcapMaterial({
         matcap: xrayMatcap(H.fill, H.rim, { a0: 1, edge: 0.72 }), transparent: true, opacity: H.opacity, blending: THREE.AdditiveBlending,
@@ -380,6 +337,10 @@ export class ScopeMagnifier {
       });
       this.hlMat.name = 'scope-highlight';
     }
+  }
+
+  _ensure(size) {
+    this._prepareMaterials();
     if (size === this.size) return;
     this._img.ok = false; // a new target: nothing to reuse
     this.size = size;
@@ -419,6 +380,7 @@ export class ScopeMagnifier {
    * @returns {boolean} drawn
    */
   frame(s, ctx) {
+    this.stats.rifle = false;
     const st = this.stats;
     st.drawn = false;
     st.target = null;
@@ -435,7 +397,7 @@ export class ScopeMagnifier {
     this.camera = main.isPerspectiveCamera ? this.shoulder : this.tactical;
     const cam = aimLensCamera(this.camera, main, view, s.x, s.y, radius, sway);
     const target = !s.bad ? s.target : null;
-    const u = this.quad.material.uniforms;
+    const u = this.uniforms;
     const uv = this._reusable(target, R.scene);
     st.reusedNow = !!uv;
     if (uv) {
@@ -464,11 +426,11 @@ export class ScopeMagnifier {
       st.renders++;
       st.renderMs = ms;
     }
-    this._composite(r, s, radius);
+    this._composite(r,s,radius,view);
     st.ms = performance.now() - t0;
     if (uv) this._emaReuse = this._emaReuse ? this._emaReuse * 0.75 + st.ms * 0.25 : st.ms;
     st.size = this.size;
-    st.drawn = true;
+    st.drawn = st.rifle;
     st.frames++;
     return true;
   }
@@ -588,26 +550,15 @@ export class ScopeMagnifier {
     }
   }
 
-  /** The lens quad into the canvas at the cursor (viewport = the glass square, circle mask in the shader). */
-  _composite(r, s, radius) {
-    const u = this.quad.material.uniforms;
+  // A standalone projection probe may warm the offscreen targets. Only
+  // a shoulder camera gets to draw this texture into the main framebuffer.
+  _composite(r, s, radius, view) {
+    if (!atShoulder(view)) return;
+    const u = this.uniforms;
     u.tLens.value = this.out.texture;
     u.uBad.value = s.bad ? 1 : 0;
-    u.uPx.value = radius * 2 * r.getPixelRatio();
-    const c = r.domElement.getBoundingClientRect();
-    const canvasH = c.height || r.domElement.clientHeight;
-    const x = s.x - c.left - radius, y = canvasH - (s.y - c.top) - radius; // GL viewport origin: bottom-left
-    r.getViewport(_vp);
-    const auto = r.autoClear, scissor = r.getScissorTest();
-    r.setRenderTarget(null);
-    r.setScissorTest(false);
-    r.autoClear = false;
-    r.setViewport(x, y, radius * 2, radius * 2);
-    try { r.render(this.quadScene, this.quadCam); } finally {
-      r.setViewport(_vp);
-      r.autoClear = auto;
-      r.setScissorTest(scissor);
-    }
+    this.prepareSight(view.shoulder.unit);
+    this.stats.rifle = this.sight.draw(r,view,s,radius,u);
   }
 
   /**
@@ -636,15 +587,22 @@ export class ScopeMagnifier {
     }
   }
 
+  prepareSight(unit) {
+    this.sight ||= new ShoulderSight(this.R);
+    this._prepareMaterials();
+    this.sight.prepare(unit,this.uniforms);
+  }
+
   dispose() {
+    this.sight?.dispose();
+    this.sight = null;
     this._unhook();
     this.rtA?.dispose();
     this.rtB?.dispose();
     this.waterPass?.dispose?.();
-    if (this.quad) { this.quad.geometry.dispose(); this.quad.material.dispose(); }
     this.hlMat?.matcap?.dispose();
     this.hlMat?.dispose();
-    this.rtA = this.rtB = this.quad = this.hlMat = this.waterPass = null;
+    this.rtA = this.rtB = this.uniforms = this.hlMat = this.waterPass = null;
     this.size = 0;
   }
 }

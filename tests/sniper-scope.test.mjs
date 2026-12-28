@@ -1,12 +1,12 @@
 /**
  * Sniper scope 2× magnifier (design-spec §5.3): with the rifle armed, the glass shows a live 2× view centred on the
- * cursor (second ortho camera → lens target → composite in the canvas). The reticle is always near-black (never
+ * cursor from the shoulder through the three-dimensional sight only. The reticle is always near-black (never
  * red/green, user request 2026-09-30): a valid shot gets a subtle neutral highlight and the range; no shot gets a dark
  * circle-and-slash mark, greyed "NO SHOT" text and a dimmed, desaturated glass. Zoom 0.5 / 1 / 2 and the yaw options,
  * the hover name tag outside the ring, and the frame budget measured in real frames.
  * Saves tests/out/sniper-scope-{valid,invalid,zoom05,zoom1}.png.
  */
-/** Lens placement in device pixels: luminance on rings at 0.85 R (inside the vignetted glass) and 1.3 R (outside it),
+/** Lens placement in device pixels: luminance on rings at 0.85 R (inside the vignetted glass) and the free sky quadrant at 1.85 R (beyond the metal and clear of the stock),
  *  with the lens and without (targeting off for one frame). */
 async function placement(page) {
   return page.evaluate(() => {
@@ -15,17 +15,17 @@ async function placement(page) {
     const ring = (k) => {
       let s = 0;
       for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * Math.PI * 2;
+        const a = k>1 ? -.3-(i/24)*1.06 : (i / 24) * Math.PI * 2;
         gl.readPixels(Math.round((L.x - c.left + Math.cos(a) * L.radius * k) * pr), Math.round((c.height - (L.y - c.top) + Math.sin(a) * L.radius * k) * pr), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
         s += (px[0] + px[1] + px[2]) / 3;
       }
       return s / 24;
     };
     G.render(0, 1);
-    const on = { inner: ring(0.85), outer: ring(1.3), drawn: G.scopeMagnifier.stats.drawn, size: G.scopeMagnifier.stats.size, pr, radius: L.radius };
+    const on = { inner: ring(0.85), outer: ring(1.85), drawn: G.scopeMagnifier.stats.drawn, size: G.scopeMagnifier.stats.size, pr, radius: L.radius };
     const tg = inp.targeting; inp.targeting = null;
     G.render(0, 1);
-    const off = { inner: ring(0.85), outer: ring(1.3) };
+    const off = { inner: ring(0.85), outer: ring(1.85) };
     inp.targeting = tg;
     return { on, off };
   });
@@ -39,24 +39,33 @@ export async function stage(page, t) {
     g.start();
     const G = g.game, w = G.world;
     const sn = w.commandos.find((c) => c.role === 'sniper');
-    // nearest standing enemy in the open: the sniper is put 20 m from him with a clear line (a test stage, not a sim)
+    // nearest standing enemy in the open: the sniper is put 6.5 m from him with a clear line (a test stage, not a sim)
     const en = w.enemies.filter((e) => e.alive && !e.vehicle && !e.covered).sort((a, b) => Math.hypot(a.x - sn.x, a.z - sn.z) - Math.hypot(b.x - sn.x, b.z - sn.z));
     return { sn: sn.id, enemies: en.slice(0, 12).map((e) => ({ id: e.id, x: e.x, z: e.z })), snp: { x: sn.x, z: sn.z } };
   });
   t.log(JSON.stringify(setup).slice(0, 400));
 
-  // stage: put the sniper 12–20 m from an enemy where the rifle has a clear shot
+  // stage: put the sniper 5.5–6.5 m from an enemy where the rifle has a clear shot
   const aim = await page.evaluate(async ({ sid, cands }) => {
     const g = window.__game, G = g.game, w = G.world, inp = G.input;
     const sn = w.entities.find((e) => e.id === sid);
+    window.__openArm=(x,z,a)=>{
+      const dx=Math.cos(a),dz=Math.sin(a);
+      for(let off=0;off<=4;off+=.25)for(const side of [-.5,0,.5]) {
+        const u=x+dx*off+dz*side,v=z+dz*off-dx*side;
+        if(!w.grid.walkableAt(u,v)||w.grid.elevAt(u,v)>1)return false;
+      }
+      return true;
+    };
     g.select([sid]);
     g.setZoom(1);
     for (const c of cands) {
       const en = w.entities.find((e) => e.id === c.id);
-      for (const d of [14, 18, 10]) {
+      for (const d of [6.5, 6, 5.5]) {
         for (let k = 0; k < 12; k++) {
           const a = (k / 12) * Math.PI * 2;
           const x = en.x + Math.cos(a) * d, z = en.z + Math.sin(a) * d;
+          if (!window.__openArm(x,z,a)) continue;
           sn.x = x; sn.z = z;
           if (sn.prevX !== undefined) { sn.prevX = x; sn.prevZ = z; }
           g.centerOn((en.x + x) / 2, (en.z + z) / 2);
@@ -71,7 +80,115 @@ export async function stage(page, t) {
     return { err: 'no valid target', cursor: inp.cursor };
   }, { sid: setup.sn, cands: setup.enemies });
   t.log('aim ' + JSON.stringify(aim));
+  if(!aim.err){
+    await page.evaluate(installOpticSampler);
+    await shoulderStage(page,t,setup,aim);
+  }
   return { setup, aim };
+}
+
+/** Aim with the actual wheel transition. Preserve a tactical control and
+ * record the first fully settled shoulder view, including touch staging. */
+async function shoulderStage(page, t, setup, aim) {
+  const a = await page.evaluate(async ({sid, id}) => {
+    const g=window.__game, G=g.game, v=G.cameraController, inp=G.input;
+    const man=key=>G.world.entities.find(e=>e.id===key);
+    const sn=man(sid), en=man(id);
+    const cur=G.hud.cursor;
+    const draw=(dt=0)=>{G.render(dt,1);G.hud.update(0);};
+    const pick=e=>v.worldToScreen(e.x,(e.y||0)+.9,e.z);
+    const isSight=()=>!!(G.scopeMagnifier?.stats.drawn || cur._lens || cur.root.classList.contains('lens') || cur.root.dataset.cursor==='scope');
+    g.centerOn(en.x,en.z); draw();
+    const p=pick(en);
+    cur.setAim(p.x,p.y); inp._updateTargetCursor(p.x,p.y);
+    draw();
+    const tactical={clean:!isSight(),cold:!G.scopeMagnifier, point:p};
+    window.__lookAtTarget=(e)=>{
+      const arm=v.shoulder;
+      const d=Math.hypot(sn.x-e.x,sn.z-e.z);
+      arm.yaw=Math.atan2(sn.x-e.x,sn.z-e.z);
+      arm.pitch=Math.atan2((sn.y||0)+arm.height-(e.y||0)-.9,d);
+      arm.boom=null;
+      draw();
+      // The shoulder arm has a lateral standoff. Centre the measured
+      // target once, then leave the player and the camera fully live.
+      arm.yaw+=Math.asin(.16*arm.boom/d);
+      draw();
+      return pick(e);
+    };
+    // The retreat must be on the map, on foot, with space for the boom.
+    // Extending a short sightline from the quayside can put it in the sea.
+    window.__farArm=()=>{
+      for(let i=0;i<48;i++){
+        const a=i*Math.PI/24,x=en.x+60*Math.cos(a),z=en.z+60*Math.sin(a);
+        if(!window.__openArm(x,z,a))continue;
+        sn.x=sn.prevX=x;sn.z=sn.prevZ=z;
+        const q=window.__lookAtTarget(en);
+        if(inp.resolveTarget(inp.targeting.def,q.x,q.y,sn)===en && inp.targetCursorAt(q.x,q.y)==='forbidden')return q;
+      }
+      throw Error('No clear 60 m staging point for '+en.id);
+    };
+    v.setZoom(2);v.zoomStep(1);
+    let during=0;
+    for(let k=0;k<15 && v.shoulder?.mix<1;k++){
+      draw(.05);if(v.shoulder?.mix<1&&isSight())during++;
+    }
+    if(!v.shoulder||v.shoulder.mix!==1)throw Error('Sniper did not reach shoulder');
+    const q=window.__lookAtTarget(en);
+    inp._updateTargetCursor(q.x,q.y);
+    cur.setAim(q.x,q.y);
+    draw();
+    await G.scopeMagnifier.sight.pending;
+    draw();
+    return {point:q,boom:v.shoulder.boom, tactical, during, populated:!!G.scopeMagnifier.sight.hands?.isMesh, cursor:inp.cursor};
+  },{sid:setup.sn,id:aim.id});
+  t.log('wheel control '+JSON.stringify(a));
+  t(a.tactical.clean && a.tactical.cold,'tactical targeting draws no scope, reticle, hands or extra lens pass');
+  t(a.during===0,'no optic during transition');
+  t(a.populated && a.cursor!=='forbidden','real shoulder rig and clear shot');
+  Object.assign(aim,a.point);
+}
+
+/** Inspect the actual colour buffer, in device pixels, along both wires.
+ * Mounts and stock cover part of the image below and left of the rim. */
+function installOpticSampler(){
+  window.__sampleOptic=G=>{
+    const S=G.scopeMagnifier?.sight, r=G.renderer.renderer, L=G.hud.cursor._lens;
+    if (!L || !G.scopeMagnifier.stats.drawn) return null;
+    const gl=r.getContext(), u=S.glass.material.uniforms;
+    const c=r.domElement.getBoundingClientRect(), pr=r.getPixelRatio(), b=new Uint8Array(4);
+    const [cx,cy]=u.uEye.value.toArray(), radius=u.uPx.value*.5;
+    const point=(u,v,window=1)=>{
+      let total=Infinity,rgb='';
+      for(let i=-window;i<=window;i++)for(let j=-window;j<=window;j++){
+        gl.readPixels(Math.floor(cx+radius*u)+i,Math.floor(cy+radius*v)+j,1,1,gl.RGBA,gl.UNSIGNED_BYTE,b);
+        if (b[0]+b[1]+b[2]<total){total=b[0]+b[1]+b[2];rgb='rgb('+b[0]+', '+b[1]+', '+b[2]+')';}
+      }
+      return {rgb,lum:total/3};
+    };
+    const ink=[point(.64,0),point(-.64,0),point(0,-.69)].map(a=>a.rgb);
+    const lensX=c.left+cx/pr,lensY=c.bottom-cy/pr;
+    // Project the actual retaining lip. Its image shortens horizontally
+    // as the eye moves off axis. Its optical axis stays on the aim point.
+    const axis=S.camera.position.clone(), lip=S.rifle.geometry.getAttribute('position');
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(let i=0;i<lip.count;i++){
+      const p=axis.fromBufferAttribute(lip,i);
+      if(p.z<-.1012 && p.z>=-.1026 && Math.abs(Math.hypot(p.x,p.y-.095)-.0226)<.00025){
+        p.project(S.camera);
+        minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);
+        minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);
+      }
+    }
+    axis.set(0,.095,-.098).project(S.camera);
+    const ring={cx:c.left+.5*c.width*(axis.x+1),cy:c.top+.5*c.height*(1-axis.y),
+      w:(maxX-minX)*c.width*.5,h:(maxY-minY)*c.height*.5};
+    const ret={cx:lensX,cy:lensY,w:2*radius/pr,h:2*radius/pr};
+    return {ink,mark:u.uBad.value===1,ring,ret,radius:L.radius,
+      body:S.rifle?.geometry?.index.count,grip:S.hands?.geometry?.index.count, convex:S.glass?.geometry?.type,
+      markInk:point(.48,-.48).lum,
+      solid:S.scene.children.filter(x=>x.isMesh&&x.material.depthTest&&x.material.depthWrite&&!x.material.transparent).length};
+  };
 }
 
 /** Eight drawn frames with the lens up: was the kit batches' root ever culled by the lens, and did its highlight draw
@@ -111,16 +228,14 @@ export default async function sniperScope(page, t) {
   const frames = (n = 3) => page.evaluate((k) => new Promise((res) => { let i = 0; const f = () => (++i >= k ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
   const lens = () => page.evaluate(() => {
     const G = window.__game.game, cur = G.hud.cursor, M = G.scopeMagnifier;
-    const L = cur.lens;
+    G.render(0,1);
+    const L = cur.lens, eye=window.__sampleOptic(G);
     return {
       drawn: !!M?.stats.drawn, target: M?.stats.target ?? null, size: M?.stats.size || 0, ms: M?.stats.ms || 0,
       lensClass: cur.root.classList.contains('lens'), bad: cur.root.classList.contains('bad'), cursor: cur.root.dataset.cursor,
       text: L?.rng.textContent || '', ringShown: !!L && !L.root.hidden && getComputedStyle(L.root).display !== 'none',
       sprHidden: getComputedStyle(cur.sprite).display === 'none',
-      // every painted colour of the reticle (computed), the no-shot mark, the range text colour
-      ink: L ? [...new Set([...L.root.querySelectorAll('.ret path, .ret circle')].filter((n) => !n.closest('.ns') || getComputedStyle(n.closest('.ns')).display !== 'none')
-        .flatMap((n) => { const cs = getComputedStyle(n); return [cs.stroke, cs.fill]; }).filter((c) => c && c !== 'none'))] : [],
-      noShotMark: !!L && getComputedStyle(L.root.querySelector('.ret .ns')).display !== 'none',
+      ink: eye?.ink||[], noShotMark: eye?.mark, eye,
       rngColor: L ? getComputedStyle(L.rng).color : '',
     };
   });
@@ -133,6 +248,7 @@ export default async function sniperScope(page, t) {
   t.log('valid ' + JSON.stringify(v));
   t(v.drawn, 'magnifier drawn while the scope is up');
   t.equal(v.cursor, 'scope', 'scope cursor');
+  t(v.eye?.solid===3 && v.eye.grip>50000 && v.eye.body>75000 && v.eye.convex==='SphereGeometry','three opaque depth-tested surfaces: glass, arms and rifle');
   t(v.lensClass && v.ringShown && v.sprHidden, 'clear ring + reticle replace the opaque scope sprite');
   t(!v.bad, 'valid shot: not the no-shot state');
   t(v.ink.length > 0 && v.ink.every(dark), `reticle near-black on a valid shot (${v.ink.join(' ')})`);
@@ -156,10 +272,11 @@ export default async function sniperScope(page, t) {
     for (const c of cands) {
       const en = w.entities.find((e) => e.id === c.id);
       if (!en || c.id === skip || Math.hypot(en.x - first.x, en.z - first.z) < 60) continue;
-      for (const d of [14, 18, 10]) for (let k = 0; k < 12; k++) {
+      for (const d of [6.5, 6, 5.5]) for (let k = 0; k < 12; k++) {
         const a = (k / 12) * Math.PI * 2, x = en.x + Math.cos(a) * d, z = en.z + Math.sin(a) * d;
+        if (!window.__openArm(x,z,a)) continue;
         sn.x = x; sn.z = z; if (sn.prevX !== undefined) { sn.prevX = x; sn.prevZ = z; }
-        g.centerOn((en.x + x) / 2, (en.z + z) / 2); G.render(0, 1);
+        window.__lookAtTarget(en);
         if (!inp.targeting && !inp.beginTargeting('sniper')) return { err: 'no targeting' };
         const p = G.cameraController.worldToScreen(en.x, (en.y || 0) + 0.9, en.z);
         inp._updateTargetCursor(p.x, p.y);
@@ -182,7 +299,7 @@ export default async function sniperScope(page, t) {
   const back = await page.evaluate(({ sid, id, sx, sz }) => {
     const g = window.__game, G = g.game, w = G.world, inp = G.input, sn = w.entities.find((e) => e.id === sid), en = w.entities.find((e) => e.id === id);
     sn.x = sx; sn.z = sz; if (sn.prevX !== undefined) { sn.prevX = sx; sn.prevZ = sz; }
-    g.centerOn((en.x + sx) / 2, (en.z + sz) / 2); G.render(0, 1);
+    window.__lookAtTarget(en);
     if (!inp.targeting) inp.beginTargeting('sniper');
     const p = G.cameraController.worldToScreen(en.x, (en.y || 0) + 0.9, en.z);
     inp._updateTargetCursor(p.x, p.y);
@@ -202,16 +319,20 @@ export default async function sniperScope(page, t) {
     const H = window.__game.game.hud, L = H.cursor._lens, bx = H.tooltips?.box, r = bx?.getBoundingClientRect();
     if (!r || bx.hidden) return null;
     const nx = Math.max(r.left, Math.min(L.x, r.right)), ny = Math.max(r.top, Math.min(L.y, r.bottom));
-    return { text: bx.textContent, gap: Math.hypot(nx - L.x, ny - L.y), ring: 44 * (H.scale || 1) };
+    return { text: bx.textContent, gap: Math.hypot(nx - L.x, ny - L.y), ring: L.radius*1.43 };
   });
   t.log('tag ' + JSON.stringify({ tagShown, tag }));
   await t.shot('sniper-scope-valid');
   t(tagShown && tag, 'enemy hover name tag shown under the scope');
   if (tag) t(tag.gap > tag.ring, `name tag "${tag.text}" outside the scope ring (${tag.gap.toFixed(1)} px > ${tag.ring.toFixed(1)} px)`);
 
-  const lensPixels = () => page.evaluate(() => {
+  const lensPixels = (clear = false) => page.evaluate((clear) => {
     const G = window.__game.game, r = G.renderer.renderer, gl = r.getContext(), L = G.hud.cursor._lens;
-    G.render(0, 1);
+    // Moving 60 m in perspective changes the background completely. Compare
+    // the same image with just the no-shot dimming and mark switched off.
+    const M=G.scopeMagnifier, draw=M._composite;
+    if(clear) M._composite=(r,s,radius,view)=>draw.call(M,r,{...s,bad:false},radius,view);
+    try { G.render(0,1); } finally { M._composite=draw; }
     const pr = r.getPixelRatio(), c = r.domElement.getBoundingClientRect();
     const px = new Uint8Array(4);
     let R = 0, Gs = 0, B = 0, n = 0;
@@ -222,17 +343,13 @@ export default async function sniperScope(page, t) {
       R += px[0]; Gs += px[1]; B += px[2]; n++;
     }
     return { r: R / n, g: Gs / n, b: B / n };
-  });
-  const pv = await lensPixels();
+  }, clear);
+  const validPixels = await lensPixels();
 
   // --- no shot (the enemy beyond the rifle's reach): dark reticle, no-shot mark, greyed NO SHOT, dimmed glass, no highlight
-  await page.evaluate(({ sid, id }) => {
-    const w = window.__game.game.world, sn = w.entities.find((e) => e.id === sid), en = w.entities.find((e) => e.id === id);
-    const d = Math.hypot(sn.x - en.x, sn.z - en.z) || 1;
-    sn.x = en.x + ((sn.x - en.x) / d) * 60; sn.z = en.z + ((sn.z - en.z) / d) * 60;
-  }, { sid: setup.sn, id: aim.id });
-  await page.mouse.move(aim.x + 1, aim.y);
-  await page.mouse.move(aim.x, aim.y);
+  const invalidPoint=await page.evaluate(()=>window.__farArm());
+  await page.mouse.move(invalidPoint.x + 1, invalidPoint.y);
+  await page.mouse.move(invalidPoint.x, invalidPoint.y);
   await frames(4);
   const b = await lens();
   t.log('invalid ' + JSON.stringify(b));
@@ -240,27 +357,36 @@ export default async function sniperScope(page, t) {
   t(b.drawn && b.lensClass, 'magnifier still drawn on an invalid target');
   t(b.bad, 'invalid: no-shot state');
   t(b.ink.length > 0 && b.ink.every(dark), `reticle still near-black with no shot (${b.ink.join(' ')})`);
-  t(b.noShotMark, 'dark "no shot" mark shown in the glass');
+  t(b.noShotMark && b.eye.markInk<40, 'dark "no shot" mark shown in the glass');
   t(chroma(b.rngColor) < 24 && lum(b.rngColor) < lum(v.rngColor) - 40, `NO SHOT text greyed (${v.rngColor} → ${b.rngColor})`);
   t.equal(b.target, null, 'no highlight without a shot');
   t(/^NO SHOT · \d+ m$/.test(b.text), `NO SHOT read-out "${b.text}"`);
-  const pb = await lensPixels();
+  const pv = await lensPixels(true), pb = await lensPixels();
   const Y = (p) => 0.2126 * p.r + 0.7152 * p.g + 0.0722 * p.b, red = (p) => p.r / Math.max(1, (p.g + p.b) / 2);
   t.log('pixels ' + JSON.stringify({ pv, pb }));
   t(Y(pb) < Y(pv) * 0.9, `glass dims with no shot (${Y(pv).toFixed(1)} → ${Y(pb).toFixed(1)})`);
   t(red(pb) < red(pv) * 1.1, `no red cast on the glass (${red(pv).toFixed(2)} → ${red(pb).toFixed(2)})`);
-  t(pv.r + pv.g + pv.b > 30, 'the glass shows the world (not black)');
+  t(validPixels.r + validPixels.g + validPixels.b > 30, 'the glass shows the world (not black)');
 
   // back in reach for the zoom / yaw passes
-  await page.evaluate(({ sid, x, z }) => { const sn = window.__game.game.world.entities.find((e) => e.id === sid); sn.x = x; sn.z = z; }, { sid: setup.sn, x: aim.sx, z: aim.sz });
+  await page.evaluate(({ sid, x, z }) => { const sn = window.__game.game.world.entities.find((e) => e.id === sid); sn.x = sn.prevX = x; sn.z = sn.prevZ = z; }, { sid: setup.sn, x: aim.sx, z: aim.sz });
   const view = async (zoom, yaw, shot) => {
     const p = await page.evaluate(({ id, sx, sz, zoom, yaw }) => {
       const g = window.__game, G = g.game, en = G.world.entities.find((e) => e.id === id);
+      const view=G.cameraController,cur=G.hud.cursor;
+      view.zoomStep(-1);
+      for(let k=0;k<16 && view.shoulder;k++)G.render(.05,1);
       G.cameraRig.setYaw(yaw);
-      g.setZoom(zoom);
-      g.centerOn((en.x + sx) / 2, (en.z + sz) / 2);
-      g.render();
-      return G.cameraController.worldToScreen(en.x, (en.y || 0) + 0.9, en.z);
+      g.setZoom(zoom);g.centerOn(en.x,en.z);G.render(0,1);
+      const p=view.worldToScreen(en.x,(en.y||0)+.9,en.z);
+      cur.setAim(p.x,p.y);G.render(0,1);G.hud.update(0);
+      if(view.shoulder || G.scopeMagnifier.stats.drawn || cur._lens || cur.current==='scope')
+        throw Error('tactical zoom '+zoom+' exposes a lens '+JSON.stringify([view.shoulder?.mix,G.scopeMagnifier.stats.drawn,!!cur._lens,cur.current]));
+      // The off-axis aperture must track the same target after re-entry
+      // from each tactical zoom and yaw.
+      view.setZoom(2);view.zoomStep(1);
+      for(let k=0;k<15 && view.shoulder?.mix<1;k++)G.render(.05,1);
+      return window.__lookAtTarget(en);
     }, { id: aim.id, sx: aim.sx, sz: aim.sz, zoom, yaw });
     await page.mouse.move(p.x + 2, p.y + 2);
     await page.mouse.move(p.x, p.y);
@@ -269,9 +395,10 @@ export default async function sniperScope(page, t) {
     // the lens camera is centred on the cursor's ground point (± the breathing sway) and spans exactly 2×
     const geo = await page.evaluate(({ x, y }) => {
       const G = window.__game.game, M = G.scopeMagnifier, cc = G.cameraController, L = G.hud.cursor._lens;
-      const g0 = cc.screenToGround(x, y), g1 = cc.screenToGround(x + L.radius / 2, y);
-      const THREE = M.camera.position.constructor;
-      const a = new THREE(g0.x, 0, g0.z).project(M.camera), b = new THREE(g1.x, 0, g1.z).project(M.camera);
+      const c=cc.camera, V=M.camera.position.constructor;
+      // Compare points at equal clip depth to test the actual projection.
+      const point=u=>new V(2*u/cc.width-1,1-2*y/cc.height,.99).unproject(c).project(M.camera);
+      const a=point(x), b=point(x+L.radius/2);
       return { cx: a.x, cy: a.y, span: b.x - a.x };
     }, p);
     if (shot) await t.shot(shot);
@@ -289,8 +416,9 @@ export default async function sniperScope(page, t) {
   const match = async (gx, gz, label) => {
     const p = await page.evaluate(({ gx, gz }) => {
       const g = window.__game, G = g.game;
-      g.centerOn(gx, gz);
-      g.render();
+      const sn=G.input.targeting.commando;
+      sn.x=sn.prevX=gx;sn.z=sn.prevZ=gz+5;
+      window.__lookAtTarget({x:gx,y:-.9,z:gz});
       return G.cameraController.worldToScreen(gx, 0, gz);
     }, { gx, gz });
     await page.mouse.move(p.x + 1, p.y);
@@ -338,6 +466,14 @@ export default async function sniperScope(page, t) {
     t(dw < 60, `water: lens matches the frame (Δ ${dw.toFixed(1)})`);
   }
 
+  const again=await page.evaluate(({id,sx,sz})=>{
+    const G=window.__game.game, sn=G.input.targeting.commando;
+    sn.x=sn.prevX=sx;sn.z=sn.prevZ=sz;
+    return window.__lookAtTarget(G.world.entities.find(e=>e.id===id));
+  },aim);
+  await page.mouse.move(again.x+2,again.y);
+  await page.mouse.move(again.x,again.y);
+  await frames(4);
   // --- the glass sits on the cursor in device pixels (vignette inside, untouched frame outside)
   const pl = await placement(page);
   t.log('placement ' + JSON.stringify(pl));

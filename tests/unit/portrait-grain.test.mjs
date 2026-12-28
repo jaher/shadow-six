@@ -4,23 +4,51 @@ import * as THREE from 'three';
 import { test, assert } from './lib.mjs';
 import { townBeret } from '../../src/art/beret.js';
 import { showPortrait } from '../../src/art/portrait.js';
+import { fitWeapon, releaseWeapons } from '../../src/art/field-arms.js';
 
-test('field grain fits in one lossless RGBA tile and its input records match the scans', () => {
-  const file = readFileSync(new URL('../../assets/characters/tex/field-grain.webp',import.meta.url));
+for (const [tile, inputs, limit] of [
+  ['field-grain', ['hair', 'skin', 'wool'], 256*256*4],
+  ['knuckle', ['knuckle', 'hand-contact52'], 100*1024],
+  ['armoury', ['walnut52', 'bluing52'], 120*1024],
+]) test(tile+' fits its lossless tile budget and its input records match the scans', () => {
+  const file = readFileSync(new URL('../../assets/characters/tex/'+tile+'.webp',import.meta.url));
   assert.equal(file.toString('ascii',8,16),'WEBPVP8L');
   assert.equal(file[20],0x2f);
   const bits = file.readUInt32LE(21);
   assert.equal((bits & 16383)+1,256);
   assert.equal(((bits >>> 14) & 16383)+1,256);
-  assert.ok(bits & (1<<28)); // alpha carries perfusion
-  assert.ok(file.length < 256*256*4);
-  for (const name of ['hair','skin','wool']) {
+  if (tile !== 'knuckle') assert.ok(bits & (1<<28)); // perfusion or steel scratches
+  assert.ok(file.length < limit);
+  for (const name of inputs) {
     const root = new URL('../../docs/materials/sources/',import.meta.url);
     const meta = JSON.parse(readFileSync(new URL(name+'.json',root)));
     const png = readFileSync(new URL(name+'.png',root));
     assert.equal(meta.bytes,png.length);
     assert.equal(meta.sha256,createHash('sha256').update(png).digest('hex'));
     assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1024,1024]);
+  }
+});
+
+test('the nine issued weapons have a close finish and release it on zoom-out without moving the muzzle', () => {
+  for (const id of ['kar98k','mp40','mg34','luger','colt1911','thompson','walther_p38','no4_sniper','harpoon_gun']) {
+    const weapon=new THREE.Group(), socket=new THREE.Object3D();
+    weapon.name='weapon_'+id;
+    socket.name='muzzle';
+    socket.position.set(.001,.024,.2);
+    weapon.add(socket);
+    const h={weapon,portrait:{active:true}};
+    fitWeapon(h);
+    const near=h.portrait.held?.mesh;
+    assert.ok(near?.isMesh,id);
+    assert.ok(near.material.isMeshStandardMaterial,id);
+    const g=near.geometry;
+    assert.equal(g.attributes.alloy.count,g.attributes.position.count);
+    assert.ok(g.attributes.alloy.array.every(Number.isFinite));
+    h.portrait.active=false;
+    fitWeapon(h);
+    assert.deepEqual(weapon.children,[socket]);
+    assert.deepEqual(socket.position.toArray(),[.001,.024,.2]);
+    releaseWeapons(h.portrait);
   }
 });
 

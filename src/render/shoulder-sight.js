@@ -1,0 +1,225 @@
+// The shoulder eye is a second physical camera in weapon space. The visible
+// scene is already on the canvas. Give the No. 4, hands and curved ocular a
+// common depth buffer there, without retaining another full-frame target.
+import * as THREE from 'three';
+import { sightRifle } from '../art/field-arms.js';
+import { loadSightHands } from '../art/sight-bake.js';
+import { displaySightHands } from '../art/sight-hands.js';
+
+const handsURL = new URL('../../assets/characters/weapons/sight-hands.glb', import.meta.url);
+const { clamp, radToDeg } = THREE.MathUtils;
+const centre = new THREE.Vector3(0, .095, -.098);
+
+// The magnification crop lives in the convex glass. Sample it by ray in
+// display pixels so changing eye relief never shifts a shot off the reticle.
+const glassVS = /* glsl */ `
+varying vec3 vLensN;
+varying vec3 vLook;
+void main() {
+  vec4 pos = modelViewMatrix * vec4(position, 1.);
+  vLensN = normalMatrix * normal;
+  vLook = -pos.xyz;
+  gl_Position = projectionMatrix * pos;
+}`;
+const glassFS = /* glsl */ `
+uniform sampler2D tLens;
+uniform float uBad, uPx, uK;
+uniform vec2 uC, uEye, uNoShot;
+uniform vec3 uSky;
+varying vec3 vLensN;
+varying vec3 vLook;
+void main() {
+  vec2 p = (gl_FragCoord.xy - uEye) / uPx;
+  vec2 q = 2. * p;
+  vec2 uv = uC + p * uK;
+  float r = length(q);
+  float f = clamp(dot(normalize(vLensN), normalize(vLook)), 0., 1.);
+  vec3 color = texture2D(tLens, uv).rgb * vec3(.942,.995,1.023);
+  color *= 1. - .64 * smoothstep(.57, 1.03, r);
+  vec2 v = normalize(vLensN).xy;
+  float glint = 1. - smoothstep(.04,.21, length((v - vec2(-.17,.16)) * vec2(.71,1.65)));
+  // Blue magnesium-fluoride coating, weak internal reflection at the
+  // beveled edge. Keep both reflections away from the aiming point.
+  float bevel = smoothstep(.59, .93, r);
+  vec2 arc = v-vec2(.113,-.19);
+  float ghost = 1.-smoothstep(.02,.17,length(arc*vec2(1.38,.89)));
+  color += uSky * (vec3(.084,.101,.135)*glint+.28*(1.-f)*(1.-f)
+                  +vec3(.094,.053,.066)*ghost*bevel);
+  color = mix(color, vec3(dot(color,vec3(.2126,.7152,.0722))), uNoShot.x*uBad);
+  gl_FragColor = vec4(color,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor.rgb *= mix(1.,uNoShot.y,uBad);
+  float aa = max(.001, 1.95 / uPx);
+  vec2 a = abs(q);
+  // Fine horizontal wires and a tapered lower post. Leave the tip open.
+  float wire = max(.007, .55*aa);
+  float thick = wire * mix(1.,2.8,smoothstep(.47,.55,a.x));
+  float dx = a.y - thick;
+  float dy = max(q.y+.025,a.x - min(2.4*wire,-q.y*.23));
+  float sdf=min(max(dx,.026-a.x),dy);
+  float outline=1.-smoothstep(.35*aa,1.35*aa,sdf);
+  float ink=1.-smoothstep(-.50*aa,.50*aa,sdf);
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.92,.87,.77),outline*.32);
+  vec2 signPoint = q - vec2(.48, -.48);
+  float stroke = abs(length(signPoint) - .106);
+  float slash = max(abs(dot(signPoint,vec2(.707,.707))), length(signPoint) - .10);
+  float blocked = 1.-smoothstep(.012,.012+aa,min(stroke,slash));
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.051,.055,.047),max(ink,blocked*uBad)*.96);
+}`;
+
+export function atShoulder(view) {
+  const s = view?.shoulder;
+  return s?.mix === 1 && !s.leaving && s.unit?.role === 'sniper' && s.unit.alive !== false &&
+    !view.bulletCam?.mix && !!view.camera?.isPerspectiveCamera;
+}
+
+// Work in metres. The body mesh and the compressed hand pose use different
+// native units, and neither inherits a live character's scale or pose.
+export function alignSight(camera, width, height, x, y, radius, t, sway) {
+  const dx = clamp(x / width - .5, -.5, .5);
+  const dy = clamp(y / height - .5, -.5, .5);
+  const breath = sway ? Math.sin(t * 1.6) : 0;
+  const turn = sway ? Math.sin(t * .91) : 0;
+  camera.position.set(.102 + dx*.044 + .0026*turn, .119 + dy*.046 + .0019*breath,
+    -.388 + dy*.054 + .0011*breath);
+  camera.lookAt(centre);
+  camera.updateMatrixWorld();
+  // Centre the reticle with an asymmetric frustum, not by rotating the
+  // weapon across the face or projecting a plane over the world.
+  const focal = radius * camera.position.distanceTo(centre) / .0166;
+  camera.fov = radToDeg(2 * Math.atan(.5 * height / focal));
+  camera.setViewOffset(width, height, width*.5-x, height*.5-y, width, height);
+  return camera;
+}
+
+export class ShoulderSight {
+  constructor(R) {
+    this.R = R;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(47,1,.008,1.6);
+    this.camera.name = 'Oblique rifle eye';
+    this.sun = new THREE.DirectionalLight();
+    this.fill = new THREE.HemisphereLight();
+    this.rim = new THREE.DirectionalLight(0xcfdfea,.48);
+    this.rim.position.set(-.55, .4, 1);
+    this.scene.add(this.sun,this.fill,this.rim);
+    this.sunDir = new THREE.Vector3();
+    this.buffer = new THREE.Vector2();
+    this.inv = new THREE.Quaternion();
+    this.viewport = new THREE.Vector4();
+    this.clip = new THREE.Vector4();
+    this.rifle = null;
+    this.dead = false;
+  }
+
+  prepare(unit, uniforms) {
+    const base = unit?.model?.real?.inner?.parts?.LOD0;
+    if (this.pending || this.dead || !base?.skeleton) return;
+    this.setGlass(uniforms);
+    this.pending = loadSightHands(handsURL.href).then(({hands,gun}) => {
+      if (this.dead) { hands.dispose(); gun.dispose(); return; }
+      this.rifle = sightRifle(gun);
+      this.hands = displaySightHands(base,hands);
+      this.hands.scale.setScalar(.001);
+      this.scene.add(this.rifle,this.hands);
+    }).catch(error => {
+      // Keep the working optic on a transient stream failure.
+      if (!this.dead) {
+        console.warn('[sight] baked pose unavailable', error);
+        this.rifle = sightRifle();
+        this.scene.add(this.rifle);
+      }
+    }).then(() => {
+      if (this.dead) return;
+      // Start the three weapon programs during the dolly. An offscreen
+      // magnified world and its depth textures are not needed until aim.
+      const {renderer,scene} = this.R;
+      this.scene.environment = scene.environment;
+      return renderer.compileAsync?.(this.scene,this.camera);
+    }).catch(error => {
+      if (!this.dead) console.warn('[sight] deferred shader link', error);
+    });
+  }
+
+  setGlass(uniforms) {
+    if (this.glass) return;
+    const g = new THREE.SphereGeometry(.01865,64,28);
+    g.scale(1,1,.214);
+    g.translate(0,.095,-.094);
+    const material = new THREE.ShaderMaterial({
+      uniforms: { tLens:uniforms.tLens, uBad:uniforms.uBad, uC:uniforms.uC,
+        uK:uniforms.uK, uPx:uniforms.uPx, uNoShot:uniforms.uNoShot, uEye:{value:new THREE.Vector2()},
+        uSky:{value:new THREE.Color()} },
+      vertexShader:glassVS, fragmentShader:glassFS, toneMapped:true,
+    });
+    this.glass = new THREE.Mesh(g,material);
+    this.glass.name = 'No4:live ocular';
+    this.scene.add(this.glass);
+  }
+
+  draw(r, view, s, radius, uniforms) {
+    if (!atShoulder(view)) return false;
+    this.prepare(view.shoulder.unit,uniforms);
+    // The live glass must never float unattached while the pose streams.
+    if (!this.rifle || this.dead) return false;
+    const climate = view.shoulder.unit.model?.real?.inner?.portrait?.weather;
+    if (this.hands && climate) this.hands.material.userData.weather.copy(climate);
+    const b = r.domElement.getBoundingClientRect();
+    const w = b.width, h = b.height, x = s.x-b.left, y = s.y-b.top;
+    if (!(w>0 && h>0)) return false;
+    const eye = alignSight(this.camera,w,h,x,y,radius,s.time||0,s.sway);
+    const u = this.glass.material.uniforms;
+    const px = r.getDrawingBufferSize(this.buffer);
+    u.uEye.value.set(x*px.x/w,(h-y)*px.y/h);
+    u.uPx.value = 2 * radius * px.y / h;
+    // Rotate the mission sun into weapon space. The environment texture
+    // and exposure belong to the level and are never cloned here.
+    const {sun,hemi,scene} = this.R;
+    const inv = this.inv.copy(view.camera.quaternion).invert();
+    this.sunDir.subVectors(sun.position,sun.target.position).normalize()
+      .applyQuaternion(inv).applyQuaternion(eye.quaternion);
+    this.sun.position.copy(this.sunDir);
+    this.sun.color.copy(sun.color);
+    this.sun.intensity = sun.intensity;
+    this.fill.color.copy(hemi.color);
+    this.fill.groundColor.copy(hemi.groundColor);
+    this.fill.intensity = hemi.intensity;
+    u.uSky.value.copy(hemi.color).multiplyScalar(hemi.intensity);
+    this.scene.environment = scene.environment;
+    this.scene.environmentIntensity = scene.environmentIntensity;
+    this.scene.environmentRotation.setFromQuaternion(inv.premultiply(eye.quaternion));
+    r.getViewport(this.viewport);
+    r.getScissor(this.clip);
+    const auto = r.autoClear, scissor = r.getScissorTest(), target = r.getRenderTarget();
+    try {
+      r.setRenderTarget(null);
+      // The projection uses the full canvas to keep the aim point in CSS
+      // coordinates. Restrict both clearDepth and the gun to its own pane.
+      const a = view.rect;
+      r.setViewport(0,0,w,h);
+      if (a) r.setScissor(a.x,h-a.y-a.h,a.w,a.h);
+      r.setScissorTest(!!a);
+      r.autoClear = false;
+      r.clearDepth();
+      r.render(this.scene,eye);
+    } finally {
+      r.setViewport(this.viewport);
+      r.setScissor(this.clip);
+      r.setScissorTest(scissor);
+      if (target) r.setRenderTarget(target);
+      r.autoClear = auto;
+    }
+    return true;
+  }
+
+  dispose() {
+    this.dead = true;
+    for (const m of [this.glass,this.hands,this.rifle]) {
+      m?.geometry.dispose();
+      m?.material.dispose();
+    }
+    this.scene.environment = null;
+    this.scene.clear();
+  }
+}

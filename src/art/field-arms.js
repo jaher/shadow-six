@@ -5,14 +5,16 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { swivel } from './characters/enemies/issue-links.js';
 import { showSling } from './characters/enemies/gun-sling.js';
 import { softBox } from './surface.js';
+import { addArmouryGrain } from './portrait-grain.js';
 import { fibreMap, fibreShader } from './fibre-map.js';
 
 const { PI } = Math;
 const gunmetal=0x474b4b, blue=0x373d41, chrome=0x868580, oxidised=0x262b2e;
 const walnut=0x774527, polished=0x915731, bore=0x101214;
 
-function steelAndWalnut() {
+function steelAndWalnut(sight = false) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors:true });
+  if (sight) mat.defines = { EYE_RELIEF:1 };
   mat.customProgramCacheKey = ()=>'worn-steel-and-walnut';
   mat.onBeforeCompile = sh=>{
     sh.uniforms.fibreMap = {value:fibreMap()};
@@ -24,42 +26,87 @@ function steelAndWalnut() {
       vec3 w=projectionWeight(steelNormal);
       vec4 flaws=triplanarFibre(steelPos*7.8,w);
       vec4 fine=triplanarFibre(steelPos*45.,w);
-      float pit=fine.b-.5;
+      float pit=fine.b-.5, coat=flaws.b-.5;
       float rub=smoothstep(.22,.63,fine.a+flaws.a+finish.y*(.5+.67*pit));
       float height;
-      if (finish.x>2.5) {
+      if (finish.x>3.5) {
+        // Moulded phenolic grip plates. Broken ridges catch the light at
+        // the edge and go dull under a polished thumb.
+        vec2 q=mat2(.98,-.2,.2,.98)*steelPos.yz*2700.;
+        float row=cos(q.x)*cos(q.y)*(1.-smoothstep(.7,3.4,length(fwidth(q))));
+        diffuseColor.rgb=vec3(.044,.022,.015)*(1.+coat+.31*pit+.30*row+.6*rub);
+        roughnessFactor=.465+.16*pit+.08*row-.104*rub;
+        metalnessFactor=0.;
+        height=.00018*row+.00005*pit;
+      } else if (finish.x>2.5) {
         // A convex coated objective and eyepiece under a recessed black lip.
         float rim=smoothstep(.009,.020,length(steelPos.xy-vec2(0.,.095)));
-        diffuseColor.rgb*=.71-.53*rim;
-        roughnessFactor=.095+.081*rim+.051*pit;
-        metalnessFactor=.25;
-        height=pit*.000004;
+        float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+        diffuseColor.rgb*=mix(vec3(.48,.70,.78),vec3(.98,.56,.62),edge)*(1.-.56*rim);
+        roughnessFactor=.088+.062*rim+.03*pit;
+        metalnessFactor=.26;
+        height=pit*.000002;
       } else if (finish.x>.5) {
-        // Walnut stock runs along the barrel. Turn the grain down the grip.
+        // Grain follows the fore-end and butt, turned down the grip.
+        // Project through the wood so growth rings continue over bevels.
         vec3 p=finish.x>1.5 ? steelPos.xzy : steelPos;
-        vec2 uv=vec2(p.y+.61*p.x+.004*sin(49.*p.z)+.006*flaws.b,p.z);
-        float grain=texture2D(fibreMap,uv*vec2(13.,3.)).r-.5;
-        diffuseColor.rgb *= max(.3,.59+.82*flaws.b+1.3*grain+.45*pit);
-        diffuseColor.rgb += vec3(.119,.067,.027)*rub;
+        float ring=clamp(p.z,-.14,0.);
+        float grade=length(vec2(p.x+.092,p.y+.124 - .341*ring))
+                  +.0026*sin(27.*p.z+2.1*flaws.b)+.0019*coat;
+        vec2 uv=vec2(p.z,grade);
+        vec2 stock=vec2(texture2D(fibreMap,uv*vec2(3.,13.)).r, fine.r)-.5;
+        #ifdef ARMOURY_GRAIN
+          vec2 first=texture2D(gunFinish,uv*vec2(4.167,10.5)).rg;
+          vec2 second=texture2D(gunFinish,uv*vec2(2.021,5.1)+.217).rg;
+          stock=mix(first,second,smoothstep(-.27,.31,coat)*.56)-.5;
+        #endif
+        float oil=clamp(.56+.85*coat-1.28*stock.r-.29*pit,0.,1.);
+        float scratch=smoothstep(.32,.52,max(fine.a,flaws.a))*smoothstep(-.41,.21,coat);
+        float lightGrain=clamp(1.+1.55*stock.r+.78*stock.g+.24*pit+.40*coat,.19,2.3);
+        diffuseColor.rgb *= mix(vec3(.94,.89,.81),vec3(.63,.53,.48),oil)*lightGrain;
+        diffuseColor.rgb += vec3(.071,.046,.022)*rub+vec3(.15,.103,.05)*scratch;
         metalnessFactor=0.;
-        roughnessFactor=.37+.23*flaws.b+.13*rub+.19*grain;
-        height=grain*.00023+pit*.00014-.00016*rub;
+        roughnessFactor=.474-.084*oil+.058*coat+.071*pit+.122*scratch-.055*stock.g;
+        height=.000052*stock.r+.000098*stock.g+.000021*pit-.000042*scratch;
       } else {
-        float coat=flaws.b-.5;
-        diffuseColor.rgb*=1.+.88*coat+.61*pit;
-        diffuseColor.rgb+=vec3(.19,.17,.14)*rub;
-        metalnessFactor=.68+.27*rub;
-        roughnessFactor=.42+.21*pit+.29*coat-.13*rub;
-        height=.00008*pit-.00014*rub;
+        // Blue-black oxide over steel. Grazes pick out the edges of
+        // machined parts. Pitting and scratches stay fixed to the metal.
+        float stain=coat,cut=0.;
+        #ifdef ARMOURY_GRAIN
+          vec3 p=steelPos*12.5;
+          vec2 blue=texture2D(gunFinish,p.zy).ba*w.x+texture2D(gunFinish,p.zx).ba*w.y+
+                    texture2D(gunFinish,p.xy).ba*w.z;
+          stain=blue.x-.5;
+          cut=clamp((1.-blue.y)*4.,0.,1.);
+        #endif
+        float wear=clamp(rub*(.54+.38*coat)+cut*(.39+.81*finish.y),0.,1.);
+        vec3 bare=vec3(.53,.50,.453)*(.78+.38*pit+.37*stain);
+        vec3 oxide=diffuseColor.rgb*vec3(.84,.90,.98)*max(.44,1.+.69*coat+.64*stain+.39*pit);
+        diffuseColor.rgb=mix(oxide,bare,wear);
+        metalnessFactor=.75+.21*wear;
+        roughnessFactor=.419+.115*pit+.093*coat+.17*stain-.142*wear;
+        height=.000026*pit+.000019*stain-.000056*cut-.000046*rub;
+        #ifdef EYE_RELIEF
+          float turning=steelPos.z*19300.;
+          float sheen=sin(turning)*(1.-smoothstep(1.2,3.1,fwidth(turning)));
+          diffuseColor.rgb*=1.+sheen*.082;
+          roughnessFactor+=.03*sheen;
+          height+=.000004*sheen;
+        #endif
       }
+      #if defined(EYE_RELIEF) && defined(USE_COLOR_ALPHA)
+        diffuseColor.rgb*=.21+.79*vColor.a;
+      #endif
+      roughnessFactor=clamp(roughnessFactor,.085,.85);
       normal=bumped(normal,-vViewPosition,height);
     `);
+    addArmouryGrain(sh);
   };
   return mat;
 }
 
 // Merge the rigid parts into one indexed batch per weapon. Work in mm.
-function weaponGeometry(name) {
+function weaponGeometry(name, sight = false) {
   const pieces=[];
   function add(g,hex,wood=0,polish=0) {
     const {position:p,normal:n}=g.attributes, color=[], finish=[], c=new THREE.Color(hex);
@@ -91,7 +138,7 @@ function weaponGeometry(name) {
   function grip(y,z,wood=true) {
     block(0,y,z,25,96,43,8,blue,0,.218);
     for (const side of [-1,1]) {
-      block(12*side,y,z,6.6,84,37,3,wood?walnut:oxidised,wood?2:0,.218);
+      block(12*side,y,z,6.6,84,37,3,wood?walnut:oxidised,wood?2:4,.218);
       for (const end of [-1,1]) {
         drum(15.45*side,y+end*29,z+end*6,3.5,1,chrome,true);
         block(15.95*side,y+end*29,z+end*6,.5,.62,5,.24,bore,0,-.55);
@@ -207,6 +254,26 @@ function weaponGeometry(name) {
     for (const z of [243,264,405,430]) drum(0,45,z,14,15,blue);
     block(0,61,405,6,22,14,2,gunmetal);
     muzzle(45,440,11);
+  } else if (name==='weapon_luger') {
+    // The sergeant's sidearm has its own raked outline. Keep the muzzle
+    // and both grips at the exported library sockets.
+    block(0,-42,0,22,106,34,6,blue,0,.524);
+    block(0,15,34,26,28,122,5,gunmetal);
+    drum(0,24,144,7.6,111,blue);
+    muzzle(24,200,7.6);
+    block(0,34,191,4,9,10,1.5,gunmetal);
+    block(0,30,33,21,12,116,3,blue);
+    for (const s of [-1,1]) {
+      block(10*s,-43,-1,6,89,34,2.8,walnut,2,.524);
+      drum(12.7*s,-74,-19,3.5,1.8,gunmetal,true);
+      block(13.54*s,-74,-19,.4,.73,5.5,.17,chrome,0,-.35);
+      drum(11*s,35,-14,10,9,blue,true);
+      drum(15.5*s,35,-14,6,1.3,gunmetal,true);
+      drum(14*s,17,26,4.4,2.7,blue,true);
+    }
+    block(0,-89,-27,28,9,41,3,gunmetal,0,.524);
+    wire([[3,18],[-22,23],[-27,43],[-19,63],[4,63]],2.6,blue);
+    wire([[3,35],[-10,33],[-17,41]],2.3,chrome);
   } else if (name==='weapon_colt1911'||name==='weapon_walther_p38') {
     const colt=name==='weapon_colt1911';
     const end=colt?166:111;
@@ -270,14 +337,45 @@ function weaponGeometry(name) {
     const path=new THREE.CatmullRomCurve3(loop.map(([x,y])=>new THREE.Vector3(x,y,450)));
     add(new THREE.TubeGeometry(path,24,2.1,10),gunmetal);
     drum(0,28,482,13,693,blue);
-    drum(0,29,73,19,211,gunmetal);
+    if (sight) {
+      // Rear bridge, charger guide and the blued steel cover. The bright
+      // narrow strip down the action is the bolt inside the outer jacket.
+      block(0,28,9,38,27,69,6,blue);
+      block(0,32,92,32,18,129,6,oxidised);
+      drum(0,30,93,12.6,117,0x878883);
+      for(const side of [-1,1]) {
+        block(16.5*side,27,98,5.5,18,135,2.2,gunmetal);
+        block(17*side,22,5,7.8,20,42,3.8,blue);
+        block(19*side,20,90,2.5,8,113,1,oxidised);
+      }
+      drum(0,30,152,18.5,41,blue);
+      drum(0,30,167,19.8,6,gunmetal);
+    } else drum(0,29,73,19,211,gunmetal);
     for(const z of [174,292,589,706])block(0,8,z,43,65,18,14,gunmetal);
     block(0,43,793,5,20,17,2,gunmetal);
     muzzle(28,830,12.6);
     for(const z of [14,146]) {
-      block(0,65,z,24,56,19,5,blue);
+      block(0,65,z,sight?17:24,56,19,5,blue);
       drum(0,95,z,21,22,gunmetal);
-      for (const s of [-1,1]) {
+      if (sight) {
+        // Two split collars on narrow uprights. Keep the flats around
+        // the screws small enough to catch a strip of daylight.
+        for(const side of [-1,1]) {
+          const x=side*20;
+          block(x,95,z,9,5.8,21,2.4,blue);
+          for(const at of [-5.7,5.7]) {
+            add(new THREE.CylinderGeometry(3.2,3.6,3,18).translate(x,99,z+at),0x515354);
+            block(x,100.54,z+at,.94,.31,6,.13,oxidised);
+          }
+          block(9*side,61,z,4,29,18,1.8,blue);
+          drum(11.6*side,66,z,5.7,1.9,gunmetal,true);
+          drum(12.7*side,66,z,4.8,1.25,0x5f6366,true);
+          block(13.35*side,66,z,.39,1.55,9,.19,bore,0,.63);
+        }
+        block(0,47,z,31,7,27,2.6,gunmetal);
+        block(0,51,z,27,4,23,1.65,blue);
+        block(0,74,z,27,9,19,2.3,oxidised);
+      } else for (const s of [-1,1]) {
         drum(s*12,63,z,5,5,chrome,true);
         block(s*14.4,63,z,1,1.1,8,.4,oxidised,0,.29);
       }
@@ -288,20 +386,87 @@ function weaponGeometry(name) {
       add(new THREE.CylinderGeometry(r,r,d,32).translate(0,95+h,80),gunmetal);
       drum(-h,95,80,r,d,gunmetal,true);
     }
-    for (let i=0;i<20;i++) {
-      const a=i*PI/10;
-      add(new THREE.CylinderGeometry(.68,.68,5,6).translate(14.8*Math.sin(a),123,80+14.8*Math.cos(a)),chrome);
+    const ridges=sight?56:20;
+    for (let i=0;i<ridges;i++) {
+      const a=sight?i*2*PI/ridges:i*PI/10;
+      add(new THREE.CylinderGeometry(.68,.68,5,sight?8:6).translate(14.8*Math.sin(a),123,80+14.8*Math.cos(a)),sight?blue:chrome);
+      if(sight && !(i%2)) {
+        const h=i%8?1.6:3.6;
+        add(softBox(.51,h,.22,.08).translate(0,117.6-h/2,11).rotateY(a).translate(0,0,80),0xaaa99b);
+      }
     }
     for (const z of [-69,213]) {
       const sign=Math.sign(z);
+      if (sight && z < 0) {
+        // Near No. 32 sight. The retaining faces are rings. Leave the
+        // clear aperture open for the live glass in the eye camera.
+        function bezel(profile,colour,wear) {
+          const line=profile.map(([x,y])=>new THREE.Vector2(x,y));
+          add(new THREE.LatheGeometry(line,88).rotateX(PI/2).translate(0,95,0),colour,0,wear);
+        }
+        bezel([[17,-99],[19.7,-100],[21.5,-99.8],[22.5,-99.1],[22.7,-98],
+          [22.7,-77],[22.3,-76],[21.7,-75.5],[21.7,-63],[21.4,-60],
+          [20.5,-58],[17.8,-53],[16,-52],[16,-51]],blue,.07);
+        bezel([[17,-95],[17,-100.6],[17.3,-101.3],[18.6,-101.3],[18.9,-101],
+          [18.9,-100.5],[20.6,-100.5],[20.9,-100.9],[21.2,-102],
+          [21.6,-102.3],[22.6,-102.3],[23,-101.7],[23.1,-101],[23.1,-98],
+          [22.8,-97.6],[22.52,-97.5]],oxidised,.065);
+        for (const [r,d,gauge] of [[17.6,-101.26,.16],[21.8,-102.3,.18],[22.7,-97,.31],[22.9,-93,.39]]) {
+          add(new THREE.TorusGeometry(r,gauge,8,88).translate(0,95,d),gunmetal,0,.32);
+        }
+        for(let i=0;i<120;i++) {
+          const a=2*PI*i/120;
+          add(new THREE.CylinderGeometry(.28,.28,3.3,8).rotateX(PI/2)
+            .translate(23.04*Math.sin(a),95+23.04*Math.cos(a),-99.9),i%7===2?gunmetal:blue,0,.14);
+        }
+        for (const side of [-1,1]) {
+          block(19.82*side,95,-100.69,1.74,1.55,.4,.15,bore);
+          block(19.82*side,94.31,-100.91,1.26,.12,.11,.04,chrome);
+        }
+        // Crown of the closed bolt, cocking piece and rear sight block.
+        drum(0,28,-30,14,9,blue);
+        block(0,32.5,-34,24,27,17,4,blue);
+        drum(0,34,-44,7.4,2.5,gunmetal);
+        block(0,34,-45.29,12.4,1.55,.65,.3,bore,0,.17);
+        block(-20,34,-5,6,30,50,3,blue);
+        drum(-24,36,-12,5,4,chrome,true);
+        block(-26,36,-12,1.2,1.4,7,.43,oxidised,0,.55);
+        for(let rib=0;rib<5;rib++)block(0,46-1.6*rib,-43.5,16,1.1,1.4,.49,gunmetal);
+        continue;
+      }
       drum(0,95,z-sign*6,22,54,gunmetal);
       for (const d of [23,26,29,32]) {
         add(new THREE.TorusGeometry(21.3,1.79,8,32).translate(0,95,z+sign*d),d===32 ? blue : oxidised);
       }
       add(new THREE.SphereGeometry(20.8,40,20).scale(1,1,.23).translate(0,95,z+sign*23),0x19435a,3);
     }
-    drum(-31,42,19,7,51,gunmetal,true);
-    add(new THREE.SphereGeometry(13,20,14).translate(-55,42,19),chrome);
+    if (sight) {
+      // A swept bolt handle with a turned collar and dark, worn knob.
+      const path=new THREE.CatmullRomCurve3([[-8,37,12],[-24,36,10],[-32,34,7],[-48,27,-1],[-59,23,-7]]
+        .map(p=>new THREE.Vector3(...p)));
+      add(new THREE.TubeGeometry(path,16,6,24),blue,0,.08);
+      drum(-22,35,12,10.5,9,gunmetal,true);
+      drum(-27,35,12,8.8,2,0x56585a,true);
+      add(new THREE.SphereGeometry(12.8,40,24).scale(.97,1,1).translate(-59,23,-8),0x505154,0,.19);
+      for (const x of [-21,21]) for (const z of [-5,33,137]) {
+        const s=Math.sign(x);
+        drum(x,27,z,3.25,2,gunmetal,true);
+        drum(x+1.05*s,27,z,2.43,.5,0x696a68,true);
+        block(x+1.3*s,27,z,.27,.79,4.66,.12,oxidised,0,.55+z*.021);
+      }
+      // Rounded stock socket and stepped safety catch.
+      block(0,13,1,43,32,27,7,oxidised);
+      block(20.7,27,-14,5,16,36,2.4,blue,0,.5);
+      drum(23,30,-21,6,3,gunmetal,true);
+      drum(24.7,30,-21,4.2,1,bore,true);
+      drum(25.4,30,-21,2.8,.6,0x757775,true);
+      block(25.76,30,-21,.31,.86,5.15,.12,blue,0,-.56);
+      block(22.2,37,-6,6,22,10,3,gunmetal,0,-.61);
+      for(let j=0;j<6;j++)block(25,41+j*1.2,-9-j*.83,1.56,.9,7,.4,blue,0,-.58);
+    } else {
+      drum(-31,42,19,7,51,gunmetal,true);
+      add(new THREE.SphereGeometry(13,20,14).translate(-55,42,19),chrome);
+    }
     wire([[-15,-16],[-41,-23],[-52,-8],[-50,28],[-21,52]],3.6,blue);
     wire([[-20,12],[-30,9],[-40,15]],2.8,gunmetal);
     block(0,-49,89,36,6,87,2,gunmetal);
@@ -321,6 +486,13 @@ function weaponGeometry(name) {
     add(new THREE.ConeGeometry(9,34,24).rotateX(PI*.5).translate(0,58,673),chrome);
   } else return null;
   return mergeGeometries(pieces).scale(.001,.001,.001);
+}
+
+// A separate near assembly leaves the shared character mesh unchanged.
+export function sightRifle(baked) {
+  const rifle = new THREE.Mesh(baked || weaponGeometry('weapon_no4_sniper', true), steelAndWalnut(true));
+  rifle.name = 'No4:receiver';
+  return rifle;
 }
 
 // A platoon can visit portrait range over the life of a level. Retain

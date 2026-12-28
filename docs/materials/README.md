@@ -169,3 +169,23 @@ The [winter fence](sources/wire-fence.json), [cabin yard](sources/rural-paling.j
 | footing | 0.60 | 256², 18,268 | 256², 61,034 | 256², 25,634 | 104,936 |
 
 Use sRGB for colour and linear data for the other two maps. Keep zero metalness on wood and concrete. Vary oxidation, roughness and exposed metal together on the fasteners and poles. Run grain along each member, vary its origin between posts and hold it fixed in object space. Turned stone uses arc length for V and a compromise circumference between the shaft and the widest moulding for U. The nine shared WebPs take 441,428 bytes on disk and about 5 MiB with full RGBA8 mip chains before GPU compression.
+
+### Hands and the No. 4 • pass 52
+
+The files under `sources/` for `hand-contact52` (pose only), `knuckle`, `walnut52` and `bluing52` are original Higgsfield studies with adjacent JSON receipts. Each was included in the plan. Account balance stayed at 976.33 credits. No face, cast albedo or background from a study is projected onto a soldier.
+
+From the project root, reproduce the two shared linear, lossless 256² WebPs and check the indexed hands and rifle with the commands below. The optional inspection sets are for comparing signals outside the build.
+
+```sh
+python3 docs/materials/derive-hand.py --inspect /tmp/hand-field
+python3 docs/materials/derive-armoury.py --inspect /tmp/weapon-field
+node tools/art/bake-sight-hands.mjs --check
+```
+
+| File | Signals and use | Bytes |
+| --- | --- | ---: |
+| `knuckle.webp` | Red gives skin relief, green creases and blue the shift in skin tone. Sample a 46 mm patch in rest space and perturb normal, roughness and diffuse response together. | 93,176 |
+| `armoury.webp` | Red gives walnut grain, green open pores, blue bluing and alpha small cuts through the oxide. Vary grain scale along the furniture. Retain dielectric wood and metal parts. | 116,368 |
+| `sight-hands.glb` | The same No. 4 and the issued Sniper hands, posed in the weapon frame with sleeve cuffs. Store local occlusion from 32 hemisphere directions. Bake with `node tools/art/bake-sight-hands.mjs`. | 254,763 |
+
+The maps take about 0.67 MiB together if expanded to RGBA8 including mipmaps. The packed hands and rifle have 20,712 and 60,380 triangles respectively. Their maximum position errors are 0.008 and 0.016 mm. The live optical surface is separate.

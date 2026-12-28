@@ -2,7 +2,68 @@ import * as THREE from 'three';
 import { test, assert, near } from './lib.mjs';
 import { nearer, tacticalBand, crowdLod } from '../../src/art/detail-bands.js';
 import { fitUniform } from '../../src/art/squad-uniform.js';
-import { showPortrait } from '../../src/art/portrait.js';
+import { portraitReady, showPortrait } from '../../src/art/portrait.js';
+import { peopleCurves } from '../../src/art/curved-mesh.js';
+import { clearHeadCache } from '../../src/art/head-form.js';
+import { eachCast, withActors } from './actor-fixture.mjs';
+
+test('a rifle camera reuses a prepared target only with the matching face and curve budget', withActors(async actor => {
+  const id='sentry_v07', h=await actor(id,'m04','e2');
+  h.setLOD('LOD0');
+  const source=h.parts.LOD0.geometry, before=peopleCurves.remaining;
+  assert.equal(portraitReady(h,id),false);
+  showPortrait(h,id,true);
+  const fitted=h.parts.LOD0.geometry;
+  showPortrait(h,id,false);
+  assert.equal(peopleCurves.remaining,before);
+  assert.equal(h.parts.LOD0.geometry,source);
+  assert.equal(portraitReady(h,id),true);
+  try {
+    peopleCurves.remaining=0;
+    assert.equal(portraitReady(h,id),false);
+  } finally { peopleCurves.remaining=before; }
+  showPortrait(h,id,true);
+  assert.equal(h.parts.LOD0.geometry,fitted);
+  showPortrait(h,id,false);
+  clearHeadCache();
+  assert.equal(portraitReady(h,id),false);
+}));
+
+test('cold passing targets retain the detailed gear, materials, face motion and native skinning until release', async () => {
+  await eachCast(['sentry_v07','afrika_v04','sentry_v06'], async (actor,id)=>{
+    const h=await actor(id), before=peopleCurves.remaining;
+    h.setLOD('LOD0');
+    const mesh=h.parts.LOD0, source=mesh.geometry, mat=mesh.material;
+    const indices=source.index.array.slice(), vertices=source.attributes.position.array.slice();
+    showPortrait(h,id,true,false,false,true);
+    const quick=mesh.geometry, nearMat=mesh.material;
+    assert.notEqual(quick,source);
+    assert.notEqual(nearMat,mat);
+    assert.equal(quick.index.count,source.index.count);
+    assert.deepEqual(quick.attributes.skinIndex.array,source.attributes.skinIndex.array);
+    assert.deepEqual(quick.attributes.skinWeight.array,source.attributes.skinWeight.array);
+    assert.ok(quick.attributes.faceShift.array.some((v,i)=>i%4===3&&v>0),'working eyelids');
+    assert.ok(quick.attributes.faceTurn.array.some((v,i)=>i%4===3&&v>0),'working jaw');
+    assert.equal(peopleCurves.remaining,before);
+    const cap=h.parts.headgear?.geometry, gun=h.portrait.held?.mesh;
+    showPortrait(h,id,true,false,false,true);
+    assert.equal(mesh.geometry,quick);
+    // Lens handoff to an already near shoulder without leaving LOD0.
+    showPortrait(h,id,true);
+    assert.notEqual(mesh.geometry,quick);
+    assert.ok(mesh.geometry.index.count>source.index.count);
+    assert.equal(mesh.material,nearMat);
+    assert.equal(h.parts.headgear?.geometry,cap);
+    assert.equal(h.portrait.held?.mesh,gun);
+    showPortrait(h,id,false);
+    assert.equal(peopleCurves.remaining,before);
+    assert.equal(mesh.geometry,source);
+    assert.equal(mesh.material,mat);
+    assert.deepEqual(source.index.array,indices);
+    assert.deepEqual(source.attributes.position.array,vertices);
+    clearHeadCache();
+  });
+});
 
 test('tactical geometry, belts and idle cadence hold through reversals and follow multi-step jumps', () => {
   for (const [edge, low, high] of [[28,18,36],[40,36,40],[50,40,50],[60,50,64]]) {

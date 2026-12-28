@@ -221,3 +221,31 @@ test('scope show: at 4× shorter but visible; a jump ends it at once; an order n
     assert.ok(!show.on, 'only the rifle');
   }
 });
+
+test('a follow-up starts its swing from the previous visible impact at the same shot time', () => {
+  const {wk,events} = host();
+  let x=4100;
+  const e4={kind:'enemy',tag:'e4',x:4,z:14},e5={kind:'enemy',tag:'e5',x:9,z:8};
+  wk.safeRect=()=>({x:10,y:40,w:680,h:360});
+  wk.game.cameraController={
+    worldToScreen:(p)=>({x:p===4?205:x,y:243,visible:true}),contains:()=>true,
+    bulletCam:{target:e4,mix:.93},
+  };
+  const show=new ScopeShow(wk),sn={kind:'commando',role:'sniper',alive:true};
+  show.attach();
+  show.order(sn,{type:'ability',id:'sniper',target:e4});
+  events.emit('shot',{shooter:sn,target:e4,weapon:'sniper',hit:true});
+  show.order(sn,{type:'ability',id:'sniper',target:e5});
+  const {sShot,tShot}=show.seg;
+  assert.equal(show.lens(),null);
+  assert.ok(show.aim.impact && show.aim.target==='e4');
+  show.s=sShot-.24;
+  x=540;
+  near(show.lens().x,205,4);
+  assert.equal(show.aim.target,'e5');
+  show.s=sShot-.04;
+  assert.equal(show.lens().target,e5);
+  assert.equal(show.seg.tShot,tShot);
+  assert.equal(show.seg.sShot,sShot);
+  show.detach();
+});

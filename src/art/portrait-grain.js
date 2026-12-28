@@ -3,25 +3,45 @@
 // also drive paint chips, buckles, tyres and other non-clothing surfaces.
 import * as THREE from 'three';
 
-let scan;
+let scan, patina, palm;
 
-export async function loadPortraitGrain(url) {
-  if (scan || typeof document === 'undefined') return;
+export async function loadPortraitGrain(url, handURL, weaponURL) {
+  if (typeof document === 'undefined') return;
+  [scan, patina, palm] = await Promise.all([
+    scan || texture(url, 'field-grain'),
+    patina || (weaponURL && texture(weaponURL, 'armoury')),
+    palm || (handURL && texture(handURL, 'knuckle')),
+  ]);
+}
+
+async function texture(url, name) {
   try {
     const t = await new THREE.TextureLoader().loadAsync(url);
     if (t.image.width !== 256 || t.image.height !== 256) {
       t.dispose();
       return;
     }
-    t.name = 'field-grain';
+    t.name = name;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 8;
     t.colorSpace = THREE.NoColorSpace;
-    scan = t;
+    return t;
   } catch {
     // An older offline cache can lack the scan. The procedural finish
     // remains available to every character in that session.
   }
+}
+
+export function addArmouryGrain(sh) {
+  if (!patina) return;
+  sh.uniforms.gunFinish = { value: patina };
+  sh.fragmentShader = '#define ARMOURY_GRAIN\nuniform sampler2D gunFinish;\n' + sh.fragmentShader;
+}
+
+export function addHandGrain(sh) {
+  if (!palm) return;
+  sh.uniforms.handGrain = { value: palm };
+  sh.fragmentShader = '#define HAND_GRAIN\nuniform sampler2D handGrain;\n' + sh.fragmentShader;
 }
 
 export function addPortraitGrain(sh) {

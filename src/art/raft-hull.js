@@ -385,6 +385,10 @@ function wrinkleMaterial(src, U) {
   return m;
 }
 
+// A packed raft can be revisited by an in-place rewind or a superseding
+// order. Never parameterise already folded geometry or wrap its shader twice.
+const owner = new WeakMap();
+
 /**
  * The deformable hull of one library raft visual (vehicle-library createVehicleVisual handle, ready): both LODs'
  * hull meshes (not the paddles). attach() swaps in its own geometry and wrinkle-material clones, apply(S) poses it,
@@ -394,6 +398,7 @@ export class RaftHull {
   constructor(vis) {
     this.vis = vis;
     const space = vis.object3d;
+    owner.get(space)?.restore();
     const inst = [...space.children].find((c) => c.visible && c.children.some((q) => /_lod\d+$/.test(q.name))) || space.children[0];
     this.inst = inst;
     this.meshes = [];
@@ -422,6 +427,8 @@ export class RaftHull {
 
   attach() {
     if (this.on) return;
+    owner.get(this.vis.object3d)?.restore();
+    owner.set(this.vis.object3d,this);
     for (const md of this.meshes) {
       md.attach();
       const m = md.mesh;
@@ -457,6 +464,7 @@ export class RaftHull {
   /** The library raft again: its own geometry, materials and paddles. */
   restore() {
     if (!this.on) return;
+    owner.delete(this.vis.object3d);
     for (const md of this.meshes) { md.detach(); if (md.mat0) md.mesh.material = md.mat0; }
     for (const pd of this.paddles) { this.vis.posePart(pd.name, null, null); this.vis.showPart(pd.name, true); }
     this.U.value = 0;

@@ -1,8 +1,7 @@
 /**
- * Video mode (debug/walkthrough.js): the Sniper's scope before every sniper shot (user 2026-10-22: "In the walk-through
- * we should see rhe sniper scope moving around before sniper hits target"). The player's own scope — the 88-px ring,
- * its reticle and range read-out (ui/cursor.js) over the live 2× lens (render/scope-magnifier.js) — aimed by the
- * walkthrough instead of the mouse, the way a player would aim it:
+ * Walkthrough rifle timing. The director computes its aim in both views. Only
+ * shoulder view presents the rifle, live glass and range label. Spectators
+ * in the tactical view see the regular battlefield throughout the cue.
  *  - the scope comes up off the man (about three glass radii away), drifts and searches round him, finds him, overshoots
  *    a little and settles on him with a breathing sway and a hand's tremor (the lens marks him as a valid shot does once
  *    the reticle is on him); a beat on him, then the shot — the recoil throws the view up with a flash, it comes back down
@@ -15,13 +14,14 @@
  * the same ticks in the same order, only spread over more frames) so that the shot lands SCOPE_SHOW.shot s of wall time
  * after the scope came up — ~2.4 s for the whole sequence in AUTO, shorter at the faster fixed speeds (showScale: 4×
  * ~1.3 s). A jump, a scrub or a skipped wait (fast-forward) never shows it: it ends at once and the pace is the jump's.
- * The lens programs are compiled at the walkthrough's start when the squad has a rifle (warmScope: no compile mid-play).
+ * A tactical walkthrough avoids loading or linking any of the shoulder weapon.
  * The aim path is pure (aimPath; tests/unit/walkthrough-scope.test.mjs).
  * @module debug/walkthrough-scope
  */
 
 import * as THREE from 'three';
 import { compileAhead } from '../engine/parallel-compile.js';
+import { atShoulder } from '../render/shoulder-sight.js';
 import { ScopeMagnifier, glassRadius } from '../render/scope-magnifier.js';
 import { spring } from './walkthrough-director.js';
 
@@ -384,15 +384,38 @@ export class ScopeShow {
     const cc = this.wk.game?.cameraController, hud = this.wk.game?.hud;
     if (!cc?.worldToScreen) return null;
     const seg = this.seg, tg = seg.target;
+    // A second order can arrive with the first bullet camera still at
+    // full magnification. Keep framing that impact until the incoming
+    // subject is visible. Starting the sweep from his offscreen projection
+    // could throw the cue thousands of pixels sideways on the way back.
+    const round = cc.bulletCam;
+    if (!seg.from && seg.kind === 'swing' && seg.fired == null &&
+        round?.mix && round.target && round.target !== tg) {
+      const r = this.wk.safeRect();
+      const p = cc.worldToScreen(tg.x,tg.y||0,tg.z);
+      if (p.visible === false || p.x < r.x || p.x > r.x+r.w || p.y < r.y || p.y > r.y+r.h) {
+        const h = aimPoint(round.target,this.world);
+        this.last = cc.worldToScreen(h.x,h.y,h.z);
+        this.aim = {dx:0,dy:0,R:glassRadius(hud?.scale || 1),locked:false,
+          target:round.target.tag ?? round.target.id, impact:true};
+        seg.held = true;
+        return null;
+      }
+    }
     const ap = aimPoint(tg, this.world);
     const sp = cc.worldToScreen(ap.x, ap.y, ap.z);
     const R = glassRadius(hud?.scale || 1);
     if (!seg.from) {
+      if (seg.held) {
+        // Fit only the visible sweep into the remaining time. Keep the
+        // original shot, pace, lock and director clocks untouched.
+        seg.sweep = { s0:this.s, T:Math.max(.001,Math.min(seg.T,(seg.sShot-this.s)*.62)) };
+      }
       // the start: off him on a side of its own (the first man), or where the scope was (a swing to the next man)
       seg.from = seg.kind === 'swing' && this.last ? { x: this.last.x - sp.x, y: this.last.y - sp.y } : startOffset(seg.seed, R);
       if (seg.kind === 'first') seg.from = this._inView(sp, seg.from, R);
     }
-    const a = aimPath(seg, this.s, R, this.k, { fired: seg.fired, drop: this.drop, up0: this.up0, seed: seg.seed });
+    const a = aimPath(seg.sweep ? { ...seg, ...seg.sweep } : seg, this.s, R, this.k, { fired: seg.fired, drop: this.drop, up0: this.up0, seed: seg.seed });
     const x = sp.x + a.x, y = sp.y + a.y;
     this.last = { x, y };
     this.aim = { dx: a.x, dy: a.y, R, locked: a.locked, target: tg.tag ?? tg.id ?? null }; // (where the reticle is, from him: tests)
@@ -430,7 +453,7 @@ export class ScopeShow {
  */
 export async function warmScope(game, { cancelled = () => false } = {}) {
   const R = game?.renderer, r = R?.renderer, cc = game?.cameraController, w = game?.world;
-  if (!r || !cc || !w || !R.scene) return null;
+  if (!r || !atShoulder(cc) || !w || !R.scene) return null;
   const M = (game.scopeMagnifier ||= new ScopeMagnifier(R));
   const o = cc._origin ? cc._origin() : { left: 0, top: 0 };
   const foe = w.enemies?.find((e) => e.alive !== false && e.object3d) || null;

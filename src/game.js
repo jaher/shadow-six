@@ -72,8 +72,8 @@ function paintOnce() {
     requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); res(); }, 0));
   });
 }
-import { spyActionsFrame, spyWarmObjects } from './art/spy-actions.js';
-import { raftActionsFrame, raftPassWanted, raftWarmObjects } from './art/raft-actions.js';
+import { releaseSpyActions, spyActionsFrame, spyWarmObjects } from './art/spy-actions.js';
+import { raftActionsFrame, raftPassWanted, raftWarmObjects, releaseRaftActions } from './art/raft-actions.js';
 import { switchStationsFrame } from './art/switch-station.js';
 import { prepareVehicleArt, warmVehicleArt, tickVehicles, releaseVehicles, createVehicleLamps, vehicleDecalWarm } from './art/vehicle-model.js';
 import { staticVehicleAssets, dressStaticVehicles } from './art/static-vehicles.js';
@@ -97,6 +97,7 @@ import * as AudioMod from './audio/audio.js';
 import { quickSave, quickLoad, saveSlot, loadSlot, autoSave, snapshot, restoreWorld, restoreFencePower, restorePhysicsLayer } from './save.js';
 import { probe as probeCone } from './ai/perception.js';
 import { mgMountFrame } from './render/mg-mount.js';
+import { atShoulder } from './render/shoulder-sight.js';
 import { ScopeMagnifier } from './render/scope-magnifier.js';
 import { chunkLargeMeshes, chunkLargeMeshesG, releaseAllChunks } from './engine/chunking.js';
 import { DynamicResolution } from './engine/dynamic-res.js';
@@ -977,6 +978,7 @@ export class Game {
       safe(() => this.world.marks?.dispose?.(), 'blast marks dispose');
       safe(() => this.world.blood?.dispose?.(), 'blood dispose');
       this.physicsVisuals = null;
+      safe(() => releaseRaftActions(this.world), 'release raft');
       this.world.dispose();
       idleWarm.clear();
       safe(() => releaseCharacters(), 'characters dispose');
@@ -1038,8 +1040,20 @@ export class Game {
     let snap;
     try { snap = JSON.parse(this._t0SnapJson); } catch { return false; }
     if (!snap?.world) return false;
+    // restoreWorld assumes the original mission was built first. A consumed
+    // pickup or exploded fuel drum needs its missing model and authored id.
+    for (const { id } of snap.world.entities) {
+      const e = w.byId(id);
+      if (!e || e.removed) return false;
+    }
 
     this.events?.dropLate?.();
+
+    // These queues are fields at tick zero, so dropping later world keys
+    // cannot cancel an action whose timestamp is now back in the future.
+    if (w.knifeKills) w.knifeKills.length = 0;
+    safe(() => releaseSpyActions(w), 'spy reset');
+    safe(() => releaseRaftActions(w), 'raft reset');
 
     // 1. Unsubscribe event & 20 Hz belTick listeners registered after tick 0 (setpieces, triggers, alarmFail, mission.script)
     while (w._subs.length > (this._t0SubsLen ?? 0)) {
@@ -1074,6 +1088,46 @@ export class Game {
     }
 
     // 3. Restore deterministic tick-0 simulation state (entities, grid, RNG, stats, objectives, alarm, fences, physics)
+    // Tick zero precedes the first occluder refresh and every drum's first
+    // update. Remove only their runtime stamps and let tick one rebuild them
+    // in order. A stale navBlock changes the playback key (M02 has 11 cells).
+    w.grid.clearDynamic();
+    for (const b of w.interactables) {
+      if (b.interactKind === 'barrel') {
+        if (b._navAt) w.grid.navStamp(`barrel:${b.id}`, []);
+        b._navAt = b.pendingLift = b.pendingDrop = b.igniter = null;
+      } else if (b.interactKind === 'ladder') b.lowerStart = null;
+      else if (b.interactKind === 'pickup' && b.id >= snap.world.nextId) b._pickupNav?.(w, false);
+    }
+    // Break transient links before deserialize relinks the authored occupants.
+    // A stale hold can pull a guard to his last death or refuse a later lift.
+    for (const u of [...w.commandos, ...w.enemies]) {
+      u.carriedBy = null;
+      u.pendingLift = u.boardFrom = u.carryDrop = u._rdCarried = undefined;
+    }
+    for (const e of w.enemies) e.knifeHold = e.stepAside = e.hiddenUnderBarrel = undefined;
+    for (const v of w.vehicles) {
+      v.volley = null;
+      v.seats?.clear();
+      // CableFerry.snap() runs during restore, before the first 20 Hz tick.
+      // Release both ends so it cannot turn the punt to the uninitialised
+      // cable heading, then skip the fresh heading and speed in init().
+      if (v._cableFerry) {
+        v._cableFerry.v = null;
+        v._cableFerry = null;
+      }
+    }
+    // A fresh spawn has neither a shot in progress nor a weapon on cooldown.
+    // Without this, jumping back leaves the M02 rifle reloading until after
+    // the last shot from the *previous* run, missing a whole patrol interval.
+    for (const c of w.commandos) {
+      c._lastShotT = c._burstT = c._boltT = c._harpoonT = c._rifleT = undefined;
+      c.currentActionId = null;
+      c.hideout = null;
+      c.kneeling = c._deedT = c.knifeShow = c.pendingTransport = undefined;
+      c._stanceT = 0;
+      c._lieDown = undefined;
+    }
     Entity.nextId = 1;
     restoreWorld(w, snap.world);
     w.flushRemovals();
@@ -1081,7 +1135,12 @@ export class Game {
     restoreFencePower(w, snap.fencePower);
     restorePhysicsLayer(w, snap);
     w.rebuildSpatial();
-    for (const e of w.entities) e.snap?.();
+    for (const e of w.entities) {
+      if (e.interactKind === 'clothesline' && e.count > 0 && e.object3d) {
+        (e.object3d.getObjectByName?.('clothesline_uniform') || e.object3d).visible = true;
+      }
+      e.snap?.();
+    }
     w._dirtyT0 = false;
 
     resetViewAndSelection();
@@ -1558,9 +1617,20 @@ export class Game {
 
   /** §5.3 sniper scope 2× magnifier: drawn into the canvas after the frame while the scope cursor is up. */
   _scopeFrame() {
+    const view = this.cameraController, arm = view?.shoulder;
+    if (arm && arm.unit?.role === 'sniper' && !arm.leaving && arm.mix > 0) {
+      this.scopeMagnifier ||= new ScopeMagnifier(this.renderer);
+      this.scopeMagnifier.prepareSight(arm.unit);
+    }
+    // A stale cursor during zoom, a borrowed round camera or an overview
+    // walkthrough can never present a rifle over the tactical world.
     const s = this.hud?.cursor?.lensState?.() || null;
-    if (!s) {
-      if (this.scopeMagnifier) this.scopeMagnifier.stats.drawn = false;
+    if (!s || !atShoulder(view)) {
+      if (this.scopeMagnifier) {
+        const stats = this.scopeMagnifier.stats;
+        stats.drawn = stats.rifle = false;
+        stats.target = null;
+      }
       return;
     }
     this.scopeMagnifier ||= new ScopeMagnifier(this.renderer);

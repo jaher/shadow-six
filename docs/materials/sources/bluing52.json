@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-28T09:05:33+00:00",
+  "credits": 0,
+  "file": "bluing52.png",
+  "bytes": 1550334,
+  "sha256": "3ee49bdfe4370c16b26b4861f733458b66b261fbd639c42cb528e806d5c70ded",
+  "prompt": "Seamless tileable photorealistic PBR albedo texture scan. A single continuous 8 by 8 cm field of dark blue-black, gun-blued machined steel, hand worn and burnished. Rich charcoal/navy variations from thin oxidation, patchy cold bluing and oil residue, tiny grey pits, delicate lengthwise horizontal milling strokes, fine scratches at different random angles exposing a few pinhead flecks of bare neutral silver metal. Modest and realistic, not covered in rust. No seams or edges, no stamps, no holes, no screws. Flat orthographic, edge-to-edge material only, even neutral cross-polarized diffuse lighting. No perspective, baked lighting or shadows, highlights, reflections, objects, symbols, logos, text or watermark. Sharp flat focus across the entire tile, identical exposure from edge to edge."
+}

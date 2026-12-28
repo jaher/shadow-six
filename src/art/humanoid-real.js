@@ -38,10 +38,10 @@ import { chargeWeapon } from './demolition-charge.js';
 import { poseOncePerFrame } from '../engine/pose-frame.js';
 import { fitWeapon, releaseWeapons } from './field-arms.js';
 import { clearHeadCache } from './head-form.js';
-import { projectedBand, showPortrait } from './portrait.js';
+import { projectedBand, showPortrait, portraitReady } from './portrait.js';
 import { loadPortraitGrain } from './portrait-grain.js';
 import { loadFaceStudy } from './face-study.js';
-import { tacticalBand } from './detail-bands.js';
+import { flightBand, tacticalBand } from './detail-bands.js';
 import { fitVisors } from './visor-cap.js';
 import { fitUniform } from './squad-uniform.js';
 import { registerKit, unregisterKit, disposeKit } from './kit-batch.js';
@@ -264,7 +264,7 @@ export async function loadCharacterLibrary({ groups = ['commandos', 'enemies', '
     const manifest = await (await fetch(url('manifest.json'))).json();
     const L = { manifest, rt: {}, tpl: new Map() };
     const init = { commandos: initCommandos, enemies: initEnemies, guests: initGuests, dogs: initDogs };
-    await Promise.all([...groups.map(g => init[g](L)), loadPortraitGrain(url('tex/field-grain.webp')),
+    await Promise.all([...groups.map(g => init[g](L)), loadPortraitGrain(url('tex/field-grain.webp'), url('tex/knuckle.webp'), url('tex/armoury.webp')),
       loadFaceStudy(url('tex/faces.webp'))]);
     return L;
   });
@@ -534,7 +534,7 @@ export function createRealHumanoid(opts = {}) {
     dl.stale = true;
     for (const h of both()) {
       h.autoLOD ? h.autoLOD(px) : h.setLOD && h.setLOD(px >= 60 ? 'LOD0' : px >= 28 ? 'LOD1' : 'LOD2');
-      showPortrait(h, R.id, st.band === 160 && h === cur && px >= 60, view.snow, view.dust);
+      showPortrait(h, R.id, st.band === 160 && h === cur && px >= 60, view.snow, view.dust, st.passing);
       if (h._far === far) continue;
       // zoomed out: posture overlay off (1-2 px at this size, but 2 subtree matrix updates per frame), small kit off,
       // no GTAO prepass draw (contact AO of a 70 px figure is not visible)
@@ -607,7 +607,7 @@ export function createRealHumanoid(opts = {}) {
       st.disguise = !!on; model.disguised = st.disguise; dl.stale = true;
       if (R.disguise && land && land.setDisguise) {
         land.setDisguise(st.disguise);
-        if (land.portrait?.active) showPortrait(land, R.id, true, view.snow, view.dust);
+        if (land.portrait?.active) showPortrait(land, R.id, true, view.snow, view.dust, st.passing);
       }
     },
     /** LOD override in CSS px per metre (null = follow setCharacterView). */
@@ -620,9 +620,17 @@ export function createRealHumanoid(opts = {}) {
         const e = camera.matrixWorldInverse.elements;
         const p = root.userData.vehicleFigure ? _sph.center.setFromMatrixPosition(root.matrixWorld) : root.position;
         depth = -(e[2]*p.x + e[6]*(p.y+1) + e[10]*p.z + e[14]);
-        band = inView(root) ? projectedBand(depth, focal, st.band) : 18;
+        const next = inView(root) ? projectedBand(depth, focal, st.band) : 18;
+        band = flightBand(next, st.band, camera.userData?.flightTarget, root.id);
       } else band = tacticalBand(view.px, st.band);
-      if (band !== st.band) { st.band = band; applyLOD(); }
+      // A cold impact keeps native LOD0 geometry and all material detail.
+      // Never simplify an actor already seen at shoulder distance. Re-evaluate
+      // on returning to ordinary play even if the numerical band stays near.
+      const passing = band === 160 && camera?.userData?.flightTarget === root.id &&
+        (st.band === 160 ? !!st.passing : !portraitReady(cur, R.id));
+      if (band !== st.band || passing !== !!st.passing) {
+        st.band = band; st.passing = passing; applyLOD();
+      }
       if (band === 160 && cur?.portrait) {
         // Ramp from the tactical atlas to fibres, weathering and skin
         // detail. The 5 m fallback also works on short phone viewports.

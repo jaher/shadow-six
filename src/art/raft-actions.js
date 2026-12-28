@@ -227,6 +227,15 @@ export function raftActionsFrame(world, alpha = 1, simDt = 1 / 60) {
 }
 const _busy = new Set();
 
+// An in-place replay drops the transient action records. Detach their
+// materials and any loose floor before the records go out of reach.
+export function releaseRaftActions(world) {
+  const list = world?.raftActs;
+  if (!list) return;
+  for (const rec of list) endRecord(world,rec);
+  list.length = 0;
+}
+
 function endRecord(world, rec) {
   const v = rec.vis;
   if (!v) return;

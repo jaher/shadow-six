@@ -1,17 +1,7 @@
 /**
- * Video mode: the Sniper's scope before every sniper shot (src/debug/walkthrough-scope.js; user 2026-10-22: "In the
- * walk-through we should see rhe sniper scope moving around before sniper hits target"). M2's two shots (D2 e4 in front
- * of the rocks, D3 e5 on the wall walk 1.1 s of game later), watched in AUTO:
- *  - the real scope lens (render/scope-magnifier.js) and its ring come up off the man, search round him, settle on him
- *    (the lens marks him) a beat before the shot, the recoil throws the view up, then — the bolt worked — the scope swings
- *    to e5 in the same sequence, the second shot, and it comes down; the camera keeps the man in view, the caption stays
- *    on the step; the lens programs were linked at the title card (none linked while the scope is up);
- *  - the shots fire at the scripted run's ticks (the logic-only run of tools/solutions/m02.solution.mjs in the same
- *    browser, as tests/m02-solution.test.mjs plays it): the scope's slow motion is wall time only;
- *  - at 4× (a jump back: reload and fast-forward) the sequence is shorter but still there;
- *  - then a jump to the last chapter and the run to its end: every checkpoint and the end time are the scripted run's;
- *  - on a phone (emulated Pixel 7, portrait, taps only) the scope shows too (the pointer's soft cursor is hidden on touch
- *    screens, the scripted scope is not), on the man in the free part of the screen, the bar and caption unchanged.
+ * M02 tactical walkthrough. Verify the original aim sequence, ticks, timing,
+ * captions and target framing with no scope image, links or weapon assets.
+ * tests/sniper-scope{,-touch} check the physical sight at the shoulder.
  */
 import { DEVICES } from './touch-flow.mjs';
 
@@ -46,7 +36,7 @@ export default async function debugWalkthroughScope(page, t) {
   t(!ref.error && ref.state === 'won', `the scripted run wins (${ref.state}, ${ref.error})`);
   t(ref.shots.length >= 2 && ref.shots[0].tag === 'e4' && ref.shots[1].tag === 'e5', `two sniper shots, e4 then e5 (${ref.shots.map((s) => s.tag)})`);
 
-  step('2. the walkthrough: the scope lens linked at the title card');
+  step('2. the walkthrough: no lens or weapon at the tactical title card');
   // (every program linked from here on, with where from: none may come from the scope while it is up)
   await page.addInitScript(() => {
     window.__links = [];
@@ -63,7 +53,7 @@ export default async function debugWalkthroughScope(page, t) {
   await page.waitForFunction(() => { const x = window.shadowSix.debug.mode.replay.scopeWarm; return x != null && typeof x.then !== 'function'; }, null, { timeout: 60000 });
   const warm = await page.evaluate(() => window.shadowSix.debug.mode.replay.scopeWarm);
   t.log(`scope warm-up: ${JSON.stringify(warm)}`);
-  t(warm && (warm.programs >= 1 || warm.skipped === true) && !warm.error && !warm.timedOut, `the lens's programs linked aside at the title card (${JSON.stringify(warm)})`);
+  t(warm?.skipped === true && await page.evaluate(()=>!window.shadowSix.scopeMagnifier), `the tactical title card allocates no lens (${JSON.stringify(warm)})`);
   // the recorder: every displayed frame (the walkthrough on screen may be replaced by a jump back: it follows it)
   await page.evaluate(() => {
     window.__f = []; window.__ev = [];
@@ -79,10 +69,15 @@ export default async function debugWalkthroughScope(page, t) {
         const ring = cur.lens?.root && !cur.lens.root.hidden && !cur.root.hidden && getComputedStyle(cur.root).display !== 'none';
         const cap = document.getElementById('wt-cap');
         const tg = a?.target ? w.enemies.find((e) => e.tag === a.target) : null;
-        let inRect = null;
-        if (tg) { const s = g.cameraController.worldToScreen(tg.x, tg.y || 0, tg.z), q = r.safeRect(); inRect = s.x >= q.x - 8 && s.x <= q.x + q.w + 8 && s.y >= q.y - 8 && s.y <= q.y + q.h + 8; }
-        window.__f.push({ wall: performance.now(), t: w.time, rate: r.rate, on: r.scope.on, lens: !!(L?.scripted && M?.stats?.drawn), ring, aim: a && r.scope.on ? { dx: a.dx, dy: a.dy, R: a.R, locked: a.locked, tg: a.target } : null,
-          hl: M?.stats?.target != null ? (w.enemies.find((e) => e.id === M.stats.target)?.tag ?? String(M.stats.target)) : null, ms: M?.stats?.ms ?? 0, cap: cap && !cap.hidden ? cap.dataset.step : null, inRect, speed: r.speedSetting });
+        let inRect = null, out;
+        if (tg) { const s = g.cameraController.worldToScreen(tg.x, tg.y || 0, tg.z), q = r.safeRect(); inRect = s.x >= q.x - 8 && s.x <= q.x + q.w + 8 && s.y >= q.y - 8 && s.y <= q.y + q.h + 8;
+          if (!inRect) {
+            const round=g.cameraController.bulletCam;
+            out=[w.time,tg.tag,s.x,s.y,q,round?.target?.tag,round?.mix,round && round.fx.time-round.start];
+          }
+        }
+        window.__f.push({ wall: performance.now(), t: w.time, rate: r.rate, on: r.scope.on, lens: !!(L || M?.stats?.drawn || M?.sight), ring, aim: a && r.scope.on ? { dx: a.dx, dy: a.dy, R: a.R, locked: a.locked, tg: a.target } : null,
+          hl: M?.stats?.target != null ? (w.enemies.find((e) => e.id === M.stats.target)?.tag ?? String(M.stats.target)) : null, ms: M?.stats?.ms ?? 0, cap: cap && !cap.hidden ? cap.dataset.step : null, inRect, out, speed: r.speedSetting });
       }
       if (window.__f.length > 200000) window.__f.splice(0, 100000);
       requestAnimationFrame(f);
@@ -130,9 +125,10 @@ export default async function debugWalkthroughScope(page, t) {
     const lockedFor = locked.length ? (sh.wall - locked[0].wall) / 1000 : 0;
     const post = s.f.filter((x) => x.wall > sh.wall && x.wall < sh.wall + 300 && x.aim);
     const kick = post.length ? Math.min(...post.map((x) => x.aim.dy)) / R : 0;
-    const lensShare = pre.length ? pre.filter((x) => x.lens && x.ring).length / pre.length : 0;
+    const aimShare = pre.length ? pre.filter((x) => x.aim).length / pre.length : 0;
+    t(s.f.every(x=>!x.lens && !x.ring && !x.hl), `${tag}: no scope, ring or rifle in any tactical frame`);
     const out = { preS: (sh.wall - s.w0) / 1000, totalS: (s.w1 - s.w0) / 1000, frames: s.f.length, startOff, pathR: path / R, lockedFor, atShot: atShot?.aim ? Math.hypot(atShot.aim.dx, atShot.aim.dy) / R : null,
-      atShotLocked: !!atShot?.aim?.locked, hl: atShot?.hl ?? null, kick, lensShare, minRate: Math.min(...pre.map((x) => x.rate)), maxMs: Math.max(...s.f.map((x) => x.ms)),
+      atShotLocked: !!atShot?.aim?.locked, guard: atShot?.aim?.tg, kick, aimShare, minRate: Math.min(...pre.map((x) => x.rate)), maxMs: Math.max(...s.f.map((x) => x.ms)),
       inRect: s.f.filter((x) => x.inRect === false).length, caps: [...new Set(s.f.map((x) => x.cap))], shots: s.shots.map((e) => e.tag) };
     t.log(`${tag}: ${JSON.stringify(out, (k, v) => (typeof v === 'number' ? +v.toFixed(3) : v))}`);
     return out;
@@ -146,11 +142,12 @@ export default async function debugWalkthroughScope(page, t) {
   if (sA) {
     const r1 = report('AUTO e4', sA);
     t(r1.preS >= 1.2 && r1.preS <= 2.6, `the scope is up ${r1.preS.toFixed(2)} s of wall time before the first shot (AUTO: ~1.5 s)`);
-    t(r1.lensShare >= 0.9, `the real lens and its ring are drawn meanwhile (${(r1.lensShare * 100).toFixed(0)} % of the frames)`);
+    t(r1.aimShare >= 0.9, `the director still tracks the target (${(r1.aimShare * 100).toFixed(0)} % of the frames)`);
     t(r1.startOff >= 1.5 && r1.pathR >= 3, `it starts off the man (${r1.startOff.toFixed(1)} glass radii) and searches round him (a ${r1.pathR.toFixed(1)}-radius sweep)`);
     t(r1.atShotLocked && r1.atShot < 0.45 && r1.lockedFor >= 0.3, `settled on him a beat before the shot (${r1.lockedFor.toFixed(2)} s on him; ${r1.atShot?.toFixed(2)} radii off at the shot)`);
-    t(r1.hl === 'e4', `the lens marks the man it is on, as a valid shot under the player's scope (${r1.hl})`);
+    t(r1.guard === 'e4', `the first scripted shot is lined up on e4 (${r1.guard})`);
     t(r1.kick <= -0.35, `the recoil throws the view up (${r1.kick.toFixed(2)} radii)`);
+    if(r1.inRect)t.log('escaped '+JSON.stringify(sA.f.filter(x=>x.out).map(x=>x.out).filter((_,i)=>i%3===0)));
     t(r1.inRect === 0, `the man stays in the free part of the view (${r1.inRect} frames out)`);
     t(r1.caps.every((c) => c === 'D2' || c === 'D3' || c === 'D1'), `the caption stays on the steps (${r1.caps})`);
     // the second man: the scope swings to him from the first, settles, fires; then it comes down
@@ -171,13 +168,13 @@ export default async function debugWalkthroughScope(page, t) {
   t(same(shotsA), `the shots at the scripted run's ticks (${shotsA.map((e, i) => `${e.tag} ${e.t.toFixed(4)} vs ${ref.shots[i]?.t.toFixed(4)}`).join(', ')})`);
   await t.shot('debug-walkthrough-scope-auto');
 
-  step('4. 4× (a jump back: reload, fast-forward): shorter, still there');
+  step('4. 4× (a jump back: restart and fast-forward): shorter, still there');
   await click('#wt-bar [data-act="speed-4"]');
   const wall1 = await page.evaluate(() => performance.now());
-  await page.evaluate(() => { window.__w0 = window.shadowSix.world; });
+  await page.evaluate(() => { window.__previous = window.shadowSix.debug.mode.replay; });
   await click('#wt-bar [data-act=chapters]');
   await click('#wt-menu [data-step="D2"]');
-  await page.waitForFunction(() => { const r = window.shadowSix.debug.mode.replay; return r?.isWalkthrough && window.shadowSix.world !== window.__w0 && r.doneCps.includes('D1') && !r.pacer.turbo; }, null, { timeout: 600000 });
+  await page.waitForFunction(() => { const r = window.shadowSix.debug.mode.replay; return r?.isWalkthrough && r !== window.__previous && r.doneCps.includes('D1') && !r.pacer.turbo; }, null, { timeout: 600000 });
   await page.waitForFunction(() => window.shadowSix.debug.mode.replay?.doneCps.includes('D3') && !window.shadowSix.debug.mode.replay.scope.on, null, { timeout: 600000 });
   await page.waitForTimeout(500);
   const B = await page.evaluate((w0) => ({ f: window.__f.filter((x) => x.wall >= w0), ev: window.__ev.filter((x) => x.wall >= w0) }), wall1);
@@ -187,17 +184,17 @@ export default async function debugWalkthroughScope(page, t) {
   if (seqB[0]) {
     const r4 = report('4x e4', seqB[0]);
     t(r4.preS >= 0.6 && r4.preS <= 1.4, `4×: up ${r4.preS.toFixed(2)} s before the first shot (0.6 s of game at 4× would be 0.15 s)`);
-    t(r4.lensShare >= 0.85 && r4.atShotLocked, `4×: the lens drawn (${(r4.lensShare * 100).toFixed(0)} %), on him at the shot`);
+    t(r4.aimShare >= 0.85 && r4.atShotLocked, `4×: tracking the target (${(r4.aimShare * 100).toFixed(0)} %), on him at the shot`);
   }
   const shotsB = B.ev.filter((e) => e.k === 'shot');
   t(same(shotsB), `4×: the shots at the scripted run's ticks (${shotsB.map((e) => `${e.tag} ${e.t.toFixed(4)}`).join(', ')})`);
 
   step('4b. a scrub across both shots (back to D1, then ahead past them): no scope, the same ticks');
   await click('#wt-bar [data-act="speed-auto"]');
-  await page.evaluate(() => { window.__w0 = window.shadowSix.world; });
+  await page.evaluate(() => { window.__previous = window.shadowSix.debug.mode.replay; });
   await click('#wt-bar [data-act=chapters]');
   await click('#wt-menu [data-step="D2"]');
-  await page.waitForFunction(() => { const r = window.shadowSix.debug.mode.replay; return r?.isWalkthrough && window.shadowSix.world !== window.__w0 && r.doneCps.includes('D1') && !r.pacer.turbo; }, null, { timeout: 600000 });
+  await page.waitForFunction(() => { const r = window.shadowSix.debug.mode.replay; return r?.isWalkthrough && r !== window.__previous && r.doneCps.includes('D1') && !r.pacer.turbo; }, null, { timeout: 600000 });
   const wall2 = await page.evaluate(() => performance.now());
   const t2 = ref.shots[1].t + 2;
   // (from D1 straight ahead to 2 s past the second shot: the wait and both shots fast-forwarded)
@@ -225,7 +222,7 @@ export default async function debugWalkthroughScope(page, t) {
   t(off.length === 0, `every checkpoint at the same game time (${off.slice(0, 5).map((m) => `${m.name} ${m.t.toFixed(3)}`).join(', ') || 'all equal'})`);
   t(Math.abs(run.time - ref.time) < 1e-6, `the same end time (${run.time.toFixed(3)} vs ${ref.time.toFixed(3)})`);
 
-  step('6. a phone, portrait: the scope shows on a touch screen too');
+  step('6. a phone, portrait: tactical view stays clear on touch too');
   const ctx = await t.harness.browser.newContext({ ...DEVICES['Pixel 7'] });
   const errs = [];
   try {
@@ -250,12 +247,12 @@ export default async function debugWalkthroughScope(page, t) {
       const R = (n) => { if (!n) return null; const cs = getComputedStyle(n); if (n.hidden || cs.display === 'none' || cs.visibility === 'hidden') return null; const b = n.getBoundingClientRect(); return b.width && b.height ? { l: b.left, t: b.top, r: b.right, b: b.bottom } : null; };
       const ring = R(cur.lens?.root), bar = R(document.getElementById('wt-bar')), cap = R(document.getElementById('wt-cap'));
       const q = r.safeRect();
-      return { touch: document.documentElement.classList.contains('mk-touch'), ring, bar, cap, drawn: !!g.scopeMagnifier?.stats.drawn, rect: q, vw: innerWidth, vh: innerHeight,
+      return { touch: document.documentElement.classList.contains('mk-touch'), point:r.scope.last, ring, bar, cap, drawn: !!g.scopeMagnifier?.stats.drawn, rect: q, vw: innerWidth, vh: innerHeight,
         sw: document.documentElement.scrollWidth, minBtn: Math.min(...[...document.querySelectorAll('#wt-bar button')].filter((b) => !b.hidden).map((b) => Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height))) };
     });
     t.log(`phone: ${JSON.stringify(m)}`);
-    const cx = m.ring ? (m.ring.l + m.ring.r) / 2 : -1, cy = m.ring ? (m.ring.t + m.ring.b) / 2 : -1;
-    t(m.touch && m.ring && m.drawn, `phone: the scope's ring and lens are drawn on the touch screen (${JSON.stringify(m.ring)})`);
+    const {x:cx,y:cy} = m.point;
+    t(m.touch && !m.ring && !m.drawn, 'phone: no weapon in tactical view');
     t(cx >= m.rect.x && cx <= m.rect.x + m.rect.w && cy >= m.rect.y && cy <= m.rect.y + m.rect.h, `phone: on the man, in the free part of the screen (${cx.toFixed(0)}, ${cy.toFixed(0)} in ${JSON.stringify(m.rect)})`);
     t(m.bar && m.cap && m.bar.l >= 0 && m.bar.r <= m.vw && m.cap.b <= m.vh && m.sw <= m.vw && m.minBtn >= 44, 'phone: the bar and the caption still fit, finger-sized buttons, no sideways scroll');
     await ph.screenshot({ path: t.harness.shotPath('debug-walkthrough-scope-phone.png') });

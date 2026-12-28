@@ -66,7 +66,7 @@ function grasp(side,name,carry) {
 
 // Build a second small matrix palette once. Fit rotations in the palm frame
 // to keep the nail on the back of each finger even as it curls around the grip.
-function palette(sk,name,carry = false) {
+export function gripFrames(sk,name,carry = false,poseHand = grasp) {
   const data=new Float32Array(16*sk.bones.length);
   const index=new Map(sk.bones.map((b,i)=>[b.name,i]));
   const point=i=>vec().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).multiplyScalar(1000);
@@ -80,7 +80,7 @@ function palette(sk,name,carry = false) {
     const bones=fingers.map(n=>['01','02','03','04_leaf'].map(k=>index.get(n+'_'+k+'_'+side)));
     if (hand==null || arm==null || bones.some(f=>f.includes(undefined))) return null;
     const from=bones.map(f=>f.map(point)), base=point(hand);
-    const {wrist,paths}=grasp(side,name,carry);
+    const {wrist,paths}=poseHand(side,name,carry);
     const to=paths.map(f=>f.map(p=>vec(...p)));
     const pose=(p,g)=>axis(p,g[0][0],g[1][0],g[3][0]);
     const palm=pose(wrist,to).multiply(pose(base,from).transpose());
@@ -103,6 +103,12 @@ function palette(sk,name,carry = false) {
       write(bones[i][3],previous,from[i][3],to[i][3]);
     }
   }
+  return data;
+}
+
+function palette(sk,name,carry = false) {
+  const data = gripFrames(sk,name,carry);
+  if (!data) return null;
   const t=new THREE.DataTexture(data,4,sk.bones.length,THREE.RGBAFormat,THREE.FloatType);
   t.name='Hand pose '+name;
   t.needsUpdate=true;

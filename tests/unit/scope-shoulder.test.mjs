@@ -61,7 +61,7 @@ test('scope: the reuse margin preserves projection. A moving eye, new zoom or re
   state.x += 3;
   show();
   assert.equal(draws,1);
-  const uv = scope.quad.material.uniforms.uC.value;
+  const uv = scope.uniforms.uC.value;
   near(uv.x, .5+3/(36*(1+SCOPE.margin)));
   near(uv.y,.5);
   v.camera.position.x += .015;

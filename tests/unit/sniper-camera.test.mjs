@@ -12,6 +12,7 @@ import { SolutionReplay } from '../../src/debug/solution-replay.js';
 import { Director } from '../../src/debug/walkthrough-director.js';
 import { UnitModel } from '../../src/art/unit-model.js';
 import { BoneGuard } from '../../src/art/pose-blend.js';
+import { flightBand } from '../../src/art/detail-bands.js';
 
 function range(mode = 'tactical', width = 1280, height = 720) {
   const rig = new CameraRig(), view = rig.active;
@@ -65,6 +66,35 @@ function range(mode = 'tactical', width = 1280, height = 720) {
   }
   return { world, game, rig, view, fx, shooter, target, alarms, begin, aim, fire, draw };
 }
+
+test('sniper flight holds near actors and promotes only the target, leaving ordinary shoulder LOD alone', () => {
+  const s = range('shoulder'), actor = new Object3D();
+  s.target.model = { root: actor };
+  s.draw(0);
+  const normal = s.view.camera;
+  s.aim();
+  const focus = s.view.camera.userData.flightTarget;
+  assert.equal(focus, actor.id);
+  let shooter = 160, target = 36, extra = 36;
+  for (const projected of [64, 160, 18, 160, 64, 160]) {
+    shooter = flightBand(projected, shooter, focus, actor.id + 1);
+    target = flightBand(projected, target, focus, actor.id);
+    extra = flightBand(projected, extra, focus, actor.id + 2);
+    assert.equal(shooter, 160, 'keep the original portrait attached');
+    assert.equal(extra, Math.min(projected, 64), 'bystanders stay on native levels');
+    if (projected === 160 || extra === 18) assert.equal(target, 160);
+  }
+  const c = s.fire();
+  s.draw(c.start + .1);
+  assert.equal(s.view.camera.userData.flightTarget, actor.id);
+  s.draw(c.start + c.flight + .7);
+  assert.equal(s.view.camera, normal);
+  assert.equal(normal.userData.flightTarget, undefined);
+  assert.equal(flightBand(18, target, normal.userData.flightTarget, actor.id), 18);
+  assert.equal(flightBand(160, 18, undefined, actor.id + 2), 160);
+  assert.equal(flightBand(160, 18, -1, actor.id), 64);
+  s.fx.dispose();
+});
 
 for (const mode of ['tactical', 'shoulder', 'scope']) {
   test(`sniper flight: ${mode}, muzzle to impact and exact lens return`, () => {

@@ -151,6 +151,11 @@ function refine(source,eye,id) {
 const recent=new Map(), details=new WeakMap();
 export function clearHeadCache() { recent.clear(); }
 
+export function fittedHead(source, id, lift) {
+  const saved=recent.get(source);
+  return !!saved && saved.id===id && saved.lift===lift;
+}
+
 export function fitHead(source,eye,id,lift,prepare) {
   const saved=recent.get(source);
   if (saved && saved.lift===lift && saved.id===id) {
@@ -164,7 +169,11 @@ export function fitHead(source,eye,id,lift,prepare) {
     basis=curvedMesh(pattern,lift);
     if (basis===pattern) return;
   }
-  const geometry=refine(basis,eye,id);
+  // A fly-by lasts only a few frames. Retain every authored triangle and
+  // fit the same expression, eyes, jaw and skin normals on the native mesh.
+  // Clone before neck or glasses fitting. Never alter the live LOD0 source.
+  const geometry=lift===0 ? source.clone() : refine(basis,eye,id);
+  if (lift===0) sculptHead(geometry,eye,profile(source,eye,id),id,source);
   if (geometry===source) return;
   // Fitting the shirt also tucks the coat underneath it. Do that only
   // once, even when a fresh stand is attached to another wearer's bones.
@@ -176,7 +185,7 @@ export function fitHead(source,eye,id,lift,prepare) {
 }
 
 // Release the patch before returning a subdivided mesh to its pool.
-export function nearHead(mesh,eye,show,id) {
+export function nearHead(mesh,eye,show,id,passing=false) {
   const active=mounted.get(mesh);
   if (active) {
     if (show) return;
@@ -184,21 +193,24 @@ export function nearHead(mesh,eye,show,id) {
     const {entry}=active;
     mesh.geometry=entry.source;
     if (--entry.refs===0) {
-      forms.delete(entry.source);
+      if (forms.get(entry.source)===entry) forms.delete(entry.source);
       for (const part of entry.kit) part.dispose();
       if (entry.source!==entry.geometry) entry.geometry.dispose();
     }
     mounted.delete(mesh);
   } else if (show && eye) {
     const source=mesh.geometry;
-    let entry=forms.get(source);
+    // Keep the one flying lens separate from regular near wearers of the
+    // same body. A second guard can walk on screen as the camera returns.
+    let entry=!passing && forms.get(source);
     if (!entry) {
       // Body subdivision in the pool already includes the face. Large
       // bodies, over-budget actors and the Paris crowd fit just the head.
-      const geometry=details.has(source) ? source : fitHead(source,eye,id);
+      const geometry=details.has(source) ? source : fitHead(source,eye,id,passing?0:undefined);
       if (!geometry) return;
       const kit=mesh.isSkinnedMesh ? details.get(geometry) : [];
-      forms.set(source,entry={source,geometry,kit,refs:0});
+      entry={source,geometry,kit,refs:0};
+      if (!passing) forms.set(source,entry);
     }
     entry.refs++;
     mesh.geometry=entry.geometry;

@@ -6,7 +6,8 @@
  * the tube's underside: a slot under the bow tube the eye looked through. The rim must be inside the tube all round.
  */
 import { test, assert, near } from './lib.mjs';
-import { HULL, FLOOR_SEAT, floorRimY, tubeLoop } from '../../src/art/raft-hull.js';
+import * as THREE from 'three';
+import { RaftHull, HULL, FLOOR_SEAT, floorRimY, tubeLoop } from '../../src/art/raft-hull.js';
 
 /** raft.py loop_path (n points): the tube's centreline in model space (+x left, y up, +z bow). */
 function loopPath(n = 40) {
@@ -65,4 +66,28 @@ test('raft floor: flat where the crew kneel, a ramp only in the last ~0.3 m of t
   }
   assert.equal(floorRimY(0.3, -1.0), HULL.ZF, 'the stern end stays flat (its tube is not raised)');
   assert.ok(FLOOR_SEAT > 0 && FLOOR_SEAT < HULL.R, 'seat depth inside the tube');
+});
+
+test('rewinding an inflating raft keeps exactly one set of wrinkle attributes on the reused visual', () => {
+  const original = new THREE.MeshStandardMaterial(), geometry = new THREE.BoxGeometry(.3, .1, .5);
+  const mesh = new THREE.Mesh(geometry, original);
+  const vis = { object3d: new THREE.Group().add(new THREE.Group().add(mesh)) };
+  const old = new RaftHull(vis);
+  old.attach();
+  const wrinkled = mesh.material;
+  assert.notEqual(wrinkled, original);
+  const replay = new RaftHull(vis);
+  replay.attach();
+  const live = mesh.geometry;
+  old.dispose();
+  assert.equal(mesh.geometry, live);
+  assert.equal(mesh.material, wrinkled);
+  const shader = { vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader, uniforms: {} };
+  mesh.material.onBeforeCompile(shader, {});
+  assert.equal(shader.vertexShader.match(/attribute vec2 raftUV/g)?.length, 1);
+  replay.dispose();
+  assert.equal(mesh.material, original);
+  assert.equal(mesh.geometry, geometry);
+  geometry.dispose();
+  original.dispose();
 });

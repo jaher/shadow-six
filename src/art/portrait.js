@@ -5,7 +5,7 @@ import { wearsGlasses } from './spectacles.js';
 import { limbUniforms, limbFrame, limbShape, limbSkin } from './limb.js';
 import { animateHead } from './facial-relief.js';
 import { addFaceStudy } from './face-study.js';
-import { nearHead, shapeNose, fitHead } from './head-form.js';
+import { nearHead, shapeNose, fitHead, fittedHead } from './head-form.js';
 import { smoothFace } from './face-smooth.js';
 import { armholes } from './armholes.js';
 import { capShell } from './cap-shell.js';
@@ -15,7 +15,7 @@ import { fieldFinish, exposure, headwear } from './field-finish.js';
 import { fibreMap, fibreShader } from './fibre-map.js';
 import { eyes, spotFunction, chevron, complexion, cornea, profile, facialHair, capContact } from './face.js';
 import { addHair } from './scalp.js';
-import { addPortraitGrain, skinGrain } from './portrait-grain.js';
+import { addHandGrain, addPortraitGrain, skinGrain } from './portrait-grain.js';
 import { peopleCurves } from './curved-mesh.js';
 import { armFrame, sculptBeret, beretCloth, uniformFolds, gatherCloth } from './tailoring.js';
 import { fitGrip } from './field-grip.js';
@@ -149,6 +149,7 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
     addFaceStudy(sh,id);
     facialHair(sh,id,h.info.enemy);
     addPortraitGrain(sh);
+    addHandGrain(sh);
     addHair(sh,id,landmarks);
     shapeNose(sh);
     animateHead(sh,intensity,clock,h.portrait?.speech);
@@ -157,7 +158,17 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
   return mat;
 }
 
-export function showPortrait(h, id, near, snow = false, dust = false) {
+// If this variant already has a matching CPU fit, use it at any distance
+// requested by the normal portrait policy without paying for a second mesh.
+export function portraitReady(h, id) {
+  if (!h?.portrait || h.parts['disguise:LOD0']) return false;
+  const source = h.parts.LOD0.geometry;
+  if (peopleCurves.assets.has(source)) return true;
+  const lift = source.index?.count <= peopleCurves.remaining ? .0045 : undefined;
+  return fittedHead(source, h.info.id || id, lift);
+}
+
+export function showPortrait(h, id, near, snow = false, dust = false, passing = false) {
   if (!h.info?.eyeL || !h.parts?.LOD0?.geometry.attributes._mask) return;
   if (near && !h.portrait) {
     const mesh = h.parts.LOD0, clock = { value: 0 };
@@ -186,7 +197,7 @@ export function showPortrait(h, id, near, snow = false, dust = false) {
       if (helmet) mat.color.copy(cap.material.color);
       layers.push({ mesh: cap, base: cap.material, mat, custom, original: cap.geometry });
     }
-    h.portrait = { kit: fieldKit(h,id,weather,intensity), layers, clock, intensity, speech:{value:0} };
+    h.portrait = { kit: fieldKit(h,id,weather,intensity), layers, clock, weather, intensity, speech:{value:0} };
   }
   const p = h.portrait;
   if (p) {
@@ -199,19 +210,22 @@ export function showPortrait(h, id, near, snow = false, dust = false) {
     for (const layer of p.layers) {
       layer.mesh.material = near ? layer.mat : layer.base;
       const active=near && (!layer.body || layer.mesh.visible);
-      if (active===layer.active) continue;
+      const quick=!!(active && layer.body && passing);
+      if (active===layer.active && quick===!!layer.quick) continue;
+      if (layer.active && layer.body) {
+        nearHead(layer.mesh,h.info.eyeL,false);
+        peopleCurves.release(layer.mesh);
+      }
+      layer.quick=quick;
       layer.active=active;
       if (layer.custom) layer.mesh.geometry = active ? layer.custom : layer.original;
       else if (active && layer.body) {
         const {eyeL}=h.info, role=layer.mesh===h.parts['disguise:LOD0'] ? 'spy_disguise' : h.info.id || id;
-        peopleCurves.attach(layer.mesh,.0045,(source,lift)=>fitHead(source,eyeL,role,lift,
+        if (!quick) peopleCurves.attach(layer.mesh,.0045,(source,lift)=>fitHead(source,eyeL,role,lift,
           g=>smoothFace(id === 'sapper' ? armholes(g) : g,eyeL[2])));
-        nearHead(layer.mesh,eyeL,true,role);
+        nearHead(layer.mesh,eyeL,true,role,quick);
       } else if (active) peopleCurves.attach(layer.mesh,.0045);
-      else {
-        if (layer.body) nearHead(layer.mesh,h.info.eyeL,false);
-        peopleCurves.release(layer.mesh);
-      }
+      else if (!layer.body) peopleCurves.release(layer.mesh);
     }
     for (const mesh of p.kit) mesh.visible = near;
     if (h.uniform) for (const mesh of h.uniform.kit) mesh.visible = !near;

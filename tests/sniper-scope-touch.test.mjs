@@ -1,18 +1,13 @@
 /**
  * Sniper scope on a touch screen. User 2026-11-09: "When i look at the sniper scope on the phone its just the lens
  * without the frame around it and the cross in the middle." The scope is a live 2x magnifier: render/scope-magnifier.js
- * draws the glass into the canvas, and the ring, the reticle (the cross) and the range read-out are DOM in the soft-cursor
- * layer (.ui-cursor, ui/cursor.js). Touch mode hides that layer (fingers do not hover: menus.css), which on a phone left
- * the glass bare. On three touch screens (a small phone, a Pixel-class phone, a foldable's inner screen: HUD scales
- * below 1, 1 and 1.5; real CDP touch events) with the Sniper's rifle armed:
- *  - a finger long-pressing a guard: the magnifier draws the glass under the finger and the ring and the reticle are
- *    rendered on it (not display:none, a real box, ring art loaded), centred on the finger within 1 px, 88 ref px × the
- *    HUD scale wide, the ring's outer edge 8 ref px past the glass radius; the range read-out is up; the opaque scope sprite
- *    and the forbidden overlay are not; the ring and the cross are really painted (the same screen with the layer hidden
- *    differs there); the long press fires nothing;
+ * draws the glass, wire reticle, steel retaining lip and rifle in 3D. Only the distance label uses
+ * the soft cursor. On a small phone, a Pixel and a foldable, use real CDP events and check that
+ * the physical aperture and ink track the finger, the metal surrounds it, and the complete rifle
+ * leaves the display on CANCEL. A long press and drag must never fire.
  *  - the Sniper out of the rifle's reach: the scope under the finger shows its no-shot state (mark, NO SHOT, no highlight),
  *    and the valid look again once the shot is possible (the armed cursor is refreshed each frame for a finger);
- *  - the finger lifts: the scope stays where it was; a finger dragging (the map pans under it) takes the scope along;
+ *  - the finger lifts: the scope stays where it was; a finger dragging (the camera orbits with it) takes the scope along;
  *  - CANCEL (a tap) puts it away: no lens, no ring, no cross, the soft cursor hidden again;
  *  - after a normal tap (the selected Sniper walks) the plain cursor sprite is NOT shown on touch.
  * Saves tests/out/sniper-scope-touch-<phone|pixel|fold>.png (CSS px).
@@ -50,13 +45,13 @@ async function onScreen(t, tag, dev) {
     const tick = (d = 0.05) => page.evaluate((x) => { window.__game.advance(x); window.__game.render(); }, d);
     t(await page.evaluate(() => document.documentElement.classList.contains('mk-touch')), `${tag}: touch mode (html.mk-touch)`);
 
-    // --- the Sniper, rifle armed, 14 m from a guard with a clear shot (the staging of sniper-scope.test.mjs)
+    // --- the Sniper, rifle armed, within range of a guard with a clear shot (the staging of sniper-scope.test.mjs)
     const { aim } = await stage(page, t);
     t(!aim.err, `${tag}: staged a valid sniper shot ${JSON.stringify(aim)}`);
     // (the stage centres the view between the two men: on a small screen the guard can fall off it. Put him in the middle.)
     const mid = await page.evaluate((id) => {
       const g = window.__game, G = g.game, en = G.world.entities.find((e) => e.id === id);
-      g.centerOn(en.x, en.z);
+      window.__lookAtTarget(en);
       g.render();
       const p = G.cameraController.worldToScreen(en.x, (en.y || 0) + 0.9, en.z);
       G.input._updateTargetCursor(p.x, p.y);
@@ -80,18 +75,18 @@ async function onScreen(t, tag, dev) {
         const r = e.getBoundingClientRect();
         return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: r.width, h: r.height, display: getComputedStyle(e).display };
       };
-      const ringImg = L?.root.querySelector('img.ico[data-icon="cursor/scope.ring"]');
-      const ret = L?.root.querySelector('.ret');
+      G.render(0,1);
+      const eye=window.__sampleOptic(G), hidden={display:'none',w:0,h:0};
       return {
         scale: H.scale, cs: parseFloat(root.style.getPropertyValue('--cs')), cls: root.className, hidden: root.hidden, cursor: root.dataset.cursor,
         targeting: G.input.targeting?.abilityId || null, drawn: !!G.scopeMagnifier?.stats.drawn, orders: window.__orders.slice(),
         bad: root.classList.contains('bad'), target: G.scopeMagnifier?.stats.target ?? null,
-        noShotMark: !!ret && getComputedStyle(ret.querySelector('.ns')).display !== 'none',
+        noShotMark: eye?.mark && eye.markInk < 40,
         gestures: G.input.touch.log.slice(-4).map((e) => `${e.type}:${e.result}`),
         glass: cur._lens ? { x: cur._lens.x, y: cur._lens.y, r: cur._lens.radius } : null,
-        root: box(root), ring: box(ringImg), ringLoaded: !!ringImg && ringImg.complete && ringImg.naturalWidth > 0, ret: box(ret),
+        root: box(root), ring: eye?.ring || hidden, ringLoaded: eye?.solid===3 && eye.body>75000 && eye.grip>50000, ret: eye?.ret || hidden,
         rng: box(L?.rng), rngText: L?.rng.textContent || '', spr: box(cur.sprite), forb: box(cur.forb),
-        ink: ret ? [...new Set([...ret.querySelectorAll('path, circle')].filter((n) => !n.closest('.ns')).flatMap((n) => { const cs = getComputedStyle(n); return [cs.stroke, cs.fill]; }).filter((c) => c && c !== 'none'))] : [],
+        ink: eye?.ink || [],
       };
     });
     /** The scope's ring and cross, rendered, centred on (x, y) within 1 px. */
@@ -117,27 +112,28 @@ async function onScreen(t, tag, dev) {
     t(u.gestures.at(-1) === 'longpress:ignored', `${tag}: the finger is a long press, ignored with the rifle armed (${u.gestures})`);
     onPoint(u, aim.x, aim.y, 'long press');
     t(u.root.display !== 'none', `${tag}: the scope layer is not display:none on a touch screen (${u.root.display})`);
-    t.near(u.glass.r, 36 * s, 0.01, `${tag}: the glass radius is 36 ref px × the HUD scale ${s}`);
-    t.near(u.cs, s, 0.001, `${tag}: the cursor layer's --cs follows the HUD scale`);
-    for (const [n, b] of [['ring', u.ring], ['reticle', u.ret]]) t(Math.abs(b.w - 88 * s) <= 1 && Math.abs(b.h - 88 * s) <= 1, `${tag}: the ${n} is 88 ref px × ${s} wide (${b.w.toFixed(1)} × ${b.h.toFixed(1)})`);
-    t(u.ringLoaded, `${tag}: the ring art loaded`);
-    t.near(u.ring.w / 2 - u.glass.r, 8 * s, 1, `${tag}: the ring frames the glass: outer edge 8 ref px past its radius (${(u.ring.w / 2).toFixed(1)} vs ${u.glass.r.toFixed(1)})`);
+    const glass=Math.max(34, Math.min(dev.viewport.height * .111, 36 * s * 1.24));
+    t.near(u.glass.r, glass, .01, `${tag}: aperture follows the HUD and available height`);
+    t.near(u.cs, s, .001, `${tag}: range text follows HUD scale`);
+    t.near(u.ret.w, glass*2, 1, `${tag}: wire aperture in CSS pixels`);
+    t(u.ringLoaded, `${tag}: 3D rifle, hand pose and reticle loaded`);
+    for (const w of [u.ring.w,u.ring.h]) t(w>2.35*glass && w<2.95*glass, `${tag}: machined rim surrounds the glass (${w} for r=${glass})`);
     t(u.ink.length > 0 && u.ink.every(dark), `${tag}: the reticle is near-black (${u.ink.join(' ')})`);
     t(u.rng && u.rng.w > 0 && /^\d+ m$/.test(u.rngText) && Math.abs(u.rng.cx - aim.x) <= 1, `${tag}: the range read-out "${u.rngText}" is up, over the glass`);
     t(u.spr.display === 'none' && u.spr.w === 0, `${tag}: the opaque scope sprite is not drawn over the glass (${u.spr.display})`);
     t(u.forb.display === 'none' && u.forb.w === 0, `${tag}: no forbidden overlay on a valid shot`);
     t.equal(u.orders.length, 0, `${tag}: the long press fires nothing (${JSON.stringify(u.orders)})`);
 
-    // the ring and the cross are really painted: this region of the screen, then the same with the scope layer hidden (the
-    // glass itself is the canvas's, so only the DOM ring and cross differ) — a bare lens would show no difference
-    const R = 50 * s, vp = dev.viewport, x0 = Math.max(0, aim.x - R), y0 = Math.max(0, aim.y - R);
+    // Sample screenshots with and without the physical weapon, including
+    // a quadrant of the sky clear of the objective, hands and stock.
+    const R = 1.85*glass, vp = dev.viewport, x0 = Math.max(0, aim.x - R), y0 = Math.max(0, aim.y - R);
     const clip = { x: x0, y: y0, width: Math.min(vp.width, aim.x + R) - x0, height: Math.min(vp.height, aim.y + R) - y0 };
-    const withDom = (await page.screenshot({ clip, scale: 'css' })).toString('base64');
+    const withRifle = (await page.screenshot({ clip, scale: 'css' })).toString('base64');
     await page.screenshot({ path: t.harness.shotPath(`sniper-scope-touch-${tag}.png`), scale: 'css' });
-    await page.evaluate(() => { window.__game.game.hud.cursor.root.style.visibility = 'hidden'; });
+    await page.evaluate(() => { window.__game.game.scopeMagnifier.sight.scene.visible=false; });
     await frames(2);
-    const withoutDom = (await page.screenshot({ clip, scale: 'css' })).toString('base64');
-    await page.evaluate(() => { window.__game.game.hud.cursor.root.style.visibility = ''; });
+    const withoutRifle = (await page.screenshot({ clip, scale: 'css' })).toString('base64');
+    await page.evaluate(() => { window.__game.game.scopeMagnifier.sight.scene.visible=true; });
     const paint = await page.evaluate(async ({ a, b, cx, cy, s, w }) => {
       const load = async (x) => { const bm = await createImageBitmap(await (await fetch('data:image/png;base64,' + x)).blob()); const c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext('2d'); g.drawImage(bm, 0, 0); return g.getImageData(0, 0, bm.width, bm.height); };
       const A = await load(a), B = await load(b), k = A.width / w; // screenshot px per CSS px (1: scale 'css')
@@ -153,11 +149,11 @@ async function onScreen(t, tag, dev) {
         return n ? sum / n : 0;
       };
       return {
-        ring: mean((x, y, r) => r >= 37.5 && r <= 42.5), // the ring's band (glass edge 36, ring edge 44)
+        ring: mean((x, y, r) => r >= 39 && r <= 45), // retaining lip
         posts: mean((x, y, r) => r <= 36 && ((Math.abs(y) <= 1 && Math.abs(x) >= 15 && Math.abs(x) <= 34) || (Math.abs(x) <= 1 && y >= 15 && y <= 34))), // the reticle's heavy posts
-        far: mean((x, y, r) => r >= 50), // far outside: the control (the same frame twice)
+        far: mean((x, y, r) => r >= 54 && x > 0 && y < 0), // far outside: the control (the same frame twice)
       };
-    }, { a: withDom, b: withoutDom, cx: aim.x - clip.x, cy: aim.y - clip.y, s, w: clip.width });
+    }, { a: withRifle, b: withoutRifle, cx: aim.x - clip.x, cy: aim.y - clip.y, s: glass / 36, w: clip.width });
     t.log(`${tag}: painted (mean |Δ| of the screen with / without the layer) ${JSON.stringify(paint, (k, v) => (typeof v === 'number' ? +v.toFixed(1) : v))}`);
     t(paint.ring > 25 && paint.ring > paint.far + 15, `${tag}: the ring is painted around the glass (Δ ${paint.ring.toFixed(1)} vs ${paint.far.toFixed(1)} outside)`);
     t(paint.posts > 25 && paint.posts > paint.far + 15, `${tag}: the reticle's posts are painted on the glass (Δ ${paint.posts.toFixed(1)} vs ${paint.far.toFixed(1)} outside)`);
@@ -168,19 +164,18 @@ async function onScreen(t, tag, dev) {
     // each frame, where the scope is)
     const reach = (far) => page.evaluate(({ id, sx, sz, far }) => {
       const w = window.__game.game.world, sn = w.commandos.find((c) => c.role === 'sniper'), en = w.entities.find((e) => e.id === id);
-      if (!far) { sn.x = sx; sn.z = sz; return; }
-      const d = Math.hypot(sn.x - en.x, sn.z - en.z) || 1;
-      sn.x = en.x + ((sn.x - en.x) / d) * 60;
-      sn.z = en.z + ((sn.z - en.z) / d) * 60;
+      if(far)return window.__farArm();
+      sn.x=sn.prevX=sx;sn.z=sn.prevZ=sz;
+      return window.__lookAtTarget(en);
     }, { id: aim.id, sx: aim.sx, sz: aim.sz, far });
-    await reach(true);
-    await touch('touchMove', [[aim.x + 1, aim.y]]);
-    await touch('touchMove', [[aim.x, aim.y]]);
+    const fp = await reach(true);
+    await touch('touchMove', [[fp.x + 1, fp.y]]);
+    await touch('touchMove', [[fp.x, fp.y]]);
     await frames(4);
     await tick();
     const nb = await ui();
     t.log(`${tag}: no shot ` + JSON.stringify({ cls: nb.cls, mark: nb.noShotMark, rng: nb.rngText, target: nb.target }));
-    onPoint(nb, aim.x, aim.y, 'no shot');
+    onPoint(nb, fp.x, fp.y, 'no shot');
     t(nb.bad && nb.noShotMark && nb.target === null, `${tag}: no shot: the no-shot state and the dark "no shot" mark in the glass, no highlight (${nb.cls}, mark ${nb.noShotMark}, target ${nb.target})`);
     t(/^NO SHOT · \d+ m$/.test(nb.rngText), `${tag}: no shot: the read-out says NO SHOT ("${nb.rngText}")`);
     await reach(false);
@@ -200,7 +195,7 @@ async function onScreen(t, tag, dev) {
     t(up.targeting === 'sniper', `${tag}: the rifle is still armed`);
     onPoint(up, aim.x, aim.y, 'finger lifted');
 
-    // --- a finger drags (the map pans under it, as always): the scope goes with it
+    // --- a finger drags (the camera orbits with it, as always): the scope goes with it
     const A = [aim.x + 50 * s, aim.y + 25 * s], B = [aim.x - 35 * s, aim.y + 10 * s];
     await touch('touchStart', [A]);
     for (let k = 1; k <= 6; k++) {
@@ -209,7 +204,7 @@ async function onScreen(t, tag, dev) {
     }
     await frames(4);
     const dr = await ui();
-    t(dr.gestures.includes('pan:pan'), `${tag}: a one-finger drag pans the map (${dr.gestures})`);
+    t(dr.gestures.includes('pan:orbit'), `${tag}: a one-finger drag orbits at shoulder height (${dr.gestures})`);
     onPoint(dr, B[0], B[1], 'finger dragging');
     await page.waitForTimeout(200); // held still before lifting: no coast (a tap that lands on a coasting map only stops it)
     await touch('touchEnd', []);
@@ -231,7 +226,9 @@ async function onScreen(t, tag, dev) {
     await page.waitForTimeout(450);
     const tp = await page.evaluate((id) => {
       const g = window.__game, G = g.game, sn = G.world.commandos.find((c) => c.role === 'sniper'), en = G.world.entities.find((e) => e.id === id);
-      g.select([sn.id]);
+      G.cameraController.zoomStep(-1);
+      for(let k=0;k<15 && G.cameraController.shoulder;k++)G.render(.05,1);
+      g.setZoom(1); g.select([sn.id]);
       const gx = sn.x + (en.x - sn.x) * 0.35, gz = sn.z + (en.z - sn.z) * 0.35; // open ground between him and the guard
       g.centerOn(gx, gz);
       g.render();

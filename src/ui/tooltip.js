@@ -90,9 +90,14 @@ export class Tooltips {
       this.box.hidden = false;
       const s = this.hud.scale || 1;
       const bw = this.box.offsetWidth, bh = this.box.offsetHeight;
-      // the 88-px sniper scope (and its 2× lens) is centred on the pointer: put the tag outside its ring
-      const big = this.hud.cursor?.current === 'scope', ox = (big ? 40 : 14) * s, oy = (big ? 40 : 18) * s;
-      const x = Math.min(innerWidth - bw - 4, this.x + ox), y = Math.min(innerHeight - bh - 4, this.y + oy);
+      // Leave the clear aperture, metal rim and range label unobscured.
+      // Swap sides near a viewport edge instead of clamping onto the glass.
+      const radius = this.hud.cursor?._lens?.radius || 0;
+      const gap = radius * 1.56;
+      const dx = gap || 14*s, dy = gap ? -bh/2 : 18*s;
+      const flip = gap && this.x+dx+bw+4>innerWidth;
+      const x = Math.min(innerWidth-bw-4, this.x + (flip ? -dx-bw : dx));
+      const y = Math.min(innerHeight-bh-4, this.y + dy);
       this.box.style.left = `${Math.max(4, x)}px`;
       this.box.style.top = `${Math.max(4, y)}px`;
     }

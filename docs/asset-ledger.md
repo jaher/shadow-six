@@ -412,11 +412,27 @@ The shooter, guide and simulation share the original order. The flight camera te
 
 **Evidence.** In the local `/workspace/graphics-proof/51-flight/` gallery compare four guided sequences, eight direct takes and five costume and rifle sequences. The 11 guided shot events and outcomes match their controls. Guided frame times follow the existing pace controller. M20 has one additional draw on return. Compare by world tick using the sync tables. The eight direct takes use a fixed cadence. The CPU test samples camera volume and projection. Pixel visibility needs the rendered controls. Keep the two tests distinct.
 
+### At the eyepiece • pass 52
+
+The tactical pointer, shoulder lens and flight use one world target. In the old shoulder view a disc floated in front of the scene. Two attempts to surround it with a picture lacked depth. Only shoulder aim now puts a physical No. 4 under the eye. Split views and tactical play get no gun, glass or magnification target.
+
+| Case | What was measured | Still open |
+| --- | --- | --- |
+| Live sight | Ten before/after takes across M04, M09, M13 and M16, including three tactical controls, windowed Firefox, touch sizes and the M09 zoom. All ten matched the game state frame for frame. | A pine crosses the M04 sightline. The M16 alarm cone is particularly bright during the flight. Avoid erasing useful enemy warnings. |
+| Grip | Rejected the straight fingers and the gritty skin trial. Compare the underside, guard, crown and support. No intersecting triangles between hands, fingers or gun in the exported pose. All ten distal pads within 2 mm of the weapon at both detail levels. | The right sleeve looks tubular in the isolated model. The posed grip moves with the whole eye assembly. Verify the separate third-person grips through moving aim, reload and contact. |
+| Skin | Rest coordinates, nail beds and finger creases on 120 human rigs. Sample M11 Sniper and Marine, M03 Sapper and Green Beret, two winter guards in M07, M15 driver and disguised Spy. | Screen-space highlights on wet skin, stubble, the hairline, cap fit and full costume coverage still need work. Measurements alone do not pass a portrait. |
+| Weapons | No. 4, Kar98k, Thompson, MG34, MP40, P38, Luger, Colt and harpoon gun. Use the packed stock and oxide scans on the field guns, plus a recessed, coated lens and visible mounts on the No. 4. | Compare wear on the compact sidearms, straps at oblique angles and the weapon on the ground after a fall. |
+| Cost | Two extra draws during shoulder aim. In the first grip trial with contact shading the M09 Fold sample held about 62 fps. M16 High fell from 29.6 to 27.6 fps. Firefox paused 659 ms entering the shoulder camera on a cold run. | First-use compilation, entry and flight spikes need profiling on hardware. Fold is a DGX1 viewport test. Check the frame times separately from the cadence of the encoded videos. |
+| Replay | M02 checks 32 checkpoints and fires at 312.367 and 313.467 seconds after restart. Across all 31 maps, 259,380 actor-tick comparisons from startup through tick 180 had no actor, speed, status, RNG or key drift. | The 63 M15 hull cells update two ticks earlier on rewind. All obstacle layers agree from tick three onward, before the first order. |
+
+**Evidence.** Local results in `/workspace/graphics-proof/52-sight/`. Match cameras, motion and timing using the accompanying frames, captures and register. Inspect handle contact in the isolated geometry as well as in play.
+
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
 - Revisit the Sniper’s sling transfer and shoulder web, cuff-to-sleeve contact, and the service coats. Compare the 120 head and shoulder measurements in motion.
-- Replace the shoulder sight and check the tactical pointer. Audit impact poses, weapon drop and the support under the resting body. Check tree attachments and grass at ground level.
+- Compare cold shoulder entry and rapid switches back to the tactical pointer. Audit impact poses, weapon drop and the support under the resting body. Check tree attachments and grass at ground level.
 - Check dunes, sand, scarps, boulders, water edges and the eight snow settings (M01–05, M07, E06–07). Audit roofs and façades together for repeating bays, slate, plaster, sheet metal, tile, wood and local repairs. Revisit vegetation, flowers, barrels, armour and vessels.
 - Compare existing and revised light shafts, material maps, planar reflections, atmospheric perspective and close-only depth of field. Keep tactical markers, sight cones and silhouettes sharp. Compare frame time and memory on both wide and fold layouts. Keep the before, rejected and accepted frames.
 - Use the new Higgsfield face and costume studies across the 120 human entries. Follow the hat, skin, hair, clothing, hand and equipment registers through all distances. Ten nonhuman models have their own geometry.
@@ -462,8 +478,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Water and ice | Two included Higgsfield studies. Pack the river ice and foam detail into one map. Preserve the coarse coverage. | 0 | 976.33 |
 | Sniper follow | One copper jacket study. Two included optical studies stay local with the rejected trials. Reuse the sling and head references. | 0 | 976.33 |
 | Last stride | Animation timing only. Reuse the fitted cast and prior references. No new images generated. | 0 | 976.33 |
+| Shoulder sight | Four included studies of a hand on walnut, folded skin, walnut and blued steel. Reuse prior optical, copper, grip and sling studies. | 0 | 976.33 |
 
 ### Shot rotation
+
+52 compares the M09 desert camp and M04 bridge on both cameras with the M13 harbour, M16 canal and the hands of eight characters. Next inspect impact and settling on a slope, a night approach, a close knife attack and a blast. Include the hat lining, trees, grass and the Seine bridge profile in later comparisons.
 
 51 alternates M09 desert camp, M16 canal, M04 snow, M13 fuel, E08 tower and gun crew, the M14 beach, M20 launch pad and M11 cuffs. Next compare the rifle close to the eye with the tactical target, then hits on banks and the conifer, broadleaf and scrub canopies.
 

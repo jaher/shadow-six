@@ -81,6 +81,17 @@ export function spyActionsFrame(world, alpha = 1, simDt = 1 / 60) {
   }
 }
 
+// Rewind discards every action, including a uniform already off the line.
+// Put its meshes back on their original parents before the next draw.
+export function releaseSpyActions(world) {
+  const list = world?.spyActs;
+  while (list?.length) {
+    const rec = list.pop();
+    if (rec.mode === 'line') rec.taken = null;
+    endRecord(rec);
+  }
+}
+
 function endRecord(rec) {
   const v = rec.vis;
   if (!v) return;
