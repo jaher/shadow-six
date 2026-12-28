@@ -94,59 +94,96 @@ export function equipEnemy(h, lib, name) {
   return w;
 }
 
-// Slung rifle rests ON the back: ~24 skin probe points under the gun (picked once per variant at the first sling frame, LOD0
-// body) are skinned by hand each frame (sum w * bone.matrixWorld * boneInverse * bindMatrix * v); the gun slides along its
-// own +Y (away from the back) so the most protruding probe keeps a 6 mm gap. Was 5-8 cm off the back at mid-run.
-const PRESS_GAP = 0.006;
-function slingProbe(h, w) {
-  const sm = Object.values(h.parts).filter(m => m.isSkinnedMesh && /^LOD0/.test(m.name)).sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count)[0];
-  if (!sm) return null;
-  const inv = w.matrixWorld.clone().invert(), P = sm.geometry.attributes.position, v = V(), bins = new Map();
-  const under = new Map(); const gv = V();   // gun underside (min local y) per 3 cm z-bin, |x| < 3 cm
-  w.traverse(o => { if (!o.isMesh) return; const gp = o.geometry.attributes.position, M = o.matrixWorld.clone().premultiply(inv);
-    for (let i = 0; i < gp.count; i++) { gv.fromBufferAttribute(gp, i).applyMatrix4(M); if (Math.abs(gv.x) > 0.03) continue; const b = Math.round(gv.z / 0.03); under.set(b, Math.min(under.get(b) ?? 9, gv.y)); } });
-  for (let i = 0; i < P.count; i += 1) {
-    sm.getVertexPosition(i, v); v.applyMatrix4(sm.matrixWorld).applyMatrix4(inv);
-    const b = Math.round(v.z / 0.03); if (!under.has(b) || Math.abs(v.x) > 0.05 || v.y < under.get(b) - 0.2 || v.y > under.get(b) + 0.05) continue;
-    const c = v.y - under.get(b), cur = bins.get(b); if (!cur || c > cur.c) bins.set(b, { i, c, b });
+// Carry diagonally from the left hip to the right shoulder. The magazine
+// faces outwards. +Y in the weapon frame is now the side against the coat.
+const OFFSET = .083, RISE = .025, SLOPE = .45;
+const PRESS_GAP = .008;
+
+// Find the high points on the back once in the template's bind pose. At
+// the belt, take three columns so a pouch rotating past the barrel as the
+// wearer twists still has a sample. Keep indices and weights on the shared
+// template. The skinning matrices come from the soldier wearing the gun.
+function slingProbe(h) {
+  const mesh = h.parts.LOD0, sk = mesh?.skeleton;
+  if (!sk) return null;
+  const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+  const spine = sk.boneInverses[sk.bones.indexOf(h.bones.spine_03)];
+  const centre = V().setFromMatrixPosition(spine.clone().invert());
+  const bins = new Map(), v = V();
+  for (let i = 0; i < position.count; i++) {
+    v.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix).sub(centre);
+    const side = v.x - OFFSET + SLOPE * (v.y + RISE);
+    if (v.z > 0 || v.y < -.43 || v.y > .33 || Math.abs(side) > .09) continue;
+    const belt = v.y < -.035 && v.y > -.24;
+    const column = !belt ? 0 : side > .012 ? 1 : side < -.025 ? -1 : 0;
+    const bin = 3 * Math.round((v.y + .43) / .032) + column;
+    const depth = -v.z - 1.35 * Math.max(0, Math.abs(side) - .03);
+    const current = bins.get(bin);
+    if (!current || current.depth < depth) bins.set(bin, { i, depth });
   }
-  const sel = [...bins.values()].sort((a, b) => b.c - a.c).slice(0, 24); if (!sel.length) return null;
-  const si = sm.geometry.attributes.skinIndex, sw = sm.geometry.attributes.skinWeight;
-  return { sm, pts: sel.map(({ i, b }) => ({ u: under.get(b), p: V().fromBufferAttribute(P, i).applyMatrix4(sm.bindMatrix), j: [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)], k: [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)] })) };
+  if (!bins.size) return null;
+  return {
+    part: mesh.name,
+    pts: Array.from(bins.values(), ({ i }) => ({
+      p: V().fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix),
+      j: [skinIndex.getX(i), skinIndex.getY(i), skinIndex.getZ(i), skinIndex.getW(i)],
+      k: [skinWeight.getX(i), skinWeight.getY(i), skinWeight.getZ(i), skinWeight.getW(i)],
+    })),
+  };
 }
+
 const _acc = new THREE.Vector3(), _t = new THREE.Vector3(), _inv = new THREE.Matrix4();
-const FINGER_BONE = /^(thumb|index|middle|ring|pinky)_0/;   // (the bones enemy_runtime.js updBones does not renew)
-// a bone's skinning matrix once per press (24 points share a dozen bones): the same product, computed once
+// Compute each bone's skinning matrix at most once per wearer per frame.
 const _bm = [], _bmAt = []; let _stamp = 0;
-const boneM = (sk, j) => { if (_bmAt[j] !== _stamp) { (_bm[j] ||= new THREE.Matrix4()).multiplyMatrices(sk.bones[j].matrixWorld, sk.boneInverses[j]); _bmAt[j] = _stamp; } return _bm[j]; };
+const boneM = (sk, j) => {
+  if (_bmAt[j] !== _stamp) {
+    (_bm[j] ||= new THREE.Matrix4()).multiplyMatrices(sk.bones[j].matrixWorld, sk.boneInverses[j]);
+    _bmAt[j] = _stamp;
+  }
+  return _bm[j];
+};
+
 function slingPress(h, w) {
-  const key = '_sling_' + h.weaponName, C = h._rt || h;
-  // (the probe skins the body mesh's vertices: the whole man current first — updBones leaves the fingers and the meshes
-  // to the unit's own refresh, the posture overlay no longer renews him whole)
-  if (C[key] === undefined) { h.object.updateMatrixWorld(true); C[key] = slingProbe(h, w); }
-  const pr = C[key]; if (!pr) return;
-  const sk = pr.sm.skeleton; _inv.copy(w.matrixWorld).invert(); let c = -9;
-  // (updBones leaves the finger bones to the unit model's refresh: a probe point skinned to a finger — a hand behind the
-  // back under the slung gun — renews that finger's chain first, the value updBones used to give it)
-  if (pr.fingers === undefined) pr.fingers = [...new Set(pr.pts.flatMap((q) => q.j.filter((j, k) => q.k[k] && FINGER_BONE.test(sk.bones[j]?.name || ''))))];
-  for (const j of pr.fingers) sk.bones[j].updateWorldMatrix(true, false);
+  const cache = h._rt || h;
+  if (cache.sling === undefined) cache.sling = slingProbe(h);
+  const pr = cache.sling;
+  if (!pr) return;
+  const sk = h.parts[pr.part].skeleton;
+  const rifle = h.weaponName === 'kar98k', smg = h.weaponName === 'mp40';
+  _inv.copy(w.matrixWorld).invert();
+  let contact = -Infinity;
   _stamp++;
   for (const q of pr.pts) {
     _acc.set(0, 0, 0);
-    for (let k = 0; k < 4; k++) { if (!q.k[k]) continue; _acc.addScaledVector(_t.copy(q.p).applyMatrix4(boneM(sk, q.j[k])), q.k[k]); }
-    c = Math.max(c, _acc.applyMatrix4(_inv).y - q.u);
+    for (let k = 0; k < 4; k++) {
+      if (q.k[k]) _acc.addScaledVector(_t.copy(q.p).applyMatrix4(boneM(sk, q.j[k])), q.k[k]);
+    }
+    const { x, y, z } = _acc.applyMatrix4(_inv);
+    // Continuous profiles in metres cover the stock, receiver and sights
+    // even where the GLB has no intermediate vertex along the barrel.
+    const depth = rifle ? .052 * THREE.MathUtils.clamp((z + .40) / .27, 0, 1) :
+      smg ? .067 : .076 + .055 * THREE.MathUtils.smoothstep(z, -.06, .19);
+    const beyond = .83 * Math.max(0, Math.abs(x) - .035) + Math.max(0, -z - (smg ? .25 : .34), z - .39);
+    contact = Math.max(contact, depth - y - beyond);
   }
-  const shift = THREE.MathUtils.clamp(c + PRESS_GAP, -0.09, 0.06); if (Math.abs(shift) < 1e-4) return;
-  w.position.addScaledVector(V().setFromMatrixColumn(w.matrix, 1).normalize(), shift); w.updateMatrixWorld(true);
+  const shift = THREE.MathUtils.clamp(contact + PRESS_GAP, -.09, .06);
   h.slingShift = shift;
+  w.position.addScaledVector(_t.setFromMatrixColumn(w.matrix, 1).normalize(), -shift);
+  w.updateMatrixWorld(true);
 }
+
 // gun pose (world matrix) for a carry/hold mode; two = both hands on the gun
 function holdPose(h, hold, F, out = new THREE.Matrix4()) {
   const { B, S, g, fwd, up, left, cf, cu, cl, pitch } = F;
   if (hold === 'sling' || hold === 'back') {
     const s3 = wpf(B.spine_03), coat = /greatcoat|general_coat/.test(h.info.outfit || '') ? 0.015 : 0;
     if (hold === 'back') return { M: gunMatrix(null, S.grip_r, s3.clone().addScaledVector(cf, -0.17 + coat).addScaledVector(cl, 0.05).addScaledVector(cu, 0.02), cl.clone().negate().addScaledVector(cu, 0.35).normalize(), cf.clone().negate(), out), two: false };
-    return { M: gunMatrix(null, S.grip_r, s3.clone().addScaledVector(cf, -0.13 + coat).addScaledVector(cl, -0.13).addScaledVector(cu, -0.08), cu.clone().addScaledVector(cl, 0.18).addScaledVector(cf, -0.12).normalize(), cf.clone().negate(), out), two: false };
+    const rest = s3.clone().addScaledVector(cf, -.162).addScaledVector(cl, OFFSET).addScaledVector(cu, -RISE);
+    // On the ladder the raised knee passes the shoulder. Let the muzzle
+    // swing a few degrees back as the torso folds over the climbing leg.
+    const lean = THREE.MathUtils.smoothstep(.40 - cu.dot(up), 0, .45);
+    const muzzle = cu.clone().addScaledVector(cl, -SLOPE).addScaledVector(cf, -.086 - .09 * lean).normalize();
+    return { M: gunMatrix(null, S.grip_r, rest, muzzle, cf, out), two: false };
   }
   const shR = wpos(B.upperarm_r), neck = wpos(B.neck_01);
   let dir, butt;

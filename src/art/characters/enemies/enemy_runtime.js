@@ -10,6 +10,7 @@
 //   bodyPosition corpse footprint = pelvis on the ground (die ends 0.45-0.6 m from the unit origin)
 //   props        detonator box (engineer 'detonate'), binoculars in the hands (officer 'binoculars'), cigarette ('smoke')
 import * as THREE from 'three';
+import { issuedHelmet, packedHelmet } from '../field-helmet.js';
 import { twoBoneIK } from '../pipeline/weapons.js';
 import { bindInfo } from './enemy_weapons.js';
 import { skinnedMinY } from '../skin-min.js';
@@ -161,10 +162,22 @@ export function mergeHeadgearLODs(h, cache) {
   const hg = h.parts.headgear; if (!hg || !hg.isSkinnedMesh) return false;
   const lods = ['LOD1', 'LOD2'].map(n => h.parts[n]).filter(m => m && m.isSkinnedMesh && m.skeleton === hg.skeleton && m.material === hg.material);
   if (!lods.length) return false;
-  cache.hgMerged = cache.hgMerged || {};
+  if (!cache.hgMerged) {
+    cache.hgMerged = {};
+    cache.issued = issuedHelmet(h);
+    hg.geometry.addEventListener('dispose', () => {
+      cache.issued?.tactical.dispose();
+      for (const g of Object.values(cache.hgMerged)) g?.dispose();
+    });
+  }
+  let cap;
   const orig = {}, merged = {};
   for (const m of lods) {
-    if (!cache.hgMerged[m.name]) { try { cache.hgMerged[m.name] = mergedGeom(m.geometry, hg.geometry); } catch (e) { cache.hgMerged[m.name] = null; } }
+    if (!cache.hgMerged[m.name]) {
+      cap ??= cache.issued ? packedHelmet(cache.issued.tactical, m.geometry) : hg.geometry;
+      try { cache.hgMerged[m.name] = mergedGeom(m.geometry, cap); }
+      catch (e) { cache.hgMerged[m.name] = null; }
+    }
     if (!cache.hgMerged[m.name]) continue;
     orig[m.name] = m.geometry; merged[m.name] = cache.hgMerged[m.name]; m.geometry = merged[m.name];
   }
@@ -233,12 +246,38 @@ function solveProps(h) {
   }
 }
 
+// The prone clips were authored with the head tilted roughly 24 degrees
+// below the bore. Raise the gaze and lean off the high MP40 receiver.
+// Rotate the fitted template's neck track once so the normal mixer fades
+// between poses. The hands, grip sockets and planted elbows stay put.
+const aligned=new WeakSet();
+function sightline(h,name) {
+  const mp=h.weaponName==='mp40', crawl=mp && name==='crawl';
+  if (!crawl && name!=='prone_aim' && name!=='prone_shoot' && name!=='prone_shoot_smg') return;
+  if (!mp && h.weaponName!=='kar98k' && h.weaponName!=='mg34') return;
+  const clip=h.clip(name);
+  if (!clip || aligned.has(clip)) return;
+  aligned.add(clip);
+  const neck=clip.tracks.find(t=>t.name==='neck_01.quaternion');
+  if (!neck) return;
+  const rad=Math.PI/180, q=new THREE.Quaternion();
+  const c=new THREE.Quaternion().setFromEuler(new THREE.Euler(
+    (mp?-20:-16)*rad,0,(mp?-15:0)*rad));
+  const data=neck.values;
+  for (let i=0;i<data.length;i+=4) q.fromArray(data,i).multiply(c).toArray(data,i);
+}
+
 // install on a created humanoid: clip bookkeeping, ground curves (from `scratch`, a second instance of the same template), props
 export function installRuntime(h, scratch, cache, lib) {
   cache.scratch = scratch; cache.lib = lib || cache.lib;
   const orig = h.setAnim;
   const AIMY = /^(rifle_aim|rifle_fire|rifle_reload)$/;
-  const play = (name, o, src) => { const a = orig(name, o); if (a) { h._holdClip = name; h._holdAction = a; h._requested = src; } return a; };
+  const play = (name, o, src) => {
+    sightline(h,name);
+    const a = orig(name, o);
+    if (a) { h._holdClip = name; h._holdAction = a; h._requested = src; }
+    return a;
+  };
   h.setAnim = (name, o = {}) => {
     const src = name, alias = (h.clipAlias || {})[name]; if (alias && h.clip(alias)) name = alias;
     if (o.speed != null && GAIT[name]) for (const [n, lim] of GAIT[name]) if (o.speed < lim) { if (h.clip(n)) name = n; break; }

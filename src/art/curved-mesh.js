@@ -33,12 +33,13 @@ export function blendJoints(index, weight) {
   };
 }
 
+const maxIndices = 60000;
 export function curvedMesh(g, maxLift = .005) {
   const src = g.attributes, count = src.position.count;
   // Consolidated boulder groups have no index. Their coincident edges still
   // produce identical positions because both copies have the same normals.
   const tri = g.index?.array ?? (count<=12000 ? Uint16Array.from({length:count},(_,i)=>i) : null);
-  if (!tri || !src.normal || !tri.length || tri.length%3 || count>30000 || tri.length>60000 ||
+  if (!tri || !src.normal || !tri.length || tri.length%3 || count>30000 || tri.length>maxIndices ||
       Object.values(g.morphAttributes).some(a=>a.length) || g.drawRange.start || g.drawRange.count < tri.length) return g;
   const edges = new Map(), left = new Uint32Array(tri.length), right = new Uint32Array(tri.length);
   const faces = new Uint32Array(tri.length*4);
@@ -120,16 +121,15 @@ export class CurvePool {
     this.active = new Map();
   }
 
-  attach(mesh, lift, prepare) {
+  attach(mesh, lift, build = curvedMesh) {
     if (this.active.has(mesh)) return;
     const source = mesh.geometry;
     let entry = this.assets.get(source);
     if (!entry) {
       const cost = source.index?.count ?? source.attributes.position.count;
-      if (!cost || cost>this.remaining) return;
-      const pattern = prepare ? prepare(source) : source;
-      const geometry = curvedMesh(pattern,lift);
-      if (geometry === pattern) return;
+      if (!cost || cost>maxIndices || cost>this.remaining) return;
+      const geometry = build(source,lift);
+      if (!geometry || geometry === source) return;
       this.remaining -= cost; // four children replace one triangle
       this.assets.set(source,entry = { geometry, cost, users:0 });
     }

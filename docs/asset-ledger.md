@@ -330,6 +330,23 @@ Use the [inventory and rebuild notes](materials/freight.md), [mission counts](ma
 
 **Proof.** See `/workspace/graphics-proof/46-freight/index.html` and `~/placement-audit-screenshots/freight46-checked/<map>-<view>-{before,final}.png`. Keep the failed M07 laths beside the earlier and current wood in `mole.jpg`. Low on DGX1, median of 17 warm renders including pixel readback. The mole went from 9.8 to 11.1 ms at 289 draws, 937,801 → 961,191 triangles and 241 → 242 MiB estimated texture storage. The M15 wide quay went from 19.8 to 19.3 ms, 769 → 759 draws, 1,865,651 → 1,878,467 triangles and 658 → 660 MiB. Fold is a touch viewport on the same machine.
 
+### Field uniforms and the head fit • pass 47
+
+Cross-check the [130 fitted or control rows](materials/proportions.tsv) with the [individual review queue](materials/people.tsv) by model ID. [Measurement method, receipts and remaining risks](materials/proportions.md). Inspect `/workspace/graphics-proof/47-fit/cast.html#<model>` on the capture machine. Each entry has ten matched pairs, including tactical, standing, shoulder, three face lenses and wireframe views. The full image paths follow `~/placement-audit-screenshots/cast47-roster/<model>-<angle>-{before,final}.png`. The six specialists, uniform variants, guards, guests and ten animal controls include one extra live Spy change, 131 entries in all. The roster uses staged actors on M03, M07, M11, M15 and M16. See `cast47-pilot` for additional crops and speech. The camera at the original M03 mark looks through masonry in some full views. The roster keeps a second mark.
+
+| Group | Change and check | Keep open |
+| --- | --- | --- |
+| 99 enemies, including 71 steel shells | Keep each jaw, ear and hat on one pivot. The number outside the scale review band at runtime drops from 39 to zero. Measure the actual headgear at four levels. | Check a deployed strap, helmet-to-collar fit and the very short heads during close dialogue. |
+| 120 humans | Fit the blink creases and mouth corners. Check speech and closed lids with the same lens. | The Sniper and Marine still stretch the jaw while aiming. Hair, skin and lip thickness remain below a photographic standard. |
+| Spy, clerk and seven guards | Two Spy bodies, seven enemy templates and one guest have new curved frames, hinge pins, nose pads, ear hooks and translucent lenses. The live disguise uses the Spy’s second body. | Light pickup under a hat, hook clearance through hair and cloth at the officer collar. |
+| Colonel and 13 uniformed moustaches | Replace the solid upper-lip patch in the close draw. Inspect both sides while the mouth opens. | The Colonel’s chest, throat and tie still have holes. Check the profile for shallow hair. |
+| 8 greatcoats, 8 winter smocks and Schleper | Remove the torn secondary lining from all 51 meshes and tuck the waistband. Follow the planted and swinging knees. | 554 candidate samples in 816 poses, down from 28,340. The largest bounds for walk and fall increased. Keep the five stride failures and deep flexion visible. |
+| Stowed equipment | 39,744 weapon-to-helmet checks and 12,432 slung weapon poses. The rifle no longer runs through the clasped hands. | In M03 the diagonal angle exposes the machine gun’s disconnected stock and bipod. Webbing support is missing at some angles. Test hand and weapon changes independently. |
+| 10 animals | Controls through the same camera sequence. | Original fur, feathers and eye detail still need a separate pass. |
+
+The previous static coat trial and high-glare lenses stay in `47-fit/trials.html`. `performance.csv` contains frame measurements, draws, triangles and estimated WebGL texture storage. Fitting a body for the first time took 48.0 → 61.7 ms median in the isolated CPU probe. A repeat visit to the same body took 47.4 → under 0.01 ms. The two-body cache releases the graphics buffers on departure. The figures describe one machine and include a first-use stall. Fold captures use a touch viewport on DGX1.
+
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -374,8 +391,12 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Façade references | Paris standing seam zinc and limewash, two included studies. Raw borders need correction before use. | 0 | 976.33 |
 | Field enclosures | Two snow and pine studies, two timber enclosures, an airfield perimeter and precast concrete. Reuse the fir, rust and steel samples. | 0 | 976.33 |
 | Freight | Two included case and drum studies. Reuse timber, iron oxide, paint, steel and waxed duck. The historical timber and oxide charges stay with the original batch. | 0 | 976.33 |
+| Fit and facial details | Nine earlier Higgsfield references. Original panto and silver whisker receipts each record the existing 0.75 charge. | 0 | 976.33 |
+| Paris market reference | One included study of apples, cabbages, citrus and the poplar boxes. Pending the market pass. | 0 | 976.33 |
 
 ### Shot rotation
+
+47 follows the M07 smock, M15 sentry, M03 Spy, M11 goggles and M16 carried kit. Next check a moving pack, the Colonel’s uniform, hand placement on the rifle and knife contact in M00 and M01.
 
 46 compares the M04 air drop, M08 racks, M07 mole, M18 lashings, M03 loft and M15 quay with the regional freight inventory. Next compare equipment fit and posture on the six specialists, guards and civilians with hands, weapons and headwear visible.
 

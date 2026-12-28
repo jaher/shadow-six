@@ -37,6 +37,7 @@ import { syringeWeapon } from './syringe-prop.js';
 import { chargeWeapon } from './demolition-charge.js';
 import { poseOncePerFrame } from '../engine/pose-frame.js';
 import { fitWeapon } from './field-arms.js';
+import { clearHeadCache } from './head-form.js';
 import { projectedBand, showPortrait } from './portrait.js';
 import { loadPortraitGrain } from './portrait-grain.js';
 import { loadFaceStudy } from './face-study.js';
@@ -693,10 +694,10 @@ export function createRealHumanoid(opts = {}) {
     cur = land; cur.object.visible = true; model.inner = cur;
     if (st.colors) model.setColors(st.colors);
     model.setDisguise(st.disguise);
-    if (faction === 'player') {
-      kitOf(land); // legacy belt extras may be hidden, the pack must remain
-      fitUniform(land,R.id);
-    }
+    if (faction === 'player') kitOf(land); // legacy belt extras may be hidden, the pack must remain
+    // The farmhand shares the Spy's flat-cap cut. Keep its tactical brim
+    // on the same pattern as the portrait, including in a guest outfit.
+    if (faction === 'player' || land.info?.headgear?.type==='flat_cap') fitUniform(land,R.id);
     fitVisors(land,R.id);
     applyLOD();
     // the Germans' kit extras and guns draw batched across the platoon (art/kit-batch.js)
@@ -732,7 +733,7 @@ export function setCharacterView({ camera = null, pxPerMetre = null, height = 0,
 }
 
 /** Dispose every live character (mission unload). */
-export function disposeAllCharacters() { for (const m of [...live]) m.dispose(); disposeKit(); }
+export function disposeAllCharacters() { for (const m of [...live]) m.dispose(); clearHeadCache(); disposeKit(); }
 
 /** Live character count (debug / perf overlay). */
 export function liveCharacterCount() { return live.size; }

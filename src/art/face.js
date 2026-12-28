@@ -1,6 +1,7 @@
 // The visible portion of the cornea is defined by the eyelid geometry.
 // Use each rig's own eye landmarks, including the narrower civilian heads.
 import * as THREE from 'three';
+import { wearsGlasses } from './spectacles.js';
 import { animateHead } from './facial-relief.js';
 import { addFaceStudy, complexionStudy } from './face-study.js';
 import { shapeNose } from './head-form.js';
@@ -18,6 +19,11 @@ export { profile } from './facial-relief.js';
 
 // Follow the low band in bind space, leaving skin outside the cap alone.
 export const capContact = /* glsl */ `
+  if (wearingSpecs>.5 && skin>.5 && q.y>-29. && q.y<20. && q.z> -16.) {
+    vec2 pad=vec2(abs(mm.x)-9.+.29*(q.y+5.),q.y+6.);
+    float rim=abs(length(vec2(q.x,(q.y+3.)*1.07))-20.);
+    diffuseColor.rgb *= 1.-.21*spot(pad,vec2(3.4,6.9))-.066*exp(-.027*rim*rim);
+  }
   if (visor>.5 && skin>.5 && q.y>-20.) {
     float brow = (mm.z-52.)*.2+18.;
     diffuseColor.rgb *= 1.-.39*smoothstep(brow-15.,brow+1.,q.y);
@@ -130,22 +136,23 @@ export const complexion = /* glsl */ `
 
 export const chevron = /* glsl */ `
   if (apron>.5 && abs(mm.x)<45. && q.y < -28. && q.y > -82. && q.z > -15. && skin>.5) {
-    // The Sapper's chevron moustache grows down and out from the philtrum.
+    // Sweep the whiskers down and out from the philtrum.
     // Follow the upper lip and wrap the ends down the corners of the mouth.
     float x = abs(mm.x);
-    float outer = smoothstep(15.,34.,x);
-    float base = q.y+54.-.11*x+.0105*x*x;
-    float radius = 10.5-5.*outer;
-    vec2 comb = vec2(x+q.y*.29+.009*base*base,q.y)*vec2(.023,.019);
+    float reach = clamp(fieldEye.x*1.07,28.,35.);
+    float outer = smoothstep(15.,reach,x);
+    float base = q.y+features.y-11.8-.074*x+.0125*x*x+.012*mm.x;
+    float radius = clamp(.38*(features.y-features.x),6.,10.)-4.5*outer;
+    vec2 comb = vec2(x+q.y*.32+.012*base*base+.84*sign(mm.x),q.y)*vec2(.019,.011);
     float whiskers = texture2D(fibreMap,comb).r-.5;
-    float edge = min((radius-abs(base)),33.-x);
+    float edge = min(radius-abs(base),reach-x);
     float cover = smoothstep(-2.1,3.1,edge+whiskers*5.+grit*2.);
-    cover *= smoothstep(8.,14.,q.z)*(1.-smoothstep(29.,39.,q.z));
+    cover *= smoothstep(1.,11.,q.z)*(1.-smoothstep(27.,35.,q.z));
     float glint = max(0.,whiskers+.093);
-    vec3 hair = mix(vec3(.056,.029,.016),vec3(.38,.335,.263),silver)*(.84+1.19*whiskers+1.45*glint+grit);
+    vec3 hair = mix(vec3(.056,.029,.016),vec3(.36,.332,.289),silver)*(.84+1.19*whiskers+1.45*glint+grit);
     diffuseColor.rgb = mix(diffuseColor.rgb,hair,cover);
     roughnessFactor = mix(roughnessFactor,.71-.29*glint,cover);
-    relief += cover*(.00016*whiskers+.00019*grit+.00063);
+    relief += cover*(.00032*whiskers+.00014*grit+.00077);
   }
 `;
 
@@ -158,11 +165,12 @@ export const cornea = /* glsl */ `
 
 // Pull the old solid moustache below the face. Keep skin, glasses and
 // equipment in place. The replacements use the deformed lip coordinates.
-export function facialHair(sh,id) {
+export function facialHair(sh,id,enemy) {
   const density={sapper:.09,prisoner_oldman:.82,civ_tram_driver:.31,
-    gilbert:.56,informer:.12,mcrae:.16};
-  const whiskers=density[id]!=null;
-  sh.uniforms.silver={value:density[id]||.05};
+    gilbert:.56,colonel_bust:.72,informer:.12,mcrae:.16};
+  const uniform=enemy?.facialHair==='moustache';
+  const whiskers=density[id]!=null || uniform;
+  sh.uniforms.silver={value:density[id] ?? (uniform ? .041+.014*(enemy.archetype%8) : .05)};
   sh.uniforms.apron={value:+whiskers};
   sh.vertexShader='uniform float apron;\n'+sh.vertexShader.replace(
     '#include <begin_vertex>',`
@@ -184,11 +192,12 @@ export function guestFace(sh,id,landmarks,measure,clock,visor) {
   sh.uniforms.fieldEye={value:new THREE.Vector3(Math.abs(x),y,-z).multiplyScalar(1000)};
   sh.uniforms.features={value:measure};
   sh.uniforms.visor={value:visor ? 1 : 0};
+  sh.uniforms.wearingSpecs={value:+wearsGlasses(id)};
   facialHair(sh,id);
   sh.uniforms.beard={value:sh.uniforms.apron.value ? .32 : .23};
   sh.uniforms.irisColor={value:new THREE.Color(id==='civ_tram_driver' ? 0x5d665e : 0x60452f)};
   sh.vertexShader='uniform vec3 fieldEye;\n'+sh.vertexShader;
-  sh.fragmentShader=`uniform vec3 fieldEye, irisColor, features; uniform float apron, beard, silver, visor;\n${spotFunction}`+
+  sh.fragmentShader=`uniform vec3 fieldEye, irisColor, features; uniform float apron, beard, silver, visor, wearingSpecs;\n${spotFunction}`+
     sh.fragmentShader.replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
       float eye=0., sparkle=0.;

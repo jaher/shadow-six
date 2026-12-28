@@ -1,10 +1,11 @@
 // Near-field material layer. Work in bind space so pores and threads travel with the skin.
 // All dimensions relative to the exported eye landmarks are in millimetres.
 import * as THREE from 'three';
+import { wearsGlasses } from './spectacles.js';
 import { limbUniforms, limbFrame, limbShape, limbSkin } from './limb.js';
 import { animateHead } from './facial-relief.js';
 import { addFaceStudy } from './face-study.js';
-import { nearHead, shapeNose } from './head-form.js';
+import { nearHead, shapeNose, fitHead } from './head-form.js';
 import { smoothFace } from './face-smooth.js';
 import { armholes } from './armholes.js';
 import { capShell } from './cap-shell.js';
@@ -34,7 +35,7 @@ const detail = /* glsl */ `
   varying vec3 fieldPos, fieldNormal;
   uniform vec3 fieldEye;
   uniform vec3 irisColor, features;
-  uniform float fieldTime, beard, apron, silver, detailWeight, fieldCut, visor;
+  uniform float fieldTime, beard, apron, silver, detailWeight, fieldCut, visor, wearingSpecs;
 ${spotFunction}
 `;
 
@@ -122,6 +123,7 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
     const [iris, density] = faces[id] || [0x795435,.32];
     const wearingCap = h.visor && (mesh === h.parts['disguise:LOD0'] || h.visor.cap === h.parts.headgear);
     sh.uniforms.visor = { value: wearingCap ? 1 : 0 };
+    sh.uniforms.wearingSpecs = { value: +wearsGlasses(id) };
     sh.uniforms.irisColor = { value: new THREE.Color(iris) };
     sh.uniforms.beard = { value: density };
     const beret = id === 'greenberet';
@@ -145,7 +147,7 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
         ${cornea}
         #include <opaque_fragment>`);
     addFaceStudy(sh,id);
-    facialHair(sh,id);
+    facialHair(sh,id,h.info.enemy);
     addPortraitGrain(sh);
     addHair(sh,id,landmarks);
     shapeNose(sh);
@@ -177,9 +179,11 @@ export function showPortrait(h, id, near, snow = false, dust = false) {
     if (cap?.material?.isMeshStandardMaterial && cap!==h.visor?.cap) {
       const type = h.info.headgear?.type;
       const beret = id === 'greenberet';
-      const custom = beret ? beretGeometry(cap,h.info.eyeL[2]) : capShell(cap,h.info.eyeL[2],type);
+      const helmet=h._rt?.issued?.detail;
+      const custom = beret ? beretGeometry(cap,h.info.eyeL[2]) : helmet ? helmet() : capShell(cap,h.info.eyeL[2],type);
       const mat = beret && custom ? beretMaterial(intensity) :
-        headwear(cap.material,type,weather,!!custom,h.uniform && custom ? intensity : undefined);
+        headwear(cap.material,type,weather,!!custom,(h.uniform || helmet) && custom ? intensity : undefined, !!custom?.attributes.capFinish);
+      if (helmet) mat.color.copy(cap.material.color);
       layers.push({ mesh: cap, base: cap.material, mat, custom, original: cap.geometry });
     }
     h.portrait = { kit: fieldKit(h,id,weather,intensity), layers, clock, intensity, speech:{value:0} };
@@ -199,8 +203,10 @@ export function showPortrait(h, id, near, snow = false, dust = false) {
       layer.active=active;
       if (layer.custom) layer.mesh.geometry = active ? layer.custom : layer.original;
       else if (active && layer.body) {
-        peopleCurves.attach(layer.mesh,.0045,g=>smoothFace(id === 'sapper' ? armholes(g) : g,h.info.eyeL[2]));
-        nearHead(layer.mesh,h.info.eyeL,true,h.info.id || id);
+        const {eyeL}=h.info, role=h.info.id || id;
+        peopleCurves.attach(layer.mesh,.0045,(source,lift)=>fitHead(source,eyeL,role,lift,
+          g=>smoothFace(id === 'sapper' ? armholes(g) : g,eyeL[2])));
+        nearHead(layer.mesh,eyeL,true,role);
       } else if (active) peopleCurves.attach(layer.mesh,.0045);
       else {
         if (layer.body) nearHead(layer.mesh,h.info.eyeL,false);

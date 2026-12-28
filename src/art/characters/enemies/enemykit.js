@@ -14,6 +14,7 @@ import { instanceJitter } from '../pipeline/variety.js';
 import { assignEnemyVariants } from './enemy_variety.js';
 import { loadWeapons } from '../pipeline/weapons.js';
 import { equipEnemy, LONG } from './enemy_weapons.js';
+import { fitCoat } from '../coat-tail.js';
 import { fixLibMeta, installRuntime, enemyLodFor } from './enemy_runtime.js';
 import { scoped, touch, sceneBytes, disposeScene } from '../../../engine/scoped-assets.js';
 export { enemyLodFor };
@@ -62,6 +63,7 @@ export async function spawnEnemy(E, missionId, spawn, variant) {
   if (!E.templates.has(variant.id)) loadTemplate(E, variant);
   else touch(`chr:enemy:${variant.id}`);
   const tpl = await E.templates.get(variant.id);
+  fitCoat(tpl);
   const h = createHumanoid(tpl, E.lib);
   if (!E.runtime.has(variant.id)) E.runtime.set(variant.id, { scratch: createHumanoid(tpl, E.lib) });
   const rt = E.runtime.get(variant.id);

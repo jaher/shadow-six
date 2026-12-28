@@ -103,10 +103,10 @@ export const fieldFinish = /* glsl */ `
   }
 `;
 
-export function headwear(base, type, weather, tailored, detail = { value:1 }) {
+export function headwear(base, type, weather, tailored, detail = { value:1 }, goggles=false) {
   const mat = tailored ? new THREE.MeshStandardMaterial({ vertexColors:true }) : base.clone();
   const service = type === 'officer_cap' && tailored;
-  const key = service ? 'visor-cap' : tailored ? 'field-cap' : base.customProgramCacheKey();
+  const key = service ? 'visor-cap' : goggles ? 'goggle-cap' : tailored ? 'field-cap' : base.customProgramCacheKey();
   const steel = type === 'mk3' || type === 'm35';
   mat.customProgramCacheKey = () => key + '|headwear';
   mat.onBeforeCompile = (sh, renderer) => {
@@ -114,10 +114,10 @@ export function headwear(base, type, weather, tailored, detail = { value:1 }) {
     sh.uniforms.weather = { value: weather };
     sh.uniforms.fibreMap = { value: fibreMap() };
     sh.uniforms.steel = { value: +steel };
-    sh.uniforms.fieldCap = { value: tailored && !steel && !service ? (type === 'flat_cap' ? 2 : 1) : 0 };
+    sh.uniforms.fieldCap = { value: tailored && !steel && !service && type!=='pith' ? (type === 'flat_cap' ? 2 : 1) : 0 };
     sh.uniforms.capDetail = detail;
-    const varyings = 'varying vec3 capPos, capNormal;\n' + (service ? 'varying vec4 visorFinish;\n' : '');
-    if (service) sh.vertexShader = 'attribute vec4 capFinish;\n' + sh.vertexShader.replace(
+    const varyings = 'varying vec3 capPos, capNormal;\n' + (service || goggles ? 'varying vec4 visorFinish;\n' : '');
+    if (service || goggles) sh.vertexShader = 'attribute vec4 capFinish;\n' + sh.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nvisorFinish=capFinish;');
     sh.vertexShader = varyings + sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\ncapPos = position; capNormal = normal;');
@@ -175,6 +175,14 @@ export function headwear(base, type, weather, tailored, detail = { value:1 }) {
           height = height*(1.-.9*visorFinish.x)+.00025*cord-.00046*seam;
         ` : ''}
         wornSurface(diffuseColor.rgb,roughnessFactor,metalnessFactor,height,speck,flaws,sunward,.04);
+        ${goggles ? `
+          if (visorFinish.x+visorFinish.y>.5) {
+            diffuseColor.rgb = baseCap*(1.+.13*mottling);
+            metalnessFactor = .03;
+            roughnessFactor = mix(.75,.14,visorFinish.y);
+            height = pit*.00013*(1.-visorFinish.y);
+          }
+        ` : ''}
         // Keep the tactical dye through the handoff. The larger camouflage
         // patches are visible long before the weave can be resolved.
         float blendCap = capDetail;

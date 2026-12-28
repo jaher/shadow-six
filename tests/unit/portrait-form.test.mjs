@@ -1,3 +1,4 @@
+import {profile} from '../../src/art/facial-relief.js';
 import {test,assert} from './lib.mjs';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -5,6 +6,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {readGlbArrayBuffer} from '../../tools/glb-io.mjs';
+import {foldHeight,lidSlope} from '../../src/art/eyelid-fit.js';
 import {nearHead} from '../../src/art/head-form.js';
 import {studyIndex} from '../../src/art/face-study.js';
 import {aimRig} from '../../src/art/characters/commandos_a/ca_runtime.js';
@@ -129,4 +131,194 @@ test('the Sniper takes the stock before raising it and lets go only when slung',
     }
   }
   mat.dispose();
+});
+
+// Both lids move parallel in bind space, so the triangle normal varies
+// linearly through the blink. Its dot product with the open normal must
+// stay positive at closure, including partway through the detail fade.
+test('eyelid creases retain their winding and a second zoom reproduces the same fit',async()=>{
+  const models=JSON.parse(readFileSync(new URL('manifest.json',root),'utf8')).characters;
+  const names=process.env.LID_FIT_ALL
+    ? Object.keys(models).filter(id=>['commandos','enemies','guests'].includes(models[id].group))
+    : ['sniper','sapper','rifleman_v08','civ_tram_driver'];
+  for (const id of names) {
+    const model=await rig(models[id].group+'/'+id), mesh=model.getObjectByName('LOD0');
+    const {eyeL}=model.userData.shadowSix;
+    const source=mesh.geometry;
+    nearHead(mesh,eyeL,true,id);
+    const {attributes:{position,faceShift:shift,_mask:mask},index}=mesh.geometry;
+    const xyz=i=>new THREE.Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
+    const origin=new THREE.Vector3(0,eyeL[2],-eyeL[1]).multiplyScalar(1000);
+    const deltas=[], touched=[0,0];
+    for(let i=0;i<shift.count;++i) {
+      if (shift.getW(i)===0) continue;
+      const q=xyz(i).sub(origin);
+      assert.ok(mask.getX(i)>.5 && Math.abs(q.y)<18 && q.z> -11,id+' non-lid');
+      const rim=q.addScaledVector(new THREE.Vector3().fromBufferAttribute(shift,i),10);
+      const x=Math.abs(rim.x)-Math.abs(eyeL[0])*1000;
+      const travel=shift.getW(i)*(foldHeight(x,rim.y,rim.z)-rim.y);
+      deltas[i]=new THREE.Vector3(0,travel,travel*lidSlope);
+      if (Math.abs(travel)>1) touched[+(q.x>0)]++;
+    }
+    assert.ok(touched.every(n=>n>=8),id+' motion '+touched);
+    const normal=(a,b,c)=>new THREE.Vector3().crossVectors(b.clone().sub(a),c.clone().sub(a));
+    for(let t=0;t<index.count;t+=3) {
+      const ids=[index.getX(t),index.getX(t+1),index.getX(t+2)];
+      if (!ids.some(i=>deltas[i]) || ids.some(i=>mask.getX(i)<=.5)) continue;
+      for (const w of [.25,.5,.75,1]) {
+        const p=ids.map(i=>xyz(i).addScaledVector(new THREE.Vector3().fromBufferAttribute(shift,i),10*w));
+        const n=normal(...p);
+        if (n.lengthSq()<1e-12) continue;
+        ids.forEach((i,k)=>{ if (deltas[i]) p[k].addScaledVector(deltas[i],w); });
+        assert.ok(n.dot(normal(...p))>0,id+' crease '+t+' at '+w);
+      }
+    }
+    nearHead(mesh,eyeL,false);
+    assert.equal(mesh.geometry,source);
+    nearHead(mesh,eyeL,true,id);
+    assert.deepEqual(mesh.geometry.attributes.faceShift.array,shift.array,id+' after zoom');
+    nearHead(mesh,eyeL,false);
+  }
+});
+
+
+// Compare both the resting contour and speech against the original
+// winding. A tiny fold can turn over half way through a zoom even when
+// neither endpoint is inverted.
+test('short heads use their own lips and speech leaves the corners facing out',async()=>{
+  const models=JSON.parse(readFileSync(new URL('manifest.json',root),'utf8')).characters;
+  const short=new Set(['afrika_v02','officer_v03','rifleman_v15','rifleman_v29','sentry_v02','winter_v04']);
+  const names=process.env.LIP_FIT_ALL
+    ? Object.keys(models).filter(id=>['commandos','enemies','guests'].includes(models[id].group))
+    : [...short,'sniper','crew_v03','rifleman_v20','spy_disguise','grethe'];
+  const a=new THREE.Vector3(), b=a.clone(), c=a.clone();
+  const normal=(p,q,r,n)=>n.crossVectors(a.subVectors(q,p),b.subVectors(r,p));
+  for (const id of names) {
+    const model=await rig(models[id].group+'/'+id), mesh=model.getObjectByName('LOD0');
+    const {eyeL}=model.userData.shadowSix, source=mesh.geometry;
+    const mouth=profile(source,eyeL,id).y;
+    if (short.has(id)) assert.ok(mouth>57 && mouth<62,id+' landmark '+mouth);
+    nearHead(mesh,eyeL,true,id);
+    const {attributes:{position:p,faceShift:shift,faceTurn:turn,_mask:mask},index}=mesh.geometry;
+    const pts=[], active=[], jaw=[], delta=[];
+    let lower=0;
+    for (let i=0;i<p.count;i++) {
+      if (mask.getX(i)<=.5) continue;
+      const x=1000*p.getX(i), y=(p.getY(i)-eyeL[2])*1000, z=(p.getZ(i)+eyeL[1])*1000;
+      if (Math.abs(x)>62 || Math.abs(y+mouth)>51 || z< -37) continue;
+      pts[i]=new THREE.Vector3(x,y,z);
+      active[i]=Math.abs(x)<35 && Math.abs(y+mouth)<23 && z> -17;
+      delta[i]=new THREE.Vector3().fromBufferAttribute(shift,i).multiplyScalar(10);
+      jaw[i]=new THREE.Vector3(0,-5.1,-1.3).multiplyScalar(turn.getW(i));
+      if (Math.abs(x)<9 && Math.abs(y+mouth)<5 && z>10 && jaw[i].y< -2) lower++;
+    }
+    if (short.has(id)) assert.ok(lower>1,id+' lower lip');
+    const old=c.clone(), closed=c.clone(), talking=c.clone();
+    const v=[c,c.clone(),c.clone()];
+    let tested=0;
+    for (let t=0;t<index.count;t+=3) {
+      const i=index.getX(t), j=index.getX(t+1), k=index.getX(t+2);
+      if (!(active[i] || active[j] || active[k]) || !(pts[i] && pts[j] && pts[k])) continue;
+      if (normal(pts[i],pts[j],pts[k],old).lengthSq()<1e-12) continue;
+      tested++;
+      const face=[i,j,k];
+      for(let step=1;step<=8;step++) {
+        const w=step/8;
+        for(let s=0;s<3;s++) v[s].copy(pts[face[s]]).addScaledVector(delta[face[s]],w);
+        normal(...v,closed);
+        for(let s=0;s<3;s++) v[s].addScaledVector(jaw[face[s]],w);
+        normal(...v,talking);
+        if (old.dot(closed)<=0 || old.dot(talking)<=0 || closed.dot(talking)<=0)
+          assert.fail(id+' mouth triangle '+t+' at '+w);
+      }
+    }
+    assert.ok(tested>75,id+' has no lip contour');
+    nearHead(mesh,eyeL,false);
+    nearHead(mesh,eyeL,true,id);
+    assert.deepEqual(mesh.geometry.attributes.faceShift.array,shift.array,id+' remount positions');
+    assert.deepEqual(mesh.geometry.attributes.faceTurn.array,turn.array,id+' remount motion');
+    nearHead(mesh,eyeL,false);
+  }
+});
+
+test('returning from tactical reuses two fitted bodies, never live GPU buffers or stands',async()=>{
+  const {showPortrait}=await import('../../src/art/portrait.js');
+  const {clearHeadCache}=await import('../../src/art/head-form.js');
+  const {actor}=await import('../../tools/characters/measure-heads.mjs');
+  const {peopleCurves}=await import('../../src/art/curved-mesh.js');
+  const budget=peopleCurves.remaining;
+  const units=[];
+  for (const id of ['spy','tonino','sniper']) {
+    const h=await actor(id);
+    h.setLOD('LOD0');
+    const mesh=h.parts.LOD0;
+    units.push({id,h,mesh,source:mesh.geometry});
+  }
+  const enter=({id,h,mesh})=>{
+    showPortrait(h,id,true);
+    assert.ok(mesh.geometry.attributes.faceShift);
+    return mesh.geometry;
+  };
+  const leave=({id,h,mesh,source})=>{
+    showPortrait(h,id,false);
+    assert.equal(mesh.geometry,source);
+    assert.ok(!mesh.getObjectByName('Shirt facing'));
+    assert.equal(peopleCurves.remaining,budget);
+  };
+  const [spy,guest,sniper]=units;
+  clearHeadCache();
+  const first=enter(spy);
+  const stand=spy.mesh.getObjectByName('Shirt facing');
+  const neck=first.attributes.position.array.slice();
+  let bodies=0, collars=0;
+  first.addEventListener('dispose',()=>bodies++);
+  stand.geometry.addEventListener('dispose',()=>collars++);
+  leave(spy);
+  const second=enter(guest);
+  assert.ok(!peopleCurves.active.has(guest.mesh));
+  leave(guest);
+  assert.equal(enter(spy),first);
+  assert.notEqual(spy.mesh.getObjectByName('Shirt facing'),stand);
+  assert.deepEqual(first.attributes.position.array,neck);
+  leave(spy);
+  assert.deepEqual([bodies,collars],[2,2]);
+  assert.equal(enter(guest),second);
+  leave(guest);
+  enter(sniper);
+  leave(sniper);
+  assert.notEqual(enter(spy),first);
+  assert.deepEqual(spy.mesh.geometry.attributes.position.array,neck);
+  leave(spy);
+  clearHeadCache();
+  assert.notEqual(enter(guest),second);
+  leave(guest);
+  clearHeadCache();
+});
+
+
+test('the Colonel and the thirteen uniformed moustaches follow the upper lip',async()=>{
+  const {facialHair}=await import('../../src/art/face.js');
+  const {actor}=await import('../../tools/characters/measure-heads.mjs');
+  const {characters}=JSON.parse(readFileSync(new URL('manifest.json',root)));
+  const issued=Object.keys(characters).filter(k=>characters[k].face?.facialHair==='moustache');
+  assert.equal(issued.length,13);
+  const review=['colonel_bust','sapper','civ_tram_driver',...issued];
+  for(const id of [...review,'spy','sniper','winter_v03']){
+    const h=await actor(id), sh={uniforms:{},vertexShader:THREE.ShaderLib.standard.vertexShader};
+    facialHair(sh,id,h.info.enemy);
+    assert.equal(sh.uniforms.apron.value,+review.includes(id),id);
+    if(!review.includes(id))continue;
+    assert.equal(sh.uniforms.silver.value>.5,id==='colonel_bust');
+    const {position:p,_mask:mask}=h.parts.LOD0.geometry.attributes;
+    const [,z,y]=h.info.eyeL;
+    let trapped=0;
+    for(let i=0;i<p.count;i++){
+      if(mask.getY(i)<.5 || p.getZ(i)+z<0 || Math.abs(p.getX(i))>.045)continue;
+      const dy=y-p.getY(i);
+      if(dy<.025 || dy>.09)continue;
+      assert.ok(p.getZ(i)+z<.046,id+' brush reaches past face after retraction');
+      trapped++;
+    }
+    assert.ok(trapped>40,id);
+  }
 });

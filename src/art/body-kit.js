@@ -29,17 +29,9 @@ function dominant(SI, SW, i) {
   return bi;
 }
 
-/**
- * Kit mask of a skinned mesh (cached on its geometry).
- * @param {import('three').SkinnedMesh} mesh
- * @returns {{kit: Uint8Array, dom: Int32Array, body: Uint32Array, kitCount: number}}
- *   kit[i] = 1 for a kit vertex; dom[i] = its dominant bone (skeleton index); body = every other vertex
- */
-export function bodyKit(mesh) {
-  const g = mesh.geometry, names = mesh.skeleton?.bones?.map((b) => b?.name || '') || [];
-  const hit = CACHE.get(g);
-  if (hit && hit.key === names.join()) return hit;
-  const P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, n = P.count;
+/** UV seams split vertices. Keep one root for each connected garment or item. */
+export function skinIslands(g) {
+  const P = g.attributes.position, n = P.count;
   // connected components over the triangles, vertices welded by position (UV / normal seams split them)
   const par = new Int32Array(n);
   for (let i = 0; i < n; i++) par[i] = i;
@@ -56,10 +48,26 @@ export function bodyKit(mesh) {
     const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2;
     join(a, b); join(a, c);
   }
+  for (let i = 0; i < n; i++) par[i] = find(i);
+  return par;
+}
+
+/**
+ * Kit mask of a skinned mesh (cached on its geometry).
+ * @param {import('three').SkinnedMesh} mesh
+ * @returns {{kit: Uint8Array, dom: Int32Array, body: Uint32Array, kitCount: number}}
+ *   kit[i] = 1 for a kit vertex; dom[i] = its dominant bone (skeleton index); body = every other vertex
+ */
+export function bodyKit(mesh) {
+  const g = mesh.geometry, names = mesh.skeleton?.bones?.map((b) => b?.name || '') || [];
+  const hit = CACHE.get(g);
+  if (hit && hit.key === names.join()) return hit;
+  const P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, n = P.count;
+  const island = skinIslands(g);
   const comp = new Map();
   const dom = new Int32Array(n);
   for (let i = 0; i < n; i++) {
-    const r = find(i);
+    const r = island[i];
     let c = comp.get(r);
     if (!c) comp.set(r, (c = { box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], bones: new Map() }));
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
@@ -78,7 +86,7 @@ export function bodyKit(mesh) {
   const kit = new Uint8Array(n), body = [];
   let kitCount = 0;
   for (let i = 0; i < n; i++) {
-    if (comp.get(find(i)).kit) { kit[i] = 1; kitCount++; } else body.push(i);
+    if (comp.get(island[i]).kit) { kit[i] = 1; kitCount++; } else body.push(i);
   }
   const out = { key: names.join(), kit, dom, body: Uint32Array.from(body), kitCount };
   CACHE.set(g, out);

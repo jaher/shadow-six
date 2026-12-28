@@ -2,7 +2,8 @@
 // existing body mesh, skinning, UV islands and draw call. Use metres for geometry.
 import * as THREE from 'three';
 import { sculptHead, profile } from './facial-relief.js';
-import { blendJoints } from './curved-mesh.js';
+import { blendJoints, curvedMesh } from './curved-mesh.js';
+import { spectacles } from './spectacles.js';
 import { neckband } from './neckband.js';
 
 const { abs, max, min }=Math;
@@ -31,8 +32,13 @@ function softenRim(g,tri,eyeY,peaks) {
     ids[i]=map.get(key);
   }
   for (let i=0;i<tri.length;i+=3) {
-    const a=points[ids[tri[i]]], b=points[ids[tri[i+1]]], c=points[ids[tri[i+2]]];
-    if (!a || !b || !c) continue;
+    // Almost every triangle belongs to the body. Skip it before a
+    // negative array lookup takes the string-property path.
+    const x=ids[tri[i]];
+    if (x<0) continue;
+    const y=ids[tri[i+1]], z=ids[tri[i+2]];
+    if (y<0 || z<0) continue;
+    const a=points[x], b=points[y], c=points[z];
     a.ring.add(b).add(c);
     b.ring.add(c).add(a);
     c.ring.add(a).add(b);
@@ -135,8 +141,38 @@ function refine(source,eye,id) {
     position.setXYZ(p.count+i,a.x,a.y,a.z);
   }
   if (peaks[0] || peaks[1]) softenRim(g,tri,eye[2],peaks);
-  if (id) sculptHead(g,eye,profile(source,eye,id),id);
+  if (id) sculptHead(g,eye,profile(source,eye,id),id,source);
   return g;
+}
+
+// Keep only the two most recent bind meshes on the CPU. A zoom cycle
+// otherwise repeats subdivision, seam welding and both expression fits.
+// Never retain a skeleton, uniform, material override or live GPU buffer.
+const recent=new Map(), details=new WeakMap();
+export function clearHeadCache() { recent.clear(); }
+
+export function fitHead(source,eye,id,lift,prepare) {
+  const saved=recent.get(source);
+  if (saved && saved.lift===lift && saved.id===id) {
+    recent.delete(source);
+    recent.set(source,saved);
+    return saved.geometry;
+  }
+  let basis=source;
+  if (prepare) {
+    const pattern=prepare(source);
+    basis=curvedMesh(pattern,lift);
+    if (basis===pattern) return;
+  }
+  const geometry=refine(basis,eye,id);
+  if (geometry===source) return;
+  // Fitting the shirt also tucks the coat underneath it. Do that only
+  // once, even when a fresh stand is attached to another wearer's bones.
+  details.set(geometry,[neckband(geometry,id,eye[2]),spectacles(geometry,eye,id)].filter(Boolean));
+  recent.delete(source);
+  recent.set(source,{geometry,lift,id});
+  if (recent.size>2) recent.delete(recent.keys().next().value);
+  return geometry;
 }
 
 // Release the patch before returning a subdivided mesh to its pool.
@@ -144,27 +180,29 @@ export function nearHead(mesh,eye,show,id) {
   const active=mounted.get(mesh);
   if (active) {
     if (show) return;
-    active.stand?.removeFromParent();
+    for (const item of active.items) item.removeFromParent();
     const {entry}=active;
     mesh.geometry=entry.source;
     if (--entry.refs===0) {
       forms.delete(entry.source);
-      entry.collar?.dispose();
-      entry.geometry.dispose();
+      for (const part of entry.kit) part.dispose();
+      if (entry.source!==entry.geometry) entry.geometry.dispose();
     }
     mounted.delete(mesh);
   } else if (show && eye) {
     const source=mesh.geometry;
     let entry=forms.get(source);
     if (!entry) {
-      const geometry=refine(source,eye,id);
-      if (geometry===source) return;
-      const collar=mesh.isSkinnedMesh ? neckband(geometry,id,eye[2]) : null;
-      forms.set(source,entry={source,geometry,collar,refs:0});
+      // Body subdivision in the pool already includes the face. Large
+      // bodies, over-budget actors and the Paris crowd fit just the head.
+      const geometry=details.has(source) ? source : fitHead(source,eye,id);
+      if (!geometry) return;
+      const kit=mesh.isSkinnedMesh ? details.get(geometry) : [];
+      forms.set(source,entry={source,geometry,kit,refs:0});
     }
     entry.refs++;
     mesh.geometry=entry.geometry;
-    mounted.set(mesh,{entry,stand:entry.collar?.attach(mesh)});
+    mounted.set(mesh,{entry,items:entry.kit.map(part=>part.attach(mesh))});
   }
 }
 

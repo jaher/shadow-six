@@ -15,6 +15,8 @@
 //  * face: the helmet no longer casts its shadow onto the face and a soft face fill lifts the eye sockets, so eyes
 //    read as eyes (not holes) under the M35 brim at close zoom.
 import * as THREE from 'three';
+import { squadHeadScale } from '../head-fit.js';
+import { LONG } from '../enemies/enemy_weapons.js';
 import { spawnEnemy } from '../enemies/enemykit.js';
 import { fnv1a, mulberry32 } from '../pipeline/variety.js';
 import { addExtras } from './squad_extras.js';
@@ -88,7 +90,7 @@ export function squadJitter(missionId, spawnId, builtHeight = 1.74) {
   return { height, heightScale, widthScale, tunic, trousers, helmet, headScale, seed: fnv1a(`${missionId}:${spawnId}:x`) };
 }
 
-function squadMaterial(mesh, j, beltY, headU, info) {
+function squadMaterial(mesh, j, beltY, headU, info, issued) {
   const must = info && info.enemy && info.enemy.facialHair === 'moustache' ? moustacheParams(mesh.geometry, info) : null;
   const base = mesh.userData.s6base || mesh.material; mesh.userData.s6base = base;
   const m = base.clone(); const prev = base.onBeforeCompile;
@@ -96,7 +98,10 @@ function squadMaterial(mesh, j, beltY, headU, info) {
     prev && prev.call(base, sh, rr);
     if (sh.uniforms.s6Cloth) sh.uniforms.s6Cloth.value.setRGB(1, 1, 1);   // enemykit's +-6 % replaced below
     sh.uniforms.s6Tunic = { value: new THREE.Color(...j.tunic) }; sh.uniforms.s6Trousers = { value: new THREE.Color(...j.trousers) };
-    sh.uniforms.s6Split = { value: beltY - 0.2 }; sh.uniforms.s6Head = headU;
+    // The coat is continuous below the belt. Change dye below its
+    // hem so the coat tails and tunic meet in the same dye.
+    const split = info.outfit === 'greatcoat' ? .25 : info.outfit === 'winter_smock' ? .55 : beltY - .2;
+    sh.uniforms.s6Split = { value: split }; sh.uniforms.s6Head = headU;
     sh.uniforms.s6Must = { value: must || new THREE.Vector4() }; sh.uniforms.s6MustOn = { value: must ? 1 : 0 };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vS6Y; varying vec3 vS6W; varying vec3 vS6P;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS6Y = position.y; vS6P = position;')
@@ -108,8 +113,22 @@ function squadMaterial(mesh, j, beltY, headU, info) {
       .replace('#include <opaque_fragment>', `{ float fd = length(vS6W - s6Head.xyz) / s6Head.w;   // face fill (key-light rig): lifts eye sockets under the brim
           outgoingLight += diffuseColor.rgb * 0.22 * (1.0 - smoothstep(0.55, 1.0, fd)); }
         #include <opaque_fragment>`);
+    if (issued) {
+      sh.uniforms.s6Paint = { value: info.headgear.type==='officer_cap' ? new THREE.Color() : new THREE.Color(...j.helmet) };
+      sh.vertexShader = 'varying vec4 vShell;\n' + sh.vertexShader
+        .replace('#include <project_vertex>', 'vShell = _mask; vS6Mask = _mask.xy*(1.-_mask.w);\n#include <project_vertex>');
+      sh.fragmentShader = 'varying vec4 vShell; uniform vec3 s6Paint;\n' + sh.fragmentShader
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          if (vShell.w > .5) {
+            diffuseColor.rgb = vShell.rgb*s6Paint;
+            normal = nonPerturbedNormal;
+            roughnessFactor = .78;
+            metalnessFactor = 0.;
+          }`)
+        .replace('#include <aomap_fragment>', 'if (vShell.w < .5) {\n#include <aomap_fragment>\n}');
+    }
   };
-  m.customProgramCacheKey = () => 's6squad2';
+  m.customProgramCacheKey = () => issued ? 's6squad-issue' : 's6squad2';
   mesh.material = m;
 }
 
@@ -122,17 +141,38 @@ export async function spawnSquadMember(E, missionId, spawn, variant, { posture =
   const beltY = info.beltZ || (info.sockets || {}).beltZ || 1.05;
   h.object.traverse(o => {
     if (!o.isMesh) return;
-    if (o.name === 'headgear') { o.castShadow = false; if ((info.headgear || {}).type === 'm35') helmetMaterial(o, j.helmet); else { o.material = o.material.clone(); o.material.color.multiply(new THREE.Color(...j.helmet)); } return; }
-    if (o.isSkinnedMesh && o.geometry.attributes._mask) squadMaterial(o, j, beltY, headU, info);
+    const issued=h._rt.issued;
+    if (o.name === 'headgear') {
+      o.castShadow = false;
+      if (issued?.detail) {
+        o.geometry=issued.tactical;
+        o.material=new THREE.MeshStandardMaterial({vertexColors:true, color:new THREE.Color(...j.helmet), roughness:.78});
+      } else if (info.headgear?.type==='m35') helmetMaterial(o, j.helmet);
+      else { o.material = o.material.clone(); o.material.color.multiply(new THREE.Color(...j.helmet)); }
+      return;
+    }
+    if (o.isSkinnedMesh && o.geometry.attributes._mask) {
+      squadMaterial(o, j, beltY, headU, info, issued && /^LOD[12]$/.test(o.name));
+    }
   });
   const hp = new THREE.Vector3(), fwd = new THREE.Vector3();
-  if (h.bones.Head) h._post.push(() => h.bones.Head.scale.set(...j.headScale));
+  j.headScale = squadHeadScale(h.parts.LOD0, info.eyeL, j.headScale);
+  // Set the bind pose too. The first weapon solve reads the eye position
+  // before the mixer finishes its first post-update.
+  if (h.bones.Head) {
+    h.bones.Head.scale.set(...j.headScale);
+    h._post.push(() => h.bones.Head.scale.set(...j.headScale));
+  }
   h._post.push(() => {   // face-fill centre: in front of the eyes, so the fill falls on the face, not the nape
     h.bones.Head.getWorldPosition(hp); fwd.set(0, 0, 1).applyQuaternion(h.object.quaternion);
     headU.value.set(hp.x + fwd.x * 0.1, hp.y + 0.07 * j.heightScale, hp.z + fwd.z * 0.1, 0.16 * j.heightScale);
   });
   if (extras) addExtras(h, j, info);
-  if (posture) installPosture(h, j);
+  if (posture) {
+    const style = installPosture(h, j);
+    // A slung rifle occupies the space where clasped hands would rest.
+    if (style.idle === 'idle_hands_back' && LONG.has(h.weaponName)) style.idle = 'fold_arms';
+  }
   h.squadJitter = j;
   return h;
 }

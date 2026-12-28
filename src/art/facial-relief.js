@@ -2,6 +2,8 @@
 // and the corresponding change of surface normal. The skinning pass picks up
 // both before moving the head, and the shared tactical mesh never changes.
 import * as THREE from 'three';
+import { fitLips, needsLipFit } from './lip-fit.js';
+import { fitLids, lidLine, lidSlope, cornerRise, overlap } from './eyelid-fit.js';
 
 const {abs,exp,max,min,sign}=Math;
 const smooth=THREE.MathUtils.smoothstep;
@@ -16,34 +18,39 @@ const builds={
   tonino:[.85,-.8,-1.1], grethe:[1.3,-1.6,-.8],
 };
 
-export function sculptHead(g,eye,feature,id) {
+export function sculptHead(g,eye,feature,id,source=g) {
   const {position:p,normal:n,_mask:mask}=g.attributes;
   const ex=abs(eye[0])*1000,ey=eye[2]*1000,ez=-eye[1]*1000;
   const nose=feature.x, lips=feature.y;
   const key=id.replace(/_burns|_disguise|_aux/,'');
   const [full,jaw,bridge]=builds[key]||[clamp((ex-30)*-.35,-1.4,1.4),.75,0];
   const scale=clamp(ex/30.5,.84,1.11);
+  const contour=needsLipFit(id);
   const tilt=Math.sin(ey*.19+ez)*.65;
   const index=g.index.array, count=p.count;
   // Packed signed bytes instead of two extra floating point morph targets.
   // The fourth lanes store the blend weights for the blinking lids and jaw.
   const delta=new THREE.Int8BufferAttribute(new Int8Array(count*4),4,true);
   const turn=new THREE.Int8BufferAttribute(new Int8Array(count*4),4,true);
-  const local=[], points=new Map();
+  const local=[], points=new Map(), lids=fitLids(source,id,delta);
+  const mouth=fitLips(source,id,contour,delta);
   const chin=measureChin(p,mask,ey,ez,lips);
-  const seal=restGap(p,n,mask,ey,ez,lips);
+  const seal=restGap(p,n,mask,ey,ez,lips,contour);
   const lift=clamp((chin-112)*.49,-5.7,7.1);
   const ease=clamp((nose-47)*.47,-4.6,4.2);
   for (let i=0;i<count;i++) {
     const u=p.getX(i)*1000,y=p.getY(i)*1000-ey,z=p.getZ(i)*1000-ez;
     if (y< -195 || y>96 || z< -141 || abs(u)>113) continue;
     const skin=mask.getX(i)>.5, side=sign(u), x=abs(u), a=x/scale;
-    const orb=bell((x-ex)/19,y/11)*smooth(z,-6,4);
-    if (!skin && (mask.getY(i)>.5 || orb<.032 || z>13)) continue;
+    if (!skin && (mask.getY(i)>.5 || z>13 || bell((x-ex)/19,y/11)*smooth(z,-6,4)<.032)) continue;
     // Use one differential across coincident UV splits, including the
     // centre of the lips and brow. Do not join the eyeball to the lid.
-    const point=[p.getX(i),p.getY(i),p.getZ(i),+skin].join(',');
+    // Head coordinates here fit in 16 bits per axis at 128 bins/mm.
+    // The bin is just a lookup key. Compare the original positions so
+    // a fine crease never welds to its neighbour. Preserve the skin bit.
+    let point=(Math.round(u*128)*65536+Math.round(y*128))*131072+Math.round(z*128)*2+(+skin);
     let h=points.get(point);
+    while (h && (h.u!==u || h.y!==y || h.z!==z)) h=points.get(point+=2);
     if (!h) {
       const front=smooth(z,-65,2);
       const down=-y,mid=smooth(down,39,104);
@@ -71,9 +78,8 @@ export function sculptHead(g,eye,feature,id) {
       // tarsal rim separately. The inner corner slopes towards the nose.
       dz-=2.48*socket;
       const lid=x-ex, arc=y+.019*lid*lid;
-      const upper=smooth(arc,-2.3,.9);
       const seated=smooth(z,-1,4.5)*(1-smooth(abs(lid),11.4,16.4));
-      let blink=0,open=0;
+      let open=0;
       if (!skin) {
         // Recess the edge of the globe behind the moving lid. The small
         // outer triangles below the globe can otherwise pierce the cheek.
@@ -83,7 +89,6 @@ export function sculptHead(g,eye,feature,id) {
         const rimUp=bell(lid/14,(arc-3.9)/1.61),rimDown=bell(lid/14,(y+5.25-.012*lid*lid)/1.93);
         dz+=(1.32*rimUp+.99*rimDown-1.16*fold)*smooth(z,-1,6);
         dy+=seated*(.016*lid-.71*rimUp+1.22*rimDown);
-        blink=seated*(1-smooth(abs(arc),5.8,12.2))*clamp((-2.64+.006*lid*lid-y+.38-.88*upper)/8,-1,.68);
         // Roll the helix around its bowl, easing into the outer lobe.
         dx+=side*(.62*ear-1.8*rim+1.43*ridge+.75*lobe);
         dz+=.91*lobe-1.05*ridge;
@@ -111,7 +116,18 @@ export function sculptHead(g,eye,feature,id) {
         const nasolabial=bell((a-18-(down-nose)*.41)/4.5,(down-nose-11)/16);
         const lipFront=smooth(z,5,17);
         const jawPart=smooth(down-seal.mid+.91*n.getY(i)-.0011*a*a,-.99,1.12);
-        dy+=(jawPart-.25)*seal.width*bell(a/21,line/14)*smooth(z,6,16);
+        dy+=(jawPart-.25)*seal.width*bell(a/21,line/14)*smooth(z,6,16)*(contour ? .95 : 1);
+        let flex=jawPart;
+        if (contour) {
+          // Opposing surface normals distinguish the lower lip even
+          // on scans whose closed lips overlap in the bind pose.
+          const lower=smooth(down-seal.mid+2.8*n.getY(i)-.0011*a*a,-1.2,1.2);
+          const gap=max(seal.relief??1.5,3*smooth(a,6,17))*bell(a/34,line/7)*smooth(z,-8,9);
+          const adjust=(.48-lower)*gap;
+          flex+=(lower-jawPart)*bell(line/6);
+          dy+=adjust;
+          dz+=.255*adjust;
+        }
         const lipRise=clamp((lips-70)*.34,-2.7,3.3);
         dy+=lipFront*(lipRise*bell(a/29,line/15)+.46*upperLip-.64*lowerLip+
           (side*tilt+.42)*bell((a-18)/8,line/6));
@@ -121,22 +137,32 @@ export function sculptHead(g,eye,feature,id) {
         dz+=throat*smooth(z,-93,-48)*(2.84*bell(a/10,(down-148)/13)
           +2.58*bell((a-29+.23*(down-133))/8));
         const release=1-smooth(a,9,26);
-        open=jawPart*smooth(z,-44,14)*(1-smooth(down,104,142))*
+        open=flex*smooth(z,-44,14)*(1-smooth(down,104,142))*
           max(.42*(1-smooth(a,22,53))*smooth(down,lips+2,lips+13),.88*release);
       }
       const v=new THREE.Vector3(dx,dy,dz).multiplyScalar(.001);
-      h={v,blink,open,base:new THREE.Vector3(),next:new THREE.Vector3()};
+      h={u,y,z,v,lid:null,open,base:new THREE.Vector3(),next:new THREE.Vector3()};
       points.set(point,h);
     }
     local[i]=h;
-    delta.setXYZW(i,h.v.x*100,h.v.y*100,h.v.z*100,h.blink);
+    delta.setXYZ(i,h.v.x*100,h.v.y*100,h.v.z*100);
+    if (mouth?.active && skin && !h.rim && abs(y+lips)<31 && abs(u)<47 && z> -40) {
+      mouth.point(i,h,a,lips,seal.mid,n.getY(i));
+    }
+    // Include a fixed border. A long triangle at the outer corner can
+    // have one stationary vertex several millimetres behind the lid.
+    if (lids.active && skin && !h.lid && abs(x-ex)<23 && abs(y)<20 && z> -17) {
+      h.lid=lids.point(+(u>0),x-ex,y,z,side*delta.getX(i)*10,delta.getY(i)*10,delta.getZ(i)*10);
+    }
   }
+  mouth?.finish(local,index);
   // Rotate the existing smooth normal by the change of local face normal,
   // preserving the authored crease normals and the smoothing across UV seams.
   const a=new THREE.Vector3(),b=a.clone(),c=a.clone(),d=a.clone(),e=a.clone(),f=a.clone();
   for (let t=0;t<index.length;t+=3) {
     const i=index[t],j=index[t+1],k=index[t+2],v=local[i],w=local[j],u=local[k];
     if (!(v&&w&&u)) continue;
+    if (v.lid && w.lid && u.lid) lids.face(v.lid,w.lid,u.lid);
     a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,j);c.fromBufferAttribute(p,k);
     d.subVectors(b,a);e.subVectors(c,a);f.crossVectors(d,e);
     v.base.add(f);w.base.add(f);u.base.add(f);
@@ -144,6 +170,7 @@ export function sculptHead(g,eye,feature,id) {
     d.subVectors(b,a);e.subVectors(c,a);f.crossVectors(d,e);
     v.next.add(f);w.next.add(f);u.next.add(f);
   }
+  lids.finish();
   const rotation=new THREE.Quaternion();
   for (let i=0;i<count;i++) {
     const h=local[i];if (!h) continue;
@@ -154,14 +181,16 @@ export function sculptHead(g,eye,feature,id) {
       else b.set(0,0,0);
     } else b.set(0,0,0);
     turn.setXYZW(i,b.x,b.y,b.z,h.open);
+    if (h.lid) lids.bind(i,h.lid);
   }
+  lids.save();
   g.setAttribute('faceShift',delta);
   g.setAttribute('faceTurn',turn);
 }
 
 // Some soldiers were exported open-mouthed. Opposed normals on the
 // inner lip surfaces give the opening independently of face scale.
-function restGap(p,n,mask,ey,ez,lips) {
+function restGap(p,n,mask,ey,ez,lips,contour) {
   let top=-Infinity,bottom=Infinity;
   for (let i=0;i<p.count;i++) {
     if (!mask.getX(i) || abs(p.getX(i))>.0035) continue;
@@ -171,6 +200,9 @@ function restGap(p,n,mask,ey,ez,lips) {
     if (n.getY(i)>.62 && y>lips-2.5) bottom=min(bottom,y);
   }
   const gap=bottom-top;
+  if (contour && gap<12 && gap> -5) {
+    return {width:max(0,gap-.94),mid:(top+bottom)/2,relief:clamp(.8-gap,0,2.6)};
+  }
   return gap<12 && gap>0 ? {width:max(0,gap-.94),mid:(top+bottom)/2} : {width:0,mid:lips};
 }
 
@@ -202,11 +234,13 @@ export function animateHead(sh,weight,clock,speech) {
     #include <begin_vertex>
     vec3 jawShift = faceShift.xyz*.010;
     vec3 qFace=vec3(abs(position.x),position.yz)*1000.-fieldEye;
-    if (abs(qFace.y)<18. && abs(qFace.x)<22. && qFace.z> -11. && faceTime>0. && faceShift.w<1.) {
+    if (abs(qFace.y)<18. && abs(qFace.x)<22. && qFace.z> -11. && faceTime>0.) {
       float phase = mod(faceTime+fract(.127*fieldEye.y)*1.71,4.63);
       float blink = smoothstep(3.5,3.577,phase)*(1.-smoothstep(3.603,3.737,phase));
-      jawShift.y += .008*faceShift.w*blink;
-      jawShift.z += .0027*blink*smoothstep(0.,.21,abs(faceShift.w));
+      vec3 rim = qFace + 1000.*jawShift*vec3(sign(position.x),1.,1.);
+      float shut = ${lidLine} + rim.x*${cornerRise} - ${overlap}*(rim.z - (${lidSlope})*rim.y);
+      float travel = (shut - rim.y)*.001;
+      jawShift.yz += vec2(1.,${lidSlope})*(travel*faceShift.w*blink);
       if (_mask.x+_mask.y<.5 && qFace.z<12.) jawShift.z-=.0026*blink;
     }
     jawShift.yz -= vec2(.0051,.0013)*mouthOpen*faceTurn.w;
@@ -220,16 +254,24 @@ export function animateHead(sh,weight,clock,speech) {
 export function profile(geometry, eye, id) {
   const {position:p, normal:n, _mask:mask} = geometry.attributes;
   let base = 0, lip = 0, count = 0;
+  // On the shortest heads both lips can lie 58–61 mm below the
+  // eyes. Require opposed normals there so the nose cannot qualify.
+  let short = 0, samples = 0, upper = false, lower = false;
   for (let i=0; i<p.count; i++) {
     if (!mask.getX(i) || Math.abs(p.getX(i))>.006) continue;
     const down = (eye[2]-p.getY(i))*1000, front = (eye[1]+p.getZ(i))*1000;
     if (front>30 && down>32 && down<59) base = Math.max(base,down);
-    if (front>16 && front<23 && down>62 && down<83 && Math.abs(n.getY(i))>.72) {
-      lip+=down;
-      count++;
+    if (front<=16 || front>=23 || down>=83 || down<=55 || abs(n.getY(i))<=.72) continue;
+    if (down>62) { lip+=down; ++count; }
+    else {
+      upper ||= n.getY(i)<0;
+      lower ||= n.getY(i)>0;
+      short+=down;
+      ++samples;
     }
   }
   const maturity = {sniper:.91,driver:.7,greenberet:.62,sapper:.86,marine:.44,
     spy:.73,civ_tram_driver:.65,prisoner_oldman:1,gilbert:1};
+  if (upper && lower && count<2) { lip=short; count=samples; }
   return new THREE.Vector3(base || 49, count ? lip/count : 72, maturity[id] ?? .46);
 }
