@@ -29,7 +29,7 @@ import { sceneSignature, geometryHashG } from '../../world/placement-visual.js';
 
 export { FX_LAYER };
 import { makeWaterMaterial, TIME_LOOP } from './material.js';
-import { dryHullUniforms, packDryHulls } from './hulls.js';
+import { dryHullUniforms, packDryHulls, MAX_DRY_HULLS, CALM, recordHullPoses, hullMotion } from './hulls.js';
 /**
  * Sun glint (material.js): the unresolved-glint sheen is soft-capped at SUN_SHEEN_CAP x the sun (2x on the sea), and a
  * sparkle facet that mirrors the sun shines SUN_GLITTER x Fresnel x the sun (~6 HDR at the 40° mirror angle). The
@@ -87,11 +87,8 @@ function skyIrradiance(tex) {
   return out.multiplyScalar(Math.PI / wsum); // E = pi * <L cos>/<cos>... (irradiance)
 }
 
-/**
- * Orthographic camera: make its near clip plane the world plane y = h (keeps y > h) with a depth range of `range` m from
- * it. Depth stays affine and increasing along every view ray (same visibility order); x/y rows are untouched.
- */
-const _clipPlane = new THREE.Plane();
+const _clipPlane = new THREE.Plane(), _clipUp = new THREE.Vector3(0, 1, 0);
+const _planeRow = new THREE.Vector4(), _farCorner = new THREE.Vector4();
 const _vp = new THREE.Matrix4(), _vpInv = new THREE.Matrix4(), _wb = new THREE.Box3(), _wp = new THREE.Vector3(), _wd = new THREE.Vector3();
 const _jp = new THREE.Vector3(), _jq = new THREE.Quaternion();
 /** Bilinear read of channel `c` (stride `st`) at cell k0 (row width rx), fractions tx / tz: sample()'s formula. */
@@ -100,12 +97,52 @@ function bilerp(arr, st, c, k0, rx, tx, tz) {
 }
 /** Mirror levels drawn in turn: each texture covers this much NDC past the screen edges (5 % of the width each side). */
 const MIRROR_PAD = 0.1;
+const _mirrorFrustum = new THREE.Frustum();
+// The first M03 body is the river. Keep it while it is in the padded
+// view, and give its target to the reservoir only once the river leaves.
+// Use the same distance for entering and leaving so the blend is stable.
+function mirrorGap(b, key, cam) {
+  if (cam.isPerspectiveCamera && cam.matrixWorld.elements[13] <= key + .05) return Infinity;
+  const g = b.mesh.geometry;
+  if (!g) return -Infinity;
+  if (!g.boundingBox) g.computeBoundingBox();
+  b.mesh.updateWorldMatrix(true, false);
+  _wb.copy(g.boundingBox).applyMatrix4(b.mesh.matrixWorld);
+  const s = 1 / (1 + MIRROR_PAD);
+  _vp.makeScale(s, s, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+  const { min, max } = _wb;
+  let gap = -Infinity;
+  // Measure how far the closest edge lies outside the padded frustum.
+  for (const p of _mirrorFrustum.setFromProjectionMatrix(_vp).planes) {
+    const n = p.normal;
+    _wp.set(n.x < 0 ? min.x : max.x, n.y < 0 ? min.y : max.y, n.z < 0 ? min.z : max.z);
+    gap = Math.max(gap, -p.distanceToPoint(_wp));
+  }
+  return gap;
+}
+
+/** Clip the mirror to y >= h in world space without changing projected UVs. */
 function obliqueNear(cam, h, range) {
   cam.updateMatrixWorld();
-  _clipPlane.set(new THREE.Vector3(0, 1, 0), -h).applyMatrix4(cam.matrixWorldInverse);
-  const n = _clipPlane.normal, k = 2 / Math.max(1, range), e = cam.projectionMatrix.elements;
-  e[2] = n.x * k; e[6] = n.y * k; e[10] = n.z * k; e[14] = _clipPlane.constant * k - 1;
+  _clipPlane.set(_clipUp, -h).applyMatrix4(cam.matrixWorldInverse);
+  const n = _clipPlane.normal, d = _clipPlane.constant, e = cam.projectionMatrix.elements;
+  if (cam.isPerspectiveCamera) {
+    // WebGL near is z + w = 0. Map the water plane there while keeping
+    // the opposite far corner at z = w. Skip a reservoir above the eye
+    // or a lens that cannot see the plane, rather than reversing depth.
+    const row = _planeRow.set(n.x, n.y, n.z, d);
+    const q = _farCorner.set(Math.sign(n.x) || 1, Math.sign(n.y) || 1, 1, 1).applyMatrix4(cam.projectionMatrixInverse);
+    const span = row.dot(q);
+    if (d >= -1e-7 || span <= 1e-7) return false;
+    row.multiplyScalar(2 / span);
+    e[2] = row.x - e[3]; e[6] = row.y - e[7]; e[10] = row.z - e[11]; e[14] = row.w - e[15];
+  } else {
+    // Orthographic depth is affine in height above the surface.
+    const k = 2 / Math.max(1, range);
+    e[2] = n.x * k; e[6] = n.y * k; e[10] = n.z * k; e[14] = d * k - 1;
+  }
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  return true;
 }
 
 export class WaterSystem {
@@ -196,7 +233,7 @@ export class WaterSystem {
     // the camera moving before the next reflection samples this frame's shadow map
     if (Array.isArray(eng.shadowViews)) {
       const out = [];
-      const views = () => { out.length = 0; for (const R of this.reflections.values()) if (R.cam) out.push(R.view ||= { camera: R.cam, pad: 3 }); return out; };
+      const views = () => { out.length = 0; for (const R of this.reflections.values()) if (R.cam && R.drawn) out.push(R.view ||= { camera: R.cam, pad: 3 }); return out; };
       eng.shadowViews.push(views);
       this._unviews = () => { const i = eng.shadowViews.indexOf(views); if (i >= 0) eng.shadowViews.splice(i, 1); };
     }
@@ -302,7 +339,7 @@ export class WaterSystem {
   }
 
   /** addBody's work (a sliced job): `cap` = its bed capture when already made, else captured here. */
-  *_addBodyG(o, cap) {
+  *_addBodyG(o, cap, body = {}) {
     const type = o.type || 'lake';
     const level = o.level ?? 0;
     const P = { ...WATER_PRESETS[o.preset || o.look || (type === 'sea' ? 'sea' : type)] || WATER_PRESETS.lake };
@@ -330,6 +367,7 @@ export class WaterSystem {
       refrStrength: v(o.refraction ?? 0.035), roughness: v(o.roughness ?? P.roughness), sssStrength: v(o.sss ?? P.sss),
       foamScale: v(o.foamScale ?? 3.5), shoreFoamDepth: v(o.shoreFoamDepth ?? (type === 'sea' ? 0.5 : 0.15)), shoreFoam: v(o.shoreFoam ?? (type === 'sea' ? 1 : type === 'river' ? 0.35 : 0.5)), foamAmount: v(o.foam ?? 1), sheen: v(o.sheen ?? P.sheen ?? 1), iceWidth: v(o.frozen ? 1e4 : (o.ice || 0)),
       reflUnbias: v(o.reflUnbias ? 1 : 0),
+      hullMoved: v(false), hullWarp: v(Array.from({ length: MAX_DRY_HULLS }, () => new THREE.Vector4())),
       reflDistort: v(o.reflDistort ?? 0.06), maskCut: v(o.mask ? (o.maskCut ?? -0.35) : -1e9), fadeDepth: v(o.fadeDepth ?? 0.06),
       iceFree: v(Array.from({ length: 4 }, (_, k) => { const f = o.iceFree?.[k]; return f ? new THREE.Vector3(f.x, f.z, f.r) : new THREE.Vector3(0, 0, 0); })),
       calmRect: v(Array.from({ length: 4 }, (_, k) => { const f = o.calm?.[k]; return f ? new THREE.Vector4(f[0], f[1], f[2], f[3]) : new THREE.Vector4(0, 0, 0, 0); })),
@@ -342,7 +380,15 @@ export class WaterSystem {
     mesh.name = 'water:' + type;
     mesh.renderOrder = type === 'sea' ? 0 : 1;
     this.waterScene.add(mesh);
-    const body = { o: { ...o, type, level }, mesh, uniforms, bake, level };
+    // A preset switch rebuilds the GPU resources in place. The game adapter
+    // keeps the body handle, and dam drainage moves it relative to the original
+    // bed capture. Rebaking at the lowered level would apply the drop twice.
+    if (body.mesh) {
+      mesh.visible = body.mesh.visible;
+      mesh.position.copy(body.mesh.position);
+      uniforms.level.value = body.level;
+    }
+    Object.assign(body, { o: { ...o, type, level }, mesh, uniforms, bake, level: uniforms.level.value });
     this.bodies.push(body);
     this._syncRippleEnv();
     return body;
@@ -535,9 +581,33 @@ export class WaterSystem {
 
   /**
    * Hulls to keep dry this frame (art/water/hulls.js dryHullOf() results): the water is not drawn inside their
-   * waterline plans. Call before the render; the nearest MAX_DRY_HULLS to the view centre are kept.
+   * waterline plans. Call before rendering. Keep the nearest visible hulls when the shader slots fill.
    */
-  setDryHulls(list = []) { const c = this._viewCentre; return packDryHulls(list, this.shared, c?.x ?? 0, c?.z ?? 0); }
+  setDryHulls(list = []) {
+    if (list.length > MAX_DRY_HULLS && this.camera?.isCamera) {
+      // Paris has fourteen skiffs plus the launch. _viewCentre still belongs
+      // to the previous frame and can leave a newly visible boat flooded.
+      const cam = this.camera, level = this.bodies[0]?.level ?? 0;
+      cam.updateMatrixWorld();
+      const view = (this._dryView ||= new THREE.Frustum());
+      const sphere = (this._drySphere ||= new THREE.Sphere());
+      const shown = (this._dryShown ||= []);
+      view.setFromProjectionMatrix(_vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      shown.length = 0;
+      for (const b of list) {
+        const p = b.plan, pad = CALM[1] + 1; // still water and one more wave vertex
+        sphere.center.set(b.x, level, b.z);
+        sphere.radius = Math.hypot(p.b + pad, Math.max(p.aF, p.aA) + pad);
+        if (view.intersectsSphere(sphere)) shown.push(b);
+      }
+      const eye = _jp.setFromMatrixPosition(cam.matrixWorld);
+      const dir = _wd.set(0, 0, -1).transformDirection(cam.matrixWorld);
+      if (cam.isOrthographicCamera && dir.y < -.001) eye.addScaledVector(dir, (level - eye.y) / dir.y);
+      return packDryHulls(shown, this.shared, eye.x, eye.z);
+    }
+    const c = this._viewCentre;
+    return packDryHulls(list, this.shared, c?.x ?? 0, c?.z ?? 0);
+  }
 
   _syncRippleEnv() { this.ripples.setBodies(this.bodies.filter((b) => b.mesh.visible).map((b) => ({ texture: b.bake.texture, bounds: b.bake.bounds }))); }
 
@@ -592,6 +662,9 @@ export class WaterSystem {
 
   _frameUniforms(readBuffer, depthTex) {
     const s = this.shared, c = this.camera;
+    if (this.Q.reflEvery > 1 && s.dryN.value) {
+      for (const b of this.bodies) hullMotion(b.uniforms, this.reflections.get(b._mirrorLevel));
+    }
     s.sceneColor.value = readBuffer.texture; s.sceneDepth.value = depthTex || readBuffer.depthTexture;
     s.resolution.value.set(readBuffer.width, readBuffer.height);
     s.projInv.value.copy(c.projectionMatrixInverse); s.camWorld.value.copy(c.matrixWorld); s.viewMat.value.copy(c.matrixWorldInverse);
@@ -833,6 +906,43 @@ export class WaterSystem {
 
   _renderReflections() {
     const Q = this.Q, r = this.renderer, cam = this.camera;
+    // A draining reservoir changes the centimetre key every few frames.
+    // Index all visible surfaces before reusing any image. Even with the
+    // same set of heights, two bodies can swap levels and mirror windows.
+    const used = (this._mirrorLevels ||= []), spare = (this._mirrorSpare ||= []);
+    used.length = 0;
+    let choose = false;
+    if (Q.reflection === 1) {
+      for (let i = 1; i < this.bodies.length; i++) if (this.bodies[i].level !== this.bodies[0].level) { choose = true; break; }
+    }
+    let changed = false, strength = 1;
+    for (const b of this.bodies) {
+      let key = b.o.reflect === false || !b.mesh.visible ? null : Math.round(b.level * 100) / 100;
+      if (choose && key !== null && !used.length) {
+        const gap = mirrorGap(b, key, cam);
+        if (gap > (b._mirrorLevel === null ? -.4 : 0)) {
+          // The reservoir can still fill the screen at the handoff. Ease
+          // its borrowed mirror into the sky lookup before changing owners.
+          strength = Math.min(strength, THREE.MathUtils.smoothstep(gap, 0, 6));
+          key = null;
+        }
+      }
+      if (key !== null && !used.includes(key)) {
+        if (used.length < Q.reflection) used.push(key);
+        else key = null;
+      }
+      if (b._mirrorLevel !== key) { b._mirrorLevel = key; changed = true; }
+    }
+    // Keep dormant targets out of both the live map and the shadow views.
+    // Recycle on a split or a new level. Active + spare never exceeds the
+    // preset's limit, even if the surfaces repeatedly meet and separate.
+    for (const [key, mirror] of this.reflections) {
+      if (used.includes(key)) continue;
+      this.reflections.delete(key);
+      mirror.drawn = false;
+      spare.push(mirror);
+      changed = true;
+    }
     // perf review (art integration 2): the mirror is a second full scene render (~2 ms CPU on M3). With a still
     // camera it is refreshed every `reflEvery` frames; the stored reflMatrix keeps the old texture registered.
     // (the still-camera test on the matrices' numbers: a joined string of them every frame was garbage)
@@ -840,17 +950,13 @@ export class WaterSystem {
     let still = K[16] === p0;
     for (let i = 0; i < 16 && still; i++) still = K[i] === me[i];
     this._reflN = (this._reflN || 0) + 1;
-    if (every > 1 && this._reflN % every !== 0 && still && this._reflKeyed && this.reflections.size) return;
+    if (!changed && every > 1 && this._reflN % every !== 0 && still && this._reflKeyed && this.reflections.size) return;
     for (let i = 0; i < 16; i++) K[i] = me[i];
     K[16] = p0; this._reflKeyed = true;
-    const levels = [];
     for (const b of this.bodies) {
       b.uniforms.reflEnabled.value = 0;
-      if (b.o.reflect === false || !b.mesh.visible) continue;
-      const key = Math.round(b.level * 100) / 100;
-      if (!levels.includes(key)) levels.push(key);
+      if (b._mirrorLevel === null) b.uniforms.reflTex.value = null;
     }
-    const used = levels.slice(0, Q.reflection);
     if (!used.length) return;
     // mirror levels under a moving camera (quality with reflEvery > 1): one level redrawn per frame in turn (one level
     // alone: every `every` frames), each texture drawn a little past the screen edge (MIRROR_PAD) so the next frame's
@@ -858,14 +964,20 @@ export class WaterSystem {
     // (one level alone: redrawn every `every` frames the same way — the still camera's rule above, for a camera on the move)
     const multi = every > 1, pad = multi ? MIRROR_PAD : 0;
     const jump = multi ? this._viewJump(cam) : true;
-    const slot = this._reflN % Math.max(every, used.length);
-    const turn = multi && !jump && used.every((l) => this.reflections.get(l)?.drawn) ? (slot < used.length ? used[slot] : NaN) : null;
+    // A still eye skips odd frames before reaching this point. Advancing
+    // multiple levels on the frame index would starve the upper M03 basin.
+    let slot = this._reflN % every;
+    if (multi && used.length > 1) {
+      this._levelTurn = ((this._levelTurn || 0) + 1) % used.length;
+      slot = this._levelTurn;
+    }
+    const turn = multi && !changed && !jump && used.every((l) => this.reflections.get(l)?.drawn) ? (slot < used.length ? used[slot] : NaN) : null;
     // the world render allocates the sun's shadow map: before its first frame the mirrored render would bind a
     // non-depth placeholder to the shadow samplers (GL sampler-type mismatch) — skip that one frame
     const sun = this.opts.sun || (this.engine && this.engine.sun);
     if (sun && sun.castShadow && r.shadowMap.enabled && !sun.shadow.map) return;
     const size = r.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(Q.reflScale).floor();
-    const prevTarget = r.getRenderTarget(), prevClip = r.clippingPlanes, prevAuto = r.shadowMap.autoUpdate;
+    const prevTarget = r.getRenderTarget(), prevAuto = r.shadowMap.autoUpdate;
     const prevBg = this.scene.background, prevAlpha = r.getClearAlpha(), prevCC = r.getClearColor(new THREE.Color());
     r.shadowMap.autoUpdate = false;
     this.scene.background = null;
@@ -873,27 +985,33 @@ export class WaterSystem {
     for (const level of used) {
       if (turn !== null && level !== turn) {
         // (its last texture stays: re-enabled with the matrix it was drawn with)
-        for (const b of this.bodies) if (Math.round(b.level * 100) / 100 === level && b.o.reflect !== false) b.uniforms.reflEnabled.value = 1;
+        for (const b of this.bodies) if (b._mirrorLevel === level) b.uniforms.reflEnabled.value = strength;
         continue;
       }
       let R = this.reflections.get(level);
       if (!R) {
-        R = { rt: new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 0 }), cam: cam.clone(), matrix: new THREE.Matrix4() };
+        R = spare.pop() || { rt: new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 0 }), cam: null, matrix: new THREE.Matrix4() };
         this.reflections.set(level, R);
       }
       if (R.rt.width !== size.x || R.rt.height !== size.y) R.rt.setSize(size.x, size.y);
-      // mirror the camera about the plane y = level (re-clone if camera type switched between ortho & perspective!)
-      if (R.cam.type !== cam.type) R.cam = cam.clone();
-      const rc = R.cam; rc.copy(cam);
+      // CameraRig retains an OrthographicCamera by identity even when it
+      // carries a perspective lens. type and clone() are stale during zoom.
+      const rc = R.cam = cam.isPerspectiveCamera
+        ? (R.perspective ||= new THREE.PerspectiveCamera())
+        : (R.ortho ||= new THREE.OrthographicCamera());
+      if (R.view) R.view.camera = rc;
+      if (rc.isPerspectiveCamera) {
+        THREE.Camera.prototype.copy.call(rc, cam, false);
+        rc.near = cam.near; rc.far = cam.far; rc.zoom = cam.zoom; rc.fov = cam.fov; rc.aspect = cam.aspect;
+      } else rc.copy(cam, false);
       const p = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
       const fwd = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld);
       const up = new THREE.Vector3(0, 1, 0).transformDirection(cam.matrixWorld);
       const target = p.clone().add(fwd);
       p.y = 2 * level - p.y; target.y = 2 * level - target.y; up.y = -up.y;
       rc.position.copy(p); rc.up.copy(up); rc.lookAt(target); rc.updateMatrixWorld(true);
-      if (rc.isPerspectiveCamera || rc.isOrthographicCamera) rc.projectionMatrix.copy(cam.projectionMatrix), rc.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
       R.matrix.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(rc.projectionMatrix).multiply(rc.matrixWorldInverse);
-      // keep only what lies above y = level - 0.05. Orthographic game camera: the mirror projection's near plane IS that
+      // keep only what lies above y = level - 0.05. For both lenses the mirror projection's near plane IS that
       // plane (oblique depth row, still monotonic along every view ray), so nothing below it is drawn and the frustum
       // culls it. A global clipping plane did the same per fragment but switched every material to its clipped
       // program variant and back in the main pass, every reflection frame (three re-derives the program each switch).
@@ -910,22 +1028,25 @@ export class WaterSystem {
       // (~700 m) leaves surfaces a few cm apart in height on one depth step in the mirror, where a depth-only change
       // re-rolls them — LIGHTS OUT e06 verifier r2: its searchlight tower's reflection. A mission whose tallest
       // reflected thing stands well under that opts into a tighter range: opts.mirrorRange, mission.water.mirrorRange)
-      if (rc.isOrthographicCamera) obliqueNear(rc, level - 0.05, this.opts.mirrorRange > 0 ? this.opts.mirrorRange : rc.far - rc.near);
-      else r.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -(level - 0.05))];
+      if (!obliqueNear(rc, level - 0.05, this.opts.mirrorRange > 0 ? this.opts.mirrorRange : rc.far - rc.near)) {
+        R.drawn = false;
+        continue;
+      }
       R.rt.viewport.set(win.x, win.y, win.w, win.h); R.rt.scissor.copy(R.rt.viewport); R.rt.scissorTest = true;
       r.setRenderTarget(R.rt); r.clear();
       const culled = this._reflectCull();
       const reach = cam?.isPerspectiveCamera ? null : this._mirrorReach(level, win, pad);
       if (reach) withExtraCull(reach, () => r.render(this.scene, rc));
       else r.render(this.scene, rc);
+      if (multi) recordHullPoses(R, this.shared);
       for (const o of culled) o.visible = true;
       R.rt.viewport.set(0, 0, R.rt.width, R.rt.height); R.rt.scissor.copy(R.rt.viewport); R.rt.scissorTest = false;
       if (rc.view) { rc.clearViewOffset(); rc.projectionMatrix.copy(cam.projectionMatrix); rc.projectionMatrixInverse.copy(cam.projectionMatrixInverse); }
-      for (const b of this.bodies) if (Math.round(b.level * 100) / 100 === level && b.o.reflect !== false) {
-        b.uniforms.reflTex.value = R.rt.texture; b.uniforms.reflMatrix.value.copy(R.matrix); b.uniforms.reflEnabled.value = 1;
+      for (const b of this.bodies) if (b._mirrorLevel === level) {
+        b.uniforms.reflTex.value = R.rt.texture; b.uniforms.reflMatrix.value.copy(R.matrix); b.uniforms.reflEnabled.value = strength;
       }
     }
-    r.clippingPlanes = prevClip; r.shadowMap.autoUpdate = prevAuto; this.scene.background = prevBg;
+    r.shadowMap.autoUpdate = prevAuto; this.scene.background = prevBg;
     r.setClearColor(prevCC, prevAlpha); r.setRenderTarget(prevTarget);
   }
 
@@ -975,8 +1096,12 @@ export class WaterSystem {
     this._disposeInternals();
     this.qualityName = name; this.Q = WATER_QUALITY[name];
     this._build();
-    const old = this.bodies.slice(); this.bodies = [];
-    for (const b of old) { this.waterScene.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh.material.dispose(); b.bake.texture.dispose(); b.bake.texture2.dispose(); this.addBody(b.o); }
+    const old = this.bodies.splice(0);
+    for (const b of old) {
+      this.waterScene.remove(b.mesh);
+      b.mesh.geometry.dispose(); b.mesh.material.dispose(); b.bake.texture.dispose(); b.bake.texture2.dispose();
+      runSync(this._addBodyG(b.o, undefined, b));
+    }
   }
 
   /** Tweak spectra at runtime, e.g. setSea({ wind: 14, chop: 1.6 }) for a storm. */
@@ -988,6 +1113,12 @@ export class WaterSystem {
     this.detailOcean.dispose(); this.seaOcean && this.seaOcean.dispose(); this.ripples.dispose(); this.caustics && this.caustics.dispose();
     for (const R of this.reflections.values()) R.rt.dispose();
     this.reflections.clear();
+    this._masks = null; this._reach?.clear();
+    this._lastView = null; this._reflKeyed = this._mirrorDue = false;
+    if (this._mirrorSpare) {
+      for (const R of this._mirrorSpare) R.rt.dispose();
+      this._mirrorSpare.length = 0;
+    }
   }
 
   dispose() {

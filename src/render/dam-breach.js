@@ -6,7 +6,7 @@
  * segments, they should be aligned"):
  * - the funnel on the reservoir: flow lines converging on the slot's mouth (the lake drawn towards the breach);
  * - the slot, the full width between its cheeks: a fast surface bending down from the reservoir's level to the lip,
- *   torn white round the pier stubs hanging into it;
+ *   torn white against the two surviving side piers;
  * - the column: over the brink and down the broken face, a thick sheet clinging to the face's own profile (plumb, then
  *   battered out to the waterline), with side walls back to the concrete; it curves out at its foot into the pool;
  * - the river: the same surface carried on along the river's centreline, widening to the banks, a churning boil where the
@@ -31,8 +31,8 @@ import { createDamSpray } from './dam-water-spray.js';
 /**
  * The slot blown through dam_arch_destroyed, in the dam frame (u along the crest, v downstream, y world) as the model
  * stands at the M3 dam (elev 7): the cheeks' faces at |u| `hw` from their upstream ends (`vMouth`) to the downstream
- * face (`vLip`); its floor a V down to `yFloor` (under the tailwater); the pier stubs hang into it from the deck down to
- * y ~3.7 (centre: |u| < 0.25, v -1 … 3; sides: |u| 1.75 … 2.25, v 1.5 … 3.1). `vEdge`: where the reservoir's own
+ * face (`vLip`). Its floor drops to `yFloor` below the tailwater. The centre divider goes with the deck.
+ * The two side piers meet the cheeks at |u| 1.75 … 2.25, v 1.5 … 3.1, down to y ~3.7. `vEdge` marks where the reservoir's
  * water surface ends inside the slot — its polygon stops at the upstream face's arc (v -0.97 at u 0), but near a bank
  * the body's mask is the continuous shore field (art/water/bake.js), which runs on over the tailwater cells under the
  * deck: the drawn surface reaches ~1.5 m further (measured on screen). The flow stays on top of it up to there.

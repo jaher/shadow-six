@@ -54,6 +54,8 @@ export const HULL_PLANS = Object.freeze({
   raft: { aF: 1.1, aA: 1.16, b: 0.46, pu: 5.7, pv: 2.5, under: 0.09 },
   rowboat: { aF: 1.74, aA: 1.74, b: 0.475, pu: 2, pv: 1, z0: -0.1, z1: 0.25, aLo: 1, aHi: 0.6, bLo: 1.4, bHi: 0.72, under: 0.22 },
   patrolboat: { aF: 5.6, aA: 6.6, b: 1.3, pu: 2.5, pv: 1.5 },
+  // Paris replacement launch, 5 cm below its origin. The widest station is aft.
+  parisLaunch: { aF: 6.9, aA: 2.86, b: 1.13, pu: 3.2, pv: 1.1, dz: -2 },
   fishing_boat: { aF: 5.6, aA: 5.6, b: 1.75, pu: 2.2, pv: 1.5 },
 });
 
@@ -80,7 +82,14 @@ const _p = new THREE.Vector3(), _m = new THREE.Matrix4();
  */
 export function dryHullOf(v, out = null) {
   if (!v || v.def?.kind !== 'boat' || v.destroyed || v.alive === false) return null;
-  const m = v.model, plan = m?.library ? HULL_PLANS[m.libType] : null;
+  const m = v.model;
+  // A mission can replace the library hull after loading. Follow the visible
+  // object's transform, including its offset from the hidden original.
+  if (m?.displayHull) {
+    const { object3d, plan } = m.displayHull;
+    return m.root?.visible && object3d.visible ? dryHullOfObject(object3d, plan, out, plan.dz) : null;
+  }
+  const plan = m?.library ? HULL_PLANS[m.libType] : null;
   const o = plan && m.isReady ? m.visual?.object3d : null;
   if (!o || !m.root?.visible) return null;
   return dryHullOfObject(o, plan, out);
@@ -96,7 +105,7 @@ export function dryHullOfObject(o, plan, out = null, dz = 0) {
   (d.inv ||= new THREE.Matrix4()).copy(o.matrixWorld);
   if (dz) d.inv.multiply(_m.makeTranslation(0, 0, dz));
   d.inv.invert();
-  d.plan = plan;
+  d.plan = plan; d.hullId = o.id;
   _p.set(0, 0, dz).applyMatrix4(o.matrixWorld); d.x = _p.x; d.z = _p.z;
   return d;
 }
@@ -118,14 +127,17 @@ const reach = (P) => Math.max(...[P.z0 ?? 0, P.z1 ?? 0].map((z) => { const [aF, 
 export function packDryHulls(list, U, cx = 0, cz = 0) {
   const L = list.length > MAX_DRY_HULLS ? list.slice().sort((p, q) => Math.hypot(p.x - cx, p.z - cz) - Math.hypot(q.x - cx, q.z - cz)) : list;
   const n = Math.min(MAX_DRY_HULLS, L.length);
+  const poses = (U.dryM.poses ||= []);
   for (let k = 0; k < n; k++) {
     const d = L[k], P = d.plan;
+    poses[k] = d;
     U.dryM.value[k].copy(d.inv);
     U.dryA.value[k].set(P.aF, P.aA, P.b, P.reach ?? reach(P));
     U.dryB.value[k].set(P.pu, P.pv, P.z0 ?? 0, P.z1 ?? 0);
     U.dryC.value[k].set(P.aLo ?? 0, P.aHi ?? 0, P.bLo ?? 0, P.bHi ?? 0);
     U.dryU.value[k] = P.under ?? 1e3;
   }
+  poses.length = n;
   U.dryN.value = n;
   return n;
 }
@@ -135,6 +147,43 @@ export function dryHullUniforms() {
   const arr = (f) => Array.from({ length: MAX_DRY_HULLS }, f);
   return { dryM: { value: arr(() => new THREE.Matrix4()) }, dryA: { value: arr(() => new THREE.Vector4()) },
     dryB: { value: arr(() => new THREE.Vector4()) }, dryC: { value: arr(() => new THREE.Vector4()) }, dryU: { value: arr(() => 1e3) }, dryN: { value: 0 } };
+}
+
+// Cached mirrors can be one frame older than the hull cut. Record only
+// waterline poses, keyed by object id so a change of visible slots is safe.
+export function recordHullPoses(mirror, shared) {
+  const prev = (mirror.hulls ||= []), live = shared?.dryM?.poses;
+  mirror.hullCount = live?.length || 0;
+  for (let i = 0; i < mirror.hullCount; i++) {
+    const p = live[i], a = (prev[i] ||= {});
+    a.id = p.hullId; a.x = p.x; a.z = p.z;
+    a.sin = p.inv.elements[2]; a.cos = p.inv.elements[10];
+  }
+}
+
+/** Rigid XZ transform back into the hull's last reflected pose, minus identity. */
+export function hullMotion(uniforms, mirror) {
+  const prev = mirror?.hulls, live = uniforms.dryM.poses;
+  let moved = false;
+  for (let i = 0; i < live.length; i++) {
+    const p = live[i], r = uniforms.hullWarp.value[i].set(0, 0, 0, 0);
+    if (p.hullId == null || !prev) continue;
+    for (let j = 0; j < mirror.hullCount; j++) {
+      const a = prev[j];
+      if (a.id !== p.hullId) continue;
+      const x = p.inv.elements[2], z = p.inv.elements[10];
+      if (x === a.sin && z === a.cos && a.x === p.x && a.z === p.z) break;
+      const k = Math.hypot(x, z) * Math.hypot(a.sin, a.cos);
+      if (k < 1e-6) break;
+      const c = (x * a.sin + z * a.cos) / k, s = (z * a.sin - x * a.cos) / k;
+      // No stretching a stale image through a teleport or an asset swap.
+      if (c < .94 || Math.hypot(a.x - p.x, a.z - p.z) > 1.5) break;
+      r.set(c - 1, s, a.x - c * p.x - s * p.z, a.z + s * p.x - c * p.z);
+      moved = true;
+      break;
+    }
+  }
+  uniforms.hullMoved.value = moved;
 }
 
 /** GLSL: dryHull(world position) — true inside a cut-out hull plan (layout: packDryHulls). */
@@ -156,14 +205,22 @@ bool dryHull(vec3 wp){
   return false;
 }
 // calm water round a hull (vertex stage): 1 within ${CALM[0]} m of its waterline box, 0 beyond ${CALM[1]} m
-float dryCalm(vec3 wp){
+uniform vec4 hullWarp[${MAX_DRY_HULLS}];
+uniform bool hullMoved;
+float dryCalm(vec3 wp, out vec2 drift){
   float c = 0.0;
+  drift = vec2(0.);
   for (int i = 0; i < ${MAX_DRY_HULLS}; i++) {
     if (i >= dryN) break;
     vec3 p = (dryM[i]*vec4(wp, 1.0)).xyz;
     vec2 q = abs(p.xz) - vec2(dryA[i].z, p.z >= 0.0 ? dryA[i].x : dryA[i].y);
     float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-    c = max(c, 1.0 - smoothstep(${CALM[0].toFixed(2)}, ${CALM[1].toFixed(2)}, sd));
+    float weight = 1.0 - smoothstep(${CALM[0].toFixed(2)}, ${CALM[1].toFixed(2)}, sd);
+    if (hullMoved && weight > c) {
+      vec4 w = hullWarp[i];
+      drift = (w.x * wp.xz + w.y * vec2(wp.z, -wp.x) + w.zw) * weight;
+    }
+    c = max(c, weight);
   }
   return c;
 }`;

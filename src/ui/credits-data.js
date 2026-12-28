@@ -209,10 +209,10 @@ export const CREDITS_SECTIONS = [
     "MIT"
    ],
    [
-    "assets/water/foam2.png (lace foam / fbm mask / noise channels, generated procedurally)",
-    "this project (water R&D tools)",
-    "project contributors",
-    "CC0"
+    "assets/water/foam2.png (foam, wind, turbulence and ice relief)",
+    "Higgsfield surface studies and the project's CC0 procedural water map, packed by docs/materials/river.py",
+    "SHADOW SIX contributors",
+    "generated for this project"
    ],
    [
     "assets/terrain/bark_.jpg (tree bark atlas)",

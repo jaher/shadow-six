@@ -35,7 +35,7 @@ vec2 surf(float depth, float t){
 
 export const WATER_VS = /* glsl */`
 ${COMMON}
-out vec3 vWorld; out vec2 vXZ; out vec4 vBody; out float vSurfFoam; out vec3 vViewPos;
+out vec3 vWorld; out vec2 vXZ; out vec4 vBody; out float vSurfFoam; out float vViewZ, vWaveWeight; out vec2 vHullShift;
 void main(){
   vec4 wp = modelMatrix*vec4(position, 1.0);
   vec2 xz = wp.xz;
@@ -49,11 +49,14 @@ void main(){
   }
   vec2 s = surf(body.a, time);
   d.y += s.x;
-  if (dryN > 0) d *= 1.0 - dryCalm(wp.xyz); // still water round floating hulls (art/water/hulls.js)
+  // Share this frame's hull footprint with the mirror, including pitch and turn.
+  vHullShift = vec2(0.);
+  vWaveWeight = dryN > 0 ? 1.0 - dryCalm(wp.xyz, vHullShift) : 1.0;
+  d *= vWaveWeight;
   // interactive ripples feed the normals only (fragment shader): no vertex aliasing on the 0.75 m grid
   wp.xyz += d;
   vWorld = wp.xyz; vXZ = xz; vBody = body; vSurfFoam = s.y;
-  vec4 mv = viewMatrix*wp; vViewPos = mv.xyz;
+  vec4 mv = viewMatrix*wp; vViewZ = mv.z;
   gl_Position = projectionMatrix*mv;
 }`;
 
@@ -61,7 +64,7 @@ export const WATER_FS = /* glsl */`
 ${COMMON}
 #include <packing>
 ${WIND_GLSL}
-in vec3 vWorld; in vec2 vXZ; in vec4 vBody; in float vSurfFoam; in vec3 vViewPos;
+in vec3 vWorld; in vec2 vXZ; in vec4 vBody; in float vSurfFoam; in float vViewZ, vWaveWeight; in vec2 vHullShift;
 uniform sampler2D bodyTex2, nrmA, nrmB, detailTex, foamTex, causticsTex, sceneColor, sceneDepth, reflTex, envTex;
 uniform sampler2DShadow sunShadow; uniform mat4 sunShadowMat; uniform float shadowOn, shadowBias; uniform vec2 shadowTexel;
 uniform vec2 resolution; uniform mat4 projInv, camWorld, reflMatrix, viewMat;
@@ -259,14 +262,32 @@ void main(){
   vec3 tA = normalize(vec3(vh.x, 0.0, vh.y)), tB = vec3(-tA.z, 0.0, tA.x);
   vec3 Ns[3]; Ns[0] = N; Ns[1] = normalize(N + (tA*0.8 + tB*0.6)*sig*2.0); Ns[2] = normalize(N + (-tA*0.8 + tB*0.6)*sig*2.0);
   vec3 planar = vec3(0.0); float planarA = 0.0;
-  if (reflEnabled > 0.5) {
-    vec4 rp = reflMatrix*vec4(vWorld.x, level, vWorld.z, 1.0);
-    // (the offset is the normal's view-space xy; the level surface's own share — a constant under the orthographic
-    // camera, 0.77 x reflDistort of the screen up — slid the reflection off its object: a pale sky band along every
-    // wall foot. reflUnbias takes it out, so only the ripples displace the image)
-    vec2 rOff = nV.xy - reflUnbias*viewMat[1].xy;   // (mat3(viewMat)*up: the view matrix's second column)
-    vec4 pl = texture(reflTex, rp.xy/rp.w + rOff*reflDistort);
-    planar = pl.rgb; planarA = pl.a;
+  if (reflEnabled > 0.) {
+    vec2 at = vWorld.xz + vHullShift;
+    vec4 rp = reflMatrix*vec4(at.x, level, at.y, 1.0);
+    // Half the difference between the perturbed and flat reflection rays.
+    // A level surface has zero offset at every pitch. This displacement is
+    // bounded by one, so it stays inside the ripple allowance of the crop.
+    vec2 offset = nV.xy;
+    if (reflUnbias > 0.5) {
+      vec3 delta = N * dot(N, V) - vec3(0., V.y, 0.);
+      // Mirror flips world Y and screen X. Equal slopes cover equal pixel
+      // distances even when the fold opens or the aspect ratio changes.
+      delta.y = -delta.y;
+      offset = (mat3(viewMat) * delta).xy * vec2(-1., 1.);
+      offset *= min(resolution.x, resolution.y) / resolution;
+      float width = clamp(1.5 * footprint, .08, .45);
+      offset *= vWaveWeight * smoothstep(0., width, min(shoreD, path0));
+    }
+    vec2 uv = rp.xy / rp.w + offset * reflDistort;
+    // A cached view can fall just outside the target. Extend the last
+    // few texels by reflection, fading only *outside* the valid image.
+    // Fading inside puts a bright strip of sky under bridges at both
+    // screen edges, even with a stationary camera and perfectly still water.
+    vec2 edge = min(uv, 1. - uv);
+    vec4 pl = texture(reflTex, 1. - abs(1. - abs(uv)));
+    planar = pl.rgb;
+    planarA = pl.a * reflEnabled * smoothstep(-.012, 0., min(edge.x, edge.y));
   }
   vec3 col = vec3(0.0), refl = vec3(0.0); float Favg = 0.0;
   for (int i = 0; i < 3; i++) {
@@ -365,12 +386,28 @@ void main(){
   }
   // obstacle wakes / bank turbulence from the bake (rivers), modulated so streaks break up
   cover += vBody.b*(river ? smoothstep(0.1, 0.9, speed)*smoothstep(0.15, 0.75, n1)*0.6 : 0.6);
-  cover += smoothstep(0.45, 0.95, whitecap)*0.55*(1.0 - calmK) + smoothstep(0.0, 0.5, rFoam)*0.9; // wakes, splashes: readable at game zoom
+  cover += smoothstep(0.45, 0.95, whitecap)*0.55*(1.0 - calmK);
   // wind whitecaps (Beaufort 4-5 up), flaring as gust fronts sweep across open water
   cover += smoothstep(0.5, 1.0, windK + gustW*0.5)*smoothstep(0.45, 0.85, nz.b)*(river ? 0.15 : bodyType > 1.5 ? 0.7 : 0.4)*(1.0 - calmK);
   cover *= foamAmount;
   // soft lace edge (wider when the pixel covers more lace cells) and never fully opaque: foam is aerated water
   float foam = smoothstep(1.0 - cover, 1.0 - cover + 0.16 + footprint*0.3, fdens)*mix(0.35, river ? 0.65 : 0.82, smoothstep(0.25, 0.9, cover));
+  // The wake simulation measures agitation, not white coverage. Adding
+  // it to the bank threshold saturated the entire propeller trail as
+  // soon as rFoam passed .5. Keep dark openings even in a fresh crest.
+  // Two pressure scales follow the pool, independent of hull rotation.
+  vec2 dx = dFdx(vXZ), dy = dFdy(vXZ);
+  if (rFoam > .005) {
+    vec2 bubbleUV = vXZ/3.4 + vec2(5., -3.)*(time/TL);
+    vec4 raft = textureGrad(foamTex, bubbleUV, dx/3.4, dy/3.4);
+    vec2 whorl = vXZ/1.18 + raft.gb*.12 + vec2(-11., 8.)*(time/TL);
+    float bubbles = textureGrad(foamTex, whorl, dx/1.18, dy/1.18).r;
+    float energy = smoothstep(.005, .96, rFoam);
+    float grain = .34*raft.r + .28*raft.g + .23*bubbles + .15*fdens;
+    float patches = smoothstep(.46 - .14*energy, .77 - .12*energy, grain);
+    float wake = energy*(.045 + .76*patches)*foamAmount;
+    foam += (1. - foam)*clamp(wake, 0., .82);
+  }
   foam *= smoothstep(0.0, 0.04, col0 + vSurfFoam*0.05);
   // night: foam is lit only by moon/sky/lamps and reads as dull grey, never glowing (art-directed ×0.55 albedo)
   vec3 Nd = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.75));
@@ -387,8 +424,17 @@ void main(){
   float iceA = 0.0, slushA = 0.0;
   if (iceWidth > 0.0) {
     bool frozen = iceWidth >= 1000.0;
-    float big = texture(foamTex, vXZ/23.0).g, small = texture(foamTex, vXZ/4.3).g;
-    float nB = texture(foamTex, vXZ/31.0 + 0.13).b, nM = texture(foamTex, vXZ/8.3 + 0.57).b, nS = texture(foamTex, vXZ/2.1 + 0.29).b;
+    vec4 drift = texture(foamTex, vXZ/4.3);
+    float big = texture(foamTex, vXZ/23.0).g, small = drift.g;
+    float nB = texture(foamTex, vXZ/31.0 + 0.13).b, nM = texture(foamTex, vXZ/8.3 + 0.57).b;
+    // The A channel carries a frost scan. Keep it still on the ice as the
+    // neighbouring foam advects. Bend the grain with the longer pressure ridges.
+    vec2 grainUV = vXZ/2.1 + 0.29 + vec2(big, nM)*0.12;
+    vec4 grain = texture(foamTex, grainUV);
+    float detail = 1. - smoothstep(.009, .058, footprint);
+    float frost = (grain.a*255. - 128.)/127. - .5;
+    float nS = grain.b;
+    float crust = detail * (frost + .32*(drift.a - .75));
     float iw = frozen ? 4.0 : iceWidth;
     float aa = footprint*1.5/iw;                                                   // shelf units per pixel (no shimmer)
     // across-shelf coordinate: 0 at the bank, 0.62 at the (wandering) ice edge
@@ -414,7 +460,14 @@ void main(){
     // crack network: cell walls of the lace texture at a large scale, only where a noise mask allows (not a grid)
     float cracks = smoothstep(0.93, 0.985, texture(foamTex, vXZ/11.0 + 0.2).r)*smoothstep(0.45, 0.7, texture(foamTex, vXZ/37.0).b)*0.55;
     float ridges = smoothstep(0.96, 0.99, texture(foamTex, sq/vec2(6.0, 23.0) + 0.83).r)*smoothstep(0.5, 0.75, nB); // pressure ridges
-    vec3 iceN = normalize(vec3(-(small - 0.5)*0.12 - (nS - 0.5)*0.05, 1.0, -(big - 0.5)*0.12 - (nM - 0.5)*0.05));
+    // Three millimetres of relief over a 2.1 m tile. Positive texture V
+    // follows world Z. Filter height differences at the same mip as colour.
+    vec2 stepUV = 1. / vec2(textureSize(foamTex, 0));
+    vec2 delta = vec2(texture(foamTex, grainUV + vec2(stepUV.x, 0.)).a,
+                      texture(foamTex, grainUV + vec2(0., stepUV.y)).a) - grain.a;
+    vec2 slopeIce = vec2(small - .5, big - .5)*.12 + vec2(nS - .5, nM - .5)*.05;
+    slopeIce += delta * (.003 * 255. / (127.*2.1)) / stepUV * detail * (1. - .7*snowCover);
+    vec3 iceN = normalize(vec3(-slopeIce.x, 1., -slopeIce.y));
     float lit = max(dot(iceN, L), 0.0)*visS;
     vec3 snowAlb = vec3(0.36, 0.37, 0.395)*(0.93 + 0.1*small + 0.06*nS);         // matches the bank snow's brightness
     vec3 snowIce = snowAlb*(sunColor*lit + skyIrr)/PI;
@@ -426,10 +479,16 @@ void main(){
     vec3 iceLit = mix(greyIce, clearIce, clearK);
     iceLit = mix(iceLit, snowIce, snowCover);
     iceLit = mix(iceLit, iceColor*(sunColor*lit + skyIrr)/PI*1.05, (cracks + ridges*0.6)*(1.0 - snowCover*0.7));
-    float gloss = (1.0 - snowCover)*mix(0.45, 1.0, clearK);
+    float glaze = clamp(.5 - crust, 0., 1.);
+    iceLit *= 1. + crust * mix(.38, .17, snowCover);
+    iceLit = mix(iceLit, snowIce, smoothstep(.16, .48, crust)*.5);
+    float gloss = (1.0 - snowCover)*mix(0.45, 1.0, clearK)*(.72 + .56*glaze);
     float Fi = 0.04 + 0.96*pow(1.0 - max(dot(iceN, V), 0.0), 5.0);
-    iceLit += envLookup(reflect(-V, iceN))*Fi*gloss;
-    iceLit += sunColor*visS*ggx(max(dot(iceN, H), 0.0), 0.08)*Fi*0.3*gloss*max(dot(iceN, L), 0.0);
+    vec3 reflectedIce = mix(envLookup(reflect(-V, iceN)), planar, planarA * clearK * glaze);
+    iceLit = mix(iceLit, reflectedIce, min(1., Fi*gloss));
+    float width = mix(.175, .07, glaze) + .035*(1. - detail);
+    float sunIce = ggx(max(dot(iceN, H), 0.), width)*Fi*.3*gloss*max(dot(iceN, L),0.);
+    iceLit += sunColor*visS*sunIce/(1. + sunIce);
     if (!frozen) {
       // raised edge: a lit lip on the ice, a thin dark wet line on the water just past it
       float edgeW = max(0.05, aa);
@@ -460,7 +519,7 @@ void main(){
   if (dbg == 1) col = under; else if (dbg == 2) col = bed; else if (dbg == 3) col = refl; else if (dbg == 6) col = bedRaw*T + inscatter;
   else if (dbg == 7) col = vec3(foam); else if (dbg == 12) col = vec3(rFoam, cover, fdens); else if (dbg == 8) col = vec3(visS);
   else if (dbg == 9) col = spec; else if (dbg == 10) col = refr; else if (dbg == 11) col = foamLit*foam;
-  if (fogOn > 0.5) col = mix(col, fogColor, smoothstep(fogNear, fogFar, -vViewPos.z));
+  if (fogOn > 0.5) col = mix(col, fogColor, smoothstep(fogNear, fogFar, -vViewZ));
   // coverage mask for tests (frame 14 minus frame 13 = open water: no ice, no foam, no shore fade)
   if (dbg == 13) col = vec3(0.0); else if (dbg == 14) col = vec3((1.0 - iceA)*(1.0 - foam)*fade);
   gl_FragColor = vec4(col, 1.0);

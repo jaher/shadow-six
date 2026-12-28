@@ -37,7 +37,9 @@ export function horizon(sun) {
       varying vec3 direction;
       void main() {
         direction = position;
-        vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        // The same dome is seen from the real eye and the mirrored eye.
+        // A sky direction has no parallax when their heights differ.
+        vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.);
         gl_Position = p.xyww;
       }`,
     fragmentShader: `

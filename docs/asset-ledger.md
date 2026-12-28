@@ -378,6 +378,27 @@ Use `49-carry/seven-maps.jpg` for the overview and `frames.html` for the full se
 
 Each measurement has a limited scope. The human roster still needs material, fit and movement review. No photoreal grade is closed by the numeric tests.
 
+### Rivers, ice and reflections • pass 50
+
+Measure the body descriptors both ways using the shore adapter. Across 31 maps, 29 water bodies in 22 maps keep the same shape, wet area and height. The nine other maps have no such body. See [Water](water-pipeline.md) and the local inventory in `/workspace/graphics-proof/50-water/{before,after}.tsv`. The descriptor check covers the list. Only the five missions with photographs below have a visual comparison in this round.
+
+| Surface | Evidence and status | Open work |
+| --- | --- | --- |
+| M03 dam | Two heights. Through 40 s of drainage at 720p High the peak mirror colour targets fall from 82 to two, 144.14 to 3.52 MiB. Changing quality down and back on the old build leaves the visible water 80 cm high. After the fix all 401 samples follow the drain. Remove the loose winches, rods and centre divider above water. | The rails still step in the half-resolution image. Inspect silhouettes at the lower spillway, the lips of the falls and the remaining side supports. |
+| M15 Paris | Match the live launch at the waterline after the replacement boat hides the library mesh. Test 582 waterline sections on the actual hull and cycle the lens through the 14 skiffs. Match the opposite bank, trees, bridge and reflected sky to the eye. | Review the fixed band of shade beneath bridges, the flat arch soffit and the visibility of distant skiffs beyond the eight active cuts. The road pools are at different heights and still use the environment map. |
+| M07 sea and inner basin | Compare microscale crust, roughness and scattering at the hull. Keep the bad approach beside the half-track in the gallery. | The shoulder camera intersects the vehicle from one starting position. Check the front and rear corners during zoom. |
+| M13 submarine berth, E06 two harbour surfaces | Re-anchor reflections at the hull and quay across tactical and low lenses. The first trial showed a strip of sky at the screen edge under the bridge in Paris and beside the M13 submarine. Move the fade beyond the valid image. | The E06 broken ice has high, dark, vertical sides. The separate geometry needs worn shoulders and thinner wet edges. M13 paint and metal need weathering. |
+| M01, M02, M04 | Active snow shelves use the same stable 2.1 m ice grain as M03 and M07. | Inspect seams near the cliffs, slush and shore reflections in play. |
+| M00, M12, M16, M18, M20, M21, B00, E03, E04 | The lakes and rivers get bank contact, foam and the corrected lens. M16 has three bodies at one height. | Inspect the M16 joins, M12 docks, E04 slurry, lock entrances and the M21 water gate. |
+| M14, M17, M19, E05, E08 | Shared sea shader and plan selection. E05 retains the authored shore setting for both bodies. | Test occupied vessels, storms, crosswind, harbour walls and large hull shadows. |
+| M05, M06, M08–11, E01, E02, E07 | No reflective water body. | Review puddles and wet roads separately. |
+
+The field map replaces the 512² RGB data image with a 512² RGBA image. Its transfer size grows from 388,030 to 655,732 bytes. Both use one texture with a full mip chain. The controls include a 40 s dam release and matched stills on DGX1. Texture storage in the stills counts WebGL immutable storage. The mirror figures separately measure RGBA16F colour storage and exclude depth. Fold is an emulated touch viewport on DGX1.
+
+- **Turns.** The still survey precedes a final change to the moving wake. The first repair kept a white ribbon behind the boat. In the last three sequences the filtered surface masks break it up. Check the staged turn at water level and overhead, then an M03 breach. All 480 frame pairs match camera, projection and simulation time. At each end of the launch the calculated mismatch in the reused projection peaks at 12.22 px before correction and below 0.001 px after. This tests the hull transform. The water still distorts the image.
+- **Draw cost.** In those High sequences the median frame rate went from 24.4 to 23.3 fps, 43.0 to 38.8 fps and 80.0 to 79.4 fps. On the separate Firefox High bridge profile, adding the mirror costs 4,727 draws and 7.48 M triangles on a refresh frame beyond the 3,967 scene and 915 shadow draws. Review off-water geometry, the fountain and the reflected scene budget.
+- **Low.** Two 180-frame visits per version with reversed order. The boat adds 0.3 ms in both visits. The averaged medians for the bridge and bookstall each differ by less than 0.2 ms. The hull shot keeps 2,591 draws, 4.46 M triangles and 592 MiB of immutable texture storage. Fold keeps 2,119 draws, 3.81 M triangles and 605 MiB at 35.6 → 35.5 fps.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -425,9 +446,12 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Fit and facial details | Nine earlier Higgsfield references. Original panto and silver whisker receipts each record the existing 0.75 charge. | 0 | 976.33 |
 | Paris market reference | One included study of apples, cabbages, citrus and the poplar boxes. Pending the market pass. | 0 | 976.33 |
 | Carry and dress | One included sling study. Reuse three pose and two lapel studies. | 0 | 976.33 |
+| Water and ice | Two included Higgsfield studies. Pack the river ice and foam detail into one map. Preserve the coarse coverage. | 0 | 976.33 |
 | Last stride | Animation timing only. Reuse the fitted cast and prior references. No new images generated. | 0 | 976.33 |
 
 ### Shot rotation
+
+50 compares the M15 launch and bookstall at the quay, the M13 submarine, M07 sea ice, the E06 harbour and the M03 dam before and after a breach. Next switch to the Sniper from the desert, woodland and docks. Return to E06 floes and M07 transport after the camera tests.
 
 49 covers M00 and M01 knife strikes, M03 winter issue, M07 MG legs, M11 prone Sniper, M15 conductor, Colonel, Spy and street patrol, and M16 Driver and rifle. Next rotate to the waterline and reflected buildings across ice, river and harbour, then the live Sniper lens.
 

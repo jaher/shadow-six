@@ -5,9 +5,10 @@ Runtime textures of the water system (`src/art/water/`, docs/water-pipeline.md Â
 | File | Source | Licence |
 |---|---|---|
 | `waternormals.jpg` | three.js repository, `examples/textures/waternormals.jpg` (unmodified) | MIT (notice below) |
-| `foam2.png` | Generated for SHADOW SIX (water R&D `tools/mergefoam.py`): R = lace foam (`tools/gen_textures.py`), G = coarse fbm mask (`tools/foamtex.py`), B = tileable noise | CC0 1.0 |
+| [foam-base.png](../../docs/materials/foam-base.png) | Original procedural water study, with lace foam, coarse fbm mask and noise | CC0 1.0 |
+| `foam2.png` | The procedural base plus original Higgsfield [foam](../../docs/materials/sources/river-foam.json) and [ice](../../docs/materials/sources/river-ice.json) studies, packed by [river.py](../../docs/materials/river.py) | Generated for this project |
 
-No NC, ND or ripped assets; no generator model involved.
+The source records include the model, prompts and hashes. Only the packed map ships in the web build.
 
 ## three.js MIT notice (for `waternormals.jpg`)
 

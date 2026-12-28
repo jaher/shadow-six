@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { loadBuildingLibrary, preloadBuildings, createBuilding, buildingMeta, setBuildingZoom, expandBuildingNames } from './building-library.js';
 import { setWindingMap } from './snow-winding.js';
+import { clearDamBreach } from './dam-remnants.js';
 import { keepApronOnFloor } from './roof-snow.js';
 import { awaitGameplayInput } from '../engine/gameplay-inputs.js';
 import { makeFlag, dressFlags, tickFlags } from './flags.js';
@@ -496,6 +497,7 @@ export function libraryVisual(type, p = {}, ctx = {}) {
     bb.object3d.userData.onLodAttached = (...args) => { prev?.(...args); run(); };
   } : null;
   dressParts?.(b);
+  if (b.asset === 'dam_arch_destroyed') clearDamBreach(b);
   // `hideMats` (a material-name regex source): the asset's meshes in those materials hidden and the snow lying on them
   // stripped, per LOD (M5's g2_bunker: the snow twin's garnished camouflage net on poles drew as a shredded white sheet
   // with dark holes from the default camera); hidden before the body clearance is measured, so the nav follows it.
@@ -599,6 +601,7 @@ export function libraryVisual(type, p = {}, ctx = {}) {
     dressFlags(nb.object3d, nb.asset, { flag: false });
     dressDam?.(nb);
     dressParts?.(nb);
+    if (nb.asset === 'dam_arch_destroyed') clearDamBreach(nb);
     return { nb, wrecked: ruinable ? wreck(nb, reskin, stage ? stage.host : outer) : null };
   };
   const hasRuin = () => { const dn = ruinVariant(b.asset, a); return !!(dn && buildingMeta(dn)); };

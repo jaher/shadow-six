@@ -9129,6 +9129,7 @@ function installParisBridgeDecks(world) {
         holder.add(wakeMesh);
       }
       v.object3d.add(holder);
+      if (v.model) v.model.displayHull = { object3d: holder, plan: HULL_PLANS.parisLaunch };
     }).catch((err) => console.warn('[m15-paris] patrol boat GLB swap failed:', err));
     world._m15PatrolBoatReady = p;
   };

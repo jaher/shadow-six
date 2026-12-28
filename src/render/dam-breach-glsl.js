@@ -11,7 +11,7 @@
  *   crawling on the lake, racing through the gap, fastest down the face (free fall), slowing through the boil and down
  *   the river. A streak leaving the lip runs on down the column and out into the river.
  * - Look along the flow: the lake's flow lines and glassy slick, the slot's dark fast water torn white off the cheeks
- *   and the pier stubs, white water building over the brink, the column's white streaks over dark gaps with frayed
+ *   and the side piers, white water building over the brink, the column's white streaks over dark gaps with frayed
  *   edges and droplets, a churning boil at its foot (warped in place), then the river's foam veins thinning with distance
  *   and soft sides. `uMass` (0.5 … 1.5) = the discharge against the full head: more white water.
  * - `uFrontTau`: the water front (travel time reached) just after the blast and the flood front down the river.
@@ -70,15 +70,15 @@ void main() {
   float A = 0.5 * smoothstep(uBend - 0.05, -0.05, z) + 0.38 * smoothstep(-0.12, 0.18, z) + 0.12 * smoothstep(0.7, 0.98, z);
   A *= mix(1.0, 0.26 + 0.74 * exp(-dRiv / 8.0), step(1.0, z));
   A *= mix(1.0, 0.82 + 0.18 * uMass, smoothstep(-1.0, -0.6, z));
-  // the slot's own white water: torn off the cheeks, piled against the central pier stub's upstream face and trailing
-  // behind it and the side stubs; it hands over to the column's aeration before the lip
+  // The centre of the breach runs clear. Eddies start at the two surviving
+  // bearings and spread a little inwards as the stream clears the lip.
   float zs = z + 1.0, slotF = smoothstep(-1.1, -0.95, z) * (1.0 - smoothstep(-0.14, 0.04, z));
   float n = fbm2(vec2(ac * 7.0 + uSeed, eta * 2.2));
   float cheek = smoothstep(0.62, 0.95, aa + 0.3 * (n - 0.5)) * mix(0.55, 1.0, smoothstep(uBend + 0.8, 0.75, zs)) * smoothstep(0.1, 0.3, zs);
-  float pillow = smoothstep(0.24, 0.05, aa + 0.08 * (n - 0.5)) * exp(-pow((zs - 0.21) / 0.05, 2.0));
-  float wake = smoothstep(0.14 + 0.5 * max(zs - 0.22, 0.0), 0.02, aa + 0.15 * (n - 0.5)) * smoothstep(0.2, 0.3, zs);
-  float side = smoothstep(0.24, 0.04, abs(aa - 0.77) + 0.12 * (n - 0.5)) * smoothstep(0.6, 0.74, zs);
-  float feat = max(max(cheek, pillow), max(wake, side)) * slotF * (0.6 + 0.4 * uMass);
+  float spread = smoothstep(0.63, 1.0, zs);
+  float side = (1.0 - smoothstep(0.04, 0.17 + 0.08 * spread,
+    abs(aa - 0.79 + 0.09 * spread) + 0.12 * (n - 0.5))) * smoothstep(0.6, 0.74, zs);
+  float feat = max(cheek, side) * slotF * (0.6 + 0.4 * uMass);
   // white water: streaks (a share A of the surface, over dark gaps) on the slot and the column; thin flow lines on the
   // lake; a churning boil (cells warped in place, fast) where the column lands, giving way to the river's marbled foam
   // (veins, rafts where it survives) — all blended smoothly through the gap's mouth and the boil

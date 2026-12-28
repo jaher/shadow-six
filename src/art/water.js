@@ -109,9 +109,9 @@ export function waterBodyDescriptors(grid, mission = {}, theater = 'temperate', 
     if (W?.absorb) d.absorb = W.absorb;
     if (W?.scatter) d.scatter = W.scatter;
     if (W?.surf && d.surf) d.surf = { ...d.surf, ...W.surf };
-    // `reflUnbias`: the planar reflection displaced by the ripples only (unset: as before) — LIGHTS OUT e05's moat, where
-    // the level surface's own offset left a pale band of sky between every wall and its reflection
-    if (W?.reflUnbias) d.reflUnbias = true;
+    // Explicit mirror settings also work without a continuous shore field (e05 moat, M15 Seine).
+    if (W?.reflUnbias != null) d.reflUnbias = W.reflUnbias;
+    if (W?.reflDistort != null) d.reflDistort = W.reflDistort;
     if (b.raised?.iceFree?.length) d.iceFree = b.raised.iceFree; // open water against a dam's upstream face (M3 reservoir)
     return d;
   });
@@ -530,7 +530,12 @@ function* buildWaterG(R, world, grid, mission, theater, o, sliced) {
   if (!descs.length) return null;
   // continuous shorelines (world/shore-field.js, built with the terrain): bank distance for the mask edge, the
   // contact foam and the ice rim — the same smooth line the terrain is carved along
-  if (o.shore) for (const d of descs) { d.sdf = o.shore.wetAt; d.sdfFar = o.shore.margin - 0.8; }
+  if (o.shore) for (const d of descs) {
+    d.sdf = o.shore.wetAt;
+    d.sdfFar = o.shore.margin - 0.8;
+    // Shore-aware mirrors pin the reflection to the same continuous bank.
+    d.reflUnbias ??= true;
+  }
   if (due()) yield;
   const t0 = performance.now();
   const system = mod.createWater(R, R.scene, R.camera, {

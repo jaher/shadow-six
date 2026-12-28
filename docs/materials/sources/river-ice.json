@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-27T22:17:59.503386+00:00",
+  "credits": 0,
+  "file": "river-ice.png",
+  "bytes": 1732554,
+  "sha256": "3c1246f31970c3febce9b155de9a1fb4b18c207f88d9afa907b052f13dcb174c",
+  "prompt": "A continuous field of winter river ice, one patch 1.8 metres square, viewed straight down. Natural semitranslucent slate-blue refrozen water with fine air bubbles trapped below the surface, occasional feathered capillary cracks, darker channels in the ice and scumbled opaque frost islands. Small clusters of powder gather at a few intersections. Subtle real-world scale. Mostly unbroken, muted pale steel blue, not a cracked mosaic. No shoreline, splashes, floating objects or sky reflections. Seamless, tileable photorealistic PBR albedo material scan, flat orthographic projection, natural scale and even neutral cross-polarised lighting to all four image edges. No baked shadows, highlights, perspective, seams, frame, borders, objects, text or watermark. Pure texture surface only. No repetition or conspicuous landmark in the middle."
+}
