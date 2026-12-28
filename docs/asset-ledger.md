@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–55 • 26–28 December 2026
+## Passes 27–57 • 26–28 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -459,6 +459,14 @@ Compare the same click and clock. The cyan line follows the bore, the gold line 
 | [All human rigs](materials/cast-rigs.tsv) | [Anatomy checks](human-rendering.md) cover 120 humans and ten fingers per rig. The measured nail footprint stays on the intended digit in the bind pose. | The Sniper’s fitted grips use separate coordinate systems. Grethe has angular tips and several resting hands stay tightly curled. The winter rifleman crowds the cheek and the support palm can miss the timber. Keep those grips, nail relief under raking light, eyes and expression open. The unsupported hand grazes the trousers or coat during the prone transitions across all 120 humans. |
 | Local proof | `/workspace/graphics-proof/55-rise/` has the controls, rejected trials, films, registered poses and performance records. | The eye moves during the lift. Match on input and tick. For exact camera comparisons use the fixed views. |
 
+### Open hands and the advancing knee • pass 57
+
+| Subject | Measured change | Open |
+| --- | --- | --- |
+| 120 human rigs | In 23,280 samples the free forearm or hand struck the lower body 3,724 times on the way down and 3,154 times on the way up. The new arc clears every sample. | Check motion through blended transitions, gear and other animations separately. |
+| 83 humans using the four shared resting motions | On a 12-point comparison, 492 of 1,968 free hand samples intersected the body or kit. Four of 24 held-bag samples caught the skirt. Both counts fell to zero. | Special poses on the remaining 37 rigs. The fingers still look stiff at some angles. |
+| M03 Sapper and rifleman, M11 Sniper and guard, M15 Driver and tram driver, E08 Grethe in both outfits | Compare tactical, shoulder and detail views in `/workspace/graphics-proof/57-palm/`. See `contacts.csv` for all 120 rigs and [human rendering](human-rendering.md) for repeatable checks. | Sniper’s rifle transfer, cuff fit and belt need further work. Skin and cropped hair are still below the reference. |
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -513,8 +521,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Round contact | One included wool and lint study. Use prior smoke and copper studies. | 0 | 976.33 |
 | Optical alignment and stock fit | One included walnut and metal inlet study. Reused steel and wire studies for the camp gate. | 0 | 976.33 |
 | Rifle lift and hands | Two included Higgsfield studies of finger spacing and short, worn nails. | 0 | 976.33 |
+| Open hands | One included Higgsfield study of relaxed fingers, the thumb and the palm arch. | 0 | 976.33 |
 
 ### Shot rotation
+
+57 follows fingers past the Sapper’s pouch in M03, the Sniper and guard in M11, the tram uniform in Paris and Grethe’s bag in E08. Next watch the support elbow, the strap on the shoulder and the trigger wrist through the whole transfer.
 
 55 tracks the approach to the glass in M09, a canal shot in M16, M04 reversals and the fingers on both rifles in M03, M11 and M15. Next follow the free hand past the hip through a crawl and check skin and eyes. Then test the eight M15 spans, a laden launch, quay lighting and reflection.
 

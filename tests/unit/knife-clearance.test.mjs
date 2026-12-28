@@ -287,6 +287,13 @@ test('the crawling hand clears the collar and keeps its knife through the rise',
   }
 });
 
+test('the relaxed idle closes into the paired grab before the stock passes the open fingers', async () => {
+  // At a short approach the guard's fingertips caught the falling stock.
+  // On the tropical uniform the idle elbow also crossed the attacker's chest.
+  await exercise('marine', 'sentry_v03', .3, .72, true, true, .5);
+  await exercise('greenberet', 'afrika_v11', .3, .72, true, true);
+});
+
 test('the MG legs hinge as rigid links and settle on the ground in prone aim and fire', async () => {
   const radius = v => Math.hypot(v.y, v.z - 0.744);
   const point = new Vector3(), base = new Vector3(), normal = new Vector3();

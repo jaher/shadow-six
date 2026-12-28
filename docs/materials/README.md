@@ -203,3 +203,7 @@ The maps take about 0.67 MiB together if expanded to RGBA8 including mipmaps. Th
 The [support hand](sources/palm55.png) shows how the little finger bends short of the others and how the first knuckles fan out under a wooden rail. Use it to judge spacing, nail direction and pad contact. Its thumb and wrist are weak anatomical references. Keep the rig's measured bone lengths. [Source record](sources/palm55.json) includes the prompt, date, model and file digest. Higgsfield generated this included study for 0 credits. Balance before and after was 976.33. Only the fitted geometry travels to the game.
 
 The [fingernail close-up](sources/unguis55.png) shows a curved bed, soft lunula, ridges, a much thinner free edge and dirt below it. Compare the thumbnail orientation against a live grip as well. The [record](sources/unguis55.json) identifies the second Higgsfield study. It also cost 0 credits on the included plan, with the balance unchanged at 976.33. The runtime uses shared material code and anatomical coordinates. Neither reference image goes into the web build.
+
+## Pass 57 · resting hand
+
+The [back and palm study](sources/relax56.png) informed the spacing of the fingertips when the hand is empty. Start with a long index finger, progressively curl the other three and relax the thumb. Keep the lengths and motion of the rig. The [record](sources/relax56.json) includes the prompt, model, timestamp, size and digest. This included Higgsfield generation cost 0 credits, with 976.33 before and after. The game needs no new texture or mesh for the pose.

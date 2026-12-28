@@ -1,6 +1,7 @@
 // Copied from scratchpad chars/commandos_b/pipeline/web/charkit.js by tools/characters/consolidate/copy_runtime.py (imports/URLs rewritten; moved to src/art/characters in art integration 2). CC0 project code.
 // charkit.js — SHADOW SIX runtime for pipeline characters (UAL skeleton, shared anims.glb, weapons.glb).
 // Implements the ARCHITECTURE.md humanoid interface: setAnim(name,{loop,speed}), update(dt), setColors(opts), setDisguise(bool).
+import { restFingers } from '../rest-fingers.js';
 import { fitPackMotion } from '../pack-fit.js';
 import * as THREE from 'three';
 import { GLTFLoader } from '../../../engine/glb-gzip.js'; // gzip-wrapped GLBs (assets/**/*.glb)
@@ -142,6 +143,7 @@ export function createHumanoid(tpl, lib, { lod = 'LOD0', disguise = null } = {})
         const src = lib.clips.get(name);
         if (!src) return null;
         let c = adaptClip(src, { srcPelvisRest: lib.srcPelvisRest, tgtPelvisRest, ratio });
+        restFingers(tpl, c);
         fitPackMotion(info.id, c);
         const m = lib.meta[name] || {};
         if (m.prone) c = fitProneClip(tpl, c, m, ratio);   // belly, elbows, legs onto the ground for this body

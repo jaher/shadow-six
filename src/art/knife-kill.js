@@ -27,6 +27,7 @@
 import { Vector3, Quaternion, Matrix4, Object3D } from 'three';
 import { twoBoneIKPole } from './characters/commandos_a/ca_ik.js';
 import { plantKnifeWeapon } from './fallen-weapon.js';
+import { contactIdle } from './characters/rest-fingers.js';
 import { strikeStep } from './characters/standing-rest.js';
 import { samplePose, capturePose, mixPose } from './pose-blend.js';
 import { stepAt } from '../abilities/knife-contact.js';
@@ -124,7 +125,10 @@ function frameOf(root) {
 const MARKS = new Map();
 // A character can clasp both hands behind him in his signature idle.
 // Measure his back in the same unencumbered stance used during contact.
-const neutral = m => samplePose(m.real.inner.clip?.('idle'));
+function neutral(m) {
+  const clip = m.real.inner.clip?.('idle');
+  return contactIdle(clip, samplePose(clip));
+}
 /**
  * Queue (engine/idle-warm.js: the walkthrough's still screens) the contact landmarks of every body in `units` — one
  * task per character: the measure walks a skinned mesh's every vertex (~10 ms), the first knife kill's frame otherwise.

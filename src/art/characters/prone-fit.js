@@ -49,6 +49,26 @@ function rotKeep(b, q, keep) {
   b.updateMatrixWorld(true);
   keep.forEach((k, i) => { k.quaternion.copy(k.parent.getWorldQuaternion(_q2).invert().multiply(saved[i])); k.updateMatrixWorld(true); });
 }
+// In the shared drop and rise the advancing knee crosses the open left
+// hand. Swing the arm forward and out about the shoulder before the palm
+// plants. The heavy skirt of a long coat needs a wider arc. Rotate the
+// whole limb so the elbow angle and the finger pose stay intact.
+function clearLeftKnee(info, arm, down, u) {
+  const t = down ? u : 1-u;
+  const end = down ? .46 : .5;
+  if (!arm || t >= end) return;
+  const coat = info?.outfit === 'greatcoat' || info?.outfit === 'general_coat';
+  const skirt = info?.id === 'grethe' || info?.id === 'grethe_aux';
+  const sweep = coat ? (down ? .39 : .29) : skirt ? .395 : info?.outfit === 'winter_smock' ? .285 : .218;
+  // Even in the standing key the Sapper's bag and Grethe's skirt
+  // extend past the hip. Let the open palm rest against the outside.
+  const rest = skirt ? .34 : info?.id === 'sapper' ? .24 : 0;
+  const reach = rest + (1-rest)*THREE.MathUtils.smoothstep(t, 0, .117);
+  const weight = reach * (1-THREE.MathUtils.smoothstep(t, down ? .364 : .433, end));
+  const axis = _v.set(skirt && !down ? -1.63 : -.63, 0, 1).normalize();
+  rotKeep(arm, _q.setFromAxisAngle(axis,sweep*weight), []);
+}
+
 /** Move the elbow of side s vertically by dy (upper arm re-aimed about the shoulder, forearm + hand keep their world rotation). */
 function elbowBy(B, s, dy) {
   const S = wp(B['upperarm_' + s]), E = wp(B['lowerarm_' + s]), L = E.distanceTo(S);
@@ -248,7 +268,11 @@ export function fitProneClip(tpl, clip, meta = {}, ratio = 1) {
         HST.pitch = Math.max(HST.pitch, pitch); HST.gap = Math.max(HST.gap, w.l * gap('l'), w.r * gap('r'));
       }
     }
-    if (travel) travel.push(focus.map(b => wp(b || B.Head)));
+    if (travel) {
+      // Sample the original contacts first to preserve the clip clock.
+      travel.push(focus.map(b => wp(b || B.Head)));
+      clearLeftKnee(tpl.info, B.upperarm_l, clip.name === 'go_prone', u);
+    }
     for (const s of ['l', 'r']) EL[s].push(wp(B['lowerarm_' + s]));
     for (const k of names) B[k].quaternion.toArray(Q[k], f * 4);
     B.pelvis.position.toArray(P, f * 3);

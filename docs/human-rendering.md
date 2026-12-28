@@ -53,3 +53,18 @@ node tests/unit/run.mjs rifle-mount
 - The [rig register](materials/cast-rigs.tsv) covers the 120 humans. The nail survey samples both LOD0 hands in the bind pose. It follows the dominant finger weights and estimates surface area in mm². The old masks span 24.41–182.83 mm². The revised ones span 67.53–137.28 mm², with no sampled spill onto another digit. This is a check on placement. Base colour, gloss, free edge, cuticle, nail curvature and lighting still need separate views. Keep the area formula aligned with `knuckles.js` when changing a plate.
 - The Sniper uses distinct fitted hands in the sight and on the carried rifle. Rebuild both from `sight-fit.mjs`. Check principal stretches, foldovers, normal continuity and clearance against the moving bolt and timber. Review the pressure path separately. At low screen coverage let the fine ridges disappear first.
 - Recheck the free hand against long coats and trouser legs through `go_prone` and `get_up`. The stock clearance checks do not cover these contacts. Also check the sleeve at the shoulder and the opposite hand on weapons other than the No. 4. The [two reference studies](materials/README.md#pass-55--grip-study) help judge fit and finish. Neither certifies the anatomy.
+
+## Free hands · pass 57
+
+Check a soldier at rest, then follow the empty hand past the knee while dropping and rising. The [Higgsfield hand study](materials/README.md#pass-57--resting-hand) gives a useful reference for the bend of each finger. On the bag carrier, compare both hands. Her left hand must stay on the bag as she breathes.
+
+```sh
+node tests/unit/run.mjs rest-fingers
+SLEEVE_ARC_STEPS=96 node tests/unit/run.mjs free-hand
+KNIFE_SWEEP=all node tests/unit/run.mjs knife-clearance
+```
+
+- Sample 97 instants in each direction on every human rig. Compare the skinned LOD0 triangles assigned to the left forearm and fingers with the lower body. This catches a hand crossing the thigh even from an angle that hides the fingers.
+- In the second test, take 15 samples of the shared idle, look-around and two Grethe clips. Compare the skin of both hands against clothing and kit on the body mesh. Omit the stitched cuff seam and the engineer’s hand-mounted tool. The other 37 rigs use different idle clips. Test folded arms and deliberate grips separately.
+- These checks sample the animation before the shader deforms the grip. For the Sniper, also inspect the live motion from a fixed camera while the stock passes the cheek. Check both the shooter’s wrist and the support sleeve. Inspect cloth and shadows at more than one distance.
+- The grab blends each actor into a fitted contact pose. It used to sample the everyday idle for the fingers and shoulders. The initial relaxed idle let the guard’s index fingertip cross his own stock 16 ticks before the Marine’s strike. Widening the stock path still left elbow contacts on other uniforms. Preserve the original rotations on the affected tracks for the grab. Check the crawl approach between ticks and test the long approach against every guard, from the front and behind.
