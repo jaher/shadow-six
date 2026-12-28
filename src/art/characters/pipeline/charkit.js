@@ -8,6 +8,7 @@ import { keepEncodedImages } from '../../../engine/texture-memory.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { fitProneClip } from '../prone-fit.js';
+import { BodyBlend } from '../body-blend.js';
 import { weaponHandover } from '../weapon-handover.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(keepEncodedImages); // GLBs carry EXT_meshopt_compression (lossless)
@@ -99,7 +100,8 @@ export function createHumanoid(tpl, lib, { lod = 'LOD0' } = {}) {
   const info = tpl.info;
   const tgtPelvisRest = info.pelvisRest ? new THREE.Vector3(...info.pelvisRest) : null;
   const ratio = info.pelvisRatio || 1;
-  let current = null, currentName = null;
+  const bodyBlend = new BodyBlend();
+  let currentName = null;
   const h = {
     object: root, bones, parts, mixer, info,
     clip(name) {
@@ -124,15 +126,12 @@ export function createHumanoid(tpl, lib, { lod = 'LOD0' } = {}) {
       if (speed != null && m.groundSpeed) ts = speed / (m.groundSpeed * ratio);
       a.setEffectiveTimeScale(ts);
       if (name === currentName) return a;
-      a.reset();
-      a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
-      a.clampWhenFinished = !loop;
-      a.play();
-      if (current && fade > 0) current.crossFadeTo(a, fade, false); else if (current) current.stop();
-      current = a; currentName = name;
+      bodyBlend.play(a, loop, fade);
+      currentName = name;
       return a;
     },
-    update(dt) { mixer.update(dt); for (const f of h._post) f(dt); weaponHandover(h, dt); },
+    bodyBlend,
+    update(dt) { bodyBlend.advance(dt * mixer.timeScale); mixer.update(dt); for (const f of h._post) f(dt); weaponHandover(h, dt); },
     _post: [],
     autoLOD(pxPerMetre) { h.setLOD(lodFor(pxPerMetre)); },
     setLOD(name) { for (const [n, m] of Object.entries(parts)) if (/^LOD\d/.test(n.split('_')[0])) m.visible = n.startsWith(name); },

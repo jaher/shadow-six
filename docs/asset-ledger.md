@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–40 • 26–27 December 2026
+## Passes 27–48 • 26–28 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -347,6 +347,20 @@ Cross-check the [130 fitted or control rows](materials/proportions.tsv) with the
 The previous static coat trial and high-glare lenses stay in `47-fit/trials.html`. `performance.csv` contains frame measurements, draws, triangles and estimated WebGL texture storage. Fitting a body for the first time took 48.0 → 61.7 ms median in the isolated CPU probe. A repeat visit to the same body took 47.4 → under 0.01 ms. The two-body cache releases the graphics buffers on departure. The figures describe one machine and include a first-use stall. Fold captures use a touch viewport on DGX1.
 
 
+### Following the last stride • pass 48
+
+Run 94 cm in front of a fixed lens, brake for one tick and return to idle. Measure the largest single step of the head joint relative to the moving root through tick 42 at 60 Hz. The 120 human rigs in [the roster](materials/proportions.tsv) also ran two CPU stress cases with the standing correction disabled and with repeated reversals. The ten animals use a separate gait controller.
+
+| Check | Before → current | Follow up |
+| --- | --- | --- |
+| Short stop on 99 enemy, 9 player and 12 guest rigs | 118 → 0 above 100 mm. The worst head step fell from 467 to 69 mm. | Check boot slip, slope contact and the greatcoat hem over the front knee. |
+| Reversals, all 120 | Peak head step 344 → 36 mm. Peak hand step 599 → 89 mm. | Check the bolt hand and slung rifle during a fast draw. |
+| M15 e5 and e9 in motion | Head steps 441 → 64 and 424 → 64 mm. Preserve the 0.94 m route, lens and clock at each tick. | The first sentry still moves 208 mm in one frame during the separate rise from prone. Ticks 176–178 show it on both versions. |
+| M02 rifle sight in snow | On the same 16 sample points, worst luminance ratio at 60 m versus 14 m fell from 0.981 to 0.813. See `stride/lens/` in the local captures. | Snow and breathing vary in the two views. Check dark scenes too. |
+| M03 Sapper, M07 Green Beret, M11 Sniper | Peak head steps 107 → 46, 131 → 42 and 142 → 48 mm. | Trace pack and weapon contacts through the next knife review. |
+
+The local `48-stride/` gallery includes the full run in `frames.html`, `all-people.csv` for the CPU results and `stops.csv` for twelve browser pairs. The 1,280 × 720 DGX1 Low measurements include synchronous pixel readback. M15 tactical took 32.0 → 32.3 ms with 570 draws and 529 MiB of estimated texture storage. The close Firefox view cost 83 → 84 ms with 2,112 draws and 556 MiB. This demanding angle still needs a rendering cost review.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -393,8 +407,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Freight | Two included case and drum studies. Reuse timber, iron oxide, paint, steel and waxed duck. The historical timber and oxide charges stay with the original batch. | 0 | 976.33 |
 | Fit and facial details | Nine earlier Higgsfield references. Original panto and silver whisker receipts each record the existing 0.75 charge. | 0 | 976.33 |
 | Paris market reference | One included study of apples, cabbages, citrus and the poplar boxes. Pending the market pass. | 0 | 976.33 |
+| Last stride | Animation timing only. Reuse the fitted cast and prior references. No new images generated. | 0 | 976.33 |
 
 ### Shot rotation
+
+48 follows the M03 rifleman and Sapper, M11 Sniper and Afrika guard, M15 street patrol, M07 pack and M16 rear view. Next inspect the knife from both sides and follow the issue straps over the shoulder into the prone pose.
 
 47 follows the M07 smock, M15 sentry, M03 Spy, M11 goggles and M16 carried kit. Next check a moving pack, the Colonel’s uniform, hand placement on the rifle and knife contact in M00 and M01.
 

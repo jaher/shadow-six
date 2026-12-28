@@ -8,6 +8,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { groundClip, GROUND_CLIPS, footLift, STAND_CLIPS } from './ground.js';
 import { fitProneClip } from '../prone-fit.js';
+import { BodyBlend } from '../body-blend.js';
 import { weaponHandover } from '../weapon-handover.js';
 import { twoBoneIK } from './weapons.js';
 
@@ -160,7 +161,8 @@ export function createHumanoid(tpl, lib, { lod = 'LOD0', disguise = null } = {})
   const info = tpl.info;
   const tgtPelvisRest = info.pelvisRest ? new THREE.Vector3(...info.pelvisRest) : null;
   const ratio = info.pelvisRatio || 1;
-  let current = null, currentName = null;
+  const bodyBlend = new BodyBlend();
+  let currentName = null;
   const h = {
     object: root, bones, parts, mixer, info,
     clip(name) {
@@ -198,12 +200,8 @@ export function createHumanoid(tpl, lib, { lod = 'LOD0', disguise = null } = {})
       h.anim = name; h.animClip = cn;
       if (cn === currentName) return a;
       h._prone = PRONE.has(cn);
-      a.reset();
-      a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
-      a.clampWhenFinished = !loop;
-      a.play();
-      if (current && fade > 0) current.crossFadeTo(a, fade, false); else if (current) current.stop();
-      current = a; currentName = cn;
+      bodyBlend.play(a, loop, fade);
+      currentName = cn;
       return a;
     },
     // seat alignment for sit/drive: put the buttocks (lowest trunk vertex under the hips) on `seat` (world point on the
@@ -270,7 +268,8 @@ export function createHumanoid(tpl, lib, { lod = 'LOD0', disguise = null } = {})
       });
     },
     dropBody() { const v = h.carried; h.carried = null; return v; },
-    update(dt) { mixer.update(dt); for (const f of h._post) f(dt); weaponHandover(h, dt); },
+    bodyBlend,
+    update(dt) { bodyBlend.advance(dt * mixer.timeScale); mixer.update(dt); for (const f of h._post) f(dt); weaponHandover(h, dt); },
     _post: [],
     autoLOD(pxPerMetre) { h.setLOD(lodFor(pxPerMetre)); },
     _lod: lod, _disg: false, _hg: true,

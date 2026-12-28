@@ -125,14 +125,17 @@ void main(){
   vec3 col = vec3(texture2D(tLens, uv + ca).r, texture2D(tLens, uv).g, texture2D(tLens, uv - ca).b);
   col *= vec3(0.93, 0.99, 1.03);                             // cool glass tint
   col *= mix(1.0, 0.38, smoothstep(0.52, 1.0, r));           // lens vignette
-  // no shot: a slightly dimmed, desaturated glass (neutral, no colour cast)
-  col = mix(col, mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), NS_DESAT) * NS_DIM, uBad);
+  // Mix the neutral tint in linear light.
+  col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), NS_DESAT * uBad);
   gl_FragColor = vec4(col, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // glint after tone mapping (display space): a soft highlight at the upper left of the glass
   float g = smoothstep(0.34, 0.0, length(vUv - vec2(0.3, 0.74)));
   gl_FragColor.rgb += vec3(0.05, 0.06, 0.07) * g;
+  // Keep the no-shot cue legible over snow. Tone mapping compresses
+  // highlights, so attenuate the finished glass by the display ratio.
+  gl_FragColor.rgb *= mix(1.0, NS_DIM, uBad);
 }`;
 
 const _vp = new THREE.Vector4();

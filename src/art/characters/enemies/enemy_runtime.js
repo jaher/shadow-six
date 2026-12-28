@@ -110,8 +110,13 @@ function groundClamp(h) {
   const p = h.bones.pelvis, gc = h._gc || (h._gc = { clean: V(), out: V(), on: false, q: Q(), d: V() });
   if (gc.on && p.position.equals(gc.out)) p.position.copy(gc.clean);   // mixer did not write this frame: undo our last lift
   gc.clean.copy(p.position); gc.on = false;
-  const G = h._holdClip && groundFor(h, h._holdClip); if (!G || !h._holdAction) return;
-  const lift = sampleCurve(G, h._holdAction.time) * Math.min(1, h._holdAction.getEffectiveWeight() * 1.5); if (lift <= 1e-5) return;
+  // Keep the outgoing stance's lift as the incoming foot takes the load.
+  let lift = 0;
+  for (const { action } of h.bodyBlend.layers) {
+    const G = groundFor(h, action.getClip().name);
+    if (G) lift += sampleCurve(G, action.time) * action.getEffectiveWeight();
+  }
+  if (lift <= 1e-5) return;
   let sc = 1; gc.q.identity();
   for (let o = p.parent; o && o !== h.object; o = o.parent) { gc.q.premultiply(o.quaternion); sc *= o.scale.y; }
   p.position.add(gc.d.set(0, lift / sc, 0).applyQuaternion(gc.q.invert()));
@@ -119,8 +124,12 @@ function groundClamp(h) {
 }
 
 function strideWarp(h) {
-  const k0 = STRIDE[h._holdClip]; if (!k0 || !h._holdAction) return;
-  const k = 1 - (1 - k0) * h._holdAction.getEffectiveWeight(), B = h.bones;
+  let k = 1;
+  for (const { action } of h.bodyBlend.layers) {
+    k -= (1 - (STRIDE[action.getClip().name] ?? 1)) * action.getEffectiveWeight();
+  }
+  if (k === 1) return;
+  const B = h.bones;
   updBones(h);
   const fwd = V().set(0, 0, 1).applyQuaternion(h.object.getWorldQuaternion(Q()));
   for (const s of ['l', 'r']) {
@@ -135,12 +144,22 @@ function strideWarp(h) {
 const RUNS = new Set(['run', 'run_slow', 'run_fast', 'sprint']);
 const _nq = new THREE.Quaternion(), _nq2 = new THREE.Quaternion(), _nax = new THREE.Vector3();
 function runNod(h) {
-  if (!RUNS.has(h._holdClip) || !h._holdAction) return;
-  const w = h._holdAction.getEffectiveWeight(); if (w <= 0) return;
-  const hb = h.bones.Head; updBones(h);
+  // As with the pelvis, a held mixer sample must not integrate the offset.
+  const hb = h.bones.Head;
+  if (h._nod?.applied) {
+    if (hb.quaternion.equals(h._nod.out)) hb.quaternion.copy(h._nod.clean);
+    h._nod.applied = false;
+  }
+  const w = h.bodyBlend.weightOf(RUNS);
+  if (w <= 0) return;
+  h._nod ??= { clean: Q(), out: Q() };
+  h._nod.clean.copy(hb.quaternion);
+  updBones(h);
   _nax.set(1, 0, 0).applyQuaternion(h.object.getWorldQuaternion(_nq));      // unit's left = nod axis (world)
   hb.parent.getWorldQuaternion(_nq2).invert(); _nax.applyQuaternion(_nq2).normalize();   // -> head parent space
   hb.quaternion.premultiply(_nq.setFromAxisAngle(_nax, THREE.MathUtils.degToRad(7) * w));
+  h._nod.out.copy(hb.quaternion);
+  h._nod.applied = true;
 }
 
 // ---------------- draw calls: headgear merged into LOD1/LOD2 ----------------

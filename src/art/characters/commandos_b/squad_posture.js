@@ -78,8 +78,21 @@ export function installPosture(h, j) {
     swing(b, WP(c), endT, [c]);
     setWQ(c, cw, []);
   };
-  h._post.unshift(() => {
-    if (!P.enabled || !STANDING.has(h._anim)) return;
+  h._post.unshift((dt) => {
+    // The far rig omits IK. Ease the change of stance over the existing
+    // detail band, starting at the requested strength on the first draw.
+    const target = Number(P.enabled);
+    P.strength ??= target;
+    if (target !== P.strength) {
+      const step = dt / .16;
+      P.strength = target ? Math.min(1, P.strength + step) : Math.max(0, P.strength - step);
+    }
+    if (!P.strength) return;
+    // During a return to idle the running clip can still supply almost
+    // all of the pose. Correcting it as if the guard were already standing
+    // moves the head back by nearly half a metre in a single frame.
+    const weight = h.bodyBlend.weightOf(STANDING) * P.strength;
+    if (weight <= 0) return;
     for (const s of saved) { s.q.copy(s.b.quaternion); s.p.copy(s.b.position); }
     dirty = true;
     // the chain from the scene down to the pelvis, then the spine to the neck and both legs below it
@@ -129,6 +142,12 @@ export function installPosture(h, j) {
       const tgt = root.localToWorld(g.ank.clone());
       const knee = L(g.c); knee.z += 0.4; root.localToWorld(knee);
       ik2f(g.t, g.c, g.f, tgt, knee);
+    }
+    if (weight < 1) {
+      for (const { b, q, p } of saved) {
+        b.quaternion.slerp(q, 1 - weight);
+        b.position.lerp(p, 1 - weight);
+      }
     }
   });
   return P;

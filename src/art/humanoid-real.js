@@ -521,7 +521,11 @@ export function createRealHumanoid(opts = {}) {
     if (o.transition === false) opt.transition = false;
     const ms = o.moveSpeed ?? (LOCO.has(n) ? (model.moveSpeed ?? defSpeed(n)) : null);
     if (ms != null) opt.speed = ms; else if (o.speed != null) opt.timeScale = o.speed;   // stub semantics: speed = playback rate
+    const previous = cur.bodyBlend?.target;
     const act = cur.setAnim(n, opt);
+    // Idle time accumulated before a new clip began must never advance
+    // its fade. Otherwise a sprint can start 3 frames into its first step.
+    if (cur.bodyBlend?.target !== previous) st.acc = 0;
     if (o.restart && o.loop === false && act && typeof act.reset === 'function') act.reset().play();   // replay a one-shot
     st.deadT = 0; st.frozen = false;
   };
@@ -574,8 +578,14 @@ export function createRealHumanoid(opts = {}) {
       // slide on alternate frames — the walk reads as a jerk (playtest)
       // (a standing idle — a breathing loop — at 15 Hz: it pays for the walkers' full rate)
       const px = st.lodPx ?? st.band ?? view.px;
-      if (px < HALF_RATE_PX && !LOCO.has(model.anim) && !CRAWLING.test(model.anim) && (++st.h & (IDLE_LOOP.test(model.anim) ? 3 : 1))) return false;
-      if (px >= HALF_RATE_PX && px < IDLE_RATE_PX && IDLE_LOOP.test(model.anim) && !BUSY_IDLE.has(cur._anim) && (++st.h & (HALF_IDLE.has(cur._anim) ? 1 : 3))) return false;
+      // A change to idle can still contain an almost full-strength run.
+      // Keep that short interval at the moving rate, including an IK fade
+      // at the edge of the tactical posture band.
+      const p = cur.posture;
+      if (!cur.bodyBlend?.duration && (!p || p.strength === Number(p.enabled))) {
+        if (px < HALF_RATE_PX && !LOCO.has(model.anim) && !CRAWLING.test(model.anim) && (++st.h & (IDLE_LOOP.test(model.anim) ? 3 : 1))) return false;
+        if (px >= HALF_RATE_PX && px < IDLE_RATE_PX && IDLE_LOOP.test(model.anim) && !BUSY_IDLE.has(cur._anim) && (++st.h & (HALF_IDLE.has(cur._anim) ? 1 : 3))) return false;
+      }
       const step = st.acc; st.acc = 0;
       cur.update(step);
       if (cur.portrait) {
