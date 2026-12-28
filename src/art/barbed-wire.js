@@ -577,11 +577,11 @@ const col3 = (hex) => new THREE.Color(hex);
 
 /**
  * The lit wire material for one look (cached per look + snow + seed key): MeshStandardMaterial with the ribbon
- * vertex stage, the cylinder normal and the weathering fragment. o: {snow 0..1, seed}.
+ * vertex stage, the cylinder normal and the weathering fragment. o: {snow 0..1, seed, local (rigid moving panel)}.
  */
 export function wireMaterial(lookName = 'temperate', o = {}) {
   const look = WIRE_LOOKS[lookName] || WIRE_LOOKS.temperate;
-  const key = `${lookName}|${o.snow ?? 0}|${o.seed ?? 0}|${o.inst ? 1 : 0}`;
+  const key = `${lookName}|${o.snow ?? 0}|${o.seed ?? 0}|${o.inst ? 1 : 0}|${o.local ? 1 : 0}`;
   if (_mats.has(key)) return _mats.get(key);
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.8, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   m.forceSinglePass = true;   // camera-facing ribbons: no back faces, so not the two-pass transparent DoubleSide draw
@@ -598,13 +598,15 @@ export function wireMaterial(lookName = 'temperate', o = {}) {
     Object.assign(sh.uniforms, WIND_UNIFORMS, WIRE_UNIFORMS, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + WIRE_VERT_PARS)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
-      .replace('#include <begin_vertex>', WIRE_VERT_MAIN);
+      // A rigid, unswayed gate panel has local coordinates. Use its moving tangent and
+      // eye depth, then rotate the screen-width offset back into the same local space.
+      .replace('#include <begin_vertex>', o.local ? WIRE_VERT_MAIN.replaceAll('viewMatrix', 'modelViewMatrix') : WIRE_VERT_MAIN);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + WIRE_FRAG_PARS)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + WIRE_FRAG_COLOR)
       .replace('#include <normal_fragment_begin>', WIRE_FRAG_NORMAL)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = wRough; metalnessFactor = wMetal;');
   };
-  m.customProgramCacheKey = () => (o.inst ? 'wire-inst-1' : 'wire-ribbon-1');
+  m.customProgramCacheKey = () => (o.inst ? 'wire-inst-1' : o.local ? 'wire-panel-1' : 'wire-ribbon-1');
   _mats.set(key, m);
   return m;
 }

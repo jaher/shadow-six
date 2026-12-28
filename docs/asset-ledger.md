@@ -439,6 +439,17 @@ Compare the route of the camera with a fixed view of the same shot. Use the earl
 | Body and gun | A hit moves the torso, head and arms with the incoming direction. Check weapon release on slopes and beside walls, paired knife work, uphill blast landings and repeated draws between ticks. Measure the moving hand and the final rifle support. | No simulation of torn cloth or ricochet. Tight corridors, stairs, prone drops and repeated rounds on a moving target deserve more angles. Check the shooter's hand around the stock in the next pass. |
 | Review | Keep matching images, rejected trials and timing data in `/workspace/graphics-proof/53-impact/`. The only new source is a study of wool lint outside the build. | All classes remain open. A DGX1 fold viewport does not establish phone performance. |
 
+### Sight line and stock fit • pass 54
+
+Compare the same click and clock. The cyan line follows the bore, the gold line the sight and the red ring the expected point of contact in the magnified image. A shoulder sight aligned at range still has physical height above the barrel.
+
+| Subject | Evidence | Still open |
+| --- | --- | --- |
+| M09 gate, M13 fuel, M04 rail guard, M16 canal | Seven shoulder views, including fold layout and Firefox. On the pilot the aimed point is within 0.01 CSS px of the wire in each. At the start of the flight the projected world muzzle line passes within 2.1 mm of contact. Tactical controls in M04, M09 and M16 retain the field view. | Keep inspecting offsets on moving targets and partially obstructed slopes. The manual shots in M09 and M16 still sound the alarm. Check physical phone frame time separately. |
+| M09 mesh, M04 needles | Inspect open and shut gates from both sides. Compare the moving wire, footings and the original invisible collision envelope in three bands. In M04 the magnifier clears a narrow path through sprays around the approved mark. | Watch for crawling on diagonal wires and thin foliage against sky. Revisit cost in the snowy rail yard. |
+| Sniper, winter sentry and rifleman | M11, M03 and M16, active and prone. Ray samples cover the walnut grip on both rifles and the sight model. The No. 4 fit checks palm contact at full and reduced budgets. 976 transition samples at 22 cadences cleared the stock in the M16 hand test. | The first kneel trial lost the rifle, the second raised it over the head. Keep both alongside the corrected movement. A later test caught a buried foot. At 60 and 120 Hz the worst front toe clearance improved from −575 mm in the 60 Hz trial to +5 mm at both rates. Inspect the point of the heel and separation at the lower pack. The new contact check still allows a stretched index, straight support fingers and an overlarge thumb. Check lengths, seams and nails through a full draw. Repeat for other weapons. Keep face, cuffs and skin open. |
+| Local review | `/workspace/graphics-proof/54-zero/` contains the controls, rejections, measured axes and camera metadata. The reference lives with the [source notes](materials/README.md). | None of these rows certifies all poses or a photoreal finish. |
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -491,8 +502,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Last stride | Animation timing only. Reuse the fitted cast and prior references. No new images generated. | 0 | 976.33 |
 | Shoulder sight | Four included studies of a hand on walnut, folded skin, walnut and blued steel. Reuse prior optical, copper, grip and sling studies. | 0 | 976.33 |
 | Round contact | One included wool and lint study. Use prior smoke and copper studies. | 0 | 976.33 |
+| Optical alignment and stock fit | One included walnut and metal inlet study. Reused steel and wire studies for the camp gate. | 0 | 976.33 |
 
 ### Shot rotation
+
+54 moves from the M09 gatehouse and M04 firs to the M13 drum, M16 parapet, M11 Sniper and winter sentry. Next follow the eye and stock from the side, measure finger shape, then compare the eight M15 spans, a laden launch passing beneath them, riverside lighting and reflection on the Seine.
 
 53 covers the M09 guard, M16 canal sentry, M04 railway and M13 fuel target. Compare live and fixed cameras. Next rotate to hand and rifle contact, M15 bridge profiles and laden craft, then winter branches, grass and desert vegetation.
 

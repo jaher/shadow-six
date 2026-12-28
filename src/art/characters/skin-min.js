@@ -30,15 +30,16 @@ function unpack(mesh) {
 }
 
 /**
- * Lowest world Y of a skinned mesh in its current pose (call after updateMatrixWorld).
+ * Lowest Y in world or in the supplied world-to-local frame (call after updateMatrixWorld).
  * @param {THREE.SkinnedMesh} mesh
- * @param {{stride?: number, list?: ArrayLike<number>|null}} [o] every `stride`-th vertex, or only the indices in `list`
+ * @param {{stride?: number, list?: ArrayLike<number>|null, frame?:THREE.Matrix4|null}} [o] every `stride`-th vertex, or only the indices in `list`
  */
-export function skinnedMinY(mesh, { stride = 1, list = null } = {}) {
-  if (!mesh.isSkinnedMesh || mesh.geometry.morphAttributes?.position?.length) return genericMinY(mesh, stride, list);
+export function skinnedMinY(mesh, { stride = 1, list = null, frame = null } = {}) {
+  if (!mesh.isSkinnedMesh || mesh.geometry.morphAttributes?.position?.length) return genericMinY(mesh, stride, list, frame);
   const S = unpack(mesh), bones = mesh.skeleton.bones, inv = mesh.skeleton.boneInverses, nb = bones.length;
   const rows = mesh._s6rows && mesh._s6rows.length === nb * 4 ? mesh._s6rows : (mesh._s6rows = new Float32Array(nb * 4));
   _pre.multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse);
+  if (frame) _pre.premultiply(frame);
   for (let b = 0; b < nb; b++) {
     _m.multiplyMatrices(_pre, bones[b] ? bones[b].matrixWorld : _m.identity()).multiply(inv[b]);
     const e = _m.elements; rows[b * 4] = e[1]; rows[b * 4 + 1] = e[5]; rows[b * 4 + 2] = e[9]; rows[b * 4 + 3] = e[13];
@@ -60,9 +61,9 @@ export function skinnedMinY(mesh, { stride = 1, list = null } = {}) {
   return mn;
 }
 
-function genericMinY(mesh, stride, list) {
+function genericMinY(mesh, stride, list, frame) {
   let mn = Infinity;
-  const one = (i) => { mesh.getVertexPosition(i, _v); _v.applyMatrix4(mesh.matrixWorld); if (_v.y < mn) mn = _v.y; };
+  const one = (i) => { mesh.getVertexPosition(i, _v); _v.applyMatrix4(mesh.matrixWorld); if (frame) _v.applyMatrix4(frame); if (_v.y < mn) mn = _v.y; };
   if (list) for (let j = 0; j < list.length; j++) one(list[j]);
   else for (let i = 0, n = mesh.geometry.attributes.position.count; i < n; i += stride) one(i);
   return mn;

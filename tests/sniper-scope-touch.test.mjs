@@ -77,7 +77,10 @@ async function onScreen(t, tag, dev) {
       };
       G.render(0,1);
       const eye=window.__sampleOptic(G), hidden={display:'none',w:0,h:0};
+      const {x,y}=cur.pos, t=G.input.targeting;
+      const picked=t && G.input.targetCursorAt(x,y)!=='forbidden' && G.input.resolveTarget(t.def,x,y,t.commando);
       return {
+        pointer:{x,y}, strike:picked ? window.__strikePixel(picked) : null,
         scale: H.scale, cs: parseFloat(root.style.getPropertyValue('--cs')), cls: root.className, hidden: root.hidden, cursor: root.dataset.cursor,
         targeting: G.input.targeting?.abilityId || null, drawn: !!G.scopeMagnifier?.stats.drawn, orders: window.__orders.slice(),
         bad: root.classList.contains('bad'), target: G.scopeMagnifier?.stats.target ?? null,
@@ -89,11 +92,13 @@ async function onScreen(t, tag, dev) {
         ink: eye?.ink || [],
       };
     });
-    /** The scope's ring and cross, rendered, centred on (x, y) within 1 px. */
-    const onPoint = (u, x, y, what) => {
+    /** The finger still picks. Only an accepted mark moves the wire. */
+    const onPoint = (u, px, py, what) => {
+      t(Math.hypot(u.pointer.x-px,u.pointer.y-py)<=1,`${tag}: ${what}: input stays on the finger`);
+      const {x,y}=u.strike || {x:px,y:py};
       for (const [n, b] of [['ring', u.ring], ['reticle', u.ret]]) {
         t(b && b.display !== 'none' && b.w > 0 && b.h > 0, `${tag}: ${what}: the ${n} is rendered (${JSON.stringify(b)})`);
-        t(Math.hypot(b.cx - x, b.cy - y) <= 1, `${tag}: ${what}: the ${n} is centred on the finger (${b.cx.toFixed(1)}, ${b.cy.toFixed(1)} vs ${x.toFixed(1)}, ${y.toFixed(1)})`);
+        t(Math.hypot(b.cx - x, b.cy - y) <= 1, `${tag}: ${what}: the ${n} is centred on the ${u.strike?'hit':'finger'} (${b.cx.toFixed(1)}, ${b.cy.toFixed(1)} vs ${x.toFixed(1)}, ${y.toFixed(1)})`);
       }
       t(u.drawn && /\blens\b/.test(u.cls) && u.glass && Math.hypot(u.glass.x - x, u.glass.y - y) <= 1, `${tag}: ${what}: the glass is drawn under it (${u.cls}, ${JSON.stringify(u.glass)})`);
     };
@@ -111,6 +116,7 @@ async function onScreen(t, tag, dev) {
     t.equal(u.targeting, 'sniper', `${tag}: the rifle is armed`);
     t(u.gestures.at(-1) === 'longpress:ignored', `${tag}: the finger is a long press, ignored with the rifle armed (${u.gestures})`);
     onPoint(u, aim.x, aim.y, 'long press');
+    t(u.strike && u.target===aim.id, `${tag}: valid finger pick on the staged guard`);
     t(u.root.display !== 'none', `${tag}: the scope layer is not display:none on a touch screen (${u.root.display})`);
     const glass=Math.max(34, Math.min(dev.viewport.height * .111, 36 * s * 1.24));
     t.near(u.glass.r, glass, .01, `${tag}: aperture follows the HUD and available height`);
@@ -126,8 +132,8 @@ async function onScreen(t, tag, dev) {
 
     // Sample screenshots with and without the physical weapon, including
     // a quadrant of the sky clear of the objective, hands and stock.
-    const R = 1.85*glass, vp = dev.viewport, x0 = Math.max(0, aim.x - R), y0 = Math.max(0, aim.y - R);
-    const clip = { x: x0, y: y0, width: Math.min(vp.width, aim.x + R) - x0, height: Math.min(vp.height, aim.y + R) - y0 };
+    const R = 1.85*glass, vp = dev.viewport, x0 = Math.max(0, u.strike.x - R), y0 = Math.max(0, u.strike.y - R);
+    const clip = { x: x0, y: y0, width: Math.min(vp.width, u.strike.x + R) - x0, height: Math.min(vp.height, u.strike.y + R) - y0 };
     const withRifle = (await page.screenshot({ clip, scale: 'css' })).toString('base64');
     await page.screenshot({ path: t.harness.shotPath(`sniper-scope-touch-${tag}.png`), scale: 'css' });
     await page.evaluate(() => { window.__game.game.scopeMagnifier.sight.scene.visible=false; });
@@ -153,7 +159,7 @@ async function onScreen(t, tag, dev) {
         posts: mean((x, y, r) => r <= 36 && ((Math.abs(y) <= 1 && Math.abs(x) >= 15 && Math.abs(x) <= 34) || (Math.abs(x) <= 1 && y >= 15 && y <= 34))), // the reticle's heavy posts
         far: mean((x, y, r) => r >= 54 && x > 0 && y < 0), // far outside: the control (the same frame twice)
       };
-    }, { a: withRifle, b: withoutRifle, cx: aim.x - clip.x, cy: aim.y - clip.y, s: glass / 36, w: clip.width });
+    }, { a: withRifle, b: withoutRifle, cx: u.strike.x - clip.x, cy: u.strike.y - clip.y, s: glass / 36, w: clip.width });
     t.log(`${tag}: painted (mean |Δ| of the screen with / without the layer) ${JSON.stringify(paint, (k, v) => (typeof v === 'number' ? +v.toFixed(1) : v))}`);
     t(paint.ring > 25 && paint.ring > paint.far + 15, `${tag}: the ring is painted around the glass (Δ ${paint.ring.toFixed(1)} vs ${paint.far.toFixed(1)} outside)`);
     t(paint.posts > 25 && paint.posts > paint.far + 15, `${tag}: the reticle's posts are painted on the glass (Δ ${paint.posts.toFixed(1)} vs ${paint.far.toFixed(1)} outside)`);

@@ -30,7 +30,18 @@ test('visible strike matches a helmet, shirt and slung firearm on the displayed 
     const positions = new WeakMap();
     const chest = model.root.position.clone();
     chest.y += 1.4;
-    for (const [endpoint, angle] of [[hat, 0], [chest, 0], [chest, Math.PI]]) {
+    assert.ok(h.parts.headgear, id);
+    const shots = [[hat, 0, h.parts.headgear], [chest, 0], [chest, Math.PI]];
+    if (id === 'afrika_v00') {
+      assert.ok(h.weapon, id);
+      // The centre ray just clears the rounded Kar98k fore-end. Probe
+      // the coat behind the old square corner, the lip and the full stock.
+      shots[2].push(h.parts.LOD0);
+      for (const dz of [.005, .020]) {
+        shots.push([chest.clone().add(new Vector3(0, 0, dz)), Math.PI, h.weapon]);
+      }
+    }
+    for (const [endpoint, angle, expected] of shots) {
       const dir = new Vector3(-Math.cos(angle), .004, 0).normalize();
       const ray = new Ray(endpoint.clone().addScaledVector(dir, -1), dir);
       let first, d = Infinity;
@@ -54,12 +65,12 @@ test('visible strike matches a helmet, shirt and slung firearm on the displayed 
       });
       assert.ok(first && d < 1.3, id);
       if (endpoint === chest && id === 'sentry_v06') assert.equal(first.name, 'Shirt facing');
-      if (endpoint === chest && angle === Math.PI && id === 'afrika_v00') assert.equal(first, h.weapon);
+      // Compare references without asking assert to dump the entire rig.
+      if (expected) assert.ok(first === expected, `${id} expected ${expected.name}, hit ${first.name}`);
       const strike = roundStrike(model, endpoint, dir);
       assert.ok(strike.point.distanceTo(ray.at(d, q)) < .0002, first.name);
       assert.ok(strike.normal.dot(dir) <= 0);
       if (endpoint === hat) {
-        assert.equal(first, h.parts.headgear);
         assert.equal(strike.metal, h.info.headgear.type === 'm35');
       }
     }

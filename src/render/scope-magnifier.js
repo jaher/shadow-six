@@ -393,11 +393,19 @@ export class ScopeMagnifier {
     const radius = Math.max(4, s.radius);
     this._ensure(lensTargetSize(radius, pr));
     this._hookScene(R.scene);
-    const sway = s.sway ? breathSway(s.time || 0, SCOPE.swayRef * (radius / SCOPE.glassRadiusRef)) : null;
+    // The shoulder already breathes along the stock. Offsetting just the
+    // texture here would walk the target underneath a stationary crosshair.
+    const sway = s.sway && !atShoulder(view) ? breathSway(s.time || 0, SCOPE.swayRef * (radius / SCOPE.glassRadiusRef)) : null;
     const main = ctx.camera || view.camera;
     this.camera = main.isPerspectiveCamera ? this.shoulder : this.tactical;
     const cam = aimLensCamera(this.camera, main, view, s.x, s.y, radius, sway);
     const target = !s.bad ? s.target : null;
+    // The glass has a much narrower field than the main shoulder view.
+    // Keep nearby alpha-cut sprays out of the way of an approved shot,
+    // stopping short of the mark. Branches and solids still write depth.
+    if (target && atShoulder(view) && s.range > 0) {
+      cam.userData.sprayCut = Math.max(cam.userData.sprayCut, Math.min(24, s.range - .6));
+    }
     const u = this.uniforms;
     const uv = this._reusable(target, R.scene);
     st.reusedNow = !!uv;

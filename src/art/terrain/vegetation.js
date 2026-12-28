@@ -433,12 +433,19 @@ function clearSpray(material, shader, gap) {
   };
   shader.uniforms.uSprayCut = gap;
   shader.vertexShader = 'varying vec3 vSprayEye;\n' + shader.vertexShader.replace('#include <project_vertex>',
-    '#include <project_vertex>\n vSprayEye = mvPosition.xyz;');
+    `#include <project_vertex>
+    vSprayEye = mvPosition.xyz;
+    // In an off-axis magnifier the centre ray passes above or beside
+    // the main camera axis. Centre the same thinning cone on that ray.
+    // A conventional symmetric projection has zero offset here.
+    vSprayEye.xy += mvPosition.z * projectionMatrix[2].xy /
+      vec2(projectionMatrix[0][0],projectionMatrix[1][1]);`);
   shader.fragmentShader = 'uniform float uSprayCut;\nvarying vec3 vSprayEye;\n' +
     shader.fragmentShader.replace('void main() {', `void main() {
       if (uSprayCut > 0.01) {
         float reach = uSprayCut + vSprayEye.z;
         float radius = 0.56 + 0.073 * min(11.0, -vSprayEye.z) + 0.70 * (1.0 - smoothstep(1.0, 4.0, -vSprayEye.z));
+        if (uSprayCut > 13.01) radius *= 1.0 - .55 * smoothstep(11.,18.,-vSprayEye.z);
         float edge = length(vSprayEye.xy) - radius;
         float mask = smoothstep(0.0, 1.45, reach) * (1.0 - smoothstep(0.0, 0.30, edge));
         float h = fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584))));

@@ -240,6 +240,12 @@ function passStock(h, shown, phase) {
       const q = Q().setFromRotationMatrix(pose);
       pole.addScaledVector(V(-.14, -.16, 0).applyQuaternion(q), lift);
     }
+    if (h._lowKnee && s === 'r') {
+      // Guide the right elbow outside the heel, then return it to
+      // the authored pole as the trigger hand closes.
+      const out = V(-.58, -.22, .04).applyQuaternion(Q().setFromRotationMatrix(pose));
+      pole.addScaledVector(out, MathUtils.smoothstep(phase, .62, .91) * (1 - MathUtils.smoothstep(phase, .96, 1)));
+    }
     twoBoneIKPole(arm, fore, wrist, aim, pole);
   }
   h.stockPhase = phase;
@@ -256,7 +262,13 @@ export function guideStock(h, shown, e, direction, pickup, grasp) {
   const m = shown.elements, lift = 4 * e * (1 - e);
   const rifle = h.weaponName === 'no4_sniper';
   const p = direction > 0 ? e : 1 - e;
-  if (direction) {
+  if (direction < 0 && h._lowKnee < 0) {
+    // Over-cover shots return from a raised shoulder. Make room beside
+    // the chest, without the 27 cm arc over the ground of a prone shot.
+    m[12] -= (.076 + .083 * p) * lift + .084 * Math.sqrt(lift) * p ** 14;
+    m[13] -= .11 * lift;
+    m[14] += (.04 + .245 * p ** 8) * lift;
+  } else if (direction) {
     m[12] += (rifle ? -.165 + .083 * p ** 3 + .2 * lift * p : -.18) * lift;
     m[13] += (rifle ? .086 + .086 * p ** 3 + .175 * lift : .087 + .12 * lift) * lift;
     m[14] += (rifle ? .083 + .895 * p ** 8 : .072 + .53 * p ** 8) * lift;
@@ -265,6 +277,7 @@ export function guideStock(h, shown, e, direction, pickup, grasp) {
     m[12] -= .125 * Math.sqrt(lift) * p ** 16;
     // A direct rise has the elbow under the shoulder much sooner
     // than moving back into a crawl. Clear the stock over the wrist.
+    if (h._lowKnee > 0) m[14] -= .33 * lift * MathUtils.smoothstep(p, .72, .92);
     if (h._clipName === 'get_up') m[14] += (rifle ? .447 : .4) * p * p * lift;
   } else if (pickup) {
     unclip(h, shown, rifle, pickup > 0 ? e : 1 - e, grasp, lift);

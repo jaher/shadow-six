@@ -2,6 +2,7 @@
 // scene is already on the canvas. Give the No. 4, hands and curved ocular a
 // common depth buffer there, without retaining another full-frame target.
 import * as THREE from 'three';
+import { shotTargetHeight } from '../abilities/common.js';
 import { sightRifle } from '../art/field-arms.js';
 import { loadSightHands } from '../art/sight-bake.js';
 import { displaySightHands } from '../art/sight-hands.js';
@@ -74,15 +75,27 @@ export function atShoulder(view) {
     !view.bulletCam?.mix && !!view.camera?.isPerspectiveCamera;
 }
 
-// Work in metres. The body mesh and the compressed hand pose use different
-// native units, and neither inherits a live character's scale or pose.
-export function alignSight(camera, width, height, x, y, radius, t, sway) {
+// Keep the mouse hit test and order on their original pixels. Once the game
+// accepts a target, the rifle aims at the very same point as fireBullet and
+// WorldFx._drawShot. Pick heights can be half a metre below that point.
+export function sightPoint(view, world, target) {
+  if (!target || !atShoulder(view)) return null;
+  const { x, z } = target;
+  const y = (world?.groundY?.(x,z) || 0) + (target.y || 0) + shotTargetHeight(target);
+  const p = view.worldToScreen(x,y,z);
+  return p.visible ? p : null;
+}
+
+// In the weapon's metre frame +Z runs down the bore, 67 mm below the
+// glass. The eye, ocular pole and zero on the bore must be collinear.
+// Let eye relief change with stance and breathing, never lateral aim.
+export function alignSight(camera, width, height, x, y, radius, t, sway, range) {
   const dx = clamp(x / width - .5, -.5, .5);
   const dy = clamp(y / height - .5, -.5, .5);
   const breath = sway ? Math.sin(t * 1.6) : 0;
-  const turn = sway ? Math.sin(t * .91) : 0;
-  camera.position.set(.102 + dx*.044 + .0026*turn, .119 + dy*.046 + .0019*breath,
-    -.388 + dy*.054 + .0011*breath);
+  const relief = .206 + dx*.078 + dy*.027 + .004*breath;
+  const slope = range > 0 ? (centre.y-.028)/(Math.max(1,range)-centre.z) : 0;
+  camera.position.set(0, centre.y + relief*slope, centre.z - relief);
   camera.lookAt(centre);
   camera.updateMatrixWorld();
   // Centre the reticle with an asymmetric frustum, not by rotating the
@@ -98,7 +111,7 @@ export class ShoulderSight {
     this.R = R;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(47,1,.008,1.6);
-    this.camera.name = 'Oblique rifle eye';
+    this.camera.name = 'Zeroed rifle eye';
     this.sun = new THREE.DirectionalLight();
     this.fill = new THREE.HemisphereLight();
     this.rim = new THREE.DirectionalLight(0xcfdfea,.48);
@@ -168,7 +181,7 @@ export class ShoulderSight {
     const b = r.domElement.getBoundingClientRect();
     const w = b.width, h = b.height, x = s.x-b.left, y = s.y-b.top;
     if (!(w>0 && h>0)) return false;
-    const eye = alignSight(this.camera,w,h,x,y,radius,s.time||0,s.sway);
+    const eye = alignSight(this.camera,w,h,x,y,radius,s.time||0,s.sway,s.range);
     const u = this.glass.material.uniforms;
     const px = r.getDrawingBufferSize(this.buffer);
     u.uEye.value.set(x*px.x/w,(h-y)*px.y/h);

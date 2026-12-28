@@ -75,7 +75,7 @@ export function weaponHandover(h, dt) {
       ? (key === 'pg:r' ? 1 : -1) : 0;
     st.t = 0;
     const packed = hasRifleSling(h.info?.id);
-    st.sling = !packed ? 0 : st.lp === h.bones.spine_03 ? 1 : w.parent === h.bones.spine_03 ? -1 : 0;
+    st.sling = !packed || st.pass && h._lowKnee ? 0 : st.lp === h.bones.spine_03 ? 1 : w.parent === h.bones.spine_03 ? -1 : 0;
     // Keep the first part of the draw on the moving back. On return
     // put the stock on that same mount before releasing the grip.
     st.pick = st.fitting && (key === 'pg:r' || st.key === 'pg:r') ? st.sling : 0;
@@ -121,8 +121,10 @@ export function weaponHandover(h, dt) {
         drawArc(h,shown,st.sling > 0 ? e : 1 - e);
         shown.premultiply(_inv);
       }
-      if (st.fitting) guideStock(h, shown, e, st.pass, st.pick, grasp);
-      else if (st.transfer) {
+      if (st.fitting) {
+        guideStock(h, shown, e, st.pass, st.pick, grasp);
+        if (st.pass && h._lowKnee) h.drawGrip = null;
+      } else if (st.transfer) {
         // Lift the stock off the shoulder while passing the support
         // grip over to the right wrist to push up from prone.
         shown.premultiply(h.object.matrixWorld);

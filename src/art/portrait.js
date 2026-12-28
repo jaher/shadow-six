@@ -18,6 +18,7 @@ import { addHair } from './scalp.js';
 import { addHandGrain, addPortraitGrain, skinGrain } from './portrait-grain.js';
 import { peopleCurves } from './curved-mesh.js';
 import { armFrame, sculptBeret, beretCloth, uniformFolds, gatherCloth } from './tailoring.js';
+import { gripSlots, markGrip } from './stock-seat.js';
 import { fitGrip } from './field-grip.js';
 import { fitWeapon } from './field-arms.js';
 import { fieldKit } from './field-kit.js';
@@ -104,7 +105,7 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
   const grip = fitGrip(mat,mesh,h,id,intensity);
   const [x,z,y] = landmarks;
   const key = base.customProgramCacheKey();
-  mat.customProgramCacheKey = () => key + (grip ? '|grip' : '') + (id === 'marine_diver' ? '|hood' : '|portrait') + (id === 'greenberet' ? '|tunic' : id === 'sapper' ? '|jerkin' : '');
+  mat.customProgramCacheKey = () => key + (grip ? (h.rifleGrip ? '|stockGrip' : '|grip') : '') + (id === 'marine_diver' ? '|hood' : '|portrait') + (id === 'greenberet' ? '|tunic' : id === 'sapper' ? '|jerkin' : '');
   mat.onBeforeCompile = (sh, renderer) => {
     base.onBeforeCompile(sh, renderer);
     if (!sh.fragmentShader.includes('vS6Mask')) return;
@@ -221,9 +222,12 @@ export function showPortrait(h, id, near, snow = false, dust = false, passing = 
       if (layer.custom) layer.mesh.geometry = active ? layer.custom : layer.original;
       else if (active && layer.body) {
         const {eyeL}=h.info, role=layer.mesh===h.parts['disguise:LOD0'] ? 'spy_disguise' : h.info.id || id;
+        const body=layer.mesh.geometry;
         if (!quick) peopleCurves.attach(layer.mesh,.0045,(source,lift)=>fitHead(source,eyeL,role,lift,
           g=>smoothFace(id === 'sapper' ? armholes(g) : g,eyeL[2])));
-        nearHead(layer.mesh,eyeL,true,role,quick);
+        const sparse=h.rifleGrip && !quick && !peopleCurves.active.has(layer.mesh);
+        nearHead(layer.mesh,eyeL,true,role,quick,sparse ? ()=>gripSlots(layer.mesh,body,h.rifleGrip) : null);
+        if (h.rifleGrip) markGrip(layer.mesh,body,h.rifleGrip);
       } else if (active) peopleCurves.attach(layer.mesh,.0045);
       else if (!layer.body) peopleCurves.release(layer.mesh);
     }

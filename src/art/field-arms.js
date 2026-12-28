@@ -2,6 +2,7 @@
 // frame of weapons.glb. All existing grip, sling and effect sockets stay put.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { contour } from './rifle-stock.js';
 import { swivel } from './characters/enemies/issue-links.js';
 import { showSling } from './characters/enemies/gun-sling.js';
 import { softBox } from './surface.js';
@@ -131,6 +132,23 @@ function weaponGeometry(name, sight = false) {
     const path=new THREE.CatmullRomCurve3(section.map(([y,z])=>new THREE.Vector3(0,y,z)));
     add(new THREE.TubeGeometry(path,section.length*4,r,10).scale(1.92,1,1),color);
   }
+  function bow(section) {
+    // Rounded edges but a broad, flat-backed guard rather than a tube.
+    const path=new THREE.CatmullRomCurve3(section.map(([y,z])=>new THREE.Vector3(0,y,z)));
+    const g=new THREE.TubeGeometry(path,section.length*4,1.74,12);
+    const p=g.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i);
+      if(Math.abs(x)>1e-4) p.setX(i,x+Math.sign(x)*4.8);
+    }
+    add(g,blue,0,.11);
+  }
+  function bolt(points,r,knob) {
+    const path=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+    add(new THREE.TubeGeometry(path,16,r,sight?24:14),blue,0,.08);
+    add(new THREE.SphereGeometry(knob,sight?40:22,sight?24:14).scale(.97,1,1)
+      .translate(...points.at(-1)),0x505154,0,.19);
+  }
   function muzzle(y,z,r) {
     add(new THREE.TorusGeometry(r-.85,.86,10,32).translate(0,y,z-1),chrome,0,.53);
     drum(0,y,z-1.8,r-1.1,1,bore);
@@ -214,19 +232,34 @@ function weaponGeometry(name, sight = false) {
     g.morphTargetsRelative=true;
     return g;
   } else if (name==='weapon_kar98k') {
-    block(0,-52,-206,41,111,278,19,walnut,1,-.151);
-    block(0,-72,-343,39,117,11,4,blue);
-    block(0,-30,-35,35,66,115,12,polished,1,-.31);
-    block(0,-7,321,38,50,646,11,walnut,1);
+    add(contour([
+      [-343,-127,-17,19.7,18.8,25],[-285,-114,-10,20.7,19.9,26],
+      [-221,-100,.3,20.6,19,24],[-155,-86,8,20.4,19.6,21],
+      [-120,-76,9,19.5,18,19],[-96,-71,4,18.6,17.7,18],
+      [-69,-64,-1,17.6,16.6,18],[-46,-55,4,17.1,16.5,17],
+      [-29,-41,10,17.4,16.6,17],[-16,-22,14,18,16,15],
+      [-6,-16,16,18.6,14,13],[29,-16,17,19,14,13],
+      [63,-25,17,19,14,15],[119,-30,17,19,14,15],
+      [236,-31,17,19,14,15],[406,-29,16,18.5,13,14],
+      [539,-25,14,17.2,13.1,14],[641,-21,14,16,12,13]
+    ],3,4),walnut,1,-1);
+    add(contour([
+      [-349,-125,-19,17.4,17,24],[-347,-127,-17,19.5,19,25],
+      [-343,-127,-17,19.7,18.8,25]
+    ],2,4),blue,0,.25);
     block(0,17,405,32,34,402,10,polished,1);
     block(0,13,93,32,29,242,6,blue);
-    drum(0,30,102,11,366,gunmetal);
+    drum(0,27,104,12.2,288,gunmetal);
+    drum(0,27,-33,13.1,24,blue);
+    drum(0,27,-48,8.5,17,gunmetal);
     drum(0,28,526,8,604,blue);
-    block(0,-31,88,33,17,103,4,blue);
-    wire([[-14,-16],[-40,-9],[-46,13],[-36,45],[-10,47]],2.4,gunmetal);
-    wire([[-5,13],[-25,8],[-34,14]],2.2,chrome);
-    drum(-30,30,60,4.4,54,gunmetal,true);
-    add(new THREE.SphereGeometry(7,18,12).translate(-55,30,60),gunmetal,0,.44);
+    block(0,-27,88,33,17,95,4,blue);
+    block(0,-35,87,29,5,87,2,gunmetal);
+    bow([[-10,-18],[-29,-14],[-43,-7],[-47,11],[-42,34],[-30,44],[-16,49]]);
+    wire([[-12,13],[-25,8],[-34,14]],2.2,gunmetal);
+    add(new THREE.SphereGeometry(2.18,12,8).scale(1.86,1,1).translate(0,-34,14),gunmetal);
+    bolt([[-6,30,60],[-25,31,58],[-39,25,55],[-55,14,49]],4.4,9);
+    drum(-20,30,59,7.1,12,gunmetal,true);
     block(0,35,179,19,16,66,3,blue);
     rearSight(45,145);
     for (const z of [460,620]) block(0,4,z,42,79,12,6,blue);
@@ -323,12 +356,45 @@ function weaponGeometry(name, sight = false) {
       drum(s*26,30,7,6,15,chrome,true);
     }
   } else if (name==='weapon_no4_sniper') {
-    block(0,-52,-233,40,83,225,18,walnut,1,-.12);
-    block(0,-67,-340,38,102,11,4,gunmetal);
-    block(0,-17,-75,36,51,132,16,walnut,1,-.35);
-    block(0,0,78,39,47,217,15,polished,1);
-    block(0,-22,89,34,58,85,6,blue);
-    block(0,3,429,40,47,573,16,walnut,1);
+    // A single oil-finished comb, thinning into the small. The elliptical
+    // corner at the grip follows the pressure surface in sight-hands.
+    add(contour([
+      [-341,-113,-18,19.4,18.6,22],[-299,-103,-16,20.1,19.6,24],
+      [-226,-86,-9.5,20.8,20.4,25],[-173,-72,-3.6,20.2,19.8,23],
+      [-151,-65,-2.4,19.5,19.1,20],[-132,-60.5,-5.2,18.8,18.3,18.5],
+      [-121,-58.8,-5.6,18.2,16.9,17.5],
+      ...[-109,-102,-78,-55,-35,-30].map(z=>{
+        const y=-17+(z+75)*Math.tan(.35);
+        return [z,y-25.44/Math.cos(.35),y+25.44/Math.cos(.35),17.94,16,16/Math.cos(.35)];
+      }),
+      [-22,-25.1,27.4,17.8,15.7,16]
+    ]),walnut,1,-1);
+    add(contour([
+      [-346,-111,-21,17.2,16.8,20],[-344,-113,-18,19.5,19,22],
+      [-341,-113.1,-17.9,19.6,19,22]
+    ],2),gunmetal,0,.26);
+    // A shaped blued socket wraps the stock just ahead of the thumb.
+    add(contour([
+      [-29,-26.5,26.8,17.94,16,17],[-23,-25.3,28.4,18.4,15.4,16],
+      [-15,-23.5,27,19.3,15,15],[-11,-23.5,25,19.46,15,15]
+    ],3),blue,0,-1);
+    add(contour([
+      [-12,-23.45,22.8,19.43,15,15],[34,-23.45,22.8,19.43,15,15],
+      [108,-22,23.8,19.72,15,15],[142,-20.5,26.5,20,16,16],
+      [170,-20.5,26.5,20,16,16],[436,-20.5,26.5,20,16,16],
+      [579,-19.7,26,19.3,16,16],[714,-18,25,18.1,16,16]
+    ],3),polished,1,-1);
+    // Lower well and pressed steel box, narrowing towards the fore-end.
+    add(contour([
+      [46,-47.5,-9,15,6,5],[52,-50,-9,16.8,5.5,5],
+      [82,-50,-9,16.8,5.5,5],[121,-47,-8,16.8,5.5,5],
+      [132,-43,-8,15,5,5]
+    ],2,3),blue,0,-1);
+    block(0,-22,90,36,8,93,3,oxidised);
+    block(0,-49.3,87,34.7,4.4,82,2,gunmetal,0,-.039);
+    for (const s of [-1,1]) {
+      for (const z of [62,113]) block(16.65*s,-35,z,2.48,21,6,1.2,gunmetal,0,-.058);
+    }
     // Front sling swivel at the existing sling_f socket. The hand
     // reaches for this fitting while crawling, well ahead of the bolt.
     block(0,-21,450,18,9,17,3,blue);
@@ -350,7 +416,13 @@ function weaponGeometry(name, sight = false) {
       }
       drum(0,30,152,18.5,41,blue);
       drum(0,30,167,19.8,6,gunmetal);
-    } else drum(0,29,73,19,211,gunmetal);
+    } else {
+      block(0,28,9,38,27,69,6,blue);
+      drum(0,29,93,14,117,0x878883);
+      drum(0,30,152,18.5,41,blue);
+      for (const s of [-1,1]) block(16*s,24,98,6,17,131,2.2,gunmetal);
+      drum(0,30,-34,10,25,gunmetal);
+    }
     for(const z of [174,292,589,706])block(0,8,z,43,65,18,14,gunmetal);
     block(0,43,793,5,20,17,2,gunmetal);
     muzzle(28,830,12.6);
@@ -425,32 +497,31 @@ function weaponGeometry(name, sight = false) {
         }
         // Crown of the closed bolt, cocking piece and rear sight block.
         drum(0,28,-30,14,9,blue);
-        block(0,32.5,-34,24,27,17,4,blue);
-        drum(0,34,-44,7.4,2.5,gunmetal);
-        block(0,34,-45.29,12.4,1.55,.65,.3,bore,0,.17);
+        block(0,32.5,-35,24,27,20.5,3.45,blue);
+        drum(0,34,-45.15,7.4,3.4,gunmetal);
+        block(0,34,-46.91,12.4,1.55,.65,.3,bore,0,.17);
         block(-20,34,-5,6,30,50,3,blue);
         drum(-24,36,-12,5,4,chrome,true);
         block(-26,36,-12,1.2,1.4,7,.43,oxidised,0,.55);
-        for(let rib=0;rib<5;rib++)block(0,46-1.6*rib,-43.5,16,1.1,1.4,.49,gunmetal);
+        for(let rib=0;rib<5;rib++)block(0,45.1-1.6*rib,-45.15,16,1.1,2.2,.49,gunmetal);
         continue;
       }
-      drum(0,95,z-sign*6,22,54,gunmetal);
+      drum(0,95,z-sign*6,22,55.2,gunmetal);
       for (const d of [23,26,29,32]) {
         add(new THREE.TorusGeometry(21.3,1.79,8,32).translate(0,95,z+sign*d),d===32 ? blue : oxidised);
       }
-      add(new THREE.SphereGeometry(20.8,40,20).scale(1,1,.23).translate(0,95,z+sign*23),0x19435a,3);
+      // Only the outward lens is visible. Leave the hidden half inside
+      // the barrel unmeshed to pay for the stock and swept bolt.
+      const glass=new THREE.SphereGeometry(20.8,40,10,0,2*PI,0,PI*.5);
+      add(glass.rotateX(sign*PI*.5).scale(1,1,.23).translate(0,95,z+sign*23),0x19435a,3);
     }
+    bolt([[-8,37,12],[-24,36,10],[-32,34,7],[-48,27,-1],[-59,23,-8]],6,12.8);
+    drum(-22,35,12,10.5,9,gunmetal,true);
+    drum(-27,35,12,8.8,2,0x56585a,true);
     if (sight) {
-      // A swept bolt handle with a turned collar and dark, worn knob.
-      const path=new THREE.CatmullRomCurve3([[-8,37,12],[-24,36,10],[-32,34,7],[-48,27,-1],[-59,23,-7]]
-        .map(p=>new THREE.Vector3(...p)));
-      add(new THREE.TubeGeometry(path,16,6,24),blue,0,.08);
-      drum(-22,35,12,10.5,9,gunmetal,true);
-      drum(-27,35,12,8.8,2,0x56585a,true);
-      add(new THREE.SphereGeometry(12.8,40,24).scale(.97,1,1).translate(-59,23,-8),0x505154,0,.19);
       for (const x of [-21,21]) for (const z of [-5,33,137]) {
         const s=Math.sign(x);
-        drum(x,27,z,3.25,2,gunmetal,true);
+        drum(x-.8*s,27,z,3.25,3.6,gunmetal,true);
         drum(x+1.05*s,27,z,2.43,.5,0x696a68,true);
         block(x+1.3*s,27,z,.27,.79,4.66,.12,oxidised,0,.55+z*.021);
       }
@@ -462,16 +533,15 @@ function weaponGeometry(name, sight = false) {
       drum(25.4,30,-21,2.8,.6,0x757775,true);
       block(25.76,30,-21,.31,.86,5.15,.12,blue,0,-.56);
       block(22.2,37,-6,6,22,10,3,gunmetal,0,-.61);
-      for(let j=0;j<6;j++)block(25,41+j*1.2,-9-j*.83,1.56,.9,7,.4,blue,0,-.58);
+      for(let j=0;j<6;j++)block(24.7,40+j*1.02,-8-j*.71,1.82,.85,7,.38,blue,0,-.58);
     } else {
-      drum(-31,42,19,7,51,gunmetal,true);
-      add(new THREE.SphereGeometry(13,20,14).translate(-55,42,19),chrome);
+      block(20,27,-11,5,15,34,2.4,blue,0,.5);
+      drum(22,30,-21,6,3,gunmetal,true);
     }
-    wire([[-15,-16],[-41,-23],[-52,-8],[-50,28],[-21,52]],3.6,blue);
+    bow([[-15,-18],[-38,-20],[-50,-9],[-52,12],[-47,32],[-32,44],[-18,51]]);
     wire([[-20,12],[-30,9],[-40,15]],2.8,gunmetal);
-    block(0,-49,89,36,6,87,2,gunmetal);
+    add(new THREE.SphereGeometry(2.8,14,8).scale(1.93,1,1).translate(0,-40,15),gunmetal);
     for (const s of [-1,1]) {
-      block(s*17,-35,91,2,13,69,.93,gunmetal);
       for (const z of [169,290,587,704]) drum(s*21,6,z,4,4,chrome,true);
     }
   } else if (name==='weapon_harpoon_gun') {

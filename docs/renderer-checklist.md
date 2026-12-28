@@ -40,3 +40,54 @@ The first four rows cover the 31 map definitions. Lighting and location checks o
 2. Compare tactical, shoulder and close, including both ends of a zoom. Include the same moving object at several points in its path. Report occlusion separately from projection into the viewport.
 3. Measure frame time, slow frames, draws, triangles, texture and target memory, encoded bytes and first load. Identify readback costs, emulated devices and hardware. Check shader compilation and the Low fallback.
 4. Keep local proof under `~/placement-audit-screenshots/` and `graphics-proof/`. Add source receipts under `docs/materials/sources/`. Record what changed, costs, unresolved defects and test results in the ledger and progress log.
+
+## Advanced techniques
+
+The entries below separate renderer support, evidence in a particular shot, and work that still needs a trial. The proof register is grouped by setting because a successful snow test says little about sea reflections. Paths are relative to `src/`. The field register names local artefacts under `graphics-proof/`. A study of one camera cannot close an entire row.
+
+### Light, surfaces and sampling
+
+| Technique | Built path or gap | Decision and test |
+|---|---|---|
+| PBR metallic-roughness, IBL and global illumination | `engine/lighting.js` and `env-grade.js` supply filtered environment lighting. Hero shaders vary metalness and roughness by material. No moving indirect bounce solver is assumed. | Check nickel, blued steel and polished timber under the same sky. Trial local irradiance probes or lightmaps for stable eave and cabin bounce. Clear or blend baked terms when a building burns. |
+| Ray tracing and path tracing | No runtime path tracer in this WebGL renderer. | Use an offline reference with the same light direction and camera to diagnose reflected colour and contact. Measure a cheaper probe or material correction against it. |
+| GTAO, HBAO, cascaded shadows and PCSS contact shadows | High and Ultra use `engine/gtao-alpha.js`. `engine/renderer.js` sets PCF radius. `render/contact-shadows.js` supplies local grounding. PCF alone does not establish contact hardening. | Test shadow texel drift on trunks and bridge rails. First stabilise the light projection and improve bias. Only compare PCSS blocker search, cascades or HBAO if a specific defect remains. Avoid double AO. |
+| Screen-space reflections (SSR), planar reflections and probes | `art/water/passes.js` provides planar water reflection. There is no proven scene-wide SSR pass. | Prefer the existing reflection for a level water plane. Test short depth rays with an IBL fallback on wet paving only if offscreen objects and disocclusions stay stable. |
+| Triplanar projection, vertex painting, splat maps and decals | `art/terrain/terrain-glsl.js` blends packed splats with stochastic samples. `art/field-arms.js` combines projected grain with vertex masks. `render/blast-marks.js` adds damage. | Preserve phase and slope across seams. Match edge wear to curvature, cavity and handling. Check dark corners do not double the AO term. Keep decals on their receiver as it turns or collapses. |
+| Tessellation, displacement and parallax occlusion | Mesh relief and water displacement exist. Height blending in a shader alone cannot change a silhouette. | Spend vertices on banks, crests, eaves and ground contact. Reserve parallax occlusion for close inset details with stable texture derivatives, grazing-angle limits and distance fade. Test boots, wheels and visible collision. |
+| Clearcoat, sheen, anisotropy and transmission | Coating, weave, grain and thin-leaf terms are material specific. A coloured specular lobe alone cannot establish a second interface. | Test clearcoat on paint against dull rust. Use directional sheen on fibres and timber. Compare transmission against the backlit edge and retain a cheap opaque path for small props. |
+| Anisotropic filtering, LOD and impostors | `engine/texel-budget.js`, `art/terrain/tree-lod.js` and distance-based material branches control cost. | Review silhouettes, shadow casters and alpha coverage across the mip chain. Check specular antialiasing and blade width as details fall below a pixel. Compare oscillating zoom with dynamic resolution on and off. |
+
+### Motion, atmosphere and optics
+
+| Technique | Built path or gap | Decision and test |
+|---|---|---|
+| Gerstner or FFT water, foam, caustics and refraction | `art/water/fft.js` builds spectral displacement and whitecaps. `material.js` filters slope variance and uses depth, flow and projected caustics. | Test whether each preset actually displaces the surface. Use a coherent low-frequency wave model for boat contact. Avoid adding the same swell twice. Measure calm canal, exposed coast, breaking beach and quay separately. |
+| Wetness, puddles, snow accumulation and ice | Terrain layers, tracks, contact masks and three-dimensional roof snow exist. | Check shoreline height against roughness, saturation and retreating foam. Check thickness, shadow, melt and exposed rail heads in winter. Track the edge of a wet patch through camera motion. |
+| Foliage translucency and wind | `art/terrain/vegetation.js`, `grass-glsl.js` and `world/wind.js` have material and wind paths. | Match the leaf and branch attachment through a gust. Measure canopy density at each mip, far shadow coverage and ankle contact on moving terrain. |
+| Atmospheric scattering, volumetric fog and clouds, god rays | `engine/horizon.js`, mission haze and local smoke provide depth cues. No general volume integration is verified. | Compare aerial perspective against the skyline. Test short, depth-limited light shafts behind cover at low sun, mask the HUD, and check a no-shafts path on Low. |
+| Weather and day-night variation | Locations select sky, exposure, LUT and weather. Preset support does not establish continuous time of day. | Match sun, reflected sky, fog and practicals at dusk. Check wind direction across dust, smoke, hair and water. Recheck vision and marker colours. |
+| Hair anisotropic shading, eye and teeth shaders | `art/scalp.js` and `art/face.js` have hair and corneal highlights. Dedicated dental response and strand anisotropy need separate proof. | Move the key light over the temple. Check under hats, at the nape and across the eye line. Test occlusion inside the mouth during movement. |
+| Cloth simulation, IK, ragdoll, morph targets and facial rig | `art/unit-model.js` and the weapon and hit rigs solve poses and contacts. Full cloth, facial articulation and general physical ragdolls remain unproven. | Prioritise elbow continuity, hand contact, eye line, weight transfer and planted feet. Only add skin or cloth correction where a matched moving pose exposes collapse. |
+| HDR, ACES, AgX, LUT and bloom | `engine/renderer.js` chooses the output transform. `engine/film.js` includes display grading and small dither. Medium and above isolate bright sources for bloom. | Compare bright snow and dark metal in one frame. Keep the magnified scene in linear light through the glass and encode once. A selectable tone mapper needs a scene test before endorsement. |
+| Depth of field, chromatic aberration, vignette, film grain and lens flare | The camera uses selective lens shading and display dither. No general lens stack is required. | Focus on eyes or the ranged point. Keep the tactical plane, wires and text sharp. Check any flare against cover. Reject coloured fringes or grain that hides a one-pixel mark. |
+| TAA, upscaling, temporal accumulation and denoising | Low uses FXAA. Medium through Ultra use SMAA. `engine/dynamic-res.js` adjusts resolution without history-based reconstruction. | Before TAA, measure a static edge and moving highlights. A temporal trial needs motion vectors, neighbourhood bounds, reactive masks for glass, leaves and spray, and a history reset at zoom, camera cuts and resize. Check the first newly visible pixel behind a crossing unit. |
+
+### Evidence by setting
+
+These shots exercise the named subjects. They do not isolate every shader in the frame. Unlisted effects remain unverified for that setting.
+
+| Setting | Existing matched evidence | Next open comparison |
+|---|---|---|
+| Winter | `43-eaves/edges.png` and `43-eaves/loft.png` cover accumulation and eave undersides. `53-impact/m04-native.jpg` covers the rifle round against pine. | Thin branch ends, snowy ballast and exposed steel. Compare a rail highlight as the view leaves the shoulder. |
+| Desert | `41-ramps/compare.png` covers terrain joins. `53-impact/m09-native.jpg` covers the strike beside masonry. | Sand depth at a low angle, shrub attachment against plaster and airborne dust at the gate. |
+| Sea and harbour | `50-water/five-maps.jpg` and `50-water/matched.csv` record the water comparison. `53-impact/six-views.jpg` includes M13. | Separate wet sand, shore foam, displacement and craft contact. Check through the scope too. |
+| Temperate and inland water | `48-stride/paris.png` and `53-impact/m16-native.jpg` show movement and impact. | Paris arch clearance, canopy density, haze, near grass and wet pavement under moving reflections. |
+| Night, dusk and interiors | Lighting paths are shared. The daytime comparisons above cannot verify night, a dark cabin or a transition through a lit door. | Measure highlights, reflection stability and local bounce independently before extending the lighting pass. |
+
+### Additional techniques to test
+
+- [Filter subpixel normal variance](https://github.com/google/filament/blob/main/docs/Materials.md.html) on metal edges before adding temporal smoothing. Check existing geometric roughness first.
+- [Preserve alpha coverage in mips](https://www.ludicon.com/castano/blog/articles/computing-alpha-mipmaps/) when a cutout canopy thins with distance. Compare the area of the shadow too.
+- [Blend surface gradients](https://jcgt.org/published/0009/03/04/) when decals, procedural bumps and triplanar materials share a surface. Use [stochastic tiling](https://eheitzresearch.wordpress.com/722-2/) with registered colour and data taps to protect the mean and avoid repeating patterns.
+- Compare [separate branch and leaf motion](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis) against the same branch at rest. Check [wave profiles and surface derivatives](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models) against a fixed hull and a drifting one.

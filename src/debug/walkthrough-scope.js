@@ -21,7 +21,7 @@
 
 import * as THREE from 'three';
 import { compileAhead } from '../engine/parallel-compile.js';
-import { atShoulder } from '../render/shoulder-sight.js';
+import { atShoulder, sightPoint } from '../render/shoulder-sight.js';
 import { ScopeMagnifier, glassRadius } from '../render/scope-magnifier.js';
 import { spring } from './walkthrough-director.js';
 
@@ -403,7 +403,8 @@ export class ScopeShow {
       }
     }
     const ap = aimPoint(tg, this.world);
-    const sp = cc.worldToScreen(ap.x, ap.y, ap.z);
+    const point = seg.fired == null && sightPoint(cc, this.world, tg);
+    const sp = point || cc.worldToScreen(ap.x, ap.y, ap.z);
     const R = glassRadius(hud?.scale || 1);
     if (!seg.from) {
       if (seg.held) {
@@ -416,6 +417,13 @@ export class ScopeShow {
       if (seg.kind === 'first') seg.from = this._inView(sp, seg.from, R);
     }
     const a = aimPath(seg.sweep ? { ...seg, ...seg.sweep } : seg, this.s, R, this.k, { fired: seg.fired, drop: this.drop, up0: this.up0, seed: seg.seed });
+    if (point) {
+      // Settle the scripted search on the live mark before release. The
+      // overview keeps the director's original framing and timing.
+      const settle = 1 - smooth((this.s - seg.sShot + .32*this.k) / (.22*this.k));
+      a.x *= settle;
+      a.y *= settle;
+    }
     const x = sp.x + a.x, y = sp.y + a.y;
     this.last = { x, y };
     this.aim = { dx: a.x, dy: a.y, R, locked: a.locked, target: tg.tag ?? tg.id ?? null }; // (where the reticle is, from him: tests)

@@ -608,7 +608,12 @@ export class UnitModel {
   _apply(restart = false, instant = false) {
     const R = this.real, c = this._ctx();
     this._carried = c.carried; this._stance = c.stance; this._load = c.load; this._mounted = c.mounted; this._luring = c.luring;
-    const cands = mapAnim(this.anim, c);
+    // A crawl order normally retains the prone clip. If the low bore
+    // crosses a parapet, use the same kneel the ability already allows.
+    // Keep the pose through release even if damage moves the target.
+    const lift = c.role === 'sniper' && c.actionId === 'sniper' && c.stance === 'crawl' &&
+      (this.anim === 'aim' ? raiseOverCover(this.unit) : this.anim === 'shoot' && this.clip === 'kneel_shoot');
+    const cands = mapAnim(this.anim, lift ? { ...c, stance: 'stand' } : c);
     const clip = R.inner ? (cands.find((n) => R.hasAnim(n)) || 'idle') : cands[0];
     const o = { loop: this._o.loop ?? (this.anim !== 'die'), restart };
     if (instant) o.fade = 0; // a transport pose hands over: the posed bones already show the new clip's pose
@@ -621,9 +626,13 @@ export class UnitModel {
     // crossfade and moved the muzzle down a quarter metre in one frame.
     if (c.role === 'sniper' && clip === 'kneel_shoot') {
       o.restart = false;
-      if (!instant) o.fade = 0.36;
+      if (lift) o.transition = false; // blend onto a knee without going through a full stand
+      if (!instant) o.fade = lift ? .46 : .36;
       this._recoilAge = 0;
-    } else if (!instant && clip === 'idle' && prev === 'kneel_shoot') o.fade = 0.32;
+    } else if (!instant && prev === 'kneel_shoot') {
+      if (clip === 'idle') o.fade = .32;
+      if (PRONE_CLIP.test(clip)) { o.transition = false; o.fade = .42; }
+    }
     if (prev !== clip) { this._clipPrev = prev; this._clipAt = this.unit?.world?.time ?? 0; } // (art/ladder-climb.js: what played before a climb's walk)
     this.clip = clip; this._turnClip = null;
     this._mwValid = false;
@@ -757,7 +766,9 @@ export class UnitModel {
       this._actId = this.unit.currentActionId ?? null;
       // which charge (if any) the plant / take clips put in his hand: the one he sets or takes back, none for the trap
       R.inner.chargeProp = chargeProp(this._actId, this.unit.currentActionTarget);
-      this._weaponFor(this._ctx());
+      // start() plays the clip before the unit records its target.
+      if (this._actId === 'sniper' && this.clip === 'prone_aim' && raiseOverCover(this.unit)) this._apply();
+      else this._weaponFor(this._ctx());
     }
     // on / off a ladder: the weapon slung / back in hand
     const onLad = !!(this.unit?._ladder && steepLadder(this.unit._ladder.link)) || !!(this.unit?._climb && climbPlanOf(this.unit));
@@ -1179,4 +1190,17 @@ export class UnitModel {
   setLOD(px) { this.real.setLOD(px); }
 
   dispose() { this.real.dispose(); this.fallback?.dispose?.(); }
+}
+
+// Called on the pose change only. Use a low sight line to detect visual
+// cover along the already-approved shot. Ignore the shooter's floor and
+// the target's own dynamic hull. This cannot approve or veto the order.
+export function raiseOverCover(u) {
+  const t = u?.currentActionTarget, g = u?.world?.grid;
+  if (!t || !g?.sightLine || u.vehicle) return false;
+  const y = u.y || 0, base = t.y || 0;
+  return !g.sightLine(u.x, u.z, t.x, t.z, {
+    eyeY:y+.23, targetY:base+shotTargetHeight(t), viewerY:y, targetBaseY:base,
+    targetLow:true, lowCover:'height', dynamic:false,
+  });
 }

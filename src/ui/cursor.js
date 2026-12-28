@@ -20,7 +20,7 @@ import { CURSORS, FORBIDDEN, SPARKLE, cursorArt, spriteFor } from './cursor-spri
 import { iconEntry, iconHTML } from './icon-art.js';
 import { UI } from './ui-config.js';
 import { boardingHint } from '../abilities/drive.js';
-import { atShoulder } from '../render/shoulder-sight.js';
+import { atShoulder, sightPoint } from '../render/shoulder-sight.js';
 import { glassRadius } from '../render/scope-magnifier.js';
 import { isTouchUI } from './touch.js';
 
@@ -215,12 +215,15 @@ export class CursorLayer {
     if (isTouchUI() && input?.targetCursorAt) r.forbidden = input.targetCursorAt(this.pos.x, this.pos.y) === 'forbidden';
     let target = null;
     try { target = tg ? input.resolveTarget?.(tg.def, this.pos.x, this.pos.y, tg.commando) || null : null; } catch { target = null; }
-    if (target && target.kind !== 'enemy') target = null;
+    const game = this.hud.game;
+    const aim = !r.forbidden && sightPoint(game.cameraController, game.world, target);
     const c = tg?.commando;
     const gp = target || this.hud.game.cameraController?.screenToGround?.(this.pos.x, this.pos.y);
     const range = c && gp ? Math.hypot(gp.x - c.x, gp.z - c.z) : null;
     return (this._lens = {
-      x: this.pos.x, y: this.pos.y, radius: Math.max(34, Math.min(innerHeight * .111, glassRadius(this.hud.scale || 1) * 1.24)), bad: !!r.forbidden, target, range,
+      x: aim?.x ?? this.pos.x, y: aim?.y ?? this.pos.y,
+      radius: Math.max(34, Math.min(innerHeight * .111, glassRadius(this.hud.scale || 1) * 1.24)),
+      bad: !!r.forbidden, target: target?.kind === 'enemy' ? target : null, range,
       time: this.hud.clock || 0, sway: !this.hud.kit?.reducedMotion,
     });
   }
@@ -263,7 +266,8 @@ export class CursorLayer {
       this.forb.hidden = !r.forbidden || (scope && !!this.hud.game.scopeMagnifier?.stats.drawn); // the shader draws the prohibition mark
       this.root.classList.toggle('blink', !!r.blink);
       this._lensUpdate(scope);
-      this.root.style.transform = `translate(${this.pos.x}px, ${this.pos.y}px)`;
+      const p = scope && this._lens && this.hud.game.scopeMagnifier?.stats?.drawn ? this._lens : this.pos;
+      this.root.style.transform = `translate(${p.x}px, ${p.y}px)`;
     } else {
       this.current = 'arrow';
       this._lensUpdate(false);

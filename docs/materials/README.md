@@ -193,3 +193,7 @@ The maps take about 0.67 MiB together if expanded to RGBA8 including mipmaps. Th
 ## Pass 53 · small impacts
 
 [sources/lint53.json](sources/lint53.json) records the prompt, model, date, bytes and SHA-256 for the [wool reference](sources/lint53.png). This original Higgsfield study on the included plan cost 0 credits (976.33 before and after). Reuse the existing copper and smoke studies for the wake and steel. The reference helps set the size, contrast and brief outward motion of lint around a button. There is no added runtime map or atlas. The game builds the effect from the visible surface normal, existing particle pool and tracer shader. The full-resolution reference stays with the art records and outside the shipped game.
+
+## Pass 54 · Rifle stock, hand fit and sight line
+
+[Walnut inlet study](sources/inlet54.png) · [Higgsfield provenance and prompt](sources/inlet54.json). The included generation cost 0 credits, with 976.33 before and after. The reference guided the taper behind the receiver and the finish on the comb. The generated hand has unreliable finger placement. The game uses its own animated hands and derives both close and field grips from a common surface. Rebuild with `node tools/art/bake-sight-hands.mjs` and `node tools/art/bake-field-grip.mjs`, or pass `--check` to verify both files. The M09 hinged gate reuses the existing steel perimeter and wire studies. Only the hand geometry and the compressed grip data ship with the game.

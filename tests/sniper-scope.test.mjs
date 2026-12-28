@@ -1,6 +1,6 @@
 /**
  * Sniper scope 2× magnifier (design-spec §5.3): with the rifle armed, the glass shows a live 2× view centred on the
- * cursor from the shoulder through the three-dimensional sight only. The reticle is always near-black (never
+ * shot destination (the pointer for a free or blocked shot) in the shoulder sight only. The reticle is always near-black (never
  * red/green, user request 2026-09-30): a valid shot gets a subtle neutral highlight and the range; no shot gets a dark
  * circle-and-slash mark, greyed "NO SHOT" text and a dimmed, desaturated glass. Zoom 0.5 / 1 / 2 and the yaw options,
  * the hover name tag outside the ring, and the frame budget measured in real frames.
@@ -15,7 +15,9 @@ async function placement(page) {
     const ring = (k) => {
       let s = 0;
       for (let i = 0; i < 24; i++) {
-        const a = k>1 ? -.3-(i/24)*1.06 : (i / 24) * Math.PI * 2;
+        // readPixels starts at the bottom. Positive sine reaches the
+        // clear sky above the rim. Below the rim is the bolt handle.
+        const a = k>1 ? .3+(i/24)*1.06 : (i / 24) * Math.PI * 2;
         gl.readPixels(Math.round((L.x - c.left + Math.cos(a) * L.radius * k) * pr), Math.round((c.height - (L.y - c.top) + Math.sin(a) * L.radius * k) * pr), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
         s += (px[0] + px[1] + px[2]) / 3;
       }
@@ -94,6 +96,11 @@ async function shoulderStage(page, t, setup, aim) {
     const g=window.__game, G=g.game, v=G.cameraController, inp=G.input;
     const man=key=>G.world.entities.find(e=>e.id===key);
     const sn=man(sid), en=man(id);
+    const {shotTargetHeight} = await import('/src/abilities/common.js');
+    // Independent of CursorLayer and the glass uniforms. The soldier's
+    // pick point can be well below the end of the shot.
+    window.__strikePixel = e => v.worldToScreen(e.x,
+      G.world.groundY(e.x,e.z) + (e.y||0) + shotTargetHeight(e), e.z);
     const cur=G.hud.cursor;
     const draw=(dt=0)=>{G.render(dt,1);G.hud.update(0);};
     const pick=e=>v.worldToScreen(e.x,(e.y||0)+.9,e.z);
@@ -392,19 +399,25 @@ export default async function sniperScope(page, t) {
     await page.mouse.move(p.x, p.y);
     await frames(4);
     const st = await lens();
-    // the lens camera is centred on the cursor's ground point (± the breathing sway) and spans exactly 2×
-    const geo = await page.evaluate(({ x, y }) => {
+    // The input stays on the pick point. The glass and the visible
+    // camera converge on the exact shot destination and span 2×.
+    const geo = await page.evaluate(({ id, p }) => {
       const G = window.__game.game, M = G.scopeMagnifier, cc = G.cameraController, L = G.hud.cursor._lens;
+      const {x,y} = window.__strikePixel(G.world.entities.find(e=>e.id===id));
+      const pointer = G.hud.cursor.pos;
       const c=cc.camera, V=M.camera.position.constructor;
       // Compare points at equal clip depth to test the actual projection.
       const point=u=>new V(2*u/cc.width-1,1-2*y/cc.height,.99).unproject(c).project(M.camera);
       const a=point(x), b=point(x+L.radius/2);
-      return { cx: a.x, cy: a.y, span: b.x - a.x };
-    }, p);
+      return { cx:a.x, cy:a.y, span:b.x-a.x, wire:Math.hypot(L.x-x,L.y-y),
+        pick:Math.hypot(pointer.x-p.x,pointer.y-p.y), offset:Math.hypot(x-p.x,y-p.y) };
+    }, {id:aim.id,p});
     if (shot) await t.shot(shot);
     t.log(`zoom ${zoom} yaw ${yaw} ` + JSON.stringify({ st, geo, at: [Math.round(p.x), Math.round(p.y)] }));
     t(st.drawn && !st.bad && st.target === aim.id, `zoom ${zoom} yaw ${yaw}: valid, target highlighted`);
-    t(Math.abs(geo.cx) < 0.08 && Math.abs(geo.cy) < 0.08, `zoom ${zoom} yaw ${yaw}: centred on the cursor (${geo.cx.toFixed(3)}, ${geo.cy.toFixed(3)})`);
+    t(geo.pick < 1.42 && geo.offset > 5, 'the pointer stays at the distinct lower pick point');
+    t(geo.wire < .01, 'the wire centres on the shot to subpixel precision');
+    t(Math.abs(geo.cx) < 0.08 && Math.abs(geo.cy) < 0.08, `zoom ${zoom} yaw ${yaw}: centred on the hit (${geo.cx.toFixed(3)}, ${geo.cy.toFixed(3)})`);
     t(Math.abs(geo.span - 1) < 0.01, `zoom ${zoom} yaw ${yaw}: 2× (rim at ${geo.span.toFixed(3)})`);
   };
   await view(0.5, 15, 'sniper-scope-zoom05');
@@ -474,7 +487,7 @@ export default async function sniperScope(page, t) {
   await page.mouse.move(again.x+2,again.y);
   await page.mouse.move(again.x,again.y);
   await frames(4);
-  // --- the glass sits on the cursor in device pixels (vignette inside, untouched frame outside)
+  // --- the glass sits over the hit in device pixels (vignette inside, untouched frame outside)
   const pl = await placement(page);
   t.log('placement ' + JSON.stringify(pl));
   t(pl.on.inner < pl.off.inner - 3, 'lens drawn inside the glass circle (vignette)');
@@ -604,7 +617,7 @@ export default async function sniperScope(page, t) {
     t.log('hidpi ' + JSON.stringify({ q, want }));
     t(q.on.drawn, 'HiDPI: lens drawn');
     t.equal(q.on.size, want, `HiDPI: lens target ${q.on.size} px for glass r ${q.on.radius} CSS px at pixel ratio ${q.on.pr}`);
-    t(q.on.inner < q.off.inner - 3 && Math.abs(q.on.outer - q.off.outer) < 2, 'HiDPI: glass placed on the cursor in device pixels');
+    t(q.on.inner < q.off.inner - 3 && Math.abs(q.on.outer - q.off.outer) < 2, 'HiDPI: glass placed over the hit in device pixels');
     const errs = h.errors(p2);
     t.equal(errs.length, 0, 'HiDPI page: no errors ' + errs.join(' | '));
   } finally {

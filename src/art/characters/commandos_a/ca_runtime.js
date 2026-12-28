@@ -8,6 +8,8 @@
 //                         facing, cheek weld with a shared neck turn, right hand on the wrist of the stock, left hand under the
 //                         fore-end, pole-vector two-bone IK) instead of the setAnim-time pistol-style solve.
 import * as THREE from 'three';
+import { BoneGuard } from '../../pose-blend.js';
+import { kneeGround } from './knee-ground.js';
 import { skinnedMinY } from '../skin-min.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { stockFor, shoulderLandmarks, mountStock } from './shoulder-rig.js';
@@ -100,6 +102,7 @@ export function createCommando(tpl, lib, opts = {}) {
       else h.solveWeapon?.(q.name);   // a pistol or knife without a long-gun rig
     }
     baseUpdate(dt);
+    if (h.info?.id === 'sniper') kneeGround(h);
   };
   measureShoulder(h);
   return h;
@@ -206,7 +209,22 @@ export function equipCA(h, W, name, o = {}) {
   if (!h._caRig) {
     h._caRig = true; h._post.push((dt) => weaponPost(h, dt, ik));
     // every setAnim re-places the gun (weapons.js solve); remember the non-aim placement as the gun's HOME
-    const sa = h.setAnim; h.setAnim = (n, oo) => { const a = sa(n, oo); captureHome(h, h._clipName || n); return a; };
+    const sa = h.setAnim;
+    h.setAnim = (n, oo) => {
+      // An over-cover shot rises from the crawl already holding the
+      // rifle. Keep the same support-hand transfer as a prone shot,
+      // without traversing the back sling on the way up or down.
+      const key = h._wKey;
+      const a = sa(n, oo), clip = h._clipName || n;
+      const knee = h.weaponName === 'no4_sniper' && clip === 'kneel_shoot' && oo?.transition === false &&
+        (key === 'pg:r' || key === 'pg:l');
+      // Ease the cheek and upper spine back to the crawl even as the
+      // hands switch to the descending pose. Never turn the gun with them.
+      if (h._lowKnee > 0 && !knee) h._kneeBody = h._rigMem;
+      h._lowKnee = knee ? 1 : h._lowKnee && h._wKey === 'pg:r' ? -1 : 0;
+      captureHome(h, clip);
+      return a;
+    };
     h._onClipSwap = (n) => { if (h.solveWeapon) h.solveWeapon(n); captureHome(h, n); };
   }
   h._home = null; h._homeBlend = null; h._wLast = null; captureHome(h, o.clip || h._animName || 'idle');
@@ -286,7 +304,20 @@ function weaponPost(h, dt, ik) {
   // long-gun home (the harpoon gun's place on his back) is not its place (the knife was drawn on his back)
   if (!LONG.has(h.weaponName)) { aimRig(h, 0, null); h.aimW = 0; h._wLast = null; return; }
   const S3 = h.bones.spine_03; h.object.updateMatrixWorld(true);
-  const wa = h.seatAim?.amount || aimWeight(h);
+  const wa = h._lowKnee < 0 ? 0 : h.seatAim?.amount || aimWeight(h);
+  if (h._lowKnee > 0) h._wKey = 'pg:l';
+  if (h._lowKnee < 0 && h._kneeBody) {
+    const fraction = aimWeight(h);
+    if (fraction > 0) {
+      const guard = h._proneGuard || (h._proneGuard = new BoneGuard());
+      for (const name of ['spine_01','spine_02','spine_03','neck_01','Head']) {
+        const b = h.bones[name];
+        guard.touch(b);
+        b.quaternion.slerp(h._kneeBody[name].post, fraction);
+      }
+      h.object.updateMatrixWorld(true);
+    } else { h._kneeBody = null; h._lowKnee = 0; }
+  }
   // home placement in world space (optionally sliding from the previous hold)
   let Hm = null;
   if (h._homePending && h.solveWeapon) {
@@ -440,6 +471,9 @@ function blendRig(h, wa, Hm) {
   for (const n of RIG_BONES) { const post = B[n].quaternion.clone(); B[n].quaternion.copy(m[n].pre).slerp(post, wa); }
   h.object.updateMatrixWorld(true);
   const Aim = B.spine_03.matrixWorld.clone().multiply(local);
+  // The stock is still in the hands. Follow the actual shoulder,
+  // then hand over once from the forward swivel to the trigger.
+  if (h._lowKnee > 0) Hm = null;
   // The home matrix was recorded before the chest turned. Keep the
   // stock on its mount until the palm can reach round the pack.
   const slung = Hm && !h.seatAim && !h._home?.twoHand;
@@ -475,7 +509,7 @@ function blendRig(h, wa, Hm) {
     if (excess > 0) gun.setPosition(V().setFromMatrixPosition(gun).sub(arm.setLength(excess)));
   }
   setWorldMatrix(w, B.spine_03, gun);
-  h.drawGrip = h.seatAim ? [1, ease(wa, .42, .83)] : [packed ? ease(wa,0,.27) : ease(wa, 0, .23), slung ? ease(t, .25, .81) : ease(wa, 0, .3)];
+  h.drawGrip = h._lowKnee > 0 ? [1, 1] : h.seatAim ? [1, ease(wa, .42, .83)] : [packed ? ease(wa,0,.27) : ease(wa, 0, .23), slung ? ease(t, .25, .81) : ease(wa, 0, .3)];
   for (let i = 0; i < 2; i++) {
     const f = h.drawGrip[i];
     if (!f) continue;

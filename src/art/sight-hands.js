@@ -12,7 +12,13 @@ const { smoothstep, clamp } = THREE.MathUtils;
 
 // Pull the first finger through the guard. The others wrap the small of
 // the stock behind it. The support thumb lies outside the front band.
-function grasp(side) {
+function grasp(side,carry=false) {
+  if (side==='r' && carry) {
+    // The right hand wraps the fore-end by the forward sling loop
+    // while crawling. The little finger goes just ahead of the loop.
+    const paths=grasp('l').paths.map(chain=>chain.map(([x,y,z])=>[-x,y-6,z+169]));
+    return {wrist:v(-34,-66,391),paths};
+  }
   if (side === 'l') {
     const finger = (z,y,x) => [[-22,y-.5,z],[-35,y+27,z-2],[-33.5,y+52,z+1],[x+5,y+68,z+6]];
     return { wrist:v(54,-57,262), paths:[
@@ -28,9 +34,9 @@ function grasp(side) {
   ]};
 }
 
-function arm(side) {
-  const {wrist} = grasp(side);
-  const axis = (side==='l' ? v(138,-265,56) : v(-242,-136,-189)).sub(wrist).normalize();
+function arm(side,carry=false) {
+  const {wrist} = grasp(side,carry);
+  const axis = (side==='l' ? v(138,-265,56) : carry ? v(-125,-245,246) : v(-242,-136,-189)).sub(wrist).normalize();
   return {wrist, axis};
 }
 
@@ -148,8 +154,8 @@ function fingertip(g,mesh) {
   g.computeVertexNormals();
 }
 
-function hands(mesh, g) {
-  const sk=mesh.skeleton, data=gripFrames(sk,'no4_sniper',false,grasp);
+export function stockSkin(mesh, g, carry=false, record=null) {
+  const sk=mesh.skeleton, data=gripFrames(sk,'no4_sniper',carry,side=>grasp(side,carry));
   if (!data) return null;
   const frames=sk.bones.map((_,i)=>data[16*i+15] ? new THREE.Matrix4().fromArray(data,16*i) : null);
   const joints=sk.bones.map((bone,i)=>!frames[i]?null:v().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).multiplyScalar(1000));
@@ -166,7 +172,7 @@ function hands(mesh, g) {
   });
   const restPos=v(),shift=v();
   const turn=['l','r'].map(side=>{
-    const {axis,wrist}=arm(side);
+    const {axis,wrist}=arm(side,carry);
     const i=sk.bones.findIndex(b=>b.name==='lowerarm_'+side);
     const elbow=v().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).applyMatrix4(frames[i]).multiplyScalar(1000);
     const back=elbow.sub(wrist).normalize();
@@ -212,6 +218,11 @@ function hands(mesh, g) {
     const k=smoothstep(rel.dot(back),-24,54);
     if (k>0) point.copy(rel.applyQuaternion(spin.identity().slerp(q,k))).add(wrist);
 
+    if (carry && body.x<0) {
+      // Give the swivel room under the heel of the palm before smoothing.
+      const hollow=(1-smoothstep(Math.abs(point.z-450),7,56))*(1-smoothstep(Math.abs(point.x),14,52));
+      point.y-=37*hollow*(1-smoothstep(point.y,-14,8));
+    }
     index[i]=pos.length/3;
     seen.set(key,index[i]);
     pos.push(point.x,point.y,point.z);
@@ -237,6 +248,7 @@ function hands(mesh, g) {
   fingertip(result,mesh);
   smooth(result.attributes.position.array,result.index.array,2);
   result.computeVertexNormals();
+  record?.(index,result);
   if (raw!==result) raw.dispose();
   return result;
 }
@@ -327,7 +339,7 @@ function sleeves(g) {
 export function makeSightHands(mesh) {
   const g=mesh && (peopleCurves.active.get(mesh) ?? mesh.geometry);
   if (!g?.attributes?._mask || !mesh.skeleton || !g.index) return null;
-  const bare=hands(mesh,g);
+  const bare=stockSkin(mesh,g);
   if (!bare) return null;
   const fit=sleeves(bare);
   bare.dispose();

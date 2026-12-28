@@ -2,6 +2,7 @@
 // in mm. The off hand either cups the firing hand or wraps the fore-end.
 // These poses feed only the near vertex shader, never the gameplay skeleton.
 import * as THREE from 'three';
+import { extendGrip, stockSeat } from './stock-seat.js';
 import { STOCK } from './characters/commandos_a/shoulder-rig.js';
 
 const vec = (...p)=>new THREE.Vector3(...p);
@@ -106,10 +107,11 @@ export function gripFrames(sk,name,carry = false,poseHand = grasp) {
   return data;
 }
 
-function palette(sk,name,carry = false) {
+function palette(sk,name,carry,table) {
   const data = gripFrames(sk,name,carry);
   if (!data) return null;
-  const t=new THREE.DataTexture(data,4,sk.bones.length,THREE.RGBAFormat,THREE.FloatType);
+  const packed=extendGrip(data,table,carry);
+  const t=new THREE.DataTexture(packed,4,packed.length/16,THREE.RGBAFormat,THREE.FloatType);
   t.name='Hand pose '+name;
   t.needsUpdate=true;
   return t;
@@ -148,13 +150,15 @@ const poseHeader=/* glsl */ `
 export function fitGrip(mat,mesh,h,id,detail) {
   const kind=size[id];
   if (!kind) return null;
-  const texture=palette(mesh.skeleton,kind);
+  const table=kind==='no4_sniper' && h.rifleGrip;
+  const seat=table ? stockSeat(mesh) : null;
+  const texture=palette(mesh.skeleton,kind,false,table);
   if (!texture) return null;
   // The palm solver normally targets the centre of the grip. During a
   // draw, use the same wrist offset as the closing fingers, otherwise
   // the rolling cuff can stretch clear across the receiver.
   h.stockWrists=['r','l'].map(side=>grasp(side,kind,false).wrist.multiplyScalar(.001));
-  const crawl = STOCK[kind] ? palette(mesh.skeleton,kind,true) : null;
+  const crawl = STOCK[kind] ? palette(mesh.skeleton,kind,true,table) : null;
   const hold = { value:texture }, swivel = new THREE.Matrix4();
   mat.addEventListener('dispose',()=>{ texture.dispose(); crawl?.dispose(); });
   const gripWeight={value:new THREE.Vector2()};
@@ -176,6 +180,7 @@ export function fitGrip(mat,mesh,h,id,detail) {
     const w=h.weapon;
     const clip=h._clipName||h.animClip||'';
     gripWeight.value.set(0,0);
+    seat?.reset();
     if (!w?.visible || w.name!=='weapon_'+kind) return;
     const phase=h.stockPhase;
     const transfer=crawl && phase!=null;
@@ -184,6 +189,8 @@ export function fitGrip(mat,mesh,h,id,detail) {
     const packed = h._wKey==='pg:r' && (kind==='no4_sniper' || h._driverRig);
     const carry=crawl && (transfer ? phase<.74 : crawling.test(clip) || packed);
     hold.value = carry ? crawl : texture;
+    const seated=seat && mesh.geometry.attributes.stockSlot;
+    if (seated) seat.start(h,carry,detail?.value ?? 1);
     const offset = carry ? crawlOffset : shotOffset;
     if (transfer) {
       // Slide the open right hand along the stock. Both palettes use
@@ -229,7 +236,10 @@ export function fitGrip(mat,mesh,h,id,detail) {
       // A posed preview can use the prone clip without a shoulder
       // solver. Only reject distant prone wrists on fitted stocks.
       if (carry || transfer || (h._shoulder && crawl && prone.test(clip))) {
-        const reach=1-THREE.MathUtils.smoothstep(pivot[i].distanceTo(target[i]),.04,.11);
+        // The incoming palm starts turning a little before the stock
+        // arrives. The swivel hand stays closed until it hands over.
+        const near=seated && transfer && (i || !carry) ? .149 : .11;
+        const reach=1-THREE.MathUtils.smoothstep(pivot[i].distanceTo(target[i]),.04,near);
         gripWeight.value.setComponent(i, gripWeight.value.getComponent(i)*reach);
       }
       // During a draw the wrist is already following the IK arc. Pulling
@@ -257,9 +267,11 @@ export function fitGrip(mat,mesh,h,id,detail) {
         r.set(axis.x*d,axis.y*d,axis.z*d,r.w).normalize();
       }
       if (r.w<0) r.set(-r.x,-r.y,-r.z,-r.w);
+      if (seated) seat.fit(i,h,carry,gripWeight.value.getComponent(i),pivot[i],target[i],a,q,sk.bones[k]);
     }
   };
   return sh=>{
+    seat?.shader(sh);
     sh.uniforms.holdPalette=hold;
     for (const [name,value] of Object.entries({aligned,pivot,target,turn,forearmTurn})) sh.uniforms[name]={value};
     sh.uniforms.gripWeight=gripWeight;

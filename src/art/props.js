@@ -24,6 +24,7 @@ import { libraryVisual, libTypeOf } from './building-props.js';
 import { makeFlag } from './flags.js';
 import { wireTypeOf } from './wire-obstacles.js';
 import { buildBreakableGate } from './breakable-gates.js';
+import { dressCampGate, fitCampReturn } from './camp-gate.js';
 import { buildIronGate } from './iron-gates.js';
 import { buildTowerCrane } from './tower-crane.js';
 import { buildFuelDrumStack } from './fuel-drums.js';
@@ -169,6 +170,7 @@ function buildLinear(type, p, def, ctx = {}) {
     : p.visual === false ? new THREE.Group()
     : dressed && type === 'wall' && /clothesline/.test(String(p.variant ?? '')) ? clotheslineRun(points)
       : dressed ? buildWall(points, { variant: p.variant, mat: p.mat || def.mat, h, width, id: p.id, walkways: p.walkways, flushAt: p.flushAt, gatePiers: p.gatePiers, theater: ctx.theater }) : new THREE.Group();
+  if (dressed && p.variant === 'mudbrick_broken') fitCampReturn(root, p, ctx.world?.mission);
   // barbed wire (art/wire-obstacles.js): the map's wire layer draws this run; the footprints below are unchanged
   // (`visual: false`: gameplay only for a fence too — its art is drawn by the mission: e03's ring kerb, veranda rail)
   const wire = (type === 'fence' || type === 'wall') && dressingOn(ctx) && p.visual !== false ? wireTypeOf({ ...p, type, h }, ctx) : null;
@@ -549,6 +551,7 @@ export function buildProp(type, params = {}, ctx = {}) {
   const lib = ctx.library === false ? null : libraryVisual(type, { ...params, w: p.w, d: p.d, r: p.r }, ctx);
   // (the library replaces the placeholder's meshes: skip building the procedural dressing for nothing)
   const res = buildPlaceholderProp(type, params, lib ? { ...ctx, dressing: false } : ctx, def);
+  if (type === 'gate' && p.variant === 'mesh_iron_roofed' && lib?.asset === 'wall_octagon_gate') dressCampGate(lib, p);
   if (lib) { res.object3d = lib.object3d; res.library = lib; res.castsShadow = true; }
   return res;
 }

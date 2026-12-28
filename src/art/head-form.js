@@ -62,7 +62,7 @@ function softenRim(g,tri,eyeY,peaks) {
   }
 }
 
-function refine(source,eye,id) {
+function refine(source,eye,id,sparse) {
   const {position:p,normal:n,_mask:mask}=source.attributes;
   if (!source.index || !mask || mask.itemSize<4 || !n) return source;
   const eyeY=1000*eye[2], eyeZ=-1000*eye[1];
@@ -86,11 +86,22 @@ function refine(source,eye,id) {
     const muzzle=abs(x)<.03 && y<4 && y> -92;
     if ((forward>7 && muzzle) || (forward> -6 && lids)) marked[i]=1;
   }
-  const tri=[], mid=new Map(), added=[];
+  // Under crowd pressure a small extra part can still use its full
+  // pressure fit. Number edges in the order used by curvedMesh, but
+  // allocate vertices only on the marked part and its boundary.
+  const slots=sparse?.();
+  if (slots) for (let i=0;i<p.count;i++) if (slots[i]) marked[i]=1;
+  const tri=[], mid=new Map(), added=[], projected=[];
   function edge(a,b) {
-    if (!marked[a] && !marked[b]) return -1;
+    const split=marked[a] || marked[b];
+    if (!split && !slots) return -1;
     const key=min(a,b)*p.count+max(a,b);
     if (mid.has(key)) return mid.get(key);
+    if (!split) {
+      mid.set(key,-1);
+      return -1;
+    }
+    if (slots) projected.push(slots[p.count+mid.size] || 0);
     const i=p.count+added.length;
     added.push([a,b]);
     mid.set(key,i);
@@ -99,9 +110,10 @@ function refine(source,eye,id) {
   const src=source.index.array;
   for (let i=0;i<src.length;i+=3) {
     const a=src[i], b=src[i+1], c=src[i+2];
-    if (!marked[a] && !marked[b] && !marked[c]) { tri.push(a,b,c); continue; }
+    if (!slots && !marked[a] && !marked[b] && !marked[c]) { tri.push(a,b,c); continue; }
     const d=edge(a,b),e=edge(b,c),f=edge(c,a);
-    if (d<0) tri.push(a,b,e,a,e,f,f,e,c);
+    if (d<0 && e<0) tri.push(a,b,c);
+    else if (d<0) tri.push(a,b,e,a,e,f,f,e,c);
     else if (e<0) tri.push(a,d,f,d,b,c,d,c,f);
     else if (f<0) tri.push(a,d,c,d,b,e,d,e,c);
     else tri.push(a,d,f,d,b,e,e,c,f,d,e,f);
@@ -111,6 +123,15 @@ function refine(source,eye,id) {
   const g=new THREE.BufferGeometry();
   for (const [key,attribute] of Object.entries(source.attributes)) {
     const size=attribute.itemSize;
+    // The moving hands span multiple weighted joints. Rounding the
+    // four lanes back into bytes can shift the fingers by 25 cm near
+    // z=64 m. Keep the same normalised weights as the full body.
+    if (slots && key==='skinWeight') {
+      const w=new THREE.Float32BufferAttribute(new Float32Array(count*size),size);
+      for (let i=0;i<p.count;i++) for (let k=0;k<size;k++) w.setComponent(i,k,attribute.getComponent(i,k));
+      g.setAttribute(key,w);
+      continue;
+    }
     const output=new THREE.BufferAttribute(new attribute.array.constructor(count*size),size,attribute.normalized);
     if (!attribute.isInterleavedBufferAttribute) output.array.set(attribute.array);
     else for (let i=0;i<p.count;i++) for (let k=0;k<size;k++) output.setComponent(i,k,attribute.getComponent(i,k));
@@ -127,6 +148,12 @@ function refine(source,eye,id) {
   }
   const {position,skinIndex,skinWeight}=g.attributes;
   const skin=skinIndex && skinWeight && blendJoints(skinIndex,skinWeight);
+  if (slots) {
+    const compact=new Uint16Array(count);
+    compact.set(slots.subarray(0,p.count));
+    compact.set(projected,p.count);
+    g.setAttribute('stockSlot',new THREE.BufferAttribute(compact,1));
+  }
   g.setIndex(tri);
   const v=new THREE.Vector3(),a=v.clone(),b=v.clone(),c=v.clone();
   for (let i=0;i<added.length;i++) {
@@ -156,9 +183,9 @@ export function fittedHead(source, id, lift) {
   return !!saved && saved.id===id && saved.lift===lift;
 }
 
-export function fitHead(source,eye,id,lift,prepare) {
+export function fitHead(source,eye,id,lift,prepare,sparse) {
   const saved=recent.get(source);
-  if (saved && saved.lift===lift && saved.id===id) {
+  if (saved && saved.lift===lift && saved.id===id && saved.sparse===!!sparse) {
     recent.delete(source);
     recent.set(source,saved);
     return saved.geometry;
@@ -172,20 +199,20 @@ export function fitHead(source,eye,id,lift,prepare) {
   // A fly-by lasts only a few frames. Retain every authored triangle and
   // fit the same expression, eyes, jaw and skin normals on the native mesh.
   // Clone before neck or glasses fitting. Never alter the live LOD0 source.
-  const geometry=lift===0 ? source.clone() : refine(basis,eye,id);
+  const geometry=lift===0 ? source.clone() : refine(basis,eye,id,sparse);
   if (lift===0) sculptHead(geometry,eye,profile(source,eye,id),id,source);
   if (geometry===source) return;
   // Fitting the shirt also tucks the coat underneath it. Do that only
   // once, even when a fresh stand is attached to another wearer's bones.
   details.set(geometry,[neckband(geometry,id,eye[2]),spectacles(geometry,eye,id)].filter(Boolean));
   recent.delete(source);
-  recent.set(source,{geometry,lift,id});
+  recent.set(source,{geometry,lift,id,sparse:!!sparse});
   if (recent.size>2) recent.delete(recent.keys().next().value);
   return geometry;
 }
 
 // Release the patch before returning a subdivided mesh to its pool.
-export function nearHead(mesh,eye,show,id,passing=false) {
+export function nearHead(mesh,eye,show,id,passing=false,sparse) {
   const active=mounted.get(mesh);
   if (active) {
     if (show) return;
@@ -206,7 +233,7 @@ export function nearHead(mesh,eye,show,id,passing=false) {
     if (!entry) {
       // Body subdivision in the pool already includes the face. Large
       // bodies, over-budget actors and the Paris crowd fit just the head.
-      const geometry=details.has(source) ? source : fitHead(source,eye,id,passing?0:undefined);
+      const geometry=details.has(source) ? source : fitHead(source,eye,id,passing?0:undefined,null,sparse);
       if (!geometry) return;
       const kit=mesh.isSkinnedMesh ? details.get(geometry) : [];
       entry={source,geometry,kit,refs:0};

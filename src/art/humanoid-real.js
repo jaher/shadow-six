@@ -37,6 +37,7 @@ import { syringeWeapon } from './syringe-prop.js';
 import { chargeWeapon } from './demolition-charge.js';
 import { poseOncePerFrame } from '../engine/pose-frame.js';
 import { fitWeapon, releaseWeapons } from './field-arms.js';
+import { loadGrip } from './stock-seat.js';
 import { clearHeadCache } from './head-form.js';
 import { projectedBand, showPortrait, portraitReady } from './portrait.js';
 import { loadPortraitGrain } from './portrait-grain.js';
@@ -282,10 +283,13 @@ function template(id) {
   if (e.group === 'enemies') return Promise.resolve(null);   // enemykit caches its own templates (E.templates)
   const ck = `chr:${id}`;
   if (!LIB.tpl.has(id)) {
-    const p = LIB.rt[e.runtime].load(e);
+    const raw = LIB.rt[e.runtime].load(e);
+    const p = id === 'sniper' ?
+      Promise.all([raw, loadGrip(url('weapons/field-grip.bin'))]).then(([tpl, rifleGrip]) => Object.assign(tpl, { rifleGrip })) :
+      raw;
     LIB.tpl.set(id, p);
     // mission-scoped (engine/scoped-assets.js): a body no kept mission uses is freed after the next mission loads
-    p.then((tpl) => scoped(ck, tpl, { bytes: sceneBytes(tpl.gltf.scene), free: (t) => {
+    p.then((tpl) => scoped(ck, tpl, { bytes: sceneBytes(tpl.gltf.scene) + (tpl.rifleGrip?.byteLength || 0), free: (t) => {
       if (LIB.tpl.get(id) === p) LIB.tpl.delete(id);
       disposeScene(t.gltf.scene);
     } }), () => { if (LIB.tpl.get(id) === p) LIB.tpl.delete(id); });
@@ -500,6 +504,7 @@ export function createRealHumanoid(opts = {}) {
     }
     const rt = LIB.rt[e.runtime]; const tpl = await template(id);
     const h = rt.create(tpl, { id, disguiseTpl });
+    if (tpl.rifleGrip) h.rifleGrip = tpl.rifleGrip;
     const w = opts.weapon === undefined ? DEFAULT_WEAPON[id] : opts.weapon;
     if (w && rt.equip) rt.equip(h, w);
     return h;
