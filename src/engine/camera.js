@@ -160,7 +160,8 @@ export class CameraController {
     if (units.length !== 1 || units[0].vehicle || units[0].captured) return false;
     this.shoulder = new Shoulder(units[0], this);
     input.world.events?.emit('message', {
-      text: 'Arrows or WASD to move · Right-drag or swipe to look · Click or tap to act · Zoom in for first person',
+      kind: 'camera-hint',
+      text: 'Arrows or WASD to move · Right-drag or swipe to look · Click or tap to act · Zoom between shoulder and first person',
     });
     return true;
   }

@@ -1,9 +1,11 @@
 // Optional first-person tools, offline only. Dimensions in the +Z weapon
 // frame, with x positive to the wearer's left and y up, all millimetres.
+import { millsBody } from './eye-mills.mjs';
+import { cutterTrim, knifeTrim, millsTrim, packetTrim } from './eye-trim.mjs';
 import { softBox } from '../../src/art/surface.js';
 import { SphereGeometry, TorusGeometry, CylinderGeometry, BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three';
 import { grasp } from '../../src/art/field-grip.js';
-import { buildSyringe } from '../../src/art/syringe-prop.js';
+import { eyeSyringe } from '../../src/art/eye-syringe.js';
 import { chargeWeapon } from '../../src/art/demolition-charge.js';
 import { makeEyeHands, press } from './sight-fit.mjs';
 
@@ -78,7 +80,7 @@ function knife() {
   for(let i=13;i>0;i--) {
     const h=57-i*7.2;
     for(const [offset,dr,polish] of [[-2.7,0,.07],[-1.2,.43,.1],[-.4,1.15,.2],[.4,1.15,.28],[1.2,.43,.14],[2.7,0,.09]]) {
-      profile.push([h+offset,handle(h+offset)+dr,brass,polish]);
+      profile.push([h+offset,handle(h+offset)+dr,dr ? brass : 0x6a4a2c,polish]);
     }
   }
   profile.push([54,8.8,brass],[55,9.4,bevel,.32],[57.3,9.4,brass],[58,7.9,bevel,.34],[58.4,5.95,brass],[58.4,0,brass]);
@@ -103,6 +105,7 @@ function knife() {
     }
     rear=next;
   }
+  knifeTrim(g);
   return g.finish();
 }
 
@@ -120,10 +123,24 @@ function seatKnife(p) {
 }
 
 function grip(wrist, paths, elbow, seat) {
+  // Keep the little props in their original sockets. When the handle
+  // curls into the hand, ease the wrist towards the elbow and point
+  // the forearm back along the knuckles without moving a finger pad.
+  const root=v(...wrist), base=v(...paths[1][0]).lerp(v(...paths[2][0]),.5);
+  const axis=v(...elbow).sub(root);
+  const length=axis.length(), reach=base.distanceTo(root);
+  axis.normalize();
+  // The uncompressed wrist-to-knuckle span of this rig is 112 mm.
+  if(reach<88 || root.clone().sub(base).angleTo(axis)>=.7) {
+    root.addScaledVector(axis,min(20,max(0,95-reach)));
+    const back=root.clone().sub(base).normalize();
+    const bend=back.angleTo(axis);
+    if(bend>.53) axis.lerp(back,1-.53/bend).normalize();
+  }
   return {
     one:true,
-    grasp(side) {return side==='r' ? {wrist:v(...wrist),paths} : grasp('l','no4_sniper');},
-    elbow(side) {return side==='r' ? v(...elbow) : v(125,-263,40);},
+    grasp(side) {return side==='r' ? {wrist:root.clone(),paths} : grasp('l','no4_sniper');},
+    elbow(side) {return side==='r' ? root.clone().addScaledVector(axis,length) : v(125,-263,40);},
     seat,
   };
 }
@@ -207,11 +224,12 @@ function holdBundle() {
       const digit=(x,z,x1,z1)=>[[s*x,-26,z],[s*x1,-20,z+31],
         [s*x1,-19,z1-26],[s*(x1-2),-20,z1]];
       return {
-        wrist:v(s*110,-47,-90),
+        wrist:v(s*116,-40,-93),
         paths:[
           digit(149,10,148,95),digit(123.67,13,122.67,109),
           digit(97.33,10,96.33,99),digit(73,2,71,75),
-          [[s*146,-41,-62],[s*174,-21,-40],[s*175,8,-18],[s*164,44,-1]],
+          [[s*144,-30,-64],[s*151,-2,-58],
+            [s*139,24,-52],[s*(s>0?121:124),s>0?48:45,-46]],
         ],
       };
     },
@@ -236,10 +254,7 @@ function cutters() {
     // A visible metal shank enters both rolled handle collars. The
     // rounded jaws continue to meet at the original +180 mm socket.
     const x=12*s;
-    box(x,0,-77,16,14,266,3,0x6d322a,4);
     box(x,0,74,12.6,9,41,2.2,blued);
-    box(x,0,55,16.3,14.3,6,1.5,0x392320,4);
-    box(x,0,-204,16.5,14.5,6,1.6,0x422725,4);
     box(x,0,60,13.3,9.7,1.5,.5,steel);
     // The exposed face of each jaw is shallowly ground toward the seam.
     const jaw=(z,x,w,t)=>[[x-w,0,z],[x-.66*w,-t,z],[x+.72*w,-t,z],
@@ -261,7 +276,7 @@ function cutters() {
       g.face(q,steel,.26);
     }
   }
-  box(0,0,100,50,20,30,6,0x424845);
+  cutterTrim(g);
   for(const s of [-1,1]) {
     g.addPart(new CylinderGeometry(11,11,1.8,22).translate(0,s*10.5,100),0x343536,.19);
     g.addPart(new CylinderGeometry(8.5,8.5,2,20).translate(0,s*12,100),steel,.31);
@@ -280,41 +295,13 @@ function castRadius(z) {
 function mills() {
   const g=metalwork();
   const paint=0x5c6545, dark=0x394029;
-  const section=(t,z,groove)=>{
-    const a=t*PI/4;
-    const r=castRadius(z)-(groove?2.35:0);
-    return [r*cos(a),r*sin(a),z];
-  };
-  const levels=[-44,-30,-15,0,15,30,44];
-  for(let row=1;row<levels.length;row++) {
-    const a=levels[row-1],b=levels[row];
-    const bands=[a,a+2,(a+b)/2,b-2,b];
-    for(let j=0;j<8;j++) {
-      const u=[0,.102,.34,.5,.66,.898,1];
-      const at=(k,i)=>section(j+u[i],bands[k],(i===0||i===6)||((row>1&&k===0)||(row<6&&k===4)));
-      for(let i=0;i<6;i++) {
-        if(row===1)g.face([[0,0,a],at(0,i+1),at(0,i)],dark,.02);
-        if(row===6)g.face([[0,0,b],at(4,i),at(4,i+1)],paint,.03);
-      }
-      for(let k=0;k<4;k++)for(let i=0;i<6;i++) {
-        const seam=i===0||i===5||k===0||k===3;
-        g.face([at(k,i),at(k,i+1),at(k+1,i+1),at(k+1,i)],seam?dark:paint,seam?.04:0);
-      }
-    }
-  }
   g.turn(24,[[-53,0],[-53,10,brass],[-52,12,bevel,.24],[-43,12,brass],[-43,0,brass]]);
   g.turn(24,[[43,0],[43,15,dark],[45,14,paint],[47,11,blued],[54,11,steel],
     [55,10,blued],[56,9,blued],[60,9,steel],[60,0,blued]]);
-  function strip(y,z,length,width,tilt=0) {
-    g.addPart(softBox(width,5,length,1.2,0,1).rotateX(tilt).translate(0,y,z),steel,.09);
-  }
-  strip(32,4,52,13);
-  strip(28,39,25,12.5,.31);
-  strip(20,54,15,12,.72);
-  strip(6,60,21,11.5,1.34);
+  millsTrim(g);
   g.addPart(new CylinderGeometry(1.65,1.65,30,12).rotateZ(PI/2).translate(0,2,52),steel,.25);
   g.addPart(new TorusGeometry(11.2,1.3,8,28).rotateX(.44).rotateY(.17).translate(23,2,50),steel,.39);
-  return g.finish().rotateX(-PI/2);
+  return millsBody(g.finish(),castRadius).rotateX(-PI/2);
 }
 
 function holdMills() {
@@ -345,6 +332,7 @@ function packet() {
   part(0,0,29,57.9,22.9,1,.25,0xb98b55);
   part(0,0,15,57.9,22.9,1,.25,0xb98b55);
   part(0,0,-40,54,20.9,1.6,.35,0x997956);
+  packetTrim(g);
   return g.finish().rotateX(-PI/2);
 }
 
@@ -396,7 +384,7 @@ export function toolGeometry(name) {
   if(name==='stone')return pebble();
   if(name==='cig_pack')return packet();
   if(name==='mills_bomb')return mills();
-  if(name==='syringe')return reference(buildSyringe());
+  if(name==='syringe')return reference(eyeSyringe());
   if(name==='time_bomb'||name==='remote_bomb')return reference(chargeWeapon(name.split('_')[0]).root);
   if(name==='wire_cutters')return cutters();
   if(name==='knife')return knife();

@@ -3560,3 +3560,53 @@ At the shoulder, the next zoom used to stop. Select a single commando on foot, l
 | Direction A | 4 | 5 | 5 | 5 | 5 | — | 3 | — | — | 3 | 6 | 5 | 5 | 4 |
 | Direction O–P | 5 | 6 | 5 | 5 | 5 | 5 | 5 | 5 | — | 6 | 7 | 6 | 6 | 6 |
 | Direction Q | 5 | 6 | 5 | 5 | 5 | 5 | 6 | 5 | — | 6 | 8 | 6 | 6 | 6 |
+
+## 2026-12-29: Campaign • first-person arms, optic and Sapper field kit (master)
+
+The Sapper can now read the shape of the charge, webbing and hardware in hand. The scope keeps a live view down the barrel with a clearer rim and finer aim point. Tactical play keeps the map free of the rifle.
+
+- **Grip and fit.** Rebuilt all 14 packed assemblies for the [equipment survey](materials/field-equipment.tsv). The timer and radio share a grasp. On the wrapped load the two sets of 569 and 565 contact samples put the fingertips 1.11–1.59 mm from the surface. The grips use 27.0° and 27.2° of bend. The cuffs clear the sampled wrists by 2.6–5.3 mm. The packed assets total 1,908,625 bytes, up 65,833.
+- **Materials.** Keep the canvas, fittings and strap detail in one draw for the parcel. Renew the worn edges, metal, wood, hand grain and sleeves. Respond to sun, nearby shade and short flashes without letting the flash rotate the reflection of the sky. Three included Higgsfield studies with prompts, originals and hashes in `docs/materials/sources` cost 0 credits. Balance 976.33 before and after.
+- **Sight.** Vary magnification and eye relief between shoulder and first person. Hold the target under the fine wires and keep the blocked-shot indicator in sight. Retain the same render targets through 15 zoom reversals. Low, Medium and High cap the lens at 512, 640 and 768 pixels. A projection check over the 21 Sniper maps covered 70,560 rays with worst absolute error below 0.000001 CSS px. No change to collision, hit resolution, ammunition, AI or replay commands.
+- **Cost.** DGX1 Chromium Low with readback. Three held charge pairs in M02 and M11 measured median 86.2 → 80.0 FPS at 625 draws, 1.629 → 1.645 million triangles and 259 MiB estimated textures. Eleven held poses varied from 84.0 → 101.0 FPS at 630 draws and 263 MiB. Across 44 raised angles the median was 97.1 → 91.7 FPS. Short captures vary. In a 152-frame moving M15 optic comparison at 884 × 734 CSS pixels and 2× scale the median was 33.5 → 33.9 ms, p95 36.7 → 38.4 ms, draws 2,690 → 2,792, triangles 5.591 → 5.747 million and estimated textures 557 → 558 MiB. No WebGL errors. This measures a fold viewport on DGX1. Handset heat and sustained performance remain unverified.
+- **Touch.** A 568 × 320 long press exposed a 68 px horizontal range error. The three-line movement hint covered part of the glass. Dismiss only that hint on aiming, before placing the distance. Keep mission messages and alerts. Retain the original touch test and add a small-screen regression.
+- **Validation and evidence.** 79 focused checks passed. Reproduced all 14 packs and all 18 browser navigation bakes with unchanged navigation data. Inspect the matched takes in `/workspace/graphics-proof/77-arms/index.html` and the individual frames under `~/placement-audit-screenshots/{action77low,parcel77low,glass77low}`. Some close targets were positioned to exercise the optic. [Open issues and rejected versions](asset-ledger.md#first-person-grips-no-32-and-sapper--pass-77) include the Spy’s cuff, thumb creases, forearm contours and lower seam.
+
+Independent reviews of the captures, out of ten. A dash means the evidence did not support a score. No sound was judged from stills.
+
+| Review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Wow |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Image • #72 action control and fit | 5 | 6 | 6 | 5 | 5 | 5 | 6 | 5 | — | 6 | 7 | 6 | 6 | 6 |
+| Image • weapons D | 5 | 6 | 6 | 6 | 5 | 5 | — | 5 | — | 6 | 7 | 6 | 6 | 6 |
+| Image • weapons E | 5 | 6 | 6 | 6 | 5 | 5 | — | 6 | — | 6 | 7 | 6 | 6 | 6 |
+| Image • optic A | 5 | 6 | 5 | 5 | 5 | 6 | 5 | 5 | — | 6 | 7 | 6 | 6 | 6 |
+| Image • optic B | 5 | 6 | 5 | 5 | 5 | 6 | 6 | 6 | — | 6 | 8 | 6 | 6 | 6 |
+| Image • optic C | 6 | 7 | 6 | 6 | 5 | 6 | 6 | 6 | — | 7 | 8 | 7 | 5 | 7 |
+| Image • optic D | 6 | 7 | 6 | 7 | 5 | 6 | 6 | 6 | — | 7 | 8 | 7 | 6 | 7 |
+| Image • optic E | 6 | 7 | 6 | 7 | 5 | 6 | 6 | 6 | — | 7 | 8 | 7 | 6 | 7 |
+| Image • kit before | 4 | 5 | 5 | 4 | 5 | 5 | — | 4 | — | 5 | 6 | 5 | 6 | 5 |
+| Image • kit Mills E/A | 5 | 6 | 6 | 5 | 5 | — | — | 5 | — | 5 | 7 | 6 | 6 | 5 |
+| Image • kit Mills B | 5 | 6 | 6 | 6 | 5 | — | — | 6 | — | 6 | 7 | 6 | 6 | 6 |
+| Image • kit both parcels B | 5 | 6 | 6 | 5 | 5 | 5 | — | 5 | — | 6 | 7 | 6 | 6 | 6 |
+| Image • kit G parcels and Mills | 5 | 6 | 6 | 5 | 5 | 5 | 5 | 6 | — | 6 | 7 | 6 | 6 | 6 |
+| Image • kit I parcels | 5 | 6 | 5 | 5 | 5 | 5 | — | 6 | — | 6 | 7 | 6 | 5 | 6 |
+| Image • kit J fit parcels and Mills | 5 | 6 | 6 | 6 | 5 | 5 | 5 | 6 | — | 6 | 7 | 6 | 6 | 6 |
+| Motion • #72 control, weapons before and baseline fit | 5 | 6 | 6 | 5 | 6 | 5 | 6 | 5 | — | 6 | 7 | 6 | 7 | 6 |
+| Motion • M11 weapons D | 5 | 6 | 6 | 5 | 6 | 5 | — | 6 | — | 6 | 7 | 6 | 7 | 6 |
+| Motion • M11 weapons E | 6 | 6 | 6 | 6 | 6 | 5 | — | 6 | — | 7 | 7 | 6 | 7 | 7 |
+| Motion • M02, M11 and M16 optic E | 6 | 7 | 6 | 6 | 6 | 6 | 6 | 6 | — | 7 | 8 | 7 | 7 | 7 |
+| Motion • weapons Fit | 6 | 7 | 6 | 7 | 6 | 5 | — | 7 | — | 7 | 8 | 7 | 7 | 7 |
+| Motion • kit Fit | 6 | 7 | 6 | 7 | 6 | — | 6 | 7 | — | 7 | 7 | 7 | 6 | 7 |
+| Motion • optic H and I | 6 | 7 | 6 | 7 | 6 | 7 | 6 | 7 | — | 7 | 8 | 7 | 7 | 7 |
+| Motion • pan H and M15 H | 6 | 7 | 6 | 7 | 6 | 7 | 7 | 7 | — | 7 | 8 | 7 | 6 | 7 |
+| Direction • baseline M02 fit | 5 | 6 | 5 | 5 | 5 | — | 6 | 5 | — | 5 | 7 | 6 | — | 5 |
+| Direction • weapons control | 5 | 6 | 5 | 5 | 5 | — | — | 4 | — | 5 | — | 6 | 6 | 5 |
+| Direction • weapons D M11 only | 5 | 6 | 5 | 6 | 5 | — | — | 5 | — | 6 | — | 6 | 6 | 6 |
+| Direction • weapons E | 5 | 6 | 5 | 6 | 5 | — | — | 5 | — | 6 | — | 6 | 5 | 6 |
+| Direction • optic A M02 | 5 | 6 | 5 | 5 | 5 | — | 6 | 5 | — | 6 | 8 | 6 | — | 6 |
+| Direction • optic B M02 | 5 | 6 | 5 | 6 | 5 | — | 6 | 5 | — | 6 | 8 | 6 | 6 | 6 |
+| Direction • optic C M02 | 5 | 6 | 6 | 6 | 5 | — | 6 | 5 | — | 6 | 8 | 7 | 4 | 6 |
+| Direction • optic D M02 + Fold M15 | 5 | 7 | 6 | 7 | 6 | — | 6 | 6 | — | 7 | 7 | 7 | 5 | 7 |
+| Direction • optic E M02 + Fold M15 | 5 | 7 | 6 | 7 | 6 | — | 6 | 6 | — | 7 | 8 | 7 | 5 | 7 |
+| Direction • weapons and kit J fit | 5 | 6 | 5 | 6 | 5 | — | 5 | 6 | — | 6 | — | 7 | 6 | 6 |
+| Direction • optic H + M02 I and pan H | 5 | 7 | 6 | 7 | 6 | — | 6 | 6 | — | 7 | 8 | 7 | 6 | 7 |

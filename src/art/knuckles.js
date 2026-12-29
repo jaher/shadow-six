@@ -103,6 +103,14 @@ export const handFrame = /* glsl */ `
     colour=mix(colour, vec3(.79,.492,.407), .73*halfMoon);
     colour=mix(colour, vec3(.84,.643,.435), .8*ivory);
     colour*=1.-.21*grime*(1.+grain);
+    #ifdef EYE_RELIEF
+      // The nail rolls into the cuticle. Keep a short pale, worn edge,
+      // with a fine shaded line below it. Both follow the moving finger.
+      float edge=1.-smoothstep(.03,.155,abs(margin));
+      colour=mix(colour,vec3(.76,.52,.37),edge*.51);
+      albedo*=1.-tip.w*(.29*trench+.19*exp(-64.*(root+.22)*(root+.22))*bed);
+      relief+=.000064*fold*tip.w;
+    #endif
     albedo=mix(albedo,colour,.81*cover);
     albedo*=1.+tip.w*(.065*fold-.22*trench);
     rough=mix(rough,.318+.047*grain+.093*ivory+.015*striae,cover);
@@ -214,6 +222,9 @@ export const handSurface = /* glsl */ `
                    i==1 ? vec4(.72,17.8,5.32,6.84) :
                    i==2 ? vec4(1.7,12.4,4.95,6.23) :
                    i==3 ? vec4(.6,15.8,4.06,5.7) : vec4(1.35,22.35,5.55,6.7);
+      #ifdef EYE_RELIEF
+      if (i==4) fitMM+=vec4(0.,-.32,.70,.62);
+      #endif
       float lateral = crossD+fitMM.x*sizeK;
       vec2 tip = vec2(lateral,along-len+fitMM.y-.109*spanMM)/(fitMM.zw*sizeK);
       tip.x *= 1.+.075*smoothstep(.12,.88,tip.y);
@@ -266,6 +277,15 @@ export const handSurface = /* glsl */ `
                 vec3(.22,-.15,-.23)*blush - vec3(.21,.073,.095)*vein;
     tone *= 1.-vec3(.044,.31,.27)*(red+.16*weather.x);
     tone *= 1.+.16*tendon-.31*furrows-.24*soil-.16*dirt;
+    #ifdef EYE_RELIEF
+      // Pressure rides the grip's landmarks. Leave the colour and cost
+      // of the tactical cast alone when the hands are a few pixels wide.
+      float exposed=poresMM*back;
+      tone*=1.-vec3(.19,.07,.061)*vein-.20*furrows-.11*red+
+        (.34*natural.r+.19*natural.g+.09*tendon)*exposed;
+      reliefMM+=.026*natural.r+.042*natural.g;
+      roughnessFactor-=.051*palmSkin*red;
+    #endif
     // Slightly warmer edges and short scattering length in thin skin.
     float grazing = 1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
     tone += vec3(.168,.053,.022)*grazing*grazing;

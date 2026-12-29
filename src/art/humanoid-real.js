@@ -625,6 +625,7 @@ export function createRealHumanoid(opts = {}) {
         const e = camera.matrixWorldInverse.elements;
         const p = root.userData.vehicleFigure ? _sph.center.setFromMatrixPosition(root.matrixWorld) : root.position;
         depth = -(e[2]*p.x + e[6]*(p.y+1) + e[10]*p.z + e[14]);
+        if (camera.userData?.opticActor === root.id) focal *= camera.userData.opticZoom;
         const next = inView(root) ? projectedBand(depth, focal, st.band) : 18;
         band = flightBand(next, st.band, camera.userData?.flightTarget, root.id);
       } else band = tacticalBand(view.px, st.band);

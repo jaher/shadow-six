@@ -444,14 +444,53 @@ function sleeves(g,fit) {
       c+=Math.cos(t); s+=Math.sin(t);
     }
     const phase=Math.atan2(s,c);
+    // Tailor the turned edge around the loaded wrist, whose centre and
+    // width change with the grip. Follow its convex section with a few
+    // millimetres of ease, fading into the full sleeve before the folds.
+    const contour=lip.map((_,i)=>{
+      const a=phase+i*step;
+      const dir=v().addScaledVector(u,Math.cos(a)).addScaledVector(w,.95*Math.sin(a));
+      const width=dir.length();
+      dir.normalize();
+      let edge=0;
+      for (let j=0;j<P.count;j++) {
+        if ((g.attributes.cloth.getX(j)>0)!==left) continue;
+        d.fromBufferAttribute(P,j).sub(centre);
+        if (Math.abs(d.dot(axis)-21)<7) edge=Math.max(edge,d.dot(dir));
+      }
+      return clamp((edge+3.4)/width-32,-12,5);
+    });
+    // Smooth across neighbours to avoid imprinting the angular envelope
+    // of an individual wrist vertex on the outer seam.
+    const opening=contour.map((r,i)=>(6*r+
+      4*(contour[(i+1)%n]+contour[(i+n-1)%n])+
+      contour[(i+2)%n]+contour[(i+n-2)%n])/16);
+    // A tucked elbow stacks the cloth more tightly than an extended
+    // arm. Overlap short buckles on the inside, leave long valleys on
+    // the taut side. Use the fitted elbow for length, never move it.
+    const reach=clamp(fit.elbow(side).distanceTo(wrist),249,339);
+    const flex=1-smoothstep(reach,249,339);
+    const buckle=(z,width)=>{
+      const f=z/width;
+      return Math.exp(-f*f)-.78*Math.exp(-1.7*(f-1.4)*(f-1.4));
+    };
     let prev=lip;
     const ring=(t,r,shade,gather=0)=>{
       const next=Array.from({length:n},(_,i)=>{
         const ang=phase+i*step, x=Math.cos(ang), y=Math.sin(ang);
-        const wave=.96*Math.sin(5*ang+.3)+.46*Math.cos(3*ang+t*.014);
-        const fold=Math.sin(t*.13+1.4*x-.7*y)+.68*Math.cos(4*ang+t*.058);
-        const R=r+wave*(1+gather*.33)+fold*gather;
-        const h=t+1.7*x-1.35*y+gather*Math.cos(3*ang);
+        const wave=.91*Math.sin(5*ang+.34)+.54*Math.cos(3*ang+t*.014);
+        const arm=left ? x : -x;
+        const inside=.5+.4*y+.18*arm, load=.3+.7*inside;
+        const fold=.93*buckle(t-83+7*arm+6*y,11)+
+          (.76+.36*arm)*buckle(t-121+19*arm-14*y,14)+
+          (.67-.32*arm)*buckle(t-156-24*arm-12*y,15)+
+          buckle(t-.73*reach+23*y-21*arm,17)+
+          (1+flex*.28)*buckle(t-.94*reach+26*arm+16*y,13);
+        const ridge=.44*Math.sin(3*ang+.012*t)+.28*Math.cos(5*ang-.019*t);
+        const ease=1-smoothstep(t,25,64);
+        const R=r+opening[i]*ease+wave*(1-.57*ease)+
+          gather*(fold*load*(1+.44*flex)+ridge);
+        const h=t+1.7*x-1.35*y+gather*(.67*Math.cos(3*ang)+.33*arm);
         d.copy(centre).addScaledVector(u,x*R).addScaledVector(w,.95*y*R).addScaledVector(axis,h);
         const k=pos.length/3;
         pos.push(d.x,d.y,d.z);
@@ -481,7 +520,11 @@ function sleeves(g,fit) {
     ring(68,43,.79,.65);
     for (let i=0;i<=48;i++) {
       const t=72+6*i;
-      ring(t,46+20*smoothstep(t,80,282),.96,2.4+1.9*smoothstep(t,90,252));
+      const gathering=(2.5+2.1*smoothstep(t,85,236))*(1-.69*smoothstep(t,278,335));
+      // Cloth first compresses at the crook, then fills out towards
+      // the upper arm. Preserve the turned silhouette to the end ring.
+      const crook=(t-reach-6)/31;
+      ring(t,46+20*smoothstep(t,80,352)-2.4*Math.exp(-crook*crook),.96,gathering);
     }
   }
   const out=new THREE.BufferGeometry();

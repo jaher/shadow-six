@@ -5,7 +5,7 @@ import { press, makeEyeHands, shoulderGrip } from './sight-fit.mjs';
 import { grasp } from '../../src/art/field-grip.js';
 const v=(...p)=>new Vector3(...p);
 
-function hold(name) {
+export function hold(name) {
   const harpoon=name==='harpoon_gun', sub=name==='thompson';
   return {
     one: !harpoon && !sub,
@@ -30,14 +30,21 @@ function hold(name) {
           wrap(-46,14),wrap(-66,9),wrap(-86,5),
           [[-24,-33,-53],[0,-36,-41],[20,-30,-25],[22,-22,3]]]};
       }
-      const wrap=(y,z)=>[[-31,y,z],[2,y-3,z+12],[22,y-2,z+4],[24,y,z-17]];
-      return {wrist:v(-42,-48,-88),paths:[
+      // A pistol rests in the web between index and thumb. Bring the
+      // heel across the rear and curl the fingertips onto the far panel.
+      // The Marine needs space for the long tail behind the same grip.
+      const wrap=(y,z,depth)=>[[-31,y,z],[2,y-3,z+12],[22,y-2,z+4],[24,y,z-depth]];
+      return {wrist:harpoon ? v(-42,-48,-88) : v(-14,-52,-87), paths:[
         [[-30,-9,24],[-25,-10,49],[-9,-10,58],[8,-11,46]],
-        wrap(-38,27),wrap(-59,24),wrap(-80,17),
-        [[-17,-26,-55],[10,-25,-47],[24,-24,-25],[25,-12,5]]
+        wrap(-38,27,harpoon?17:28),
+        wrap(harpoon?-59:-57.5,24,harpoon?17:28),
+        wrap(harpoon?-80:-77,17,harpoon?17:24),
+        harpoon
+          ? [[-17,-26,-55],[10,-25,-47],[24,-24,-25],[25,-12,5]]
+          : [[-6,-11,-50],[13,-11,-42],[24,-15,-22],[25,-7,16]]
       ]};
     },
-    elbow:side=>side==='l' ? v(193,-228,-42) : v(-182,-186,-323),
+    elbow:side=>side==='l' ? v(193,-228,-42) : (harpoon || sub) ? v(-182,-186,-323) : v(-108,-172,-352),
     seat(p) {
       if (sub) {
         press(p,0,26,56,22,24,130,4);
@@ -62,6 +69,18 @@ function hold(name) {
         press(p,0,30,324,17,17,324,17);
         for (const x of [-14,14]) press(p,x,48,362,5,5,284,5);
       } else {
+        if (!harpoon) {
+          // The heel cups the backstrap. Its long triangles need a
+          // clearance envelope down past the magazine, otherwise their
+          // chords cut the lower corner while the vertices clear it.
+          // Fade the allowance out before the four finger pads.
+          const fade=d=>Math.max(0,Math.min(d,1));
+          const rim=1.75*fade((10-p.z)/12)*fade((16-p.y)/14)*fade((8-p.x)/13);
+          if (rim>0) {
+            press(p,0,-41,0,15.95+rim,78,22.2+rim,4+rim*.5,.218);
+            press(p,0,-88,-11,14.5+rim,3+rim,23+rim,2+rim);
+          }
+        }
         press(p,0,-41,0,15.95,48,21.7,4,.218);
         press(p,0,-88,-11,14.5,3,23,2);
         press(p,0,-27,41,4.5,2.8,20,2.5,-.12);

@@ -24,11 +24,13 @@ import * as THREE from 'three';
 import { ShoulderSight, atShoulder, loweringSight } from './shoulder-sight.js';
 import { xrayMatcap } from '../engine/post-passes.js';
 import { kitSolo } from '../art/kit-batch.js';
-import { takeSight } from '../engine/rifle-mount.js';
+import { EYE_POWER, takeSight } from '../engine/rifle-mount.js';
 
 /** Tunables. Sizes are BEL reference px (the cursor art is 88 × 88, its glass r ≈ 36). */
 export const SCOPE = {
   magnification: 2,
+  eyeMargin: .18, // less overscan as the eyepiece fills the field
+  eyeRadius: .218, // fraction of the pane’s short side
   glassRadiusRef: 36, // reference size for sway and authored aim cues
   supersample: 1.5,
   maxTarget: 512, // RT side cap (4K at uiScale 3 and DPR 2 would want ~650)
@@ -89,7 +91,7 @@ export function glassRadius(scale = 1) {
  * frustum to the magnified square around client px (x, y) of `view`.
  * @returns {THREE.OrthographicCamera|THREE.PerspectiveCamera} cam
  */
-export function aimLensCamera(cam, main, view, x, y, radius, sway = null) {
+export function aimLensCamera(cam, main, view, x, y, radius, sway = null, power = SCOPE.magnification) {
   const o = view._origin ? view._origin() : { left: 0, top: 0 };
   cam.userData.sprayCut = main.userData?.sprayCut || 0;
   cam.position.copy(main.position);
@@ -102,7 +104,7 @@ export function aimLensCamera(cam, main, view, x, y, radius, sway = null) {
     // projection instead, including any off-axis shift. The rig's stable
     // main camera identity is shared between both types of projection.
     const p = main.projectionMatrix.elements;
-    const side = 2*radius/SCOPE.magnification;
+    const side = 2*radius/power;
     const scaleX = (h*p[5])/(w*p[0]);
     const cx = w/2 + (vx+(sway?.x||0)-w/2+p[8]*w/2)*scaleX;
     const cy = vy+(sway?.y||0)-p[9]*h/2;
@@ -224,6 +226,16 @@ function lateFxVisible(fx, layer) {
   return has;
 }
 
+function opticRadiusAtEye(view, base) {
+  return Math.max(base, SCOPE.eyeRadius * Math.min(view.width, view.height));
+}
+
+export function opticRadius(view, base) {
+  const close = view.shoulder?.eye;
+  if (!close) return base;
+  return THREE.MathUtils.lerp(base, opticRadiusAtEye(view, base), close);
+}
+
 export class ScopeMagnifier {
   /** @param {import('../engine/renderer.js').Renderer} R engine renderer */
   constructor(R) {
@@ -264,9 +276,9 @@ export class ScopeMagnifier {
    * rotation, and while the glass window (the camera as aimed now) still lies inside the image's margin.
    * @returns {THREE.Vector2|null} the window centre in the image's uv
    */
-  _reusable(target, scene) {
+  _reusable(target, scene, margin = SCOPE.margin) {
     const img = this._img, cam = this.camera;
-    if (!img.ok || img.scene !== scene || this._age >= lensReuseFrames(this._ema, this._emaReuse)) return null;
+    if (!img.ok || (img.margin ?? SCOPE.margin) !== margin || img.scene !== scene || this._age >= lensReuseFrames(this._ema, this._emaReuse)) return null;
     if ((target?.id ?? null) !== img.target) return null;
     if (!!cam.isPerspectiveCamera !== img.perspective) return null;
     if (img.perspective) {
@@ -282,7 +294,7 @@ export class ScopeMagnifier {
       if (Math.abs(cam.quaternion.dot(img.q)) < 1 - 1e-7) return null;
       _c.set((cam.left + cam.right) / 2, (cam.top + cam.bottom) / 2, -cam.near).applyMatrix4(cam.matrixWorld).applyMatrix4(img.vp);
     }
-    const x = _c.x * 0.5 + 0.5, y = _c.y * 0.5 + 0.5, lim = (0.5 * SCOPE.margin) / (1 + SCOPE.margin) - 0.01;
+    const x = _c.x * 0.5 + 0.5, y = _c.y * 0.5 + 0.5, lim = (0.5 * margin) / (1 + margin) - 0.01;
     if (!(Math.abs(x - 0.5) <= lim && Math.abs(y - 0.5) <= lim)) return null;
     return _uv.set(x, y);
   }
@@ -391,8 +403,18 @@ export class ScopeMagnifier {
     if (typeof view.contains === 'function' && !view.contains(s.x, s.y)) return false;
     const t0 = performance.now();
     const pr = r.getPixelRatio();
-    const radius = Math.max(4, s.radius);
-    this._ensure(lensTargetSize(radius, pr));
+    const radius = opticRadius(view, Math.max(4, s.radius));
+    const close = view.shoulder?.eye || 0;
+    const size = R.presetName === 'low' ? 512 : R.presetName === 'medium' ? 640 : 768;
+    // Allocate for full eye relief once on entry. Hold that capacity
+    // through zoom reversals and adaptive DPR changes, even at shoulder.
+    // A viewport or quality change lets a smaller device reclaim the pair.
+    const want = close ? lensTargetSize(opticRadiusAtEye(view,radius),pr) : lensTargetSize(radius,pr);
+    const retain = this._paneW === view.width && this._paneH === view.height && this._tier === size;
+    this._paneW = view.width;
+    this._paneH = view.height;
+    this._tier = size;
+    this._ensure(Math.min(size, Math.max(want, retain ? this.size : 0)));
     this._hookScene(R.scene);
     // The shoulder already breathes along the stock. Offsetting just the
     // texture here would walk the target underneath a stationary crosshair.
@@ -400,7 +422,8 @@ export class ScopeMagnifier {
     const sway = s.sway && !inHand ? breathSway(s.time || 0, SCOPE.swayRef * (radius / SCOPE.glassRadiusRef)) : null;
     const main = ctx.camera || view.camera;
     this.camera = main.isPerspectiveCamera ? this.shoulder : this.tactical;
-    const cam = aimLensCamera(this.camera, main, view, s.x, s.y, radius, sway);
+    const cam = aimLensCamera(this.camera, main, view, s.x, s.y, radius, sway,
+      THREE.MathUtils.lerp(SCOPE.magnification, EYE_POWER, close));
     const target = !s.bad ? s.target : null;
     // The glass has a much narrower field than the main shoulder view.
     // Keep nearby alpha-cut sprays out of the way of an approved shot,
@@ -409,7 +432,11 @@ export class ScopeMagnifier {
       cam.userData.sprayCut = Math.max(cam.userData.sprayCut, Math.min(24, s.range - .6));
     }
     const u = this.uniforms;
-    const uv = this._reusable(target, R.scene);
+    // The enlarged lens leaves much more space in absolute pixels for
+    // cursor movement. Spend the remaining samples on the field of view.
+    const margin = THREE.MathUtils.lerp(SCOPE.margin, SCOPE.eyeMargin, close);
+    u.uK.value = 1/(1+margin);
+    const uv = this._reusable(target, R.scene, margin);
     st.reusedNow = !!uv;
     if (uv) {
       u.uC.value.copy(uv);
@@ -417,7 +444,7 @@ export class ScopeMagnifier {
       st.reused++;
       st.target = this._img.target;
     } else {
-      widen(cam, 1 + SCOPE.margin); // the image covers the glass window and a margin around it
+      widen(cam, 1 + margin); // the image covers the glass window and a margin around it
       const t1 = performance.now();
       const shooter = takeSight(view, true);
       try { st.calls = this._renderWorld(r, ctx.water, target); }
@@ -426,8 +453,8 @@ export class ScopeMagnifier {
       this._ema = this._ema ? this._ema * 0.75 + ms * 0.25 : ms;
       const img = this._img;
       img.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-      widen(cam, 1 / (1 + SCOPE.margin)); // back to the glass window (what `camera` reports)
-      img.ok = true; img.scene = R.scene; img.target = st.target;
+      widen(cam, 1 / (1 + margin)); // back to the glass window (what `camera` reports)
+      img.ok = true; img.margin = margin; img.scene = R.scene; img.target = st.target;
       img.perspective = !!cam.isPerspectiveCamera;
       img.pos.copy(cam.position);
       img.near = cam.near; img.far = cam.far;
@@ -570,7 +597,7 @@ export class ScopeMagnifier {
     st.drawn = st.rifle = st.settled = false;
     st.target = null;
     if (this.out && this.sight) {
-      this._composite(this.R.renderer, s, Math.max(4,s.radius), view);
+      this._composite(this.R.renderer, s, opticRadius(view,Math.max(4,s.radius)), view);
       st.settled = false;
     }
   }

@@ -6,6 +6,7 @@
  */
 
 import { el } from './dom.js';
+import { sightLabel } from './sight-labels.js';
 import { UI } from './ui-config.js';
 import { ENEMY_LABELS, THING_LABELS, ROLE_NAMES } from './catalogue.js';
 import { boardingHint } from '../abilities/drive.js';
@@ -85,27 +86,38 @@ export class Tooltips {
     }
     if (!key) return;
     this.since += dt;
-    if (this.since >= UI.tooltipDelay && this.box.hidden) {
+    if (this.since < UI.tooltipDelay) return;
+    const cursor = this.hud.cursor, area = cursor.sightArea?.radius && cursor.sightArea;
+    const width = area ? Math.max(1, area.right - area.left) : 0;
+    if (this.box.hidden || this.paneWidth !== width) {
       this.box.textContent = text;
       this.box.hidden = false;
-      const s = this.hud.scale || 1;
-      const bw = this.box.offsetWidth, bh = this.box.offsetHeight;
-      // Leave the clear aperture, metal rim and range label unobscured.
-      // Swap sides near a viewport edge instead of clamping onto the glass.
-      const radius = this.hud.cursor?._lens?.radius || 0;
-      const gap = radius * 1.56;
-      const dx = gap || 14*s, dy = gap ? -bh/2 : 18*s;
-      const flip = gap && this.x+dx+bw+4>innerWidth;
-      const x = Math.min(innerWidth-bw-4, this.x + (flip ? -dx-bw : dx));
-      const y = Math.min(innerHeight-bh-4, this.y + dy);
-      this.box.style.left = `${Math.max(4, x)}px`;
-      this.box.style.top = `${Math.max(4, y)}px`;
+      this.paneWidth = width;
+      this.box.classList.toggle('sighted', !!area);
+      this.box.style.maxWidth = width ? width+'px' : '';
+      this.box.style.visibility = '';
+      this.bw = this.box.offsetWidth;
+      this.bh = this.box.offsetHeight;
+      if (!area) {
+        const s = this.hud.scale || 1;
+        this.box.style.left = Math.max(4, Math.min(innerWidth-this.bw-4, this.x+14*s))+'px';
+        this.box.style.top = Math.max(4, Math.min(innerHeight-this.bh-4, this.y+18*s))+'px';
+      }
+    }
+    // Follow a moving target even when it stays under a stationary pointer.
+    if (area) {
+      const p = sightLabel(area, cursor._lens, area.radius, this.bw, this.bh, true);
+      this.box.style.visibility = p ? '' : 'hidden';
+      if (p) {
+        this.box.style.left = p.left+'px';
+        this.box.style.top = p.top+'px';
+      }
     }
   }
 
   /** Test hook: force the probe state (element with data-tip). */
   get visibleText() {
-    return this.box.hidden ? '' : this.box.textContent;
+    return this.box.hidden || this.box.style.visibility === 'hidden' ? '' : this.box.textContent;
   }
 
   dispose() {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { walkFromKeys } from './key-walk.js';
-import { RifleMount } from './rifle-mount.js';
+import { EYE_POWER, RifleMount } from './rifle-mount.js';
 import { hazeSpan } from './horizon.js';
 
 const EYE_TIME = .58;
@@ -312,6 +312,9 @@ export class Shoulder {
         cam.position.addScaledVector(d,advance);
       }
     }
+    const mark = this.mount?.request?.target;
+    cam.userData.opticActor = mark?.model?.root?.id ?? -1;
+    cam.userData.opticZoom = mark ? 1 + (EYE_POWER - 1)*this.eye*this.mount.value : 1;
     this.inside = this.surveyLift = 0;
     if (this.eye) {
       const q = this.eye, e = this.unit;

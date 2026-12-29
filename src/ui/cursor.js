@@ -21,7 +21,8 @@ import { iconEntry, iconHTML } from './icon-art.js';
 import { UI } from './ui-config.js';
 import { boardingHint } from '../abilities/drive.js';
 import { atShoulder, sightPoint } from '../render/shoulder-sight.js';
-import { glassRadius } from '../render/scope-magnifier.js';
+import { glassRadius, opticRadius } from '../render/scope-magnifier.js';
+import { sightArea, sightLabel } from './sight-labels.js';
 import { isTouchUI } from './touch.js';
 
 const isView = (t) => !!t && (t.tagName === 'CANVAS' && !!t.closest?.('#view'));
@@ -192,6 +193,7 @@ export class CursorLayer {
    * @returns {{x:number, y:number, radius:number, bad:boolean, target:any, time:number, sway:boolean, range:number|null}|null}
    */
   lensState() {
+    this.sightArea = null;
     let sc = null;
     try { sc = this.scripted?.() || null; } catch { sc = null; }
     // Keep the sight cue running under the flight for a quick follow-up
@@ -220,8 +222,10 @@ export class CursorLayer {
     const c = tg?.commando;
     const gp = target || this.hud.game.cameraController?.screenToGround?.(this.pos.x, this.pos.y);
     const range = c && gp ? Math.hypot(gp.x - c.x, gp.z - c.z) : null;
+    // Read chrome with the camera projection, before the HUD starts its DOM writes.
+    if (this.hud.root && atShoulder(game.cameraController)) this.sightArea = sightArea(this.hud);
     return (this._lens = {
-      x: aim?.x ?? this.pos.x, y: aim?.y ?? this.pos.y,
+      x: aim?.x ?? this.pos.x, y: aim?.y ?? this.pos.y, area: this.sightArea,
       radius: Math.max(34, Math.min(innerHeight * .111, glassRadius(this.hud.scale || 1) * 1.24)),
       bad: !!r.forbidden, target: target?.kind === 'enemy' ? target : null, range,
       time: this.hud.clock || 0, sway: !this.hud.kit?.reducedMotion,
@@ -299,11 +303,23 @@ export class CursorLayer {
       return;
     }
     const d = this._lensDom();
-    d.root.style.setProperty('--glass', L.radius+'px');
+    const radius = opticRadius(this.hud.game.cameraController, L.radius);
+    d.root.style.setProperty('--glass', radius+'px');
     d.root.hidden = false;
     const m = L.range == null ? '' : `${Math.round(L.range)} m`;
     const text = L.bad && L.target ? `NO SHOT${m ? ` · ${m}` : ''}` : m;
-    if (text !== d.text) d.rng.textContent = d.text = text;
+    if (text !== d.text) {
+      d.rng.textContent = d.text = text;
+      d.width = d.rng.offsetWidth;
+      d.height = d.rng.offsetHeight;
+    }
+    const a = this.sightArea;
+    const p = a && sightLabel(a, L, radius, d.width, d.height);
+    if (a) { a.radius = radius; a.range = p; }
+    // Scripted footage retains its own scale and original CSS placement.
+    d.rng.style.visibility = a && !p ? 'hidden' : '';
+    d.rng.style.left = p ? `calc(50% + ${p.left + d.width/2 - L.x}px)` : '';
+    d.rng.style.top = p ? `calc(50% + ${p.bottom - L.y}px)` : '';
   }
 
   /** Show sprite `id`: the rendered cursor (+ its blink / out-of-range frame), else the SVG sketch. */

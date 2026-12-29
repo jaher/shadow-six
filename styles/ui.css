@@ -402,6 +402,8 @@ body.ui-softcursor #view canvas { cursor: none !important; }
   background: #000; border: 1px solid #cfcfcf; white-space: nowrap;
 }
 
+.ui-tooltip.sighted { width: max-content; white-space: normal; overflow-wrap: anywhere; }
+
 /* ---------------------------------------------------------------- shared buttons (every one has a hover state) */
 .ui-btn {
   min-height: 34px; padding: 4px 16px; cursor: pointer; pointer-events: auto;

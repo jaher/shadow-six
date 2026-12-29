@@ -140,7 +140,10 @@ export class Messages {
     const now = this.hud.clock;
     shownPop(this.line);
     for (const m of this.marks) shownPop(m.el);
-    if (!this.line.hidden && now > this.until) this.line.hidden = true;
+    // The movement hint has served its purpose once the player looks down the sight.
+    // On a small phone its last line can cover the target. Never dismiss a mission message.
+    if (!this.line.hidden && (now > this.until ||
+        (this.line.dataset.kind === 'camera-hint' && this.hud.cursor?.sightArea))) this.line.hidden = true;
     this.tags = this.tags.filter((t) => {
       if (now > t.until || t.unit.removed) {
         t.el.remove();

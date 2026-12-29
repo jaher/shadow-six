@@ -3,12 +3,111 @@
 import { armLimit } from '../engine/shoulder.js';
 import { shotTargetHeight } from '../abilities/common.js';
 import * as THREE from 'three';
+import { B, LOW_TOP } from '../world/grid.js';
 import { CARRY_WEAPON, actionWeapon, chargeProp } from '../art/unit-anim-map.js';
 import { forearm } from '../art/bare-grip.js';
 import { eyeProp, releaseEyePart } from '../art/eye-props.js';
 import { sightRifle } from '../art/field-arms.js';
 import { displaySightHands } from '../art/sight-hands.js';
 import { loadSightHands } from '../art/sight-bake.js';
+
+// Read the same measured structure tops and overhead spans as the flight
+// camera. A half-cell step catches thin eaves even on a near-vertical ray.
+// Canopies and thin wire reduce light once, independent of path length.
+function transmission(g,x,y,z,dx,dy,dz) {
+  const count=Math.max(1,Math.min(96,Math.ceil(2*Math.max(Math.abs(dx),Math.abs(dy),Math.abs(dz))/g.cell)));
+  const pad=.5*Math.abs(dy)/count;
+  let through=1;
+  for(let n=0;n<count;n++) {
+    const t=(n+.5)/count, i=Math.floor((x+t*dx)/g.cell), j=Math.floor((z+t*dz)/g.cell);
+    if(i<0 || j<0 || i>=g.cols || j>=g.rows) break;
+    const k=j*g.cols+i, h=y+t*dy, base=g.elev[k], b=g.block[k];
+    if(base>h) return 0;
+    if(b) {
+      const top=g.blockTop?.[k] || base+(b===B.LOW ? LOW_TOP : 2);
+      if(h<top) {
+        if(b!==B.FENCE) return 0;
+        through=Math.min(through,.72);
+      }
+    }
+    const d=g.dynamicBlock?.[k];
+    if(d && h<base+(d===B.LOW ? LOW_TOP : 2.65)) return 0;
+    if(g.overLo?.[k]<=h+pad && g.overHi[k]>=h-pad) return 0;
+    if(g.softLo?.[k]<=h+pad && g.softHi[k]>=h-pad) through=Math.min(through,.63);
+  }
+  return through;
+}
+
+// Share one exposure while the same active arm passes into the optic.
+const exposure=new WeakMap();
+const coolRim=new THREE.Color(0xcfdfea);
+
+// The main world already selects up to six live flash/fire lights. Compress
+// their local energy into the existing rim and a small diffuse return. No
+// new scene light, extra pass, depth readback or independent flash timer.
+function eyeLight(stage,view,eye) {
+  const {unit,eye:q=0,surveyLift=0,height=1.45}=view.shoulder;
+  const world=unit.world, g=world?.grid, p=view.camera.position, rim=stage.rim;
+  rim.color.copy(coolRim);
+  rim.position.set(-.55,.4,1);
+  rim.intensity=.48;
+  if(!g?.block || !g.elev || !(g.cell>0)) return;
+  // Scope alignment can place the view several metres behind the shooter.
+  // Follow the shooter's body until the view actually reaches the eye.
+  const x=unit.x+(p.x-unit.x)*q, z=unit.z+(p.z-unit.z)*q;
+  const shoulder=(unit.y||0)+height;
+  const y=shoulder+(p.y+surveyLift-shoulder)*q-.13;
+  const s=stage.sunDir, a=18*s.x,b=18*s.y,c=18*s.z;
+  const u=.18*s.z,v=-.18*s.x;
+  const direct=(2*transmission(g,x,y,z,a,b,c)+transmission(g,x+u,y+.07,z+v,a,b,c)
+    +transmission(g,x-u,y-.07,z-v,a,b,c))*.25;
+  const sky=(transmission(g,x,y,z,4,3,0)+transmission(g,x,y,z,-4,3,0)
+    +transmission(g,x,y,z,0,3,4)+transmission(g,x,y,z,0,3,-4)
+    +transmission(g,x,y,z,0,6,0))*.2;
+  // Ease cell transitions on the simulation clock. Never carry shade
+  // between units, or integrate another step on a paused repaint.
+  let f=exposure.get(view.shoulder);
+  if(!f) exposure.set(view.shoulder,f={});
+  const dt=world.time-f.at;
+  if(!(dt>=0) || dt>.25 || Math.hypot(x-f.x,y-f.y,z-f.z)>1) {
+    f.direct=direct; f.sky=sky;
+  } else {
+    const blend=1-Math.exp(-dt*25);
+    f.direct+=(direct-f.direct)*blend;
+    f.sky+=(sky-f.sky)*blend;
+  }
+  f.at=world.time; f.x=x; f.y=y; f.z=z;
+  const ambient=.58+.42*f.sky;
+  stage.sun.intensity*=.12+.88*f.direct;
+  stage.fill.intensity*=ambient;
+  stage.scene.environmentIntensity*=ambient;
+  rim.intensity*=ambient*(.58+.42*f.direct);
+  const lights=world.fx?.vfx?.lights?.lights;
+  if(!lights?.length) return;
+  let strength=0, light;
+  for(const L of lights) {
+    if(!(L.intensity>0 && L.distance>0)) continue;
+    const dx=L.position.x-x,dy=L.position.y+surveyLift-y,dz=L.position.z-z;
+    const d2=dx*dx+dy*dy+dz*dz, r=d2/(L.distance*L.distance);
+    if(r>=1 || d2<1e-6) continue;
+    const e=L.intensity*(1-r*r)**2/Math.max(.8,d2);
+    if(e<=strength || e<.015) continue;
+    const seen=e*transmission(g,x,y,z,dx,dy,dz);
+    if(seen>strength) { strength=seen; light=L; }
+  }
+  if(!light) return;
+  const pulse=strength/(7+.4*strength), t=pulse/(pulse+rim.intensity);
+  const dir=stage.flashDir.set(light.position.x-x,light.position.y+surveyLift-y,light.position.z-z)
+    .normalize().applyQuaternion(stage.inv).applyQuaternion(eye.quaternion);
+  rim.position.normalize().lerp(dir,t);
+  rim.color.lerp(light.color,t);
+  rim.intensity+=pulse;
+  const bounce=.18*pulse;
+  const ground=stage.fill.groundColor;
+  ground.r+=light.color.r*bounce;
+  ground.g+=light.color.g*bounce;
+  ground.b+=light.color.b*bounce;
+}
 
 export class EyeStage {
   constructor(R) {
@@ -23,6 +122,7 @@ export class EyeStage {
     this.rim.position.set(-.55, .4, 1);
     this.scene.add(this.sun,this.fill,this.rim);
     this.sunDir = new THREE.Vector3();
+    this.flashDir = new THREE.Vector3();
     this.pole = new THREE.Vector3();
     this.buffer = new THREE.Vector2();
     this.inv = new THREE.Quaternion();
@@ -40,17 +140,20 @@ export class EyeStage {
     // and exposure belong to the level and are never cloned here.
     const {sun,hemi,scene} = this.R;
     const inv = this.inv.copy(view.camera.quaternion).invert();
-    this.sunDir.subVectors(sun.position,sun.target.position).normalize()
-      .applyQuaternion(inv).applyQuaternion(eye.quaternion);
-    this.sun.position.copy(this.sunDir);
+    this.sunDir.subVectors(sun.position,sun.target.position).normalize();
+    this.sun.position.copy(this.sunDir).applyQuaternion(inv).applyQuaternion(eye.quaternion);
     this.sun.color.copy(sun.color);
     this.sun.intensity = sun.intensity;
     this.fill.color.copy(hemi.color);
     this.fill.groundColor.copy(hemi.groundColor);
     this.fill.intensity = hemi.intensity;
-    u?.uSky.value.copy(hemi.color).multiplyScalar(hemi.intensity);
     this.scene.environment = scene.environment;
     this.scene.environmentIntensity = scene.environmentIntensity;
+    eyeLight(this,view,eye);
+    if (u) {
+      u.uSky.value.copy(hemi.color).multiplyScalar(this.fill.intensity);
+      u.uKey.value.copy(this.sunDir).applyQuaternion(inv).multiplyScalar(Math.min(1.6,this.sun.intensity*.54));
+    }
     this.scene.environmentRotation.setFromQuaternion(inv.premultiply(eye.quaternion));
     r.getViewport(this.viewport);
     r.getScissor(this.clip);

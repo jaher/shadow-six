@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–72 • 26–29 December 2026
+## Passes 27–77 • 26–29 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -665,6 +665,19 @@ Rebuild the six WebP maps with `python3 docs/materials/footway.py` and `python3 
 
 Regenerate a grip with `node tools/art/bake-sight-hands.mjs --grip colt1911`. Substitute the name after `eye-` for another assembly. Omit the grip to bake the scoped rifle. Add `--check` for a byte comparison. The 13 new files total 1,585,164 bytes. They load individually on demand. The scoped rifle file is 257,628 bytes. Reference images [field of view](materials/sources/out-look72.json) and [handgun](materials/sources/handgun-eye72.json) are generated Higgsfield studies and stay outside the web build.
 
+### First-person grips, No. 32 and Sapper • pass 77
+
+[Inventory in all 31 maps](materials/field-equipment.tsv) covers 140 placements. The 15 items use 14 packed grips. The timer and the radio share the canvas grasp. Recheck a change against the packed triangles as well as the finished image. Run `node tools/art/bake-sight-hands.mjs` to refresh the common rifle and use the named grips above for the other weapons.
+
+| Review | Coverage and revision | Remaining work |
+|---|---|---|
+| Rifle and scope | 21 maps with the Sniper. Moving eye, wider live glass, light at the rim, fine wires and a tapered post. Shoulder 2× and first person 2.32× are framing choices. [Optical reference](https://www.gunsinternational.com/articles/collecting/antique-firearms/searching-for-the-best-world-war-ii-sniper-rifle-part-2.cfm?art_id=127). | Check the collar and target halo in snow, then the skyline behind the M15 long shot. Keep scoring the glass separately from the target. |
+| Hands and field weapons | Renewed contacts and cuff fit. Check the blade, syringe, pistol grips, long arms, stone, cutters and packet in the idle and raised poses. | The Spy’s cuff still looks roomy. The thumb needs finer creasing and the forearms look cylindrical at some angles. |
+| Timer, radio and grenade | Timer in 5 maps, radio in 10 and grenade in 12. Redesigned the wrapped load, stitching, straps and fittings. Rounded the grenade and made the lever follow its shell. | The lower canvas seam is still firm. Inspect both hands through the full planting motion and in crawl. |
+| Stability | Same view in the snow, desert, city and at night. Keep the reticle tied to the real ray at both margins. Verify the warning stays legible against lit snow and dark rafters. | Real fold thermals, moving highlights on the bluing and sustained pans in crowds remain open. |
+
+Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a white kink in the canvas in snow. J keeps a softer join. G lost too much forearm texture in shadow. H recovers the grain. These changes are still below photographic quality.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -750,8 +763,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | M15 street | Three interior studies, boulevard, slate and painted fascia. Reuse limestone and timber. | 0 | 976.33 |
 | M15 pavement | Two included mineral and mastic studies. Reuse the street reflection from pass 70. | 0 | 976.33 |
 | First person | Two included studies of rifle and pistol carry. Reuse the field kit, hand and sleeve library. | 0 | 976.33 |
+| First-person grips, No. 32 and Sapper | Three included Higgsfield studies of palm contact, glass and a wrapped load. | 0 | 976.33 |
 
 ### Shot rotation
+
+77 rotates from M11 pistols, knife and canvas to M02 snow and E08 night equipment, then the optic against M15 and M16. Next review the trouser seat, knee folds and hem from the side and rear across crawl, standing, walking and stopping.
 
 72 compares one more zoom from the shoulder in M02, M03, M11, M15, M16, E04, E06 and E08. Revisit the trigger wrist, receiver and palm at centre and both margins, and compare bark at the same eye height across biomes.
 

@@ -23,6 +23,18 @@ export function forearm(g) {
   axis.divideScalar(n).sub(wrist).normalize();
   u.set(0,1,0).cross(axis).normalize();
   v.crossVectors(axis,u);
+  // The sleeve is oriented for the cloth seam. The cut wrist can be
+  // rolled almost a half-turn from that frame. Measure the phase of
+  // its forty edges and the broad axis of this specific hand instead.
+  const step=2*Math.PI/n;
+  let cosPhase=0,sinPhase=0,anisotropy=0,cross=0;
+  for(let i=0;i<n;i++) {
+    a.fromBufferAttribute(p,lip(i)).sub(wrist);
+    const x=a.dot(u),y=a.dot(v),r=Math.atan2(y,x)+step*i;
+    cosPhase+=Math.cos(r); sinPhase+=Math.sin(r);
+    anisotropy+=x*x-y*y; cross+=2*x*y;
+  }
+  const phase=Math.atan2(sinPhase,cosPhase),broad=.5*Math.atan2(cross,anisotropy);
   const section=new Vector3();
   // The old cuff cast a close dark ring partway up this wrist.
   for(let i=0;i<start;i++) {
@@ -31,24 +43,27 @@ export function forearm(g) {
     faceDir.setW(i,MathUtils.lerp(shade,.98,MathUtils.smoothstep(dist,-21,2)));
   }
   for(let i=0;i<n;i++) {
-    const first=start+i, root=lip(i);
-    a.fromBufferAttribute(p,root).sub(wrist);
-    const x=cloth.getX(first)/36, y=cloth.getY(first)/36;
-    const t0=a.dot(axis), d=Math.atan2(y,x);
-    const inner=bell((d-.58)/.62), outer=bell((d+1.74)/.91);
+    const first=start+i;
+    a.fromBufferAttribute(p,lip(i)).sub(wrist);
+    const d=phase-step*i,x=Math.cos(d),y=Math.sin(d),t0=a.dot(axis);
+    const inner=(1+Math.cos(d-.58))*.5,outer=(1+Math.cos(d+1.74))*.5;
+    const edgePeak=(.5+.5*Math.cos(2*(d-broad)))**8;
+    const muscle=4.6*inner**9+3.1*outer**5;
     for(let j=0;j<rings;j++) {
       const k=first+n*j, t=(j+1)*5.2;
       // Pronator and extensor masses peak just below the elbow. Leave
       // the flexor hollow under the wrist, no abrupt cuff step.
       const bulb=bell((t-167)/94), braid=bell((t-105)/91);
       const taper=MathUtils.smoothstep(t,185,252);
-      const r=24.2 + 9.1*MathUtils.smoothstep(t,0,120) + 10*bulb + 5.7*taper;
-      const twist=d-.39*braid, channel=Math.sin(3*twist+.2)*braid;
-      const width=r+bulb*(5.1*inner+3.3*outer)+channel;
+      const r=25.2+9.2*MathUtils.smoothstep(t,0,137)+8.2*bulb+5.8*taper;
+      const ridge=Math.cos(2*(d-broad)+.45*braid);
+      const styloid=1.2*edgePeak*bell((t-14)/19);
+      const width=r+styloid+ridge*(2.9-.9*bulb)+
+        bulb*muscle+.85*braid*Math.sin(3*d-1.17*braid);
       b.copy(a).addScaledVector(axis,t)
         .lerp(section.set(0,0,0).addScaledVector(u,x*width + 4*bulb)
-          .addScaledVector(v,y*(.91*width - 2*channel)-1.7*braid)
-          .addScaledVector(axis,t+t0*(1-taper)),MathUtils.smoothstep(t,0,42));
+          .addScaledVector(v,y*width-1.7*braid)
+          .addScaledVector(axis,t+t0*(1-taper)),MathUtils.smoothstep(t,0,36));
       b.add(wrist);
       p.setXYZ(k,b.x,b.y,b.z);
       // The same axial material frame as the long sleeve. The free

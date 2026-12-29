@@ -26,8 +26,8 @@ void main() {
 const glassFS = /* glsl */ `
 uniform sampler2D tLens;
 uniform float uBad, uPx, uK;
-uniform vec2 uC, uEye, uNoShot, uPupil;
-uniform vec3 uSky;
+uniform vec2 uC, uEye, uNoShot, uPupil, uSign;
+uniform vec3 uSky, uKey;
 varying vec3 vLensN;
 varying vec3 vLook;
 void main() {
@@ -36,21 +36,34 @@ void main() {
   vec2 uv = uC + p * uK;
   float r = length(q);
   float f = clamp(dot(normalize(vLensN), normalize(vLook)), 0., 1.);
-  vec3 color = texture2D(tLens, uv).rgb * vec3(.942,.995,1.023);
-  color *= 1. - .64 * smoothstep(.57, 1.03, r);
+  // Centre the field on the actual sight ray. A very small radial
+  // change only in the outer fifth models the edge of the ocular.
+  float bevel = smoothstep(.65,.985,r);
+  vec3 color = texture2D(tLens, uv - .003*bevel*q).rgb * vec3(.966,.999,1.015);
+  color *= (1.-.10*smoothstep(.27,.99,r))*(1.-.50*smoothstep(.8,1.02,r));
+  // Two curved surfaces, a cool reflection of the sky above and a
+  // weaker bounced arc off the warm lower rim. The eye moves relative
+  // to the entrance pupil on the way up from the carry.
   vec2 v = normalize(vLensN).xy;
-  float glint = 1. - smoothstep(.04,.21, length((v - vec2(-.17,.16)) * vec2(.71,1.65)));
-  // Blue magnesium-fluoride coating, weak internal reflection at the
-  // beveled edge. Keep both reflections away from the aiming point.
-  float bevel = smoothstep(.59, .93, r);
-  vec2 arc = v-vec2(.113,-.19);
-  float ghost = 1.-smoothstep(.02,.17,length(arc*vec2(1.38,.89)));
-  color += uSky * (vec3(.084,.101,.135)*glint+.28*(1.-f)*(1.-f)
-                  +vec3(.094,.053,.066)*ghost*bevel);
+  // A glancing reflection tracks the incident sun and the curved
+  // normal. Keep the centre free of flare under every sky.
+  vec2 arc = q+.25*v-.09*uPupil-.076*uKey.xy;
+  float returnLight = clamp(dot(arc,uKey.xy)-.16*uKey.z,0.,1.);
+  float lip = smoothstep(.70,.95,r)*(1.-smoothstep(.95,1.01,r));
+  float ring = 1.-smoothstep(.002,.023,abs(length(arc+vec2(.22,-.15))-.84));
+  vec2 bulb = vec2(.69,1.55)*(arc-vec2(-.66,.69));
+  float stripe = length(q+.14*v+vec2(.14,-.10));
+  float glint = (1.-smoothstep(.07,.58,length(bulb)))*smoothstep(.46,.82,r);
+  float sky = (1.-smoothstep(.01,.45,abs(stripe-.805)))*smoothstep(.03,.78,arc.y-arc.x);
+  float edge = smoothstep(.37,.84,arc.x-.7*arc.y)*(1.-smoothstep(.003,.062,abs(stripe-.993)));
+  color += vec3(.19,.16,.114)*lip*returnLight*returnLight;
+  color += min(vec3(1.35),uSky)*1.31 * (vec3(.145,.21,.31)*glint + .32*(1.-f)*(1.-f)
+          + vec3(.14,.19,.265)*ring*glint + vec3(.025,.067,.089)*lip*sky
+          + vec3(.025,.041,.06)*sky*bevel + vec3(.123,.082,.035)*edge*bevel);
   color = mix(color, vec3(dot(color,vec3(.2126,.7152,.0722))), uNoShot.x*uBad);
   // Off axis, the field stop shades the side opposite the eye.
   float field = 1. - min(1.,1.3*length(uPupil))*smoothstep(.72,1.03,length(q-uPupil));
-  color = mix(vec3(.009,.011,.015)+uSky*(.062*glint+.018*bevel),color,field);
+  color = mix(vec3(.009,.011,.015)+uSky*(.12*glint+.04*bevel),color,field);
   gl_FragColor = vec4(color,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -58,20 +71,51 @@ void main() {
   float aa = max(.001, 1.95 / uPx);
   vec2 a = abs(q);
   // Fine horizontal wires and a tapered lower post. Leave the tip open.
-  float wire = max(.007, .55*aa);
-  float thick = wire * mix(1.,2.8,smoothstep(.47,.55,a.x));
+  float wire = max(.0038, .70*aa);
+  float thick = wire * mix(1.,1.6,smoothstep(.51,.62,a.x));
   float dx = a.y - thick;
-  float dy = max(q.y+.025,a.x - min(2.4*wire,-q.y*.23));
-  float sdf=min(max(dx,.026-a.x),dy);
+  float dy = max(q.y+.014,a.x - min(max(.010,2.1*wire),-q.y*.23));
+  float sdf=min(max(dx,.017-a.x),dy);
   float outline=1.-smoothstep(.35*aa,1.35*aa,sdf);
   float ink=1.-smoothstep(-.50*aa,.50*aa,sdf);
-  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.92,.87,.77),outline*.32*field);
-  vec2 signPoint = q - vec2(.48, -.48);
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.92,.87,.77),outline*.21*field);
+  vec2 signPoint = q - uSign;
   float stroke = abs(length(signPoint) - .106);
   float slash = max(abs(dot(signPoint,vec2(.707,.707))), length(signPoint) - .10);
-  float blocked = 1.-smoothstep(.012,.012+aa,min(stroke,slash));
+  float dist=min(stroke,slash);
+  float blocked=1.-smoothstep(.012,.012+aa,dist);
+  float halo=1.-smoothstep(.013+aa*.62,.013+aa*1.94,dist);
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.92,.87,.77),.76*halo*field*uBad);
   gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.051,.055,.047),max(ink,blocked*uBad)*.96*field);
 }`;
+
+// Put the no-shot mark in a visible quadrant. Never move the sight ray
+// (including a shot near the boundary between two camera panes).
+export function blockedQuadrant(out, pane, x, y, radius, w, h, area = null, canvas = null) {
+  const left = x - (pane?.x || 0), right = (pane?.w ?? w) - left;
+  const top = y - (pane?.y || 0), bottom = (pane?.h ?? h) - top;
+  const margin = .84*radius + 2;
+  const sx = right < margin && right < left ? -.48 : .48;
+  const sy = bottom < margin && bottom < top ? .48 : -.48;
+  out.set(sx,sy);
+  if (!area) return out;
+  // Pick a quadrant clear of the knapsack, touch controls and status bar.
+  // The glass uses Y up. The same HUD measurements used to lay out the
+  // name and range are in client coordinates with Y down.
+  const pad = .14*radius+2;
+  for (let i=0; i<4; i++) {
+    const u = i&1 ? -sx : sx, v = i&2 ? -sy : sy;
+    const px = x + (canvas?.left ?? 0) + u*radius;
+    const py = y + (canvas?.top ?? 0) - v*radius;
+    if (px-pad < area.left || px+pad > area.right || py-pad < area.top || py+pad > area.bottom) continue;
+    let clear = true;
+    for (const b of area.busy) {
+      if (px+pad>b.left && px-pad<b.right && py+pad>b.top && py-pad<b.bottom) { clear=false; break; }
+    }
+    if (clear) return out.set(u,v);
+  }
+  return out;
+}
 
 export function atShoulder(view) {
   const s = view?.shoulder;
@@ -102,11 +146,11 @@ export function sightPoint(view, world, target, follow = false) {
 // In the weapon's metre frame +Z runs down the bore, 67 mm below the
 // glass. The eye, ocular pole and zero on the bore must be collinear.
 // Let eye relief change with stance and breathing, never lateral aim.
-export function alignSight(camera, width, height, x, y, radius, t, sway, range, lateral = 0, pass = 0) {
+export function alignSight(camera, width, height, x, y, radius, t, sway, range, lateral = 0, pass = 0, close = 0) {
   const dx = clamp(x / width - .5, -.5, .5);
   const dy = clamp(y / height - .5, -.5, .5);
   const breath = sway ? Math.sin(t * 1.6) : 0;
-  const relief = .206 + dx*.078 + dy*.027 + .004*breath;
+  const relief = .206 - .113*close + (1-.8*close)*(dx*.078 + dy*.027 + .004*breath);
   const slope = range > 0 ? (centre.y-.028)/(Math.max(1,range)-centre.z) : 0;
   // On firing, crane over the scope, then travel along the fore-end.
   // Keep the distant zero on the original wire as the sight itself
@@ -165,7 +209,7 @@ export class ShoulderSight extends EyeStage {
     const material = new THREE.ShaderMaterial({
       uniforms: { tLens:uniforms.tLens, uBad:uniforms.uBad, uC:uniforms.uC,
         uK:uniforms.uK, uPx:uniforms.uPx, uNoShot:uniforms.uNoShot, uEye:{value:new THREE.Vector2()},
-        uSky:{value:new THREE.Color()}, uPupil:{value:new THREE.Vector2()} },
+        uSign:{value:new THREE.Vector2()}, uSky:{value:new THREE.Color()}, uKey:{value:new THREE.Vector3()}, uPupil:{value:new THREE.Vector2()} },
       vertexShader:glassVS, fragmentShader:glassFS, toneMapped:true,
     });
     this.glass = new THREE.Mesh(g,material);
@@ -187,16 +231,18 @@ export class ShoulderSight extends EyeStage {
     const pane = view.rect;
     const mount = view.shoulder.mount;
     const pass = mount?.over ? 1 - mount.t : 0;
-    const off = pass ? 0 : 1 - (mount?.ocular ?? 1);
+    const entering = 1 - (mount?.ocular ?? 1);
+    const off = pass ? 0 : entering/(1 + (view.shoulder.eye||0)*1.85*(1-entering));
     const lateral = off*(1.48-.48*off);
     const width = pane?.w ?? w, bottom = pane ? pane.y + pane.h : h;
     const cx = x + (Math.min(width*.22, radius*4.6)*off + (width*.65 + (pane?.x??0) - x)*off*off)*(1 - (view.shoulder.eye || 0));
     const cy = y + (bottom + radius*2.45 - y) * off * (1 - (view.shoulder.eye || 0));
     const aperture = radius*(1 - .38*off);
-    const eye = alignSight(this.camera,w,h,cx,cy,aperture,s.time||0,s.sway,s.range,lateral,pass);
+    const eye = alignSight(this.camera,w,h,cx,cy,aperture,s.time||0,s.sway,s.range,lateral,pass,view.shoulder.eye || 0);
     const u = this.glass.material.uniforms;
     const px = r.getDrawingBufferSize(this.buffer);
     u.uEye.value.set(cx*px.x/w,(h-cy)*px.y/h);
+    if (s.bad) blockedQuadrant(u.uSign.value,pane,cx,cy,aperture,w,h,s.area,b);
     u.uPupil.value.set(-5.2*lateral,.62*lateral);
     u.uPx.value = 2 * aperture * px.y / h;
     if (pass) {
@@ -207,7 +253,7 @@ export class ShoulderSight extends EyeStage {
       u.uPupil.value.y = -9*THREE.MathUtils.smoothstep(pass,0,.52);
     }
     if (!pass && mount?.ocular < 1 && view.shoulder.inside) {
-      this.offsetEye(eye,view,w,h,(1-mount.ocular)*view.shoulder.inside);
+      this.offsetEye(eye,view,w,h,off*view.shoulder.inside);
       this.glassPosition(eye,u,px);
     }
     return this.paint(r,view,eye,w,h);

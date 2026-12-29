@@ -2,7 +2,7 @@
 // ticking state and the actor's active syringe belong to other renderers.
 import { dressCharge } from './charge-wrap.js';
 import { chargeWeapon } from './demolition-charge.js';
-import { buildSyringe } from './syringe-prop.js';
+import { eyeSyringe } from './eye-syringe.js';
 
 import { Mesh, MeshStandardMaterial } from 'three';
 import { fibreMap, fibreShader } from './fibre-map.js';
@@ -31,8 +31,18 @@ function guestProp(item, geometry) {
         float grain = grit.b-.5;
         float mottle = mottling.b-.5;
         float rough = mix(.33,1.18,gravel)*grain + mix(.53,1.31,gravel)*mottle;
-        diffuseColor.rgb *= clamp(1.+rough,.42,1.72) * (.17+.83*vColor.a);
-        roughnessFactor = clamp(roughnessFactor+.18*grain-.23*mottle,.5,.94);
+        // Wind a pale, fractured inclusion through the pebble using the
+        // two existing atlas samples. Fade the vein below pixel scale.
+        float band = dot(propPos,vec3(1.,.34,-.58))-.005+.0042*mottle+.0014*grain;
+        float span = fwidth(band);
+        float vein = gravel * (1.-smoothstep(.0009,.0021,span))
+          * (1.-smoothstep(.00019,.00047+.48*span,abs(band)));
+        float scuff = (1.-gravel) * smoothstep(.055,.58,grit.a);
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.85,.95,1.13),gravel);
+        diffuseColor.rgb *= clamp(1.+rough,.42,1.72);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.48,.46,.39),.58*vein+.23*scuff);
+        diffuseColor.rgb *= .17+.83*vColor.a;
+        roughnessFactor = clamp(roughnessFactor+.18*grain-.23*mottle-.19*vein,.5,.94);
         float relief = mix(.000032,.00027,gravel)*(grain+.45*mottle);
         normal = bumped(normal,-vViewPosition,relief);
       `);
@@ -45,12 +55,12 @@ function guestProp(item, geometry) {
 export function eyeProp(item, proxy) {
   if (item === 'stone' || item === 'cig_pack') return guestProp(item, proxy);
   let root;
-  if (item === 'syringe') root = buildSyringe();
+  if (item === 'syringe') root = eyeSyringe();
   else if (item === 'time_bomb' || item === 'remote_bomb') {
     root = dressCharge(chargeWeapon(item === 'time_bomb' ? 'time' : 'remote').root);
   } else return null;
   // The opaque copy was used offline for the fit and local occlusion.
-  // Keep the original barrel, tick marks, glass, dose and metal here.
+  // The visible syringe keeps its clear barrel, live dose and metal here.
   proxy.dispose();
   root.traverse(o => {
     if (o.isMesh) o.castShadow = o.receiveShadow = false;

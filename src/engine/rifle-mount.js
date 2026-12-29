@@ -1,3 +1,6 @@
+// The glass and the marked character's projected detail use one optical scale.
+export const EYE_POWER = 2.32;
+
 // Once the eye is at the shoulder the close rig owns the hands and
 // receiver. The world actor is still posed for the mirror, shots and
 // neighbouring cameras. Restore only a root that this pass hid.

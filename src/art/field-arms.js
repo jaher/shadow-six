@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { contour } from './rifle-stock.js';
+import { no32Housing } from './no32-housing.js';
+import { eyeFittings } from './eye-fittings.js';
 import { walnutStock, buttPlate } from './no4-stock.js';
 import { swivel } from './characters/enemies/issue-links.js';
 import { showSling } from './characters/enemies/gun-sling.js';
@@ -31,6 +33,40 @@ function steelAndWalnut(sight = false) {
       float pit=fine.b-.5, coat=flaws.b-.5;
       float rub=smoothstep(.22,.63,fine.a+flaws.a+finish.y*(.5+.67*pit));
       float height;
+      #ifdef EYE_RELIEF
+      if (finish.x>6.5) {
+        // Olive enamel over rough cast iron. Wear follows the rolled
+        // shoulders. Scuffs break up highlights without a stripe at
+        // every edge. The finger contact term is applied below.
+        float ridge=smoothstep(.28,.86,finish.y);
+        float nick=.77*fine.a+.42*flaws.a;
+        float chip=smoothstep(.56,.81,ridge*(.51+.66*pit+.45*coat)+nick);
+        vec3 enamel=diffuseColor.rgb*(1.+.57*coat+.32*pit+.085*ridge);
+        vec3 iron=vec3(.19,.18,.15)*(.95+.32*pit+.48*coat);
+        diffuseColor.rgb=mix(enamel,iron,chip);
+        roughnessFactor=.49+.087*pit+.095*coat-.083*ridge-.067*chip;
+        metalnessFactor=.055+.82*chip;
+        height=.000039*pit+.000028*coat-.000064*chip;
+      } else if (finish.x>5.5) {
+        // The retaining face is turned across its radius. Fade the
+        // machining lines with pixel coverage before they can alias.
+        float phase=length(steelPos.xy-vec2(0.,.095))*30500.;
+        float cut=sin(phase)*(1.-smoothstep(.84,2.72,fwidth(phase)));
+        float edge=clamp(finish.y+.075*coat+.062*pit,0.,1.);
+        float silver=smoothstep(.27,.73,edge+.42*fine.a+.29*flaws.a);
+        vec3 oxide=diffuseColor.rgb*(.94+.45*coat+.39*pit+.064*cut);
+        diffuseColor.rgb=mix(oxide,vec3(.38,.255,.156),.66*silver);
+        roughnessFactor=.49-.29*edge+.079*pit+.06*coat+.038*cut;
+        metalnessFactor=.77+.19*edge;
+        height=.000014*pit+.000017*coat-.000039*fine.a+.000004*cut;
+      } else if (finish.x>4.5) {
+        // Recessed non-metal seal between the field stop and retainer.
+        diffuseColor.rgb*=.91+.4*pit+.23*coat;
+        roughnessFactor=.69+.09*pit;
+        metalnessFactor=0.;
+        height=.000022*pit;
+      } else
+      #endif
       if (finish.x>3.5) {
         // Moulded phenolic grip plates. Broken ridges catch the light at
         // the edge and go dull under a polished thumb.
@@ -313,20 +349,24 @@ function weaponGeometry(name, sight = false) {
     const end=colt?166:111;
     grip(-41,0,colt);
     block(0,7,50,26,16,158,4,blue);
-    block(0,21,(end-30)/2,29,25,end+30,5,gunmetal);
-    drum(0,30,(end-30)/2,10,end+29,gunmetal);
-    block(0,35,51,16,9,41,2,chrome);
-    for (const s of [-1,1]) {
-      for (let i=0;i<10;i++) block(14.43*s,21,-25+i*3.33,.77,17,1.64,.32,oxidised,0,.2);
-      block(14.31*s,28,55,1.2,11,39,.58,oxidised);
-      block(14.83*s,29,53,1.7,9,33,.77,chrome);
-      block(14*s,9,12,4,4,43,1.76,blue);
-      drum(s*15,6,27,4,2.7,chrome,true);
+    if (!sight || colt) {
+      block(0,21,(end-30)/2,29,25,end+30,5,gunmetal);
+      drum(0,30,(end-30)/2,10,end+29,gunmetal);
+      block(0,35,51,16,9,41,2,chrome);
+    }
+    for (const side of [-1,1]) {
+      for (let i=0;i<10;i++) block(14.43*side,21,-25+i*3.33,.77,17,1.64,.32,oxidised,0,.2);
+      if (!sight || colt) {
+        block(14.31*side,28,55,1.2,11,39,.58,oxidised);
+        block(14.83*side,29,53,1.7,9,33,.77,chrome);
+      }
+      block(14*side,9,12,4,4,43,1.76,blue);
+      drum(side*15,6,27,4,2.7,chrome,true);
     }
     drum(0,24,135,8.4,66.8,colt ? chrome : blue);
     muzzle(24,170,8.4);
     if (colt) drum(0,12,165,5.4,6,oxidised);
-    rearSight(40,-17);
+    if (!sight) rearSight(40,-17);
     block(0,colt?42:36,155,3.8,colt?7:14,12,1.4,blue);
     drum(0,28,-31,6.7,10,blue,true);
     drum(0,28,-31,3,10.3,bore,true);
@@ -340,7 +380,15 @@ function weaponGeometry(name, sight = false) {
     ],3,5),walnut,1,-1);
     add(contour([[-323,-125,-30,18,16,19],[-321,-128,-27,20,17,20],
       [-317,-128,-27,20,17,20]],2,5),blue,0,-1);
-    block(0,-3,-70,31,10,61,3,oxidised);
+    // Let the metal socket rise over the full curve of the comb.
+    // A constant-height plate showed bare wood behind the receiver.
+    if (sight) add(contour([
+      [-101,-6,1,13.6,2,2],[-98,-8,2.2,15.5,3,3],
+      [-85,-8,3.58,15.5,3,2.6],[-76,-8,6.5,15.5,3,2.6],
+      [-67,-8,6.8,15.5,3,2.6],[-43,-8,5.7,15.5,3,2.6],
+      [-40,-6,4.9,13.6,2,2]
+    ],2,3),oxidised,0,-1);
+    else block(0,-3,-70,31,10,61,3,oxidised);
     add(contour([
       [6,-21,24,14,10,12],[18,-17,21,12,10,13],
       [42,-21,16,13,12,15],[69,-24,9,14,12,16],
@@ -355,14 +403,14 @@ function weaponGeometry(name, sight = false) {
     block(0,26,56,44,48,260,4,gunmetal);
     block(0,1,49,38,18,191,5,blue);
     block(0,51,-28,34,6,81,2,blue);
-    rearSight(sight?56:57,-45);
+    if (!sight) rearSight(57,-45);
     drum(0,29,-61,6,54,blue,true);
     drum(0,30,330,12,288,gunmetal);
     for (let i=0; i<13; i++) drum(0,30,198+i*7,14,3,blue);
     drum(0,30,456,16,45,oxidised);
     for(let i=0;i<4;i++) drum(0,30,447+i*7,16.3,3.5,bore);
     muzzle(30,480,11);
-    block(0,49,431,6,24,16,2,blue);
+    block(0,sight?50.25:49,431,6,sight?26.5:24,16,2,blue);
     // The foregrip slides onto a steel tongue beneath the cooling
     // fins. A slim waist clears the thumb and opens into a flared foot.
     block(0,9,231,15,13,109,3,blue);
@@ -382,7 +430,7 @@ function weaponGeometry(name, sight = false) {
       drum(25*s,-62,125,10,8,gunmetal,true);
       block(29*s,-62,125,6,11,56,2,chrome,0,.24);
       block(22*s,30,39,2,15,81,.9,oxidised);
-      drum(s*26,30,7,6,15,chrome,true);
+      if (!sight) drum(s*26,30,7,6,15,chrome,true);
     }
   } else if (name==='weapon_no4_sniper' || name==='weapon_lee_enfield') {
     // A single oil-finished comb, thinning into the small. The elliptical
@@ -392,7 +440,8 @@ function weaponGeometry(name, sight = false) {
     // A shaped blued socket wraps the stock just ahead of the thumb.
     add(contour([
       [-29,-26.5,26.8,17.94,16,17],[-23,-25.3,28.4,18.4,15.4,16],
-      [-15,-23.5,27,19.3,15,15],[-11,-23.5,25,19.46,15,15]
+      [-15,-23.5,27,19.3,15,15],
+      sight ? [-11,-23.97,25,19.79,15,15] : [-11,-23.5,25,19.46,15,15]
     ],3),blue,0,-1);
     add(contour([
       [-12,-23.45,22.8,19.43,15,15],[34,-23.45,22.8,19.43,15,15],
@@ -501,7 +550,7 @@ function weaponGeometry(name, sight = false) {
           }
           block(0,47,z,31,7,27,2.6,gunmetal);
           block(0,51,z,27,4,23,1.65,blue);
-          block(0,74,z,27,9,19,2.3,oxidised);
+          block(0,74,z,27,9,18.1,2.3,oxidised);
         } else for (const s of [-1,1]) {
           drum(s*12,63,z,5,5,chrome,true);
           block(s*14.4,63,z,1,1.1,8,.4,oxidised,0,.29);
@@ -513,46 +562,14 @@ function weaponGeometry(name, sight = false) {
         add(new THREE.CylinderGeometry(r,r,d,32).translate(0,95+h,80),gunmetal);
         drum(-h,95,80,r,d,gunmetal,true);
       }
-      const ridges=sight?56:20;
-      for (let i=0;i<ridges;i++) {
-        const a=sight?i*2*PI/ridges:i*PI/10;
-        add(new THREE.CylinderGeometry(.68,.68,5,sight?8:6).translate(14.8*Math.sin(a),123,80+14.8*Math.cos(a)),sight?blue:chrome);
-        if(sight && !(i%2)) {
-          const h=i%8?1.6:3.6;
-          add(softBox(.51,h,.22,.08).translate(0,117.6-h/2,11).rotateY(a).translate(0,0,80),0xaaa99b);
-        }
+      if (sight) no32Housing(add);
+      else for (let i=0;i<20;i++) {
+        const a=i*PI/10;
+        add(new THREE.CylinderGeometry(.68,.68,5,6).translate(14.8*Math.sin(a),123,80+14.8*Math.cos(a)),chrome);
       }
       for (const z of [-69,213]) {
         const sign=Math.sign(z);
-        if (sight && z < 0) {
-          // Near No. 32 sight. The retaining faces are rings. Leave the
-          // clear aperture open for the live glass in the eye camera.
-          function bezel(profile,colour,wear) {
-            const line=profile.map(([x,y])=>new THREE.Vector2(x,y));
-            add(new THREE.LatheGeometry(line,88).rotateX(PI/2).translate(0,95,0),colour,0,wear);
-          }
-          bezel([[17,-99],[19.7,-100],[21.5,-99.8],[22.5,-99.1],[22.7,-98],
-            [22.7,-77],[22.3,-76],[21.7,-75.5],[21.7,-63],[21.4,-60],
-            [20.5,-58],[17.8,-53],[16,-52],[16,-51]],blue,.07);
-          bezel([[17,-95],[17,-100.6],[17.3,-101.3],[18.6,-101.3],[18.9,-101],
-            [18.9,-100.5],[20.6,-100.5],[20.9,-100.9],[21.2,-102],
-            [21.6,-102.3],[22.6,-102.3],[23,-101.7],[23.1,-101],[23.1,-98],
-            [22.8,-97.6],[22.52,-97.5]],oxidised,.065);
-          for (const [r,d,gauge] of [[17.6,-101.26,.16],[21.8,-102.3,.18],[22.7,-97,.31],[22.9,-93,.39]]) {
-            add(new THREE.TorusGeometry(r,gauge,8,88).translate(0,95,d),gunmetal,0,.32);
-          }
-          for(let i=0;i<120;i++) {
-            const a=2*PI*i/120;
-            add(new THREE.CylinderGeometry(.28,.28,3.3,8).rotateX(PI/2)
-              .translate(23.04*Math.sin(a),95+23.04*Math.cos(a),-99.9),i%7===2?gunmetal:blue,0,.14);
-          }
-          for (const side of [-1,1]) {
-            block(19.82*side,95,-100.69,1.74,1.55,.4,.15,bore);
-            block(19.82*side,94.31,-100.91,1.26,.12,.11,.04,chrome);
-          }
-          cockingPiece();
-          continue;
-        }
+        if (sight && z < 0) continue;
         drum(0,95,z-sign*6,22,55.2,gunmetal);
         for (const d of [23,26,29,32]) {
           add(new THREE.TorusGeometry(21.3,1.79,8,32).translate(0,95,z+sign*d),d===32 ? blue : oxidised);
@@ -609,6 +626,7 @@ function weaponGeometry(name, sight = false) {
     for (const s of [-1,1]) drum(14*s,48,362,5,569,oxidised);
     add(new THREE.ConeGeometry(9,34,24).rotateX(PI*.5).translate(0,58,673),chrome);
   } else return null;
+  if (sight) eyeFittings(name,add);
   const geometry = mergeGeometries(pieces);
   if (name==='weapon_beretta') {
     // Short slide, exposed muzzle. Keep the grip and trigger stationary.

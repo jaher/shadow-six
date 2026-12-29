@@ -50,10 +50,33 @@ function examine(name,geometry,bind,rifle) {
     const wrist=trace(bind.palm,13);
     const palm=trace(bind.roots[1],11).lerp(trace(bind.roots[2],11),.5).sub(wrist);
     const span=bind.roots[1].clone().lerp(bind.roots[2],.5).distanceTo(bind.palm);
-    const bent=palm.angleTo(ring(6).sub(ring(62)))*180/Math.PI;
+    const mouth=ring(6), axis=ring(62).sub(mouth).normalize();
+    const bent=palm.angleTo(axis.clone().negate())*180/Math.PI;
+    // Compare the open inner fold with the support of the visible skin
+    // in the same section. An average diameter can miss an off-centre
+    // wrist with a gap on one side and buried cloth on the other.
+    const section=[];
+    for(let i=0;i<skin;i++) {
+      if ((cloth.getX(i)>0)!==left) continue;
+      p.fromBufferAttribute(position,i).sub(mouth);
+      if(Math.abs(p.dot(axis))<5) section.push(p.clone());
+    }
+    let snug=Infinity, loose=-Infinity;
+    const inner=skin+(side*63+4)*40;
+    for(let i=0;i<40;i++){
+      p.fromBufferAttribute(position,inner+i).sub(mouth);
+      p.addScaledVector(axis,-p.dot(axis));
+      const radius=p.length();
+      p.normalize();
+      let span=0;
+      for(const point of section) span=Math.max(span,p.dot(point));
+      snug=Math.min(snug,radius-span);
+      loose=Math.max(loose,radius-span);
+    }
+    assert.ok(snug>1.2 && loose<7,label+' cuff ease '+snug+' to '+loose+' mm');
     // A profile measure of the silhouette, not a bone rotation. The
     // scoped and iron-sight grips both used to fold back through 78°.
-    if(process.env.GRIP_METRICS) console.log(label,'wrist',bent.toFixed(1),'span',palm.length().toFixed(1));
+    if(process.env.GRIP_METRICS) console.log(label,'wrist',bent.toFixed(1),'span',palm.length().toFixed(1),'cuff',snug.toFixed(1),loose.toFixed(1));
     assert.ok(bent<(rifle?45:55),label+' wrist profile '+bent);
     if(rifle)assert.ok(palm.length()>span*.85 && palm.length()<span*1.12,label+' shortened palm');
   }
