@@ -493,6 +493,23 @@ GB10 Chromium with synchronous readback, 45 measured frames per still after warm
 
 **Debug select.** Open Winter rendering under `?debug`. The switches reset on reload. Accumulation affects the prop coating and packed paving, not the permanent roof geometry. Deformation and Refill control visible prints. Neither changes the track records a patrol can query.
 
+### Winter railways • pass 61
+
+The [control survey](materials/rail-control.tsv) records 28 runs and 13 edge extensions in 12 maps. The lengths and head heights describe the input, including the old bridge’s 0.46 m head. The winter changes apply to three maps. The survey includes the eight winter maps in pass 60 and the rest of the 31-map roster. It is a presence check, not a claim that the other 19 maps had track work.
+
+| Setting | Problem in the control | Current treatment and open work |
+| --- | --- | --- |
+| M04 main line, goods sidings, three approaches outside the boundary | 577 rail samples buried. A break of about 1.29 m at each end of the bridge. The branch doubled some faces. | Fit the running edges to both deck ends. Ease up over 16 m and share steel through the points. Hold the deck at 0.4 m and its rail at 0.56 m. Look again at the straight girder faces, bridge abutments and rock cut from below. |
+| M04 engine, tender, trolley and trailing cars | The BR 52 sat about 57 mm too high on the grade. The far cylinder end collapsed to one triangle. | Seat each axle independently of the simulation root. Match the rod bearings. The rotating tyres stayed within 1.51 mm near and 6.05 mm far in a 25 mm sweep. Recheck distant wheel spokes against the changing sky. |
+| M07 curved slip rails | A solid white cover buried the timber and steel even beside the sea. | Drift powder against the rail foot. Leave the running band polished and let the cover break up over the sleepers. The slip edge still needs a wet slush transition. |
+| E06 yard, four runs, extension and moving link | A siding curved up to 513 mm away from the parked wheels. The link head stood 60 mm proud. Flat discs, no wagon floor and striped siding under the boiler. | Set the siding straight to the last axle. Bring the lowered link to 0.16 m. Fit the crew steps, tank, lamps, coupled wheels, screw link, floor and springs. Retain the drop into the harbour. The cab glass still has limited depth. |
+| M06, M17, M19, M20 and E04 | Ballast, truss, mine track, incline and unfrozen extensions | Retain the dry profile. Review end stops and points in their own settings. |
+| E02, M13, M16 and E08 | Paving, embedded tram rail and lightweight trolley line | Keep their own construction and gauge. Review paving contact and wheel seats separately. |
+
+Use the air and snow controls to inspect the loose powder. The control and the changed scene share the same wind seed. In M04 an apparently detached chip over a tie was an opaque-looking corner of a wind particle. Down at axle height, the streak now fades towards its tail and on approach to the eye. The surface reads the existing boot and tyre impression field.
+
+Open `/workspace/graphics-proof/61-rail/index.html` for the paired controls, trials, sources and results. The three [included studies](materials/README.md#pass-61--winter-railways) guided modelling. There is no full-size photo in the game download. The indexed turnout and sampled profile saved 8.7 MB of M04 vertex and index buffers relative to the first rebuild. The comparison with the original release is in the capture table.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -549,8 +566,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Rifle lift and hands | Two included Higgsfield studies of finger spacing and short, worn nails. | 0 | 976.33 |
 | Open hands | One included Higgsfield study of relaxed fingers, the thumb and the palm arch. | 0 | 976.33 |
 | Winter light | Reused wind crust, wind slab, gable drift, river ice and roof thaw. One included winter railway study for the track comparison. | 0 | 976.33 |
+| Winter railways | Reuse the winter railway study from pass 60. Add the freight axle and dockyard tank engine. Three receipts at zero credits. | 0 | 976.33 |
 
 ### Shot rotation
+
+61 follows the M04 rods across the points, the wagon and shunter in E06 and the M07 slipway. Return to the M02 uniform and gaiters, a pack at ground level, and the wrist when rising with a rifle.
 
 60 moves from the M04 outpost and siding to the M03 yard and eaves, E07 village and E06 inlet. Next compare M04 across the deck joint, the slip rails in M07 and the ferry span in E06.
 

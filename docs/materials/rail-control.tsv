@@ -1,0 +1,42 @@
+mission	theater	id	kind	arcLength	drawnLength	startXYZ	endXYZ	headY	gauge	ties	materials
+m04	snow	rail_main#0	stock	107.055967	107.815967	199.268701,0,43.331299	123.031299,0,119.568701	0.16	1.435	165	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m04	snow	rail_main#1	stock	34.223968	34.983968	96.068701,0,146.531299	71.331299,0,171.268701	0.16	1.435	53	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m04	snow	bridge_rail	bridge	34.941125	35.701125	96.877746,0.3,145.722254	122.122254,0.3,120.477746	0.46	1.435	54	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m04	snow	siding_a	stock	106.831901	107.591901	97.774363,0,144.837084	9.701669,0,113.764631	0.16	1.435	164	dressing:gravel,dressing:creosote,kit:steel:6b4a36
+m04	snow	siding_b	stock	41.936742	42.696742	-0.272489,0,124.735142	29.984923,0,154.251434	0.16	1.435	65	dressing:gravel,dressing:creosote,kit:steel:6b4a36
+m04	snow	rail_main:edge0	apron	144.249783	145.009783	198.731299,0,43.868701	301.268701,0,-58.668701	0.16	1.435	222	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m04	snow	rail_main:edge1	apron	144.249783	145.009783	71.868701,0,170.731299	-30.668701,0,273.268701	0.16	1.435	222	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m04	snow	siding_b:edge0	apron	142.364413	143.124413	0.272259,0,125.265094	-102.272259,0,25.419116	0.16	1.435	219	dressing:gravel,dressing:creosote,kit:steel:6b4a36
+m06	temperate	rail_main	stock	122.596612	123.356612	45.708056,0,1.756754	133.268617,0,88.268784	0.16	1.435	189	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m06	temperate	rail_spur	stock	66.251928	67.011928	71.669241,0,23.812921	130.782233,0,10.245551	0.16	1.435	102	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m06	temperate	rail_main:edge0	apron	144.249783	145.009783	132.731299,0,87.731299	235.268701,0,190.268701	0.16	1.435	222	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m06	temperate	rail_spur:edge0	apron	137.226965	137.986965	130.217548,0,10.754207	232.782452,0,-81.554207	0.16	1.435	211	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m07	snow	slip_rails	stock	45.500986	46.260986	41.315517,0,81.388224	7.249944,0,112.286133	0.16	1.435	70	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m13	coast	quay_rail	paving	80.557599	80.557599	97,0.043,82	37,0.043,109.2	0.043,0.043	1.435		pavement-detail:steel,pavement-detail:groove
+m16	temperate	tram_track	tram	74.327106	87.327106	-1.249434,0,21.922662	82.261968,0,47.412915	0.06	1.44		tram-rail:head,tram-rail:groove,stone
+m17	temperate	rail_main	stock	179.399261	180.159261	201.271556,0,23.834186	72.930851,0,150.268252	0.16	1.435	276	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m17	temperate	rail_main:edge0	apron	141.741679	142.501679	200.726545,0,24.36386	303.273455,0,-74.584913	0.16	1.435	218	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m17	temperate	rail_main:edge1	apron	145.567052	146.327052	73.47111,0,149.733731	-30.925656,0,252.266269	0.16	1.435	224	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m19	temperate	rail_main	stock	179.399261	180.159261	201.271556,0,23.834186	72.930851,0,150.268252	0.16	1.435	276	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m19	temperate	siding_n	stock	19.053312	19.813312	203.554071,0,11.03768	189.029217,0,24.471138	0.16	1.435	29	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m19	temperate	rail_main:edge0	apron	141.741679	142.501679	200.726545,0,24.36386	303.273455,0,-74.584913	0.16	1.435	218	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m19	temperate	rail_main:edge1	apron	145.567052	146.327052	73.47111,0,149.733731	-30.925656,0,252.266269	0.16	1.435	224	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m19	temperate	siding_n:edge0	apron	131.249476	132.009476	202.963083,0,11.515522	305.553714,0,-71.560732	0.16	1.435	202	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+m20	temperate	rail	stock	54.058474	54.818474	5.132987,0,33.901504	57.329214,0,49.689784	0.16	1.435	83	dressing:gravel,dressing:creosote,kit:steel:6b4a36
+m20	temperate	rail_se	stock	15.402922	16.162922	79.62994,0,60.913653	95.37006,0,64.586347	0.16	1.435	24	dressing:gravel,dressing:creosote,kit:steel:6b4a36
+m20	temperate	bridge	bridge	25.7	26.46	56.670339,0.4,49.326147	80.329661,0.4,61.173853	0.56	1.435	40	dressing:gravel,dressing:creosote,kit:steel:6b4a36
+e02	temperate	via_marina	paving	63.5	63.5	20.5,0.043,128.6	84,0.043,128.6	0.043,0.043	1.435		pavement-detail:steel,pavement-detail:groove
+e04	temperate	main_line	stock	200	200.76	-0.38,0,12	200.38,0,12	0.16	1.435	308	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+e04	temperate	siding_n	stock	140	140.76	11.62,0,18	152.38,0,18	0.16	1.435	215	dressing:gravel,dressing:creosote,kit:steel:6b4a36
+e04	temperate	siding_s	stock	38	38.76	17.62,0,22.5	56.38,0,22.5	0.16	1.435	59	dressing:gravel,dressing:creosote,kit:steel:6b4a36
+e04	temperate	tramway	stock	120	120.76	57.62,0,68	178.38,0,68	0.16	1.435	185	dressing:gravel,dressing:creosote,kit:steel:6b4a36
+e04	temperate	main_line:edge0	apron	102	102.76	0.38,0,12	-102.38,0,12	0.16	1.435	157	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+e04	temperate	main_line:edge1	apron	102	102.76	199.62,0,12	302.38,0,12	0.16	1.435	157	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+e04	temperate	incline	incline	26.172505	26.172505	181.5,0.05,67.5	181.5,18.05,48.5	0.086298,18.086298	1.4	44	dressing:castIron,dressing:creosote
+e06	snow	berth_track	stock	68	68.76	168,0,124.38	168,0,55.62	0.16	1.435	105	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+e06	snow	siding_a	stock	68.190238	68.950238	103.62,0,91.999888	167.833211,0,80.699979	0.16	1.435	105	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+e06	snow	siding_b	stock	47.5	48.26	108.12,0,100	156.38,0,100	0.16	1.435	73	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+e06	snow	siding_c	stock	32	32.76	123.62,0,108	156.38,0,108	0.16	1.435	49	dressing:gravel,dressing:creosote,kit:steel:6b4a36
+e06	snow	berth_track:edge0	apron	102	102.76	168,0,123.62	168,0,226.38	0.16	1.435	157	dressing:ballast,dressing:creosote,kit:castIron:8a8780
+e06	snow	span	moving-span	14	13.9	168,0,55.95	168,0,42.05	0.22	1.435		e6_rail,e6_timber,e6_deck
+e08	temperate	coal_trolleys	light	35	35	140,0,98.6	175,0,98.6	0.07	1.1		kit:steel:2c3134

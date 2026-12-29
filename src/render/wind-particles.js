@@ -21,7 +21,7 @@ const PARS = WIND_GLSL + /* glsl */ `
 attribute vec4 aSeed;      // x, z in [0,1), phase, size
 attribute vec3 aCol;
 uniform vec3 uOrigin; uniform vec3 uBox; uniform vec2 uOff; uniform float uLift, uHop, uStretch, uTimeW;
-varying vec3 vPCol; varying float vPA;
+varying vec3 vPCol; varying float vPA; varying vec2 vRibbon;
 `;
 const MAIN = /* glsl */ `
 float ph = aSeed.z * 6.2831;
@@ -42,7 +42,12 @@ float s = aSeed.w;
 vec3 wpT = c + ax * position.x * s + ay * position.y * s;
 vec3 objectNormal = normalize(cross(ax, ay)); if (objectNormal.y < 0.0) objectNormal = -objectNormal;
 vPCol = aCol;
-vPA = lift * smoothstep(0.0, 0.08, min(min(q.x - uOrigin.x, uOrigin.x + uBox.x - q.x), min(q.y - uOrigin.z, uOrigin.z + uBox.z - q.y)) / uBox.x);
+// Leave tumbling leaves opaque. Fade the powder towards the tail and
+// soften both sides of wind-blown streaks in particle space, including
+// when the camera is down at rail height and a fleck fills many pixels.
+vRibbon = uStretch > 1.5 ? position.xy * 2.0 : vec2(0.0);
+float focus = smoothstep(0.22, 1.7, distance(c, cameraPosition));
+vPA = lift * focus * smoothstep(0.0, 0.08, min(min(q.x - uOrigin.x, uOrigin.x + uBox.x - q.x), min(q.y - uOrigin.z, uOrigin.z + uBox.z - q.y)) / uBox.x);
 `;
 
 /**
@@ -81,10 +86,10 @@ export function createWindParticles(scene, blow, preset = 'high') {
       Object.assign(sh.uniforms, U);
       // normals are needed before begin_vertex (defaultnormal_vertex): build the whole particle at beginnormal_vertex
       sh.vertexShader = PARS + sh.vertexShader.replace('#include <beginnormal_vertex>', MAIN).replace('#include <begin_vertex>', 'vec3 transformed = wpT;');
-      sh.fragmentShader = 'varying vec3 vPCol; varying float vPA;\n' + sh.fragmentShader
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vPCol; diffuseColor.a *= vPA; if (vPA < 0.01) discard;');
+      sh.fragmentShader = 'varying vec3 vPCol; varying float vPA; varying vec2 vRibbon;\n' + sh.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vPCol; diffuseColor.a *= vPA * (1.0 - smoothstep(0.0, 1.0, dot(vRibbon, vRibbon))) * (1.0 + 0.43 * vRibbon.x); if (diffuseColor.a < 0.004) discard;');
     };
-    mat.customProgramCacheKey = () => 'windParticles1';
+    mat.customProgramCacheKey = () => 'windParticles2';
     return mat;
   };
   const back = new THREE.Mesh(g, makeMat(THREE.BackSide)), mesh = new THREE.Mesh(g, makeMat(THREE.FrontSide));

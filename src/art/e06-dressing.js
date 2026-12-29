@@ -28,6 +28,8 @@
 import * as THREE from 'three';
 import { Geo, CASTLE_SETS, segFrame, segBox, castleMaterial } from './castle-kit.js';
 import { rng, seedOf } from './dressing.js';
+import { BerthCar } from './ferry-wheels.js';
+import { fitLinkSpan } from './rail-winter.js';
 import { buildHarbourIce, sheetTopMaterial, polySD, inPoly } from './e06-ice.js';
 import { buildSearchlight } from './field-guns.js';
 import { coverPropsWithSnow, propSnowAmount } from './terrain.js';
@@ -56,6 +58,14 @@ export const E06_SETS = {
   e6_door: ['door_planks', 0x6e4c38, 0x2e2018, 1.4, 1.0],
   e6_timber: ['timber_tarred', 0x7a6c5e, 0x2e2620, 1.6, 1.0],
   e6_wagon: ['weatherboard_paint', 0xa06e52, 0x5a3d2e, 1.6, 0.9], // Reichsbahn brown (#5a3d2e)
+  // Rail stock has painted boiler plate, not the harbour's fluted siding.
+  // Multiply its pale neutral wear map by the paint just once. Reuse the
+  // spire's maps and sampler instead of loading another material set.
+  e6_jacket: ['paint_metal', 0x455868, 0x384048, 1.31, .48],
+  e6_lens: ['rivet', 0x9cabb4, 0x849099, 1.0, .09],
+  e6_enamel: ['paint_metal', 0x645f59, 0x393838, 1.25, 0.58],
+  e6_motion: ['paint_metal', 0xb5a99a, 0x807870, 1.10, 0.51],
+  e6_buffer: ['paint_metal', 0xbe4433, 0x792c25, 1.25, 0.59],
   e6_black: ['steel_painted', 0x4c4c4a, 0x1c1c1c, 1.5, 0.7],
   e6_red: ['steel_painted', 0xb4483a, 0x7a2a1e, 1.5, 0.6], // buffer beams, wheel centres
   e6_copper: ['paint_metal', 0x86b4a0, 0x3e6a5a, 1.6, 0.7], // the spire's verdigris
@@ -71,7 +81,7 @@ export const E06_SETS = {
   e6_felt_warm: ['bitumen_felt', 0x6a6b70, 0x26272a, 1.6, 0.8], // the span cabin's felt over its stove: snow thin on it
 };
 /** The prop snow's bias per material key (art/terrain/snowfx.js snowCoverage): below ~ -0.5 a flat top breaks up. */
-const SNOW_BIAS = { e6_felt_warm: -0.62, e6_coal: -0.65 };
+const SNOW_BIAS = { e6_enamel: -.68, e6_jacket: -.63, e6_felt_warm: -0.62, e6_coal: -0.65 };
 /** Material keys weathered like stone by the Geo build (damp band, rain streaks): the brick and the concrete. */
 const WEATHER = /^e6_(brick|clinker|conc)/;
 Object.assign(CASTLE_SETS, E06_SETS);
@@ -852,14 +862,14 @@ function buildSpanDeck(S) {
   G.box('e6_deck', 0, top + 0.005, -0.25, S.w - 0.9, 0.014, 0.4, 0, 0.78);
   for (let z = -L + 0.7; z < -0.3; z += 1.75) G.box('e6_steel', 0, -0.4, z, S.w - 0.9, 0.5, 0.14, 0, 0.75);
   for (const s of [-1, 1]) {
-    G.box('e6_timber', s * 0.7175, top + 0.04, -L / 2, 0.3, 0.08, L - 0.1, 0, 0.75);
+    G.box('e6_timber', s * 0.7175, top + 0.025, -L / 2, 0.3, 0.05, L - 0.1, 0, 0.75);
     G.box('e6_rail', s * 0.7175, top + 0.135, -L / 2, 0.07, 0.11, L - 0.1, 0, 0.7);
   }
   // the outer end: a hinged apron lip and its stop
   G.box('e6_steel', 0, -0.02, -L - 0.3, S.w - 0.6, 0.08, 0.6, 0, 0.78);
   G.box('e6_rust', 0, -0.35, -L + 0.05, S.w - 0.7, 0.55, 0.12, 0, 0.7);
   spanDeckWear(G, S, L, hw, top);
-  return G.build('e06:span', { ground: -1, damp: 0, streaks: 0.08, moss: 0 });
+  return fitLinkSpan(G.build('e06:span', { ground: -1, damp: 0, streaks: 0.08, moss: 0 }), L);
 }
 /**
  * The deck's riveting and wear (art review r1: "three smooth, untextured grey slabs … no rivets, plate seams, rust, ice
@@ -1425,128 +1435,334 @@ function decal(tex, wd, ht, p, n) {
   m.renderOrder = 2;
   return m;
 }
-/** Spoked wheel pair sides: a disc with a rim, in the plane x = const (axle along x), centre (x, y, z). */
-function wheel(G, x, y, z, r, mat = 'e6_black') {
-  const seg = 14;
-  for (let k = 0; k < seg; k++) {
-    const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2, s = Math.sign(x) || 1;
-    const P = (a, rr, dx) => [x + dx, y + Math.sin(a) * rr, z + Math.cos(a) * rr];
-    face(G, mat, [P(a0, r, s * 0.07), P(a1, r, s * 0.07), [x + s * 0.07, y, z]], [s, 0, 0], 0.75);
-    face(G, 'e6_iron', [P(a0, r, s * 0.07), P(a0, r, -s * 0.07), P(a1, r, -s * 0.07), P(a1, r, s * 0.07)], [0, Math.sin((a0 + a1) / 2), Math.cos((a0 + a1) / 2)], 0.6);
+// Architecture normally omits bottom caps. In a yard the camera and the
+// snow reflection both see under every solebar, step and vehicle floor.
+class Stock extends Geo {
+  hexa(mat, p, tone) { super.hexa(mat, p, tone, { bottom: true }); }
+
+  stud(x, y, z, r, sign) {
+    const n = r > .05 ? 24 : 10;
+    const length = r*.6;
+    const p = (i, u) => [x + sign*u*length, y + r*(1-.14*u)*Math.cos(i*2*Math.PI/n), z + r*(1-.14*u)*Math.sin(i*2*Math.PI/n)];
+    for (let i=0;i<n;i++) {
+      const rim = p(i,1);
+      face(this,'e6_motion',[p(i,0), p(i+1,0), p(i+1,1), rim], sub3(rim,[rim[0],y,z]),.68);
+      face(this,'e6_motion',[p(i+1,1),rim,[x+sign*length*1.22,y,z]],[sign,0,0],.82);
+    }
   }
-  G.cyl('e6_iron', x + (Math.sign(x) || 1) * 0.07, y - 0.08, z, 0.08, 0.08, 0.16, 8, 0.6);
+
+  // Round pipe bends, couplings, hand wheels and handles. Weld them into
+  // the batch with the other fittings, in developed metres along the bend.
+  pipe(mat, r, points, tone, closed = false) {
+    const line = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)),closed);
+    const n = Math.max(8,points.length*3), steps = 10;
+    const tube = new THREE.TubeGeometry(line,n,r,steps,closed);
+    const p = tube.attributes.position, uv = tube.attributes.uv;
+    const len = line.getLength();
+    for (let k=0;k<tube.index.count;k+=3) {
+      const ids = [tube.index.getX(k),tube.index.getX(k+1),tube.index.getX(k+2)];
+      this.tri(mat,...ids.map(i=>[p.getX(i),p.getY(i),p.getZ(i)]),tone,
+        ids.map(i=>[uv.getX(i)*len,uv.getY(i)*2*Math.PI*r]));
+    }
+  }
+
+  ring(mat,x,y,z,r,th,tone) {
+    this.pipe(mat,th,Array.from({length:12},(_,i)=>[x+r*Math.cos(i*Math.PI/6),y+r*Math.sin(i*Math.PI/6),z]),tone,true);
+  }
+
+  // The tank is rolled around the corners. Keep the pitch of the chipped
+  // paint continuous from the side sheet to the narrow forward face.
+  tank(x) {
+    const mat = 'e6_jacket', a = 1.366, b = 2.756;
+    const curve = [];
+    for (let k=0;k<4;k++) {
+      const xc = x+(k===1||k===2 ? -.24 : .24), zc = .57+(k>1 ? -1.39 : 1.39);
+      for (let j=0;j<=6;j++) {
+        const t = (k+j/6)*Math.PI/2;
+        curve.push([xc+.11*Math.cos(t),zc+.11*Math.sin(t)]);
+      }
+    }
+    let u = 0;
+    for (let i=0;i<curve.length;i++) {
+      const [p,q] = curve[i], [v,w] = curve[(i+1)%curve.length];
+      const next = u + Math.hypot(p-v,q-w);
+      this.quadUV(mat,[p,a,q],[p,b,q],[v,b,w],[v,a,w],[[u,a],[u,b],[next,b],[next,a]],.94);
+      this.tri(mat,[x,b,.57],[v,b,w],[p,b,q],1.14);
+      u = next;
+    }
+    this.cyl('e6_enamel',x,b,.46,.177,.186,.086,32,1.16);
+    this.cyl('e6_motion',x,b+.086,.46,.19,.17,.028,32,.65);
+    this.box('e6_enamel',x,b+.134,.46,.041,.073,.128,0,1.3);
+  }
+
+
+  // Use developed coordinates on the boiler, cylinders and lagging bands.
+  tube(x,y,r,z0,z1,mat,tone) {
+    const n = r > .5 ? 64 : 32, du = 2*Math.PI*r/n;
+    const p = (i,z) => [x+r*Math.cos(i*2*Math.PI/n),y+r*Math.sin(i*2*Math.PI/n),z];
+    for (let i=0;i<n;i++) this.quadUV(mat,p(i,z0),p(i+1,z0),p(i+1,z1),p(i,z1),
+      [[du*i,z0],[du*(i+1),z0],[du*(i+1),z1],[du*i,z1]],tone);
+  }
+
+  disc(x,y,r,z,sign,mat) {
+    const n = r > .5 ? 64 : 32;
+    const p = i => [x+r*Math.cos(i*2*Math.PI/n),y+r*Math.sin(i*2*Math.PI/n),z];
+    for (let i=0;i<n;i++) face(this,mat,[p(i),p(i+1),[x,y,z+sign*.006]],[0,0,sign],.89);
+  }
+
+  // One continuous rolled roof over the full car width. Close the ends at
+  // the body, without overlapping a pair of slab caps at each rib.
+  arch(mat,half,y,h,z0,z1,th,gable,a,b) {
+    const radius = (half*half+h*h)/(2*h), stop = Math.asin(half/radius);
+    const angle = i => (i/12-1)*stop;
+    const point = (i,z,d=0) => [radius*Math.sin(angle(i)),y+h+th-.025 + radius*(Math.cos(angle(i))-1)-d,z];
+    const uv = (i,z) => [angle(i)*radius,z];
+    for (let i=0;i<24;i++) {
+      const j = i+1;
+      this.quadUV(mat,point(i,z0),point(i,z1),point(j,z1),point(j,z0),[uv(i,z0),uv(i,z1),uv(j,z1),uv(j,z0)]);
+      this.quad(mat, point(j,z0,th),point(j,z1,th),point(i,z1,th),point(i,z0,th),.6);
+      for (const [sign,z,g] of [[-1,z0,a],[1,z1,b]]) {
+        face(this,mat,[point(i,z),point(j,z),point(j,z,th),point(i,z,th)],[0,0,sign],.9);
+        const A = point(i,g,th), B = point(j,g,th);
+        face(this,gable,[A,B,[B[0],y-.026,g],[A[0],y-.026,g]],[0,0,sign],.84);
+      }
+    }
+    for (const i of [0,24]) face(this,mat,[point(i,z0),point(i,z1),point(i,z1,th),point(i,z0,th)], [i ? 1 : -1,0,0],.87);
+  }
 }
 /** A buffer head: a dished disc (r 0.2) facing ±z (`s`) at (x, y, z), 6 cm thick. */
 function bufferHead(G, x, y, z, s) {
-  const seg = 12, r = 0.2;
+  const seg = 32, r = 0.2;
   for (let k = 0; k < seg; k++) {
     const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
     const P = (a, zz) => [x + Math.cos(a) * r, y + Math.sin(a) * r, zz];
-    face(G, 'e6_iron', [P(a0, z), P(a1, z), [x, y, z + s * 0.012]], [0, 0, s], 0.65);
-    face(G, 'e6_iron', [P(a0, z), P(a0, z - s * 0.06), P(a1, z - s * 0.06), P(a1, z)], [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), 0], 0.6);
+    face(G, 'e6_motion', [P(a0, z), P(a1, z), [x, y, z + s * 0.012]], [0, 0, s], 0.65);
+    face(G, 'e6_motion', [P(a1,z-s*.06), P(a0,z-s*.06), [x,y,z-s*.06]], [0,0,-s],.5);
+    face(G, 'e6_motion', [P(a0, z), P(a0, z - s * 0.06), P(a1, z - s * 0.06), P(a1, z)], [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), 0], 0.6);
   }
 }
-/** The sealed wagon, authored along +z (model forward), base on the rail head (y 0.17): 10 m over buffers. */
+// Screw coupling under the inland buffer beam. Both end eyes, the
+// turnbuckle and handle slide as a single fitting into the engine hook.
+function coupling() {
+  const G = new Stock('e06-link');
+  for (const z of [0,-.88]) {
+    const d = z ? 1 : -1;
+    G.pipe('e6_motion',.028,[[-.055,0,z+.297*d],[-.074,0,z+.054*d],
+      [0,0,z],[.074,0,z+.054*d],[.055,0,z+.297*d]],.88);
+    member(G,'e6_motion',[-.07,0,z+.28*d],[.07,0,z+.28*d],.067,.78);
+  }
+  G.tube(0,0,.047,-.61,-.27,'e6_motion',.87);
+  G.tube(0,0,.062,-.508,-.371,'e6_motion',1.14);
+  member(G,'e6_motion',[0,0,-.44],[0,-.18,-.4],.029,.92);
+  const link = G.build('e06:coupling');
+  link.position.set(0,1,-4.72);
+  return link;
+}
+
+/** The sealed wagon, authored along +z (model forward), running on the quay (head y 0.16): 10 m over buffers. */
 function buildWagon() {
-  const G = new Geo('e06-wagon'), L = 9.0, W = 2.75, y0 = 1.18, y1 = 3.38, ry = 3.82;
+  const G = new Stock('e06-wagon'), L = 9.0, W = 2.75, y0 = 1.18, y1 = 3.38;
+  G.box('e6_enamel', 0, y0 - .024, 0, W, .048, L, 0, .72);
+  for (const z of [-3.34,-1.86,0,1.86,3.34]) G.box('e6_enamel', 0, 1.06, z, 2.32,.2,.098,0,.6);
+  for (const x of [-.44,.44]) member(G,'e6_motion',[x,.914,-4.35],[x,.914,4.35],.038,.42);
   // underframe: sole bars, buffer beams, axle guards, leaf springs, wheels, buffers, a brake column
   for (const s of [-1, 1]) {
-    G.box('e6_black', s * 0.95, y0 - 0.18, 0, 0.16, 0.32, L - 0.1, 0, 0.8);
-    G.box('e6_red', 0, y0 - 0.16, s * (L / 2 - 0.06), 2.7, 0.34, 0.16, 0, 0.8);
-    for (const bx of [-0.88, 0.88]) { G.cyl('e6_iron', bx, y0 - 0.22, s * (L / 2 + 0.25), 0.2, 0.2, 0.06, 12, 0.6); }
+    G.box('e6_enamel', s * 0.95, y0 - 0.18, 0, 0.16, 0.32, L - 0.1, 0, 0.8);
+    G.box('e6_buffer', 0, y0 - 0.16, s * (L / 2 - 0.06), 2.7, 0.34, 0.16, 0, 0.8);
+    for (const y of [.862,1.138]) G.box('e6_enamel', s*.95, y, 0, .217, .029, L-.25, 0, .95);
+    for (let i = -8; i <= 8; i++) for (const y of [.925,1.076]) {
+      const z = .485*i;
+      G.stud(s*1.029, y, z, .016, s);
+    }
     for (const az of [-2.6, 2.6]) {
-      wheel(G, s * 0.72, 0.67, az, 0.5);
-      G.box('e6_black', s * 0.98, 0.95, az, 0.12, 0.42, 0.5, 0, 0.7);
-      G.box('e6_black', s * 0.98, 1.04, az, 0.1, 0.08, 1.6, 0, 0.65);
+      G.box('e6_enamel', s * 0.947, 0.66, az, 0.246, 0.25, 0.285, 0, 0.59);
+      G.stud(s*1.07,.66,az,.092,s);
+      for (const x of [-1,1]) for (const y of [-1,1]) G.stud(s*1.07,.66+y*.09,az+x*.104,.015,s);
+      for (const dir of [-1,1]) {
+        G.box('e6_enamel', s*1.024,.754,az+dir*.18,.124,.38,.062,0,.72);
+        G.box('e6_motion', s*1.068,.929,az+dir*.742,.052,.275,.068,0,.56);
+        G.stud(s*1.095,.936,az+dir*.742,.031,s);
+        for (let leaf=0; leaf<4; leaf++) {
+          const t = .84 - leaf*.021, l = .76-leaf*.092;
+          // Stack of bent leaves with staggered ends under the hanger.
+          const pt = z => [s*1.079,t+.145*z*z,az+dir*z];
+          for (let k=0;k<6;k++) {
+            const a = pt(k*l/6), b = pt((k+1)*l/6);
+            const edge = (p,sx) => [p[0]+.034*sx,p[1],p[2]];
+            slab(G,'e6_motion',[edge(a,-1),edge(a,1),edge(b,1),edge(b,-1)],.014,.69-leaf*.081);
+          }
+        }
+      }
     }
   }
   for (const s of [-1, 1]) for (const bx of [-0.88, 0.88]) {
     const z0 = s * (L / 2), z1 = s * (L / 2 + 0.45);
-    member(G, 'e6_iron', [bx, y0 - 0.22, z0], [bx, y0 - 0.22, z1 - s * 0.03], 0.13, 0.7);
+    member(G, 'e6_motion', [bx, y0 - 0.22, z0], [bx, y0 - 0.22, z1 - s * 0.03], 0.13, 0.7);
   }
   for (const s of [-1, 1]) for (const bx of [-0.88, 0.88]) bufferHead(G, bx, y0 - 0.22, s * (L / 2 + 0.47), s);
   // body: vertical boarded sides (two tones of brown boards), corner and middle stanchions, the floor's edge
   G.box('e6_wagon', 0, (y0 + y1) / 2, 0, W, y1 - y0, L, 0, 0.95);
   for (const s of [-1, 1]) {
-    for (const zz of [-L / 2 + 0.06, -2.2, 2.2, L / 2 - 0.06]) G.box('e6_black', s * (W / 2 + 0.03), (y0 + y1) / 2, zz, 0.06, y1 - y0, 0.12, 0, 0.7);
-    for (const yy of [y0 + 0.05, (y0 + y1) / 2, y1 - 0.06]) G.box('e6_black', s * (W / 2 + 0.025), yy, 0, 0.05, 0.08, L, 0, 0.66);
+    for (const zz of [-L / 2 + 0.06, -2.2, 2.2, L / 2 - 0.06]) G.box('e6_enamel', s * (W / 2 + 0.03), (y0 + y1) / 2, zz, 0.06, y1 - y0, 0.12, 0, 0.7);
+    for (const yy of [y0 + 0.05, (y0 + y1) / 2, y1 - 0.06]) G.box('e6_enamel', s * (W / 2 + 0.025), yy, 0, 0.05, 0.08, L, 0, 0.66);
     // the sliding door: a panel proud of the side on its top rail, its handle and the seal on the latch
     G.box('e6_wagon', s * (W / 2 + 0.07), (y0 + y1 - 0.1) / 2, 0.2, 0.06, y1 - y0 - 0.25, 2.0, 0, 0.82);
-    G.box('e6_black', s * (W / 2 + 0.1), y1 - 0.05, 0.2, 0.06, 0.1, 4.2, 0, 0.6);
-    G.box('e6_black', s * (W / 2 + 0.1), y0 + 0.06, 0.2, 0.05, 0.06, 4.2, 0, 0.6);
-    G.box('e6_red', s * (W / 2 + 0.115), 2.05, -0.75, 0.04, 0.1, 0.06, 0, 0.9);
-    member(G, 'e6_iron', [s * (W / 2 + 0.11), 1.7, -0.72], [s * (W / 2 + 0.11), 2.25, -0.72], 0.04);
+    G.box('e6_enamel', s * (W / 2 + 0.1), y1 - 0.05, 0.2, 0.06, 0.1, 4.2, 0, 0.6);
+    G.box('e6_enamel', s * (W / 2 + 0.1), y0 + 0.06, 0.2, 0.05, 0.06, 4.2, 0, 0.6);
+    G.box('e6_buffer', s * (W / 2 + 0.115), 2.05, -0.75, 0.04, 0.1, 0.06, 0, 0.9);
+    member(G, 'e6_motion', [s * (W / 2 + 0.11), 1.7, -0.72], [s * (W / 2 + 0.11), 2.25, -0.72], 0.04);
     // a small ventilation hatch high on each side, shut
     G.box('e6_wagon', s * (W / 2 + 0.05), 3.0, -3.3, 0.04, 0.4, 0.7, 0, 0.75);
     // the step and grab handle at each end
-    for (const e of [-1, 1]) { G.box('e6_iron', s * (W / 2 - 0.1), y0 - 0.45, e * (L / 2 - 0.4), 0.3, 0.04, 0.35, 0, 0.6); member(G, 'e6_iron', [s * (W / 2 + 0.06), 1.5, e * (L / 2 - 0.25)], [s * (W / 2 + 0.06), 2.6, e * (L / 2 - 0.25)], 0.035); }
+    for (const e of [-1,1]) for (const z of [-.124,.124]) {
+      G.box('e6_motion',s*1.157,.95,e*4.1+z,.034,.42,.037,0,.5);
+    }
+    for (const e of [-1, 1]) { G.box('e6_motion', s * (W / 2 - 0.1), y0 - 0.45, e * (L / 2 - 0.4), 0.3, 0.04, 0.35, 0, 0.6); member(G, 'e6_motion', [s * (W / 2 + 0.06), 1.5, e * (L / 2 - 0.25)], [s * (W / 2 + 0.06), 2.6, e * (L / 2 - 0.25)], 0.035); }
   }
-  // the arched roof (six facets), its end boards, a handbrake wheel on one end
-  const facets = 6, rr = 2.0;
-  for (let k = 0; k < facets; k++) {
-    const a0 = Math.PI / 2 - 0.62 + (k / facets) * 1.24, a1 = Math.PI / 2 - 0.62 + ((k + 1) / facets) * 1.24;
-    const P = (a, z) => [Math.cos(a) * (W / 2 + 0.08) / Math.cos(0.62 - Math.PI / 2 + Math.PI / 2), 0, z];
-    void P;
-    const x0 = Math.cos(a0) * rr * 0.73, x1 = Math.cos(a1) * rr * 0.73, yA = y1 + (Math.sin(a0) - Math.sin(Math.PI / 2 - 0.62)) * rr, yB = y1 + (Math.sin(a1) - Math.sin(Math.PI / 2 - 0.62)) * rr;
-    slab(G, 'e6_felt', [[x0, yA, -L / 2 - 0.08], [x0, yA, L / 2 + 0.08], [x1, yB, L / 2 + 0.08], [x1, yB, -L / 2 - 0.08]], 0.06, 0.95);
-  }
-  void ry;
-  for (const s of [-1, 1]) {
-    const zz = s * (L / 2 + 0.005), poly = [];
-    for (let k = 0; k <= facets; k++) { const a = Math.PI / 2 - 0.62 + (k / facets) * 1.24; poly.push([Math.cos(a) * rr * 0.73, y1 + (Math.sin(a) - Math.sin(Math.PI / 2 - 0.62)) * rr - 0.05, zz]); }
-    for (let k = 0; k < facets; k++) face(G, 'e6_wagon', [[poly[k][0], y1 - 0.02, zz], poly[k], poly[k + 1], [poly[k + 1][0], y1 - 0.02, zz]], [0, 0, s], 0.85);
-  }
-  G.cyl('e6_iron', 0.9, 2.2, L / 2 + 0.15, 0.22, 0.22, 0.04, 12, 0.6);
-  return G.build('e06:wagon', { ground: 0, damp: 0.6, streaks: 0.15, moss: 0 });
+  G.arch('e6_felt', 1.46, y1, .41, -4.58, 4.58, .06, 'e6_wagon', -4.5, 4.5);
+  G.cyl('e6_motion', 0.9, 2.2, L / 2 + 0.15, 0.22, 0.22, 0.04, 32, 0.6);
+  for (const z of [-2.6,2.6]) member(G,'e6_motion',[-.824,.66,z],[.824,.66,z],.103,.58);
+  G.tube(0,1,.105,-4.705,-4.492,'e6_motion',.64);
+  G.disc(0,1,.105,-4.705,-1,'e6_motion');
+  G.tube(0,1,.046,-4.741,-4.695,'e6_motion',.81);
+  G.disc(0,1,.046,-4.741,-1,'e6_motion');
+  const wagon = new BerthCar(G.build('e06:wagon', { ground: 0, damp: 0.6, streaks: 0.15, moss: 0 }));
+  wagon.drawbar = coupling();
+  wagon.add(wagon.drawbar);
+  return wagon;
 }
 /** The shunting engine: a black 0-6-0 tank engine along +z (smokebox forward), 8 m over buffers. */
 function buildShunter() {
-  const G = new Geo('e06-shunter'), fy = 1.0;
+  const G = new Stock('e06-shunter'), rods = new Stock('e06-shunter-rods'), fy = 1.0;
+  for (const z of [-1.55,.05,1.65]) member(G,'e6_motion',[-.68,.71,z],[.68,.71,z],.12,.7);
   // frames, buffer beams (red), buffers, six coupled wheels with coupling rods, cylinders
   for (const s of [-1, 1]) {
-    G.box('e6_black', s * 0.62, fy, 0.1, 0.1, 0.62, 7.0, 0, 0.75);
-    for (const az of [-1.55, 0.05, 1.65]) wheel(G, s * 0.78, 0.6, az, 0.55, 'e6_red');
-    member(G, 'e6_iron', [s * 0.93, 0.62, -1.55], [s * 0.93, 0.62, 1.65], 0.07, 0.6);
-    G.cyl('e6_black', s * 0.98, 0.95, 2.75, 0.3, 0.3, 0.9, 12, 0.7);
+    G.box('e6_enamel', s * 0.62, fy, 0.1, 0.1, 0.62, 7.0, 0, 0.75);
+    member(rods, 'e6_motion', [s * .896, .71, -1.55], [s * .896, .71, 1.65], .067, .8);
+    for (const z of [-1.55,.05,1.65]) rods.box('e6_buffer',s*.896,.71,z,.082,.129,.143,0,.72);
+    G.tube(.98*s, .91, .288, 2.34, 3.2, 'e6_enamel', .72);
+    for (const z of [2.34,3.2]) G.tube(.98*s, .91, .30, z-.035,z+.035,'e6_motion',.4);
+    for (const z of [3.236,2.304]) G.disc(.98*s,.91,.29,z,Math.sign(z-2.75),'e6_enamel');
+    G.box('e6_buffer', s*1.31, 1.315, .08, .16, .082, 6.98,0,.87);
+    for (const z of [-1.55,.05,1.65]) rods.stud(s*.937,.71,z,.052,s);
   }
   for (const s of [-1, 1]) {
-    G.box('e6_red', 0, fy - 0.05, s * 3.55, 2.7, 0.4, 0.14, 0, 0.82);
+    G.box('e6_buffer',0,1.04,s*3.55,2.7,.57,.14,0,.92);
+    G.box('e6_enamel',0,1.323,s*3.535,2.72,.079,.22);
+    G.tube(0,1.012,.109,s>0?3.616:-3.776,s>0?3.776:-3.616,'e6_enamel',.75);
+    G.disc(0,1.012,.109,s*3.776,s,'e6_motion');
+    G.pipe('e6_motion',.032,[[.038,.986,s*3.767],[.103,.90,s*3.877],
+      [.103,.657,s*3.86],[0,.579,s*3.834],[-.103,.657,s*3.86],
+      [-.103,.9,s*3.877],[-.038,.986,s*3.767]],.65);
     for (const bx of [-0.88, 0.88]) {
-      member(G, 'e6_iron', [bx, fy - 0.05, s * 3.6], [bx, fy - 0.05, s * 3.92], 0.12, 0.7);
+      G.tube(bx,.95,.126,s>0?3.61:-3.834,s>0?3.834:-3.61,'e6_buffer',1.);
+      G.disc(bx,.95,.126,s*3.834,s,'e6_buffer');
+      G.tube(bx,.95,.092,s>0?3.827:-3.895,s>0?3.895:-3.827,'e6_motion',.61);
       bufferHead(G, bx, fy - 0.05, s * 3.94, s);
     }
   }
-  G.box('e6_black', 0, fy + 0.34, 0.1, 2.5, 0.08, 7.0, 0, 0.7); // running plate
+  G.box('e6_enamel', 0, fy + 0.34, 0.1, 2.5, 0.08, 7.0, 0, 0.7); // running plate
   // boiler, smokebox and its door, chimney, steam and sand domes, safety valves, whistle
   const by = 2.35, br = 0.78;
-  const cylZ = (r, z0, z1, mat, tone) => { const seg = 16; for (let k = 0; k < seg; k++) { const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2; face(G, mat, [[Math.cos(a0) * r, by + Math.sin(a0) * r, z0], [Math.cos(a1) * r, by + Math.sin(a1) * r, z0], [Math.cos(a1) * r, by + Math.sin(a1) * r, z1], [Math.cos(a0) * r, by + Math.sin(a0) * r, z1]], [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), 0], tone); } };
-  cylZ(br, -0.9, 2.3, 'e6_black', 0.85);
-  cylZ(br + 0.05, 2.3, 3.4, 'e6_black', 0.6);
-  for (let k = 0; k < 16; k++) {
-    const a0 = (k / 16) * Math.PI * 2, a1 = ((k + 1) / 16) * Math.PI * 2;
-    face(G, 'e6_black', [[Math.cos(a0) * (br + 0.05), by + Math.sin(a0) * (br + 0.05), 3.4], [Math.cos(a1) * (br + 0.05), by + Math.sin(a1) * (br + 0.05), 3.4], [0, by, 3.46]], [0, 0, 1], 0.55);
+  G.tube(0, by, br, -.96, 2.3, 'e6_enamel', .91);
+  G.tube(0, by, br+.05, 2.3, 3.4, 'e6_enamel', .76);
+  G.disc(0, by, br+.05, 3.4, 1, 'e6_enamel');
+  for (const z of [-.6,.38,1.62,2.32,3.38]) G.tube(0,by,br+(z>2?.067:.018),z-.03,z+.03,'e6_motion',.54);
+  G.tube(0,by,.666,3.394,3.466,'e6_motion',.48);
+  G.disc(0,by,.666,3.466,1,'e6_enamel');
+  for (let i=0;i<12;i++) {
+    const a=i*Math.PI/6;
+    const x=.64*Math.cos(a), y=by+.64*Math.sin(a);
+    G.box('e6_motion',x,y,3.492,.065,.065,.055,0,.68);
   }
-  G.cyl('e6_black', 0, by + br - 0.1, 2.85, 0.26, 0.22, 0.95, 12, 0.6);
-  G.cyl('e6_black', 0, by + br + 0.82, 2.85, 0.24, 0.28, 0.1, 12, 0.55);
-  G.cyl('e6_black', 0, by + br - 0.1, 0.9, 0.36, 0.3, 0.62, 12, 0.8);
-  G.cyl('e6_black', 0, by + br - 0.1, -0.1, 0.24, 0.2, 0.42, 12, 0.8);
-  G.cyl('e6_iron', 0, by + br - 0.05, -0.75, 0.06, 0.05, 0.38, 6, 0.7);
+  G.cyl('e6_enamel', 0, by + br - 0.1, 2.85, 0.26, 0.22, 0.95, 32, 0.6);
+  G.cyl('e6_enamel', 0, by + br + 0.82, 2.85, 0.24, 0.28, 0.1, 32, 0.55);
+  // The steam dome ends in a rolled cap. Keep the lip beneath its
+  // first ring so a low camera cannot see daylight under the cover.
+  G.cyl('e6_enamel',0,by+br-.21,.9,.354,.306,.59,36,.87);
+  for (let i=0;i<7;i++) {
+    const a=i*Math.PI/14, b=(i+1)*Math.PI/14;
+    G.cyl('e6_enamel',0,by+br+.38+.185*Math.sin(a),.9,.306*Math.cos(a),
+      .306*Math.cos(b),.185*(Math.sin(b)-Math.sin(a)),36,1.05,{caps:false});
+  }
+  G.cyl('e6_enamel', 0, by + br - 0.1, -0.1, 0.24, 0.2, 0.42, 32, 0.8);
+  G.cyl('e6_motion', 0, by + br - 0.05, -0.75, 0.06, 0.05, 0.38, 18, 0.7);
   // side tanks along the boiler, the cab (windows, roof), the coal bunker
-  for (const s of [-1, 1]) G.box('e6_black', s * 1.0, fy + 1.15, 0.65, 0.7, 1.6, 3.2, 0, 0.82);
+  for (const s of [-1,1]) G.tank(s);
   const cz0 = -3.1, cz1 = -0.95, cy1 = 3.55;
-  G.box('e6_black', 0, (fy + 0.38 + cy1) / 2, (cz0 + cz1) / 2, 2.62, cy1 - fy - 0.38, cz1 - cz0, 0, 0.84);
-  slab(G, 'e6_black', [[-1.48, cy1 + 0.12, cz0 - 0.15], [-1.48, cy1 + 0.12, cz1 + 0.15], [0, cy1 + 0.38, cz1 + 0.15], [0, cy1 + 0.38, cz0 - 0.15]], 0.06, 0.7);
-  slab(G, 'e6_black', [[0, cy1 + 0.38, cz0 - 0.15], [0, cy1 + 0.38, cz1 + 0.15], [1.48, cy1 + 0.12, cz1 + 0.15], [1.48, cy1 + 0.12, cz0 - 0.15]], 0.06, 0.7);
+  G.box('e6_enamel', 0, (fy + 0.38 + cy1) / 2, (cz0 + cz1) / 2, 2.62, cy1 - fy - 0.38, cz1 - cz0, 0, 0.84);
+  G.arch('e6_enamel',1.48,cy1,.285,cz0-.15,cz1+.15,.06,'e6_enamel',cz0,cz1);
   for (const s of [-1, 1]) {
-    face(G, 'e6_glass', [[s * 1.315, 2.55, -1.35], [s * 1.315, 2.55, -2.35], [s * 1.315, 3.25, -2.35], [s * 1.315, 3.25, -1.35]], [s, 0, 0], 0.7);
-    face(G, 'e6_glass', [[s * 0.45, 2.75, cz1 + 0.005], [s * 1.0, 2.75, cz1 + 0.005], [s * 1.0, 3.25, cz1 + 0.005], [s * 0.45, 3.25, cz1 + 0.005]], [0, 0, 1], 0.7);
+    for (const z of [-2.38,-1.32]) G.box('e6_enamel',s*1.33,2.9,z,.053,.8,.06,0,1.24);
+    for (const y of [2.52,3.28]) G.box('e6_motion',s*1.33,y,-1.85,.06,.06,1.0,0,.56);
+    for (const z of [-2.71,-1.12]) member(G,'e6_motion',[s*1.401,1.56,z],[s*1.401,2.67,z],.034,.9);
+    for (const z of [-2.71,-1.12]) for (const y of [1.56,2.67]) member(G,'e6_motion',[s*1.29,y,z],[s*1.41,y,z],.046,.7);
+    for (const y of [.65,.97]) G.box('e6_motion',s*1.342,y,-2.47,.19,.053,.79,0,.62);
+    for (const z of [-2.82,-2.16]) G.box('e6_enamel',s*1.268,.99,z,.045,.7,.052,0,.9);
+    member(G,'e6_motion',[s*1.384,2.54,-.9],[s*1.384,2.54,2.0],.04,.83);
+    for (const z of [-.83,-.08,.68,1.44,1.92]) {
+      G.stud(s*1.35,2.54,z,.063,s);
+      for (const y of [1.46,2.695]) G.stud(s*1.35,y,z,.017,s);
+    }
+    // Lap joints and inspection plates break up the side sheet.
+    for (const z of [-.65,1.66]) {
+      G.box('e6_jacket',s*1.36,2.02,z,.022,1.251,.057,0,.78);
+      for (let j=0;j<8;j++) G.stud(s*1.37,1.47+j*.148,z,.0145,s);
+    }
+    G.box('e6_enamel',s*1.364,1.615,.43,.041,.286,.57);
+    G.box('e6_motion',s*1.39,1.728,.43,.026,.038,.34,0,.61);
+    G.stud(s*1.388,1.598,.43,.045,s);
+    face(G, 'e6_lens', [[s * 1.315, 2.55, -1.35], [s * 1.315, 2.55, -2.35], [s * 1.315, 3.25, -2.35], [s * 1.315, 3.25, -1.35]], [s, 0, 0], 0.7);
+    face(G, 'e6_lens', [[s * 0.45, 2.75, cz1 + 0.005], [s * 1.0, 2.75, cz1 + 0.005], [s * 1.0, 3.25, cz1 + 0.005], [s * 0.45, 3.25, cz1 + 0.005]], [0, 0, 1], 0.7);
   }
-  G.box('e6_black', 0, fy + 0.95, -3.4, 2.5, 1.15, 0.62, 0, 0.8);
-  G.box('e6_iron', 0, fy + 1.58, -3.4, 2.2, 0.16, 0.5, 0, 0.35); // (coal heaped in the bunker)
-  // lamps on the buffer beams, a number plate on the smokebox door
-  for (const s of [-1, 1]) G.box('e6_iron', s * 0.95, fy + 0.45, 3.5, 0.18, 0.24, 0.16, 0, 0.6);
-  G.box('e6_red', 0, by - 0.1, 3.47, 0.6, 0.14, 0.02, 0, 0.85);
-  return G.build('e06:shunter', { ground: 0, damp: 0.5, streaks: 0.12, moss: 0 });
+  G.box('e6_enamel', 0, fy + 0.95, -3.4, 2.5, 1.15, 0.62, 0, 0.8);
+  G.box('e6_coal', 0, fy + 1.58, -3.4, 2.2, 0.16, 0.5, 0, 0.82); // (coal heaped in the bunker)
+  // Smokebox saddle between frames and cylinders. A boiler on a flat
+  // running plate otherwise leaves daylight all the way across the front.
+  G.box('e6_enamel',0,1.49,2.84,1.36,.69,1.07,0,.82);
+  G.box('e6_enamel',0,1.46,.38,1.41,.6,2.91,0,.65);
+  for (const s of [-1,1]) {
+    G.box('e6_jacket',.749*s,1.49,2.81,.13,.69,.85,0,.88);
+    G.box('e6_enamel',s*.958,1.226,2.78,.478,.157,.72);
+    G.pipe('e6_motion',.043,[[1.34*s,2.4,2.01],[1.12*s,2.395,2.19],
+      [.982*s,2.31,2.26],[.956*s,2.12,2.29],[.94*s,1.37,2.65]],.8);
+    G.pipe('e6_motion',.02,[[.346*s,2.66,cz1-.03],[.831*s,2.75,-.63],
+      [.837*s,2.772,1.95],[.83*s,2.715,3.088],[.72*s,2.69,3.241]],1.);
+    for (const z of [-.33,.43,1.52,2.66])
+      member(G,'e6_enamel',[s*.64,2.64,z],[s*.847,2.756,z],.036,.95);
+    // Lamps with recessed dull glass, a handle and two concentric bezels.
+    const x = s*1.017, y = 1.59;
+    G.box('e6_enamel',x,1.426,3.382,.2,.1,.181);
+    G.tube(x,y,.142,3.22,3.496,'e6_enamel',1.);
+    G.tube(x,y,.146,3.485,3.546,'e6_motion',.95);
+    G.disc(x,y,.144,3.5,1,'e6_enamel');
+    G.disc(x,y,.116,3.509,1,'e6_lens');
+    G.ring('e6_motion',x,y,3.523,.102,.009,1.68);
+    G.disc(x,y,.14,3.22,-1,'e6_motion');
+    G.ring('e6_motion',x,y,3.544,.137,.011,.93);
+    G.pipe('e6_motion',.012,[[x-.098,1.68,3.358],[x-.085,1.805,3.358],
+      [x,1.849,3.358],[x+.085,1.805,3.358],[x+.098,1.68,3.358]],.94);
+    // Steam and vacuum hoses curve back to the beam above the rail head.
+    G.pipe('e6_enamel',.038,[[s*.45,1.033,3.6],[s*.45,.99,3.792],
+      [s*.37,.56,3.76],[s*.39,.417,3.68],[s*.622,.49,3.58],[s*.684,.801,3.53]],1.3);
+    G.tube(s*.455,1.032,.068,3.59,3.736,'e6_motion',.52);
+    for (let k=0;k<7;k++) {
+      const x = s*(.127+.184*k);
+      G.tube(x,1.151,.018,3.612,3.645,'e6_motion',.49);
+      G.disc(x,1.151,.018,3.645,1,'e6_motion');
+    }
+    // Hinged straps, the catch and handwheel sit forward of the dished face.
+    G.box('e6_motion',-.491,by+s*.267,3.493,.386,.067,.045,0,.78);
+    G.cyl('e6_enamel',-.681,by+s*.267-.084,3.504,.045,.042,.166,16,1.22);
+  }
+  G.tube(0,by,.068,3.456,3.573,'e6_motion',.84);
+  G.ring('e6_motion',0,by,3.567,.157,.019,.78);
+  G.disc(0,by,.065,3.576,1,'e6_motion');
+  for (const [u,v] of [[0,.155],[.155,0]]) member(G,'e6_motion',[-u,by-v,3.564],[u,by+v,3.564],.025,.8);
+  G.box('e6_enamel',0,by-.397,3.496,.51,.16,.063,0,.64);
+
+  return new BerthCar(G.build('e06:shunter', { ground: 0, damp: 0.5, streaks: 0.12, moss: 0 }),
+    rods.build('e06:shunter-rods', { ground: 0, damp: 0.3, streaks: 0, moss: 0 }));
 }
 
 /** Skin a pushable: its placeholder meshes hidden, `model` (authored along +z) parented to its object3d. */
@@ -1556,6 +1772,8 @@ function skinPushable(world, id, model) {
   if (!o) return null;
   o.traverse((m) => { if (m.isMesh) m.visible = false; });
   model.name = `e06:skin:${id}`;
+  model.carrier = o;
+  model.startZ = p.z;
   o.add(model);
   return p;
 }
@@ -1975,6 +2193,9 @@ export function buildE06Art(world, o = {}) {
   wagonDrop(world, root, wp, wagon);
   const loco = buildShunter();
   skinPushable(world, o.shunter, loco);
+  wagon.engine = loco.carrier;
+  const brass = decal(stencilTexture([['Nr.  7',19,50,48]],160,64), .43,.136, [0,1.953,3.53], [0,0,1]);
+  if (brass) loco.add(brass);
   // decals: the wagon's stencils (both sides)
   const tex = stencilTexture([['Gw  01 80  155 2 14', 14, 40, 30], ['Hamburg', 14, 82, 30], ['REF. N  —  PLOMBIERT', 250, 82, 32], ['20 t', 420, 40, 28]]);
   for (const s of [-1, 1]) {
@@ -1983,6 +2204,11 @@ export function buildE06Art(world, o = {}) {
   }
   // the scene's snow on everything drawn here (roofs, copings, sills, the span's flanges, the wagon's roof); the rail
   // heads stay bare
+  // Motion and working surfaces shed snow. The cab roof and the van stay cold.
+  for (const key of ['e6_motion','e6_lens']) castleMaterial(key).userData.snowCover = true;
+  castleMaterial('e6_lens').roughness = .35;
+  castleMaterial('e6_motion').metalness = .69;
+  castleMaterial('e6_motion').roughness = .78;
   castleMaterial('e6_rail').userData.snowCover = true;
   castleMaterial('e6_deck').userData.snowCover = true; // (the span deck's snow is its own decal: spanDeckCrust)
   // the same snow held back (SNOW_BIAS, as boulder-row.js does on granite): the cabin's warm felt, slates bared by the

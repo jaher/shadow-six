@@ -163,7 +163,8 @@ function buildLinear(type, p, def, ctx = {}) {
   // (ROAD / MUD layers, the water system) — no flat strip over them
   const ground = dressingOn(ctx) && (type === 'rail_track' || type === 'trench' || type === 'road' || type === 'river');
   const dressed = (type === 'wall' && dressingOn(ctx)) || ground;
-  const root = ground ? (type === 'rail_track' ? buildRailTrack(points, { width, rusty: /rust|mine|siding/.test(String(p.variant ?? '')) })
+  const root = ground ? (type === 'rail_track' ? buildRailTrack(points, { width, rusty: /rust|mine|siding/.test(String(p.variant ?? '')),
+    mission: ctx.world?.mission, winter: ctx.theater === 'snow', id: p.id })
     : type === 'trench' ? buildTrench(points, { width, theater: ctx.theater, id: p.id ?? `trench@${points[0]}`, ruined: /ruin/.test(String(p.variant ?? '')) })
       : new THREE.Group())
     // `visual: false`: gameplay only — a deck wall drawn by its building's own build (M6's W ruin parapets)

@@ -15,6 +15,7 @@
  * Never walkable: the nav grid is not touched. Built once, after the map's terrain (art/terrain.js buildTerrain).
  * @module art/apron
  */
+import { trackApron } from './terrain/track-bed.js';
 import { packNormals } from '../engine/vertex-pack.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
@@ -408,7 +409,9 @@ export function* createApronG(R, parent, t, grid, mission, theater, o = {}) {
   if (due()) yield;
   const dry = missionCarves(mission);
   const fm = yield* buildFlatMaskG(f.grid);
-  const H = apronHeights(f, bank || dry ? { ...t, ...(bank ? { bank } : {}), ...(dry ? { dry: dry.at } : {}) } : t, CONFIG.apron, o.shore || null, o.flatLines, fm);
+  const base = bank || dry ? { ...t, ...(bank ? { bank } : {}), ...(dry ? { dry: dry.at } : {}) } : t;
+  const game = apronHeights(f, base, CONFIG.apron, o.shore || null, o.flatLines, fm);
+  const H = trackApron(game, t.trackY, f, o.flatLines, o.shore, CONFIG.apron.cell);
   // roads that leave the map (art/terrain.js edgeCrossings): their paint and wheel ruts carry on along the road,
   // repeated from the map's last metres (world/edge-extend.js crossingSource) instead of stopping on the edge line
   const X = (o.crossings || []).slice(0, APRON_MAX_CROSSINGS), period = CONFIG.apron.rutPeriod;
@@ -443,7 +446,7 @@ export function* createApronG(R, parent, t, grid, mission, theater, o = {}) {
     uTrailTexel: { value: new THREE.Vector2(tex.x * W / Wg, tex.y * D / Dg) },
     uTrMap: { value: new THREE.Vector4(W, D, 1 / W, 1 / D) }, uXA: { value: XA }, uXB: { value: XB }, uXN: { value: X.length }, uXPeriod: { value: period } };
   const mat = terrainMaterial(U, 'terrainB:apron', { apronTrails: true });
-  const geo = yield* apronGeometryG(f, H.heightAt, t.heightAt, CONFIG.apron.cell, H.fineAt);
+  const geo = yield* apronGeometryG(f, H.heightAt, H === game ? t.heightAt : t.trackY, CONFIG.apron.cell, H.fineAt);
   if (due()) yield;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'terrain:apron'; mesh.receiveShadow = true; mesh.castShadow = false;
@@ -489,7 +492,7 @@ export function* createApronG(R, parent, t, grid, mission, theater, o = {}) {
     mesh, skirt, field: f, stats, forest,
     /** Road crossings whose ruts the ground repeats, and its uniform set (tests / tools). */
     crossings: X, uniforms: U,
-    heightAt: H.heightAt,
+    heightAt: game.heightAt, surfaceAt: H.heightAt,
     /** [lowest, highest] apron ground y (camera footprint slack). */
     get range() { return H.range; },
     get vegetation() { return veg; },

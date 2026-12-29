@@ -21,6 +21,7 @@ import { createWindsockSock } from './windsock-sock.js';
 import { iceFloe } from './kit-props.js';
 import { buildRailgunWreck } from './railgun-wreck.js';
 import { addCharSpots } from './wreck-char.js';
+import { parkedRailFit } from './rail-running-gear.js';
 import { settleStaticWreck } from './wreck-fit.js';
 
 /**
@@ -151,6 +152,15 @@ export function dressStaticVehicles(world, def) {
     // `vehicleArtMerge`: a parked model that never moves draws one mesh per material per LOD (the wreck is separate). Run by
     // Game.loadMission once the body solids are measured on the model's own meshes (merged ones would be measured differently)
     const rec = { id, asset, scale: 1, vis, merge: s.def?.vehicleArtMerge && !build ? () => vis.mergeParked?.() : null };
+    const park = parkedRailFit(def,world,rec);
+    if (park) {
+      const merge = rec.merge;
+      rec.merge = () => {
+        const release = park();
+        if (release) addVehicleReleaser(release);
+        merge?.();
+      };
+    }
     if (s.def?.wreck && !sunk) {
       const merge = rec.merge;
       rec.merge = () => {

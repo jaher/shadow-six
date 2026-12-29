@@ -51,7 +51,7 @@ function kitExtraMesh(type, p, ctx) {
     case 'conveyor': return buildConveyor(p);
     // `carved: true`: the mission cuts the gorge into the terrain (`carves`, art/terrain/carve.js, M18): no boulder-rim kit
     case 'ravine': return p.carved ? Object.assign(new THREE.Group(), { name: 'kit:gorge:carved' }) : buildGorge(p);
-    case 'rail_bridge': return buildRailBridge(p);
+    case 'rail_bridge': return buildRailBridge(p, ctx.world?.mission);
     case 'garage': case 'tank_shed': return buildKitShed(p, th);
     case 'battleship': return p.variant === 'uboat_docked' ? null : buildWarship(p); // art/warship.js (detailed Bismarck class)
     case 'detonator': return buildDetonator(p);

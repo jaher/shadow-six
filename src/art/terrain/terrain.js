@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { PALETTES, buildSplatG, splatAt, undulation, bumpField } from './terrain-layers.js';
 import { due, runSliced } from '../../engine/slice.js';
 import { planeGeometryG, applyMatrixToPositionsG, computeVertexNormalsG } from '../../engine/geometry-jobs.js';
+import { winterTrackBed, trackSurface } from './track-bed.js';
 import { snowControls } from '../../engine/snow-layers.js';
 import { SNOW_LIGHT } from './snow-light.js';
 import { COMMON, VERT_PARS, VERT_MAIN, VERT_WORLD, FRAG_MAIN, FRAG_ROUGH, FRAG_NORMAL, FRAG_AO, APRON_TRAIL, APRON_FLAT } from './terrain-glsl.js';
@@ -177,6 +178,7 @@ export function terrainMaterial(U, key = 'terrainB', o = {}) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, color: 0xffffff });
   const winter = U.uSnow?.value.some(v => v > 0);
   if (winter) mat.defines.WINTER_SURFACE = 1;
+  if (winter && o.bed) mat.defines.RAIL_VERGE = 1;
   if (U.tPan) mat.defines.DESERT_GRAVEL = 1;
   if (U.tBeds) mat.defines.DESERT_GORGE = 1;
   // o.apronTrails: the trail field is read from the map's targets along the road crossings (APRON_TRAIL)
@@ -353,7 +355,8 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
   // before the flattening (pads, roads, structures stay level), faded out from 3.5 m to 0.5 m off the water (no bank step)
   const reliefList = opts.mission?.groundRelief || null, relief = bumpField(reliefList);
   const reliefKey = relief ? dataKey((h) => { for (const b of reliefList) { h.num(b.x); h.num(b.z); h.num(b.r); h.num(b.h); } }) : '-';
-  const geoKey = `terrain:height:${gridKey}:${W}:${D}:${seg}:${src}:${opts.seed || 7}:${frozen}:${dryCarve ? dataKey((h) => h.str(dryCarve.key)) : '-'}:${opts.flatMask ? dataKey((h) => h.floats(opts.flatMask)) : '-'}:${moundKey}:${windDir.x.toFixed(4)}:${windDir.y.toFixed(4)}:${reliefKey}`;
+  const bed = winterTrackBed(opts.mission, grid, sx, sz, wetAt);
+  const geoKey = `terrain:height:${gridKey}:${W}:${D}:${seg}:${src}:${opts.seed || 7}:${frozen}:${dryCarve ? dataKey((h) => h.str(dryCarve.key)) : '-'}:${opts.flatMask ? dataKey((h) => h.floats(opts.flatMask)) : '-'}:${moundKey}:${windDir.x.toFixed(4)}:${windDir.y.toFixed(4)}:${reliefKey}:${bed?.key ?? '-'}`;
   const { geo, hgt } = await runSliced(cache.memoGen(geoKey, function* () {
     // = new THREE.PlaneGeometry(W, D, sx, sz).rotateX(-π/2).translate(W/2, 0, D/2), built a row at a time
     const geo = yield* planeGeometryG(W, D, sx, sz);
@@ -376,13 +379,14 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
         y = y * (1 - w) + carved * w;
       }
       if (dryCarve) y += dryCarve.at(x, z);
-      hgt[v] = y;
-      pos.setY(v, y);
+      hgt[v] = y; // original simulation, collision and save height
+      pos.setY(v, bed ? bed.drawY(v, y) : y);
     }
     yield* computeVertexNormalsG(geo);
     // what the material reads, compactly (engine/vertex-pack.js): its shader maps world xz itself (no uv: 8 bytes a
     // vertex), normals as normalized Int16 × 4 (8 instead of 12 bytes) — before chunking, which shares these attributes
     geo.deleteAttribute('uv');
+    if (bed) geo.setAttribute('verge', new THREE.BufferAttribute(bed.weight, 1, true));
     packNormals(THREE, geo);
     if (due()) yield;
     // chunked into rows of ≤ 65,536 vertices with 16-bit indices (engine/chunking.js); the whole index is rebuilt for
@@ -393,7 +397,7 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
     geo.computeBoundingSphere();
     cache.retain(geo);
     return { geo, hgt };
-  }, { bytes: (v) => v.hgt.byteLength + v.geo.attributes.position.array.byteLength + v.geo.attributes.normal.array.byteLength, dispose: disposeHeightEntry }));
+  }, { bytes: (v) => v.hgt.byteLength + v.geo.attributes.position.array.byteLength + v.geo.attributes.normal.array.byteLength + (v.geo.attributes.verge?.array.byteLength || 0), dispose: disposeHeightEntry }));
   restoreChunkIndex(geo); // (a cached geometry chunked by the last load: drawn whole until this load chunks it)
 
   // ---- material ----------------------------------------------------------------------------------
@@ -410,7 +414,7 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
     uHexOn: { value: 1 }, uSunDirW: { value: new THREE.Vector3(0.3, 0.8, 0.5).normalize() },
     uWind: { value: windDir }, uTime: { value: 0 },
   };
-  const mat = terrainMaterial(U);
+  const mat = terrainMaterial(U, 'terrainB', { bed: !!bed });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'terrainB';
   mesh.receiveShadow = true;
@@ -455,6 +459,8 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
     return tx + tz <= 1 ? a + (b - a) * tx + (c - a) * tz : d + (c - d) * (1 - tx) + (b - d) * (1 - tz);
   }
 
+  const trackY = bed ? trackSurface(geo.attributes.position, grid, sx, sz, hgt) : null;
+
   // ---- grass, clutter, weather -------------------------------------------------------------------------
   let quality = TERRAIN_QUALITY[opts.quality] ? opts.quality : 'high';
   const ctx = { gl, scene, sun: renderer.sun || null, grid, theater, src, P, splat, W, D, heightAt, materialAt, trails, windDir, tNoise, opts, addSnowCover, waterSD: wetAt, deepSD: deepAt, veg, scrubPlan };
@@ -483,7 +489,7 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
   setQuality(quality);
 
   return {
-    mesh, trails, splat, grass, snowfx, uniforms: U, heightAt, surfaceAt, materialAt, segPerM: seg, src, seed: opts.seed || 7, frozen,
+    mesh, trails, splat, grass, snowfx, uniforms: U, heightAt, surfaceAt: trackY ?? surfaceAt, trackY, materialAt, segPerM: seg, src, seed: opts.seed || 7, frozen,
     update(dt, camera) {
       time += dt;
       U.uTime.value = time;

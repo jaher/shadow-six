@@ -734,7 +734,8 @@ export function* buildTerrainG(grid, theater = 'temperate', ctx = {}) {
     // past the map edge: the scenery apron's ground (edge runs, telegraph poles stand on it), else the map's
     heightAt: (x, z) => (apron && (x < 0 || z < 0 || x > grid.width || z > grid.depth) ? apron.heightAt(x, z) : inner.heightAt(x, z)),
     /** The drawn ground under (x, z): the terrain mesh's own triangle (heightAt blends its quad), the apron past the edge. */
-    surfaceAt: (x, z) => (apron && (x < 0 || z < 0 || x > grid.width || z > grid.depth) ? apron.heightAt(x, z) : inner.surfaceAt(x, z)),
+    surfaceAt: (x, z) => (apron && (x < 0 || z < 0 || x > grid.width || z > grid.depth) ? apron.surfaceAt(x, z) : inner.surfaceAt(x, z)),
+    trackDeltaAt: (x, z) => inner.terrain?.trackY?.(x, z, true) ?? 0,
     /**
      * Visual ground height for entity meshes: the undulating surface on land, 0 over water (swimmers, boats) — and the
      * shell craters' relief (art/crater-shape.js: the very profile the crater kit draws, laid on this ground), so feet,

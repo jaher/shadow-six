@@ -20,6 +20,7 @@
  * @module art/vehicle-library
  */
 
+import { fitRailCylinders } from './rail-cylinder.js';
 import * as THREE from 'three';
 import { prepareVehicleLod, vehicleScale, selectVehicleLod, releaseVehicleLod } from './vehicle-lod.js';
 import { GLTFLoader } from '../engine/glb-gzip.js'; // gzip-wrapped GLBs (assets/**/*.glb)
@@ -247,7 +248,8 @@ function loadLod(model, i, swap) {
     if (snow) restoreSnowWinding(g); // a snow map: the file as master drew it (art/snow-winding.js), before anything reads it
     registerAuthoredWinding(g); // gameplay measures the authored triangles (art/gameplay-winding.js), before any fixup
     const road = file.startsWith('cars_moto/');
-    prepareScene(g.scene, road || stripped);
+    prepareScene(g.scene, road || stripped, file.startsWith('rail/') && model.endsWith('_winter'));
+    if (model === 'loco_br52_winter') fitRailCylinders(g.scene, model, i);
     SCENE_FIXES[model]?.(g.scene);
     clothSides(g.scene); // (after canvasNear: its own canvas clones are the ones drawn)
     if (NUDGE_MODELS.test(model)) nudgeCoplanar(g.scene);
@@ -306,13 +308,28 @@ export async function preloadVehicles(list, { theater, lods = isMobileDevice() ?
 // Irregular paint wear and oxidised metal on the solid surfaces, in local metres so
 // it stays registered on a moving vehicle. The atlas still supplies panel edges and labels.
 const weathered = new WeakSet();
-function weatherPaint(mat) {
+function weatherPaint(mat, winterStock) {
   if (!mat.isMeshStandardMaterial || mat.transparent || !mat.map || weathered.has(mat)) return;
   weathered.add(mat);
+  // Soot and grime were quantised together in the stock's byte colours.
+  // Zero times albedo loses *all* surface detail. Recover the charcoal
+  // base before sampling the paint. Leave glass, tyres and snow alone.
+  if (winterStock && mat.vertexColors && mat.name.startsWith('kit:veh_paint')) {
+    mat.defines.RAIL_ENAMEL = 1;
+    mat.roughness = Math.min(mat.roughness,1.29);
+  }
   const previous = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   mat.customProgramCacheKey = () => key + '|paint';
   mat.onBeforeCompile = function (sh, r) {
     previous.call(this, sh, r);
+    if (mat.defines.RAIL_ENAMEL) {
+      sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `
+        #include <color_vertex>
+        float oxide = max(max(vColor.r,vColor.g),vColor.b);
+        float soot = 1. - smoothstep(.018,.16,oxide);
+        vColor.rgb += soot * (vec3(.033,.035,.038) + min(vColor.rgb,vec3(.027))*.79);
+      `);
+    }
     sh.vertexShader = 'varying vec3 paintP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\npaintP = position;');
     sh.fragmentShader = 'varying vec3 paintP;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `
@@ -335,7 +352,7 @@ function weatherPaint(mat) {
 }
 
 /** Shadows, anisotropy, alpha-feathered aprons (vertex alpha), glass. Runs once per loaded GLB. */
-function prepareScene(root, road) {
+function prepareScene(root, road, winterStock) {
   root.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = true;
@@ -343,7 +360,7 @@ function prepareScene(root, road) {
     for (const m of mats) {
       if (o.geometry.attributes.color && o.geometry.attributes.color.itemSize === 4 && m.vertexColors && m.transparent) m.depthWrite = false;
       if (m.transparent) o.castShadow = !/glass|lens/i.test(m.name);
-      if (!road) weatherPaint(m);
+      if (!road) weatherPaint(m, winterStock);
       for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]) m[k].anisotropy = road ? 8 : 4;
     }
   });

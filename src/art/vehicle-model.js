@@ -604,6 +604,7 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
      * matrices for them). Visual only.
      */
     frame() {
+      if (vis.cars) st.veh?.world?.drawRailPose?.(root, vis.cars);
       if (st.holdersDirty) { st.holdersDirty = false; syncHolders(); }
       if (st.destroyed && !st.burnt && st.veh?.world) burn(st.veh);
     },

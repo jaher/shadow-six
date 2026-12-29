@@ -47,6 +47,7 @@ import { isFuelStructure } from '../art/fuel-tanks.js';
 import { createWindFx } from '../render/wind-fx.js';
 import { createAmbientLife } from '../render/ambient-life.js';
 import { normalizeRoadNetwork, paintRoadGrid, RoadIndex, expandFurniture, FURNITURE_BLOCK, SURFACES } from './roads.js';
+import { stampRails } from '../art/rail-finish.js';
 import { buildPavement } from '../art/pavement/index.js';
 import { setAntiTilingQuality } from '../art/anti-tiling.js';
 import { buildFurniture } from '../art/furniture/index.js';
@@ -63,6 +64,7 @@ import { setStaticSolids, removeStaticSolids, minAreaRect, SOLID_BAND_TOP } from
 import { rockFacesOf } from './rock-faces.js';
 import { planHull, planCells, finestMeshes, measureTop, lowSurfaces, overheadCells, dataKey, SNOW_WADE,
   planHullG, planCellsG, deckFieldG, lowSurfacesG, overheadCellsG, standingCellsG } from './placement-visual.js';
+import { mountWinterRailDisplay } from '../art/terrain/track-approach.js';
 import { due, runSync, runSliced, nextTask } from '../engine/slice.js';
 import { applyLibraryNav, libraryDoorPoints, wireLibraryDoors, libraryDecksG, calibrateDeck, calibrateDeckG, libraryWaterObstacles } from './map-library.js';
 import '../entities/bcd-interactables.js'; // registers the BCD mechanics' interactable kinds (docs/bcd-plan.md §1.10)
@@ -2522,6 +2524,7 @@ export function* buildMapGen(world, mission, opts = {}) {
   // that is half rock (world/rock-faces.js)
   world.rockFaces = rockFacesOf(built.map((b) => b.def));
   // (body clearance, below: the ground under each solid; restampBodySolidsG measures again with it)
+  const unseatTrack = realTerrain ? mountWinterRailDisplay(world, mission, terrain) : null;
   const solidGround = meshes && terrain?.groundY ? (x, z) => terrain.groundY(x, z) : null;
   if (meshes) {
     yield* stampBodies(wire?.standing ? [...built, wire.standing] : built);
@@ -2570,7 +2573,7 @@ export function* buildMapGen(world, mission, opts = {}) {
     }, () => {}));
   }
   // 8. water (real terrain only): built once the carved ground is ready — the bed capture renders it from above
-  let water = null, fallbackWater = null, gone = false, windFx, life, damWater, lifeReady = false, pavement = null, furniture = null, streetLights = null;
+  let water = null, fallbackWater = null, gone = false, windFx, life, damWater, lifeReady = false, pavement = null, unbindRails, furniture = null, streetLights = null;
   let damPrepared; // the dam's water built ahead of the first frame (handle.prepareG), which adds it to the scene
   // 7a. ground-hugging kit authored as heights over y = 0 (art/kit-terrain.js craters: `userData.drape`) laid on the
   // finished ground (the terrain's heights are final once it is ready). Visual only: gameplay measures none of the kit
@@ -2588,6 +2591,7 @@ export function* buildMapGen(world, mission, opts = {}) {
     if (gone || !realTerrain || !terrain) return;
     try {
       const inner = terrain.terrain;
+      if (theater === 'snow') unbindRails = stampRails(propsRoot,inner,grid);
       pavement = buildPavement(roadNet, {
         heightAt: terrain.heightAt, theater, quality: terrain.quality,
         trail: inner?.trails?.rtDef ? { texture: inner.trails.rtDef.texture, width: grid.width, depth: grid.depth } : null,
@@ -2818,12 +2822,14 @@ export function* buildMapGen(world, mission, opts = {}) {
       life?.dispose(); life = null;
       damWater?.dispose(); damWater = null;
       damPrepared?.dispose(); damPrepared = undefined;
+      unbindRails?.();
       pavement?.dispose(); pavement = null;
       streetLights?.dispose(); streetLights = null;
       furniture?.dispose(); furniture = null;
       if (world.roads === roads) world.roads = null;
       if (water) { water.dispose(); water = null; if (world.water) world.water = null; }
       if (fallbackWater) { world.scene?.remove(fallbackWater); fallbackWater.geometry.dispose(); fallbackWater.material.dispose(); fallbackWater = null; }
+      unseatTrack?.();
       unwire?.();
       doors.dispose();
       for (const b of libBuilt) b.library.dispose(); // this map's library instances only (menu diorama vs mission)

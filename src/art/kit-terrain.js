@@ -15,6 +15,8 @@ import { trenchRuin } from './ruin-walls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dressingMaterial, boxUV, consolidate, rng, seedOf, boulderGeometry, fbm } from './dressing.js';
 import { paintedMaterial, iceFloe, snowCrustMaterial } from './kit-props.js';
+import { dressWinterTrack } from './rail-winter.js';
+import { winterRailFit } from './terrain/track-approach.js';
 import { setGameplayGeometry } from '../engine/gameplay-geometry.js';
 import { desertSurface } from './terrain/desert.js';
 import { bendStations, cutBank, cutRoad } from './terrain/cut-bank.js';
@@ -41,7 +43,14 @@ const pts2 = (points) => points.map((p) => (Array.isArray(p) ? p : [p.x, p.z]));
  * Track along a polyline (world points; the returned group is in world coords at y = 0): ballast trapezoid, sleepers
  * every 0.65 m, two rails at standard gauge. `rusty` sidings: browner rails, sparser ballast.
  */
-export function buildRailTrack(points, { width = 2.4, rusty = false } = {}) {
+export function buildRailTrack(points, options = {}) {
+  const { width = 2.4, rusty = false, mission, id } = options;
+  const fit = winterRailFit(mission, id, points);
+  if (fit) {
+    const original = buildRailTrack(points, { width, rusty });
+    const draw = buildRailTrack(fit.points, { ...options, mission: null, denseUntil: fit.denseUntil });
+    return fit.finish(draw, original);
+  }
   const raw = pts2(points), cp = [];
   for (const q of raw) if (!cp.length || Math.hypot(q[0] - cp[cp.length - 1][0], q[1] - cp[cp.length - 1][1]) > 1e-6) cp.push(q);
   const g = new THREE.Group(); g.name = 'kit:rail_track';
@@ -93,6 +102,7 @@ export function buildRailTrack(points, { width = 2.4, rusty = false } = {}) {
   if (bal.length) g.add(mesh(strip(bal), rusty ? dressingMaterial('gravel') : dressingMaterial('ballast'), false));
   if (sl.length) g.add(mesh(strip(sl), dressingMaterial('creosote')));
   if (rl.length) g.add(mesh(strip(rl), rusty ? paintedMaterial('steel', 0x6b4a36) : paintedMaterial('castIron', 0x8a8780)));
+  if (options.winter && sl.length) dressWinterTrack(g, curve, ribbonFrames, L, bw/2, options);
   return g;
 }
 
@@ -1136,7 +1146,7 @@ function cutwaterGeometry(hw, L, yb, yt, rise, part = 'all', lift = 0) {
  * Railway bridge deck (`rail_bridge` extra, kind 'deck', local frame, w along X): plate girders either side, a timber
  * deck with sleepers and rails on top, steel (or timber) trestle bents below every 6 m.
  */
-export function buildRailBridge(p) {
+export function buildRailBridge(p, mission) {
   const w = p.w ?? 40, d = p.d ?? 4, h = p.h ?? 6, steelV = /steel|truss/.test(String(p.variant || ''));
   const g = new THREE.Group(); g.name = 'kit:rail_bridge';
   const steel = paintedMaterial('steel', 0x4e5248), beam = dressingMaterial('beam');
@@ -1152,7 +1162,22 @@ export function buildRailBridge(p) {
     }
     const m = mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m;
   };
-  tb(w, 0.12, d, dressingMaterial('planks'), 0, 0.34, 0);
+  const winter = mission?.theater === 'snow';
+  const deck = tb(w, 0.12, d, dressingMaterial(winter ? 'creosote' : 'planks'), 0, 0.34, 0);
+  if (winter) {
+    // A transverse baulk has one continuous grain across the span, also
+    // on the narrow fascia facing the approach. Keep the surveyed UVs.
+    const geo = deck.geometry.clone();
+    const { normal, uv, position } = geo.attributes;
+    for (let i=0;i<uv.count;i++) {
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+      if (Math.abs(normal.getX(i))>.5) uv.setXY(i, .11+.6*y, .6*z);
+      else if (Math.abs(normal.getZ(i))>.5) uv.setXY(i, .65*x, .33+.62*y);
+      else uv.setXY(i, .65*x, .6*z);
+    }
+    setGameplayGeometry(geo,deck.geometry);
+    deck.geometry = geo;
+  }
   const lattice = /lattice|trestle_steel/.test(String(p.variant || ''));
   if (lattice) buildLatticeSpans(g, p, w, d, tb, steel);
   // (the girders end 1.5 cm inside the deck's ends: web, flanges and deck all ended at ±w/2, their end faces in one
@@ -1168,7 +1193,7 @@ export function buildRailBridge(p) {
   }
   // a mine trestle (M20) carries its rusty track ON the planks (sleepers spiked to the deck), like the line either side
   const mine = /mine/.test(String(p.variant || ''));
-  const track = buildRailTrack([[-w / 2, 0], [w / 2, 0]], { width: Math.min(2.4, d - 0.6), rusty: mine });
+  const track = buildRailTrack([[-w / 2, 0], [w / 2, 0]], { width: Math.min(2.4, d - 0.6), rusty: mine, mission, id: p.id, winter: mission?.theater === 'snow', bridge: true });
   track.position.y = mine ? 0.4 : 0.3; track.children[0].visible = false; // no ballast on a bridge deck
   g.add(track);
   if (h > 1 && !lattice) for (let x = -w / 2 + 3; x < w / 2; x += 6) {

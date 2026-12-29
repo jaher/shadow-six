@@ -207,3 +207,11 @@ The [fingernail close-up](sources/unguis55.png) shows a curved bed, soft lunula,
 ## Pass 57 · resting hand
 
 The [back and palm study](sources/relax56.png) informed the spacing of the fingertips when the hand is empty. Start with a long index finger, progressively curl the other three and relax the thumb. Keep the lengths and motion of the rig. The [record](sources/relax56.json) includes the prompt, model, timestamp, size and digest. This included Higgsfield generation cost 0 credits, with 976.33 before and after. The game needs no new texture or mesh for the pose.
+
+## Pass 61 · Winter railways
+
+Use the [rail survey](rail-control.tsv) to locate the controls. Distances are metres. Head heights refer to the old rail, and the materials column records the original assignments. The three photographs below are Higgsfield studies made for this project. Prompts, bytes, model, dates and digests are in the linked receipts. All three ran on the included plan. The credit counter stayed at 976.33.
+
+- [Snow in the bed](sources/winter-track.png) and [receipt](sources/winter-track.json) informed the narrow rubbed running band, gaps beneath the flange, stained ties and low powder between sleepers. Reuse the existing rail and timber scans and the same crust as the roofs.
+- [Freight wheel](sources/winter-wheel.png) and [receipt](sources/winter-wheel.json) informed the flange, recessed dish, axlebox, spring hanger and the beam under the brown planked van.
+- [Dockyard engine](sources/winter-shunter.png) and [receipt](sources/winter-shunter.json) informed the saddle, smokebox dogs, lamp brackets, worn side tanks, water hatches and hanging hoses. Keep the short wheelbase and the authored berth. The engine is a local yard design, not a reconstruction of a specific numbered vehicle.

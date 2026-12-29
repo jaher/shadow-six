@@ -47,6 +47,10 @@ uniform float uHexOn;       // 0 = single sample (low preset)
 uniform vec3 uSunDirW;
 #ifdef WINTER_SURFACE
 uniform float snowDrift, snowPrint;
+#ifdef RAIL_VERGE
+varying float vVerge;
+uniform float snowCover;
+#endif
 #endif
 uniform vec2 uWind;         // normalised wind direction (xz)
 uniform float uTime;
@@ -166,6 +170,10 @@ void tbLayer(TbHex h, vec2 p, vec2 dx, vec2 dy, int L, out vec3 alb, out vec3 nr
 export const VERT_PARS = /* glsl */ `
 #ifdef WINTER_SURFACE
 uniform float snowPrint;
+#ifdef RAIL_VERGE
+attribute float verge;
+varying float vVerge;
+#endif
 #endif
 uniform sampler2D tSplatA;
 uniform sampler2D tSplatB;
@@ -191,6 +199,9 @@ export const VERT_MAIN = /* glsl */ `
 }
 `;
 export const VERT_WORLD = /* glsl */ `
+#ifdef RAIL_VERGE
+  vVerge = verge;
+#endif
 vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vWNrm = normalize(mat3(modelMatrix) * objectNormal);
 `;
@@ -525,6 +536,19 @@ if (bank>.001) {
   rough = mix(rough,.84,bank);
   nW = normalize(nW+bank*(tint-.5)*detailK*.84);
 }
+#endif
+#ifdef RAIL_VERGE
+  // Powder thrown off the plough runs beyond the ballast toe. Fade it
+  // with the very same weights that grade the ground, including at a
+  // turnout. Use the existing noise fetches and leave ruts and ice clear.
+  float pile = smoothstep(.04,1.,vVerge + (nzF.r-.5)*min(.41,vVerge));
+  pile *= snowCover*(1.-iceF)*(1.-.8*rut)*(.82-.15*slushF);
+  float drift = .738 + .18*(nz.g-.5) + .13*(nzF.r-.5);
+  albT = mix(albT,vec3(.974,.998,1.022)*drift,pile);
+  rough = mix(rough,.74,pile);
+  ao = mix(ao,.97,pile);
+  nW = normalize(mix(nW, Ng, .7*pile));
+  powder = max(powder,pile);
 #endif
 if (uDebug > 0.5) albT = vec3(tr.r, tr.g, tr.a) * 0.8;
 diffuseColor.rgb = albT;
