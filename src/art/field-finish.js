@@ -52,7 +52,7 @@ export const fieldFinish = /* glsl */ `
     if (clothMask>.05 && boot<.5) {
       float leg = smoothstep(.10,.16,y)*(1.-smoothstep(.45,.53,y));
       float legEdge = bell((z-13.+11.*sin(y*22.))/1.86)*leg;
-      float cuff = bell((y-.124)/.003);
+      float cuff = fieldCut == 0. ? bell((y-.124)/.003) : 0.;
       float outer = smoothstep(103.,174.,x);
       float knee = bell((y-.304)/.048);
       float fold = sin(mm.y*.117+x*.058+sin(.039*z+mm.y*.041)*1.42);
@@ -74,6 +74,60 @@ export const fieldFinish = /* glsl */ `
       diffuseColor.rgb += (.057*scuff+.044*sew)*vec3(1.,.87,.64);
       height += .00068*thread+.00035*grit+.0034*creaseH-.0011*seam+.0009*sew;
       roughnessFactor = mix(.86,.59,bib)-.18*thread+.14*grit+.21*(stain.b-.5)-.085*scuff;
+      // Gathered trouser legs. A deep load fold, a shallower return
+      // and short channels where the cloth compresses into webbing.
+      if (fieldCut!=0. && fieldLayer>.4 && mm.y<390.) {
+        float bias = 5.*sin(.039*mm.x+.016*z);
+        float drop = mm.y-.13*z-.05*(x-200.)+bias;
+        float fold1 = bell((drop-261.+.31*z)/14.);
+        float fold2 = bell((drop-294.-.18*(x-200.))/12.);
+        float draw = sin(.21*x+.133*z+drop*.016)*bell((drop-222.)/22.);
+        float pleat = .57*fold1+.32*fold2-.5*bell((drop-276.+.25*z)/8.)+.18*draw;
+        float occlude = bell((mm.y-207.)/16.);
+        diffuseColor.rgb *= 1.+.25*pleat-.43*occlude;
+        roughnessFactor -= .045*pleat;
+        height += .007*pleat;
+      }
+      // Sniper's lower cotton skirt. Keep the brush marks in cloth
+      // space, with wear on the doubled hem, vent and back seam.
+      if (fieldCut==1. && fieldLayer>.8 && mm.y<1210.) {
+        float skirt = 1.-smoothstep(1060.,1190.,mm.y);
+        float wash = sin(.026*mm.x+.051*mm.y-.017*z + sin(.055*z-.018*mm.y));
+        float broad = sin(.038*mm.x+.019*mm.y-.029*z + sin(.027*mm.y+.013*z)+1.3*wash+2.7*stain.b);
+        float stroke = .5+.35*broad+.62*(stain.a-.5)+.19*wash;
+        float brush = smoothstep(.36,.73,stroke);
+        vec3 dye = mix(vec3(.038,.052,.029),vec3(.098,.068,.038),brush);
+        float slash = smoothstep(.63,.83,stain.b+.16*stroke);
+        dye = mix(dye,vec3(.131,.125,.067),slash);
+        float front = smoothstep(33.,131.,z);
+        float edge = mm.y-719.-mix(80.,182.,front)*(1.-smoothstep(5.,129.,x));
+        edge += 12.*bell((x-130.)/35.)*(1.-front);
+        float binding = bell((edge-17.)/2.);
+        float center = abs(mm.x+1.6*sin(.035*mm.y));
+        float facing = front;
+        float fastener = length(vec2(mm.x-3.,mm.y-966.));
+        float stud = facing*(1.-smoothstep(6.,8.5,fastener));
+        float placket = facing*bell((center-18.)/2.5);
+        float lap = bell(center/2.9)*(1.-smoothstep(-35.,0.,z));
+        float under = bell((edge-5.)/7.);
+        float tack = binding*smoothstep(-.4,.4,sin(.079*mm.y+.94*mm.x+z*1.09));
+        tack += bell((center-6.)/1.1)*(1.-smoothstep(-40.,0.,z))*smoothstep(-.4,.4,sin(1.04*mm.y));
+        float gather = (.52*sin(mm.x*.097+.019*mm.y+z*.051)+.48*sin(mm.x*.051-.009*mm.y-z*.012));
+        float tension = gather*bell((mm.y-964.)/143.);
+        float pleats = (.75*sin(.072*mm.x-.018*mm.y+z*.007)+.28*wash)*bell((mm.y-837.)/96.);
+        float pull = .55*tension+.61*pleats;
+        float roll = bell((mm.y-814.+.25*z-29.*wash)/19.);
+        pull += .39*roll*(1.-facing);
+        vec3 faded = dye*(1.+.76*grit+.93*thread+.62*(stain.b-.5)+.33*pull);
+        diffuseColor.rgb = mix(diffuseColor.rgb,faded,skirt*.53);
+        diffuseColor.rgb *= 1.+skirt*(.2*under-.37*lap-.26*binding+.51*tack*fine);
+        diffuseColor.rgb *= 1.-skirt*(.34*placket+.44*facing*bell((fastener-8.5)/2.3));
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.12,.076,.043),stud);
+        height += .0024*stud-.0016*placket*skirt;
+        roughnessFactor -= .46*stud;
+        roughnessFactor -= skirt*(.074*under+.046*tack*fine);
+        height += skirt*(.0072*pull+.001*under-.0018*lap-.0012*binding+.00083*tack*fine);
+      }
       ${smock}
       metalnessFactor = 0.;
     } else if (boot>.5) {

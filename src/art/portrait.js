@@ -1,6 +1,7 @@
 // Near-field material layer. Work in bind space so pores and threads travel with the skin.
 // All dimensions relative to the exported eye landmarks are in millimetres.
 import * as THREE from 'three';
+import { wearsGaiters } from './characters/trouser-fit.js';
 import { wearsGlasses } from './spectacles.js';
 import { limbUniforms, limbFrame, limbShape, limbSkin } from './limb.js';
 import { animateHead } from './facial-relief.js';
@@ -34,6 +35,7 @@ export function projectedBand(depth, focal, previous) {
 
 const detail = /* glsl */ `
   varying vec3 fieldPos, fieldNormal;
+  varying float fieldLayer;
   uniform vec3 fieldEye;
   uniform vec3 irisColor, features;
   uniform float fieldTime, beard, apron, silver, detailWeight, fieldCut, visor, wearingSpecs;
@@ -120,7 +122,10 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
     sh.uniforms.fingerTip = { value: hand.tips };
     sh.uniforms.fibreMap = { value: fibreMap() };
     sh.uniforms.weather = { value: weather };
-    sh.uniforms.fieldCut = { value: id === 'sniper' ? 1 : id.startsWith('driver') ? 2 : 0 };
+    // Positive cuts also have a tailored front panel. Only these
+    // six field uniforms use the blue mask for layered clothing.
+    const cut = id === 'sniper' ? 1 : id.startsWith('driver') ? 2 : -1;
+    sh.uniforms.fieldCut = { value: wearsGaiters(id) ? cut : 0 };
     const [iris, density] = faces[id] || [0x795435,.32];
     const wearingCap = h.visor && (mesh === h.parts['disguise:LOD0'] || h.visor.cap === h.parts.headgear);
     sh.uniforms.visor = { value: wearingCap ? 1 : 0 };
@@ -128,9 +133,9 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
     sh.uniforms.irisColor = { value: new THREE.Color(iris) };
     sh.uniforms.beard = { value: density };
     const beret = id === 'greenberet';
-    sh.vertexShader = handFrame + armFrame + limbFrame + 'uniform float fieldTime, detailWeight; uniform vec3 fieldEye; varying vec3 fieldPos, fieldNormal;\n' +
+    sh.vertexShader = handFrame + armFrame + limbFrame + 'uniform float fieldTime, detailWeight; uniform vec3 fieldEye; varying vec3 fieldPos, fieldNormal; varying float fieldLayer;\n' +
       sh.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nfieldPos = position; fieldNormal = normal;\n' + handShape + limbShape + (beret ? sculptBeret : gatherCloth));
+        '#include <begin_vertex>\nfieldPos = position; fieldNormal = normal; fieldLayer = _mask.z;\n' + handShape + limbShape + (beret ? sculptBeret : gatherCloth));
     if (id === 'sapper') {
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `
         #include <begin_vertex>

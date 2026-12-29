@@ -7,6 +7,7 @@
 //  equipCA(h, W, name)    = weapons.equip + per-frame long-gun SHOULDER RIG (butt in the shoulder pocket, bore along the
 //                         facing, cheek weld with a shared neck turn, right hand on the wrist of the stock, left hand under the
 //                         fore-end, pole-vector two-bone IK) instead of the setAnim-time pistol-style solve.
+import { fitTrousers } from '../trouser-fit.js';
 import * as THREE from 'three';
 import { BoneGuard } from '../../pose-blend.js';
 import { kneeGround } from './knee-ground.js';
@@ -51,6 +52,7 @@ export async function loadCALib({ shared = new URL('../../../../assets/character
 }
 
 export function createCommando(tpl, lib, opts = {}) {
+  fitTrousers(tpl);
   const h = createHumanoid(tpl, lib, opts); h._tpl = tpl;
   const clipBase = h.clip;
   h.clip = (name) => { const c = clipBase(name); if (c && GROUND[name] != null) groundClip(tpl, name, c); return c; };

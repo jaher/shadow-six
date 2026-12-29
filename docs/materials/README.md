@@ -215,3 +215,10 @@ Use the [rail survey](rail-control.tsv) to locate the controls. Distances are me
 - [Snow in the bed](sources/winter-track.png) and [receipt](sources/winter-track.json) informed the narrow rubbed running band, gaps beneath the flange, stained ties and low powder between sleepers. Reuse the existing rail and timber scans and the same crust as the roofs.
 - [Freight wheel](sources/winter-wheel.png) and [receipt](sources/winter-wheel.json) informed the flange, recessed dish, axlebox, spring hanger and the beam under the brown planked van.
 - [Dockyard engine](sources/winter-shunter.png) and [receipt](sources/winter-shunter.json) informed the saddle, smokebox dogs, lamp brackets, worn side tanks, water hatches and hanging hoses. Keep the short wheelbase and the authored berth. The engine is a local yard design, not a reconstruction of a specific numbered vehicle.
+
+## Pass 62 · Field uniforms
+
+Use the [anklet](sources/field-gaiter.png) and [smock](sources/field-smock.png) as construction references. The [anklet receipt](sources/field-gaiter.json) and [smock receipt](sources/field-smock.json) record the two Higgsfield jobs with their prompts and checksums. Both ran on the included plan, 0 credits charged. The balance stayed at 976.33. These files stay outside the web build.
+
+- Let the wool gather over the stiff webbing and compress at the opening. Tuck the tongue behind the lower edge through the crawl.
+- Follow the rear seam, doubled hem and muted green, lichen and umber strokes. Retain the working vent and the front contact point in prone. The brush marks and stitch relief use the existing fibre map and coordinates on the undeformed coat.

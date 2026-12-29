@@ -510,6 +510,24 @@ Use the air and snow controls to inspect the loose powder. The control and the c
 
 Open `/workspace/graphics-proof/61-rail/index.html` for the paired controls, trials, sources and results. The three [included studies](materials/README.md#pass-61--winter-railways) guided modelling. There is no full-size photo in the game download. The indexed turnout and sampled profile saved 8.7 MB of M04 vertex and index buffers relative to the first rebuild. The comparison with the original release is in the capture table.
 
+### Smock and gaiters • pass 62
+
+In M02 the holes under the rifle were the trousers showing through the back of the smock. Search all 120 human bodies for the same trouser and anklet construction. Six wearers share it. Check the others separately, including McRae's two separate trouser legs. See the [two costume studies](materials/README.md#pass-62--field-uniforms).
+
+| Wearer and control | Evidence | Limits and follow-up |
+| --- | --- | --- |
+| Sniper, M02 | Lengthen the rear vent, take in the upper leg and separate the hem, rear seam and wool fold from the cotton webbing. In the original shoulder projection 154 tan samples showed through the seat and 46 through the gaiter. Both counts now reach zero. | Keep the split for the running stride. The front still opens high and the belt pouch needs softer corners. |
+| Green Beret, M02, M03 and M15 | Two islands of uncovered shin showed under the cuff during the drop. Omit 16 unused faces per mesh, retaining all original vertex numbers. Sight through the patch to the leather and webbing. | The cloven toe comes from the shape of the source boot. Review the last, welt, laces and the underside in the next footwear pass. |
+| Sapper, M03 | Fit the right thigh under the short jerkin in the run. The high mesh lost 13 crossing segments at run phase zero. | Check the low front fold separately. Review the pack at ground contact. |
+| Marine, M16 | Bring the wool over the ankle and ease a long diagonal on the inside shin. Check the middle mesh independently. | Review the inner heel and stance with the boat. The diver wears a different suit. |
+| Driver and Burns, M02, M11 and M16 | Keep both trouser ends inside the webbing at all four levels. Compare the desert dust against wet snow. | Check the tongue and inner cuff from below, particularly in the crawl. |
+
+Keep the six silhouettes under review. The [pose check](../tests/unit/trouser-fit.test.mjs) covers the rear garment and ends of the trouser legs. Its dense run uses `TROUSER_STEPS=48` for 10,368 poses. A separate 16-action sweep found all 538,080 trouser-end rays covered. Of 396,000 rays from the upper boot, 235 missed the anklet. Other surfaces can still cover that direction. Inspect the open underside and tongue in the footwear work.
+
+A discarded front extension raised the prone torso by up to 40 mm. Preserve the panel that rests on the ground. Of 63,360 matrices compared over 960 poses, only the Sniper's grounded legs change, up to 4.71 mm at the right foot. Unit roots, hands, torso and rifle match the originals. No new material, texture or draw. The two studies remain in documentation. The six cached fits took 0.84–2.72 ms each at the median on Node 24, with a 40.61 ms first call.
+
+Controls and final frames are in `~/placement-audit-screenshots/stitch62high{m02,m03,m11,m15,m16}` and `stitch62lowfold{m02,m03,m11}`. Use `fit62high`, `fit62low` and `dgxfit62low` for the original M02 start and `/workspace/graphics-proof/62-outfit/` for the paired gallery.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -567,8 +585,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Open hands | One included Higgsfield study of relaxed fingers, the thumb and the palm arch. | 0 | 976.33 |
 | Winter light | Reused wind crust, wind slab, gable drift, river ice and roof thaw. One included winter railway study for the track comparison. | 0 | 976.33 |
 | Winter railways | Reuse the winter railway study from pass 60. Add the freight axle and dockyard tank engine. Three receipts at zero credits. | 0 | 976.33 |
+| Smock and gaiters | Two included Higgsfield studies of a turned hem, wool roll and web anklets. | 0 | 976.33 |
 
 ### Shot rotation
+
+62 follows the M02 Sniper, M03 drop, M11 dry cuff, M15 Green Beret and M16 crew. Next check four packs in the run, attack and blast recovery, then the shape of the boots and the Sniper’s hands.
 
 61 follows the M04 rods across the points, the wagon and shunter in E06 and the M07 slipway. Return to the M02 uniform and gaiters, a pack at ground level, and the wrist when rising with a rifle.
 
