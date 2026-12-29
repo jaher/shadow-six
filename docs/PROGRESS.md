@@ -3480,3 +3480,29 @@ Scores out of ten follow the [council instructions](../AGENTS.md#overnight-hyper
 | Direction B | 2 | 2 | 4 | 2 | 3 | 3 | 3 | 2 | — | 2 | 5 | 3 | 4 | 2 |
 | Direction C | 4 | 4 | 4 | 5 | 3 | 3 | 2 | 2 | — | 4 | 5 | 5 | 4 | 4 |
 | Direction D | 4 | 4 | 4 | 5 | 3 | 3 | 4 | 4 | — | 4 | 5 | 5 | 4 | 4 |
+
+## 2026-12-29: M15 • Paris Burning, shops and upper windows (master)
+
+From the street, repeated windows gave no sense of what lay behind them. Lettering crossed awnings and door heads, end rails hung above stone and the Marais shop repeated its scale in the door.
+
+- **Frontage.** Fit 446 painted signs to their own spans and supports. Keep the six trades legible with three sign cuts per trade. Match the contents to the shop. Give the doorway a view along the aisle, the shopfront a separate display and the upper floor a recessed sash. Fit 445 turned pulls and leave the existing Marais fitting in place. Replace the goods inside its 34 cm case at (430.58, 71.77) with stoneware, a cutting board, a brass rail and plate glass. Dress the 16 newspaper stands with wrapped corners, shelves and three different front pages.
+- **Support.** Refit 1,267 awnings. Five former blind spots now have no canvas over their sampled displays. Join adjacent window guards into 942 supported runs with 4,023 posts and seat the projecting consoles. A first return test lost the short end panel on broad balconies. Keep it on long runs, close short runs with a post and add a solid iron angle beneath all 1,636 pierced returns. Every return reaches masonry. On 16 building templates, 711,435 proximity checks found zero coplanar conflicts. Keep original measurements for movement, shots, sightlines, rooftops and cover.
+- **Surface.** Use separate maps for the ashlar, trim, slate and joinery. Sample the room and the reflected street independently. Rendering both sides of thin walls and painted signs into the existing shadow map clears the worst teeth below the sills. Six included Higgsfield studies, zero credits charged, 976.33 remaining. Reuse timber and limestone. The [ledger](asset-ledger.md) records the bake order and remaining defects.
+- **Measured.** 54 matched Low cameras on the GB10 at 1280 × 720. Frozen-view medians 25.65 → 23.80 ms, 1,917 → 1,915 draws, 4.32 → 4.44 million triangles and 641 → 624 MiB estimated texture allocations. The overhead view reached 15.9 ms and shoulder 22 ms. The roof still took 38 ms. The butcher close shot rose from 10.8 to 14.6 ms. Alternating longer samples varied in both directions. The samples measure short draws on the development machine. Sustained phone speed remains unmeasured.
+- **Verify.** 26 targeted tests passed. Leave solutions and routes unchanged. Require 18 equal navigation snapshots, 30 main wins plus E06 Easy at 0/0, DGX1 Firefox, production Chromium zoom, walk and return, served asset sizes and `tools/ci/check.sh`. Record measured win times and shard counts in the commit. Parent `30763cff` passed [CI 52508188383](https://github.com/jaher/shadow-six/actions/runs/52508188383) and [Pages 52508188379](https://github.com/jaher/shadow-six/actions/runs/52508188379).
+- **Evidence.** `/workspace/graphics-proof/70-paris/index.html`. Raw views in `~/placement-audit-screenshots/panes70low`, `glassFF70low`, `glassFold70low` and `finish70{medium,high}`. Control is the previous build. B fits the first stone and displays. J includes new canopies, signs and upper floors. N corrects the light leaks, repeated displays, press, hardware and side ironwork. Scores cover visible detail, apparent support, readability and local render samples only. A dash means no judgment.
+
+| Reviewer and trial | Realism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Speed | Impact |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Graphics control | 3 | 4 | 5 | 3 | 4 | 5 | — | 3 | — | 4 | 7 | 5 | 4 | 4 |
+| Graphics B | 5 | 5 | 5 | 5 | 5 | 5 | — | 4 | — | 5 | 7 | 6 | 5 | 5 |
+| Graphics J | 6 | 7 | 6 | 7 | 8 | 5 | — | 6 | — | 7 | 7 | 8 | 4 | 7 |
+| Graphics N | 7 | 7 | 7 | 7 | 8 | 5 | — | 7 | — | 7 | 7 | 8 | 4 | 7 |
+| Motion control | 3 | 4 | 4 | 3 | 4 | — | — | — | — | 3 | — | 4 | 4 | 3 |
+| Motion B | 5 | 5 | 4 | 5 | 5 | — | — | — | — | 5 | — | 5 | 5 | 5 |
+| Motion J | 6 | 6 | 5 | 6 | 7 | — | — | — | — | 6 | — | 7 | 5 | 6 |
+| Motion N | 6 | 7 | 6 | 6 | 7 | — | — | — | — | 7 | — | 7 | 5 | 7 |
+| Direction control | 3 | 4 | 4 | 3 | 3 | — | — | — | — | 3 | — | 4 | 4 | 3 |
+| Direction B | 4 | 5 | 4 | 4 | 4 | — | — | — | — | 4 | — | 5 | 5 | 4 |
+| Direction J | 5 | 6 | 5 | 6 | 6 | — | — | — | — | 5 | — | 6 | 5 | 5 |
+| Direction N | 5 | 6 | 6 | 6 | 7 | — | — | — | — | 6 | — | 7 | 5 | 6 |

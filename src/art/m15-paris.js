@@ -44,6 +44,16 @@ import { parkingClearance } from './paris-parking.js';
 import { quayMaterial, quaySlab, quayUV } from './quay-stone.js';
 import { batchStreetBoxes } from './paris-batch.js';
 import { parisGarden } from './paris-garden.js';
+import { fitParisBalustrades } from './paris-balustrade.js';
+import { maraisCounter } from './paris-counter.js';
+import { fitParisAwnings } from './paris-awning.js';
+import { fitParisReveals } from './paris-reveals.js';
+import { fitParisShutters, makeParisShutterPBR } from './paris-shutters.js';
+import { fitShopfronts } from './paris-shopfronts.js';
+import { parisPane, parisSign, newsprint } from './paris-glazing.js';
+import { cutStone, streetJoinery } from './paris-stone.js';
+import { fitParisWindows, streetBlock } from './paris-windows.js';
+import { fitParisKiosk } from './paris-kiosk.js';
 import { softBox } from './surface.js';
 import { lawnMaps, gravelMaps, parkCoping, parkSurface, grassPatch } from './paris-park.js';
 
@@ -239,61 +249,6 @@ function makeMetroSignTexture() {
   // (art pass 1: flipY off like the shop signs — loadParisGLB turns both plaque faces right-side-up and left-to-right;
   // with the default flipY the glTF v-flip showed the lettering upside down)
   t.flipY = false;
-  t.anisotropy = 8;
-  return t;
-}
-
-/** High-res 1940s weathered Parisian painted-wood / enamel shopfront signboard texture (1024×192). */
-function makeShopSignTexture(bg, fg, border, label, seed = 1) {
-  if (!HAS_DOM) return null;
-  const c = document.createElement('canvas');
-  c.width = 1024; c.height = 192;
-  const g = c.getContext('2d');
-  const R = makeRng(seed * 7919 + 44);
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 1024, 192);
-  // Fine horizontal painted-wood grain & rain streaks from top moulding
-  for (let y = 0; y < 192; y += 3) {
-    g.fillStyle = y % 6 === 0 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.035)';
-    g.fillRect(0, y, 1024, 2);
-  }
-  for (let i = 0; i < 65; i++) {
-    const sx = R() * 1024;
-    const gr = g.createLinearGradient(0, 0, 0, 50 + R() * 110);
-    gr.addColorStop(0, `rgba(18,15,12,${(0.14 + R() * 0.14).toFixed(2)})`);
-    gr.addColorStop(1, 'rgba(18,15,12,0)');
-    g.fillStyle = gr;
-    g.fillRect(sx, 0, 4 + R() * 14, 150);
-  }
-  // Double gold/enamel border + subtle corner wear
-  g.strokeStyle = border;
-  g.lineWidth = 10;
-  g.strokeRect(12, 12, 1000, 168);
-  g.lineWidth = 3;
-  g.strokeRect(24, 24, 976, 144);
-  // Shadowed vintage French serif lettering — auto-fitted cleanly inside the gold double-border (no horizontal clipping!)
-  let fontSize = 64;
-  g.font = `bold ${fontSize}px Georgia, serif`;
-  while (fontSize > 34 && g.measureText(label).width > 890) {
-    fontSize -= 2;
-    g.font = `bold ${fontSize}px Georgia, serif`;
-  }
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(0,0,0,0.40)';
-  g.fillText(label, 514, 100);
-  g.fillStyle = fg;
-  g.fillText(label, 512, 97);
-  // Subtle paint chips & wartime soot speckles
-  for (let i = 0; i < 120; i++) {
-    g.fillStyle = R() < 0.6 ? 'rgba(24,20,16,0.16)' : 'rgba(235,222,196,0.10)';
-    g.fillRect(R() * 1024, R() * 192, 2 + R() * 8, 2 + R() * 5);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.flipY = false;
-  t.wrapS = THREE.ClampToEdgeWrapping;
-  t.wrapT = THREE.ClampToEdgeWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
 }
@@ -825,104 +780,6 @@ function makeAntiqueGoldPBR() {
 }
 
 /**
- * High-res (1024×1024) PBR Authentic French Angers Slate Shingle Roof ("Ardoises d'Angers"):
- *   - 20 overlapping horizontal courses × 16 staggered individual slate shingles
- *   - Per-slate blue-black / charcoal / subtle mineral-grey variation, chipped lower edges,
- *     crisp course-lap drop shadows & stepped normal bevels, and 1940s rainwater/coal-soot weathering.
- */
-function makeSlateRoofPBR(seed = 1) {
-  if (!HAS_DOM) return {};
-  const S = 1024;
-  const cD = document.createElement('canvas'); cD.width = cD.height = S;
-  const gD = cD.getContext('2d');
-  const cN = document.createElement('canvas'); cN.width = cN.height = S;
-  const gN = cN.getContext('2d');
-  const cR = document.createElement('canvas'); cR.width = cR.height = S;
-  const gR = cR.getContext('2d');
-  const R = makeRng(seed * 7331 + 1940);
-
-  gD.fillStyle = '#1d242e'; gD.fillRect(0, 0, S, S);
-  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-  gR.fillStyle = 'rgb(188,188,188)'; gR.fillRect(0, 0, S, S);
-
-  // Authentic coursed French Angers slate shingles ("Ardoises d'Angers") — mipmap-proof bold courses readable even on distant roofs in Wide Vista!
-  const nRows = 10;
-  const nCols = 10;
-  const rh = S / nRows;
-  const cw = S / nCols;
-  for (let r = 0; r < nRows; r++) {
-    const y = Math.round(r * rh);
-    const h = Math.round((r + 1) * rh) - y;
-    const rowOff = (r % 2) * Math.round(cw * 0.5);
-    const rowShift = (r % 2 === 0 ? 7 : -7);
-    for (let c = -1; c <= nCols; c++) {
-      const x = Math.round(c * cw - rowOff);
-      const w = Math.round(cw) - 3;
-      const base = 52 + rowShift + Math.floor(R() * 28);
-      const blue = 12 + Math.floor(R() * 12);
-      const red = Math.floor((R() - 0.5) * 8);
-      const sr = Math.max(32, Math.min(104, base + red));
-      const sg = Math.max(38, Math.min(112, base + 6));
-      const sb = Math.max(48, Math.min(130, base + blue));
-      const sgGrad = gD.createLinearGradient(x, y, x, y + h);
-      sgGrad.addColorStop(0.0, `rgb(${Math.max(16, sr - 18)},${Math.max(20, sg - 18)},${Math.max(28, sb - 16)})`);
-      sgGrad.addColorStop(0.32, `rgb(${sr},${sg},${sb})`);
-      sgGrad.addColorStop(0.86, `rgb(${Math.min(156, sr + 20)},${Math.min(164, sg + 20)},${Math.min(182, sb + 22)})`);
-      sgGrad.addColorStop(1.0, `rgb(${Math.max(10, sr - 26)},${Math.max(14, sg - 26)},${Math.max(20, sb - 24)})`);
-      gD.fillStyle = sgGrad;
-      gD.fillRect(x + 2, y + 1, w, h - 2);
-
-      // Bold mipmap-proof horizontal course-lap shadow & cleaved lower slate lip highlight
-      gD.fillStyle = 'rgba(6,9,14,0.82)';
-      gD.fillRect(x, y + h - 7, Math.round(cw), 7);
-      gD.fillStyle = 'rgba(8,11,18,0.68)';
-      gD.fillRect(x, y, 4, h);
-      gD.fillStyle = 'rgba(208,220,238,0.44)';
-      gD.fillRect(x + 3, y + h - 10, w - 3, 3.0);
-
-      // Crisp stepped horizontal course overlap normal bevels & slate edge bevels
-      gN.fillStyle = 'rgb(128,134,254)'; gN.fillRect(x + 3, y + 1, w - 3, h - 8);
-      gN.fillStyle = 'rgb(128,46,222)';  gN.fillRect(x + 1, y + h - 7, w, 7);
-      gN.fillStyle = 'rgb(84,128,236)';  gN.fillRect(x + 1, y + 1, 3, h - 2);
-      gN.fillStyle = 'rgb(172,128,236)'; gN.fillRect(x + w - 2, y + 1, 3, h - 2);
-
-      const rv = Math.round(162 + R() * 44);
-      gR.fillStyle = `rgb(${rv},${rv},${rv})`;
-      gR.fillRect(x + 1, y + 1, w, h - 2);
-    }
-  }
-
-  // Gentle toroidal rainwater soot & pale mineral weathering (keeps slate courses crisp and unmistakable!)
-  for (let i = 0; i < 45; i++) {
-    const mx = R() * S, my = R() * S, mr = 32 + R() * 88;
-    const pick = R();
-    for (const ox of [-S, 0, S]) {
-      for (const oy of [-S, 0, S]) {
-        if (mx + ox + mr < 0 || mx + ox - mr > S || my + oy + mr < 0 || my + oy - mr > S) continue;
-        const gr = gD.createRadialGradient(mx + ox, my + oy, 4, mx + ox, my + oy, mr);
-        gr.addColorStop(0, pick < 0.55 ? `rgba(16,20,26,${(0.09 + R() * 0.08).toFixed(3)})` : `rgba(130,142,156,${(0.06 + R() * 0.06).toFixed(3)})`);
-        gr.addColorStop(1, 'rgba(16,20,26,0)');
-        gD.fillStyle = gr;
-        gD.beginPath(); gD.arc(mx + ox, my + oy, mr, 0, Math.PI * 2); gD.fill();
-      }
-    }
-  }
-
-  const wrap = (canvas, srgb) => {
-    const t = new THREE.CanvasTexture(canvas);
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
-    return t;
-  };
-  return {
-    map: wrap(cD, true),
-    normalMap: wrap(cN, false),
-    roughnessMap: wrap(cR, false),
-  };
-}
-
-/**
  * High-res (1024×1024) PBR Aged French Clay Roof Tiles ("Tuiles Plates / Mécaniques Vieillies"):
  *   - 20 courses × 22 fluted interlocking clay tiles with rich pre-Malraux weathered terracotta /
  *     ochre / burnt-umber / soot-darkened per-tile variation, crisp fluted normal channels & overlap shadows.
@@ -1172,224 +1029,59 @@ function makeGraniteCurbPBR() {
   return { map: wrap(cD, true), normalMap: wrap(cN, false) };
 }
 
-/** High-res (512×512) 1940s Parisian architectural window glass — pure reflective daylight sky & interior depth (ZERO misaligned repeating painted muntins; slender 3D casement frames are modeled in geometry!). */
 /**
- * Authentic 1940s Parisian painted-wood shopfront devanture PBR ("Devanture en Bois Mouluré"):
- *   - Vertical fluted pilasters, recessed raised-molding wainscoting panels, gilt/cream pinstripe trim & subtle satin brush grain
- *   - Replaces American horizontal clapboard weatherboard on Paris shopfronts!
+ * One 512 px sheet per paint colour. The top 208 rows are uninterrupted
+ * brush grain. The two motifs below belong only to fitted pieces of joinery.
  */
 function makeParisShopfrontWoodPBR(baseHex, trimHex, seed = 1) {
   if (!HAS_DOM) return {};
-  const S = 512;
-  const cD = document.createElement('canvas'); cD.width = cD.height = S;
-  const cN = document.createElement('canvas'); cN.width = cN.height = S;
-  const gD = cD.getContext('2d'), gN = cN.getContext('2d');
+  const paint = document.createElement('canvas'), relief = document.createElement('canvas');
+  paint.width = paint.height = relief.width = relief.height = 512;
+  const p = paint.getContext('2d'), n = relief.getContext('2d');
   const R = makeRng(seed * 5413 + 1940);
-  gD.fillStyle = baseHex; gD.fillRect(0, 0, S, S);
-  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-
-  // Fine vertical painted wood brush grain
-  for (let i = 0; i < 650; i++) {
-    const x = R() * S, y = R() * S, h = 18 + R() * 90;
-    gD.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.045)';
-    gD.fillRect(x, y, 1.5, h);
+  p.fillStyle = baseHex; p.fillRect(0, 0, 512, 512);
+  n.fillStyle = '#8080ff'; n.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 1800; i++) {
+    const x = R() * 512, y = R() * 580 - 88, h = 6 + R() * 110;
+    p.fillStyle = R() < .5 ? 'rgba(252,244,216,.047)' : 'rgba(26,16,8,.085)';
+    p.fillRect(x, y, .55 + R() * 1.35, h);
+    n.fillStyle = R() < .5 ? '#7780fe' : '#8980fe';
+    n.fillRect(x, y, .8, h);
   }
-
-  // 2 recessed Parisian molded cabinet panels per tile flanked by vertical fluted pilasters
-  const pilW = 42;
-  for (let p = 0; p < 2; p++) {
-    const px = p * 256;
-    // Vertical fluted pilaster strip
-    gD.fillStyle = 'rgba(0,0,0,0.16)'; gD.fillRect(px, 0, 5, S);
-    gD.fillStyle = 'rgba(255,255,255,0.10)'; gD.fillRect(px + 5, 0, 6, S);
-    for (let fl = 0; fl < 3; fl++) {
-      const fx = px + 13 + fl * 9;
-      gD.fillStyle = 'rgba(0,0,0,0.22)'; gD.fillRect(fx, 14, 4, S - 28);
-      gD.fillStyle = 'rgba(255,255,255,0.12)'; gD.fillRect(fx + 4, 14, 2, S - 28);
-      gN.fillStyle = 'rgb(84,128,242)'; gN.fillRect(fx, 14, 3, S - 28);
-      gN.fillStyle = 'rgb(174,128,242)'; gN.fillRect(fx + 3, 14, 3, S - 28);
-    }
-    gD.fillStyle = 'rgba(0,0,0,0.20)'; gD.fillRect(px + pilW - 3, 0, 3, S);
-    gN.fillStyle = 'rgb(180,128,240)'; gN.fillRect(px, 0, 5, S);
-    gN.fillStyle = 'rgb(78,128,240)'; gN.fillRect(px + pilW - 4, 0, 4, S);
-
-    // Classic two-tier Parisian molded boiserie wainscoting (upper tall double-beveled cabinet panel + carved center frame + dado rail + lower kick-panel!)
-    const rx = px + pilW + 14, rw = 256 - pilW - 28;
-    for (const [ry, rh] of [[20, 294], [336, 152]]) {
-      gD.fillStyle = 'rgba(0,0,0,0.42)'; gD.fillRect(rx, ry, rw, 8); gD.fillRect(rx, ry, 8, rh);
-      gD.fillStyle = 'rgba(255,250,236,0.28)'; gD.fillRect(rx, ry + rh - 7, rw, 7); gD.fillRect(rx + rw - 7, ry, 7, rh);
-      gD.fillStyle = 'rgba(255,252,240,0.11)'; gD.fillRect(rx + 16, ry + 16, rw - 32, rh - 32);
-      gD.strokeStyle = trimHex; gD.globalAlpha = 0.86; gD.lineWidth = 4;
-      gD.strokeRect(rx + 14, ry + 14, rw - 28, rh - 28);
-      if (rh > 200) {
-        // Rich vertical painted-wood plank grain, subtle vertical light gradation & carved central Parisian wainscoting frame breaking up flat green field!
-        const pg = gD.createLinearGradient(rx + 28, ry + 28, rx + 28, ry + rh - 28);
-        pg.addColorStop(0.0, 'rgba(255,250,236,0.14)');
-        pg.addColorStop(0.48, 'rgba(255,250,236,0.03)');
-        pg.addColorStop(1.0, 'rgba(0,0,0,0.20)');
-        gD.fillStyle = pg; gD.fillRect(rx + 28, ry + 28, rw - 56, rh - 56);
-        // Subtle recessed vertical tongue-and-groove wainscoting plank seams inside upper field
-        for (let sx = rx + 52; sx < rx + rw - 42; sx += 26) {
-          gD.fillStyle = 'rgba(0,0,0,0.24)'; gD.fillRect(sx, ry + 32, 2, rh - 64);
-          gD.fillStyle = 'rgba(255,250,236,0.14)'; gD.fillRect(sx + 2, ry + 32, 2, rh - 64);
-          gN.fillStyle = 'rgb(88,128,240)'; gN.fillRect(sx, ry + 32, 2, rh - 64);
-          gN.fillStyle = 'rgb(168,128,240)'; gN.fillRect(sx + 2, ry + 32, 2, rh - 64);
-        }
-        // Inner carved double-molding Parisian cabinet frame + central diamond wainscoting boss!
-        gD.strokeStyle = 'rgba(0,0,0,0.40)'; gD.globalAlpha = 1.0; gD.lineWidth = 5;
-        gD.strokeRect(rx + 28, ry + 28, rw - 56, rh - 56);
-        gD.strokeStyle = 'rgba(255,250,236,0.30)'; gD.lineWidth = 3;
-        gD.strokeRect(rx + 33, ry + 33, rw - 66, rh - 66);
-        const mx = rx + rw * 0.5, my = ry + rh * 0.5;
-        gD.strokeStyle = trimHex; gD.globalAlpha = 0.62; gD.lineWidth = 2.5;
-        gD.beginPath(); gD.moveTo(mx, my - 42); gD.lineTo(mx + 28, my); gD.lineTo(mx, my + 42); gD.lineTo(mx - 28, my); gD.closePath(); gD.stroke();
-        gN.strokeStyle = 'rgb(168,168,236)'; gN.lineWidth = 5;
-        gN.strokeRect(rx + 28, ry + 28, rw - 56, rh - 56);
-      }
-      gD.globalAlpha = 1.0;
-      gN.fillStyle = 'rgb(128,62,232)'; gN.fillRect(rx, ry, rw, 8);
-      gN.fillStyle = 'rgb(128,194,232)'; gN.fillRect(rx, ry + rh - 8, rw, 8);
-      gN.fillStyle = 'rgb(62,128,232)'; gN.fillRect(rx, ry, 8, rh);
-      gN.fillStyle = 'rgb(194,128,232)'; gN.fillRect(rx + rw - 8, ry, 8, rh);
-    }
-    // Crisp projecting horizontal chair/dado rail separating upper & lower boiserie panels
-    gD.fillStyle = 'rgba(255,250,236,0.22)'; gD.fillRect(rx - 6, 318, rw + 12, 6);
-    gD.fillStyle = 'rgba(0,0,0,0.38)'; gD.fillRect(rx - 6, 324, rw + 12, 7);
-    gN.fillStyle = 'rgb(128,188,234)'; gN.fillRect(rx - 6, 318, rw + 12, 6);
-    gN.fillStyle = 'rgb(128,68,234)'; gN.fillRect(rx - 6, 324, rw + 12, 7);
+  // Seven narrow vertical boards per 1.1 m. The splash line sits on the plinth.
+  for (let i = 0; i < 7; i++) {
+    const x = (i + .35) * 512 / 7;
+    p.fillStyle = 'rgba(8,5,4,.27)'; p.fillRect(x, 0, 1, 208);
+    p.fillStyle = 'rgba(255,239,202,.11)'; p.fillRect(x + 1, 0, 1, 208);
+    n.fillStyle = '#6080f6'; n.fillRect(x, 0, 1, 208);
+    n.fillStyle = '#a080f6'; n.fillRect(x + 1, 0, 1, 208);
   }
-  // Subtle lower street splash & patina (NO heavy dark horizontal bars!)
-  for (let i = 0; i < 45; i++) {
-    const mx = R() * S, my = R() * S, mr = 14 + R() * 44;
-    const gr = gD.createRadialGradient(mx, my, 2, mx, my, mr);
-    gr.addColorStop(0, R() < 0.6 ? 'rgba(14,12,10,0.10)' : 'rgba(220,210,190,0.06)');
-    gr.addColorStop(1, 'rgba(14,12,10,0)');
-    gD.fillStyle = gr; gD.beginPath(); gD.arc(mx, my, mr, 0, Math.PI * 2); gD.fill();
+  const dirt = p.createLinearGradient(0, 151, 0, 190);
+  dirt.addColorStop(0, 'rgba(31,20,12,0)'); dirt.addColorStop(1, 'rgba(20,11,8,.34)');
+  p.fillStyle = dirt; p.fillRect(0, 151, 512, 55);
+
+  // Recessed bead, mitred fillet and inside highlight. Use the whole motif,
+  // including the returning corners, on each exposed face.
+  function bead(x, y, w, h, t) {
+    const strip = (a, b, c, d, col, normal) => {
+      p.fillStyle = col; p.fillRect(a, b, c, d);
+      n.fillStyle = normal; n.fillRect(a, b, c, d);
+    };
+    strip(x, y, w, t, 'rgba(9,6,4,.36)', '#8052f2');
+    strip(x, y + h - t, w, t, 'rgba(250,235,207,.22)', '#80aef2');
+    strip(x, y + t, t, h - 2*t, 'rgba(9,6,4,.28)', '#ae80f2');
+    strip(x + w - t, y + t, t, h - 2*t, 'rgba(250,235,207,.18)', '#5280f2');
   }
-  const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
-  const normalMap = new THREE.CanvasTexture(cN);
+  bead(16, 230, 122, 261, 4);
+  for (let j = 0; j < 4; j++) bead(32 + 25 * j, 243, 15, 235, 3);
+  bead(170, 230, 318, 261, 6);
+  bead(189, 247, 280, 227, 3);
+  p.globalAlpha = .7; p.strokeStyle = trimHex; p.lineWidth = 2.4;
+  p.strokeRect(182, 241, 294, 239);
+  const map = new THREE.CanvasTexture(paint); map.colorSpace = THREE.SRGBColorSpace;
+  const normalMap = new THREE.CanvasTexture(relief);
   for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
   return { map, normalMap };
-}
-
-/**
- * High-res (512×512, flipY=false) 1940s Parisian shopfront vitrine interior + street glass reflection:
- *   - Warm dimly lit oak-shelved boutique interior stocked with glass jars, terrines, wine bottles, breads & brass pendant glow
- *   - Scalloped cream lace café valance along upper transom + slender wood glazing bars + sunlit diagonal street reflection!
- */
-function makeParisShopWindowTexture() {
-  if (!HAS_DOM) return null;
-  const S = 512;
-  const c = document.createElement('canvas'); c.width = c.height = S;
-  const g = c.getContext('2d');
-  const R = makeRng(19440899);
-
-  // Warm shadowed Parisian shop interior gradient (amber oak wall & warm overhead pendant lamp pool)
-  const bg = g.createRadialGradient(256, 155, 18, 256, 256, 360);
-  bg.addColorStop(0.0, '#6a5234');
-  bg.addColorStop(0.42, '#3d2f20');
-  bg.addColorStop(0.85, '#1e1812');
-  bg.addColorStop(1.0, '#120f0c');
-  g.fillStyle = bg; g.fillRect(0, 0, S, S);
-
-  // Vertical paneled interior wainscot lines
-  for (let x = 28; x < S; x += 48) {
-    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x, 86, 3, 350);
-    g.fillStyle = 'rgba(220,185,130,0.06)'; g.fillRect(x + 3, 86, 2, 350);
-  }
-
-  // Hanging warm brass shop pendant lamp glow
-  const lp = g.createRadialGradient(256, 128, 4, 256, 128, 84);
-  lp.addColorStop(0.0, 'rgba(255,232,174,0.85)');
-  lp.addColorStop(0.28, 'rgba(242,196,118,0.36)');
-  lp.addColorStop(1.0, 'rgba(220,160,80,0)');
-  g.fillStyle = lp; g.fillRect(140, 44, 232, 180);
-  g.fillStyle = '#d4aa54'; g.fillRect(253, 0, 6, 114);
-  g.beginPath(); g.arc(256, 122, 18, Math.PI, 0); g.fill();
-
-  // Two stocked oak display shelves + lower marble-topped shop counter with 1940s provisions (bottles, jars, ceramic platters, loaves)
-  for (const sy of [232, 326]) {
-    g.fillStyle = '#4e3722'; g.fillRect(20, sy, S - 40, 14);
-    g.fillStyle = 'rgba(240,210,165,0.24)'; g.fillRect(20, sy, S - 40, 3);
-    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(20, sy + 14, S - 40, 7);
-    let ox = 36;
-    while (ox < S - 52) {
-      const kind = Math.floor(R() * 4);
-      if (kind === 0) { // green/amber wine or oil bottle
-        const bw = 16 + Math.floor(R() * 8), bh = 46 + Math.floor(R() * 18);
-        g.fillStyle = R() < 0.5 ? '#263e28' : '#4a321c';
-        g.fillRect(ox, sy - bh + 14, bw, bh - 14);
-        g.fillRect(ox + bw * 0.3, sy - bh, bw * 0.4, 16);
-        g.fillStyle = '#e5d8b8'; g.fillRect(ox + 2, sy - bh * 0.56, bw - 4, 15);
-        ox += bw + 12 + Math.floor(R() * 14);
-      } else if (kind === 1) { // ceramic terrine / preserves jar
-        const jw = 24 + Math.floor(R() * 12), jh = 28 + Math.floor(R() * 12);
-        g.fillStyle = R() < 0.5 ? '#c69a68' : '#d6cab4';
-        g.beginPath(); g.roundRect(ox, sy - jh, jw, jh, 5); g.fill();
-        g.fillStyle = '#7c2824'; g.fillRect(ox + 2, sy - jh + 4, jw - 4, 6);
-        ox += jw + 14 + Math.floor(R() * 12);
-      } else if (kind === 2) { // golden crusty bread boule / pastry basket
-        const pw = 34 + Math.floor(R() * 16), ph = 20 + Math.floor(R() * 10);
-        g.fillStyle = '#b47838';
-        g.beginPath(); g.ellipse(ox + pw * 0.5, sy - ph * 0.48, pw * 0.5, ph * 0.55, 0, Math.PI, 0); g.fill();
-        g.fillStyle = '#d8a662'; g.fillRect(ox + 6, sy - ph * 0.65, pw - 12, 3);
-        ox += pw + 16 + Math.floor(R() * 12);
-      } else { // stacked tins / brass canister
-        const tw = 22 + Math.floor(R() * 10), th = 32 + Math.floor(R() * 14);
-        g.fillStyle = R() < 0.5 ? '#8e322a' : '#2c485a';
-        g.fillRect(ox, sy - th, tw, th);
-        g.fillStyle = '#dcc48e'; g.fillRect(ox + 2, sy - th + 8, tw - 4, 8);
-        ox += tw + 14 + Math.floor(R() * 12);
-      }
-    }
-  }
-
-  // Lower sunlit marble vitrine plinth & white ceramic charcuterie/patisserie platters
-  g.fillStyle = '#cfc5b2'; g.fillRect(16, 424, S - 32, 74);
-  g.fillStyle = 'rgba(255,250,240,0.45)'; g.fillRect(16, 424, S - 32, 7);
-  for (let px = 64; px < S - 64; px += 126) {
-    g.fillStyle = '#e8e0cf';
-    g.beginPath(); g.ellipse(px, 422, 42, 11, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#9a4636';
-    g.beginPath(); g.ellipse(px, 416, 26, 9, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#d4b482';
-    g.beginPath(); g.ellipse(px + 6, 414, 10, 5, 0, 0, Math.PI * 2); g.fill();
-  }
-
-  // Scalloped cream French lace curtain valance across upper window transom
-  g.fillStyle = 'rgba(232,222,198,0.72)';
-  g.fillRect(0, 0, S, 56);
-  for (let sx = 0; sx < S; sx += 32) {
-    g.beginPath(); g.arc(sx + 16, 56, 16, 0, Math.PI); g.fill();
-  }
-  g.fillStyle = 'rgba(180,166,140,0.35)';
-  for (let sx = 0; sx < S; sx += 16) g.fillRect(sx, 0, 2, 64);
-
-  // Crisp angled daylight sky & opposite Parisian building reflection veil over the glass pane!
-  g.save();
-  g.translate(256, 256); g.rotate(-0.48); g.translate(-256, -256);
-  for (const [ry, rh, alpha] of [[40, 68, 0.24], [190, 92, 0.16], [360, 54, 0.18]]) {
-    const rg = g.createLinearGradient(0, ry, 0, ry + rh);
-    rg.addColorStop(0.0, 'rgba(210,228,242,0)');
-    rg.addColorStop(0.5, `rgba(218,234,246,${alpha})`);
-    rg.addColorStop(1.0, 'rgba(210,228,242,0)');
-    g.fillStyle = rg; g.fillRect(-140, ry, 800, rh);
-  }
-  g.restore();
-
-  // Slender dark painted-wood glazing mullions & outer perimeter frame
-  g.strokeStyle = '#241e18'; g.lineWidth = 14; g.strokeRect(7, 7, S - 14, S - 14);
-  g.fillStyle = '#2d251d';
-  g.fillRect(0, 74, S, 8);
-  g.fillRect(Math.floor(S * 0.5) - 4, 0, 8, S);
-
-  const t = new THREE.CanvasTexture(c);
-  t.flipY = false;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.ClampToEdgeWrapping;
-  t.wrapT = THREE.ClampToEdgeWrapping;
-  t.anisotropy = 8;
-  return t;
 }
 
 /**
@@ -1934,110 +1626,6 @@ function makePaintedIronPBR({ seed = 1944, base = [232, 226, 216], plates = null
 }
 
 /**
- * Authentic vertical Parisian painted-wood paneled shutters ("volets à panneaux" — ZERO horizontal vent slats!):
- * Vertical outer stiles, central rail, recessed vertical beveled panels & subtle vertical brushed wood grain.
- */
-function makeParisShutterPBR(baseHex, seed = 19441) {
-  if (!HAS_DOM) return {};
-  const S = 512;
-  const cD = document.createElement('canvas'); cD.width = cD.height = S;
-  const cN = document.createElement('canvas'); cN.width = cN.height = S;
-  const gD = cD.getContext('2d'), gN = cN.getContext('2d');
-  const R = makeRng(seed);
-  const col = new THREE.Color(baseHex);
-  const br = Math.round(col.r * 255), bg = Math.round(col.g * 255), bb = Math.round(col.b * 255);
-  const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
-
-  gD.fillStyle = `rgb(${br},${bg},${bb})`; gD.fillRect(0, 0, S, S);
-  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-
-  // Subtle vertical brushed-paint wood grain across the whole shutter leaf
-  for (let i = 0; i < 420; i++) {
-    const x = R() * S, y = R() * S, h = 40 + R() * 180;
-    const d = (R() - 0.5) * 20;
-    gD.fillStyle = `rgba(${clamp(br + d)},${clamp(bg + d)},${clamp(bb + d)},0.18)`;
-    gD.fillRect(x, y, 1.5 + R() * 2.5, h);
-  }
-
-  // 2 tall vertical Parisian shutter leaves side-by-side in the 512px tile (so each narrow shutter wing shows clean vertical stile + recessed vertical panels!)
-  for (let leaf = 0; leaf < 2; leaf++) {
-    const ox = leaf * 256;
-    const w = 256;
-    // Outer vertical leaf seam
-    gD.fillStyle = 'rgba(0,0,0,0.42)'; gD.fillRect(ox, 0, 5, S); gD.fillRect(ox + w - 4, 0, 4, S);
-    gD.fillStyle = 'rgba(255,255,255,0.16)'; gD.fillRect(ox + 5, 0, 3, S);
-    gN.fillStyle = 'rgb(70,128,236)'; gN.fillRect(ox, 0, 6, S);
-    gN.fillStyle = 'rgb(186,128,236)'; gN.fillRect(ox + w - 6, 0, 6, S);
-
-    // Tall upper & lower vertical fielded wooden panels inside vertical outer stiles (deep carved Parisian shutter relief!)
-    const padX = 28;
-    const panels = [[22, 224], [268, 220]];
-    // Prominent horizontal central lock-rail shadow & highlight separating upper and lower shutter panels
-    gD.fillStyle = 'rgba(0,0,0,0.34)'; gD.fillRect(ox + 8, 246, w - 16, 6);
-    gD.fillStyle = 'rgba(255,255,255,0.16)'; gD.fillRect(ox + 8, 260, w - 16, 4);
-    for (const [py, ph] of panels) {
-      const px = ox + padX, pw = w - padX * 2;
-      // Deep recessed molded bevel border (clearly readable on light cream shutters at close range!)
-      gD.fillStyle = 'rgba(0,0,0,0.44)';
-      gD.fillRect(px, py, pw, 9); gD.fillRect(px, py, 9, ph);
-      gD.fillStyle = 'rgba(255,255,255,0.20)';
-      gD.fillRect(px, py + ph - 8, pw, 8); gD.fillRect(px + pw - 8, py, 8, ph);
-      // Raised inner vertical tongue-and-groove boards (3 subtle vertical planks + crisp shadow seams per panel)
-      for (let b = 0; b < 3; b++) {
-        const bx = px + 14 + Math.round((pw - 28) * b / 3);
-        const bw = Math.round((pw - 28) / 3);
-        const dv = (b === 1 ? 5 : -7);
-        gD.fillStyle = `rgb(${clamp(br + dv)},${clamp(bg + dv)},${clamp(bb + dv)})`;
-        gD.fillRect(bx + 1, py + 12, bw - 2, ph - 24);
-        if (b > 0) {
-          gD.fillStyle = 'rgba(0,0,0,0.38)'; gD.fillRect(bx - 1, py + 12, 3, ph - 24);
-          gD.fillStyle = 'rgba(255,255,255,0.14)'; gD.fillRect(bx + 2, py + 12, 2, ph - 24);
-          gN.fillStyle = 'rgb(74,128,236)'; gN.fillRect(bx - 1, py + 12, 4, ph - 24);
-          gN.fillStyle = 'rgb(182,128,236)'; gN.fillRect(bx + 3, py + 12, 4, ph - 24);
-        }
-      }
-      // Subtle horizontal louvered-slat shadow ribs inside upper panel for authentic Parisian "persiennes" depth
-      if (py < 100) {
-        for (let sy = py + 24; sy < py + ph - 20; sy += 18) {
-          gD.fillStyle = 'rgba(0,0,0,0.24)'; gD.fillRect(px + 14, sy, pw - 28, 4);
-          gD.fillStyle = 'rgba(255,255,255,0.10)'; gD.fillRect(px + 14, sy + 4, pw - 28, 2);
-          gN.fillStyle = 'rgb(128,84,238)'; gN.fillRect(px + 14, sy, pw - 28, 4);
-          gN.fillStyle = 'rgb(128,166,238)'; gN.fillRect(px + 14, sy + 4, pw - 28, 3);
-        }
-      }
-      // Crisp bevel normals around panel perimeter
-      gN.fillStyle = 'rgb(128,62,232)'; gN.fillRect(px, py, pw, 9);
-      gN.fillStyle = 'rgb(128,194,232)'; gN.fillRect(px, py + ph - 9, pw, 9);
-      gN.fillStyle = 'rgb(62,128,232)'; gN.fillRect(px, py, 9, ph);
-      gN.fillStyle = 'rgb(194,128,232)'; gN.fillRect(px + pw - 9, py, 9, ph);
-    }
-    // Delicate wrought-iron pintle strap hinges on outer vertical stile
-    for (const hy of [76, 424]) {
-      gD.fillStyle = 'rgba(26,28,32,0.72)'; gD.fillRect(ox + 6, hy, 44, 7);
-      gN.fillStyle = 'rgb(128,170,240)'; gN.fillRect(ox + 6, hy, 44, 7);
-    }
-  }
-
-  // Gentle 1940s sun-faded weathering wash
-  for (let i = 0; i < 40; i++) {
-    const mx = R() * S, my = R() * S, mr = 16 + R() * 48;
-    const gr = gD.createRadialGradient(mx, my, 2, mx, my, mr);
-    gr.addColorStop(0, R() < 0.5 ? 'rgba(18,16,14,0.08)' : 'rgba(236,230,218,0.06)');
-    gr.addColorStop(1, 'rgba(18,16,14,0)');
-    gD.fillStyle = gr; gD.beginPath(); gD.arc(mx, my, mr, 0, Math.PI * 2); gD.fill();
-  }
-
-  const map = new THREE.CanvasTexture(cD); map.colorSpace = THREE.SRGBColorSpace;
-  const normalMap = new THREE.CanvasTexture(cN);
-  for (const t of [map, normalMap]) {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(1.25, 0.85);
-    t.anisotropy = 8;
-  }
-  return { map, normalMap };
-}
-
-/**
  * Procedural 1024×512 equirectangular August 1944 Paris sky dome:
  * Luminous French cerulean-slate zenith, soft sunlit afternoon cumulus & wispy cirrus clouds, and a warm golden-cream Parisian horizon.
  */
@@ -2398,6 +1986,9 @@ function tintedDressing(baseName, colorHex, opts = {}) {
 /** Resolve a Blender GLB material name to a high-detail 1944 weathered Shadow Six PBR material. */
 export function parisMaterial(rawName) {
   const key = String(rawName || 'stone_limestone').replace(/\.\d+$/, '');
+  if (key === 'roof_slate') return cutStone(key);
+  if (key === 'glass_shop') return parisPane(key);
+  if (key.startsWith('sign_')) return parisSign(key);
   if (MAT_CACHE.has(key)) { touch(`paris:mat:${key}`); return MAT_CACHE.get(key); }
   let m;
   switch (key) {
@@ -2683,15 +2274,6 @@ export function parisMaterial(rawName) {
     }
     // Iconic 1940 Paris roofs: directional coursed Angers slate, standing-seam cathedral lead & standing-seam Parisian zinc
     // (kind: 'shift', rot: 0 preserves true course/standing-seam orientation — ZERO crumpled-foil Voronoi rotation!)
-    case 'roof_slate': {
-      const pbr = makeSlateRoofPBR(19);
-      m = new THREE.MeshStandardMaterial({
-        color: 0xdce4f0, ...pbr, normalScale: new THREE.Vector2(1.60, 1.60),
-        roughness: 1.0, metalness: 0.08, emissive: 0x1c2534, emissiveIntensity: 0.24, name: `paris:${key}`,
-      });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.35, grime: 0.05 });
-      break;
-    }
     case 'roof_zinc': {
       const pbr = makeZincRoofPBR('#4c5f70', '#141c24', '#9eb2c2', 11);
       for (const t of [pbr.map, pbr.normalMap, pbr.roughnessMap]) if (t) t.repeat.set(1.65, 1.65);
@@ -2908,43 +2490,6 @@ export function parisMaterial(rawName) {
         color: 0xffffff, map: makeStripedAwningTexture('#284364', '#e6dac2', 3), roughness: 0.88, metalness: 0.0, name: 'paris:awning_blue_stripe',
       });
       break;
-    // High-res 1940s weathered French enameled/painted shopfront signboards (period accents, auto-fitted cleanly inside border)
-    case 'sign_boulangerie':
-      m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeShopSignTexture('#1b402d', '#ebd294', '#cca85e', 'BOULANGERIE · PÂTISSERIE', 1),
-        roughness: 0.52, metalness: 0.08, name: 'paris:sign_boulangerie',
-      });
-      break;
-    case 'sign_cafe':
-      m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeShopSignTexture('#681c1e', '#edd492', '#cfb060', 'CAFÉ · TABAC · VINS', 2),
-        roughness: 0.52, metalness: 0.08, name: 'paris:sign_cafe',
-      });
-      break;
-    case 'sign_librairie':
-      m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeShopSignTexture('#1c2e46', '#e9dec4', '#c2ac7a', 'LIBRAIRIE · PAPETERIE', 3),
-        roughness: 0.54, metalness: 0.06, name: 'paris:sign_librairie',
-      });
-      break;
-    case 'sign_boucherie':
-      m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeShopSignTexture('#742222', '#eee4cc', '#d0bc8c', 'CHARCUTERIE · TRAITEUR', 4),
-        roughness: 0.54, metalness: 0.06, name: 'paris:sign_boucherie',
-      });
-      break;
-    case 'sign_pharmacie':
-      m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeShopSignTexture('#e8dec8', '#1b5034', '#205a3b', 'PHARMACIE', 5),
-        roughness: 0.48, metalness: 0.06, name: 'paris:sign_pharmacie',
-      });
-      break;
-    case 'sign_hotel':
-      m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeShopSignTexture('#222834', '#e6cb84', '#c8a24e', 'HÔTEL · RESTAURANT', 6),
-        roughness: 0.52, metalness: 0.10, name: 'paris:sign_hotel',
-      });
-      break;
     case 'shutter_blue': {
       const pbr = makeParisShutterPBR(0x648298, 194411);
       m = new THREE.MeshStandardMaterial({ color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.45, 1.45), roughness: 0.80, metalness: 0.0, name: 'paris:shutter_blue' });
@@ -2988,12 +2533,6 @@ export function parisMaterial(rawName) {
       });
       break;
     }
-    case 'glass_shop':
-      m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: makeParisShopWindowTexture(), roughness: 0.08, metalness: 0.24,
-        emissive: 0x42331f, emissiveIntensity: 0.30, name: 'paris:glass_shop',
-      });
-      break;
     case 'glass_warm': {
       const gTex = makeParisGlassTexture('#3d3c34', 'warm');
       m = new THREE.MeshStandardMaterial({
@@ -3033,8 +2572,7 @@ export function parisMaterial(rawName) {
       m = tintedDressing('castIron', 0x4e545c, { roughness: 0.44, metalness: 0.72, emissive: 0x181b1f, emissiveIntensity: 0.28, noAntiTile: true, name: key });
       break;
     case 'paris_green':
-      m = tintedDressing('steel', 0x204832, { roughness: 0.56, metalness: 0.34, normalScale: 1.25, macro: 1.3, name: key });
-      break;
+      return streetJoinery(key);
     case 'terracotta':
       m = tintedDressing('roofTerracotta', 0xc26e48, { roughness: 0.86, metalness: 0.0, normalScale: 1.45, macro: 1.5, name: key });
       break;
@@ -3825,13 +3363,25 @@ function loadParisGLB(file) {
         o.receiveShadow = true;
         const origName = Array.isArray(o.material) ? '' : (o.material?.name || '');
         const remap = GLB_MAT_REMAP[file];
-        const matFor = (n) => parisMaterial((remap && remap[String(n || '').replace(/\.\d+$/, '')]) || n);
+        const matFor = n => {
+          const name = String(n || '').replace(/\.\d+$/, '');
+          if (streetBlock(file) && /^glass_(dark|dormer|warm)$/.test(name)) return parisPane(name, file.startsWith('paris_ilots_apron_'));
+          if (streetBlock(file) && name === 'wood_oak') return streetJoinery(name);
+          if (streetBlock(file) && name.startsWith('stone_')) return cutStone(name) ?? parisMaterial(remap?.[name] || n);
+          return parisMaterial(remap?.[name] || n);
+        };
         if (Array.isArray(o.material)) o.material = o.material.map((m) => matFor(m?.name));
         else o.material = matFor(o.material?.name);
         parisGLBGeometry(o, file, origName);
       });
       // (a plan that fails to apply leaves the model as authored: never the load)
       try { await applyParisCoplanarPlan(root, file, await planP); } catch (err) { console.warn(`[m15-paris] ${file}: coplanar plan not applied`, err); }
+      await fitParisAwnings(root, file);
+      await fitParisWindows(root, file);
+      await fitParisReveals(root, file);
+      await fitParisShutters(root, file);
+      await fitParisBalustrades(root, file);
+      if (file.startsWith('paris_ilots_')) await fitShopfronts(root, file, parisMaterial, mergeParisOverlay);
       const ovl = PASS1_OVERLAY[file];
       if (!ovl) { finish(root); return; }
       loadParisGLB(ovl).then((over) => {
@@ -7841,7 +7391,8 @@ async function buildParisLivingCity(world, parking, garden) {
   // Float barges at y = +0.02 (scale 0.78): keel at -0.41 (31 cm draft below WATER_LEVEL = -0.10), red antifouling belt cleanly at waterline
   for (const [bx, bz, ry] of bargeCoords) placeClone(bargeProto, bx, 0.02, bz, ry, 0.78);
 
-  // 12 Parisian Octagonal Newspaper Kiosks ("Kiosques à Journaux") with varied dome/body patinas & 1944 poster wraps (ZERO identical kiosk clones!)
+  // Sixteen news kiosks share one fitted template, with four body and dome patinas.
+  fitParisKiosk(kioskProto, parisMaterial('glass_shop'), newsprint(), mergeParisOverlay);
   const kioskPts = [
     [88.0, 49.0, 0.2], [150, 55.2, 0.2], [204, 80, 0.1], [238, 80, 0.0],
     [101.5, 171.5, 0.55], [174, 146, 0.0], [268, 146, 0.2], [358, 162, 0.25],
@@ -8539,7 +8090,9 @@ async function buildParisUrbanApron(world) {
       m.name = `paris:${slice[j].replace('.glb', '')}`;
       m.traverse((o) => {
         if (!o.isMesh) return;
-        o.castShadow = idx < 3; // In-map blocks cast crisp shadows; far-horizon apron uses full directional N·L shading & receives shadows for fast WebGL2!
+        // Existing bars and walls already cast into the rebates. Reflect
+        // shadow on the inset frames and pulls without stamping them twice.
+        o.castShadow = idx < 3 && o.name !== 'paris:casement' && o.name !== 'paris:shop_hardware';
         o.receiveShadow = true;
         if (idx >= 3 && o.material) {
           o.material = Array.isArray(o.material) ? o.material.map(getFarSkylineFacadeMat) : getFarSkylineFacadeMat(o.material);
@@ -8586,173 +8139,8 @@ async function buildParisUrbanApron(world) {
           }
         });
         if (bestQuad) {
-          const { cx, cy, cz, vw, vh, nx, nz } = bestQuad;
-          const depth = 0.34;
-          const vit = new THREE.Group();
-          vit.name = 'paris:charcuterie_3d_vitrine';
-          vit.position.set(cx, cy, cz);
-          vit.rotation.y = Math.atan2(nx, nz);
-
-          // Warm cream Parisian ceramic-tiled back wall with warm interior shop-lamp gradient!
-          const tileCv = document.createElement('canvas'); tileCv.width = 256; tileCv.height = 256;
-          const tg = tileCv.getContext('2d');
-          const bg = tg.createRadialGradient(128, 72, 14, 128, 128, 175);
-          bg.addColorStop(0.0, '#f4e6cc');
-          bg.addColorStop(0.55, '#d8c29e');
-          bg.addColorStop(1.0, '#8e7454');
-          tg.fillStyle = bg; tg.fillRect(0, 0, 256, 256);
-          tg.strokeStyle = 'rgba(92,74,56,0.34)'; tg.lineWidth = 2;
-          for (let y = 0; y < 256; y += 20) {
-            tg.beginPath(); tg.moveTo(0, y); tg.lineTo(256, y); tg.stroke();
-            const off = ((y / 20) % 2) * 20;
-            for (let x = off; x < 256; x += 40) { tg.beginPath(); tg.moveTo(x, y); tg.lineTo(x, y + 20); tg.stroke(); }
-          }
-          const tileTex = new THREE.CanvasTexture(tileCv); tileTex.colorSpace = THREE.SRGBColorSpace;
-          const tileMat = new THREE.MeshStandardMaterial({
-            color: 0xffffff, map: tileTex, emissiveMap: tileTex, emissive: 0xffe4b8, emissiveIntensity: 0.42, roughness: 0.52,
-          });
-          const frameMat   = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.62, metalness: 0.06 });
-          const oakMat     = new THREE.MeshStandardMaterial({ color: 0x6a4728, roughness: 0.72, metalness: 0.04 });
-          const marbleMat  = new THREE.MeshStandardMaterial({ color: 0xebe4d6, roughness: 0.28, metalness: 0.04, emissive: 0x302a22, emissiveIntensity: 0.16 });
-          const brassMat   = new THREE.MeshStandardMaterial({ color: 0xc8a04a, roughness: 0.30, metalness: 0.78 });
-          const plateMat   = new THREE.MeshStandardMaterial({ color: 0xf7f2e8, roughness: 0.22, metalness: 0.02, emissive: 0x26221c, emissiveIntensity: 0.14 });
-          const crustMat   = new THREE.MeshStandardMaterial({ color: 0xb97a38, roughness: 0.78 });
-          const pateMat    = new THREE.MeshStandardMaterial({ color: 0xa64438, roughness: 0.58 });
-          const jambonMat  = new THREE.MeshStandardMaterial({ color: 0x7a2b22, roughness: 0.68 });
-          const bottleGMat = new THREE.MeshStandardMaterial({ color: 0x224024, roughness: 0.18, metalness: 0.12 });
-          const bottleAMat = new THREE.MeshStandardMaterial({ color: 0x563218, roughness: 0.22, metalness: 0.10 });
-          const jarMat     = new THREE.MeshStandardMaterial({ color: 0xd4a45e, roughness: 0.32, metalness: 0.05 });
-          const lidRedMat  = new THREE.MeshStandardMaterial({ color: 0x922620, roughness: 0.64 });
-          const crockMat   = new THREE.MeshStandardMaterial({ color: 0xd8cab0, roughness: 0.42 });
-          const herbMat    = new THREE.MeshStandardMaterial({ color: 0x34642c, roughness: 0.80 });
-
-          // Outer mahogany showcase surround & warm tiled back/side/ceiling interior walls (extends +depth under awning!)
-          const backWall = new THREE.Mesh(new THREE.PlaneGeometry(vw - 0.04, vh - 0.04), tileMat);
-          backWall.position.set(0, 0, 0.02); vit.add(backWall);
-          for (const sgn of [-1, 1]) {
-            const sideW = new THREE.Mesh(new THREE.BoxGeometry(0.045, vh + 0.04, depth), frameMat);
-            sideW.position.set(sgn * (vw * 0.5 - 0.01), 0, depth * 0.5); vit.add(sideW);
-            const railH = new THREE.Mesh(new THREE.BoxGeometry(vw + 0.06, 0.055, depth + 0.02), frameMat);
-            railH.position.set(0, sgn * (vh * 0.5), depth * 0.5); vit.add(railH);
-          }
-
-          // Polished white marble lower vitrine counter + brass front guard rail!
-          const counterY = -vh * 0.5 + 0.18;
-          const marble = new THREE.Mesh(new THREE.BoxGeometry(vw - 0.06, 0.045, depth - 0.05), marbleMat);
-          marble.position.set(0, counterY, depth * 0.48); marble.receiveShadow = true; vit.add(marble);
-          const plinth = new THREE.Mesh(new THREE.BoxGeometry(vw - 0.06, 0.16, depth - 0.06), frameMat);
-          plinth.position.set(0, counterY - 0.10, depth * 0.46); vit.add(plinth);
-          const bRail = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, vw - 0.14, 8), brassMat);
-          bRail.rotation.z = Math.PI * 0.5; bRail.position.set(0, counterY + 0.075, depth - 0.06); vit.add(bRail);
-
-          // 3 sculpted 3D oval porcelain platters on the marble counter with real 3D pâté en croûte, terrines & herbs!
-          for (let pi = 0; pi < 3; pi++) {
-            const px = (pi - 1) * (vw * 0.28);
-            const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.018, 14), plateMat);
-            platter.scale.set(1.22, 1.0, 0.72);
-            platter.position.set(px, counterY + 0.032, depth * 0.54);
-            vit.add(platter);
-            if (pi === 1) {
-              // Centerpiece glazed earthenware terrine + carved golden pastry crust & sliced pâté!
-              const loaf = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.085, 0.11), crustMat);
-              loaf.position.set(px, counterY + 0.080, depth * 0.54); vit.add(loaf);
-              const slice = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.072, 0.095), pateMat);
-              slice.position.set(px + 0.125, counterY + 0.072, depth * 0.56); slice.rotation.z = -0.35; vit.add(slice);
-            } else {
-              // Sculpted sliced pink charcuterie rosettes & cured meats on white porcelain!
-              const roast = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.15, 10), pi === 0 ? pateMat : crustMat);
-              roast.rotation.z = Math.PI * 0.5;
-              roast.position.set(px - 0.01, counterY + 0.076, depth * 0.54); vit.add(roast);
-              for (let si = 0; si < 3; si++) {
-                const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.012, 10), pateMat);
-                sl.rotation.z = 1.15; sl.position.set(px + 0.07 + si * 0.024, counterY + 0.064, depth * 0.56); vit.add(sl);
-              }
-            }
-            const herb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 5), herbMat);
-            herb.position.set(px - 0.10, counterY + 0.052, depth * 0.62); vit.add(herb);
-          }
-
-          // Two real 3D stocked oak shelves (bottles, preserve jars, ceramic mustard crocks & crusty golden loaves!)
-          const shelfYs = [counterY + 0.42, counterY + 0.80];
-          for (let si = 0; si < shelfYs.length; si++) {
-            const sy = shelfYs[si];
-            const sh = new THREE.Mesh(new THREE.BoxGeometry(vw - 0.08, 0.028, depth - 0.09), oakMat);
-            sh.position.set(0, sy, depth * 0.42); vit.add(sh);
-            const nItems = 7;
-            for (let ki = 0; ki < nItems; ki++) {
-              const ix = -vw * 0.39 + (ki / (nItems - 1)) * (vw * 0.78);
-              const iz = depth * (0.34 + (ki % 2) * 0.16);
-              const kind = (ki + si * 3) % 4;
-              if (kind === 0) { // real 3D wine bottle with neck & cream label!
-                const bMat = ki % 2 === 0 ? bottleGMat : bottleAMat;
-                const body = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.16, 10), bMat);
-                body.position.set(ix, sy + 0.094, iz); vit.add(body);
-                const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.08, 8), bMat);
-                neck.position.set(ix, sy + 0.20, iz); vit.add(neck);
-                const lbl = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.06, 10), plateMat);
-                lbl.position.set(ix, sy + 0.10, iz); vit.add(lbl);
-              } else if (kind === 1) { // real 3D preserve jar with red cloth lid
-                const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.042, 0.11, 10), jarMat);
-                jar.position.set(ix, sy + 0.068, iz); vit.add(jar);
-                const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.046, 0.026, 10), lidRedMat);
-                lid.position.set(ix, sy + 0.128, iz); vit.add(lid);
-              } else if (kind === 2) { // golden crusty French pain boule
-                const boule = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 7), crustMat);
-                boule.scale.set(1.25, 0.62, 0.88);
-                boule.position.set(ix, sy + 0.056, iz); vit.add(boule);
-              } else { // ceramic Dijon stoneware crock
-                const crock = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.125, 10), crockMat);
-                crock.position.set(ix, sy + 0.076, iz); vit.add(crock);
-                const band = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.022, 10), lidRedMat);
-                band.position.set(ix, sy + 0.092, iz); vit.add(band);
-              }
-            }
-          }
-
-          // Hanging brass charcuterie rail near top with 5 real 3D hanging cured saucissons & smoked jambon!
-          const hangY = vh * 0.5 - 0.14;
-          const hRail = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, vw - 0.14, 8), brassMat);
-          hRail.rotation.z = Math.PI * 0.5; hRail.position.set(0, hangY, depth * 0.58); vit.add(hRail);
-          for (let hi = 0; hi < 5; hi++) {
-            const hx = (hi - 2) * (vw * 0.17);
-            const hLen = hi === 2 ? 0.24 : (0.16 + (hi % 2) * 0.05);
-            const hRad = hi === 2 ? 0.056 : 0.032;
-            const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.06, 5), brassMat);
-            hook.position.set(hx, hangY - 0.03, depth * 0.58); vit.add(hook);
-            const sauc = new THREE.Mesh(new THREE.CylinderGeometry(hRad * 0.72, hRad, hLen, 10), hi % 2 === 0 ? jambonMat : pateMat);
-            sauc.position.set(hx, hangY - 0.055 - hLen * 0.5, depth * 0.58); vit.add(sauc);
-          }
-
-          // Front 3D mahogany mullions + sleek glossy reflective translucent shop glass pane!
-          const mullV = new THREE.Mesh(new THREE.BoxGeometry(0.036, vh - 0.04, 0.036), frameMat);
-          mullV.position.set(0, 0, depth - 0.012); vit.add(mullV);
-          const mullH = new THREE.Mesh(new THREE.BoxGeometry(vw - 0.04, 0.032, 0.036), frameMat);
-          mullH.position.set(0, vh * 0.5 - 0.22, depth - 0.012); vit.add(mullH);
-
-          // Procedural diagonal sky-and-street reflection sheen texture for front vitrine glass!
-          const gCv = document.createElement('canvas'); gCv.width = 256; gCv.height = 256;
-          const gg = gCv.getContext('2d');
-          gg.fillStyle = 'rgba(164,198,224,0.16)'; gg.fillRect(0, 0, 256, 256);
-          gg.save(); gg.translate(128, 128); gg.rotate(-0.52); gg.translate(-128, -128);
-          for (const [ry, rh, al] of [[28, 42, 0.42], [116, 24, 0.26], [190, 34, 0.30]]) {
-            const rg = gg.createLinearGradient(0, ry, 0, ry + rh);
-            rg.addColorStop(0.0, 'rgba(220,240,255,0)');
-            rg.addColorStop(0.5, `rgba(232,246,255,${al})`);
-            rg.addColorStop(1.0, 'rgba(220,240,255,0)');
-            gg.fillStyle = rg; gg.fillRect(-80, ry, 420, rh);
-          }
-          gg.restore();
-          const glassTex = new THREE.CanvasTexture(gCv); glassTex.colorSpace = THREE.SRGBColorSpace;
-          const frontGlassMat = new THREE.MeshStandardMaterial({
-            color: 0xdff0ff, map: glassTex, transparent: true, opacity: 0.28,
-            roughness: 0.08, metalness: 0.22, depthWrite: false, name: 'paris:charcuterie_front_glass',
-          });
-          const frontGlass = new THREE.Mesh(new THREE.PlaneGeometry(vw - 0.06, vh - 0.06), frontGlassMat);
-          frontGlass.position.set(0, 0, depth + 0.004);
-          frontGlass.renderOrder = 4;
-          vit.add(frontGlass);
-
-          group.add(vit);
+          const { nx, nz } = bestQuad;
+          group.add(maraisCounter(bestQuad, parisMaterial('gold_gilt')));
 
           // Add carved oak lower door-panel moldings, brass door handle & brass kickplate onto the adjacent Charcuterie shop door (0 GLB bytes!)
           let bestDoor = null, bestDoorD2 = 20.0;
@@ -8816,7 +8204,7 @@ async function buildParisUrbanApron(world) {
             });
             // Deep recessed dark-walnut shadow surround + bold raised-panel oak molding rails!
             const pw = dw * 0.76, ph = dh * 0.40, py = -dh * 0.22;
-            const recessBg = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.05, ph + 0.05, 0.014), frameMat);
+            const recessBg = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.05, ph + 0.05, 0.014), streetJoinery('wood_oak'));
             recessBg.position.set(0, py, 0.010); dg.add(recessBg);
             for (const sy of [-ph * 0.5, ph * 0.5]) {
               const bar = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.044, 0.036), trimWoodMat);
@@ -8839,6 +8227,7 @@ async function buildParisUrbanApron(world) {
             lever.position.set(-dw * 0.34 + 0.055, 0.02, 0.068); dg.add(lever);
             const kick = new THREE.Mesh(new THREE.BoxGeometry(dw * 0.88, 0.17, 0.018), brightBrassMat);
             kick.position.set(0, -dh * 0.44, 0.018); dg.add(kick);
+            dg.traverse(part => { if (part.isMesh) part.receiveShadow = true; });
             group.add(dg);
           }
         }

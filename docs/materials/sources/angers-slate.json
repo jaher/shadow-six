@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-29T10:59:45Z",
+  "credits": 0,
+  "file": "angers-slate.png",
+  "bytes": 1820353,
+  "sha256": "a5e431ae2d03bdfd939fc3e89274d9c5a0a7129fe24bbc47384e70e9922b41d2",
+  "prompt": "Seamless tileable PBR albedo material scan. Fill the entire square with ONE unbroken sheet of French Angers blue-black natural roofing slate, in its naturally hand-split riven finish before cutting. Flat orthographic, straight down, true 40 cm square area, no borders or background. Very realistic mineral surface. Fine parallel cleavage, irregular broad silky mineral striations, delicate flaked edges within the surface, fine slivers and slight pale oxidization, a few scattered pinhead iron pyrite freckles, very subtle patina. Subdued charcoal with soft cool gray-blue graphite tones and smoky variation, natural scale. Even neutral diffuse cross-polarised lighting across every pixel. Pure base colour for physically based rendering, 100% photographic realism, no baked shadows, highlights, reflections, gloss or gradients. No perspective, vignettes, light sources, objects, text, watermark, logos, lettering or graphics. Absolutely NO roof pattern, no individual tiles, no grid, no grout, no cracks across the sheet, no painted ornaments. Seamlessly tileable continuous single material to all four edges."
+}
