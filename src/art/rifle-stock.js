@@ -15,9 +15,9 @@ function slope(a,b,c,k) {
 // Station: [along, underside, top, half-width, corner X, corner Y].
 // Compute normals from the tangent at each station. The
 // valleys have short quads beside much longer ones, especially at a ferrule.
-export function contour(sections, steps=4, arc=5) {
+export function contour(sections, steps=4, arc=5, unwrap=false) {
   const position=[], normal=[], uv=[], index=[];
-  const ring=4*(arc+1);
+  const ring=4*(arc+1), stride=unwrap ? ring+1 : ring;
   for(let i=0;i<sections.length-1;i++) {
     const a=sections[i], b=sections[i+1], dz=b[0]-a[0];
     const x=a.map((_,k)=>slope(sections[i-1],a,b,k)*dz);
@@ -37,13 +37,22 @@ export function contour(sections, steps=4, arc=5) {
         const nz=-nx*(sx*grad[3]+(c-sx)*grad[4])-ny*(grad[sy>0?2:1]+(s-sy)*grad[5]);
         const d=Math.hypot(nx,ny,nz);
         normal.push(nx/d,ny/d,nz/d);
-        const k=side*(arc+1)+j, id=start+k, next=start+(k+1)%ring;
+        const k=side*(arc+1)+j, id=start+k, next=start+(k+1)%stride;
         uv.push(k/ring,z*.001);
-        if(start) index.push(id-ring,next-ring,id, id,next-ring,next);
+        if(start) index.push(id-stride,next-stride,id, id,next-stride,next);
+      }
+      // The tactical albedo, normal and ORM share the same unwrapped
+      // UVs. Give the last strip its own end instead of sampling the
+      // whole grain backwards in one triangle.
+      if (unwrap) {
+        const i=start*3;
+        position.push(position[i],position[i+1],position[i+2]);
+        normal.push(normal[i],normal[i+1],normal[i+2]);
+        uv.push(1,z*.001);
       }
     }
   }
-  const last=position.length/3-ring;
+  const last=position.length/3-stride;
   for(const end of [0,last]) {
     const first=position.length/3;
     for(let k=0;k<ring;k++) {

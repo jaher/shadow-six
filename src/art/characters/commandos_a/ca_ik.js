@@ -6,6 +6,46 @@ export const wpos = (o) => o.getWorldPosition(new THREE.Vector3());
 export const wquat = (o) => o.getWorldQuaternion(new THREE.Quaternion());
 export function setWorldQuat(b, q) { b.quaternion.copy(wquat(b.parent).invert().multiply(q)); b.updateMatrixWorld(true); }
 export function rotWorld(b, q) { setWorldQuat(b, q.clone().multiply(wquat(b))); }
+// The elbow and wrist reach a slung stock before the palm closes.
+// Follow the forearm with the middle knuckle while the hand is free.
+export function loosePalm(fore, wrist, middle, weight) {
+  if (weight <= 0) return;
+  const point = wpos(wrist);
+  const along = point.clone().sub(wpos(fore)).normalize();
+  const ray = wpos(middle).sub(point).normalize();
+  const bend = THREE.MathUtils.smoothstep(1 - along.dot(ray), .12, .87);
+  if (!bend) return;
+  const swing = new THREE.Quaternion().setFromUnitVectors(ray, along);
+  rotWorld(wrist, new THREE.Quaternion().slerp(swing, weight * bend));
+}
+// Aim the whole hand from the same middle-knuckle and index-to-pinky
+// landmarks as gripFrames. During draw the wrist can be almost directly
+// opposite the gun. A shortest swing of one ray flips the palm over.
+export function receiveStock(b, turn, f, blend, carry) {
+  if (!blend) return;
+  const step = THREE.MathUtils.smoothstep;
+  const forward = carry ? new THREE.Vector3(48, 26, 95) : new THREE.Vector3(26, -9, 66);
+  const edge = carry ? new THREE.Vector3(-22, -10, 68) : new THREE.Vector3(-1, 21, 66);
+  forward.normalize().applyQuaternion(turn);
+  const normal = new THREE.Vector3().crossVectors(forward, edge.applyQuaternion(turn)).normalize();
+  const desired = handQuat(b, 'r', 1, forward, normal);
+  const swing = new THREE.Quaternion();
+  if (carry) {
+    // Follow the forearm around the clip, then support the fore-end.
+    const axis = wpos(b.hand_r).sub(wpos(b.lowerarm_r)).normalize();
+    const align = new THREE.Quaternion().setFromUnitVectors(forward, axis);
+    swing.slerp(align, .88 * (1 - step(f, .54, .90)));
+    // Reach with the back of the hand facing out. Roll underneath as
+    // it rounds the bag, finishing before the fingers meet the stock.
+    const roll = -2.8 * (1 - step(f, .10, .72));
+    swing.multiply(new THREE.Quaternion().setFromAxisAngle(forward, roll));
+  } else {
+    // Unroll towards the trigger on the inside of the right wrist.
+    swing.setFromAxisAngle(normal, -Math.PI * (1 - step(f, .35, .97)));
+  }
+  const active = blend * step(f, .01, carry ? .32 : .40);
+  setWorldQuat(b.hand_r, wquat(b.hand_r).slerp(desired.premultiply(swing), active));
+}
 // swing bone b so that the world direction b->childPos becomes `dir` (minimal rotation)
 export function aimBone(b, childPos, dir) {
   const cur = childPos.clone().sub(wpos(b)).normalize();

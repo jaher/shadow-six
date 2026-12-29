@@ -228,3 +228,9 @@ Use the [anklet](sources/field-gaiter.png) and [smock](sources/field-smock.png) 
 The [ground study](sources/haversack-rest.png) and its [Higgsfield receipt](sources/haversack-rest.json) show the compressed roll, curved shoulder strap and sling tension as the wearer gets up. Reuse the [field kit](sources/service-kit.png) and [engineers](sources/engineers.png) for the stowed gear. The new image is a construction reference only. The original 2,155,930 bytes stay outside the web build. One included study, 0 credits charged, balance unchanged at 976.33.
 
 Curve the folded braces over the inside of the pack and bury the ends under the smock. Give the sides and ends room in the existing fabric coordinates. Keep the rifle seated on its own sling through the rise.
+
+## Pass 64 · Taking the weight of the rifle
+
+Study the [prone wrist and wool](sources/prone-sleeve.png) and the [hand behind the Thompson foregrip](sources/vertical-foregrip.png). The [wool receipt](sources/prone-sleeve.json) and [grip receipt](sources/vertical-foregrip.json) record two included Higgsfield generations totalling 3,958,338 bytes and zero credits. Both stay in the reference library. Reuse the [field sling](sources/field-sling.png) and [wool](sources/wool.png).
+
+Follow the line from the forearm to the knuckles on both sides. Let the wrist turn inside the looser sleeve. The folded lip picks up light along the stitching and the deeper wool creases change as the elbow bends. Shape the two pieces of walnut around the pads and keep the thumb behind the front grip when the elbow stretches forward. The drum, trigger guard and both hands have independent surfaces. Use the posed mesh to test their contact.

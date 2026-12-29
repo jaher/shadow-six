@@ -26,6 +26,10 @@ test('empty hands rest with a gentle curl and the little finger tucked', async (
         assert.ok(angles.every(n => n > 56 && n < 64), id + ' bag grip');
       } else {
         assert.ok(angles.every(n => n > 45 && n < 115), id + ' ' + side + ' ' + angles);
+        const nail = h.bones['thumb_03_' + side].getWorldPosition(new Vector3());
+        const knuckle = h.bones['index_02_' + side].getWorldPosition(new Vector3());
+        const opening = nail.distanceTo(knuckle);
+        assert.ok(opening > .055 && opening < .080, id + ' ' + side + ' thumb spread ' + opening);
         assert.ok(angles[3] > angles[0] + 14, id + ' stagger');
       }
     }

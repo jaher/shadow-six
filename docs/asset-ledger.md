@@ -545,6 +545,20 @@ Across 3,440 simulated blast frames in four directions, the lowest pack point re
 
 M15 Low shoulder in a fold-sized Chromium viewport went from 52.9 to 51.8 fps at 788 calls, 3,024,234 to 3,027,754 triangles and an estimated 620 MiB of textures. M03 High tactical held 307 calls and 433 MiB at 1,988,399 to 1,988,815 triangles. These are short desktop measurements. See `/workspace/graphics-proof/63-pack/` for controlled poses and the game cameras.
 
+### Passing the rifle • pass 64
+
+The Sniper and the two Driver variants change pose. The other issued sleeves share the new wool finish and empty hands share a gentler thumb curl. Compare the [two construction studies](materials/README.md#pass-64--taking-the-weight-of-the-rifle) with the matching gameplay cameras and the controlled cast takes on M02, M03, M11 and M16 in `/workspace/graphics-proof/64-grip/`. The two fits on the Thompson are independent of the Sniper’s pressure maps.
+
+| Subject | What changed and how to reproduce | Still open |
+| --- | --- | --- |
+| Sniper | M11 and M02. Start crawling and tap aim for one tick at 60 Hz. The next right and left palm steps on 8c31503f were 427 and 446 mm. Now they measure 1 and 18 mm. Keep the previous hand load when a new order interrupts the draw. | A long strip of skin still shows under the magazine at full reach. Review the chest strap when the torso rolls and twelve early free-hand skin contacts before taking weight. |
+| Driver and Burns | M11 standing, M16 prone. Moving the support palm 55 mm backwards to reach a fixed handle put the thumb inside the drum. Lead from the shoulder. Test the trigger grip, front grip and reversed carry against the detailed weapon. In those three reference fits each model went from 2,834 intersecting triangle pairs to zero. Each digit comes within 3 mm. | Check moving hand contact at intermediate detail levels. The cuffs and knuckles still look stiff under direct sun. Burns shares the tests. The Driver appears in the gallery. |
+| Sleeves and stock | Open the hand and roll it around the fore-end. Keep the folding lip of the cuff on the same wrist path. Check the butt plate against the tunic during the recoil and crawl. The tactical No. 4 uses the rounded stock with its own UV seam. | The two-link cloth solve follows the wrists. The rest of the jacket still follows the rig. At present the sling disappears during part of a blast fall. |
+
+Reject the twisted wool and the gap at the inside wrist. The fitted support sleeve cleared its own surface and the head, chest, rifle, visible wrist and opposite arm in 272 sampled transfers at 24, 30, 60 and 180 Hz. The rapid release and fixed handle tests both fail against the previous source and pass on this revision.
+
+M11 High, 49 staged Chromium pairs, medians of 101 to 101 fps, 404 draws, 2,169,398 to 2,169,878 triangles and 466 MiB of texture storage. A longer seven-angle measurement gave 9.5 to 11.1 ms per frame after warm-up. M02 Low fold-sized viewport, nine angles, 161.3 to 120.5 fps, 155 draws and 185 MiB. A longer M02 repeat over six views, retaining 606 samples per build after warm-up, measured 7.45 to 7.70 ms median and 13.1 to 13.2 ms at the 95th percentile. M11 Low over 12 holds and two shooters took 7.9 to 8.9 ms median. DGX1 Firefox M11 Low, nine angles, 71.4 to 83.3 fps, 373 calls, 1,633,241 triangles and 263 MiB. These are short desktop runs. The M02 slowdown needs monitoring on a handset. No new runtime images.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -604,8 +618,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Winter railways | Reuse the winter railway study from pass 60. Add the freight axle and dockyard tank engine. Three receipts at zero credits. | 0 | 976.33 |
 | Smock and gaiters | Two included Higgsfield studies of a turned hem, wool roll and web anklets. | 0 | 976.33 |
 | Load and recovery | One included ground study. Reused field kit and engineers. | 0 | 976.33 |
+| Rifle handover | Two included studies of prone wool and the Driver’s front grip. | 0 | 976.33 |
 
 ### Shot rotation
+
+64 follows the M11 and M02 Sniper’s cuff, the M16 and M11 Driver’s hands and the M03 squad at tactical and shoulder distance. Next follow the weapon during a fall, then check the camera against plateau rims.
 
 63 compares the M11 Driver’s case and weapon, M03 packs, M15 shoulder straps and the M02 recovery. Next follow the rifle hand through movement and the two slings through the fall. Then compare the boot sole and the craft at the waterline.
 

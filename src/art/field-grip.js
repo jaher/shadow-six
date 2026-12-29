@@ -15,10 +15,10 @@ function grasp(side,name,carry) {
   if (carry && side==='r') {
     // The crawling hand holds the fore-end by its sling swivel.
     if (thompson) {
-      const curl = (y,z) => [[-24,y,z],[2,y-4,z+20],[23,y-3,z+14],[25,y-1,z-9]];
+      const curl = (y,z) => [[-29,y,z],[1,y-4,z+12],[24,y-3,z+7],[27,y-1,z-15]];
       return {wrist:vec(-101,-22,187), paths:[
-        curl(-15,263),curl(-36,265),curl(-57,266),curl(-77,269),
-        [[-30,-44,185],[-21,-22,193],[9,-25,196],[31,-25,215]],
+        curl(-30,269),curl(-49,276),curl(-68,270),curl(-86,270),
+        [[-38,-50,199],[-24,-32,202],[11,-35,212],[27,-37,231]],
       ]};
     }
     // The harpoon's forward attachment is 145 mm closer to the breech.
@@ -41,10 +41,12 @@ function grasp(side,name,carry) {
     };
   }
   if (side==='l' && thompson) {
-    const digit=(y,z)=>[[22,y,z],[5,y-4,z+22],[-20,y-4,z+16],[-27,y-2,z-7]];
+    // Leave a channel behind the upright walnut grip for the thumb.
+    // Let the knuckles curl around the broad face by the mounting boss.
+    const digit=(y,z)=>[[33,y,z],[6,y-3,z+12],[-20,y-3,z+8],[-26,y-1,z-13]];
     const { forearm:[x,y,dz], support }=STOCK[name];
-    return {wrist:vec(x,y,dz + support),paths:[digit(-26,261),digit(-47,263),digit(-68,265),digit(-85,268),
-      [[29,-52,182],[19,-30,191],[-13,-27,194],[-31,-26,214]]]};
+    return {wrist:vec(x,y,dz + support),paths:[digit(-31,264),digit(-51,271),digit(-71,268),digit(-88,269),
+      [[49,-46,212],[34,-36,209],[-5,-32,202],[-32,-36,218]]]};
   }
   if (side==='l') {
     const digit=(y,z)=>[[32,y,z],[13,y-3,z+25],[-14,y,z+22],[-31,y+2,z+6]];
@@ -58,8 +60,17 @@ function grasp(side,name,carry) {
       digit(-25,-25),digit(-46,-31),digit(-66,-39),
       [[-24,17,-67],[5,16,-49],[26,13,-35],[30,-13,-21]]]};
   }
+  if (thompson) {
+    // The palm closes below the action. Keep the index in the bow
+    // and the other fingers around the narrower pistol grip.
+    const wrap=(y,z)=>[[-36,y,z],[-2,y,z+11],[22,y,z+4],[20,y+2,z-19]];
+    return {wrist:vec(...STOCK[name].trigger),paths:[
+      [[-37,-19,26],[-26,-19,50],[-9,-20,58],[11,-20,45]],
+      wrap(-51,32),wrap(-68,26),wrap(-85,17),
+      [[-28,-32,-59],[-1,-30,-49],[24,-27,-31],[28,-26,8]]]};
+  }
   const digit=(y,z)=>[[-23,y,z],[7,y-3,z+14],[26,y,z+3],[26,y+3,z-22]];
-  return {wrist:harpoon || thompson ? vec(...STOCK[name].trigger) : vec(-23,-28,-82),paths:[
+  return {wrist:harpoon ? vec(...STOCK[name].trigger) : vec(-23,-28,-82),paths:[
     [[-28,-6,28],[-23,-7,55],[-10,-7,67],[6,-10,55]],
     digit(-32,21),digit(-53,15),digit(-74,7),
     [[-12,-2,-45],[16,-3,-34],[29,-3,-5],[30,-10,28]]]};
@@ -190,13 +201,15 @@ export function fitGrip(mat,mesh,h,id,detail) {
     const carry=crawl && (transfer ? phase<.74 : crawling.test(clip) || packed);
     hold.value = carry ? crawl : texture;
     const seated=seat && mesh.geometry.attributes.stockSlot;
+    const receiving=seated && transfer && carry && !h._lowKnee;
     if (seated) seat.start(h,carry,detail?.value ?? 1);
     const offset = carry ? crawlOffset : shotOffset;
     if (transfer) {
       // Slide the open right hand along the stock. Both palettes use
       // the same support hand. The trigger fingers close on arrival.
       const close=THREE.MathUtils.smoothstep;
-      gripWeight.value.set(1-close(phase,.595,.735)+close(phase,.77,.98),close(phase,.28,.63));
+      gripWeight.value.set(1-close(phase,.595,.735)+close(phase,seated && !h._lowKnee && !carry ? .74 : .77,.98),
+        receiving ? close(phase,.25,.58) : close(phase,.28,.63));
     } else if (carry) {
       gripWeight.value.x=1;
     } else if (long && h.aimW!=null && !prone.test(clip)) {
@@ -235,7 +248,10 @@ export function fitGrip(mat,mesh,h,id,detail) {
       // between two crawl clips with the same socket keeps a full hold.
       // A posed preview can use the prone clip without a shoulder
       // solver. Only reject distant prone wrists on fitted stocks.
-      if (carry || transfer || (h._shoulder && crawl && prone.test(clip))) {
+      // A loose left hand enters reach quickly on a prone transfer.
+      // Folding all five fingers at that distance gate closes them in
+      // one frame. This stroke is timed by both palms together instead.
+      if (!(receiving && i) && (carry || transfer || (h._shoulder && crawl && prone.test(clip)))) {
         // The incoming palm starts turning a little before the stock
         // arrives. The swivel hand stays closed until it hands over.
         const near=seated && transfer && (i || !carry) ? .149 : .11;
@@ -269,6 +285,7 @@ export function fitGrip(mat,mesh,h,id,detail) {
       if (r.w<0) r.set(-r.x,-r.y,-r.z,-r.w);
       if (seated) seat.fit(i,h,carry,gripWeight.value.getComponent(i),pivot[i],target[i],a,q,sk.bones[k]);
     }
+    if (seated) seat.finish(h);
   };
   return sh=>{
     seat?.shader(sh);
@@ -280,6 +297,7 @@ export function fitGrip(mat,mesh,h,id,detail) {
       #include <skinbase_vertex>
       int side=position.x<0. ? 0 : 1;
       float grasp=gripWeight[side];
+      ${seat ? 'if (side==0 && _mask.y>.5) grasp*=1.-sleeveMix;' : ''}
       vec3 tuck=vec3(0.);
       if (grasp>.001 && abs(position.x)>.32) {
         vec3 fromWrist=vec3(abs(position.x),position.yz)*1000.-wristRoot;
@@ -293,9 +311,21 @@ export function fitGrip(mat,mesh,h,id,detail) {
         }
         float f=smoothstep(-229.,-3.,along);
         if (f>0.) {
-          float shift=grasp*f;
+          float reach=grasp;
+          ${seat ? `// The left sleeve tracks the fitted palm. Its turn toward
+          // the barrel starts later than the generic finger palette.
+          if (side==1 && _mask.y>.5 && seatSupport>.5) {
+            float slide=smoothstep(.34,.555,seatPath.x)*seatPath.y;
+            reach=mix(grasp,slide,seatFit.y);
+          }` : ''}
+          float shift=reach*f;
           mat4 pose=roll(side,turn[side],grasp,shift);
-          mat4 twist=roll(side,forearmTurn[side],grasp*smoothstep(-175.,26.,along),shift);
+          // A loose sleeve slips over the supporting forearm. Driving it
+          // with the full No. 4 palm rotation inverts the long triangles
+          // between the cuff and elbow when the rifle comes up from prone.
+          float rollWeight=smoothstep(-175.,26.,along);
+          if (side==1 && cuffInset>0. && _mask.y>.5) rollWeight=.15*smoothstep(-227.,-20.,along);
+          mat4 twist=roll(side,forearmTurn[side],grasp*rollWeight,shift);
           closeHand(boneMatX,skinIndex.x,grasp,side,pose,twist);
           closeHand(boneMatY,skinIndex.y,grasp,side,pose,twist);
           closeHand(boneMatZ,skinIndex.z,grasp,side,pose,twist);

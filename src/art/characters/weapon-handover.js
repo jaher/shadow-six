@@ -59,6 +59,12 @@ export function weaponHandover(h, dt) {
   if (st.key !== null && key !== st.key && st.lp) {                 // hand-over: blend from where it was drawn
     h.object.updateMatrixWorld(true);
     _inv.copy(h.object.matrixWorld).invert();
+    st.interrupted = st.pick === 1 && !!st.from && key === 'pg:l';
+    // A short aim can reverse the handover before the rifle is shouldered.
+    // Start from the same spot on the wood, before applying the clearance
+    // curve. Restarting from the trigger skips as much as 48 cm in one tick.
+    const reverse = inHand && st.pass && st.from && !st.pick && st.slide != null;
+    st.resume = reverse ? 1 - st.slide : 0;
     const last = new THREE.Matrix4().compose(st.lq.p, st.lq.q, st.lq.s);
     st.from = st.lp === h.object ? last : _inv.clone().multiply(st.lp.matrixWorld).multiply(last);
     // Use the previous pose before the arms started moving. Combining
@@ -66,7 +72,7 @@ export function weaponHandover(h, dt) {
     // the cheek during the first frames of a change of grip.
     st.fitting = fitted && (inHand || !!st.pose);
     st.pass = inHand && st.pose ? (key === 'pg:l' ? 1 : -1) : 0;
-    if (st.fitting && st.pose) st.from.copy(st.pose);
+    if (st.fitting && st.pose) st.from.copy(reverse ? st.bare : st.pose);
     const issued = h._wpost && (h.weaponName === 'kar98k' || h.weaponName === 'mg34' || h.weaponName === 'mp40');
     st.level = issued && st.key === 'pg:r' && key === 'pg:l';
     st.reach = issued && st.key === 'pg:l' && key === 'pg:r';
@@ -122,6 +128,12 @@ export function weaponHandover(h, dt) {
         shown.premultiply(_inv);
       }
       if (st.fitting) {
+        if (st.pass && !st.pick) {
+          // Interpolate the underlying pose all the way to the new clip.
+          // Only the hands and their swing need to retrace a partial arc.
+          (st.bare ||= new THREE.Matrix4()).copy(shown);
+          e = st.slide = THREE.MathUtils.lerp(st.resume, 1, e);
+        }
         guideStock(h, shown, e, st.pass, st.pick, grasp);
         if (st.pass && h._lowKnee) h.drawGrip = null;
       } else if (st.transfer) {

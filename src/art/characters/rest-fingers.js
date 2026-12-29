@@ -17,7 +17,9 @@ const bend = {
   middle: [.18, .32, .18],
   ring: [.23, .36, .21],
   pinky: [.28, .42, .24],
-  thumb: [.82, .41, .21],
+  // Oppose from the knuckle, with a light curl at the middle joint.
+  // The clenched root folded the second segment into the palm.
+  thumb: [.21, .41, .21],
 };
 
 // A cache miss supplies an actor template's private copy. Read the rest

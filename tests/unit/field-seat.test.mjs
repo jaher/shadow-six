@@ -2,9 +2,9 @@ import { gripShape } from './grip-shape.mjs';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { extendGrip, stockSeat, unpackGrip } from '../../src/art/stock-seat.js';
-import { gripFrames } from '../../src/art/field-grip.js';
+import { fitGrip, gripFrames } from '../../src/art/field-grip.js';
 import { test, assert } from './lib.mjs';
-import { Vector3, BufferGeometry, BufferAttribute, Matrix4, Quaternion } from 'three';
+import { MeshStandardMaterial, ShaderLib, Vector3, BufferGeometry, BufferAttribute, Matrix4, Quaternion } from 'three';
 import { MeshBVH } from '../../vendor/three-mesh-bvh/index.module.js';
 import { eachCast } from './actor-fixture.mjs';
 import { showPortrait } from '../../src/art/portrait.js';
@@ -136,6 +136,11 @@ test('trigger reach starts at the wrist and keeps its angle through detail fades
   assert.ok(pivot.clone().applyMatrix4(r).distanceTo(pivot)<1e-6);
   const early=new Quaternion().setFromRotationMatrix(r);
   assert.ok(early.angleTo(q)>.1 && early.angleTo(q)<2.9);
+  // A raised arm cannot close over wood still beyond its reach.
+  target.y=-.32;
+  draw(0,1);
+  assert.equal(seatFit.value.x,0);
+  target.y=0;
   h.drawGrip[0]=1;
   for(const t of [1,.6,.2,.01]) {
     const m=draw(1,t);
@@ -146,4 +151,50 @@ test('trigger reach starts at the wrist and keeps its angle through detail fades
   }
   draw(1,0);
   assert.equal(seatFit.value.x,0);
+});
+
+test('No. 4 supporting sleeve follows the palm around the fore-end in both directions', async () => {
+  await eachCast(['sniper'], async (actor,id) => {
+    const h=await actor(id,'m11');
+    h.rifleGrip=read();
+    h.setLOD('LOD0');
+    showPortrait(h,id,true);
+    const body=h.parts.LOD0, skin=body.skeleton;
+    const bind=bone=>new Vector3().setFromMatrixPosition(
+      skin.boneInverses[skin.bones.indexOf(bone)].clone().invert());
+    const wrist=bind(h.bones.hand_l), elbow=bind(h.bones.lowerarm_l);
+    const material=new MeshStandardMaterial();
+    const sh={...ShaderLib.standard,uniforms:{}};
+    try {
+      fitGrip(material,body,h,id)(sh);
+      const u=sh.uniforms;
+      for (const hz of [60,180]) {
+        const seen=new Set();
+        for (const [clip,ticks] of [['idle',83],['crawl',119],['prone_aim',84],['crawl',119],['prone_aim',84],['get_up',120]]) {
+          h.setAnim(clip,{loop:true,fade:clip==='idle' ? 0 : .2});
+          const n=Math.round(ticks*hz/180);
+          for (let i=0;i<n;i++) {
+            h.update(1/hz);
+            h.object.updateMatrixWorld(true);
+            if (!(h.stockPhase>.40 && h.stockPhase<.50)) continue;
+            material.onBeforeRender();
+            const label=clip+' '+hz+' Hz '+i;
+            const palm=u.seatWrist.value[1].clone().applyMatrix4(u.seatFrame.value[1])
+              .add(u.seatArc.value[1]).applyMatrix4(body.matrixWorld);
+            // At full pressure the correction must follow the same
+            // wrist arc as the palm. Translating just the cloth near
+            // the cuff folded it more than 4 cm back through itself.
+            const fore=u.supportFore?.value;
+            assert.ok(fore && u.supportMix.value>.99,label+' unsupported cuff');
+            const gap=wrist.clone().applyMatrix4(fore).distanceTo(palm);
+            const split=elbow.clone().applyMatrix4(fore).distanceTo(elbow.clone().applyMatrix4(u.supportUpper.value));
+            assert.ok(gap<.001,label+' wrist detached from cuff');
+            assert.ok(split<.001,label+' split at elbow');
+            seen.add(clip);
+          }
+        }
+        assert.equal(seen.size,3,'tested approach, return and rise');
+      }
+    } finally { material.dispose(); }
+  });
 });

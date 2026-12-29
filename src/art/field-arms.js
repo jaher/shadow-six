@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { contour } from './rifle-stock.js';
+import { walnutStock, buttPlate } from './no4-stock.js';
 import { swivel } from './characters/enemies/issue-links.js';
 import { showSling } from './characters/enemies/gun-sling.js';
 import { softBox } from './surface.js';
@@ -330,10 +331,27 @@ function weaponGeometry(name, sight = false) {
     drum(0,28,-31,6.7,10,blue,true);
     drum(0,28,-31,3,10.3,bore,true);
   } else if (name==='weapon_thompson') {
-    block(0,-51,-210,42,76,222,18,walnut,1,-.25);
-    block(0,-77,-318,40,105,10,4,blue);
-    block(0,-17,-77,41,48,120,13,polished,1,-.08);
-    grip(-33,0);
+    // Sweep the butt up to the underside of the action in one piece.
+    add(contour([
+      [-317,-127,-28,19,16,19],[-290,-122,-24,20,18,19],
+      [-217,-94,-17,21,18,19],[-165,-63,-12,20,17,15],
+      [-125,-33,-6,17,14,12],[-94,-15,0,15,12,6],
+      [-66,-8,4,14,11,5],[-50,-6,4,13,11,4]
+    ],3,5),walnut,1,-1);
+    add(contour([[-323,-125,-30,18,16,19],[-321,-128,-27,20,17,20],
+      [-317,-128,-27,20,17,20]],2,5),blue,0,-1);
+    block(0,-3,-70,31,10,61,3,oxidised);
+    add(contour([
+      [6,-21,24,14,10,12],[18,-17,21,12,10,13],
+      [42,-21,16,13,12,15],[69,-24,9,14,12,16],
+      [86,-27,10,14,14,17],[92,-26,8,14,12,15]
+    ],3,5).rotateX(PI/2),polished,2,-1);
+    for (const s of [-1,1]) {
+      drum(s*14,-69,-11,3.2,1.4,blue,true);
+      block(s*14.76,-69,-11,.35,.7,5,.15,chrome,0,-.29);
+    }
+    bow([[-16,16],[-32,18],[-35,29],[-35,56],[-30,70],[-12,73],[-6,67]]);
+    wire([[-6,42],[-19,32],[-26,32]],2.5,chrome);
     block(0,26,56,44,48,260,4,gunmetal);
     block(0,1,49,38,18,191,5,blue);
     block(0,51,-28,34,6,81,2,blue);
@@ -345,8 +363,19 @@ function weaponGeometry(name, sight = false) {
     for(let i=0;i<4;i++) drum(0,30,447+i*7,16.3,3.5,bore);
     muzzle(30,480,11);
     block(0,49,431,6,24,16,2,blue);
-    block(0,1,279,37,37,171,13,walnut,1);
-    block(0,-38,240,36,87,49,15,polished,2,-.18);
+    // The foregrip slides onto a steel tongue beneath the cooling
+    // fins. A slim waist clears the thumb and opens into a flared foot.
+    block(0,9,231,15,13,109,3,blue);
+    add(contour([[197,-6,8,9,8,6],[204,-10,10,14,12,8],
+      [230,-12,13,17,15,10],[266,-11,13,16,14,10],
+      [281,-6,11,13,11,8],[285,-4,8,10,8,5]],3,5),walnut,1,-1);
+    add(contour([
+      [4,209,273,15,13,14],[14,215,268,16,14,15],
+      [30,220,259,15,14,16],[59,221,259,15,14,16],
+      [81,221,263,17,16,17],[98,216,269,18.5,16,19],
+      [105,215,268,18,16,21],[109,219,264,15,14,19]
+    ],4,5).rotateX(PI/2),polished,2,-1);
+    add(new THREE.CylinderGeometry(4,4,2,16).translate(0,-109,241),oxidised);
     drum(0,-62,125,64,49,blue,true);
     for (const s of [-1,1]) {
       for (const r of [58,47,21]) add(new THREE.TorusGeometry(r,2,8,36).rotateY(PI/2).translate(24*s,-62,125),gunmetal);
@@ -358,21 +387,8 @@ function weaponGeometry(name, sight = false) {
   } else if (name==='weapon_no4_sniper') {
     // A single oil-finished comb, thinning into the small. The elliptical
     // corner at the grip follows the pressure surface in sight-hands.
-    add(contour([
-      [-341,-113,-18,19.4,18.6,22],[-299,-103,-16,20.1,19.6,24],
-      [-226,-86,-9.5,20.8,20.4,25],[-173,-72,-3.6,20.2,19.8,23],
-      [-151,-65,-2.4,19.5,19.1,20],[-132,-60.5,-5.2,18.8,18.3,18.5],
-      [-121,-58.8,-5.6,18.2,16.9,17.5],
-      ...[-109,-102,-78,-55,-35,-30].map(z=>{
-        const y=-17+(z+75)*Math.tan(.35);
-        return [z,y-25.44/Math.cos(.35),y+25.44/Math.cos(.35),17.94,16,16/Math.cos(.35)];
-      }),
-      [-22,-25.1,27.4,17.8,15.7,16]
-    ]),walnut,1,-1);
-    add(contour([
-      [-346,-111,-21,17.2,16.8,20],[-344,-113,-18,19.5,19,22],
-      [-341,-113.1,-17.9,19.6,19,22]
-    ],2),gunmetal,0,.26);
+    add(contour(walnutStock),walnut,1,-1);
+    add(contour(buttPlate,2),gunmetal,0,.26);
     // A shaped blued socket wraps the stock just ahead of the thumb.
     add(contour([
       [-29,-26.5,26.8,17.94,16,17],[-23,-25.3,28.4,18.4,15.4,16],

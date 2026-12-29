@@ -10,6 +10,7 @@
 import { fitTrousers } from '../trouser-fit.js';
 import * as THREE from 'three';
 import { BoneGuard } from '../../pose-blend.js';
+import { tacticalNo4 } from '../../no4-stock.js';
 import { kneeGround } from './knee-ground.js';
 import { skinnedMinY } from '../skin-min.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -19,7 +20,7 @@ import { restStock } from './prone-stock.js';
 import { drawArc } from '../pack-fit.js';
 import { loadAnimLibrary, createHumanoid } from '../pipeline/charkit.js';
 import { equip, HOLD, twoBoneIK } from '../pipeline/weapons.js';
-import { wpos, wquat, setWorldQuat, twoBoneIKPole, handQuat, palmPoint, rotWorld } from './ca_ik.js';
+import { loosePalm, receiveStock, wpos, wquat, setWorldQuat, twoBoneIKPole, handQuat, palmPoint, rotWorld } from './ca_ik.js';
 import { isProneHold } from '../prone-grips.js';
 
 export const CA_ANIMS = new URL('../../../../assets/characters/anims/ca_anims.glb', import.meta.url).href;
@@ -51,11 +52,34 @@ export async function loadCALib({ shared = new URL('../../../../assets/character
   return lib;
 }
 
+// Relax the free palm only after the authored contact samples have set
+// the actor's root height and timing. Store the rotations on the private
+// clip, so idle and aiming blend through the same keys at either end.
+function freeKnuckles(tpl, clip) {
+  const q = new THREE.Quaternion();
+  for (const track of clip.tracks) {
+    if (!/^(index|middle|ring|pinky|thumb)_0[123]_l\.quaternion$/.test(track.name)) continue;
+    const bone = tpl.gltf.scene.getObjectByName(track.name.split('.')[0]);
+    if (!bone) continue;
+    const keys = track.values;
+    for (let i = 0; i < keys.length; i += 4) {
+      q.fromArray(keys, i).slerp(bone.quaternion, .817).normalize().toArray(keys, i);
+    }
+  }
+}
+
 export function createCommando(tpl, lib, opts = {}) {
   fitTrousers(tpl);
   const h = createHumanoid(tpl, lib, opts); h._tpl = tpl;
   const clipBase = h.clip;
-  h.clip = (name) => { const c = clipBase(name); if (c && GROUND[name] != null) groundClip(tpl, name, c); return c; };
+  h.clip = (name) => {
+    const free = h.info.id === 'sniper' && !tpl._clipCache.has(name) &&
+      /^(crawl|crawl_idle|prone_turn_[lr]|go_prone|get_up)$/.test(name);
+    const c = clipBase(name);
+    if (c && GROUND[name] != null) groundClip(tpl, name, c);
+    if (c && free) freeKnuckles(tpl, c);
+    return c;
+  };
   const base = h.setAnim;
   h._animName = null; h._prone = false; h._acts = new Map(); h._queued = null;
   h.ownTransitions = true;   // go_prone / get_up handled here (unit-model does not insert them again)
@@ -206,6 +230,7 @@ export function equipCA(h, W, name, o = {}) {
   const n0 = h._post.length;
   const w = equip(h, W, name, o);
   if (!w || !LONG.has(name)) return w;
+  if (name === 'no4_sniper' && w.isMesh) w.geometry = tacticalNo4(w.geometry);
   // replace weapons.js' generic left-hand IK post with the rig (keeps its behaviour for non-aim holds)
   const ik = h._post.length > n0 ? h._post.splice(n0, 1)[0] : null;
   if (!h._caRig) {
@@ -357,7 +382,7 @@ function weaponPost(h, dt, ik) {
 const PS = { l: 1, r: 1 };   // palm-normal sign for UAL hands (palms face down in the bind T-pose; verified by probe)
 // bones the rig writes: restore the mixer's value first when the mixer skipped the write (static clips), so the rig never
 // accumulates on its own previous output (THREE.PropertyMixer only writes changed values)
-const RIG_BONES = ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'upperarm_r', 'lowerarm_r', 'hand_r', 'upperarm_l', 'lowerarm_l', 'hand_l'];
+const RIG_BONES = ['clavicle_l', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'upperarm_r', 'lowerarm_r', 'hand_r', 'upperarm_l', 'lowerarm_l', 'hand_l'];
 function rigBegin(h) {
   const m = h._rigMem || (h._rigMem = {});
   for (const n of RIG_BONES) { const b = h.bones[n], r = m[n]; if (r && b.quaternion.equals(r.post)) b.quaternion.copy(r.pre); m[n] = { pre: b.quaternion.clone(), post: null }; }
@@ -392,10 +417,10 @@ export function aimRig(h, wa = 1, Hm = null) {
   if (h.seatAim?.amount) Qw.copy(h.seatAim.rotation);
   const butt = s.butt ? s.butt.position.clone() : V(0, 0, -0.3);
   const gl0 = s.grip_l ? (w.userData._gl0 || (w.userData._gl0 = s.grip_l.position.clone())).clone() : null;
-  // the support hand may hold anywhere on the fore-end: from grip_l back to FORE_MIN (weapon-local z) - the rig picks the
-  // most forward point the left arm reaches after blading (real No.4 / harpoon holds sit 0.18-0.34 m ahead of the trigger)
-  const minimum = h._driverRig && h.weaponName === 'thompson' ? .185 : FORE_MIN[h.weaponName];
-  const zMin = gl0 ? Math.min(gl0.z, minimum ?? gl0.z - .12) : 0;
+  // Reach back along a long fore-end if necessary. The Driver's
+  // vertical handle has one seat. Sliding off it enters the drum.
+  const fixed = h._driverRig && h.weaponName === 'thompson';
+  const zMin = gl0 ? (fixed ? gl0.z : Math.min(gl0.z, FORE_MIN[h.weaponName] ?? gl0.z - .12)) : 0;
   const stock = h._shoulder && gl0 && s.butt && stockFor(h);
   if (stock) {
     if (h.seatAim && wa < .999) Hm = seatCarry(h);
@@ -466,6 +491,13 @@ export function aimRig(h, wa = 1, Hm = null) {
 }
 function blendRig(h, wa, Hm) {
   const B = h.bones, w = h.weapon, m = h._rigMem;
+  // Spend more of the existing blend on rolling the free palm and
+  // less hovering at the clip. Only the early No.4 shoulder retrieval
+  // changes. By mid-draw it has rejoined the normal sight trajectory.
+  if (h.weaponName === 'no4_sniper' && Hm && !h._lowKnee && !h.seatAim &&
+      h._home?.parent === B.spine_03 && wa < .52) {
+    wa *= .68 + .32 * THREE.MathUtils.smootherstep(wa, .31, .52);
+  }
   const local = relTo(B.spine_03, w);                     // shouldered gun relative to the (fully rigged) chest
   // Save the actual two wrist frames. A second, independent interpolation
   // of the gun and each arm leaves the rifle floating between the hands.
@@ -495,6 +527,15 @@ function blendRig(h, wa, Hm) {
     const slip = ease(wa,.145,.285) * (1-ease(t,0,.34));
     const out = V(-.117,0,-.009).applyQuaternion(wquat(B.spine_03)).multiplyScalar(slip);
     gun.setPosition(new THREE.Vector3().setFromMatrixPosition(gun).add(out));
+  }
+  if (packed && h.weaponName === 'no4_sniper') {
+    // Unclip the stock around the outside of the right brace. When
+    // stowed, the trigger is just 21 mm behind the face of the pack,
+    // too close to thread a whole palm between the wood and the bag.
+    const peel = ease(wa, .15, .235) * (1 - ease(wa, .53, .675));
+    const arc = V(-.135, 0, -.09).multiplyScalar(peel).applyQuaternion(wquat(B.spine_03));
+    gun.multiply(new THREE.Matrix4().makeRotationZ(.5 * peel));
+    gun.setPosition(arc.add(V().setFromMatrixPosition(gun)));
   }
   if (h._driverRig && packed) {
     const high = ease(t, .255, .475) * (1 - ease(t, .57, .78));
@@ -530,7 +571,8 @@ function blendRig(h, wa, Hm) {
       f * (1 - ease(wa, .74, 1)));
     const palm = wpos(c).lerp(dest, f);
     if (packed && !i) {
-      palm.addScaledVector(V(-.169,-.09,-.02).applyQuaternion(q), 4*f*(1-f));
+      const arc = V(h.weaponName === 'no4_sniper' ? -.19 : -.169, -.09, -.02);
+      palm.addScaledVector(arc.applyQuaternion(q), 4*f*(1-f));
       pole.addScaledVector(V(-.3,-.1,0).applyQuaternion(q), f*(1-ease(wa,.38,.7)));
     }
     if (h._driverRig && packed) {
@@ -541,6 +583,12 @@ function blendRig(h, wa, Hm) {
     }
     if (!i && elbow) pole.lerp(elbow, ease(wa, .18, .31));
     twoBoneIKPole(a, b, c, palm, pole, wquat(c).slerp(turn, f));
+    if (packed && h.weaponName === 'no4_sniper') {
+      if (!i) {
+        const stock = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(gun));
+        receiveStock(B, stock, f, 1 - ease(wa, .46, .70), false);
+      } else loosePalm(b, c, B['middle_01' + side], .75 * ease(f, 0, .15) * (1 - ease(f, .74, .995)));
+    }
   }
 }
 // put the palm point of hand s at `g` with world rotation q, elbow toward `pole`; returns palm error (m)

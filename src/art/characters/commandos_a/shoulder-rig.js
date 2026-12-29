@@ -14,11 +14,11 @@ const identity = new Quaternion();
 // the smaller tactical scope. The socket on the GLB stays put.
 export const STOCK = {
   no4_sniper: {
-    trigger: [-47, 5, -89], forearm: [54, -57, -77], support: 339, sight: [.095, -.198],
-    blade: 25, depth: .122, lift: -.008, room: .119, yaw: -12, roll: 22,
+    trigger: [-54, -16, -91], forearm: [54, -57, -77], support: 339, sight: [.095, -.198],
+    blade: 25, depth: .128, lift: -.008, room: .134, yaw: -12, roll: 22,
   },
   thompson: {
-    trigger: [-43, -55, -90], forearm: [74, -68, -95], support: 240, sight: [.080, -.221],
+    trigger: [-43, -55, -90], forearm: [74, -68, -99], support: 240, sight: [.080, -.221],
     blade: 11, depth: .130, lift: .017, room: .109, yaw: -20, roll: 34,
   },
   harpoon_gun: {
@@ -38,11 +38,46 @@ export function shoulderLandmarks(sk, eye) {
   const inverse = name => sk.boneInverses[sk.bones.findIndex(b => b.name === name)];
   const basis = name => new Quaternion().setFromRotationMatrix(inverse(name)).normalize();
   const joint = name => vec().setFromMatrixPosition(inverse(name).clone().invert());
+  const axis = side => {
+    const elbow = joint('lowerarm_' + side);
+    const arm = elbow.clone().sub(joint('upperarm_' + side));
+    const bend = arm.cross(joint('hand_' + side).sub(elbow)).normalize();
+    return [bend.clone().applyQuaternion(basis('upperarm_' + side)),
+      bend.applyQuaternion(basis('lowerarm_' + side))];
+  };
   return {
+    hinge: { l: axis('l'), r: axis('r') },
     head: basis('Head').invert(), neck: basis('neck_01').invert(), back: basis('spine_03'),
     eye: eye.clone().sub(joint('Head')),
     stem: joint('Head').sub(joint('neck_01')),
   };
+}
+
+// The two-bone solve positions the elbow but leaves both sleeves free to
+// spin around their own axes. Align the bind-pose hinge on each side of
+// that joint with the actual plane of the arm. Cancel each twist at the
+// next joint so the wrist position and pressure grip stay exactly put.
+function twist(axis, from, to) {
+  const sin = vec().crossVectors(from, to).dot(axis);
+  return new Quaternion().setFromAxisAngle(axis, Math.atan2(sin, from.dot(to)));
+}
+
+export function hingeArms(h) {
+  for (const side of ['r', 'l']) {
+    const b = h.bones;
+    const arm = b['upperarm_' + side], fore = b['lowerarm_' + side], hand = b['hand_' + side];
+    const [a, f] = h._shoulder.hinge[side];
+    const u = fore.position.clone().normalize(), v = hand.position.clone().normalize();
+    const n = vec().crossVectors(u, v.clone().applyQuaternion(fore.quaternion));
+    if (n.lengthSq() < 1e-6) continue;
+    const up = twist(u, a, n);
+    n.applyQuaternion(fore.quaternion.clone().invert());
+    const low = twist(v, f, n);
+    arm.quaternion.multiply(up);
+    fore.quaternion.premultiply(up.invert()).multiply(low);
+    hand.quaternion.premultiply(low.invert());
+    arm.updateMatrixWorld(true);
+  }
 }
 
 // Respect an already turned chest. Applying a fixed second turn to an
@@ -119,6 +154,11 @@ export function mountStock(h, stock, bore, gl0, zMin) {
   const forward = Z.clone().applyQuaternion(axis), left = X.clone().applyQuaternion(axis);
   const x = X.clone().applyQuaternion(bore), y = Y.clone().applyQuaternion(bore), z = Z.clone().applyQuaternion(bore);
   shoulders(h, stock, bore);
+  const rifle = stock === STOCK.no4_sniper;
+  // Let the support shoulder follow the fore-end forward. Leave room
+  // to tuck the elbow below the stock without a straight-arm lock.
+  if (rifle) rotWorld(b.clavicle_l, new Quaternion().setFromAxisAngle(y, -.435));
+  else if (stock === STOCK.thompson) rotWorld(b.clavicle_l, new Quaternion().setFromAxisAngle(y, -.49));
   const pocket = wpos(b.upperarm_r).lerp(wpos(b.clavicle_r), .09)
     .addScaledVector(z, stock.depth).addScaledVector(y, stock.lift - .005);
   if (h._driverRig) {
@@ -133,8 +173,17 @@ export function mountStock(h, stock, bore, gl0, zMin) {
   }
   // Allow the shooting shoulder to recoil without driving the receiver
   // into the neck or hood. Positive x is the soldier's left.
-  const room = wpos(b.neck_01).sub(pocket).dot(x);
+  const span = wpos(b.neck_01).sub(pocket);
+  const room = span.dot(x);
   pocket.addScaledVector(x, .8 * (room - stock.room));
+  if (stock === STOCK.no4_sniper) {
+    // The 40 mm butt plate bears on the high seam of the field jacket.
+    // Carry it out as the ribs roll under the gun in a reload, and back
+    // in as the clavicle lifts. Calibrated on the skinned shoulder seam.
+    const ribs = span.setFromMatrixPosition(b.spine_02.matrixWorld).sub(pocket).dot(x);
+    const rise = span.setFromMatrixPosition(b.clavicle_r.matrixWorld).sub(pocket).dot(y);
+    pocket.addScaledVector(x, clamp(.5 * ribs - .38 * rise - .090, -.012, .007));
+  }
   h.buttLift = stock.lift;
   const scale = w.scale.x || 1;
   const origin = pocket.clone().sub(s.butt.position.clone().multiplyScalar(scale).applyQuaternion(bore));
@@ -146,12 +195,12 @@ export function mountStock(h, stock, bore, gl0, zMin) {
     origin.copy(pocket).sub(s.butt.position.clone().multiplyScalar(scale).applyQuaternion(bore));
   }
 
-  // Project a sphere of radius arm length onto the fore-end. The 15 mm
-  // reserve at the elbow prevents a straight-arm lock. A continuous
+  // Project a sphere of radius arm length onto the fore-end. The elbow
+  // reserve prevents a straight-arm lock. A continuous
   // solution also removes the old ten-millimetre jumps between holds.
   const wrist = vec(...stock.forearm).multiplyScalar(.001);
   const shoulder = wpos(b.upperarm_l), elbow = wpos(b.lowerarm_l);
-  const radius = (shoulder.distanceTo(elbow) + elbow.distanceTo(wpos(b.hand_l)) - .015) / scale;
+  const radius = (shoulder.distanceTo(elbow) + elbow.distanceTo(wpos(b.hand_l)) - (rifle ? .063 : .015)) / scale;
   const p = shoulder.sub(origin).applyQuaternion(bore.clone().invert()).divideScalar(scale).sub(wrist);
   const reach = p.z + Math.sqrt(Math.max(0, radius * radius - p.x * p.x - p.y * p.y));
   h.gripZ = clamp(reach, zMin, gl0.z);
@@ -165,14 +214,16 @@ export function mountStock(h, stock, bore, gl0, zMin) {
   cheek(h, stock, bore);
 
   const rq = handQuat(b, 'r', 1, z.clone().multiplyScalar(.55).addScaledVector(y, -.8), x);
-  const rp = pocket.clone().addScaledVector(left, -.45).addScaledVector(up, -.3).addScaledVector(forward, -.1);
+  const rp = pocket.clone().addScaledVector(left, -.45).addScaledVector(up, rifle ? -.145 : -.3).addScaledVector(forward, -.1);
   const trigger = w.localToWorld(vec(...stock.trigger).multiplyScalar(.001));
   h.ikErrR = twoBoneIKPole(b.upperarm_r, b.lowerarm_r, b.hand_r, trigger, rp, rq);
   const grip = w.localToWorld(vec(gl0.x, gl0.y - .012, h.gripZ));
   const lq = handQuat(b, 'l', 1, z.clone().multiplyScalar(.7).addScaledVector(x, -.7), y);
-  const lp = (h._aimClip || h._animName) === 'kneel_shoot' ? wpos(b.calf_l).addScaledVector(up, -.3) :
+  const lp = rifle ? grip.clone().addScaledVector(y, -.65).addScaledVector(x, -.095).addScaledVector(z, -.14) :
+    (h._aimClip || h._animName) === 'kneel_shoot' ? wpos(b.calf_l).addScaledVector(up, -.3) :
     grip.clone().addScaledVector(up, -.6).addScaledVector(left, .25).addScaledVector(forward, -.25);
   h.ikError = twoBoneIKPole(b.upperarm_l, b.lowerarm_l, b.hand_l, w.localToWorld(wrist), lp, lq);
+  if (rifle) hingeArms(h);
   h._gripLW = grip;
   h._twoHand = true;
 }

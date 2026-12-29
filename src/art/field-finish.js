@@ -64,7 +64,7 @@ export const fieldFinish = /* glsl */ `
       float arm = smoothstep(208.,291.,x);
       float elbow = bell((y-.75)/.049)*arm;
       float pinch = sin(.088*(x-mm.y+z*.32)+1.44*sin(.031*mm.y+.013*x));
-      float sleeveSeam = bell((z-22.-.64*max(x-371.,0.))/2.)*arm;
+      float sleeveSeam = fieldCut==0. ? bell((z-22.-.64*max(x-371.,0.))/2.)*arm : 0.;
       seam += (legEdge+cuff)*outer+sleeveSeam;
       sew = seam*smoothstep(-.5,.05,sin(mm.y*1.42+z*.9+x*.15))*fine;
       float creaseH = .52*wrinkle+.5*elbow*pinch+.23*press*fold+.21*shoulder*fold;
@@ -74,6 +74,43 @@ export const fieldFinish = /* glsl */ `
       diffuseColor.rgb += (.057*scuff+.044*sew)*vec3(1.,.87,.64);
       height += .00068*thread+.00035*grit+.0034*creaseH-.0011*seam+.0009*sew;
       roughnessFactor = mix(.86,.59,bib)-.18*thread+.14*grit+.21*(stain.b-.5)-.085*scuff;
+      // End of the woven sleeve on the issued uniform. In forearm
+      // coordinates the cuff hems sit at 266 across all five cuts.
+      // Keep the stitching locked to the cloth as the hand turns.
+      if (fieldCut!=0. && cloth>.5 && x>235. && y>.49) {
+        vec3 p = section(vec3(x,mm.yz),elbowRoot,wristRoot-elbowRoot);
+        float radial = length(p.yz);
+        float mask = smoothstep(-135.,-46.,p.x)*(1.-smoothstep(298.,330.,p.x))*
+          (1.-smoothstep(76.,112.,radial));
+        vec2 face = p.yz/max(1.,radial);
+        float h = p.x+.14*p.z-.035*p.y;
+        float style = sign(mm.x);
+        // Fold over the crook on flexion, pull up from the buttoned
+        // cuff. Two opposing biases leave an open lozenge at the point.
+        float bend = clamp(armBend,0.,1.);
+        float stress = .32+.68*bend;
+        float t = h-10.*face.x+6.*style;
+        float bight = t+(.65+.27*bend)*p.z-.35*p.y;
+        float pressed = bell((bight+43.)/11.)-.62*bell((bight+26.)/7.);
+        pressed += .84*bell((bight-25.)/13.)-.77*bell((bight-43.)/10.);
+        float pull = t-.44*p.z+.29*p.y;
+        float gather = bell((pull-93.)/19.)-.71*bell((pull-72.)/14.);
+        gather += .67*bell((t-163.+.46*p.z)/16.)-.52*bell((t-181.+.46*p.z)/7.);
+        float ridge = stress*(.68+.32*face.x)*pressed+.69*gather;
+        float cap = 1.-smoothstep(219.,235.,h);
+        float bound = bell((h-224.)/2.)+.67*bell((h-260.)/1.7);
+        float down = p.y+.36*p.z-8.+sin(.041*p.x);
+        float flange = bell(down/2.5)*(1.-smoothstep(-22.,15.,p.z))*cap;
+        float hems = bell((h-231.)/1.5)+bell((h-255.)/1.18);
+        float sewCuff = hems*smoothstep(-.5,.2,sin(43.*face.y+1.54*p.y))*fine;
+        float pile = (1.-cap)*(.38+.62*abs(face.y));
+        float stitch = flange*smoothstep(-.55,.38,sin(1.41*h))*fine + sewCuff;
+        float soft = mask*cap*ridge;
+        diffuseColor.rgb *= 1.+.28*soft-mask*(.28*flange+.21*bound+.12*pile);
+        diffuseColor.rgb += vec3(.055,.044,.029)*mask*stitch;
+        height += .0043*soft+mask*(.0009*stitch-.0015*flange-.0024*bound+.00084*pile);
+        roughnessFactor += mask*(.043*bound-.048*pile)-.053*soft;
+      }
       // Gathered trouser legs. A deep load fold, a shallower return
       // and short channels where the cloth compresses into webbing.
       if (fieldCut!=0. && fieldLayer>.4 && mm.y<390.) {

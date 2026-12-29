@@ -57,7 +57,10 @@ export function drawStock(h, gun, turn, t) {
   const w0 = -.5 * f + g - .5 * r, w1 = 1 - 2.5 * g + 1.5 * r;
   const w2 = .5 * f + 2 * g - 1.5 * r, w3 = .5 * r - .5 * g;
   const sample = j => (a[j] * w0 + b[j] * w1 + c[j] * w2 + d[j] * w3) * .001;
-  const offset = new Vector3(sample(0), sample(1), sample(2)).applyQuaternion(turn);
+  // The bottom corner of the rifle plate leads on an uphill shot.
+  // Seat after the turn. t is already eased on approach and release.
+  const sweep = h.weaponName === 'no4_sniper' ? .07 * Math.sqrt(1 - t) * t ** 12 : 0;
+  const offset = new Vector3(sample(0) - sweep, sample(1), sample(2)).applyQuaternion(turn);
   gun.setPosition(offset.add(new Vector3().setFromMatrixPosition(gun)));
   const rotation = new Vector3(sample(3), sample(4), sample(5));
   const angle = rotation.length();
