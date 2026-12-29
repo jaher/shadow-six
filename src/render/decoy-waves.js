@@ -18,6 +18,7 @@
  */
 import { reducedMotion } from './fx.js';
 import { RefractionPass } from './decoy-refraction.js';
+import { deviceGroundY } from '../art/device-ground.js';
 import { CONFIG } from '../config.js';
 
 /** The three shells of one pulse: start delay (s), share of the hearing radius they reach, strength of the bend. */
@@ -165,7 +166,7 @@ export class DecoyWaves {
     if (!s) s = this.slots.reduce((a, b) => (b.t0 < a.t0 ? b : a)); // the longest-quiet decoy's slot
     const w = this.world, now = w.time;
     s.t1 = s.live && now - s.t0 < WAVE_LIFE ? s.t0 : -Infinity; // (an overlapping earlier pulse keeps going)
-    const gy = (typeof w.groundY === 'function' ? w.groundY(x, z) || 0 : 0) + (typeof w.grid?.elevAt === 'function' ? w.grid.elevAt(x, z) || 0 : 0);
+    const gy = deviceGroundY.call(w,x,z);
     Object.assign(s, { src, x, z, R, cx: x, cy: gy + WAVE_CENTRE_H, cz: z, live: true, t0: now });
     s.visible = false; // (shown by update())
     return s;

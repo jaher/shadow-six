@@ -39,6 +39,7 @@ uniform vec2 uBand;        // view-plane radii (m) that hold a shell
 uniform vec4 uRing[${SHELLS}];     // radius, softness, bend (m), phase
 uniform float uAge;
 uniform float uGap;
+uniform float uPerspective; // zero in tactical, otherwise metres to screen angle
 uniform float uLens;       // brightness change per unit of squeeze / stretch (a few %: zero-mean)
 
 vec3 unproject( vec2 uv, float dz ) {
@@ -48,8 +49,23 @@ vec3 unproject( vec2 uv, float dz ) {
 
 void main() {
   vec3 p = unproject( vUv, texture2D( tDepth, vUv ).r );
-  vec2 rel = p.xy - uCentre.xy;
+  vec3 delta = p - uCentre;
+  vec2 rel = delta.xy;
   float d = length( rel );
+  // Orthographic rays are parallel. In the field use the distance to
+  // the sight ray. A nearby beep reaches the observer first, so let
+  // the trailing shimmer follow the actual surface beyond the eye.
+  bool perspective = uPerspective > 0.;
+  float reach = 0.;
+  if ( perspective ) {
+    vec3 ray = normalize( p );
+    reach = clamp( dot( ray, uCentre ), 0., length( p ) );
+    vec3 tangent = ray * reach - uCentre;
+    float depth = smoothstep( .0, 1.4, length( uCentre ) - uBand.x );
+    vec3 ripple = mix( delta, tangent, depth );
+    d = length( ripple );
+    rel = ripple.xy;
+  }
   if ( d < uBand.x || d > uBand.y ) discard;
   float ang = atan( rel.y, rel.x );
   float shift = 0.0, strain = 0.0;
@@ -70,12 +86,19 @@ void main() {
   vec2 dir = rel / max( d, 1e-4 );
   // (outward, with a little swirl across it that drifts with the front: the shimmer of hot air)
   vec2 off = ( dir + vec2( -dir.y, dir.x ) * 0.25 * sin( d * 3.1 - uAge * 14.0 + ang * 3.0 ) ) * shift;
+  // The old metre-to-UV factor can fold a whole fence into a
+  // single wave in first person. Saturate angular deflection smoothly.
+  if ( perspective ) {
+    float angle = uPerspective / max( 1., reach );
+    off *= angle / (1. + 205. * angle * length( off ));
+  }
   vec2 uv2 = vUv - off * uPx;
   // something nearer than the shell is not bent: where the shifted sample lies on such a thing, keep the pixel's own
   vec3 p2 = unproject( uv2, texture2D( tDepth, uv2 ).r );
   float d2 = length( p2.xy - uCentre.xy );
   float front2 = uCentre.z + sqrt( max( uBand.y * uBand.y - d2 * d2, 0.0 ) );
-  if ( p2.z > front2 + 0.2 ) uv2 = vUv;
+  if ( perspective ? abs( p2.z - p.z ) > max( .10, -.05*p.z )
+                    : p2.z > front2 + 0.2 ) uv2 = vUv;
   vec4 c = texture2D( tScene, uv2 );
   // (the squeeze and the stretch focus a little: the bent air's own light, zero-mean)
   c.rgb *= 1.0 - uLens * clamp( strain, -1.5, 1.5 );
@@ -110,7 +133,7 @@ export class RefractionPass extends Pass {
     this.refract = new FullScreenQuad(mat(REFRACT_FS, {
       tScene: { value: null }, tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uPx: { value: new THREE.Vector2() },
       uCentre: { value: new THREE.Vector3() }, uBand: { value: new THREE.Vector2() },
-      uRing: { value: Array.from({ length: SHELLS }, () => new THREE.Vector4()) }, uAge: { value: 0 }, uGap: { value: GAP }, uLens: { value: 0.06 },
+      uRing: { value: Array.from({ length: SHELLS }, () => new THREE.Vector4()) }, uAge: { value: 0 }, uGap: { value: GAP }, uPerspective: { value: 0 }, uLens: { value: 0.06 },
     }));
     /** Draws this frame: 2 copies + one per decoy (tests / the report). */
     this.draws = 0;
@@ -178,7 +201,8 @@ export class RefractionPass extends Pass {
     U.tDepth.value = this.depthRT.texture;
     U.uInvProj.value.copy(cam.projectionMatrixInverse);
     U.uPx.value.set(0.5 * E[0], 0.5 * E[5]);
-    U.uLens.value = this.lens;
+    U.uPerspective.value = ortho ? 0 : .068;
+    U.uLens.value = this.lens * (ortho ? 1 : .22);
     if (warm) { // (every program drawn once: a shell on the middle of the screen, a few pixels)
       U.uCentre.value.set(0, 0, -50); U.uBand.value.set(0, 1e3); U.uAge.value = 0;
       for (let k = 0; k < SHELLS; k++) U.uRing.value[k].set(5, 1, 0.2, k);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deviceGroundY } from '../art/device-ground.js';
 import { waterColumn } from '../art/swim-pose.js';
 import { wreckShadows } from '../art/wreck-fit.js';
 
@@ -138,6 +139,24 @@ export class ContactShadows extends THREE.InstancedMesh {
     }
   }
 
+  // The decoy stays upright, even on a bank. Fit the contact to the
+  // terrain, not the base of the receiver. Split it into two overlapping
+  // pads and a diffuse skirt in the existing boot draw.
+  _radio(world, p, q, strength) {
+    if (!strength) return;
+    const side=ankle.set(1,0,0).applyQuaternion(q);
+    const dx=side.x, dz=side.z;
+    const a=deviceGroundY.call(world,p.x-.1*dx,p.z-.1*dz), b=deviceGroundY.call(world,p.x+.1*dx,p.z+.1*dz);
+    const c=deviceGroundY.call(world,p.x+.1*dz,p.z-.1*dx), d=deviceGroundY.call(world,p.x-.1*dz,p.z+.1*dx);
+    const y=deviceGroundY.call(world,p.x,p.z);
+    if (Math.max(a,b,c,d,y)-Math.min(a,b,c,d,y)>.14) return;
+    const xSlope=(b-a)/.2, zSlope=(d-c)/.2, surface=y+.011;
+    for (let i=-.049;i<=.049;i+=.098) {
+      this._stamp(p.x+i*dx,surface+i*xSlope,p.z+i*dz,dx,dz,.20,.173,.69*strength,xSlope,zSlope);
+    }
+    this._stamp(p.x,surface,p.z,dx,dz,.46,.39,.48*strength,xSlope,zSlope);
+  }
+
   update(world, followed, blend = 1, gesture = null) {
     this.count = 0;
     if (!world) return;
@@ -149,15 +168,22 @@ export class ContactShadows extends THREE.InstancedMesh {
     const focus = followed?.object3d?.position;
     if (focus) {
       for (const b of world.interactables ?? []) {
-        if (b.interactKind!=='bomb' || !b.placed || !b.object3d?.visible) continue;
+        const radio=b.interactKind==='decoy' && b.alive && !b.removed;
+        if ((!radio && (b.interactKind!=='bomb' || !b.placed)) || !b.object3d?.visible) continue;
         const { position, quaternion } = b.object3d;
         const d=position.distanceToSquared(focus);
-        if (d<36) this._parcel(position,quaternion,blend*(1-THREE.MathUtils.smoothstep(d,16,36)));
+        if (d>=36) continue;
+        const k=blend*(1-THREE.MathUtils.smoothstep(d,16,36));
+        if (radio) this._radio(world,position,quaternion,k);
+        else this._parcel(position,quaternion,k);
       }
       if (gesture?.item && gesture.carrying && gesture.touch > .89) {
         const { position, quaternion } = gesture.pose;
         const k=THREE.MathUtils.smoothstep(gesture.touch,.89,.99);
-        this._parcel(position,quaternion,blend*k*(.23+.77*gesture.open));
+        if (gesture.item==='decoy') {
+          const land=THREE.MathUtils.smoothstep(gesture.open,.52,.915);
+          this._radio(world,position,quaternion,blend*k*(.18+.82*land));
+        } else this._parcel(position,quaternion,blend*k*(.23+.77*gesture.open));
       }
       for (const unit of world.enemies) {
         const d = unit.object3d?.position.distanceToSquared(focus);

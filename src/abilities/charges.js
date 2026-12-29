@@ -20,6 +20,7 @@ import { applyExplosion } from './explosions.js';
 import { systemsOf } from './system.js';
 import { makeBearTrap } from '../art/bear-trap.js';
 import { makeCharge, makeMillsBomb } from '../art/demolition-charge.js';
+import { deviceGroundY } from '../art/device-ground.js';
 import { makeDecoy } from '../art/decoy.js';
 
 /** tan 30°: the steepest ground a placed charge is drawn lying on (Bomb.syncTransform). */
@@ -219,6 +220,10 @@ export class Decoy extends Interactable {
 
   onAdded(world) {
     systemsOf(world).decoys.add(this);
+  }
+
+  syncTransform(alpha = 1) {
+    super.syncTransform(alpha,deviceGroundY);
   }
 
   /** I: toggle beeping. The first pulse sounds at once, then every 1.5 s (§3.4, BEEP technique). */

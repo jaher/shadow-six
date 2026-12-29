@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–81 • 26–29 December 2026
+## Passes 27–82 • 26–29 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -698,6 +698,18 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 
 Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
 
+### The radio and firing switch • pass 82
+
+| Action | Map audit | What to check |
+| --- | --- | --- |
+| Green Beret, placement and recovery | 28 starting sets across the 31 maps. M16, M17 and E06 start without one. | M02 release 121 and return to inventory 338. M03 against the wall, boot height 0.24 m, snow and final device base 0.00 m. The forced prone stress pose rides up on the wall. The legal stance command moves the operator clear. Judge support with the normal standing placement. |
+| Radio toggle | The same 28 loadouts. Both campaigns use I. | M06 light at 123 while the hands are withdrawing. The button needs the free hand, so the fast toggle can precede thumb pressure. M02 has three toggles. Check the fence through the pulse at 192. |
+| Sapper, detonation | M06, M09, M11, M13, M14, M20, M21, E03, E04 and E06 start equipped. M19 has three remote charges in a crate and E07 has a charge and key in the pack. | M11, a planted charge 9.5 m away. Compare hand, key and blast at 78–86. The wrist follows the pressure. The wool cuff is stiff at full extension. Check the cold E07 pickup separately. |
+| Overlapping orders | Immediate pickup, another drop and another pickup on M02. Prone obstruction on E04, steep look on M06. | Compare M02 at 123, 162 and 219. The camera no longer jumps. Watch for a shadow change at the right palm, particularly at 157–158 and 253–254. The fingers start closing just as ownership passes. They should bear more weight. |
+
+Use `/workspace/graphics-proof/82-radio/` for the action frames and `wall/` for the extra low cameras. Repeat the near-plane check at the airfield when changing the grip. Compare the next trap close to a wall with its full reach out in the open. Retain the case shadow across both handoffs where possible.
+
+
 ### Hands in action • pass 81
 
 Count the original seats separately from pickups and scripted grants. Across 31 base maps and 140 starting seats the action inventory lists 42 commands. This pass covers six. The camera and tool pose can change while the accepted task, target and clock stay fixed.
@@ -802,8 +814,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Sapper placement and recovery | Reuse the Higgsfield [parcel](materials/sources/parcel77.png) and [palm](materials/sources/palm-seat77.png) studies. | 0 | 976.33 |
 | Sapper recovery and steep pitch | Reuse the [grip](materials/sources/palm-seat77.png) and [parcel](materials/sources/parcel77.png) studies. | 0 | 976.33 |
 | Syringe at the eye | [Higgsfield hand and thumb study](materials/sources/syringe-grip81.json) plus the field grip library. | 0 | 976.33 |
+| Radio and firing switch | [Key study](materials/sources/radio-key82.json) and [tuning panel](materials/sources/tuner82.json) with the existing palm and fibre references. | 0 | 976.33 |
 
 ### Shot rotation
+
+82 moves from the Sapper's M11 ignition to the Green Beret on M02, M06 and E04, then down to the snow at the M03 wall. Next inspect the Sapper at arm's length, a low control and retrieving equipment from a confined space.
 
 81 alternates M11 face and grenade, E04 airfield wire and throws, M03 live panel, M02 tunic at contact and E08 collar at night. Go next to a ground device, switch, two hands working together and an interrupted order.
 

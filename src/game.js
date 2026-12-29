@@ -98,6 +98,7 @@ import { quickSave, quickLoad, saveSlot, loadSlot, autoSave, snapshot, restoreWo
 import { probe as probeCone } from './ai/perception.js';
 import { mgMountFrame } from './render/mg-mount.js';
 import { groundParcel } from './art/charge-wrap.js';
+import { recordDecoy } from './render/eye-decoy.js';
 import { recordPlant } from './render/eye-plant.js';
 import { FieldCarry } from './render/field-eye.js';
 import { atShoulder, loweringSight, sightPoint } from './render/shoulder-sight.js';
@@ -148,6 +149,7 @@ export class Game {
     /** Single event bus for the whole game; every World uses it as world.events. */
     this.events = new EventBus();
     this.events.on('bomb:armed',recordPlant);
+    this.events.on('ability:end',recordDecoy);
     /** @type {World|null} */
     this.world = null;
     this.missionDef = null;

@@ -261,6 +261,19 @@ test('decoy refraction pass: the rectangle of a shell on screen; no work while n
   calls.length = 0;
   pass.render(renderer, null, rb);
   assert.equal(pass.draws, 4);
+  // Keep tactical gain, even after switching into a shell in first person.
+  const u = pass.refract.material.uniforms;
+  assert.equal(u.uPerspective.value, 0);
+  const lens = u.uLens.value;
+  eng.camera = new THREE.PerspectiveCamera(58, 16/9, .03, 300);
+  pass.render(renderer, null, rb);
+  assert.equal(pass.draws, 4);
+  assert.ok(u.uPerspective.value > 0 && u.uPerspective.value < .1);
+  assert.ok(u.uLens.value > 0 && u.uLens.value < .25 * lens);
+  eng.camera = cam;
+  pass.render(renderer, null, rb);
+  assert.equal(u.uPerspective.value, 0);
+  assert.equal(u.uLens.value, lens);
   // gain 0 (tests): nothing at all
   pass.gain = 0; calls.length = 0;
   pass.render(renderer, null, rb);

@@ -200,8 +200,9 @@ export function mountWinterRailDisplay(world, mission, terrain) {
   const bridge = mission.id === 'm04' && mission.structures.find(s => s.id === 'bridge_rail');
   const f = bridge && frame(bridge), previous = world.drawGroundY;
   const end = bridge && bearerEnd(mission.structures.find(s => s.id === 'siding_a').points, f);
-  const ground = (x,z) => {
-    let old = (previous ?? world.groundY)?.call(world,x,z) ?? 0;
+  const ground = (x,z,point=false) => {
+    const base = previous ?? (point && world.lyingY ? world.lyingY : world.groundY);
+    let old = base?.call(world,x,z,point) ?? 0;
     const dy = terrain?.trackDeltaAt?.(x,z);
     if (dy && Math.abs(old-terrain.heightAt(x,z)) < 0.001) old += dy;
     if (!bridge) return old;

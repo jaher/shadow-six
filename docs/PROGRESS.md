@@ -3694,3 +3694,31 @@ Council ratings on the indicated captures, out of ten. B is the starting build, 
 | Direction • L | 5 | 6 | 5 | 6 | 5 | 5 | 6 | 5 | — | 6 | 6 | 6 | 5 | 6 |
 | Direction • M and L | 5 | 6 | 5 | 6 | 5 | 5 | 6 | 6 | — | 6 | 7 | 6 | — | 6 |
 | Direction • W, T, R, S, U with L and M | 5 | 6 | 5 | 6 | 5 | 5 | 6 | 6 | — | 6 | 7 | 6 | 5 | 6 |
+
+## 2026-12-29: Campaign • first-person radio placement, recovery and detonator (master)
+
+M02 used to point at the fence while the radio appeared off screen. In M11 the Sapper was still pointing a pistol at the explosion. Show where the equipment goes, what the thumb presses and when the operator can lift the case.
+
+- **Previous release.** [822c410d](https://github.com/jaher/shadow-six/commit/822c410d) passed [CI 52600329975](https://github.com/jaher/shadow-six/actions/runs/52600329975) and [Pages 52600329948](https://github.com/jaher/shadow-six/actions/runs/52600329948) on master. The 197 served JavaScript files matched the local build, 16,096,837 bytes.
+- **Green Beret.** Use the same radio body, grille, tuning knob, whip and indicator in both hands and on the ground. Follow the real hand order through release, pickup, cancellation and an immediate second placement. The M02 reversal trial had 60.6°, 60.9° and 57.0° single-frame turns. Continuing the curve from the outgoing hands brought the three below 0.1° each. Limit the air distortion when looking from inside a sound wave. The tactical treatment stays unchanged.
+- **Support and reach.** At M03's starting wall the boot sample reached a 300 mm footing and raised the radio 240 mm. A downward ray through the case hit the snow at zero. Sample under the device for the grip, case, contact shadow and pulse. The case base now reads zero. A second, deliberately forced crawl tests the near plane with 125 mm of forward room. Normal stance commands reject that body pose and move the operator clear. In 942 recorded and stress poses the prone hand correction reduced cuts through the near plane from 56 to zero. On M06, looking up then picking up the set, the peak approach step fell from 7.54° to 4.73° at 60 Hz. The complete stroke peaks at 5.18° on return.
+- **Switches.** Fit the thumb to separate rockers on the Green Beret's control and the Sapper's firing switch. The wrist yields as the thumb presses. On M11 the wool wrist bend fell from 24.2° to 15.2°. The blast still follows the accepted detonation by 0.2 s. If the Green Beret toggles immediately on release, his indicator and pulse respond at once and the empty hands clear first.
+- **Cost.** Use the existing hand bakes and shared material detail. Warm the switch with the mission environment. In M11 two early frames fell from 41 and 39 ms to 30 and 27 ms. Across frames 74–166 on Chromium Low, 16.1 ms median both ways, 660 → 661 median calls, 1.703 → 1.701 million triangles, about 272 MiB of texture storage. Separate timings include a synchronous pixel read. The camera sees less geometry when it dips. A long Firefox capture and an E04 run also had slow intervals, so the captures are not a hardware speed comparison.
+- **Scope.** [Field notes](asset-ledger.md#the-radio-and-firing-switch--pass-82) cover all 31 loadouts, the extra stores and the remaining open-palm and shadow issues. No changes to commands, inventory, pulse timing, damage, detection, collision, routes or solutions. Both [key](materials/sources/radio-key82.json) and [case](materials/sources/tuner82.json) Higgsfield studies are documentation only. Balance 976.33 → 976.33, 0 billed.
+- **Verify.** 99 focused first-person tests passed. Check all 18 navigation grids, full solutions and E06 Easy, DGX1 Firefox and Chromium, served bytes and `tools/ci/check.sh` on the staged tree. Record final results in the commit. Asset version `20261229.18`.
+- Local proof in `/workspace/graphics-proof/82-radio/` including the M03 wall, trial strips, M02 snow, M06 woodland, E04 airfield and M11 desert. See `/workspace/zoom-clips/shadow-six-82-m11-detonator.mp4`. Use the same command ticks and starting view. The new first-person gestures intentionally move the camera.
+
+Independent reviews, out of ten. A was the first carry, C still had a cut cuff and a late switch. The combined trials correct prone reach, thumb contact and reversals. The additional wall and steep-look checks above followed this review. No audio score.
+
+| Review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Impact |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Image • control | 4 | 5 | 5 | 5 | 5 | 3 | 2 | 3 | — | 3 | 5 | 5 | 6 | 4 |
+| Image • A | 4 | 5 | 5 | 5 | 5 | 3 | 6 | 5 | — | 5 | 5 | 5 | 5 | 5 |
+| Image • C | 5 | 6 | 5 | 6 | 5 | 6 | 5 | 5 | — | 5 | 5 | 6 | 6 | 5 |
+| Image • combined | 5 | 6 | 6 | 6 | 5 | 6 | 7 | 6 | — | 6 | 6 | 6 | 6 | 6 |
+| Motion • control | 5 | 6 | 6 | 5 | 6 | 3 | 2 | 3 | — | 3 | 5 | 6 | 7 | 4 |
+| Motion • C | 6 | 7 | 6 | 6 | 6 | 7 | 6 | 6 | — | 6 | 7 | 7 | 6 | 6 |
+| Motion • combined | 6 | 7 | 6 | 6 | 6 | 7 | 7 | 6 | — | 7 | 8 | 7 | 6 | 7 |
+| Direction • control | 4 | 5 | 5 | 5 | 5 | 3 | 1 | 2 | — | 3 | 4 | 5 | 5 | 3 |
+| Direction • C | 5 | 6 | 5 | 6 | 5 | 6 | 5 | 4 | — | 5 | 7 | 6 | 4 | 5 |
+| Direction • combined | 5 | 6 | 6 | 6 | 5 | 6 | 7 | 6 | — | 6 | 7 | 6 | 4 | 6 |

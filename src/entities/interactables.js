@@ -130,8 +130,8 @@ export class Interactable extends Entity {
     this._pulseT = 0;
   }
 
-  syncTransform(alpha) {
-    if (this.dynamic) super.syncTransform(alpha);
+  syncTransform(alpha, surface) {
+    if (this.dynamic) super.syncTransform(alpha, surface);
   }
 
   /** Player-facing name ("Relay station", "Radio mast"): an explicit label, else the humanized structure variant/type; never a raw id. */

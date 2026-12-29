@@ -8,6 +8,7 @@ import { heldItem } from '../../src/render/field-eye.js';
 import { assert, test } from './lib.mjs';
 
 const shown = {
+  decoyDrop:'decoy',
   knife:'knife', sniper:'no4_sniper', harpoon:'harpoon_gun', smg:'thompson',
   rifle:'lee_enfield', beretta:'beretta', syringe:'syringe', cutters:'wire_cutters',
   timeBomb:'time_bomb', remoteBomb:'remote_bomb', grenade:'mills_bomb',

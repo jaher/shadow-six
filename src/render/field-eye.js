@@ -4,7 +4,9 @@ import { setPointer } from '../art/charge-wrap.js';
 import { EyeShears } from './eye-shears.js';
 import { EyeThrow } from './eye-throw.js';
 import { EyeStrike } from './eye-strike.js';
-import { braceParcel, parcelGrasp } from './eye-plant.js';
+import { EyeActivator, prepareActivator, prepareDecoy } from './eye-decoy.js';
+import { parcelGrasp } from './eye-palm.js';
+import { braceParcel } from './eye-plant.js';
 import { armLimit } from '../engine/shoulder.js';
 import { shotTargetHeight } from '../abilities/common.js';
 import * as THREE from 'three';
@@ -192,9 +194,11 @@ const personal = {
   colt1911:'pistol', walther_p38:'pistol', beretta:'beretta',
   knife:'knife', syringe:'lethalInjection', wire_cutters:'wireCutters',
   time_bomb:'timeBomb', remote_bomb:'remoteBomb', mills_bomb:'grenade',
-  stone:'stones', cig_pack:'cigarettes'
+  stone:'stones', cig_pack:'cigarettes', decoy:'decoy'
 };
-const props = { cutters:'wire_cutters', grenade:'mills_bomb', stone:'stone', cigarettes:'cig_pack' };
+const props = { decoyDrop:'decoy', cutters:'wire_cutters', grenade:'mills_bomb', stone:'stone', cigarettes:'cig_pack' };
+const parcel = item => item==='time_bomb' || item==='remote_bomb' || item==='decoy';
+const remote = item => item==='decoy_activator' || item==='detonator';
 const guns = new Set(['lee_enfield','no4_sniper','thompson','harpoon_gun','colt1911','walther_p38','beretta']);
 
 export function heldItem(u) {
@@ -277,6 +281,7 @@ export class FieldCarry extends EyeStage {
     this.strike = new EyeStrike();
     this.throwing = new EyeThrow();
     this.cutting = new EyeShears();
+    this.activator = new EyeActivator();
     this.current = null;
     this.level = 0;
     this.aim = 0;
@@ -289,18 +294,22 @@ export class FieldCarry extends EyeStage {
     this.parts.set(fit, part);
     // Both charges share a seating surface. Fit it once, draw the
     // timer or the radio and detonator from the live prop library.
-    const key = item === 'remote_bomb' ? 'time_bomb' : item;
+    const key = parcel(item) ? 'time_bomb' : remote(item) ? 'cig_pack' : item;
     part.loading = loadSightHands(new URL('eye-'+key+'.glb',assets).href).then(({hands,gun,landmarks}) => {
       if (this.dead) { hands.dispose(); gun.dispose(); return; }
-      if (item !== fit) forearm(hands);
-      if (guns.has(item)) part.edges=cuffEdges(hands);
-      part.weapon = eyeProp(item,gun) || sightRifle(gun,item);
-      part.gloves = displaySightHands(null,hands,landmarks);
-      part.gloves.scale.setScalar(.001);
-      if (item==='time_bomb' || item==='remote_bomb') {
-        parcelGrasp(part);
-        part.weapon.getObjectByName('Bound parcel').receiveShadow=true;
-        part.gloves.receiveShadow=true;
+      if (remote(item)) prepareActivator(part,hands,gun,landmarks,item);
+      else if (item==='decoy') prepareDecoy(part,hands,gun,landmarks);
+      else {
+        if (item !== fit) forearm(hands);
+        if (guns.has(item)) part.edges=cuffEdges(hands);
+        part.weapon = eyeProp(item,gun) || sightRifle(gun,item);
+        part.gloves = displaySightHands(null,hands,landmarks);
+        part.gloves.scale.setScalar(.001);
+        if (item==='time_bomb' || item==='remote_bomb') {
+          parcelGrasp(part);
+          part.weapon.getObjectByName('Bound parcel').receiveShadow=true;
+          part.gloves.receiveShadow=true;
+        }
       }
       part.motion = new THREE.Group();
       part.motion.add(part.weapon,part.gloves);
@@ -313,16 +322,40 @@ export class FieldCarry extends EyeStage {
   // the length of the zoom to link on drivers with background compiles.
   prime(arm, camera) {
     const u = arm.unit, { renderer:gl, scene } = this.R;
-    if (!arm.wantEye || u.role !== 'sapper' || !scene || !u.inventory) return;
-    const item = u.has('timeBomb') ? 'time_bomb' : u.has('remoteBomb') ? 'remote_bomb' : null;
-    if (!item || this.parts.has(item) || !gl?.compile) return;
-    this.prepare(item,item);
-    const part = this.parts.get(item);
+    if (!arm.wantEye || !scene || !u.inventory || !gl?.compile) return;
+    if (u.role!=='sapper') return;
+    if (u.has('timeBomb')) this.link(arm,camera,'time_bomb',scene);
+    else if (u.has('remoteBomb')) this.link(arm,camera,'remote_bomb',scene);
+  }
+
+  // Q and B are timed but I and A are instant. Have the small control
+  // ready before the order so the thumb can travel in time with the cue.
+  primeControl(arm,camera) {
+    const u=arm.unit, { renderer:gl, scene }=this.R;
+    if (!arm.wantEye || !scene || !u.inventory || !gl?.compile) return;
+    if (u.role==='greenberet' && (u.has('decoy') || u.has('decoyActivator'))) {
+      this.link(arm,camera,'decoy',scene);
+      this.link(arm,camera,'decoy_activator',this.scene);
+    }
+    if (u.role==='sapper' && (u.has('detonator') || u.has('remoteBomb')))
+      this.link(arm,camera,'detonator',this.scene);
+  }
+
+  link(arm,camera,item,scene) {
+    const fit=fitKey(item,arm.unit);
+    if (this.parts.has(fit)) return;
+    this.prepare(item,fit);
+    const part = this.parts.get(fit);
     part.loading.then(() => {
       if (this.dead || !part.motion || arm !== this.host || !arm.wantEye) return;
       // Compile for the current HDR world pass, not the sRGB canvas.
       // A resize or quality switch can replace the composer during I/O.
-      const buffer = this.R.composer?.readBuffer;
+      const gl = this.R.renderer;
+      // On first zoom the eye has not been painted yet. Compile with
+      // the actual reflection probe to avoid linking a second program
+      // on the two frames in which the switch has to respond.
+      if (scene===this.scene) scene.environment=this.R.scene.environment;
+      const buffer = scene!==this.scene && this.R.composer?.readBuffer;
       if (gl.getRenderTarget()) return;
       try {
         if (buffer) gl.setRenderTarget(buffer);
@@ -401,8 +434,10 @@ export class FieldCarry extends EyeStage {
     // Sample the recoveries too. A new timed command wins selection
     // immediately, while the outgoing fingers still finish their motion.
     const action = u.currentActionId;
+    const press = this.activator.sample(arm);
     let want;
-    if (arm.plant?.item) want = arm.plant.visible ? arm.plant.item : null;
+    if (press) want = press;
+    else if (arm.plant?.item && !(action && arm.plant.done)) want = arm.plant.visible ? arm.plant.item : null;
     else if (!action) want = strike || thrown || cutting || heldItem(u);
     else if (action === 'cutters' && cutting) want = cutting;
     else if (action === strike) want = strike;
@@ -410,20 +445,22 @@ export class FieldCarry extends EyeStage {
     else want = heldItem(u);
     const key = fitKey(want,u);
     this.prime(arm,view.camera);
+    this.primeControl(arm,view.camera);
     if (arm.wantEye || arm.eye) this.prepare(want,key);
     const ready = want === 'no4_sniper' ? no4 : this.parts.get(key)?.motion;
     const target = !view.bulletCam?.mix && arm.eye > 0 && ready ? want : null;
     if (this.current !== target) {
-      this.level = Math.max(0,this.level-dt/.115);
+      this.level = Math.max(0,this.level-dt/(press ? .042 : .115));
       if (!this.level) this.current=target;
     }
-    if (this.current && this.current===target) this.level=Math.min(1,this.level+dt/.204);
+    if (this.current && this.current===target) this.level=Math.min(1,this.level+dt/(press ? .081 : .204));
     const up = guns.has(want) && !!(u.currentActionId || u.readyTool);
     this.aim = THREE.MathUtils.clamp(this.aim+(up ? dt : -dt)/.21,0,1);
     arm.held = this.current;
     // Assign by the *drawn* item. A spent grenade or pressed syringe
     // must not briefly refill between the release and the next draw.
-    this.gesture = this.current === 'knife' || this.current === 'syringe' ? this.strike
+    this.gesture = remote(this.current) ? this.activator
+      : this.current === 'knife' || this.current === 'syringe' ? this.strike
       : this.current === 'wire_cutters' ? this.cutting
       : this.current && this.current === this.throwing.def?.item && this.throwing.arm === arm
         ? this.throwing : null;
@@ -463,7 +500,7 @@ export class FieldCarry extends EyeStage {
   // sides of the transfer. Keep other views on the regular eye stage.
   ground(view,scene) {
     const arm=view.shoulder;
-    if (arm?.eye!==1 || (arm.held!=='time_bomb' && arm.held!=='remote_bomb')) return;
+    if (arm?.eye!==1 || !parcel(arm.held)) return;
     return this.draw(view,scene);
   }
 
@@ -512,7 +549,15 @@ export class FieldCarry extends EyeStage {
       ready.position.set(.227,-.293+life,-.158);
       ready.lookAt(-.048,.583,.238);
       ready.rotateZ(-.109);
-    } else if (arm.held==='time_bomb' || arm.held==='remote_bomb') {
+    } else if (remote(arm.held)) {
+      ready.position.set(.135,.093+life,-.337);
+      ready.lookAt(.115,-.062,.553);
+      ready.rotateZ(.105);
+    } else if (arm.held==='decoy') {
+      ready.position.set(.123,.343+life,-.399);
+      ready.lookAt(.002,.047,.434);
+      ready.rotateZ(.048);
+    } else if (parcel(arm.held)) {
       ready.position.set(.168,.476+life,-.425);
       ready.lookAt(.046,.016,.455);
       ready.rotateZ(.124);

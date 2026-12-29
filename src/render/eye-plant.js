@@ -2,16 +2,27 @@
 // then match the visible parcel to the transform the simulation hands over.
 // Nothing in this module advances, cancels or creates an order.
 import { MathUtils, Quaternion, Vector3 } from 'three';
+import { DECOY_PALM, decoyPose, decoyTransfer } from './eye-decoy.js';
 import { chargeProp } from '../art/unit-anim-map.js';
 import { placementPose, placementEye } from './eye-placement.js';
 
 const { smoothstep: ease, lerp, clamp } = MathUtils;
 const up = new Vector3(0,1,0);
-const centre = new Vector3(0,-.01,.05);
+const chargeCentre = new Vector3(0,-.01,.05);
 const turn = new Quaternion().setFromAxisAngle(up,Math.PI);
 const right = new Vector3(1,0,0), work = new Vector3();
 const ray = new Vector3(), end = new Vector3(), inverse = new Quaternion();
 const spot = () => ({ position: new Vector3(), quaternion: new Quaternion() });
+
+// Ramp the turn in and out over a fifth of the stroke. A short
+// smoothstep alone swung the lens through more than seven degrees
+// in a single tick when reaching down from a skyward view.
+function bow(t) {
+  const u=clamp(t/.85,0,1);
+  if (u<.2) return u*u/.32;
+  if (u>.8) return 1-(1-u)*(1-u)/.32;
+  return (u-.1)/.8;
+}
 
 // An early cancel next to an older charge is not a handoff. Key the
 // synchronous event to the actual timed task, not to a map coordinate.
@@ -28,7 +39,8 @@ export class PlantGesture {
     this.clear();
   }
   clear() {
-    this.task = this.bomb = this.item = null;
+    this.reversal = null;
+    this.record = this.task = this.bomb = this.item = null;
     this.pick = this.passed = false;
     this.bend = this.touch = this.open = this.away = 0;
     this.low = this.workPitch = 0;
@@ -44,21 +56,35 @@ export class PlantGesture {
     }
     const task = u.currentAction, id = u.currentActionId;
     const now = arm.poseTime ?? u.world?.time ?? 0;
-    if (task && task !== this.task && this.item) this.clear();
-    const item = task && chargeProp(id, u.currentActionTarget);
+    const rec = decoyTransfer(u);
+    const item = rec?.item || (task && chargeProp(id, u.currentActionTarget));
     // In a bunker, the route, kneel and retreat are one long task. Use
     // only its hand interval, even if the save resumed halfway through.
     const local = item ? task.t - (task.handStart ?? 0) : -1;
     const duration = task?.handDuration ?? task?.dur;
     if (item && local >= 0 && local < duration - 1e-9 &&
-        placementPose(this.pose,u,id,u.currentActionTarget)) {
+        (rec ? decoyPose(this.pose,u,rec.entity)
+           : placementPose(this.pose,u,id,u.currentActionTarget))) {
       if (this.task !== task) {
+        // Q and H can follow one another on successive ticks. The view
+        // and fingers may already be at the receiver, even if the transfer
+        // itself fell between two draws. Keep the pose while reversing.
+        const reverse = rec && this.record?.passed && rec.pick !== this.pick &&
+          (!rec.pick || this.record.entity === rec.entity);
+        const start = reverse && {
+          bend:this.bend, open:this.open, away:this.away,
+          touch:this.touch*(1-ease(this.away,.28,1))
+        };
         this.clear();
-        const pick = id === 'takeCharge';
-        const bomb = pick ? u.currentActionTarget : null;
+        this.reversal = start;
+        this.record = rec;
+        const pick = rec ? rec.pick : id === 'takeCharge';
+        const bomb = pick ? rec?.entity || u.currentActionTarget : null;
         // Either short end can lead. Bias the ambiguous broadside case
         // towards the same end on the way back, even with a small orbit.
-        const arc = Math.PI - (pick ? bomb.heading : u.heading) - arm.yaw;
+        // The radio faces forward in the grip. The charge sits across it.
+        const arc = rec ? Math.PI + 2*Math.atan2(this.pose.quaternion.y,this.pose.quaternion.w) - arm.yaw
+          : Math.PI - (pick ? bomb.heading : u.heading) - arm.yaw;
         const side = Math.cos(arc);
         this.flip = pick && bomb === this.previous && Math.abs(side) < .22
           ? this.previousFlip : side < -.035;
@@ -72,6 +98,8 @@ export class PlantGesture {
       const lag = Math.max(0,(u.world?.time ?? now) - now);
       this.poseAt(clamp((local-lag)/duration,0,1),0);
     } else if (this.item) {
+      // Keep the outgoing hands until they are out of frame. Another
+      // order may already be running as ownership changes.
       if (!this.done) {
         this.done = true;
         this.returned = now;
@@ -79,25 +107,40 @@ export class PlantGesture {
         this.lastTouch = this.touch;
         this.lastOpen = this.open;
         this.lastAway = this.away;
-        if (!this.pick) {
+        if (this.record) {
+          this.passed = this.record.passed;
+          if (this.passed) {
+            this.bomb = this.previous = this.record.entity;
+            this.previousFlip = this.flip;
+            this.returned = this.record.at;
+          }
+        } else if (!this.pick) {
           const event = releases.get(this.task);
           if (event) {
             this.bomb = this.previous = event.bomb;
             this.previousFlip = this.flip;
             this.returned = event.at;
           }
+          this.passed = !!this.bomb;
+        } else {
+          this.passed = !!this.bomb?.taken;
         }
-        this.passed = this.pick ? !!this.bomb?.taken : !!this.bomb;
       }
       const elapsed = Math.max(0, now-this.returned);
       const release = this.passed && !this.pick;
-      const span = release ? .67 : .32;
+      const transfer = this.record && this.pick && this.passed;
+      const span = release ? .67 : transfer ? .76 : .32;
       // Finish lowering before clearing the end selection. Otherwise
       // a broadside pickup can flip the dial 180° on its last frame.
       this.stowing = elapsed >= span;
       if (this.stowing && arm.held !== this.item) return this.clear();
       if (release) {
         this.poseAt(1,elapsed);
+      } else if (transfer) {
+        this.bend = 1-ease(elapsed,.133,.692);
+        this.touch = 1-ease(elapsed,.205,.625);
+        this.open = .915*(1-ease(elapsed,0,.222));
+        this.away = 0;
       } else if (this.pick && this.passed && this.task.t >= (this.task.handStart ?? 0) + (this.task.handDuration ?? this.task.dur) - 1e-9) {
         this.poseAt(1+elapsed/(this.task.handDuration ?? this.task.dur),0);
       } else {
@@ -110,7 +153,27 @@ export class PlantGesture {
     }
   }
   poseAt(s, elapsed) {
-    if (this.pick) {
+    if (this.record) {
+      const from = this.reversal;
+      // The world owns a device right up to the pickup tick. Curl
+      // around it here, finish the grasp before lifting on recovery.
+      if (this.pick) {
+        this.bend = lerp(from?.bend ?? 0,1,bow(s));
+        this.touch = lerp(from?.touch ?? 0,1,ease(s,.03,.61));
+        const clear = from?.away ?? 1;
+        // Even an immediate reversal carries some momentum outwards
+        // as the weight transfers to the ground. Breathe through the
+        // change of direction before closing on the same case again.
+        const lift = .087*(1-clear)*ease(s,0,.24);
+        this.away = (clear+lift)*(1-ease(s,.16,.68));
+        this.open = lerp(from?.open ?? 1,.915,ease(s,from ? .21 : .59,1));
+      } else {
+        this.bend = lerp(from?.bend ?? 0,1,ease(s,.03,.76))*(1-ease(elapsed,.08,.67));
+        this.touch = lerp(from?.touch ?? 0,1,ease(s,.18,.69));
+        this.open = (from?.open ?? 0)*(1-ease(s,0,.31)) + ease(s,.65,.985);
+        this.away = ease(elapsed,0,.32);
+      }
+    } else if (this.pick) {
       this.bend = ease(s,0,.48)*(1-ease(s,.62,1.18));
       this.touch = ease(s,.04,.42)*(1-ease(s,.67,1.18));
       this.open = 1-ease(s,.5,.685);
@@ -123,7 +186,7 @@ export class PlantGesture {
     }
   }
   get carrying() {
-    return this.pick ? !!this.bomb?.taken : !(this.done && this.passed);
+    return this.pick ? (this.record ? this.passed : !!this.bomb?.taken) : !(this.done && this.passed);
   }
   get visible() {
     return this.item && !this.stowing && !(this.done && this.passed && !this.pick && this.away===1);
@@ -148,13 +211,15 @@ export class PlantGesture {
     return lerp(pitch, this.workPitch, k);
   }
   seat(eye, camera, part) {
-    const c = placementEye(this.contact,camera,this.pose);
+    const centre = this.record ? DECOY_PALM : chargeCentre;
+    const c = placementEye(this.contact,camera,this.pose,!this.record);
+    if (this.record) c.position.add(centre);
     const k = this.touch;
     if (this.flip) {
       c.position.sub(centre).applyQuaternion(turn).add(centre);
       c.quaternion.premultiply(turn);
       part.weapon.quaternion.copy(turn);
-      part.weapon.position.z=.1;
+      part.weapon.position.z=centre.z*2;
     }
     // A camera lerp swings straight through the package. Blend the ray
     // to the palm separately from the turn of the wrists around it.
@@ -181,72 +246,6 @@ export class PlantGesture {
   }
 }
 
-export function parcelGrasp(part) {
-  const mat=part.gloves.material, shade=mat.onBeforeCompile;
-  const controls = part.palms = new Vector3();
-  mat.customProgramCacheKey = ()=>'carry-palm-release';
-  mat.onBeforeCompile = function(shader,renderer) {
-    shade.call(this,shader,renderer);
-    shader.uniforms.settle = { value:controls };
-    shader.vertexShader = 'uniform vec3 settle;\n'+shader.vertexShader
-      // Baked palm occlusion includes the parcel. Return diffuse sky
-      // gradually as the fingers slide free. Keep the folds under the cuff.
-      .replace('openSky=faceDir.w;',`
-        float sky = cloth.w < .08 ? .86*smoothstep(.15,.79,settle.y) : 0.;
-        openSky=mix(faceDir.w, .76+.24*faceDir.w,sky);
-      `)
-      .replace('#include <defaultnormal_vertex>',`
-        float side = sign(position.x);
-        float loose = settle.y + side*.08*settle.y*(1.-settle.y)*(1.-smoothstep(.25,.48,settle.y));
-        float pull = settle.z - side*.52*settle.z*(1.-settle.z);
-        vec3 base = vec3(116.*side,-40.,-93.);
-        float arm = dot(position-base,vec3(.39*side,-.37,-.84));
-        float elbow = smoothstep(-28.,45.,arm);
-        float land = smoothstep(.61,.915,settle.y);
-        float freeHand = smoothstep(.915,1.,settle.y);
-        float turn = .725*land + .275*freeHand;
-        float leave = smoothstep(.0,.6,pull);
-        float roll = side*(.73+1.01*leave)*turn*(1.-.9*smoothstep(-14.,158.,arm));
-        float palm = smoothstep(-49.,-21.,position.z);
-        // Keep the thumb pad together, bending through its web. The
-        // palm faces the viewer while the weight passes to the ground.
-        float thumb = (1.-smoothstep(-41.,-20.,position.z))*smoothstep(-18.,16.,position.y);
-        float cup = .30*turn*thumb;
-        float load = .35*turn + .47*leave;
-        float curl = -.67*load*smoothstep(0.,89.,position.z);
-        mat2 brace = mat2(cos(cup),sin(cup),-sin(cup),cos(cup));
-        mat2 release = mat2(cos(curl),sin(curl),-sin(curl),cos(curl));
-        float pitch = (1.03*settle.x-.22*pull)*elbow;
-        mat2 hinge = mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch));
-        mat2 twist = mat2(cos(roll),sin(roll),-sin(roll),cos(roll));
-        objectNormal.yz = release*brace*objectNormal.yz;
-        objectNormal.xy = twist*objectNormal.xy;
-        objectNormal.yz = hinge*objectNormal.yz;
-        #include <defaultnormal_vertex>`)
-      .replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        vec2 c = vec2(-26.,-61.);
-        transformed.yz = brace*(transformed.yz-c)+c;
-        vec2 knuckle = vec2(-19.,16.);
-        transformed.yz = release*(transformed.yz-knuckle)+knuckle;
-        transformed.x += (transformed.x - side*111.)*palm*pull*.17;
-        transformed -= base;
-        transformed.xy = twist*transformed.xy;
-        transformed.yz = hinge*transformed.yz;
-        transformed += base;
-        // Slide under the straps, rounding the padded lower corner.
-        // The hand keeps light pressure on the side as the wrist turns.
-        float slide = smoothstep(0.,.48,loose);
-        float strap = .79*smoothstep(.01,.06,slide)*(1.-smoothstep(.445,.60,slide));
-        float edge = 1.5707963*smoothstep(.46,.63,settle.y);
-        float span = 82.*slide + 13.*sin(edge) + (11.9-4.2*land)*land;
-        float rise = 14.*(1.-cos(edge)) - strap + 62.*land;
-        transformed += vec3(side*(span + 6.3*freeHand + 22.*leave),
-          rise + 28.*freeHand + 83.*pull,-23.*slide - 5.*freeHand - 446.*pull);
-`);
-  };
-}
-
 // With the head only 305 mm off the ground, the standing carry would
 // sink through the floor during the draw and the return. Tuck the
 // elbows and bring the whole parcel closer until the actual reach
@@ -266,7 +265,11 @@ export function braceParcel(eye,part,arm) {
   part.palms.x = Math.max(part.palms.x, low*ease(elbow,.05,.74));
   const extend = ease(reach,.02,.24);
   const side = lerp(.055,.16,extend)*ease(look,.27,.80);
-  ray.set(.333*down-side,.14+.27*down,.155).applyQuaternion(eye.quaternion);
+  // Fold the receiver in centrally during a low draw. Let the
+  // elbow swing out before bringing the aerial into view.
+  const radio=arm.held==='decoy';
+  ray.set((radio ? .028 : .333)*down-side,
+    (radio ? .079 : .14)+(radio ? .244 : .27)*down,radio ? .088 : .155).applyQuaternion(eye.quaternion);
   eye.position.addScaledVector(ray,-tuck);
 
   // Let the player look down past the parcel. At a steep angle
@@ -275,7 +278,7 @@ export function braceParcel(eye,part,arm) {
   const draw = lerp(.056,.023,extend)*ease(look,.42,1.17);
   eye.rotateX(-Math.max(0,look-.12)*hold+near*(1-fold)*tuck);
   const reachBack = (task?.away || 0)*hold*ease(-look,.3,1.05);
-  eye.translateY(-.042*fold*tuck-.15*reachBack);
+  eye.translateY(-(radio ? .030 : .042)*fold*tuck-.15*reachBack);
   // Leave room for the cuff during the crouch. This term vanishes
   // when either stance settles and never changes the contact pose.
   const crouch = .345*(1-low)*ease(look,.5,1.3);
@@ -289,5 +292,16 @@ export function braceParcel(eye,part,arm) {
     const travel = slide*lerp(.29,.245,extend);
     ray.set(-slide*lerp(.168,.212,extend)*ease(look,.7,1.32),travel*Math.sin(pitch),-travel*Math.cos(pitch));
     eye.position.add(ray.applyQuaternion(eye.quaternion));
+  }
+  if (radio) {
+    // Pass the aerial to the right of the lens on a steep look down.
+    // Empty palms reach around the opposite side before taking the load.
+    // Both corrections vanish as the load lands and the grip seats.
+    const empty = task?.away || 0;
+    const carry = tuck*(1-ease(empty,0,.45));
+    const steep = ease(look,.32,1.11);
+    const out = .125*steep+.253*down*Math.max(fold,steep);
+    eye.translateX(-carry*out + .72*empty*tuck*ease(-look,.32,1));
+    eye.translateZ(.019*carry*steep-.04*empty*tuck);
   }
 }
