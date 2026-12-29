@@ -36,6 +36,8 @@ import { BoneGuard, StickyGuard, capturePose, mixPose } from './pose-blend.js';
 import { proneGround, PRONE_CLIP } from './prone-ground.js';
 import { impactPose } from './impact-pose.js';
 import { releaseWeapon } from './fallen-weapon.js';
+import { restoreStock, recoverStock, disposeStock } from './stock-recovery.js';
+import { releasePack, restPack } from './pack-ground.js';
 import { restOnGround, settlePull, corpseGround, warmCorpse, CORPSE_BONES } from './corpse-ground.js';
 import { turnStep } from './turn-step.js';
 import { stairGait, stairGround, stairStep, rampGround, shelfGait } from './stair-gait.js';
@@ -460,7 +462,7 @@ export class UnitModel {
     this._cgBones = undefined; this._cgSigArr = undefined; this._cgLat = undefined; this._cgK = undefined;
     this._cgCache = undefined; this._tp = undefined; this._carryOn = undefined; this._tst = undefined;
     this._tstDt = undefined; this._gait = undefined; this._legLag = undefined; this._sway = undefined;
-    this._lastBodyW = undefined; this._lc = undefined;
+    this._lastBodyW = undefined; this._lc = undefined; this._pressedPack = 0; this._kitCarry = undefined;
     this.ready = real.ready.then(() => this._onReady());
   }
 
@@ -743,6 +745,10 @@ export class UnitModel {
     if (unit) this.unit = unit;
     if (this.fallback) { this.fallback.update(dt); return; }
     const R = this.real;
+    if (this._kitCarry?.active) restoreStock(this);
+    // A second hit can end a nonfatal fall before the rising clip finishes.
+    // The next pose belongs to the body solver, including its neck limits.
+    if (this._br && this.unit?.alive === false) this._br = null;
     if (R.inner && this.unit?.alive !== false && (this.unit?.blastReact || this._br)) this._blastReact(this.unit);
     // standing / walking in the water: on the bed under it, not on its surface (art/swim-pose.js)
     if (R.inner && this.unit) wadeOffset(this, this.unit);
@@ -810,6 +816,7 @@ export class UnitModel {
     }
     if (this._shot && dt > 0 && (this._shot.left -= dt) <= 0) { const nx = this._shot.next; this._shot = null; if (nx) this.setAnim(nx[0], nx[1]); }
     if (R.inner && this.unit && (this._upName || this.unit._animOverride?.walked)) this._upperLayer();
+    if (this._pressedPack) releasePack(this);
     this._guard.restore();
     if (R.inner && this.opts.role === 'sniper') this._aimRifle(dt);
     let stepped = R.update(dt);
@@ -872,6 +879,12 @@ export class UnitModel {
     }
     if (contact) stepped = this._contactPose(contact) || stepped;
     if (this._impulse && u) stepped = impactPose(this, u) || stepped;
+    if ((u?.state === 'dead' || this._br || this.clip === 'stand_up') &&
+        R.inner?.uniform?.kit?.[0] && !tst && !this._carryOn && !this._blend) {
+      const ground = this._lyingGround();
+      stepped = restPack(this, ground) || stepped;
+      if ((this._br?.clip || this.clip) === 'stand_up') stepped = recoverStock(this, ground) || stepped;
+    }
     if (R.inner?._wpost && u) stepped = releaseWeapon(this, u, contact) || stepped;
     if (stepped || !this._mwValid || !this._mw.equals(root.matrix)) {
       baseUpdateMW.call(root, true);
@@ -926,6 +939,18 @@ export class UnitModel {
     return true;
   }
 
+  _lyingGround() {
+    const u = this.unit;
+    if (!u || u.vehicle) return null;
+    const g = u.world?.grid, t = g?.terrainAt ? g.terrainAt(u.x, u.z) : null;
+    const c = (t === WATER_CODES[0] || t === WATER_CODES[1]) && g.worldToCell ? g.worldToCell(u.x, u.z) : null;
+    const deck = c && g.inBounds(c.i, c.j) && (g.bridge?.[g.idx(c.i, c.j)] || (g.elev?.[g.idx(c.i, c.j)] || 0) > 0.05);
+    if ((c && !deck) || u.underwater || u.swimming) return null; // (on a bridge over the river: laid on its deck)
+    // (one ground function per world: the pass keeps its ground lattice while it is the same)
+    if (this._cgWorld !== u.world || this._cgWorldGY !== (u.world?.lyingY || u.world?.groundY)) { this._cgWorld = u.world; this._cgWorldGY = u.world?.lyingY || u.world?.groundY; this._cgGround = corpseGround(u); }
+    return this._cgGround;
+  }
+
   /**
    * A dead man's drawn body laid on the drawn ground (art/corpse-ground.js: the trunk onto it, the head, arms and legs
    * turned onto it) — not in the water (a body there floats; on a bridge's deck over it, yes). The result is reused while the pose under it does not
@@ -935,13 +960,7 @@ export class UnitModel {
   _restCorpse(writer, k = 1) {
     const u = this.unit, B = this.real?.inner?.bones;
     if (!u || !B || this.dog || u.vehicle) return false;
-    const g = u.world?.grid, t = g?.terrainAt ? g.terrainAt(u.x, u.z) : null;
-    const c = (t === WATER_CODES[0] || t === WATER_CODES[1]) && g.worldToCell ? g.worldToCell(u.x, u.z) : null;
-    const deck = c && g.inBounds(c.i, c.j) && (g.bridge?.[g.idx(c.i, c.j)] || (g.elev?.[g.idx(c.i, c.j)] || 0) > 0.05);
-    if ((c && !deck) || u.underwater || u.swimming) return false; // (on a bridge over the river: laid on its deck)
-    // (one ground function per world: the pass keeps its ground lattice while it is the same)
-    if (this._cgWorld !== u.world || this._cgWorldGY !== (u.world?.lyingY || u.world?.groundY)) { this._cgWorld = u.world; this._cgWorldGY = u.world?.lyingY || u.world?.groundY; this._cgGround = corpseGround(u); }
-    const ground = this._cgGround;
+    const ground = this._lyingGround();
     if (!ground) return false;
     const list = this._cgBones || (this._cgBones = CORPSE_BONES.map((n) => B[n]).filter(Boolean));
     const root = this.root, sig = this._cgSigArr || (this._cgSigArr = new Float64Array(list.length * 7 + 7));
@@ -1178,6 +1197,8 @@ export class UnitModel {
     }
     // lean-off envelope: out fast, back slowly
     const env = k < 0.25 ? k / 0.25 : 1 - (k - 0.25) / 0.75;
+    // Give the supporting arm time to clear the returning sling.
+    this._br.plant = clip === 'die' ? MathUtils.smoothstep(up-t,0,.27) : 0;
     const off = br.off * Math.max(0, env) * (br.kind === 'flinch' ? 0.3 : 1);
     this.root.position.x += br.dx * off; this.root.position.z += br.dz * off;
   }
@@ -1195,7 +1216,7 @@ export class UnitModel {
 
   setLOD(px) { this.real.setLOD(px); }
 
-  dispose() { this.real.dispose(); this.fallback?.dispose?.(); }
+  dispose() { if (this._kitCarry) disposeStock(this); this.real.dispose(); this.fallback?.dispose?.(); }
 }
 
 // Called on the pose change only. Use a low sight line to detect visual

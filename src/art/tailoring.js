@@ -41,7 +41,11 @@ export const sculptBeret = /* glsl */ `
   bulk += torso*(1.-_mask.y-_mask.x)*.009;
   float hemFold = crease(position);
   bulk += _mask.y*.005*hemFold*(bell((position.y-1.33)/.084)+bell((position.y-.58)/.085));
-  transformed += normal*bulk;
+  // The rear yoke, padded braces and packed shovel already fit the
+  // haversack. Taper the chest expansion under its contact panel.
+  float packSeat = smoothstep(1.22,1.30,position.y)*(1.-smoothstep(1.64,1.70,position.y))*
+    (1.-smoothstep(.105,.145,ax))*(1.-smoothstep(-.09,-.06,position.z));
+  transformed += normal*(bulk*(1.-packSeat));
 `;
 
 // The original mesh has a broken cap edge. Continue the fabric down the upper

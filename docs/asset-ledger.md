@@ -528,6 +528,23 @@ A discarded front extension raised the prone torso by up to 40 mm. Preserve the 
 
 Controls and final frames are in `~/placement-audit-screenshots/stitch62high{m02,m03,m11,m15,m16}` and `stitch62lowfold{m02,m03,m11}`. Use `fit62high`, `fit62low` and `dgxfit62low` for the original M02 start and `/workspace/graphics-proof/62-outfit/` for the paired gallery.
 
+### Load and recovery • pass 63
+
+Of 130 cast models, 120 are human. Four use the affected field pack. Burns wears a different kit. The [construction study](materials/README.md#pass-63--pack-and-sling) informed the curve and compression. Record each contact in world metres against the local surface, including the bridge deck. For the brace tests use the original, medium, distant and subdivided bodies.
+
+| Wearer | Matched view and measurement | Still open |
+| --- | --- | --- |
+| Sniper | M02 on his back and rising. The pack and No.4 now clear both the coat and snow in the side view. M11 checks the strap against the same uniform on sand. | His right hand brushes the pack while retrieving the rifle in 20 poses. Inspect wrist rotation in the crawl. |
+| Sapper | M03, the case rests on its pockets. The drop used to put the pack 191 mm into the ground. | Stiff bottom corners and a short front fold. |
+| Green Beret | M03 and M15. The shovel limits compression to 2.5% of the pack depth. The M03 hold clears the surface by 7.4 mm. | A fingertip can dip 10 mm on a lateral impact. Check the arch of the back against the rigid shovel. |
+| Driver | M11 overhead and at sand level. The medical case and the slung Thompson rise with the back. | Both long guns are still hidden by the original fall before they return on standing. Review the sling through that whole interval. |
+
+Check the [folded straps](../tests/unit/pack-webbing.test.mjs) and [support and release](../tests/unit/pack-ground.test.mjs). A sweep of 12,960 strap poses kept the load attached. A separate 960-pose survey found no change to the 63,360 original bone transforms. Each pair adds 440 triangles to the native high body, 104 at each lower budget and 1,760 after close subdivision. Both ground marks share the existing contact pass.
+
+Across 3,440 simulated blast frames in four directions, the lowest pack point remained 5.2 mm clear. Of 1,728 high-detail pack and wearer triangle checks, none crossed. A second sweep over level ground, a slope and a rise found 1.1 mm minimum clearance across 7,344 timed frames. This measures packs. On some face-down falls, other cloth still brushes the ground by 24 mm and boot tips by 11 mm. Reject the rigid neck, the lifted stock and the first arm correction with 46 contacts in 730 recovery frames. The revised rise has zero such contacts with the stock at least 8 mm clear and sling stays at least 2 mm clear.
+
+M15 Low shoulder in a fold-sized Chromium viewport went from 52.9 to 51.8 fps at 788 calls, 3,024,234 to 3,027,754 triangles and an estimated 620 MiB of textures. M03 High tactical held 307 calls and 433 MiB at 1,988,399 to 1,988,815 triangles. These are short desktop measurements. See `/workspace/graphics-proof/63-pack/` for controlled poses and the game cameras.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -586,8 +603,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Winter light | Reused wind crust, wind slab, gable drift, river ice and roof thaw. One included winter railway study for the track comparison. | 0 | 976.33 |
 | Winter railways | Reuse the winter railway study from pass 60. Add the freight axle and dockyard tank engine. Three receipts at zero credits. | 0 | 976.33 |
 | Smock and gaiters | Two included Higgsfield studies of a turned hem, wool roll and web anklets. | 0 | 976.33 |
+| Load and recovery | One included ground study. Reused field kit and engineers. | 0 | 976.33 |
 
 ### Shot rotation
+
+63 compares the M11 Driver’s case and weapon, M03 packs, M15 shoulder straps and the M02 recovery. Next follow the rifle hand through movement and the two slings through the fall. Then compare the boot sole and the craft at the waterline.
 
 62 follows the M02 Sniper, M03 drop, M11 dry cuff, M15 Green Beret and M16 crew. Next check four packs in the run, attack and blast recovery, then the shape of the boots and the Sniper’s hands.
 

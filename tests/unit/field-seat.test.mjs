@@ -27,6 +27,12 @@ test('No. 4 field grip keeps the ten pads seated on the stock and clear of the g
     for(let i=0;i<20;i++)h.update(1/60);
     h.object.updateMatrixWorld(true);
     const left=peopleCurves.remaining, body=h.parts.LOD0, original=body.geometry;
+    const raw=original.attributes.position.count, source=h.rifleGrip.source;
+    assert.equal(original.userData.wearerVertices,source);
+    assert.ok(raw>source,'the issued braces are missing');
+    function checkBraces(slots) {
+      assert.ok(slots.array.subarray(source,raw).every(id=>id===0),'webbing bound to a fingertip');
+    }
     try {
       let full;
       for(const room of [88000, 0]) {
@@ -35,6 +41,17 @@ test('No. 4 field grip keeps the ten pads seated on the stock and clear of the g
         const count=body.geometry.index.count;
         if (room) full=count;
         else assert.ok(count<full*.5,'selective fit must stay below half a full body');
+        const slots=body.geometry.attributes.stockSlot;
+        checkBraces(slots);
+        if (room) {
+          // Pressure entries on subdivided edges follow the new raw
+          // vertex list. Check all IDs, including the first edge.
+          const first=body.skeleton.bones.length*4;
+          h.rifleGrip.ids.forEach((id,i)=>{
+            const at=id<source ? id : id+raw-source;
+            assert.equal(slots.getX(at),first+i);
+          });
+        }
         checkContacts(h,body);
         showPortrait(h,id,false);
         assert.equal(body.geometry,original);
@@ -42,8 +59,9 @@ test('No. 4 field grip keeps the ten pads seated on the stock and clear of the g
       }
       showPortrait(h,id,true,false,false,true);
       const small=body.geometry.attributes.stockSlot;
-      assert.equal(small.count,h.rifleGrip.source);
-      assert.equal(small.array.filter(Boolean).length,h.rifleGrip.ids.filter(i=>i<small.count).length);
+      assert.equal(small.count,raw);
+      checkBraces(small);
+      assert.equal(small.array.filter(Boolean).length,h.rifleGrip.ids.filter(i=>i<source).length);
       assert.ok(!original.attributes.stockSlot,'never write into a shared tactical mesh');
     } finally {
       showPortrait(h,id,false);

@@ -222,3 +222,9 @@ Use the [anklet](sources/field-gaiter.png) and [smock](sources/field-smock.png) 
 
 - Let the wool gather over the stiff webbing and compress at the opening. Tuck the tongue behind the lower edge through the crawl.
 - Follow the rear seam, doubled hem and muted green, lichen and umber strokes. Retain the working vent and the front contact point in prone. The brush marks and stitch relief use the existing fibre map and coordinates on the undeformed coat.
+
+## Pass 63 · Pack and sling
+
+The [ground study](sources/haversack-rest.png) and its [Higgsfield receipt](sources/haversack-rest.json) show the compressed roll, curved shoulder strap and sling tension as the wearer gets up. Reuse the [field kit](sources/service-kit.png) and [engineers](sources/engineers.png) for the stowed gear. The new image is a construction reference only. The original 2,155,930 bytes stay outside the web build. One included study, 0 credits charged, balance unchanged at 976.33.
+
+Curve the folded braces over the inside of the pack and bury the ends under the smock. Give the sides and ends room in the existing fabric coordinates. Keep the rifle seated on its own sling through the rise.

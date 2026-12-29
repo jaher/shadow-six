@@ -49,11 +49,17 @@ export function extendGrip(matrix,table,carry) {
 // A passing shot keeps only the original vertices. On a head-only
 // budget, pass the full map to the selective edge splitter instead.
 export function gripSlots(mesh,source,table,count=source.attributes.position.count+source.index.count) {
-  if (!table || source.attributes.position.count!==table.source) return;
+  const raw=source.attributes.position.count;
+  const body=source.userData?.wearerVertices ?? raw;
+  if (!table || body!==table.source || body>raw) return;
+  // Sewn braces follow all original vertices and triangles. The palm
+  // IDs stay put, but curvedMesh now starts its edge midpoints later.
+  const offset=raw-body;
   const ids=new Uint16Array(count);
   const first=mesh.skeleton.bones.length*4;
   for(let i=0;i<table.ids.length;i++) {
-    const k=table.ids[i];
+    const vertex=table.ids[i];
+    const k=vertex<body ? vertex : vertex+offset;
     if (k<count) ids[k]=first+i;
   }
   return ids;

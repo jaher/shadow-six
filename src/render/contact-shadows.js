@@ -62,15 +62,39 @@ export class ContactShadows extends THREE.InstancedMesh {
       dx / length, dz / length, .59, .34, .86 * weight * fade, (atToe - atHeel) / length);
   }
 
+  // A man knocked backwards lands well behind the standing footprint.
+  // Follow the load where the cloth compresses, using the same deck,
+  // snow and step heights as the body. Both stamps share the boot batch.
+  _pack(model, fade) {
+    const pack = model.real?.inner?.uniform?.kit[0], ground = model._cgGround;
+    if (!pack || !ground || !fade) return 0;
+    const e = pack.matrixWorld.elements, length = Math.hypot(e[4],e[6]);
+    if (length < .25) return 0;
+    const dx = e[4]/length, dz = e[6]/length;
+    const x = e[12]+.06*dx, z = e[14]+.06*dz, y = ground(x,z);
+    const weight = THREE.MathUtils.smoothstep(model._pressedPack,0,.025)
+      * (1 - THREE.MathUtils.smoothstep(e[13]-y,.29,.48));
+    if (!weight) return 0;
+    const a = ground(x-.19*dx,z-.19*dz), b = ground(x+.19*dx,z+.19*dz);
+    const c = ground(x+.16*dz,z-.16*dx), d = ground(x-.16*dz,z+.16*dx);
+    if (Math.max(a,b,c,d,y)-Math.min(a,b,c,d,y) > .17) return 0;
+    const along = (b-a)/.38, across = (d-c)/.32;
+    this._stamp(x,y+.013,z,dx,dz,.87,.74,.81*weight*fade,along,across);
+    this._stamp(x-.34*dx,y-.34*along+.014,z-.34*dz,dx,dz,1.19,.79,.43*weight*fade,along,across);
+    return weight;
+  }
+
   _unit(world, unit, bootFade, fade = 1) {
     const pos = unit.object3d?.position;
-    if (!pos || !unit.alive || unit.hidden || unit.buried || unit.vehicle || unit.carriedBy || unit._ladder ||
+    if (!pos || (!unit.alive && unit.state !== 'dead') || unit.hidden || unit.buried || unit.vehicle || unit.carriedBy || unit._ladder ||
         unit.underwater || !unit.object3d.visible || waterColumn(world, pos.x, pos.z)) return;
+    const resting = unit.model?._pressedPack ? this._pack(unit.model, fade) : 0;
+    if (!unit.alive) return;
     const dx = Math.cos(unit.heading), dz = Math.sin(unit.heading);
     const road = world.shelfRoadAt?.(pos.x, pos.z, pos.y);
     const slope = road ? road(pos.x+.5*dx, pos.z+.5*dz) - road(pos.x-.5*dx, pos.z-.5*dz) : 0;
     const cross = road ? road(pos.x-.5*dz, pos.z+.5*dx) - road(pos.x+.5*dz, pos.z-.5*dx) : 0;
-    this._stamp(pos.x, pos.y + .018, pos.z, dx, dz, unit.isLow ? 1.85 : 1.05, .8, .52 * fade, slope, cross);
+    if (resting < 1) this._stamp(pos.x, pos.y + .018, pos.z, dx, dz, unit.isLow ? 1.85 : 1.05, .8, .52 * fade * (1-resting), slope, cross);
     const bones = bootFade && !unit.isLow && unit.model?.real?.inner?.bones;
     if (bones && world.groundY) {
       this._boot(world, pos, bones.ball_l, bones.foot_l, bootFade);
