@@ -261,10 +261,14 @@ function freePalm(h, guard, bore = h.weapon.matrixWorld, amount = 1) {
 function releasePalm(h, guard, pose, phase) {
   const amount = MathUtils.smoothstep(phase, .515, .655) * (1 - MathUtils.smoothstep(phase, .884, .995));
   const receiving = MathUtils.smoothstep(phase, .09, .295) * (1 - MathUtils.smoothstep(phase, .53, .679));
+  // Open the free thumb before the fore-end arrives. Under the first
+  // knuckle it otherwise folds into the heel on the crawl stroke.
+  const liftThumb = .23 * MathUtils.smoothstep(phase, .028, .096) *
+    (1 - MathUtils.smoothstep(phase, .123, .205));
   const rising = h._clipName === 'get_up';
   const free = rising && MathUtils.smoothstep(phase, .003, .077) *
     (1 - MathUtils.smoothstep(phase, .66, .836));
-  if (!amount && !receiving && !free) return;
+  if (!amount && !receiving && !free && !liftThumb) return;
   if (!h._freeDigits) {
     const sk = h.parts.LOD0.skeleton;
     const bind = b => sk.boneInverses[sk.bones.indexOf(b)];
@@ -277,7 +281,8 @@ function releasePalm(h, guard, pose, phase) {
     }
   }
   for (const { bone, rest, loosen, support } of h._freeDigits) {
-    const w = support ? receiving * .817 : amount * loosen;
+    let w = support ? receiving * .817 : amount * loosen;
+    if (liftThumb && support && bone.name.startsWith('thumb_')) w += liftThumb;
     if (!w) continue;
     guard.touch(bone);
     bone.quaternion.slerp(rest, w);

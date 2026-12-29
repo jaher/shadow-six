@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–57 • 26–28 December 2026
+## Passes 27–67 • 26–29 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -587,6 +587,41 @@ A High run on the M11 Driver produced ten rejected uploads from the Three.js com
 
 The controlled samples use real game textures, the GPU encoder and the renderer. The adjacent mission frames check normal play and carry separate timings. No material retouching, extra image tier or runtime shader. This does not certify every driver or prove the file behind the original M11 error.
 
+### M11 support wrist • pass 67
+
+The thumb web, wrist, rifle and sight have different constraints. At the original M11 camera, frame 285 in the 180 Hz sequence, the bent wrist looked broken even with the pads seated. Fit the heel once when loading the Sniper’s pressure pose, transform its normals and retain the existing contact patches. As the arm extends, share sleeve reach between shoulder and cuff. Release the free thumb before the wood crosses its palm.
+
+| Captured fit | Bend between the measured wrist segments | Peak departure from the cuff-to-palm line | Visible reach |
+|---|---:|---:|---:|
+| 5520a4c1 | 26.8° | 10.1 mm | 35.14 mm |
+| First | 6.4° | 2.6 mm | 34.76 mm |
+| Second | 7.3° | 3.1 mm | 34.74 mm |
+
+Keep the second fit. The small increase over the first in centre deviation preserves the heel's fullness and softens the shelf under the thumb. The line is a diagnostic for this view. It is not an anatomical limit. Cross-check with the existing Higgsfield [palm](materials/sources/palm55.json), [sleeve](materials/sources/prone-sleeve.json) and [foregrip](materials/sources/vertical-foregrip.json) studies. No new art or credits. Check the real [No. 4 and No. 32 sight](https://www.awm.gov.au/collection/C304234) when judging wood, cheekpiece and receiver scale.
+
+- Only the Sniper uses this hand palette. Check the high and fold-size M02 burst, M11 transfer and M16 Driver control. View `/workspace/graphics-proof/67-wrist/evolution.jpg` for the original, both attempts and reference. See `/workspace/graphics-proof/67-wrist/index.html` for the wider shots and costs.
+- The CPU check mirrors the hand deformation on the original and dense surfaces at 180, 60, 30 and 24 Hz. It found no contact faults among 544 sampled transfer poses. All ten intended pads stayed on the stock. The broader 360-sample interruption check found clean contact on the 157 pressure poses, with existing contacts before seating, including thumb, rifle and sleeve. Revisit the rushed upward swing, trigger hand, generic Marine and diver harpoons and pistol grips. The Driver uses a different solver.
+- Movement, damage, detection, kit ownership and mission geometry stay unchanged. Grade all moving hands and their sleeves separately from the held pose.
+
+### Open field reviews • 29 December
+
+Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
+
+| Area | Starting evidence and next check |
+|---|---|
+| Backpacks, shoulders and casualties | M11 Driver sitting 2.4 s into a survivable blast had 81 mm under his seat. Check the belt case, sling, kit ground contact and adjoining actors. Verify after moving, interruption and death separately. Probe individual limbs as well as minimum body height. |
+| Trousers, ankles and flex | Follow the Green Beret’s seat and thighs and the two cuffs over the boot at full extension. Check the smock and gaiter studies against all 120 human rigs. Inspect load, cloth and tendon changes at the elbow and knee. |
+| Stacked logs and rural fences | Inspect bark, cut rings, checking, fasteners, local moss, snow and support points. Compare split timber and rural paling. Retain military mesh where the perimeter guards a base. |
+| Rolling stock and aircraft | Start at E04. Check the shunter, wheels and tracks against the winter studies. Separate drawn, moving and destroyed models. Check canopy, skin joints, bearings, silhouette, scale and markings of every aircraft. |
+| Explosions and impact | Inspect flash, reflected light, dust, fragments and fire through the remaining scorch. Match physical arrival to reaction, weapon drop and sound. Listen to the shot, alarm, occlusion, breathing and ambient bed individually and in the mix. |
+| Sea, river and pond | Separate open-water swell, current and sheltered reflection. Check ripples, wetted waterline, shallow depth, disturbance and boat contact in motion with the river foam and ice studies. |
+| Trees, undergrowth and soil | Inspect roots against raised lawns, angular crown edges at close range and seasonal masks. Compare soil, road and bank joins including M08 and M10 from below. Keep the visual shoulder distinct from the navigation boundary. |
+| Buildings and castles | Audit individual panes, wall returns, lintels, rain stains, shutter hinges and light behind openings. Check battlements, tower and gate silhouettes, mortar depth, ivy, snow and torch contact up close and at range. |
+| Whole campaign | Rotate through 31 maps. Check the README, overlays and mission objectives against the game. Keep the gallery local and include rejections and actual timing. |
+
+TREEGEN-STEER-20261229-0816 • Use [TreeGen Studio](https://github.com/SamG-Coder/ProcThreeTree/releases/tag/v2.31.0) as a reference. Evaluate each species and its normal-map orientation. Test seasonal PBR bakes against upward snow load, wet-side moss, drought and char masks. Carry gusts through trunk, branches, twigs and leaves in the colour and shadow passes. Compare silhouettes and shadow motion through each LOD boundary. Check for visible cards, stale shadows, haloes and shimmer. Verify rights and attribution before importing any source or asset. No TreeGen code or textures imported here.
+
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -651,6 +686,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Texture uploads | Reuse existing material library for timing checks. | 0 | 976.33 |
 
 ### Shot rotation
+
+67 follows the No. 4 support wrist in M11, M02 and the Driver control in M16. Check packs, trousers and fallen kit next.
 
 66 compares M11 plaster and vehicle paint, M02 timber and roofing, and the stonework in M15 and M21. Compare the Paris streets and the M03 snow at fold width. Continue with the M11 Driver’s smaller load and the M07 team during recovery.
 

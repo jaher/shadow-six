@@ -42,7 +42,21 @@ export function extendGrip(matrix,table,carry) {
     out[u+1]=at(i,1);
     out[u+2]=at(i,2)+(other?.391:0);
     out[u+3]=bytes[k]+256*bytes[k+1]+65536*bytes[k+2];
-    if (!carry && j < alternate) {
+    if (j>=alternate) {
+      // Re-centre the support wrist below the magazine. An oblique
+      // cross-section of the pressure pose keeps the inner cuff and
+      // the contact pads fixed as the heel meets the forearm.
+      const d=-.57*out[u]+.24*out[u+1]+.75*out[u+2]-.150;
+      const t=1-Math.abs(d)/.029;
+      if (t>0) {
+        const g=-6*t*(1-t)*Math.sign(d)/.029;
+        moveHeel(out,u,-.001,.007,-.004,t*t*(3-2*t),-.57*g,.24*g,.75*g);
+      }
+      // Ease the thumb base into the extensor line. Preserve volume in
+      // the heel below it without moving the contact patches on the wood.
+      roundWrist(out,u,.041,-.008,.280,.026,0,-.005,.001);
+      roundWrist(out,u,.053,-.053,.275,.040,.002,-.002,.001);
+    } else if (!carry) {
       // Bring the heel of the firing hand down behind the guard.
       // Let the shift die out over the metacarpals, leaving the
       // trigger finger and contact pads seated in their baked pose.
@@ -51,21 +65,38 @@ export function extendGrip(matrix,table,carry) {
       const b = MathUtils.clamp((-z + .65*y - .60*x - .060)/.082, 0, 1);
       if (!a || !b) continue;
       const left = a*a*(3-2*a), back = b*b*(3-2*b), gain = left*back;
-      out[u] -= .007*gain;
-      out[u+1] -= .021*gain;
-      out[u+2] -= .002*gain;
-      // Inverse transpose of this displacement's rank-one Jacobian.
       const dy = 6*b*(1-b)*left/.082;
       const gx = -6*a*(1-a)*back/.055 - .60*dy, gy = .65*dy, gz = -dy;
-      const nx = bytes[k]-128, ny = bytes[k+1]-128, nz = bytes[k+2]-128;
-      const dot = (.007*nx+.021*ny+.002*nz)/(1-.007*gx-.021*gy-.002*gz);
-      const i = nx+gx*dot, jn = ny+gy*dot, kN = nz+gz*dot;
-      const scale = 127/Math.hypot(i,jn,kN);
-      out[u+3] = Math.round(i*scale)+128 + 256*(Math.round(jn*scale)+128)
-        +65536*(Math.round(kN*scale)+128);
+      moveHeel(out,u,-.007,-.021,-.002,gain,gx,gy,gz);
     }
   }
   return out;
+}
+
+// Smooth local displacement with zero slope and curvature at the rim.
+function roundWrist(out,u,x,y,z,r,dx,dy,dz) {
+  x=out[u]-x;
+  y=out[u+1]-y;
+  z=out[u+2]-z;
+  const t=1-(x*x+y*y+z*z)/(r*r);
+  if (t<=0) return;
+  const g=-6*t*t/(r*r);
+  moveHeel(out,u,dx,dy,dz,t*t*t,g*x,g*y,g*z);
+}
+
+// Transport each packed normal by the inverse transpose of the
+// displacement derivative. The heel is fitted once at palette load.
+function moveHeel(out,u,dx,dy,dz,gain,gx,gy,gz) {
+  out[u] += dx*gain;
+  out[u+1] += dy*gain;
+  out[u+2] += dz*gain;
+  const n=out[u+3];
+  const nx=(n&255)-128, ny=((n>>8)&255)-128, nz=(n>>16)-128;
+  const dot=(dx*nx+dy*ny+dz*nz)/(1+dx*gx+dy*gy+dz*gz);
+  const x=nx-gx*dot, y=ny-gy*dot, z=nz-gz*dot;
+  const scale=127/Math.hypot(x,y,z);
+  out[u+3]=Math.round(x*scale)+128+256*(Math.round(y*scale)+128)
+    +65536*(Math.round(z*scale)+128);
 }
 
 // A passing shot keeps only the original vertices. On a head-only
@@ -121,7 +152,21 @@ function sleeveReach(mesh,side) {
        .multiply(skin.bones[index].matrixWorld).multiply(skin.boneInverses[index]);
   }
   const inv=new Matrix4();
-  function solve(h,path,pressure,anchor,frame,arc,twist,sink) {
+  const relaxed=v(), lead=v(), delta=v(), spread=new Matrix4();
+  // Follow the advance of the supporting palm over the magazine.
+  // Share the small extra reach across both lengths of loose wool.
+  function give(matrix,start,end,lo,hi) {
+    a.subVectors(end,start);
+    a.multiplyScalar((hi-lo)/Math.max(1e-10,a.lengthSq()));
+    const t=lo-a.dot(start);
+    const {x,y,z}=delta;
+    matrix.premultiply(spread.set(
+      1+x*a.x,x*a.y,x*a.z,x*t,
+      y*a.x,1+y*a.y,y*a.z,y*t,
+      z*a.x,z*a.y,1+z*a.z,z*t,
+      0,0,0,1));
+  }
+  function solve(h,path,pressure,anchor,frame,arc,twist,sink,slide) {
     const phase=path.x;
     // Start with the pull stroke. Waiting for the support hand to
     // close allows the cuff to twist through itself over the barrel.
@@ -149,7 +194,19 @@ function sleeveReach(mesh,side) {
     }
     steer(sleeveUpper,humerus,shoulder,elbow,shoulder,joint);
     steer(sleeveFore,radius,elbow,wrist,joint,hand);
-    const enter=side ? .068 : .195, exit=side ? .69 : .948;
+    const enter=side ? .068 : .195, exit=side ? .902 : .948;
+    const carry=side ? smoothstep(phase,.505,.67)*smoothstep(contact,.4,.8) : 0;
+    if (carry) {
+      // steer() rotates the cloth without adding length. Move the
+      // relaxed endpoint toward the fitted palm, including the forward
+      // slide at the inner cuff. Both panels share the new elbow.
+      relaxed.subVectors(hand,joint).setLength(elbow.distanceTo(wrist)).add(joint);
+      lead.setFromMatrixColumn(frame,2).transformDirection(mesh.matrixWorld);
+      delta.subVectors(hand,relaxed).addScaledVector(lead,.63*slide)
+        .multiplyScalar(.845*carry).clampLength(0,.089);
+      give(sleeveUpper,shoulder,joint,0,.46);
+      give(sleeveFore,joint,relaxed,.46,1);
+    }
     sleeveMix.value=path.y*smoothstep(phase,side ? 0 : .03,enter)*(1-smoothstep(phase,exit,1));
     if (contact) {
       // Follow the new forearm at the hidden skin seam, instead of the
@@ -166,7 +223,7 @@ function sleeveReach(mesh,side) {
       // At full reach the pressure pose can run ahead of the cuff.
       // Leave a short overlap on the hidden ring as the stock settles.
       const spare=side ? Math.max(0,hand.distanceTo(joint)-elbow.distanceTo(wrist)) : 0;
-      const lap=Math.min(.027,spare*sleeveMix.value)*smoothstep(phase,.60,.72);
+      const lap=Math.min(.027,spare*sleeveMix.value)*smoothstep(phase,.60,.72)*(1-.17*carry);
       sink.lerp(b.copy(a).multiplyScalar(depth),amount);
       sink.addScaledVector(a,lap);
     }
@@ -275,7 +332,7 @@ export function stockSeat(mesh) {
     reset() {weight.set(0,0,0);reach.sleeveMix.value=support.sleeveMix.value=0;receiving.value=0;},
     finish(h) {
       reach.solve(h,path,weight,current[0],frame[0],shift[0],twist[0],sink[0]);
-      support.solve(h,path,weight,current[1],frame[1],shift[1],twist[1],sink[1]);
+      support.solve(h,path,weight,current[1],frame[1],shift[1],twist[1],sink[1],tube.w);
     },
     start(h,carry,level) {
       path.set(h.stockPhase ?? -1,level);
@@ -350,15 +407,16 @@ export function stockSeat(mesh) {
           }
           // Keep the turning heel inside the support cuff. The first
           // knuckles and all contact pads retain the pressure pose.
-          if (side==1 && seatSupport>.5 && supportMix>0. && gripPressure>0. && seatAlong<44.) {
+          if (side==1 && supportMix>0. && gripPressure>0. && seatAlong<44.) {
             mat4 sleeve=bindMatrixInverse*supportFore*bindMatrix;
             vec3 axis=normalize(mat3(sleeve)*(wristRoot-elbowRoot));
             vec3 p=transformed-(sleeve*vec4(wristRoot*.001,1.)).xyz;
             float along=dot(p,axis);
             vec3 ray=p-axis*along;
-            float cover=supportMix*smoothstep(.12,.44,gripPressure)*(1.-smoothstep(.61,.735,seatPath.x));
+            float cover=supportMix*smoothstep(.12,.44,gripPressure)*(1.-smoothstep(.91,1.,seatPath.x));
             cover*=(1.-smoothstep(-.023,.001,along))*(1.-smoothstep(8.,44.,seatAlong));
-            transformed-=ray*(cover*(1.-.024/max(.024,length(ray))));
+            float allowance=.024+.002*smoothstep(.55,.74,seatPath.x);
+            transformed-=ray*(cover*(1.-allowance/max(allowance,length(ray))));
           }
           // The pressure wrist and cloth roll past each other under
           // the trigger hand. Restore the cross-section in the actual

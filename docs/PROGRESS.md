@@ -3413,3 +3413,24 @@ One visible, selected commando can now walk relative to the view in tactical or 
 - **Fix.** A High shoulder run in M11 reported ten invalid compressed mip uploads. Recheck the texture after the HD decode. Keep a delayed 512 px image or refill on its original source and restore the original image orientation for late registrations. ASSET_VERSION 20261229.7.
 - **Evidence.** Five [loading order regressions](asset-ledger.md#loading-the-same-material-twice--pass-66). Compare the normal renders and forced GPU samples separately at `/workspace/graphics-proof/66-stream/` and `~/placement-audit-screenshots/{lineup66,*Lineup66}/`. No new art or Higgsfield spend. The previous build c34a3505 passed [CI](https://github.com/jaher/shadow-six/actions/runs/52460631456) and [Pages](https://github.com/jaher/shadow-six/actions/runs/52460631531).
 - **Gates.** Require `tools/ci/check.sh`, identical collision layers on 18 browser grids and the 30 original solutions plus E06 Easy at 0/0. Keep M02, M03, M11, M15 and M21 at 1437.55, 2705.1, 1058, 685.65 and 7022.33 s. Check movement, tactical and shoulder views, zoom out and file lengths in DGX1 Firefox and Chromium. No change to gameplay, map geometry or asset tiers.
+
+## 2026-12-29 · M11 support hand under the No. 4 (master)
+
+- **Finding.** In the prone shot the palm stayed fixed to the rifle but the wrist doubled back. The free thumb caught the web on the way in. Share sleeve reach across the elbow, open the thumb earlier and reshape the loaded heel. The second trial softened a shelf at the thumb root. See the [measurements and outstanding contacts](asset-ledger.md#m11-support-wrist--pass-67).
+- **Verify.** The checks cover two levels of detail and 544 carry samples. All 24 targeted tests passed. Compare 31 matching M11 views and the M02, M03 and M16 controls in `/workspace/graphics-proof/67-wrist/index.html`. The first M02 Low take added one draw and had a 26.5 ms 95th percentile. Two reversed repeats matched at 154 median draws and 181 MiB with 12.0 and 13.4 ms after versus 13.1 and 14.3 ms before. The 842 and 822 draw submissions in two views matched by geometry, material and texture in the instrumented repeat. This is DGX1 at fold dimensions. The initial extra draw was not reproduced.
+- **Review.** Three reviewers chose C over A (5520a4c1) and B (the first wrist fit). The high swing still reverses too quickly. The trigger hand looks rigid. In M16 tactical colour spills across the canal during bullet follow. The 0.5 s synthetic bird sound masks the shot. Only C has a separate usable sound capture. Keep these open. Reused existing Higgsfield studies, 0 credits, balance 976.33.
+- **Gates.** Visual change only. No layout, collision, target, ammunition or command change. Require 18 unchanged navigation layers, 30 unchanged solutions and E06 Easy at 0/0, production loader, byte checks, DGX1 Firefox and Chromium play, wheel, walk, fire, return and `tools/ci/check.sh`. Record the full results, timings and test counts in the commit.
+
+Scores out of ten follow the [council instructions](../AGENTS.md#overnight-hyperrealism-council-loop). Each reviewer judged the running game within the proof set. A dash indicates missing evidence.
+
+| Reviewer and trial | Realism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Speed | Impact |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Camera A | 4 | 5 | 5 | 5 | 5 | 4 | 4 | 4 | — | 4 | 6 | 6 | 6 | 4 |
+| Camera B | 4 | 5 | 5 | 5 | 5 | 4 | 5 | 4 | — | 4 | 6 | 6 | 6 | 4 |
+| Camera C | 4 | 5 | 5 | 5 | 5 | 4 | 5 | 4 | 3 | 4 | 6 | 6 | 6 | 4 |
+| Motion A | 4 | 5 | 5 | 5 | 6 | 5 | 4 | 4 | — | 5 | 7 | 6 | 5 | 5 |
+| Motion B | 4 | 5 | 5 | 5 | 6 | 5 | 4 | 4 | — | 5 | 7 | 6 | 5 | 5 |
+| Motion C | 4 | 5 | 5 | 5 | 6 | 5 | 4 | 4 | 3 | 5 | 7 | 6 | 5 | 5 |
+| Direction A | 3 | 4 | 5 | 4 | 4 | 4 | 3 | 3 | — | 4 | 6 | 5 | 4 | 4 |
+| Direction B | 3 | 4 | 5 | 4 | 4 | 4 | 4 | 3 | — | 4 | 6 | 5 | 4 | 4 |
+| Direction C | 3 | 4 | 5 | 4 | 4 | 4 | 4 | 3 | 3 | 4 | 6 | 5 | 4 | 4 |
