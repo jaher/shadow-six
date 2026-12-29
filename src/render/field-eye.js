@@ -1,5 +1,7 @@
 // Rigid millimetre-space hands and equipment in the active pane only.
 // The scene borrows the live sun and sky. No extra world or render target.
+import { setPointer } from '../art/charge-wrap.js';
+import { braceParcel, parcelGrasp } from './eye-plant.js';
 import { armLimit } from '../engine/shoulder.js';
 import { shotTargetHeight } from '../abilities/common.js';
 import * as THREE from 'three';
@@ -196,7 +198,10 @@ export function heldItem(u) {
   if (!u?.alive || u.downed || u.captured || u.buried || u.vehicle ||
       u.carrying || u.pendingTransport || u._climb || u._ladder || u.model?.overlay) return null;
   const action = u.currentActionId || u.pendingAbility?.def?.id || u.readyTool;
-  const item = action === 'rifle' ? 'lee_enfield' : props[action] || chargeProp(action,u.currentActionTarget) ||
+  // The recovery walk starts with empty hands. A bunker task also
+  // includes the return leg after the charge is already on the floor.
+  if ((u.scripted && chargeProp(action)) || (!u.currentAction && action === 'takeCharge')) return null;
+  const item = action === 'rifle' ? 'lee_enfield' : props[action] || chargeProp(action,u.currentActionId ? u.currentActionTarget : u.pendingAbility?.target) ||
     (action ? actionWeapon(u.role,action) : CARRY_WEAPON[u.role]);
   if (!item || !personal[item]) return null;
   if (!u.inventory || u.has(personal[item]) || action === 'takeCharge') return item;
@@ -268,13 +273,7 @@ function handleTool(eye,u,item) {
   const task = u.currentAction, id = u.currentActionId;
   if (!task || !id) return;
   const t = Math.min(1, task.t / task.dur);
-  if (item===chargeProp(id,u.currentActionTarget)) {
-    if (!Number.isFinite(t)) return;
-    const plant = smoothstep(id==='takeCharge' ? 1-t : t,.17,.94);
-    eye.position.z -= plant*.146;
-    eye.rotateX(plant*.65);
-    eye.rotateZ(.115*Math.sin(plant*Math.PI));
-  } else if (item===props[id] && id!=='cutters') {
+  if (item===props[id] && id!=='cutters') {
     if (!Number.isFinite(t)) return;
     const back=smoothstep(t,.03,.58), thrust=smoothstep(t,.48,.96);
     eye.position.z+=.052*back-.24*thrust;
@@ -317,6 +316,11 @@ export class FieldCarry extends EyeStage {
       part.weapon = eyeProp(item,gun) || sightRifle(gun,item);
       part.gloves = displaySightHands(null,hands,landmarks);
       part.gloves.scale.setScalar(.001);
+      if (item==='time_bomb' || item==='remote_bomb') {
+        parcelGrasp(part);
+        part.weapon.getObjectByName('Bound parcel').receiveShadow=true;
+        part.gloves.receiveShadow=true;
+      }
       part.motion = new THREE.Group();
       part.motion.add(part.weapon,part.gloves);
       part.motion.visible = false;
@@ -388,7 +392,7 @@ export class FieldCarry extends EyeStage {
       arm.raise = 0;
       return;
     }
-    const want = heldItem(u);
+    const want = arm.plant?.item ? (arm.plant.visible ? arm.plant.item : null) : heldItem(u);
     const key = fitKey(want,u);
     if (arm.wantEye || arm.eye) this.prepare(want,key);
     const ready = want === 'no4_sniper' ? no4 : this.parts.get(key)?.motion;
@@ -434,7 +438,33 @@ export class FieldCarry extends EyeStage {
     arm.prone = low;
   }
 
-  draw(view) {
+  // At the floor the two projection slopes match exactly. Use the
+  // world's depth, shadows, atmospheric lighting and grade for both
+  // sides of the transfer. Keep other views on the regular eye stage.
+  ground(view,scene) {
+    const arm=view.shoulder;
+    if (arm?.eye!==1 || (arm.held!=='time_bomb' && arm.held!=='remote_bomb')) return;
+    return this.draw(view,scene);
+  }
+
+  reset(part) {
+    part.motion.visible=false;
+    if (part.palms) {
+      part.weapon.visible=true;
+      part.weapon.position.z=0;
+      part.weapon.quaternion.identity();
+      part.palms.set(0,0,0);
+    }
+  }
+
+  stow(part) {
+    this.reset(part);
+    this.scene.add(part.motion);
+    part.motion.matrix.identity();
+    part.motion.matrixAutoUpdate=true;
+  }
+
+  draw(view,scene=null) {
     const arm = view.shoulder;
     if (!arm?.raise || !arm.held || view.bulletCam?.mix || !view.camera?.isPerspectiveCamera || this.dead) return;
     const part = this.parts.get(fitKey(arm.held,arm.unit));
@@ -495,22 +525,42 @@ export class FieldCarry extends EyeStage {
     eye.position.y+=arm.swayY;
     eye.position.z+=arm.swayZ;
     eye.rotateZ(arm.roll);
-    if (tool) handleTool(eye,u,arm.held);
+    const plant = arm.plant?.item===arm.held ? arm.plant : null;
+    if (tool && !plant) handleTool(eye,u,arm.held);
     if (!tool && age<.19 && !u.world.game?.hud?.kit?.reducedMotion) {
       const kick=smoothstep(age,0,.023)*(1-smoothstep(age,.023,.19));
       eye.position.z+=.019*kick;
       eye.rotateX((long ? -.021 : -.048)*kick);
     }
-    const drop = Math.max(.56*arm.guard*(1-k),smoothstep(arm.eyePitch,.55,1.28)*.78);
+    const crowd = arm.guard * (1-k);
+    const drop = tool ? .125*crowd + .1*smoothstep(arm.eyePitch,.70,1.35)
+      : Math.max(.56*crowd,smoothstep(arm.eyePitch,.55,1.28)*.78);
+    if (tool && crowd) eye.position.z += .042*crowd;
     eye.rotateX((1-arm.raise)*.83 + drop);
+    if (arm.held==='time_bomb') {
+      const hand = plant?.pick && plant.carrying && plant.bomb.object3d?.getObjectByName('watch_hand');
+      setPointer(part.weapon,hand ? hand.rotation.y-Math.PI/2 : 0);
+    }
+    if (plant) plant.seat(eye,view.camera,part);
+    if (part.palms) braceParcel(eye,part,arm);
     eye.updateMatrixWorld();
     eye.fov = 2*Math.atan(.56*h/height)*180/Math.PI;
     eye.setViewOffset(w,h,(w-width)*.5-(a?.x??0),(h-height)*.5-(a?.y??0),w,h);
     this.hands = part.gloves;
     this.hands.material.userData.serge.setHex(sleeve[u.role] || 0x45492e);
     part.motion.visible = true;
+    if (scene) {
+      const motion=part.motion;
+      const weather=u.model?.real?.inner?.portrait?.weather;
+      if (weather) this.hands.material.userData.weather.copy(weather);
+      motion.matrixAutoUpdate=false;
+      motion.matrix.multiplyMatrices(view.camera.matrixWorld,eye.matrixWorldInverse);
+      scene.add(motion);
+      motion.updateMatrixWorld(true);
+      return part;
+    }
     try { return this.paint(r,view,eye,w,h); }
-    finally { part.motion.visible=false; }
+    finally { this.reset(part); }
   }
 
   dispose() {

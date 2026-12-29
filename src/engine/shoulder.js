@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { walkFromKeys } from './key-walk.js';
 import { EYE_POWER, RifleMount } from './rifle-mount.js';
+import { PlantGesture } from '../render/eye-plant.js';
 import { hazeSpan } from './horizon.js';
 
 const EYE_TIME = .58;
@@ -133,6 +134,7 @@ export class Shoulder {
     this.eye = this.eyeTime = this.inside = 0;
     this.wantEye = false;
     this.eyePitch = 0;
+    this.plant = new PlantGesture();
     this.pathYaw = null;
     this.camera = new THREE.PerspectiveCamera();
     this.focus = new THREE.Vector3();
@@ -316,6 +318,7 @@ export class Shoulder {
     cam.userData.opticActor = mark?.model?.root?.id ?? -1;
     cam.userData.opticZoom = mark ? 1 + (EYE_POWER - 1)*this.eye*this.mount.value : 1;
     this.inside = this.surveyLift = 0;
+    this.plant.sample(this);
     if (this.eye) {
       const q = this.eye, e = this.unit;
       // Terrain relief moves the drawn feet and lens together. The
@@ -351,10 +354,15 @@ export class Shoulder {
       const steep = THREE.MathUtils.smoothstep(this.pitch, .22, .58);
       const apex = Math.max(.40*over, .15*low + (.26 + .16*low)*steep);
       lens.y += q * ((u.y || 0) + h - lens.y) + .154*Math.sin(Math.PI*q) + apex*4*q*w;
+      let a = THREE.MathUtils.lerp(pitch, this.eyePitch, q);
+      if (this.plant.bend) {
+        const limit = eyeRoom(grid,u.x,(u.y || 0)+.39+lift,u.z,.62);
+        a = this.plant.lower(lens,this,u,a,low,limit);
+      }
       clearEye(grid, lens, lift);
       this.inside = THREE.MathUtils.smoothstep(q,.60,.85);
-      const a = THREE.MathUtils.lerp(pitch, this.eyePitch, q);
-      this.offset.set(Math.sin(this.yaw)*Math.cos(a), Math.sin(a), Math.cos(this.yaw)*Math.cos(a));
+      const look = this.plant.bend ? this.plant.yaw : this.yaw;
+      this.offset.set(Math.sin(look)*Math.cos(a), Math.sin(a), Math.cos(look)*Math.cos(a));
       const aperture = THREE.MathUtils.lerp(span/(2*distance), .56, q);
       distance = THREE.MathUtils.lerp(distance, LENGTH, q);
       span = 2 * aperture * distance;

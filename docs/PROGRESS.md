@@ -3610,3 +3610,29 @@ Independent reviews of the captures, out of ten. A dash means the evidence did n
 | Direction • optic E M02 + Fold M15 | 5 | 7 | 6 | 7 | 6 | — | 6 | 6 | — | 7 | 8 | 7 | 5 | 7 |
 | Direction • weapons and kit J fit | 5 | 6 | 5 | 6 | 5 | — | 5 | 6 | — | 6 | — | 7 | 6 | 6 |
 | Direction • optic H + M02 I and pan H | 5 | 7 | 6 | 7 | 6 | — | 6 | 6 | — | 7 | 8 | 7 | 6 | 7 |
+
+## 2026-12-29: Campaign • first-person Sapper placement and recovery (master)
+
+The Sapper looks down, sets the load on the ground, eases the fingers out from under the webbing and leaves the charge behind. On recovery, both hands close before the parcel rises. The view returns to the player's orbit. The previous release [b478dbd0](https://github.com/jaher/shadow-six/commit/b478dbd0590d0c38a1b1248f49b2569456178772) passed [CI](https://github.com/jaher/shadow-six/actions/runs/52566772358) and [Pages](https://github.com/jaher/shadow-six/actions/runs/52566772165).
+
+- **One parcel.** The hands and the world share a position, bearing and terrain normal. Transfer the visible load on the actual arm or recovery event. Preserve the dial end through the final frame of a broadside pickup. A cancelled task near an older bomb cannot claim that bomb. Separate the bunker hand interval from the approach and retreat. Keep the same clock, routes, inventory, fuses, damage and detection.
+- **Weight.** Follow the palms separately from the wrists. Change the pressure through the thumb web and let the two hands turn and leave at different times. Brace the elbows in a crawl. Keep the red lamp, dial and contact shadow with the ground prop. Repainting a tilted prop in M11 had been accumulating a fresh slope rotation every frame. Start each tilt from its heading.
+- **Contact.** The box check missed real contact in 18 of 181 sampled poses in trial G. The revised shader delivered 10,398 vertex positions per pose. Both hands cleared both parcels through 724 mesh checks. A separate denser CPU sweep found zero crossings in 3,604 checks and at least 24.0 mm of clearance above the flat support plane. These are controlled tests of the release path. They do not establish contact at every possible look angle or on uneven clutter.
+- **Reproduction.** Compare M02 standing over snow, E04 prone in grass and M11 in the desert at `/workspace/graphics-proof/80-placement/index.html`. Follow the first-person view from the same tactical start. The eye deliberately changes position and pitch during the action. E04 arms at 3.817 s and recovers at 5.250 s in both takes. Low at 1280 × 720 on DGX1 during 97 action frames measured median 26.1 → 21.9 ms, p95 32.4 → 32.1 ms, 431 → 221 calls, 1.912 → 1.631 M triangles and 237 → 241 MiB estimated textures. Looking at the floor culls more geometry. These timings include repeated rendering and readback. They are not a handset speedup.
+- **Scope.** 13 focused tests cover the pose and event boundaries. Asset version `20261229.15`, no additional runtime art downloads. Reuse the Higgsfield palm and parcel studies for 0 credits at a balance of 976.33. [Limitations and shot record](asset-ledger.md#sapper-placement-and-recovery--pass-80).
+
+Review of actual captures by three independent reviewers, out of ten. G motion reflects the second review with measured crossings. J–M are the reviewed hand, carry and crouch trials. N keeps the dial stable at the end of the stow. A dash means there was insufficient evidence to score that category.
+
+| Review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Impact |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Image • M02 and E04 control | 3 | 5 | 5 | 5 | 4 | 4 | 2 | 2 | — | 3 | 4 | 5 | 5 | 3 |
+| Image • G | 4 | 6 | 4 | 6 | 4 | 4 | 6 | 4 | — | 6 | 6 | 6 | 5 | 5 |
+| Image • J–M | 5 | 6 | 6 | 6 | 4 | 4 | 7 | 5 | — | 7 | 7 | 6 | 6 | 6 |
+| Image • M11 control | 4 | 5 | 5 | 5 | 5 | — | 2 | 2 | — | 3 | 4 | 5 | 4 | 3 |
+| Image • M11 F | 4 | 6 | 4 | 6 | 5 | — | 6 | 4 | — | 6 | 6 | 6 | 4 | 5 |
+| Motion • control | 5 | 6 | 6 | 6 | 5 | 4 | 2 | 2 | — | 3 | 6 | 6 | 6 | 4 |
+| Motion • G | 5 | 6 | 5 | 6 | 5 | 5 | 5 | 4 | — | 5 | 7 | 6 | 7 | 5 |
+| Motion • J–M | 6 | 7 | 7 | 6 | 5 | 5 | 7 | 7 | — | 7 | 8 | 7 | 7 | 7 |
+| Direction • control | 4 | 5 | 5 | 5 | 5 | — | 2 | 2 | — | 3 | 4 | 5 | 6 | 4 |
+| Direction • G | 5 | 6 | 5 | 6 | 5 | — | 6 | 5 | — | 6 | 7 | 6 | 5 | 6 |
+| Direction • K and M | 5 | 7 | 6 | 6 | 5 | — | 7 | 6 | — | 7 | 7 | 7 | 5 | 7 |

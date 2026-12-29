@@ -127,12 +127,34 @@ export class ContactShadows extends THREE.InstancedMesh {
     }
   }
 
-  update(world, followed, blend = 1) {
+  // A low parcel has a broad contact on the ground, especially in
+  // overcast snow where a distant sun shadow cannot convey its weight.
+  _parcel(p, q, strength) {
+    const edge=toe.set(0,0,1).applyQuaternion(q);
+    const side=ankle.set(1,0,0).applyQuaternion(q);
+    for (const i of [-1,0,1]) {
+      this._stamp(p.x+i*.085*edge.x,p.y+.003+i*.085*edge.y,p.z+i*.085*edge.z,
+        edge.x,edge.z,.297,.283,.7*strength,edge.y,-side.y);
+    }
+  }
+
+  update(world, followed, blend = 1, gesture = null) {
     this.count = 0;
     if (!world) return;
     for (const unit of world.commandos) this._unit(world, unit, unit === followed ? blend : 0);
     const focus = followed?.object3d?.position;
     if (focus) {
+      for (const b of world.interactables ?? []) {
+        if (b.interactKind!=='bomb' || !b.placed || !b.object3d?.visible) continue;
+        const { position, quaternion } = b.object3d;
+        const d=position.distanceToSquared(focus);
+        if (d<36) this._parcel(position,quaternion,blend*(1-THREE.MathUtils.smoothstep(d,16,36)));
+      }
+      if (gesture?.item && gesture.carrying && gesture.touch > .89) {
+        const { position, quaternion } = gesture.pose;
+        const k=THREE.MathUtils.smoothstep(gesture.touch,.89,.99);
+        this._parcel(position,quaternion,blend*k*(.23+.77*gesture.open));
+      }
       for (const unit of world.enemies) {
         const d = unit.object3d?.position.distanceToSquared(focus);
         if (d < 18 * 18) this._unit(world, unit,

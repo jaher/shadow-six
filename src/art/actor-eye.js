@@ -197,7 +197,7 @@ function release() {
 // Pass the actual camera submitted for this viewport and restore in
 // finally. Set viewArms when a separate arm and gun draw already
 // owns the view, preserving grounded legs without duplicating arms.
-export function actorEye(unit, camera, blend, viewArms = false) {
+export function actorEye(unit, camera, blend, viewArms = false, crouched = false) {
   const h = unit?.model?.real?.inner;
   if (!(blend > 0) || !unit?.alive || !camera?.isPerspectiveCamera || !h?.bones?.Head ||
       !h.object?.visible || eye || unit.model.root.visible === false) return null;
@@ -212,7 +212,7 @@ export function actorEye(unit, camera, blend, viewArms = false) {
   const onFoot = unit.stance === 'stand' || unit.stance === 'crouch';
   const level = h.bones.Head.matrixWorld.elements[13]-unit.model.root.matrixWorld.elements[13];
   const prone = !unit.kneeling && (unit.stance === 'crawl' || (onFoot && level < 1.02));
-  standing = !raised && !prone && onFoot && !unit.kneeling && !unit.vehicle &&
+  standing = !crouched && !raised && !prone && onFoot && !unit.kneeling && !unit.vehicle &&
     !unit.downed && !!h.bones.spine_03;
   if (standing) lookDown(unit, camera, t);
   else if (prone) crawl(unit, camera, t);

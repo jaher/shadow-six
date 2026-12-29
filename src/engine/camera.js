@@ -1189,7 +1189,7 @@ export class CameraRig {
       const shooter = takeSight(this.active);
       const arm = this.active.shoulder;
       const release = arm?.inside > 0 && !shooter && !this.active.bulletCam?.mix ?
-        actorEye(arm.unit,this.mainCamera,arm.inside,!!arm.held) : null;
+        actorEye(arm.unit,this.mainCamera,arm.inside,!!arm.held || !!arm.plant?.bend,arm.plant?.bend>.04) : null;
       try { R.render(dt); }
       finally { if (shooter) shooter.visible = true; else release?.(); }
       return;
@@ -1213,7 +1213,7 @@ export class CameraRig {
       const shooter = takeSight(v);
       const arm = v.shoulder;
       const release = arm?.inside > 0 && !shooter && !v.bulletCam?.mix ?
-        actorEye(arm.unit,v.camera,arm.inside,!!arm.held) : null;
+        actorEye(arm.unit,v.camera,arm.inside,!!arm.held || !!arm.plant?.bend,arm.plant?.bend>.04) : null;
       try { r.render(R.scene, v.camera); }
       finally { if (shooter) shooter.visible = true; else release?.(); }
       r.autoClear = false;

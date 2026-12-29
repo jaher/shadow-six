@@ -197,6 +197,9 @@ export function entryTask(c, world, it, entry, place, { t0 = 0, data = null, ani
     onCancel: end,
     save: () => ({ bunker: it.tag ?? it.id, start, stand, planted, y0, ...(save?.() ?? null) }),
   });
+  // Presentation needs the hands-on interval, including after restore.
+  task.handStart = tIn1 + KNEEL;
+  task.handDuration = plant;
   task.keepsState = false;
   return task;
 }

@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–77 • 26–29 December 2026
+## Passes 27–80 • 26–29 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -678,6 +678,15 @@ Regenerate a grip with `node tools/art/bake-sight-hands.mjs --grip colt1911`. Su
 
 Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a white kink in the canvas in snow. J keeps a softer join. G lost too much forearm texture in shadow. H recovers the grain. These changes are still below photographic quality.
 
+### Sapper placement and recovery • pass 80
+
+| Subject | Finding in the game | Status and next check |
+| --- | --- | --- |
+| M02 timer | The old load stayed in front of the player as another appeared on the ground. Follow one parcel onto the snow and lift it again. Keep the dial facing the same end until stowed. | Improved. On the return the timer still dips low for two frames. Inspect the nearest thumb and the dark shadow in low sun. |
+| E04 radio | The early draw crossed the soil. The new carry tucks the elbows and routes the aerial to the right. Inspect the contact from prone and the fingers opening in sequence. | Improved in the level view. A steep downward look can still bring the hands too low. Check the entire pitch range and the sleeve at the near edge. |
+| M11 radio and Mills | Repainting the ground prop accumulated tilt on an incline. The ground prop now starts level on each repaint. The visible load follows the actual release. | Improved. The opening still looks deliberate and the forearms are foreshortened. Verify against steeper berms. The grenade needs its own throw. |
+| Field actions | Paired frames from tactical start through shoulder and eye level, including the unchanged starting views, at `/workspace/graphics-proof/80-placement/index.html`. Rejected trials remain in `trials/`. | This covers planting and recovering charges. Next check injection, knife contact, wire cutting, throwing and other time-based interactions against their actual event frames. |
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -764,8 +773,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | M15 pavement | Two included mineral and mastic studies. Reuse the street reflection from pass 70. | 0 | 976.33 |
 | First person | Two included studies of rifle and pistol carry. Reuse the field kit, hand and sleeve library. | 0 | 976.33 |
 | First-person grips, No. 32 and Sapper | Three included Higgsfield studies of palm contact, glass and a wrapped load. | 0 | 976.33 |
+| Sapper placement and recovery | Reuse the Higgsfield [parcel](materials/sources/parcel77.png) and [palm](materials/sources/palm-seat77.png) studies. | 0 | 976.33 |
 
 ### Shot rotation
+
+80 moves from snow at standing height to grass at elbow height, then the desert. Compare the timer, radio aerial, wrist and shadow contact. Rotate to the Spy and Green Beret at the target's shoulder, then winter wire and airborne equipment.
 
 77 rotates from M11 pistols, knife and canvas to M02 snow and E08 night equipment, then the optic against M15 and M16. Next review the trouser seat, knee folds and hem from the side and rear across crawl, standing, walking and stopping.
 

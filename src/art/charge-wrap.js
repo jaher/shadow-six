@@ -189,16 +189,17 @@ function scaleMarks(add,cx,y,cz,r,number,sweep) {
   }
 }
 
-function dial(add){
+const pointer = () => plate(0,0,-11.8,2.8,1.8,41,.66);
+function dial(add, active){
   const x=-50,z=-5;
   add(cylinder(48,2.25,x,84.75,z,40),0x483c27,0,.81);
   add(cylinder(47.5,20,x,95,z,48),0x99723d,.78,.43);
   for(const y of [88,102])add(ring(47.3,1.65,x,y,z),brass,.86,.33);
   add(ring(41.5,2,x,106,z),brass,.78,.29);
-  add(cylinder(40,2,x,106,z,48),0xf1e5bd);
+  if (!active) add(cylinder(40,2,x,106,z,48),0xf1e5bd);
   scaleMarks(add,x,107.15,z,38,60,2*PI);
   add(ring(30,.47,x,107,z),0x89652e,.58,.4);
-  add(plate(x,108.4,z-11.8,2.8,1.8,41,.66),0x971e16,.28,.39);
+  if (!active) add(pointer().translate(x,108.4,z),0x971e16,.28,.39,true);
   // The hub seats in the enamel face and holds the hand clear of
   // the printed marks. Offset its two shoulders from the hand faces.
   add(cylinder(3.65,3.16,x,108.17,z),brass,.73,.28);
@@ -216,7 +217,7 @@ function dial(add){
   }
   add(cylinder(6.6,12,0,0,0).rotateZ(PI/2).translate(3,95,z),brass,.7,.44);
 }
-function panel(add){
+function panel(add, active){
   add(softBox(87,2.25,70,.9,0,1).translate(-50,84.75,0),0x463d26,0,.81);
   add(softBox(85,50,68,3.8,0,2).translate(-50,110,0),0x556044,.19,.65);
   add(softBox(86.4,3.8,69.4,1.6,0,2).translate(-50,130,0),0x373a2b,.35,.51);
@@ -237,7 +238,7 @@ function panel(add){
     .translate(-54,108+off,-35.55),0x3e3627,.03,.64);
   add(plate(-72,143.1,16,1.7,.5,6,.14),0xece0bd);
   add(ring(9,1.6,-46,135,-16),brass,.8,.34);
-  add(new THREE.SphereGeometry(8.5,20,12).translate(-46,137,-16),0xa32519,.04,.26);
+  if (!active) add(new THREE.SphereGeometry(8.5,20,12).translate(-46,137,-16),0xa32519,.04,.26);
   const base=new THREE.Quaternion().setFromEuler(new THREE.Euler(.08,0,-.12));
   const pole=g=>add(g.applyQuaternion(base).translate(-24,135,20),steel,.8,.32);
   pole(cylinder(6,12,0,6,0));
@@ -280,9 +281,11 @@ function rigging(add) {
   add(plate(1.16,58.43,-76.79,2.13,5.84,.53,.24),ink,.01,.84);
 }
 
-export function dressCharge(root) {
+function wrapGeometry(root, active) {
   const body=root.getObjectByName('charge_body'), pieces=[];
-  const add=(g,color,metal=0,rough=.56)=>{
+  let needle;
+  const add=(g,color,metal=0,rough=.56,hand=false)=>{
+    if (hand) needle={start:pieces.reduce((n,p)=>n+p.attributes.position.count,0),count:g.attributes.position.count};
     const c=new THREE.Color(color), count=g.attributes.position.count;
     const shade=new Float32Array(count*3), coat=new Float32Array(count*2);
     for(let i=0;i<count;i++) {
@@ -303,8 +306,8 @@ export function dressCharge(root) {
   for(const x of [67,83])add(plate(x,89.5,-41,2.1,2.6,15,.95),brass,.75,.42);
   for(const z of [-47,-41,-35])add(plate(75,89.5,z,16,2.6,2.25,.9),brass,.75,.39);
   rigging(add);
-  if(timed) dial(add);
-  else panel(add);
+  if(timed) dial(add,active);
+  else panel(add,active);
   for(const part of body.children) if(part.geometry?.type==='TubeGeometry'){
     const points=part.geometry.parameters.path.points.map(p=>p.clone().multiplyScalar(1000));
     points.push(new THREE.Vector3(121,96,20));
@@ -323,10 +326,87 @@ export function dressCharge(root) {
   tube(7.2,2.6,44.6,brass,.78);
   tube(7.5,10,53,0x99211c,.18);
   const geometry=mergeGeometries(pieces).scale(.001,.001,.001);
+  if (needle) geometry.userData.needle=needle;
   geometry.deleteAttribute('uv'); // fibreMap uses local triplanar coordinates
   for (const g of pieces) g.dispose();
-  const mesh=new THREE.Mesh(geometry,finish());
+  return geometry;
+}
+
+// On recovery the timer stops where it was pointing in the world.
+// Update just the hand of the player's own mesh, once per pickup.
+const handFrame = new THREE.Vector3();
+export function setPointer(root,angle) {
+  const mesh=root.getObjectByName('Bound parcel');
+  const range=mesh?.geometry.userData.needle;
+  if (!range || angle===(range.angle ?? 0)) return;
+  const {start,count}=range;
+  const {position,normal}=mesh.geometry.attributes;
+  if (!range.rest) range.rest=[position,normal].map(a=>a.array.slice(start*3,(start+count)*3));
+  for (const [a,i] of [[position,0],[normal,1]]) {
+    const x=i ? 0 : -.05, z=i ? 0 : -.005;
+    const c=cos(angle), s=sin(angle);
+    for (let j=0;j<count;j++) {
+      const p=handFrame.fromArray(range.rest[i],3*j);
+      a.setXYZ(start+j,x+c*(p.x-x)+s*(p.z-z),p.y,z-s*(p.x-x)+c*(p.z-z));
+    }
+    a.addUpdateRange(3*start,3*count);
+    a.needsUpdate=true;
+  }
+  range.angle=angle;
+}
+
+export function dressCharge(root) {
+  const body=root.getObjectByName('charge_body');
+  const mesh=new THREE.Mesh(wrapGeometry(root,false),finish());
   mesh.name='Bound parcel';
   body.clear().add(mesh);
   return root;
+}
+
+// Only a live placed charge has a moving hand and a flashing lamp. Leave
+// those meshes on their original pivots while sharing the binding, board
+// and clockwork across charges of the same type.
+const wraps = new Map();
+const installed = new WeakMap();
+const indicators = new Map();
+function closeIndicator(name) {
+  if (!indicators.has(name)) {
+    const g=name==='watch_hand' ? pointer().rotateY(-PI/2).translate(0,23.4,0)
+      : name==='watch_dial' ? cylinder(40,2,0,21,0,48)
+      : new THREE.SphereGeometry(8.5,20,12).translate(4,52,-16);
+    g.userData.shared=true;
+    indicators.set(name,g.scale(.001,.001,.001));
+  }
+  return indicators.get(name);
+}
+export function groundParcel(root, camera) {
+  if (!camera?.position) return;
+  let rec=installed.get(root);
+  const near=camera.isPerspectiveCamera && camera.position.distanceToSquared(root.position)<(rec?.high?196:121);
+  if (!!rec?.high===near) return;
+  if (!rec) {
+    const body=root.getObjectByName('charge_body');
+    const kind=root.userData.charge.kind;
+    let geo=wraps.get(kind);
+    if (!geo) {
+      geo=wrapGeometry(root,true);
+      geo.userData.shared=true;
+      wraps.set(kind,geo);
+    }
+    const panel=new THREE.Mesh(geo,finish());
+    panel.castShadow=panel.receiveShadow=true;
+    panel.name='Bound charge';
+    const standard=[], live=[];
+    body.traverse(o=>{
+      if (!o.isMesh) return;
+      if (['watch_dial','watch_hand','rx_lamp'].includes(o.name)) live.push({o,low:o.geometry});
+      else standard.push(o);
+    });
+    body.add(panel);
+    rec={panel,standard,live,high:false};
+    installed.set(root,rec);
+  }
+  rec.high=rec.panel.visible=near;
+  for(const o of rec.standard) o.visible=!near;
+  for(const {o,low} of rec.live) o.geometry=near ? closeIndicator(o.name) : low;
 }

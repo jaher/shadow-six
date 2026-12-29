@@ -68,7 +68,12 @@ export class Bomb extends Interactable {
       const n = new THREE.Vector3(-gx * k, 1, -gz * k).normalize();
       this._tilt = n.y < 0.9999 ? new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n) : null;
     }
-    if (this._tilt) o.quaternion.premultiply(this._tilt);
+    if (this._tilt) {
+      // Entity writes the interpolated yaw alone. Start level on every
+      // repaint so pitch and roll cannot accumulate while the game is paused.
+      o.rotation.set(0, o.rotation.y, 0);
+      o.quaternion.premultiply(this._tilt);
+    }
   }
 
   /** The armed cue (art/demolition-charge.js tick): the watch hand and its ticks, the receiver's pilot lamp. */

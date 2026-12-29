@@ -97,6 +97,8 @@ import * as AudioMod from './audio/audio.js';
 import { quickSave, quickLoad, saveSlot, loadSlot, autoSave, snapshot, restoreWorld, restoreFencePower, restorePhysicsLayer } from './save.js';
 import { probe as probeCone } from './ai/perception.js';
 import { mgMountFrame } from './render/mg-mount.js';
+import { groundParcel } from './art/charge-wrap.js';
+import { recordPlant } from './render/eye-plant.js';
 import { FieldCarry } from './render/field-eye.js';
 import { atShoulder, loweringSight, sightPoint } from './render/shoulder-sight.js';
 import { ScopeMagnifier } from './render/scope-magnifier.js';
@@ -145,6 +147,7 @@ export class Game {
     this.playerPaused = false;
     /** Single event bus for the whole game; every World uses it as world.events. */
     this.events = new EventBus();
+    this.events.on('bomb:armed',recordPlant);
     /** @type {World|null} */
     this.world = null;
     this.missionDef = null;
@@ -1552,6 +1555,7 @@ export class Game {
       safe(() => tickVehicles(animDt, cam || this.renderer.camera, w.wind ?? null, dt), 'vehicles view'); // LOD by zoom, windsocks
       for (const e of w.entities) {
         if (e !== follow?.unit) e.syncTransform?.(alpha);
+        if (e.interactKind==='bomb' && e.placed) groundParcel(e.object3d,cam);
         if (e.soldierType === 'mg' && e.spawn?.tower != null) mgMountFrame(e); // platform MG laid along his facing (hand IK reads it)
         e.renderUpdate?.(e === follow?.unit ? poseDt : animDt);
       }
@@ -1587,7 +1591,7 @@ export class Game {
     const scene = this.renderer.scene, autoMW = scene.matrixWorldAutoUpdate;
     if (draw) {
       scene.updateMatrixWorld();
-      this.selection.feet.update(w, shoulder?.unit, shoulder?.mix); // final boot matrices, including IK
+      this.selection.feet.update(w, shoulder?.unit, shoulder?.mix, shoulder?.plant); // final boot matrices, including IK
       scene.matrixWorldAutoUpdate = false;
       beginDrawnFrame(); // every pose is final: each skeleton skins once for all the passes below (engine/pose-frame.js)
       safe(() => kitBegin(scene), 'kit batches'); // the Germans' kit and guns: one instanced draw per item for the platoon (art/kit-batch.js)
@@ -1595,8 +1599,10 @@ export class Game {
         if (w?.water?.system?.renderMirror) safe(() => w.water.system.renderMirror(), 'water mirror');
         if (shoulder?.wantEye || shoulder?.eye) this.eyeCarry ||= new FieldCarry(this.renderer);
         this.eyeCarry?.update(this.cameraController, dt, this.scopeMagnifier?.sight?.rifle);
-        this.cameraRig.render(this.renderer, dt);
-        if (shoulder?.raise) safe(() => this.eyeCarry.draw(this.cameraController), 'hand equipment');
+        const work = this.cameraRig.count === 1 && this.eyeCarry?.ground(this.cameraController,scene);
+        try { this.cameraRig.render(this.renderer, dt); }
+        finally { if (work) this.eyeCarry.stow(work); }
+        if (!work && shoulder?.raise) safe(() => this.eyeCarry.draw(this.cameraController), 'hand equipment');
         if (w) safe(() => this._scopeFrame(), 'scope magnifier'); // §5.3 sniper scope: 2× lens into the same canvas
       } finally { kitEnd(); endDrawnFrame(); scene.matrixWorldAutoUpdate = autoMW; }
       // (vertex buffers drawn soon but not yet — a ruin's other levels of detail — a few a frame: engine/geometry-warm.js)
