@@ -3636,3 +3636,26 @@ Review of actual captures by three independent reviewers, out of ten. G motion r
 | Direction • control | 4 | 5 | 5 | 5 | 5 | — | 2 | 2 | — | 3 | 4 | 5 | 6 | 4 |
 | Direction • G | 5 | 6 | 5 | 6 | 5 | — | 6 | 5 | — | 6 | 7 | 6 | 5 | 6 |
 | Direction • K and M | 5 | 7 | 6 | 6 | 5 | — | 7 | 6 | — | 7 | 7 | 7 | 5 | 7 |
+
+## 2026-12-29: Campaign • Sapper recovery and first-person pacing (master)
+
+- **Released control.** [1d06afc0](https://github.com/jaher/shadow-six/commit/1d06afc0) shipped the timed and radio charge transfers. [CI 52579027758](https://github.com/jaher/shadow-six/actions/runs/52579027758) and [Pages 52579027727](https://github.com/jaher/shadow-six/actions/runs/52579027727) passed. Checked all 196 deployed JavaScript responses against the build, 16,062,155 bytes.
+- **Follow the dial.** M02 frames 165–171 showed the eye rising ahead of the timer. Carry the parcel at the wrist angle of the working pose until the eyes and hands meet. At an 81° downward pitch in E04 the old parcel went into the floor and the first correction drove the sleeves past the lens. Lead along the floor to one side, make room for the elbows and keep the radio aerial outside the sight line. Keep the original contact transform, placement event and recovery clock. In a CPU sweep of 32,340 placement and 6,120 recovery states the sampled shell, hand and cuff points cleared the floor and near plane.
+- **Frame pacing.** Profiling M02 found repeated portrait fits as the view dipped past two squadmates. Hold already fitted heads in a wider exit band only during the gesture. Use distance to the lens for new admissions during the bend. Keep the two-head cache and tactical rules. Start the first available charge model and link its shaders against the current world render target during the Sapper’s requested eye transition. This can bring forward one existing download. No new runtime assets.
+- **Measurement.** DGX1 Chromium Low, one render and readback per step. During action frames 82–181 on M02 at 1280 × 720 the slowest frame on first use fell from 114.5 to 49.0 ms. Across two repeats the median was 10.7 → 9.9 ms, p95 15.7 → 13.2 ms, peak 78.9 → 19.5 ms, effective 82.5 → 100.6 fps, median calls 212.5 → 218, triangles 1.320 → 1.303 M and estimated textures 187 MiB both ways. An earlier E04 Fold-sized trial reached p95 25.6 ms. Four interleaved runs at 884 × 734 CSS pixels and DPR 2 gave 400 repeated-action frames per version, median 10.0 → 10.4 ms, p95 12.9 → 12.7 ms, 98.2 → 95.5 fps, 197.5 calls, 1.55 M triangles and 240 MiB. These figures measure desktop hardware.
+- **Evidence.** See [field notes](asset-ledger.md#sapper-at-the-limits-of-the-eye-camera--pass-80-follow-up) and local `/workspace/graphics-proof/80-recovery/index.html`. The dark oval on M02 snow and a cropped thumb in the steep return remain open. 57 focused eye tests, 8 detail-band tests and 18 unchanged browser grid snapshots. Asset version `20261229.16`. Reused two existing Higgsfield studies for 0 credits. Balance 976.33.
+
+Council ratings out of ten on the reviewed footage. N is the shipped control. P improved ordinary recovery but failed the steep check. T is the revised steep path. Dashes mean that the evidence did not support a score. The paired timing measurements above supersede the early pacing samples.
+
+| Review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Impact |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Image • N | 4 | 6 | 5 | 6 | 5 | 4 | 4 | 3 | — | 4 | — | 6 | 5 | 4 |
+| Image • P | 4 | 6 | 5 | 6 | 5 | 4 | 5 | 4 | — | 5 | — | 6 | 6 | 5 |
+| Image • T | 5 | 6 | 5 | 6 | 4 | 4 | 6 | 5 | — | 6 | — | 6 | — | 6 |
+| Motion • N | 5 | 6 | 6 | 6 | 5 | 4 | 5 | 4 | — | 5 | 6 | 6 | 7 | 5 |
+| Motion • P | 6 | 7 | 7 | 6 | 5 | 5 | 6 | 7 | — | 6 | 7 | 7 | 7 | 6 |
+| Motion • T and ordinary return | 6 | 7 | 7 | 6 | 5 | 5 | 8 | 7 | — | 7 | 8 | 7 | 7 | 7 |
+| Direction • N | 5 | 6 | 5 | 6 | 4 | — | 5 | 5 | — | 5 | 7 | 6 | 6 | 5 |
+| Direction • P | 5 | 6 | 5 | 6 | 4 | — | 6 | 6 | — | 6 | 7 | 6 | 6 | 6 |
+| Direction • P steep, rejected | 4 | 5 | 5 | 6 | 4 | — | 3 | 3 | — | 3 | 4 | 5 | — | 4 |
+| Direction • T steep | 5 | 6 | 5 | 6 | 4 | — | 6 | 5 | — | 5 | 6 | 6 | — | 6 |

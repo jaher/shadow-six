@@ -9,6 +9,7 @@ const { smoothstep: ease, lerp, clamp } = MathUtils;
 const up = new Vector3(0,1,0);
 const centre = new Vector3(0,-.01,.05);
 const turn = new Quaternion().setFromAxisAngle(up,Math.PI);
+const right = new Vector3(1,0,0), work = new Vector3();
 const ray = new Vector3(), end = new Vector3(), inverse = new Quaternion();
 const spot = () => ({ position: new Vector3(), quaternion: new Quaternion() });
 
@@ -30,6 +31,7 @@ export class PlantGesture {
     this.task = this.bomb = this.item = null;
     this.pick = this.passed = false;
     this.bend = this.touch = this.open = this.away = 0;
+    this.low = this.workPitch = 0;
     this.done = this.stowing = false;
   }
 
@@ -139,9 +141,11 @@ export class PlantGesture {
     const d = Math.max(.001,Math.hypot(x,z));
     const scale = Math.min(1,reach/d);
     const y = (root.y ?? 0) + lerp(.602,.46,low);
+    this.low = low;
     this.goal.set(root.x+x*scale,y,root.z+z*scale);
     lens.lerp(this.goal,k);
-    return lerp(pitch, Math.atan2(y-p.y-.122, a), k);
+    this.workPitch = Math.atan2(y-p.y-.122, a);
+    return lerp(pitch, this.workPitch, k);
   }
   seat(eye, camera, part) {
     const c = placementEye(this.contact,camera,this.pose);
@@ -156,6 +160,15 @@ export class PlantGesture {
     // to the palm separately from the turn of the wrists around it.
     ray.subVectors(centre,eye.position).applyQuaternion(inverse.copy(eye.quaternion).invert());
     end.subVectors(centre,c.position).applyQuaternion(inverse.copy(c.quaternion).invert());
+    // The eye may still be on the opposite side of the mark.
+    // Approach with the wrist angle and reach of the lowered pose.
+    // Restore the measured endpoint before the fingers release.
+    const path = 1-k*k*k*k;
+    if (path) {
+      const pitch = Math.asin(clamp(camera.matrixWorld.elements[9],-1,1));
+      c.quaternion.multiply(inverse.setFromAxisAngle(right,path*(pitch-this.workPitch)));
+      end.lerp(work.set(0,-.073,lerp(-.48,-.415,this.low)),path);
+    }
     ray.lerp(end,k);
     ray.y += .18*k*(1-k);
     eye.quaternion.slerp(c.quaternion,k);
@@ -241,11 +254,40 @@ export function parcelGrasp(part) {
 export function braceParcel(eye,part,arm) {
   const low=arm.prone || 0;
   if (!low) return;
-  const reach=arm.plant?.item===arm.held ? arm.plant.touch : 0;
-  const tuck=low*(1-ease(reach,.225,.75));
-  part.palms.x=Math.max(part.palms.x,low*ease(.65,.05,.74));
-  // On a low approach tuck the aerial outside the right edge first.
-  const down=1-arm.raise;
-  ray.set(.333*down,.14+.27*down,.155).applyQuaternion(eye.quaternion);
+  const task = arm.plant?.item === arm.held ? arm.plant : null;
+  const reach = task?.touch || 0, look = arm.eyePitch || 0;
+  const bend = task?.bend || 0, fold = arm.guard || 0;
+  const tuck = low*(1-ease(reach,.225,.75));
+  const hold = low*(1-bend)*(1-ease(reach,.75,1));
+  const down = 1-arm.raise;
+  // Bring the aerial in from the right. Bend the elbow just enough
+  // to keep the back of the sleeve well outside the lens.
+  const elbow = .65-.185*ease(look,.15,.55)*ease(down,.055,.26);
+  part.palms.x = Math.max(part.palms.x, low*ease(elbow,.05,.74));
+  const extend = ease(reach,.02,.24);
+  const side = lerp(.055,.16,extend)*ease(look,.27,.80);
+  ray.set(.333*down-side,.14+.27*down,.155).applyQuaternion(eye.quaternion);
   eye.position.addScaledVector(ray,-tuck);
+
+  // Let the player look down past the parcel. At a steep angle
+  // bring the package toward the chest as in the ordinary wall pose.
+  const near = lerp(.078,.128,ease(reach,.02,.15))*ease(look,1,1.45);
+  const draw = lerp(.056,.023,extend)*ease(look,.42,1.17);
+  eye.rotateX(-Math.max(0,look-.12)*hold+near*(1-fold)*tuck);
+  const reachBack = (task?.away || 0)*hold*ease(-look,.3,1.05);
+  eye.translateY(-.042*fold*tuck-.15*reachBack);
+  // Leave room for the cuff during the crouch. This term vanishes
+  // when either stance settles and never changes the contact pose.
+  const crouch = .345*(1-low)*ease(look,.5,1.3);
+  eye.translateZ(-draw*hold-(.016*fold+crouch)*tuck);
+  // At steep pitch slide the load back along the ground under the
+  // gaze, keeping the aerial to one side. Do not sink the sleeves
+  // by moving vertically through the view plane.
+  const slide = hold*ease(look,.65,1.4)*(1-ease(down,.05,1))*(1-.34*fold);
+  if (slide) {
+    const pitch = lerp(look,task?.workPitch ?? look,bend);
+    const travel = slide*lerp(.29,.245,extend);
+    ray.set(-slide*lerp(.168,.212,extend)*ease(look,.7,1.32),travel*Math.sin(pitch),-travel*Math.cos(pitch));
+    eye.position.add(ray.applyQuaternion(eye.quaternion));
+  }
 }

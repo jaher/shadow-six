@@ -328,6 +328,28 @@ export class FieldCarry extends EyeStage {
     }).catch(e => { if (!this.dead) console.warn('[eye] retaining field pose',e); });
   }
 
+  // A charge enters the real scene at the eye. Give its world shaders
+  // the length of the zoom to link on drivers with background compiles.
+  prime(arm, camera) {
+    const u = arm.unit, { renderer:gl, scene } = this.R;
+    if (!arm.wantEye || u.role !== 'sapper' || !scene || !u.inventory) return;
+    const item = u.has('timeBomb') ? 'time_bomb' : u.has('remoteBomb') ? 'remote_bomb' : null;
+    if (!item || this.parts.has(item) || !gl?.compile) return;
+    this.prepare(item,item);
+    const part = this.parts.get(item);
+    part.loading.then(() => {
+      if (this.dead || !part.motion || arm !== this.host || !arm.wantEye) return;
+      // Compile for the current HDR world pass, not the sRGB canvas.
+      // A resize or quality switch can replace the composer during I/O.
+      const buffer = this.R.composer?.readBuffer;
+      if (gl.getRenderTarget()) return;
+      try {
+        if (buffer) gl.setRenderTarget(buffer);
+        gl.compile(part.motion,camera,scene);
+      } finally { if (buffer) gl.setRenderTarget(null); }
+    }).catch(e => console.warn('[eye] deferred parcel compilation',e));
+  }
+
   fire(view,unit,to,type) {
     if (!unit || view?.shoulder !== this.host || this.host?.unit !== unit ||
         this.host.eye<1 || !guns.has(this.current)) return null;
@@ -394,6 +416,7 @@ export class FieldCarry extends EyeStage {
     }
     const want = arm.plant?.item ? (arm.plant.visible ? arm.plant.item : null) : heldItem(u);
     const key = fitKey(want,u);
+    this.prime(arm,view.camera);
     if (arm.wantEye || arm.eye) this.prepare(want,key);
     const ready = want === 'no4_sniper' ? no4 : this.parts.get(key)?.motion;
     const toss = u.currentAction && props[u.currentActionId] && u.currentActionId!=='cutters' &&

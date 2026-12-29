@@ -687,6 +687,17 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 | M11 radio and Mills | Repainting the ground prop accumulated tilt on an incline. The ground prop now starts level on each repaint. The visible load follows the actual release. | Improved. The opening still looks deliberate and the forearms are foreshortened. Verify against steeper berms. The grenade needs its own throw. |
 | Field actions | Paired frames from tactical start through shoulder and eye level, including the unchanged starting views, at `/workspace/graphics-proof/80-placement/index.html`. Rejected trials remain in `trials/`. | This covers planting and recovering charges. Next check injection, knife contact, wire cutting, throwing and other time-based interactions against their actual event frames. |
 
+### Sapper at the limits of the eye camera • pass 80, follow-up
+
+| Setting | What changed | Verdict and next check |
+| --- | --- | --- |
+| M02 standing, timer | The dial dropped out of the view on pickup. The wrists now keep a firm hold as the eye rises. | Improved at frames 165–171. The snow shows an isolated dark oval when looking down past the hands. Check which contact mark belongs to the hidden boot. |
+| E04 prone, radio | At 81° down the ground hid the case. The first correction sent the hands past the top edge. Follow a ground-parallel arc to the side instead. | Improved at frames 89–95 and 166–178. The last thumbnail and the canvas corner still fill the upper right. The grass underneath needs depth. |
+| M11 standing, radio | Compare the load against the desert horizon, its contact with the incline and the transition from the grenade. | Check wrist weight and the aerial during a turn. The grenade still needs a separate release animation. |
+| M02 and E04 pacing | Keep already fitted neighbours through a brief bend. Pay for a newly fitted portrait only at close range. Begin linking the equipped charge during the move to the Sapper's eye. | Fewer long M02 frames. Compare first use and repeats on the same GPU. Fold dimensions on DGX do not measure a phone's thermal limits. |
+
+Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -774,8 +785,12 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | First person | Two included studies of rifle and pistol carry. Reuse the field kit, hand and sleeve library. | 0 | 976.33 |
 | First-person grips, No. 32 and Sapper | Three included Higgsfield studies of palm contact, glass and a wrapped load. | 0 | 976.33 |
 | Sapper placement and recovery | Reuse the Higgsfield [parcel](materials/sources/parcel77.png) and [palm](materials/sources/palm-seat77.png) studies. | 0 | 976.33 |
+| Sapper recovery and steep pitch | Reuse the [grip](materials/sources/palm-seat77.png) and [parcel](materials/sources/parcel77.png) studies. | 0 | 976.33 |
 
 ### Shot rotation
+
+80 follow-up pairs the standing M02 and M11 returns with the E04 low approach and steep downward view. Move next to the Spy, knife, throws and wire.
+
 
 80 moves from snow at standing height to grass at elbow height, then the desert. Compare the timer, radio aerial, wrist and shadow contact. Rotate to the Spy and Green Beret at the target's shoulder, then winter wire and airborne equipment.
 

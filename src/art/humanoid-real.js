@@ -42,7 +42,7 @@ import { clearHeadCache } from './head-form.js';
 import { projectedBand, showPortrait, portraitReady } from './portrait.js';
 import { loadPortraitGrain } from './portrait-grain.js';
 import { loadFaceStudy } from './face-study.js';
-import { flightBand, tacticalBand } from './detail-bands.js';
+import { flightBand, portraitRadius, tacticalBand } from './detail-bands.js';
 import { fitVisors } from './visor-cap.js';
 import { fitUniform } from './squad-uniform.js';
 import { registerKit, unregisterKit, disposeKit } from './kit-batch.js';
@@ -624,9 +624,21 @@ export function createRealHumanoid(opts = {}) {
         // near (0, 0, 0) say nothing about its distance from the lens.
         const e = camera.matrixWorldInverse.elements;
         const p = root.userData.vehicleFigure ? _sph.center.setFromMatrixPosition(root.matrixWorld) : root.position;
-        depth = -(e[2]*p.x + e[6]*(p.y+1) + e[10]*p.z + e[14]);
+        // A seated figure borrows the same scratch vector as inView().
+        const x = p.x, y = p.y + 1, z = p.z;
+        depth = -(e[2]*x + e[6]*y + e[10]*z + e[14]);
         if (camera.userData?.opticActor === root.id) focal *= camera.userData.opticZoom;
-        const next = inView(root) ? projectedBand(depth, focal, st.band) : 18;
+        // During the brief glance down, a distant man at the margin
+        // can cross the portrait threshold solely because the lens tilts.
+        // Use slant range for new arrivals until the ordinary view returns.
+        const placing = camera.userData?.placing;
+        const margin = portraitRadius(st.band, placing, st.passing);
+        let next = inView(root, margin) ? projectedBand(depth, focal, st.band) : 18;
+        if (placing && next === 160 && st.band !== 160) {
+          const w = camera.matrixWorld.elements;
+          const range = Math.hypot(x-w[12], y-w[13], z-w[14]);
+          if (projectedBand(range, focal, st.band) !== 160) next = 64;
+        }
         band = flightBand(next, st.band, camera.userData?.flightTarget, root.id);
       } else band = tacticalBand(view.px, st.band);
       // A cold impact keeps native LOD0 geometry and all material detail.

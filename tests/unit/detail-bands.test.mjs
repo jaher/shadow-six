@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { test, assert, near } from './lib.mjs';
-import { nearer, tacticalBand, crowdLod } from '../../src/art/detail-bands.js';
+import { nearer, tacticalBand, crowdLod, portraitRadius } from '../../src/art/detail-bands.js';
 import { fitUniform } from '../../src/art/squad-uniform.js';
 import { portraitReady, showPortrait } from '../../src/art/portrait.js';
 import { peopleCurves } from '../../src/art/curved-mesh.js';
@@ -203,4 +203,29 @@ test('the cap keeps its crown height, follows the cloth ramp and restores its so
     g.dispose();
     material.dispose();
   }
+});
+
+test('M02 timed charge keeps two nearby portraits through the dip without promoting off-screen arrivals', () => {
+  // First-person camera at rest and at maximum lean. The two neighbours
+  // are over the Sapper's left shoulder. A third is too far from the lens.
+  const eye = new THREE.PerspectiveCamera(2*Math.atan(.56)*180/Math.PI,16/9,.045,120);
+  const frustum = new THREE.Frustum();
+  const place = (pose) => {
+    eye.position.fromArray(pose);
+    eye.quaternion.fromArray(pose,3).normalize();
+    eye.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
+  };
+  const keeps = (x,previous,placing,passing=false) => frustum.intersectsSphere(new THREE.Sphere(
+    new THREE.Vector3(x,.9,117),portraitRadius(previous,placing,passing)));
+  place([20.8796,1.6992,116.8341,-.0546,.3081,.0177,.9496]);
+  for (const x of [15,18]) assert.ok(keeps(x,18,false));
+  place([21.1882,.7262,116.6788,-.4578,.4627,.3046,.6954]);
+  for (const x of [15,18]) {
+    assert.ok(keeps(x,160,true));
+    assert.ok(!keeps(x,18,true));
+    assert.ok(!keeps(x,160,true,true));
+    assert.ok(!keeps(x,160,false));
+  }
+  assert.ok(!keeps(12,160,true));
 });

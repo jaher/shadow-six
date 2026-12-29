@@ -319,6 +319,7 @@ export class Shoulder {
     cam.userData.opticZoom = mark ? 1 + (EYE_POWER - 1)*this.eye*this.mount.value : 1;
     this.inside = this.surveyLift = 0;
     this.plant.sample(this);
+    cam.userData.placing = !!this.plant.bend;
     if (this.eye) {
       const q = this.eye, e = this.unit;
       // Terrain relief moves the drawn feet and lens together. The

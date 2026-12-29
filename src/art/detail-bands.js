@@ -46,3 +46,10 @@ export function crowdLod(camera, position, previous) {
   if (nearer(scale, 45, previous && previous === 'LOD0')) return 'LOD0';
   return nearer(scale, 22, previous && previous !== 'LOD2') ? 'LOD1' : 'LOD2';
 }
+
+// A placement or recovery glances down and back in less than a second.
+// Keep the already fitted neighbours near the edge of the resting view.
+// Only the exit radius changes. The depth bands and portrait budget hold.
+export function portraitRadius(previous, placing, passing) {
+  return previous === 160 && placing && !passing ? 4 : 1.3;
+}
