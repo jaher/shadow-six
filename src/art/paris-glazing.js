@@ -9,6 +9,8 @@ import { scopedMemo, pendingTextureBytes, textureBytes } from '../engine/scoped-
 const BASE = new URL('../../assets/textures/paris/', import.meta.url).href;
 const images = new Map(), panes = new Map();
 
+export function reflectedStreet() { return image('street'); }
+
 function image(file) {
   if (typeof document === 'undefined') return null;
   return scopedMemo('paris:interior', images, file, () => {

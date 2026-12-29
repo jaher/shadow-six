@@ -698,6 +698,93 @@ export function shelfGait(m, guard) {
   return true;
 }
 
+// A Paris curb is a single high step with room to stand across it.
+// Lower the pelvis only as much as needed to reach the lower paving.
+// Preserve foot orientation, toe roll and the height of a swinging foot.
+// Like slope and stair support this writes to the guarded rig only.
+const landings = { l: new Vector3(), r: new Vector3() }, supportY = { l:0, r:0 };
+export function curbGait(m, guard) {
+  const u = m.unit, root = m.root.position, h = m.real.inner, B = h.bones;
+  const ground = u.world.footwayY;
+  if (!B || !u.alive || u.vehicle || u._ladder || u._climb || u.carriedBy ||
+      u._stanceT > 0 || (u.stance !== 'stand' && u.stance !== 'crouch') ||
+      root.y > .34 || ground(root.x, root.z, true) == null) return false;
+  const body = m._body();
+  if (body === m.root || !body.visible || !m.root.visible) return false;
+  body.updateMatrixWorld(true);
+  // Follow the supported pelvis across the lip. Release a lifting foot
+  // into its swing but do not let it teleport down a 17 cm riser.
+  const state = h.kerb ??= { x:0, z:0, t:-1, y:0, l:0, r:0 };
+  const dt = u.world.time - state.t;
+  const follow = dt >= 0 && dt < .11 &&
+    (root.x-state.x)**2 + (root.z-state.z)**2 <= (.0001 + 8*dt)**2;
+  const stride = !!u._moving;
+  // Anticipate leaving a high ledge. A foot near full extension
+  // cannot reach the lower street if the pelvis is still over the lip.
+  let drop = 0;
+  if (stride && follow && dt > 0) {
+    const k = .105/dt, ahead = ground(root.x+k*(root.x-state.x), root.z+k*(root.z-state.z), true);
+    if (ahead != null) drop = clamp((root.y-ahead-.05) * .55, 0, .067);
+  }
+  let lift = Infinity, highest = -Infinity;
+  for (const s of SIDES) {
+    const thigh = B['thigh_'+s], foot = B['foot_'+s], ball = B['ball_'+s];
+    if (!thigh || !B['calf_'+s] || !foot || !ball) return false;
+    const a = foot.getWorldPosition(landings[s]), original = a.y;
+    const sole = h['paveSole_'+s] ??= soleVertices(h, B, s, { A:a, Bl:ball.getWorldPosition(_w) }, true) || [];
+    if (!sole.length) return false;
+    let shift = -Infinity, min = Infinity, actual = -Infinity;
+    for (const sample of sole) {
+      const p = contactWorld(sample, _v), y = ground(p.x,p.z,true);
+      if (y == null) return false;
+      actual = Math.max(actual, y - p.y);
+      const step = stride && y >= .036 && y <= .038 ? ground(p.x,p.z,false) : y;
+      shift = Math.max(shift, step - p.y);
+      min = Math.min(min, p.y - root.y);
+    }
+    const clearance = stride ? Math.max(0, min-.012) * (1.-.53*clamp(drop/.05,0,1)) : 0;
+    const support = a.y + shift + .0045;
+    const exact = a.y + actual + .0045;
+    const target = support + clearance;
+    if (follow) {
+      // Respect actual contact on a rise. During the swing, approach
+      // the new height over the last part of the step.
+      const soft = clamp(target, state[s] - 2.6*dt, state[s] + 2.6*dt);
+      a.y = Math.max(support, soft);
+    } else {
+      a.y = target;
+    }
+    supportY[s] = exact;
+    highest = Math.max(highest, a.y - original);
+    const hip = thigh.getWorldPosition(_v), reach = legLength(h, s) - .003;
+    const along = (a.x-hip.x)**2 + (a.z-hip.z)**2;
+    lift = Math.min(lift, a.y - hip.y + Math.sqrt(Math.max(0,reach*reach-along)));
+  }
+  // On a walking pivot keep the old support until the new one lands.
+  // A run, by contrast, has an intentional suspension phase.
+  const take = landings.l.y - supportY.l < landings.r.y - supportY.r ? 'l' : 'r';
+  if (stride && u.moveMode !== 'run') {
+    landings[take].y = supportY[take];
+    const hip = B['thigh_'+take].getWorldPosition(_v), reach = legLength(h,take) - .002;
+    const a = landings[take], span = (a.x-hip.x)**2 + (a.z-hip.z)**2;
+    lift = Math.min(lift, a.y - hip.y + Math.sqrt(Math.max(0,reach*reach-span)));
+  }
+  const wanted = root.y + clamp(Math.min(.53*highest, lift) - drop, -.208, .17);
+  // A street-camera cut or a warp must not ease in a stale pose.
+  const y = follow ? clamp(wanted, state.y - 1.32*dt, state.y + .82*dt) : wanted;
+  state.x = root.x; state.z = root.z; state.t = u.world.time;
+  state.y = y; state.l = landings.l.y; state.r = landings.r.y;
+  guard.touch(body);
+  body.position.y += y - root.y;
+  body.updateMatrixWorld(true);
+  for (const s of SIDES) {
+    const thigh = B['thigh_'+s], calf = B['calf_'+s], foot = B['foot_'+s];
+    guard.touch(thigh); guard.touch(calf); guard.touch(foot);
+    twoBoneIK(thigh, calf, foot, landings[s]);
+  }
+  return true;
+}
+
 // A skinned mesh can change its geometry in place at a zoom threshold.
 // Remember the sole in the corresponding joint frames, never as indices
 // into a mesh which might have fewer vertices on the next frame.
@@ -793,7 +880,7 @@ export function solePoints(B, s, geo) {
  * lowest 3.5 cm of the boot), the lowest under the ball; with how far the sole reaches behind / ahead of the ball.
  * @returns {ReturnType<typeof bindContact>[] & {heelD:number, toeD:number}|null}
  */
-function soleVertices(h, B, s, c) {
+function soleVertices(h, B, s, c, rim = false) {
   const want = new Set(['foot_' + s, 'ball_' + s, 'ball_leaf_' + s]), P = [];
   h.object.updateMatrixWorld(true);
   h.object.traverse((o) => {
@@ -819,6 +906,26 @@ function soleVertices(h, B, s, c) {
   const toe = low.reduce((a, b) => (at(b.p) > at(a.p) ? b : a));
   const sb = at(c.Bl), nearBall = P.filter((q) => Math.abs(at(q.p) - sb) < 0.03);
   const ball = (nearBall.length ? nearBall : low).reduce((a, b) => (b.p.y < a.p.y ? b : a));
+  if (rim) {
+    // Support the whole outline, including the sides when the boot
+    // overhangs the step lengthways. Cache in joint space across LOD.
+    // Keep the low surface on each side of each tread as well as the
+    // outline. A heel may already be pitched up on the first frame.
+    const patches = new Map();
+    for (const q of P) {
+      const t = (q.p.x - c.A.x)*d.z - (q.p.z - c.A.z)*d.x;
+      const id = Math.floor(at(q.p)*24)*100 + Math.floor(t*24);
+      if (!patches.has(id) || q.p.y < patches.get(id).p.y) patches.set(id,q);
+    }
+    const samples = new Set(patches.values());
+    for (let i = 0; i < 12; ++i) {
+      const x = Math.cos(i*Math.PI/6), z = Math.sin(i*Math.PI/6);
+      const key = q => x*q.p.x + z*q.p.z - .35*q.p.y;
+      samples.add(low.reduce((a,b) => key(a) > key(b) ? a : b));
+    }
+    return [...samples].map(bindContact);
+  }
+
   const V = [heel, ball, toe].map(bindContact);
   V.heelD = sb - at(heel.p); V.toeD = at(toe.p) - sb; // (how far the sole reaches behind / ahead of the ball, m)
   return V;

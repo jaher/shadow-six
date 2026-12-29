@@ -13,6 +13,7 @@ import { detailMaterial, drainGeometries, manholeGeometries, bollardGeometry, ri
 import { wireGeometry } from '../furniture/street-props.js';
 import { applySway } from '../cloth-wind.js';
 import { layerPlan, fartherMaterial } from './precedence.js';
+import { curbStone, dressedProfile, easeLip, wrapStone } from './dressed-curb.js';
 import { clipPlan, applyCut } from './clip.js';
 
 const MARK = { centre_dashed: 1, dashed: 1, centre: 2, solid: 2, edges: 3, dashed_edges: 4 };
@@ -134,10 +135,15 @@ export function buildPavement(net, ctx = {}) {
     const R = rnd(r.seed);
     for (const side of [1, -1]) {
       const sideOk = (o) => o && (o.side === 'both' || (o.side === 'left') === (side > 0));
-      const ds = depthOf.get(`${r.id}|${side}`) || 0, kerbMat = sideOk(r.kerb) ? atDepth(kerb0, ds) : kerb0, paintMat = sideOk(r.kerb) ? atDepth(paintMat0, ds) : paintMat0;
+      const ds = depthOf.get(`${r.id}|${side}`) || 0, stops = r.kerb?.stops?.[side > 0 ? 'left' : 'right'];
+      // Fitted stone already ends at the adjoining faces.
+      const kerbMat = stops ? curbStone() : sideOk(r.kerb) ? atDepth(kerb0, ds) : kerb0;
+      const paintMat = sideOk(r.kerb) ? atDepth(paintMat0, ds) : paintMat0;
       if (sideOk(r.kerb)) {
         const band = r.kerb.paint === 'blackout' ? (s) => Math.floor(s / 1.0) % 2 : null;
-        const [a, b] = extrudeProfile(line, kerbProfile(r.kerb.h, r.kerb.w), { side, t: side * hw, y: YL, uvScale: 2.24, group: band });
+        const profile = (stops ? dressedProfile : kerbProfile)(r.kerb.h, r.kerb.w);
+        const [a, b] = extrudeProfile(line, profile, { side, t: side * hw, y: YL, uvScale: stops ? 1 : 2.24, group: band, stops, floor: stops && easeLip(stops) });
+        if (stops) wrapStone(a, stops, profile);
         add(a, kerbMat, { shadow: true }); add(b, paintMat, { shadow: true });
         stats.kerbM += line[line.length - 1].s;
         if (r.kerb.drains > 0) {

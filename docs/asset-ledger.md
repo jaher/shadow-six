@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–70 • 26–29 December 2026
+## Passes 27–71 • 26–29 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -640,6 +640,17 @@ Evidence stays local at `/workspace/graphics-proof/69-footwear/index.html`. Comp
 
 Rebuild with Python, NumPy, Pillow, SciPy, the DejaVu family and the bundled Anton. Run `paris_glass.py`, `ashlar.py`, `roof_slate.py`, `enseignes.py`, then `paris_joinery.py` in [materials](materials/). Use the original-size sources and the adjacent prompt and digest records. The six new studies cost zero credits. All 18 runtime maps together occupy 1,920,408 bytes on disk. Controls, rejected iterations and original frames stay local in `/workspace/graphics-proof/70-paris/`.
 
+### Paris footways and contact • pass 71
+
+| Family | Measured change | Remaining work |
+|---|---|---|
+| M15 shops and streets | 500 runs in three districts. Align the grain and slab courses with the frontage. Use 427 texels/m on the walk and about 512 texels/m on the curb. Mastic, cut flags, capillary darkening along the joints and pools by the curb share the measured edge. | The shallow film reflects the street study and sky. Live passing traffic is absent. In deep doorway returns, the inner bed uses the district grid. |
+| Drainage and corners | Replace the two solid plates at each of 700 grilles. Set all 5,600 slots over recesses. Grade the four raised seats round the café. Trim Friedland and Rivoli at four real corners, including the 12 mm bevels. | The black slot interiors still lose separation at grazing angles. Check the other 190 avenue drains, 94 street covers and the bases of the 652 lamp standards separately. |
+| Boots and tyres | Sample the visual surface by position. For a two-legged rig on the pavement use the sole in joint space. The new contact test checks four LOD visits with a boot on each level. | Crossing frame 45 still measures 9.6 mm into the stone. Inspect the swing after pivoting, prone limbs, casualties, crowds and lamp bases in further passes. |
+| Rest of the 31-map inventory | M15 alone uses the Paris district meshes. E03 ring curbs and M21 flagged terraces have their own builders. Keep the M03, E07 and M11 control views. | The [detail filter](renderer-checklist.md#ground-and-facade-detail-at-changing-zoom) is ready for separate flight tests on rock, snow and concrete. Do not project it in static world coordinates on moving subjects. |
+
+Rebuild the six WebP maps with `python3 docs/materials/footway.py` and `python3 docs/materials/curb.py`. The two included Higgsfield sources `pave71` and `tar71` belong to the project library with their prompts, dates and SHA-256 records. They occupy 4,138,998 bytes outside the web build. The albedo, normal and half-size packed maps total 666,794 bytes. Local captures in `/workspace/graphics-proof/71-surfaces/` include the rejected joins and motion tests.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -723,8 +734,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Texture uploads | Reuse existing material library for timing checks. | 0 | 976.33 |
 | Footwear and stair support | One included boot study and the earlier web anklet. | 0 | 976.33 |
 | M15 street | Three interior studies, boulevard, slate and painted fascia. Reuse limestone and timber. | 0 | 976.33 |
+| M15 pavement | Two included mineral and mastic studies. Reuse the street reflection from pass 70. | 0 | 976.33 |
 
 ### Shot rotation
+
+71 starts at the curb, looks across the bookshop, café and hotel, then follows a commando across the gutter. Next test low poses and prone contact across snow, desert, Paris and stone, then street lighting and lamp bases.
 
 70 compares the Paris bookshop, bakery, butcher, kiosk, mansards and balconies against snow and desert buildings. Next compare material response and how the street meets the kerb.
 

@@ -177,10 +177,79 @@ export function areaGeometry(a, y, step = 0.5) {
   return finish(pos, pave, misc, dir, idx);
 }
 
+// Stop a kerb at a built-out masonry corner. Subtract the convex plan
+// from each affected triangle, keeping its winding and interpolated UV.
+// The receiving stone has a chamfer. Seat the final few mm of the kerb
+// under the shoulder to leave no slit above the joint.
+function stopAtStone(g, { ring, shoulder }) {
+  const { pos, uv, idx } = g, kept = [];
+  const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  const planes = ring.map(([x, z], i) => {
+    const [a, b] = ring[(i + 1) % ring.length];
+    return j => (a - x) * (pos[3 * j + 2] - z) - (b - z) * (pos[3 * j] - x);
+  });
+  // Clip the long faces before the small diagonal and its opposite.
+  // Otherwise the diagonal cuts across an intact edge beyond the corner.
+  [planes[1], planes[2]] = [planes[2], planes[1]];
+  const misses = (a, b, c, lo, hi) => Math.max(a, b, c) < lo || Math.min(a, b, c) > hi;
+  const mix = (a, b, t) => a + t * (b - a);
+  function split(a, b, t) {
+    const j = pos.length / 3;
+    for (let k = 0; k < 3; k++) pos.push(mix(pos[3 * a + k], pos[3 * b + k], t));
+    if (planes.every(d => d(j) < .00001)) pos[3 * j + 1] = Math.min(shoulder, pos[3 * j + 1]);
+    uv.push(mix(uv[2 * a], uv[2 * b], t), mix(uv[2 * a + 1], uv[2 * b + 1], t));
+    return j;
+  }
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+    if (misses(pos[3 * a], pos[3 * b], pos[3 * c], x0, x1) ||
+        misses(pos[3 * a + 2], pos[3 * b + 2], pos[3 * c + 2], z0, z1) ||
+        planes.some(d => d(a) >= 0 && d(b) >= 0 && d(c) >= 0)) {
+      kept.push(a, b, c);
+      continue;
+    }
+    const pieces = [];
+    let face = [a, b, c];
+    for (const d of planes) {
+      const into = [], out = [];
+      let u = face[face.length - 1], du = d(u);
+      for (const v of face) {
+        const dv = d(v);
+        if (du * dv < 0) {
+          const j = split(u, v, du / (du - dv));
+          // A subsequent side can meet a previous cut inside this
+          // triangle. Share that corner with the piece on its far side.
+          for (const q of pieces) {
+            const n = q.indexOf(v);
+            if (n >= 0 && q[(n + 1) % q.length] === u) q.splice(n + 1, 0, j);
+          }
+          into.push(j);
+          out.push(j);
+        }
+        if (dv >= 0) out.push(v);
+        if (dv <= 0) into.push(v);
+        u = v;
+        du = dv;
+      }
+      if (out.length >= 3) {
+        // Fan from an original point away from this cut.
+        const n = out.findIndex(j => d(j) > .000001);
+        if (n >= 0) pieces.push([...out.slice(n), ...out.slice(0, n)]);
+      }
+      if (into.length < 3) break;
+      face = into;
+    }
+    for (const q of pieces) for (let k = 2; k < q.length; k++) kept.push(q[0], q[k - 1], q[k]);
+  }
+  g.idx = kept;
+}
+
 /**
  * Extrude a cross-section profile along a path. Profile points are [out, up] (m) relative to the path point
  * offset `t` across the path; `side` (+1 / -1) flips "out". Each profile segment is its own strip (crisp edges).
  * Optional `group(sMid)` → 0/1 splits the result into two geometries (e.g. blackout-painted kerb bands).
+ * Optional `stops`: clockwise convex quadrilaterals in XZ, with the short cut between two long edges.
  * Optional `mitre: [k0, k1]`: the path's first / last point slides along the path by `out × k` for each profile point
  * (polygonMitre: two extrusions meeting at a polygon corner end on its bisector instead of overlapping there).
  * @returns {THREE.BufferGeometry[]} [group 0, group 1]
@@ -213,6 +282,7 @@ export function extrudeProfile(line, profile, o) {
     }
   }
   return G.map((g) => {
+    if (o.stops) for (const stop of o.stops) stopAtStone(g, stop);
     if (!g.idx.length) return null;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));

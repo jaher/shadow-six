@@ -44,6 +44,10 @@ import { parkingClearance } from './paris-parking.js';
 import { quayMaterial, quaySlab, quayUV } from './quay-stone.js';
 import { batchStreetBoxes } from './paris-batch.js';
 import { parisGarden } from './paris-garden.js';
+import { fitParisWalk, addFootways } from './paris-walk.js';
+import { footwayFinish } from './paris-walk-stone.js';
+import { curbStone, fitParisCurbs } from './paris-curb.js';
+import { fitParisDrains } from './paris-drain.js';
 import { fitParisBalustrades } from './paris-balustrade.js';
 import { maraisCounter } from './paris-counter.js';
 import { fitParisAwnings } from './paris-awning.js';
@@ -897,128 +901,6 @@ function makeRoofFlashingPBR() {
     gD.fillStyle = gr;
     gD.fillRect(0, 0, S, S);
   }
-  const wrap = (canvas, srgb) => {
-    const t = new THREE.CanvasTexture(canvas);
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
-    return t;
-  };
-  return { map: wrap(cD, true), normalMap: wrap(cN, false) };
-}
-
-/**
- * High-res (1024×1024) PBR Authentic 1944 Parisian Poured-Bitumen Sidewalk ("Trottoir en Asphalte Coulé de Paris"):
- *   - Fine matte charcoal-slate mineral bitumen mastic with embedded porphyry/quartz grit speckle, subtle screeded joint seams,
- *     worn lighter pedestrian travel sheen, rainwater gutter darkening & subtle coal-smoke/damp weathering (NOT modern patio tiles!).
- */
-function makeSidewalkPavePBR() {
-  if (!HAS_DOM) return {};
-  const S = 1024;
-  const cD = document.createElement('canvas'); cD.width = cD.height = S;
-  const gD = cD.getContext('2d');
-  const cN = document.createElement('canvas'); cN.width = cN.height = S;
-  const gN = cN.getContext('2d');
-  const cR = document.createElement('canvas'); cR.width = cR.height = S;
-  const gR = cR.getContext('2d');
-  const R = makeRng(194461);
-
-  // Authentic weathered 1944 Paris poured-asphalt sidewalk tone (warm weathered charcoal-slate, clearly distinct from pale granite curbstones!)
-  gD.fillStyle = '#5f5c56'; gD.fillRect(0, 0, S, S);
-  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-  gR.fillStyle = 'rgb(218,218,218)'; gR.fillRect(0, 0, S, S);
-
-  // Subtle screeded mastic pour-strip joints (real Parisian asphalt sidewalks are laid in wide hand-troweled bands with hairline cold joints!)
-  for (let i = 0; i < 4; i++) {
-    const x = i * 256;
-    const tone = 92 + Math.floor(R() * 14);
-    gD.fillStyle = `rgb(${tone + 2},${tone},${tone - 4})`;
-    gD.fillRect(x, 0, 256, S);
-    gD.fillStyle = 'rgba(26,24,22,0.34)';
-    gD.fillRect(x, 0, 3, S);
-    gN.fillStyle = 'rgb(96,128,244)'; gN.fillRect(x, 0, 3, S);
-    // Occasional wartime tar-patched utility trench cut across the sidewalk
-    if (R() < 0.45) {
-      const py = 120 + R() * 680, ph = 80 + R() * 150;
-      gD.fillStyle = 'rgba(34,33,31,0.30)';
-      gD.fillRect(x + 8, py, 240, ph);
-      gR.fillStyle = 'rgb(168,168,168)';
-      gR.fillRect(x + 8, py, 240, ph);
-    }
-  }
-  // Fine embedded porphyry/quartz aggregate mineral grain (characteristic sparkly matte grit of Paris asphalte coulé!)
-  for (let i = 0; i < 18000; i++) {
-    const x = R() * S, y = R() * S, sz = 1.2 + R() * 2.6;
-    const v = R();
-    gD.fillStyle = v < 0.45 ? 'rgba(28,26,24,0.22)' : v < 0.85 ? 'rgba(176,172,162,0.18)' : 'rgba(218,212,198,0.16)';
-    gD.fillRect(x, y, sz, sz);
-    if (i % 3 === 0) {
-      gN.fillStyle = v < 0.5 ? 'rgb(112,118,246)' : 'rgb(144,138,246)';
-      gN.fillRect(x, y, sz + 1, sz + 1);
-    }
-  }
-  // Subtle hairline age cracks & worn pale pedestrian foot-traffic drift + rainwater damp spots
-  for (let i = 0; i < 14; i++) {
-    gD.strokeStyle = 'rgba(24,22,20,0.40)';
-    gD.lineWidth = 1.8;
-    let cx = R() * S, cy = R() * S;
-    gD.beginPath(); gD.moveTo(cx, cy);
-    for (let s = 0; s < 5; s++) { cx += (R() - 0.5) * 65; cy += (R() - 0.5) * 65; gD.lineTo(cx, cy); }
-    gD.stroke();
-  }
-  for (let i = 0; i < 55; i++) {
-    const mx = R() * S, my = R() * S, mr = 28 + R() * 96;
-    const gr = gD.createRadialGradient(mx, my, 4, mx, my, mr);
-    gr.addColorStop(0, R() < 0.55 ? `rgba(34,32,29,${(0.12 + R() * 0.14).toFixed(2)})` : `rgba(148,144,134,${(0.10 + R() * 0.12).toFixed(2)})`);
-    gr.addColorStop(1, 'rgba(42,38,34,0)');
-    gD.fillStyle = gr;
-    gD.beginPath(); gD.arc(mx, my, mr, 0, Math.PI * 2); gD.fill();
-  }
-  const wrap = (canvas, srgb) => {
-    const t = new THREE.CanvasTexture(canvas);
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
-    return t;
-  };
-  return { map: wrap(cD, true), normalMap: wrap(cN, false), roughnessMap: wrap(cR, false) };
-}
-
-/** High-res (512×512) segmented chiseled French granite curb stone blocks ("Bordures en Granit"). */
-function makeGraniteCurbPBR() {
-  if (!HAS_DOM) return {};
-  const S = 512;
-  const cD = document.createElement('canvas'); cD.width = cD.height = S;
-  const gD = cD.getContext('2d');
-  const cN = document.createElement('canvas'); cN.width = cN.height = S;
-  const gN = cN.getContext('2d');
-  const R = makeRng(194462);
-
-  gD.fillStyle = '#aba396'; gD.fillRect(0, 0, S, S);
-  gN.fillStyle = 'rgb(128,128,255)'; gN.fillRect(0, 0, S, S);
-  const segs = 8, sw = S / segs;
-  for (let i = 0; i < segs; i++) {
-    const x = i * sw;
-    const v = 160 + Math.floor(R() * 28);
-    gD.fillStyle = `rgb(${v},${v - 4},${v - 11})`;
-    gD.fillRect(x + 3, 0, sw - 6, S);
-    // Dark vertical curb-stone mortar seam
-    gD.fillStyle = 'rgba(28,26,22,0.72)';
-    gD.fillRect(x, 0, 4, S);
-    gN.fillStyle = 'rgb(62,128,236)'; gN.fillRect(x, 0, 3, S);
-    gN.fillStyle = 'rgb(194,128,236)'; gN.fillRect(x + 3, 0, 3, S);
-    // Chiseled granite speckles
-    for (let k = 0; k < 28; k++) {
-      gD.fillStyle = R() < 0.5 ? 'rgba(30,28,24,0.14)' : 'rgba(255,250,240,0.12)';
-      gD.fillRect(x + 4 + R() * (sw - 8), R() * S, 2 + R() * 6, 2 + R() * 8);
-    }
-  }
-  // Darker gutter-splash patina along lower curb face
-  const gg = gD.createLinearGradient(0, 0, 0, S);
-  gg.addColorStop(0.0, 'rgba(240,234,220,0.10)');
-  gg.addColorStop(0.65, 'rgba(30,28,24,0.0)');
-  gg.addColorStop(1.0, 'rgba(20,18,16,0.42)');
-  gD.fillStyle = gg; gD.fillRect(0, 0, S, S);
   const wrap = (canvas, srgb) => {
     const t = new THREE.CanvasTexture(canvas);
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -1987,6 +1869,7 @@ function tintedDressing(baseName, colorHex, opts = {}) {
 export function parisMaterial(rawName) {
   const key = String(rawName || 'stone_limestone').replace(/\.\d+$/, '');
   if (key === 'roof_slate') return cutStone(key);
+  if (key === 'stone_curb') return curbStone();
   if (key === 'glass_shop') return parisPane(key);
   if (key.startsWith('sign_')) return parisSign(key);
   if (MAT_CACHE.has(key)) { touch(`paris:mat:${key}`); return MAT_CACHE.get(key); }
@@ -2255,23 +2138,7 @@ export function parisMaterial(rawName) {
       });
       break;
     }
-    case 'paris_sidewalk_pave': {
-      const pbr = makeSidewalkPavePBR();
-      m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.45, 1.45),
-        roughness: 1.0, metalness: 0.02, name: 'paris:sidewalk_pave',
-      });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', macro: 1.40 });
-      break;
-    }
-    case 'stone_curb': {
-      const pbr = makeGraniteCurbPBR();
-      m = new THREE.MeshStandardMaterial({
-        color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.45, 1.45),
-        roughness: 0.84, metalness: 0.02, name: 'paris:stone_curb',
-      });
-      break;
-    }
+    case 'paris_sidewalk_pave': return footwayFinish(false);
     // Iconic 1940 Paris roofs: directional coursed Angers slate, standing-seam cathedral lead & standing-seam Parisian zinc
     // (kind: 'shift', rot: 0 preserves true course/standing-seam orientation — ZERO crumpled-foil Voronoi rotation!)
     case 'roof_zinc': {
@@ -2439,7 +2306,7 @@ export function parisMaterial(rawName) {
         color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.35, 1.35),
         roughness: 0.62, metalness: 0.06, name: `paris:${key}`,
       });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.25, grime: 0.14 });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.25, grain: [.81,.45], grime: 0.14 });
       break;
     }
     case 'shop_burgundy': {
@@ -2448,7 +2315,7 @@ export function parisMaterial(rawName) {
         color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.35, 1.35),
         roughness: 0.64, metalness: 0.06, name: `paris:${key}`,
       });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.25, grime: 0.14 });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.25, grain: [.81,.45], grime: 0.14 });
       break;
     }
     case 'shop_navy': {
@@ -2457,7 +2324,7 @@ export function parisMaterial(rawName) {
         color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.35, 1.35),
         roughness: 0.62, metalness: 0.06, name: `paris:${key}`,
       });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.25, grime: 0.14 });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.25, grain: [.81,.45], grime: 0.14 });
       break;
     }
     case 'shop_cream': {
@@ -2466,7 +2333,7 @@ export function parisMaterial(rawName) {
         color: 0xffffff, ...pbr, normalScale: new THREE.Vector2(1.35, 1.35),
         roughness: 0.68, metalness: 0.04, name: `paris:${key}`,
       });
-      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.25, grime: 0.14 });
+      if (HAS_DOM) antiTile(m, { kind: 'shift', rot: 0, macro: 1.25, grain: [.81,.45], grime: 0.14 });
       break;
     }
     case 'awning_cream':
@@ -3376,11 +3243,14 @@ function loadParisGLB(file) {
       });
       // (a plan that fails to apply leaves the model as authored: never the load)
       try { await applyParisCoplanarPlan(root, file, await planP); } catch (err) { console.warn(`[m15-paris] ${file}: coplanar plan not applied`, err); }
+      await fitParisCurbs(root, file);
+      await fitParisWalk(root, file);
       await fitParisAwnings(root, file);
       await fitParisWindows(root, file);
       await fitParisReveals(root, file);
       await fitParisShutters(root, file);
       await fitParisBalustrades(root, file);
+      await fitParisDrains(root, file);
       if (file.startsWith('paris_ilots_')) await fitShopfronts(root, file, parisMaterial, mergeParisOverlay);
       const ovl = PASS1_OVERLAY[file];
       if (!ovl) { finish(root); return; }
@@ -5444,7 +5314,7 @@ export function parisTraffic() {
  *   2) Faded 1940s road centerline markings & wheel-track wear strips along asphalt & cobble boulevards
  *   3) Instanced classic Parisian cast-iron street lamps ("Réverbères") lining all major boulevard sidewalks
  *   4) Instanced cast-iron curb bollards ("Bornes en Fonte") at corners, bridgeheads, Café de la Seine & Kommandantur
- *   5) Instanced slotted cast-iron gutter storm drain grates ("Bouches d'Égout") & round iron manhole covers
+ *   5) Round iron manhole covers. The pavement builder already seats grates on the curved kerbs.
  */
 function buildParisStreetDetail(world, parking) {
   if (!HAS_DOM || !world?.scene) return;
@@ -5546,10 +5416,9 @@ function buildParisStreetDetail(world, parking) {
     }
   }
 
-  // --- 3. INSTANCED PARISIAN STREET FURNITURE ALONG ALL MAJOR BOULEVARD SIDEWALKS (Lamps, Bollards, Gutter Drains & Manholes!) ---
+  // --- 3. INSTANCED PARISIAN STREET FURNITURE ALONG ALL MAJOR BOULEVARD SIDEWALKS (Lamps, Bollards & Manholes!) ---
   const lampPts = [];
   const bollardPts = [];
-  const drainPts = [];
   const manholePts = [];
 
   const streetLines = [
@@ -5581,7 +5450,7 @@ function buildParisStreetDetail(world, parking) {
     return true;
   };
 
-  for (const [pts, hw, swOff, lStep, dStep, hasBol] of streetLines) {
+  for (const [pts, hw, swOff, lStep, , hasBol] of streetLines) {
     for (let i = 0; i < pts.length - 1; i++) {
       const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
       const dx = x1 - x0, dz = z1 - z0;
@@ -5599,14 +5468,6 @@ function buildParisStreetDetail(world, parking) {
           const lx = x0 + ux * dd + nx * sgn * swOff;
           const lz = z0 + uz * dd + nz * sgn * swOff;
           if (clearForProp(lx, lz)) lampPts.push({ x: lx, z: lz, ang });
-        }
-      }
-      // Slotted gutter storm drains directly inside the curb gutter on both sides
-      for (let d = 4; d < L - 4; d += dStep) {
-        for (const sgn of [-1, 1]) {
-          const rx = x0 + ux * d + nx * sgn * (hw - 0.18);
-          const rz = z0 + uz * d + nz * sgn * (hw - 0.18);
-          if (clearForProp(rx, rz)) drainPts.push({ x: rx, z: rz, ang });
         }
       }
       // Round cast-iron Paris sewer manhole covers along road centerlines
@@ -5714,23 +5575,6 @@ function buildParisStreetDetail(world, parking) {
     });
     imBol.instanceMatrix.needsUpdate = true; imCap.instanceMatrix.needsUpdate = true;
     g.add(imBol); g.add(imCap);
-  }
-
-  // Render instanced Slotted Gutter Storm Drain Grates ("Bouches d'Égout")
-  if (drainPts.length) {
-    // (z-fighting fix 12-05: 2 × ZF_STEP narrower: a grate's side lay in the plane of the kerb face it abuts)
-    const drG = new THREE.BoxGeometry(0.76, 0.035, 0.36 - 2 * ZF_STEP);
-    const imDr = new THREE.InstancedMesh(drG, darkIronMat, drainPts.length);
-    imDr.receiveShadow = true;
-    drainPts.forEach((p, i) => {
-      dummy.position.set(p.x, 0.052, p.z);
-      dummy.rotation.set(0, p.ang, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      imDr.setMatrixAt(i, dummy.matrix);
-    });
-    imDr.instanceMatrix.needsUpdate = true;
-    g.add(imDr);
   }
 
   // Render instanced Round Cast-Iron Sewer Manhole Covers ("Plaques d'Égout de Paris")
@@ -8236,6 +8080,7 @@ async function buildParisUrbanApron(world) {
     }
   }
 
+  addFootways(world, group);
   // This district loads after the map-wide chunk pass. A single trim mesh
   // can span 200 m. Keep its shared vertex buffers and cull rows in both
   // the camera and the sun pass. Padding is in the GLB's local coordinates.

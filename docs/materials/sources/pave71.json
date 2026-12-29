@@ -1,0 +1,10 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-29T12:01:38Z",
+  "credits": 0,
+  "file": "pave71.png",
+  "bytes": 2028741,
+  "sha256": "3c7208044d6264afd4c84ebcddbc95a66bbaca53f9d5fcf25d5da5ef4e5d3ad4",
+  "prompt": "Exact top down high resolution orthophotograph of a single 1.5 metre square continuous expanse of old 1930s Paris warm pale grey sidewalk limestone, subtle salt and pepper aggregate, tiny calcite fossil inclusions, shoe-polished grain and faint pitting, eggshell ash grey, worn porous champagne limestone, irregular tiny subtle wear at different scales. Same homogeneous material out to all four edges. Tileable seamless PBR albedo texture, equal lighting from every direction, no perspective, no relief shadow, no baked ambient occlusion, no highlights, no scan artifacts. Do NOT show full paving slabs, lines, joints, cracks, borders or isolated features, the game meshes will give each slab joints. Fill every pixel, no objects, text, logo or watermark."
+}

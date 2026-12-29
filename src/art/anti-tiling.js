@@ -16,6 +16,7 @@
  * @module art/anti-tiling
  */
 import * as THREE from 'three';
+import { GRAIN_GLSL, SURFACE, grainField } from './surface-detail.js';
 import { AT_COMMON } from './anti-tiling-glsl.js';
 import { pfbm } from './terrain/noise.js';
 
@@ -90,6 +91,11 @@ uniform sampler2D tAtNoise;
 uniform vec4 uAtCfg;   // hex (0/1), rotation 0..1, macro strength, grime
 varying vec3 vAtW;
 ${AT_COMMON}
+#ifdef AT_GRAIN
+${GRAIN_GLSL}
+uniform vec2 grainScale;
+Relief wearGrain;
+#endif
 AtHex atH;
 vec3 atW3 = vec3(1.0, 0.0, 0.0);
 bool atHexOn = false;
@@ -166,6 +172,16 @@ float atGrime = 0.0, atNrmK = 1.0, atRoughD = 0.0;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.9), dust * 0.35);
   atRoughD = (atGrime * 0.06 + dust * 0.08 - damp * 0.1 * uAtCfg.w) * k;
   atNrmK = 1.0 - 0.3 * dust;
+  #ifdef AT_GRAIN
+  #ifdef FLAT_SHADED
+    vec3 solidN = normalize(cross(dFdx(vAtW), dFdy(vAtW)));
+  #else
+    vec3 solidN = normalize((vec4(normalize(vNormal), 0.) * viewMatrix).xyz);
+  #endif
+  wearGrain = surfaceRelief(wp, solidN, grainScale.x, grainAmount * grainScale.y);
+  diffuseColor.rgb *= clamp(1. + .51*wearGrain.tone - .17*wearGrain.pit,.52,1.44);
+  atRoughD += .23*wearGrain.pit - .12*wearGrain.tone;
+  #else
   // A smaller grain than the scanned tile, projected across seams. Match the cavities
   // in colour, normal amplitude and roughness, using the noise already bound for grime.
   float closeK = 1.-smoothstep(.008,.064,length(fwidth(wp)));
@@ -179,6 +195,7 @@ float atGrime = 0.0, atNrmK = 1.0, atRoughD = 0.0;
     atRoughD += .23*wear+.11*pits;
     atNrmK *= 1.+.40*closeK+.21*pits;
   }
+  #endif
 }
 `;
 // AT_ARM_RM / AT_ARM_AO: metalness / AO share the roughness map (one ARM texture): sampled once (3 taps on hex)
@@ -237,14 +254,19 @@ export function antiTile(mat, o = {}) {
   const ch = (t) => t?.channel ?? 0, onMapUV = (t) => !!t && (!mat.map || (ch(t) === ch(mat.map) && t.matrix.equals(mat.map.matrix)));
   const armRM = () => !!(mat.roughnessMap && mat.roughnessMap === mat.metalnessMap);
   const armAO = () => !!(mat.roughnessMap && mat.roughnessMap === mat.aoMap && onMapUV(mat.roughnessMap));
-  const flags = () => (armRM() ? 'R' : '') + (armAO() ? 'A' : '') + (mat.normalMap && !onMapUV(mat.normalMap) ? 'n' : '')
+  const flags = () => (o.grain ? 'F' : '') + (armRM() ? 'R' : '') + (armAO() ? 'A' : '') + (mat.normalMap && !onMapUV(mat.normalMap) ? 'n' : '')
     + (mat.roughnessMap && !onMapUV(mat.roughnessMap) ? 'r' : '') + (mat.metalnessMap && !onMapUV(mat.metalnessMap) ? 'm' : '');
   mat.onBeforeCompile = function (sh, r) {
     if (prev) prev.call(this, sh, r);
     atNoiseTexture();
     sh.uniforms.uAtMode = AT_UNIFORMS.uAtMode; sh.uniforms.uAtMacro = AT_UNIFORMS.uAtMacro; sh.uniforms.tAtNoise = AT_UNIFORMS.tAtNoise;
     const f = flags(), def = (c, d) => (f.includes(c) ? `#define ${d}\n` : '');
-    const defs = def('R', 'AT_ARM_RM') + def('A', 'AT_ARM_AO') + def('n', 'AT_PLAIN_N') + def('r', 'AT_PLAIN_R') + def('m', 'AT_PLAIN_M');
+    if (o.grain) {
+      grainField();
+      Object.assign(sh.uniforms, SURFACE);
+      sh.uniforms.grainScale = { value: new THREE.Vector2(...o.grain) };
+    }
+    const defs = def('F', 'AT_GRAIN') + def('R', 'AT_ARM_RM') + def('A', 'AT_ARM_AO') + def('n', 'AT_PLAIN_N') + def('r', 'AT_PLAIN_R') + def('m', 'AT_PLAIN_M');
     sh.fragmentShader = defs + sh.fragmentShader;
     sh.uniforms.uAtCfg = { value: cfg };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_PARS)
@@ -253,8 +275,16 @@ export function antiTile(mat, o = {}) {
       .replace('#include <map_fragment>', MAP + keep('#include <map_fragment>'))
       .replace('#include <roughnessmap_fragment>', ROUGH + keep('#include <roughnessmap_fragment>'))
       .replace('#include <metalnessmap_fragment>', METAL + keep('#include <metalnessmap_fragment>'))
-      .replace('#include <normal_fragment_maps>', NORMAL + keep('#include <normal_fragment_maps>'))
-      .replace('#include <aomap_fragment>', AO + keep('#include <aomap_fragment>'));
+      .replace('#include <normal_fragment_maps>', NORMAL + `
+        #ifdef AT_GRAIN
+          normal = normalize(normal + mat3(viewMatrix) * wearGrain.bump * .47);
+        #endif
+        ` + keep('#include <normal_fragment_maps>'))
+      .replace('#include <aomap_fragment>', AO + `
+        #ifdef AT_GRAIN
+          reflectedLight.indirectDiffuse *= 1. - min(.24, .24*wearGrain.pit);
+        #endif
+        ` + keep('#include <aomap_fragment>'));
   };
   mat.customProgramCacheKey = () => `${prevKey}|at:${cls.kind}${flags()}`;
   mat.needsUpdate = true;

@@ -64,6 +64,20 @@ const TERRAIN = [
 const KERB_MAIN = { h: 0.16, w: 0.28, gutter: true, drains: 22 };
 const KERB_SIDE = { h: 0.14, w: 0.24, gutter: true, drains: 26 };
 
+// The district meshes carry a dressed curb around each walk. Where one
+// turns across the road kerb, terminate that kerb at the actual three
+// faces of the stone, including the diagonal cut. Draw only. The road
+// widths, drainage, raised surface underfoot and collision stay intact.
+// grain = point on the rim, road station in metres, U there, tiles/m.
+const FRIEDLAND_KERB = { ...KERB_MAIN, stops: { right: [
+  { shoulder: .19270, grain: [1, 67.926, .18526, .67474], ring: [[129.923934, 21.109648], [137.718987, 22.908855], [137.880884, 22.807688], [139.680514, 15.012732]] },
+  { shoulder: .19313, grain: [1, 121.325, .18735, .65326], ring: [[183.349773, 26.274293], [191.144444, 28.075156], [191.306374, 27.974005], [193.106979, 20.179275]] },
+] } };
+const RIVOLI_KERB = { ...KERB_MAIN, stops: { right: [
+  { shoulder: .19313, grain: [1, 55.390, .18320, .69666], ring: [[276.077152, 67.840827], [283.872129, 69.640363], [284.034055, 69.539159], [285.832390, 61.743905]] },
+  { shoulder: .19463, grain: [2, 138.949, .31332, .66006], ring: [[367.421734, 82.134196], [365.620828, 89.928857], [365.722025, 90.090819], [373.517155, 91.889695]] },
+] } };
+
 const ROADS = [
   // ---- AXE HISTORIQUE: Grande-Armée -> Place de l'Étoile (trimmed at r=20.5 rim!) -> Champs-Élysées -> Place de la Concorde (trimmed at r=13.0 rim!)
   { id: 'ave_grande_armee', surface: 'pave_fan', width: 10.6, kerb: KERB_MAIN,
@@ -73,7 +87,7 @@ const ROADS = [
     wear: 0.42, cracks: 0, patches: 0, puddles: 0.26, weeds: 0, manholes: 26,
     points: [[69.8, 40.7], [134, 56], [208.8, 70.8]] },
   // ---- RUE DE RIVOLI: Concorde rim -> Kommandantur / Hôtel Meurice -> Louvre -> Châtelet (patched 1944 cracked tar macadam!)
-  { id: 'rue_rivoli', surface: 'asphalt', width: 9.0, kerb: KERB_MAIN,
+  { id: 'rue_rivoli', surface: 'asphalt', width: 9.0, kerb: RIVOLI_KERB,
     wear: 0.56, cracks: 0.16, patches: 0.34, puddles: 0.30, weeds: 0, manholes: 26,
     craters: [[242, 74, 1.3], [302, 78, 1.5]],
     points: [[228.2, 71.0], [261, 72], [325, 80], [384, 102], [440, 120]] },
@@ -82,7 +96,7 @@ const ROADS = [
   { id: 'ave_kleber',     surface: 'setts',    width: 7.8, kerb: KERB_SIDE, wear: 0.46, cracks: 0, patches: 0, puddles: 0.26, weeds: 0, manholes: 28, points: [[46.6, 56.1], [38, 106], [33.5, 136]] },
   { id: 'ave_marceau',    surface: 'setts',    width: 7.4, kerb: KERB_SIDE, wear: 0.46, cracks: 0, patches: 0, puddles: 0.26, weeds: 0, manholes: 28, points: [[62.5, 52.1], [84, 80], [99.5, 98.5]] },
   { id: 'ave_wagram',     surface: 'pave_fan', width: 7.4, kerb: KERB_SIDE, wear: 0.42, cracks: 0, patches: 0, puddles: 0.24, weeds: 0, points: [[53.4, 15.9], [56, 0]] },
-  { id: 'ave_friedland',  surface: 'asphalt',  width: 7.6, kerb: KERB_MAIN, wear: 0.54, cracks: 0.14, patches: 0.30, puddles: 0.28, weeds: 0, manholes: 28, points: [[70.2, 32.9], [116, 26], [220, 36], [336, 62], [440, 88]] },
+  { id: 'ave_friedland',  surface: 'asphalt',  width: 7.6, kerb: FRIEDLAND_KERB, wear: 0.54, cracks: 0.14, patches: 0.30, puddles: 0.28, weeds: 0, manholes: 28, points: [[70.2, 32.9], [116, 26], [220, 36], [336, 62], [440, 88]] },
   { id: 'ave_carnot',     surface: 'setts',    width: 6.8, kerb: KERB_SIDE, wear: 0.45, cracks: 0, patches: 0, puddles: 0.24, weeds: 0, points: [[39.4, 18.6], [28, 0]] },
 
   // ---- Right Bank & Left Bank Cobbled Seine Quays (continuous uninterrupted embankment boulevards!)

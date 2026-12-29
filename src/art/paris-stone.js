@@ -45,7 +45,7 @@ export function cutStone(name) {
     // The faubourg shells include single-sided reveals. Back-only shadow
     // casting lets the sun through the wall in diagonal bands below sills.
     else mat.shadowSide = DoubleSide;
-    return antiTile(mat, { kind: 'shift', macro: 1.42, grime: slate ? .1 : .61, rot: 0 });
+    return antiTile(mat, { kind: 'shift', macro: 1.42, grain: slate ? [1.16,.49] : [1.22,.39], grime: slate ? .1 : .61, rot: 0 });
   }, { free: mat => mat.dispose() });
 }
 
@@ -63,6 +63,6 @@ export function streetJoinery(name) {
     if (!iron) mat.map = scan('diff', 'oak');
     mat.normalMap = scan('nor', 'oak');
     mat.roughnessMap = mat.aoMap = scan('arm', 'oak');
-    return antiTile(mat, { kind: 'shift', macro: 1.03, rot: 0, grime: .66 });
+    return antiTile(mat, { kind: 'shift', macro: 1.03, rot: 0, grain: iron ? [.67,.47] : [.85,.61], grime: .66 });
   }, { bytes: 0, free: mat => mat.dispose() });
 }

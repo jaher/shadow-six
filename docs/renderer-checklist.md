@@ -2,6 +2,15 @@
 
 Use this sheet with the [asset ledger](asset-ledger.md) and [map register](materials/vehicle-maps.tsv). A code path establishes availability. A matched capture and a frame-time measurement establish how it works in play. Every row stays open at the photographic quality bar until it has both.
 
+## Ground and facade detail at changing zoom
+
+The [Shadeland](https://github.com/xikhar/shadeland) study informed the way we decide which scales a pixel can resolve (SHADELAND-FRACTAL-20261229-1229). The implementation and field use Shadow Six noise and materials. No third-party code, imagery or palette was imported.
+
+- Use `src/art/surface-detail.js` on stationary surfaces. One mipmapped 128² linear RGBA field (87,380 bytes with mips) carries the change in colour, cavity and two slope components. Rotate the slope back with each octave, blend the three projections by normal, and remove the normal component of the final slope. Keep the colour, normal, roughness and small-scale occlusion changes registered.
+- Measure the length represented by a pixel from the square root of its surface area. The longer derivative limits detail at grazing angles. Use explicit texture gradients. Fade each layer over 1–2.9 pixels per mark. Stop sampling when the marks become subpixel. The four available scales are spaced by 3.65 with weight falling by 0.68 per level.
+- Compare `SURFACE.grainAmount.value` at 0 and 1. Orbit at a fixed distance and move across a corner. Watch for stationary detail, consistent seams and edge shimmer in the near view, then check the far street for excess cost or contrast. Check the sign of tangent normals against the real bevel.
+- M15 uses the field on the walk, limestone, slate and selected timber and metal finishes. The curb uses a separate metric normal map wrapped over the lip. Keep deforming surfaces in their own moving coordinates. Compare water, wet soil, snow and eroded rock separately before extending the effect.
+
 ## Renderer audit
 
 | Technique | Current path | Check or improve |

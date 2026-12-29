@@ -3506,3 +3506,31 @@ From the street, repeated windows gave no sense of what lay behind them. Letteri
 | Direction B | 4 | 5 | 4 | 4 | 4 | — | — | — | — | 4 | — | 5 | 5 | 4 |
 | Direction J | 5 | 6 | 5 | 6 | 6 | — | — | — | — | 5 | — | 6 | 5 | 5 |
 | Direction N | 5 | 6 | 6 | 6 | 7 | — | — | — | — | 6 | — | 7 | 5 | 6 |
+
+## 2026-12-29: M15 • Paris Burning, raised pavements and boot contact (master)
+
+At shoe height a separate line of curb boxes left a slit along each block. Wide painted joints turned across the top. The boots often vanished into the pavement and the inlets looked like bars of black iron lying on the road.
+
+- **Stone.** Trace 500 street edges from the district meshes. Carry the dressed face over a 12 mm bevel, close the corners and register the stone joints down the side. Trim the two approach roads at four surveyed intersections on Friedland and Rivoli. The second bevel left a step of 11.64 mm in an earlier trial. This version brings the level difference below 0.64 mm.
+- **Drainage.** Cut in 700 recessed iron grilles with a cast rim, a cross tie, three crowned ribs and eight slots each. Grade the stone around the four formerly buried at the Café de la Seine. Remove 182 duplicate plates. Keep the original road and district collision measurements.
+- **Finish.** Lay cut flags and poured mastic along the streets. Vary the bed, wear and water by distance to the joint and the gutter. Share the street reflection with the shops. Filter the finer stone, timber, slate and iron relief by the size of a pixel on the surface. See the [renderer checklist](renderer-checklist.md). Two included Higgsfield studies, zero credits charged, balance 976.33. Six runtime maps total 666,794 bytes.
+- **Footing.** Sample the drawn surface independently of the simulation. At 35 cm inside the walk, the median height across 12,611 unblocked samples rose from −28 to 175 mm. Fit each boot separately in stand and crouch. In the same 90 frames of walking, turning and stepping down, worst measured penetration fell from 268.3 to 9.6 mm. Trial E left the lower boot up to 70.5 mm in the air, J up to 8.0 mm. The planted toe still slides sideways during the pivot at frames 47–50. Check toe-off, prone limbs, casualties and lamp bases next. No change to input, route, collision, detection or cover.
+- **Measured.** 17 paired Low views in DGX1 Firefox. Median frame time 45 → 36 ms, draws 1,614 → 1,613, triangles 3.65 → 3.66 million, peak estimated texture memory 624 → 609 MiB. The median paired time difference was zero. Results vary by camera. The café rose from 23 to 27 ms. The wet curb close shot still took 64 ms. At 884 × 734 in Chromium, medians 20.0 → 19.3 ms, peaks 621 → 606 MiB. This tests a fold viewport on DGX1. Hardware phone speed remains open.
+- **Verify.** 30 focused tests pass, including the real Green Beret rig straddling the step across four LOD visits, all 500 curb shells, all 5,600 grate slots, UV scale and four join heights. Keep the 30 solutions and E06 Easy as authored. Require 18 unchanged navigation snapshots, 0/0 wins, browser movement and zoom, matching asset byte lengths and `tools/ci/check.sh`. Record final measurements and win times in the commit. Parent `b4ed29db` passed [CI 52520122640](https://github.com/jaher/shadow-six/actions/runs/52520122640) and [Pages 52520122599](https://github.com/jaher/shadow-six/actions/runs/52520122599).
+- **Evidence.** `/workspace/graphics-proof/71-surfaces/index.html`, `/workspace/zoom-clips/shadow-six-paris-pavement-71.mp4`. Raw frames in `~/placement-audit-screenshots/{walk71low,walkplus71low,avenueFF71low,avenueFold71low,slope71low}`. A through D test the joints and drains. C through J test contact, with the final toe transfer in J. The street study misses moving reflections. At steep angles the grille still loses depth and the cobbles repeat. Dashes below mark unobserved categories.
+
+| Reviewer and trial | Realism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Speed | Impact |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Graphics control | 3 | 4 | 4 | 3 | 3 | — | — | — | — | 3 | — | 4 | 5 | 3 |
+| Graphics B | 5 | 5 | 5 | 5 | 6 | — | — | — | — | 5 | — | 5 | 4 | 5 |
+| Graphics D | 6 | 7 | 6 | 6 | 7 | — | — | — | — | 6 | — | 7 | 4 | 6 |
+| Graphics J | 6 | 7 | 7 | 7 | 7 | — | 7 | 8 | — | 7 | — | 7 | 4 | 7 |
+| Motion control | — | — | — | — | — | — | 3 | 1 | — | 2 | — | — | — | 2 |
+| Motion C | — | — | — | — | — | — | 4 | 3 | — | 4 | — | — | — | 4 |
+| Motion D | — | — | — | — | — | — | 5 | 5 | — | 5 | — | — | — | 5 |
+| Motion E | 4 | 5 | 5 | 5 | 6 | — | 6 | 4 | — | 5 | — | 6 | 5 | 5 |
+| Motion I | 5 | 6 | 5 | 5 | 6 | — | 7 | 7 | — | 6 | — | 6 | 5 | 6 |
+| Motion J | 7 | 7 | 7 | 7 | 7 | — | 7 | 8 | — | 7 | 8 | 8 | 6 | 7 |
+| Direction control | 4 | 5 | 6 | 4 | 5 | — | — | 3 | — | 4 | 7 | 5 | 6 | 5 |
+| Direction D | 6 | 7 | 6 | 7 | 7 | — | — | 6 | — | 6 | 7 | 7 | 5 | 6 |
+| Direction J | 6 | 7 | 6 | 6 | 7 | — | 5 | 5 | — | 6 | — | 7 | 5 | 6 |
