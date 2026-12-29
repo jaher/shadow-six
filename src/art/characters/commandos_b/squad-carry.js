@@ -1,4 +1,4 @@
-// The mess tin, shelter sheet and shovel each share one assembled mesh.
+// The mess tin, shelter sheet, carrier and cape each share one assembled mesh.
 // Dimensions in millimetres, Y is the length of the folded shelter sheet.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -48,6 +48,48 @@ function material() {
   return m;
 }
 
+// A folded cape on the chest strap. The flap curls back over the
+// lower fold. Model its edge in the same closed skin, so even from
+// behind there are no exposed ends or coincident strips to flicker.
+function envelope() {
+  const rim = [[0,1],[.56,1],[.85,.95],[.96,.74],[1,.03],[.97,-.73],[.85,-.94],[.56,-1],
+    [0,-1],[-.56,-1],[-.85,-.94],[-.97,-.73],[-1,.03],[-.96,.74],[-.85,.95],[-.56,1]];
+  // Height, half-width, back and front depths, edge wear.
+  const rows = [
+    [-37,41,5,4,1],[-35,46,10,8,1.13],[-31,49,13,11,1],[-15,50,14,12,1],
+    [-6,49,14,11,.88],[-3,48,14,10,.56],[-2,49,14,13,.89],[0,50,14,14,1.24],
+    [2,50,14,14,1],[21,50,15,14,1.05],[31,49,14,12,1],[35,46,11,9,1.17],[37,40,5,5,1]
+  ];
+  const p=[],uv=[],faces=[],n=rim.length;
+  rows.forEach(([y,w,back,front],i)=>{
+    for (const [x,z] of rim) {
+      const sag=(1-x*x)*Math.max(0,z)*(1-Math.min(1,Math.abs(y)/30));
+      p.push(x*w,y-2*sag,z*(z>0 ? front : back));
+      uv.push(x*.5+.5,y/75+.5);
+    }
+    if (!i) return;
+    for (let j=0;j<n;j++) {
+      const a=(i-1)*n+j, b=(i-1)*n+(j+1)%n;
+      faces.push(a,b,b+n,a,b+n,a+n);
+    }
+  });
+  for (const top of [false,true]) {
+    const center=p.length/3, start=top ? (rows.length-1)*n : 0;
+    p.push(0,top ? 37.5 : -37.5,0);
+    uv.push(.5,top ? 1 : 0);
+    for (let j=0;j<n;j++) {
+      const a=start+j,b=start+(j+1)%n;
+      faces.push(center,top?a:b,top?b:a);
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(faces);
+  g.computeVertexNormals();
+  return {g,rows,n};
+}
+
 function build(kind) {
   const pieces=[];
   function add(g,tint,type) {
@@ -61,7 +103,18 @@ function build(kind) {
   const leather=0x49342a, iron=0x464b3c;
   const box=(w,h,d,r)=>softBox(w,h,d,r,0,1);
   const turn=(rows,sides=16)=>new THREE.LatheGeometry(rows.map(([x,y])=>new THREE.Vector2(x,y)),sides);
-  if (kind==='zeltbahn') {
+  if (kind==='gas_cape') {
+    const {g,rows,n}=envelope();
+    add(g,0x69684a,0);
+    const color=g.attributes.color;
+    rows.forEach((row,j)=>{
+      for (let i=j*n;i<(j+1)*n;i++)
+        color.setXYZ(i,color.getX(i)*row[4],color.getY(i)*row[4],color.getZ(i)*row[4]);
+    });
+    for (const x of [-29,29]) {
+      add(new THREE.CylinderGeometry(3.1,3.9,2,10).rotateX(Math.PI/2).translate(x,7,14),iron,2);
+    }
+  } else if (kind==='zeltbahn') {
     const roll=turn([[0,-117],[20,-121],[36,-121],[41,-118],[43,-101],[40,-82],
       [45,-17],[43,58],[40,82],[43,107],[38,119],[19,121],[0,118]],20);
     // Soft ridges near the loose ends, cinched against two leather loops.

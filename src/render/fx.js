@@ -479,12 +479,20 @@ export class FX {
         // The camera and tracer keep their original target. At arrival
         // sample only the held rig, never a later frame of the falling body.
         const strike = contact && tgt.model && (shown || tgt.alive) && roundStrike(tgt.model, to, path, true);
+        const eye = this.world.game?.cameraController?.shoulder;
         if (strike) {
           const p = strike.point;
           takeImpulse(tgt.model, p, path, arrival);
           if (marks) marks.point = strike.body;
           this.spawn('round_hit', p.x, p.z, { y: p.y, normal: strike.normal, metal: strike.metal,
             body: this.bloodOn ? strike.body : null });
+        } else if (eye?.unit === tgt && eye.eye > 0) {
+          // Own body is hidden in eye view. A round from the flank can
+          // arrive during a paired action, with the lens inside the usual
+          // distant mist. Give it the same short cloth response as a close
+          // hit on a visible character, at the tracer's actual endpoint.
+          this.spawn('round_hit', to.x, to.z, { y: to.y, normal: path.clone().negate(),
+            body: this.bloodOn ? to : null });
         } else if (this.bloodOn) {
           this.spawn('blood_puff', to.x, to.z, { y: to.y, dir: dir.multiplyScalar(.6), decal: false });
         }
@@ -506,12 +514,20 @@ export class FX {
     this.spawn('smoke_puff', m.x, m.z, { y: my, dir: V3(dx / d, 0.2, dz / d), size: 2.2, col: [0.55, 0.53, 0.5] });
   }
 
+  // The knife has a paired reaction and a body-local effect. It sends
+  // both killed and hit. Adding a metre-wide mist at each event surrounds
+  // the same contact with two clouds, one at the victim's final fall spot.
+  _knifeContact(weapon, u) {
+    return weapon === 'knife' && this.world.blood?.on &&
+      (u?.kind === 'enemy' || u?.kind === 'commando' || u?.kind === 'guest');
+  }
+
   /** Surface hits not covered by 'shot': knife / harpoon (flesh), projectiles on walls / hulls. */
   onHit(e) {
     if (e.x == null) return;
     const w = e.weapon;
     if (e.surface === 'flesh' && (w === 'knife' || w === 'harpoon')) {
-      if (this.bloodOn) this.spawn('blood_puff', e.x, e.z, { y: this._y(e.x, e.z) + 1.0, decal: false });
+      if (this.bloodOn && !this._knifeContact(w, e.target)) this.spawn('blood_puff', e.x, e.z, { y: this._y(e.x, e.z) + 1.0, decal: false });
     } else if (e.surface === 'wall' || (e.surface === 'metal' && !MUZZLE[w])) {
       this.spawn('sparks', e.x, e.z, { y: this._y(e.x, e.z) + 1.0 });
     }
@@ -519,7 +535,7 @@ export class FX {
 
   onKilled(e) {
     const u = e.unit; if (!u || u.kind === 'vehicle') return;
-    if (!this.bloodOn || NO_BLOOD_CAUSE.has(e.cause)) return;
+    if (!this.bloodOn || NO_BLOOD_CAUSE.has(e.cause) || this._knifeContact(e.cause, u)) return;
     // Impacts have their own visual clock. Avoid a premature burst
     // at the victim's feet while the round is still in flight.
     if ((this.vfx && (shotContacts.has(e) || shotContacts.has(u))) ||

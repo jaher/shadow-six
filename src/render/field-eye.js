@@ -1,6 +1,9 @@
 // Rigid millimetre-space hands and equipment in the active pane only.
 // The scene borrows the live sun and sky. No extra world or render target.
 import { setPointer } from '../art/charge-wrap.js';
+import { EyeShears } from './eye-shears.js';
+import { EyeThrow } from './eye-throw.js';
+import { EyeStrike } from './eye-strike.js';
 import { braceParcel, parcelGrasp } from './eye-plant.js';
 import { armLimit } from '../engine/shoulder.js';
 import { shotTargetHeight } from '../abilities/common.js';
@@ -267,35 +270,13 @@ export function aimField(eye,item,x,y,range,edges) {
   }
 }
 
-// Keep the visual action on its own simulation clock. The order and its
-// contact event both predate this draw and never wait for a model load.
-function handleTool(eye,u,item) {
-  const task = u.currentAction, id = u.currentActionId;
-  if (!task || !id) return;
-  const t = Math.min(1, task.t / task.dur);
-  if (item===props[id] && id!=='cutters') {
-    if (!Number.isFinite(t)) return;
-    const back=smoothstep(t,.03,.58), thrust=smoothstep(t,.48,.96);
-    eye.position.z+=.052*back-.24*thrust;
-    eye.rotateZ(.29*(back-thrust));
-    eye.rotateY(.24*back-.39*thrust);
-    eye.rotateX(-.14*back-.62*thrust);
-  } else if (id==='knife' || id==='syringe') {
-    const scene = id==='knife' ? u.world.knifeKills : u.world.spyActs;
-    const hold = scene?.find(a=>a.a===u);
-    const reach = (hold?.T ?? hold)?.hit;
-    const dt = reach ? u.world.time - hold.t0 - reach : -Math.abs((u._animOverride?.t ?? 0)-.32);
-    const jab = smoothstep(dt,-.24,.02)*(1-smoothstep(dt,.03,.30));
-    eye.position.z-=.16*jab;
-    eye.rotateY(-.20*jab);
-    eye.rotateX(-.095*jab);
-  }
-}
-
 export class FieldCarry extends EyeStage {
   constructor(R) {
     super(R);
     this.parts = new Map();
+    this.strike = new EyeStrike();
+    this.throwing = new EyeThrow();
+    this.cutting = new EyeShears();
     this.current = null;
     this.level = 0;
     this.aim = 0;
@@ -414,22 +395,38 @@ export class FieldCarry extends EyeStage {
       arm.raise = 0;
       return;
     }
-    const want = arm.plant?.item ? (arm.plant.visible ? arm.plant.item : null) : heldItem(u);
+    const strike = this.strike.sample(arm,dt);
+    const thrown = this.throwing.sample(arm,dt);
+    const cutting = this.cutting.sample(arm,dt);
+    // Sample the recoveries too. A new timed command wins selection
+    // immediately, while the outgoing fingers still finish their motion.
+    const action = u.currentActionId;
+    let want;
+    if (arm.plant?.item) want = arm.plant.visible ? arm.plant.item : null;
+    else if (!action) want = strike || thrown || cutting || heldItem(u);
+    else if (action === 'cutters' && cutting) want = cutting;
+    else if (action === strike) want = strike;
+    else if (thrown && props[action] === thrown) want = thrown;
+    else want = heldItem(u);
     const key = fitKey(want,u);
     this.prime(arm,view.camera);
     if (arm.wantEye || arm.eye) this.prepare(want,key);
     const ready = want === 'no4_sniper' ? no4 : this.parts.get(key)?.motion;
-    const toss = u.currentAction && props[u.currentActionId] && u.currentActionId!=='cutters' &&
-      u.currentAction.t / u.currentAction.dur >= .81;
-    const target = !toss && !view.bulletCam?.mix && arm.eye > 0 && ready ? want : null;
+    const target = !view.bulletCam?.mix && arm.eye > 0 && ready ? want : null;
     if (this.current !== target) {
-      this.level = Math.max(0,this.level-dt/(toss ? .063 : .115));
+      this.level = Math.max(0,this.level-dt/.115);
       if (!this.level) this.current=target;
     }
     if (this.current && this.current===target) this.level=Math.min(1,this.level+dt/.204);
     const up = guns.has(want) && !!(u.currentActionId || u.readyTool);
     this.aim = THREE.MathUtils.clamp(this.aim+(up ? dt : -dt)/.21,0,1);
     arm.held = this.current;
+    // Assign by the *drawn* item. A spent grenade or pressed syringe
+    // must not briefly refill between the release and the next draw.
+    this.gesture = this.current === 'knife' || this.current === 'syringe' ? this.strike
+      : this.current === 'wire_cutters' ? this.cutting
+      : this.current && this.current === this.throwing.def?.item && this.throwing.arm === arm
+        ? this.throwing : null;
     arm.raise = eased(this.level)*smoothstep(arm.eye,.47,1);
     // Distance along the route drives the gait. Repainting a paused
     // pose can't wind a crawl stroke or change the sight line.
@@ -549,7 +546,7 @@ export class FieldCarry extends EyeStage {
     eye.position.z+=arm.swayZ;
     eye.rotateZ(arm.roll);
     const plant = arm.plant?.item===arm.held ? arm.plant : null;
-    if (tool && !plant) handleTool(eye,u,arm.held);
+    const gesture = !plant && tool ? this.gesture : null;
     if (!tool && age<.19 && !u.world.game?.hud?.kit?.reducedMotion) {
       const kick=smoothstep(age,0,.023)*(1-smoothstep(age,.023,.19));
       eye.position.z+=.019*kick;
@@ -564,26 +561,37 @@ export class FieldCarry extends EyeStage {
       const hand = plant?.pick && plant.carrying && plant.bomb.object3d?.getObjectByName('watch_hand');
       setPointer(part.weapon,hand ? hand.rotation.y-Math.PI/2 : 0);
     }
-    if (plant) plant.seat(eye,view.camera,part);
-    if (part.palms) braceParcel(eye,part,arm);
-    eye.updateMatrixWorld();
-    eye.fov = 2*Math.atan(.56*h/height)*180/Math.PI;
-    eye.setViewOffset(w,h,(w-width)*.5-(a?.x??0),(h-height)*.5-(a?.y??0),w,h);
-    this.hands = part.gloves;
-    this.hands.material.userData.serge.setHex(sleeve[u.role] || 0x45492e);
-    part.motion.visible = true;
-    if (scene) {
-      const motion=part.motion;
-      const weather=u.model?.real?.inner?.portrait?.weather;
-      if (weather) this.hands.material.userData.weather.copy(weather);
-      motion.matrixAutoUpdate=false;
-      motion.matrix.multiplyMatrices(view.camera.matrixWorld,eye.matrixWorldInverse);
-      scene.add(motion);
-      motion.updateMatrixWorld(true);
-      return part;
+    let inWorld=false;
+    try {
+      if (plant) plant.seat(eye,view.camera,part);
+      else gesture?.seat(arm,part,eye,view.camera);
+      if (part.palms) braceParcel(eye,part,arm);
+      eye.updateMatrixWorld();
+      eye.fov = 2*Math.atan(.56*h/height)*180/Math.PI;
+      eye.setViewOffset(w,h,(w-width)*.5-(a?.x??0),(h-height)*.5-(a?.y??0),w,h);
+      this.hands = part.gloves;
+      this.hands.material.userData.serge.setHex(sleeve[u.role] || 0x45492e);
+      part.motion.visible = true;
+      if (scene) {
+        const motion=part.motion;
+        const weather=u.model?.real?.inner?.portrait?.weather;
+        if (weather) this.hands.material.userData.weather.copy(weather);
+        motion.matrixAutoUpdate=false;
+        motion.matrix.multiplyMatrices(view.camera.matrixWorld,eye.matrixWorldInverse);
+        scene.add(motion);
+        motion.updateMatrixWorld(true);
+        inWorld=true;
+        return part;
+      }
+      return this.paint(r,view,eye,w,h);
+    } finally {
+      // A parcel borrowed by the main scene lives until stow().
+      // In the eye pass never leave a flexed hand on the shared prop.
+      if (!inWorld) {
+        gesture?.restore(part);
+        this.reset(part);
+      }
     }
-    try { return this.paint(r,view,eye,w,h); }
-    finally { this.reset(part); }
   }
 
   dispose() {

@@ -28,6 +28,36 @@ test('issued kit reuses three assemblies and one finish with the character fibre
   assert.ok(total < 1600);
 });
 
+
+test('the folded gas cape shares the cloth finish and a closed, rounded 100 × 75 mm shell', () => {
+  const cape=fieldItem('gas_cape'), g=cape.geometry;
+  assert.equal(g,fieldItem('gas_cape').geometry);
+  assert.equal(cape.material,fieldItem('mess_tin').material);
+  assert.ok(g.index.count<=512*3);
+  g.computeBoundingBox();
+  const v=g.boundingBox.getSize(new Vector3());
+  assert.ok(v.distanceTo(new Vector3(.100,.075,.030))<.001);
+  const {position:p,normal:n,itemKind:kind}=g.attributes;
+  assert.ok(kind.array.includes(2));
+  const a=new Vector3(), b=new Vector3(), c=new Vector3();
+  const open=new Set();
+  for (let i=0;i<g.index.count;i+=3) {
+    const f=[g.index.getX(i),g.index.getX(i+1),g.index.getX(i+2)];
+    if (kind.getX(f[0])!==0) continue;
+    a.fromBufferAttribute(p,f[0]);
+    b.fromBufferAttribute(p,f[1]);
+    c.fromBufferAttribute(p,f[2]);
+    assert.ok(b.sub(a).cross(c.sub(a)).lengthSq()>1e-16);
+    for (let j=0;j<3;j++) {
+      const from=f[j], to=f[(j+1)%3];
+      assert.ok(Math.abs(a.fromBufferAttribute(n,from).length()-1)<1e-5);
+      assert.ok(!open.has(from+'/'+to),'same winding');
+      if (!open.delete(to+'/'+from)) open.add(from+'/'+to);
+    }
+  }
+  assert.equal(open.size,0,'exposed edge');
+});
+
 // Isolate the index buffer before BVH construction, since shared geometry
 // belongs to all soldiers. Refit the sling and hinged bipod each sample.
 function shape(mesh,bones) {
@@ -72,7 +102,7 @@ function crosses(a,b) {
 
 test('real issued combinations clear both sling and weapon on the way to aim, prone and back', async () => {
   const slots = [
-    ['sentry_v03','m15','e5',1], ['sentry_v05','m15','e9',2], ['mg_v04','m03','e10',2],
+    ['rifleman_v27','m02','e1',2], ['sentry_v03','m15','e5',1], ['sentry_v05','m15','e9',2], ['mg_v04','m03','e10',2],
     ['winter_v02','m07','g22',2], ['afrika_v02','m11','e1',2], ['sentry_v02','m01','e3',1],
   ];
   await eachCast(slots, async (actor, [id,m,key,n]) => {
@@ -84,6 +114,8 @@ test('real issued combinations clear both sling and weapon on the way to aim, pr
     const coat = shape(h.parts.LOD0,/^(spine|clavicle|upperarm|lowerarm)/);
     h.object.traverse(o=>{ if (o.isMesh && o.name.startsWith('Pack ')) kit.push(shape(o)); });
     assert.equal(kit.length,n,id);
+    const cape=kit.find(x=>x.mesh.name==='Pack gas_cape');
+    if (id==='rifleman_v27') assert.equal(cape?.mesh.parent,h.bones.spine_03);
     for (const [clip,ticks,fade,duration] of [
       ['idle',12,0], ['walk',40,.2], ['idle',16,.2], ['aim',28,.35], ['shoot',12], ['idle',25,.35],
       ['go_prone',25,.08,.5], ['crawl',24,.08], ['prone_aim',26], ['get_up',31,.1,.6], ['idle',25,.08],
@@ -100,6 +132,10 @@ test('real issued combinations clear both sling and weapon on the way to aim, pr
             (clip==='idle' && ticks===25 && [5,9,12].includes(i))) {
           palms.update();
           coat.update();
+          if (cape) {
+            assert.ok(touches(cape,coat),[id,clip,i,'unseated cape'].join(' '));
+            assert.ok(!crosses(cape,palms),[id,clip,i,'hand through cape'].join(' '));
+          }
           assert.ok(touches(palms,rifle) || touches(palms,sling) || touches(coat,sling),
             [id,clip,i,'unsupported rifle'].join(' '));
         }

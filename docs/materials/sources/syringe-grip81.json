@@ -1,0 +1,13 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-29T19:24:35Z",
+  "credits": 0,
+  "balanceBefore": 976.33,
+  "balanceAfter": 976.33,
+  "file": "syringe-grip81.png",
+  "bytes": 1435051,
+  "sha256": "0c76074423df290165595f1d17736c1b30cf2a9be90034c44ed2f2614dc96328",
+  "prompt": "Very close live-action prop continuity photograph from the wearer's own eye position. A single right hand in a lightly worn olive wool uniform sleeve naturally holding one compact antique empty glass medical syringe with silvery metal collar and disc-shaped metal thumb rest. Frame the complete hand and relaxed forearm from the lower right of frame, tendons and thumb joint visible from the side. Index and middle finger pads under the finger flange, working thumb cushion touching the steel plunger disc, wrist almost straight. Fine irregular skin, barely visible veins, varied nail beds, warm reflected light below, gentle cool sky light above. Barrel on a diagonal across the frame, facing the left side of the frame, small capped tip, no other props, no patient. Neutral out of focus tan canvas backdrop. Period drama costume and material study in soft natural daylight. No gore, no writing or labels, no watermark.",
+  "usage": "Original generated study for this project. Hand angle, wool and plunger contact reference only. No pixels in the runtime build. Keep the actual action and prop dimensions authoritative."
+}

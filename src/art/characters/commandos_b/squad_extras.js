@@ -4,7 +4,7 @@
 // per seed: M31 mess tin on the Y-strap back, rolled Zeltbahn across the back of the belt, entrenching tool on the left
 // hip, helmet band (+ foliage sprigs), gas-cape pouch on the chest strap. Items are placed from the man's own skinned
 // surface (back / hip / helmet extents measured at spawn) and parented to spine_03 / pelvis / Head, so they follow
-// the animation. The tin, shelter roll and carrier use one material and three static mesh batches.
+// the animation. The tin, roll, carrier and cape share one material and four static mesh batches.
 import * as THREE from 'three';
 import { fieldItem } from './squad-carry.js';
 import { mulberry32 } from '../pipeline/variety.js';
@@ -15,20 +15,11 @@ const M = {};
 function mat(k) {
   if (M[k]) return M[k];
   const S = (c, ro, me = 0) => new THREE.MeshStandardMaterial({ color: new THREE.Color(...c), roughness: ro, metalness: me });
-  M[k] = { band: S([0.02, 0.02, 0.018], 0.8), leaf: S([0.03, 0.05, 0.015], 0.85), leaf2: S([0.06, 0.07, 0.02], 0.85),
-    cape: S([0.07, 0.075, 0.055], 0.85) }[k];
+  M[k] = { band: S([0.02, 0.02, 0.018], 0.8), leaf: S([0.03, 0.05, 0.015], 0.85), leaf2: S([0.06, 0.07, 0.02], 0.85) }[k];
   if (k === 'leaf' || k === 'leaf2') M[k].side = THREE.DoubleSide;
   return M[k];
 }
 const mesh = (geo, k) => { const m = new THREE.Mesh(geo, mat(k)); m.castShadow = true; m.receiveShadow = true; return m; };
-// one geometry per item shape for every man (never disposed per man): the kit of a whole platoon draws as one
-// instanced batch per item (art/kit-batch.js)
-const GEO = new Map();
-const geo = (Ctor, ...a) => {   // (keyed by the class itself: names are mangled in the web build)
-  let byArgs = GEO.get(Ctor); if (!byArgs) GEO.set(Ctor, (byArgs = new Map()));
-  const k = a.join(','); let g = byArgs.get(k); if (!g) byArgs.set(k, (g = new Ctor(...a)));
-  return g;
-};
 
 // skinned surface sample in root-local (unscaled) space at the current pose. Session cache (engine/asset-cache.js):
 // the same body (content-hashed geometry) in the same pose (bone matrices relative to the root) gives the same
@@ -57,7 +48,6 @@ function surfaceNow(root, inv) {
   });
   return pts;
 }
-const backZ = (P, y, hw = 0.07) => { let z = 0; for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i + 1] - y) < 0.025 && Math.abs(P[i]) < hw) z = Math.min(z, P[i + 2]); return z; };
 // The rifle stands on a diagonal across the middle of the back.
 // Sample the local cloth where the tin, roll and blade actually rest.
 function patchZ(P, x, y) {
@@ -101,9 +91,15 @@ export function addExtras(h, j, info) {
   }
   // gas-cape pouch on the chest (gas-mask can strap)
   if (r() < 0.3) {
-    const y = belt + 0.28, z = -backZ(P, y) * 0 + 0.0; const zf = (() => { let m = 0; for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i + 1] - y) < 0.025 && Math.abs(P[i] + 0.06) < 0.04) m = Math.max(m, P[i + 2]); return m; })();
-    const p = mesh(geo(THREE.BoxGeometry, 0.1, 0.075, 0.03), 'cape');
-    place(h, 'spine_03', p, new THREE.Vector3(-0.06, y, zf + 0.015 + z), 0, 0.1, 0.25); got.push('gas_cape');
+    const y=belt+.28;
+    let z=0;
+    for (let i=0;i<P.length;i+=3) {
+      if (Math.abs(P[i+1]-y)<.025 && Math.abs(P[i]+.06)<.04) z=Math.max(z,P[i+2]);
+    }
+    // Turn out around the right chest, following the webbing under
+    // the shoulder. Keep the upper fold clear of a prone rifle draw.
+    place(h,'spine_03',fieldItem('gas_cape'),new THREE.Vector3(-.074,y-.004,z+.007),-.236,.29,.33);
+    got.push('gas_cape');
   }
   // helmet band (+ foliage) - measured from the helmet mesh itself
   const hg = h.parts.headgear || Object.values(h.parts).find(m => m.name.includes('headgear'));

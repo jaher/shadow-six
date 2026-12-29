@@ -617,6 +617,8 @@ export function createRealHumanoid(opts = {}) {
     },
     /** LOD override in CSS px per metre (null = follow setCharacterView). */
     setLOD(pxPerMetre) { st.lodPx = pxPerMetre; applyLOD(); },
+    // Same materials as the flight close-up, on native LOD0.
+    _portraitPreview(on) { if (st.band !== 160) showPortrait(cur, R.id, on, view.snow, view.dust, true); },
     _view(camera, focal) {
       let band, depth;
       if (focal) {

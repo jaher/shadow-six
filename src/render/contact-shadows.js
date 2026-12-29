@@ -141,7 +141,11 @@ export class ContactShadows extends THREE.InstancedMesh {
   update(world, followed, blend = 1, gesture = null) {
     this.count = 0;
     if (!world) return;
-    for (const unit of world.commandos) this._unit(world, unit, unit === followed ? blend : 0);
+    // The eye hides the operator's legs while bending over the charge.
+    // Withdraw the isolated sole marks too. Keep the broad body shade,
+    // nearby actors and the parcel on their own contact clocks.
+    const heels = blend * (1 - THREE.MathUtils.smoothstep(gesture?.bend || 0, 0, .12));
+    for (const unit of world.commandos) this._unit(world, unit, unit === followed ? heels : 0);
     const focus = followed?.object3d?.position;
     if (focus) {
       for (const b of world.interactables ?? []) {

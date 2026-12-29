@@ -86,8 +86,45 @@ export default async function conePixels(page, t) {
       for (let i = 1; i < 240; i++) pass.render(r, null, linear);
       a.group.visible = true;
       const wake = paint();
+      // Two texels stand for a strand and the open diamond beside it.
+      // Only first-person metal in front of the floor occludes the cone.
+      const sight = new T.PerspectiveCamera(40, 1, .05, 15);
+      sight.position.set(9.5, 1.55, 12);
+      sight.up.set(0, 0, -1);
+      sight.lookAt(9.5, 0, 12);
+      const chain = new T.Group(), arm = { inside: 1 };
+      w.game = { cameraController: { shoulder: arm }, mapHandle: {
+        wire: { group: chain, parts: { panels: [{ a: [9, 12], b: [10, 12] }] } },
+      } };
+      const alpha = new T.DataTexture(new Uint8Array([0,0,0,255, 0,0,0,0]), 2, 1);
+      alpha.needsUpdate = true;
+      const fence = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: alpha }));
+      fence.name = 'wire:chainlink';
+      fence.rotation.x = -Math.PI / 2;
+      chain.add(fence);
+      const eye = new GroundDecalPass(decals, sight);
+      const visibility = (height, inside) => {
+        arm.inside = inside;
+        fence.position.set(9.5, height, 12);
+        chain.updateMatrixWorld(true);
+        r.setRenderTarget(linear);
+        r.render(scene, sight);
+        eye.render(r, null, linear);
+        const row = new Uint8Array(128 * 4);
+        r.readRenderTargetPixels(linear, 64, 128, 128, 1, row);
+        return [row[32 * 4 + 1], row[96 * 4 + 1]];
+      };
+      const open = visibility(.8, 0), strand = visibility(.8, 1), below = visibility(-.25, 1);
+      const cleared = !eye.strands?.parent && !eye.strands?.geometry && !eye.strands?.material.uniforms.tWire.value;
+      const overview = paint().every((v, i) => v === wake[i]);
+      w.game = null;
+      eye.dispose();
+      fence.geometry.dispose();
+      fence.material.dispose();
+      alpha.dispose();
+
       return {
-        lazy, stable, stencilStable, seam, edge, reused, restored, released, awake: at(wake, 9.5), gl: r.getContext().getError(),
+        open, strand, below, cleared, overview, lazy, stable, stencilStable, seam, edge, reused, restored, released, awake: at(wake, 9.5), gl: r.getContext().getError(),
         near: at(one, 9.5), far: at(one, 13), apex: at(one, 8.25), behind: at(one, 7.75),
         outside: at(one, 16.1), box: at(one, 11), overlap: at(union, 13), spot: at(lit, 9.5),
         wall: at(covered, 9.5), reopened: at(clear, 9.5), hidden: at(gone, 9.5), direct: at(stencil, 9.5),
@@ -111,6 +148,9 @@ export default async function conePixels(page, t) {
   t(edge[0] === 0 && edge[8] === near && edge.some(x => x > 0 && x < near), 'fractional aperture coverage');
   t(check.stable && check.overlap === near && check.seam <= 1, 'union wins independent of order across the yaw seam');
   t(check.spot > near && direct > 0 && check.stencilStable, 'spotter highlight and direct stencil path');
+  const { open, strand, below } = check;
+  t(open[0] && open[1] && !strand[0] && strand[1] === open[1], 'the eye sees the warning through the opening only');
+  t(below[0] === open[0] && check.overview && check.cleared, 'wire behind ground and tactical retain the full warning');
   t(check.released && check.awake === check.spot, 'release idle targets then redraw without a blank frame');
   t(check.lazy && check.reused && check.restored && !check.gl, 'state restored, buffers allocated on demand and reused');
 }

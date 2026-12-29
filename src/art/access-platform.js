@@ -12,6 +12,7 @@
  */
 
 import * as THREE from 'three';
+import { joinFrame } from './platform-frame.js';
 import { dressingMaterial } from './dressing.js';
 
 function mk(geo, mat) {
@@ -84,7 +85,7 @@ export function buildAccessPlatform(p) {
     g.add(beam([S.x1 - 0.1, 0.98, z], [S.x0 + 0.05, h + 0.98, z], 0.06, 0.05, planks));
     g.add(beam([(S.x0 + S.x1) / 2, h / 2, z], [(S.x0 + S.x1) / 2, h / 2 + 0.98, z], 0.06, 0.06, tar));
   }
-  return g;
+  return joinFrame(g);
 }
 
 /**

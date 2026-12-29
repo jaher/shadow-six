@@ -228,3 +228,46 @@ test('vfx: kills bleed unless bloodless (syringe, explosion) or blood is off; ca
   off.fx.dispose();
   assert.equal([...off.subs.values()].flat().length, 0, 'dispose unsubscribes every event');
 });
+
+test('vfx: a knife contact has one owner, with a fallback when the body layer is absent', () => {
+  const { world, fx, kinds } = mini();
+  const target = { kind: 'enemy', x: 2, z: 3 };
+  const hit = { x: 2.4, z: 3, surface: 'flesh', target, weapon: 'knife' };
+  world.blood = { on: true };
+  world.emit('unit:killed', { unit: target, cause: 'knife' });
+  world.emit('hit', hit);
+  assert.deepEqual(kinds(), []);
+  world.emit('hit', { ...hit, weapon: 'harpoon' });
+  assert.deepEqual(kinds(), ['blood_puff']);
+  world.blood = null;
+  world.emit('hit', hit);
+  assert.deepEqual(kinds(), ['blood_puff', 'blood_puff']);
+  fx.dispose();
+});
+
+test('vfx: a round reaching the eye actor uses a compact cloth hit at arrival, never a cloud over his hands', () => {
+  const { world, fx, kinds } = mini();
+  const actor = { kind:'commando', x:7, z:16 };
+  const view = { unit:actor, eye:0 };
+  world.game.cameraController = { shoulder:view };
+  let arrival;
+  fx.vfx = { spawn:() => null, at(t, fn) { assert.ok(t>0); arrival=fn; } };
+  const shot = { from:{x:7,z:0}, to:{x:7,z:16}, target:actor, hit:true, weapon:'rifle' };
+  world.emit('shot', shot);
+  assert.deepEqual(kinds(), ['muzzle_flash']);
+  view.eye=1;
+  arrival();
+  const p = fx.items.at(-1);
+  assert.equal(p.kind,'round_hit');
+  assert.equal(p.opts.body.z,16);
+  assert.ok(p.opts.normal.z<-.95);
+  world.game.options.censored=true;
+  world.emit('shot', shot); arrival();
+  assert.equal(fx.items.at(-1).opts.body,null);
+  view.eye=0;
+  world.game.options.censored=false;
+  world.emit('shot', shot); arrival();
+  assert.equal(fx.items.at(-1).kind,'blood_puff');
+  fx.vfx=null;
+  fx.dispose();
+});

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { walkFromKeys } from './key-walk.js';
 import { EYE_POWER, RifleMount } from './rifle-mount.js';
+import { inStrike, strikeView } from '../render/eye-strike.js';
+import { cutView, settlingWire } from '../render/eye-shears.js';
 import { PlantGesture } from '../render/eye-plant.js';
 import { hazeSpan } from './horizon.js';
 
@@ -356,13 +358,18 @@ export class Shoulder {
       const apex = Math.max(.40*over, .15*low + (.26 + .16*low)*steep);
       lens.y += q * ((u.y || 0) + h - lens.y) + .154*Math.sin(Math.PI*q) + apex*4*q*w;
       let a = THREE.MathUtils.lerp(pitch, this.eyePitch, q);
+      this.contactYaw = null;
       if (this.plant.bend) {
         const limit = eyeRoom(grid,u.x,(u.y || 0)+.39+lift,u.z,.62);
         a = this.plant.lower(lens,this,u,a,low,limit);
+      } else if (e._cutVis?.hooked || settlingWire(this)) {
+        a = cutView(this,lens,u,a,eyeRoom(grid,u.x,(u.y || 0)+.9+lift,u.z,.62));
+      } else if (inStrike(this)) {
+        a = strikeView(this,lens,u,a,eyeRoom(grid,u.x,lens.y+lift,u.z,.62));
       }
       clearEye(grid, lens, lift);
       this.inside = THREE.MathUtils.smoothstep(q,.60,.85);
-      const look = this.plant.bend ? this.plant.yaw : this.yaw;
+      const look = this.plant.bend ? this.plant.yaw : (this.contactYaw ?? this.yaw);
       this.offset.set(Math.sin(look)*Math.cos(a), Math.sin(a), Math.cos(look)*Math.cos(a));
       const aperture = THREE.MathUtils.lerp(span/(2*distance), .56, q);
       distance = THREE.MathUtils.lerp(distance, LENGTH, q);

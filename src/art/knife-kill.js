@@ -24,7 +24,7 @@
  * palm to the mouth, the knife tip to the throat / belly.
  * @module art/knife-kill
  */
-import { Vector3, Quaternion, Matrix4, Object3D } from 'three';
+import { Vector3, Vector4, Quaternion, Matrix4, Object3D } from 'three';
 import { twoBoneIKPole } from './characters/commandos_a/ca_ik.js';
 import { plantKnifeWeapon } from './fallen-weapon.js';
 import { contactIdle } from './characters/rest-fingers.js';
@@ -143,6 +143,28 @@ export function queueContactMarks(units, idleWarm) {
     idleWarm.add(`contact marks ${id}`, () => { if (!u.removed && u.model === m) contactMarks(m); });
   }
 }
+// Read one fixed pose. Cache a skin matrix per joint instead of
+// recomputing it for each weight of every vertex of both men on
+// the frame he first draws his knife. Preserve morph evaluation.
+function poseReader(mesh) {
+  const { geometry, skeleton, bindMatrix, bindMatrixInverse } = mesh;
+  if (geometry.morphAttributes.position?.length || !skeleton) {
+    return (i, v) => mesh.getVertexPosition(i, v);
+  }
+  const { position, skinIndex, skinWeight } = geometry.attributes;
+  const matrices = skeleton.bones.map((b, i) => new Matrix4().multiplyMatrices(b.matrixWorld, skeleton.boneInverses[i]));
+  const point = new Vector4(), projected = new Vector4();
+  return (i, v) => {
+    point.set(position.getX(i), position.getY(i), position.getZ(i), 1).applyMatrix4(bindMatrix);
+    v.set(0, 0, 0);
+    for (let j = 0; j < 4; j++) {
+      const w = skinWeight.getComponent(i, j);
+      if (w !== 0) v.addScaledVector(projected.copy(point).applyMatrix4(matrices[skinIndex.getComponent(i, j)]), w);
+    }
+    return v.applyMatrix4(bindMatrixInverse);
+  };
+}
+
 /**
  * Contact landmarks of a character, measured once on its skinned LOD0 mesh in the idle pose (the skeleton is put back):
  * mouth / chin (Head frame), throat (neck_01 frame), and root-local depths of the chest front and the back (pack
@@ -165,10 +187,14 @@ export function contactMarks(m) {
   upd(root);
   const L = (n) => root.worldToLocal(wp(B[n]));
   const head = L('Head'), neck = L('neck_01'), s3 = L('spine_03'), s2 = L('spine_02');
+  // The neutral pose stays fixed during this measurement. Do the
+  // same two transforms without inverting the root for every vertex.
+  const local = root.matrixWorld.clone().invert();
+  const sample = poseReader(mesh);
   const pos = mesh.geometry.attributes.position, v = new Vector3();
   let mouth = null, chin = null, throat = null, chestZ = -1, backZ = 1, bellyZ = -1, chestP = null, backP = null;
   for (let i = 0; i < pos.count; i++) {
-    mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); root.worldToLocal(v);
+    sample(i, v).applyMatrix4(mesh.matrixWorld).applyMatrix4(local);
     const mid = Math.abs(v.x - head.x) < 0.022;
     if (mid && v.y > head.y - 0.065 && v.y < head.y - 0.035 && (!mouth || v.z > mouth.z)) mouth = v.clone();
     if (mid && v.y > head.y - 0.1 && v.y < head.y - 0.075 && (!chin || v.z > chin.z)) chin = v.clone();

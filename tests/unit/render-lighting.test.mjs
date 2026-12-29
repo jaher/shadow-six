@@ -252,6 +252,14 @@ test('boot contacts follow the posed sole and fade on lift, without showing hidd
   near(m.elements[0], 0);
   near(m.elements[1] / m.elements[2], .1);
   assert.ok(m.elements[14] > 0 && m.elements[14] < .14);
+  const contact = shadows.geometry.attributes.opacity.getX(1);
+  shadows.update(world, soldier, 1, { bend: .06 });
+  near(shadows.geometry.attributes.opacity.getX(1), contact * .5);
+  shadows.update(world, soldier, 1, { bend: 1 });
+  assert.equal(shadows.count, 1);
+  shadows.update(world, soldier, 1, { bend: 0 });
+  assert.equal(shadows.count, 2);
+  near(shadows.geometry.attributes.opacity.getX(1), contact);
   bones.ball_l = bone(.5, .14);
   shadows.update(world, soldier);
   assert.equal(shadows.count, 1);

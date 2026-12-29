@@ -9,6 +9,7 @@
  */
 
 import * as THREE from 'three';
+import { joinFrame } from './platform-frame.js';
 import { dressingMaterial, buildSandbags } from './dressing.js';
 
 let GUN = null, GUN_WOOD = null, AMMO = null;
@@ -169,5 +170,5 @@ export function buildMgPlatform(p) {
   for (const [x, z, a] of [[-(hw - 0.56), 0.5, 0.3], [-(hw - 0.72), 0.86, 1.4], [-(hw - 0.62), -(hd - 0.62), 0.1]]) { const b = ammoBox(); b.position.set(x, Y, z); b.rotation.y = a; root.add(b); }
   const tube = mk(new THREE.CylinderGeometry(0.045, 0.045, 0.7, 10), ammoMat()); tube.rotation.z = Math.PI / 2; tube.rotation.y = 0.2; tube.position.set(-0.55, Y + 0.05, -(hd - 0.55)); root.add(tube);
   root.userData.deckY = Y;
-  return root;
+  return joinFrame(root);
 }

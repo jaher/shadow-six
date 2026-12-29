@@ -847,14 +847,27 @@ export class Game {
         for (const top of scene.children) if (top.visible && !tops.has(top) && !top.isLight && !lit(top)) { top.visible = false; hid.push(top); }
         const stained = () => { const undo = stains?.preview?.(units); if (undo) try { r.render(0); } finally { undo(); } };
         const dup = [];
+        // The whole-map camera is orthographic. Even at 400 px/m that
+        // selects tactical LOD0 without the portrait materials. Link
+        // those once for a knife pair in the existing desktop pass.
+        // Otherwise the first strike links both men's close variants.
+        const attacker = stains && w.commandos.find(u => u.alive && u.has?.('knife'));
+        const target = attacker && w.enemies.find(e => e.alive && e.soldierType === 'soldier');
+        const models = target ? [attacker.model?.real, target.model?.real] : [];
         try {
           stained();
           charactersFrame(cam, 400);
+          for (const real of models) real?._portraitPreview?.(true);
           scene.updateMatrixWorld();
           for (const top of tops) for (const o of drawnMeshes(top)) { const k = programSignature(o); if (seen.has(k)) { o.visible = false; dup.push(o); } else seen.add(k); }
           r.render(0);
           stained();
-        } finally { for (const o of dup) o.visible = true; for (const t of hid) t.visible = true; charactersFrame(cam, 40); }
+        } finally {
+          for (const o of dup) o.visible = true;
+          for (const real of models) safe(() => real?._portraitPreview?.(false), 'restore portrait');
+          for (const t of hid) t.visible = true;
+          charactersFrame(cam, 40);
+        }
       }, 'warm close-up / stained characters');
       // the water's mask of a submerged man (the Marine diving: its own override programs)
       safe(() => {
@@ -1600,8 +1613,15 @@ export class Game {
         if (shoulder?.wantEye || shoulder?.eye) this.eyeCarry ||= new FieldCarry(this.renderer);
         this.eyeCarry?.update(this.cameraController, dt, this.scopeMagnifier?.sight?.rifle);
         const work = this.cameraRig.count === 1 && this.eyeCarry?.ground(this.cameraController,scene);
-        try { this.cameraRig.render(this.renderer, dt); }
-        finally { if (work) this.eyeCarry.stow(work); }
+        const toss = this.cameraRig.count === 1 && !this.cameraController.bulletCam?.mix
+          ? this.eyeCarry?.throwing : null;
+        try {
+          toss?.mask(shoulder);
+          this.cameraRig.render(this.renderer, dt);
+        } finally {
+          toss?.unmask();
+          if (work) this.eyeCarry.stow(work);
+        }
         if (!work && shoulder?.raise) safe(() => this.eyeCarry.draw(this.cameraController), 'hand equipment');
         if (w) safe(() => this._scopeFrame(), 'scope magnifier'); // §5.3 sniper scope: 2× lens into the same canvas
       } finally { kitEnd(); endDrawnFrame(); scene.matrixWorldAutoUpdate = autoMW; }

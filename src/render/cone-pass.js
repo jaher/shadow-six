@@ -129,6 +129,45 @@ function newMaskMesh(cone, shared) {
   return mesh;
 }
 
+
+// The chain-link panel writes colour but deliberately leaves depth at
+// the ground behind the diamonds. At the eye, take its strand coverage
+// out of the finished cone mask, once per visible panel. Keep the gaps
+// transparent and leave the tactical overview alone.
+function screenWire(shared, geometry) {
+  const m = new THREE.ShaderMaterial({
+    uniforms: { tWire: { value: null }, tDepth: shared.tDepth, uPixel: shared.uPixel, uEye: { value: 0 } },
+    vertexShader: `
+      varying vec2 vWire;
+      varying vec3 vPosition;
+      void main() {
+        vec4 p = modelViewMatrix * vec4(position, 1.);
+        vWire = uv;
+        vPosition = p.xyz;
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `
+      uniform sampler2D tWire, tDepth;
+      uniform vec2 uPixel;
+      uniform float uEye;
+      varying vec2 vWire;
+      varying vec3 vPosition;
+      void main() {
+        float strand = texture2D(tWire, vWire).a;
+        if (gl_FragCoord.z >= texture2D(tDepth, gl_FragCoord.xy * uPixel).r) discard;
+        float alpha = uEye * (1. - smoothstep(1.5, 3., length(vPosition))) * strand;
+        gl_FragColor = vec4(0., 0., 0., alpha);
+      }`,
+    depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, forceSinglePass: true, toneMapped: false,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  });
+  const wire = new THREE.Mesh(geometry, m);
+  wire.matrixAutoUpdate = false;
+  return wire;
+}
+
 export class GroundDecalPass extends RenderPass {
   constructor(scene, camera) {
     super(scene, camera);
@@ -208,6 +247,35 @@ export class GroundDecalPass extends RenderPass {
     }
   }
 
+  _occludeWire() {
+    if (!this.camera.isPerspectiveCamera) return;
+    const first = this.shown[0], game = (first.enemy?.world || first.world)?.game;
+    const eye = game?.cameraController?.shoulder?.inside;
+    if (!eye) return;
+    const wire = game.mapHandle?.wire;
+    if (!wire?.group.visible) return;
+    // Panels are emitted in map coordinates. Cheap bounds first, so
+    // distant or absent runs cost no draw, texture fetch or material.
+    const w = this.camera.matrixWorld.elements, x = w[12], z = w[14];
+    let close = false;
+    for (const { a, b } of wire.parts.panels) {
+      if (x < Math.min(a[0], b[0])-3 || x > Math.max(a[0], b[0])+3 ||
+          z < Math.min(a[1], b[1])-3 || z > Math.max(a[1], b[1])+3) continue;
+      close = true;
+      break;
+    }
+    if (!close) return;
+    const panel = wire.group.children.find(m => m.name === 'wire:chainlink' && m.visible);
+    if (!panel?.material.map) return;
+    const mesh = this.strands ??= screenWire(this.shared, panel.geometry);
+    mesh.geometry = panel.geometry;
+    mesh.matrix.copy(panel.matrixWorld);
+    mesh.matrixWorldNeedsUpdate = true;
+    mesh.material.uniforms.tWire.value = panel.material.map;
+    mesh.material.uniforms.uEye.value = eye;
+    this.field.add(mesh);
+  }
+
   render(renderer, writeBuffer, buffer, dt, maskActive) {
     const list = this.shown;
     list.length = 0;
@@ -241,6 +309,7 @@ export class GroundDecalPass extends RenderPass {
       renderer.setRenderTarget(this.mask);
       renderer.setClearColor(0, 0);
       renderer.clear(true, false, false);
+      this._occludeWire();
       renderer.render(this.field, this.camera);
       renderer.setRenderTarget(buffer);
       this.resolve.render(renderer);
@@ -248,6 +317,11 @@ export class GroundDecalPass extends RenderPass {
       super.render(renderer, writeBuffer, buffer, dt, maskActive);
     } finally {
       for (const c of list) c.group.visible = true;
+      if (this.strands?.parent) {
+        this.field.remove(this.strands);
+        this.strands.geometry = null;
+        this.strands.material.uniforms.tWire.value = null;
+      }
       for (const mesh of this.field.children) {
         mesh.visible = false;
         mesh.geometry = null; // borrowed for this frame, owned by VisionCone
@@ -264,6 +338,8 @@ export class GroundDecalPass extends RenderPass {
     this.mask?.dispose();
     this.resolve?.material.dispose();
     this.resolve?.dispose();
+    this.strands?.material.dispose();
+    this.strands = null;
     for (const mesh of this.field.children) mesh.material.dispose();
     this.field.clear();
     this.block = this.floor = this.mask = this.resolve = this.shared = null;

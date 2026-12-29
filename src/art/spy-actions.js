@@ -420,15 +420,50 @@ function blendM(A, Z, k) {
 /** His hands on her forearms: behind, both up to the arm over his mouth, the right one to the needle arm's wrist. */
 function victimHandsInject(rec, vm, VB, am, AB, t) {
   const T = rec.T, H = T.hit, c = T.close, N = T.needle, behind = rec.side === 'behind';
-  const w = behind ? ramp(t, c - 0.02, c + 0.16) * (1 - ramp(t, H + 0.16, H + 0.34))
-    : ramp(t, N - 0.1, N + 0.06) * (1 - ramp(t, H + 0.12, H + 0.3));
+  // Approached head-on, the near hand meets her raised forearm while
+  // the other braces the collar arm. The idle palm points at his feet.
+  // Retain its relation to the forearm during the lift, never its world
+  // orientation. Let the two hands go at slightly different times.
+  if (!behind) {
+    const F = frameOf(vm.root);
+    for (const s of ['l', 'r']) {
+      const left = s === 'l', side = left ? 1 : -1;
+      const w = ramp(t, N - (left ? .135 : .165), N + .105) *
+        (1 - ramp(t, H + (left ? .02 : .005), H + (left ? .335 : .35)));
+      if (w <= .001) continue;
+      const ea = wp(AB[left ? 'lowerarm_r' : 'lowerarm_l']);
+      const wa = wp(AB[left ? 'hand_r' : 'hand_l']);
+      const ua = VB['upperarm_' + s], la = VB['lowerarm_' + s], ha = VB['hand_' + s];
+      const axis = wa.clone().sub(ea).normalize();
+      const outside = F.l.clone().multiplyScalar(left ? .7 : -.84).addScaledVector(F.f, -.76)
+        .projectOnPlane(axis).normalize();
+      // Some dress uniforms carry a folded fist. Bring a short span
+      // closer to the cloth, leaving room for the reaching fingertips.
+      const tip = VB['index_03_' + s];
+      const span = tip ? wp(tip).distanceTo(wp(ha)) : .15;
+      const inset = clamp((.145 - span) * .48, 0, left ? .021 : .017);
+      const radius = (left ? .110 : .111) - inset;
+      const knuckle = wp(VB['middle_01_' + s]).distanceTo(wp(ha));
+      const open = clamp((knuckle - .110) * 17, 0, .052);
+      const palm = ea.lerp(wa, left ? .574 - .30 * open : .52).addScaledVector(outside, radius + .08 * 4 * w * (1 - w));
+      const finger = F.u.clone().addScaledVector(F.l, left ? -.725 : .18).addScaledVector(F.f, left ? .062 - open : .75);
+      const pose = handQ(VB, s, finger, outside.clone().negate());
+      const wrist = palm.sub(pose.off.applyQuaternion(pose.q));
+      const pole = wp(ua).addScaledVector(F.l, .18 * side).addScaledVector(F.u, -.54).addScaledVector(F.f, -.20);
+      limbIK(vm, ua, la, ha, wrist, pole, w, pose.q);
+      turn(vm, ua, F.u, side * (left ? .75 : .57) * 4 * w * (1 - w));
+      curl(vm, VB, s, (left ? .032 : .145) * w, .14 * w);
+    }
+    return;
+  }
+  const w = ramp(t, c - 0.02, c + 0.16) * (1 - ramp(t, H + 0.16, H + 0.34));
   if (w <= 1e-3) return;
   const F = frameOf(vm.root);
   const fore = (s, k) => wp(AB['lowerarm_' + s]).lerp(wp(AB['hand_' + s]), k);
   const jig = (ph) => 0.012 * ramp(t, N + 0.04, N + 0.12) * Math.sin((t * 6.5 + ph) * Math.PI * 2);
-  const toR = behind ? ramp(t, N - 0.05, N + 0.08) : 1;          // behind: his right hand goes to the needle arm
-  const tl = behind ? fore('l', 0.5) : fore('r', 0.82);
-  const tr = behind ? fore('l', 0.72).lerp(fore('r', 0.75), toR) : fore('r', 0.5).addScaledVector(F.l, -0.03);
+  const toR = ramp(t, N - 0.05, N + 0.08);          // behind: his right hand goes to the needle arm
+  const tl = fore('l', 0.5);
+  const tr = fore('l', 0.72).lerp(fore('r', 0.75), toR);
   tl.addScaledVector(F.u, jig(0)); tr.addScaledVector(F.u, jig(0.37));
   for (const [s, tgt] of [['l', tl], ['r', tr]]) {
     const ua = VB['upperarm_' + s], la = VB['lowerarm_' + s], ha = VB['hand_' + s];

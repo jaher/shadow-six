@@ -3659,3 +3659,38 @@ Council ratings out of ten on the reviewed footage. N is the shipped control. P 
 | Direction • P | 5 | 6 | 5 | 6 | 4 | — | 6 | 6 | — | 6 | 7 | 6 | 6 | 6 |
 | Direction • P steep, rejected | 4 | 5 | 5 | 6 | 4 | — | 3 | 3 | — | 3 | 4 | 5 | — | 4 |
 | Direction • T steep | 5 | 6 | 5 | 6 | 4 | — | 6 | 5 | — | 5 | 6 | 6 | — | 6 |
+
+## 2026-12-29: Campaign • first-person injection, blade, cutters and throws (master)
+
+The hand used to jab at empty space or leave the frame before the tool did its work. The M11 front approach also put the lens inside the guard. Use the task clock, paired pose and issued equipment for the approach, contact and return.
+
+- **Released control.** [7bc7eda2](https://github.com/jaher/shadow-six/commit/7bc7eda2) passed [CI 52590290545](https://github.com/jaher/shadow-six/actions/runs/52590290545) and [Pages 52590290482](https://github.com/jaher/shadow-six/actions/runs/52590290482). All 196 served JS files matched, 16,063,945 bytes. One additional local scope sample had taken 0.507 ms against a 0.500 ms limit. Alternating isolated measurements of its parent and that release gave 0.385, 0.388, 0.390 and 0.392 ms. The complete browser repeat passed at 0.400 ms, 65 calls. Kept the same check.
+- **Spy and Green Beret.** The old front injection showed the inside of the head from frame 91. Lean within the available room, guide the tip to the visible edge of the collar on the posed target, press the plunger with a two-link thumb and take the empty syringe down for the next dose. Ease off if the player looks away. Front and reverse knife grips use different hand paths. Retract from the last visible point when the guard falls. Remove duplicate hit and death clouds where the body already carries the response. E04's second guard fires two ticks after contact. Keep the incoming round visible on the original hit clock.
+- **Hands and clothing.** The guard's blocking hand could bend through 136° or more. Use his posed forearm and hand to limit the bend. Across 99 guard rigs at ticks 21–34, neither hand crossed its tested sleeve in 2,772 checks. The new folded cape has rounded edges and visible fasteners. Four small sleeve contacts remain on M02 at 60 Hz, up to 6.7 mm. A larger correction caused a new weapon crossing on M14 and was rejected. Further 120 and 180 Hz checks also picked up a moving sling and a folded-arm idle that need a separate fitting pass.
+- **Sapper.** Match the jaws to the visible weave. E04 had a 15 cm gap from the snapped order and the high cuts were above the wire. The five closures now occur at frames 103, 113, 131, 140 and 149 at 30 Hz. M03's live fence forces an early recoil. Track the shock back from the last bite. Respect the wire openings in the near view of a cone and omit the hidden boot's contact shadow during a bend.
+- **Throws.** Open the fingers and let go into the existing world flight. Transfer to one interpolated projectile, including small stones, paper packets and grenades. Restore the shared mesh after each draw. Losing the item, receiving another order and pausing cannot create another projectile. No edits to inventories, damage, detection, tasks, routes, grids or solution scripts.
+- **Cost.** M02's first close hit compiled five more stain variants. Link the necessary variants during desktop warm-up and leave mobile warm-up alone. In two instrumented trials frame 110 went from 167.2 to 59.5 ms and added zero stain programs in the latter. Batch static boards on three M02 platforms. The geometry check counts 289 → 77 meshes with the same triangles and bounds. The new viewing angle can still bring more of the scene into view.
+- **Verify.** 176 focused unit tests passed. See the [field notes](asset-ledger.md#hands-in-action--pass-81) for camera and timing controls and open defects. One new [Higgsfield grip study](materials/sources/syringe-grip81.json), 0 credits charged, balance 976.33 → 976.33. The source PNG is documentation only.
+- **Gates.** Require all 18 browser grids to match, solution replay comparison, DGX1 Firefox and Chromium, exact-byte checks and `tools/ci/check.sh` on the staged tree. Record the final counts and WIN clocks in the commit. Asset version `20261229.17`.
+- Evidence in `/workspace/graphics-proof/81-actions/` and `/workspace/zoom-clips/shadow-six-81-m11-injection.mp4`, local only. Replay inputs and clocks match. Camera framing intentionally differs during the gestures.
+
+Council ratings on the indicated captures, out of ten. B is the starting build, F the first usable grip. M and L cover the camera, cutters and throws. Q and later tests refine the Spy and clothing. Blank evidence is marked with a dash. The timing notes above measure separate single draws, without the extra capture draw.
+
+| Review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Impact |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Image • B | 3 | 5 | 5 | 5 | 6 | 4 | 2 | 2 | — | 2 | — | 5 | 5 | 3 |
+| Image • F | 4 | 6 | 5 | 5 | 6 | 4 | 5 | 4 | — | 5 | — | 6 | 4 | 5 |
+| Image • I | 4 | 6 | 5 | 5 | 6 | 4 | 6 | 5 | — | 6 | — | 6 | 4 | 5 |
+| Image • K | 5 | 6 | 5 | 5 | 6 | 4 | 6 | 6 | — | 6 | — | 6 | 4 | 6 |
+| Image • M and L | 5 | 6 | 5 | 5 | 6 | 5 | 6 | 5 | — | 6 | — | 6 | 5 | 6 |
+| Image • Q, front M11 | 5 | 6 | 5 | 5 | 5 | 4 | 7 | 6 | — | 6 | — | 6 | — | 6 |
+| Motion • B | 4 | 5 | 6 | 5 | 6 | 4 | 2 | 2 | — | 3 | 5 | 5 | 6 | 4 |
+| Motion • F | 5 | 6 | 6 | 6 | 6 | 5 | 6 | 5 | — | 5 | 6 | 6 | — | 6 |
+| Motion • M and L | 6 | 7 | 6 | 6 | 6 | 5 | 7 | 7 | — | 7 | 8 | 7 | 6 | 7 |
+| Motion • W with R, T and U | 6 | 7 | 6 | 6 | 6 | 6 | 7 | 7 | — | 7 | 8 | 7 | — | 7 |
+| Motion • Y and M11 release take with R, T and U | 6 | 7 | 6 | 6 | 6 | 6 | 8 | 7 | — | 7 | 8 | 7 | — | 7 |
+| Direction • B | 4 | 5 | 5 | 5 | 5 | 4 | 2 | 2 | — | 3 | 4 | 5 | 5 | 3 |
+| Direction • F | 4 | 5 | 5 | 5 | 5 | 4 | 4 | 4 | — | 4 | 5 | 5 | — | 4 |
+| Direction • L | 5 | 6 | 5 | 6 | 5 | 5 | 6 | 5 | — | 6 | 6 | 6 | 5 | 6 |
+| Direction • M and L | 5 | 6 | 5 | 6 | 5 | 5 | 6 | 6 | — | 6 | 7 | 6 | — | 6 |
+| Direction • W, T, R, S, U with L and M | 5 | 6 | 5 | 6 | 5 | 5 | 6 | 6 | — | 6 | 7 | 6 | 5 | 6 |

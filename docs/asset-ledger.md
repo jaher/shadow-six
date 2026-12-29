@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–80 • 26–29 December 2026
+## Passes 27–81 • 26–29 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -698,6 +698,21 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 
 Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
 
+### Hands in action • pass 81
+
+Count the original seats separately from pickups and scripted grants. Across 31 base maps and 140 starting seats the action inventory lists 42 commands. This pass covers six. The camera and tool pose can change while the accepted task, target and clock stay fixed.
+
+| Action | Initial access | Evidence and outstanding work |
+| --- | --- | --- |
+| Spy, syringe | 18 maps, 18 seats | M11 front and rear at frame 114, E08 rear in the dark. The thumb follows the plunger. Check the light thumb edge and the way a high collar can cover the point from the side. |
+| Green Beret and Diver, knife | 31 maps, 46 seats | M02 from both sides and E04 during a second guard's shot. The front and rear contact points follow different bones. Check the free arm's weight. Check the same cut with the Diver on M02. |
+| Sapper, cutters | 7 maps, 7 seats | E04's five cuts run up the weave. The wire remains in place until the breach completes. On M03 the live panel throws the Sapper back before the final cuts. Thin glints can shimmer. |
+| Sapper, grenade | 12 maps, 12 seats | M11 release at frame 115. Check the grenade lever. For timing, separate the extra draw for a saved frame from a normal render. |
+| Stone | 9 maps, 41 seats | E04 bare fingers open at frame 97. The ground can hide the stone. A narrow wrist seam and the prone neighbour's pack remain visible. |
+| Cigarettes | 9 maps, 12 seats | E04 cloth sleeve and paper packet at frame 97. The packet rotates away correctly, but the release could use a lighter fingertip motion than the stone. |
+
+Matched inputs, individual frames, rejected trials and first-person close views in `/workspace/graphics-proof/81-actions/`. Compare the room available to the player before and after each turn. Next compare the remote controls, decoy and trap, then switches, empty-handed tasks and changes of locomotion.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -786,8 +801,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | First-person grips, No. 32 and Sapper | Three included Higgsfield studies of palm contact, glass and a wrapped load. | 0 | 976.33 |
 | Sapper placement and recovery | Reuse the Higgsfield [parcel](materials/sources/parcel77.png) and [palm](materials/sources/palm-seat77.png) studies. | 0 | 976.33 |
 | Sapper recovery and steep pitch | Reuse the [grip](materials/sources/palm-seat77.png) and [parcel](materials/sources/parcel77.png) studies. | 0 | 976.33 |
+| Syringe at the eye | [Higgsfield hand and thumb study](materials/sources/syringe-grip81.json) plus the field grip library. | 0 | 976.33 |
 
 ### Shot rotation
+
+81 alternates M11 face and grenade, E04 airfield wire and throws, M03 live panel, M02 tunic at contact and E08 collar at night. Go next to a ground device, switch, two hands working together and an interrupted order.
 
 80 follow-up pairs the standing M02 and M11 returns with the E04 low approach and steep downward view. Move next to the Spy, knife, throws and wire.
 
