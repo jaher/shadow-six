@@ -18,9 +18,15 @@
  *  - everywhere: world-space macro variation that never repeats (tone and colour drift, oil / damp stains, grime).
  * @module art/pavement/pavement-glsl
  */
+import { snowControls } from '../../engine/snow-layers.js';
+import { snowScan } from '../snow-crust.js';
+import { SNOW_LIGHT } from '../terrain/snow-light.js';
 import { AT_COMMON } from '../anti-tiling-glsl.js';
 
 export const PAVE_VERT_PARS = /* glsl */ `
+#ifdef WINTER_PAVE
+uniform float snowCover;
+#endif
 attribute vec4 aPave;   // s (m along), t (m across, +left), edge distance (m, inside > 0), half width (m)
 attribute vec4 aPvMisc; // crater damage 0..1, gutter width (m, kerbed roads), markings code, 1 = road ribbon / 0 = area
 attribute vec2 aPvDir;  // unit direction of v (along the road / area pattern) in world xz
@@ -34,10 +40,22 @@ varying vec3 vPvW;
 
 export const PAVE_VERT_MAIN = /* glsl */ `
 vPave = aPave; vPvMisc = aPvMisc; vPvDir = aPvDir; vPvCut = aPvCut;
+#ifdef WINTER_PAVE
+  // Roll packed snow over the 35 mm lift of the slab. A negative skirt
+  // below the cut blends away from the yard and meets the snowfield.
+  float lip = smoothstep(-.09,.36,aPave.z);
+  float heap = sin(position.x*.91 + 1.46*sin(position.z*1.39)) * sin(position.z*1.65);
+  float drift = (.016 + .013*heap) * (1. - smoothstep(.25,1.55,aPave.z));
+  transformed.y += snowCover * (1.-aPvMisc.w) * mix(-.057,drift,lip);
+#endif
 vPvW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 `;
 
 export const PAVE_FRAG_PARS = /* glsl */ `
+#ifdef WINTER_PAVE
+uniform sampler2D tPvCrust, tPvIce, tPvPowder;
+uniform float snowCover, snowPrint;
+#endif
 uniform sampler2D tPvDiff;
 uniform sampler2D tPvNor;
 uniform sampler2D tPvArd;
@@ -363,18 +381,49 @@ if (vPvMisc.z > 0.5 && pvRoad > 0.5 && pvGut < 0.5) { // period road paint: 1 da
   col = mix(col, vec3(0.78, 0.77, 0.72), mk); rough = mix(rough, 0.6, mk);
 }
 float film = 0.0;
+#ifdef WINTER_PAVE
+  float pavSnow = 0.;
+  float crustAO = 1.;
+#endif
 if (uPvMap.z > 0.5) { // tyre / boot films from the terrain trail field
   vec2 tr = texture(tPvTrail, vPvW.xz / uPvMap.xy).rg;
   film = smoothstep(0.004, 0.05, tr.r + tr.g * 0.5) * uPvWeather.w;
+  #ifdef WINTER_PAVE
+    film *= snowPrint;
+  #endif
   col = mix(col, uPvFilm, film * 0.65); rough = mix(rough, 0.5, film * 0.6);
 }
 float snow = uPvWeather.x;
+#ifdef WINTER_PAVE
+  snow *= snowCover;
+#endif
 if (snow > 0.0) { // packed into joints, drifted at the edges, cleared to wet slush in the wheel lanes
   float sn = snow * (0.55 + 0.6 * pvFbm(vPvW.xz * 0.35)) + joint * 0.45 * snow + (1.0 - smoothstep(0.0, 1.2, pvEdge)) * 0.4 * snow;
   sn -= (lane * 1.3 + oil * 0.3) * snow * pvRoad + film * 0.8 + dm * 0.8;
   sn = smoothstep(0.35, 0.75, sn - (hgt - 0.5) * 0.3);
-  col = mix(col, vec3(0.78, 0.8, 0.84) * (0.92 + 0.1 * pvNoise(vPvW.xz * 5.0)), sn);
-  rough = mix(rough, 0.72, sn); n = mix(n, vec3(0.0, 0.0, 1.0), sn * 0.85);
+  #ifdef WINTER_PAVE
+    // Accumulated snow ignores slab boundaries. Carry its world X/-Z
+    // tangent frame around bends and across differently paved junctions.
+    mat2 driftRot = mat2(.8,.6,-.6,.8);
+    vec2 snowUV = driftRot * vec2(vPvW.x,-vPvW.z) * .83;
+    vec2 eddy = texture(tAtNoise, vPvW.xz * .036).gb - .5;
+    snowUV += eddy * .53;
+    vec3 crust = texture(tPvPowder, snowUV).rgb;
+    vec2 slope = transpose(driftRot) * (texture(tPvCrust, snowUV).xy * 2. - 1.);
+    vec2 arm = texture(tPvIce, snowUV).rg;
+    // Broken crust over compressed grains. Keep tiny normals out of
+    // glancing highlights once they reach the pixel footprint.
+    float fine = 1. - smoothstep(.002,.013,max(length(pvPdx),length(pvPdy)));
+    vec2 granules = texture(tPvCrust,snowUV.yx*4.3).yx*2. - 1.;
+    slope += transpose(driftRot) * granules * (.5*fine);
+    vec2 tilt = vec2(dot(slope,vec2(-pvDir.y,-pvDir.x)), dot(slope,vec2(pvDir.x,-pvDir.y)));
+    vec3 mantle = vec3(tilt * (.96 - .36*snowWrap)*snowCrust, 1.);
+    pavSnow = sn;
+    crustAO = arm.r;
+    n = mix(n, mantle, sn*.91);
+    col = mix(col, crust * (.96 + .18*eddy.x + .06*fine*granules.x), sn);
+    rough = mix(rough, arm.g, sn);
+  #endif
   float sl = lane * snow * (1.0 - sn) * pvRoad;
   col *= 1.0 - 0.3 * sl; rough = mix(rough, 0.2, sl * 0.7);
   hgt = mix(hgt, 1.0, sn);
@@ -388,16 +437,30 @@ float wet = max(max(uPvWeather.y, pud), pvGut * 0.5 * uPvWeather.z);
 col *= mix(1.0, 0.6, wet); rough = mix(rough, rough * 0.4, wet);
 col = mix(col, uPvDirt, pvGut * 0.2);
 if (pud > 0.0) { rough = mix(rough, snow > 0.3 ? 0.1 : 0.03, pud); n = mix(n, vec3(0.0, 0.0, 1.0), pud); col *= 1.0 - 0.3 * pud; }
+#ifdef WINTER_PAVE
+  pavSnow *= 1. - pud;
+#endif
 diffuseColor.rgb = col;
 pvRough = clamp(rough, 0.03, 1.0);
 pvAO = mix(1.0, pvA.r, 0.9) * (1.0 - joint * 0.25);
+#ifdef WINTER_PAVE
+pvAO = mix(pvAO,crustAO,pavSnow);
+#endif
 pvNts = normalize(n);
 `;
 
 /** Patch a MeshStandardMaterial into a pavement material (uniforms object shared per surface). */
 export function injectPavement(mat, uniforms) {
+  const winter = uniforms.uPvWeather.value.x > 0;
+  if (winter) {
+    mat.defines.WINTER_PAVE = 1;
+    uniforms.tPvCrust = { value: snowScan('nor') };
+    uniforms.tPvIce = { value: snowScan('arm') };
+    uniforms.tPvPowder = { value: snowScan('diff') };
+  }
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
+    if (winter) Object.assign(sh.uniforms, snowControls);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + PAVE_VERT_PARS)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PAVE_VERT_MAIN);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + PAVE_FRAG_PARS)
@@ -405,7 +468,14 @@ export function injectPavement(mat, uniforms) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pvRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pvMetal;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(pvT * pvNts.x + pvB * pvNts.y + normal * pvNts.z);')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= pvAO;\nreflectedLight.indirectSpecular *= mix(1.0, pvAO, 0.6);');
+      .replace('void main() {', winter ? SNOW_LIGHT + '\nvoid main() {' : 'void main() {')
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        reflectedLight.indirectDiffuse *= pvAO;
+        reflectedLight.indirectSpecular *= mix(1.0, pvAO, 0.6);
+        #ifdef WINTER_PAVE
+          frostLight(vPvW.xz, transformDirectionByInverseViewMatrix(pvNv, viewMatrix), geometryViewDir,
+            pavSnow, .72, reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, reflectedLight.directSpecular);
+        #endif`);
   };
   mat.customProgramCacheKey = () => 'pavement2';
   return mat;

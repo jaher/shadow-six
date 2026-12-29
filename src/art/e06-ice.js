@@ -18,7 +18,9 @@ import { snowCrustMaterial, paintedMaterial } from './kit-props.js';
 import { addSnowCover } from './terrain/snowfx.js';
 import { propSnowAmount } from './terrain.js';
 import { vnoise } from './terrain/noise.js';
-import { COMMON, VERT_PARS, VERT_WORLD, FRAG_MAIN, FRAG_ROUGH, FRAG_NORMAL, FRAG_EMIS, FRAG_AO } from './terrain/terrain-glsl.js';
+import { SNOW_LIGHT } from './terrain/snow-light.js';
+import { snowControls } from '../engine/snow-layers.js';
+import { COMMON, VERT_PARS, VERT_WORLD, FRAG_MAIN, FRAG_ROUGH, FRAG_NORMAL, FRAG_AO } from './terrain/terrain-glsl.js';
 
 /** Signed distance from (x, z) to polygon P (negative inside). */
 export function polySD(P, x, z) {
@@ -139,16 +141,17 @@ export function sheetTopMaterial(U) {
   let m = SHEET_MATS.get(U);
   if (m) return m;
   m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, color: 0xffffff, name: 'e06:ice_sheet' });
+  m.defines.WINTER_SURFACE = 1;
   const frag = sheetFragMain();
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U);
+    Object.assign(sh.uniforms, U, snowControls);
     sh.vertexShader = VERT_PARS + SHEET_VERT_PARS + sh.vertexShader
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + VERT_WORLD + 'vE6Splat = aE6Splat;\nvE6 = aE6;\n');
     sh.fragmentShader = COMMON + SHEET_FRAG_PARS + sh.fragmentShader
       .replace('#include <map_fragment>', frag)
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
-      .replace('#include <emissivemap_fragment>', FRAG_EMIS)
+      .replace('void main() {', SNOW_LIGHT + '\nvoid main() {')
       .replace('#include <aomap_fragment>', FRAG_AO);
   };
   m.customProgramCacheKey = () => 'e06:iceSheet';

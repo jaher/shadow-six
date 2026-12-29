@@ -18,6 +18,7 @@
 import {
   parseDebugParams, loadOptions, saveOptions, cycleOption, groupMissions, levelOrder, neighbourLevel, transformDef,
 } from './debug-options.js';
+import { SNOW_LAYERS, snowControls } from '../engine/snow-layers.js';
 import { getThumb, putThumb, dropThumbs } from '../ui/thumbs.js';
 import {
   THUMB_PREFIX, THUMB_DELAY_MS, THUMB_MAX_CLOCK, thumbKey, thumbStamp, thumbRecord, needsCapture, tileSource, isStaleEntry,
@@ -59,6 +60,9 @@ const CSS = `
 .dbg-opts{display:flex;flex-wrap:wrap;gap:6px}
 .dbg-opt{all:unset;box-sizing:border-box;min-height:40px;padding:8px 12px;border-radius:20px;background:#2b3035;cursor:pointer;
   font-size:13px;touch-action:manipulation;border:2px solid transparent}
+.dbg-snow{width:100%}
+.dbg-snow summary{font-weight:600;cursor:pointer;margin:4px 0}
+.dbg-snow button{margin:2px}
 .dbg-opt[aria-pressed=true]{background:#5b4a14;color:#ffdf7a}
 .dbg-opt:focus,.dbg-opt:hover{border-color:#ffcf4a}
 .dbg-bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
@@ -617,6 +621,19 @@ export class DebugMode {
       });
     }
     el('small', 'dbg-hint', host, '* applies on the next launch');
+    const winter = el('details', 'dbg-snow', host);
+    el('summary', null, winter, 'Winter rendering');
+    for (const [key, title] of Object.entries(SNOW_LAYERS)) {
+      const b = el('button', 'dbg-opt', winter, title);
+      const layer = snowControls[key];
+      b.type = 'button';
+      b.dataset.snow = key;
+      b.setAttribute('aria-pressed', String(!!layer.value));
+      b.addEventListener('click', () => {
+        layer.value = 1 - layer.value;
+        b.setAttribute('aria-pressed', String(!!layer.value));
+      });
+    }
   }
 
   close() {

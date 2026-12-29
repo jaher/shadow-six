@@ -11,7 +11,9 @@ import * as THREE from 'three';
 import { PALETTES, buildSplatG, splatAt, undulation, bumpField } from './terrain-layers.js';
 import { due, runSliced } from '../../engine/slice.js';
 import { planeGeometryG, applyMatrixToPositionsG, computeVertexNormalsG } from '../../engine/geometry-jobs.js';
-import { COMMON, VERT_PARS, VERT_MAIN, VERT_WORLD, FRAG_MAIN, FRAG_ROUGH, FRAG_NORMAL, FRAG_EMIS, FRAG_AO, APRON_TRAIL, APRON_FLAT } from './terrain-glsl.js';
+import { snowControls } from '../../engine/snow-layers.js';
+import { SNOW_LIGHT } from './snow-light.js';
+import { COMMON, VERT_PARS, VERT_MAIN, VERT_WORLD, FRAG_MAIN, FRAG_ROUGH, FRAG_NORMAL, FRAG_AO, APRON_TRAIL, APRON_FLAT } from './terrain-glsl.js';
 import { TrailSystem } from './trails.js';
 import { pfbm } from './noise.js';
 import { createGrassG, grassPalette } from './grass.js';
@@ -173,12 +175,15 @@ export function carveDepth(sdWet, sdDeep, depths = WATER_DEPTH) {
  */
 export function terrainMaterial(U, key = 'terrainB', o = {}) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, color: 0xffffff });
+  const winter = U.uSnow?.value.some(v => v > 0);
+  if (winter) mat.defines.WINTER_SURFACE = 1;
   if (U.tPan) mat.defines.DESERT_GRAVEL = 1;
   if (U.tBeds) mat.defines.DESERT_GORGE = 1;
   // o.apronTrails: the trail field is read from the map's targets along the road crossings (APRON_TRAIL)
   const tr = o.apronTrails ? (g) => g.replace(/texture\(tTrail, /g, 'apronTrail(').replace(/texture\(tFlat, /g, 'apronFlat(') : (g) => g;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
+    if (winter) Object.assign(sh.uniforms, snowControls);
     sh.vertexShader = VERT_PARS + (o.apronTrails ? APRON_TRAIL : '') + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + tr(VERT_MAIN))
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + VERT_WORLD);
@@ -186,7 +191,7 @@ export function terrainMaterial(U, key = 'terrainB', o = {}) {
       .replace('#include <map_fragment>', tr(FRAG_MAIN))
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
-      .replace('#include <emissivemap_fragment>', FRAG_EMIS)
+      .replace('void main() {', winter ? SNOW_LIGHT + '\nvoid main() {' : 'void main() {')
       .replace('#include <aomap_fragment>', FRAG_AO);
   };
   mat.customProgramCacheKey = () => key;
@@ -403,7 +408,7 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
     uSnow: { value: P.snow.slice() }, uGrass: { value: P.grass.slice() }, uIce: { value: (P.ice || Z8).slice() }, uSlush: { value: (P.slush || Z8).slice() },
     uTintL: { value: (P.tint || []).concat(Array(8).fill([1, 1, 1])).slice(0, 8).map((t, k) => new THREE.Vector3(...t).multiply(seasonTint(veg, P.layers[k]))) }, uGrassShade: { value: opts.grass === false ? 0 : 1 }, uSward: { value: new THREE.Vector2(...swardOf(veg, opts.mission?.date)) }, ...turfUniforms(veg, opts.grass !== false), uMeadowMacro: { value: veg.src === 'temperate' ? 1 : 0 }, uDebug: { value: opts.debugTrail ? 1 : 0 }, uHexScale: { value: 1 / 1.6 }, uMacro: { value: 1 }, uSparkle: { value: 1 },
     uHexOn: { value: 1 }, uSunDirW: { value: new THREE.Vector3(0.3, 0.8, 0.5).normalize() },
-    uSunCol: { value: new THREE.Color(1, 1, 1) }, uWind: { value: windDir }, uTime: { value: 0 },
+    uWind: { value: windDir }, uTime: { value: 0 },
   };
   const mat = terrainMaterial(U);
   const mesh = new THREE.Mesh(geo, mat);
@@ -464,7 +469,6 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
     if (!sun) return;
     _sun.copy(sun.position).sub(sun.target.position).normalize();
     U.uSunDirW.value.copy(_sun);
-    U.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
   }
 
   function setQuality(q) {
@@ -484,7 +488,7 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
       time += dt;
       U.uTime.value = time;
       syncSun();
-      trails.update(dt);
+      trails.update(dt, src !== 'snow' || snowControls.snowRefill.value);
       grass?.update(dt, camera, time);
       snowfx?.update(dt, camera, time);
     },

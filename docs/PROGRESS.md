@@ -3364,3 +3364,11 @@ One visible, selected commando can now walk relative to the view in tactical or 
 - **Checks.** In 35 samples per rig, the estimate of leg visible through the outer face fell from peaks of 166 cm² and 56 cm² to zero. Check the floor, case and both ends of each loop across 3,456 samples from eight clips and four detail levels. Repeat mounting and disposal to check the shared skin data. The separate holsters and the upper pack harness still need work.
 - **Proof.** Compare the M11 crawl, M03 snow, M16 Driver, M08 fold layout and E08 costume control in the [asset ledger](asset-ledger.md#belt-cases--pass-59). Use the existing Higgsfield webbing studies. No new credits, maps or draws. The two loops cost 144 triangles on the base mesh and 96 at each lower level.
 - **Gates.** Check all 18 browser navigation snapshots, 30 solutions and E06 Easy with no detections or exposures. Exercise the shoulder controls in M15 and watch the M11 kit in Firefox. ASSET_VERSION `20261228.17`.
+
+## 2026-12-29 · Light the snow from the sky and keep the flakes in depth (master)
+
+- **Ground and roofs.** Share the Higgsfield wind crust across the yard and roof. Let soft skylight reach snow in shade. Fix two sizes of crystal in world space and use the light that reaches the surface for their glints. Keep the approved M03 eaves and the E06 ice profile.
+- **Weather.** Follow the slope with windblown powder. Keep each flake in its own layer across gusts, camera tilt and preset changes. Add a 22° halo through high cloud. The [snow study](https://github.com/dxu/wobble-fx/tree/main/snow) guided the checks. The implementation uses our own shaders and textures.
+- **Controls.** Try the twelve Winter rendering switches in debug select. Freezing the visible refill leaves the patrol clock running. Windowed Firefox on DGX1 loaded M03 Low in 29.4 s. Restoring all the switches reproduced the same frame with the same shader count.
+- **Proof.** See the [winter ledger](asset-ledger.md#winter-light--pass-60) for the yard, three railway controls, eaves, ice, performance and remaining defects. Reuse the existing sources. One new Higgsfield rail study cost 0 credits. Balance 976.33.
+- **Gates.** Refresh all 18 browser snapshots. Check 30 wins and E06 Easy at zero detections and exposures, and exercise shoulder movement and the return to tactical in M15. ASSET_VERSION 20261229.1.

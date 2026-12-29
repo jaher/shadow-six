@@ -2,29 +2,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gameplayGeometry, setGameplayGeometry } from '../engine/gameplay-geometry.js';
-import { scopedMemo, pendingTextureBytes, textureBytes } from '../engine/scoped-assets.js';
-import { sessionCache } from '../engine/asset-cache.js';
-import { loadCompressedTexture } from '../engine/texture-memory.js';
+import { scopedMemo } from '../engine/scoped-assets.js';
+import { snowScan } from './snow-crust.js';
+import { SNOW_LIGHT } from './terrain/snow-light.js';
+import { snowControls } from '../engine/snow-layers.js';
 import { antiTile } from './anti-tiling.js';
 import { driftSections, buildDrift, bearing } from './roof-drift.js';
 
-const drifts = new Map(), finishes = new Map(), scans = new Map();
-const url = new URL('../../assets/textures/snow/', import.meta.url).href;
+const drifts = new Map(), finishes = new Map();
 const fullAprons = new WeakMap();
-
-function scan(channel) {
-  return scopedMemo('roof:scan', scans, channel, () => {
-    const uri = url + 'crust_' + channel + '.webp';
-    const t = loadCompressedTexture(uri, loaded => {
-      sessionCache.updateBytes('roof:scan:' + channel, textureBytes(loaded));
-    });
-    t.name = uri;
-    if (channel === 'diff') t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
-    return t;
-  }, { bytes: pendingTextureBytes, free: t => t.dispose() });
-}
 
 /** Wind-hardened grains shared with winter fence caps. */
 export function windCrust() {
@@ -33,12 +19,22 @@ export function windCrust() {
     m.name = 'roof:wind-crust';
     m.userData.snowCover = true; // already snow, keep the albedo and refrozen grains
     if (typeof document === 'undefined') return m;
-    m.map = scan('diff');
-    m.normalMap = scan('nor');
+    m.map = snowScan('diff');
+    m.normalMap = snowScan('nor');
     m.normalScale.setScalar(1.32);
-    m.aoMap = m.roughnessMap = scan('arm');
+    m.aoMap = m.roughnessMap = snowScan('arm');
     m.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      Object.assign(shader.uniforms, snowControls);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', SNOW_LIGHT + '\nvoid main() {')
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+          vec3 crestN = transformDirectionByInverseViewMatrix(nonPerturbedNormal, viewMatrix);
+          vec3 crestP = cameraPosition - mat3(transpose(viewMatrix)) * vViewPosition;
+          frostLight(crestP.xz, crestN, geometryViewDir, 1. - glaze, .65,
+            reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, reflectedLight.directSpecular);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          normal = normalize(mix(nonPerturbedNormal, normal, snowCrust * (1. - .28 * snowWrap)));`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         // Blue translucent edges and the clear ice teeth take a tighter highlight.
         float glaze = smoothstep(0.13, 0.42, vColor.b - vColor.r);
         roughnessFactor = mix(roughnessFactor, 0.24, glaze);`);

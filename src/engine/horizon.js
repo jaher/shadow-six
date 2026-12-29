@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { snowControls } from './snow-layers.js';
 
 // World fog reaches full opacity this far past the subject. Leave a small
 // margin for depth precision and cull the rest in the shoulder projection.
@@ -30,6 +31,7 @@ export function horizon(sun) {
       night: { value: 0 },
       dry: { value: 0 },
       peaks: { value: 0 },
+      snowHalo: snowControls.snowHalo,
       elapsed: { value: 0 },
     },
     depthWrite: false, side: THREE.BackSide,
@@ -45,7 +47,7 @@ export function horizon(sun) {
     fragmentShader: `
       varying vec3 direction;
       uniform vec3 lightDir, haze;
-      uniform float night, dry, peaks, elapsed;
+      uniform float night, dry, peaks, elapsed, snowHalo;
       float hash(vec2 p) {
         vec3 a = fract(p.xyx * vec3(.1031,.1030,.0973));
         a += dot(a, a.yzx + 33.33);
@@ -81,6 +83,13 @@ export function horizon(sun) {
           float veil = (1.-.79*clouds)*smoothstep(0.,.04,d.y);
           vec3 sun = mix(vec3(1.,.8,.52),vec3(.16,.23,.4),night);
           sky += sun*(.23*pow(mu,14.)+1.2*pow(mu,270.)+6.*smoothstep(.99992,.99998,mu))*veil;
+          // The inner edge of the 22 degree ice halo is warm. Larger
+          // deflections diffuse out into cirrus, masked by thick cloud.
+          if (peaks * snowHalo > 0. && night < .5) {
+            float rim = smoothstep(.904,.927,mu) * (1.-smoothstep(.927,.931,mu));
+            vec3 spectrum = mix(vec3(.54,.76,1.),vec3(1.,.72,.46),smoothstep(.92,.93,mu));
+            sky += spectrum * rim * veil * (.11 + .19*ice);
+          }
           if (night>.5) {
             vec2 cell = d.xz/(d.y+1.)*420.;
             float star = smoothstep(.996,1.,hash(floor(cell)));

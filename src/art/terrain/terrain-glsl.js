@@ -45,7 +45,9 @@ uniform float uMacro;       // macro variation strength
 uniform float uSparkle;
 uniform float uHexOn;       // 0 = single sample (low preset)
 uniform vec3 uSunDirW;
-uniform vec3 uSunCol;
+#ifdef WINTER_SURFACE
+uniform float snowDrift, snowPrint;
+#endif
 uniform vec2 uWind;         // normalised wind direction (xz)
 uniform float uTime;
 varying vec3 vWPos;
@@ -162,6 +164,9 @@ void tbLayer(TbHex h, vec2 p, vec2 dx, vec2 dy, int L, out vec3 alb, out vec3 nr
 `;
 
 export const VERT_PARS = /* glsl */ `
+#ifdef WINTER_SURFACE
+uniform float snowPrint;
+#endif
 uniform sampler2D tSplatA;
 uniform sampler2D tSplatB;
 uniform sampler2D tTrail;
@@ -179,6 +184,9 @@ export const VERT_MAIN = /* glsl */ `
   vec4 tr = texture(tTrail, tuv);
   vec4 sa = texture(tSplatA, tuv), sb = texture(tSplatB, tuv);
   float soft = dot(sa, vec4(uSoft[0], uSoft[1], uSoft[2], uSoft[3])) + dot(sb, vec4(uSoft[4], uSoft[5], uSoft[6], uSoft[7]));
+  #ifdef WINTER_SURFACE
+    tr.rg *= snowPrint;
+  #endif
   transformed.y += (-tr.r + 0.45 * tr.g) * soft;
 }
 `;
@@ -291,8 +299,19 @@ vec3 Tg = normalize(vec3(1.0, 0.0, 0.0) - Ng * Ng.x);
 vec3 Bg = cross(Ng, Tg);
 vec4 tr = texture(tTrail, tuv);
 tr.a = texture(tFlat, tuv).r;
+#ifdef WINTER_SURFACE
+  tr.rg *= snowPrint;
+#endif
 float rut = clamp(tr.r, 0.0, 1.0);
 float soft01 = clamp(softF / 0.05, 0.0, 1.0);
+#ifdef WINTER_SURFACE
+  // Sparkling loose grains have a diffuse body underneath them. Compress
+  // the rock-like height contrast without losing lumps of compacted snow.
+  float powder = snowF * (1. - iceF) * (1. - .61*slushF) * (1. - .75*rut);
+  nT.xy *= 1. - .47 * powder * snowWrap;
+  ao = mix(ao, sqrt(max(ao,.01)), powder * snowWrap);
+  albT = mix(albT, vec3(.84,.855,.87), powder * snowWrap * .16);
+#endif
 nT.xy += vec2(turfC * 0.16, turfC * 0.1);   // bundles tilt a little (short sward; no glints)
 nT.xy *= (1.0 - 0.35 * snowF) * (1.0 - 0.75 * rut * soft01); // art review: snow micro-normals read as brushed fur under the low sun
 vec3 nW = normalize(Tg * nT.x + Bg * nT.y + Ng * max(nT.z, 0.15));
@@ -300,10 +319,17 @@ vec3 nW = normalize(Tg * nT.x + Bg * nT.y + Ng * max(nT.z, 0.15));
 if (snowF > 0.01) {
   vec2 q = vec2(dot(vWPos.xz, uWind), dot(vWPos.xz, vec2(-uWind.y, uWind.x)));
   vec2 qs = vec2(q.x / 7.0, q.y / 0.9);
+  #ifdef WINTER_SURFACE
+    // Warp the direction of the fine ridges around broader hummocks.
+    qs += vec2(nz.r, nzL.b) * .54;
+  #endif
   float e = 0.02;
   float s0 = texture(tNoise, qs).a, sx = texture(tNoise, qs + vec2(e, 0.0)).a, sy = texture(tNoise, qs + vec2(0.0, e)).a;
   vec2 g = vec2((sx - s0) / (e * 7.0), (sy - s0) / (e * 0.9)) * 0.028;
   vec2 gw = g.x * uWind + g.y * vec2(-uWind.y, uWind.x);
+  #ifdef WINTER_SURFACE
+    gw *= snowDrift * (1. - .58 * snowWrap);
+  #endif
   nW = normalize(nW - vec3(gw.x, 0.0, gw.y) * snowF);
   float cav = 1.0 - dT.b;
   albT *= mix(vec3(1.0), vec3(0.8, 0.88, 1.03), snowF * smoothstep(0.35, 0.9, cav) * 0.6);
@@ -339,6 +365,9 @@ float hX0 = dot(texture(tTrail, tuv - vec2(te.x, 0.0)).rg, vec2(-1.0, 0.45));
 float hZ1 = dot(texture(tTrail, tuv + vec2(0.0, te.y)).rg, vec2(-1.0, 0.45));
 float hZ0 = dot(texture(tTrail, tuv - vec2(0.0, te.y)).rg, vec2(-1.0, 0.45));
 vec2 dh = vec2(hX1 - hX0, hZ1 - hZ0) / (2.0 * te * uMap.xy) * max(softF, 0.004);
+#ifdef WINTER_SURFACE
+  dh *= snowPrint;
+#endif
 nW = normalize(nW - vec3(dh.x, 0.0, dh.y) * 1.3);
 // rut self-shadowing: march towards the sun through the trail height field
 vec2 sdir = normalize(uSunDirW.xz + vec2(1e-5));
@@ -350,6 +379,9 @@ for (int k = 1; k <= 5; k++) {
   occ = max(occ, ((hk - hC) * softF - dd * tanE) / 0.006);
 }
 float tbTrShadow = clamp(occ, 0.0, 1.0) * step(0.004, softF);
+#ifdef WINTER_SURFACE
+  tbTrShadow *= snowPrint;
+#endif
 // dry disturbed soil is darker + rougher; berms lighter (loose material)
 albT *= mix(1.0, 0.82, rut * soft01 * (1.0 - snowF)) * (1.0 + 0.07 * tr.g * soft01);
 // trampled grass: darker, yellower, flattened
@@ -371,20 +403,6 @@ albT *= mix(1.0, 0.55, puddle);
 rough = mix(rough, 0.04, puddle);
 nW = normalize(mix(nW, Ng, puddle * 0.92));
 ao = mix(ao, 1.0, puddle);
-// ---- snow glints ------------------------------------------------------------------------------
-vec3 Vw = isOrthographic ? normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])) : normalize(cameraPosition - vWPos);
-vec3 Hh = normalize(Vw + normalize(uSunDirW));
-// must-fix 12: glint cells are world-anchored AND at least ~2.5 px wide (power-of-two metres chosen from the
-// pixel footprint, which does not change while panning), each glint is a small in-cell disc -> no pan flicker.
-float fp = max(length(fwidth(vWPos.xz)), 1e-4);
-float csz = exp2(ceil(log2(max(fp * 2.5, 1.0 / 55.0))));
-vec2 cell = floor(vWPos.xz / csz);
-vec2 inC = fract(vWPos.xz / csz) - 0.5;
-vec3 rn = tbHash3(cell) * 2.0 - 1.0;
-vec3 gn = normalize(vec3(rn.x, abs(rn.z) + 0.05, rn.y));
-float disc = smoothstep(0.32, 0.12, length(inC - (tbHash2(cell + 3.3) - 0.5) * 0.4));
-float glint = 6.0 * pow(max(dot(gn, Hh), 0.0), 300.0) * step(0.55, tbHash1(cell + 7.1)) * disc;
-float tbGlint = glint * max(snowF * (1.0 - iceF), 0.0) * (1.0 - rut) * (1.0 - slushF) * uSparkle * max(dot(Ng, normalize(uSunDirW)), 0.0);
 // Break the uniform snowfield into cold drift hollows and sunlit rims.
 // Reuse the surface normal, AO and noise already sampled for the trail pass.
 float facet = clamp(dot(nW, normalize(uSunDirW)) - dot(Ng, normalize(uSunDirW)), -.35, .35);
@@ -393,6 +411,9 @@ float hollow = clamp(.32 - facet + .28*(slN-.5) + .5*(1.-ao), 0., 1.);
 albT *= mix(vec3(1.), mix(vec3(1.08,1.06,1.02), vec3(.63,.78,.99), hollow), frost);
 albT *= 1. + (.18*facet + .09*(slN2-.5)) * (1.-puddle);
 rough = clamp(rough - .12*frost*(1.-hollow), .04, 1.);
+#ifdef WINTER_SURFACE
+float tbGlint = uSparkle * (1. - sl);
+#endif
 // Broad colour islands inside grass and scrub, with darker mossy lows.
 // Do this after the turf blend so the sward and exposed soil stay coherent.
 float meadow = smoothstep(.34,.66,.55*nz.g + .3*nzL.r + .15*slN);
@@ -400,6 +421,9 @@ albT *= mix(vec3(1.),mix(vec3(.56,.78,.65),vec3(1.19,1.13,.89),meadow),grassF*(1
 // Ground detail in physical units. Fade each frequency before it aliases at grazing angles.
 float footprintM = max(length(pdx),length(pdy));
 float grainK = (1.-smoothstep(.003,.026,footprintM))*(1.-puddle)*(1.-iceF);
+#ifdef WINTER_SURFACE
+grainK *= mix(1., snowCrust, snowF);
+#endif
 if (grainK > 0.) {
   vec2 uvFine = mat2(.8,.6,-.6,.8)*p;
   vec4 grain = textureGrad(tNoise,uvFine*.42,mat2(.8,.6,-.6,.8)*pdx*.42,mat2(.8,.6,-.6,.8)*pdy*.42);
@@ -511,13 +535,15 @@ vec3 tbNw = nW;
 
 export const FRAG_ROUGH = /* glsl */ `float roughnessFactor = tbRough;`;
 export const FRAG_NORMAL = /* glsl */ `normal = normalize((viewMatrix * vec4(tbNw, 0.0)).xyz);`;
-export const FRAG_EMIS = /* glsl */ `#include <emissivemap_fragment>
-totalEmissiveRadiance += tbGlint * uSunCol;`;
 export const FRAG_AO = /* glsl */ `
 reflectedLight.indirectDiffuse *= tbAO;
 reflectedLight.indirectSpecular *= computeSpecularOcclusion(max(dot(geometryNormal, geometryViewDir), 0.0), tbAO, material.roughness);
 reflectedLight.directDiffuse *= mix(1.0, tbAO, 0.35) * (1.0 - 0.8 * tbTrShadow);
 reflectedLight.directSpecular *= 1.0 - 0.9 * tbTrShadow;
+#ifdef WINTER_SURFACE
+  frostLight(vWPos.xz, Ng, geometryViewDir, powder, tbGlint,
+    reflectedLight.directDiffuse, reflectedLight.indirectDiffuse, reflectedLight.directSpecular);
+#endif
 `;
 
 /** Max road crossings the apron repeats the map's trail field along (art/apron.js, world/edge-extend.js). */

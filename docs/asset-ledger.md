@@ -477,6 +477,22 @@ Compare the same click and clock. The cyan line follows the bore, the gold line 
 
 Open `/workspace/graphics-proof/59-belts/index.html` for the paired poses, first trial, source references and measurements. The [loadout register](materials/loadouts.tsv) covers the other rigs. Keep them open until their own views pass.
 
+### Winter light • pass 60
+
+| Maps and surface | Evidence | Still open |
+| --- | --- | --- |
+| M01, M02, M03, M04, M05 and M07 ground | Separate sunlit grains from diffuse powder. Look along the ground and across tracks, with the eye level, raised and lowered. | The M03 hardstanding meets loose snow in a line in the lowest view. The loading ramp has a dark strip under the nose. |
+| M03 and E07 roofs and props | The existing rounded eaves keep their profile. Compare both faces of the roof under blue skylight. The paved yard and roofs use the same colour, normal and packed data maps. | The material on thin slats cannot add a snow lip. Inspect the van near the E07 hotel at wheel height. |
+| E06 inlet, M03 ice and mountain sky | The wet sheet, footprints and crystals share the ground lighting. A warm inner rim fades out to blue around the sun through thin cloud. | Refraction through thick, cracked ice is still approximate. |
+| Air over the winter maps | Fade each flake by view depth and the edge of the weather volume. Lift the powder in gusts using a terrain height field of at most 128 KiB. Keep clear weather clear. | The field follows the ground. It does not model flakes settling on a moving character or a roof. |
+| M04, M07 and E06 rails | Keep the siding, slipway and berth controls with the winter series. | Rail heads, sleepers, bridge approaches and ballast require their own cross sections. |
+
+The local gallery at `/workspace/graphics-proof/60-snow/index.html` pairs frames with 52a97baf. Check the relative size of the flakes in motion. In the diagnostic M03 walk a sentry shoots the exposed commando. Both runs follow the same camera, pose and time for all 216 frames. This staged walk is separate from the solution.
+
+GB10 Chromium with synchronous readback, 45 measured frames per still after warmup. The M03 shoulder view on High measured 65.8 → 65.4 fps, 435 draws, 2,144,297 triangles and 433 MiB of texture allocations on both builds. Low on the emulated fold measured 103.1 → 109.9 fps, 325 draws, 1,500,999 triangles and 238 → 239 MiB. E07 tactical High fell from 106.4 to 93.5 fps at the same 435 draws, 1,417,848 triangles and 474 MiB. Recheck the cost in motion. These measurements include the wait for the GPU and exclude the cost of saving the image. They do not predict phone frame rates.
+
+**Debug select.** Open Winter rendering under `?debug`. The switches reset on reload. Accumulation affects the prop coating and packed paving, not the permanent roof geometry. Deformation and Refill control visible prints. Neither changes the track records a patrol can query.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -532,8 +548,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Optical alignment and stock fit | One included walnut and metal inlet study. Reused steel and wire studies for the camp gate. | 0 | 976.33 |
 | Rifle lift and hands | Two included Higgsfield studies of finger spacing and short, worn nails. | 0 | 976.33 |
 | Open hands | One included Higgsfield study of relaxed fingers, the thumb and the palm arch. | 0 | 976.33 |
+| Winter light | Reused wind crust, wind slab, gable drift, river ice and roof thaw. One included winter railway study for the track comparison. | 0 | 976.33 |
 
 ### Shot rotation
+
+60 moves from the M04 outpost and siding to the M03 yard and eaves, E07 village and E06 inlet. Next compare M04 across the deck joint, the slip rails in M07 and the ferry span in E06.
 
 59 follows the Sapper and Driver from tactical scale down to the waist, with snow, desert, woodland and a night control. 58 used the keyboard in M01, M03, M11 and M15. Next compare Grethe’s sling in both outfits, the upper pack attachments and rifle handoffs.
 

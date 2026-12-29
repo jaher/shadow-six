@@ -523,7 +523,7 @@ export class TrailSystem {
     return out;
   }
 
-  update(dt) {
+  update(dt, refill = true) {
     const gl = this.gl;
     this.time += dt;
     const prevRT = gl.getRenderTarget(), prevAuto = gl.autoClear;
@@ -539,7 +539,8 @@ export class TrailSystem {
       gl.setRenderTarget(this.rtFlat); gl.render(this.stampScene, this.cam);
       this.nBatch = 0;
     }
-    this.fadeAcc += dt * this.timeScale;
+    // Debugging the visible infill must never stop the track clock used by patrols.
+    if (refill) this.fadeAcc += dt * this.timeScale;
     if (this.fadeAcc >= this.fadeInterval) {
       const U = this.fadeMat.uniforms;
       U.uDt.value = this.fadeAcc; this.fadeAcc = 0;
