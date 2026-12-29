@@ -812,3 +812,34 @@ test('sniper flight: the M09 height change keeps both the guard and the round in
   assert.ok(head.y - feet.y > .65, 'hold for the first recoil');
   s.fx.dispose();
 });
+
+
+test('sniper flight: a steep eye return eases before handoff, including a direct follow-up', () => {
+  for (const requested of [-1.1, -.36, .22, .65, 1.3]) for (const direct of [false, true]) {
+    const s = range('shoulder'), arm = s.view.shoulder;
+    arm.zoom(true);
+    arm.frame(s.view, .7, s.world.grid);
+    arm.orbit(0, (requested - .22) / .004);
+    arm.frame(s.view, .1, s.world.grid);
+    const home = s.draw(0).position.clone();
+    if (!direct) s.aim();
+    const round = s.fire();
+    let previous = home, released = false;
+    // Align the clock to release so the final measured interval is a
+    // full frame on any trajectory (55 ms dwell + 500 ms return).
+    const duration = round.flight + .555;
+    for (let i = Math.floor(duration * 60); i >= 0; i--) {
+      const cam = s.draw(round.start + duration - i / 60 + 1e-8);
+      assert.ok(cam.matrixWorld.elements.every(Number.isFinite));
+      if (!s.view.bulletCam) {
+        assert.ok(cam.position.distanceTo(home) < 1e-7);
+        assert.ok(previous.distanceTo(home) < .025, 'sharp eye handoff at ' + requested);
+        released = true;
+        break;
+      }
+      previous = cam.position.clone();
+    }
+    assert.ok(released);
+    s.fx.dispose();
+  }
+});

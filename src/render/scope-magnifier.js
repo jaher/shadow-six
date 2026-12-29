@@ -419,7 +419,7 @@ export class ScopeMagnifier {
     } else {
       widen(cam, 1 + SCOPE.margin); // the image covers the glass window and a margin around it
       const t1 = performance.now();
-      const shooter = takeSight(view);
+      const shooter = takeSight(view, true);
       try { st.calls = this._renderWorld(r, ctx.water, target); }
       finally { if (shooter) shooter.visible = true; }
       const ms = performance.now() - t1;

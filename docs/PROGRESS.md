@@ -3534,3 +3534,29 @@ At shoe height a separate line of curb boxes left a slit along each block. Wide 
 | Direction control | 4 | 5 | 6 | 4 | 5 | — | — | 3 | — | 4 | 7 | 5 | 6 | 5 |
 | Direction D | 6 | 7 | 6 | 7 | 7 | — | — | 6 | — | 6 | 7 | 7 | 5 | 6 |
 | Direction J | 6 | 7 | 6 | 6 | 7 | — | 5 | 5 | — | 6 | — | 7 | 5 | 6 |
+
+## 2026-12-29: Campaign • first person on foot, arms and field equipment (master)
+
+At the shoulder, the next zoom used to stop. Select a single commando on foot, let the camera settle behind the shoulder, then wheel in or spread again to look along the weapon. Lift both fingers between spreads. Use the cursor keys or WASD, turn, choose an action and pick a target as before. One step back gives the shoulder, a second the map.
+
+- **Sight line.** Follow the drawn stance and reserve space for the near plane while the eye crosses the shoulder. Lower the viewpoint into a crawl, keep the boots when looking down and keep the complete character in world shadows. Early trials showed a pack in front of the lens, the inside of the head and a duplicate prone arm. Check the margin at walls, interrupted entry, selection loss, a continued pinch, Sniper magnification, the flying round and the return to the previous view.
+- **Equipment.** Pick the held item from actual inventory and action. The M16 Driver has a Colt and no Thompson at the start. [Survey](materials/field-equipment.tsv) all 140 placements on 31 maps. Fifteen items have fitted geometry, including the two charge types which share a grip. The shovel and aid kit still use their field animations. Preserve the Sniper's optic, place the flash at the rendered barrel and leave the tactical view clear. Thirteen new files total 1,585,164 bytes and load individually. The No. 4 assembly is 257,628 bytes.
+- **Movement.** Drive the arms from metres actually travelled. A zero-time redraw was eating a step. The M11 Green Beret now crawls 0.870 m in 29 frames and stops in place. The knife disappeared on low sand in P. Account for the difference between the drawn surface and the route height when lowering the tool. In E08 the trigger wrist turns 36.6° instead of 77.8° with the same trigger and sights. Cuff compression, the thumb web, individual finger motion, rear metalwork, light in shade and the short transition into prone still need work. An open horizontal line below the E08 roof is visible from eye level.
+- **Measurement.** In 33 M11 Low Chromium pairs on DGX1 with a blocking read, median FPS 99 → 92, draws 622 → 630, triangles 1.67 → 1.70 million, peak estimated textures 263 → 263 MiB. In 15 M16 pairs, 66 → 71 FPS, 765 → 764 draws, 1.72 → 1.52 million triangles, 301 → 300 MiB. The extra zoom changes the camera. The gallery distinguishes those pairs from matched map and shoulder cameras. A fold viewport checks layout on this GPU. Phone performance remains open.
+- **Validation.** 104 focused tests pass. Reproduce all 14 assemblies and check both hands against themselves and the actual packed weapons. All 18 browser navigation snapshots match the previous release. Require the authored 30 solutions and E06 Easy at 0/0, production loader and byte checks, Firefox and Chromium movement, shots and `tools/ci/check.sh`. Record final results in the commit. Parent `0889cb58` passed [CI 52531295017](https://github.com/jaher/shadow-six/actions/runs/52531295017) and [Pages 52531295000](https://github.com/jaher/shadow-six/actions/runs/52531295000).
+- **Evidence.** `/workspace/graphics-proof/72-eye/index.html`, `/workspace/zoom-clips/shadow-six-first-person-72.mp4` and `~/placement-audit-screenshots/{order72low,order72medium,order72high,aim72low,scope72low}`. Compare `before` to `fit`, with `o` to `q` for the trigger wrist. Two included Higgsfield carry references cost 0 credits, balance 976.33. The reviewers assessed separate passes on live captures. Dashes mark categories outside their evidence.
+
+| Reviewer and trial | Realism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Speed | Impact |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Graphics control | 4 | 5 | 6 | 5 | 6 | — | — | 3 | — | 4 | — | 5 | 6 | 4 |
+| Graphics A | 4 | 5 | 6 | 6 | 6 | — | 2 | 2 | — | 3 | — | 5 | 6 | 4 |
+| Graphics O–P | 5 | 6 | 6 | 5 | 6 | 6 | 5 | 4 | — | 5 | 7 | 6 | — | 5 |
+| Graphics Q | 5 | 6 | 6 | 5 | 6 | 6 | 5 | 4 | — | 6 | 7 | 6 | 5 | 6 |
+| Motion control | 6 | 6 | 6 | 6 | 6 | — | 6 | 6 | — | 5 | 6 | 7 | 7 | 6 |
+| Motion A | 6 | 6 | 5 | 6 | 6 | — | 4 | 4 | — | 5 | 7 | 7 | 7 | 6 |
+| Motion O–P | 5 | 6 | 6 | 5 | 6 | 6 | 6 | 5 | — | 7 | 7 | 6 | 6 | 6 |
+| Motion Q | 5 | 6 | 6 | 5 | 6 | 6 | 7 | 6 | — | 7 | 7 | 6 | 6 | 7 |
+| Direction control | 5 | 6 | 5 | 5 | 5 | — | 5 | 5 | — | 5 | 6 | 6 | 6 | 5 |
+| Direction A | 4 | 5 | 5 | 5 | 5 | — | 3 | — | — | 3 | 6 | 5 | 5 | 4 |
+| Direction O–P | 5 | 6 | 5 | 5 | 5 | 5 | 5 | 5 | — | 6 | 7 | 6 | 6 | 6 |
+| Direction Q | 5 | 6 | 5 | 5 | 5 | 5 | 6 | 5 | — | 6 | 8 | 6 | 6 | 6 |

@@ -10,7 +10,7 @@ const fingers=['index','middle','ring','pinky','thumb'];
 const size = { sniper:'no4_sniper', marine:'harpoon_gun', marine_diver:'harpoon_gun',
   spy_disguise:'walther_p38', driver:'thompson', driver_burns:'thompson', greenberet:'colt1911', sapper:'walther_p38', spy:'walther_p38' };
 
-function grasp(side,name,carry) {
+export function grasp(side,name,carry) {
   const thompson=name==='thompson', rifle=name==='no4_sniper', harpoon=name==='harpoon_gun';
   if (carry && side==='r') {
     // The crawling hand holds the fore-end by its sling swivel.

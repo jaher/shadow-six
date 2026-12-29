@@ -364,6 +364,7 @@ export class Input {
     for (const e of w.entities) {
       if (e.removed || e.kind === 'prop' || e.kind === 'projectile') continue;
       if (filter && !filter(e)) continue;
+      if (cam.shoulder?.inside && e === cam.shoulder.unit) continue;
       // a buried Green Beret is picked at his mound (§3.4 shovel): a low disc as wide as the mound
       const mound = !!e.buried && e.kind === 'commando';
       const midY = mound ? 0.1 : e.pickHeight ?? (e.isLow || e.alive === false ? 0.25 : 0.9);

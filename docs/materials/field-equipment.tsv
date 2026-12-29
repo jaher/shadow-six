@@ -1,0 +1,141 @@
+map	campaign	actor	role	start	items (count)	field idle	field gear action/model	other abilities
+m00	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911	decoyDrop shovel climb hand enterVehicle leaveVehicle vehicleFire use
+m00	BEL	sniper	sniper	field	sniperRifle×5 pistol×1 firstAid×6	no4_sniper	sniper=no4_sniper pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m00	BEL	sapper	sapper	field	pistol×1 bearTrap×1 timeBomb×2 grenade×2 wireCutters×1	walther_p38	pistol=walther_p38 timeBomb=time_bomb grenade=mills_bomb cutters=wire_cutters	trap hand enterVehicle leaveVehicle vehicleFire use
+m01	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911	decoyDrop shovel climb hand enterVehicle leaveVehicle vehicleFire use
+m01	BEL	diver	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive hand enterVehicle leaveVehicle vehicleFire use
+m01	BEL	driver	driver	field	pistol×1 smg×20 firstAid×6	thompson	smg=thompson pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m02	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911	decoyDrop shovel climb hand enterVehicle leaveVehicle vehicleFire use
+m02	BEL	sniper	sniper	field	sniperRifle×5 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911	hand enterVehicle leaveVehicle vehicleFire use
+m02	BEL	diver	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1 inflatableBoat×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive raft hand enterVehicle leaveVehicle vehicleFire use
+m02	BEL	sapper	sapper	field	pistol×1 bearTrap×1 timeBomb×2	walther_p38	pistol=walther_p38 timeBomb=time_bomb	trap hand enterVehicle leaveVehicle vehicleFire use
+m02	BEL	driver	driver	field	pistol×1 smg×20 firstAid×6	thompson	smg=thompson pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m03	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911	decoyDrop shovel climb hand enterVehicle leaveVehicle vehicleFire use
+m03	BEL	diver	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive hand enterVehicle leaveVehicle vehicleFire use
+m03	BEL	sapper	sapper	field	pistol×1 bearTrap×1 wireCutters×1	walther_p38	pistol=walther_p38 cutters=wire_cutters	trap hand enterVehicle leaveVehicle vehicleFire use
+m03	BEL	spy	spy	field	pistol×1 lethalInjection×1 firstAid×6	walther_p38	syringe=syringe pistol=walther_p38	distract firstAid hand enterVehicle leaveVehicle vehicleFire use
+m04	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911	decoyDrop shovel climb hand enterVehicle leaveVehicle vehicleFire use
+m04	BEL	sniper	sniper	field	sniperRifle×4 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911	hand enterVehicle leaveVehicle vehicleFire use
+m04	BEL	diver	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1 inflatableBoat×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive raft hand enterVehicle leaveVehicle vehicleFire use
+m04	BEL	sapper	sapper	field	pistol×1 bearTrap×1 grenade×3	walther_p38	pistol=walther_p38 grenade=mills_bomb	trap hand enterVehicle leaveVehicle vehicleFire use
+m04	BEL	driver	driver	field	pistol×1 firstAid×6	colt1911	pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m05	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911	decoyDrop shovel climb hand enterVehicle leaveVehicle vehicleFire use
+m05	BEL	spy	spy	field	pistol×1 lethalInjection×1 firstAid×6	walther_p38	syringe=syringe pistol=walther_p38	distract firstAid hand enterVehicle leaveVehicle vehicleFire use
+m06	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911	decoyDrop shovel climb hand enterVehicle leaveVehicle vehicleFire use
+m06	BEL	sniper	sniper	field	sniperRifle×5 pistol×1 firstAid×6	no4_sniper	sniper=no4_sniper pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m06	BEL	sapper	sapper	field	pistol×1 bearTrap×1 remoteBomb×2 detonator×1	walther_p38	pistol=walther_p38 remoteBomb=remote_bomb	trap detonate hand enterVehicle leaveVehicle vehicleFire use
+m07	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911	decoyDrop shovel climb hand enterVehicle leaveVehicle vehicleFire use
+m07	BEL	diver	diver	field	harpoon×1 pistol×1 divingGear×1	harpoon_gun	harpoon=harpoon_gun pistol=colt1911	dive hand enterVehicle leaveVehicle vehicleFire use
+m07	BEL	sapper	sapper	field	pistol×1 bearTrap×1	walther_p38	pistol=walther_p38	trap hand enterVehicle leaveVehicle vehicleFire use
+m07	BEL	driver	driver	field	pistol×1 firstAid×6	colt1911	pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m07	BEL	spy	spy	field	pistol×1 lethalInjection×1	walther_p38	syringe=syringe pistol=walther_p38	distract hand enterVehicle leaveVehicle vehicleFire use
+m08	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911	decoyDrop shovel climb hand enterVehicle leaveVehicle vehicleFire use
+m08	BEL	sniper	sniper	field	sniperRifle×6 pistol×1 firstAid×6	no4_sniper	sniper=no4_sniper pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m09	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911	decoyDrop shovel climb hand enterVehicle leaveVehicle vehicleFire use
+m09	BEL	sniper	sniper	field	sniperRifle×5 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911	hand enterVehicle leaveVehicle vehicleFire use
+m09	BEL	sapper	sapper	field	pistol×1 bearTrap×1 remoteBomb×2 detonator×1	walther_p38	pistol=walther_p38 remoteBomb=remote_bomb	trap detonate hand enterVehicle leaveVehicle vehicleFire use
+m09	BEL	driver	driver	field	pistol×1 firstAid×6	colt1911	pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m09	BEL	spy	spy	field	pistol×1 lethalInjection×1	walther_p38	syringe=syringe pistol=walther_p38	distract hand enterVehicle leaveVehicle vehicleFire use
+m10	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911	decoyDrop shovel climb hand enterVehicle leaveVehicle vehicleFire use
+m10	BEL	sniper	sniper	field	sniperRifle×3 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911	hand enterVehicle leaveVehicle vehicleFire use
+m10	BEL	sapper	sapper	field	pistol×1 bearTrap×1 grenade×4 timeBomb×1	walther_p38	pistol=walther_p38 timeBomb=time_bomb grenade=mills_bomb	trap hand enterVehicle leaveVehicle vehicleFire use
+m10	BEL	driver	driver	field	pistol×1 smg×20 firstAid×6	thompson	smg=thompson pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m10	BEL	mcrae	guest	jailed	-	-	-	enterVehicle leaveVehicle vehicleFire
+m11	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911	decoyDrop shovel climb hand enterVehicle leaveVehicle vehicleFire use
+m11	BEL	sniper	sniper	field	sniperRifle×5 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911	hand enterVehicle leaveVehicle vehicleFire use
+m11	BEL	sapper	sapper	field	pistol×1 bearTrap×1 grenade×1 remoteBomb×3 detonator×1	walther_p38	pistol=walther_p38 remoteBomb=remote_bomb grenade=mills_bomb	trap detonate hand enterVehicle leaveVehicle vehicleFire use
+m11	BEL	driver	driver	field	pistol×1 firstAid×6	colt1911	pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m11	BEL	spy	spy	field	pistol×1 lethalInjection×1	walther_p38	syringe=syringe pistol=walther_p38	distract hand enterVehicle leaveVehicle vehicleFire use
+m12	BEL	greenberet	greenberet	hideout	knife×1 pistol×1 decoy×1	colt1911	knife=knife pistol=colt1911	decoyDrop climb hand enterVehicle leaveVehicle vehicleFire use
+m12	BEL	sniper	sniper	hideout	sniperRifle×7 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911	hand enterVehicle leaveVehicle vehicleFire use
+m12	BEL	spy	spy	field	pistol×1 lethalInjection×1 firstAid×6	walther_p38	syringe=syringe pistol=walther_p38	distract firstAid hand enterVehicle leaveVehicle vehicleFire use
+m12	BEL	informer	guest	jailed	-	-	-	enterVehicle leaveVehicle vehicleFire
+m13	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1	colt1911	knife=knife pistol=colt1911	decoyDrop climb hand enterVehicle leaveVehicle vehicleFire use
+m13	BEL	sniper	sniper	field	sniperRifle×4 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911	hand enterVehicle leaveVehicle vehicleFire use
+m13	BEL	diver	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive hand enterVehicle leaveVehicle vehicleFire use
+m13	BEL	sapper	sapper	field	pistol×1 bearTrap×1 remoteBomb×1 detonator×1	walther_p38	pistol=walther_p38 remoteBomb=remote_bomb	trap detonate hand enterVehicle leaveVehicle vehicleFire use
+m13	BEL	driver	driver	field	pistol×1 firstAid×6	colt1911	pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m14	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1	colt1911	knife=knife pistol=colt1911	decoyDrop climb hand enterVehicle leaveVehicle vehicleFire use
+m14	BEL	sniper	sniper	field	sniperRifle×8 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911	hand enterVehicle leaveVehicle vehicleFire use
+m14	BEL	diver	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive hand enterVehicle leaveVehicle vehicleFire use
+m14	BEL	sapper	sapper	field	pistol×1 bearTrap×1 remoteBomb×3 detonator×1	walther_p38	pistol=walther_p38 remoteBomb=remote_bomb	trap detonate hand enterVehicle leaveVehicle vehicleFire use
+m14	BEL	driver	driver	field	pistol×1 firstAid×6	colt1911	pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m15	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1	colt1911	knife=knife pistol=colt1911	decoyDrop climb hand enterVehicle leaveVehicle vehicleFire use
+m15	BEL	sniper	sniper	field	sniperRifle×6 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911	hand enterVehicle leaveVehicle vehicleFire use
+m15	BEL	diver	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive hand enterVehicle leaveVehicle vehicleFire use
+m15	BEL	spy	spy	field	pistol×1 lethalInjection×1 firstAid×6	walther_p38	syringe=syringe pistol=walther_p38	distract firstAid hand enterVehicle leaveVehicle vehicleFire use
+m16	BEL	sn	sniper	field	sniperRifle×4 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911	hand enterVehicle leaveVehicle vehicleFire use
+m16	BEL	ma	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive hand enterVehicle leaveVehicle vehicleFire use
+m16	BEL	dr	driver	field	pistol×1 firstAid×6	colt1911	pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m16	BEL	sp	spy	field	pistol×1 lethalInjection×1	walther_p38	syringe=syringe pistol=walther_p38	distract hand enterVehicle leaveVehicle vehicleFire use
+m17	BEL	sn	sniper	field	sniperRifle×5 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911	hand enterVehicle leaveVehicle vehicleFire use
+m17	BEL	ma	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive hand enterVehicle leaveVehicle vehicleFire use
+m17	BEL	sp	spy	field	pistol×1 lethalInjection×1 firstAid×6	walther_p38	syringe=syringe pistol=walther_p38	distract firstAid hand enterVehicle leaveVehicle vehicleFire use
+m18	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1	colt1911	knife=knife pistol=colt1911	decoyDrop climb hand enterVehicle leaveVehicle vehicleFire use
+m18	BEL	diver	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive hand enterVehicle leaveVehicle vehicleFire use
+m18	BEL	spy	spy	field	pistol×1 lethalInjection×1 firstAid×6	walther_p38	syringe=syringe pistol=walther_p38	distract firstAid hand enterVehicle leaveVehicle vehicleFire use
+m18	BEL	gilbert	guest	jailed	-	-	-	enterVehicle leaveVehicle vehicleFire
+m18	BEL	fr1	guest	jailed	-	-	-	enterVehicle leaveVehicle vehicleFire
+m18	BEL	fr2	guest	jailed	-	-	-	enterVehicle leaveVehicle vehicleFire
+m18	BEL	fr3	guest	jailed	-	-	-	enterVehicle leaveVehicle vehicleFire
+m18	BEL	fr4	guest	jailed	-	-	-	enterVehicle leaveVehicle vehicleFire
+m19	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1	colt1911	knife=knife pistol=colt1911	decoyDrop climb hand enterVehicle leaveVehicle vehicleFire use
+m19	BEL	diver	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive hand enterVehicle leaveVehicle vehicleFire use
+m19	BEL	sapper	sapper	field	pistol×1 bearTrap×1 grenade×2	walther_p38	pistol=walther_p38 grenade=mills_bomb	trap hand enterVehicle leaveVehicle vehicleFire use
+m19	BEL	driver	driver	field	pistol×1 firstAid×6	colt1911	pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m20	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1	colt1911	knife=knife pistol=colt1911	decoyDrop climb hand enterVehicle leaveVehicle vehicleFire use
+m20	BEL	sniper	sniper	field	sniperRifle×7 pistol×1 firstAid×6	no4_sniper	sniper=no4_sniper pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m20	BEL	diver	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive hand enterVehicle leaveVehicle vehicleFire use
+m20	BEL	sapper	sapper	field	pistol×1 bearTrap×1 remoteBomb×2 detonator×1	walther_p38	pistol=walther_p38 remoteBomb=remote_bomb	trap detonate hand enterVehicle leaveVehicle vehicleFire use
+m21	BEL	greenberet	greenberet	field	knife×1 pistol×1 decoy×1	colt1911	knife=knife pistol=colt1911	decoyDrop climb hand enterVehicle leaveVehicle vehicleFire use
+m21	BEL	sniper	sniper	field	sniperRifle×5 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911	hand enterVehicle leaveVehicle vehicleFire use
+m21	BEL	diver	diver	field	knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911	dive hand enterVehicle leaveVehicle vehicleFire use
+m21	BEL	sapper	sapper	field	pistol×1 bearTrap×1 grenade×2 remoteBomb×2 detonator×1	walther_p38	pistol=walther_p38 remoteBomb=remote_bomb grenade=mills_bomb	trap detonate hand enterVehicle leaveVehicle vehicleFire use
+m21	BEL	driver	driver	field	pistol×1 firstAid×6	colt1911	pistol=colt1911	firstAid hand enterVehicle leaveVehicle vehicleFire use
+m21	BEL	spy	spy	field	pistol×1 lethalInjection×1	walther_p38	syringe=syringe pistol=walther_p38	distract hand enterVehicle leaveVehicle vehicleFire use
+b00	BCD	greenberet	greenberet	field	stones×50 handcuffs×1 knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911 stone=stone	knockoutFist handcuff decoyDrop shovel climb puppet hand enterVehicle leaveVehicle vehicleFire use
+b00	BCD	driver	driver	field	stones×50 leeEnfield×50 pistol×1 firstAid×6	colt1911	pistol=colt1911 rifle=lee_enfield stone=stone	knockoutClub puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+b00	BCD	spy	spy	field	stones×50 handcuffs×1 hanger×1 pistol×1 lethalInjection×1	walther_p38	syringe=syringe pistol=walther_p38 stone=stone	knockoutChloroform distract handcuff hanger puppet hand enterVehicle leaveVehicle vehicleFire use
+b00	BCD	sniper	sniper	field	stones×50 sniperRifle×5 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911 stone=stone	puppet hand enterVehicle leaveVehicle vehicleFire use
+b00	BCD	sapper	sapper	field	stones×50 pistol×1 bearTrap×1 grenade×2 cigarettes×3	walther_p38	pistol=walther_p38 grenade=mills_bomb stone=stone cigarettes=cig_pack	trap puppet hand enterVehicle leaveVehicle vehicleFire use
+b00	BCD	diver	diver	field	stones×50 knife×1 harpoon×1 pistol×1 divingGear×1 inflatableBoat×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911 stone=stone	dive raft puppet hand enterVehicle leaveVehicle vehicleFire use
+b00	BCD	grethe	grethe	field	beretta×1 lipstick×1	-	beretta=beretta	lipstick enterVehicle handGuest leaveVehicle
+b00	BCD	tonino	tonino	joinsAt	stones×50	-	stone=stone	enterVehicle handGuest leaveVehicle
+e01	BCD	greenberet	greenberet	field	stones×50 handcuffs×1 knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911 stone=stone	knockoutFist handcuff decoyDrop shovel climb puppet hand enterVehicle leaveVehicle vehicleFire use
+e01	BCD	driver	driver	field	stones×50 leeEnfield×50 pistol×1 smg×100 firstAid×2	thompson	smg=thompson pistol=colt1911 rifle=lee_enfield stone=stone	knockoutClub puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e01	BCD	sapper	sapper	field	stones×50 pistol×1 bearTrap×1 timeBomb×2 grenade×3 wireCutters×1 cigarettes×2	walther_p38	pistol=walther_p38 timeBomb=time_bomb grenade=mills_bomb cutters=wire_cutters stone=stone cigarettes=cig_pack	trap puppet hand enterVehicle leaveVehicle vehicleFire use
+e02	BCD	spy	spy	field	stones×50 handcuffs×1 hanger×1 pistol×1 lethalInjection×1 firstAid×6	walther_p38	syringe=syringe pistol=walther_p38 stone=stone	knockoutChloroform distract handcuff hanger puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e02	BCD	greenberet	greenberet	field	stones×50 handcuffs×1 knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911 stone=stone	knockoutFist handcuff decoyDrop shovel climb puppet hand enterVehicle leaveVehicle vehicleFire use
+e02	BCD	sniper	sniper	field	stones×50 sniperRifle×4 pistol×1	no4_sniper	sniper=no4_sniper pistol=colt1911 stone=stone	puppet hand enterVehicle leaveVehicle vehicleFire use
+e02	BCD	tonino	tonino	field	stones×50 cigarettes×5	-	stone=stone cigarettes=cig_pack	enterVehicle handGuest leaveVehicle
+e02	BCD	hollis	guest	jailed	-	-	-	enterVehicle leaveVehicle vehicleFire
+e03	BCD	spy	spy	field	stones×50 handcuffs×1 hanger×1 pistol×1 lethalInjection×1 firstAid×6	walther_p38	syringe=syringe pistol=walther_p38 stone=stone	knockoutChloroform distract handcuff hanger puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e03	BCD	greenberet	greenberet	field	stones×50 handcuffs×1 knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911 stone=stone	knockoutFist handcuff decoyDrop shovel climb puppet hand enterVehicle leaveVehicle vehicleFire use
+e03	BCD	sapper	sapper	field	stones×50 pistol×1 bearTrap×1 remoteBomb×1 grenade×3 wireCutters×1 cigarettes×2 detonator×1	walther_p38	pistol=walther_p38 remoteBomb=remote_bomb grenade=mills_bomb cutters=wire_cutters stone=stone cigarettes=cig_pack	trap detonate puppet hand enterVehicle leaveVehicle vehicleFire use
+e03	BCD	diver	diver	field	stones×50 knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911 stone=stone	dive puppet hand enterVehicle leaveVehicle vehicleFire use
+e04	BCD	gb	greenberet	field	stones×50 handcuffs×1 knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911 stone=stone	knockoutFist handcuff decoyDrop shovel climb puppet hand enterVehicle leaveVehicle vehicleFire use
+e04	BCD	dr	driver	field	stones×50 leeEnfield×50 pistol×1 smg×100 firstAid×2	thompson	smg=thompson pistol=colt1911 rifle=lee_enfield stone=stone	knockoutClub puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e04	BCD	sa	sapper	field	stones×50 pistol×1 bearTrap×1 remoteBomb×3 grenade×3 wireCutters×1 cigarettes×3 detonator×1	walther_p38	pistol=walther_p38 remoteBomb=remote_bomb grenade=mills_bomb cutters=wire_cutters stone=stone cigarettes=cig_pack	trap detonate puppet hand enterVehicle leaveVehicle vehicleFire use
+e04	BCD	sn	sniper	field	stones×50 sniperRifle×6 pistol×1 firstAid×2	no4_sniper	sniper=no4_sniper pistol=colt1911 stone=stone	puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e05	BCD	spy	spy	field	stones×50 handcuffs×1 hanger×1 pistol×1 lethalInjection×1 firstAid×6	walther_p38	syringe=syringe pistol=walther_p38 stone=stone	knockoutChloroform distract handcuff hanger puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e05	BCD	greenberet	greenberet	field	stones×50 handcuffs×1 knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911 stone=stone	knockoutFist handcuff decoyDrop shovel climb puppet hand enterVehicle leaveVehicle vehicleFire use
+e05	BCD	diver	diver	field	stones×50 knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911 stone=stone	dive puppet hand enterVehicle leaveVehicle vehicleFire use
+e05	BCD	grethe	grethe	joinsAt	beretta×1 lipstick×1 cigarettes×2	-	beretta=beretta cigarettes=cig_pack	lipstick enterVehicle handGuest leaveVehicle
+e06	BCD	ma	diver	field	stones×50 knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911 stone=stone	dive puppet hand enterVehicle leaveVehicle vehicleFire use
+e06	BCD	sa	sapper	field	stones×50 pistol×1 bearTrap×1 remoteBomb×1 grenade×2 wireCutters×1 cigarettes×2 detonator×1	walther_p38	pistol=walther_p38 remoteBomb=remote_bomb grenade=mills_bomb cutters=wire_cutters stone=stone cigarettes=cig_pack	trap detonate puppet hand enterVehicle leaveVehicle vehicleFire use
+e06	BCD	dr	driver	field	stones×50 leeEnfield×50 pistol×1 smg×100 firstAid×2	thompson	smg=thompson pistol=colt1911 rifle=lee_enfield stone=stone	knockoutClub puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e06	BCD	sp	spy	field	stones×50 handcuffs×1 hanger×1 pistol×1 lethalInjection×1 firstAid×6	walther_p38	syringe=syringe pistol=walther_p38 stone=stone	knockoutChloroform distract handcuff hanger puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e06	BCD	gr	grethe	field	beretta×1 lipstick×1	-	beretta=beretta	lipstick enterVehicle handGuest leaveVehicle
+e07	BCD	greenberet	greenberet	field	stones×50 handcuffs×1 knife×1 pistol×1 decoy×1 shovel×1 cigarettes×1	colt1911	knife=knife pistol=colt1911 stone=stone cigarettes=cig_pack	knockoutFist handcuff decoyDrop shovel climb puppet hand enterVehicle leaveVehicle vehicleFire use
+e07	BCD	driver	driver	field	stones×50 pistol×1 smg×100 firstAid×2	thompson	smg=thompson pistol=colt1911 stone=stone	knockoutClub puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e07	BCD	sapper	sapper	field	stones×50 pistol×1 cigarettes×2	walther_p38	pistol=walther_p38 stone=stone cigarettes=cig_pack	puppet hand enterVehicle leaveVehicle vehicleFire use
+e07	BCD	spy	spy	field	stones×50 handcuffs×1 hanger×1 pistol×1 lethalInjection×1 firstAid×6	walther_p38	syringe=syringe pistol=walther_p38 stone=stone	knockoutChloroform distract handcuff hanger puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e07	BCD	sniper	sniper	field	stones×50 sniperRifle×5 pistol×1 firstAid×2	no4_sniper	sniper=no4_sniper pistol=colt1911 stone=stone	puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e08	BCD	greenberet	greenberet	field	stones×50 handcuffs×1 knife×1 pistol×1 decoy×1 shovel×1	colt1911	knife=knife pistol=colt1911 stone=stone	knockoutFist handcuff decoyDrop shovel climb puppet hand enterVehicle leaveVehicle vehicleFire use
+e08	BCD	sniper	sniper	field	stones×50 sniperRifle×8 pistol×1 firstAid×2	no4_sniper	sniper=no4_sniper pistol=colt1911 stone=stone	puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e08	BCD	diver	diver	field	stones×50 knife×1 harpoon×1 pistol×1 divingGear×1	harpoon_gun	knife=knife harpoon=harpoon_gun pistol=colt1911 stone=stone	dive puppet hand enterVehicle leaveVehicle vehicleFire use
+e08	BCD	sapper	sapper	field	stones×50 pistol×1 bearTrap×2 timeBomb×2 grenade×3 wireCutters×1 cigarettes×3	walther_p38	pistol=walther_p38 timeBomb=time_bomb grenade=mills_bomb cutters=wire_cutters stone=stone cigarettes=cig_pack	trap puppet hand enterVehicle leaveVehicle vehicleFire use
+e08	BCD	driver	driver	field	stones×50 leeEnfield×50 pistol×1 smg×100 firstAid×2	thompson	smg=thompson pistol=colt1911 rifle=lee_enfield stone=stone	knockoutClub puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e08	BCD	spy	spy	field	stones×50 handcuffs×1 hanger×1 pistol×1 lethalInjection×1 firstAid×6	walther_p38	syringe=syringe pistol=walther_p38 stone=stone	knockoutChloroform distract handcuff hanger puppet firstAid hand enterVehicle leaveVehicle vehicleFire use
+e08	BCD	grethe	grethe	field	beretta×1 lipstick×1 cigarettes×2	-	beretta=beretta cigarettes=cig_pack	lipstick enterVehicle handGuest leaveVehicle
+e08	BCD	tonino	tonino	joinsAt	stones×50 cigarettes×3	-	stone=stone cigarettes=cig_pack	enterVehicle handGuest leaveVehicle

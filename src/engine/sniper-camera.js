@@ -51,7 +51,7 @@ function roundMesh() {
 /** Conservative lens envelope. Use the measured map (including shot-through
  * fences), raised decks, overhanging eaves and men along the rail. The round
  * itself stays on the original line, depth tested, even behind cover. */
-function minEye(world, heights, x, y, z, actors) {
+function minEye(world, heights, x, y, z, actors, host) {
   const g = world.grid, c = g.cell;
   if (x < 0 || z < 0 || x >= g.cols * c || z >= g.rows * c) return -Infinity;
   const ground = world.groundY?.(x, z) || 0;
@@ -76,7 +76,7 @@ function minEye(world, heights, x, y, z, actors) {
   for (const list of actors || [world.commandos, world.enemies, world.cameraExtras]) {
     if (!list) continue;
     for (const u of list) {
-      if (u.removed || u.vehicle || u.inGround || (x - u.x) ** 2 + (z - u.z) ** 2 > 0.52 ** 2) continue;
+      if (u === host || u.removed || u.vehicle || u.inGround || (x - u.x) ** 2 + (z - u.z) ** 2 > 0.52 ** 2) continue;
       // Crowd roots are live world positions. Simulation actors carry
       // their own floor elevation in addition to local terrain relief.
       const foot = (u.y || 0) + (u.isVector3 ? 0 : ground);
@@ -373,7 +373,9 @@ export class SniperCamera {
   // This keeps the optical axis and apparent round size continuous.
   clearEye(reach, min = reach * 0.72) {
     const p = this.camera.position;
-    const floor = minEye(this.world, this.heights, p.x, p.y, p.z);
+    const owner = this.view.shoulder;
+    const host = owner?.inside > .18 && this.weight < .32 ? owner.unit : null;
+    const floor = minEye(this.world, this.heights, p.x, p.y, p.z, undefined, host);
     if (p.y >= floor) return reach;
     // At first try shifts of a handspan. A wall beside a reverse shot
     // can span the entire first few metres in both directions. Widen
@@ -383,7 +385,7 @@ export class SniperCamera {
       const d = reach + (i % 2 ? 1 : -1) * (0.2 * step + 0.052 * Math.max(0, step - 16) ** 2);
       if (d < min) continue;
       p.copy(this.focus).addScaledVector(this.axis, d);
-      if (p.y >= minEye(this.world, this.heights, p.x, p.y, p.z)) return d;
+      if (p.y >= minEye(this.world, this.heights, p.x, p.y, p.z, undefined, host)) return d;
     }
     p.copy(this.focus).addScaledVector(this.axis, reach);
     p.y = floor;
@@ -462,7 +464,19 @@ export class SniperCamera {
       // high uphill shot the sight can be looking almost straight down
       // at the ledge and must start easing out before the usual return.
       const finish = this.cancelAt != null ? this.cancelAt + this.release : this.start + this.flight + DWELL + RETURN;
-      const room = 2.3 * Math.max(0, finish - this.fx.time);
+      const time = Math.max(0, finish - this.fx.time);
+      // At a three-metre focus, a constant final pitch rate can carry
+      // the eye over a decimetre in its last 60 Hz frame. Reserve a
+      // 120 ms brake on a normal eye return. Leave interrupted releases
+      // on their own schedule and respect the preceding pitch budget.
+      let room = 2.3 * time;
+      if (near?.eye && this.cancelAt == null && this.lastPitch != null) {
+        const tail = Math.min(1, time / .12);
+        const eased = room - near.eye * 2.3 * .06 * tail * (2 - tail);
+        const spent = 2.3 * Math.max(0, this.fx.time - this.lastPose);
+        const previous = Math.abs(this.lastPitch - pitch);
+        room = Math.min(room, Math.max(previous - spent, eased));
+      }
       p = clamp(p, pitch - room, pitch + room);
     }
     this.lastPose = this.fx.time;

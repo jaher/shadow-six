@@ -1,10 +1,10 @@
 // Once the eye is at the shoulder the close rig owns the hands and
 // receiver. The world actor is still posed for the mirror, shots and
 // neighbouring cameras. Restore only a root that this pass hid.
-export function takeSight(view) {
+export function takeSight(view, lens = false) {
   const arm = view?.shoulder;
   if (!arm?.mount || arm.mix !== 1 || arm.leaving || !arm.unit.alive) return null;
-  if (!arm.mount.atEye && !(arm.mount.passing && view.bulletCam?.aiming === arm.unit)) return null;
+  if (!(lens && arm.inside) && !arm.mount.atEye && !(arm.mount.passing && view.bulletCam?.aiming === arm.unit)) return null;
   if (view.bulletCam?.mix && view.bulletCam.aiming !== arm.unit) return null;
   const actor = arm.unit.model?.root;
   if (!actor?.visible) return null;

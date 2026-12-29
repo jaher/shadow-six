@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–71 • 26–29 December 2026
+## Passes 27–72 • 26–29 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -651,6 +651,20 @@ Rebuild with Python, NumPy, Pillow, SciPy, the DejaVu family and the bundled Ant
 
 Rebuild the six WebP maps with `python3 docs/materials/footway.py` and `python3 docs/materials/curb.py`. The two included Higgsfield sources `pave71` and `tar71` belong to the project library with their prompts, dates and SHA-256 records. They occupy 4,138,998 bytes outside the web build. The albedo, normal and half-size packed maps total 666,794 bytes. Local captures in `/workspace/graphics-proof/71-surfaces/` include the rejected joins and motion tests.
 
+### Field equipment and the last zoom • pass 72
+
+[Starting equipment by map and actor](materials/field-equipment.tsv) comes from the 31 map definitions, including both practice maps. The unit survey in `tests/unit/eye-gear.test.mjs` uses each actor's inventory and the ability registry after admission to play. Of 140 placements, 127 start in the field, eight begin in captivity, two in hiding and three join later. A placement can have several abilities. Of 1,271 actor and action pairs, 496 require an item and 333 have a fitted eye prop. This inventory excludes pickups and optional rules. It does not assert that a matching screenshot exists for every row.
+
+| Equipment | Coverage and evidence | Still open |
+|---|---|---|
+| No. 4 and Lee-Enfield | Keep the Sniper's existing magnifier and compressed rifle. Five expansion maps issue an iron-sight rifle. The E08 backsight has a clear aperture above the foresight. | The revised trigger wrist turns 36.6° instead of 77.8°. Improve the joint relief and the compression at the cuff. |
+| Thompson and harpoon | The Driver starts with a Thompson on eight maps. The Marine has a harpoon on 19. Test the rear sight, trigger and both bridge supports on the packed mesh. | The rear box and harpoon cap lack depth from directly behind. Check both support hands and sliding parts in motion. |
+| Sidearms | M11 and M16 start the Driver with a Colt. Sapper and Spy carry the Walther. Grethe has a Beretta. The Green Beret wears rolled sleeves. | From the rear, the hand leaves too much of the backstrap exposed. Give each slide and grip a distinct profile. Check the bare forearm in direct light. |
+| Close tools | Knife, syringe, cutters, stone, packet, grenade and two charge types. Use the drawn glass and both assembled canvas loads for intersection checks. The timer and remote unit share a hand fit. | The hand moves with the tool. Finger articulation and weight transfer still need work. The shovel, aid kit and secondary commands retain their field animations. |
+| View and movement | Follow the stance and distance travelled. Check the arm and body in three levels of detail, shadows, reverse zoom, camera near plane, height, interrupted turns and picking. | Test more slopes, actual phone hardware and extended prone actions. Verify the kit in deep shade and under moving lights. |
+
+Regenerate a grip with `node tools/art/bake-sight-hands.mjs --grip colt1911`. Substitute the name after `eye-` for another assembly. Omit the grip to bake the scoped rifle. Add `--check` for a byte comparison. The 13 new files total 1,585,164 bytes. They load individually on demand. The scoped rifle file is 257,628 bytes. Reference images [field of view](materials/sources/out-look72.json) and [handgun](materials/sources/handgun-eye72.json) are generated Higgsfield studies and stay outside the web build.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -735,8 +749,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Footwear and stair support | One included boot study and the earlier web anklet. | 0 | 976.33 |
 | M15 street | Three interior studies, boulevard, slate and painted fascia. Reuse limestone and timber. | 0 | 976.33 |
 | M15 pavement | Two included mineral and mastic studies. Reuse the street reflection from pass 70. | 0 | 976.33 |
+| First person | Two included studies of rifle and pistol carry. Reuse the field kit, hand and sleeve library. | 0 | 976.33 |
 
 ### Shot rotation
+
+72 compares one more zoom from the shoulder in M02, M03, M11, M15, M16, E04, E06 and E08. Revisit the trigger wrist, receiver and palm at centre and both margins, and compare bark at the same eye height across biomes.
 
 71 starts at the curb, looks across the bookshop, café and hotel, then follows a commando across the gutter. Next test low poses and prone contact across snow, desert, Paris and stone, then street lighting and lamp bases.
 

@@ -445,10 +445,15 @@ export class FX {
         if (ahead > 0.16 && ahead < d) mu = p;
       }
     }
+    const to = { x:t.x, y:ty, z:t.z };
+    if (s?.kind === 'commando' && weapon !== 'sniper') {
+      const g = this.world.game;
+      mu = g?.eyeCarry?.fire(g.cameraController,s,to,weapon) || mu;
+    }
     const reach = Math.min(0.7 / d, 0.5);
     const mx = mu?.x ?? f.x + dx * reach, mz = mu?.z ?? f.z + dz * reach, fy = mu?.y ?? floor + this._muzzleY(e);
     const path = V3(t.x - mx, ty - fy, t.z - mz);
-    const distance = path.length(), to = { x: t.x, y: ty, z: t.z };
+    const distance = path.length();
     let flight = distance / ROUND_SPEED, followed = 0;
     if (this.vfx && weapon === 'sniper' && s?.role === 'sniper') {
       this.bulletCam ||= new SniperCamera(this, reducedMotion);

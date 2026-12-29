@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { shotTargetHeight } from '../abilities/common.js';
 import { sightRifle } from '../art/field-arms.js';
 import { loadSightHands } from '../art/sight-bake.js';
+import { EyeStage } from './field-eye.js';
 import { displaySightHands } from '../art/sight-hands.js';
 
 const handsURL = new URL('../../assets/characters/weapons/sight-hands.glb', import.meta.url);
@@ -126,27 +127,7 @@ export function alignSight(camera, width, height, x, y, radius, t, sway, range, 
   return camera;
 }
 
-export class ShoulderSight {
-  constructor(R) {
-    this.R = R;
-    this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(47,1,.008,1.6);
-    this.camera.name = 'Zeroed rifle eye';
-    this.sun = new THREE.DirectionalLight();
-    this.fill = new THREE.HemisphereLight();
-    this.rim = new THREE.DirectionalLight(0xcfdfea,.48);
-    this.rim.position.set(-.55, .4, 1);
-    this.scene.add(this.sun,this.fill,this.rim);
-    this.sunDir = new THREE.Vector3();
-    this.pole = new THREE.Vector3();
-    this.buffer = new THREE.Vector2();
-    this.inv = new THREE.Quaternion();
-    this.viewport = new THREE.Vector4();
-    this.clip = new THREE.Vector4();
-    this.rifle = null;
-    this.dead = false;
-  }
-
+export class ShoulderSight extends EyeStage {
   prepare(unit, uniforms) {
     const base = unit?.model?.real?.inner?.parts?.LOD0;
     if (this.pending || this.dead || !base?.skeleton) return;
@@ -197,8 +178,6 @@ export class ShoulderSight {
     this.prepare(view.shoulder.unit,uniforms);
     // The live glass must never float unattached while the pose streams.
     if (!this.rifle || this.dead) return false;
-    const climate = view.shoulder.unit.model?.real?.inner?.portrait?.weather;
-    if (this.hands && climate) this.hands.material.userData.weather.copy(climate);
     const b = r.domElement.getBoundingClientRect();
     const w = b.width, h = b.height, x = s.x-b.left, y = s.y-b.top;
     if (!(w>0 && h>0)) return false;
@@ -211,8 +190,8 @@ export class ShoulderSight {
     const off = pass ? 0 : 1 - (mount?.ocular ?? 1);
     const lateral = off*(1.48-.48*off);
     const width = pane?.w ?? w, bottom = pane ? pane.y + pane.h : h;
-    const cx = x + Math.min(width*.22, radius*4.6)*off + (width*.65 + (pane?.x??0) - x)*off*off;
-    const cy = y + (bottom + radius*2.45 - y) * off;
+    const cx = x + (Math.min(width*.22, radius*4.6)*off + (width*.65 + (pane?.x??0) - x)*off*off)*(1 - (view.shoulder.eye || 0));
+    const cy = y + (bottom + radius*2.45 - y) * off * (1 - (view.shoulder.eye || 0));
     const aperture = radius*(1 - .38*off);
     const eye = alignSight(this.camera,w,h,cx,cy,aperture,s.time||0,s.sway,s.range,lateral,pass);
     const u = this.glass.material.uniforms;
@@ -227,44 +206,57 @@ export class ShoulderSight {
       u.uPx.value *= (centre.z - eye.position.z + 1.03*pass*pass) / Math.max(.05,depth);
       u.uPupil.value.y = -9*THREE.MathUtils.smoothstep(pass,0,.52);
     }
-    // Rotate the mission sun into weapon space. The environment texture
-    // and exposure belong to the level and are never cloned here.
-    const {sun,hemi,scene} = this.R;
-    const inv = this.inv.copy(view.camera.quaternion).invert();
-    this.sunDir.subVectors(sun.position,sun.target.position).normalize()
-      .applyQuaternion(inv).applyQuaternion(eye.quaternion);
-    this.sun.position.copy(this.sunDir);
-    this.sun.color.copy(sun.color);
-    this.sun.intensity = sun.intensity;
-    this.fill.color.copy(hemi.color);
-    this.fill.groundColor.copy(hemi.groundColor);
-    this.fill.intensity = hemi.intensity;
-    u.uSky.value.copy(hemi.color).multiplyScalar(hemi.intensity);
-    this.scene.environment = scene.environment;
-    this.scene.environmentIntensity = scene.environmentIntensity;
-    this.scene.environmentRotation.setFromQuaternion(inv.premultiply(eye.quaternion));
-    r.getViewport(this.viewport);
-    r.getScissor(this.clip);
-    const auto = r.autoClear, scissor = r.getScissorTest(), target = r.getRenderTarget();
-    try {
-      r.setRenderTarget(null);
-      // The projection uses the full canvas to keep the aim point in CSS
-      // coordinates. Restrict both clearDepth and the gun to its own pane.
-      const a = view.rect;
-      r.setViewport(0,0,w,h);
-      if (a) r.setScissor(a.x,h-a.y-a.h,a.w,a.h);
-      r.setScissorTest(!!a);
-      r.autoClear = false;
-      r.clearDepth();
-      r.render(this.scene,eye);
-    } finally {
-      r.setViewport(this.viewport);
-      r.setScissor(this.clip);
-      r.setScissorTest(scissor);
-      if (target) r.setRenderTarget(target);
-      r.autoClear = auto;
+    if (!pass && mount?.ocular < 1 && view.shoulder.inside) {
+      this.offsetEye(eye,view,w,h,(1-mount.ocular)*view.shoulder.inside);
+      this.glassPosition(eye,u,px);
     }
-    return true;
+    return this.paint(r,view,eye,w,h);
+  }
+
+  offsetEye(eye,view,w,h,t) {
+    const {unit,eyePitch} = view.shoulder;
+    const {smoothstep,lerp} = THREE.MathUtils;
+    const a = view.rect;
+    const rig = this.ready;
+    const time = unit.world?.time || 0;
+    const wind = Math.sin(time*1.6)*.0014;
+    rig.position.set(.201,.261 + wind,-.53);
+    rig.lookAt(-.004,.332,1.04);
+    rig.position.x+=view.shoulder.swayX;
+    rig.position.y+=view.shoulder.swayY;
+    rig.position.z+=view.shoulder.swayZ;
+    rig.rotateZ(-.095+view.shoulder.roll);
+    const drop = (1-view.shoulder.raise)*.65 + Math.max(.56*(view.shoulder.guard||0),smoothstep(eyePitch,.55,1.28)*.71);
+    rig.rotateX(drop);
+    eye.position.lerp(rig.position,t);
+    eye.quaternion.slerp(rig.quaternion,t);
+    eye.updateMatrixWorld();
+    const width = a?.w ?? w, height = a?.h ?? h;
+    const fov = 2*Math.atan(.56*h/height)*180/Math.PI;
+    eye.fov = lerp(eye.fov,fov,t);
+    const dx = w*.5 - (a?.x??0) - width*.5;
+    const dy = h*.5 - (a?.y??0) - height*.5;
+    eye.setViewOffset(w,h,lerp(eye.view?.offsetX || 0,dx,t),lerp(eye.view?.offsetY || 0,dy,t),w,h);
+  }
+
+  glassPosition(eye,u,px) {
+    const p = this.pole.copy(centre).project(eye);
+    u.uEye.value.set((1+p.x)*px.x*.5,(1+p.y)*px.y*.5);
+    u.uPx.value = .0166 * px.y / (Math.tan(eye.fov*Math.PI/360) * eye.position.distanceTo(centre));
+  }
+
+  carry(r,view) {
+    if (!this.rifle || !atShoulder(view) || !view.shoulder.raise || this.dead) return false;
+    const {unit} = view.shoulder;
+    const h = unit.model?.real?.inner;
+    if (h?.weapon?.name !== 'weapon_no4_sniper' || !h.weapon.visible) return false;
+    const b = r.domElement.getBoundingClientRect();
+    const eye = this.camera;
+    const u = this.glass.material.uniforms;
+    this.offsetEye(eye,view,b.width,b.height,1);
+    this.glassPosition(eye,u,r.getDrawingBufferSize(this.buffer));
+    u.uPupil.value.set(-5.2,.62);
+    return this.paint(r,view,eye,b.width,b.height);
   }
 
   dispose() {

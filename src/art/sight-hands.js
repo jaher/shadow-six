@@ -5,19 +5,22 @@ import { addHandGrain, addPortraitGrain, skinGrain } from './portrait-grain.js';
 
 // A baked pose owns its geometry and material. Only borrow the rig's rest
 // measurements for nail and knuckle placement. No bones run in this scene.
-export function displaySightHands(mesh,fit) {
-  if (!fit || !mesh?.skeleton) return null;
-  const out=new THREE.Mesh(fit,finish(mesh));
-  out.name='No4:smock';
+export function displaySightHands(mesh,fit,landmarks=null) {
+  if (!fit || (!landmarks && !mesh?.skeleton)) return null;
+  const out=new THREE.Mesh(fit,finish(mesh,landmarks));
+  out.name=landmarks ? 'Eye:wrists' : 'No4:smock';
   return out;
 }
 
-function finish(mesh) {
-  const hand=measureHand(mesh);
+function finish(mesh,landmarks) {
+  const v=landmarks?.map(p=>new THREE.Vector3(...p));
+  const hand=v ? {palm:v[0],up:v[1],roots:v.slice(2,7),tips:v.slice(7)} : measureHand(mesh);
   const mat=new THREE.MeshStandardMaterial({ name:'No4:serge', roughness:.76 });
   mat.userData.weather=new THREE.Vector2();
-  mat.customProgramCacheKey=()=>'no4-hand-and-sleeve';
+  mat.userData.serge=new THREE.Color(.034,.045,.021);
+  mat.customProgramCacheKey=()=>landmarks?'carry-palm':'no4-hand-and-sleeve';
   mat.onBeforeCompile=sh=>{
+    sh.uniforms.serge={value:mat.userData.serge};
     sh.uniforms.weather={value:mat.userData.weather};
     sh.uniforms.wristPos={value:hand.palm};
     sh.uniforms.handNormal={value:hand.up};
@@ -34,7 +37,7 @@ function finish(mesh) {
       openSky=faceDir.w;
       metres=1000.*length(modelViewMatrix[0].xyz);
     `);
-    sh.fragmentShader='#define FIXED_GRIP\nuniform vec2 weather;\n'+frame+handFrame+fibreShader+'float bell(float x) { return exp(-x*x); }\n'+
+    sh.fragmentShader=(landmarks?'':'#define FIXED_GRIP\n')+'uniform vec3 serge; uniform vec2 weather;\n'+frame+handFrame+fibreShader+'float bell(float x) { return exp(-x*x); }\n'+
       sh.fragmentShader.replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         vec3 mm=surfaceMM.xyz;
@@ -56,7 +59,19 @@ function finish(mesh) {
           roughnessFactor=.56+.12*grit;
           relief=.000044*grit;
           ${skinGrain}
-          ${handSurface}
+          #ifndef FIXED_GRIP
+          if (surfaceMM.w>.035) {
+            float along=mm.z;
+            float across=mm.x-.09*along;
+            float vein=bell((across+4.1*sin(.044*along))/2.4);
+            diffuseColor.rgb*=vec3(.96,.90,.87)*(1.-vec3(.16,.07,.05)*vein-.044*thread);
+            relief+=.00026*vein;
+          } else
+          #endif
+          {
+            ${handSurface}
+          }
+          #ifdef FIXED_GRIP
           // Nail plates live on the outward face of each distal joint.
           // The swept fingers turn through nearly 180 degrees in this
           // pose, so use their measured axes here rather than the palm.
@@ -96,6 +111,7 @@ function finish(mesh) {
           relief+=.000026*thread-.000153*crease;
           float ridges=1.-smoothstep(.14,.66,length(fwidth(mm)));
           nailPlate(tip,grit,thread,ridges,diffuseColor.rgb,roughnessFactor,relief);
+          #endif
         } else {
           float a=atan(mm.y,mm.x), z=mm.z;
           float under=bell((z-21.)/4.7)+bell((z-61.)/5.6);
@@ -103,7 +119,7 @@ function finish(mesh) {
           float fine=1.-smoothstep(1.3,4.7,length(fwidth(mm)));
           float stitch=seam*smoothstep(-.11,.33,cos(a*54.))*fine;
           float fade=clamp(.37*(stain.b-.5)+.22*grit,-.26,.25);
-          diffuseColor.rgb*=vec3(.034,.045,.021)*surfaceMM.w*
+          diffuseColor.rgb*=serge*surfaceMM.w*
             (1.+.84*thread+fade+.17*under-.32*seam+.94*stitch);
           float dust=weather.y*smoothstep(.43,.68,stain.b);
           float frost=weather.x*smoothstep(.54,.77,pattern.b)*max(0.,fieldNormal.y);

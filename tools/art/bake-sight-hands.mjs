@@ -12,10 +12,12 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from '../../src/engine/glb-gzip.js';
 import { readGlbArrayBuffer } from '../glb-io.mjs';
 import { makeSightHands } from './sight-fit.mjs';
+import { measureHand } from '../../src/art/knuckles.js';
+import { toolGeometry,toolHands } from './eye-tools.mjs';
+import { gripFor } from './eye-grip.mjs';
 import { unpackAssembly } from '../../src/art/sight-bake.js';
 
 const model=new URL('../../assets/characters/commandos/sniper.glb',import.meta.url);
-const output=new URL('../../assets/characters/weapons/sight-hands.glb',import.meta.url);
 
 // Hemisphere visibility in the pose. Neither a world light nor an
 // environment is baked into the albedo. Smooth contact in the cuff,
@@ -62,7 +64,7 @@ function combine(g, names) {
   return new Float32BufferAttribute(out,out.length/a[0].count);
 }
 
-function bake(g, rifle) {
+function bake(g, rifle, bind) {
   const ext='EXT_meshopt_compression', required=[ext,'KHR_mesh_quantization'];
   const bin={byteLength:0}, decoded={byteLength:0,extensions:{[ext]:{fallback:true}}};
   const chunks=[], bufferViews=[], accessors=[];
@@ -107,7 +109,7 @@ function bake(g, rifle) {
   const raw=Buffer.from(JSON.stringify({
     asset:{version:'2.0',generator:'Shadow Six bake-sight-hands.mjs'},
     extensionsUsed:required,extensionsRequired:required,scene:0,scenes:[{nodes:[0,1]}],
-    nodes:[{name:'SniperHands',mesh:0,scale:[1/64,1/64,1/64]}, {name:'No4',mesh:1,scale:[1/32000,1/32000,1/32000]}],
+    nodes:[{name:'SniperHands',extras:bind,mesh:0,scale:[1/64,1/64,1/64]}, {name:'No4',mesh:1,scale:[1/32000,1/32000,1/32000]}],
     meshes:[{primitives:[primitive]},{primitives:[gun]}],buffers:[bin,decoded],bufferViews,accessors,
   }));
   const meta=Buffer.concat([raw,Buffer.alloc((-raw.length)&3,32)]);
@@ -123,11 +125,36 @@ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(()=>({name:'geometry-only',loadTexture:()=>Promise.resolve(null)}));
 const parse=src=>loader.parseAsync(readGlbArrayBuffer(src),'');
 const rig=(await parse(model)).scene.getObjectByName('LOD0');
-const posed=makeSightHands(rig).geometry;
+// One file per grip. A match can visit the default map without opening
+// any of the close poses, even on a squad mission.
+const index=process.argv.indexOf('--grip');
+const name=index<0 ? 'no4_sniper' : process.argv[index+1];
+const scope=name==='no4_sniper';
+const no4=scope||name==='lee_enfield';
+const leaf=scope?'sight-hands':('eye-'+name);
+const output=new URL('../../assets/characters/weapons/'+leaf+'.glb',import.meta.url);
+const tool=['knife','syringe','wire_cutters','mills_bomb','time_bomb','stone','cig_pack'].includes(name);
+const posed=no4 ? makeSightHands(rig).geometry : tool ? toolHands(rig,name) : gripFor(rig,name);
+const {palm,up,roots,tips}=measureHand(rig);
+const bind=scope?undefined:{landmarks:[palm,up,...roots,...tips].map(v=>v.toArray())};
 await MeshoptEncoder.ready;
-const rifle=sightRifle().geometry.scale(1000,1000,1000);
+const rifle=tool ? toolGeometry(name) : sightRifle(null,name).geometry.scale(1000,1000,1000);
+if(!no4) {
+  // Relax the last millimetre against the actual screw heads, swivel
+  // and guard. Leave a margin for the quantised render meshes.
+  const tree=new MeshBVH(rifle,{indirect:true}), p=new Vector3();
+  const P=posed.attributes.position;
+  for(let n=0;n<4;n++) for(let i=0;i<P.count;i++) {
+    p.fromBufferAttribute(P,i);
+    const hit=tree.closestPointToPoint(p,{},0,1.12);
+    if(!hit || hit.distance >= 1.12) continue;
+    p.sub(hit.point).setLength(1.12).add(hit.point);
+    P.setXYZ(i,p.x,p.y,p.z);
+  }
+  posed.computeVertexNormals();
+}
 occlusion(posed,rifle);
-const result=bake(posed,rifle), reload=unpackAssembly(await parse(result));
+const result=bake(posed,rifle,bind), reload=unpackAssembly(await parse(result));
 assert.deepEqual(reload.hands.index.array,posed.index.array);
 assert.deepEqual(reload.gun.index.array,rifle.index.array);
 for(const [source,decoded,scale] of [[posed,reload.hands,64],[rifle,reload.gun,32]]) {

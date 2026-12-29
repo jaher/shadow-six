@@ -4,7 +4,7 @@
 import { Vector3 } from 'three';
 import { assert } from './lib.mjs';
 
-export function gripShape(label, indices, position, rest, normal, scale = 1) {
+export function gripShape(label, indices, position, rest, normal, scale = 1, oneHand = false) {
   const a=new Vector3(), u=a.clone(), w=a.clone(), n=a.clone(), v=a.clone();
   const stats={faces:0, collapsed:0, stretched:0, reversed:0, kinked:0};
   let area=Infinity, condition=0, facing=1;
@@ -37,7 +37,7 @@ export function gripShape(label, indices, position, rest, normal, scale = 1) {
     if (dot<.5)stats.kinked++;
   }
   if (process.env.GRIP_METRICS) console.log(label,stats,{area,condition,facing});
-  assert.equal(stats.faces,10632,label+' entire fitted skin');
+  assert.equal(stats.faces,oneHand ? 5272 : 10632,label+' entire fitted skin');
   assert.ok(area>.30,label+' triangle collapsed to '+area+' of bind area');
   assert.ok(condition<4,label+' stretch ratio '+condition);
   assert.ok(facing>.5,label+' corner normal and winding dot '+facing);

@@ -97,6 +97,7 @@ import * as AudioMod from './audio/audio.js';
 import { quickSave, quickLoad, saveSlot, loadSlot, autoSave, snapshot, restoreWorld, restoreFencePower, restorePhysicsLayer } from './save.js';
 import { probe as probeCone } from './ai/perception.js';
 import { mgMountFrame } from './render/mg-mount.js';
+import { FieldCarry } from './render/field-eye.js';
 import { atShoulder, loweringSight, sightPoint } from './render/shoulder-sight.js';
 import { ScopeMagnifier } from './render/scope-magnifier.js';
 import { chunkLargeMeshes, chunkLargeMeshesG, releaseAllChunks } from './engine/chunking.js';
@@ -1592,7 +1593,10 @@ export class Game {
       safe(() => kitBegin(scene), 'kit batches'); // the Germans' kit and guns: one instanced draw per item for the platoon (art/kit-batch.js)
       try {
         if (w?.water?.system?.renderMirror) safe(() => w.water.system.renderMirror(), 'water mirror');
+        if (shoulder?.wantEye || shoulder?.eye) this.eyeCarry ||= new FieldCarry(this.renderer);
+        this.eyeCarry?.update(this.cameraController, dt, this.scopeMagnifier?.sight?.rifle);
         this.cameraRig.render(this.renderer, dt);
+        if (shoulder?.raise) safe(() => this.eyeCarry.draw(this.cameraController), 'hand equipment');
         if (w) safe(() => this._scopeFrame(), 'scope magnifier'); // §5.3 sniper scope: 2× lens into the same canvas
       } finally { kitEnd(); endDrawnFrame(); scene.matrixWorldAutoUpdate = autoMW; }
       // (vertex buffers drawn soon but not yet — a ruin's other levels of detail — a few a frame: engine/geometry-warm.js)
@@ -1647,6 +1651,7 @@ export class Game {
         const stats = this.scopeMagnifier.stats;
         stats.drawn = stats.rifle = stats.settled = false;
         stats.target = null;
+        if (arm?.held === 'no4_sniper' && active) this.scopeMagnifier.sight?.carry(this.renderer.renderer,view);
       }
       return;
     }
@@ -1763,6 +1768,8 @@ export class Game {
     this.input.dispose?.();
     this.cameraRig.dispose();
     for (const f of new Set([...Object.values(this.flows || {}), this.flow])) f?.dispose?.();
+    this.eyeCarry?.dispose();
+    this.eyeCarry = null;
     this.scopeMagnifier?.dispose();
     this.renderer.dispose?.();
   }

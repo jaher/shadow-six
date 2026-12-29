@@ -32,7 +32,7 @@ export default async function shoulder(page, t) {
     g.render(.6);
     const { camera, horizon, scene } = g.renderer;
     const u = g.input.selection[0];
-    return { yaw: g.cameraController.shoulder?.yaw, sky: horizon.visible,
+    return { yaw: g.cameraController.shoulder?.yaw, eye: g.cameraController.shoulder?.eye, sky: horizon.visible,
       perspective: camera.isPerspectiveCamera, x: u.x, z: u.z, fog: [scene.fog.near, scene.fog.far] };
   });
   await pinch(70, 120);
@@ -68,6 +68,29 @@ export default async function shoulder(page, t) {
   await page.keyboard.up('w');
   const moved = await state();
   t(Math.hypot(moved.x - inside.x, moved.z - inside.z) > .4, 'W moves the commando');
+  await pinch(70, 120);
+  const first = await state();
+  t(first.perspective && first.eye === 1, 'second spread reaches the eyes');
+  const grip = await page.evaluate(async () => {
+    const g = window.__game.game, arm = g.cameraController.shoulder;
+    const field = g.eyeCarry;
+    await Promise.all([...field.parts.values()].map(p=>p.loading));
+    g.render(.24);
+    return {
+      held:arm.held, up:arm.raise, error:g.renderer.renderer.getContext().getError(),
+      own:g.input.selection[0]===arm.unit,
+      geometry:field.hands?.geometry?.attributes?.position.count
+    };
+  });
+  t(grip.own && grip.held && grip.up === 1 && grip.geometry > 2000 && !grip.error, 'the selected unit has a rendered hand pose');
+  await page.keyboard.down('ArrowDown');
+  await page.evaluate(() => window.__game.advance(.50));
+  await page.keyboard.up('ArrowDown');
+  const back = await state();
+  t(back.eye === 1 && Math.hypot(back.x-first.x,back.z-first.z)>.2, 'arrows move in first person');
+  await pinch(110, 80);
+  const reverse = await state();
+  t(reverse.perspective && reverse.eye === 0, 'one pinch returns to the shoulder');
   await pinch(110, 80);
   const outside = await state();
   t(!outside.sky && !outside.perspective, 'pinch returns to tactical');

@@ -382,7 +382,12 @@ never committed to the repository.
 
 ## Controls
 
-The controls follow the original game.
+**From the map to first person.** Select one commando on foot in a single view.
+Zoom past the last map level to follow over the shoulder. Once the camera
+settles, zoom in again to see through the commando's eyes. On touch, lift
+both fingers between spreads. Right-drag or swipe to look around, choose an
+item and click or tap its target. Zoom out once to return to the shoulder
+and again for the map.
 
 | Mouse / keyboard | Touch (phone, tablet) | Action |
 | --- | --- | --- |
@@ -394,7 +399,7 @@ The controls follow the original game.
 | `C` / `S` | Posture button | Lie down and crawl / stand up |
 | `X` knife, `G` pistol, `R` sniper rifle, `J` harpoon or trap, `B` bomb, `A` detonator, `E` grenade, `L` injection, `W` wire cutters, `K` first aid, `U` uniform, `Q` decoy, `T` boat, `D` diving gear, `F` shovel | Tap the item in the knapsack, then tap the target | Knapsack items (each commando only has his own) |
 | `Tab` | — | Move the knapsack panel to the other side |
-| Arrow keys, also WASD in shoulder view | **Tap** a destination | Walk one selected commando on screen. Combine directions to move diagonally. Release to stop, or click to take over. |
+| Arrow keys, also WASD in shoulder and first-person views | **Tap** a destination | Walk one selected commando on screen. Combine directions to move diagonally. Release to stop, or click to take over. |
 | Alt + arrows, screen edges, middle drag | **One-finger drag** (flick to coast); two fingers also pan | Pan the tactical camera. Plain arrows also pan with a group, no visible selection or a split view. |
 | Mouse wheel, numpad `+` / `-` (or `=` / `-`) | **Pinch** with two fingers (spread = zoom in, about the fingers' midpoint) | Zoom; numpad `*` or `Backspace` resets |
 | `Home` | — | Centre on the selection |

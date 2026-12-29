@@ -169,7 +169,7 @@ function weaponGeometry(name, sight = false) {
   }
   function rearSight(y,z) {
     block(0,y,z,24,5,14,1.4,blue);
-    for (const s of [-1,1]) block(s*7,y+3.4,z,8,8,14,1.5,gunmetal);
+    for (const s of [-1,1]) block(s*7,y+3.4,z,8,8,sight?12.8:14,1.5,gunmetal);
   }
 
   // Issued long guns keep their GLB grip, support and muzzle landmarks.
@@ -308,7 +308,7 @@ function weaponGeometry(name, sight = false) {
     block(0,-89,-27,28,9,41,3,gunmetal,0,.524);
     wire([[3,18],[-22,23],[-27,43],[-19,63],[4,63]],2.6,blue);
     wire([[3,35],[-10,33],[-17,41]],2.3,chrome);
-  } else if (name==='weapon_colt1911'||name==='weapon_walther_p38') {
+  } else if (name==='weapon_colt1911'||name==='weapon_walther_p38'||name==='weapon_beretta') {
     const colt=name==='weapon_colt1911';
     const end=colt?166:111;
     grip(-41,0,colt);
@@ -355,7 +355,7 @@ function weaponGeometry(name, sight = false) {
     block(0,26,56,44,48,260,4,gunmetal);
     block(0,1,49,38,18,191,5,blue);
     block(0,51,-28,34,6,81,2,blue);
-    rearSight(57,-45);
+    rearSight(sight?56:57,-45);
     drum(0,29,-61,6,54,blue,true);
     drum(0,30,330,12,288,gunmetal);
     for (let i=0; i<13; i++) drum(0,30,198+i*7,14,3,blue);
@@ -384,7 +384,7 @@ function weaponGeometry(name, sight = false) {
       block(22*s,30,39,2,15,81,.9,oxidised);
       drum(s*26,30,7,6,15,chrome,true);
     }
-  } else if (name==='weapon_no4_sniper') {
+  } else if (name==='weapon_no4_sniper' || name==='weapon_lee_enfield') {
     // A single oil-finished comb, thinning into the small. The elliptical
     // corner at the grip follows the pressure surface in sight-hands.
     add(contour(walnutStock),walnut,1,-1);
@@ -440,96 +440,128 @@ function weaponGeometry(name, sight = false) {
       drum(0,30,-34,10,25,gunmetal);
     }
     for(const z of [174,292,589,706])block(0,8,z,43,65,18,14,gunmetal);
-    block(0,43,793,5,20,17,2,gunmetal);
-    muzzle(28,830,12.6);
-    for(const z of [14,146]) {
-      block(0,65,z,sight?17:24,56,19,5,blue);
-      drum(0,95,z,21,22,gunmetal);
-      if (sight) {
-        // Two split collars on narrow uprights. Keep the flats around
-        // the screws small enough to catch a strip of daylight.
-        for(const side of [-1,1]) {
-          const x=side*20;
-          block(x,95,z,9,5.8,21,2.4,blue);
-          for(const at of [-5.7,5.7]) {
-            add(new THREE.CylinderGeometry(3.2,3.6,3,18).translate(x,99,z+at),0x515354);
-            block(x,100.54,z+at,.94,.31,6,.13,oxidised);
+    // The Driver has an unscoped No.4. Keep the grip and working parts
+    // identical. The rear aperture and foresight blade share a datum.
+    function cockingPiece() {
+      drum(0,28,-30,14,9,blue);
+      block(0,32.5,-35,24,27,20.5,3.45,blue);
+      drum(0,34,-45.15,7.4,3.4,gunmetal);
+      block(0,34,-46.91,12.4,1.55,.65,.3,bore,0,.17);
+      block(-20,34,-5,6,30,50,3,blue);
+      drum(-24,36,-12,5,4,chrome,true);
+      block(-26,36,-12,1.2,1.4,7,.43,oxidised,0,.55);
+      for(let rib=0;rib<5;rib++)block(0,45.1-1.6*rib,-45.15,16,1.1,2.2,.49,gunmetal);
+    }
+    if (name==='weapon_lee_enfield') {
+      cockingPiece();
+      muzzle(28,830,12.6);
+      // Folded backsight, hinge, shouldered screws and a through bore.
+      block(0,42.9,15,29,4.8,39,1.3,blue);
+      block(0,49,8,9,10,4,1.1,gunmetal);
+      const ring=[[3.1,-1.4],[3.5,-2.1],[5.8,-2.1],[6.5,-1.4],
+        [6.5,1.4],[5.8,2.1],[3.5,2.1],[3.1,1.4],[3.1,-1.4]];
+      const profile=ring.map(([r,z])=>new THREE.Vector2(r,z));
+      add(new THREE.LatheGeometry(profile,40).rotateX(PI/2).translate(0,58.5,8),gunmetal,0,.13);
+      drum(0,47,8,2.9,31,oxidised,true);
+      block(0,45,41,17.4,4,6,1,blue);
+      // Dovetail and two outward-curving ears protect the front blade.
+      drum(0,28,793,15.3,20,blue);
+      block(0,44,793,24,6,18.8,2,gunmetal);
+      block(0,47.3,793,10,2.7,11,.7,blue);
+      block(0,53,793,2.9,11,10,.48,oxidised);
+      for(const side of [-1,1]) {
+        block(7.4*side,45,24.5,3.2,4.4,38,1,gunmetal);
+        block(14.4*side,48.7,8,4.5,20,16,2,blue);
+        drum(16*side,47,8,3.4,3.7,gunmetal,true);
+        drum(17.8*side,47,8,2.55,.54,0x686968,true);
+        block(18.07*side,47,8,.28,.78,4.4,.11,oxidised,0,.58);
+        add(softBox(2.8,21.5,19,1.2).rotateZ(-side*.145)
+          .translate(10.5*side,54,793),blue,0,-1);
+      }
+    } else {
+      block(0,43,793,5,20,17,2,gunmetal);
+      muzzle(28,830,12.6);
+      for(const z of [14,146]) {
+        block(0,65,z,sight?17:24,56,19,5,blue);
+        drum(0,95,z,21,22,gunmetal);
+        if (sight) {
+          // Two split collars on narrow uprights. Keep the flats around
+          // the screws small enough to catch a strip of daylight.
+          for(const side of [-1,1]) {
+            const x=side*20;
+            block(x,95,z,9,5.8,21,2.4,blue);
+            for(const at of [-5.7,5.7]) {
+              add(new THREE.CylinderGeometry(3.2,3.6,3,18).translate(x,99,z+at),0x515354);
+              block(x,100.54,z+at,.94,.31,6,.13,oxidised);
+            }
+            block(9*side,61,z,4,29,18,1.8,blue);
+            drum(11.6*side,66,z,5.7,1.9,gunmetal,true);
+            drum(12.7*side,66,z,4.8,1.25,0x5f6366,true);
+            block(13.35*side,66,z,.39,1.55,9,.19,bore,0,.63);
           }
-          block(9*side,61,z,4,29,18,1.8,blue);
-          drum(11.6*side,66,z,5.7,1.9,gunmetal,true);
-          drum(12.7*side,66,z,4.8,1.25,0x5f6366,true);
-          block(13.35*side,66,z,.39,1.55,9,.19,bore,0,.63);
+          block(0,47,z,31,7,27,2.6,gunmetal);
+          block(0,51,z,27,4,23,1.65,blue);
+          block(0,74,z,27,9,19,2.3,oxidised);
+        } else for (const s of [-1,1]) {
+          drum(s*12,63,z,5,5,chrome,true);
+          block(s*14.4,63,z,1,1.1,8,.4,oxidised,0,.29);
         }
-        block(0,47,z,31,7,27,2.6,gunmetal);
-        block(0,51,z,27,4,23,1.65,blue);
-        block(0,74,z,27,9,19,2.3,oxidised);
-      } else for (const s of [-1,1]) {
-        drum(s*12,63,z,5,5,chrome,true);
-        block(s*14.4,63,z,1,1.1,8,.4,oxidised,0,.29);
       }
-    }
-    drum(0,95,83,16,300,blue);
-    block(0,95,80,37,35,35,6,blue);
-    for (const [r,h,d] of [[14,19,6],[11,23,8],[15,28,6],[13,32,2]]) {
-      add(new THREE.CylinderGeometry(r,r,d,32).translate(0,95+h,80),gunmetal);
-      drum(-h,95,80,r,d,gunmetal,true);
-    }
-    const ridges=sight?56:20;
-    for (let i=0;i<ridges;i++) {
-      const a=sight?i*2*PI/ridges:i*PI/10;
-      add(new THREE.CylinderGeometry(.68,.68,5,sight?8:6).translate(14.8*Math.sin(a),123,80+14.8*Math.cos(a)),sight?blue:chrome);
-      if(sight && !(i%2)) {
-        const h=i%8?1.6:3.6;
-        add(softBox(.51,h,.22,.08).translate(0,117.6-h/2,11).rotateY(a).translate(0,0,80),0xaaa99b);
+      drum(0,95,83,16,300,blue);
+      block(0,95,80,37,35,35,6,blue);
+      for (const [r,h,d] of [[14,19,6],[11,23,8],[15,28,6],[13,32,2]]) {
+        add(new THREE.CylinderGeometry(r,r,d,32).translate(0,95+h,80),gunmetal);
+        drum(-h,95,80,r,d,gunmetal,true);
       }
-    }
-    for (const z of [-69,213]) {
-      const sign=Math.sign(z);
-      if (sight && z < 0) {
-        // Near No. 32 sight. The retaining faces are rings. Leave the
-        // clear aperture open for the live glass in the eye camera.
-        function bezel(profile,colour,wear) {
-          const line=profile.map(([x,y])=>new THREE.Vector2(x,y));
-          add(new THREE.LatheGeometry(line,88).rotateX(PI/2).translate(0,95,0),colour,0,wear);
+      const ridges=sight?56:20;
+      for (let i=0;i<ridges;i++) {
+        const a=sight?i*2*PI/ridges:i*PI/10;
+        add(new THREE.CylinderGeometry(.68,.68,5,sight?8:6).translate(14.8*Math.sin(a),123,80+14.8*Math.cos(a)),sight?blue:chrome);
+        if(sight && !(i%2)) {
+          const h=i%8?1.6:3.6;
+          add(softBox(.51,h,.22,.08).translate(0,117.6-h/2,11).rotateY(a).translate(0,0,80),0xaaa99b);
         }
-        bezel([[17,-99],[19.7,-100],[21.5,-99.8],[22.5,-99.1],[22.7,-98],
-          [22.7,-77],[22.3,-76],[21.7,-75.5],[21.7,-63],[21.4,-60],
-          [20.5,-58],[17.8,-53],[16,-52],[16,-51]],blue,.07);
-        bezel([[17,-95],[17,-100.6],[17.3,-101.3],[18.6,-101.3],[18.9,-101],
-          [18.9,-100.5],[20.6,-100.5],[20.9,-100.9],[21.2,-102],
-          [21.6,-102.3],[22.6,-102.3],[23,-101.7],[23.1,-101],[23.1,-98],
-          [22.8,-97.6],[22.52,-97.5]],oxidised,.065);
-        for (const [r,d,gauge] of [[17.6,-101.26,.16],[21.8,-102.3,.18],[22.7,-97,.31],[22.9,-93,.39]]) {
-          add(new THREE.TorusGeometry(r,gauge,8,88).translate(0,95,d),gunmetal,0,.32);
-        }
-        for(let i=0;i<120;i++) {
-          const a=2*PI*i/120;
-          add(new THREE.CylinderGeometry(.28,.28,3.3,8).rotateX(PI/2)
-            .translate(23.04*Math.sin(a),95+23.04*Math.cos(a),-99.9),i%7===2?gunmetal:blue,0,.14);
-        }
-        for (const side of [-1,1]) {
-          block(19.82*side,95,-100.69,1.74,1.55,.4,.15,bore);
-          block(19.82*side,94.31,-100.91,1.26,.12,.11,.04,chrome);
-        }
-        // Crown of the closed bolt, cocking piece and rear sight block.
-        drum(0,28,-30,14,9,blue);
-        block(0,32.5,-35,24,27,20.5,3.45,blue);
-        drum(0,34,-45.15,7.4,3.4,gunmetal);
-        block(0,34,-46.91,12.4,1.55,.65,.3,bore,0,.17);
-        block(-20,34,-5,6,30,50,3,blue);
-        drum(-24,36,-12,5,4,chrome,true);
-        block(-26,36,-12,1.2,1.4,7,.43,oxidised,0,.55);
-        for(let rib=0;rib<5;rib++)block(0,45.1-1.6*rib,-45.15,16,1.1,2.2,.49,gunmetal);
-        continue;
       }
-      drum(0,95,z-sign*6,22,55.2,gunmetal);
-      for (const d of [23,26,29,32]) {
-        add(new THREE.TorusGeometry(21.3,1.79,8,32).translate(0,95,z+sign*d),d===32 ? blue : oxidised);
+      for (const z of [-69,213]) {
+        const sign=Math.sign(z);
+        if (sight && z < 0) {
+          // Near No. 32 sight. The retaining faces are rings. Leave the
+          // clear aperture open for the live glass in the eye camera.
+          function bezel(profile,colour,wear) {
+            const line=profile.map(([x,y])=>new THREE.Vector2(x,y));
+            add(new THREE.LatheGeometry(line,88).rotateX(PI/2).translate(0,95,0),colour,0,wear);
+          }
+          bezel([[17,-99],[19.7,-100],[21.5,-99.8],[22.5,-99.1],[22.7,-98],
+            [22.7,-77],[22.3,-76],[21.7,-75.5],[21.7,-63],[21.4,-60],
+            [20.5,-58],[17.8,-53],[16,-52],[16,-51]],blue,.07);
+          bezel([[17,-95],[17,-100.6],[17.3,-101.3],[18.6,-101.3],[18.9,-101],
+            [18.9,-100.5],[20.6,-100.5],[20.9,-100.9],[21.2,-102],
+            [21.6,-102.3],[22.6,-102.3],[23,-101.7],[23.1,-101],[23.1,-98],
+            [22.8,-97.6],[22.52,-97.5]],oxidised,.065);
+          for (const [r,d,gauge] of [[17.6,-101.26,.16],[21.8,-102.3,.18],[22.7,-97,.31],[22.9,-93,.39]]) {
+            add(new THREE.TorusGeometry(r,gauge,8,88).translate(0,95,d),gunmetal,0,.32);
+          }
+          for(let i=0;i<120;i++) {
+            const a=2*PI*i/120;
+            add(new THREE.CylinderGeometry(.28,.28,3.3,8).rotateX(PI/2)
+              .translate(23.04*Math.sin(a),95+23.04*Math.cos(a),-99.9),i%7===2?gunmetal:blue,0,.14);
+          }
+          for (const side of [-1,1]) {
+            block(19.82*side,95,-100.69,1.74,1.55,.4,.15,bore);
+            block(19.82*side,94.31,-100.91,1.26,.12,.11,.04,chrome);
+          }
+          cockingPiece();
+          continue;
+        }
+        drum(0,95,z-sign*6,22,55.2,gunmetal);
+        for (const d of [23,26,29,32]) {
+          add(new THREE.TorusGeometry(21.3,1.79,8,32).translate(0,95,z+sign*d),d===32 ? blue : oxidised);
+        }
+        // Only the outward lens is visible. Leave the hidden half inside
+        // the barrel unmeshed to pay for the stock and swept bolt.
+        const glass=new THREE.SphereGeometry(20.8,40,10,0,2*PI,0,PI*.5);
+        add(glass.rotateX(sign*PI*.5).scale(1,1,.23).translate(0,95,z+sign*23),0x19435a,3);
       }
-      // Only the outward lens is visible. Leave the hidden half inside
-      // the barrel unmeshed to pay for the stock and swept bolt.
-      const glass=new THREE.SphereGeometry(20.8,40,10,0,2*PI,0,PI*.5);
-      add(glass.rotateX(sign*PI*.5).scale(1,1,.23).translate(0,95,z+sign*23),0x19435a,3);
     }
     bolt([[-8,37,12],[-24,36,10],[-32,34,7],[-48,27,-1],[-59,23,-8]],6,12.8);
     drum(-22,35,12,10.5,9,gunmetal,true);
@@ -566,18 +598,30 @@ function weaponGeometry(name, sight = false) {
     grip(-41,0,false);
     drum(0,30,324,17,649,gunmetal);
     drum(0,58,363,5.2,650,chrome);
+    if (sight) {
+      // Connect the trigger to the receiver and cradle the bright shaft
+      // on the two barrel bands clear of the supporting hand.
+      block(0,9,36,10,15,10,1.25,blue);
+      for(const z of [174,629]) block(0,51,z,10,9,10,1.5,gunmetal);
+    }
     for(const z of [24,174,362,629]) drum(0,30,z,20,15,blue);
     block(0,4,307,36,48,165,15,walnut,1);
     for (const s of [-1,1]) drum(14*s,48,362,5,569,oxidised);
     add(new THREE.ConeGeometry(9,34,24).rotateX(PI*.5).translate(0,58,673),chrome);
   } else return null;
-  return mergeGeometries(pieces).scale(.001,.001,.001);
+  const geometry = mergeGeometries(pieces);
+  if (name==='weapon_beretta') {
+    // Short slide, exposed muzzle. Keep the grip and trigger stationary.
+    const p=geometry.attributes.position;
+    for (let i=0;i<p.count;i++) if (p.getZ(i)>76) p.setZ(i,76+.59*(p.getZ(i)-76));
+  }
+  return geometry.scale(.001,.001,.001);
 }
 
 // A separate near assembly leaves the shared character mesh unchanged.
-export function sightRifle(baked) {
-  const rifle = new THREE.Mesh(baked || weaponGeometry('weapon_no4_sniper', true), steelAndWalnut(true));
-  rifle.name = 'No4:receiver';
+export function sightRifle(baked,kind='no4_sniper') {
+  const rifle = new THREE.Mesh(baked || weaponGeometry('weapon_'+kind, true), steelAndWalnut(true));
+  rifle.name = kind==='no4_sniper' ? 'No4:receiver' : kind+':receiver';
   return rifle;
 }
 

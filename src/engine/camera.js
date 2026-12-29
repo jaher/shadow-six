@@ -23,6 +23,7 @@
 
 import * as THREE from 'three';
 import { Shoulder } from './shoulder.js';
+import { actorEye } from '../art/actor-eye.js';
 import { takeSight } from './rifle-mount.js';
 import { CONFIG } from '../config.js';
 import { clamp } from '../core/math.js';
@@ -150,7 +151,7 @@ export class CameraController {
 
   _shoulderZoom(inward) {
     if (this.shoulder) {
-      this.shoulder.leaving = !inward;
+      this.shoulder.zoom(inward);
       return true;
     }
     const input = this.rig?.input;
@@ -159,7 +160,7 @@ export class CameraController {
     if (units.length !== 1 || units[0].vehicle || units[0].captured) return false;
     this.shoulder = new Shoulder(units[0], this);
     input.world.events?.emit('message', {
-      text: 'Arrows or WASD to move · Right-drag or swipe to look · Click or tap to act · Zoom out to return',
+      text: 'Arrows or WASD to move · Right-drag or swipe to look · Click or tap to act · Zoom in for first person',
     });
     return true;
   }
@@ -520,8 +521,8 @@ export class CameraController {
   zoomAt(z, clientX, clientY) {
     this.bulletCam?.interrupt();
     const max = this.cfg.zoomLevels.at(-1);
-    if (this.shoulder && z >= this.zoom * 0.94) return this.zoom;
-    if ((this.shoulder || z > max * 1.12) && this._shoulderZoom(z > max)) return this.zoom;
+    if (this.shoulder && z >= this.zoom * .94 && z <= this.zoom * 1.12) return this.zoom;
+    if ((this.shoulder || z > max * 1.12) && this._shoulderZoom(z > (this.shoulder ? this.zoom : max))) return this.zoom;
     const L = this.cfg.zoomLevels;
     const to = Math.max(clamp(z, L[0], L[L.length - 1]), this.minZoomForMap());
     const before = this.screenToGround(clientX, clientY, 0, this.tactical);
@@ -1035,6 +1036,10 @@ export class CameraRig {
       return;
     }
     const rate = this.cfg.rotateDegPerSec || 50;
+    if (this.active.shoulder) {
+      this.active.shoulder.yaw += THREE.MathUtils.degToRad(dir * rate * dt);
+      return;
+    }
     const yaw = (((this.active.yawDeg + dir * rate * dt) % 360) + 360) % 360;
     this.setYaw(yaw);
     this._yawDirty = true;
@@ -1181,8 +1186,11 @@ export class CameraRig {
     this.mainCamera.updateMatrixWorld();
     if (this.count === 1) {
       const shooter = takeSight(this.active);
+      const arm = this.active.shoulder;
+      const release = arm?.inside > 0 && !shooter && !this.active.bulletCam?.mix ?
+        actorEye(arm.unit,this.mainCamera,arm.inside,!!arm.held) : null;
       try { R.render(dt); }
-      finally { if (shooter) shooter.visible = true; }
+      finally { if (shooter) shooter.visible = true; else release?.(); }
       return;
     }
     const r = R.renderer;
@@ -1202,8 +1210,11 @@ export class CameraRig {
       r.autoClear = true;
       r.toneMapping = prevTone;
       const shooter = takeSight(v);
+      const arm = v.shoulder;
+      const release = arm?.inside > 0 && !shooter && !v.bulletCam?.mix ?
+        actorEye(arm.unit,v.camera,arm.inside,!!arm.held) : null;
       try { r.render(R.scene, v.camera); }
-      finally { if (shooter) shooter.visible = true; }
+      finally { if (shooter) shooter.visible = true; else release?.(); }
       r.autoClear = false;
       if (R.decalScene?.children.length) r.render(R.decalScene, v.camera);
       if (R.overlayScene?.children.length) {

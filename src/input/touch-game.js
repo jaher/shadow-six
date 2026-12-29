@@ -214,11 +214,20 @@ export class TouchGame {
   _pinchstart() {
     this.velocity.x = this.velocity.y = 0;
     this._pinchZoom = this.cam?.zoom || 1;
+    this._changedLens = false;
   }
 
   _pinch({ scale, dAngle, cx, cy, dx, dy }) {
     if (!this._active) return 'inactive';
     const cam = this.cam;
+    if (this._changedLens) return cam.zoom;
+    if (cam.shoulder) {
+      if (scale < .94 || scale > 1.12) {
+        this._changedLens = true;
+        return cam.zoomAt(this._pinchZoom * scale, cx, cy);
+      }
+      return cam.zoom;
+    }
     if (!this.rig?.panLocked) {
       if (cam.tracking && (dx || dy)) cam.untrack();
       cam.panScreen(-dx, -dy);
@@ -229,7 +238,9 @@ export class TouchGame {
     // the zoom below holds the ground under the fingers' midpoint (zoomAt) — so a twist+spread turns in place
     // AND zooms in, in one motion.
     if (dAngle) this.rig?.twistYaw?.(dAngle);
-    return cam.zoomAt(this._pinchZoom * scale, cx, cy);
+    const zoom = cam.zoomAt(this._pinchZoom * scale, cx, cy);
+    if (cam.shoulder) this._changedLens = true;
+    return zoom;
   }
 
   _pinchend() {

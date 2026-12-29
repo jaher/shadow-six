@@ -30,7 +30,7 @@ export function unpackAssembly(gltf) {
   gun.deleteAttribute('_alloy');
   gun.boundingBox=gun.boundingSphere=null;
   action.material.dispose();
-  return {hands:g,gun};
+  return {hands:g,gun,landmarks:part.userData.landmarks};
 }
 
 export async function loadSightHands(url) {

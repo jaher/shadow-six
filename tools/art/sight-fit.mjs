@@ -11,6 +11,7 @@ const { smoothstep, clamp } = THREE.MathUtils;
 
 // Pull the first finger through the guard. The others wrap the small of
 // the stock behind it. The support thumb lies outside the front band.
+export { grasp as shoulderGrip };
 function grasp(side,carry=false) {
   if (side==='r' && carry) {
     // The sling swivel narrows the grip while crawling.
@@ -43,7 +44,11 @@ function grasp(side,carry=false) {
   ]};
 }
 
-function arm(side,carry=false) {
+function arm(side,carry=false,fit=null) {
+  if (fit) {
+    const {wrist}=fit.grasp(side);
+    return {wrist,axis:fit.elbow(side).clone().sub(wrist).normalize()};
+  }
   const {wrist} = grasp(side,carry);
   const axis = (side==='l' ? v(138,-265,56) : carry ? v(-125,-245,246) : v(-242,-136,-189)).sub(wrist).normalize();
   return {wrist, axis};
@@ -51,7 +56,7 @@ function arm(side,carry=false) {
 
 // Deflect the soft pads along the rounded section of the wood. Independent
 // of the game meshes, whose weapon may currently be stowed or in another LOD.
-function press(p, x, y, z, hw, hh, hd, r, tilt=0) {
+export function press(p, x, y, z, hw, hh, hd, r, tilt=0) {
   const c = Math.cos(tilt), s = Math.sin(tilt);
   const dx=p.x-x, dy=c*(p.y-y)+s*(p.z-z), dz=c*(p.z-z)-s*(p.y-y);
   const u=Math.abs(dx)-hw+r, w=Math.abs(dy)-hh+r, t=Math.abs(dz)-hd+r;
@@ -68,7 +73,7 @@ function press(p, x, y, z, hw, hh, hd, r, tilt=0) {
   p.x+=a; p.y+=c*b-s*d; p.z+=s*b+c*d;
 }
 
-function seat(p) {
+function stockContact(p) {
   if (p.z>130) {
     press(p,0,3,429,20,23.5,286.5,16);
     press(p,0,28,482,13,13,346.5,13);
@@ -81,7 +86,7 @@ function seat(p) {
   }
 }
 
-function smooth(pos, tri, n) {
+function smooth(pos, tri, n, seat=stockContact) {
   const accum = new Float32Array(pos.length), count = new Uint16Array(pos.length/3);
   const p=v();
   for (let i=0;i<tri.length;i++) count[tri[i]]++;
@@ -107,7 +112,7 @@ function bulge(b,x,y,z,w,h,d) {
 // Preserve the fleshy radius lost when the web between thumb and palm
 // is smoothed. Work on the posed mesh, in millimetres. Contact with the
 // stock takes priority over joint volume.
-function fingertip(g,mesh) {
+function fingertip(g,mesh,seat=stockContact) {
   const {position:p,cloth:rest} = g.attributes, n = g.attributes.normal;
   const hand=measureHand(mesh), {tips,roots}=hand, N=v();
   const axes=tips.map((tip,j)=>tip.clone().sub(roots[j]).normalize());
@@ -145,7 +150,7 @@ function fingertip(g,mesh) {
         b.addScaledVector(normal,pad*(b.z<130 ? 1.+2.32*tip : (1.-smoothstep(u,24,45))*(.8+1.8*tip)));
       }
     }
-    if (b.z<0) {
+    if (b.z<0 && seat===stockContact) {
       // Ease the thumb web into the wrist instead of stretching the root
       // of the thumb across a single fold.
       b.y-=6*bulge(b,-33,34,-101,24,23,22);
@@ -167,7 +172,7 @@ function fingertip(g,mesh) {
     const tip=1-smoothstep(t,17,39), ip=Math.exp(-(((t-34)/7)**2));
     const pinch=Math.exp(-(((t-28)/2.8)**2));
     b.addScaledVector(normal,thumb*(2.1+2.8*tip+3.75*ip-1.4*pinch));
-    if (b.z<130) {
+    if (b.z<130 && seat===stockContact) {
       const roll = Math.exp(-(((t-66)/15)**2));
       b.addScaledVector(normal,thumb*roll);
       // Let the distal pad wrap down the far cheek of the stock.
@@ -182,7 +187,7 @@ function fingertip(g,mesh) {
 // Preserve triangle proportions in the hand mesh while closing the fingers.
 // Fit the rotation of each triangle in the local tangent plane. A round of
 // length relaxation can then restore shape without straightening a joint.
-function restore(g,raw) {
+function restore(g,raw,seat=stockContact) {
   const {position:p,cloth:rest}=g.attributes, index=g.index.array;
   const a=v(),b=v(),t=v(),u=v(),w=v(),n=v(),e=v(),f=v(),d=v(),s=v();
   const fixed=p.array.slice(), mass=new Uint16Array(p.count), target=new Float32Array(p.array.length);
@@ -303,8 +308,9 @@ function restore(g,raw) {
   }
 }
 
-export function stockSkin(mesh, g, carry=false, record=null) {
-  const sk=mesh.skeleton, data=gripFrames(sk,'no4_sniper',carry,side=>grasp(side,carry));
+export function stockSkin(mesh, g, carry=false, record=null, fit=null) {
+  const seat = fit?.seat ?? stockContact;
+  const sk=mesh.skeleton, data=gripFrames(sk,'no4_sniper',carry,side=>fit ? fit.grasp(side) : grasp(side,carry));
   if (!data) return null;
   const frames=sk.bones.map((_,i)=>data[16*i+15] ? new THREE.Matrix4().fromArray(data,16*i) : null);
   const joints=sk.bones.map((bone,i)=>!frames[i]?null:v().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).multiplyScalar(1000));
@@ -321,7 +327,7 @@ export function stockSkin(mesh, g, carry=false, record=null) {
   });
   const restPos=v(),shift=v();
   const turn=['l','r'].map(side=>{
-    const {axis,wrist}=arm(side,carry);
+    const {axis,wrist}=arm(side,carry,fit);
     const i=sk.bones.findIndex(b=>b.name==='lowerarm_'+side);
     const elbow=v().setFromMatrixPosition(sk.boneInverses[i].clone().invert()).applyMatrix4(frames[i]).multiplyScalar(1000);
     const back=elbow.sub(wrist).normalize();
@@ -336,6 +342,7 @@ export function stockSkin(mesh, g, carry=false, record=null) {
     if (_mask.getX(i)<.5) continue;
     point.set(0,0,0);
     body.fromBufferAttribute(position,i);
+    if (fit?.one && body.x>0) continue;
     limb.copy(body).applyMatrix4(mesh.bindMatrix);
     let weight=0;
     for (let j=0;j<4;j++) {
@@ -385,7 +392,7 @@ export function stockSkin(mesh, g, carry=false, record=null) {
     if (a>=0 && b>=0 && c>=0 && a!==b && b!==c && c!==a) tri.push(a,b,c);
   }
   if (!tri.length) return null;
-  smooth(pos,tri,2);
+  smooth(pos,tri,2,seat);
   const raw=new THREE.BufferGeometry();
   raw.setIndex(tri);
   raw.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
@@ -393,10 +400,10 @@ export function stockSkin(mesh, g, carry=false, record=null) {
   raw.setAttribute('faceDir',new THREE.Float32BufferAttribute(norm,3));
   raw.computeVertexNormals();
   const result=curvedMesh(raw,2);
-  smooth(result.attributes.position.array,result.index.array,4);
-  fingertip(result,mesh);
-  smooth(result.attributes.position.array,result.index.array,2);
-  restore(result,raw);
+  smooth(result.attributes.position.array,result.index.array,4,seat);
+  fingertip(result,mesh,seat);
+  smooth(result.attributes.position.array,result.index.array,2,seat);
+  restore(result,raw,seat);
   result.computeVertexNormals();
   record?.(index,result);
   if (raw!==result) raw.dispose();
@@ -405,7 +412,7 @@ export function stockSkin(mesh, g, carry=false, record=null) {
 
 // The Sniper's real skin ends in two 40-edge open rings just inside
 // the smock. Sew each ring into a turned cuff, gathered at the elbow.
-function sleeves(g) {
+function sleeves(g,fit) {
   const P=g.attributes.position, I=g.index.array;
   const index=Array.from(I), pos=Array.from(P.array);
   const rest=Array.from(g.attributes.cloth.array), norm=Array.from(g.attributes.faceDir.array);
@@ -415,11 +422,11 @@ function sleeves(g) {
     if (!edges.delete(k)) edges.set(k,[a,b]);
   }
   const open=new Map(edges.values());
-  for (const side of ['l','r']) {
-    const left=side==='l', {axis,wrist}=arm(side);
+  for (const side of (fit?.one ? ['r'] : ['l','r'])) {
+    const left=side==='l', {axis,wrist}=arm(side,false,fit);
     const u=v(0,1,0).cross(axis).normalize(), w=axis.clone().cross(u);
     const centre=wrist.clone().addScaledVector(u,left?1:-5).addScaledVector(w,4);
-    const start=[...open.keys()].find(i=>(P.getZ(i)>130)===left);
+    const start=[...open.keys()].find(i=>(fit ? g.attributes.cloth.getX(i)>0 : P.getZ(i)>130)===left);
     if (start==null) return null;
     const lip=[];
     let a=start;
@@ -486,12 +493,29 @@ function sleeves(g) {
   return out;
 }
 
-export function makeSightHands(mesh) {
+// The stock rests near the shoulder in this view. Let the elbow trail
+// the trigger hand and uncompress the heel of the palm. Preserve the
+// fitted fingers, thumb and support grip, and the separate field rig.
+const shoulder = {
+  grasp(side) {
+    const hold=grasp(side);
+    if (side==='r') hold.wrist.set(-64,-12,-149);
+    return hold;
+  },
+  elbow:side=>side==='l' ? v(138,-265,56) : v(-207,-87,-365)
+};
+
+export function makeEyeHands(mesh,fit=shoulder) {
   const g=mesh && (peopleCurves.active.get(mesh) ?? mesh.geometry);
   if (!g?.attributes?._mask || !mesh.skeleton || !g.index) return null;
-  const bare=stockSkin(mesh,g);
+  const bare=stockSkin(mesh,g,false,null,fit);
   if (!bare) return null;
-  const fit=sleeves(bare);
+  const hands=sleeves(bare,fit);
   bare.dispose();
-  return displaySightHands(mesh,fit);
+  return hands;
+}
+
+export function makeSightHands(mesh) {
+  const fit=makeEyeHands(mesh);
+  return fit && displaySightHands(mesh,fit);
 }
