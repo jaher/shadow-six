@@ -309,10 +309,10 @@ export class Unit extends Entity {
   /** moveTo's own work: plan (round the fires: _planPath) and set off. */
   _moveTo(x, z, { run = false, onArrive = null, bare = false } = {}) {
     if (!this.alive || !this.world || IMMOBILE_STATES.has(this.state) || this.buried) return false;
-    // from the path track: a dodging walker keeps its lane (avoidance.js), so re-paths do not shift the route
-    // (halfway up / down a ladder: planned from its end, which he climbs on to first; halfway over a wall on a climb
-    // link the same: he finishes the climb from where he hangs)
-    let path = this._onLadder() ? this._planFromLadder(x, z, bare) : this._onClimb() ? this._planFromClimb(x, z, bare) : this._planPath(x, z, null, bare);
+    // Plan from the path track, keeping any avoidance lane. While crossing, the grid cell below
+    // can be a wall, void or another floor. Finish this leg and plan from its landing instead.
+    const leg = this._crossing() || (this._onClimb() && this._climb.wp);
+    let path = leg ? this._planFromLanding(leg, x, z, bare) : this._planPath(x, z, null, bare);
     if (!path) return false;
     path = railPath(this, path, { x, z }); // (up / down a stair head-on, its middle between the rails: user 2026-10-11)
     this._bodyBlockT = 0;
@@ -321,7 +321,7 @@ export class Unit extends Entity {
     this._settled = false;
     this._settleHeading = null;
     this.path = path;
-    this.pathIndex = path.length > 1 && path[0] !== this._ladder?.wp && path[0] !== this._climb?.wp ? 1 : 0;
+    this.pathIndex = path.length > 1 && path[0] !== leg ? 1 : 0;
     this.moveTarget = path[path.length - 1];
     this.moveMode = run && this.stance === 'stand' ? 'run' : 'walk';
     this._onArrive = onArrive;
@@ -338,7 +338,7 @@ export class Unit extends Entity {
    */
   steerTo(x, z) {
     if (!this.alive || !this.world || IMMOBILE_STATES.has(this.state) || this.buried) return false;
-    if (this._onLadder()) return true; // (he climbs on to the ladder's end first)
+    if (this._crossing()) return true; // finish the crossing before following a formation slot
     const p = this.path;
     if (p && p.length === 1 && p[0].steer) { p[0].x = x; p[0].z = z; this.pathIndex = 0; return true; }
     this._bodyBlockT = 0;
@@ -361,7 +361,7 @@ export class Unit extends Entity {
    */
   walkStraight(x, z, { run = false, onArrive = null } = {}) {
     if (!this.alive || !this.world || IMMOBILE_STATES.has(this.state) || this.buried) return false;
-    if (this._onLadder()) return false;
+    if (this._crossing()) return false;
     this._bodyBlockT = 0;
     this._bodyProg = null;
     this._settled = false;
@@ -388,31 +388,24 @@ export class Unit extends Entity {
     return false;
   }
 
-  /** Is he halfway up / down a ladder (entities/stair-walk.js)? */
-  _onLadder() { const L = this._ladder; return !!(L && this.path?.[this.pathIndex] === L.wp); }
-
-  /** A path to (x, z) that first climbs on to the end of the ladder he is on (moveTo mid-ladder). */
-  _planFromLadder(x, z, bare = false) {
-    const L = this._ladder, at = { x: this.x, z: this.z, y: this.y };
-    this.x = L.wp.x; this.z = L.wp.z; this.y = L.wp.y ?? this.y;
-    let p;
-    try { p = this._planPath(x, z, null, bare); } finally { this.x = at.x; this.z = at.z; this.y = at.y; }
-    return p ? [L.wp, ...p.slice(1)] : null;
+  /** Current ladder, stair or plank waypoint. A ramp made of ordinary walkable cells can still stop anywhere. */
+  _crossing() {
+    const wp = this.path?.[this.pathIndex];
+    return wp && (wp === this._ladder?.wp || wp.link?.walk) ? wp : null;
   }
 
   /** Is he halfway over a wall on a climb link (the GB's climb: `_climb`, placement.climbTrack)? */
   _onClimb() { const C = this._climb; return !!(C && this.path?.[this.pathIndex] === C.wp); }
 
-  /**
-   * A path to (x, z) that first finishes the climb he is on (moveTo while hanging on a wall: the dossier's "stop
-   * mid-climb and wait"): planned from the link's far end, the climb kept (it goes on from his height).
-   */
-  _planFromClimb(x, z, bare = false) {
-    const C = this._climb, at = { x: this.x, z: this.z, y: this.y };
-    this.x = C.wp.x; this.z = C.wp.z; this.y = C.wp.y ?? this.y;
+  /** Reuse the waypoint itself so a ladder or climb keeps its progress across a change of orders. */
+  _planFromLanding(wp, x, z, bare) {
+    // Searching again for this very landing can snap to the adjoining ground cell.
+    if (wp.x === x && wp.z === z) return [wp];
+    const at = { x: this.x, z: this.z, y: this.y };
+    this.x = wp.x; this.z = wp.z; this.y = wp.y ?? this.y;
     let p;
-    try { p = this._planPath(x, z, null, bare); } finally { this.x = at.x; this.z = at.z; this.y = at.y; }
-    return p ? [C.wp, ...p.slice(1)] : null;
+    try { p = this._planPath(x, z, wp, bare); } finally { this.x = at.x; this.z = at.z; this.y = at.y; }
+    return p ? [wp, ...p.slice(1)] : null;
   }
 
   /** Where he is on his path track (position minus the avoidance lane and corner curve): route progress. */
@@ -536,12 +529,12 @@ export class Unit extends Entity {
     return q;
   }
 
-  /** Stop moving (keeps stance). Halfway up / down a ladder he climbs on to its end first (art/ladder-climb.js). */
+  /** Stop moving (keeps stance). On a ladder, stair link or plank he reaches firm ground first. */
   stop() {
     this._bakeLane();
-    const L = this._ladder;
-    if (L && this.alive && this.path?.[this.pathIndex] === L.wp) { // (not hanging off it in mid-air)
-      this.path = [L.wp]; this.pathIndex = 0; this.moveTarget = L.wp; this._onArrive = null;
+    const leg = this._crossing();
+    if (leg && this.alive) {
+      this.path = [leg]; this.pathIndex = 0; this.moveTarget = leg; this._onArrive = null;
       return;
     }
     this._ladder = null;
@@ -891,7 +884,16 @@ export class Unit extends Entity {
   syncTransform(alpha = 1) {
     const o = this.object3d, w = this.world;
     const ground = this.vehicle || this._ladder || this._climb || this.underwater ? w?.groundY : (w?.drawGroundY ?? w?.groundY);
-    super.syncTransform(alpha, ground);
+    // Halfway up a ladder the ground column underneath can switch floors. At
+    // Valhalla HQ this added the whole 13 m terrace to an already elevated
+    // character. Carry only the relief at the two ends, in both directions.
+    const rail = this._ladder;
+    super.syncTransform(alpha, rail ? null : ground);
+    if (rail && o && ground) {
+      const { foot, top } = rail;
+      const t = Math.max(0, Math.min(1, (o.position.y - foot.y) / Math.max(1e-6, top.y - foot.y)));
+      o.position.y += (1 - t) * ground.call(w, foot.x, foot.z) + t * ground.call(w, top.x, top.z);
+    }
     if (o && this._pitched) { o.rotation.x = 0; this._pitched = false; }
     // Some hills have stepped navigation heights. Follow the
     // visible grade at the interpolated position, including on a paused
@@ -1329,7 +1331,9 @@ export class Unit extends Entity {
     // squad follower steered at a slot 2 mm past the E crest stair's landing dropped 7 m onto the ground in front of
     // the dam. The step is undone; a goal that lies in it counts as reached.
     const nw = w?.grid?.noWalk;
-    if (nw && !climbing) {
+    // A stair link can pass above a no-walk footprint (M06 west ruin). Only a traversing
+    // unit owns the tread. Approaches and walkers beside the stair still test the floor.
+    if (nw && !climbing && this.path?.[this.pathIndex]?.link?.walk !== 'stairs') {
       const g = w.grid;
       if (noWalkAt(g, nw, this.x, this.z) && !noWalkAt(g, nw, x0, z0)) {
         this.x = x0; this.z = z0;

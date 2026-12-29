@@ -58,6 +58,25 @@ Before adding a pass, identify the defect in a matched pair and check the [imple
 - Evaluate subsurface scattering in skin, ears and nose, PBR roughness and oil, pore normals, sweat, dirt, wetness, wound decals, curvature maps, crease AO, contact shadows, rim and fill. Check wrinkle maps and blendshapes, FACS facial rig, lip sync, teeth, tongue and mouth cavity. Review corneal refraction, iris parallax, wet tear line, lashes, eye saccades and blinking, hair cards, Kajiya–Kay or Marschner anisotropy, brows, stubble and beards.
 - Test skeleton and IK/FK, foot IK, hand and finger IK on real grips, muscle and pose-space correctives, skin sliding, breathing and idle micro-motion, cloth simulation, secondary motion, fabric PBR weave, sheen and fuzz, leather and metal kit, ragdoll and hit reactions. Verify placement through transitions at both detail budgets and in tactical, shoulder and close views. Record what remains open.
 
+### Body contact and crossings
+
+- Check support at the sole, toe, knee, elbow, pack and fallen body in profile through each weight transfer. Include level ground, steep and cross slopes, individual risers, ledges, debris and shores. Check held frames, idle turns, animation transitions and movement in both directions. Shadows cannot stand in for physical contact.
+- Inspect clothing at every detail level through a full pose cycle. Check the whole silhouette, cuff inside the boot, ankle bend, sling, pack and collar. Reject skin or cloth breaking through another layer, hovering straps, pointed hems, stretched fabric, broken shading, coplanar flicker and holes in motion. Keep the failed angle beside the fix.
+- Test guards responding to sounds, taking a new order and stopping on the way to a ladder. Keep the approach outside solid walls. Check bodies and equipment against the visible masonry as well as the navigation grid. Verify that each entrance is reachable without walking through cover.
+
+### Eight reviews for vehicles and props
+
+Use the [OnMars3D workflow brief](https://x.com/OnMars3D/status/2137672046108680588) and [production guide](https://onmars3d.ai/ai-3d-workflow) as a reference for tanks, trucks, boats, rafts, weapons, crates, barrels, fences and architectural details. Record the defect, comparison view and decision at each review. Keep rejected trials local and carry player feedback into the next round.
+
+1. Check period references, silhouette and dimensions beside a person. Reuse suitable Higgsfield studies.
+2. Split the model into named, replaceable parts with pivots, attachment points and clearance for motion.
+3. Inspect the cage and wireframe. Use clean quad flow on curved and deforming parts. Retopologize scans, check normals and bevel radii, then inspect the final triangles.
+4. Inspect an unwrapped checker in the browser. Aim for 10–15 px/cm on close materials. Measure actual density, distortion, seams, padding and mip bleed. Use shared repeating detail when a full atlas at that density is too large.
+5. Review PBR channels together and separately under moving light. Align wear, cavities and roughness to the same geometry. Record color spaces, atlas layout, compression and bytes.
+6. Exercise rigs, attachments, contacts, steering, recoil and damage through their full range. Check both intact and broken assemblies.
+7. Inspect browser topology, UVs and materials in motion at tactical, shoulder and close distances. Measure level transitions, shadows, draw cost, frame time and memory on desktop and fold.
+8. Compare matched views with the control and reference in the council review. Keep the best verified build and log remaining defects. Recheck collision, solutions and deployment before closing the entry.
+
 ## Overnight hyperrealism council loop
 
 OVERNIGHT-COUNCIL-20261229-0833 • [Prompt credited to Justin Ankrom](https://x.com/jankrom123/status/2137807115720765486)

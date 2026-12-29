@@ -3434,3 +3434,24 @@ Scores out of ten follow the [council instructions](../AGENTS.md#overnight-hyper
 | Direction A | 3 | 4 | 5 | 4 | 4 | 4 | 3 | 3 | — | 4 | 6 | 5 | 4 | 4 |
 | Direction B | 3 | 4 | 5 | 4 | 4 | 4 | 4 | 3 | — | 4 | 6 | 5 | 4 | 4 |
 | Direction C | 3 | 4 | 5 | 4 | 4 | 4 | 4 | 3 | 3 | 4 | 6 | 5 | 4 | 4 |
+
+## 2026-12-29 · Valhalla parapets, ladders and interrupted crossings (master)
+
+- **Reproduction.** A pistol report at (47.5, 36) sent e67 through the castle parapet. A stop followed by a new order on P_wg dropped e10 seven metres. The HQ climber put a leg through the coping. A guard could also start searching on the wrong floor if the ladder was shorter in plan than his arrival radius.
+- **Repair.** Match seventeen raised movement masks to the stone, leave the church passage clear and preserve the correct approach at stair rails. Finish a crossing before a stop or retarget takes effect. Wait for the far landing before searching. Include the thin projecting course in the handover over the top and interpolate the relief at the two ends of a ladder. At HQ the model origin briefly gained the whole terrace height. The posed hips already compensated for it, but the guard vanished at step 790. The final height fix restores his visibility. The largest root step fell from 13.503 to 0.057 m at 20 Hz. The [field ledger](asset-ledger.md#valhalla-crossings--pass-68) records the cases and limits.
+- **Playback.** Retake the approach, lure and return from reachable ground in M21. Leave a refused tank shot until the next firing position. In the recorded browser run this saves 360 ticks of retries against the same target. Firefox and Chromium agreed on all 420,830 ticks and 45 checkpoint times, 0 detections and 0 exposures. In the independent solver the same objectives and checkpoint names survive, ending at 7,014.93 s against 7,022.33 s. The scripted blast alarm still starts at 6,829.2 s. The Driver now runs over six more enemy reinforcements in the tank. Live destruction updates headroom in the browser, so the saved controls and independent solver have separate checks.
+- **Scope.** 390 directed movement trials passed. 4,156 sampled poses against the HQ, inner and range masonry had no skin crossings. 41 focused stair and wall tests passed. Require the complete local gate, all 18 browser navigation measurements, 30 wins plus E06 Easy at 0/0, gameplay checks and both hosted workflows. Previous release 232ac53f passed CI 52478135731 and Pages 52478135612. Higgsfield remained at 976.33 credits. No new source art.
+- **Cost and limits.** On DGX1 Low at 1280 × 720, moving stair median and p95 including readback went from 12.8 / 17.7 to 12.5 / 16.9 ms. Held angles rose from 12.30 to 13.15 ms. An early 198 ms spike, hand release over the parapet, a return turn and strong decoy distortion remain open. Keep the route repair. The following scores cover the control, first corrections and revised climb and step in that order. No audio was recorded.
+
+| Reviewer and trial | Realism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Speed | Impact |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Camera A | 2 | 3 | 4 | 4 | 4 | 3 | 2 | 1 | — | 2 | 3 | 5 | 5 | 2 |
+| Camera B | 3 | 4 | 4 | 4 | 4 | 3 | 3 | 3 | — | 3 | 5 | 5 | 5 | 3 |
+| Camera C | 4 | 5 | 4 | 4 | 4 | 3 | 4 | 5 | — | 4 | 6 | 5 | 5 | 4 |
+| Motion A | 3 | 4 | 4 | 4 | 5 | 2 | 2 | 1 | — | 2 | 3 | 5 | 6 | 3 |
+| Motion B | 3 | 4 | 4 | 4 | 5 | 2 | 3 | 3 | — | 3 | 5 | 5 | 6 | 3 |
+| Motion C | 3 | 4 | 4 | 4 | 5 | 2 | 4 | 5 | — | 4 | 6 | 5 | 6 | 4 |
+| Direction A | 2 | 3 | 4 | 3 | 4 | 1 | 2 | 1 | — | 2 | 3 | 4 | 5 | 2 |
+| Direction B | 2 | 3 | 4 | 3 | 4 | 1 | 2 | 2 | — | 2 | 4 | 4 | 5 | 2 |
+| Direction C | 2 | 3 | 4 | 3 | 4 | 1 | 3 | 3 | — | 3 | 5 | 4 | 5 | 3 |
+| Direction D, with HQ height fix | 2 | 3 | 4 | 3 | 4 | 1 | 4 | 3 | — | 4 | 6 | 4 | 5 | 3 |

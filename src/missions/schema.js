@@ -192,9 +192,10 @@ export function validateMission(def) {
     else t.do.forEach((a, k) => { if (!ACTION_VERBS.some((v) => a && a[v] !== undefined)) E(`triggers[${i}].do[${k}] unknown action`); });
   });
   if (def.script !== undefined && typeof def.script !== 'function') E('script must be a function (world, director)');
-  // `noWalk`: [{id?, points}] polygons nobody walks, wades or swims in (map-builder stamps their ground-level cells)
+  // `noWalk` polygons block the specified level, or the ground if omitted.
   if (def.noWalk !== undefined && !Array.isArray(def.noWalk)) E('noWalk must be an array of {id?, points}');
   arr(def.noWalk).forEach((n, i) => {
+    if (n?.level !== undefined && !Number.isFinite(n.level)) E(`noWalk[${i}].level needs a walking height`);
     if (!Array.isArray(n?.points) || n.points.length < 3 || !n.points.every((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]))) E(`noWalk[${i}] needs points: [[x, z], …] (3+)`);
   });
   const ex = def.extraction;

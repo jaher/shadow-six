@@ -14,6 +14,10 @@
 import { test, assert, near } from './lib.mjs';
 import { loadGrid } from './mission-check.mjs';
 import { getMission } from '../../src/missions/index.js';
+import { Unit } from '../../src/entities/unit.js';
+import { Enemy } from '../../src/entities/enemy.js';
+import { unitFlight } from '../../src/entities/stair-walk.js';
+import { findPath } from '../../src/world/pathfinding.js';
 import { Commando } from '../../src/entities/commando.js';
 import { Entity } from '../../src/entities/entity.js';
 import { stairTopAt, stairTreads } from '../../src/art/dam-stairs.js';
@@ -269,6 +273,56 @@ test('ladders: a new order halfway up is taken from the ladder\'s end (no hangin
   w.remove(c); w.flushRemovals?.();
 });
 
+test('Valhalla stairs: guard routes respect the crenellations and keep the church passage', () => {
+  const { grid } = world('m21');
+  for (const [x, z] of [[51, 31.75], [66, 14.25], [64.25, 63.25]]) {
+    assert.ok(!grid.walkableAt(x, z), `blocked behind the coping at ${x}, ${z}`);
+  }
+  const path = findPath(grid, 102.25, 41.75, 113.25, 50.75, { role: 'enemy', noLinks: true, noWalkLinks: true });
+  assert.ok(path && path.length, 'S_ne1 to S_e without descending to the yard');
+});
+
+test('Valhalla stairs: the idle gait still sees the first stone after the last waypoint clears', () => {
+  const { world: w } = world('m21');
+  const u = { world: w, x: 47.5, z: 36, y: 7 };
+  assert.equal(unitFlight(u, 1, 0.15, true)?.f.id, 'S_n3');
+  assert.equal(unitFlight(u, 1), null, 'no stair speed modifier on the paving');
+});
+
+test('Valhalla stairs: a guard finishes the crossing before a stop or a new investigation', () => {
+  const { world: w, grid } = world('m21');
+  for (const name of ['S_n3', 'P_wg', 'L_in']) {
+    const id = w.ladders.find((l) => l.id === name).linkId;
+    const L = grid.links.find((l) => l.id === id);
+    for (const [a, b] of [[L.a, L.b], [L.b, L.a]]) for (const action of ['stop', 'reverse', 'investigate']) {
+      const why = `${name} ${a === L.a ? 'up' : 'down'} ${action}`;
+      const e = new Enemy({ ...a, soldierType: 'soldier', flags: { investigates: true } });
+      e.world = w; e.onAdded(w); e.y = a.y;
+      const brain = e.brain;
+      if (action === 'investigate') brain._startInvestigate(b.x, b.z);
+      else brain._go(b.x, b.z, 1.8);
+      assert.equal(e.path?.[e.pathIndex]?.link?.id, id, why);
+      let changed = false, landed = false;
+      for (let i = 0; i < 1800 && e.path; i++) {
+        const { x, y, z } = e;
+        if (action === 'investigate') brain._investigate();
+        else if (!changed && Math.hypot(x - a.x, z - a.z) > 0.42 * Math.hypot(b.x - a.x, b.z - a.z)) {
+          if (action === 'reverse') brain._go(a.x, a.z, 1.8);
+          else e.stop();
+          changed = true;
+        }
+        // Advance locomotion alone so a patrol or a new sound can't replace the test order.
+        Unit.prototype.update.call(e, 1 / 60);
+        assert.ok(Math.hypot(e.x - x, e.z - z) < 0.16 && Math.abs(e.y - y) < 0.16, `${why} discontinuous step ${i}`);
+        if (Math.hypot(e.x - b.x, e.z - b.z, e.y - b.y) < 0.16) landed = true;
+      }
+      assert.ok(landed && (changed || action === 'investigate'), why);
+      const goal = action === 'reverse' ? a : b;
+      assert.ok(Math.hypot(e.x - goal.x, e.z - goal.z, e.y - goal.y) < 0.16, why);
+    }
+  }
+});
+
 test('ladder climb: hands and feet take turns, two rungs a move — the right foot with the left hand, then the other pair', () => {
   let prev = rungPairs(0);
   assert.deepEqual(prev, { a: 0, b: 0 });
@@ -325,4 +379,26 @@ test('damFlights: a stair that climbs from a raised level (`floor`, an e02 salit
   const a = damFlights({ points: [[0, 0], [0, -6]], width: 1.6, y0: 0, y1: 3 })[0], b = damFlights({ points: [[0, 0], [0, -6]], width: 1.6, y0: 0, y1: 3, floor: 0 })[0];
   assert.deepEqual(b.risers, a.risers);
   assert.deepEqual(b.levels, a.levels);
+});
+
+test('ladder render height follows both ends across a raised terrace, including between ticks', () => {
+  const u = new Enemy({ x: 25.1, z: 62, soldierType: 'soldier' });
+  const foot = { x: 25.1, y: 14, z: 63.5 }, top = { x: 25.1, y: 18, z: 60.5 };
+  // The cell behind the rungs returns the full terrace, not boot relief.
+  u.world = { groundY: (x, z) => z === foot.z ? 0.04 : z === top.z ? 0.12 : 13.6 };
+  for (const dir of [1, -1]) {
+    u._ladder = { foot, top, up: dir > 0 };
+    u.prevZ = 62 + dir * 0.03;
+    u.z = 62 - dir * 0.03;
+    u.prevY = 16 - dir * 0.04;
+    u.y = 16 + dir * 0.04;
+    for (const alpha of [0, 0.25, 0.5, 1]) {
+      u.syncTransform(alpha);
+      const y = u.prevY + (u.y - u.prevY) * alpha;
+      near(u.object3d.position.y, y + 0.04 + (y - foot.y) * 0.02, 1e-6, 'no second terrace');
+    }
+  }
+  u._ladder = null;
+  u.syncTransform(1);
+  near(u.object3d.position.y, u.y + 13.6, 1e-6, 'ordinary foot placement restored');
 });

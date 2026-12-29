@@ -562,7 +562,10 @@ async function gunOn(D, tank, pick, label) {
       .sort((a, b) => Math.hypot(a.x - tank.x, a.z - tank.z) - Math.hypot(b.x - tank.x, b.z - tank.z))[0];
     if (!e) return true;
     if (!since.has(e)) since.set(e, D.t);
-    try { D.ability('driver', 'vehicleFire', e); } catch { /* reloading, or no line */ }
+    // A rejected shot leaves the tank idle. With no change in position,
+    // probing the same guard 60 more times holds up the escape for six
+    // seconds. Reassess him from the next firing position instead.
+    try { D.ability('driver', 'vehicleFire', e); } catch { since.set(e, -Infinity); }
     return false;
   }, 600, `the men ${label} shot from the tank`);
 }
@@ -949,7 +952,8 @@ const S_NW1_TOP = [55.6, 50], S_NW1_FOOT = [60.6, 50], S_GW_TOP = [62, 61.6]; //
 /** S_n3 (T_nw <-> T_n, the N range roof): its foot on T_nw, its head on T_n */
 const S_N3_FOOT = [47.5, 36.5], S_N3_TOP = [47.5, 31.6], NW_WAIT = [42, 42];
 /** where the GB lies on the N range roof for e67; behind e67's W halt (he looks S); the Sniper's spot for e66 on T_wb */
-const LURK67 = [66, 14.8], E67_BACK = [59.8, 23.4], SNIPE66 = [57.5, 44];
+// Leave a body width behind the north coping when turning to face the patrol.
+const LURK67 = [66, 15.22], E67_BACK = [59.8, 23.4], SNIPE66 = [57.5, 44];
 /**
  * the way round the castle's S side, far out in the fields (from the E group's rocks to the SW; E of what the game
  * draws at (11-18, 137-144) in the meadow's SW corner: the headless grid has none of the library meshes)
@@ -1043,7 +1047,7 @@ const E_CORR_N = [72.5, 80.5];
 /** the W quarter's stairs (S_gw, re-routed into the yard by the inner gatehouse, user 2026-11-15): its foot, its head */
 const S_GW_UP = [[62, 68], [62, 62.1]], S_GW_FOOT = [62, 68];
 /** the decoy at the gatehouse roof's W corner (only e29 at his E halt hears it) */
-const DECOY_R = [64.06, 65.06];
+const DECOY_R = [65.25, 65.45];
 /** where he lies in the yard, W of the stairs (behind e32's back; a crawler there is beyond every other near band) */
 const YARD_LIE = [58.6, 64.6];
 /**
@@ -1265,18 +1269,14 @@ export const STAGES = [
       await D.path('greenberet', [[50, 60], S_NW1_TOP], { tol: 0.4, max: 40 });
       D.order('greenberet', { type: 'move', x: S_NW1_FOOT[0], z: S_NW1_FOOT[1] });
       await D.until(() => !gb.path && !gb.isMoving && Math.abs((gb.y || 0) - 4) < 0.3, 30, 'GB down on the W bastion terrace');
-      await D.path('greenberet', [[61, 56], [64, 63], S_GW_TOP], { tol: 0.4, max: 40 });
+      await D.path('greenberet', [[61, 56], [63.25, 60.7], S_GW_TOP], { tol: 0.4, max: 40 });
       D.checkpoint('E1 the Green Beret crosses to the head of the west quarter\'s stairs');
     }],
     ['E2', async (D) => {
-      // the decoy on the gatehouse roof's W corner: of all the quarter only e29, at the E end of his beat, is near
-      // enough to hear it (e32 at the stairs' foot is a stride beyond its reach); the Green Beret lies on the W
-      // bastion terrace NE of it, too far off the way e29 will come up the stairs for him to make out a man lying down
-      // (a stride either way and e32 hears it too, or e29 does not; and where e29 halts to stare at it, two metres short
-      // on his way from the stairs, is a matter of a hand's breadth: dropped in the roof's very corner, against the
-      // parapet, he stops on the roof's E side facing NW, his back to the way along the bastion's E edge; a hand's
-      // breadth E or N of it he stops by the stairs facing N, and that way runs at the edge of his sight. So the drop
-      // is checked, and taken up and set again)
+      // Clear the west parapet, come up behind the decoy facing west.
+      // This drop is 13.38 m from e29 at his east halt, 13.72 m from
+      // e32. Check the exact landing and where e29 will stop and look
+      // before leaving the roof. His sight must miss the way back.
       const gb = D.c('greenberet'), e29 = D.get('e29'), E_HALT = [57.7, 76.5], E32_AT = [61, 78.5];
       // (he sets it down on his feet, a pace E of the spot, having stepped up to it facing W: lying beside the parapet a
       // man lies along it, and the decoy would go down a pace N of him)
@@ -1304,7 +1304,7 @@ export const STAGES = [
         if (k >= 5) throw new Error('decoy: no good drop');
         // (where it fell short of the spot, that much the other way; on the spot itself, a hand's breadth further in)
         const off = Math.hypot(DECOY_R[0] - dc.x, DECOY_R[1] - dc.z) < 0.04 ? [-0.05, 0.03] : [DECOY_R[0] - dc.x, DECOY_R[1] - dc.z];
-        stand[0] = Math.min(64.9, Math.max(64.3, stand[0] + off[0])); stand[1] = Math.min(65.25, Math.max(64.9, stand[1] + off[1]));
+        stand[0] = Math.min(65.67, Math.max(65.43, stand[0] + off[0])); stand[1] = Math.min(65.54, Math.max(65.3, stand[1] + off[1]));
         D.ability('greenberet', 'hand', dc);
         await D.until(() => gb.has?.('decoy'), 20, 'decoy taken up');
         await D.idle('greenberet', 3);

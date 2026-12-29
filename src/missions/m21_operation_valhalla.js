@@ -33,6 +33,7 @@
 
 import { plateauWalkways, rectPoly } from './scripts/m05.js';
 import { m21Script } from './scripts/m21.js';
+import { rampartFootprints } from './scripts/m21-art.js';
 import { joinStructures } from './schema.js';
 import { M21_DRESSING, M21_DRESSING_JOINS } from '../art/m21-dressing.js';
 import { churchFootprint } from '../art/m21-church.js';
@@ -810,6 +811,7 @@ export default {
   barracks: BARRACKS,
   climbLinks: CLIMBS,
   ladders: LADDERS,
+  noWalk: rampartFootprints(LEVELS, LADDERS),
   triplines: [],
   objectives: [
     { id: 'o1', text: 'Blow up the headquarters', type: 'destroy', targets: ['hq'], required: true },

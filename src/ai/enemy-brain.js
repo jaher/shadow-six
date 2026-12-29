@@ -1430,7 +1430,10 @@ export class EnemyBrain {
       return;
     }
     if (this.phase === 'go') {
-      if (this._dist(g) <= I.arrive || !e.isMoving || this._nearFire()) {
+      // A short ladder can put the far landing inside the horizontal arrival radius
+      // before the first rung. Wait until he stands on the target side to look round.
+      const crossing = e.path?.[e.pathIndex]?.link?.kind === 'ladder';
+      if ((!crossing && this._dist(g) <= I.arrive) || !e.isMoving || this._nearFire()) {
         e.stop();
         this.phase = 'look';
         this.pt = 0;

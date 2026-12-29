@@ -386,7 +386,8 @@ export function missionWayPoints(mission, interactables = []) {
 /**
  * Ground-level cells of a `noWalk` polygon: cell centre inside, not a deck (bridge) cell, not raised (a stair's treads,
  * a roof: elev > 0.3) and not on or beside a ramp's run (`keepRamp` m, default 0.25), so the walks above and beside
- * the area stay open. @returns {number[]} cell indices
+ * the area stay open. With a named walking level, block that floor alone (M21's
+ * parapets). The streets below and sight lines stay intact. @returns {number[]} cell indices
  */
 export function noWalkCells(grid, area) {
   const pts = area?.points;
@@ -398,7 +399,8 @@ export function noWalkCells(grid, area) {
   for (let j = Math.max(0, Math.floor(z0 / c)); j <= Math.min(grid.rows - 1, Math.floor(z1 / c)); j++) {
     for (let i = Math.max(0, Math.floor(x0 / c)); i <= Math.min(grid.cols - 1, Math.floor(x1 / c)); i++) {
       const x = (i + 0.5) * c, z = (j + 0.5) * c, k = grid.idx(i, j);
-      if (!pointInPolygon(x, z, pts) || grid.bridge[k] || grid.elev[k] > 0.3) continue;
+      if (!pointInPolygon(x, z, pts) || grid.bridge[k]) continue;
+      if (area.level == null ? grid.elev[k] > 0.3 : Math.abs(grid.elev[k] - area.level) > 0.05) continue;
       if (grid.ramps && grid.nearRamp(x, z, m)) continue;
       out.push(k);
     }
@@ -424,6 +426,28 @@ export function stampNoWalk(grid, areas) {
     n += cells.length;
   }
   return n;
+}
+
+// A no-walk strip on a roof is a barrier at that level. The clearance
+// passes project several storeys onto a single connectivity map. Including
+// the parapet in that map can cause them to open a way through the ground
+// floor below. Omit just those counts while fitting margins. The real grid
+// stays blocked throughout, including across yields and later re-stamps.
+function clearanceBlocks(grid) {
+  let counts;
+  if (grid.noWalk) for (const [key, cells] of grid._navStamps) {
+    if (!key.startsWith('nowalk:')) continue;
+    for (const k of cells) if (grid.elev[k] > 0.3) {
+      counts ??= grid.navBlock.slice();
+      counts[k]--;
+    }
+  }
+  return counts ?? grid.navBlock;
+}
+
+function clearancePieces(grid) {
+  const navBlock = clearanceBlocks(grid);
+  return walkPiecesG(navBlock === grid.navBlock ? grid : Object.assign(Object.create(grid), { navBlock }));
 }
 
 /** Keep radius (m) around a climb / ladder end: its own cell stays open, the wall beside it still blocks. */
@@ -702,7 +726,7 @@ export function* stampVisualNavG(world, built, points = []) {
   // other's railings, and the boat could not be reached from the plateau)
   const decks = grid.deckWays !== true ? [] : [...(grid._navStamps || [])].filter(([key]) => key.startsWith('deck:')).map(([key, set]) => ({ key, levels: [new Set(set), new Set()] }));
   for (const st of decks) grid.navStamp(st.key, []);
-  const labels0 = yield* walkPiecesG(grid), stamps = [];
+  const labels0 = yield* clearancePieces(grid), stamps = [];
   for (const st of decks) { grid.navStamp(st.key, st.levels[0]); stamps.push(st); }
   // (door approaches of the assets' real doors and link ends; a layout's guessed door side is no way point)
   const realDoors = [...(world.structureDoors?.values?.() || [])];
@@ -935,7 +959,7 @@ export function* keepWaysG(grid, labels0, ways, stamps) {
   let steps = 0;
   // (a `deckWays` mission may take more rounds: M4's pier stair is the last of its many cuts to be reached)
   for (let round = 0, rounds = grid.deckWays === true ? 32 : 16; round < rounds; round++) {
-    const lab = yield* walkPiecesG(grid), rep = new Map(), cut = [];
+    const lab = yield* clearancePieces(grid), rep = new Map(), cut = [];
     for (const [i, j] of ways) {
       if (!grid.inBounds(i, j)) continue;
       const k = grid.idx(i, j), a = labels0[k], b = lab[k];
@@ -1354,10 +1378,11 @@ export function* stampStandingG(world, built) {
 export function stampWalkClearance(world, keep = []) {
   const grid = world.grid, q = grid.cell / 2, Q = grid.cols * 2;
   if (!grid.solid) return 0;
+  const blocks = clearanceBlocks(grid);
   // (raised decks too — a dam crest, a high bridge: deckCover only sees decks at ground level; not a stair's graded
   // cells, whose hand rails are walk-only footprints already and whose diagonal run a cell less would cut)
   const onRamp = (k) => !!grid.ramps && grid.nearRamp((k % grid.cols + 0.5) * grid.cell, (((k / grid.cols) | 0) + 0.5) * grid.cell, 0);
-  const raised = (k) => grid.elev[k] > 0.3 && grid.block[k] === B.NONE && !grid.navBlock[k] && !onRamp(k);
+  const raised = (k) => grid.elev[k] > 0.3 && grid.block[k] === B.NONE && !blocks[k] && !onRamp(k);
   const keepK = new Set(keep.map(([x, z]) => { const c = grid.worldToCell(x, z); return grid.inBounds(c.i, c.j) ? grid.idx(c.i, c.j) : -1; }));
   const near = (k, m) => {
     const i = k % grid.cols, j = (k / grid.cols) | 0, c = grid.cellCenter(i, j);
@@ -1393,7 +1418,7 @@ export function stampWalkClearance(world, keep = []) {
       for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         if (!grid.inBounds(i + di, j + dj)) continue;
         const nb = grid.idx(i + di, j + dj);
-        if (!piece.has(nb) && grid.block[nb] === B.NONE && !grid.navBlock[nb] && Math.abs(grid.elev[nb] - grid.elev[kk]) <= MAX_STEP) { exits.add(kk); break; }
+        if (!piece.has(nb) && grid.block[nb] === B.NONE && !blocks[nb] && Math.abs(grid.elev[nb] - grid.elev[kk]) <= MAX_STEP) { exits.add(kk); break; }
       }
     }
     const keeps = (kk) => keepK.has(kk) || exits.has(kk);
@@ -2502,7 +2527,7 @@ export function* buildMapGen(world, mission, opts = {}) {
   // placement rule (e) bodies: standing visuals over any walking surface (after the deck-aware ground is known)
   const stampBodies = function* stampBodies(list = built) {
     if (due()) yield;
-    const pieces = yield* walkPiecesG(grid), hr = stampHeadroom(world, built);
+    const pieces = yield* clearancePieces(grid), hr = stampHeadroom(world, built);
     // (never at the price of a way between the mission's points: a lane under low eaves stays a lane)
     if (hr.cells) {
       const st = { key: 'headroom', levels: [new Set(grid._navStamps.get('headroom') || []), new Set()], soft: true };

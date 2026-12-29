@@ -18,12 +18,12 @@ const LOW = new Set(['crawl', 'downed']);
 const smooth = (u) => { const t = Math.min(1, Math.max(0, u)); return t * t * (3 - 2 * t); };
 
 /** The flight a unit walks on now ({f, s, v} of StairField.flightAt; `pad` m past its ends, `side` m beside it), or null. */
-export function unitFlight(u, pad = 0, side = 0.15) {
+export function unitFlight(u, pad = 0, side = 0.15, plant = false) {
   const F = u.world?.grid?.flights;
   if (!F?.size) return null;
   const wp = u.path?.[u.pathIndex];
   const link = wp?.link?.walk === 'stairs' ? wp.link.id : null;
-  return F.flightAtP ? F.flightAtP(u.x, u.z, u.y ?? 0, pad, side, 0.45, link) : F.flightAt(u.x, u.z, u.y ?? 0, { pad, side, link });
+  return F.flightAtP ? F.flightAtP(u.x, u.z, u.y ?? 0, pad, side, 0.45, link, plant) : F.flightAt(u.x, u.z, u.y ?? 0, { pad, side, link });
 }
 
 /**
@@ -419,7 +419,16 @@ export function linkWalkY(u, wp) {
   const g = u.world?.grid;
   if (lk.walk === 'stairs') {
     const f = g?.flights?.ofLink(lk.id);
-    if (f) return lineAt(f, flightLocal(f, u.x, u.z).s);
+    if (f) {
+      const y = lineAt(f, flightLocal(f, u.x, u.z).s);
+      // The nosing line ends one riser above the foot (31 cm at M09's barracks).
+      // Set the descending foot down over the last half stride instead of dropping
+      // the whole body that distance in the single tick when the link releases.
+      if (wp.y === f.yMin && y < f.yMin + 0.8) {
+        return Math.min(y, wp.y + 2 * Math.hypot(wp.x - u.x, wp.z - u.z));
+      }
+      return y;
+    }
   }
   const L = g?.links?.find((l) => l.id === lk.id);
   if (!L) return null;

@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { test, assert, near } from './lib.mjs';
 import { planClimb, holdO, FACE } from '../../src/art/wall-climb.js';
-import { collectParts, local } from '../../src/art/ladder-frame.js';
+import { collectParts, local, measureFrame } from '../../src/art/ladder-frame.js';
 import { ladderSchedule, footLevel, endShift, ladderEndShift, vaults, LADDER } from '../../src/art/ladder-climb.js';
 
 /** A scene of boxes [cx, cy, cz, sx, sy, sz, yawDeg] and its static parts in a box round the origin. */
@@ -137,4 +137,16 @@ test('ladder: a top end against the inner face of the wall over the deck is draw
   assert.ok(sh && sh.z > 0, 'onto the deck');
   near(0.3 + sh.z, 0.4 + LADDER.endIn, 1e-6, `${LADDER.endIn} m clear of the inner face (a stride: he turns and walks off there)`);
   assert.equal(endShift(frame({ s0: 0, top: [0, 1.5], inner: -0.4 }), 'top'), null, 'a top end well on the deck stays');
+});
+
+test('Valhalla ladder: vault the continuous projecting parapet, ignore isolated trim above it', () => {
+  const L = { ...link([0, 3.8, 0], [0, 6.2, 7]), kind: 'ladder' };
+  const wall = [0, 3.5, 6, 10, 7, 2];
+  const stone = [0, 7.5, 5.17, 10, 1, 0.5];
+  const coping = [0, 8.075, 5.17, 10, 0.15, 0.58];
+  const F = measureFrame(L, scene([wall, stone, coping]));
+  near(F.over, 8.15, 0.05);
+  assert.ok(vaults(F));
+  const trim = measureFrame(L, scene([wall, coping]));
+  near(trim.over, 7, 0.05);
 });

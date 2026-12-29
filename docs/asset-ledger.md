@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–67 • 26–29 December 2026
+## Passes 27–68 • 26–29 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -603,6 +603,17 @@ Keep the second fit. The small increase over the first in centre deviation prese
 - The CPU check mirrors the hand deformation on the original and dense surfaces at 180, 60, 30 and 24 Hz. It found no contact faults among 544 sampled transfer poses. All ten intended pads stayed on the stock. The broader 360-sample interruption check found clean contact on the 157 pressure poses, with existing contacts before seating, including thumb, rifle and sleeve. Revisit the rushed upward swing, trigger hand, generic Marine and diver harpoons and pistol grips. The Driver uses a different solver.
 - Movement, damage, detection, kit ownership and mission geometry stay unchanged. Grade all moving hands and their sleeves separately from the held pose.
 
+### Valhalla crossings • pass 68
+
+| Traversal | Evidence | Decision and limits |
+|---|---|---|
+| M21 north castle | The original guard crossed the wall and jumped 1.493 m sideways on the descent. Drawing the rail alone still left a boot in stone. | Stamp the raised wall at its own level. Keep the 29 cm course by the church. A uniform 42 cm obstructed the passage. The rear boot can still lift on the turn. |
+| M21 plank and ladder | A new order midspan displaced e10 to ground level. The HQ wall probe missed the narrow course over the ledge. | Carry the current link to its end before replanning. Check both directions at HQ, the range and the inner wall. On L_hq1 the 13.5 m discontinuity was in the model origin. Measure the posed hips too. A hand still releases early above the wall. |
+| M06, M09, M12, M21 and E05 | 390 crossings through, stopped, redirected, reversed or responding to a sound. Include a raised stair over an inaccessible lower floor and the last barracks riser. | No dropped link, jump or timeout in the scripted set. Across 31 maps, separately check authored and library ladder ends. This does not certify every possible crowd or incident. |
+| M21 connectivity | 931 touched cells at 4, 7 and 10 m, 20 already blocked. All 34 directed links, six church checks and 7,381 previously connected pairs still route. | No changes to visibility, hull, ground or spawn layers. All 785 coordinate orders in the new replay clear the movement mask. |
+
+Proof stays local at `/workspace/graphics-proof/68-ladder/index.html` and `/workspace/zoom-clips/shadow-six-m21-crossings-68.mp4`. The boot in the close view shows cloth through leather. Keep it visible in the controls for the next fit check.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -686,6 +697,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Texture uploads | Reuse existing material library for timing checks. | 0 | 976.33 |
 
 ### Shot rotation
+
+68 follows Valhalla’s stone approaches, plank, ladder, bastion guards and comparison stairs in M06, M09 and M12. Next check e67’s cuffs and shoulder contacts in motion.
 
 67 follows the No. 4 support wrist in M11, M02 and the Driver control in M16. Check packs, trousers and fallen kit next.
 

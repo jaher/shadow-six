@@ -178,9 +178,9 @@ const YAW_RATE = 9;
 /** The ladder's stand spots: o (out of the rung line) of the pelvis at its foot; o of the feet on the deck. */
 function footStandO(F) { const K = kOf(F); return clamp(F.footO, K.standO[0], K.standO[1]) + 0.08; }
 function deckFeetO(F) {
-  let o = clamp(F.topO, -0.7, -0.25);
+  let o = clamp(F.topO, -0.82, -0.25);
   // (clear of a wall's inner face behind the top: a palisade over its walk — he comes down on the walk, not into it)
-  if (F.inner != null) o = Math.min(o, F.inner - LADDER.clearIn + 0.05);
+  if (F.inner != null) o = Math.min(o, F.inner - LADDER.endIn + 0.05);
   // (the link's end a short way on: there, not a step short of it — a walk of a few cm started with the trailing boot
   // back in the parapet behind him, M21's L_in)
   if (F.topO < o && o - F.topO < 0.45) o = F.topO;
@@ -560,12 +560,12 @@ export function ladderClimb(m, dt, guard) {
         const yHi = Math.min(ov + 0.45, yTop + G.ballH + G.ankleRise + 0.93 * G.leg);
         // (on a thick wall — M21's parapets, 0.9 m — only just over its front as the trailing foot leaves the top rung,
         // then on to the seat: at its middle the hip was out of that leg's reach and pulled the foot off the rung)
-        const o38 = Math.max(V.oMid + 0.05, V.oF - 0.15);
-        pelO = keyed([[0, o0], [0.22, 0.32], [0.38, o38], [0.5, V.oMid - 0.05], [0.62, V.oIn - 0.1], [0.8, V.oIn - 0.24], [1, V.oDeck - 0.05]], vu);
+        const o38 = Math.max(V.oMid + 0.1, V.oF - 0.09);
+        pelO = keyed([[0, o0], [0.22, 0.32], [0.38, o38], [0.5, V.oMid + 0.04], [0.62, V.oIn - 0.28], [0.8, V.oIn - 0.43], [1, V.oDeck - 0.05]], vu);
         // (the hip over the wall's front as the trailing foot leaves the top rung: no further than that leg reaches
         // from there — M21's embrasures, the foot pulled off its rung 3-14 cm a moment early)
         const y38r = topL.ys + G.ballH + G.ankleRise + Math.sqrt(Math.max(0.01, (0.95 * G.leg) ** 2 - (o38 - G.ankleOut) ** 2));
-        pelY = keyed([[0, yTop + hipClimb], [0.22, Math.max(yTop + hipClimb, yHi)], [0.38, Math.max(yTop + hipClimb, Math.min(Math.max(ov + 0.28, yHi - 0.12), y38r))], [0.5, ov + 0.16], [0.62, ov + 0.07], [0.8, dk + hipDeck * 0.78], [1, dk + hipDeck]], vu);
+        pelY = keyed([[0, yTop + hipClimb], [0.22, Math.max(yTop + hipClimb, yHi)], [0.38, Math.max(yTop + hipClimb, Math.min(Math.max(ov + 0.34, yHi - 0.08), y38r))], [0.5, ov + 0.40], [0.62, ov + 0.34], [0.8, dk + hipDeck * 0.78], [1, dk + hipDeck]], vu);
         const swing = (u0, u1, from, side, out = 0) => {
           // (up from the rung, over the wall top — in front of its face, over its inner edge — down its far side to hang
           // there under the seat; then down onto the deck; the trailing leg comes over out to the side, a hurdler's
@@ -574,15 +574,15 @@ export function ladderClimb(m, dt, guard) {
           const t = clamp((vu - u0) / (u1 - u0), 0, 1);
           if (t <= 0) return { p: from.p.clone(), zone: 'rung', ys: from.ys };
           // (the ball a foot's length off the inner face: the heel behind it went into the parapet, M21's embrasures)
-          const hang = atHeight(F, Math.max(dk + G.ballH + 0.05, pelY - G.leg * 0.85), V.oIn - 0.26, w, new Vector3());
+          const hang = atHeight(F, Math.max(dk + G.ballH + 0.05, pelY - G.leg * 0.85), V.oIn - 0.35, w, new Vector3());
           if (t >= 1) return { p: hang, zone: 'moving', ys: dk };
           // (the trailing leg wide of the hip, its knee raised: up in front of the face out to the side, over the top
           // beside the seat — brought over close by the hip, its ankle passed through the hip joint and the knee
           // turned over in a frame)
           // (up inside the stiles first: a built ladder's stand 0.35 m over the wall top — the foot and knee out to the
           // side in front of them went into them, M16's, M21's turret — out wide only behind them, over the top)
-          const way = out > 0.05 ? [from.p, atHeight(F, ov + 0.2, V.oF + 0.15, w, new Vector3()), atHeight(F, ov + 0.22, V.oF - 0.1, sd * (K.footW + out * 0.6), new Vector3()), atHeight(F, ov + 0.14, V.oIn - 0.05, wo, new Vector3()), hang]
-            : [from.p, atHeight(F, ov + 0.15, V.oF + 0.05, wo, new Vector3()), atHeight(F, ov + 0.12, V.oIn - 0.1, wo, new Vector3()), hang];
+          const way = out > 0.05 ? [from.p, atHeight(F, ov + 0.27, V.oF + 0.15, w, new Vector3()), atHeight(F, ov + 0.29, V.oF - 0.1, sd * (K.footW + out * 0.6), new Vector3()), atHeight(F, ov + 0.21, V.oIn - 0.1, wo, new Vector3()), hang]
+            : [from.p, atHeight(F, ov + 0.23, V.oF + 0.06, wo, new Vector3()), atHeight(F, ov + 0.27, V.oIn - 0.08, wo, new Vector3()), hang];
           return { p: along(way, smooth(t)), zone: 'moving', ys: from.ys };
         };
         const land = (u0, u1, sw, to) => {
@@ -592,7 +592,7 @@ export function ladderClimb(m, dt, guard) {
         };
         // (the trailing leg out as wide as the way over the top lets it: F.topHalf, an embrasure's)
         const wide = clamp((F.topHalf ?? Infinity) - K.footW - 0.12, 0.06, 0.33);
-        fr = land(0.6, 0.8, swing(0.12, 0.38, top, 'r'), deckR); fl = land(0.64, 0.84, swing(0.38, 0.62, topL, 'l', wide), deckL);
+        fr = land(0.6, 0.8, swing(0.12, 0.565, top, 'r'), deckR); fl = land(0.64, 0.84, swing(0.38, 0.62, topL, 'l', wide), deckL);
       } else {
         // (the pelvis: up as the lead foot comes up, forward over the deck's edge, standing; under a lintel no higher
         // than it lets him)
@@ -606,14 +606,14 @@ export function ladderClimb(m, dt, guard) {
         const reachL = topL.ys + G.ballH + G.ankleRise + Math.sqrt(Math.max(0.01, (0.95 * G.leg) ** 2 - (keyed(oKeys, 0.46) - G.ankleOut) ** 2));
         pelY = Math.min(duck, keyed(reachL < yUp ? [[0, y0], [0.46, Math.max(y0, reachL)], [0.66, yS], [1, yS]] : [[0, y0], [0.4, yUp], [0.62, yS], [1, yS]], vu));
         // (each foot up off its rung, over the deck's edge — and a low wall standing on it — down onto the deck)
-        const edgeY = Math.max(dk, over ?? dk) + 0.2;
+        const edgeY = Math.max(dk, over ?? dk) + 0.26;
         const stepTo = (u0, u1, from, to, side) => {
           const t = clamp((vu - u0) / (u1 - u0), 0, 1), w = (side === 'l' ? 1 : -1) * K.footW;
           if (t <= 0) return { p: from.p.clone(), zone: 'rung', ys: from.ys };
           if (t >= 1) return { p: to.p.clone(), zone: 'deck', ys: dk };
           return { p: along([from.p, atHeight(F, edgeY, 0.03, w, new Vector3()), atHeight(F, edgeY, Math.min(-0.05, local(F, to.p).o + 0.15), w, new Vector3()), to.p], smooth(t)), zone: 'moving', ys: from.ys };
         };
-        fr = stepTo(0.1, 0.5, top, deckR, 'r'); fl = stepTo(0.48, 0.86, topL, deckL, 'l');
+        fr = stepTo(0.1, 0.56, top, deckR, 'r'); fl = stepTo(0.48, 0.86, topL, deckL, 'l');
       }
       VT = { pelO, pelY, feet: { r: fr, l: fl }, mode: vault ? 'vault' : 'step' };
     }
@@ -880,11 +880,11 @@ export function ladderClimb(m, dt, guard) {
         const onDeck = F.face && !vault ? atHeight(F, F.top.y + 0.03, V.oF - 0.14, side * 0.24, new Vector3()) : null;
         const from = st?.kind === 'stile' ? st.p : hi;
         if (VT.mode === 'vault') {
-          const onTop = atHeight(F, V.ov + 0.03, V.oMid, side * 0.24, new Vector3());
+          const onTop = atHeight(F, V.ov + 0.12, V.oIn - 0.01, side * 0.24, new Vector3());
           const k = smooth((vu - 0.4) / 0.22);
           if (vu < 0.4) g = { p: from.clone().lerp(hi, smooth(vu / 0.2)), kind: 'stile', to: 'stile' };
           else if (vu < 0.62) g = { p: hi.clone().lerp(onTop, k).addScaledVector(up, 0.12 * Math.sin(Math.PI * k)), kind: 'moving', to: 'top' };
-          else { g = { p: onTop, kind: 'top', to: 'top' }; wt = 1 - smooth((vu - 0.74) / 0.18); }
+          else { g = { p: onTop, kind: 'top', to: 'top' }; wt = 1 - smooth((vu - 0.66) / 0.15); }
         } else if (onDeck) {
           const k = smooth(vu / 0.25);
           g = k < 1 ? { p: from.clone().lerp(onDeck, k).addScaledVector(up, 0.1 * Math.sin(Math.PI * k)), kind: 'moving', to: 'top' } : { p: onDeck, kind: 'top', to: 'top' };
@@ -976,7 +976,7 @@ export function ladderClimb(m, dt, guard) {
       const wrist = g.p.clone().sub(off);
       for (let i = 0; i < 2; i++) {
         twoBoneIK(ua, la, hd, wrist);
-        poleTurn(ua, la, hd, onTop ? up.clone().multiplyScalar(-0.3).addScaledVector(wdir, side * 0.6).addScaledVector(fdir, -0.6)
+        poleTurn(ua, la, hd, onTop ? up.clone().multiplyScalar(-0.3).addScaledVector(wdir, side * 0.65).addScaledVector(fdir, -0.45)
           : up.clone().multiplyScalar(-1).addScaledVector(wdir, side * 0.8).addScaledVector(odir, 0.4));
       }
       setWorldQuat(hd, Qd);

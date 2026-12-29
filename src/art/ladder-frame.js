@@ -374,8 +374,27 @@ function measureOnce(link, A, parts) {
   if (broad) {
     wallS = median(broad.map((c) => sAt(c, 0)));
     const kw = median(broad.map((c) => c.k));
-    // its top: the highest row still hitting it near the middle
-    rows.forEach((v, j) => { const s = prof[j][cols.indexOf(broad[broad.length >> 1].w)]; if (s != null && Math.abs(s - (wallS + kw * v)) < 0.08) wallTop = v; });
+    // A parapet can stand proud of the face (M21 keep, 8 cm of ashlar and
+    // a 12 cm coping). Follow a continuous course up from deck height. An
+    // isolated overhang or a narrow trim strip must not become a vault.
+    const mid = cols.indexOf(broad[broad.length >> 1].w);
+    rows.forEach((v, j) => {
+      const s = prof[j][mid];
+      if (s == null) return;
+      const offset = wallS + kw * v - s;
+      if (Math.abs(offset) < 0.08) wallTop = v;
+      else if (v >= H && offset > 0 && offset <= 0.15 && wallTop != null && v - wallTop <= FRAME.dv + 1e-4) {
+        if ([mid - 3, mid + 3].every((i) => prof[j][i] != null && Math.abs(prof[j][i] - s) < 0.05)) wallTop = v;
+      }
+    });
+    if (wallTop > H + 0.25) {
+      // Refine the last five centimetres to the top of the coping. A horizontal ray
+      // exactly on its upper edge can land either side after Float32 conversion.
+      const origin = wallTop + FRAME.dv + 0.01;
+      const s = wallS + kw * wallTop + 0.08;
+      const hit = castFirst(parts, new THREE.Vector3(foot.x + fx * s, foot.y + origin, foot.z + fz * s), new THREE.Vector3(0, -1, 0), FRAME.dv + 0.012);
+      if (hit != null) wallTop = Math.max(wallTop, origin - hit);
+    }
     if (!F) F = { ...A, linkId: link.id, s0: wallS - FRAME.standoff, k: kw, c: 0, rr: FRAME.rungR, halfW: FRAME.halfW, source: 'wall', build: null, face: (v) => wallS + kw * v };
   } else if (F) {
     // a wall behind a drawn ladder (toe room): the middle columns' farther hits

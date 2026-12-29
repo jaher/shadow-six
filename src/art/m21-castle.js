@@ -376,25 +376,32 @@ function squareCrown(G, F, u0, u1, w0, w1, y, o = {}) {
   void R;
 }
 
-/**
- * A crenellated parapet along an open edge of a walkable rampart (the N range's roof): merlons on a low wall, its
- * inner face `inset` m in from the edge, gaps where a stair lands. pts: the edge (x, z), y: the walk, out: outward sign.
- */
-export function rampartParapet(G, pts, y, { inside = CASTLE_C, gaps = [], depth = 0.42 } = {}) {
-  const R = G.R;
+/** Layout shared by the castle mason and the navigation footprint. The coping course is
+ * slightly wider than the stone below. Keep the stair openings in both passes. */
+export function* rampartBays(pts, { inside = CASTLE_C, gaps = [], depth = 0.42 } = {}) {
   for (let k = 0; k + 1 < pts.length; k++) {
     const F = segFrame(pts[k], pts[k + 1], inside), L = F.L;
     const open = (u) => gaps.some(([gx, gz, gr]) => { const [x, z] = F.at(u, 0); return Math.hypot(x - gx, z - gz) < gr; });
     for (let u = 0; u < L - 0.05; u += 0.5) {
-      const u1 = Math.min(L, u + 0.5);
-      if (open((u + u1) / 2)) continue;
-      segBox(G, 'ashlar', F, u, u1, -depth, 0.02, y - 0.02, y + 0.95, 0.95 + R() * 0.06);
-      segBox(G, 'dressed', F, u, u1, -depth - 0.04, 0.06, y + 0.95, y + 1.05, 1.03);
+      const end = Math.min(L, u + 0.5);
+      if (!open((u + end) / 2)) yield { F, u, end, depth, merlon: false };
     }
     for (let u = 0.3; u + 1.05 < L; u += 1.85) {
-      if (open(u + 0.5)) continue;
-      segBox(G, 'ashlar', F, u, u + 1.05, -depth, 0.02, y + 1.05, y + 1.8, 0.93 + R() * 0.08);
-      segBox(G, 'dressed', F, u - 0.03, u + 1.08, -depth - 0.03, 0.05, y + 1.8, y + 1.88, 1.04);
+      if (!open(u + 0.5)) yield { F, u, end: u + 1.05, depth, merlon: true };
+    }
+  }
+}
+
+/** Crenellated parapet along a walkable rampart edge. */
+export function rampartParapet(G, pts, y, options) {
+  const R = G.R;
+  for (const { F, u, end, depth, merlon } of rampartBays(pts, options)) {
+    if (merlon) {
+      segBox(G, 'ashlar', F, u, end, -depth, 0.02, y + 1.05, y + 1.8, 0.93 + R() * 0.08);
+      segBox(G, 'dressed', F, u - 0.03, end + 0.03, -depth - 0.03, 0.05, y + 1.8, y + 1.88, 1.04);
+    } else {
+      segBox(G, 'ashlar', F, u, end, -depth, 0.02, y - 0.02, y + 0.95, 0.95 + R() * 0.06);
+      segBox(G, 'dressed', F, u, end, -depth - 0.04, 0.06, y + 0.95, y + 1.05, 1.03);
     }
   }
 }

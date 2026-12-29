@@ -18,7 +18,7 @@ import { buildCliff } from '../../art/dressing.js';
 import { due, runSync } from '../../engine/slice.js';
 import { buildFlakTowed, buildFlakEmplacement, buildFieldGun, buildTargetFrame, buildBulletStop, buildSearchlight, buildRangeBerm, buildLeverBox } from '../../art/field-guns.js';
 import { M21_DRESSING_BUILDERS } from '../../art/m21-dressing.js';
-import { buildMoatWorks, buildTowers, gateCrown, drawbridge, bridgeEnds, buildKeep, buildKeepRuin, buildBailey, buildGuardRuin, BAILEY_PLAN, buildRingTarget, rampartParapet, towerPlan } from '../../art/m21-castle.js';
+import { buildMoatWorks, buildTowers, gateCrown, drawbridge, bridgeEnds, buildKeep, buildKeepRuin, buildBailey, buildGuardRuin, BAILEY_PLAN, buildRingTarget, rampartBays, rampartParapet, towerPlan } from '../../art/m21-castle.js';
 import * as THREE from 'three';
 import { setGameplayGeometry, hasGameplayGeometry } from '../../engine/gameplay-geometry.js';
 import { buildChurch, churchFrame, planOf } from '../../art/m21-church.js';
@@ -820,12 +820,22 @@ function* castle(w, m) { // eslint-disable-line require-yield
     bridgeEnds(G, { x: b.x, z: b.z, rot: b.rot, w: b.w, d: b.d, half: lantern ? b.d / 2 + 0.53 : b.d / 2 + 0.18,
       landing: [L2 + BRIDGE_LANDING[0], L2 + BRIDGE_LANDING[1]], gate: [bg.uFace - 0.1, bg.uApron], gateHalf: bg.passage / 2 });
   }
+  for (const [id, pts, options, dy] of rampartEdges(m.ladders || [])) {
+    const t = S(id);
+    if (t) rampartParapet(G, pts, t.h + dy, options);
+  }
+  const g = G.build('m21art:castle', { ground: 0 });
+  w.scene.add(g);
+  return 2;
+}
+
+function rampartEdges(ladders) {
   // the N range's rampart (T_n): merlons along its open S edge W of its parapet strip (t_par_n draws x 92-104), open
   // where the stairs land on it (S_n3, S_n)
   // (and the open edges of the lower terraces: the NW terrace over the W quarter and the yard, the W bastion terrace
   // over the yard, the quarter and the inner road, the NE terrace over the N and E road courts — a gap wherever a stair
   // crosses an edge; none on the W bastion terrace's N edge, over which the Sniper takes e66)
-  const stairGaps = (m.ladders || []).filter((l) => l.kind === 'stairs').flatMap((l) => {
+  const stairGaps = ladders.filter((l) => l.kind === 'stairs').flatMap((l) => {
     const a = [l.x, l.z], b = [l.top[0], l.top[1]], out = [];
     for (let k = 0; k <= 40; k++) out.push([a[0] + ((b[0] - a[0]) * k) / 40, a[1] + ((b[1] - a[1]) * k) / 40, 2.0]);
     return out;
@@ -837,7 +847,7 @@ function* castle(w, m) { // eslint-disable-line require-yield
     // while every other terrace edge carries one; the courtyard stands open to the rocks along the back. The N edge
     // of T_n runs the whole back (x 38.25-108, the crag at its W end, cw_e2 at its E); the NE terrace's N edge
     // (x 102-112, by the east boulders rk_e1/e2/e3) continues the line. No stair crosses either edge (S_n3, S_n land
-    // on T_n's S edge; S_ne1/2 on T_ne's W/E), so stairGaps leaves no gap; the Green Beret's J3 crawl runs at z>=14.8,
+    // on T_n's S edge; S_ne1/2 on T_ne's W/E), so stairGaps leaves no gap; the Green Beret's J3 crawl runs at z>=15,
     // clear of the N-edge parapet; the Sniper's e66 shot comes from the S. T_wb's N edge is deliberately left bare —
     // the Sniper takes e66 over it — and T_nw's N edge is the foot of T_n's S face, not a back wall.)
     ['t_n', [[38.25, 14], [108, 14]], [70, 20]],
@@ -845,17 +855,38 @@ function* castle(w, m) { // eslint-disable-line require-yield
     ['t_nw', [[38.3, 72], [56, 72]], [47, 60]], ['t_nw', [[56, 72], [56, 42.4]], [47, 60]],
     ['t_wb', [[56.4, 62], [64, 62]], [60, 55]], ['t_wb', [[64, 62], [64, 70]], [66.5, 66]], // (its S edge E of 64 is the inner gate's own crown)
     ['t_wb', [[69.2, 69.6], [69.2, 42.4]], [62, 55]], // (its S end short of the inner gate's face: no coplanar ends)
-    ['t_ne', [[102, 32.4], [102, 51]], [112, 42]], ['t_ne', [[102, 51], [127.6, 51]], [112, 42]],
+    ['t_ne', [[102, 32.4], [102, 51]], [112, 42]],
+    // Keep the passage between S_ne1 and S_e in front of the church.
+    // One narrow course leaves 42 cm behind its coping to the lane centre.
+    ['t_ne', [[102, 51], [127.6, 51]], [112, 42], 0, 0.29],
     // (user 2026-12-09 "Fix the gap in between towers missing merlons / wall": T_n's E face between the NE round tower
     // and cw_e2's end stood bare over the 10 m drop, its S_ne3 shoulder too; each run starts at the inner face of the one
     // before it, 12 mm lower than its neighbours: their copings overlap at the corners, never in one plane)
     ['t_n', [[108, 14.42], [108, 20]], [107, 22], -0.012], ['t_n', [[108.02, 20], [109.27, 20]], [107, 22], -0.024],
     ['t_n', [[109.27, 20], [109.57, 20.57]], [107, 22], -0.012],
   ];
-  for (const [id, pts, inside, dy = 0] of edges) { const t = S(id); if (t) rampartParapet(G, pts, t.h + dy, { inside, gaps: stairGaps }); }
-  const g = G.build('m21art:castle', { ground: 0 });
-  w.scene.add(g);
-  return 2;
+  return edges.map(([id, pts, inside, dy = 0, depth]) => [id, pts, { inside, depth, gaps: stairGaps }, dy]);
+}
+
+/** Footprints for the full-height masonry on formerly open terrace edges. Merge adjacent
+ * stones so these cost one stamp per wall run. Include shoulders at the ends of the wall. */
+export function rampartFootprints(levels, ladders) {
+  const walls = [];
+  for (const [id, pts, options] of rampartEdges(ladders)) {
+    const level = levels.find((s) => s.id === id).h;
+    let run;
+    for (const { F, u, end, depth, merlon } of rampartBays(pts, options)) {
+      if (merlon) continue;
+      if (!run || run.F !== F || u > run.end) {
+        run = { F, start: u, end, depth, level };
+        walls.push(run);
+      } else run.end = end;
+    }
+  }
+  return walls.map(({ F, start, end, depth, level }, i) => {
+    const a = start - 0.4, b = end + 0.4, d = depth + 0.04 + 0.4;
+    return { id: `rampart_${i}`, level, points: [F.at(a, -d), F.at(b, -d), F.at(b, 0.06), F.at(a, 0.06)] };
+  });
 }
 
 /**

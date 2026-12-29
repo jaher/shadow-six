@@ -138,7 +138,7 @@ function eligible(m) {
 // Some missions use graded earth for navigation even where the visible
 // surface has treads. Use the same pose solver without changing sim pace.
 function shownFlight(u, pad, side = .15) {
-  return unitFlight(u, pad, side) ??
+  return unitFlight(u, pad, side, true) ??
     u.world?.renderFlights?.flightAtP(u.x, u.z, u.y ?? 0, pad, side, .6);
 }
 
@@ -300,7 +300,13 @@ export function stairGait(m, dt, guard) {
       const drift = standing && F.c0 ? Math.hypot(c.Bl.x - F.c0.x, c.Bl.z - F.c0.z) : 0;
       // (a planted foot the body has left out of the leg's reach comes up: a stance longer than the stairs allow)
       // (not a foot down ahead of its clip — F.early: the clip is still bringing the leg there)
-      if (contact && F.plant && !F.early && (F.force || overReach(h, B, s, F.plant, c, Math.min(S.dy ?? 0, S.dyT ?? 0)))) { contact = false; F.force = true; }
+      // A turn or the last walk-to-idle blend can end with a reachable
+      // but stranded plant two or three treads behind him. Step onto the
+      // tread beneath the resting pose, one boot at a time.
+      const other = S.feet[s === 'l' ? 'r' : 'l'];
+      const stranded = standing && F.plant && other.plant &&
+        Math.hypot(F.plant.x - c.Bl.x, F.plant.z - c.Bl.z) > 0.30;
+      if (contact && F.plant && !F.early && (stranded || F.force || overReach(h, B, s, F.plant, c, Math.min(S.dy ?? 0, S.dyT ?? 0)))) { contact = false; F.force = true; }
       // (a foot pulled up while the clip still has it down comes down again after a swing's time when he stands)
       else contact = contact ? !(c.hB > F.rest + GAIT.up || drift > 0.08) : c.hB < F.rest + GAIT.down && (!F.force || (standing && !!F.sw && S.t - F.sw.t0 > (F.tsw ?? 0.35)));
       if (F.force && !F.plant && c.hB > F.rest + GAIT.up) { // (the clip's own swing has begun: the swing follows it on)
@@ -822,6 +828,9 @@ function heelOf(B, s, geo, A, Bl) {
 /** A foot comes down: plant its ball where its swing was heading (or, the first time, snapped where the clip has it). */
 function touchDown(S, F, s, c, f, geo, root) {
   const W = F.sw;
+  // There is no next swing in the idle clip to clear a forced step.
+  // Retire the request at touchdown so he does not lift the boot again.
+  if (S.vb < 0.3) F.force = false;
   if (W && (W.u ?? 0) < 0.5 && F.lastB) {
     // (down long before its swing was over — a clip foot that came back down: it lands where it shows, on the tread under it)
     const B = F.lastB, p = snapBall(S, B.bx, B.bz, c.fx, c.fz, geo);

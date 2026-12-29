@@ -199,7 +199,7 @@ export class StairField {
   flightAt(x, z, y, { pad = 0.6, side = 0.15, tol = 0.45, link = null } = {}) { return this.flightAtP(x, z, y, pad, side, tol, link); }
 
   /** flightAt with its options as arguments (unitFlight: every man, every tick — no options object). */
-  flightAtP(x, z, y, pad = 0.6, side = 0.15, tol = 0.45, link = null) {
+  flightAtP(x, z, y, pad = 0.6, side = 0.15, tol = 0.45, link = null, plant = false) {
     let best = null;
     // (indexed, flightLocal written out: the shared frozen empty list of near() takes for-of off its fast path — an
     // iterator and a result object per call, every man every tick)
@@ -207,7 +207,12 @@ export class StairField {
     for (let i = 0; i < nf.length; i++) {
       const f = nf[i], dx = x - f.ox, dz = z - f.oz, s = dx * f.ux + dz * f.uz, v = -dx * f.uz + dz * f.ux;
       // (a stair link's flight for a man walking that link — or about to, or just off it: at its foot or its top)
-      if (f.link && f.link.id !== link && s > f.sFoot + 0.2 && s < f.sTop - 0.2) continue;
+      if (f.link && f.link.id !== link && s > f.sFoot + 0.2 && s < f.sTop - 0.2) {
+        // The foot of a link is on the first riser. The nosing line can
+        // meet the paving more than 20 cm before that (26 cm on S_n3).
+        // Keep an idle boot on that tread without changing walking speed.
+        if (!plant || s > f.risers[0] + 0.02) continue;
+      }
       if (Math.abs(v) > f.w / 2 + side || s < f.sFoot - pad || s > f.sTop + pad) continue;
       const d = Math.abs(lineAt(f, s) - y);
       if (d > tol) continue;
