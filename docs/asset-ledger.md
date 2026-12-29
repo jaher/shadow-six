@@ -575,6 +575,18 @@ A blast survivor borrows the death clip. On f7b07982 this hid the rifle for 132 
 
 **Cost.** Median DGX1 Chromium M11 High over 30 views, 122 to 124 fps, 100 to 104 draws, 1.347 to 1.378 million triangles, 473 MiB of texture storage. M02 Low fold viewport over 13 views, 156 to 200 fps, 113 to 114 draws and 181 to 185 MiB. Firefox M11 Low measured 111 to 143 fps over 26 views, 264 to 266 MiB. No new image assets. M16 High fell from 89 to 70 fps across 13 short samples. I repeated nine angles with 909 readings per version. Median frame time went from 11.1 to 10.9 ms and p95 from 13.8 to 14.8 ms, 345 to 346 draws, 1,402,785 to 1,410,125 triangles and 451 to 455 MiB. These short desktop readings include a GPU readback. Both runs drained the texture queue first. The stay buffers grew from 1,344 to 18,720 bytes per rig that uses them. In two alternating Node runs the close Sniper pose took 0.29 to 0.43–0.47 ms median during this reaction. Check on a handset.
 
+### Loading the same material twice • pass 66
+
+A High run on the M11 Driver produced ten rejected uploads from the Three.js compressed path. The stack identifies the HD replacement but does not identify its file. To replay the timing on demand, draw each material separately after the mission loads. Finish the 512 px upload during the 1024 px decode, when the old code still expected an uncompressed image. Drawing the base has released all ten of its levels by that point.
+
+| Check | c34a3505 | Required result |
+| --- | --- | --- |
+| M11 ochre plaster and vehicle paint, M02 boards and rusted sheet, limestone and cobbles after loading M15 and M21 | The forced late upload samples black. | Eleven populated levels, 1,398,128 BC7 bytes per texture. Match the ordinary upload pixel for pixel in each browser. |
+| Register a sampler after base compression | The base already includes the vertical flip. The HD image comes out upside down. | Recover the original flip and alpha treatment from the shared source. Check sampler clones as well. |
+| A refill arrives while another sampler still uses the small tier | Old levels can replace new ones and keep stale waiters alive. | Serve only the original source. A late initial image also leaves the HD copy intact. |
+
+The controlled samples use real game textures, the GPU encoder and the renderer. The adjacent mission frames check normal play and carry separate timings. No material retouching, extra image tier or runtime shader. This does not certify every driver or prove the file behind the original M11 error.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -636,8 +648,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Load and recovery | One included ground study. Reused field kit and engineers. | 0 | 976.33 |
 | Rifle handover | Two included studies of prone wool and the Driver’s front grip. | 0 | 976.33 |
 | Sling through a fall | Reuse the field sling and haversack at rest studies. | 0 | 976.33 |
+| Texture uploads | Reuse existing material library for timing checks. | 0 | 976.33 |
 
 ### Shot rotation
+
+66 compares M11 plaster and vehicle paint, M02 timber and roofing, and the stonework in M15 and M21. Compare the Paris streets and the M03 snow at fold width. Continue with the M11 Driver’s smaller load and the M07 team during recovery.
 
 65 compares the M16 canal, the M11 Driver and Sniper on sand and the M02 rifle on snow. Check M03 for unchanged loads. Next follow the M11 plateau rim, then the M16 first zoom and the M06 tread.
 

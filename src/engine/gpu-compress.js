@@ -1184,6 +1184,11 @@ export const blockBytes = (w, h) => Math.ceil(w / 4) * Math.ceil(h / 4) * 16;
 /** Mip levels three allocates for a mipmapped w×h texture. */
 export const mipLevels = (w, h) => Math.floor(Math.log2(Math.max(w, h))) + 1;
 
+// Compressed blocks have the image transforms baked in. Retain the input flags
+// on the shared source for a later HD registration, including a sampler clone.
+const imageFlags = new WeakMap();
+export function compressedImageFlags(tex) { return imageFlags.get(tex.source); }
+
 /** Upload parameters of a texture that decide its texels (and so its blocks). */
 function paramsOf(tex) {
   return {
@@ -1871,6 +1876,7 @@ export class GpuCompressor {
         this.stats.textures++; this.stats.levels += data.length;
         this.stats.bytesIn += w * h * 4 * (p.mips ? 4 / 3 : 1); this.stats.bytesOut += data.reduce((a, x) => a + x.byteLength, 0);
         const reload = o.reload ? () => o.reload().then((img) => this.encodeImage(img, p).finally(() => { if (img !== image && isBitmap(img)) img.close?.(); })) : null;
+        if (p.flipY || p.premultiplyAlpha) imageFlags.set(source, { flipY: p.flipY, premultiplyAlpha: p.premultiplyAlpha });
         COMPRESSED_HOOKS.track?.(source, { reload });
         return { source, mipmaps };
       }).catch((e) => {

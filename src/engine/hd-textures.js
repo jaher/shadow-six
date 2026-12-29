@@ -25,7 +25,7 @@
 import * as THREE from 'three';
 import { earlyFetch } from './early-fetch.js';
 import { afterLoadScreen, isLoadScreenDown, loadGeneration } from './post-load.js';
-import { compressTexture, gpuCompressor } from './gpu-compress.js';
+import { compressedImageFlags, compressTexture, gpuCompressor } from './gpu-compress.js';
 
 const OFF = typeof location !== 'undefined' && /[?&]hdtex=0\b/.test(location.search);
 /** `?hdtex=hold`: the smaller copies load as usual but are never replaced (A/B screenshots of what shows before). */
@@ -85,7 +85,7 @@ function onDispose(ev) {
 
 /**
  * A texture whose image has an HD tier at `url` (absolute). Upload parameters the GPU compressor changes in place
- * (flip, premultiply, mip generation) are noted now, before it does. No-op with ?hdtex=0.
+ * (flip, premultiply, mip generation) come from the original upload if compression has already finished. No-op with ?hdtex=0.
  * @param {THREE.Texture} tex @param {string} url @param {{size?: number[], onSwap?: (tex, oldSource) => void}} [o]
  *   size: the HD image's [w, h] (checked); onSwap: called once the texture holds the HD image (its owner's bookkeeping)
  */
@@ -96,7 +96,12 @@ export function registerHdTexture(tex, url, { size = null, onSwap = null } = {})
   let e = entries.get(url);
   if (!e) entries.set(url, (e = { url, size, order: regOrder++, rank: rankOf(url), texs: new Set(), params: new WeakMap() }));
   e.texs.add(tex);
-  e.params.set(tex, { flipY: !!tex.flipY, premultiplyAlpha: !!tex.premultiplyAlpha, generateMipmaps: tex.isCompressedTexture ? (tex.mipmaps?.length ?? 0) > 1 : tex.generateMipmaps !== false, unpackAlignment: tex.unpackAlignment ?? 4, onSwap });
+  const flags = compressedImageFlags(tex) ?? tex;
+  e.params.set(tex, {
+    flipY: !!flags.flipY, premultiplyAlpha: !!flags.premultiplyAlpha,
+    generateMipmaps: tex.isCompressedTexture ? (tex.mipmaps?.length ?? 0) > 1 : tex.generateMipmaps !== false,
+    unpackAlignment: tex.unpackAlignment ?? 4, onSwap,
+  });
   owner.set(tex, url);
   tex.addEventListener('dispose', onDispose);
   hdTextureStats.registered++;
@@ -264,12 +269,14 @@ async function upgrade(e) {
   hdTextureStats.bytes += blob.size || 0;
   for (const tex of [...e.texs]) {
     if (!e.texs.has(tex)) continue; // disposed while the file downloaded
-    const p = e.params.get(tex), old = tex.source;
-    const compressed = !!tex.isCompressedTexture, bitmap = compressed && !p.flipY;
+    const p = e.params.get(tex), bitmap = !!tex.isCompressedTexture && !p.flipY && !p.premultiplyAlpha;
     const img = await decode(blob, bitmap);
     if (!e.texs.has(tex)) { img.close?.(); continue; }
     if (e.size && (img.width !== e.size[0] || img.height !== e.size[1])) throw new Error(`HD image ${img.width}x${img.height}, expected ${e.size}`);
-    if (compressed) {
+    // The base can finish compressing and release its levels during decode.
+    // Use the current binding for both the upload and the owner's bookkeeping.
+    const old = tex.source;
+    if (tex.isCompressedTexture) {
       const tmp = new THREE.Texture(img);
       tmp.colorSpace = tex.colorSpace;
       tmp.flipY = p.flipY; tmp.premultiplyAlpha = p.premultiplyAlpha; tmp.unpackAlignment = p.unpackAlignment;

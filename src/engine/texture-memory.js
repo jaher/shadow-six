@@ -354,10 +354,12 @@ export function compressImageTexture(tex) {
  * @returns {THREE.Texture}
  */
 export function loadCompressedTexture(url, onLoad, onError) {
-  const t = new THREE.Texture();
+  const t = new THREE.Texture(), base = t.source;
   let settle;
   trackTextureLoad(new Promise((ok) => { settle = ok; }));
   const finish = (img) => {
+    // An HD upload can win the race with a slow first image.
+    if (t.source !== base) { settle(); onLoad?.(t); return; }
     t.image = img;
     compressImageTexture(t).then(() => {
       if (!t.isCompressedTexture) t.needsUpdate = true;
@@ -429,6 +431,13 @@ COMPRESSED_HOOKS.track = (source, { reload, drop = false }) => {
   holding.add(source); // TextureWarmer uploads it early; its levels leave page memory after that upload
 };
 
+// A texture can take a new HD source while a sibling still needs this
+// source's levels. Only samplers still bound to it can finish that upload.
+function hasWaiters(source, info) {
+  for (const w of info.waiting) if (w.source !== source) info.waiting.delete(w);
+  return info.waiting.size > 0;
+}
+
 /**
  * After three uploaded a compressed texture: the first upload with its levels drops them (unless another texture of
  * the same image still waits for them, or they could not be made again); an upload without them (a sampler variant,
@@ -439,7 +448,7 @@ COMPRESSED_HOOKS.upload = (t) => {
   if (!info) return;
   if (s.dataReady) {
     info.waiting.delete(t);
-    if (info.waiting.size || (!info.reload && !info.drop)) return; // drop: nothing can make it again (a baked target)
+    if (hasWaiters(s, info) || (!info.reload && !info.drop)) return; // drop: nothing can make it again (a baked target)
     let bytes = 0;
     for (const m of t.mipmaps || []) { bytes += m.data?.byteLength || 0; m.data = null; }
     s.dataReady = false;
@@ -462,12 +471,12 @@ export async function compressedRefillsIdle() {
 
 function refillCompressed(t, info) {
   if (info.refilling || !info.reload) return info.refilling || Promise.resolve();
+  const { source, mipmaps } = t;
   info.refilling = Promise.resolve().then(info.reload).then((levels) => {
-    if (!levels?.length) return;
-    t.mipmaps.forEach((m, i) => { m.data = levels[i]; });
-    t.source.dataReady = true;
+    if (!levels?.length || !hasWaiters(source, info)) return;
+    mipmaps.forEach((m, i) => { m.data = levels[i]; });
+    source.dataReady = true;
     for (const w of info.waiting) w.needsUpdate = true;
-    if (!info.waiting.size) t.needsUpdate = true;
     textureMemoryStats.compressedRefills++;
   }).catch((err) => console.warn('[texture-memory] compressed reload failed', err)).finally(() => { info.refilling = null; refills.delete(p); });
   const p = info.refilling;
