@@ -1,7 +1,7 @@
 // A haversack takes the first contact in a fall onto the back. Settle
 // the chest against the load and the heels and palms against the ground.
 // Work after the body mixer and the corpse solver, in world metres.
-import { MathUtils, Quaternion, Vector3 } from 'three';
+import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 import { CORPSE_BONES, restOnGround } from './corpse-ground.js';
 
 // Hip and lumbar turns (radians), compression of the stuffed pockets.
@@ -109,7 +109,13 @@ function brace(model,mesh,contact,weight) {
   // carry the right forearm around his medical case as he gets up.
   axis.setFromMatrixColumn(mesh.matrixWorld,1).normalize();
   front.setFromMatrixColumn(mesh.matrixWorld,2).normalize();
-  rotate(guard,b.clavicle_l,axis,-.25*contact);
+  // Keep a channel just below the elbow for a retained long gun.
+  const room = model._br?.stowed ? contact : 0;
+  rotate(guard,b.clavicle_l,axis,-.25*contact-.21*room);
+  if (room) {
+    rotate(guard,b.upperarm_l,axis,-.17*room);
+    rotate(guard,b.lowerarm_l,axis,.16*room);
+  }
   if (h.info.id==='driver') rotate(guard,b.clavicle_r,axis,.17*contact);
   rotate(guard,b.upperarm_r,across,-.36*target);
   if (h.info.id==='driver') rotate(guard,b.upperarm_r,front,-.10*weight);
@@ -261,4 +267,27 @@ export function restPack(model,ground) {
     settled.pack = {pose,amount:model._pressedPack};
   }
   return !!(lift || contact || fit?.moved || tucked);
+}
+
+// A rut under the pack or a raised patch under the barrel can lift
+// the stock above the plane used by the ground solver. Roll the
+// bracing shoulder forward and let the forearm take up the slack.
+const braceFrame = new Matrix4();
+export function clearSleeve(model,frame,weapon,swing) {
+  const weight = swing*smoothstep(model._pressedPack || 0,.08,.29);
+  if (!weight) return;
+  const b = model.real.inner.bones, guard = model._guard;
+  braceFrame.multiplyMatrices(weapon.parent.matrixWorld,frame);
+  front.setFromMatrixColumn(braceFrame,2).normalize();
+  axis.setFromMatrixColumn(braceFrame,1).normalize();
+  p.setFromMatrixPosition(weapon.matrixWorld);
+  const z = offset.setFromMatrixPosition(b.lowerarm_l.matrixWorld).sub(p).dot(front);
+  const shoulder = offset.setFromMatrixPosition(b.upperarm_l.matrixWorld).sub(p).dot(front);
+  const gap = Math.min(z,.45*z+.55*shoulder);
+  const roll = weight*.28*(1-smoothstep(shoulder,.108,.16));
+  const turn = weight*clamp((.118-gap)/.36,0,.46);
+  if (!turn && !roll) return;
+  rotate(guard,b.clavicle_l,axis,-.48*turn-roll);
+  rotate(guard,b.upperarm_l,axis,-.52*turn+roll);
+  rotate(guard,b.lowerarm_l,axis,1.54*turn);
 }

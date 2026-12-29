@@ -36,7 +36,7 @@ import { BoneGuard, StickyGuard, capturePose, mixPose } from './pose-blend.js';
 import { proneGround, PRONE_CLIP } from './prone-ground.js';
 import { impactPose } from './impact-pose.js';
 import { releaseWeapon } from './fallen-weapon.js';
-import { restoreStock, recoverStock, disposeStock } from './stock-recovery.js';
+import { restoreStock, recoverStock, disposeStock, slungStock } from './stock-recovery.js';
 import { releasePack, restPack } from './pack-ground.js';
 import { restOnGround, settlePull, corpseGround, warmCorpse, CORPSE_BONES } from './corpse-ground.js';
 import { turnStep } from './turn-step.js';
@@ -883,7 +883,7 @@ export class UnitModel {
         R.inner?.uniform?.kit?.[0] && !tst && !this._carryOn && !this._blend) {
       const ground = this._lyingGround();
       stepped = restPack(this, ground) || stepped;
-      if ((this._br?.clip || this.clip) === 'stand_up') stepped = recoverStock(this, ground) || stepped;
+      if (this._br?.stowed || (this._br?.clip || this.clip) === 'stand_up') stepped = recoverStock(this, ground) || stepped;
     }
     if (R.inner?._wpost && u) stepped = releaseWeapon(this, u, contact) || stepped;
     if (stepped || !this._mwValid || !this._mw.equals(root.matrix)) {
@@ -1190,7 +1190,8 @@ export class UnitModel {
     const R = this.real;
     if (!this._br || this._br.clip !== clip || this._br.t0 !== br.t0) {
       const first = !this._br || this._br.t0 !== br.t0;
-      this._br = { clip, t0: br.t0 };
+      const stowed = br.kind === 'fall' && (this._br?.stowed || slungStock(R.inner));
+      this._br = { clip, t0: br.t0, stowed };
       // the get-up starts from the lying pose: a long cross-fade hides the difference in the two clips' ends
       R.setAnim(R.hasAnim(clip) ? clip : 'hit', { loop: false, restart: true, fade: first ? 0.08 : 0.45, ...(clip === 'stand_up' ? { speed: (R.inner?.clip?.(clip)?.duration || 1.2) / (br.dur - up || 1.2) } : null) });
       this._mwValid = false;

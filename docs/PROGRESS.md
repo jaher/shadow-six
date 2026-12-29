@@ -3401,3 +3401,9 @@ One visible, selected commando can now walk relative to the view in tactical or 
 - **Driver.** Fit the wood to the two handholds and move the shoulder to reach the front grip. Check both variants against the trigger guard and drum. See [passing the rifle](asset-ledger.md#passing-the-rifle--pass-64) for the remaining wrist and webbing work.
 - **Evidence.** The first release tick at 60 Hz moved the Sniper’s right wrist 427 mm on 8c31503f and 1 mm now. Two included Higgsfield studies cost zero credits. Compare `~/placement-audit-screenshots/{arm64*,pull64*,survey64*,dgx64*}` and `/workspace/graphics-proof/64-grip/`.
 - **Gates.** Require `tools/ci/check.sh`, 18 measured navigation grids identical to 8c31503f, all 30 original solutions and E06 Easy at 0/0. Keep the M02, M11 and M16 wins at 1437.55, 1058 and 3086.78 s. Verify the loader, byte counts, direct movement, zoom and return in Chromium and DGX1 Firefox. The rig changes leave collision, aim, cover and simulation timing alone.
+
+## 2026-12-29 · M02, M11 and M16 slung rifles through blast recovery (master)
+
+- **Carry.** Keep the Sniper’s No. 4 and the Driver’s Thompson visible through the fall and return. Guide the sight and drum around the compressed pack, roll the sleeve over the stock and round the two leather stays. ASSET_VERSION 20261229.6.
+- **Evidence.** On f7b07982 the borrowed death clip hid the weapon for 2.2 s. The [sling checks](asset-ledger.md#a-slung-weapon-through-a-fall--pass-65) cover both cuts, uneven ground, a zoom and a lethal interruption. Local matched views and films in `/workspace/graphics-proof/65-sling/`. Two existing Higgsfield references, zero credits. No new textures.
+- **Gates.** Require `tools/ci/check.sh`, 18 navigation grids identical to f7b07982, 30 wins and E06 Easy at 0/0. Check DGX1 Firefox and Chromium for the loader, asset bytes, movement and zoom in both directions. Keep the authored death, damage, cover, positions and solution timing.

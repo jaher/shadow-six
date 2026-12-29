@@ -559,6 +559,22 @@ Reject the twisted wool and the gap at the inside wrist. The fitted support slee
 
 M11 High, 49 staged Chromium pairs, medians of 101 to 101 fps, 404 draws, 2,169,398 to 2,169,878 triangles and 466 MiB of texture storage. A longer seven-angle measurement gave 9.5 to 11.1 ms per frame after warm-up. M02 Low fold-sized viewport, nine angles, 161.3 to 120.5 fps, 155 draws and 185 MiB. A longer M02 repeat over six views, retaining 606 samples per build after warm-up, measured 7.45 to 7.70 ms median and 13.1 to 13.2 ms at the 95th percentile. M11 Low over 12 holds and two shooters took 7.9 to 8.9 ms median. DGX1 Firefox M11 Low, nine angles, 71.4 to 83.3 fps, 373 calls, 1,633,241 triangles and 263 MiB. These are short desktop runs. The M02 slowdown needs monitoring on a handset. No new runtime images.
 
+### A slung weapon through a fall • pass 65
+
+A blast survivor borrows the death clip. On f7b07982 this hid the rifle for 132 ticks at 60 Hz. Keep track of a weapon already slung on the pack when the blast begins. As the soldier falls the sling pays out, the arm braces over the stock and the roll takes the weight. Preserve the hand-held and lethal cases.
+
+| Equipment | Rejected fit | Current check |
+| --- | --- | --- |
+| Driver with field pack | The lower leather missed the carved stock by 8 mm. Giving the drum the same swing as the scope put the muzzle through the bracing hand. | Place the anchor within both cuts of the wood. Release the sideways correction once the drum clears the back of the roll. |
+| Sniper | The sight bell nicked the roll during the uphill turn. On uneven ground the stock lifted into the sleeve. | Project both ends of the sight and the turret onto the pack axis. Roll the shoulder as the arm approaches the gun. |
+| Fit and release | The original strap had a square section. The first replacement lost one attachment on the close model. | Rounded twin leathers with pressed edges. Check contact at both ends, unit normals, a second fatal hit, a mid-fall zoom and the original carry on return. |
+| Zoom | On M11 frame 58 the detailed Thompson entered the ground by 6.5 mm between the pose update and draw. | Check both shapes once the second exists. Frames 58–60 after drawing each measure 8 mm above the sand. |
+| Other loads | The Green Beret and Sapper have different kit. The scarred Driver has no field pack. | M03 Sapper and Green Beret are controls. The change covers the two weapons and field packs above. |
+
+**Evidence.** On 29 combinations per weapon of stance, frame rate, terrain and detail, check triangles against the load and left arm. Eleven staged browser sequences on mission terrain with a slung weapon kept it visible for all 2,018 measured animation ticks. The smallest gaps in those sequences were 8 mm under a weapon and 5.4 mm under a leather. The separate artificial ruts leave as little as 1 mm under a strap. See `~/placement-audit-screenshots/{landing65*,native65*,range65*,firefox65*}` and `/workspace/graphics-proof/65-sling/` for 112 Chromium and 26 Firefox pairs. See the missed anchor in trial A and the rejected mid-draw change in trial J. The straps still pull taut as the torso rises, and the raised hands and elbow need more natural settling. Close-range hair and cloth remain open.
+
+**Cost.** Median DGX1 Chromium M11 High over 30 views, 122 to 124 fps, 100 to 104 draws, 1.347 to 1.378 million triangles, 473 MiB of texture storage. M02 Low fold viewport over 13 views, 156 to 200 fps, 113 to 114 draws and 181 to 185 MiB. Firefox M11 Low measured 111 to 143 fps over 26 views, 264 to 266 MiB. No new image assets. M16 High fell from 89 to 70 fps across 13 short samples. I repeated nine angles with 909 readings per version. Median frame time went from 11.1 to 10.9 ms and p95 from 13.8 to 14.8 ms, 345 to 346 draws, 1,402,785 to 1,410,125 triangles and 451 to 455 MiB. These short desktop readings include a GPU readback. Both runs drained the texture queue first. The stay buffers grew from 1,344 to 18,720 bytes per rig that uses them. In two alternating Node runs the close Sniper pose took 0.29 to 0.43–0.47 ms median during this reaction. Check on a handset.
+
 ### Open reviews • 28 December
 
 - Test E02 coping, E04, the M11 bend and M14. Check the grounded M06 half-track and then the rest of the moving and damaged fleet.
@@ -619,8 +635,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Smock and gaiters | Two included Higgsfield studies of a turned hem, wool roll and web anklets. | 0 | 976.33 |
 | Load and recovery | One included ground study. Reused field kit and engineers. | 0 | 976.33 |
 | Rifle handover | Two included studies of prone wool and the Driver’s front grip. | 0 | 976.33 |
+| Sling through a fall | Reuse the field sling and haversack at rest studies. | 0 | 976.33 |
 
 ### Shot rotation
+
+65 compares the M16 canal, the M11 Driver and Sniper on sand and the M02 rifle on snow. Check M03 for unchanged loads. Next follow the M11 plateau rim, then the M16 first zoom and the M06 tread.
 
 64 follows the M11 and M02 Sniper’s cuff, the M16 and M11 Driver’s hands and the M03 squad at tactical and shoulder distance. Next follow the weapon during a fall, then check the camera against plateau rims.
 

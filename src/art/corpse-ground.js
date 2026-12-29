@@ -336,7 +336,7 @@ export function restOnGround(model, ground, writer = null, log = null, pull = 1,
     const jp = st.tilt ? (lowest(set, K, G, lo), new Vector3(lo.x, lo.y, lo.z)) : J.getWorldPosition(new Vector3());
     lowest(set, K, G, lo, jp);
     // The light arm hull sits a few millimetres inside the close fingertips.
-    const pad = support && st.limb && PACK_LIMIT[st.pivot] && model._rdLast?.mode === 'blast' ? .005 : 0;
+    const pad = support && st.limb && PACK_LIMIT[st.pivot] && (model._br?.stowed || model._rdLast?.mode === 'blast') ? .005 : 0;
     const m0 = lo.gap - pad;
     if (!Number.isFinite(m0) || Math.abs(m0) <= TOL || (st.tilt && m0 < 0) || (m0 > 0 && air <= 0)) return;
     _p.set(lo.x, lo.y, lo.z);

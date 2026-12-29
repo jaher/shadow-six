@@ -61,7 +61,7 @@ function probe(mesh,pack) {
       pos.setXYZ(i,p.x,p.y,p.z);
     }
     body.refit();
-    assert.ok(!bag.bvhcast(body,identity,predicate),label+' pack through wearer');
+    assert.ok(!bag.bvhcast(body,identity,predicate),label+' intersects wearer');
   };
 }
 
@@ -243,5 +243,158 @@ test('a fatal hit interrupts the survivor brace and frees the temporary sling', 
       assert.ok(!model._br && !carry.active && !carry.strap.visible);
     }
     assert.ok(!u.alive);
+  });
+});
+
+for (const close of [false,true]) test('a survivor retains the long gun clear of the pack and arm, '+(close ? 'close' : 'tactical'),async () => {
+  await eachCast(['driver','sniper'],async (actor,id) => {
+    // The left elbow has the least space on an uphill cross-slope.
+    const h = await actor(id), ground = (x,z) => .2*(x-z);
+    const {model,u,world} = await survivor(h,id,ground);
+    // Close walnut and the field model differ at the sling attachment.
+    if (close) showPortrait(h,id,true);
+    const pack = (h.portrait || h.uniform).kit[0], w = h.weapon;
+    for (let i=0; i<8; i++) model.update(1/30,u);
+    const pose = w.matrix.clone();
+    const centre = new Vector3(), previous = new Vector3();
+    const bag = new MeshBVH(pack.geometry.clone()), stock = new MeshBVH(w.geometry.clone());
+    const wearer = probe(h.parts.LOD0,w), frame = new Matrix4();
+    const overlap = {intersectsTriangles:(a,b)=>a.intersectsTriangle(b)};
+    u.blastReact = {t0:0,dur:3.4,off:0,dx:0,dz:0,kind:'fall'};
+    let stays = false, strips;
+    for (let i=0; i<109; i++) {
+      world.time = i/30;
+      charactersFrame(false);
+      model.update(1/30,u);
+      const label = id+' retained '+i;
+      assert.ok(w.visible && w.parent===h.bones.spine_03,label+' missing stock');
+      assert.ok(clearance(w,ground)>0,label+' grounded stock');
+      frame.copy(pack.matrixWorld).invert().multiply(w.matrixWorld);
+      assert.ok(!bag.bvhcast(stock,frame,overlap),label+' through pack');
+      centre.setFromMatrixPosition(w.matrixWorld);
+      if (i) assert.ok(centre.distanceTo(previous)<.30,label+' jumped');
+      previous.copy(centre);
+      const strap = model._kitCarry?.strap;
+      if (strap?.visible) {
+        assert.ok(clearance(strap,ground)>0,label+' buried stay');
+        const n = strap.geometry.attributes.normal;
+        for (let j=0; j<n.count; j++) {
+          const length = n.getX(j)**2+n.getY(j)**2+n.getZ(j)**2;
+          assert.ok(Math.abs(length-1)<1e-5,label+' collapsed stay');
+        }
+        // Each stay must contact both the leather pad and the stock.
+        const indices = strap.geometry.index.array;
+        const half = indices.length/2;
+        strips ||= [0,half].map(start=>{
+          const g = strap.geometry.clone();
+          g.setAttribute('position',strap.geometry.attributes.position);
+          g.setIndex(Array.from(indices.subarray(start,start+half)));
+          return new MeshBVH(g);
+        });
+        for (const strip of strips) {
+          strip.refit();
+          frame.copy(pack.matrixWorld).invert().multiply(strap.matrixWorld);
+          assert.ok(bag.bvhcast(strip,frame,overlap),label+' off pad');
+          frame.copy(w.matrixWorld).invert().multiply(strap.matrixWorld);
+          assert.ok(stock.bvhcast(strip,frame,overlap),label+' off gun');
+        }
+        if (model._br?.clip==='die') stays = true;
+      }
+      if ([29,30,31,32,34,36,65,71,73,74].includes(i)) wearer(label);
+    }
+    assert.ok(stays && !model._kitCarry.active,id+' failed to latch');
+    assert.ok(pose.equals(w.matrix),id+' changed sling transform');
+    assert.ok(!model._br && u.alive);
+  });
+});
+
+test('a lethal hit during the borrowed death clip hides the released gun immediately',async () => {
+  await eachCast(['sniper','driver'],async (actor,id) => {
+    const h = await actor(id);
+    const {model,u,world} = await survivor(h,id,()=>0);
+    for (let i=0; i<8; i++) model.update(1/30,u);
+    u.blastReact = {t0:0,dur:3.4,off:0,dx:0,dz:0,kind:'fall'};
+    for (let i=0; i<40; i++) {
+      world.time = i/30;
+      charactersFrame(false);
+      model.update(1/30,u);
+    }
+    const c = model._kitCarry;
+    assert.ok(c?.strap.visible && h.weapon.visible);
+    Object.assign(u,{alive:false,state:'dead',deathTime:world.time});
+    model.setAnim('die');
+    for (let i=0; i<5; i++) {
+      world.time += 1/30;
+      charactersFrame(false);
+      model.update(1/30,u);
+      assert.ok(!h.weapon.visible && !c.active && !c.strap.visible && !model._br,id+' kept sling after death');
+    }
+  });
+});
+
+test('the scope, drum and rolled sleeve separate across a rut and through a zoom',async () => {
+  const rut = (x,z)=>.18*(x-z)+.05*Math.sin(x*3.1)*Math.cos(z*2.3)+.02*Math.sin(z*7.9+x);
+  const shoulder = (x,z)=>.23*x+.11*z;
+  const level = ()=>0;
+  const overlap = {intersectsTriangles:(a,b)=>a.intersectsTriangle(b)};
+  await eachCast(['sniper','driver'],async (actor,id) => {
+    for (const ground of [rut,id==='sniper' ? shoulder : level]) {
+      const h = await actor(id), {model,u,world} = await survivor(h,id,ground);
+      const w = h.weapon, frame = new Matrix4();
+      const close = id==='sniper' || ground===level;
+      if (close) showPortrait(h,id,true);
+      for (let i=0; i<15; i++) model.update(1/60,u);
+      u.blastReact = {t0:0,dur:3.4,off:0,dx:0,dz:0,kind:'fall'};
+      let stock, bag, body;
+      for (let i=0; i<173; i++) {
+        world.time = i/60;
+        if (i===100 || i===130) {
+          showPortrait(h,id,i===130 ? close : !close);
+          stock = null;
+        }
+        charactersFrame(false);
+        model.update(1/60,u);
+        assert.ok(w.visible && w.parent===h.bones.spine_03,id+' lost at '+i);
+        if (![62,64,77,103,108,143,147,148,150].includes(i)) continue;
+        const p = (h.portrait?.active ? h.portrait : h.uniform).kit[0];
+        if (!stock) {
+          stock = new MeshBVH(w.geometry.clone());
+          bag = new MeshBVH(p.geometry.clone());
+          body = probe(h.parts.LOD0,w);
+        }
+        const label = id+' banks at '+i;
+        frame.copy(p.matrixWorld).invert().multiply(w.matrixWorld);
+        assert.ok(!bag.bvhcast(stock,frame,overlap),label+' through roll');
+        assert.ok(clearance(w,ground)>0,label+' through ground');
+        body(label);
+      }
+    }
+  });
+});
+
+test('a zoom between posing and drawing keeps both stock shapes off the ground',async () => {
+  await eachCast(['driver','sniper'],async (actor,id) => {
+    const h = await actor(id), ground = ()=>0;
+    const {model,u,world} = await survivor(h,id,ground);
+    const w = h.weapon;
+    for (let i=0; i<15; i++) model.update(1/60,u);
+    showPortrait(h,id,true);
+    const detail = w.geometry;
+    showPortrait(h,id,false);
+    const field = w.geometry;
+    assert.notEqual(detail,field);
+    u.blastReact = {t0:0,dur:3.4,off:.6,dx:0,dz:1,kind:'fall'};
+    for (let i=0; i<166; i++) {
+      world.time = i/60;
+      charactersFrame(false);
+      model.update(1/60,u);
+      if (i<50) continue;
+      for (const close of [true,false]) {
+        // The render pass can select its mesh after the solver runs.
+        showPortrait(h,id,close);
+        assert.equal(w.geometry,close ? detail : field);
+        assert.ok(clearance(w,ground)>0,id+' switched below ground at '+i);
+      }
+    }
   });
 });
