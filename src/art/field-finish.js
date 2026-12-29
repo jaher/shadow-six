@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { leather, anklet } from './boot-leather.js';
 import { fibreMap, fibreShader } from './fibre-map.js';
 import { smock } from './tailoring.js';
 import { addPortraitGrain } from './portrait-grain.js';
@@ -29,7 +30,7 @@ export const fieldFinish = /* glsl */ `
   if (skin<.5 && q.y < -79.) {
     float x = abs(mm.x), y = mm.y/fieldEye.y, z = mm.z;
     float seam = 0., sew = 0., height = 0.;
-    float boot = (1.-cloth)*(1.-smoothstep(.075,.105,y));
+    float boot = (1.-cloth)*step(mm.y,bootCut.w+1.)*step(1.,bootCut.w);
     float scuff = smoothstep(.49,.84,pattern.a+stain.a*.66+grit*.68);
     float mud = 1.-smoothstep(.008,.23,y);
     float bib = apron*(1.-cloth)*smoothstep(.44,.54,y);
@@ -167,19 +168,9 @@ export const fieldFinish = /* glsl */ `
       }
       ${smock}
       metalnessFactor = 0.;
+      ${anklet}
     } else if (boot>.5) {
-      float sole = 1.-smoothstep(18.,22.,mm.y);
-      float creaseToe = sin(z*.37+x*.13+grit*1.2)*bell((z-105.)/39.);
-      float welt = bell((mm.y-24.)/1.7);
-      float toe = bell((z-140.)/2.1);
-      float edge = welt+toe*smoothstep(20.,29.,mm.y);
-      float threadStep = smoothstep(-.1,.26,sin((x+z)*1.37))*fine;
-      vec3 shoe = vec3(.040,.025,.018)*(1.+grit+stain.b-.5+.25*creaseToe);
-      diffuseColor.rgb = mix(shoe,vec3(.012,.011,.009),sole);
-      diffuseColor.rgb += (.14*scuff+.065*edge*threadStep)*vec3(.79,.55,.31);
-      height += .0014*welt-.00084*toe+.00076*creaseToe+.00024*grit;
-      roughnessFactor = .45+.17*sole+.32*(stain.b-.5)+.15*grit;
-      metalnessFactor = 0.;
+      ${leather}
     } else {
       // Steel clasps, fasteners and the painted shells of belt grenades.
       diffuseColor.rgb *= 1.+.59*grit;
@@ -189,7 +180,7 @@ export const fieldFinish = /* glsl */ `
       height += .00018*grit-.00016*scuff;
     }
     wornSurface(diffuseColor.rgb,roughnessFactor,metalnessFactor,height,pattern,stain,
-      fieldNormal.y,.15+.82*mud+.29*bell((y-.31)/.08));
+      fieldNormal.y,.15+(.82-.28*boot)*mud+.29*bell((y-.31)/.08));
     relief += height;
   }
 `;

@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–68 • 26–29 December 2026
+## Passes 27–69 • 26–29 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -614,6 +614,20 @@ Keep the second fit. The small increase over the first in centre deviation prese
 
 Proof stays local at `/workspace/graphics-proof/68-ladder/index.html` and `/workspace/zoom-clips/shadow-six-m21-crossings-68.mp4`. The boot in the close view shows cloth through leather. Keep it visible in the controls for the next fit check.
 
+### Footwear and stair support • pass 69
+
+| Family | Matched test | Result and open detail |
+|---|---|---|
+| 116 pairs of boots | 232 toes at each of three mesh levels. Measure a centre notch at three heights with 27 rays across each cap. | Median of the worst notch per toe fell from 3.8 to 0.5 mm, 3.5 to 1.0 mm and 5.3 to 0.9 mm. Three, four and three toes respectively still exceed 3 mm. None exceed 5 mm. The heel, tip and lowest point keep the same millimetre bounds. Exclude the diver’s fins and the separate shoes of Grethe, her auxiliary and Tonino from this reshaping. |
+| British web anklets | Green Beret and Sapper at M03, Sniper at M11, Driver at M16 and Green Beret in Paris. Reuse the [gaiter](materials/sources/field-gaiter.json) and compare a new [issue boot](materials/sources/ammo-boot.json). | Wrap the webbing around the shin, tuck the hem and place straps and buckles over the canvas. Derive grain, eyelets, seams, cap, mud, welt and sole irons in bind space. The laces are surface relief and the Sapper’s cuff still has a stiff lower fold. |
+| Field, desert and riding boots | 74 field and 11 tropical bodies plus eight riding variants including the Spy. Compare straight, loaded, kneeling and folded knees. | The previous opening admitted cloth. In a rejected trial a raised thigh folded the top of the boot. Follow the calf on the riding shaft. Keep the tropical hem tucked through the deep flexion. A sharp reflection on the officer’s instep remains. |
+| All 120 human rigs | The left shin twisted through a half turn on the way down and the boot rolled back in the other direction. M11 at 46% of the drop shows the failure clearly. | Swing the knee about the hinge, then ease flexion relative to the boot’s own bind pose. Keep the original swing clock and check the sole against the floor. 12,000 tracks outside that leg retain their timings and values. A very quick step remains visible at 24 Hz. |
+| Valhalla M21 and E05 | The new shape changed the old step planner’s estimate of sole reach. Reproduce with a shot at (47.5, 36) and follow e67 down and back. | Transfer weight from one tread to the next by distance along the flight. Restrict this fit to narrow, solid, steep links and standing locomotion. Across 73,064 sampled approaches, holds, turns and traversals the nearest sole stayed within 6.6 mm. At the coarsest detail in a separate four-flight test the gap reached 15.5 mm. Strengthen sole shadows and check the stiff resting shin. |
+| Street contact | Compiègne M16, Driver front view at (41.5, 136.2). | **Open.** The base and current builds both put the root at zero under a pavement raised by 35 mm. Test support on the finished paving, including the dropped kerb, before adjusting the visual height. |
+
+Evidence stays local at `/workspace/graphics-proof/69-footwear/index.html`. Compare the toe, inside rim, fallen knee, raised ankle, shoulder and overhead controls. The camera and animation time match. The resulting joint pose changes with the boot fit. These held views use the live environment with an actor posed on a fixed mark. For movement see the live stair investigation.
+
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -695,8 +709,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Rifle handover | Two included studies of prone wool and the Driver’s front grip. | 0 | 976.33 |
 | Sling through a fall | Reuse the field sling and haversack at rest studies. | 0 | 976.33 |
 | Texture uploads | Reuse existing material library for timing checks. | 0 | 976.33 |
+| Footwear and stair support | One included boot study and the earlier web anklet. | 0 | 976.33 |
 
 ### Shot rotation
+
+69 compares the Valhalla guard in motion, the Green Beret, Sapper, Sniper, Spy, Driver, desert rifleman and officer. Move next to the Paris street, its shops, its roofline and the contact between footwear and paving.
 
 68 follows Valhalla’s stone approaches, plank, ladder, bastion guards and comparison stairs in M06, M09 and M12. Next check e67’s cuffs and shoulder contacts in motion.
 

@@ -3455,3 +3455,28 @@ Scores out of ten follow the [council instructions](../AGENTS.md#overnight-hyper
 | Direction B | 2 | 3 | 4 | 3 | 4 | 1 | 2 | 2 | — | 2 | 4 | 4 | 5 | 2 |
 | Direction C | 2 | 3 | 4 | 3 | 4 | 1 | 3 | 3 | — | 3 | 5 | 4 | 5 | 3 |
 | Direction D, with HQ height fix | 2 | 3 | 4 | 3 | 4 | 1 | 4 | 3 | — | 4 | 6 | 4 | 5 | 3 |
+
+## 2026-12-29 · Boots on the north stair and the M11 drop to prone (master)
+
+- **Control.** The Valhalla guard’s trouser leg showed through the upper, M03 snow highlighted individual toes and M11’s desert rifleman appeared to stand on a folded boot as he went prone. A calf key rotated about its own length by half a turn. The foot rotated in the opposite direction. Small changes to the sole could put interpolation on the other side of that turn.
+- **Fit.** Round the toe box on 116 human models at all three mesh levels. Keep heel, floor and tip positions to the millimetre. Fit ankle webbing, field uppers, tropical trousers and riding boots separately. Follow the shin with the boot opening. Grain, cap stitching, irons and wear follow the boot in bind space. No additional runtime texture or draw. The [field ledger](asset-ledger.md#footwear-and-stair-support--pass-69) records the exclusions. One included Higgsfield study of issue boots cost 0 credits, balance 976.33.
+- **Motion.** Keep the knee swing, remove the long-axis turn and limit left ankle flexion before fitting the sole to the ground. At 46% of the M11 drop the ankle moved from 124° to 32° relative to neutral. Across 120 humans the worst left boot turn in a 60 Hz interval fell from 147° to 29° in the drop. During recovery it rose from 14° to 17°. Preserve 12,000 tracks outside the corrected leg byte for byte. The lower-rate toe sweep, Grethe’s crouch walk and carried poses need further work.
+- **Support.** Reject the boot-only trial. A change in sole reach changed e67’s choice of resting tread and dropped the hips abruptly on the return. On 13 steep solid links in M21 and E05, use distance along the stair to set the next foothold and solve both knees from a shared pelvis height. On the matched 30 Hz return the number of samples with both feet more than 50 mm clear fell from 22 of 82 to zero. The 48 held views measured 13.20 and 13.25 ms median including readback on DGX1 Low. The elevated paving still cuts the Driver’s sole in M16. Keep that failure in the comparison.
+- **Toe clearance.** The first gate caught a 0.70 mm lift on a tilted desert boot. A grazing shot struck the slung rifle instead of the shirt. A toe spring of 2.7% of boot length brings the weapon back within 0.01 mm of its original height. All six original visible-strike tests pass unchanged.
+- **Verify.** Same 505 route samples on the first Valhalla track and 504 on the second. 73,064 synthetic stair samples, 411,994 tropical cuff rays, expanded boot and ankle tests. Render changes only. Leave all collision surfaces, detection, movement, orders and solutions unchanged. Require 18 identical browser navigation measurements, all 30 solution wins and E06 Easy with 0/0, production zoom and walk, `tools/ci/check.sh`, CI and Pages. Parent `21a79d71` passed [CI 52492509369](https://github.com/jaher/shadow-six/actions/runs/52492509369) and [Pages 52492509235](https://github.com/jaher/shadow-six/actions/runs/52492509235).
+- **Evidence.** Local gallery `/workspace/graphics-proof/69-footwear/index.html`. Original cameras in `~/placement-audit-screenshots/shoes69*`, `shoeFF69*`, `shoeFold69*`, `hinge69*`, `val68low` and `landing69low`. A is the control. B is an early shape or cuff test. C adds the materials. D includes the new stair support. The last tropical tuck and ankle correction followed the scored review. No audio was scored.
+
+| Reviewer and trial | Realism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Speed | Impact |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Camera A | 2 | 2 | 4 | 2 | 3 | 3 | 3 | 2 | — | 2 | — | 4 | 5 | 2 |
+| Camera B | 2 | 3 | 4 | 2 | 3 | 3 | 3 | 3 | — | 2 | — | 4 | 5 | 2 |
+| Camera C | 4 | 5 | 4 | 5 | 3 | 3 | 4 | 4 | — | 4 | — | 5 | 5 | 4 |
+| Camera D | 4 | 5 | 4 | 5 | 3 | 3 | 4 | 5 | — | 4 | — | 5 | 5 | 4 |
+| Motion A | 3 | 3 | 4 | 2 | 5 | 3 | 3 | 3 | — | 3 | 6 | 4 | 6 | 3 |
+| Motion B | 3 | 4 | 4 | 2 | 5 | 3 | 3 | 3 | — | 3 | 6 | 4 | 6 | 3 |
+| Motion C | 4 | 5 | 4 | 5 | 5 | 3 | 2 | 2 | — | 4 | 6 | 6 | 5 | 4 |
+| Motion D | 4 | 5 | 4 | 5 | 5 | 3 | 5 | 6 | — | 5 | 6 | 6 | 6 | 5 |
+| Direction A | 2 | 2 | 4 | 2 | 3 | 3 | 3 | 2 | — | 2 | 5 | 3 | 4 | 2 |
+| Direction B | 2 | 2 | 4 | 2 | 3 | 3 | 3 | 2 | — | 2 | 5 | 3 | 4 | 2 |
+| Direction C | 4 | 4 | 4 | 5 | 3 | 3 | 2 | 2 | — | 4 | 5 | 5 | 4 | 4 |
+| Direction D | 4 | 4 | 4 | 5 | 3 | 3 | 4 | 4 | — | 4 | 5 | 5 | 4 | 4 |

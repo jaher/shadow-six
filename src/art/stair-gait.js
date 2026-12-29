@@ -32,6 +32,7 @@ import { Vector3, Quaternion, LoopOnce } from 'three';
 import { twoBoneIK } from './characters/pipeline/weapons.js';
 import { twoBoneIKPole } from './characters/commandos_a/ca_ik.js';
 import { flightLocal, flightWorld, levelAt, levelIndex, levelSpan, lineAt } from '../world/stairs.js';
+import { steepFlight, steepGait } from './steep-stairs.js';
 import { unitFlight } from '../entities/stair-walk.js';
 
 const DEG = Math.PI / 180;
@@ -59,6 +60,7 @@ export const GAIT = {
   crouchEarly: 0.1, below: 0.6, reach: 0.03, edge: 0.025, settle: 0.1, retarget: 3, cadence: 3.2, phase: 1.5, phaseLag: 0.06,
   phaseMax: 1.6, phaseEase: 1.2,
 };
+const LOW_POSE = /^(?:crouch|crawl|prone|kneel|go_prone|get_up)/;
 const SIDES = ['l', 'r'];
 const _v = new Vector3(), _w = new Vector3(), _q = new Quaternion(), _pq = new Quaternion();
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -249,6 +251,14 @@ export function stairGait(m, dt, guard) {
   }
   if (dt > 0 || S.px == null) { S.px = root.position.x; S.pz = root.position.z; }
   S.vb = Math.hypot(S.vx, S.vz);
+  if (steepFlight(f)) {
+    if (m._tr || m._pg?.active || LOW_POSE.test(m.clip) || LOW_POSE.test(m.anim) || LOW_POSE.test(h._clipName || h.animClip)) {
+      S.steep = null;
+      return false;
+    }
+    const result = steepGait(m, S, body0, dt, guard);
+    if (result != null) return result;
+  }
   if (f.kind === 'stone' || (f.solid && f.tread >= .36 && f.rise <= .21)) return stoneGait(m, S, guard, dt, B, h, root, fwdX, fwdZ);
   // (what is learned of the gait — swing time and travel, landing spot, step length — belongs to the clip that plays:
   // a run shown as a walk on the stairs starts afresh, its step length kept per clip)

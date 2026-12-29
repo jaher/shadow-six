@@ -1,6 +1,7 @@
 // Near-field material layer. Work in bind space so pores and threads travel with the skin.
 // All dimensions relative to the exported eye landmarks are in millimetres.
 import * as THREE from 'three';
+import { bootCut } from './boot-leather.js';
 import { wearsGaiters } from './characters/trouser-fit.js';
 import { wearsGlasses } from './spectacles.js';
 import { limbUniforms, limbFrame, limbShape, limbSkin } from './limb.js';
@@ -37,6 +38,7 @@ const detail = /* glsl */ `
   varying vec3 fieldPos, fieldNormal;
   varying float fieldLayer;
   uniform vec3 fieldEye;
+  uniform vec4 bootCut;
   uniform vec3 irisColor, features;
   uniform float fieldTime, beard, apron, silver, detailWeight, fieldCut, visor, wearingSpecs;
 ${spotFunction}
@@ -58,6 +60,9 @@ const surface = /* glsl */ `
     thread = mix(thread,swatch.g,.88);
   #endif
   vec3 baseTone = diffuseColor.rgb;
+  // A tangent-space bake over the individual toes cannot be reused
+  // across the new last. Start from the welded normal under the leather.
+  if (mm.y <= bootCut.w+1. && skin+cloth < .5 && bootCut.w > 0.) normal = nonPerturbedNormal;
   vec3 baseN = normal;
   float baseR = roughnessFactor;
   float baseM = metalnessFactor;
@@ -102,6 +107,7 @@ const faces = {
 function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
   const base = h.uniform?.originals.get(mesh) ?? mesh.material;
   const hand = measureHand(mesh);
+  const shoe = bootCut(mesh);
   const mat = base.clone();
   const measure = profile(mesh.geometry,landmarks,id);
   const grip = fitGrip(mat,mesh,h,id,intensity);
@@ -113,6 +119,7 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
     if (!sh.fragmentShader.includes('vS6Mask')) return;
     sh.uniforms.fieldEye = { value: new THREE.Vector3(Math.abs(x),y,-z).multiplyScalar(1000) };
     sh.uniforms.fieldTime = clock;
+    sh.uniforms.bootCut = { value:shoe };
     sh.uniforms.detailWeight = intensity;
     sh.uniforms.features = { value: measure };
     Object.assign(sh.uniforms,limbUniforms(mesh));

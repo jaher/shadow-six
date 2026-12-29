@@ -79,9 +79,24 @@ function fit(mesh, id) {
     const ankle = rest('foot_' + side), knee = rest('calf_' + side), hip = rest('thigh_' + side);
     if (!ankle || !knee || !hip) continue;
 
-    function tuck(v, boot, skirt) {
+    function tuck(v, boot, skirt, web) {
       const { x, y, z } = v;
       let cx = 0, cz = .033, taper;
+      if (web) {
+        // The canvas skirt flares disproportionately at the outside corner.
+        // Keep the tucked edge under the webbing. Draw the loose lip
+        // toward the leg axis without collapsing its inside return.
+        const u = x - ankle.x - sign * .003;
+        const w = z - ankle.z + .006;
+        const r = Math.hypot(u, w);
+        const pull = .61 * Math.max(0, 1 - .058 / Math.max(.001, r));
+        v.x -= u * pull;
+        v.z -= w * pull;
+        const lower = Math.min(0, y - .108);
+        const upper = Math.max(0, y - .197);
+        v.y -= .49 * lower + .34 * upper;
+        return;
+      }
       if (skirt) {
         // The smock is skinned in two halves. Keep a vent for the
         // stride, lengthen the panels towards the centre and curl
@@ -157,9 +172,10 @@ function fit(mesh, id) {
 
     for (let i = 0; i < position.count; ++i) {
       const y = position.getY(i);
+      const web = i > last && y < .26 && mask.getY(i) > .5;
       const boot = y > .057 && y < .15 && mask.getX(i) + mask.getY(i) < .5;
       const skirt = id === 'sniper' && mask.getZ(i) > .8 && mask.getY(i) > .5 && y < 1.01;
-      if (!boot && !skirt && (i < first || i > last || (y >= .35 && y <= hem))) continue;
+      if (!web && !boot && !skirt && (i < first || i > last || (y >= .35 && y <= hem))) continue;
       if ((position.getX(i) >= 0) !== (sign > 0)) continue;
       p.fromBufferAttribute(position, i);
       n.fromBufferAttribute(normal, i);
@@ -169,9 +185,9 @@ function fit(mesh, id) {
       else tangent.set(n.z, 0, -n.x);
       tangent.normalize();
       slope.crossVectors(n, tangent);
-      tuck(tangent.multiplyScalar(.0005).add(p), boot, skirt);
-      tuck(slope.multiplyScalar(.0005).add(p), boot, skirt);
-      tuck(p, boot, skirt);
+      tuck(tangent.multiplyScalar(.0005).add(p), boot, skirt, web);
+      tuck(slope.multiplyScalar(.0005).add(p), boot, skirt, web);
+      tuck(p, boot, skirt, web);
       n.crossVectors(tangent.sub(p), slope.sub(p)).normalize();
       normal.setXYZ(i, n.x, n.y, n.z);
       position.setXYZ(i, p.x, p.y, p.z);

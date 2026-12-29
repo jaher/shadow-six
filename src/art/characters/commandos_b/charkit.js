@@ -1,6 +1,8 @@
 // Copied from scratchpad chars/commandos_b/pipeline/web/charkit.js by tools/characters/consolidate/copy_runtime.py (imports/URLs rewritten; moved to src/art/characters in art integration 2). CC0 project code.
 // charkit.js — SHADOW SIX runtime for pipeline characters (UAL skeleton, shared anims.glb, weapons.glb).
 // Implements the ARCHITECTURE.md humanoid interface: setAnim(name,{loop,speed}), update(dt), setColors(opts), setDisguise(bool).
+import { fitBoots } from '../boot-fit.js';
+import { fitShafts } from '../boot-shaft.js';
 import { fitTrousers } from '../trouser-fit.js';
 import { restFingers } from '../rest-fingers.js';
 import { fitPackMotion } from '../pack-fit.js';
@@ -114,7 +116,11 @@ export function lowestVertex(mesh, boneRe = null, keep = null) {
   return mn;
 }
 export function createHumanoid(tpl, lib, { lod = 'LOD0', disguise = null } = {}) {
+  fitBoots(tpl);
+  fitBoots(disguise);
   fitTrousers(tpl);
+  if (tpl.info?.id === 'spy_disguise') fitShafts(tpl);
+  if (disguise) fitShafts(disguise);
   const root = SkeletonUtils.clone(tpl.gltf.scene);
   const bones = bonesOf(root);
   const parts = {}; root.traverse(o => { if (o.isMesh) parts[o.name] = o; });

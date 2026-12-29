@@ -90,6 +90,32 @@ function ankleBy(B, s, dy) {
   const pb2 = wp(b), pc2 = wp(c);
   rotKeep(b, _q.setFromUnitVectors(pc2.clone().sub(pb2).normalize(), t.clone().sub(pb2).normalize()), [c]);
 }
+// The lead knee sweeps out as the left foot swings under the hips.
+// At the native drop's sixth key the knee pole crosses the shin. The
+// calf rolls a half-turn around its length and the ankle undoes that
+// twist, corkscrewing the leather and snapping between adjacent keys.
+// Keep the ankle position, carry only the hinge motion at the knee,
+// then soften deep ankle flexion towards this rig's own rest angle.
+function foldLeadingFoot(S, rest) {
+  const { B } = S, calf = B.calf_l.quaternion, foot = B.foot_l;
+  const shin = _v.copy(foot.position).normalize();
+  const twist = calf.x * shin.x + calf.y * shin.y + calf.z * shin.z;
+  if (Math.abs(twist) > .25) {
+    const hinge = _q.setFromUnitVectors(shin, _w.copy(shin).applyQuaternion(calf));
+    foot.quaternion.premultiply(_q2.copy(hinge).invert().multiply(calf));
+    calf.copy(hinge);
+  }
+  const angle = rest.angleTo(foot.quaternion);
+  if (angle <= .40) return;
+  // Ease into a 32 degree cone. Let contact IK have the last few
+  // degrees as necessary to clear the ground in the corrected pose.
+  const limit = .40 + .16 * Math.tanh((angle - .40) / .16);
+  foot.quaternion.slerp(rest, 1 - limit / angle);
+  B.calf_l.updateMatrixWorld(true);
+  const dy = CLEAR + .003 - minOf(S, S.reg.leg_l);
+  if (dy > 0) ankleBy(B, 'l', dy);
+}
+
 /** Two-bone IK: move the wrist of side s by dy (world up) keeping the elbow's bend plane and the hand's world rotation. */
 function wristBy(B, s, dy) {
   const a = B['upperarm_' + s], b = B['lowerarm_' + s], c = B['hand_' + s];
@@ -221,6 +247,7 @@ export function fitProneClip(tpl, clip, meta = {}, ratio = 1) {
   const pace = HANDS && B.Head && (clip.name === 'get_up' || clip.name === 'go_prone');
   const focus = pace ? [B.Head, B.pelvis, B.hand_l, B.hand_r, B.ball_l, B.ball_r] : null;
   const travel = pace ? [] : null;
+  const ankle = pace && tpl.gltf.scene.getObjectByName('foot_l')?.quaternion;
   const par = B.pelvis.parent;
   for (let f = 0; f < n; f++) {
     poseAt(times[f]);
@@ -271,6 +298,7 @@ export function fitProneClip(tpl, clip, meta = {}, ratio = 1) {
     if (travel) {
       // Sample the original contacts first to preserve the clip clock.
       travel.push(focus.map(b => wp(b || B.Head)));
+      if (ankle && f > 0 && f < n - 1) foldLeadingFoot(S, ankle);
       clearLeftKnee(tpl.info, B.upperarm_l, clip.name === 'go_prone', u);
     }
     for (const s of ['l', 'r']) EL[s].push(wp(B['lowerarm_' + s]));
