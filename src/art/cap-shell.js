@@ -43,8 +43,16 @@ export function capShell(cap,eyeY,type,steps=80) {
       const peak = !helmet && !field ? Math.max(0,c)*Math.max(0,1-abs(h-53)/65) : 0;
       const back = helmet ? -9*Math.max(0,-c) : -5*Math.max(0,-c);
       const crown = helmet ? 0 : Math.max(0,h-61)*(field?.14:.23);
-      vertex((rx+wave)*s, h+(c*(helmet?27:18)+back)*tilt+.66*wave-8*peak-crown,
-        54+(rz+wave)*c+26*peak,value);
+      const x=(rx+wave)*s, z=54+(rz+wave)*c+26*peak;
+      let y=h+(c*(helmet?27:18)+back)*tilt+.66*wave-8*peak-crown;
+      // Keep the flat cap low at the band and peak, but let its centre
+      // drape over the scalp and 7 mm crop. Soften the join over 10 mm.
+      if (type==='flat_cap' && h>91) {
+        const rest=140-.003*(z-35)**2-.0053*x*x+.28*wave;
+        const rise=Math.max(0,rest-y)+Math.max(0,10-abs(rest-y))**2/40;
+        y+=rise*THREE.MathUtils.smoothstep(h,91,122);
+      }
+      vertex(x,y,z,value);
       if (!top) {
         const a=i*steps+j, b=i*steps+(j+1)%steps;
         if (i===profile.length-2) index.push(a,b,(i+1)*steps);

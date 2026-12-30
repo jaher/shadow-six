@@ -419,3 +419,72 @@ test('an oblique rear approach keeps the collar in reach without a faster camera
     }
   }
 });
+
+test('a falling collar keeps contact through a 24 Hz frame spanning release',async()=>{
+  const {s,arm,unit}=pair('syringe');
+  const part=await assembly('syringe'), eye=ready('syringe');
+  try {
+    const camera=new PerspectiveCamera(), strike=new EyeStrike();
+    s.step();
+    const event=unit.world.spyActs[0];
+    for (const [tick,y] of [[12,0],[13,-.018],[14,-.110]]) {
+      arm.poseTime=event.t0+tick/24;
+      while (unit.world.time<arm.poseTime-1e-9) s.step();
+      const point=new Vector3(0,y,-.4);
+      event.vis={contact:{point}};
+      assert.equal(strike.sample(arm,1/24),'syringe');
+      strike.seat(arm,part,eye,camera);
+      part.motion.updateMatrixWorld();
+      const shaft=part.weapon.getObjectByName('syringe_needle');
+      const tip=new Vector3(0,0,.0135).applyMatrix4(shaft.matrixWorld).applyMatrix4(eye.matrixWorldInverse);
+      const gap=point.distanceTo(tip);
+      if (tick<14) assert.ok(gap<.001,'point left skin prematurely '+gap);
+      else assert.ok(gap>.030,'grip continued falling with his collar');
+      strike.restore(part);
+    }
+  } finally {
+    releaseEyePart(part.weapon);
+    releaseEyePart(part.gloves);
+  }
+});
+
+test('the Spy carries the syringe with a relaxed wrist before and after the reach',async()=>{
+  const part=await assembly('syringe'), eye=ready('syringe');
+  const {s,arm}=pair('syringe',true), strike=new EyeStrike();
+  try {
+    const {gloves}=part, {cloth}=gloves.geometry.attributes;
+    assert.equal(gloves.morphTargetInfluences.length,1);
+    function section(dist) {
+      const mid=new Vector3(), v=new Vector3();
+      let n=0;
+      for(let i=0;i<cloth.count;i++) if(cloth.getW(i)>0 && cloth.getZ(i)===dist) {
+        mid.add(gloves.getVertexPosition(i,v)); n++;
+      }
+      assert.equal(n,40);
+      return mid.divideScalar(n).applyMatrix4(gloves.matrixWorld).applyMatrix4(eye.matrixWorldInverse);
+    }
+    let last=1, ticks=0;
+    for(let i=0;i<132;i++) {
+      s.step();
+      const camera=pose(arm);
+      strike.sample(arm,dt);
+      strike.seat(arm,part,eye,camera);
+      part.motion.updateMatrixWorld(true);
+      const w=gloves.morphTargetInfluences[0];
+      assert.ok(Math.abs(w-last)<.20,'wrist snap at '+i);
+      if(i===0 || i===131) {
+        const down=section(120).sub(section(20));
+        assert.ok(-down.y>.09 && Math.abs(down.x)<.016,'forearm folded across the picture');
+        near(w,1);
+      }
+      if (strike.last?.hold > 0) { near(w,0); ticks++; }
+      last=w;
+      strike.restore(part);
+      near(gloves.morphTargetInfluences[0],0);
+    }
+    assert.ok(ticks>=10);
+  } finally {
+    releaseEyePart(part.weapon);
+    releaseEyePart(part.gloves);
+  }
+});

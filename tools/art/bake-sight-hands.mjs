@@ -99,6 +99,7 @@ function bake(g, rifle, bind) {
   const a=g.attributes, normal=[127,127,127];
   const attributes={POSITION:bytes(a.position,[64,64,64]),NORMAL:bytes(a.normal,normal,true),
     _CLOTH:bytes(a.cloth,[16,16,64,16384]),_FACEDIR:bytes(combine(g,['faceDir','access']),[127,127,127,127],true)};
+  if(a.carry) attributes._CARRY=bytes(a.carry,[64,64,64]);
   const primitive={attributes,indices:bytes(g.index)};
   const s=rifle.attributes;
   const gun={attributes:{
@@ -143,13 +144,15 @@ if(!no4) {
   // Relax the last millimetre against the actual screw heads, swivel
   // and guard. Leave a margin for the quantised render meshes.
   const tree=new MeshBVH(rifle,{indirect:true}), p=new Vector3();
-  const P=posed.attributes.position;
-  for(let n=0;n<4;n++) for(let i=0;i<P.count;i++) {
-    p.fromBufferAttribute(P,i);
-    const hit=tree.closestPointToPoint(p,{},0,1.12);
-    if(!hit || hit.distance >= 1.12) continue;
-    p.sub(hit.point).setLength(1.12).add(hit.point);
-    P.setXYZ(i,p.x,p.y,p.z);
+  for(const P of [posed.attributes.position,posed.attributes.carry]) {
+    if(!P) continue;
+    for(let n=0;n<4;n++) for(let i=0;i<P.count;i++) {
+      p.fromBufferAttribute(P,i);
+      const hit=tree.closestPointToPoint(p,{},0,1.12);
+      if(!hit || hit.distance >= 1.12) continue;
+      p.sub(hit.point).setLength(1.12).add(hit.point);
+      P.setXYZ(i,p.x,p.y,p.z);
+    }
   }
   posed.computeVertexNormals();
 }
@@ -168,6 +171,7 @@ if(process.argv.includes('--check')) {
   const old=unpackAssembly(await parse(output));
   for(const key of ['gun','hands']) {
     assert.deepEqual(old[key].index.array,reload[key].index.array);
+    assert.deepEqual(old[key].morphAttributes.position?.[0].array,reload[key].morphAttributes.position?.[0].array);
     for(const [name,b] of Object.entries(reload[key].attributes)) {
       assert.deepEqual(old[key].attributes[name].array,b.array,key+' '+name);
     }

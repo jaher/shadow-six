@@ -40,6 +40,7 @@ const detail = /* glsl */ `
   uniform vec3 fieldEye;
   uniform vec4 bootCut;
   uniform vec3 irisColor, features;
+  uniform vec4 contactSpot;
   uniform float fieldTime, beard, apron, silver, detailWeight, fieldCut, visor, wearingSpecs;
 ${spotFunction}
 `;
@@ -92,6 +93,31 @@ const surface = /* glsl */ `
   ${capContact}
   ${chevron}
   // FIELD UNIFORM
+  // The world hand meets this moving skin triangle. Shape the shallow
+  // depression in surface space and occlude its centre at contact.
+  float contactLight=1.;
+  if (contactSpot.w>0. && skin>.5) {
+    vec3 site = (viewMatrix*vec4(contactSpot.xyz,1.)).xyz;
+    vec3 delta = -1000.*(vViewPosition+site);
+    float d2 = dot(delta,delta);
+    float stamp = contactSpot.w*detailWeight;
+    relief -= .00145*stamp*exp(-.047*d2);
+    contactLight -= stamp*(.53*exp(-.116*d2)+.25*exp(-.016*d2));
+    // Only the close eye grip is composited over a separate depth
+    // buffer. Project its first 18 mm across the skin, with a penumbra
+    // that widens and drops away as the shaft leaves the surface.
+    if (site.z<-.1 && site.z>-.58 && d2<1024.) {
+      vec2 along = normalize(vec2(.72,.55)-.44*site.xy/site.z);
+      vec2 projectedSkin = 1000.*(vViewPosition.xy*(site.z/vViewPosition.z)-site.xy);
+      float run = dot(projectedSkin,along);
+      float across = dot(projectedSkin,vec2(-along.y,along.x))+.24*run;
+      float width = 1.05+.058*max(0.,run);
+      float shadow = smoothstep(0.,3.,run)*(1.-smoothstep(9.,19.,run));
+      shadow *= 1.-smoothstep(15.,29.,abs(delta.z));
+      shadow *= 1.-smoothstep(.45,.58,-site.z);
+      contactLight *= 1.-.62*stamp*shadow*exp(-across*across/(width*width));
+    }
+  }
   diffuseColor.rgb = mix(baseTone,diffuseColor.rgb,detailWeight);
   roughnessFactor = mix(baseR,roughnessFactor,detailWeight);
   metalnessFactor = mix(baseM,metalnessFactor,detailWeight);
@@ -119,6 +145,7 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
     if (!sh.fragmentShader.includes('vS6Mask')) return;
     sh.uniforms.fieldEye = { value: new THREE.Vector3(Math.abs(x),y,-z).multiplyScalar(1000) };
     sh.uniforms.fieldTime = clock;
+    sh.uniforms.contactSpot = h.portrait.contactSpot;
     sh.uniforms.bootCut = { value:shoe };
     sh.uniforms.detailWeight = intensity;
     sh.uniforms.features = { value: measure };
@@ -158,6 +185,7 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
         float edgeLight = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
         outgoingLight += detailWeight*(1.-eye)*(.025+.12*diffuseColor.rgb)*edgeLight*vec3(.79,.88,1.);
         ${cornea}
+        outgoingLight *= contactLight;
         #include <opaque_fragment>`);
     addFaceStudy(sh,id);
     facialHair(sh,id,h.info.enemy);
@@ -210,7 +238,7 @@ export function showPortrait(h, id, near, snow = false, dust = false, passing = 
       if (helmet) mat.color.copy(cap.material.color);
       layers.push({ mesh: cap, base: cap.material, mat, custom, original: cap.geometry });
     }
-    h.portrait = { kit: fieldKit(h,id,weather,intensity), layers, clock, weather, intensity, speech:{value:0} };
+    h.portrait = { kit: fieldKit(h,id,weather,intensity), layers, clock, weather, intensity, speech:{value:0}, contactSpot:{ value:new THREE.Vector4(0,0,0,0) } };
   }
   const p = h.portrait;
   if (p) {

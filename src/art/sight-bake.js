@@ -17,6 +17,20 @@ export function unpackAssembly(gltf) {
   g.setAttribute('cloth',unpack(_cloth,[16,16,64,16384]));
   g.setAttribute('faceDir',_facedir);
   g.deleteAttribute('_facedir');
+  // Only the Spy's rotating grip carries a second pose. Recover
+  // its normals once here instead of downloading a second normal set.
+  if (g.attributes._carry) {
+    const ready=unpack(g.attributes._carry,[64,64,64]);
+    const {position:pressed,normal}=g.attributes;
+    g.setAttribute('position',ready);
+    g.deleteAttribute('normal');
+    g.computeVertexNormals();
+    g.morphAttributes.position=[ready];
+    g.morphAttributes.normal=[g.attributes.normal];
+    g.setAttribute('position',pressed);
+    g.setAttribute('normal',normal);
+    g.deleteAttribute('_carry');
+  }
   g.deleteAttribute('_cloth');
   g.boundingBox=null;
   g.boundingSphere=null;

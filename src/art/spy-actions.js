@@ -36,10 +36,12 @@
  */
 import * as THREE_REF from 'three';
 import { Vector3, Quaternion, Matrix4, Object3D } from 'three';
-import { clipPose, capturePose, mixPose } from './pose-blend.js';
+import { samplePose, clipPose, capturePose, mixPose } from './pose-blend.js';
 import { headingToRotY, lerpAngle } from '../core/math.js';
 import { realBody, contactMarks, setWQ, turn, setPelvisWorld, snap, writeBlend, limbIK, frameOf, legsTo, feetOf, alignHand,
   palmNormal, handQ, at, wp, wq, faceDir, finish } from './knife-kill.js';
+import { clearBrims, slideRifle, shareTurn, seatLimb } from './spy-clearance.js';
+import { faceSupport, neckContact } from './neck-contact.js';
 import { setSyringeFill, TIP_Z } from './syringe-prop.js';
 import { makeGarment as makeGarmentRef, makeOfficerCap as makeOfficerCapProp, LAUNDRY } from './clothesline.js';
 import { DRESS } from '../abilities/spy-actions.js';
@@ -95,6 +97,7 @@ export function releaseSpyActions(world) {
 function endRecord(rec) {
   const v = rec.vis;
   if (!v) return;
+  if (v.pressure) v.pressure.w = 0;
   for (const o of v.objects || []) { o.removeFromParent(); o.traverse?.((q) => { if (q.isMesh && q.userData.ownGeo) q.geometry.dispose(); }); }
   v.objects = [];
   if (rec.kind === 'dress') dressCleanup(rec);
@@ -103,10 +106,10 @@ function endRecord(rec) {
 // ------------------------------------------------------------------ shared pieces
 
 /** Overlay weight of the attacker / the dresser: in from the start, out after `end` or a quick blend once she walks off. */
-function overlayW(rec, t, end) {
+function overlayW(rec, t, end, enter = SA.aIn) {
   const vis = rec.vis, a = rec.a;
   if (vis.walkAt == null && (rec.cancelled != null || (t > end && (a.path || a._moving)))) vis.walkAt = Math.max(t, rec.cancelled ?? 0);
-  return ramp(t, 0, SA.aIn) * (1 - ramp(t, end, end + SA.aOut)) * (vis.walkAt != null ? 1 - ramp(t, vis.walkAt, vis.walkAt + 0.15) : 1);
+  return ramp(t, 0, enter) * (1 - ramp(t, end, end + SA.aOut)) * (vis.walkAt != null ? 1 - ramp(t, vis.walkAt, vis.walkAt + 0.15) : 1);
 }
 
 /**
@@ -142,9 +145,58 @@ function curl(m, B, s, k, kt = 0) {
   }
 }
 
+// Art-space targets in millimetres, relative to the glass barrel. Keep
+// the index behind the flange and space the other fingers around the
+// cylinder. Each link swings about its own pivot and keeps its length.
+const BARREL_FIT = {
+  index: [[32, -13, -37], [12, -25, -37], [-23, -4, -30]],
+  middle: [[21, -8, -14], [-2, -23, -11], [-36, 0, -14]],
+  ring: [[24, -16, 7], [-4, -28, 7], [-29, -6, 3]],
+  pinky: [[30, 9, 22], [16, -21, 24], [-19, -22, 26]],
+};
+function closeGrip(m, B, barrel, k) {
+  if (k <= .001) return;
+  const pivot = new Vector3(), from = new Vector3(), to = new Vector3();
+  const rotation = new Quaternion(), weight = new Quaternion();
+  for (const finger in BARREL_FIT) {
+    const row = BARREL_FIT[finger];
+    for (let j = 1; j <= 3; j++) {
+      const joint = B[finger + '_0' + j + '_r'], next = B[finger + (j === 3 ? '_04_leaf_r' : '_0' + (j + 1) + '_r')];
+      if (!joint || !next) break;
+      wp(joint, pivot);
+      wp(next, from).sub(pivot).normalize();
+      to.fromArray(row[j - 1]).multiplyScalar(.001).applyMatrix4(barrel.matrixWorld).sub(pivot).normalize();
+      rotation.setFromUnitVectors(from, to);
+      setWQ(m, joint, weight.identity().slerp(rotation, k).multiply(wq(joint)));
+    }
+  }
+}
+
+// Move pronation out of the narrow band between the cuff and palm.
+// A rotation about the line between joints leaves both centres still.
+// Counter-rotate the child so the wrist socket and barrel keep their
+// solved orientation. Let the upper sleeve share part of the turn.
+function sleeveRoll(m, B, k) {
+  if (!k) return;
+  const { upperarm_r: upper, lowerarm_r: elbow, hand_r: wrist } = B;
+  const q = wrist.quaternion, axis = wrist.position.clone().normalize();
+  const along = axis.x * q.x + axis.y * q.y + axis.z * q.z;
+  const twist = 2 * Math.atan2(q.w < 0 ? -along : along, Math.abs(q.w));
+  function share(parent, child, amount) {
+    const spin = new Quaternion().setFromAxisAngle(child.position.clone().normalize(), twist * k * amount);
+    m._guard?.touch(parent);
+    m._guard?.touch(child);
+    parent.quaternion.multiply(spin);
+    child.quaternion.premultiply(spin.invert());
+  }
+  share(elbow, wrist, .61);
+  share(upper, elbow, .22);
+  upper.updateMatrixWorld(true);
+}
+
 /**
  * The syringe's transform in the right hand's local frame: a fist grip — the barrel across the palm from the index side
- * to the little finger's (tilted to the wrist), the needle out of the little finger's side, the finger flange over the
+ * to the little finger's (tilted toward the knuckles), the needle out of the little finger's side, the finger flange over the
  * index finger, the plunger and its disc above the thumb. Cached per character.
  */
 const GRIP = new Map();
@@ -154,11 +206,11 @@ function syringeGrip(m, B) {
   const h = B.hand_r, hp = wp(h), hq = wq(h), inv = hq.clone().invert();
   const mid = wp(B.middle_01_r), idx = wp(B.index_01_r || B.hand_r), pky = wp(B.pinky_01_r || B.hand_r);
   const fwd = mid.clone().sub(hp).normalize(), lat = pky.clone().sub(idx).normalize(), n = palmNormal(B, 'r');
-  const d = lat.clone().addScaledVector(fwd, -0.4).normalize();                 // the needle's way: out past the little finger
+  const d = lat.clone().addScaledVector(fwd, .41).normalize();                 // the needle's way: out past the little finger
   const x = fwd.clone().addScaledVector(d, -fwd.dot(d)).normalize();            // the flange wings along the fingers
   const y = new Vector3().crossVectors(d, x);
   const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, d));
-  const grip = hp.clone().lerp(mid, 0.82).addScaledVector(n, 0.022).addScaledVector(d, 0.006); // the barrel in the fist
+  const grip = hp.clone().lerp(mid, .69).addScaledVector(n, .025).addScaledVector(d, .024); // the barrel in the fist
   const out = { p: grip.sub(hp).applyQuaternion(inv), q: inv.clone().multiply(q) };
   GRIP.set(id, out);
   return out;
@@ -180,14 +232,17 @@ function thumbOnDisc(m, B, w, k) {
   const a = B.thumb_01_r, b = B.thumb_02_r, c = B.thumb_03_r, leaf = B.thumb_04_leaf_r, disc = w?.getObjectByName('syringe_thumb');
   if (!a || !b || !c || !leaf || !disc || k <= 1e-3) return;
   w.updateMatrixWorld(true);
-  const D = new Vector3(0, 0, 1).applyQuaternion(wq(w)).normalize();          // along the barrel, toward the needle
-  const n = palmNormal(B, 'r');
-  const l3 = wp(leaf).distanceTo(wp(c));
-  const target = wp(disc).addScaledVector(D, -0.004);                          // the pad on the disc's face
-  const joint = target.clone().addScaledVector(D, -l3 * 0.75).addScaledVector(n, 0.012);
-  limbIK(m, a, b, c, joint, wp(b).addScaledVector(n, 0.04).addScaledVector(D, -0.02), k);
-  const from = wp(leaf).sub(wp(c)).normalize(), to = target.clone().sub(wp(c)).normalize();
-  setWQ(m, c, new Quaternion().setFromUnitVectors(from, from.clone().lerp(to, k).normalize()).multiply(wq(c)));
+  // Roll the pad across the moving disc. The leaf sits beyond the
+  // fleshy tip, and pointing the last bone back at the cap folds it
+  // over the proximal joint. Offsets are in the tool's local frame.
+  const q = wq(w), fill = w.userData.fill;
+  const aim = new Vector3(-.229 + .587 * fill, .323 - .405 * fill, .706).normalize().applyQuaternion(q);
+  const roll = new Vector3(.010 + .00944 * fill, .0064 + .00136 * fill, 0).applyQuaternion(q);
+  const joint = wp(disc).add(roll).addScaledVector(aim, -.0275 - .0062 * fill);
+  const pole = wp(a).add(new Vector3(-.756, .183, -.598).applyQuaternion(q));
+  limbIK(m, a, b, c, joint, pole, k);
+  const from = wp(leaf).sub(wp(c)).normalize();
+  setWQ(m, c, new Quaternion().setFromUnitVectors(from, from.clone().lerp(aim, k).normalize()).multiply(wq(c)));
 }
 
 /** Needle point and axis (world) for the hand's current pose, and the hand-local offsets to aim it. */
@@ -229,6 +284,7 @@ function injectFrame(world, rec, now) {
   // the kill did not happen as drawn (she was shot before the hit, another bullet got him first)
   if ((a.alive === false && t < T.hit) || (v.alive === false && (v.killer !== a || v.deathCause !== 'injection'))) return false;
   rec.vis ||= {};
+  if (rec.vis.pressure) rec.vis.pressure.w = 0;
   const aOn = t <= T.dur + SA.aOut + 0.25 && a.alive !== false && !a.removed && !(rec.vis.walkAt != null && t > rec.vis.walkAt + 0.2);
   const vOn = t <= vEnd && !v.removed && !v._rd && !v.bodyPose && v.state !== 'carried' && !v.carriedBy && (t < T.hit + 0.1 || v.alive === false);
   if (!aOn && !vOn) return false;
@@ -236,11 +292,14 @@ function injectFrame(world, rec, now) {
   const VB = bonesOf(vm), AB = bonesOf(am);
   const VM = contactMarks(vm), AM = contactMarks(am);
   if (!VM || !AM) return false;
-  if (vOn) victimInject(world, rec, vm, VB, VM, t);
+  const sling = vOn ? victimInject(world, rec, vm, VB, VM, t) : undefined;
   if (aOn) attackerInject(world, rec, am, AB, AM, vm, VB, VM, t);
   else holdSyringe(am, AB, false, 1);
   if (vOn) victimHandsInject(rec, vm, VB, am, AB, t);
+  if (vOn && aOn && behind) shareTurn(rec, vm, VB, am, AB, t);
   if (vOn) finish(vm);
+  // Keep the sling pinned to the final shoulder pose.
+  if (sling != null) vm.real.inner.portrait?.updateSling?.(sling);
   if (aOn) finish(am);
   rec.vis.last = t;
   return true;
@@ -286,7 +345,7 @@ function lowerKeys(m, B, rec, F, gy) {
   const dead = deadSnap(m, B, rec, P.lie, gy(P.lie.x, P.lie.z));
   // sag: from his idle at where he stood
   root.position.set(P.v.x, gy(P.v.x, P.v.z), P.v.z); root.rotation.y = headingToRotY(P.v.h); upd(root);
-  put(clipPose(m, 'idle', 0));
+  put(rearIdle(m));
   const back = F.l.clone(), feet = feetOf(B);
   setPelvisWorld(m, B, wp(B.pelvis).addScaledVector(F.u, -0.42).addScaledVector(F.f, -0.07));
   legsTo(m, B, F, feet);
@@ -320,7 +379,10 @@ function victimInject(world, rec, m, B, M, t) {
   const L = t >= H ? snap(B) : null;               // the mixer's pose as the sim placed him (the death clip at his corpse spot)
   const simPos = root.position.clone(), simRotY = root.rotation.y;
   const gun = m.real.inner.weapon, gunW = gun?.visible !== false ? gun?.matrixWorld.clone() : null;
-  if (gun && gunW && (!rec.vis.gunRel || t < c - 0.16)) rec.vis.gunRel = B.spine_03.matrixWorld.clone().invert().multiply(gunW);
+  if (gun && gunW && (!rec.vis.gunRel || t < c - 0.16)) {
+    rec.vis.gunRel = B.spine_03.matrixWorld.clone().invert().multiply(gunW);
+    rec.vis.slung = m.real.inner.slingSeat > .5;
+  }
   const gy = (x, z) => (world.groundY ? world.groundY(x, z) + (rec.v.y || 0) : simPos.y);
   // drawn where he was held (the lowering is written in world space: his hips go straight down where he stood)
   const down = behind ? ramp(t, H + LOWER[0], H + LOWER[1]) : 0;
@@ -331,13 +393,14 @@ function victimInject(world, rec, m, B, M, t) {
   upd(root);
   if (body && body !== root && (body.position.lengthSq() > 0 || body.quaternion.w < 1 - 1e-9)) { m._guard?.touch(body); body.position.set(0, 0, 0); body.quaternion.identity(); upd(root); }
   const F = frameOf(root);
-  const idle = clipPose(m, 'idle', 0);
-  const wb = t >= H ? 1 : ramp(t, c - 0.16, c - 0.02);
+  const idle = behind ? rearIdle(m) : clipPose(m, 'idle');
+  const free = behind && m.real.inner.clipAlias?.idle === 'idle_hands_back';
+  const wb = t >= H ? 1 : free ? ramp(t, 0, .2) : ramp(t, c - 0.16, c - 0.02);
   if (idle && wb > 1e-3) mixPose(m, idle, wb, m._guard);
   upd(root);
   const g = ramp(t, c - 0.06, c + 0.1);
   const back = F.l.clone();                        // + about his left axis = pitch forward
-  const stiff = ramp(t, N - 0.02, N + 0.07) * (1 - ramp(t, H + 0.12, H + 0.3));
+  const stiff = ramp(t, N, N + 0.07) * (1 - ramp(t, H + 0.12, H + 0.3));
   const struggle = ramp(t, N + 0.04, N + 0.12) * (1 - ramp(t, H + 0.12, H + 0.32));
   const limp = ramp(t, H + 0.18, H + 0.36);
   const sh = (f, ph) => Math.sin((t * f + ph) * Math.PI * 2);
@@ -352,7 +415,11 @@ function victimInject(world, rec, m, B, M, t) {
         feet.l.p.addScaledVector(F.f, 0.07 * k2).addScaledVector(F.u, 0.06 * k2);
       }
       const p0 = wp(B.pelvis);
-      setPelvisWorld(m, B, p0.addScaledVector(F.u, 0.015 * stiff - 0.07 * limp).addScaledVector(F.f, -0.03 * limp));
+      // A taller guard bends his knees as he is held. Reuse the
+      // original foot anchors, and blend out as the seated fall starts.
+      const give = clamp(wp(B.neck_01).y - root.position.y - 1.47, 0, .085) *
+        ramp(t, N - .24, N - .065) * (1 - ramp(t, H + .26, H + .48));
+      setPelvisWorld(m, B, p0.addScaledVector(F.u, 0.015 * stiff - 0.07 * limp - give).addScaledVector(F.f, -0.03 * limp));
       legsTo(m, B, F, feet);
       const pull = g * (1 - limp * 0.5);
       const arch = -0.08 * stiff + 0.02 * struggle * sh(6.5, 0.1);
@@ -396,19 +463,23 @@ function victimInject(world, rec, m, B, M, t) {
     turn(m, B.clavicle_l, F.f, 0.1 * stiff); turn(m, B.clavicle_r, F.f, -0.1 * stiff);
     turn(m, B.neck_01, fwd, -0.06 * g - 0.08 * stiff + 0.22 * limp);
     turn(m, B.Head, fwd, -0.05 * g - 0.1 * stiff + 0.25 * limp);
-    turn(m, B.Head, F.u, -0.35 * stiff * (1 - limp) + 0.06 * struggle * sh(6.1, 0.4)); // away from the needle (on his left)
+    // The left hand draws his collar first. Give a little with that
+    // pull so the underside of the jaw clears the neck at first contact.
+    const brace = .075 * g * (1 - stiff) * (1 - ramp(t, H, H + .12));
+    turn(m, B.Head, F.u, -(brace + .35 * stiff) * (1 - limp) + .06 * struggle * sh(6.1, .4));
     if (L && out > 0) writeBlend(m, B, snap(B), L, out);
   }
   const rel = rec.vis.gunRel;
   if (gun && gunW && rel && gun.parent) {
     upd(root);
     const Wc = B.spine_03.matrixWorld.clone().multiply(rel);
+    if (behind && rec.vis.slung) slideRifle(Wc, F, t, H);
     const k = t < H ? 0 : behind ? ramp(t, H + 0.42, H + 0.7) : out;   // slips off his shoulder as he sinks
     const Wt = k > 0 ? blendM(Wc, gunW, k) : Wc;
     gun.parent.updateWorldMatrix(true, false);
     Wt.premultiply(gun.parent.matrixWorld.clone().invert()).decompose(gun.position, gun.quaternion, gun.scale);
     gun.updateMatrixWorld(true);
-    m.real.inner.portrait?.updateSling?.(1 - k);
+    return 1 - k;
   }
 }
 function blendM(A, Z, k) {
@@ -417,15 +488,49 @@ function blendM(A, Z, k) {
   return new Matrix4().compose(pa.lerp(pz, k), qa.slerp(qz, k), sa.lerp(sz, k));
 }
 
-/** His hands on her forearms: behind, both up to the arm over his mouth, the right one to the needle arm's wrist. */
+// A guard with hands clasped behind his back first separates them.
+// Keep the kit's own free stance through the sag instead of reclasping.
+function rearIdle(m) {
+  const h = m.real.inner;
+  return h.clipAlias?.idle === 'idle_hands_back' ? samplePose(h.clip('idle')) : clipPose(m, 'idle');
+}
+
+// Solve in the guard's clavicle frame. The model has separate height and
+// width scales. Decomposing the sheared world transform at the elbow used
+// to kick the wrist away from the sleeve as soon as he turned.
+function braceArm(vm, B, s, palm, fingers, normal, pole, w) {
+  const a = B['upperarm_' + s], b = B['lowerarm_' + s], c = B['hand_' + s];
+  const frame = a.parent.matrixWorld, inv = frame.clone().invert();
+  const middle = B['middle_01_' + s], index = B['index_01_' + s], little = B['pinky_01_' + s];
+  if (!middle || !index || !little) return;
+  const finger = middle.position, knuckles = index.position.clone().sub(little.position);
+  const axis = new Vector3().crossVectors(finger, knuckles).normalize().multiplyScalar(s === 'l' ? 1 : -1);
+  const q = alignHand(finger, axis, fingers.transformDirection(inv), normal.transformDirection(frame.clone().transpose()));
+  const offset = finger.clone().multiplyScalar(.55).addScaledVector(axis, .012).applyQuaternion(q);
+  const wrist = palm.applyMatrix4(inv).sub(a.position).sub(offset);
+  seatLimb(vm, a, b, c, wrist, pole.applyMatrix4(inv).sub(a.position), q, w);
+}
+
+// Spawn variation scales the skeleton across the shoulders independently
+// of its height. A broad grip wraps farther around the same sleeve.
+function gripBreadth(vm) {
+  const scale = vm.real.inner.object?.scale;
+  return scale ? ramp(scale.x - scale.y, .008, .069) : 0;
+}
+
+/** His hands brace the outsides of the two sleeves. */
 function victimHandsInject(rec, vm, VB, am, AB, t) {
-  const T = rec.T, H = T.hit, c = T.close, N = T.needle, behind = rec.side === 'behind';
+  const T = rec.T, H = T.hit, N = T.needle, behind = rec.side === 'behind';
   // Approached head-on, the near hand meets her raised forearm while
   // the other braces the collar arm. The idle palm points at his feet.
   // Retain its relation to the forearm during the lift, never its world
   // orientation. Let the two hands go at slightly different times.
   if (!behind) {
     const F = frameOf(vm.root);
+    // Use the actual shoulder levels, including uneven terrain. When
+    // the guard reaches up, lead with the palm instead of the knuckles.
+    const high = clamp(.62 + 12 * (wp(AB.upperarm_l).y - wp(VB.upperarm_r).y), 0, 1);
+    const breadth = gripBreadth(vm), load = breadth * (1 - high);
     for (const s of ['l', 'r']) {
       const left = s === 'l', side = left ? 1 : -1;
       const w = ramp(t, N - (left ? .135 : .165), N + .105) *
@@ -442,44 +547,90 @@ function victimHandsInject(rec, vm, VB, am, AB, t) {
       const tip = VB['index_03_' + s];
       const span = tip ? wp(tip).distanceTo(wp(ha)) : .15;
       const inset = clamp((.145 - span) * .48, 0, left ? .021 : .017);
-      const radius = (left ? .110 : .111) - inset;
+      const radius = (left ? .111 + .005 * high : .103 + .020 * high) - inset
+        + load * (left ? .005 : .006);
       const knuckle = wp(VB['middle_01_' + s]).distanceTo(wp(ha));
       const open = clamp((knuckle - .110) * 17, 0, .052);
       const palm = ea.lerp(wa, left ? .574 - .30 * open : .52).addScaledVector(outside, radius + .08 * 4 * w * (1 - w));
-      const finger = F.u.clone().addScaledVector(F.l, left ? -.725 : .18).addScaledVector(F.f, left ? .062 - open : .75);
+      const finger = F.u.clone().addScaledVector(F.l, left ? -.48 : .06).addScaledVector(F.f, left ? .60 - open : .98);
+      // Let the fingers skim along the sleeve instead of aiming into it.
+      const tangent = left ? .33 + .08 * high + .04 * breadth + .095 * load : .24 + .033 * high;
+      finger.addScaledVector(outside, -finger.dot(outside) * tangent);
       const pose = handQ(VB, s, finger, outside.clone().negate());
       const wrist = palm.sub(pose.off.applyQuaternion(pose.q));
       const pole = wp(ua).addScaledVector(F.l, .18 * side).addScaledVector(F.u, -.54).addScaledVector(F.f, -.20);
+      // Lead with the elbow and open the palm once the sleeve is
+      // reachable. When the hands start folded the wrist's local
+      // target may still cross a half turn on the first reach.
+      const roll = left ? 1 : ramp(w, .15, .68);
+      const from = roll < 1 ? ha.quaternion.clone() : null;
       limbIK(vm, ua, la, ha, wrist, pole, w, pose.q);
+      if (from) ha.quaternion.slerp(from, 1 - roll);
       turn(vm, ua, F.u, side * (left ? .75 : .57) * 4 * w * (1 - w));
-      curl(vm, VB, s, (left ? .032 : .145) * w, .14 * w);
+      curl(vm, VB, s, left ? -.05 * w : 0, .03 * w);
+      const spread = left ? .19 * breadth : .345 * load;
+      const base = VB['thumb_01_' + s], end = VB['thumb_03_' + s];
+      if (spread > 0 && base && end) {
+        turn(vm, base, wp(end).sub(wp(base)).cross(outside).normalize(), spread * w);
+      }
     }
     return;
   }
-  const w = ramp(t, c - 0.02, c + 0.16) * (1 - ramp(t, H + 0.16, H + 0.34));
-  if (w <= 1e-3) return;
+  if (t < N - .20 || t >= H + .58) return;
   const F = frameOf(vm.root);
-  const fore = (s, k) => wp(AB['lowerarm_' + s]).lerp(wp(AB['hand_' + s]), k);
-  const jig = (ph) => 0.012 * ramp(t, N + 0.04, N + 0.12) * Math.sin((t * 6.5 + ph) * Math.PI * 2);
-  const toR = ramp(t, N - 0.05, N + 0.08);          // behind: his right hand goes to the needle arm
-  const tl = fore('l', 0.5);
-  const tr = fore('l', 0.72).lerp(fore('r', 0.75), toR);
-  tl.addScaledVector(F.u, jig(0)); tr.addScaledVector(F.u, jig(0.37));
-  for (const [s, tgt] of [['l', tl], ['r', tr]]) {
-    const ua = VB['upperarm_' + s], la = VB['lowerarm_' + s], ha = VB['hand_' + s];
-    const side = s === 'l' ? 1 : -1;
-    // elbows down in front of his chest (an arm thrown out sideways on its way up read as a punch)
-    const pole = wp(ua).addScaledVector(F.l, 0.12 * side).addScaledVector(F.u, -0.45).addScaledVector(F.f, 0.3);
-    const palm = wp(ha).lerp(wp(VB['middle_01_' + s] || ha), 0.55).sub(wp(ha));
-    limbIK(vm, ua, la, ha, tgt.clone().sub(palm.multiplyScalar(0.8)), pole, w);
-    curl(vm, VB, s, 0.6 * w);
+  // Turn the guarded shoulders under the sleeves. Taller wearers
+  // meet the elbow earlier so let the near shoulder give a little.
+  const drop = wp(VB.upperarm_l).y - wp(AB.upperarm_l).y;
+  const shoulder = ramp(t, N - .20, N - .034) * (1 - ramp(t, H + .13, H + .34));
+  turn(vm, VB.clavicle_l, F.f, -clamp(.095 + 3.6 * drop, .03, .41) * shoulder);
+  turn(vm, VB.clavicle_l, F.u, -clamp(.125 + 2.1 * drop, .035, .38) * shoulder);
+  turn(vm, VB.clavicle_r, F.f, .1 * shoulder);
+  turn(vm, VB.clavicle_r, F.u, -clamp(.42 - 1.6 * drop, .42, .54) * shoulder * (.6 + .4 * ramp(t, N - .03, N + .087)));
+  const scale = vm.real.inner.object?.scale;
+  const broad = scale ? clamp((scale.x - scale.y) * 9, -.35, .7) : 0;
+  for (const s of ['l', 'r']) {
+    const left = s === 'l';
+    const w = ramp(t, N - (left ? .19 : .15), N + (left ? .096 : .105)) *
+      (1 - ramp(t, H + (left ? .005 : .002), H + (left ? .306 : .275)));
+    if (w <= .001) continue;
+    const ua = VB['upperarm_' + s], ha = VB['hand_' + s];
+    const a = wp(AB['lowerarm_' + s]), b = wp(AB['hand_' + s]);
+    // The withdrawing hand returns to the pocket. Release toward his
+    // chest before the forearm rolls under the shoulder.
+    if (!left && t > H + .02) {
+      const off = ramp(t, H + .02, H + .125);
+      a.lerp(wp(ua).addScaledVector(F.l, -.13).addScaledVector(F.u, -.13), off);
+      b.lerp(wp(ua).addScaledVector(F.l, -.045).addScaledVector(F.u, .045).addScaledVector(F.f, .17), off);
+    }
+    const axis = b.clone().sub(a).normalize();
+    const outside = F.f.clone().multiplyScalar(left ? 1 : 2).addScaledVector(F.l, left ? .63 : -1)
+      .addScaledVector(F.u, left ? .22 : .02).projectOnPlane(axis).normalize();
+    const tip = VB['index_03_' + s];
+    const reach = tip ? clamp(wp(tip).distanceTo(wp(ha)) - .16, -.008, .008) : 0;
+    const gap = left ? .079 + clamp(.056 * drop - .0025, -.006, .0035) + .56 * reach + .009 * broad
+      : .073 + .2 * reach + .005 * broad;
+    const palm = a.lerp(b, left ? .64 : .62).addScaledVector(outside, gap + .11 * w * (1 - w));
+    const fingers = F.u.clone().addScaledVector(F.l, left ? -.21 : -.79).addScaledVector(F.f, left ? .255 : .1);
+    const pole = wp(ua).addScaledVector(F.l, left ? .172 : -.025).addScaledVector(F.u, -.54).addScaledVector(F.f, left ? .015 : .5);
+    braceArm(vm, VB, s, palm, fingers, outside.negate(), pole, w);
+    curl(vm, VB, s, (left ? .065 : .06) * w, .14 * w);
+  }
+  // Give her hands room beneath the upper arms before the sag pose.
+  const lift = ramp(t, H + .135, H + .31) * (1 - ramp(t, H + .36, H + .58));
+  if (lift > 0) {
+    turn(vm, VB.upperarm_r, F.l, -.16 * lift);
+    turn(vm, VB.upperarm_r, F.f, -.55 * lift);
+    turn(vm, VB.upperarm_l, F.l, -.21 * lift);
+    turn(vm, VB.upperarm_l, F.f, .42 * lift);
   }
 }
 
 function attackerInject(world, rec, m, B, M, vm, VB, VM, t) {
   const P = rec.plan, T = rec.T, root = m.root, c = T.close, N = T.needle, H = T.hit, E = T.dur;
   const behind = rec.side === 'behind', vis = rec.vis;
-  const W = overlayW(rec, t, E);
+  // Let the hands rise during the step instead of doubling their
+  // rotation through the abrupt first frame of the syringe clip.
+  const W = overlayW(rec, t, E, .19);
   const vF = frameOf(vm.root);
   // chest on his back (a deep pack keeps her a little further back, leaning over it), as the knife
   const need = behind ? (-VM.backZ) + M.chestZ + 0.005 : P.dist;
@@ -547,14 +698,18 @@ function attackerInject(world, rec, m, B, M, vm, VB, VM, t) {
   const vRight = vF.l.clone().negate();
   const T_ = {};
   // left hand: behind, the palm over his mouth and nose (as the knife), then under his left armpit; front: his collar
-  const wMouth = ramp(t, c - 0.2, c + 0.06) * (1 - ramp(t, H + 0.22, H + 0.36));
-  const wPitL = behind ? ramp(t, H + 0.24, H + 0.4) * (1 - ramp(t, H + 0.8, H + 0.94)) : 0;
-  const wCollarL = behind ? 0 : ramp(t, c - 0.2, c + 0.06) * (1 - ramp(t, H + 0.42, H + 0.56));
+  const lead = ramp(t, 0, Math.max(.242, c + .06));
+  const lower = ramp(t, H + .22, H + .36);
+  const wMouth = lead * (1 - lower);
+  const wPitL = behind ? lower * (1 - ramp(t, H + .76, H + .98)) : 0;
+  const wCollarL = behind ? 0 : lead * (1 - ramp(t, H + .215, H + .625));
   if (behind && wMouth > 1e-3) {
-    const mouth = at(VB, 'Head', VM.mouth).lerp(at(VB, 'Head', VM.chin), 0.25);
+    const mouth = at(VB, 'Head', VM.mouth), chin = at(VB, 'Head', VM.chin);
     const hf = faceDir(VB, VM), reach = 1 - ramp(t, c - 0.08, c + 0.02);
-    const tgt = mouth.clone().addScaledVector(hf, 0.02).addScaledVector(vF.l, 0.2 * reach).addScaledVector(hf, 0.1 * reach);
-    T_.l = { target: tgt, fDir: vRight.clone().addScaledVector(F.u, 0.12), nDir: hf.clone().negate(), pole: [0.55, -0.35, -0.1], w: wMouth };
+    const depth = faceSupport(vis, vm.real.inner, mouth, hf);
+    const projection = mouth.clone().sub(chin).dot(hf);
+    const tgt = mouth.lerp(chin, .36).addScaledVector(hf, depth + .36 * projection).addScaledVector(vF.l, 0.2 * reach).addScaledVector(hf, 0.1 * reach);
+    T_.l = { target: tgt, fDir: vRight.clone().addScaledVector(F.u, .29).addScaledVector(F.f, .25), nDir: hf.clone().negate().addScaledVector(F.u, .19), pole: [0.55, -0.35, -0.1], w: wMouth };
   }
   const TF = torsoFrame(VB);
   if (wPitL > 1e-3) {   // under his left armpit, the palm flat on his chest
@@ -562,9 +717,18 @@ function attackerInject(world, rec, m, B, M, vm, VB, VM, t) {
     T_.l = T_.l ? mixT(T_.l, pl, wPitL / Math.max(1e-6, wPitL + T_.l.w)) : pl;
   }
   if (wCollarL > 1e-3) {
-    const col = wp(VB.clavicle_r || VB.upperarm_r).lerp(wp(VB.upperarm_r), 0.5).addScaledVector(vF.u, 0.05).addScaledVector(vF.f, 0.06);
+    // Cup the outer shoulder. On service dress the applied facing
+    // covers a cut-back tunic. Otherwise allow for the measured
+    // depth of the padded collar in the neutral pose.
+    const facing = vm.real.inner.parts?.LOD0?.getObjectByName?.('Shirt facing');
+    const depth = VM.throat.dot(VM.neckFwd);
+    const seam = .162 + (facing ? .017 : (.018 + .005 * gripBreadth(vm)) * ramp(depth, .086, .094));
+    const col = wp(VB.clavicle_r || VB.upperarm_r).lerp(wp(VB.upperarm_r), .5)
+      .addScaledVector(vRight, .081).addScaledVector(vF.f, seam);
     const reach = 1 - ramp(t, c - 0.08, c + 0.02);
-    T_.l = { target: col.addScaledVector(F.f, -0.18 * reach), fDir: F.u.clone().addScaledVector(F.f, 0.4), nDir: F.f.clone(), pole: [0.45, -0.5, -0.15], w: wCollarL };
+    T_.l = { target: col.addScaledVector(F.f, -.18 * reach),
+      fDir: F.u.clone().addScaledVector(F.f, .4).addScaledVector(F.l, .05),
+      nDir: F.f.clone().addScaledVector(F.l, -.92), pole: [.27, -.5, -.15], w: wCollarL };
   }
   if (T_.l) { T_.l.q = handQ(B, 'l', T_.l.fDir, T_.l.nDir); T_.l.wrist = T_.l.target.clone().sub(T_.l.q.off.clone().applyQuaternion(T_.l.q.q)); }
   // right hand: the syringe out of her breast pocket, the needle into his neck, the thumb on the plunger; then under his
@@ -575,21 +739,40 @@ function attackerInject(world, rec, m, B, M, vm, VB, VM, t) {
   const side = behind ? -1 : 1;                                      // his right side (behind) / his left (front)
   const C = carotid(VB, VM, side);
   const inn = ramp(t, N - 0.06, N), outN = ramp(t, H + 0.04, H + 0.14);
-  const wNeedle = ramp(t, SA.pocket[1] + 0.02, Math.max(SA.pocket[2] + 0.08, N - 0.08)) * (1 - ramp(t, H + 0.12, H + 0.26));
-  const wPocket1 = bump(t, -0.05, SA.pocket[2] + 0.04);
-  const pk2 = behind ? [H + 0.98, H + 1.2] : [H + 0.52, H + 0.76];
-  const wPocket2 = bump(t, pk2[0], pk2[1] + 0.06);
-  const wPitR = behind ? ramp(t, H + 0.2, H + 0.38) * (1 - ramp(t, H + 0.8, H + 0.94)) : 0;
-  const wCollarR = behind ? 0 : ramp(t, H + 0.12, H + 0.26) * (1 - ramp(t, H + 0.42, H + 0.56));
+  // Crossfade directly between targets. A valley between the two
+  // weights used to pull the arm back to idle, then up again.
+  const draw = ramp(t, SA.pocket[1], N - .05);
+  const lowerR = ramp(t, H + .13, H + (behind ? .35 : .32));
+  const wNeedle = draw * (1 - lowerR);
+  const wPocket1 = 1 - draw;
+  const stow = H + (behind ? .81 : .35), done = H + (behind ? 1.24 : .8);
+  const wPocket2 = ramp(t, stow, stow + (behind ? .17 : .12)) * (1 - ramp(t, done - .13, done + .06));
+  const wPitR = behind ? lowerR * (1 - ramp(t, H + .8, H + .94)) : 0;
+  const wCollarR = behind ? 0 : lowerR * (1 - ramp(t, H + .325, H + .62));
   const cands = [];
   if (wNeedle > 1e-3) {
     // the needle comes in from outside the neck (out along the side and back), in 12 mm at N, out after the hit
     const D = C.out.clone().negate().addScaledVector(C.hf, behind ? 0.25 : 0.15).addScaledVector(C.up, -0.2).normalize();
     const away = 1 - inn + outN;
-    const tip = C.p.clone().addScaledVector(D, 0.012 * (1 - outN) - 0.07 * away).addScaledVector(F.f, behind ? -0.05 * (1 - ramp(t, SA.pocket[2], N - 0.06)) : 0);
+    const skin = neckContact(vis, vm.real.inner, C, D, behind);
+    // Keep the same skin triangle. Turn the wrist about the contact to
+    // clear the helmet and the collar, carrying the barrel with it.
+    const prior = D.clone();
+    // Under a crew headset, approach lower so the ring and little
+    // fingers clear the earcup. The entry point and depth stay fixed.
+    const phones = vm.real.inner.info?.headgear?.extras?.includes('headphones(on cap)');
+    D.addScaledVector(F.u.clone().projectOnPlane(prior).normalize(), behind ? .23 : phones ? .275 : .115)
+      .addScaledVector(F.u.clone().cross(prior).normalize(), behind ? .35 : -.415).normalize();
+    const spot = vm.real.inner.portrait?.contactSpot?.value;
+    if (spot && skin) {
+      vis.pressure = spot;
+      spot.set(skin.x, skin.y, skin.z, ramp(t, N - .012, N + .042) * (1 - ramp(t, H + .03, H + .11)));
+    }
+    const tip = (skin || C.p).clone().addScaledVector(D, 0.012 * (1 - outN) - 0.07 * away).addScaledVector(F.f, behind ? -0.05 * (1 - ramp(t, SA.pocket[2], N - 0.06)) : 0);
     const palmTo = behind ? vF.f.clone().negate().addScaledVector(F.u, 0.3) : F.u.clone().addScaledVector(F.l, 0.4);
+    palmTo.applyQuaternion(new Quaternion().setFromUnitVectors(prior, D)).applyAxisAngle(D, behind ? .30 : -.735);
     const aim = aimNeedle(m, B, tip, D, palmTo);
-    cands.push({ w: wNeedle, wrist: aim.wrist, q: aim.q, pole: behind ? [-0.6, -0.3, -0.1] : [-0.55, -0.45, -0.2], tip });
+    cands.push({ w: wNeedle, wrist: aim.wrist, q: aim.q, pole: behind ? [-.6, -.9, 0] : [-.58, -.88, -.28], tip });
   }
   if (wPitR > 1e-3) {   // under his right armpit, the fist (the syringe in it) on his chest
     const pit = armpit(VB, TF, 'r');
@@ -616,7 +799,7 @@ function attackerInject(world, rec, m, B, M, vm, VB, VM, t) {
   }
   // ---- lean (and shoulders forward round him) until both hands reach
   const reachLen = 0.97 * M.arm;
-  const short = () => Math.max(T_.l ? wp(B.upperarm_l).distanceTo(T_.l.wrist) - reachLen : 0, T_.r ? wp(B.upperarm_r).distanceTo(T_.r.wrist) - reachLen : 0);
+  const short = () => Math.max(T_.l ? T_.l.w * (wp(B.upperarm_l).distanceTo(T_.l.wrist) - reachLen) : 0, T_.r ? T_.r.w * (wp(B.upperarm_r).distanceTo(T_.r.wrist) - reachLen) : 0);
   const spineLean = (x) => { turn(m, B.spine_01, fwd, x * 0.3); turn(m, B.spine_02, fwd, x * 0.35); turn(m, B.spine_03, fwd, x * 0.35); };
   let lean = behind ? (0.05 + extra * 0.6) * ramp(t, 0, c + 0.05) * (1 - cw) : 0.05 * ramp(t, 0, c + 0.05) + 0.25 * cw;
   spineLean(lean);
@@ -641,17 +824,85 @@ function attackerInject(world, rec, m, B, M, vm, VB, VM, t) {
   turn(m, B.neck_01, fwd, 0.25 * look); turn(m, B.Head, fwd, 0.2 * look);
   legsTo(m, B, F, feet);
   const poleAt = (s, p) => wp(B['upperarm_' + s]).addScaledVector(F.l, p[0]).addScaledVector(F.u, p[1]).addScaledVector(F.f, p[2]);
-  if (T_.l) limbIK(m, B.upperarm_l, B.lowerarm_l, B.hand_l, T_.l.wrist, poleAt('l', T_.l.pole), T_.l.w, T_.l.q.q);
+  if (behind && wMouth > .001) {
+    // Lead with her left shoulder so the elbow can wrap over his
+    // instead of locking straight across his upper arm.
+    const rise = clamp(wp(VB.upperarm_l).y - wp(B.upperarm_l).y, 0, .26);
+    const high = Math.max(0, rise - .105);
+    turn(m, B.clavicle_l, F.u, -(.25 + .7 * rise - 1.65 * high) * wMouth);
+    turn(m, B.clavicle_l, F.f, (.45 + .9 * rise - .55 * high) * wMouth);
+    const over = [.95, .04 + 2.8 * rise, -.04];
+    T_.l.pole = T_.l.pole.map((x, i) => x + (over[i] - x) * wMouth);
+  }
+  if (T_.l) {
+    const { upperarm_l: upper, lowerarm_l: elbow, hand_l: hand } = B;
+    const { wrist, pole, w, q } = T_.l;
+    const goal = poleAt('l', pole);
+    if (t < N && w < .999) {
+      // Start from the elbow's own plane. Interpolating all three
+      // local twists can swing the hand half a turn on broad chests.
+      limbIK(m, upper, elbow, hand, wp(hand).lerp(wrist, w), wp(elbow).lerp(goal, w),
+        ramp(w, 0, .26), wq(hand).slerp(q.q, w));
+    } else limbIK(m, upper, elbow, hand, wrist, goal, w, q.q);
+  }
   if (T_.r) limbIK(m, B.upperarm_r, B.lowerarm_r, B.hand_r, T_.r.wrist, poleAt('r', T_.r.pole), T_.r.w, T_.r.q);
+  // Outside the hold the hands should roll with their forearms, not
+  // stay vertical as the elbow passes under the falling shoulder.
+  function alignWrist(s) {
+    const hand = B['hand_' + s], middle = B['middle_01_' + s];
+    if (!middle) return;
+    const wrist = wp(hand), arm = wrist.clone().sub(wp(B['lowerarm_' + s]));
+    const finger = wp(middle).sub(wrist);
+    const bend = finger.angleTo(arm);
+    if (bend > .82) turn(m, hand, finger.cross(arm).normalize(), (bend - .82) * ramp(bend, .82, .95));
+  }
+  alignWrist('l'); alignWrist('r');
   // fingers: a fist round the syringe, the palm over his mouth, hands spread on his chest
   curl(m, B, 'r', shown ? 0.92 : 0.25 * wPitR, 0);
   curl(m, B, 'l', -0.35 * wMouth + 0.3 * Math.max(wPitL, wCollarL));   // flat over his mouth, spread on his chest
+  if (behind && wMouth) {
+    turn(m, B.thumb_01_l, F.l, .4 * wMouth);
+    turn(m, B.thumb_01_l, F.u, .26 * wMouth);
+    turn(m, B.thumb_01_l, F.f, .11 * wMouth);
+  }
+  sleeveRoll(m, B, ramp(t, .07, .14) * (1 - lowerR));
   const sy = holdSyringe(m, B, shown, 1 - press);
   if (sy) thumbOnDisc(m, B, sy, ramp(t, SA.pocket[2], N - 0.05) * (1 - ramp(t, H + 0.1, H + 0.25)));   // the thumb on the plunger
+  if (sy && shown) {
+    const release = ramp(t, H + (behind ? .97 : .56), H + (behind ? 1.13 : .70));
+    closeGrip(m, B, sy, ramp(t, .07, .14) * (1 - release));
+  }
   if (sy && T_.r?.tip) vis.tipErr = wp(sy.getObjectByName('syringe_tip')).distanceTo(T_.r.tip);
   // blend the overlay over her own clip (in from the last pose shown before the action, out after it)
   const src = t < E && pose0 ? pose0 : pre;
-  if (W < 0.999 && src) mixPose(m, src, 1 - W, m._guard);
+  if (W < 0.999 && src) { mixPose(m, src, 1 - W, m._guard); upd(root); }
+  clearBrims(m, B, F, vm.root, rec, t);
+  // Route the glass only once the torso, gaze and covering hand have
+  // settled. Solving against the pre-blend pocket pose sweeps the shaft
+  // through both coats. Neither arc runs during the seated press.
+  const fade = vis.walkAt == null ? 1 : 1 - ramp(t, vis.walkAt, vis.walkAt + .15);
+  const rise = ramp(t, .01, .115) * (1 - ramp(t, .14, N - .042));
+  const pull = fade * (behind
+    ? ramp(t, H + .07, H + .22) * (1 - ramp(t, H + .73, H + .95))
+    : ramp(t, H + .105, H + .205) * (1 - ramp(t, H + .38, H + .49)));
+  const tuck = fade * ramp(t, stow, stow + .16) * (1 - ramp(t, done - .12, done + .01));
+  const leave = fade * ramp(t, done - .10, done - .02) * (1 - ramp(t, done - .02, done + .08));
+  if (rise + pull + tuck + leave > 1e-5) {
+    // Behind him, draw outside his sleeve, then lead with the elbow as
+    // she kneels. Lift over his cap on the return to her breast pocket.
+    const lift = behind ? fade * ramp(t, H + .71, H + .875) * (1 - ramp(t, H + .875, H + .96)) : 0;
+    const left = behind ? -.41 * rise - .264 * pull : -.21 * rise - .042 * pull;
+    const front = behind ? -.085 * rise + .085 * tuck : -.045 * rise - .155 * pull + .055 * tuck;
+    const { upperarm_r: upper, lowerarm_r: elbow, hand_r: hand } = B;
+    const goal = wp(hand).addScaledVector(F.l, left + .07 * lift - .095 * leave)
+      .addScaledVector(F.f, front + .125 * leave + .03 * lift).addScaledVector(F.u, behind ? .184 * (pull + lift) : 0);
+    const pole = wp(elbow).addScaledVector(F.l, .5 * left - (behind ? .17 * rise : 0) - .075 * lift)
+      .addScaledVector(F.f, .5 * front - (behind ? .11 * rise : 0)).addScaledVector(F.u, behind ? .06 * rise : 0);
+    const grip = wq(hand);
+    if (behind) turn(m, B.clavicle_r, F.u, -.325 * rise);
+    limbIK(m, upper, elbow, hand, goal, pole, 1, grip);
+    alignWrist('r');
+  }
 }
 
 /** His torso's frame as posed now (world): forward out of his chest, left, up along his spine. */
@@ -679,7 +930,7 @@ function lowerBody(pose) {
 /** Weighted mix of two hand targets (target point, finger / palm directions). */
 function mixT(A, Z, k) {
   return { target: A.target.clone().lerp(Z.target, k), fDir: A.fDir.clone().lerp(Z.fDir, k).normalize(), nDir: A.nDir.clone().lerp(Z.nDir, k).normalize(),
-    pole: A.pole.map((v, i) => v + (Z.pole[i] - v) * k), w: Math.max(A.w, Z.w) };
+    pole: A.pole.map((v, i) => v + (Z.pole[i] - v) * k), w: Math.min(1, A.w + Z.w) };
 }
 
 /**

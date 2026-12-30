@@ -698,6 +698,20 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 
 Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
 
+### Spy and guard • pass 87
+
+18 of 31 loadouts include the Spy and a syringe. M03, M05, M07, M09, M11, M12, M15, M16, M17, M18, M21, B00, E02, E03 and E05–08 use the same contact animation. The other maps have no Spy at spawn. In the staged approaches only the Spy moves to the test mark, 0.94 m from a live guard on walkable ground. Matched inputs include zoom and facing. The rear camera follows the new contact. Oblique turns change both visual roots during frames 87–133 as the characters pivot around their feet. The separate M11 solution test starts at spawn and allows the game's live fallback if the recorded starting state differs.
+
+| Inspection | Result | Open work |
+| --- | --- | --- |
+| M11 • front and rear | The first-person needle ended 7.2 mm from the skin at frame 111 in front. Now the visible end sits on the neck in both Chromium and Firefox. In third person, 12 mm of steel disappears into the model. | The thumb hides part of the scale. The inside wrist fold is still deep in profile. A head refit can stall the first frame when the disguise comes off. |
+| Dark collar • E08 | From behind at 44°, the barrel previously pointed into space beside the rifle sling. The guard turns as the Spy steadies him. Both actors keep their feet. | The forearm can still obscure a small area of the guard's sleeve. Rifle clearance at the outer edge of the frame is tight. |
+| E07 headphones and M03 winter coat | Track the exposed skin above the fitted collar. Skin, pressure and withdrawal share a point as the head moves. | Check slopes and intervening scenery separately from the flat approach tests. |
+| Spy and Farmhand • flat cap | Conform the crown above the band. The previous low spot exposed hair when the two heads separated. Check the real meshes and keep the same width, peak and height. | The felt still lacks fine fibres. Check the Farmhand during crouched movement. |
+| Uniform under the M11 shoulder tab | Fixed 30 lining folds in 16 of the 18 tropical and engineer variants checked. Intersections across 594 posed frames fell from 133 to zero. No hard black bow shape remains below the tab through frames 119–125. | A softer square stain is still visible. Kept the wider winter collar out of the fix because applying the same fold introduced a crossing on one of those collars. |
+
+The grip uses one offline fit at rest and one at contact. The browser blends the same hand between them. All 61 sampled positions passed the tool and self-intersection checks. Applying pressure to the entire cuff cleared one shirt but made the sleeve double back on a second guard. Moving just the outside of the fold kept the same grip. The thumb stayed within 0.38–1.01 mm of the plunger in the pressure sweep. In a level-ground sweep of 99 guards at 24, 30 and 60 Hz, the maximum distance to skin during the press was 0.111 mm. The sweep covers three approaches at one starting distance. A separate depth check compared 10,082 samples of nearby body geometry to the eye layer. Of 63 overlaps, 55 projected outside the frame and eight behind the foreground hand. These stay open for follow-up. See `/workspace/graphics-proof/87-needle/` for the old, rejected and revised shots.
+
 ### Seine crossings • pass 88
 
 M15 Paris Burning contains the eight Paris crossings in this build. The railway and rural bridge kits use separate models. The linked AFGC histories and the [City of Paris stonework photographs](https://www.paris.fr/pages/restaure-le-pont-neuf-va-bientot-retrouver-son-eclat-d-antan-17434) guided the silhouettes and details. These are wartime interpretations scaled to the mission’s compressed river width. Neither arch counts nor gradients are survey data.
@@ -830,6 +844,8 @@ TREEGEN-STEER-20261229-0816 • Use [TreeGen Studio](https://github.com/SamG-Cod
 
 ### Credit ledger
 
+87 reuses the [Higgsfield grip study](materials/sources/syringe-grip81.json) and the existing wool. The timestamped balance checks before and after both read 976.33 credits. No generation or spend.
+
 88 reuses the Seine granite and coursed masonry sources, road setts and existing iron. No new generation. The last observed balance was 976.33 Higgsfield credits.
 
 Billing is per source, shared across all rows that use it. The first tile and effects sources cost 0.5 Higgsfield credit each. The face studies cost 0.12 each. No game captures, retries of read-only status checks or local derivatives are billed.
@@ -897,7 +913,9 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 
 ### Shot rotation
 
-88 follows each Paris parapet at street level, backs out to tactical, then takes the launch below the four escape spans. Next return to the M11 Spy, the E07 guard and the trap near ground level.
+87 follows the Spy in M11 from tactical through shoulder to eye level. Compare E07 headphones, an E08 night sentry and an M03 winter coat, then the Fold-width rear approach. Next inspect boots, chain and loose ground around the Sapper’s trap.
+
+88 follows each Paris parapet at street level, backs out to tactical, then takes the launch below the four escape spans. The next rotation returns to the Spy and then the Sapper’s trap.
 
 86 follows M11 in profile, from above and through zoom, E02 in the open and E06 beside the steps. Next put the Spy beside a guard, check the needle against skin and compare the guard’s reaction with the plunger.
 

@@ -3893,3 +3893,40 @@ The independent reviewers saw the same cameras before, in trial D and after corr
 | Direction • control | 3 | 4 | 4 | 3 | 4 | 3 | 3 | 2 | — | 2 | 3 | 3 | 4 | 3 |
 | Direction • D | 5 | 6 | 5 | 5 | 6 | 4 | 4 | 6 | — | 5 | 6 | 6 | 4 | 6 |
 | Direction • revision | 5 | 6 | 5 | 5 | 6 | 4 | 4 | 7 | — | 5 | 7 | 6 | 4 | 6 |
+
+## 2026-12-30 • Campaign • Keep the Spy’s syringe on the moving neck (master)
+
+The eye camera and world views disagreed. At M11 frame 111 the world needle was already inside the model, while the first-person tip was 7.2 mm from skin. Coming from the side could leave the guard entirely outside the Fold view.
+
+- **Previous release.** [d7ffa789](https://github.com/jaher/shadow-six/commit/d7ffa789) passed [CI 52714831890](https://github.com/jaher/shadow-six/actions/runs/52714831890) and [Pages 52714831730](https://github.com/jaher/shadow-six/actions/runs/52714831730). All 197 published scripts matched.
+- **Contact.** Pick an exposed triangle above the fitted collar and carry its three weights through skinning, facial movement and recoil. Resolve again on a change of mesh. Keep 12 mm of the world needle inside the model and end the visible first-person steel on that same moving spot. Model the local pressure and contact shadow. Let the thumb press the plunger before withdrawal. Keep the original hit tick, awareness, orders and damage.
+- **Pose.** Turn both performers around planted feet on an oblique approach. Bring the supporting arm around the shoulder and clear the slung rifle. Fit the Spy's flat cap over the scalp after separating the heads. Rejected a narrow wrist, a grip that stayed bent at rest and a turn that put the rifle across the lens. Blend a relaxed grip into the reach. The first full check caught a thin wrist and a 0.32 mm cuff gap. Restore wrist volume and ease the hidden side of the cuff. The tests now measure all 61 interpolated positions. Clearances ran from 1.26 to 6.60 mm with no hand or tool crossings.
+- **Uniform.** The fall revealed two black triangles below a shoulder tab. The lining and outer panel folded on opposite diagonals. Match the fold on affected tropical and engineer straps. Retain the original corner positions, UVs, triangle count, bones and weights.
+- **Coverage.** Audited 31 starting rosters, with the syringe on 18. A sweep on level ground of 99 guard models at three approach angles and 24, 30 and 60 Hz found at most 0.111 mm between the visible tip and skin during 8,118 held samples. DGX1 Chromium and windowed Firefox both measured zero at M11 frame 111. In the [wider review](asset-ledger.md#spy-and-guard--pass-87) the thumb still hides some markings and the inner wrist crease is deep.
+- **Playback.** M11 completed 24 checkpoints with zero detections and exposures. Chromium followed the tape in 61,931 ticks. On the parent and this build Firefox took 61,942 ticks via the normal live fallback. The Firefox starting grid differs at 83 cells inside the oil crater. Keep the recording guard intact and resolve that separately.
+- **Budget.** The eye asset grew from 86,690 to 108,902 bytes. Its second pose loads with the grip. Reused [Higgsfield’s hand reference](materials/sources/syringe-grip81.json), 0 credits spent. The M11 Low front capture at 1280 × 720 on DGX1 took 19.2 → 18.7 ms median and 23.2 → 22.8 ms p95 over 112 synchronously sampled Chromium frames. Median draws 145.5 → 143, triangles 1,181,176 → 1,181,179, estimated texture storage 267 → 270 MiB. Losing the disguise still stalls the first frame, 186 → 179 ms. The revised windowed Firefox take measured 25 ms median and 34 ms p95 on the same GPU. No physical phone tested.
+- **Proof.** `/workspace/graphics-proof/87-needle/` includes `m11-fitted-press.jpg`, `m11-fitted-wrist.jpg`, `m11-steep.jpg`, `cap.jpg` and `m11-lining.jpg`. The film `/workspace/zoom-clips/shadow-six-m11-spy-87c.mp4` repeats each reach at quarter speed after the matched normal-speed take. All 18 browser navigation grids matched exactly. Version `20261230.07`. See commit for checks.
+
+Reviewers compared the original, rejected and revised views. The M11 front rows isolate that reach from the wider review including the Fold and E08. The first revision fixed the contact but lost wrist volume. The last three front scores include the rebuilt cuff and uniform lining. The grades cover the visible interaction. Audio was not scored. The stiff thumb, intermittent overlap between layers and the first disguise change still need work.
+
+| Review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Overall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Image • control | 3 | 4 | 5 | 4 | 5 | 2 | 2 | 2 | — | 2 | 3 | 4 | 5 | 3 |
+| Image • rejected | 4 | 4 | 5 | 4 | 5 | 5 | 4 | 4 | — | 4 | 4 | 5 | 5 | 4 |
+| Image • early contact | 5 | 6 | 5 | 5 | 5 | 6 | 6 | 6 | — | 5 | 6 | 6 | 5 | 6 |
+| Image • earlier cuff | 5 | 6 | 5 | 5 | 5 | 6 | 7 | 7 | — | 6 | 6 | 6 | 5 | 6 |
+| Motion • control | 3 | 4.5 | 4.5 | 4.5 | 4.5 | 4 | 3 | 2 | — | 3 | 4.5 | 5.5 | 5 | 3.5 |
+| Motion • rejected | 3 | 4.5 | 4.5 | 4.5 | 4.5 | 4 | 3.5 | 4.5 | — | 4 | 5 | 5.5 | 4.5 | 4 |
+| Motion • early contact | 4.5 | 5.5 | 4.5 | 4.5 | 4.5 | 4 | 6.5 | 6 | — | 6 | 7 | 5.5 | 4.5 | 6 |
+| Motion • earlier cuff | 4.5 | 5.5 | 4.5 | 4.5 | 4.5 | 4 | 7 | 6.5 | — | 6.5 | 7 | 5.5 | 4.5 | 6.5 |
+| Motion • M11 front control | 6 | 7 | 6 | 6 | 7 | 5 | 5 | 4 | — | 5 | 7 | 7 | 6 | 5 |
+| Motion • M11 front rejected | 6 | 7 | 6 | 6 | 7 | 5 | 5 | 6 | — | 5 | 7 | 7 | 6 | 6 |
+| Motion • M11 front revision | 6 | 7 | 6 | 7 | 7 | 6 | 7 | 7 | — | 7 | 8 | 7 | 6 | 7 |
+| Motion • M11 front Firefox | 6 | 7 | 6 | 7 | 7 | 6 | 7 | 7 | — | 7 | 8 | 7 | 5 | 7 |
+| Direction • control | 5 | 5 | 5 | 5 | 5 | 3 | 3 | 2 | — | 3 | 4 | 5 | 6 | 3 |
+| Direction • rejected | 5 | 5 | 5 | 5 | 5 | 5 | 4 | 5 | — | 4 | 5 | 5 | 5 | 4 |
+| Direction • early contact | 5 | 6 | 5 | 5 | 5 | 6 | 6 | 7 | — | 6 | 7 | 6 | 6 | 6 |
+| Direction • earlier cuff | 5 | 6 | 5 | 5 | 5 | 6 | 7 | 7 | — | 6 | 7 | 6 | 6 | 6 |
+| Image • M11 fitted cuff | 5 | 6 | 5 | 5 | 5 | 6 | 7 | 7 | — | 6 | 6 | 6 | 5 | 6 |
+| Motion • M11 fitted cuff | 4.5 | 5.5 | 4.5 | 4.5 | 5 | 4 | 7 | 6.5 | — | 6.5 | 7 | 5.5 | 5 | 6.5 |
+| Direction • M11 fitted cuff | 5 | 6 | 5 | 5 | 5 | 6 | 7 | 7 | — | 6 | 7 | 6 | 6 | 6 | 6 |

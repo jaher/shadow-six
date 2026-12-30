@@ -93,6 +93,16 @@ test('first-person wrist follows the forearm through each held grip',async()=>{
     const {hands,gun}=unpackAssembly(await read('weapons/'+name));
     try {
       examine(name,hands,bind,name==='sight-hands'||name==='eye-lee_enfield');
+      if(name==='eye-syringe') {
+        // A cuff that clears both ends can still pinch halfway through
+        // pronation. Use the same absolute position blend as the eye rig.
+        const p=hands.attributes.position, rest=hands.morphAttributes.position[0];
+        const full=p.array.slice();
+        for(let j=1;j<=60;j++) {
+          for(let i=0;i<full.length;i++) p.array[i]=full[i]+(rest.array[i]-full[i])*j/60;
+          examine('syringe at roll '+j,hands,bind,false);
+        }
+      }
     } finally {
       hands.dispose();
       gun.dispose();

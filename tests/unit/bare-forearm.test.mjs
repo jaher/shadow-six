@@ -58,6 +58,18 @@ test('first-person bare wrists retain volume across grips and roll angles',async
     const src=new URL('../../assets/characters/weapons/eye-'+id+'.glb',import.meta.url);
     const {hands,gun}=unpackAssembly(await loader.parseAsync(readGlbArrayBuffer(src),''));
     try {
+      if(id==='syringe') {
+        // The wrist cut loses the most area part of the way through
+        // the roll. Check all the in-between poses before the press.
+        const p=hands.attributes.position, rest=hands.morphAttributes.position[0];
+        for(let j=1;j<=60;j++) {
+          const pose=hands.clone(), q=pose.attributes.position;
+          for(let i=0;i<p.array.length;i++) q.array[i]=p.array[i]+(rest.array[i]-p.array[i])*j/60;
+          forearm(pose);
+          wrist(pose,id+' roll '+j);
+          pose.dispose();
+        }
+      }
       forearm(hands);
       wrist(hands,id);
     } finally {

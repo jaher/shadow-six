@@ -55,10 +55,55 @@ function checkRims(g,count) {
   for(const i of edges.values()) assert.ok(cloth.getW(i)>0 && cloth.getZ(i)>340,'open edge in the hand or cuff');
 }
 
+// A legal grip can still leave a thin neck between sleeve and hand.
+// Section the decoded skin perpendicular to the fitted forearm. Measure
+// from the turned lip instead of the asset origin or posed fingertips.
+function wristSpan(g) {
+  const {position:p,cloth}=g.attributes, index=g.index.array;
+  const a=new Vector3(),b=a.clone();
+  function ring(h) {
+    const c=new Vector3();
+    let n=0;
+    for(let i=0;i<p.count;i++) if(cloth.getW(i)>0 && cloth.getZ(i)===h) {
+      c.add(a.fromBufferAttribute(p,i)); n++;
+    }
+    assert.ok(n>0);
+    return c.divideScalar(n);
+  }
+  const cuff=ring(20), axis=ring(120).sub(cuff).normalize();
+  const x=new Vector3(0,0,1).cross(axis).normalize(), y=axis.clone().cross(x);
+  for (const h of [-55,-38,-15]) {
+    const cut=[];
+    for (let j=0;j<index.length;j++) {
+      const i=index[j], k=index[j%3===2?j-2:j+1];
+      if (cloth.getW(i)||cloth.getW(k)) continue;
+      const s=a.fromBufferAttribute(p,i).sub(cuff).dot(axis)-h;
+      const t=b.fromBufferAttribute(p,k).sub(cuff).dot(axis)-h;
+      if (s<=0 && t>0) cut.push(a.clone().lerp(b,s/(s-t)));
+    }
+    for (const d of [x,y,x.clone().add(y).normalize(),x.clone().sub(y).normalize()]) {
+      const q=cut.map(v=>v.dot(d)), span=Math.max(...q)-Math.min(...q);
+      assert.ok(span>35 && span<55,'syringe wrist section at '+h+' mm spans '+span);
+    }
+  }
+}
+
+function checkClearance(hands,tool,index,name) {
+  const identity=new Matrix4();
+  assert.ok(!hands.bvhcast(tool,identity,{intersectsTriangles:(a,b)=>a.intersectsTriangle(b)}),name+' through tool');
+  assert.ok(!hands.bvhcast(hands,identity,{intersectsTriangles(a,b,i,j) {
+    if(i>=j)return false;
+    const m=hands.resolveTriangleIndex(i)*3,n=hands.resolveTriangleIndex(j)*3;
+    for(let x=0;x<3;x++) for(let y=0;y<3;y++) if(index[m+x]===index[n+y]) return false;
+    return a.intersectsTriangle(b);
+  }}),name+' through another finger, palm or cuff');
+}
+
 function checkFit(name,g,weapon,tips,count) {
   const {position,cloth,normal}=g.attributes, index=g.index.array;
   gripShape(name,index,position,cloth,normal,1,count===1);
   checkRims(g,count);
+  if (name==='syringe') wristSpan(g);
   if (['colt1911','walther_p38','beretta','harpoon_gun','thompson','lee_enfield'].includes(name)) checkAim(name,g);
   const hands=new MeshBVH(g,{indirect:true}), tool=new MeshBVH(weapon,{indirect:true});
   // Sample across the former daylight gaps with a ray through the
@@ -80,14 +125,31 @@ function checkFit(name,g,weapon,tips,count) {
     assert.ok(Math.abs(first(4,58.5).z-6)<1,'missing backsight');
     assert.ok(Math.abs(first(0,57.5).z-788)<1,'aperture closed or blade missing');
   }
-  const identity=new Matrix4();
-  assert.ok(!hands.bvhcast(tool,identity,{intersectsTriangles:(a,b)=>a.intersectsTriangle(b)}),name+' through tool');
-  assert.ok(!hands.bvhcast(hands,identity,{intersectsTriangles(a,b,i,j) {
-    if(i>=j)return false;
-    const m=hands.resolveTriangleIndex(i)*3,n=hands.resolveTriangleIndex(j)*3;
-    for(let x=0;x<3;x++) for(let y=0;y<3;y++) if(index[m+x]===index[n+y]) return false;
-    return a.intersectsTriangle(b);
-  }}),name+' through another finger, palm or cuff');
+  checkClearance(hands,tool,index,name);
+  if (name==='syringe') {
+    const {position:p}=g.attributes, rest=g.morphAttributes.position[0];
+    const pressed=p.clone(), readyNormal=g.morphAttributes.normal[0], mixed=readyNormal.clone();
+    const u=new Vector3(), v=u.clone();
+    // A straight blend can shear the small finger through the socket
+    // or fold the thumb through its own pad on the way to the tool.
+    for (let step=1;step<=8;step++) {
+      for (let i=0;i<p.array.length;i++) {
+        p.array[i]=pressed.array[i]+(rest.array[i]-pressed.array[i])*step/8;
+      }
+      // Match the GPU's absolute position and normal morphs. Separation
+      // alone can miss a severely pinched web or folded fingertip.
+      for (let i=0;i<p.count;i++) {
+        u.fromBufferAttribute(normal,i).lerp(v.fromBufferAttribute(readyNormal,i),step/8);
+        mixed.setXYZ(i,u.x,u.y,u.z);
+      }
+      const pose=name+' wrist roll '+step;
+      gripShape(pose,index,p,cloth,mixed,1,true);
+      hands.refit();
+      checkClearance(hands,tool,index,pose);
+    }
+    p.copy(pressed);
+    hands.refit();
+  }
   const p=new Vector3(),rest=new Vector3(),nearest={};
   const pads=new Float64Array(5*count).fill(Infinity);
   const contacts=new Uint32Array(count);

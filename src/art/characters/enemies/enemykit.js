@@ -14,6 +14,7 @@ import { instanceJitter } from '../pipeline/variety.js';
 import { assignEnemyVariants } from './enemy_variety.js';
 import { loadWeapons } from '../pipeline/weapons.js';
 import { equipEnemy, LONG } from './enemy_weapons.js';
+import { fitStraps } from '../strap-lining.js';
 import { fitCuffs } from '../cuff-fit.js';
 import { fitCoat } from '../coat-tail.js';
 import { fitShafts } from '../boot-shaft.js';
@@ -65,6 +66,7 @@ export async function spawnEnemy(E, missionId, spawn, variant) {
   if (!E.templates.has(variant.id)) loadTemplate(E, variant);
   else touch(`chr:enemy:${variant.id}`);
   const tpl = await E.templates.get(variant.id);
+  fitStraps(tpl);
   fitCoat(tpl);
   fitShafts(tpl);
   fitCuffs(tpl);

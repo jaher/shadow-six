@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
 import { measureCap, visorCap, fitVisors } from '../../src/art/visor-cap.js';
+import { capShell } from '../../src/art/cap-shell.js';
 import { curvedMesh } from '../../src/art/curved-mesh.js';
 import { smoothFace } from '../../src/art/face-smooth.js';
 
@@ -53,6 +54,31 @@ function checkCrown(body, cap, eyeY, hair, id) {
   assert.ok(count, id);
   shell.material.dispose();
 }
+
+test('flat cap clears the grown crop without raising the brim or inflating the crown', async () => {
+  // During a disguise swap the Spy can still be wearing the flat cap on either body.
+  // Tonino uses a separate flat_cap_soft in his GLB.
+  for (const id of ['spy', 'spy_disguise', 'prisoner_farmhand']) {
+    const scene = await rig(id), y = scene.userData.shadowSix.eyeL[2];
+    const hat = scene.getObjectByName('headgear');
+    const near = capShell(hat, y, 'flat_cap'), far = capShell(hat, y, 'flat_cap', 20);
+    const skin = scene.getObjectByName('LOD0').geometry;
+    const curved = curvedMesh(smoothFace(skin, y), .0045);
+    const growth = id === 'prisoner_farmhand' ? .004 : .007;
+    checkCrown(curved, near, y, growth, id);
+    for (const level of ['LOD0', 'LOD1', 'LOD2']) {
+      checkCrown(scene.getObjectByName(level).geometry, far, y, growth, id + ' ' + level);
+    }
+    for (const cap of [near, far]) {
+      cap.computeBoundingBox();
+      const { min, max } = cap.boundingBox;
+      assert.ok(Math.abs(max.y - y - .143) < .001 && Math.abs(min.y - y + .014) < .001, id);
+      assert.ok(Math.abs(max.x - min.x - .200) < .002 && Math.abs(max.z - .213) < .001, id);
+      cap.dispose();
+    }
+    curved.dispose();
+  }
+});
 
 test('peaked caps fit the temples and clear the scalp on all sixteen wearers at every LOD', async () => {
   const wearers = Object.keys(characters).filter(id => characters[id].headgear?.type === 'officer_cap');
