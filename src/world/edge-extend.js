@@ -11,6 +11,8 @@
  * @module world/edge-extend
  */
 
+import { hypot2 } from '../core/math.js';
+
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // outward normals: N (z = 0), E (x = W), S (z = D), W (x = 0)
 
 /** Bit mask of the map sides a point lies on (within `tol` m, or past them). */
@@ -57,7 +59,8 @@ export function extendPolygonPastEdges(points, W, D, out, tol = 1.6, o = {}) {
   const build = (follow) => {
     const R = [];
     const ext = (V, d, s) => {
-      const [nx, nz] = SIDES[s], l = Math.hypot(d[0], d[1]) || 1, dx = d[0] / l, dz = d[1] / l, dn = dx * nx + dz * nz;
+      // Extended vertices feed the same cliff cap triangulation as the inset (M05, M08).
+      const [nx, nz] = SIDES[s], l = hypot2(d[0], d[1]) || 1, dx = d[0] / l, dz = d[1] / l, dn = dx * nx + dz * nz;
       return follow && dn > 0.5 ? [V[0] + (dx * out) / dn, V[1] + (dz * out) / dn] : [V[0] + nx * out, V[1] + nz * out];
     };
     for (let i = 0; i < n; i++) {

@@ -12,6 +12,7 @@
  * @module art/dressing
  */
 import * as THREE from 'three';
+import { hypot2 } from '../core/math.js';
 import { antiTile } from './anti-tiling.js';
 import { applyFlap, applySway, swayWeights, canvasAttributes, transformCanvasAttrs } from './cloth-wind.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -297,15 +298,18 @@ export function buildRocks(p) {
   return consolidate(g);
 }
 
+// Use the shared norm for the inset. One rounding bit can flip a cap
+// diagonal between almost collinear points. On M11 the oil pool hides
+// this mesh but 83 standing cells changed between browsers.
 /** Polygon (CCW in x-z) offset inwards by `dist` with mitred corners (miter length capped at 3 × dist). */
 function offsetPoly(poly, dist) {
   const n = poly.length, en = [];
-  for (let i = 0; i < n; i++) { const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % n], l = Math.hypot(bx - ax, bz - az) || 1; en.push([(bz - az) / l, -(bx - ax) / l]); }
+  for (let i = 0; i < n; i++) { const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % n], l = hypot2(bx - ax, bz - az) || 1; en.push([(bz - az) / l, -(bx - ax) / l]); }
   return poly.map(([x, z], i) => {
     const [px, pz] = en[(i - 1 + n) % n], [qx, qz] = en[i];
     let mx = px + qx, mz = pz + qz; const k = 1 + px * qx + pz * qz;
     mx = k > 1e-3 ? mx / k : px; mz = k > 1e-3 ? mz / k : pz;
-    const L = Math.hypot(mx, mz); if (L > 3) { mx *= 3 / L; mz *= 3 / L; }
+    const L = hypot2(mx, mz); if (L > 3) { mx *= 3 / L; mz *= 3 / L; }
     return [x - mx * dist, z - mz * dist];
   });
 }

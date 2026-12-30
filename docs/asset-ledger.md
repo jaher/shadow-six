@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–88 • 26–30 December 2026
+## Passes 27–89 • 26–30 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -698,6 +698,14 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 
 Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
 
+### Cliff seams and recorded solutions • pass 89
+
+| Area | Evidence | Remaining test |
+| --- | --- | --- |
+| M11 • oil crater | Firefox and Chromium disagreed on 83 standing cells beneath the pool. The same recorded orders now run on Firefox at all 24 checkpoint ticks. | Verify scheduling under real frame pressure separately from the 30 Hz controller trace. |
+| M05 • summit and M08 • plateau | Changing the inset alone left two unstable caps at the map boundary. Both recordings now finish on Firefox. | Keep testing at the map apron when redressing cliff edges. |
+| Campaign • 17 maps with authored cliffs | The alternate length calculation changed 7,915 index entries on the original meshes, 1,277 on the first trial and zero on the final version. V8 kept all 160,342 vertices and 849,258 indices. | No new artistic grade. Snow, plateau and desert close-ups still need separate reviews. |
+
 ### Spy and guard • pass 87
 
 18 of 31 loadouts include the Spy and a syringe. M03, M05, M07, M09, M11, M12, M15, M16, M17, M18, M21, B00, E02, E03 and E05–08 use the same contact animation. The other maps have no Spy at spawn. In the staged approaches only the Spy moves to the test mark, 0.94 m from a live guard on walkable ground. Matched inputs include zoom and facing. The rear camera follows the new contact. Oblique turns change both visual roots during frames 87–133 as the characters pivot around their feet. The separate M11 solution test starts at spawn and allows the game's live fallback if the recorded starting state differs.
@@ -912,6 +920,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Paving and contact | Reuse [quay mineral](materials/sources/pave71.json) and [field spring](materials/sources/field-spring83.json). No new generation. | 0 | Last read 976.33 |
 
 ### Shot rotation
+
+89 returns to the M11 crater, then the M05 summit and M08 plateau, with matched Low views. Next compare the trap pan and the guard’s foot in snow, on dry paving and under cover.
 
 87 follows the Spy in M11 from tactical through shoulder to eye level. Compare E07 headphones, an E08 night sentry and an M03 winter coat, then the Fold-width rear approach. Next inspect boots, chain and loose ground around the Sapper’s trap.
 

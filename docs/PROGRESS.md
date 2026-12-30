@@ -3930,3 +3930,13 @@ Reviewers compared the original, rejected and revised views. The M11 front rows 
 | Image • M11 fitted cuff | 5 | 6 | 5 | 5 | 5 | 6 | 7 | 7 | — | 6 | 6 | 6 | 5 | 6 |
 | Motion • M11 fitted cuff | 4.5 | 5.5 | 4.5 | 4.5 | 5 | 4 | 7 | 6.5 | — | 6.5 | 7 | 5.5 | 5 | 6.5 |
 | Direction • M11 fitted cuff | 5 | 6 | 5 | 5 | 5 | 6 | 7 | 7 | — | 6 | 7 | 6 | 6 | 6 | 6 |
+
+## 2026-12-30 • Solutions • Keep the recording running past the M11 oil crater (master)
+
+Firefox sometimes stopped moving the squad while the camera still worked. In M11, the player rejected the recording before the first order. The live planner then yielded 84 times in standard replay and 92 in the guided walk. A hidden part of the map was responsible.
+
+- **Previous release.** [04fa161a](https://github.com/jaher/shadow-six/commit/04fa161a) passed [CI 52735155658](https://github.com/jaher/shadow-six/actions/runs/52735155658) and [Pages 52735155760](https://github.com/jaher/shadow-six/actions/runs/52735155760). The published 197 scripts matched all 16,218,011 local bytes. The new first-person syringe matched all 108,902 bytes.
+- **Cause.** All 161 measured hulls agreed, as did the 490 Float32 crater vertices. A last-bit difference in edge lengths changed 111 index entries on the cap. At 25 cm resolution Firefox added 59 standing cells and lost 24. This was enough to change the mission key.
+- **Repair.** Use `hypot2` in the cliff inset and along the apron. Fixing the inset alone missed M05 and M08. Keep strict order matching, fallback planning, stealth waits and every mission file intact. Added regressions for both stages. Across 31 maps, two ways of computing the old lengths diverged at 38 of 99 cliffs. The final version agrees throughout and preserves V8 positions, indices, normals and UVs.
+- **DGX1.** Firefox accepted M05, M08 and M11. All 112 recorded checkpoints matched in order and time, with zero detections and exposures. M11 completed one tick after the last scheduled tick, within the normal victory check. In both F8 and F9 the five stops of 0.2 seconds or more fell to zero. The longest single stop dropped from 18 and 17 display frames respectively to one. This measures simulation scheduling at a fixed 30 Hz with drawing off. Time spent waiting for patrols still advances the clock.
+- **Proof.** Compare `m11-scheduler.png`, `m11-walk.png`, `firefox.csv` and the matched Low views in `/workspace/graphics-proof/89-playback/`. No new textures, geometry budget or Higgsfield spend. `ASSET_VERSION` `20261230.08`.
