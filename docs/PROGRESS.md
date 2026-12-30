@@ -3762,3 +3762,30 @@ M10 follow-up. The motion review compared the same orders and pose clocks throug
 | X • cracked | 5 | 5 | 5 | 5 | 4 | 5 | 7 | 7 | — | 5 | 8 | 5 | 6 | 5 |
 | Y • dark lip | 5 | 6 | 6 | 5 | 6 | 5 | 7 | 7 | — | 6 | 8 | 6 | 6 | 6 |
 | Z • seated | 5 | 6 | 6 | 5 | 6 | 5 | 7 | 7 | — | 7 | 8 | 6 | 6 | 7 |
+
+## 2026-12-30: Campaign • the ground under the Sapper's hands (master)
+
+On the Le Havre quay the stones swallowed the pan, bar and chain as the Sapper let go. The Driver's shoes in M16 showed the same error. Here the rendered stone is 35 mm above the simulated ground. A constant lift would miss the gutters, bevels, inlays, sloped streets and snow edges.
+
+- **Previous release.** [1fb53c16](https://github.com/jaher/shadow-six/commit/1fb53c16) passed [CI 52673580264](https://github.com/jaher/shadow-six/actions/runs/52673580264) and [Pages 52673580235](https://github.com/jaher/shadow-six/actions/runs/52673580235). The 197 live JavaScript files matched the published build, 16,141,014 bytes.
+- **Ground.** Read the triangle under the point being drawn, with its actual corners, cutouts, winter displacement and overlap order. Reuse each district's regular grid. Index only the narrower surfaces. Keep the road index, navigation, detection and replay clocks separate. Preserve higher supports, the ladder endpoints, vehicles and swimming. The first paused frame can now pick up a street that finished loading after the squad.
+- **Equipment.** Carry this contact through placement, recovery and rest. Share the tilt and support of the parcel between the held and planted models. On the quay, reject the first correction which left a disc of beach sand. Use the existing shadow batch to ground both leaves, pan and bar on stone. Retain disturbed earth on loose ground. Reuse the [field iron](materials/sources/field-spring83.json) and [paving](materials/sources/pave71.json) references. Zero new credits or texture bytes.
+- **M13.** The solution still sets the trap at 2,257.933 s, trips it at 2,295.733 s and arms the remote charge at 2,315.950 s. Compare 350 first-person and 350 fixed low frames of the first order and 125 first-person frames of the second, plus 350 Firefox frames on DGX1. The fixed camera matches exactly. The eye lifts with the hands by up to 35 mm.
+- **Cost.** Chromium Low on DGX1, 1280 × 720 including readback. M13 eye median 9.6 → 9.6 ms, p95 13.2 → 12.9, 185 → 184 median draws. M16 standing and walking strip 12.95 → 12.4 ms, p95 15.6 → 15.1, peak texture storage 301.43 MiB both times. M15 keeps its 160 mm park deck, 593.86 MiB peak in both runs. Rebuilding the Paris lookup six times in Node measured about 1.9 MiB of CPU memory per copy.
+- **Limits.** This corrects the surface. The M16 Driver's idle soles are within 0.5 mm of grade. In the walk transition a trailing toe still dips 54 mm, down from 89 mm. At prone rest both elbows clear the stones by about 15 mm. The M13 guard still steps short of the jaws. The stake, reach from outside, boot roll and reaction timing remain open. Keep these visible alongside the improvements.
+- **Verify.** Nine footing tests and 79 charge checks passed. Across the 31 maps, compare 1,840 rays to the mesh triangles over a synthetic rolling surface on 23 paved maps with zero misses. The other eight retain their original surfaces. Check all 18 browser grids, 30 solutions and E06 Easy for unchanged outcomes, M15 in Firefox and Chromium, the served asset sizes and `tools/ci/check.sh`. Final results in the commit. Asset version `20261230.02`.
+- **Evidence.** Local `/workspace/graphics-proof/84-contact/`. Start with `overview.jpg`, then `m13-contact.jpg`, `m13-stone-low.jpg`, `m13-remote.jpg`, `m16-faults.jpg` and `individual/`. `footing.csv` and `parcel.csv` record the paired timings and bytes.
+
+Independent reviews of the surface change. A restores the steel but adds sand. B keeps the paving bare. Direction here covers M13. The other two include M16 for control and B. No sound judgment from silent captures.
+
+| Review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Overall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Image • control | 4 | 5 | 5 | 5 | 5 | 3 | 4 | 2 | — | 3 | 5 | 5 | 7 | 4 |
+| Image • A | 4 | 6 | 5 | 5 | 4 | 3 | 4 | 3 | — | 4 | 6 | 5 | 7 | 4 |
+| Image • B | 5 | 6 | 5 | 6 | 5 | 3 | 5 | 4 | — | 5 | 6 | 6 | 7 | 5 |
+| Motion • control | 4 | 5 | 6 | 5 | 5 | 4 | 3 | 2 | — | 3 | 6 | 5 | 7 | 4 |
+| Motion • A | 4 | 5 | 6 | 4 | 4 | 4 | 3 | 3 | — | 3 | 6 | 5 | 7 | 4 |
+| Motion • B | 5 | 6 | 6 | 6 | 5 | 4 | 4 | 4 | — | 5 | 7 | 6 | 7 | 5 |
+| Direction • control | 3 | 4 | 4 | 4 | 4 | 2 | 3 | 2 | — | 3 | 4 | 4 | 5 | 3 |
+| Direction • A | 3 | 5 | 4 | 3 | 4 | 2 | 3 | 3 | — | 3 | 4 | 3 | 5 | 3 |
+| Direction • B | 4 | 5 | 5 | 5 | 4 | 2 | 3 | 3 | — | 4 | 5 | 5 | 5 | 4 |

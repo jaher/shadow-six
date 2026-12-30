@@ -356,7 +356,7 @@ export function makeBearTrap(o = {}) {
       s.userData.upper.rotation.z = -sx * .125 * t; // the upper leaf springs open
       s.userData.eye.position.set(sx * (R + 0.012 + 0.002 * t), JAW_Y + 0.035 * t, 0); // the eye rides up the jaw heels
     }
-    cover.visible = t < 0.5; // kicked off when it snaps
+    cover.visible = !U.paved && t < 0.5; // kicked off when it snaps
     pan.position.y = 0.032 - 0.012 * t;
   };
   U.setGround = (theater) => {

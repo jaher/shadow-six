@@ -12,7 +12,6 @@
  * @module abilities/charges
  */
 
-import * as THREE from 'three';
 import { Entity } from '../entities/entity.js';
 import { Interactable } from '../entities/interactables.js';
 import { CONFIG, KILL } from '../config.js';
@@ -20,11 +19,9 @@ import { applyExplosion } from './explosions.js';
 import { systemsOf } from './system.js';
 import { makeBearTrap } from '../art/bear-trap.js';
 import { makeCharge, makeMillsBomb } from '../art/demolition-charge.js';
-import { deviceGroundY } from '../art/device-ground.js';
+import { onPaving, walkingGround } from '../art/pavement/footing.js';
+import { chargeGroundY, chargeTilt, deviceGroundY } from '../art/device-ground.js';
 import { makeDecoy } from '../art/decoy.js';
-
-/** tan 30°: the steepest ground a placed charge is drawn lying on (Bomb.syncTransform). */
-const MAX_SLOPE = Math.tan(Math.PI / 6);
 
 export class Bomb extends Interactable {
   /**
@@ -53,28 +50,21 @@ export class Bomb extends Interactable {
     this.pickRadius = 0.4;
   }
 
-  /**
-   * Drawn on the ground it was set on: the visual relief (world.groundY, Entity.syncTransform) under it, and tilted to
-   * that slope (sampled once ±0.15 m round it; flat on decks, roofs and floors, where the relief is 0).
-   */
+  // Cache the tilt while the surface under this fixed charge stays
+  // loaded. A restored charge can precede the drawn road geometry.
   syncTransform(alpha = 1) {
-    super.syncTransform(alpha);
+    super.syncTransform(alpha,chargeGroundY);
     const o = this.object3d, w = this.world;
     if (!o || !w?.groundY) return;
-    if (this._tilt === undefined) {
-      const h = 0.15, gx = (w.groundY(this.x + h, this.z) - w.groundY(this.x - h, this.z)) / (2 * h);
-      const gz = (w.groundY(this.x, this.z + h) - w.groundY(this.x, this.z - h)) / (2 * h);
-      // (a charge does not lie on more than 30°: it would slide off; a rock edge in the relief must not stand it on end)
-      const g = Math.hypot(gx, gz), k = g > MAX_SLOPE ? MAX_SLOPE / g : 1;
-      const n = new THREE.Vector3(-gx * k, 1, -gz * k).normalize();
-      this._tilt = n.y < 0.9999 ? new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n) : null;
+    const support = walkingGround(w);
+    if (this._tiltSurface !== support) {
+      this._tiltSurface = support;
+      this._tilt = chargeTilt(w,this.x,this.z,this._tilt);
     }
-    if (this._tilt) {
-      // Entity writes the interpolated yaw alone. Start level on every
-      // repaint so pitch and roll cannot accumulate while the game is paused.
-      o.rotation.set(0, o.rotation.y, 0);
-      o.quaternion.premultiply(this._tilt);
-    }
+    // Entity writes the interpolated yaw alone. Reset pitch and roll
+    // even when the new surface is level.
+    o.rotation.set(0, o.rotation.y, 0);
+    if (this._tilt) o.quaternion.premultiply(this._tilt);
   }
 
   /** The armed cue (art/demolition-charge.js tick): the watch hand and its ticks, the receiver's pilot lamp. */
@@ -177,6 +167,14 @@ export class Trap extends Interactable {
 
   syncTransform(alpha = 1) {
     super.syncTransform(alpha,deviceGroundY);
+    // No loose soil on a paved quay. Recheck on restore and as the
+    // jaws move, since the same prop can be planted on either surface.
+    const o=this.object3d;
+    if (o?.userData.cover) {
+      const {x,y,z}=o.position;
+      o.userData.paved=onPaving(this.world,x,z,y);
+      o.userData.cover.visible=!o.userData.paved && o.userData.sprung<.5;
+    }
   }
 
   update(dt = 0) {

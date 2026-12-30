@@ -2,11 +2,10 @@
 // Each output is a separate caller-owned { position, quaternion } in metres.
 import { Quaternion, Vector3 } from 'three';
 import { headingToRotY } from '../core/math.js';
-import { deviceGroundY } from '../art/device-ground.js';
+import { chargeGroundY, chargeTilt, deviceGroundY } from '../art/device-ground.js';
 import { CONFIG } from '../config.js';
 
-const up = new Vector3(0,1,0), normal = new Vector3(), tilt = new Quaternion();
-const maxSlope = Math.tan(Math.PI/6);
+const up = new Vector3(0,1,0), tilt = new Quaternion();
 const palm = new Vector3(0,-.01,.05);
 const across = new Quaternion().setFromAxisAngle(up,Math.PI/2);
 
@@ -45,17 +44,9 @@ export function placementPose(out, unit, id=unit?.currentActionId, target=unit?.
       }
     } else return null;
     out.quaternion.setFromAxisAngle(up,headingToRotY(heading));
-    // Bomb.syncTransform samples groundY, even where drawGroundY adds paving.
-    if (world?.groundY) {
-      const h=.15;
-      const gx=(world.groundY(x+h,z)-world.groundY(x-h,z))/(2*h);
-      const gz=(world.groundY(x,z+h)-world.groundY(x,z-h))/(2*h);
-      const g=Math.hypot(gx,gz), k=g>maxSlope ? maxSlope/g : 1;
-      normal.set(-k*gx,1,-k*gz).normalize();
-      if (normal.y<.9999) out.quaternion.premultiply(tilt.setFromUnitVectors(up,normal));
-    }
+    if (chargeTilt(world,x,z,tilt)) out.quaternion.premultiply(tilt);
   }
-  out.position.set(x,trap ? deviceGroundY.call(world,x,z) : y+(world?.groundY?.(x,z) ?? 0),z);
+  out.position.set(x,trap ? deviceGroundY.call(world,x,z) : y+chargeGroundY.call(world,x,z),z);
   return out;
 }
 

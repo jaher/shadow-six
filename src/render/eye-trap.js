@@ -3,6 +3,7 @@
 import { Group, MathUtils, Quaternion, Vector3 } from 'three';
 import { ABILITIES } from '../abilities/registry.js';
 import { headingToRotY } from '../core/math.js';
+import { onPaving } from '../art/pavement/footing.js';
 import { makeBearTrap } from '../art/bear-trap.js';
 import { fitTrapPads, trapHands } from '../art/trap-pads.js';
 import { forearm } from '../art/bare-grip.js';
@@ -210,7 +211,13 @@ export function seatTrap(part,g,unit) {
   const cover=u.cover;
   cover.visible=part.weapon.visible && jaw<.5 && open>.28 && touch>.99;
   if (cover.visible) {
-    const theater=unit?.world?.mission?.theater || g.bomb?.world?.mission?.theater || 'temperate';
+    const world=unit?.world || g.bomb?.world;
+    const {x,y,z}=g.pose.position;
+    if (onPaving(world,x,z,y)) {
+      cover.visible=false;
+      return lift;
+    }
+    const theater=world?.mission?.theater || 'temperate';
     if (theater!==u.theater) u.setGround(theater);
     // The world heap is a sibling of the rotated trap_body.
     cover.quaternion.copy(g.pose.quaternion).invert().multiply(groundTurn);

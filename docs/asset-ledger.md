@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–83 • 26–30 December 2026
+## Passes 27–84 • 26–30 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -698,6 +698,19 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 
 Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
 
+### Paved ground • pass 84
+
+The registration check covers all 31 maps. Twenty-three have hard meshes. M02, M04–07, E04, E07 and the B00 benchmark keep the underlying ground. On a synthetic rolling surface over the authored footprints, all 1,840 independent ray comparisons agreed. The real campaign captures below are separate from that geometry test.
+
+| Field case | What changed | Status and next inspection |
+| --- | --- | --- |
+| M13 Le Havre | Bare spring, pan and chain stay on the stone through setting. The held parcel and remote charge meet the same surface. | Surface improved. The peg needs a credible weight on stone. The outside setting animation and the first step of the guard are still open. |
+| M12 courtyard | The Spy's heel and boot upper were disappearing into the setts. | Check the slope at the back heel on the next boot pass. |
+| M16 Driver | Eliminate the 35 mm surface error in the square, including in prone and downed stances. | Keep walk frames 004 and 070 for the toe roll. Measure elbow support and joint clearance in crawl. |
+| M15 park | Preserve the higher lawn over district paving. | Control. Keep the eye out of the lawn when placing inspection cameras close to the soil. |
+
+Inspect `/workspace/graphics-proof/84-contact/overview.jpg`, `m13-contact.jpg`, `m13-stone-low.jpg`, `m13-remote.jpg` and `m16-faults.jpg`. A is the rejected sand heap. B corrects the stone. The parcel check also follows the second order.
+
 ### The Sapper's trap • pass 83
 
 Of 31 base loadouts, 20 include the trap. E07 puts the Sapper in the field without it. M01, M05, M08, M12, M15–M18, E02 and E05 start without a Sapper. The benchmark B00 counts here, separately from the 30 mission solutions.
@@ -831,8 +844,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Syringe at the eye | [Higgsfield hand and thumb study](materials/sources/syringe-grip81.json) plus the field grip library. | 0 | 976.33 |
 | Radio and firing switch | [Key study](materials/sources/radio-key82.json) and [tuning panel](materials/sources/tuner82.json) with the existing palm and fibre references. | 0 | 976.33 |
 | Trap casting | [Higgsfield study](materials/sources/field-spring83.json) with the earlier palm and winter cloth references. | 0 | 976.33 |
+| Paving and contact | Reuse [quay mineral](materials/sources/pave71.json) and [field spring](materials/sources/field-spring83.json). No new generation. | 0 | Last read 976.33 |
 
 ### Shot rotation
+
+84 compares the M13 trap and radio charge, the M12 Spy, the M16 Driver and the M15 lawn. Next inspect the Sapper's sleeve through release, the Green Beret's stone and the Spy's close approach.
 
 83 follows the Sapper from an open grip in the snow to the steel under desert light, then to a crowded wall and the grass by the airfield. Next follow a guard approaching from outside the trap, a low planting view and the chain on recovery.
 

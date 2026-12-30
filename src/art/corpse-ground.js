@@ -22,6 +22,7 @@
  * each bone's vertices along 40 directions (its lowest point in any pose is one of them), the kit left out.
  * @module art/corpse-ground
  */
+import { pavedPoint } from './pavement/footing.js';
 import { Vector3, Quaternion, Matrix4 } from 'three';
 import { bodyKit } from './body-kit.js';
 
@@ -207,7 +208,7 @@ export function corpseGround(unit) {
   const y = typeof w?.lyingY === 'function' ? w.lyingY : typeof w?.groundY === 'function' ? w.groundY : null;
   if (!y) return null;
   const g = w.grid;
-  return (x, z) => (g?.elevAt ? g.elevAt(x, z) || 0 : 0) + (y.call(w, x, z) || 0);
+  return (x, z) => (g?.elevAt ? g.elevAt(x, z) || 0 : 0) + pavedPoint(w, x, z, y.call(w, x, z) || 0);
 }
 
 /** m: node spacing of the ground lattice a body's samples read (bilinear); nodes per side of its window. */

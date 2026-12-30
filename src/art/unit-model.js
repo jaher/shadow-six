@@ -15,6 +15,7 @@
  */
 import { MeshDepthMaterial, Object3D, Matrix4, Vector3, MathUtils, Quaternion, BufferAttribute, LoopOnce } from 'three';
 import { applyClothWind } from './cloth-wind.js';
+import { walkingGround } from './pavement/footing.js';
 import { createHumanoid } from './humanoid.js';
 import { createAnimal } from './animal-placeholder.js';
 import { animalLook } from './circus-animals.js';
@@ -1097,10 +1098,11 @@ export class UnitModel {
     if (this._wade) return { groundY: (x, z) => { const c = waterColumn(w, x, z); return c ? c.bed : w.groundY(x, z) + ey; } };
     // (on a smooth ramp, the M3 barn's: its slope under him — rampGround)
     const sgS = stairGround(u), sg = sgS || rampGround(u);
-    if (!sg) return { groundY: (x, z) => w.groundY(x, z) + ey };
+    const ground = walkingGround(w, w.groundY);
+    if (!sg) return { groundY: (x, z) => ground.call(w, x, z) + ey };
     // (on a flight, its stepped surface too: prone-ground floors the hands / toes on the treads themselves)
     const ss = sgS ? stairStep(u) : null;
-    return { groundY: (x, z) => sg(x, z) ?? w.groundY(x, z) + ey, maxTilt: sg.maxTilt, ...(ss ? { stepY: (x, z) => ss(x, z) } : {}) };
+    return { groundY: (x, z) => sg(x, z) ?? ground.call(w, x, z) + ey, maxTilt: sg.maxTilt, ...(ss ? { stepY: (x, z) => ss(x, z) } : {}) };
   }
 
   /** Post pass of a transported man (transportFrame): paired track / hold, sway, the transporter's hands. */

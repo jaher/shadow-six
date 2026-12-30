@@ -1,3 +1,4 @@
+import { onPaving, walkingGround } from '../art/pavement/footing.js';
 import * as THREE from 'three';
 import { deviceGroundY } from '../art/device-ground.js';
 import { waterColumn } from '../art/swim-pose.js';
@@ -53,7 +54,7 @@ export class ContactShadows extends THREE.InstancedMesh {
     ankle.setFromMatrixPosition(foot.matrixWorld);
     const dx = toe.x - ankle.x, dz = toe.z - ankle.z, length = Math.hypot(dx, dz);
     if (length < .02 || Math.hypot(toe.x - pos.x, toe.z - pos.z) > 1) return;
-    const ground = world.shelfRoadAt?.(pos.x, pos.z, pos.y) ?? world.drawGroundY ?? world.groundY;
+    const ground = world.shelfRoadAt?.(pos.x, pos.z, pos.y) ?? walkingGround(world);
     const atToe = ground.call(world, toe.x, toe.z), atHeel = ground.call(world, ankle.x, ankle.z);
     const y = pos.y + atToe - ground.call(world, pos.x, pos.z);
     const weight = 1 - THREE.MathUtils.smoothstep(toe.y - y, .035, .23);
@@ -157,6 +158,20 @@ export class ContactShadows extends THREE.InstancedMesh {
     this._stamp(p.x,surface,p.z,dx,dz,.46,.39,.48*strength,xSlope,zSlope);
   }
 
+  // Set steel has no heap of earth on stone. Keep the pan, bar and
+  // two springs attached to the paving while passing between cameras.
+  _trap(world, p, turn, k) {
+    if (!k || !onPaving(world,p.x,p.z,p.y)) return;
+    const dx=Math.cos(turn), dz=-Math.sin(turn), y=p.y+.003;
+    this._stamp(p.x,y,p.z,dx,dz,.54,.48,.51*k);
+    this._stamp(p.x,y,p.z,dx,dz,.65,.10,.65*k);
+    for (let i=-1; i<=1; i+=2) {
+      const x=p.x+.328*dx*i, z=p.z+.328*dz*i;
+      const h=deviceGroundY.call(world,x,z);
+      if (Math.abs(h-p.y)<.035) this._stamp(x,h+.003,z,dx,dz,.44,.137,.69*k);
+    }
+  }
+
   update(world, followed, blend = 1, gesture = null) {
     this.count = 0;
     if (!world) return;
@@ -169,12 +184,14 @@ export class ContactShadows extends THREE.InstancedMesh {
     if (focus) {
       for (const b of world.interactables ?? []) {
         const radio=b.interactKind==='decoy' && b.alive && !b.removed;
-        if ((!radio && (b.interactKind!=='bomb' || !b.placed)) || !b.object3d?.visible) continue;
+        const trap=b.interactKind==='trap' && !b.removed;
+        if ((!trap && !radio && (b.interactKind!=='bomb' || !b.placed)) || !b.object3d?.visible) continue;
         const { position, quaternion } = b.object3d;
         const d=position.distanceToSquared(focus);
         if (d>=36) continue;
         const k=blend*(1-THREE.MathUtils.smoothstep(d,16,36));
-        if (radio) this._radio(world,position,quaternion,k);
+        if (trap) this._trap(world,position,b.object3d.rotation.y+b.trapHeading,k);
+        else if (radio) this._radio(world,position,quaternion,k);
         else this._parcel(position,quaternion,k);
       }
       if (gesture?.item && gesture.carrying && gesture.touch > .89) {
@@ -183,7 +200,10 @@ export class ContactShadows extends THREE.InstancedMesh {
         if (gesture.item==='decoy') {
           const land=THREE.MathUtils.smoothstep(gesture.open,.52,.915);
           this._radio(world,position,quaternion,blend*k*(.18+.82*land));
-        } else if (gesture.item!=='trap') this._parcel(position,quaternion,blend*k*(.23+.77*gesture.open));
+        } else if (gesture.item==='trap') {
+          const land=THREE.MathUtils.smoothstep(gesture.open,.25,.55);
+          this._trap(world,position,2*Math.atan2(quaternion.y,quaternion.w),blend*k*land);
+        } else this._parcel(position,quaternion,blend*k*(.23+.77*gesture.open));
       }
       for (const unit of world.enemies) {
         const d = unit.object3d?.position.distanceToSquared(focus);

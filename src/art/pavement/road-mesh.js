@@ -174,7 +174,9 @@ export function areaGeometry(a, y, step = 0.5) {
     if (Math.max(sd[a0], sd[b], sd[c], sd[d]) < -0.05) continue;
     idx.push(a0, c, b, b, c, d);
   }
-  return finish(pos, pave, misc, dir, idx);
+  const geo = finish(pos, pave, misc, dir, idx);
+  geo.userData.pavementGrid = { nx, nz, step };
+  return geo;
 }
 
 // Stop a kerb at a built-out masonry corner. Subtract the convex plan

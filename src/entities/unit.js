@@ -8,6 +8,7 @@
 import { settleBody, fallHeading, settleSolid, settleHands, climbTrack, climbAt, ownerHeight, weaponRoom, proneClear } from '../world/placement.js';
 import { Entity } from './entity.js';
 import { createUnitModel } from '../art/unit-model.js';
+import { walkingGround } from '../art/pavement/footing.js';
 import { CONFIG, velToSpeed } from '../config.js';
 import { angleTo, turnTowardsAngle, angleDiff, wrapAngle, dist, hypot2 } from '../core/math.js';
 import { doubleFields, anyFields } from '../core/shapes.js';
@@ -883,7 +884,10 @@ export class Unit extends Entity {
    */
   syncTransform(alpha = 1) {
     const o = this.object3d, w = this.world;
-    const ground = this.vehicle || this._ladder || this._climb || this.underwater ? w?.groundY : (w?.drawGroundY ?? w?.groundY);
+    const fixed = this.vehicle || this._ladder || this._climb || this.underwater;
+    const base = fixed ? w?.groundY : (w?.drawGroundY ?? w?.groundY);
+    const ground = !fixed && this.stance !== 'swim' && this.stance !== 'dive'
+      ? walkingGround(w, base) : base;
     // Halfway up a ladder the ground column underneath can switch floors. At
     // Valhalla HQ this added the whole 13 m terrace to an already elevated
     // character. Carry only the relief at the two ends, in both directions.
@@ -915,7 +919,7 @@ export class Unit extends Entity {
       for (const d of [-reach, reach]) lift = Math.max(lift, (ground.call(w, x + c * d, z + s * d) || 0) - g0 - heel);
       if (lift > 0) o.position.y += Math.min(lift, 0.3);
     }
-    this._easeLift(o, alpha);
+    this._easeLift(o, alpha, ground !== base);
   }
 
   /**
@@ -923,16 +927,18 @@ export class Unit extends Entity {
    * 1.8 m/s up, 3 m/s down. Walking up to a 0.35 m plinth — M11's tanks — the boot's reach found its top in one frame
    * and he rose 30 cm in it; the feet ring's own rings step it 0.23 / 0.29 / 0.35 m. A jump (a placing) starts afresh.
    */
-  _easeLift(o, alpha) {
+  _easeLift(o, alpha, paved) {
     const t = (this.world?.time ?? 0) - (1 - alpha) * CONFIG.sim.dt, simY = this.prevY + (this.y - this.prevY) * alpha;
     const off = o.position.y - simY, L = this._lift;
-    if (L && hypot2(o.position.x - L.x, o.position.z - L.z) < 1 && t >= L.t) {
+    // The pavement can finish at the paused starting tick. Discard the
+    // temporary floor on that frame, then ease steps as usual.
+    if (L && (t !== L.t || L.paved === paved) && hypot2(o.position.x - L.x, o.position.z - L.z) < 1 && t >= L.t) {
       const dt = t - L.t, v = dt > 0 ? Math.max(L.off - 3 * dt, Math.min(L.off + 1.8 * dt, off)) : L.off;
       o.position.y = simY + v;
-      this._lift = { t, off: v, x: o.position.x, z: o.position.z };
+      this._lift = { t, paved, off: v, x: o.position.x, z: o.position.z };
       return;
     }
-    this._lift = { t, off, x: o.position.x, z: o.position.z };
+    this._lift = { t, paved, off, x: o.position.x, z: o.position.z };
   }
 
   /**

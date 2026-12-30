@@ -5,6 +5,7 @@
  * Soft surfaces (gravel, dirt, mud, sand, snow) are drawn by the terrain splat and are skipped here.
  * @module art/pavement
  */
+import { registerFooting } from './footing.js';
 import * as THREE from 'three';
 import { SURFACES, sampleCenterline } from '../../world/roads.js';
 import { pavementMaterial, setPavementQuality, tierOf } from './pavement-material.js';
@@ -234,12 +235,13 @@ export function buildPavement(net, ctx = {}) {
       }
     });
   }
+  const unseat = registerFooting(net, group, stats.meshes);
   buildDetails(details, group, geos, tier, stats);
   stats.ms = typeof performance !== 'undefined' ? Math.round(performance.now() - t0) : 0;
   return {
     group, stats, details, materials: mats,
     setQuality(q) { for (const m of mats) setPavementQuality(m, q); },
-    dispose() { group.removeFromParent(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); },
+    dispose() { unseat?.(); group.removeFromParent(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); },
   };
 }
 
