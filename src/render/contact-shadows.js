@@ -1,4 +1,4 @@
-import { onPaving, walkingGround } from '../art/pavement/footing.js';
+import { walkingGround } from '../art/pavement/footing.js';
 import * as THREE from 'three';
 import { deviceGroundY } from '../art/device-ground.js';
 import { waterColumn } from '../art/swim-pose.js';
@@ -158,18 +158,62 @@ export class ContactShadows extends THREE.InstancedMesh {
     this._stamp(p.x,surface,p.z,dx,dz,.46,.39,.48*strength,xSlope,zSlope);
   }
 
-  // Set steel has no heap of earth on stone. Keep the pan, bar and
-  // two springs attached to the paving while passing between cameras.
-  _trap(world, p, turn, k) {
-    if (!k || !onPaving(world,p.x,p.z,p.y)) return;
-    const dx=Math.cos(turn), dz=-Math.sin(turn), y=p.y+.003;
-    this._stamp(p.x,y,p.z,dx,dz,.54,.48,.51*k);
-    this._stamp(p.x,y,p.z,dx,dz,.65,.10,.65*k);
-    for (let i=-1; i<=1; i+=2) {
-      const x=p.x+.328*dx*i, z=p.z+.328*dz*i;
-      const h=deviceGroundY.call(world,x,z);
-      if (Math.abs(h-p.y)<.035) this._stamp(x,h+.003,z,dx,dz,.44,.137,.69*k);
+  // A few narrow ellipses grounded separately. A spring can be in
+  // loose soil while the pan is on the kerb. Let the end rise away
+  // from a lower step rather than sticking a mark to an upper deck.
+  _trap(world, p, turn, weight, carrier) {
+    if (!weight) return;
+    const dx=Math.cos(turn), dz=-Math.sin(turn);
+    const y=deviceGroundY.call(world,p.x,p.z);
+    const gap=p.y-y;
+    if (gap<-.035 || gap>.42) return;
+    const k=weight*(1-THREE.MathUtils.smoothstep(gap,.008,.156));
+    if (k) {
+      const a=deviceGroundY.call(world,p.x-.328*dx,p.z-.328*dz);
+      const b=deviceGroundY.call(world,p.x+.328*dx,p.z+.328*dz);
+      const c=deviceGroundY.call(world,p.x+.13*dz,p.z-.13*dx);
+      const d=deviceGroundY.call(world,p.x-.13*dz,p.z+.13*dx);
+      if (Math.abs(a+b-2*y)<.04 && Math.abs(a-b)<.086 && Math.abs(c-d)<.042) {
+        this._stamp(p.x,y+.005,p.z,dx,dz,.56,.46,.42*k,(b-a)/.656,(d-c)/.26);
+        this._stamp(p.x,y+.005,p.z,dx,dz,.6,.112,.75*k,(b-a)/.656,(d-c)/.26);
+      }
+      for (let i=-1; i<=1; i+=2) {
+        const h=i===-1?a:b;
+        if (Math.abs(h-y)>.036) continue;
+        this._stamp(p.x+.328*dx*i,h+.005,p.z+.328*dz*i,dx,dz,.44,.116,.74*k,(h-y)*i/.328);
+      }
     }
+    // The loose toggle lands well before the pan. Use its actual
+    // shaft, including the cant on a slope and the roll of the chain.
+    const shaft=carrier?.userData.weight?.matrixWorld.elements;
+    if (!shaft) return;
+    const x=shaft[12], z=shaft[14], ground=deviceGroundY.call(world,x,z);
+    const rise=shaft[13]-ground, width=Math.hypot(shaft[4],shaft[6]);
+    if (width>.7 && rise>=-.01 && rise<.085) {
+      const contact=weight*(1-THREE.MathUtils.smoothstep(rise,.022,.085));
+      this._stamp(x,ground+.004,z,shaft[4]/width,shaft[6]/width,.201,.062,.82*contact,
+        THREE.MathUtils.clamp(shaft[5]/width,-.08,.08));
+    }
+  }
+
+  // Called after both rigs have settled. Track the visible hand load
+  // across the slide, rather than marking the future click position.
+  carryTrap(world, carrier, k) {
+    const n = this.count;
+    this._appendTrap(world, carrier, k);
+    if (this.count !== n) this._upload();
+  }
+
+  _appendTrap(world, carrier, k) {
+    const body=carrier?.userData.frame;
+    if (!body || !carrier.visible || !k || this.count===capacity) return;
+    const a=body.matrixWorld.elements;
+    this._trap(world,toe.setFromMatrixPosition(body.matrixWorld),Math.atan2(-a[2],a[0]),k,carrier);
+  }
+
+  _upload() {
+    this.geometry.attributes.opacity.needsUpdate = true;
+    this.instanceMatrix.needsUpdate = true;
   }
 
   update(world, followed, blend = 1, gesture = null) {
@@ -190,19 +234,16 @@ export class ContactShadows extends THREE.InstancedMesh {
         const d=position.distanceToSquared(focus);
         if (d>=36) continue;
         const k=blend*(1-THREE.MathUtils.smoothstep(d,16,36));
-        if (trap) this._trap(world,position,b.object3d.rotation.y+b.trapHeading,k);
+        if (trap) this._appendTrap(world,b.object3d,k);
         else if (radio) this._radio(world,position,quaternion,k);
         else this._parcel(position,quaternion,k);
       }
-      if (gesture?.item && gesture.carrying && gesture.touch > .89) {
+      if (gesture?.item && gesture.item!=='trap' && gesture.carrying && gesture.touch > .89) {
         const { position, quaternion } = gesture.pose;
         const k=THREE.MathUtils.smoothstep(gesture.touch,.89,.99);
         if (gesture.item==='decoy') {
           const land=THREE.MathUtils.smoothstep(gesture.open,.52,.915);
           this._radio(world,position,quaternion,blend*k*(.18+.82*land));
-        } else if (gesture.item==='trap') {
-          const land=THREE.MathUtils.smoothstep(gesture.open,.25,.55);
-          this._trap(world,position,2*Math.atan2(quaternion.y,quaternion.w),blend*k*land);
         } else this._parcel(position,quaternion,blend*k*(.23+.77*gesture.open));
       }
       for (const unit of world.enemies) {
@@ -223,9 +264,6 @@ export class ContactShadows extends THREE.InstancedMesh {
     }
     const parked = wreckShadows(world);
     if (parked) for (const stamp of parked) this._stamp(...stamp);
-    if (this.count) {
-      this.geometry.attributes.opacity.needsUpdate = true;
-      this.instanceMatrix.needsUpdate = true;
-    }
+    if (this.count) this._upload();
   }
 }

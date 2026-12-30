@@ -27,6 +27,7 @@
 import * as THREE from 'three';
 import { createVfx } from './vfx/index.js';
 import { takeImpulse } from '../art/impact-pose.js';
+import { panPressure } from '../art/trap-timing.js';
 import { roundStrike } from '../art/round-surface.js';
 import { SniperCamera } from '../engine/sniper-camera.js';
 import { ROUND_SPEED } from './vfx/effects.js';
@@ -121,6 +122,9 @@ export class FX {
         this.bulletCam.aim(unit, target);
       }),
       on('unit:killed', (e) => this.onKilled(e)),
+      on('trap:sprung', ({trap,victim}) => {
+        if (this.vfx && trap && victim) (this._trips ??= new Map()).set(trap,victim);
+      }),
       on('vehicle:destroyed', (e) => this.onVehicleDestroyed(e)),
       on('vehicle:fire', (e) => this.onVehicleFire(e)),
       on('fire', (e) => this.onFire(e)),
@@ -535,6 +539,9 @@ export class FX {
 
   onKilled(e) {
     const u = e.unit; if (!u || u.kind === 'vehicle') return;
+    // A pressure pan is at ground level, often half a stride from the
+    // root. The boot raises loose soil there, without a chest puff.
+    if (e.cause === 'trap') return;
     if (!this.bloodOn || NO_BLOOD_CAUSE.has(e.cause) || this._knifeContact(e.cause, u)) return;
     // Impacts have their own visual clock. Avoid a premature burst
     // at the victim's feet while the round is still in flight.
@@ -809,6 +816,30 @@ export class FX {
   frame() {
     const v = this.vfx; if (!v) return;
     this.posedShots();
+    if (this._trips?.size) for (const [trap,u] of this._trips) {
+      const boot = u.model?._caught, age = this.world.time - u.deathTime;
+      const seat = trap.object3d;
+      if (!trap.removed && seat && !seat.userData.paved && age < .28) {
+        const caught = boot?.trap === trap;
+        const elapsed = caught ? age - panPressure(boot) : 0;
+        if (elapsed < 0) continue;
+        // Use the planted stride, even if the fall has turned the actor.
+        // Record the seated plane by value so this kick never retains the rig.
+        const dir = caught && boot.dir, up = V3(0,1,0).applyQuaternion(seat.quaternion);
+        const mat = this.world.terrain?.materialAt?.(trap.x,trap.z);
+        const layer = this.world.roads?.surfaceAt?.(trap.x,trap.z) ?? mat?.name;
+        const packed = layer === 'snowpack' || layer === 'snow_packed';
+        const pan = { x: dir ? dir.x : Math.cos(u.heading ?? 0), z: dir ? dir.z : Math.sin(u.heading ?? 0),
+          dx: -up.x/up.y, dz: -up.z/up.y, height: .032, packed, elapsed };
+        const opts = { y: seat.position.y + pan.height, spoil: true, pan };
+        if (layer === 'mud' || layer === 'slush' || layer === 'wetsand') opts.surface = 'mud';
+        else if (layer === 'sand_road' || layer === 'sand' || layer === 'sand2') opts.surface = 'sand';
+        else if (layer === 'dirt' || layer === 'gravel') opts.surface = 'dirt';
+        else if (packed || mat?.snow > .5) opts.surface = 'snow';
+        this.spawn('dust_kick',trap.x,trap.z,opts);
+      }
+      this._trips.delete(trap);
+    }
     const cam = this.world.game?.renderer?.camera;
     if (cam && v.camera !== cam) v.camera = cam;
     v.frame();
@@ -891,6 +922,7 @@ export class FX {
 
   dispose() {
     this.disposed = true;
+    this._trips?.clear();
     this.bulletCam?.dispose();
     for (const u of this._unsub) if (typeof u === 'function') u();
     this._unsub = [];

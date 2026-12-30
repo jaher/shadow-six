@@ -73,8 +73,94 @@ const loopFade = (t, dur) => Math.min(1, t / 0.05, (dur - t) / 0.05); // click-f
 /** Gust envelope: raised-cosine rise over 0.8 s, raised-cosine fall over 1.6 s. */
 const gustEnv = (t) => (t < 0.8 ? 0.5 - 0.5 * Math.cos(Math.PI * t / 0.8) : 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, (t - 0.8) / 1.6)));
 
+// A compressed spring sounds quite different from loose iron. The first
+// and final blows are separate takes because a sideways stride lands later.
+function ironFoley(sr, seed, motion) {
+  const pan = motion === 'pan', snap = motion === 'snap', lift = motion === 'lift';
+  const open = motion === 'open';
+  const impact = pan ? .029 : lift ? .063 : .021;
+  let low = 0, mid = 0, scrape = 0;
+
+  // Short, inharmonic resonances excited by the actual scrape / impact.
+  // A clamped jaw is heavily damped. The loose chain rings more freely.
+  const steel = (hz, decay, gain) => {
+    const r = dec(1/sr, decay), a = 2*r*Math.cos(TAU*hz/sr), b = r*r;
+    const g = gain*Math.sqrt(1-b);
+    let y = 0, z = 0, last = 0;
+    return x => {
+      const next = a*y - b*z + x - last;
+      z = y; y = next; last = x;
+      return next*g;
+    };
+  };
+  const bar = steel(368, 133, .75), spring = steel(926, 89, .79);
+  const hinge = steel(1740, 106, .71), link = steel(2776, 125, .87);
+  const teeth = steel(3283, 79, .76), rim = steel(4834, 108, .62);
+  const pulse = (u, loss) => u <= 0 || u > .15 ? 0 : att(u, .0008)*dec(u, loss);
+  return render(sr, snap || open ? .23 : pan ? .33 : .41, (t, i, noise) => {
+    const a = t, b = t-impact, n = noise();
+    low += .051*(n-low);
+    mid += .36*(n-mid);
+    scrape += .009*(Math.abs(mid)-scrape);
+    const press = a < 0 || a > .22 ? 0 : att(a, .025)*att(.22-a, .038)
+      * dec(a, 11)*(1.89*low + .11*mid)*(.29+1.97*scrape);
+    const check = .62*pulse(b, 169) + .27*pulse(b-.007, 133);
+    const flex = pan && t > .047 && t < .18 ? att(t-.047, .027)*att(.18-t, .028)
+      * (.043 + .025*Math.sin(TAU*(19+t*61)*t)) : 0;
+    let steelIn;
+    if (pan) {
+      steelIn = check + flex + .083*pulse(t-.067,89) + .057*pulse(t-.122,108);
+    } else if (snap) {
+      steelIn = .74*pulse(t,187) + .33*pulse(t-.015,182) + .97*pulse(t-.035,137)
+        + .47*pulse(t-.046,186) + .20*pulse(t-.062,172) + .065*pulse(t-.091,139);
+    } else if (open) {
+      steelIn = .16*pulse(t,78) + .44*pulse(t-.032,109) + .12*pulse(t-.054,90);
+    } else if (lift) {
+      steelIn = .46*check + .16*pulse(t-.119,134) + .31*pulse(t-.17,181)
+        + .50*pulse(t-.194,129) + .24*pulse(t-.238,158) + .11*pulse(t-.282,154);
+    } else {
+      steelIn = .88*check + .28*pulse(t-.103,143) + .17*pulse(t-.147,179);
+    }
+    const x = steelIn*(.79*n+.52*mid);
+    const loose = lift || snap;
+    const steelOut = bar(x) + spring(x) + (loose ? 1.07 : .43)
+      * (hinge(x) + link(x) + teeth(x) + rim(x));
+    return (snap || open ? 0 : lift ? .48 : .60)*press + .92*x + .46*steelOut;
+  }, {seed, lp: 7600, hp: 64});
+}
+
+// Quiet local friction under the iron. A shank skips on stone, tears
+// through crust, or leaves a darker trail in loose soil.
+function ironDrag(sr, seed, surface) {
+  let low = 0, mid = 0, envelope = 0;
+  const snow = surface === 'snow', stone = surface === 'stone';
+  const len = snow ? .227 : stone ? .218 : .173;
+  return render(sr, len, (u, i, noise) => {
+    if (u <= 0) return 0;
+    const n = noise();
+    low += .072 * (n - low);
+    mid += .42 * (n - mid);
+    envelope += .015 * (Math.abs(low) - envelope);
+    const chip = (start, loss) => u < start ? 0 : att(u-start, .002)*dec(u-start, loss);
+    const body = att(u, .012) * att(len-u, .042);
+    if (snow) return body * (1.38*low + .57*mid + .19*n)
+      * (.05 + .48*chip(.012, 62) + .34*chip(.073, 106) + .77*chip(.129, 87) + .79*chip(.169,108));
+    if (stone) return body * (.52*mid + .40*(n-mid) + .15*Math.sin(TAU*(2330-1820*u)*u))
+      * (.077 + .64*chip(.014, 46) + .89*chip(.071, 55) + .74*chip(.151, 69));
+    return body * dec(u, 6) * (.87*low + .78*mid + .107*n) * (.1 + envelope);
+  }, {seed, lp: stone ? 6600 : snow ? 3600 : 1650, hp: stone ? 580 : snow ? 337 : 90});
+}
+
 /** Recipe name → (sr, seed) => Float32Array. */
 const RECIPES = {
+  iron_grit: (sr, s) => ironDrag(sr, s, 'grit'),
+  iron_stone: (sr, s) => ironDrag(sr, s, 'stone'),
+  iron_snow: (sr, s) => ironDrag(sr, s, 'snow'),
+  iron_pan: (sr,s)=>ironFoley(sr,s,'pan'),
+  iron_snap: (sr,s)=>ironFoley(sr,s,'snap'),
+  iron_open: (sr,s)=>ironFoley(sr,s,'open'),
+  iron_seat: (sr,s)=>ironFoley(sr,s,'seat'),
+  iron_lift: (sr,s)=>ironFoley(sr,s,'lift'),
   step: (sr, s) => render(sr, 0.12, (t, i, r) => r() * dec(t, 45), { seed: s, lp: 1800 }),
   rustle: (sr, s) => render(sr, 0.35, (t, i, r) => r() * Math.sin(Math.PI * t / 0.35) * (0.6 + 0.4 * Math.sin(t * 90)), { seed: s, lp: 4000, hp: 600 }),
   scrape: (sr, s) => render(sr, 0.45, (t, i, r) => r() * Math.sin(Math.PI * t / 0.45), { seed: s, lp: 2500, hp: 300 }),

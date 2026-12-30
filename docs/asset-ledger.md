@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–89 • 26–30 December 2026
+## Passes 27–90 • 26–30 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -698,6 +698,42 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 
 Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
 
+### Sapper, guard and field spring • pass 90
+
+20 starting loadouts include a trap. M00, M02–04, M06–07, M09–11, M13–14, M19–21, B00, E01, E03–04 and E06 start with one. E08 starts with two. M01, M05, M08, M12, M15–18, E02, E05 and E07 have none at spawn. The same animation handles a recovered trap.
+
+| Review | Matched evidence and decision |
+| --- | --- |
+| 1. Shape | Compare the [Higgsfield field study](materials/sources/field-spring83.json) with the M13 dock. Keep the worn outside rim, recessed pan and spring tongue. Retain the 0.5 m trip radius. |
+| 2. Mechanism | Follow the M02 pick-up, wind-up, reset and second trigger. One transfer owns the held and planted models. Suppress the duplicate body prop in the eye pass. |
+| 3. Steel | M13 frame 39 exposed blocky teeth. Round the roots and taper the working faces. Repeated bright tips on the far side still betray the pattern. |
+| 4. Mapping | Project the existing fibre channels in the iron’s own coordinates before animation. The pan, lip and bearing wear now follow their parts. No new atlas. A full checker-density survey remains open. |
+| 5. Finish | Let rust lower metalness and raise roughness. Retire file scratches between 0.65 and 3.6 mm per pixel. Compare M13 stone and M03 winter light as the jaw lifts. |
+| 6. Moving contact | At the same tick on M03 the old spring fired beside the heel. An early fix reached the pan but stopped the band short. Use the fitted boot to limit the angle until the heel rises. See `press-end.jpg`. |
+| 7. Playback cost | At 1280 × 720 Low in Firefox the M03 placement median and p95 were 14 and 19 ms before, 13 and 15 ms in the last pressure take. For the trip sequence they were 21 and 28 ms before, 18 and 22 ms after. All 290 times matched. Estimated texture allocation went from 242.2 to 246.2 MiB. |
+| 8. Listen and inspect | The step depresses the pan, then the end stop rings. The cues were 267 ms apart on snow and 250 ms on stone. In isolation the snow compresses with less metal decay. Check the full mix and small speakers separately. |
+
+**Contact limits.** The opening trial checked 24 samples in each of the 20 equipped loadouts. These were chosen placements. The final enemy probe checked both lower legs against rigid steel on 99 enemy variants at 30, 60 and 120 Hz and with uneven frame times. One earlier build crossed twice during a turn on a slope. The revised fit had zero crossings in 69,310 sampled poses across 6,084 runs. This does not cover the time between samples or the loose chain after it settles. Game events and damage remain on the original simulation tick.
+
+**Still open.** At E04 the loaded wrist no longer collapses as the spring passes beneath the shoulder. In a separate prone test at 0.67 m, the left sleeve still meets the return spring during extreme reverse reaches. Across 26 placements and 26 ticks per placement there were 17 affected ticks. Two also caught a fingertip on the eye. Check the elbow path and the broad, flat release fingers again. The heel now appears to take a glancing injury before the jaws close. Check the raised trailing shin on M03, the distant crawling Sapper on M13 and the early 138 ms frame when the guard approaches. Fold here denotes an 884 × 734 viewport on DGX1.
+
+**Independent council.** Scores out of ten follow the [council order](../AGENTS.md#overnight-hyperrealism-council-loop). Each cell lists realism, fidelity, lighting, materials, environment, effects, animation, physics, sound, immersion, gameplay, art direction, performance and impact. A dash means untested. These are judgments of the sampled sequences only.
+
+| Trial | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| Control | 4/5/5/4/5/3/2/2/—/3/5/5/6/4 | 3.5/4.5/4.5/4.5/4.5/3.5/2/1.5/—/2.5/4/5/5/3 | 4/5/5/5/5/3/2/2/4/3/4/5/6/3 |
+| L • pick up and place | — | 4/5/4.5/5/4.5/4/4.5/3.5/—/4.5/6/5.5/5/4.5 | 5/6/5/5/5/3/6/5/—/5/6/6/5/5 |
+| R • move on the ground | 5/6/5/6/5/5/5/5/—/5/6/6/6/5 | 4/5/4.5/5/4.5/4/5/4.5/—/5/6/5.5/5/5 | 5/6/5/6/5/3/6/5/—/5/6/6/5/5 |
+| T • spring and debris | 5/6/5/6/5/5/5/5/—/5/6/6/6/5 | 4.5/5/5/5/4.5/4.5/5/5/—/5/6/5.5/5/5 | 5/6/5/6/5/5/6/6/—/6/6/6/6/6 |
+| W • touch the paving | — | 4.5/5.5/5/5.5/4.5/4.5/6.5/5.5/—/5.5/6.5/5.5/5/5.5 | 5/6/5/6/5/5/6/6/6/6/6/6/6/6 |
+| Y • grip | 5/6/5/6/5/5/6/5/6/6/6/6/6/6 | 5/6/5/6/5/4.5/6/5/5.5/5.5/6.5/6/5.5/5.5 | 5/6/5/6/5/5/6/6/6/6/6/6/6/6 |
+| Z • snow | 5/6/5/6/5/5/6/5/6/6/6/6/6/6 | 5/5.5/5/5.5/4.5/4.5/6.5/5.5/—/6/6.5/6/5/6 | 5/6/5/6/5/5/6/6/6/6/6/6/6/6 |
+| ZA • first draw | 5/6/5/6/5/5/6/5/6/6/6/6/6/6 | 5/5.5/5/5.5/4.5/4.5/6.5/5.5/5.5/6/6.5/6/4.5/6 | 5/6/5/6/5/5/6/6/6/6/6/6/5/6 |
+| Pressure, wrist and snow | 5/6/5/6/5/5/6/5/6/6/6/6/6/6 | 5/6/5/5.5/4.5/4.5/7/6.5/5.5/6.5/7/6/5/6.5 | 5/6/5/6/5/5/7/6/6/6/6/6/6/6 |
+
+The graphics reviewer heard the earlier dry cues. The director also heard the revised snow mix. The M03 Firefox first placement frame took 186 ms in ZA. Preparing the shared prop before it was needed brought that frame back to 11 ms, against 14 ms on the control. Measurements include a one-pixel readback, so these times differ from real-time display intervals.
+
+
 ### Cliff seams and recorded solutions • pass 89
 
 | Area | Evidence | Remaining test |
@@ -918,8 +954,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Radio and firing switch | [Key study](materials/sources/radio-key82.json) and [tuning panel](materials/sources/tuner82.json) with the existing palm and fibre references. | 0 | 976.33 |
 | Trap casting | [Higgsfield study](materials/sources/field-spring83.json) with the earlier palm and winter cloth references. | 0 | 976.33 |
 | Paving and contact | Reuse [quay mineral](materials/sources/pave71.json) and [field spring](materials/sources/field-spring83.json). No new generation. | 0 | Last read 976.33 |
+| Moving field spring | Reuse the [steel reference](materials/sources/field-spring83.json), hand and wool studies. | 0 | 976.33 |
 
 ### Shot rotation
+
+90 follows the Sapper on M00, M02 and E04, then the guard at M13 stone level and on M03 snow. Next check the hardest backward reaches and the guard entering close view.
 
 89 returns to the M11 crater, then the M05 summit and M08 plateau, with matched Low views. Next compare the trap pan and the guard’s foot in snow, on dry paving and under cover.
 

@@ -169,12 +169,13 @@ function poseHand(rest,normal,positions,normals,settle,jaw,guide,leaf) {
   for (const sign of [-1,1]) {
     const push=Math.max(0,sign*(guide?.w || 0));
     const touch=settle.x,open=MathUtils.lerp(settle.y,.72,push),away=settle.z*(1-push);
-    const roll=.925*S(open,.22,.66), peel=S(open,.72,1), bend=1-S(open,.03,.60);
+    const relax=S(open,.22,.66), palm=relax*(1-push), roll=.925*relax-.31*palm;
+    const peel=S(open,.72,1), bend=1-S(open,.03,.60);
     const rotate=(y,z,a)=>[y*Math.cos(a)-z*Math.sin(a),y*Math.sin(a)+z*Math.cos(a)];
-    const wrist=(y,z)=>{
-      if (!roll || z>=5) return [y,z];
-      const h=Math.min(43,5-z), pivot=27+43/roll;
-      const [v,w]=rotate(y-pivot,z-5+h,h*roll/43);
+    const wrist=(y,z,a=roll)=>{
+      if (!a || z>=5) return [y,z];
+      const h=Math.min(43,5-z), pivot=27+43/a;
+      const [v,w]=rotate(y-pivot,z-5+h,h*a/43);
       return [v+pivot,w+5];
     };
     const [wy,wz]=wrist(40,-93);
@@ -183,13 +184,24 @@ function poseHand(rest,normal,positions,normals,settle,jaw,guide,leaf) {
       const side=Math.sign(px), pull=away-side*.52*away*(1-away);
       if (side!==sign) continue;
       const arm=(Math.abs(px)-116)*.39-(py+40)*.37-(pz+93)*.84;
-      const stroke=push ? push*S(Math.hypot(guide.x,guide.z),35,340) : 0;
+      const span=guide ? Math.hypot(guide.x,guide.z) : 0;
+      const stroke=push*S(span,35,340);
+      const hover=Math.max(0,-side*(guide?.w || 0))*Math.min(9,.22*span);
       const carry=.12*stroke*(1-S(arm,45,180));
       const hinge=S(arm,-28,45)*(.23*touch-.10*pull-.445*roll-carry)-(.27+.34*roll)*S(arm,20,260);
       const tail=S(arm,65,350);
-      const heel=roll*MathUtils.clamp((5-pz)/43,0,1);
-      let x=428*side-px+side*(8*peel-38*pull+34*tail);
-      let y=-py,z=pz,angle=0;
+      const tilt=roll+.21*palm*MathUtils.clamp((py+20)/58,0,1);
+      const heel=tilt*MathUtils.clamp((5-pz)/43,0,1);
+      let across=side*px, web=py;
+      const h=MathUtils.clamp(py+8,0,35), joint=.28*palm*h/35;
+      if (joint>0) {
+        const pivot=132-35/(.28*palm);
+        [across,web]=rotate(across-pivot,py+8-h,joint);
+        across+=pivot;
+        web-=8;
+      }
+      let x=side*(428-across+8*peel-38*pull+34*tail);
+      let y=-web,z=pz,angle=0;
       if (z>14 && bend) {
         const d=z-14,arc=Math.min(d,61*(1-.5*S(jaw,0,.17)));
         const radius=61/Math.PI*(1/bend-1);
@@ -198,13 +210,13 @@ function poseHand(rest,normal,positions,normals,settle,jaw,guide,leaf) {
         y-=radius;
         z+=14;
       }
-      if (pz< -17) z+=4.25*S(py,-12,7)*(1-S(open,.22,.66));
-      [y,z]=wrist(y,z);
+      if (pz< -17) z+=4.25*S(py,-12,7)*(1-relax);
+      [y,z]=wrist(y,z,tilt);
       [y,z]=rotate(y-wy,z-wz,hinge);
-      y+=wy+48*peel+96*pull;
+      y+=wy+48*peel+96*pull+hover;
       z+=wz-32*peel-395*pull-(112+42*roll)*tail;
-      const turn=side*.71*stroke*(1-.49*tail);
-      if (push) {
+      const turn=side*(.71*stroke+.31*palm)*(1-.49*tail);
+      if (turn || push) {
         const draw=stroke*(1-S(arm,135,265)), sleeve=S(arm,30,161), cuff=S(-pz,46,138);
         z-=draw*(58*sleeve+28*cuff);
         y-=draw*(33*sleeve+8*cuff);
@@ -227,12 +239,48 @@ function poseHand(rest,normal,positions,normals,settle,jaw,guide,leaf) {
         z+=k*guide.z;
       }
       positions.setXYZ(i,x,y,z);
-      const [ny,nz]=rotate(-normal.getY(i),normal.getZ(i),angle+heel+hinge);
-      const [dx,dz]=rotate(-normal.getX(i),nz,turn-angleY);
+      const [ux0,uy0]=rotate(-normal.getX(i),-normal.getY(i),joint*side);
+      const [ny,nz]=rotate(uy0,normal.getZ(i),angle+heel+hinge);
+      const [dx,dz]=rotate(ux0,nz,turn-angleY);
       const [ux,uy]=rotate(dx,ny,-side*.125*jaw);
       const [nx,turned]=rotate(ux,dz,angleY);
       normals.setXYZ(i,nx,uy,turned);
     }
+  }
+}
+
+// M13 at the end of a broadside reach in a crawl. Use the actual
+// finger, cuff and thumb surfaces in both hands. The previous pose
+// cleared the steel but made the wrist and thumb fold away together.
+function checkOpening(label,rest,cloth,position) {
+  for (const sign of [-1,1]) {
+    const centre=(include,garment=false)=>{
+      const q=new Vector3();
+      let count=0;
+      for (let i=0;i<rest.count;i++) {
+        const x=sign*rest.getX(i), y=rest.getY(i), z=rest.getZ(i);
+        if (x<0 || !!cloth.getW(i)!==garment || !include(x,y,z)) continue;
+        q.x+=position.getX(i);
+        q.y+=position.getY(i);
+        q.z+=position.getZ(i);
+        count++;
+      }
+      assert.ok(count>20,'missing hand landmark');
+      return q.divideScalar(count);
+    };
+    const tip=centre((x,y,z)=>z>80);
+    const knuckles=centre((x,y,z)=>z>7 && z<15);
+    const thumb=centre((x,y)=>y>32);
+    const base=centre((x,y)=>y>-4 && y<5);
+    const cuff=centre((x,y,z)=>{
+      const arm=(x-116)*.39-(y+40)*.37-(z+93)*.84;
+      return arm>25 && arm<46;
+    },true);
+    const bend=knuckles.clone().sub(tip).angleTo(cuff.clone().sub(knuckles))*180/Math.PI;
+    const pad=thumb.sub(base);
+    assert.ok(bend<45,label+' folded wrist '+sign+' '+bend);
+    assert.ok(Math.abs(pad.z)<16 && pad.length()>33 && pad.length()<42,
+      label+' thumb deflection '+sign+' '+pad.toArray());
   }
 }
 
@@ -256,6 +304,7 @@ test('The real two-hand bake bears the spring tops and clears the jaw, chain, te
       const lift=seatTrap(part,g);
       poseHand(rest,normal,position,shade,part.palms,jaw);
       gripShape(label,geo.index.array,position,cloth,shade);
+      if (open>=.55) checkOpening(label,rest,cloth,position);
       const nearest=[Infinity,Infinity];
       let floor=Infinity;
       for (let i=0;i<position.count;i++) {
@@ -518,6 +567,13 @@ test('Pinned reach keeps a palm on the near spring, the world mark fixed and the
       sim.run(.16);
       paint();
       assert.ok(spot.distanceTo(before)>.1 && push>.99);
+      if (yaw<Math.PI) {
+        // Nine millimetres left on the slide. Both fingers are now
+        // close enough to touch, but only the guiding hand bears weight.
+        for (let i=0;i<10;i++) sim.step();
+        paint();
+        assert.ok(push>.999 && trap.reel>.01 && trap.reel<.02);
+      }
     }
   } finally {stage.dispose();}
 });

@@ -133,19 +133,32 @@ export function trapHands(part) {
         float arc=min(reach,${length}.*(1.-.5*snap));
         float twist=bend*arc/${radius};
         float relax=smoothstep(.22,.66,contact);
-        float release=.925*relax;
-        float heel=release*clamp((5.-position.z)/43.,0.,1.);
+        // Share the opening between wrist extension and a turn
+        // around the pad. Keep full reach on the guiding palm.
+        float freePalm=relax*(1.-push);
+        float release=.925*relax-.31*freePalm;
+        float webRoll=release+.21*freePalm*clamp((position.y+20.)/58.,0.,1.);
+        float heel=webRoll*clamp((5.-position.z)/43.,0.,1.);
+        // Only the thumb rises above -8 mm in the source grip. Fold
+        // its first 35 mm in an arc, then turn the pad as a rigid tip.
+        float thumbSpan=clamp(position.y+8.,0.,35.);
+        float thumbCurl=.28*freePalm*(thumbSpan/35.);
         // Keep the palm around the steel while the elbow rolls back
         // toward the shoulder, below the near edge of the frame.
         // Turn the guiding hand about the loaded leaf. Open the elbow
         // outboard as it reaches, keeping the cuff behind the fingers.
-        float stroke=push*smoothstep(35.,340.,length(guide.xz));
+        float span=length(guide.xz);
+        float stroke=push*smoothstep(35.,340.,span);
+        // Bring the second hand down as the last gap closes, so
+        // its index clears the edge of the returning spring.
+        float hover=max(0.,-side*guide.w)*min(9.,.22*span);
         float carry=.12*stroke*(1.-smoothstep(45.,180.,arm));
         float elbow=smoothstep(-28.,45.,arm)*(.23*settle.x-.10*pull-.445*release-carry);
         mat2 hinge=trapTurn(elbow-(.27+.34*release)*smoothstep(20.,260.,arm));
         float tail=smoothstep(65.,350.,arm);
-        mat2 steer=trapTurn(.71*side*stroke*(1.-.49*tail));
+        mat2 steer=trapTurn(side*(.71*stroke+.31*freePalm)*(1.-.49*tail));
         objectNormal.xy=-objectNormal.xy;
+        if (thumbCurl>0.) objectNormal.xy=trapTurn(side*thumbCurl)*objectNormal.xy;
         objectNormal.yz=hinge*trapTurn(heel+twist)*objectNormal.yz;
         objectNormal.xz=steer*objectNormal.xz;
         // Work in the moving spring's frame. The guided wrist
@@ -159,6 +172,11 @@ export function trapHands(part) {
         #include <defaultnormal_vertex>`)
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
+        if (thumbCurl>0.) {
+          vec2 base=vec2(132.,-8.);
+          vec2 phalanx=vec2(side*position.x,position.y)-base-vec2(0.,thumbSpan);
+          transformed.xy=(base+trapTurn(thumbCurl)*phalanx-thumbSpan*travel(thumbCurl))*vec2(side,1.);
+        }
         transformed.xy=vec2(428.*side,0.)-transformed.xy;
         if (reach>0.) {
           transformed.y+=smoothstep(${start}.,${start+14}.,position.z)*${pad}*bend;
@@ -167,8 +185,8 @@ export function trapHands(part) {
         }
         if (position.z< -17.) transformed.z+=4.25*smoothstep(-12.,7.,position.y)*(1.-relax);
         vec2 wrist=uncup(vec2(40.,-93.),release);
-        transformed.yz=hinge*(uncup(transformed.yz,release)-wrist)+wrist;
-        transformed+=vec3(side*(8.*peel-38.*pull+34.*tail),48.*peel+96.*pull,-32.*peel-395.*pull-(112.+42.*release)*tail);
+        transformed.yz=hinge*(uncup(transformed.yz,webRoll)-wrist)+wrist;
+        transformed+=vec3(side*(8.*peel-38.*pull+34.*tail),48.*peel+96.*pull+hover,-32.*peel-395.*pull-(112.+42.*release)*tail);
         // The draw along the sleeve fades out short of the shoulder.
         float cuff=smoothstep(46.,138.,-position.z);
         float sleeve=smoothstep(30.,161.,arm);

@@ -17,13 +17,16 @@ export function markTrap(root) {
     used.add(g);
     const {position,normal}=g.attributes;
     const patch=new Float32BufferAttribute(new Float32Array(position.count*4),4);
-    const field=new Int8BufferAttribute(new Int8Array(position.count*3),3,true);
+    // Keep the pressed tongue and burnished tips distinct after
+    // batching their geometry with the plate and toothed bands.
+    const finish=o.name==='trap_tongue' ? -1 : o.material.name==='trap:teeth' ? 1 : 0;
+    const field=new Int8BufferAttribute(new Int8Array(position.count*4),4,true);
     for (let i=0;i<position.count;i++) {
       p.fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld);
       n.fromBufferAttribute(normal,i).transformDirection(o.matrixWorld);
       const up=Math.max(0,n.y);
       patch.setXYZW(i,p.x,p.y,p.z,up);
-      field.setXYZ(i,n.x,n.y,n.z);
+      field.setXYZW(i,n.x,n.y,n.z,finish);
     }
     g.setAttribute('patina',patch);
     g.setAttribute('grainAxis',field);
@@ -32,36 +35,64 @@ export function markTrap(root) {
 
 const steel=/* glsl */`
   vec3 p=springMark.xyz;
-  vec3 w=projectionWeight(grainDir);
+  vec3 w=projectionWeight(grainDir.xyz);
   vec4 scale=triplanarFibre(p*8.6,w);
   vec4 grit=triplanarFibre(p*32.7+vec3(.77,.20,.4),w);
+  float tooth=max(0.,grainDir.w);
+  float tongue=max(0.,-grainDir.w);
   float r=length(p.xz);
   float sheen=1.-smoothstep(.0001,.0032,abs(abs(p.z)-.025));
   float wheel=smoothstep(.025,.036,p.y);
   float lipRadius=1.-smoothstep(.006,.017,abs(r-.18));
   float scar=lipRadius*wheel;
   float edge=max(springMark.w*(1.-springMark.w)*4.,sheen*(1.-step(.18,abs(p.z)))*smoothstep(.20,.25,abs(p.x)));
+  // Keep file cuts fixed in the steel as it folds. Filter the coarse
+  // grind, then retire its height and polish before they turn to glints.
+  float pixel=max(length(dFdx(p)),length(dFdy(p)));
+  float close=1.-smoothstep(.00065,.0036,pixel);
   float pit=grit.b-.48;
-  float streak=smoothstep(.07,.61,scale.a+.41*grit.a);
-  float freckles=scale.b+.58*pit;
-  float rust=smoothstep(.56,.795,freckles+(.4*scale.a));
-  float wear=clamp(.22*edge+.46*streak+.28*smoothstep(.61,.85,grit.b)+.15*scar,0.,.76);
-  float band=smoothstep(.04,.058,p.y);
-  float plate=1.-smoothstep(.065,.072,r);
-  float lip=smoothstep(.053,.064,r)*plate;
-  float stamped=plate*(1.-smoothstep(.0003,.0015,abs(r-.053)))*smoothstep(.031,.034,p.y);
+  float streak=smoothstep(.04,.46,scale.a+.35*grit.a)*close;
+  float band=smoothstep(.045,.064,p.y);
+  float plate=(1.-tongue)*(1.-smoothstep(.065,.070,r))*smoothstep(.026,.031,p.y);
+  float lip=smoothstep(.057,.064,r)*plate;
+  float stamped=plate*(1.-smoothstep(.0002,.0018,abs(r-.053)));
+  float stud=length(vec2(abs(p.x)-.137,p.z));
+  float washers=1.-smoothstep(.0001,.002,abs(stud-.0078));
+  // The band is rubbed on the outside, black and pitted along the
+  // spring. The dished plate keeps its oxide away from the bearing.
+  float rim=scar*smoothstep(.004,.009,abs(r-.18))*(1.-band);
+  float heel=(1.-smoothstep(.014,.047,length(p.xz-vec2(-.006,.005))))*plate;
+  // A thin steel fillet occludes the foot of each raised flat. Resolve
+  // its file bevel only when the geometric footprint covers several pixels.
+  float grind=tooth*close*smoothstep(.45,.72,abs(grainDir.y))*(.64+.36*streak);
+  float bed=tooth*(1.-smoothstep(.042,.051,p.y));
+  float polished=.47*edge+.52*rim+.35*lip+.46*streak+.29*washers+.24*heel+.12*band;
+  polished+=tongue*(.24+.34*edge)+tooth*(.03+.31*band)+.46*grind;
+  float freckles=scale.b+.72*pit;
+  float oxide=freckles+.16*(plate-stamped)-.42*polished+.10*(1.-springMark.w);
+  float rust=smoothstep(.51,.812,oxide);
+  float wear=clamp(polished*(.38+.76*scale.b)+.26*smoothstep(.61,.85,grit.b),0.,.86);
   float pivot=1.-smoothstep(.006,.054,abs(abs(p.x)-.185)+abs(p.z));
-  float post=1.-smoothstep(.007,.017,length(vec2(abs(p.x)-.137,p.z)));
+  float post=1.-smoothstep(.007,.017,stud);
   float recess=(1.-smoothstep(.013,.023,p.y))*smoothstep(.152,.24,abs(p.x));
   float seal=clamp(.61*pivot+.51*stamped+.3*post+.45*recess+.24*scar*(1.-band),0.,.81)*(1.-wear);
   float grain=dot(grit.rb-vec2(.5),vec2(.34,.89));
-  float aged=clamp(rust*.94+.15*plate+.28*seal-.48*wear,0.,1.);
-  vec3 iron=mix(diffuseColor.rgb,vec3(.109,.042,.013),aged);
-  iron=mix(iron,vec3(.355,.332,.292),wear*(1.-.78*aged)+.2*lip);
-  diffuseColor.rgb=iron*max(.29,.39+.98*scale.b+.76*grain+.12*band)*(1.-seal);
-  metalnessFactor=mix(max(.52,metalnessFactor),.13,aged);
-  roughnessFactor=clamp(.51+.31*aged-.28*wear+.3*grain-.075*band,.24,.93);
-  normal=bumped(normal,-vViewPosition,.00037*pit+.00019*scale.b-.00012*streak-.00037*stamped);`;
+  float aged=clamp(rust+.18*plate+.42*seal-.48*wear,0.,1.);
+  vec3 iron=mix(diffuseColor.rgb*vec3(.78,.87,1.03),vec3(.42,.40,.36),wear);
+  // The flat on the catch has lost its finish but not its blue
+  // temper. A narrow contact line follows the free end of the tab.
+  vec2 tab=mat2(.955336,.295520,-.295520,.955336)*(p.xz-vec2(.04,.058));
+  float join=length(max(abs(tab)-vec2(.007,.0455),0.));
+  float seam=plate*(1.-smoothstep(.0002,.0055,join));
+  iron=mix(iron,vec3(.08,.09,.102),.52*tooth*(1.-.71*wear));
+  iron=mix(iron,vec3(.086,.101,.113),tongue*.84);
+  vec3 patina=mix(vec3(.046,.016,.010),vec3(.245,.094,.027),smoothstep(.47,.90,freckles));
+  float grainTone=clamp(.49+.93*scale.b+.72*grain,.29,1.6);
+  diffuseColor.rgb=mix(iron,patina,aged)*grainTone*(1.-seal)*(1.-.66*seam)*(1.-.21*bed);
+  metalnessFactor=mix(max(.70,metalnessFactor),.06,aged);
+  roughnessFactor=clamp(.53+.34*aged-.33*wear+.38*grain-.074*band,.225,.94);
+  float cut=close*(.00035*pit-.00015*streak-.00028*rust);
+  normal=bumped(normal,-vViewPosition,cut+.00026*scale.b-.00043*stamped-.00025*washers);`;
 const soil=/* glsl */`
   vec3 p=springMark.xyz;
   vec2 local=p.xz;
@@ -86,8 +117,8 @@ export function finishTrap(mat,earth=false) {
   mat.customProgramCacheKey=()=>earth ? 'trap-loam' : 'trap-blue';
   mat.onBeforeCompile=s=>{
     s.uniforms.fibreMap={value:fibreMap()};
-    const v='varying vec4 springMark; varying vec3 grainDir;\n';
-    s.vertexShader='attribute vec4 patina; attribute vec3 grainAxis;\n'+v+s.vertexShader.replace('#include <begin_vertex>',
+    const v='varying vec4 springMark; varying vec4 grainDir;\n';
+    s.vertexShader='attribute vec4 patina; attribute vec4 grainAxis;\n'+v+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nspringMark=patina;grainDir=grainAxis;');
     s.fragmentShader=v+fibreShader+s.fragmentShader.replace('#include <normal_fragment_maps>',
       '#include <normal_fragment_maps>\n'+(earth ? soil : steel));

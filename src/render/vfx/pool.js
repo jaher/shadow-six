@@ -12,7 +12,7 @@ import * as THREE from 'three';
 export const MODE = { SMOKE: 0, FIRE: 1, FLAME: 2, BURST: 3, VOLUME: 4 };
 // d6.w is signed. Negative codes select optical properties of blast particulates.
 // Positive codes remain reserved for ambient wisps, rising plumes and flame height.
-export const ASH = { FRONT: -1, JET: -2, CLOUD: -3, FUEL: -4, IMPACT: -5 };
+export const ASH = { FRONT: -1, JET: -2, CLOUD: -3, FUEL: -4, IMPACT: -5, PRESSURE: -6 };
 /** Hot pool modes (full resolution, unsorted, additive except for vapour). */
 export const HOT = { SPARK: 0, FLASH: 1, MUZZLE: 2, TRACER: 3 };
 

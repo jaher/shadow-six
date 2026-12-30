@@ -160,7 +160,7 @@ function draw(h, point, orientation, seat) {
   h.object.worldToLocal(w.position.copy(point));
   h.object.getWorldQuaternion(w.quaternion).invert().multiply(orientation);
   w.updateMatrixWorld(true);
-  h.portrait?.updateSling?.(seat);
+  h.portrait?.updateSling?.(seat, true);
 }
 
 export function plantKnifeWeapon(m, matrix, age) {
@@ -253,6 +253,6 @@ export function releaseWeapon(m, u, contact) {
     return true;
   }
   throwGun(h, s, u, t);
-  draw(h, p, rot, s.slung ? 1 - step(t, .01, .25) : 0);
+  draw(h, p, rot, s.slung ? 1 - step(t, 0, .11) : 0);
   return true;
 }

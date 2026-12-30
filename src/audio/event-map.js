@@ -4,6 +4,7 @@
  * @module audio/event-map
  */
 
+import { trapFoley } from './trap-foley.js';
 import { SFX } from './manifest.js';
 import { CRY_KEYS, cryOf, speakerOf } from './voice-lines.js';
 import { isAnimal } from '../ai/bcd-ranks.js';
@@ -109,7 +110,8 @@ export const STATE_BARK = Object.freeze({
   ARREST: 'ger_arrest', DISTRACTED: 'ger_distracted', ALARM_RUN: 'courier',
   suspicious: 'ger_suspicious', investigate: 'ger_suspicious', combat: 'ger_combat',
 });
-const SILENT_KILLS = new Set(['knife', 'syringe', 'injection', 'strangle', 'garrote', 'harpoon', 'trap']);
+// A trap can spring far from its setter. Leave the guard's cry and the steel alone.
+const QUIP_KILLS = new Set(['knife', 'syringe', 'injection', 'strangle', 'garrote', 'harpoon']);
 const key = (o, p) => `${p}:${o?.id ?? o?.tag ?? `${Math.round(o?.x ?? 0)},${Math.round(o?.z ?? 0)}`}`;
 const isCommando = (u) => u?.kind === 'commando';
 const isEnemy = (u) => u?.kind === 'enemy';
@@ -164,7 +166,11 @@ export function installHandlers(a, events) {
   on('footprint', (e, t) => { if (a.now() - a.lastStepEvent > 2) sfx(stepSfx(e.terrain), e, t, { gain: 0.8 }); });
   on('unit:stance', (e, t) => { if ((e.stance ?? e.to) === 'crawl') sfx('crawl_rustle', e.unit, t); });
   on('unit:climb', (e, t) => sfx(e.kind === 'ladder' ? 'ladder' : 'climb_scrape', e.unit, t));
-  on('ability:start', (e, t) => sfx(abilitySfx(e.id, 'start'), e.target && Number.isFinite(e.target.x) ? e.target : e.unit, t));
+  const trap = a._trapFoley = trapFoley(a,events,subs);
+  on('ability:start', (e, t) => {
+    if (e.id==='trap' && trap.relayed(e)) return;
+    sfx(abilitySfx(e.id, 'start'), e.target && Number.isFinite(e.target.x) ? e.target : e.unit, t);
+  });
   on('ability:end', (e, t) => sfx(abilitySfx(e.id, 'end'), e.unit, t));
   // the Marine's raft (abilities/raft-actions.js): the CO2 cord pulled — the gas rushing into the chambers — or the
   // valve opened, the air hissing out as the tubes collapse
@@ -194,7 +200,6 @@ export function installHandlers(a, events) {
     sfx(id, Number.isFinite(e.x) ? e : e.target, t);
   });
   on('projectile:bounce', (e, t) => sfx('grenade_bounce', e, t));
-  on('trap:sprung', (e, t) => sfx('trap_snap', e.trap || e.victim, t));
   // Explosives
   on('bomb:armed', (e, t) => {
     const b = e.bomb || e;
@@ -291,7 +296,10 @@ export function installHandlers(a, events) {
   on('unit:order', (e) => {
     const o = e.order || {};
     if (o.type === 'move') a.say(e.unit, 'ack_move');
-    else if (o.type === 'ability') { if (!a.say(e.unit, abilityVoice(o.id))) a.say(e.unit, 'ack_act'); }
+    else if (o.type === 'ability') {
+      if (o.id==='trap' && trap.relayed(e)) return;
+      if (!a.say(e.unit, abilityVoice(o.id))) a.say(e.unit, 'ack_act');
+    }
   });
   // bodies-design §C.7: a downed man's heartbeat follows him (faster once he fades); the carry thumps and drags
   const hb = (u) => `downed:${u?.id}`;
@@ -315,9 +323,13 @@ export function installHandlers(a, events) {
   // on the voice bus (voices class: heard within 60 m of the view centre, the voice volume), no subtitle. It is audio
   // only: no world noise is emitted (BEL: a knife kill is silent to the AI; guards only hear world.emitNoise).
   on('unit:killed', (e) => {
-    const u = e.unit, silent = SILENT_KILLS.has(String(e.cause || ''));
+    const u = e.unit, silent = QUIP_KILLS.has(String(e.cause || ''));
     // a man held with a hand over his mouth / a needle in his throat (the Spy's injection, abilities/spy.js): choked
-    if (crier(u)) a.say(u, CRY_KEYS[cryOf(e.cause)], u?.muffledCry ? { force: true, muffle: true } : { force: true });
+    if (crier(u)) {
+      const key = CRY_KEYS[cryOf(e.cause)], opts = u.muffledCry ? { force: true, muffle: true } : { force: true };
+      if (e.cause==='trap') trap.cry(u, () => a.say(u,key,opts));
+      else a.say(u,key,opts);
+    }
     else if (isCommando(u) || u?.kind === 'guest') a.say(u, 'death', { force: true });
     if (isEnemy(u) && silent && isCommando(e.killer)) { const k = e.killer; a.after(QUIP_AFTER_CRY, () => a.say(k, 'act_kill')); }
   });

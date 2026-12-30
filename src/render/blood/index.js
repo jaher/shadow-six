@@ -17,6 +17,7 @@ import {
   bloodEnabled, woundClass, surfaceAt, surfaceCode, rng32, seedOf, range, budgets, recycleIndex, recycleStain, stepInPool,
   bloodyStep, poolWet, clamp01,
 } from './model.js';
+import { panPressure } from '../../art/trap-timing.js';
 import { PoolSim } from './pool-sim.js';
 
 const LIVING = new Set(['commando', 'enemy', 'guest']);
@@ -131,20 +132,26 @@ export class BloodSystem {
     // Damage events precede the shot event. Record everything now for
     // save/restore, but let the drawn marks share the round's arrival.
     const track = this.visual && this.world.fx?.vfx && (shotContacts.get(e) || shotContacts.get(u));
-    if (track) {
+    // The setter can be on the other side of the map. The sprung device
+    // owns the contact. Its event follows damage in the same tick.
+    const pan = w.cls === 'trap' && this.world.interactables?.find(i => i.interactKind === 'trap' && i.victim === u);
+    if (pan && this.visual) {
+      this._incoming = { at: this.time, until: Infinity };
+      (this._pans ??= new Map()).set(u,{pan,mark:this._incoming});
+    } else if (track) {
       this._incoming = { at: this.time };
       track.marks = this._incoming;
     }
     try {
-      this._markHit(u, w, dx, dz, r);
+      this._markHit(u, w, dx, dz, r, pan);
     } finally { this._incoming = null; }
   }
 
-  _markHit(u, w, dx, dz, r) {
-    const wp = this.woundPos(u, w.spec.wound);
+  _markHit(u, w, dx, dz, r, pan) {
+    const wp = pan ? {x:pan.x,y:this._floorY(pan.x,pan.z)+.04,z:pan.z} : this.woundPos(u, w.spec.wound);
     if (w.spec.spatter) this._spatter(u, wp, dx, dz, w.spec, r);
     // entry + exit wounds (§B.4): one slot each on the victim
-    this.addStain(u, w.spec.wound, { dx: -dx, dz: -dz }, w.spec.stain, 'entry');
+    this.addStain(u, w.spec.wound, pan ? null : { dx: -dx, dz: -dz }, w.spec.stain, 'entry');
     if (w.cls === 'shot' || w.cls === 'burst' || w.cls === 'nonLethal') this.addStain(u, w.spec.wound, { dx, dz }, w.spec.stain * 1.2, 'exit');
   }
 
@@ -557,6 +564,21 @@ export class BloodSystem {
     if (!this.visual || !L) return;
     L.setVisible?.(this.on);
     if (!this.on) return;
+    // The pan and its sound come first. On a posed foot wait for the
+    // steel to reach the leather. Keep no rig on saved marks.
+    if (this._pans?.size) for (const [u,{pan,mark}] of this._pans) {
+      const boot = u.model?._caught;
+      if (!pan.removed && boot?.trap === pan) {
+        const bite = boot.release ? boot.land + .067 : 0;
+        if (this.world.time - u.deathTime < Math.max(panPressure(boot), bite)) continue;
+        const slot = this.stains.get(u.id)?.find(s => s._shot === mark);
+        if (slot) slot.bone = 'foot_' + boot.side;
+        const b = this.bleeders.get(u.id);
+        if (b?.cls === 'trap') b.bone = 'foot_' + boot.side;
+        mark.until = this.time;
+      } else mark.until = mark.at;
+      this._pans.delete(u);
+    }
     const t0 = performance.now(), P = CONFIG.blood.pool;
     let n = 0;
     const N = this.pools.length;
@@ -657,6 +679,7 @@ export class BloodSystem {
   clear() {
     for (const p of this.pools) this.layers?.removePool?.(p);
     this.layers?.clear?.();
+    this._pans?.clear();
     this.bleeders.clear(); this.pools = []; this.decals = []; this.smears = []; this.stains.clear(); this._timers = [];
   }
 

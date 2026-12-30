@@ -4,6 +4,7 @@
 // composite, manually depth-tested, with a minimum on-screen size so they read at game zoom.
 import { NOISE, BLACKBODY, DEPTH, FOG } from './glsl.js';
 import { BLAST_FIELD } from './blast-field.js';
+import { ASH } from './pool.js';
 import { WIND_GLSL } from '../../world/wind.js';
 
 const FETCH = /* glsl */ `
@@ -168,7 +169,10 @@ void main(){
     float len=size*(1.0+d5.z*sl);
     if(d6.w==-1.0) len=size*mix(0.37+0.16*seed,1.0,abs(F_.y));
     if(plumeW) len=size*(1.0+d5.z*sl*(1.0-x)*(1.0-x)); // (a fire's plume: drawn out along its rise near the fire only)
-    pos.y=max(pos.y,size*0.12);
+    // Pan grains land on the fitted plane, which can lie below world zero.
+    // Keep the same optical response as other impact particles.
+    if (d6.w==${ASH.PRESSURE}.0) d6.w=${ASH.IMPACT}.0;
+    else pos.y=max(pos.y,size*0.12);
     vec2 off=ax*c.y*len+vec2(ax.y,-ax.x)*c.x*size;
     wp=pos+R_*off.x+U_*off.y;
   }

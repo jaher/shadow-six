@@ -41,7 +41,14 @@ const ROWS = [
   [['pistol_shot'], 'sfx', 'shot', 0.8],
   [['rifle_shot', 'sniper_shot'], 'sfx', 'shot_big', 0.9],
   [['pistol_draw', 'pistol_holster', 'sniper_bolt', 'grenade_pin', 'trap_set'], 'sfx', 'click', 0.45],
-  [['trap_snap'], 'sfx', 'snap', 0.6],
+  [['trap_pan'], 'sfx', 'iron_pan', 0.39],
+  [['trap_snap'], 'sfx', 'iron_snap', 0.58],
+  [['trap_open'], 'sfx', 'iron_open', 0.23],
+  [['trap_seat'], 'sfx', 'iron_seat', 0.31],
+  [['trap_lift'], 'sfx', 'iron_lift', 0.34],
+  [['trap_drag_snow'], 'sfx', 'iron_snow', 0.253],
+  [['trap_drag_stone'], 'sfx', 'iron_stone', 0.208],
+  [['trap_drag_grit'], 'sfx', 'iron_grit', 0.151],
   [['smg_burst'], 'sfx', 'burst', 0.8],
   // recorded bursts: one sustained take per shooter while its rounds keep coming (audio.burst)
   [['mp40_burst', 'mg_burst', 'tank_mg', 'boat_mg'], 'sfx', 'burst', 0.8, { burst: true }],
@@ -175,7 +182,7 @@ export const DISTANCE = Object.freeze({
   heavy: { ref: 40, max: 1500 }, // MG, explosions, cannon, siren
 });
 const CLASS_RULES = [
-  [/^(step_|crawl|body_|climb|ladder|dig_|barrel_|knife|syringe|cutters|pistol_draw|pistol_holster|grenade_pin|trap_set|bomb_plant|bomb_disarm|detonator|row_stroke|dive_|underwater|raft_|splash)/, 'foley'],
+  [/^(step_|crawl|body_|climb|ladder|dig_|barrel_|knife|syringe|cutters|pistol_draw|pistol_holster|grenade_pin|trap_(set|open|seat|lift|drag_)|bomb_plant|bomb_disarm|detonator|row_stroke|dive_|underwater|raft_|splash)/, 'foley'],
   [/^(mg_burst|tank_mg|boat_mg|explosion|collapse|dam_burst|tank_cannon|siren|debris|flood|artillery)/, 'heavy'],
   [/(_shot$|^smg_burst|^mp40_burst|^harpoon_fire|^sniper_bolt)/, 'small'],
   [/(engine|^truck_|tank_tracks|motorbike|plane|autogyro|train|horn|brakes|turret|torpedo|cable_car|runover)/, 'vehicle'],

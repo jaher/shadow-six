@@ -491,6 +491,7 @@ function addVoiceSiren(audio, events, rand) {
       }
       for (const [k, b] of this.bursts) if (now > b.until || b.handle?.ended) { b.handle?.stop(0.12); this.bursts.delete(k); }
       this._tickBombs();
+      this._trapFoley?.frame();
       this._musicTick();
       if (this.siren.active) {
         this.siren.gain = this._sirenGain();
@@ -599,7 +600,7 @@ function wire(audio, events, subs, rand, opts) {
     if (MISSION_STATES.has(to)) audio.narrator?.release();
     if (FRONT_END.has(to)) { audio.engine?.dropMission(); audio.narrator?.release(); audio.musicDir?.dropScore(); }
     if (!audio.inMission()) {
-      audio._sirenStop(0.5); audio.bombs.clear();
+      audio._sirenStop(0.5); audio.bombs.clear(); audio._trapFoley?.clear();
       for (const k of [...audio.loops.keys()]) audio.stopLoop(k, 0.5);
       for (const b of audio.bursts.values()) b.handle?.stop(0.1);
       audio.bursts.clear();
@@ -623,6 +624,7 @@ function wire(audio, events, subs, rand, opts) {
   // loop / the start stinger pick up after it. In-mission reloads keep the director's own handling.
   on('mission:loading', () => { if (!audio.inMission()) { audio.track = null; audio._refreshMusic(); } });
   on('mission:loaded', (e) => {
+    audio._trapFoley?.clear();
     audio.world = e.world || null;
     audio.mission = e.mission || null;
     audio._startStingerDone = false;

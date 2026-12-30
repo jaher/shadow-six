@@ -34,7 +34,10 @@ const GUEST_PROPS = { tonino: ['stone', 'cig_pack'], grethe: ['cig_pack'] };
 import { transportState, transportClip, poseTransported, captureStart, groundDraggedLegs, dragGroundWeight, localOf, localRot, setBody } from './transport-pose.js';
 import { carrierContact, loadSway, loadGait } from './transport-contact.js';
 import { BoneGuard, StickyGuard, capturePose, mixPose } from './pose-blend.js';
+import { trapTransfer } from './trap-transfer.js';
+import { workTrap, endTrap } from './trap-work.js';
 import { proneGround, PRONE_CLIP } from './prone-ground.js';
+import { trapStep, stepOverTrap } from './trap-step.js';
 import { impactPose } from './impact-pose.js';
 import { releaseWeapon } from './fallen-weapon.js';
 import { restoreStock, recoverStock, disposeStock, slungStock } from './stock-recovery.js';
@@ -464,6 +467,7 @@ export class UnitModel {
     this._cgCache = undefined; this._tp = undefined; this._carryOn = undefined; this._tst = undefined;
     this._tstDt = undefined; this._gait = undefined; this._legLag = undefined; this._sway = undefined;
     this._lastBodyW = undefined; this._lc = undefined; this._pressedPack = 0; this._kitCarry = undefined;
+    this._trapWork=undefined; this._trapProp=undefined; this._awaitHand=false;
     this.ready = real.ready.then(() => this._onReady());
   }
 
@@ -528,6 +532,7 @@ export class UnitModel {
     // bodies-design §C.10: both hands on the load (slung weapon), none while down or carried
     const u = this.unit;
     if (u && ((u.carrying && u.carrying.kind !== 'interactable') || u.downed || u.state === 'carried' || u.pendingTransport)) want = false;
+    if (c.role==='sapper' && c.actionId==='hand' && trapTransfer(u)) want=false;
     if (this.overlay) want = false; // a procedural overlay has his hands (the shovel: art/shovel-dig.js re-checks when it ends)
     if (u?._ladder && steepLadder(u._ladder.link)) want = false; // both hands on the rungs (art/ladder-climb.js), the weapon slung
     if (u?._climb && climbPlanOf(u)) want = false; // (both hands on the wall he climbs: art/wall-climb.js)
@@ -622,9 +627,15 @@ export class UnitModel {
     // Keep the pose through release even if damage moves the target.
     const lift = c.role === 'sniper' && c.actionId === 'sniper' && c.stance === 'crawl' &&
       (this.anim === 'aim' ? raiseOverCover(this.unit) : this.anim === 'shoot' && this.clip === 'kneel_shoot');
-    const cands = mapAnim(this.anim, lift ? { ...c, stance: 'stand' } : c);
+    // The standing set_trap clip asks a prone Sapper to play get_up.
+    // Hold his actual stance. The late, target-aware layer poses the arms.
+    const trap = c.role==='sapper' && ((this.anim==='plant' && c.actionId==='trap') ||
+      (this.anim==='use' && c.actionId==='hand' && trapTransfer(this.unit)));
+    const cands = mapAnim(trap ? (c.stance==='crawl' ? 'crawl_idle' : 'idle') : this.anim,
+      lift ? { ...c, stance: 'stand' } : c);
     const clip = R.inner ? (cands.find((n) => R.hasAnim(n)) || 'idle') : cands[0];
     const o = { loop: this._o.loop ?? (this.anim !== 'die'), restart };
+    if (trap) { o.loop=true; o.restart=false; }
     if (instant) o.fade = 0; // a transport pose hands over: the posed bones already show the new clip's pose
     if (LOCOMOTION.has(this.anim)) {
       const v = this._nominal();
@@ -696,6 +707,12 @@ export class UnitModel {
     if ((name === 'climb' || name === 'ladder') && this.clip && this.real?.inner && !this.dog && this.unit
       && ((name === 'ladder' && this.unit._ladder && steepLadder(this.unit._ladder.link)) || (name === 'climb' && this.unit._climb && climbPlanOf(this.unit)))) { this.anim = name; this._o = { ...o, loop: true }; return; }
     this.anim = name; this._o = o;
+    // Hand.start plays use before Commando records its resolved target.
+    // Resolve this clip on the same frame, before the next mixer tick.
+    if (this.opts.role==='sapper' && name==='use' && this.unit?.currentActionId==='hand' && !this.unit.currentAction) {
+      this._awaitHand=true;
+      return;
+    }
     this._apply(!!o.restart);
   }
 
@@ -744,6 +761,10 @@ export class UnitModel {
 
   update(dt, unit) {
     if (unit) this.unit = unit;
+    if (this._awaitHand) {
+      this._awaitHand=false;
+      if (this.anim==='use') this._apply(true);
+    }
     if (this.fallback) { this.fallback.update(dt); return; }
     const R = this.real;
     if (this._kitCarry?.active) restoreStock(this);
@@ -879,7 +900,13 @@ export class UnitModel {
       const k = Math.min(1, Math.max(0, ((u.world?.time ?? 0) - (u.deathTime ?? 0) - CORPSE_REST_AT) / CORPSE_REST_EASE));
       if (k > 0 && this._restCorpse(this._guardWriter, k)) stepped = true;
     }
+    if (u?.role==='sapper' && (this._trapWork || u.currentActionId==='trap' || u.currentActionId==='hand')) {
+      stepped = workTrap(this, this._guard, !R.inner || !!tst || !!this._rdLast) || stepped;
+    }
     if (contact) stepped = this._contactPose(contact) || stepped;
+    if (this._caught && u) stepped=trapStep(this,u) || stepped;
+    else if(R.inner && !tst && !this.dog && !this._trapWork && u?.isMoving && !u._climb && !u._ladder)
+      stepped=stepOverTrap(this,u) || stepped;
     if (this._impulse && u) stepped = impactPose(this, u) || stepped;
     if ((u?.state === 'dead' || this._br || this.clip === 'stand_up') &&
         R.inner?.uniform?.kit?.[0] && !tst && !this._carryOn && !this._blend) {
@@ -1220,7 +1247,7 @@ export class UnitModel {
 
   setLOD(px) { this.real.setLOD(px); }
 
-  dispose() { if (this._kitCarry) disposeStock(this); this.real.dispose(); this.fallback?.dispose?.(); }
+  dispose() { if (this._trapProp) endTrap(this); if (this._kitCarry) disposeStock(this); this.real.dispose(); this.fallback?.dispose?.(); }
 }
 
 // Called on the pose change only. Use a low sight line to detect visual

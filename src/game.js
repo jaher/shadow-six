@@ -99,6 +99,8 @@ import { quickSave, quickLoad, saveSlot, loadSlot, autoSave, snapshot, restoreWo
 import { probe as probeCone } from './ai/perception.js';
 import { mgMountFrame } from './render/mg-mount.js';
 import { groundParcel } from './art/charge-wrap.js';
+import { makeBearTrap } from './art/bear-trap.js';
+import { catchBoot } from './art/trap-step.js';
 import { recordTrap, maskTrap, unmaskTrap } from './render/eye-trap.js';
 import { recordDecoy } from './render/eye-decoy.js';
 import { recordPlant } from './render/eye-plant.js';
@@ -153,6 +155,7 @@ export class Game {
     this.events.on('bomb:armed',recordPlant);
     this.events.on('ability:end',recordDecoy);
     this.events.on('ability:end',recordTrap);
+    this.events.on('trap:sprung',catchBoot);
     /** @type {World|null} */
     this.world = null;
     this.missionDef = null;
@@ -636,7 +639,12 @@ export class Game {
       }
     }
     if (CONFIG.render.warmFrame !== false && !mobile) {
-      const extra = [...ruins.flatMap((rr) => rr.roots), ...(dig?.objects || []), ...wireWarm, ...(raftWarm?.objects || []), ...(spyWarm?.objects || []), ...(missionWarm?.objects || []), ...(vfxWarm?.objects || []), ...charWarm];
+      // Prime the working steel with the existing all-map frame. The
+      // next copy shares the buffers and programs, including shadows.
+      const setter = world.commandos.find(u=>u.role==='sapper' && u.has('bearTrap'));
+      const steel = setter && safe(() => makeBearTrap({compact:true}), 'trap warm-up');
+      if (steel) steel.position.set(setter.x, world.groundY(setter.x,setter.z), setter.z);
+      const extra = [...ruins.flatMap((rr) => rr.roots), ...(dig?.objects || []), ...wireWarm, ...(steel ? [steel] : []), ...(raftWarm?.objects || []), ...(spyWarm?.objects || []), ...(missionWarm?.objects || []), ...(vfxWarm?.objects || []), ...charWarm];
       const xray = [...(dig?.xray || []), ...(raftWarm?.xray || []), ...(spyWarm?.xray || [])];
       const frame = () => this._warmFrame(extra, xray, 'world'), close = () => this._warmFrame(extra, xray, 'close');
       // the driver links the frames' programs aside first (engine/parallel-compile.js): the frames themselves never wait
@@ -649,6 +657,7 @@ export class Game {
       if (this.world === world) await safeAsync(() => this._framesInParts(frame, extra), 'program warm-up frame');
       if (this.world === world) { await nextTask(); safe(() => close(), 'program warm-up close-ups'); }
       this.warmFrameMs = Math.round(performance.now() - tw);
+      steel?.userData.cover.userData.mat.dispose();
     }
     for (const o of wireWarm) o.userData.warmDispose?.();
     for (const c of charWarm) c.removeFromParent?.();
@@ -1624,7 +1633,11 @@ export class Game {
         try {
           toss?.mask(shoulder);
           maskFlight(w,single ? this.cameraRig.active?.camera || this.renderer.camera : null,alpha,toss?.bridge ? toss.shot : null);
-          if (work?.trap) maskTrap(shoulder.plant);
+          const prop=shoulder?.unit?.model?._trapProp;
+          if (work?.trap) {
+            maskTrap(shoulder.plant,prop);
+            if (work.weapon.visible) this.selection.feet.carryTrap(w,work.trap,shoulder.mix);
+          } else if (prop?.visible) this.selection.feet.carryTrap(w,prop,shoulder.mix);
           this.cameraRig.render(this.renderer, dt);
         } finally {
           if (work?.trap) unmaskTrap();

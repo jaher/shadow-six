@@ -28,6 +28,36 @@ export const ROUND_SPEED = 260;
 // Dissipation time and optical density. Individual automatic rounds should never obscure a burst.
 const WAKE = { sniper: [0.96, 1], rifle: [0.39, 0.58], mg: [0.18, 0.38], smg: [0.14, 0.31], pistol: [0.10, 0.22] };
 
+// A boot squeezes the loose cover out along both edges of the sole.
+// Fine powder spreads and slows first. Wet cover breaks into heavier grains.
+function panScatter(vfx, pos, o, rng) {
+  const p = o.pan, S = surf(o), wet = o.surface === 'mud', snow = o.surface === 'snow';
+  const n = vfx.n(wet ? 8 : p.packed ? 10 : snow ? 16 : 14);
+  const force = wet ? .58 : p.packed ? .74 : snow ? 1 : .88;
+  for (let i = 0; i < n; i++) {
+    const fine = !wet && i < Math.round(n / 4), side = i % 2 ? 1 : -1;
+    const across = side * rr(rng, .104, .136), along = rr(rng, -.07, .09);
+    const x = along*p.x - across*p.z, z = along*p.z + across*p.x;
+    const speed = force * rr(rng, 1.05, 2.05), forward = along*7 + rr(rng, -.18, .28);
+    const vx = speed*(forward*p.x - side*p.z), vz = speed*(forward*p.z + side*p.x);
+    const drag = fine ? 4.5 : 1.35, life = .08 + force * rr(rng, .05, fine ? .09 : .136);
+    // Solve the pool's drag equation for lift. At expiry the grain is
+    // back on the support plane, including the downhill side of a bank.
+    const f = (1 - Math.exp(-drag*life)) / drag;
+    const lift = (9.81 * (life-f) / drag - p.height) / f;
+    const w = fine ? rr(rng, .032, .044) : rr(rng, .01, .021);
+    const seed = rng(), col = mixCol(fine ? S.dust : S.clod, rng);
+    // A skipped draw can miss the first few ticks of an impact. Preserve
+    // the same seeded paths and spend no slots on grains already at rest.
+    if (p.elapsed >= life) continue;
+    vfx.emit({ x: pos.x+x, y: pos.y + p.dx*x + p.dz*z, z: pos.z+z,
+      vx, vy: lift + p.dx*vx + p.dz*vz, vz, life, drag, buoy: -9.81, wind: 0,
+      mode: MODE.SMOKE, ash: ASH.PRESSURE, seed, fin: .014, dtOff: -p.elapsed,
+      s0: w, s1: w*(fine ? 2.1 : .8), stretch: fine ? .16 : .06,
+      ...col, op: fine ? .39 : .96 });
+  }
+}
+
 export function flash(vfx, pos, size, hdr, life = 0.18, minPx = 0) {
   vfx.emit({ hot: true, x: pos.x, y: pos.y, z: pos.z, life, s0: size, s1: size * 1.3, drag: 1, mode: HOT.FLASH, r: hdr[0], g: hdr[1], b: hdr[2], op: 1, seed: 0.5, shape: minPx });
 }
@@ -495,8 +525,9 @@ export const RECIPES = {
       s0: flight, s1: fade, mode: HOT.TRACER, stretch: o.length ?? 1.65, seed: rng(), op });
   },
 
-  /** Bullet impact on the ground: small dirt spurt + dust wisp. opts {surface, dir, spoil (a shovel-load: one small puff)} */
+  /** Bullet impact on the ground: small dirt spurt + dust wisp. opts {surface, dir, spoil (shovel), pan (loaded trap)} */
   dust_kick(vfx, pos, o, rng) {
+    if (o.pan) return panScatter(vfx, pos, o, rng);
     const S = surf(o), n = vfx.n(6);
     if (o.spoil) { // a shovel-load landing on the heap: a small, low, short puff of the surface (art/shovel-dig.js)
       smokePuffs(vfx, pos, rng, vfx.n(3), { col: S.dust.map((c) => Math.min(1, c * 1.2)), spread: 0.08, ySpread: 0.5, lat: 0.6, vmin: 0.2, vmax: 0.6, vy: 0.25,

@@ -3,6 +3,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { headingToRotY } from '../core/math.js';
 import { chargeGroundY, chargeTilt, deviceGroundY } from '../art/device-ground.js';
+import { trapTilt } from '../art/trap-seat.js';
 import { CONFIG } from '../config.js';
 
 const up = new Vector3(0,1,0), tilt = new Quaternion();
@@ -22,7 +23,7 @@ export function placementPose(out, unit, id=unit?.currentActionId, target=unit?.
     const k=id==='trap' && d>CONFIG.abilities.trap.range ? CONFIG.abilities.trap.range/d : 1;
     x+=dx*k;
     z+=dz*k;
-    // Trap has no authored floor offset or terrain tilt. Entity yaw is
+    // Trap has no authored floor offset. Entity yaw is
     // separate from the azimuth stored on the trap's body.
     y=0;
     heading=id==='trap' ? (d>1e-3 ? Math.atan2(dx,dz) : 0) : target.trapHeading;
@@ -47,6 +48,7 @@ export function placementPose(out, unit, id=unit?.currentActionId, target=unit?.
     if (chargeTilt(world,x,z,tilt)) out.quaternion.premultiply(tilt);
   }
   out.position.set(x,trap ? deviceGroundY.call(world,x,z) : y+chargeGroundY.call(world,x,z),z);
+  if (trap) out.quaternion.premultiply(trapTilt(world,out.position,tilt));
   return out;
 }
 

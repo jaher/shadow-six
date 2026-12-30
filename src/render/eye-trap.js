@@ -1,37 +1,19 @@
 // A single pair of hands carries the actual bear trap by its two outer
 // springs. Only the simulation sets the trap, snaps it or retrieves it.
 import { Group, MathUtils, Quaternion, Vector3 } from 'three';
-import { ABILITIES } from '../abilities/registry.js';
-import { headingToRotY } from '../core/math.js';
 import { onPaving } from '../art/pavement/footing.js';
-import { makeBearTrap } from '../art/bear-trap.js';
+import { headingToRotY } from '../core/math.js';
+import { makeBearTrap, hangTrap } from '../art/bear-trap.js';
 import { fitTrapPads, trapHands } from '../art/trap-pads.js';
 import { forearm } from '../art/bare-grip.js';
 import { displaySightHands } from '../art/sight-hands.js';
-import { placementPose } from './eye-placement.js';
+
+export { trapTransfer, trapPose, recordTrap } from '../art/trap-transfer.js';
 
 const {smoothstep:ease, lerp}=MathUtils;
-// The peg tensions the chain down from the west bend. Hinge about
-// the horizontal normal to its span, keeping the first link on steel.
-const chainAxis=new Vector3(.255,0,.127).normalize();
-function hang(part,h) {
-  // Leave room for the buried end of the peg while it is in the air.
-  const pull=Math.atan2(Math.max(0,h-.055),.31);
-  const drop=.30*Math.sin(2*pull);
-  part.tail.quaternion.setFromAxisAngle(chainAxis,pull+.56*drop);
-  part.links.quaternion.setFromAxisAngle(chainAxis,-drop);
-  part.peg.quaternion.setFromAxisAngle(chainAxis,.55*drop-.81*pull);
-}
-const groundTurn=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),headingToRotY(0));
+const groundTurn=new Quaternion(), groundYaw=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),headingToRotY(0));
 export const TRAP_PALM=new Vector3(0,-.0104,-.0085);
 export const TRAP_CONTACT=.72;
-const observed=new WeakMap();
-
-export function trapPose(out,unit,entity=null) {
-  if (entity && entity.interactKind!=='trap') return null;
-  return placementPose(out,unit,entity ? 'hand' : 'trap',entity || unit?.currentActionTarget);
-}
-
 // A trap may be a full 1.5 m away. The requested step around its side
 // can stop short at the edge of the clear disc. Aim from that attainable
 // point, preserving the player's yaw on withdrawal and the chosen end.
@@ -63,53 +45,6 @@ export function lowerTrap(g,lens,arm,root,pitch,low,reach) {
   return lerp(pitch,g.workPitch,k);
 }
 
-// The last entry added for the setter is the one just issued. Snapshot
-// it when the task starts so an older trap at the same point cannot pass.
-function latest(unit) {
-  const items=unit.world.interactables;
-  for (let i=items.length-1;i>=0;i--) {
-    const e=items[i];
-    if (e.interactKind==='trap' && e.setter===unit && !e.removed) return e;
-  }
-  return null;
-}
-
-export function trapTransfer(unit) {
-  const task=unit?.currentAction, id=unit?.currentActionId;
-  if (!task || unit.role!=='sapper' || (id!=='trap' && id!=='hand')) return null;
-  const old=observed.get(unit);
-  if (old?.task===task) return old.item ? old : null;
-  const pick=id==='hand';
-  const entity=pick ? ABILITIES.hand?.approachPoint(unit,unit.currentActionTarget,unit.world) : null;
-  if (pick && entity?.interactKind!=='trap') {
-    observed.set(unit,{task});
-    return null;
-  }
-  const rec={task,pick,entity,item:'trap',passed:false,at:0,
-    before:unit.inventory.get('bearTrap') ?? 0, prior:pick ? null : latest(unit)};
-  observed.set(unit,rec);
-  return rec;
-}
-
-// Listen to ability:end. Completion can happen between two repaints.
-export function recordTrap({unit,id,result}) {
-  if (!unit || (id!=='trap' && id!=='hand')) return;
-  const rec=observed.get(unit);
-  if (!rec?.item || rec.pick!==(id==='hand')) return;
-  observed.delete(unit);
-  if (result!=='done' || rec.task.t<rec.task.dur-1e-9) return;
-  const n=unit.inventory.get('bearTrap') ?? 0;
-  if (rec.pick) {
-    if (!rec.entity.removed || n!==rec.before+1) return;
-  } else {
-    const born=latest(unit);
-    if (!born || born===rec.prior || n!==rec.before-1) return;
-    rec.entity=born;
-  }
-  rec.at=unit.world.time;
-  rec.passed=true;
-}
-
 export function prepareTrap(part,hands,gun,landmarks,bare=false) {
   gun.dispose();
   fitTrapPads(hands);
@@ -139,7 +74,7 @@ function press(open,jaw) {
   const contact=.26-.16*ease(jaw,0,.15);
   return lerp(contact,1,ease(open,.80,1));
 }
-let masked=null, previous=1;
+let masked=null, previous=1, carry=null;
 
 // The guiding palm stays on the spring until its slide finishes.
 // Let the loose ground settle with that hand even after ownership
@@ -151,8 +86,15 @@ function pressure(g,open,jaw) {
 
 // Only for a single-pane draw of the active placement. Restore in finally,
 // including skipped frames, interruptions and failed draws.
-export function maskTrap(g) {
+export function maskTrap(g,proxy) {
   unmaskTrap();
+  // The pair of hands in the eye view carries its own iron, with
+  // world shadows. actorEye cuts the other model out of the main
+  // camera but would leave a second shadow from its springs.
+  if (proxy?.visible) {
+    carry=proxy;
+    carry.visible=false;
+  }
   const entity=g?.bomb;
   if (g?.item!=='trap' || g.carrying || entity?.removed) return;
   const cover=entity?.object3d?.userData.cover;
@@ -161,11 +103,15 @@ export function maskTrap(g) {
   if (scale===1) return;
   masked=cover;
   previous=cover.scale.y;
-  cover.scale.y=previous*scale;
+  cover.scale.y=Math.min(previous,scale);
   cover.updateMatrixWorld(true);
 }
 
 export function unmaskTrap() {
+  if (carry) {
+    carry.visible=true;
+    carry=null;
+  }
   if (!masked) return;
   masked.scale.y=previous;
   masked.updateMatrixWorld(true);
@@ -206,7 +152,7 @@ export function seatTrap(part,g,unit) {
   part.weapon.visible=g ? g.carrying : true;
   part.weapon.rotation.set(0,g?.flip ? Math.PI : 0,0);
   part.weapon.position.set(0,0,g?.flip ? 2*TRAP_PALM.z : 0);
-  hang(part,lift);
+  hangTrap(part,lift);
   part.lift=lift;
   const cover=u.cover;
   cover.visible=part.weapon.visible && jaw<.5 && open>.28 && touch>.99;
@@ -217,11 +163,14 @@ export function seatTrap(part,g,unit) {
       cover.visible=false;
       return lift;
     }
-    const theater=world?.mission?.theater || 'temperate';
+    const theater=unit?.world?.mission?.theater || g.bomb?.world?.mission?.theater || 'temperate';
     if (theater!==u.theater) u.setGround(theater);
     // The world heap is a sibling of the rotated trap_body.
-    cover.quaternion.copy(g.pose.quaternion).invert().multiply(groundTurn);
-    cover.position.set(0,-lift,0);
+    const up=centre.copy(upAxis).applyQuaternion(g.pose.quaternion);
+    groundTurn.setFromUnitVectors(upAxis,up).multiply(groundYaw);
+    target.copy(g.pose.quaternion).invert();
+    cover.quaternion.copy(target).multiply(groundTurn);
+    cover.position.set(0,-lift,0).applyQuaternion(target);
     const spread=ease(open,.28,TRAP_CONTACT)*ease(touch,.99,1)*lerp(1,ease(slide,.77,1),drag);
     cover.scale.set(spread,pressure(g,open,jaw)*spread,spread);
   }
@@ -307,7 +256,7 @@ export function braceTrap(eye,part,arm,camera) {
       }
       centre.set(near*(.313+shift),0,0).add(TRAP_PALM)
         .applyQuaternion(part.weapon.quaternion).add(part.weapon.position);
-      const up=3*ease(part.slide,.04,.39)+part.jaw.value*ease(part.slide,.12,.6)*1.2+(reel ? 0 : 88*(1-weight));
+      const up=1000*(centre.y-TRAP_PALM.y)+3*ease(part.slide,.04,.39)+part.jaw.value*ease(part.slide,.12,.6)*1.2+(reel ? 0 : 88*(1-weight));
       part.guide.set((centre.x-palm)*1000,up,(centre.z-TRAP_PALM.z)*1000,side*weight*g.drag);
       const earth=part.trap.userData.cover;
       if (earth.visible) {
@@ -317,7 +266,12 @@ export function braceTrap(eye,part,arm,camera) {
       }
     }
   }
-  hang(part,start.y-ground);
+  // Convert the displaced trap and its flip into the field frame
+  // before sampling the support beneath the loose chain.
+  centre.copy(TRAP_PALM).applyQuaternion(part.weapon.quaternion)
+    .add(part.weapon.position).sub(TRAP_PALM).applyQuaternion(grip).add(start);
+  body.multiplyQuaternions(grip,part.weapon.quaternion);
+  hangTrap(part,centre.y-ground,g?.carrying && arm.unit?.world,centre,body);
   eye.position.subVectors(camera.position,start).applyQuaternion(grip.invert()).add(TRAP_PALM);
   eye.quaternion.copy(grip).multiply(camera.quaternion);
 }

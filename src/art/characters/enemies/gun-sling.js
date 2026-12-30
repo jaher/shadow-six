@@ -79,7 +79,7 @@ function belt() {
   return { mesh, rail:Array.from({length:8},V), path:Array.from({length:rows},V) };
 }
 
-function pose(h, strap, slip) {
+function pose(h, strap, slip, falling) {
   const { mesh, rail, path }=strap;
   const w=h.weapon, sockets=swivel[h.weaponName], body=h.parts.LOD0;
   mesh.visible=!!(w?.visible && sockets && h.portrait?.active && body.visible);
@@ -100,11 +100,13 @@ function pose(h, strap, slip) {
   if (slip!==undefined) seated=slip;
   strap.from=transfer?.from;
   strap.last=seated;
-  const hooked=THREE.MathUtils.smoothstep(seated,.43,1);
+  // Only a hand taking the stock should peel the belt over the
+  // upper arm. Once released, both ends pull it clear of the coat.
+  const hooked=falling ? seated : THREE.MathUtils.smoothstep(seated,.43,1);
   // The loop bears on the sleeve until the fist takes the stock. Pull
   // the second knot onto the outside of the upper arm before the rest
   // comes taut. Keeping it on the torso stretched the strap to 2 m.
-  const peel=1-seated, load=THREE.MathUtils.smoothstep(seated,.29,.55);
+  const peel=falling ? 0 : 1-seated, load=THREE.MathUtils.smoothstep(seated,.29,.55);
   const over=THREE.MathUtils.smoothstep(peel,.085,.23)*load;
   const shoulder=THREE.MathUtils.smoothstep(peel,.085,.171)*load;
   const step=THREE.MathUtils.smoothstep;
@@ -130,12 +132,15 @@ function pose(h, strap, slip) {
     center.fromBufferAttribute(body.geometry.attributes.position,i);
     center.z-=(k===1 || k===6) ? .001 : .005;
     // Peel clear of the roll and mess tin before passing the elbow.
-    const pin=k===1 ? THREE.MathUtils.smoothstep(seated,.32,.55) : 0;
+    const pin=!falling && k===1 ? THREE.MathUtils.smoothstep(seated,.32,.55) : 0;
     center.x+=outward*step(k,2,5);
     center.z-=lift*(1-pin);
     body.applyBoneTransform(i,center);
     center.applyMatrix4(local).lerp(free,(1-hooked)*(1-pin));
-    if (over>0) {
+    if (falling) {
+      // The freed loop swings around the receiver on the swivel side.
+      center.addScaledVector(axis,.087*4*seated*(1-seated)*Math.sin(Math.PI*t));
+    } else if (over>0) {
       if (k<=2) pathPoint.lerpVectors(rail[0],touch,k/2);
       else pathPoint.lerpVectors(touch,rail[7],(k-2)/5);
       // Keep the shoulder end on the coat until the next loop
@@ -186,7 +191,7 @@ export function showSling(h) {
     p.sling=belt();
     h.object.add(p.sling.mesh);
     (p.weapons ||= new Map()).set('sling',p.sling.mesh);
-    p.sling.update=seat=>pose(h,p.sling,seat);
+    p.sling.update=(seat, falling)=>pose(h,p.sling,seat,falling);
   }
   if (p.active) {
     p.updateSling=p.sling.update;

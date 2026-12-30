@@ -17,7 +17,9 @@ import { Interactable } from '../entities/interactables.js';
 import { CONFIG, KILL } from '../config.js';
 import { applyExplosion } from './explosions.js';
 import { systemsOf } from './system.js';
-import { makeBearTrap } from '../art/bear-trap.js';
+import { trapTilt } from '../art/trap-seat.js';
+import { Quaternion } from 'three';
+import { makeBearTrap, settleTrap } from '../art/bear-trap.js';
 import { makeCharge, makeMillsBomb } from '../art/demolition-charge.js';
 import { onPaving, walkingGround } from '../art/pavement/footing.js';
 import { chargeGroundY, chargeTilt, deviceGroundY } from '../art/device-ground.js';
@@ -172,6 +174,18 @@ export class Trap extends Interactable {
     const o=this.object3d;
     if (o?.userData.cover) {
       const {x,y,z}=o.position;
+      const surface=walkingGround(this.world);
+      const seat=this._seat, lying=this.world?.lyingY;
+      // Entity writes only yaw. Restore the absolute tilt on redraw
+      // and refit the loose chain when a road or terrain tile arrives.
+      o.rotation.set(0,o.rotation.y,0);
+      if (!seat || seat.x!==x || seat.y!==y || seat.z!==z || seat.surface!==surface ||
+          seat.heading!==this.trapHeading || seat.lying!==lying) {
+        const tilt=trapTilt(this.world,o.position,new Quaternion());
+        this._seat={x,y,z,surface,tilt,lying,heading:this.trapHeading};
+        o.quaternion.premultiply(tilt);
+        settleTrap(this);
+      } else o.quaternion.premultiply(seat.tilt);
       o.userData.paved=onPaving(this.world,x,z,y);
       o.userData.cover.visible=!o.userData.paved && o.userData.sprung<.5;
     }

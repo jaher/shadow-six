@@ -2,7 +2,7 @@
  * The Sapper's bear trap (design-spec §3.3), modelled as a real long-spring jaw trap (user 2026-10-07 "the trap needs
  * to look more realistic, now it looks like a circle"): a cross bar with the round pan and its dog in the middle, two
  * serrated steel jaws hinged on the bar ends, a leaf spring on each side whose eye rides the jaw ends, a chain from the
- * bar to a ring stake driven into the ground.
+ * bar to a weighted iron toggle.
  *   set   — jaws open flat, springs pressed down, half sunk in the theater's ground (snow / sand / earth): a scuffed
  *           mound covers the bar, the springs and the chain, only the jaw rims and teeth show through;
  *   sprung — jaws stand up shut, teeth interlocked, springs open, the cover kicked off.
@@ -12,6 +12,7 @@
  */
 
 import * as THREE from 'three';
+import { deviceGroundY } from './device-ground.js';
 import { softBox } from './surface.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { finishTrap, markTrap } from './trap-finish.js';
@@ -32,7 +33,6 @@ function mats() {
   M.steel = new THREE.MeshStandardMaterial({ color: 0x424848, roughness: 0.55, metalness: 0.75, name: 'trap:steel' });
   M.rust = new THREE.MeshStandardMaterial({ color: 0x51473c, roughness: 0.85, metalness: 0.35, name: 'trap:rust' });
   M.teeth = new THREE.MeshStandardMaterial({ color: 0x8f8d80, roughness: 0.4, metalness: 0.85, name: 'trap:teeth' });
-  M.wood = new THREE.MeshStandardMaterial({ color: 0x5e4630, roughness: 0.9, name: 'trap:stake' });
   for (const m of [M.steel,M.rust,M.teeth]) finishTrap(m);
   for (const m of Object.values(M)) m.userData.shared = true;
   return M;
@@ -57,8 +57,29 @@ function halfRing(r, tube) {
   return g;
 }
 
+// On the first forging, sample the actual flank between the tip,
+// shoulder and root. Keep the ordered arcs for every trap thereafter.
+const arcs=[];
+function tracePoint(v,side) {
+  arcs.push({x:v.x,side,r2:v.y*v.y+v.z*v.z,start:Math.atan2(v.y,Math.abs(v.z))});
+}
+function traceTooth(tooth,side) {
+  const p=tooth.geometry.attributes.position, n=tooth.geometry.parameters.radialSegments+1;
+  const a=new THREE.Vector3(), b=new THREE.Vector3(), v=new THREE.Vector3();
+  a.fromBufferAttribute(p,0).applyQuaternion(tooth.quaternion).add(tooth.position);
+  tracePoint(a,side);
+  for (let j=0;j<n-1;j++) {
+    for (let k=1;k<=8;k++) {
+      const row=k<4?0:n;
+      a.fromBufferAttribute(p,row+j);
+      b.fromBufferAttribute(p,row+j+n);
+      v.lerpVectors(a,b,k<4?k/4:k/4-1).applyQuaternion(tooth.quaternion).add(tooth.position);
+      tracePoint(v,side);
+    }
+  }
+}
 /** One jaw: the serrated half ring, its teeth pointing up (+y local) — they face the other jaw once shut. */
-function makeJaw(side) {
+function makeJaw(side,collect) {
   const m = mats();
   const jaw = new THREE.Group();
   jaw.name = side > 0 ? 'trap_jaw_a' : 'trap_jaw_b';
@@ -69,11 +90,28 @@ function makeJaw(side) {
   // The teeth seat in the forged band. Stagger the opposing rows.
   const tg = new THREE.ConeGeometry(0.016, 0.045, 16, 2);
   tg.scale(.66,.91,.86);
-  // Broad-rooted chisels forged into the rim, with a blunted edge.
-  const {position:p}=tg.attributes;
-  for(let i=0;i<p.count;i++) if (Math.abs(p.getY(i))<.001)
-    p.setXYZ(i,p.getX(i)*.74,0,p.getZ(i)*1.42);
-  tg.computeVertexNormals();
+  // Form an oval root with a rounded rectangular flat on either side.
+  // Keep the same height and vertex count. The normals
+  // on the first and last meridian must match along the dressed edge.
+  const {position:p,normal:n,uv}=tg.attributes;
+  const rounded=x=>Math.sign(x)*Math.abs(x)**.61;
+  for (let i=0;i<p.count;i++) {
+    const cap=n.getY(i)<0, y=p.getY(i);
+    if (cap && p.getX(i)===0 && p.getZ(i)===0) continue;
+    const ang=cap ? Math.atan2(p.getX(i)/.66,p.getZ(i)/.86) : uv.getX(i)*Math.PI*2;
+    const x=rounded(Math.sin(ang)), z=rounded(Math.cos(ang));
+    if (y<.019) {
+      const r=y<0 ? 1:.64;
+      p.setXYZ(i,r*.0102*x,y<0?y:-.003,r*.0124*z);
+    }
+    if (!cap) {
+      const dx=Math.sign(x)*Math.abs(x)**2.27;
+      const dz=Math.sign(z)*Math.abs(z)**2.27;
+      const slope=y<0?.215:y>.019?.50:.37;
+      const amp=1/Math.hypot(dx,slope,dz*.82);
+      n.setXYZ(i,dx*amp,slope*amp,dz*.82*amp);
+    }
+  }
   tg.translate(0,.0203,0);
   tg.rotateZ(0.35); // raked inwards (local +x = radially out once turned to its place on the jaw)
   for (let k = 0; k < TEETH; k++) {
@@ -84,6 +122,23 @@ function makeJaw(side) {
     t.rotation.y = -th * side; // local +x radially outwards
     t.castShadow = true;
     jaw.add(t);
+    if (collect) traceTooth(t,side);
+  }
+  if (collect) {
+    // A wide heel can bear on the band between the teeth.
+    const p=rim.geometry.attributes.position;
+    const {radialSegments,tubularSegments}=rim.geometry.parameters;
+    const inner=radialSegments/2;
+    const a=new THREE.Vector3(),b=new THREE.Vector3();
+    for (let ring=inner;ring<=inner+1;ring++) {
+      const row=(tubularSegments+1)*ring;
+      for (let j=0;j<tubularSegments;j++) {
+        a.fromBufferAttribute(p,row+j).multiply(rim.scale);
+        b.fromBufferAttribute(p,row+j+1).multiply(rim.scale);
+        if (j) tracePoint(a,side);
+        tracePoint(a.lerp(b,.5),side);
+      }
+    }
   }
   return jaw;
 }
@@ -145,31 +200,103 @@ function makeSpring(sx) {
   return g;
 }
 
-/** Chain (alternating oval links) from (x0, z0) to (x1, z1) a hair over the ground, and the ring stake at the end. */
+// Keep the eyes crossed as they touch the ground. Their inside
+// diameters give the pitch of a taut run. The last eye is welded to
+// the side of a weighted toggle, free to roll as the chain lifts.
 function makeChain(x0, z0, x1, z1) {
-  const m = mats();
   const g = new THREE.Group();
   g.name = 'trap_chain';
-  const n = 7, link = new THREE.TorusGeometry(0.018, 0.0045, 8, 16);
-  link.scale(1.6, 1, 1);
-  const a = Math.atan2(z1 - z0, x1 - x0);
-  for (let k = 0; k < n; k++) {
-    const t = (k + 0.5) / n;
-    const l = new THREE.Mesh(link, m.rust);
-    l.position.set(x0 + (x1 - x0) * t, 0.008 + 0.004 * Math.sin(t * 9), z0 + (z1 - z0) * t);
-    l.rotation.set(k % 2 ? Math.PI / 2 : 0.25, -a, 0, 'YXZ');
-    l.castShadow = true;
+  const n=7, r=.018, wire=.0045, eye=r-wire, y=.0174;
+  const length=Math.hypot(x1-x0,z1-z0);
+  const link=new THREE.TorusGeometry(r,wire,8,14);
+  link.scale(length/(2*n*eye),1,1);
+  const a=Math.atan2(z1-z0,x1-x0);
+  const iron=geo=>new THREE.Mesh(geo,mats().rust);
+  for (let k=0;k<=n;k++) {
+    const t=k===n ? 1+eye/length : (k+.5)/n;
+    const l=iron(k===n ? new THREE.TorusGeometry(r,wire,8,16) : link);
+    l.position.set(x0+(x1-x0)*t,y,z0+(z1-z0)*t);
+    l.rotation.set(k%2 ? -Math.PI/4 : Math.PI/4,-a,0,'YXZ');
     g.add(l);
   }
-  const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.008, 0.16, 16), m.wood);
-  stake.position.set(x1, 0.03, z1);
-  stake.rotation.z = 0.25;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 8, 18), m.rust);
-  // Seat the eye in the head of the tilted peg, along its own axis.
-  ring.position.set(0, 0.099, 0).applyQuaternion(stake.quaternion).add(stake.position);
-  ring.rotation.set(0, a, stake.rotation.z, 'ZXY');
-  g.add(stake, ring);
+  // Reuse the link budget for turned collars and a shallow waist.
+  const profile=[[14,60],[16,58],[17.3,55],[17.3,48],[14,46]];
+  const shaft=new THREE.CylinderGeometry(.014,.014,.120,16,9);
+  const p=shaft.attributes.position;
+  for(let i=0;i<10;i++) {
+    const [radius,end]=profile[Math.min(i,9-i)];
+    for(let k=i*17;k<i*17+17;k++)
+      p.setXYZ(k,p.getX(k)*radius/14,(i<5 ? end:-end)*.001,p.getZ(k)*radius/14);
+  }
+  shaft.computeVertexNormals();
+  const weight=new THREE.Mesh(shaft,mats().steel);
+  weight.name='trap_weight';
+  const centre=eye+.035;
+  weight.position.set(x1+Math.cos(a)*centre,y,z1+Math.sin(a)*centre);
+  weight.rotation.set(-Math.PI/2,-a,0,'YXZ');
+  g.add(weight);
   return g;
+}
+
+// Two runs of three and four links. Take up slack at the spring
+// first, then lift the crosspiece. It stays on its side throughout
+// the handoff, even for a release followed by immediate retrieval.
+const linkAxis=new THREE.Vector3(.25,0,.12).normalize();
+const alongChain=new THREE.Vector3(-linkAxis.z,0,linkAxis.x);
+const span=Math.hypot(.25,.12);
+const seatPoint=new THREE.Vector3(), incline=new THREE.Quaternion();
+const {smoothstep:fade,clamp:limit,lerp:mix}=THREE.MathUtils;
+function level(world,origin,turn,x,z,base) {
+  const p=seatPoint.set(x,0,z).applyQuaternion(turn).add(origin);
+  // Subtract the rise already carried by the rigid frame. Only the
+  // residual height belongs in the loose chain's local hinge angles.
+  const y=deviceGroundY.call(world,p.x,p.z)-(p.y-origin.y);
+  // An upper deck beyond the reach of the chain cannot pull up
+  // links resting below it. Keep them on the selected floor.
+  return Math.abs(y-base)>span ? base:y;
+}
+
+export function hangTrap(part,h,world,origin,turn) {
+  let elbow=0, end=0, cant=0, tilt=0;
+  const follow=world && origin && h<.45;
+  if (follow) {
+    // The spring itself can be in soft ground. The loose run and
+    // the two collars support their own weight beyond the scuff.
+    const low=origin.y-h;
+    // The projected reach of the two runs shortens while the
+    // spring rises. Probe beneath the moving collars.
+    const ratio=limit(h/span,0,1);
+    const reach=Math.sqrt(1-ratio*ratio);
+    const x=-.48-.12*reach, z=.01+.25*reach;
+    const a=level(world,origin,turn,x-.068,z+.021,low);
+    const b=level(world,origin,turn,x+.026,z+.066,low);
+    const mid=(a+b)*.5;
+    end=limit(level(world,origin,turn,x,z,low)-low,-.06,.06);
+    elbow=limit(level(world,origin,turn,-.48-.12*reach*3/7,.01+.25*reach*3/7,low)-low,-.06,.06);
+    cant=limit(Math.atan2(b-a,.104),-.21,.21);
+    tilt=limit(Math.atan2(low+end-mid,.0485),-.21,.21);
+  }
+  const height=(h-end)/span;
+  const reach=height<.75 ? height : 1-.25*Math.exp(3-4*height);
+  const bend=.42*Math.max(0,reach)*(1-reach);
+  let drop=reach+bend;
+  if (follow) drop=mix((h-elbow)*7/(3*span),drop,fade(height,0,.45));
+  const top=Math.asin(limit(drop,-1,1));
+  const tail=Math.asin(limit((7*reach-3*drop)/4,-1,1));
+  const seated=1-fade(height,.75,1.3);
+  part.tail.quaternion.setFromAxisAngle(linkAxis,top);
+  part.links.quaternion.setFromAxisAngle(linkAxis,tail-top);
+  part.peg.quaternion.setFromAxisAngle(linkAxis,(tilt-tail)*seated);
+  if (cant) part.peg.quaternion.multiply(incline.setFromAxisAngle(alongChain,cant*seated));
+}
+
+// The heading belongs to trap_body. The entity separately owns its
+// world frame, and will repaint even when a paused view is repeated.
+export function settleTrap(trap) {
+  const root=trap.object3d, part=root?.userData;
+  if (!part?.tail || !trap.world) return;
+  const turn=incline.multiplyQuaternions(root.quaternion,part.tail.parent.quaternion);
+  hangTrap(part,0,trap.world,root.position,turn);
 }
 
 /** Ground cover (snow / sand / earth) over the bar, springs and chain: a scuffed low mound + loose clumps. */
@@ -233,8 +360,7 @@ function assemble(body,cover,jaws,springs) {
   elbow.name='trap_links';
   peg.name='trap_peg';
   elbow.position.lerpVectors(pieces[2].position,pieces[3].position,.5);
-  peg.position.copy(pieces[7].position);
-  peg.position.y=.012;
+  peg.position.copy(pieces[7].position).addScaledVector(pieces[0].position.clone().sub(pieces[1].position).normalize(),.0135);
   chain.add(elbow,peg);
   chain.updateWorldMatrix(true,true);
   batchTrap(chain,pieces.slice(0,3));
@@ -244,7 +370,7 @@ function assemble(body,cover,jaws,springs) {
   elbow.attach(peg);
   const pivot=new THREE.Group();
   pivot.name='trap_tail';
-  pivot.position.set(-.473,0,.005);
+  pivot.position.set(-.48,.0174,.01);
   chain.position.copy(pivot.position).negate();
   pivot.add(chain);
   body.add(pivot);
@@ -267,10 +393,13 @@ function forge(compact) {
   pan.position.y = 0.032; // the pan sits up in the middle of the open jaws
   pan.name = 'trap_pan';
   const dog = new THREE.Mesh(softBox(.014,.005,.091,.002,0,2), m.steel);
-  dog.position.set(.04,.036,.058);
+  dog.name='trap_tongue';
+  dog.position.set(.04, .0005, .058);
   dog.rotation.y = 0.3;
   for (const p of [bar, pan, dog]) p.castShadow = true;
-  body.add(bar, pan, dog);
+  body.add(bar, pan);
+  // The tongue travels with the pan, just under its drawn lip.
+  pan.add(dog);
   const boss=new THREE.Mesh(turned([[0,6],[14,6],[14,18],[10,22],[10,29],[0,29]]),m.steel);
   body.add(boss);
   const tab=new THREE.Mesh(softBox(.034,.011,.115,.003,0,1),m.steel);
@@ -278,7 +407,7 @@ function forge(compact) {
   body.add(tab);
   const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.033,20),m.steel);
   barrel.rotation.z=Math.PI/2;
-  barrel.position.set(.053,.026,.101);
+  barrel.position.set(.053, .0215, .101);
   body.add(barrel);
   const cap=turned([[0,0],[8,0],[8,2],[7,4],[5,5],[0,5]],16);
   for (const sign of [-1,1]) {
@@ -297,16 +426,20 @@ function forge(compact) {
   // jaws on the hinge axle (x axis at JAW_Y)
   const hinge = new THREE.Group();
   hinge.position.y = JAW_Y;
-  const ja = makeJaw(1), jb = makeJaw(-1);
+  const collect=!arcs.length;
+  const ja = makeJaw(1,collect), jb = makeJaw(-1,collect);
+  if (collect) arcs.sort((a,b)=>a.x-b.x);
   hinge.add(ja, jb);
   body.add(hinge);
   const se = makeSpring(1), sw = makeSpring(-1);
   body.add(se, sw);
-  body.add(makeChain(-(R + 0.3), 0.01, -(R + 0.42), 0.26)); // from the west spring's tail to the stake
+  body.add(makeChain(-(R + 0.3), 0.01, -(R + 0.42), 0.26)); // from the west spring's tail to the weight
   const cover = makeCover();
   root.add(cover);
   markTrap(root);
   if (compact) {
+    pan.geometry = mergeGeometries([pan.geometry, dog.geometry.applyMatrix4(dog.matrix)]);
+    dog.removeFromParent();
     assemble(body,cover,[ja,jb],[se,sw]);
     root.traverse(o=>{ if (o.isMesh) o.geometry.userData.shared=true; });
   }
@@ -340,23 +473,36 @@ export function makeBearTrap(o = {}) {
   body.rotation.y = o.heading ?? 0;
   const U = root.userData;
   U.jaws = [ja, jb];
+  U.arcs = arcs;
+  U.pan = pan;
   U.springs = [se, sw];
   U.cover = cover;
+  U.frame=body;
+  U.weight=body.getObjectByName('trap_weight');
   U.tail=body.getObjectByName('trap_tail');
   U.links=body.getObjectByName('trap_links');
   U.peg=body.getObjectByName('trap_peg');
+  U.grip = (t) => {
+    const a = (Math.PI / 2) * (1 - (1 - t) ** 3) * 0.97; // ease-out snap, shut a hair short of vertical
+    ja.rotation.x = -a;
+    jb.rotation.x = a;
+  };
   U.setSprung = (t) => {
     t = Math.max(0, Math.min(1, t));
     U.sprung = t;
-    const a = (Math.PI / 2) * (1 - (1 - t) ** 3) * 0.97; // ease-out snap; shut a hair short of vertical (teeth meet)
-    ja.rotation.x = -a; ja.position.z = 0.006 * t;
-    jb.rotation.x = a; jb.position.z = -0.006 * t;
+    U.grip(t);
+    ja.position.z = 0.006 * t;
+    jb.position.z = -0.006 * t;
     for (const s of U.springs) {
       const sx = s === se ? 1 : -1;
       s.userData.upper.rotation.z = -sx * .125 * t; // the upper leaf springs open
       s.userData.eye.position.set(sx * (R + 0.012 + 0.002 * t), JAW_Y + 0.035 * t, 0); // the eye rides up the jaw heels
     }
-    cover.visible = !U.paved && t < 0.5; // kicked off when it snaps
+    // Weight packs the mound first. The lifting leaves scatter what is
+    // left. Avoid a hard cut at half travel, even on a slow replay.
+    cover.scale.y = 1-.55*fade(t,0,.15)-.4*fade(t,.15,.5);
+    cover.userData.mat.opacity = 1-fade(t,.04,.46);
+    cover.visible = !U.paved && t < .5;
     pan.position.y = 0.032 - 0.012 * t;
   };
   U.setGround = (theater) => {
