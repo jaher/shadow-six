@@ -453,6 +453,12 @@ test('Throw opens the actual digits in sequence, extends the outer joints and re
           }
           assert.ok(peak[0]>30 && peak[4]>10 && peak[4]<26,label+' opposed thumb');
         }
+        if(i===ticks+3 && item==='stone') {
+          // Unwind each pad as well as lifting its base off the palm.
+          const [,,ring,little]=travel(current);
+          assert.ok(ring>42 && little>30,label+' fingers stayed in the grip');
+          assert.ok(chord(current[2])>.87 && chord(current[3])>.84,label+' hooked fingertips');
+        }
         if(i===ticks+10)
           assert.ok(travel(current)[0]<peak[0]-3,label+' follow-through stayed rigid');
       } finally {toss.restore(part);}

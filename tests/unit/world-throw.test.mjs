@@ -2,6 +2,8 @@ import { Box3, Group, Matrix4, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
+import { angleDiff, rotYToHeading } from '../../src/core/math.js';
+import { proneClear } from '../../src/world/placement.js';
 import { Commando } from '../../src/entities/commando.js';
 import { maskFlight, unmaskFlight, worldThrowFrame } from '../../src/art/world-throw.js';
 import { UnitModel, charactersFrame } from '../../src/art/unit-model.js';
@@ -638,6 +640,71 @@ test('a side throw beside the E06 church steps keeps the arm and the returning s
   });
 });
 
+test('a prone turn along the stair cheek tracks the closing edge without a one-frame rebound',async () => {
+  const lib = await library(), rad = Math.PI/180;
+  // E06 Driver, first crawl waypoint after Move. A single 5° probe
+  // opens at step 23, closes again on 24 and retreats on 28. Exercise
+  // both turn directions, early interruption and a completed throw.
+  await eachCast([[12,1,1],[1,1,1],[12,2,-1],[30,3,1]],async (actor,[after,stride,side]) => {
+    const {u,h,world,step,frame,props} = await setup(actor,lib,'driver','stone',true,Math.PI/2-side*Math.PI/6);
+    const cells = [], root = u.model.root;
+    for (let i=42;i<=44;i++) for (let j=22;j<=40;j++) cells.push((side>0 ? i : 79-i)+','+j);
+    world.grid.solidStamp('stair',cells);
+    u.x = u.prevX = 10-side*Math.SQRT2/8;
+    u.z = u.prevZ = 9.5+Math.SQRT2/8;
+    frame(0);
+    assert.ok(u.issue({type:'ability',id:'stone',target:{x:10+side*5,z:9.5}}));
+    for (let i=0;i<after;i++) { step(); frame(); }
+    let last = root.rotation.y, stock = h.weapon.getWorldPosition(new Vector3());
+    assert.ok(u.issue({type:'move',x:10-side*.25,z:9.25}));
+    for (let i=1;i<=30;i++) {
+      step();
+      if (i%stride) continue;
+      const heading = u.heading, label = 'move after '+after+' at '+i;
+      frame(stride/60);
+      const yaw = root.rotation.y, p = h.weapon.getWorldPosition(new Vector3());
+      const turn = side*angleDiff(last,yaw)/rad;
+      assert.ok(Math.abs(turn)<1.5*stride,label+' turned '+turn+'°');
+      if (after>=12) assert.ok(turn<.001,label+' reversed at the corner');
+      assert.ok(proneClear(world.grid,u.x,u.z,rotYToHeading(yaw)),label+' crossed stair');
+      assert.ok(stock.distanceTo(p)<.055*stride,label+' stock jumped');
+      assert.equal(u.heading,heading);
+      assert.equal(props().length,0);
+      frame(0);
+      assert.ok(Math.abs(angleDiff(yaw,root.rotation.y))<1e-8,label+' repeated draw');
+      stock = p;
+      last = yaw;
+    }
+    assert.ok(u.z<9.27 && side*last<30*rad,'did not follow the narrowing gap');
+    assert.equal(u.inventory.get('stones'),after===30 ? 2 : 3);
+  });
+});
+
+test('the recovering muzzle keeps the near edge of a corner across the yaw wrap',() => {
+  const {world} = makeSim(), root = new Group(), rad = Math.PI/180;
+  // The outside muzzle sample clips this cell from 181.4° to 181.6°.
+  // Both ends of the coarse interval are clear. An intermediate draw
+  // hits the corner after crossing the ±π seam.
+  const from = 178.5*rad, to = 198.5*rad;
+  root.position.set(10.335,0,10.0045);
+  world.grid.solidStamp('corner',['42,34']);
+  const model = {root,_castYaw:from,_lieCast:{yaw:from,at:0}};
+  world.commandos.push({world,model,stance:'crawl',alive:true});
+  const {x,z} = root.position;
+  assert.ok(!proneClear(world.grid,x,z,rotYToHeading(181.5*rad)));
+  for (let i=1;i<=90;i++) {
+    world.time = i/60;
+    if (i===6) root.position.x -= .5;
+    root.rotation.y = to;
+    worldThrowFrame(world);
+    if (i<6) {
+      const turn = angleDiff(from,root.rotation.y);
+      assert.ok(turn>0 && turn<3*rad,'cut across corner at '+i);
+      assert.ok(proneClear(world.grid,x,z,rotYToHeading(root.rotation.y)));
+    }
+  }
+  assert.ok(!model._lieCast && Math.abs(angleDiff(root.rotation.y,to))<1e-6);
+});
 
 test('a standing turn loads one boot while the other arcs once through the throw',async () => {
   const lib = await library(), aim = Math.atan2(.8,.6);

@@ -6,7 +6,7 @@ import { bodyGap, hullsNear } from '../world/body-clearance.js';
 import { CONFIG } from '../config.js';
 import { mapAnim } from './unit-anim-map.js';
 import { capturePose, clipPose, mixPose } from './pose-blend.js';
-import { angleDiff, headingToRotY, lerpAngle, rotYToHeading, turnTowardsAngle } from '../core/math.js';
+import { angleDiff, headingToRotY, lerpAngle, rotYToHeading } from '../core/math.js';
 import { throwStep } from './throw-pivot.js';
 import { proneMount, proneStock, proneSupport, proneThrow, recoverStock } from './prone-throw.js';
 import { bindLocal } from './characters/guests/weapons.js';
@@ -151,8 +151,8 @@ function pose(s,u,phase,age,weight,show,stop) {
 // On the ground there may not be room to face the order. Sweep the
 // whole lie, including the knees and the muzzle, before turning into
 // it. Use the same 5° intervals as a crawler changing direction.
-function lieYaw(u,from,to) {
-  const {world,x,z} = u;
+function lieYaw(u,from,to,returning=null,dt=0) {
+  const {world} = u, {x,z} = returning || u;
   const delta = angleDiff(from,to);
   if (!world.grid?.block || !delta) return to;
   const n = Math.ceil(Math.abs(delta)/(Math.PI/36));
@@ -161,20 +161,52 @@ function lieYaw(u,from,to) {
     const h = rotYToHeading(yaw);
     return proneClear(world.grid,x,z,h) && (!nearby.length || bodyGap(world,x,z,h,'crawl')>=0);
   }
+  // The sweep locates a blocked interval. On recovery the hips slide
+  // past the obstacle. Resolve the moving contact edge to < 0.04°,
+  // keeping the clear endpoint so a receding stock cannot cut a corner.
+  function edge(clear,blocked) {
+    for (let i=0;i<7;i++) {
+      const mid = (clear+blocked)*.5;
+      if (fits(mid)) clear = mid;
+      else blocked = mid;
+    }
+    return clear;
+  }
+  // Only ease towards more room. If the last pose is no longer
+  // available, return the tested edge directly on this same draw.
+  function advance(goal) {
+    if (!returning) return goal;
+    // Keep the short arc continuous across ±π for bisection.
+    const turn = angleDiff(from,goal);
+    const step = Math.min(dt*5,Math.abs(turn)*(1-Math.exp(-dt*10)));
+    const next = from+clamp(turn,-step,step);
+    if (fits(next)) return next;
+    // An intermediate draw found a corner between sweep samples.
+    // Keep that limit until the position or the target changes.
+    returning.still = true;
+    return edge(from,next);
+  }
   // As the hips translate alongside the obstacle the best lie can
   // change too. Stay on this side of the wall even on a feet-first move.
   if (!fits(from)) {
     for (let i=1;i<=18;i++) {
       const d = Math.sign(delta)*i*Math.PI/36;
-      if (fits(from+d)) return from+d;
-      if (fits(from-d)) return from-d;
+      if (fits(from+d)) return returning ? edge(from+d,from) : from+d;
+      if (fits(from-d)) return returning ? edge(from-d,from) : from-d;
     }
-    return to;
+    return returning ? from : to;
   }
   for (let i=1;i<=n;i++) {
-    if (!fits(from+delta*i/n)) return from+delta*(i-1)/n;
+    const a = from+delta*i/n;
+    if (fits(a)) continue;
+    const clear = from+delta*(i-1)/n;
+    if (!returning || i===1) return clear;
+    // A single free sample can be a one-tick opening between two
+    // corners. Leave one sweep interval in reserve before advancing.
+    const rest = edge(clear,a)-delta/n;
+    return advance(fits(rest) ? rest : clear);
   }
-  return to;
+  return advance(to);
 }
 
 // The order retains its heading after release. A blocked hand must
@@ -187,11 +219,14 @@ function keepLie(u,m,now) {
     return;
   }
   const to = m.root.rotation.y;
-  if (lie.x!==u.x || lie.z!==u.z || lie.to!==to) {
-    lie.wanted = lieYaw(u,lie.yaw,to);
-    lie.x = u.x; lie.z = u.z; lie.to = to;
+  const {x,z} = m.root.position;
+  if (lie.x!==x || lie.z!==z || lie.to!==to || !lie.still) {
+    // Move can interrupt the gather before the aimed yaw was drawn.
+    const from = m._castYaw ?? lie.yaw, dt = Math.max(0,now-lie.at);
+    lie.x = x; lie.z = z; lie.to = to; lie.still = false;
+    lie.yaw = lieYaw(u,from,to,lie,dt);
+    lie.still ||= dt>0 && lie.yaw===from;
   }
-  lie.yaw = turnTowardsAngle(lie.yaw,lie.wanted,Math.max(0,now-lie.at)*5);
   lie.at = now;
   if (Math.abs(angleDiff(lie.yaw,to))<.0001) m._lieCast = null;
   else windup(m,lie.yaw,lie.yaw,0);
@@ -210,7 +245,7 @@ function begin(u,m,h,task,kind,prior) {
   const facing = m._castYaw ?? headingToRotY(u.prevHeading ?? u.heading);
   const to = headingToRotY(u.heading);
   const aim = low ? lieYaw(u,facing,to) : to;
-  m._lieCast = aim===to ? null : {yaw:aim,to,x:u.x,z:u.z,wanted:aim,at:u.world.time};
+  m._lieCast = aim===to ? null : {yaw:aim,at:u.world.time};
   return { kind,task,h,guest,low,mark,clip,facing,dur,gather,speed,aim,
     mount:low ? proneMount(h,prior) : null,
     releasePoint:low ? new Vector3() : null,end:u.world.time-task.t+dur };
@@ -317,16 +352,21 @@ function frame(u,s,kind,lag) {
     // heading across the opposite meridian during the same recovery.
     const to = headingToRotY(u.heading);
     const off = s.off ||= {at:now, yaw:m._castYaw, to, limited:!!m._lieCast};
-    if (off.limited) windup(m,off.yaw,m.root.rotation.y,(now-off.at)/.21);
-    else if (s.low) windup(m,off.yaw,off.to,(now-off.at)/.55,to-off.to);
-    else windup(m,off.yaw,to,(now-off.at)/.23);
+    // keepLie already turned from the visible pose on a blocked
+    // retreat. Blending its result a second time can cross the stamp.
+    if (!off.limited) {
+      if (s.low) windup(m,off.yaw,off.to,(now-off.at)/.55,to-off.to);
+      else windup(m,off.yaw,to,(now-off.at)/.23);
+    }
     return withdraw(s,u,now);
   }
   const age = active ? 0 : Math.max(0,now-s.end);
   if (active) s.phase = clamp((task.t-lag)/Math.max(tick,task.dur-tick),0,1);
   else s.phase = 1;
-  if (active) windup(m,s.facing,s.aim,s.phase*s.dur/Math.min(.36,.84*s.dur));
-  else if (age<.35) takeoff(s,u);
+  if (active) {
+    windup(m,s.facing,s.aim,s.phase*s.dur/Math.min(.36,.84*s.dur));
+    if (m._lieCast) m._lieCast.at = now;
+  } else if (age<.35) takeoff(s,u);
   if (!active && u._moving) s.cancel ??= now;
   const fade = 1-smoothstep(age,s.low || s.guest ? .26 : .148,.56);
   // The moving rig runs go_prone after a successful cast, too. Keep

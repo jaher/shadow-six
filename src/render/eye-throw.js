@@ -77,9 +77,12 @@ function open({p,n,pos,normal,bend,stride,stone},amount,age,keep,roll) {
     // The thumb relaxes after breaking contact. Let the index lead
     // the other fingers, then settle into a loose curve on the drop.
     const relax=1-.18*smoothstep(age,.016,.052);
+    // A small stone leaves the cupped outer fingers last. Let them
+    // catch up after the pulse without pulling the web at the index.
+    const lag=.08-(stone ? .068*smoothstep(age,.006,.069) : 0);
     for(let i=0;i<4;i++) {
       const lead=.38-.07*i;
-      release[i]=((stone ? .68 : .87)-.08*i)*keep*(lead*roll+(1-lead)*smoothstep(age,.005*i,.032+.011*i))
+      release[i]=((stone ? .68 : .87)-lag*i)*keep*(lead*roll+(1-lead)*smoothstep(age,.005*i,.032+.011*i))
         *(1-.27*smoothstep(age,.07,.21));
     }
     const length=n.normalized ? 127 : 1;

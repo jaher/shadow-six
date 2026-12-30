@@ -698,6 +698,10 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 
 Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
 
+### Interrupted throw • pass 86b
+
+Compare E06 frame 108 in `/workspace/graphics-proof/86-turn/release.jpg` with the previous release at the same camera. The Driver no longer turns into a momentary opening. On the second row the Diver opens his ring and little fingers farther. Keep `arrest.jpg` as a rejected capture. Its first-person frames came from the old hand script. The grip still reads tight and the gun slides under a splayed hand. Next check contact in the Spy’s two-handed brace, across summer and winter uniforms.
+
 ### Throws in the world • pass 86
 
 Use [the opening hand](materials/sources/cast-open85.json), [wool at the elbow](materials/sources/prone-sleeve.json) and [the Thompson grip](materials/sources/vertical-foregrip.json) together. The command and item counts below are unchanged. All 12 playable rigs including disguises enter the test, in both stances. Grethe and her auxiliary uniform use the paper packet. Only the Sapper has the grenade.

@@ -3846,3 +3846,25 @@ Independent reviews, scored on the frames named. G5 turns twice. N corrects the 
 | Direction • zoom Q | 4 | 5 | 5 | 5 | 5 | — | 6 | 6 | — | 5 | 6 | 5 | — | 5 |
 | Direction • R + Q | 4 | 5 | 4 | 4 | 4 | — | 6 | 5 | — | 5 | 6 | 5 | — | 5 |
 | Direction • E06 pickup C | 4 | 5 | 3 | 4 | 3 | — | 6 | 6 | — | 5 | 6 | 5 | — | 5 |
+
+## 2026-12-30 • E06 • Keep the throwing arm continuous when the order changes (master)
+
+The Driver had a one-frame opening beside the stairs. Move cancelled his stone correctly, but the rendered hand snapped 45 pixels to the right at frame 108 and jumped back 37 on the next frame.
+
+- **Previous release.** [fe0c992f](https://github.com/jaher/shadow-six/commit/fe0c992f) passed [CI 52696222973](https://github.com/jaher/shadow-six/actions/runs/52696222973) and [Pages 52696223001](https://github.com/jaher/shadow-six/actions/runs/52696223001). All 197 published scripts matched the build.
+- **Crawl.** Start recovery at the visible angle and interpolated root. Find the clear edge of the stair, keep one sweep interval in reserve when space opens, and follow a closing edge immediately. Apply that rotation once. On the same move the hand advances 5 then 2 pixels. Peak turn falls from 4.77° to 1.21° per tick. The shot still cancels on 86, with all 50 stones retained. No changes to simulation or collision.
+- **First person.** Let the ring and little fingers catch up after releasing a stone. Travel from the grip at three ticks increases from 39 and 27 mm to 44 and 32 mm. Opening every finger earlier twisted the web beside the index, so that attempt was discarded. Check every skin triangle under load.
+- **Evidence.** The first Chromium finger comparison served the previous hand code through a symlink. Its frames were identical. Keep it labelled as rejected. Check both served scripts against the candidate and compare the repeated take. Firefox on DGX1 loaded E06 in 14.36 and 13.59 seconds, with an uninterrupted cuff through release. The 83,012-byte stone grip is unchanged. Reused the Higgsfield hand study from pass 85, no generation or credit spend.
+- **Budget.** E06 Driver, Low 1280 × 720, 79 single draws with synchronous readback. Median 10.8 → 11.2 ms and p95 13.3 → 13.1 ms, 515 draws and an estimated 311 MiB of textures both times. The Thompson still slides on snow under the open support hand. A physical phone was not measured.
+- **Checks.** 53 targeted tests passed including an interrupted gather, mirrored turns, repeated draws and a blocked muzzle across ±180°. All 18 browser navigation bakes are byte-identical. See the release commit for the full gate and solution checks. Local captures in `/workspace/graphics-proof/86-turn/`. Version `20261230.05`.
+
+Independent review of the E06 turn. These scores exclude the rejected eye comparison and carry no inference about sound.
+
+| Review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Overall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Image • before | 3 | 4 | 3 | 4 | 3 | — | 3 | 3 | — | 3 | — | 4 | 4 | 3 |
+| Image • after | 3 | 4 | 3 | 4 | 3 | — | 5 | 4 | — | 4 | — | 4 | 4 | 4 |
+| Motion • before | 4.5 | 5.5 | 4.5 | 5 | 4.5 | 4 | 4.5 | 4 | — | 4.5 | 7 | 6 | — | 5 |
+| Motion • after | 4.5 | 5.5 | 4.5 | 5 | 4.5 | 4 | 6.5 | 5.5 | — | 5.5 | 7.5 | 6 | — | 6 |
+| Direction • before | 3 | 4 | 3 | 4 | 3 | 3 | 3 | 3 | — | 3 | — | 4 | — | 3 |
+| Direction • after | 3 | 4 | 3 | 4 | 3 | 3 | 5 | 5 | — | 4 | — | 4 | — | 4 |
