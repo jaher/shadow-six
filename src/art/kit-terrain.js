@@ -11,7 +11,7 @@
  * @module art/kit-terrain
  */
 import * as THREE from 'three';
-import { trenchRuin } from './ruin-walls.js';
+import { trenchRuin, ruinLook } from './ruin-walls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dressingMaterial, boxUV, consolidate, rng, seedOf, boulderGeometry, fbm } from './dressing.js';
 import { paintedMaterial, iceFloe, snowCrustMaterial } from './kit-props.js';
@@ -108,10 +108,12 @@ export function buildRailTrack(points, options = {}) {
 
 // ------------------------------------------------------------------------------------------ trench
 
-/** Trench along a polyline (world coords): dark dug floor, earth parapets both sides, sandbags, revetment stakes. */
-export function buildTrench(points, { width = 1.6, theater = 'temperate', id = 'trench', ruined = false } = {}) {
+// Body clearance samples the authored banks, stakes and bag placements,
+// including their seed order. Keep them off screen like the ruin walls.
+// Never drape or stamp the new dressing in their place.
+function trenchProxy(points, { width, theater, id, ruined }) {
   const pts = pts2(points), g = new THREE.Group(); g.name = 'kit:trench';
-  const R = rng(seedOf(id)), earth = theater === 'desert' ? 'sand' : theater === 'snow' ? 'mud' : 'mud';
+  const R = rng(seedOf(id)), earth = theater === 'desert' ? 'sand' : 'mud';
   const floor = [], berm = [], stakes = [];
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s1 = new THREE.Vector3(1, 1, 1);
   const bags = [];
@@ -151,9 +153,113 @@ export function buildTrench(points, { width = 1.6, theater = 'temperate', id = '
     inst.castShadow = inst.receiveShadow = true; inst.computeBoundingSphere();
     g.add(inst);
   }
-  // a trench dug through ruins: the broken footings in its spoil banks (art/ruin-walls.js, visual only)
-  if (ruined) g.add(trenchRuin(pts, { width, id, theater }));
   return g;
+}
+
+// Leave a low firing bay where the section starts prone. Both ends
+// of the body and the length of a tool beyond the shoulders need room.
+export function firingBays(units = []) {
+  const bays = units.filter(u => u.stance === 'crawl').map(u => ({
+    x: u.x, z: u.z, dx: Math.cos(u.heading || 0), dz: Math.sin(u.heading || 0)
+  }));
+  return (x, z) => {
+    let d = Infinity;
+    for (const a of bays) {
+      const t = THREE.MathUtils.clamp((x-a.x)*a.dx + (z-a.z)*a.dz, -1.04, 1.71);
+      d = Math.min(d, Math.hypot(x - a.x - t*a.dx, z - a.z - t*a.dz));
+    }
+    return sst(1.12, 1.75, d);
+  };
+}
+
+function spoilBank(L, side, half, seed, ruined, desert, clear, toWorld) {
+  const top = ruined ? .23 : .355;
+  // Use the same profile to seat the burlap on the shoulder of the bank.
+  const at = (x, z, s, d) => {
+    const crest = .46 + .094 * fbm(.97*x, .5, .97*z, seed, 2);
+    const t = d < crest ? sst(0, crest, d) : 1 - sst(crest, 1.27, d);
+    const ends = sst(-.55, .3, L/2 - Math.abs(s));
+    const hill = t * ends * clear(x, z);
+    return hill * (top + .044 + .056 * fbm(x*2, 1, z*2, seed, 3)) - .044;
+  };
+  const bank = new THREE.PlaneGeometry(L + 1.1, 1.27, Math.ceil((L+1.1)/.23), 12);
+  const { position: p, uv } = bank.attributes, colors = [];
+  for (let i = 0; i < p.count; i++) {
+    const s = p.getX(i), d = .635 - side * p.getY(i);
+    const { x, z } = toWorld(s, side * (half + d));
+    const h = at(x, z, s, d);
+    p.setXYZ(i, x, h, z);
+    uv.setXY(i, x/3, z/3);
+    if (desert) {
+      const dust = .74 + .16 * fbm(x, .2, z, seed+41, 3) + .18 * sst(-.03, .17, h);
+      colors.push(dust, dust*.99, dust*.96);
+    }
+  }
+  if (desert) bank.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  bank.computeVertexNormals();
+  return { bank, at };
+}
+
+/** Trench along a polyline (world coords): terrain floor, earth parapets both sides, sandbags, revetment stakes. */
+export function buildTrench(points, { width = 1.6, theater = 'temperate', id = 'trench', ruined = false, units = [] } = {}) {
+  const pts = pts2(points), g = new THREE.Group(); g.name = 'kit:trench';
+  const seed = seedOf(id), R = rng(seed);
+  g.userData.drape = true;
+  const clear = firingBays(units), desert = theater === 'desert';
+  const berm = [], stakes = [], bags = [];
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s1 = new THREE.Vector3(1, 1, 1);
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az);
+    if (L < 1e-3) continue;
+    const yaw = -Math.atan2(bz - az, bx - ax), mx = (ax + bx) / 2, mz = (az + bz) / 2;
+    q.setFromAxisAngle(up, yaw);
+    const toWorld = (s, v) => new THREE.Vector3(s, 0, v).applyQuaternion(q).add(new THREE.Vector3(mx, 0, mz));
+    // The terrain is the floor. Its grid footprint already carries the
+    // surface. A second level sheet can hide the operator and equipment.
+    for (const side of [-1, 1]) {
+      const { bank, at } = spoilBank(L, side, width/2, seed, ruined, desert, clear, toWorld);
+      berm.push(bank);
+      for (let t = .4; t < L; t += 1.1 + R()*.5) {
+        if (R() >= (ruined ? .35 : .7)) continue;
+        const p = toWorld(t - L/2, side * (width/2 + .075));
+        if (clear(p.x, p.z) < 1) continue;
+        const post = new THREE.BoxGeometry(.07, .55, .07).toNonIndexed();
+        stakes.push(boxUV(post.applyMatrix4(M.compose(p.setY(.2), q, s1)), .6));
+      }
+      if (side > 0) for (let t = .3; t < L; t += .6) {
+        if (R() >= (ruined ? .3 : .6)) continue;
+        const s = t - L/2, d = .38;
+        const { x, z } = toWorld(s, width/2 + d);
+        if (clear(x, z) === 1 && t < L-.25) bags.push([x, z, yaw, at(x, z, s, d)]);
+      }
+    }
+  }
+  const strip = (list) => { for (const q2 of list) for (const a of Object.keys(q2.attributes)) if (!['position', 'normal', 'uv'].includes(a)) q2.deleteAttribute(a); return mergeGeometries(list, false); };
+
+  if (berm.length) g.add(mesh(mergeGeometries(berm), desert ? desertSurface('pan') : dressingMaterial('mud')));
+  if (stakes.length) g.add(mesh(strip(stakes), dressingMaterial('beam')));
+  if (bags.length) {
+    const bag = new THREE.SphereGeometry(1, 20, 12), P = bag.attributes.position;
+    const filled = x => Math.sign(x) * Math.abs(x) ** .62;
+    for (let i = 0; i < P.count; i++) {
+      const x = filled(P.getX(i)), z = filled(P.getZ(i));
+      const crease = .008*Math.sin(19*x+z)*z*z;
+      P.setXYZ(i,.30*x,.077*filled(P.getY(i))*(1-.14*x*x),.17*z+crease);
+    }
+    bag.computeVertexNormals();
+    const inst = new THREE.InstancedMesh(bag, dressingMaterial('burlap'), bags.length * 2);
+    let n = 0;
+    for (const [x, z, yaw, y] of bags) for (let c = 0; c < 2; c++) {
+      q.setFromAxisAngle(up, yaw + (R()-.5)*.3);
+      inst.setMatrixAt(n++, M.compose(new THREE.Vector3(x, y + .053 + c*.143, z), q, s1));
+    }
+    inst.castShadow = inst.receiveShadow = true; inst.computeBoundingSphere();
+    g.add(inst);
+  }
+  if (ruined) g.add(trenchRuin(pts, { width, id, theater, clear }));
+  g.name = 'kit:trench:banks';
+  g.userData.clip = false;
+  return ruinLook(trenchProxy(points, { width, theater, id, ruined }), g);
 }
 
 // ------------------------------------------------------------------------------------------ crater
@@ -418,10 +524,24 @@ export function drapeOnGround(root, groundAt) {
   const at = (x, z) => { const y = groundAt(x, z); return Number.isFinite(y) ? y : null; };
   let n = 0;
   root.traverse((o) => {
-    if (!o.isMesh || o.userData.draped || !o.geometry?.attributes?.position) return;
+    if (!o.isMesh || o.userData.drape === false || o.userData.draped || !o.geometry?.attributes?.position) return;
+    if (o.isInstancedMesh) {
+      // Move each sandbag with its footprint, never deform shared vertices.
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, inv);
+        v.setFromMatrixPosition(inv).applyMatrix4(o.matrixWorld);
+        const height = at(v.x, v.z);
+        if (height != null) inv.elements[13] += height - base;
+        o.setMatrixAt(i, inv);
+      }
+      o.instanceMatrix.needsUpdate = true;
+      o.computeBoundingBox(); o.computeBoundingSphere();
+      o.userData.draped = true; n++;
+      return;
+    }
     const P = o.geometry.attributes.position, N = o.geometry.attributes.normal;
     inv.copy(o.matrixWorld).invert();
-    for (let i = 0; i < P.count; i++) {
+    for (let i = o.userData.drapeFrom ?? 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld);
       const gy = at(v.x, v.z);
       if (gy == null) continue;

@@ -392,7 +392,7 @@ export class RuinKit {
     // world position of (u along the run from its start incl. the run-on, across offset v, height y)
     const P = (u, v, y) => [ax + tx * (u - eA) + nx * v, y, az + tz * (u - eA) + nz * v];
     const bul = st.bulge ?? 0, bs = (this.seed + 7 * seg.s0) & 0xffff;
-    const halfU = (u, y, side) => t / 2 * (1 + batter * (1 - clamp(y / Math.max(0.5, seg.h), 0, 1))) + bul * fbm((seg.s0 + u) * 0.7, y * 0.6, side, bs, 2);
+    const halfU = o.plumb ? () => t / 2 : (u, y, side) => t / 2 * (1 + batter * (1 - clamp(y / Math.max(0.5, seg.h), 0, 1))) + bul * fbm((seg.s0 + u) * 0.7, y * 0.6, side, bs, 2);
     const y0 = o.base0 ?? -0.15;
     const ROWS = [y0, ...[0.12, 0.5, 1.0, 1.6, 2.3, 3.1, 4.0, 5.0, 6.2, 7.5, 9].filter((y) => y > y0 + 0.06)];
     const tile = st.tile, s0 = seg.s0 - eA;

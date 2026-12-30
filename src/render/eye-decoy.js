@@ -23,9 +23,8 @@ export function prepareDecoy(part,hands,gun,landmarks) {
   gloves.receiveShadow=true;
   const radio=makeDecoy();
   radio.position.copy(DECOY_PALM);
-  radio.traverse(o=>{
-    if (o.isMesh) o.castShadow=false;
-  });
+  // Both the hold and the release use the live sun. Otherwise the
+  // case casts on the right palm only while the world owns it.
   // Only the jewel belongs to this instance. All geometries and the
   // remaining materials are shared by world decoys as well.
   const jewel=radio.getObjectByName('decoy_lamp').material;

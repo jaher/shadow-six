@@ -607,7 +607,7 @@ export function buildWall(points, o) {
   if (/^ruin_burnt_walls$/.test(String(o.variant))) return ruinLook(buildBurntWall(points, o, h, width, R), burntHouse(points, { h, width, id: o.id, theater: o.theater }));
   // M16 art pass 2: the S street's shattered brick garden wall (art/brick-rubble.js), not a burned room's party wall
   if (/^ruin_wall_stub$/.test(String(o.variant))) return brokenGardenWall(points, o, h, width, R);
-  if (kind === 'mudbrick' && /ruin/.test(String(o.variant))) return ruinLook(ruinedMudWall(points, { ...o, h, width }, R), mudRuin(points, { h, width, id: o.id, theater: o.theater }));
+  if (kind === 'mudbrick' && /ruin/.test(String(o.variant))) return ruinLook(ruinedMudWall(points, { ...o, h, width }, R), mudRuin(points, { h, width, id: o.id, theater: o.theater, bay: o.bay }));
   // M20 art pass (art/mine-walls.js): the field ruins' broken stone walls and the base's whitewashed concrete block
   if (o.variant === 'ruin_wall') return ruinLook(ruinedStoneWall(points, { ...o, h, width }, R), stoneRuin(points, { h, width, id: o.id, theater: o.theater, kind: 'stone', min: 0.74, capTop: h * 1.08 }));
   if (o.variant === 'whitewashed_concrete') return whitewashedBlock(points, { ...o, h, width }, R);

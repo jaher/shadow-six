@@ -3722,3 +3722,43 @@ Independent reviews, out of ten. A was the first carry, C still had a cut cuff a
 | Direction • control | 4 | 5 | 5 | 5 | 5 | 3 | 1 | 2 | — | 3 | 4 | 5 | 5 | 3 |
 | Direction • C | 5 | 6 | 5 | 6 | 5 | 6 | 5 | 4 | — | 5 | 7 | 6 | 4 | 5 |
 | Direction • combined | 5 | 6 | 6 | 6 | 5 | 6 | 7 | 6 | — | 6 | 7 | 6 | 4 | 6 |
+
+## 2026-12-30: Campaign • the Sapper sets and lifts his trap (master)
+
+A player looking straight ahead on M02 saw a fence through both actions. The trap appeared below the screen. On M03 a white angular pad covered the springs. Follow the hands to the ground and make the pressure, scuff and weight legible.
+
+- **Previous release.** [616d0f51](https://github.com/jaher/shadow-six/commit/616d0f51) passed [CI 52614002251](https://github.com/jaher/shadow-six/actions/runs/52614002251) and [Pages 52614002081](https://github.com/jaher/shadow-six/actions/runs/52614002081). All 197 live JavaScript files matched the build, 16,113,163 bytes.
+- **Hands.** Follow the actual J and H orders. Keep one visible object through the change of ownership, including early pickup, a second order and cancellation. Curl fingers under the spring edges, slide the distant end into place, set the peg and take up the chain on recovery. Follow the open leaf when moving the palm. The first raised spring pivot pushed its tip 66 mm into the snow. Simply lifting the part made it cut through the sleeve. Rotating at the folded end and fitting the palm to that movement cured both.
+- **Metal and soil.** Shape the jaw rims, teeth, bearings, laminated springs, dished pan, chain and stake. Fix the polish, oxidation, recess shade, roughness and relief to the moving iron. Reuse the linear fibre tile. The larger grain field samples about 22 texels per cm. Share the geometry between the hands and ground. Blend the disturbed earth, sand or snow into the ground and localize the shade around the base. The [Higgsfield reference](materials/sources/field-spring83.json) adds 1,691,732 bytes to the reference library only. 976.33 → 976.33, zero billed.
+- **Room.** Fit the forward movement to the real reach and available space. Ease needles aside near the eye when bending into the brush on M04. Keep them in tactical view. On M03's cramped side approach the first correction still pushed the returning wrist 20 mm inside the wall. The replacement brings it 77 mm clear. In the control sweep of 252 reaches, stances, angles and pickups, 341,700 hand, cuff and equipment mesh comparisons found zero intersections and no exposed sleeve ends. Keep the Green Beret's palm shadow during the radio handoff as well.
+- **M10, Operation Icarus.** On the campaign sweep even both hands disappeared during the plant. The flat trench floor sat up to 168 mm above the ground. Exposing the sand revealed a second obstruction, rubble at the end of the adjoining wall. Shape the banks over the four trench runs and their extensions. Set sandbags on the crests. Leave firing room around the prone section. Keep loose masonry clear, the wall rigid and the wall proxy untouched. The first browser rebuild flagged changed body clearance for all four trenches. Retain their original seeded geometry as hidden proxies and drape only the new dressing. The repeat browser bake matched the original M10 grid exactly. Reuse the desert pan material. The [source notes](asset-ledger.md#the-sappers-trap--pass-83) include the discarded trials.
+- **Rechecks.** At M10 the 162 first-person and 202 outside pose samples and all four starting poses clear the dressing. No daylight in 40,800 rays across the corner at pickup. In the Z review Chromium Low frames 75–145 including readback gave 14.6 → 11.1 ms median, 18.3 → 18.1 ms p95, 475 → 123 median calls, 2.50 → 1.49 million triangles, about 266 → 267 MiB textures. These are different views during the bend. With collision restored Firefox Low took 16 ms median and 25 ms p95 on those frames. All 329 pose, camera and event samples matched the previous trial.
+- **Cost.** On DGX1 Firefox Low at 1280 × 720 in M02, frames 74–328, median 18 → 15 ms, p95 21 → 23 ms, median calls 642 → 576, 1.703 → 1.690 million triangles, about 187 MiB textures either way. The camera now faces the snow for part of the action. Timing includes synchronous readback. E04 and M06 at fold width and the M03 wall also have paired captures. [Field notes](asset-ledger.md#the-sappers-trap--pass-83) list all 20 equipped loadouts.
+- **Limits.** In the M03 solution, at 99.38 s the outside view still plays a standing set from prone. At 173.72 s the first hit precedes boot contact. Rework that step and sound separately. No change here to the simulation clock, trigger, inventory, damage, detection, solids, cover, routes or solution orders.
+- **Verify.** Ten focused trap tests, ten ruin checks and four trench regressions passed. Rebuild all 18 browser grids. Check all 30 solutions and E06 Easy as authored at zero detections and exposures, M15 in Firefox and Chromium, the served asset lengths and `tools/ci/check.sh`. Final times and suite counts go in the commit. Asset version `20261230.01`.
+- Evidence in `/workspace/graphics-proof/83-spring/`. Compare the same starting frame and accepted order tick. The view changes during the reach. Keep the early snow ring, the M02 obscured approach, the M04 branches and the tight wall recovery in the comparison.
+
+Independent reviews out of ten. A was the first carry. H combines the M03 wall retry with the earlier F snow and desert views. Later revisions address the incoming cuff, low branches and spring pivot. The panel did not score audio.
+
+| Review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Impact |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Image • control | 4 | 5 | 5 | 5 | 5 | 3 | 1 | 2 | — | 3 | 4 | 5 | 6 | 3 |
+| Image • A | 4 | 5 | 5 | 4 | 5 | 3 | 5 | 4 | — | 5 | 6 | 5 | 5 | 5 |
+| Image • H | 5 | 6 | 6 | 6 | 5 | 5 | 6 | 5 | — | 6 | 7 | 6 | 6 | 6 |
+| Motion • control | 4 | 5 | 5 | 4 | 5 | — | 2 | 2 | — | 3 | 4 | 5 | 7 | 3 |
+| Motion • A | 4 | 5 | 5 | 4 | 5 | 3 | 5 | 4 | — | 5 | 6 | 5 | 7 | 5 |
+| Motion • H | 5 | 6 | 6 | 6 | 5 | 5 | 7 | 6 | — | 6 | 7 | 6 | 7 | 6 |
+| Direction • control | 4 | 5 | 5 | 5 | 5 | 3 | 1 | 2 | — | 3 | 4 | 5 | 5 | 3 |
+| Direction • A | 4 | 5 | 5 | 4 | 4 | 3 | 5 | 3 | — | 4 | 6 | 5 | 4 | 4 |
+| Direction • H | 5 | 6 | 5 | 6 | 5 | 5 | 6 | 5 | — | 6 | 7 | 6 | 5 | 6 |
+
+M10 follow-up. The motion review compared the same orders and pose clocks through 329 samples. The camera follows the hands in L through Z. X introduced cracks in the plaster. Y closed the corner but added a hard border around the foot. Z shades the sand instead. Read the columns in the order above.
+
+| Motion review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Impact |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| L • buried | 3 | 4 | 4 | 4 | 3 | 2 | 2 | 1 | — | 2 | 3 | 4 | 5 | 2 |
+| U • uncovered | 4 | 5 | 5 | 5 | 3 | 4 | 5 | 3 | — | 4 | 6 | 5 | 5 | 4 |
+| W • clear | 5 | 6 | 5 | 5 | 5 | 5 | 7 | 7 | — | 6 | 8 | 6 | 6 | 6 |
+| X • cracked | 5 | 5 | 5 | 5 | 4 | 5 | 7 | 7 | — | 5 | 8 | 5 | 6 | 5 |
+| Y • dark lip | 5 | 6 | 6 | 5 | 6 | 5 | 7 | 7 | — | 6 | 8 | 6 | 6 | 6 |
+| Z • seated | 5 | 6 | 6 | 5 | 6 | 5 | 7 | 7 | — | 7 | 8 | 6 | 6 | 7 |

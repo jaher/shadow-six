@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–82 • 26–29 December 2026
+## Passes 27–83 • 26–30 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -698,6 +698,21 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 
 Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
 
+### The Sapper's trap • pass 83
+
+Of 31 base loadouts, 20 include the trap. E07 puts the Sapper in the field without it. M01, M05, M08, M12, M15–M18, E02 and E05 start without a Sapper. The benchmark B00 counts here, separately from the 30 mission solutions.
+
+| Field case | Coverage | What to inspect |
+| --- | --- | --- |
+| Place and recover | M02, M03, M06, M11 and E04. Two approaches to M03, including a 1.44 m reach alongside the wall. | Compare the empty view, fingers on the steel at 101, release at 132–134, the incoming palm at 204 and pickup at 222–238. E04 starts prone. The M03 near cuff still takes up much of the picture when sliding the trap along the wall. |
+| The M10 trench | All four runs and their edge extensions. Compare `m10-ground.jpg` and `m10-handoff.jpg` at full size. Same camera for the rejected L, V and final Z hand views. | The old floor buried both hands at 120. V left the free end's rubble across the pan at 270. X split the plaster. Keep the wall rigid and drape the loose pieces. Retain the original banks as hidden body-clearance proxies. All four flat test footprints match. The contact shade fades unevenly on steeper slopes. Wall plaster still needs more surface variation. |
+| Other equipped maps | M00, M04, M07, M09, M13, M14, M19, M20, M21, B00, E01, E03, E06 and E08. | Check steep angles, partial cover and the first free command on M14 after leaving the transport. E08 permits a second trap. Watch out for an old device in the new one's place when cancelling or resuming. |
+| Casting and weather | Same geometry on the ground and in hand. Different cover in snow, sand and soil. | Compare the scuff and contact shade with the early pale ring and projecting clumps. The chain is jointed but turns too quickly as the peg comes upright. The scuff disappears too cleanly on pickup. |
+| Guard's step and outside view | Replay the M03 solution at 99.38 s and 173.72 s. Also check M00, M02 and M13. | Open. The prone Sapper gets up to set it. The leading foot has yet to reach the pan at the first guard reaction. Keep the mission clock and tactical trigger fixed while correcting these poses and the sound. |
+
+Start with `/workspace/graphics-proof/83-spring/` and the M02 approach. Compare against the [Higgsfield study](materials/sources/field-spring83.json) for light on worn steel, skin and snow. Inspect under the returning hands and keep the clipped and obstructed trials in the gallery.
+
+
 ### The radio and firing switch • pass 82
 
 | Action | Map audit | What to check |
@@ -815,8 +830,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Sapper recovery and steep pitch | Reuse the [grip](materials/sources/palm-seat77.png) and [parcel](materials/sources/parcel77.png) studies. | 0 | 976.33 |
 | Syringe at the eye | [Higgsfield hand and thumb study](materials/sources/syringe-grip81.json) plus the field grip library. | 0 | 976.33 |
 | Radio and firing switch | [Key study](materials/sources/radio-key82.json) and [tuning panel](materials/sources/tuner82.json) with the existing palm and fibre references. | 0 | 976.33 |
+| Trap casting | [Higgsfield study](materials/sources/field-spring83.json) with the earlier palm and winter cloth references. | 0 | 976.33 |
 
 ### Shot rotation
+
+83 follows the Sapper from an open grip in the snow to the steel under desert light, then to a crowded wall and the grass by the airfield. Next follow a guard approaching from outside the trap, a low planting view and the chain on recovery.
 
 82 moves from the Sapper's M11 ignition to the Green Beret on M02, M06 and E04, then down to the snow at the M03 wall. Next inspect the Sapper at arm's length, a low control and retrieving equipment from a confined space.
 

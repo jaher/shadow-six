@@ -98,6 +98,7 @@ import { quickSave, quickLoad, saveSlot, loadSlot, autoSave, snapshot, restoreWo
 import { probe as probeCone } from './ai/perception.js';
 import { mgMountFrame } from './render/mg-mount.js';
 import { groundParcel } from './art/charge-wrap.js';
+import { recordTrap, maskTrap, unmaskTrap } from './render/eye-trap.js';
 import { recordDecoy } from './render/eye-decoy.js';
 import { recordPlant } from './render/eye-plant.js';
 import { FieldCarry } from './render/field-eye.js';
@@ -150,6 +151,7 @@ export class Game {
     this.events = new EventBus();
     this.events.on('bomb:armed',recordPlant);
     this.events.on('ability:end',recordDecoy);
+    this.events.on('ability:end',recordTrap);
     /** @type {World|null} */
     this.world = null;
     this.missionDef = null;
@@ -1619,8 +1621,10 @@ export class Game {
           ? this.eyeCarry?.throwing : null;
         try {
           toss?.mask(shoulder);
+          if (work?.trap) maskTrap(shoulder.plant);
           this.cameraRig.render(this.renderer, dt);
         } finally {
+          if (work?.trap) unmaskTrap();
           toss?.unmask();
           if (work) this.eyeCarry.stow(work);
         }

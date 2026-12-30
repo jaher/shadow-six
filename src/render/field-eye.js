@@ -6,6 +6,7 @@ import { EyeThrow } from './eye-throw.js';
 import { EyeStrike } from './eye-strike.js';
 import { EyeActivator, prepareActivator, prepareDecoy } from './eye-decoy.js';
 import { parcelGrasp } from './eye-palm.js';
+import { prepareTrap, seatTrap, braceTrap } from './eye-trap.js';
 import { braceParcel } from './eye-plant.js';
 import { armLimit } from '../engine/shoulder.js';
 import { shotTargetHeight } from '../abilities/common.js';
@@ -194,10 +195,10 @@ const personal = {
   colt1911:'pistol', walther_p38:'pistol', beretta:'beretta',
   knife:'knife', syringe:'lethalInjection', wire_cutters:'wireCutters',
   time_bomb:'timeBomb', remote_bomb:'remoteBomb', mills_bomb:'grenade',
-  stone:'stones', cig_pack:'cigarettes', decoy:'decoy'
+  stone:'stones', cig_pack:'cigarettes', decoy:'decoy', trap:'bearTrap'
 };
-const props = { decoyDrop:'decoy', cutters:'wire_cutters', grenade:'mills_bomb', stone:'stone', cigarettes:'cig_pack' };
-const parcel = item => item==='time_bomb' || item==='remote_bomb' || item==='decoy';
+const props = { trap:'trap', decoyDrop:'decoy', cutters:'wire_cutters', grenade:'mills_bomb', stone:'stone', cigarettes:'cig_pack' };
+const parcel = item => item==='time_bomb' || item==='remote_bomb' || item==='decoy' || item==='trap';
 const remote = item => item==='decoy_activator' || item==='detonator';
 const guns = new Set(['lee_enfield','no4_sniper','thompson','harpoon_gun','colt1911','walther_p38','beretta']);
 
@@ -298,6 +299,7 @@ export class FieldCarry extends EyeStage {
     part.loading = loadSightHands(new URL('eye-'+key+'.glb',assets).href).then(({hands,gun,landmarks}) => {
       if (this.dead) { hands.dispose(); gun.dispose(); return; }
       if (remote(item)) prepareActivator(part,hands,gun,landmarks,item);
+      else if (item==='trap') prepareTrap(part,hands,gun,landmarks);
       else if (item==='decoy') prepareDecoy(part,hands,gun,landmarks);
       else {
         if (item !== fit) forearm(hands);
@@ -337,6 +339,7 @@ export class FieldCarry extends EyeStage {
       this.link(arm,camera,'decoy',scene);
       this.link(arm,camera,'decoy_activator',this.scene);
     }
+    if (u.role==='sapper' && u.has('bearTrap')) this.link(arm,camera,'trap',scene);
     if (u.role==='sapper' && (u.has('detonator') || u.has('remoteBomb')))
       this.link(arm,camera,'detonator',this.scene);
   }
@@ -508,7 +511,10 @@ export class FieldCarry extends EyeStage {
     part.motion.visible=false;
     if (part.palms) {
       part.weapon.visible=true;
-      part.weapon.position.z=0;
+      if (part.trap) {
+        part.weapon.position.set(0,0,0);
+        part.guide.set(0,0,0,0);
+      } else part.weapon.position.z=0;
       part.weapon.quaternion.identity();
       part.palms.set(0,0,0);
     }
@@ -608,9 +614,16 @@ export class FieldCarry extends EyeStage {
     }
     let inWorld=false;
     try {
-      if (plant) plant.seat(eye,view.camera,part);
-      else gesture?.seat(arm,part,eye,view.camera);
-      if (part.palms) braceParcel(eye,part,arm);
+      if (part.trap) {
+        seatTrap(part,plant,u);
+        braceTrap(eye,part,arm,view.camera);
+        // Another parcel may already own the pose during the switch.
+        if (!plant && arm.plant?.item) part.weapon.visible=false;
+      } else {
+        if (plant) plant.seat(eye,view.camera,part);
+        else gesture?.seat(arm,part,eye,view.camera);
+        if (part.palms) braceParcel(eye,part,arm);
+      }
       eye.updateMatrixWorld();
       eye.fov = 2*Math.atan(.56*h/height)*180/Math.PI;
       eye.setViewOffset(w,h,(w-width)*.5-(a?.x??0),(h-height)*.5-(a?.y??0),w,h);

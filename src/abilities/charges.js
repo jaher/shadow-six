@@ -161,7 +161,7 @@ export class Trap extends Interactable {
   constructor(o) {
     // a real jaw trap, half sunk in the ground while set (art/bear-trap.js; it was a flat dark disc), turned to the
     // setter's facing so its springs lie across his path
-    super({ interactKind: 'trap', x: o.x, z: o.z, dynamic: true, object3d: makeBearTrap({ heading: o.heading ?? 0 }) });
+    super({ interactKind: 'trap', x: o.x, z: o.z, dynamic: true, object3d: makeBearTrap({ compact: true, heading: o.heading ?? 0 }) });
     this.setter = o.owner ?? null;
     this.sprung = false;
     this.victim = null;
@@ -173,6 +173,10 @@ export class Trap extends Interactable {
   onAdded(world) {
     super.onAdded?.(world);
     this.object3d?.userData.setGround?.(world?.mission?.theater || 'temperate');
+  }
+
+  syncTransform(alpha = 1) {
+    super.syncTransform(alpha,deviceGroundY);
   }
 
   update(dt = 0) {

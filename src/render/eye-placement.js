@@ -2,6 +2,7 @@
 // Each output is a separate caller-owned { position, quaternion } in metres.
 import { Quaternion, Vector3 } from 'three';
 import { headingToRotY } from '../core/math.js';
+import { deviceGroundY } from '../art/device-ground.js';
 import { CONFIG } from '../config.js';
 
 const up = new Vector3(0,1,0), normal = new Vector3(), tilt = new Quaternion();
@@ -54,7 +55,7 @@ export function placementPose(out, unit, id=unit?.currentActionId, target=unit?.
       if (normal.y<.9999) out.quaternion.premultiply(tilt.setFromUnitVectors(up,normal));
     }
   }
-  out.position.set(x,y+(world?.groundY?.(x,z) ?? 0),z);
+  out.position.set(x,trap ? deviceGroundY.call(world,x,z) : y+(world?.groundY?.(x,z) ?? 0),z);
   return out;
 }
 

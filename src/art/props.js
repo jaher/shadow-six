@@ -42,7 +42,7 @@ import { buildStoresPile } from './stores-pile.js';
 import { M04_PIECE_RX, buildM04Piece, buildParachuteSpread } from './m04-dressing.js';
 import { M07_PIECE_RX, buildM07Piece, buildParachuteTree } from './m07-dressing.js';
 import { buildDrumCluster, buildWellVariant, buildGroundSearchlight, buildLampPost, buildSignVariant, buildFenceKit } from './kit-props.js';
-import { buildRailTrack, buildTrench, buildCraterKit } from './kit-terrain.js';
+import { buildRailTrack, buildTrench, firingBays, buildCraterKit } from './kit-terrain.js';
 import { buildKitHouse, buildNissenHut, buildDockCrane } from './kit-buildings.js';
 import { buildBoulderRow } from './boulder-row.js';
 import { buildRuinTower, buildRuinWall } from './ruin-tower.js';
@@ -165,12 +165,13 @@ function buildLinear(type, p, def, ctx = {}) {
   const dressed = (type === 'wall' && dressingOn(ctx)) || ground;
   const root = ground ? (type === 'rail_track' ? buildRailTrack(points, { width, rusty: /rust|mine|siding/.test(String(p.variant ?? '')),
     mission: ctx.world?.mission, winter: ctx.theater === 'snow', id: p.id })
-    : type === 'trench' ? buildTrench(points, { width, theater: ctx.theater, id: p.id ?? `trench@${points[0]}`, ruined: /ruin/.test(String(p.variant ?? '')) })
+    : type === 'trench' ? buildTrench(points, { width, units: ctx.world?.mission?.commandos, theater: ctx.theater, id: p.id ?? `trench@${points[0]}`, ruined: /ruin/.test(String(p.variant ?? '')) })
       : new THREE.Group())
     // `visual: false`: gameplay only — a deck wall drawn by its building's own build (M6's W ruin parapets)
     : p.visual === false ? new THREE.Group()
     : dressed && type === 'wall' && /clothesline/.test(String(p.variant ?? '')) ? clotheslineRun(points)
-      : dressed ? buildWall(points, { variant: p.variant, mat: p.mat || def.mat, h, width, id: p.id, walkways: p.walkways, flushAt: p.flushAt, gatePiers: p.gatePiers, theater: ctx.theater }) : new THREE.Group();
+      : dressed ? buildWall(points, { variant: p.variant, mat: p.mat || def.mat, h, width, id: p.id, walkways: p.walkways, flushAt: p.flushAt, gatePiers: p.gatePiers, theater: ctx.theater,
+        bay: p.variant === 'ruins_mudbrick' ? firingBays(ctx.world?.mission?.commandos) : null }) : new THREE.Group();
   if (dressed && p.variant === 'mudbrick_broken') fitCampReturn(root, p, ctx.world?.mission);
   // barbed wire (art/wire-obstacles.js): the map's wire layer draws this run; the footprints below are unchanged
   // (`visual: false`: gameplay only for a fence too — its art is drawn by the mission: e03's ring kerb, veranda rail)

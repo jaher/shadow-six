@@ -183,7 +183,7 @@ export class ContactShadows extends THREE.InstancedMesh {
         if (gesture.item==='decoy') {
           const land=THREE.MathUtils.smoothstep(gesture.open,.52,.915);
           this._radio(world,position,quaternion,blend*k*(.18+.82*land));
-        } else this._parcel(position,quaternion,blend*k*(.23+.77*gesture.open));
+        } else if (gesture.item!=='trap') this._parcel(position,quaternion,blend*k*(.23+.77*gesture.open));
       }
       for (const unit of world.enemies) {
         const d = unit.object3d?.position.distanceToSquared(focus);

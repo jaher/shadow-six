@@ -230,6 +230,7 @@ test('The radio uses both bare wrists, remains in the palms and retains shared w
   radio.getObjectByName('decoy_lamp').material.addEventListener('dispose',()=>++jewel);
   radio.getObjectByName('decoy_case').geometry.addEventListener('dispose',()=>++shared);
   try {
+    radio.traverse(o=>{ if (o.isMesh) assert.ok(o.castShadow && o.receiveShadow); });
     assert.ok(radio.position.equals(DECOY_PALM));
     assert.ok(!palms.length());
     const shader={uniforms:{},vertexShader:ShaderLib.standard.vertexShader,

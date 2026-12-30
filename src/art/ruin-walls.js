@@ -18,6 +18,7 @@
  * stamping source (art/ruin-kit.js navProxy) and adds the new look beside them.
  * @module art/ruin-walls
  */
+import * as THREE from 'three';
 import { RuinKit, navProxy } from './ruin-kit.js';
 
 /** The old look stays the stamping source (not drawn); the kit's visual is added beside it. @returns {THREE.Object3D} */
@@ -122,16 +123,77 @@ function feet(segs, R, n = 3) {
   return out;
 }
 
+// Sky occlusion right at the foot of the exposed wall. The narrow
+// receiver follows the sand, including both free ends. No duplicate floor.
+function footShade(segs) {
+  const points = [], colors = [], indices = [];
+  for (const s of segs) {
+    const half = s.t/2;
+    for (const side of [1, -1]) for (const end of [false, true]) {
+      const n = Math.ceil((end ? s.t : s.L+s.t)/.13);
+      for (let i = 0; i <= n; ++i) {
+        const f = side * (2*i/n-1);
+        for (const [d, alpha] of [[-.03, .62], [.07, .24], [.23, 0]]) {
+          const u = s.L/2 + (end ? -side : f)*(s.L/2 + half + d);
+          const v = (end ? f : side)*(half + d);
+          const k = points.length/3;
+          points.push(s.ax + s.tx*u + s.nx*v, .002, s.az + s.tz*u + s.nz*v);
+          colors.push(.036, .024, .013, alpha);
+          if (i && d > 0) indices.push(k-4, k-3, k, k-4, k, k-1);
+        }
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+  geo.setIndex(indices);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+  }));
+  m.name = 'ruin-kit:foot-shade';
+  m.userData.clip = false;
+  m.userData.aoExclude = true;
+  return m;
+}
+
 /**
  * A ruined mud-brick wall run (world or local frame, the gameplay line). @param {number[][]} points
- * @param {{h: number, width: number, id?: string, theater?: string, detail?: number}} o
+ * @param {{h: number, width: number, id?: string, theater?: string, detail?: number, bay?: Function}} o
  */
 export function mudRuin(points, o) {
   const kit = new RuinKit({ kind: 'mud', theater: o.theater ?? 'desert', id: o.id ?? points.flat().join(','), soot: 0.07, detail: o.detail ?? (/:edge\d/.test(String(o.id)) ? 0.4 : 1) });
   const R = kit.R, h = o.h, low = h < 1.5;
-  const run = kit.wallRun(points, { h, width: o.width, min: low ? 0.72 : 0.66, max: 1.04, base: 0.9, skin: [0.62, 0.58], skinTop: 0.3 + R() * 0.25,
+  const dugOut = o.bay && points.some(([x, z]) => o.bay(x, z) < 1);
+  const run = kit.wallRun(points, { h, width: o.width, plumb: dugOut, base0: dugOut ? -.32 : undefined, min: low ? 0.72 : 0.66, max: 1.04, base: 0.9, skin: [0.62, 0.58], skinTop: 0.3 + R() * 0.25,
     biteEvery: low ? 6 : 3.6, biteDepth: low ? 0.7 : 1, crestUnits: 0.7, capTop: o.capTop });
   const segs = run.segments;
+  // A dug-in squad would have cleared the loose roof, joists and rubble
+  // off their side. Preserve the wall and bank spoil on the opposite face.
+  if (dugOut) {
+    const firstLoose = kit.face.count;
+    for (const s of segs) {
+      for (let u = .75; u < s.L - .5; u += 2.6) {
+        const end = Math.min(s.L, u + 2.75), t = .5 * (u + end);
+        for (const side of [-1, 1]) {
+          const offset = side * (s.t / 2 + .75);
+          if (o.bay(s.ax + s.tx * t + s.nx * offset, s.az + s.tz * t + s.nz * offset) < 1) continue;
+          kit.talus(s, side, u, end, .16 + R() * .18, .72 + R() * .36);
+        }
+      }
+      for (const side of [1, -1]) kit.faceStreaks(s, side, Math.round(s.L / 3));
+    }
+    const g = kit.build(`ruin-kit:mud:${o.id ?? ''}`);
+    // Drape only the loose soil and rubble. The plaster and the masonry
+    // share a face but have different topology and must stay rigid.
+    g.userData.drape = true;
+    for (const m of g.children) {
+      if (m.name.endsWith(':masonry')) m.userData.drapeFrom = firstLoose;
+      else m.userData.drape = false;
+    }
+    g.add(footShade(segs));
+    return g;
+  }
   rubbleUnder(kit, segs, { k: 0.4, maxH: Math.min(0.55, h * 0.25), lowH: 0.2, reach: 1.1 });
   aprons(kit, segs, Math.min(0.32, h * 0.15), 0.9);
   endHeaps(kit, segs, Math.min(0.5, h * 0.24));
@@ -313,6 +375,12 @@ export function trenchRuin(points, o = {}) {
         const len = Math.min(L - u, 1.2 + R() * 2.6);
         if (R() < 0.72 && len > 0.6) {
           const a = [ax + tx * u + nx * off, az + tz * u + nz * off], b = [ax + tx * (u + len) + nx * off, az + tz * (u + len) + nz * off];
+          // Leave space for the prone section, including loose blocks
+          // at the foot of each broken wall.
+          if (o.clear && [0, .5, 1].some(t => o.clear(a[0] + tx*t*len, a[1] + tz*t*len) < 1)) {
+            u += len + .8;
+            continue;
+          }
           const run = kit.wallRun([a, b], { h: 0.38 + R() * 0.3, width: 0.42, min: 0.45, max: 1.0, base: 0.75, biteEvery: 2.5, biteDepth: 0.6, crestUnits: 1.2 });
           segs.push(...run.segments);
         }

@@ -3,6 +3,7 @@
 // Nothing in this module advances, cancels or creates an order.
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import { DECOY_PALM, decoyPose, decoyTransfer } from './eye-decoy.js';
+import { TRAP_CONTACT, trapTransfer, trapPose, lowerTrap } from './eye-trap.js';
 import { chargeProp } from '../art/unit-anim-map.js';
 import { placementPose, placementEye } from './eye-placement.js';
 
@@ -40,6 +41,7 @@ export class PlantGesture {
   }
   clear() {
     this.reversal = null;
+    this.drag = this.slide = this.reel = this.phase = 0;
     this.record = this.task = this.bomb = this.item = null;
     this.pick = this.passed = false;
     this.bend = this.touch = this.open = this.away = 0;
@@ -56,23 +58,25 @@ export class PlantGesture {
     }
     const task = u.currentAction, id = u.currentActionId;
     const now = arm.poseTime ?? u.world?.time ?? 0;
-    const rec = decoyTransfer(u);
+    const rec = decoyTransfer(u) || trapTransfer(u);
+    const trap = rec?.item === 'trap';
     const item = rec?.item || (task && chargeProp(id, u.currentActionTarget));
     // In a bunker, the route, kneel and retreat are one long task. Use
     // only its hand interval, even if the save resumed halfway through.
     const local = item ? task.t - (task.handStart ?? 0) : -1;
     const duration = task?.handDuration ?? task?.dur;
     if (item && local >= 0 && local < duration - 1e-9 &&
-        (rec ? decoyPose(this.pose,u,rec.entity)
+        (trap ? trapPose(this.pose,u,rec.entity) : rec ? decoyPose(this.pose,u,rec.entity)
            : placementPose(this.pose,u,id,u.currentActionTarget))) {
       if (this.task !== task) {
-        // Q and H can follow one another on successive ticks. The view
-        // and fingers may already be at the receiver, even if the transfer
+        // J or Q and H can follow one another on successive ticks. The view
+        // and fingers may already be at the device, even if the transfer
         // itself fell between two draws. Keep the pose while reversing.
-        const reverse = rec && this.record?.passed && rec.pick !== this.pick &&
+        const reverse = rec && rec.item===this.item && this.record?.passed && rec.pick !== this.pick &&
           (!rec.pick || this.record.entity === rec.entity);
         const start = reverse && {
           bend:this.bend, open:this.open, away:this.away,
+          reel:this.done ? this.reel : 1,
           touch:this.touch*(1-ease(this.away,.28,1))
         };
         this.clear();
@@ -82,7 +86,7 @@ export class PlantGesture {
         const bomb = pick ? rec?.entity || u.currentActionTarget : null;
         // Either short end can lead. Bias the ambiguous broadside case
         // towards the same end on the way back, even with a small orbit.
-        // The radio faces forward in the grip. The charge sits across it.
+        // Radio and trap face forward in the grip. The charge sits across it.
         const arc = rec ? Math.PI + 2*Math.atan2(this.pose.quaternion.y,this.pose.quaternion.w) - arm.yaw
           : Math.PI - (pick ? bomb.heading : u.heading) - arm.yaw;
         const side = Math.cos(arc);
@@ -107,6 +111,7 @@ export class PlantGesture {
         this.lastTouch = this.touch;
         this.lastOpen = this.open;
         this.lastAway = this.away;
+        this.lastPhase = this.phase;
         if (this.record) {
           this.passed = this.record.passed;
           if (this.passed) {
@@ -129,13 +134,23 @@ export class PlantGesture {
       const elapsed = Math.max(0, now-this.returned);
       const release = this.passed && !this.pick;
       const transfer = this.record && this.pick && this.passed;
-      const span = release ? .67 : transfer ? .76 : .32;
+      const lifting = transfer && this.item==='trap';
+      const lead = lifting ? .17*this.drag+.225*this.slide : 0;
+      const span = release ? .67 : lifting ? .83+lead : transfer ? .76 : .32;
       // Finish lowering before clearing the end selection. Otherwise
       // a broadside pickup can flip the dial 180° on its last frame.
       this.stowing = elapsed >= span;
       if (this.stowing && arm.held !== this.item) return this.clear();
       if (release) {
         this.poseAt(1,elapsed);
+      } else if (lifting) {
+        // A pinned camera leaves a final stretch across the ground.
+        // Pull the near spring in before the second hand closes.
+        this.reel = lead ? 1-ease(elapsed,Math.min(.024,.25*lead),lead) : 0;
+        this.bend = 1-ease(elapsed,.165+lead,span-.04);
+        this.touch = 1-ease(elapsed,.178+lead,span-.064);
+        this.open = TRAP_CONTACT*(1-ease(elapsed,lead,lead+.222));
+        this.away = 0;
       } else if (transfer) {
         this.bend = 1-ease(elapsed,.133,.692);
         this.touch = 1-ease(elapsed,.205,.625);
@@ -145,6 +160,7 @@ export class PlantGesture {
         this.poseAt(1+elapsed/(this.task.handDuration ?? this.task.dur),0);
       } else {
         const k = 1-ease(elapsed,0,span);
+        this.phase = this.lastPhase*k;
         this.bend = this.lastBend*k;
         this.touch = this.lastTouch*k;
         this.open = lerp(this.pick && !this.passed ? 1 : 0,this.lastOpen,k);
@@ -153,11 +169,17 @@ export class PlantGesture {
     }
   }
   poseAt(s, elapsed) {
+    this.phase = s;
     if (this.record) {
       const from = this.reversal;
       // The world owns a device right up to the pickup tick. Curl
       // around it here, finish the grasp before lifting on recovery.
-      if (this.pick) {
+      if (this.pick && this.item==='trap') {
+        this.bend = lerp(from?.bend ?? 0,1,bow(s));
+        this.touch = lerp(from?.touch ?? 0,1,ease(s,.03,.655));
+        this.away = (from?.away ?? 1)*(1-ease(s,.12,.670));
+        this.open = lerp(1,TRAP_CONTACT,ease(s,.670,1));
+      } else if (this.pick) {
         this.bend = lerp(from?.bend ?? 0,1,bow(s));
         this.touch = lerp(from?.touch ?? 0,1,ease(s,.03,.61));
         const clear = from?.away ?? 1;
@@ -195,6 +217,7 @@ export class PlantGesture {
   // Keep the original orbit. Step back from the mark at high incidence
   // instead of whipping the view 180° when the order is behind the player.
   lower(lens, arm, root, pitch, low, reach) {
+    if (this.item==='trap') return lowerTrap(this,lens,arm,root,pitch,low,reach);
     const k = this.bend * ease(arm.eye,.58,1);
     const p = this.pose.position;
     this.yaw = arm.yaw + this.angle*.58*k;

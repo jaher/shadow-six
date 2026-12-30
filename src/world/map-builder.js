@@ -2219,6 +2219,8 @@ export function* buildMapGen(world, mission, opts = {}) {
   const edgeRuns = realTerrain && mission.apron?.extend !== false
     ? edgeStructureRuns(mission.structures, grid.width, grid.depth, (mission.apron?.width ?? CONFIG.apron.width) + 12,
       { railReach: true, tracks: (mission.vehicles || []).filter((v) => Array.isArray(v.track) && v.vehicleType !== 'cable_car').map((v) => v.track) }) : [];
+  const drapedEdges = [];
+  const drapeKit = o => o?.userData?.drape ? o : o?.children?.find(c => c.userData?.drape);
   if (edgeRuns.length) {
     const g = new THREE.Group();
     g.name = 'props:edgeRuns';
@@ -2227,6 +2229,8 @@ export function* buildMapGen(world, mission, opts = {}) {
       const { type, segments, visualRuns, placementDropped, visualWalkways, walkways, ...params } = r.def;
       try {
         const o = buildProp(type, { ...params, id: r.id, points: r.points }, ctx).object3d;
+        const edgeKit = drapeKit(o);
+        if (edgeKit) drapedEdges.push(edgeKit);
         o.userData.edgeRunOf = r.def.id ?? null; // (a mission's art pass that draws a run on itself can find and hide it)
         g.add(o);
       } catch (e) { console.warn('[map-builder] edge run', r.id, e); }
@@ -2606,8 +2610,9 @@ export function* buildMapGen(world, mission, opts = {}) {
   // handle's groundY + art/crater-shape.js craterReliefField: the very profile drawn here), whenever this runs
   const drapeKitNow = () => {
     if (gone || !realTerrain || typeof terrain?.surfaceAt !== 'function') return;
+    for (const edge of drapedEdges) drapeOnGround(edge, (x, z) => terrain.surfaceAt(x, z));
     for (const b of built) {
-      const k = b.object3d?.children?.find((c) => c.userData?.drape);
+      const k = drapeKit(b.object3d);
       if (k) drapeOnGround(k, (x, z) => terrain.surfaceAt(x, z));
     }
   };

@@ -3,6 +3,7 @@ import { walkFromKeys } from './key-walk.js';
 import { EYE_POWER, RifleMount } from './rifle-mount.js';
 import { inStrike, strikeView } from '../render/eye-strike.js';
 import { cutView, settlingWire } from '../render/eye-shears.js';
+import { CONFIG } from '../config.js';
 import { PlantGesture } from '../render/eye-plant.js';
 import { hazeSpan } from './horizon.js';
 
@@ -270,8 +271,6 @@ export class Shoulder {
     // outside the viewport. Pan towards him before the lens narrows.
     const aiming = this.unit.role === 'sniper' &&
       (this.unit.world?.game?.input?.targeting?.abilityId === 'sniper' || this.unit.currentActionId === 'sniper');
-    cam.userData.sprayCut = THREE.MathUtils.damp(cam.userData.sprayCut || 0,
-      t * (aiming ? 13 : 0), 16, dt);
     const wide = view.height / view.pxPerMeter();
     const gap = Math.hypot(view.target.x - u.x, view.target.z - u.z);
     const pan = THREE.MathUtils.smoothstep(gap / wide, .3, 1);
@@ -322,6 +321,11 @@ export class Shoulder {
     this.inside = this.surveyLift = 0;
     this.plant.sample(this);
     cam.userData.placing = !!this.plant.bend;
+    // Don't draw sprays through the eye or the working hands. Thin
+    // near needles only. Leave the full sight corridor to the sniper.
+    const clear = THREE.MathUtils.smoothstep(this.eye, .54, .96) * (1.69 + .45*this.plant.bend);
+    cam.userData.sprayCut = THREE.MathUtils.damp(cam.userData.sprayCut || 0,
+      t * (aiming ? 13 : clear), 16, dt);
     if (this.eye) {
       const q = this.eye, e = this.unit;
       // Terrain relief moves the drawn feet and lens together. The
@@ -360,7 +364,8 @@ export class Shoulder {
       let a = THREE.MathUtils.lerp(pitch, this.eyePitch, q);
       this.contactYaw = null;
       if (this.plant.bend) {
-        const limit = eyeRoom(grid,u.x,(u.y || 0)+.39+lift,u.z,.62);
+        const reach = this.plant.item==='trap' ? CONFIG.abilities.trap.range : .62;
+        const limit = eyeRoom(grid,u.x,(u.y || 0)+.39+lift,u.z,reach);
         a = this.plant.lower(lens,this,u,a,low,limit);
       } else if (e._cutVis?.hooked || settlingWire(this)) {
         a = cutView(this,lens,u,a,eyeRoom(grid,u.x,(u.y || 0)+.9+lift,u.z,.62));

@@ -35,6 +35,30 @@ function setup(width = 1280, height = 720) {
   return { game, actor, guard, rig, v, input, key, zoom, step };
 }
 
+test('only needles within arm’s reach thin at the eye, except when sighting', () => {
+  for (const role of ['sapper','greenberet','sniper']) {
+    const { actor, game, v, zoom, step } = setup();
+    actor.role=role;
+    zoom(1);
+    const cam=v.camera;
+    const reach=()=>cam.userData.sprayCut;
+    near(reach(), 0);
+    zoom(1);
+    // The foliage shader feathers the last 1.45 m of this range.
+    assert.ok(reach()>1.5 && reach()<1.8);
+    game.input.targeting={abilityId:'sniper'};
+    step();
+    near(reach(),role==='sniper'?13:1.69,.01);
+    game.input.targeting=null;
+    zoom(-1);
+    step();
+    near(reach(),0,.001);
+    zoom(-1);
+    assert.equal(v.camera,v.tactical);
+    assert.ok(!v.camera.userData.sprayCut);
+  }
+});
+
 test('map, shoulder, eyes and back retain framing, picking, self tools and the last detent', () => {
   for (const [w,h] of [[1280,720], [884,734], [360,740], [881,354]]) {
     const { rig, v, input, actor, guard, key, zoom } = setup(w,h);
