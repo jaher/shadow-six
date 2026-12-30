@@ -193,7 +193,7 @@ function portraitMaterial(mesh, landmarks, id, clock, weather, h, intensity) {
     addHandGrain(sh);
     addHair(sh,id,landmarks);
     shapeNose(sh);
-    animateHead(sh,intensity,clock,h.portrait?.speech);
+    animateHead(sh,intensity,clock,h.portrait?.speech,h.portrait?.lids);
     grip?.(sh);
   };
   return mat;
@@ -238,7 +238,7 @@ export function showPortrait(h, id, near, snow = false, dust = false, passing = 
       if (helmet) mat.color.copy(cap.material.color);
       layers.push({ mesh: cap, base: cap.material, mat, custom, original: cap.geometry });
     }
-    h.portrait = { kit: fieldKit(h,id,weather,intensity), layers, clock, weather, intensity, speech:{value:0}, contactSpot:{ value:new THREE.Vector4(0,0,0,0) } };
+    h.portrait = { kit: fieldKit(h,id,weather,intensity), layers, clock, weather, intensity, speech:{value:0}, lids:{value:0}, contactSpot:{ value:new THREE.Vector4(0,0,0,0) } };
   }
   const p = h.portrait;
   if (p) {

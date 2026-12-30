@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { test, assert } from './lib.mjs';
+import { createWindParticles } from '../../src/render/wind-particles.js';
 import { WindField, resolveWind, WIND_PRESETS, WIND_UNIFORMS, WIND_GLSL } from '../../src/world/wind.js';
 import { World } from '../../src/world/world.js';
 import { VerletCloth, CLOTHS } from '../../src/art/cloth.js';
@@ -190,4 +191,24 @@ test('clothesline (M3): uniform + laundry are simulated cloth; canvas tents carr
   assert.ok(flap, 'aFlap survives consolidate');
   let mx = 0; for (let i = 0; i < flap.count; i++) mx = Math.max(mx, flap.getX(i));
   assert.ok(mx > 0.6);
+});
+
+test('debris fades outside the cutaway roof, after gust swirl. Open maps use no room uniforms', () => {
+  function compile(structures) {
+    const scene=new THREE.Scene();
+    const parts=createWindParticles(scene, 'leaves', 'low', structures);
+    const mat=parts.mesh.material;
+    const sh={uniforms:{},vertexShader:'#include <beginnormal_vertex>',fragmentShader:''};
+    mat.onBeforeCompile(sh);
+    parts.dispose();
+    assert.equal(scene.children.length,0);
+    return {...sh,key:mat.customProgramCacheKey()};
+  }
+  const open=compile();
+  assert.ok(!open.uniforms.uWindRooms && !open.vertexShader.includes('windGap'));
+  const indoors=compile([{type:'turf'}, {room:{x0:58.5,z0:86,x1:62.5,z1:90}},
+    {type:'masseria_roof',x:106,z:51.5,w:6.5,d:7}]);
+  assert.deepEqual(indoors.uniforms.uWindRooms.value.map(r=>r.toArray()),[[58.5,86,62.5,90],[102.75,48,109.25,55]]);
+  assert.ok(indoors.key!==open.key);
+  assert.ok(indoors.vertexShader.indexOf('windGap') > indoors.vertexShader.indexOf('q +='));
 });

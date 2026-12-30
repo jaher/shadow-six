@@ -3,7 +3,7 @@ import { test, assert } from './lib.mjs';
 import * as THREE from 'three';
 import { undulation } from '../../src/art/terrain/terrain-layers.js';
 import { TrailSystem } from '../../src/art/terrain/trails.js';
-import { XRayPass, xrayMatcap } from '../../src/engine/post-passes.js';
+import { XRayPass, xrayMatcap, XRAY_LAYER } from '../../src/engine/post-passes.js';
 import { RECIPES } from '../../src/render/vfx/effects.js';
 
 test('snow drifts: shallow and warped, so the low Norwegian sun does not paint map-wide light/dark stripes', () => {
@@ -60,6 +60,62 @@ test('x-ray silhouette: dark team-green fill with a bright, opaque rim; depth-te
   assert.equal(p.material.depthFunc, THREE.GreaterDepth);
   assert.equal(p.material.depthWrite, false);
   p.dispose();
+});
+
+test('keeper uses the squad depth pass only when hidden and selectable. Late queries cannot revive the outline', () => {
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera();
+  const squad = new THREE.Mesh(), wall = new THREE.Mesh();
+  const guard = new THREE.Group(), coat = new THREE.Mesh(), kit = new THREE.Mesh();
+  kit.userData.noXray = true;
+  guard.add(coat,kit);
+  scene.add(squad,wall,guard);
+  const pass = new XRayPass(scene,cam,() => [squad]);
+  const original = coat.material;
+  let list = [guard], seen = 0, fail = false;
+  pass.getOrders = () => list;
+  const gl = {createQuery:()=>({}), getQueryParameter:()=>true, deleteQuery(){}};
+  const fake = {
+    getContext: () => gl, shadowMap:{autoUpdate:true}, setRenderTarget(){}, autoClear:true,
+    render(s) {
+      assert.equal(wall.visible,false);
+      if (s.overrideMaterial === pass.probeMaterial) {
+        assert.ok(coat.material === original);
+        return;
+      }
+      assert.ok(s.overrideMaterial === pass.material && squad.layers.isEnabled(XRAY_LAYER));
+      if (!coat.layers.isEnabled(XRAY_LAYER)) return;
+      assert.ok(coat.material === pass.orderMaterial);
+      assert.equal(coat.material.allowOverride,false);
+      assert.equal(coat.material.polygonOffsetUnits,pass.material.polygonOffsetUnits);
+      assert.equal(kit.layers.isEnabled(XRAY_LAYER),false);
+      seen++;
+      if (fail) throw Error('interrupted');
+    },
+  };
+  pass.render(fake);
+  assert.equal(seen,1);
+  assert.ok(coat.material === original);
+  pass.seenVisible.set(guard,true);
+  pass.render(fake);
+  assert.equal(seen,1);
+  pass._pending.push({vis:true,list:[{root:guard,q:{}}]});
+  list = [];
+  pass.render(fake);
+  assert.ok(!pass.seenVisible.has(guard) && !coat.layers.isEnabled(XRAY_LAYER));
+  list = [guard];
+  fail = true;
+  assert.throws(()=>pass.render(fake),/interrupted/);
+  assert.ok(coat.material === original && wall.visible && !scene.overrideMaterial);
+  assert.ok(fake.autoClear && fake.shadowMap.autoUpdate && cam.layers.mask === 1);
+  pass.camera = new THREE.PerspectiveCamera();
+  pass.getOrders = () => { throw Error('orders in shoulder view'); };
+  pass.render(fake);
+  assert.equal(pass.drawn,0);
+  assert.ok(!coat.layers.isEnabled(XRAY_LAYER));
+  let freed=0;
+  pass.orderMaterial.matcap.addEventListener('dispose',()=>freed++);
+  pass.dispose();
+  assert.equal(freed,1);
 });
 
 /** Minimal effect-library host: records particles and decals; every other call is a no-op. */

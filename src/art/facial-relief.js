@@ -216,15 +216,32 @@ function measureChin(p,mask,ey,ez,lips) {
   return bottom;
 }
 
+// The mixer can be frozen or still playing a standing pose when the round
+// arrives. Drive the eyelids on the same clock as the displayed fall. An
+// already fallen actor can first acquire their close mesh during a zoom.
+export function restEyes(portrait, unit, dt, waiting) {
+  const lid = portrait.lids;
+  if (!lid) return;
+  const down = unit.alive === false ? !waiting : unit.ko && !unit.puppetOf;
+  const t = portrait.lidPhase;
+  if (t == null || !portrait.active) portrait.lidPhase = down ? 1 : 0;
+  else if (down ? t < 1 : t > 0)
+    portrait.lidPhase = down ? Math.min(1, t + dt / .16) : Math.max(0, t - dt / .22);
+  else return;
+  const k = portrait.lidPhase;
+  lid.value = k*k*(3-2*k);
+}
+
 // A single interpolation factor moves the complete sculpt into view. Clock
 // and speech are local to a particular head, never shared by the mesh cache.
-export function animateHead(sh,weight,clock,speech) {
+export function animateHead(sh,weight,clock,speech,rest) {
   sh.uniforms.faceMix=weight||{value:1};
   sh.uniforms.faceTime=clock||{value:0};
   sh.uniforms.mouthOpen=speech||{value:0};
+  sh.uniforms.restLids=rest||{value:0};
   sh.vertexShader=/* glsl */ `
     attribute vec4 faceShift, faceTurn;
-    uniform float faceMix, faceTime, mouthOpen;
+    uniform float faceMix, faceTime, mouthOpen, restLids;
   `+sh.vertexShader.replace('#include <beginnormal_vertex>',`
     #include <beginnormal_vertex>
     float facialDetail=faceMix;
@@ -234,9 +251,10 @@ export function animateHead(sh,weight,clock,speech) {
     #include <begin_vertex>
     vec3 jawShift = faceShift.xyz*.010;
     vec3 qFace=vec3(abs(position.x),position.yz)*1000.-fieldEye;
-    if (abs(qFace.y)<18. && abs(qFace.x)<22. && qFace.z> -11. && faceTime>0.) {
+    if (abs(qFace.y)<18. && abs(qFace.x)<22. && qFace.z> -11. && (faceTime>0. || restLids>0.)) {
       float phase = mod(faceTime+fract(.127*fieldEye.y)*1.71,4.63);
       float blink = smoothstep(3.5,3.577,phase)*(1.-smoothstep(3.603,3.737,phase));
+      blink=max(blink,restLids);
       vec3 rim = qFace + 1000.*jawShift*vec3(sign(position.x),1.,1.);
       float shut = ${lidLine} + rim.x*${cornerRise} - ${overlap}*(rim.z - (${lidSlope})*rim.y);
       float travel = (shut - rim.y)*.001;

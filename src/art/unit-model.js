@@ -39,9 +39,11 @@ import { workTrap, endTrap } from './trap-work.js';
 import { proneGround, PRONE_CLIP } from './prone-ground.js';
 import { trapStep, stepOverTrap } from './trap-step.js';
 import { impactPose } from './impact-pose.js';
-import { releaseWeapon } from './fallen-weapon.js';
+import { restEyes } from './facial-relief.js';
+import { releaseWeapon, checkStock } from './fallen-weapon.js';
 import { restoreStock, recoverStock, disposeStock, slungStock } from './stock-recovery.js';
 import { releasePack, restPack } from './pack-ground.js';
+import { restCaptive, lowerCaptive } from './captive-rest.js';
 import { restOnGround, settlePull, corpseGround, warmCorpse, CORPSE_BONES } from './corpse-ground.js';
 import { turnStep } from './turn-step.js';
 import { stairGait, stairGround, stairStep, rampGround, shelfGait, curbGait } from './stair-gait.js';
@@ -464,6 +466,7 @@ export class UnitModel {
     this._trg = undefined; this._rdFrom = undefined; this._rdBase = undefined; this._rdBaseKey = undefined;
     this._rdLast = undefined; this._cgWorld = undefined; this._cgWorldGY = undefined; this._cgGround = undefined;
     this._cgBones = undefined; this._cgSigArr = undefined; this._cgLat = undefined; this._cgK = undefined;
+    this._captiveRest = this._lowerKO = this._koSource = null;
     this._cgCache = undefined; this._tp = undefined; this._carryOn = undefined; this._tst = undefined;
     this._tstDt = undefined; this._gait = undefined; this._legLag = undefined; this._sway = undefined;
     this._lastBodyW = undefined; this._lc = undefined; this._pressedPack = 0; this._kitCarry = undefined;
@@ -642,6 +645,9 @@ export class UnitModel {
       if (v) { o.moveSpeed = v; this._v = v; this._sent = v; }
     }
     const prev = this.clip;
+    if (!instant && prev && prev !== clip && this.unit?.ko && clip === 'dead' &&
+        !c.carried && this._shown && (!this._captiveRest || this._captiveRest.t >= 1))
+      this._koSource = capturePose(this);
     // Settle on one knee during the aim time. Restarting at the report cancelled the mixer's
     // crossfade and moved the muzzle down a quarter metre in one frame.
     if (c.role === 'sniper' && clip === 'kneel_shoot') {
@@ -841,10 +847,13 @@ export class UnitModel {
     if (this._pressedPack) releasePack(this);
     this._guard.restore();
     if (R.inner && this.opts.role === 'sniper') this._aimRifle(dt);
+    if (R.inner?._looseStock && this.unit) checkStock(R.inner, this.unit);
+    if (R.inner?.portrait && this.unit) restEyes(R.inner.portrait, this.unit, dt, contact === 1);
     let stepped = R.update(dt);
     const root = this.root, u = this.unit;
     if (tst) { this._carryOn = true; stepped = true; this._tst = tst; this._tstDt = dt; PENDING.add(this); } // posed in transportFrame()
     else if (this._carryOn) { this._carryOn = false; stepped = true; }
+    if ((u?.ko || this._captiveRest) && R.inner && !this.dog && !tst && !this._rdLast) stepped = restCaptive(this, dt) || stepped;
     if (this._blend && !tst) stepped = this._blendOutStep(dt, u) || stepped;
     if (R.inner && !this.dog) {
       // physics ragdoll (bodies-design §A.4): the live pose while it flies/settles, then the baked pose
@@ -1147,6 +1156,7 @@ export class UnitModel {
       groundDraggedLegs(this, u, this._tstDt, this._guard, dragGroundWeight(st), ey);
     } else this._legLag = null;
     loadSway(this, st, this._tstDt, this._guard);
+    if (u.ko) lowerCaptive(this, st);
     baseUpdateMW.call(root, true);
     const cm = st.carrier?.model;
     if (cm?.real?.inner && carrierContact(cm, this, st, cm._guard)) baseUpdateMW.call(cm.root, true);

@@ -50,11 +50,24 @@ float focus = smoothstep(0.22, 1.7, distance(c, cameraPosition));
 vPA = lift * focus * smoothstep(0.0, 0.08, min(min(q.x - uOrigin.x, uOrigin.x + uBox.x - q.x), min(q.y - uOrigin.z, uOrigin.z + uBox.z - q.y)) / uBox.x);
 `;
 
+// The cutaway roof is hidden for the player. Its walls still shelter the
+// room. Fade at the outside face, after the gust displacement and before
+// drawing a particle's corners. No extra work on maps without interiors.
+function shelters(structures) {
+  const rects = [];
+  for (const {room,type,x,z,w,d} of structures) {
+    if (room) rects.push(new THREE.Vector4(room.x0,room.z0,room.x1,room.z1));
+    else if (type === 'masseria_roof') rects.push(new THREE.Vector4(x-w/2,z-d/2,x+w/2,z+d/2));
+  }
+  return rects;
+}
+
 /**
  * @param {THREE.Object3D} scene @param {string|null} blow BLOW key (WindField preset `blow`) @param {string} [preset]
+ * @param {Array} [structures] Placed room footprints, in metres
  * @returns {{mesh:THREE.Mesh, update:(camera:THREE.Camera, groundY?:number)=>void, dispose:()=>void}|null}
  */
-export function createWindParticles(scene, blow, preset = 'high') {
+export function createWindParticles(scene, blow, preset = 'high', structures = []) {
   const B = BLOW[blow];
   if (!B) return null;
   const n = B.n[preset] ?? B.n.high;
@@ -77,6 +90,17 @@ export function createWindParticles(scene, blow, preset = 'high') {
     ...WIND_UNIFORMS, uOrigin: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(64, 1, 44) }, uOff: { value: new THREE.Vector2() },
     uLift: { value: B.lift }, uHop: { value: B.hop }, uStretch: { value: B.stretch }, uTimeW: { value: 0 },
   };
+  const rooms = shelters(structures);
+  const shelter = rooms.length ? /* glsl */ `
+    float windGap = 1.;
+    for (int i=0; i<${rooms.length}; ++i) {
+      vec4 room = uWindRooms[i];
+      vec2 outside = max(room.xy - q, q - room.zw);
+      windGap = min(windGap, max(outside.x, outside.y));
+    }
+    vPA *= smoothstep(.25, .78, windGap);
+  ` : '';
+  if (rooms.length) U.uWindRooms = { value: rooms };
   // a transparent double-sided material is drawn by three as two passes, back faces then front, flipping its side and
   // flagging needsUpdate each time (the program parameters re-derived twice a frame): the same two draws as two meshes,
   // back then front (same z and render order: drawn in creation order), each with its own one-sided material
@@ -85,11 +109,12 @@ export function createWindParticles(scene, blow, preset = 'high') {
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
       // normals are needed before begin_vertex (defaultnormal_vertex): build the whole particle at beginnormal_vertex
-      sh.vertexShader = PARS + sh.vertexShader.replace('#include <beginnormal_vertex>', MAIN).replace('#include <begin_vertex>', 'vec3 transformed = wpT;');
+      const header = rooms.length ? `uniform vec4 uWindRooms[${rooms.length}];\n` : '';
+      sh.vertexShader = header + PARS + sh.vertexShader.replace('#include <beginnormal_vertex>', MAIN + shelter).replace('#include <begin_vertex>', 'vec3 transformed = wpT;');
       sh.fragmentShader = 'varying vec3 vPCol; varying float vPA; varying vec2 vRibbon;\n' + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vPCol; diffuseColor.a *= vPA * (1.0 - smoothstep(0.0, 1.0, dot(vRibbon, vRibbon))) * (1.0 + 0.43 * vRibbon.x); if (diffuseColor.a < 0.004) discard;');
     };
-    mat.customProgramCacheKey = () => 'windParticles2';
+    mat.customProgramCacheKey = () => 'windParticles3/' + rooms.length;
     return mat;
   };
   const back = new THREE.Mesh(g, makeMat(THREE.BackSide)), mesh = new THREE.Mesh(g, makeMat(THREE.FrontSide));

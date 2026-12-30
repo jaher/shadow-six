@@ -165,12 +165,23 @@ export class XRayPass extends Pass {
     // The margin is linear in the tactical depth buffer. In perspective it
     // can reveal a squadmate through the followed man's face. Retire the
     // layer via the normal removal path, including outstanding query state.
-    const roots = this.camera.isPerspectiveCamera ? [] : this.getTargets?.() || [];
+    const tactical = !this.camera.isPerspectiveCamera;
+    const friends = tactical ? this.getTargets?.() || [] : [];
+    const orders = tactical ? this.getOrders?.() : null;
+    const roots = orders?.length ? friends.concat(orders) : friends;
     // a root dropped from the targets (dead, buried, a Sapper in a bunker's open trench) leaves the x-ray layer: the
     // layer bit set on his meshes would draw him on (the pass renders by layer, not by the target list)
     const now = new Set();
     for (const r of roots) if (r) now.add(r);
-    if (this._live) for (const r of this._live) if (!now.has(r)) { r.traverse((o) => { if (o.isMesh) o.layers.disable(XRAY_LAYER); }); this.hidden.delete(r); this.seenVisible.delete(r); }
+    if (this._live) for (const r of this._live) if (!now.has(r)) {
+      r.traverse(o => { if (o.isMesh) o.layers.disable(XRAY_LAYER); });
+      this.hidden.delete(r);
+      this.seenVisible.delete(r);
+      // A room order may end while queries for the last view are outstanding.
+      // Retire those samples even if the player immediately selects him again.
+      for (const batch of this._pending) for (const sample of batch.list)
+        if (sample.root === r) sample.root = null;
+    }
     this._live = now;
     let n = 0;
     for (const r of roots) {
@@ -215,7 +226,7 @@ export class XRayPass extends Pass {
     keep.clear(); hid.length = 0;
     for (const r of roots) { let t = r; while (t?.parent && t.parent !== s) t = t.parent; if (t?.parent === s) keep.add(t); }
     for (const top of s.children) if (top.visible && !keep.has(top) && !top.isLight && !this._litTops?.has(top)) { top.visible = false; hid.push(top); }
-    const gated = [];
+    const gated = [], tinted = this._tinted ||= [];
     try {
       // visibility probe first (writes off, LessEqual depth): any fragment reaching the visible surface marks its
       // root as seen — results resolve a frame or two later, like isHidden's. A seen commando leaves the silhouette
@@ -235,19 +246,41 @@ export class XRayPass extends Pass {
       if (this.decalScene?.children.length) renderer.render(this.decalScene, cam);
       if (!this._noQueries) this._probe = { gl, list: [], active: null };
       s.overrideMaterial = this.material;
+      // Render the marked captive in the order colour, using the same
+      // depth margin and visibility queries as the squad. No extra scene
+      // pass. Leave the original surfaces on anyone even partly in view.
+      if (orders?.length) {
+        if (!this.orderMaterial) {
+          const m = this.orderMaterial = this.material.clone();
+          m.name = 'xray-captive';
+          m.matcap = xrayMatcap(0x12314f, 0x85eaff);
+          m.allowOverride = false;
+        }
+        this.orderMaterial.polygonOffsetUnits = this.material.polygonOffsetUnits;
+        for (const r of orders) r.traverseVisible(o => {
+          if (o.isMesh && o.layers.isEnabled(XRAY_LAYER)) {
+            tinted.push(o, o.material);
+            o.material = this.orderMaterial;
+          }
+        });
+      }
       renderer.render(s, cam);
     } finally {
+      while (tinted.length) {
+        const old = tinted.pop();
+        tinted.pop().material = old;
+      }
       for (const o of gated) o.layers.enable(XRAY_LAYER);
       gated.length = 0;
       for (const top of hid) top.visible = true;
       hid.length = 0;
+      renderer.shadowMap.autoUpdate = prevShadow;
+      renderer.autoClear = prevAuto;
+      s.background = prevBg;
+      s.overrideMaterial = prevOverride;
+      cam.layers.mask = prevMask;
       this._collectProbe(false);
     }
-    renderer.shadowMap.autoUpdate = prevShadow;
-    renderer.autoClear = prevAuto;
-    s.background = prevBg;
-    s.overrideMaterial = prevOverride;
-    cam.layers.mask = prevMask;
     this.drawn = n;
   }
 
@@ -302,9 +335,10 @@ export class XRayPass extends Pass {
       this._pending.shift();
       const acc = batch.vis ? seenVis : seen;
       for (const e of list) {
+        this._pool.push(e.q);
+        if (!e.root) continue;
         const any = !!gl.getQueryParameter(e.q, gl.QUERY_RESULT);
         acc.set(e.root, (acc.get(e.root) || false) || any);
-        this._pool.push(e.q);
       }
     }
     for (const [root, v] of seen) this.hidden.set(root, v);
@@ -316,6 +350,8 @@ export class XRayPass extends Pass {
     if (gl) for (const q of [...this._pending.flatMap((b) => b.list).map((e) => e.q), ...this._pool]) gl.deleteQuery(q);
     this._pending = []; this._pool = [];
     this.material.matcap?.dispose();
+    this.orderMaterial?.matcap.dispose();
+    this.orderMaterial?.dispose();
     this.material.dispose();
     this.probeMaterial.dispose();
   }

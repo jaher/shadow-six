@@ -18,7 +18,7 @@ export function createWindFx(world, renderer = null) {
   let W = world.wind;
   const def = world.mission || {};
   const snowy = def.theater === 'snow' || (def.lighting?.snow ?? 0) > 0.3;
-  const parts = renderer && world.scene ? createWindParticles(world.scene, W.p.blow, renderer.presetName || 'high') : null;
+  const parts = renderer && world.scene ? createWindParticles(world.scene, W.p.blow, renderer.presetName || 'high', world.placement?.structures) : null;
   const stats = { puffs: 0, devils: 0, gusts: 0 };
   const s = {};
   let lastT = null, puffT = 0, devilT = 0, near = [], nearT = -99, gustOn = false;

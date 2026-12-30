@@ -1,5 +1,5 @@
 import { withActors, eachCast } from './actor-fixture.mjs';
-import {profile} from '../../src/art/facial-relief.js';
+import {profile,restEyes,animateHead} from '../../src/art/facial-relief.js';
 import {test,assert} from './lib.mjs';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -41,6 +41,40 @@ test('the face chart is linear lossless data with a verified source for every ce
   assert.deepEqual([...indices].sort((a,b)=>a-b),Array.from({length:12},(_,i)=>i));
   for (const [a,b] of [['spy','spy_disguise'],['marine','marine_diver'],['driver','driver_burns'],['grethe','grethe_aux']])
     assert.equal(studyIndex(a),studyIndex(b));
+});
+
+test('a resting face stays closed through mixer freeze, transport and zoom, after the shot arrives',()=>{
+  const face={active:true,lids:{value:0}}, u={alive:false};
+  const head={uniforms:{},vertexShader:'#include <begin_vertex>'};
+  animateHead(head,null,null,null,face.lids);
+  assert.ok(head.uniforms.restLids===face.lids);
+  // This pose is displayed upright before the visible round reaches him.
+  restEyes(face,u,.2,true);
+  assert.equal(face.lids.value,0);
+  restEyes(face,u,.08,false);
+  assert.equal(face.lids.value,.5);
+  restEyes(face,u,0,false);
+  assert.equal(face.lids.value,.5);
+  restEyes(face,u,.1,false);
+  assert.equal(face.lids.value,1);
+  Object.assign(u,{alive:true,ko:'bound',state:'carried'});
+  restEyes(face,u,1);
+  assert.equal(face.lids.value,1);
+  u.puppetOf={};
+  restEyes(face,u,.11);
+  assert.equal(face.lids.value,.5);
+  restEyes(face,u,.3);
+  assert.equal(face.lids.value,0);
+  face.active=false;
+  u.puppetOf=null;
+  restEyes(face,u,0);
+  assert.equal(face.lids.value,1);
+  const other={active:true,lids:{value:0}};
+  restEyes(other,{alive:true,ko:'stunned'},0);
+  assert.equal(other.lids.value,1);
+  restEyes(other,{alive:true},.22);
+  assert.equal(other.lids.value,0);
+  assert.equal(face.lids.value,1);
 });
 
 test('blink and jaw follow only the near face and preserve the rig and the original below it',async()=>{

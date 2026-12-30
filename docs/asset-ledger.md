@@ -933,6 +933,32 @@ Replay testing missed a player-facing blocker. A recorded solution can give an o
 
 Graphics on desktop E05 rated 3/4/5/5/6/4/3/3/—/3/6/5/4/4 and on B00 touch 4/5/5/4/3/4/4/3/—/5/7/5/5/5. Local pairs and event traces in `/workspace/graphics-proof/92-orders/` under `control`, `trialA`, `trialB`, `trialC` and `final`. Use the control with the real animation clock. No new source images or texture layers.
 
+### Lights Out • captives and rifles • pass 93
+
+The blue dashed ring in pass 92 pointed to a guard whose head could be outside the room. Repeated the actual X, J and R orders and the M00 drag. Local comparisons in `/workspace/graphics-proof/93-contact/`. `base` and `control` use d11aa1e6, `trial` is the first moving fit, `ready` is the integrated version. Use the same subfolder on each side. Desktop 1536 × 864, Fold 884 × 734 at 2× in Chromium. Both on DGX 1 Low. Measurements of visibility and contact are separate.
+
+| View and sample | Change seen or measured | Still open |
+| --- | --- | --- |
+| E05 `e05-desk-pins-2-N-ff/06-armed.png` and `10-in-motion-3.png` | At 484.05 s the man under the roof is blue. Watch him walk under the roof, then release him. The order colour goes away. Each query still respects the same control eligibility and view restrictions as the marker. | At 210° on Fold, the marker is clearer than the man. A small part can show through the wall without the full outline. |
+| E05 `e05-desk-roof-2-N-cr/cold-overhead.png` and `cold-room.png` | The keeper lies inside the walls. The chair clears the fall. Moving five cases in the magazine leaves both approaches and the door free. The orange square over the boot was a wind particle. Use the six room footprints and E01 radio roof to shelter the interiors. | The room is very dark at floor level. The wood and brick repeat. Outdoor paper cards still read flat. |
+| B00 `b00-desk-stand-2-N-cr/b00-wide.png` and `b00-ground.png` | The guard lies across the grass clear of the boots. He sits and braces to rise. Peak head step during control fell from 233 to 90 mm at 60 Hz. The right toe joint low point changed from −217 to +23 mm. | Joint measurements exclude the sole. The right foot speeds up on the return. The reversed rise and the pointing hand when cuffing still read poorly. Grass reaches his temple. |
+| B00 `b00-desk-field-2-N-cr/poses.json` in `originalW` and `swingW` | In Chromium the rifle met the Beret on frames 50 and 51 and the wearer on 53 and 54. Trial swung through the face. Roll it after the lateral move. Triangle tests on the stock against both close bodies and headgear found no intersections in frames 33–91. Minimum gaps 3.1 and 14.9 mm respectively. | The fist looks short of the intended contact. From the side, the moving barrel and forearm overlap in projection. These checks cover one filmed approach and the unshaded mesh. |
+| M00 `m00-desk-drag-2-N-cr/m00-face.4.png` and `m00-desk-dragzoom-2-N-cr/09-turn-4.png` | The eyes stay closed in transport. The issued gun stays on the ground when its owner moves. The old save format has no original position for a dead man loaded in mid-carry, so omit the missing gun in that case. | Arms still cross the pack. Changing carry mode and lowering a prone casualty can cause a visible flip. The next motion pass must check the complete release. |
+
+Stress cases are separate from the screenshots. Forced rest at 345 B00 and E01–08 spawns, 292 eligible guards, 68 body variants. 289 received a fit. E06 tug_mg and tug_sk and E08 mg_m had no fit. Seven positions still flagged in a plan view of solids, including water and elevated posts. Inspect E02 a1, E04 ws1/sb2/wt1, E06 tug_sk and E07 fk1/fk2 in 3D before accepting. In a separate flat transfer at all 68 rigs, the lowest body point went below −8 mm in 73 of 7,956 frames on the coarse mesh. The worst was 48 mm at the machine gunner's back. Belt kit can compress through the floor. A moving carrier can still intersect the legs. No class-wide clearance claim.
+
+Median of three 60-draw batches after ten warmups, Chromium readback included. B00 wide 10.4 → 10.5 ms, 362 → 361 calls, 1,877,769 → 1,877,317 triangles. E05 switch room 9.2 → 10.4 ms, 257 → 256 calls, 1,317,165 → 1,322,029 triangles and 194.81 MiB of tracked texture storage on both. E05 Fold switch 7.3 → 7.7 ms, 286 → 292 calls, +27,300 triangles, 189.24 → 189.25 MiB. The order matcap is created on first use. These are estimates of WebGL texture storage on the test machine. Total GPU and physical Fold memory remain unmeasured.
+
+Independent review in the fourteen categories in `AGENTS.md`. A dash is ungraded.
+
+| Build | Graphics | Physics and animation | Technical direction |
+| --- | --- | --- | --- |
+| Control | 4/5/5/5/4/—/3/2/—/3/6/5/—/4 | 3/4/4/4/4/2/2/2/—/2/4/4/—/3 | 3/4/4.5/4/4.5/3.5/2/1.5/—/2.5/5.5/5/6.5/3 |
+| A, braced rise | 5/5/5/5/4/—/5/4/—/5/7/5/—/5 | 4/5/4/4/4/2/5/5/—/4/6/5/—/5 | 4/4.5/4.5/4/4.5/3.5/5/4.5/—/4.5/5.5/5/—/4.5 |
+| C, roll, rest and shelter | 5/6/5/5/4/—/6/5/—/5/7/6/—/6 | 4/5/4/4/4/3/5/6/—/5/6/5/—/5 | 4/5/4.5/4.5/4.5/3.5/5.5/5.5/—/5.5/6.5/5.5/6/5.5 |
+
+Reused the `relax56`, `prone-sleeve`, `haversack-rest` and `walnut52` Higgsfield references. No new runtime art. One credit for the separate drag study in preparation, 976.33 → 975.33.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1032,6 +1058,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Moving field spring | Reuse the [steel reference](materials/sources/field-spring83.json), hand and wool studies. | 0 | 976.33 |
 
 ### Shot rotation
+
+93 returns under the roof in E05, to B00 for the fall, rise and loose rifle, then to M00 for the resting face during a drag. Follow the wrists and pelvis through a change of grip at the depot next.
 
 92 follows the keeper and bridge switch in E05, the mirrored pack, handcuffs and two different conversations in B00, and the Green Beret at the M00 depot. Check ground contact, the hands on both sides of the pack and the man behind the gatehouse wall next.
 

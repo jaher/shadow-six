@@ -686,7 +686,12 @@ export function releaseWeapons(portrait) {
 // attaching to a new root, never edit its visibility, transform or children.
 export function fitWeapon(h) {
   showSling(h);
-  const p=h.portrait, w=p.active ? h.weapon : null;
+  if (!h._looseStock) fitDisplay(h.portrait, h.portrait.active ? h.weapon : null);
+}
+
+// A dropped gun still uses the same shared near assembly and draw slot.
+// Allow its own projection to select the finish after the owner leaves.
+export function fitDisplay(p, w) {
   const prev=p.held;
   if (prev && w===prev.root) return;
   if (prev) {
@@ -712,4 +717,15 @@ export function fitWeapon(h) {
     w.geometry=mesh.geometry;
     w.material=mesh.material;
   } else w.add(mesh);
+}
+
+// If the guard was never close enough for a portrait, the gun could
+// have acquired its own display before the first close-up of his face.
+export function clearLooseStock(h) {
+  const d = h._looseStock;
+  if (!d) return;
+  fitDisplay(d.look, null);
+  if (d.look !== h.portrait) releaseWeapons(d.look);
+  d.mesh.removeFromParent();
+  h._looseStock = null;
 }

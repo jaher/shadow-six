@@ -236,6 +236,9 @@ test('R marks only reachable captives and devices, at their true click centres. 
     interactables: [{ kind: 'door', id: 'lock', x: 22, z: 19 }],
   });
   const grid = s.world.grid, door = s.get('lock');
+  const cursor = Object.assign(Object.create(CursorLayer.prototype), { hud:game.hud });
+  const body = captive.object3d;
+  assert.ok(body);
   const marks = () => {
     const found = [];
     visitOrderTargets(input, (kind, x, y) => {
@@ -245,12 +248,19 @@ test('R marks only reachable captives and devices, at their true click centres. 
       }
       found.push(kind);
     });
+    assert.deepEqual(cursor.orderRoots(), found.some(k => k !== 'device') ? [body] : []);
     return found;
   };
   key('KeyR');
   assert.deepEqual(marks(), []);
   key('Escape'); cuff(); key('KeyR');
   assert.deepEqual(marks(), ['control']);
+  cursor.mode = 'track';
+  assert.deepEqual(cursor.orderRoots(), []);
+  cursor.mode = null;
+  captive.scripted = {noXray:true};
+  assert.deepEqual(cursor.orderRoots(), []);
+  captive.scripted = null;
   const sight = grid.sightLine;
   grid.sightLine = () => false;
   assert.deepEqual(marks(), []);

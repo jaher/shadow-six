@@ -32,7 +32,7 @@ const directed = (c, p) => p?.puppetOf === c && p.alive && !p.removed && !p.hidd
 
 /** Show the selected controller's man even when his room obscures him. With R armed, mark only
  * eligible targets. At overlaps a mark must resolve to the same object as a click at its centre. */
-export function visitOrderTargets(input, visit) {
+export function visitOrderTargets(input, visit, peopleOnly = false) {
   const w = input.world, a = input.targeting;
   if (!w?.rules?.puppet || !input.canOrder || input.mode) return;
   const cam = input.game.cameraController;
@@ -41,7 +41,7 @@ export function visitOrderTargets(input, visit) {
       const p = c.puppet;
       if (!p || !c.selected || !c.alive || !directed(c, p)) continue;
       const pt = cam.worldToScreen(p.x, (p.y || 0) + 1.9, p.z);
-      if (pt.visible) visit('following', pt.x, pt.y);
+      if (pt.visible) visit('following', pt.x, pt.y, p);
     }
     return;
   }
@@ -50,7 +50,7 @@ export function visitOrderTargets(input, visit) {
   const p = c.puppet;
   const mark = (kind, e, y) => {
     const pt = cam.worldToScreen(e.x, (e.y || 0) + y, e.z);
-    if (pt.visible && input.resolveTarget(a.def, pt.x, pt.y, c) === e) visit(kind, pt.x, pt.y);
+    if (pt.visible && input.resolveTarget(a.def, pt.x, pt.y, c) === e) visit(kind, pt.x, pt.y, e);
   };
   if (!p) {
     for (const e of w.enemies) {
@@ -60,6 +60,7 @@ export function visitOrderTargets(input, visit) {
   }
   if (!directed(c, p)) return;
   mark('release', p, 0.9);
+  if (peopleOnly) return;
   for (const e of w.interactables) {
     if (e.removed || e.hidden || !a.def.pickAtPoint(c, e)) continue;
     if (inReach(w, p, e, a.def.range, true) === true) mark('device', e, e.pickHeight ?? 0.9);
@@ -396,15 +397,31 @@ export class CursorLayer {
     this.markers.push({ m, x, z, until: this.hud.clock + UI.moveMarkerTime });
   }
 
+  _showOrders() {
+    return this.hud.game.input?.world?.rules?.puppet && !this.mode && !this._lens && !this.scripted;
+  }
+
+  // Only people with a valid HUD cue participate. Recheck eligibility at draw
+  // time so a release, lost sight or new selection retires the outline immediately.
+  orderRoots() {
+    const roots = this._orderRoots ||= [];
+    roots.length = 0;
+    if (this._showOrders()) {
+      visitOrderTargets(this.hud.game.input, (_kind, _x, _y, e) => {
+        if (e.object3d && !e.scripted?.noXray) roots.push(e.object3d);
+      }, true);
+    }
+    return roots;
+  }
+
   _markers() {
     const now = this.hud.clock;
     // The E05 gatehouse obscures the keeper and his bridge switch even with the roof raised.
     // Let normal projection, LOS and picking win. These marks never intercept input.
     const pins = this.orderPins;
     let n = 0;
-    const { input } = this.hud.game;
-    if (input?.world?.rules?.puppet && !this.mode && !this._lens && !this.scripted) {
-      visitOrderTargets(input, (mark, x, y) => {
+    if (this._showOrders()) {
+      visitOrderTargets(this.hud.game.input, (mark, x, y) => {
         const elmt = pins[n] ||= el('div', 'hud-order-pin', this.hud.root);
         if (elmt.dataset.mark !== mark) elmt.dataset.mark = mark;
         elmt.style.transform = `translate(${x}px, ${y}px)`;

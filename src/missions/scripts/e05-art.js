@@ -57,7 +57,7 @@ const ROOM_LOOK = {
 };
 
 /** Furniture of the rooms (drawn into one Geo with the room's body). */
-function furnish(G, id, r, m) {
+export function furnish(G, id, r, m) {
   const sp = m.e05Spots || {};
   if (id === 'house_cmd') {
     desk(G, 42.7, 58.4, Math.PI, { w: 1.6, d: 0.8 }); // the commandant's desk; he faces the west window
@@ -82,13 +82,19 @@ function furnish(G, id, r, m) {
   } else if (id === 'keeper') {
     const sw = (m.interactables || []).find((i) => i.id === 'bridge_switch');
     if (sw) { G.box('paint', sw.x + 0.35, 1.2, sw.z, 0.25, 1.4, 0.9, 0, 0.5); G.box('signal', sw.x + 0.2, 1.65, sw.z - 0.2, 0.06, 0.35, 0.06, 0, 0.9); }
-    chair(G, 60.1, 88.9, 0);
+    chair(G, 59.31, 86.82, 0); // NW corner, clear of the switch and the keeper after release
     G.box('rubber', 61.9, 2.4, 88.2, 0.08, 0.08, 3.0, 0, 0.35);
   } else if (id === 'hoist_top' && sp.hoist) {
     hoistGear(G, sp.hoist.top[0], sp.hoist.top[1], 3.4);
   } else if (id === 'magazine') {
     if (sp.hoist) hoistGear(G, sp.hoist.bottom[0], sp.hoist.bottom[1], 3.4);
-    for (const [x, z] of [[81.2, 125.6], [81.2, 126.6], [86.8, 125.6], [86.8, 126.6], [81.2, 129.2]]) G.box('canvas', x, 0.35, z, 1.1, 0.7, 0.8, 0, 0.55 + ((x * 7 + z) % 3) * 0.06);
+    // Keep the north corners free for the two carries and the east aisle
+    // free for the return. One case rides on another between the west slits.
+    const along = Math.PI / 2;
+    for (const [x, z, rot, level = 0] of [[83.71, 125.45, 0], [84.84, 125.45, 0],
+      [80.96, 127.42, along], [80.96, 128.59, along], [80.96, 127.42, along, 1]]) {
+      G.box('canvas', x, .38 + level * .7, z, 1.1, .7, .8, rot, .55 + ((x * 7 + z + level) % 3) * .06);
+    }
   }
 }
 

@@ -36,7 +36,7 @@ import { scoped, touch, sceneBytes, disposeScene } from '../engine/scoped-assets
 import { syringeWeapon } from './syringe-prop.js';
 import { chargeWeapon } from './demolition-charge.js';
 import { poseOncePerFrame } from '../engine/pose-frame.js';
-import { fitWeapon, releaseWeapons } from './field-arms.js';
+import { fitWeapon, releaseWeapons, fitDisplay, clearLooseStock } from './field-arms.js';
 import { loadGrip } from './stock-seat.js';
 import { clearHeadCache } from './head-form.js';
 import { projectedBand, showPortrait, portraitReady } from './portrait.js';
@@ -621,6 +621,18 @@ export function createRealHumanoid(opts = {}) {
     // Same materials as the flight close-up, on native LOD0.
     _portraitPreview(on) { if (st.band !== 160) showPortrait(cur, R.id, on, view.snow, view.dust, true); },
     _view(camera, focal) {
+      const loose = cur?._looseStock;
+      if (loose?.mesh.visible) {
+        const pos = _sph.center.setFromMatrixPosition(loose.mesh.matrixWorld);
+        _sph.radius = 1;
+        const e = focal && camera.matrixWorldInverse.elements;
+        const seen = focal && (!view.frustum || view.frustum.intersectsSphere(_sph));
+        const distance = seen && -(e[2]*pos.x + e[6]*pos.y + e[10]*pos.z + e[14]);
+        const previous = loose.look.held ? 160 : 18;
+        const next = seen ? projectedBand(distance, focal, previous) : 18;
+        const near = flightBand(next, previous, camera?.userData?.flightTarget, root.id) === 160;
+        if (near !== !!loose.look.held) fitDisplay(loose.look, near ? loose.mesh : null);
+      }
       let band, depth;
       if (focal) {
         // A seated figure is in its socket's frame. Its local coordinates
@@ -713,6 +725,7 @@ export function createRealHumanoid(opts = {}) {
           if (!m.userData.sharedGeometry) m.geometry.dispose();
           m.material.dispose();
         }
+        clearLooseStock(h);
         releaseWeapons(h.portrait);
         if (h._kitBatched) unregisterKit(h._kitBatched);
         if (h.mixer) { h.mixer.stopAllAction(); h.mixer.uncacheRoot(h.object); }

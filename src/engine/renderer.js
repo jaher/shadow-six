@@ -296,6 +296,7 @@ export class Renderer {
     this.postHooks = { afterWorld: [], afterAO: [], fx: [] };
     /** X-ray silhouettes (design-spec §2.4): () => Object3D[] of friendly units to reveal behind occluders. */
     this.xrayTargets = null;
+    this.xrayOrders = null;
     this.xrayOptions = { ...(CONFIG.render.xray || {}) };
     /** Current display-referred grade: { id, texture: Data3DTexture, size } (see setLUT). */
     this.lut = null;
@@ -416,6 +417,7 @@ export class Renderer {
     const xo = this.xrayOptions;
     if (p.xray && xo.enabled !== false) {
       passes.xray = new XRayPass(this.scene, this.camera, () => this.xrayTargets?.() || [], xo, this.decalScene);
+      passes.xray.getOrders = () => this.xrayOrders?.();
       composer.addPass(passes.xray);
     }
     if (p.ao) {
