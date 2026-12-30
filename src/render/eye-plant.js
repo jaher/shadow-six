@@ -3,6 +3,7 @@
 // Nothing in this module advances, cancels or creates an order.
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import { DECOY_PALM, decoyPose, decoyTransfer } from './eye-decoy.js';
+import { liftAge } from '../art/trap-stroke.js';
 import { TRAP_CONTACT, trapTransfer, trapPose, lowerTrap } from './eye-trap.js';
 import { chargeProp } from '../art/unit-anim-map.js';
 import { placementPose, placementEye } from './eye-placement.js';
@@ -37,6 +38,7 @@ export class PlantGesture {
     this.pose = spot();
     this.contact = spot();
     this.goal = new Vector3();
+    this.withdraw = new Vector3();
     this.clear();
   }
   clear() {
@@ -131,7 +133,7 @@ export class PlantGesture {
           this.passed = !!this.bomb?.taken;
         }
       }
-      const elapsed = Math.max(0, now-this.returned);
+      const elapsed = this.record?.press ? liftAge(this.record,now) : Math.max(0, now-this.returned);
       const release = this.passed && !this.pick;
       const transfer = this.record && this.pick && this.passed;
       const lifting = transfer && this.item==='trap';

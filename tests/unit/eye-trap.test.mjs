@@ -1,17 +1,14 @@
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Box3, Group, MathUtils, Matrix4, PerspectiveCamera, Quaternion, ShaderLib, Vector3 } from 'three';
 import { MeshBVH } from '../../vendor/three-mesh-bvh/index.module.js';
-import { GLTFLoader } from '../../src/engine/glb-gzip.js';
-import { unpackAssembly } from '../../src/art/sight-bake.js';
-import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
 import { releaseEyePart } from '../../src/art/eye-props.js';
 import { makeBearTrap } from '../../src/art/bear-trap.js';
 import { FieldCarry } from '../../src/render/field-eye.js';
 import { PlantGesture } from '../../src/render/eye-plant.js';
 import { placementEye } from '../../src/render/eye-placement.js';
-import { lowerTrap, prepareTrap, trapTransfer, recordTrap, trapPose, seatTrap, maskTrap, unmaskTrap,
+import { lowerTrap, trapTransfer, recordTrap, trapPose, seatTrap, maskTrap, unmaskTrap,
   TRAP_CONTACT, TRAP_PALM } from '../../src/render/eye-trap.js';
 import { makeSim } from './abilsim.mjs';
+import { loadTrapGrip as load, poseHand } from './trap-grip.mjs';
 import { gripShape } from './grip-shape.mjs';
 import { test, assert, near } from './lib.mjs';
 
@@ -28,15 +25,7 @@ function scene() {
   return {sim,unit,order,point};
 }
 
-async function load(bare=false) {
-  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  loader.register(()=>({name:'geometry-only',loadTexture:()=>Promise.resolve(null)}));
-  const data=readGlbArrayBuffer(new URL('../../assets/characters/weapons/eye-time_bomb.glb',import.meta.url));
-  const {hands,gun,landmarks}=unpackAssembly(await loader.parseAsync(data,''));
-  const part={};
-  prepareTrap(part,hands,gun,landmarks,bare);
-  return part;
-}
+const S=MathUtils.smoothstep;
 
 test('Trap ownership follows the real event, including a cancelled hand, skipped draws and an older trap',()=>{
   const {sim,unit,order,point}=scene();
@@ -162,97 +151,52 @@ test('Both approaches recover the same body and ground cover without a transform
   assert.equal(steelDisposed,0);
 });
 
-// Independent, millimetre-space evaluation of the vertex shader. Use
-// circular radii here instead of the shader's small-angle form.
-const S=MathUtils.smoothstep;
-function poseHand(rest,normal,positions,normals,settle,jaw,guide,leaf) {
-  for (const sign of [-1,1]) {
-    const push=Math.max(0,sign*(guide?.w || 0));
-    const touch=settle.x,open=MathUtils.lerp(settle.y,.72,push),away=settle.z*(1-push);
-    const relax=S(open,.22,.66), palm=relax*(1-push), roll=.925*relax-.31*palm;
-    const peel=S(open,.72,1), bend=1-S(open,.03,.60);
-    const rotate=(y,z,a)=>[y*Math.cos(a)-z*Math.sin(a),y*Math.sin(a)+z*Math.cos(a)];
-    const wrist=(y,z,a=roll)=>{
-      if (!a || z>=5) return [y,z];
-      const h=Math.min(43,5-z), pivot=27+43/a;
-      const [v,w]=rotate(y-pivot,z-5+h,h*a/43);
-      return [v+pivot,w+5];
-    };
-    const [wy,wz]=wrist(40,-93);
-    for (let i=0;i<positions.count;i++) {
-      const px=rest.getX(i),py=rest.getY(i),pz=rest.getZ(i);
-      const side=Math.sign(px), pull=away-side*.52*away*(1-away);
-      if (side!==sign) continue;
-      const arm=(Math.abs(px)-116)*.39-(py+40)*.37-(pz+93)*.84;
-      const span=guide ? Math.hypot(guide.x,guide.z) : 0;
-      const stroke=push*S(span,35,340);
-      const hover=Math.max(0,-side*(guide?.w || 0))*Math.min(9,.22*span);
-      const carry=.12*stroke*(1-S(arm,45,180));
-      const hinge=S(arm,-28,45)*(.23*touch-.10*pull-.445*roll-carry)-(.27+.34*roll)*S(arm,20,260);
-      const tail=S(arm,65,350);
-      const tilt=roll+.21*palm*MathUtils.clamp((py+20)/58,0,1);
-      const heel=tilt*MathUtils.clamp((5-pz)/43,0,1);
-      let across=side*px, web=py;
-      const h=MathUtils.clamp(py+8,0,35), joint=.28*palm*h/35;
-      if (joint>0) {
-        const pivot=132-35/(.28*palm);
-        [across,web]=rotate(across-pivot,py+8-h,joint);
-        across+=pivot;
-        web-=8;
+test('The heap stays pressed until the hands withdraw, including short placements',async()=>{
+  const part=await load();
+  try {
+    for (const drag of [0,.53,1]) {
+      const {unit,sim,order}=scene();
+      const g=new PlantGesture(), hand={unit,eye:1,yaw:.35};
+      const event=order('trap');
+      // The short reach opens both palms before the world owns the iron.
+      // Match the ground compression retained by the kneeling character.
+      let previous=0;
+      for (let tick=1;tick<=84;tick++) {
+        sim.step();
+        g.sample(hand);
+        g.drag=drag;
+        seatTrap(part,g,unit);
+        if (tick<54) continue;
+        let depth;
+        if (!event.passed) {
+          const mound=part.trap.userData.cover;
+          depth=mound.visible ? mound.scale.y : 0;
+        } else {
+          const live=event.entity.object3d.userData.cover;
+          const applied=tick<65 ? .26 : 1;
+          live.scale.y=applied;
+          try {
+            maskTrap(g);
+            depth=live.scale.y;
+          } finally { unmaskTrap(); }
+          near(live.scale.y,applied);
+        }
+        if (tick>=59) assert.ok(depth>=previous-1e-6,'second press at tick '+tick);
+        if (tick<=60) assert.ok(depth<=.261,'covered the bar before handoff at '+tick);
+        previous=depth;
       }
-      let x=side*(428-across+8*peel-38*pull+34*tail);
-      let y=-web,z=pz,angle=0;
-      if (z>14 && bend) {
-        const d=z-14,arc=Math.min(d,61*(1-.5*S(jaw,0,.17)));
-        const radius=61/Math.PI*(1/bend-1);
-        angle=Math.PI*arc*bend/61;
-        [y,z]=rotate(y+1.7*bend*S(z,14,28)+radius,d-arc,angle);
-        y-=radius;
-        z+=14;
-      }
-      if (pz< -17) z+=4.25*S(py,-12,7)*(1-relax);
-      [y,z]=wrist(y,z,tilt);
-      [y,z]=rotate(y-wy,z-wz,hinge);
-      y+=wy+48*peel+96*pull+hover;
-      z+=wz-32*peel-395*pull-(112+42*roll)*tail;
-      const turn=side*(.71*stroke+.31*palm)*(1-.49*tail);
-      if (turn || push) {
-        const draw=stroke*(1-S(arm,135,265)), sleeve=S(arm,30,161), cuff=S(-pz,46,138);
-        z-=draw*(58*sleeve+28*cuff);
-        y-=draw*(33*sleeve+8*cuff);
-        [x,z]=rotate(x-side*313,z,turn);
-        x+=side*313;
-      }
-      const angleY=push*(leaf?.x || 0);
-      [x,z]=rotate(x-313*side,z+8.5,-angleY);
-      const hingeX=side*(157-push*(leaf?.y || 0));
-      [x,y]=rotate(x-hingeX,y-1.6,-side*.125*jaw);
-      [x,z]=rotate(x+hingeX,z,angleY);
-      x+=313*side;
-      z-=8.5;
-      y+=1.6;
-      if (push) {
-        const k=push*(1-(.325+.214*S(guide.z,650,910))*tail);
-        const drop=MathUtils.clamp(.32*guide.z,0,184)*S(arm,220,350);
-        x+=k*guide.x;
-        y+=push*(guide.y-drop);
-        z+=k*guide.z;
-      }
-      positions.setXYZ(i,x,y,z);
-      const [ux0,uy0]=rotate(-normal.getX(i),-normal.getY(i),joint*side);
-      const [ny,nz]=rotate(uy0,normal.getZ(i),angle+heel+hinge);
-      const [dx,dz]=rotate(ux0,nz,turn-angleY);
-      const [ux,uy]=rotate(dx,ny,-side*.125*jaw);
-      const [nx,turned]=rotate(ux,dz,angleY);
-      normals.setXYZ(i,nx,uy,turned);
+      near(previous,1);
     }
+  } finally {
+    releaseEyePart(part.gloves);
+    releaseEyePart(part.weapon);
   }
-}
+});
 
 // M13 at the end of a broadside reach in a crawl. Use the actual
 // finger, cuff and thumb surfaces in both hands. The previous pose
 // cleared the steel but made the wrist and thumb fold away together.
-function checkOpening(label,rest,cloth,position) {
+function checkOpening(label,rest,cloth,position,open,jaw) {
   for (const sign of [-1,1]) {
     const centre=(include,garment=false)=>{
       const q=new Vector3();
@@ -278,6 +222,18 @@ function checkOpening(label,rest,cloth,position) {
     },true);
     const bend=knuckles.clone().sub(tip).angleTo(cuff.clone().sub(knuckles))*180/Math.PI;
     const pad=thumb.sub(base);
+    // A single straight fan can clear the teeth but leave all four
+    // fingertips hanging in the air as the palm comes off the leaf.
+    // Measure the two open states in the actual skin, in millimetres.
+    if (!jaw && (open===.72 || open===1)) {
+      for (const [a,b,last] of [[58,82,65],[82,110,93],[110,136,100],[136,160,86]]) {
+        const tip=centre((x,y,z)=>x>=a && x<b && z>last);
+        const root=centre((x,y,z)=>x>=a && x<b && z>29 && z<36);
+        const drop=root.y-tip.y;
+        assert.ok(open===1 ? drop>17 && drop<38 : drop>3 && drop<15,
+          label+' pad height '+a+' '+drop);
+      }
+    }
     assert.ok(bend<45,label+' folded wrist '+sign+' '+bend);
     assert.ok(Math.abs(pad.z)<16 && pad.length()>33 && pad.length()<42,
       label+' thumb deflection '+sign+' '+pad.toArray());
@@ -290,6 +246,7 @@ test('The real two-hand bake bears the spring tops and clears the jaw, chain, te
   gloves.material.onBeforeCompile(shader);
   assert.equal(shader.uniforms.settle.value,part.palms);
   assert.equal(shader.uniforms.jaw,part.jaw);
+  assert.equal(shader.uniforms.tuck,part.tuck);
   assert.equal(shader.uniforms.guide.value,part.guide);
   assert.ok(shader.vertexShader.includes('trapTurn(heel+twist)'));
   const geo=gloves.geometry, {position,normal,cloth}=geo.attributes;
@@ -297,14 +254,15 @@ test('The real two-hand bake bears the spring tops and clears the jaw, chain, te
   const bvh=new MeshBVH(geo,{indirect:true});
   weapon.traverse(o=>{ if (o.isMesh) o.geometry.boundsTree=new MeshBVH(o.geometry,{indirect:true}); });
   try {
-    for (const jaw of [0,.12,1]) for (const open of [0,.32,.55,.72,.85,1]) {
-      const label='opening '+open+', jaw '+jaw;
+    for (const jaw of [0,.12,1]) for (const open of [0,.32,.55,.72,.85,1])
+      for (const tuck of (jaw && open<=TRAP_CONTACT ? [-1,0,1] : [0])) {
+      const label='opening '+open+', jaw '+jaw+', elbow '+tuck;
       const g={item:'trap',touch:1,pick:true,bomb:{jaw},carrying:true,open,pose:new Group()};
       g.pose.rotation.y=1.2;
       const lift=seatTrap(part,g);
-      poseHand(rest,normal,position,shade,part.palms,jaw);
+      poseHand(rest,normal,position,shade,part.palms,jaw,null,null,tuck);
       gripShape(label,geo.index.array,position,cloth,shade);
-      if (open>=.55) checkOpening(label,rest,cloth,position);
+      if (open>=.55) checkOpening(label,rest,cloth,position,open,jaw);
       const nearest=[Infinity,Infinity];
       let floor=Infinity;
       for (let i=0;i<position.count;i++) {
@@ -427,6 +385,28 @@ test('Trap hardware uses the same buffers on the ground and in hand, with indepe
   near(b.userData.jaws[0].rotation.x,0);
   assert.notEqual(a.userData.links,b.userData.links);
   for(const o of [a,b]) o.userData.cover.userData.mat.dispose();
+});
+
+test('The scuffed soil follows the bar through a rotated, compressed eye handoff',()=>{
+  const trap=makeBearTrap({compact:true,heading:-1.21,theater:'snow'});
+  const {cover,frame}=trap.userData;
+  const mat=cover.userData.mat;
+  const shader={...ShaderLib.standard,uniforms:{}};
+  try {
+    mat.onBeforeCompile(shader);
+    const bed=shader.uniforms.barSpace.value;
+    for (const turn of [0,1.57,-2.33]) {
+      trap.rotation.set(.18,-2,.14);
+      cover.position.set(.05,-.004,.011);
+      cover.rotation.y=turn;
+      cover.scale.set(.78,.232,.78);
+      trap.updateMatrixWorld(true);
+      mat.onBeforeRender();
+      const mark=new Vector3(-.246,.031,.036);
+      const steel=frame.worldToLocal(cover.localToWorld(mark.clone()));
+      near(mark.applyMatrix4(bed).distanceTo(steel),0);
+    }
+  } finally { mat.dispose(); }
 });
 
 test('The upper springs rise above ground and stay joined at both ends through the snap',()=>{

@@ -236,6 +236,63 @@ test('shoulder GTAO uses current world depth and returns the normal pass to its 
   pass.dispose();
 });
 
+test('Trap support follows the planted palm on a slope and clears the frame on lift', async () => {
+  const { ContactShadows } = await import('../../src/render/contact-shadows.js');
+  const shadow = new ContactShadows();
+  const bone = (x,y,z) => ({matrixWorld:new THREE.Matrix4().makeTranslation(x,y,z)});
+  const bones = {hand_l:bone(.4,.054,.5),middle_03_l:bone(.4,.066,.67)};
+  const model = {real:{inner:{bones}}, _trapWork:{low:true,weight:1}};
+  const op = {object3d:new THREE.Group(), alive:true, heading:0, isLow:true, model};
+  const world = {commandos:[op], enemies:[], vehicles:[], groundY:(x,z)=>.08*z-.03*x};
+  shadow.update(world,op,0);
+  assert.equal(shadow.count,1);
+  shadow.update(world,op,1);
+  assert.equal(shadow.count,2);
+  const mat = new THREE.Matrix4();
+  shadow.getMatrixAt(0,mat);
+  near(mat.elements[1]/mat.elements[2],.08);
+  near(mat.elements[9]/mat.elements[8],-.03);
+  const press = shadow.geometry.attributes.opacity.getX(0);
+  assert.ok(press>.7);
+  model._trapWork.weight=.5;
+  shadow.update(world,op,1);
+  near(shadow.geometry.attributes.opacity.getX(0),.5*press);
+  shadow.update(world,op,1,{bend:1});
+  assert.equal(shadow.count,1);
+  world.groundY=(x,z)=>z<.52?-.24:0;
+  shadow.update(world,op,1);
+  assert.equal(shadow.count,1);
+  world.groundY=()=>0;
+  bones.middle_03_l=bone(.4,.45,.67);
+  shadow.update(world,op,1);
+  assert.equal(shadow.count,1);
+});
+
+test('The late spring shadow eases out with the guard’s recovering leg',async()=>{
+  const {ContactShadows}=await import('../../src/render/contact-shadows.js');
+  const shade=new ContactShadows();
+  const bone=x=>({matrixWorld:new THREE.Matrix4().makeTranslation(x,.079,0)});
+  const bones={foot_r:bone(0),ball_r:bone(.155)};
+  const model={real:{inner:{bones}},_trapRest:{death:4}};
+  const guard={object3d:new THREE.Group(),alive:false,model,state:'dead'};
+  const hero={object3d:new THREE.Group()};
+  const world={time:4.95,commandos:[],enemies:[guard],vehicles:[],groundY:()=>0};
+  shade.update(world,hero);
+  assert.equal(shade.count,0);
+  world.time=5.23;
+  shade.update(world,hero);
+  assert.equal(shade.count,1);
+  const full=shade.geometry.attributes.opacity.getX(0);
+  assert.ok(full>.7);
+  model._trapRest.off=1.23;
+  world.time+=.08;
+  shade.update(world,hero);
+  near(shade.geometry.attributes.opacity.getX(0),.5*full);
+  model._trapRest={recoil:{}};
+  shade.update(world,hero);
+  assert.equal(shade.count,0);
+});
+
 test('boot contacts follow the posed sole and fade on lift, without showing hidden soldiers', async () => {
   const { ContactShadows } = await import('../../src/render/contact-shadows.js');
   const shadows = new ContactShadows();

@@ -7,7 +7,7 @@ import { makeBearTrap, hangTrap } from '../art/bear-trap.js';
 import { fitTrapPads, trapHands } from '../art/trap-pads.js';
 import { forearm } from '../art/bare-grip.js';
 import { displaySightHands } from '../art/sight-hands.js';
-
+import { carriedJaw, drawStart, heldReach, heldStroke, liftAge } from '../art/trap-stroke.js';
 export { trapTransfer, trapPose, recordTrap } from '../art/trap-transfer.js';
 
 const {smoothstep:ease, lerp}=MathUtils;
@@ -42,6 +42,17 @@ export function lowerTrap(g,lens,arm,root,pitch,low,reach) {
   g.low=low;
   g.workPitch=Math.atan2(y-p.y-.065,Math.max(.10,Math.hypot(dx,dz)));
   lens.lerp(g.goal,k);
+  // As soon as the captured boot clears the pan, rock back with
+  // the spring, before the falling shin can drop on the chain.
+  // The slide already accounts for any reach lost to a pinned lens.
+  if (g.pick && g.carrying && g.record?.press) {
+    const age=liftAge(g.record,arm.poseTime ?? arm.unit.world.time);
+    const dx=root.x-p.x, dz=root.z-p.z, d=Math.hypot(dx,dz);
+    const back=heldReach(low)+g.slide;
+    const pull=d>back ? (1-back/d)*drawStart(age,g.record) : 0;
+    g.withdraw.set(dx*pull,0,dz*pull);
+    lens.addScaledVector(g.withdraw,k);
+  } else g.withdraw?.set(0,0,0);
   return lerp(pitch,g.workPitch,k);
 }
 
@@ -76,12 +87,12 @@ function press(open,jaw) {
 }
 let masked=null, previous=1, carry=null;
 
-// The guiding palm stays on the spring until its slide finishes.
-// Let the loose ground settle with that hand even after ownership
-// has passed to the stationary copy.
+// Fingers uncurl before the wrist unloads, even on a short reach.
+// Drive both copies from the departing palm. Otherwise the snow can
+// rise through the iron, collapse on handoff, then rise a second time.
 function pressure(g,open,jaw) {
-  const held=g && !g.pick ? ease(g.drag || 0,.78,1)*(1-(g.away || 0)) : 0;
-  return press(Math.min(open,lerp(1,TRAP_CONTACT,held)),jaw);
+  const released=g?.pick ? 1 : g?.away ?? 1;
+  return press(Math.min(open,lerp(TRAP_CONTACT,1,released)),jaw);
 }
 
 // Only for a single-pane draw of the active placement. Restore in finally,
@@ -127,7 +138,9 @@ function gripProgress(g) {
 }
 export function seatTrap(part,g,unit) {
   const root=part.trap, u=root.userData;
-  const jaw=g?.pick ? g.bomb?.jaw || 0 : 0;
+  const press=g?.record?.press;
+  const time=press ? (unit?.world?.time ?? g.record.at) : 0;
+  const jaw=press ? carriedJaw(g.record,time) : g?.pick ? g.bomb?.jaw || 0 : 0;
   const touch=part.reach=gripProgress(g);
   const t=Math.max(g?.open || 0,g?.pick && !g.carrying ? TRAP_CONTACT : 0);
   const drag=g?.drag || 0;
@@ -148,7 +161,21 @@ export function seatTrap(part,g,unit) {
   part.leaf.set(0,0);
   root.position.copy(TRAP_PALM);
   part.jaw.value=jaw;
-  if (jaw!==u.sprung) u.setSprung(jaw);
+  // A broadside pickup can put the far elbow in the falling man's
+  // stride. Steer the sleeve inwards while the palm bears on the
+  // spring. Work in the grip frame so taking either end mirrors it.
+  const victim=g?.pick && g.bomb?.victim;
+  const age=victim ? (unit?.world?.time ?? 0)-victim.deathTime : 0;
+  let tuck=0;
+  if (age>0 && age<.78) {
+    centre.set(-Math.cos(victim.heading),0,-Math.sin(victim.heading))
+      .applyQuaternion(target.copy(g.pose.quaternion).invert());
+    if (g.flip) centre.negate();
+    tuck=Math.sign(centre.x)*ease(Math.abs(centre.x),.14,.55)*ease(-centre.z,.13,.55)
+      *ease(age,.055,.242)*(1-ease(age,.555,.78));
+  }
+  if (part.tuck) part.tuck.value=tuck;
+  heldStroke(u,jaw,g?.record,time);
   part.weapon.visible=g ? g.carrying : true;
   part.weapon.rotation.set(0,g?.flip ? Math.PI : 0,0);
   part.weapon.position.set(0,0,g?.flip ? 2*TRAP_PALM.z : 0);
@@ -208,6 +235,9 @@ export function braceTrap(eye,part,arm,camera) {
   if (k) {
     const cross=g.pick ? k*k*ease(k,.38,.88) : k*k;
     start.lerp(g.pose.position,cross);
+    // Both hands and the bar travel with the pull. Only the motion
+    // not already supplied by the camera belongs in this blend.
+    if (g.withdraw) start.addScaledVector(g.withdraw,cross);
     if (g.slide) {
       shove.subVectors(g.goal,g.pose.position);
       shove.y=0;

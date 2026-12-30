@@ -2,7 +2,7 @@
 // the cold rivets. Take the coordinates in the open tool, before its two
 // sets of moving parts are regrouped for the eye pass. They then stay
 // fixed through folding, carry, ground handoff and back again.
-import { Float32BufferAttribute, Int8BufferAttribute, Vector3 } from 'three';
+import { Float32BufferAttribute, Int8BufferAttribute, Matrix4, Vector3 } from 'three';
 import { fibreMap, fibreShader } from './fibre-map.js';
 
 export function markTrap(root) {
@@ -108,19 +108,36 @@ const soil=/* glsl */`
   // the actual ground and discard the buried skirt in both passes.
   float root=(1.-smoothstep(.36,.96,d+.36*(rub.b-.52)))*smoothstep(-.001,.012,p.y);
   float scatter=.37+1.33*(grit.b-.46)+1.22*(rub.b-.5);
-  diffuseColor.a*=clamp(root*(.84+.71*scatter),0.,.91);
+  // Snow packs against the sides of the bar before spilling over
+  // the top. Ease through the last few millimetres. A plain depth
+  // test leaves a sharp triangular cut wherever the surfaces meet.
+  float side=abs(pressed.z);
+  float leaf=smoothstep(.162,.202,abs(pressed.x));
+  float metal=1.-smoothstep(.011,.027,side-.010*leaf);
+  float lip=.018+.003*leaf;
+  float fill=smoothstep(lip,lip+.009,pressed.y+clamp(.004*scatter,-.004,.004)-.002);
+  diffuseColor.a*=clamp(root*(.84+.71*scatter),0.,.91)*mix(1.,fill,metal);
   diffuseColor.rgb*=dust*(1.-.24*foot-halo-.07*root);
   roughnessFactor=clamp(roughnessFactor+.3*(grit.b-.5),.62,1.);
   normal=bumped(normal,-vViewPosition,.0022*rub.b+.00165*grit.b+.00055*grit.a);`;
 
-export function finishTrap(mat,earth=false) {
-  mat.customProgramCacheKey=()=>earth ? 'trap-loam' : 'trap-blue';
+export function finishTrap(mat,cover,body) {
+  // Fit the scuff in the frame of the moving bar. The mound stays
+  // aligned to the ground while the eye model pivots about the loaded
+  // palm. Its compression and yaw must carry through the handoff.
+  const bed=cover && new Matrix4();
+  if (bed) mat.onBeforeRender=()=>bed.copy(body.matrix).invert().multiply(cover.matrix);
+  mat.customProgramCacheKey=()=>bed ? 'trap-loam' : 'trap-blue';
   mat.onBeforeCompile=s=>{
     s.uniforms.fibreMap={value:fibreMap()};
-    const v='varying vec4 springMark; varying vec4 grainDir;\n';
-    s.vertexShader='attribute vec4 patina; attribute vec4 grainAxis;\n'+v+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nspringMark=patina;grainDir=grainAxis;');
+    if (bed) s.uniforms.barSpace={value:bed};
+    const v='varying vec4 springMark; varying vec4 grainDir;\n'+(bed?'varying vec3 pressed;\n':'');
+    const coords=bed?'pressed=(barSpace*vec4(patina.xyz,1.)).xyz;':'';
+    s.vertexShader='attribute vec4 patina; attribute vec4 grainAxis;\n'+v+
+      (bed?'uniform mat4 barSpace;\n':'')+
+      s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nspringMark=patina;grainDir=grainAxis;'+coords);
     s.fragmentShader=v+fibreShader+s.fragmentShader.replace('#include <normal_fragment_maps>',
-      '#include <normal_fragment_maps>\n'+(earth ? soil : steel));
+      '#include <normal_fragment_maps>\n'+(bed ? soil : steel));
   };
 }

@@ -3,6 +3,8 @@
 // Keep the adjustment local to the rendered skeleton.
 import {MathUtils, Matrix4, Quaternion, Vector3} from 'three';
 import {wpos, wquat, rotWorld} from './characters/commandos_a/ca_ik.js';
+import {restBoots,prepareRest} from './trap-rest.js';
+import {STROKE, TAKEUP, closingJaw} from './trap-stroke.js';
 import {trapTilt} from './trap-seat.js';
 import {deviceGroundY} from './device-ground.js';
 
@@ -25,6 +27,7 @@ function rise(trap,foot,ball,scale,base,angle,sweep=0,low=Infinity) {
   const crown=.078+.158*S(angle,0,.56);
   normal.copy(U);
   if (trap.object3d) normal.applyQuaternion(trap.object3d.quaternion);
+  else if (trap.tilt) normal.applyQuaternion(trap.tilt);
   let support=0;
   for(let i=0;i<=5;i++) {
     const t=(1+2*f)*i/5-f;
@@ -140,9 +143,6 @@ function loadedGap(m,side,centre,jaw,flat) {
   return Number.isFinite(low) ? clamp(low-.0031,-.002,.006) : 0;
 }
 
-// Free stroke after the heel has cleared the teeth. Both shape and
-// cue use the same actuator time and short initial take-up.
-const STROKE=.107, TAKEUP=.01;
 
 export function catchBoot({trap,victim}) {
   const m=victim?.model,b=m?.real?.inner?.bones;
@@ -211,8 +211,9 @@ export function catchBoot({trap,victim}) {
   // boot even if a frame skips over the first third of the stroke.
   const stroke=(.33-limit-TAKEUP)/(1-limit-TAKEUP);
   const snapAge=latch+STROKE*(.5-Math.sin(Math.asin(1-2*stroke)/3));
+  m._trapRest=null;
   m._caught={trap,from:a,fromQ,arc,land,flat:tilt.invert(),side,other,dir,across,centre,goal,q,hold,brace,plant,back,backFoot,rearQ,roll,rearRoll,scale,
-    release,latch,snapAge,limit,reach:reach(b,side)};
+    release,latch,snapAge,limit,reach:reach(b,side),leadUp:0,rearUp:0,heelLift:0};
 }
 
 // The characters vary in breadth separately from height. Solve under
@@ -246,31 +247,48 @@ function poseLeg(m,b,side,p,pole,weight,flat) {
   foot.updateMatrixWorld(true);
 }
 
+const DROP=.16;
+
 // In a sideways fall either boot can swing across the upright jaw.
 // Check after the turn of the calf and lead the rise of the teeth
 // so the trailing heel lifts gradually on an oblique approach.
 function clearRim(m,s,b,t) {
+  const seat=s.trap || s.seat;
+  if (!s.trap && t>s.off) {
+    const weight=1-S(t,s.off,s.off+DROP);
+    for (const side of [s.side,s.other]) {
+      const lift=(side===s.side?s.leadUp:s.rearUp)*weight;
+      if (lift>.001) {
+        const ankle=wpos(b['foot_'+side]);
+        ankle.y+=lift;
+        poseLeg(m,b,side,ankle,wpos(b['calf_'+side]),0);
+      }
+    }
+    return;
+  }
   const sweep=S(t,.282,.42)*(1-S(t,.42,.61));
   const guard=1-S(t,.993,1.064);
-  const height=Math.max(s.trap.object3d.userData.sprung,S(t,.25,.481));
+  const height=Math.max(s.trap ? s.trap.object3d.userData.sprung : closingJaw(s,t),S(t,.25,.481));
   for (const side of [s.side,s.other]) {
     const f=side===s.side ? S(t,.41,.51) : S(t,.257,.30);
     if (!f) continue;
     const ankle=wpos(b['foot_'+side]), ball=wpos(b['ball_'+side]);
-    let need=rise(s.trap,ankle,ball,s.scale,s.centre.y,height,sweep);
+    let need=rise(seat,ankle,ball,s.scale,s.centre.y,height,sweep);
     if (side===s.other && t<.53) {
       const tip=b['ball_leaf_'+side];
       const low=tip ? Math.min(ankle.y-.09*s.scale,ball.y-.03*s.scale,wpos(tip).y-.025*s.scale):Infinity;
-      const full=rise(s.trap,ankle,ball,s.scale,s.centre.y,height,sweep,low);
+      const full=rise(seat,ankle,ball,s.scale,s.centre.y,height,sweep,low);
       need+=(full-need)*(1-S(t,.43,.53));
     }
     // The last backswing points the toe across the rim. Lead the
     // clearance by one boot width to keep the heel on a smooth arc.
     if (t>.82) {
-      const approach=rise(s.trap,ankle,ball,s.scale,s.centre.y,height,2.5);
+      const approach=rise(seat,ankle,ball,s.scale,s.centre.y,height,2.5);
       need=Math.max(need,.48*approach*S(t,.82,.92));
     }
     const lift=need*f*guard;
+    if(side===s.side)s.leadUp=lift;
+    else s.rearUp=lift;
     if (lift>.001) {
       ankle.y+=lift;
       poseLeg(m,b,side,ankle,wpos(b['calf_'+side]),0);
@@ -279,29 +297,50 @@ function clearRim(m,s,b,t) {
 }
 
 export function trapStep(m,u) {
-  const s=m._caught,{trap,side,other,dir,across,centre,goal,q,hold}=s;
-  const t=Math.max(0,u.world.time-u.deathTime);
-  if(t>=1.064||!trap.alive||trap.removed||u._rd||u.carriedBy||m._rdLast?.live||
-     u.state!=='dead'||u.bodyPose||u.vehicle) {
+  const t=Math.max(0,(u.world?.time??u.deathTime)-u.deathTime);
+  const s=m._caught||m._trapRest?.recoil;
+  if (!s)return restBoots(m,u,null,t,profile);
+  // A hand order already in progress can take the trap back while
+  // the man is still recoiling. Keep only his own movement through
+  // the return to the fall clip. Remember the plane until the boot
+  // clears and the Sapper draws the chain clear of the trailing toe.
+  if (s.trap?.victim===u&&(s.trap.removed||!s.trap.alive)&&t<1.064) {
+    m._caught=null;
+    const {x,z,trapHeading}=s.trap;
+    s.seat={x,z,trapHeading,tilt:s.flat.clone().invert()};
+    s.freed=t;
+    s.trap=null;
+    s.off=Math.max(t,s.latch+STROKE+.19);
+    m._trapRest={recoil:s,death:u.deathTime};
+  }
+  const {trap,side,other,dir,across,centre,goal,q,hold}=s;
+  const done=trap ? t>=1.064||!trap.alive||trap.removed :
+    t>=Math.max(.71,s.off+DROP)||u.deathTime!==m._trapRest.death;
+  if(done||!u.world||u.removed||u.alive||u.hiddenBody||u.underwater||u.swimming||m._carryOn||
+     u._rd||u.carriedBy||m._rdLast?.live||u.state!=='dead'||u.bodyPose||u.vehicle) {
+    if(!trap){m._trapRest=null;return true;}
     m._caught=null;
     if (!trap.removed)trap.object3d?.userData.setSprung(trap.jaw);
-    return false;
+    return (t>=.96||!!m._trapRest)&&restBoots(m,u,trap,t,profile);
   }
   const b=m.real.inner.bones;
   if (t>=.71) {
     // A skipped render interval can jump straight from pressure
     // to the settled pose. Never leave a half-open visible jaw.
+    if (!trap){clearRim(m,s,b,t);return true;}
     if (trap.object3d.userData.sprung!==trap.jaw) trap.object3d.userData.setSprung(trap.jaw);
     clearRim(m,s,b,t);
+    if (t>.96) restBoots(m,u,trap,t,profile);
+    else if (trap.victim===u) prepareRest(trap.object3d.userData);
     return true;
   }
   const set=S(t,0,s.land),slide=S(t,.377,.681);
   const w=set*(1-slide);
-  const {release,latch}=s;
+  const {release}=s;
   const bite=S(t,s.land-.013,s.land+.06);
   const lift=S(t,release,release+.127);
-  const jaw=s.limit*bite+TAKEUP*S(t,release+.048,latch)+(1-TAKEUP-s.limit)*S(t,latch,latch+STROKE);
-  trap.object3d.userData.setSprung(jaw);
+  const jaw=closingJaw(s,t);
+  if (trap)trap.object3d.userData.setSprung(jaw);
   // Keep the loaded heel on its old support until the pan takes it.
   if (!set)return false;
   const step=wpos(b['foot_'+side]),rear=wpos(b['foot_'+other]),pivot=b.pelvis;
@@ -320,6 +359,9 @@ export function trapStep(m,u) {
   const settle=S(t,.012,s.land+.01)*(1-S(t,s.land+.02,.37));
   // Lift the heel free of the teeth before the weight moves back.
   step.y+=s.arc*Math.sin(Math.PI*set)*(1+.28*set) + high*(centre.y+crest-step.y) - w*.012*s.limit*bite*(1-lift);
+  // If another hand is already reaching in, hold the ball of
+  // the boot above the withdrawing sleeve on the way back.
+  if (!trap) step.y+=.082*S(t-Math.max(s.freed,.40),0,.119)*(1-S(t,.548,.694));
   if (s.pad) step.y-=s.pad*S(t,s.sample,s.sample+.018)*(1-S(t,.243,.304));
   // Keep one foot bearing the load until the leading heel has risen.
   const roll=S(t,.289,.353), grounded=1-S(t,.266,.521)*roll;
@@ -327,7 +369,8 @@ export function trapStep(m,u) {
   // On toe-off the tips can be much lower than either foot joint.
   // Check the height of the actual toe, including the outer links.
   const low=planted.y-Math.max(s.scale*.09,s.backFoot);
-  planted.y+=rise(trap,planted,s.back.clone().add(planted),s.scale,centre.y,jaw,0,low);
+  if (trap||t<=s.off)s.heelLift=rise(trap||s.seat,planted,s.back.clone().add(planted),s.scale,centre.y,jaw,0,low);
+  planted.y+=s.heelLift;
   rear.lerp(planted,grounded);
   // Roll the trailing boot clear of the outer spring before the
   // falling clip swings the shin forward over it.
@@ -365,7 +408,7 @@ export function trapStep(m,u) {
   // Wedge against the loaded instep, yield as the wider toe rolls
   // through and recover for the free stroke. Never rewind the pan.
   const force=S(t,s.land+.007,s.land+.073)*(1-S(t,release-.013,release+.041));
-  if (t>=s.land-.038 && t<release+.055) {
+  if (trap&&t>=s.land-.038 && t<release+.055) {
     const wedge=feelBoot(m,s,force);
     if (wedge>s.limit) trap.object3d.userData.grip(jaw+force*(wedge-s.limit));
   }

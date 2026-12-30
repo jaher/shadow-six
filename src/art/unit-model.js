@@ -904,7 +904,7 @@ export class UnitModel {
       stepped = workTrap(this, this._guard, !R.inner || !!tst || !!this._rdLast) || stepped;
     }
     if (contact) stepped = this._contactPose(contact) || stepped;
-    if (this._caught && u) stepped=trapStep(this,u) || stepped;
+    if ((this._caught || this._trapRest) && u) stepped=trapStep(this,u) || stepped;
     else if(R.inner && !tst && !this.dog && !this._trapWork && u?.isMoving && !u._climb && !u._ladder)
       stepped=stepOverTrap(this,u) || stepped;
     if (this._impulse && u) stepped = impactPose(this, u) || stepped;
@@ -1247,7 +1247,7 @@ export class UnitModel {
 
   setLOD(px) { this.real.setLOD(px); }
 
-  dispose() { if (this._trapProp) endTrap(this); if (this._kitCarry) disposeStock(this); this.real.dispose(); this.fallback?.dispose?.(); }
+  dispose() { this._caught = this._trapRest = null; if (this._trapProp) endTrap(this); if (this._kitCarry) disposeStock(this); this.real.dispose(); this.fallback?.dispose?.(); }
 }
 
 // Called on the pose change only. Use a low sight line to detect visual

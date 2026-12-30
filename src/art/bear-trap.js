@@ -304,7 +304,6 @@ function makeCover() {
   const g = new THREE.Group();
   g.name = 'trap_cover';
   const mat = new THREE.MeshStandardMaterial({ color: GROUND.snow.color, roughness: GROUND.snow.rough, name: 'trap:cover', transparent:true, depthWrite:false });
-  finishTrap(mat,true);
   const mound = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 13, 0, Math.PI * 2, 0, Math.PI / 2), mat);
   mound.scale.set(0.46, 0.03, 0.27); // top at 3 cm: the jaw rims (3–4.4 cm), the pan and the teeth (to 7 cm) show through
   // scuffed, not a turned dish: every vertex jittered (fixed pattern), the rim sunk into the ground
@@ -464,12 +463,10 @@ export function makeBearTrap(o = {}) {
     spring.userData.eye=spring.getObjectByName('trap_eye');
   }
   const pan=body.getObjectByName('trap_pan'), cover=root.getObjectByName('trap_cover');
-  if(o.compact) {
-    const scuff=cover.children[0];
-    scuff.material=scuff.material.clone();
-    finishTrap(scuff.material,true);
-  }
-  cover.userData.mat=cover.children[0].material;
+  const scuff=cover.children[0];
+  if (o.compact) scuff.material=scuff.material.clone();
+  cover.userData.mat=scuff.material;
+  finishTrap(scuff.material,cover,body);
   body.rotation.y = o.heading ?? 0;
   const U = root.userData;
   U.jaws = [ja, jb];

@@ -7,6 +7,7 @@ import { deviceGroundY } from './device-ground.js';
 import { makeBearTrap, hangTrap } from './bear-trap.js';
 import { clipPose, mixPose } from './pose-blend.js';
 import { handQuat, rotWorld, setWorldQuat, twoBoneIKPole, wpos } from './characters/commandos_a/ca_ik.js';
+import { carriedJaw, drawStart, heldReach, heldStroke, liftAge } from './trap-stroke.js';
 import { trapPose, trapTransfer } from './trap-transfer.js';
 
 const {smoothstep:ease,clamp,lerp}=MathUtils;
@@ -123,7 +124,7 @@ function start(m,rec) {
   // same end of the steel in the guiding palm through the turn.
   const last=m._trapWork;
   const carry=!rec.pick && last?.rec.pick && last.rec.passed && last.leave==null &&
-    u.world.time-last.rec.at<=.42 && last.low===(u.stance==='crawl') ? last:null;
+    liftAge(last.rec,u.world.time)<=.42 && last.low===(u.stance==='crawl') ? last:null;
   const taking=rec.pick && last?.rec.entity===rec.entity && last?.rec.passed;
   const sign=carry?.sign ?? (taking && last.pose.quaternion.angleTo(pose.quaternion)<.01 ? last.sign : (across.dot(side)<-.001?-1:1));
   const anchor=Math.atan2(side.x,side.z)-Math.PI/2;
@@ -133,7 +134,7 @@ function start(m,rec) {
   const lag=low && !rec.pick && !carry ? lagAngle(m,anchor):0;
   // He opens the folded trap on the ground by his knee. That patch
   // can have a different grade from the destination.
-  spot.copy(base).addScaledVector(forward,low?.92:.62);
+  spot.copy(base).addScaledVector(forward,heldReach(low));
   spot.y=deviceGroundY.call(u.world,spot.x,spot.z);
   initial.premultiply(trapTilt(u.world,spot,local));
   const plane=low && bedPlane(u,base);
@@ -555,14 +556,14 @@ export function workTrap(m,guard,blocked=false) {
   releaseSoil(g);
   if (rec && rec!==g?.rec) g=m._trapWork=start(m,rec);
   if (!g) return false;
-  const {pick,passed,at,task,entity}=g.rec, now=u.world.time;
+  const {pick,passed,task,entity}=g.rec, now=u.world.time;
   // The farthest set is just beyond hand range. A queued pickup
   // of this same trap may take a few steps before the hand task starts.
   const pending=u.pendingAbility;
   const follow=!pick && passed && !entity.removed && pending?.def?.id==='hand' &&
     (u.stance==='crawl')===g.low &&
     (pending.target===entity || pending.def.approachPoint(u,pending.target,u.world)===entity);
-  const age=passed?Math.max(0,now-at):0;
+  const age=passed?liftAge(g.rec,now):0;
   const fail=!rec&&!passed;
   // A move order can arrive on the exact ownership tick. Let the
   // working pose unwind into the moving clip without holding the order.
@@ -575,7 +576,7 @@ export function workTrap(m,guard,blocked=false) {
   const enter=g.carry ? 1:lerp(g.from,1,ease(phase,0,pick?.84:.37));
   const w=g.weight=follow ? g.weight:fade*enter*Math.min(walk,1-ease(age,pick?.42:.045,pick?.91:.55));
   const slide=g.slide=relay ? g.carry.slide*(1-ease(phase,0,.43)) :
-    pick?1-ease(age,.02,.42):ease(phase,.43,.95);
+    pick?1-drawStart(age,g.rec):ease(phase,.43,.95);
   if (relay) g=g.carry;
   const show=pick?passed&&age<.42:!passed;
   // A mark inside the prone silhouette would be hidden under
@@ -608,7 +609,7 @@ export function workTrap(m,guard,blocked=false) {
   g.retreat=hold*slide*(pick ? 1:clear);
   const faceTurn=relay && !g.low ? Math.atan2(g.forward.x*drawOrder.forward.z-g.forward.z*drawOrder.forward.x,
     g.forward.dot(drawOrder.forward))*(1-ease(phase,.02,.43)) : 0;
-  const fold=pick ? 0:drawOrder.carry ? (drawOrder.carry.rec.entity.jaw||0)*ease(phase,.12,.4):1;
+  const fold=pick ? 0:drawOrder.carry ? carriedJaw(drawOrder.carry.rec,now)*ease(phase,.12,.4):1;
   const draw=1-fold*(1-ease(phase,.445,.615));
   if (follow) g.reach=spot.subVectors(g.pose.position,wpos(m.root)).dot(g.forward)+.356*g.crossing;
   // When he has to pull his chest up, the other palm bears the
@@ -636,9 +637,9 @@ export function workTrap(m,guard,blocked=false) {
     along.applyAxisAngle(up,turn);
     outwardDir.applyAxisAngle(up,turn);
   }
-  centre.copy(g.base).addScaledVector(g.forward,g.low?.92:.62).lerp(g.pose.position,g.low&&g.sideStep ? ease(slide,0,1):slide);
+  centre.copy(g.base).addScaledVector(g.forward,heldReach(g.low)).lerp(g.pose.position,g.low&&g.sideStep ? ease(slide,0,1):slide);
   if (turn) centre.sub(g.base).applyAxisAngle(up,turn).add(g.base);
-  const jaw=pick ? entity?.jaw||0:(drawOrder.carry ? drawOrder.carry.rec.entity.jaw||0:1)*(1-ease(phase,.38,.483));
+  const jaw=pick ? carriedJaw(drawOrder.rec,now):(drawOrder.carry ? carriedJaw(drawOrder.carry.rec,now):1)*(1-ease(phase,.38,.483));
   if (!g.low && jaw) centre.addScaledVector(g.forward,.115*jaw*g.crossing*4*slide*(1-slide));
   // When recovering an open trap from the ground the near rim is
   // still at full spread. Keep it ahead of the face until stowed.
@@ -655,7 +656,7 @@ export function workTrap(m,guard,blocked=false) {
   if (turn) g.turn.multiply(local.setFromAxisAngle(up,turn));
   if (relay) {
     const k=ease(phase,.1,.43);
-    spot.copy(drawOrder.base).addScaledVector(drawOrder.forward,(g.low?.92:.62)+fold*outward*(1-ease(phase,.37,.57)));
+    spot.copy(drawOrder.base).addScaledVector(drawOrder.forward,heldReach(g.low)+fold*outward*(1-ease(phase,.37,.57)));
     spot.y=drawOrder.pose.position.y+lift;
     centre.lerp(spot,k);
     g.turn.slerp(drawOrder.initial,k);
@@ -701,7 +702,7 @@ export function workTrap(m,guard,blocked=false) {
     prop.position.copy(h.object.worldToLocal(spot.copy(centre)));
     prop.quaternion.copy(h.object.getWorldQuaternion(inv).invert()).multiply(g.turn);
 
-    if (data.sprung!==jaw) data.setSprung(jaw);
+    heldStroke(data,jaw,pick ? drawOrder.rec : drawOrder.carry?.rec,now);
     data.cover.visible=false;
     hangTrap(data,centre.y-floor,g.world,centre,g.turn);
     prop.updateMatrixWorld(true);

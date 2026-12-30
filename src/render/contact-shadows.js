@@ -86,18 +86,62 @@ export class ContactShadows extends THREE.InstancedMesh {
     return weight;
   }
 
+  // While bearing down on a spring the prone body's usual shadow
+  // can miss both hands and feet. Follow the loaded joints, taking
+  // two tangents under each patch. Don't cross a stair or a ledge.
+  _support(world, start, end, t, radius, length, width, fade) {
+    if (!start || !end || !fade || this.count === capacity) return;
+    const a=start.matrixWorld.elements, b=end.matrixWorld.elements;
+    const u=b[12]-a[12], v=b[14]-a[14], d=Math.hypot(u,v);
+    if (d<.012) return;
+    const dx=u/d, dz=v/d;
+    const x=a[12]+u*t, z=a[14]+v*t, y=deviceGroundY.call(world,x,z);
+    const h=a[13]+(b[13]-a[13])*t-y-radius;
+    if (h<-.064 || h>=.18) return;
+    const w=1-THREE.MathUtils.smoothstep(h,.008,.18);
+    const l=.33*length, r=.34*width;
+    const front=deviceGroundY.call(world,x+dx*l,z+dz*l);
+    const back=deviceGroundY.call(world,x-dx*l,z-dz*l);
+    const left=deviceGroundY.call(world,x-dz*r,z+dx*r);
+    const right=deviceGroundY.call(world,x+dz*r,z-dx*r);
+    if (Math.max(Math.abs(front+back-2*y),Math.abs(left+right-2*y))>.035) return;
+    const spread=1.35-.35*w;
+    this._stamp(x,y+.006,z,dx,dz,length*spread,width*spread,.79*w*fade,
+      (front-back)/(2*l),(left-right)/(2*r));
+  }
+
   _unit(world, unit, bootFade, fade = 1) {
     const pos = unit.object3d?.position;
     if (!pos || (!unit.alive && unit.state !== 'dead') || unit.hidden || unit.buried || unit.vehicle || unit.carriedBy || unit._ladder ||
         unit.underwater || !unit.object3d.visible || waterColumn(world, pos.x, pos.z)) return;
     const resting = unit.model?._pressedPack ? this._pack(unit.model, fade) : 0;
-    if (!unit.alive) return;
+    const rig=unit.model?.real?.inner?.bones;
+    if (!unit.alive) {
+      const rest=unit.model?._trapRest;
+      if (rig && bootFade && rest && !rest.recoil) {
+        const fadeIn=THREE.MathUtils.smoothstep(world.time-rest.death,.96,1.11);
+        const k=bootFade*fadeIn*(rest.off==null ? 1 : 1-THREE.MathUtils.smoothstep(world.time-rest.death-rest.off,0,.16));
+        this._support(world,rig.foot_l,rig.ball_l,.36,.07,.46,.23,k);
+        this._support(world,rig.foot_r,rig.ball_r,.36,.07,.46,.23,k);
+      }
+      return;
+    }
+    const work=unit.model?._trapWork;
+    if (rig && bootFade && work?.low && work.weight) {
+      const k=bootFade*work.weight;
+      this._support(world,rig.hand_l,rig.middle_03_l,.56,.026,.315,.209,k);
+      this._support(world,rig.hand_r,rig.middle_03_r,.56,.026,.315,.209,k);
+      this._support(world,rig.calf_l,rig.foot_l,.05,.073,.46,.29,k);
+      this._support(world,rig.calf_r,rig.foot_r,.05,.073,.46,.29,k);
+      this._support(world,rig.foot_l,rig.ball_leaf_l,.80,.055,.36,.225,k);
+      this._support(world,rig.foot_r,rig.ball_leaf_r,.80,.055,.36,.225,k);
+    }
     const dx = Math.cos(unit.heading), dz = Math.sin(unit.heading);
     const road = world.shelfRoadAt?.(pos.x, pos.z, pos.y);
     const slope = road ? road(pos.x+.5*dx, pos.z+.5*dz) - road(pos.x-.5*dx, pos.z-.5*dz) : 0;
     const cross = road ? road(pos.x-.5*dz, pos.z+.5*dx) - road(pos.x+.5*dz, pos.z-.5*dx) : 0;
     if (resting < 1) this._stamp(pos.x, pos.y + .018, pos.z, dx, dz, unit.isLow ? 1.85 : 1.05, .8, .52 * fade * (1-resting), slope, cross);
-    const bones = bootFade && !unit.isLow && unit.model?.real?.inner?.bones;
+    const bones = bootFade && !unit.isLow && rig;
     if (bones && world.groundY) {
       this._boot(world, pos, bones.ball_l, bones.foot_l, bootFade);
       this._boot(world, pos, bones.ball_r, bones.foot_r, bootFade);

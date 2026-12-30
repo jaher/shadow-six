@@ -90,16 +90,19 @@ export function trapHands(part) {
   const controls=part.palms=new Vector3();
   part.guide=new Vector4(0,0,0,0);
   part.jaw={value:0};
+  part.tuck={value:0};
   part.leaf=new Vector2();
   mat.customProgramCacheKey=()=>'carry-trap-release';
   mat.onBeforeCompile=function(shader,renderer) {
     shade.call(this,shader,renderer);
     shader.uniforms.settle={value:controls};
     shader.uniforms.jaw=part.jaw;
+    shader.uniforms.tuck=part.tuck;
     shader.uniforms.leaf={value:part.leaf};
     shader.uniforms.guide={value:part.guide};
     shader.vertexShader=`uniform vec3 settle;
       uniform float jaw;
+      uniform float tuck;
       uniform vec4 guide;
       uniform vec2 leaf;
       mat2 trapTurn(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
@@ -142,7 +145,8 @@ export function trapHands(part) {
         // Only the thumb rises above -8 mm in the source grip. Fold
         // its first 35 mm in an arc, then turn the pad as a rigid tip.
         float thumbSpan=clamp(position.y+8.,0.,35.);
-        float thumbCurl=.28*freePalm*(thumbSpan/35.);
+        float thumbCurl=freePalm*(.28-.239*peel)*(thumbSpan/35.);
+        float fan=.195*freePalm*peel*(thumbSpan/35.);
         // Keep the palm around the steel while the elbow rolls back
         // toward the shoulder, below the near edge of the frame.
         // Turn the guiding hand about the loaded leaf. Open the elbow
@@ -154,12 +158,30 @@ export function trapHands(part) {
         float hover=max(0.,-side*guide.w)*min(9.,.22*span);
         float carry=.12*stroke*(1.-smoothstep(45.,180.,arm));
         float elbow=smoothstep(-28.,45.,arm)*(.23*settle.x-.10*pull-.445*release-carry);
+        float drawIn=max(0.,side*tuck);
+        elbow-=.32*drawIn*smoothstep(3.,112.,arm);
         mat2 hinge=trapTurn(elbow-(.27+.34*release)*smoothstep(20.,260.,arm));
         float tail=smoothstep(65.,350.,arm);
-        mat2 steer=trapTurn(side*(.71*stroke+.31*freePalm)*(1.-.49*tail));
+        float inward=.31*drawIn*smoothstep(28.,155.,arm);
+        mat2 steer=trapTurn(side*((.71*stroke+.31*freePalm)*(1.-.49*tail)-inward));
+        // Past the web the four rows no longer share vertices.
+        // Free the index first while the two outer fingers stay bent.
+        // Leave a little pressure in the pads until the palm lifts.
+        float row=abs(position.x);
+        vec3 digit=step(vec3(82.,110.,136.),vec3(row));
+        float pip=37.+dot(digit,vec3(9.,3.,-3.));
+        float dip=53.+dot(digit,vec3(17.,5.,-6.));
+        float flex=.21+dot(digit,vec3(-.037,-.03,-.018));
+        float load=smoothstep(.48,.63,contact)*(1.-push);
+        float loose=peel*(1.-push);
+        float curl=load*flex*(1.+2.3*loose);
+        float arc1=clamp(position.z-pip+8.,0.,16.);
+        float arc2=clamp(position.z-dip+7.,0.,14.);
+        float mid=curl*arc1/16., end=.49*curl*arc2/14.;
         objectNormal.xy=-objectNormal.xy;
         if (thumbCurl>0.) objectNormal.xy=trapTurn(side*thumbCurl)*objectNormal.xy;
-        objectNormal.yz=hinge*trapTurn(heel+twist)*objectNormal.yz;
+        if (fan>0.) objectNormal.yz=trapTurn(-fan)*objectNormal.yz;
+        objectNormal.yz=hinge*trapTurn(heel+twist)*trapTurn(mid+end)*objectNormal.yz;
         objectNormal.xz=steer*objectNormal.xz;
         // Work in the moving spring's frame. The guided wrist
         // can be turned almost sideways relative to this hinge.
@@ -177,11 +199,28 @@ export function trapHands(part) {
           vec2 phalanx=vec2(side*position.x,position.y)-base-vec2(0.,thumbSpan);
           transformed.xy=(base+trapTurn(thumbCurl)*phalanx-thumbSpan*travel(thumbCurl))*vec2(side,1.);
         }
+        if (fan>0.) {
+          // Let the thumb swing forward after lifting off the steel.
+          vec2 arc=travel(fan);
+          vec2 pivot=vec2(-8.,-55.);
+          vec2 p=transformed.yz-pivot-vec2(thumbSpan,0.);
+          transformed.yz=pivot+trapTurn(fan)*p+thumbSpan*vec2(-arc.y,arc.x);
+        }
         transformed.xy=vec2(428.*side,0.)-transformed.xy;
         if (reach>0.) {
           transformed.y+=smoothstep(${start}.,${start+14}.,position.z)*${pad}*bend;
           transformed.yz=trapTurn(twist)*vec2(transformed.y,reach-arc)
             +vec2(0.,${start}.)-arc*(1.-bend)*travel(twist);
+        }
+        // Bend the terminal joint first. The finite-radius rolls keep
+        // the pad intact as it peels off the steel and curls inward.
+        if (mid>0.) {
+          vec2 axis=vec2(17.,dip-7.);
+          if (end>0.) transformed.yz=trapTurn(end)*(transformed.yz-axis-vec2(0.,arc2))
+            +axis-arc2*travel(end);
+          axis.y=pip-8.;
+          transformed.yz=trapTurn(mid)*(transformed.yz-axis-vec2(0.,arc1))
+            +axis-arc1*travel(mid);
         }
         if (position.z< -17.) transformed.z+=4.25*smoothstep(-12.,7.,position.y)*(1.-relax);
         vec2 wrist=uncup(vec2(40.,-93.),release);

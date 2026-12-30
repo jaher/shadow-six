@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–90 • 26–30 December 2026
+## Passes 27–90B • 26–30 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -697,6 +697,59 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 | M02 and E04 pacing | Keep already fitted neighbours through a brief bend. Pay for a newly fitted portrait only at close range. Begin linking the equipped charge during the move to the Sapper's eye. | Fewer long M02 frames. Compare first use and repeats on the same GPU. Fold dimensions on DGX do not measure a phone's thermal limits. |
 
 Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
+
+### The last step and interrupted recovery • pass 90B
+
+The M13 fall looked clear until the grounded pose replaced the recovery clip. It pushed the trailing boot 55.6 mm into the western spring. The same contact occurred on the grass in M00. Use a 2 mm grid of the closed iron with heights rounded up to millimetres. Measure both shins and boots in that frame and pivot the leg about the hip. Preserve the ankle roll and knee angle. The shared 149,760-byte grid updates in batches during recoil. A settled boot reuses its measured pose. Removing the support brings it back to the original floor over 160 ms.
+
+| Site | Evidence at 60 Hz | Decision |
+| --- | --- | --- |
+| M13 quay | Frames 159–235, 1.8 mm above the eye at rest and 19.7 mm from the jaws | Reject a point-only test and the fit that rescaled the incoming hip rotation. The coarsest boot has an 8.4 mm gap at this pose. |
+| M00 grass | Frames 156–232, 3.3 mm above the eye and 20 mm from the jaws | Keep the corrected contact. The rigid shoe can still appear to balance on a single point. |
+| M03 snow | Frames 99–175, sole 2.3 mm above ground and 35.5 mm clear of iron | Leave the foot on the ground. Press the snow against the moving bar until the palm releases it. |
+| M00 early hand order | Fixed exercise, guard starts east of the Sapper. Plant 59, trip 96, inventory back 114 | The old ankle moved 178 pixels in a frame. Motion alone cut this to 14 pixels but both jaws met the boot. Keep the iron in place until the boot lifts. |
+| M03 first person | Frames 54–65, both pressure and release, 140 draws throughout | Reject a thumb that rolls out of sight and a stiff hand that lifts all four pads together. A smaller outward rotation preserves the pad. It still looks too short from above. |
+| E04 behind the Sapper | A separate prone trial at 0.67 m shortened the wrist bend but skated across the ground | Keep the turn out of this release. Revisit foot placement, late cancellations and sleeve clearance together. |
+
+The first three checks compare the posed calf and boot triangles against the solid parts, including individual chain links. All 1,386 checks cleared across three detail levels. The M13 end-on camera loses the view behind the Sapper from frame 227. Use the side view through 235. In M00 the interrupted order is a controlled movement fixture on the real map, with the patrol moved to the approach and a walk order replacing its AI. It exercises the actual plant, trigger, damage, retrieval and fall. The Sapper’s helmet still comes close to the toe. The trap disappears abruptly at the end of the external stow. A clean leg test does not certify the whole cast.
+
+The [earlier study](materials/sources/field-spring83.json) still supplies the reference. We checked the fingertip adjustment against the independent CPU evaluation on 10,398 vertices and 21 pose samples in each browser. Largest position discrepancy 0.00161 mm, largest normal discrepancy under 0.000001. No new PBR maps. The source frames, rejected variants, timing tests and clips stay local.
+
+**The second camera.** The side view passed with the trap on the ground, but the first-person model rose through the boot. We repeated the interrupted pickup in M00 from the front and almost directly behind. The same exercise starts the grip at frame 114 in each run.
+
+| First-person test | Result | Decision |
+| --- | --- | --- |
+| Original, then Glow | Boot against steel in 23 of 36 frames, then 15 of 36 | Matching the closing angle alone leaves the held copy too far forward. |
+| Birch, then Willow | Birch hides one hand. In Willow the camera follows the pull. Iron clears for 64 frames. | Keep both hands visible. Test the sleeves separately. |
+| Larch | Two wrist contacts at 128–129 in front and 15 near the trailing leg at 114–128 in reverse | The pulled-back grip alone leaves too little room for the wrist. A quicker draw also fails. |
+| Raven | Another 82 mm of toe lift at the apex, with the leading elbow drawn in during a reverse pickup | The contacts clear but the forearm bends like hose. |
+| Knot | Reduce the elbow turn and taper it to zero at the cuff. Keep the same palm, spring and camera path. | Both legs clear the steel and wrists in 64 forward and 65 reverse samples. The thumb is blunt and the fingers still curl quickly at 128–132. |
+
+The front view now reveals the fingers at frame 125. In reverse the boot still briefly obscures them at 120. Compare matched starts and simulation ticks. The camera moves with the hands partway through retrieval. Intersection checks on the posed triangles add substantial CPU time, so these diagnostic frames cannot establish gameplay speed. The forward recheck used the same reach as Raven. The extra sleeve adjustment applies on the reverse approach.
+
+**Council.** Scores follow the [14 criteria in order](../AGENTS.md#overnight-hyperrealism-council-loop). A dash indicates missing evidence. These ratings cover the controlled trials. HELD is the shared jaw trial and Elm adjusts the thumb. The first-person M00 exercise is separate from the external camera.
+
+| View and variant | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| M00 original pickup | 5/6/6/6/5/—/3/3/—/4/7/6/7/4 | 3.5/5/4.5/5/4.5/4/2/2/—/3/6/5/5.5/3.5 | 5/6/5/6/5/—/3/3/—/4/5/5/7/4 |
+| M00 motion only, rejected | 5/6/6/6/5/—/5/4/—/5/7/6/7/5 | 4/5/4.5/5/4.5/4/4.5/3/—/4/6/5/5.5/4 | 5/6/5/6/5/—/4/3/—/4/5/5/7/4 |
+| M00 HELD | 6/7/6/6/5/—/6/6/—/6/7/6/7/6 | 4.5/5.5/4.5/5/4.5/4/6/6/—/5.5/6/5/5.5/5.5 | 5/6/5/6/5/—/6/6/—/6/7/6/7/6 |
+| M03 original hand | 5/6/6/6/5/—/4/4/—/5/7/6/7/5 | 4/5/4.5/5.5/4.5/3.5/4/3.5/—/4/—/5.5/—/4.5 | 5/6/5/6/5/4/5/5/—/5/7/6/5/5 |
+| M03 bent fingers, unchanged thumb | 6/7/6/6/5/—/6/6/—/6/7/6/7/6 | 4.5/5.5/4.5/5.5/4.5/5/5/5/—/5/—/5.5/—/5 | 5/6/5/6/5/5/6/5/6/6/7/6/6/6 |
+| M03 thumb tucked too far | 5/6/6/6/5/—/5/5/—/5/7/6/7/5 | 4/5/4.5/5.5/4.5/5/5/4.5/—/4.5/—/5.5/—/4.5 | 5/6/5/6/5/5/6/5/6/6/7/6/6/6 |
+| M03 shorter tip | 6/7/6/6/5/—/7/6/—/6/7/6/7/6 | 4.5/5.5/4.5/5.5/4.5/5/5.5/5.5/—/5.5/—/5.5/—/5.5 | 5/6/5/6/5/5/6/5/6/6/7/6/6/6 |
+| M00 first person original | 5/6/6/6/5/—/3/3/—/4/7/6/6/4 | 3.5/5/4.5/5/3.5/4/2/2/—/3/5.5/5/—/3.5 | 5/6/5/6/4/4/3/3/—/4/5/5/5/4 |
+| M00 Glow | 6/7/6/6/5/—/6/5/—/6/7/6/7/6 | 4/5.5/4.5/5/3.5/4/5/3.5/—/4.5/6/5/—/4.5 | 5/6/5/6/4/4/5/4/—/5/6/6/5/5 |
+| M00 Birch | 5/5/6/6/5/—/5/6/—/4/5/5/7/4 | 4/5/4.5/5/3.5/4/5/6/—/5/5.5/5/—/5 | 5/6/5/6/4/4/5/6/—/5/5/5/6/5 |
+| M00 Willow | 6/7/6/6/5/—/7/7/—/7/7/7/7/7 | 4.5/5.5/4.5/5/3.5/4/6.5/6/—/5.5/6.5/5.5/—/6 | 5/6/5/6/4/4/7/6/—/6/7/6/6/6 |
+| M00 reverse Larch | 5/6/6/6/5/—/4/4/—/5/7/6/5/5 | 4/5/4.5/5/3.5/4/5/3.5/—/4.5/6/5/—/4.5 | 5/6/5/6/4/4/5/4/—/5/6/5/—/5 |
+| M00 reverse Raven | 5/6/6/6/5/—/5/6/—/5/7/6/5/5 | 4/5/4.5/5/3.5/4/5/5.5/—/5/6/5/—/5 | 4/5/5/6/4/4/4/6/—/4/6/4/—/4 |
+| M00 reverse Knot | 6/7/6/6/5/—/7/7/—/7/7/7/5/7 | 4.5/5.5/4.5/5/3.5/4/6/6/—/5.5/6.5/5.5/—/5.5 | 5/6/5/6/4/4/6/6/—/6/7/6/—/6 |
+| M00 forward Raven | 6/7/6/6/5/—/7/7/—/7/7/7/5/7 | 4.5/5.5/4.5/5/3.5/4/6.5/6.5/—/6/6.5/5.5/—/6 | 5/6/5/6/4/4/7/7/—/6/7/6/—/6 |
+| M03 Elm | 6/7/6/6/5/—/6/6/—/6/7/6/7/6 | — | 5/6/5/6/5/5/6/6/—/6/7/6/6/6 |
+| M13 and M00 fallen boot before | — | 4/5/4/5/4.5/4/4/2.5/—/4/—/5/—/4 | 5/6/5/6/5/—/5/4/—/5/7/6/7/5 |
+| M13 and M00 spring support | — | 4.5/5.5/4/5/4.5/4/6/6.5/—/5.5/—/5/—/5.5 | 5/6/5/6/5/—/6/6/—/6/7/6/6/6 |
+| Add heel shadow | — | 4.5/5.5/4.5/5/4.5/4/6/6.5/—/5.5/—/5/—/5.5 | — |
 
 ### Sapper, guard and field spring • pass 90
 

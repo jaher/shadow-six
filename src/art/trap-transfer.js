@@ -1,5 +1,6 @@
 // The field rig and the first-person hands read the same task and the
 // same successful handoff. Neither pose can complete the other's order.
+import { collectStroke } from './trap-stroke.js';
 import { ABILITIES } from '../abilities/registry.js';
 import { placementPose } from '../render/eye-placement.js';
 
@@ -54,5 +55,6 @@ export function recordTrap({unit,id,result}) {
     rec.entity=born;
   }
   rec.at=unit.world.time;
+  if (rec.pick) collectStroke(rec);
   rec.passed=true;
 }
