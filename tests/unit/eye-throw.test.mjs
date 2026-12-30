@@ -52,7 +52,7 @@ async function assembly(item,bare) {
   const bytes=readGlbArrayBuffer('assets/characters/weapons/eye-'+item+'.glb');
   const {hands,gun,landmarks}=unpackAssembly(await loader.parseAsync(bytes,''));
   if (bare) forearm(hands);
-  const part={motion:new Group(),weapon:eyeProp(item,gun)||sightRifle(gun,item),
+  const part={landmarks,motion:new Group(),weapon:eyeProp(item,gun)||sightRifle(gun,item),
     gloves:displaySightHands(null,hands,landmarks)};
   part.gloves.scale.setScalar(.001);
   part.motion.add(part.gloves,part.weapon);
@@ -304,5 +304,249 @@ test('Baked fingers open without crossing the prop, then the hero and live arc m
     assert.ok(!draw().visible);
     while(p.t<.315) step();
     assert.ok(!draw().visible,'no spent item during stow');
+  }
+});
+
+test('Throwing wrist follows through from the right, with no exposed sleeve in front, behind or on Fold',async()=>{
+  const jobs=[cases[0]];
+  for (const role of ['sapper','driver','diver','sniper','greenberet','spy','tonino','grethe']) {
+    if (role!=='grethe') jobs.push(['stone',role,'stones','stone',24]);
+    jobs.push(['cigarettes',role,'cigarettes','cig_pack',24]);
+  }
+  const loaded=new Map();
+  for (const entry of jobs) {
+    const [id,role,,item,ticks]=entry, bare=role==='greenberet', key=item+bare;
+    if (!loaded.has(key)) loaded.set(key,await assembly(item,bare));
+    const part=loaded.get(key), g=part.gloves.geometry, p=g.attributes.position;
+    const {arm,step,sample,toss}=setup(entry,2);
+    const view=new Matrix4(), a=new Vector3(), b=new Vector3(), v=new Vector3();
+    const wrist=new Vector3(), elbow=new Vector3(), ring=[];
+    // The last 40 vertices are the open end of the throwing arm.
+    // Follow the indexed seam back to the original wrist in both fits.
+    for (let i=0;i<40;i++) {
+      const edge=new Vector3().fromBufferAttribute(p,p.count-40+i).multiplyScalar(.001);
+      ring.push(edge);
+      elbow.addScaledVector(edge,1/40);
+      const lip=g.index.getX(g.index.count-63*40*6+6*i+1);
+      wrist.addScaledVector(v.fromBufferAttribute(p,lip),.001/40);
+    }
+    const camera=new PerspectiveCamera();
+    // FieldCarry's low-stance roll and bob can coincide with an
+    // off-axis release. Use both gait extremes and the original take.
+    const passes=[
+      [0,.115,0,0,16/9], [0,.115,1,0,884/734], [Math.PI,0,0,0,884/734],
+      [-.5,.55,1,1,884/734], [.5,.55,1,-1,16/9], [-Math.PI/2,-1.23,1,0,16/9],
+      [Math.PI/2,1.45,0,0,884/734],
+    ].map(([yaw,pitch,low,sway,aspect])=>{
+      const eye=lens(item);
+      eye.aspect=aspect;
+      eye.updateProjectionMatrix();
+      if (sway) {
+        const phase=sway*1.4;
+        eye.position.x+=.036*Math.sin(phase);
+        eye.position.y+=.025*Math.cos(2*phase);
+        eye.position.z+=.046*Math.sin(phase-.7);
+        eye.rotateZ(.153*Math.sin(phase+.28));
+      }
+      if (pitch===1.45) eye.rotateX(.1);
+      eye.updateMatrixWorld();
+      return {eye,yaw,pitch,low};
+    });
+    let crossed=0;
+    for (let i=0;i<=ticks+13;i++) {
+      if (i) step();
+      sample();
+      for (const {eye,yaw,pitch,low} of passes) {
+        camera.rotation.set(-pitch,-Math.PI/2+yaw,0,'YXZ');
+        arm.prone=low;
+        arm.eyePitch=pitch;
+        toss.seat(arm,part,eye,camera);
+        try {
+          part.motion.updateMatrixWorld(true);
+          view.multiplyMatrices(eye.matrixWorldInverse,part.motion.matrixWorld);
+          let top=-Infinity;
+          for (const e of ring) {
+            v.copy(e).applyMatrix4(view);
+            top=Math.max(top,v.y-.56*v.z);
+          }
+          const where=role+' '+id+' tick '+i+' yaw '+yaw;
+          assert.ok(top<-.008,where+' exposes sleeve end');
+          if (yaw || i<ticks-2 || i>ticks+6) continue;
+          a.copy(wrist).applyMatrix4(view);
+          b.copy(elbow).applyMatrix4(view);
+          const h=a.y-.56*a.z;
+          if (h<=0) continue;
+          // The open edge itself can stay hidden while the sleeve
+          // sweeps so far left it appears to be a different arm.
+          a.lerp(b,h/(h-(b.y-.56*b.z)));
+          assert.ok(a.x>0 && -a.z>eye.near,where+' arm came from the left');
+          if (a.x<-.56*eye.aspect*a.z) crossed++;
+        } finally {toss.restore(part);}
+      }
+    }
+    assert.ok(crossed>=10,role+' '+id+' needs a visible follow-through');
+  }
+});
+
+// Measure each digit on the actual baked hand. Landmarks live in the
+// mirrored bind frame, independently of the prop and current articulation.
+function digits(part) {
+  const {position,cloth}=part.gloves.geometry.attributes;
+  const hand=part.landmarks.map(p=>new Vector3(...p));
+  const point=new Vector3();
+  const skin=[];
+  for(let i=0;i<cloth.count && !cloth.getW(i);i++) skin.push(i);
+  return hand.slice(2,7).map((root,i)=>[.08,.4,.68,.96].map(t=>{
+    const joint=root.clone().lerp(hand[i+7],t);
+    joint.x*=-1;
+    const nearest=skin.map(k=>[point.fromBufferAttribute(cloth,k).distanceToSquared(joint),k])
+      .sort((a,b)=>a[0]-b[0]).slice(0,8);
+    return ()=>{
+      const mean=new Vector3();
+      for(const [,k] of nearest) mean.addScaledVector(point.fromBufferAttribute(position,k),1/8);
+      return mean;
+    };
+  }));
+}
+
+test('Throw opens the actual digits in sequence, extends the outer joints and relaxes after release',async()=>{
+  for (const entry of cases.slice(0,3)) {
+    const [,role,,item,ticks]=entry;
+    const {arm,toss,step,sample,world}=setup(entry);
+    const part=await assembly(item,role==='greenberet'), {motion,gloves}=part;
+    const eye=lens(item), camera=new PerspectiveCamera();
+    camera.position.set(10.205,1.575+world.groundY(10,10),10);
+    camera.lookAt(20,1.02,10);
+    const g=gloves.geometry, {position,cloth,normal}=g.attributes;
+    const fingers=digits(part);
+    const read=()=>fingers.map(curve=>curve.map(joint=>joint()));
+    const rest=read();
+    const chord=([a,b,c,d])=>a.distanceTo(d)/(a.distanceTo(b)+b.distanceTo(c)+c.distanceTo(d));
+    const travel=hand=>hand.map((finger,i)=>finger[3].distanceTo(rest[i][3]));
+    const pixel=p=>p.clone().applyMatrix4(gloves.matrixWorld).project(eye).multiply(new Vector3(640,360,0));
+    let last=rest,peak;
+    for(let i=0;i<=ticks+10;i++) {
+      if(i) step();
+      sample();
+      if(i<ticks-5) continue;
+      toss.mask(arm);
+      toss.unmask();
+      toss.seat(arm,part,eye,camera);
+      try {
+        motion.updateMatrixWorld(true);
+        const current=read(), label=item+' '+i;
+        for(let j=0;j<5;j++)
+          assert.ok(current[j][3].distanceTo(last[j][3])<25,label+' fingertip jump '+j);
+        last=current;
+        // The greatest pressure on a web need not be at launch.
+        if(i>=ticks && i<=ticks+5) gripShape(label,g.index.array,position,cloth,normal,1,true);
+        if(i===ticks) {
+          const [index,,,little]=travel(current);
+          assert.ok(index>little+5,label+' index leads the little finger');
+        }
+        if(i===ticks+2) {
+          peak=travel(current);
+          for(let j=0;j<4;j++) {
+            const digit=current[j];
+            assert.ok(chord(digit)>chord(rest[j])+.02,label+' still curled '+j);
+            assert.ok(pixel(digit[0]).distanceTo(pixel(digit[3]))>35,label+' foreshortened '+j);
+          }
+          assert.ok(peak[0]>30 && peak[4]>10 && peak[4]<26,label+' opposed thumb');
+        }
+        if(i===ticks+10)
+          assert.ok(travel(current)[0]<peak[0]-3,label+' follow-through stayed rigid');
+      } finally {toss.restore(part);}
+    }
+  }
+});
+
+test('Fold wind-up keeps the item in frame, even as the left and right cuts roll the sleeve',async()=>{
+  for(const entry of cases.slice(0,3)) {
+    const [,role,,item,ticks]=entry;
+    const {arm,toss,step,sample}=setup(entry);
+    const part=await assembly(item,role==='greenberet'), {motion,gloves,weapon}=part;
+    const eye=lens(item),camera=new PerspectiveCamera();
+    eye.aspect=884/734;
+    eye.updateProjectionMatrix();
+    const g=gloves.geometry, p=g.attributes.position, prop=weapon.geometry.attributes.position;
+    const wrist=new Vector3(), elbow=new Vector3(), v=new Vector3(), view=new Matrix4();
+    for(let i=0;i<40;i++) {
+      const lip=g.index.getX(g.index.count-63*40*6+6*i+1);
+      wrist.addScaledVector(v.fromBufferAttribute(p,lip),.001/40);
+      elbow.addScaledVector(v.fromBufferAttribute(p,p.count-40+i),.001/40);
+    }
+    const prev=[];
+    for(let i=0;i<=ticks+6;i++) {
+      if(i) step();
+      sample();
+      if(i<ticks*.35) continue;
+      for(const [j,yaw] of [0,-Math.PI/2,Math.PI/2,Math.PI].entries()) {
+        camera.rotation.set(-.115,-Math.PI/2+yaw,0,'YXZ');
+        arm.prone=1;
+        arm.eyePitch=.115;
+        toss.seat(arm,part,eye,camera);
+        try {
+          const label=item+' '+i+' yaw '+yaw;
+          motion.updateMatrixWorld(true);
+          view.multiplyMatrices(eye.matrixWorldInverse,motion.matrixWorld);
+          const a=wrist.clone().applyMatrix4(view), b=elbow.clone().applyMatrix4(view);
+          if(i<ticks) assert.ok(a.x>0,label+' wrist switched hands');
+          if(prev[j]) assert.ok(prev[j].distanceTo(a)<.080,label+' wrist snapped');
+          prev[j]=a;
+          const h=a.y-.56*a.z;
+          if(h>0) assert.ok(a.clone().lerp(b,h/(h-(b.y-.56*b.z))).x>0,label+' left cuff');
+          if(!yaw && i===Math.round(ticks*.55)) {
+            for(let k=0;k<prop.count;k++) {
+              v.fromBufferAttribute(prop,k).applyMatrix4(weapon.matrixWorld).project(eye);
+              assert.ok(Math.abs(v.x)<1 && Math.abs(v.y)<1,label+' cropped item');
+            }
+            assert.deepEqual(motion.scale.toArray(),[1,1,1]);
+          }
+          if(i<ticks-3) continue;
+          view.multiplyMatrices(eye.matrixWorldInverse,gloves.matrixWorld);
+          for(let k=0;k<p.count;k++) {
+            v.fromBufferAttribute(p,k).applyMatrix4(view);
+            assert.ok(v.z< -eye.near || v.y-.56*v.z<0,label+' near plane');
+          }
+        } finally {toss.restore(part);}
+      }
+    }
+  }
+});
+
+test('A steep turn through the live throw cannot take the item back through the fingers',async()=>{
+  for(const entry of cases.slice(0,3)) {
+    const [,role,,item,ticks]=entry;
+    const {arm,toss,step,sample,world}=setup(entry);
+    const part=await assembly(item,role==='greenberet'), {motion,gloves,weapon}=part;
+    const eye=lens(item), camera=new PerspectiveCamera();
+    const prop=new MeshBVH(weapon.geometry,{indirect:true}), hands=gloves.geometry;
+    hands.boundsTree=new MeshBVH(hands,{indirect:true});
+    camera.position.set(10.205,1.575+world.groundY(10,10),10);
+    arm.eyePitch=1.45;
+    eye.rotateX(.1);
+    eye.updateMatrixWorld();
+    sample();
+    for(let i=0;i<ticks;i++) step();
+    for(let tick=0;tick<4;tick++) {
+      if(tick) step();
+      for(const alpha of [.25,.5,5/7,.75,1]) {
+        sample(alpha);
+        if(toss.age>=toss.join) continue;
+        toss.mask(arm);
+        toss.unmask();
+        for(const yaw of [2.65,-2.65,Math.PI]) {
+          camera.rotation.set(-arm.eyePitch,-Math.PI/2+yaw,0,'YXZ');
+          toss.seat(arm,part,eye,camera);
+          try {
+            motion.updateMatrixWorld(true);
+            assert.ok(weapon.visible);
+            hands.boundsTree.refit();
+            const m=weapon.matrixWorld.clone().invert().multiply(gloves.matrixWorld);
+            assert.ok(!prop.intersectsGeometry(hands,m),item+' contact at '+toss.age+' yaw '+yaw);
+          } finally {toss.restore(part);}
+        }
+      }
+    }
   }
 });

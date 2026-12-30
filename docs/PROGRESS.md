@@ -3789,3 +3789,30 @@ Independent reviews of the surface change. A restores the steel but adds sand. B
 | Direction • control | 3 | 4 | 4 | 4 | 4 | 2 | 3 | 2 | — | 3 | 4 | 4 | 5 | 3 |
 | Direction • A | 3 | 5 | 4 | 3 | 4 | 2 | 3 | 3 | — | 3 | 4 | 3 | 5 | 3 |
 | Direction • B | 4 | 5 | 5 | 5 | 4 | 2 | 3 | 3 | — | 4 | 5 | 5 | 5 | 4 |
+
+## 2026-12-30: Campaign • follow the right arm through a throw (master)
+
+In the archived M11 shot the sleeve ended in mid-air at frames 107–108. The previous live build had moved that end below the frame, but the hand still crossed the chest, kept a hooked fist after release and lost half the grenade outside the Fold view.
+
+- **Previous release.** [2bb29dab](https://github.com/jaher/shadow-six/commit/2bb29dab) passed [CI 52679192441](https://github.com/jaher/shadow-six/actions/runs/52679192441) and [Pages 52679192452](https://github.com/jaher/shadow-six/actions/runs/52679192452). All 197 published JavaScript files matched, 16,145,338 bytes.
+- **Movement.** Bring the elbow in as the view narrows. Keep it on the throwing side, even facing back over the other shoulder. Roll around the line of the forearm. Let the thumb clear first, uncurl the joints in sequence and carry the nails with the fingertips. Keep the prop clear even when the player looks away at release. No changes to commands, ammunition or the simulated trajectory.
+- **Reference.** The [Higgsfield hand study](materials/sources/cast-open85.json) informed the finger sequence. One included job, 976.33 → 976.33 credits. No new runtime assets.
+- **Failures retained.** In E02 the open end of Tonino's sleeve projected up to 12 mm into view under forced full crawl sway. The nearer wool obscured much of it. The revised end stayed at least 68 mm outside the view. The ordinary throw never reproduced that extreme. Two separate sweeps reduced exposed poses from 20 to zero in 304,640 cases and from 46 to zero in 36,300. No near-plane cuts over 11,740 poses. The closest hand vertex within the field of view was 163 mm away with an 8 mm near plane.
+- **Contact.** Triangle tests between the held object and hand through release found 41 crossings on master and 40 on trial S. Zero on the new version across the same 40,424 tests, including full turns and a range of guard poses. These are sampled poses. In E06 the Diver's fingers still obscure the pebble for one frame. The nail highlights in E02 are bright and the thumb web in M11 needs another look. The world model and full-body motion are separate.
+- **Proof.** M11 Sapper standing and prone, Tonino standing and prone in E02, the E04 Sapper and E06 Diver. The six first-person pairs match across all 1,092 camera, pose, command, inventory and flight frames. First flight at 115 for grenade, 97 for packet and stone. Keep the M11 shoulder and E04 tactical controls, the Firefox repeat and the stressed sleeve separate. Local `/workspace/graphics-proof/85-throw/`, including `m11-cuff-history.jpg`, `m11-grenade-06.jpg`, `e02-edge-stress.jpg`, `individual/` and `frame-time.csv`.
+- **Cost.** DGX1 Chromium Low, one render and readback per tick, 79 frames. M11 1280 × 720 median 24.6 → 26.0 ms, Fold viewport 884 × 734 23.7 → 23.3 ms. Peaks still 643 and 531 draws, 263 and 261 MiB. E04 slower on two comparisons, 16.9 → 21.2 ms and 18.6 → 19.6 in reverse order with the same peak 433 draws and 1,897,484 triangles. Timings also varied after stow. In isolation the median hand update during release rose by 21–31 µs. Recheck the woodland frame time on a phone.
+- **Verify.** 35 targeted checks passed. Rebuild the 18 browser grids, compare 30 solutions plus E06 Easy, verify M15 in Chromium and Firefox, check the served bytes and run `tools/ci/check.sh`. Gate results in the commit. Asset version `20261230.03`.
+
+Independent reviews of the first-person throw. S fixes the shoulder but holds the fist. Final scores cover the three objects. Sound was not assessed from these silent captures.
+
+| Review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Overall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Image • control | 4 | 5 | 5 | 5 | 4 | — | 4 | 4 | — | 4 | 7 | 5 | 5 | 4 |
+| Image • S | 4 | 5 | 5 | 5 | 4 | — | 5 | 5 | — | 5 | 7 | 5 | 5 | 5 |
+| Image • final | 5 | 6 | 5 | 5 | 4 | — | 6 | 5 | — | 6 | 7 | 5 | 5 | 6 |
+| Motion • control | 6 | 7 | 6 | 6 | 6 | 5 | 4 | 4 | — | 5 | 7 | 7 | 6 | 5 |
+| Motion • S | 6 | 7 | 6 | 6 | 6 | 5 | 5 | 5 | — | 6 | 7 | 7 | 6 | 6 |
+| Motion • final | 6 | 7 | 6 | 6 | 6 | 5 | 7 | 6 | — | 7 | 8 | 7 | 6 | 7 |
+| Direction • control | 4 | 5 | 5 | 5 | 5 | 6 | 3 | 4 | — | 4 | 6 | 5 | 5 | 4 |
+| Direction • S | 4 | 5 | 5 | 5 | 5 | 6 | 5 | 5 | — | 5 | 6 | 5 | 5 | 5 |
+| Direction • final | 5 | 6 | 5 | 5 | 5 | 6 | 6 | 6 | — | 6 | 7 | 6 | 5 | 6 |

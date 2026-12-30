@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–84 • 26–30 December 2026
+## Passes 27–85 • 26–30 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -698,6 +698,18 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 
 Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
 
+### Throw and recovery in first person • pass 85
+
+The [motion plate](materials/sources/cast-open85.json) suggests releasing the thumb first and relaxing the outer joints as the palm turns down. Check the nail highlights against the rail. Keep the full-width shots as well as the crops. Count starting equipment as in pass 81.
+
+| Throw | Authored inventory | Matched proof and open work |
+| --- | --- | --- |
+| Sapper, grenade | 12 seats on 12 maps | M11, frames 107–108 for the reported sleeve cut, 115 for first flight. Pass 84 had cleared the cut at that angle. Now the right arm follows through from the right shoulder. At 884 × 734 the grenade stays inside the wind-up. Check the hollow web at the thumb and nearly parallel fingers in the drop. |
+| Stone | 41 seats on nine maps | E06, Diver crawling. The hand opens and the wrist rolls. The hand hides the stone at 97 and the dark wall still competes at 98. Check the Driver from the ground when addressing long guns. |
+| Paper packet | 12 seats on nine maps | E02, Tonino prone and upright. E04, Sapper at the wire. The thumb clears before the last two fingers. The packet is edge-on very briefly and still feels light. Check the nail flashes. |
+
+Local `/workspace/graphics-proof/85-throw/` keeps the original M11 cut, the rejected hook and the E02 full-sway stress case beside the ordinary releases. The first-person checks cover timing, collisions with the prop and the sleeve. Third-person turns, transitions to the floor, held rifles and recovery while moving need separate proof.
+
 ### Paved ground • pass 84
 
 The registration check covers all 31 maps. Twenty-three have hard meshes. M02, M04–07, E04, E07 and the B00 benchmark keep the underlying ground. On a synthetic rolling surface over the authored footprints, all 1,840 independent ray comparisons agreed. The real campaign captures below are separate from that geometry test.
@@ -847,6 +859,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Paving and contact | Reuse [quay mineral](materials/sources/pave71.json) and [field spring](materials/sources/field-spring83.json). No new generation. | 0 | Last read 976.33 |
 
 ### Shot rotation
+
+85 compares M11 grenade, the E02 and E04 packs and the E06 stone. Go next to the full body in profile, a turn and a low throw next to a long gun.
 
 84 compares the M13 trap and radio charge, the M12 Spy, the M16 Driver and the M15 lawn. Next inspect the Sapper's sleeve through release, the Green Beret's stone and the Spy's close approach.
 

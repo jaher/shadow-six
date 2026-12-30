@@ -1,0 +1,13 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2026-12-30",
+  "credits": 0,
+  "balanceBefore": 976.33,
+  "balanceAfter": 976.33,
+  "file": "cast-open85.png",
+  "bytes": 1199317,
+  "sha256": "c23fad26b130a1b3510789d9b87357fc223e092cae177d8c2333479495390986",
+  "prompt": "Photographic anatomical motion study for a 3D hand animator. A horizontal strip of three equal close-up frames from one high-speed side camera of a single adult right hand gently tossing a small 6 cm smooth round river pebble up and forward. Full right forearm and wrist to fingertips, olive brown wool cuff with real ribbing and one fold at the wrist. The back of the hand and knuckles face the camera, seen from just to the right of the wearer's eyes. Left frame, the stone nests against gently bent finger pads, thumb opposing, the three joints curve progressively. Middle frame, the stone just leaving index and middle fingertips, palm rolling forward, thumb released. Right frame, empty hand follows through in one continuous arc: wrist slightly flexed, fingers relaxed and spread in a staggered fan, ring and little finger bent a little more. Five anatomically correct fingers with nail beds, different lengths and fine creases. Keep the wrist continuous. Natural raking overcast light, matte grey backdrop, well-lit skin, short shutter speed. A colour motion reference plate, only hands and sleeves in frame. No head, no face, no diagrams, no arrows, no labels or typography.",
+  "usage": "Original hand study generated with the connected account on the included plan. Reference for thumb clearance, a progressive release and a relaxed follow-through. Generated frames illustrate the movement. They are not measurements or captures of the game. No source pixels or third-party subjects in the runtime."
+}

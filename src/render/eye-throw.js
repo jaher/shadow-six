@@ -14,48 +14,107 @@ const xAxis = new Vector3(1,0,0), yAxis = new Vector3(0,1,0), zAxis = new Vector
 const inv = new Quaternion(), turn = new Quaternion(), temp = new Quaternion();
 const center = new Vector3(), aim = new Vector3(), point = new Vector3();
 
-// The small one-handed bakes are rigid. Only move the digits, never the
-// cut wrist or the sleeve. Their rest x separates the thumb even on the
-// pebble where the pads meet. Keep the original bytes for the next paint.
+// Measure the fingers in bind space, where they are separate even on
+// the tightly pinched pebble. The palm, wrist and sleeve stay rigid.
+// Neutral radii (mm) of the four bends in the grip paths from
+// tools/art/eye-tools.mjs. The little finger meets the pack sooner.
+const radii = { mills_bomb:[31,33,32,26], cig_pack:[18,18,18,22], stone:[20,20,18,16] };
+const fanOut = [.12,.038,-.068,-.16];
 const poses = new WeakMap();
 function fingers(g,def) {
   if (poses.has(g)) return poses.get(g);
   const { position:p, normal:n, cloth } = g.attributes;
-  const stone=def===throws.stone;
+  const stone=def===throws.stone, pack=def===throws.cigarettes;
   let count=0;
   while (count<p.count && cloth.getW(count)===0) ++count;
   const stride=n.data?.stride || n.itemSize;
   const pos=p.array.slice(0,3*count), normal=n.array.slice(0,stride*count);
-  const bend=new Float32Array(3*count);
-  for (let i=0,j=0;i<count;i++,j+=3) {
+  const bend=new Float32Array(8*count);
+  for (let i=0,j=0;i<count;i++,j+=8) {
     const side=cloth.getX(i), thumb=side>-523;
     const web=thumb ? smoothstep(side,-523,stone ? -505 : -495) : 1-smoothstep(side,-544,-523);
-    const depth=def.hinge, x=pos[j];
+    const x=pos[3*i], z=pos[3*i+2];
     const hinge=thumb ? -32 : def===throws.grenade ? -29 : -17;
     const a=thumb ? (stone ? -.39 : -.47) : stone ? .52 : .428;
     bend[j]=hinge;
-    bend[j+1]=thumb ? -depth-10 : depth;
+    bend[j+1]=thumb ? -def.hinge-10 : def.hinge;
     bend[j+2]=a*web*smoothstep(x,hinge-12,hinge+(stone ? 24 : 42));
+    if (thumb || !web) continue;
+    // Project onto the shared rest hand's middle ray and the line
+    // across its knuckles, away from the connecting webs.
+    const along=.61*cloth.getZ(i)-.79*cloth.getY(i)+686;
+    const across=.79*cloth.getZ(i)+.61*cloth.getY(i);
+    const digit=across>924 ? 0 : across>897.5 ? 1 : across>873 ? 2 : 3;
+    const u=x-(pack ? (digit===3 ? 8 : 17) : stone ? 0 : -3);
+    const v=z+(stone ? 4 : 0);
+    if (u>0) {
+      bend[j+3]=Math.atan2(u,v);
+      bend[j+4]=Math.hypot(u,v);
+      bend[j+5]=radii[def.item][digit];
+    }
+    bend[j+6]=fanOut[digit]*smoothstep(along,17,31);
+    bend[j+7]=digit;
   }
-  const pose={p,n,pos,normal,bend,stride};
+  // Use the exact rim on both the wool cuff and rolled bare forearm.
+  const wrist=new Vector3(), axis=new Vector3();
+  const first=g.index.count-6*(p.count-count);
+  for(let i=0;i<40;i++) {
+    wrist.addScaledVector(point.fromBufferAttribute(p,g.index.getX(first+6*i+1)),.001/40);
+    axis.addScaledVector(point.fromBufferAttribute(p,p.count-40+i),.001/40);
+  }
+  axis.sub(wrist).normalize();
+  const pose={p,n,pos,normal,bend,stride,stone,wrist,axis};
   poses.set(g,pose);
   return pose;
 }
 
-function open({p,n,pos,normal,bend,stride},amount) {
+const release = new Float32Array(4);
+function open({p,n,pos,normal,bend,stride,stone},amount,age,keep,roll) {
   if (amount===0) {
     p.array.set(pos);
     n.array.set(normal);
   } else {
-    for (let j=0,k=n.offset||0;j<pos.length;j+=3,k+=stride) {
-      const angle=bend[j+2]*amount;
+    // The thumb relaxes after breaking contact. Let the index lead
+    // the other fingers, then settle into a loose curve on the drop.
+    const relax=1-.18*smoothstep(age,.016,.052);
+    for(let i=0;i<4;i++) {
+      const lead=.38-.07*i;
+      release[i]=((stone ? .68 : .87)-.08*i)*keep*(lead*roll+(1-lead)*smoothstep(age,.005*i,.032+.011*i))
+        *(1-.27*smoothstep(age,.07,.21));
+    }
+    const length=n.normalized ? 127 : 1;
+    for (let i=0,j=0,k=n.offset||0;j<pos.length;i+=8,j+=3,k+=stride) {
+      const angle=bend[i+2]*amount*(bend[i+2]<0 ? relax : 1);
       if (!angle) continue;
-      const x=pos[j]-bend[j], z=pos[j+2]-bend[j+1];
+      let x=pos[j]-bend[i], z=pos[j+2]-bend[i+1];
+      let nx=normal[k], nz=normal[k+2];
+      const ny=normal[k+1];
+      const free=release[bend[i+7]], arc=bend[i+3];
+      if (arc && free) {
+        // Reduce curvature while preserving arc length down the
+        // centre of the pad. Carry the nail round with the last joint.
+        const r=bend[i+4], extra=bend[i+5]*free/(1-free);
+        const u=arc*(1-free);
+        const c=Math.cos(arc),s=Math.sin(arc),C=Math.cos(u),S=Math.sin(u);
+        x+=(r+extra)*S-r*s;
+        z+=(r+extra)*C-r*c-extra;
+        // Normals transform with reciprocal tangential stretch.
+        const rad=s*nx+c*nz, tangent=(c*nx-s*nz)*r/((1-free)*(r+extra));
+        nx=S*rad+C*tangent;
+        nz=C*rad-S*tangent;
+      }
       const c=Math.cos(angle), s=Math.sin(angle);
-      p.array[j]=bend[j]+c*x-s*z;
-      p.array[j+2]=bend[j+1]+s*x+c*z;
-      n.array[k]=c*normal[k]-s*normal[k+2];
-      n.array[k+2]=s*normal[k]+c*normal[k+2];
+      const fan=bend[i+6]*free;
+      const X=bend[i]+c*x-s*z, Y=pos[j+1], Z=bend[i+1]+s*x+c*z;
+      const reach=Math.max(0,X+(stone ? 5 : 15));
+      p.array[j]=X;
+      p.array[j+1]=Y+fan*reach;
+      p.array[j+2]=Z;
+      const dx=c*nx-s*nz-(reach>0 ? fan*ny : 0), dz=s*nx+c*nz;
+      const norm=length/Math.sqrt(dx*dx+ny*ny+dz*dz);
+      n.array[k]=dx*norm;
+      n.array[k+1]=ny*norm;
+      n.array[k+2]=dz*norm;
     }
   }
   p.needsUpdate=n.needsUpdate=true;
@@ -203,23 +262,29 @@ export class EyeThrow {
     const swing=full*keep*follow;
     // Keep the wrist within a shoulder's reach, including a low cast.
     aim.set(this.dx,0,this.dz).applyQuaternion(inv.copy(camera.quaternion).invert());
-    const x=.039+clamp(.36*aim.x,-.16,.16);
+    // Cast across the body on a left turn without taking the elbow
+    // to the other shoulder. Tuck the wind-up in on a narrow screen.
+    const side=Math.min(.16,.36*aim.x/(1-16*Math.min(aim.x,0)));
+    const x=.039+side;
     const y=(this.unit.role==='tonino' ? .092 : .054)+clamp(.14*aim.y,-.08,.044);
     center.copy(eye.position).negate().applyQuaternion(inv.copy(eye.quaternion).invert());
     center.multiplyScalar(1-drive-lift);
-    center.addScaledVector(point.set(.207,-.015-.042*low,-.268-.019*low),lift);
+    const windX=.045+.162*smoothstep(eye.aspect,.92,1.80);
+    center.addScaledVector(point.set(windX,-.015-.042*low,-.268-.019*low),lift);
     center.addScaledVector(point.set(x,y,-.422),drive);
     if (this.bridge) aim.copy(center);
     const collect=s || this.spent ? reset*(1-this.returning) : this.collect*keep;
-    center.x+=swing*(-.082+.036*down)+.038*collect;
+    center.x+=swing*(-.061+.022*down-.75*Math.min(0,side))+.038*collect;
     center.y-=swing*((.17*follow-.052)+.326*down)+.405*collect;
     center.z+=swing*(-.078+.112*down)+.034*collect;
     // The wrist turns after the shoulder commits, then continues past
     // release as the empty hand drops out of view.
     const yaw=.18*lift-def.yaw*drive-.18*swing;
+    const bias=def===throws.stone ? .115 : def===throws.grenade ? .395 : .34;
+    const rollOut=.33*lift+(bias+1.37*(.039-x))*drive+.185*swing;
     turn.setFromAxisAngle(yAxis,yaw)
-      .premultiply(temp.setFromAxisAngle(zAxis,.33*lift-.16*drive-.26*swing))
-      .premultiply(temp.setFromAxisAngle(xAxis,.04*drive-.22*swing));
+      .premultiply(temp.setFromAxisAngle(zAxis,rollOut))
+      .premultiply(temp.setFromAxisAngle(xAxis,-.210*drive-.18*swing));
     motion.position.copy(center).applyQuaternion(eye.quaternion).add(eye.position);
     motion.quaternion.copy(eye.quaternion).multiply(turn).multiply(inv);
     // Roll over the pads before the prop leaves the palm. The pebble
@@ -229,7 +294,17 @@ export class EyeThrow {
     weapon.position.set(.002*roll,0,pad*roll);
     if (spread>0) {
       this.pose=fingers(part.gloves.geometry,def);
-      open(this.pose,spread);
+      open(this.pose,spread,age,keep,this.roll);
+      // Turn along the actual elbow-to-wrist line. The cuff follows the
+      // wrist without translating the sleeve or shortening the fingers.
+      const {wrist,axis}=this.pose;
+      const twist=(def===throws.stone ? .69 : .61)*smoothstep(age,0,.055);
+      const pronate=full*(.25*roll+keep*(twist-.20*smoothstep(age,.078,.21)));
+      temp.setFromAxisAngle(axis,pronate);
+      point.copy(wrist).applyQuaternion(temp).negate().add(wrist).applyQuaternion(motion.quaternion);
+      motion.position.add(point);
+      motion.quaternion.multiply(temp);
+      if (this.bridge) aim.add(point.applyQuaternion(inv));
     }
 
     weapon.visible=(!s && !this.spent) || this.bridge || (age>=.29 && this.unit.has(def.slot));
@@ -244,7 +319,12 @@ export class EyeThrow {
     aim.x-=.039*(1-Math.exp(-age/.012));
     aim.y+=.45*flight;
     aim.z-=flight;
+    const range=MathUtils.lerp(aim.length(),point.length(),k);
     point.lerp(aim,1-k);
+    // A sudden turn can put the projectile on the other side of the
+    // camera. Keep the flight around the eye, clear of the casting hand.
+    const depth=point.length();
+    if (depth<.9*range) point.setLength(MathUtils.lerp(range,depth,smoothstep(depth,.68*range,.9*range)));
     const scale=1.38/Math.max(1.38,-point.z);
     point.multiplyScalar(scale).applyQuaternion(eye.quaternion).add(eye.position);
     temp.copy(motion.quaternion).invert();
@@ -255,7 +335,10 @@ export class EyeThrow {
     const leave=.002+.175*(1-Math.exp(-age*30));
     const radius=point.set(leave,0,pad).length();
     temp.setFromUnitVectors(point.normalize(),weapon.position.normalize());
-    const openPalm=Math.max(smoothstep(age,.023,Math.min(this.join,.048)),smoothstep(dist,.08,.16));
+    // First roll past the fingertips. Even looking straight down, the
+    // far corner of the pack must clear before the flight changes direction.
+    const clear=smoothstep(dist,.042,.084)*smoothstep(age,.008,.025);
+    const openPalm=Math.max(smoothstep(age,.023,Math.min(this.join,.048)),clear);
     inv.identity().slerp(temp,openPalm);
     weapon.position.copy(point).applyQuaternion(inv).multiplyScalar(radius+(dist-radius)*openPalm);
     weapon.quaternion.identity().slerp(turn,k*openPalm);
