@@ -96,8 +96,8 @@ function lowestRootY(model, stride = 2) {
  * mid-fall, head and shoulders 0.3–0.7 m up in the air ("bodies kind of floating above the ground").
  * The skeleton is put back exactly as it was. @returns {object|null} base for applyRagdollPose
  */
-export function lyingBase(model, clip) {
-  const B = kitBones(model), pose = clipPose(model, clip, 1, true);
+export function lyingBase(model, clip, release) {
+  const B = kitBones(model), pose = release || clipPose(model, clip, 1, true);
   if (!B || !pose || !bonesOf(model)) return null;
   const keep = capturePose(model), body = model._body?.(), root = model.root;
   const bq = body?.quaternion.clone(), bp = body?.position.clone();
@@ -182,9 +182,12 @@ export function applyRagdollPose(model, rec, now = 0, guard = null) {
     parent.matrixWorld.decompose(_v, _qr, _s);
     if (source) {
       if (!repeat) b.matrixWorld.decompose(_p, source.q[i], _s);
-      target.copy(_q.copy(source.q[i]).slerp(target, blend));
+      target.copy(_q.copy(source.q[i]).normalize().slerp(target.normalize(), blend));
     }
-    b.quaternion.copy(_qr.invert().multiply(target));
+    // A rig can have different X/Y/Z scale for age and build. Extracting
+    // rotations through that scale introduces shear. Without normalization
+    // the limb changes length down the chain and will jump at pickup.
+    b.quaternion.copy(_qr.invert().multiply(target)).normalize();
     if (i === 0) {
       // pelvis position: the spawn-relative displacement of the pelvis body, applied to the base pelvis
       _v.copy(base.pelvis).applyQuaternion(_qa).add(_p.set(ax, ay, az)).sub(_s.set(rec.p0[0], rec.p0[1], rec.p0[2]));

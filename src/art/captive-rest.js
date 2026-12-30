@@ -1,5 +1,6 @@
-/** Living captives use a looping dead clip without the corpse ragdoll. Fit the
- * drawn body to its actual anchor and floor. Never move the unit or its root. */
+/** Fit the drawn body to its anchor and floor. A stunned captive and
+ * a gently lowered casualty share the same two-hand set-down. Neither
+ * pass moves the simulation anchor, its root or the transport order. */
 import { Quaternion, Vector3, MathUtils, Object3D } from 'three';
 import { CORPSE_BONES, restOnGround } from './corpse-ground.js';
 import { aimBone, rotWorld, wpos } from './characters/commandos_a/ca_ik.js';
@@ -62,7 +63,11 @@ function solve(model, ground, frame=model.root) {
   const h = model.real.inner, B = h.bones, src = clipPose(model, 'dead', 1, true);
   if (!src?.pelvis || JOINTS.some(key => !B[key])) return null;
   const save = new BoneGuard(), pose = { q: new Map(), pelvis: src.pelvis };
-  for (const key of JOINTS) {
+  // Include the jaw, hands and toes from the same clip after release.
+  // The mixer might still be playing a face-down death or a shoulder
+  // carry here. Its orientation mustn't leak into the new support pose.
+  const joints = model.unit.alive === false ? [...src.q.keys()].filter(key => B[key]) : JOINTS;
+  for (const key of joints) {
     save.touch(B[key]);
     if (src.q.has(key)) pose.q.set(key, src.q.get(key));
   }
@@ -89,7 +94,7 @@ function solve(model, ground, frame=model.root) {
   // one-time fit. The visible E05 floor boards top out at .03 m.
   const sample = { real: model.real, root: model.root, _cgMesh: h.parts?.LOD1 };
   restOnGround(sample, (x, z) => Math.max(ground(x, z), room ? .03 : -Infinity) + (coat ? .013 : .010));
-  for (const key of JOINTS) if (src.q.has(key)) pose.q.set(key, B[key].quaternion.clone());
+  for (const key of joints) if (src.q.has(key)) pose.q.set(key, B[key].quaternion.clone());
   pose.pelvis = B.pelvis.position.clone();
   const pelvis = frame.worldToLocal(wpos(B.pelvis));
   save.restore();
@@ -155,11 +160,12 @@ function transfer(model, fit, t, down) {
 // is half a metre behind the interaction spot. Meet the fitted floor pose
 // before release so the body does not drag along the boards afterwards.
 export function lowerCaptive(model, st) {
-  if (st.kind !== 'putDown' || !model.unit?.ko || !st.spot) return;
+  const release = st.kind === 'release';
+  if (!(release || st.kind === 'putDown') || !st.spot) return;
   if (st.k < .13) { model._lowerKO = null; return; }
   const root = model.root, body = model._body(), hip = model.real.inner.bones.pelvis;
   if (!hip || root === body || !model._tp?.pelDead) return;
-  const heading = st.spot.heading ?? (st.carrier.heading + Math.PI);
+  const heading = st.spot.heading ?? (release ? model.unit.heading : st.carrier.heading + Math.PI);
   const {x,z} = st.spot;
   let end = model._lowerKO;
   if (!end || end.x!==x || end.z!==z || end.heading!==heading) {
@@ -179,7 +185,7 @@ export function lowerCaptive(model, st) {
       body.quaternion.copy(q);
     }
     if (!fit) return;
-    end = model._lowerKO = { x,z,heading, target:frame.localToWorld(fit.pelvis), q:frame.quaternion, pose:fit.pose, room:fit.room };
+    end = model._lowerKO = { x,z,heading, target:frame.localToWorld(fit.pelvis), q:frame.quaternion, pose:fit.pose, room:fit.room, floor:ground(x, z) };
   }
   const k = MathUtils.smoothstep(st.k,.4,.8);
   const p = wpos(hip), w = MathUtils.smoothstep(st.k,.35,.8);
@@ -193,10 +199,10 @@ export function lowerCaptive(model, st) {
   // The paired clip samples ankles. Seat the actual soles on the boards,
   // including their heels while the carrier is still letting the hips down.
   const mesh = model.real.inner.parts?.LOD1;
-  if (mesh && end.room && st.k < .8) {
+  if (mesh && (end.room || !model.unit.alive) && st.k < .8) {
     root.updateMatrixWorld(true);
     const lo = skinnedMinY(mesh, { list: bodyVertexList(mesh) });
-    body.position.y += MathUtils.clamp(.036 - lo, 0, .13);
+    body.position.y += MathUtils.clamp((end.room ? .036 : end.floor + .006) - lo, 0, .13);
   }
 }
 
@@ -258,4 +264,40 @@ export function restCaptive(model, dt) {
     return mixPose(model, fit.pose, 1, model._guard);
   }
   return transfer(model, fit, fit.t, resting);
+}
+
+// A dropped prone casualty now lies on his back. Carry the *new*
+// support pose across the mixer blend and the later physics takeover.
+// A save stores which rest to fit, never a page of bone transforms.
+export function afterCarry(model) {
+  const u = model.unit;
+  if (u?.alive !== false || u.state !== 'dead' || u.carryDrop?.how !== 'gentle') return null;
+  const drop = u.carryDrop;
+  if (model._finalDrop?.drop === drop) return model._finalDrop.pose;
+  const ground = model._lyingGround();
+  const body = model._body();
+  if (!ground || body === model.root) return null;
+  const pos = body.position.clone(), rot = body.quaternion.clone();
+  try {
+    body.position.set(0, 0, 0);
+    body.quaternion.identity();
+    const pose = solve(model, ground)?.pose;
+    if (pose) model._finalDrop = { drop, pose };
+    return pose || null;
+  } finally {
+    body.position.copy(pos);
+    body.quaternion.copy(rot);
+  }
+}
+
+// Check the skinned toe and glove tips too, but only during a pickup.
+// Exclude loose kit and never move arms or feet after the hand solve.
+export function clearRoll(model, st) {
+  if ((st.kind !== 'grab' && st.kind !== 'lift') || st.k >= .84) return;
+  const mesh = model.real.inner.parts?.LOD1, ground = model._lyingGround();
+  if (!mesh || !ground) return;
+  model.root.updateMatrixWorld(true);
+  const y = skinnedMinY(mesh, { list: bodyVertexList(mesh) });
+  const hip = wpos(model.real.inner.bones.pelvis);
+  model._body().position.y += Math.max(0, ground(hip.x, hip.z) + .004 - y);
 }

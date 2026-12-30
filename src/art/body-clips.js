@@ -20,7 +20,7 @@ const RX = {
   all: /.*/,
   arms: /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)_/,
   armL: /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)_.*_l$|^(clavicle|upperarm|lowerarm|hand)_l$/,
-  armR: /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)_.*_r$|^(clavicle|upperarm|lowerarm|hand)_r$/,
+  belowClavicle: /^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)_/,
   upper: /^(spine_0[123]|neck_01|head|clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/i,
   spine: /^spine_0[123]$/,
   head: /^(neck_01|head)$/i,
@@ -178,42 +178,65 @@ export function recipes(mirror = MIRROR) {
       // went 15 cm through the platform's planks; clip-2, M2 `e8` on `t1`)
       { add: { bone: 'foot_r', axis: 'x', deg: () => 75 } },
     ] }],
-    // kneel at his head (upright torso, one knee down), hook the armpits, then haul into the crouched hold
+    // Keep the knee planted until the load's shoulder comes within
+    // reach. Spread the trailing knee and fold the boot as the weight
+    // moves forward, then tuck it under the body on the way back up.
     ['drag_grab', { dur: 1.0, layers: [
-      { src: 'idle', time: T.at(0) },
-      { src: 'kneel_reach', time: T.at(0), w: W.ramp(0.0, 0.4) },
-      { src: 'drag_idle', time: T.at(0), w: W.ramp(0.62, 1.0) },
+      { src: 'plant', time: T.span(0, .42, 0, .38) },
+      { src: 'drag_idle', time: T.at(0), w: W.ramp(.759, 1) },
+      { add: { bone: 'thigh_r', axis: 'z', deg: W.hump(0, .19, .774, .906, 24.5) } },
+      { add: { bone: 'thigh_l', axis: 'x', deg: W.hump(.01, .085, .131, .198, -21) } },
+      { add: { bone: 'thigh_l', axis: 'x', deg: W.hump(0, .173, .75, .835, 5.7) } },
+      { add: { bone: 'thigh_l', axis: 'x', deg: W.hump(.778, .86, .912, 1, -4.2) } },
+      { add: { bone: 'calf_r', axis: 'x', deg: W.hump(.01, .047, .062, .22, 68) } },
+      { add: { bone: 'calf_r', axis: 'x', deg: W.hump(.777, .85, .881, .987, 15.7) } },
     ] }],
     ['drag_release', { dur: 0.6, layers: [
       { src: 'drag_idle', time: T.at(0) },
       { src: 'plant', time: T.at(0.42, true), w: W.hump(0, 0.3, 0.38, 0.6) },
       { src: 'idle', time: T.at(0), w: W.ramp(0.4, 0.6) },
+      { add: { bone: 'thigh_r', axis: 'z', deg: W.hump(0, .239, .39, .57, 24.5) } },
     ] }],
     // SHOULDER: squat, roll him across the shoulders, stand (paired with the load's 'carried' pose)
     ['lift_to_shoulder', { dur: 1.0, layers: [
       { src: 'plant', time: T.span(0.08, 0.42, 0, 0.5) },
       { src: 'carry_idle', time: T.at(0), w: W.ramp(0.45, 1.0) },
+      { add: { bone: 'thigh_r', axis: 'z', deg: W.hump(.01, .27, .475, .76, 24.5) } },
     ] }],
     ['drag_to_shoulder', { dur: 1.0, layers: [
       { src: 'drag_idle', time: T.at(0) },
       { src: 'plant', time: T.at(0.4, true), w: W.hump(0, 0.3, 0.5, 0.9) },
       { src: 'carry_idle', time: T.at(0), w: W.ramp(0.5, 1.0) },
+      { add: { bone: 'thigh_r', axis: 'z', deg: W.hump(.015, .248, .52, .74, 24.5) } },
     ] }],
     ['shoulder_to_drag', { dur: 0.8, layers: [
       { src: 'carry_idle', time: T.at(0) },
       { src: 'plant', time: T.at(0.4, true), w: W.hump(0, 0.3, 0.45, 0.8) },
       { src: 'drag_idle', time: T.at(0), w: W.ramp(0.45, 0.8) },
+      { add: { bone: 'thigh_r', axis: 'z', deg: W.hump(.066, .27, .48, .724, 24.5) } },
     ] }],
     ['put_down', { dur: 0.8, layers: [
       { src: 'carry_idle', time: T.at(0) },
       { src: 'plant', time: T.at(0.45, true), w: W.hump(0, 0.35, 0.5, 0.8) },
       { src: 'idle', time: T.at(0), w: W.ramp(0.5, 0.8) },
+      { add: { bone: 'thigh_r', axis: 'z', deg: W.hump(.086, .323, .508, .759, 24.5) } },
     ] }],
-    // THE LOAD: dragged on his back by the armpits, arms up past the head, head lolling, heels on the ground
+    // THE LOAD: shoulders held by the dragger, arms trailing beside the hips.
     ['being_dragged', { dur: 2.0, loop: true, layers: [
       { src: 'dead', time: T.at(1, true) },
-      { src: 'surrender', bones: r.armR, time: T.at(0.95, true), w: W.k(0.9) },
-      { src: 'surrender', bones: r.armL, mirror, time: T.at(0.95, true), w: W.k(0.9) },
+      // Keep the raised clavicles for the grip. The full surrender pose
+      // drove a forearm through the carrier's coat and both hands up his back.
+      { src: 'surrender', bones: /^clavicle_r$/, time: T.at(0.95, true), w: W.k(0.9) },
+      { src: 'surrender', bones: /^clavicle_l$/, mirror, time: T.at(0.95, true), w: W.k(0.9) },
+      { src: 'idle', bones: r.belowClavicle, time: T.at(0) },
+      // The pitched torso rolls to the right. Leave room at the left knee
+      // and bend the lower arm on the low side clear of the belt and ground.
+      { add: { bone: 'upperarm_l', axis: 'x', deg: () => 13 } },
+      { add: { bone: 'upperarm_l', axis: 'z', deg: () => 5 } },
+      { add: { bone: 'lowerarm_l', axis: 'x', deg: () => -10 } },
+      { add: { bone: 'upperarm_r', axis: 'z', deg: () => -12 } },
+      { add: { bone: 'upperarm_r', axis: 'x', deg: () => 3 } },
+      { add: { bone: 'lowerarm_r', axis: 'x', deg: () => 18 } },
       { add: { bone: 'neck_01', axis: 'y', deg: (τ) => 9 * Math.sin((τ / 2.0) * Math.PI * 2) } },
       // legs dragged together (heels close, knees soft): a long coat's skirt folds along them instead of fanning out
       { add: { bone: 'thigh_l', axis: 'z', deg: () => 15 } },

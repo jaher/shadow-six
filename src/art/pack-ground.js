@@ -186,14 +186,14 @@ function elbows(model,pack) {
   return moved;
 }
 
-export function restPack(model,ground) {
+export function restPack(model,ground,lowering=0) {
   const h = model.real.inner, pack = h.uniform?.kit[0];
   if (!pack || !ground || !cut[h.info.id]) return false;
   const clip = h.animClip || h._clipName;
-  if (clip!=='die' && clip!=='dead' && clip!=='stand_up' && !model._rdLast) return false;
+  if (!lowering && clip!=='die' && clip!=='dead' && clip!=='stand_up' && !model._rdLast) return false;
   // Reuse the settled result with the exact same pose and ground.
   // UnitModel invalidates this cache on a new pose, nudge or slide.
-  const settled = model.unit?.state==='dead' && !model._rdLast?.live && !model._rdFrom &&
+  const settled = !lowering && model.unit?.state==='dead' && !model._rdLast?.live && !model._rdFrom &&
     !model._arrival && !model._impulse && model._cgCache?.k===1 && model._cgCache.solved && model._cgCache;
   if (settled?.pack) {
     for (const {bone,q,p} of settled.pack.pose) {
@@ -222,7 +222,7 @@ export function restPack(model,ground) {
   if (back < -.36 && !recover && !blast) return false;
   const gap = clearance(pack,ground);
   if (gap > .35 && !recover && !blast) return false;
-  const contact = smoothstep(.155-gap,0,.235)*smoothstep(back,-.35,.05);
+  const contact = smoothstep(.155-gap,0,.235)*smoothstep(back,-.35,.05)*(lowering || 1);
   let weight = contact*smoothstep(back,.01,.94)*(blast ? model._cgFlight?.k??1 : 1);
   if (blast && h.info.id === 'sapper' && contact > 0) {
     // On his side, the Sapper's case has to clear the bottom edge.
@@ -250,7 +250,7 @@ export function restPack(model,ground) {
     press(h.portrait?.kit[0],model._pressedPack);
     space = clearance(pack,ground);
   }
-  const lift = Math.max(stop,.0075-space);
+  const lift = (lowering || 1)*Math.max(stop,.0075-space);
   if (lift) {
     model._guard.touch(hip);
     hip.getWorldPosition(p);
@@ -258,7 +258,7 @@ export function restPack(model,ground) {
     hip.position.copy(hip.parent.worldToLocal(p));
     hip.updateMatrixWorld(true);
   }
-  const load = blast ? 1 : 1-smoothstep(height,.74,1.09);
+  const load = blast ? 1 : (lowering || 1)*(1-smoothstep(height,.74,1.09));
   const tucked = blast && elbows(model,pack);
   const fit = restOnGround(model,ground,model._guardWriter,null,weight,load);
   if (settled && contact) {

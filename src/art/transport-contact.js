@@ -15,7 +15,7 @@
  * @module art/transport-contact
  */
 import { Vector3, Quaternion } from 'three';
-import { twoBoneIKPole } from './characters/commandos_a/ca_ik.js';
+import { handQuat, setWorldQuat, twoBoneIKPole } from './characters/commandos_a/ca_ik.js';
 import { GAIT, gaitState, stepGait } from './carry-gait.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -39,16 +39,150 @@ export function contactWeights(st) {
   }
 }
 
-/** IK one arm of the carrier to `target` with weight w (slerp from the animated pose). */
-function reachArm(cm, s, target, pole, w, guard) {
+// The reach IK moves the wrist onto the leg but by itself keeps the clip's palm
+// facing the sky. Follow the forearm in the turn, then take each leg in one hand.
+const _hip = new Vector3(), _knee = new Vector3();
+const _dir = new Vector3(), _palm = new Vector3(), _aim = new Vector3();
+function contactPalm(cm, s, q, hand, elbow, w, collar) {
+  const B = cm.real?.inner?.bones;
+  if (!B?.['middle_01_' + s] || !B['index_01_' + s] || !B['pinky_01_' + s]) return;
+  const sign = s === 'l' ? 1 : -1, grip = ramp(q, .52, .78);
+  const amt = q ? w : w * collar;
+  if (amt < .001) return;
+  hand.getWorldPosition(_dir); elbow.getWorldPosition(_aim);
+  _dir.sub(_aim).normalize();
+  const left = sign > 0;
+  if (left) _aim.copy(_l).negate().addScaledVector(_f, -.099);
+  else _aim.copy(_f).addScaledVector(_l, .21);
+  _aim.y = left ? -.09 : .15;
+  _dir.addScaledVector(_f, .36 * (1 - grip)).lerp(_aim, (left ? .69 : .575) * grip);
+  _palm.copy(_l).multiplyScalar(-sign * (left ? 1 - grip : 1)).addScaledVector(_f, left ? -grip : 0);
+  if (left && q > .16 && q < .79) {
+    // Unroll the palm as the leading leg crosses the belt.
+    const hold = ramp(q, .16, .34) * (1 - ramp(q, .67, .79));
+    const turn = ramp(q, .42, .69);
+    _aim.copy(_l).multiplyScalar(-.72).addScaledVector(_f, .16 + .27 * turn);
+    _aim.y = .72 - turn * 1.12;
+    _dir.lerp(_aim, .72 * hold);
+    _aim.copy(_l).multiplyScalar(-.46).addScaledVector(_f, .46 - 1.35 * turn);
+    _aim.y = -.69 + turn * .56;
+    _palm.lerp(_aim, hold);
+  }
+  if (collar) {
+    _aim.copy(_l).multiplyScalar(left ? .705 : -.72).addScaledVector(_f, .58);
+    _aim.y = left ? -.51 : -.42;
+    _dir.lerp(_aim, collar);
+    _aim.copy(_l).multiplyScalar(-sign).addScaledVector(_f, .08);
+    _aim.y = -.62;
+    _palm.lerp(_aim, collar);
+  }
+  const end = handQuat(B, s, sign, _dir, _palm);
+  setWorldQuat(hand, hand.getWorldQuaternion(_q).slerp(end, amt));
+}
+
+const _upper = new Quaternion(), _lower = new Quaternion(), _wrist = new Quaternion();
+function reachArm(cm, s, target, pole, w, guard, grip = 0, collar = 0) {
   const ua = sock(cm, 'upperarm_' + s), la = sock(cm, 'lowerarm_' + s), h = sock(cm, 'hand_' + s);
   if (!ua || !la || !h || w <= 1e-3) return false;
+  // At full extension the elbow pole stops working. Reserve a small
+  // amount of bend while the cap passes under the right forearm. Short
+  // arms also need to hook a little farther out on the sleeve.
+  if (collar && s === 'r') {
+    ua.getWorldPosition(_a); la.getWorldPosition(_b); h.getWorldPosition(_aim);
+    const span = _a.distanceTo(_b) + _b.distanceTo(_aim);
+    const close = (1 - ramp(span, .52, .57)) * ramp(collar, .03, .45);
+    target.addScaledVector(_l, -.015 * close);
+    pole.addScaledVector(_l, -.42 * close);
+    target.y += .024 * close;
+    const passage = close * ramp(grip, .01, .046);
+    target.addScaledVector(_f, -.066 * passage);
+    const slack = clamp(_a.distanceTo(target) - span + .009 + .027 * close, 0, .105);
+    target.y += slack * 1.17 * ramp(collar, .04, .53);
+  }
   guard?.touch(ua); guard?.touch(la); guard?.touch(h);
-  const q0 = ua.quaternion.clone(), q1 = la.quaternion.clone(), q2 = h.quaternion.clone();
+  if (w < 1) { _upper.copy(ua.quaternion); _lower.copy(la.quaternion); _wrist.copy(h.quaternion); }
   twoBoneIKPole(ua, la, h, target, pole);
-  if (w < 1) { ua.quaternion.copy(q0.slerp(ua.quaternion, w)); la.quaternion.copy(q1.slerp(la.quaternion, w)); h.quaternion.copy(q2.slerp(h.quaternion, w)); }
+  if (w < 1) { ua.quaternion.copy(_upper.slerp(ua.quaternion, w)); la.quaternion.copy(_lower.slerp(la.quaternion, w)); h.quaternion.copy(_wrist.slerp(h.quaternion, w)); }
   ua.updateMatrixWorld(true);
+  if (grip || collar) contactPalm(cm, s, grip, h, la, w, collar);
   return true;
+}
+
+function takeCollar(p, left) {
+  p.addScaledVector(_l, left ? .054 : -.039).addScaledVector(_f, left ? -.02 : -.023);
+  p.y += left ? .009 : .037;
+}
+
+function elbowPole(left, collar, knees = 0) {
+  const back = left ? collar : 0;
+  _pole.copy(_t).addScaledVector(_l, (left ? 1 : -1) * (.5 - .05 * knees - .29 * back))
+    .addScaledVector(_f, -.15 + (left ? .15 : .145) * knees - .25 * back);
+  _pole.y -= .45 - (left ? .05 : .11) * knees;
+}
+
+// Keep one elbow pole and one continuous target from collar to belt
+// to the opposite leg. Use the identical endpoints on both live holds.
+function changeGrip(cm, lm, q, w, guard) {
+  const pelvis = sock(lm, 'pelvis'), tl = sock(lm, 'thigh_l'), tr = sock(lm, 'thigh_r');
+  const cl = sock(lm, 'calf_l'), cr = sock(lm, 'calf_r');
+  const ul = sock(lm, 'upperarm_l'), ur = sock(lm, 'upperarm_r');
+  if (!pelvis || !tl || !tr || !cl || !cr || !ul || !ur) return null;
+  const collar = 1 - ramp(q, .01, .145);
+  const belt = ramp(q, .16, .345), knees = ramp(q, .53, .76);
+  let did = false;
+  for (const s of ['l', 'r']) {
+    const left = s === 'l';
+    (left ? ul : ur).getWorldPosition(_t);
+    takeCollar(_t, left);
+    _t.addScaledVector(_l, (left ? .074 : -.063) * ramp(q, .015, .15));
+    pelvis.getWorldPosition(_a);
+    _a.addScaledVector(_l, left ? .202 : -.196).addScaledVector(_f, left ? -.123 : -.10);
+    _a.y += left ? -.028 : .053;
+    const pivot = ramp(q, .27, .445) * (1 - ramp(q, .515, .63));
+    _a.addScaledVector(_l, left ? -.013 + .033 * pivot : .07 * pivot).addScaledVector(_f, left ? -.052 * pivot : .026 * pivot);
+    if (left) _a.y += .064 * pivot;
+    _t.lerp(_a, belt);
+    (left ? tr : tl).getWorldPosition(_hip);
+    (left ? cr : cl).getWorldPosition(_knee);
+    _a.copy(_hip).lerp(_knee, left ? 1 : .62).addScaledVector(_f, left ? .074 : -.078).addScaledVector(_l, left ? .079 : -.078);
+    _t.lerp(_a, knees);
+    if (left) {
+      const pass = ramp(q, .545, .64) * (1 - ramp(q, .65, .77));
+      _t.addScaledVector(_l, .032 * pass).addScaledVector(_f, .048 * pass);
+    }
+    elbowPole(left, collar, knees);
+    did = reachArm(cm, s, _t, _pole, w, guard, q, collar) || did;
+  }
+  return did;
+}
+
+// A prone man can have his boots nearest. As the roll starts, catch
+// the near shin, guide the hip round, then take the usual collar grip.
+// Read the starting pelvis frame so swinging legs never swap targets.
+const _bearing = new Vector3();
+function bootSide(lm) {
+  const rig = lm._tp;
+  if (!rig?.cap?.qPel || !rig?.rp?.dead || !sock(lm, 'pelvis')) return null;
+  _q.copy(rig.rp.dead).invert().premultiply(rig.cap.qPel);
+  _bearing.set(0, 0, 1).applyQuaternion(_q);
+  const facing = _bearing.dot(_f);
+  const mirror = _b.set(1, 0, 0).applyQuaternion(_q).dot(_l);
+  return ramp(-facing, .43, .85) * Math.sign(mirror);
+}
+
+function guideShin(lm, s, k, weight) {
+  const left = s === 'l', leg = weight < 0 ? (left ? 'r' : 'l') : s;
+  const ankle = sock(lm, 'foot_' + leg), knee = sock(lm, 'calf_' + leg), hip = sock(lm, 'pelvis');
+  if (!ankle || !knee || !hip) return;
+  ankle.getWorldPosition(_a); knee.getWorldPosition(_b);
+  _a.lerp(_b, .2 + .56 * ramp(k, .24, .38));
+  _a.y += .131;
+  _a.addScaledVector(_l, left ? .032 : -.024).addScaledVector(_f, -.032);
+  hip.getWorldPosition(_b);
+  _b.addScaledVector(_l, left ? .153 : -.155).addScaledVector(_f, -.156);
+  _b.y += .12;
+  _a.lerp(_b, ramp(k, left ? .30 : .25, left ? .43 : .385));
+  _t.lerp(_a, Math.abs(weight));
 }
 
 /**
@@ -56,36 +190,57 @@ function reachArm(cm, s, target, pole, w, guard) {
  */
 export function carrierContact(cm, lm, st, guard = null) {
   const W = contactWeights(st);
-  if (!(W.legs > 1e-3 || W.arms > 1e-3 || W.reach > 1e-3)) return false;
+  const swap = st.kind === 'toShoulder' || st.kind === 'toDrag';
+  const roll = st.kind === 'grab' ? ramp(st.k, 0, .181) * (1 - ramp(st.k, .392, .575)) : 0;
+  if (!swap && !(roll > 1e-3 || W.legs > 1e-3 || W.arms > 1e-3 || W.reach > 1e-3)) return false;
   const root = cm.root;
   root.updateMatrixWorld(true);
   _f.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(_q)).setY(0).normalize(); // his forward
   _l.set(1, 0, 0).applyQuaternion(_q).setY(0).normalize(); // his left
   let did = false;
-  if (W.legs > 1e-3) {
-    // fireman's carry: the right forearm over the backs of the thighs, the left hand on the knees
-    const tr = sock(lm, 'thigh_r'), tl = sock(lm, 'thigh_l'), cr = sock(lm, 'calf_r'), cl = sock(lm, 'calf_l');
-    if (tr && tl && cr && cl) {
-      tr.getWorldPosition(_a); tl.getWorldPosition(_b); _a.lerp(_b, 0.5); // hips
-      cr.getWorldPosition(_t); cl.getWorldPosition(_b); _t.lerp(_b, 0.5); // knees
-      const thigh = _b.copy(_a).lerp(_t, 0.55).addScaledVector(_f, 0.07);
-      _pole.copy(thigh).addScaledVector(_l, -0.45).addScaledVector(_f, -0.1).y -= 0.35;
-      did = reachArm(cm, 'r', thigh, _pole, W.legs, guard) || did;
-      _t.addScaledVector(_f, 0.06).addScaledVector(_l, 0.02);
-      _pole.copy(_t).addScaledVector(_l, 0.45).y -= 0.4;
-      did = reachArm(cm, 'l', _t.clone(), _pole.clone(), W.legs, guard) || did;
+  if (swap || W.legs > 1e-3) {
+    const q = st.kind === 'toShoulder' ? st.k : st.kind === 'toDrag' ? 1 - st.k : 1;
+    const grip = changeGrip(cm, lm, q, swap ? 1 : W.legs, guard);
+    if (grip !== null) {
+      if (swap) return grip;
+      did = grip;
     }
   }
-  if (W.arms > 1e-3 || W.reach > 1e-3) {
+  // As the head turns past the nearer wrist, guide the ribs with that
+  // hand. Mirror the arc with the starting yaw, leaving the opposite
+  // hand available to take the shoulder.
+  const feet = st.kind === 'grab' && st.k < .847 ? bootSide(lm) : null;
+  const guide = roll * (feet || 0);
+  const outside = 1 - Math.abs(feet || 0);
+  const sweep = feet == null ? 0 : ramp(st.k, .38 - .31 * outside, .52 - .295 * outside) * (1 - ramp(st.k, .605, .788));
+  const lead = feet != null && _bearing.dot(_l) > 0 ? 'r' : 'l';
+  if (guide || sweep || W.arms > 1e-3 || W.reach > 1e-3) {
+    const hook = st.kind === 'grab' ? ramp(st.k, .568, .855) : st.kind === 'release' ? 1 - ramp(st.k, .08, .58) : W.arms;
     // drag: both hands hooked under the armpits (the upper arm roots of the load); the lift reaches for the waist
     for (const s of ['l', 'r']) {
       const up = sock(lm, W.reach > W.arms ? (s === 'l' ? 'thigh_l' : 'spine_01') : 'upperarm_' + s);
       if (!up) continue;
       up.getWorldPosition(_t);
-      if (W.reach <= W.arms) _t.y -= 0.03;
+      if (W.arms && !(W.reach > W.arms)) takeCollar(_t, s === 'l');
+      if (guide) guideShin(lm, s, st.k, feet * (1 - ramp(st.k, .392, .575)));
       const side = s === 'l' ? 1 : -1;
-      _pole.copy(_t).addScaledVector(_l, 0.5 * side).addScaledVector(_f, -0.15).y -= 0.45;
-      did = reachArm(cm, s, _t.clone(), _pole.clone(), Math.max(W.arms, W.reach || 0), guard) || did;
+      // The outside wrist sweeps around the high collar as the arm falls.
+      if (feet != null && (s === 'r' || s === lead)) {
+        _t.addScaledVector(_l, side * .155 * ramp(st.k, .61, .67) * (1 - ramp(st.k, .77, .847)));
+      }
+      if (sweep) {
+        sock(lm, 'pelvis').getWorldPosition(_a);
+        _b.copy(_a).addScaledVector(_l, side * (s === lead ? .105 : .186)).addScaledVector(_f, s === lead ? -.084 : -.202);
+        _b.y += s === lead ? .308 : .148;
+        const cut = sweep * (1 - outside);
+        _t.lerp(_a, s === lead ? .627 * cut : 0);
+        _t.addScaledVector(_l, cut * side * (s === lead ? -.017 : .057));
+        _t.y += cut * (s === lead ? .341 : -.033);
+        _t.lerp(_b, sweep * outside);
+      }
+      elbowPole(s === 'l', hook);
+      const w = Math.max(W.arms, W.reach || 0, Math.abs(guide), sweep);
+      did = reachArm(cm, s, _t, _pole, w, guard, 0, hook) || did;
     }
   }
   return did;
@@ -101,11 +256,47 @@ const SWAY = {
 };
 const _v = new Vector3(), _acc = new Vector3(), _ax = new Vector3(), _pq = new Quaternion(), _rq = new Quaternion();
 
+// A shoulder pad extends below the light contact hull. Tip only the
+// sinking shoulder up off the ground and follow its elbow and wrist
+// back down, without lifting the hand or moving the pelvis.
+function setHeight(parent, child, y, guard) {
+  parent.getWorldPosition(_a);
+  child.getWorldPosition(_b);
+  if (Math.abs(y - _b.y) < .001) return;
+  const d = _b.sub(_a).length();
+  _ax.copy(_b).cross(_Y);
+  if (_ax.lengthSq() < .0001) return;
+  const turn = Math.asin(clamp((y - _a.y) / d, -1, 1)) - Math.asin(clamp(_b.y / d, -1, 1));
+  const angle = clamp(turn, -.42, .42);
+  _ax.normalize();
+  rotW(parent, _ax, angle, guard);
+  rotW(child, _ax, -angle, guard);
+}
+
+function settleSleeves(lm, guard) {
+  const floor = lm._lyingGround?.();
+  if (!floor) return;
+  for (const s of ['l', 'r']) {
+    const clavicle = sock(lm, 'clavicle_' + s), shoulder = sock(lm, 'upperarm_' + s);
+    const elbow = sock(lm, 'lowerarm_' + s), hand = sock(lm, 'hand_' + s);
+    if (!clavicle || !shoulder || !elbow || !hand) continue;
+    shoulder.getWorldPosition(_a);
+    const height = floor(_a.x, _a.z) + .076;
+    if (height <= _a.y) continue;
+    elbow.getWorldPosition(_b); hand.getWorldPosition(_t);
+    const y = Math.max(_b.y, floor(_b.x, _b.z) + .049), h = Math.max(_t.y, floor(_t.x, _t.z) + .039);
+    setHeight(clavicle, shoulder, height, guard);
+    setHeight(shoulder, elbow, y, guard);
+    setHeight(elbow, hand, h, guard);
+  }
+}
+
 /**
  * Limp secondary motion of a transported man. A 2-D pendulum (world tilt about the horizontal axes) and a vertical
  * bounce spring, driven by his pelvis acceleration, add world rotations to his head, arms and dangling legs.
  */
 export function loadSway(lm, st, dt, guard = null) {
+  if (st?.to === 'lie' && lm.unit?.alive === false && st.k >= .65) settleSleeves(lm, guard);
   const pel = sock(lm, 'pelvis');
   if (!pel || !(dt > 0)) return false;
   const S = lm._sway || (lm._sway = { p: null, v: new Vector3(), tx: 0, tz: 0, wx: 0, wz: 0, b: 0, wb: 0 });

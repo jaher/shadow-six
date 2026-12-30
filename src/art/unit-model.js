@@ -31,7 +31,7 @@ import { liveView } from '../physics/ragdoll.js';
 import { mapAnim, LOCOMOTION, weaponClass, actionWeapon, CARRY_WEAPON, lookType, guestCharacter, missionNumber, chargeProp } from './unit-anim-map.js';
 /** Clip-bound hand props of LIGHTS OUT's guests (guests runtime PROPS): Tonino's stone, the cigarette packs both throw. */
 const GUEST_PROPS = { tonino: ['stone', 'cig_pack'], grethe: ['cig_pack'] };
-import { transportState, transportClip, poseTransported, captureStart, groundDraggedLegs, dragGroundWeight, localOf, localRot, setBody } from './transport-pose.js';
+import { braceCarrier, transportState, transportClip, poseTransported, captureStart, groundDraggedLegs, dragGroundWeight, localOf, localRot, setBody } from './transport-pose.js';
 import { carrierContact, loadSway, loadGait } from './transport-contact.js';
 import { BoneGuard, StickyGuard, capturePose, mixPose } from './pose-blend.js';
 import { trapTransfer } from './trap-transfer.js';
@@ -43,7 +43,7 @@ import { restEyes } from './facial-relief.js';
 import { releaseWeapon, checkStock } from './fallen-weapon.js';
 import { restoreStock, recoverStock, disposeStock, slungStock } from './stock-recovery.js';
 import { releasePack, restPack } from './pack-ground.js';
-import { restCaptive, lowerCaptive } from './captive-rest.js';
+import { restCaptive, lowerCaptive, afterCarry, clearRoll } from './captive-rest.js';
 import { restOnGround, settlePull, corpseGround, warmCorpse, CORPSE_BONES } from './corpse-ground.js';
 import { turnStep } from './turn-step.js';
 import { stairGait, stairGround, stairStep, rampGround, shelfGait, curbGait } from './stair-gait.js';
@@ -66,6 +66,7 @@ const PLAY_OUT_WAITS = /^(idle|look_around|crouch_idle)$/;
 const PRE_POSE = new Set(['syringe', 'use']);
 /** s: a lying ragdoll's takeover eases the pose on screen (end of the fall, of a put-down) into the ragdoll's — as
  *  long as the kits cross-fade die → dead. */
+function liftBlend(t, a, b) { const w = Math.min(1, Math.max(0, (t - a) / (b - a))); return w*w*(3-2*w); }
 const SETTLE_EASE = 0.35;
 /** Stance transitions play over exactly the sim's stance-change time (CONFIG.units.stanceDown / stanceUp). */
 const transitionTime = (tr) => (tr === 'go_prone' ? CONFIG.units.stanceDown : CONFIG.units.stanceUp);
@@ -463,6 +464,7 @@ export class UnitModel {
     this._rdBones = undefined; this._idleSeen = undefined; this._swim = undefined; this._sg = undefined;
     this.pawFalls = undefined; this._actId = undefined; this._preKnife = undefined; this._knifeShow = undefined;
     this._handsFull = undefined; this._br = undefined; this._wet = undefined; this._raftHandErr = undefined;
+    this._finalDrop = undefined;
     this._trg = undefined; this._rdFrom = undefined; this._rdBase = undefined; this._rdBaseKey = undefined;
     this._rdLast = undefined; this._cgWorld = undefined; this._cgWorldGY = undefined; this._cgGround = undefined;
     this._cgBones = undefined; this._cgSigArr = undefined; this._cgLat = undefined; this._cgK = undefined;
@@ -835,7 +837,10 @@ export class UnitModel {
     // bodies-design §C.10 transport visuals: the pose he lay in when the hands take him, or the last transport pose
     // when it ends (both read before the mixer update), then last frame's direct bone writes are put back for the mixer
     const tst = R.inner && this.unit && !this.dog ? transportState(this.unit) : null;
-    if (R.inner && tst && !this._carryOn) { this._blend = null; if (tst.kind === 'lift' || tst.kind === 'grab') captureStart(this); }
+    if (R.inner && tst && !this._carryOn) {
+      this._pg = this._blend = this._finalDrop = this._lowerKO = null;
+      if (tst.kind === 'lift' || tst.kind === 'grab') captureStart(this);
+    }
     if (R.inner && !tst && this._carryOn) this._startBlendOut(this.unit);
     if (this._tr && dt > 0 && (this._tr.left -= dt) <= 0) {   // transition clip done: the requested clip takes over
       const t = this._tr; this._tr = null;
@@ -854,6 +859,8 @@ export class UnitModel {
     if (tst) { this._carryOn = true; stepped = true; this._tst = tst; this._tstDt = dt; PENDING.add(this); } // posed in transportFrame()
     else if (this._carryOn) { this._carryOn = false; stepped = true; }
     if ((u?.ko || this._captiveRest) && R.inner && !this.dog && !tst && !this._rdLast) stepped = restCaptive(this, dt) || stepped;
+    const fitted = R.inner && !this.dog && !tst && !this._rdLast && u?.carryDrop && afterCarry(this);
+    if (fitted) stepped = mixPose(this, fitted, 1, this._guard) || stepped;
     if (this._blend && !tst) stepped = this._blendOutStep(dt, u) || stepped;
     if (R.inner && !this.dog) {
       // physics ragdoll (bodies-design §A.4): the live pose while it flies/settles, then the baked pose
@@ -888,7 +895,8 @@ export class UnitModel {
     // (art/turn-step.js; SHADOW SIX smooth turn, M3 video "all soldiers should walk in all configurations")
     if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && !this._blend) stepped = turnStep(this, dt, this._guard) || stepped;
     // prone bodies on the real terrain (art/prone-ground.js) — not while transported or in a physics/baked ragdoll pose
-    if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && (stepped || this._pg?.active)) stepped = this._prone(dt) || stepped;
+    if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && !fitted && !this._blend && (stepped || this._pg?.active)) stepped = this._prone(dt) || stepped;
+    if (this.player && R.inner && !tst && !this._rdLast && !this._blend) stepped = braceCarrier(this, dt, this._guard) || stepped;
     // on a flight of stairs: each foot on a tread, the body rising / sinking tread by tread (art/stair-gait.js); on a
     // ladder: hands and feet on its rungs (art/ladder-climb.js)
     if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && (this._sg || u?.world?.stairs?.size || u?.world?.renderFlights?.size)) stepped = stairGait(this, dt, this._guard) || stepped;
@@ -904,7 +912,7 @@ export class UnitModel {
     if (R.inner && this.swimmer && !tst && !this._rdLast) stepped = swimFrame(this, dt, this._guard) || stepped;
     // no ragdoll (physics off / failed): the settled death clip, laid on the drawn ground as it eases in after the fall
     // (with physics a settle ragdoll always follows — after the fall, after a put-down — and lays the body down itself)
-    if (R.inner && !this.dog && !tst && !this._rdLast && u && u.alive === false && u.state === 'dead' && this.anim === 'dead' && !u.vehicle
+    if (R.inner && !this.dog && !tst && !this._rdLast && u && u.alive === false && u.state === 'dead' && this.anim === 'dead' && !u.vehicle && !fitted
       && (!u.world?.physics || u.world.physics.isNull)) {
       const k = Math.min(1, Math.max(0, ((u.world?.time ?? 0) - (u.deathTime ?? 0) - CORPSE_REST_AT) / CORPSE_REST_EASE));
       if (k > 0 && this._restCorpse(this._guardWriter, k)) stepped = true;
@@ -918,9 +926,9 @@ export class UnitModel {
       stepped=stepOverTrap(this,u) || stepped;
     if (this._impulse && u) stepped = impactPose(this, u) || stepped;
     if ((u?.state === 'dead' || this._br || this.clip === 'stand_up') &&
-        R.inner?.uniform?.kit?.[0] && !tst && !this._carryOn && !this._blend) {
+        R.inner?.uniform?.kit?.[0] && !tst && !this._carryOn && (!this._blend || fitted)) {
       const ground = this._lyingGround();
-      stepped = restPack(this, ground) || stepped;
+      stepped = restPack(this, ground, fitted ? 1 : 0) || stepped;
       if (this._br?.stowed || (this._br?.clip || this.clip) === 'stand_up') stepped = recoverStock(this, ground) || stepped;
     }
     if (R.inner?._wpost && u) stepped = releaseWeapon(this, u, contact) || stepped;
@@ -962,9 +970,12 @@ export class UnitModel {
     if (this._rdBase && this._rdBaseKey === key) return;
     const c = { ...this._ctx(), carried: false, load: null, mounted: false, stance: rec.prone ? 'crawl' : 'stand' };
     const clip = mapAnim('dead', c).find((n) => this.real.hasAnim(n));
-    const base = clip ? lyingBase(this, clip) : null;
+    const base = clip ? lyingBase(this, clip, afterCarry(this)) : null;
     if (!base) return; // no clip: applyRagdollPose captures the pose on screen (as before)
-    this._rdFrom = rec.live ? { pose: capturePose(this), t: now } : null;
+    // If the first draw is after a checkpoint skip, the fall can
+    // already be over. Never replay the upright pose at render time.
+    const begin = rec.t0 ?? now;
+    this._rdFrom = rec.live && now - begin < SETTLE_EASE ? { pose: capturePose(this), t: begin } : null;
     if (this._blend) this._endBlendOut();
     this._rdBase = base; this._rdBaseKey = key;
   }
@@ -1148,6 +1159,14 @@ export class UnitModel {
     if (!st || !this.real.inner || !u) return;
     const root = this.root, body = this._body();
     if (!poseTransported(this, st, this._guard)) return;
+    // Some player kits show the slung rifle again at a clip change.
+    // Their downed pose already hid it. Do not draw a rifle between
+    // the two men as the carrying / being-dragged clips take over.
+    const h = this.real.inner;
+    if (this.player && h.weapon?.visible) {
+      h.weapon.visible = false;
+      h.portrait?.updateSling?.();
+    }
     loadGait(this, st, this._tstDt, this._guard); // legs / arms swing with each of the transporter's steps (carry-legs)
     // heels trail on the ground (§C.2), eased in / out of the drag; through the rest of a lift / lower the ankles are
     // only kept out of the snow. Ground level: the transporter's in a transition (the load's y is still 1.2 m up).
@@ -1156,13 +1175,28 @@ export class UnitModel {
       groundDraggedLegs(this, u, this._tstDt, this._guard, dragGroundWeight(st), ey);
     } else this._legLag = null;
     loadSway(this, st, this._tstDt, this._guard);
-    if (u.ko) lowerCaptive(this, st);
+    if (u.ko || u.alive === false) {
+      lowerCaptive(this, st);
+      clearRoll(this, st);
+    }
     baseUpdateMW.call(root, true);
     const cm = st.carrier?.model;
     if (cm?.real?.inner && carrierContact(cm, this, st, cm._guard)) baseUpdateMW.call(cm.root, true);
     const pel = this.real.getSocket('pelvis');
     (this._lastBodyW ||= { p: body.position.clone(), q: body.quaternion.clone() });
     if (pel) { pel.getWorldPosition(this._lastBodyW.p); pel.getWorldQuaternion(this._lastBodyW.q); } else this._lastBodyW = null;
+    // A downed teammate comes to rest on his pack before the
+    // ground ragdoll takes over. Otherwise the elbow pops on takeover.
+    if (this._lastBodyW) {
+      const pressure = st.kind === 'release' ? liftBlend(st.k, .47, .82)
+        : st.kind === 'putDown' ? liftBlend(st.k, .6, .87) : 0;
+      this._lastBodyW.raw = null;
+      if (pressure && this.real.inner.uniform?.kit?.[0]) {
+        this._lastBodyW.raw = capturePose(this);
+        restPack(this, this._lyingGround(), pressure);
+        baseUpdateMW.call(root, true);
+      }
+    }
     this._mw.copy(root.matrix); this._mwValid = true;
   }
 
@@ -1171,7 +1205,7 @@ export class UnitModel {
     const last = this._lastBodyW;
     if (!last) return;
     const dr = u?.carryDrop, fall = !!dr && dr.how === 'shot' && dr.mode !== 'drag' && (u.world?.time ?? 0) - dr.t < 0.5;
-    this._blend = { pose: capturePose(this), p: last.p.clone(), q: last.q.clone(), t: 0, dur: fall ? 0.6 : 0.3, fall };
+    this._blend = { pose: last.raw || capturePose(this), p: last.p.clone(), q: last.q.clone(), t: 0, dur: fall ? 0.6 : 0.3, fall };
     if (fall) { // he rolls off the right shoulder: a quarter turn about the carrier's forward axis on the way down
       const h = dr.ch ?? u.heading ?? 0;
       this._blend.mid = new Quaternion().setFromAxisAngle(_v1.set(Math.cos(h), 0, Math.sin(h)), -Math.PI / 2).multiply(last.q);

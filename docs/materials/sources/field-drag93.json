@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "seedream_5_5",
+  "utc": "2026-12-30",
+  "job": "6cc7f7f8-e86d-4a37-9d89-7eb295cd1724",
+  "credits": 1,
+  "balanceBefore": 976.33,
+  "balanceAfter": 975.33,
+  "file": "field-drag93.png",
+  "bytes": 3143370,
+  "sha256": "3e2203e526dd4b4f9291e1055bf7509ea7113856fbe5a47436f368c1edc96808",
+  "prompt": "Costume and motion reference on a film set for an original historical game. Candid naturalistic colour photograph of two fully clothed healthy adult stunt performers rehearsing a backwards rescue drag, in profile from the side of a flat outdoor training field. The standing actor on the left wears 1943 olive wool battledress, green beret, canvas pack and worn brown ankle boots, feet well apart, knees very bent, leaning back. Both hands grip the other actor’s shoulder fabric low, below knee level. The person being moved wears a field-grey winter tunic, soft cap, long grey trousers and heavy black boots, lies on his back with only the head and shoulders raised by about 30 degrees, heels still on the ground to the right. The carried actor’s own two arms hang relaxed beside his own ribs, elbows soft and hands near his own hips, neither hand clutching the rescuer. Mid-step, real weight transfer through hands and boots, fabric making contact and bunching naturally at the shoulders. See both figures head to toe from an unobstructed waist-high side view, hands in focus. One image in overcast daylight, true anatomy and period costume details. No props, weapons, injury, lettering, graphics or logos.",
+  "usage": "Animation study for the Green Beret and a second actor. Follow the relaxed forearms and wrists near the hips, the rise of the shoulders, the long legs and heel contact. The generated grip runs into the hat. Keep the game’s existing upper arm grips. Reference only. No runtime image or mesh payload."
+}

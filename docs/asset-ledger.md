@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–90B • 26–30 December 2026
+## Passes 27–94 • 26–30 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -959,6 +959,31 @@ Independent review in the fourteen categories in `AGENTS.md`. A dash is ungraded
 
 Reused the `relax56`, `prone-sleeve`, `haversack-rest` and `walnut52` Higgsfield references. No new runtime art. One credit for the separate drag study in preparation, 976.33 → 975.33.
 
+### Moving a casualty • pass 94
+
+M00 D1 at 332.62 s, 130 more fixed steps in the yard, then drag, shoulder, drag and release. The guard starts where he fell. The commands stay on ticks 9, 94, 172 and 252. See `/workspace/graphics-proof/94-drag/`. `control` and `base` use c7237081. `AC` uses the staged animation files. `pressure.jpg` keeps the failed AB experiment in the middle column.
+
+| View | Evidence | Open |
+| --- | --- | --- |
+| M00 low side, `m00-desk-dragside-2-N-cr/poses.json` | Before, the guard started to sit up before contact. Hook the shin first for a feet-first lift, roll him around his long axis and slide to the shoulders. Both sleeves hang down by the hips. | The turn through frames 32–48 is fast. Grass can cover the fingertips. |
+| M00 reverse, `m00-desk-change-2-N-cr/poses.json` | Steer the wrists from sleeves to belt to thighs. At the return to drag, the guard's largest pelvis step across ticks 219–227 in the 60 Hz flat rig fell from 407 to 18 mm. A quarter-frame interpolated root previously gave 953 mm. | The neck tilts far back at frame 118. Check the overlapping outlines of boot and gaiter near 134 and wrist and pouch near 206. |
+| M00 `carrier.csv` | Measure both skinned boots separately in the level rig. During the Beret's first switch the rear boot went from 244 mm below ground to 2 mm above at its lowest. Across the reverse and release it stays within 3 mm of grade. Direct shoulder pickup and the Spy as carrier also tested. | The direct kneel still has 9 mm of trouser compression. Stairs and moving feet need a separate walking pass. |
+| M00 `load.csv` | 18 paired runs of 370 ticks. Include all six squad members as the casualty, four starting directions, direct lift, two carriers, runs without physics and sub-tick interpolation. Largest one-tick head displacement after release at most 3 mm. | Body-only minimum on the Marine reaches 33 mm below the floor on pickup and 31 mm after lowering. Recheck his suit and boots, Sapper trousers and Spy hem separately. The check omits detached kit. |
+| M00 `sniper-study.jpg` | Offline diagnostic with an extended loss countdown in both builds. The first trial outlived the mission at frame 170. Compare `gbpre` to `gb94` instead. Three commandos lacked the shared folded clip. The Sniper's feet no longer ride two metres up in the air, and the sling stays out of the hands. | This pair predates the carrier boot correction. The shoulder strap can show daylight. The pack props the upper back off the ground. |
+
+Panel in [review order](../AGENTS.md#overnight-hyperrealism-council-loop), each row scored independently. A dash means no rating from those captures. These scores cover the M00 motion studies. Browser frame costs are measured separately.
+
+| Study | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| c7237081 | 3/4/5/4/4/—/2/2/—/3/—/4/—/3 | 3/4.5/4.5/4.5/4.5/3/2/1.5/—/2.5/3.5/5/—/2.5 | 3/4/5/4/4/—/2/2/—/2/5/4/—/3 |
+| T and W, limp arms but standing pivot | 3/5/5/4/4/—/4/3/—/4/—/4/—/4 | 3.5/5/4.5/4.5/4.5/3/4.5/4/—/4.5/6/5/—/4.5 | 4/5/5/4/4/—/4/4/—/4/6/5/—/4 |
+| Z, better turn but buried kneeling boot | 4/5/5/4/4/—/6/4/—/5/—/5/—/5 | 4/5/4.5/4.5/4.5/3/5.5/5/—/5.5/6.5/5.5/—/5.5 | 5/5/5/4/4/—/5/5/—/5/6/5/—/5 |
+| AB rejected, feet through the yard and airborne on release | 2/4/5/4/4/—/1/1/—/2/—/4/—/2 | 3/4.5/4.5/4.5/4.5/3/2.5/1/—/2/3/5/—/2.5 | 3/4/5/4/4/—/2/1/—/2/4/4/—/2 |
+| AC, pavement query restored and both boots supported | 4/5/5/4/4/—/6/5/—/6/—/5/—/6 | 4/5/4.5/4.5/4.5/3/6/5.5/—/5.5/6.5/5.5/—/5.5 | 5/5/5/4/4/—/5/6/—/5/6/5/—/5 |
+| Sniper, separate staged comparison | 4/5/5/4/4/—/5/4/—/5/—/5/—/5 | 4/5/4.5/4.5/4.5/3/5.5/5/—/5.5/6/5.5/—/5 | 5/5/5/4/4/—/5/5/—/5/6/5/—/5 |
+
+The AB failure came from querying the pavement without its world. The render guard caught the exception. The body lost the contact pass and rebounded on frame 287. The new test uses the real clip collections, a surface that requires the world, physics, both crew members and a save round trip. The move remains open for the awkward overlaps above.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1056,8 +1081,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Trap casting | [Higgsfield study](materials/sources/field-spring83.json) with the earlier palm and winter cloth references. | 0 | 976.33 |
 | Paving and contact | Reuse [quay mineral](materials/sources/pave71.json) and [field spring](materials/sources/field-spring83.json). No new generation. | 0 | Last read 976.33 |
 | Moving field spring | Reuse the [steel reference](materials/sources/field-spring83.json), hand and wool studies. | 0 | 976.33 |
+| Recovery and drag | [Higgsfield field exercise](materials/sources/field-drag93.png) and [prompt](materials/sources/field-drag93.json). One credit billed in pass 93. Pass 94 reuses it for the posture and loose wrists. | 1 | 975.33 |
 
 ### Shot rotation
+
+94 follows the M00 fuel guard from the ground to the shoulder and back. Repeat with a fallen Sniper, then check B00 in the open and E05 under the roof. Next look at the wrist rotation during a blow, a restraint and the release.
 
 93 returns under the roof in E05, to B00 for the fall, rise and loose rifle, then to M00 for the resting face during a drag. Follow the wrists and pelvis through a change of grip at the depot next.
 

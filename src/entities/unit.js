@@ -1997,6 +1997,9 @@ export class Unit extends Entity {
         ? { avoid: [this._laneX, this._laneZ, this._laneV, this._avScale, this.vx, this.vz, this._blockT, this._ghostIds, this._curveX, this._curveZ, this._mdirX, this._mdirZ, this._holdFor, this._yieldAt, this._ghostT, this._leanV, this.trackV, this._curveF ?? null, !!this._apartHeld] } : null),
       // bodies-design §A.4 / §D.1 (optional): the settled ragdoll pose + flags
       ...(this.bodyPose ? { bodyPose: this.bodyPose } : null),
+      // Visual support pose after a careful set-down, including a save
+      // before physics starts. Avoid replaying the original prone death.
+      ...(!this.alive && this.carryDrop?.how === 'gentle' ? { laidDown: true } : null),
       ...(this.settled ? { settled: true } : null),
       ...(this.sunk ? { sunk: true } : null),
     };
@@ -2027,6 +2030,7 @@ export class Unit extends Entity {
     /** Entity id of the carrier; resolved to the entity lazily by whoever needs it (world.byId). */
     this._carriedById = d.carriedBy ?? null;
     this.bodyPose = d.bodyPose ?? null;
+    this.carryDrop = d.laidDown && !this.alive ? { how: 'gentle' } : undefined;
     this.settled = !!d.settled;
     this.sunk = !!d.sunk;
     this._rd = null;

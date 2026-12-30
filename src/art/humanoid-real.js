@@ -186,6 +186,13 @@ async function initCommandos(L) {
   };
   const [caLib, caW, bLib, bW] = await Promise.all([CA.loadCALib(), PW.loadWeapons(url('weapons/weapons.glb')), cbLib(),
     CBW.loadWeapons(url('weapons/weapons_b.glb'))]);
+  // Both squads use the same UAL skeleton. The Beret, Marine and
+  // Sniper have no folded shoulder clip in their own library and
+  // would otherwise ride straight across the carrier's head.
+  if (!caLib.clips.has('carried') && bLib.clips.has('carried')) {
+    caLib.clips.set('carried', bLib.clips.get('carried'));
+    caLib.meta.carried ||= bLib.meta.carried;
+  }
   await bodyClips(caLib, 'commandos_a'); await bodyClips(bLib, 'commandos_b');
   for (const lib of [caLib, bLib]) {
     const idle = lib.clips.get('idle');
