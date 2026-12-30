@@ -10,13 +10,13 @@ if (process.argv[2] === '--carry-scene') {
   register('./resolve-hooks.mjs', import.meta.url);
   await check();
 } else {
-  test('M00 lifts a prone guard and a fallen teammate without resetting either pose at release', () => {
+  test('M00 shoulders and lowers a prone guard and a fallen teammate through the drag and direct lift paths', () => {
     execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--carry-scene'], { stdio: ['ignore', 'pipe', 'pipe'] });
   });
 }
 
 async function check() {
-  const { Vector3 } = await import('three');
+  const { Vector3, Line3, Quaternion } = await import('three');
   const { GLTFLoader } = await import('../../src/engine/glb-gzip.js');
   const { readGlbArrayBuffer } = await import('../../tools/glb-io.mjs');
   const { makeSim } = await import('./abilsim.mjs');
@@ -44,22 +44,23 @@ async function check() {
   };
   await loadCharacterLibrary({ groups: ['commandos', 'enemies', 'guests'] });
   await prepareCharacters(def);
-  for (const teammate of [false, true]) {
-    const commandos = [{ role: 'greenberet', x: 48.91, z: 38, heading: Math.PI }];
+  async function pair(teammate, downed = false, role = 'greenberet', heading = Math.PI) {
+    const commandos = [{ role, x: 48.91, z: 38, heading: Math.PI }];
     if (teammate) commandos.push({ role: 'sniper', x: 48.5, z: 38, heading: Math.PI });
     const enemies = teammate ? [] : [def.enemies.find(e => e.id === 'guard_fuel')];
     const sim = makeSim({ id: def.id, commandos, enemies }, { brains: false });
-    const c = sim.cmd('greenberet'), g = teammate ? sim.cmd('sniper') : sim.get('guard_fuel');
+    const c = sim.cmd(role), g = teammate ? sim.cmd('sniper') : sim.get('guard_fuel');
     const w = sim.world;
     await awaitUnitModels([c, g]);
     w.groundY = () => 0;
     // The pavement sampler needs its world receiver, even on level ground.
     w.drawGroundY = function (x, z) { return this.groundY(x, z); };
     w.physics = await createPhysics(w);
-    g.setPosition(47.646, 38, Math.PI);
-    g.die('knife', c, { prone: true, fall: 0 });
+    g.setPosition(47.646, 38, heading);
+    if (downed) g.takeDamage(g.hp, null, 'shot');
+    else g.die('knife', c, { prone: true, fall: 0 });
     sim.run(130 / 60);
-    g.setPosition(47.646, 38, Math.PI);
+    g.setPosition(47.646, 38, heading);
     c.setPosition(48.91, 38, Math.PI);
     function draw(dt, size) {
       charactersFrame(false, size, 864);
@@ -71,6 +72,10 @@ async function check() {
       w.scene.updateMatrixWorld(true);
     }
     for (let i = 0; i < 24; i++) draw(1 / 30, 80);
+    return { c, g, sim, draw };
+  }
+  for (const teammate of [false, true]) {
+    const { c, g, sim, draw } = await pair(teammate);
     const { bones, parts } = g.model.real.inner;
     const skin = parts.LOD1, list = bodyVertexList(skin);
     const point = name => bones[name].getWorldPosition(new Vector3());
@@ -120,4 +125,227 @@ async function check() {
     g.deserialize(saved);
     assert.equal(g.carryDrop, undefined);
   }
+
+  // H lifts directly onto the shoulder. Test cancel from rest and
+  // from mid-stride. At 30 Hz the moving Spy can plant his knee
+  // farther forward and catch the suspended boot on the way down.
+  async function shoulder(buddy, moving = false) {
+    const { c, g, sim, draw } = await pair(buddy, buddy, moving ? 'spy' : 'greenberet');
+    const mesh = g.model.real.inner.parts.LOD0;
+    const skin = mesh.geometry.attributes.skinIndex;
+    const legs = bodyVertexList(mesh).filter(i =>
+      /^(calf|foot|ball)_/.test(mesh.skeleton.bones[skin.getX(i)].name));
+    const point = name => c.model.real.inner.bones[name].getWorldPosition(new Vector3());
+    const v = new Vector3(), near = new Vector3();
+    const rig = g.model.real.inner;
+    const mounted = buddy && rig.weapon;
+    const frame = mounted && mounted.matrix.clone();
+    if (buddy) assert.ok(mounted?.visible && rig.weaponName === 'no4_sniper');
+    assert.ok(c.issue({ type: 'ability', id: 'hand', target: g }));
+    assert.ok(legs.length);
+    // Approaching the prone guard feet first, the lead boot used to
+    // tread on one ankle, then catch the other toe during the roll.
+    const shoe = c.model.real.inner.parts.LOD1;
+    const tread = bodyVertexList(shoe).filter(i => {
+      const j = shoe.geometry.attributes.skinIndex.getX(i);
+      return /^(ball|foot)_l$/.test(shoe.skeleton.bones[j].name);
+    });
+    const knee = new Vector3(), lastToe = {}, lastGrip = {};
+    let lower = 0, checks = 0;
+    let lastWrist, lastFinger;
+    for (let i = 0; i < (moving ? 290 : 180); i++) {
+      if (!lower && c.carryMode === 'shoulder') lower = i + (moving ? 125 : 9);
+      if (moving && i === lower - 116) assert.ok(c.issue({ type: 'move', x: 43, z: 38 }));
+      if (lower && i === lower) c.issue({ type: 'cancel' });
+      c.savePrev();
+      g.savePrev();
+      sim.step();
+      if (moving && lower && (i - lower) % 2) continue;
+      draw(moving && lower ? 1 / 30 : 1 / 60, 400);
+      // A wounded Sniper still has his No.4 slung on the pack. Check
+      // the entire transfer, including the first draw after both clips.
+      if (buddy) {
+        assert.ok(mounted.visible && mounted.parent === rig.bones.spine_03, 'lost the slung rifle at ' + i);
+        assert.ok(frame.equals(mounted.matrix), 'stock slipped off its back socket at ' + i);
+        // The wounded man's own far fingers used to emerge through the
+        // jacket just below his pack while he rolled onto his side.
+        if (i >= 14 && i <= 24) {
+          const joint = n => rig.bones[n].getWorldPosition(new Vector3());
+          const chest = new Line3(joint('pelvis'), joint('spine_03'));
+          for (const side of ['l', 'r']) for (const part of ['lowerarm_', 'hand_', 'middle_02_']) {
+            const p = joint(part + side);
+            const gap = p.distanceTo(chest.closestPointToPoint(p, true, near));
+            assert.ok(gap > .15, 'Sniper ' + i + ' arm through the jacket ' + part + side + ' ' + gap);
+          }
+        }
+        const positions = mounted.geometry.attributes.position;
+        const head = point('Head'), shoulders = new Line3(point('upperarm_l'), point('upperarm_r'));
+        let floor = Infinity, headGap = Infinity, shoulderGap = Infinity;
+        for (let j = 0; j < positions.count; j++) {
+          v.fromBufferAttribute(positions, j).applyMatrix4(mounted.matrixWorld);
+          floor = Math.min(floor, v.y);
+          headGap = Math.min(headGap, v.distanceTo(head));
+          shoulderGap = Math.min(shoulderGap, v.distanceTo(shoulders.closestPointToPoint(v, true, near)));
+        }
+        assert.ok(floor > .02, 'buried stock at ' + i + ': ' + floor);
+        assert.ok(headGap > .16 && shoulderGap > .12, 'stock through the carrier at ' + i);
+      }
+      if (!buddy && g.pendingLift && g.pendingLift.t < .43) {
+        const axis = new Line3(point('foot_l'), point('ball_l'));
+        let gap = Infinity;
+        for (const j of legs) {
+          mesh.getVertexPosition(j, v).applyMatrix4(mesh.matrixWorld);
+          gap = Math.min(gap, v.distanceTo(axis.closestPointToPoint(v, true, near)));
+        }
+        const floor = skinnedMinY(shoe, { list: tread });
+        const joint = point('calf_l');
+        assert.ok(gap > .065, 'lead boot through fallen leg ' + i + ': ' + gap);
+        assert.ok(floor > -.008 && floor < .012, 'floating step ' + i + ': ' + floor);
+        assert.ok(!checks || knee.distanceTo(joint) < .07, 'knee jump ' + i);
+        knee.copy(joint);
+        checks++;
+      }
+      if (!lower) continue;
+      // A hanging boot can point straight down during the turn. Check
+      // its direction as well as the tread when the heel is planted.
+      if (buddy) for (const s of ['l', 'r']) {
+        const bone = g.model.real.inner.bones;
+        const toe = bone['ball_' + s].getWorldPosition(new Vector3()).sub(bone['foot_' + s].getWorldPosition(v));
+        if (lastToe[s]) assert.ok(toe.angleTo(lastToe[s]) < Math.PI / 4, 'boot flipped ' + s + ' at ' + (i - lower));
+        lastToe[s] = toe;
+      }
+      const lines = ['l', 'r'].flatMap(s => [
+        new Line3(point('thigh_' + s), point('calf_' + s)),
+        new Line3(point('calf_' + s), point('foot_' + s)),
+        new Line3(point('foot_' + s), point('ball_' + s)),
+      ]);
+      let floor = Infinity, gap = Infinity;
+      for (const j of legs) {
+        mesh.getVertexPosition(j, v).applyMatrix4(mesh.matrixWorld);
+        floor = Math.min(floor, v.y);
+        for (const line of lines) gap = Math.min(gap, v.distanceTo(line.closestPointToPoint(v, true, near)));
+      }
+      const label = (buddy ? 'Sniper' : moving ? 'walking Spy' : 'guard') + ' put-down ' + (i - lower);
+      // The Beret braces with his left knee while rolling the Sniper
+      // face down. The elbow and palm must pass over that thigh.
+      if (buddy && i >= lower && i <= lower + 42) {
+        const thigh = lines[0];
+        const forearm = new Line3(point('lowerarm_l'), point('hand_l'));
+        for (let j = 0; j <= 10; j++) {
+          forearm.at(j / 10, v);
+          assert.ok(v.distanceTo(thigh.closestPointToPoint(v, true, near)) > .17, label + ' elbow through knee');
+        }
+        for (const key of ['middle_03_l', 'index_02_l', 'pinky_02_l']) {
+          const tip = point(key);
+          assert.ok(tip.distanceTo(thigh.closestPointToPoint(tip, true, near)) > .125, label + ' hand through thigh');
+        }
+      }
+      // The palm used to pass through the thigh as the knees swung
+      // out. Check the fingers too, across both sides of the garment.
+      if (i >= lower && i <= lower + 30) {
+        const b = g.model.real.inner.bones;
+        for (const s of ['l', 'r']) {
+          const wrist = point('hand_' + s);
+          const fingers = point('middle_01_' + s).sub(wrist);
+          const forearm = wrist.sub(point('lowerarm_' + s));
+          const hand = c.model.real.inner.bones['hand_' + s];
+          const rotation = hand.getWorldQuaternion(new Quaternion());
+          // The palm can point forward while twisting half a turn about the
+          // forearm. That collapses the shared vertices at the cuff.
+          if (!buddy) {
+            const axis = hand.position.clone().normalize();
+            const q = hand.quaternion;
+            const roll = q.x * axis.x + q.y * axis.y + q.z * axis.z;
+            const twist = 2 * Math.atan2(Math.abs(roll), Math.abs(q.w));
+            assert.ok(twist < 3 * Math.PI / 4, label + ' pinched wrist ' + s);
+          }
+          assert.ok(fingers.angleTo(forearm) < 1.36, label + ' wrist folded ' + s);
+          if (lastGrip[s]) assert.ok(rotation.angleTo(lastGrip[s]) < (moving ? 1.8 : 1), label + ' wrist flipped ' + s);
+          lastGrip[s] = rotation;
+          const leg = new Line3(b['thigh_' + s].getWorldPosition(new Vector3()), b['calf_' + s].getWorldPosition(new Vector3()));
+          for (const hand of ['l', 'r']) for (const name of ['hand_', 'index_02_', 'middle_03_', 'pinky_02_']) {
+            const p = point(name + hand);
+            assert.ok(p.distanceTo(leg.closestPointToPoint(p, true, near)) > .075, label + ' hand inside the leg');
+          }
+        }
+      }
+      // The load's loose arm passes over the carrier's head as he unwinds.
+      // Check the free wrist and the end of the hand at both draw cadences.
+      if (!buddy && i >= lower && i <= lower + 23) {
+        const hand = g.model.real.inner.bones;
+        const wrist = hand.hand_r.getWorldPosition(new Vector3());
+        const finger = hand.middle_03_r.getWorldPosition(new Vector3());
+        const ticks = moving ? 2 : 1;
+        assert.ok(wrist.distanceTo(point('Head')) > .23, label + ' wrist through head');
+        if (lastWrist) {
+          assert.ok(wrist.distanceTo(lastWrist) < .235 * ticks, label + ' wrist jumped');
+          assert.ok(finger.distanceTo(lastFinger) < .27 * ticks, label + ' finger jumped');
+        }
+        lastWrist = wrist;
+        lastFinger = finger;
+      }
+      assert.ok(gap > .095, label + ' lower leg through carrier ' + gap);
+      assert.ok(floor > -.01, label + ' heel below floor ' + floor);
+      if (i >= lower + 32) assert.ok(floor < .025, label + ' both legs suspended ' + floor);
+    }
+    assert.ok(lower);
+    if (!buddy) assert.ok(checks >= 24, 'direct pickup did not run');
+    if (moving) assert.ok(c.x < 46, 'the Spy should walk with his load');
+    assert.equal(g.carryDrop.how, 'gentle');
+    assert.equal(g.state, buddy ? 'downed' : 'dead');
+    // Recreate a fresh load (subclasses restore downed/KO after Unit).
+    // On the open lane the head-to-pelvis axis must keep pointing
+    // across the carrier's knees after settling on the next draw.
+    const saved = g.serialize();
+    assert.equal(saved.laidAcross, true);
+    const { bones } = g.model.real.inner;
+    const axis = () => bones.Head.getWorldPosition(new Vector3())
+      .sub(bones.pelvis.getWorldPosition(new Vector3())).setY(0).normalize();
+    const v0 = axis();
+    g.downed = null;
+    g.carryDrop = g.model._pg = g.model._finalDrop = null;
+    g.deserialize(saved);
+    for (let f = 0; f < 24; f++) { sim.step(); draw(1 / 60, 400); }
+    const v1 = axis();
+    assert.ok(Math.abs(v0.z) > .90, 'land across the lane');
+    assert.ok(v1.dot(v0) > .995, 'reload changed the support axis');
+    if (buddy) {
+      assert.ok(g.issue({ type: 'move', x: 43, z: 38 }));
+      let last = v1, step = 0;
+      for (let j = 0; j < 152; ++j) {
+        g.savePrev(); sim.step(); draw(1 / 60, 400);
+        const next = axis();
+        step = Math.max(step, next.angleTo(last));
+        last = next;
+      }
+      assert.equal(g.carryDrop, undefined);
+      assert.equal(g._anim, 'downed_crawl');
+      assert.ok(step < .06, 'heading jumped from rest to crawl ' + step);
+      assert.ok(last.x < -.95 && g.x < saved.x - .5, 'wounded man did not turn back into his crawl');
+    }
+  }
+  // The stock swings across both hands as a side-on patient rolls.
+  for (const [role, yaw] of [['spy', -Math.PI / 2], ['greenberet', -Math.PI / 4]]) {
+    const { c, g, sim, draw } = await pair(true, true, role, yaw);
+    const { weapon } = g.model.real.inner, v = new Vector3(), near = new Vector3();
+    const point = n => c.model.real.inner.bones[n].getWorldPosition(new Vector3());
+    assert.ok(c.issue({ type: 'ability', id: 'hand', target: g }));
+    let gap = Infinity;
+    for (let i = 0; i < 31; i++) {
+      c.savePrev(); g.savePrev(); sim.step(); draw(1 / 60, 400);
+      assert.ok(weapon.visible);
+      for (const side of ['l', 'r']) {
+        const fore = new Line3(point('lowerarm_' + side), point('hand_' + side));
+        const pos = weapon.geometry.attributes.position;
+        for (let j = 0; j < pos.count; j++) {
+          v.fromBufferAttribute(pos, j).applyMatrix4(weapon.matrixWorld);
+          gap = Math.min(gap, v.distanceTo(fore.closestPointToPoint(v, true, near)));
+        }
+      }
+    }
+    assert.ok(gap > .05, role + ' forearm through the slung stock ' + gap);
+  }
+  await shoulder(false);
+  await shoulder(true);
+  await shoulder(false, true);
 }

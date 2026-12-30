@@ -7,6 +7,7 @@ import { aimBone, rotWorld, wpos } from './characters/commandos_a/ca_ik.js';
 import { BoneGuard, clipPose, mixPose } from './pose-blend.js';
 import { skinnedMinY } from './characters/skin-min.js';
 import { bodyVertexList } from './body-kit.js';
+import { plantLift, LANDING_REACH, landingTurn } from './transport-pose.js';
 import { fallHeading, settleSolid } from '../world/placement.js';
 
 const UP = new Vector3(0, 1, 0), turn = new Quaternion();
@@ -15,12 +16,13 @@ const JOINTS = [...CORPSE_BONES, 'hand_l', 'hand_r', 'spine_02', 'spine_03', 'cl
 // Find the smallest move into the room that contains the captive. Try the
 // current bearing first, then alternate sides in 15° steps at corners.
 // Discs include the helmet, toes and elbows, including the greatcoat.
-function nest(model, bones, feet, frame) {
+function nest(model, bones, feet, frame, forward) {
   const root = frame.position, pelvis = wpos(bones.pelvis);
   const house = model.unit.world?.placement?.structures?.find(({ room: r }) =>
     r && root.x >= r.x0 && root.x <= r.x1 && root.z >= r.z0 && root.z <= r.z1);
   const room = house?.room, wall = house?.width;
   const center = root.clone().addScaledVector(feet, .031).setY(pelvis.y);
+  if (forward) center.addScaledVector(forward, -LANDING_REACH);
   if (room && wall > 0) {
     const pads = { Head: .254, foot_l: .21, foot_r: .21, spine_03: .49, pelvis: .49 };
     const points = Object.entries(pads).map(([key, pad]) => [wpos(bones[key]).sub(pelvis), pad]);
@@ -59,7 +61,7 @@ function nest(model, bones, feet, frame) {
   return room && wall > 0 ? { ...room, wall } : null;
 }
 
-function solve(model, ground, frame=model.root) {
+function solve(model, ground, frame=model.root, across=landingTurn(model)) {
   const h = model.real.inner, B = h.bones, src = clipPose(model, 'dead', 1, true);
   if (!src?.pelvis || JOINTS.some(key => !B[key])) return null;
   const save = new BoneGuard(), pose = { q: new Map(), pelvis: src.pelvis };
@@ -75,7 +77,11 @@ function solve(model, ground, frame=model.root) {
   model.root.updateMatrixWorld(true);
   const feet = new Vector3(0, 0, 1).applyQuaternion(frame.quaternion);
   const basis = feet.clone();
-  const room = nest(model, B, feet, frame);
+  if (across) {
+    rotWorld(B.pelvis, turn.setFromAxisAngle(UP, across));
+    feet.applyAxisAngle(UP, across);
+  }
+  const room = nest(model, B, feet, frame, across && basis);
   const yaw = Math.atan2(basis.z*feet.x - basis.x*feet.z, basis.dot(feet));
   const side = new Vector3().crossVectors(UP, feet);
   const coat = /greatcoat|general_coat/.test(h.info?.outfit);
@@ -87,14 +93,20 @@ function solve(model, ground, frame=model.root) {
     const lift = s === 'l' ? (coat ? .042 : .013) : (coat ? .071 : .036);
     aimBone(collar, wpos(arm), wpos(arm).sub(wpos(collar)).addScaledVector(UP, lift));
     const elbow = B['lowerarm_' + s];
-    aimBone(arm, wpos(elbow), feet.clone().addScaledVector(side, sign * .91));
-    aimBone(elbow, wpos(B['hand_' + s]), feet.clone().addScaledVector(side, sign * .058));
+    const near = across && s === 'r';
+    aimBone(arm, wpos(elbow), feet.clone().addScaledVector(side, sign * (near ? .53 : .91)));
+    aimBone(elbow, wpos(B['hand_' + s]), feet.clone().addScaledVector(side, sign * (near ? -.026 : .058)));
   }
   // LOD2 omits the lower greatcoat hem. Use the middle mesh for this
   // one-time fit. The visible E05 floor boards top out at .03 m.
-  const sample = { real: model.real, root: model.root, _cgMesh: h.parts?.LOD1 };
+  const sample = { real: model.real, root: model.root, _landing: !!across, _cgMesh: h.parts?.LOD1 };
   restOnGround(sample, (x, z) => Math.max(ground(x, z), room ? .03 : -Infinity) + (coat ? .013 : .010));
   for (const key of joints) if (src.q.has(key)) pose.q.set(key, B[key].quaternion.clone());
+  // While held, ease yaw separately, ahead of the floor blend.
+  if (across && frame !== model.root) {
+    rotWorld(B.pelvis, turn.setFromAxisAngle(UP, -yaw));
+    pose.q.set('pelvis', B.pelvis.quaternion.clone());
+  }
   pose.pelvis = B.pelvis.position.clone();
   const pelvis = frame.worldToLocal(wpos(B.pelvis));
   save.restore();
@@ -156,6 +168,53 @@ function transfer(model, fit, t, down) {
   return true;
 }
 
+// As the chest turns, move the near arm around the carrier's head
+// and return it to the casualty's side. Aim from the moving shoulders
+// so changes of heading and differences in arm span don't stretch a joint.
+function guideArm(model, cm, k) {
+  const a = MathUtils.smoothstep(k, .13, .25) * (1 - MathUtils.smoothstep(k, .52, .66));
+  if (!a) return;
+  const B = model.real.inner.bones;
+  function bend(arm, tip, to, weight) {
+    const start = wpos(B[tip]), dir = start.clone().sub(wpos(B[arm])).normalize().lerp(to, weight);
+    model._guard.touch(B[arm]);
+    aimBone(B[arm], start, dir);
+  }
+  const f = wpos(B.pelvis).sub(wpos(B.spine_03)).normalize();
+  const x = wpos(B.upperarm_r).sub(wpos(B.upperarm_l)).normalize();
+  const front = new Vector3().crossVectors(f, x).normalize();
+  const upper = f.clone().addScaledVector(x, .54).addScaledVector(front, -.16);
+  const lower = f.clone().addScaledVector(x, .06).addScaledVector(front, -.36);
+  // The moving shoulder already carries the wrist across the beret.
+  // Blend the two bearings before aiming each bone, so the sweep
+  // cannot compound the chest turn and snap back on the next key.
+  const sweep = 1 - MathUtils.smoothstep(k, .21, .425);
+  if (sweep) {
+    const dir = (x, y, z) => new Vector3(x, y, z).applyQuaternion(cm.root.quaternion);
+    const drop = sweep * (1 - sweep);
+    upper.lerp(dir(.87, .26, .23), sweep).addScaledVector(UP, -drop);
+    // Let the hand trail the elbow, then clear the coat at the hip.
+    const settle = MathUtils.smoothstep(k, .323, .365);
+    lower.lerp(dir(.74, .04, .51 + .98 * drop), sweep)
+      .addScaledVector(dir(-.48 * settle, -1.2, -1.05 * settle), drop);
+  }
+  bend('upperarm_r', 'lowerarm_r', upper, a);
+  bend('lowerarm_r', 'hand_r', lower, a);
+}
+
+function supportTurn(cm, k, towards) {
+  const forward = MathUtils.smoothstep(k, .14, .37) * (1 - MathUtils.smoothstep(k, .54, .78));
+  towards.addScaledVector(new Vector3(0, 0, 1).applyQuaternion(cm.root.quaternion), .217 * forward);
+  const spine = cm.real?.inner?.bones?.spine_01;
+  if (!spine || !cm._guard) return;
+  const lean = MathUtils.smoothstep(k, .13, .332) * (1 - MathUtils.smoothstep(k, .54, .726));
+  cm._guard.touch(spine);
+  const axis = new Vector3(1, 0, 0).applyQuaternion(cm.root.quaternion);
+  const counter = new Quaternion().setFromAxisAngle(axis, -.30 * lean);
+  counter.premultiply(turn.setFromAxisAngle(UP, .25 * lean));
+  rotWorld(spine, counter);
+}
+
 // The live put-down key points to the exported dead clip, whose pelvis
 // is half a metre behind the interaction spot. Meet the fitted floor pose
 // before release so the body does not drag along the boards afterwards.
@@ -168,7 +227,8 @@ export function lowerCaptive(model, st) {
   const heading = st.spot.heading ?? (release ? model.unit.heading : st.carrier.heading + Math.PI);
   const {x,z} = st.spot;
   let end = model._lowerKO;
-  if (!end || end.x!==x || end.z!==z || end.heading!==heading) {
+  const across = landingTurn(model, st);
+  if (!end || end.across !== across || end.x!==x || end.z!==z || end.heading!==heading) {
     const ground = model._lyingGround();
     if (!ground) return;
     const frame = new Object3D();
@@ -179,22 +239,28 @@ export function lowerCaptive(model, st) {
     try {
       body.position.copy(root.worldToLocal(frame.position.clone()));
       body.quaternion.copy(root.quaternion).invert().multiply(frame.quaternion);
-      fit = solve(model, ground, frame);
+      fit = solve(model, ground, frame, across);
     } finally {
       body.position.copy(pos);
       body.quaternion.copy(q);
     }
     if (!fit) return;
-    end = model._lowerKO = { x,z,heading, target:frame.localToWorld(fit.pelvis), q:frame.quaternion, pose:fit.pose, room:fit.room, floor:ground(x, z) };
+    end = model._lowerKO = { x,z,heading, target:frame.localToWorld(fit.pelvis), q:frame.quaternion, pose:fit.pose, room:fit.room, floor:ground(x, z), across, yaw:fit.yaw };
   }
   const k = MathUtils.smoothstep(st.k,.4,.8);
   const p = wpos(hip), w = MathUtils.smoothstep(st.k,.35,.8);
   const offset = new Vector3(0, 0, .02).sub(model._tp.pelDead).applyQuaternion(end.q).setY(0);
   const towards = p.addScaledVector(offset,k*(.5+1.5*k-k*k)).lerp(end.target,w);
   towards.y = Math.max(towards.y,end.target.y);
+  const cm = st.carrier?.model;
+  if (across && cm) supportTurn(cm, st.k, towards);
   const target = root.worldToLocal(towards);
   mixPose(model, end.pose, w, model._guard);
   body.quaternion.slerp(turn.copy(root.quaternion).invert().multiply(end.q),w);
+  if (across) {
+    rotWorld(hip, turn.setFromAxisAngle(UP, end.yaw * MathUtils.smoothstep(st.k, .135, .437)));
+    if (cm) guideArm(model, cm, st.k);
+  }
   body.position.add(target.sub(root.worldToLocal(wpos(hip))));
   // The paired clip samples ankles. Seat the actual soles on the boards,
   // including their heels while the carrier is still letting the hips down.
@@ -296,8 +362,13 @@ export function clearRoll(model, st) {
   if ((st.kind !== 'grab' && st.kind !== 'lift') || st.k >= .84) return;
   const mesh = model.real.inner.parts?.LOD1, ground = model._lyingGround();
   if (!mesh || !ground) return;
-  model.root.updateMatrixWorld(true);
+  if (st.kind === 'lift') model._body().updateMatrixWorld(true);
+  else model.root.updateMatrixWorld(true);
   const y = skinnedMinY(mesh, { list: bodyVertexList(mesh) });
   const hip = wpos(model.real.inner.bones.pelvis);
-  model._body().position.y += Math.max(0, ground(hip.x, hip.z) + .004 - y);
+  // A pressed sleeve or coat hem may start below the surface. Do not
+  // hoist the entire body by that much on the first pickup tick.
+  const weight = st.kind === 'lift' ? MathUtils.smoothstep(st.k, .095, .205) : 1;
+  model._body().position.y += weight * Math.max(0, ground(hip.x, hip.z) + .004 - y);
+  if (st.kind === 'lift') plantLift(model, st.k, ground);
 }

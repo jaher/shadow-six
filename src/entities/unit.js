@@ -724,6 +724,9 @@ export class Unit extends Entity {
     if (o?.prone && this.stance === 'stand') this.stance = 'crawl'; // pitched onto his face: he lies like a crawler
     this.alive = false;
     this.hp = 0;
+    // Do not reapply a previous gentle release if a wounded man or
+    // stunned guard subsequently dies from a new injury.
+    if (this.carryDrop?.how === 'gentle') this.carryDrop = undefined;
     this.state = 'dead';
     this.killer = killer;
     this.deathCause = cause;
@@ -767,6 +770,8 @@ export class Unit extends Entity {
 
   _setAnim(name, opts) {
     if (this._anim === name) return;
+    if (this.alive && this.carryDrop?.how === 'gentle' && (name === 'downed_crawl' || name === 'revive_receive' ||
+        (this.state === 'active' && !this.downed && !this.ko))) this.carryDrop = undefined;
     this._anim = name;
     // (the model's clip switch only draws — nothing in the simulation reads it back: under a host that draws after its
     // ticks (EventBus.deferring, video mode) it waits for the next draw with the other visual handlers, in order, not
@@ -2000,6 +2005,8 @@ export class Unit extends Entity {
       // Visual support pose after a careful set-down, including a save
       // before physics starts. Avoid replaying the original prone death.
       ...(!this.alive && this.carryDrop?.how === 'gentle' ? { laidDown: true } : null),
+      ...(this.carryDrop?.how === 'gentle' && this.carryDrop.mode === 'shoulder' && (!this.alive || this.downed || this.ko)
+        ? { laidAcross: true } : null),
       ...(this.settled ? { settled: true } : null),
       ...(this.sunk ? { sunk: true } : null),
     };
@@ -2030,7 +2037,8 @@ export class Unit extends Entity {
     /** Entity id of the carrier; resolved to the entity lazily by whoever needs it (world.byId). */
     this._carriedById = d.carriedBy ?? null;
     this.bodyPose = d.bodyPose ?? null;
-    this.carryDrop = d.laidDown && !this.alive ? { how: 'gentle' } : undefined;
+    this.carryDrop = d.laidAcross ? { how: 'gentle', mode: 'shoulder' }
+      : d.laidDown && !this.alive ? { how: 'gentle' } : undefined;
     this.settled = !!d.settled;
     this.sunk = !!d.sunk;
     this._rd = null;

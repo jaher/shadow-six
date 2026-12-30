@@ -292,7 +292,12 @@ export function settlePull(model) {
  * @returns {{moved:boolean, shift:number, turns:number}|null}
  */
 export function restOnGround(model, ground, writer = null, log = null, pull = 1, support = 0) {
-  const B = model?.real?.inner?.bones, mesh = bodyMesh(model);
+  // The lighter ragdoll hull misses the cuff and much of a coat
+  // sleeve. Keep the same mesh on both sides of a shoulder set-down.
+  const dr = model?.unit?.carryDrop;
+  const lowered = dr?.mode === 'shoulder' && dr.how === 'gentle' && model._rdLast?.mode !== 'blast';
+  const inner = model?.real?.inner;
+  const B = inner?.bones, mesh = (lowered && inner?.parts?.LOD1) || bodyMesh(model);
   if (!B || !mesh || !ground || !B.pelvis) return null;
   const S = samplesOf(mesh), pv = B.pelvis.getWorldPosition(new Vector3()), G = groundLattice(model, ground, pv.x, pv.z);
   const root = model.root;
@@ -337,7 +342,12 @@ export function restOnGround(model, ground, writer = null, log = null, pull = 1,
     const jp = st.tilt ? (lowest(set, K, G, lo), new Vector3(lo.x, lo.y, lo.z)) : J.getWorldPosition(new Vector3());
     lowest(set, K, G, lo, jp);
     // The light arm hull sits a few millimetres inside the close fingertips.
-    const pad = support && st.limb && PACK_LIMIT[st.pivot] && (model._br?.stowed || model._rdLast?.mode === 'blast') ? .005 : 0;
+    // The shoulder turns about a point inside its sleeve. Allow for
+    // the cloth there and for the compression as physics takes over.
+    // The elbow stage still seats the hand directly against the floor.
+    const sleeve = st.pivot === 'upperarm_l' || st.pivot === 'upperarm_r';
+    const pad = sleeve && (lowered || model._landing) ? (lowered ? .022 : .010)
+      : support && st.limb && PACK_LIMIT[st.pivot] && (model._br?.stowed || model._rdLast?.mode === 'blast') ? .005 : 0;
     const m0 = lo.gap - pad;
     if (!Number.isFinite(m0) || Math.abs(m0) <= TOL || (st.tilt && m0 < 0) || (m0 > 0 && air <= 0)) return;
     _p.set(lo.x, lo.y, lo.z);

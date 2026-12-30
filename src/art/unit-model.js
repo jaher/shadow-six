@@ -31,7 +31,8 @@ import { liveView } from '../physics/ragdoll.js';
 import { mapAnim, LOCOMOTION, weaponClass, actionWeapon, CARRY_WEAPON, lookType, guestCharacter, missionNumber, chargeProp } from './unit-anim-map.js';
 /** Clip-bound hand props of LIGHTS OUT's guests (guests runtime PROPS): Tonino's stone, the cigarette packs both throw. */
 const GUEST_PROPS = { tonino: ['stone', 'cig_pack'], grethe: ['cig_pack'] };
-import { braceCarrier, transportState, transportClip, poseTransported, captureStart, groundDraggedLegs, dragGroundWeight, localOf, localRot, setBody } from './transport-pose.js';
+import { landingTurn, seatBoots, braceCarrier, transportState, transportClip, poseTransported, captureStart, groundDraggedLegs, dragGroundWeight, localOf, localRot, setBody } from './transport-pose.js';
+import { shoulderLegs } from './shoulder-legs.js';
 import { carrierContact, loadSway, loadGait } from './transport-contact.js';
 import { BoneGuard, StickyGuard, capturePose, mixPose } from './pose-blend.js';
 import { trapTransfer } from './trap-transfer.js';
@@ -839,7 +840,13 @@ export class UnitModel {
     const tst = R.inner && this.unit && !this.dog ? transportState(this.unit) : null;
     if (R.inner && tst && !this._carryOn) {
       this._pg = this._blend = this._finalDrop = this._lowerKO = null;
-      if (tst.kind === 'lift' || tst.kind === 'grab') captureStart(this);
+      if (tst.kind === 'lift' || tst.kind === 'grab') {
+        const cap = captureStart(this);
+        // The downed Sniper already has a No.4 attached to the pack.
+        // Keep this exact prop for a direct shoulder lift and return.
+        if (tst.kind === 'lift' && this.unit.downed && R.inner.weaponName === 'no4_sniper' && slungStock(R.inner))
+          cap.rifle = R.inner.weapon;
+      }
     }
     if (R.inner && !tst && this._carryOn) this._startBlendOut(this.unit);
     if (this._tr && dt > 0 && (this._tr.left -= dt) <= 0) {   // transition clip done: the requested clip takes over
@@ -1057,8 +1064,14 @@ export class UnitModel {
   _prone(dt) {
     const R = this.real, inner = R.inner, u = this.unit;
     // not while a stance transition plays (own-transition runtimes report the target clip already)
-    const prone = PRONE_CLIP.test(this.clip || '') && !this._tr && !TR_CLIP.test(inner._clipName || inner.animClip || '');
     const st = this._pg || (this._pg = { active: false });
+    // Hold the landing bearing at rest, then use the normal prone
+    // turning rate when the wounded man starts to crawl again.
+    const laid = u?.downed && this.clip === 'downed_idle' ? landingTurn(this) : 0;
+    if (laid) st.visYaw = this.root.rotation.y + laid;
+    const settling = u?.downed && (laid || st.laid) && (this.clip === 'downed_idle' || this.clip === 'downed_crawl' || this.clip === 'revive_receive');
+    st.laid = !!settling;
+    const prone = (settling || PRONE_CLIP.test(this.clip || '')) && !this._tr && !TR_CLIP.test(inner._clipName || inner.animClip || '');
     // (not lying: the shown heading is the sim's — a stale one from the last time he lay down would make the next
     // lie-down start turned that way: b00 Green Beret lying down with his legs in a wagon)
     if (!prone && !st.active) { st.visYaw = null; return false; }
@@ -1068,9 +1081,11 @@ export class UnitModel {
     const aimLeft = this.opts.role === 'sniper' && (this.clip === 'prone_aim' || this.clip === 'prone_shoot') && u?._animOverride?.name === 'aim'
       ? u._animOverride.t : inner.scopeMark ? 0 : null;
     const braced = this.opts.role === 'sniper' && inner._wKey === 'pg:l' && inner.braceWeight > .98;
-    const res = proneGround(st, { aimLeft, braced, root: this.root, body: this._body(), bones: inner.bones, dt, prone, pivot: u?._turnInPlace ? 0 : undefined, done: u?._turnInPlace ? () => { u._turnInPlace = false; } : undefined,
+    const res = proneGround(st, { aimLeft, braced, root: this.root, body: this._body(), bones: inner.bones, dt: laid ? 0 : dt, prone,
+      pivot: settling || u?._turnInPlace ? 0 : undefined, done: u?._turnInPlace ? () => { u._turnInPlace = false; } : undefined,
       moving: LOCOMOTION.has(this.anim) && this._v > 0.1, ...this._proneGround(w, u, ey) });
     st.active = res.active;
+    if (settling && this.clip === 'downed_idle') seatBoots(this, this._guard);
     const turn = prone && res.turnDir && this.anim === 'crawl_idle' ? (res.turnDir > 0 ? 'prone_turn_l' : 'prone_turn_r') : null;
     if (turn !== this._turnClip && (!turn || R.hasAnim(turn))) {
       this._turnClip = turn;
@@ -1159,11 +1174,11 @@ export class UnitModel {
     if (!st || !this.real.inner || !u) return;
     const root = this.root, body = this._body();
     if (!poseTransported(this, st, this._guard)) return;
-    // Some player kits show the slung rifle again at a clip change.
-    // Their downed pose already hid it. Do not draw a rifle between
-    // the two men as the carrying / being-dragged clips take over.
-    const h = this.real.inner;
-    if (this.player && h.weapon?.visible) {
+    // A drag rolls the pack under the patient. Retain its stow rule,
+    // including after a switch back to the shoulder. Never rearm on death.
+    const h = this.real.inner, cap = this._tp?.cap;
+    if (cap?.rifle && (!u.alive || !u.downed || st.to === 'drag')) cap.rifle = null;
+    if (this.player && h.weapon?.visible && cap?.rifle !== h.weapon) {
       h.weapon.visible = false;
       h.portrait?.updateSling?.();
     }
@@ -1175,18 +1190,23 @@ export class UnitModel {
       groundDraggedLegs(this, u, this._tstDt, this._guard, dragGroundWeight(st), ey);
     } else this._legLag = null;
     loadSway(this, st, this._tstDt, this._guard);
+    shoulderLegs(this, st, this._guard);
     if (u.ko || u.alive === false) {
       lowerCaptive(this, st);
+      // The turning pelvis changed both heel positions after load sway.
+      if (st.kind === 'putDown' && st.k >= .13 && st.k < .72)
+        groundDraggedLegs(this, u, 0, this._guard, 0, st.carrier.y || 0);
       clearRoll(this, st);
     }
+    if (u.downed && st.to === 'lie') seatBoots(this, this._guard);
     baseUpdateMW.call(root, true);
     const cm = st.carrier?.model;
     if (cm?.real?.inner && carrierContact(cm, this, st, cm._guard)) baseUpdateMW.call(cm.root, true);
     const pel = this.real.getSocket('pelvis');
     (this._lastBodyW ||= { p: body.position.clone(), q: body.quaternion.clone() });
     if (pel) { pel.getWorldPosition(this._lastBodyW.p); pel.getWorldQuaternion(this._lastBodyW.q); } else this._lastBodyW = null;
-    // A downed teammate comes to rest on his pack before the
-    // ground ragdoll takes over. Otherwise the elbow pops on takeover.
+    // A dead teammate comes to rest on his pack before the ground
+    // ragdoll takes over. Keep that pressure out of the captured pose.
     if (this._lastBodyW) {
       const pressure = st.kind === 'release' ? liftBlend(st.k, .47, .82)
         : st.kind === 'putDown' ? liftBlend(st.k, .6, .87) : 0;
@@ -1227,6 +1247,15 @@ export class UnitModel {
     const plT = localOf(this, 'pelvis', _v1), rpT = localRot(this, 'pelvis', _bq2);
     if (!plT || !rpT) { this._endBlendOut(); return true; }
     root.getWorldQuaternion(_rq);
+    if (!B.fall && this.unit?.downed) {
+      const turn = landingTurn(this);
+      if (turn) {
+        _rq.multiply(_bq3b.setFromAxisAngle(_v2.set(0, 1, 0), turn));
+        const st = this._pg ||= {};
+        st.visYaw = this.root.rotation.y + turn;
+        st.laid = true;
+      }
+    }
     _v2.copy(plT).applyQuaternion(_rq).add(root.position); // pelvis target (world)
     _bq.copy(_rq).multiply(rpT);
     // a fall: the pelvis turns and the hips open together (the legs keep hanging while the torso comes round)
@@ -1238,6 +1267,7 @@ export class UnitModel {
     if (B.mid) _bq.copy(B.q).slerp(B.mid, sm(0, 0.5)).slerp(_bq3b, sm(0.4, 0.85)); else _bq.copy(B.q).slerp(_bq3b, e);
     setBody(this, _v2, _bq, pl, rp);
     if (k >= 1) this._endBlendOut();
+    else if (!B.fall && this.unit?.downed) seatBoots(this, this._guard);
     return true;
   }
 

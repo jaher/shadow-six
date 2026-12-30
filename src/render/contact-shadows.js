@@ -110,12 +110,32 @@ export class ContactShadows extends THREE.InstancedMesh {
       (front-back)/(2*l),(left-right)/(2*r));
   }
 
+  // At snow level a boot with its toes in the air touches on the
+  // heel alone. The shoulder camera can see the strip below an arm
+  // too. Follow the final pose on both sides of a pickup/release,
+  // even while the load origin is still on its carrier's shoulder.
+  _lying(world, bones, k, back) {
+    if (!bones || !(k > 0)) return;
+    const reach = back ? .1 : .9;
+    this._support(world, bones.foot_l, bones.ball_l, reach, .084, .39, .23, k);
+    this._support(world, bones.foot_r, bones.ball_r, reach, .084, .39, .23, k);
+    this._support(world, bones.lowerarm_l, bones.hand_l, .40, .051, .54, .26, .76 * k);
+    this._support(world, bones.lowerarm_r, bones.hand_r, .40, .051, .54, .26, .76 * k);
+    this._support(world, bones.pelvis, bones.spine_03, .35, .135, 1.39, .8, .86 * k);
+    this._support(world, bones.spine_03, bones.Head, .94, .12, .43, .37, .72 * k);
+    this._support(world, bones.calf_l, bones.foot_l, .33, .06, .78, .36, .65 * k);
+    this._support(world, bones.calf_r, bones.foot_r, .33, .06, .78, .36, .65 * k);
+  }
+
   _unit(world, unit, bootFade, fade = 1) {
     const pos = unit.object3d?.position;
-    if (!pos || (!unit.alive && unit.state !== 'dead') || unit.hidden || unit.buried || unit.vehicle || unit.carriedBy || unit._ladder ||
+    if (!pos || (!unit.alive && unit.state !== 'dead' && !unit.carriedBy) || unit.hidden || unit.buried || unit.vehicle || unit._ladder ||
         unit.underwater || !unit.object3d.visible || waterColumn(world, pos.x, pos.z)) return;
-    const resting = unit.model?._pressedPack ? this._pack(unit.model, fade) : 0;
-    const rig=unit.model?.real?.inner?.bones;
+    const rig = unit.model?.real?.inner?.bones;
+    const resting = !unit.carriedBy && unit.model?._pressedPack ? this._pack(unit.model, fade) : 0;
+    if (bootFade && (!unit.alive || unit.ko || unit.downed) && !unit.model?._trapRest)
+      this._lying(world, rig, bootFade, !unit.downed);
+    if (unit.carriedBy) return;
     if (!unit.alive) {
       const rest=unit.model?._trapRest;
       if (rig && bootFade && rest && !rest.recoil) {
@@ -267,8 +287,13 @@ export class ContactShadows extends THREE.InstancedMesh {
     // Withdraw the isolated sole marks too. Keep the broad body shade,
     // nearby actors and the parcel on their own contact clocks.
     const heels = blend * (1 - THREE.MathUtils.smoothstep(gesture?.bend || 0, 0, .12));
-    for (const unit of world.commandos) this._unit(world, unit, unit === followed ? heels : 0);
     const focus = followed?.object3d?.position;
+    for (const unit of world.commandos) {
+      let close = unit === followed ? heels : 0;
+      if (focus && unit !== followed && (unit.downed || !unit.alive) && unit.object3d)
+        close = blend * (1 - THREE.MathUtils.smoothstep(unit.object3d.position.distanceToSquared(focus), 25, 49));
+      this._unit(world, unit, close);
+    }
     if (focus) {
       for (const b of world.interactables ?? []) {
         const radio=b.interactKind==='decoy' && b.alive && !b.removed;

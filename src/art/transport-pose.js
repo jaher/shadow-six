@@ -19,7 +19,9 @@
 import { bodyVertexList } from './body-kit.js';
 import { skinnedMinY } from './characters/skin-min.js';
 import { Vector3, Quaternion, Euler, Matrix4 } from 'three';
-import { wpos } from './characters/commandos_a/ca_ik.js';
+import { wpos, twoBoneIKPole } from './characters/commandos_a/ca_ik.js';
+import { proneClear } from '../world/placement.js';
+import { sweepClear } from '../world/body-clearance.js';
 import { CONFIG } from '../config.js';
 import { walkingGround } from './pavement/footing.js';
 import { restOnGround } from './corpse-ground.js';
@@ -243,13 +245,50 @@ function endPlacement(model, st, place, o, rig) {
   else if (st.kind === 'release') root.getWorldQuaternion(o.q);
   else { cm?.root?.getWorldQuaternion(_q); o.q.copy(_q).multiply(_qr.setFromAxisAngle(Y, Math.PI)); }
   o.p.set(spot.x, gy, spot.z);
+  // Match the clip and its *own* bind-space pelvis through the last
+  // key. Blending through a dead man's supine pose rolls a living
+  // casualty onto his back and then through another half-turn at rest.
+  if (model.unit?.downed && rig.pelDown) {
+    o.q.multiply(_qr.setFromAxisAngle(Y, landingTurn(model, st)));
+    o.p.add(_a.copy(rig.pelDown).applyQuaternion(o.q));
+    o.q.multiply(rig.rp.down);
+    return true;
+  }
   if (rig.pelDead) o.p.add(_a.copy(rig.pelDead).applyQuaternion(o.q));
   o.q.multiply(rig.rp.dead);
   return true;
 }
 
+// The carrier kneels in the space behind the drop spot. In open ground
+// turn the load across the knees *before* lowering it, head to the
+// carrier's left. A wounded buddy finishes face-down, hence the opposite
+// turn to a supine guard. Test both ends and the turn once per spot.
+// Leave narrow doorways, steps and obstructed landings in their authored
+// direction. This is a render bearing only, never a new simulation pose.
+export const LANDING_REACH = .162;
+export function landingTurn(model, st) {
+  const u = model.unit, drop = u?.carryDrop;
+  if (st ? st.kind !== 'putDown' : drop?.how !== 'gentle' || drop.mode !== 'shoulder') return 0;
+  const key = st ? st.spot : drop;
+  if (!key) return 0;
+  const rig = rigOf(model);
+  if (rig.landing?.key === key) return rig.landing.turn;
+  const spot = st ? key : u, h = spot.heading ?? (st?.carrier?.heading || 0) + Math.PI;
+  const world = u.world, grid = world?.grid, down = u.downed;
+  const offset = down ? 0 : LANDING_REACH;
+  const x = spot.x - offset * Math.cos(h), z = spot.z - offset * Math.sin(h);
+  let turn = down ? -Math.PI / 2 : 1.445;
+  if (grid?.block) {
+    const bearing = h - turn, level = (st ? st.carrier.y : u.y) || 0;
+    if (!proneClear(grid, x, z, bearing) || !proneClear(grid, x, z, bearing + Math.PI) ||
+        !sweepClear(world, x, z, h, bearing, 'downed', .02, u, level)) turn = 0;
+  }
+  rig.landing = { key, turn };
+  return turn;
+}
+
 /** World placement of an authored key in the transporter's frame (orientation as the 'dead' pose's body). */
-function keyPlacement(st, at, o, rig) {
+function keyPlacement(model, st, at, o, rig) {
   const cr = st.carrier?.model?.root;
   if (!cr) return false;
   cr.updateMatrixWorld(true);
@@ -265,7 +304,17 @@ function keyPlacement(st, at, o, rig) {
     let best = 1e9;
     for (const c of at.near) { const d = Math.abs(Math.atan2(Math.sin(rel - c * D), Math.cos(rel - c * D))); if (d < best) { best = d; yaw = c; } }
   }
-  _e.set(at.e[0] * D, yaw * D, at.e[2] * D, 'YXZ');
+  // The loaded boots pass around opposite sides of the planted knee.
+  if (st.kind === 'lift' && at.near) rig.liftSide = yaw < 0 ? -1 : 1;
+  if (model.unit?.downed && rig.pelDown && st.kind === 'putDown') {
+    _e.set(-59 * D, Math.PI + landingTurn(model, st), 0, 'YXZ');
+    o.q.multiply(_q.setFromEuler(_e)).multiply(rig.rp.down);
+    return true;
+  }
+  // Keep the pack rolled outwards. The flat key buries the stock
+  // below the paving and traps the muzzle under the reaching arm.
+  const slung = at.near && st.kind === 'lift' && rig.cap?.rifle;
+  _e.set((slung ? 8 : at.e[0]) * D, yaw * D, (slung ? 55 : at.e[2]) * D, 'YXZ');
   o.q.multiply(_q.setFromEuler(_e)).multiply(rig.rp.dead);
   return true;
 }
@@ -285,6 +334,7 @@ function poses(model, rig) {
     rig.poses = { dead: clipPose(model, 'dead', 1, true), carried: clipPose(model, 'carried', 0), dragged: clipPose(model, 'being_dragged', 0),
       idle: clipPose(model, 'idle', 0) };
     rig.poses.idle ||= rig.poses.dead;
+    if (model.unit?.downed) rig.poses.down = clipPose(model, 'downed_idle', 0);
     // limp arms hanging from the shoulders while he is held upright (the arm bones of the standing pose)
     rig.poses.arms = { q: new Map([...rig.poses.idle.q].filter(([n]) => ARMS.test(n))), pelvis: null };
     rig.poses.carried ||= rig.poses.dead; rig.poses.dragged ||= rig.poses.dead;
@@ -304,6 +354,30 @@ export function captureStart(model) {
   if (B?.pelvis && B.spine_03) {
     const f = wpos(B.pelvis).sub(wpos(B.spine_03)).setY(0).normalize();
     const arms = rig.cap.arms = {};
+    // Test the toe path of the carrier's lead boot in the standing
+    // frame. Keep this bearing fixed as the ankles roll out of its way.
+    const lift = model.unit?.pendingLift;
+    const root = lift?.by?.model?.root;
+    if (lift?.mode === 'shoulder' && root) {
+      let near = 0;
+      for (const joint of [B.foot_l, B.foot_r, B.ball_l, B.ball_r]) {
+        if (!joint) continue;
+        const p = root.worldToLocal(wpos(joint));
+        const d = Math.hypot(p.x - .31, p.z - .33, Math.max(0, Math.abs(p.y - .1) - .14));
+        near = Math.max(near, smooth((.31 - d) / .16));
+      }
+      if (near > 0) {
+        const world = lift.by.world, surface = walkingGround(world);
+        let rise = 0;
+        if (surface) {
+          const a = root.localToWorld(new Vector3(.31, 0, .18));
+          const b = root.localToWorld(new Vector3(.242, 0, .014));
+          rise = surface.call(world, b.x, b.z) - surface.call(world, a.x, a.z);
+        }
+        // Do not retarget across a riser or over a ledge.
+        if (Math.abs(rise) < .09) rig.cap.step = { near: near * smooth((.09 - Math.abs(rise)) / .04), rise };
+      }
+    }
     for (const s of ['l', 'r']) {
       for (const [key, end] of [['upperarm_', 'lowerarm_'], ['lowerarm_', 'hand_'], ['hand_', 'middle_01_']]) {
         const joint = B[key + s], tip = B[end + s];
@@ -338,6 +412,11 @@ function measure(model, rig, guard) {
     const list = bodyVertexList(mesh).filter(i => bones[joints.getX(i)]?.name === 'pelvis');
     rig.seat = clamp(hip.y - skinnedMinY(mesh, { list, frame }) + .004 - DRAG_POSE.lift, 0, .075);
   }
+  if (P.down) {
+    writePose(model, [{ pose: P.down, w: 1 }], guard);
+    rig.pelDown = localOf(model, 'pelvis', new Vector3());
+    rig.rp.down = localRot(model, 'pelvis', new Quaternion());
+  }
   writePose(model, [{ pose: P.carried, w: 1 }], guard);
   rig.rp.carried = localRot(model, 'pelvis', new Quaternion());
 }
@@ -345,7 +424,7 @@ function measure(model, rig, guard) {
 function place(model, st, key, o, rig) {
   if (key.at === 'from') return endPlacement(model, st, st.from, o, rig);
   if (key.at === 'to') return endPlacement(model, st, st.to, o, rig);
-  return keyPlacement(st, key.at, o, rig);
+  return keyPlacement(model, st, key.at, o, rig);
 }
 
 /**
@@ -400,6 +479,17 @@ function shoulderPass(model, st, guard) {
     return;
   }
   const lift = st.kind === 'lift', drop = st.kind === 'putDown';
+  if (lift && model._tp.cap?.rifle) {
+    // Lead with the hips and keep the rifle outside the kneeling leg.
+    const spy = st.carrier.role === 'spy';
+    move((spy ? -.093 : -.07) * hump(.19, .296, .38, .52), .1 * hump(.24, .365, .415, .55),
+      (spy ? .22 : .215) * hump(.146, .28, .415, .525));
+  }
+  if (drop && model.unit?.downed && landingTurn(model, st)) {
+    // Clear the beret on the way off the shoulder, then clear the knees.
+    const rise = hump(.062, .19, .23, .387);
+    move(-.19 * rise, .088 * rise, .29 * hump(.135, .335, .579, .786));
+  }
   if (st.kind === 'toShoulder') {
     const w = hump(.035, .17, .315, .45);
     swing('l', .30 * w, 1.12 * w);
@@ -521,7 +611,8 @@ export function poseTransported(model, st, guard = null) {
   const list = [];
   for (const n of new Set([...Object.keys(k0.pose), ...Object.keys(k1.pose)])) {
     const w = (k0.pose[n] || 0) * (1 - u) + (k1.pose[n] || 0) * u;
-    const pose = n === 'cap' ? rig.cap?.pose || P.dead : P[n];
+    const pose = n === 'cap' ? rig.cap?.pose || P.dead
+      : n === 'dead' && model.unit?.downed && st.to === 'lie' && P.down ? P.down : P[n];
     if (w > 1e-4 && pose) list.push({ pose, w });
   }
   writePose(model, list, guard);
@@ -535,6 +626,9 @@ export function poseTransported(model, st, guard = null) {
     .addScaledVector(_b.copy(A.p).multiplyScalar(2).addScaledVector(B.p, -5).addScaledVector(C.p, 4).sub(D.p), u2)
     .addScaledVector(_b.copy(B.p).multiplyScalar(3).sub(A.p).addScaledVector(C.p, -3).add(D.p), u3)
     .multiplyScalar(0.5);
+  // Both opening keys are the captured pose. Suppress the next key’s
+  // negative tangent until the carrier actually starts to roll the load.
+  if (st.kind === 'lift' && i === 0) _a.copy(B.p);
   _q.copy(B.q).slerp(C.q, u);
   if (k0.at === 'from' && k1.at !== 'from' && st.from === 'lie' && rig.rp.dead) {
     // Do not pitch the wearer end over end when the rescuing soldier is at
@@ -548,6 +642,7 @@ export function poseTransported(model, st, guard = null) {
   }
   setBody(model, _a, _q, pl, rp);
   shoulderPass(model, st, guard);
+  if (st.kind === 'lift' && rig.cap?.step) shortStep(st, rig.cap.step);
   if (st.kind === 'grab' || st.kind === 'lift') tuckRoll(model, st, rig.cap?.arms, guard);
   // Settle on the same drawn ground used immediately after release.
   // Living captives have their own authored floor pose.
@@ -645,7 +740,17 @@ function groundToe(R, ft, s, gy, ey, guard, roll = 1) {
 const bootLists = new WeakMap();
 const _soleTarget = new Vector3(), _oldShin = new Quaternion(), _newShin = new Quaternion();
 
-function sole(model, side, ground, plant, guard, height = model.unit?.y || 0) {
+// Keep the boot's world orientation when the shin bends to lift the
+// heel. A toe tipped straight down by that bend has no stable roll axis.
+function seatAnkle(thigh, calf, foot, target) {
+  calf.getWorldQuaternion(_oldShin).normalize();
+  twoBoneIK(thigh, calf, foot, target);
+  calf.getWorldQuaternion(_newShin);
+  foot.quaternion.premultiply(_newShin.normalize().invert().multiply(_oldShin)).normalize();
+  foot.updateMatrixWorld(true);
+}
+
+function sole(model, side, ground, plant, guard, height = model.unit?.y || 0, settle = 0) {
   const h = model.real?.inner, mesh = h?.parts?.LOD1, B = h?.bones;
   const foot = B?.['foot_' + side], calf = B?.['calf_' + side], thigh = B?.['thigh_' + side];
   if (!foot || !calf || !thigh || !mesh?.skeleton || !mesh.geometry.attributes.skinIndex) return false;
@@ -666,14 +771,26 @@ function sole(model, side, ground, plant, guard, height = model.unit?.y || 0) {
   const low = skinnedMinY(mesh, { list });
   const y = ground.call(model.unit?.world, _soleTarget.x, _soleTarget.z) + height;
   const dy = y + .002 - low;
+  // Rotate the whole leg at the hip in its vertical plane. Counter-rotate
+  // the boot to keep the current contact edge instead of burying the toe.
+  if (settle > 0 && Math.abs(dy) > .001) {
+    thigh.getWorldPosition(_H);
+    _d1.copy(_soleTarget).sub(_H);
+    const length = _d1.length();
+    _ax.copy(_d1).cross(Y);
+    if (length < .3 || _ax.lengthSq() < .01) return false;
+    const a = Math.asin(clamp((_d1.y + dy + .0025) / length, -.994, .994))
+      - Math.asin(clamp(_d1.y / length, -1, 1));
+    guard?.touch(thigh); guard?.touch(foot);
+    _ax.normalize();
+    rotWorld(thigh, _q.setFromAxisAngle(_ax, a * settle));
+    rotWorld(foot, _q.setFromAxisAngle(_ax, -a * settle));
+    return true;
+  }
   if (!Number.isFinite(dy) || Math.abs(dy) < .002 || dy > .37 || dy < (plant ? -.084 : 0)) return false;
   for (const b of [thigh, calf, foot]) guard?.touch(b);
-  calf.getWorldQuaternion(_oldShin).normalize();
   _soleTarget.y += dy;
-  twoBoneIK(thigh, calf, foot, _soleTarget);
-  calf.getWorldQuaternion(_newShin);
-  foot.quaternion.premultiply(_newShin.normalize().invert().multiply(_oldShin)).normalize();
-  foot.updateMatrixWorld(true);
+  seatAnkle(thigh, calf, foot, _soleTarget);
   return true;
 }
 
@@ -720,8 +837,12 @@ export function groundDraggedLegs(model, u, dt, guard = null, w = 1, ey = u?.y |
     || phase.kind === 'lift' && phase.k > .116 || phase.kind === 'putDown' && phase.k < .72
     || phase.kind === 'grab' && phase.k > .193 || phase.kind === 'release' && phase.k < .64
     || phase.kind === 'hold' && phase.from === 'drag');
+  // On a face-down landing, release the toe support into the lying
+  // boot fit instead of changing ankle height at the end of the turn.
+  const prone = phase?.kind === 'putDown' && u.downed;
   const plantRoll = phase?.kind === 'lift' ? smooth((phase.k - .116) / .145)
-    : phase?.kind === 'grab' ? smooth((phase.k - .193) / .14) : 1;
+    : phase?.kind === 'grab' ? smooth((phase.k - .193) / .14)
+    : prone ? smooth((.72 - phase.k) / .12) : 1;
   const brace = phase && (phase.kind === 'toShoulder' ? phase.k <= .55
     : phase.kind === 'toDrag' ? phase.k >= .45
     : phase.kind === 'hold' && phase.from === 'drag');
@@ -734,16 +855,44 @@ export function groundDraggedLegs(model, u, dt, guard = null, w = 1, ey = u?.y |
     th.updateMatrixWorld(true);
     if (w === 0) { // the rest of a lift / lower: only an ankle under the snow is lifted onto it (cheap: no IK otherwise)
       lag[s] = null;
+      if (phase?.kind === 'lift' && phase.k > .125 && phase.k < .55) {
+        const settle = smooth((phase.k - .125) / .05) * smooth((.55 - phase.k) / .13);
+        did = sole(model, s, gy, false, guard, ey, settle) || did;
+      }
       ft.getWorldPosition(_F);
       const fl = gy(_F.x, _F.z) + ey + (plant ? .09 * plantRoll : 0);
       if (_F.y <= fl - (plant ? 0 : .01)) {
         guard?.touch(th); guard?.touch(ca);
-        twoBoneIK(th, ca, ft, _T.set(_F.x, fl, _F.z));
+        _T.set(_F.x, fl, _F.z);
+        // A straight leg changes its bend plane near the top of the roll.
+        // Lead the knee forward there so it cannot pop to the other side.
+        if (phase?.kind === 'lift' && phase.carrier?.model?.root && phase.k > .42 && phase.k < .71) {
+          guard?.touch(ft);
+          th.getWorldPosition(_H);
+          const forward = _d1.set(0, 0, 1).applyQuaternion(phase.carrier.model.root.getWorldQuaternion(_qr));
+          const pole = ca.getWorldPosition(_K);
+          const w = smooth((phase.k - .42) / .15) * smooth((.71 - phase.k) / .05);
+          twoBoneIKPole(th, ca, ft, _T, pole.addScaledVector(forward, .29 * w));
+        } else if (prone && plant) {
+          guard?.touch(ft);
+          seatAnkle(th, ca, ft, _T);
+        } else twoBoneIK(th, ca, ft, _T);
         did = true;
       }
       if (plant) {
         did = groundToe(R, ft, s, gy, ey, guard, plantRoll) || did;
-        did = sole(model, s, gy, brace, guard, ey) || did;
+        // The tread extends about 45 mm beyond the ankle and the ball.
+        // Keep both ends on the paving while the boot crosses its edge.
+        const toe = prone && socket(R, 'ball_' + s);
+        let level = ey;
+        if (toe) {
+          ft.getWorldPosition(_F);
+          toe.getWorldPosition(_T).sub(_F);
+          const heel = gy(_F.x - .3 * _T.x, _F.z - .3 * _T.z);
+          const front = gy(_F.x + 1.3 * _T.x, _F.z + 1.3 * _T.z);
+          level += Math.max(0, Math.max(heel, front) - gy(_F.x, _F.z));
+        }
+        did = sole(model, s, gy, brace, guard, level) || did;
       }
       continue;
     }
@@ -796,7 +945,7 @@ function steer(bone, tip, target, weight, guard) {
 
 function tuckRoll(model, st, arms, guard) {
   const k = st.k, lift = st.kind === 'lift';
-  if (lift ? k <= .135 || k >= .62 : k <= .149 || k >= 1) return;
+  if (lift ? k <= .135 || k >= .83 : k <= .149 || k >= 1) return;
   const B = model.real.inner?.bones;
   if (!B?.upperarm_l || !B.upperarm_r || !B.pelvis || !B.spine_03) return;
   model.root.updateMatrixWorld(true);
@@ -811,6 +960,12 @@ function tuckRoll(model, st, arms, guard) {
     : smooth((k - .149) / .083) * smooth((1 - k) / .157);
   const floor = st.carrier.model?.root?.position.y || 0;
 
+  // A wounded marksman lies on his elbows. The rifle roll takes the
+  // upper hand under the pack and the lower hand through his face if
+  // both sweep directly toward the belt. Limit the redirect to this
+  // captured posture and keep the carrying and lowering poses intact.
+  const slung = lift && model._tp?.cap?.rifle && Math.abs(arms?.lowerarm_r?.yaw) > 2;
+
   // Rotate in plan and elevation separately. A wrist passing directly
   // below the shoulder has no horizontal heading to project onto the
   // ground, so interpolate the captured bearing instead.
@@ -819,11 +974,27 @@ function tuckRoll(model, st, arms, guard) {
     if (!bone || !next || !cap || reach <= 0) return;
     const base = wpos(bone), len = base.distanceTo(wpos(next));
     if (len < 1e-5) return;
+    const left = key.endsWith('_l'), upper = key.startsWith('upper');
+    if (slung && !left) clearance += .014 * smooth((k - .205) / .072) * smooth((.485 - k) / .09);
     const slope = (floor + clearance - base.y) / len;
     const lower = clamp(slope, -.61, .51);
     const y = clamp(Math.max(slope, (1 - ease) * cap.y + ease * lower), -.975, .945);
-    const v = flat.clone().applyAxisAngle(Y, cap.yaw * (1 - ease) + angle * ease);
-    steer(bone, next, v.multiplyScalar(Math.sqrt(1 - y * y)).setY(y), reach, guard);
+    let a = cap.yaw * (1 - ease) + angle * ease;
+    if (slung && !left && upper) a += .15 * smooth((k - .175) / .095) * smooth((.41 - k) / .06);
+    if (slung && !left && !upper) {
+      // Unwrap over the outside of the shoulder, never across the neck.
+      const to = .65 - (cap.yaw < 0 ? 2 * Math.PI : 0);
+      a = cap.yaw + (to - cap.yaw) * smooth((k - .221) / .246);
+    }
+    const v = flat.clone().applyAxisAngle(Y, a).multiplyScalar(Math.sqrt(1 - y * y)).setY(y);
+    if (slung && left) {
+      const pull = smooth((k - .16) / .073) * smooth((.45 - k) / .062);
+      const turn = smooth((k - .18) / .18);
+      const wide = upper ? .43 : .52 - .46 * turn;
+      v.addScaledVector(shoulders, pull * Math.max(0, wide - v.dot(shoulders)));
+      if (!upper) v.addScaledVector(front, -1.25 * pull * (1 - turn));
+    }
+    steer(bone, next, v, reach, guard);
   }
   for (const s of ['l', 'r']) {
     const sign = s === 'l' ? 1 : -1;
@@ -832,5 +1003,55 @@ function tuckRoll(model, st, arms, guard) {
     lay('hand_' + s, 'middle_01_' + s, sign * .16, .077);
     steer(B['thigh_' + s], B['calf_' + s], feet.clone().addScaledVector(shoulders, sign * .1).addScaledVector(front, .02), legs * .82, guard);
     steer(B['calf_' + s], B['foot_' + s], feet.clone().addScaledVector(shoulders, sign * .02).addScaledVector(front, -.02), legs * .82, guard);
+    // Clear the kneeling carrier’s shin first, then let the legs trail
+    // as they pivot over his braced knee. The shoulder takes over next.
+    if (lift && st.carrier.model?.root) {
+      const sweep = smooth((k - .315) / .19) * smooth((.698 - k) / .14);
+      const rise = smooth((k - .475) / .14) * smooth((.828 - k) / .145);
+      const thigh = B['thigh_' + s];
+      if ((sweep || rise) && thigh) {
+        guard?.touch(thigh);
+        const lateral = _a.copy(X).applyQuaternion(st.carrier.model.root.getWorldQuaternion(_qr));
+        const yaw = model._tp.liftSide < 0 ? .26 : -.77;
+        rotWorld(thigh, _q.setFromAxisAngle(Y, yaw * sweep).premultiply(_qe.setFromAxisAngle(lateral, -.48 * rise)));
+      }
+    }
   }
+}
+
+// Settle the heels after the fitted coat and shoulders have rolled
+// the torso up. Each boot keeps its original angle to the ground.
+export function plantLift(model, k, ground) {
+  const settle = smooth((k - .095) / .065) * smooth((.56 - k) / .11);
+  if (settle <= 0) return;
+  model._body().updateMatrixWorld(true);
+  for (const side of ['l', 'r']) sole(model, side, ground, false, model._guard, 0, settle);
+}
+
+// Shorten the lead step around a casualty approached boots first.
+// Keep the planted ankle clearance and leg lengths, turning only the hip
+// and the knee. The normal crouch takes over before the loaded pivot.
+function shortStep(st, { near, rise }) {
+  const cm = st.carrier.model, k = st.k;
+  const pressure = near * smooth(k / .084) * smooth((.407 - k) / .12);
+  const B = cm?.real?.inner?.bones;
+  if (!pressure || !B?.thigh_l || !B.calf_l || !B.foot_l) return;
+  const hip = B.thigh_l, knee = B.calf_l, foot = B.foot_l;
+  cm._guard?.touch(hip); cm._guard?.touch(knee); cm._guard?.touch(foot);
+  const target = wpos(foot);
+  const fwd = _d1.set(0, 0, 1).applyQuaternion(cm.root.getWorldQuaternion(_qr));
+  const lateral = _d2.set(1, 0, 0).applyQuaternion(_qr);
+  target.addScaledVector(fwd, -.166 * pressure).addScaledVector(lateral, -.068 * pressure);
+  target.y += rise * pressure;
+  const pole = wpos(knee).addScaledVector(lateral, .5 * pressure * smooth((k - .044) / .18));
+  twoBoneIKPole(hip, knee, foot, target, pole);
+}
+
+// A belly-down landing can plant the boot toe even while the ankle
+// joint is clear. Reuse the same sole samples during release and at rest.
+export function seatBoots(model, guard) {
+  const ground = model._lyingGround();
+  if (!ground) return;
+  model.root.updateMatrixWorld(true);
+  for (const side of ['l', 'r']) sole(model, side, ground, false, guard, 0);
 }

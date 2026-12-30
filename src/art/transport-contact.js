@@ -43,7 +43,7 @@ export function contactWeights(st) {
 // facing the sky. Follow the forearm in the turn, then take each leg in one hand.
 const _hip = new Vector3(), _knee = new Vector3();
 const _dir = new Vector3(), _palm = new Vector3(), _aim = new Vector3();
-function contactPalm(cm, s, q, hand, elbow, w, collar) {
+function contactPalm(cm, s, q, hand, elbow, w, collar, support) {
   const B = cm.real?.inner?.bones;
   if (!B?.['middle_01_' + s] || !B['index_01_' + s] || !B['pinky_01_' + s]) return;
   const sign = s === 'l' ? 1 : -1, grip = ramp(q, .52, .78);
@@ -76,12 +76,19 @@ function contactPalm(cm, s, q, hand, elbow, w, collar) {
     _aim.y = -.62;
     _palm.lerp(_aim, collar);
   }
+  if (support) {
+    const { hook, extend, spy } = support;
+    _aim.copy(_l).negate().addScaledVector(_f, spy ? .632 : .05 + .41 * extend);
+    _aim.y = (spy ? .08 : .40) * extend;
+    _dir.lerp(_aim, hook);
+    _palm.y -= (spy ? .60 : .35) * hook;
+  }
   const end = handQuat(B, s, sign, _dir, _palm);
   setWorldQuat(hand, hand.getWorldQuaternion(_q).slerp(end, amt));
 }
 
 const _upper = new Quaternion(), _lower = new Quaternion(), _wrist = new Quaternion();
-function reachArm(cm, s, target, pole, w, guard, grip = 0, collar = 0) {
+function reachArm(cm, s, target, pole, w, guard, grip = 0, collar = 0, support = null) {
   const ua = sock(cm, 'upperarm_' + s), la = sock(cm, 'lowerarm_' + s), h = sock(cm, 'hand_' + s);
   if (!ua || !la || !h || w <= 1e-3) return false;
   // At full extension the elbow pole stops working. Reserve a small
@@ -104,7 +111,7 @@ function reachArm(cm, s, target, pole, w, guard, grip = 0, collar = 0) {
   twoBoneIKPole(ua, la, h, target, pole);
   if (w < 1) { ua.quaternion.copy(_upper.slerp(ua.quaternion, w)); la.quaternion.copy(_lower.slerp(la.quaternion, w)); h.quaternion.copy(_wrist.slerp(h.quaternion, w)); }
   ua.updateMatrixWorld(true);
-  if (grip || collar) contactPalm(cm, s, grip, h, la, w, collar);
+  if (grip || collar) contactPalm(cm, s, grip, h, la, w, collar, support);
   return true;
 }
 
@@ -120,13 +127,218 @@ function elbowPole(left, collar, knees = 0) {
   _pole.y -= .45 - (left ? .05 : .11) * knees;
 }
 
+// Pass the near hand behind the turning knee. Sliding it straight
+// between the two thighs puts the fingertips through the outer leg.
+// The far hand cups the front of the coat, then clears the falling
+// sleeve. Distances below are metres in the carrier's horizontal frame.
+function guideGrip(left, coat, k) {
+  if (left) {
+    const side = ramp(k, .132, .265) * (1 - ramp(k, .322, .395));
+    const arm = ramp(k, .256, .334) * (1 - ramp(k, .374, .44));
+    _t.addScaledVector(_l, (coat ? .062 : .014) * side).addScaledVector(_f, -.138 * arm);
+    if (coat) _t.addScaledVector(_f, .021 * ramp(k, .13, .19) * (1 - ramp(k, .19, .274)));
+  } else {
+    const pass = ramp(k, .13, .216) * (1 - ramp(k, .216, .305));
+    const catchLeg = ramp(k, .218, .297) * (1 - ramp(k, .319, .453));
+    const straighten = ramp(k, .37, .478) * (1 - ramp(k, .478, .55));
+    const letGo = ramp(k, .51, .66);
+    _t.addScaledVector(_l, (coat ? -.087 : -.075) * pass);
+    _t.addScaledVector(_f, (coat ? -.071 : -.062) * pass + (coat ? .032 : .075) * catchLeg
+      - .027 * straighten - .254 * letGo);
+  }
+}
+
+// A wounded teammate lands face down. Catch the near thigh, let the
+// knee pass between the hands and bring the wrists back to the
+// carrier's sides *before* blending to the standing keys. Blending
+// from full reach takes the forearm straight through the prone chest.
+function guideProne(cm, s, k) {
+  const left = s === 'l';
+  const pivot = ramp(k, .115, .22);
+  const round = ramp(k, .084, .162) * (1 - ramp(k, .162, .244));
+  _t.addScaledVector(_l, left ? .011 * pivot + .15 * round : .087 * pivot - .125 * round);
+  _t.addScaledVector(_f, left ? .13 * round : -.058 * pivot - .032 * round);
+  const back = left ? ramp(k, .304, .585) : ramp(k, .35, .536);
+  if (back) {
+    const upper = sock(cm, 'upperarm_' + s);
+    if (!upper) return 0;
+    upper.getWorldPosition(_a);
+    _a.addScaledVector(_l, left ? .066 : -.145).addScaledVector(_f, left ? .017 : -.041);
+    _a.y -= left ? .427 : .382;
+    _t.lerp(_a, back);
+  }
+  return back;
+}
+
+function releasePalm(cm, s, k, back, w) {
+  const b = cm.real.inner.bones, h = b['hand_' + s], sign = s === 'l' ? 1 : -1;
+  if (sign < 0 && k > .14) {
+    _dir.copy(_l).negate().addScaledVector(_f, .14);
+    _dir.y = .15;
+    _palm.copy(_f).addScaledVector(_l, .1);
+    const palm = handQuat(b, s, sign, _dir, _palm);
+    setWorldQuat(h, h.getWorldQuaternion(_q).slerp(palm, .94 * w * ramp(k, .14, .217)));
+  }
+  if (back) {
+    _dir.copy(_l).multiplyScalar(-.22 * sign).addScaledVector(_f, .36);
+    _dir.y = -1;
+    _palm.copy(_l).multiplyScalar(-sign);
+    const rest = handQuat(b, s, sign, _dir, _palm);
+    setWorldQuat(h, h.getWorldQuaternion(_q).slerp(rest, w * back));
+  }
+}
+
+// Straighten the wrist as the arm draws back. Turning the whole hand
+// preserves its curl and thumb contact. The wrist itself stays in place.
+const _bend = new Quaternion();
+function easeWrist(cm, side, relax) {
+  const b = cm.real.inner.bones, h = b['hand_' + side], mid = b['middle_01_' + side];
+  if (!mid) return;
+  h.getWorldPosition(_a);
+  mid.getWorldPosition(_dir).sub(_a).normalize();
+  b['lowerarm_' + side].getWorldPosition(_aim).sub(_a).normalize().negate();
+  const angle = Math.acos(clamp(_dir.dot(_aim), -1, 1));
+  const limit = 1.06 - .65 * relax;
+  if (angle <= limit) return;
+  const amount = (angle - limit) * ramp(angle, limit, limit + .34);
+  if (_dir.cross(_aim).lengthSq() < 1e-8) return;
+  _bend.setFromAxisAngle(_dir.normalize(), amount);
+  setWorldQuat(h, h.getWorldQuaternion(_q).premultiply(_bend));
+}
+
+// A straightening hand can still wind up half a turn from the
+// forearm. Share its roll along the forearm before skinning. Leave
+// both joint centres and the solved finger targets on their arcs.
+function rollDown(cm, s, down) {
+  if (down <= .22 || down >= .82) return;
+  const b = cm.real.inner.bones;
+  const hand = b['hand_' + s], elbow = b['lowerarm_' + s], middle = b['middle_01_' + s];
+  if (!hand || !elbow || !middle) return;
+  const left = s === 'l';
+  _dir.copy(hand.position).normalize();
+  // Follow the short return of the fingers as the open hand leaves
+  // the coat. Rotate about the finger direction, preserving wrist bend.
+  if (left && down > .310 && down < .716) {
+    _aim.copy(middle.position).normalize();
+    const u = (down - .310) / .406;
+    hand.quaternion.multiply(_bend.setFromAxisAngle(_aim, -2 * Math.PI * u * (.75 + .25 * u * (3 - 2 * u))));
+  }
+  const pass = left ? ramp(down, .255, .395) * (1 - ramp(down, .410, .57))
+    : ramp(down, .22, .435) * (1 - ramp(down, .57, .82));
+  _bend.setFromAxisAngle(_dir, (left ? 1.22 : 1.59) * pass);
+  elbow.quaternion.multiply(_bend);
+  hand.quaternion.premultiply(_bend.invert());
+  elbow.updateMatrixWorld(true);
+}
+
+// Slide the palm around the kneecap as the shoulder rises. A limb near
+// full extension needs a different wrist angle, especially on the shorter
+// Spy rig. Use the posed shin for clearance, including its inertial swing.
+// Scratch for this arm solve only, like _t (wrist) and _pole (elbow).
+const _support = { hook: 0, extend: 0, spy: false, pole: 0 };
+function supportKnee(cm, lm, front, hook) {
+  const spy = cm.unit?.role === 'spy';
+  const shoulder = sock(cm, 'upperarm_l'), ankle = sock(lm, 'foot_r');
+  _a.addScaledVector(_l, -.051 * hook).addScaledVector(_f, (.086 - front) * hook);
+  _a.y += .036 * hook;
+  const reach = shoulder ? shoulder.getWorldPosition(_b).distanceTo(_a) : 0;
+  const extend = spy ? ramp(reach, .408, .445) : ramp(reach, .524, .554);
+  _a.addScaledVector(_l, (spy ? .056 : .041) * extend * hook)
+    .addScaledVector(_f, (spy ? -.032 : -.034) * extend * hook);
+  _a.y -= (spy ? .020 : .005) * extend * hook;
+  if (ankle) {
+    const swing = ankle.getWorldPosition(_b).sub(_knee).dot(_f);
+    const clearance = spy ? .086 * clamp(swing - .03, 0, .24) : .019 * ramp(swing, .158, .299);
+    _a.addScaledVector(_f, hook * clearance);
+  }
+  _support.hook = hook;
+  _support.extend = extend;
+  _support.spy = spy;
+  _support.pole = (.25 + (spy ? .12 : .245) * extend) * hook;
+  return _support;
+}
+
+// Keep the far forearm below the face. As the carrier reaches across
+// the knee, reserve enough elbow bend for the shorter Spy skeleton too.
+// A straight arm loses its bend plane and can snap through the chin.
+function cupKnee(cm, start, down, knees, support) {
+  const bend = Math.max(start,
+    ramp(down, .13, .196) * (1 - ramp(down, .49, .63)));
+  if (start) {
+    _t.addScaledVector(_l, .027 * start).addScaledVector(_f, .050 * start);
+    _t.y -= .014 * start;
+  }
+  if (bend) {
+    const shorter = cm.unit?.role === 'spy' ? 1 : 0;
+    const under = ramp(down, .24, .355);
+    const far = ramp(down, .348, .436);
+    _t.addScaledVector(_l, (.060 - .019 * far + .036 * shorter * far) * under * bend)
+      .addScaledVector(_f, (.014 + (.01 - .08 * shorter) * far) * under * bend);
+    _t.y -= (.186 + .076 * far + .049 * shorter) * under * bend;
+  }
+  if (down > .538 && down < .667) {
+    const out = ramp(down, .538, .599) * (1 - ramp(down, .622, .667));
+    _t.addScaledVector(_l, .022 * out).addScaledVector(_f, -.022 * out);
+  }
+  if (down > .60) _t.addScaledVector(_l, .135 * ramp(down, .60, .715) * (1 - ramp(down, .75, .85)));
+  if (knees && down < .342) {
+    const upper = sock(cm, 'upperarm_l'), lower = sock(cm, 'lowerarm_l'), hand = sock(cm, 'hand_l');
+    if (upper && lower && hand) {
+      upper.getWorldPosition(_a); lower.getWorldPosition(_b); hand.getWorldPosition(_aim);
+      const span = _a.distanceTo(_b) + _b.distanceTo(_aim);
+      const short = 1 - ramp(span, .52, .58);
+      const hook = support?.hook || 0, extend = support?.extend || 0;
+      // As the grip opens, let the short arm bend before the
+      // load rotates the leg away from the supporting wrist.
+      const tucked = extend * hook * (1 - short * (1 - hook));
+      const early = knees * (1 - ramp(down, .226, .342)) * (1 - tucked);
+      _t.y -= short * early * clamp(_t.y - _a.y + .129 - .034 * hook, 0, .09);
+      const excess = clamp(_a.distanceTo(_t) - span + .045 + .052 * short * (1 - hook), 0, .18);
+      const save = excess * early;
+      _t.addScaledVector(_l, (1.6 - (.60 - .18 * hook) * short) * save)
+        .addScaledVector(_f, (.26 - (.82 - .44 * hook) * short) * save);
+      _t.y -= .19 * save;
+    }
+  }
+  return bend;
+}
+
+// Two short arcs through the side of the knee keep the palms away
+// from the ambiguous half-turn between the two grip orientations.
+function turnPalm(cm, s, down, w, brace) {
+  const left = s === 'l';
+  const b = cm.real.inner.bones, h = b['hand_' + s];
+  _dir.copy(_l).multiplyScalar(left ? -.94 : -.88).addScaledVector(_f, left ? .09 : .06);
+  _dir.y = left ? .1 : -.33;
+  _palm.copy(_f).addScaledVector(_l, left ? .03 : 0);
+  _palm.y = left ? .07 : .21;
+  if (left) {
+    const leave = ramp(down, .605, .707);
+    _dir.addScaledVector(_f, 1.55 * leave);
+    _dir.y -= 1.12 * leave;
+  }
+  const end = handQuat(b, s, left ? 1 : -1, _dir, _palm);
+  // Turn the fingers along the leg before the elbow comes back.
+  if (left && down < .415) {
+    _dir.copy(_f);
+    _dir.y = .46;
+    _palm.copy(_l).negate().addScaledVector(_f, .12);
+    _palm.y = .10;
+    const along = handQuat(b, s, 1, _dir, _palm);
+    const clear = ramp(down, .13, .231), support = ramp(down, .244, .415);
+    setWorldQuat(h, h.getWorldQuaternion(_q).slerp(along, clear).slerp(end, support));
+  } else setWorldQuat(h, h.getWorldQuaternion(_q).slerp(end, w * brace));
+}
+
 // Keep one elbow pole and one continuous target from collar to belt
 // to the opposite leg. Use the identical endpoints on both live holds.
-function changeGrip(cm, lm, q, w, guard) {
+function changeGrip(cm, lm, q, w, guard, down, prone, start) {
   const pelvis = sock(lm, 'pelvis'), tl = sock(lm, 'thigh_l'), tr = sock(lm, 'thigh_r');
   const cl = sock(lm, 'calf_l'), cr = sock(lm, 'calf_r');
   const ul = sock(lm, 'upperarm_l'), ur = sock(lm, 'upperarm_r');
   if (!pelvis || !tl || !tr || !cl || !cr || !ul || !ur) return null;
+  const wounded = lm.unit?.downed;
+  const coat = /greatcoat|general_coat|winter_smock/.test(lm.real?.inner?.info?.outfit);
   const collar = 1 - ramp(q, .01, .145);
   const belt = ramp(q, .16, .345), knees = ramp(q, .53, .76);
   let did = false;
@@ -144,14 +356,77 @@ function changeGrip(cm, lm, q, w, guard) {
     _t.lerp(_a, belt);
     (left ? tr : tl).getWorldPosition(_hip);
     (left ? cr : cl).getWorldPosition(_knee);
-    _a.copy(_hip).lerp(_knee, left ? 1 : .62).addScaledVector(_f, left ? .074 : -.078).addScaledVector(_l, left ? .079 : -.078);
+    const front = wounded ? .158 : (coat ? .135 : .129) + (cm.unit?.role === 'greenberet' ? .013 : 0);
+    const outside = wounded ? .094 : coat ? .133 : .088;
+    _a.copy(_hip).lerp(_knee, left ? 1 : .62).addScaledVector(_f, left ? front : -.078)
+      .addScaledVector(_l, left ? (wounded ? .116 : .099) : -outside);
+    const hook = left && !wounded ? ramp(q, .645, .81) * (1 - start) * (1 - ramp(down, .125, .21)) : 0;
+    const support = hook ? supportKnee(cm, lm, front, hook) : null;
     _t.lerp(_a, knees);
     if (left) {
       const pass = ramp(q, .545, .64) * (1 - ramp(q, .65, .77));
       _t.addScaledVector(_l, .032 * pass).addScaledVector(_f, .048 * pass);
     }
+    // Turning across the knees changes the support points. Keep one
+    // hand on the leg as the other passes from the hip to the shoulder.
+    if (down > .132) {
+      const reach = ramp(down, .132, .306), guide = ramp(down, .244, .477);
+      tr.getWorldPosition(_a);
+      cr.getWorldPosition(_b);
+      _a.lerp(_b, left ? .105 : .56);
+      if (left) {
+        ur.getWorldPosition(_b);
+        _a.lerp(_b, guide * .91);
+      }
+      _a.addScaledVector(_l, left ? .21 : .016).addScaledVector(_f, left ? -.107 : -.18);
+      _a.y += left ? -.108 : .033;
+      _t.lerp(_a, reach);
+      _t.addScaledVector(_f, -.063 * reach * (1 - guide));
+      guideGrip(left, coat, down);
+    }
+    const bend = left && !wounded ? cupKnee(cm, start, down, knees, support) : 0;
+    const back = prone ? guideProne(cm, s, prone) : 0;
     elbowPole(left, collar, knees);
-    did = reachArm(cm, s, _t, _pole, w, guard, q, collar) || did;
+    if (support) _pole.addScaledVector(_f, support.pole);
+    if (prone) _pole.addScaledVector(_l, (left ? .04 : -.09) * ramp(prone, .08, .29));
+    // Lift the free elbow over the carrier's own planted knee before
+    // bringing the hand back. A straight reach buries both in his thigh.
+    if (left && (prone || down)) {
+      const clear = prone ? ramp(prone, .19, .53) * (1 - ramp(prone, .71, .85))
+        : ramp(down, .45, .62) * (1 - ramp(down, .78, .9));
+      _t.addScaledVector(_l, (prone ? .29 : .14) * clear).addScaledVector(_f, (prone ? .16 : .08) * clear);
+      _t.y += (prone ? .31 : .095) * clear;
+      _pole.addScaledVector(_l, (prone ? .5 : .16) * clear).addScaledVector(_f, (prone ? .1 : .08) * clear);
+      _pole.y += (prone ? .44 : .1) * clear;
+    }
+    const brace = left ? ramp(down, .13, .36) : ramp(down, .141, .267);
+    if (brace) _pole.addScaledVector(_f, -.17 * brace);
+    if (left && !wounded && (start || down > 0 && down < .225)) {
+      const out = Math.max(start, ramp(down, .133, .149) * (1 - ramp(down, .165, .225)));
+      _pole.addScaledVector(_f, .102 * out).addScaledVector(_l, .048 * out);
+    }
+    if (bend) {
+      _pole.addScaledVector(_l, .11 * bend).addScaledVector(_f, .55 * bend);
+      _pole.y -= .39 * bend;
+    }
+    // Give the fingers room to straighten as the wrist passes
+    // behind the near knee. A wounded man rolls away more slowly.
+    if (!left && (down || prone)) {
+      const arc = prone ? ramp(prone, .22, .351) * (1 - ramp(prone, .404, .488))
+        : ramp(down, .218, .29) * (1 - ramp(down, .306, .378));
+      _t.addScaledVector(_f, (prone ? -.089 : -.056) * arc);
+    }
+    const weight = prone ? 1 - ramp(prone, .69, .84) : w;
+    if (!reachArm(cm, s, _t, _pole, weight, guard, q, collar, support)) continue;
+    did = true;
+    if (prone) releasePalm(cm, s, prone, back, weight);
+    if (brace) turnPalm(cm, s, down, w, brace);
+    if (down || prone) {
+      // As the grip opens, let the fingers follow the returning forearm.
+      const relax = prone ? ramp(prone, .37, .6) : ramp(down, .475, .68);
+      easeWrist(cm, s, left ? relax : 0);
+      if (down && !wounded) rollDown(cm, s, down);
+    }
   }
   return did;
 }
@@ -192,7 +467,12 @@ export function carrierContact(cm, lm, st, guard = null) {
   const W = contactWeights(st);
   const swap = st.kind === 'toShoulder' || st.kind === 'toDrag';
   const roll = st.kind === 'grab' ? ramp(st.k, 0, .181) * (1 - ramp(st.k, .392, .575)) : 0;
-  if (!swap && !(roll > 1e-3 || W.legs > 1e-3 || W.arms > 1e-3 || W.reach > 1e-3)) return false;
+  // A shoulder lift brings the butt of a slung rifle across the hand
+  // on a side approach. Let it pass beneath the folded forearm.
+  const rig = lm._tp;
+  const raise = st.kind === 'lift' && rig?.cap?.rifle && rig.rp?.dead && rig.cap.qPel && rig.liftSide > 0
+    ? ramp(st.k, .136, .265) * (1 - ramp(st.k, .33, .47)) : 0;
+  if (!swap && !raise && !(roll > 1e-3 || W.legs > 1e-3 || W.arms > 1e-3 || W.reach > 1e-3)) return false;
   const root = cm.root;
   root.updateMatrixWorld(true);
   _f.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(_q)).setY(0).normalize(); // his forward
@@ -200,7 +480,11 @@ export function carrierContact(cm, lm, st, guard = null) {
   let did = false;
   if (swap || W.legs > 1e-3) {
     const q = st.kind === 'toShoulder' ? st.k : st.kind === 'toDrag' ? 1 - st.k : 1;
-    const grip = changeGrip(cm, lm, q, swap ? 1 : W.legs, guard);
+    const down = st.kind === 'putDown' && lm._lowerKO?.across ? st.k : 0;
+    const start = st.kind === 'putDown' && !lm.unit?.downed
+      ? ramp(st.k, .03, .103) * (1 - ramp(st.k, .125, .222)) : 0;
+    const prone = st.kind === 'putDown' && lm.unit?.downed ? st.k : 0;
+    const grip = changeGrip(cm, lm, q, swap ? 1 : W.legs, guard, down, prone, start);
     if (grip !== null) {
       if (swap) return grip;
       did = grip;
@@ -242,6 +526,16 @@ export function carrierContact(cm, lm, st, guard = null) {
       const w = Math.max(W.arms, W.reach || 0, Math.abs(guide), sweep);
       did = reachArm(cm, s, _t, _pole, w, guard, 0, hook) || did;
     }
+  }
+  if (raise) {
+    _q.copy(rig.rp.dead).invert().premultiply(rig.cap.qPel);
+    const side = _bearing.set(0, 0, 1).applyQuaternion(_q).dot(_l);
+    const k = raise * ramp(side, .055, .205);
+    const arm = sock(cm, 'upperarm_l');
+    did = rotW(arm, _Y, .40 * k * ramp(_bearing.dot(_f), .02, .19), guard) || did;
+    const elbow = sock(cm, 'lowerarm_r');
+    did = rotW(elbow, _l, -1.15 * k, guard) || did;
+    did = rotW(elbow, _Y, .25 * k, guard) || did;
   }
   return did;
 }

@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–94 • 26–30 December 2026
+## Passes 27–95 • 26–30 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -984,6 +984,34 @@ Panel in [review order](../AGENTS.md#overnight-hyperrealism-council-loop), each 
 
 The AB failure came from querying the pavement without its world. The render guard caught the exception. The body lost the contact pass and rebounded on frame 287. The new test uses the real clip collections, a surface that requires the world, physics, both crew members and a save round trip. The move remains open for the awkward overlaps above.
 
+### A landing on snow and cobbles • pass 95
+
+**Still open.** After a shoulder carry, a dead or unconscious guard now comes down across the approach. A wounded teammate needs a different turn to meet the prone clip chest down. Check for room at the head and both heels before using the crosswise pose. Preserve it on load. Clear it when a survivor starts to crawl, receives help or stands. No change to the route, actor positions, destination checks or time available to rescue a teammate.
+
+Compare 42f98352 with the release at the same tick and camera. The DGX1 captures are local in `/workspace/graphics-proof/95-landing/`. Desktop frames are 1536 × 864, Low. The two maps use separate 60 Hz clocks. The lift in M03 is already pending at frame zero. In M00 it starts on frame 9. The wounded Sniper is a staged rescue at (18, 30.12) on the M00 lane. The depot guard and M03 e5 use the original missions.
+
+| Local evidence | What changed | What still needs a look |
+| --- | --- | --- |
+| M03, `snow.jpg`, `checks/m03-ground-ff-*.json` | On Firefox at frame 144, the left sleeve went from 13.2 mm under the snow to 1.6 mm clear. The right went from −2.5 to +0.9 mm. The shadow now follows the bones when the actor origin is still up on the carrier. | The low heel still presses 2.6 mm into the snow. Check the shadow softness on hard surfaces too. |
+| M00 and M03, `overhead.jpg` and `checks/*-legs-*.csv` | In a separate M03 contact test, the two actors’ legs met in 68 samples from frames 68–151, then none. Each mesh level went from contact in 36/36 runs to 0/36. The sweep includes two carriers, five guard rigs, six commandos as casualties, four synthetic grades and 15–60 Hz. | Check a broader set of grades and interrupted lifts. On one slope a toe still presses about 16 mm into the surface. The fallen guard can overlap a dropped rifle. |
+| M03 and M00, `support.jpg`, `checks/contact.csv` | At 24, 30 and 60 Hz, left hand against carried thigh or shin fell from 2,173 mesh contacts in 2,272 sampled poses and detail levels to zero. The 30 Hz hand gaps ranged from 0.2 to 11.1 mm. | Seven samples in M00 still touch the Beret's own tunic. This is a check of specific parts. It does not cover every contact. |
+| M00, `shoulder.jpg`, `decisions.jpg`, `checks/landing.json` | The Sniper's lowest measured boot went from 929 mm to 1.1 mm below the road. Keeping the No. 4 slung through the transfer avoids a sudden appearance at the end. At frame 177 the right foot changed direction by 1.6° on the broken control, 114.6° on a rejected trial and 5.9° in the revision. | The stock rides high on the pack. Two oblique pickups outside the 456-sample rifle sweep still brush the stock. The open vent of the smock stretches between the thighs. |
+| M00 and M03, `arms.jpg`, `checks/wrists.csv` | The first elbow fix kept the forearm above the raised knee but left the hand sharply folded. Open the palm as the weight comes off, unwind the returning fingers and share the turn with the forearm. Peak axial twist on the static guard test dropped from nearly 180° to 106.5°. | A moving Spy's right wrist reaches 130.6° at 24 Hz. Check the reach during the first part of the turn. |
+| M00, `pickup.jpg` | The Sniper's rolled forearms now clear his own jacket and pack. Across 240 sampled poses at 24, 30 and 60 Hz, neither arm cut into his own head, torso, opposite arm, pack or rifle. | The two men’s sleeves now meet for longer. Look at the Beret on frames 31, 33 and 34 and the Spy on 31–34. The near arm still moves fast. |
+
+The sheet `study.jpg` reuses the [Higgsfield drag reference](materials/sources/field-drag93.json) for the brace and hand spacing. Pass 93 cost one credit, reducing 976.33 to 975.33 at that time. No new generation or runtime art in this pass. `field.jpg` includes control shots at the B00 restraint and E05 bridge switch. The measured rates describe DGX1, including an emulated fold viewport. These checks do not establish physical phone performance.
+
+Independent scores in the [14 review categories](../AGENTS.md#overnight-hyperrealism-council-loop). A dash marks a category the reviewer could not judge from the takes. No sound score from silent footage. The comparison includes the staged wound. Movement and direction rated gameplay readability only.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| 42f98352 | 3/4/5/4/4/3/2/2/—/2/—/5/—/3 | 3.5/5/5/4.5/5/4/3/2.5/—/3.5/5.5/5.5/—/3.5 | 4/4.5/4.5/4.5/4.5/3.5/2.5/2/—/3/5/4.5/—/3 |
+| Roll first, rifle returns late | 4/5/5/4/4/3/5/5/—/5/—/5/—/5 | 4.5/5.5/5/4.5/5/4/4.5/5.5/—/5/6.5/5.5/—/5.5 | 4.5/5/5/4.5/4.5/3.5/5/5/—/5/5.5/5/—/5 |
+| Sling retained, elbow through knee, pinched wrist | 4/5/5/4/4/3/5/4/—/5/—/5/—/5 | 4.5/5.5/5/4.5/5/4/5/5/—/5/6.5/5.5/—/5.5 | 4.5/5/5/4.5/4.5/3.5/5/5/—/5/6/5/—/5 |
+| Elbow clears knee, wrist follows arm, jacket cleared | 4/5/5/4/4/3/5/4/—/5/—/5/—/5 | 4.5/5.5/5/4.5/5/4/5.5/5.5/—/5.5/6.5/5.5/—/6 | 4.5/5/5/4.5/4.5/3.5/5/5/—/5/6/5/—/5 |
+
+All three reviewers kept the revised lowering motion. In the direct pickup the carrier’s hand still shows through the Sniper’s tunic at the seat. See frames 42–54 in the low M00 side view, particularly frame 44. It was there before this pass and is now easier to see. During the return turn, the guard also appears to support his own weight briefly. Both need another grip pass.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1084,6 +1112,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Recovery and drag | [Higgsfield field exercise](materials/sources/field-drag93.png) and [prompt](materials/sources/field-drag93.json). One credit billed in pass 93. Pass 94 reuses it for the posture and loose wrists. | 1 | 975.33 |
 
 ### Shot rotation
+
+95 covers two carriers in the snow, a fuel-yard sentry and a wounded Sniper on the cobbles. The control shots return to B00 and E05. Next look behind the lifted man during the turn, then check the cuff and smock from both sides.
 
 94 follows the M00 fuel guard from the ground to the shoulder and back. Repeat with a fallen Sniper, then check B00 in the open and E05 under the roof. Next look at the wrist rotation during a blow, a restraint and the release.
 
