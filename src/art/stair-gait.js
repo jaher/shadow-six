@@ -803,7 +803,7 @@ function bindContact({ m, i }) {
 }
 
 const contribution = new Vector3();
-function contactWorld({ m, parts }, out) {
+export function contactWorld({ m, parts }, out) {
   out.set(0, 0, 0);
   for (const { bone, local, weight } of parts) {
     out.addScaledVector(contribution.copy(local).applyMatrix4(bone.matrixWorld), weight);
@@ -880,7 +880,7 @@ export function solePoints(B, s, geo) {
  * lowest 3.5 cm of the boot), the lowest under the ball; with how far the sole reaches behind / ahead of the ball.
  * @returns {ReturnType<typeof bindContact>[] & {heelD:number, toeD:number}|null}
  */
-function soleVertices(h, B, s, c, rim = false) {
+export function soleVertices(h, B, s, c, rim = false) {
   const want = new Set(['foot_' + s, 'ball_' + s, 'ball_leaf_' + s]), P = [];
   h.object.updateMatrixWorld(true);
   h.object.traverse((o) => {
@@ -914,7 +914,10 @@ function soleVertices(h, B, s, c, rim = false) {
     const patches = new Map();
     for (const q of P) {
       const t = (q.p.x - c.A.x)*d.z - (q.p.z - c.A.z)*d.x;
-      const id = Math.floor(at(q.p)*24)*100 + Math.floor(t*24);
+      // The throw rolls across the ball of the foot. A point shared
+      // by two joints can dip below a rigid neighbour in the same cell.
+      const flex = rim==='roll' && at(q.p)>sb && q.m.geometry.attributes.skinWeight.getX(q.i)<.98;
+      const id = Math.floor(at(q.p)*24)*100 + Math.floor(t*24) + (flex ? .5 : 0);
       if (!patches.has(id) || q.p.y < patches.get(id).p.y) patches.set(id,q);
     }
     const samples = new Set(patches.values());

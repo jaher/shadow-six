@@ -446,6 +446,7 @@ export class FieldCarry extends EyeStage {
     else if (action === strike) want = strike;
     else if (thrown && props[action] === thrown) want = thrown;
     else want = heldItem(u);
+    if (thrown && this.throwing.inWorld && want===thrown) want=null;
     const key = fitKey(want,u);
     this.prime(arm,view.camera);
     this.primeControl(arm,view.camera);

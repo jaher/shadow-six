@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–85 • 26–30 December 2026
+## Passes 27–86 • 26–30 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -698,6 +698,18 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 
 Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
 
+### Throws in the world • pass 86
+
+Use [the opening hand](materials/sources/cast-open85.json), [wool at the elbow](materials/sources/prone-sleeve.json) and [the Thompson grip](materials/sources/vertical-foregrip.json) together. The command and item counts below are unchanged. All 12 playable rigs including disguises enter the test, in both stances. Grethe and her auxiliary uniform use the paper packet. Only the Sapper has the grenade.
+
+| Angle | What to follow | Remaining weakness |
+| --- | --- | --- |
+| M11 shoulder, profile and tactical | Pivot over the boot, elbow clear at 107–108, single grenade leaving the palm at 115. Switch into and out of first person mid-throw. | The hand gathers the grenade without a full belt reach. The cliff can obscure a free orbit. |
+| E02, Tonino beside the wall | The paper packet clears his fingers at 97 without changing to a grenade. Check that the rear foot stays down. | Diffuse cyan shadow, small paper edge in flight. |
+| E06 steps, Driver prone | Fingers and Thompson clear the granite. The barrel rests under his palm. Check both angles during pickup and interruption. | The hand crosses the face from one angle. The two weapon meshes differ in resting height. Check the free hand after the crawl resumes and on steeper stairs. |
+
+Local `/workspace/graphics-proof/86-brace/` keeps the rejected holds, the two attempts at zoom, the low camera and the wider framing. See `e06-knuckles.jpg` at native pixels for the incorrect palm and the stair corner. The projection checks use the open shoulder boom. Physical obstacles, arbitrary edits and a real folding phone remain separate tests.
+
 ### Throw and recovery in first person • pass 85
 
 The [motion plate](materials/sources/cast-open85.json) suggests releasing the thumb first and relaxing the outer joints as the palm turns down. Check the nail highlights against the rail. Keep the full-width shots as well as the crops. Count starting equipment as in pass 81.
@@ -859,6 +871,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Paving and contact | Reuse [quay mineral](materials/sources/pave71.json) and [field spring](materials/sources/field-spring83.json). No new generation. | 0 | Last read 976.33 |
 
 ### Shot rotation
+
+86 follows M11 in profile, from above and through zoom, E02 in the open and E06 beside the steps. Next put the Spy beside a guard, check the needle against skin and compare the guard’s reaction with the plunger.
 
 85 compares M11 grenade, the E02 and E04 packs and the E06 stone. Go next to the full body in profile, a turn and a low throw next to a long gun.
 

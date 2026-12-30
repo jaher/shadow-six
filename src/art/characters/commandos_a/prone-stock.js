@@ -704,3 +704,54 @@ function gripSwivel(h, shown, rifle, t, grasp) {
   h.handShift = 0;
   h.stockPhase = 0;
 }
+
+// Let the muzzle move away from the outstretched left hand while the
+// driver drags the receiver through the return half of a stride.
+export function driverRoll(h, frame) {
+  const wrist = h.object.worldToLocal(wpos(h.bones.hand_r));
+  const pull = 1 - MathUtils.smoothstep(wrist.z, .8, .915);
+  return frame.setFromEuler(new Euler(.014 + .05 * pull, 1.36 - .025 * pull, -1.75 - .18 * pull, 'YXZ'));
+}
+
+// Lay the Thompson on its side, indexed on the forward grip. Apply
+// this after weaponHandover has saved its path. Changing the source
+// roll there makes the drum take the other arc through the sleeve.
+export function levelDriver(h) {
+  const w = h.weapon, guard = h._proneGuard;
+  if (!guard || h.weaponName !== 'thompson' || !w?.visible) return;
+  if (h._wKey !== 'pg:r' && !(h._wKey === 'pg:l' && h.stockPhase != null)) return;
+  const step = MathUtils.smoothstep;
+  let k = 0;
+  for (const [a, clip] of h._acts) {
+    if (a.enabled && a.isScheduled() && /^(crawl|crawl_idle|prone_turn_[lr])$/.test(clip)) k += a.getEffectiveWeight();
+  }
+  k = step(k, .24, 1);
+  if (h.stockPhase != null) {
+    if (h._ho.pick) k *= step(h._ho.t, .33, .39);
+    else if (!h._lowKnee && h._clipName !== 'get_up') {
+      // The slide starts quadratically. Let the carry roll unwind at
+      // a steady rate while the fore-end changes hands.
+      k = Math.max(0, 1 - Math.sqrt(h.stockPhase) / .75) ** 2;
+    }
+  }
+  if (!k) return;
+
+  const b = h.bones, world = wquat(h.object);
+  const grip = carryWrist(h, false);
+  if (h.stockPhase != null) grip.z += h.handShift;
+  const frame = wquat(w), point = wpos(w).add(it(grip, frame));
+  const to = driverRoll(h, Q()).premultiply(world);
+  const turn = frame.slerp(to, k);
+  // Let the forearm rise under the rolled stock. Allow extra height
+  // for the drum during the turn, following the actual wrist travel.
+  const hand = wpos(b.hand_r), elbow = wpos(b.lowerarm_r);
+  const rise = it(Y, world).multiplyScalar(k * (.059 + .19 * (1 - k)));
+  const stride = 1 - step(h.object.worldToLocal(hand.clone()).z, .8, .91);
+  rise.addScaledVector(it(X, world), -.046 * stride * k);
+  for (const part of [b.upperarm_r, b.lowerarm_r, b.hand_r, w]) guard.touch(part);
+  twoBoneIKPole(b.upperarm_r, b.lowerarm_r, b.hand_r, hand.clone().add(rise), elbow);
+  const centre = point.sub(it(grip, turn)).add(wpos(b.hand_r).sub(hand));
+  const transform = new Matrix4().compose(centre, turn, V(1, 1, 1));
+  transform.premultiply(w.parent.matrixWorld.clone().invert()).decompose(w.position, w.quaternion, w.scale);
+  w.updateMatrixWorld(true);
+}

@@ -16,7 +16,7 @@ import { skinnedMinY } from '../skin-min.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { stockFor, shoulderLandmarks, mountStock } from './shoulder-rig.js';
 import { drawStock } from './draw-stock.js';
-import { restStock } from './prone-stock.js';
+import { restStock, levelDriver } from './prone-stock.js';
 import { drawArc } from '../pack-fit.js';
 import { loadAnimLibrary, createHumanoid } from '../pipeline/charkit.js';
 import { equip, HOLD, twoBoneIK } from '../pipeline/weapons.js';
@@ -166,6 +166,7 @@ export function equipDriverStock(h, clip) {
     h.update = dt => {
       h._proneGuard?.restore();
       update(dt);
+      levelDriver(h);
     };
     h.setAnim = (name, options) => {
       const action = set(name, options);

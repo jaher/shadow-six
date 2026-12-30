@@ -52,6 +52,10 @@ function rotAbout(cx, cz, x, z, a) {
 function eligible(m) {
   const u = m.unit;
   if (!u || m.dog || u.alive === false) return false;
+  // A throw turns the visible rig over the gather, after the mixer.
+  // Planting on the immediate order heading here twists the legs twice.
+  if (m.player && m.anim === 'throw' &&
+      (u.currentActionId === 'stone' || u.currentActionId === 'cigarettes' || u.currentActionId === 'grenade')) return false;
   if ((u.stance ?? 'stand') !== 'stand' || u.state === 'carried' || u.state === 'inVehicle' || u._mgManned) return false;
   if (LOCOMOTION.has(m.anim) || /^(die|dead)/.test(m.anim || '') || m.overlay || m._tr || m._br || u.blastReact) return false;
   return true;

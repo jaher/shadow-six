@@ -57,6 +57,7 @@ import { idleWarm } from './engine/idle-warm.js';
 import { awaitGameplayInput } from './engine/gameplay-inputs.js';
 import { knifeKillFrame, queueContactMarks } from './art/knife-kill.js';
 import { barrelCarryFrame } from './art/barrel-carry.js';
+import { maskFlight, unmaskFlight, worldThrowFrame } from './art/world-throw.js';
 import { warmAvoidMasks, rewarmAvoidMasks } from './world/body-clearance.js';
 import { warmAreas, rewarmAreas, warmPathCosts, warmSearchCode } from './world/pathfinding.js';
 import { digWarmObjects } from './art/shovel-dig.js';
@@ -1578,6 +1579,7 @@ export class Game {
       }
       safe(() => transportFrame(), 'transport poses'); // carried / dragged men after both skeletons updated (§C.10)
       safe(() => barrelCarryFrame(w), 'barrel carry'); // a drum on the Green Beret's hands (after his skeleton updated)
+      safe(() => worldThrowFrame(w, alpha), 'throw poses');
       if (w.knifeKills?.length) safe(() => knifeKillFrame(w, alpha, CONFIG.sim.dt), 'knife kill poses'); // contact knife kills: both men posed together
       if (w.spyActs?.length) safe(() => spyActionsFrame(w, alpha, CONFIG.sim.dt), 'spy action poses'); // the Spy's injection / dressing
       // the Marine inflating / packing the raft, and the packed raft on his back (art/raft-actions.js)
@@ -1617,14 +1619,16 @@ export class Game {
         if (shoulder?.wantEye || shoulder?.eye) this.eyeCarry ||= new FieldCarry(this.renderer);
         this.eyeCarry?.update(this.cameraController, dt, this.scopeMagnifier?.sight?.rifle);
         const work = this.cameraRig.count === 1 && this.eyeCarry?.ground(this.cameraController,scene);
-        const toss = this.cameraRig.count === 1 && !this.cameraController.bulletCam?.mix
-          ? this.eyeCarry?.throwing : null;
+        const single = this.cameraRig.count === 1 && !this.cameraController.bulletCam?.mix;
+        const toss = single ? this.eyeCarry?.throwing : null;
         try {
           toss?.mask(shoulder);
+          maskFlight(w,single ? this.cameraRig.active?.camera || this.renderer.camera : null,alpha,toss?.bridge ? toss.shot : null);
           if (work?.trap) maskTrap(shoulder.plant);
           this.cameraRig.render(this.renderer, dt);
         } finally {
           if (work?.trap) unmaskTrap();
+          unmaskFlight();
           toss?.unmask();
           if (work) this.eyeCarry.stow(work);
         }

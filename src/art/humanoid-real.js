@@ -201,6 +201,7 @@ async function initCommandos(L) {
     equip: (h, w) => CA.equipCA(h, caW, w), lib: caLib,
   };
   L.rt.commandos_b = {
+    throwable: name => bW?.[name]?.root.clone(true),
     load: (e) => CB.loadCharacter(url(e.glb)),
     create: (tpl, o) => CB.createHumanoid(tpl, bLib, { disguise: o.disguiseTpl || null }),
     equip: (h, w) => CBW.equip(h, bW, w), lib: bLib,
@@ -684,6 +685,8 @@ export function createRealHumanoid(opts = {}) {
     weaponName() { return cur && cur.weapon && cur.weapon.visible !== false ? cur.weaponName || '' : ''; },
     /** True when the built character has this clip (false before `ready`). */
     hasAnim(name) { return !!cur && hasClip(cur, name); },
+    /** The three throwable props share the commando library across kits. */
+    throwable(name) { return LIB.rt.commandos_b?.throwable(name); },
     /** Clip-bound hand prop (commandos_b runtime: time_bomb, remote_bomb, mills_bomb, wire_cutters); null elsewhere. */
     equipProp(name) {
       const rt = LIB.rt[entry.runtime]; if (!rt || !rt.prop || !land) return null;

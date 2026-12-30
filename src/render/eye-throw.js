@@ -192,12 +192,17 @@ export class EyeThrow {
         this.spent=false;
         this.shot=null;
         this.task=task;
+        this.inWorld=false;
         this.previous=latest(u,def);
         const target=u.currentActionTarget;
         const dx=target.x-u.x,dz=target.z-u.z,d=Math.hypot(dx,dz)||1;
         this.toX=dx/d;
         this.toZ=dz/d;
       }
+      // A dolly can reach the eye after the full-body hand has already
+      // committed to release. Keep that hand through recovery. There is
+      // no time left to bring up the separate first-person sleeve.
+      if (arm.eye<=.60 && task.dur-task.t+lag<.20) this.inWorld=true;
       // New projectiles run their first step in the launch tick itself.
       const t=this.phase=clamp((task.t-lag)/Math.max(CONFIG.sim.dt,task.dur-CONFIG.sim.dt),0,1);
       this.age=this.returning=0;
@@ -231,8 +236,14 @@ export class EyeThrow {
   // interpolation or simulation. The normal tactical mesh stays in split.
   mask(arm) {
     const o=this.shot?.object3d;
-    if (this.masked || !o?.visible || this.age>=this.join || arm!==this.arm ||
-        arm.held!==this.def.item || arm.eye<.995 || arm.raise<.98) return;
+    if (this.masked) return;
+    this.bridge=false;
+    if (!arm || arm!==this.arm || !o?.visible || this.age>=this.join ||
+        this.inWorld || arm.held!==this.def.item) return;
+    // On the way out the hero hand is still visible for several frames.
+    // Join from its fingers until the native draw takes over.
+    const exiting=arm.wantEye===false && arm.eye>.60 && arm.raise>.16;
+    if (!exiting && (arm.eye<.995 || arm.raise<.98)) return;
     this.masked=o;
     this.bridge=true;
     o.visible=false;

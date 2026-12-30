@@ -3800,7 +3800,7 @@ In the archived M11 shot the sleeve ended in mid-air at frames 107–108. The pr
 - **Failures retained.** In E02 the open end of Tonino's sleeve projected up to 12 mm into view under forced full crawl sway. The nearer wool obscured much of it. The revised end stayed at least 68 mm outside the view. The ordinary throw never reproduced that extreme. Two separate sweeps reduced exposed poses from 20 to zero in 304,640 cases and from 46 to zero in 36,300. No near-plane cuts over 11,740 poses. The closest hand vertex within the field of view was 163 mm away with an 8 mm near plane.
 - **Contact.** Triangle tests between the held object and hand through release found 41 crossings on master and 40 on trial S. Zero on the new version across the same 40,424 tests, including full turns and a range of guard poses. These are sampled poses. In E06 the Diver's fingers still obscure the pebble for one frame. The nail highlights in E02 are bright and the thumb web in M11 needs another look. The world model and full-body motion are separate.
 - **Proof.** M11 Sapper standing and prone, Tonino standing and prone in E02, the E04 Sapper and E06 Diver. The six first-person pairs match across all 1,092 camera, pose, command, inventory and flight frames. First flight at 115 for grenade, 97 for packet and stone. Keep the M11 shoulder and E04 tactical controls, the Firefox repeat and the stressed sleeve separate. Local `/workspace/graphics-proof/85-throw/`, including `m11-cuff-history.jpg`, `m11-grenade-06.jpg`, `e02-edge-stress.jpg`, `individual/` and `frame-time.csv`.
-- **Cost.** DGX1 Chromium Low, one render and readback per tick, 79 frames. M11 1280 × 720 median 24.6 → 26.0 ms, Fold viewport 884 × 734 23.7 → 23.3 ms. Peaks still 643 and 531 draws, 263 and 261 MiB. E04 slower on two comparisons, 16.9 → 21.2 ms and 18.6 → 19.6 in reverse order with the same peak 433 draws and 1,897,484 triangles. Timings also varied after stow. In isolation the median hand update during release rose by 21–31 µs. Recheck the woodland frame time on a phone.
+- **Cost.** DGX1 Chromium Low, two renders and one readback per tick, 79 samples. M11 1280 × 720 median 24.6 → 26.0 ms, Fold viewport 884 × 734 23.7 → 23.3 ms. Peaks still 643 and 531 draws, 263 and 261 MiB. E04 slower on two comparisons, 16.9 → 21.2 ms and 18.6 → 19.6 in reverse order with the same peak 433 draws and 1,897,484 triangles. Timings also varied after stow. In isolation the median hand update during release rose by 21–31 µs. Recheck the woodland frame time on a phone.
 - **Verify.** 35 targeted checks passed. Rebuild the 18 browser grids, compare 30 solutions plus E06 Easy, verify M15 in Chromium and Firefox, check the served bytes and run `tools/ci/check.sh`. Gate results in the commit. Asset version `20261230.03`.
 
 Independent reviews of the first-person throw. S fixes the shoulder but holds the fist. Final scores cover the three objects. Sound was not assessed from these silent captures.
@@ -3816,3 +3816,33 @@ Independent reviews of the first-person throw. S fixes the shoulder but holds th
 | Direction • control | 4 | 5 | 5 | 5 | 5 | 6 | 3 | 4 | — | 4 | 6 | 5 | 5 | 4 |
 | Direction • S | 4 | 5 | 5 | 5 | 5 | 6 | 5 | 5 | — | 5 | 6 | 5 | 5 | 5 |
 | Direction • final | 5 | 6 | 5 | 5 | 5 | 6 | 6 | 6 | — | 6 | 7 | 6 | 5 | 6 |
+
+## 2026-12-30: Campaign • throw from the shoulder or the ground (master)
+
+In M11 the grenade first flew at frame 115. The visible hand was already down by the Sapper’s shin, 32 cm off the ground. In E06 the prone Driver stood up to throw, bringing his Thompson with him.
+
+- **Previous release.** [e6abfa34](https://github.com/jaher/shadow-six/commit/e6abfa34) passed [CI 52686544763](https://github.com/jaher/shadow-six/actions/runs/52686544763) and [Pages 52686544859](https://github.com/jaher/shadow-six/actions/runs/52686544859). All 197 published scripts matched, 16,147,203 bytes. Corrected pass 85’s measurement label after tracing the capture helper. It drew twice per sample. The raw times stand.
+- **Release.** Use the correct object, plant a boot to turn and keep the throwing arm together. The Sapper’s hand now reaches 1.50 m at release. Reuse the held mesh to meet the simulated flight. Keep one owner when crossing into or out of first person. Throwing prone uses the other forearm for support. Leave the long gun down until the fingers take it back. The simulation still owns heading, position, inventory, flight and impact.
+- **Checks.** 23 rig and item pairs standing and crawling. Across 2,750 ticks, test shoulder, elbow and wrist through 432 cameras per pose, including an 884 × 734 Fold viewport. No joint outside the open camera frusta and no arm segment changing length by 2 mm. Check elbow and wrist triangles at all three detail levels. Interrupt, reverse, pause, throw again and resume the crawl. The camera sweep covers open space. Obstructed views need a separate check.
+- **Rejected.** In G5 two turns fought over the knees. The first M11 step moved them 120 and 205 mm. The revision moves them 4 and 13 mm. At E06 the hand went through the stair cheek. Sweep the visible turn for space and refresh the skin transform after restoring the pose. Check the stonework across 48 rig and order cases. A later pickup still lifted the wrist off the wood. At 127 it now rests at 178 instead of 250 mm in both browsers. Start the regrip earlier when Burns moves on release.
+- **Proof.** Local `/workspace/graphics-proof/86-brace/`. See `three-casts.jpg`, `m11-plant.jpg`, `m11-zoom-release.jpg`, `e06-knuckles.jpg` and `e06-wrist-return.jpg`. Keep the E02 blue shadow, M11 cliff occlusion, E06 fingers across the face and early curl of the free hand visible. The prop appears in the gathering hand without a complete reach to the belt. Reused three [Higgsfield references](asset-ledger.md#throws-in-the-world--pass-86), zero new jobs, credit spend or runtime art bytes.
+- **Cost.** DGX1 Chromium Low, one render and synchronous GPU readback on each tick from 74 through 152. M11 shoulder median 15.9 → 14.2 ms, p95 19.7 → 21.1, 625 median calls and 263 MiB of textures on both. E06 ground view before the final pickup adjustment 11.1 → 10.9 ms, p95 15.0 → 13.3, 514 → 515 median calls, 311 MiB. Load varied even before the command. Recheck on a physical phone.
+- **Verify.** 51 targeted tests passed. Rebuild all 18 navigation caches, compare 30 solutions plus Easy, check the byte lengths, exercise M15 in Firefox, check M10 and M14 in Chromium and run `tools/ci/check.sh`. Exact results in the commit. Asset version `20261230.04`.
+
+Independent reviews, scored on the frames named. G5 turns twice. N corrects the legs and stonework, R seats the Driver’s palm and Q replaces O when zooming across release. A dash marks an unmeasured category.
+
+| Review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Overall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Image • control | 4 | 5 | 5 | 5 | 4 | — | 3 | 3 | — | 3 | 6 | 5 | — | 4 |
+| Image • G5 | 4 | 5 | 5 | 5 | 4 | — | 5 | 4 | — | 4 | 6 | 5 | — | 5 |
+| Image • N | 4 | 5 | 5 | 5 | 4 | — | 6 | 5 | — | 5 | 6 | 5 | — | 5 |
+| Motion • control | 5 | 6 | 6 | 6 | 6 | 5 | 3 | 3 | — | 4 | 6 | 6 | 6 | 4 |
+| Motion • G5 | 5 | 6 | 6 | 6 | 6 | 5 | 6 | 5 | — | 6 | 7 | 6 | 6 | 6 |
+| Motion • N + Q | 5 | 6 | 6 | 6 | 6 | 5 | 7 | 7 | — | 7 | 8 | 6 | — | 7 |
+| Direction • E06 control | 3 | 4 | 3 | 4 | 3 | — | 2 | 2 | — | 2 | 4 | 4 | — | 3 |
+| Direction • E06 N | 3 | 5 | 3 | 4 | 3 | — | 5 | 4 | — | 4 | 6 | 4 | — | 4 |
+| Direction • E06 R | 4 | 5 | 3 | 4 | 3 | — | 6 | 5 | — | 5 | 6 | 5 | — | 5 |
+| Direction • zoom O | 4 | 5 | 5 | 5 | 5 | — | 4 | 4 | — | 4 | 5 | 5 | — | 4 |
+| Direction • zoom Q | 4 | 5 | 5 | 5 | 5 | — | 6 | 6 | — | 5 | 6 | 5 | — | 5 |
+| Direction • R + Q | 4 | 5 | 4 | 4 | 4 | — | 6 | 5 | — | 5 | 6 | 5 | — | 5 |
+| Direction • E06 pickup C | 4 | 5 | 3 | 4 | 3 | — | 6 | 6 | — | 5 | 6 | 5 | — | 5 |

@@ -11,7 +11,7 @@ import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
 import { Commando } from '../../src/entities/commando.js';
 import '../../src/abilities/bcd-throw.js';
 import { EyeThrow } from '../../src/render/eye-throw.js';
-import { cuffEdges } from '../../src/render/field-eye.js';
+import { cuffEdges, FieldCarry } from '../../src/render/field-eye.js';
 import { gripShape } from './grip-shape.mjs';
 import { makeSim } from './abilsim.mjs';
 import { assert, near, test } from './lib.mjs';
@@ -546,6 +546,42 @@ test('A steep turn through the live throw cannot take the item back through the 
             assert.ok(!prop.intersectsGeometry(hands,m),item+' contact at '+toss.age+' yaw '+yaw);
           } finally {toss.restore(part);}
         }
+      }
+    }
+  }
+});
+
+test('A zoom at release draws just one throwing hand and does not refill a spent item', () => {
+  for (const entry of cases) {
+    const [kind,role,slot,item,n]=entry;
+    for (const enter of [false,true]) {
+      const {world,u,arm,step}=setup(entry);
+      const field=new FieldCarry({});
+      const cam=new PerspectiveCamera();
+      const view={shoulder:arm,camera:cam};
+      field.prepare=field.prime=field.primeControl=()=>{};
+      field.parts.set(item+(role==='greenberet'?'-bare':''),{motion:new Group()});
+      arm.height=1.5;
+      arm.held=null;
+      for (let i=0;i<n+34;i++) {
+        const t=Math.min(1,Math.max(0,(i-n+(enter ? 15 : 5))/.58/60));
+        arm.wantEye=enter || !t;
+        arm.eye=enter ? t*t*(3-2*t) : 1-t*t*(3-2*t);
+        arm.poseTime=world.time;
+        field.update(view,1/60);
+        const toss=field.throwing;
+        if (i===n) {
+          assert.equal(world.projectiles.length,1);
+          assert.ok(!u.has(slot));
+          // Returning to the map removes the whole shoulder camera.
+          toss.mask(null);
+          assert.ok(world.projectiles[0].object3d.visible);
+          toss.mask(arm);
+          assert.equal(world.projectiles[0].object3d.visible,enter,kind+' launch');
+          toss.unmask();
+        }
+        if (enter && i>=n) assert.notEqual(arm.held,item,kind+' second arm at '+i);
+        step();
       }
     }
   }
