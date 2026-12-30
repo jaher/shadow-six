@@ -2666,7 +2666,7 @@ export function* buildMapGen(world, mission, opts = {}) {
     } catch (e) {
       console.error('[water] build failed, using the flat placeholder', e);
       water = null;
-      fallbackWater = buildMaskedWater(grid, theater);
+      fallbackWater = buildMaskedWater(grid, theater, mission);
       if (fallbackWater) world.scene?.add(fallbackWater);
     }
     world.water = water;

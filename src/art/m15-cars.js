@@ -12,7 +12,7 @@
  * patrols' walks and a metre off each other. The German vehicles keep their posts (the Kommandantur yard, the
  * Parvis watch post); the bridge cars stand at the deck kerbs as before; two cars with no free kerb within reach
  * are gone. tests/unit/m15-quays.test.mjs holds every street car to these rules.
- * Rows: [model, x, z, heading (nose along (cos, sin)), paint, deck y (bridge cars)].
+ * Rows: [model, x, z, heading (nose along (cos, sin)), paint, on bridge (optional)].
  * (The rows keep the old list's order: the order the vehicle models first load in, and the load tasks with it.)
  * @module art/m15-cars
  */
@@ -126,20 +126,20 @@ export const PARIS_VEHICLE_PLACEMENTS = [
   ['horch901', 129.76, 82.72, -0.79, 'grey_top'],   // Avenue Montaigne
   ['citroen11', 164.69, 90.15, -0.06, 'grey'],   // the Right Bank quays (river-side kerb)
   ['citroen11', 238.57, 131.72, -2.82, 'grey'],   // Boulevard Saint-Germain (W)
-  // ALL 8 SEINE BRIDGES: one car or lorry at each deck kerb (exact flat arch crown height, full OBB collision)
-  ['citroen11', 54.5, 162.98, 0.593, 'grey', 3.90],
-  ['horch901', 61.25, 162.46, 3.735, 'grey_top', 3.90],
-  ['citroen11', 113.2, 109.75, 1.309, 'grey', 4.18],
-  ['horch901', 118.7, 114.07, 4.451, 'grey_top', 4.18],
-  ['horch901', 175.1, 98.25, 1.501, 'grey_top', 4.00],
-  ['citroen11', 179.68, 103.45, 4.643, 'grey', 4.00],
-  ['citroen11', 211.91, 95.26, 1.641, 'grey', 4.02],
-  ['horch901', 215.71, 101.04, 4.782, 'grey_top', 4.02],
-  ['horch901', 280.46, 117.21, 4.939, 'grey_top', 3.90],
-  ['citroen11', 352.17, 122.42, 1.78, 'grey', 4.58],
-  ['opel_blitz_cargo', 355.35, 128.62, 4.922, 'grey', 4.58],
-  ['r75_sidecar', 350.16, 131.91, 1.78, 'grey', 4.58],
-  ['r75_sidecar', 391.72, 117.1, 1.833, 'grey', 2.86],
+  // The last flag seats tyres on the section of their bridge. The parked hulls keep full OBB collision.
+  ['citroen11', 54.5, 162.98, 0.593, 'grey', true],
+  ['horch901', 61.25, 162.46, 3.735, 'grey_top', true],
+  ['citroen11', 113.2, 109.75, 1.309, 'grey', true],
+  ['horch901', 118.7, 114.07, 4.451, 'grey_top', true],
+  ['horch901', 175.1, 98.25, 1.501, 'grey_top', true],
+  ['citroen11', 179.68, 103.45, 4.643, 'grey', true],
+  ['citroen11', 211.91, 95.26, 1.641, 'grey', true],
+  ['horch901', 215.71, 101.04, 4.782, 'grey_top', true],
+  ['horch901', 280.46, 117.21, 4.939, 'grey_top', true],
+  ['citroen11', 352.17, 122.42, 1.78, 'grey', true],
+  ['opel_blitz_cargo', 355.35, 128.62, 4.922, 'grey', true],
+  ['r75_sidecar', 350.16, 131.91, 1.78, 'grey', true],
+  ['r75_sidecar', 391.72, 117.1, 1.833, 'grey', true],
   // moored wooden river skiffs ("rowboat") floating in open Seine water, clear of the quay walls and the barges
   ['rowboat', 95.5, 115.2, -0.48, 'wood'],
   ['rowboat', 146.3, 99.2, -0.09, 'wood'],

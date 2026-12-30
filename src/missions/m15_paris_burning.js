@@ -16,6 +16,7 @@
  *     Pont Alexandre III (177, 101), Pont de l'Alma (108, 114), and SW past Pont d'Iéna (59, 163) & the Eiffel Tower (76, 174).
  * @module missions/m15_paris_burning
  */
+import { seineCutwaters } from '../art/paris-bridges.js';
 import { joinStructures } from './schema.js';
 import { m15Script } from './scripts/m15.js';
 
@@ -264,7 +265,7 @@ const STRUCTURES = [
   { id: 'sw_wall_n', type: 'wall', points: [[294.2, 135.0], [306.0, 135.0]], h: 2.0, width: 0.45, mat: 'stone', block: 2 },
   { id: 'sw_wall_e', type: 'wall', points: [[306.0, 135.0], [306.0, 152.0]], h: 2.0, width: 0.45, mat: 'stone', block: 2 },
 
-  // ---- ALL 8 REAL HIGH-CLEARANCE ARCHED PARISIAN STONE BRIDGES OVER THE SEINE (exact bank-to-bank perpendicular spans, ZERO floating ends or clipping!)
+  // The eight crossings use their own graded decks, rails and open spans.
   { id: 'pont_iena',      type: 'bridge', variant: 'paris_custom', label: 'Pont d\'Iéna',        x: 58.0,  z: 162.8, w: 20.6, d: 8.5, rot: deg(34),  h: 0.1, fixed: true },
   { id: 'pont_alma',      type: 'bridge', variant: 'paris_custom', label: 'Pont de l\'Alma',     x: 116.0, z: 112.1, w: 22.4, d: 8.2, rot: deg(75),  h: 0.1, fixed: true },
   { id: 'pont_alexandre', type: 'bridge', variant: 'paris_custom', label: 'Pont Alexandre III',  x: 177.4, z: 101.0, w: 21.0, d: 9.2, rot: deg(86),  h: 0.1, fixed: true },
@@ -410,14 +411,7 @@ export default {
       [59.5, 164.5], [39.5, 195.5], [13.5, 227.5], [-10, 246.0],
     ],
     // Stone bridge cutwater piers for real hydrodynamic flow deflection and trailing lace foam streaks
-    obstacles: [
-      { x: 55.6, z: 159.4, r: 1.45 }, { x: 60.8, z: 166.0, r: 1.45 },
-      { x: 115.0, z: 106.8, r: 1.45 }, { x: 117.0, z: 117.4, r: 1.45 },
-      { x: 176.8, z: 95.8, r: 1.45 }, { x: 177.8, z: 106.2, r: 1.45 },
-      { x: 213.4, z: 93.0, r: 1.45 }, { x: 214.2, z: 103.6, r: 1.45 },
-      { x: 278.0, z: 109.2, r: 1.45 }, { x: 280.0, z: 119.2, r: 1.45 },
-      { x: 352.4, z: 121.4, r: 1.45 }, { x: 354.6, z: 132.4, r: 1.45 },
-    ],
+    obstacles: seineCutwaters(STRUCTURES),
   },
   vehicleArtExtra: ['opel_blitz_cargo', 'opel_blitz_tanker', 'horch901', 'citroen11', 'kubelwagen', 'r75_sidecar', 'sdkfz251_c', 'rowboat', 'fishing_boat'],
   shoreShallowWidth: 0,

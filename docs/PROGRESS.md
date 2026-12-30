@@ -3868,3 +3868,28 @@ Independent review of the E06 turn. These scores exclude the rejected eye compar
 | Motion • after | 4.5 | 5.5 | 4.5 | 5 | 4.5 | 4 | 6.5 | 5.5 | — | 5.5 | 7.5 | 6 | — | 6 |
 | Direction • before | 3 | 4 | 3 | 4 | 3 | 3 | 3 | 3 | — | 3 | — | 4 | — | 3 |
 | Direction • after | 3 | 4 | 3 | 4 | 3 | 3 | 5 | 5 | — | 4 | — | 4 | — | 4 |
+
+## 2026-12-30 • M15 • Walk across Paris and take the launch underneath (master)
+
+The rails rose in a few metres at each bank. At Pont au Change the steepest part gained 1.31 m for each metre forward. The art climbed past the walking surface and several crossings blocked a route across town.
+
+- **Previous release.** [334012ee](https://github.com/jaher/shadow-six/commit/334012ee) passed [CI 52703495034](https://github.com/jaher/shadow-six/actions/runs/52703495034) and [Pages 52703495179](https://github.com/jaher/shadow-six/actions/runs/52703495179). All 197 published scripts matched.
+- **All eight crossings.** Ease the grade over 2.4 m at both landings and at the crown. The steepest grades now range from 5.4% to 6.8%. Build each stone cap or iron rail along its own footway. Keep lamp bases level, place the tyres on the camber and seat pedestrians on the paving. Compare [the profiles and historical references](asset-ledger.md#seine-crossings--pass-88). Reused the Higgsfield Seine stonework and existing metal and road materials. No credits spent or textures added.
+- **Water.** Set the visible Seine 2.80 m below street datum and carry its bed, landings, swimmers and craft down with it. Match pier, arch and cutwater clearance to the swept launch. The scripted escape keeps the same final 5,964 positions and headings within 0.000001. The mesh check covered 2,271 poses under four arches. Closest clearance was 38 cm at Iéna. Manual steering leaves a conservative margin near the stone.
+- **On foot.** Keep rails and parked cars solid while the deck stays walkable. Only wading kicks up river spray. In windowed DGX1 Firefox all 16 directed crossings completed. The largest height step was 2.55 mm per tick. The isolated walk trials suppressed detection. The separate live zoom through shoulder to eye and back, and solution runs, kept it enabled. Rerecord M15 against the existing route. Chromium and Firefox matched at all 16 checkpoints. Hard reached F3 on tick 41,064 with all five objectives and zero detections or exposures.
+- **Budget.** Low 1280 × 720 in DGX1 Chromium, 288 frames with synchronous readback across 75 views. Median frame cost 30.6 → 30.45 ms, p95 62.7 → 64.2 ms, median calls 2,480 → 2,438, triangles 4.75 → 4.82 million and estimated texture memory 658 → 644 MiB. At 884 × 734 the median was 30.1 → 26.7 ms on the same machine. No physical phone measured.
+- **Evidence.** Six pairs per bridge in `/workspace/graphics-proof/88-seine/matched/`, `firefox-crossings.jpg` and `launch-clearance.jpg` one level up. All 18 browser navigation bakes matched byte for byte. See the commit for full checks. Version `20261230.06`.
+
+The independent reviewers saw the same cameras before, in trial D and after correcting the last step, water spray and projecting lip. They still flagged weak pier reflections, missing passengers and distant landmarks obscuring foot traffic. Sound was not scored.
+
+| Review | Photorealism | Fidelity | Lighting | Materials | Environment | VFX | Animation | Physics | Sound | Immersion | Gameplay | Art | Performance | Overall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Image • control | 3 | 3 | 4 | 3 | 4 | 4 | 4 | 3 | — | 3 | 5 | 3 | 5 | 3 |
+| Image • D | 6 | 6 | 5 | 6 | 6 | 5 | 5 | 6 | — | 6 | 6 | 7 | 5 | 6 |
+| Image • revision | 6 | 6 | 5 | 6 | 6 | 6 | 5 | 7 | — | 6 | 7 | 7 | 5 | 6 |
+| Motion • control | 3 | 4 | 5 | 3 | 4 | 3 | 3 | 2 | — | 3 | 4 | 4 | 5 | 3 |
+| Motion • D | 5 | 6 | 5 | 6 | 7 | 3 | 5 | 6 | — | 6 | 7 | 7 | 5 | 6 |
+| Motion • revision | 5 | 6 | 5 | 6 | 7 | 5 | 5 | 7 | — | 7 | 8 | 7 | 5 | 7 |
+| Direction • control | 3 | 4 | 4 | 3 | 4 | 3 | 3 | 2 | — | 2 | 3 | 3 | 4 | 3 |
+| Direction • D | 5 | 6 | 5 | 5 | 6 | 4 | 4 | 6 | — | 5 | 6 | 6 | 4 | 6 |
+| Direction • revision | 5 | 6 | 5 | 5 | 6 | 4 | 4 | 7 | — | 5 | 7 | 6 | 4 | 6 |

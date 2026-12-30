@@ -4,6 +4,7 @@
  * per-material deformable trails, 3D instanced grass + clutter, snow glints/sastrugi/falling snow, icy edges.
  * @module terrain-b/terrain
  */
+import { SEINE_LEVEL, seineFloor } from '../m15-seine.js';
 import { packNormals } from '../../engine/vertex-pack.js';
 import { restoreChunkIndex } from '../../engine/chunking.js';
 import { missionCarves } from './carve.js';
@@ -356,7 +357,8 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
   const reliefList = opts.mission?.groundRelief || null, relief = bumpField(reliefList);
   const reliefKey = relief ? dataKey((h) => { for (const b of reliefList) { h.num(b.x); h.num(b.z); h.num(b.r); h.num(b.h); } }) : '-';
   const bed = winterTrackBed(opts.mission, grid, sx, sz, wetAt);
-  const geoKey = `terrain:height:${gridKey}:${W}:${D}:${seg}:${src}:${opts.seed || 7}:${frozen}:${dryCarve ? dataKey((h) => h.str(dryCarve.key)) : '-'}:${opts.flatMask ? dataKey((h) => h.floats(opts.flatMask)) : '-'}:${moundKey}:${windDir.x.toFixed(4)}:${windDir.y.toFixed(4)}:${reliefKey}:${bed?.key ?? '-'}`;
+  const paris = opts.mission?.id === 'm15';
+  const geoKey = `terrain:height:${gridKey}:${W}:${D}:${seg}:${src}:${opts.seed || 7}:${frozen}:${dryCarve ? dataKey((h) => h.str(dryCarve.key)) : '-'}:${opts.flatMask ? dataKey((h) => h.floats(opts.flatMask)) : '-'}:${moundKey}:${windDir.x.toFixed(4)}:${windDir.y.toFixed(4)}:${reliefKey}:${bed?.key ?? '-'}${paris ? ':seine' + SEINE_LEVEL : ''}`;
   const { geo, hgt } = await runSliced(cache.memoGen(geoKey, function* () {
     // = new THREE.PlaneGeometry(W, D, sx, sz).rotateX(-π/2).translate(W/2, 0, D/2), built a row at a time
     const geo = yield* planeGeometryG(W, D, sx, sz);
@@ -380,7 +382,7 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
       }
       if (dryCarve) y += dryCarve.at(x, z);
       hgt[v] = y; // original simulation, collision and save height
-      pos.setY(v, bed ? bed.drawY(v, y) : y);
+      pos.setY(v, paris ? seineFloor(x, z, y, sdW) : bed ? bed.drawY(v, y) : y);
     }
     yield* computeVertexNormalsG(geo);
     // what the material reads, compactly (engine/vertex-pack.js): its shader maps world xz itself (no uv: 8 bytes a
@@ -459,11 +461,15 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
     return tx + tz <= 1 ? a + (b - a) * tx + (c - a) * tz : d + (c - d) * (1 - tx) + (b - d) * (1 - tz);
   }
 
+  const riverbed = paris ? trackSurface(geo.attributes.position, grid, sx, sz, hgt) : null;
   const trackY = bed ? trackSurface(geo.attributes.position, grid, sx, sz, hgt) : null;
 
   // ---- grass, clutter, weather -------------------------------------------------------------------------
   let quality = TERRAIN_QUALITY[opts.quality] ? opts.quality : 'high';
   const ctx = { gl, scene, sun: renderer.sun || null, grid, theater, src, P, splat, W, D, heightAt, materialAt, trails, windDir, tNoise, opts, addSnowCover, waterSD: wetAt, deepSD: deepAt, veg, scrubPlan };
+  // Stones use the visible river bed, not the unchanged gameplay height.
+  // The delta is zero on all untouched triangles, including dry streets.
+  if (riverbed) ctx.heightAt = (x, z) => heightAt(x, z) + riverbed(x, z, true);
   const grass = opts.grass === false ? null : await runSliced(createGrassG(ctx, TERRAIN_QUALITY[quality]));
   // (falling snow in the snow theatre unless the mission's sky is clear: `snowfall: 0`)
   const snowfx = (src === 'snow' && opts.snowfall !== 0) || opts.snowfall > 0 ? createSnowFx(ctx, TERRAIN_QUALITY[quality]) : null;
@@ -489,7 +495,7 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
   setQuality(quality);
 
   return {
-    mesh, trails, splat, grass, snowfx, uniforms: U, heightAt, surfaceAt: trackY ?? surfaceAt, trackY, materialAt, segPerM: seg, src, seed: opts.seed || 7, frozen,
+    mesh, trails, splat, grass, snowfx, uniforms: U, heightAt, surfaceAt: riverbed ?? trackY ?? surfaceAt, trackY, materialAt, segPerM: seg, src, seed: opts.seed || 7, frozen,
     update(dt, camera) {
       time += dt;
       U.uTime.value = time;

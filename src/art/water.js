@@ -16,6 +16,7 @@
  * Only built with the real terrain (GPU renderer); the placeholder terrain keeps its flat plane.
  * @module art/water
  */
+import { SEINE_LEVEL, seineShore, seineSurface } from './m15-seine.js';
 import { T } from '../world/grid.js';
 import { waterBodiesFromGrid } from './water/grid.js';
 import { dryHullOf, dryHullOfObject } from './water/hulls.js';
@@ -36,9 +37,13 @@ export const FX_LAYER = 11;
 const isWetCode = (t) => t === T.WATER || t === T.SHALLOW;
 
 /** Is the nav-grid cell under (x, z) water or shallow water? */
-export function wetAt(grid, x, z) {
+export function wetAt(grid, x, z, cls) {
   const i = Math.floor(x / grid.cell), j = Math.floor(z / grid.cell);
-  return i >= 0 && j >= 0 && i < grid.cols && j < grid.rows && isWetCode(grid.terrain[j * grid.cols + i]);
+  if (!(i >= 0 && j >= 0 && i < grid.cols && j < grid.rows)) return false;
+  const k = j * grid.cols + i;
+  // Only feet travelling on the road are dry. Swimmers, divers and
+  // boats can occupy the water underneath that same grid cell.
+  return isWetCode(grid.terrain[k]) && !(cls === 'wade' && grid.bridge?.[k]);
 }
 
 /**
@@ -277,7 +282,7 @@ export class WakeTracker {
       // a frame that ran 0, 1 or 2 ticks (60 Hz sim on a 144 Hz screen, a replay at 2.5×) must not read as a boat
       // stopping and lurching on — its wake flickered on and off with the ticks)
       const o = e.object3d?.position, ex = o && Number.isFinite(o.x) ? o.x : e.x, ez = o && Number.isFinite(o.z) ? o.z : e.z;
-      const wet = this.isWet(ex, ez);
+      const wet = this.isWet(ex, ez, cls);
       let st = this.state.get(e);
       if (!st) { this.state.set(e, st = { x: ex, z: ez, wet, alive: e.alive !== false, acc: 0 }); continue; }
       const alive = e.alive !== false;
@@ -525,13 +530,17 @@ function* buildWaterG(R, world, grid, mission, theater, o, sliced) {
   const mod = o.module;
   if (!mod || !R?.renderer) return null;
   const Q = QUALITY_OF[R.presetName] || 'high';
-  const descs = extendBodiesOverApron(waterBodyDescriptors(grid, mission, theater, mod.waterBodiesFromGrid), o.apron?.field || null,
+  const components = extendBodiesOverApron(waterBodyDescriptors(grid, mission, theater, mod.waterBodiesFromGrid), o.apron?.field || null,
     mod.WATER_QUALITY?.[Q]?.bodyRes ?? 256);
-  if (!descs.length) return null;
+  if (!components.length) return null;
+  // Shift only the drawn river, including the off-map continuation and
+  // both reflection and depth captures. gameplayWaterLevel stays at −.1.
+  const paris = mission.id === 'm15';
+  const descs = paris ? seineSurface(components) : components;
   // continuous shorelines (world/shore-field.js, built with the terrain): bank distance for the mask edge, the
   // contact foam and the ice rim — the same smooth line the terrain is carved along
   if (o.shore) for (const d of descs) {
-    d.sdf = o.shore.wetAt;
+    d.sdf = paris ? (x,z) => seineShore(x, z, o.shore.wetAt(x,z)) : o.shore.wetAt;
     d.sdfFar = o.shore.margin - 0.8;
     // Shore-aware mirrors pin the reflection to the same continuous bank.
     d.reflUnbias ??= true;
@@ -561,8 +570,8 @@ function* buildWaterG(R, world, grid, mission, theater, o, sliced) {
   if (sliced && system.passProbeDraws && R.renderer) compileAhead(R.renderer, () => system.passProbeDraws(), { all: true }).catch(() => null);
   if (due()) yield;
   const bodies = sliced && system.addBodiesG ? yield* system.addBodiesG(descs) : descs.map((d) => system.addBody(d));
-  const isWet = (x, z) => wetAt(grid, x, z);
-  const splashFx = (x, z, size) => world.fx?.spawn?.('splash', x, z, { radius: size, water: true });
+  const isWet = (x, z, cls) => wetAt(grid, x, z, cls);
+  const splashFx = (x, z, size) => world.fx?.spawn?.('splash', x, z, { radius: size, water: true, y: paris ? SEINE_LEVEL : undefined });
   const wakes = new WakeTracker(system, isWet, splashFx, (x, z) => system.sample(x, z)?.flow || null);
   const stats = { bodies: bodies.map((b) => ({ type: b.o.type, preset: b.o.preset || null, ice: b.o.ice || 0, frozen: !!b.o.frozen })),
     buildMs: 0, hookMode: system.hookMode, updateMs: 0 };
@@ -610,7 +619,7 @@ function* buildWaterG(R, world, grid, mission, theater, o, sliced) {
   // (rafts drawn outside the sim: the hull inflating, the sheet being packed — art/raft-actions.js)
   const addDry = (o, plan, dz) => { const d = dryHullOfObject(o, plan, dryPool[dry.length] ||= { inv: null, plan: null, x: 0, z: 0 }, dz); if (d) dry.push(d); };
   const handle = {
-    system, bodies, stats, level: WATER_LEVEL, real: true, drains, dry,
+    system, bodies, stats, level: paris ? SEINE_LEVEL : WATER_LEVEL, real: true, drains, dry,
     sample: (x, z) => system.sample(x, z),
     sampleInto: (x, z, out) => system.sampleInto(x, z, out),
     depthAt: (x, z) => system.depthAt(x, z),

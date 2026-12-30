@@ -14,6 +14,7 @@
  */
 import * as THREE from 'three';
 import { addDevice } from '../setpiece-device.js';
+import { launchClearance } from './m15-launch.js';
 import { buildM15ParisArt } from '../../art/m15-paris.js';
 
 export const EIFFEL_JAMMER_AT = { x: 76.0,  z: 174.5 };
@@ -186,7 +187,7 @@ function tickCharges(w) {
 
 /**
  * Keep the Marine from diving or swimming through the moored Paris patrol boat (`pboat`)
- * AND enforce full visual-hull (`11.6 × 3.2 m`, matching paris_patrol_boat.glb) water-only bounds:
+ * AND enforce full visual-hull (`11.4 × 3.06 m`, matching paris_patrol_boat.glb) water-only bounds:
  *  - Match `pboat.def.size` to the real 11.38 × 3.04 m visual patrol launch so bow/gunwale probes stop cleanly
  *    before ANY part of the visual hull can poke onto a stone quay or bank.
  *  - Enforce hull-outline water clearance during player turn-in-place too (preventing stern/bow bank sweep).
@@ -203,12 +204,25 @@ function installBoatAvoidance(w) {
       if (!this.def?.occludes || this.removed || this.hiddenRail || this.wreckBaked) return;
       grid.stampDynamic(this.x, this.z, 11.4, 3.2, this.heading);
     };
-    // Guard player-driven turns & steps so neither bow nor stern can ever sweep onto non-water land cells!
+    // The navigation grid's surface here is a road. The hull below it
+    // must clear the physical arch even where the canal grid is open.
+    const spans = launchClearance(Array.from(w.structures.values(), s => s.def));
+    const basePose = boat._poseFree.bind(boat);
+    boat._poseFree = function m15PoseFree(x, z, h, ...rest) {
+      return basePose(x, z, h, ...rest) && spans.depth(x, z, h) === 0;
+    };
+    // Keep the ordinary bank and shallow-water limits. Check the
+    // entire straight water leg to avoid pinning the launch under a vault.
+    const bridgeOrder = (x, z, want = Math.atan2(z - boat.z, x - boat.x)) =>
+      spans.clear(boat.x, boat.z, boat.heading, boat.x, boat.z, want) &&
+      (spans.straight(boat.x, boat.z, want, Math.hypot(x - boat.x, z - boat.z)) ||
+       spans.straight(boat.x, boat.z, want, boat.straightReach(x, z)));
     const baseCanDrive = boat.canDriveTo.bind(boat);
     boat.canDriveTo = function m15CanDriveTo(x, z) {
       if (!baseCanDrive(x, z)) return false;
       if (this._there(x, z)) return true;
       const want = Math.atan2(z - this.z, x - this.x);
+      if (!bridgeOrder(x, z, want)) return false;
       let d = want - this.heading;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
@@ -216,9 +230,16 @@ function installBoatAvoidance(w) {
       return this._turnClear(this.x, this.z, this.heading, want);
     };
     const baseUpdateDrive = boat._updateDrive.bind(boat);
+    let checkedGoal;
     boat._updateDrive = function m15UpdateDrive(dt) {
       const px = this.x, pz = this.z, ph = this.heading;
       const g = this.goal;
+      // A restored drive skips canDriveTo. Check once per new goal, so a
+      // pre-remodel order cannot strand the launch against a cutwater.
+      if (g?.strict && g !== checkedGoal) {
+        checkedGoal = g;
+        if (!this._there(g.x, g.z) && !bridgeOrder(g.x, g.z)) { this._halt(); return; }
+      }
       baseUpdateDrive(dt);
       if (g?.strict && (this.x !== px || this.z !== pz || this.heading !== ph)) {
         // Ensure full 11.4 × 3.06 m hull outline remains strictly in water (allowing only cells already overlapped at start)
@@ -230,7 +251,7 @@ function installBoatAvoidance(w) {
           };
           const had = new Set(this._outline(px, pz, ph, 0).filter(([ux, uz]) => !this.passableAt(ux, uz)).map(cellOf));
           const bad = this._outline(this.x, this.z, this.heading, 0).some(([ux, uz]) => !this.passableAt(ux, uz) && !had.has(cellOf([ux, uz])));
-          if (bad) {
+          if (bad || !spans.clear(px, pz, ph, this.x, this.z, this.heading)) {
             this.x = px; this.z = pz; this.heading = ph;
             this._halt();
           }

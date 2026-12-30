@@ -1,4 +1,5 @@
 /** The Seine's granite flags, parapet masonry and water stain. Metres throughout. */
+import { SEINE_SHIFT } from './m15-seine.js';
 import * as THREE from 'three';
 import { scopedMemo } from '../engine/scoped-assets.js';
 import { loadCompressedTexture } from '../engine/texture-memory.js';
@@ -47,7 +48,7 @@ function weatherStone(shader) {
     vec4 rain = texture2D(uWash, vQuay.xz * 2.8 - vec2(.21, .43) * vQuay.y);
     float y = vQuay.y;
     float limit = .22 * (stain.g - .5) + .28 * (rain.r - .5) + .47 * (roughnessFactor - .79);
-    float damp = 1.0 - smoothstep(limit - .09, limit + .2, y);
+    float damp = 1.0 - smoothstep(limit - .09, limit + .2, y - (${SEINE_SHIFT.toFixed(3)}));
     float dirt = smoothstep(.44, .73, .54 * stain.b + .46 * rain.a);
     float ambient = mix(.54, 1., smoothstep(.20, .35, abs(vQuay.w)));
     // The parapet's upper and lower courses meet projecting granite.
@@ -56,7 +57,7 @@ function weatherStone(shader) {
     ambient *= mix(reveal, 1., smoothstep(.48, .55, abs(vQuay.w)));
     diffuseColor.rgb *= ambient * (.66 + .42 * stain.r) * mix(vec3(1.), vec3(.54,.57,.48), dirt);
     diffuseColor.rgb *= mix(vec3(1.), vec3(.26,.36,.23), damp);
-    diffuseColor.rgb *= 1. - .47 * smoothstep(.10, .34, -y);
+    diffuseColor.rgb *= 1. - .47 * smoothstep(.10, .34, ${SEINE_SHIFT.toFixed(3)} - y);
     roughnessFactor *= 1.0 - .53 * damp;`);
 }
 

@@ -11,6 +11,7 @@
 import { missionCarves, carvePainter } from './terrain/carve.js';
 import * as THREE from 'three';
 import { T } from '../world/grid.js';
+import { SEINE_LEVEL, seineShore } from './m15-seine.js';
 import { createTerrainHandle, tracksNear as trailsNear, dragHeels } from './terrain/game-adapter.js';
 import { footOf } from '../ai/footprints.js';
 import { buildFlatMaskG, PALETTES } from './terrain/terrain-layers.js';
@@ -421,7 +422,7 @@ export function setPropSnow(amount) { PROP_SNOW.uSnowAmt.value = amount; }
  * Placeholder water plane for the real terrain: flat, at -0.15, alpha-masked to water/shallow cells (dilated one
  * cell) so undulating land dips never show water. Fallback when the water system (src/art/water) cannot build.
  */
-export function buildMaskedWater(grid, theater) {
+export function buildMaskedWater(grid, theater, mission = null) {
   const { cols, rows } = grid;
   const data = new Uint8Array(cols * rows * 4);
   let any = false;
@@ -431,6 +432,9 @@ export function buildMaskedWater(grid, theater) {
       const ii = Math.min(cols - 1, Math.max(0, i + di)), jj = Math.min(rows - 1, Math.max(0, j + dj));
       wet = WET_CODES.has(grid.terrain[jj * cols + ii]);
     }
+    // At Paris the wet texels must reach the inner face of the new wall.
+    if (!wet && mission?.id === 'm15')
+      wet = seineShore((i+.5)*grid.cell, (j+.5)*grid.cell, -2) > -.25;
     if (wet) any = true;
     data.fill(wet ? 255 : 0, (j * cols + i) * 4, (j * cols + i) * 4 + 4);
   }
@@ -440,7 +444,7 @@ export function buildMaskedWater(grid, theater) {
   mask.needsUpdate = true;
   const geo = new THREE.PlaneGeometry(grid.width, grid.depth);
   geo.rotateX(-Math.PI / 2);
-  geo.translate(grid.width / 2, -0.15, grid.depth / 2);
+  geo.translate(grid.width / 2, mission?.id === 'm15' ? SEINE_LEVEL : -0.15, grid.depth / 2);
   const uv = geo.attributes.uv, pos = geo.attributes.position;
   for (let v = 0; v < uv.count; v++) uv.setXY(v, pos.getX(v) / grid.width, pos.getZ(v) / grid.depth);
   const mat = new THREE.MeshStandardMaterial({
@@ -675,7 +679,7 @@ export function* buildTerrainG(grid, theater = 'temperate', ctx = {}) {
   const ground = inner.ground;
   ground.name = 'terrain:ground';
   ground.userData.terrain = true;
-  const water = ctx.ownWater ? null : buildMaskedWater(grid, theater); // ownWater: src/art/water owns the surface
+  const water = ctx.ownWater ? null : buildMaskedWater(grid, theater, mission); // ownWater: src/art/water owns the surface
   const stats = { trees: placements.length, readyMs: 0 };
   let veg = null, disposed = false, apron = null, apronReady = Promise.resolve(null);
   const t0 = performance.now();

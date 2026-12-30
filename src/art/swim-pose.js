@@ -26,6 +26,7 @@
  * @module art/swim-pose
  */
 import { Quaternion, Vector3, Matrix4, MathUtils } from 'three';
+import { SEINE_LEVEL, seineFlight, flightHeight } from './m15-seine.js';
 import { CONFIG } from '../config.js';
 
 /** Fallback water level (art/water.js WATER_LEVEL) when the world has no water system (placeholder terrain). */
@@ -77,14 +78,22 @@ function basis(P, S, out) {
  * platform), else null. `bed` is the drawn terrain (the carved river bed), `level` the body's surface (a raised
  * reservoir's own, drawn down after a breach).
  */
-export function waterColumn(world, x, z) {
+export function waterColumn(world, x, z, diving = false) {
   const g = world?.grid;
   if (!g?.terrain || !g.cell) return null;
   const i = Math.floor(x / g.cell), j = Math.floor(z / g.cell);
   if (i < 0 || j < 0 || i >= g.cols || j >= g.rows) return null;
   const k = j * g.cols + i, t = g.terrain[k];
-  if (t !== T_WATER && t !== T_SHALLOW) return null;
-  if (g.bridge?.[k] || (g.elev?.[k] || 0) > 0.05) return null;
+  const under = diving && world.seineCamera && g.underpass?.[k];
+  if (!under && (t !== T_WATER && t !== T_SHALLOW || g.bridge?.[k] || (g.elev?.[k] || 0) > 0.05)) return null;
+  // For the Seine only the display mesh moved. A dry tread, including
+  // one above a shallow cell, is not a second water column.
+  if (world.seineCamera) {
+    const f = seineFlight(x, z);
+    const bed = f ? flightHeight(f, x, z) : world.terrain?.surfaceAt?.(x, z);
+    if (!Number.isFinite(bed) || bed >= SEINE_LEVEL) return null;
+    return { level: SEINE_LEVEL, bed, top: bed, deep: t === T_WATER };
+  }
   const T = world.terrain;
   if (typeof T?.heightAt !== 'function') return null;
   const bed = T.heightAt(x, z);
@@ -102,6 +111,9 @@ export function waterColumn(world, x, z) {
  */
 export function wadeOffset(model, u) {
   const root = model.root, w = u?.world;
+  // In Paris the same offset was already applied in syncTransform,
+  // before the camera. Do not send the Marine down a second time.
+  if (u?._m15SwimPinned) return model._wade = 0;
   let off = 0;
   if (u && w && u.alive !== false && !u.vehicle && u.state !== 'inVehicle' && u.state !== 'carried' && !u.carriedBy && !u._ladder && !((u.y || 0) > 0.05)) {
     const c = waterColumn(w, root.position.x, root.position.z);
@@ -370,7 +382,7 @@ export function swimFrame(model, dt, guard) {
     const tr = Number.isFinite(u.prevHeading) ? wrapPi(u.heading - u.prevHeading) / CONFIG.sim.dt : 0;
     st.turn += (MathUtils.clamp(tr, -3, 3) - st.turn) * Math.min(1, dt * 4);
   }
-  const col = waterColumn(w, root.position.x, root.position.z);
+  const col = waterColumn(w, root.position.x, root.position.z, u.diving);
   const mode = modeOf(model, u, col, st.v);
   if (!mode && st.w <= 0) {
     st.mode = null; st.y = null; st.fade = null; st.submerged = false; st.out = null;
@@ -400,7 +412,7 @@ export function swimFrame(model, dt, guard) {
   if (shown === 'dive') {
     // the shallowest water under the body (head ~1 m ahead, fins ~1.3 m behind): no fin or head through the bank
     let top = col?.top ?? bed;
-    for (const a of [1.0, 0.5, -0.6, -1.3]) { const c = waterColumn(w, root.position.x + fx * a, root.position.z + fz * a); if (c) top = Math.max(top, c.top - (c.level - level)); }
+    for (const a of [1.0, 0.5, -0.6, -1.3]) { const c = waterColumn(w, root.position.x + fx * a, root.position.z + fz * a, u.diving); if (c) top = Math.max(top, c.top - (c.level - level)); }
     const shallow = level - top;
     const d = MathUtils.clamp(DIVE_MIN + 0.12 * Math.max(0, shallow - 1.1), DIVE_MIN, DIVE_MAX);
     // as deep as the water lets him, never into the bed: belly (the breathing bag) and the down-kick clear of it; in

@@ -25,6 +25,7 @@ import { edgeCliffOutlines, inPolygon, crossingSource } from '../world/edge-exte
 import { buildSplatG, buildFlatMask, buildFlatMaskG, undulation, PALETTES as LAYER_PALETTES } from './terrain/terrain-layers.js';
 import { due, runSync } from '../engine/slice.js';
 import { computeVertexNormalsG } from '../engine/geometry-jobs.js';
+import { seineFloor } from './m15-seine.js';
 import { APRON_MAX_CROSSINGS } from './terrain/terrain-glsl.js';
 import { apronBocage, bankField } from './terrain/bocage.js';
 import { missionCarves } from './terrain/carve.js';
@@ -411,7 +412,9 @@ export function* createApronG(R, parent, t, grid, mission, theater, o = {}) {
   const fm = yield* buildFlatMaskG(f.grid);
   const base = bank || dry ? { ...t, ...(bank ? { bank } : {}), ...(dry ? { dry: dry.at } : {}) } : t;
   const game = apronHeights(f, base, CONFIG.apron, o.shore || null, o.flatLines, fm);
-  const H = trackApron(game, t.trackY, f, o.flatLines, o.shore, CONFIG.apron.cell);
+  const H = mission.id === 'm15' && o.shore
+    ? { ...game, heightAt: (x,z) => seineFloor(x, z, game.heightAt(x,z), o.shore.wetAt(x,z)) }
+    : trackApron(game, t.trackY, f, o.flatLines, o.shore, CONFIG.apron.cell);
   // roads that leave the map (art/terrain.js edgeCrossings): their paint and wheel ruts carry on along the road,
   // repeated from the map's last metres (world/edge-extend.js crossingSource) instead of stopping on the edge line
   const X = (o.crossings || []).slice(0, APRON_MAX_CROSSINGS), period = CONFIG.apron.rutPeriod;
@@ -446,7 +449,7 @@ export function* createApronG(R, parent, t, grid, mission, theater, o = {}) {
     uTrailTexel: { value: new THREE.Vector2(tex.x * W / Wg, tex.y * D / Dg) },
     uTrMap: { value: new THREE.Vector4(W, D, 1 / W, 1 / D) }, uXA: { value: XA }, uXB: { value: XB }, uXN: { value: X.length }, uXPeriod: { value: period } };
   const mat = terrainMaterial(U, 'terrainB:apron', { apronTrails: true });
-  const geo = yield* apronGeometryG(f, H.heightAt, H === game ? t.heightAt : t.trackY, CONFIG.apron.cell, H.fineAt);
+  const geo = yield* apronGeometryG(f, H.heightAt, H === game ? t.heightAt : t.trackY ?? t.surfaceAt, CONFIG.apron.cell, H.fineAt);
   if (due()) yield;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'terrain:apron'; mesh.receiveShadow = true; mesh.castShadow = false;

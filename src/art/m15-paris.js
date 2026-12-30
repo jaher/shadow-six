@@ -13,6 +13,8 @@
  * rendering is 100% live in Shadow Six's WebGL2 renderer.
  * @module art/m15-paris
  */
+import { parisBridge, parisDeckAt, bridgeLevel, walkRise, landingDrop, railReturn, dockKerbs } from './paris-bridges.js';
+import { addSeineCrossings } from './paris-spans.js';
 import { concordeRail } from './custom-rails.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -36,10 +38,13 @@ import { setGameplayGeometry, gameplayGeometry } from '../engine/gameplay-geomet
 import { planMeshes, lodPrint } from './coplanar-baked.js';
 import { craterDamage } from './pavement/road-mesh.js';
 import { sampleCenterline } from '../world/roads.js';
+import { SEINE_SHIFT, SEINE_LEVEL, seineHullY, SEINE_STAIRS, seineFlight, seineFace } from './m15-seine.js';
+import { mountSeine, settleSeine } from './m15-landing.js';
 import { QUAY_CHAINS, QUAY_GAPS, QUAY_PARAPET_HW, nearQuayGap, nearQuayLanding, quayOffset } from './m15-quays.js';
 import { PARIS_VEHICLE_PLACEMENTS } from './m15-cars.js';
 import { parisFreight } from './freight-paris.js';
 import { parkedCars } from './parked-cars.js';
+import { seatParisCar } from './paris-deck-parking.js';
 import { parkingClearance } from './paris-parking.js';
 import { quayMaterial, quaySlab, quayUV } from './quay-stone.js';
 import { batchStreetBoxes } from './paris-batch.js';
@@ -3314,21 +3319,29 @@ function buildBridgeCharges(world) {
   const wireMat = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.9 });
   const lampMat = new THREE.MeshStandardMaterial({ color: 0xaa1812, emissive: 0xff2211, emissiveIntensity: 2.0 });
   const lamps = [];
-  for (const [cx, cz] of [[275.4, 110.6], [282.0, 111.6], [274.6, 117.2], [281.2, 118.4]]) {
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.65), boxMat);
-    pack.position.set(cx, 4.02, cz);
-    pack.castShadow = true;
-    g.add(pack);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), lampMat);
-    lamp.position.set(cx, 4.26, cz);
-    g.add(lamp);
-    lamps.push(lamp);
+  const br = world._m15BridgeDecks.find(b => b.id === 'pont_cite');
+  g.position.set(br.x, 0, br.z);
+  g.rotation.y = -Math.atan2(br.s, br.c);
+  const casing = new THREE.BoxGeometry(.65, .34, .32);
+  const bulb = new THREE.SphereGeometry(.076, 12, 9);
+  for (const side of [-1, 1]) {
+    const z = (br.hd - .21) * side;
+    const height = x => bridgeLevel(br, x) + walkRise(br, x);
+    for (const x of [-3.4, 3.4]) {
+      const pack = new THREE.Mesh(casing, boxMat);
+      pack.position.set(x, height(x) + .167, z);
+      pack.rotation.z = Math.atan((height(x + .325) - height(x - .325)) / .65);
+      pack.castShadow = pack.receiveShadow = true;
+      g.add(pack);
+      const lamp = new THREE.Mesh(bulb, lampMat);
+      lamp.position.set(x, height(x) + .356, z);
+      g.add(lamp);
+      lamps.push(lamp);
+    }
+    const points = [-3.1, -2.5, -1.9, 0, 1.9, 2.5, 3.1].map(x => new THREE.Vector3(x, height(x) + .027, z));
+    const path = new THREE.CatmullRomCurve3(points);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(path, 16, .024, 6), wireMat));
   }
-  // Wire routed cleanly along Pont Royal's inner stone carriageway curb (NEVER floating mid-air across the arch!)
-  const cable = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 7.2), wireMat);
-  cable.position.set(275.0, 3.92, 113.9);
-  cable.rotation.y = 0.12;
-  g.add(cable);
   g.userData.lamps = lamps;
   g.userData.lampMat = lampMat;
   world.scene.add(g);
@@ -5167,29 +5180,39 @@ function buildParisGroundDressing(world) {
     [214, 84], [204, 72], [234, 82], [182, 118], [174, 148], [192, 156], [82, 180], [104, 192], [128, 206], [62, 168],
     [56, 52], [44, 48], [116, 54], [168, 66], [302, 102], [312, 110], [360, 120], [142, 148], [134, 162], [44, 156],
   ];
-  const stones = [];
-  const planks = [];
-  const papers = [];
+  const looseStones = [];
+  const loosePlanks = [];
+  const loosePapers = [];
   for (const [cx, cz] of debrisClusters) {
     for (let k = 0; k < 14; k++) {
       const a = R() * Math.PI * 2, d = 0.4 + R() * 4.5;
       const sx = cx + Math.cos(a) * d, sz = cz + Math.sin(a) * d;
       if (!onDryLand(sx, sz)) continue;
-      stones.push({ x: sx, z: sz, ry: R() * Math.PI, rx: (R() - 0.5) * 0.5, rz: (R() - 0.5) * 0.5, s: 0.65 + R() * 0.9 });
+      looseStones.push({ x: sx, z: sz, ry: R() * Math.PI, rx: (R() - 0.5) * 0.5, rz: (R() - 0.5) * 0.5, s: 0.65 + R() * 0.9 });
     }
     for (let k = 0; k < 3; k++) {
       const a = R() * Math.PI * 2, d = 0.8 + R() * 4.0;
       const px = cx + Math.cos(a) * d, pz = cz + Math.sin(a) * d;
       if (!onDryLand(px, pz)) continue;
-      planks.push({ x: px, z: pz, ry: R() * Math.PI, rz: (R() - 0.5) * 0.14 });
+      loosePlanks.push({ x: px, z: pz, ry: R() * Math.PI, rz: (R() - 0.5) * 0.14 });
     }
     for (let k = 0; k < 10; k++) {
       const a = R() * Math.PI * 2, d = 0.5 + R() * 6.0;
       const px = cx + Math.cos(a) * d, pz = cz + Math.sin(a) * d;
       if (!onDryLand(px, pz)) continue;
-      papers.push({ x: px, z: pz, ry: R() * Math.PI * 2, s: 0.7 + R() * 0.7 });
+      loosePapers.push({ x: px, z: pz, ry: R() * Math.PI * 2, s: 0.7 + R() * 0.7 });
     }
   }
+  // Flat street debris would poke through the graded approaches. Cull
+  // after sampling so the placement stream across the rest of Paris is stable.
+  const offRamp = margin => p => !world._m15BridgeDecks.some(br => {
+    const dx = p.x - br.x, dz = p.z - br.z;
+    return Math.abs(dx * br.c + dz * br.s) <= br.reach + margin &&
+      Math.abs(dz * br.c - dx * br.s) <= br.hd + margin;
+  });
+  const stones = looseStones.filter(offRamp(.27));
+  const planks = loosePlanks.filter(offRamp(.6));
+  const papers = loosePapers.filter(offRamp(.23));
   if (stones.length) {
     const imS = new THREE.InstancedMesh(stoneDebrisGeo, stoneDebrisMat, stones.length);
     imS.castShadow = true; imS.receiveShadow = true;
@@ -5302,7 +5325,7 @@ export function parisTraffic() {
     r75_sidecar:       [2.4, 1.7],
   };
   // (merge: the placements are master's canal-edges list in art/m15-cars.js — the same fleet re-parked at
-  // kerbs, two cars with no free kerb dropped, bridge deck heights baked in. Graphics' parkingClearance
+  // kerbs, two cars with no free kerb dropped, positions marked for the deck. The parkingClearance
   // below is computed from that list, so rendering, colliders and parking clearance share one source.)
   const vehiclePlacements = PARIS_VEHICLE_PLACEMENTS;
   return { vehiclePlacements, VEHICLE_OBB_DIMS, ...parkingClearance(vehiclePlacements, VEHICLE_OBB_DIMS) };
@@ -5440,6 +5463,7 @@ function buildParisStreetDetail(world, parking) {
 
   // Clear hero plazas / bridge decks / Kommandantur / Café de la Seine active combat tiles so furniture NEVER obstructs play!
   const clearForProp = (x, z) => {
+    if (parisDeckAt(world._m15BridgeDecks, x, z) != null) return false;
     if (x < 6 || x > 434 || z < 6 || z > 234) return false;
     if (parking.occupied(x, z, .2)) return false;
     if (Math.hypot(x - 50, z - 36) < 22) return false;
@@ -5495,7 +5519,7 @@ function buildParisStreetDetail(world, parking) {
     [289.2, 128.8], [292.6, 129.4], [275.6, 102.4], [287.2, 104.2],
     [248.2, 91.0],  [254.0, 91.6],  [269.0, 92.2],  [274.2, 92.4],
     [211.0, 84.5],  [217.5, 85.2],  [174.5, 111.5], [184.0, 112.0],
-  ]) bollardPts.push({ x: bx, z: bz });
+  ]) if (parisDeckAt(world._m15BridgeDecks, bx, bz) == null) bollardPts.push({ x: bx, z: bz });
 
   const greenIronMat = parisMaterial('paris_green');
   const darkIronMat = parisMaterial('iron_wrought');
@@ -5724,6 +5748,19 @@ async function buildParisLivingCity(world, parking, garden) {
       geo.translate(x, y, z);
       list.push(geo);
     };
+    const faceBond = (geo, u0, v0) => {
+      const { position: pos, uv } = geo.attributes;
+      for (let j = 0; j < pos.count; j++) {
+        const side = Math.floor(j * 6 / pos.count), sign = side % 2 ? -1 : 1;
+        const x = u0 + pos.getX(j), z = pos.getZ(j);
+        const u = side < 2 ? -sign*z : side < 4 ? x : sign*x;
+        // Eight 20 cm courses. The landing cut truncates the top
+        // stone under the deck without distorting the courses below.
+        const v = side === 2 || side === 3 ? -sign*z : pos.getY(j) + v0;
+        uv.setXY(j, u/1.6, v/1.6);
+      }
+    };
+    let bond = 0; // chain distance along the finished face of the retaining wall
     blocks.forEach((bk, k) => {
       const { sg, mx, mz } = bk;
       const segL = sg.L / sg.steps;
@@ -5735,8 +5772,13 @@ async function buildParisLivingCity(world, parking, garden) {
       /** A part of this block: its old length, its centre offset towards the water; cut where the neighbour has one too. */
       const partGeo = (len, h, d, off, has, { edge, row = null, seatFrom } = {}) => {
         const cx = mx + wnx * off, cz = mz + wnz * off;
-        const l = prev && has(prev) ? cutIn(jm, cx, cz, sg.ex, sg.ez) : null;
-        const r = next && has(next) ? cutIn(jp, cx, cz, sg.ex, sg.ez) : null;
+        let l = prev && has(prev) ? cutIn(jm, cx, cz, sg.ex, sg.ez) : null;
+        let r = next && has(next) ? cutIn(jp, cx, cz, sg.ex, sg.ez) : null;
+        if (!off && (!l || !r)) {
+          const cut = railReturn(world._m15BridgeDecks, cx, cz, sg.ex, sg.ez, len);
+          if (cut && cut.a < 0 && !l) l = cut;
+          if (cut && cut.a > 0 && !r) r = cut;
+        }
         const geo = edge ? quaySlab(len, h, d, l, r, k, edge)
           : quayUV(cutBlockGeometry(len, h, d, l, r), segL * (bk.s + .5), row);
         // Contact under the cap and in the lee of each step. On a
@@ -5744,17 +5786,39 @@ async function buildParisLivingCity(world, parking, garden) {
         const pos = geo.attributes.position, seat = new Float32Array(pos.count);
         if (seatFrom === undefined) seat.fill(row === null ? 1 : .42);
         else for (let j = 0; j < pos.count; j++) seat[j] = pos.getZ(j) * waterSide + off - seatFrom;
+        // Terminate the upper courses beneath the setts. Both pieces
+        // at a mitre sample the same cut in world space.
+        if (h >= .12 && edge && off !== 0) {
+          for (let j = 0; j < pos.count; j++) {
+            if (h > 1 && pos.getY(j) < 0) continue;
+            const x = cx + sg.ex * pos.getX(j) - sg.ez * pos.getZ(j);
+            const z = cz + sg.ez * pos.getX(j) + sg.ex * pos.getZ(j);
+            const drop = landingDrop(world._m15BridgeDecks, x, z);
+            if (drop) pos.setY(j, pos.getY(j) - drop);
+          }
+        }
+        if (edge && h > 1) {
+          // Follow the actual outer mitre, not the crown-line chord.
+          // Use the six original box faces even on their rounded edges,
+          // so a fillet normal cannot swap U and V at a joint.
+          const wf = waterSide * d / 2;
+          const start = l ? l.a + l.b*wf : -len/2;
+          const end = r ? r.a + r.b*wf : len/2;
+          faceBond(geo, bond-start, -h/2);
+          bond += end - start;
+        }
         geo.setAttribute('seating', new THREE.BufferAttribute(seat, 1));
         return geo;
       };
-      // Wall top at +.26, submerged toe at −.34 and water at −.10 m.
+      // Keep the coping and parapet at the old pavement height.
+      const face = seineFace(mx,mz), center = (face - .53)/2;
       const n = quayDressCount++;
       if (waterSide && bk.par) {
         // Keep the original two waterline samples per dressed block so
         // all fittings, cap heights and colour choices remain in place.
         const plate = .15 + quayRng() * .02, bracket = .018 + quayRng() * .003;
         const add = (geo, x, y, out) => {
-          geo.translate(x, y, waterSide * (1.97 + out));
+          geo.translate(x, y, waterSide * (face + out));
           bakeQuay(geo, mx, 0, mz, ang, iron);
         };
         if (n % 5 === 1) {
@@ -5765,19 +5829,31 @@ async function buildParisLivingCity(world, parking, garden) {
         }
         if (n % 13 === 6) {
           for (const x of [-.2, .2]) {
-            add(new THREE.CylinderGeometry(.023, .023, .77, 12), x, -.135, .1);
-            for (const y of [.15, -.35]) add(new THREE.CylinderGeometry(bracket, bracket, .1, 8).rotateX(Math.PI / 2), x, y, .048);
+            add(new THREE.CylinderGeometry(.023, .023, .77-SEINE_SHIFT, 12), x, -.135+SEINE_SHIFT/2, .1);
+            for (const y of [.15, .2+SEINE_SHIFT/2, -.35+SEINE_SHIFT]) add(new THREE.CylinderGeometry(bracket, bracket, .1, 8).rotateX(Math.PI / 2), x, y, .048);
           }
-          for (const y of [.13, -.12, -.37]) add(new THREE.CylinderGeometry(.015, .015, .4, 10).rotateZ(Math.PI / 2), 0, y, .1);
+          for (let y=.13; y>SEINE_LEVEL-.35; y-=.25)
+            add(new THREE.CylinderGeometry(.015, .015, .4, 8, 1, true).rotateZ(Math.PI / 2), 0, y, .1);
         }
       }
       const overhang = bk.bay ? .975 : 0, out = .12 + overhang / 2;
-      const wall = paintGeo(partGeo(segL + .25, 2.46, 2.5, .72, () => true,
+      // The openings in the parapet already align with these two
+      // flights. Keep the joint cuts at their edges and the seeded
+      // stone samples, but leave room for the actual treads.
+      if (seineFlight(mx,mz,0,false)) {
+        bond += segL;
+        quayTone(.76, .1, .015);
+        if (bk.foot) quayTone(.62, .06, .01);
+        quayTone(.93, .1, 0);
+        if (bk.par) { quayRng(); quayTone(.98, .14, 0); }
+        return;
+      }
+      const wall = paintGeo(partGeo(segL + .25, 2.46-SEINE_SHIFT, face+.53, center, () => true,
         { edge: .017, seatFrom: .995 + overhang - .218 }), quayTone(.76, .1, .015));
-      bakeQuay(wall, mx + wnx * .72, -.97, mz + wnz * .72, ang, castGeos);
+      bakeQuay(wall, mx + wnx * center, -.97+SEINE_SHIFT/2, mz + wnz * center, ang, masonry);
       if (bk.foot) {
         const footGeo = paintGeo(partGeo(segL + .35, 1.9, 2.6, 1.95, b => b.foot), quayTone(.62, .06, .01));
-        bakeQuay(footGeo, mx + wnx * 1.95, -1.29, mz + wnz * 1.95, ang, recvGeos);
+        bakeQuay(footGeo, mx + wnx * 1.95, -1.67+SEINE_SHIFT, mz + wnz * 1.95, ang, recvGeos);
       }
       // One coping per station. Only the water side widens at a parking bay.
       const copeGeo = paintGeo(partGeo(segL + .22, .12, 1.75 + overhang, out, () => true,
@@ -5800,6 +5876,32 @@ async function buildParisLivingCity(world, parking, garden) {
         bakeQuay(paintGeo(cap, tone), mx, .75 + capH / 2, mz, ang, castGeos);
       }
     });
+    // Full stone risers are visible from the water. Use the existing
+    // joint UVs and material batch, including the side returns.
+    for (const f of SEINE_STAIRS) {
+      const index = SEINE_STAIRS.indexOf(f);
+      if (QUAY_CHAINS[index].pts !== pts) continue;
+      const stone = (width, span, u, d, top, n, tint, cheek = false) => {
+        const h = top - (SEINE_LEVEL-1.45);
+        const piece = quaySlab(width, h, span, null, null, n, .009);
+        if (cheek) faceBond(piece, u, top-h/2-.26); // courses level with both quay walls
+        const seat = new Float32Array(piece.attributes.position.count);
+        seat.fill(1);
+        piece.setAttribute('seating', new THREE.BufferAttribute(seat, 1));
+        bakeQuay(paintGeo(piece,[tint+.017,tint,tint-.018]), f.x+d*f.nx+u*f.ux, top-h/2,
+          f.z+d*f.nz+u*f.uz, -Math.atan2(f.uz,f.ux), cheek ? masonry : castGeos);
+      };
+      for (let n=0; n<=f.count; n++) {
+        const span = n ? f.depth : f.landing;
+        const d = f.start + n*f.depth - span/2;
+        const top = f.top - n*f.rise;
+        stone(f.width+.014,span,0,d,top,n,.8+.1*Math.sin(n*9.125));
+      }
+      // Matching masonry returns from the Grand Bras and Petit Bras.
+      // Their ends meet the stair well below its visible entry.
+      if (index===2) for (const sign of [-1,1])
+        stone(1.17,2.84,sign*(f.width/2+.582),.91,.21,19+sign,.78,true);
+    }
     const emitQuay = (list, mat, cast) => {
       if (!list.length) return;
       const merged = mergeGeometries(list, false);
@@ -7095,14 +7197,19 @@ async function buildParisLivingCity(world, parking, garden) {
     const blitzReadyPromises = [];
 
     for (let i = 0; i < vehiclePlacements.length; i++) {
-      const [asset, vx, vz, rotY, paint, deckY] = vehiclePlacements[i];
+      const [asset, vx, vz, rotY, paint, onBridge] = vehiclePlacements[i];
       if (!resolveVehicle(asset)) continue;
       const holder = new THREE.Group();
-      // Empty moored wooden skiffs ride slightly lighter (+6 cm above WATER_LEVEL = -0.10) with their hull plan cut dry
-      const ground = asset === 'rowboat' ? -.04 : Math.max(.04, world.drawGroundY?.(vx, vz) ?? 0);
-      holder.position.set(vx, deckY ?? ground, vz);
+      // Empty moored wooden skiffs ride slightly lighter (+6 cm) with their hull plan cut dry
+      const ground = asset === 'rowboat' ? SEINE_LEVEL+.06 : Math.max(.04, world.drawGroundY?.(vx, vz) ?? 0);
+      holder.position.set(vx, ground, vz);
       holder.rotation.y = Math.PI / 2 - rotY;
-      if (parked.place(holder, asset, paint, deckY == null ? world : null)) {
+      const coach = parked.place(holder, asset, paint, onBridge ? null : world);
+      if (onBridge) {
+        const release = seatParisCar(holder, world._m15BridgeDecks, asset);
+        if (release) addVehicleReleaser(release);
+      }
+      if (coach) {
         g.add(holder);
         continue;
       }
@@ -7195,6 +7302,12 @@ async function buildParisLivingCity(world, parking, garden) {
 
       g.add(holder);
       if (asset === 'rowboat' && HULL_PLANS.rowboat) {
+        // Moored and uncrewed. The 5.32 m spread of the rowing pose
+        // strikes the quay and the patrol boat on the run to the exit.
+        blitzReadyPromises.push(vis.ready.then(() => {
+          vis.showPart('oar_l', false);
+          vis.showPart('oar_r', false);
+        }));
         world.staticDryHulls.push({ object3d: vis.object3d, plan: HULL_PLANS.rowboat });
       }
     }
@@ -7232,8 +7345,8 @@ async function buildParisLivingCity(world, parking, garden) {
     [370.1, 116.6,  0.22],  // Grand Bras north quay west of La Conciergerie
     [422.0, 126.5, -0.28],  // Grand Bras north quay beside Notre-Dame
   ];
-  // Float barges at y = +0.02 (scale 0.78): keel at -0.41 (31 cm draft below WATER_LEVEL = -0.10), red antifouling belt cleanly at waterline
-  for (const [bx, bz, ry] of bargeCoords) placeClone(bargeProto, bx, 0.02, bz, ry, 0.78);
+  // Retain the 31 cm draft and keep the red antifouling belt level with the river.
+  for (const [bx, bz, ry] of bargeCoords) placeClone(bargeProto, bx, SEINE_LEVEL+.12, bz, ry, 0.78);
 
   // Sixteen news kiosks share one fitted template, with four body and dome patinas.
   fitParisKiosk(kioskProto, parisMaterial('glass_shop'), newsprint(), mergeParisOverlay);
@@ -7412,6 +7525,7 @@ async function buildParisLivingCity(world, parking, garden) {
     [355.5,  58.0], [370.0,  65.5], [386.5,  69.5], [401.5,  73.0],
   ];
   for (const [lx, lz] of apronLampPts) {
+    if (parisDeckAt(world._m15BridgeDecks, lx, lz) != null) continue;
     const lg = new THREE.Group();
     lg.position.set(lx, 0.08, lz);
     const bs = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, 0.72, 8), greenIronMat);
@@ -7475,7 +7589,8 @@ async function buildParisLivingCity(world, parking, garden) {
       const n = Math.max(2, Math.round(L / step));
       for (let i = 0; i <= n; i++) {
         const t = i / n;
-        bollPts.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t]);
+        const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+        if (parisDeckAt(world._m15BridgeDecks, x, z) == null) bollPts.push([x, z]);
       }
     };
     addBollLine(352, 141, 376, 157, 8.5);
@@ -7577,28 +7692,28 @@ async function buildParisLivingCity(world, parking, garden) {
     [122.0, 52.0, 0.2], [123.1, 52.5, -2.4], [133.5, 48.8, 0.3], [140.0, 51.0, 2.5], [148.0, 58.0, -0.5],
     [156.0, 55.5, 1.2], [165.5, 59.0, -2.8], [172.0, 60.0, 0.4], [100.0, 55.0, -1.1], [128.0, 62.5, 0.8],
     [299.0, 99.5, 0.5], [299.8, 100.3, 2.9],
-    // ALL 8 SEINE BRIDGE DECK SIDEWALKS POPULATED (exact scaled arch crown height per bridge!)
+    // The fourth field puts each walker on the graded pavement.
     // Pont d'Iéna (03)
-    [ 56.78, 158.18, 0.593, 3.90], [ 59.43, 159.96, 3.735, 3.90], [ 62.66, 162.15, 0.593, 3.90],
-    [ 53.92, 163.85, 3.735, 3.90], [ 57.40, 166.19, 0.593, 3.90],
+    [ 56.78, 158.18, 0.593, true], [ 59.43, 159.96, 3.735, true], [ 62.66, 162.15, 0.593, true],
+    [ 53.92, 163.85, 3.735, true], [ 57.40, 166.19, 0.593, true],
     // Pont de l'Alma (05)
-    [118.11, 107.81, 1.309, 4.18], [118.94, 110.90, 4.451, 4.18], [119.95, 114.67, 1.309, 4.18],
-    [112.23, 110.21, 4.451, 4.18], [113.32, 114.27, 1.309, 4.18],
+    [118.11, 107.81, 1.309, true], [118.94, 110.90, 4.451, true], [119.95, 114.67, 1.309, true],
+    [112.23, 110.21, 4.451, true], [113.32, 114.27, 1.309, true],
     // Pont Alexandre III (m15-concorde, 06)
-    [180.29,  97.19, 1.501, 4.00], [180.51, 100.38, 4.643, 4.00], [180.79, 104.27, 1.501, 4.00],
-    [174.06,  98.43, 4.643, 4.00], [174.36, 102.62, 1.501, 4.00],
+    [180.29,  97.19, 1.501, true], [180.51, 100.38, 4.643, true], [180.79, 104.27, 1.501, true],
+    [174.06,  98.43, 4.643, true], [174.36, 102.62, 1.501, true],
     // Pont de la Concorde (07 underpass & 08!)
-    [217.19,  94.93, 1.641, 4.02], [216.97,  98.12, 4.782, 4.02], [216.70, 102.01, 1.641, 4.02],
-    [210.85,  95.29, 4.782, 4.02], [210.56,  99.48, 1.641, 4.02],
+    [217.19,  94.93, 1.641, true], [216.97,  98.12, 4.782, true], [216.70, 102.01, 1.641, true],
+    [210.85,  95.29, 4.782, true], [210.56,  99.48, 1.641, true],
     // Pont Royal (11, 17, 18!)
-    [282.88, 111.40, 1.798, 3.90], [282.16, 114.52, 4.939, 3.90], [281.28, 118.32, 1.798, 3.90],
-    [276.56, 110.76, 4.939, 3.90], [275.62, 114.86, 1.798, 3.90],
+    [282.88, 111.40, 1.798, true], [282.16, 114.52, 4.939, true], [281.28, 118.32, 1.798, true],
+    [276.56, 110.76, 4.939, true], [275.62, 114.86, 1.798, true],
     // Pont Neuf (12!)
-    [357.33, 124.13, 1.780, 4.58], [356.66, 127.26, 4.922, 4.58], [355.85, 131.08, 1.780, 4.58],
-    [351.00, 123.61, 4.922, 4.58], [350.13, 127.71, 1.780, 4.58],
+    [357.33, 124.13, 1.780, true], [356.66, 127.26, 4.922, true], [355.85, 131.08, 1.780, true],
+    [351.00, 123.61, 4.922, true], [350.13, 127.71, 1.780, true],
     // Pont au Change & Pont au Double (13!)
-    [396.58, 116.33, 1.833, 2.86], [395.60, 120.00, 4.974, 2.86], [391.09, 117.13, 1.833, 2.86],
-    [396.00, 156.78, 1.850, 2.86], [394.96, 160.43, 4.992, 2.86], [390.49, 157.49, 1.850, 2.86],
+    [396.58, 116.33, 1.833, true], [395.60, 120.00, 4.974, true], [391.09, 117.13, 1.833, true],
+    [396.00, 156.78, 1.850, true], [394.96, 160.43, 4.992, true], [390.49, 157.49, 1.850, true],
   ];
   // Photorealistic MPFB2 walking civilians & seated anglers are mounted below once world.grid & colliders are stamped.
 
@@ -7630,7 +7745,7 @@ async function buildParisLivingCity(world, parking, garden) {
   for (const [mx, mz] of morrisPts) colliders.push({ kind: 'morris', x: mx, z: mz, r: 0.68, block: 2 });
   // ALL street AND bridge-deck vehicles get exact rotated OBB collision (block: 2) on world.grid & world.bodySolids!
   // (pboat underpass ignores block on bridge cells via vehicle.js:863, and diving Marine uses grid.underpass first.)
-  for (const [asset, vx, vz, rotY, , deckY] of vehiclePlacements) {
+  for (const [asset, vx, vz, rotY, , onBridge = false] of vehiclePlacements) {
     if (asset === 'rowboat') {
       colliders.push({ kind: 'skiff', asset, x: vx, z: vz, r: 1.6, block: 0 });
       continue;
@@ -7638,7 +7753,7 @@ async function buildParisLivingCity(world, parking, garden) {
     const [vl, vw] = VEHICLE_OBB_DIMS[asset] || [4.8, 1.9];
     colliders.push({
       kind: 'vehicle', asset, x: vx, z: vz, h: rotY, hl: vl / 2, hw: vw / 2,
-      r: Math.hypot(vl / 2, vw / 2), onBridge: deckY != null, block: 2,
+      r: Math.hypot(vl / 2, vw / 2), onBridge, block: 2,
     });
   }
   for (const [bx, bz] of bargeCoords) colliders.push({ kind: 'barge', x: bx, z: bz, r: 4.2, block: 0 });
@@ -7728,15 +7843,6 @@ export const PARIS_GLB_SWAPS = [
   ['conciergerie',        'conciergerie.glb',           { scale: 0.78 }],
   ['notre_dame',          'notre_dame.glb',             { scale: 0.68 }],
   ['cafe_seine',          'haussmann_corner_cafe.glb',  { scale: 0.88 }],
-  // 8 Real Parisian stone arch Seine bridges (exact bank-to-bank perpendicular spans, +1.5 m solid masonry abutments on BOTH quays!)
-  ['pont_iena',           'pont_paris_3arch.glb',       { rotY: Math.PI / 2, scale: 0.800 }],
-  ['pont_alma',           'pont_paris_3arch.glb',       { rotY: Math.PI / 2, scale: 0.860 }],
-  ['pont_alexandre',      'pont_paris_3arch.glb',       { rotY: Math.PI / 2, scale: 0.810 }],
-  ['pont_concorde',       'pont_paris_3arch.glb',       { rotY: Math.PI / 2, scale: 0.820 }],
-  ['pont_cite',           'pont_paris_3arch.glb',       { rotY: Math.PI / 2, scale: 0.785 }],
-  ['pont_neuf',           'pont_paris_3arch.glb',       { rotY: Math.PI / 2, scale: 0.975 }],
-  ['pont_change',         'pont_paris_1arch.glb',       { rotY: Math.PI / 2, scale: 1.050 }],
-  ['pont_double',         'pont_paris_1arch.glb',       { rotY: Math.PI / 2, scale: 1.080 }],
   // Iconic 1940s Paris street props
   ['metro_latin',         'metro_entrance.glb',         {}],
   ['wallace_1',           'wallace_fountain.glb',       {}],
@@ -8098,14 +8204,7 @@ async function buildParisUrbanApron(world) {
  */
 function buildParisWaterWakes(world) {
   if (!HAS_DOM || !world?.scene) return;
-  const pierPoints = [
-    [55.6, 159.4], [60.8, 166.0],
-    [115.0, 106.8], [117.0, 117.4],
-    [176.8, 95.8],  [177.8, 106.2],
-    [213.4, 93.0],  [214.2, 103.6],
-    [278.0, 109.2], [280.0, 119.2],
-    [352.4, 121.4], [354.6, 132.4],
-  ];
+  const pierPoints = world.mission.water.obstacles;
   // Soft horizontally-rippled dark stone bridge & pier reflection bands directly on the Seine water surface under all Seine bridges (0 GLB bytes!)
   if (world.structures) {
     const refTex = (() => {
@@ -8121,8 +8220,8 @@ function buildParisWaterWakes(world) {
         // Dark under-arch reflection base across full bridge span
         ctx.fillStyle = `rgba(18,26,32,${(fall * ripple * 0.46).toFixed(3)})`;
         ctx.fillRect(0, y, w, 2);
-        // Stronger warm-ochre/dark-stone vertical pier reflections at the 2 cutwater piers (~24% and ~76% along 3-arch bridge span)
-        for (const pxFrac of [0.245, 0.755]) {
+        // Stronger warm-ochre/dark-stone vertical pier reflections at the 2 cutwater piers along a three-arch span
+        for (const pxFrac of [0.195, 0.805]) {
           const pw = w * 0.115;
           const x0 = w * pxFrac - pw * 0.5 + Math.sin(y * 0.35) * 3.5;
           const pFall = Math.exp(-v * v * 1.45);
@@ -8147,12 +8246,12 @@ function buildParisWaterWakes(world) {
     refGrp.name = 'm15:bridge_reflections';
     for (const [, rec] of world.structures.entries()) {
       const d = rec?.def;
-      if (!d || d.type !== 'bridge' || (d.w || 0) < 16) continue;
+      if (d?.type !== 'bridge' || !parisBridge(d).pier) continue;
       const m = new THREE.Mesh(new THREE.PlaneGeometry((d.w || 20) * 0.94, (d.d || 8.4) * 2.25), refMat);
       m.rotation.order = 'YXZ';
       m.rotation.x = -Math.PI / 2;
       m.rotation.y = -(d.rot || 0);
-      m.position.set(d.x, -0.072, d.z);
+      m.position.set(d.x, SEINE_LEVEL + .028, d.z);
       m.renderOrder = 2;
       refGrp.add(m);
     }
@@ -8166,44 +8265,25 @@ function buildParisWaterWakes(world) {
       acc += (dt || 0.016);
       if (acc < 0.35) return;
       acc = 0;
-      const [px, pz] = pierPoints[rr % pierPoints.length];
+      const { x: px, z: pz } = pierPoints[rr % pierPoints.length];
       rr++;
       ws.disturb(px, pz, 0.012, 1.1, 0.14);
     });
   }
 }
 
-/** Smoothstep camelback deck elevation for our 8 bespoke high-clearance arched Parisian stone bridges (so commandos walk cleanly OVER the arch while boats glide UNDER!). */
+// The boat and the carriageway now occupy different levels. Decks are
+// also shared with the walking crowd, tyres and riverside detailing.
 function installParisBridgeDecks(world) {
   if (!world?.structures || world._m15BridgeDecks) return;
   const decks = [];
-  for (const [id, rec] of world.structures.entries()) {
-    const d = rec?.def;
-    if (!d || d.type !== 'bridge') continue;
-    const is3 = (d.w || 0) >= 16;
-    const rot = d.rot || 0;
-    decks.push({
-      id, x: d.x, z: d.z, hw: (d.w || 14) * 0.5, hd: (d.d || 7) * 0.5,
-      c: Math.cos(rot), s: Math.sin(rot),
-      top: is3 ? 3.86 : 2.80,
-      ramp: is3 ? 4.8 : 3.2,
-    });
+  for (const { def } of world.structures.values()) {
+    if (def?.type === 'bridge') decks.push(parisBridge(def));
   }
   if (!decks.length) return;
   world._m15BridgeDecks = decks;
-  const deckH = (x, z) => {
-    for (let i = 0; i < decks.length; i++) {
-      const br = decks[i];
-      const dx = x - br.x, dz = z - br.z;
-      const u = dx * br.c + dz * br.s;
-      const v = -dx * br.s + dz * br.c;
-      if (Math.abs(u) <= br.hw && Math.abs(v) <= br.hd) {
-        const k = Math.min(1, Math.max(0, (br.hw - Math.abs(u)) / br.ramp));
-        return br.top * k * k * (3 - 2 * k);
-      }
-    }
-    return null;
-  };
+  dockKerbs(world.scene?.getObjectByName?.('pavement'), decks);
+  const deckH = (x, z) => parisDeckAt(decks, x, z);
   const baseGroundY = typeof world.groundY === 'function' ? world.groundY.bind(world) : () => 0;
   world.groundY = (x, z) => {
     const h = deckH(x, z);
@@ -8216,10 +8296,9 @@ function installParisBridgeDecks(world) {
       return h != null ? h : baseLyingY(x, z);
     };
   }
-  // CRITICAL: Keep all watercraft (pboat) & swimming divers strictly AT WATER LEVEL (y = 0) so boats glide
-  // CLEANLY UNDERNEATH the high-clearance hollow stone arches and NEVER lift onto the bridge deck!
+  // Keep the launch and its wake on the river, independent of the walk surface.
   // Also swap pboat's flat boxy mesh with our bespoke 1944 Seine River Patrol Launch (paris_patrol_boat.glb,
-  // max height 2.66 m -> 0.64 m arch clearance, red antifouling waterline hull, teak deck, mullioned wheelhouse)
+  // top 2.681 m above the launch root, red antifouling waterline hull, teak deck, mullioned wheelhouse)
   // + attach a crisp live Kelvin V-wake, bow-wave foam collar & dark hull-contact waterline shadow!
   const makePatrolWakeMesh = () => {
     if (!HAS_DOM) return null;
@@ -8368,6 +8447,7 @@ function installParisBridgeDecks(world) {
     world._m15PatrolBoatReady = p;
   };
 
+  mountSeine(world);
   const pinWatercraft = () => {
     for (const v of (world.vehicles || [])) {
       if (v.vehicleType === 'patrolboat') upgradePatrolBoatVisual(v);
@@ -8384,7 +8464,7 @@ function installParisBridgeDecks(world) {
         if (origSync) {
           v.syncTransform = (alpha = 1) => {
             origSync(alpha);
-            if (v.object3d) v.object3d.position.y = -0.05;
+            if (v.object3d) v.object3d.position.y = seineHullY(v);
             if (v._m15WakeMesh) {
               const wakeAlpha = Math.max(0, Math.min(1, (Math.abs(v.speed || 0) - 0.15) / 1.8));
               v._m15WakeMesh.visible = wakeAlpha > 0.01;
@@ -8392,7 +8472,7 @@ function installParisBridgeDecks(world) {
             }
           };
         }
-        if (v.object3d) v.object3d.position.y = -0.05;
+        if (v.object3d) v.object3d.position.y = seineHullY(v);
       }
     }
     for (const c of (world.commandos || [])) {
@@ -8402,7 +8482,7 @@ function installParisBridgeDecks(world) {
       if (origSync) {
         c.syncTransform = (alpha = 1) => {
           origSync(alpha);
-          if ((c.swimming || c.diving) && c.object3d) c.object3d.position.y = c.diving ? -0.45 : -0.08;
+          settleSeine(world, c);
         };
       }
     }
@@ -9081,6 +9161,7 @@ export function buildM15ParisArt(world) {
   if (!world?.scene || world._m15ArtBuilt) return Promise.resolve();
   world._m15ArtBuilt = true;
   installParisBridgeDecks(world);
+  if (HAS_DOM) addSeineCrossings(world);
   const waits = [];
   for (const [id, file, opts] of PARIS_GLB_SWAPS) {
     const p = swapWithGLB(world, id, file, opts);

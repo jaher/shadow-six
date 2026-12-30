@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–86 • 26–30 December 2026
+## Passes 27–88 • 26–30 December 2026
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -698,6 +698,25 @@ Local gallery `/workspace/graphics-proof/77-arms/index.html`. Rejected I put a w
 
 Matched originals in `/workspace/graphics-proof/80-recovery/`. Keep N, rejected P and the later steep trials accessible. Release the case on the original task clock even when a frame is late.
 
+### Seine crossings • pass 88
+
+M15 Paris Burning contains the eight Paris crossings in this build. The railway and rural bridge kits use separate models. The linked AFGC histories and the [City of Paris stonework photographs](https://www.paris.fr/pages/restaure-le-pont-neuf-va-bientot-retrouver-son-eclat-d-antan-17434) guided the silhouettes and details. These are wartime interpretations scaled to the mission’s compressed river width. Neither arch counts nor gradients are survey data.
+
+| Crossing | Centre above datum (m) | Peak grade (%) | Detail to inspect |
+| --- | ---: | ---: | --- |
+| [Pont d’Iéna](https://www.afgc.asso.fr/history-heritage/pont-diena-a-paris/) | 3.86 → 0.679 | 120.6 → 6.1 | Stone coping beside the Eiffel Tower |
+| [Pont de l’Alma](https://www.afgc.asso.fr/history-heritage/pont-de-lalma-a-paris/) | 3.86 → 0.723 | 120.6 → 6.0 | Stone arches and cutwaters |
+| [Pont Alexandre III](https://www.afgc.asso.fr/history-heritage/pont-alexandre-iii-a-paris/) | 3.86 → 0.688 | 120.6 → 6.0 | Low metal arch with open ribs |
+| [Pont de la Concorde](https://www.afgc.asso.fr/history-heritage/pont-de-la-concorde-a-paris/) | 3.86 → 0.698 | 120.6 → 6.0 | Turned stone balusters |
+| [Pont Royal](https://www.afgc.asso.fr/history-heritage/pont-royal-a-paris/) | 3.86 → 0.674 | 120.6 → 6.1 | Stone coping and the objective wiring |
+| [Pont Neuf](https://www.afgc.asso.fr/history-heritage/pont-neuf-a-paris/) | 3.86 → 0.740 | 120.5 → 5.4 | Bastions projecting over the piers |
+| [Pont au Change](https://www.afgc.asso.fr/history-heritage/pont-au-change-a-paris/) | 2.80 → 0.585 | 131.2 → 6.8 | Relocated lamp at the narrow landing |
+| [Pont au Double](https://www.afgc.asso.fr/history-heritage/pont-au-double-a-paris/) | 3.86 → 0.585 | 120.6 → 6.5 | Open iron arch and rail |
+
+Each profile uses 201 evenly spaced samples of the walking surface, from bank to bank. Compare all six cameras per crossing in `/workspace/graphics-proof/88-seine/matched/`, with the camera records in `matched.csv` and heights in `grade.csv`. The tactical pairs include the surrounding streets. Keep the intermediate attempts separate. The first stone arches fouled the boat, the first footway let water spray through the stones and a lip stood proud on the Pont Neuf bastions.
+
+**Candidate.** All 16 foot crossings and the escape launch cleared. At Low the water gives too little reflection near the piers, passengers disappear aboard the launch and the selection ring can draw over stone. Some distant overhead views lose the street behind Notre-Dame, the clock tower or the Eiffel Tower. Revisit those views, the civilian gait and on-device frame times before approving the scene.
+
 ### Interrupted throw • pass 86b
 
 Compare E06 frame 108 in `/workspace/graphics-proof/86-turn/release.jpg` with the previous release at the same camera. The Driver no longer turns into a momentary opening. On the second row the Diver opens his ring and little fingers farther. Keep `arrest.jpg` as a rejected capture. Its first-person frames came from the old hand script. The grip still reads tight and the gun slides under a splayed hand. Next check contact in the Spy’s two-handed brace, across summer and winter uniforms.
@@ -811,6 +830,8 @@ TREEGEN-STEER-20261229-0816 • Use [TreeGen Studio](https://github.com/SamG-Cod
 
 ### Credit ledger
 
+88 reuses the Seine granite and coursed masonry sources, road setts and existing iron. No new generation. The last observed balance was 976.33 Higgsfield credits.
+
 Billing is per source, shared across all rows that use it. The first tile and effects sources cost 0.5 Higgsfield credit each. The face studies cost 0.12 each. No game captures, retries of read-only status checks or local derivatives are billed.
 
 | Set | Status | Credits | Remaining |
@@ -875,6 +896,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Paving and contact | Reuse [quay mineral](materials/sources/pave71.json) and [field spring](materials/sources/field-spring83.json). No new generation. | 0 | Last read 976.33 |
 
 ### Shot rotation
+
+88 follows each Paris parapet at street level, backs out to tactical, then takes the launch below the four escape spans. Next return to the M11 Spy, the E07 guard and the trap near ground level.
 
 86 follows M11 in profile, from above and through zoom, E02 in the open and E06 beside the steps. Next put the Spy beside a guard, check the needle against skin and compare the guard’s reaction with the plunger.
 

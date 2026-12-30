@@ -23,6 +23,8 @@ import { loadCharacter } from './characters/guests/charkit.js';
 import { crowdLod } from './detail-bands.js';
 import { compressTexture, gpuCompressor } from '../engine/gpu-compress.js';
 import { loadGuestLib, createGuest } from './characters/guests/guestkit.js';
+import { parisDeckAt } from './paris-bridges.js';
+import { bridgeStep } from './paris-deck-step.js';
 import { quayClear } from './m15-quays.js';
 
 const ASSET_BASE = new URL('../../assets/characters/guests/', import.meta.url).href;
@@ -2032,10 +2034,12 @@ export async function buildParisRealCivilians(
   // Walking Parisians
   const civGroup = new THREE.Group();
   civGroup.name = 'm15:walking_civilians';
+  const bridgeDecks = world._m15BridgeDecks || [];
   const civHandles = [];
 
   for (let idx = 0; idx < civSpots.length; idx++) {
-    const [px, pz, ry, deckY] = civSpots[idx];
+    const [px, pz, ry, onDeck] = civSpots[idx];
+    const deckY = onDeck == null ? null : parisDeckAt(bridgeDecks, px, pz);
     const presetIdx = (idx * 7 + (idx % 5)) % WARDROBE_PRESETS.length;
     const preset = WARDROBE_PRESETS[presetIdx];
     const h = createGuest(tpls[preset.id], lib, { id: preset.id, lod: 'LOD1' });
@@ -2094,7 +2098,6 @@ export async function buildParisRealCivilians(
 
   // --- 3. ROUTE BUILDER & COLLISION-FREE VERIFIER ---
   const colliders = world._m15Colliders || [];
-  const bridgeDecks = world._m15BridgeDecks || [];
   const lawnBoxes = world._m15LawnBoxes || [];
   const groundColliders = colliders.filter((c) => c.kind !== 'skiff' && c.kind !== 'barge' && !c.onBridge);
   const bridgeColliders = colliders.filter((c) => c.onBridge);
@@ -2258,7 +2261,7 @@ export async function buildParisRealCivilians(
     return out;
   };
 
-  // Scan the FULL flat-crown bridge sidewalk [-uLimit, +uLimit] and pick the longest vehicle-clear span!
+  // Find the longest clear promenade along the sidewalk.
   const buildBridgeRoute = (ch) => {
     let bestBr = null, bestDist = Infinity;
     for (const br of bridgeDecks) {
@@ -2275,9 +2278,9 @@ export async function buildParisRealCivilians(
     const dx = ch.homeX - br.x, dz = ch.homeZ - br.z;
     const vRaw = -dx * br.s + dz * br.c;
     const side = vRaw >= 0 ? 1 : -1;
-    // Stay cleanly on the raised outer stone sidewalk on the flat central crown (zero ramp hovering!)
+    // Stop short of the approach so walkers turn before the lamps.
     const vSide = side * Math.min(br.hd - 0.55, Math.max(Math.abs(vRaw), br.hd - 0.90));
-    const uLimit = Math.max(2.8, br.hw - br.ramp * 0.98);
+    const uLimit = Math.max(2.8, br.hw - 3.2);
     const toWorld = (u, v) => [br.x + u * br.c - v * br.s, br.z + u * br.s + v * br.c];
     const okAt = (u) => {
       const [wx, wz] = toWorld(u, vSide);
@@ -2550,7 +2553,7 @@ export async function buildParisRealCivilians(
       const dx = cx - br.x, dz = cz - br.z;
       const uBr = dx * br.c + dz * br.s;
       const vBr = -dx * br.s + dz * br.c;
-      if (Math.abs(uBr) > br.hw - br.ramp * 0.92 || Math.abs(vBr) > br.hd - 0.50) return false;
+      if (Math.abs(uBr) > br.hw - 2.9 || Math.abs(vBr) > br.hd - 0.50) return false;
       return !hitsCollider(cx, cz, bridgeColliders, 0.42);
     }
     return isGroundClear(cx, cz, 0.24);
@@ -2697,7 +2700,7 @@ export async function buildParisRealCivilians(
     // other, the smoothing - must not push a walker back into a man he stepped round)
     const canPlaceAvoid = (w, cx, cz) => {
       if (!canPlaceWalker(w, cx, cz)) return false;
-      const yi = w.deckY != null ? w.deckY : 0.14;
+      const yi = w.deckY != null ? parisDeckAt(bridgeDecks, cx, cz) ?? w.deckY : 0.14;
       for (let k = 0; k < nObs; k++) {
         const r = _obsR[k] + 0.24, dx = cx - _obsX[k], dz = cz - _obsZ[k];
         if (dx * dx + dz * dz < r * r && Math.abs(_obsY[k] - yi) <= 1.2) return false;
@@ -2716,7 +2719,7 @@ export async function buildParisRealCivilians(
       if (!Tx && !Tz) { _sL[i] = 0; _sV[i] = 0; _sSide[i] = 0; return; }
       const Nx = -Tz, Nz = Tx;
       const bx = _wBx[i], bz = _wBz[i], B = _wLane[i];
-      const yi = w.deckY != null ? w.deckY : 0.14;
+      const yi = w.deckY != null ? parisDeckAt(bridgeDecks, _wNomX[i], _wNomZ[i]) ?? w.deckY : 0.14;
       const spd = w.speed || 1.1;
       let lo = 0, hi = 0, nC = 0, farAhead = 0, nearAhead = 1e9;
       if (dir !== 0) {
@@ -3047,13 +3050,8 @@ export async function buildParisRealCivilians(
       _wPrevZ[i] = pz;
       _wSmoothHead[i] = heading;
 
-      let baseY = w.deckY != null ? w.deckY : 0.14;
-      if (w.deckY != null && w.path?.bridge) {
-        const br = w.path.bridge;
-        const uBr = (px - br.x) * br.c + (pz - br.z) * br.s;
-        const k = Math.min(1, Math.max(0, (br.hw - Math.abs(uBr)) / br.ramp));
-        baseY = w.deckY * k * k * (3 - 2 * k);
-      } else if (w.deckY == null && gyFn) {
+      let baseY = w.deckY == null ? .14 : parisDeckAt(bridgeDecks, px, pz) ?? w.deckY;
+      if (w.deckY == null && gyFn) {
         const gY = gyFn(px, pz);
         if (Number.isFinite(gY) && gY + 0.02 > baseY) baseY = gY + 0.02;
       }
@@ -3090,7 +3088,9 @@ export async function buildParisRealCivilians(
         if (walkAmt < 0.999) {
           w.idleAct.time = (t + w.idx * 0.73) % w.idleDurClip;
         }
+        w.stepGuard?.restore();
         w.h.mixer.update(0);
+        if (w.path?.bridge) bridgeStep(w, w.path.bridge, walkAmt);
         if (wantLod === 'LOD0') relaxHands(w.h);
       }
     }

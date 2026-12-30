@@ -65,6 +65,30 @@ test('water: M1–M3 (Norway, snow) build water bodies with ice edges from their
   }
 });
 
+test('water: a dry deck shields walkers from spray while the channel continues under them', () => {
+  const grid = toyGrid(6, 1, i => i > 0 ? T.WATER : 0);
+  grid.bridge = Uint8Array.from([0, 1, 1, 1, 1, 0]);
+  const splashes = [], rings = [];
+  const tracker = new WakeTracker({ disturb: (...args) => rings.push(args) },
+    (x, z, cls) => wetAt(grid, x, z, cls), (x, z) => splashes.push(x));
+  const walker = { x: .25, z: .25, stance: 'stand' };
+  for (let i = 0; i < 5; i++) {
+    walker.x = .25 + i * .5;
+    tracker.update([walker], .25);
+  }
+  assert.deepEqual(splashes, []);
+  assert.deepEqual(rings, []);
+  for (const cls of ['boat', 'dive', 'swim']) assert.ok(wetAt(grid, 1, .25, cls));
+  walker.stance = 'swim';
+  tracker.update([walker], .25);
+  assert.deepEqual(splashes, [2.25]);
+  walker.stance = 'stand';
+  tracker.update([walker], .25);
+  grid.bridge[4] = 0;
+  tracker.update([walker], .25);
+  assert.deepEqual(splashes, [2.25, 2.25]);
+});
+
 test('water: WakeTracker — swimmers ripple, boats make bow + stern + Kelvin arms, entering/dying splashes', () => {
   const calls = [], splashes = [];
   const sink = { disturb: (...a) => calls.push(a) };

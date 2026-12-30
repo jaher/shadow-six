@@ -29,14 +29,16 @@ export default async function m15QuayEdges(page, t) {
     });
     const incomplete = banks.filter(o => !o.material.vertexColors ||
       o.geometry.attributes.color?.count !== o.geometry.attributes.position.count);
-    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 4);
+    // The shelf is 62 cm below the new waterline. Probe past it and
+    // require the old depth to be clear as well as the new one unique.
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 5);
     const depths = [];
     const scale = Math.hypot(37, 7.5);
     for (const x of [235.164, 238.076, 239.534, 241.342]) {
-      for (const [off, level] of [[-.58, .35], [.36, .35], [1.32, .26], [2.28, -.34]]) {
+      for (const [off, level] of [[-.58, .35], [.36, .35], [1.32, .26], [2.28, -3.42]]) {
         ray.ray.origin.set(x + 7.5 * off / scale, 1.19, 107.5 + (x - 213) * 7.5 / 37 - 37 * off / scale);
         const hits = ray.intersectObjects(banks, false).map(h => h.point.y);
-        if (hits.filter(y => Math.abs(y - level) < .001).length !== 1) depths.push({ x, off, level, hits });
+        if (hits.filter(y => Math.abs(y - level) < .001).length !== 1 || (off === 2.28 && hits.some(y => y > level + .001))) depths.push({ x, off, level, hits });
       }
     }
     const civ = w._m15Civilians;

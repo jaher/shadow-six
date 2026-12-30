@@ -197,6 +197,10 @@ export class Shoulder {
     if (!this.mix) return;
     const t = this.mix ** 2 * (3 - 2*this.mix);
     const u = this.unit.object3d?.position || this.unit, cam = this.camera;
+    // The Seine steps and open underpasses are below the grid's datum.
+    // Keep blocked cells in both the shoulder sweep and eye clearance.
+    const river = u.y < -.05 && this.unit.world?.seineCamera;
+    if (river) grid = river;
     // Aim follows each turn immediately. While transitioning, the
     // trailing arm can meet a wall tangentially. A three-degree turn
     // there can require a two-metre retraction. Budget the arm turn
@@ -334,7 +338,7 @@ export class Shoulder {
       // out of sight or block a prone turn. Compare like heights while
       // retaining all wall cells and the actual camera position.
       const surface = e.world?.drawGroundY ?? e.world?.groundY;
-      const lift = this.surveyLift = surface ? Math.max(0, -surface.call(e.world,u.x,u.z)) : 0;
+      const lift = this.surveyLift = surface && !river ? Math.max(0, -surface.call(e.world,u.x,u.z)) : 0;
       const stand = EYES[e.role] ?? 1.59;
       const low = 1 - THREE.MathUtils.smoothstep(this.height, .79, 1.17);
       const h = THREE.MathUtils.lerp(.305, 1.13, 1 - low) +
