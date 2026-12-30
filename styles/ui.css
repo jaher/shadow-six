@@ -393,6 +393,22 @@ body.ui-softcursor #view canvas { cursor: none !important; }
 .ui-cursor.bad .lens .rng { color: #8c8a84; } /* no shot: greyed range text */
 .ui-cursor .lens .rng:empty { display: none; }
 .ui-cursor.blink .lid { opacity: 1; }
+/* Lights Out, R held ready. Dashed circle = captive, diamond = machinery. */
+.hud-order-pin {
+  pointer-events: none; position: fixed; z-index: 4; top: -11px; left: -11px;
+  width: 22px; height: 22px; color: #9ae5ff; filter: drop-shadow(0 1px 1px #0c1622);
+}
+.hud-order-pin::before, .hud-order-pin::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px dashed currentColor;
+}
+.hud-order-pin::after { inset: 8px; border: 2px solid #091f32; background: currentColor; }
+.hud-order-pin[data-mark="release"]::before { border-style: solid; }
+.hud-order-pin[data-mark="following"]::before {
+  inset: 3px 6px 9px; border-width: 0 3px 3px 0; border-style: solid; border-radius: 1px; transform: rotate(45deg);
+}
+.hud-order-pin[data-mark="following"]::after { display: none; }
+.hud-order-pin[data-mark="device"] { color: #ffda81; }
+.hud-order-pin[data-mark="device"]::before { inset: 2px; border-style: solid; border-radius: 2px; transform: rotate(45deg); }
 .ui-sparkle { position: fixed; left: calc(-14px * var(--u, 1)); top: calc(-14px * var(--u, 1)); width: calc(28px * var(--u, 1)); height: calc(28px * var(--u, 1)); z-index: 4; pointer-events: none; }
 .ui-sparkle svg { width: 100%; height: 100%; }
 .ui-sparkle.alt svg { transform: rotate(45deg) scale(0.8); }
@@ -497,6 +513,7 @@ body.ui-softcursor #view canvas { cursor: none !important; }
 
 /* bodies-design §C.5: Lift / Drag / Put down while transporting a man (above the hand button) */
 .hud-transport { position: absolute; right: calc(8 * var(--r)); bottom: calc(118 * var(--r)); display: flex; gap: calc(4 * var(--r)); pointer-events: auto; z-index: 4; }
+.ui-hud.pack-left .hud-transport:not(.captive) { right: auto; left: calc(8 * var(--r)); }
 .hud-transport[hidden] { display: none; }
 .hud-tbtn {
   display: flex; align-items: center; gap: calc(3 * var(--r)); padding: calc(3 * var(--r)) calc(6 * var(--r));
@@ -533,6 +550,11 @@ html.mk-touch .hud-camdial::after {
   width: max(100%, 44px); height: max(100%, 48px);
 }
 html.mk-touch .hud-tbtn { min-height: 44px; min-width: 44px; justify-content: center; }
+/* Lights Out orders sit above the hand, clear of the kit silhouettes on either side. */
+.hud-transport.captive { right: calc(118 * var(--r)); bottom: calc(70 * var(--r)); flex-direction: column; pointer-events: none; }
+.ui-hud.pack-left .hud-transport.captive { right: auto; left: calc(118 * var(--r)); }
+.hud-transport.captive .hud-tbtn { width: max(56px, calc(58 * var(--r))); padding: 2px; font-size: max(10px, calc(10 * var(--r))); pointer-events: auto; }
+.hud-transport.captive [aria-pressed="true"] { color: #17110b; background: var(--brass-hi, #e8c86a); }
 html.mk-touch .hud-help { width: max(calc(24 * var(--r)), 44px); }
 /* the right column (notebook) starts below those 48 px pads, so no pad lies over the top edge of the open map */
 html.mk-touch .hud-right { top: max(calc(47 * var(--r)), 48px); }

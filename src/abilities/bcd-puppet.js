@@ -108,6 +108,12 @@ registerAbility({
   id: 'puppet', label: 'Puppet', icon: '🎭', hotkey: null, roles: ['greenberet', 'sniper', 'diver', 'sapper', 'driver', 'spy'],
   targeting: 'point', cursor: 'target', order: 62, campaigns: ['BCD'], ranged: true, range: CONFIG.bcd.puppet.range,
   visibleToEnemies: false, group: 'puppet',
+  // R uses a point for a walk, but keeps the identity of a captive or the object he should act on.
+  pickAtPoint(c, e) {
+    if (!c.puppet) return e.kind === 'enemy' && e.alive && e.ko === 'bound' && !e.puppetOf;
+    return (e.kind === 'enemy' && e.alive) || (e.kind === 'vehicle' && !e.destroyed)
+      || (e.kind === 'interactable' && DEVICES.has(e.interactKind));
+  },
   approachPoint: (c, t) => (c.puppet ? { x: c.x, z: c.z } : t), // orders to an active puppet never move the controller
   canUse(c, t, world) {
     if (!world.rules?.puppet) return 'Not in this campaign.';

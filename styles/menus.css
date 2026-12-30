@@ -608,4 +608,14 @@ html.mk-touch .ui-cursor:not(.lens):not(.scripted) { display: none !important; }
 .touch-rot.l { left: calc(10px + env(safe-area-inset-left)); }
 .touch-rot.r { left: calc(70px + env(safe-area-inset-left)); }
 .touch-rot.on { background: rgba(201, 162, 74, .38); }
+/* Tab swaps the rucksack. Keep finger controls on the empty side and TURN in compass order. */
+.ui-hud.pack-left :is(.touch-menu, .touch-cancel, .touch-rot) { left: auto; right: calc(10px + env(safe-area-inset-right)); }
+.ui-hud.pack-left .touch-rot.l { right: calc(70px + env(safe-area-inset-right)); }
+@media (min-width: 560px) and (max-height: 520px) {
+  /* Leave the column clear for the open notebook on a phone held sideways. */
+  .ui-hud.pack-left :is(.touch-cancel, .touch-rot) { bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .ui-hud.pack-left .touch-cancel { right: calc(70px + env(safe-area-inset-right)); }
+  .ui-hud.pack-left .touch-rot.r { right: calc(130px + env(safe-area-inset-right)); }
+  .ui-hud.pack-left .touch-rot.l { right: calc(190px + env(safe-area-inset-right)); }
+}
 html.mk-touch .mk-confirm .mk-hints.touch { display: none; } /* (Y)ES (N)O are the buttons */

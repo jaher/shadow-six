@@ -197,7 +197,7 @@ export class Notebook {
   /**
    * Touch screens: the open size factor --nbk (styles/ui.css) so the open page ends FIT_GAP px above the highest
    * bottom-right control under its column (a phone in landscape has ~200 px between the bar and the bag). 1 on
-   * desktop, with the bag on the left, or when there is room; never below NB_MIN_K. Reads layout only while open.
+   * desktop or when there is room; never below NB_MIN_K. Reads layout only while open.
    */
   fit() {
     let k = 1;
@@ -209,7 +209,10 @@ export class Notebook {
       const r = this.root.getBoundingClientRect();
       const left = r.right - Math.max(ow * s, Math.min(244 * s, limit));
       let top = Infinity;
-      for (const e of this.hud.bottom?.children || []) { // bag, hand, stance, carry buttons (.hud-right-bottom)
+      // With a left-handed pack the fixed TURN controls move under this column too.
+      const { bottom, touch: pads, knapsack } = this.hud;
+      const controls = bottom?.children || [];
+      for (const e of knapsack?.left && pads ? [...controls, pads.rotL, pads.rotR] : controls) {
         if (!e || e.hidden) continue;
         const b = e.getBoundingClientRect();
         if (b.width && b.height && b.right > left && b.left < r.right) top = Math.min(top, b.top);

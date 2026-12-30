@@ -911,6 +911,28 @@ Count the original seats separately from pickups and scripted grants. Across 31 
 
 Matched inputs, individual frames, rejected trials and first-person close views in `/workspace/graphics-proof/81-actions/`. Compare the room available to the player before and after each turn. Next compare the remote controls, decoy and trap, then switches, empty-handed tasks and changes of locomotion.
 
+### Lights Out • control and transport • pass 92
+
+Replay testing missed a player-facing blocker. A recorded solution can give an order to an actual soldier or switch. In the same room, a player pressing R and clicking sent only the ground coordinates. Check both paths.
+
+| Scene | Result | Still visible |
+| --- | --- | --- |
+| E05 Cold Iron, C1 | The old click left k1 cuffed. In the working build the keeper walks to the switch, raises the drawbridge and returns to the bound state. Desktop and Fold taps on all three marker centres hit the canvas. The fourth objective holds with no detections. | Stonework still hides much of the room. From 15° the selected outline looks suspended against the tower. Try 120° at 60° elevation as well as the 210° Fold view. Check the neighbouring guard’s hands against the wall. |
+| B00, handcuffs | The control needed a keyboard for X and R. Tested fist, pack cuffs, Control, Order and Release on touch. The first pass covered the mirrored pack with the menu. The short landscape layout now leaves 21 CSS px between the open map and the controls at 734 × 344. | The Green Beret stands over the captive. An acknowledgment can cover the guard. Inspect the boots and sleeve contacts on the ground and at takeover. |
+| B00, conversation | D in tactical view gives a distraction order through a controlled soldier. Test both where the sentry turns and where the controller waits. Keep the loss alarm. | A slung rifle is visible on the man under orders. Check the cut from the weapon on the ground. |
+| M00, depot | At D1 plus 2.17 s Shift+H used to lift the body. Check the hand cursor, drag, lift toggle, shoulder zoom and return. | Two hands show beside the pack. The guard’s left wrist passes through the carrier. The negative-pitch diagnostic in frame 09 exceeds the play camera clamp. Use 08 for the real shoulder view. |
+
+**Council.** Same 14 axes as [the review loop](../AGENTS.md#overnight-hyperrealism-council-loop). A dash means no rating. C adds the following chevron and mirrored layout. The final build also preserves touch buttons while aiming and restores captive talk on D. Movement and graphics cost scores have low confidence from the sampled play captures. These are interface reviews, with no audio comparison.
+
+| Build | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| Control | 3/4/4/4/4/—/3/3/—/3/2/5/—/3 | 3.5/4.5/4/4.5/4/3.5/3/2.5/—/3/2/5/4.5/3 | 4/5/5/5/4/4/3/3/—/3/2/5/—/3 |
+| A, commands only | 3/4/4/4/4/—/3/3/—/4/6/5/—/4 | 3.5/4.5/4/4.5/4/3.5/3.5/3/—/4.5/6/5/4.5/4.5 | 4/5/5/5/4/5/3/3/—/4/6/5/—/5 |
+| B, target cues | — | — | 4/5/5/5/4/6/3/3/—/4/7/5/—/6 |
+| C, E05 Fold for graphics and mixed scenes for movement and direction | 4/5/5/5/6/4/4/3/—/5/7/5/4/5 | 3.5/4.5/4/4.5/4/4.5/3.5/3/—/5/7.5/5.5/4.5/5 | 4/5/5/5/4/6/3/3/—/5/8/6/—/6 |
+
+Graphics on desktop E05 rated 3/4/5/5/6/4/3/3/—/3/6/5/4/4 and on B00 touch 4/5/5/4/3/4/4/3/—/5/7/5/5/5. Local pairs and event traces in `/workspace/graphics-proof/92-orders/` under `control`, `trialA`, `trialB`, `trialC` and `final`. Use the control with the real animation clock. No new source images or texture layers.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1010,6 +1032,10 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Moving field spring | Reuse the [steel reference](materials/sources/field-spring83.json), hand and wool studies. | 0 | 976.33 |
 
 ### Shot rotation
+
+92 follows the keeper and bridge switch in E05, the mirrored pack, handcuffs and two different conversations in B00, and the Green Beret at the M00 depot. Check ground contact, the hands on both sides of the pack and the man behind the gatehouse wall next.
+
+91 covers the 31 maps in the mission selector, their key art, six portraits and both replay paths. Gameplay originals and the public page captures stay in `/workspace/graphics-proof/91-guide/`.
 
 90 follows the Sapper on M00, M02 and E04, then the guard at M13 stone level and on M03 snow. Next check the hardest backward reaches and the guard entering close view.
 

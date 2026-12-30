@@ -15,6 +15,7 @@
 
 import { perception } from '../ai/perception.js';
 import { ABILITIES } from '../abilities/index.js';
+import { inReach } from '../abilities/common.js';
 import { el } from './dom.js';
 import { CURSORS, FORBIDDEN, SPARKLE, cursorArt, spriteFor } from './cursor-sprites.js';
 import { iconEntry, iconHTML } from './icon-art.js';
@@ -27,6 +28,44 @@ import { isTouchUI } from './touch.js';
 
 const isView = (t) => !!t && (t.tagName === 'CANVAS' && !!t.closest?.('#view'));
 
+const directed = (c, p) => p?.puppetOf === c && p.alive && !p.removed && !p.hidden && !p.vehicle;
+
+/** Show the selected controller's man even when his room obscures him. With R armed, mark only
+ * eligible targets. At overlaps a mark must resolve to the same object as a click at its centre. */
+export function visitOrderTargets(input, visit) {
+  const w = input.world, a = input.targeting;
+  if (!w?.rules?.puppet || !input.canOrder || input.mode) return;
+  const cam = input.game.cameraController;
+  if (!a) {
+    for (const c of w.commandos) {
+      const p = c.puppet;
+      if (!p || !c.selected || !c.alive || !directed(c, p)) continue;
+      const pt = cam.worldToScreen(p.x, (p.y || 0) + 1.9, p.z);
+      if (pt.visible) visit('following', pt.x, pt.y);
+    }
+    return;
+  }
+  const c = a.commando;
+  if (a.abilityId !== 'puppet' || !c?.selected || !c.alive) return;
+  const p = c.puppet;
+  const mark = (kind, e, y) => {
+    const pt = cam.worldToScreen(e.x, (e.y || 0) + y, e.z);
+    if (pt.visible && input.resolveTarget(a.def, pt.x, pt.y, c) === e) visit(kind, pt.x, pt.y);
+  };
+  if (!p) {
+    for (const e of w.enemies) {
+      if (e.ko === 'bound' && !e.hidden && !e.removed && a.def.canUse(c, e, w) === true) mark('control', e, 0.25);
+    }
+    return;
+  }
+  if (!directed(c, p)) return;
+  mark('release', p, 0.9);
+  for (const e of w.interactables) {
+    if (e.removed || e.hidden || !a.def.pickAtPoint(c, e)) continue;
+    if (inReach(w, p, e, a.def.range, true) === true) mark('device', e, e.pickHeight ?? 0.9);
+  }
+}
+
 export class CursorLayer {
   constructor(hud) {
     this.hud = hud;
@@ -37,6 +76,7 @@ export class CursorLayer {
     this.forb.innerHTML = iconHTML('cursor/forbidden') || FORBIDDEN;
     this.root.hidden = true;
     this.markers = [];
+    this.orderPins = [];
     this.pos = { x: -1, y: -1, over: false };
     this.shift = false;
     this.current = 'arrow';
@@ -131,7 +171,8 @@ export class CursorLayer {
     const g = this.hud.game, input = g.input, w = this.hud.world;
     const now = this.hud.clock;
     if (!this.pos.over || !this.hud.playing) return { id: 'arrow', native: true };
-    const mode = this.mode || (this.shift ? 'eye' : null);
+    // Shift is part of the drag chord. Holding it through the click still orders a drag.
+    const mode = this.mode || (this.shift && input?.targeting?.abilityId !== 'drag' ? 'eye' : null);
     if (mode === 'track') return { id: 'track' };
     if (mode === 'eye') {
       const on = !!this.pick((q) => q.kind === 'enemy' && q.alive !== false);
@@ -324,7 +365,7 @@ export class CursorLayer {
 
   /** Show sprite `id`: the rendered cursor (+ its blink / out-of-range frame), else the SVG sketch. */
   _sprite(id) {
-    const art = cursorArt(id) || cursorArt('target');
+    const art = cursorArt(id) || (!CURSORS[id] && cursorArt('target'));
     // cursors are 32 ref px, scaled with the HUD (review: a fixed 32-CSS-px cursor was half the HUD's
     // scale at 1080p and a third of it at 4K)
     const s = (this._scale = this.hud.scale || 1);
@@ -357,6 +398,21 @@ export class CursorLayer {
 
   _markers() {
     const now = this.hud.clock;
+    // The E05 gatehouse obscures the keeper and his bridge switch even with the roof raised.
+    // Let normal projection, LOS and picking win. These marks never intercept input.
+    const pins = this.orderPins;
+    let n = 0;
+    const { input } = this.hud.game;
+    if (input?.world?.rules?.puppet && !this.mode && !this._lens && !this.scripted) {
+      visitOrderTargets(input, (mark, x, y) => {
+        const elmt = pins[n] ||= el('div', 'hud-order-pin', this.hud.root);
+        if (elmt.dataset.mark !== mark) elmt.dataset.mark = mark;
+        elmt.style.transform = `translate(${x}px, ${y}px)`;
+        if (elmt.hidden) elmt.hidden = false;
+        n++;
+      });
+    }
+    for (let i = n; i < pins.length; i++) if (!pins[i].hidden) pins[i].hidden = true;
     this.markers = this.markers.filter((k) => {
       if (now > k.until) {
         k.m.remove();
@@ -372,6 +428,7 @@ export class CursorLayer {
   dispose() {
     for (const off of this._offs || []) off();
     this.root.remove();
+    for (const pin of this.orderPins) pin.remove();
     document.body.classList.remove('ui-softcursor');
   }
 }

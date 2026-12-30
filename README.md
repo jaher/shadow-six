@@ -181,7 +181,14 @@ Choose a portrait above to play a mission with that specialist. The number keys 
 
 **Guest keys.** In Behind Enemy Lines, **7** selects the first living guest and **8** selects everyone. In Lights Out, **7** selects Tonino Esposito and **8** selects Grethe “Lark” Holm when present. Tonino can throw stones. Grethe can draw attention with **D** for small talk and use her pocket pistol with **Q**.
 
-**Captives and distractions in Lights Out.** Throw a stone with **Y** or a cigarette pack with **V** when available. Use **H** on a fallen soldier to take his pack if he has one. The Green Beret or Spy can cuff an unconscious soldier. The Spy can take a uniform from an unconscious or bound soldier. Rank affects who will accept the disguise. [Watch the bridge keeper](https://jaher.github.io/shadow-six/?debug&walkthrough=e05) in E05.
+**Captives in Lights Out.** Try this in the [expansion sandbox](https://jaher.github.io/shadow-six/?debug&mission=b00) or [watch the bridge keeper](https://jaher.github.io/shadow-six/?debug&walkthrough=e05) in E05.
+
+1. Select the Green Beret or Spy. Press **X** and click an unsuspecting sentry, then **J** and click him again. On touch, choose **Knock out**, then the **handcuffs** on the pack.
+2. Press **R** or tap **Control** and choose the dashed blue circle. The cuffed soldier stands. Keep him in sight and within 13.5 metres.
+3. Press **R** or tap **Order** for each destination. A gold diamond marks nearby machinery he can work. Choose another soldier to attempt a distraction, or use **D** in tactical view. Think about which way the sentry will turn. If he spots your commando, the captive can break free and raise the alarm.
+4. With the cursor clear, press **Esc** or tap **Release**. The soldier stays cuffed. You can also choose **Order** and tap the solid blue circle.
+
+**Distractions and disguises.** Throw a stone with **Y** or a cigarette pack with **V** when available. Use **H** on a fallen soldier to take his pack if he has one. The Spy can take a uniform from an unconscious or bound soldier. Rank affects who will accept the disguise.
 
 ## Stealth and equipment
 
@@ -196,7 +203,7 @@ Watch the **near band** of a guard’s cone. Crawling can get you across the far
 | There’s a vehicle or gun emplacement | Select the appropriate operator and click to board. Put the Driver at the wheel of a land vehicle. With a mounted weapon under your control, Ctrl-click a target to fire. |
 | Wire blocks the way | Cut the power before sending the Sapper. Live wire shocks him and reinforced fences resist his cutters. An opening in ordinary wire lets the team through on foot. |
 | A charge looks misplaced | Look for a marked demolition point. The usual fuse is 10 seconds. M04 gives you 7.5 seconds. E01 gives you four minutes on Difficult or five on Easy. The detonator fires the **oldest** waiting remote charge. With charge recovery enabled, select the Sapper and use **H** to take one back before it goes off. |
-| You need to clear a body | The Green Beret and Spy can carry bodies. The Green Beret can also move a fuel drum into position. Use **H** on a body. With dragging enabled, either carrier can switch to **Drag**. The other four drag the body directly. Choose **Put Down** to release it. |
+| You need to clear a body | Use **H** to carry a body with the Green Beret or Spy. The Green Beret can also move a fuel drum. With dragging enabled, use **Shift+H** to drag a body or lower a shoulder load. The other four drag the body directly. Choose **Put Down** to release it. |
 
 In [Reverse Engineering](https://jaher.github.io/shadow-six/?debug&walkthrough=m03), follow the decoy by the path, the clothesline behind the eastern camp and the switch in the administration block. The Sapper needs the others to clear his route to the dam.
 

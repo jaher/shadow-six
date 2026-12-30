@@ -529,9 +529,12 @@ export class HUD {
       consume();
       this.menus.showHelp();
     } else if (e.code === 'Escape') {
+      if (e.repeat) return consume(); // holding Esc must not cancel, release and open the menu in succession
       if (g.input?.targeting) return; // Input cancels the armed ability
+      if (g.skipExtraction?.()) return consume(); // §7.6 ESC skips the escape truck's drive-off
+      // The controller releases his captive on Esc unless a HUD tool still owns the key.
+      if (!this.cursor.mode && g.state === 'playing' && g.input?.selection?.some((c) => c.puppet)) return;
       consume();
-      if (g.skipExtraction?.()) return; // §7.6 ESC skips the escape truck's drive-off
       if (this.cursor.mode) this.cursor.setMode(null);
       else this.menus.showEsc();
     } else if (e.code === 'Tab') {
@@ -540,7 +543,7 @@ export class HUD {
     } else if (e.code === 'KeyB' && (e.ctrlKey || e.metaKey)) {
       consume();
       this.notebook.showNotes();
-    } else if (e.code === 'KeyH' && !e.repeat && g.state === 'playing') {
+    } else if (e.code === 'KeyH' && !e.shiftKey && !e.repeat && g.state === 'playing') {
       if (this.useHand()) consume();
     } else if (/^Arrow/.test(e.code)) this.tracked = null;
   }

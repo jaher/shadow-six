@@ -19,7 +19,7 @@
  * @module engine/input
  */
 
-import { ABILITIES, abilityInCampaign } from '../abilities/index.js';
+import { ABILITIES, abilityInCampaign, allAbilities } from '../abilities/index.js';
 import { CONFIG } from '../config.js';
 import { abilitiesForKey, codeOf } from './hotkeys.js';
 import { claimArrows, hasArrows, isWalkKey, walkFromKeys } from './key-walk.js';
@@ -354,8 +354,9 @@ export class Input {
    * @param {number} clientX
    * @param {number} clientY
    * @param {(e: any) => boolean} [filter]
+   * @param {any} [releaseTarget] the controlled soldier whose torso is the release target
    */
-  pickEntity(clientX, clientY, filter) {
+  pickEntity(clientX, clientY, filter, releaseTarget = null) {
     const w = this.world;
     if (!w) return null;
     const cam = this.game.cameraController;
@@ -380,7 +381,12 @@ export class Input {
       const halfH = mound ? 0 : e.kind === 'commando' || e.kind === 'enemy' ? (e.isLow || !e.alive ? 0.3 : 0.9) * ppm : 0;
       const dy = Math.max(0, Math.abs(clientY - p.y) - halfH);
       const d = Math.hypot(dx, dy);
-      if (d <= r && d < bestD) { best = e; bestD = d; }
+      if (d <= r) {
+        // Keep his full silhouette clickable. Where it overlaps a small switch (E05), release only
+        // when the tap is twice as close to his torso as it is to the other target.
+        const score = e === releaseTarget ? 2 * Math.hypot(dx, clientY - p.y) : d;
+        if (score < bestD) { best = e; bestD = score; }
+      }
     }
     return best;
   }
@@ -396,6 +402,10 @@ export class Input {
       case 'self':
         return commando;
       case 'point':
+        if (def.pickAtPoint) {
+          const target = this.pickEntity(clientX, clientY, (e) => def.pickAtPoint(commando, e), commando.puppet);
+          if (target) return target;
+        }
         return cam.screenToGround(clientX, clientY);
       case 'enemy':
         return this.pickEntity(clientX, clientY, (e) => (e.kind === 'enemy' && e.alive)
@@ -451,6 +461,9 @@ export class Input {
     if (abilityId === 'syringe') for (const c of commandos) c.armed = 'syringe';
     for (const c of commandos) c.readyTool = abilityId;   // view only: a crawling Green Beret shows the knife in his fist
     this.mode = null;
+    // A lingering HUD eye or tracking tool would otherwise intercept the next click.
+    const cursor = this.game.hud?.cursor;
+    if (cursor?.mode && (def.group === 'puppet' || abilityId === 'drag')) cursor.setMode(null);
     this.setCursor(def.cursor || 'target');
     return true;
   }
@@ -596,7 +609,7 @@ export class Input {
     if (rules?.hotkeys) {
       const out = abilitiesForKey(code, rules);
       // BCD §1.3: while a selected man controls a puppet, the def's `puppetKey` (D: talk) takes the key first
-      if (this.selection.some((c) => c.puppet)) for (const def of Object.values(ABILITIES)) if (def.puppetKey && codeOf(def.puppetKey) === code) out.unshift(def);
+      if (this.selection.some((c) => c.puppet)) for (const def of allAbilities()) if (def.puppetKey && codeOf(def.puppetKey) === code) out.unshift(def);
       return out;
     }
     const out = [];
@@ -858,7 +871,9 @@ export class Input {
     const cam = g.cameraController;
     const li = this._lastIssue;
     this._lastIssue = null;
-    if (isDouble && li && now - li.t <= MOUSE.doubleClickMs && this.canOrder) {
+    if (isDouble && li && !this.targeting && now - li.t <= MOUSE.doubleClickMs && this.canOrder) {
+      // R on the same captive a second time releases him. Require a fresh order for that, not a double tap.
+      if (li.id === 'puppet') return 'ability';
       this.cancelWalkKeys();
       for (const c of li.commandos) g.enqueue(() => c.issue({ type: 'ability', id: li.id, target: li.target, run: true }));
       return 'ability';
@@ -955,7 +970,8 @@ export class Input {
       return 'cancel';
     }
     // context cancel (drop body/barrel, rise, end distraction, hang, holster): commando {type:'cancel'} order
-    const cancellable = (c) => !!(c.armed || c.carrying || c.buried || c.currentAction || c.pendingAbility || c.path?.[c.pathIndex]?.link?.kind === 'climb');
+    const cancellable = (c) => !!(c.armed || c.carrying || c.buried || (c.puppet && this.canOrder)
+      || c.currentAction || c.pendingAbility || c.path?.[c.pathIndex]?.link?.kind === 'climb');
     const sel = this.selection.filter((c) => typeof c.rightClickCancel === 'function' || (typeof c.issue === 'function' && cancellable(c)));
     for (const c of sel) this.game.enqueue(() => (c.rightClickCancel ? c.rightClickCancel() : c.issue({ type: 'cancel' })));
     return sel.length ? 'context' : 'none';

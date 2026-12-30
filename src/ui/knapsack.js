@@ -10,6 +10,7 @@
 
 import { getPortraitURL } from '../art/portraits.js';
 import { ABILITIES } from '../abilities/index.js';
+import { freeToAct } from '../abilities/common.js';
 import { el, fromHTML, tip } from './dom.js';
 import { GLYPHS, ITEM_ICONS } from './icons.js';
 import { TAG, RISE_TAG, knapsackView, knapsackKit, pickKit } from './knapsack-model.js';
@@ -56,6 +57,26 @@ export function transportButtons(c, world) {
       tip: `DRAG (SHIFT+H) — ${B.drag.speed} m/s, walks backwards, ${B.drag.toDrag} s to lower.${not}` },
     put: { tip: `PUT DOWN (RIGHT-CLICK) — ${c.carryMode === 'drag' ? B.drag.release : CONFIG.abilities.carry.drop} s.` },
   };
+}
+
+// Lights Out: X and R have no items on the pack. J already has the handcuffs.
+const KNOCKOUT_RULE = { knockoutFist: 'knockouts', knockoutClub: 'driverClub', knockoutChloroform: 'spyChloroform' };
+
+const CONTROL = [{ id: 'puppet', label: 'Control', hint: 'Tap a cuffed soldier.' }];
+const ORDER = [{ id: 'puppet', label: 'Order', hint: 'Tap a destination, device, vehicle or soldier.' }];
+// Reuse the same strips while an order is held. Changing aim should never replace a button under a finger.
+const CAPTURE = Object.fromEntries(Object.keys(KNOCKOUT_RULE).map(id => {
+  const ko = { id, label: 'Knock out', hint: 'Tap an unaware sentry.' };
+  return [id, { alone: [ko], both: [ko, ...CONTROL] }];
+}));
+
+function captiveButtons(c, w) {
+  if (!c || c.carrying || c.vehicle || freeToAct(c) !== true || !c.abilities.includes('puppet')) return null;
+  if (c.puppet) return ORDER;
+  const ko = CAPTURE[c.abilities.find(id => w.rules[KNOCKOUT_RULE[id]])];
+  const take = w.enemies.some(e => !e.removed && !e.hidden && e.ko === 'bound' && ABILITIES.puppet.canUse(c, e, w) === true);
+  if (!ko) return take ? CONTROL : null;
+  return take ? ko.both : ko.alone;
 }
 
 const R = (n) => `calc(${n} * var(--r))`;
@@ -116,15 +137,42 @@ export class Knapsack {
     this._tsig = '';
   }
 
-  /** §C.5 Lift / Drag / Put down buttons while the selected man transports someone. */
+  /** Transport takes precedence over the touch-only Lights Out commands above the hand. */
   _updateTransport(sel, w) {
     const c = sel.length === 1 ? sel[0] : null;
     const v = transportButtons(c, w);
-    const sig = v ? `${c.id}|${v.mode}|${v.busy}|${w.house?.preset}` : '';
-    if (sig === this._tsig) return;
+    const input = this.hud.game.input;
+    const field = !v && w?.rules?.puppet && isTouchUI() && input?.canOrder && captiveButtons(c, w);
+    const armed = input?.targeting?.abilityId;
+    const sig = v ? `${c.id}|${v.mode}|${v.busy}|${w.house?.preset}` : field || '';
+    if (sig === this._tsig && (!sig || this._transportOwner === c)) {
+      if (field && this._fieldArmed !== armed) {
+        field.forEach((b, i) => this.transport.children[i].setAttribute('aria-pressed', String(b.id === armed)));
+        this._fieldArmed = armed;
+      }
+      return;
+    }
+    this._transportOwner = sig ? c : null;
+    this._fieldArmed = armed;
     this._tsig = sig;
     this.transport.replaceChildren();
-    this.transport.hidden = !v;
+    this.transport.hidden = !v && !field;
+    this.transport.classList.toggle('captive', !!field);
+    if (field) {
+      for (const { id, label, hint } of field) {
+        const b = tip(el('button', 'hud-tbtn', this.transport, label), hint);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(armed === id));
+        b.addEventListener('click', () => {
+          const now = input.selection;
+          if (now.length !== 1 || now[0] !== c || !input.canOrder || !isTouchUI()) return;
+          if (!captiveButtons(c, w)?.some(a => a.id === id && a.label === label)) return;
+          if (this.hud.cursor?.mode) this.hud.cursor.setMode(null);
+          this.activate({ ability: id });
+        });
+      }
+      return;
+    }
     if (!v) return;
     const btn = (cls, label, t, ok, fn) => {
       const b = tip(el('button', `hud-tbtn ${cls}`, this.transport), t);

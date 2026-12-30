@@ -186,16 +186,20 @@ export function installTouch(hud) {
         rotR.classList.remove('on');
       }
       const inp = g?.input;
-      const busy = show && !!inp && (!!inp.targeting || !!inp.mode || !!hud.cursor?.mode
-        || inp.selection.some((c) => c.armed || c.carrying || c.buried));
+      const sel = show && inp ? inp.selection : [];
+      const tool = !!inp?.targeting || !!inp?.mode || !!hud.cursor?.mode;
+      const held = !!inp?.canOrder && sel.some(c => c.puppet);
+      const busy = show && !!inp && (tool || held || sel.some(c => c.armed || c.carrying || c.buried));
       if (cancel.hidden === busy) cancel.hidden = !busy;
       // §3.4: with only a buried Green Beret to cancel, the button says what it does: DIG OUT (= right-click, rises)
-      const dig = busy && !inp.targeting && !inp.mode && !hud.cursor?.mode && inp.selection.some((c) => c.buried)
-        && !inp.selection.some((c) => c.armed || c.carrying);
-      if (cancel.classList.contains('dig') !== dig) {
+      const dig = busy && !tool && !held && sel.some(c => c.buried) && !sel.some(c => c.armed || c.carrying);
+      const release = held && !tool && sel.length === 1 && !sel[0].armed;
+      if (cancel.classList.contains('dig') !== dig || cancel.classList.contains('release') !== release) {
         cancel.classList.toggle('dig', dig);
-        cancel.innerHTML = dig ? '<b aria-hidden="true">\u25B2</b><span>DIG OUT</span>' : '<b aria-hidden="true">\u2715</b><span>CANCEL</span>';
-        cancel.setAttribute('aria-label', dig ? 'Dig out' : 'Cancel');
+        cancel.classList.toggle('release', release);
+        const label = dig ? 'Dig out' : release ? 'Release' : 'Cancel';
+        cancel.innerHTML = `<b aria-hidden="true">${dig ? '\u25B2' : '\u2715'}</b><span>${label.toUpperCase()}</span>`;
+        cancel.setAttribute('aria-label', release ? 'Release captive' : label);
       }
     },
     dispose() { offs.forEach((f) => f()); hint.remove(); menu.remove(); cancel.remove(); rotL.remove(); rotR.remove(); },
