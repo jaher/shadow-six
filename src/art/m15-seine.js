@@ -6,6 +6,12 @@ export const SEINE_LEVEL = -2.8;
 export const SEINE_SHIFT = SEINE_LEVEL + .1;
 export const LAUNCH_Y = SEINE_LEVEL + .05;
 
+// Both the circular wake and its sound start at the sole, 8 cm
+// below the animated ankle. The simulation stays at street level.
+export function quayBootWet(foot) {
+  return foot.matrixWorld.elements[13] - .08 < SEINE_LEVEL;
+}
+
 // The bespoke launch sits directly on the root. A library boat left on
 // screen after a failed swap already floats its child at waterOf(world),
 // even when the water renderer falls back to the grid datum of −.10 m.

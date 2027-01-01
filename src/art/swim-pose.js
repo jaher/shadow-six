@@ -555,7 +555,8 @@ export function swimFrame(model, dt, guard) {
  */
 function seedBackHold(h, R) {
   const w = h.weapon, name = h.weaponName;
-  if (!w || !name || !R.bindP.spine_03) return;
+  // The Marine mounts his harpoon using the rig's own inverse bind.
+  if (!w || !name || name === 'harpoon_gun' || !R.bindP.spine_03) return;
   const c = h._homeCache || (h._homeCache = {}), key = name + ':back';
   if (c[key] || !h.bones.spine_03) return;
   const s3 = R.bindP.spine_03, s3q = R.bindQ.spine_03;

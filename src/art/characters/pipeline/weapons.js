@@ -160,7 +160,7 @@ function solve(h, clipName) {
     } else if (hold === 'drop') {
       w.visible = false;
     } else {   // sling over the right shoulder (muzzle up) or flat on the back (crawl/swim/carry)
-      if (stowBesidePack(h, w, hold)) return;
+      if (stowBesidePack(h, w)) return;
       const s3 = wpos(B.spine_03);
       if (hold === 'back') place(w, B.spine_03, s3.clone().addScaledVector(fwd, -0.17).addScaledVector(left, 0.05).addScaledVector(up, 0.02), left.clone().multiplyScalar(-1).addScaledVector(up, 0.35).normalize(), fwd.clone().negate());
       else place(w, B.spine_03, s3.clone().addScaledVector(fwd, -0.13).addScaledVector(left, -0.13).addScaledVector(up, -0.08), up.clone().addScaledVector(left, 0.18).addScaledVector(fwd, -0.12).normalize(), fwd.clone().negate());

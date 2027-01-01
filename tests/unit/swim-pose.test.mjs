@@ -8,6 +8,9 @@ import { SEINE_LEVEL } from '../../src/art/m15-seine.js';
 import { waterColumn, wadeOffset, shownSubmerged, swimFrame } from '../../src/art/swim-pose.js';
 import { mapAnim } from '../../src/art/unit-anim-map.js';
 import { WakeTracker } from '../../src/art/water.js';
+import { Selection } from '../../src/render/selection.js';
+import { quayFootfalls } from '../../src/audio/quay-footfalls.js';
+import { missionAudio } from '../../src/audio/event-map.js';
 
 /** A 10 × 10 m grid: x < 4 dry ground, 4..6 shallows, x ≥ 6 deep water; a deck over the deep water at z ≥ 8. */
 function fakeWorld() {
@@ -34,6 +37,76 @@ test('waterColumn: level and bed under a man on a water / shallow cell; null on 
   assert.ok(d && d.deep && near(d.bed, -1.2) === undefined);
   assert.equal(waterColumn(w, 8, 9), null, 'on a deck over the water');
   assert.equal(waterColumn({ grid: w.grid }, 5, 2), null, 'no drawn terrain (placeholder): nothing to stand on');
+});
+
+test('quay selection turns vertically at the irons and follows both soles above water', () => {
+  const w = fakeWorld(), s = new Selection(new Group());
+  w.seineCamera = {};
+  w.terrain.surfaceAt = x => x >= 4 ? -4 : 0;
+  w.grid.underpass = w.grid.bridge;
+  const link = { id: 14, kind: 'ladder' };
+  const a = { x: 6, z: 3 }, b = { x: 3, z: 3 };
+  const l = { ...link, a, b, quay: { deck: .042 } };
+  w.grid.links = [l];
+  const c = { selected: true, alive: true, stance: 'swim', object3d: new Group(),
+    path: [a, { ...b, link }], pathIndex: 0 };
+  w.commandos = [c];
+  s.world = w;
+  const ring = () => s.rings[0].position;
+  const route = () => s.pathLines[0].geometry;
+  try {
+    c.object3d.position.set(7, SEINE_LEVEL - .08, 3);
+    s.update(0);
+    near(ring().y, SEINE_LEVEL + .01);
+    const p = route().attributes.position;
+    near(p.getY(1), SEINE_LEVEL + .08);
+    near(p.getX(1), p.getX(2));
+    near(p.getY(2), .122);
+    s.marker(6, 3);
+    near(s.markers[0].mesh.position.y, SEINE_LEVEL + .02);
+    s.clickEffect(4.05, 3);
+    const arrows = s.clickEffects[0].mesh.geometry.attributes.position;
+    for (let i = 0; i < arrows.count; i++) near(arrows.getY(i), SEINE_LEVEL + .04);
+    s.clickEffect(3.95, 3);
+    const dry = s.clickEffects[1].mesh.geometry.attributes.position;
+    for (let i = 0; i < dry.count; i++) near(dry.getY(i), .04);
+
+    c.pathIndex = 1;
+    c._ladder = { link: l };
+    c.object3d.position.set(6, -1.2, 3);
+    s.update(0);
+    near(ring().y, -1.19);
+    assert.equal(route().drawRange.count, 3);
+    const ghost = s.pathLines[0].children[0];
+    s.update(0,1,c,1);
+    assert.equal(ghost.visible,false);
+    assert.equal(s.pathLines[0].visible,true);
+    near(p.getY(0),.122);
+    near(p.getY(1),.122);
+    near(p.getX(2),3);
+    s.update(0,1,c,.325);
+    near(ghost.material.opacity,.225);
+    near(p.getY(0),(.122 - 1.12) / 2);
+    c.path[1] = { ...a, link };
+    s.update(0);
+    assert.equal(ghost.visible,true);
+    near(ghost.material.opacity,.45);
+    assert.equal(route().drawRange.count, 2, 'on descent the preview never doubles back over the lip');
+    near(p.getY(1), SEINE_LEVEL + .08);
+    near(route().attributes.lineDistance.getX(1), 1.6);
+    s.update(0,1,c,1);
+    near(p.getY(0),SEINE_LEVEL + .08);
+
+    c._ladder = c.path = null;
+    c.stance = 'dive';
+    c.object3d.position.set(8, -3.35, 9);
+    s.update(0);
+    near(ring().y, SEINE_LEVEL + .01);
+    c.stance = 'stand';
+    c.object3d.position.y = .4;
+    s.update(0);
+    near(ring().y, .41);
+  } finally { s.dispose(); }
 });
 
 test('wadeOffset: wading / swimming men are drawn standing on the bed, not on the surface; not aboard, dead, on a deck', () => {
@@ -89,6 +162,38 @@ test('swim layer base clip: the Marine\'s swim / dive play the upright treading 
   assert.deepEqual(mapAnim('shoot', { faction: 'player', role: 'diver', waterLayer: true }), ['shoot'], 'actions: their own clips');
   assert.equal(shownSubmerged({ _swim: { submerged: true } }), true);
   assert.equal(shownSubmerged({}), false);
+});
+
+test('quay contacts follow each sole through water, iron and stone without replaying a held pose', () => {
+  const {ids} = missionAudio({id:'m15',water:true});
+  for (const key of ['step_metal','splash_in','splash_out','step_road']) assert.ok(ids.includes(key), key);
+  const l = new Group(), r = new Group(), feet = {l:{},r:{}};
+  const c = {alive:true, _ladder:{link:{quay:{}}},
+    model:{real:{inner:{bones:{foot_l:l,foot_r:r}}}, _lc:{state:{feet}}}};
+  const calls = [], a = {world:{commandos:[c]}, playSfx:(key,at,o) => {
+    assert.equal(at,c); assert.equal(o.event,'unit:climb');
+    calls.push(key);
+  }};
+  const pose = (y1,y2,left,right) => {
+    feet.l.zone = left; feet.r.zone = right;
+    l.position.y = SEINE_LEVEL + y1; r.position.y = SEINE_LEVEL + y2;
+    l.updateMatrixWorld(); r.updateMatrixWorld();
+    quayFootfalls(a); quayFootfalls(a);
+  };
+  pose(-.19,0,'moving','rung');
+  pose(-.09,0,'rung','moving');
+  assert.deepEqual(calls,[], 'submerged rungs stay quiet');
+  pose(-.09,.18,'moving','moving');
+  pose(-.09,.18,'moving','rung');
+  pose(.3,.18,'moving','rung');
+  pose(.3,.18,'rung','moving');
+  pose(.3,2.9,'rung','deck');
+  pose(-.12,2.9,'moving','deck');
+  c._ladder = {link:{quay:{}}};
+  pose(.3,.18,'rung','deck');
+  c.alive = false;
+  pose(0,0,'moving','moving');
+  assert.deepEqual(calls,['splash_out','step_metal','splash_out','step_metal','step_road','splash_in']);
 });
 
 test('WakeTracker: one small ring per sole crossing and no land wake from the ladder', () => {

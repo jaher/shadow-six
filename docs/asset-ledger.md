@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–99 • 26 December 2026 to 1 January 2027
+## Passes 27–100 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1109,6 +1109,22 @@ The [council](../AGENTS.md#overnight-hyperrealism-council-loop) compared the qua
 Open at 136 in both builds, the green selection ring projects onto empty masonry. Check the speargun suspension at tick 97, grip at 330, knee at 454 and the dark suit against the shaded bank at 383. Revisit these with the boat in front of the swimmer.
 
 
+### Wet boots on iron • pass 100
+
+- **Marine.** Swim to station 136, climb out, stow and draw the harpoon. Repeat on the far bank at 383 and check both the tank suit and the field jacket. The old swim hold could pass through his belt on recovery. The replacement uses a common back mounting through the stroke and the climb. A leather sling joins the actual eyes on the gun, follows the bent back, then lifts off with the draw. Compare the [sling](materials/sources/field-sling.json) and [quay](materials/sources/wet-ladder.json) studies. Reused both, 975.33 credits before and after.
+- **Checks.** Intersect the stowed weapon with the deformed near body using triangle tests on four M15 runs. Found 244 crossings in 791 sampled poses on 9607aa47. Reject J, which still crossed four times on descent. The revised fit cleared 2,367 visible weapon poses and 2,291 visible sling poses. Also swept 49 samples of ten clips on each of two suits. These checks exclude occluded LODs and do not certify every mid-draw finger contact.
+- **Listen.** On the way up, each foot breaks the surface once, the soles take twelve iron steps, then two on stone. Check the reverse on the other bank. The sounds follow moving feet, including when the player lets go of a key. No new hearing events for the patrols. The local listening study uses fixed samples at the recorded gains, rates and times. Assess the placement separately from the final mix.
+- **Read the order.** The marker, ring and path follow the water under a bridge, the deck above it and the vertical leg at the ladder. Fade the hidden line and shorten the vertical leg as the shoulder fills the screen. Check the river side in daylight and the opposite wall in shade. The butt still stands well off the suit. The belt turn looks angular and the step rhythm too regular. The moored launch can still obscure the ring. His upper hand still looks rigid at the coping and dark cloth loses separation against the iron.
+- **Cost.** In the matching M15 Low shoulder frame the near sling adds one draw (1,297 → 1,298) and 2,416 triangles. It shares the existing fibre maps. Estimated texture storage stays at 637.25 MiB in that run. Separate the paused camera with readback from continuous play on the desktop and fold layouts. Local captures under `/workspace/graphics-proof/passage/` include `seine-mount.jpg`, `ship-marker.jpg` and `rung-sound.jpg`.
+
+[Council](../AGENTS.md#overnight-hyperrealism-council-loop) scores in rubric order. Movement assessed the first clean crossing, K. Graphics and direction checked the later strap fit before the last shoulder path adjustment. A dash means unscored.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| 9607aa47 | 5/6/5/6/6/5/6/5/—/5/5/5/5/5 | 5/6/5/5.5/6/4.5/6.5/6/2/6/6.5/6/5/6 | 5/5.5/5/5.5/5.5/4/5.5/5/2/5/6/6/5/5 |
+| J, reject | 5/6/5/5/6/5/6/5/—/5/7/5/5/6 | 5/6/5/5.5/6/4.5/6.5/6.5/4/6/7.5/6/5/6.5 | 5/5.5/5/5.5/5.5/4/6/5.5/4/5.5/7/6/5/5.5 |
+| Refitted | 5/6/5/6/6/5/6/6/—/6/7/6/5/6 | 5.5/6/5/5.5/6/4.5/7/7/6/7/7.5/6/5/7 | 5/5.5/5/5.5/5.5/4/6/5.5/5.5/6/7.5/6/5/6 |
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1211,6 +1227,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Paris wall | [Wet iron study](materials/sources/wet-ladder.png) and [prompt](materials/sources/wet-ladder.json). Reference only. | 0 | 975.33 |
 
 ### Shot rotation
+
+100 checks the climbing suit, harpoon mount, signal ring and material sounds on both Paris banks. Compare the M16 apron and the M03 winter bank. Next take the diver below the lip of the basin and inspect the boat in motion.
 
 99 returns to M15 at the waterline and above the coping with opposite bank, tactical and moving views. Contrast the M16 channel and M03 ice. Next take the marker and sling through a complete crossing, then board the river launch.
 

@@ -96,6 +96,7 @@ export function missionAudio(def = {}) {
   ids.add(THEATER_STEP[def.theater] || 'step_grass');
   for (const t of terr) { const st = STEP_TERRAIN[t]; if (st) ids.add(st); }
   ['step_road', 'step_wood', 'crawl_rustle'].forEach((i) => ids.add(i));
+  if (def.id === 'm15') ids.add('step_metal');
   for (const v of def.vehicles || []) for (const i of vehicleSfx(v)) if (i) ids.add(i);
   for (const [id] of def.ambience || []) if (SFX[id] && !SFX[id].bed) ids.add(id); // mission layers (M3 waterfall)
   if ((def.vehicles || []).some((v) => /train/.test(String(v.type || v.vehicleType)))) ids.add('train_pass');
@@ -165,7 +166,11 @@ export function installHandlers(a, events) {
   on('unit:step', (e, t) => { a.lastStepEvent = a.now(); sfx(stepSfx(e.terrain, e.stance ?? e.unit?.stance), e.unit, t); });
   on('footprint', (e, t) => { if (a.now() - a.lastStepEvent > 2) sfx(stepSfx(e.terrain), e, t, { gain: 0.8 }); });
   on('unit:stance', (e, t) => { if ((e.stance ?? e.to) === 'crawl') sfx('crawl_rustle', e.unit, t); });
-  on('unit:climb', (e, t) => sfx(e.kind === 'ladder' ? 'ladder' : 'climb_scrape', e.unit, t));
+  on('unit:climb', (e, t) => {
+    // Quay contacts follow the soles. Releasing a steering key can
+    // reissue the same link without either foot taking another step.
+    if (!e.unit?._ladder?.link?.quay) sfx(e.kind === 'ladder' ? 'ladder' : 'climb_scrape', e.unit, t);
+  });
   const trap = a._trapFoley = trapFoley(a,events,subs);
   on('ability:start', (e, t) => {
     if (e.id==='trap' && trap.relayed(e)) return;

@@ -6,9 +6,15 @@ import { handoverPhase } from '../weapon-handover.js';
 import { fibreMap, fibreShader } from '../../fibre-map.js';
 import { swivel } from './issue-links.js';
 
-function anchors(body, eyes) {
+function anchors(body, eyes, marine, tank) {
   const { position:p, skinIndex:b, _mask:mask } = body.geometry.attributes;
-  const rows = [[-.130,.193],[-.115,.241],[-.068,.32],[.010,.410],[.074,.51],[.112,.568]];
+  // Lateral bearing and drop from the eye line. The last three guides
+  // on the diving suit must land on the cylinders, clear of the coat.
+  const rows = tank
+    ? [[-.052,.235],[-.051,.300],[-.045,.355],[-.043,.421],[-.052,.47],[-.053,.557]]
+    : marine
+    ? [[-.051,.242],[-.028,.31],[-.021,.377],[-.027,.436],[-.042,.508],[-.063,.58]]
+    : [[-.130,.193],[-.115,.241],[-.068,.32],[.010,.410],[.074,.51],[.112,.568]];
   const goals = rows.map(([x,d]) => ({x, y:eyes*(1-d/1.64), score:Infinity, vertex:-1}));
   for (let i=0; i<p.count; i++) {
     const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
@@ -16,7 +22,7 @@ function anchors(body, eyes) {
     if (!/^(pelvis|spine_0[123]|neck_01|clavicle_[lr])$/.test(body.skeleton.bones[b.getX(i)].name)) continue;
     for (const a of goals) {
       const d=(a.x-x)**2+(a.y-y)**2;
-      if (d>.009) continue;
+      if (d>.009 || (tank && a.y<1.27 && z>-.134)) continue;
       const score=d+.038*z;
       if (score<a.score) { a.score=score; a.vertex=i; }
     }
@@ -79,15 +85,46 @@ function belt() {
   return { mesh, rail:Array.from({length:8},V), path:Array.from({length:rows},V) };
 }
 
+// Work in spine space so the gun and webbing follow the last swim stroke
+// and ladder correction after the mixer has stopped writing bones.
+function marineSling(h,strap,w,body,sockets) {
+  const {rail}=strap;
+  rootInv.copy(h.bones.spine_03.matrixWorld).invert();
+  local.multiplyMatrices(rootInv,w.matrixWorld);
+  rail[0].fromArray(sockets[0]).applyMatrix4(local);
+  rail[7].fromArray(sockets[1]).applyMatrix4(local);
+  // Use the actual distance off the hooks during draws and re-stow.
+  // Animation weights alone don't include a mid-draw change of grip.
+  const gap=h.harpoonBed ? Math.max(
+    touch.fromArray(sockets[0]).applyMatrix4(h.harpoonBed).distanceTo(rail[0]),
+    touch.fromArray(sockets[1]).applyMatrix4(h.harpoonBed).distanceTo(rail[7])) : 1;
+  const tank=h.info.id==='marine_diver';
+  const released=THREE.MathUtils.smoothstep(gap,.006,.138);
+  axis.setFromMatrixColumn(local,0).normalize();
+  bend.setFromMatrixColumn(local,1).normalize();
+  local.multiplyMatrices(rootInv,body.matrixWorld);
+  for (let k=1;k<7;k++) {
+    const c=rail[k], t=k/7, i=strap.points[k-1];
+    free.lerpVectors(rail[0],rail[7],t).addScaledVector(bend,.046*Math.sin(Math.PI*t));
+    if (i<0 || released===1) { c.copy(free); continue; }
+    c.fromBufferAttribute(body.geometry.attributes.position,i);
+    c.z-=k===1 ? .011 : k===6 ? .014 : tank && k===3 ? .058 : .026;
+    body.applyBoneTransform(i,c);
+    c.applyMatrix4(local).lerp(free,released);
+  }
+  writeStrap(strap,false);
+}
+
 function pose(h, strap, slip, falling) {
-  const { mesh, rail, path }=strap;
+  const { mesh, rail }=strap;
   const w=h.weapon, sockets=swivel[h.weaponName], body=h.parts.LOD0;
   mesh.visible=!!(w?.visible && sockets && h.portrait?.active && body.visible);
   if (!mesh.visible) return;
   if (strap.body!==body.geometry) {
     strap.body=body.geometry;
-    strap.points=anchors(body,h.info.eyeL[2]);
+    strap.points=anchors(body,h.info.eyeL[2],strap.marine,h.info.id==='marine_diver');
   }
+  if (strap.marine) return marineSling(h,strap,w,body,sockets);
   rail[0].fromArray(sockets[0]).applyMatrix4(w.matrix);
   rail[7].fromArray(sockets[1]).applyMatrix4(w.matrix);
   local.copy(h.object.matrixWorld).invert().multiply(body.matrixWorld);
@@ -149,6 +186,10 @@ function pose(h, strap, slip, falling) {
       if (k>=3 && k<6) center.z-=.019*over;
     }
   }
+  writeStrap(strap,h._wKey==='drop' || slip===0);
+}
+
+function writeStrap({mesh,rail,path,marine},onFloor) {
   // A cubic corner keeps the belt continuous through shoulder rotation.
   for (let i=0; i<rows; i++) {
     const j=Math.min(6,Math.floor(i/cuts)),t=i/cuts-j;
@@ -156,9 +197,24 @@ function pose(h, strap, slip, falling) {
     const f=t*t, s=f*t;
     path[i].copy(b).multiplyScalar(1-2.5*f+1.5*s).addScaledVector(c,.5*t+2*f-1.5*s)
       .addScaledVector(a,-.5*t+f-.5*s).addScaledVector(d,-.5*f+.5*s);
+    if (marine) {
+      // Keep tension across the long end spans. A free cubic here can
+      // send the strap through the jacket on either side of the buckle.
+      path[i].lerp(free.lerpVectors(b,c,t),.69);
+      if (j===6) path[i].addScaledVector(bend,.014 * 4*t*(1-t));
+    }
+  }
+  if (marine) {
+    // Ease the folds on either side of the brass slides. Pin the ends.
+    for (let i=1;i<rows-1;i++) {
+      if (i===1) pull.copy(path[0]);
+      free.copy(path[i]);
+      path[i].lerp(pathPoint.lerpVectors(pull,path[i+1],.5),.42);
+      pull.copy(free);
+    }
   }
   const {position:p,normal:n}=mesh.geometry.attributes;
-  if (h._wKey==='drop' || slip===0) {
+  if (onFloor) {
     // Where the gun rests on its side, the leather cannot fall through
     // the ground. Limit the curve inside the end swivels only.
     for (let i=1;i<rows-1;i++) path[i].y=Math.max(.017,path[i].y);
@@ -187,9 +243,12 @@ function pose(h, strap, slip, falling) {
 export function showSling(h) {
   const p=h.portrait;
   if (!p.sling) {
-    if (!p.active || !swivel[h.weaponName] || !h._wpost) return;
+    const marine=h.weaponName==='harpoon_gun' && h._caRig;
+    if (!p.active || !swivel[h.weaponName] || !(h._wpost || marine)) return;
     p.sling=belt();
-    h.object.add(p.sling.mesh);
+    p.sling.marine=marine;
+    if (marine) p.sling.mesh.material.color.setHex(0xbab4a7);
+    (marine?h.bones.spine_03:h.object).add(p.sling.mesh);
     (p.weapons ||= new Map()).set('sling',p.sling.mesh);
     p.sling.update=(seat, falling)=>pose(h,p.sling,seat,falling);
   }

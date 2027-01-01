@@ -23,25 +23,26 @@ export function hasRifleSling(id) {
   return id === 'sniper' || id === 'driver' || id === 'driver_burns';
 }
 
-// Use the same diagonal on return as on pickup. The world axes of
-// a crouching shooter put the harpoon stock through his belt on recovery.
+// The swimming, climbing and field holds share a single spine-local
+// mounting. Keep the grip outside the belt at maximum hip flex.
 function stowHarpoon(h, weapon) {
   const sk = h.parts?.LOD0?.skeleton;
   const back = h.bones.spine_03;
   const i = sk?.bones.indexOf(back);
   if (i == null || i < 0) return false;
-  const rest = sk.boneInverses[i].clone().invert();
-  const pivot = new Vector3().setFromMatrixPosition(rest).add(new Vector3(-.13, -.08, -.149));
   const barrel = new Vector3(.18, 1, -.12).normalize();
-  const right = new Vector3(0, 0, -1).cross(barrel).normalize();
-  const basis = rest.makeBasis(right, barrel.clone().cross(right), barrel).setPosition(pivot);
-  basis.premultiply(sk.boneInverses[i]).decompose(weapon.position, weapon.quaternion, weapon.scale);
+  const top = barrel.clone().cross(new Vector3(0, 0, 1)).normalize();
+  // Keep the draw angle and leave room for either the belt or the tanks.
+  const basis = (h.harpoonBed ||= new Matrix4()).makeBasis(top, barrel.clone().cross(top), barrel)
+    .setPosition(-.163, 1.111, -.210);
+  basis.premultiply(h.parts.LOD0.bindMatrix).premultiply(sk.boneInverses[i])
+    .decompose(weapon.position, weapon.quaternion, weapon.scale);
   back.add(weapon);
   return true;
 }
 
-export function stowBesidePack(h, weapon, hold) {
-  if (hold === 'sling' && h.weaponName === 'harpoon_gun') return stowHarpoon(h, weapon);
+export function stowBesidePack(h, weapon) {
+  if (h.weaponName === 'harpoon_gun') return stowHarpoon(h, weapon);
   if (!hasRifleSling(h.info?.id)) return false;
   // The scarred Driver still has his medic bag on his right hip but
   // carries no field pack. Use the same coat bind, without adding kit.

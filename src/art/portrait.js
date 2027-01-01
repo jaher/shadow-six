@@ -247,7 +247,6 @@ export function showPortrait(h, id, near, snow = false, dust = false, passing = 
     if (near && h.parts.LOD0_alpha) h.parts.LOD0_alpha.visible = false;
     if (near && h.parts['disguise:LOD0_alpha']) h.parts['disguise:LOD0_alpha'].visible = false;
     p.active = near;
-    fitWeapon(h);
     for (const layer of p.layers) {
       layer.mesh.material = near ? layer.mat : layer.base;
       const active=near && (!layer.body || layer.mesh.visible);
@@ -271,6 +270,8 @@ export function showPortrait(h, id, near, snow = false, dust = false, passing = 
       } else if (active) peopleCurves.attach(layer.mesh,.0045);
       else if (!layer.body) peopleCurves.release(layer.mesh);
     }
+    // Sling contact indices belong to the selected body subdivision.
+    fitWeapon(h);
     for (const mesh of p.kit) mesh.visible = near;
     if (h.uniform) for (const mesh of h.uniform.kit) mesh.visible = !near;
   }

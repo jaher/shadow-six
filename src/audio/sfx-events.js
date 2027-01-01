@@ -12,7 +12,7 @@ export const SFX_EVENTS = Object.freeze([
   { event: 'footprint', sfx: ['step_snow', 'step_sand', 'step_grass', 'step_road', 'step_wood', 'step_water'], pick: 'payload.terrain (also emitted only on SNOW/SAND/MUD; other steps via unit:step)' },
   { event: 'unit:step', sfx: ['step_snow', 'step_sand', 'step_grass', 'step_road', 'step_wood', 'step_water', 'crawl_rustle'], pick: '{unit, terrain, stance} — optional, emitted by the renderer/anim at footfalls' },
   { event: 'unit:stance', sfx: ['crawl_rustle'], pick: 'stance === "crawl"' },
-  { event: 'unit:climb', sfx: ['climb_scrape', 'ladder'], pick: 'payload.kind: climb | ladder' },
+  { event: 'unit:climb', sfx: ['climb_scrape', 'ladder', 'splash_out', 'splash_in', 'step_metal', 'step_road'], pick: 'climb | ladder | individual quay foot contacts' },
   { event: 'ability:start', sfx: ['dig_snow', 'dig_sand', 'body_drag', 'barrel_lift', 'bomb_plant', 'trap_set', 'trap_open', 'cutters_snip', 'syringe', 'knife_stab', 'grenade_pin', 'grenade_throw', 'pistol_draw', 'decoy_beep', 'switch_throw', 'valve_turn'], pick: '{unit, id, target} ability id' },
   { event: 'ability:end', sfx: ['body_drop', 'barrel_set', 'pistol_holster', 'trap_seat', 'trap_lift', 'trap_drag_snow', 'trap_drag_stone', 'trap_drag_grit'], pick: '{unit, id, result}' },
   // Water

@@ -957,6 +957,9 @@ export class UnitModel {
       this._mw.copy(root.matrix); this._mwValid = true;
     }
     root._mwTok = FRAME.n;
+    // Refit the webbing to the final shoulders after the procedural
+    // swimming and climbing poses replace the mixer's arm stroke.
+    if (this.swimmer && R.inner?.portrait?.sling?.marine) R.inner.portrait.updateSling?.();
     if (this.pawFalls && R.inner?.takeFootfalls) this._footfalls(R.inner);
     (this._rootPrev ||= root.position.clone()).copy(root.position); // (art/ladder-climb.js: the root's drawn place across a climb's ease in / out)
     this._rootYawPrev = root.rotation.y; // (and its drawn facing)

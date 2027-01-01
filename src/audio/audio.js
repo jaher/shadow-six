@@ -24,6 +24,7 @@ import { Narrator } from './narration.js';
 import { SpriteSource } from './sprite-source.js';
 import { cueForState, startCueFor, endStinger } from './music-cues.js';
 import { WIND_BED, windBedTargetDb, smoothWindDb } from './wind-bed.js';
+import { quayFootfalls } from './quay-footfalls.js';
 
 const hashStr = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
@@ -492,6 +493,7 @@ function addVoiceSiren(audio, events, rand) {
       for (const [k, b] of this.bursts) if (now > b.until || b.handle?.ended) { b.handle?.stop(0.12); this.bursts.delete(k); }
       this._tickBombs();
       this._trapFoley?.frame();
+      if (this.world?.grid?.quayLadders) quayFootfalls(this);
       this._musicTick();
       if (this.siren.active) {
         this.siren.gain = this._sirenGain();

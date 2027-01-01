@@ -16,7 +16,7 @@
  * Only built with the real terrain (GPU renderer); the placeholder terrain keeps its flat plane.
  * @module art/water
  */
-import { SEINE_LEVEL, seineShore, seineSurface } from './m15-seine.js';
+import { SEINE_LEVEL, quayBootWet, seineShore, seineSurface } from './m15-seine.js';
 import { T } from '../world/grid.js';
 import { waterBodiesFromGrid } from './water/grid.js';
 import { dryHullOf, dryHullOfObject } from './water/hulls.js';
@@ -319,7 +319,7 @@ export class WakeTracker {
   _boot(foot, st, key) {
     const m = foot?.matrixWorld?.elements;
     if (!m) return;
-    const under = m[13] - .08 < SEINE_LEVEL;
+    const under = quayBootWet(foot);
     if (st[key] != null && st[key] !== under)
       this._emit(m[12], m[14], under ? -.024 : .012, .23, under ? .24 : .14);
     st[key] = under;
