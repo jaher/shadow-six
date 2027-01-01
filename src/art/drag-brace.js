@@ -8,6 +8,7 @@ import { handQuat, setWorldQuat, twoBoneIKPole } from './characters/commandos_a/
 import { skinnedMinY, visitSkin } from './characters/skin-min.js';
 import { dominantJoint } from './body-kit.js';
 import { GAIT } from './carry-gait.js';
+import { spreadFingers } from './raft-grip.js';
 import { seatBoots } from './transport-pose.js';
 
 const v = () => new Vector3();
@@ -27,7 +28,7 @@ function local(out, x, y, z) {
 }
 
 const bootFrame = new WeakMap();
-function step(bones, skeleton, side, sign, gait, weight, stride, ground, guard, release, brace = 0) {
+function step(bones, skeleton, side, sign, gait, weight, stride, ground, guard, release, brace, stepBack, rise) {
   const hip = bones['thigh_' + side], knee = bones['calf_' + side], ankle = bones['foot_' + side];
   guard?.touch(hip); guard?.touch(knee); guard?.touch(ankle);
   ankle.getWorldPosition(target);
@@ -57,6 +58,8 @@ function step(bones, skeleton, side, sign, gait, weight, stride, ground, guard, 
   }
   if (ground) point.y += clamp(ground(point.x, point.z) - origin.y, -.18, .18);
   target.lerp(point, stride);
+  if (stepBack) target.addScaledVector(forward, stepBack);
+  if (rise) target.y += rise;
   rotation.setFromAxisAngle(up, .31 * sign).multiply(yaw).multiply(bind);
   ankle.getWorldQuaternion(q).slerp(rotation, stride);
 
@@ -212,20 +215,58 @@ function reachOver(k, l, foot) {
   }
 }
 
+// Each hand seeks purchase on the exposed sleeve, belt or leg. Blend
+// between the three instead of switching targets halfway through a roll.
+const a0 = v(), a1 = v(), centre = v();
+function reachToRoll(g, upper, sign, k, foot) {
+  const amount = pulse(k, .084 + foot * .21, .218 + foot * .14, sign > 0 ? .463 : .556, .66);
+  if (!amount) return;
+  upper.getWorldPosition(guide);
+  guide.addScaledVector(forward, .27);
+  guide.y = origin.y + .18;
+  centre.set(0, 0, 0);
+  let sum = 0;
+  function reach(a, b) {
+    a.getWorldPosition(a0);
+    b.getWorldPosition(a1).sub(a0);
+    const u = clamp(point.subVectors(guide, a0).dot(a1) / Math.max(.001, a1.lengthSq()), 0, 1);
+    a0.addScaledVector(a1, u);
+    const w = 1 / (.044 + guide.distanceToSquared(a0)) ** 2;
+    centre.addScaledVector(a0, w);
+    sum += w;
+  }
+  reach(g.pelvis, g.spine_03);
+  for (const s of ['l', 'r']) {
+    reach(g['upperarm_' + s], g['lowerarm_' + s]);
+    reach(g['lowerarm_' + s], g['hand_' + s]);
+    reach(g['thigh_' + s], g['calf_' + s]);
+    reach(g['calf_' + s], g['foot_' + s]);
+  }
+  centre.multiplyScalar(1 / sum).sub(origin);
+  // Follow the outer sleeve around the helmet. Reaching straight
+  // across the crown jams the wrist up under the carrier's own peak.
+  (g.Head || g.spine_03).getWorldPosition(point).sub(origin);
+  const edge = pulse(sign * point.dot(left), -.18, .012, .255, .519);
+  const x = clamp(centre.dot(left) * sign, .172 + .103 * edge, .53);
+  const z = clamp(centre.dot(forward) - .105, .26, .76);
+  target.lerp(local(point, x * sign, .332, z), amount);
+}
+
 // Transfer from shin or belt to the sleeve. Preserve some elbow flex
 // through the reach, especially at the crest of the turn.
-function bearOnCoat(c, g, side, k, foot, upper, elbow, wrist) {
+function bearOnCoat(c, g, side, k, foot, upper, elbow, wrist, supine) {
   const l = side === 'l';
   const bear = pulse(k, .075 + (l ? .14 : .255) * foot, .189 + (l ? .125 : .22) * foot, .68, .775);
   if (!bear) return;
-  normal.copy(forward).multiplyScalar(-.56).setY(1).normalize();
-  const push = restGrip(c, g, side) + .012 + .013 * pulse(k, .262, .32, .45, .509);
-  const reach = .216 * (1 - foot * (1 - ramp(k, .289, .38)));
+  normal.copy(forward).multiplyScalar(-.56 + (supine ? .48 * pulse(k, .084, .218, l ? .45 : .556, .66) : 0)).setY(1).normalize();
+  const push = restGrip(c, g, side) + .012 + .013 * pulse(k, .262, .32, .45, .509)
+    + (supine ? .047 * pulse(k, .06, .14, .17, .208) - .005 * pulse(k, .242, .29, .416, .493) : 0);
+  const reach = (supine ? .28 : .216) * (1 - foot * (1 - ramp(k, .289, .38)));
   // Give the outside wrist a head start on the returning hand. If
   // the two gloves only meet at the top, projection alone pops the
   // carrier's hand off the belt in a single tick.
   wrist.getWorldPosition(target);
-  const gather = l ? pulse(k, .44, .527, .535, .595) : 0;
+  const gather = !l ? 0 : supine ? .5 * pulse(k, .491, .55, .563, .618) : pulse(k, .44, .527, .535, .595);
   const high = (origin.y + .441 + .226 * gather - target.y) / normal.y;
   const press = gather ? Math.max(push, high) : push;
   target.addScaledVector(normal, bear * clamp(press, -reach, .23));
@@ -247,6 +288,7 @@ function grasp(carrier, load, side, sign, st, weight, contact, spread, guard, ro
   const foot = load._tp?.cap?.feet?.[side];
   const amount = foot?.amt || 0;
   if (roll) reachOver(k, side === 'l', amount);
+  if (roll && load._tp.cap.arms.supine) reachToRoll(g.bones, upper, sign, k, amount);
 
   // Start with the palm length and a thumb-in hook over the shoulder. Close the final gap against
   // the posed sleeve below. Both passes rotate the bones without changing segment lengths.
@@ -277,6 +319,8 @@ function grasp(carrier, load, side, sign, st, weight, contact, spread, guard, ro
   elbow.getWorldPosition(pole).lerp(point, weight);
   if (grab) {
     const flare = roll ? .169 * pulse(k, .407, .592, .694, .762) : 0;
+    if (roll && !l && load._tp.cap.arms.supine)
+      target.addScaledVector(left, -.05 * pulse(k, .016, .06, .08, .13));
     pole.addScaledVector(left, sign * (.091 * (1 - ramp(k, .071, .142)) + flare));
   }
   twoBoneIKPole(upper, elbow, wrist, target, pole);
@@ -285,6 +329,10 @@ function grasp(carrier, load, side, sign, st, weight, contact, spread, guard, ro
   const grip = handQuat(bones, side, sign, fingers, palm);
   setWorldQuat(wrist, wrist.getWorldQuaternion(q).slerp(grip, weight));
 
+  if (roll && load._tp.cap.arms.supine) {
+    const press = pulse(k, .072, .199, .474, .63);
+    spreadFingers(carrier, bones, side, pulse(k, .035, .12, .565, .75), fingers, palm, .15 * press, .59);
+  }
   if (grab && !contact && !load.unit?.downed) {
     const pull = amount * pulse(k, roll ? .063 : .104, roll ? .116 : .176, l ? .303 : .259, l ? .398 : .315);
     if (pull) {
@@ -301,7 +349,7 @@ function grasp(carrier, load, side, sign, st, weight, contact, spread, guard, ro
       }
     }
   }
-  if (roll) bearOnCoat(c, g, side, k, amount, upper, elbow, wrist);
+  if (roll) bearOnCoat(c, g, side, k, amount, upper, elbow, wrist, load._tp.cap.arms.supine);
   if (!contact) return;
   // The contact plane turns with the sleeve. Use its slope close to the
   // shoulder so a flared cuff near the elbow cannot push the hand away.
@@ -335,17 +383,27 @@ export function braceDrag(carrier, load, st, guard) {
 
   const stride = grab ? ramp(k, .5, .90) : drop ? 1 - ramp(k, .816, .98) : weight;
   const gait = hold ? load._gait?.S : null, ground = carrier._lyingGround?.();
-  step(c.bones, skeleton, 'l', 1, gait, weight, stride, ground, guard, drop ? k : 0);
-  const roll = grab && load._tp?.cap?.arms?.faceDown;
+  const room = grab && carrier._towRoom || 0;
+  const back = grab && carrier._towStart || 0;
+  const approach = grab && carrier._grabStep || 0;
+  if (grab) origin.addScaledVector(forward, -room - approach);
+  const roll = grab && (load._tp?.cap?.arms?.faceDown || load._tp?.cap?.arms?.supine);
   const brace = roll ? pulse(k, .04, .257, .47, .645) : 0;
-  step(c.bones, skeleton, 'r', -1, gait, weight, stride, ground, guard, drop ? k : 0, brace);
+  const lead = back ? ramp(k, .493, .67) : 1;
+  const trail = back ? ramp(k, .65, .785) : 1;
+  const toe = .085 * ramp(approach, 0, .13) * ramp(back, .35, .435) * pulse(k, .005, .086, .23, .35);
+  step(c.bones, skeleton, 'l', 1, gait, weight, stride, ground, guard, drop ? k : 0, 0,
+    room - back * (1 - lead) - toe, .16 * back * Math.sin(Math.PI * lead));
+  step(c.bones, skeleton, 'r', -1, gait, weight, stride, ground, guard, drop ? k : 0, brace,
+    room - back * (1 - trail), .12 * back * Math.sin(Math.PI * trail));
   if (ground) seatBoots(carrier, guard);
 
   if (roll) {
     const press = pulse(k, .035, .198, .46, .55);
     const reach = 1 - .39 * (load._tp.cap.feet?.l?.amt || 0);
-    tilt(c.bones.spine_01, left, .126 * press * reach, guard);
-    tilt(c.bones.neck_01, left, -.186 * press * reach, guard);
+    const lean = load._tp.cap.arms.supine ? .151 : 0;
+    tilt(c.bones.spine_01, left, (.126 + lean) * press * reach, guard);
+    tilt(c.bones.neck_01, left, -(.186 + .8 * lean) * press * reach, guard);
   }
   // Look past the helmet, lead with the trailing shoulder and let the load's chin fall forward.
   const look = grab ? ramp(k, .47, .688) : drop ? 1 - ramp(k, .473, .684) : weight;
@@ -372,6 +430,12 @@ export function braceDrag(carrier, load, st, guard) {
   tilt(g.bones.upperarm_r, forward, -.277 * spread, load._guard);
   tilt(g.bones.upperarm_l, up, .089 * support + .155 * spread, load._guard);
   tilt(g.bones.upperarm_r, up, -.032 * support - .20 * spread, load._guard);
+  if (support && load.unit?.alive === false && g._kit) {
+    for (const item of g._kit.extras) {
+      if (item.name === 'Pack mess_tin') tilt(g.bones.upperarm_r, forward, -.088 * support, load._guard);
+      if (item.name === 'Pack shovel') tilt(g.bones.upperarm_l, forward, .066 * support, load._guard);
+    }
+  }
   const contact = drop && load.unit?.downed ? support * (1 - ramp(k, .05, .097)) : support;
   grasp(carrier, load, 'l', 1, st, weight, contact, spread, guard, roll);
   grasp(carrier, load, 'r', -1, st, weight, contact, spread, guard, roll);

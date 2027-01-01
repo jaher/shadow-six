@@ -392,6 +392,8 @@ export function captureStart(model) {
     const arms = rig.cap.arms = {};
     if (model.clip === 'dead_prone' && B.upperarm_l && B.upperarm_r &&
       wpos(B.upperarm_l).sub(wpos(B.upperarm_r)).dot(f.clone().cross(Y)) > .2) arms.faceDown = true;
+    arms.supine = !model.unit?.alive && model.clip === 'dead' && B.upperarm_l && B.upperarm_r &&
+      wpos(B.upperarm_l).sub(wpos(B.upperarm_r)).dot(f.clone().cross(Y)) < -.16;
     // Test the toe path of the carrier's lead boot in the standing
     // frame. Keep this bearing fixed as the ankles roll out of its way.
     const lift = model.unit?.pendingLift;
@@ -400,7 +402,10 @@ export function captureStart(model) {
     // lateral position before the roll. Re-sorting mid-turn swaps wrists.
     if (lift?.mode === 'drag' && root && B.foot_l && B.foot_r) {
       const feet = rig.cap.feet = {};
+      const extra = arms.supine ? shortGrab(lift.by, model.unit) : 0;
+      if (arms.supine && B.Head) arms.far = smooth((root.worldToLocal(wpos(B.Head)).z + extra - .82) / .59);
       const l = root.worldToLocal(wpos(B.foot_l)), r = root.worldToLocal(wpos(B.foot_r));
+      l.z += extra; r.z += extra;
       for (const side of ['l', 'r']) {
         const leg = (side === 'l') === (l.x > r.x) ? 'l' : 'r';
         const p = leg === 'l' ? l : r;
@@ -527,6 +532,8 @@ function shoulderPass(model, st, guard) {
     const feet = st.kind === 'grab' && model._tp.cap?.feet;
     const pull = feet ? .036 - .166 * Math.max(feet.l.amt, feet.r.amt) : -.13;
     move(0, 0, pull * hump(.27, .345, .49, .58));
+    const far = feet && model._tp.cap.arms?.far;
+    if (far) move(0, 0, -.21 * far * hump(.195, .29, .425, .58));
     if (st.kind === 'grab') move(0, 0, .172 * hump(.514, .653, .784, .925));
   }
   if (st.kind === 'release') {
@@ -702,6 +709,16 @@ export function poseTransported(model, st, guard = null) {
     _q.copy(B.q).premultiply(_qr.setFromAxisAngle(Y, yaw)).slerp(C.q, u)
       .premultiply(_qr.setFromAxisAngle(Y, yaw * (u - 1)));
   }
+  // A pickup from inside arm's reach steps back to make space. Shift
+  // the turn keys into that moving frame, leaving the captured end of
+  // the curve alone until the hands have actually taken hold.
+  const back = st.kind === 'grab' && st.carrier.model?._grabStep;
+  if (back && i > 0) {
+    // Sum the Catmull-Rom weights of the two 'from' keys.
+    const captured = -.5 * u * (1 - u) ** 2 + (i === 1 ? 1 + u2 * (1.5 * u - 2.5) : 0);
+    _b.set(0, 0, 1).applyQuaternion(st.carrier.model.root.getWorldQuaternion(_qr));
+    _a.addScaledVector(_b, captured * shortGrab(st.carrier, model.unit) - back);
+  }
   setBody(model, _a, _q, pl, rp);
   shoulderPass(model, st, guard);
   if (st.kind === 'lift' && rig.cap?.step) shortStep(st, rig.cap.step);
@@ -859,18 +876,101 @@ function sole(model, side, ground, plant, guard, height = model.unit?.y || 0, se
 const planted = new Set(['drag_grab', 'drag_idle', 'carry_idle', 'drag_to_shoulder',
   'shoulder_to_drag', 'lift_to_shoulder', 'put_down', 'drag_release']);
 
+function shortGrab(u, g) {
+  return clamp(CONFIG.abilities.hand.reach - .01 - Math.hypot(u.x - g.x, u.z - g.z), 0, .67);
+}
+
+// A standing fall places the pelvis about half a metre behind its
+// original mark. Make room for the head and outstretched arms before
+// planting a knee. Only move the drawing, and never across a wall or lip.
+function standClear(model, guard) {
+  const u = model.unit, world = u.world, mark = u.pendingTransport;
+  const lift = mark?.pendingLift;
+  const approach = u.pendingAbility?.def?.id === 'drag';
+  model._towRoom = model._towStart = model._grabStep = 0;
+  if (!world?.house?.dragBodies || u.vehicle || u._ladder || u._climb || u.carrying || u.stance !== 'stand' ||
+      (lift ? lift.mode !== 'drag' : model.anim !== 'idle' && !(approach && model.anim === 'walk'))) return false;
+  const B = model.real.inner?.bones;
+  if (!B?.pelvis) return false;
+  let room = 0, extra = 0, dx, dz, phase;
+  for (const g of mark ? [mark] : world.enemies || []) {
+    if (g.alive || g.state !== 'dead' || g.hiddenBody || g.carriedBy || g.vehicle ||
+        Math.abs(g.y - u.y) > .27 || g.deathTime == null) continue;
+    const a = u.x - g.x, b = u.z - g.z, rr = a * a + b * b;
+    if (rr >= 3.61 || rr < .01) continue;
+    // At mid-grab the load switches to being_dragged. Keep using its
+    // captured orientation until both feet finish recovering.
+    if (g.model?.clip !== 'dead' && (lift ? !g.model?._tp?.cap?.arms?.supine : g.model?.clip !== 'die')) continue;
+    const gap = Math.sqrt(rr);
+    // Walking past a body or turning away from it must never warp the
+    // walk cycle. Only the man watching the fall gives ground.
+    const facing = -(a * Math.cos(u.heading) + b * Math.sin(u.heading)) / gap;
+    const watch = lift || approach ? 1 : smooth((facing - .55) / .36) * smooth((gap - .16) / .45);
+    if (!watch) continue;
+    const along = -(a * Math.cos(g.heading) + b * Math.sin(g.heading)) / gap;
+    const t = (world.time - g.deathTime - .406) / .504;
+    // The order can finish a short step as the carrier kneels.
+    // Let the foot give up that distance rather than kick the helmet.
+    const under = shortGrab(u, g);
+    const close = clamp(1.271 - gap - under, 0, .1) * (lift ? 1 - smooth((lift.t / lift.dur - .191) / .103) : 1);
+    const back = (.34 + (.11 + close) * smooth((along - .69) / .24)) * smooth((1.33 - gap - under + .55 * along) / .39);
+    const weight = watch * smooth(t);
+    if ((back + under) * weight > room + extra) {
+      room = back * weight;
+      extra = under * weight;
+      dx = a / gap; dz = b / gap; phase = t;
+    }
+  }
+  if (!(room + extra)) return false;
+  const shift = lift ? room * (1 - smooth((lift.t / lift.dur - .414) / .32)) : room;
+  if (lift && lift.t > lift.dur * .785) return false;
+  const ground = walkingGround(world), tx = u.x + (room + extra) * dx, tz = u.z + (room + extra) * dz;
+  if (!ground || Math.abs(ground.call(world, tx, tz) - ground.call(world, u.x, u.z)) > .14 ||
+      world.grid?.walkableLine?.(u.x, u.z, tx, tz, u.pathQuery?.()) === false) return false;
+  const stepBack = lift ? extra * (1 - smooth((lift.t / lift.dur - .471) / .31)) : extra;
+  model._grabStep = stepBack;
+  model._towRoom = shift;
+  model._towStart = room;
+  const pelvis = B.pelvis;
+  guard.touch(pelvis);
+  pelvis.getWorldPosition(_a);
+  _a.x += (shift + stepBack) * dx; _a.z += (shift + stepBack) * dz;
+  // Step away on the trailing boot first. Sink the hips slightly so
+  // the other leg still reaches the ground while it takes the weight.
+  const span = !lift && phase < 1 && model.anim === 'idle' ? (room + extra) / smooth(phase) : 0;
+  if (span) _a.y -= span * .109 * Math.sin(Math.PI * phase);
+  pelvis.position.copy(pelvis.parent.worldToLocal(_a));
+  pelvis.updateMatrixWorld(true);
+  if (span) {
+    for (const s of ['r', 'l']) {
+      const hip = B['thigh_' + s], knee = B['calf_' + s], boot = B['foot_' + s];
+      if (!hip || !knee || !boot) continue;
+      const f = smooth(2 * phase - (s === 'l' ? 1 : 0));
+      const step = span * f - room - extra;
+      boot.getWorldPosition(_soleTarget);
+      _soleTarget.x += step * dx; _soleTarget.z += step * dz;
+      _soleTarget.y += .053 * Math.sin(Math.PI * f) * span / .34;
+      guard.touch(hip); guard.touch(knee); guard.touch(boot);
+      seatAnkle(hip, knee, boot, _soleTarget);
+    }
+  }
+  return true;
+}
+
 export function braceCarrier(model, dt, guard) {
   const u = model.unit;
   if (!u?.alive) return false;
-  const work = planted.has(model.clip);
+  const room = standClear(model, guard);
+  const work = planted.has(model.clip) || room;
   if (work) model._afterBrace = .17;
   else if (model._afterBrace > 0 && model.clip === 'idle') model._afterBrace -= dt;
   else { if (model._afterBrace) model._afterBrace = 0; return false; }
   const ground = walkingGround(u.world);
   if (!ground || u._ladder || u._climb || u.vehicle) return false;
   model.root.updateWorldMatrix(true, true);
-  const l = sole(model, 'l', ground, work, guard);
-  return sole(model, 'r', ground, work, guard) || l;
+  const plant = planted.has(model.clip);
+  const l = sole(model, 'l', ground, plant, guard);
+  return sole(model, 'r', ground, plant, guard) || l || room;
 }
 
 const _H = new Vector3(), _K = new Vector3(), _F = new Vector3();
@@ -1085,6 +1185,7 @@ function tuckRoll(model, st, arms, guard) {
     }
     const y = clamp(Math.max(slope, (1 - ease) * cap.y + ease * lower), -.975, .945);
     let a = cap.yaw * (1 - ease) + angle * ease;
+    if (arms?.supine && !lift && left) a += (upper ? .236 : .16) * smooth((k - .255) / .21) * smooth((.818 - k) / .10);
     if (slung && !left && upper) a += .15 * smooth((k - .175) / .095) * smooth((.41 - k) / .06);
     if (slung && !left && !upper) {
       // Unwrap over the outside of the shoulder, never across the neck.

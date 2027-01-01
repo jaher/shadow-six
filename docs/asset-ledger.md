@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–107 • 26 December 2026 to 1 January 2027
+## Passes 27–108 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1240,6 +1240,41 @@ Open at 136 in both builds, the green selection ring projects onto empty masonry
 | --- | --- | --- | --- |
 | Pass 106 | 3/3/5/2/6/3/—/—/—/2/4/4/3/3 | 3.5/4/5/3.5/5.5/3/1/2/—/2/4/4.5/4/3 | 3/3/4/2/5/3/—/2/—/2/4/3/3/3 |
 | Refit | 5/6/5/6/6/6/3/3/—/5/6/7/—/6 | 5/6/5.5/5.5/6/5.5/5/4.5/—/6/7/6/—/6 | 5/6/5/5.5/5/5/4/4/—/5/6/6/3/6 |
+
+### Taking hold after a standing fall • pass 108
+
+A standing fall in M00 exposed a different failure from the face-down roll in pass 98. The arm came to rest behind the head, in the space where the helper planted his lead foot. With the camera beside the hangar, the right elbow and left ankle centres were just 46.5 mm apart at frame 32. At the same tick they now have 617.3 mm of separation. The previous handoff could also move a wrist half a metre in one frame.
+
+- **Reference.** Compare [casualty recovery training](https://www.dvidshub.net/image/10158305/soldiers-demonstrate-casualty-recovery-techniques), the [grip](materials/sources/field-drag93.json) and the [turn](materials/sources/roll98.json). Reused both Higgsfield studies, 0 new credits.
+- **Decision.** Reject a trial that slid the landed body aside. Keep the physics placement and carry the arm angles from the fall into the first resting pose. Step out of the path of the shoulders where the surface and clearance allow. Take up the distance in two steps. Seek support on the actual limbs, open the trigger hand, leave room for the cap peak, and give a shovel or mess tin more elbow room. Test the close start separately. The original prone roll keeps its own timing.
+- **Handoff.** The unmodified front knife test rejected the first version. The guard's right wrist moved 59 mm in a frame after moving 30 mm. Start easing when the attacker pushes him away and let the elbows open over 685 ms. The wrist moves 44 mm at release. Maximum movement across the tracked joints through the fall drops from 136 to 100 mm per tick against the uncorrected death clip. See `graphics-proof/pickup/withdrawal.jpg`.
+- **Screen.** Local `graphics-proof/shadow-six-108-pickup.html` links the 15.13 s comparison in `zoom-clips/shadow-six-108-pickup.mp4`. Both sides show every 60 Hz tick at half speed. 1,418 paired frames with identical camera matrices, initial placement and orders across 13 sequences, including diagnostic angles. A wide M11 camera hit rock. Inspect the knee and overhead views there. See `graphics-proof/pickup/{boot,contacts,front,settle,later,reaching}.jpg` and `comparison.csv`. The browser verified 70 distinct character GLBs, 29,277,726 bytes. No model download added.
+- **Method.** Skinned triangle tests for arm crossings against the other person and selected parts of the wearer's body and gear. Include the lead boot, bent knee, cuffs and packs, plus helmet checks. Each row counts a pose once if any tested patches cross. The broader checks overlap. These are staged runs on the real rigs. No guarantee about every wall, arbitrary pose or frame between ticks.
+
+| Sample on DGX1 | Poses | 9b35704e flagged | Revised flagged |
+| --- | ---: | ---: | ---: |
+| 99 guard outfits × Beret and Spy, 225° | 6,138 | 500 | 0 |
+| Beret in 5° increments, ticks 8–84 | 5,544 | 1,256 | 0 |
+| From fall through pickup on 13 approaches | 1,131 | 258 | 0 |
+| All six carriers at 24 bearings | 11,232 | — | 0 |
+| Beret and Spy starting at 83 cm | 3,696 | — | 0 |
+| Six carriers, two outfits, moving tow and release | 2,472 | — | 0 |
+
+Low, same knee camera, median warmed render with pixel readback at tick 32. The additional work is temporary skin sampling under the palms. At tick 112 across the M00 Chromium cameras, 9.1 → 9.2 ms. E05 uses the Fold layout on DGX1. Physical phone timing remains open.
+
+| Setup | ms before → after | Calls | Triangles | Texture estimate |
+| --- | --- | ---: | ---: | ---: |
+| M00 Chromium | 10.2 → 12.6 | 295 | 1.23 M | 174 MiB |
+| M00 Firefox | 14 → 17 | 296 | 1.23 M | 174 MiB |
+| M11 slope Chromium | 7.9 → 8.4 | 109 | 1.32 M | 269 MiB |
+| E05 Fold layout | 7.6 → 7.8 | 131 | 1.13 M | 244 MiB |
+
+[Council](../AGENTS.md#overnight-hyperrealism-council-loop). Movement reviewed the stance before the final finger change. Graphics and Direction reviewed the final evidence. The guard still turns too freely during the hand transfer. Improve the pressure at the fingertips and the pull on the cloth, and reduce the two skin queries. Dashes mark missing evidence.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| Control | — | 3.5/4.5/4.5/4.5/4/—/2.5/2/—/2.5/4/4.5/—/3 | — |
+| Pickup | 4/5/5/5/4/3/5/4/—/5/7/5/7/5 | 3.5/4.5/4.5/4.5/4/—/5/4.5/—/4.5/5.5/4.5/—/4.5 | 4/5/4/4/4/—/5/5/—/5/6/5/5/5 |
 
 ### Open field reviews • 29 December
 

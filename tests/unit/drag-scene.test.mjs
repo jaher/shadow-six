@@ -10,7 +10,7 @@ if (process.argv[2] === '--carry-scene') {
   register('./resolve-hooks.mjs', import.meta.url);
   await check();
 } else {
-  test('M00 shoulders and lowers a prone guard and a fallen teammate through the drag and direct lift paths', () => {
+  test('M00 drags and lowers guards and teammates after standing and prone falls', () => {
     execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--carry-scene'], { stdio: ['ignore', 'pipe', 'pipe'] });
   });
 }
@@ -44,8 +44,9 @@ async function check() {
   };
   const library = await loadCharacterLibrary({ groups: ['commandos', 'enemies', 'guests'] });
   await prepareCharacters(def);
-  async function pair(teammate, downed = false, role = 'greenberet', heading = Math.PI) {
-    const commandos = [{ role, x: 48.91, z: 38, heading: Math.PI }];
+  async function pair(teammate, downed = false, role = 'greenberet', heading = Math.PI, standing = false, gap = 1.264) {
+    const x = 47.646 + gap;
+    const commandos = [{ role, x, z: 38, heading: Math.PI }];
     if (teammate) commandos.push({ role: 'sniper', x: 48.5, z: 38, heading: Math.PI });
     const enemies = teammate ? [] : [def.enemies.find(e => e.id === 'guard_fuel')];
     const sim = makeSim({ id: def.id, commandos, enemies }, { brains: false });
@@ -58,10 +59,22 @@ async function check() {
     w.physics = await createPhysics(w);
     g.setPosition(47.646, 38, heading);
     if (downed) g.takeDamage(g.hp, null, 'shot');
-    else g.die('knife', c, { prone: true, fall: 0 });
-    sim.run(130 / 60);
-    g.setPosition(47.646, 38, heading);
-    c.setPosition(48.91, 38, Math.PI);
+    else g.die('knife', c, standing ? undefined : { prone: true, fall: 0 });
+    if (standing) {
+      const wrist = g.model.real.inner.bones.hand_l, last = new Vector3(), pos = new Vector3();
+      for (let tick = 0; tick < 170; tick++) {
+        c.savePrev(); g.savePrev();
+        sim.step();
+        draw(1 / 60, 400);
+        wrist.getWorldPosition(pos);
+        if (tick >= 68 && tick <= 82) assert.ok(pos.distanceTo(last) < .10, 'wrist popped at ' + tick);
+        last.copy(pos);
+      }
+    } else {
+      sim.run(130 / 60);
+      g.setPosition(47.646, 38, heading);
+    }
+    c.setPosition(x, 38, Math.PI);
     function draw(dt, size) {
       charactersFrame(false, size, 864);
       for (const o of [c, g]) {
@@ -394,6 +407,36 @@ async function check() {
       else { part.boundsTree.refit(); part.boundsTree.getBoundingBox(part.boundingBox); }
       return part.boundsTree;
     };
+  }
+  // A standing fall can settle face up with both wrists behind the
+  // head, unlike the authored prone pose. Keep Rapier's real landing
+  // point. A teleport before grabbing would conceal the boot crossing.
+  const pickups = [['spy', 180], ['greenberet', 225], ['diver', 135], ['greenberet', 195, .83]];
+  for (const [role, bearing, gap] of pickups) {
+    const { c, g, sim, draw } = await pair(false, false, role, bearing * Math.PI / 180, true, gap);
+    const a = c.model.real.inner.parts.LOD0, b = g.model.real.inner.parts.LOD0;
+    const arms = /^(upperarm|lowerarm|hand|index|middle|pinky|ring|thumb)_/;
+    const load = skinPatch(b, arms), hands = skinPatch(a, arms);
+    const legs = skinPatch(a, /^(thigh|calf|foot|ball)_/);
+    const coat = skinPatch(a, /^(spine|pelvis)/), head = skinPatch(b, /^(Head|neck)/);
+    const hits = (l, r) => l.bvhcast(r, identity, { intersectsTriangles: (x, y) => x.intersectsTriangle(y) });
+    for (let tick = 0; tick <= 78; tick++) {
+      if (tick === 9) assert.ok(c.issue({ type: 'ability', id: 'drag', target: g }));
+      c.savePrev(); g.savePrev();
+      sim.step();
+      draw(1 / 60, 400);
+      if (tick < 8 || tick % 2) continue;
+      const label = role + ' face up at ' + tick;
+      const sleeves = load();
+      assert.ok(!hits(legs(), sleeves), label + ' knee or boot through arm');
+      assert.ok(!hits(hands(), sleeves), label + ' crossed arms');
+      const helmet = head();
+      assert.ok(!hits(coat(), helmet), label + ' helmet in coat');
+      assert.ok(!hits(legs(), helmet), label + ' boot through helmet');
+    }
+    assert.equal(c.carryMode, 'drag');
+    sim.world.physics.dispose();
+    c.model.dispose(); g.model.dispose();
   }
   for (const role of ['greenberet', 'spy']) {
     const { c, g, sim, draw } = await pair(false, false, role);

@@ -280,14 +280,54 @@ export function settlePull(model) {
 }
 
 
-// When the prone fall is taken over by the ragdoll, the upper arm can
-// sweep its own cuff into a thigh or the cheek. Set the horizontal
-// bearings before laying the elbow and hand on the actual ground.
-function openProne(B, writer, amount) {
+// A backward fall used to leave both hands above the head, across
+// the boots of anyone arriving to drag the man. Let the arms settle
+// at different angles beside the flanks. Share the horizontal limits
+// with the floor solve so a takeover cannot fling a wrist back up.
+const opening = { l: [1.018, .81], r: [.79, .58] };
+const side = new Vector3(), back = new Vector3(), chest = new Vector3();
+export function fallingArms(model, guard) {
+  const u = model.unit;
+  if (!u || u.alive || u.deathTime == null || u.carryDrop || u.vehicle ||
+      (model.clip !== 'die' && model.clip !== 'dead')) return false;
+  // Ease from the start of the push away from the attacker (see
+  // victimBody in knife-kill.js). Starting late put the fastest part
+  // of the wrist swing right at the handoff to the free fall.
+  const t = (u.world.time - u.deathTime - .28) / .685;
+  const B = model.real.inner?.bones;
+  if (t <= 0 || !B?.pelvis || !B.upperarm_l || !B.upperarm_r) return false;
+  const w = t >= 1 ? 1 : t * t * (3 - 2 * t);
+  B.upperarm_l.getWorldPosition(_a);
+  B.upperarm_r.getWorldPosition(_b);
+  side.subVectors(_a, _b).normalize();
+  B.pelvis.getWorldPosition(back).sub(_a.lerp(_b, .5)).projectOnPlane(side).normalize();
+  chest.crossVectors(back, side);
+  function swing(b, tip, angle, pitch) {
+    if (!b || !tip) return;
+    tip.getWorldPosition(_d0).sub(b.getWorldPosition(_a)).normalize();
+    _d1.copy(back).multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle)).addScaledVector(chest, pitch).normalize();
+    _qt.identity().slerp(_qi.setFromUnitVectors(_d0, _d1), w);
+    guard.touch(b);
+    b.parent.getWorldQuaternion(_pq);
+    b.quaternion.premultiply(_qi.copy(_pq).invert().multiply(_qt).multiply(_pq));
+    b.updateMatrixWorld(true);
+  }
+  for (const s of ['l', 'r']) {
+    const sign = s === 'l' ? 1 : -1;
+    swing(B['upperarm_' + s], B['lowerarm_' + s], sign * opening[s][0], -.04);
+    swing(B['lowerarm_' + s], B['hand_' + s], sign * opening[s][1], -.049);
+  }
+  return true;
+}
+
+// The prone roll needs an open elbow. Lying face up, keep the arms
+// below shoulder level. Only then seat the sleeves on the ground.
+function relaxArms(B, writer, amount, prone) {
   if (!B.pelvis || !B.spine_03 || !B.upperarm_l || !B.upperarm_r) return false;
   const at = b => b.getWorldPosition(new Vector3());
   const down = at(B.pelvis).sub(at(B.spine_03)).setY(0).normalize();
   const out = down.clone().cross(_up);
+  if (!prone) out.negate();
   if (at(B.upperarm_l).sub(at(B.upperarm_r)).dot(out) < .2) return false;
   let moved = false;
   function yaw(bone, end, sign, upper) {
@@ -296,10 +336,13 @@ function openProne(B, writer, amount) {
     if (v.lengthSq() < .0001) return;
     const angle = Math.atan2(sign * v.dot(out), v.dot(down));
     const t = angle < -Math.PI / 2 ? angle + 2 * Math.PI : angle;
-    const aim = upper ? Math.max(.806, Math.min(t, 2.06)) : Math.max(.29, Math.min(t, 2.99));
+    const limit = opening[sign > 0 ? 'l' : 'r'];
+    const aim = prone
+      ? upper ? Math.max(.806, Math.min(t, 2.06)) : Math.max(.29, Math.min(t, 2.99))
+      : Math.min(limit[upper ? 0 : 1], Math.max(upper ? .51 : .35, t));
     if (aim === t) return;
     bone.parent.getWorldQuaternion(_pq);
-    _qt.setFromAxisAngle(_up, amount * sign * (t - aim));
+    _qt.setFromAxisAngle(_up, amount * (prone ? sign : -sign) * (t - aim));
     writer?.before(bone);
     bone.quaternion.premultiply(_qi.copy(_pq).invert().multiply(_qt).multiply(_pq));
     writer?.after(bone);
@@ -362,7 +405,9 @@ export function restOnGround(model, ground, writer = null, log = null, pull = 1,
   // the trunk's axis (a limb lying across the body is not pushed down through it)
   const neck = B.neck_01 || B.spine_03;
   B.pelvis.getWorldPosition(_a); (neck || B.pelvis).getWorldPosition(_b);
-  if (!support && model.clip === 'dead_prone' && model._rdLast?.mode !== 'blast' && openProne(B, writer, air)) {
+  const prone = model.clip === 'dead_prone';
+  if (!support && (prone || model.clip === 'dead') &&
+      model._rdLast?.mode !== 'blast' && relaxArms(B, writer, air, prone)) {
     K = skinMatrices(mesh, K);
     turns++;
   }

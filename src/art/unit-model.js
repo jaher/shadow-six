@@ -45,7 +45,7 @@ import { releaseWeapon, checkStock } from './fallen-weapon.js';
 import { restoreStock, recoverStock, disposeStock, slungStock } from './stock-recovery.js';
 import { releasePack, restPack } from './pack-ground.js';
 import { restCaptive, lowerCaptive, afterCarry, clearRoll } from './captive-rest.js';
-import { restOnGround, settlePull, corpseGround, warmCorpse, CORPSE_BONES } from './corpse-ground.js';
+import { fallingArms, restOnGround, settlePull, corpseGround, warmCorpse, CORPSE_BONES } from './corpse-ground.js';
 import { turnStep } from './turn-step.js';
 import { stairGait, stairGround, stairStep, rampGround, shelfGait, curbGait } from './stair-gait.js';
 import { ladderClimb, ladderEndShift } from './ladder-climb.js';
@@ -468,6 +468,7 @@ export class UnitModel {
     this.pawFalls = undefined; this._actId = undefined; this._preKnife = undefined; this._knifeShow = undefined;
     this._handsFull = undefined; this._br = undefined; this._wet = undefined; this._raftHandErr = undefined;
     this._finalDrop = undefined;
+    this._towRoom = this._towStart = this._grabStep = 0;
     this._trg = undefined; this._rdFrom = undefined; this._rdBase = undefined; this._rdBaseKey = undefined;
     this._rdLast = undefined; this._cgWorld = undefined; this._cgWorldGY = undefined; this._cgGround = undefined;
     this._cgBones = undefined; this._cgSigArr = undefined; this._cgLat = undefined; this._cgK = undefined;
@@ -941,6 +942,8 @@ export class UnitModel {
     if (R.inner && !this.dog && !tst && !this._rdLast && u?.world?.grid?.flights?.size) stepped = railArms(this, this._guard) || stepped;
     // the Marine swimming / diving: the procedural water poses (art/swim-pose.js)
     if (R.inner && this.swimmer && !tst && !this._rdLast) stepped = swimFrame(this, dt, this._guard) || stepped;
+    if (R.inner && !this.dog && !tst && !this._rdLast && !fitted && !contact)
+      stepped = fallingArms(this, this._guard) || stepped;
     // no ragdoll (physics off / failed): the settled death clip, laid on the drawn ground as it eases in after the fall
     // (with physics a settle ragdoll always follows — after the fall, after a put-down — and lays the body down itself)
     if (R.inner && !this.dog && !tst && !this._rdLast && u && u.alive === false && u.state === 'dead' && this.anim === 'dead' && !u.vehicle && !fitted
@@ -1009,7 +1012,11 @@ export class UnitModel {
     // If the first draw is after a checkpoint skip, the fall can
     // already be over. Never replay the upright pose at render time.
     const begin = rec.t0 ?? now;
-    this._rdFrom = rec.live && now - begin < SETTLE_EASE ? { pose: capturePose(this), t: begin } : null;
+    this._rdFrom = null;
+    if (rec.live && now - begin < SETTLE_EASE) {
+      fallingArms(this, this._guard);
+      this._rdFrom = { pose: capturePose(this), t: begin };
+    }
     if (this._blend) this._endBlendOut();
     this._rdBase = base; this._rdBaseKey = key;
   }
