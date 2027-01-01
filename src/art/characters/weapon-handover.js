@@ -81,10 +81,14 @@ export function weaponHandover(h, dt) {
       ? (key === 'pg:r' ? 1 : -1) : 0;
     st.t = 0;
     const packed = hasRifleSling(h.info?.id);
-    st.sling = !packed || st.pass && h._lowKnee ? 0 : st.lp === h.bones.spine_03 ? 1 : w.parent === h.bones.spine_03 ? -1 : 0;
+    // The Marine has a back mount but no rifle pack. Only the crawl
+    // change lifts the harpoon off this socket by the fore-end.
+    const handle = st.fitting && (key === 'pg:r' || st.key === 'pg:r');
+    const mounted = packed || (handle && h.weaponName === 'harpoon_gun');
+    st.sling = !mounted || st.pass && h._lowKnee ? 0 : st.lp === h.bones.spine_03 ? 1 : w.parent === h.bones.spine_03 ? -1 : 0;
     // Keep the first part of the draw on the moving back. On return
     // put the stock on that same mount before releasing the grip.
-    st.pick = st.fitting && (key === 'pg:r' || st.key === 'pg:r') ? st.sling : 0;
+    st.pick = handle ? st.sling : 0;
     if (st.pick > 0) st.mount = last;
     st.transfer = packed && !st.sling && h._wKey === 'pg:r' && st.key === 'pg:l';
   }
@@ -92,16 +96,19 @@ export function weaponHandover(h, dt) {
   let transfer = 0;
   if (st.from) {
     st.t += dt;
-    if (st.t >= DUR + (st.pick ? REACH : 0)) st.from = null;
+    // Let the harpoon clear the shoulder over the full half-second
+    // descent. Using the shorter gun transfer whips the barrel past his face.
+    const span = st.pick && h.weaponName === 'harpoon_gun' ? .294 : DUR;
+    if (st.t >= span + (st.pick ? REACH : 0)) st.from = null;
     else {
       h.object.updateMatrixWorld(true);                                 // bones are current only after this (rare: blends)
       _inv.copy(h.object.matrixWorld).invert();
       const cur = _m.multiplyMatrices(_inv, w.matrixWorld);            // intended placement, character-root space
       let e = handoverPhase(st), grasp = 0;
       if (st.pick) {
-        const t = st.pick > 0 ? st.t : REACH + DUR - st.t;
+        const t = st.pick > 0 ? st.t : REACH + span - st.t;
         grasp = THREE.MathUtils.smoothstep(t, 0, REACH);
-        e = THREE.MathUtils.smoothstep(t, REACH, REACH + DUR);
+        e = THREE.MathUtils.smoothstep(t, REACH, REACH + span);
         if (st.pick > 0) st.from.multiplyMatrices(_inv, h.bones.spine_03.matrixWorld).multiply(st.mount);
         else e = 1 - e;
       }

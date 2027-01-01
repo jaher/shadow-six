@@ -4060,3 +4060,12 @@ The README still described a fixed camera and listed Lights Out as eight unfinis
 - **Verify.** Visual only. Replayed the original orders with the original objectives, nav and collision. M01, M02, M03, M13 and M19 win in 727.87, 1437.55, 2705.10, 3264.02 and 1667.65 seconds respectively, all at 0/0. DGX1 Firefox and Chromium show the left wrist holding the loop. No hand crossing found in 5,689 sampled poses. The harpoon still rides high.
 - **Release checks.** All 30 solutions and E06 Easy won at 0/0. All 18 navigation snapshots matched. `tools/ci/check.sh` passed on Node 24, all 4154 tests green. No solution or map edits.
 - **Evidence.** Local `~/placement-audit-screenshots/lift103/` holds the paired `harpoon.jpg`, `through.jpg`, `wrist.jpg` and `landed.jpg`. See the same lift on low banks in `waterline.jpg`.
+
+## 2027-01-01 • M16 • The Marine takes his weight on the coping (master)
+
+- **Exit.** Fit the supporting hand, knee and shoulders over both slipways. Draw the harpoon by the fore-end on descent and reverse the handover on rising. Keep prone turns and slope blends stable on a held frame. Give the loaded joints shadows on dry setts over the canal. See [the grip and contact review](asset-ledger.md#weight-across-the-canal-edge--pass-104).
+- **Art.** [Higgsfield reference](materials/sources/canal-support.json), 975.33 credits before and after. No new runtime texture.
+- **Gates.** `ASSET_VERSION` `20270101.08`. Previous c0cdad8f passed [CI](https://github.com/jaher/shadow-six/actions/runs/53132865558) and [Pages](https://github.com/jaher/shadow-six/actions/runs/53132865550).
+- **Verify.** M16 still takes the shallow slips, M15 the Seine steps. The vertical ladders remain available. No collision, order, route or timing changes. M16 wins in 3086.78 seconds, M15 in 685.65, both at 0/0. DGX1 Firefox and Chromium replay the Marine’s canal exit. At 203421 the forearms drop from 186 and 226 mm above the paving to 33 and 16 mm.
+- **Release checks.** All 30 solutions and E06 Easy won at 0/0. All 18 navigation snapshots matched. `tools/ci/check.sh` passed on Node 24, 4156 tests.
+- **Evidence.** Local `~/placement-audit-screenshots/quay104/` holds `fire-anchor.jpg`, `draw.jpg`, `apart.jpg`, `stance.jpg` and matched movement studies. The grip near the cheek, boot swing and sleeve fold remain open.

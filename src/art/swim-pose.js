@@ -31,6 +31,7 @@ import { SEINE_LEVEL, seineFlight, flightHeight } from './m15-seine.js';
 import { CONFIG } from '../config.js';
 import { bedY, clearBed } from './swim-bed.js';
 import { landing } from './m16-slip.js';
+import { supportCrawl } from './bank-support.js';
 
 /** Fallback water level (art/water.js WATER_LEVEL) when the world has no water system (placeholder terrain). */
 const LEVEL0 = -0.1;
@@ -480,7 +481,11 @@ export function swimFrame(model, dt, guard) {
     if (st.noShadow) shadowsOff(model, st, false);
     if (slip && h.bones?.pelvis) {
       guard?.touch(h.bones.pelvis);
-      clearBed(h,w,LEVEL0, u._stanceT > 0 ? .10 : 0);
+      // Leave attacks, dragging and casualty poses to their own contact solvers.
+      const low = !u.currentAction && (h._clipName === 'get_up' ||
+        u.stance === 'crawl' && /^(go_prone|crawl|crawl_idle|prone_turn_[lr])(_unarmed)?$/.test(h._clipName));
+      if (low) supportCrawl(h, w, slip, guard, root.rotation.y);
+      clearBed(h,w,LEVEL0, low ? .17 : u._stanceT > 0 ? .10 : 0);
       return true;
     }
     return false;

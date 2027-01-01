@@ -8,7 +8,7 @@ import { fitGrip } from '../../src/art/field-grip.js';
 // away from either hand. Measure the wrist the near shader will use.
 test('the right hand keeps the fore-end from the pack release to the crawl and back', async () => {
   const rate = Number(process.env.PICKUP_HZ) || 60;
-  await eachCast(['sniper', 'driver', 'driver_burns'], async (actor, id) => {
+  await eachCast(['sniper', 'driver', 'driver_burns', 'marine', 'marine_diver'], async (actor, id) => {
     const h = await actor(id);
     showPortrait(h, id, true);
     const mat = new MeshStandardMaterial();

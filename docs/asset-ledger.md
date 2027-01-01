@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–103 • 26 December 2026 to 1 January 2027
+## Passes 27–104 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1173,6 +1173,23 @@ Open at 136 in both builds, the green selection ring projects onto empty masonry
 | Pass 102 | 5/6/5/7/5/3/5/3/—/6/7/6/—/6 | 5.5/6.5/5.5/6/5/4.5/5.5/4/—/5.5/7/6/—/6 | 5/5.5/5/5.5/5/4.5/5.5/4.5/—/5.5/7/6/—/5.5 |
 | Left loop and following camera | 5/6/5/6/4/—/6/5/—/6/7/6/—/6 | 5/6/5.5/5.5/5/4/6/4.5/—/5.5/6/5.5/—/5.5 | 5/5.5/5/5.5/5/—/5.5/5/—/5.5/6.5/5.5/—/5.5 |
 
+### Weight across the canal edge • pass 104
+
+- **Comparison.** Keep the authored M16 run through S1 and S2. At (50.3, 120.6) the heels extended over the water. A straight slope fit put the forearms 186 and 226 mm off the stone at tick 203421. Drawing a held pose again finished the whole tilt blend in one frame and moved a foot by 158 mm at 203404.
+- **Load.** The [Higgsfield pull study](materials/sources/canal-support.json) separates the supporting knee and hand. Swing the knee outside the elbow. Spread the left fingers, lean onto the palm and ease the chest forward. Use cross sections through the actual skin to tip the pelvis, stop the foot at toe contact or let it trail in water. Darken only the dry side. The chest clearance at 203410 drops from 29 to 4 mm. The forearms at 203421 sit 33 and 16 mm up. No measured joint drift on 127 held redraws.
+- **Rejections.** A dropped root put the knee 68 mm into the setts. A second fit left a stiff heel. The first reversed pull put the muzzle 44 mm through the ground. The diver caught the edge of a fin on the other slip. Keep the finer sleeve, bag and fin samples. Recheck a rise and a descent on both grades.
+- **Harpoon.** Grasp the mounted shaft before swinging forward. Leave out the Thompson roll. Trace 113 frames against the Marine’s skinned triangles in weapon space. Contacts were confined to the right hand and fingers before the grip shader. This does not certify fingertip contact on screen.
+- **Still open.** The right foot moves 174 mm in a tick early in the descent. At 203384 the wrist moves 149 mm. The shaft passes close to his cheek and the elbow fold pinches. The far shin, weak shadow at the fingers and lack of runoff still stand out. Inspect those moments from the water in `draw.jpg` and from the road in `apart.jpg`. The waterline, wakes, vertical ladders and vessel handling have separate checks.
+
+[Council](../AGENTS.md#overnight-hyperrealism-council-loop) on matched M16 Low views. The reviewers did not hear audio. The final visual votes preceded the instrumented runs.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| Pass 103 | 4/5/6/5/6/3/3/2/—/3/6/6/—/4 | 4.5/5.5/5.5/5/5.5/4/3/2/—/3.5/5.5/5.5/—/4 | 4/5/5/5/5.5/4/3/2/—/3/5/5/—/3.5 |
+| Press, rejected | — | 4.5/5.5/5.5/5/5.5/4/4.5/3.5/—/4.5/5.5/5.5/—/4.5 | — |
+| Palm and rise tests | — | 5/5.5/5.5/5/5.5/4/6/5.5/—/5.5/6/5.5/—/5.5 | 5/5.5/4.5/5/5.5/4/5.5/5/—/5/6/5.5/5/5 |
+| Grasp and brace | 5/6/6/5/6/3/6/5/—/6/7/6/—/6 | 5/5.5/5.5/5/5.5/4/6/5.5/—/5.5/6/5.5/—/5.5 | 5/5.5/4.5/5/5.5/4/5.5/5.5/—/5.5/6/5.5/—/5.5 |
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1275,6 +1292,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Paris wall | [Wet iron study](materials/sources/wet-ladder.png) and [prompt](materials/sources/wet-ladder.json). Reference only. | 0 | 975.33 |
 
 ### Shot rotation
+
+104 follows M16 from the canal and street. Check the free rise as well as the recorded crawl. Next show the Spy taking a uniform in three climates, then sit in a cab and look down at the controls of a moving boat.
 
 103 follows the M02 loop from the left shoulder to the bank and back, checks the waterline on hold and compares the same five missions. Next check the M16 swim exit from the stair and the water, then the Spy at the line and boat interiors.
 

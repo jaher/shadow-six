@@ -1,4 +1,4 @@
-import { walkingGround } from '../art/pavement/footing.js';
+import { pavedPoint, walkingGround } from '../art/pavement/footing.js';
 import * as THREE from 'three';
 import { deviceGroundY } from '../art/device-ground.js';
 import { waterColumn } from '../art/swim-pose.js';
@@ -6,6 +6,10 @@ import { wreckShadows } from '../art/wreck-fit.js';
 
 const footprint = new THREE.Matrix4(), toe = new THREE.Vector3(), ankle = new THREE.Vector3();
 const capacity = 64;
+
+function paving(x,z) {
+  return pavedPoint(this,x,z,this.terrain.surfaceAt(x,z));
+}
 
 /** Depth-tested decals in one draw. Only the squad needs them at map scale. */
 export class ContactShadows extends THREE.InstancedMesh {
@@ -89,22 +93,23 @@ export class ContactShadows extends THREE.InstancedMesh {
   // While bearing down on a spring the prone body's usual shadow
   // can miss both hands and feet. Follow the loaded joints, taking
   // two tangents under each patch. Don't cross a stair or a ledge.
-  _support(world, start, end, t, radius, length, width, fade) {
+  _support(world, start, end, t, radius, length, width, fade, ground = deviceGroundY, level = -Infinity) {
     if (!start || !end || !fade || this.count === capacity) return;
     const a=start.matrixWorld.elements, b=end.matrixWorld.elements;
     const u=b[12]-a[12], v=b[14]-a[14], d=Math.hypot(u,v);
     if (d<.012) return;
     const dx=u/d, dz=v/d;
-    const x=a[12]+u*t, z=a[14]+v*t, y=deviceGroundY.call(world,x,z);
+    const x=a[12]+u*t, z=a[14]+v*t, y=ground.call(world,x,z);
     const h=a[13]+(b[13]-a[13])*t-y-radius;
-    if (h<-.064 || h>=.18) return;
+    if (y<=level || h<-.064 || h>=.18) return;
     const w=1-THREE.MathUtils.smoothstep(h,.008,.18);
     const l=.33*length, r=.34*width;
-    const front=deviceGroundY.call(world,x+dx*l,z+dz*l);
-    const back=deviceGroundY.call(world,x-dx*l,z-dz*l);
-    const left=deviceGroundY.call(world,x-dz*r,z+dx*r);
-    const right=deviceGroundY.call(world,x+dz*r,z-dx*r);
+    const front=ground.call(world,x+dx*l,z+dz*l);
+    const back=ground.call(world,x-dx*l,z-dz*l);
+    const left=ground.call(world,x-dz*r,z+dx*r);
+    const right=ground.call(world,x+dz*r,z-dx*r);
     if (Math.max(Math.abs(front+back-2*y),Math.abs(left+right-2*y))>.035) return;
+    if (level > -Infinity) fade *= THREE.MathUtils.smoothstep(y-level,0,.065);
     const spread=1.35-.35*w;
     this._stamp(x,y+.006,z,dx,dz,length*spread,width*spread,.79*w*fade,
       (front-back)/(2*l),(left-right)/(2*r));
@@ -130,8 +135,26 @@ export class ContactShadows extends THREE.InstancedMesh {
   _unit(world, unit, bootFade, fade = 1) {
     const pos = unit.object3d?.position;
     if (!pos || (!unit.alive && unit.state !== 'dead' && !unit.carriedBy) || unit.hidden || unit.buried || unit.vehicle || unit._ladder ||
-        unit.underwater || !unit.object3d.visible || waterColumn(world, pos.x, pos.z)) return;
+        unit.underwater || !unit.object3d.visible) return;
     const rig = unit.model?.real?.inner?.bones;
+    const column = waterColumn(world, pos.x, pos.z);
+    if (column) {
+      // Dry setts at the lip of a slip still have a water cell underneath.
+      // Follow each load separately. Never paint a shadow on the water.
+      if (bootFade && rig && !unit.carriedBy && world.mission?.id === 'm16' &&
+          column.top > column.level && world.terrain?.surfaceAt) {
+        const level = column.level;
+        for (const side of ['l','r']) {
+          const wrist = rig['hand_'+side], shin = rig['calf_'+side];
+          this._support(world,rig['foot_'+side],rig['ball_'+side],.62,.071,.47,.24,bootFade,paving,level);
+          this._support(world,shin,rig['foot_'+side],.06,.079,.39,.28,bootFade,paving,level);
+          this._support(world,wrist,rig['middle_03_'+side],.48,.027,.31,.214,bootFade,paving,level);
+          this._support(world,rig['lowerarm_'+side],wrist,.36,.054,.5,.24,bootFade,paving,level);
+        }
+        this._support(world,rig.pelvis,rig.spine_03,.49,.147,1.08,.66,bootFade,paving,level);
+      }
+      return;
+    }
     const resting = !unit.carriedBy && unit.model?._pressedPack ? this._pack(unit.model, fade) : 0;
     if (bootFade && (!unit.alive || unit.ko || unit.downed) && !unit.model?._trapRest)
       this._lying(world, rig, bootFade, !unit.downed);

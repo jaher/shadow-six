@@ -606,8 +606,16 @@ export function guideStock(h, shown, e, direction, pickup, grasp) {
 function unclip(h, shown, rifle, t, grasp, lift) {
   const m = shown.elements, step = MathUtils.smoothstep;
   let back = .025 * step(grasp, .55, .99) * (1 - step(t, .08, .28));
-  m[12] -= .39 * lift;
-  m[14] -= .135 * lift;
+  if (h.weaponName === 'harpoon_gun') {
+    // Pass above and forward of the shoulder. Taking the stock wide
+    // around the hip puts the wrist behind the extended elbow.
+    m[12] -= .25 * lift;
+    m[13] += .21 * lift;
+    m[14] += .105 * lift;
+  } else {
+    m[12] -= .39 * lift;
+    m[14] -= .135 * lift;
+  }
   if (rifle && h._wKey === 'pg:r') {
     // As his torso drops, carry the fore-end forward. Trailing the
     // shoulder here leaves the knuckles pointing back at the elbow.
@@ -617,7 +625,11 @@ function unclip(h, shown, rifle, t, grasp, lift) {
   }
   if (!rifle) {
     const roll = step(grasp, .065, .83) * (1 - step(t, .05, .76));
-    shown.multiply(new Matrix4().makeRotationZ((h.info.id === 'driver_burns' ? -3.22 : -2.87) * roll));
+    // The harpoon already presents its round fore-end to the hand.
+    // Rolling as for the Thompson puts the tube through the forearm.
+    if (h.weaponName !== 'harpoon_gun') {
+      shown.multiply(new Matrix4().makeRotationZ((h.info.id === 'driver_burns' ? -3.22 : -2.87) * roll));
+    }
     back += .096 * grasp * (1 - step(grasp, .5, .88));
     const away = roll * step(grasp, .64, 1);
     m[12] -= .06 * away;
@@ -661,7 +673,8 @@ function gripSwivel(h, shown, rifle, t, grasp) {
   const fan = rifle ? 1 - step(hold, .67, .935) : 0;
   const reach = V(-.121 - .063 * fan, 0, MathUtils.lerp(back, -.19, fan));
   goal.addScaledVector(it(reach, world), 4 * hold * (1 - hold));
-  const out = rifle ? V(-.58, -.19, -.11) : V(-.55, -.16, -.09);
+  const out = rifle ? V(-.58, -.19, -.11)
+    : h.weaponName === 'harpoon_gun' ? V(-.36, -.24, h._wKey === 'pg:r' ? -.24 : .11) : V(-.55, -.16, -.09);
   const pole = f.lerp(a.add(out.applyQuaternion(world)), Math.sqrt(grasp) * (1 - step(t, .11, .82)));
 
   if (rifle && h._wKey === 'pg:r') {

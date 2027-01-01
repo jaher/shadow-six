@@ -1108,7 +1108,7 @@ export class UnitModel {
     const aimLeft = this.opts.role === 'sniper' && (this.clip === 'prone_aim' || this.clip === 'prone_shoot') && u?._animOverride?.name === 'aim'
       ? u._animOverride.t : inner.scopeMark ? 0 : null;
     const braced = this.opts.role === 'sniper' && inner._wKey === 'pg:l' && inner.braceWeight > .98;
-    const res = proneGround(st, { aimLeft, braced, root: this.root, body: this._body(), bones: inner.bones, dt: laid ? 0 : dt, prone,
+    const res = proneGround(st, { aimLeft, braced, root: this.root, body: this._body(), bones: inner.bones, dt: laid ? 0 : dt, prone, laid,
       pivot: settling || u?._turnInPlace ? 0 : undefined, done: u?._turnInPlace ? () => { u._turnInPlace = false; } : undefined,
       moving: LOCOMOTION.has(this.anim) && this._v > 0.1, ...this._proneGround(w, u, ey) });
     st.active = res.active;

@@ -197,7 +197,7 @@ export function fitGrip(mat,mesh,h,id,detail) {
     const transfer=crawl && phase!=null;
     // The fitted palm stays around the fore-end during the whole
     // descent and rise, even once the handover itself has completed.
-    const packed = h._wKey==='pg:r' && (kind==='no4_sniper' || h._driverRig);
+    const packed = h._wKey==='pg:r' && (kind==='no4_sniper' || kind==='harpoon_gun' || h._driverRig);
     const carry=crawl && (transfer ? phase<.74 : crawling.test(clip) || packed);
     hold.value = carry ? crawl : texture;
     const seated=seat && mesh.geometry.attributes.stockSlot;
@@ -277,7 +277,7 @@ export function fitGrip(mat,mesh,h,id,detail) {
       // Aiming can pitch the stock across the sleeve. Let the wrist bend,
       // but only apply the twist component along the elbow-to-wrist axis
       // to the sleeve itself. A full swing folds the cuff through the arm.
-      if (kind==='no4_sniper') {
+      if (kind==='no4_sniper' || (kind==='harpoon_gun' && carry)) {
         axis.setFromMatrixPosition(sk.bones[k].matrixWorld).sub(pivot[i]).normalize();
         const d=axis.x*r.x+axis.y*r.y+axis.z*r.z;
         r.set(axis.x*d,axis.y*d,axis.z*d,r.w).normalize();

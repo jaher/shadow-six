@@ -59,7 +59,7 @@ function ankleBy(B, s, dy) {
 /**
  * Per-frame prone grounding / turning for one UnitModel. Call after the mixer stepped.
  * @param {object} st persistent state object of the model
- * @param {{root:object, body:object, bones:object, groundY:(x:number,z:number)=>number, prone:boolean, dt:number, moving:boolean,
+ * @param {{root:object, body:object, bones:object, groundY:(x:number,z:number)=>number, prone:boolean, laid?:number, dt:number, moving:boolean,
  *   pivot?:number, done?:Function, maxTilt?:number, stepY?:(x:number,z:number)=>number|null}} o pivot: where along the body the lagging heading turns (PIVOT m ahead: the chest);
  *   maxTilt: pitch limit (rad; MAX_TILT by default, a flight of stairs' slope on one)
  *   done: called once the shown heading has caught up
@@ -73,7 +73,8 @@ export function proneGround(st, o) {
   if (st.memOn) for (const n of LIMB) { const m = st.mem[n], b = B[n]; if (m && m.on && b && b.quaternion.equals(m.post)) b.quaternion.copy(m.pre); }
   st.memOn = false;
   if (st.visYaw == null || !o.prone) st.visYaw = yaw;
-  let turnDir = 0;
+  const held = !o.laid && o.dt === 0;
+  let turnDir = held && o.prone ? st.turnDir || 0 : 0;
   if (o.prone && o.dt > 0) {
     let d = yaw - st.visYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     let rate = TURN * (o.moving ? 1.5 : 1) * o.dt;
@@ -86,6 +87,7 @@ export function proneGround(st, o) {
   }
   const off = o.prone ? Math.atan2(Math.sin(st.visYaw - yaw), Math.cos(st.visYaw - yaw)) : 0;
   // slope under the body (in the displayed heading's frame)
+  st.turnDir = turnDir;
   let pitch = 0, roll = 0;
   if (o.prone && o.groundY) {
     const h = st.visYaw, fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
@@ -99,7 +101,9 @@ export function proneGround(st, o) {
   // magnified by the scope. Let a turning marksman settle on the bank
   // before firing. Unarmed turns and normal crawling keep their rate.
   const settle = o.braced && o.aimLeft != null ? 1 - MathUtils.smoothstep(o.aimLeft, .12, .30) : 0;
-  const k = o.dt > 0 ? Math.min(1, o.dt * (8 + 14 * settle)) : 1;
+  // An extra draw of a held pose must not spend the whole easing interval.
+  // A newly laid casualty still needs to sit flush on the first draw.
+  const k = o.dt > 0 ? Math.min(1, o.dt * (8 + 14 * settle)) : held ? 0 : 1;
   st.pitch = st.pitch == null ? pitch : st.pitch + (pitch - st.pitch) * k;
   st.roll = st.roll == null ? roll : st.roll + (roll - st.roll) * k;
   const active = o.prone || Math.abs(st.pitch) > 1e-4 || Math.abs(st.roll) > 1e-4;
