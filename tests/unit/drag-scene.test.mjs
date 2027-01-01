@@ -42,7 +42,7 @@ async function check() {
     this.register(() => ({ name: 'bonesOnly', loadTexture: () => Promise.resolve(null) }));
     this.parse(readGlbArrayBuffer(asset(url)), '', done, error);
   };
-  await loadCharacterLibrary({ groups: ['commandos', 'enemies', 'guests'] });
+  const library = await loadCharacterLibrary({ groups: ['commandos', 'enemies', 'guests'] });
   await prepareCharacters(def);
   async function pair(teammate, downed = false, role = 'greenberet', heading = Math.PI) {
     const commandos = [{ role, x: 48.91, z: 38, heading: Math.PI }];
@@ -402,6 +402,11 @@ async function check() {
     const arms = skinPatch(a, /^(upperarm|lowerarm|hand|index|middle|pinky|ring|thumb)_/);
     const legs = skinPatch(a, /^(calf|thigh)_/);
     const trunk = skinPatch(b, /^(clavicle|upperarm|lowerarm|spine|Head|neck|pelvis)/);
+    // The grab used to drive the guard's forearm into his face and
+    // the carrier's hand through the moving hip. Check both bodies.
+    const lower = skinPatch(b, /^(thigh|calf|foot)_/);
+    const limbsOnLoad = skinPatch(b, /^(lowerarm|hand|index|middle|pinky|ring|thumb)_/);
+    const skull = skinPatch(b, /^(Head|neck)/);
     const grips = ['l', 'r'].map(side => ({
       hand: skinPatch(a, new RegExp('^(hand|index|middle|pinky|ring|thumb)_.*' + side + '$')),
       sleeve: skinPatch(b, new RegExp('^upperarm_' + side + '$')),
@@ -412,6 +417,21 @@ async function check() {
       c.savePrev(); g.savePrev();
       sim.step();
       draw(1 / 60, 400);
+      if (tick >= 12 && tick < 72 && tick % 2 === 0) {
+        const label = role + ' rolling at tick ' + tick;
+        const hit = (a, b) => a.bvhcast(b, identity, { intersectsTriangles: (p, q) => p.intersectsTriangle(q) });
+        const rescuer = arms(), sleeves = limbsOnLoad(), legsBelow = lower(), body = trunk();
+        for (const obstacle of [legsBelow, skull()])
+          assert.ok(!hit(sleeves, obstacle), label + ' trapped arm');
+        for (const obstacle of [legs(), body, legsBelow, sleeves])
+          assert.ok(!hit(rescuer, obstacle), label + ' rescuer hits body');
+        if (tick >= 30 && tick <= 52) {
+          const hands = grips.map(({ hand }) => hand());
+          const gap = Math.min(...hands.flatMap(h => [body, legsBelow, sleeves].map(
+            bvh => h.closestPointToGeometry(bvh.geometry, identity).distance)));
+          assert.ok(gap < .056, label + ' lost the turn ' + gap);
+        }
+      }
       if (tick < 74 || tick % 4) continue;
       assert.equal(c.carryMode, 'drag');
       const label = role + ' at tick ' + tick;
@@ -424,6 +444,49 @@ async function check() {
       }
     }
     assert.ok(c.x > 49.8 && c._anim === 'drag_walk', role + ' missing moving drag');
+    sim.world.physics.dispose();
+    c.model.dispose(); g.model.dispose();
+  }
+
+  // Swap only the guard's wardrobe on this scene. Check the rigid
+  // spare-barrel case in the game pose, through the pickup and hold.
+  {
+    const picks = library.rt.enemies.picks, key = 'm00:guard_fuel';
+    const saved = picks.get(key);
+    picks.set(key, { id: 'mg_v04' });
+    const { c, g, sim, draw } = await pair(false);
+    picks.set(key, saved);
+    const { info, bones, parts } = g.model.real.inner;
+    assert.equal(info.id, 'mg_v04');
+    const meshes = ['LOD0', 'LOD1', 'LOD2'].map(id => parts[id]);
+    const points = meshes.map(mesh => {
+      const joint = mesh.skeleton.bones.findIndex(b => b.name === 'barrel_sling');
+      const { position, skinIndex } = mesh.geometry.attributes;
+      const list = Array.from({ length: position.count }, (_, i) => i).filter(i => skinIndex.getX(i) === joint);
+      assert.ok(list.length > 50, 'case missing on ' + mesh.name);
+      const u = new Vector3(), v = new Vector3(), start = list[0];
+      u.fromBufferAttribute(position, start);
+      const dist = i => v.fromBufferAttribute(position, i).distanceTo(u);
+      const end = list.reduce((a, b) => dist(b) > dist(a) ? b : a);
+      return { mesh, list, start, end, length: dist(end) };
+    });
+    for (let tick = 0; tick < 84; tick++) {
+      if (tick === 9) assert.ok(c.issue({ type: 'ability', id: 'drag', target: g }));
+      c.savePrev(); g.savePrev();
+      sim.step(); draw(1 / 60, 400);
+      if (tick % 3) continue;
+      const p = new Vector3(), q = new Vector3();
+      if (tick >= 54) assert.ok(bones.pelvis.getWorldPosition(p).y < .19, 'case props up hips at ' + tick);
+      for (const { mesh, list, start, end, length } of points) {
+        mesh.getVertexPosition(start, p);
+        mesh.getVertexPosition(end, q);
+        assert.ok(Math.abs(p.distanceTo(q) - length) < .0001, 'tube deformed ' + mesh.name);
+        if (tick >= 39) {
+          const y = skinnedMinY(mesh, { list });
+          assert.ok(y >= -.008 && y < .066, mesh.name + ' barrel off floor ' + y);
+        }
+      }
+    }
     sim.world.physics.dispose();
     c.model.dispose(); g.model.dispose();
   }

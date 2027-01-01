@@ -16,6 +16,8 @@ import { loadWeapons } from '../pipeline/weapons.js';
 import { equipEnemy, LONG } from './enemy_weapons.js';
 import { fitStraps } from '../strap-lining.js';
 import { fitCuffs } from '../cuff-fit.js';
+import { fitCase } from './mg-case.js';
+import { fitTabs } from './collar-tabs.js';
 import { fitCoat } from '../coat-tail.js';
 import { fitShafts } from '../boot-shaft.js';
 import { fixLibMeta, installRuntime, enemyLodFor } from './enemy_runtime.js';
@@ -70,6 +72,8 @@ export async function spawnEnemy(E, missionId, spawn, variant) {
   fitCoat(tpl);
   fitShafts(tpl);
   fitCuffs(tpl);
+  fitTabs(tpl);
+  fitCase(tpl);
   const h = createHumanoid(tpl, E.lib);
   if (!E.runtime.has(variant.id)) E.runtime.set(variant.id, { scratch: createHumanoid(tpl, E.lib) });
   const rt = E.runtime.get(variant.id);

@@ -23,7 +23,7 @@ export const KIT_SIZE = 0.5;
 
 const CACHE = new WeakMap();
 
-function dominant(SI, SW, i) {
+export function dominantJoint(SI, SW, i) {
   let bi = 0, bw = -1;
   for (let k = 0; k < 4; k++) { const w = SW.getComponent(i, k); if (w > bw) { bw = w; bi = SI.getComponent(i, k); } }
   return bi;
@@ -73,7 +73,7 @@ export function bodyKit(mesh) {
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
     if (x < c.box[0]) c.box[0] = x; if (y < c.box[1]) c.box[1] = y; if (z < c.box[2]) c.box[2] = z;
     if (x > c.box[3]) c.box[3] = x; if (y > c.box[4]) c.box[4] = y; if (z > c.box[5]) c.box[5] = z;
-    const bi = SI && SW ? dominant(SI, SW, i) : 0;
+    const bi = SI && SW ? dominantJoint(SI, SW, i) : 0;
     dom[i] = bi;
     c.bones.set(bi, (c.bones.get(bi) || 0) + 1);
   }

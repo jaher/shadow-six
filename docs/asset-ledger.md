@@ -1068,6 +1068,28 @@ The three reviewers scored matched DGX1 frames in [council order](../AGENTS.md#o
 
 Keep the loaded stance and foot plant. All three called out the unsupported rotation between the shin guide and the shoulder grip. Track one hand along the hip and correct the free arm before revisiting the shoulder switch.
 
+### Rolling a guard into a ground drag • pass 98
+
+**Improved, open.** Watch the arm nearest the belt. With Shift+H the rescuer now opens the guard's elbows before turning the shoulders, reaches over the hip and lets the wrist fall as the other hand comes in. He still looks like he loses his purchase for part of that handoff. Compare the arm against the belt from above as well as from boot height.
+
+- **Field references.** Compare the spread stance in the [casualty recovery exercise](https://www.dvidshub.net/image/10158305/soldiers-demonstrate-casualty-recovery-techniques) with the grip in the [synthetic wardrobe study](materials/sources/roll98.png). Keep the weight low. The hand and shoulder have to travel on different arcs.
+- **Matched sample.** In the M00 yard fixture, substitute all 99 enemy outfits on the same prone mark. Repeat with the Beret and Spy. At ticks 20 through 68, step four, 1,434 of 2,574 poses in the previous pickup registered a crossing. Zero in this one. Checking every tick from 12 through 73 gave 6,932 → 0 affected poses in 12,276 samples on the near model, including a separate recheck of all 372 poses wearing the final three tab repairs. Of the 6,932 flagged poses, 6,884 involved an arm and 781 had contact across bodies, including headwear. At the start of the hold the median hand to upper sleeve distance was 3.9 mm. That says little about the earlier transfer.
+- **Limits.** Tests group rendered triangles by dominant joint. They omit adjacent joints and the upper arm's seam at the torso, approximate cloth motion and cannot establish a load-bearing grip. The check covers this approach on level ground. Keep the unresolved distances, steeper turns and switch to a shoulder carry from pass 97 open.
+- **Clothing and equipment.** On six gunners the long canister had part of its weight on the arm. It now hangs as one rigid piece between the belt and chest. The landing test includes the case before the body settles. The old tip reached 37 mm below the yard. In the new take it clears the paving by 4 mm at tick 52. The heels still rise together over the case at 42–48. Three outlying pairs of tabs reached across the throat or sleeve on `mg_v04`, `rifleman_v15` and `afrika_v08`. Following the nearest vertex stretched an edge across the neck seam. Weighting by the triangle under the stitch kept the longest near-model span to 41 mm across six test poses. On the far mesh the smock can still separate by 16 mm in a prone aim.
+- **Cost.** The grip uses small sets of skin weights and tests the cloth near each palm. The gunner adds one joint. There is no additional material, texture or draw for either repair. On DGX1 Low, one matched Chromium pass through M00 took 9.2 → 9.9 ms median for update, render and a one-pixel readback. M03 took 11.3 → 11.6 ms. The first expensive grip frame went from 44.8 → 10.6 ms in M00 and 50.1 → 13.2 ms in M03. Other cold frames still reached 22 and 27 ms. The desktop viewport was 1536 × 864. The fold measurements in the gallery use the same host.
+- **Proof.** `/workspace/graphics-proof/98-roll/` on DGX1. Compare `field.jpg`, `firefox.jpg`, `case.jpg` and the rejected takes under `iterations/`. `/workspace/zoom-clips/shadow-six-pickup-98.mp4` compares the turn at the same clock on both sides.
+
+The three independent reviewers saw the same framed poses in the yard, on the ice and with the gunner substituted in the yard. Scores follow the [council order](../AGENTS.md#overnight-hyperrealism-council-loop). Dashes indicate unassessed categories. These ratings cover the motion before the small final tab adjustment.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| 1959f407 | 4/5/5/4/4/—/4/3/—/4/5/5/—/4 | 4/5/5/4.5/5/3.5/3.5/3/—/4/5.5/5.5/—/4 | 4.5/5/5/4.5/4.5/4/4/3.5/—/4/5.5/5/—/4 |
+| M4, early clearance | 4/5/5/4/4/—/5/4/—/5/6/5/—/5 | 4/5/5/4.5/5/3.5/4.5/4/—/4.5/6/5.5/—/4.5 | 4.5/5/5/4.5/4.5/4/4.5/4.5/—/4.5/6/5/—/4.5 |
+| Xf, trailing wrist | 4/5/5/4/4/—/6/4/—/5/6/5/—/5 | 4/5/5/4.5/5/3.5/5/4.5/—/5/6/5.5/—/5 | 4.5/5/5/4.5/4.5/4/5/4.5/—/5/6/5/—/5 |
+
+All three preferred the lower wrist. In M00 the open palm still reads as a wave around tick 40. Follow the near hand at 44–48 and the Spy's hand at 30–36 in M03. Next keep one palm loaded through the transfer and let the heels take more weight.
+
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1166,8 +1188,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Paving and contact | Reuse [quay mineral](materials/sources/pave71.json) and [field spring](materials/sources/field-spring83.json). No new generation. | 0 | Last read 976.33 |
 | Moving field spring | Reuse the [steel reference](materials/sources/field-spring83.json), hand and wool studies. | 0 | 976.33 |
 | Recovery and drag | [Higgsfield field exercise](materials/sources/field-drag93.png) and [prompt](materials/sources/field-drag93.json). One credit billed in pass 93. Pass 94 reuses it for the posture and loose wrists. | 1 | 975.33 |
+| Guard roll | [Higgsfield pose study](materials/sources/roll98.png) and [prompt](materials/sources/roll98.json), zero billed, 975.33 before and after. Belt and sleeve handoff reference only. |
 
 ### Shot rotation
+
+98 compares the turn in M00 and M03 at ground level and from above, with gunner, wool and tropical tunic close-ups in the yard. Next rotate to the waterline and quays, including the Marine's exit and a boat under a Paris arch.
 
 97 leads with the grip and backward turn in the M00 yard, a wounded Sniper and the Spy in M03 snow. Compare the tactical bridge keeper in E05 and the restraints in B00. Next show the pickup from ground level and the forearms during a shoulder change, then the Paris quay and canal exits.
 

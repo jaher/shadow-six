@@ -374,8 +374,9 @@ export function clearRoll(model, st) {
   if ((st.kind !== 'grab' && st.kind !== 'lift') || st.k >= .84) return;
   const mesh = model.real.inner.parts?.LOD1, ground = model._lyingGround();
   if (!mesh || !ground) return;
-  if (st.kind === 'lift') model._body().updateMatrixWorld(true);
-  else model.root.updateMatrixWorld(true);
+  // An unchanged root can skip its subtree just as the arms and slung gear
+  // rotate. Measure this pose even if the carrier is planted.
+  model._body().updateMatrixWorld(true);
   const y = skinnedMinY(mesh, { list: bodyVertexList(mesh) });
   const hip = wpos(model.real.inner.bones.pelvis);
   // A pressed sleeve or coat hem may start below the surface. Do not

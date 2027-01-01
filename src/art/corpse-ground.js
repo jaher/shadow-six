@@ -280,6 +280,40 @@ export function settlePull(model) {
 }
 
 
+// When the prone fall is taken over by the ragdoll, the upper arm can
+// sweep its own cuff into a thigh or the cheek. Set the horizontal
+// bearings before laying the elbow and hand on the actual ground.
+function openProne(B, writer, amount) {
+  if (!B.pelvis || !B.spine_03 || !B.upperarm_l || !B.upperarm_r) return false;
+  const at = b => b.getWorldPosition(new Vector3());
+  const down = at(B.pelvis).sub(at(B.spine_03)).setY(0).normalize();
+  const out = down.clone().cross(_up);
+  if (at(B.upperarm_l).sub(at(B.upperarm_r)).dot(out) < .2) return false;
+  let moved = false;
+  function yaw(bone, end, sign, upper) {
+    if (!bone || !end) return;
+    const v = at(end).sub(at(bone)).setY(0);
+    if (v.lengthSq() < .0001) return;
+    const angle = Math.atan2(sign * v.dot(out), v.dot(down));
+    const t = angle < -Math.PI / 2 ? angle + 2 * Math.PI : angle;
+    const aim = upper ? Math.max(.806, Math.min(t, 2.06)) : Math.max(.29, Math.min(t, 2.99));
+    if (aim === t) return;
+    bone.parent.getWorldQuaternion(_pq);
+    _qt.setFromAxisAngle(_up, amount * sign * (t - aim));
+    writer?.before(bone);
+    bone.quaternion.premultiply(_qi.copy(_pq).invert().multiply(_qt).multiply(_pq));
+    writer?.after(bone);
+    bone.updateMatrixWorld(true);
+    moved = true;
+  }
+  for (const s of ['l', 'r']) {
+    const sign = s === 'l' ? 1 : -1;
+    yaw(B['upperarm_' + s], B['lowerarm_' + s], sign, true);
+    yaw(B['lowerarm_' + s], B['hand_' + s], sign, false);
+  }
+  return moved;
+}
+
 /**
  * Lay the drawn body of a dead man on the ground (see the module doc). Call after the pose is on the skeleton and the
  * root's world matrix is current.
@@ -328,6 +362,10 @@ export function restOnGround(model, ground, writer = null, log = null, pull = 1,
   // the trunk's axis (a limb lying across the body is not pushed down through it)
   const neck = B.neck_01 || B.spine_03;
   B.pelvis.getWorldPosition(_a); (neck || B.pelvis).getWorldPosition(_b);
+  if (!support && model.clip === 'dead_prone' && model._rdLast?.mode !== 'blast' && openProne(B, writer, air)) {
+    K = skinMatrices(mesh, K);
+    turns++;
+  }
   // 2. the back, head, arms, legs: each joint turned about a level axis — across the part's line from the joint, so the
   // whole part tips down onto the ground or up out of it — until its lowest point touches (or the joint's limit)
   // Shorten the reach across the roll. Once its weight settles, let

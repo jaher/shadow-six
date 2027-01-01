@@ -390,6 +390,8 @@ export function captureStart(model) {
   if (B?.pelvis && B.spine_03) {
     const f = wpos(B.pelvis).sub(wpos(B.spine_03)).setY(0).normalize();
     const arms = rig.cap.arms = {};
+    if (model.clip === 'dead_prone' && B.upperarm_l && B.upperarm_r &&
+      wpos(B.upperarm_l).sub(wpos(B.upperarm_r)).dot(f.clone().cross(Y)) > .2) arms.faceDown = true;
     // Test the toe path of the carrier's lead boot in the standing
     // frame. Keep this bearing fixed as the ankles roll out of its way.
     const lift = model.unit?.pendingLift;
@@ -1003,6 +1005,41 @@ function steer(bone, tip, target, weight, guard) {
   rotWorld(bone, _qr.identity().slerp(_q, weight));
 }
 
+// A face-down turn goes around the elbows. Carry the far elbow over
+// the belt with the wrist trailing. Fold the supporting arm out along
+// the ground instead of taking the short arc through the neck.
+const between = (a, b, t) => a + (b - a) * t;
+const during = (k, a, rise, b, fall) => smooth((k - a) / rise) * smooth((b - k) / fall);
+function overShoulder(down, k, key, cap, angle, slope, lower) {
+  const left = key.endsWith('_l'), upper = key.startsWith('upper');
+  const sign = left ? 1 : -1;
+  let start = -sign * cap.yaw;
+  if (start < -Math.PI / 2) start += 2 * Math.PI;
+  let h, heading;
+  if (!left) {
+    const t = smooth(upper ? (k - .257) / .424 : (k - .187) / .47);
+    heading = between(start, 2 * Math.PI + angle - .122 * smooth((.796 - k) / .102), t);
+    const give = during(k, .22, .16, .626, .136);
+    h = Math.max(slope - (upper ? .364 : .256) * give, between(cap.y, slope, t) - .62 * give);
+  } else {
+    const t = smooth(upper ? (k - .293) / .34 : (k - .31) / .284);
+    heading = between(start, -angle, t) - .072 * during(k, .592, .114, .872, .15);
+    h = between(cap.y, lower, t) + (upper ? 1.075 : .76) * during(k, .303, .148, .744, .163);
+    h += .062 * during(k, .617, .08, .793, .089);
+    if (upper) {
+      heading -= .211 * during(k, .398, .133, .635, .093);
+    } else {
+      heading += .27 * during(k, .28, .125, .603, .11) - .752 * during(k, .36, .137, .63, .097);
+      h -= .68 * during(k, .211, .143, .526, .103);
+      h -= (.123 + .295 * smooth((k - .502) / .059)) * during(k, .34, .112, .66, .084);
+      if (key.startsWith('hand')) h += .06 * during(k, .30, .16, .62, .13);
+    }
+    h = Math.max(slope, h);
+  }
+  h = clamp(h, -.94, .948);
+  return down.clone().applyAxisAngle(Y, -sign * heading).multiplyScalar(Math.sqrt(1 - h * h)).setY(h);
+}
+
 function tuckRoll(model, st, arms, guard) {
   const k = st.k, lift = st.kind === 'lift';
   if (lift ? k <= .135 || k >= .83 : k <= .149 || k >= 1) return;
@@ -1020,6 +1057,10 @@ function tuckRoll(model, st, arms, guard) {
     : smooth((k - .149) / .083) * smooth((1 - k) / .157);
   const floor = st.carrier.model?.root?.position.y || 0;
 
+  // The spine twists during the grab. Measure the horizontal axis from
+  // both shoulders so its bearing stays defined as the chest rolls over.
+  const turn = !lift && arms?.faceDown;
+  const down = turn && wpos(B.pelvis).sub(wpos(B.upperarm_l).lerp(wpos(B.upperarm_r), .5)).setY(0).normalize();
   // A wounded marksman lies on his elbows. The rifle roll takes the
   // upper hand under the pack and the lower hand through his face if
   // both sweep directly toward the belt. Limit the redirect to this
@@ -1038,6 +1079,10 @@ function tuckRoll(model, st, arms, guard) {
     if (slung && !left) clearance += .014 * smooth((k - .205) / .072) * smooth((.485 - k) / .09);
     const slope = (floor + clearance - base.y) / len;
     const lower = clamp(slope, -.61, .51);
+    if (turn) {
+      steer(bone, next, overShoulder(down, k, key, cap, angle, slope, lower), reach, guard);
+      return;
+    }
     const y = clamp(Math.max(slope, (1 - ease) * cap.y + ease * lower), -.975, .945);
     let a = cap.yaw * (1 - ease) + angle * ease;
     if (slung && !left && upper) a += .15 * smooth((k - .175) / .095) * smooth((.41 - k) / .06);
