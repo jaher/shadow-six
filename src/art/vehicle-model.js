@@ -35,6 +35,7 @@ import { addPennants } from './vehicle-pennants.js';
 import { T, B } from '../world/grid.js';
 import { headingToRotY } from '../core/math.js';
 import { KIT_VEHICLES } from './kit-vehicles.js';
+import { restoreRaftPose } from './raft-support.js';
 import { BEACHED, REST, hullUndersideTris, sampleXZ, boatRest, groundOf, waterOf, terrainReady } from './boat-rest.js';
 
 /**
@@ -817,6 +818,7 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
     }
   }
   function step(dt, v) {
+    if (def.raft) restoreRaftPose(body);
     st.t += dt;
     st.veh = v; // the entity, for doors(): its boarder queue promises doors to men still walking to them
     if (!st.fitted && model.isReady && v.world?.grid) fit(v);

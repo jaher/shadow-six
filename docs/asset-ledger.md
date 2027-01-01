@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–102 • 26 December 2026 to 1 January 2027
+## Passes 27–103 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1158,6 +1158,21 @@ Open at 136 in both builds, the green selection ring projects onto empty masonry
 | 4fc44812 | 3/4/5/3/5/4/2/2/—/2/2/4/3/3 | 3/4.5/5/3.5/5/4/1.5/1.5/—/2/3/4.5/4/2.5 | 4/4.5/5/3/5/4.5/2/2/—/2.5/3.5/4/—/3 |
 | Trial 39 | 5/6/5/6/5/4/4/3/—/5/7/6/—/5 | 5.5/6.5/5.5/6/5/4.5/6.5/5.5/—/6.5/7/6/7/6.5 | 5/5.5/4.5/5.5/5/4.5/5/4/—/5/6.5/6/—/5 |
 
+### From the shoulder to the bank • pass 103
+
+- **What broke.** [The previous build](https://github.com/jaher/shadow-six/commit/b81c226b085530112de2d740f82403bb9abe4607) sent the handle 785 mm from the shoulder at launch tick 12. His arm reaches about 526 mm. At recovery the carrier returned to his back before he could take the weight. Holding that shot still exposed another failure. Every display frame added the pull to the hull pitch again.
+- **Change.** Use the [lifting study](materials/sources/raft-lift.json) for the bent knuckles, opposing thumb and bracing palm. Put the loop on the free side of the sling. Turn the load around the left shoulder before extending the arm. Start and finish on the moving carrier. Follow the weight in the eye view only where there is room. Keep the rolled hull on the landing through the exchange. Leave suspension to the boat between simulation steps.
+- **Rejections.** The first side view concealed an open sleeve. A higher view looked down inside the collar. A late test with the moving bow 106 mm above the bank caught three frames of hull through fingertips. Check both the standing water and the low shore. Constrain the roll first and let the swell take it as it opens.
+- **Hold test.** Render each of 228 held poses twelve more times across eleven launches and fourteen recoveries. In 69 of the originals the hull moved more than 0.1 mm or turned more than 0.01°. None did in the revision. Compare the wrists, waterline and bow from the same camera. Do not infer ground contact from the view through the Marine’s eyes.
+- **Keep open.** The right hand braces briefly and still reads light from the far side. The sling and the harpoon move more rigidly than the pack. Finger shadows, the angular last fold and the seam where rock meets snow need work. The next shot is the Marine pulling himself over the M16 coping.
+
+[Council](../AGENTS.md#overnight-hyperrealism-council-loop) scores for the M02 launch and recovery in rubric order. Dashes mark missing evidence, including sound. These scores refer to the takes reviewed before the final bank adjustment.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| Pass 102 | 5/6/5/7/5/3/5/3/—/6/7/6/—/6 | 5.5/6.5/5.5/6/5/4.5/5.5/4/—/5.5/7/6/—/6 | 5/5.5/5/5.5/5/4.5/5.5/4.5/—/5.5/7/6/—/5.5 |
+| Left loop and following camera | 5/6/5/6/4/—/6/5/—/6/7/6/—/6 | 5/6/5.5/5.5/5/4/6/4.5/—/5.5/6/5.5/—/5.5 | 5/5.5/5/5.5/5/—/5.5/5/—/5.5/6.5/5.5/—/5.5 |
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1260,6 +1275,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Paris wall | [Wet iron study](materials/sources/wet-ladder.png) and [prompt](materials/sources/wet-ladder.json). Reference only. | 0 | 975.33 |
 
 ### Shot rotation
+
+103 follows the M02 loop from the left shoulder to the bank and back, checks the waterline on hold and compares the same five missions. Next check the M16 swim exit from the stair and the water, then the Spy at the line and boat interiors.
 
 102 follows the M02 close valve pull and the M03 folding action from the bank. Inspect the M01, M13 and M19 launch points. Next follow the lift under the bundle, the Spy’s hands at a collar and the view from a moving cab.
 

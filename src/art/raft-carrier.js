@@ -6,6 +6,8 @@ import { clothFrame, sealRubber } from './raft-fabric.js';
 import { fittings, cast } from './raft-valve.js';
 
 export const PACK = Object.freeze({ w: 0.475, h: 0.15, d: 0.217 });
+// The sleeve points outboard on the left to leave room for his wrist.
+export const LOOP = Object.freeze({ x: 13, y: 193, z: -55 });
 const X = PACK.w * 500,
   Y = PACK.h * 500,
   Z = PACK.d * 500;
@@ -129,18 +131,20 @@ function tackle() {
       [89, 179],
       [127, 155],
       [150, 150],
-    ].map(([x, y]) => new THREE.Vector3(x, y, 32))
+    ].map(([x, y]) => new THREE.Vector3(x, y, -LOOP.z))
   );
   parts.push(cast(new THREE.TubeGeometry(loop, 27, 5.5, 10), canvas, 0.8, 0));
   parts.push(
     cast(
-      new THREE.CylinderGeometry(9.2, 9.2, 87, 14).rotateZ(Math.PI * 0.49).translate(-13, 193, 32),
+      new THREE.CylinderGeometry(9.2, 9.2, 87, 14).rotateZ(Math.PI * 0.49).translate(-LOOP.x, LOOP.y, -LOOP.z),
       0x60422c,
       0.58,
       0
     )
   );
-  return fittings(parts, 'webbing_and_fasteners');
+  const wrap = fittings(parts, 'webbing_and_fasteners');
+  wrap.geometry.rotateY(Math.PI);
+  return wrap;
 }
 
 export function makePack() {

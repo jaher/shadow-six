@@ -33,10 +33,15 @@ export function raftView(arm, lens, u, pitch, room) {
   const h = rec.from.h;
   const delta = -Math.PI / 2 - h - arm.yaw;
   const wade = MathUtils.clamp(-(arm.unit.model?.root.position.y || 0), 0, 0.35);
-  const forward = Math.min(room, 0.673 - 0.177 * round);
-  arm.contactYaw = arm.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * k;
-  lens.x = lerp(lens.x, u.x + Math.cos(h) * forward, k);
-  lens.z = lerp(lens.z, u.z + Math.sin(h) * forward, k);
-  lens.y = lerp(lens.y, (u.y || 0) + 0.739 + 0.133 * round - wade * (0.57 - 0.39 * round), k);
-  return lerp(pitch, 1.56 - 0.31 * round, k);
+  // Tip his gaze toward the carrying arm just as the bundle clears the shoulder.
+  const turn = pack
+    ? smoothstep(t, 3.045, 3.294) * (1 - smoothstep(t, 3.294, 3.578))
+    : smoothstep(t, 0.15, 0.415) * (1 - smoothstep(t, 0.415, 0.66));
+  const forward = Math.min(room, 0.673 - 0.177 * round - 0.016 * turn);
+  const across = 0.196 * turn * smoothstep(room, 0.68, 0.735);
+  arm.contactYaw = arm.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * k + 0.06 * k * turn;
+  lens.x = lerp(lens.x, u.x + Math.cos(h) * forward + Math.sin(h) * across, k);
+  lens.z = lerp(lens.z, u.z + Math.sin(h) * forward - Math.cos(h) * across, k);
+  lens.y = lerp(lens.y, (u.y || 0) + 0.739 + 0.107 * turn + 0.133 * round - wade * (0.57 - 0.39 * round), k);
+  return lerp(pitch, 1.56 - 0.31 * round - 0.059 * turn, k);
 }

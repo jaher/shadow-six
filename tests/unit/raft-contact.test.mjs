@@ -12,6 +12,7 @@ import { BoneGuard } from '../../src/art/pose-blend.js';
 import { headingToRotY } from '../../src/core/math.js';
 import { raftTimes } from '../../src/abilities/raft-actions.js';
 import { raftActionsFrame, releaseRaftActions } from '../../src/art/raft-actions.js';
+import { restoreRaftPose } from '../../src/art/raft-support.js';
 import { raftPaddleFix } from '../../src/art/paddle.js';
 import { raftFloorFix } from '../../src/art/raft-hull.js';
 import { dressRaft } from '../../src/art/raft-fabric.js';
@@ -104,7 +105,7 @@ function testGun(h, load) {
   return count;
 }
 
-async function site(actor, pack) {
+async function rig(actor, pack) {
   const h = await actor('marine'),
     root = new Group(),
     b = new Group(),
@@ -147,13 +148,22 @@ async function site(actor, pack) {
   world.raftActs = [rec];
   a.currentActionId = pack ? 'hand' : 'raft';
   h.setAnim('idle', { fade: 0, transition: false });
+  return { m, h, a, model, scene, world, rec, vis };
+}
+
+async function site(actor, pack) {
+  const { m, h, a, model, scene, world, rec, vis } = await rig(actor, pack);
   const probe = contact(h.parts.LOD0);
   const ticks = pack
-    ? [0, 8, 16, 24, 34, 48, 64, 86, 112, 131, 143, 167, 184, 199, 206]
-    : [0, 20, 33, 36, 62, 72, 78, 81, 87, 97, 109, 117, 134, 214];
+    ? [
+        0, 8, 16, 24, 34, 48, 64, 86, 112, 131, 143, 167, 184, 188, 189, 190, 193, 199, 203.5, 204, 206, 210, 212.5,
+        214, 215,
+      ]
+    : [0, 5, 8.5, 9, 10, 12, 14, 16.5, 17, 20, 24, 29, 31.5, 33, 36, 62, 72, 78, 81, 87, 97, 109, 117, 134, 214];
   let grip = null;
   for (const i of ticks) {
     m._guard.restore();
+    restoreRaftPose(model.body);
     model.body.position.set(0, -0.08, 0);
     model.body.rotation.set(0, 0, 0);
     world.time = i / 60;
@@ -171,6 +181,15 @@ async function site(actor, pack) {
     const packObject = a._raftPack?.obj;
     if (packObject?.visible) testGun(h, packObject);
     probe(world.time, [model.root, kit?.root, packObject?.visible ? packObject : null]);
+    if (pack ? i >= 189 && i <= 210 : i >= 10 && i <= 32) {
+      assert.ok(packObject?.visible);
+      const top = new Vector3(0.013, 0.193, -0.055).applyMatrix4(packObject.matrixWorld);
+      const wrist = h.bones.hand_l.getWorldPosition(new Vector3());
+      const knuckle = h.bones.middle_01_l.getWorldPosition(new Vector3());
+      const forearm = h.bones.lowerarm_l.getWorldPosition(new Vector3());
+      assert.ok(knuckle.distanceTo(top) < 0.049, 'support slipped off the carrying loop');
+      assert.ok(knuckle.sub(wrist).angleTo(wrist.sub(forearm)) < 0.97, 'left wrist buckled under the load');
+    }
     if (!pack && (i === 81 || i === 87)) {
       assert.ok(kit?.root.visible);
       const hand = h.bones.middle_01_l.getWorldPosition(new Vector3());
@@ -192,6 +211,54 @@ test(
   withActors(async (actor) => {
     await site(actor, false);
     await site(actor, true);
+  })
+);
+
+// M02, pulling from the bow. The operator can pause over the valve or
+// play at 120 Hz. Rendering it again used to add six degrees of pitch.
+test(
+  'a repeated draw holds the valve, both wrists and the waterline',
+  withActors(async (actor) => {
+    for (const pack of [true, false]) {
+      const { m, h, model, scene, world, rec } = await rig(actor, pack);
+      const b = model.body;
+      if (pack) {
+        model.root.position.x = 0.95;
+        model.root.rotation.y = headingToRotY(Math.PI - 0.19);
+      }
+      function draw() {
+        m._guard.restore();
+        scene.updateMatrixWorld(true);
+        raftActionsFrame(world);
+        scene.updateMatrixWorld(true);
+        return [
+          ...b.matrixWorld.elements,
+          ...h.bones.hand_l.matrixWorld.elements,
+          ...h.bones.hand_r.matrixWorld.elements,
+        ];
+      }
+      for (const i of pack ? [34, 86, 107, 114] : [36, 47, 112]) {
+        world.time = i / 60;
+        restoreRaftPose(b);
+        // At the swap a short swell under the bow must leave the roll in his hands.
+        const afloat = i === 36 ? 0.106 : -0.13 - i / 8000;
+        b.position.set(0, afloat, 0);
+        b.rotation.set(0.04, 0, 0.05, 'YXZ');
+        h.update(1 / 60);
+        const first = draw();
+        if (pack) assert.equal(rec.vis.reach.bow, true);
+        if (i === 36) near(b.position.y + model.root.position.y, rec.vis.yKnee);
+        for (let j = 0; j < 12; ++j) {
+          const next = draw();
+          assert.ok(next.every((n, k) => Math.abs(first[k] - n) < 1e-6), 'drift at tick ' + i);
+        }
+        restoreRaftPose(b);
+        assert.equal(b.rotation.x, 0.04);
+        assert.equal(b.position.y, afloat);
+      }
+      releaseRaftActions(world);
+      m._guard.restore();
+    }
   })
 );
 
@@ -263,6 +330,18 @@ test('the close view follows only its own Marine and respects wall clearance and
   assert.ok(raftView(arm, lens, u, 0.2, 0.21) > 1.4);
   near(lens.x, 5.21);
   near(arm.contactYaw, -Math.PI / 2);
+  // Follow the free shoulder only while the carrying loop comes forward.
+  arm.poseTime = 0.415;
+  lens.set(u.x, 1.5, u.z);
+  raftView(arm, lens, u, 0.2, 0.74);
+  assert.ok(lens.z < u.z - 0.16);
+  assert.ok(Math.hypot(lens.x - u.x, lens.z - u.z) < 0.74);
+  for (const room of [0.17, 0.645, 0.68, 0.69, 0.7, 0.71, 0.735]) {
+    lens.set(u.x, 1.5, u.z);
+    raftView(arm, lens, u, 0.2, room);
+    assert.ok(Math.hypot(lens.x - u.x, lens.z - u.z) < room + 1e-6);
+  }
+  delete arm.poseTime;
   rec.cancelled = 0.5;
   near(raftView(arm, lens, u, 0.2, 0.21), 0.2);
   rec.superseded = true;

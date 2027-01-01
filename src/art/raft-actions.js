@@ -20,6 +20,8 @@ import { PACK, makePack } from './raft-carrier.js';
 export { PACK, makePack };
 import { inflator, workValve } from './raft-valve.js';
 import { pressureLift, pressurePatch, treadPatch, soleClearance } from './raft-pressure.js';
+import { beginRaftPose, restoreRaftPose } from './raft-support.js';
+import { placePack, swing, gripPack } from './raft-lift.js';
 import { spreadFingers } from './raft-grip.js';
 import { RaftHull, hullState, tubeLoop, SHEET, HULL } from './raft-hull.js';
 import { realBody, turn, setPelvisWorld, limbIK, frameOf, handQ, wp, wq, finish } from './knife-kill.js';
@@ -192,15 +194,8 @@ function packHide(c) {
   const P = c._raftPack;
   if (P) P.obj.visible = false;
 }
-const _m4 = new Matrix4(), _m4b = new Matrix4(), _q0 = new Quaternion(), _q1 = new Quaternion(), _v0 = new Vector3(), _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _s1 = new Vector3(1, 1, 1);
-/** Pose the free pack at world position p with world rotation q. */
-function placePack(P, p, q) {
-  const o = P.obj, par = o.parent;
-  _m4.compose(p, q, _s1);
-  if (par) { par.updateWorldMatrix(true, false); _m4b.copy(par.matrixWorld).invert(); _m4.premultiply(_m4b); }
-  _m4.decompose(o.position, o.quaternion, o.scale);
-  o.updateMatrixWorld(true);
-}
+const _m4b = new Matrix4(), _q1 = new Quaternion();
+const _v0 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3();
 
 // ------------------------------------------------------------------ the pass
 
@@ -224,6 +219,9 @@ export function raftActionsFrame(world, alpha = 1, simDt = 1 / 60) {
   if (list?.length) {
     for (let i = list.length - 1; i >= 0; i--) {
       const rec = list[i];
+      // Within the first interpolated tick the actor can still be standing
+      // on the raft. Keep the normal two-foot support until the step starts.
+      if (!rec.superseded && now < rec.t0) continue;
       let keep = false;
       try { keep = rec.superseded ? false : rec.kind === 'inflate' ? inflateFrame(world, rec, now) : packFrame(world, rec, now); } catch (e) { console.warn('[raft-actions]', e?.stack || e); }
       if (keep) busy.add(rec.a);
@@ -379,7 +377,7 @@ function setupInflateModel(world, rec) {
     if (!vis.model || vis.handed) return null;
     vis.hull?.dispose(); vis.hull = null;
     const body = model.root.children.find((c) => c.name === 'body');
-    if (body) body.position.z = 0;
+    if (body) restoreRaftPose(body);
     model.root.visible = true;
     vis.handed = true;
     return model;
@@ -419,11 +417,13 @@ function poseInflateHull(world, rec, t, dt, S) {
     // one boat-pose step with the library geometry first: the rest pose samples its underside once (art/boat-rest.js)
     model.update(1 / 60, vis.fakeV);
   }
+  if (body) restoreRaftPose(body);
   if (dt > 0) model.update(dt, vis.fakeV);   // the raft's own boat pose (afloat: the bob) — as it will be once handed over
   root.visible = t >= RV.swapIn;
   vis.hull.apply(S);
   // the stack slides out from his knees to where it floats as the pleats open out; on the bank it lies on the ground
   if (body) {
+    beginRaftPose(body);
     const k = ramp(t, RV.slide[0], RV.slide[1]);
     // Keep the near tube ahead of his knees. Bring it alongside for
     // boarding only as he stands up and takes his hands off it.
@@ -439,7 +439,9 @@ function poseInflateHull(world, rec, t, dt, S) {
     }
     if (land > 0) {
       const want = vis.yKnee - root.position.y;
-      body.position.y += (Math.max(body.position.y, want) - body.position.y) * land;
+      // The carried roll lands on this same patch. The floating bow can be
+      // higher in a swell, but cannot lift the folded roll through his fingers.
+      body.position.y += (want - body.position.y) * land;
       body.rotation.x *= 1 - land; body.rotation.z *= 1 - land;
     }
   }
@@ -502,9 +504,7 @@ function packState(S, t, rec) {
 }
 
 function restoreBody(vis) {
-  const b = vis.body;
-  if (!b) return;
-  b.position.x = vis.b0?.x ?? 0; b.position.z = vis.b0?.z ?? 0; b.rotation.y = vis.b0?.yaw ?? 0;
+  if (vis.body) restoreRaftPose(vis.body);
 }
 
 // An empty raft is walkable in the simulation. The deck and the top
@@ -588,6 +588,7 @@ function poseDeflateHull(world, rec, t, S) {
   S.drawIn=ramp(t,0,.279)*(1-ramp(t,1.025,1.32));
   vis.hull.apply(S);
   if (!body) return;
+  beginRaftPose(body);
   // settle flat on the surface as it empties; dragged to his knees (2.0 s: the raft gone, the sheet still drawn)
   const lo = Math.min(S.fill[0], S.fill[1], S.fill[2]);
   body.rotation.x *= lo; body.rotation.z *= lo;
@@ -703,7 +704,7 @@ function plant(m, B, F, wk, back, rise) {
 
 // Brace on one knee while the tube rises or collapses. The arms stay
 // attached to it, including during the changes between grasp and push.
-function solveMarine(m, B, F, wk, targets, W, src) {
+function poseMarine(m, B, F, wk, targets) {
   const root = m.root;
   const idle = clipPose(m, 'idle', 0);
   if (idle) mixPose(m, idle, 1, m._guard);
@@ -735,6 +736,9 @@ function solveMarine(m, B, F, wk, targets, W, src) {
   const step = targets.back;
   if (step > 0) setPelvisWorld(m, B, wp(B.pelvis).addScaledVector(F.f, -step));
   plant(m, B, F, wk, targets.plant, targets.over || 0);
+}
+function solveMarine(m, B, F, targets, W, src) {
+  const root = m.root;
   const err = (m._raftHandErr ||= {});
   for (const s of ['l', 'r']) {
     const { p, n, f, w } = targets[s];
@@ -748,8 +752,14 @@ function solveMarine(m, B, F, wk, targets, W, src) {
       .addScaledVector(F.l, dir * (0.37 + (targets.tuck || 0)))
       .addScaledVector(F.u, -0.15)
       .addScaledVector(F.f, -0.49);
+    if (targets.drop && s === 'l' && !targets.pole)
+      pole.lerp(
+        wp(ua).addScaledVector(F.l, 0.43).addScaledVector(F.u, 0.052).addScaledVector(F.f, -0.291),
+        targets.drop
+      );
+    if (s === 'l' && targets.pole) pole.copy(wp(ua)).add(targets.pole);
     limbIK(m, ua, fore, hand, goal, pole, w, pose.q);
-    spreadFingers(m, B, s, w, f, n, targets[s].squeeze || 0, targets[s].cup || 0);
+    spreadFingers(m, B, s, w, f, n, targets[s].squeeze || 0, targets[s].cup || 0, targets[s].loop || 0);
     if (targets.patch && w > 0.75) {
       const d = pressureLift(m.real.inner.parts?.LOD0, s, targets[s].press);
       if (d !== 0) {
@@ -777,26 +787,6 @@ function tubeTop(s) {
   const L = tubeLoop(),
     i = Math.round((((s % 1) + 1) % 1) * L.n) % L.n;
   return [L.P[i * 3], L.P[i * 3 + 1] + HULL.R, L.P[i * 3 + 2]];
-}
-
-// A common path in both directions. Take the stack round the right
-// elbow, well clear of the ribs. Only the right hand goes behind him.
-function swing(P, F, end, base, u) {
-  const q = _q0.setFromRotationMatrix(_m4.makeBasis(F.l, F.u, F.f));
-  const start = _q1.setFromRotationMatrix(base);
-  const pos = _v0.setFromMatrixPosition(base);
-  const wide = Math.sin(u * Math.PI) * ramp(u, 0, 0.242);
-  const body = _v1.copy(pos).lerp(end, smooth(u));
-  // Pull the bottom edge off the back before the bag passes the
-  // harpoon. By a quarter turn he has taken it onto the right arm.
-  body.addScaledVector(F.l, -0.07 * ramp(u, 0.09, 0.27) * (1 - smooth(u)));
-  body.addScaledVector(F.l, -(0.642 + 0.128 * bump(u, 0.3, 0.552)) * wide);
-  body.addScaledVector(F.u, -0.035 * wide - 0.083 * bump(u, 0.311, 0.537));
-  body.addScaledVector(
-    F.f,
-    -0.264 * Math.sin(u * 2 * Math.PI) - 0.078 * Math.sin(u * Math.PI) ** 6 - 0.075 * bump(u, 0, 0.21) - 0.036 * bump(u, 0.035, 0.268)
-  );
-  placePack(P, body, start.slerp(q, ramp(u, 0.13, 0.483)));
 }
 
 // Gestures use metres in the Marine's frame. Lift the wrist between
@@ -839,12 +829,19 @@ function workFrame(world, rec, m, B, t, end, S, P, packCtl) {
     0.32 * round +
     0.125 * (pack ? ramp(t, 2.5, 3.05) : 1 - ramp(t, 0.4, 1.13)) -
     1.47 * wade;
-  const bag = pack ? ramp(t, 2.93, 3.126) : 1 - ramp(t, 0.572, 0.78);
+  poseMarine(m, B, F, wk, targets);
+  const bag = pack ? ramp(t, 2.942, 3.134) : 1 - ramp(t, 0.6, 0.772);
   const seat = knee.clone().addScaledVector(f, SHEET.pleat / 2 - 0.05);
-  const lift = clamp(pack ? (RV.packUp[1] - t) / (RV.packUp[1] - RV.packUp[0]) : t / 0.53, 0, 1);
+  // Ease the loaded shoulder past the ear, then straighten on the lowering stroke.
+  const stroke = clamp(pack ? (3.506 - t) / (3.506 - RV.packUp[0]) : (t - 0.16) / 0.393, 0, 1);
+  const lift = stroke - 0.039 * ramp(stroke, 0.035, 0.472) * (1 - ramp(stroke, 0.58, 0.923));
+  // Keep the bearing surface fixed in spine space while the approach
+  // blends in. Sampling after the reach would count his palm as support.
+  let bound;
   if (packCtl) {
-    const base = _m4b.multiplyMatrices(B.spine_01.matrixWorld, restPack(B, backFrame(m), ramp(lift, 0, .063)));
-    swing(P, F, seat, base, lift);
+    const base = _m4b.multiplyMatrices(B.spine_01.matrixWorld, restPack(B, backFrame(m), ramp(lift, 0, 0.063)));
+    if (!lift && W < 1) bound = B.spine_03.matrixWorld.clone().invert().multiply(base);
+    swing(P, F, seat, base, lift, wp(B.upperarm_l), targets);
   }
   if (vis.inflator) vis.inflator.root.visible = false;
   const model = pack ? rec.raft?.model : vis.model;
@@ -942,45 +939,18 @@ function workFrame(world, rec, m, B, t, end, S, P, packCtl) {
         );
     }
   }
+  if (bag > 0) gripPack(F, targets, P, { packCtl, pack, t, wk, dz, seat, lift, bag });
   for (const s of ['l', 'r']) {
-    const a = targets[s],
-      sg = s === 'l' ? 1 : -1;
-    if (bag > 0) {
-      const palm = seat
-        .clone()
-        .addScaledVector(u, 0.193)
-        .addScaledVector(l, sg * 0.196);
-      if (packCtl) {
-        const start = dz
-          .clone()
-          .addScaledVector(l, sg * 0.32)
-          .addScaledVector(f, s === 'l' ? 0.494 : -0.028)
-          .addScaledVector(u, s === 'l' ? 0.846 - 0.44 * wk : 1.006 - 0.278 * wk);
-        const carry = ramp(lift, 0.35, 0.54);
-        const hold = 1 - ramp(lift, 0.463, 0.78);
-        if (s === 'r') {
-          // Stay between his shoulder and the webbing, with the
-          // elbow above the swing. Take the load from the top strap.
-          const h = hold;
-          const ring = new Vector3(0.018 + 0.152 * h, 0.225 + 0.019 * h, -0.018).applyMatrix4(P.obj.matrixWorld);
-          palm.copy(ring).lerp(start, 1 - carry);
-          a.f.addScaledVector(l, -0.45 * h);
-          a.squeeze = bag * carry * 0.42;
-        } else {
-          palm.lerp(start, 1 - ramp(lift, 0.71, 1));
-        }
-      } else if (s === 'r') {
-        palm.copy(seat).addScaledVector(l, 0.018).addScaledVector(u, 0.225).addScaledVector(f, -0.018);
-        a.squeeze = bag * 0.42;
-      }
-      a.p.lerp(palm, bag);
-      if (!pack) a.p.y += 0.053 * bump(t, 0.546, 0.721);
-    }
+    const a = targets[s];
     a.w = pack
-      ? ramp(t, 0.03, 0.412) * (1 - ramp(t, s === 'r' ? 3.414 : 3.293, 3.569))
-      : ramp(t, s === 'l' ? 0.08 : 0.02, s === 'l' ? 0.448 : 0.223) * (1 - ramp(t, 3.575, 3.924));
+      ? ramp(t, 0.03, 0.412) * (1 - ramp(t, s === 'l' ? 3.516 : 3.34, s === 'l' ? 3.69 : 3.58))
+      : ramp(t, s === 'r' ? 0.08 : 0.012, s === 'r' ? 0.404 : 0.158) * (1 - ramp(t, 3.575, 3.924));
   }
-  solveMarine(m, B, F, wk, targets, W, src);
+  solveMarine(m, B, F, targets, W, src);
+  if (bound) {
+    const base = _m4b.multiplyMatrices(B.spine_03.matrixWorld, bound);
+    placePack(P, _v0.setFromMatrixPosition(base), _q1.setFromRotationMatrix(base));
+  }
   if (pack && vis.stepOff && t < 0.32) brace(m, B, F, vis.body, 1 - ramp(t, 0.078, 0.21));
   if (targets.valve) workValve(vis.inflator, B, F, targets.valve);
 }

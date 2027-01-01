@@ -15,7 +15,23 @@ const z = new Vector3(),
 const here = new Quaternion(),
   q = new Quaternion();
 
-export function spreadFingers(m, B, side, w, f, palm, squeeze, cup) {
+// Angles from the palm tangents for a 19 mm grip. A progressive curl
+// puts the long fingers below the bar without pushing the little finger
+// or the thumb through the webbing. The valve toggle has its own radius.
+const wrap = [
+  [0.411, 1.381, 2.429],
+  [0.412, 1.268, 2.299],
+  [0.287, 1.158, 2.142],
+  [0.19, 1.046, 1.988],
+];
+const oppose = [
+  [0.437, 0.395, 0.764],
+  [-0.076, 0.761, 0.412],
+  [-0.667, 0.559, 0.45],
+];
+const hook = new Vector3();
+
+export function spreadFingers(m, B, side, w, f, palm, squeeze, cup, loop = 0) {
   if (w < 0.001) return;
   z.copy(f).normalize();
   x.crossVectors(palm, z)
@@ -46,6 +62,24 @@ export function spreadFingers(m, B, side, w, f, palm, squeeze, cup) {
           .multiplyScalar(Math.cos(arc))
           .addScaledVector(x, (0.115 - 0.088 * i) * (1 - 0.8 * squeeze))
           .addScaledVector(y, Math.sin(arc));
+      }
+      if (loop > 0) {
+        if (thumb) {
+          const [across, into, along] = oppose[j - 1];
+          hook.copy(z).multiplyScalar(along).addScaledVector(x, across).addScaledVector(y, into);
+        } else {
+          const a = wrap[i][j - 1];
+          hook
+            .copy(z)
+            .multiplyScalar(Math.cos(a))
+            .addScaledVector(x, 0.02 * (1.5 - i))
+            .addScaledVector(y, Math.sin(a));
+        }
+        want.normalize().lerp(hook.normalize(), thumb ? loop : loop * loop * loop);
+        if (thumb) {
+          const pad = Math.sin(loop * Math.PI);
+          want.addScaledVector(z, -0.44 * pad).addScaledVector(x, -0.14 * pad);
+        }
       }
       b.getWorldQuaternion(here);
       q.setFromUnitVectors(v, want.normalize()).multiply(here);
