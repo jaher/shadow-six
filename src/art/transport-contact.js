@@ -16,6 +16,7 @@
  */
 import { Vector3, Quaternion } from 'three';
 import { handQuat, setWorldQuat, twoBoneIKPole } from './characters/commandos_a/ca_ik.js';
+import { braceDrag } from './drag-brace.js';
 import { GAIT, gaitState, stepGait } from './carry-gait.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -488,6 +489,7 @@ function guideShin(lm, s, k, weight) {
 export function carrierContact(cm, lm, st, guard = null) {
   const W = contactWeights(st);
   const swap = st.kind === 'toShoulder' || st.kind === 'toDrag';
+  if (!swap && braceDrag(cm, lm, st, guard)) return true;
   const roll = st.kind === 'grab' ? ramp(st.k, 0, .181) * (1 - ramp(st.k, .392, .575)) : 0;
   // A shoulder lift brings the butt of a slung rifle across the hand
   // on a side approach. Let it pass beneath the folded forearm.
@@ -508,7 +510,8 @@ export function carrierContact(cm, lm, st, guard = null) {
     const prone = st.kind === 'putDown' && lm.unit?.downed ? st.k : 0;
     const grip = changeGrip(cm, lm, q, swap ? 1 : W.legs, guard, down, prone, start);
     if (grip !== null) {
-      if (swap) return grip;
+      // Blend the tow over the transfer pose only at the ground end.
+      if (swap) return braceDrag(cm, lm, st, guard) || grip;
       did = grip;
     }
   }

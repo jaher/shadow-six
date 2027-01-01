@@ -150,11 +150,10 @@ export function recipes(mirror = MIRROR) {
       { src: 'drag', bones: r.upper, time: T.at(0.12, true), w: W.k(0.85) },
       { add: { bone: 'spine_02', axis: 'z', deg: (τ) => 2.5 * Math.sin((τ / 2.0) * Math.PI * 2) } },
     ] }],
-    // walking backwards bent over the load (the backwards walk's legs, a forward-bent back, the hold's arms)
+    // Keep the low hip height and the authored speed. braceDrag steps the feet from actual distance travelled.
     ['drag_walk', { dur: 0, loop: true, speedOf: 'drag', layers: [
       { src: 'drag', time: T.loop(1) },
-      { src: 'crouch_idle', bones: r.spine, time: T.at(0.3, true), w: W.k(0.6) },
-      { src: 'drag_idle', bones: r.arms, time: T.at(0), w: W.k(0.8) },
+      { src: 'drag_idle', time: T.loop(1) },
     ] }],
     // KNEELING REACH (helper pose): down on one knee (the kneeling shot's legs), torso bent over, both hands low
     ['kneel_reach', { dur: 1.0, layers: [

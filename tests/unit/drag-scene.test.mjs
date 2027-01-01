@@ -362,4 +362,100 @@ async function check() {
   await shoulder(false);
   await shoulder(true);
   await shoulder(false, true);
+  // A joint can touch the armpit while the hand disappears into the sleeve.
+  // Refit the actual near meshes in a shared world frame. Include the cuffs,
+  // fingers and moving knee. No renderer or animation helper decides a hit.
+  const { BufferAttribute, BufferGeometry, Matrix4 } = await import('three');
+  const { MeshBVH } = await import('../../vendor/three-mesh-bvh/index.module.js');
+  const identity = new Matrix4();
+  function skinPatch(mesh, joints) {
+    const geo = mesh.geometry, indices = [], points = new Map();
+    const names = mesh.skeleton.bones.map(b => joints.test(b.name));
+    const { skinIndex } = geo.attributes;
+    const select = i => names[skinIndex.getX(i)];
+    for (let i = 0; i < geo.index.count; i += 3) {
+      const a = geo.index.getX(i), b = geo.index.getX(i + 1), c = geo.index.getX(i + 2);
+      if (+select(a) + select(b) + select(c) < 2) continue;
+      for (const j of [a, b, c]) {
+        if (!points.has(j)) points.set(j, points.size);
+        indices.push(points.get(j));
+      }
+    }
+    assert.ok(indices.length > 120, String(joints));
+    const position = new BufferAttribute(new Float32Array(3 * points.size), 3);
+    const part = new BufferGeometry().setAttribute('position', position).setIndex(indices);
+    const v = new Vector3();
+    return () => {
+      for (const [i, j] of points) {
+        mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
+        position.setXYZ(j, v.x, v.y, v.z);
+      }
+      if (!part.boundsTree) part.boundsTree = new MeshBVH(part);
+      else { part.boundsTree.refit(); part.boundsTree.getBoundingBox(part.boundingBox); }
+      return part.boundsTree;
+    };
+  }
+  for (const role of ['greenberet', 'spy']) {
+    const { c, g, sim, draw } = await pair(false, false, role);
+    const actor = c.model.real.inner, patient = g.model.real.inner;
+    const a = actor.parts.LOD0, b = patient.parts.LOD0;
+    const arms = skinPatch(a, /^(upperarm|lowerarm|hand|index|middle|pinky|ring|thumb)_/);
+    const legs = skinPatch(a, /^(calf|thigh)_/);
+    const trunk = skinPatch(b, /^(clavicle|upperarm|lowerarm|spine|Head|neck|pelvis)/);
+    const grips = ['l', 'r'].map(side => ({
+      hand: skinPatch(a, new RegExp('^(hand|index|middle|pinky|ring|thumb)_.*' + side + '$')),
+      sleeve: skinPatch(b, new RegExp('^upperarm_' + side + '$')),
+    }));
+    for (let tick = 0; tick < 190; tick++) {
+      if (tick === 9) assert.ok(c.issue({ type: 'ability', id: 'drag', target: g }));
+      if (tick === 95) assert.ok(c.issue({ type: 'move', x: 52, z: 38 }));
+      c.savePrev(); g.savePrev();
+      sim.step();
+      draw(1 / 60, 400);
+      if (tick < 74 || tick % 4) continue;
+      assert.equal(c.carryMode, 'drag');
+      const label = role + ' at tick ' + tick;
+      const limbs = arms();
+      for (const target of [legs(), trunk()])
+        assert.ok(!limbs.bvhcast(target, identity, { intersectsTriangles: (l, r) => l.intersectsTriangle(r) }), label + ' arm collision');
+      for (const { hand, sleeve } of grips) {
+        const gap = hand().closestPointToGeometry(sleeve().geometry, identity).distance;
+        assert.ok(gap < .023, label + ' lost support ' + gap);
+      }
+    }
+    assert.ok(c.x > 49.8 && c._anim === 'drag_walk', role + ' missing moving drag');
+    sim.world.physics.dispose();
+    c.model.dispose(); g.model.dispose();
+  }
+
+  // Turn across a bank. The trail point and the hips end up on
+  // different contours. Keeping the old height pushes the helmets
+  // through one another on the high side, then leaves the seat afloat.
+  const { c, g, sim, draw } = await pair(true, true, 'spy');
+  const ground = (x, z) => -.15 * (x - 47.646) + .12 * (z - 38);
+  sim.world.groundY = ground;
+  const skull = model => skinPatch(model.real.inner.parts.LOD0, /^(Head|neck)/);
+  const driver = skull(c.model), load = skull(g.model);
+  const hip = new Vector3();
+  let high = -Infinity, low = Infinity;
+  for (let tick = 0; tick < 177; tick++) {
+    if (tick === 9) assert.ok(c.issue({ type: 'ability', id: 'drag', target: g }));
+    if (tick === 95) assert.ok(c.issue({ type: 'move', x: 45.5, z: 38 }));
+    c.savePrev(); g.savePrev();
+    sim.step();
+    if (tick % 3 !== 2) continue;
+    draw(1 / 20, 400);
+    if (tick < 75) continue;
+    assert.equal(c.carryMode, 'drag');
+    const label = 'bank at ' + tick;
+    g.model.real.inner.bones.pelvis.getWorldPosition(hip);
+    const height = ground(hip.x, hip.z);
+    high = Math.max(high, height - ground(c.x, c.z));
+    low = Math.min(low, height - ground(c.x, c.z));
+    assert.ok(hip.y - height > .13 && hip.y - height < .23, label + ' lost the seat ' + (hip.y - height));
+    assert.ok(!driver().bvhcast(load(), identity, { intersectsTriangles: (a, b) => a.intersectsTriangle(b) }), label + ' head collision');
+  }
+  assert.ok(high > .09 && low < -.09, 'cross the slope ' + high + ' ' + low);
+  sim.world.physics.dispose();
+  c.model.dispose(); g.model.dispose();
 }

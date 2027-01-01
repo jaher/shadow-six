@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–95 • 26–30 December 2026
+## Passes 27–97 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1036,6 +1036,38 @@ The three reviewers compared M00 and M03 at matched clocks. Scores follow the [1
 
 Keep the head and forearm motion. The longer release in the first trial caught the knee. A second trial cleared the two featured guards but broke the wider sleeves. The third twisted the Spy's wrist to 3.01 radians. Fit the first boot plant and the hand behind the shoulder next. The separate rescue pickup still needs clearance at the seat of the tunic.
 
+### Holding a ground drag • pass 97
+
+**Improved, open.** With body dragging enabled, use Shift+H beside a fallen guard or a wounded teammate. Lift the shoulders clear and order a turn. The commandos used to straighten their legs, bring the knee up through the grip and leave the person on the ground behind them. The hands now follow the shirt at the upper arm. The back foot plants as the front foot steps under the load on release. A second ground sample seats the hips on the inside of a turn and changes the pitch of the chest with the slope.
+
+Compare 043868c1 with the new motion in `/workspace/graphics-proof/97-drag/`. Start with `corner.jpg` for the turn or `/workspace/zoom-clips/shadow-six-ground-drag-97.mp4` for the complete action. `iterations/` includes the unsuccessful trials. The pass 93 Higgsfield study shows a loose wrist, yielding chest and bent knees. The clenched fists still need a visible fold of cloth to hold.
+
+| Offline check | Before → after, affected poses / samples | Still visible or outside the sample |
+| --- | --- | --- |
+| M00 ground hold, six commandos | 485 → 0 / 485. Median closest hand to sleeve distance 3.6 mm after. | Fingers still look stiff. The sleeve does not bunch in the grip. |
+| M00 backward walk, six commandos | 576 → 0 / 576. The worst hand gap fell from 347 to 12 mm. | The guard’s heels still need more drag. |
+| M03 winter guard, Beret and Spy | 130 → 0 / 130. Median 9 mm, maximum 26 mm after. | The shorter reach is visible against the greatcoat. |
+| M00 wounded squadmate, ten pairings | 157 → 0 / 160. Two rescuers, each with the five other commandos. | The hands clear the pack early when the wounded man rolls back over. |
+| M00 guard fixture, 99 enemy outfits × two carriers × four frames | 792 → 1 / 792. No arm across the other body in the revised sample. | The remaining self contact on `mg_v04` at tick 80 is between crossed webbing triangles grouped with the two shoulders. |
+| Turn on three slopes, 20, 30 and 60 Hz, plus level control | 257 → 0 / 260. The first revision still put helmets together in 61 poses. | Sampled grades up to 21% on each axis. Steps, walls during a reversal and uneven rubble need more tests. |
+| Same moving tow, simpler bodies | Middle mesh 240 → 0 / 240. Far mesh 230 → 144 / 240. | At the coarsest level the Beret’s right fingertips touch the sleeve triangles and forearms meet the low-detail coat on the Spy, Sniper and Driver. Keep the hands on the near surface through zoom. |
+| Release from the ground drag | 300 → 0 / 350 across the yard, winter guard and ally. | The heels move forward and back too fast. The lead boot still shifts during the last blend to idle. |
+
+These are posed mesh checks. They group triangles by dominant bone, approximate the clothing displacement and ignore adjacent joints. A positive gap does not show that a hand actually takes weight. See `checks/sleeves.csv`, `variants.csv` and `inclines.csv` for per-frame flags. A separate regression in `drag-scene.test.mjs` uses the real weights to check both rescuers' arms against their legs and the guard’s torso, the fingers against the upper sleeves and the turn across a bank.
+
+**Retain the failed frames.** At M00 frame 24 the two fingertip gaps at the shins fell from 41 and 35 mm in trial M to 9 and 4 mm in R. At 38–48 both hands still come off as the guard turns. His own forearm crosses the head and jacket. The grounded tow results exclude that pickup and exclude switching to the shoulder. In the switch test 96 of 108 transfer samples and 18 of 18 shoulder holds still flag contact. Compare the full rows before closing either action.
+
+The three reviewers scored matched DGX1 frames in [council order](../AGENTS.md#overnight-hyperrealism-council-loop). Dashes indicate unobserved categories. The later bank correction has separate checks. The scores are for the yard.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| 043868c1 | 4/5/5/4/4/—/4/3/—/4/5/5/—/4 | 4/5/5/4.5/5/3.5/3.5/3/—/4/5.5/5.5/—/4 | 4/4.5/5/4.5/4/3.5/3/2.5/—/3.5/5/4.5/—/3.5 |
+| Y, wider stance | — | 4.5/5.5/5/4.5/5/3.5/5.5/5/—/5.5/6.5/5.5/—/5.5 | — |
+| L, recovery step | — | — | 4.5/5/5/4.5/4/3.5/4.5/4/—/4.5/6/5/—/4.5 |
+| R, shin guide and braced tow | 4/5/5/4/4/—/5/3/—/5/7/5/—/5 | 4.5/5.5/5/4.5/5/3.5/6/5.5/—/5.5/6.5/5.5/—/5.5 | 4.5/5/5/4.5/4/3.5/5/4/—/4.5/6/5/—/4.5 |
+
+Keep the loaded stance and foot plant. All three called out the unsupported rotation between the shin guide and the shoulder grip. Track one hand along the hip and correct the free arm before revisiting the shoulder switch.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1136,6 +1168,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Recovery and drag | [Higgsfield field exercise](materials/sources/field-drag93.png) and [prompt](materials/sources/field-drag93.json). One credit billed in pass 93. Pass 94 reuses it for the posture and loose wrists. | 1 | 975.33 |
 
 ### Shot rotation
+
+97 leads with the grip and backward turn in the M00 yard, a wounded Sniper and the Spy in M03 snow. Compare the tactical bridge keeper in E05 and the restraints in B00. Next show the pickup from ground level and the forearms during a shoulder change, then the Paris quay and canal exits.
 
 96 compares the Beret and Spy from the guard's boot line, over the shoulder and above the M00 yard and M03 snow. B00 and E05 are controls. Next check the guard's first foot plant, then the approaching forearms in the wounded teammate lift.
 

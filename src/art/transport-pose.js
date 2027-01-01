@@ -222,7 +222,43 @@ function endPlacement(model, st, place, o, rig) {
     o.q.copy(_q).multiply(_qr.setFromAxisAngle(X, DRAG_POSE.pitch - .175 * low));
     const hl = socket(cm?.real, 'hand_l'), hr = socket(cm?.real, 'hand_r');
     const pel = rig.pelDrag, ch = rig.chestDrag;
-    if (hl && hr && pel && ch) {
+    if (cm?.real?.inner?.parts?.LOD0 && pel && rig.collar && hl && hr) {
+      // Match the load to the carrier's rendered shoulders. Let the tow line
+      // swing him a little on turns. sin(relative yaw) keeps the correction
+      // bounded and continuous, including on an abrupt reversal.
+      const heading = cm.root.getWorldQuaternion(_qr);
+      const slip = 2 * (_q.y * heading.w - _q.w * heading.y) * (_q.w * heading.w + _q.y * heading.y);
+      _q.setFromAxisAngle(Y, .061 * slip).premultiply(heading);
+      // The logical tow can swing uphill of the rendered seat. Sample
+      // the slope where the hips actually go. On a bank the chest must
+      // turn about the hips or the two helmets meet on the inside turn.
+      const world = c.world, surface = walkingGround(world);
+      const level = (st.kind === 'hold' ? model.unit?.y : c.y) || 0;
+      const pitch = DRAG_POSE.pitch - .055 - .093 * low;
+      _a.set(-.006, 0, .454 + .017 * low).applyQuaternion(heading).add(cm.root.getWorldPosition(_b));
+      o.q.copy(_q).multiply(_qe.setFromAxisAngle(X, pitch));
+      _c.copy(rig.collar).sub(pel).applyQuaternion(o.q).add(o.p).sub(_a).setY(0);
+      if (surface) {
+        const h = surface.call(world, o.p.x - _c.x, o.p.z - _c.z);
+        const rise = level + h - _b.y;
+        if (Math.abs(rise) > .012) {
+          // A 63 cm hip-to-head lever converts vertical travel to pitch.
+          // On the high side, reach a little farther with the shoulders too.
+          const change = clamp((rise - .012 * Math.sign(rise)) * 1.59, -.218, .325);
+          _a.addScaledVector(_b.set(0, 0, 1).applyQuaternion(heading), .50 * Math.max(change, 0));
+          o.q.copy(_q).multiply(_qe.setFromAxisAngle(X, pitch - change));
+          _c.copy(rig.collar).sub(pel).applyQuaternion(o.q).add(o.p).sub(_a).setY(0);
+        }
+      }
+      // Constrain the visual offset too. If the inside of the turn is
+      // blocked, stay as close as possible to the clear simulation link.
+      for (let t = 1; t > 0; t -= .25) {
+        if (c?._dragSpotOk && !c._dragSpotOk(o.p.x - t * _c.x, o.p.z - t * _c.z)) continue;
+        o.p.addScaledVector(_c, -t);
+        if (surface) o.p.y = level + surface.call(world, o.p.x, o.p.z) + DRAG_POSE.lift + (rig.seat || 0);
+        break;
+      }
+    } else if (hl && hr && pel && ch) {
       _c.copy(ch).sub(pel).applyQuaternion(o.q).add(o.p); // chest if the pelvis sits at o.p
       hl.getWorldPosition(_a); hr.getWorldPosition(_b); _a.lerp(_b, 0.5);
       const dx = _a.x - _c.x, dz = _a.z - _c.z, d = Math.hypot(dx, dz), s = d > DRAG_POSE.reach ? DRAG_POSE.reach / d : 1;
@@ -358,6 +394,17 @@ export function captureStart(model) {
     // frame. Keep this bearing fixed as the ankles roll out of its way.
     const lift = model.unit?.pendingLift;
     const root = lift?.by?.model?.root;
+    // A feet-first approach begins with the nearer shin. Match hands by
+    // lateral position before the roll. Re-sorting mid-turn swaps wrists.
+    if (lift?.mode === 'drag' && root && B.foot_l && B.foot_r) {
+      const feet = rig.cap.feet = {};
+      const l = root.worldToLocal(wpos(B.foot_l)), r = root.worldToLocal(wpos(B.foot_r));
+      for (const side of ['l', 'r']) {
+        const leg = (side === 'l') === (l.x > r.x) ? 'l' : 'r';
+        const p = leg === 'l' ? l : r;
+        feet[side] = { leg, amt: smooth((.83 - Math.hypot(p.x, p.z)) / .21) };
+      }
+    }
     if (lift?.mode === 'shoulder' && root) {
       let near = 0;
       for (const joint of [B.foot_l, B.foot_r, B.ball_l, B.ball_r]) {
@@ -399,6 +446,10 @@ function measure(model, rig, guard) {
   rig.rp = { dead: localRot(model, 'pelvis', new Quaternion()) };
   writePose(model, [{ pose: P.dragged, w: 1 }], guard);
   rig.pelDrag = localOf(model, 'pelvis', new Vector3()); rig.chestDrag = localOf(model, 'spine_03', new Vector3());
+  if (model.real?.inner?.parts?.LOD0) {
+    const left = localOf(model, 'upperarm_l', new Vector3()), right = localOf(model, 'upperarm_r', new Vector3());
+    if (left && right) rig.collar = left.lerp(right, .5);
+  }
   rig.rp.dragged = localRot(model, 'pelvis', new Quaternion());
   // Measure the seat in the same pitched frame used throughout the
   // drag. The bulkier trousers are up to five centimetres deeper than
@@ -470,12 +521,20 @@ function shoulderPass(model, st, guard) {
     rotWorld(arm, _q);
   }
 
-  if (st.kind === 'grab' || st.kind === 'lift') move(0, 0, -.13 * hump(.27, .345, .49, .58));
+  if (st.kind === 'lift' || st.kind === 'grab') {
+    const feet = st.kind === 'grab' && model._tp.cap?.feet;
+    const pull = feet ? .036 - .166 * Math.max(feet.l.amt, feet.r.amt) : -.13;
+    move(0, 0, pull * hump(.27, .345, .49, .58));
+    if (st.kind === 'grab') move(0, 0, .172 * hump(.514, .653, .784, .925));
+  }
   if (st.kind === 'release') {
-    // Let the low arm clear the bent knee before resting the trunk.
+    // Let the low arm clear the bent knee before resting the trunk. Make
+    // space for the helmet as the carrier bends. A wounded teammate rolls
+    // the pack over sooner to finish prone.
     swing('r', 0, .25 * hump(.16, .31, .45, .61), -.62 * smooth((k - .64) / .19));
     const roll = hump(.13, .35, .43, .59);
-    move(.072 * roll, model.unit?.alive === false ? .058 * smooth(k / .6) : 0, .067 * roll);
+    const room = model.unit?.downed ? .306 * hump(.024, .241, .383, .76) : .583 * hump(.063, .438, .505, .778);
+    move(-.013 * roll, model.unit?.alive === false ? .058 * smooth(k / .6) : 0, .026 * roll + room);
     return;
   }
   const lift = st.kind === 'lift', drop = st.kind === 'putDown';
@@ -628,9 +687,10 @@ export function poseTransported(model, st, guard = null) {
     .multiplyScalar(0.5);
   // Both opening keys are the captured pose. Suppress the next key’s
   // negative tangent until the carrier actually starts to roll the load.
-  if (st.kind === 'lift' && i === 0) _a.copy(B.p);
+  if ((st.kind === 'lift' || st.kind === 'grab') && i === 0) _a.copy(B.p);
   _q.copy(B.q).slerp(C.q, u);
-  if (k0.at === 'from' && k1.at !== 'from' && st.from === 'lie' && rig.rp.dead) {
+  const rollOver = st.from === 'lie' || (st.kind === 'release' && model.unit?.downed);
+  if (rollOver && k0.at === 'from' && k1.at !== 'from' && rig.rp.dead) {
     // Do not pitch the wearer end over end when the rescuing soldier is at
     // his feet. Resolve the in-plane turn separately from rolling to the side.
     _b.set(0, 0, 1).applyQuaternion(_qr.copy(rig.rp.dead).invert());
