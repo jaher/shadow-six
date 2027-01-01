@@ -43,6 +43,7 @@ import { realBody, contactMarks, setWQ, turn, setPelvisWorld, snap, writeBlend, 
 import { clearBrims, slideRifle, shareTurn, seatLimb } from './spy-clearance.js';
 import { faceSupport, neckContact } from './neck-contact.js';
 import { setSyringeFill, TIP_Z } from './syringe-prop.js';
+import { fittingTurn } from '../render/eye-uniform.js';
 import { makeGarment as makeGarmentRef, makeOfficerCap as makeOfficerCapProp, LAUNDRY } from './clothesline.js';
 import { DRESS } from '../abilities/spy-actions.js';
 
@@ -77,6 +78,10 @@ export function spyActionsFrame(world, alpha = 1, simDt = 1 / 60) {
   const now = world.time - (1 - clamp(alpha, 0, 1)) * simDt;
   for (let i = list.length - 1; i >= 0; i--) {
     const rec = list[i];
+    // A replacement order can evict the previous record between
+    // renders. Release its clothes before looking up the next set.
+    const last = wardrobe.get(rec.a);
+    if (last && last !== rec) endRecord(last);
     let keep = false;
     try { keep = rec.kind === 'inject' ? injectFrame(world, rec, now) : dressFrame(world, rec, now); } catch (e) { console.warn('[spy-actions]', e?.stack || e); }
     if (!keep) { try { endRecord(rec); } catch { /* best effort */ } list.splice(i, 1); }
@@ -94,7 +99,9 @@ export function releaseSpyActions(world) {
   }
 }
 
+const wardrobe = new WeakMap();
 function endRecord(rec) {
+  if (wardrobe.get(rec.a) === rec) wardrobe.delete(rec.a);
   const v = rec.vis;
   if (!v) return;
   if (v.pressure) v.pressure.w = 0;
@@ -946,6 +953,11 @@ export function injectMetrics(a, v) {
   const C = carotid(VB, VM, side);
   const w = am.real.inner.weapon, tipO = w && /syringe/.test(w.name) ? w.getObjectByName('syringe_tip') : null;
   const tip = tipO && w.visible !== false ? wp(tipO) : null;
+  // The skeleton mark seeds the surface search. The old measurement
+  // missed the exposed neck above a high collar by as much as 42 mm.
+  // Keep that reading separately and measure along the actual barrel.
+  const skin = rec?.vis?.contact?.point ?? C.p;
+  const axis = tip && tip.clone().sub(wp(w)).normalize();
   const palm = wp(AB.hand_l).lerp(wp(AB.middle_01_l || AB.hand_l), 0.55);
   const mouth = at(VB, 'Head', VM.mouth);
   const vr = vm.root, ar = am.root;
@@ -955,7 +967,8 @@ export function injectMetrics(a, v) {
   const behindSide = line.dot(vF.f) < 0;
   const vSurf = at(VB, 'spine_03', behindSide ? VM.backPt : VM.chestPt), aSurf = at(AB, 'spine_03', AM.chestPt);
   return {
-    side: rec?.side ?? null, tipCarotid: tip ? tip.distanceTo(C.p) : null, depth: tip ? -tip.clone().sub(C.p).dot(C.out) : null,
+    side: rec?.side ?? null, tipCarotid: tip ? tip.distanceTo(skin) : null, depth: tip ? tip.clone().sub(skin).dot(axis) : null,
+    tipSeed: tip ? tip.distanceTo(C.p) : null,
     palmMouth: palm.distanceTo(mouth), gap: aSurf.clone().sub(vSurf).dot(line), root: dist, fill: w?.userData?.fill ?? null,
     thumbDisc: tip && (AB.thumb_04_leaf_r || AB.thumb_03_r) ? wp(AB.thumb_04_leaf_r || AB.thumb_03_r).distanceTo(wp(w.getObjectByName('syringe_thumb'))) : null,
     // the barrel in her fist: the curled middle finger's middle joint to the barrel's axis
@@ -985,19 +998,16 @@ export const VD = Object.freeze({
 });
 /** The line springing up and swaying as a garment leaves it: amplitude (m), frequency (Hz), decay (s), lift (m). */
 export const SWAY = Object.freeze({ amp: 0.03, hz: 2.2, decay: 0.55, lift: 0.014 });
-/**
- * The dressing beats (s from its start). From the kit (U): her own cap off and into the bundle, the officer's cap on,
- * the tunic out and swung on (the swap), the buttons, the hem, a touch to the visor. At a clothesline the cap stays
- * in her left hand from the take (never back on the line), so the order is the tunic, the buttons, then the cap out
- * of her left hand onto her head, then the hem.
- */
+// U has the same sequence with a shorter opening and no step to cover.
+// In either case bring the coat on at the simulation's swap, then seat
+// the new cap once the last button is fastened.
 export const VDK = Object.freeze({
-  flat: [0, 0.09], flatToBundle: [0.09, 0.18], capR: [0.18, 0.24], capUp: [0.24, 0.36],
-  tunicReach: [0.36, 0.42], shake: [0.42, 0.52], swingR: [0.52, 0.66], sleeveL: [0.6, 0.76], swap: 0.74, sleeveR: [0.74, 0.86],
-  shrug: [0.8, 0.92], buttons: [0.86, 1.08], hem: [1.08, 1.16], visor: [1.14, 1.24], end: 1.26,
+  flat: [.04,.145], flatToBundle: [.145,.332],
+  tunicReach: [.332,.396], shake: [.396,.508], swingR: [.508,.64], sleeveL: [.6,.74], swap:.74, sleeveR:[.74,.82],
+  shrug:[.78,.89], buttons:[.82,.966], capReach:[.966,1.034], capUp:[1.034,1.166], hem:[1.166,1.25], end:1.26,
 });
 export const VDL = Object.freeze({
-  flat: [0.2, 0.3], flatToBundle: [0.3, 0.4],
+  flat: [0.05, 0.2], flatToBundle: [0.2, 0.4],
   tunicReach: [0.4, 0.46], shake: [0.46, 0.56], swingR: [0.56, 0.7], sleeveL: [0.64, 0.8], swap: 0.8, sleeveR: [0.8, 0.9],
   shrug: [0.84, 0.96], buttons: [0.9, 1.1], capReach: [1.1, 1.2], capUp: [1.2, 1.34], hem: [1.34, 1.44], end: 1.48,
 });
@@ -1021,15 +1031,25 @@ function headInfo(m) {
     if (hi >= 0) {
       const M = sk.boneInverses[hi].clone().multiply(part.bindMatrix);
       const pos = part.geometry.attributes.position, v = new Vector3();
-      let lo = Infinity, hiU = -Infinity;
+      let lo = Infinity;
       const pts = [];
-      for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).applyMatrix4(M); pts.push(v.clone()); const h = v.dot(out.up); lo = Math.min(lo, h); hiU = Math.max(hiU, h); }
-      const ring = pts.filter((p) => p.dot(out.up) < lo + 0.025);
-      const c = ring.reduce((a, p) => a.add(p), new Vector3()).multiplyScalar(1 / Math.max(1, ring.length));
+      for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).applyMatrix4(M); pts.push(v.clone()); const h = v.dot(out.up); lo = Math.min(lo, h); }
+      // The lowest points are the tip of the visor. Use the whole
+      // silhouette to locate the skull, accounting for the overhang.
       const lat = new Vector3().crossVectors(out.up, out.fwd).normalize();
-      let wmin = Infinity, wmax = -Infinity;
-      for (const p of pts) { const d = p.dot(lat); wmin = Math.min(wmin, d); wmax = Math.max(wmax, d); }
-      out.band = c; out.width = wmax - wmin;
+      const bounds = axis => {
+        let a = Infinity, b = -Infinity;
+        for (const p of pts) {
+          const x = p.dot(axis);
+          a = Math.min(a,x);
+          b = Math.max(b,x);
+        }
+        return {mid:(a+b)*.5, size:b-a};
+      };
+      const w = bounds(lat);
+      out.band = out.up.clone().multiplyScalar(lo+.045)
+        .addScaledVector(lat,w.mid).addScaledVector(out.fwd,bounds(out.fwd).mid-.021);
+      out.width = w.size;
     }
   }
   for (const [k, q] of keep.q) if (B[k]) B[k].quaternion.copy(q);
@@ -1072,7 +1092,7 @@ export function spyWarmObjects(world) {
   if (!spy) return null;
   const m = spy.model, B = bonesOf(m), objects = [];
   for (const which of ['base', 'disg']) { const o = headgearProp(m, B, which); if (o) objects.push(o); }
-  const own = [makeOfficerCapProp(), makeBundle()];   // (their own geometry: disposed after; the caps' is the outfit's)
+  const own = [makeOfficerCapProp(), makeGarmentRef('tunic')];   // (their own geometry: disposed after; the caps' is the outfit's)
   objects.push(...own);
   const y = (world.groundY?.(spy.x, spy.z) || 0) + 1.2;
   objects.forEach((o, k) => { o.position.set(spy.x + 0.4 * k, y, spy.z); o.updateMatrixWorld(true); o.traverse((q) => { if (q.isMesh) q.frustumCulled = false; }); });
@@ -1118,11 +1138,16 @@ function restoreSway(rec) {
   const S = rec.vis?.sway;
   if (!S) return;
   for (const R of [S.rope, S.pegs]) if (R) { R.mesh.geometry.attributes.position.array.set(R.base); R.mesh.geometry.attributes.position.needsUpdate = true; }
-  for (const h of S.hang) h.mesh.position.y = h.y0;
+  for (const h of S.hang) {
+    h.mesh.position.y = h.y0;
+    if(h.mesh.userData.cloth) h.mesh.userData.cloth.shelter = 0;
+  }
   rec.vis.sway = null;
 }
 
-/** Put the line back as it was (an action cut short before the uniform was taken). */
+// Release all props to their owner, even after a successful take. The
+// simulation hides the uniform group once empty. On interruption the
+// same meshes must be ready for a second grab.
 function restoreLine(rec) {
   const L = rec.vis?.parts;
   if (!L) return;
@@ -1139,42 +1164,18 @@ function dressCleanup(rec) {
   const v = rec.vis;
   if (!v) return;
   restoreSway(rec);
-  if (rec.mode === 'line' && rec.taken == null) restoreLine(rec);
-  else if (rec.mode === 'line' && v.parts) {   // taken: the garments back into the (hidden) uniform group, off her arm
-    for (const n of ['tunic', 'trousers']) {
-      const pc = v.parts[n];
-      if (!pc?.mesh) continue;
-      if (pc.mesh.parent !== pc.parent) pc.parent.add(pc.mesh);
-      pc.mesh.position.copy(pc.pos); pc.mesh.quaternion.copy(pc.quat); pc.mesh.scale.copy(pc.scale);
-      if (pc.cloth) { pc.cloth.setPinned(pc.mesh.userData.pegs.map((i) => i)); pc.cloth.reset(); pc.cloth.write(); }
-    }
+  if (rec.mode === 'line') restoreLine(rec);
+  for (const k of ['bundle', 'flat', 'tunic', 'kitCap']) {
+    const o = v[k];
+    if (!o || (k === 'tunic' && v.tunicReused)) continue;
+    o.removeFromParent();
+    // The loose flat cap is a view of the actor's own skinned mesh.
+    if (k !== 'flat') o.traverse(q => { if (q.isMesh) q.geometry.dispose(); });
+    v[k] = null;
   }
-  else if (v.parts?.cap?.mesh && v.parts.cap.mesh.parent !== v.parts.cap.parent) { v.parts.cap.mesh.removeFromParent(); }
-  for (const k of ['bundle', 'flat', 'tunic', 'kitCap']) { const o = v[k]; if (o) { o.removeFromParent(); if (k === 'tunic' || k === 'bundle') o.traverse((q) => { if (q.isMesh && q.geometry) q.geometry.dispose(); }); v[k] = null; } }
   const inner = rec.a?.model?.real?.inner;
   if (inner?.showHeadgear && v.hg !== undefined && v.hg !== null) inner.showHeadgear(null);
 }
-
-/** The rolled bundle of uniform under her arm (field grey, a darker collar showing at one end). */
-function makeBundle() {
-  const g = new Object3D(); g.name = 'spy_bundle';
-  const { Mesh, CylinderGeometry, MeshStandardMaterial } = THREE_REF;
-  const mat = BUNDLE_MAT ||= new MeshStandardMaterial({ color: 0x6b6f5f, roughness: 0.95 });
-  const dark = BUNDLE_DARK ||= new MeshStandardMaterial({ color: 0x3f4a3a, roughness: 0.9 });
-  const geo = new CylinderGeometry(0.055, 0.062, 0.26, 12, 4);
-  const pa = geo.attributes.position;
-  for (let k = 0; k < pa.count; k++) {   // folds: a lumpy roll
-    const x = pa.getX(k), y = pa.getY(k), z = pa.getZ(k), a = Math.atan2(z, x);
-    const r = 1 + 0.08 * Math.sin(a * 3 + y * 20) + 0.05 * Math.sin(a * 5 - y * 31);
-    pa.setX(k, x * r); pa.setZ(k, z * r * 0.82);
-  }
-  geo.computeVertexNormals();
-  const roll = new Mesh(geo, mat); roll.rotation.x = Math.PI / 2; roll.castShadow = true; roll.userData.ownGeo = true;
-  const band = new Mesh(new CylinderGeometry(0.058, 0.058, 0.03, 12), dark); band.rotation.x = Math.PI / 2; band.position.z = 0.11; band.scale.z = 0.82;
-  g.add(roll, band);
-  return g;
-}
-let BUNDLE_MAT = null, BUNDLE_DARK = null;
 
 /** Step a standalone garment cloth on the sim clock (gravity only, in its mesh frame). */
 function stepCloth(cloth, mesh, dt) {
@@ -1198,9 +1199,89 @@ function dressFrame(world, rec, now) {
   if (!realBody(am)) return true;
   const B = bonesOf(am), M = contactMarks(am);
   if (!M) return false;
+  wardrobe.set(a, rec);
   dressPose(world, rec, am, B, M, t, dt, end);
   finish(am);
   return true;
+}
+
+// The cap, collar and buttons are consecutive contacts. Blend the palm
+// and its orientation between them, never back to the idle wrist between
+// beats. The same targets drive the cloth pins and the hand-held props.
+function fitCoat(targets, B, F, P, D, hold, chest, V, m, vis) {
+  const hand = (s, keys, pole) => {
+    let i = 1;
+    while (i < keys.length - 1 && D > keys[i][0]) i++;
+    const a = keys[i-1], b = keys[i];
+    const k = ramp(D, a[0], b[0]);
+    const palm = a[1].clone().lerp(b[1], k);
+    // Sweep round the temple to take the old peak off. A straight
+    // lift from the bundle would put the palm across both eyes.
+    if (s === 'r' && i === 1) palm.addScaledVector(F.l,-.089*Math.sin(k*Math.PI));
+    if (s === 'r' && i === 2) palm.addScaledVector(F.u,.092*Math.sin(k*Math.PI));
+    const from = handQ(B, s, a[2], a[3]), to = handQ(B, s, b[2], b[3]);
+    const q = from.q.slerp(to.q, k);
+    targets[s] = { wrist: palm.sub(from.off.applyQuaternion(q)), q, pole, w: 1 - ramp(D, V.hem[1], V.end+.18) };
+  };
+  const dir = (f, l, u) => F.f.clone().multiplyScalar(f).addScaledVector(F.l, l).addScaledVector(F.u, u).normalize();
+  const up = F.u, inwards = dir(-1,0,0), edge = dir(0,1,-.3);
+  const cap = wp(B.Head).addScaledVector(up,.103).addScaledVector(F.f,.085);
+  const cradle = P(.266,-.137,1.244);
+  const first = chest.clone().addScaledVector(F.f,.048).addScaledVector(up,.105);
+  const last = first.clone().addScaledVector(up,-.25);
+  const seat = Math.min(V.capUp[1]-.022,V.end);
+  const k = ramp(D, V.capReach[1], seat);
+  const from = capSeat(F,capSupport(F,hold,vis.side),vis.side);
+  const to = wornCapMatrix(m,B);
+  const lift = lerpM(from, to, k);
+  const center = new Vector3().setFromMatrixPosition(lift);
+  center.addScaledVector(F.f,.096*Math.sin(k*Math.PI));
+  vis.lift = lift.setPosition(center);
+  const radius = .1395 + (.155*to.getMaxScaleOnAxis()-.1395)*k;
+  const band = center.clone().addScaledVector(F.l,-radius).addScaledVector(up,.033);
+  hand('r', [
+    [0, cradle, dir(.35,0,1), dir(1,.3,0)],
+    [V.flat[1], cap.clone().addScaledVector(F.l,-.092), dir(0,1,.35), inwards],
+    [(V.flat[1]+V.flatToBundle[1])/2, P(.225,-.292,1.524), edge, inwards],
+    [V.flatToBundle[1], P(.235,.088,1.214), edge, dir(0,0,-1)],
+    [V.tunicReach[1], P(.218,.024,1.226), edge, dir(0,0,-1)],
+    [V.shake[1], P(.266,-.285,1.429), up, F.l],
+    [V.swingR[1], P(-.138,-.397,1.33), up, inwards],
+    [V.sleeveR[0], P(-.142,-.33,1.113), dir(-.6,0,-1), F.l],
+    [V.sleeveR[1], P(.18,-.21,1.15), dir(1,.25,0), F.l],
+    [V.buttons[0]+.075, first, edge, inwards],
+    [V.buttons[1]-.027, last, edge, inwards],
+    [V.capReach[1]-.060, P(.26,-.215,1.16), up, F.l],
+    [V.capReach[1], band, up, F.l],
+    [seat, band, up, F.l],
+    [V.end, P(.14,-.274,.946), dir(1,.35,0), F.l]
+  ], [-.53,-.45 + .29*bump(D,.67,.97),-.5 - .4*bump(D,.64,.96)]);
+  // Keep the cap clear of the jacket as the left elbow slips in.
+  const open = dir(1,-.6,0);
+  hand('l', [
+    [V.tunicReach[1], hold, open, up],
+    [V.shake[1], P(.346,.165,1.019), open, up],
+    [V.sleeveL[1], P(.24,.235,1.01), open, up],
+    [V.buttons[0], P(.34,.21,1.126), open, up],
+    [V.buttons[1]-.055, P(.36,.094,1.126), open, up],
+    [V.capReach[1], hold, open, up],
+    [V.hem[1], P(.17,.13,.87), dir(0,0,-1), inwards]
+  ], [.6,-.22,.12]);
+}
+
+// Keep the same point of the cap's band under the fingers as it
+// rotates. Select the rim on the right of the Spy on either approach.
+function capSeat(F, seat, side=1) {
+  return new Matrix4().makeBasis(F.l,F.u,F.f)
+    .multiply(new Matrix4().makeRotationY(side>0 ? -2.39 : -.67))
+    .multiply(new Matrix4().makeRotationX(side<0 ? -.4 : -.43)).setPosition(seat);
+}
+function capSupport(F, palm,side=1) {
+  return palm.clone().addScaledVector(F.u,side<0 ? .080:.057)
+    .addScaledVector(F.l,side<0 ? -.04 : -.044).addScaledVector(F.f,side<0 ? .052 : .035);
+}
+function capGrip(side) {
+  return new Vector3(side*.158,side<0 ? -.023:.017,0);
 }
 
 function dressPose(world, rec, m, B, M, t, dt, end) {
@@ -1251,14 +1332,29 @@ function dressPose(world, rec, m, B, M, t, dt, end) {
       }
     }
   }
+  const twist = fittingTurn(rec, t);
+  if (twist) {
+    turn(m, B.pelvis, F.u, twist*.25);
+    turn(m, B.spine_01, F.u, twist*.25);
+    turn(m, B.spine_02, F.u, twist*.25);
+    turn(m, B.spine_03, F.u, twist*.25);
+    F.f.applyAxisAngle(F.u, twist);
+    F.l.applyAxisAngle(F.u, twist);
+    fwd.copy(F.l);
+  }
   // ---- hand targets: world palm points, finger / palm directions, elbow pole offsets [left, up, forward]
   const H = {};
   const add = (s, w, p, f, n, pole) => { if (w > 1e-3) (H[s] ||= []).push({ w, p, f: f.clone().normalize(), n: n.clone().normalize(), pole }); };
   const head = wp(B.Head), chestF = at(B, 'spine_03', M.chestPt);
   // her left forearm across her waist carrying the garments (line), or the bundle under her arm (U)
-  const lHold = line ? P(0.3, 0.03, 1.0) : P(0.24, 0.13, 0.98);
-  const bundleAt = line ? () => wp(B.lowerarm_l).lerp(wp(B.hand_l), 0.5).addScaledVector(F.u, 0.06)
-    : () => wp(B.spine_03).addScaledVector(F.l, 0.19).addScaledVector(F.u, -0.13).addScaledVector(F.f, 0.0);
+  // Tuck the bundle in as she passes the hanging trousers. Her
+  // free hand still has room to clear their three pegs.
+  const tuck = line ? ramp(t,1.54,1.82)*(1-ramp(t,2.48,2.83)) : 0;
+  // Drop the supporting wrist while the waistband passes over the
+  // peak. Let the reaching arm return to the side before changing.
+  const dip = line ? ramp(t,2.25,2.46)*(1-ramp(t,2.59,2.73)) : 0;
+  const lHold = P(.37-.121*tuck+.067*dip,.124*tuck-.073*dip,1.135-.122*dip);
+  const bundleAt = () => wp(B.lowerarm_l).lerp(wp(B.hand_l), 0.5).addScaledVector(F.u, 0.06);
   if (line && L && !vis.tk) vis.tk = takeSetup(rec, L, world);
   const K = vis.tk;
   if (line && L && K) {
@@ -1268,14 +1364,20 @@ function dressPose(world, rec, m, B, M, t, dt, end) {
     if (K.tunic) for (const s of ['l', 'r']) {
       const k = K.tunic[s], c = clothPt(L.tunic, k, new Vector3());
       const reachP = c.addScaledVector(UP, -0.035).addScaledVector(F.f, -0.03);
+      // Approach the outside peg along the shirt, rather than
+      // sweeping the knuckles through the cap hanging beside it.
+      if (k === Math.max(K.tunic.l, K.tunic.r)) {
+        const detour = 1-ramp(t,.455,VD.grab);
+        reachP.addScaledVector(F.l, (s === 'r' ? .082 : -.134)*detour);
+      }
       if (t >= VD.grab) K.grabP[s] ||= reachP.clone();
       const w = ramp(t, VD.reach[0], VD.reach[1]) * (s === 'l' ? 1 - ramp(t, VD.drape[0], VD.drape[0] + 0.2) : 1 - ramp(t, VD.drape[0] + 0.2, VD.drape[1]));
       let p = reachP;
       if (t >= VD.grab) {
         const pegT = VD.pegs[s === K.tunic.first ? 0 : 2];
-        const chest = P(0.32, s === 'l' ? 0.16 : -0.16, 1.32);
-        p = K.grabP[s].clone().addScaledVector(UP, -0.015 * bump(t, pegT - 0.03, pegT + 0.05) + 0.07 * bump(t, VD.lift[0], VD.lift[0] + 0.2))
-          .addScaledVector(F.f, -0.08 * ramp(t, VD.lift[0], VD.lift[0] + 0.15)).lerp(chest, ramp(t, VD.lift[0] + 0.08, VD.lift[1]));
+        const chest = P(.324, s === 'l' ? .154 : -.18, s === 'l' ? 1.24 : 1.34);
+        p = K.grabP[s].clone().addScaledVector(UP, -.061 * bump(t,pegT-.017,pegT+.18) + .045 * bump(t,pegT+.13,pegT+.31))
+          .addScaledVector(F.f, -.067*ramp(t,pegT,pegT+.14)).lerp(chest, ramp(t,pegT+.105,VD.lift[1]));
         if (s === 'r') p.lerp(lHold.clone().addScaledVector(UP, 0.14).addScaledVector(F.l, -0.06), ramp(t, VD.drape[0], VD.drape[0] + 0.25));
       }
       const gk = ramp(t, VD.grab - 0.05, VD.grab + 0.1);
@@ -1284,78 +1386,51 @@ function dressPose(world, rec, m, B, M, t, dt, end) {
     // (2) the cap off its peg with the right hand on the side-step, into her left hand over the garments
     const cap = L.cap?.mesh;
     if (cap) {
-      if (!vis.capC) vis.capC = new THREE_REF.Box3().setFromObject(cap).getCenter(new Vector3());
-      const w = ramp(t, VD.capReach[0], VD.capReach[1]) * (1 - ramp(t, VD.capHand, VD.capHand + 0.12));
-      const grabP = vis.capC.clone().addScaledVector(F.f, -0.07).addScaledVector(UP, 0.03);
-      const p = t < VD.capGrab ? grabP : grabP.clone().addScaledVector(UP, 0.05 * bump(t, VD.capGrab, VD.capGrab + 0.12))
-        .lerp(lHold.clone().addScaledVector(UP, 0.09).addScaledVector(F.f, 0.03), ramp(t, VD.capGrab + 0.05, VD.capToL[1]));
-      add('r', w, p, UP.clone().addScaledVector(F.f, 0.4), F.f.clone().addScaledVector(F.l, 0.4), [-0.4, -0.5, -0.2]);
+      if (!vis.onLine) {
+        cap.updateWorldMatrix(true,false);
+        vis.onLine = cap.matrixWorld.clone();
+        vis.side = new Vector3().setFromMatrixColumn(vis.onLine,0).dot(F.l)>0 ? -1 : 1;
+      }
+      const w = ramp(t,VD.capReach[0],VD.capGrab)*(1-ramp(t,VD.capHand,VD.capHand+.11));
+      if (w > 0) {
+        const k = ramp(t,VD.capGrab,VD.capHand);
+        const pose = lerpM(vis.onLine,capSeat(F,capSupport(F,lHold,vis.side),vis.side),k);
+        const p = capGrip(vis.side).applyMatrix4(pose);
+        p.addScaledVector(UP,.055*bump(t, VD.capGrab,VD.capGrab+.154));
+        const along = new Vector3(0,1,0).transformDirection(pose);
+        const inward = new Vector3(-vis.side,0,0).transformDirection(pose);
+        add('r',w,p,along,inward,[-.4,-.5,-.2]);
+        vis.turn = pose;
+      }
     }
     // (3) the trousers: her right hand to the near corner, pulled down and toward her (the pegs pop one by one), laid
     //     over her forearm on the tunic
     if (K.trousers) {
       const k = K.trousers.k, c = clothPt(L.trousers, k, new Vector3());
       const reachP = c.addScaledVector(UP, -0.035).addScaledVector(F.f, -0.03);
+      reachP.addScaledVector(F.f,-.029);
       if (t >= VD.tGrab) K.tGrabP ||= reachP.clone();
-      const w = ramp(t, VD.tReach[0], VD.tReach[1]) * (1 - ramp(t, VD.tDrape[1] - 0.08, VD.tDrape[1] + 0.12));
+      const w = ramp(t, VD.tReach[0], VD.tReach[1]);
       let p = reachP;
       if (t >= VD.tGrab) {
-        const pulled = P(0.34, -0.05, 1.3);
+        const pulled = P(.274,-.188,1.346);
         p = K.tGrabP.clone().lerp(pulled, ramp(t, VD.tPull[0] + 0.04, VD.tPull[1]))
-          .lerp(lHold.clone().addScaledVector(UP, 0.16).addScaledVector(F.l, -0.08), ramp(t, VD.tDrape[0], VD.tDrape[0] + 0.22));
+          .lerp(P(.12,.212,1.197),ramp(t,VD.tDrape[0]-.05,VD.tDrape[0]+.174))
+          .lerp(P(.266,-.137,1.244),ramp(t,VD.tDrape[0]+.174,VD.tDrape[0]+.38));
+        p.addScaledVector(F.u,.156*bump(t,2.602,2.796));
       }
       add('r', w, p, UP.clone().addScaledVector(F.f, 0.35), F.f.clone().addScaledVector(F.l, 0.3), [-0.4, -0.5, -0.2]);
     }
   } else if (!line) {
-    // U: the bundle (the officer's cap on top) from her kit behind her right hip, tucked under her left arm
-    const w = ramp(t, VD.kitBack[0], VD.kitBack[1]) * (1 - ramp(t, VD.kitTuck[1], VD.kitTuck[1] + 0.1));
-    add('r', w, P(-0.16, -0.22, 0.95).lerp(bundleAt().addScaledVector(F.f, 0.06), ramp(t, VD.kitTuck[0], VD.kitTuck[1])), F.u.clone().negate(), F.l, [-0.5, -0.4, -0.3]);
+    const p = P(.012,-.23,.84).lerp(P(.266,-.137,1.244),ramp(t,0,.297));
+    add('r', ramp(t,0,.10),p,F.u.clone().addScaledVector(F.f,.35),F.f.clone().addScaledVector(F.l,.3),[-.45,-.45,-.18]);
   }
-  // the left hand: (line) the forearm across her waist under the garments, holding the cap from the side-step on;
-  // (U) cradling the bundle under her arm, holding the cap at her waist — until the dressing takes it
-  const capTaken = line ? VDL.capReach[1] : VDK.capR[1];
-  const wHold = (line ? ramp(t, VD.drape[0], VD.drape[0] + 0.2) : ramp(t, VD.kitCap[0], VD.kitCap[1]))
-    * (1 - ramp(t, T.d0 + (line ? VDL.tunicReach[1] + 0.12 : capTaken), T.d0 + (line ? VDL.tunicReach[1] + 0.25 : capTaken + 0.1))) * (rec.abort != null ? 1 - ramp(t, rec.abort + 0.1, rec.abort + 0.25) : 1);
-  if (line) add('l', wHold, lHold, F.f.clone().addScaledVector(F.l, -0.6), F.u, [0.5, -0.35, -0.25]);
-  else add('l', wHold, lHold, F.f.clone().addScaledVector(F.u, 0.2), F.l.clone().negate(), [0.4, -0.5, -0.1]);
+  const wHold = line ? ramp(t, VD.drape[0], VD.drape[0] + .2) : ramp(t,.042,VD.kitCap[1]-.04);
+  const cradle = lHold.clone();
+  if (!line) cradle.lerp(P(.13,.14,.893), 1-ramp(t,.07,VD.kitCap[1]-.04));
+  add('l', wHold, cradle, F.f.clone().addScaledVector(F.l, -.6), F.u, [.6,-.22,.12]);
   const V = line ? VDL : VDK;
   if (dressing) {
-    const onHead = head.clone().addScaledVector(F.u, 0.12).addScaledVector(F.f, 0.1);
-    if (line) {
-      // the officer's cap: it stays in her left hand from the take (never hung back on the line); buttoned up,
-      // her right hand takes it from her left and puts it on her head
-      add('r', ramp(D, V.capReach[0], V.capReach[1]) * (1 - ramp(D, V.capUp[1], V.capUp[1] + 0.06)),
-        path(D, [[V.capReach[1], lHold.clone().addScaledVector(F.u, 0.07)], [V.capUp[1] - 0.04, onHead]]), F.u.clone().addScaledVector(F.f, 0.4), F.f.clone().addScaledVector(F.l, 0.6), [-0.4, -0.45, -0.1]);
-    } else {
-      // the officer's cap: from her left hand into her right, up and on
-      add('r', ramp(D, V.capR[0], V.capR[1]) * (1 - ramp(D, V.capUp[1], V.capUp[1] + 0.06)),
-        D < V.capR[1] ? lHold.clone().addScaledVector(F.u, 0.07) : lHold.clone().lerp(onHead, ramp(D, V.capUp[0], V.capUp[1] - 0.04)),
-        F.u.clone().addScaledVector(F.f, 0.4), F.f.clone().addScaledVector(F.l, 0.6), [-0.4, -0.45, -0.1]);
-    }
-    // her own cap off (right hand) and into the bundle
-    add('r', bump(D, V.flat[0] - 0.02, V.flatToBundle[1] + 0.02),
-      path(D, [[V.flat[1], head.clone().addScaledVector(F.u, 0.13).addScaledVector(F.f, 0.04)], [V.flatToBundle[1], bundleAt().addScaledVector(F.u, 0.06).addScaledVector(F.f, 0.06)]]),
-      F.f.clone().addScaledVector(F.u, -0.3), F.u.clone().negate(), [-0.45, -0.3, -0.1]);
-    // the tunic: out of the bundle by its collar, shaken out, swung round her back, arms into the sleeves
-    add('r', ramp(D, V.tunicReach[0], V.tunicReach[1]) * (1 - ramp(D, V.sleeveR[0], V.sleeveR[1])),
-      path(D, [[V.tunicReach[1], bundleAt().addScaledVector(F.f, 0.08)], [V.tunicReach[1] + 0.06, P(0.3, -0.28, 1.42)], [V.shake[1], P(0.3, -0.28, 1.45)],
-        [V.swingR[0] + 0.07, P(0.08, -0.26, 1.6)], [V.swingR[1], P(-0.16, -0.12, 1.5)]]).addScaledVector(F.u, 0.035 * Math.sin(D * 40) * bump(D, V.shake[0], V.shake[1])),
-      F.u, F.l.clone().negate(), [-0.5, -0.3, -0.2]);
-    add('l', bump(D, V.sleeveL[0] - 0.04, V.sleeveL[1] + 0.04), P(-0.22, 0.26, 1.02).lerp(P(-0.12, 0.2, 1.3), ramp(D, V.sleeveL[0] + 0.08, V.sleeveL[1])),
-      F.u.clone().negate().addScaledVector(F.f, -0.5), F.l, [0.5, -0.3, -0.3]);
-    add('r', bump(D, V.sleeveR[0] - 0.04, V.sleeveR[1]), P(-0.2, -0.25, 1.0).lerp(P(0.05, -0.22, 0.95), ramp(D, V.sleeveR[0] + 0.06, V.sleeveR[1])),
-      F.u.clone().negate().addScaledVector(F.f, -0.5), F.l.clone().negate(), [-0.5, -0.3, -0.3]);
-    // buttons (right hand down the front, left holding the edge), the tug at the hem, a touch to the visor
-    const bu = ramp(D, V.buttons[0], V.buttons[1]);
-    const btn = Math.min(3, Math.floor(bu * 4)), sub = bu * 4 - btn;
-    const top = chestF.clone().addScaledVector(F.u, 0.12).addScaledVector(F.f, 0.035), bot = chestF.clone().addScaledVector(F.u, -0.2).addScaledVector(F.f, 0.045);
-    const wBtn = bump(D, V.buttons[0] - 0.06, V.buttons[1] + 0.04);
-    add('r', wBtn, top.clone().lerp(bot, (btn + smooth(sub * 1.6 - 0.3)) / 4).addScaledVector(F.l, 0.01), F.l.clone().addScaledVector(F.u, -0.3), F.f.clone().negate(), [-0.5, -0.4, 0]);
-    add('l', wBtn, chestF.clone().addScaledVector(F.l, 0.07).addScaledVector(F.f, 0.03).addScaledVector(F.u, -0.05), F.l.clone().negate().addScaledVector(F.u, -0.3), F.f.clone().negate(), [0.5, -0.4, 0]);
-    const wHem = bump(D, V.hem[0] - 0.04, V.hem[1] + 0.03), tug = ramp(D, V.hem[0] + 0.03, V.hem[1]) * 0.05;
-    add('l', wHem, P(0.17, 0.13, 0.86 - tug), F.u.clone().negate(), F.f.clone().negate(), [0.5, -0.3, 0]);
-    add('r', wHem * (V.visor ? 1 - ramp(D, V.visor[0], V.visor[0] + 0.04) : 1), P(0.17, -0.13, 0.86 - tug), F.u.clone().negate(), F.f.clone().negate(), [-0.5, -0.3, 0]);
-    if (V.visor) add('r', bump(D, V.visor[0], V.visor[1] + 0.02), head.clone().addScaledVector(F.f, 0.15).addScaledVector(F.u, 0.07), F.l.clone().addScaledVector(F.u, 0.3), F.f.clone().negate().addScaledVector(F.u, -0.5), [-0.5, -0.2, 0]);
     const sg = bump(D, V.shrug[0], V.shrug[1]);
     turn(m, B.clavicle_l, F.f, -0.18 * sg); turn(m, B.clavicle_r, F.f, 0.18 * sg);
   } else if (rec.abort != null && t >= rec.abort) {
@@ -1375,8 +1450,11 @@ function dressPose(world, rec, m, B, M, t, dt, end) {
     const q = handQ(B, s, f.normalize(), n.normalize());
     T_[s] = { wrist: p.clone().sub(q.off.clone().applyQuaternion(q.q)), q: q.q, pole, w: Math.min(1, tw) };
   }
+  if (rec.abort == null && t >= (line ? VD.tDrape[1] + .08 : .297)) {
+    fitCoat(T_, B, F, P, D, lHold, chestF, V, m, vis);
+  }
   const reachLen = 0.97 * M.arm;
-  const short = () => Math.max(T_.l ? wp(B.upperarm_l).distanceTo(T_.l.wrist) - reachLen : 0, T_.r ? wp(B.upperarm_r).distanceTo(T_.r.wrist) - reachLen : 0);
+  const short = () => Math.max(T_.l ? T_.l.w * (wp(B.upperarm_l).distanceTo(T_.l.wrist) - reachLen) : 0, T_.r ? T_.r.w * (wp(B.upperarm_r).distanceTo(T_.r.wrist) - reachLen) : 0);
   const spineLean = (x) => { turn(m, B.spine_01, fwd, x * 0.3); turn(m, B.spine_02, fwd, x * 0.35); turn(m, B.spine_03, fwd, x * 0.35); };
   let more = 0;
   for (let it = 0; it < 3 && (T_.l || T_.r); it++) {
@@ -1390,22 +1468,52 @@ function dressPose(world, rec, m, B, M, t, dt, end) {
   const ahead = P(1, 0, 1.45);
   const look = !dressing
     ? (line ? lookTake(rec, t, P, ahead) : path(t, [[0.05, P(0.4, -0.15, 1.1)], [VD.kitCap[1], P(0.35, 0.12, 1.0)], [T.d0, ahead]]))
-    : line ? path(D, [[0, ahead], [VDL.flat[0], P(0.4, 0.1, 1.15)], [VDL.flat[1], P(0.6, 0, 1.4)], [VDL.shake[1], P(0.45, -0.25, 1.35)],
-      [VDL.sleeveR[1], P(0.5, 0, 1.3)], [VDL.buttons[0] + 0.04, P(0.25, 0, 0.95)], [VDL.capReach[1], P(0.6, -0.1, 1.65)], [VDL.capUp[1], P(0.8, 0, 1.55)], [VDL.hem[1], P(0.3, 0, 0.85)], [VDL.end, ahead]])
-      : path(D, [[0, ahead], [VDK.capR[1], P(0.5, 0.1, 1.2)], [VDK.capUp[1], P(0.7, 0, 1.55)], [VDK.shake[1], P(0.45, -0.25, 1.35)], [VDK.sleeveR[1], P(0.5, 0, 1.3)],
-        [VDK.buttons[0] + 0.04, P(0.25, 0, 0.95)], [VDK.hem[1], P(0.3, 0, 0.85)], [VDK.visor[1], P(1, 0, 1.6)]]);
+    : path(D, [[0, ahead], [V.flat[0], P(.4,.1,1.15)], [V.flat[1], P(.6,0,1.4)], [V.shake[1], P(.45,-.25,1.35)],
+      [V.sleeveR[1], P(.5,0,1.3)], [V.buttons[0]+.04, P(.25,0,.95)], [V.capReach[1], P(.6,-.1,1.65)],
+      [V.capUp[1], P(.8,0,1.55)], [V.hem[1], P(.3,0,.85)], [V.end, ahead]]);
   lookAt(m, B, F, look, 0.7);
-  legsTo(m, B, F, feet);
+  legsTo(m, B, twist ? frameOf(root) : F, feet);
   const poleAt = (s, p) => wp(B['upperarm_' + s]).addScaledVector(F.l, p[0]).addScaledVector(F.u, p[1]).addScaledVector(F.f, p[2]);
-  for (const s of ['l', 'r']) if (T_[s]) limbIK(m, B['upperarm_' + s], B['lowerarm_' + s], B['hand_' + s], T_[s].wrist, poleAt(s, T_[s].pole), T_[s].w, T_[s].q);
-  curl(m, B, 'r', T_.r ? 0.55 * T_.r.w : 0, T_.r ? 0.4 * T_.r.w : 0);
-  curl(m, B, 'l', T_.l ? 0.5 * T_.l.w : 0, T_.l ? 0.3 * T_.l.w : 0);
+  for (const s of ['l', 'r']) {
+    const target = T_[s];
+    if(!target) continue;
+    const upper=B['upperarm_'+s], elbow=B['lowerarm_'+s], wrist=B['hand_'+s], finger=B['middle_01_'+s];
+    const pole=poleAt(s,target.pole);
+    limbIK(m,upper,elbow,wrist,target.wrist,pole,target.w,target.q);
+    if(!finger) continue;
+    // Carry the peg with the palm. When a pull folds the wrist back
+    // past its working range, let the elbow share the turn instead.
+    const palm = palmPt(B,s);
+    for (let i=0; i<2; i++) {
+      const joint=wp(wrist), axis=joint.clone().sub(wp(elbow)).normalize();
+      const tip=wp(finger).sub(joint).normalize();
+      const turnBy = tip.angleTo(axis) - .91;
+      if(turnBy < .002) break;
+      const axisQ = new Quaternion().setFromAxisAngle(tip.cross(axis).normalize(),turnBy);
+      const aim = joint.sub(palm).applyQuaternion(axisQ).add(palm);
+      limbIK(m,upper,elbow,wrist,aim,pole,1,axisQ.multiply(wq(wrist)));
+    }
+  }
+  const brim = line ? ramp(t,VD.capReach[0],VD.capGrab)*(1-ramp(t,VD.capHand,VD.capHand+.12)) : 0;
+  // Let the fingers open as the sleeve takes the load. The cap is
+  // supported from below, not pinched throughout the walk to cover.
+  const jacket = line ? ramp(t,.426,VD.grab+.05)*(1-ramp(t,VD.drape[0]-.02,VD.drape[0]+.19)) : 0;
+  const grip = jacket+(line ? ramp(t,VD.tGrab-.11,VD.tGrab+.04)*(1-ramp(t,VD.tDrape[0]-.02,VD.tDrape[1])) : 0);
+  const buttons = dressing ? ramp(D,0,V.flat[1])*(1-ramp(D,V.capUp[0],V.capUp[1])) : 0;
+  if (T_.r) {
+    const close = T_.r.w * (.206+.153*grip+.126*buttons-.093*brim);
+    curl(m, B, 'r',close, .6*close);
+  }
+  if (T_.l) {
+    const close = T_.l.w * (.152+.197*jacket+.087*buttons);
+    curl(m, B, 'l',close,.57*close);
+  }
   vis.targets = T_;
   const src = t < end && pose0 ? pose0 : pre;
   if (W < 0.999 && src) mixPose(m, src, 1 - W, m._guard);
   upd(root);
   // ---- props, with the hands where they are drawn this frame
-  dressProps(rec, m, B, F, t, D, dt, { L, line, dressing, bundleAt, P });
+  dressProps(rec, m, B, F, t, D, dt, { L, line, dressing });
 }
 
 /** World position of particle k of a garment's cloth (into `out`). */
@@ -1474,14 +1582,27 @@ function garmentFrame(rec, m, B, pc, st, t, o) {
   }
   mesh.updateMatrixWorld(true);
   // the corners in her palms (until the corners are let go over the arm)
-  if (t < dIn) o.corners.forEach((k, j) => { const lp = mesh.worldToLocal(palmPt(B, o.hands[j])); cl.movePin(k, lp.x, lp.y, lp.z); });
+  if (t < dIn) o.corners.forEach((k, j) => {
+    // Take the weight on the ball of the hand facing the two fingers.
+    const s=o.hands[j], pinch = palmPt(B,s), tip = B['index_03_'+s];
+    if (tip) pinch.addScaledVector(wp(tip).sub(pinch).normalize(),.017);
+    const lp = mesh.worldToLocal(pinch);
+    cl.movePin(k, lp.x, lp.y, lp.z);
+    const thumb = B['thumb_04_leaf_'+s] || B['thumb_03_'+s];
+    if (tip && thumb && cl.pinch) {
+      const end = wp(tip).lerp(wp(thumb),.43);
+      cl.pinch(k,mesh.worldToLocal(end).sub(lp),ramp(t,o.grab,o.grab+.081)*(1-ramp(t,d0,dIn)));
+    }
+  });
+  else cl.grips = null;
   // the middle row onto her left forearm
   if (t >= d0 && st.mid0) {
     const e = wp(B.lowerarm_l), h = wp(B.hand_l), up = new Vector3(0, 1, 0);
     const k = ramp(t, d0, dIn);
+    cl.foldOnArm?.(mesh.worldToLocal(e.clone()), mesh.worldToLocal(h.clone()), o.layer, k * k);
     for (let i = 0; i < nx; i++) {
       const u = 0.12 + 0.76 * (i / (nx - 1));
-      const w = e.clone().lerp(h, u).addScaledVector(up, 0.045 + o.layer);
+      const w = e.clone().lerp(h, u).addScaledVector(up, 0.045 + o.layer + .014*(1-u));
       const lp = mesh.worldToLocal(w), a = st.mid0[i];
       cl.movePin(mid[i], a[0] + (lp.x - a[0]) * k, a[1] + (lp.y - a[1]) * k, a[2] + (lp.z - a[2]) * k);
     }
@@ -1506,13 +1627,21 @@ function lineSway(rec, t) {
   const S = v.sway, span = S.span, end = rec.T.dur;
   const ev = [[VD.lift[0] + 0.08, LAUNDRY.tunic, 1], [VD.capGrab + 0.05, LAUNDRY.cap, 0.35], [VD.tPegs[2], LAUNDRY.trousers, 1]];
   const settle = 1 - ramp(t, end - 0.6, end);
+  // Evaluate the impulse once per release, even for finely turned pegs.
+  const waves = [];
+  for (const [te, xe, a] of ev) {
+    const u = t - te;
+    if (u < 0) continue;
+    const amplitude = SWAY.lift * ramp(u, 0, 0.12) * settle
+      + SWAY.amp * Math.exp(-u / SWAY.decay) * Math.sin(TAU_ * SWAY.hz * u);
+    waves.push([xe, a * amplitude]);
+  }
   const dy = (x) => {
     let y = 0;
-    for (const [te, xe, a] of ev) {
-      if (t < te) continue;
+    for (let i = 0; i < waves.length; ++i) {
+      const xe = waves[i][0];
       const tri = x < xe ? (x + span / 2) / (xe + span / 2) : (span / 2 - x) / (span / 2 - xe);
-      const u = t - te;
-      y += clamp(tri, 0, 1) * a * (SWAY.lift * ramp(u, 0, 0.12) * settle + SWAY.amp * Math.exp(-u / SWAY.decay) * Math.sin(TAU_ * SWAY.hz * u));
+      y += clamp(tri, 0, 1) * waves[i][1];
     }
     return y;
   };
@@ -1522,7 +1651,13 @@ function lineSway(rec, t) {
     for (let i = 0; i < pa.count; i++) pa.array[i * 3 + 1] = b[i * 3 + 1] + dy(b[i * 3]);
     pa.needsUpdate = true;
   }
-  for (const h of S.hang) h.mesh.position.y = h.y0 + dy(h.x);
+  // Keep the wind-blown shirt on the far side of her forearm while
+  // she is in cover. Crossing under the line reverses the pressure.
+  const side = rec.plan.cover?.side || rec.plan.take.side;
+  for (const h of S.hang) {
+    h.mesh.position.y = h.y0 + dy(h.x);
+    if (h.mesh.userData.cloth) h.mesh.userData.cloth.shelter = side*ramp(t,rec.T.d0-.26,rec.T.d0);
+  }
 }
 const TAU_ = Math.PI * 2;
 
@@ -1534,8 +1669,8 @@ function lookTake(rec, t, P, ahead) {
 }
 
 function dressProps(rec, m, B, F, t, D, dt, ctx) {
-  const vis = rec.vis, T = rec.T, root = m.root, inner = m.real.inner, { L, line, dressing, bundleAt, P } = ctx;
-  let bundleK = 0, bundleHand = null;
+  const vis = rec.vis, root = m.root, inner = m.real.inner, { L, line, dressing } = ctx;
+  const cradled = () => capSeat(F,capSupport(F,palmPt(B,'l'),vis.side),vis.side);
   // the garments: the tunic in both hands, unpegged, laid over her forearm; the trousers in her right hand, pulled off
   // their pegs one after the other, laid on it; the line springing up and swaying each time
   if (line && L && vis.tk) {
@@ -1549,19 +1684,53 @@ function dressProps(rec, m, B, F, t, D, dt, ctx) {
     if (cap) {
       if (t >= VD.capGrab && !vis.capInR) { B.hand_r.attach(cap); vis.capInR = true; }
       if (t >= VD.capHand && !vis.capInL) { B.hand_l.attach(cap); vis.capInL = true; }
+      if (vis.capInR && !vis.capInR2) {
+        if (vis.capInL) setWorld(cap, cradled());
+        else {
+          const band = capGrip(vis.side).applyMatrix4(vis.turn);
+          const position = new Vector3().setFromMatrixPosition(vis.turn)
+            .sub(band).add(palmPt(B,'r'));
+          setWorld(cap,vis.turn.setPosition(position));
+        }
+        const legs = L.trousers?.cloth;
+        if (legs && (legs.pressure || t < VD.tDrape[0]+.18)) {
+          const band = L.trousers.mesh.worldToLocal(wp(cap));
+          const push = ramp(t,VD.capGrab,VD.capGrab+.085)*(1-ramp(t,VD.tDrape[0]-.04,VD.tDrape[0]+.18));
+          const hand = L.trousers.mesh.worldToLocal(wp(B.hand_r));
+          const handWeight = ramp(t, VD.tReach[0],VD.tReach[1]-.08)*(1-ramp(t,VD.tDrape[0]+.022,VD.tDrape[0]+.176));
+          legs.shield(band, hand, rec.plan.take.side, push, handWeight);
+        }
+      }
     }
   } else if (!line) {
-    if (t >= VD.kitOut && !vis.kitCap) { vis.kitCap = makeOfficerCapProp(); root.parent.add(vis.kitCap); }
-    bundleK = t >= VD.kitOut ? 1 : 0;
-    if (t >= VD.kitOut && t < VD.kitTuck[1]) bundleHand = palmPt(B, 'r').addScaledVector(F.f, 0.05);
-    if (vis.kitCap && !vis.kitCapL) {
-      if (t < VD.kitCap[1] - 0.04) {   // riding on the bundle: in her right hand, then under her arm
-        const host = (bundleHand || bundleAt()).clone().addScaledVector(F.u, 0.07);
-        setWorld(vis.kitCap, new Matrix4().compose(host, wq(root), new Vector3(1, 1, 1)));
-      } else { B.hand_l.attach(vis.kitCap); vis.kitCapL = true; }
+    // From inventory, use the same folded garment, pose, hand-off and
+    // unfolding as the tunic from the line. Only this copy needs a
+    // local cloth tick since it isn't attached to the map's wind list.
+    if (t >= VD.kitOut && !vis.bundle) {
+      vis.kitCap = makeOfficerCapProp();
+      B.hand_l.add(vis.kitCap);
+      vis.bundle = makeGarmentRef('tunic');
+      root.parent.add(vis.bundle);
+      vis.bundle.position.copy(wp(root));
+      vis.bundle.quaternion.copy(wq(root));
+      vis.bundle.updateMatrixWorld(true);
+      vis.fold = { mesh:vis.bundle, cloth:vis.bundle.userData.cloth };
     }
+    if (vis.fold && !vis.fold.handed) {
+      const {mesh,cloth} = vis.fold;
+      garmentFrame(rec, m, B, vis.fold,vis.fold,t,{
+        corners:[],grab:0,release:[],hands:[],drape:[-.3,0],layer:0
+      });
+      if (!vis.fold.settled) {
+        cloth.x.set(cloth.fold);
+        cloth.px.set(cloth.x);
+        cloth.write();
+        vis.fold.settled=true;
+      }
+      stepCloth(cloth,mesh,dt);
+    }
+    if (vis.kitCap && !vis.capInR2) setWorld(vis.kitCap,cradled());
   }
-  if (line) bundleK = 0;   // (at a line the bundle is the uniform itself, over her forearm)
   const capObj = line ? L?.cap?.mesh : vis.kitCap;
   const V = line ? VDL : VDK;
   if (dressing) {
@@ -1571,30 +1740,21 @@ function dressProps(rec, m, B, F, t, D, dt, ctx) {
       if (vis.flat) { B.Head.add(vis.flat); vis.flat.updateMatrixWorld(true); B.hand_r.attach(vis.flat); }
     }
     if (vis.flat) vis.flat.visible = D < V.flatToBundle[1] - 0.01;
-    if (capObj && line) {
-      // the officer's cap: it stays in her left hand from the take until, buttoned up, her right hand takes it
-      // and seats it where the outfit's own cap sits (never back on the line)
+    if (capObj) {
       if (D >= V.capReach[1] - 0.01 && !vis.capInR2) { B.hand_r.attach(capObj); vis.capInR2 = true; }
       if (vis.capInR2) {
-        const k = ramp(D, V.capUp[1] - 0.1, V.capUp[1] - 0.025);   // seated a frame or two before the outfit's own shows
-        if (k > 0) setWorld(capObj, lerpM(capObj.matrixWorld.clone(), wornCapMatrix(m, B), k));
-        capObj.visible = D < V.capUp[1];
-      }
-    } else if (capObj) {
-      // the officer's cap: into her right hand, up, seated exactly where the outfit's own cap sits, which then shows
-      if (D >= V.capR[1] - 0.01 && !vis.capInR2) { B.hand_r.attach(capObj); vis.capInR2 = true; }
-      if (vis.capInR2) {
-        const k = ramp(D, V.capUp[1] - 0.1, V.capUp[1] - 0.025);   // seated a frame or two before the outfit's own shows
-        if (k > 0) setWorld(capObj, lerpM(capObj.matrixWorld.clone(), wornCapMatrix(m, B), k));
+        const done = ramp(D, V.capUp[1]-.055,V.capUp[1]-.022);
+        setWorld(capObj, lerpM(vis.lift, wornCapMatrix(m, B), done));
         capObj.visible = D < V.capUp[1];
       }
     }
     // the tunic: unrolled out of the bundle by its collar, shaken out, swung round her back; it is on at the swap
     if (D >= V.tunicReach[1] && D < V.swap && !vis.tunic) {
-      const dr = line ? vis.tk?.tunicSt : null;
+      const dr = line ? vis.tk?.tunicSt : vis.fold;
       if (dr?.mesh && dr.on) {   // the tunic taken off her forearm by its collar (the line's own cloth)
         vis.tunic = dr.mesh; vis.tunicReused = true; dr.handed = true;
         const cl = dr.cloth;
+        cl.support = 0;
         vis.tc0 = new Vector3(cl.x[3], cl.x[4], cl.x[5]);
         cl.setPinned([1]);
       } else {
@@ -1633,26 +1793,13 @@ function dressProps(rec, m, B, F, t, D, dt, ctx) {
           const lp = vis.tunic.worldToLocal(palmPt(B, 'l'));
           cl.movePin(5, lp.x, lp.y, lp.z);
         }
-        if (!vis.tunicReused) stepCloth(cl, vis.tunic, dt);   // (the line's own cloth: stepped by the wind tick)
+        if (!line || !vis.tunicReused) stepCloth(cl, vis.tunic, dt);   // (the line's own cloth: stepped by the wind tick)
       }
     }
-    bundleK = line ? 0 : D < V.tunicReach[1] ? 1 : D < V.swap ? 0.75 : 0;
   } else if (rec.abort != null && t >= rec.abort) {
     const k = ramp(t, rec.abort, rec.abort + 0.2);
-    bundleK = line ? 0 : 1 - k;
     if (line && k >= 0.9) for (const st of [vis.tk?.tunicSt, vis.tk?.trousersSt]) if (st?.mesh) st.mesh.visible = false;   // (in her kit)
     if (capObj) capObj.visible = k < 0.9;
-  }
-  if (bundleK > 0 || vis.bundle) {
-    if (!vis.bundle) {
-      vis.bundle = makeBundle(); B.spine_03.add(vis.bundle);
-      setWorld(vis.bundle, new Matrix4().compose(bundleAt(), wq(root), new Vector3(1, 1, 1)));
-      vis.bundleLocal = { p: vis.bundle.position.clone(), q: vis.bundle.quaternion.clone() };
-    }
-    const kk = Math.max(0.01, bundleK);
-    if (bundleHand) setWorld(vis.bundle, new Matrix4().compose(bundleHand, wq(root), new Vector3(kk, kk, kk)));
-    else { vis.bundle.position.copy(vis.bundleLocal.p); vis.bundle.quaternion.copy(vis.bundleLocal.q); vis.bundle.scale.setScalar(kk); vis.bundle.updateMatrixWorld(true); }
-    vis.bundle.visible = bundleK > 0.02;
   }
   // headgear: her own until she lifts it off, none in between, the officer's once it is on (then the outfit's own)
   // (at a line the cap goes on after the swap: no headgear at all from her own cap's lifting to the officer's seating)

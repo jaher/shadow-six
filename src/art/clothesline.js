@@ -7,6 +7,8 @@
  * @module art/clothesline
  */
 import * as THREE from 'three';
+import { serviceCap } from './line-cap.js';
+import { UniformCloth, uniformMaterial } from './line-wool.js';
 import { VerletCloth, registerCloth } from './cloth.js';
 import { dressingMaterial } from './dressing.js';
 
@@ -50,29 +52,9 @@ function canvasTex(key, W, H, draw) {
 export const FIELD_GREY = '#6b6f5f';
 
 export const GARMENTS = {
-  tunic: { w: 0.62, h: 0.78, col: FIELD_GREY, density: 0.35, draw(g, W, H) {
-    g.fillStyle = FIELD_GREY;
-    g.beginPath(); // shoulders on the line, sleeves hanging, skirt below
-    g.moveTo(W * 0.02, 0); g.lineTo(W * 0.98, 0); g.lineTo(W, H * 0.55); g.lineTo(W * 0.8, H * 0.56); g.lineTo(W * 0.8, H);
-    g.lineTo(W * 0.2, H); g.lineTo(W * 0.2, H * 0.56); g.lineTo(0, H * 0.55); g.closePath(); g.fill();
-    g.fillStyle = '#3f4a3a'; g.fillRect(W * 0.38, 0, W * 0.24, H * 0.06); // collar (bottle green)
-    g.strokeStyle = 'rgba(25,28,22,0.6)'; g.lineWidth = 3;
-    for (const [x, y, pw, ph] of [[0.26, 0.2, 0.18, 0.16], [0.56, 0.2, 0.18, 0.16], [0.24, 0.62, 0.2, 0.2], [0.56, 0.62, 0.2, 0.2]]) g.strokeRect(W * x, H * y, W * pw, H * ph);
-    g.beginPath(); g.moveTo(W * 0.5, H * 0.06); g.lineTo(W * 0.5, H); g.stroke();
-    g.fillStyle = '#8c8a7a';
-    for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(W * 0.52, H * (0.12 + k * 0.17), 3.5, 0, 7); g.fill(); }
-  } },
-  trousers: { w: 0.5, h: 0.95, col: '#62665a', density: 0.35, draw(g, W, H) {
-    g.fillStyle = '#62665a';
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W * 0.96, H); g.lineTo(W * 0.56, H); g.lineTo(W * 0.5, H * 0.3);
-    g.lineTo(W * 0.44, H); g.lineTo(W * 0.04, H); g.closePath(); g.fill();
-    g.fillStyle = '#4a4f43'; g.fillRect(0, 0, W, H * 0.06);
-  } },
-  shirt: { w: 0.55, h: 0.7, col: '#d7d2c4', density: 0.3, draw(g, W, H) {
-    g.fillStyle = '#d7d2c4';
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * 0.45); g.lineTo(W * 0.82, H * 0.46); g.lineTo(W * 0.82, H);
-    g.lineTo(W * 0.18, H); g.lineTo(W * 0.18, H * 0.46); g.lineTo(0, H * 0.45); g.closePath(); g.fill();
-  } },
+  tunic: { w: 0.62, h: 0.78, col: FIELD_GREY, density: 0.35 },
+  trousers: { w: 0.5, h: 0.95, col:'#62665a', density: 0.35 },
+  shirt: { w:.55, h:.7, col:'#d7d2c4', density:.3 },
   towel: { w: 0.5, h: 0.8, col: '#cfc7b3', density: 0.45, draw(g, W, H) {
     g.fillStyle = '#cfc7b3'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#7a5040'; g.fillRect(0, H * 0.08, W, H * 0.04); g.fillRect(0, H * 0.88, W, H * 0.04);
@@ -99,6 +81,7 @@ export const GRID = Object.freeze({ nx: 7, ny: 9 });
 export const PEGS = Object.freeze([0, 3, GRID.nx - 1]);
 
 export function garmentMaterial(kind) {
+  if (kind === 'tunic' || kind === 'trousers' || kind === 'shirt') return { m: uniformMaterial(kind) };
   const key = 'mat_' + kind;
   if (C[key]) return C[key];
   const G = GARMENTS[kind], map = canvasTex(kind, 128, Math.round(128 * G.h / G.w), G.draw);
@@ -118,14 +101,16 @@ export function makeGarment(kind, x = 0, sag = 0) {
   const geo = new THREE.PlaneGeometry(G.w, G.h, nx - 1, ny - 1);
   geo.translate(x, -G.h / 2 - sag, 0);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, -G.h / 2, 0), Math.hypot(G.w, G.h) + 0.6);
-  const { m, d } = garmentMaterial(kind);
-  const mesh = new THREE.Mesh(geo, m);
-  mesh.customDepthMaterial = d;
-  mesh.castShadow = true; mesh.receiveShadow = true;
-  mesh.name = 'laundry_' + kind;
   const pegList = G.pegs ? Array.from({ length: nx }, (_, i) => i) : PEGS; // sheets: pegged along the whole hem
   const pegs = new Set(pegList);
-  const cloth = new VerletCloth(geo.attributes, { nx, ny, pinned: (i, j) => j === 0 && pegs.has(i), density: G.density, damping: 0.02, flutter: G.flutter ?? 0.5 }); // (heavy cotton sheets hang, they do not fly)
+  const tailored = kind === 'tunic' || kind === 'trousers' || kind === 'shirt';
+  const options = { nx, ny, pinned: (i, j) => j === 0 && pegs.has(i), density: G.density, damping: 0.02, flutter: G.flutter ?? 0.5 };
+  const cloth = tailored ? new UniformCloth(geo,options,kind) : new VerletCloth(geo.attributes,options);
+  const { m, d } = garmentMaterial(kind);
+  const mesh = new THREE.Mesh(cloth.surface || geo, m);
+  if (d) mesh.customDepthMaterial = d;
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.name = 'laundry_' + kind; // (heavy cotton sheets hang, they do not fly)
   mesh.userData.cloth = cloth; mesh.userData.kind = kind; mesh.userData.pegs = pegList.map((i) => i);
   return mesh;
 }
@@ -139,50 +124,32 @@ function garment(kind, x, sag) {
 
 const _wood = () => (C.wood ??= dressingMaterial('beam')); // weathered timber (placeholder-art pass: was a flat colour)
 const _rope = () => (C.rope ??= dressingMaterial('burlap')); // hemp line (textured)
-const _std = (key, o) => (C[key] ??= Object.assign(new THREE.MeshStandardMaterial(o), { name: key }));
-
-/**
- * The officer's peaked cap (Schirmmütze) as hung up or carried: field-grey crown, bottle-green band with piping, black
- * visor and chin strap, silver cockade. Origin = the centre of the band's lower edge, +y up through the crown, +z the
- * visor's way. ~0.25 m across the crown.
- */
+/** Band at the origin, +z towards the visor. */
 export function makeOfficerCap() {
-  const g = new THREE.Group(); g.name = 'officer_cap';
-  const grey = _std('cap_grey', { color: 0x6f7364, roughness: 0.9 }), band = _std('cap_band', { color: 0x2e3a2c, roughness: 0.85 });
-  const black = _std('cap_visor', { color: 0x141414, roughness: 0.35, metalness: 0.1 }), silver = _std('cap_silver', { color: 0xc9c9c0, roughness: 0.3, metalness: 0.8 });
-  const bandM = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.092, 0.045, 18, 1, true), band);
-  bandM.position.y = 0.0225;
-  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.097, 0.05, 20), grey); // the saddle: wider than the band
-  crown.position.y = 0.068; crown.scale.set(1, 1, 1.08); crown.rotation.x = -0.12; // raised at the front
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.126, 0.128, 0.008, 20), grey);
-  top.position.y = 0.096; top.scale.set(1, 1, 1.08); top.rotation.x = -0.12;
-  const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.005, 16, 1, false, -Math.PI / 2.4, Math.PI / 1.2), black);
-  visor.position.set(0, 0.004, 0.035); visor.rotation.x = 0.32; visor.scale.set(1, 1, 0.75);
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.094, 0.004, 4, 16, Math.PI * 0.9), black);
-  strap.rotation.x = Math.PI / 2 + 0.05; strap.rotation.z = Math.PI * 0.05; strap.position.y = 0.012;
-  const cockade = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 10), silver);
-  cockade.rotation.x = Math.PI / 2; cockade.position.set(0, 0.03, 0.095);
-  const eagle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.003), silver);
-  eagle.position.set(0, 0.075, 0.118); eagle.rotation.x = -0.25;
-  g.add(bandM, crown, top, visor, strap, cockade, eagle);
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  return g;
+  return serviceCap();
 }
 
 /** Wooden pegs at the garments' pinned corners (one merged mesh). */
 function pegMesh(list) {
   const parts = [];
   for (const [x, y] of list) {
-    const b = new THREE.BoxGeometry(0.011, 0.055, 0.014);
-    b.translate(x, y - 0.012, 0);
-    parts.push(b);
+    // One-piece turned hardwood dolly peg, rounded head and a split
+    // shank straddling the rope. All dimensions here are millimetres.
+    const head = new THREE.LatheGeometry([[0,6],[10,6],[9,14],[6,18],[8,21],[10,25],[9,30],[6,34],[0,35]]
+      .map(([r,h]) => new THREE.Vector2(r*.001,h*.001)), 10);
+    parts.push(head.translate(x,y,0));
+    for (const side of [-1,1]) {
+      const fork = new THREE.CylinderGeometry(0.006,0.0037,0.064,8);
+      fork.rotateX(-side*.033);
+      parts.push(fork.translate(x,y-.024,side*.006));
+    }
   }
-  const geo = mergeBoxes(parts);
+  const geo = mergeParts(parts);
   const m = new THREE.Mesh(geo, _wood());
   m.name = 'clothesline_pegs'; m.castShadow = false;
   return m;
 }
-function mergeBoxes(list) {
+function mergeParts(list) {
   let n = 0, ni = 0;
   for (const g of list) { n += g.attributes.position.count; ni += g.index.count; }
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = new Uint16Array(ni);
@@ -201,8 +168,8 @@ function mergeBoxes(list) {
 
 /** Local transform of the cap hung on the line by a peg through its strap: the visor down, the crown out to +z. */
 export function hangCap(cap, x) {
-  cap.position.set(x, lineY(x) - 0.158, -0.012);
-  cap.rotation.set(Math.PI / 2 - 0.22, 0, 0); // the band's back edge up at the peg
+  cap.position.set(x, lineY(x) - 0.181, 0.013);
+  cap.rotation.set(.88, .31, .23); // the band's back edge up at the peg
   return cap;
 }
 
@@ -217,7 +184,7 @@ export function makeClothesline(o = {}) {
   const lineAt = (x) => H - 0.05 - sagAt(x, span); // = lineY(x, span) at the standard height
   g.name = 'clothesline';
   for (const sx of [-1, 1]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, H + 0.1, 6), _wood());
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, H + 0.1, 20), _wood());
     post.position.set((sx * span) / 2, (H + 0.1) / 2, 0); post.castShadow = true;
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.5), _wood());
     bar.position.set((sx * span) / 2, H - 0.05, 0); bar.castShadow = true;
@@ -225,7 +192,7 @@ export function makeClothesline(o = {}) {
   }
   const pts = [];
   for (let k = 0; k <= 12; k++) { const x = -span / 2 + (span * k) / 12; pts.push(new THREE.Vector3(x, lineAt(x), 0)); }
-  const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.006, 4), _rope());
+  const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.0043, 12), _rope());
   line.name = 'clothesline_rope';
   g.add(line);
   const pegAt = [];

@@ -428,3 +428,138 @@ test('poses (real bodies): the garments come off the line one by one into her ha
   assert.ok(!last.onLine.tunic && !last.onLine.trousers && !last.onLine.cap, 'the line left with the shirt and the towel');
   assert.ok(spy.disguised, 'dressed');
 });
+
+async function dressedModel({ s, spy, line }) {
+  const m = await body('commandos/spy.glb', 'spy', 'anims/commando_anims.glb');
+  // Run the same skull-to-band fit as the browser, where the
+  // officer headgear is rebound to the civilian skeleton.
+  const { parts, bones } = m.real.inner;
+  const d = await glb('commandos/spy_disguise.glb');
+  d.scene.traverse((o) => {
+    if (!o.isSkinnedMesh || o.name !== 'headgear') return;
+    const cap = new THREE.SkinnedMesh(o.geometry, o.material);
+    parts.LOD0.parent.add(cap);
+    cap.bind(
+      new THREE.Skeleton(
+        o.skeleton.bones.map((b) => bones[b.name]),
+        o.skeleton.boneInverses
+      ),
+      o.bindMatrix.clone()
+    );
+    parts['disguise:headgear'] = cap;
+  });
+  assert.ok(parts['disguise:headgear']);
+  const g = (line.object3d = makeClothesline({ uniform: true }));
+  g.position.set(line.x, 0, line.z);
+  const scene = new THREE.Scene();
+  scene.add(g, m.root);
+  scene.updateMatrixWorld(true);
+  mixer(m, 'idle', 0);
+  place(m, spy);
+  spy.model = m;
+  return {
+    m,
+    scene,
+    rack: g.getObjectByName('clothesline_uniform'),
+    tick() {
+      s.step();
+      mixer(m, 'idle', 0);
+      place(m, spy);
+      spyActionsFrame(s.world, 1, 1 / 60);
+      return s.world.spyActs?.[0];
+    },
+  };
+}
+
+test('both approaches: one hand follows the cap band, the other takes its weight, no idle snaps', async () => {
+  for (const side of [1, -1]) {
+    const sim = lineSim([10, 11 + 2.2 * side]);
+    const { m, tick, rack } = await dressedModel(sim);
+    const { s, spy, line } = sim;
+    const cap = rack.getObjectByName('laundry_cap');
+    const { hand_r, hand_l, lowerarm_l, lowerarm_r } = m.real.inner.bones;
+    const bones = [hand_l, hand_r, lowerarm_l, lowerarm_r];
+    assert.ok(spy.issue({ type: 'ability', id: 'use', target: line }));
+    let prev,
+      max = 0,
+      right = 0,
+      left = 0,
+      lifted = 0;
+    for (let i = 0; i < 540; i++) {
+      const rec = tick();
+      if (!rec) {
+        if (prev) break;
+        continue;
+      }
+      const t = s.world.time - rec.t0;
+      const now = bones.map((b) => b.getWorldPosition(new THREE.Vector3()));
+      if (t > 0.21 && t < rec.T.dur - 0.04)
+        for (const [j, hand] of ['l', 'r'].entries()) {
+          const mid = m.real.inner.bones['middle_01_' + hand].getWorldPosition(new THREE.Vector3());
+          const fore = now[j].clone().sub(now[j + 2]);
+          const flex = mid.sub(now[j]).angleTo(fore);
+          assert.ok(flex < 1.07, hand + ' wrist folded ' + Math.round((flex * 180) / Math.PI) + ' at ' + t);
+        }
+      if (prev && t > 0.16 && t < rec.T.dur) max = Math.max(max, ...now.map((v, j) => v.distanceTo(prev[j])));
+      prev = now;
+      if (t >= VD.capGrab + 0.04 && t <= VD.capHand - 0.02) {
+        const c = dressMetrics(spy, line);
+        assert.ok(cap.parent === hand_r && c.capToPalm <= 0.16);
+        right++;
+      }
+      if (t >= VD.capHand + 0.04 && t <= VD.tGrab) {
+        assert.ok(cap.parent === hand_l && dressMetrics(spy, line).capToPalm <= 0.11);
+        left++;
+      }
+      if (t > rec.T.d0 + 1.215 && t < rec.T.d0 + 1.33) {
+        const gap = dressMetrics(spy, line).capToPalm;
+        assert.ok(cap.parent === hand_r && gap > 0.135 && gap < 0.2, 'beside the crown on the final lift');
+        lifted++;
+      }
+    }
+    assert.ok(lifted >= 6);
+    assert.ok(right >= 10 && left >= 10 && spy.disguised);
+    assert.ok(max < 0.157, `jumped ${Math.round(max * 1000)} mm at 60 Hz`);
+    assert.ok(cap.parent === rack && rack.children.length === 3, 'all borrowed parts returned to the empty rack');
+  }
+});
+
+test('line and inventory props are released on refusal, interruption, re-use and completion', async () => {
+  for (const kind of ['abort', 'interrupt', 'kit']) {
+    const sim = lineSim([10, 13.2], kind === 'abort' ? [guard('w', 11, 15, -Math.PI / 2)] : []);
+    const { tick, rack, scene } = await dressedModel(sim);
+    const { s, spy, line } = sim;
+    const kit = kind === 'kit';
+    if (kit) spy.gainItem('uniform', 1);
+    assert.ok(spy.issue({ type: 'ability', id: kit ? 'uniform' : 'use', target: kit ? spy : line }));
+    const cap = rack.getObjectByName('laundry_cap');
+    let started = false,
+      interrupted = false,
+      borrowed = false,
+      owner = null;
+    for (let i = 0; i < 650; i++) {
+      const rec = tick();
+      if (!rec) {
+        if ((started && kind !== 'interrupt') || (interrupted && spy.disguised)) break;
+        continue;
+      }
+      started = true;
+      if (kit) {
+        if (rec.vis.bundle) {
+          owner = rec.vis.bundle;
+          borrowed ||= rec.vis.tunic === owner && rec.vis.tunic.visible;
+        }
+      } else borrowed ||= cap.parent !== rack;
+      if (!interrupted && kind === 'interrupt' && s.world.time - rec.t0 > 1.94) {
+        spy.stop();
+        interrupted = true;
+        assert.ok(spy.issue({ type: 'ability', id: 'use', target: line }));
+      }
+    }
+    assert.ok(borrowed);
+    assert.ok(rack.children.length === 3 && cap.parent === rack);
+    assert.ok(kit ? owner && !owner.parent : !scene.getObjectByName('officer_cap'));
+    if (kind === 'abort') assert.ok(!spy.disguised && spy.has('uniform'));
+    else assert.ok(spy.disguised, kind);
+  }
+});

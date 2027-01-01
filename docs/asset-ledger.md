@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–104 • 26 December 2026 to 1 January 2027
+## Passes 27–105 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1190,6 +1190,26 @@ Open at 136 in both builds, the green selection ring projects onto empty masonry
 | Palm and rise tests | — | 5/5.5/5.5/5/5.5/4/6/5.5/—/5.5/6/5.5/—/5.5 | 5/5.5/4.5/5/5.5/4/5.5/5/—/5/6/5.5/5/5 |
 | Grasp and brace | 5/6/6/5/6/3/6/5/—/6/7/6/—/6 | 5/5.5/5.5/5/5.5/4/6/5.5/—/5.5/6/5.5/—/5.5 | 5/5.5/4.5/5/5.5/4/5.5/5.5/—/5.5/6/5.5/—/5.5 |
 
+### The Spy takes a uniform • pass 105
+
+- **Coverage.** The M03 control lost both wrists outside the eye view throughout the 268 active ticks. Check both sides of that line, the inventory uniform, dressing under cover and the M16 balcony. The other clotheslines are in M05, M07, M15, M17, M21 and E02. The M16 rack turns 15° on the upper level. Walk up before comparing the views. The first balcony test started at street height and is excluded.
+- **Tailoring.** In the [Higgsfield study](materials/sources/linen.json) look where the shoulders pull on the pegs. Compare the [tunic](https://www.awm.gov.au/collection/C104954), [trousers](https://www.awm.gov.au/collection/C119854) and [split peg](https://collections.museumsvictoria.com.au/items/257831) with the dress collar, pockets, fly, hem and posts. [Bake](materials/laundry.py) the weave, seams, wear, normal and occlusion/roughness/metallic maps together. The three WebP files weigh 363,364 bytes. Keep the 1,732,022-byte reference out of the build.
+- **Action.** Turn with the side step and look down as the load moves to the forearm. She catches the band on the way up, leaves the cap in her other hand while she reaches and seats it after dressing. Keep the cloth against the ball of the hand at the peg. Bend both legs of the trousers over the sleeve. Ease the free ends into a folded shape while leaving them responsive to wind. The same shirt used to blow through the cap at tick 260.
+- **Rejected.** Earlier poses put the palm through the lens, held the cap in the air and let a finger out through the trousers. Turning the wrist to clear the cap gave a 122° bend. Refit at the elbow as well. The hand no longer jumps 295 mm at tick 193. Test the posed hand vertices against the crown and band at 261 ticks from either side and 83 on the inventory action. No sampled penetration in the last fit. This test excludes the visor and does not measure cloth self-contact.
+- **Still open.** Inspect the second hand at the brim when the trousers come over, the cuff and the elbow on the return. Lapel movement is stiff. Loops in the sleeves and the swap to the worn costume still give the trick away at close range. The small creases are shading and surface relief on a coarse simulated cage. No full collision solve between layers.
+
+[Council](../AGENTS.md#overnight-hyperrealism-council-loop) on in-game captures. Artwork and pose reviews omit sound and frame cost.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| Pass 104 | 2/3/4/2/5/—/3/2/—/2/2/4/—/2 | 3/4/4.5/3/4.5/3/2.5/2/—/2/3/4/—/2.5 | 2/2/3/2/4/—/1/—/—/1/2/2/—/1 |
+| Trial 9 | 4/5/5/5/5/—/5/3/—/5/6/5/—/5 | 4/5/5/4.5/4.5/3/5/4/—/5/5.5/5/—/5 | — |
+| Trials 11–12 | — | 4.5/5.5/5/5/4.5/3/5.5/4.5/—/5.5/6.5/5.5/—/5.5 | 4/4.5/4/4/4.5/—/4.5/3/—/4/6/5/—/4.5 |
+| Trial 21 | 4/5/5/5/5/—/5/4/—/5/6/5/—/5 | 4.5/5.5/5/5/4.5/3/6/5/—/6/6.5/5.5/—/6 | 4.5/5/4.5/4.5/5/—/5.5/4/—/5/7/5.5/6/5.5 |
+
+- **Next inspection.** T062 and T145 show a gap at the thumb on Fold. The handover still disappears behind the trousers momentarily at T117. At T260 the new grip keeps the palm out of the crown, but the light shirt fills the frame. Check the kit visor against the tunic at T062 and the sleeve swap at T225–234. The last review used M03 and included timing evidence for Direction only.
+- **Frame cost.** DGX1 Firefox Low at 1536 × 864. Median of 21 repeated renders per hold, including a synchronous pixel read. At T034, 9 → 12 ms, 375 → 410 calls, 1.80 → 2.01 M triangles. T134 took 9 → 13 ms, T225 took 11 → 6 ms. Different gaze changes culling. Tracked texture allocations rose from 248 to 249 MiB. At 884 × 734 with touch in Chromium, T034 took 7 → 9.2 ms and T225 took 7.3 → 5.6 ms, 243 → 244 MiB. Test a physical phone separately.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1290,8 +1310,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Recovery and drag | [Higgsfield field exercise](materials/sources/field-drag93.png) and [prompt](materials/sources/field-drag93.json). One credit billed in pass 93. Pass 94 reuses it for the posture and loose wrists. | 1 | 975.33 |
 | Guard roll | [Higgsfield pose study](materials/sources/roll98.png) and [prompt](materials/sources/roll98.json), zero billed, 975.33 before and after. Belt and sleeve handoff reference only. |
 | Paris wall | [Wet iron study](materials/sources/wet-ladder.png) and [prompt](materials/sources/wet-ladder.json). Reference only. | 0 | 975.33 |
+| Spy uniform | [Clothesline reference](materials/sources/linen.png) and [prompt](materials/sources/linen.json). Reuse the coat fibre source for the cloth atlas. | 0 | 975.33 |
 
 ### Shot rotation
+
+105 compares the pegs, pocket relief, two-sided wool and cap in M03, the M16 balcony, the M21 line and the kit action. Check the other five settings at the same beats. Next follow the folded boat at the straps, then check the steering wheel, cab glass and canal launch.
 
 104 follows M16 from the canal and street. Check the free rise as well as the recorded crawl. Next show the Spy taking a uniform in three climates, then sit in a cab and look down at the controls of a moving boat.
 

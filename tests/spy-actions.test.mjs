@@ -89,7 +89,28 @@ async function inject(page, o) {
       const m = SA.injectMetrics(spy, guard);
       rows.push({ t: w.time, alive: guard.alive, rd: !!guard._rd, baked: !!guard.bodyPose, shown: m?.shown, fill: m?.fill, vroot: [guard.model.root.position.x, guard.model.root.position.z],
         vb: NAMES.map((n) => wp(B(guard)[n]).toArray()) });
-      if (!guard.alive && hitAt == null) { hitAt = w.time; hitM = m; if (o.stopAtHit) { shotAt = 'hit'; break; } }
+      if (!guard.alive && hitAt == null) {
+        hitAt = w.time;
+        hitM = m;
+        // Check the drawn barrel against the skinned mesh independently
+        // of the triangle / landmark used by the animation. A collar or
+        // the cheek in the way must fail even with a perfectly aimed tip.
+        const syringe = spy.model.real.inner.weapon;
+        const tip = wp(syringe.getObjectByName('syringe_tip'));
+        const origin = wp(syringe), axis = tip.clone().sub(origin).normalize();
+        const p = guard.model.real.inner.parts;
+        const skin = [p.LOD0, p.LOD1, p.LOD2].find(mesh => mesh?.visible);
+        skin.computeBoundingSphere();
+        const ray = new THREE.Raycaster(origin, axis, 0, origin.distanceTo(tip) + .03);
+        const contact = ray.intersectObject(skin, false)[0];
+        if (contact) {
+          const { a, b, c } = contact.face;
+          const mask = skin.geometry.attributes._mask;
+          m.exposed = mask.getX(a) + mask.getX(b) + mask.getX(c) > 1.5;
+          m.penetration = tip.sub(contact.point).dot(axis);
+        }
+        if (o.stopAtHit) { shotAt = 'hit'; break; }
+      }
       if (o.stopAt != null && hitAt != null && w.time >= hitAt + o.stopAt) { shotAt = 'later'; break; }
       if (hitAt != null && w.time > hitAt + 3.0 && guard.bodyPose) break;
     }
@@ -116,7 +137,13 @@ export default async function spyActions(page, t) {
   t(b.plan?.side === 'behind', 'a contact injection from behind');
   t(kill && kill.cause === 'injection', 'killed by the injection');
   t(Math.abs(kill.t - start.t - 0.5) <= 2 / 60 + 1e-6, `the kill 0.5 s after the start, as before (${(kill.t - start.t).toFixed(3)} s)`);
+  function checkSurface(m) {
+    t(m.tipSeed < .06, 'the tip stays within the lateral neck region');
+    t(m.exposed && m.penetration > .005 && m.penetration < .025, `the barrel reaches bare skin (${m.penetration} m in)`);
+    t(Math.abs(m.depth - m.penetration) < .006, 'the measured depth agrees with the skinned mesh');
+  }
   const m = b.hitM;
+  checkSurface(m);
   t(m.shown && m.fill <= 0.01, `the syringe in her fist, the plunger home (fill ${m.fill})`);
   t(m.tipCarotid <= 0.03, `the needle point at the side of his neck (${m.tipCarotid.toFixed(3)} m from the carotid point, ${m.depth.toFixed(3)} m in)`);
   t(m.palmMouth <= 0.05, `her palm over his mouth (${m.palmMouth.toFixed(3)} m)`);
@@ -149,6 +176,7 @@ export default async function spyActions(page, t) {
   const f = await inject(page, { off: 0, blind: true });
   t.log(JSON.stringify({ front: f.hitM, plan: f.plan }));
   t(f.plan?.side === 'front', 'a frontal injection');
+  checkSurface(f.hitM);
   t(f.hitM.tipCarotid <= 0.03, `front: the needle in the side of his neck (${f.hitM.tipCarotid.toFixed(3)} m)`);
   t(Math.abs(f.hitM.root - 0.42) < 0.03, `front: a forearm apart (${f.hitM.root.toFixed(3)} m)`);
   t(f.stance === 'stand', 'front: falls on his back');

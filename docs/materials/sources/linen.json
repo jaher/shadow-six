@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-01",
+  "job": "bf6ea83e-ec1d-416e-b1bc-c9c1f9e6ebb7",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "linen.png",
+  "bytes": 1732022,
+  "sha256": "247b3aa2173213f1f467314fc6662a80220fb5f53abf2e027a51e9882bd99846",
+  "prompt": "One photographic first-person wardrobe and hand-pose study for a historical stealth game, 4:3 natural focal length, overcast afternoon. We see through the eyes of an adult wardrobe attendant at a 1940s laundry, no face or body in shot. Her only two hands rise naturally from below, each human hand has five anatomically correct fingers and short plain nails. Long dark olive wool cuffs. Her right thumb and first finger lift a narrow split beech wooden clothes peg from a sagging taut rough hemp clothesline at eye level, pinching it at its rounded wooden head. The left hand takes the weight of the damp field-grey wool tunic from under the shoulder seam as the right peg comes off. Real contact with the cloth, pressure creases, folded shoulder over cord, diagonal strain lines pulling from the other peg, body of the heavy unoccupied garment buckling below the cord with sleeves hanging either side, standing pointed dark green collar, gray domed buttons, pleated breast pockets, buttoned scalloped flaps, stitched epaulettes. A plain peaked cap and pleated grey trousers drying farther down the line. Detail of the peg, skin, weave and fingers is the priority. Cold daylight and a blurred plaster wall behind. No insignia, logos, text, graphics, watermarks, borders or modern plastic hardware.",
+  "use": "Reference for the split pegs, hand placement, the uneven load at the shoulder and the cut of the collar. Only the older wool study supplies runtime fibres. This photograph stays outside the build."
+}

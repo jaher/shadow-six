@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { walkFromKeys } from './key-walk.js';
 import { EYE_POWER, RifleMount } from './rifle-mount.js';
+import { atUniform, uniformView, linenRoom } from '../render/eye-uniform.js';
 import { atRaft, raftView } from '../render/eye-raft.js';
 import { inStrike, strikeView } from '../render/eye-strike.js';
 import { cutView, settlingWire } from '../render/eye-shears.js';
@@ -353,7 +354,8 @@ export class Shoulder {
       // Retain w² of the swept arm. The remaining q*(2-q) carries
       // the local arc in the plane clear around the moving subject.
       const around = Math.min(1, boom / 2) * .79 * 4 * w;
-      const leadEye = .205 + low*.475;
+      const laundry = linenRoom(e, u, this.yaw) * (1-low);
+      const leadEye = .205 + low*.475 - .224*laundry;
       const dx = c*around - Math.sin(this.yaw)*leadEye;
       const dz = -s*around - Math.cos(this.yaw)*leadEye;
       const need = Math.max(1e-6, Math.hypot(dx, dz) / (2-q));
@@ -369,9 +371,12 @@ export class Shoulder {
         * THREE.MathUtils.smoothstep(boom, .35, 1.4);
       const steep = THREE.MathUtils.smoothstep(this.pitch, .22, .58);
       const apex = Math.max(.40*over, .15*low + (.26 + .16*low)*steep);
-      lens.y += q * ((u.y || 0) + h - lens.y) + .154*Math.sin(Math.PI*q) + apex*4*q*w;
+      lens.y += q * ((u.y || 0) + h + .035*laundry - lens.y) + .154*Math.sin(Math.PI*q) + apex*4*q*w;
       let a = THREE.MathUtils.lerp(pitch, this.eyePitch, q);
       this.contactYaw = null;
+      const fitting = atUniform(e);
+      if (!fitting) this.fitting = null;
+      this.uniformSpan = .56;
       if (this.plant.bend) {
         const reach = this.plant.item==='trap' ? CONFIG.abilities.trap.range : .62;
         const limit = eyeRoom(grid,u.x,(u.y || 0)+.39+lift,u.z,reach);
@@ -380,6 +385,8 @@ export class Shoulder {
         a = cutView(this,lens,u,a,eyeRoom(grid,u.x,(u.y || 0)+.9+lift,u.z,.62));
       } else if (atRaft(e)) {
         a = raftView(this,lens,u,a,eyeRoom(grid,u.x,(u.y||0)+.8+lift,u.z,.74));
+      } else if (fitting) {
+        a = uniformView(this,lens,u,a,fitting,view.width/view.height);
       } else if (inStrike(this)) {
         a = strikeView(this,lens,u,a,eyeRoom(grid,u.x,lens.y+lift,u.z,.62));
       }
@@ -387,7 +394,7 @@ export class Shoulder {
       this.inside = THREE.MathUtils.smoothstep(q,.60,.85);
       const look = this.plant.bend ? this.plant.yaw : (this.contactYaw ?? this.yaw);
       this.offset.set(Math.sin(look)*Math.cos(a), Math.sin(a), Math.cos(look)*Math.cos(a));
-      const aperture = THREE.MathUtils.lerp(span/(2*distance), .56, q);
+      const aperture = THREE.MathUtils.lerp(span/(2*distance), this.uniformSpan, q);
       distance = THREE.MathUtils.lerp(distance, LENGTH, q);
       span = 2 * aperture * distance;
       this.focus.copy(lens).addScaledVector(this.offset,-distance);

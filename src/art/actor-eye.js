@@ -1,6 +1,7 @@
 // Draw the selected wearer's real sleeves, hands and held items from
 // inside the body. Keep the original skeleton, world-space shadows,
 // hit/muzzle sockets, reflections and other views untouched.
+import { atUniform } from '../render/eye-uniform.js';
 import { atRaft } from '../render/eye-raft.js';
 import { BufferAttribute, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 
@@ -215,9 +216,10 @@ export function actorEye(unit, camera, blend, viewArms = false, crouched = false
   const prone = !unit.kneeling && (unit.stance === 'crawl' || (onFoot && level < 1.02));
   standing = !crouched && !raised && !prone && onFoot && !unit.kneeling && !unit.vehicle &&
     !unit.downed && !!h.bones.spine_03;
-  if (atRaft(unit)) {
-    // Keep the palms registered to the moving hull.
-    standing = false;
+  const fitting = atUniform(unit);
+  if (fitting || atRaft(unit)) {
+    // Keep the palms registered to the real hull, garments and rope.
+    standing = !!fitting;
     overlay = raised = false;
     move.identity();
   } else if (standing) lookDown(unit, camera, t);
