@@ -842,5 +842,7 @@ export function parkedCars() {
     templates.clear();
     materials = null;
   }
-  return { place, guards, frame, dispose };
+  // The Seine launch uses the same packed enamel, drill, glass and
+  // wood swatches. One owner disposes of their maps at mission change.
+  return { place, guards, frame, dispose, surfaces: () => materials ??= coachMaterials(detail.lod) };
 }

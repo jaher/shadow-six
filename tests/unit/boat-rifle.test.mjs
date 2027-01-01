@@ -1,7 +1,9 @@
 import { Group, Vector3 } from 'three';
+import { T } from '../../src/world/grid.js';
 import { assert, test } from './lib.mjs';
-import { eachCast } from './actor-fixture.mjs';
-import { createBoatCrew } from '../../src/art/boat-crew.js';
+import { eachCast, withActors } from './actor-fixture.mjs';
+import { seineLaunch } from '../../src/art/seine-launch.js';
+import { createBoatCrew, gripPoint } from '../../src/art/boat-crew.js';
 import { BoneGuard } from '../../src/art/pose-blend.js';
 import { showPortrait } from '../../src/art/portrait.js';
 
@@ -81,3 +83,81 @@ test('the boat Sniper fires down the visible bore and keeps both boots planted t
     }
   });
 });
+
+// M15 uses its own display hull. The library model remains hidden and
+// keeps the old collision extents, so attaching the pilot there loses him.
+test('the Seine pilot climbs at the bay, clears the roof and keeps both hands on the wheel', withActors(async actor => {
+  const h = await actor('marine'), m = seated(h);
+  const mat = {}, hull = seineLaunch({ paint: mat, timber: mat, metal: mat, canvas: mat, glass: {transparent:true} });
+  const launch = hull.object3d, wheel = launch.getObjectByName('vedette:wheel');
+  const u = { role: 'diver', alive: true, boardFrom: { t: 1, swim: true, x: -3.316, z: -1.652 } };
+  const hidden = new Group();
+  hidden.visible = false;
+  const v = u.vehicle = {
+    world: { time: 1 }, x: 0, z: 0, driveable: true, heading: 0, def: { size: [8, 2.6], operators: ['diver'] },
+    model: { libType: 'patrolboat', displayHull: hull, visual: { object3d: hidden } },
+    driver: u, occupants: [u],
+  };
+  const crew = createBoatCrew(v, { lookOf: p => p, createUnitModel: () => m });
+  try {
+    let first, last, high = 0;
+    for (let i = 0; i < 360; i++) {
+      const dt = 1 / 60;
+      v.world.time += dt;
+      v.heading += dt * (i < 235 ? 0 : i < 295 ? 1 : -1);
+      crew.update(dt);
+      launch.updateMatrixWorld(true);
+      assert.ok(launch.getObjectById(m.root.id));
+      if (i === 1) assert.ok(m.root.position.x < -3, 'start alongside the ladder before the helm');
+      const eye = h.bones.Head.getWorldPosition(new Vector3());
+      if (eye.x > -1 && eye.z > -1.28 && eye.z < .45) high = Math.max(high, eye.y);
+      if (i === 292) first = wheel.rotation.z;
+      if (i < 232) continue;
+      assert.ok(m.root.visible);
+      assert.ok(crew.rig.gripErr < .001);
+      for (const s of ['l', 'r']) {
+        const p = wheel.worldToLocal(gripPoint(h.bones, s));
+        assert.ok(Math.abs(Math.hypot(p.x, p.y) - .186) < .015 && Math.abs(p.z) < .025);
+      }
+      last = wheel.rotation.z;
+    }
+    assert.ok(high > 1.5 && high < 2, 'head height in the cabin ' + high);
+    assert.ok(first > .21 && last < -.21, 'wheel follows port and starboard turns');
+  } finally {
+    crew.dispose();
+    hull.dispose();
+  }
+}));
+
+
+test('three landing heights carry through to the first frame aboard the Seine launch', withActors(async actor => {
+  const mat = {}, hull = seineLaunch({ paint: mat, timber: mat, metal: mat, canvas: mat, glass: {transparent:true} });
+  hull.object3d.position.y = -2.75;
+  const h = await actor('marine');
+  try {
+    for (const [x, z, y, stair] of [
+      [-3.741, -3.158, -2.261, true], [-3.361, -4.638, -2.135, true], [-3.661, .872, -3.22, false],
+    ]) {
+      const u = { role: 'diver', alive: true, boardFrom: { t: 1, x, z } };
+      const m = seated(h);
+      const v = u.vehicle = {
+        world: {
+          time: 1, groundY: () => 0, seineCamera: {}, grid: { terrainAt: () => T.SHALLOW },
+          shelfRoadAt: () => stair ? () => y : null, terrain: { surfaceAt: () => -3.22 },
+        },
+        x: 0, z: 0, driveable: true, heading: 0, def: { size: [8, 2.6], operators: ['diver'] },
+        model: { libType: 'patrolboat', displayHull: hull }, driver: u, occupants: [u],
+      };
+      const crew = createBoatCrew(v, { lookOf: p => p, createUnitModel: () => m });
+      try {
+        crew.update(1/60);
+        const pos = m.root.getWorldPosition(new Vector3());
+        assert.ok(Math.abs(pos.y - y) < .02, 'start on the drawn landing, got ' + pos.y);
+      } finally {
+        crew.dispose();
+      }
+    }
+  } finally {
+    hull.dispose();
+  }
+}));

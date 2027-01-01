@@ -119,3 +119,18 @@ test('wake: crests drift with the current; a turn slews the wash outward; at res
   assert.ok(quiet.length >= 1 && quiet.length <= 3, `a lap or two (${quiet.length})`);
   assert.ok(quiet.every((d) => d[4] === 0 && Math.abs(d[2]) < 0.01), 'quiet: no foam, tiny rings');
 });
+
+test('Paris: the propeller and quarter wakes stay on the displayed transom during a turn', () => {
+  const { sink, w } = rig();
+  const b = { kind: 'vehicle', def: PATROL, x: 0, z: 0, alive: true, heading: .4,
+    model: { library: true, dims: { l: 15, w: 4 },
+      displayHull: { layout: { transom: 4.84, l: 10.02, w: 2.64 } } } };
+  w.update([b], 1 / 30);
+  run(w, b, 2.5, 1 / 30);
+  const aft = ([x, z]) => (b.x - x) * Math.cos(b.heading) + (b.z - z) * Math.sin(b.heading);
+  assert.ok(sink.d.some(d => Math.abs(aft(d) - 4.98) < .001 && d[4] > 0));
+  assert.equal(sink.c.length, 2);
+  for (const c of sink.c) {
+    assert.ok(aft(c) < 4.84 && aft(c.slice(-2)) > 4.84);
+  }
+});

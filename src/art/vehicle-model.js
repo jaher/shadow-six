@@ -1230,15 +1230,15 @@ export function createLibraryVehicleModel(type, def = {}, spawn = {}) {
     const fast = v.def?.fast || 5;
     const load = clamp(Math.abs(speed) / fast * 0.55 + Math.max(0, accel) / 3 + (Math.abs(st.yawRate) > 0.2 ? 0.2 : 0), 0, 1);
     st.exT = 0.5 - 0.36 * load + Math.random() * 0.08;
-    const ems = vis.emitters.filter((e) => e.kind === 'exhaust');
+    const ems = model.displayHull?.exhaust ?? vis.emitters.filter((e) => e.kind === 'exhaust');
     if (!ems.length) return;
     const grey = 0.62 - 0.3 * load;
-    vis.object3d.updateMatrixWorld(true); // (the emitters where this tick posed them: no longer done for the holders each tick)
+    if (!model.displayHull?.exhaust) vis.object3d.updateMatrixWorld(true);
     for (const e of ems) {
       e.object.getWorldPosition(_w);
       _d.set(0, 0, 1).transformDirection(e.object.matrixWorld);
       if (_d.y < -0.5 || _d.lengthSq() < 0.1) _d.set(0, 0.2, 0);
-      vfx.spawn('smoke_puff', _w.clone(), { dir: _d.clone().multiplyScalar(0.35).setY(0.25), size: 0.18 + 0.4 * load, col: [grey, grey, grey * 1.04] });
+      vfx.spawn('smoke_puff', _w.clone(), { dir: _d.clone().multiplyScalar(0.35).setY(0.25), size: (e.scale ?? 1) * (0.18 + 0.4 * load), col: [grey, grey, grey * 1.04] });
     }
   }
 

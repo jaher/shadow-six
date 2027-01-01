@@ -44,6 +44,7 @@ import { QUAY_CHAINS, QUAY_GAPS, QUAY_PARAPET_HW, quayBlocks, quayOffset } from 
 import { PARIS_VEHICLE_PLACEMENTS } from './m15-cars.js';
 import { parisFreight } from './freight-paris.js';
 import { parkedCars } from './parked-cars.js';
+import { seineLaunch } from './seine-launch.js';
 import { seatParisCar } from './paris-deck-parking.js';
 import { parkingClearance } from './paris-parking.js';
 import { quayIron, quayMaterial, quaySlab, quayUV } from './quay-stone.js';
@@ -5653,7 +5654,7 @@ export const PARIS_ANGLER_SPOTS = [
  *      Charlemagne monument & Point Zéro medallion on Parvis Notre-Dame
  *   6) 8 bustling café terraces (tables & chairs), 12 striped-canopy market stalls & 7 German sandbag/barrier checkpoints!
  */
-async function buildParisLivingCity(world, parking, garden) {
+async function buildParisLivingCity(world, parking, garden, parked) {
   const { vehiclePlacements, VEHICLE_OBB_DIMS } = parking;
   if (!HAS_DOM || !world?.scene) return;
   const g = new THREE.Group();
@@ -7164,8 +7165,7 @@ async function buildParisLivingCity(world, parking, garden) {
   // it arrives via parking.vehiclePlacements from parisTraffic())
   if (vehicleLibraryReady()) {
     world.staticDryHulls = world.staticDryHulls || [];
-    const parked = parkedCars(), previous = world.nearDressing;
-    addVehicleReleaser(parked.dispose);
+    const previous = world.nearDressing;
     parked.guards(g, parking.posts, world);
     world.nearDressing = (camera, time, dt) => {
       previous?.(camera, time, dt);
@@ -8276,7 +8276,7 @@ function buildParisWaterWakes(world) {
 
 // The boat and the carriageway now occupy different levels. Decks are
 // also shared with the walking crowd, tyres and riverside detailing.
-function installParisBridgeDecks(world) {
+function installParisBridgeDecks(world, parked) {
   if (!world?.structures || world._m15BridgeDecks) return;
   const decks = [];
   for (const { def } of world.structures.values()) {
@@ -8299,123 +8299,9 @@ function installParisBridgeDecks(world) {
     };
   }
   // Keep the launch and its wake on the river, independent of the walk surface.
-  // Also swap pboat's flat boxy mesh with our bespoke 1944 Seine River Patrol Launch (paris_patrol_boat.glb,
-  // top 2.681 m above the launch root, red antifouling waterline hull, teak deck, mullioned wheelhouse)
-  // + attach a crisp live Kelvin V-wake, bow-wave foam collar & dark hull-contact waterline shadow!
-  const makePatrolWakeMesh = () => {
-    if (!HAS_DOM) return null;
-    const W = 512, H = 1024;
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const ctx = c.getContext('2d');
-    const Rw = makeRng(19440891);
-    ctx.clearRect(0, 0, W, H);
-    // Coordinate mapping: after rotateX(-PI/2) + position.z = -3.0, plane spans X = [-4.6, +4.6] (9.2m), Z = [-13.0, +7.0] (20.0m, -Z stern at canvas y=0, +Z bow at canvas y=H!)
-    const sx = (x) => ((x + 4.6) / 9.2) * W;
-    const sz = (z) => ((z + 13.0) / 20.0) * H;
-
-    // 1) Crisp dark waterline contact shadow strictly hugging the pointed hull footprint so boat sits IN the water!
-    const hullPts = [
-      [0.0, 5.45], [0.55, 4.45], [1.18, 2.85], [1.46, 0.50], [1.42, -2.80], [1.14, -4.90],
-      [-1.14, -4.90], [-1.42, -2.80], [-1.46, 0.50], [-1.18, 2.85], [-0.55, 4.45],
-    ];
-    ctx.save();
-    ctx.shadowColor = 'rgba(4,12,22,0.85)';
-    ctx.shadowBlur = 18;
-    ctx.fillStyle = 'rgba(4,12,22,0.78)';
-    ctx.beginPath();
-    hullPts.forEach(([x, z], i) => { if (i === 0) ctx.moveTo(sx(x), sz(z)); else ctx.lineTo(sx(x), sz(z)); });
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // 2) Organic painterly bow-wave foam curls & feathery Kelvin V-wake ripples (100% soft droplets & curved wavelets — ZERO ruler lines, ZERO dashed strokes!)
-    const softPuff = (xM, zM, rxPx, ryPx, rot, rgba0, rgba1) => {
-      const px = sx(xM), py = sz(zM);
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(rot);
-      const gr = ctx.createRadialGradient(0, 0, 0.5, 0, 0, Math.max(rxPx, ryPx));
-      gr.addColorStop(0.0, rgba0);
-      gr.addColorStop(0.55, rgba1);
-      gr.addColorStop(1.0, 'rgba(210,232,244,0)');
-      ctx.fillStyle = gr;
-      ctx.scale(1.0, ryPx / Math.max(1, rxPx));
-      ctx.beginPath(); ctx.arc(0, 0, rxPx, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    };
-    for (const sgn of [-1, 1]) {
-      // Feathered breaking bow-wave foam collar & Kelvin V-wake arm built from 75 organic overlapping foam wisps & dark wave-trough curls!
-      for (let i = 0; i < 75; i++) {
-        const t = i / 74;
-        const z = 5.45 - t * 15.8 + (Rw() - 0.5) * 0.55;
-        const baseX = sgn * (0.12 + Math.pow(t, 0.85) * 3.45);
-        const jitterX = (Rw() - 0.5) * (0.18 + t * 0.72);
-        const fade = Math.pow(1 - t, 1.25) * (0.55 + Rw() * 0.45);
-        const rx = 4.5 + Rw() * (7 + t * 11);
-        const ry = 9.0 + Rw() * (14 + t * 18);
-        const ang = sgn * (0.24 + (Rw() - 0.5) * 0.14);
-        // Sunlit organic froth puff on outer wave crest
-        softPuff(baseX + jitterX, z, rx, ry, ang,
-          `rgba(232,246,252,${(0.18 * fade).toFixed(3)})`,
-          `rgba(210,232,244,${(0.07 * fade).toFixed(3)})`);
-        // Subtle dark wave-trough shadow tucked slightly inboard of the crest
-        if (i % 2 === 0) {
-          softPuff(baseX - sgn * (0.26 + t * 0.25) + jitterX * 0.5, z - 0.25, rx * 1.1, ry * 1.15, ang,
-            `rgba(6,18,30,${(0.18 * fade).toFixed(3)})`,
-            `rgba(8,22,34,${(0.06 * fade).toFixed(3)})`);
-        }
-      }
-      // Crisp sunlit white-water splash right where the pointed bow stem cuts the Seine!
-      for (let k = 0; k < 18; k++) {
-        const u = k / 17;
-        const z = 5.55 - u * 2.2;
-        const x = sgn * (0.04 + u * 1.18) + (Rw() - 0.5) * 0.16;
-        softPuff(x, z, 3.5 + Rw() * 4.5, 6.5 + Rw() * 7.0, sgn * 0.34,
-          `rgba(242,250,255,${(0.24 * (1 - u * 0.45)).toFixed(3)})`,
-          `rgba(220,238,248,${(0.08 * (1 - u * 0.45)).toFixed(3)})`);
-      }
-    }
-
-    // 3) Organic feathered churning stern propeller wash (180 layered soft radial turbulence puffs — ZERO hard rectangle or square pixels!)
-    for (let i = 0; i < 180; i++) {
-      const t = Math.pow(Rw(), 1.15);
-      const z = -4.85 - t * 7.6;
-      const spread = 0.55 + t * 0.95;
-      const x = (Rw() - 0.5) * 2 * spread;
-      const edgeFade = Math.max(0, 1 - Math.abs(x) / (spread + 0.15));
-      const fade = (1 - t) * (0.4 + 0.6 * edgeFade);
-      const rx = 5 + Rw() * (8 + t * 12);
-      const ry = 8 + Rw() * (14 + t * 18);
-      if (Rw() < 0.72) {
-        softPuff(x, z, rx, ry, (Rw() - 0.5) * 0.3,
-          `rgba(232,246,252,${(0.15 * fade).toFixed(3)})`,
-          `rgba(212,234,244,${(0.05 * fade).toFixed(3)})`);
-      } else {
-        softPuff(x, z, rx * 1.1, ry * 1.1, (Rw() - 0.5) * 0.3,
-          `rgba(8,22,36,${(0.16 * fade).toFixed(3)})`,
-          `rgba(8,22,36,${(0.05 * fade).toFixed(3)})`);
-      }
-    }
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-    const mat = new THREE.MeshBasicMaterial({
-      map: tex, transparent: true, opacity: 0.76, depthWrite: false, depthTest: true,
-      polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -5,
-      name: 'paris:patrol_boat_wake',
-    });
-    const geo = new THREE.PlaneGeometry(9.2, 20.0);
-    geo.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(0, 0.018, -3.0);
-    m.layers.set(11);
-    m.userData.waterIgnore = true;
-    m.renderOrder = 5;
-    m.name = 'paris:patrol_boat_wake_mesh';
-    return m;
-  };
-
+  // Leave the authored Paris hull available for navigation and overhead
+  // tests. Only the replacement group is drawn. The water pass emits the
+  // Kelvin arms and churn in world space, including through a turn.
   let patrolBoatProtoPromise = null;
   const upgradePatrolBoatVisual = (v) => {
     if (!HAS_DOM || !v?.object3d || v._m15PatrolUpgraded) return;
@@ -8423,28 +8309,18 @@ function installParisBridgeDecks(world) {
     if (!patrolBoatProtoPromise) patrolBoatProtoPromise = loadParisGLB('paris_patrol_boat.glb');
     const p = patrolBoatProtoPromise.then((proto) => {
       if (!proto || !v.object3d) return;
-      // Hide old flat-grey boxy hull & tall bridge-clipping mast cleanly (leaves physics, seats & boarding untouched!)
-      for (const ch of v.object3d.children) {
-        if (ch.name !== 'paris:patrol_boat_custom') ch.visible = false;
-      }
-      const holder = new THREE.Group();
+      const view = seineLaunch(parked.surfaces());
+      const holder = view.object3d;
       holder.name = 'paris:patrol_boat_custom';
-      const boatMesh = proto.clone(true);
-      boatMesh.traverse((o) => {
-        if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
-      });
-      holder.add(boatMesh);
-      const wakeMesh = makePatrolWakeMesh();
-      if (wakeMesh) {
-        // Hide churning Kelvin V-wake & propeller wash while moored stationary; fade smoothly in when underway!
-        const initAlpha = Math.max(0, Math.min(1, (Math.abs(v.speed || 0) - 0.15) / 1.8));
-        wakeMesh.visible = initAlpha > 0.01;
-        wakeMesh.material.opacity = 0.76 * initAlpha;
-        v._m15WakeMesh = wakeMesh;
-        holder.add(wakeMesh);
-      }
-      v.object3d.add(holder);
-      if (v.model) v.model.displayHull = { object3d: holder, plan: HULL_PLANS.parisLaunch };
+      holder.userData.vehicleFigure = true; // visual only (eachHullNode)
+      const proxy = proto.clone(true);
+      v._crewFig?.dispose();
+      v._crewFig = undefined;
+      for (const ch of v.object3d.children) ch.visible = false;
+      proxy.visible = false;
+      v.object3d.add(proxy, holder);
+      addVehicleReleaser(view.dispose);
+      if (v.model) v.model.displayHull = { ...view, plan: HULL_PLANS.parisLaunch };
     }).catch((err) => console.warn('[m15-paris] patrol boat GLB swap failed:', err));
     world._m15PatrolBoatReady = p;
   };
@@ -8453,11 +8329,6 @@ function installParisBridgeDecks(world) {
   const pinWatercraft = () => {
     for (const v of (world.vehicles || [])) {
       if (v.vehicleType === 'patrolboat') upgradePatrolBoatVisual(v);
-      if (v._m15WakeMesh) {
-        const wakeAlpha = Math.max(0, Math.min(1, (Math.abs(v.speed || 0) - 0.15) / 1.8));
-        v._m15WakeMesh.visible = wakeAlpha > 0.01;
-        v._m15WakeMesh.material.opacity = 0.76 * wakeAlpha;
-      }
       if (v._m15WaterPinned) continue;
       if (v.vehicleType === 'patrolboat' || v.vehicleType === 'boat' || v.vehicleType === 'raft') {
         v._m15WaterPinned = true;
@@ -8467,11 +8338,6 @@ function installParisBridgeDecks(world) {
           v.syncTransform = (alpha = 1) => {
             origSync(alpha);
             if (v.object3d) v.object3d.position.y = seineHullY(v);
-            if (v._m15WakeMesh) {
-              const wakeAlpha = Math.max(0, Math.min(1, (Math.abs(v.speed || 0) - 0.15) / 1.8));
-              v._m15WakeMesh.visible = wakeAlpha > 0.01;
-              v._m15WakeMesh.material.opacity = 0.76 * wakeAlpha;
-            }
           };
         }
         if (v.object3d) v.object3d.position.y = seineHullY(v);
@@ -9162,7 +9028,9 @@ function buildParisFountainFX(world) {
 export function buildM15ParisArt(world) {
   if (!world?.scene || world._m15ArtBuilt) return Promise.resolve();
   world._m15ArtBuilt = true;
-  installParisBridgeDecks(world);
+  const parked = parkedCars();
+  addVehicleReleaser(parked.dispose);
+  installParisBridgeDecks(world, parked);
   if (HAS_DOM) addSeineCrossings(world);
   const waits = [];
   for (const [id, file, opts] of PARIS_GLB_SWAPS) {
@@ -9202,7 +9070,7 @@ export function buildM15ParisArt(world) {
   buildParisFountainFX(world);
   if (!world._m15SkyTex) world._m15SkyTex = makeParisSkyTexture();
   if (!world._m21SkyTex) world._m21SkyTex = world._m15SkyTex;
-  const livingReady = buildParisLivingCity(world, parking, garden);
+  const livingReady = buildParisLivingCity(world, parking, garden, parked);
   const apronReady = buildParisUrbanApron(world);
   const boatReady = world._m15PatrolBoatReady || Promise.resolve();
   waits.push(livingReady, apronReady, boatReady);

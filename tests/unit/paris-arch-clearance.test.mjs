@@ -5,6 +5,7 @@ import { MeshBVH } from '../../vendor/three-mesh-bvh/index.module.js';
 import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
 import { headingToRotY } from '../../src/core/math.js';
 import { parisBridge, bridgeLevel } from '../../src/art/paris-bridges.js';
+import { seineLaunch } from '../../src/art/seine-launch.js';
 import { buildSeineSpan } from '../../src/art/paris-spans.js';
 import M15 from '../../src/missions/m15_paris_burning.js';
 import { assert, test } from './lib.mjs';
@@ -84,6 +85,8 @@ test('M15: the real patrol launch clears each approach, soffit and exit on the w
   const path = new URL('../../assets/models/buildings/paris/paris_patrol_boat.glb', import.meta.url);
   const { scene } = await new GLTFLoader().parseAsync(readGlbArrayBuffer(path), '');
   const hull = shell(scene);
+  const mat = new MeshStandardMaterial();
+  const refit = shell(seineLaunch({paint:mat,glass:mat,timber:mat,canvas:mat,metal:mat}).object3d);
   for (const [id, poses] of Object.entries(route)) {
     const d = M15.structures.find(s => s.id === id), br = parisBridge(d);
     const arch = shell(span(br)).boundsTree;
@@ -97,6 +100,9 @@ test('M15: the real patrol launch clears each approach, soffit and exit on the w
       assert.ok(!arch.intersectsGeometry(hull, m), tag + ' launch intersects bridge');
       const near = arch.closestPointToGeometry(hull, m, {}, null);
       assert.ok(near && near.distance > .1, tag + ' headroom ' + near?.distance);
+      assert.ok(!arch.intersectsGeometry(refit, m), tag + ' refitted launch intersects bridge');
+      const room = arch.closestPointToGeometry(refit, m, {}, null);
+      assert.ok(room && room.distance > .1, tag + ' refit headroom ' + room?.distance);
     }
   }
 });

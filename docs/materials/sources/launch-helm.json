@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-01",
+  "job": "fa6413f4-1068-41c1-a2fc-66fdf0e048ee",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "launch-helm.png",
+  "bytes": 1796968,
+  "sha256": "889495c81c71c671cdbfc346ad1bea4aeb3717384479182d12027905ea6a8cc2",
+  "prompt": "Natural documentary colour photograph taken from the helmsman's eyes INSIDE the very small wheelhouse of a modest French 1930s diesel river-police launch on the Seine. Reference for a historical stealth game set in occupied Paris, seated driving position. Built for a riveted steel boat about ten metres by two and a half with the bridge roof just 2.3 metres above water. A LOW, utilitarian cockpit with a narrow head lining, three broad gently raked rectangular clear forward lights in riveted steel frames, slim mullions, rubber retaining strips, pivot screws and a small hand-operated wiper. See bright grey-green river, the rippled bow wash, a low stone bridge and limestone quays through the panes. The low narrow forecabin and two short dark teak grab rails are visible over the coaming. Near the bottom centre a beautiful small single wheel of six dark turned wooden spokes and a solid tarnished brass hub on a sloping column. To one side two circular analogue dials, a short worn single mechanical engine control lever, a patinated lidded compass, practical fasteners. Subtle water marks on the glass, worn edge of the dark desaturated blue-grey enamel steel fascia, grey sky reflected in the brass. Broad depth of field, measured wide rectilinear lens, real scale and weathering. Focus on the materials and period handcraft. No people, no fantasy ship parts, no modern radar electronics or switches, no labels or text, no watermark, no UI or oversaturated colours.",
+  "use": "Reference for optical height, window rake, varnished wheel, brass quadrant, gauges and fascia on the new M15 Seine launch. Compare the foredeck opening in the helmsman’s sight line. Study only. No reference pixels in the game."
+}

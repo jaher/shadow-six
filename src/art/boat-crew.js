@@ -410,6 +410,7 @@ export function boardPath(out, seat, hull) {
  * (null = turn to the seat's own heading). `dir` 'in' runs S→R→Z then sits; 'out' stands, Z→R→E.
  */
 export function pathPoint(P, S, Z, t, dir = 'in') {
+  if (P.route) return P.route(dir === 'out' ? P.dur - t : t, Z);
   const { R, t1, t2, t3 } = P;
   if (dir === 'out') {
     // stand up (t3), step over the side (t2), walk off (t1)
@@ -652,13 +653,14 @@ export function curlFingers(B, s, k = 1, g = null, a = null) {
  * (made ⟂ a), the fingers across the bar on the side nearest the clip's and closed round it; elbow toward `pole`.
  * w < 1 blends from the clip's hand (position, rotation, fingers). @returns {number} grip error (m)
  */
-export function gripBar(B, s, g, a, pn, pole, w = 1, curl = true) {
+export function gripBar(B, s, g, a, pn, pole, w = 1, curl = true, forward = null) {
   const hand = B['hand_' + s];
   const ps = palmSign(B)[s];
   const n = pn.clone().addScaledVector(a, -pn.dot(a)).normalize();
-  const cur = handFrame(B, s, ps);
+  // A steering wheel has an approach side. Never flip across the
+  // rim when the relaxed clip's hand happens to point backwards.
   const fd = new THREE.Vector3().crossVectors(n, a).normalize();
-  if (fd.dot(cur.f) < 0) fd.negate();
+  if (fd.dot(forward || handFrame(B, s, ps).f) < 0) fd.negate();
   let q = handQuat(B, s, ps, fd, n);
   if (w < 0.999) q = wquat(hand).slerp(q, w);
   const tgt = w < 0.999 ? gripPoint(B, s).lerp(g, w) : g.clone();
@@ -693,6 +695,7 @@ export function fitLegs(m, hullObj, feet, w = 1, guard = null) {
     const down = feet['knee' + s.toUpperCase()] === 'down';
     const knee = wpos(B['calf_' + s]);
     const pole = down ? knee.addScaledVector(up, -0.5).addScaledVector(_f, 0.1) : knee.addScaledVector(up, 0.35).addScaledVector(_f, 0.35);
+    if (feet.clear) pole.addScaledVector(_l, s === 'l' ? feet.clear : -feet.clear);
     twoBoneIKPole(B['thigh_' + s], B['calf_' + s], foot, tgt, pole, keep);
     const toeY = spot[3];
     const toeB = B['ball_leaf_' + s] || B['ball_' + s];
@@ -906,13 +909,13 @@ export function rowlockFit(vis, name) {
  * @returns {{figures:object[], occupants:Map<object,object>, update:(dt:number)=>void, dispose:()=>void}|null}
  */
 export function createBoatCrew(v, deps) {
-  const model = v.model, vis = model?.visual;
+  const model = v.model, vis = model?.displayHull?.layout ? model.displayHull : model?.visual;
   if (!vis?.object3d || !model.libType) return null;
-  const layout = boatLayout(model.libType, vis.meta);
+  const layout = vis.layout || boatLayout(model.libType, vis.meta);
   if (!layout.seats.length) return null;
   const group = new THREE.Group(); group.name = 'boatcrew';
   vis.object3d.add(group);
-  const hull = { l: model.dims?.l || v.def.size[0], w: model.dims?.w || v.def.size[1], rim: layout.rim };
+  const hull = { l: layout.l || model.dims?.l || v.def.size[0], w: layout.w || model.dims?.w || v.def.size[1], rim: layout.rim };
   if (model.libType === 'raft') { hull.l = 2.7; hull.w = 1.3; } // the sidecar's measured box includes the shipped paddles
   const figs = new Map(); // unit → figure (aboard, or stepping out)
   let seats = new Map();
@@ -937,13 +940,19 @@ export function createBoatCrew(v, deps) {
   const outside = (x, z, swim) => {
     const wet = swim || wetAt(x, z);
     const hy = vis.object3d.getWorldPosition(_w).y;
-    const y = swim ? hy - 1.05 : wet ? Math.max(groundAt(x, z), hy - 0.55) : groundAt(x, z);
+    // The Paris grid is level on both the landing and the river. Match the
+    // rendered tread / bed that supported the actor before their seat takes over.
+    const ground = swim ? hy - 1.05 : groundAt(x, z);
+    const quay = !swim && layout.board && v.world?.seineCamera;
+    const steps = quay && v.world.shelfRoadAt?.(x, z, ground);
+    const bed = quay && wet ? v.world.terrain?.surfaceAt?.(x, z) : undefined;
+    const y = steps ? steps(x, z) : Number.isFinite(bed) ? bed : wet && !swim ? Math.max(ground, hy - .55) : ground;
     const p = toLocal(x, y, z);
-    return { x: p.x, y: p.y, z: p.z, wet };
+    return { x: p.x, y: p.y, z: p.z, wet, wade: !!(steps || Number.isFinite(bed)) && p.y < 1.32 };
   };
 
   function seatTarget(f) {
-    const s = layout.seats[f.k];
+    const s = f.seat;
     const yaw = s.yaw || 0;
     if (f.place) return { x: f.place.x, y: f.place.y, z: f.place.z, floor: f.floor, yaw };
     // before measuring: the root of a seated clip sits ~0.5 m under and ~0.27 m ahead of the pelvis
@@ -953,14 +962,14 @@ export function createBoatCrew(v, deps) {
 
   /** Measure where the root goes so the pelvis sits just above the seat (clip posed, root at the seat yaw). */
   function measure(f) {
-    const s = layout.seats[f.k], root = f.m.root;
+    const s = f.seat, root = f.m.root;
     const pel = f.m.real?.getSocket?.('pelvis');
     if (f.mode !== 'settle' || !pel) { f.place = { x: s.p[0], y: s.p[1], z: s.p[2] }; return; }
     const keep = root.position.clone(), keepYaw = root.rotation.y;
     root.position.set(0, 0, 0); root.rotation.y = s.yaw || 0;
     group.updateWorldMatrix(true, false); root.updateMatrixWorld(true);
     const lp = group.worldToLocal(pel.getWorldPosition(_v));
-    f.place = { x: s.p[0] - lp.x, y: s.p[1] - (lp.y - HIP_ABOVE_SEAT), z: s.p[2] - lp.z };
+    f.place = { x: s.p[0] - lp.x, y: s.p[1] - (lp.y - (s.seat ?? HIP_ABOVE_SEAT)), z: s.p[2] - lp.z };
     root.position.copy(keep); root.rotation.y = keepYaw;
   }
 
@@ -975,10 +984,11 @@ export function createBoatCrew(v, deps) {
   function newFigure(u, k) {
     const m = deps.createUnitModel(deps.lookOf(u));
     if (!m.isReal) { m.dispose?.(); return null; }
-    const s = layout.seats[k];
-    const f = { u, k, m, pose: s.pose, clip: null, mode: 'root', floor: s.pose === 'stand' ? s.p[1] : layout.rim > 0.45 ? 0.05 : 0.02,
+    const s = layout.fit ? layout.fit(layout.seats[k], u.role) : layout.seats[k];
+    const f = { u, k, m, seat: s, pose: s.pose, clip: null, mode: 'root', floor: s.floor ?? (s.pose === 'stand' ? s.p[1] : layout.rim > 0.45 ? 0.05 : 0.02),
       tr: null, place: null, t: 0, ready: false, clipNow: null, yaw: s.yaw || 0, out: false, paddle: null };
     m.root.visible = false;
+    m.root.userData.vehicleFigure = true;
     group.add(m.root);
     // a boat figure always carries an overlay: weapons stay stowed (unit-model _wantWeapon), legs fitted, arms paddle / row
     m.overlay = (mm, dt, guard) => overlay(f, guard);
@@ -994,7 +1004,7 @@ export function createBoatCrew(v, deps) {
     const Z = seatTarget(f);
     if (f.from) {
       const S = outside(f.from.x, f.from.z, f.from.swim);
-      f.tr = { dir: 'in', t: 0, S, P: boardPath(S, Z, hull) };
+      f.tr = { dir: 'in', t: 0, S, P: layout.board?.(S, f.seat) ?? boardPath(S, Z, hull) };
       f.m.root.position.set(S.x, S.y, S.z);
       f.m.root.rotation.y = Math.atan2(f.tr.P.R.x - S.x, f.tr.P.R.z - S.z);
       setClip(f, S.wet ? 'hoist' : 'walk');
@@ -1011,7 +1021,7 @@ export function createBoatCrew(v, deps) {
     if (Math.hypot(u.x - v.x, u.z - v.z) > 7) return false;
     const E = outside(u.x, u.z, false);
     const Z = { ...seatTarget(f), x: f.m.root.position.x, y: f.m.root.position.y, z: f.m.root.position.z };
-    f.tr = { dir: 'out', t: 0, S: E, Z, P: boardPath(E, Z, hull), x0: u.x, z0: u.z };
+    f.tr = { dir: 'out', t: 0, S: E, Z, P: layout.board?.(E, f.seat) ?? boardPath(E, Z, hull), x0: u.x, z0: u.z };
     f.out = true;
     if (u.object3d) u.object3d.visible = false; // his own model takes over where the figure stops
     return true;
@@ -1097,11 +1107,31 @@ export function createBoatCrew(v, deps) {
 
   function overlay(f, guard) {
     if (!f.ready) return false;
-    const s = layout.seats[f.k];
+    const s = f.seat;
     if (f.m.real?.inner?.bones) palmSign(f.m.real.inner.bones); // read off the clip's own hands, before any write
     const w = seatW(f);
+    // A cold rider may have missed the last mixer step while off camera.
+    // Register the live pelvis on the cushion before solving limbs, even
+    // if the clip was still blending when the boarding path finished.
+    const pose = f.tr?.P?.pose?.(f.tr.dir === 'in' ? f.tr.t : f.tr.P.dur - f.tr.t, s);
+    if (s.seat && (pose || w > 0)) {
+      const pel = f.m.real.getSocket('pelvis');
+      if (pel) {
+        const local = group.worldToLocal(pel.getWorldPosition(_v));
+        const p = f.m.root.position;
+        const q = pose?.hip;
+        const amount = pose ? pose.blend : w;
+        p.x += ((q ? q[0] : s.p[0]) - local.x) * amount;
+        p.y += ((q ? q[1] : s.p[1] + s.seat) - local.y) * amount;
+        p.z += ((q ? q[2] : s.p[2]) - local.z) * amount;
+      }
+    }
     let on = false;
-    if (s.feet) on = fitLegs(f.m, vis.object3d, s.feet, w, guard) || on;
+    if (s.feet) on = fitLegs(f.m, vis.object3d, pose?.feet || s.feet, pose?.plant ?? w, guard) || on;
+    if (vis.pose && w > .001) {
+      for (const n of ARMS) if (f.m.real?.inner?.bones?.[n]) guard.touch(f.m.real.inner.bones[n]);
+      on = vis.pose(f, rig, w) || on;
+    }
     if ((f.pose === 'paddle' && f.u === v.driver) || f.pose === 'tubePaddle') {
       if (w > 0.5 && !f.paddle) { f.plen = f.pose === 'tubePaddle' ? SIDE_PADDLE : PADDLE.length; f.paddle = makePaddle(vis, f.plen); group.add(f.paddle); }
       const sd = s.side, sk = rig.side?.[sd];
@@ -1214,6 +1244,7 @@ export function createBoatCrew(v, deps) {
   function seatRifle(f, dt) {
     const { u, m } = f, h = m.real.inner;
     if (!h?._shoulder || f.pose === 'tubePaddle') return;
+    if (vis.layout && !h.seatAim && u.currentActionId !== 'sniper') return;
     if (m.real.weaponName() !== 'no4_sniper') m.real.setWeapon('no4_sniper');
     const shot = h.seatAim ||= {
       amount: 0, draw: 0, elapsed: 1, rotation: new THREE.Quaternion(), from: new THREE.Quaternion(),
@@ -1234,7 +1265,7 @@ export function createBoatCrew(v, deps) {
     if (!aim) shot.elapsed += dt;
     shot.draw = clamp(shot.draw + dt * (!f.out && t < .56 ? 2 : -1.9), 0, 1);
     shot.amount = smooth(shot.draw);
-    const stern = f.pose === 'bench' && (f.k === 1 || f.k === 4);
+    const stern = model.libType === 'rowboat' && f.pose === 'bench' && (f.k === 1 || f.k === 4);
     if (stern && f.place && !f.tr) m.root.position.y = f.place.y;
     if (!shot.amount) return;
     // Keep the stock beside the rower when walking to the stern.
@@ -1278,12 +1309,13 @@ export function createBoatCrew(v, deps) {
     } else if (tr?.dir === 'in') {
       tr.t += dt;
       const P = tr.P, Z = seatTarget(f);
-      if (!f.place && tr.t > P.t1 + P.t2 + 0.3) measure(f);
+      if (!P.route && !f.place && tr.t > P.t1 + P.t2 + 0.3) measure(f);
       const q = pathPoint(P, tr.S, seatTarget(f), Math.min(tr.t, P.dur), 'in');
       setClip(f, q.clip);
       m.root.position.set(q.x, q.y, q.z);
       const overShoulder = m.real.inner?.seatAim?.amount > .01;
-      if (overShoulder) {
+      if (q.yaw != null) m.root.rotation.y = q.yaw;
+      else if (overShoulder) {
         let turn = wrapPi(Z.yaw - m.root.rotation.y);
         if (turn < -2.5 && f.k === 1) turn += PI * 2;
         m.root.rotation.y += clamp(turn, -6.6 * dt, 6.6 * dt);
@@ -1297,7 +1329,7 @@ export function createBoatCrew(v, deps) {
       const q = pathPoint(tr.P, tr.S, tr.Z, tr.t, 'out');
       setClip(f, q.clip);
       m.root.position.set(q.x, q.y, q.z);
-      let yaw = q.face ? Math.atan2(q.face.x - q.x, q.face.z - q.z) : f.m.root.rotation.y;
+      let yaw = q.yaw ?? (q.face ? Math.atan2(q.face.x - q.x, q.face.z - q.z) : f.m.root.rotation.y);
       if (tr.t > tr.P.dur - 0.2) { // last steps: turn to the heading he will stand with
         const h = u.heading ?? v.heading;
         const d = toLocal(u.x + Math.cos(h), 0, u.z + Math.sin(h)).sub(toLocal(u.x, 0, u.z));
@@ -1331,6 +1363,7 @@ export function createBoatCrew(v, deps) {
       if (sdt > 0) { const dh = wrapPi((v.heading ?? 0) - rig.lastH); rig.lastH = v.heading ?? 0; rig.yawRate += (dh / sdt - rig.yawRate) * Math.min(1, sdt * 8); }
       if (now != null) rig.lastT = now;
       sync();
+      vis.steer?.(dt, rig);
       rig.st = stroke(dt);
       boatParts(dt);
       for (const f of [...figs.values()]) step(f, dt);

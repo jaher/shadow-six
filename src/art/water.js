@@ -356,7 +356,7 @@ export class WakeTracker {
   _boat(e, st, wet, alive, dx, dz, v, dt, ex = e.x, ez = e.z) {
     const P = st.prof || (st.prof = boatProfile(e.def));
     // hull size: the registry footprint, or the true-scale library hull when it is bigger (the patrol boat)
-    const md = e.model?.library ? e.model.dims : null;
+    const md = e.model?.displayHull?.layout ?? (e.model?.library ? e.model.dims : null);
     const len = Math.max(e.def?.size?.[0] ?? 3, md?.l || 0), beam = Math.max(e.def?.size?.[1] ?? 1.4, md?.w || 0);
     st.v = (st.v ?? 0) + (Math.min(v, 12) - (st.v ?? 0)) * Math.min(1, dt * 6);
     const arms = st.arms || (st.arms = [[], []]), puddles = st.puddles || (st.puddles = []); // arms: crest particles per side, oldest first
@@ -369,8 +369,27 @@ export class WakeTracker {
       this._emit(ex + fx * len * 0.5, ez + fz * len * 0.5, -(0.006 + 0.022 * P.bow * kb), beam * 0.6, 0.15 * P.bow * kb);
       // wash astern: broken, uneven foam (seeded jitter), slewed outward in a turn
       const slew = Math.max(-1, Math.min(1, turn / 1.5)) * beam * 0.35, jit = (this._rand() - 0.5) * beam * 0.3;
-      this._emit(ex - fx * len * 0.55 + px * (jit - slew), ez - fz * len * 0.55 + pz * (jit - slew), -0.005 * k,
-        beam * (0.26 + 0.14 * this._rand()), Math.min(1, P.wash * k * (0.6 + 0.8 * this._rand())));
+      // A measured transom gives the screw a fixed station all through
+      // the turn. Make the bubbles at the pintle, then lay two small
+      // crests where the quarters separate. No foam texture on the boat.
+      if (md?.transom) {
+        const a = e.heading ?? Math.atan2(fz, fx);
+        const hx = Math.cos(a), hz = Math.sin(a);
+        const x = ex - hx * md.transom, z = ez - hz * md.transom;
+        const off = .41 * jit - .22 * slew;
+        const wake = Math.min(1, sv / 2.4);
+        this._emit(x - .14 * hx - hz * off, z - .14 * hz + hx * off,
+          -.004 * k, beam * (.20 + .055 * this._rand()), wake * (.27 + .21 * this._rand()));
+        for (let j = -1; j <= 1; j += 2) {
+          const side = j * beam * .344;
+          const tx = x - hz * side, tz = z + hx * side;
+          this._crest(tx + .31 * hx, tz + .31 * hz, .004 * wake, .354, wake * (.53 - .14 * j * slew),
+            tx - .61 * hx + hz * side * .13, tz - .61 * hz - hx * side * .13);
+        }
+      } else {
+        this._emit(ex - fx * len * .55 + px * (jit - slew), ez - fz * len * .55 + pz * (jit - slew), -.005 * k,
+          beam * (.26 + .14 * this._rand()), Math.min(1, P.wash * k * (.6 + .8 * this._rand())));
+      }
       // Kelvin arms: a crest pair every 0.2 s at the bow shoulders
       st.crestAcc = (st.crestAcc || 0) + dt;
       if (st.crestAcc >= 0.2) {

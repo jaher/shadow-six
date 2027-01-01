@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–106 • 26 December 2026 to 1 January 2027
+## Passes 27–107 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1225,6 +1225,21 @@ Open at 136 in both builds, the green selection ring projects onto empty masonry
 | --- | --- | --- | --- |
 | Pass 105 | 3/4/5/3/5/4/—/2/—/3/6/5/—/4 | 3.5/4.5/5/3.5/5/4/3/2/—/3/5/4.5/—/3.5 | 3/4/4/3/4/4/—/2/—/2/4/3/—/3 |
 | Single sling | 5/6/5/6/5/4/—/5/—/5/6/6/—/6 | 4.5/5.5/5/5.5/5/4/4.5/5/—/5/5/5.5/—/5 | 4.5/5/4/5.5/4/4/—/4.5/—/4.5/4/5/5.5/5 |
+
+### The Paris escape launch • pass 107
+
+- **M15.** At 53f54464 the Paris hull swap hid every ready rider in the escape. The steering position looked straight into a plywood box. The new build attaches the people to the visible boat. It keeps the old hull for collision checks. The carved river and the simulation have different elevations. Start the boarding animation on the actor's visible step or riverbed. The Spy previously sprang 3.22 m into the air.
+- **Model.** Compare [Vigie](https://www.amerami.org/vigie/), [a canvas ring](https://victoriancollections.net.au/items/5216087619403a17c4ba1a66) and two design studies of the [exterior](materials/sources/launch.json) and [helm](materials/sources/launch-helm.json). Higgsfield charged 0 credits, 975.33 before and after. The new model follows the existing hull lines. Shared Paris paint, timber, canvas and metal cover the riveted sides, bitumen seams, deck fittings, rope fenders and benches. The instrument faces use one 384 px dial sheet. The exhaust leaves the transom and the screw wash now stays in the water through a turn.
+- **Rejections.** The first open hull put the Marine through the roof. His right hand missed the rim by 12 cm. Lower the cabin sole, stool and shaft, solve two elbows and curl the fingers around the moving wheel. Later trials caught the Green Beret on a fender and the Spy's boot on a rung. Give the approach another 21 cm. In the full route, all 1,127 ready rider observations are visible at the scene graph level. One observation preceded mesh readiness. Test 797 individual boarding poses against the settled crew and the boat. No triangle crossing span over 2 mm in that sample. Also check five passengers in each of five seats. These are separate checks, not exhaustive simultaneous boarding.
+- **Evidence.** Local `~/placement-audit-screenshots/helm107/`. Compare T35688, T36391, T36882 and T39146–39402. DGX1 Low, 44 matched cameras on each of Chromium, Firefox and a touch viewport. The latter uses desktop hardware. The helm views test the sightline. Entering a boat does not yet select this camera. Keep the view that caught the scalp and the generic crouch over the rail in the review.
+- **Cost.** At the deck in Chromium, 4,723 → 4,736 calls, 8.71 → 9.13 M triangles and 643 → 641 MiB estimated texture storage including screen buffers. Median of eight warmed renders with pixel readback at 1536 × 864, 39.95 → 41.95 ms. Firefox 60 → 61.5 ms. Chromium at 884 × 734, 37.20 → 37.25 ms. The crew still costs too much at tactical range. Inspect hull contact at the bow in motion. The red band is too prominent in the still arch shots. Strengthen the hand plant on the ladder and vary the passengers' weight on turns.
+
+[Council](../AGENTS.md#overnight-hyperrealism-council-loop). Graphics and Direction saw the refit before the final boarding and finger changes. Movement checked the final landing. Missing evidence uses a dash.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| Pass 106 | 3/3/5/2/6/3/—/—/—/2/4/4/3/3 | 3.5/4/5/3.5/5.5/3/1/2/—/2/4/4.5/4/3 | 3/3/4/2/5/3/—/2/—/2/4/3/3/3 |
+| Refit | 5/6/5/6/6/6/3/3/—/5/6/7/—/6 | 5/6/5.5/5.5/6/5.5/5/4.5/—/6/7/6/—/6 | 5/6/5/5.5/5/5/4/4/—/5/6/6/3/6 |
 
 ### Open field reviews • 29 December
 
