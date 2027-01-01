@@ -12,7 +12,7 @@
 import { segFrame, buildCurtain, buildParapet, buildRange, buildMoatBridge, buildStairFlight, buildWing, buildOuthouse, buildOpenShed, buildFieldWagon, buildWell, buildBasin, setCastleFrost, setCastleTone, setCastleFaces, Geo, segBox } from '../../art/castle-kit.js';
 // (the measured pieces drawn whole, gameplay measuring them as laid: user 2026-12-06 "I still see through the Valhalla
 // towers when looking from behind" — art/castle-faces.js)
-import { buildTerrace, buildTwinGatehouse, buildRoundTower, buildStairTower, buildInnerGate, buildWaterGate, cutLongBox, withPieces, faced } from '../../art/castle-faces.js';
+import { buildTerrace, buildTwinGatehouse, buildRoundTower, buildStairTower, buildInnerGate, buildWaterGate, cutLongBox, withPieces, faced, joinLaid } from '../../art/castle-faces.js';
 import { libraryVisual } from '../../art/building-props.js';
 import { buildCliff } from '../../art/dressing.js';
 import { due, runSync } from '../../engine/slice.js';
@@ -20,7 +20,7 @@ import { buildFlakTowed, buildFlakEmplacement, buildFieldGun, buildTargetFrame, 
 import { M21_DRESSING_BUILDERS } from '../../art/m21-dressing.js';
 import { buildMoatWorks, buildTowers, gateCrown, drawbridge, bridgeEnds, buildKeep, buildKeepRuin, buildBailey, buildGuardRuin, BAILEY_PLAN, buildRingTarget, rampartBays, rampartParapet, towerPlan } from '../../art/m21-castle.js';
 import * as THREE from 'three';
-import { setGameplayGeometry, hasGameplayGeometry } from '../../engine/gameplay-geometry.js';
+import { setGameplayGeometry, hasGameplayGeometry, gameplayGeometry } from '../../engine/gameplay-geometry.js';
 import { buildChurch, churchFrame, planOf } from '../../art/m21-church.js';
 import { buildOccupation, buildSentryBox, KEEP_FLAG } from '../../art/m21-occupation.js';
 import { makeFlag, makeBanner } from '../../art/flags.js';
@@ -211,7 +211,7 @@ function dropInside(g, cuts, h, tops, outerSide = () => true, merlonCuts = []) {
     const drawn = orig.clone();
     drawn.setAttribute('position', new THREE.BufferAttribute(out, 3));
     drawn.computeBoundingSphere();
-    setGameplayGeometry(drawn, orig);
+    setGameplayGeometry(drawn, gameplayGeometry(orig));
     mesh.geometry = drawn;
   });
 }
@@ -242,25 +242,29 @@ function* curtains(w, m) {
     // 1 cm off the prism top, 4 mm above the terrace gutter (13.006) and 5 mm
     // below the lowest flag slab (13.015) — the only slot that clears all three.)
     const pts = crag ? s.points : trimEnds(s.points, inside, s.gateSeat ?? 0);
+    const projected = crag?[]:bartizanCuts(pts, (s.width ?? 5) / 2, s.h ?? 7);
     const o = {
       seed: s.id, width: s.width ?? 5, h: (s.h ?? 7) + (crag ? 0.01 : 0), inside: crag ? [s.points[0][0], 60] : CASTLE_INSIDE,
       base: crag ? 0 : -1.6, talus: crag ? 0.6 : 1.1, bartizans: !crag, splitParapet: s.splitParapet, parapetOut: s.parapetOut, parapetKerb: s.parapetKerb, kerbGaps: s.kerbGaps,
+      // Arrow loops belong to the exposed portion of a wall. Don't
+      // cut freestanding dressings at a merlon clipped by a D tower.
+      buried: (x,z,r) => towerCuts.some(c => Math.hypot(c.x-x,c.z-z) < c.r+TOWER_CUT_IN+r)
+        || r>1 && projected.some(c => Math.hypot(c.x-x,c.z-z)<c.r+r),
       gaps: crag ? [[15, 79, 2.2]] : [], name: `curtain:${s.id}`,
     };
-    let v;
-    if (crag) v = buildCurtain(pts, o);
-    else {
+    const v = faced(() => {
+      if (crag) return buildCurtain(pts, o);
       // (built into one Geo with its parapet over a water gate: the same meshes, tones and weathering — waterGateSpan)
       const G = new Geo(o.seed);
       buildCurtain(pts, { ...o, G });
       if (PARAPET_CLOSERS.waterGate) waterGateSpan(G, m, s, pts);
-      v = G.build(o.name, { ground: 0 });
-    }
+      return G.build(o.name, { ground: 0 });
+    });
     if (!crag) {
       // (the outer half of this wall only: its inner kerb and walk edge stay whole)
       const segs = s.points.slice(0, -1).map((p, k) => segFrame(p, s.points[k + 1], CASTLE_INSIDE));
       const outerSide = (x, z) => { let best = null, bd = Infinity; for (const F of segs) { const dx = x - F.at(0, 0)[0], dz = z - F.at(0, 0)[1], u = dx * F.t[0] + dz * F.t[1], w = dx * F.n[0] + dz * F.n[1]; const d = u < 0 ? -u : u > F.L ? u - F.L : 0; if (d < bd) { bd = d; best = w; } } return best == null || best > 0.6; };
-      dropInside(v, towerCuts, s.h ?? 7, waterTops, outerSide, PARAPET_CLOSERS.bartizans ? bartizanCuts(pts, (s.width ?? 5) / 2, s.h ?? 7) : []);
+      dropInside(v, towerCuts, s.h ?? 7, waterTops, outerSide, PARAPET_CLOSERS.bartizans ? projected : []);
       if (PARAPET_CLOSERS.bonds) bondCurtain(v, s, pts, s.h ?? 7);
     }
     if (swapVisual(w, s.id, v)) n++;
@@ -571,7 +575,7 @@ function* gates(w, m) {
       // the tunnel between the gameplay towers (±w/3, w/3 wide); the W tower is T_wb's masonry (y 4)
       const t = s.w / 2 - s.w / 3;
       n += swapVisual(w, s.id, buildInnerGate({ x: s.x, z: s.z, rot: s.rot, d: s.d, tunnel: [-t, t], tower: [t + 0.1, s.w / 2], towerTop: s.h + 1.5, hallTop: s.h - 0.8, seed: s.id })) ? 1 : 0;
-    } else if (/twin_tower/.test(s.variant || '')) n += swapVisual(w, s.id, buildTwinGatehouse({ x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, walkY: 7, seed: s.id, name: `gate:${s.id}`, sideMerlons: s.sideMerlons, sideParapet: s.sideParapet })) ? 1 : 0;
+    } else if (/twin_tower/.test(s.variant || '')) n += swapVisual(w, s.id, buildTwinGatehouse({ x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, walkY: 7, seed: s.id, name: `gate:${s.id}`, innerInset: s.id === 'gh_sw' ? { west: 1.26 } : null, turretSpread: s.id === 'gh_sw' ? .438 : 1.02, sideMerlons: s.sideMerlons, sideParapet: s.sideParapet })) ? 1 : 0;
   }
   return n;
 }
@@ -590,10 +594,10 @@ function* towers(w, m) {
       v.position.y += y0;
     }
     else if (s.id === 'turret') v = buildRoundTower({ x: s.x, z: s.z, r: s.w / 2, y0: 13, deckY: s.deckY ?? s.h, door: Math.PI / 2, seed: s.id });
-    else if (/castle_range/.test(s.variant || '')) v = buildRange({ x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, h: s.h, roofed: false, hidden: rangeHidden(m, s), seed: s.id }); // T_n is its roof
+    else if (/castle_range/.test(s.variant || '')) v = faced(buildRange, { x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, h: s.h, roofed: false, hidden: rangeHidden(m, s), seed: s.id }); // T_n is its roof
     else if (/stair_(tower|block)/.test(s.variant || '')) v = buildStairTower({ x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, h: s.h, y0, shaft: s.shaft, seed: s.id });
     else if (s.variant === 'bartizan_round_decor') v = new Geo(s.id).build('bartizan'); // the curtain draws the S-corner bartizan
-    else if (s.variant === 'chateau_wing') v = buildWing({ x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, h: s.h, y0, faces: ['S', 'E'], seed: s.id });
+    else if (s.variant === 'chateau_wing') v = faced(buildWing, { x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, h: s.h, y0, faces: ['S', 'E'], seed: s.id });
     else if (s.variant === 'outhouse') v = buildOuthouse({ x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, seed: s.id });
     else if (/open_shed/.test(s.variant || '')) v = buildOpenShed({ x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, h: s.h, seed: s.id });
     else if (s.variant === 'house_turret_small') v = buildRoundTower({ x: s.x, z: s.z, r: s.w / 2, y0: 0, deckY: s.h - 1.5, door: Math.PI / 2, roof: 'cone', seed: s.id });
@@ -1010,10 +1014,10 @@ function* keep(w, m) { // eslint-disable-line require-yield
   const box = { x0: s.x - s.w / 2, x1: s.x + s.w / 2, z0: s.z - s.d / 2, z1: s.z + s.d / 2, y0: s.baseY ?? 0, seed: 'hq',
     chimneys: [[14.07, 44.89, 34.77], [9.84, 54.72, 34.3], [23.98, 40.46, 27.8]] };
   // (gameplay measures the keep as first built — its round tower's loops' arms stood out of the wall; drawn: on the face)
-  const v = buildKeep({ ...box, legacyLoops: true }), ruin = buildKeepRuin(box);
+  const laid = buildKeep({ ...box, legacyLoops: true }), v = withFaces(() => buildKeep(box)), ruin = buildKeepRuin(box);
   // (drawn with castle-kit FACES: the donjon and the hall roofed over at their wall tops — user 2026-12-06 "I still see
   // through the Valhalla towers when looking from behind": their bodies stood open under the roofs, art/m21-castle.js)
-  drawAs(v, withFaces(() => buildKeep(box)));
+  joinLaid(v, laid);
   if (!swapVisual(w, 'hq', v)) return 0;
   ruin.applyMatrix4(o.matrixWorld.clone().invert());
   ruin.visible = false;
@@ -1077,7 +1081,7 @@ export function hideProxy(o) {
  */
 function* bailey(w, m) { // eslint-disable-line require-yield
   const G = new Geo(seedKey('m21:bailey'));
-  const ids = buildBailey(m, G);
+  const ids = withFaces(() => buildBailey(m, G));
   for (const id of ids) hideProxy(w.structures?.get?.(id)?.object3d);
   const g = G.build('m21art:bailey', { ground: 0 });
   w.scene.add(g);

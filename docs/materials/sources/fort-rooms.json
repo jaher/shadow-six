@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-01",
+  "job": "eea96f9c-4fe4-44a3-a3a1-9d4a0d2c5e65",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "fort-rooms.png",
+  "prompt": "Produce one clean photography TEXTURE ATLAS of FOUR different historical interior glimpses, 2 columns by 2 rows, both splits exactly at the centre of a square 1:1 image. 4 seamless touching square photographs in a regular grid, no separators, no borders, no labels, no lettering. Original material for a realtime rendering of a small south German medieval fortress used as a military headquarters, winter 1945. Camera is inside a room, turned toward its back wall, at eye level, as if looking in from a window, but never show a window, glass, mullion, framing or a windowsill. Fairly flat frontal perspective. A little cool overcast light from behind camera reaches the scene, gentle natural contrast, very readable, photo-real documentary textures. Top left square: the back of an unlit small stone chapel, old limewashed wall, dark oak pews and a large timber post to the right edge. Top right square: a timber-beamed barracks, a wool coat on an old hook against worn boards, folded blankets on a bunk, ochre wool cloth to left. Bottom left square: study in the stone keep, wooden shelves of files and box folders, heavy olive drape hanging down the far right edge, overhead beams. Bottom right square: a partly drawn plain linen curtain with natural folds and side light, a reveal of a rough lime plaster wall and a dark kitchen table behind. No humans, no text, signs, insignia, banners or symbols. Coincident grid corners at the centre. Do not draw a montage picture frame or title.",
+  "usage": "Source for the recessed views into a chapel, barrack, records room and shuttered chamber. Build the production WebP with fort_rooms.py. The stone, glass and metal are rendered separately.",
+  "bytes": 1990599,
+  "sha256": "4bad87d73d7540f3205621fbe2ae823f5408df2060fa2c2a58612394bee62846"
+}

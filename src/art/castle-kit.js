@@ -15,6 +15,10 @@ import { scopedMemo, pendingTextureBytes } from '../engine/scoped-assets.js';
 import { antiTile } from './anti-tiling.js';
 import { loadCompressedTexture } from '../engine/texture-memory.js';
 import { registerHdTexture } from '../engine/hd-textures.js';
+import { windowParts } from './castle-apertures.js';
+import { light, radialLight } from './castle-lights.js';
+import { weatherTrim } from './fort-trim.js';
+import { oldGlass } from './fort-glass.js';
 import { creaseNormals } from './round-roofs.js';
 
 const HAS_DOM = typeof document !== 'undefined';
@@ -86,13 +90,14 @@ function tex(file, srgb) {
 }
 
 /** Shared castle material (vertex colours on: the grime field multiplies the albedo). */
-export function castleMaterial(name) {
+export function castleMaterial(name, reveal = false) {
   const set = CASTLE_SETS[name] || CASTLE_SETS.ashlar;
-  const key = `${name}|${HAS_DOM ? libTextureURL(`${set[0]}_diff.jpg`).url : 'node'}`;
-  return scopedMemo('castle:mat', MATS, key, () => makeCastleMaterial(name, set), { free: (m) => m.dispose() });
+  const key = `${name}|${reveal?'cut':''}|${HAS_DOM ? libTextureURL(`${set[0]}_diff.jpg`).url : 'node'}`;
+  return scopedMemo('castle:mat', MATS, key, () => makeCastleMaterial(name, set, reveal), { free: (m) => m.dispose() });
 }
 
-function makeCastleMaterial(name, set) {
+function makeCastleMaterial(name, set, reveal) {
+  if (name === 'leaded') return oldGlass(tex);
   const [file, tint, flat, , nrm, metalness, roughness = 1] = set;
   let m;
   if (!HAS_DOM) m = new THREE.MeshStandardMaterial({ color: flat, roughness: 0.9, vertexColors: true });
@@ -104,7 +109,8 @@ function makeCastleMaterial(name, set) {
       roughness, metalness: metalness ?? (name === 'iron' || name === 'paint' || name === 'signal' ? 0.6 : 0.0),
       vertexColors: true,
     });
-    antiTile(m, { lib: file, grime: 0.35 });   // the castle's own grime field is in the vertex colours
+    antiTile(m, { lib: file, grime: 0.35, grain: reveal && name==='dressed' ? [.53,1.34] : null });
+    if (reveal) weatherTrim(m,name==='iron');   // the castle's own grime field is in the vertex colours
   }
   m.name = `castle:${name}`;
   return m;
@@ -212,7 +218,7 @@ export class Geo {
   build(name = 'castle', { ground = 0, damp = 1.1, streaks = 0.22, moss = 0.35, shadow = true, weather = null } = {}) {
     const g = new THREE.Group(); g.name = name;
     const s = this.seed;
-    for (const [mat, A] of this.parts) {
+    for (const [mat, A] of windowParts(this)) {
       if (!A.pos.length) continue;
       const geo = new THREE.BufferGeometry();
       const pos = new Float32Array(A.pos);
@@ -228,6 +234,11 @@ export class Geo {
         const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
         const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
         const ov = A.uv[i];
+        if (mat === 'leaded' || i >= A.glassFrom) {
+          uv[i*2] = ov[0]; uv[i*2+1] = ov[1];
+          col[i*3] = ov[2]; col[i*3+1] = ov[3]; col[i*3+2] = ov[4];
+          continue;
+        }
         let u, v;
         if (ov) { [u, v] = ov; }
         else if (roofSlope && ny > 0.15 && ny < 0.985) {
@@ -261,7 +272,22 @@ export class Geo {
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       creaseNormals(geo); // after the UV / tone pass above, which reads the flat face normals
       geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, castleMaterial(mat));
+      const trim = A.coatFrom != null;
+      if (trim) {
+        const coat = new Uint8Array(n*2);
+        for (let i=A.coatFrom; i<(A.glassFrom??n); i++) {
+          coat[i*2]=A.tone[i]>.24 ? 255 : 0;
+          coat[i*2+1]=A.damp?.[i-A.coatFrom]??0;
+        }
+        geo.setAttribute('coat',new THREE.BufferAttribute(coat,2,true));
+      }
+      let material = castleMaterial(mat, trim);
+      if (A.glassFrom != null) {
+        geo.addGroup(0, A.glassFrom, 0);
+        geo.addGroup(A.glassFrom, n - A.glassFrom, 1);
+        material = [material, castleMaterial('leaded')];
+      }
+      const m = new THREE.Mesh(geo, material);
       m.name = `${name}:${mat}`;
       m.castShadow = shadow; m.receiveShadow = true;
       g.add(m);
@@ -421,7 +447,13 @@ export function buildCurtain(points, o = {}) {
         const tn = 0.94 + R() * 0.1;
         segBox(G, 'ashlar', F, u, u + mL, half - 0.33 + pOut, half + 0.3 + pOut, pTop + 0.1, mTop, tn);
         segBox(G, 'dressed', F, u - 0.04, u + mL + 0.04, half - 0.37 + pOut, half + 0.34 + pOut, mTop, mTop + 0.1, 1.04);
-        if (R() < 0.45) segBox(G, 'iron', F, u + mL / 2 - 0.05, u + mL / 2 + 0.05, half + 0.3 + pOut, half + 0.32 + pOut, pTop + 0.2, mTop - 0.2, 0.12);
+        if (R() < .45) {
+          const mid=u+mL/2, plane=half+.3+pOut;
+          if (!FACES) segBox(G, 'iron', F, mid-.05, mid+.05, plane, half+.32+pOut, pTop+.2, mTop-.2, .12);
+          else if (mid>1.6 && mid<F.L-1.6 && !o.buried?.(...F.at(mid,plane),mL*.5+.53)) {
+            light(G,F,mid,pTop+.2,.1,mTop-pTop-.4,{plane,loop:true,foot:.058,depth:.168});
+          }
+        }
       }
     }
     // inner coping kerb, arrow slits and drain spouts on the outer face
@@ -455,6 +487,17 @@ export function buildCurtain(points, o = {}) {
           : b >= F.L ? [F.at(a, -half - 0.05), F.at(a, -half + 0.3), innerPoly[2], innerPoly[3]]
           : [F.at(a, -half - 0.05), F.at(a, -half + 0.3), F.at(b, -half + 0.3), F.at(b, -half - 0.05)];
         G.prism('dressed', poly, h, h + 0.12, 1.0);
+        if (FACES) {
+          // Close only the cantilevered five centimetres of the inner kerb.
+          // A bottom spanning its whole width would duplicate the walk.
+          const lip = (i,j) => [
+            poly[i][0] + (poly[j][0]-poly[i][0]) / 7, h, poly[i][1] + (poly[j][1]-poly[i][1]) / 7,
+          ];
+          const edge = (i) => [poly[i][0], h, poly[i][1]];
+          const lipFace = [edge(0),edge(3),lip(3,2),lip(0,1)];
+          if (F.t[0]*F.n[1] < F.t[1]*F.n[0]) lipFace.reverse();
+          G.quad('dressed', ...lipFace, .71);
+        }
       }
     } else for (const [a, b] of kSpans) segBox(G, 'dressed', F, a, b, -half - 0.05, -half + 0.3, h, h + 0.12, 1.0);
     // (o.parapetKerb: a low dressed kerb along the parapet-side foot of the
@@ -473,6 +516,10 @@ export function buildCurtain(points, o = {}) {
       else segBox(G, 'dressed', F, 0, F.L, half - 0.35 + pOut - 0.28, half - 0.35 + pOut, h, h + 0.12, 1.0);
     }
     for (let u = 3 + R() * 2; u < F.L - 2; u += 6 + R() * 2) {
+      if (FACES) {
+        if (!o.buried?.(...F.at(u,half),.23)) light(G,F,u,3.2,.18,1.4,{plane:half,loop:true});
+        continue;
+      }
       segBox(G, 'iron', F, u - 0.09, u + 0.09, half + 0.0, half + 0.02, 3.2, 4.6, 0.1);
       segBox(G, 'dressed', F, u - 0.3, u + 0.3, half - 0.02, half + 0.05, 3.05, 3.2, 1.0);
       segBox(G, 'dressed', F, u - 0.3, u + 0.3, half - 0.02, half + 0.05, 4.6, 4.78, 1.0);
@@ -483,14 +530,14 @@ export function buildCurtain(points, o = {}) {
       const F2 = Fnext;
       const nx = F.n[0] + F2.n[0], nz = F.n[1] + F2.n[1], nl = Math.hypot(nx, nz) || 1;
       const turn = Math.abs(F.t[0] * F2.t[1] - F.t[1] * F2.t[0]);
-      if (turn > 0.2) bartizan(G, points[k + 1][0] + (nx / nl) * (half + 0.6), points[k + 1][1] + (nz / nl) * (half + 0.6), h, 1.45);
+      if (turn > 0.2) bartizan(G, points[k + 1][0] + (nx / nl) * (half + 0.6), points[k + 1][1] + (nz / nl) * (half + 0.6), h, 1.45, 14, Math.atan2(nz,nx));
     }
   }
   return o.G ? G : G.build(o.name || 'curtain', { ground: 0 });
 }
 
 /** Corbelled round bartizan: a stone cone under the floor at y, a shaft to the eaves, a slate cone and a finial. */
-export function bartizan(G, x, z, y, r = 1.4, seg = 14) {
+export function bartizan(G, x, z, y, r = 1.4, seg = 14, bearing = null, spread = 1.02) {
   // (user 2026-11-14, floor z-fight check: the cone's top cap at y was hidden
   // inside the disc above (radius r+0.08, y-0.05..y+0.13) but still coplanar
   // with the deck/walk at 7.0 — 1.68 m2 vs the flags, 2.44 m2 vs the cw_s walk
@@ -499,7 +546,12 @@ export function bartizan(G, x, z, y, r = 1.4, seg = 14) {
   G.cyl('dressed', x, y - 2.4, z, 0.25, r, 2.4, seg, 0.95, { caps: false });
   G.cyl('dressed', x, y - 0.05, z, r + 0.08, r + 0.08, 0.18, seg, 1.05);
   G.cyl('ashlar', x, y + 0.1, z, r, r, 2.6, seg, 1.0, { caps: false });
-  for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + 0.4; G.box('iron', x + Math.cos(a) * (r + 0.01), y + 1.4, z + Math.sin(a) * (r + 0.01), 0.04, 0.9, 0.16, a + Math.PI / 2, 0.1); }
+  for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + 0.4;
+    if (FACES) radialLight(G,x,z,r,bearing==null?a:bearing+(k-1)*spread,y+.95,.16,.9,{loop:true});
+    else G.box('iron', x + Math.cos(a) * (r + 0.01), y + 1.4, z + Math.sin(a) * (r + 0.01), 0.04, 0.9, 0.16, a + Math.PI / 2, 0.1); }
+  // From the lower walk the gap between the shaft and the eave used
+  // to show the sky through the far (front-culled) half of the roof.
+  if (FACES) G.ring('timber', x, y + 2.575, z, r - .016, r + .326, .091, seg, 1.07);
   G.cyl('slate', x, y + 2.65, z, r + 0.35, 0.02, r * 2.6, seg, 1.0);
   G.cyl('iron', x, y + 2.6 + r * 2.6 - 0.1, z, 0.05, 0.02, 1.1, 6, 0.6);
 }
@@ -997,18 +1049,26 @@ export function buildTwinGatehouse(o) {
     const Fs = { ...F, t: F.n.map((v) => v), n: F.t.map((v) => v * s), at: (u, w) => F.at(uo + s * w, u) };
     const sp = sideParapet[s < 0 ? 'west' : 'east'] ?? [-D2, D2];
     corbelParapet(G, Fs, sp[0], sp[1], 0, 1, Y, R, sideMerlons);
-    bartizan(G, ...F.at(uo + s * 0.15, D2 + 0.15), Y, 1.25);
+    bartizan(G, ...F.at(uo + s * 0.15, D2 + 0.15), Y, 1.25, 14, Math.atan2(F.n[1],F.n[0]),o.turretSpread);
     // cross loops on the outer face (o.loops: 'slit' = plain vertical slits, a later fort's gate), a mullioned window
     // on the inner face — the cross sits centred in the section between the dressed band (2.15-2.4) and the string
     // course (Y-1.5..Y-1.3) (user 2026-11-17)
     const um = (ua + ub) / 2;
-    segBox(G, 'iron', F, um - 0.08, um + 0.08, D2, D2 + 0.02, 3.15, 4.75, 0.1);
-    if (o.loops !== 'slit') segBox(G, 'iron', F, um - 0.4, um + 0.4, D2, D2 + 0.02, 3.85, 4.0, 0.1);
-    segBox(G, 'iron', F, um - 0.45, um + 0.45, -D2 - 0.02, -D2, 3.2, 4.4, 0.15);
-    // (windows z-fight fix: mullion top 5 mm above the iron light's top — the two top faces were coplanar at 4.4)
-    segBox(G, 'dressed', F, um - 0.06, um + 0.06, -D2 - 0.06, -D2, 3.2, 4.405, 1.05);
-    segBox(G, 'dressed', F, um - 0.6, um + 0.6, -D2 - 0.1, -D2, 3.05, 3.2, 1.05);
-    segBox(G, 'dressed', F, um - 0.6, um + 0.6, -D2 - 0.1, -D2, 4.4, 4.6, 1.05);
+    if (FACES) {
+      light(G,F,um,3.15,.16,1.6,{plane:D2,loop:true,cross:o.loops==='slit'?0:.8});
+      // Where a curtain runs obliquely into the rear of a pier,
+      // keep the casement on the exposed stone next to the arch.
+      const shift = o.innerInset?.[s<0?'west':'east'] ?? 0;
+      light(G,F,um-s*shift,3.2,shift ? .61 : .9,1.2,{plane:-D2,sign:-1,mullion:true});
+    } else {
+      segBox(G, 'iron', F, um - 0.08, um + 0.08, D2, D2 + 0.02, 3.15, 4.75, 0.1);
+      if (o.loops !== 'slit') segBox(G, 'iron', F, um - 0.4, um + 0.4, D2, D2 + 0.02, 3.85, 4.0, 0.1);
+      segBox(G, 'iron', F, um - 0.45, um + 0.45, -D2 - 0.02, -D2, 3.2, 4.4, 0.15);
+      // (windows z-fight fix: mullion top 5 mm above the iron light's top — the two top faces were coplanar at 4.4)
+      segBox(G, 'dressed', F, um - 0.06, um + 0.06, -D2 - 0.06, -D2, 3.2, 4.405, 1.05);
+      segBox(G, 'dressed', F, um - 0.6, um + 0.6, -D2 - 0.1, -D2, 3.05, 3.2, 1.05);
+      segBox(G, 'dressed', F, um - 0.6, um + 0.6, -D2 - 0.1, -D2, 4.4, 4.6, 1.05);
+    }
     // the open oak leaves, swung back into their rebates in the passage walls
     segBox(G, 'planks', F, Math.min(s * (P2 + 0.01), s * (P2 + 0.13)), Math.max(s * (P2 + 0.01), s * (P2 + 0.13)), LEAF_W[0] + 0.05, LEAF_W[1] - 0.05, 0.05, LEAF_TOP - 0.05, 0.85);
     wallLantern(G, F, s * (P2 + 0.75), D2, 3.6);
@@ -1062,13 +1122,23 @@ export function buildRoundTower(o) {
   const Ht = Y - y0, tY = [y0 + 0.45 + 0.19 * Ht, y0 + 0.55 * Ht + 0.1, y0 + 0.86 * Ht - 0.45];
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * Math.PI * 2 + 0.3;
-    G.box('iron', x + Math.cos(a) * (r + 0.01), tY[k % 3], z + Math.sin(a) * (r + 0.01), 0.04, 1.4, 0.16, a + Math.PI / 2, 0.1);
+    if (FACES) {
+      // On the little domestic stair turret the upper band is barely
+      // half a metre high, and the adjoining gable cuts across two bays.
+      const small=Ht<8, high=small && k%3===2;
+      const turn=small && (k===2 || k===4) ? Math.PI/3 : 0;
+      const floor=high ? y0+Ht*.72+.256 : tY[k%3]-.7;
+      const height=high ? Y-1.16-floor : 1.4;
+      if (height>.18) radialLight(G,x,z,r,a-turn,floor,.16,height,{loop:true,foot:high ? .051 : .11});
+    }
+    else G.box('iron', x + Math.cos(a) * (r + 0.01), tY[k % 3], z + Math.sin(a) * (r + 0.01), 0.04, 1.4, 0.16, a + Math.PI / 2, 0.1);
   }
   if (o.door != null) {
     const a = o.door, F = localFrame(x + Math.cos(a) * r, z + Math.sin(a) * r, a + Math.PI / 2);
     segBox(G, 'planks', F, -0.5, 0.5, -0.05, 0.06, y0, y0 + 2.0, 0.7);
     archHead(G, F, 0, 0.55, -0.12, 0.08, y0 + 2.0, 0.3, y0 + 2.6);
   }
+  if (FACES && o.roof === 'cone') G.ring('timber', x, Y+.927, z, r+.33, r+.592, .084, seg, 1.12);
   if (o.roof === 'cone') G.cyl('slate', x, Y + 1.0, z, r + 0.6, 0.02, r * 2.2, seg, 1);
   return G.build(o.name || 'tower', { ground: y0 });
 }
@@ -1110,6 +1180,10 @@ export function buildRange(o) {
       const ww = door ? 1.3 : 1.1, b0 = door ? y0 : yb, b1 = door ? y0 + 2.4 : yb + hh;
       // (windows z-fight fix: the light/door fronts stand 1 cm proud of the ashlar body face — at D2+0.0 they were
       // exactly coplanar with it, so the whole S facade shimmered; the dressed frame pieces already sit proud)
+      if (FACES && !door) {
+        light(G,F,uc,b0,ww,hh,{plane:D2,mullion:true,transom:true,barred:R()<.4});
+        continue;
+      }
       segBox(G, door ? 'planks' : 'iron', F, uc - ww / 2, uc + ww / 2, D2 - 0.02, D2 + 0.01, b0, b1, door ? 0.75 : 0.12);
       segBox(G, 'dressed', F, uc - ww / 2 - 0.16, uc - ww / 2, D2, D2 + 0.08, b0, b1, 1.05);
       segBox(G, 'dressed', F, uc + ww / 2, uc + ww / 2 + 0.16, D2, D2 + 0.08, b0, b1, 1.05);
@@ -1170,6 +1244,10 @@ export function buildStairTower(o) {
   for (let k = 0; k < Math.floor((H - y0 - 2) / 2.6); k++) {
     const u = -W2 + 1.2 + k * ((2 * W2 - 2.4) / Math.max(1, Math.floor((H - y0 - 2) / 2.6) - 1 || 1)), yy = y0 + 3.2 + k * 2.6;
     if (sh && u > sh[0] - 0.25 && u < sh[1] + 0.25) continue; // a slit inside the shaft mouth is not a window
+    if (FACES) {
+      light(G,F,u,yy,.24,.9,{loop:true,plane:wf,sign:s});
+      continue;
+    }
     segBox(G, 'iron', F, u - 0.12, u + 0.12, wf - 0.01 * s, wf + 0.01 * s, yy, yy + 0.9, 0.12);
     segBox(G, 'dressed', F, u - 0.25, u + 0.25, Math.min(wf, wf + 0.08 * s), Math.max(wf, wf + 0.08 * s), yy - 0.12, yy, 1.05);
   }
@@ -1193,7 +1271,10 @@ export function buildInnerGate(o) {
   portcullis(G, F, uc, half, D2 - 0.6, (u) => archY(u, half, spring, rise) - 0.3, hall - 1.2);
   segBox(G, 'dressed', F, uc - 0.6, uc + 0.6, D2, D2 + 0.12, spring + rise + 0.5, spring + rise + 1.3, 1.08);
   for (const s of [-1, 1]) {                                                      // hall windows on both faces
-    for (const du of [-1.4, 1.4]) segBox(G, 'iron', F, uc + du - 0.3, uc + du + 0.3, s * D2 - 0.01, s * D2 + 0.01, hall - 2.0, hall - 0.9, 0.12);
+    for (const du of [-1.4, 1.4]) {
+      if (FACES) light(G, F, uc + du, hall - 2, .6, 1.1, { plane: s * D2, sign: s, barred: true });
+      else segBox(G, 'iron', F, uc + du - .3, uc + du + .3, s * D2 - .01, s * D2 + .01, hall - 2, hall - .9, .12);
+    }
     wallLantern(G, { ...F, at: (u, w) => F.at(u, w * s), n: F.n.map((v) => v * s) }, t0 - 0.3, D2, 2.6);
   }
   if (o.tower) {
@@ -1202,7 +1283,11 @@ export function buildInnerGate(o) {
     segBox(G, 'rubble', F, a - 0.15, b + 0.15, -D2 - 0.45, D2 + 0.45, -0.2, 0.7, 0.92);
     segBox(G, 'dressed', F, a - 0.1, b + 0.1, -D2 - 0.4, D2 + 0.4, top - 0.3, top, 1.05);
     hipRoof(G, F, a, b, -D2 - 0.3, D2 + 0.3, top, (b - a) * 0.9, 'slate', 0.35);
-    for (const s of [-1, 1]) for (let yy = 2.6; yy < top - 2; yy += 2.8) segBox(G, 'iron', F, (a + b) / 2 - 0.1, (a + b) / 2 + 0.1, s * (D2 + 0.3) - 0.01, s * (D2 + 0.3) + 0.01, yy, yy + 1.2, 0.1 + R() * 0.05);
+    for (const s of [-1, 1]) for (let yy = 2.6; yy < top - 2; yy += 2.8) {
+      const tone=.1+R()*.05;
+      if (FACES) light(G,F,(a+b)/2,yy,.2,1.2,{loop:true,sign:s,plane:s*(D2+.3)});
+      else segBox(G, 'iron', F, (a + b) / 2 - 0.1, (a + b) / 2 + 0.1, s * (D2 + 0.3) - 0.01, s * (D2 + 0.3) + 0.01, yy, yy + 1.2, tone);
+    }
   }
   segBox(G, 'setts', F, t0, t1, -D2 - 0.2, D2 + 0.2, -0.04, 0.03, 1);
   return G.build(o.name || 'innergate', { ground: 0 });
@@ -1346,6 +1431,10 @@ export function buildWing(o) {
       const u = -len / 2 + (i + 0.5) * (len / n);
       for (let k = 0; k < fl; k++) {
         const b0 = y0 + 0.6 + k * fh + 0.8, b1 = b0 + Math.min(1.7, fh - 1.2);
+        if (FACES) {
+          light(G,Ff,u,b0,1,b1-b0,{mullion:true,transom:k===0});
+          continue;
+        }
         segBox(G, 'iron', Ff, u - 0.5, u + 0.5, -0.01, 0.01, b0, b1, 0.14);
         segBox(G, 'dressed', Ff, u - 0.66, u - 0.5, 0, 0.08, b0, b1, 1.05);
         segBox(G, 'dressed', Ff, u + 0.5, u + 0.66, 0, 0.08, b0, b1, 1.05);

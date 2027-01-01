@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–111 • 26 December 2026 to 1 January 2027
+## Passes 27–112 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1377,6 +1377,30 @@ Scores follow the fourteen categories in AGENTS.md. Dashes mark missing observat
 | Finish | 5/6/5/6/6/—/—/6/—/6/7/6/6/6 | 5/6/4/6/6/3/—/6.5/—/5.5/5.5/5.5/—/5.5 | 5/6/5/7/6/—/—/6/—/5/5/6/5/6 |
 
 **Open.** The frost changes abruptly at the bank hip near (126.73, 72.2). Some soil shows where the returns meet. The heap has a soft but overly plain outline. The barrel recess in the belfry is sparse and the shaded receiver is still dark. Some low seams pinch. Audit the castle glazing, slits and surrounds next and retain the blocked probes for comparison. The remaining cargo review includes the E02 gunner’s buried boots and unsupported boxes.
+
+### Valhalla windows • pass 112
+
+**Improved, review still open.** M21 had dark rectangles set over solid walls. Mouldings crossed the openings, church panes read as spotted boards and the south gate gallery opened to the sky beneath its eaves. Scope includes the keep, hall, bailey, chapel, church, gatehouses, turrets, towers, curtains and the three small south dormers.
+
+1. Compare the [conservation photographs](https://historicengland.org.uk/images-books/publications/glass-glazing-conservation/glass-marketing-spreads/#page=6) and [Canterbury leading and saddle bars](https://commons.wikimedia.org/wiki/File%3ACanterbury_Cathedral_012_window_showing_leading_and_support.JPG). Study the sockets, reveal depth, varied transparencies and contact under the sill. Higgsfield supplied [paired lights](materials/sources/valhalla-bifora.json), [barred lights](materials/sources/ferrous-lights.json) and [four room studies](materials/sources/fort-rooms.json). Three jobs cost 0 credits in total, balance 975.33 before and after.
+2. Map 419 old sites. Keep 380 single openings, split 19 sites into two lights apiece and leave 20 stone joints solid. Those joints fall inside adjoining masonry at cw_sw (3), cw_s (6), cw_e1 (6) and cw_e2 (5). Fit 152 glazed openings, 239 loops and 27 louvres. Shift gh_sw-light0 from (54.05, 109.06) to (55.27, 109.39) on the pier. Keep its old view as well as the new inspection point.
+3. Cut through visible courses and infill together. Interpolate tone and texture coordinates at cut edges. Use local dimensions for lead spacing, dressed stones, recessed sills, shaped heads, radial tracery, strap hinges and grilles. Keep the backs closed. Leave the gameplay wall, cover, original stamp order and damage rules intact.
+4. Reject the flat first surround and the excessively dark second surface. Let deposits gather where runoff dries, suppress the metallic response under iron oxide and preserve rough faces under the polished wear. Three-quarter views exposed a ring of stone through the tower and blocked sight openings. Recut the returns and move the adjacent trim.
+5. Use the sky probe for grazing reflections, distinct slopes and dirt roughness per pane, recessed rooms with refracted parallax at lower angles, blue and amber in the church border. Fade the leading towards its coverage as the grid shrinks on screen. One 768² [room atlas](materials/fort_rooms.py) adds 215,562 bytes. Reuse the quay mineral, glass normal and packed surface maps. The interiors are four optical samples. The mission has no walkable rooms behind those windows. The Spy’s covered view looks out of the playable gate tunnel. Do not infer through-glass traversal or sight.
+6. Reject the daylight over the gate. The visible gap spanned 490 of 490 sampled pixels from the Spy’s eye. A closed, turned eave now seats both straight returns and the curve, with zero sky in the same strip. Replace the hanging blocks with linked chain. Probe each opening on a 13 × 11 grid. The 59,774 local samples show no missing back or original wall in front. These probes cover the insert and wall, with separate player checks for obstructions, including the padded gun rest below the louvres.
+7. Compare 96 fixed Low Chromium views on DGX1. Median 11.2 → 10.9 ms, 458.5 → 477.5 calls, 2.04 → 2.20 M triangles, 316 → 317 MiB of texture allocations. Across 64 Firefox Low pairs, 17 → 16 ms and 315 → 316 MiB. On 27 timed player views in Chromium, 10.1 → 10.3 ms with a paired median change of −0.1 ms. Small differences can come from run variance. These are warm frames with readback. Fold is a viewport on the same GPU.
+8. Review the exterior survey, player approach and turn, exposed and concealed posts, higher graphics presets and a local destruction preview. Retain the rejected stages, including the poor wing stair camera aimed at boots, and add the view from the terrace. Local series in `graphics-proof/valhalla-lights/` with `openings.csv`, `gate-test.jpg`, `after-three.jpg`, `refused.jpg`, `times112.csv` and the gallery next to the folder. Inspect the linked motion pairs at the slow turn.
+
+Scores follow the fourteen AGENTS.md categories. Dashes mean the capture did not support a score. The reviewers judged windows and their setting, without audio.
+
+| Render | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| Control | 2/3/3/2/4/—/—/—/—/2/—/3/—/2 | 3/4/4/3/4.5/3/—/3/—/3.5/4.5/4/6/3.5 | 3/4/4/3/5/4/—/—/—/3/—/4/5/3 |
+| Trial one | 5/6/5/4/6/—/—/—/—/5/—/6/—/6 | 4.5/5.5/4.5/4.5/6/3/—/5/—/5/5.5/5.5/—/5 | 5/6/5/5/6/4/—/—/—/5/—/5/4/5 |
+| Before gate repair | 6/7/6/6/7/—/—/—/—/6/—/7/—/7 | 5/6/5/5.5/6.5/4/5/6/—/5.5/6.5/6/6/5.5 | 6/6/5/6/6/4/—/—/—/6/—/6/5/6 |
+| Seated roof | 6/7/6/6/7/—/—/—/—/7/—/7/7/7 | 5/6/5/5.5/6.5/4/5/6.5/—/6/6.5/6/6/6 | 6/6/5/6/6/4/—/—/—/6/—/6/5/6 |
+
+**Open.** The cottage fittings disappear in deep shade. Mottling and room interiors repeat. Faint edges can move on the thin iron. The old sight camera for the southwest gate is still obstructed, so compare its relocated view too. The adjacent church belfry roof and the keep parapet show pre-existing sky gaps from below. Review those joins separately. No invented night lighting, frost or broken panes in this daylight scene. E05, the fortified E01 farm and the M06 headquarters remain separate controls. The cargo, fence and ammunition inventories remain open.
 
 ### Open field reviews • 29 December
 

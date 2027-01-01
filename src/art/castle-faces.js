@@ -42,7 +42,6 @@ export function joinLaid(drawn, laid) {
     setGameplayGeometry(m.geometry, l ? gameplayGeometry(l.geometry) : NOTHING);
     by.delete(m.name);
   });
-  if (!by.size) return;
   for (const l of by.values()) {
     const keep = new THREE.Mesh(l.geometry, HIDDEN);
     keep.name = l.name;
@@ -50,6 +49,7 @@ export function joinLaid(drawn, laid) {
     keep.applyMatrix4(l.matrixWorld);
     drawn.add(keep);
   }
+  // Window rebates can exchange two whole batches without changing their count.
   // Any material batches replaced completely (for example wood with
   // canvas) still stamp in their original order. Iteration order of
   // those cells survives into the saved navigation data.

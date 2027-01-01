@@ -17,6 +17,7 @@
  */
 import * as THREE from 'three';
 import { course, dressLoad } from './defensive-loads.js';
+import { light, pairedLight, radialLight } from './castle-lights.js';
 import { Geo, segFrame, segBox, localFrame, archHead, archY, portcullis, wallLantern, hipRoof, flatPoly, bartizan, CASTLE_SETS, castleFaces } from './castle-kit.js';
 import { seedKey } from '../core/mission-ids.js';
 
@@ -166,11 +167,39 @@ export function buildMoatWorks(m, { ground = () => 0 } = {}) {
   return G.build('m21:moat', { ground: 0, damp: 1.6 });
 }
 
+// A lintel spanning both piers with a closed underside. The little
+// pyramidal slate cap follows the bell frame rather than world axes.
+function belfry(G, x, z, rot, yr, chapel) {
+  const F = localFrame(x, z, rot);
+  const span = chapel ? .762 : .592, spring = yr + (chapel ? 1.516 : 1.12);
+  const course = (mat, y, h, u, v, taper, tone) => {
+    const corners = [];
+    for (const [dy, k] of [[0, 1], [h, taper]]) {
+      for (const [a, b] of [[-1,-1], [-1,1], [1,1], [1,-1]]) {
+        const [px, pz] = F.at(a * k * u, b * k * v);
+        corners.push([px, y + dy, pz]);
+      }
+    }
+    G.hexa(mat, corners, tone, { bottom: true });
+  };
+  const seat = spring + (chapel ? .32 : .214);
+  course('ashlar', spring, seat - spring, .235, span, 1, 1);
+  course('oak', seat, .078, .361, span + .072, 1, 1.53);
+  course('slate', seat + .078, chapel ? 1.33 : .746, .405, span + .127, .064, .95);
+  course('oak', spring - .076, .079, .056, span - .121, 1, 1.73);
+  G.cyl('iron', x, spring - .206, z, .042, .042, .156, 12, 1);
+  const s = chapel ? 1 : .78;
+  for (const [dy,h,r,R] of [[0,.028,.25,.247],[.028,.104,.247,.169],[.132,.218,.169,.125],[.35,.071,.125,.036]]) {
+    G.cyl('blued', x, spring - .174 + (dy - .421) * s, z, r*s, R*s, h*s, 24, .71);
+  }
+}
+
 // ---------------------------------------------------------------- towers
 /** Iron cross loop (arrow slit) on a round face at angle a, centre height y: the slit, its cross arm along the face and
  *  a dressed sill under it. (`legacy`: the arm and the sill as first built — across the face, a hook standing out of
  *  the wall: review 2026-11-11; kept only as the keep's gameplay geometry, scripts/m21-art.js keep) */
 function loopRound(G, x, z, r, a, y, h = 1.3, legacy = false) {
+  if (castleFaces()) return radialLight(G,x,z,r,a,y-h/2,.14,h,{cross:.55,loop:true});
   G.box('iron', x + Math.cos(a) * (r + 0.01), y, z + Math.sin(a) * (r + 0.01), 0.05, h, 0.14, a + Math.PI / 2, 0.08);
   if (legacy) {
     G.box('iron', x + Math.cos(a) * (r + 0.01), y + h * 0.12, z + Math.sin(a) * (r + 0.01), 0.05, 0.12, 0.55, a + Math.PI / 2, 0.08);
@@ -184,7 +213,16 @@ function loopRound(G, x, z, r, a, y, h = 1.3, legacy = false) {
 
 /** A slate cone with an eave ring, a lead-capped finial, a vane, and a dormer lucarne facing `face`. */
 function coneRoof(G, x, z, y, r, h, { face = Math.PI / 2, seg = 28, lucarne = true, vane = true } = {}) {
-  G.cyl('timber', x, y - 0.25, z, r + 0.05, r + 0.05, 0.25, seg, 0.7, { caps: false });
+  if (castleFaces()) {
+    // A coved eave behind the bellcast. The drip turns down to the
+    // soffit instead of exposing a bright, razor-thin end at glancing angles.
+    bandTop(G,'timber',x,z,y-.25,r*.6,r+.029,seg,.92,0,TAU,-1);
+    G.cyl('timber',x,y-.25,z,r+.029,r+.05,.026,seg,.92,{caps:false});
+    G.cyl('timber',x,y-.224,z,r+.05,r+.05,.131,seg,.95,{caps:false});
+    G.cyl('timber',x,y-.093,z,r+.05,r+.113,.043,seg,.77,{caps:false});
+    bandTop(G,'timber',x,z,y-.05,r+.112,r+.35,seg,.85,0,TAU,-1);
+  }
+  else G.cyl('timber', x, y - 0.25, z, r + 0.05, r + 0.05, 0.25, seg, 0.7, { caps: false });
   G.cyl('slate', x, y, z, r, 0.06, h, seg, 1.0);
   // a second, steeper skirt where the cone flares (bellcast eaves)
   G.cyl('slate', x, y - 0.05, z, r + 0.35, r * 0.88, 0.55, seg, 0.95, { caps: false });
@@ -199,7 +237,8 @@ function coneRoof(G, x, z, y, r, h, { face = Math.PI / 2, seg = 28, lucarne = tr
     // a small gabled dormer on the cone facing `face`
     const rr = r * 0.62, dx = Math.cos(face), dz = Math.sin(face), cx = x + dx * rr, cz = z + dz * rr, yy = y + h * 0.3;
     G.box('ashlar', cx, yy + 0.45, cz, 0.95, 0.9, 0.9, face + Math.PI / 2, 1);
-    G.box('iron', cx + dx * 0.46, yy + 0.45, cz + dz * 0.46, 0.5, 0.6, 0.04, face + Math.PI / 2, 0.15);
+    if (castleFaces()) radialLight(G,cx,cz,.45,face,yy+.15,.5,.6,{wood:true});
+    else G.box('iron', cx + dx * 0.46, yy + 0.45, cz + dz * 0.46, 0.5, 0.6, 0.04, face + Math.PI / 2, 0.15);
     const F = localFrame(cx, cz, face + Math.PI / 2);
     const P = (u, w, y2) => { const [px, pz] = F.at(u, w); return [px, y2, pz]; };
     G.quad('slate', P(-0.6, 0.6, yy + 0.9), P(0, 0.6, yy + 1.45), P(0, -0.6, yy + 1.45), P(-0.6, -0.6, yy + 0.9), 0.95);
@@ -242,16 +281,18 @@ export function roundTower(G, o) {
     G.box('dressed', x + Math.cos(a) * (r + 0.22), top - 0.55, z + Math.sin(a) * (r + 0.22), 0.36, 0.95, 0.24, a + Math.PI / 2, 0.95, 0.35);
   }
   G.cyl('dressed', x, top - 0.12, z, r + 0.5, r + 0.5, 0.14, seg, 1.02);
-  G.cyl('ashlar', x, top, z, r + 0.45, r + 0.45, 1.75, seg, 0.98, { caps: false });
+  G.cyl('ashlar', x, top, z, r + 0.45, r + 0.45, 1.75, seg, 0.98, { caps: castleFaces() });
   for (let k = 0; k < 6; k++) {
     const a = face + (k - 2.5) * 0.62;
-    G.box('iron', x + Math.cos(a) * (r + 0.47), top + 0.95, z + Math.sin(a) * (r + 0.47), 0.04, 0.55, 0.42, a + Math.PI / 2, 0.1);
+    if (castleFaces()) radialLight(G,x,z,r+.45,a,top+.675,.42,.55,{loop:true,foot:.096});
+    else G.box('iron', x + Math.cos(a) * (r + 0.47), top + 0.95, z + Math.sin(a) * (r + 0.47), 0.04, 0.55, 0.42, a + Math.PI / 2, 0.1);
   }
   coneRoof(G, x, z, top + 1.75, r + 0.75, (r + 0.75) * (o.cone ?? 2.3), { face, seg, lucarne: r > 2.4, vane: o.vane !== false });
   // (castle-kit FACES, user 2026-12-06 "I still see through the Valhalla towers when looking from behind": the dressed
   // band over the foot and the two string courses are open rings standing proud of the shaft (10 cm, 1 cm) — from above
   // one looked down past the shaft into them and out through their culled far sides: their tops closed)
   if (castleFaces()) {
+    bandTop(G,'dressed',x,z,top-.12,r-.01,r+.5,seg,.92,0,TAU,-1);
     bandTop(G, 'dressed', x, z, y0 + Math.min(3.6, top - y0 - 2) + 0.17, r, r + 0.1, seg, 1.03);
     for (const f of [0.42, 0.7]) bandTop(G, 'ashlar', x, z, y0 + (top - y0) * f + 0.2, r, r + 0.01, seg, 1.03);
   }
@@ -293,7 +334,9 @@ export function dTower(G, F, u, r, o = {}) {
   // step-out is now +0.15 m; the eave band, the gallery flanks and the little windows move in with it.)
   G.cyl('ashlar', cx, top, cz, r + 0.15, r + 0.15, 1.75, seg, 0.98, { caps: false, a0, arc });
   for (const s of [-1, 1]) segBox(G, 'ashlar', F, u + s * (r + 0.15) - (s > 0 ? 0.5 : 0), u + s * (r + 0.15) + (s > 0 ? 0 : 0.5), back, half, top, top + 1.75, 0.98);
-  for (let k = 0; k < 3; k++) { const a = face + (k - 1) * 0.7; G.box('iron', cx + Math.cos(a) * (r + 0.17), top + 0.95, cz + Math.sin(a) * (r + 0.17), 0.04, 0.55, 0.42, a + Math.PI / 2, 0.1); }
+  for (let k = 0; k < 3; k++) { const a = face + (k - 1) * 0.7;
+    if (castleFaces()) radialLight(G,cx,cz,r+.15,a,top+.675,.42,.55,{loop:true,foot:.096});
+    else G.box('iron', cx + Math.cos(a) * (r + 0.17), top + 0.95, cz + Math.sin(a) * (r + 0.17), 0.04, 0.55, 0.42, a + Math.PI / 2, 0.1); }
   // the roof: a half cone on the round and a hipped back to the wall line
   const yE = top + 1.75, rr = r + 0.75, h = rr * (o.cone ?? 2.0);
   G.cyl('slate', cx, yE, cz, rr, 0.06, h, seg, 1.0, { a0, arc, caps: false });
@@ -310,11 +353,11 @@ export function dTower(G, F, u, r, o = {}) {
 }
 
 /** The flat top of a ring band from radius r0 to r1 at y over the arc a0..a0+arc (seg steps), facing up. */
-function bandTop(G, mat, x, z, y, r0, r1, seg, tone, a0 = 0, arc = TAU) {
+function bandTop(G, mat, x, z, y, r0, r1, seg, tone, a0 = 0, arc = TAU, up = 1) {
   for (let k = 0; k < seg; k++) {
     const a = a0 + (arc * k) / seg, b = a0 + (arc * (k + 1)) / seg;
     fan(G, mat, [[x + Math.cos(a) * r0, y, z + Math.sin(a) * r0], [x + Math.cos(a) * r1, y, z + Math.sin(a) * r1],
-      [x + Math.cos(b) * r1, y, z + Math.sin(b) * r1], [x + Math.cos(b) * r0, y, z + Math.sin(b) * r0]], [0, 1, 0], tone);
+      [x + Math.cos(b) * r1, y, z + Math.sin(b) * r1], [x + Math.cos(b) * r0, y, z + Math.sin(b) * r0]], [0, up, 0], tone);
   }
 }
 
@@ -351,6 +394,11 @@ function dTowerClosed(G, F, u, r, o) {
     fan(G, 'dressed', [[R0[0], top - 0.12, R0[1]], [R1[0], top - 0.12, R1[1]], [R1[0], top, R1[1]], [R0[0], top, R0[1]]], behind, 1.0);
     fan(G, 'dressed', [[R2[0], top, R2[1]], [R1[0], top, R1[1]], [R1[0], top + 0.02, R1[1]], [R2[0], top + 0.02, R2[1]]], behind, 1.0);
   }
+  bandTop(G,'dressed',cx,cz,top-.12,r-.01,r+.2,seg,.67,a0,arc,-1);
+  bandTop(G,'timber',cx,cz,yE,r+.14,rr,seg,.86,a0,arc,-1);
+  // The curved fascia ends at half. Carry the boarding around both
+  // corners and across the straight hip, back to the gallery wall.
+  fan(G, 'timber', [P(u-rr,half,yE), P(u+rr,half,yE), P(u+rr,back-.3,yE), P(u-rr,back-.3,yE)], [0,-1,0], .86);
   bandTop(G, 'dressed', cx, cz, top + 0.02, r + 0.15, r + 0.2, seg, 1.02, a0, arc);
   // (the two string courses: open rings 1 cm proud of the shaft, as on the round towers; the upper one's ends, over the
   // walk, open too — the lower one ends on the curtain's face)
@@ -562,12 +610,47 @@ export function drawbridge(G, o) {
     segBox(G, 'timber', F, uf - 0.4, u1 + 0.15, wb - 0.16, wb + 0.16, yb - 0.16, yb + 0.16, 0.58);
     segBox(G, 'iron', F, u1 - 0.05, u1 + 0.15, wb - 0.18, wb + 0.18, yb - 0.18, yb + 0.18, 0.25);
     segBox(G, 'iron', F, uf - 0.12, uf + 0.06, wb - 0.32, wb + 0.32, yb - 0.6, yb + 0.6, 0.12);           // the slot
-    const [ax, az] = F.at(u1 - 0.1, w), [bx, bz] = F.at(u1 + 0.05, wb), n = 12;
-    for (let k = 0; k < n; k++) {
-      const t0 = k / n, t1 = (k + 0.6) / n;
-      const p0 = [ax + (bx - ax) * t0, 0.2 + (yb - 0.25 - 0.2) * t0, az + (bz - az) * t0];
-      const p1 = [ax + (bx - ax) * t1, 0.2 + (yb - 0.25 - 0.2) * t1, az + (bz - az) * t1];
-      G.box('iron', (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2, k % 2 ? 0.05 : 0.09, Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), k % 2 ? 0.09 : 0.05, F.rot, 0.3);
+    const [ax, az] = F.at(u1 - .1, w), [bx, bz] = F.at(u1 + .05, wb);
+    liftChain(G, [ax, .155, az], [bx, yb - .15, bz], F.rot);
+  }
+}
+
+/**
+ * Each link lies across the next. In tension, an inner bearing surface
+ * meets its neighbour one wire diameter inside the two end curves.
+ * A fixed number of links follows the actual eye-to-eye distance.
+ */
+function liftChain(G, from, to, yaw) {
+  const eye = new THREE.Vector3(...from);
+  const axis = new THREE.Vector3(...to).sub(eye);
+  const length = axis.length(), count = Math.ceil(length / .146), pitch = length / count;
+  axis.normalize();
+  const wire = .011, bend = .043, straight = pitch / 2 + wire - bend;
+  const lateral = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+  lateral.addScaledVector(axis, -axis.dot(lateral)).normalize();
+  const point = new THREE.Vector3();
+  for (let k = 0; k < count; k++) {
+    const span = lateral.clone().applyAxisAngle(axis, k * Math.PI / 2 + .09 * Math.sin(k * .67));
+    const normal = new THREE.Vector3().crossVectors(axis, span);
+    const rings = [];
+    for (const s of [1,-1]) {
+      for (let j = 0; j <= 6; j++) {
+        const a = Math.PI * (j / 6 - .5), ring = [];
+        for (let i = 0; i < 7; i++) {
+          const b = TAU * i / 7, r = bend + wire * Math.cos(b);
+          point.copy(eye).addScaledVector(axis, pitch * (k + .5) + s * (straight + r * Math.cos(a)));
+          point.addScaledVector(span, s * r * Math.sin(a)).addScaledVector(normal, wire * Math.sin(b));
+          ring.push(point.toArray());
+        }
+        rings.push(ring);
+      }
+    }
+    for (let j = 0; j < rings.length; j++) {
+      const a = rings[j], b = rings[(j + 1) % rings.length];
+      for (let i = 0; i < 7; i++) {
+        const h = (i + 1) % 7;
+        G.quad('blued', a[i], b[i], b[h], a[h], .77 + .13 * Math.sin(k));
+      }
     }
   }
 }
@@ -634,6 +717,7 @@ export function beam(G, mat, A, B, t = 0.12, wd = 0.2, tone = 0.7) {
 
 /** A gothic two-light window (bifora) on face Ff at u, sill y, light height h: dark lights, mullion, jambs, hood. */
 function bifora(G, Ff, u, y, h = 1.9, wl = 0.42) {
+  if (castleFaces()) return pairedLight(G,Ff,u,y,wl,h,wl===.3);
   const half = wl + 0.06, tip = 0.42;
   for (const s of [-1, 1]) {
     const c = u + s * (wl / 2 + 0.06);
@@ -662,12 +746,14 @@ function bifora(G, Ff, u, y, h = 1.9, wl = 0.42) {
 }
 /** A narrow loop (arrow slit) with a dressed surround on face Ff. */
 export function slit(G, Ff, u, y, h = 1.2) {
+  if (castleFaces()) return light(G,Ff,u,y,.14,h,{loop:true});
   segBox(G, 'iron', Ff, u - 0.07, u + 0.07, -0.02, 0.01, y, y + h, 0.1);
   segBox(G, 'dressed', Ff, u - 0.24, u + 0.24, 0, 0.06, y - 0.12, y, 1.04);
   segBox(G, 'dressed', Ff, u - 0.24, u + 0.24, 0, 0.06, y + h, y + h + 0.14, 1.04);
 }
 /** A small square window with a barred dark light and a chamfered dressed frame. */
 function squareWin(G, Ff, u, y, s = 0.75) {
+  if (castleFaces()) return light(G,Ff,u,y,s,s,{barred:true,square:true});
   segBox(G, 'iron', Ff, u - s / 2, u + s / 2, -0.02, 0.01, y, y + s, 0.14);
   // (windows z-fight fix: bar tops 5 mm below the light's top — the two top faces were coplanar at y+s)
   for (let k = 1; k < 3; k++) segBox(G, 'iron', Ff, u - s / 2 + (k * s) / 3 - 0.02, u - s / 2 + (k * s) / 3 + 0.02, 0, 0.04, y, y + s - 0.005, 0.35);
@@ -760,7 +846,9 @@ export function buildKeep(o) {
   portal(G, S, o.door ?? 12, y0 + 0.45, { w: 1.8, h: 3.2, steps: 0.62, rise: 0.45 });
   for (const u of [9.0, 16.6]) squareWin(G, S, u, y0 + 2.2, 0.7);
   for (const u of [7.6, 11.9, 16.2]) bifora(G, S, u, y0 + 5.4, 2.1);
-  for (const u of [6.7, 9.8, 13.9, 17.0]) squareWin(G, S, u, y0 + 10.2, 0.6);
+  // The south-west tower projects through the first square bay.
+  const clearWest = tx + Math.sqrt(Math.max(0,tr*tr-(z1-tz)**2))+.65;
+  for (const u of [castleFaces()?Math.max(6.7,clearWest):6.7, 9.8, 13.9, 17.0]) squareWin(G, S, u, y0 + 10.2, 0.6);
   machParapet(G, S, x0 + 2.6, xm + 0.6, yHall, R);
   // the hall's saddle roof (ridge along x) behind its parapet, three dormers on its S slope
   {
@@ -791,10 +879,23 @@ export function buildKeep(o) {
     }
     slit(G, wallF('E', xm), -zc, yr0 + 1.4, 1.4);
     segBox(G, 'lead', localFrame(0, 0, 0), x0 + 0.4, xm + 0.1, zc - 0.12, zc + 0.12, yr0 + rise - 0.05, yr0 + rise + 0.12, 0.85);
-    for (const u of [8.4, 12.0, 15.6]) {
+    // Lay out the sleepers between the round tower's projecting eave
+    // and the east verge. Sink the cheeks to the slope at their FRONT,
+    // rather than leaving the dormer hanging from its rear top edge.
+    const begin = tx+tr+1.74, end = xm-2;
+    for (const u of castleFaces() ? [begin,(begin+end)/2,end] : [8.4,12,15.6]) {
       const zf = z1 - 2.4, yb = yr0 + (rise * (z1 - 0.7 - zf)) / (z1 - 0.7 - zc);
-      G.box('ashlar', u, yb + 0.75, zf + 0.25, 1.3, 1.5, 0.5, 0, 0.98);
-      segBox(G, 'iron', S, u - 0.32, u + 0.32, -2.2, -2.14, yb + 0.25, yb + 1.15, 0.14);
+      if (castleFaces()) {
+        const floor=yr0+rise*(A[2]-zf-.53)/(A[2]-zc);
+        const length=1.54;
+        G.box('ashlar',u,(floor+yb+1.5)/2,zf+.5-length/2,1.3,yb+1.5-floor,length,0,.98);
+        G.box('lead',u,floor+.135,zf+.516,1.4,.253,.067,0,.93);
+        G.box('timber',u,yb+1.49,zf-.25,1.7,.063,1.7,0,.76);
+        light(G,S,u,yb+.25,.64,.9,{plane:-1.9,wood:true});
+      } else {
+        G.box('ashlar', u, yb + 0.75, zf + 0.25, 1.3, 1.5, 0.5, 0, 0.98);
+        segBox(G, 'iron', S, u - 0.32, u + 0.32, -2.2, -2.14, yb + 0.25, yb + 1.15, 0.14);
+      }
       fan(G, 'slate', [[u - 0.85, yb + 1.5, zf + 0.6], [u + 0.85, yb + 1.5, zf + 0.6], [u, yb + 2.35, zf + 0.6]], [0, 0, 1], 0.95);
       fan(G, 'slate', [[u - 0.85, yb + 1.5, zf + 0.6], [u, yb + 2.35, zf + 0.6], [u, yb + 2.35, zf - 1.1], [u - 0.85, yb + 1.5, zf - 1.1]], [-1, 1, 0], 0.95);
       fan(G, 'slate', [[u + 0.85, yb + 1.5, zf + 0.6], [u + 0.85, yb + 1.5, zf - 1.1], [u, yb + 2.35, zf - 1.1], [u, yb + 2.35, zf + 0.6]], [1, 1, 0], 0.95);
@@ -823,7 +924,8 @@ export function buildKeep(o) {
     for (const [lx, lz, f] of [[ax, zh - inset - 1.9, Math.PI / 2], [x0 + inset + 1.9, az, Math.PI], [xm - inset - 1.9, az, 0]]) {
       const yb = yr0 + 2.3, dx = Math.cos(f), dz = Math.sin(f);
       G.box('ashlar', lx, yb + 0.6, lz, Math.abs(dx) > 0.5 ? 0.6 : 1.2, 1.2, Math.abs(dx) > 0.5 ? 1.2 : 0.6, 0, 0.98);
-      G.box('iron', lx + dx * 0.31, yb + 0.6, lz + dz * 0.31, Math.abs(dx) > 0.5 ? 0.02 : 0.6, 0.7, Math.abs(dx) > 0.5 ? 0.6 : 0.02, 0, 0.14);
+      if (castleFaces()) radialLight(G,lx,lz,.3,f,yb+.25,.6,.7,{wood:true});
+      else G.box('iron', lx + dx * 0.31, yb + 0.6, lz + dz * 0.31, Math.abs(dx) > 0.5 ? 0.02 : 0.6, 0.7, Math.abs(dx) > 0.5 ? 0.6 : 0.02, 0, 0.14);
       G.cyl('slate', lx, yb + 1.2, lz, 0.85, 0.05, 1.0, 4, 0.95, { a0: Math.PI / 4 });
     }
   }
@@ -847,7 +949,8 @@ export function buildKeep(o) {
     for (const du of [-0.6, 0, 0.6]) segBox(G, 'dressed', W, u + du - 0.15, u + du + 0.15, 0, 0.9, yb - 1.0, yb, 0.95, { taperOut: -0.6 });
     segBox(G, 'ashlar', W, u - 0.9, u + 0.9, -0.3, 1.1, yb, yb + 2.4, 0.97);
     hipRoof(G, W, u - 0.9, u + 0.9, -0.3, 1.1, yb + 2.4, 0.7, 'slate', 0.15);
-    segBox(G, 'iron', W, u - 0.25, u + 0.25, 1.1, 1.12, yb + 0.9, yb + 1.6, 0.14);
+    if (castleFaces()) light(G,W,u,yb+.9,.5,.7,{plane:1.1,square:true});
+    else segBox(G, 'iron', W, u - 0.25, u + 0.25, 1.1, 1.12, yb + 0.9, yb + 1.6, 0.14);
     // lower: against the battered plinth (face 0.95->0.5); upper: flush to the ashlar (0.5) and the body face (0),
     // reaching 0.3 m into the box so the chute and the box are one continuous column (the old single chute stopped
     // at yb-1.0, a full metre below the box, and floated 0.45 m off the body face for its top 7.4 m)
@@ -953,6 +1056,14 @@ export function saddle(G, F, u0, u1, w0, w1, ye, yr, mat = 'tiles', { oh = 0.45,
     fan(G, mat, [P(ua, wb, yeo), P(ua, wa, yeo), P(ua + hu, wm, yr)], t0);
     fan(G, mat, [P(ub, wa, yeo), P(ub, wb, yeo), P(ub - hu, wm, yr)], t1);
   } else if (gables) {
+    if (castleFaces()) {
+      // A pitched board soffit under the overhang, including its end
+      // grain. A 9 cm thickness laps the triangular gable below it.
+      for (const [w,N] of [[wa,n0],[wb,n1]]) {
+        fan(G,'oak',[P(ua,w,yeo-.09),P(ub,w,yeo-.09),P(ub,wm,yr-.09),P(ua,wm,yr-.09)],N.map(x=>-x),1.09);
+        fan(G,'oak',[P(ua,w,yeo),P(ub,w,yeo),P(ub,w,yeo-.09),P(ua,w,yeo-.09)],N,.77);
+      }
+    }
     fan(G, gableMat, [P(u0, w0, ye), P(u0, w1, ye), P(u0, wm, yr - 0.05)], t0, 0.97);
     fan(G, gableMat, [P(u1, w1, ye), P(u1, w0, ye), P(u1, wm, yr - 0.05)], t1, 0.97);
     // barge boards along the gables' raking edges
@@ -995,6 +1106,7 @@ function plankDoor(G, Ff, u, y, dw = 1.1, dh = 2.0, { arch = 0 } = {}) {
 }
 /** A small shuttered window: dark light, oak frame, one shutter folded back. */
 function shutterWin(G, Ff, u, y, s = 0.6, R = Math.random) {
+  if (castleFaces()) return light(G,Ff,u,y,s,s*1.15,{wood:true,shutter:R()<.5?-1:1});
   segBox(G, 'iron', Ff, u - s / 2, u + s / 2, -0.02, 0.01, y, y + s * 1.15, 0.14);
   segBox(G, 'oak', Ff, u - s / 2 - 0.08, u + s / 2 + 0.08, 0, 0.07, y - 0.08, y, 0.62);
   segBox(G, 'oak', Ff, u - s / 2 - 0.08, u + s / 2 + 0.08, 0, 0.07, y + s * 1.15, y + s * 1.15 + 0.08, 0.62);
@@ -1050,6 +1162,7 @@ export function bailyBuilding(G, o) {
       segBox(G, 'oak', Ff, wm - span, wm + span, 0, 0.06, yc, yc + 0.16, 0.66);
     }
     if (k === 'stable' && f === 'E') { plankDoor(G, Ff, wm, ye + 0.15, 0.9, 1.0); const [hx, hz] = Ff.at(wm, 0.5); G.box('oak', hx, yr - 0.6, hz, 1.3, 0.18, 0.18, Math.atan2(Ff.n[1], Ff.n[0]), 0.62); } // the hoist beam out of the loft
+    else if (castleFaces()) light(G,Ff,wm,ye+.7,.36,.5,{wood:true,louvre:true});
     else segBox(G, 'iron', Ff, wm - 0.18, wm + 0.18, 0, 0.02, ye + 0.7, ye + 1.2, 0.14);
   }
   // doors and windows on the long faces
@@ -1064,7 +1177,8 @@ export function bailyBuilding(G, o) {
     for (let i = 0; i < n; i++) {
       const u = a + ((b - a) * (i + 0.5)) / n;
       if ((o.doors ?? [['S', (u0 + u1) / 2]]).some(([df, du]) => df === f && Math.abs((f === 'S' ? du : -du) - u) < 1.3)) continue;
-      if (k === 'stable') segBox(G, 'iron', Ff, u - 0.35, u + 0.35, -0.02, 0.01, 1.55, 1.85, 0.14);
+      if (k === 'stable' && castleFaces()) light(G,Ff,u,1.55,.7,.3,{wood:true,louvre:true});
+      else if (k === 'stable') segBox(G, 'iron', Ff, u - 0.35, u + 0.35, -0.02, 0.01, 1.55, 1.85, 0.14);
       else shutterWin(G, Ff, u, 1.1, 0.55, R);
     }
   }
@@ -1085,9 +1199,12 @@ export function bailyBuilding(G, o) {
     // a little bell-cote on the ridge at the −u end
     const [bx, bz] = F.at(u0 + 1.0, (w0 + w1) / 2);
     for (const s of [-1, 1]) { const [px, pz] = F.at(u0 + 1.0, (w0 + w1) / 2 + s * 0.45); G.box('ashlar', px, yr + 0.3, pz, 0.25, 1.7, 0.25, F.rot ?? 0, 0.95); } // (feet in the roof)
-    G.box('ashlar', bx, yr + 1.25, bz, 0.4, 0.25, 1.15, Math.atan2(F.t[1], F.t[0]), 0.95);
-    G.cyl('iron', bx, yr + 0.55, bz, 0.12, 0.2, 0.42, 10, 0.35);
-    G.cyl('slate', bx, yr + 1.35, bz, 0.55, 0.04, 0.8, 4, 0.95, { a0: Math.PI / 4 });
+    if (castleFaces()) belfry(G, bx, bz, F.rot, yr, false);
+    else {
+      G.box('ashlar', bx, yr + 1.25, bz, 0.4, 0.25, 1.15, Math.atan2(F.t[1], F.t[0]), 0.95);
+      G.cyl('iron', bx, yr + 0.55, bz, 0.12, 0.2, 0.42, 10, 0.35);
+      G.cyl('slate', bx, yr + 1.35, bz, 0.55, 0.04, 0.8, 4, 0.95, { a0: Math.PI / 4 });
+    }
   }
   if (k === 'house') {
     // a jettied upper front: the framed upper storey sails out 0.4 m over the N face (the lane) on joist ends
@@ -1122,19 +1239,25 @@ export function chapel(G, o) {
   portal(G, Wf, wm, 0.15, { w: 1.3, h: 2.5, steps: 0.4, rise: 0.15 });
   // the rose: a dark disc in the gable's plane in a ring of dressed voussoirs (it was a flat disc standing out of the
   // gable like a shelf, review 2026-11-11)
-  const rc = ye + 0.9, rose = [];
-  for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2; rose.push(fP(Wf, wm + Math.cos(a) * 0.5, 0.025, rc + Math.sin(a) * 0.5)); }
-  fan(G, 'iron', rose, fN(Wf), 0.14);
-  for (let k = 0; k < 12; k++) {
-    const a = ((k + 0.5) / 12) * Math.PI * 2, cu = wm + Math.cos(a) * 0.6, cy = rc + Math.sin(a) * 0.6;
-    segBox(G, 'dressed', Wf, cu - 0.11, cu + 0.11, 0, 0.06, cy - 0.11, cy + 0.11, 1.05);
+  if (castleFaces()) light(G,Wf,wm,ye+.4,1,1,{roundel:true,abbey:true,rose:true});
+  else {
+    const rc = ye + 0.9, rose = [];
+    for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2; rose.push(fP(Wf, wm + Math.cos(a) * 0.5, 0.025, rc + Math.sin(a) * 0.5)); }
+    fan(G, 'iron', rose, fN(Wf), 0.14);
+    for (let k = 0; k < 12; k++) {
+      const a = ((k + 0.5) / 12) * Math.PI * 2, cu = wm + Math.cos(a) * 0.6, cy = rc + Math.sin(a) * 0.6;
+      segBox(G, 'dressed', Wf, cu - 0.11, cu + 0.11, 0, 0.06, cy - 0.11, cy + 0.11, 1.05);
+    }
   }
   const [cx, cz] = F.at(u0 + 0.1, (w0 + w1) / 2);
   // (the piers rise out of the gable's head, their feet below the roof's slopes: review 2026-11-11, they stood on air)
   for (const s of [-1, 1]) { const [px, pz] = F.at(u0 + 0.1, (w0 + w1) / 2 + s * 0.55); G.box('ashlar', px, yr + 0.3, pz, 0.35, 2.5, 0.3, Math.atan2(F.t[1], F.t[0]), 0.97); }
-  G.box('ashlar', cx, yr + 1.7, cz, 0.35, 0.35, 1.5, Math.atan2(F.t[1], F.t[0]), 0.97);
-  G.cyl('iron', cx, yr + 0.85, cz, 0.16, 0.26, 0.55, 12, 0.35);
-  G.cyl('slate', cx, yr + 1.85, cz, 0.62, 0.04, 1.4, 4, 0.95, { a0: Math.PI / 4 });
+  if (castleFaces()) belfry(G, cx, cz, F.rot, yr, true);
+  else {
+    G.box('ashlar', cx, yr + 1.7, cz, 0.35, 0.35, 1.5, Math.atan2(F.t[1], F.t[0]), 0.97);
+    G.cyl('iron', cx, yr + 0.85, cz, 0.16, 0.26, 0.55, 12, 0.35);
+    G.cyl('slate', cx, yr + 1.85, cz, 0.62, 0.04, 1.4, 4, 0.95, { a0: Math.PI / 4 });
+  }
   // (no flèche on the ridge any more: a second dark spire on the little roof read as a tip poking up through it beside
   // the bell-cote, review 2026-11-11 — the bell-cote is the chapel's; a cross on the E gable's apex instead)
   const [fx, fz] = F.at(u1 + 0.05, (w0 + w1) / 2);

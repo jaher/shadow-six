@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-01",
+  "job": "f30490d0-d018-48b8-accc-cc2e9b750ed4",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "valhalla-bifora.png",
+  "prompt": "Real reference photograph for period architecture restoration. View from a wall walk of grey weathered dressed granite of a south German late-medieval hill fortress, inhabited in early spring of 1945. Main subject a plain Gothic two-light window (a pair of tall narrow pointed lancets within a thick stone surround, with a narrow stone mullion). Picture the whole window in three-quarter view from near sill height, frosty overcast blue skylight at a low angle. Show thickness of splayed reveal, worn bevels, individually jointed lintel stones, lead diamond lights, uneven dark crown glass reflecting an indistinct opposite tower and the sky, hint of unlit fabric curtain behind, sloped worn sill with surface moisture on the nose, small drip stains. Muted limestone and granite tones, wet dull iron, lime mortar, photographically natural contrast, documentary detail. No people, no text, no fantasy, no modern fixtures, no coloured stained glass, no painterly effects.",
+  "usage": "Art direction and proportion study. No generated pixels are shipped in the game.",
+  "bytes": 2284768,
+  "sha256": "b168b034ba887790f848a8fea8385d6042b3b83b8209d9630c279a147aca8fa3"
+}

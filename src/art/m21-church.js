@@ -18,6 +18,7 @@ import { course, dressLoad } from './defensive-loads.js';
 import { lookout } from './m21-posts.js';
 import { Freight, freightFinish } from './freight.js';
 import { appendCases } from './freight-cases.js';
+import { light, radialLight } from './castle-lights.js';
 import { Geo, segBox, localFrame, archY, castleFaces } from './castle-kit.js';
 import { fan, fP, fN, portal, saddle, beam } from './m21-castle.js';
 
@@ -129,6 +130,7 @@ function faces(F, u0, u1, w0, w1) {
 
 /** A pointed (or round-headed) window reveal on face Ff: dark splay, dressed jambs and head, sill; the light listed. */
 function lancet(G, Ff, u, y, w, h, lights, head = 'pointed') {
+  if (castleFaces()) return light(G,Ff,u,y,w,h,{abbey:true,rise:w*(head === 'round' ? .5 : .725)});
   const a = w / 2, spring = y + h, rise = head === 'round' ? a : a * 1.45, N = 8;
   // the reveal (dark), the dressed jambs and voussoirs round it
   for (let k = 0; k < N; k++) {
@@ -254,6 +256,12 @@ export function buildChurch(o) {
   segBox(G, 'ashlar', F, c0, c1, -CH, CH, 0.5, P.choirEave, 0.98);
   const CF = faces(F, c0, c1, -CH, CH);
   for (const side of ['S', 'N']) {
+    if (castleFaces()) {
+      const d=side==='S'?1:-1;
+      light(G,CF[side],d*(c1-.53),3,.71,2.6,{abbey:true,rise:.51,casing:.129});
+      buttress(G,CF[side],d*(c0+.16),.45,P.choirEave-1.4,.3);
+      continue;
+    }
     lancet(G, CF[side], side === 'S' ? (c0 + c1) / 2 : -(c0 + c1) / 2, 3.0, 0.8, 2.6, lights);
     buttress(G, CF[side], side === 'S' ? c0 + 0.45 : -(c0 + 0.45), 0.45, P.choirEave - 1.4, 0.6);
   }
@@ -274,6 +282,8 @@ export function buildChurch(o) {
     // the half-cone roof from the eave ring to the apex on the choir's E gable
     fan(G, 'slate', [p(a0, r + 0.3, P.apseEave - 0.2), p(a1, r + 0.3, P.apseEave - 0.2), [ax, P.choirRidge - 1.1, az]], [nOut(am)[0], 1.2, nOut(am)[2]], 0.95);
     // its corbel table
+    if (castleFaces()) fan(G,'timber',[p(a0,r-.01,P.apseEave-.2),p(a1,r-.01,P.apseEave-.2),
+      p(a1,r+.3,P.apseEave-.2),p(a0,r+.3,P.apseEave-.2)],[0,-1,0],.7);
     if (k % 2 === 0) { const [bx, bz] = F.at(c1 + Math.cos(am) * (r + 0.1), Math.sin(am) * (r + 0.1)); G.box('dressed', bx, P.apseEave - 0.2, bz, 0.18, 0.28, 0.22, Math.atan2(nOut(am)[2], nOut(am)[0]), 0.98); }
   }
   // three round-headed apse windows (E, NE, SE)
@@ -298,20 +308,33 @@ export function buildChurch(o) {
       const mid = (a + b) / 2;
       for (const s of [-1, 1]) {
         const uc = mid + s * 0.62;
+        if (castleFaces()) {
+          const skip=s===-1 && (side==='W' || side==='N') ? .76 : 0;
+          light(G,Ff,uc,bel,.78,1.5,{rise:.39,louvre:true,skip});
+          continue;
+        }
         lancet(G, Ff, uc, bel, 0.78, 1.5, [], 'round');
-        const opening = castleFaces() && s === -1 && (side === 'W' || side === 'N');
-        for (let yy = bel + (opening ? .76 : .2); yy < bel + 1.5; yy += 0.28) segBox(G, 'timber', Ff, uc - 0.38, uc + 0.38, 0.01, 0.04, yy, yy + 0.08, 0.5); // louvres proud of the wall (were -0.2..-0.14, buried)
+        for (let yy = bel + .2; yy < bel + 1.5; yy += 0.28) segBox(G, 'timber', Ff, uc - 0.38, uc + 0.38, 0.01, 0.04, yy, yy + 0.08, 0.5); // louvres proud of the wall (were -0.2..-0.14, buried)
       }
       // (windows z-fight fix: the middle column is 5 mm shorter — its top cap was exactly coplanar with the
       // belfry lancets' jamb tops at bel+1.5, overlapping them on both sides)
       G.cyl('dressed', ...(() => { const [x, z] = Ff.at(mid, 0.12); return [x, bel, z]; })(), 0.13, 0.13, 1.495, 8, 1.0);
     }
     // narrow loops lighting the stair in the lower stages
-    if (side !== 'E' && side !== 'W') { for (const y of [4.0, 8.0]) segBox(G, 'iron', Ff, (a + b) / 2 - 0.08, (a + b) / 2 + 0.08, -0.02, 0.01, y, y + 1.0, 0.1); }
+    if (side !== 'E' && side !== 'W') {
+      for (const y of [4, 8]) {
+        const mid = (a + b) / 2;
+        if (castleFaces()) {
+          // Leave the centre of the north face for the hanging banner.
+          light(G, Ff, mid + (side === 'N' && y === 8 ? 1.05 : 0), y, .16, 1, { loop: true });
+        } else segBox(G, 'iron', Ff, mid - .08, mid + .08, -.02, .01, y, y + 1, .1);
+      }
+    }
   }
   // the W portal with its steps, an oculus over it, the clock below the belfry (W and S)
   portal(G, TF.W, 0, 0.6, { w: 1.7, h: 3.3, steps: P.steps, rise: 0.45 });
-  {
+  if (castleFaces()) light(G,TF.W,0,6.55,.9,.9,{roundel:true,abbey:true,casing:.205});
+  else {
     const Ff = TF.W, seg2 = 16;
     for (let k = 0; k < seg2; k++) {
       const a0 = (k / seg2) * TAU, a1 = ((k + 1) / seg2) * TAU;
@@ -349,7 +372,8 @@ export function buildChurch(o) {
     for (let k = 0; k < 4; k++) {
       const a = F.rot + (k * TAU) / 4, rr = ro * 0.58, yy = y0 + 4.2, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
       G.box('slate', x, yy + 0.35, z, 0.55, 0.7, 0.5, a + Math.PI / 2, 0.9);
-      G.box('iron', x + Math.cos(a) * 0.26, yy + 0.3, z + Math.sin(a) * 0.26, 0.3, 0.42, 0.03, a + Math.PI / 2, 0.12);
+      if (castleFaces()) radialLight(G,x,z,.25,a,yy+.09,.3,.42,{wood:true});
+      else G.box('iron', x + Math.cos(a) * 0.26, yy + 0.3, z + Math.sin(a) * 0.26, 0.3, 0.42, 0.03, a + Math.PI / 2, 0.12);
     }
     G.cyl('iron', cx, y1 - 0.3, cz, 0.05, 0.05, 1.6, 6, 0.45);
     G.cyl('lead', cx, y1 + 0.35, cz, 0.24, 0.24, 0.42, 10, 1.1);
@@ -434,7 +458,7 @@ export function buildChurch(o) {
   void up;
   const g = G.build(`m21:church`, { ground: 0 });
   if (castleFaces()) portalStores(g.getObjectByName('m21:church:paint'), W, R);
-  g.add(leadedLights(lights));
+  if (!castleFaces()) g.add(leadedLights(lights));
   g.name = 'm21:church';
   // (on a terrace: the whole church stands on its level, `y0` m up — in world coordinates like the rest of the castle)
   if (o.y0) g.traverse((n) => { if (n.isMesh) { n.geometry.translate(0, o.y0, 0); n.geometry.computeBoundingSphere(); } });

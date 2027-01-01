@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-01",
+  "job": "f0392749-f531-49a5-b913-e6c2c3ac8306",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "ferrous-lights.png",
+  "prompt": "One realistic documentary photograph. Grazing close inspection of the lower corner of a small rectangular pre-industrial barred window at a stone German castle guardhouse in cold early spring, circa 1945. View from the outside level with its sill from an angle of 52 degrees. Worn grey stone block reveal 18 centimetres deep, worn arris and fine dark rain marks below, thin iron-stained mortar. Real old oak frame, rough wrought iron pintle hinges, latch and thin forged iron grille held by collars. Small rectangular slightly wavy pale leaded clear glass panes, thin leads, rubbed edge grime, faint low cloud highlights with uneven individual pane normals, dark brown recess and a subtle piece of fabric behind the half-transparent window. Soft directional daylight. Natural camera response, no people, no text, no painterly style, no modern features, no neon or saturated colours. Show near corner, lower and side reveals, front of sill and adjoining coursed stone surfaces, no excessive shallow focus.",
+  "usage": "Art direction and proportion study. No generated pixels are shipped in the game.",
+  "bytes": 2173815,
+  "sha256": "bbdabcaea42982e7b274523c75bbdaa0ae1649422b8fa62e212332d5473c3002"
+}
