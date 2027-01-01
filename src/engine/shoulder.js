@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { walkFromKeys } from './key-walk.js';
 import { EYE_POWER, RifleMount } from './rifle-mount.js';
+import { atRaft, raftView } from '../render/eye-raft.js';
 import { inStrike, strikeView } from '../render/eye-strike.js';
 import { cutView, settlingWire } from '../render/eye-shears.js';
 import { CONFIG } from '../config.js';
@@ -377,6 +378,8 @@ export class Shoulder {
         a = this.plant.lower(lens,this,u,a,low,limit);
       } else if (e._cutVis?.hooked || settlingWire(this)) {
         a = cutView(this,lens,u,a,eyeRoom(grid,u.x,(u.y || 0)+.9+lift,u.z,.62));
+      } else if (atRaft(e)) {
+        a = raftView(this,lens,u,a,eyeRoom(grid,u.x,(u.y||0)+.8+lift,u.z,.74));
       } else if (inStrike(this)) {
         a = strikeView(this,lens,u,a,eyeRoom(grid,u.x,lens.y+lift,u.z,.62));
       }

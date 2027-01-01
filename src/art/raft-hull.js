@@ -112,7 +112,7 @@ export function paramPoint(x, y, z) {
   const along = (x - cx) * tx + (y - cy) * ty + (z - cz) * tz;
   const [k, dIn] = chamberOf(s);
   return { tube: true, s, c: [cx, cy, cz], t: [tx, ty, tz], n: [nx, nz], ca: rn * Math.cos(th), sa: rn * Math.sin(th), th, rn, along, k, dIn,
-    ph: Math.sin(x * 12.9898 + z * 78.233) * 43758.5453 % 1 };
+    ph: Math.sin(x*11.7+z*9.8)*.71 };
 }
 
 /**
@@ -133,10 +133,22 @@ const _p = { x: 0, y: 0, z: 0 };
  */
 function deformTube(A, i, S) {
   const R = HULL.R, k = A.k[i];
-  const K = S.fill[k];
+  // A continuous envelope over the bulkheads. The gas can still
+  // arrive in two chambers at different times without tearing a
+  // triangular notch in the outer fabric between them.
+  const at=A.s[i];
+  let K=S.fill[k];
+  if (Math.abs(at-.17)<.058) K=S.fill[0]+(S.fill[1]-S.fill[0])*smooth((at-.112)/.116);
+  if (Math.abs(at-.50)<.058) K=S.fill[1]+(S.fill[2]-S.fill[1])*smooth((at-.442)/.116);
+  if (Math.abs(at-.83)<.058) K=S.fill[2]+(S.fill[0]-S.fill[2])*smooth((at-.772)/.116);
+  // Blend inlet distance too. A discontinuity in the speed of
+  // propagation here formed a fin right through the palm.
+  let d=A.dIn[i];
+  if (Math.abs(at-.17)<.058) d=.768+(.058/.33-.768)*smooth((at-.112)/.116);
+  if (Math.abs(at-.83)<.058) d=.058/.33+(.032/.25-.058/.33)*smooth((at-.772)/.116);
   let q;
-  if (S.front > 0) q = clamp(K * 1.7 - A.dIn[i] * 0.7, 0, 1);
-  else q = K <= 0 ? 0 : K >= 1 ? 1 : Math.pow(K, 1 + 0.6 * Math.sin(Math.PI * A.dIn[i]));
+  if (S.front > 0) q = clamp(K * 1.7 - d * 0.7, 0, 1);
+  else q = K <= 0 ? 0 : K >= 1 ? 1 : Math.pow(K, 1 + 0.6 * Math.sin(Math.PI * d));
   const e = q * q * (3 - 2 * q) * 0.35 + q * 0.65;   // the section rounds out quickly, the last of it slowly
   const bn = q >= 0.999 ? S.bounce : 0;
   const ha = R * (SHEET.wide + (1 - SHEET.wide) * e) * (1 + 0.5 * bn), hb = Math.max(SHEET.thin, R * e) * (1 + bn);
@@ -176,11 +188,11 @@ function foldGather(S) {
   if (S.foldL > 0 && _p.x > hx) {
     const a = Math.PI * S.foldL, dx = _p.x - hx, dy = _p.y - ys;
     _p.x = hx + dx * Math.cos(a) - dy * Math.sin(a);
-    _p.y = ys + dx * Math.sin(a) + dy * Math.cos(a) + SHEET.flap * (1 - Math.cos(a)) / 2;
+    _p.y = ys + dx * (1 - .432*Math.sin(a)) * Math.sin(a) + dy * Math.cos(a) + SHEET.flap * (1 - Math.cos(a)) / 2;
   } else if (S.foldR > 0 && _p.x < -hx) {
     const a = Math.PI * S.foldR, dx = _p.x + hx, dy = _p.y - ys;
     _p.x = -hx + dx * Math.cos(a) + dy * Math.sin(a);
-    _p.y = ys - dx * Math.sin(a) + dy * Math.cos(a) + SHEET.flap * 2 * (1 - Math.cos(a)) / 2;
+    _p.y = ys - dx * (1 - .432*Math.sin(a)) * Math.sin(a) + dy * Math.cos(a) + SHEET.flap * 2 * (1 - Math.cos(a)) / 2;
   }
   if (S.gather > 0) {
     const sg = -S.near, zn = S.near * SHEET.near, w = SHEET.pleat, Lt = 2 * SHEET.near, G = S.gather * Lt;
@@ -420,7 +432,8 @@ export class RaftHull {
       const qLocal = restQ.clone().invert().multiply(qw).multiply(restQ);
       const rest = node.position.clone();
       const flatPos = new THREE.Vector3(side * 0.13, SHEET.y + 0.02 + (side > 0 ? 0 : 0.03), -0.25);
-      this.paddles.push({ name, side, qLocal, rest, flatPos, size, q: new THREE.Quaternion(), off: new THREE.Vector3() });
+      const turn = new THREE.Vector3(0, side, 0).applyQuaternion(restQ.clone().invert());
+      this.paddles.push({ name, side, turn, swing:new THREE.Quaternion(), qLocal, rest, flatPos, size, q: new THREE.Quaternion(), off: new THREE.Vector3() });
     }
     this.on = false;
   }
@@ -456,6 +469,14 @@ export class RaftHull {
       const k = clamp(S.paddle, 0, 1);
       pd.q.identity().slerp(pd.qLocal, 1 - k);
       pd.off.copy(pd.flatPos).sub(pd.rest).multiplyScalar(1 - k);
+      // Pull the near blade inboard as the rowlock folds. Its old
+      // wide arc swept through his calf on a broadside pickup.
+      if (S.drawIn && S.rail * pd.side < 0) {
+        // Feather before the swivel on a diagonal approach.
+        pd.q.premultiply(pd.swing.setFromAxisAngle(pd.turn,(S.feather||0)*.79));
+        pd.off.x+=.452*S.drawIn*S.rail;
+        pd.off.z+=.237*S.drawIn;
+      }
       this.vis.posePart(pd.name, pd.q, pd.off);
       this.vis.showPart(pd.name, S.paddleShow > 0.5);
     }

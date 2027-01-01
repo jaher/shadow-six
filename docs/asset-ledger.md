@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–101 • 26 December 2026 to 1 January 2027
+## Passes 27–102 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1142,6 +1142,22 @@ Open at 136 in both builds, the green selection ring projects onto empty masonry
 | I | — | — | 5/5/5/5/5/4.5/5.5/5.5/—/5/4.5/5.5/5.5/5 |
 | M | 5/6/6/6/5/5/6/6/—/6/6/6/5/6 | 5/6/5.5/5.5/6/5.5/6/6/—/6/6.5/6/5/6 | 5.5/6/5/5/5.5/5/6/5.5/—/6/7/6/—/6 |
 
+### Unfold the boat • pass 102
+
+- **Reference.** In [Dinghy Drill](https://www.awm.gov.au/collection/C189482) watch the cover open, the hand on the fitting and the tube pressing against the body. Compare with the [wrist study](materials/sources/raft-valve.json) at deployment tick 87. A real drill takes much longer. Keep the short game actions, the recorded landings and the simulation clocks.
+- **Construction.** Shape the carrier, webbing, pull handle, coated tube and seams in the world. Let the hull grow under the hand. Crease the skin around the rising front, compress the patch and fit the paddle across the folded length. Use [boat.py](materials/boat.py) for a repeating half metre of rubber with linked reflectance, roughness and normal slopes. The 512 square data texture takes about 341 KiB with block compression and mips, or 1.33 MiB as RGBA8 with mips. Both Higgsfield images stay in the source tree.
+- **Pose.** Keep the harpoon on its original sling. A narrower packet bears against the shoulder blade and seat. Its pitch follows the skin and the two air bottles. Bring the knees apart and leave space for the elbow and the near tube. Use the bed under the boot and the changing waterline to guide the reach. On M02 the old recovery wrist could miss the valve target by 657 mm. Peak left wrist travel per tick over deployment and recovery fell from 284 and 307 mm to 90 and 77 mm. The handoff to the hip is still quick.
+- **Rejected.** Moving the gun opened space but failed the cheek and forearm tests when he drew it from prone. Retain the previous weapon motion. A fixed shoulder mount let the pack cross the hip. Watching the hip pouch beyond the pack edge made the load kick out during a run. Refine the footprint so that the biggest single step relative to the shoulder in that sprint drops from 23 to 5.3 mm. In 1,644 poses each on the base and close rigs the packet and webbing cleared the body and harpoon, including the dive and the transition down to a crawl.
+- **Test.** Reconstruct 11 launches and 14 recoveries at the recorded distances, depths and angles from M01, M02, M03, M13 and M19. Sample the rig at 60 Hz with the same wave clock. At 5,689 samples the tracked contacts clear the overlapping paddle, knee and tube cases from the earlier trials. This test cannot establish contact between every finger and every moving fold. The fixed external view is the control for the changed eye motion. Compare `graphics-proof/unfold/eyes-ship102.jpg`, `step-102.jpg` and `sling-102.jpg` locally.
+- **Keep open.** The right fingers need to close around the handle before lifting and the left hand leaves too soon, especially at recovery tick 198. The triangular folds at 145–180 and the gap under the bracing palm reduce the impression of weight. Check the slung gun against the cap in profile. The side view alone does not establish whether they touch.
+
+[Council](../AGENTS.md#overnight-hyperrealism-council-loop) in rubric order. Compare the real M02 eye and bank views. Dashes indicate untested categories. The movement reviewer used fixed readback timings. Do not compare eye-view draw counts across different views.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| 4fc44812 | 3/4/5/3/5/4/2/2/—/2/2/4/3/3 | 3/4.5/5/3.5/5/4/1.5/1.5/—/2/3/4.5/4/2.5 | 4/4.5/5/3/5/4.5/2/2/—/2.5/3.5/4/—/3 |
+| Trial 39 | 5/6/5/6/5/4/4/3/—/5/7/6/—/5 | 5.5/6.5/5.5/6/5/4.5/6.5/5.5/—/6.5/7/6/7/6.5 | 5/5.5/4.5/5.5/5/4.5/5/4/—/5/6.5/6/—/5 |
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1244,6 +1260,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Paris wall | [Wet iron study](materials/sources/wet-ladder.png) and [prompt](materials/sources/wet-ladder.json). Reference only. | 0 | 975.33 |
 
 ### Shot rotation
+
+102 follows the M02 close valve pull and the M03 folding action from the bank. Inspect the M01, M13 and M19 launch points. Next follow the lift under the bundle, the Spy’s hands at a collar and the view from a moving cab.
 
 101 follows the M16 swimmer and both landings. Check the boot in cold water on M03 and the stowed gun on the M15 ironwork. Next follow the palms, webbing, pull cord and boat skin while unfolding the raft, then inspect the Spy’s uniform pickup and each type of cab.
 

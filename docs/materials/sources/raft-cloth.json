@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "auto",
+  "utc": "2027-01-01",
+  "job": "ab5e5a10-8316-4230-8b8e-46db43b4335f",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "raft-cloth.png",
+  "bytes": 1881848,
+  "sha256": "5d8db16a87ed27c65cbfb193c2c7e54795ba5b66fbfe4db8a7ef12a51d90aa92",
+  "prompt": "A single seamless perfectly tileable photorealistic game material scan in flat orthographic projection, a 500 mm square of an old grey charcoal vulcanised rubber coated woven cotton life raft. Archival 1940s service equipment. Material only. Square albedo/base color PBR texture, neutral even cross-polarised illumination. Mid-dark graphite warm gray with slight faded field olive. Sparse fine pale abraded creasing from years of folding, a few tiny diagonal hairline scuffs worn into the coating, rubbed cloudy graphite, small scattered grains of dried silt, a whisper of canvas threads visible in worn little spots, otherwise quite smooth and unbroken. Made for use up close on a real rubber boat. Even value across tile, pattern continues across all four edges. No large shapes or parts. No specular highlights, lighting, shadows, reflections, perspective, rolls, waves, strong lines, seams, hardware, sky, holes, border, bold marks, large cracks, people, objects, letters, text, symbols, logos, or watermark. Fill the entire image edge to edge.",
+  "use": "Source for boat coating data. docs/materials/boat.py overlaps periodic bands and derives small-scale relief and roughness from the remaining variation. Albedo is a linear monochrome multiplier under the part tint. These are estimates, not measured optical properties."
+}

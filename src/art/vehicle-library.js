@@ -38,6 +38,7 @@ import { fitRoadWheels, wheelDetail } from './road-wheels.js';
 import { vehicleFinish } from './vehicle-finish.js';
 import { armourDamage, armourWreck } from './armour-wreck.js';
 import { fitWreckPanels } from './salvage.js';
+import { dressRaft } from './raft-fabric.js';
 import { raftFloorFix } from './raft-hull.js';
 import { raftPaddleFix } from './paddle.js';
 import { nudgeCoplanar } from './coplanar-nudge.js';
@@ -229,7 +230,7 @@ function clothSides(sc) {
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && CLOTH_MATERIAL.test(m.name || '') && !m.transparent) twoSided(m);
   });
 }
-const SCENE_FIXES = { raft_deployed: (sc) => { raftFloorFix(sc); raftPaddleFix(sc); }, raft_deflated: raftPaddleFix,
+const SCENE_FIXES = { raft_deployed: (sc) => { raftFloorFix(sc); raftPaddleFix(sc); dressRaft(sc); }, raft_deflated: raftPaddleFix,
   opel_blitz_cargo_grey: canvasNear, opel_blitz_cargo_dak: canvasNear, opel_blitz_cargo_winter: canvasNear };
 
 /** LOD scene (shared; instances clone it). Missing LODs (LOD1 is not shipped) resolve to null. */
