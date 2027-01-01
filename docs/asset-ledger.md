@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–109 • 26 December 2026 to 1 January 2027
+## Passes 27–110 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1308,6 +1308,51 @@ DGX1 warmed frame and pixel readback. Each side is the median of 19 renders on L
 | --- | --- | --- | --- |
 | Control | 2/2/4/2/5/2/—/2/—/2/4/3/—/2 | 3/4/4.5/3/5/4/—/2/—/3/4.5/4/—/3 | 2/3/4/2/4/3/—/2/—/2/4/2/—/2 |
 | Fitted | 5/6/5/6/6/5/—/6/—/6/8/6/7/6 | 5.5/6.5/5/6/6/4/—/6/—/6/6/6/6/6 | 5.5/6/5/6/5.5/5/—/6/—/5.5/6/6/6/6 |
+
+### Paris street defences • pass 110
+
+**Improved.** M15 has its own construction route, independent of the 70 field positions above. The new layout covers ten street barriers with two returns and two steel obstacles apiece, headquarters, the parvis and eight smaller posts. The rendering changes leave the collision table, interaction targets and solutions in place.
+
+1. Compare the original ochre blocks at avenue level, beside the cart and through the Spy’s eyes. The back of the headquarters stack hung about 17 cm above its bed. At the garden, the centre of a tree passed through the cases.
+2. Use [the sack profile](materials/sources/field-earthworks.json), [jute](materials/sources/field-jute.json), [barrier fittings](materials/sources/steel-perimeter.json) and [worn steel](materials/sources/steel.json) from the Higgsfield library. Existing jute maps total 407,004 bytes. The shared [steel and oxide set](materials/picket_iron.py) totals 94,286 bytes. No new art download or generation. This pass spent 0 credits.
+3. Lay 450 sacks in 19 spatial groups. Stagger the joints around a bend. Lower courses carry more width. Skew the short pairs at each foot independently of the continuous four-course returns. Pressure shading crosses the visible inlay. The cloth and iron respond to daylight on the street.
+4. Give each lifting arm two steel cheeks and an axle. Use rolled I-sections, paired plates and bolt heads for the obstacles. Replace the stretched crossing marks underfoot with domed studs on the carriageway. A shaft can no longer end above its own foot.
+5. Reject the first Iéna placement. The height query picked up the stone pier and left a 90 mm gap. Seat the base on the gravel slab at 72 mm with the contact shading above the translucent inlay at 88 mm. Recheck the square, market and monument against the solid stone behind the image layer.
+6. Check 1,339 vertices per sack using WebGL transform feedback. All 123 ground bags reach the opaque surface. All 327 upper sacks meet the layer below at sampled vertices within 26 mm horizontally. The largest local overlaps are 40 mm at the base and 32 mm at a compressed joint. No edges crossed the steel obstacle triangles. The contact test cannot detect every pinhole.
+7. Reject a plate overhanging the Champs-Élysées curb by 134 mm and another straddling a 178 mm step on the Tuileries approach. Move the feet off the kerbs, mitre the lower ends and seat the plates independently. The sampled rim points of all 60 plates now bed into the pavement by 1–12 mm.
+8. Revisit the same viewpoints through tactical, shoulder, first person, an eye pan and the two steps out. The first-person pan used staged starting positions in clear cells. DGX1 Chromium Low took 26.82 s to reach the map in the fixed-camera control and 26.14 s in the revision. Firefox Low took 29.44 s and 29.53 s. These are individual loads with warmup enabled. All 569 view pairs matched camera transforms. Response lengths matched 1,968 unique assets (207,981,604 bytes across four maps). The 156 timed pairs had a median change of +0.20 ms, 25 fewer calls, 104,258 more triangles and 1 MiB less estimated texture memory.
+
+| Paris · DGX1 | Angles | ms | FPS* | Draws | M triangles | Est. MiB |
+| --- | ---: | --- | --- | --- | --- | --- |
+| Low, fixed | 56 | 19.35 → 18.85 | 51.7 → 53.1 | 902.5 → 895.5 | 2.88 → 3.00 | 650.5 → 650 |
+| Low, zoom stops | 12 | 24.10 → 25.10 | 41.5 → 39.8 | 1,491 → 1,477 | 3.94 → 4.03 | 595 → 594 |
+| Firefox Low | 20 | 28.50 → 29.00 | 35.1 → 34.5 | 997.5 → 968 | 3.30 → 3.39 | 649 → 648 |
+| Fold layout | 20 | 16.70 → 19.45 | 59.9 → 51.4 | 660 → 647 | 2.67 → 2.75 | 597 → 596 |
+| Fold, reverse order | 20 | 16.85 → 17.50 | 59.3 → 57.1 | 660 → 647 | 2.67 → 2.75 | 597 → 596 |
+| Medium | 8 | 21.55 → 21.90 | 46.4 → 45.7 | 693.5 → 668.5 | 2.45 → 2.52 | 673 → 672 |
+| High | 8 | 26.95 → 25.25 | 37.1 → 39.6 | 1,086.5 → 1,048.5 | 3.56 → 3.70 | 720 |
+
+\* Estimated throughput is the reciprocal of the median render time. Each angle uses the median of timed frames with a synchronous pixel read. Draws, triangles and estimated texture memory are medians over those angles. The 884 × 734 Fold layout ran on DGX1. Physical phone performance remains unmeasured. Both Fold comparisons were slower. A separate test interleaved the revision with one component hidden at a time on each frame. Across the same 20 angles omitting the 614 studs (one draw, 49,120 triangles) changed the paired median by +0.025 ms. Omitting the steel saved 0.05 ms and the canvas saved 0.10 ms. Those small individual differences do not account for the full spread between runs. The cart and close street views remain expensive.
+
+Council, in guide order. A dash denotes unobserved evidence. Readability is the basis of the gameplay scores.
+
+| Stage | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| Control | 2/3/4/2/5/—/—/2/—/3/5/4/4/3 | 3/4/5/2/5/—/—/2/—/3/4/4/4/3 | 2/3/4/2/4/—/—/2/—/2/4/2/3/2 |
+| Curb rejected | 5/6/5/6/6/—/—/5/—/6/7/6/4/6 | 5.5/6/5.5/6/6/—/—/6.5/—/6/5.5/6/4/6 | 5/6/5/6/5/—/—/5/—/5/5/6/3/5 |
+| Seated | 5/6/5/6/6/—/—/6/—/6/7/6/4/6 | 5.5/6/5.5/6/6/—/5.5/7/—/6/6/6/4.5/6 | 5/6/5/6/5/—/—/6/—/5/5/6/3/5 |
+
+**Open.** Stains and some dark seam tones repeat. A few top sacks look overfilled. The barrier has no weld bead. Both recordings show the pistol appearing through the middle of the pan. Cart planks, wheel rims, road covers and the turf boundary at the monument still look synthetic. Several fixed inspection angles enter the cart or the stone wall. A probe inside the old Louvre obstacle sees only its brown surface. Keep these alongside the usable reverse views. See local `graphics-proof/checkpoint/` for the camera log, `shoes.jpg`, `reference.jpg` and the before and after folders. The control rotation includes M01, M02 and M08.
+
+**Remaining routes in the inventory**
+
+| Class | What to check next |
+| --- | --- |
+| Bags and bales | Castle range, occupation positions and church, E02 deck and landings, medina carts, covered stores, salt, dock cargo and imported fortifications. |
+| Weapons and transport | M08 and M10 grade, Marine raft fold, explosion trails and smoke, then back-carried harpoon. Compare transition frames and the close hand view. |
+| First person | M05 and E07 cable cabins, M03, E05 and M11 interiors, vehicle seats, boarding, landing, uniforms, drags, ladders, controls, weapons and kit. |
+| Net fences | Check the [setting inventory](materials/fence-settings.tsv), mesh, ties, outriggers, gates, field wire, pens and camouflage. Retain the timber used by civilian sites. |
+| Munitions | Extend the [freight review](materials/freight.md) beyond closed cases to the gun pits, belt boxes, supply drops, gun platforms, vehicle stowage and open cases. The M02 platform, M21 towed gun and imported 88 mm positions need clearance checks. |
 
 ### Open field reviews • 29 December
 

@@ -151,9 +151,11 @@ export function parisFreight(world) {
   // inside the carriageway. At the park, stand three cases on one side
   // of the raised curb instead of bridging the lawn and promenade.
   function post(parent, x, z, turn, site) {
-    const c = Math.cos(turn), s = Math.sin(turn), u = site==='lawn' ? .54 : 0;
-    const w = site==='kerb' ? 0 : site==='parvis' ? -.2 : -.27;
-    const kind = site==='kerb' ? 'watch' : site;
+    // The lawn tree is at (190.5,118), within half a metre of the old
+    // case centres. Shift the full stack onto the turf beside the trunk.
+    const c = Math.cos(turn), s = Math.sin(turn), u = site==='lawn' ? 1.51 : 0;
+    const w = site==='kerb' ? 0 : site==='parvis' ? -.2 : site==='lawn' ? .12 : -.27;
+    const kind = site==='lawn' || site==='parvis' ? site : 'watch';
     parent.add(place(kind, x+c*u-s*w, z+s*u+c*w, -turn));
   }
   return {add, frame, dispose, post, ground};

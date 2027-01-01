@@ -58,7 +58,13 @@ export function layCourse(mesh, { n, courses, pitch, radius = 0, seed = 0, trenc
   // before fitting the cloth. Frustum culling uses the expanded sphere.
   mesh.computeBoundingBox();
   setGameplayGeometry(g, mesh.geometry);
-  for (const [name, data] of Object.entries({ bed, form, press, twist })) {
+  return bindCanvas(mesh, g, { bed, form, press, twist }, Math.max(0.35, pitch * 0.65));
+}
+
+// The cut is shared by cover and purely decorative loads. Keep the
+// latter out of geometry probes. Only cover registers an authored hull.
+function bindCanvas(mesh, g, fields, margin) {
+  for (const [name, data] of Object.entries(fields)) {
     g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(data), 4));
   }
   mesh.geometry = g;
@@ -66,10 +72,26 @@ export function layCourse(mesh, { n, courses, pitch, radius = 0, seed = 0, trenc
   mesh.userData.aoMaterial = occlusionCloth();
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.computeBoundingSphere();
-  mesh.boundingSphere.radius += Math.max(0.35, pitch * 0.65);
+  mesh.boundingSphere.radius += margin;
   mesh.onBeforeRender = focus;
   mesh.onBeforeShadow = shadow;
   return mesh;
+}
+
+/** Non-blocking dressings. The translation is the centre of the local
+ * tangent frame. layCanvas curves each end to meet the next section. */
+export function looseCanvas(bags, theater) {
+  const g = cutCanvas();
+  const mesh = new THREE.InstancedMesh(g, fieldCloth(theater), bags.length);
+  const fields = { bed: [], form: [], press: [], twist: [] };
+  const matrix = new THREE.Matrix4();
+  bags.forEach((b, i) => {
+    mesh.setMatrixAt(i, matrix.makeTranslation(b.x, b.y, b.z));
+    for (const key of Object.keys(fields)) fields[key].push(...b[key]);
+  });
+  mesh.userData.clip = mesh.userData.surface = false;
+  mesh.raycast = () => {};
+  return bindCanvas(mesh, g, fields, 0.42);
 }
 
 function choose(g, n) {
@@ -184,7 +206,7 @@ vec3 layCanvas(vec3 p, inout vec3 N, vec4 seam, float detail) {
   float a = 1.-t*t*.5;
   float b = t*(1.-t*t/6.);
   vec2 v = vec2(x*(1.-t*t/6.)-z*b,z*a+x*t*.5);
-  float s = bed.w+x*(1.+.0175*bed.z*press.x/(press.y-press.x));
+  float s = bed.w+x*(1.+.0175*abs(bed.z)*press.x/(press.y-press.x));
   float bottom = press.x==0. ? 0. : bearing(form.z,s,z);
   float top = bearing(form.z+1.91,s,z);
   float load = mix(press.x,press.y,upper);

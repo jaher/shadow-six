@@ -43,6 +43,7 @@ import { mountSeine, settleSeine } from './m15-landing.js';
 import { QUAY_CHAINS, QUAY_GAPS, QUAY_PARAPET_HW, quayBlocks, quayOffset } from './m15-quays.js';
 import { PARIS_VEHICLE_PLACEMENTS } from './m15-cars.js';
 import { parisFreight } from './freight-paris.js';
+import { checkpoints, crossingStuds, parisDefences, watchPosts } from './paris-defences.js';
 import { parkedCars } from './parked-cars.js';
 import { seineLaunch } from './seine-launch.js';
 import { seatParisCar } from './paris-deck-parking.js';
@@ -5261,33 +5262,6 @@ function buildParisGroundDressing(world) {
 }
 
 // ================================================================== 1940s PARIS STREET DETAIL (Crossings, Markings, Lamps, Bollards, Drains & Manholes!)
-/** Procedural 512×256 authentic 1940s Parisian "Passage Clouté" pedestrian crossing (ONLY twin rows of domed steel/brass studs — ZERO modern white stripes!). */
-function makeParisCrossingTexture() {
-  if (!HAS_DOM) return null;
-  const W = 512, H = 256;
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d');
-  g.clearRect(0, 0, W, H);
-  // Real 1940s Paris "Passages Cloutés": ONLY two parallel rows of gleaming domed steel/brass road studs ("clous")
-  // hammered directly into the granite cobbles — NO modern painted zebra stripes!
-  for (const rowY of [48, H - 48]) {
-    for (let x = 24; x < W - 20; x += 38) {
-      g.fillStyle = 'rgba(18,16,14,0.52)';
-      g.beginPath(); g.arc(x, rowY, 10.5, 0, Math.PI * 2); g.fill();
-      const sg = g.createRadialGradient(x - 2, rowY - 2, 1, x, rowY, 8.5);
-      sg.addColorStop(0, '#eee4c8');
-      sg.addColorStop(0.55, '#b2aa96');
-      sg.addColorStop(1, '#545048');
-      g.fillStyle = sg;
-      g.beginPath(); g.arc(x, rowY, 8.5, 0, Math.PI * 2); g.fill();
-    }
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-
 /** Procedural 256×256 faded 1940s white dashed asphalt centerline + subtle twin wheel-track grime wear. */
 function makeRoadMarkingTexture() {
   if (!HAS_DOM) return null;
@@ -5347,13 +5321,6 @@ function buildParisStreetDetail(world, parking) {
   const dummy = new THREE.Object3D();
 
   // --- 1. PARISIAN "PASSAGES CLOUTÉS" PEDESTRIAN CROSSINGS (at major boulevard intersections & bridgeheads) ---
-  const crossGeo = new THREE.PlaneGeometry(1, 1);
-  crossGeo.rotateX(-Math.PI / 2);
-  const crossMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, map: makeParisCrossingTexture(), transparent: true, opacity: 0.92,
-    roughness: 0.58, metalness: 0.25, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2.0, polygonOffsetUnits: -5,
-    name: 'paris:crossing_cloute',
-  });
   // [cx, cz, widthAcrossRoad, depthAlongRoad, rotY (0 = crossing runs along X across a N-S road)]
   const crossings = [
     // Place de l'Étoile radiating avenue mouths (strictly outside r=20.5 plaza curb -> ZERO overlap!)
@@ -5392,18 +5359,8 @@ function buildParisStreetDetail(world, parking) {
     [162, 144, 5.4, 2.6, Math.atan2(60, 4) + Math.PI / 2],
     [205, 142, 5.4, 2.6, Math.atan2(62, 2) + Math.PI / 2],
   ];
-  const imCross = new THREE.InstancedMesh(crossGeo, crossMat, crossings.length);
-  imCross.receiveShadow = true;
-  imCross.renderOrder = 4;
-  crossings.forEach(([cx, cz, cw, cd, ry], i) => {
-    dummy.position.set(cx, 0.080, cz);
-    dummy.rotation.set(0, -ry, 0);
-    dummy.scale.set(cw, 1, cd);
-    dummy.updateMatrix();
-    imCross.setMatrixAt(i, dummy.matrix);
-  });
-  imCross.instanceMatrix.needsUpdate = true;
-  g.add(imCross);
+  const studs = crossingStuds(world, crossings);
+  if (studs) g.add(studs);
 
   // --- 2. 1940–44 OCCUPIED PARIS: SUBTLE DUAL TIRE-TRACK WEAR ON WIDE MACADAM BOULEVARDS (ZERO modern painted white stripes!) ---
   {
@@ -5669,7 +5626,6 @@ async function buildParisLivingCity(world, parking, garden, parked) {
   const greenIronMat = parisMaterial('paris_green');
   const woodOakMat   = parisMaterial('wood_oak');
   const goldMat      = parisMaterial('dome_gold');
-  const sandbagMat   = parisMaterial('plaster_ochre');
   const awningRed    = parisMaterial('awning_red_stripe');
   const awningGreen  = parisMaterial('awning_green_stripe');
   const awningBlue   = parisMaterial('awning_blue_stripe');
@@ -6938,34 +6894,13 @@ async function buildParisLivingCity(world, parking, garden, parked) {
   // --- 7. ZERO STRAY BICYCLES (removed completely per Round 10 polish — clean Parisian sidewalks & Morris columns!) ---
 
   // --- 8. GERMAN OCCUPATION SANDBAG CHECKPOINTS, STRIPED DROP-ARM BARRIERS (SCHLAGBÄUME) & CZECH HEDGEHOGS ---
-  const checkpoints = [
-    [67.56, 170.91, 0.58], // Pont d'Iéna Left Bank approach (canal-edges: its W bunker sat in the quay parapet)
-    [111.83, 96.99, -0.26], // Pont de l'Alma Right Bank approach (canal-edges: 2.6 m N, its S bunker stood in the bridge's abutment)
-    [179.5, 115.5, -0.06], // Pont Alexandre III Esplanade approach
-    [200.42, 85.18, 0.14], // Quai des Tuileries west of Place de la Concorde (canal-edges: its S bunker sat on the quay parapet)
-    [144.0, 58.0,  0.23],  // Champs-Élysées / Ave Montaigne checkpoint
-    [290.0, 75.5,  0.14],  // Rue de Rivoli east of Hôtel Meurice Kommandantur!
-    [334.0, 82.8,  0.30],  // Rue de Rivoli north of Palais du Louvre!
-    [318.0, 58.2,  0.22],  // Ave Friedland / Boulevard Haussmann Wehrmacht checkpoint!
-    [354.0, 90.0,  0.34],  // Rue de Rivoli east of Louvre
-    [82.0,  43.0,  0.23],  // Place de l'Étoile Champs-Élysées mouth
-  ];
-  for (const [cx, cz, ry] of checkpoints) {
+  const freight = parisFreight(world);
+  const defences = parisDefences(world._m15BridgeDecks, freight.ground);
+  for (const [cx, cz, ry, site] of checkpoints) {
     const cg = new THREE.Group();
-    cg.position.set(cx, 0.04, cz);
+    cg.position.set(cx, defences.checkpoint(cx, cz, ry, site) - 0.009, cz);
     cg.rotation.y = -ry;
-    // Left & right sandbag bunker arcs + sentry post box
-    for (const sz of [-3.4, 3.4]) {
-      for (let k = 0; k < 4; k++) {
-        // (z-fighting fix 12-05: the bags overlap with their long faces in one plane: every other one ZF_STEP behind)
-        const sb = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.38, 0.48 - (k % 2) * 2 * ZF_STEP), sandbagMat);
-        sb.position.set(-0.6 + k * 0.42, 0.20 + (k % 2) * 0.30, sz);
-        sb.castShadow = true; cg.add(sb);
-      }
-    }
-    // Red-and-white striped Wehrmacht drop-arm barrier (Schlagbaum) pivoted open at 32° so vehicles/roads read alive!
-    const pivot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.15, 0.32), darkIronMat);
-    pivot.position.set(0, 0.58, -3.2); pivot.castShadow = true; cg.add(pivot);
+    // The pin is at 1.011 m above the stone, between the paired cheeks.
     const armGrp = new THREE.Group();
     armGrp.position.set(0, 1.02, -3.2);
     armGrp.rotation.x = -0.35; // raised slightly at angle
@@ -6975,35 +6910,6 @@ async function buildParisLivingCity(world, parking, garden, parked) {
       seg.castShadow = true; armGrp.add(seg);
     }
     cg.add(armGrp);
-    // Grounded weathered-steel Czech hedgehog anti-tank obstacle flanking each side (bolted steel gusset + foot pads + sandbags — never a floating black X!)
-    const hedgeSteelMat = new THREE.MeshStandardMaterial({ color: 0x625d56, roughness: 0.54, metalness: 0.62, name: 'paris:hedgehog_steel' });
-    // (z-fighting fix 12-05: 2 × ZF_STEP taller than it was: its top lay in the plane of a Morris column's base ring at
-    // the Louvre checkpoint, which stands into one of the hedgehogs)
-    const hedgeGussetGeo = new THREE.BoxGeometry(0.28, 0.28 + 2 * ZF_STEP, 0.28);
-    const hedgeFootGeo   = new THREE.BoxGeometry(0.24, 0.05, 0.24);
-    for (const sz of [-2.4, 2.4]) {
-      const hg = new THREE.Group();
-      hg.position.set(1.1, 0.0, sz);
-      for (const rot of [[0.62, 0, 0.52], [-0.62, 0.52, 0], [0, -0.62, -0.52]]) {
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.48, 0.11), hedgeSteelMat);
-        beam.position.set(0, 0.54, 0);
-        beam.rotation.set(...rot);
-        beam.castShadow = true; beam.receiveShadow = true;
-        hg.add(beam);
-      }
-      const gus = new THREE.Mesh(hedgeGussetGeo, hedgeSteelMat);
-      gus.position.set(0, 0.54, 0); gus.castShadow = true; hg.add(gus);
-      for (const [fx, fz] of [[-0.36, -0.34], [0.38, -0.30], [0.02, 0.40]]) {
-        const foot = new THREE.Mesh(hedgeFootGeo, hedgeSteelMat);
-        foot.position.set(fx, 0.025, fz); foot.castShadow = true; foot.receiveShadow = true; hg.add(foot);
-      }
-      // Flanking stacked sandbags anchoring the anti-tank obstacle to the pavement
-      for (const [bx, by, bz, br] of [[-0.45, 0.10, 0.12, 0.25], [-0.42, 0.24, 0.08, -0.15]]) {
-        const sb = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.16, 0.30), sandbagMat);
-        sb.position.set(bx, by, bz); sb.rotation.y = br; sb.castShadow = true; sb.receiveShadow = true; hg.add(sb);
-      }
-      cg.add(hg);
-    }
     g.add(cg);
   }
 
@@ -7059,7 +6965,7 @@ async function buildParisLivingCity(world, parking, garden, parked) {
 
   // --- 9b. OCCUPIED GROSS-PARIS KOMMANDANTUR COURTYARD (Hôtel Meurice Motor Yard: Sentry Box, Sandbags, Munitions Crates & Hedgehogs!) ---
   const hqPropColliders = [];
-  const freight = parisFreight(world), beforeFreight = world.nearDressing;
+  const beforeFreight = world.nearDressing;
   addVehicleReleaser(freight.dispose);
   world.nearDressing = (camera, time, dt) => {
     beforeFreight?.(camera,time,dt);
@@ -7115,14 +7021,7 @@ async function buildParisLivingCity(world, parking, garden, parked) {
     g.add(cg);
     hqPropColliders.push([264.4, 79.4, 1.15]);
     // Sandbag defensive post beside central partition wall (clear of Spy x=261 lane & e8 z=86.2!)
-    const sbG = new THREE.Group();
-    sbG.position.set(259.2, 0.18, 82.0);
-    for (let k = 0; k < 4; k++) {
-      // (z-fighting fix 12-05: overlapping bags with their side faces in one plane: every other one ZF_STEP inside)
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.68 - (k % 2) * 2 * ZF_STEP, 0.34, 0.44), sandbagMat);
-      b.position.set(0, 0.18 + (k % 2) * 0.28, -0.55 + k * 0.36); b.castShadow = true; sbG.add(b);
-    }
-    g.add(sbG);
+    defences.partition();
     hqPropColliders.push([259.2, 82.0, 0.68]);
     // Round 22 Kommandantur courtyard military dressing (shot 09 — fills bare gravel courtyard cleanly clear of Spy x=261 lane, e8 z=86.2 & e9!)
     freight.add(g, hqPropColliders, 'ammo');
@@ -7142,21 +7041,8 @@ async function buildParisLivingCity(world, parking, garden, parked) {
   }
   // Parvis Notre-Dame Wehrmacht sandbag watch-post & supply crates (clear of Kremer 392.5,139..146.5 & Sniper!)
   {
-    const npG = new THREE.Group();
-    npG.position.set(383.2, freight.ground(383.2, 136.5) - .01, 136.5);
-    npG.rotation.y = -0.28;
-    for (let k = 0; k < 5; k++) {
-      const a = (k - 2) * 0.38;
-      // (z-fighting fix 12-05: neighbouring bags of a course overlap with their tops in one plane: every other one's
-      // top ZF_STEP lower, its bottom where it was)
-      const dr = (k % 2) * ZF_STEP;
-      const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34 - dr, 0.42), sandbagMat);
-      b1.position.set(Math.sin(a) * 1.15, 0.18 - dr * 0.5, Math.cos(a) * 1.15); b1.rotation.y = a; b1.castShadow = true; npG.add(b1);
-      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34 - dr, 0.42), sandbagMat);
-      b2.position.set(Math.sin(a) * 1.15, 0.50 - dr * 0.5, Math.cos(a) * 1.15); b2.rotation.y = a + 0.08; b2.castShadow = true; npG.add(b2);
-    }
+    defences.watch(383.2, 136.5, .28, 'parvis');
     freight.post(g, 383.2, 136.5, .28, 'parvis');
-    g.add(npG);
     hqPropColliders.push([383.2, 136.5, 1.25]);
   }
 
@@ -7542,32 +7428,11 @@ async function buildParisLivingCity(world, parking, garden, parked) {
   }
 
   // Additional open-square sandbag watch-posts & supply crate clusters (Concorde NW, Invalides, Louvre Forecourt, Champ de Mars)
-  const sandG  = new THREE.BoxGeometry(0.86, 0.36, 0.46);
-  const sandGLow = new THREE.BoxGeometry(0.86, 0.36 - ZF_STEP, 0.46);   // (every other bag of a course: see below)
-  for (const [sx, sz, ry, site='watch'] of [
-    [204.0, 65.0, 0.35, 'kerb'], [233, 84, -0.2], [176, 166, 0.05], [190, 118, 0.05, 'lawn'],
-    [295.0, 99.5, 0.2], [348.5, 105.0, 0.25], [44, 160, 0.55], [122, 206, 0.56],
-  ]) {
-    const nest = new THREE.Group();
-    nest.position.set(sx, 0, sz);
-    nest.rotation.y = -ry;
-    for (let k = 0; k < 5; k++) {
-      const a = (k - 2) * 0.38;
-      // (z-fighting fix 12-05: neighbouring bags of a course overlap with their tops in one plane: every other one's
-      // top ZF_STEP lower, its bottom where it was)
-      const dr = (k % 2) * ZF_STEP;
-      // Match each course to its own paving or lawn.
-      const base = freight.ground(sx + Math.sin(a-ry)*1.45, sz + Math.cos(a-ry)*1.45);
-      const b1 = new THREE.Mesh(dr ? sandGLow : sandG, sandbagMat);
-      b1.position.set(Math.sin(a) * 1.45, base + 0.18 - dr * 0.5, Math.cos(a) * 1.45);
-      b1.rotation.y = a; b1.castShadow = true; nest.add(b1);
-      const b2 = new THREE.Mesh(dr ? sandGLow : sandG, sandbagMat);
-      b2.position.set(Math.sin(a) * 1.45, base + 0.52 - dr * 0.5, Math.cos(a) * 1.45);
-      b2.rotation.y = a + 0.08; b2.castShadow = true; nest.add(b2);
-    }
+  for (const [sx, sz, ry, site] of watchPosts) {
+    defences.watch(sx, sz, ry, site);
     freight.post(g, sx, sz, ry, site);
-    g.add(nest);
   }
+  defences.finish(g);
 
   // 8 Additional Wallace Fountains across Champ de Mars, Invalides, Concorde, Champs-Élysées, Marais, 7th Arr. & Square du Bac
   const wallacePts = [
@@ -7815,7 +7680,7 @@ async function buildParisLivingCity(world, parking, garden, parked) {
   garden.bouquets();
   batchStreetBoxes(g, [
     ...bookMatSets, openBookMat, bookMatSets[0][2], stallClothMat, bouqBoxMat, etoileBenchWood,
-    stoneCurbMat, greenIronMat, darkIronMat, woodOakMat, sandbagMat, redStripeMat, whiteMat,
+    stoneCurbMat, greenIronMat, darkIronMat, woodOakMat, redStripeMat, whiteMat,
   ]);
   world.scene.add(g);
   world._m15LivingCity = g;
