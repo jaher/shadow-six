@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–105 • 26 December 2026 to 1 January 2027
+## Passes 27–106 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1210,6 +1210,22 @@ Open at 136 in both builds, the green selection ring projects onto empty masonry
 - **Next inspection.** T062 and T145 show a gap at the thumb on Fold. The handover still disappears behind the trousers momentarily at T117. At T260 the new grip keeps the palm out of the crown, but the light shirt fills the frame. Check the kit visor against the tunic at T062 and the sleeve swap at T225–234. The last review used M03 and included timing evidence for Direction only.
 - **Frame cost.** DGX1 Firefox Low at 1536 × 864. Median of 21 repeated renders per hold, including a synchronous pixel read. At T034, 9 → 12 ms, 375 → 410 calls, 1.80 → 2.01 M triangles. T134 took 9 → 13 ms, T225 took 11 → 6 ms. Different gaze changes culling. Tracked texture allocations rose from 248 to 249 MiB. At 884 × 734 with touch in Chromium, T034 took 7 → 9.2 ms and T225 took 7.3 → 5.6 ms, 243 → 244 MiB. Test a physical phone separately.
 
+### The Marine carries the folded boat • pass 106
+
+- **Check the bearing points.** The two compression bands in the original tied the roll to itself. In the side view the whole load floated above the Marine. The new padding bears on the upper back and the hip. A separate sling crosses the left shoulder. The web comes off before the turn past the ear. Release the fitted geometry on replay and remeasure after changing suit or portrait mesh.
+- **Construction.** Compare [L straps](https://hatchfive.wordpress.com/2020/06/25/37-pattern-l-straps/) and the [economy pack](https://hatchfive.wordpress.com/2022/09/13/economy-37-pattern-pack/) for where webbing takes a load. The [Higgsfield study](materials/sources/raft-brace.json) shows cotton tension and creases on folded rubber. This carrier is an interpretation. Shape the returns separately, compress the edges under the bands, leave a recess under the handle for the thumb and use the existing dinghy and fibre maps. The 1,901,614-byte reference stays in docs. Zero credits charged. Balance 975.33 before and after.
+- **Counterexamples.** A rigid cushion stretched its weave down the sides. A second sling rode onto the neck, then caught the moving forearm when shifted outboard. One wide flat sling left its outer edge up to 15 mm above the idle shoulder. Use the slope across the shoulder and seat the end at a contact point. The outside reading fell to 3.6 mm in the same pose. During prone aim one edge can still stand clear, with the nearest part of the end up to 6.7 mm from the suit.
+- **Scope.** M02 and M04 issue a folded boat. Also inspect the Marine with a recovered load in M03, M13 and M19 using isolated inventory fixtures. Compare the original roll, lower edge and grip at the bank and use tactical, over-shoulder and low side views. The first-person hand follows the same carrying loop. Carry, deployment and recovery retain the original commands and clock.
+- **Measurements.** Across 658 sampled poses at each of two detail levels, the nearest pad samples were within 4.6 mm of the upper back and 6.1 mm of the hip. No body or harpoon hits in those sweeps or the 582 half-tick samples at launch and recovery. A first diagnostic compared one level's vertices with the other's indices. Use the active mesh for both. The median CPU pose cost on the two near rigs fell from 1.41–1.44 ms with generic normal rebuilding to 0.65–0.67 ms using surface tangents and shared triangle filtering. The base game did less work. M04 Low in DGX1 Chromium at 1536 × 864 took 15.0 → 15.9 ms across the three repeated shoulder holds. Texture estimate held at 316 MiB. The locked side detail at T027 adds two calls and about 27,300 submitted triangles. Time includes a blocking pixel read.
+- **Still open.** The pad is stiff in profile. In M04 fir branches screen the natural camera. Keep that view in the evidence. At M03 T072 the Marine rises with little visible hand or knee support. Return to this during the ground contact audit.
+
+[Council](../AGENTS.md#overnight-hyperrealism-council-loop) on M13, M03 and M02/M04 respectively. Movement and Direction assessed the single sling before the final tilt adjustment. Graphics also saw the corrected M04 strap. Only Direction assessed frame cost. A dash marks missing evidence.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| Pass 105 | 3/4/5/3/5/4/—/2/—/3/6/5/—/4 | 3.5/4.5/5/3.5/5/4/3/2/—/3/5/4.5/—/3.5 | 3/4/4/3/4/4/—/2/—/2/4/3/—/3 |
+| Single sling | 5/6/5/6/5/4/—/5/—/5/6/6/—/6 | 4.5/5.5/5/5.5/5/4/4.5/5/—/5/5/5.5/—/5 | 4.5/5/4/5.5/4/4/—/4.5/—/4.5/4/5/5.5/5 |
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1313,6 +1329,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Spy uniform | [Clothesline reference](materials/sources/linen.png) and [prompt](materials/sources/linen.json). Reuse the coat fibre source for the cloth atlas. | 0 | 975.33 |
 
 ### Shot rotation
+
+106 checks the folded boat, shoulder support and carrying loop on M02 and M04, the M03 bank and swim, M13 Fold and M19. Next compare interior views in moving vehicles, including the driver's sightline and the hands.
 
 105 compares the pegs, pocket relief, two-sided wool and cap in M03, the M16 balcony, the M21 line and the kit action. Check the other five settings at the same beats. Next follow the folded boat at the straps, then check the steering wheel, cab glass and canal launch.
 

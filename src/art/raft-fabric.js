@@ -50,12 +50,24 @@ const sample = /* glsl */ `
   // Distance to a ring is V-shaped. Interpolating distances over
   // triangles that straddle its centre makes a broken sawtooth.
   float z=abs(p.z);
-  float seam=tubeRest.w<0.?abs(z-.143):min(abs(z-.44),abs(z-.94));
+  // On the folded boat, the webbing lies ACROSS the creases.
+  float seam=tubeRest.w<0.?abs(abs(p.x)-.150):min(abs(z-.44),abs(z-.94));
   float band = (1.-smoothstep(.020,.025+px,seam))*fine;
   float lip = (1.-smoothstep(.0002,.0018+px,abs(seam-.019)))*fine;
   float rub = 1.+.108*worn + (fabric.b-.5)*3.25;
   diffuseColor.rgb *= max(.37,rub)*mix(vec3(1.),vec3(.66,.70,.65),band);
   diffuseColor.rgb += vec3(.033,.027,.021)*lip;
+  // Two vulcanised lap joints, one narrower so they read differently
+  // at the tucked end. At a distance only the broad wear remains.
+  if(tubeRest.w<0.){
+    float cut=min(abs(p.x-.198-.0025*sin(32.*p.z)),abs(p.x+.186+.004*sin(p.z*26.)));
+    float ridge=abs(cut-.0065);
+    float edge=(1.-smoothstep(.0003,.0016+px,ridge))*fine;
+    float strip=(1.-smoothstep(.0055,.0075+px,cut))*fine;
+    diffuseColor.rgb*=1.-.38*strip+.54*edge-.25*band;
+    band+=strip-.5*edge;
+    lip+=.75*edge;
+  }
 `;
 const slopes = /* glsl */ `
   // Tangent slopes in reference metres carried by the deformed

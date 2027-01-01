@@ -8,6 +8,7 @@ import { MeshBVH } from '../../vendor/three-mesh-bvh/index.module.js';
 import { readGlbArrayBuffer } from '../../tools/glb-io.mjs';
 import { withActors } from './actor-fixture.mjs';
 import { assert, near, test } from './lib.mjs';
+import { showPortrait } from '../../src/art/portrait.js';
 import { BoneGuard } from '../../src/art/pose-blend.js';
 import { headingToRotY } from '../../src/core/math.js';
 import { raftTimes } from '../../src/abilities/raft-actions.js';
@@ -66,7 +67,7 @@ function contact(mesh) {
   copy.setIndex(mesh.geometry.index.clone());
   const tree = new MeshBVH(copy),
     v = new Vector3();
-  return (t, objects) => {
+  return (t, objects, seated = false) => {
     for (let i = 0; i < p.count; ++i) {
       mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
       p.setXYZ(i, v.x, v.y, v.z);
@@ -84,6 +85,27 @@ function contact(mesh) {
       });
     }
     assert.deepEqual(hits, [], 'intersecting at ' + t + ' s: ' + hits.join(', '));
+    if (seated) {
+      // Clearance alone is trivial to achieve by hovering. The two
+      // *ends* of the pad must also bear against the posed suit.
+      const brace = objects[0].getObjectByName('raft_carrying_braces');
+      assert.ok(brace?.visible);
+      let hip = false, shoulder = false, over = false;
+      const p = brace.geometry.attributes.position;
+      for (let j = 0; j < p.count && !(hip && shoulder && over); ++j) {
+        const x = p.getX(j);
+        if (Math.abs(x) < 0.04 || (Math.abs(x) > 0.175 && x < 0.265)) continue;
+        if (x < 0 ? hip : x < 0.265 ? shoulder : over) continue;
+        v.fromBufferAttribute(p, j).applyMatrix4(brace.matrixWorld);
+        if (tree.closestPointToPoint(v, {}, 0.0001, 0.009)) {
+          if (x < 0) hip = true;
+          else if (x < 0.265) shoulder = true;
+          else over = true;
+        }
+      }
+      assert.ok(over, 'sling hanging clear of the shoulder at ' + t);
+      assert.ok(hip && shoulder, 'lost ' + (!hip ? 'hip' : 'shoulder') + ' support at ' + t);
+    }
   };
 }
 
@@ -156,8 +178,8 @@ async function site(actor, pack) {
   const probe = contact(h.parts.LOD0);
   const ticks = pack
     ? [
-        0, 8, 16, 24, 34, 48, 64, 86, 112, 131, 143, 167, 184, 188, 189, 190, 193, 199, 203.5, 204, 206, 210, 212.5,
-        214, 215,
+        0, 8, 16, 24, 34, 48, 64, 86, 112, 131, 143, 167, 184, 188, 189, 190, 193, 199, 203.5, 204, 206, 210, 212, 212.5,
+        214, 215, 215.5,
       ]
     : [0, 5, 8.5, 9, 10, 12, 14, 16.5, 17, 20, 24, 29, 31.5, 33, 36, 62, 72, 78, 81, 87, 97, 109, 117, 134, 214];
   let grip = null;
@@ -284,13 +306,13 @@ test(
             walk: [11, 73],
             run: [3, 53],
             go_prone: [5, 10, 19],
-            crawl: [28],
+            crawl: [28, 47],
             prone_aim: [14],
             get_up: [11, 20],
             idleAgain: [16],
             reload: [23],
           }
-        : { idle: [12], swim: [48, 73], dive: [22, 53], swim_idle: [17] };
+        : { idle: [12], swim: [48, 73], dive: [22, 32, 53], swim_idle: [17] };
       const probe = contact(h.parts.LOD0);
       let checks = 0;
       for (const [step, ticks] of Object.entries(clips)) {
@@ -307,11 +329,25 @@ test(
           raftActionsFrame(world);
           const load = a._raftPack.obj;
           assert.ok(load.visible && load.parent === h.bones.spine_01);
-          probe(world.time, [load]);
+          probe(world.time, [load], true);
           checks += testGun(h, load);
         }
       }
       assert.ok(checks > 0);
+      for (const near of [true, false, true]) {
+        showPortrait(h, id, near);
+        scene.updateMatrixWorld(true);
+        raftActionsFrame(world);
+        const pack = a._raftPack.obj;
+        contact(h.parts.LOD0)(world.time, [pack], true);
+        testGun(h, pack);
+      }
+      const brace = a._raftPack.braces.mesh;
+      let releases = 0;
+      brace.geometry.addEventListener('dispose', () => releases++);
+      releaseRaftActions(world);
+      assert.equal(releases, 1);
+      assert.equal(brace.parent.parent, null);
     }
   })
 );

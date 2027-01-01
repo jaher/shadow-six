@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { RAFT, chamberLevel, bounceAt, hullVolume } from '../abilities/raft-actions.js';
 import { skinnedMinY } from './characters/skin-min.js';
+import { bearingPatch, fitBraces } from './raft-brace.js';
 import { PACK, makePack } from './raft-carrier.js';
 export { PACK, makePack };
 import { inflator, workValve } from './raft-valve.js';
@@ -58,13 +59,18 @@ export const RV = Object.freeze({
 const BACKS = new WeakMap();
 function backFrame(m) {
   const actor = m.real.inner;
-  if (BACKS.has(actor)) return BACKS.get(actor);
+  // Zooming through portrait distance swaps the skin's triangle list.
+  // Both the bearing points and the sewn straps must follow that choice.
+  let frames = BACKS.get(actor);
+  if (!frames) BACKS.set(actor, frames = new WeakMap());
   const B = bonesOf(m),
     root = m.root;
-  let mesh = null;
-  actor.object?.traverse((o) => {
+  let mesh = actor.parts?.LOD0;
+  if (!mesh) actor.object?.traverse((o) => {
     if (!mesh && o.isSkinnedMesh && /^LOD0$/.test(o.name)) mesh = o;
   });
+  const key = mesh?.geometry || actor;
+  if (frames.has(key)) return frames.get(key);
   const keep = capturePose(m),
     idle = clipPose(m, 'idle', 0);
   if (idle) {
@@ -98,12 +104,13 @@ function backFrame(m) {
     .multiply(new Matrix4().makeTranslation(c.x, c.y, c.z).multiply(basis))
     .multiply(new Matrix4().makeTranslation(0, -PACK.h / 2, 0));
   const marks = supports(mesh, Wpack);
+  const patch = bearingPatch(mesh, Wpack, actor.info?.id === 'marine_diver');
   const high = B.spine_03.matrixWorld.clone().invert().multiply(Wpack);
   for (const [k, q] of keep.q) if (B[k]) B[k].quaternion.copy(q);
   if (keep.pelvis) B.pelvis.position.copy(keep.pelvis);
   upd(root);
-  const out = { high, mesh, marks, x: new Float32Array(marks.length), y: new Float32Array(marks.length) };
-  BACKS.set(actor, out);
+  const out = { high, mesh, marks, patch, x: new Float32Array(marks.length), y: new Float32Array(marks.length) };
+  frames.set(key, out);
   return out;
 }
 
@@ -167,7 +174,11 @@ function restPack(B, frame, leave = 0) {
 
 /** The diver's pack (one per Marine, kept on the unit). */
 function packOf(c) {
-  if (!c._raftPack) c._raftPack = { obj: makePack(), bone: null, mode: 'hidden' };
+  if (!c._raftPack) {
+    const obj = makePack();
+    obj.visible = false;
+    c._raftPack = { obj, bone: null, mode: 'hidden' };
+  }
   return c._raftPack;
 }
 /** Put the pack on his back (attached to spine_01, re-attached when his body changes, e.g. the wetsuit). */
@@ -178,8 +189,10 @@ function packOnBack(c, m) {
     B.spine_01.add(P.obj);
     P.bone = B.spine_01; P.mode = 'back';
   }
-  restPack(B, backFrame(m)).decompose(P.obj.position, P.obj.quaternion, P.obj.scale);
+  const frame = backFrame(m);
+  restPack(B, frame).decompose(P.obj.position, P.obj.quaternion, P.obj.scale);
   P.obj.updateMatrixWorld(true);
+  P.held = P.slung = 1;
   P.obj.visible = true;
   return P;
 }
@@ -248,12 +261,33 @@ export function raftActionsFrame(world, alpha = 1, simDt = 1 / 60) {
       }
     }
   }
+  // Only the final pose has the belt in the right place. In particular
+  // the recovery solver straightens the spine after the pack changes
+  // parent and the step over a gunwale can lift one shoulder.
+  for (const c of world.commandos || []) {
+    const P = c._raftPack;
+    if (!P?.obj.visible || !realBody(c.model)) continue;
+    // A culled carrier follows the spine in local space. Refit
+    // its padding on its first visible frame, including in a cut.
+    if (P.mode === 'back' && (c.model.root.visible === false || c.model._body?.()?.visible === false)) continue;
+    P.obj.updateWorldMatrix(true, false);
+    fitBraces(P, backFrame(c.model).patch);
+  }
 }
 const _busy = new Set();
 
 // An in-place replay drops the transient action records. Detach their
 // materials and any loose floor before the records go out of reach.
 export function releaseRaftActions(world) {
+  // Only the fitted carrier belongs to this actor. The rubber and
+  // fittings share their buffers and material with the next mission.
+  for (const c of world?.commandos || []) {
+    const pack = c._raftPack;
+    if (!pack) continue;
+    pack.obj.removeFromParent();
+    pack.braces?.mesh.geometry.dispose();
+    c._raftPack = undefined;
+  }
   const list = world?.raftActs;
   if (!list) return;
   for (const rec of list) endRecord(world,rec);
@@ -950,6 +984,12 @@ function workFrame(world, rec, m, B, t, end, S, P, packCtl) {
   if (bound) {
     const base = _m4b.multiplyMatrices(B.spine_03.matrixWorld, bound);
     placePack(P, _v0.setFromMatrixPosition(base), _q1.setFromRotationMatrix(base));
+  }
+  if (packCtl) {
+    P.held = 1 - ramp(lift, 0, 0.063);
+    // Slip the long brace off first. The short tabs leave with
+    // the load, and engage first on the way back.
+    P.slung = pack ? ramp(t, 3.483, RV.packUp[1]) : 1 - ramp(t, 0.023, 0.184);
   }
   if (pack && vis.stepOff && t < 0.32) brace(m, B, F, vis.body, 1 - ramp(t, 0.078, 0.21));
   if (targets.valve) workValve(vis.inflator, B, F, targets.valve);
