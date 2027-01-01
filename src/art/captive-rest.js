@@ -183,8 +183,20 @@ function guideArm(model, cm, k) {
   const f = wpos(B.pelvis).sub(wpos(B.spine_03)).normalize();
   const x = wpos(B.upperarm_r).sub(wpos(B.upperarm_l)).normalize();
   const front = new Vector3().crossVectors(f, x).normalize();
+  // Let the chin drop as the feet come down. Unfold as the back takes the load.
+  const slump = MathUtils.smoothstep(k, .260, .410) * (1 - MathUtils.smoothstep(k, .46, .602));
+  if (slump && B.neck_01 && B.Head) {
+    model._guard.touch(B.spine_03);
+    rotWorld(B.spine_03, turn.setFromAxisAngle(x, -.104 * slump));
+    bend('lowerarm_l', 'hand_l', new Vector3(0, -1, 0).addScaledVector(x, -.22), .56 * slump);
+    model._guard.touch(B.neck_01);
+    model._guard.touch(B.Head);
+    rotWorld(B.neck_01, turn.setFromAxisAngle(x, -.29 * slump));
+    rotWorld(B.Head, turn.setFromAxisAngle(x, -.10 * slump));
+  }
   const upper = f.clone().addScaledVector(x, .54).addScaledVector(front, -.16);
-  const lower = f.clone().addScaledVector(x, .06).addScaledVector(front, -.36);
+  const trail = MathUtils.smoothstep(k, .454, .55) * (1 - MathUtils.smoothstep(k, .59, .655));
+  const lower = f.clone().addScaledVector(x, .06 - .19 * trail).addScaledVector(front, -.36);
   // The moving shoulder already carries the wrist across the beret.
   // Blend the two bearings before aiming each bone, so the sweep
   // cannot compound the chest turn and snap back on the next key.

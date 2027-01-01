@@ -1012,6 +1012,30 @@ Independent scores in the [14 review categories](../AGENTS.md#overnight-hyperrea
 
 All three reviewers kept the revised lowering motion. In the direct pickup the carrier’s hand still shows through the Sniper’s tunic at the seat. See frames 42–54 in the low M00 side view, particularly frame 44. It was there before this pass and is now easier to see. During the return turn, the guard also appears to support his own weight briefly. Both need another grip pass.
 
+### Lowering a guard • pass 96
+
+**Improved, still open.** With a guard over his shoulder, stop the Green Beret or the Spy and watch the last half second from the side and from above. The guard used to lift his head like a man standing up. His chin now drops with his chest and the free forearm lags behind. The carrier starts releasing the near thigh 56 ms later, clears long coat hems higher and keeps the other palm near the turning shoulder. The order still takes 800 ms. This change applies to the sideways landing of a dead or unconscious guard. The prone teammate has a different handoff.
+
+Compare 05b060b1 with the new motion on DGX1. The local folder is `/workspace/graphics-proof/96-support/`. The reel `/workspace/zoom-clips/shadow-six-guard-support-96.mp4` uses the same lens, simulation tick and playback speed on both sides. Use the [Higgsfield field study](materials/sources/field-drag93.json) for the hanging arm and the brace at the hip. It cost one credit in pass 93. No new generations, textures or geometry here.
+
+| View or measurement | What changed | Open issue |
+| --- | --- | --- |
+| M00 yard, frames 168–181 | The head went from 8.7° up to 8.2° down relative to the chest at frame 172. The free forearm went from 44° to 25° off vertical. The Beret's mean right-hand gap fell from 71 to 20 mm on frames 176–181. | The hand is farther away on the approach to the knee. The sentry still briefly appears to stand. Peak head travel increased from 179 to 181 mm per tick. |
+| M03 after B2, frames 84–101 | On frames 92–97 the same gap fell from 65 to 16 mm with the Beret and 80 to 30 mm with the Spy. See `support.jpg` and `checks/hands.csv`. | From above, frame 96 still has daylight at both palms. The coat hem is rigid. At 86–94 the lower boot is about 16–18 mm above the sampled snow surface. See `checks/plant.csv`. |
+| M03, 26 guards × two carriers × 26 ticks | In the offline triangle test the number of poses with any measured intersection fell from 346 to 6 at LOD0, 234 to 2 at LOD1 and 276 to 52 at LOD2. No new pair of body parts crossed in the sampled poses. | At LOD0 the e8 and e22 guards' own hands still catch their thighs near rest. At LOD2 the Spy's left arm touches his own leg at frames 96–97. Peak wrist twist rose from 1.94 to 2.04 radians. |
+| Slopes and 20, 30 and 60 Hz draws | Over 376 additional poses, affected draws went from 41 to 1. | Two contacts remain on the steep incline, where the carrier's arm meets his bent knee. |
+
+`checks/collision.csv` compares body regions grouped by skin weights, including the carrier's hands and forearms against the guard, plus each man's arms against his own legs. The three mesh levels share posed bones. This measures mesh clearance independently of runtime detail switching. It excludes separate props and walls. A gap is the nearest hand surface to the guard. It cannot show how much weight the hand carries.
+
+The three reviewers compared M00 and M03 at matched clocks. Scores follow the [14 review categories](../AGENTS.md#overnight-hyperrealism-council-loop). A dash marks a category they could not assess in the comparison.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| 05b060b1 | 4/5/5/4/4/3/3/3/—/4/—/5/—/4 | 4.5/5.5/5/4.5/5/4/5/4.5/—/5/6.5/5.5/—/5 | 4.5/5/5/4.5/4.5/3.5/4.5/4/—/4.5/6/5/—/4.5 |
+| N, later release and yielding chest | 4/5/5/4/4/3/4/3/—/4/—/5/—/4 | 4.5/5.5/5/4.5/5/4/6/5.5/—/5.5/6.5/5.5/—/5.5 | 4.5/5/5/4.5/4.5/3.5/5/5/—/5/6/5/—/5 |
+
+Keep the head and forearm motion. The longer release in the first trial caught the knee. A second trial cleared the two featured guards but broke the wider sleeves. The third twisted the Spy's wrist to 3.01 radians. Fit the first boot plant and the hand behind the shoulder next. The separate rescue pickup still needs clearance at the seat of the tunic.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1112,6 +1136,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Recovery and drag | [Higgsfield field exercise](materials/sources/field-drag93.png) and [prompt](materials/sources/field-drag93.json). One credit billed in pass 93. Pass 94 reuses it for the posture and loose wrists. | 1 | 975.33 |
 
 ### Shot rotation
+
+96 compares the Beret and Spy from the guard's boot line, over the shoulder and above the M00 yard and M03 snow. B00 and E05 are controls. Next check the guard's first foot plant, then the approaching forearms in the wounded teammate lift.
 
 95 covers two carriers in the snow, a fuel-yard sentry and a wounded Sniper on the cobbles. The control shots return to B00 and E05. Next look behind the lifted man during the turn, then check the cuff and smock from both sides.
 

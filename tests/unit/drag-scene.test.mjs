@@ -263,11 +263,25 @@ async function check() {
           if (lastGrip[s]) assert.ok(rotation.angleTo(lastGrip[s]) < (moving ? 1.8 : 1), label + ' wrist flipped ' + s);
           lastGrip[s] = rotation;
           const leg = new Line3(b['thigh_' + s].getWorldPosition(new Vector3()), b['calf_' + s].getWorldPosition(new Vector3()));
+          // At boot contact keep a hand on the guard until his hips are low.
+          // The carrier used to leave a handspan of daylight then catch the leg again.
+          if (s === 'r' && !buddy && i >= lower + 24 && i <= lower + 29) {
+            const finger = point('middle_03_r');
+            const support = finger.distanceTo(leg.closestPointToPoint(finger, true, near));
+            assert.ok(support < (moving ? .175 : .145), label + ' lost supporting grip ' + support);
+          }
           for (const hand of ['l', 'r']) for (const name of ['hand_', 'index_02_', 'middle_03_', 'pinky_02_']) {
             const p = point(name + hand);
             assert.ok(p.distanceTo(leg.closestPointToPoint(p, true, near)) > .075, label + ' hand inside the leg');
           }
         }
+      }
+      if (!buddy && i === lower + 20) {
+        const joint = key => rig.bones[key].getWorldPosition(new Vector3());
+        const chest = joint('neck_01').sub(joint('spine_03'));
+        const neck = joint('Head').sub(joint('neck_01'));
+        const axis = joint('upperarm_r').sub(joint('upperarm_l'));
+        assert.ok(chest.cross(neck).dot(axis) < 0, label + ' head held erect');
       }
       // The load's loose arm passes over the carrier's head as he unwinds.
       // Check the free wrist and the end of the hand at both draw cadences.

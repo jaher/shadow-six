@@ -131,7 +131,7 @@ function elbowPole(left, collar, knees = 0) {
 // between the two thighs puts the fingertips through the outer leg.
 // The far hand cups the front of the coat, then clears the falling
 // sleeve. Distances below are metres in the carrier's horizontal frame.
-function guideGrip(left, coat, k) {
+function guideGrip(cm, left, coat, k, span, longCoat) {
   if (left) {
     const side = ramp(k, .132, .265) * (1 - ramp(k, .322, .395));
     const arm = ramp(k, .256, .334) * (1 - ramp(k, .374, .44));
@@ -141,7 +141,20 @@ function guideGrip(left, coat, k) {
     const pass = ramp(k, .13, .216) * (1 - ramp(k, .216, .305));
     const catchLeg = ramp(k, .218, .297) * (1 - ramp(k, .319, .453));
     const straighten = ramp(k, .37, .478) * (1 - ramp(k, .478, .55));
-    const letGo = ramp(k, .51, .66);
+    const letGo = ramp(k, .58, .684);
+    // Keep the palm at the trouser seam until the hip nears the ground.
+    // Measure hip width for smocks and thigh length for trousers.
+    // The longer greatcoat covers the knee and needs a higher exit.
+    // On a short reach wait for the knee to pass before drawing
+    // the wrist in, or the elbow folds back against the sleeve.
+    const early = longCoat && cm.unit?.role !== 'spy';
+    const ease = ramp(k, early ? .225 : .259, early ? .296 : .325) * (1 - ramp(k, .612, .696));
+    const slack = longCoat ? .136 : coat ? .014 + .102 * ramp(span, .222, .236)
+      : .027 * (1 - ramp(span, .451, .462));
+    const back = ramp(k, .63, .684) * (1 - ramp(k, .712, .76));
+    if (longCoat) _t.addScaledVector(_l, -.052 * back);
+    _t.y += (longCoat ? .398 : coat ? .16 : .032) * back;
+    _t.addScaledVector(_f, -slack * ease - (longCoat ? .222 : coat ? .135 : .029) * back);
     _t.addScaledVector(_l, (coat ? -.087 : -.075) * pass);
     _t.addScaledVector(_f, (coat ? -.071 : -.062) * pass + (coat ? .032 : .075) * catchLeg
       - .027 * straighten - .254 * letGo);
@@ -338,7 +351,9 @@ function changeGrip(cm, lm, q, w, guard, down, prone, start) {
   const ul = sock(lm, 'upperarm_l'), ur = sock(lm, 'upperarm_r');
   if (!pelvis || !tl || !tr || !cl || !cr || !ul || !ur) return null;
   const wounded = lm.unit?.downed;
-  const coat = /greatcoat|general_coat|winter_smock/.test(lm.real?.inner?.info?.outfit);
+  const outfit = lm.real?.inner?.info?.outfit;
+  const longCoat = /greatcoat|general_coat/.test(outfit);
+  const coat = longCoat || /winter_smock/.test(outfit);
   const collar = 1 - ramp(q, .01, .145);
   const belt = ramp(q, .16, .345), knees = ramp(q, .53, .76);
   let did = false;
@@ -373,6 +388,7 @@ function changeGrip(cm, lm, q, w, guard, down, prone, start) {
       const reach = ramp(down, .132, .306), guide = ramp(down, .244, .477);
       tr.getWorldPosition(_a);
       cr.getWorldPosition(_b);
+      const span = _a.distanceTo(coat ? tl.getWorldPosition(_aim) : _b);
       _a.lerp(_b, left ? .105 : .56);
       if (left) {
         ur.getWorldPosition(_b);
@@ -382,7 +398,7 @@ function changeGrip(cm, lm, q, w, guard, down, prone, start) {
       _a.y += left ? -.108 : .033;
       _t.lerp(_a, reach);
       _t.addScaledVector(_f, -.063 * reach * (1 - guide));
-      guideGrip(left, coat, down);
+      guideGrip(cm, left, coat, down, span, longCoat);
     }
     const bend = left && !wounded ? cupKnee(cm, start, down, knees, support) : 0;
     const back = prone ? guideProne(cm, s, prone) : 0;
@@ -398,6 +414,12 @@ function changeGrip(cm, lm, q, w, guard, down, prone, start) {
       _t.y += (prone ? .31 : .095) * clear;
       _pole.addScaledVector(_l, (prone ? .5 : .16) * clear).addScaledVector(_f, (prone ? .1 : .08) * clear);
       _pole.y += (prone ? .44 : .1) * clear;
+    }
+    // Let the other palm follow the shoulder until the elbow clears.
+    if (left && down) {
+      const cradle = ramp(down, .451, .516) * (1 - ramp(down, .516, .613));
+      _t.addScaledVector(_l, -.117 * cradle);
+      _t.y += .044 * cradle;
     }
     const brace = left ? ramp(down, .13, .36) : ramp(down, .141, .267);
     if (brace) _pole.addScaledVector(_f, -.17 * brace);
