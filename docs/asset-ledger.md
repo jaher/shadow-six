@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–108 • 26 December 2026 to 1 January 2027
+## Passes 27–109 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1275,6 +1275,39 @@ Low, same knee camera, median warmed render with pixel readback at tick 32. The 
 | --- | --- | --- | --- |
 | Control | — | 3.5/4.5/4.5/4.5/4/—/2.5/2/—/2.5/4/4.5/—/3 | — |
 | Pickup | 4/5/5/5/4/3/5/4/—/5/7/5/7/5 | 3.5/4.5/4.5/4.5/4/—/5/4.5/—/4.5/5.5/4.5/—/4.5 | 4/5/4/4/4/—/5/5/—/5/6/5/5/5 |
+
+### Hand-laid defences • pass 109
+
+**Improved.** M00, M01, M03–04, M07–11, M13–21, E02, E05 and E07. The 31 mission definitions contain 46 straight positions and 24 curved ones. All 4,483 gameplay instances and their original bounds stay put. The same cut dresses the M02 gun decks, M10 trenches and E08 gun platform. Paris has additional checkpoints built out of boxes. Imported fortifications, range blocks, castle props, freight and loose sacks remain separate work.
+
+1. Study the broad, flattened contact in [IWM H 1584](https://commons.wikimedia.org/wiki/File:Troops_from_the_Grenadier_Guards_constructing_sandbag_defences_around_government_buildings_in_Birdcage_Walk,_London,_May_1940._H1584.jpg). Compare the control at ground level, where sky shows through each course. Save two new Higgsfield studies with their prompts under `docs/materials/sources/field-*`. Balance 975.33 before and after.
+2. Mark the seams along each course first. Vary the cut between those seams, turn the sacks, compress the bottom rows and let the fill bulge against the next bag. A shared uneven surface supports each course. Curve it around the gun crew.
+3. Roll the mouth into the end and sew in the twine. The first design leaked at the corners. Two later attempts left raised piping and pointed flaps. See `bearing.jpg` and `knot.jpg`.
+4. Follow the cloth around the shoulder with a separate turn under the seam. The 22 mm checker, mesh and channel views in `cloth.jpg` expose residual stretching at the cinch.
+5. Derive base colour, linear tangent normals and a packed occlusion, roughness and metalness map from the same 22 cm weave. Three shared 512 px WebPs total 407,004 bytes. Damp creases lose the dry fibre sheen. Snow and dust settle only on exposed crowns.
+6. Compare the actual silhouettes against magenta at 1536 × 864. One central view per wall and three sectors per ring, trimmed inside the ends, base and top. Control 10,138,478 clear pixels in 118 views (6.47%). Revised 0 across all three meshes (354 views). Oblique rays and trench bends still need separate checks.
+7. Close folds flatten before the index range changes. At projected scales 0.84 and 0.22, switching mesh at a fixed camera changed mean channel values by 0.066 and 0.121 out of 255. Each band leaves at 80% and enters at 96.5% of the threshold. Colour and GTAO share the cut. Shadows take the coarse outline. Avoid an extra draw per pile.
+8. Compare the approach to the wall, the gun pit and the desert bank in `graphics-proof/shadow-six-109-earthworks.html`. See `earthworks/survey.csv` for stations and `measures-after.csv` for timings. The black stains still repeat on some faces and snow needs to bank against the foot. The compacted ends can look square on the M00 approach. Keep this open.
+
+DGX1 warmed frame and pixel readback. Each side is the median of 19 renders on Low or 29 on Medium and High. FPS is the reciprocal estimate. Physical phone timing remains open.
+
+| View | ms | FPS | Draws | Triangles | Est. MiB |
+| --- | --- | --- | ---: | --- | --- |
+| M00 tactical, Chromium Low | 6.0 → 6.2 | 167 → 161 | 191 | 791,863 → 799,703 | 169 → 171 |
+| M00 shoulder height, Chromium High | 11.7 → 9.9 | 85 → 101 | 356 | 2,677,839 → 2,758,619 | 296 → 297 |
+| M01 tactical, Chromium Low | 6.3 → 7.5 | 159 → 133 | 149 | 558,095 → 569,855 | 211 → 212 |
+| M01 shoulder height, Chromium Low | 8.4 → 7.7 | 119 → 130 | 368 | 1,124,049 → 1,366,389 | 212 → 213 |
+| M01 shoulder height, Firefox Low | 10 → 11 | 100 → 91 | 368 | 1,124,049 → 1,366,389 | 212 → 213 |
+| M01 shoulder height, Chromium Medium | 10 → 9.8 | 100 → 102 | 403 | 1,284,189 → 1,526,529 | 312 → 312 |
+| M03 tactical, Chromium Fold layout | 7.7 → 7.7 | 130 → 130 | 144 | 882,997 → 931,717 | 239 → 241 |
+| M03 fence approach, Chromium Fold layout | 13.1 → 14 | 76 → 71 | 618 | 2,510,788 → 2,559,508 | 239 → 241 |
+
+[Council](../AGENTS.md#overnight-hyperrealism-council-loop). Static support only for physics. Dashes indicate missing evidence. Watch tactical cost and check firing clearance independently from the idle silhouette.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| Control | 2/2/4/2/5/2/—/2/—/2/4/3/—/2 | 3/4/4.5/3/5/4/—/2/—/3/4.5/4/—/3 | 2/3/4/2/4/3/—/2/—/2/4/2/—/2 |
+| Fitted | 5/6/5/6/6/5/—/6/—/6/8/6/7/6 | 5.5/6.5/5/6/6/4/—/6/—/6/6/6/6/6 | 5.5/6/5/6/5.5/5/—/6/—/5.5/6/6/6/6 |
 
 ### Open field reviews • 29 December
 

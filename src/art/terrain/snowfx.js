@@ -56,6 +56,9 @@ export function addSnowCover(material, o = {}) {
     sh.fragmentShader = SNOW_COVER_GLSL + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         float scCov = snowCover * snowCoverage(normalize(vScWN), vScWP, uSnowAmt);
+        #ifdef SNOW_EXPOSURE
+          scCov *= SNOW_EXPOSURE;
+        #endif
         float frostPx = max(length(dFdx(vScWP)), length(dFdy(vScWP)));
         float scGrain = 0.;
         if (scCov > 0. && frostPx < .022) {

@@ -11,6 +11,7 @@
  * @module art/kit-terrain
  */
 import * as THREE from 'three';
+import { fieldCloth, layCourse } from './earthworks.js';
 import { trenchRuin, ruinLook } from './ruin-walls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dressingMaterial, boxUV, consolidate, rng, seedOf, boulderGeometry, fbm } from './dressing.js';
@@ -247,13 +248,13 @@ export function buildTrench(points, { width = 1.6, theater = 'temperate', id = '
       P.setXYZ(i,.30*x,.077*filled(P.getY(i))*(1-.14*x*x),.17*z+crease);
     }
     bag.computeVertexNormals();
-    const inst = new THREE.InstancedMesh(bag, dressingMaterial('burlap'), bags.length * 2);
+    const inst = new THREE.InstancedMesh(bag, fieldCloth(theater), bags.length * 2);
     let n = 0;
     for (const [x, z, yaw, y] of bags) for (let c = 0; c < 2; c++) {
       q.setFromAxisAngle(up, yaw + (R()-.5)*.3);
       inst.setMatrixAt(n++, M.compose(new THREE.Vector3(x, y + .053 + c*.143, z), q, s1));
     }
-    inst.castShadow = inst.receiveShadow = true; inst.computeBoundingSphere();
+    layCourse(inst, { n: 1, courses: 2, pitch: .6, seed, trench: true });
     g.add(inst);
   }
   if (ruined) g.add(trenchRuin(pts, { width, id, theater, clear }));

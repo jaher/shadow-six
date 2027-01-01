@@ -20,6 +20,7 @@ import { libTextureURL } from './building-library.js';
 import { extendPolygonPastEdges } from '../world/edge-extend.js';
 import { scopedMemo, pendingTextureBytes, textureBytes } from '../engine/scoped-assets.js';
 import { sessionCache } from '../engine/asset-cache.js';
+import { fieldCloth, layCourse } from './earthworks.js';
 import { medinaLoads } from './medina-loads.js';
 import { MEDINA_GOODS_RX, buildMedinaGoods } from './medina-kit.js';
 import { ruinedStoneWall, whitewashedBlock } from './mine-walls.js';
@@ -1112,7 +1113,7 @@ export function buildRuins(p) {
 }
 
 let BAG_GEO = null;
-/** One filled sandbag (0.58 × 0.15 × 0.34 m pillow). */
+/** Original sandbag shape measured by the placement raster and ray tests. */
 function bagGeometry() {
   if (BAG_GEO) return BAG_GEO;
   const g = new THREE.SphereGeometry(0.5, 12, 8);
@@ -1123,9 +1124,9 @@ function bagGeometry() {
 }
 
 /** Sandbag wall: stacked, staggered courses along a straight run (w) or an MG ring (p.ring: r, arc°, centred on +X). */
-export function buildSandbags(p) {
-  const h = p.h ?? 1, courses = Math.max(2, Math.round(h / 0.15)), R = rng(seedOf(p.id ?? `${p.x},${p.z}`));
-  const place = [];   // [x, z, yaw] per bag slot along the path, per course
+export function buildSandbags(p, theater) {
+  const seed = seedOf(p.id ?? `${p.x},${p.z}`), R = rng(seed);
+  const h = p.h ?? 1, courses = Math.max(2, Math.round(h / 0.15));
   const ring = p.ring, arc = ((ring?.arc ?? 270) * Math.PI) / 180;
   const len = ring ? ring.r * arc : (p.w ?? 3);
   const n = Math.max(2, Math.round(len / 0.56));
@@ -1143,10 +1144,9 @@ export function buildSandbags(p) {
       mats.push(M.compose(ps.set(x, 0.075 + c * 0.145, z), q.setFromEuler(e), sc.set(0.95 + R() * 0.1, 1, 0.95 + R() * 0.1)).clone());
     }
   }
-  const inst = new THREE.InstancedMesh(bagGeometry(), dressingMaterial('burlap'), mats.length);
+  const inst = new THREE.InstancedMesh(bagGeometry(), fieldCloth(theater), mats.length);
   mats.forEach((m, i) => inst.setMatrixAt(i, m));
-  inst.castShadow = inst.receiveShadow = true;
-  inst.computeBoundingSphere();
+  layCourse(inst, { n, courses, pitch: len / n, radius: ring?.r, seed });
   const g = new THREE.Group(); g.name = 'dressing:sandbags'; g.add(inst);
   return g;
 }

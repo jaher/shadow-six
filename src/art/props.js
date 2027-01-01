@@ -257,7 +257,7 @@ const BUILDERS = {
     if (p.variant === 'brick_heap') return buildBrickHeap(p); // M16 art pass 2: a heap of bomb-broken brickwork (art/brick-rubble.js)
     return buildRuins({ ...p, theater: ctx.theater });
   },
-  sandbags: (p, def, ctx) => (dressingOn(ctx) ? buildSandbags(p) : box(p.w, p.h ?? 1, p.d, def.mat)),
+  sandbags: (p, def, ctx) => (dressingOn(ctx) ? buildSandbags(p, ctx.theater) : box(p.w, p.h ?? 1, p.d, def.mat)),
   crates: (p, def, ctx) => (!dressingOn(ctx) ? box(p.w, p.h ?? 1, p.d, def.mat) : p.variant === 'fuel_drums' ? buildFuelDrumStack(p)
     : p.variant === 'wheat_stooks' ? buildStooks(p) : p.variant === 'garden_beds' ? buildGardenBeds(p)
     : p.variant === 'buffer_stop_std' ? buildBufferStop(p) : p.variant === 'explosives_case' ? buildExplosivesCase(p)

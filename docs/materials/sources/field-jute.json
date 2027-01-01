@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-01",
+  "job": "2f7ff68e-0436-4c89-9e6d-2063f50972c3",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "field-jute.png",
+  "bytes": 2512473,
+  "sha256": "109d4af2863aa568c20da8199d66d8c7cb7554cc5584fd258b67bba0d6c945ab",
+  "prompt": "Seamless tileable PBR albedo, 1:1 square flat orthographic texture scan. Fill the entire frame to its four edges with 17 centimetres by 17 centimetres of weathered, dense sackcloth. Photorealistic extreme macro of unbleached flax and coarse spun jute hessian for a hard-used WWII field sack, warm muted dusty sand-khaki irregular grey-brown, very tactile; at least 75 narrow yarns all the way across, diagonal individual loose tow fibres, compacted interlocking over-under woven bundles and very fine frayed hairs, a handful of small irregular slubs, powdery pale wear and faint flecks of dry dirt. Thick flat-set closely packed weave with only very tiny interstices, realistic subtle tone breakup and random tension variation, fine scuffs and subtle faded patches. Warp and weft approximately vertical and horizontal. Absolutely uniform, even neutral cross-polarised diffuse illumination, true base colour. NO baked shadows or highlights, no shading gradient, no border, no objects, folds, seams, rope, large holes, perspective, text, watermark or background. Flat and in focus edge to edge. Very high resolution full bleed texture.",
+  "use": "Warp, weft, slubs and loose flax for jute.py. Scale calibrated to heavy field canvas from the observed yarn count. Use the field-earthworks reference for volume and soiling."
+}

@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-01",
+  "job": "45d93cfe-129e-4ded-aa8c-170916a3dd1e",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "field-earthworks.png",
+  "bytes": 2287852,
+  "sha256": "e9a69c89f967532650a3fb2ce61b913125149d9d437683e1d8b99272719c06c0",
+  "prompt": "Photographic study in natural colour, outdoors at a conservation workshop. A tight ground level 3/4 oblique view of the end of an old, low three-course parapet made of a dozen soft, rectangular wartime sandbags hand-filled with damp sand. Camera directly alongside the stack, angle just above the second course at close inspection distance. Let it occupy almost the whole composition. Crisp focus on all the sacks. Show BOTH side walls and exposed ends. Sandbags made of heavy coarse natural flax hessian in faded khaki, dull brown and muted olive, worn and damp at the ground. Loosely filled enough to flatten under their neighbours, visibly squash against one another and spread at the corners under load. Staggered courses of hand-laid bags. The cloth puckers from the seams. One folded mouth with thick whip-stitching, a few frayed edges and loose jute strands. Upper surface creases, ground stains, a few grains of sand, dappled low sun raking the bottom row. Real crevice shade between sacks. A little grass and packed earth with fine gravel below. No shiny plastic, no exposed weapons, no people, no letters, no watermark, no diagram, no montage, no artificial CGI appearance. Reference for sculpting and texture mapping.",
+  "use": "Reference for compression under load, mouth gathers, folded seam, jute fibres and the moisture line on field defences. Study only. No image pixels loaded in the game."
+}

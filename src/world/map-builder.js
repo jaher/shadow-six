@@ -30,6 +30,7 @@ import { buildTerrainG, canBuildRealTerrain, TREE_TYPES, coverPropsWithSnow, set
 import { buildWaterAsync, raisedWaterMasks, gameplayWaterLevel, WATER_LEVEL } from '../art/water.js';
 import { buildWalkDeck, WALK_SHIFT, dressingMaterial } from '../art/dressing.js';
 import { buildDamStairs, stairTopAt } from '../art/dam-stairs.js';
+import { gameplayGeometry } from '../engine/gameplay-geometry.js';
 import { drapeOnGround } from '../art/kit-terrain.js';
 import { StairField, damFlights, platformFlight, linkFlight, flightLocal, lineAt } from './stairs.js';
 import { createDamWater, createDamWaterG, hasDamWater, loadDamPoolTextures } from '../render/dam-water.js';
@@ -1545,8 +1546,9 @@ function instanceRects(root, minY, maxY, gy) {
   root.updateMatrixWorld(true);
   root.traverse((n) => {
     if (!n.isInstancedMesh || !n.visible || n.userData?.clip === false || !n.geometry) return;
-    if (!n.geometry.boundingBox) n.geometry.computeBoundingBox();
-    const bb = n.geometry.boundingBox;
+    const shape = gameplayGeometry(n.geometry);
+    if (!shape.boundingBox) shape.computeBoundingBox();
+    const bb = shape.boundingBox;
     for (let q = 0; q < n.count; q++) {
       n.getMatrixAt(q, im); m.multiplyMatrices(n.matrixWorld, im);
       const pts = [];
