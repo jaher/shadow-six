@@ -40,13 +40,13 @@ import { craterDamage } from './pavement/road-mesh.js';
 import { sampleCenterline } from '../world/roads.js';
 import { SEINE_SHIFT, SEINE_LEVEL, seineHullY, SEINE_STAIRS, seineFlight, seineFace } from './m15-seine.js';
 import { mountSeine, settleSeine } from './m15-landing.js';
-import { QUAY_CHAINS, QUAY_GAPS, QUAY_PARAPET_HW, nearQuayGap, nearQuayLanding, quayOffset } from './m15-quays.js';
+import { QUAY_CHAINS, QUAY_GAPS, QUAY_PARAPET_HW, quayBlocks, quayOffset } from './m15-quays.js';
 import { PARIS_VEHICLE_PLACEMENTS } from './m15-cars.js';
 import { parisFreight } from './freight-paris.js';
 import { parkedCars } from './parked-cars.js';
 import { seatParisCar } from './paris-deck-parking.js';
 import { parkingClearance } from './paris-parking.js';
-import { quayMaterial, quaySlab, quayUV } from './quay-stone.js';
+import { quayIron, quayMaterial, quaySlab, quayUV } from './quay-stone.js';
 import { batchStreetBoxes } from './paris-batch.js';
 import { parisGarden } from './paris-garden.js';
 import { fitParisWalk, addFootways } from './paris-walk.js';
@@ -5697,31 +5697,11 @@ async function buildParisLivingCity(world, parking, garden) {
   };
   const ringGeo = new THREE.TorusGeometry(.105, .018, 8, 24);
   let quayDressCount = 0;
-  const addEmbankmentChain = (pts, withParapet = true, waterSide = 0) => {
+  const addEmbankmentChain = (pts, waterSide) => {
     // the chain's blocks in order (z-fighting fix 12-05): each block's parts end where the next block's begin — the
     // step boundary on a straight run, the bisector of the turn at a polyline vertex (cutBlockGeometry; a part whose
     // neighbour has no such part, at a parapet opening or a chain end, keeps its old length)
-    const segs = [];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
-      const dx = x1 - x0, dz = z1 - z0;
-      const L = Math.hypot(dx, dz);
-      segs.push(L < 1.5 ? null : { x0, z0, dx, dz, L, ex: dx / L, ez: dz / L, steps: Math.max(1, Math.ceil(L / 2.2)) });
-    }
-    const blocks = [];
-    segs.forEach((sg, i) => {
-      if (!sg) return;
-      for (let s = 0; s < sg.steps; s++) {
-        const t = (s + 0.5) / sg.steps;
-        const mx = sg.x0 + sg.dx * t, mz = sg.z0 + sg.dz * t;
-        // Parking uses the same joint cuts as the rest of the bank.
-        const bay = parking.landing(mx, mz, sg.L / sg.steps, -Math.atan2(sg.dz, sg.dx));
-        blocks.push({ i, s, sg, mx, mz, bay,
-          foot: !nearQuayLanding(mx, mz) && waterSide !== 0,
-          par: withParapet && !bay && !nearQuayGap(mx, mz),
-        });
-      }
-    });
+    const blocks = quayBlocks(pts, parking);
     /** The joint between blocks k and k + 1: a point and the plane's unit normal (along the chain), or null. */
     const jointAfter = (k) => {
       const a = blocks[k], b = blocks[k + 1];
@@ -5812,7 +5792,7 @@ async function buildParisLivingCity(world, parking, garden) {
       };
       // Keep the coping and parapet at the old pavement height.
       const face = seineFace(mx,mz), center = (face - .53)/2;
-      const n = quayDressCount++;
+      const n = quayDressCount++, q = world.grid?.quayLadders?.get(n)?.quay;
       if (waterSide && bk.par) {
         // Keep the original two waterline samples per dressed block so
         // all fittings, cap heights and colour choices remain in place.
@@ -5822,18 +5802,35 @@ async function buildParisLivingCity(world, parking, garden) {
           bakeQuay(geo, mx, 0, mz, ang, iron);
         };
         if (n % 5 === 1) {
-          const x = (quayRng() - .5) * (segL - .6);
-          add(softBox(plate, plate, .024, .005, .5, 1), x, .14, .01);
-          add(new THREE.CylinderGeometry(.025, .025, .09, 12).rotateX(Math.PI / 2), x, .18, .052);
-          add(ringGeo.clone(), x, .08, .076);
+          const u = (quayRng() - .5) * (segL - .6);
+          const x = q ? Math.sign(u || 1) * .66 : u, y = q ? -.34 : 0;
+          add(softBox(plate, plate, .024, .005, .5, 1), x, .14 + y, .01);
+          add(new THREE.CylinderGeometry(.025, .025, .09, 12).rotateX(Math.PI / 2), x, .18 + y, .052);
+          add(ringGeo.clone(), x, .08 + y, .076);
         }
-        if (n % 13 === 6) {
-          for (const x of [-.2, .2]) {
-            add(new THREE.CylinderGeometry(.023, .023, .77-SEINE_SHIFT, 12), x, -.135+SEINE_SHIFT/2, .1);
-            for (const y of [.15, .2+SEINE_SHIFT/2, -.35+SEINE_SHIFT]) add(new THREE.CylinderGeometry(bracket, bracket, .1, 8).rotateX(Math.PI / 2), x, y, .048);
+        if (q) {
+          // The stiles turn back into the cap. The dry handhold is high
+          // enough to lower a boot onto the first rung while facing in.
+          const radius = .25, turn = q.deck + q.above - radius;
+          const rod = (r, len, sides = 10) => {
+            const geo = new THREE.CylinderGeometry(r, r, len, sides, 1, true);
+            const uv = geo.attributes.uv;
+            for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2 * Math.PI * r, uv.getY(i) * len);
+            return geo;
+          };
+          for (const x of [-q.halfWidth, q.halfWidth]) {
+            const end = q.standOff - 2 * radius;
+            add(rod(.023, turn - q.foot, 12), x, (turn + q.foot) / 2, q.standOff);
+            add(new THREE.TorusGeometry(radius, .023, 10, 18, Math.PI).rotateY(Math.PI / 2), x, turn, q.standOff - radius);
+            add(rod(.023, turn - q.deck, 12), x, (turn + q.deck) / 2, end);
+            add(new THREE.CylinderGeometry(.048, .064, .05, 12), x, q.deck + .025, end);
+            for (const y of [-.28, -1.58, -2.93]) {
+              add(rod(bracket, q.standOff).rotateX(Math.PI / 2), x, y, q.standOff / 2);
+              add(new THREE.CylinderGeometry(.047, .062, .04, 10).rotateX(Math.PI / 2), x, y, .02);
+            }
           }
-          for (let y=.13; y>SEINE_LEVEL-.35; y-=.25)
-            add(new THREE.CylinderGeometry(.015, .015, .4, 8, 1, true).rotateZ(Math.PI / 2), 0, y, .1);
+          for (let y = q.foot + q.first; y <= q.deck - .12; y += q.pitch)
+            add(rod(q.radius, 2 * q.halfWidth).rotateZ(Math.PI / 2), 0, y, q.standOff);
         }
       }
       const overhang = bk.bay ? .975 : 0, out = .12 + overhang / 2;
@@ -5848,16 +5845,20 @@ async function buildParisLivingCity(world, parking, garden) {
         if (bk.par) { quayRng(); quayTone(.98, .14, 0); }
         return;
       }
-      const wall = paintGeo(partGeo(segL + .25, 2.46-SEINE_SHIFT, face+.53, center, () => true,
-        { edge: .017, seatFrom: .995 + overhang - .218 }), quayTone(.76, .1, .015));
-      bakeQuay(wall, mx + wnx * center, -.97+SEINE_SHIFT/2, mz + wnz * center, ang, masonry);
+      // The ladder landing replaces this section of parapet. Drop the
+      // stonework under it, extending the last flag to the river edge.
+      const lower = q ? .35 - q.deck : 0;
+      const wall = paintGeo(partGeo(segL + .25, 2.46-SEINE_SHIFT-lower, face+.53, center, () => true,
+        { edge: .017, seatFrom: (q ? face : .995 + overhang) - .218 }), quayTone(.76, .1, .015));
+      bakeQuay(wall, mx + wnx * center, -.97 + (SEINE_SHIFT - lower)/2, mz + wnz * center, ang, masonry);
       if (bk.foot) {
         const footGeo = paintGeo(partGeo(segL + .35, 1.9, 2.6, 1.95, b => b.foot), quayTone(.62, .06, .01));
         bakeQuay(footGeo, mx + wnx * 1.95, -1.67+SEINE_SHIFT, mz + wnz * 1.95, ang, recvGeos);
       }
       // One coping per station. Only the water side widens at a parking bay.
-      const copeGeo = paintGeo(partGeo(segL + .22, .12, 1.75 + overhang, out, () => true,
-        { edge: .012, seatFrom: bk.par ? 0 : undefined }), quayTone(.93, .1, 0));
+      const lip = q ? (face + .035 - .995) : 0, at = out + lip / 2;
+      const copeGeo = paintGeo(partGeo(segL + .22, .12, 1.75 + overhang + lip, at, () => true,
+        { edge: .012, seatFrom: bk.par && !q ? 0 : undefined }), quayTone(.93, .1, 0));
       if (bk.bay) {
         const stone = new THREE.Mesh(copeGeo, quayGraniteMat);
         stone.position.set(mx + wnx * out, .29, mz + wnz * out);
@@ -5865,11 +5866,12 @@ async function buildParisLivingCity(world, parking, garden) {
         stone.receiveShadow = true;
         parking.stones.push(stone);
         g.add(stone);
-      } else bakeQuay(copeGeo, mx + wnx * out, .29, mz + wnz * out, ang, recvGeos);
+      } else bakeQuay(copeGeo, mx + wnx * at, .29 - lower, mz + wnz * at, ang, recvGeos);
       if (bk.par) {
         // Two 20 cm courses and a single cap. The overhang shades the
         // top course. Keep the existing .48 m footprint and crown height.
         const capH = .145 + quayRng() * .03, tone = quayTone(.98, .14, 0);
+        if (q) return;
         const base = partGeo(segL + .08, .4, .436, 0, b => b.par, { row: 2 * (bk.i % 4) });
         const cap = partGeo(segL + .08, capH, .48, 0, b => b.par, { edge: .022 });
         bakeQuay(paintGeo(base, tone), mx, .55, mz, ang, masonry);
@@ -5915,7 +5917,7 @@ async function buildParisLivingCity(world, parking, garden) {
     emitQuay(castGeos, quayGraniteMat, true);
     emitQuay(recvGeos, quayGraniteMat, false);
     emitQuay(masonry, quayMasonryMat, true);
-    emitQuay(iron, darkIronMat, true);
+    emitQuay(iron, quayIron(darkIronMat), true);
   };
   // (load slicing, fix round 2: the quay blocks — cut at their joints, a little dearer than plain boxes — in a task of
   // their own, neither the Paris art build's nor the trees' and cars')
@@ -5923,7 +5925,7 @@ async function buildParisLivingCity(world, parking, garden) {
   // the Right Bank, Left Bank and Île de la Cité (north, south) chains, water on the `side` hand (art/m15-quays.js)
   // (canal-edges lane: a task per chain — with the wet band, rings and ladders the four in one task ran past 50 ms)
   for (const ch of QUAY_CHAINS) {
-    addEmbankmentChain(ch.pts, true, ch.side);
+    addEmbankmentChain(ch.pts, ch.side);
     await new Promise((res) => setTimeout(res, 0));
   }
   ringGeo.dispose();

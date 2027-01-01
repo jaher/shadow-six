@@ -2,7 +2,10 @@
 // instead of the surface, the swim layer's base clip, the diver's bubbles (art/water.js WakeTracker).
 import { test, assert, near } from './lib.mjs';
 import { readFileSync } from 'node:fs';
-import { waterColumn, wadeOffset, shownSubmerged } from '../../src/art/swim-pose.js';
+import { Group, Vector3 } from 'three';
+import { eachCast } from './actor-fixture.mjs';
+import { SEINE_LEVEL } from '../../src/art/m15-seine.js';
+import { waterColumn, wadeOffset, shownSubmerged, swimFrame } from '../../src/art/swim-pose.js';
 import { mapAnim } from '../../src/art/unit-anim-map.js';
 import { WakeTracker } from '../../src/art/water.js';
 
@@ -50,6 +53,33 @@ test('wadeOffset: wading / swimming men are drawn standing on the bed, not on th
   }
 });
 
+test('Marine: both rigs scull without elbow roll inversions and blend continuously into the stroke', async () => {
+  await eachCast(['marine', 'marine_diver'], async (actor, id) => {
+    const h = await actor(id), root = new Group(), world = fakeWorld();
+    root.add(h.object);
+    root.position.set(7, -.1, 2);
+    world.terrain.heightAt = world.terrain.surfaceAt = () => -2.4;
+    const unit = { world, stance: 'swim', vx: 0, vz: 0 };
+    const m = { root, unit, real: { inner: h }, anim: 'swim' };
+    const prev = {};
+    for (let i = 0; i < 275; i++) {
+      if (i === 180) unit.vz = 1.8;
+      if (i === 220) unit.vz = 0;
+      root.updateMatrixWorld(true);
+      assert.ok(swimFrame(m, 1/60));
+      if (i === 140) assert.equal(m._swim.mode, 'tread');
+      if (i === 218) assert.equal(m._swim.mode, 'swim');
+      if (i === 274) assert.equal(m._swim.mode, 'tread');
+      for (const side of ['l', 'r']) {
+        const arm = h.bones['upperarm_' + side], hand = h.bones['hand_' + side].getWorldPosition(new Vector3());
+        if (i >= 40 && i < 180) assert.ok(arm.quaternion.angleTo(prev[side].q) < .14, id + ' roll ' + side + i);
+        if (i >= 40) assert.ok(hand.distanceTo(prev[side].hand) < .15, id + ' step ' + side + i + ' ' + hand.distanceTo(prev[side].hand));
+        prev[side] = { q: arm.quaternion.clone(), hand };
+      }
+    }
+  });
+});
+
 test('swim layer base clip: the Marine\'s swim / dive play the upright treading loop under the procedural pose', () => {
   const manifest = JSON.parse(readFileSync(new URL('../../assets/characters/manifest.json', import.meta.url)));
   assert.ok(manifest.animations.base_anims.clips.includes('swim_idle'));
@@ -59,6 +89,42 @@ test('swim layer base clip: the Marine\'s swim / dive play the upright treading 
   assert.deepEqual(mapAnim('shoot', { faction: 'player', role: 'diver', waterLayer: true }), ['shoot'], 'actions: their own clips');
   assert.equal(shownSubmerged({ _swim: { submerged: true } }), true);
   assert.equal(shownSubmerged({}), false);
+});
+
+test('WakeTracker: one small ring per sole crossing and no land wake from the ladder', () => {
+  const rings = [], tracker = new WakeTracker({ disturb:(...v) => rings.push(v) }, () => true);
+  const l = new Group(), r = new Group(), rise = { link: { quay: {} }, rise: .1 };
+  const u = { x: 4, z: 3, stance: 'swim', _ladder: rise, model: { real: { inner: { bones: { foot_l: l, foot_r: r } } } } };
+  l.position.set(3.86, SEINE_LEVEL - .2, 3);
+  r.position.set(4.14, SEINE_LEVEL - .2, 3);
+  const step = () => {
+    l.updateMatrixWorld(); r.updateMatrixWorld();
+    tracker.update([u], 1/60);
+  };
+  step(); step();
+  assert.equal(rings.length, 0);
+  l.position.y += .45;
+  step(); step();
+  assert.equal(rings.length, 1); near(rings[0][0], 3.86);
+  r.position.y += .45;
+  step(); step();
+  assert.equal(rings.length, 2); near(rings[1][0], 4.14);
+  rise.rise = .9;
+  for (let i = 0; i < 60; i++) { u.z -= .03; step(); }
+  assert.equal(rings.length, 2);
+});
+
+test('WakeTracker: the surface swimmer leaves alternating ripples at the same rate across refresh rates', () => {
+  for (const hz of [24, 60, 144]) {
+    const z = [], tracker = new WakeTracker({ disturb:(x, y) => z.push(y) }, () => true);
+    const u = { x: 0, z: 0, stance: 'swim' };
+    for (let i = 0; i <= 2*hz; i++) {
+      u.x = 1.8*i/hz;
+      tracker.update([u], 1/hz);
+    }
+    assert.equal(z.length, 14);
+    for (let i = 1; i < z.length; i++) assert.ok(z[i]*z[i-1] < 0);
+  }
 });
 
 test('WakeTracker: a diver breathes out bubbles over his head now and then (moving or not); a swimmer at the surface does not', () => {

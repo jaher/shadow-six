@@ -213,7 +213,11 @@ function legDirs(T, s, al, ab, be, pf, tb, to = 0) {
 function armDirs(T, R, s, t, pole, thumb, handDir) {
   const ua = T['upperarm_' + s], la = T['lowerarm_' + s], ha = T['hand_' + s];
   ik2(ORIGIN, R.arm.a, R.arm.b, t, pole, ua[0], la[0]);
-  ua[1].copy(pole);                       // the elbow folds toward the pole
+  // The elbow pole locates the joint. It isn't a stable roll reference:
+  // it passes straight through the biceps axis twice per sculling cycle.
+  // Face the inside of the elbow toward the wrist in the actual bend
+  // plane (ik2 leaves at least 1 mm of flex, even at full extension).
+  ua[1].copy(la[0]);
   la[1].copy(thumb); ha[1].copy(thumb);
   ha[0].copy(handDir || la[0]);
 }
@@ -309,7 +313,7 @@ function poseUpright(R, T, ph, tread) {
   spineDirs(T, R, [0, 0, 0, 0], 3 * D2R, -4 * D2R, 0);
   for (const s of ['l', 'r']) {
     const sg = s === 'l' ? 1 : -1, sc = Math.sin(ph * 2 + (s === 'l' ? 0 : Math.PI));
-    armDirs(T, R, s, _v.set(sg * (0.3 + 0.06 * sc), -0.3, 0.26 + 0.03 * Math.cos(ph * 2)), dir(sg * 0.6, -0.5, 0.6),
+    armDirs(T, R, s, _v.set(sg * (0.3 + 0.06 * sc), -0.3, 0.26 + 0.03 * Math.cos(ph * 2)), dir(sg * 0.56, -0.66, -0.32),
       dir(-sg, 0.25 * sc, 0.25), dir(sg * 0.35, -0.15, 1));
   }
   for (const s of ['l', 'r']) {
@@ -351,7 +355,7 @@ const NOT_ACTION = /^(swim|dive|idle|walk|run|crawl|crawl_idle)$/;
 
 /** The Marine's water mode (null = out of the water: layer off). */
 function modeOf(model, u, col, speed) {
-  if (!u || u.alive === false || u.vehicle || u.state === 'inVehicle' || u.state === 'carried' || !col) return null;
+  if (!u || u.alive === false || u.vehicle || u._ladder || u.state === 'inVehicle' || u.state === 'carried' || !col) return null;
   const stance = u.stance;
   if (stance !== 'swim' && stance !== 'dive') return null;
   const deep = col.level - col.bed > STAND_DEPTH;
@@ -363,6 +367,21 @@ function modeOf(model, u, col, speed) {
 
 const newSnap = () => Object.fromEntries([...BONES.map((n) => [n, new Quaternion()]), ['pelvisPos', new Vector3()]]);
 const copySnap = (to, from) => { for (const n of BONES) to[n].copy(from[n]); to.pelvisPos.copy(from.pelvisPos); return to; };
+
+// A breaststroke can turn the forearm through 180° during a fade. The
+// shortest arc then changes sides between two draws, snapping the wrist
+// across the chest. Follow the previous relative rotation through the
+// half-turn. Each of the two fades has its own history. Out can be a or b.
+function blendJoint(out, a, b, t, history, name, start) {
+  const d = _q3.copy(a).invert().multiply(b);
+  const last = history[name] || (history[name] = new Quaternion());
+  if ((start ? d.w : last.dot(d)) < 0) d.set(-d.x, -d.y, -d.z, -d.w);
+  last.copy(d);
+  if (d.w >= 0 || d.w < -.9999) return out === b ? out.slerp(a, 1 - t) : out.copy(a).slerp(b, t);
+  const angle = Math.acos(d.w), m = Math.sin(t * angle) / Math.sin(angle);
+  d.set(d.x * m, d.y * m, d.z * m, Math.cos(t * angle));
+  return out.multiplyQuaternions(a, d);
+}
 
 /**
  * The swim layer, after the mixer and the other pose layers (UnitModel.update), for a body that has the water rig.
@@ -383,7 +402,20 @@ export function swimFrame(model, dt, guard) {
     st.turn += (MathUtils.clamp(tr, -3, 3) - st.turn) * Math.min(1, dt * 4);
   }
   const col = waterColumn(w, root.position.x, root.position.z, u.diving);
-  const mode = modeOf(model, u, col, st.v);
+  let mode = modeOf(model, u, col, st.v);
+  // Step off the bottom rung vertically. Reach back into a forward
+  // stroke after pivoting clear, rather than extending both arms through
+  // the wall while the ladder fade and the sim turn him at once.
+  if (u._ladder) st.release = u._ladder.link?.quay && !u._ladder.up ? .78 : 0;
+  else if (st.release > 0) {
+    if (mode && u.stance === 'swim' && !u.currentAction && model._rootYawPrev != null) {
+      const prev = model._rootYawPrev, delta = wrapPi(root.rotation.y - prev), step = dt * 4.35;
+      root.rotation.y = prev + MathUtils.clamp(delta, -step, step);
+      root.updateMatrixWorld(true);
+      st.release = Math.max(0, st.release - dt);
+      mode = col.level - col.bed > STAND_DEPTH ? 'tread' : 'stand';
+    } else st.release = 0;
+  }
   if (!mode && st.w <= 0) {
     st.mode = null; st.y = null; st.fade = null; st.submerged = false; st.out = null;
     if (st.noShadow) shadowsOff(model, st, false);
@@ -484,18 +516,25 @@ export function swimFrame(model, dt, guard) {
   if (st.fade) {
     st.fade.t += dt;
     const k = smooth(st.fade.t / st.fade.dur), F = st.fade.from;
-    for (const n of BONES) out[n].copy(F[n]).slerp(out[n], k);
+    // out is also the destination pose. Copying the old rotation over it
+    // froze every joint until the fade expired (a one-frame kick at 60 Hz).
+    st.modeArc ||= {};
+    for (const n of BONES) blendJoint(out[n], F[n], out[n], k, st.modeArc, n, st.fade.t === dt);
     out.pelvisPos.lerpVectors(F.pelvisPos, out.pelvisPos, k);
     if (k >= 1) st.fade = null;
   }
   st.out = out;
   // blend against the mixer by the layer weight
   const wt = smooth(st.w);
+  const partial = wt > 0 && wt < 1;
+  if (partial) st.layerArc ||= {};
   for (const n of BONES) {
     const b = R.bones[n].b;
     guard?.touch(b);
-    if (wt >= 1) b.quaternion.copy(out[n]); else b.quaternion.slerp(out[n], wt);
+    if (wt >= 1) b.quaternion.copy(out[n]);
+    else if (partial) blendJoint(b.quaternion, b.quaternion, out[n], wt, st.layerArc, n, !st.blending);
   }
+  st.blending = partial;
   const pb = h.bones.pelvis;
   guard?.touch(pb);
   if (wt >= 1) pb.position.copy(out.pelvisPos); else pb.position.lerp(out.pelvisPos, wt);

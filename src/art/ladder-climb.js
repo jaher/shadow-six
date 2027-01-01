@@ -35,6 +35,7 @@ import { clipPose, mixPose, capturePose } from './pose-blend.js';
 import { ladderFrame, ladderPoint, ladderDir, local, outOf, roomAt } from './ladder-frame.js';
 import { steepLadder } from '../entities/stair-walk.js';
 import { climbLeg, holdO } from './wall-climb.js';
+import { curlFingers } from './boat-crew.js';
 
 const DEG = Math.PI / 180;
 /**
@@ -178,6 +179,9 @@ const YAW_RATE = 9;
 /** The ladder's stand spots: o (out of the rung line) of the pelvis at its foot; o of the feet on the deck. */
 function footStandO(F) { const K = kOf(F); return clamp(F.footO, K.standO[0], K.standO[1]) + 0.08; }
 function deckFeetO(F) {
+  // Land on the first flag. A full .82 m step from the last rung
+  // leaves the leading sole in the air until the other leg follows.
+  if (F.source === 'quay') return -.45;
   let o = clamp(F.topO, -0.82, -0.25);
   // (clear of a wall's inner face behind the top: a palisade over its walk — he comes down on the walk, not into it)
   if (F.inner != null) o = Math.min(o, F.inner - LADDER.endIn + 0.05);
@@ -400,7 +404,10 @@ export function ladderClimb(m, dt, guard) {
   // (getting up off his belly into the climb — M8's Green Beret crawls to the cliff's edge — takes longer to ease in)
   if (!S) { if (!C) return false; S = m._lc = { w: 0, C: null, F: null, y: null, o: null, vy: 0, vo: 0, boost: 0, gun: null, state: null, fadeIn: u.stance === 'crawl' || u.stance === 'downed' ? 0.6 : LADDER.fade }; }
   if (C) { if (S.F && S.F !== F0 && S.C !== C) S.vo0 = null; S.C = C; S.F = F0; }
-  if (dt > 0) S.w = clamp(S.w + (C ? dt / (S.fadeIn ?? LADDER.fade) : -dt / LADDER.fade), 0, 1);
+  // On a wet dismount keep the hands on the lowest rungs through the
+  // first half of the swim fade. Pivot as the body floats away.
+  const fadeOut = S.C?.link?.quay && !S.C.up ? .46 : LADDER.fade;
+  if (dt > 0) S.w = clamp(S.w + (C ? dt / (S.fadeIn ?? LADDER.fade) : -dt / fadeOut), 0, 1);
   const enemyGun = !m.player ? h.weapon : null;
   if ((!C && S.w <= 0) || !S.F) {
     if (S.gun && enemyGun) enemyGun.visible = S.gun.visible;
@@ -435,7 +442,13 @@ export function ladderClimb(m, dt, guard) {
   let yawT = yaw, spot = null;
   if (turn < 1) {
     spot = leadAt(L, smooth(clamp(g / LEAD_WALK, 0, 1)) * L.d);
-    let dy = yaw - spot.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yawT = spot.yaw + dy * turn;
+    const dy = yaw - spot.yaw;
+    // At the Seine the approach is exactly perpendicular to the bank.
+    // Pivot before blending to the rung pose, or its pelvis slerp can
+    // change direction mid-step when the two hips are 180 degrees apart.
+    if (F.source === 'quay' && L.top && !T.up)
+      yawT = spot.yaw + Math.PI * smooth((g - .56) / .4);
+    else yawT = spot.yaw + Math.atan2(Math.sin(dy), Math.cos(dy)) * turn;
   }
   // the clip under him eases in / out where he was drawn as the pose took over / let go — not following the sim along
   // its line meanwhile (M8's cliff: a ramp down into the rock) nor the stride's lift (M11's tank plinth) as it went
@@ -891,7 +904,7 @@ export function ladderClimb(m, dt, guard) {
           wt = 1 - smooth((vu - 0.55) / 0.25);
         } else {
           g = { p: from.clone().lerp(hi, smooth(vu / 0.3)), kind: 'stile', to: 'stile' };
-          wt = 1 - smooth((vu - 0.55) / 0.3);
+          wt = 1 - smooth((vu - (F.source === 'quay' && s === 'l' ? .66 : .55)) / .3);
         }
         if (wt <= 0) { handState[s] = { kind: 'free' }; continue; }
       } else {
@@ -983,6 +996,15 @@ export function ladderClimb(m, dt, guard) {
       if (wt < 1) { // easing between the grip and his own arm
         ua.quaternion.slerpQuaternions(q0.ua, ua.quaternion.clone(), wt); la.quaternion.slerpQuaternions(q0.la, la.quaternion.clone(), wt); hd.quaternion.slerpQuaternions(q0.hd, hd.quaternion.clone(), wt);
         ua.updateMatrixWorld(true);
+      }
+      if (F.source === 'quay') {
+        for (const digit of ['thumb', 'index', 'middle', 'ring', 'pinky'])
+          for (let joint = 1; joint <= 3; joint++) {
+            const bone = B[`${digit}_0${joint}_${s}`];
+            if (bone) guard?.touch(bone);
+          }
+        const closed = g.kind === 'moving' && !stile ? .26 : .77;
+        curlFingers(B, s, closed * wt, g.p, stile ? up : wdir);
       }
       handState[s] = { kind: g.kind, to: g.to, grip: g.p, w: wt };
     }

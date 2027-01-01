@@ -129,6 +129,13 @@ export function linkAxes(link) {
  * ends, rungs every 0.3 m, the deck at the top end's height.
  */
 export function syntheticFrame(link) {
+  if (link.quay) {
+    const q = link.quay;
+    const A = linkAxes({ a: { ...link.a, y: q.foot }, b: { ...link.b, y: q.deck } });
+    return finish({ ...A, linkId: link.id, s0: q.base - q.standOff, k: 0, c: 0,
+      rungs: rungList(q.first, A.H - .12, q.pitch), rr: q.radius, halfW: q.halfWidth,
+      railTop: A.H + q.above, wall: null, over: A.H, source: 'quay', build: null });
+  }
   const A = linkAxes(link);
   const s0 = A.hd >= 0.5 ? clamp(A.hd * 0.5, 0.3, A.hd - 0.25) : 0.3;
   return finish({ ...A, linkId: link.id, s0, k: 0, c: 0, rungs: rungList(0.3, A.H - 0.1), rr: FRAME.rungR, halfW: FRAME.halfW,
@@ -781,6 +788,9 @@ export function* fitLaddersG(world, scene) {
   scene.updateMatrixWorld(true);
   for (const L of links) {
     if (due()) yield;
+    // The irons and their grip targets use the same station. Do not
+    // raycast the city or build a second ladder at the street datum.
+    if (L.quay) { frames.set(L.id, syntheticFrame(L)); continue; }
     const A = linkAxes(L);
     const box = new THREE.Box3(
       new THREE.Vector3(Math.min(A.foot.x, A.top.x) - 2.2, A.foot.y - 0.3, Math.min(A.foot.z, A.top.z) - 2.2),

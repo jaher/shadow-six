@@ -1,5 +1,5 @@
 /** The Seine's granite flags, parapet masonry and water stain. Metres throughout. */
-import { SEINE_SHIFT } from './m15-seine.js';
+import { SEINE_LEVEL, SEINE_SHIFT } from './m15-seine.js';
 import * as THREE from 'three';
 import { scopedMemo } from '../engine/scoped-assets.js';
 import { loadCompressedTexture } from '../engine/texture-memory.js';
@@ -8,6 +8,41 @@ import { softBox } from './surface.js';
 
 const BASE = new URL('../../assets/textures/quay/', import.meta.url).href;
 const materials = new Map();
+
+// Ironwork on the water side. The cast-iron scan is already charcoal
+// (mean 34/255), so don't multiply it by another coat of black paint.
+// Keep the same packed ARM and normal maps as the bollards.
+export function quayIron(base) {
+  return scopedMemo('paris:quay', materials, 'iron', () => {
+    const mat = base.clone();
+    mat.name = 'paris:quay_iron';
+    mat.color.setRGB(2.3, 2.25, 2.18);
+    mat.emissive.set(0);
+    mat.metalness = .86;
+    mat.roughness = .8;
+    mat.onBeforeCompile = weatherIron;
+    return mat;
+  }, { free: mat => mat.dispose() });
+}
+
+function weatherIron(shader) {
+  shader.uniforms.uWash = { value: atNoiseTexture() };
+  const pos = 'varying vec4 vIron;\n';
+  shader.vertexShader = pos + shader.vertexShader.replace('#include <begin_vertex>', `
+    #include <begin_vertex>
+    vIron = vec4((modelMatrix * vec4(transformed, 1.)).xyz, normal.y);`);
+  shader.fragmentShader = pos + 'uniform sampler2D uWash;\n' + shader.fragmentShader.replace('#include <metalnessmap_fragment>', `
+    #include <metalnessmap_fragment>
+    vec3 ironNoise = texture2D(uWash, vIron.xz * 1.72 + vec2(.7, 1.23) * vIron.y).rgb;
+    float waterline = vIron.y - (${SEINE_LEVEL.toFixed(3)}) + .17 * (ironNoise.x - .5);
+    float spray = 1. - smoothstep(.0, .39, waterline);
+    // Boots on the tops of rungs, palms polishing the return handles.
+    float worn = smoothstep(.54, .98, vIron.w) * smoothstep(.23, .61, ironNoise.y);
+    float scale = (1. - worn) * smoothstep(.52, .73, .6 * ironNoise.z + .4 * ironNoise.x + spray * .18);
+    diffuseColor.rgb *= mix(vec3(1.), vec3(2.24, .77, .33), scale) * (1. + 3.4*worn) * (1. - .36*spray);
+    metalnessFactor = mix(metalnessFactor, .05, scale);
+    roughnessFactor = mix(roughnessFactor, .86, scale) * (1. - .42 * max(worn, spray));`);
+}
 
 export function quayMaterial(set) {
   return scopedMemo('paris:quay', materials, set, () => {

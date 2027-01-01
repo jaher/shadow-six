@@ -65,6 +65,24 @@ export const nearQuayGap = (x, z) => QUAY_GAPS.some(([gx, gz, gr]) => Math.hypot
 /** A bridgehead or water-step opening (no parapet, no submerged footing); not the parapet-only opening at the pier. */
 export const nearQuayLanding = (x, z) => QUAY_GAPS.some(([gx, gz, gr, only]) => !only && Math.hypot(x - gx, z - gz) < gr);
 
+/** One set of mitre cuts for the visible coping stones AND the swimmer's
+ * routes. A hole in the parapet and its landing must use the same bay. */
+export function quayBlocks(pts, parking) {
+  const blocks = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
+    const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz);
+    if (L < 1.5) continue;
+    const steps = Math.ceil(L / 2.2), sg = { x0, z0, dx, dz, L, ex: dx/L, ez: dz/L, steps };
+    for (let s = 0; s < steps; s++) {
+      const t = (s + .5) / steps, mx = x0 + dx*t, mz = z0 + dz*t;
+      const bay = parking.landing(mx, mz, L/steps, -Math.atan2(dz, dx));
+      blocks.push({ i, s, sg, mx, mz, bay, foot: !nearQuayLanding(mx, mz), par: !bay && !nearQuayGap(mx, mz) });
+    }
+  }
+  return blocks;
+}
+
 // the chain segments in a 4 m hash (the walkers ask several thousand times a frame)
 const SEGS = [];
 for (const ch of QUAY_CHAINS) {

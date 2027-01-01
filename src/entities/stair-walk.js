@@ -447,6 +447,7 @@ export const isLadderLeg = (wp) => wp?.link?.kind === 'ladder' && !wp.link.walk;
  */
 export function steepLadder(link) {
   if (!link?.a || !link.b || link.kind !== 'ladder' || link.walk) return false;
+  if (link.quay) return true; // dry street and swimmer share the simulation datum
   const H = Math.abs(link.b.y - link.a.y), hd = Math.hypot(link.b.x - link.a.x, link.b.z - link.a.z);
   return H > 0.4 && H >= hd * 0.9;
 }
@@ -463,9 +464,10 @@ export function ladderTrack(u, wp) {
   let from = { x: u.x, z: u.z, y: u.y ?? 0 };
   if (L) {
     const other = Math.hypot(L.a.x - to.x, L.a.z - to.z) < Math.hypot(L.b.x - to.x, L.b.z - to.z) ? L.b : L.a;
-    if (Math.hypot(other.x - u.x, other.z - u.z) < 0.6) from = { x: other.x, z: other.z, y: other.y ?? 0 };
+    if (L.quay || Math.hypot(other.x - u.x, other.z - u.z) < 0.6) from = { x: other.x, z: other.z, y: other.y ?? 0 };
   }
-  const up = to.y >= from.y, foot = up ? from : to, top = up ? to : from;
+  const up = L?.quay ? to.x === L.b.x && to.z === L.b.z : to.y >= from.y;
+  const foot = up ? from : to, top = up ? to : from;
   let fx = top.x - foot.x, fz = top.z - foot.z, h = Math.hypot(fx, fz);
   if (h < 0.05) { const a = L?.heading ?? u.heading ?? 0; fx = Math.cos(a); fz = Math.sin(a); h = 1; }
   fx /= h; fz /= h;
@@ -475,6 +477,17 @@ export function ladderTrack(u, wp) {
   const full = L ? Math.hypot(L.a.x - L.b.x, (L.a.y ?? 0) - (L.b.y ?? 0), L.a.z - L.b.z) : len;
   const Leff = len * Math.max(1, L?.climbTime > 0 && full > 1e-6 ? (L.climbTime * ladderSpeed(u)) / full : 1);
   return { wp, from, to, foot, top, fx, fz, len, Leff, up, s: 0, link: L };
+}
+
+// The street and the river both simulate at y=0 in Paris. The crossing
+// goes up the face first, then over the coping. Descending reverses it.
+// The vertical part cannot be reconstructed from the saved x and z.
+export function followQuay(u, rail, t) {
+  const progress = rail.up ? t : 1 - t;
+  rail.rise = Math.min(1, progress / .72);
+  const walk = Math.max(0, (progress - .72) / .28);
+  u.x = rail.foot.x + (rail.top.x - rail.foot.x) * walk;
+  u.z = rail.foot.z + (rail.top.z - rail.foot.z) * walk;
 }
 
 /** Climbing speed on a ladder (m/s along it): §3.2 everyone climbs ladders at CONFIG.abilities.ladderSpeed. */

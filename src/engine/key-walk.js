@@ -75,6 +75,11 @@ export function walkFromKeys(input, dt, shoulder) {
   const s = Math.sin(yaw), c = Math.cos(yaw), length = Math.hypot(x, z);
   const dx = (x*c + z*s) / length, dz = (z*c - x*s) / length;
   const grid = input.world.grid, opts = unit.pathQuery?.();
+  // A direct stride ends short of a quay wall. Commit to the ordinary
+  // climb order only at its mouth and looking across the parapet.
+  if (unit._ladder?.link?.quay) return;
+  if (grid.quayLadders && unit.role === 'diver' && !unit.diving && !opts?.noLinks &&
+      takeQuayLadder(input, step, grid, opts, dx, dz)) return;
   // Aim from the planner's clearance line when a mission starts closer to
   // a wall than a click would put us (M03 starts just 25 cm away). Check
   // the actual segment from the feet. Reject a destination the planner
@@ -118,6 +123,34 @@ export function walkFromKeys(input, dt, shoulder) {
   }
   // A wall across a new heading should stop the previous step at once.
   release(input);
+}
+
+function takeQuayLadder(input, step, grid, opts, dx, dz) {
+  const u = step.unit;
+  for (const link of grid.quayLadders.values()) {
+    const { a, b } = link;
+    const up = (b.x - a.x) * dx + (b.z - a.z) * dz > 0;
+    const from = up ? a : b, to = up ? b : a;
+    const x = from.x - u.x, z = from.z - u.z;
+    if (x*x + z*z > .8*.8 || Math.abs(x*dz - z*dx) > .45) continue;
+    if (diverts(from, to, dx, dz) || !grid.walkableLine(u.x, u.z, from.x, from.z, opts) ||
+        !grid.walkableAt(to.x, to.z, opts)) continue;
+    if (step.target && u.moveTarget === step.target && u.path?.some(p => p.link?.id === link.id)) return true;
+    const prev = u.moveTarget;
+    input.orderMove(to.x, to.z, false, true);
+    input.game.enqueue(() => {
+      if (u.moveTarget === prev) return;
+      step.target = u.moveTarget;
+      // A boat or cart may have blocked the intended landing. Never
+      // accept a detour via another ladder in direct control.
+      if (step.target && !u.vehicle && !u.currentAction && !u.path?.some(p => p.link?.id === link.id)) {
+        u.issue({ type: 'stop' });
+        step.target = null;
+      }
+    });
+    return true;
+  }
+  return false;
 }
 
 function diverts(unit, point, dx, dz) {

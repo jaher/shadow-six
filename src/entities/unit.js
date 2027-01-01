@@ -64,7 +64,7 @@ import { rockFacesNear, inRockFace, NO_FACES } from '../world/rock-faces.js';
 import { gateLayout } from '../world/breakables.js';
 import { runNoiseStep } from '../ai/running-noise.js';
 import { footOf } from '../ai/footprints.js';
-import { stairSpeed, linkWalkY, isLadderLeg, ladderTrack, ladderSpeed, onStairRun, nearStairRun, railShift, railPath, railRoom, railPoint } from './stair-walk.js';
+import { stairSpeed, linkWalkY, isLadderLeg, ladderTrack, ladderSpeed, followQuay, onStairRun, nearStairRun, railShift, railPath, railRoom, railPoint } from './stair-walk.js';
 import { fireAt, fireEdge, fireExit } from '../world/fires.js';
 
 const LOW_STANCES = new Set(['crawl', 'swim', 'dive', 'downed']);
@@ -898,7 +898,10 @@ export class Unit extends Entity {
     // character. Carry only the relief at the two ends, in both directions.
     const rail = this._ladder;
     super.syncTransform(alpha, rail ? null : ground);
-    if (rail && o && ground) {
+    if (rail?.link?.quay && o) {
+      const { foot, deck, surface } = rail.link.quay;
+      o.position.y = Math.max(surface, foot + (deck - foot) * rail.rise);
+    } else if (rail && o && ground) {
       const { foot, top } = rail;
       const t = Math.max(0, Math.min(1, (o.position.y - foot.y) / Math.max(1e-6, top.y - foot.y)));
       o.position.y += (1 - t) * ground.call(w, foot.x, foot.z) + t * ground.call(w, top.x, top.z);
@@ -1244,7 +1247,10 @@ export class Unit extends Entity {
         const Le = C.Leff ?? C.len, use = Math.max(0, Math.min(step, Le - C.s));
         C.s += use; step -= use;
         const t = Le > 1e-6 ? C.s / Le : 1;
-        this.x = C.from.x + (C.to.x - C.from.x) * t; this.z = C.from.z + (C.to.z - C.from.z) * t; this.y = C.from.y + (C.to.y - C.from.y) * t;
+        if (C.link?.quay) followQuay(this, C, t);
+        else {
+          this.x = C.from.x + (C.to.x - C.from.x) * t; this.z = C.from.z + (C.to.z - C.from.z) * t; this.y = C.from.y + (C.to.y - C.from.y) * t;
+        }
         dirX = C.fx; dirZ = C.fz;
         climbing = true;
         if (C.s < Le - 1e-9) break;
@@ -1989,6 +1995,7 @@ export class Unit extends Entity {
       // up a flight walked it again after a load, not round the stair's foot into its cheek wall)
       path: this.path ? this.path.map(saveWaypoint) : null,
       pathIndex: this.pathIndex,
+      ...(this._ladder?.link?.quay ? { quayStep: this._ladder.s } : null),
       // step counters (footprints, running noise): a load mid-run keeps the same steps as the run it interrupted
       ...(this._footstepT ? { footstepT: this._footstepT } : null),
       ...(this._runNoiseD != null ? { runNoiseD: this._runNoiseD } : null),
@@ -2021,6 +2028,16 @@ export class Unit extends Entity {
     this.state = d.state;
     this.path = d.path;
     this.pathIndex = d.pathIndex;
+    this._ladder = null;
+    const wp = this.path?.[this.pathIndex];
+    if (Number.isFinite(d.quayStep) && isLadderLeg(wp)) {
+      const rail = ladderTrack(this, wp);
+      if (rail.link?.quay && rail.Leff > 0) {
+        this._ladder = rail;
+        rail.s = Math.max(0, Math.min(rail.Leff, d.quayStep));
+        followQuay(this, rail, rail.s / rail.Leff);
+      }
+    }
     [this._laneX, this._laneZ, this._laneV, this._avScale, this.vx, this.vz, this._blockT, this._ghostIds, this._curveX = 0, this._curveZ = 0, this._mdirX = 0, this._mdirZ = 0, this._holdFor = null, this._yieldAt = null, this._ghostT = null, this._leanV = 0, this.trackV = 0, this._curveF = null, this._apartHeld = false] = d.avoid || [0, 0, 0, 1, 0, 0, 0, null];
     if (this._curveF == null) this._curveF = undefined; // (never curved yet: eases in from full, as on a fresh start)
     this._footstepT = d.footstepT ?? 0;

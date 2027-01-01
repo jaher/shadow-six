@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–97 • 26 December 2026 to 1 January 2027
+## Passes 27–99 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1090,6 +1090,25 @@ The three independent reviewers saw the same framed poses in the yard, on the ic
 All three preferred the lower wrist. In M00 the open palm still reads as a wave around tick 40. Follow the near hand at 44–48 and the Spy's hand at 30–36 in M03. Next keep one palm loaded through the transfer and let the heels take more weight.
 
 
+### From river to pavement • pass 99
+
+- **Survey.** Compare the ladders and stairs in the [Paris riverbank survey, p. 3](https://www.haropaport.com/sites/default/files/media/documents/Note_APUR_Prescription_berges_Seine.pdf#page=3) with the [wet iron study](materials/sources/wet-ladder.png). The ironwork now follows the coping. Look for rounded returns, bolts, wear on the rung tops and oxide below the high water mark.
+- **Where to cross.** In M15 the river and the street share a navigation datum. A straight path could carry the Marine up nearly three metres of solid wall in one tick. A walker mask now separates the banks. A scan of wet to dry neighbours dropped from 2,578 to 63 across the three stair flights. Of 44 decorative ladders, 38 have safe approaches after moving eight away from obstructions. Use a surface swimmer. Keep bridge, hull and sight tests separate.
+- **Check both directions.** All 76 approaches worked in the Paris browser fixture. Try the movement keys at the foot and at the top, release mid-climb, then repeat with a destination and a save partway. The 136 wall crossing peaked at 2.854 → 0.011 m of vertical motion per tick. The live shoulder camera's largest step fell from 3.411 to 0.063 m. At the other bank (383) pilot B flipped one wrist 0.821 m on dismount. The revised scull and release cut that to 0.130 m. The lead ball joint at 136 missed its landing target by 146 mm in C and less than a millimetre in the final take. Neither test bounds sole or fingertip penetration.
+- **Tapes.** Recheck the whole swim on both sides of the change. The M15 Marine uses the Orsay and Concorde steps. He can still make the crossing without climbing a ladder. The M16 canal route uses its existing banks. Follow up on the exposed transition from deep to shallow water. Neither solution needs commands moved.
+- **Playback cost.** DGX1 Chromium Low, 1536 × 864. Median warm frame including readback at the wall 22.90 → 22.45 ms, at the iron survey 21.6 → 24.9 ms and at tactical distance 18.7 → 19.0 ms. Survey 1,342 → 1,344 calls and 3.31 → 3.33 M triangles. Peak texture estimate 651.02 → 651.03 MiB. Firefox at the survey 32 → 37 ms, tactical 29 → 29 ms. These are fixed camera samples. Recheck the cost in motion on a phone.
+
+The [council](../AGENTS.md#overnight-hyperrealism-council-loop) compared the quay wall, ladder, top step and live shoulder camera. Dashes indicate unassessed categories.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| 4fe38a87 | 3/4/5/4/5/3/1/1/—/2/3/5/5/3 | 3.5/4.5/5/4.5/5/4/1.5/1/—/2/2.5/5/5/2.5 | 4/5/5/4.5/5/4/2/2/—/3/3/5/5/3.5 |
+| B, persistent wake | 4/5/5/4/6/3/4/4/—/4/5/5/5/4 | 4.5/5.5/5/4.5/5.5/4.5/5/4.5/—/5.5/6.5/5.5/5/5.5 | — |
+| Rounded irons and staged exit | 5/6/5/6/6/5/6/6/—/6/6/6/5/6 | 5/6/5/5.5/6/4.5/6.5/6/—/6.5/7/6/5/6.5 | 5/5.5/5/5.5/5.5/4/5.5/5/—/5.5/7/6/5/5.5 |
+
+Open at 136 in both builds, the green selection ring projects onto empty masonry. Check the speargun suspension at tick 97, grip at 330, knee at 454 and the dark suit against the shaded bank at 383. Revisit these with the boat in front of the swimmer.
+
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1189,8 +1208,11 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Moving field spring | Reuse the [steel reference](materials/sources/field-spring83.json), hand and wool studies. | 0 | 976.33 |
 | Recovery and drag | [Higgsfield field exercise](materials/sources/field-drag93.png) and [prompt](materials/sources/field-drag93.json). One credit billed in pass 93. Pass 94 reuses it for the posture and loose wrists. | 1 | 975.33 |
 | Guard roll | [Higgsfield pose study](materials/sources/roll98.png) and [prompt](materials/sources/roll98.json), zero billed, 975.33 before and after. Belt and sleeve handoff reference only. |
+| Paris wall | [Wet iron study](materials/sources/wet-ladder.png) and [prompt](materials/sources/wet-ladder.json). Reference only. | 0 | 975.33 |
 
 ### Shot rotation
+
+99 returns to M15 at the waterline and above the coping with opposite bank, tactical and moving views. Contrast the M16 channel and M03 ice. Next take the marker and sling through a complete crossing, then board the river launch.
 
 98 compares the turn in M00 and M03 at ground level and from above, with gunner, wool and tropical tunic close-ups in the yard. Next rotate to the waterline and quays, including the Marine's exit and a boat under a Paris arch.
 

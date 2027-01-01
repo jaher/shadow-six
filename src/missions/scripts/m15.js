@@ -15,7 +15,8 @@
 import * as THREE from 'three';
 import { addDevice } from '../setpiece-device.js';
 import { launchClearance } from './m15-launch.js';
-import { buildM15ParisArt } from '../../art/m15-paris.js';
+import { buildM15ParisArt, parisTraffic } from '../../art/m15-paris.js';
+import { installSeineAccess } from './m15-access.js';
 
 export const EIFFEL_JAMMER_AT = { x: 76.0,  z: 174.5 };
 export const SWITCH_AT        = { x: 263.5, z: 82.5  };
@@ -267,6 +268,7 @@ function installBoatAvoidance(w) {
     diver.pathQuery = function m15DiverQuery() {
       const q = baseQuery();
       q.dynamic = true;
+      if (this.diving) q.noLinks = true;
       return q;
     };
   }
@@ -286,4 +288,5 @@ export function m15Script(w) {
   if (w.scene) buildM15ParisArt(w);
 }
 
+m15Script.navigation = grid => installSeineAccess(grid, parisTraffic());
 m15Script.visuals = (w) => buildM15ParisArt(w);

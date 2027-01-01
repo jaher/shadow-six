@@ -187,9 +187,9 @@ export function gameplayWaterLevel(world, grid, mission = {}) {
 
 /** Wake parameters per mover class: disturb strength (m), radius (m), foam, emit period (s). Boats: `_boat`. */
 const WAKE = {
-  swim: { s: 0.05, r: 0.4, foam: 0.3, dt: 0 },
+  swim: { s: 0.034, r: 0.34, foam: 0.11, dt: 0.14 },
   dive: { s: 0.015, r: 0.35, foam: 0.05, dt: 0.4 },
-  wade: { s: 0.04, r: 0.4, foam: 0.3, dt: 0 },
+  wade: { s: 0.026, r: 0.26, foam: 0.07, dt: 0.24 },
 };
 
 /** Kelvin half-angle 19.47°: a displacement hull's V arms spread sideways at tan(θ) × boat speed. */
@@ -282,25 +282,47 @@ export class WakeTracker {
       // a frame that ran 0, 1 or 2 ticks (60 Hz sim on a 144 Hz screen, a replay at 2.5×) must not read as a boat
       // stopping and lurching on — its wake flickered on and off with the ticks)
       const o = e.object3d?.position, ex = o && Number.isFinite(o.x) ? o.x : e.x, ez = o && Number.isFinite(o.z) ? o.z : e.z;
-      const wet = this.isWet(ex, ez, cls);
+      const quay = e._ladder?.link?.quay;
+      const wet = this.isWet(ex, ez, cls) && (!quay || e._ladder.rise < .36);
       let st = this.state.get(e);
       if (!st) { this.state.set(e, st = { x: ex, z: ez, wet, alive: e.alive !== false, acc: 0 }); continue; }
       const alive = e.alive !== false;
-      if (wet && !st.wet) this.splash(ex, ez, cls === 'boat' ? 1.4 : alive ? 0.6 : 1);   // wades / falls in
-      else if (!wet && st.wet && cls !== 'boat') this._emit(st.x, st.z, 0.03, 0.5, 0.2);   // climbs out
+      if (quay) {
+        // Each sole leaves a small ring as it breaks the surface. The
+        // pavement approach must never tow a wake out into the channel.
+        const bones = e.model?.real?.inner?.bones;
+        this._boot(bones?.foot_l, st, 'bootL');
+        this._boot(bones?.foot_r, st, 'bootR');
+      } else {
+        st.bootL = st.bootR = null;
+        if (wet && !st.wet) this.splash(ex, ez, cls === 'boat' ? 1.4 : alive ? 0.6 : 1);   // wades / falls in
+        else if (!wet && st.wet && cls !== 'boat') this._emit(st.x, st.z, .017, .32, .08);
+      }
       if (wet && st.alive && !alive) this.splash(ex, ez, 0.9);                          // dies in the water
       const dx = ex - st.x, dz = ez - st.z, v = Math.hypot(dx, dz) / dt;
       st.acc += dt;
       const W = WAKE[cls];
       if (cls === 'boat') this._boat(e, st, wet, alive, dx, dz, v, dt, ex, ez);
-      else if (wet && alive && v > 0.15 && v < 40 && st.acc >= W.dt) {
-        st.acc = 0;
-        st.flip = !st.flip; this._emit(ex, ez, (st.flip ? -1 : 0.6) * W.s * Math.min(2, 0.6 + v / 2), W.r, W.foam); // strokes
+      else if (!quay && wet && alive && v > 0.15 && v < 40 && st.acc >= W.dt) {
+        st.acc %= W.dt;
+        st.flip = !st.flip;
+        const side = cls === 'dive' ? 0 : (st.flip ? 1 : -1) * (cls === 'swim' ? .22 : .11);
+        const x = ex - side * dz / (v * dt), z = ez + side * dx / (v * dt);
+        if (!side || this.isWet(x, z, cls)) this._emit(x, z, (st.flip ? -1 : 0.6) * W.s * Math.min(2, 0.6 + v / 2), W.r, W.foam);
       }
       if (cls === 'dive' && wet && alive) this._bubbles(e, st, dt, ex, ez);
       st.x = ex; st.z = ez; st.wet = wet; st.alive = alive;
     }
     for (const e of [...this.state.keys()]) if (!seen.has(e)) this.state.delete(e);
+  }
+
+  _boot(foot, st, key) {
+    const m = foot?.matrixWorld?.elements;
+    if (!m) return;
+    const under = m[13] - .08 < SEINE_LEVEL;
+    if (st[key] != null && st[key] !== under)
+      this._emit(m[12], m[14], under ? -.024 : .012, .23, under ? .24 : .14);
+    st[key] = under;
   }
 
   /**

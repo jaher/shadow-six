@@ -2191,6 +2191,7 @@ export function* buildMapGen(world, mission, opts = {}) {
   // every nav stamp above, which knows nothing of them.
   world.stairs = grid.flights = buildStairField(built, grid, links);
   stampSolidFlights(grid, grid.flights);
+  mission.script?.navigation?.(grid);
   if (due()) yield;
 
   // 5c. placement rule (e): what the visuals occupy outside their gameplay footprints blocks walking (browser)

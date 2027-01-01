@@ -27,6 +27,10 @@ function faceClearance(grid, gap, across, travel, nextX, nextZ, eyeY) {
 // cycle must move relative to a stable lens. A kneeling shot can start
 // while the simulation stance is still 'crawl'.
 function sightHeight(unit) {
+  // While the feet are below the waterline, raise the view with the
+  // shoulders. The simulation stays in swim stance until the dry cell.
+  const rail = unit._ladder, q = rail?.link?.quay;
+  if (q) return .63 + .92 * Math.min(1, rail.rise * (q.deck - q.foot) / (q.surface - q.foot));
   if (unit.kneeling) return 1.17;
   switch (unit.stance) {
     case 'swim': case 'dive': return .63;

@@ -789,7 +789,20 @@ export class UnitModel {
     // the Marine in the water wears the wetsuit body, whatever he plays there (the harpoon shot, gear on / off)
     if (this.swimmer && this.unit) {
       const u = this.unit, wet = !u.vehicle && u.state !== 'inVehicle' && (u.stance === 'swim' || u.stance === 'dive' || !!u.diving);
-      if (wet !== !!this._wet) { this._wet = wet; R.setWet?.(wet ? true : null); }
+      // A surface crossing in Paris is made *out* of diving gear. Keep
+      // his clothes on from push-off to the last step off the ladder.
+      const body = u._m15SwimPinned ? !!u.diving && wet : wet ? true : null;
+      if (body !== this._wet) { this._wet = body; R.setWet?.(body); }
+      const rail = u._ladder;
+      if (rail?.link?.quay && rail.s > .6 && R.inner) {
+        // Swap the underlying clip while all four limbs are held on the
+        // rungs. Fading to tread on dry land drops the hips half a metre.
+        const end = rail.up ? 'idle' : 'swim_idle';
+        if (end !== this.clip) {
+          this.clip = end;
+          R.setAnim(end, { loop: true, fade: 0 });
+        }
+      }
     }
     const contact = this._arrival && this._contactWeight(this.unit);
     if (contact) {
