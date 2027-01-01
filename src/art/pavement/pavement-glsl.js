@@ -70,6 +70,7 @@ uniform vec4 uPvWear;    // wear, cracks, patches, weeds
 uniform vec4 uPvWeather; // snow, wetness, puddles, film strength
 uniform vec4 uPvSlab;    // slab size u, v (m; 0 = none), joint width (m), running bond (0/1)
 uniform float uPvSat;   // albedo saturation (granite quays: greyer)
+uniform float uPvSlip;
 uniform vec4 uPvKind;    // ragged edges (0/1), asphalt-like (0/1), patch style (0 asphalt, 1 tar over stone), gutter tile ratio
 uniform sampler2D tPvSid; // stone IDs (NEAREST; tools/render/pave_stones.py): centre uv, wrap * 25 + scan tone level
 uniform vec4 uPvStone;   // per-stone variation on (0/1), tone amplitude, scan-tone removal 0..1, stone size (uv)
@@ -440,6 +441,18 @@ if (pud > 0.0) { rough = mix(rough, snow > 0.3 ? 0.1 : 0.03, pud); n = mix(n, ve
 #ifdef WINTER_PAVE
   pavSnow *= 1. - pud;
 #endif
+if (uPvSlip > .5) {
+  // Lampblack in water-filled joints, moss stippled across the wettest
+  // courses. Dry block faces keep the underlying stone's hue.
+  vec3 sand = texture(tAtNoise, vPvW.xz*vec2(.74,.53)).rgb;
+  float edge = vPvW.y + .082 * (pvRag-.46) + .013 * (sand.g-.5);
+  float line = (1. - smoothstep(-.17, .025, edge));
+  float algae = line * smoothstep(.2,.89,pvRag*.74+sand.g*.53+joint*.29);
+  col *= mix(vec3(1.),vec3(.49,.49,.46),line);
+  col *= mix(vec3(1.),vec3(.76,.81,.58),algae);
+  col *= 1.-.54*(joint + .39*sand.r)*line;
+  rough = mix(rough,.41 + .16*sand.g, line);
+}
 diffuseColor.rgb = col;
 pvRough = clamp(rough, 0.03, 1.0);
 pvAO = mix(1.0, pvA.r, 0.9) * (1.0 - joint * 0.25);

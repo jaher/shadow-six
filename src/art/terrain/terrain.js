@@ -13,6 +13,7 @@ import { PALETTES, buildSplatG, splatAt, undulation, bumpField } from './terrain
 import { due, runSliced } from '../../engine/slice.js';
 import { planeGeometryG, applyMatrixToPositionsG, computeVertexNormalsG } from '../../engine/geometry-jobs.js';
 import { winterTrackBed, trackSurface } from './track-bed.js';
+import { slipGrade } from '../m16-slip.js';
 import { snowControls } from '../../engine/snow-layers.js';
 import { SNOW_LIGHT } from './snow-light.js';
 import { COMMON, VERT_PARS, VERT_MAIN, VERT_WORLD, FRAG_MAIN, FRAG_ROUGH, FRAG_NORMAL, FRAG_AO, APRON_TRAIL, APRON_FLAT } from './terrain-glsl.js';
@@ -358,8 +359,9 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
   const reliefKey = relief ? dataKey((h) => { for (const b of reliefList) { h.num(b.x); h.num(b.z); h.num(b.r); h.num(b.h); } }) : '-';
   const bed = winterTrackBed(opts.mission, grid, sx, sz, wetAt);
   const paris = opts.mission?.id === 'm15';
+  const canal = opts.mission?.id === 'm16';
   const geoKey = `terrain:height:${gridKey}:${W}:${D}:${seg}:${src}:${opts.seed || 7}:${frozen}:${dryCarve ? dataKey((h) => h.str(dryCarve.key)) : '-'}:${opts.flatMask ? dataKey((h) => h.floats(opts.flatMask)) : '-'}:${moundKey}:${windDir.x.toFixed(4)}:${windDir.y.toFixed(4)}:${reliefKey}:${bed?.key ?? '-'}${paris ? ':seine' + SEINE_LEVEL : ''}`;
-  const { geo, hgt } = await runSliced(cache.memoGen(geoKey, function* () {
+  const { geo, hgt } = await runSliced(cache.memoGen(canal ? geoKey + ':slips' : geoKey, function* () {
     // = new THREE.PlaneGeometry(W, D, sx, sz).rotateX(-π/2).translate(W/2, 0, D/2), built a row at a time
     const geo = yield* planeGeometryG(W, D, sx, sz);
     yield* applyMatrixToPositionsG(geo, new THREE.Matrix4().makeRotationX(-Math.PI / 2));
@@ -382,7 +384,7 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
       }
       if (dryCarve) y += dryCarve.at(x, z);
       hgt[v] = y; // original simulation, collision and save height
-      pos.setY(v, paris ? seineFloor(x, z, y, sdW) : bed ? bed.drawY(v, y) : y);
+      pos.setY(v, paris ? seineFloor(x, z, y, sdW) : canal ? slipGrade(x, z, y) : bed ? bed.drawY(v, y) : y);
     }
     yield* computeVertexNormalsG(geo);
     // what the material reads, compactly (engine/vertex-pack.js): its shader maps world xz itself (no uv: 8 bytes a
@@ -461,7 +463,7 @@ export async function createTerrain(renderer, scene, grid, theater = 'temperate'
     return tx + tz <= 1 ? a + (b - a) * tx + (c - a) * tz : d + (c - d) * (1 - tx) + (b - d) * (1 - tz);
   }
 
-  const riverbed = paris ? trackSurface(geo.attributes.position, grid, sx, sz, hgt) : null;
+  const riverbed = paris || canal ? trackSurface(geo.attributes.position, grid, sx, sz, hgt) : null;
   const trackY = bed ? trackSurface(geo.attributes.position, grid, sx, sz, hgt) : null;
 
   // ---- grass, clutter, weather -------------------------------------------------------------------------

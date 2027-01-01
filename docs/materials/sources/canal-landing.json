@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-01",
+  "job": "f082e0b1-0ed2-47ef-a684-24b792d7896a",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "canal-landing.png",
+  "bytes": 2193137,
+  "sha256": "1a63e6ed23c698082d0b895b5382c5d064d8d00f609aef2c9412dbbea12c395c",
+  "prompt": "Single neutral-colour documentary location photograph. Shoulder height looking diagonally across the edge of an old northern French inland canal at a broad shallow sloping boat slipway. An apron of uneven hand-cut grey ochre stone paving slopes gently away from camera under rippling clear olive water. At one side only, three slightly rounded limestone courses form large submerged steps and a stone kerb. Left edge a worn stone parapet stub. A single dark iron inset mooring ring, restrained green algal bloom washing over the submerged stone, natural soft contact shadows under each lip. A narrow damp tide line, small leaf fragments, varied chalky worn sun-bleached tops. Crisp detail on wet edges and underwater clarity loss, view through the water towards deeper green, tightly spaced diffuse reflections of tree canopies and sky, quiet inland ripples, no surf. Early morning soft directional sunlight, no dramatic skies. Frame only the stone and the water so the ankle-depth to shoulder-depth transition occupies the picture. Authentic 1940s construction, no people, no boats, no buildings, no text or graphics, no compositing.",
+  "use": "Reference only. Study the submerged sett courses, dark wash below the stone lip, shallow ripples, cracks, wet stone and inset mooring hardware. No image data is sampled at runtime."
+}

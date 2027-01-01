@@ -75,7 +75,7 @@ export function createAudio(events, opts = {}) {
     loops: new Map(), // key → {handle, follow?, id}
     bursts: new Map(), // shooter key → {handle, until} (recorded MG bursts)
     memory: null, // decoded PCM after the last per-mission preload {buffers, bytes}
-    timers: [], // [{at, fn}]
+    timers: [], // [{at, fn, motionAt?}]
     ambience: [], // [{id, gain, sparse?, handle?, next?}]
     musicHandle: null,
     lastStepEvent: -1e9,
@@ -250,7 +250,13 @@ function addMethods(audio, events, rand) {
       rec.until = now + (A().burstTail ?? 0.3);
       return rec;
     },
-    after(sec, fn) { this.timers.push({ at: this.now() + sec, fn }); },
+    after(sec, fn, { waitForMotion = false } = {}) {
+      // Voice replies follow both the sound and the event on screen.
+      // A single long draw can outlast the cry on the audio clock.
+      const time = this.world?.time;
+      const motionAt = waitForMotion && Number.isFinite(time) ? time + sec : null;
+      this.timers.push({ at: this.now() + sec, fn, motionAt });
+    },
     /** Fade out every looping voice on the UI bus (keyed `ui:*` loops and any untracked one). */
     _stopUiLoops(fade = 0.5) {
       for (const k of [...this.loops.keys()]) if (k.startsWith('ui:')) this.stopLoop(k, fade);
@@ -486,8 +492,12 @@ function addVoiceSiren(audio, events, rand) {
         else rec.handle?.setPos(f);
       }
       if (this.timers.length) {
-        const due = this.timers.filter((t) => t.at <= now);
-        this.timers = this.timers.filter((t) => t.at > now);
+        const due = [], pending = [];
+        for (const t of this.timers) {
+          if (t.at <= now && (t.motionAt == null || this.world.time >= t.motionAt)) due.push(t);
+          else pending.push(t);
+        }
+        this.timers = pending;
         for (const t of due) t.fn();
       }
       for (const [k, b] of this.bursts) if (now > b.until || b.handle?.ended) { b.handle?.stop(0.12); this.bursts.delete(k); }
@@ -627,6 +637,7 @@ function wire(audio, events, subs, rand, opts) {
   on('mission:loading', () => { if (!audio.inMission()) { audio.track = null; audio._refreshMusic(); } });
   on('mission:loaded', (e) => {
     audio._trapFoley?.clear();
+    audio.timers = audio.timers.filter(t => t.motionAt == null);
     audio.world = e.world || null;
     audio.mission = e.mission || null;
     audio._startStingerDone = false;

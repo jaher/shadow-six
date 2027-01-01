@@ -128,3 +128,35 @@ test('a dying man\'s cry cuts his own line at once (not a free voice slot)', () 
   s.world.time = 0.2 + QUIP_AFTER_CRY + 0.01; A.audio.update(0, 0, 40);
   assert.ok(A.audio.log.some((l) => l.type === 'voice' && l.name === 'act_kill'), 'quip requested after the cry');
 });
+
+test('stab reply waits for both the cry and the corresponding motion, even during a long frame', () => {
+  for (const speed of ['slow', 'fast', 'reload']) {
+    const s = makeSim({ commandos: [{ role: 'greenberet', x: 10, z: 10 }],
+      enemies: [guard('e1', 12, 10, 0)] }, { brains: false });
+    let seconds = 12;
+    const w = s.world;
+    const a = createAudio(w.events, { createContext: () => new MockAudioContext(), now: () => seconds,
+      rand: () => .1, storage: null, autoUnlock: false, loadAssets: false });
+    a.unlock();
+    w.events.emit('mission:loaded', { world: w });
+    const lines = [];
+    w.events.on('bark', (e) => lines.push(e.line));
+    w.time = 1.4;
+    s.get('e1').die('knife', s.cmd('greenberet'));
+    let echoes = 0;
+    a.after(.06, () => echoes++);
+    const later = 1.4 + QUIP_AFTER_CRY + .01;
+    seconds += speed === 'fast' ? .1 : QUIP_AFTER_CRY + .01;
+    w.time = speed === 'fast' ? later : 1.4 + 10 / 60;
+    a.update(0, 0, 40);
+    assert.deepEqual(lines, [CRY_KEYS.stab], speed);
+    assert.equal(echoes, 1, 'other audio timers keep their wall timing');
+    if (speed === 'reload') w.events.emit('mission:loaded', { world: w });
+    w.time = later;
+    seconds += QUIP_AFTER_CRY;
+    a.update(0, 0, 40);
+    a.update(0, 0, 40);
+    assert.deepEqual(lines, speed === 'reload' ? [CRY_KEYS.stab] : [CRY_KEYS.stab, 'act_kill'], speed);
+    a.dispose();
+  }
+});

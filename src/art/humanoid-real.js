@@ -526,7 +526,16 @@ export function createRealHumanoid(opts = {}) {
     if (water) {                                  // the Marine swaps to the wetsuit body in water (manifest.roles.diver)
       // (setWet: the host says when he is in the water — an action there, the harpoon shot, keeps the wetsuit on)
       const next = (st.wet ?? WATER.has(name)) ? water : land;
-      if (next !== cur) { cur.object.visible = false; next.object.visible = true; cur = next; model.inner = cur; applyLOD(); }
+      if (next !== cur) {
+        cur.object.visible = false;
+        // The dormant rig can still have the stock in its crawling hand.
+        // Its last pose never led into this one. Start the new clip from
+        // the shared mount instead of replaying a second draw in the air.
+        next._ho = next._homeBlend = next._wLast = null;
+        next.object.visible = true;
+        cur = model.inner = next;
+        applyLOD();
+      }
     }
     const n = hasClip(cur, name) ? name : 'idle';
     const opt = { loop: o.loop !== false };

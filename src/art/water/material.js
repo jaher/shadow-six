@@ -71,6 +71,7 @@ uniform vec2 resolution; uniform mat4 projInv, camWorld, reflMatrix, viewMat;
 uniform float uOrtho, camNear, camFar, slopeA, slopeB, detailScale, causticsPatch, causticsStrength, reflEnabled, envIntensity;
 uniform float refrStrength, roughness, sssStrength, foamScale, shoreFoamDepth, iceWidth, flowPeriod, fogOn, fogNear, fogFar;
 uniform float rippleTexel, reflDistort, fadeDepth, envRot, night, shoreFoam, foamAmount, sheen, directFrac, maskCut, sheenCap, glitter;
+uniform float lockWater;
 uniform float reflUnbias;   // 1: the planar lookup offset by the ripples' tilt only, not by the level surface's own view-space up (a body's opt-in)
 uniform vec2 flowDir; uniform int dbg;
 uniform vec3 plPos[4], plCol[4]; uniform int plCount;
@@ -87,6 +88,30 @@ vec3 envLookup(vec3 r){
   float a = atan(r.z, r.x) + envRot;
   vec2 uv = vec2(a/(2.0*PI) + 0.5, asin(clamp(r.y, -1.0, 1.0))/PI + 0.5);
   return texture(envTex, uv).rgb*envIntensity;
+}
+// Find the reflection of the facing bank in the depth/colour already
+// captured for refraction. The shore field seeds the distance. Project
+// back onto the same ray three times, rejecting foreground, submerged
+// and off-screen samples. This path never rerenders the scene on Low.
+vec4 lockReflection(vec2 uv, vec3 V, vec3 N, float shore) {
+  vec3 ray = mat3(viewMat) * reflect(-V, N);
+  if (ray.z > -.12) return vec4(0.);
+  vec2 stepUV = .5 * ray.xy / vec2(projInv[0][0], projInv[1][1]) +
+    (uv - .5) * ray.z;
+  float t = clamp(shore*1.25 + .04, .065, 4.);
+  float z = 0.;
+  vec2 at = uv;
+  for (int i=0; i<3; i++) {
+    at = uv + stepUV*t / max(.05, -vViewZ-ray.z*t);
+    z = viewZOf(textureLod(sceneDepth, at, 0.).r);
+    if (i<2) t = clamp((z - vViewZ)/ray.z, .04, 6.);
+  }
+  vec2 edge = min(at, 1.-at);
+  float dz = abs(z - vViewZ - ray.z*t);
+  float y = t * dot(ray,viewMat[1].xyz);
+  float hit = smoothstep(0.,.05,min(edge.x,edge.y)) * smoothstep(.005,.055,y)
+    * (1.-smoothstep(.04,.26,dz)) * (1.-smoothstep(5.,6.,t));
+  return vec4(textureLod(sceneColor, at, 0.).rgb, hit);
 }
 // sun visibility from the engine's PCF shadow map (3x3 taps); 1 outside the shadow frustum
 float sunVis(vec3 wp, float soft){
@@ -176,7 +201,14 @@ void main(){
   vec3 bed0 = worldAt(suv, d0);
   float col0 = d0 >= 0.99999 ? 50.0 : max(level - bed0.y, 0.0);          // vertical water column here
   float path0 = d0 >= 0.99999 ? 50.0 : length(bed0 - vWorld);
-  vec2 ruvR = dbg == 5 ? suv : suv + nV.xy*refrStrength*clamp(path0, 0.0, 3.0)/3.0*vec2(resolution.y/resolution.x, 1.0);
+  // At a depth discontinuity the flat component of the normal displaced
+  // the distant bed much farther than the near swimmer. A second copy of
+  // the limb appeared above the first. Bend nearby rays by surface tilt
+  // about the level plane, using one path cap across the masked body.
+  float closeView = (1.-uOrtho)*(1.-smoothstep(5.,16.,-vViewZ));
+  vec2 tilt = nV.xy - viewMat[1].xy*(.93*closeView);
+  float cap = mix(3., .95, closeView);
+  vec2 ruvR = dbg == 5 ? suv : suv + tilt*refrStrength*clamp(path0, 0., cap)/3.0*vec2(resolution.y/resolution.x, 1.0);
   float dR = texture(sceneDepth, ruvR).r;
   if (dR < fragZ) { ruvR = suv; dR = d0; }                                   // foreground leak guard
   vec3 bedR = worldAt(ruvR, dR);
@@ -227,7 +259,7 @@ void main(){
     float m0 = texture(subMask, suv).r;   // he is the nearest thing right under this surface point (no refraction)
     subHere = m0 < 1.0 && abs(viewZOf(m0) - viewZOf(d0)) < 0.08 ? 1.0 : 0.0;
     vec2 px = 1.0/resolution;
-    float rpx = subLook.w*clamp(0.035/max(footprint, 1e-4), 0.5, 3.0);
+    float rpx = subLook.w*(1.-.55*closeView)*clamp(0.035/max(footprint, 1e-4), 0.5, 3.0);
     vec3 dsum = vec3(0.0); float dn = 0.0, ring = 0.0, mdep = 0.0, c0 = 0.0;
     for (int i = 0; i < 17; i++) {
       float a = float(i)*0.7853982, r = i == 0 ? 0.0 : i < 9 ? rpx : rpx*2.6;
@@ -289,13 +321,24 @@ void main(){
     planar = pl.rgb;
     planarA = pl.a * reflEnabled * smoothstep(-.012, 0., min(edge.x, edge.y));
   }
+  float nearLock = lockWater * (1.-uOrtho) * (1.-smoothstep(7.,15.,-vViewZ));
+  if (nearLock > 0. && planarA < .95 && V.y < .68) {
+    vec4 edge = lockReflection(suv, V, N, shoreD);
+    float k = nearLock*edge.a*(1.-smoothstep(.39,.68,V.y));
+    float f = k*(1.-planarA);
+    planar = (planar*planarA + edge.rgb*f) / max(.0001, planarA + f);
+    planarA += f;
+  }
   vec3 col = vec3(0.0), refl = vec3(0.0); float Favg = 0.0;
   for (int i = 0; i < 3; i++) {
     float NVi = max(dot(Ns[i], V), 0.0);
     float Fi = (0.02 + 0.98*pow(1.0 - NVi, 5.0))*(1.0 - 0.85*subCov);   // (his dark shape not washed out by the sky)
     if (river) Fi = min(Fi, 0.42); // keep deep olive-slate river depth readable even at low grazing bank cameras!
     vec3 Ri = reflect(-V, Ns[i]); Ri.y = abs(Ri.y);
-    vec3 ri = mix(envLookup(Ri), planar, planarA);
+    vec3 sky = envLookup(Ri);
+    // Walls obscure most of the low sky in an enclosed basin.
+    sky *= 1. - lockWater * (.42+.36*(1.-smoothstep(.0,1.8,shoreD))) * (1.-smoothstep(.08,.73,Ri.y));
+    vec3 ri = mix(sky, planar, planarA);
     if (river) ri = mix(scatterColor * 1.35, ri, 0.64);
     col += mix(refr, ri, Fi)/3.0; refl += ri/3.0; Favg += Fi/3.0;
   }
@@ -513,7 +556,7 @@ void main(){
     vec3 rimLight = max((skyIrr + sunColor*sunUp)/PI, vec3(0.1, 0.14, 0.16));   // (a floor: dusk, night)
     // (the background's albedo: its luminance over a white surface's under this light — ice / foam ~0.6, water ~0.1)
     float bright = smoothstep(0.2, 0.4, dot(col, vec3(0.2126, 0.7152, 0.0722))/max(dot(rimLight, vec3(0.2126, 0.7152, 0.0722)), 1e-3));
-    float rk = subRim*subLook.z*(1.0 + 0.6*subSel)*(1.0 + 0.8*night);
+    float rk = subRim*(1.-.90*closeView)*subLook.z*(1.0 + 0.6*subSel)*(1.0 + 0.8*night);
     col = mix(col + mix(vec3(0.42, 0.62, 0.66), vec3(0.32, 0.8, 0.5), subSel)*rimLight*rk, col*(1.0 - 0.55*rk), bright);
   }
   if (dbg == 1) col = under; else if (dbg == 2) col = bed; else if (dbg == 3) col = refl; else if (dbg == 6) col = bedRaw*T + inscatter;

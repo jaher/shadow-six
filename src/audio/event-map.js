@@ -336,7 +336,10 @@ export function installHandlers(a, events) {
       else a.say(u,key,opts);
     }
     else if (isCommando(u) || u?.kind === 'guest') a.say(u, 'death', { force: true });
-    if (isEnemy(u) && silent && isCommando(e.killer)) { const k = e.killer; a.after(QUIP_AFTER_CRY, () => a.say(k, 'act_kill')); }
+    if (isEnemy(u) && silent && isCommando(e.killer)) {
+      const k = e.killer;
+      a.after(QUIP_AFTER_CRY, () => a.say(k, 'act_kill'), { waitForMotion: true });
+    }
   });
   // BCD knock-out (bcd-enemy.knockOut): the wind knocked out of him
   on('enemy:ko', (e) => { if (e.fresh !== false && crier(e.enemy)) a.say(e.enemy, CRY_KEYS.ko); });

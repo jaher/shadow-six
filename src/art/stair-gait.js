@@ -29,6 +29,7 @@
  * @module art/stair-gait
  */
 import { Vector3, Quaternion, LoopOnce } from 'three';
+import { CONFIG } from '../config.js';
 import { twoBoneIK } from './characters/pipeline/weapons.js';
 import { twoBoneIKPole } from './characters/commandos_a/ca_ik.js';
 import { flightLocal, flightWorld, levelAt, levelIndex, levelSpan, lineAt } from '../world/stairs.js';
@@ -703,11 +704,13 @@ export function shelfGait(m, guard) {
 // Preserve foot orientation, toe roll and the height of a swinging foot.
 // Like slope and stair support this writes to the guarded rig only.
 const landings = { l: new Vector3(), r: new Vector3() }, supportY = { l:0, r:0 };
-export function curbGait(m, guard) {
+export function curbGait(m, guard, incline) {
   const u = m.unit, root = m.root.position, h = m.real.inner, B = h.bones;
-  const ground = u.world.footwayY;
-  if (!B || !u.alive || u.vehicle || u._ladder || u._climb || u.carriedBy ||
-      u._stanceT > 0 || (u.stance !== 'stand' && u.stance !== 'crouch') ||
+  const ground = incline || u.world.footwayY;
+  const kneel = incline && u._stanceT>0 && u.stance==='crawl';
+  const release = kneel ? clamp((CONFIG.units.stanceDown-u._stanceT)/.146,0,1) : 0;
+  if (release===1 || !B || !u.alive || u.vehicle || u._ladder || u._climb || u.carriedBy ||
+      (!kneel && (u._stanceT > 0 || (u.stance !== 'stand' && u.stance !== 'crouch'))) ||
       root.y > .34 || ground(root.x, root.z, true) == null) return false;
   const body = m._body();
   if (body === m.root || !body.visible || !m.root.visible) return false;
@@ -771,15 +774,16 @@ export function curbGait(m, guard) {
   }
   const wanted = root.y + clamp(Math.min(.53*highest, lift) - drop, -.208, .17);
   // A street-camera cut or a warp must not ease in a stale pose.
-  const y = follow ? clamp(wanted, state.y - 1.32*dt, state.y + .82*dt) : wanted;
+  const y = follow ? clamp(wanted, state.y - (incline ? 2.1 : 1.32)*dt, state.y + (incline ? 2.1 : .82)*dt) : wanted;
   state.x = root.x; state.z = root.z; state.t = u.world.time;
   state.y = y; state.l = landings.l.y; state.r = landings.r.y;
   guard.touch(body);
-  body.position.y += y - root.y;
+  body.position.y += (y - root.y)*(1-release);
   body.updateMatrixWorld(true);
   for (const s of SIDES) {
     const thigh = B['thigh_'+s], calf = B['calf_'+s], foot = B['foot_'+s];
     guard.touch(thigh); guard.touch(calf); guard.touch(foot);
+    if (release) landings[s].lerp(foot.getWorldPosition(_v),release);
     twoBoneIK(thigh, calf, foot, landings[s]);
   }
   return true;

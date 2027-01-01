@@ -92,6 +92,12 @@ export function waterBodyDescriptors(grid, mission = {}, theater = 'temperate', 
   }
   return bodies.map((b) => {
     const d = { ...b, preset: waterPreset(theater, b.type, mission) };
+    // Still lock pounds with brown-green silt below the clear edges.
+    // No breaking surf on this sheltered French canal.
+    if (mission.id === 'm16') Object.assign(d, {
+      lockWater:true, absorb:[.84,.64,1.16], scatter:[.024,.031,.012], roughness:.086,
+      shoreFoam:.13, foam:.39, caustics:.53, slopeScale:.32, detailScale:.084,
+    });
     if (frozen) d.frozen = true;
     // (a mission's own shelf width, m: e06's channel, broken by an ice-breaker a day ago, keeps only a thin rim)
     else d.ice = W?.ice ?? iceShelfWidth(theater, b.raised ? 0 : W?.velocity || 0);

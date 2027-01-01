@@ -6,6 +6,8 @@
  * @module art/pavement
  */
 import { registerFooting } from './footing.js';
+import { slipCoping } from './slip-coping.js';
+import { slipGrade } from '../m16-slip.js';
 import * as THREE from 'three';
 import { SURFACES, sampleCenterline } from '../../world/roads.js';
 import { pavementMaterial, setPavementQuality, tierOf } from './pavement-material.js';
@@ -30,6 +32,7 @@ export function buildPavement(net, ctx = {}) {
   const group = new THREE.Group();
   group.name = 'pavement';
   const Y = groundFn(ctx.heightAt), YL = (x, z) => Y(x, z) + LIFT;
+  const landingY = (x, z) => slipGrade(x, z, Y(x, z));
   const mats = [], geos = [], quality = ctx.quality || 'medium', tier = tierOf(quality);
   const stats = { roads: 0, areas: 0, meshes: 0, tris: 0, kerbM: 0, drains: 0, manholes: 0, bollards: 0, rails: 0, clipped: 0 };
   const details = { drains: [], manholes: [], bollards: [], rings: [], stanchions: [], chains: [], rubble: [] };
@@ -181,7 +184,9 @@ export function buildPavement(net, ctx = {}) {
     const d = depthOf.get(a) || 0;
     const km = new Map();
     const kerbOf = (dd = d) => { let k = km.get(dd); if (!k) { k = atDepth(kerb0, dd); km.set(dd, k); } return k; };
-    add(cutBy(a)(areaGeometry(a, Y)), mat(a.surface, a, { ragged: a.edge === 'ragged' && !a.kerb && !(a.raise > 0.05) }, d));
+    const slip = a.id === 'slip_s1' || a.id === 'slip_s2';
+    add(cutBy(a)(areaGeometry(a, slip ? landingY : Y, slip ? .25 : .5)), mat(a.surface, a, { slip, ragged: a.edge === 'ragged' && !a.kerb && !(a.raise > 0.05) }, d));
+    if (slip) slipCoping(a.id, a.points, rnd(a.seed), add, mats);
     const top = a.raise + (a.kerb ? a.kerb.h : 0);
     if (a.craters.length) rubble(a.craters, a.seed, top);
     const quayEdges = new Set(a.quay ? a.quay.edges : []);

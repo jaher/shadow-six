@@ -116,6 +116,7 @@ export function pavementMaterial(surface, o = {}) {
     uPvDirt: { value: new THREE.Color(...(o.dirt || th.dirt)) }, uPvFilm: { value: new THREE.Color(...th.film) }, uPvWeed: { value: new THREE.Color(...th.weed) },
     uPvWear: { value: new THREE.Vector4(o.wear ?? 0.5, o.cracks ?? S.cracks ?? 0.2, o.patches ?? 0, o.weeds ?? 0.3) },
     uPvWeather: { value: new THREE.Vector4(o.weather?.snow ?? th.snow, o.weather?.wet ?? th.wet, o.puddles ?? 0.3, o.film ?? 1) },
+    uPvSlip: { value: o.slip ? 1 : 0 },
     uPvSlab: { value: new THREE.Vector4(...slab) },
     uPvSat: { value: S.sat ?? 1 },
     uPvKind: { value: new THREE.Vector4(o.ragged ? 1 : 0, asphaltLike ? 1 : 0, asphaltLike ? 0 : 1, 1) },

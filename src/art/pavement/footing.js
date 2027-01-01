@@ -9,6 +9,7 @@ import { UNIT_HEIGHT } from './precedence.js';
 
 const surfaces = new WeakMap();
 const CELL = 1.5;
+const DETAIL = .05;
 const key = (i, j) => i * 65536 + j;
 const smooth = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -50,7 +51,7 @@ function sample(q, a, b, c, u, v, out) {
 /** The first count children are the drawn ground in world space. Exclude
  * the details appended afterwards, such as bollards and chains. */
 export function registerFooting(net, group, count = group.children.length) {
-  const areas = [], strips = [], bins = new Map();
+  const areas = [], strips = [], bins = new Map(), fine = new Map();
   let size = 0;
   for (let id = 0; id < count; ++id) {
     const { geometry, material } = group.children[id];
@@ -63,6 +64,10 @@ export function registerFooting(net, group, count = group.children.length) {
     // Paris district. Reuse its vertex arrays without a triangle index.
     if (q.grid) { areas.push(q); continue; }
     strips[id] = q;
+    // Small ironwork and chamfers need much smaller bins. Keep their
+    // triangles out of the metre-wide street bins queried by each toe.
+    const index = geometry.userData.fineFooting ? fine : bins;
+    const step = index === fine ? DETAIL : CELL;
     // Only the narrow strips and profiles need a spatial index. Ignore
     // vertical faces including quay walls. Area kerbs run inwards and
     // are double sided, so their top has the opposite winding.
@@ -74,23 +79,23 @@ export function registerFooting(net, group, count = group.children.length) {
       // Pack a triangle reference in one signed integer. Its sign
       // selects the winding of the exposed side.
       const ref = t*count + id;
-      const i0 = Math.floor(Math.min(x,bx,cx)/CELL), i1 = Math.floor(Math.max(x,bx,cx)/CELL);
-      const j0 = Math.floor(Math.min(z,bz,cz)/CELL), j1 = Math.floor(Math.max(z,bz,cz)/CELL);
+      const i0 = Math.floor(Math.min(x,bx,cx)/step), i1 = Math.floor(Math.max(x,bx,cx)/step);
+      const j0 = Math.floor(Math.min(z,bz,cz)/step), j1 = Math.floor(Math.max(z,bz,cz)/step);
       for (let i = i0; i <= i1; ++i) for (let j = j0; j <= j1; ++j) {
         const k = key(i,j);
-        let bin = bins.get(k);
-        if (!bin) bins.set(k, bin = []);
+        let bin = index.get(k);
+        if (!bin) index.set(k, bin = []);
         bin.push(det > 0 ? ref : ~ref);
         ++size;
       }
     }
   }
-  if (!areas.length && !bins.size) return null;
+  if (!areas.length && !size) return null;
   // One compact table instead of retaining thousands of growable lists.
-  const table = new Int32Array(size + bins.size);
+  const table = new Int32Array(size + bins.size + fine.size);
   let next = 0;
-  for (const [k, bin] of bins) {
-    bins.set(k, next);
+  for (const index of [bins, fine]) for (const [k, bin] of index) {
+    index.set(k, next);
     table[next++] = bin.length;
     table.set(bin, next);
     next += bin.length;
@@ -108,7 +113,11 @@ export function registerFooting(net, group, count = group.children.length) {
       if (u+v <= 1) sample(q, a, a+1, a+nx, u, v, hit);
       else sample(q, a+nx+1, a+nx, a+1, 1-u, 1-v, hit);
     }
-    const bin = bins.get(key(Math.floor(x/CELL), Math.floor(z/CELL)));
+    query(bins.get(key(Math.floor(x/CELL), Math.floor(z/CELL))), x, z);
+    if (fine.size) query(fine.get(key(Math.floor(x/DETAIL), Math.floor(z/DETAIL))), x, z);
+    return hit.score !== -Infinity;
+  }
+  function query(bin, x, z) {
     if (bin !== undefined) for (let k = bin+1, end = k+table[bin]; k < end; ++k) {
       const code = table[k], ref = code < 0 ? ~code : code, id = ref % count;
       const q = strips[id], { p, idx } = q, t = (ref-id)/count;
@@ -119,7 +128,6 @@ export function registerFooting(net, group, count = group.children.length) {
       const u = dz*cx - dx*cz, v = dx*bz - dz*bx;
       if (u >= 0 && v >= 0 && u+v <= det) sample(q, a, b, c, u/det, v/det, hit);
     }
-    return hit.score !== -Infinity;
   }
   function top(w, x, z, old) {
     if (!probe(x,z) || hit.y <= old) return old;

@@ -52,6 +52,8 @@ import { ladderClimb, ladderEndShift } from './ladder-climb.js';
 import { climbPlanOf } from './wall-climb.js';
 import { railArms } from './rail-arms.js';
 import { steepLadder } from '../entities/stair-walk.js';
+import { landing } from './m16-slip.js';
+import { bedY } from './swim-bed.js';
 import { swimFrame, wadeOffset, waterColumn } from './swim-pose.js';
 import { due, runSync } from '../engine/slice.js';
 import { earlyFetch } from '../engine/early-fetch.js';
@@ -786,12 +788,16 @@ export class UnitModel {
     // a ladder link's end in the ladder's way (its foot behind the rungs, against the wall) or against a wall's inner
     // face at the top: whoever stands there is drawn clear of it (art/ladder-climb.js ladderEndShift)
     if (R.inner && this.unit && !this.dog) this._ladderEnd(this.unit);
-    // the Marine in the water wears the wetsuit body, whatever he plays there (the harpoon shot, gear on / off)
+    // Surface swimming doesn't equip a cylinder. The suit changes on the
+    // diving-gear order, including through actions that play a land clip.
     if (this.swimmer && this.unit) {
-      const u = this.unit, wet = !u.vehicle && u.state !== 'inVehicle' && (u.stance === 'swim' || u.stance === 'dive' || !!u.diving);
-      // A surface crossing in Paris is made *out* of diving gear. Keep
-      // his clothes on from push-off to the last step off the ladder.
-      const body = u._m15SwimPinned ? !!u.diving && wet : wet ? true : null;
+      const u = this.unit;
+      const inWater = u.diving || u.stance === 'swim' || u.stance === 'dive' || u._m15SwimPinned;
+      // Unhook the cylinders while buoyant, before the feet take the
+      // load. Switching from fins to boots once upright would drop the
+      // whole body by the difference in reach on a sloping landing.
+      const shedding = u.currentActionId === 'dive' && !!u.currentAction && u.currentAction.t >= .09 * u.currentAction.dur;
+      const body = inWater && !u.vehicle && u.state !== 'inVehicle' ? !!u.diving && !shedding : null;
       if (body !== this._wet) { this._wet = body; R.setWet?.(body); }
       const rail = u._ladder;
       if (rail?.link?.quay && rail.s > .6 && R.inner) {
@@ -921,7 +927,12 @@ export class UnitModel {
     // ladder: hands and feet on its rungs (art/ladder-climb.js)
     if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && (this._sg || u?.world?.stairs?.size || u?.world?.renderFlights?.size)) stepped = stairGait(this, dt, this._guard) || stepped;
     if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && u?.world?.shelfRoadAt) stepped = shelfGait(this, this._guard) || stepped;
-    if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast && u?.world?.footwayY) stepped = curbGait(this, this._guard) || stepped;
+    if (R.inner && !this.dog && !tst && !this._carryOn && !this._rdLast) {
+      const w = u?.world;
+      if (w?.mission?.id === 'm16' && w.terrain?.surfaceAt && landing(root.position.x,root.position.z)) {
+        stepped = curbGait(this, this._guard, (x,z)=>bedY(w,x,z,w.terrain.surfaceAt(x,z))) || stepped;
+      } else if (w?.footwayY) stepped = curbGait(this, this._guard) || stepped;
+    }
     // a stance transition on a flight: neither _prone (excludes transitions) nor stairGait (locomotion only) owns
     // the body - the transition ground guard keeps the pelvis out of the treads (see _trGuard)
     if (R.inner && !this.dog) stepped = this._trGuard(tst) || stepped;
@@ -1173,7 +1184,12 @@ export class UnitModel {
   _proneGround(w, u, ey) {
     if (!w?.groundY) return { groundY: null };
     // lying in the shallows: on the bed under the water, like the root (art/swim-pose.js wadeOffset)
-    if (this._wade) return { groundY: (x, z) => { const c = waterColumn(w, x, z); return c ? c.bed : w.groundY(x, z) + ey; } };
+    const wet = w.mission?.id === 'm16' && landing(this.root.position.x,this.root.position.z);
+    if (this._wade || wet) return { groundY: (x, z) => {
+      const c = waterColumn(w, x, z);
+      if (!c) return (wet ? bedY(w,x,z,w.terrain.surfaceAt(x,z)) : w.groundY(x,z)) + ey;
+      return u.stance === 'crawl' ? Math.max(c.bed,c.level-.13) : c.bed;
+    } };
     // (on a smooth ramp, the M3 barn's: its slope under him — rampGround)
     const sgS = stairGround(u), sg = sgS || rampGround(u);
     const ground = walkingGround(w, w.groundY);

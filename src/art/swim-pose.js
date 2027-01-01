@@ -17,7 +17,8 @@
  *      swim   at the surface without the gear: breaststroke, head out of the water, the body riding up on the pull
  *      stand  idle at the surface where he can stand: on the bed, waist / chest deep, hands sculling at the surface
  *      tread  idle in deeper water (the M3 reservoir, the sea): treading water, eggbeater legs, sculling hands
- *      act    an action in the water (the harpoon shot, the knife, the gear on / off): the clip's upper body,
+ *      fit / strip   check the breathing gear, tuck the knees and submerge or rise
+ *      act    an action in the water (the harpoon shot or knife): the clip's upper body,
  *             standing on the bed or treading water ('act-tread')
  *    The kick / stroke rate follows his speed from the sim (Unit vx / vz), the bank and spine bend his turn rate.
  *    Modes cross-fade (a frozen-pose fade), the layer fades in / out against the mixer as he enters / leaves the
@@ -28,6 +29,8 @@
 import { Quaternion, Vector3, Matrix4, MathUtils } from 'three';
 import { SEINE_LEVEL, seineFlight, flightHeight } from './m15-seine.js';
 import { CONFIG } from '../config.js';
+import { bedY, clearBed } from './swim-bed.js';
+import { landing } from './m16-slip.js';
 
 /** Fallback water level (art/water.js WATER_LEVEL) when the world has no water system (placeholder terrain). */
 const LEVEL0 = -0.1;
@@ -85,7 +88,8 @@ export function waterColumn(world, x, z, diving = false) {
   if (i < 0 || j < 0 || i >= g.cols || j >= g.rows) return null;
   const k = j * g.cols + i, t = g.terrain[k];
   const under = diving && world.seineCamera && g.underpass?.[k];
-  if (!under && (t !== T_WATER && t !== T_SHALLOW || g.bridge?.[k] || (g.elev?.[k] || 0) > 0.05)) return null;
+  const slip = world.mission?.id === 'm16' && landing(x,z);
+  if (!under && ((!slip && t !== T_WATER && t !== T_SHALLOW) || g.bridge?.[k] || (g.elev?.[k] || 0) > 0.05)) return null;
   // For the Seine only the display mesh moved. A dry tread, including
   // one above a shallow cell, is not a second water column.
   if (world.seineCamera) {
@@ -96,7 +100,7 @@ export function waterColumn(world, x, z, diving = false) {
   }
   const T = world.terrain;
   if (typeof T?.heightAt !== 'function') return null;
-  const bed = T.heightAt(x, z);
+  const bed = bedY(world, x, z, slip && T.surfaceAt ? T.surfaceAt(x, z) : T.heightAt(x, z));
   if (!Number.isFinite(bed)) return null;
   // the drawn triangle can sit a few cm above the blended height on a sloping bank: a body lying there keeps off it
   const sf = typeof T.surfaceAt === 'function' ? T.surfaceAt(x, z) : bed;
@@ -117,7 +121,14 @@ export function wadeOffset(model, u) {
   let off = 0;
   if (u && w && u.alive !== false && !u.vehicle && u.state !== 'inVehicle' && u.state !== 'carried' && !u.carriedBy && !u._ladder && !((u.y || 0) > 0.05)) {
     const c = waterColumn(w, root.position.x, root.position.z);
-    if (c) off = Math.min(0, c.bed - (typeof w.groundY === 'function' ? w.groundY(root.position.x, root.position.z) || 0 : 0));
+    if (c) {
+      const prone = u.stance === 'crawl';
+      const fit = u.currentActionId === 'dive' ? smooth((u.currentAction?.t || 0)/.53) : 0;
+      const floor = prone ? c.bed + Math.max(0, c.level-.13-c.bed)*(1-fit) : c.bed;
+      off = w.mission?.id === 'm16' && landing(root.position.x, root.position.z)
+        ? floor - root.position.y
+        : Math.min(0, floor - (typeof w.groundY === 'function' ? w.groundY(root.position.x, root.position.z) || 0 : 0));
+    }
   }
   if (off) root.position.y += off;
   model._wade = off;
@@ -133,7 +144,7 @@ function rigOf(h) {
   const bindP = {}, bindQ = {}, M = new Matrix4(), S = new Vector3();
   const need = new Set([...BONES, 'root', ...Object.values(CHILD).filter(Boolean), 'thumb_01_l', 'thumb_01_r']);
   sk.bones.forEach((b, i) => {
-    if (!need.has(b.name) || bindP[b.name]) return;
+    if (bindP[b.name] || !need.has(b.name) && !/^(index|middle|ring|pinky)_0[123]_/.test(b.name)) return;
     M.copy(sk.boneInverses[i]).invert();
     bindP[b.name] = new Vector3(); bindQ[b.name] = new Quaternion(); M.decompose(bindP[b.name], bindQ[b.name], S);
   });
@@ -155,6 +166,24 @@ function rigOf(h) {
   R.hip = { l: bindP.thigh_l.clone().sub(bindP.pelvis), r: bindP.thigh_r.clone().sub(bindP.pelvis) };
   R.foot = L('foot_l', 'ball_l');
   R.pelvisH = bindP.pelvis.y;           // bind pelvis above the soles
+  // Avoid carrying the clip's trigger finger into the water. Cup the
+  // fingers around their own knuckle axis, restoring the authored grip
+  // on the way out. Build these targets once on each of the two rigs.
+  R.fingers = [];
+  for (const side of ['l', 'r']) {
+    const pinky = bindP['pinky_01_'+side], index = bindP['index_01_'+side];
+    if (!pinky || !index) continue;
+    const line = pinky.clone().sub(index).normalize().multiplyScalar(side === 'l' ? 1 : -1);
+    for (const [i, f] of ['index','middle','ring','pinky'].entries()) {
+      for (let j = 1; j <= 3; j++) {
+        const joint = B[`${f}_0${j}_${side}`];
+        if (!joint || !bindQ[joint.parent.name] || !bindQ[joint.name]) continue;
+        const turn = new Quaternion().setFromAxisAngle(line, [0,.17,.24,.13][j] * (.7+.16*i));
+        const target = bindQ[joint.parent.name].clone().invert().multiply(turn).multiply(bindQ[joint.name]);
+        R.fingers.push({ joint, target });
+      }
+    }
+  }
   return (h._swimRig = R);
 }
 
@@ -323,6 +352,26 @@ function poseUpright(R, T, ph, tread) {
   }
 }
 
+// Reach to the regulator, bend both knees, then press off. While
+// rising, recover the legs underneath the body before bearing weight.
+function suitUp(R, T, t, lay, pitch) {
+  const fold = Math.sin(lay*Math.PI);
+  spineDirs(T,R,[0,.08,.15,.18].map(a=>a*fold),-.41*lay,-.7*lay,.03*fold);
+  for (const s of ['l','r']) {
+    const a = s === 'l' ? 1 : -1;
+    const check = smooth((t-.07-.04*a)/.23)*(1-smooth((t-.38-.025*a)/.21));
+    const cup = Math.sin(Math.PI*smooth((t-.39-.022*a)/.6));
+    armDirs(T,R,s,
+      _v.set(a*(.08-.19*check+.25*cup),-.44+.48*check+.51*cup,.21+.23*cup),
+      dir(a*.8,-.5,-.4),dir(-a,.3-check,.5),
+      dir(-a*(.24+.25*check),-.7+check+.97*cup,.16-.68*check+.6*cup));
+    const knee = 12 + 68*fold + 13*check + a*9*fold;
+    const slope = pitch*(1-smooth(lay*2));
+    legDirs(T,s,(7 + 78*fold + 5*check)*D2R, (5+11*fold)*D2R,
+      knee*D2R,(65*lay-23*fold)*D2R-slope*.58,(-23*lay+7*fold)*D2R-slope*.42,18*fold*D2R);
+  }
+}
+
 /** The fin blade beyond the ball of the foot (marine_diver: 0.29 m) + its thickness. */
 const FIN_LEN = 0.3, FIN_THICK = 0.04;
 const _ft = new Vector3(), _fq = new Quaternion();
@@ -351,13 +400,17 @@ function bodyQuat(lay, pitch, bank, lean, out) {
 }
 
 /** Gameplay anims that are not an action in the water (the swim / dive locomotion, idling). */
-const NOT_ACTION = /^(swim|dive|idle|walk|run|crawl|crawl_idle)$/;
+const NOT_ACTION = /^(swim|swim_idle|dive|idle|walk|run|crawl|crawl_idle)$/;
 
 /** The Marine's water mode (null = out of the water: layer off). */
 function modeOf(model, u, col, speed) {
   if (!u || u.alive === false || u.vehicle || u._ladder || u.state === 'inVehicle' || u.state === 'carried' || !col) return null;
+  if (u.currentActionId === 'dive' && u.currentAction?.dur > 0) return u.diving ? 'strip' : 'fit';
   const stance = u.stance;
   if (stance !== 'swim' && stance !== 'dive') return null;
+  // Orders clear before 'use' yields to swim_idle. Re-rendering this
+  // tick (pause, fast displays) mustn't enter 'act' and lose the mask.
+  if (u.underwater && (model._swim.mode === 'fit' || model.anim === 'use' && !u.currentActionId)) return 'dive';
   const deep = col.level - col.bed > STAND_DEPTH;
   if (model.anim && !NOT_ACTION.test(model.anim)) return deep ? 'act-tread' : 'act';
   if (stance === 'dive' && u.underwater) return 'dive';
@@ -416,17 +469,33 @@ export function swimFrame(model, dt, guard) {
       mode = col.level - col.bed > STAND_DEPTH ? 'tread' : 'stand';
     } else st.release = 0;
   }
+  const slip = w?.mission?.id === 'm16' && u?.alive && !u.vehicle && !u._ladder && !u.carriedBy && landing(root.position.x,root.position.z);
+  if (slip && mode === 'dive' && model._rootYawPrev != null) {
+    const prev = model._rootYawPrev, delta = wrapPi(root.rotation.y - prev);
+    root.rotation.y = prev + MathUtils.clamp(delta,-dt*3.8,dt*3.8);
+    root.updateMatrixWorld(true);
+  }
   if (!mode && st.w <= 0) {
     st.mode = null; st.y = null; st.fade = null; st.submerged = false; st.out = null;
     if (st.noShadow) shadowsOff(model, st, false);
+    if (slip && h.bones?.pelvis) {
+      guard?.touch(h.bones.pelvis);
+      clearBed(h,w,LEVEL0, u._stanceT > 0 ? .10 : 0);
+      return true;
+    }
     return false;
   }
   const R = rigOf(h);
   if (!R) return false;
   seedBackHold(h, R);
-  if (dt > 0) st.w = MathUtils.clamp(st.w + Math.sign((mode ? 1 : 0) - st.w) * dt / LAYER_FADE, 0, 1);
+  const span = st.mode === 'strip' ? .21 : LAYER_FADE;
+  if (dt > 0) st.w = MathUtils.clamp(st.w + Math.sign((mode ? 1 : 0) - st.w) * dt / span, 0, 1);
   if (mode && mode !== st.mode) {
-    if (st.mode && st.out) st.fade = { from: copySnap(st.snap || (st.snap = newSnap()), st.out), t: 0, dur: /^act/.test(mode) || /^act/.test(st.mode) ? ACT_FADE : MODE_FADE };
+    if (st.mode && st.out) {
+      const fast = /^act/.test(mode) || /^act/.test(st.mode);
+      const change = mode === 'strip' || st.mode === 'fit';
+      st.fade = { from: copySnap(st.snap || (st.snap = newSnap()), st.out), t: 0, dur: fast ? ACT_FADE : change ? .34 : MODE_FADE };
+    }
     st.mode = mode;
   }
   const shown = st.mode || 'stand';
@@ -441,10 +510,24 @@ export function swimFrame(model, dt, guard) {
   const fx = Math.sin(root.rotation.y), fz = Math.cos(root.rotation.y);   // model forward (+Z) in the world
   const T = table(st);
   let lay = 1, yT, kick = st.amp;
-  if (shown === 'dive') {
+  // Keep the fins clear while pushing off the ramp, and nose up as the
+  // mask approaches it from below. Resolve remaining contact on the body
+  // itself. The column's worst point needn't constrain the entire pose.
+  const near = slip ? slip.w * smooth((3.34-slip.d)/1.8) : 0;
+  const angle = near ? -Math.atan(slip.grade*(fx*slip.nx+fz*slip.nz)) : 0;
+  const gear = shown === 'fit' || shown === 'strip';
+  if (gear) {
+    const t = mode ? (u.currentAction.t / u.currentAction.dur) : 1;
+    const k = shown === 'strip' ? 1-t : t;
+    lay = smooth((k-.42)/.59);
+    const push = Math.sin(lay*Math.PI);
+    suitUp(R,T,k,lay,angle*near);
+    yT = MathUtils.lerp(bed+.887,Math.max(level-.52,bed+.241),lay)-.23*push;
+  } else if (shown === 'dive') {
     // the shallowest water under the body (head ~1 m ahead, fins ~1.3 m behind): no fin or head through the bank
     let top = col?.top ?? bed;
     for (const a of [1.0, 0.5, -0.6, -1.3]) { const c = waterColumn(w, root.position.x + fx * a, root.position.z + fz * a, u.diving); if (c) top = Math.max(top, c.top - (c.level - level)); }
+    if (near) top = MathUtils.lerp(top, bed, near);
     const shallow = level - top;
     const d = MathUtils.clamp(DIVE_MIN + 0.12 * Math.max(0, shallow - 1.1), DIVE_MIN, DIVE_MAX);
     // as deep as the water lets him, never into the bed: belly (the breathing bag) and the down-kick clear of it; in
@@ -463,10 +546,14 @@ export function swimFrame(model, dt, guard) {
   if (st.y == null) { st.y = MathUtils.clamp(pelMix.y, bed + 0.12, level + 1); st.vy = 0; }
   if (dt > 0) {
     // spring: a quick pop-up for an action (the harpoon fires 0.2 s after the order), a slower sink / rise otherwise
-    const om = /^act/.test(shown) ? 20 : st.y > yT ? 4.2 : 5.5, h1 = Math.min(dt, 0.05);
-    st.vy += (om * om * (yT - st.y) - 2 * om * st.vy) * h1; st.y += st.vy * h1;
+    // Exact critically damped step. At 20 Hz the fast spring overshoots
+    // its next target with Euler integration, even on flat water.
+    const om = gear || /^act/.test(shown) ? 20 : st.y > yT ? 4.2 : 5.5;
+    const err = st.y - yT, c = st.vy + om*err, decay = Math.exp(-om*dt);
+    st.y = yT + (err + c*dt)*decay;
+    st.vy = (st.vy - om*c*dt)*decay;
   }
-  let pitchT = lay ? MathUtils.clamp(Math.atan2(st.vy, Math.max(0.6, v)) * 0.9, -0.6, 0.55) + (shown === 'swim' ? 20 * D2R : 3 * D2R) : 0;
+  let pitchT = lay && !gear ? MathUtils.clamp(Math.atan2(st.vy, Math.max(0.6, v)) * 0.9, -0.6, 0.55) + (shown === 'swim' ? 20 * D2R : 3 * D2R) : 0;
   let pMin = -1, pMax = 1;
   if (shown === 'dive') {   // going down / coming up near the surface: no head-down pitch lifting the fins out, no head out
     const room = level - TOP_MARGIN - st.y;
@@ -480,6 +567,7 @@ export function swimFrame(model, dt, guard) {
   const bend = lay ? MathUtils.clamp(st.turn * 0.12, -0.18, 0.18) : 0;
   let rise = 0;
   if (shown === 'dive') {
+    kick *= 1 - .82*near;
     poseDive(R, T, kick, st.ph, bend, st.room ?? 1);
     // the fins' reach over the kick cycle (a slowly decaying max) sets the depth; where the water is too shallow
     // for it, the kick shrinks until the fins stay under
@@ -489,12 +577,14 @@ export function swimFrame(model, dt, guard) {
     if (dt > 0) st.kickCap = MathUtils.clamp((st.kickCap ?? 1) + (over > 0 ? -dt * 4 : dt * 0.5), 0.1, 1);
   }
   else if (shown === 'swim') rise = poseSwim(R, T, st.ph / (2 * Math.PI), bend);
-  else poseUpright(R, T, st.ph, tread);
+  else if (!gear) poseUpright(R, T, st.ph, tread);
   // an action in the water: the clip's upper body (and hips); its legs too when he stands on the bed
   const act = /^act/.test(shown), actLegs = shown === 'act';
   const keep = (n) => (act && !LEGS.has(n)) || (actLegs && LEGS.has(n));
   // ------------------------------------------------------------------ world rotations → locals
-  const QM = h.object.getWorldQuaternion(_q).multiply(bodyQuat(lay, st.pitch, st.bank, 5 * D2R, _q2));
+  const trim = gear || shown === 'dive' ? near : 0;
+  const pitch = MathUtils.lerp(st.pitch, angle * (angle > 0 ? .50 : .32), trim);
+  const QM = h.object.getWorldQuaternion(_q).multiply(bodyQuat(lay, pitch, st.bank, 5 * D2R, _q2));
   const qRoot = h.bones.root.getWorldQuaternion(st.qRoot || (st.qRoot = new Quaternion()));
   const Qw = st.Qw || (st.Qw = {}), out = st.cur || (st.cur = newSnap());
   for (const n of BONES) {
@@ -510,6 +600,11 @@ export function swimFrame(model, dt, guard) {
   else {
     if (act) _v.set(pelMix.x, st.y, pelMix.z);
     else _v.set(root.position.x - fx * 0.12 * lay, st.y + (shown === 'swim' ? 0.035 * rise : 0) + (shown === 'dive' ? 0.01 * Math.sin(2 * st.ph) : 0), root.position.z - fz * 0.12 * lay);
+    if (trim) {
+      _v.y -= .064*trim*lay;
+      _v.x += slip.nx*.32*trim*lay;
+      _v.z += slip.nz*.32*trim*lay;
+    }
     h.bones.root.worldToLocal(out.pelvisPos.copy(_v));
   }
   // mode cross-fade from the last pose shown
@@ -534,16 +629,24 @@ export function swimFrame(model, dt, guard) {
     if (wt >= 1) b.quaternion.copy(out[n]);
     else if (partial) blendJoint(b.quaternion, b.quaternion, out[n], wt, st.layerArc, n, !st.blending);
   }
+  if (!act) for (const { joint, target } of R.fingers) {
+    guard?.touch(joint);
+    joint.quaternion.slerp(target, wt);
+  }
   st.blending = partial;
   const pb = h.bones.pelvis;
   guard?.touch(pb);
   if (wt >= 1) pb.position.copy(out.pelvisPos); else pb.position.lerp(out.pelvisPos, wt);
+  if (!u._m15SwimPinned && !u._ladder && !u.vehicle && (depth < 1.45 || partial || st.fade)) {
+    clearBed(h, w, level, 0, shown === 'dive' || gear && lay > .87);
+  }
   // shown state: under the water and laid down (the water pass draws him as submerged), depth of the hips
-  st.submerged = shown === 'dive' && wt > 0.6 && st.y < level - 0.02;
+  const y = pb.getWorldPosition(_v).y;
+  st.submerged = (shown === 'dive' || gear && lay > .87) && wt > .6 && y < level - .13;
   // under water no hard shadow on the bed (as the fish, render/ambient-life.js: the shadow map ignores refraction —
   // the underwater sun is far steeper, its shadows soft)
   if (st.submerged !== !!st.noShadow) shadowsOff(model, st, st.submerged);
-  st.depth = level - st.y;
+  st.depth = level - y;
   return true;
 }
 

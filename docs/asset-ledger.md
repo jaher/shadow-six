@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–100 • 26 December 2026 to 1 January 2027
+## Passes 27–101 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1125,6 +1125,23 @@ Open at 136 in both builds, the green selection ring projects onto empty masonry
 | J, reject | 5/6/5/5/6/5/6/5/—/5/7/5/5/6 | 5/6/5/5.5/6/4.5/6.5/6.5/4/6/7.5/6/5/6.5 | 5/5.5/5/5.5/5.5/4/6/5.5/4/5.5/7/6/5/5.5 |
 | Refitted | 5/6/5/6/6/5/6/6/—/6/7/6/5/6 | 5.5/6/5/5.5/6/4.5/7/7/6/7/7.5/6/5/7 | 5/5.5/5/5.5/5.5/4/6/5.5/5.5/6/7.5/6/5/6 |
 
+### The Marine at the slipway • pass 101
+
+- **Compiègne.** The Marine crosses the central basin between S2 and S1. At S2 the old bed rose through the black suit and the paving stopped just below the water. Keep the shallow approaches in the grid. Grade the visible stone and terrain together. Detect water and support both boots against the actual triangles. When the legs rotate into the stroke, use a compact set of support points from the skin. This only changes how the Marine looks.
+- **References.** Study the old paving at [Le Cellier](https://www.lecellier.fr/decouvrir-et-sortir/patrimoine-et-tourisme/patrimoine/bords-de-loire/cale-francis-poul-ex-cale-de-clermont/) and the wet steps in [Lhermitte’s Paris quay](https://www.musee-orsay.fr/fr/oeuvres/sur-lescalier-dun-quai-inonde-paris-51780). Compare the [Higgsfield slip](materials/sources/canal-landing.json) with the first kick. Borrow the darker joints and the iron ring. Use the existing stone maps with a separate weathered face on each block. No photo or reference image ships to the client.
+- **Proof.** Play the diver’s recorded approach, equipment change and return at 60 Hz. Test the two wet ramps in free play too. In 57 matched views on DGX1, the camera and the diver’s orders, stance and horizontal positions agree. Of 241 sampled poses, 166 penetrated by more than 5 mm before. C still failed 85 times. The revision had no such failures, with a worst measured depth of 0.91 mm. The left hand moved 634 mm in one tick on the old first kick. The new first kick moved it 22 mm. This comparison samples the skinned vertices, including fins. It cannot certify all positions along a shore.
+- **Cost.** Reject the first footing index. One boot near a ring could test thousands of triangles against every nearby vertex. Measure the same final step with the 1.5 m road bins and with separate 5 cm bins for the stone lip and fittings. Direct Node contact test on DGX1, 100 calls on the field rig at (50.057, 120.471), 425 ms to 19 ms. Test the returned heights against the full triangles at both ramps, including cell boundaries. This isolates one query path from whole-frame GPU costs.
+- **Water.** Reduce the hard rim and double refraction close to a submerged subject. On Low, use three depth samples to find the bank in the refraction buffer. Fade reflections near screen edges. The water still has conspicuous glints on the west approach. The wall return is square and the hands need more disturbed water. The gun rides high, diving gear appears in one tick and the return to a crawl is quick. Inspect `graphics-proof/basin/waterline-cr.jpg` and `graphics-proof/basin/first-kick.jpg` locally. The latter ends on trial L.
+
+[Council](../AGENTS.md#overnight-hyperrealism-council-loop) scores in rubric order. A dash means unscored. Assessments used the saved Chromium views, contact data and fixed-camera costs before the moving benchmark. Reject C for the body turn and I for the extra fins.
+
+| Take | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| 592e03e7 | 3/4/5/4/4/3/3/2/—/3/5/5/7/3 | 3/4.5/5/4.5/4.5/3.5/2/1.5/—/2/4.5/5/6/2.5 | 4/4.5/4/4/4.5/3.5/3/2/—/3/5/4.5/5.5/3.5 |
+| C | — | 3.5/5/5/4.5/4.5/3.5/3/3/—/3.5/5/5/6/3.5 | 3/4/4/4/4.5/3.5/2/1.5/—/2/4/4/5.5/2 |
+| I | — | — | 5/5/5/5/5/4.5/5.5/5.5/—/5/4.5/5.5/5.5/5 |
+| M | 5/6/6/6/5/5/6/6/—/6/6/6/5/6 | 5/6/5.5/5.5/6/5.5/6/6/—/6/6.5/6/5/6 | 5.5/6/5/5/5.5/5/6/5.5/—/6/7/6/—/6 |
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1227,6 +1244,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Paris wall | [Wet iron study](materials/sources/wet-ladder.png) and [prompt](materials/sources/wet-ladder.json). Reference only. | 0 | 975.33 |
 
 ### Shot rotation
+
+101 follows the M16 swimmer and both landings. Check the boot in cold water on M03 and the stowed gun on the M15 ironwork. Next follow the palms, webbing, pull cord and boat skin while unfolding the raft, then inspect the Spy’s uniform pickup and each type of cab.
 
 100 checks the climbing suit, harpoon mount, signal ring and material sounds on both Paris banks. Compare the M16 apron and the M03 winter bank. Next take the diver below the lip of the basin and inspect the boat in motion.
 
