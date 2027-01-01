@@ -16,6 +16,7 @@
  * @module art/m21-castle
  */
 import * as THREE from 'three';
+import { course, dressLoad } from './defensive-loads.js';
 import { Geo, segFrame, segBox, localFrame, archHead, archY, portcullis, wallLantern, hipRoof, flatPoly, bartizan, CASTLE_SETS, castleFaces } from './castle-kit.js';
 import { seedKey } from '../core/mission-ids.js';
 
@@ -1225,8 +1226,18 @@ export function buildRingTarget(o) {
   for (const s of [-1, 1]) segBox(G, 'oak', F, s * W2 - 0.06, s * W2 + 0.06, -0.06, 0.06, -0.3, 1.85, 0.65);
   segBox(G, 'planks', F, -W2 + 0.05, W2 - 0.05, 0.04, 0.09, 0.55, 1.75, 0.85);
   segBox(G, 'oak', F, -W2 - 0.1, W2 + 0.1, -0.08, 0.08, 1.82, 1.92, 0.6);
-  segBox(G, 'sand', F, -W2 - 0.2, W2 + 0.2, -0.35, 0.35, -0.05, 0.25, 0.9);
+  if (!castleFaces()) segBox(G, 'sand', F, -W2 - 0.2, W2 + 0.2, -0.35, 0.35, -0.05, 0.25, 0.9);
   const g = G.build(o.name || 'm21:ringTarget', { ground: 0 });
+  if (castleFaces()) {
+    const ballast = [];
+    for (const side of [-1, 1]) {
+      // Nest the posts between a fore and aft row. The cut ends
+      // face away from the foot of the board.
+      ballast.push(...course(F.at(0, side * .221), 0, F.rot, 2 * W2 + .34, .222, .189,
+        1, { settle: .37 }));
+    }
+    dressLoad(g, 'bullseye', ballast);
+  }
   // the card: one quad facing the line
   const [cx, cz] = F.at(0, -0.0), n = [Math.cos(o.face ?? Math.PI), Math.sin(o.face ?? Math.PI)], t = [-n[1], n[0]];
   const ox = cx + n[0] * 0.05, oz = cz + n[1] * 0.05, s2 = 0.52;

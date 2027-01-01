@@ -584,7 +584,11 @@ function* towers(w, m) {
     let v = null;
     const y0 = s.baseY ?? 0;
     const dress = M21_DRESSING_BUILDERS[s.variant];
-    if (dress) { v = dress({ ...s, y0: 0, seed: s.seed ?? s.id }); v.position.y += y0; } // art pass 2 set dressing (art/m21-dressing.js)
+    if (dress) {
+      const options = { ...s, y0: 0, seed: s.seed ?? s.id };
+      v = s.variant === 'sandbag_point' ? faced(dress, options) : dress(options);
+      v.position.y += y0;
+    }
     else if (s.id === 'turret') v = buildRoundTower({ x: s.x, z: s.z, r: s.w / 2, y0: 13, deckY: s.deckY ?? s.h, door: Math.PI / 2, seed: s.id });
     else if (/castle_range/.test(s.variant || '')) v = buildRange({ x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, h: s.h, roofed: false, hidden: rangeHidden(m, s), seed: s.id }); // T_n is its roof
     else if (/stair_(tower|block)/.test(s.variant || '')) v = buildStairTower({ x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, h: s.h, y0, shaft: s.shaft, seed: s.id });
@@ -601,11 +605,11 @@ function* towers(w, m) {
       if (FLAK_DRAWN_AIM[s.id]) drawAs(v, buildFlakEmplacement({ ...o, ...FLAK_DRAWN_AIM[s.id] })); // (laid on the sky: drawn only)
     }
     else if (s.variant === 'towed_field_gun') v = buildFieldGun({ x: s.x, z: s.z, rot: s.rot ?? 0, y0, seed: s.id });
-    else if (s.variant === 'target_board_bullseye') v = buildRingTarget({ x: s.x, z: s.z, face: Math.PI / 2, w: s.w, seed: s.id }); // the firing line's ring target (faces S, the line)
-    else if (s.variant === 'target_frame_silhouette') v = buildTargetFrame({ x: s.x, z: s.z, rot: Math.atan2(89 - s.z, 104.5 - s.x) + Math.PI, w: s.w, h: s.h, seed: s.id }); // faces the bench
+    else if (s.variant === 'target_board_bullseye') v = faced(buildRingTarget, { x: s.x, z: s.z, face: Math.PI / 2, w: s.w, seed: s.id }); // the firing line's ring target (faces S, the line)
+    else if (s.variant === 'target_frame_silhouette') v = faced(buildTargetFrame, { x: s.x, z: s.z, rot: Math.atan2(89 - s.z, 104.5 - s.x) + Math.PI, w: s.w, h: s.h, seed: s.id }); // faces the bench
     else if (s.variant === 'bullet_stop_timber_sandbag') v = buildBulletStop(s.points, { h: s.h, width: s.width, seed: s.id });
     else if (s.type === 'searchlight') v = buildSearchlight({ x: s.x, z: s.z, rot: Math.atan2(s.z - 72, s.x - 88), elev: 0.3, y0, seed: s.id }); // aimed out over the walls
-    else if (s.type === 'firing_range') v = buildRangeBerm({ x: s.x, z: s.z, rot: s.rot ?? 0, w: s.w, d: s.d, h: s.h, cuts: crossingStops(m, s), seed: s.id });
+    else if (s.type === 'firing_range') v = faced(buildRangeBerm, { x: s.x, z: s.z, rot: s.rot ?? 0, w: s.w, d: s.d, h: s.h, cuts: crossingStops(m, s), seed: s.id });
     else if (s.type === 'lever') { const lb = buildLeverBox({ x: s.x, z: s.z, rot: s.rot ?? 0, seed: s.id }); v = lb.group; leverLamp(w, s, lb.lamp); }
     else if (s.type === 'well') v = buildWell({ x: s.x, z: s.z, r: s.r ?? 0.9, rot: s.rot ?? 0, seed: s.id });
     else if (s.type === 'bridge') {

@@ -14,6 +14,8 @@
  * @module art/m21-church
  */
 import * as THREE from 'three';
+import { course, dressLoad } from './defensive-loads.js';
+import { lookout } from './m21-posts.js';
 import { Freight, freightFinish } from './freight.js';
 import { appendCases } from './freight-cases.js';
 import { Geo, segBox, localFrame, archY, castleFaces } from './castle-kit.js';
@@ -297,7 +299,8 @@ export function buildChurch(o) {
       for (const s of [-1, 1]) {
         const uc = mid + s * 0.62;
         lancet(G, Ff, uc, bel, 0.78, 1.5, [], 'round');
-        for (let yy = bel + 0.2; yy < bel + 1.5; yy += 0.28) segBox(G, 'timber', Ff, uc - 0.38, uc + 0.38, 0.01, 0.04, yy, yy + 0.08, 0.5); // louvres proud of the wall (were -0.2..-0.14, buried)
+        const opening = castleFaces() && s === -1 && (side === 'W' || side === 'N');
+        for (let yy = bel + (opening ? .76 : .2); yy < bel + 1.5; yy += 0.28) segBox(G, 'timber', Ff, uc - 0.38, uc + 0.38, 0.01, 0.04, yy, yy + 0.08, 0.5); // louvres proud of the wall (were -0.2..-0.14, buried)
       }
       // (windows z-fight fix: the middle column is 5 mm shorter — its top cap was exactly coplanar with the
       // belfry lancets' jamb tops at bel+1.5, overlapping them on both sides)
@@ -368,14 +371,30 @@ export function buildChurch(o) {
     G.box('paint', x, y + 0.27, z, 0.9, 0.5, 0.55, Math.atan2(W.t[1], W.t[0]) + 0.05 * R(), 0.85);
     if (!castleFaces()) G.box('iron', x, y + 0.53, z, 0.92, 0.04, 0.57, Math.atan2(W.t[1], W.t[0]), 0.3);
   }
+  const sacks = [];
   for (const Ff of [W, Nf]) {
     const mid = (Ff.len[0] + Ff.len[1]) / 2;
+    if (castleFaces()) {
+      const centre = mid - .62;
+      // A deep board bears on the stone sill. The two short brackets
+      // keep its nose from hanging free of the wall.
+      segBox(G, 'timber', Ff, centre-.372, centre+.372, .014, .435, bel, bel+.063, 1.15);
+      for (const offset of [-.245, .245]) {
+        segBox(G, 'dressed', Ff, centre+offset-.058, centre+offset+.058,
+          .086, .337, bel-.16, bel, .86, { taperOut: .048 });
+      }
+      sacks.push(...course(Ff.at(centre,.218), bel+(o.y0||0)+.063,
+        Math.atan2(Ff.t[1], Ff.t[0]), .618, .239, .384, 2, { pieces: 1, settle: .33 }));
+      if (Ff === W) lookout(G, Ff, centre, bel + .55);
+      for (let k=0; k<5; k++) R();
+      continue;
+    }
     for (let k = 0; k < 5; k++) {
       const [x, z] = Ff.at(mid - 0.62 + (k % 3) * 0.22 - 0.2, 0.05);
       G.box('burlap', x, bel + 0.15 + Math.floor(k / 3) * 0.2, z, 0.5, 0.2, 0.32, Math.atan2(Ff.t[1], Ff.t[0]) + (R() - 0.5) * 0.3, 0.9);
     }
   }
-  {
+  if (!castleFaces()) {
     const mid = (W.len[0] + W.len[1]) / 2, [x, z] = W.at(mid - 0.62, 0.35);
     G.box('iron', x, bel + 0.6, z, 0.9, 0.06, 0.06, Math.atan2(W.n[1], W.n[0]), 0.25); // the MG 34's barrel jacket over the sill
   }
@@ -419,5 +438,6 @@ export function buildChurch(o) {
   g.name = 'm21:church';
   // (on a terrace: the whole church stands on its level, `y0` m up — in world coordinates like the rest of the castle)
   if (o.y0) g.traverse((n) => { if (n.isMesh) { n.geometry.translate(0, o.y0, 0); n.geometry.computeBoundingSphere(); } });
+  if (sacks.length) dressLoad(g, 'belfry', sacks);
   return g;
 }

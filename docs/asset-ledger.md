@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–110 • 26 December 2026 to 1 January 2027
+## Passes 27–111 • 26 December 2026 to 1 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1353,6 +1353,30 @@ Council, in guide order. A dash denotes unobserved evidence. Readability is the 
 | First person | M05 and E07 cable cabins, M03, E05 and M11 interiors, vehicle seats, boarding, landing, uniforms, drags, ladders, controls, weapons and kit. |
 | Net fences | Check the [setting inventory](materials/fence-settings.tsv), mesh, ties, outriggers, gates, field wire, pens and camouflage. Retain the timber used by civilian sites. |
 | Munitions | Extend the [freight review](materials/freight.md) beyond closed cases to the gun pits, belt boxes, supply drops, gun platforms, vehicle stowage and open cases. The M02 platform, M21 towed gun and imported 88 mm positions need clearance checks. |
+
+### Valhalla gun posts • pass 111
+
+**Improved.** The 70 campaign positions use the shared renderer. M21 also drew separate blocks along the curtain wall, in two belfry openings, across the practice range and at the repair pile. Those were independent of the field positions. The gate gun needed its own rest on the existing wall.
+
+1. Compare the two curves, the crossing under the barrel and the foot of the targets. [IWM H 1588](https://commons.wikimedia.org/wiki/File:Troops_from_the_Grenadier_Guards_constructing_sandbag_defences_around_government_buildings_on_the_corner_of_Horse_Guards_Road%2C_Great_George_Street_and_Birdcage_Walk%2C_London%2C_May_1940._H1588.jpg) shows why both long sides and short ends interrupt the courses. Compare with the Higgsfield [sack study](materials/sources/field-earthworks.json), [canvas](materials/sources/field-jute.json) and [steel](materials/sources/steel.json). Reuse all three. No new image assets. This work spent 0 credits.
+2. Turn two arcs of 32 bags to face their respective guards. Seat four on ledges rather than driving a stack through the wooden louvres. Lay 62 across the slope, 26 beside the five target uprights and 13 around the barrow. Give the feet their actual contact heights. Form the vent holes through the steel sleeve. Add hardware to four belt boxes. The broader ammunition inventory remains open.
+3. Widen the lower courses and stagger the closure. Displace cloth in shared local coordinates so ties bend at the surface and shadows follow their shape. Let the weave and roughness break up the highlight along a seam. Keep the occupation dressing’s random sequence stable.
+4. Reject the black receiver, checked grain, open corner and striped spade. Refit the supports, map grain along the boards and give the metal its own response. Carry the handle into the spade socket. Seat the pressed pan over a wheel and two shoes.
+5. Read back 1,339 displaced vertices per bag on the GPU. Of the 169 new bags, 107 bear directly on the ground, slope, deck or shelf. The other 62 settle 9.2–13.8 mm into cloth at their nearest points. The gate feet seat 10.6 and 10.8 mm into the loaded surface. These samples show support, not a proof against all local pinholes.
+6. The first navigation comparison caught two changes in the order of recorded cells despite equal sets. Restore material traversal order for the original gameplay geometry. The next comparison found a separate 54 mm increase in the rifle-clearance height above the shovel. Fit the new Y grip below the former upper edge. Compare both the ordered stamps and the exact height in the unit fixture and the complete browser snapshot. Use the original solutions, collision and fields of view.
+7. Compare 77 fixed Low angles on DGX1 in the finish trial. Median readback stayed at 12.2 ms (82 FPS equivalent), with a paired change of −0.1 ms, +6 calls, +97,872 triangles and +3 MiB estimated texture storage. The range view from (127, 88) rose from 15.1 to 19.1 ms in that run. Retain it for a reverse-order repeat. After the stamp fix and before shortening the handle, Firefox measured 14.0 ms in both builds at 36 matched angles, +4 calls, +90,003 triangles and +2 MiB paired. These are warm frame timings, including a readback, on the DGX.
+8. Check the approach, shoulder and eye, turn and exit, Fold layout and both higher presets. Keep before, rejected, corrected and extra control views of M01 and E05. Local evidence in `graphics-proof/hill-posts/` includes `sills.jpg`, `pressure.jpg`, `repairs.jpg`, `after/sensor/m21/bearings.csv`, `times111.csv` and the run’s camera log. A compact viewport cannot establish performance on a phone.
+
+Scores follow the fourteen categories in AGENTS.md. Dashes mark missing observations. Reviewers saw the captured frames and timings, not new audio.
+
+| Render | Graphics | Movement | Direction |
+| --- | --- | --- | --- |
+| Before | 2/3/3/2/5/—/—/1/—/2/4/3/6/2 | 3/4/4/3/4.5/2.5/—/2.5/—/3/4/4/6/3 | 2/3/3/2/3/2/—/2/—/2/4/2/5/2 |
+| First trial | 4/5/3/4/5/—/—/5/—/5/6/5/—/5 | 4.5/5.5/4/5.5/5.5/3/—/5/—/5/5.5/5/—/5 | 5/6/4/6/5/—/—/5/—/5/5/5/—/5 |
+| Support revision | 5/6/5/6/6/—/—/6/—/6/7/6/6/6 | 5/6/4/6/6/3/—/6/—/5.5/5.5/5.5/6/5.5 | 5/6/5/6/6/—/—/6/—/5/5/6/5/6 |
+| Finish | 5/6/5/6/6/—/—/6/—/6/7/6/6/6 | 5/6/4/6/6/3/—/6.5/—/5.5/5.5/5.5/—/5.5 | 5/6/5/7/6/—/—/6/—/5/5/6/5/6 |
+
+**Open.** The frost changes abruptly at the bank hip near (126.73, 72.2). Some soil shows where the returns meet. The heap has a soft but overly plain outline. The barrel recess in the belfry is sparse and the shaded receiver is still dark. Some low seams pinch. Audit the castle glazing, slits and surrounds next and retain the blocked probes for comparison. The remaining cargo review includes the E02 gunner’s buried boots and unsupported boxes.
 
 ### Open field reviews • 29 December
 

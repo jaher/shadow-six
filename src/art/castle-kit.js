@@ -19,7 +19,7 @@ import { creaseNormals } from './round-roofs.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 
-/** material key → [library set, tint, flat colour, metres per tile, normal strength, roughness override]. */
+/** material key → [library set, tint, flat colour, metres per tile, normal strength, metalness and roughness overrides]. */
 export const CASTLE_SETS = {
   ashlar: ['ashlar_limestone', 0xb9b2a3, 0x8f8a7a, 2.2, 1.3],
   rubble: ['rubble_stone', 0xc9c3b4, 0x7c776a, 2.0, 1.3],
@@ -34,6 +34,11 @@ export const CASTLE_SETS = {
   timber: ['timber_beam', 0x9a8670, 0x4f4034, 1.5, 1.0],
   planks: ['deck_planks', 0xb0a089, 0x5c4c3a, 2.0, 1.0],
   boards: ['boards_weathered', 0xb5a58e, 0x5d4c3b, 2.4, 1.0],
+  // Separate packed steel maps for rubbed edges and the dielectric
+  // field-grey lacquer. Small objects need a shorter sample span.
+  blued: ['steel_galv', 0x97a6b2, 0x41494f, .42, .27, .81, .54],
+  lacquer: ['paint_metal', 0x58634c, 0x49523f, .49, .48, 0, 1.4],
+  sod: ['sod', 0xb7b399, 0x59613d, 1.14, .43],
   iron: ['cast_iron', 0x6a6a68, 0x333333, 1.0, 0.6],
   lead: ['bitumen_felt', 0x9a9a98, 0x4a4b4c, 2.0, 0.6],
   moss: ['turf_grass', 0x8e9a74, 0x4f5a3a, 2.0, 0.8],
@@ -88,7 +93,7 @@ export function castleMaterial(name) {
 }
 
 function makeCastleMaterial(name, set) {
-  const [file, tint, flat, , nrm] = set;
+  const [file, tint, flat, , nrm, metalness, roughness = 1] = set;
   let m;
   if (!HAS_DOM) m = new THREE.MeshStandardMaterial({ color: flat, roughness: 0.9, vertexColors: true });
   else {
@@ -96,7 +101,8 @@ function makeCastleMaterial(name, set) {
     m = new THREE.MeshStandardMaterial({
       color: tint, map: tex(`${file}_diff.jpg`, true), normalMap: tex(`${file}_nor.jpg`, false),
       normalScale: new THREE.Vector2(nrm, nrm), roughnessMap: arm, metalnessMap: arm, aoMap: null,
-      roughness: 1, metalness: name === 'iron' || name === 'paint' || name === 'signal' ? 0.6 : 0.0, vertexColors: true,
+      roughness, metalness: metalness ?? (name === 'iron' || name === 'paint' || name === 'signal' ? 0.6 : 0.0),
+      vertexColors: true,
     });
     antiTile(m, { lib: file, grime: 0.35 });   // the castle's own grime field is in the vertex colours
   }

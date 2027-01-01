@@ -42,13 +42,20 @@ export function joinLaid(drawn, laid) {
     setGameplayGeometry(m.geometry, l ? gameplayGeometry(l.geometry) : NOTHING);
     by.delete(m.name);
   });
-  for (const l of by.values()) { // (none expected: FACES only adds and turns faces)
+  if (!by.size) return;
+  for (const l of by.values()) {
     const keep = new THREE.Mesh(l.geometry, HIDDEN);
     keep.name = l.name;
     keep.castShadow = false;
     keep.applyMatrix4(l.matrixWorld);
     drawn.add(keep);
   }
+  // Any material batches replaced completely (for example wood with
+  // canvas) still stamp in their original order. Iteration order of
+  // those cells survives into the saved navigation data.
+  const order = new Map(laid.children.map((m, i) => [m.name, i]));
+  const rank = m => order.get(m.name) ?? order.size;
+  drawn.children.sort((a, b) => rank(a) - rank(b));
 }
 
 export const buildTwinGatehouse = (o) => faced(K.buildTwinGatehouse, o);

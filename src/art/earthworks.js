@@ -226,6 +226,14 @@ vec3 layCanvas(vec3 p, inout vec3 N, vec4 seam, float detail) {
   N.z += sign(p.z)*.47*shoulder;
   N.x += .43*cos((p.x*side-tie)*(48.+twist.w*17.) + p.y*78.)*gather*side;
   y += mouth.y;
+  // Loose drawstrings on the lowest course land on the local bed.
+  // Turn the tail out along the slope as it lands. Keep the full
+  // length on higher courses, where the string hangs over an edge.
+  if (seam.w>1.5 && press.x==0.) {
+    float land = max(0., .002 - form.w*.5 - y);
+    v.y += face * land*.86;
+    y += land;
+  }
   mat2 basis = mat2(form.x,form.y,-form.y,form.x);
   vec3 pos = vec3(basis*v,y).xzy;
   mat3 frame = mat3(instanceMatrix);

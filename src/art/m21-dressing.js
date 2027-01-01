@@ -19,8 +19,10 @@
  * missions/scripts/m21-art.js in place of the catalogue placeholder.
  * @module art/m21-dressing
  */
+import { rangeBarrow, throwHeap, spade } from './range-barrow.js';
 import { flakStores } from './flak-stores.js';
-import { Geo, localFrame, segBox } from './castle-kit.js';
+import { course, dressLoad } from './defensive-loads.js';
+import { castleFaces, Geo, localFrame, segBox } from './castle-kit.js';
 import { tube } from './field-guns.js';
 
 const deg = (d) => (d * Math.PI) / 180;
@@ -88,7 +90,7 @@ export function buildLogPile(o) {
 /** A filled sandbag (pillow box, slightly tapered top) at local (u, w), base y, heading `a` in the frame. */
 function bag(G, F, u, w, y, a, tone) {
   const [x, z] = F.at(u, w);
-  G.box('burlap', x, y + 0.075, z, 0.58, 0.15, 0.32, F.rot + a, tone, 0.08);
+  if (!castleFaces()) G.box('burlap', x, y + 0.075, z, 0.58, 0.15, 0.32, F.rot + a, tone, 0.08);
 }
 
 /** The range's sandbag point: a stack of filled bags, the sand heap with a shovel in it, a barrow. Frame u along w. */
@@ -102,28 +104,46 @@ export function buildSandbagPoint(o) {
   bag(G, F, -0.35, 0.02, 0, 0.3, 0.9);                                   // one dropped beside the stack
   // the sand heap (u 0.2 … L2): a low cone, a smaller one on it
   const [hx, hz] = F.at(L2 - 0.8, -0.1);
-  G.cyl('sand', hx, 0, hz, 0.78, 0.42, 0.3, 14, 0.95);                 // a mound: steep flanks, a rounded crown
-  G.cyl('sand', hx, 0.3, hz, 0.42, 0.12, 0.3, 14, 1.0);
-  const [lx, lz] = F.at(L2 - 0.45, 0.4);
-  G.cyl('sand', lx, 0, lz, 0.32, 0.08, 0.26, 10, 0.9);                   // the spill shovelled off it
+  if (castleFaces()) throwHeap(G, hx, hz);
+  else {
+    G.cyl('sand', hx, 0, hz, 0.78, 0.42, 0.3, 14, 0.95);                 // a mound: steep flanks, a rounded crown
+    G.cyl('sand', hx, 0.3, hz, 0.42, 0.12, 0.3, 14, 1.0);
+    const [lx, lz] = F.at(L2 - 0.45, 0.4);
+    G.cyl('sand', lx, 0, lz, 0.32, 0.08, 0.26, 10, 0.9);                   // the spill shovelled off it
+  }
   // the shovel driven into it, its haft leaning back towards the stack
   const blade = [hx - 0.1, 0.42, hz + 0.05], top = [hx - 0.5 * F.t[0], 1.0, hz - 0.5 * F.t[1]];
-  tube(G, 'timber', blade, top, 0.022, 0.02, 6, 0.8);
-  G.box('iron', blade[0], 0.36, blade[2], 0.22, 0.16, 0.03, F.rot + Math.PI / 2, 0.5);
+  if (castleFaces()) spade(G, blade, top);
+  else {
+    tube(G, 'timber', blade, top, 0.022, 0.02, 6, 0.8);
+    G.box('iron', blade[0], 0.36, blade[2], 0.22, 0.16, 0.03, F.rot + Math.PI / 2, 0.5);
+  }
   // the barrow along the stack's open side (w +0.55), its wheel to the stack's end: steel tray, one wheel, handles, legs
   const B = localFrame(...F.at(-0.6, 0.55), F.rot + Math.PI);
-  segBox(G, 'paint', B, -0.35, 0.35, -0.28, 0.28, 0.32, 0.36, 0.7);    // tray floor
-  for (const s of [-1, 1]) segBox(G, 'paint', B, -0.38, 0.38, s * 0.3 - 0.02, s * 0.3 + 0.02, 0.34, 0.6, 0.75);
-  segBox(G, 'paint', B, 0.36, 0.4, -0.3, 0.3, 0.34, 0.62, 0.7); segBox(G, 'paint', B, -0.4, -0.36, -0.3, 0.3, 0.34, 0.56, 0.7);
-  const [wx, wz] = B.at(0.55, 0), ax = [B.n[0] * 0.05, 0, B.n[1] * 0.05];
-  tube(G, 'rubber', [wx - ax[0], 0.2, wz - ax[2]], [wx + ax[0], 0.2, wz + ax[2]], 0.2, 0.2, 10, 0.6);
-  for (const s of [-1, 1]) {
-    const [a0, b0] = B.at(0.6, s * 0.2), [a1, b1] = B.at(-0.95, s * 0.27);
-    tube(G, 'timber', [a0, 0.24, b0], [a1, 0.55, b1], 0.025, 0.025, 6, 0.75);
-    const [lx, lz] = B.at(-0.3, s * 0.24);
-    segBox(G, 'iron', localFrame(lx, lz, B.rot), -0.02, 0.02, -0.02, 0.02, 0, 0.34, 0.5);
+  if (castleFaces()) rangeBarrow(G, B);
+  else {
+    segBox(G, 'paint', B, -0.35, 0.35, -0.28, 0.28, 0.32, 0.36, 0.7);    // tray floor
+    for (const s of [-1, 1]) segBox(G, 'paint', B, -0.38, 0.38, s * 0.3 - 0.02, s * 0.3 + 0.02, 0.34, 0.6, 0.75);
+    segBox(G, 'paint', B, 0.36, 0.4, -0.3, 0.3, 0.34, 0.62, 0.7); segBox(G, 'paint', B, -0.4, -0.36, -0.3, 0.3, 0.34, 0.56, 0.7);
+    const [wx, wz] = B.at(0.55, 0), ax = [B.n[0] * 0.05, 0, B.n[1] * 0.05];
+    tube(G, 'rubber', [wx - ax[0], 0.2, wz - ax[2]], [wx + ax[0], 0.2, wz + ax[2]], 0.2, 0.2, 10, 0.6);
+    for (const s of [-1, 1]) {
+      const [a0, b0] = B.at(0.6, s * 0.2), [a1, b1] = B.at(-0.95, s * 0.27);
+      tube(G, 'timber', [a0, 0.24, b0], [a1, 0.55, b1], 0.025, 0.025, 6, 0.75);
+      const [lx, lz] = B.at(-0.3, s * 0.24);
+      segBox(G, 'iron', localFrame(lx, lz, B.rot), -0.02, 0.02, -0.02, 0.02, 0, 0.34, 0.5);
+    }
   }
-  return G.build(o.name || 'sandbag_point', { ground: 0, damp: 0.2, streaks: 0, moss: 0.1 });
+  const g = G.build(o.name || 'sandbag_point', { ground: 0, damp: 0.2, streaks: 0, moss: 0.1 });
+  if (castleFaces()) {
+    const bags = [];
+    for (const gap of [.297, .593]) {
+      bags.push(...course(F.at(.566 + .26 * gap - L2, gap - W2), 0, F.rot, 1.19, .32, .455, 3, { settle: .84 }));
+    }
+    bags.push(...course(F.at(-.39, .033), 0, F.rot + .22, .50, .278, .129));
+    dressLoad(g, 'shovel', bags);
+  }
+  return g;
 }
 
 /** A rack of spare target frames: two trestles, a top rail, three boards leaning on it (silhouettes out). */

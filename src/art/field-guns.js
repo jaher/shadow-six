@@ -5,7 +5,8 @@
  * shield, recoil cylinder). Visual only: the mission's footprints stay the gameplay ones.
  * @module art/field-guns
  */
-import { Geo, localFrame, segBox, segFrame, clipConvex, flatPoly, ccw, offsetPoly } from './castle-kit.js';
+import { bankCourse, course, dressLoad } from './defensive-loads.js';
+import { castleFaces, Geo, localFrame, segBox, segFrame, clipConvex, flatPoly, ccw, offsetPoly } from './castle-kit.js';
 
 /** Tube from a to b ([x, y, z]), radius r0 → r1, `seg` sides (no caps). */
 export function tube(G, mat, a, b, r0, r1 = r0, seg = 8, tone = 1) {
@@ -112,8 +113,12 @@ export function buildTargetFrame(o) {
   sil(-0.05, -0.03, -0.12, 0.12, H * 0.72, H * 0.78);                                // neck
   sil(-0.05, -0.03, -0.16, 0.16, H * 0.78, H * 0.93);                                // head
   sil(-0.055, -0.035, -0.06, 0.06, H * 0.55, H * 0.6);                               // ring hit zone (paper patch)
-  for (let k = 0; k < 5; k++) segBox(G, 'boards', F, 0.05 + (k % 2) * 0.05, 0.4, -0.55 + k * 0.22, -0.33 + k * 0.22, 0, 0.18 + (k % 2) * 0.12, 0.6);
-  return G.build(o.name || 'target', { ground: 0 });
+  // The five original timber blocks are the measured base behind the posts.
+  if (!castleFaces()) for (let k = 0; k < 5; k++) segBox(G, 'boards', F, 0.05 + (k % 2) * 0.05, 0.4, -0.55 + k * 0.22, -0.33 + k * 0.22, 0, 0.18 + (k % 2) * 0.12, 0.6);
+  const g = G.build(o.name || 'target', { ground: 0 });
+  if (castleFaces()) dressLoad(g, 'silhouette', course(F.at(.243, 0), 0, F.rot + Math.PI / 2,
+    1.06, .252, .267, 2, { settle: .55 }));
+  return g;
 }
 
 /** Bullet stop along a polyline: a timber crib (posts, plank faces) filled with earth, sandbags along the top. */
@@ -147,6 +152,30 @@ export function buildSearchlight(o) {
   return G.build(o.name || 'searchlight', { ground: y });
 }
 
+// Timber laid horizontally along the cut. Use a different board of
+// the sheet on each course. Turn the grain down the entire run and
+// roll the light over the top arris, leaving the fill in the seams.
+function revetment(G, E, y, light) {
+  const uv = (Math.round(y / .22) * 3 % 8) * 1.5 / 8 + .009;
+  const shift = E.at(0, 0)[0] + y * 3.17;
+  const point = (u, [w, h]) => {
+    const [x, z] = E.at(u, w);
+    return [x, y + h, z];
+  };
+  const outline = [[0, .211], [.043, .211], [.05, .203], [.05, .006], [.044, 0], [0, 0]];
+  for (let i=1; i<outline.length; ++i) {
+    const a = outline[i-1], b = outline[i], v = shift + E.L;
+    const s = uv + a[1] * .80, t = uv + b[1] * .80;
+    G.quadUV('timber', point(0, a), point(E.L, a), point(E.L, b), point(0, b),
+      [[s,shift],[s,v],[t,v],[t,shift]], light * (i === 2 ? 1.22 : i >= 4 ? .48 : 1));
+  }
+  for (const u of [0,E.L]) {
+    const p = outline.map(pt => point(u,pt));
+    if (u === E.L) p.reverse();
+    for (let i=2;i<p.length;i++) G.tri('timber',p[0],p[i-1],p[i],light*.84);
+  }
+}
+
 /**
  * The firing range's marker berm (Anzeigerdeckung): a low earth bank in a timber revetment (posts, horizontal
  * planks), turfed top with frost, a row of sandbags along each long edge, numbered marker boards on posts. Rect
@@ -154,6 +183,7 @@ export function buildSearchlight(o) {
  * short of on both sides, so the two parts end against that wall instead of passing through it.
  */
 export function buildRangeBerm(o) {
+  const skirts = [];
   const G = new Geo(o.seed ?? 'berm'), H = o.h ?? 1.2, F = localFrame(o.x, o.z, o.rot ?? 0), R = G.R;
   const hw = o.w / 2, hd = o.d / 2;
   let pieces = [ccw([F.at(-hw, -hd), F.at(hw, -hd), F.at(hw, hd), F.at(-hw, hd)])];
@@ -165,24 +195,57 @@ export function buildRangeBerm(o) {
   for (const p of pieces) {
     G.prism('rubble', p, 0, H - 0.3, 0.55, { top: false });                       // earth core (shows between posts)
     // turfed earth mound: a skirt rising from the revetment's top to a crown 0.35 m higher (reads as a bank, not a pit)
+    const turf = castleFaces() ? 'sod' : 'moss';
     const crown = offsetPoly(p, -Math.min(0.9, 0.3 * Math.min(...p.map((q, i) => Math.hypot(p[(i + 1) % p.length][0] - q[0], p[(i + 1) % p.length][1] - q[1]))))), yc = H + 0.05;
     for (let i = 0; i < p.length; i++) {
       const j = (i + 1) % p.length, a = p[i], b = p[j], c = crown[j], d = crown[i];
-      G.quad('moss', [a[0], H - 0.3, a[1]], [d[0], yc, d[1]], [c[0], yc, c[1]], [b[0], H - 0.3, b[1]], 1.0 + R() * 0.1);
+      const k = 1 + R() * .1, base = H - .3;
+      if (!castleFaces()) {
+        G.quad('moss', [a[0], base, a[1]], [d[0], yc, d[1]], [c[0], yc, c[1]], [b[0], base, b[1]], k);
+        continue;
+      }
+      // A damp lip under the load. Ease the upper shoulder into
+      // the turf crown while keeping the bearing portion planar.
+      const cut = (p,q,t) => {
+        const h = t <= .6 ? t : .6 + (t-.6)*(1+(t-.6)*(1-t)/.16);
+        return [p[0]+t*(q[0]-p[0]), base+h*(yc-base), p[1]+t*(q[1]-p[1])];
+      };
+      let y = 0;
+      for (const t of [.48,.6,.7,.8,.9,1]) {
+        const shade = t <= .48 ? .69 : t <= .6 ? .87 : 1;
+        G.quad(turf, cut(a,d,y),cut(a,d,t),cut(b,c,t),cut(b,c,y),shade*k);
+        y = t;
+      }
     }
-    flatPoly(G, 'moss', crown, yc, 1.05);
+    flatPoly(G, turf, crown, yc, 1.05);
     for (let i = 0; i < p.length; i++) {
       const a = p[i], b = p[(i + 1) % p.length], E = segFrame(a, b, null), L = E.L;
       if (L < 0.4) continue;
       // an edge on a cut abuts the wall running through: no revetment of its own there
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       if ((o.cuts || []).some(([ca, cb, half]) => { const S = segFrame(ca, cb, null); return Math.abs(Math.abs((mx - ca[0]) * S.n[0] + (mz - ca[1]) * S.n[1]) - half) < 0.05; })) continue;
-      for (let y = 0; y < H - 0.32; y += 0.22) segBox(G, 'boards', E, 0, L, 0.0, 0.05, y, y + 0.2, 0.8 + R() * 0.2);
+      for (let y = 0; y < H - 0.32; y += 0.22) {
+        const tone = .8 + R() * .2;
+        if (castleFaces()) revetment(G, E, y, tone * 1.32);
+        else segBox(G, 'boards', E, 0, L, 0, .05, y, y + .2, tone);
+      }
       for (let u = 0.1; u < L; u += Math.max(0.9, L / Math.ceil(L / 1.4))) segBox(G, 'timber', E, u - 0.07, u + 0.07, 0.05, 0.17, -0.1, H - 0.18, 0.65 + R() * 0.15);
       const clear = (q) => (o.cuts || []).every(([ca, cb, half]) => { const S = segFrame(ca, cb, null); return Math.abs((q[0] - ca[0]) * S.n[0] + (q[1] - ca[1]) * S.n[1]) >= half; });
       if (L > 2.5) for (let u = 0.35; u < L - 0.3; u += 0.6) {
         if (![E.at(u - 0.28, -0.42), E.at(u + 0.27, -0.42), E.at(u - 0.28, 0), E.at(u + 0.27, 0)].every(clear)) continue; // sandbags stop at the wall
-        segBox(G, 'canvas', E, u - 0.28, u + 0.27, -0.42, -0.04, H - 0.3, H - 0.3 + 0.15 + R() * 0.04, 0.6 + R() * 0.18);
+        const top = H - .3 + .15 + R() * .04, tone = .6 + R() * .18;
+        if (!castleFaces()) segBox(G, 'canvas', E, u - .28, u + .27, -.42, -.04, H - .3, top, tone);
+        else {
+          const last = skirts.at(-1);
+          // Adjacent stations form a single course. Never bridge a
+          // wall cut, even where it crosses the bank diagonally.
+          if (last?.edge === E && u - last.ends[1] < .41) last.ends[1] = u + .27;
+          else {
+            const A = crown[i];
+            const run = Math.abs((A[0] - a[0]) * E.n[0] + (A[1] - a[1]) * E.n[1]);
+            skirts.push({ edge: E, run, ends: [u - .28, u + .27] });
+          }
+        }
       }
     }
   }
@@ -195,7 +258,17 @@ export function buildRangeBerm(o) {
     G.box('dressed', x, H + 0.55, z, 0.55, 0.42, 0.04, o.rot ?? 0, 1.35);
     G.box('iron', x, H + 0.55, z + 0.025, 0.12, 0.26, 0.01, o.rot ?? 0, 0.35);
   }
-  return G.build(o.name || 'range_berm', { ground: 0 });
+  const g = G.build(o.name || 'range_berm', { ground: 0 });
+  for (const { edge, run, ends } of skirts) {
+    if (run < .28) continue;
+    // Tuck the narrow returns into the side of the last long bag.
+    // Allow the nose to settle across the hip on an uninterrupted bank.
+    const keep = edge.L > 2 * hd ? .173 : .383;
+    const a = Math.max(keep, ends[0]);
+    const b = edge.L - (o.cuts?.length ? Math.max(keep, edge.L - ends[1]) : keep);
+    if (b - a > .27) bankCourse(g, edge, H - .3, .35, run, [a, b]);
+  }
+  return g;
 }
 
 /**

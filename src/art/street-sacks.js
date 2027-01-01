@@ -5,10 +5,10 @@ import { looseCanvas } from './earthworks.js';
 // x,z are the midpoint of a straight run or the centre of a circular arc.
 // Heading is measured along the row from +X towards +Z. Seed by position,
 // so adding a pile in one district cannot change a seam in another.
-export function smallStack({ x, z, heading, length, width, height, rows, radius = 0, floor }) {
-  const seed = 1.1 * x + 4.7 * z;
+export function smallStack({ x, z, heading, length, width, height, rows, radius = 0, floor,
+  seed = 1.1 * x + 4.7 * z, pieces, settle = 1 }) {
   const phase = seed % 37;
-  const n = Math.max(1, Math.round(length / 0.55));
+  const n = pieces ?? Math.max(1, Math.round(length / 0.55));
   const step = height / rows;
   const loose = n === 1;
   const bearer = loose ? 0.14 + Math.sin(seed * 2.31) * 0.065 : 0;
@@ -28,7 +28,7 @@ export function smallStack({ x, z, heading, length, width, height, rows, radius 
       const b = j === n - 1 ? length * 0.5 - inset + 0.023 * Math.cos(roll) : pitch * (j + 1 - n * 0.5 + bias);
       const s = (a + b) * 0.5;
       const u = radius ? s / radius : 0;
-      const tangent = heading - u + (loose ? (i === 0 ? -0.54 : 1) * bearer : 0);
+      const tangent = heading - u + (loose ? (i === 0 ? -0.54 : 1) * bearer * settle : 0);
       const X = x + (r ? -r * Math.sin(tangent) : s * Math.cos(heading));
       const Z = z + (r ? r * Math.cos(tangent) : s * Math.sin(heading));
       const half = 0.5 * (b - a) * (radius ? r / radius : 1) + 0.007;
@@ -42,7 +42,7 @@ export function smallStack({ x, z, heading, length, width, height, rows, radius 
         bed: [-half, half, r ? -1 / r : 0, s],
         form: [Math.cos(tangent), Math.sin(tangent), phase + i * 1.91, step],
         press: [i / rows, (i + 1) / rows, turn * width / 0.33 * spread, fill],
-        twist: [Math.sin(13.3 * p) * (loose ? 0.22 : 0.129), 0.018 * Math.cos(4.4 * p),
+        twist: [Math.sin(13.3 * p) * (loose ? 0.22 : 0.129) * settle, 0.018 * Math.cos(4.4 * p) * settle,
           Math.sin(1.41 * p), Math.cos(8.23 * p)],
       });
       a = b;
