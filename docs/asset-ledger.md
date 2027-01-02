@@ -1,6 +1,6 @@
 # Shadow Six asset ledger
 
-## Passes 27–113 • 26 December 2026 to 2 January 2027
+## Passes 27–114 • 26 December 2026 to 2 January 2027
 
 The campaign has 30 missions on master. B00 adds a separate benchmark. All 31 loaded for this inventory. See [coverage by setting and pass](graphics-coverage.md) for the previous work and [material records](materials/README.md) for scans, prompts, physical scale and the bake.
 
@@ -1469,6 +1469,37 @@ The stop at M20 had kept the Green Beret well short of the No. 4. With the stop 
 | Tuck C | 5/6/5/5/4/5/—/6/—/6/7/6/—/6 | 4/5/4.5/4.5/4/—/5/5/—/4.5/6/5/—/5 | 5/6/5/5/4/—/5/5/—/5/6/5/—/5 |
 
 Keep local comparisons in `graphics-proof/keep-loss/tread`. Use `duo0` and `duoC` through the forward shot, `back0` and `backC` for the return. Retain the first rejected carry in `duoA`.
+
+### Keep, cliff and gorge • pass 114
+
+During the reverse shot through the ruined keep a green stroke appeared on the tower. The tower, smoke and soldier were unchanged between the full frame, path-only and ring-only renders. The selection mesh bridged two floors with incompatible ground offsets. The dashed guide also sampled the low ground behind the climb. Inspect the 13, 20 and 26 m levels in both directions before judging a dark opening.
+
+| Same order on Low | Control | Revision | Evidence |
+|---|---|---|---|
+| M21 Operation Valhalla, two ladders each way | 866 of 1,153 frames per state stretched by over 30 cm, up to 13.66 m | No vertical stretch in either run. Largest consecutive path height difference 25.43 → 0.99 m. | Intact in Chromium and damaged in Firefox. Compare T199, 314, 490, 682 and 788 with both overlays, then separate them. |
+| M11 In the Soup, behind the bunker | At T60 the marker sat on the building. The preview crossed the crest at T174. Up to 6.77 m of stretch. | 230 → 0 of 434 frames over 30 cm. Maximum 6 mm. | The first revision hid the ring under the landing. The next restored it but ran thin dashes along the trouser leg. Stop at the head and hand on the way up and the heel on the way down. |
+| M18 Before Dawn, ravine | The ring folded back on itself at T210. Up to 4.15 m of stretch. | 632 → 0 of 2,901 frames over 30 cm. Maximum 12 mm. | Follow the actual bed, including the drop and the obstacle at the lip. A 1.53 m change in the guide remains over the steep bank. Check downhill bracing and sole contact separately at T195–240. |
+
+These are directed movement tests with nearby guards held for composition. Each pair has the same simulation times, positions, animation labels, camera matrices and draw counts. Test detection and pacing separately with the normal campaign replays. Local `graphics-proof/marker-heights/` has `before`, rejected `trace`, `guide` and final `seat` for the two climbs, `guide` for M18 without handholds. `m11-clear.jpg` shows the crest and both travel directions. The timed measurements use a GPU readback. They include rendering, driver overhead and the wait for the result.
+
+In all 31 maps, sample 35 climbs, 3 shallow ladders, 27 walkable runs, 38 vertical ladders and 38 quays. Compare 66 poses per link, including the approaches. The number of samples where the ring alone spanned more than 30 cm fell from 2,282 on 47 links to zero of 9,306. These probes test the marker at fixed positions. Use the directed runs above for the final hand and heel clearance.
+
+In the ruined M21 keep, alternate the original and revised renderers on the same four frozen frames. Then reverse the order in a new DGX1 Firefox session. Each session has 512 timed frames on each version after warmup.
+
+| Firefox Low at 1536 × 864 | Median ms | 90th percentile ms | Frames/s at median | Draws | Triangles | Texture estimate MiB |
+|---|---|---|---|---|---|---|
+| First | 30.0 → 30.0 | 39.0 → 42.7 | 33.3 → 33.3 | 301–440 | 1.92–2.64 M | 321.0 |
+| Reverse | 21.0 → 21.0 | 30.0 → 31.0 | 47.6 → 47.6 | 301–440 | 1.92–2.64 M | 321.0 |
+
+These are frame costs with readback. Browser presentation, gameplay frame pacing and handset costs remain separate. At T490 the first block of 32 new frames in the reverse trial was slow (31 ms median against 22 ms). Keep all blocks. The median across the four viewpoints hides that difference. The original 90th percentile there was 25 ms and the revision measured 36 ms. In the separate climb runs the marker update itself took 0.078 → 0.070 ms in Firefox and 0.047 → 0.045 ms in Chromium.
+
+| Review | Graphics | Motion | Direction |
+|---|---|---|---|
+| Control | 4/5/6/5/6/4/—/—/—/3/3/5/—/3 | 4/4.5/5/4/5/4.5/5/3/—/3/4/5/—/3.5 | 3/4/5/5/5/3/4/2/—/2/3/3/—/3 |
+| First trace | 5/6/6/5/6/6/—/—/—/5/6/6/—/6 | 4.5/5.5/5/4/5/4.5/5/5.5/—/5/6/5/—/5 | 5/6/5/5/5/5/5/5/—/5/6/6/—/6 |
+| Measured guide | 5/6/6/5/6/7/—/—/—/6/8/6/—/6 | 4.5/5.5/5/4/5/4.5/4/5/—/5/6.5/5/—/5 | 5/6/5/5/5/5/6/5/—/6/7/6/—/6 |
+
+All three reviewers retained their scores after trimming the route clear of the climber. The arc against fog at T490 is faint. The fighting galleries and HQ share 42 dark shutter-sized recesses. Treat those next, separately from the taller cross-shaped firing slots.
 
 ### Open field reviews • 29 December
 

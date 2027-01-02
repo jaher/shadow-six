@@ -1025,6 +1025,11 @@ export function climbTrack(grid, a, b, o = {}) {
   return { L, len: s, pts };
 }
 
+/** Shared by the climber and the route preview. The 45 cm clearance includes the pack and slung rifle. */
+export function unitClimbTrack(world, start, end) {
+  return climbTrack(world.grid, start, end, { heightOf: ownerHeight(world), r: .45 });
+}
+
 /** Point of a climbTrack at progress fraction f (0..1 of its track length) → {d, y}. */
 export function climbAt(track, f) {
   const s = Math.min(1, Math.max(0, f)) * track.len, P = track.pts;

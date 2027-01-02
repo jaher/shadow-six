@@ -5,7 +5,7 @@
  * @module entities/unit
  */
 
-import { settleBody, fallHeading, settleSolid, settleHands, climbTrack, climbAt, ownerHeight, weaponRoom, proneClear } from '../world/placement.js';
+import { settleBody, fallHeading, settleSolid, settleHands, unitClimbTrack, climbAt, ownerHeight, weaponRoom, proneClear } from '../world/placement.js';
 import { Entity } from './entity.js';
 import { createUnitModel } from '../art/unit-model.js';
 import { walkingGround } from '../art/pavement/footing.js';
@@ -42,8 +42,6 @@ function solidStepBlocked(g, ax, az, bx, bz, checkElev, dive = false) {
 
 /** A climb starts once he faces its way within this (rad): turned further away he turns on the spot first. */
 export const CLIMB_TURN = 0.6;
-/** Body reach (m) kept over a wall while climbing it: torso + pack / slung rifle. */
-const CLIMB_R = 0.45;
 
 /** Running stride (rule e): how far the boots reach from the body, and how high the heel rises on its own (m). */
 const RUN_REACH = 0.6, RUN_HEEL = 0.12;
@@ -1270,7 +1268,7 @@ export class Unit extends Entity {
           if (Math.abs(angleDiff(this.heading, want)) > CLIMB_TURN) { dirX = Math.cos(want); dirZ = Math.sin(want); step = 0; climbTurn = true; break; }
         }
         if (!C || C.wp !== wp) {
-          const T = climbTrack(w.grid, { x: this.x, z: this.z, y: this.y }, wp, { heightOf: ownerHeight(w), r: CLIMB_R });
+          const T = unitClimbTrack(w, this, wp);
           // (the leg's length at the climb pace: the flat crossing's — or, for a link whose climb that is far too quick
           // for (mission `climbLinks[].climbTime`, s: M2's palisade), its own time)
           const lk = w.grid.links?.find((l) => l.id === wp.link.id), tc = lk?.climbTime ?? wp.link.climbTime;

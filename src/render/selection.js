@@ -41,6 +41,7 @@ import { reducedMotion } from './fx.js';
 import { CHESS_MARKER, CHESS_RING, RING_PROFILE_GLSL, ringShape } from './ring-pulse.js';
 import { ContactShadows } from './contact-shadows.js';
 import { waterColumn } from '../art/swim-pose.js';
+import { clearClimber, climbLine, climbMarker, floorOffset, ladderLine } from './route-surface.js';
 
 /**
  * Linear HDR colours fed to AgX + the theater LUT (they are decals, tone-mapped with the world). AgX desaturates
@@ -178,6 +179,8 @@ export class Selection {
     this.markerGeo = ringGeometry(0.19 * MARKER_SCALE, 0.45 * MARKER_SCALE, 40);
     /** @type {THREE.Mesh[]} */
     this.rings = [];
+    this._climber = new THREE.Vector3();
+    this._footings = new Map();
     /** @type {{mesh: THREE.Mesh, t: number}[]} */
     this.markers = [];
     /** @type {{mesh: THREE.Mesh, mat: THREE.Material, x: number, z: number, t: number, kind: string}[]} */
@@ -226,6 +229,7 @@ export class Selection {
     for (const e of this.clickEffects) this._disposeClickEffect(e);
     this.clickEffects = [];
     this._selT.clear();
+    this._footings.clear();
     for (const r of this.rings) r.visible = false;
     for (const l of this.pathLines) l.visible = false;
   }
@@ -285,6 +289,7 @@ export class Selection {
     const pos = e.mesh.geometry.attributes.position;
     // Keep one arrow from spanning the height of a retaining wall.
     const level = this.world?.seineCamera ? waterColumn(this.world, e.x, e.z)?.level : null;
+    const centre = level ?? groundY(this.world, e.x, e.z);
     const headBase = tip + CLICK_HEAD_LEN, shaftIn = headBase - 0.04, tail = tip + CLICK_ARROW_LEN;
     const frame = [
       [tip, 0],
@@ -297,7 +302,7 @@ export class Selection {
       const ux = Math.cos(a), uz = Math.sin(a), px = -uz, pz = ux; // radial + perpendicular unit vectors
       for (let v = 0; v < 7; v++) {
         const wx = e.x + ux * frame[v][0] + px * frame[v][1], wz = e.z + uz * frame[v][0] + pz * frame[v][1];
-        const ground = level ?? groundY(this.world, wx, wz);
+        const ground = level ?? centre + floorOffset(groundY(this.world, wx, wz) - centre);
         pos.setXYZ(i * 7 + v, wx, ground + CLICK_LIFT, wz);
       }
     }
@@ -323,7 +328,6 @@ export class Selection {
       ghost.layers.set(XRAY_LAYER); // drawn only by XRayPass
       ghost.frustumCulled = false;
       r.add(ghost);
-      r.userData.key = null;
       this.group.add(r);
       this.rings[i] = r;
     }
@@ -332,15 +336,31 @@ export class Selection {
 
   /** Bend ring `r` (centred at x,z) over the visual ground relief; flat where there is none (roofs, water). */
   _conform(r, x, z, y, flat = false) {
-    const w = this.world, gy = flat ? null : w?.shelfRoadAt?.(x, z, y) ?? w?.drawGroundY ?? w?.groundY;
-    const key = gy ? `${x.toFixed(2)},${z.toFixed(2)}` : 'flat';
-    if (r.userData.key === key) return;
-    r.userData.key = key;
+    const w = this.world;
+    const road = !flat && w?.shelfRoadAt?.(x, z, y);
+    const gy = flat ? null : road || w?.drawGroundY || w?.groundY;
+    // Don't put map or function references in serializable Three userData.
+    let cache = this._footings.get(r);
+    if (!cache) this._footings.set(r, cache = {});
+    const col = Math.round(x * 100), row = Math.round(z * 100);
+    // The same x,z can belong to a street below a bridge or to its deck.
+    // Include the support in the key. While climbing only the centre moves.
+    const floor = gy && !road ? w?.grid?.elevAt?.(x, z) ?? 0 : 0;
+    if (cache.gy === gy && cache.grid === w?.grid && cache.floor === floor &&
+        (!gy || cache.col === col && cache.row === row)) return;
+    cache.col = col; cache.row = row; cache.gy = gy; cache.grid = w?.grid; cache.floor = floor;
     const pos = r.geometry.attributes.position, base = this.ringGeo.attributes.position;
-    const g0 = gy ? gy.call(w, x, z) || 0 : 0;
+    const g0 = gy ? (gy.call(w, x, z) || 0) + floor : 0;
     for (let k = 0; k < pos.count; k++) {
-      const vx = base.getX(k), vz = base.getZ(k);
-      pos.setY(k, gy ? (gy.call(w, x + vx, z + vz) || 0) - g0 : 0);
+      let dy = 0;
+      if (gy) {
+        const vx = x + base.getX(k), vz = z + base.getZ(k);
+        const d = (gy.call(w, vx, vz) || 0) - g0;
+        // Road functions already give world heights. Ordinary groundY
+        // samples are offsets above the grid cell at each vertex.
+        dy = road ? d : floorOffset(d + (w.grid?.elevAt?.(vx, vz) ?? 0));
+      }
+      pos.setY(k, dy);
     }
     pos.needsUpdate = true;
     r.geometry.computeBoundingSphere();
@@ -367,7 +387,7 @@ export class Selection {
   }
 
   /** Fill `line` with the remaining path from (x,y,z), split into ≤ PATH_STEP pieces on the surface. */
-  _fillPath(line, x, y, z, path, from, under = false, climbFade = 1) {
+  _fillPath(line, x, y, z, path, from, under = false, climbFade = 1, unit = null) {
     const w = this.world, pos = line.geometry.attributes.position;
     let n = 0, px = x, pz = z;
     pos.setXYZ(n++, x, y + PATH_LIFT, z);
@@ -393,6 +413,18 @@ export class Selection {
         px = qx; pz = qz;
         under = !up;
         continue;
+      }
+      // Link endpoints have absolute heights. A draped polyline would
+      // plunge through the HQ walk or hang in the void above the gully.
+      if (edge && w && Number.isFinite(path[k].y)) {
+        const begin = n;
+        if (edge.kind === 'ladder') n = ladderLine(w, path[k], pos, n, PATH_LIFT, PATH_STEP);
+        if (edge.kind === 'climb' && w.grid) n = climbLine(w, path[k], unit?._climb, pos, n, PATH_LIFT);
+        if (n !== begin) {
+          if (k === from) n = clearClimber(pos, n, unit?.model?._lc);
+          px = qx; pz = qz;
+          continue;
+        }
       }
       const steps = Math.max(1, Math.ceil(Math.hypot(qx - px, qz - pz) / PATH_STEP));
       for (let s = 1; s <= steps && n < MAX_PATH_POINTS; s++) {
@@ -442,16 +474,17 @@ export class Selection {
         if (this.pathLines[i]) this.pathLines[i].visible = false;
         continue;
       }
-      const o = c.object3d?.position;
+      const quay = !!c._ladder?.link?.quay;
+      const origin = c.object3d?.position;
+      const o = origin && !quay && c.model?._lc ? climbMarker(this._climber, c, origin) : origin;
       const x = o ? o.x : c.x;
       const z = o ? o.z : c.z;
       // A swimmer or boat can be under a bridge. A pedestrian above
       // the same point must keep the deck, including its cross slope.
       const under = c.stance === 'swim' || c.stance === 'dive' || c.diving || c.vehicle?.isBoat;
       const water = waterColumn(w, x, z, under);
-      const climbing = !!c._ladder?.link?.quay;
       let y = o ? o.y : surfaceY(w, x, z, under) + (c.y || 0);
-      if (water && w.seineCamera) y = climbing ? Math.max(y, water.level) : water.level;
+      if (water && w.seineCamera) y = quay ? Math.max(y, water.level) : water.level;
       else if (water && o) y = Math.max(o.y, groundY(w, x, z) + (c.y || 0));
       const r = this._ring(i);
       // Fade with the descent, including on a mid-zoom reversal. Keep the
@@ -459,7 +492,7 @@ export class Selection {
       const fade = c === followed ? 1 - THREE.MathUtils.smoothstep(mix, 0, .65) : 1;
       r.visible = fade > 0;
       r.position.set(x, y + RING_LIFT, z);
-      this._conform(r, x, z, y, !!(w.seineCamera && water) || climbing);
+      this._conform(r, x, z, y, !!(w.seineCamera && water || c._ladder || c._climb || c.model?._lc));
       const shape = ringShape(this.pulseT ?? now - this._selT.get(c), CHESS_RING, RING_SCALE, still);
       setRing(r.material, shape, fade);
       setRing(r.children[0].material, shape, GHOST_DIM * fade);
@@ -473,7 +506,7 @@ export class Selection {
         const ghost = line.children[0];
         ghost.visible = fade > 0;
         ghost.material.opacity = .45 * fade;
-        this._fillPath(line, x, y, z, path, c.pathIndex, under, climbing ? fade : 1);
+        this._fillPath(line, x, y, z, path, c.pathIndex, under, quay ? fade : 1, c);
         line.material.color.copy(c.moveMode === 'run' ? RUN_COLOR : RING_COLOR);
       }
     }
