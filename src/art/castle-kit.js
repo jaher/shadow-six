@@ -672,19 +672,25 @@ function terraceExposed(p, o) {
     const a = p[i], b = p[(i + 1) % p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
     if (L < 0.1 || o.skipEdge?.(a, b) || !o.skip.some(([x0, z0, x1, z1]) => mx > x0 - 0.6 && mx < x1 + 0.6 && mz > z0 - 0.6 && mz < z1 + 0.6)) continue;
-    const nx = (b[1] - a[1]) / L, nz = (a[0] - b[0]) / L; // outward (right of a→b on a CCW outline)
-    // (a point of the edge is covered when the body stands on it: within 2 cm of a rect, or up to 0.6 m off it across the edge)
-    const covered = (t) => {
-      const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
-      return o.skip.some(([x0, z0, x1, z1]) => [-0.6, -0.3, 0, 0.3, 0.6].some((s) => { const qx = x + nx * s, qz = z + nz * s; return qx > x0 - 0.02 && qx < x1 + 0.02 && qz > z0 - 0.02 && qz < z1 + 0.02; }));
-    };
-    const n = Math.max(2, Math.ceil(L / 0.02));
-    let start = null;
-    for (let k = 0; k <= n; k++) {
-      const t = k / n, c = covered(t);
-      if (!c && start == null) start = t;
-      if ((c || k === n) && start != null) { const end = c ? (k - 1) / n : 1; if ((end - start) * L > 0.05) out.push({ i, a, b, ta: start, tb: end }); start = null; }
+    // Intersect the actual footprint with the strip straddling the edge. The search
+    // tolerance is perpendicular to the edge only. Expanding the rectangle along
+    // the run or rounding to a sample left a 2 cm slit up the entire north range.
+    const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
+    const flank = (p, s) => [p[0] + dz * s, p[1] - dx * s];
+    const strip = [flank(a, 0.6), flank(b, 0.6), flank(b, -0.6), flank(a, -0.6)];
+    const covered = [];
+    for (const [x0, z0, x1, z1] of o.skip) {
+      const overlap = clipConvex([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], strip);
+      if (!overlap.length) continue;
+      const along = overlap.map(([x, z]) => (x - a[0]) * dx + (z - a[1]) * dz);
+      covered.push([Math.max(0, Math.min(...along)), Math.min(L, Math.max(...along))]);
     }
+    let from = 0;
+    for (const [lo, hi] of covered.sort((v, w) => v[0] - w[0])) {
+      if (lo > from + 1e-6) out.push({ i, a, b, ta: from / L, tb: lo / L });
+      from = Math.max(from, hi);
+    }
+    if (from < L - 1e-6) out.push({ i, a, b, ta: from / L, tb: 1 });
   }
   return out;
 }
@@ -1192,9 +1198,12 @@ export function buildRange(o) {
   }
   for (const [a, b] of open) {
     segBox(G, 'rubble', F, a, b, D2 - 0.02, D2 + 0.25, y0 - 0.3, y0 + 0.8, 0.92);
-    segBox(G, 'dressed', F, a, b, D2 - 0.02, D2 + 0.12, y0 + (H - y0) * 0.45, y0 + (H - y0) * 0.45 + 0.18, 1.03);
+    segBox(G, 'dressed', F, a, b, D2 - 0.02, D2 + 0.12, y0 + (H - y0) * 0.45, y0 + (H - y0) * 0.45 + 0.18, 1.03, { bottom: FACES });
   }
-  segBox(G, 'dressed', F, -W2 - 0.05, W2 + 0.05, -D2 - 0.05, D2 + 0.12, top - 0.33, top, 1.05);           // cornice
+  segBox(G, 'dressed', F, -W2 - 0.05, W2 + 0.05, -D2 - 0.05, D2 + 0.12, top - 0.33, top, 1.05, { bottom: FACES });
+  // The covered range has a flagstone deck drawn separately, with no vertical
+  // faces. Bed it on a closed collar behind the lip of the projecting cornice.
+  if (FACES) segBox(G, 'dressed', F, -W2, W2, -D2, D2, top, o.roofed === false ? H : H - 0.02, 0.9, { noTop: true });
   if (o.roofed !== false) segBox(G, 'flags', F, -W2, W2, -D2, D2, H - 0.02, H, 1);
   const bay = 4.2, nb = Math.max(1, Math.floor((2 * W2 - 1) / bay)), u0 = -(nb * bay) / 2;
   // facade spans buried by an abutting terrace (o.hidden: [[u0, u1, yTop]]): no openings / buttresses below its top

@@ -451,10 +451,10 @@ export function rampartParapet(G, pts, y, options) {
   for (const { F, u, end, depth, merlon } of rampartBays(pts, options)) {
     if (merlon) {
       segBox(G, 'ashlar', F, u, end, -depth, 0.02, y + 1.05, y + 1.8, 0.93 + R() * 0.08);
-      segBox(G, 'dressed', F, u - 0.03, end + 0.03, -depth - 0.03, 0.05, y + 1.8, y + 1.88, 1.04);
+      segBox(G, 'dressed', F, u - 0.03, end + 0.03, -depth - 0.03, 0.05, y + 1.8, y + 1.88, 1.04, { bottom: true });
     } else {
       segBox(G, 'ashlar', F, u, end, -depth, 0.02, y - 0.02, y + 0.95, 0.95 + R() * 0.06);
-      segBox(G, 'dressed', F, u, end, -depth - 0.04, 0.06, y + 0.95, y + 1.05, 1.03);
+      segBox(G, 'dressed', F, u, end, -depth - 0.04, 0.06, y + 0.95, y + 1.05, 1.03, { bottom: true });
     }
   }
 }

@@ -185,6 +185,7 @@ function state() {
     return n;
   };
   return {
+    scene,
     read: () => ({
       wires: count(null, wires.index.array),
       patches: count(null, decals.index.array),
@@ -195,6 +196,62 @@ function state() {
     destroy: (id) => structures.get(id).object3d.userData.destroy(),
   };
 }
+
+test('Valhalla: the range meets its terrace, with solid ledges visible from below', () => {
+  const { scene } = state();
+  const face = new Group();
+  for (const name of ['range:ashlar', 'terrace:ashlar', 'range:dressed', 'terrace:dressed', 'm21art:castle:dressed']) {
+    scene.traverse(o => {
+      if (o.name === name && o.isMesh && o.material.visible !== false) face.add(o.clone());
+    });
+  }
+  face.updateMatrixWorld();
+  for (const y of [1.3, 4, 9.2, 9.84, 9.97]) {
+    for (const x of [103.98, 103.999, 104, 104.001, 104.009, 104.019, 104.08]) {
+      const hit = ray(face, [x, y, 12], [0, 0, 1], 2.01);
+      assert.ok(hit && hit.face.normal.z < -0.95, `unsealed north range at ${x}, ${y}`);
+    }
+  }
+  // The outer centimetres of the cornice, walk coping and merlon cap project
+  // past their supporting blocks. Only a downward-facing surface can pass.
+  for (const [x, y, z] of [[99.4, 9.63, 13.962], [104.62, 10.95, 13.955], [103.84, 11.8, 13.962]]) {
+    const hit = ray(face, [x, y - 0.12, z], [0, 1, 0], 0.121);
+    assert.ok(hit && hit.face.normal.y < -0.999, 'open coping at ' + y);
+    near(hit.point.y, y, 1e-5);
+  }
+});
+
+test('Valhalla: no wash on the arrows, cross arms, panes or tower gallery', () => {
+  const { scene } = state();
+  const film = scene.getObjectByName('m21art:age');
+  assert.ok(film.userData.decals > 700 && film.visible && film.material.visible);
+  const { index, attributes: { position, normal, uv } } = film.geometry;
+  assert.ok(position.count === normal.count && uv.count === position.count);
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    a.fromBufferAttribute(position, index.getX(i));
+    b.fromBufferAttribute(position, index.getX(i+1));
+    c.fromBufferAttribute(position, index.getX(i+2));
+    n.fromBufferAttribute(normal, index.getX(i));
+    assert.ok(b.sub(a).cross(c.sub(a)).dot(n) > 0, 'collapsed or inverted decal ' + i / 3);
+  }
+  // World centres, including the base of the elevated church. All were
+  // covered in part by an uncut rectangle on a tangent in front of the wall.
+  for (const [x, y, z, bearing, half, rise] of [
+    [79.806, 3.9, 125.222, -0.273, 0.07, 0.56],
+    [115.912, 3.95, 119.745, Math.PI/4, 0.26, 0.6],
+    [132.745, 2.9, 107.659, 0.60582, 0.23, 0.48],
+    [71.888, 12.35, 125.348, -0.973, 0.15, 0.16],
+    [4.5, 28.45, 47.749, -Math.PI/2, 0.13, 0.68],
+    [105.6, 8.6, 39.2, -Math.PI/2, 0.34, 1.1],
+  ]) {
+    const u = Math.sin(bearing), v = Math.cos(bearing);
+    for (const [dx, dy] of [[0,0],[-half,0],[half,0],[0,-rise],[0,rise]]) {
+      const start = [x + .5*u + dx*v, y + dy, z + .5*v - dx*u];
+      assert.ok(!ray(film, start, [-u,0,-v], 0.62), 'painted opening at ' + start);
+    }
+  }
+});
 
 test('Valhalla: either loss removes only the attached cables, insulators, cloth and roof patches', () => {
   const a = state(),

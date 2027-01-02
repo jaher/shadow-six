@@ -16,6 +16,7 @@
  * @module art/m21-age
  */
 import * as THREE from 'three';
+import { wallWeather } from './fort-weather.js';
 import { segFrame, localFrame } from './castle-kit.js';
 import { towerPlan, BAILEY_PLAN, WATER_Y, BED_Y, CASTLE_C } from './m21-castle.js';
 import { churchFrame, planOf } from './m21-church.js';
@@ -130,7 +131,7 @@ let AGE_MAT = null;
 export function ageMaterial() {
   if (AGE_MAT) return AGE_MAT;
   AGE_MAT = new THREE.MeshStandardMaterial({ map: HAS_DOM ? paintAtlas() : null, color: 0xffffff, roughness: 0.92, metalness: 0, transparent: true,
-    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.FrontSide });
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -0.18, polygonOffsetUnits: -2, side: THREE.FrontSide });
   AGE_MAT.name = 'm21:age';
   AGE_MAT.userData.snowCover = true; // (no snow pass on decals)
   AGE_MAT.userData.aoExclude = true;
@@ -140,13 +141,23 @@ export function ageMaterial() {
 // ---------------------------------------------------------------- the decal buffer
 /** Collects decal quads: centre P, unit vectors `right`, `up` (in the surface), its outward normal; size w × h. */
 class Decals {
-  constructor() { this.pos = []; this.uv = []; this.nrm = []; this.idx = []; }
+  constructor(scene) {
+    this.pos = []; this.uv = []; this.nrm = []; this.idx = []; this.count = 0;
+    this.project = wallWeather(scene);
+  }
   quad(kind, P, right, up, w, h, n, { flipU = false } = {}) {
     const [cx, cy] = AGE_CELLS[kind], pad = 2 / CELL;
     let u0 = (cx + pad) / COLS, u1 = (cx + 1 - pad) / COLS;
     const v1 = 1 - (cy + pad) / ROWS, v0 = 1 - (cy + 1 - pad) / ROWS; // (canvas y down; uv.y up: the cell's top is v1)
     if (flipU) [u0, u1] = [u1, u0];
     const b = this.pos.length / 3, hw = w / 2, hh = h / 2;
+    if (this.project && n[1] !== 1) {
+      const first = this.idx.length;
+      this.project(this, P, right, up, n, hw, hh, u0, u1, v0, v1, kind.startsWith('slate'));
+      if (this.idx.length !== first) this.count++;
+      return;
+    }
+    this.count++;
     for (const [su, sv, tu, tv] of [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]) {
       this.pos.push(P[0] + right[0] * su * hw + up[0] * sv * hh, P[1] + right[1] * su * hw + up[1] * sv * hh, P[2] + right[2] * su * hw + up[2] * sv * hh);
       this.uv.push(tu, tv); this.nrm.push(n[0], n[1], n[2]);
@@ -228,7 +239,7 @@ function towerFaces(D, t, R) {
   };
   for (let a = a0 + R() * 0.3; a < a1; a += 0.42 + R() * 0.3) {
     onShaft(a, r, top - 0.9 - 1.2, pick(R, STREAKS), 0.55, 2.4);
-    if (R() < 0.5) onShaft(a + 0.1, r + 0.45, top + 1.1, pick(R, STREAKS), 0.5, 1.1);
+    if (R() < 0.5) onShaft(a + 0.1, r + (round ? 0.45 : 0.15), top + 1.1, pick(R, STREAKS), 0.5, 1.1);
   }
   for (let a = a0 + 0.3; a < a1; a += 0.9 + R() * 0.6) onShaft(a, r, 3 + R() * (top - 6), pick(R, WASHES), 1.6, 2.4, 0.04);
   // the waterline on the battered foot (radius r + 0.75 at the bed, r at 3.6 m up)
@@ -320,7 +331,12 @@ function saddleMottle(D, F, u0, u1, w0, w1, ye, yr, oh, roof, R, n = 3) {
     const f = 0.2 + R() * 0.6, u = u0 + (u1 - u0) * (0.1 + R() * 0.8), w = wm + side * hw * (1 - f), y = yeo + (yr - yeo) * f;
     const [x, z] = F.at(u, w), nx = F.n[0] * side, nz = F.n[1] * side;
     const nrm = [nx * Math.sin(sl), Math.cos(sl), nz * Math.sin(sl)], up = [-nx * Math.cos(sl), Math.sin(sl), -nz * Math.cos(sl)];
-    D.quad(k === n - 1 && fresh ? fresh : mott, [x + nrm[0] * 0.03, y + nrm[1] * 0.03, z + nrm[2] * 0.03], [F.t[0], 0, F.t[1]], up, k === n - 1 && fresh ? 1.0 : 2.2, k === n - 1 && fresh ? 0.9 : 1.6, nrm);
+    const patch = k === n - 1 && fresh ? fresh : null;
+    // A few bailey verges abut a wall. Keep even the largest wash inside
+    // both verges and on its own slope, exactly flush with the roof.
+    const width = Math.min(patch ? 1 : 2.2, 2 * Math.min(u - u0, u1 - u));
+    const height = Math.min(patch ? 0.9 : 1.6, 2 * Math.min(f, 1 - f) * Math.hypot(hw, yr - yeo));
+    D.quad(patch || mott, [x, y, z], [F.t[0], 0, F.t[1]], up, width, height, nrm);
   }
 }
 
@@ -370,10 +386,10 @@ function stairTreads(D, m) {
 }
 
 /**
- * The age layer of the whole castle. o: {groundAt(x, z) → y}. Returns one mesh (the decals) — scenery, unmeasured.
+ * The age layer of the whole castle. o: {scene, fittings, groundAt(x, z) → y}. Returns one mesh (the decals) — scenery, unmeasured.
  */
 export function buildAge(m, o = {}) {
-  const D = new Decals(), losses = [];
+  const D = new Decals(o.scene), losses = [];
   for (const s of m.structures || []) {
     if (s.type === 'castle_wall' && s.points) curtainFaces(D, s, rng(hash(`age:${s.id}`)), o);
     else if (s.type === 'castle_gate') gateFaces(D, s, rng(hash(`age:${s.id}`)), o);
@@ -383,10 +399,13 @@ export function buildAge(m, o = {}) {
   if (hq) keepFaces(D, hq, rng(hash('age:hq')), losses);
   const ch = (m.structures || []).find((s) => s.id === 'church');
   if (ch) churchFaces(D, ch, rng(hash('age:church')));
+  // The bailey's simple unpierced pitches, polished sills and dished
+  // stair treads already have measured planes and their own loss ranges.
+  D.project = null;
   baileyRoofs(D, m, losses);
   stairTreads(D, m);
   const mesh = D.mesh();
   for (const [id, start, end] of losses) o.fittings?.attach(id, mesh, start, end);
-  mesh.userData.decals = D.idx.length / 6;
+  mesh.userData.decals = D.count;
   return mesh;
 }

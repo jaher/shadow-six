@@ -1569,6 +1569,40 @@ The [council scores](../AGENTS.md#overnight-hyperrealism-council-loop) follow th
 
 **Open.** Stipple remains at the jamb, and the T24 shutter hardware nearly disappears in shadow. The tower wall still has a texture seam at T18. Five openings on four towers need a surface contact check for projected drip stains. Inspect black firing slots, very even stone edges, the pale moat strip and the Spy’s coat hem. Check the narrow strips against sky at the low turret lens and the obscured H01 map view separately. The 13 other single-mullion windows have no crossbar. Keep the main gate, arch, undercroft, stair and tower underside inspections open until the reverse and grazing views pass.
 
+### North range and clean openings • pass 117
+
+**Keep the repair. The wall walk and the fortifications remain open.** The moat-side Spy exposed two different faults. A thin line of sky travelled up a masonry joint as the camera turned. Elsewhere the green and brown marks in the firing slots stayed put relative to the wall. Turning the weathering off cleared those slots.
+
+1. Compare the [Higgsfield construction study](materials/sources/castle-joints.json) with the range at x104, z14. The search for an adjacent foundation was adding clearance along the wall and then rounding to 2 cm samples. Intersect the footprint with the actual end of the masonry. Put a stone course under the flags, and give the projecting ledges, walk coping and merlon caps lower faces. Keep the measured shell separate. At 1 mm steps the five slices through the joint lost 19, 19, 19, 0 and 120 rays before repair and zero afterward. Across two rows in the Spy’s view at 0.1 pixel spacing, misses fell from 34 and 44 to zero.
+2. The patina consisted of flat rectangles that crossed openings. The half-round towers also used the full drum’s radius for their upper band. A tangent stain could hang 33 cm off the half-round gallery. Clip each patch against the actual visible, pierced triangles on the correct side of the building. Reuse those positions and normals. Keep the leaded lights, iron, timber and cut stone surrounds out of the receiving surfaces. Give each ridge and verge its own limit. Preserve the original random sequence, removal ranges on damaged buildings and single transparent batch.
+3. Trial A closed the north joint. B cleared the openings but emitted 228 zero-area triangles at clipped course edges. Reject B. Round to render precision before testing for collapsed edges in C. Its 936 patches contain 8,720 faces. All 8,280 sloping and vertical face centres were within 0.007 mm of a receiving surface. The remaining 440 horizontal faces cover measured treads and sills. No collapsed or inverted faces.
+4. Survey all 418 M21 openings with 69,406 rays, including the arms of 76 defensive crosses. Another 24 windows have stone mullions and transoms. In the control, rectangles reached into 73 openings. The table counts affected openings, including masks in transparent parts of a decal.
+
+| Opening | Control | C |
+|---|---:|---:|
+| Defensive cross | 22 | 0 |
+| Plain firing slit | 20 | 0 |
+| Paired light | 10 | 0 |
+| Gallery | 8 | 0 |
+| Mullion or lancet | 8 | 0 |
+| Dormer, square light, window or bay | 5 | 0 |
+
+At matched front cameras retest all 8,294 implicated points with the patina visible, hidden and restored. Control weathering changed 5,537 samples. Of those, 4,376 changed by three or more channel levels at 51 openings. C changed none. At 60 further angles, 7,481 sample rays found no stain in front of an unrelated solid by more than 0.08 mm. Some filtered pixels at adjacent trim still changed, up to 16 levels. The 576 leaded-glass and 190 oak samples were unchanged. The separate deeper gallery check found no obstruction or daylight through the 42 backs in 6,006 rays. The 289 measured objects still contain the same 162,196 vertices.
+
+Compare 666 Chromium Low pairs at identical cameras. At 13 inspection positions alternate six rounds of 16 readbacks per build, 1,248 frames each. The median paired change was 0.0 ms, with the same draws and texture allocation. Roughly 9,350 additional submitted triangles include repeat passes. The tower cross from the side slowed from 23.15 to 29.05 ms and from 9.22 to 12.74 ms on the GPU. A repeat at the same angle gave 29.4 → 29.5 ms (GPU 9.34 → 15.96). Loading C first, then the old version, yielded 39.05 ms on the old version and 39.60 on C (GPU 11.70 → 12.13). The first two runs flag a real concern at the tower. The spread on this shared machine rules out claiming a uniform speedup or a stable size for the penalty.
+
+Firefox Low on DGX 1 repeated all 90 in-game camera positions. The Spy saw 33 → 30 ms under the repaired ledge, 45 → 46 ms at the shoulder and 37 → 40 ms overhead. The gate eye view cost 23 → 29 ms. Nine timed views, 864 readbacks per build. Median paired delta 0 ms, 90th percentile delta +2 ms. Median draws 297, texture estimate 320 MiB on both builds. With Chromium at 884 × 734 on DGX 1 the nine median differences centred on +0.05 ms. The cross overhead cost 23.30 → 28.25 ms (43 → 35 fps equivalent), the shoulder 22.55 → 22.60 ms (44 → 44) and the eye 19.80 → 20.85 ms (51 → 48). The slower overhead readback at this size had a 0.23 ms shorter GPU time. Physical Fold hardware is untested. Timings include readback and are sensitive to scheduling. Firefox weathering toggles at ten openings covered 4,817 samples from 40 positions. At the ten front positions, 1,091 of 1,332 samples changed by at least three levels before the repair and zero after. Reading the angled and map rays as well, the remaining 458 changes affected 447 masonry pixels and 11 trim pixels. All 349 leaded-glass and 162 oak samples stayed unchanged. No ray found a stain ahead of a separate opaque face by more than 0.08 mm. E01, M06 and E05 use other builders and serve as controls.
+
+Three independent reviews of the actual frames followed the [council rubric](../AGENTS.md#overnight-hyperrealism-council-loop). A dash means there was insufficient evidence. The Spy holds a standing pose while the camera moves. Walking clearance needs a separate check.
+
+| Review | Graphics | Movement | Direction |
+|---|---|---|---|
+| C | 6/7/6/6/7/—/—/—/—/6/7/7/—/6 | 5/6/6/5.5/6/—/—/6/—/6/6/6/—/6 | 5/6/6/5/6/—/—/—/—/5/6/6/5/5 |
+
+**Open.** The long curtain’s projecting stones still show strips of sky in the low moat view. The northeast drum stands clear of its wall above the plinth. There is no breastwork on the west end of the north range. Check all stair and firing gaps before extending the wall. An initial 7 cm sweep covered 73 straight boundary segments in Valhalla and 12 in Cold Iron. Of these, 41 in Valhalla and nine in Cold Iron had at least one opening wider than 40 cm at the 70 cm test height. Those include legitimate gates, arc transitions and landings. The glazed crosses still need glazing depth, the defensive slots read too black, and the T18 texture break, mortar joints and repeating bonds need work.
+
+Local proof in `graphics-proof/valhalla-lights/` includes `first-person-joint117.jpg`, `window-wash117-stoneC.jpg`, `follow-up117.jpg`, `proof-117/openings.csv` and `proof-117/angles.csv`. Control `stone0` and `sunG/walk`, trials `stoneA` and `stoneB`, accepted subset `stoneC`. The cropped plates retain the wider scene and all raw source views separately.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1672,6 +1706,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Spy uniform | [Clothesline reference](materials/sources/linen.png) and [prompt](materials/sources/linen.json). Reuse the coat fibre source for the cloth atlas. | 0 | 975.33 |
 
 ### Shot rotation
+
+117 follows the Spy under the northern ledge, the gatehouse, the church glazing and a curved tower. Keep the daylight beneath the curtain caps and the northeast join in the next inspection.
 
 116 follows shaded stone, leaded glass and the Spy on the M21 wall walk. E05’s casemate, an E01 shutter and an M06 barred opening stay visible. Next inspect T18’s stone joint, the stains over five openings and the wall behind H04.
 

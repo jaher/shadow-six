@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-02",
+  "job": "97dd6b67-7038-4d53-b8ff-ebc72aecd398",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "castle-joints.png",
+  "prompt": "Exactly four architectural conservation photographs as a neutral square 2x2 contact sheet. No lettering and no borders. The same inhabited, partly repaired hilltop fortress in southern Germany just before 1945. Cold March sun from the upper left, cool skylight, lightly weathered grey granite fieldstone bedded in lime mortar. Real proportions and modest, matter-of-fact military architecture. TOP LEFT: from the outside at a grazing angle, one narrow cruciform arrow loop in the gently curved round tower, a 130 cm tall vertical slit with one short 55 cm thin horizontal arm halfway up. The cut follows individual pale tool-marked quoin stones set flush in courses of rougher darker irregular broken stone. Bevels, faint damp runoff, depth and shadow inside the opening. TOP RIGHT: matching slit as seen from inside the guard chamber. Wide trapezoidal splayed stone recess narrowing to a very thin daylight cross cut through the wall; ashlar reveals, inner shutter with iron pintle folded open against a return, sloping base, oak joists and limewashed patches. BOTTOM LEFT: single low, oblique view looking up directly under the overhanging gallery on another stone drum with a dark slate cone. Paired stepped corbel stones, genuinely deep stone soffit between them, oak wall plate, rafter ends and dry ceiling boards under the projecting roof and stone drip lip. Damp staining gathers on the sheltered limestone. BOTTOM RIGHT: near the ground just at a medieval fort gate jamb. Two closed great vertical oak plank leaves fitted under a round stone arch built of tapering voussoirs, pinned wrought iron straps and long hinges, worn iron ring latch, thick inset stone rebate and worn threshold blocks. Focus on joint construction, gravity, real thickness, imperfect alignments, moderate wear. Documentary photography, true textures sharp throughout, no people, no text, no signs, no embellishment, no fantasy, no ruined holes, no digital filters, no drawing or CG render.",
+  "usage": "Construction reference for Valhalla. Study how the carved blocks alternate with rubble, how a splayed opening receives light and how the corbel, beam ends, arch stones and door planks meet. The two slots shown differ in width. Use the measured profile on each side of one opening. Avoid repeating the bright ring or identical staining. This image is not mapped onto the model.",
+  "bytes": 2295564,
+  "sha256": "d68326d668e2f4d3d1db80b90dcb64e3b5fa7a04e1c50b420d8923510fb28ea3"
+}

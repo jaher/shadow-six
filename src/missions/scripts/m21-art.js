@@ -973,7 +973,7 @@ export function periodFlags(m) {
  * patina, not decay; one decal mesh over the masonry and the roofs (scenery, never measured).
  */
 function* age(w, m, fittings) { // eslint-disable-line require-yield
-  const g = buildAge(m, { fittings, groundAt: (x, z) => w.groundY?.(x, z) ?? 0 });
+  const g = buildAge(m, { scene: w.scene, fittings, groundAt: (x, z) => w.groundY?.(x, z) ?? 0 });
   w.scene.add(g);
   return g.userData.decals || 0;
 }
