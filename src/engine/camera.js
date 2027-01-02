@@ -23,6 +23,7 @@
 
 import * as THREE from 'three';
 import { Shoulder } from './shoulder.js';
+import { shadowReach } from './shadow-fit.js';
 import { actorEye } from '../art/actor-eye.js';
 import { takeSight } from './rifle-mount.js';
 import { CONFIG } from '../config.js';
@@ -668,10 +669,7 @@ export class CameraController {
     const out = [];
     // During the dolly the camera can still be hundreds of metres behind
     // the play area. Limit horizon rays beyond the focus, never short of it.
-    const lens = this.nearView;
-    const reach = lens?.mix
-      ? Math.max(45, this.camera.position.distanceTo(lens.focus) + 22)
-      : Infinity;
+    const reach = shadowReach(this);
     for (const [nx, ny] of [[-1, -1], [1, -1], [1, top], [-1, top]]) {
       _ndc.set(nx, ny);
       _ray.setFromCamera(_ndc, this.camera);
@@ -679,9 +677,9 @@ export class CameraController {
       // of casters. Below the canopy the ray already starts inside it.
       // Missing that plane used to send the near end 45 m to the horizon
       // in one frame, recentering every shadow during the descent.
-      _plane.constant = -(lens?.mix && y > 0 ? Math.min(y, _ray.ray.origin.y) : y);
+      _plane.constant = -(reach < Infinity && y > 0 ? Math.min(y, _ray.ray.origin.y) : y);
       const hit = _ray.ray.intersectPlane(_plane, _v);
-      if (lens?.mix && (!hit || _v.distanceToSquared(this.camera.position) > reach * reach)) {
+      if (reach < Infinity && (!hit || _v.distanceToSquared(this.camera.position) > reach * reach)) {
         _ray.ray.at(reach, _v);
         out.push({ x: _v.x, y, z: _v.z });
       } else if (hit) out.push({ x: hit.x, y, z: hit.z });

@@ -1002,6 +1002,13 @@ export function buildKeep(o) {
     slit(G, Ex, -61.0, y0 + 3.2, 1.2);
     slit(G, Ex, -53.2, y0 + 3.2, 1.2);
   }
+  G.shadowReceivers = castleFaces() ? o.shadowReceivers : undefined;
+  // The donjon's corner turrets project beyond the wall. Their upper
+  // openings and the three roof lights can be well above a near view.
+  G.shadowReceivers?.push(new THREE.Box3(
+    new THREE.Vector3(x0 - 1.7, yHall - 1, z0 - 1.7),
+    new THREE.Vector3(xm + 1.7, yDon + 5, zh + 1.7),
+  ));
   // ---- the round SW tower: from the moat's bed to its gallery over the hall's eaves, a tall slate cone
   roundTower(G, { x: tx, z: tz, r: tr, y0: BED_Y, top: yHall + 3.6, face: Math.PI * 0.8, cone: 2.6, glazed: true, legacyLoops: o.legacyLoops });
   // (castle-kit FACES, user 2026-12-06 "I still see through the Valhalla towers when looking from behind": the donjon's

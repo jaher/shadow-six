@@ -2,9 +2,16 @@
 // ring goes in the wall batch so the very same radial cut opens BOTH skins.
 // The inner drum, returns and lateral screens close the non-traversable
 // gallery behind each opening, even on a tangent across the head of the tower.
+import * as THREE from 'three';
 import { clearGallery } from './castle-apertures.js';
 
 export function lineGallery(G, x, z, radius, floor, face, half = false, glazed = false) {
+  // World coordinates, collected only during the visible castle build.
+  const outer = radius + 0.3;
+  G.shadowReceivers?.push(new THREE.Box3(
+    new THREE.Vector3(x - outer, floor - 0.2, z - outer),
+    new THREE.Vector3(x + outer, floor + 2, z + outer),
+  ));
   const arc = (half ? 1 : 2) * Math.PI;
   const n = half ? 26 : 48;
   const r = radius - 0.362;

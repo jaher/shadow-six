@@ -16,6 +16,7 @@ const keep = { kind: 'round', x: 5.9, z: 59.6, r: 2.8, top: hq.baseY + 16.6, fac
 function windows(tower, inspect) {
   const { r, top, kind, F, u } = tower;
   const half = kind === 'd';
+  const shadowReceivers = [];
   const root = tower.glazed
     ? faced(buildKeep, {
         x0: hq.x - hq.w / 2,
@@ -25,9 +26,11 @@ function windows(tower, inspect) {
         y0: hq.baseY,
         name: 'gallery',
         seed: 'hq',
+        shadowReceivers,
       })
     : faced(() => {
         const G = new Geo('ports');
+        G.shadowReceivers = shadowReceivers;
         if (half) dTower(G, F, u, r, { top });
         else roundTower(G, tower);
         return G.build('gallery');
@@ -36,11 +39,13 @@ function windows(tower, inspect) {
   const radius = r + (half ? 0.15 : 0.45);
   const axis = half ? Math.atan2(F.n[1], F.n[0]) : tower.face;
   const count = half ? 3 : 6;
+  assert.equal(shadowReceivers.length, tower.glazed ? 2 : 1, 'each drawn gallery and the donjon register once');
   for (let i = 0; i < count; i++) {
     const a = axis + (i - (count - 1) / 2) * (half ? 0.7 : 0.62);
     const outward = new Vector3(Math.cos(a), 0, Math.sin(a));
     const side = new Vector3(outward.z, 0, -outward.x);
     const origin = new Vector3(x, top + 0.675, z).addScaledVector(outward, radius);
+    assert.ok(shadowReceivers.some((b) => b.containsPoint(origin)), 'missed a window in the shadow fit');
     function hit(u, y, inside = false, opaque = false) {
       const start = origin
         .clone()

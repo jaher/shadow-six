@@ -40,6 +40,7 @@ import { SanitizePass, XRayPass, makeLUTTexture } from './post-passes.js';
 import { installTextureMemory } from './texture-memory.js';
 import { assignShadowVariants, checkShadowVariants, syncInstancedVariants } from './program-variants.js';
 import { ShadowReachCull } from './shadow-cull.js';
+import { fitShadowBounds } from './shadow-fit.js';
 import { installGpuCompressor } from './gpu-compress.js';
 import { installShadowDepthPass } from './depth-merge.js';
 
@@ -177,9 +178,9 @@ export function keepUnpackCache(renderer) {
   prime(); // (a fresh context's rows are 0)
 }
 
-const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _up = new THREE.Vector3(0, 1, 0);
+const _shadowBounds = new THREE.Box3();
 
 /** The pixel-store parameters three reads back (WebGLState.getParameter: a texture's partial updates). */
 const UNPACK_ASKED = ['UNPACK_ROW_LENGTH', 'UNPACK_IMAGE_HEIGHT', 'UNPACK_SKIP_PIXELS', 'UNPACK_SKIP_ROWS', 'UNPACK_SKIP_IMAGES'];
@@ -741,15 +742,11 @@ export class Renderer {
   /**
    * Refit the sun's shadow frustum to the visible ground (call once per frame before render()).
    * @param {{groundFootprint: (y?: number) => {x:number, y?:number, z:number}[]}} cameraController
+   * @param {THREE.Box3[]} [receivers] Local world-space bounds beyond the ground footprint.
    */
-  fitShadowToView(cameraController) {
+  fitShadowToView(cameraController, receivers) {
     if (!this.preset.shadows) return;
     const H = this.shadowCasterHeight;
-    // Screen-corner rays hit y=0 and y=H at DIFFERENT xz (oblique view): fit both sets of real hit
-    // points, so roofs/canopies seen at a screen corner stay inside the shadow camera.
-    const base = cameraController.groundFootprint(0);
-    const top = cameraController.groundFootprint(H);
-    const hasTop = top.length > 0 && top[0].y === H;
     const sun = this.sun;
     const dist = 400;
     sun.position.copy(this.mapCenter).addScaledVector(this.sunDir, dist);
@@ -760,40 +757,24 @@ export class Renderer {
     _m.lookAt(sun.position, sun.target.position, _up);
     _m.setPosition(sun.position);
     const view = (this._shadowView ||= new THREE.Matrix4()).copy(_m).invert();
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    // Each hit point at y=H casts down to the ground too (its shadow receiver may be the ground under it):
-    // include the vertical segment for both sets (zero per-frame array/object allocations).
-    const fitList = (list) => {
-      for (let i = 0; i < list.length; i++) {
-        const p = list[i];
-        _v.set(p.x, 0, p.z).applyMatrix4(view);
-        if (_v.x < minX) minX = _v.x; if (_v.x > maxX) maxX = _v.x;
-        if (_v.y < minY) minY = _v.y; if (_v.y > maxY) maxY = _v.y;
-        if (_v.z < minZ) minZ = _v.z; if (_v.z > maxZ) maxZ = _v.z;
-        _v.set(p.x, H, p.z).applyMatrix4(view);
-        if (_v.x < minX) minX = _v.x; if (_v.x > maxX) maxX = _v.x;
-        if (_v.y < minY) minY = _v.y; if (_v.y > maxY) maxY = _v.y;
-        if (_v.z < minZ) minZ = _v.z; if (_v.z > maxZ) maxZ = _v.z;
-      }
-    };
-    fitList(base);
-    if (hasTop) fitList(top);
+    const localSpan = fitShadowBounds(_shadowBounds, cameraController, H, view, receivers);
+    const { min, max } = _shadowBounds;
     const pad = 2;
-    minX -= pad; maxX += pad; minY -= pad; maxY += pad;
+    min.x -= pad; max.x += pad; min.y -= pad; max.y += pad;
     // Snap extents to shadow texels to avoid shimmering while panning.
     const size = this.preset.shadowMapSize;
-    const w = Math.max(maxX - minX, maxY - minY);
+    const w = Math.max(max.x - min.x, max.y - min.y, localSpan + 2 * pad);
     const texel = w / size;
     const snap = (v) => Math.floor(v / texel) * texel;
-    const cx = snap((minX + maxX) / 2), cy = snap((minY + maxY) / 2);
+    const cx = snap((min.x + max.x) / 2), cy = snap((min.y + max.y) / 2);
     const half = Math.ceil(w / 2 / texel) * texel;
     const cam = sun.shadow.camera;
     cam.left = cx - half;
     cam.right = cx + half;
     cam.bottom = cy - half;
     cam.top = cy + half;
-    cam.near = Math.max(0.5, -maxZ - 40);
-    cam.far = -minZ + 40;
+    cam.near = Math.max(0.5, -max.z - 40);
+    cam.far = -min.z + 40;
     cam.updateProjectionMatrix();
     // At shoulder distance the rotating five-tap PCF disk left holes
     // between samples, most visible on faces in dappled shade. Overlap the

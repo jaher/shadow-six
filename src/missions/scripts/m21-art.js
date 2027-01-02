@@ -795,6 +795,7 @@ function* castle(w, m) { // eslint-disable-line require-yield
   works.name = 'm21art:moat';
   w.scene.add(works);
   const G = new Geo(seedKey('m21:castle'));
+  G.shadowReceivers = w.shadowReceivers;
   buildTowers(m, G);
   // (user 2026-11-15, round 2: "under the building with windows it looks void and you can see through
   // the boulders" — the wing (hq_wing, baseY 13) floats over bare ground north of the HQ terrace: the
@@ -1016,7 +1017,7 @@ function* keep(w, m, fittings) { // eslint-disable-line require-yield
   const box = { x0: s.x - s.w / 2, x1: s.x + s.w / 2, z0: s.z - s.d / 2, z1: s.z + s.d / 2, y0: s.baseY ?? 0, seed: 'hq',
     chimneys: [[14.07, 44.89, 34.77], [9.84, 54.72, 34.3], [23.98, 40.46, 27.8]] };
   // (gameplay measures the keep as first built — its round tower's loops' arms stood out of the wall; drawn: on the face)
-  const laid = buildKeep({ ...box, legacyLoops: true }), v = withFaces(() => buildKeep(box)), ruin = faced(buildKeepRuin, box);
+  const laid = buildKeep({ ...box, legacyLoops: true }), v = withFaces(() => buildKeep({ ...box, shadowReceivers: w.shadowReceivers })), ruin = faced(buildKeepRuin, box);
   // (drawn with castle-kit FACES: the donjon and the hall roofed over at their wall tops — user 2026-12-06 "I still see
   // through the Valhalla towers when looking from behind": their bodies stood open under the roofs, art/m21-castle.js)
   joinLaid(v, laid);
@@ -1147,6 +1148,7 @@ export function buildM21Art(w) { runSync(buildM21ArtG(w)); }
 export function* buildM21ArtG(w) {
   if (!w.scene || w._m21Art) return;
   w._m21Art = true;
+  w.shadowReceivers = [];
   const m = w.mission || {};
   const f = m.variant === 'frost' ? 0.28 : 0; // 11 Feb 1945: hoar frost on the tops, no snow (dossier §2)
   const frosted = function* frosted(gen) {

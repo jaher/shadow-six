@@ -1542,6 +1542,33 @@ Scores follow the 14 criteria in AGENTS order. A dash means no grade. The three 
 
 The local survey folder is `graphics-proof/valhalla-lights`. Keep the failed trials alongside `loopholes` and `settled`. See `gallery-study.jpg`, `full42.jpg`, `raking-light.jpg`, `borrowed-wood.jpg`, `damage115.jpg` and `proof-115/`. The contact sheet `roundup115.jpg` includes three unmodified controls from the other strongholds. On E05 the raised black panel on the radio casemate remains open, on E01 the dark glass behind flat shutters, and on M06 the diagonal wall across a barred opening. The controls in `before/cr` and `pane/cr` match byte for byte across 60, 72 and 36 JPEGs respectively. They are separate loads hours apart. Their times also moved, from 7.7 to 10.6 ms, 5.9 to 7.9 ms and 7.8 to 15.3 ms respectively, with identical draw and triangle counts. Use adjacent alternating tests for cost comparisons.
 
+### Sun above the wall walk • pass 116
+
+**Keep the lighting change. Castle construction remains open.** A bright edge travelled across whole blocks on the wall behind H04. At H00 the Spy could trigger a smaller flash by turning on the parapet. The camera could look far above the two planes used to fit the shadow. The wall sample crossed from 1.01 m outside the map to 0.84 m inside between frames 32 and 33.
+
+1. Reuse the [gallery reference](materials/sources/fort-roundel.json). Compare the shade at the return with the full exterior wall. [Shadow texel snapping](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/common-techniques-to-improve-shadow-depth-maps) steadies translation. It cannot by itself cover a high receiver or prevent changes in scale.
+2. Test the ground fit and the shadow projection separately. Keep the original data measured by the simulation. In the drawn world register the nine flanking galleries, the round keep gallery and the donjon once each. The receiver boxes fade into the fit from eight metres to one metre before entering the view. Clip the perspective rays at 45 m or 22 m beyond the point in focus, whichever is farther.
+3. A covered the wall but the jamb still changed by 10.93 levels in one step. B bounded the horizon rays and still reached 12.23. C steadied the local scale but missed roof lights. Bringing in the donjon in D unsettled the jamb again. E stabilised the upper storey but left 111 misses in 35,380 virtual aim tests. F included the centre of the clipped arc. G keeps F and excludes a duplicate bound from the gameplay build. Keep all those comparisons in the local study.
+4. Hold a lower bound on light-map width through a near turn. When a single lens looks up, its low corner limits how much invisible ground to include. For multiple players fit the full union. Preserve the original orthographic fit on other maps. No second shadow pass, new render target, filtering change or grading change.
+5. Track fixed, ray-checked patches at native resolution. The finest H04 orbit used 21 × 21 pixels and both directions. Across the sun boundary peak changes on a 0–255 scale fell from 70.65 to 0.45 on the wall, 26.85 to 0.54 on the jamb and 13.99 to 1.45 on the leaded light. In the Spy's first-person turn a 5 × 5 patch over H00 changed by at most 4.44 instead of 14.72. The residual variation remains visible at high magnification.
+6. Check actual shadow margins in a 35,380-pose projection exercise on 416 survey sites. All corners stayed covered in G. Repeat with the full transverse width of the 76 arrow crosses and 24 cross-mullion windows in 7,980 poses. The minimum margin was 2.46 m. These are geometric checks. A lens may lie inside a building or face an obstruction.
+7. Repeat 15 complete tactical, shoulder, eye and return cycles. All 1,380 camera samples agree. After the first cycle both builds finish each cycle with 678 textures, 2,382 geometries and 222 programs. Exercise two, three, four and six split views, then return to one.
+8. At the 17 Chromium Low inspection sites alternate six groups of sixteen readbacks per build and view. The median paired change in frame time was −0.20 ms. The median of the GPU changes was −0.07 ms. The median at H04 frame 32 improved from 30.20 to 26.30 ms with 204 fewer calls. At the T20 sight it rose from 28.6 to 29.5 ms and the GPU median rose from 12.87 to 16.55 ms. At the oblique turret slit the GPU median rose from 11.50 to 15.94 ms. T10 gained 229 draws at Fold dimensions. Test tighter caster rejection on these views. The median estimated texture footprint stayed at 316 MiB.
+
+Check 1,233 matched M21 frame pairs in 16 series, including Chromium, Firefox, Fold dimensions, Low and High. For 2,075 ray-checked opening observations, the number with a corner outside the shadow fell from 624 to zero. For 1,467 surface samples the count fell from 740 to zero. These observations include repeat views. Checked 1,602 distinct resource sizes against disk. Add 162 matched views on E01, M06 and E05. Their material and geometry issues remain open.
+
+Retest six sites switching between two loaded pages, then reverse their order. Each order used 576 synchronised readbacks per build and browser. The median of the per-site changes in Chromium was +1.875 ms and −0.325 ms. The corresponding GPU changes were +0.022 and −0.023 ms. The Firefox median stayed level in both orders. At the gate in first person the first comparison held at 29 ms and the second rose from 30 to 34.5 ms. One attempt to load both pages in reverse order closed before sampling. The diagnostic run used two allocator arenas with the same cameras, resolution, work and checks. The cause of the closure remains unconfirmed. The gateward shoulder changed from 31 to 37 ms, then from 37 to 37 ms. Firefox did not expose GPU timers. Draws at that lens held at 368, triangles at 1,981,437. Host load and test order affect these readbacks. Do not infer a game speedup.
+
+The [council scores](../AGENTS.md#overnight-hyperrealism-council-loop) follow the 14 criteria in order. A dash means unobserved. The three reviewers studied the images independently. Their last row covers the shadow repair, before the last paired performance repeats.
+
+| Review | Graphics | Motion | Direction |
+|---|---|---|---|
+| Control | 4/5/3/5/6/—/—/—/—/3/—/5/—/4 | 4/5/3/5/6/—/—/4/—/4/6/6/—/4.5 | 5/5/3/6/6/—/—/—/—/4/6/5/6/5 |
+| A | 6/7/6/6/7/—/—/—/—/6/—/7/—/6 | 5/5.5/6/5/6/—/—/6/—/5.5/—/6/—/5.5 | 5/6/6/6/6/—/—/—/—/6/—/6/—/6 |
+| G | 6/7/7/6/7/—/—/—/—/7/7/7/6/7 | 5/6/7/5/6/—/—/6.5/—/6.5/6.5/6/5.5/6 | 5/6/7/6/6/—/—/—/—/6/6/6/6/6 |
+
+**Open.** Stipple remains at the jamb, and the T24 shutter hardware nearly disappears in shadow. The tower wall still has a texture seam at T18. Five openings on four towers need a surface contact check for projected drip stains. Inspect black firing slots, very even stone edges, the pale moat strip and the Spy’s coat hem. Check the narrow strips against sky at the low turret lens and the obscured H01 map view separately. The 13 other single-mullion windows have no crossbar. Keep the main gate, arch, undercroft, stair and tower underside inspections open until the reverse and grazing views pass.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1645,6 +1672,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Spy uniform | [Clothesline reference](materials/sources/linen.png) and [prompt](materials/sources/linen.json). Reuse the coat fibre source for the cloth atlas. | 0 | 975.33 |
 
 ### Shot rotation
+
+116 follows shaded stone, leaded glass and the Spy on the M21 wall walk. E05’s casemate, an E01 shutter and an M06 barred opening stay visible. Next inspect T18’s stone joint, the stains over five openings and the wall behind H04.
 
 115 compares the upper watch shutters, crown glass, Spy approach and demolition in M21. E05, E01 and M06 share the four-mission contact sheet. Next follow the masonry joints on the tower curve, T07’s floating stain and the light at H01.
 

@@ -1605,7 +1605,7 @@ export class Game {
       safe(() => this.mapHandle?.frame?.(animDt, this.renderer.camera, draw), 'terrain frame');
       if (this.ladders) safe(() => this._laddersFrame(w), 'ladders');
       this._updateCones();
-      this.renderer.fitShadowToView?.(this.cameraRig);
+      this.renderer.fitShadowToView?.(this.cameraRig, w.shadowReceivers);
       const cc = this.cameraController;
       // §9 listener = view centre, maxDistance ∝ view width (screen width in ground metres); pan along screen-right (yaw)
       safe(() => this.audio?.update?.(cc.target.x, cc.target.z, cc.pxPerMeter ? cc.width / cc.pxPerMeter() : 40, cc.azimuth || 0), 'audio');
