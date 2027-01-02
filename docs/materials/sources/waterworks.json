@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-02",
+  "job": "8352e220-4201-4771-a0b8-601ebbaaa3b6",
+  "credits": 0.5,
+  "balanceBefore": 974.83,
+  "balanceAfter": 974.33,
+  "file": "waterworks.png",
+  "prompt": "A square reference sheet, grid of four archival-quality natural colour architectural site photographs with no writing or borders. Field observation of a southern German castle wet moat in cold late autumn daylight, believable scale, precise physical construction and subtle real-world detail, 1940s setting. Upper left view from a masonry rampart along the narrow four metre wide still moat enclosing an ochre grey stone curtain wall and round flanking tower. Upper right extreme close-up just above water looking across a rough dressed stone retaining bank with beautifully varied interlocking coping slabs, lime mortar, cold damp joints darkened with water and algae, a small iron mooring eye, the back of these stones partly bedded in eroded soil against winter grass. Bottom left from water level under a period timber drawbridge, the chain eye locked to the end timber, soaked abutment, wooden stringers and planks on massive stone pads. Bottom right oblique close-up at the water margin, shallow submerged masonry at foot of wall gives way to deep olive slate-green water, translucent meniscus, a few trapped brown leaves and bubbles, softened broken sky and castle reflections in small breeze ripples. No people, no text, no logos, no decorative symmetry or CG fantasy, no orange blue treatment, no bright foaming surf.",
+  "usage": "Generated reference only. Compare the bedded stone at the lip with the darker splash zone, broken tower reflection under the overhang, construction of sill, stringer and bridge eye. Do not infer historical dimensions or pathing from a generated study.",
+  "bytes": 2257547,
+  "sha256": "2c765f880abbf5bc08af514b35965b601c3336302231065fa2c1f8ec7bef5b74"
+}

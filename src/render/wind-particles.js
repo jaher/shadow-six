@@ -42,12 +42,34 @@ float s = aSeed.w;
 vec3 wpT = c + ax * position.x * s + ay * position.y * s;
 vec3 objectNormal = normalize(cross(ax, ay)); if (objectNormal.y < 0.0) objectNormal = -objectNormal;
 vPCol = aCol;
-// Leave tumbling leaves opaque. Fade the powder towards the tail and
-// soften both sides of wind-blown streaks in particle space, including
-// when the camera is down at rail height and a fleck fills many pixels.
-vRibbon = uStretch > 1.5 ? position.xy * 2.0 : vec2(0.0);
+// Coordinates centred on each particle, rotating with the falling leaf.
+vRibbon = position.xy * 2.0;
 float focus = smoothstep(0.22, 1.7, distance(c, cameraPosition));
 vPA = lift * focus * smoothstep(0.0, 0.08, min(min(q.x - uOrigin.x, uOrigin.x + uBox.x - q.x), min(q.y - uOrigin.z, uOrigin.z + uBox.z - q.y)) / uBox.x);
+`;
+
+// Outline remains inside the four corners of the carrier. Keep a curved
+// vein and a turned, shaded half even when seen edge-on against open sky.
+// Fade unresolved vein detail before a leaf becomes a single fleck.
+const LEAF = /* glsl */ `
+  float along = vRibbon.x;
+  float midrib = vRibbon.y - 0.11 * (1.0 - along * along);
+  float across = abs(midrib);
+  float footprint = max(fwidth(along), fwidth(midrib));
+  float fine = 1.0 - smoothstep(0.04, 0.26, footprint);
+  float edge = clamp(0.55 * footprint, 0.015, 0.145);
+  float blade = 0.43 * (1.0 - pow(abs((along - 0.07) / 0.77), 1.5)) * (1.0 - 0.23 * along);
+  float stem = min(0.026 - across, min(along + 0.86, -along - 0.58));
+  float margin = max(blade - across, stem);
+  float fade = 1.0 - smoothstep(0.85, 1.0, abs(along));
+  diffuseColor.a *= vPA * smoothstep(-edge, edge, margin) * fade;
+  float rib = (1.0 - smoothstep(0.012, 0.036 + edge, across)) * fine;
+  diffuseColor.rgb = vPCol * (1.0 + 0.19 * smoothstep(-edge, edge, midrib) + 0.46 * rib);
+`;
+
+const STREAK = /* glsl */ `
+  diffuseColor.rgb = vPCol;
+  diffuseColor.a *= vPA * (1.0 - smoothstep(0.0, 1.0, dot(vRibbon, vRibbon))) * (1.0 + 0.43 * vRibbon.x);
 `;
 
 // The cutaway roof is hidden for the player. Its walls still shelter the
@@ -80,7 +102,10 @@ export function createWindParticles(scene, blow, preset = 'high', structures = [
   const seed = new Float32Array(n * 4), col = new Float32Array(n * 3), cc = new THREE.Color();
   for (let i = 0; i < n; i++) {
     seed.set([r(), r(), r(), B.size[0] + (B.size[1] - B.size[0]) * r()], i * 4);
-    cc.setHex(B.cols[(r() * B.cols.length) | 0]).convertSRGBToLinear().multiplyScalar(0.8 + 0.4 * r());
+    // setHex already converts autumn pigments to working linear RGB.
+    cc.setHex(B.cols[(r() * B.cols.length) | 0]);
+    if (blow !== 'leaves') cc.convertSRGBToLinear(); // preserve the existing ribbon calibration
+    cc.multiplyScalar(0.8 + 0.4 * r());
     col.set([cc.r, cc.g, cc.b], i * 3);
   }
   g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 4));
@@ -112,9 +137,11 @@ export function createWindParticles(scene, blow, preset = 'high', structures = [
       const header = rooms.length ? `uniform vec4 uWindRooms[${rooms.length}];\n` : '';
       sh.vertexShader = header + PARS + sh.vertexShader.replace('#include <beginnormal_vertex>', MAIN + shelter).replace('#include <begin_vertex>', 'vec3 transformed = wpT;');
       sh.fragmentShader = 'varying vec3 vPCol; varying float vPA; varying vec2 vRibbon;\n' + sh.fragmentShader
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vPCol; diffuseColor.a *= vPA * (1.0 - smoothstep(0.0, 1.0, dot(vRibbon, vRibbon))) * (1.0 + 0.43 * vRibbon.x); if (diffuseColor.a < 0.004) discard;');
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          ${blow === 'leaves' ? LEAF : STREAK}
+          if (diffuseColor.a < 0.004) discard;`);
     };
-    mat.customProgramCacheKey = () => 'windParticles3/' + rooms.length;
+    mat.customProgramCacheKey = () => 'windParticles4/' + (blow === 'leaves' ? 'leaf/' : 'ribbon/') + rooms.length;
     return mat;
   };
   const back = new THREE.Mesh(g, makeMat(THREE.BackSide)), mesh = new THREE.Mesh(g, makeMat(THREE.FrontSide));

@@ -17,11 +17,13 @@
 import * as THREE from 'three';
 import { Geo, buildTerrace, buildTwinGatehouse, buildStairFlight } from '../../art/castle-kit.js';
 import {
-  buildRoomHouse, desk, chair, stove, cabinet, shelf, radioBench, hoistGear, buildDrawbridgeSpan, poseDrawbridge,
+  buildRoomHouse, desk, chair, stove, cabinet, shelf, radioBench, hoistGear,
   buildSignalStation, buildBlock, lobsterPots, buildBoatShed, buildFolboats, wallLamp, lampGlass, ROOM_WALL,
   regrade, casemateRoof, yardStores, tallStores, woodStack, telegraphLine, fieldCannon, buildTimberHut, buildKennel, bastionSearchlight,
 } from '../../art/e05-dressing.js';
 import { buildHeath } from '../../art/e05-heath.js';
+import { buildDrawbridgeSpan, poseDrawbridge } from '../../art/hoist-span.js';
+import { moatBank } from '../../art/moat-banks.js';
 import { buildRocks } from '../../art/dressing.js';
 import { ISLAND } from '../expansion/e05_cold_iron.js';
 import { due } from '../../engine/slice.js';
@@ -262,12 +264,10 @@ export function* buildE05ArtG(w) {
       }
       // the moat's counterscarp: a granite coping round the outer edge (a gap for the bridge's landing)
       const M = R.moat;
-      const cs = [[[M.x0, M.z0], [M.x1, M.z0]], [[M.x1, M.z0], [M.x1, M.z1]], [[M.x1, M.z1], [58.6, M.z1]], [[53.4, M.z1], [M.x0, M.z1]], [[M.x0, M.z1], [M.x0, M.z0]]];
-      for (const [a, b] of cs) {
-        const horiz = a[1] === b[1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2;
-        if (horiz) G.box('field_granite_dk', cx, -0.35, cz + (a[1] === M.z0 ? -0.25 : 0.25), L, 0.9, 0.5, 0, 0.9);
-        else G.box('field_granite_dk', cx + (a[0] === M.x0 ? -0.25 : 0.25), -0.35, cz, 0.5, 0.9, L, 0, 0.9);
-      }
+      const bridge = w.interactables?.find((i) => i.interactKind === 'drawbridge');
+      moatBank(G, [[M.x0, M.z0], [M.x1, M.z0], [M.x1, M.z1], [M.x0, M.z1]], {
+        bridges: bridge ? [bridge.rect] : [], face: 'field_granite_dk', cap: 'e05_dressed', bed: -1.6, seat: -.06,
+      });
     }
     root.add(G.build('e05:parapets', { ground: yWalk, damp: 0.2, moss: 0.4 }));
   }
@@ -331,11 +331,15 @@ export function* buildE05ArtG(w) {
   if (due()) yield;
   // ---- the drawbridge span (the interactable's placeholder plank box hidden)
   const br = (w.interactables || []).find((i) => i.interactKind === 'drawbridge');
-  let span = null;
   if (br) {
-    const R = br.rect, L = R.w, zHinge = 96.05, zEnd = R.z + L / 2;
-    span = buildDrawbridgeSpan({ x: R.x, z: (zHinge + zEnd) / 2, w: zEnd - zHinge, d: R.d - 0.2 }, { chainTo: 4.7 });
+    const R = br.rect, L = R.w, zHinge = 96.31, zEnd = R.z + L / 2;
+    const span = buildDrawbridgeSpan({ x: R.x, z: (zHinge + zEnd) / 2, w: zEnd - zHinge, d: R.d }, { sill: zHinge - (R.z - L / 2) });
     root.add(span.group);
+    br.poseSpan = (lift) => {
+      const angle = lift * SPAN_UP;
+      if (span.pivot.rotation.x !== -angle) poseDrawbridge(span, angle);
+    };
+    br.poseSpan(br.raised ? 1 : 0);
     if (br.object3d) br.object3d.visible = false;
     poseDrawbridge(span, br.raised ? SPAN_UP : 0);
   }
@@ -452,18 +456,12 @@ export function* buildE05ArtG(w) {
   { const heath = buildHeath(w, { exclude: m.e05HeathExclude || [] }); if (heath) root.add(heath); }
   w.scene.add(root);
   root.updateMatrixWorld(true);
-  // ---- per tick (20 Hz, visual only): roofs lift while a commando is inside; the span and the iron door follow their state
+  // ---- per tick (20 Hz, visual only): roofs lift while a commando is inside; the iron door follows its state
   const inside = (r, u) => u.x > r.x0 + 0.2 && u.x < r.x1 - 0.2 && u.z > r.z0 + 0.2 && u.z < r.z1 - 0.2;
   w.onBelTick(() => {
     for (const R of roofs) {
       const show = !(w.commandos || []).some((c) => c.alive !== false && c.state !== 'jailed' && !c.removed && inside(R.r, c));
       if (R.roof.visible !== show) R.roof.visible = show;
-    }
-    if (span && br) {
-      const T = 5;
-      let a;
-      if (br.moving > 0) { const p = 1 - br.moving / T; a = br._target ? p * SPAN_UP : (1 - p) * SPAN_UP; } else a = br.raised ? SPAN_UP : 0;
-      if (span._a !== a) { span._a = a; poseDrawbridge(span, a); }
     }
     for (const L of leaves) {
       const want = -L.rot + (L.door.open ? -1.75 : 0);

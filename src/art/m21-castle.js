@@ -16,6 +16,7 @@
  * @module art/m21-castle
  */
 import * as THREE from 'three';
+import { moatBank, moatFoot } from './moat-banks.js';
 import { course, dressLoad } from './defensive-loads.js';
 import { breachedHall, breachedLodge } from './m21-breach.js';
 import { lineGallery } from './fort-gallery.js';
@@ -37,8 +38,8 @@ Object.assign(CASTLE_SETS, {
 
 const HAS_DOM = typeof document !== 'undefined';
 const TAU = Math.PI * 2;
-/** Water surface and bed of the castle's deep water (terrain WATER_DEPTH carve, M21's moat is a little lower). */
-export const WATER_Y = -0.25, BED_Y = -1.7;
+/** Water surface and carved bed. Match water.js when placing the damp line. */
+export const WATER_Y = -0.1, BED_Y = -1.7;
 /** The castle's centre (outward normals point away from it) — m21-art CASTLE_INSIDE. */
 export const CASTLE_C = [88, 72];
 
@@ -60,76 +61,20 @@ export function offsetLine(points, d, inside = CASTLE_C) {
   }
   return out;
 }
-/** Points along a polyline every `step` m (with the vertices). */
-function resample(points, step) {
-  const out = [];
-  for (let k = 0; k + 1 < points.length; k++) {
-    const [ax, az] = points[k], [bx, bz] = points[k + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / step));
-    for (let i = 0; i < n; i++) out.push([ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n]);
-  }
-  out.push(points[points.length - 1]);
-  return out;
-}
-
-/**
- * A revetment along an open polyline (the water on its `wet` side): a battered stone face from the bed to the coping,
- * a dressed coping just proud of the ground, a few iron mooring rings and drain mouths. `ground(x, z)` the bank height.
- */
-function revetment(G, pts, { wet = 1, ground = () => 0, mat = 'rubble', coping = 'dressed', batter = 0.35, top = 0.08, seed = 1, skip = null } = {}) {
-  const R = G.R;
-  for (let k = 0; k + 1 < pts.length; k++) {
-    const a = pts[k], b = pts[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (L < 0.05) continue;
-    const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-t[1] * wet, t[0] * wet]; // n: towards the water
-    const F = { t, n, L, rot: Math.atan2(t[1], t[0]), at: (u, w) => [a[0] + t[0] * u + n[0] * w, a[1] + t[1] * u + n[1] * w] };
-    const g0 = ground(a[0], a[1]), g1 = ground(b[0], b[1]), gy = Math.max(g0, g1);
-    const yTop = gy + top;
-    // the face: battered (its foot further into the water), stones toned block by block
-    for (let u = 0; u < L - 1e-3; u += 1.6) {
-      const u1 = Math.min(L, u + 1.6), tn = 0.86 + R() * 0.22;
-      if (skip?.(...F.at((u + u1) / 2, 0))) continue; // (a bridge's abutment stands there: its own masonry)
-      const P = (uu, w, y) => { const [x, z] = F.at(uu, w); return [x, y, z]; };
-      // face quad (towards the water: +w), from the bed (w = batter) to the coping (w = 0)
-      const A = P(u, batter, BED_Y), B = P(u1, batter, BED_Y), C = P(u1, 0.02, yTop - 0.12), D = P(u, 0.02, yTop - 0.12);
-      if (wet > 0) G.quad(mat, A, B, C, D, tn); else G.quad(mat, B, A, D, C, tn);
-    }
-    // coping slabs: dressed, alternate tones, a 6 cm lip over the face
-    // (a continuous dressed coping, its stones 1-1.6 m long with hairline joints, weathered darker than new stone)
-    for (let u = 0; u < L - 1e-3; u += 1.0 + R() * 0.6) {
-      const u1 = Math.min(L, u + 1.0 + R() * 0.6);
-      if (skip?.(...F.at((u + u1) / 2, -0.2))) continue;
-      segBox(G, coping, F, u + 0.012, u1 - 0.012, -0.42, 0.06, yTop - 0.12, yTop, 0.7 + R() * 0.12);
-    }
-    // iron mooring rings / drain mouths now and then
-    if (L > 4 && R() < 0.35) { const u = L * (0.3 + R() * 0.4); if (!skip?.(...F.at(u, 0))) segBox(G, 'iron', F, u - 0.12, u + 0.12, 0.03, 0.07, yTop - 0.55, yTop - 0.4, 0.3); }
-  }
-}
-
-/** A battered scarp at the foot of a face standing in the water (rock or masonry), its outer edge on the polyline. */
-function scarp(G, pts, { wet = 1, mat = 'rubble', top = 0.6, depth = 0.9 } = {}) {
-  const R = G.R;
-  for (let k = 0; k + 1 < pts.length; k++) {
-    const a = pts[k], b = pts[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (L < 0.05) continue;
-    const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-t[1] * wet, t[0] * wet];
-    const F = { t, n, L, rot: Math.atan2(t[1], t[0]), at: (u, w) => [a[0] + t[0] * u + n[0] * w, a[1] + t[1] * u + n[1] * w] };
-    for (let u = -0.3; u < L + 0.29; u += 1.4) {
-      const u1 = Math.min(L + 0.3, u + 1.4), tn = 0.8 + R() * 0.25, P = (uu, w, y) => { const [x, z] = F.at(uu, w); return [x, y, z]; };
-      const A = P(u, depth, BED_Y), B = P(u1, depth, BED_Y), C = P(u1, 0.05, top), D = P(u, 0.05, top);
-      if (wet > 0) G.quad(mat, A, B, C, D, tn); else G.quad(mat, B, A, D, C, tn);
-    }
-  }
-}
-
 // ---------------------------------------------------------------- the moat works
-/** The ring's outer bank as one polyline (counter-clockwise round the castle), from the mission's moat terrain. */
+/** Outer lip. One vertex per corner. Closing the circuit joins the ward to the west bastion. */
 export function moatOuterBank(m) {
   const path = (m.terrain || []).find((t) => t.type === 'path' && t.terrain === 'water');
   const ring = Object.fromEntries((m.moatRing || []).map((r) => [r.id, r.points]));
   const out = [];
   if (ring.ward && ring.w && ring.nw && ring.n && ring.ne) {
     // the outer ward's S leg, the W leg, the N legs, the NE leg down the E face (round the pond)
-    out.push([29.6, 97.4], [0.5, 98], [0.5, 6], [42.5, 6], [42.5, 10], [104.5, 10], [138.24, 41.07], [145.5, 46.88], [145.5, 70.6]);
+    // The north rectangle extends past the start of the diagonal leg.
+    // Follow their union. Cutting across it leaves a kerb in open water.
+    const [[x, z], [xx, zz], bend] = ring.ne;
+    const [corner] = ring.n[1];
+    out.push(ring.ward[4], ring.w[0], ring.nw[1], ring.nw[2], ring.n[1],
+      [corner, z + (corner - x) * (zz - z) / (xx - x)], ring.ne[1], bend, [145.5, 70.6]);
     for (let a = -0.75; a <= 0.751; a += 0.25) out.push([143.5 + 3 * Math.cos(a), 73 + 3 * Math.sin(a)]);
     out.push([145.5, 75.4]);
   }
@@ -148,23 +93,17 @@ export function moatOuterBank(m) {
  */
 export function buildMoatWorks(m, { ground = () => 0 } = {}) {
   const G = new Geo(seedKey('m21:moat')); // (seeded with the id before the 2026-12 renumbering: core/mission-ids.js)
-  // the bridges cross the bank on their own abutments: no coping or revetment under their decks
-  const bridges = (m.structures || []).filter((s) => s.type === 'bridge').map((s) => ({ x: s.x, z: s.z, c: Math.cos(s.rot ?? 0), n: Math.sin(s.rot ?? 0), a: (s.w ?? 9) / 2 + 1.5, b: (s.d ?? 4) / 2 + 0.9 }));
-  // (and round the flanking towers' battered feet, which stand in the water out to r + 0.75: the bank stops short)
-  const feet = towerPlan(m).map((t) => { const [x, z] = t.kind === 'round' ? [t.x, t.z] : t.F.at(t.u, 2.5); return { x, z, r: t.r + 1.4 }; });
-  const skip = (x, z) => bridges.some((B) => { const dx = x - B.x, dz = z - B.z; return Math.abs(dx * B.c + dz * B.n) < B.a && Math.abs(-dx * B.n + dz * B.c) < B.b; })
-    || feet.some((f) => Math.hypot(x - f.x, z - f.z) < f.r);
+  const bridges = (m.structures || []).filter((s) => s.type === 'bridge');
   const outer = moatOuterBank(m);
-  if (outer.length > 1) revetment(G, resample(outer, 6), { wet: -1, ground, mat: 'rubble', skip });
-  const ring = Object.fromEntries((m.moatRing || []).map((r) => [r.id, r.points]));
-  if (ring.w) {
-    // the outer ward's banks (the W pair's pocket): its W and S edges
-    revetment(G, [[4, 82.4], [4, 94], [30.5, 94]], { wet: -1, ground, mat: 'rubble', skip });
-    // the crag's W and N faces, the château terrace's W face, the crag wall's end: a battered scarp into the water
-    scarp(G, [[4, 82], [4, 6.5]], { wet: -1, mat: 'field', top: 0.9, depth: 1.1 });
-    scarp(G, [[4, 10], [40, 10], [40, 14]], { wet: -1, mat: 'field', top: 0.9, depth: 1.1 });
-    // the N range's back and the N rampart's corner (masonry)
-    scarp(G, [[40, 14], [108, 14], [108, 18.64]], { wet: -1, mat: 'rubble', top: 0.7, depth: 0.8 });
+  if (outer.length > 1) moatBank(G, outer, { ground, bridges, bed: BED_Y });
+  if (m.moatRing?.length) {
+    // The round bastion carries the bank between the two returns.
+    const [ward] = towerPlan(m);
+    const end = ward.r - .34;
+    const trim = { closed: false, ground, bridges, bed: BED_Y };
+    moatBank(G, [[4, 82], [4, 94], [ward.x - end, 94]], trim);
+    moatBank(G, [[ward.x + end, 94], [30.5, 94], [32.4, 94.6]], trim);
+    moatFoot(G, [[108, 18.64], [108, 14], [40, 14], [40, 10], [4, 10], [4, 82]], { bed: BED_Y });
   }
   return G.build('m21:moat', { ground: 0, damp: 1.6 });
 }

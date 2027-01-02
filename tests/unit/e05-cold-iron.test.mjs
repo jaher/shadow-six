@@ -235,6 +235,61 @@ test('e05 bridge: the puppet keeper raises it; on RFORT the camp\'s squads stop 
   assert.ok(squadB.every((e) => e.z > 100.5 || e.x > 88 || e.z < 36), `they wait on the glacis side (${squadB.map((e) => `${e.x.toFixed(1)},${e.z.toFixed(1)}`).join(' ')})`);
 });
 
+test('e05 bridge keeps a walker or a dragged casualty supported until both clear the boards', () => {
+  const sim = e05('hard', { keep: ['k1'] });
+  const spy = sim.cmd('spy'), guard = sim.get('k1'), br = sim.get('drawbridge'), sw = sim.get('bridge_switch');
+  const g = sim.w.grid;
+  for (const x of [56, 53.6, 58.4]) {
+    sim.put(spy, x, 99.25);
+    const { i, j } = g.worldToCell(x, 99.25);
+    const version = g.version;
+    assert.ok(g.bridge[g.idx(i, j)]);
+    assert.equal(sw.interact(), false);
+    assert.equal(br.moving, 0);
+    assert.equal(g.version, version);
+    assert.ok(br.down && g.bridge[g.idx(i, j)]);
+  }
+  assert.equal(sim.count('message', p => p.text === 'Clear the bridge first.'), 3);
+  sim.put(spy, 56, 103);
+  sim.put(guard, 56, 101.75);
+  assert.equal(br.toggle(), false, 'a guard is on the deck');
+  guard.carriedBy = spy;
+  spy.carryMode = 'drag';
+  assert.equal(br.toggle(), false, 'the guard trails the carrier');
+  sim.put(guard, 56, 102.9);
+  assert.equal(sw.interact(), true, 'no queued operation, clear and try again');
+  br.update(5.1);
+  assert.ok(br.raised);
+  assert.equal(br.heightAt(56, 99), null);
+  assert.equal(sw.interact(), true);
+  br.update(5.1);
+  assert.ok(br.down && br.heightAt(56, 99) === .03);
+});
+
+test('e05 moving span follows the render fraction in both directions without advancing the switch', () => {
+  const sim = e05('hard', { keep: [] }), br = sim.get('drawbridge');
+  let at;
+  br.poseSpan = (lift) => { at = lift; };
+  for (const rising of [true, false]) {
+    assert.ok(br.toggle());
+    br.syncTransform(1);
+    assert.equal(at, rising ? 0 : 1);
+    for (let tick = 1; tick <= 300; tick++) {
+      br.update(1 / 60);
+      const remaining = br.moving;
+      for (const alpha of [0, .5, 1]) {
+        br.syncTransform(alpha);
+        const t = (tick - 1 + alpha) / 300;
+        assert.ok(Math.abs(at - (rising ? t : 1 - t)) < 1e-10, 'interpolated lift at tick ' + tick);
+        assert.equal(br.moving, remaining);
+      }
+    }
+    br.update(1 / 60);
+    br.syncTransform(1);
+    assert.equal(at, rising ? 1 : 0);
+  }
+});
+
 test('e05 keeper: lowers the bridge again after relowerAfter (Hard 60 s) when free; stunned, once he comes round; bound, never; o4 needs him bound', () => {
   const sim = e05('hard', { keep: ['k1'] });
   const k1 = sim.get('k1'), br = sim.get('drawbridge'), sw = sim.get('bridge_switch');

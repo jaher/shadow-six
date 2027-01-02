@@ -71,7 +71,7 @@ uniform vec2 resolution; uniform mat4 projInv, camWorld, reflMatrix, viewMat;
 uniform float uOrtho, camNear, camFar, slopeA, slopeB, detailScale, causticsPatch, causticsStrength, reflEnabled, envIntensity;
 uniform float refrStrength, roughness, sssStrength, foamScale, shoreFoamDepth, iceWidth, flowPeriod, fogOn, fogNear, fogFar;
 uniform float rippleTexel, reflDistort, fadeDepth, envRot, night, shoreFoam, foamAmount, sheen, directFrac, maskCut, sheenCap, glitter;
-uniform float lockWater;
+uniform float lockWater, moat;
 uniform float reflUnbias;   // 1: the planar lookup offset by the ripples' tilt only, not by the level surface's own view-space up (a body's opt-in)
 uniform vec2 flowDir; uniform int dbg;
 uniform vec3 plPos[4], plCol[4]; uniform int plCount;
@@ -98,19 +98,24 @@ vec4 lockReflection(vec2 uv, vec3 V, vec3 N, float shore) {
   if (ray.z > -.12) return vec4(0.);
   vec2 stepUV = .5 * ray.xy / vec2(projInv[0][0], projInv[1][1]) +
     (uv - .5) * ray.z;
+  // A sightline down a curtain can reach the next bastion. The same
+  // three taps cover it, with distance tolerance for unresolved leaves.
+  float farBank = mix(6., 22., moat);
   float t = clamp(shore*1.25 + .04, .065, 4.);
   float z = 0.;
   vec2 at = uv;
   for (int i=0; i<3; i++) {
     at = uv + stepUV*t / max(.05, -vViewZ-ray.z*t);
     z = viewZOf(textureLod(sceneDepth, at, 0.).r);
-    if (i<2) t = clamp((z - vViewZ)/ray.z, .04, 6.);
+    if (i<2) t = clamp((z - vViewZ)/ray.z, .04, farBank);
   }
   vec2 edge = min(at, 1.-at);
   float dz = abs(z - vViewZ - ray.z*t);
   float y = t * dot(ray,viewMat[1].xyz);
-  float hit = smoothstep(0.,.05,min(edge.x,edge.y)) * smoothstep(.005,.055,y)
-    * (1.-smoothstep(.04,.26,dz)) * (1.-smoothstep(5.,6.,t));
+  float border = mix(.05,.004,moat);
+  float slack = 1. + moat*.07*t*t;
+  float hit = smoothstep(0.,border,min(edge.x,edge.y)) * smoothstep(.005*(1.-moat),mix(.055,.011,moat),y)
+    * (1.-smoothstep(.04,.26,dz/slack)) * (1.-smoothstep(farBank - mix(1.,9.,moat),farBank,t));
   return vec4(textureLod(sceneColor, at, 0.).rgb, hit);
 }
 // sun visibility from the engine's PCF shadow map (3x3 taps); 1 outside the shadow frustum
@@ -323,7 +328,18 @@ void main(){
   }
   float nearLock = lockWater * (1.-uOrtho) * (1.-smoothstep(7.,15.,-vViewZ));
   if (nearLock > 0. && planarA < .95 && V.y < .68) {
-    vec4 edge = lockReflection(suv, V, N, shoreD);
+    // Capillary waves flatten directly against the masonry. At a
+    // grazing angle an upward-facing ripple can otherwise reflect a
+    // ray *below* the water as bright sky, even inside the wall.
+    float margin = moat*(1.-smoothstep(.018,.138,col0));
+    vec3 bankN = moat > .5 ? normalize(mix(N,vec3(0.,1.,0.),margin)) : N;
+    vec4 edge = lockReflection(suv, V, bankN, shoreD);
+    // Where the mirror ray misses at a grazing angle, the refraction
+    // sample on a shallow bank is a closer match than open sky.
+    float heel = moat*(1.-smoothstep(.135,.245,col0))*(1.-smoothstep(1.82,3.0,path0));
+    float fill = (1.-edge.a)*heel;
+    edge.rgb = (edge.rgb*edge.a + bedRaw*fill)/max(.0001,edge.a+fill);
+    edge.a += fill;
     float k = nearLock*edge.a*(1.-smoothstep(.39,.68,V.y));
     float f = k*(1.-planarA);
     planar = (planar*planarA + edge.rgb*f) / max(.0001, planarA + f);

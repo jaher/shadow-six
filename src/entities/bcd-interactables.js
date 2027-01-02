@@ -607,9 +607,25 @@ export class Drawbridge extends Interactable {
     g.version++;
     if (this.object3d) this.object3d.rotation.z = this.raised ? Math.PI / 2.4 : 0;
   }
+  /** Check exact support AND the half-metre raster used for movement.
+   * A dragger can be on land with the casualty still on the boards. */
+  occupied() {
+    const g = this.world?.grid;
+    const onDeck = (u) => {
+      if (u.removed || u.state === 'inVehicle' || Math.abs((u.y ?? 0) - DRAWBRIDGE_TOP) > .6) return false;
+      if (u.carriedBy ? u.carriedBy.carryMode !== 'drag' : !u.alive) return false;
+      if (this.heightAt(u.x, u.z) != null) return true;
+      if (!g) return false;
+      const { i, j } = g.worldToCell(u.x, u.z);
+      if (!g.inBounds(i, j) || !g.bridge[g.idx(i, j)]) return false;
+      const p = g.cellCenter(i, j);
+      return this.heightAt(p.x, p.z) != null;
+    };
+    return !!(this.world?.commandos?.some(onDeck) || this.world?.enemies?.some(onDeck));
+  }
   /** Start raising / lowering (5 s; the deck stops carrying walkers as soon as it starts rising). */
   toggle() {
-    if (this.moving > 0) return false;
+    if (this.moving > 0 || (!this.raised && this.occupied())) return false;
     // a wagon standing on the lowered span holds it down (a link-span is never lifted under a load, e06)
     if (!this.raised && (this.world?.interactables || []).some((p) => p instanceof Pushable && !p.destroyed && !p.removed && p.overSpan(this))) return false;
     this.moving = CONFIG.bcd.drawbridge.time;
@@ -625,6 +641,16 @@ export class Drawbridge extends Interactable {
     this.raised = this._target;
     if (!this.raised) this.downAt = this.world?.time ?? 0; // (a keeper's timer reads how long it has been down: e06)
     this._apply();
+  }
+  // Art follows the same interpolated clock as the units. Reading this
+  // from the 20 Hz rules tick left the hoist still for two of three frames.
+  syncTransform(alpha = 1, surface) {
+    super.syncTransform(alpha, surface);
+    if (!this.poseSpan) return;
+    if (!(this.moving > 0)) return this.poseSpan(this.raised ? 1 : 0);
+    const remaining = this.moving + (1 - alpha) * CONFIG.sim.dt;
+    const t = Math.max(0, Math.min(1, 1 - remaining / CONFIG.bcd.drawbridge.time));
+    this.poseSpan(this._target ? t : 1 - t);
   }
   /** Fully down (a walkable deck, the channel closed to boats)? */
   get down() { return !this.raised && !(this.moving > 0); }
@@ -661,8 +687,10 @@ export class DrawbridgeSwitch extends Interactable {
     let ok = false;
     for (const it of this.world?.interactables || []) {
       if (!this.targets.includes(it.tag ?? it.id)) continue;
-      if (it instanceof Drawbridge) ok = it.toggle() || ok;
-      else if (it instanceof Lift) ok = it.send() || ok;
+      if (it instanceof Drawbridge) {
+        if (it.toggle()) ok = true;
+        else if (it.down && it.occupied()) this.world.events.emit('message', { text: 'Clear the bridge first.', kind: 'hint' });
+      } else if (it instanceof Lift) ok = it.send() || ok;
     }
     if (ok) this.world?.events.emit('device', { id: this.tag ?? this.id, sfx: 'switch_throw', x: this.x, z: this.z, on: true });
     return ok;

@@ -226,60 +226,6 @@ export function hoistGear(G, x, z, h = 3.6) {
   G.box('signal', x + 0.9, 1.1, z + 1.12, 0.12, 0.5, 0.12, 0, 0.8); // the bell-pull handle
 }
 
-// ---------------------------------------------------------------- the drawbridge (drawbridge_fort)
-/**
- * The span (`rect` {x, z, w, d, rot}: w along the bridge): heavy oak deck on iron-strapped beams, a kerb each side,
- * chains up to the gatehouse. Returned as a pivot group at the inner (hinge) end; the script tilts `pivot.rotation.x`.
- * @returns {{group: THREE.Group, pivot: THREE.Group, chains: THREE.Object3D[]}}
- */
-export function buildDrawbridgeSpan(rect, { hingeAtMinZ = true, chainTo = 4.6 } = {}) {
-  const L = rect.w, W = rect.d, G = new Geo('drawbridge_fort');
-  // local frame: the hinge at the origin, the span along +z (out over the moat), width along x
-  for (let k = 0; k < 4; k++) G.box('timber', -W / 2 + 0.35 + k * ((W - 0.7) / 3), -0.18, L / 2, 0.24, 0.3, L, 0, 0.55); // stringers
-  for (let z = 0.15, k = 0; z < L - 0.1; z += 0.32, k++) G.box('planks', 0, 0.0, z, W, 0.08, 0.3, 0, 0.82 + (k % 5) * 0.04);
-  for (const s of [-1, 1]) {
-    G.box('timber', s * (W / 2 - 0.12), 0.18, L / 2, 0.22, 0.28, L, 0, 0.6); // kerb
-    for (let z = 0.6; z < L; z += 1.4) G.box('iron', s * (W / 2 - 0.12), 0.18, z, 0.26, 0.32, 0.08, 0, 0.25); // straps
-    G.box('iron', s * (W / 2 - 0.12), 0.38, L - 0.25, 0.3, 0.12, 0.3, 0, 0.3); // chain eye
-  }
-  const deck = G.build('drawbridge:span', { ground: -1, damp: 0, moss: 0.1 });
-  const pivot = new THREE.Group();
-  pivot.name = 'drawbridge:pivot';
-  pivot.add(deck);
-  const group = new THREE.Group();
-  group.name = 'drawbridge_fort';
-  group.add(pivot);
-  // chains: thin dark bars from the span's eyes to the gatehouse; re-aimed by the script as the span lifts
-  const chainMat = castleMaterial('iron');
-  const chains = [];
-  for (const s of [-1, 1]) {
-    const c = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1), chainMat);
-    c.userData.side = s;
-    c.castShadow = true;
-    group.add(c);
-    chains.push(c);
-  }
-  const zMin = rect.z - L / 2;
-  group.position.set(rect.x, 0.04, hingeAtMinZ ? zMin : rect.z + L / 2);
-  if (!hingeAtMinZ) group.rotation.y = Math.PI;
-  group.userData = { L, W, chainTo };
-  return { group, pivot, chains };
-}
-/** Tilt the span to `a` radians (0 = down) and re-aim its chains at the gatehouse face (`chainTo` m up, at the hinge). */
-export function poseDrawbridge(span, a) {
-  const { group, pivot, chains } = span, { L, W, chainTo } = group.userData;
-  pivot.rotation.x = -a;
-  const tip = new THREE.Vector3(0, Math.sin(a) * (L - 0.25) + 0.4, Math.cos(a) * (L - 0.25));
-  for (const c of chains) {
-    const s = c.userData.side, A = new THREE.Vector3(s * (W / 2 - 0.12), chainTo, -0.3), B = new THREE.Vector3(s * (W / 2 - 0.12), tip.y, tip.z);
-    const len = A.distanceTo(B);
-    c.position.copy(A).add(B).multiplyScalar(0.5);
-    c.scale.set(1, 1, len);
-    c.lookAt(group.localToWorld(B.clone()));
-  }
-  group.updateMatrixWorld(true);
-}
-
 // ---------------------------------------------------------------- the signal station and the mast (NE bastion)
 /**
  * A guyed lattice mast (h m) with a plain pennant, and its shelter `hut` {x, z, w, d} (w along x): a boarded lean-to open

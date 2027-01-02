@@ -366,7 +366,7 @@ export class WaterSystem {
       causticsStrength: v(this.caustics ? (o.caustics ?? (type === 'river' ? 0.45 : 1.2)) : 0), flowDir: v(new THREE.Vector2(...(o.flow && o.flow.dir ? o.flow.dir : [1, 0])).normalize()), reflTex: v(null), reflMatrix: v(new THREE.Matrix4()), reflEnabled: v(0),
       refrStrength: v(o.refraction ?? 0.035), roughness: v(o.roughness ?? P.roughness), sssStrength: v(o.sss ?? P.sss),
       foamScale: v(o.foamScale ?? 3.5), shoreFoamDepth: v(o.shoreFoamDepth ?? (type === 'sea' ? 0.5 : 0.15)), shoreFoam: v(o.shoreFoam ?? (type === 'sea' ? 1 : type === 'river' ? 0.35 : 0.5)), foamAmount: v(o.foam ?? 1), sheen: v(o.sheen ?? P.sheen ?? 1), iceWidth: v(o.frozen ? 1e4 : (o.ice || 0)),
-      lockWater: v(o.lockWater ? 1 : 0), reflUnbias: v(o.reflUnbias ? 1 : 0),
+      lockWater: v(o.lockWater ? 1 : 0), moat: v(o.moat ? 1 : 0), reflUnbias: v(o.reflUnbias ? 1 : 0),
       hullMoved: v(false), hullWarp: v(Array.from({ length: MAX_DRY_HULLS }, () => new THREE.Vector4())),
       reflDistort: v(o.reflDistort ?? 0.06), maskCut: v(o.mask ? (o.maskCut ?? -0.35) : -1e9), fadeDepth: v(o.fadeDepth ?? 0.06),
       iceFree: v(Array.from({ length: 4 }, (_, k) => { const f = o.iceFree?.[k]; return f ? new THREE.Vector3(f.x, f.z, f.r) : new THREE.Vector3(0, 0, 0); })),

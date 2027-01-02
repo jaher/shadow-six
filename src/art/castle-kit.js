@@ -101,6 +101,11 @@ export function castleMaterial(name, reveal = false, shadowSide = null) {
 }
 
 function makeCastleMaterial(name, set, reveal) {
+  if (name === 'lanternGlass') return new THREE.MeshStandardMaterial({
+    color: 0xc8d8ce, transparent: true, opacity: .53, roughness: .19, envMapIntensity: 1.65,
+    normalMap: HAS_DOM ? tex('glass_dirty_nor.jpg', false) : null,
+    normalScale: new THREE.Vector2(.38, .38), roughnessMap: HAS_DOM ? tex('glass_dirty_arm.jpg', false) : null,
+  });
   if (name === 'roundels') return crownGlass(tex);
   if (name === 'leaded') return oldGlass(tex);
   const [file, tint, flat, , nrm, metalness, roughness = 1] = set;
@@ -281,7 +286,9 @@ export class Geo {
       if (trim) {
         const coat = new Uint8Array(n*2);
         for (let i=A.coatFrom; i<(A.glassFrom??n); i++) {
-          coat[i*2]=A.tone[i]>.24 ? 255 : 0;
+          // The moat and dry details can share the same stone mesh.
+          // Only marked bank triangles receive the waterline patina.
+          coat[i*2]=A.tone[i]>.24 ? (i >= (A.waterlineFrom ?? n) ? 192 : 255) : 0;
           coat[i*2+1]=A.damp?.[i-A.coatFrom]??0;
         }
         geo.setAttribute('coat',new THREE.BufferAttribute(coat,2,true));

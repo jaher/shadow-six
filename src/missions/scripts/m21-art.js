@@ -13,6 +13,7 @@ import { segFrame, buildCurtain, buildParapet, buildRange, buildMoatBridge, buil
 // (the measured pieces drawn whole, gameplay measuring them as laid: user 2026-12-06 "I still see through the Valhalla
 // towers when looking from behind" — art/castle-faces.js)
 import { buildTerrace, buildTwinGatehouse, buildRoundTower, buildStairTower, buildInnerGate, buildWaterGate, cutLongBox, withPieces, faced, joinLaid } from '../../art/castle-faces.js';
+import { trestleBridge } from '../../art/trestle-bridge.js';
 import { libraryVisual } from '../../art/building-props.js';
 import { buildCliff } from '../../art/dressing.js';
 import { due, runSync } from '../../engine/slice.js';
@@ -619,11 +620,8 @@ function* towers(w, m) {
     else if (s.type === 'well') v = buildWell({ x: s.x, z: s.z, r: s.r ?? 0.9, rot: s.rot ?? 0, seed: s.id });
     else if (s.type === 'bridge') {
       const o = { x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, lanterns: /lantern/.test(s.variant || ''), seed: s.id };
-      v = buildMoatBridge(o);
-      // (drawn: the deck stops at the gate's threshold, the railings at its face — the gameplay deck, measured as
-      // built, runs on under the passage floor: two coplanar floors there before)
-      const bg = bridgeGate(m, s);
-      if (bg) drawAs(v, buildMoatBridge({ ...o, deckU0: bg.uApron, railU0: bg.uFace }));
+      v = trestleBridge(o, bridgeGate(m, s));
+      joinLaid(v, buildMoatBridge(o));
     }
     else if (s.type === 'water_gate') v = buildWaterGate({ x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, top: 7, grateW: -s.d / 2 + 0.5, seed: s.id }); // outer face = −w (east)
     if (v && swapVisual(w, s.id, v)) n++;

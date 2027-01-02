@@ -57,7 +57,7 @@ export function weatherTrim(mat, metal) {
           `
       #include <color_fragment>
       float wet=0.;
-      float oxide=0.;
+      float oxide=0., lichen=0.;
       vec2 uvMineral = vStone.xz + vec2(.58,-.84)*vStone.y;
       vec2 a = dFdx(uvMineral), b = dFdy(uvMineral);
       vec2 flow=vec2(dot(vStone.xz,vec2(1.37,-1.63)),vStone.y*.29);
@@ -82,6 +82,17 @@ export function weatherTrim(mat, metal) {
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.116,.043,.014)*(1.+grit),oxide);
         `
             : `
+          // The waterline is fixed to masonry in world space. Reuse
+          // the stone fields so the damp wicks further into the pits.
+          // The separate coating range leaves glazing and jambs alone.
+          if (vCoat.x < .85) {
+            float tide=vStone.y+.1+(m.r-.5)*.15+(pits.g-.5)*.048;
+            float soak=(1.-smoothstep(.0,.175,tide))*(1.-smoothstep(.34,.8,-tide));
+            wet=max(wet,.89*soak);
+            lichen=smoothstep(.47,.79,.47*m.g+.31*pits.r+.23*stain.g+.12*soak);
+            diffuseColor.rgb*=mix(vec3(1.34,1.31,1.28),vec3(.84,.99,.54),lichen);
+            diffuseColor.rgb+=vec3(.037,.044,.014)*lichen;
+          }
           diffuseColor.rgb *= mix(vec3(1.),vec3(.53,.55,.47),wet);
           diffuseColor.rgb *= mix(vec3(1.),vec3(.62,.55,.48),streak*.64);
           diffuseColor.rgb += vec3(.09,.082,.075)*mineral*(1.-.75*wet);
@@ -93,7 +104,7 @@ export function weatherTrim(mat, metal) {
         .replace(
           '#include <normal_fragment_begin>',
           `
-      roughnessFactor=clamp(roughnessFactor*(1.-.26*wet)+.22*oxide,.08,1.);
+      roughnessFactor=clamp(roughnessFactor*(1.-.26*wet)+.22*oxide+.13*lichen,.08,1.);
       metalnessFactor*=1.-.86*oxide;
       #include <normal_fragment_begin>
     `

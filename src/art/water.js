@@ -123,6 +123,13 @@ export function waterBodyDescriptors(grid, mission = {}, theater = 'temperate', 
     // Explicit mirror settings also work without a continuous shore field (e05 moat, M15 Seine).
     if (W?.reflUnbias != null) d.reflUnbias = W.reflUnbias;
     if (W?.reflDistort != null) d.reflDistort = W.reflDistort;
+    // Enclosed stone channels. Keep the E05 harbour and the open sea on
+    // their wind-driven optics even when the drawbridge is raised.
+    if (b.type === 'lake' && (mission.moatRing || mission.e05Fort?.moat)) Object.assign(d, {
+      lockWater: true, moat: true, reflUnbias: true,
+      absorb: [.72, .56, .96], scatter: [.022, .038, .023], roughness: .097,
+      shoreFoam: .19, foam: .34, caustics: .52, slopeScale: .35, detailScale: .088,
+    });
     if (b.raised?.iceFree?.length) d.iceFree = b.raised.iceFree; // open water against a dam's upstream face (M3 reservoir)
     return d;
   });

@@ -1603,6 +1603,44 @@ Three independent reviews of the actual frames followed the [council rubric](../
 
 Local proof in `graphics-proof/valhalla-lights/` includes `first-person-joint117.jpg`, `window-wash117-stoneC.jpg`, `follow-up117.jpg`, `proof-117/openings.csv` and `proof-117/angles.csv`. Control `stone0` and `sunG/walk`, trials `stoneA` and `stoneB`, accepted subset `stoneC`. The cropped plates retain the wider scene and all raw source views separately.
 
+### Moat landings and the lifting bridge • pass 118
+
+**Keep the closed masonry and the timber spans. The water defences are still open for review.** Two of the 31 registered maps have wet castle defences. Operation Valhalla wraps the outer ward, the north range and the long southern path in one ring. Cold Iron has a four-sided moat and a separate stretch of sea. The canals, Paris quay, rail crossing, trenches and dry ditches use other builders.
+
+| Water defence | Measured runs | Failure seen in the control | Repair and result at 36 cm below datum |
+|---|---|---|---|
+| M21 | 25 outside segments, 3 along the outer ward | Faces pointed away from the water. The north wall cut across the diagonal pool. At the gates the coping hung above the bank. | Mitre the returns including the corner at (108, 10), close the bank to the toe, fit the three landings to the deck and add a foot to the five northern scarp runs. 9,935 misses in 10,394 probes fell to zero. |
+| E05 | Four sides of 64 m each | The landing split the southern bank. The drawbridge had no continuous underside. | Close the landing with stone returns and seat the lifting deck on its sill. 104 misses in 5,120 probes fell to zero. |
+
+The probes look from the water into the actual, front-facing triangles at 5 cm spacing. They test continuity at that elevation. They cannot establish swimmer clearance or prove an entire structure watertight. Follow the rim from above in the two circuit views, then compare the arrival views and the wall walk.
+
+**What the player sees**
+
+- Three fixed bridges have individually fitted boards and real soffits. Transverse boards, end grain and darker joints let a player see the span from the moat. The narrow western bridge used to draw two beams twice. Its new bearings sit on the bank. Keep the same measured decks for navigation.
+- Cold Iron now has twenty planks across the full 4.6 m span width. The hinge follows the actual 6.6 m crossing. The old lifting gear could miss the moving lug by half a metre. Instanced links now feed into both sockets from the moving eyes. In 150 moving intervals the control repeated 50 angles. The new deck moves every interval. The 82° lift still takes five seconds. Occupied deck cells, including their exposed half-cell ends and a passenger under drag, veto lifting. The moving bridge uses the original closure schedule.
+- Use the [Higgsfield study](materials/sources/waterworks.json) for the stone toe, oak and lifting gear. Damp a band of the existing stone at the waterline. The rough surface, cavity shade and ripple normals keep the bed and the masonry distinct. Low traces three scene-depth samples out to 22 m in the two sheltered moats. At shallow contact, taper the ripple and use the refracted bed when the ray misses. Retain the planar pass where available. Neither the sea nor the canal inherits the extended reach.
+- In the 490 × 90 crop beneath Cold Iron’s northwest bastion, count pixels with R > 140 and G > 120. Control 29,984, A 4,261, E 3,951, G 71, H 68, J 0. The bright line at this wall is gone. The reflection still breaks near the edge of the field, especially under the moving deck. The six raw crops in `trial118.jpg` show the change. Separately, bright rectangular leaves by the gate came from an extra colour conversion and a visible particle boundary. A tapered outline and a single conversion preserve the intended leaf tone.
+
+**Runtime comparison**
+
+On DGX 1 repeat six Low cameras per mission in Firefox, six rounds of 16 synchronized draws per version in both load orders. This yields 1,152 samples per mission and build. Average each camera's two medians, then take the median across cameras. E05 25.25 → 25.75 ms (39.6 → 38.8 fps equivalent), 459 → 465 draws, 1.36 → 1.42 million triangles including repeat passes and 248 → 249 MiB of textures. M21 42.125 → 41.5 ms (23.7 → 24.1), 1,092 → 1,094 draws, 3.91 → 3.96 million triangles, 315 MiB either way. Median paired costs +0.50 and +0.625 ms. These scores move with load order. The gate approach in E05 went from 26.5 to 29.5 ms and the northern channel in M21 from 48.5 to 51 ms. Readback is part of these figures. The movies advance the simulation at fixed intervals.
+
+Repeat the player approaches in Firefox Low in tactical, shoulder and first person. The six fixed poses per map give E05 23 → 26.5 ms (43.5 → 37.7 fps equivalent, +0 ms paired) and M21 43.5 → 44 ms (23.0 → 22.7 fps equivalent, +0.25 ms paired). See `first118.jpg` for the framing.
+
+High in Chromium with planar reflections measured E05 46.275 → 45.15 ms and M21 60.15 → 60.6 ms. The per-view median differences were 0 and +3.10 ms for full synchronized draws and +0.005 and +0.03 ms for GPU time. Texture memory went from 367 to 368 MiB and held at 528 MiB respectively. At 884 × 734 CSS pixels and DPR 2 on the same desktop GPU, Chromium Low measured 17.95 → 18.2 ms on E05 and 28.95 → 29.225 ms on M21. The foldable viewport tests layout and resolution. Actual phone performance is unknown.
+
+**Independent review of the running captures.** Rows follow the council rubric from photorealism to overall impact. Audio was unobserved. Gameplay here measures the legibility of the crossings.
+
+| Review | Scores | Strongest objection |
+|---|---|---|
+| Graphics | 5/6/6/5/6/6/6/5/—/6/7/6/4/6 | The reflection fragments at frame 73. Daylight shows beneath the turret cap in frame 162. |
+| Motion | 5/6.5/6/5.5/6/5.5/6/5.5/—/6/6/6.5/4.5/6 | The hoist starts and stops at constant speed. The tower pinch still needs a real swim. |
+| Direction | 6/7/6/6/6/6/6/6/—/6/6/7/5/6 | Compared with the study, the coping is regular and the wood has little runoff or wear. |
+
+**Still open.** The control and J agree on the grid. That includes a defect. At ground level 494 swimmable cell centres fall inside the nine decorative shafts, of which 205 also admit a walker. The battered feet extend farther. At the east half-round tower only about 0.52 m separates the stone and the opposite bank at the surface. The open water grille leaves about 10 cm above datum. The campaign route leaves the Marine in the meadow. A separate live movement probe puts him 65 cm inside the east tower. In E05 he crosses the raised leaf from (56.25, 99.25) to (56.25, 93.25) in 175 steps. See `valhalla-lights/routes-control119.jpg`. Check both paths again with corrected clearance. Also check the northeast drum, the turret roof gap, the other underside faces and the exposed upper walks.
+
+Local comparison in `graphics-proof/shadow-six-118-moat.html`. Movies `shadow-six-118-drawbridge.mp4` and `shadow-six-118-water.mp4` in the same folder. Controls in `valhalla-lights/wet0/`, accepted sequence in `wetJ/`, trials A–I, inspection data in `proof-118moat/`. Raw cameras and hot-path timings stay alongside the captures.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1632,6 +1670,8 @@ TREEGEN-STEER-20261229-0816 • Use [TreeGen Studio](https://github.com/SamG-Cod
 - Use the new Higgsfield face and costume studies across the 120 human entries. Follow the hat, skin, hair, clothing, hand and equipment registers through all distances. Ten nonhuman models have their own geometry.
 
 ### Credit ledger
+
+118 used one [waterworks study](materials/sources/waterworks.json) with Higgsfield `nano_banana_3` for the bank and hoist. 974.83 → 974.33 credits. The 2,257,547-byte reference stays out of the game download.
 
 87 reuses the [Higgsfield grip study](materials/sources/syringe-grip81.json) and the existing wool. The timestamped balance checks before and after both read 976.33 credits. No generation or spend.
 
@@ -1706,6 +1746,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Spy uniform | [Clothesline reference](materials/sources/linen.png) and [prompt](materials/sources/linen.json). Reuse the coat fibre source for the cloth atlas. | 0 | 975.33 |
 
 ### Shot rotation
+
+118 follows the Cold Iron keeper under the raised leaf, looks up from the Valhalla sluice, crosses all three fixed spans and compares both circuits from above. The playable control is Paris. Next follow the swimmer at both gates and around the nine drums. Then return to the Paris park tree and the guard posts.
 
 117 follows the Spy under the northern ledge, the gatehouse, the church glazing and a curved tower. Keep the daylight beneath the curtain caps and the northeast join in the next inspection.
 
