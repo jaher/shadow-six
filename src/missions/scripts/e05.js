@@ -263,8 +263,8 @@ export function e05Script(w, dir) {
     bridgeTick(w, dt);
     burnTick(w, dt, dir);
   });
-  if (w.scene && typeof e05Script.visuals === 'function') e05Script.visuals(w);
 }
 
-/** The fort's art alone (browser): built by Game as the load ends (sliced), found built by the script. */
+// Game.loadMission awaits this before the director's first tick. Scheduling it
+// again from the tick also builds a fort for every logic-only world with a scene.
 e05Script.visuals = (w) => runSliced(buildE05ArtG(w));

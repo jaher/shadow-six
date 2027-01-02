@@ -1,6 +1,7 @@
 // Stonework is made in one local frame per opening, +Z towards the street.
 // The base wall and dressed blocks share one surveyed, closed perimeter.
 // Both the cut and the insert sit on the DRAWN side of castleFaces().
+import { galleryLight } from './fort-gallery.js';
 import { aperture } from './castle-apertures.js';
 import { rng, seedOf } from './dressing.js';
 
@@ -343,6 +344,10 @@ function baffle({ B, P, R }, w, h, rise, back, skip = 0) {
 }
 
 function dress(G, pos, n, y, w, h, opts) {
+  if (opts.gallery) {
+    const edge = contour(w, h);
+    return galleryLight(workshop(G, pos, n, y, edge(0), 0.54, 0.14), edge, opts.glazed);
+  }
   if (opts.loop) return loop(G, pos, n, y, w, h, opts);
   const {
     rise = 0,

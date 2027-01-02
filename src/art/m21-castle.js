@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { course, dressLoad } from './defensive-loads.js';
 import { breachedHall, breachedLodge } from './m21-breach.js';
+import { lineGallery } from './fort-gallery.js';
 import { light, pairedLight, radialLight } from './castle-lights.js';
 import { Geo, segFrame, segBox, localFrame, archHead, archY, portcullis, wallLantern, hipRoof, flatPoly, bartizan, CASTLE_SETS, castleFaces } from './castle-kit.js';
 import { seedKey } from '../core/mission-ids.js';
@@ -283,9 +284,10 @@ export function roundTower(G, o) {
   }
   G.cyl('dressed', x, top - 0.12, z, r + 0.5, r + 0.5, 0.14, seg, 1.02);
   G.cyl('ashlar', x, top, z, r + 0.45, r + 0.45, 1.75, seg, 0.98, { caps: castleFaces() });
+  if (castleFaces()) lineGallery(G, x, z, r + 0.45, top, face, false, o.glazed);
   for (let k = 0; k < 6; k++) {
     const a = face + (k - 2.5) * 0.62;
-    if (castleFaces()) radialLight(G,x,z,r+.45,a,top+.675,.42,.55,{loop:true,foot:.096});
+    if (castleFaces()) radialLight(G, x, z, r + 0.45, a, top + 0.675, 0.42, 0.55, { gallery: true, glazed: o.glazed });
     else G.box('iron', x + Math.cos(a) * (r + 0.47), top + 0.95, z + Math.sin(a) * (r + 0.47), 0.04, 0.55, 0.42, a + Math.PI / 2, 0.1);
   }
   coneRoof(G, x, z, top + 1.75, r + 0.75, (r + 0.75) * (o.cone ?? 2.3), { face, seg, lucarne: r > 2.4, vane: o.vane !== false });
@@ -335,8 +337,9 @@ export function dTower(G, F, u, r, o = {}) {
   // step-out is now +0.15 m; the eave band, the gallery flanks and the little windows move in with it.)
   G.cyl('ashlar', cx, top, cz, r + 0.15, r + 0.15, 1.75, seg, 0.98, { caps: false, a0, arc });
   for (const s of [-1, 1]) segBox(G, 'ashlar', F, u + s * (r + 0.15) - (s > 0 ? 0.5 : 0), u + s * (r + 0.15) + (s > 0 ? 0 : 0.5), back, half, top, top + 1.75, 0.98);
+  if (castleFaces()) lineGallery(G, cx, cz, r + 0.15, top, face, true);
   for (let k = 0; k < 3; k++) { const a = face + (k - 1) * 0.7;
-    if (castleFaces()) radialLight(G,cx,cz,r+.15,a,top+.675,.42,.55,{loop:true,foot:.096});
+    if (castleFaces()) radialLight(G, cx, cz, r + 0.15, a, top + 0.675, 0.42, 0.55, { gallery: true });
     else G.box('iron', cx + Math.cos(a) * (r + 0.17), top + 0.95, cz + Math.sin(a) * (r + 0.17), 0.04, 0.55, 0.42, a + Math.PI / 2, 0.1); }
   // the roof: a half cone on the round and a hipped back to the wall line
   const yE = top + 1.75, rr = r + 0.75, h = rr * (o.cone ?? 2.0);
@@ -1000,7 +1003,7 @@ export function buildKeep(o) {
     slit(G, Ex, -53.2, y0 + 3.2, 1.2);
   }
   // ---- the round SW tower: from the moat's bed to its gallery over the hall's eaves, a tall slate cone
-  roundTower(G, { x: tx, z: tz, r: tr, y0: BED_Y, top: yHall + 3.6, face: Math.PI * 0.8, cone: 2.6, legacyLoops: o.legacyLoops });
+  roundTower(G, { x: tx, z: tz, r: tr, y0: BED_Y, top: yHall + 3.6, face: Math.PI * 0.8, cone: 2.6, glazed: true, legacyLoops: o.legacyLoops });
   // (castle-kit FACES, user 2026-12-06 "I still see through the Valhalla towers when looking from behind": the donjon's
   // and the hall's bodies are open boxes (their prisms have no top) under roofs that stand back from the walls — the
   // pyramid 1 m in behind the machicolated parapet, the saddle 0.4-0.55 m in — and between wall and roof one looked down

@@ -18,7 +18,7 @@ import { registerHdTexture } from '../engine/hd-textures.js';
 import { windowParts } from './castle-apertures.js';
 import { light, radialLight } from './castle-lights.js';
 import { weatherTrim } from './fort-trim.js';
-import { oldGlass } from './fort-glass.js';
+import { oldGlass, crownGlass } from './fort-glass.js';
 import { creaseNormals } from './round-roofs.js';
 
 const HAS_DOM = typeof document !== 'undefined';
@@ -101,6 +101,7 @@ export function castleMaterial(name, reveal = false, shadowSide = null) {
 }
 
 function makeCastleMaterial(name, set, reveal) {
+  if (name === 'roundels') return crownGlass(tex);
   if (name === 'leaded') return oldGlass(tex);
   const [file, tint, flat, , nrm, metalness, roughness = 1] = set;
   let m;
@@ -238,7 +239,7 @@ export class Geo {
         const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
         const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
         const ov = A.uv[i];
-        if (mat === 'leaded' || i >= A.glassFrom) {
+        if (mat === 'leaded' || mat === 'roundels' || i >= A.glassFrom) {
           uv[i*2] = ov[0]; uv[i*2+1] = ov[1];
           col[i*3] = ov[2]; col[i*3+1] = ov[3]; col[i*3+2] = ov[4];
           continue;
@@ -293,7 +294,7 @@ export class Geo {
       }
       const m = new THREE.Mesh(geo, material);
       m.name = `${name}:${mat}`;
-      m.castShadow = shadow; m.receiveShadow = true;
+      m.castShadow = shadow && mat !== 'roundels'; m.receiveShadow = true;
       g.add(m);
     }
     return g;

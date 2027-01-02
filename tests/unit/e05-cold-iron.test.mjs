@@ -88,6 +88,26 @@ test('e05 registers in LIGHTS OUT slot 5 and validates on Easy (30 men) and Hard
   assert.equal(headlessMission('e05', { difficulty: 'easy' }).world.enemies.length, 30, 'Easy: 30 men');
 });
 
+test('e05 first tick leaves fort construction to the awaited visual load', async () => {
+  // Logic-only worlds have a THREE.Scene too. A stray runSliced here leaves
+  // an entire fort in the task queue after the simulation has ended.
+  const sim = e05('hard');
+  assert.ok(sim.w._e05, 'the director installed the mission');
+  assert.ok(sim.w.scene);
+  assert.equal(sim.w._e05Visuals, undefined, 'no pending or completed visual build');
+  assert.equal(sim.w.scene.getObjectByName('e05:art'), undefined);
+
+  // Game.loadMission awaits the visual hook before ticking the director.
+  const drawn = headlessMission('e05', { difficulty: 'hard' });
+  const { scene } = drawn.world;
+  await drawn.mission.script.visuals(drawn.world);
+  const root = scene.getObjectByName('e05:art');
+  assert.ok(root?.children.length > 0, 'the completed hook attached the fort');
+  wrap(drawn).run(0.1);
+  assert.ok(drawn.world._e05);
+  assert.deepEqual(scene.children.filter(c => c.name === 'e05:art'), [root]);
+});
+
 test('e05 Hard tightening (design §12): the black coats look into the yard 15 s at each corner, the puppet halts 6 s, r_w glances in at his south end', () => {
   const route = (diff, id) => headlessMission('e05', { difficulty: diff }).world.enemies.find((e) => (e.tag ?? e.id) === id).route;
   const waits = (r) => r.filter((p) => p.wait > 0).map((p) => p.wait);

@@ -132,6 +132,29 @@ function cutPart(src, cuts) {
   return out;
 }
 
+// In the keep, the rear gable and roof continue into the adjoining
+// drum. Trim only their buried portions before fitting the interior.
+// The tangent polygon is inset within the outer skin on every side.
+export function clearGallery(G, x, z, r, floor, ceiling) {
+  const lo = [x - r, floor, z - r],
+    hi = [x + r, ceiling, z + r];
+  const planes = [
+    [0, 1, 0, -floor],
+    [0, -1, 0, ceiling],
+  ];
+  const steps = 24;
+  for (let i = 0; i < steps; i++) {
+    const a = (Math.PI * 2 * i) / steps,
+      u = Math.cos(a),
+      v = Math.sin(a);
+    planes.push([u, 0, v, r * Math.cos(Math.PI / steps) - u * x - v * z]);
+  }
+  for (const mat of ['ashlar', 'slate']) {
+    const part = G.parts.get(mat);
+    if (part) G.parts.set(mat, cutPart(part, [{ lo, hi, planes }]));
+  }
+}
+
 export function windowParts(G) {
   const job = openings.get(G);
   if (!job) return G.parts;

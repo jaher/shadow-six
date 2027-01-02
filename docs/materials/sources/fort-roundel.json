@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-02",
+  "job": "3ae91704-3eb2-4eda-9e4f-6be933509b47",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "fort-roundel.png",
+  "prompt": "Two photographs side by side on one conservation reference sheet, no captions or borders. The same cold grey ashlar of a gently curved keep in an inhabited south German castle in March 1945. Close inspection of two DIFFERENT original small rectangular windows, both only 42 cm wide by 55 cm high set deep between chunky hand-hewn and battered granite jambs. LEFT view almost front-on at eye level, a weathered oak casement fitted with six handmade forest-glass roundels two across three high, pale grey lead cames following the individual discs and small leaded diamond infills where they meet, two delicate iron saddle bars with ties. Irregular clear crown glass, small pontil bullions, muted reflections of stone and an overcast sky, a glimpse of dark aged timber beyond. RIGHT view, low oblique angle, an unglazed military lookout in the curved wall. Look obliquely into the deep splayed stone reveal, show a partly slid-open dark oak shutter with hand forged iron strap, small pins and hinges, small splintered bevelled sill with run-off stains, indirect pale daylight bounced from a dusty timber floor behind the opening. Quiet restrained colour. Precise photoreal tactile cold indirect morning light, fine sharp contact shadows in joints in both. No modern iron grille, no painted stained glass, no neon or electric light, no text or watermarks, no people, no romantic landscape.",
+  "usage": "Reference for the tower and HQ gallery only. Study the timber shutter, daylight on the stone and six-pane assembly. The generated roundels all have the same dark centre. Vary the glass depth and centres with the view and keep the corner lights. Do not bake the study reflections. No photograph or study is sampled by the renderer.",
+  "bytes": 2405006,
+  "sha256": "ed6c3d7cf964b293391ab90393238cae6b139d9957a7faa02e09e947fb2167d1"
+}

@@ -1501,6 +1501,47 @@ These are frame costs with readback. Browser presentation, gameplay frame pacing
 
 All three reviewers retained their scores after trimming the route clear of the climber. The arc against fog at T490 is faint. The fighting galleries and HQ share 42 dark shutter-sized recesses. Treat those next, separately from the taller cross-shaped firing slots.
 
+### The tower galleries • pass 115
+
+**Improved, open.** The 36 watch ports and six headquarters windows shared a small aperture in pass 112. An inspection from the upper storey revealed a second problem. There was no floor or wall behind the shutter. From inside the tower the camera saw the back of a detached plate. The galleries remain closed to the player.
+
+1. Check the [Nuremberg mantlets in figure 19](https://fr.wikisource.org/wiki/Dictionnaire_raisonn%C3%A9_de_l%E2%80%99architecture_fran%C3%A7aise_du_XIe_au_XVIe_si%C3%A8cle/Cr%C3%A9neau) for an iron pivot under cover and the [RDK survey of crown glass](https://www.rdklabor.de/wiki/Butzenscheibe) for roundels and glazed offcuts. The [Higgsfield reference](materials/sources/fort-roundel.png) guided wear and daylight. [Prompt and receipt](materials/sources/fort-roundel.json) record 975.33 credits before and after. Cost 0. The study is 2,405,006 bytes in documentation only.
+2. Keep each 420 × 550 mm opening on its radial axis. Cut the inner lining with the outer wall, 362 mm apart. Add floorboards, a ceiling, lateral timber screens and a circular stair wall. Turn the oak up under the lintel. Seat a closed leaf on its stops and pin the stay of a raised leaf to its strap and shoe. These are fixed installations.
+3. Recess 133 mm panes 220 mm into the headquarters. Keep the sky behind the lead and the far hillside visible through the glass. Reject A’s white band across the bars. A render-order change failed in isolation. Depth writing fixed the band. B’s highlights looked like targets. C revealed a gable and roof inside H03 and H05. Trim only the buried part and check the view to a folded curtain at three points across every pane assembly.
+4. Reject D’s vertical join, E’s stripes and the sharp reflections in F and G. The smaller rotated sample crossed unlike edges of a dirt scan. Reflect its coordinates inside the image and fold its original gradients with it. Vary the slope of each pane, soften the pontil scar and average the lead when its width falls below a pixel. Reflections use the existing environment probe. No extra reflected scene, night variant or lamp in the daylit gallery.
+5. H exposed a repeated torn label at T04, T13, T16 and T18. Cut the whole length above it on the source oak, including normal and roughness. Reduce indirect light on the stair in I. T20 reads deeper. In T22 the stay hides behind the raised timber in the reverse view. The pin and shoe are visible from the outer cheek.
+6. Inspect the frame wire, UV checks, base colour, normal and roughness alongside the shaded pass. On DGX1 Low the scans use BC7 and 8× anisotropy. Base colour is sRGB and data is linear. Oak and iron have 512-pixel maps with ten mip levels. Dressed stone has 256 with nine. The rough glass uses a 128-pixel scan with eight levels plus a procedural millimetre pattern. Base density is 3.2 px/cm along the board, 2.53 across it, 5.12 on iron and 1.28 on dressed stone. These scans alone fall short of the 10–15 target.
+7. Exercise the playable Spy camera from the ground, rampart and court. Inspect the sealed rooms in both directions separately. Compare all 42 exterior positions and the original projected cameras even where a roof crops out the window. The centred tactical views include the gallery. Hold all solids and patrol routes fixed.
+8. Time 10 fixed Chromium Low views in alternating order. Six blocks per camera, 16 measured renders per block per build. Across camera medians, readback cost went from 14.13 to 14.03 ms, draws 358 to 361 and triangles 2,055,449 to 2,105,445. Both used 315 MiB at the median. Median of the paired GPU differences was +0.13 ms across 480 valid GPU queries per build. T18 front took 1.8 ms longer and T20 sight took 2.15 ms longer including readback. Keep both in view during the wall repair.
+
+| Separate DGX1 captures | Before median / p90 ms | I median / p90 ms | Peak texture MiB, both |
+|---|---|---|---|
+| Firefox Low, 315 samples | 17 / 24 | 18 / 25 | 315.98 |
+| Firefox adjacent repeat of control, same revision | 18 / 27 | 18 / 25 | 315.98 |
+| Firefox second run, I first and control second, 315 samples | 16 / 24 | 18 / 26 | 315.98 |
+| Chromium Low at Fold width, 96 samples | 12.50 / 24.2 | 10.6 / 19.5 | 309.80 |
+| Chromium High, 72 samples | 31.2 / 41.9 | 22.4 / 31.1 | 529.53 |
+
+Median and p90 include a pixel readback on a stationary scene. The alternate order test isolates the builds more closely than the independent loads. The latter do not establish a speedup. Fold used a simulated viewport on the workstation. Firefox time to mission varied from 20.88 to 25.23 s on the control compared to 25.21–25.56 s in I. Check the extra 1–2 ms in Firefox again after the next change.
+
+The damage check uses six cameras and one staged hit on the headquarters. The glass mesh has 36 visible vertices while intact and zero at the instant of the hit and after 0.2, 1, 5 and 12 seconds. The 42-window ray sweep excludes the translucent weather layer from solids. Including that layer intersects 351 rays across T07, T11, T12, T14 and T23. Switching off the weather layer confirms a faint streak in T07. See `ghost.jpg`.
+
+**Cold Iron.** After the first-tick fix, both browsers kept the original fort with 42 children. All 108 camera pairs at 1.50 s on Low have identical JPEGs, draws and triangles. Across the timed views Firefox took 24 → 21 ms and Chromium 19.7 → 19.6 ms including readback. The second set of windows in this check remains visually unchanged. See `first-tick115.jpg`, `proof-115/cold-iron.csv` and `proof-115-fort/compare.csv`.
+
+**Shadow review.** At the largest full-frame change in the H04 sweep, the left wall and the leaded light darken in one step on both versions. The mean change in reduced luminance is 17.83 before and 17.86 after on a scale of 255. See `shade115.jpg` at frames 32 to 34. The camera is at 30.55 m. The shadow fit assumes a 16 m column. Reprojecting H04 into the fitted shadow volume gives margins of −1.80, +0.05 and +1.82 m. The three reviewers flagged insufficient coverage, also a risk on the parapet. This calculation uses a short focus on a recorded camera and samples window centres. It cannot establish a visible jump in the Spy’s play view. Inspect live matrices, corner coverage, nearby contact shadows and the illumination on the same patch of masonry on both passes. Keep this defect open alongside the wall seam.
+
+Scores follow the 14 criteria in AGENTS order. A dash means no grade. The three reviewers saw the captures and timing logs independently. The panel still sees crisp sill edges, coarse stair masonry, dark stays and six overly regular glass centres. An old vertical texture seam remains on the curved wall right of T18, at about x = 1188 in the 1536-pixel front view. Check T04 too. The surrounding masonry needs a continuous unwrap.
+
+| Review | Graphics | Motion | Direction |
+|---|---|---|---|
+| Control | 3/4/4/3/4/—/—/—/—/3/5/4/5/3 | 3.5/4/4/3.5/4/—/—/3/—/4/5/4.5/5/4 | 4/5/5/4/5/—/—/—/—/5/6/5/5/5 |
+| A | 5/6/4/5/6/—/—/—/—/5/—/6/—/5 | 4.5/5.5/4.5/4.5/5.5/—/—/5/—/5/—/5.5/—/5 | 5/6/5/5/6/—/—/—/—/6/—/6/—/6 |
+| C | 5/6/5/5/6/—/—/—/—/5/—/6/—/5 | 5/6/5/5/6/—/—/6/—/5.5/—/6/—/5.5 | 5/6/5/6/6/—/—/—/—/6/—/6/—/6 |
+| H | 6/7/6/6/7/—/—/—/—/6/—/7/7/6 | 5/6/5.5/5.5/6/—/—/6.5/—/6/—/6/5.5/6 | 5/6/6/6/6/—/—/—/—/6/6/6/5/6 |
+| I | 6/7/6/6/7/—/—/—/—/6/—/7/7/6 | 5/6/5.5/6/6/—/—/6.5/—/6/—/6/6/6 | 5/6/6/6/6/—/—/—/—/6/—/6/6/6 |
+
+The local survey folder is `graphics-proof/valhalla-lights`. Keep the failed trials alongside `loopholes` and `settled`. See `gallery-study.jpg`, `full42.jpg`, `raking-light.jpg`, `borrowed-wood.jpg`, `damage115.jpg` and `proof-115/`. The contact sheet `roundup115.jpg` includes three unmodified controls from the other strongholds. On E05 the raised black panel on the radio casemate remains open, on E01 the dark glass behind flat shutters, and on M06 the diagonal wall across a barred opening. The controls in `before/cr` and `pane/cr` match byte for byte across 60, 72 and 36 JPEGs respectively. They are separate loads hours apart. Their times also moved, from 7.7 to 10.6 ms, 5.9 to 7.9 ms and 7.8 to 15.3 ms respectively, with identical draw and triangle counts. Use adjacent alternating tests for cost comparisons.
+
 ### Open field reviews • 29 December
 
 Run the [council loop](../AGENTS.md#overnight-hyperrealism-council-loop) on actual game footage. Capture the same frame in isolation and in play, then repeat from shoulder height, at tactical zoom and with a narrow viewport. Check every affected map against the [mission inventory](graphics-coverage.md). An existing material or a test scene does not close a class.
@@ -1604,6 +1645,8 @@ Billing is per source, shared across all rows that use it. The first tile and ef
 | Spy uniform | [Clothesline reference](materials/sources/linen.png) and [prompt](materials/sources/linen.json). Reuse the coat fibre source for the cloth atlas. | 0 | 975.33 |
 
 ### Shot rotation
+
+115 compares the upper watch shutters, crown glass, Spy approach and demolition in M21. E05, E01 and M06 share the four-mission contact sheet. Next follow the masonry joints on the tower curve, T07’s floating stain and the light at H01.
 
 106 checks the folded boat, shoulder support and carrying loop on M02 and M04, the M03 bank and swim, M13 Fold and M19. Next compare interior views in moving vehicles, including the driver's sightline and the hands.
 
