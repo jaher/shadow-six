@@ -97,12 +97,22 @@ export function walkFromKeys(input, dt, shoulder) {
     if (!grid.walkableAt(startX, startZ, opts)) return release(input);
   }
   const origin = grid.cell ? clearOfWalls(grid, startX, startZ, undefined, undefined, GOAL_CLEARANCE) : unit;
+  // A clear line for the feet can still take a crawler's shoulders too
+  // close to a prop (M20). Preview the ordinary route so a shorter stride
+  // can win on this tick. On a crossing the order plans from its landing.
+  const preview = unit.planFrom && !unit.currentAction && !unit._ladder &&
+    !unit._climb && !unit.path?.[unit.pathIndex]?.link;
   for (let i = 5; i >= 2; --i) {
     const tx = origin.x + i*.16*dx, tz = origin.z + i*.16*dz;
     if (!grid.walkableAt(tx, tz, opts) || grid.walkableLine?.(startX, startZ, tx, tz, opts) === false) continue;
     if (grid.cell) {
       const goal = clearOfWalls(grid, tx, tz, undefined, undefined, GOAL_CLEARANCE);
       if (goal.x !== tx || goal.z !== tz) continue;
+    }
+    if (preview) {
+      const path = unit.planFrom(unit.track.x, unit.track.z, tx, tz);
+      if (!path || diverts(unit, path.at(-1), dx, dz) ||
+          (path.length > 2 && diverts(unit, path[1], dx, dz))) continue;
     }
     const previous = unit.moveTarget;
     input.orderMove(tx, tz, false, true);

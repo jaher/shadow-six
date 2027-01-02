@@ -67,6 +67,24 @@ const PLAY_OUT = new Set(['throw_stone', 'throw_tonino', 'throw_lark', 'throw_la
 const PLAY_OUT_WAITS = /^(idle|look_around|crouch_idle)$/;
 /** The Spy's pending orders whose action blends in from the last pose shown (art/spy-actions.js). */
 const PRE_POSE = new Set(['syringe', 'use']);
+
+// A resting No. 4 lies across the Sniper's front. Check the *unturned*
+// butt in his drawn frame. Sampling last frame's gun would toggle the
+// hold every time he made room. Soldiers on a different floor don't count.
+function guardStock(u, root, yaw) {
+  if (!u?.world?.commandos || u.stance !== 'crawl') return 0;
+  const s = Math.sin(yaw), c = Math.cos(yaw);
+  const x = root.x - .85 * c + .54 * s, z = root.z + .85 * s + .54 * c;
+  let pressure = 0;
+  for (const peer of u.world.commandos) {
+    if (peer === u || !peer.alive || peer.hidden || peer.vehicle || Math.abs(peer.y - u.y) > .55) continue;
+    const pos = peer.model?.root?.position || peer;
+    const r = peer.stance === 'crawl' || peer.downed ? .57 : .24;
+    pressure = Math.max(pressure, 1 - MathUtils.smoothstep(Math.hypot(pos.x - x, pos.z - z), r, r + .44));
+  }
+  return pressure;
+}
+
 /** s: a lying ragdoll's takeover eases the pose on screen (end of the fall, of a put-down) into the ragdoll's — as
  *  long as the kits cross-fade die → dead. */
 function liftBlend(t, a, b) { const w = Math.min(1, Math.max(0, (t - a) / (b - a))); return w*w*(3-2*w); }
@@ -589,6 +607,10 @@ export class UnitModel {
   // before the target can fall or move. Recoil starts on the frame after the shot.
   _aimRifle(dt) {
     const h = this.real.inner, u = this.unit, target = u?.currentActionTarget;
+    const room = guardStock(u, this.root.position, this._pg?.visYaw ?? this.root.rotation.y);
+    // A teammate standing up changes the space needed in one tick.
+    const tucked = MathUtils.damp(h.guardStock ?? room, room, 18, dt);
+    h.guardStock = tucked < .0001 ? 0 : tucked;
     const kneel = this.clip === 'kneel_shoot';
     // Just the render rig. Let the arms and head start the same draw
     // while the camera is still behind the sling. A prone soldier
@@ -937,7 +959,7 @@ export class UnitModel {
     // a stance transition on a flight: neither _prone (excludes transitions) nor stairGait (locomotion only) owns
     // the body - the transition ground guard keeps the pelvis out of the treads (see _trGuard)
     if (R.inner && !this.dog) stepped = this._trGuard(tst) || stepped;
-    if (R.inner && !this.dog && !tst && (this._lc || u?._ladder || u?._climb)) stepped = ladderClimb(this, dt, this._guard) || stepped;
+    if (R.inner && !this.dog && !tst && (this._lc || u?._ladder || u?._climb || this._lEnd?.landing)) stepped = ladderClimb(this, dt, this._guard) || stepped;
     // on a stair, his arms inside its rails (art/rail-arms.js)
     if (R.inner && !this.dog && !tst && !this._rdLast && u?.world?.grid?.flights?.size) stepped = railArms(this, this._guard) || stepped;
     // the Marine swimming / diving: the procedural water poses (art/swim-pose.js)
@@ -1105,7 +1127,9 @@ export class UnitModel {
     if (laid) st.visYaw = this.root.rotation.y + laid;
     const settling = u?.downed && (laid || st.laid) && (this.clip === 'downed_idle' || this.clip === 'downed_crawl' || this.clip === 'revive_receive');
     st.laid = !!settling;
-    const prone = (settling || PRONE_CLIP.test(this.clip || '')) && !this._tr && !TR_CLIP.test(inner._clipName || inner.animClip || '');
+    // An elevated grating can be shorter than the body. Use its own
+    // landing pose instead of tilting down to the ground below it.
+    const prone = !this._lEnd?.landing && !this._lc?.F?.landing && (settling || PRONE_CLIP.test(this.clip || '')) && !this._tr && !TR_CLIP.test(inner._clipName || inner.animClip || '');
     // (not lying: the shown heading is the sim's — a stale one from the last time he lay down would make the next
     // lie-down start turned that way: b00 Green Beret lying down with his legs in a wagon)
     if (!prone && !st.active) { st.visYaw = null; return false; }

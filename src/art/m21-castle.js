@@ -17,6 +17,7 @@
  */
 import * as THREE from 'three';
 import { course, dressLoad } from './defensive-loads.js';
+import { breachedHall, breachedLodge } from './m21-breach.js';
 import { light, pairedLight, radialLight } from './castle-lights.js';
 import { Geo, segFrame, segBox, localFrame, archHead, archY, portcullis, wallLantern, hipRoof, flatPoly, bartizan, CASTLE_SETS, castleFaces } from './castle-kit.js';
 import { seedKey } from '../core/mission-ids.js';
@@ -763,14 +764,16 @@ function squareWin(G, Ff, u, y, s = 0.75) {
 }
 /** Corbelled machicolation + crenellated parapet along face Ff from u0 to u1, its walk at y (as castle-kit's). */
 function machParapet(G, Ff, u0, u1, y, R = Math.random, { crenels = [] } = {}) {
-  for (let u = u0 + 0.35; u < u1 - 0.2; u += 0.8) segBox(G, 'dressed', Ff, u - 0.15, u + 0.15, 0, 0.55, y - 1.0, y - 0.05, 0.95, { taperOut: -0.35 });
-  segBox(G, 'dressed', Ff, u0, u1, -0.05, 0.6, y - 0.12, y, 1.02);
+  for (let u = u0 + 0.35; u < u1 - 0.2; u += 0.8) segBox(G, 'dressed', Ff, u - 0.15, u + 0.15, 0, 0.55, y - 1.0, y - 0.05, 0.95, { taperOut: -0.35, bottom: castleFaces() });
+  // Only the stone itself has a soffit. Leave the bays between corbels open.
+  const lip = { bottom: castleFaces() };
+  segBox(G, 'dressed', Ff, u0, u1, -0.05, 0.6, y - 0.12, y, 1.02, lip);
   segBox(G, 'ashlar', Ff, u0, u1, 0.05, 0.6, y, y + 1.05, 0.97);
-  segBox(G, 'dressed', Ff, u0, u1, 0.0, 0.65, y + 1.05, y + 1.15, 1.05);
+  segBox(G, 'dressed', Ff, u0, u1, 0.0, 0.65, y + 1.05, y + 1.15, 1.05, lip);
   for (let u = u0 + 0.1; u + 1.15 < u1 + 0.01; u += 1.9) {
     if (crenels.some(([a, b]) => u < b && u + 1.15 > a)) continue;
     segBox(G, 'ashlar', Ff, u, u + 1.15, 0.05, 0.6, y + 1.15, y + 1.95, 0.93 + R() * 0.1);
-    segBox(G, 'dressed', Ff, u - 0.03, u + 1.18, 0.0, 0.65, y + 1.95, y + 2.05, 1.04);
+    segBox(G, 'dressed', Ff, u - 0.03, u + 1.18, 0.0, 0.65, y + 1.95, y + 2.05, 1.04, lip);
   }
 }
 /** A pointed-arched portal on face Ff at u: dark doorway, oak leaves, voussoirs, hood, steps out to `steps` m. */
@@ -831,14 +834,19 @@ export function buildKeep(o) {
     segBox(G, 'rubble', Ff, ua, ub, -0.02, 0.012, y0 - 0.4, y0 + 0.55, 0.9);
     segBox(G, 'dressed', Ff, ua, ub, -0.02, 0.015, y0 + 0.5, y0 + 0.66, 1.03);
   }
-  for (const yy of [y0 + 4.6, y0 + 9.4]) segBox(G, 'dressed', wallF('S', z1), x0, xm, -0.02, 0.12, yy, yy + 0.16, 1.04);
-  for (const yy of [y0 + 4.6, y0 + 9.4, y0 + 14.4]) for (const [side, c, ua, ub] of [['W', x0, z0, z1], ['E', xm, -zh, -z0], ['N', z0, -xm, -x0]]) segBox(G, 'dressed', wallF(side, c), ua, ub, -0.02, 0.12, yy, yy + 0.16, 1.04);
+  for (const yy of [y0 + 4.6, y0 + 9.4]) segBox(G, 'dressed', wallF('S', z1), x0, xm, -0.02, 0.12, yy, yy + 0.16, 1.04, { bottom: castleFaces() });
+  for (const yy of [y0 + 4.6, y0 + 9.4, y0 + 14.4]) for (const [side, c, ua, ub] of [['W', x0, z0, z1], ['E', xm, -zh, -z0], ['N', z0, -xm, -x0]]) segBox(G, 'dressed', wallF(side, c), ua, ub, -0.02, 0.12, yy, yy + 0.16, 1.04, { bottom: castleFaces() });
   // quoins: alternating long and short dressed stones at the donjon's and the hall's outer corners
   for (const [qx, qz] of [[x0, z0], [xm, z0], [xm, zh], [x1, z1], [x1, z0]]) {
     const top = qz === z0 && qx !== x1 ? yDon : qx === x1 ? yE : yHall;
     for (let yy = y0 + 2.1, k = 0; yy < top - 0.3; yy += 0.42, k++) {
       const l = k % 2 ? 0.55 : 0.95;
-      G.box('dressed', qx, yy + 0.2, qz, (k % 2 ? l : 0.36) + 0.06, 0.4, (k % 2 ? 0.36 : l) + 0.06, 0, 1.02 + R() * 0.04);
+      const dx = (k % 2 ? l : .36) + .06, dz = (k % 2 ? .36 : l) + .06;
+      // Bond the tails into both courses. Centring each stone on
+      // the outside corner left half a metre of unbacked masonry.
+      const x = qx + (castleFaces() ? (qx === x0 ? 1 : -1) * (dx / 2 - .062) : 0);
+      const z = qz + (castleFaces() ? (qz === z0 ? 1 : -1) * (dz / 2 - .062) : 0);
+      G.box('dressed', x, yy + .2, z, dx, .4, dz, 0, 1.02 + R() * .04, 0, { bottom: castleFaces() });
     }
   }
   // ---- the hall range's S face: the portal, three gothic two-light windows on the hall floor, loops and squares
@@ -964,6 +972,19 @@ export function buildKeep(o) {
     flatPoly(G, 'flags', [[xm, z0], [x1, z0], [x1, z1], [xm, z1]], top - 0.02, 1);
     const cren = o.crenels ?? [[24.55, 25.65]];
     const wallRun = (Ff, ua, ub, crenels = []) => {
+      if (castleFaces()) {
+        // The return runs under the nose only. The two courses
+        // turn the same corner and their tails overlap inside the wall.
+        const lip = (mat, left, right, y) => {
+          fan(G, mat, [fP(Ff,ua,left,y), fP(Ff,ub,left,y), fP(Ff,ub,right,y), fP(Ff,ua,right,y)], [0,-1,0], .87);
+        };
+        lip('ashlar',0,.08,top);
+        lip('dressed',.08,.12,top+1.05);
+        const start = ua + (Ff === Ex && ua === -z1 ? .5 : 0);
+        const end = ub - (Ff === Ex && ub === -z0 ? .5 : 0);
+        fan(G,'dressed',[fP(Ff,start,-.5,top+1.05),fP(Ff,end,-.5,top+1.05),
+          fP(Ff,end,-.45,top+1.05),fP(Ff,start,-.45,top+1.05)], [0,-1,0],.8);
+      }
       segBox(G, 'ashlar', Ff, ua, ub, -0.45, 0.08, top, top + 1.05, 0.97);
       segBox(G, 'dressed', Ff, ua, ub, -0.5, 0.12, top + 1.05, top + 1.15, 1.04);
       for (let u = ua + 0.2; u + 1.0 < ub - 0.1; u += 1.75) {
@@ -1008,6 +1029,7 @@ export function buildKeepRuin(o) {
   const [tx, tz, tr] = o.tower ?? [5.9, 59.6, 2.8];
   segBox(G, 'rubble', wallF('W', x0), z0, z1, -0.02, 0.5, BED_Y, 3.0, 0.75, { taperOut: 0.45 });
   segBox(G, 'ashlar', wallF('W', x0), z0, z1, -0.02, 0.5, 2.9, y0 - 0.4, 0.8);
+  if (castleFaces()) return breachedHall(G, o, BED_Y);
   /** A wall (thickness 0.9) along a face from ua to ub, its top a jagged line between lo and hi. */
   const stump = (side, c, ua, ub, lo, hi) => {
     const Ff = wallF(side, c);
@@ -1069,7 +1091,7 @@ export function saddle(G, F, u0, u1, w0, w1, ye, yr, mat = 'tiles', { oh = 0.45,
     // barge boards along the gables' raking edges
     for (const u of [ua + 0.02, ub - 0.02]) for (const [wA, wB] of [[wa, wm], [wb, wm]]) beam(G, 'oak', P(u, wA, yeo + 0.02), P(u, wB, yr + 0.06), 0.1, 0.24, 0.7);
   }
-  if (cap) segBox(G, cap, F, ua + hu, ub - hu, wm - 0.13, wm + 0.13, yr - 0.06, yr + 0.1, 0.8);
+  if (cap) segBox(G, cap, F, ua + hu, ub - hu, wm - 0.13, wm + 0.13, yr - 0.06, yr + 0.1, 0.8, { bottom: castleFaces() });
 }
 
 /** Timber framing (Fachwerk) on a wall face: sill and head beams, posts every ~1.2 m, braces, a rail at mid height. */
@@ -1307,6 +1329,7 @@ export function buildGuardRuin(m) {
   const s = (m.structures || []).find((q) => q.id === 'bk_s');
   const G = new Geo('bk_s:ruin'), R = G.R;
   if (!s) return G.build('m21:bk_s:ruin');
+  if (castleFaces()) return breachedLodge(s, BAILEY_PLAN.bk_s);
   const p = BAILEY_PLAN.bk_s, F = localFrame(s.x, s.z, s.rot ?? 0);
   for (const [ua, ub, wa, wb] of [[p.u0, p.u1, p.w0, p.w0 + 0.5], [p.u0, p.u1, p.w1 - 0.5, p.w1], [p.u0, p.u0 + 0.5, p.w0, p.w1], [p.u1 - 0.5, p.u1, p.w0, p.w1]]) {
     for (let u = ua; u < ub - 1e-3; u += 0.8) segBox(G, 'ashlar', F, u, Math.min(ub, u + 0.8), wa, wb, -0.1, 0.6 + R() * 1.6, 0.45 + R() * 0.2);

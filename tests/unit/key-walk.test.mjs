@@ -2,7 +2,9 @@ import { assert, test, near } from './lib.mjs';
 import { makeSim } from './abilsim.mjs';
 import { CameraRig } from '../../src/engine/camera.js';
 import { Input } from '../../src/engine/input.js';
+import { walkFromKeys } from '../../src/engine/key-walk.js';
 import { B } from '../../src/world/grid.js';
+import { headlessMission } from '../../tools/solutions/headless.mjs';
 
 function squad(shoulder = false) {
   const sim = makeSim({ commandos: [
@@ -245,4 +247,32 @@ test('a detour away from the keys is refused without blocking the same click', (
   input.orderMove(25, 24.8);
   step(12);
   assert.ok(u.z < 23.75);
+});
+
+test('M20: a shorter forward crawl clears the start without stalling or taking a sideways detour', () => {
+  const { world } = headlessMission('m20', { navCache: true });
+  const u = world.commandos.find(c => c.role === 'greenberet');
+  for (const c of world.commandos) c.selected = c === u;
+  const queue = [];
+  const input = new Input({ world, events: world.events, state: 'playing', enqueue: f => queue.push(f) }, null);
+  const yaw = -.4102006122008507, shoulder = { unit: u, viewYaw: () => yaw };
+  const { x, z } = u;
+  assert.equal(u.stance, 'crawl');
+  input.held.add('KeyW');
+  for (let i = 0; i < 51; i++) {
+    walkFromKeys(input, 1/60, shoulder);
+    while (queue.length) queue.shift()();
+    const a = u.x, b = u.z;
+    world.tick++;
+    world.time += 1/60;
+    u.update(1/60);
+    const forward = (a - u.x)*Math.sin(yaw) + (b - u.z)*Math.cos(yaw);
+    assert.ok(forward > .005, 'forward progress on tick ' + i);
+    assert.ok(world.grid.walkableAt(u.x, u.z, u.pathQuery()));
+  }
+  assert.ok(Math.hypot(u.x - x, u.z - z) > .7);
+  input.held.clear();
+  walkFromKeys(input, 1/60, shoulder);
+  while (queue.length) queue.shift()();
+  assert.equal(u.moveTarget, null);
 });

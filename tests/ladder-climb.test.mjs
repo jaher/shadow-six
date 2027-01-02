@@ -110,6 +110,13 @@ export default async function ladderClimb(page, t) {
       }
       const climbers = (lad) => {
         const list = [['greenberet', () => new Commando({ role: 'greenberet', x: 0, z: 0 })]];
+        // At M20's small tank the standing path snaps back to ground
+        // level. Also use the mission's starting stance and insist on
+        // taking the ladder instead of counting a walk around it.
+        if (mis === 'm20' && lad.L.id === 1) {
+          for (const hold of [0, 120])
+            list.push(['crawl ' + hold, list[0][1], u => u.setStance('crawl'), hold]);
+        }
         if (mis === 'm08' && lad.L.id === 6) {
           for (const role of ['sniper', 'diver', 'sapper', 'driver', 'spy']) list.push([role, () => new Commando({ role, x: 0, z: 0 })]);
           list.push(['spy in uniform', () => new Commando({ role: 'spy', x: 0, z: 0 }), (u) => u.setDisguise(true)]);
@@ -132,7 +139,7 @@ export default async function ladderClimb(page, t) {
         const geo = LF._debug.collectParts(G.renderer.scene, box, skip);
         const ray = (o, d, far) => LF._debug.castFirst(geo, o, d, far);
         const fdir = new THREE.Vector3(F.fx, 0, F.fz), wdir = new THREE.Vector3(F.lx, 0, F.lz), down = new THREE.Vector3(0, -1, 0);
-        for (const [name, mk, set] of climbers(lad)) {
+        for (const [name, mk, set, pause] of climbers(lad)) {
           clear();
           const u = w.add(mk());
           await u.model.ready;
@@ -149,7 +156,10 @@ export default async function ladderClimb(page, t) {
             const ok = u.faction === 'enemy' ? u.moveTo(goal.x, goal.z, {}) : u.issue({ type: 'move', x: goal.x, z: goal.z });
             if (!ok) { M.err = `${leg}: no path`; break; }
             // (a way round on foot is shorter: this ladder is not the way, nothing to measure)
-            if (leg === 'up' && !u.path?.some((q) => q.link?.id === lad.L.id)) { M.skip = 'not the way up (a way round)'; break; }
+            if (leg === 'up' && !u.path?.some((q) => q.link?.id === lad.L.id)) {
+              if (pause != null) throw new Error('M20 crawl order missed the climb');
+              M.skip = 'not the way up (a way round)'; break;
+            }
             // (down by a way round on foot: the climb down is not this ladder's — the way up was)
             const round = leg === 'down' && !u.path?.some((q) => q.link?.id === lad.L.id);
             let usedLadder = false, pMin = 1, pMax = 0;
@@ -211,6 +221,27 @@ export default async function ladderClimb(page, t) {
                     M.footGeo[0]++; if (d != null && d < 0.08 + 0.09) M.footGeo[1]++; else if (M.airF.length < 6) M.airF.push(`${s}@${(Fo.ball.y - lad.foot.y).toFixed(2)}${d == null ? '' : `:${d.toFixed(2)}`}`);
                   }
                 }
+              }
+            }
+            if (pause != null && (!usedLadder || round)) throw new Error('M20 tank route missed the ladder on the ' + leg + ' leg');
+            if (leg === 'up' && pause) {
+              // Leave enough time for both the climb and any stance
+              // blend to finish. Measure the live rig on the way out.
+              let gap = Infinity;
+              for (let k = 0; k < pause; k++) {
+                frame();
+                const head = wp(B.Head || B.head);
+                for (const dx of [-.07, 0, .07]) {
+                  const hit = ray(head.clone().addScaledVector(wdir, dx), fdir, 1);
+                  if (hit != null) gap = Math.min(gap, hit);
+                }
+                if (head.y < lad.top.y + .4) throw new Error('M20 head went below the grating');
+              }
+              if (!(gap >= .07 && gap < 1)) throw new Error('M20 head clearance ' + gap);
+              for (const s of ['l', 'r']) {
+                const ball = wp(B['ball_' + s]);
+                const drop = ray(ball.clone().addScaledVector(down, -.06), down, .22);
+                if (drop == null || Math.abs(drop - .06) > .06) throw new Error('M20 unsupported boot ' + s);
               }
             }
             // (all the way: up to the top end and down to the foot end — where the walk grid then puts him is its own)

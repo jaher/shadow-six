@@ -309,7 +309,7 @@ function shutter({ B, P, R }, side, w, h) {
   for (const v of [h * 0.19, h * 0.81]) {
     band('iron', l * 0.39, v, 0.023, l * 0.84, 0.049, 0.017, 1.16);
     band('iron', -0.001, v, -0.034, 0.034, 0.057, 0.153, 0.84);
-    for (const u of [0.16, 0.68]) band('blued', l * u, v, 0.033, 0.018, 0.018, 0.012, 0.73);
+    for (const u of [0.16, 0.68]) band('iron', l * u, v, 0.033, 0.018, 0.018, 0.012, 0.73);
   }
 }
 
@@ -480,7 +480,9 @@ function dress(G, pos, n, y, w, h, opts) {
     grille(frame, w, h, mullion);
   } else if (wood && !opts.shutter) {
     box('iron', w * 0.31, 0.07, -back + 0.037, 0.086, 0.034, 0.025, 0.86);
-    box('blued', w * 0.32, 0.084, -back + 0.05, 0.019, 0.076, 0.02, 0.82);
+    // Keep the catch on the iron latch batch. Even a 19 mm part
+    // otherwise extends the drawbridge chains' bounds across the castle.
+    box('iron', w * 0.32, 0.084, -back + 0.05, 0.019, 0.076, 0.02, 0.82);
   }
   return finish();
 }

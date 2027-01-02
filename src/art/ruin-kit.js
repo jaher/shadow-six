@@ -292,7 +292,7 @@ export class RuinKit {
    * One loose unit (a brick, a stone, a half): an 8-corner box, chipped corners, placed at (x, y, z) with yaw / tilt.
    * `size` [l, h, d] m; `colour` multiplier; `y` is its centre.
    */
-  unit(x, y, z, size, yaw, tiltX, tiltZ, colour, chip = 0.18) {
+  unit(x, y, z, size, yaw, tiltX, tiltZ, colour, chip = 0.18, closed = false) {
     const R = this.R, [l, hh, d] = size, hx = l / 2, hy = hh / 2, hz = d / 2;
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cxr = Math.cos(tiltX), sxr = Math.sin(tiltX), czr = Math.cos(tiltZ), szr = Math.sin(tiltZ);
     const corners = [];
@@ -305,7 +305,7 @@ export class RuinKit {
     }
     const tile = this.style.tile, ou = R() * 7, ov = R() * 7, col = colour;
     // (not in the snow theatres: the snow look stays as it is — user 2026-11-12)
-    for (const [a, b, c, dd] of (Math.hypot(tiltX, tiltZ) > 0.35 && this.theater !== 'snow' ? BOX_FACES_CLOSED : BOX_FACES)) {
+    for (const [a, b, c, dd] of (closed || Math.hypot(tiltX, tiltZ) > 0.35 && this.theater !== 'snow' ? BOX_FACES_CLOSED : BOX_FACES)) {
       const P = [corners[a], corners[b], corners[c], corners[dd]];
       // box uv: the unit's own size on the texture (one brick / stone of it), a random spot
       const span = (q, r) => Math.hypot(q[0] - r[0], q[1] - r[1], q[2] - r[2]) / tile;

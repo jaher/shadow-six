@@ -167,7 +167,7 @@ function ctxFor(run, def, o) {
   const G = o.groundAt || (() => 0);
   const out = o.outside ?? run.outsideSign(o.inside);
   const C = {
-    run, def, rnd, G, out, P: o.parts, look: o.look, snow: o.snow ?? 0, runKey: o.runKey, theater: o.theater,
+    run, def, rnd, G, out, P: o.parts, links: o.links, look: o.look, snow: o.snow ?? 0, runKey: o.runKey, theater: o.theater,
     h: def.h ?? 1.2, width: def.width ?? 0.3, cut: def.type !== 'wall' && def.cuttable !== false && !def.reinforced, solidAt: o.solidAt || (() => false), offMap: o.offMap || (() => false),
     rails: o.rails?.length ? o.rails : null,   // the drawn track beds [{line, half}] the posts keep off (knifeRest)
     /** World point at arc d, height y above the ground there, offset `off` towards the outside. */
@@ -468,6 +468,45 @@ function hedgehogBelt(C) {
   if (/czech/.test(String(C.def.variant)) || C.def.footCoil) coil(C, { diameter: 0.5, pitch: 0.3, off: 1.7, pickets: false });
 }
 
+// A coping ends at each side of a climb onto the wall walk. Both the
+// lowered ladder and the free climb approach square to the stakes even
+// when their deck links turn sideways. Use the foot's station. Leave
+// the palisade and its standing barrier continuous under the opening.
+function stopCoping(C, stakes, brackets, base) {
+  if (!stakes.length || !C.links?.length) return;
+  const gaps = [];
+  for (const link of C.links) {
+    if (link.walk || (link.kind !== 'climb' && link.kind !== 'ladder')) continue;
+    const [foot, deck] = link.a.y < link.b.y ? [link.a, link.b] : [link.b, link.a];
+    if (deck.y - foot.y < 1 || Math.abs(foot.y - base) > .5 || Math.abs(deck.y - base - C.h) > 1.2) continue;
+    const { d, dist } = C.run.project(foot.x, foot.z);
+    if (dist > 1.6 || C.run.project(deck.x, deck.z).dist > .6) continue;
+
+    // Fix each return on a real post outside a 1.26 m clear opening.
+    let left, right;
+    for (const s of stakes) {
+      if (s.d <= d - .63 && (!left || s.d > left.d)) left = s;
+      if (s.d >= d + .63 && (!right || s.d < right.d)) right = s;
+    }
+    if (!left || !right || d - left.d > 1.1 || right.d - d > 1.1) continue;
+    gaps.push({ left, right });
+  }
+  // Two approaches may share a landing. Resolve them before removing
+  // brackets so a later opening cannot cut the return off an earlier one.
+  gaps.sort((a, b) => a.left.d - b.left.d);
+  for (let j = 0; j < gaps.length; j++) {
+    let { left, right } = gaps[j];
+    while (j + 1 < gaps.length && gaps[j + 1].left.d < right.d + .45) {
+      const next = gaps[++j];
+      if (next.right.d > right.d) right = next.right;
+    }
+    for (let i = brackets.length - 1; i >= 0; --i) {
+      if (brackets[i].d > left.d - .45 && brackets[i].d < right.d + .45) brackets.splice(i, 1);
+    }
+    brackets.push({ ...left, stop: true }, { ...right, start: true });
+  }
+}
+
 /**
  * Wall-top coping on outward brackets (§4.7). On a palisade the brackets are nailed to the tallest stake near each
  * station and every strand clears the tallest stake top of its spans by ≥ 4 cm (the M2 crossing fix).
@@ -489,6 +528,7 @@ function copingBracket(C) {
     } else { const a = run.at(d0); b = { d: d0, top: cp.top ?? C.h, x: a.x, z: a.z, r: 0 }; }
     if (!br.some((q) => Math.abs(q.d - b.d) < 0.5)) br.push(b);
   }
+  stopCoping(C, sAt, br, base0);
   br.sort((a, b) => a.d - b.d);
   const maxTop = (a, b) => { let m = -Infinity; for (const s of sAt) if (s.d >= a - 0.2 && s.d <= b + 0.2) m = Math.max(m, s.top); return m; };
   const arm = [0.22, 0.4, 0.58];
@@ -512,10 +552,25 @@ function copingBracket(C) {
       }
       C.P.add('angleThin', beamMatrix(at(-0.08), at(b.ds[2] + 0.07), 0.035, 0.035, sd > 0 ? 0.3 : 3.4));
       b.pts[sd] = b.ds.map(at);
+      if (b.start || b.stop) {
+        // Wind back around the leaning arm. No barbs, loose tips or
+        // unsupported lengths across the way up.
+        for (const p of b.pts[sd]) {
+          const loop = [p];
+          for (let i = 0; i <= 22; ++i) {
+            const a = i * Math.PI / 5, t = (b.stop ? -1 : 1) * .024 * Math.sin(a);
+            const r = .024 * Math.cos(a), h = .001 * i;
+            const out = r * Math.cos(D35) + h * Math.sin(D35);
+            loop.push([p[0] + ox * out + t * q.tx, p[1] - r * Math.sin(D35) + h * Math.cos(D35), p[2] + oz * out + t * q.tz]);
+          }
+          C.P.wire(loop, { look: C.look, r: .0026, sway: 0, barbs: null, snow: 0 });
+        }
+      }
     }
     C.P.count('brackets');
   }
   for (let k = 1; k < br.length; k++) for (const sd of Object.keys(br[k].pts)) for (let j = 0; j < 3; j++) {
+    if (br[k - 1].stop || br[k].start) continue;
     const a = br[k - 1].pts[sd]?.[j], b = br[k].pts[sd]?.[j];
     if (a && b) C.span(a, b, br[k - 1].d, br[k].d, { sag: 0.012, sway: 0.12, minAbove: base0 + maxTop(br[k - 1].d, br[k].d) + 0.04 });
   }
@@ -1461,7 +1516,7 @@ export function buildWireLayer(root, opts = {}) {
     const Gr = level == null ? G : () => level;
     const start = parts.items.length;
     const C = buildWireRun(type, r.points, r.def, { parts, groundAt: Gr, look: wireLookOf(r.def, theater), snow, theater, runKey, runIndex: i,
-      inside: c && c[2] > 2 ? [c[0] / c[2], c[1] / c[2]] : null, solidAt, offMap, coping: r.coping, rails: opts.rails });
+      inside: c && c[2] > 2 ? [c[0] / c[2], c[1] / c[2]] : null, solidAt, offMap, coping: r.coping, rails: opts.rails, links: grid?.links });
     if (level != null) {
       shelf ??= new THREE.Vector2(level, grid?.width ?? 1e6);
       decks.set(runKey, Gr);

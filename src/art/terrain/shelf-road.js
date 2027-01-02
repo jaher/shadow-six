@@ -70,8 +70,22 @@ export function addShelfRoads(root, world, id, polygon, y, ramps, road = null) {
     outline = join.outline;
     return join;
   });
+  // On a climb, keep the strata but dial back the undercut and the
+  // overhanging cap. Cover both the authored line and the climber's
+  // approach normal to the wall (they diverge at oblique crossings).
+  const guards = rampGuards(ramps);
+  for (const link of world.grid?.links || []) {
+    if (link.kind !== 'climb') continue;
+    const [hi, lo] = link.a.y > link.b.y ? [link.a, link.b] : [link.b, link.a];
+    if (Math.abs(hi.y - y) > .1 || hi.y - lo.y < .45) continue;
+    const n = Math.ceil(Math.hypot(lo.x - hi.x, lo.z - hi.z) / .65);
+    for (let i = 0; i <= n; i++) {
+      const t = i / Math.max(1, n);
+      guards.plumb.push([hi.x + t * (lo.x - hi.x), hi.z + t * (lo.z - hi.z), 2.65, .072]);
+    }
+  }
   root.add(terrainScarp(outline, shelfSurface(y), {
-    id, map, top: 'sand', side: 'rockOchre', theater: 'desert', ...rampGuards(ramps),
+    id, map, top: 'sand', side: 'rockOchre', theater: 'desert', ...guards,
   }));
   ramps.forEach(({ a, b, width }, i) => {
     root.add(terrainRamp(a, b, width, {

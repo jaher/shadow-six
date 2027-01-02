@@ -145,6 +145,40 @@ export function syntheticFrame(link) {
 /** Rung heights from v0 up to v1 every FRAME.rungSp (m above the foot). */
 function rungList(v0, v1, sp = FRAME.rungSp) { const r = []; for (let v = v0; v <= v1 + 1e-6; v += sp) r.push(+v.toFixed(4)); return r; }
 
+// A close vertical obstacle opposite the top rung leaves room for a
+// boot but not for a prone body. Establish its width at the shoulder
+// and chest. A single post or a run of handrail is not a wall.
+function landingRoom(parts, F) {
+  if (!F.deck || F.source !== 'drawn' || F.inner != null || F.over > F.H ||
+      Math.abs(F.k) > .02 || F.topO >= -.25) return;
+  const direction = new THREE.Vector3(F.fx, 0, F.fz);
+  let depth = Infinity;
+  for (const w of [-.10, 0, .10]) {
+    const p = ladderPoint(F, F.len, 0, w);
+    for (const y of [1.1, 1.6]) {
+      p.y = F.top.y + y;
+      const hit = castFirst(parts, p, direction, 1.22);
+      if (hit == null || hit < .45) return;
+      depth = Math.min(depth, hit);
+    }
+  }
+  // Leave 40 cm in front of the balls of the feet for the body and
+  // brim. Keep both heels on the grating. Check which way a knee
+  // can turn along it without hanging over the side.
+  const o = Math.min(-.25, .40 - depth);
+  if (o <= F.topO) return;
+  direction.set(0, -1, 0);
+  for (const sign of [1, -1]) {
+    const supported = [.28, .68].every(offset => {
+      const p = ladderPoint(F, F.len, o, sign * offset);
+      p.y = F.top.y + .16;
+      const t = castFirst(parts, p, direction, .21);
+      return t != null && Math.abs(.16 - t) < .045;
+    });
+    if (supported) return { o, fx: F.fx, fz: F.fz, x: sign * F.lx, z: sign * F.lz };
+  }
+}
+
 /** Derived values: along-ladder axis, outward axis, the stand points of both ends in frame coordinates. */
 function finish(F) {
   const k = F.k, n = Math.hypot(1, k);
@@ -259,6 +293,39 @@ function crowding(parts, A, L, H, over, coarse = false, limit = Infinity) {
   }
   if (!deck) bad += 6;
   return bad;
+}
+
+/** Read the bearing surface over the width of both knees. A single vertical
+ * sample at the ladder centre can fall between two palisade stakes. Use an
+ * upper bound only where the crest has depth and is wide on BOTH sides.
+ * A wire over the wall, one high spike or a projecting rail cannot lift it.
+ */
+function crestAcross(parts, frame, edge, lower) {
+  const { foot, fx, fz, lx, lz } = frame;
+  const start = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
+  const rise = 2 * FRAME.rungSp;
+  let crest = lower;
+  for (const side of [-1, 1]) {
+    let columns = 0;
+    for (let i = 1; i <= 5; i++) {
+      const w = side * i * FRAME.lat;
+      let bearing = 0, top = lower;
+      for (let j = 0; j < 5; j++) {
+        const s = edge + .04 + j * .06;
+        start.set(foot.x + fx * s + lx * w, foot.y + lower + rise, foot.z + fz * s + lz * w);
+        const hit = castFirst(parts, start, down, rise - FRAME.dv);
+        if (hit == null || hit < FRAME.lat) continue;
+        top = Math.max(top, lower + rise - hit);
+        bearing++;
+      }
+      if (bearing >= 2) {
+        columns++;
+        crest = Math.max(crest, top);
+      }
+    }
+    if (columns < 3) return lower;
+  }
+  return crest;
 }
 
 /** One measurement along the axes A (linkAxes, or turned square to a drawn ladder). */
@@ -394,15 +461,44 @@ function measureOnce(link, A, parts) {
         if ([mid - 3, mid + 3].every((i) => prof[j][i] != null && Math.abs(prof[j][i] - s) < 0.05)) wallTop = v;
       }
     });
+    // A turret's parapet can stand on a much wider drum. A line
+    // through the lower shaft would miss both the bearing course and
+    // the coping, leaving a short ladder through the wall. Require a
+    // broad, continuous face across deck level, not a pipe or an eave.
+    let crown = 0;
+    if (!F && wallTop != null && wallTop < H - 0.3) {
+      const centre = cols.indexOf(0);
+      let top = null,
+        inset = 0;
+      for (let j = 0; j < rows.length; j++) {
+        const v = rows[j];
+        if (v < H - 0.28) continue;
+        const s = prof[j][centre];
+        const offset = wallS + kw * v - s;
+        if (s == null || offset < 0.15 || offset > 0.55) break;
+        if (![centre - 4, centre + 4].every((i) => prof[j][i] != null && Math.abs(prof[j][i] - s) < 0.07))
+          break;
+        if (top != null && Math.abs(offset - inset) > 0.105) break;
+        top = v;
+        inset = offset;
+      }
+      if (top != null && top > H + 0.55) {
+        wallTop = top;
+        crown = inset;
+      }
+    }
+    if (!F && !crown && wallTop > H + .25 && wallTop < H + 2 * FRAME.rungSp) {
+      wallTop = crestAcross(parts, A, wallS + kw * wallTop, wallTop);
+    }
     if (wallTop > H + 0.25) {
       // Refine the last five centimetres to the top of the coping. A horizontal ray
       // exactly on its upper edge can land either side after Float32 conversion.
       const origin = wallTop + FRAME.dv + 0.01;
-      const s = wallS + kw * wallTop + 0.08;
+      const s = wallS + kw * wallTop - crown + 0.08;
       const hit = castFirst(parts, new THREE.Vector3(foot.x + fx * s, foot.y + origin, foot.z + fz * s), new THREE.Vector3(0, -1, 0), FRAME.dv + 0.012);
       if (hit != null) wallTop = Math.max(wallTop, origin - hit);
     }
-    if (!F) F = { ...A, linkId: link.id, s0: wallS - FRAME.standoff, k: kw, c: 0, rr: FRAME.rungR, halfW: FRAME.halfW, source: 'wall', build: null, face: (v) => wallS + kw * v };
+    if (!F) F = { ...A, linkId: link.id, s0: wallS - FRAME.standoff, k: kw, c: 0, rr: FRAME.rungR, halfW: FRAME.halfW, source: 'wall', build: null, face: (v) => wallS + kw * v - crown };
   } else if (F) {
     // a wall behind a drawn ladder (toe room): the middle columns' farther hits
     const back = climbRows.map(([v, j]) => prof[j][cols.indexOf(cols.reduce((a, w) => (Math.abs(w - F.c) < Math.abs(a - F.c) ? w : a), cols[0]))]).filter((s) => s != null && s > F.s0 + 0.03);
@@ -800,6 +896,7 @@ export function* fitLaddersG(world, scene) {
       const parts = collectParts(scene, box, skip);
       F = measureFrame(L, parts);
       F.deck = deckAt(parts, A.top);
+      F.landing = landingRoom(parts, F);
       // (what the climber really stands on at the ladder's foot and on its deck: a tank's plinth, a walk's planks —
       // the link's ends are on the walk grid's heights)
       F.footSurf = surfaceNear(parts, F, F.foot.y, [0.3, 0.75]);
@@ -862,5 +959,5 @@ export function* fitLaddersG(world, scene) {
 }
 
 /** (debugging aids: the raw ray profile of a link — tools/tests) */
-export const _debug = { collectParts, castFirst, castEntry, crowding, linkAxes };
+export const _debug = { collectParts, castFirst, castEntry, crowding, linkAxes, landingRoom };
 export { finish as finishFrame, collectParts, castEntry, castFirst };

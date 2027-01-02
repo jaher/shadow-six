@@ -30,6 +30,8 @@
  * @module art/ladder-climb
  */
 import { Vector3, Quaternion } from 'three';
+import { twoBoneIKPole, loosePalm, wpos } from './characters/commandos_a/ca_ik.js';
+import { crouch, turnWorld } from './door-hand.js';
 import { twoBoneIK } from './characters/pipeline/weapons.js';
 import { clipPose, mixPose, capturePose } from './pose-blend.js';
 import { ladderFrame, ladderPoint, ladderDir, local, outOf, roomAt } from './ladder-frame.js';
@@ -64,6 +66,8 @@ export const WALL = { ...LADDER, pelvisOut: 0.38, chestOut: 0.27, chestMax: 0.31
 LADDER.standO = [0.45, 0.55]; WALL.standO = [0.3, 0.36];
 /** m the knuckles of a hand flat on a face stand off the hold line (the face is FACE.holdOff behind it). */
 const FACE_KNUCKLE = 0.035;
+// Fractions of the vault, shared by the boot paths and knee poles.
+const VAULT_LIFT = { r: 0.12, l: 0.221 };
 /** m the ball of a foot on a face stands off the hold line (the toes, ~8 cm past it, just touch the face). */
 const FACE_BALL = 0.035;
 /** The pose constants of a frame: a ladder's or a face's. */
@@ -177,18 +181,24 @@ const LEAD_PACE = 1.25, CLIMB_MOVE = 0.36, VAULT_S = 1.5, STEP_S = 0.9;
 const YAW_RATE = 9;
 
 /** The ladder's stand spots: o (out of the rung line) of the pelvis at its foot; o of the feet on the deck. */
-function footStandO(F) { const K = kOf(F); return clamp(F.footO, K.standO[0], K.standO[1]) + 0.08; }
+function footStandO(F) {
+  const K = kOf(F);
+  // At the foot of a cliff the man pivots a half-turn to walk away.
+  // Give the near hand room to sweep round a weathered face.
+  return clamp(F.footO, K.standO[0], F.face && F.H > 2 && !vaults(F) ? .451 : K.standO[1]) + .08;
+}
 function deckFeetO(F) {
   // Land on the first flag. A full .82 m step from the last rung
   // leaves the leading sole in the air until the other leg follows.
   if (F.source === 'quay') return -.45;
+  if (F.face && F.over === F.H) return clamp(F.topO, -.503, -.25);
   let o = clamp(F.topO, -0.82, -0.25);
   // (clear of a wall's inner face behind the top: a palisade over its walk — he comes down on the walk, not into it)
   if (F.inner != null) o = Math.min(o, F.inner - LADDER.endIn + 0.05);
   // (the link's end a short way on: there, not a step short of it — a walk of a few cm started with the trailing boot
   // back in the parapet behind him, M21's L_in)
   if (F.topO < o && o - F.topO < 0.45) o = F.topO;
-  return o;
+  return F.landing?.o ?? o;
 }
 
 /**
@@ -207,6 +217,9 @@ export function endShift(F, end) {
       const p = atHeight(F, F.foot.y, oS, E.w, new Vector3()), q = atHeight(F, F.foot.y, E.o, E.w, new Vector3());
       out = { x: p.x - q.x, z: p.z - q.z };
     }
+  } else if (F.landing) {
+    const d = F.landing.o - F.topO;
+    out = { x: -F.fx * d, z: -F.fz * d };
   } else if (F.inner != null && !F.midTop) {
     // (LADDER.endIn: a stride's length off it — standing there he turns and walks off; at clearIn alone a boot of his
     // first stride went back into M2's palisade)
@@ -226,7 +239,7 @@ export function endShift(F, end) {
 export function ladderEndShift(world, x, y, z) {
   const frames = shiftFrames(world);
   if (!frames.length) return null;
-  let dx = 0, dz = 0, any = false;
+  let dx = 0, dz = 0, any = false, landing = null, weight = 0;
   for (const F of frames) {
     for (const end of ['foot', 'top']) {
       if (end === 'top' && F.midTop) continue; // (a climb over a wall: the top of its first face is no link's end)
@@ -236,8 +249,10 @@ export function ladderEndShift(world, x, y, z) {
       if (!s) continue;
       const k = smooth(1 - d / LADDER.endR);
       dx += s.x * k; dz += s.z * k; any = true;
+      if (end === 'top' && F.landing && k > weight) { landing = F.landing; weight = k; }
     }
   }
+  if (landing) return { x: dx, z: dz, landing, weight };
   return any ? { x: dx, z: dz } : null;
 }
 
@@ -295,7 +310,7 @@ export function ladderPace(world, link, speed = 0.8) {
   const T = { up: true, from: { x: foot.x, z: foot.z, y: foot.y ?? 0 }, to: { x: top.x, z: top.z, y: top.y ?? 0 }, len };
   const lead = leadOf(F, T, 'foot'), topL = leadOf(F, T, 'top');
   const n = footRungs(F).length, sch = ladderSchedule(n, n);
-  const tW = (L) => (L.a > 0 ? L.d / LEAD_PACE + 0.35 : 0), tq = (sch.q1 - sch.q0) * CLIMB_MOVE, tv = vaults(F) ? VAULT_S : STEP_S;
+  const tW = (L) => (L.a > 0 ? L.d / LEAD_PACE + 0.35 : 0), tq = (sch.q1 - sch.q0) * CLIMB_MOVE, tv = vaults(F) ? VAULT_S : F.face ? 1.18 : STEP_S;
   return { nat: tW(lead) + tW(topL) + tq + tv, sim: len / speed, n, vault: vaults(F), walk: tW(lead) + tW(topL), climb: tq, top: tv, dFoot: lead.d ?? 0, dTop: topL.d ?? 0 };
 }
 
@@ -375,6 +390,68 @@ function bendLimit(a, b, c, prev, max) {
   return bendDir(a, b, c).kv;
 }
 
+function wallFingers(F, up, fdir) {
+  return F.palms ? up.clone().addScaledVector(fdir, -.035).normalize()
+    : up.clone().addScaledVector(fdir, F.k - .122).normalize();
+}
+
+/**
+ * Press from a real support through the last two rungs. On bare wood
+ * keep the higher hand loaded. On a ladder keep the right hand on the
+ * rail as the left boot comes through. The released hand sweeps forward
+ * to balance the landing instead of falling into the passing boot.
+ */
+function mantleGrip(F, V, B, s, g, brace, u, up, fdir, wdir, ledge) {
+  const index = s === 'l' ? 1 : 0, side = index ? 1 : -1;
+  const high = (F.palms?.[1]?.y ?? -Infinity) > (F.palms?.[0]?.y ?? -Infinity) ? 1 : 0;
+  const start = ledge ? (index ? .328 : .102) : F.face ? (high === index ? .327 : .032) : (index ? .094 : .521);
+  // On tall ladders the right hand pushes until the toe has
+  // crossed. Let that wrist pass the hip on the way out.
+  const trail = !F.face && !index;
+  const release = smooth((u - start) / (trail ? .311 : .21));
+  const top = F.railTops?.[index] ?? F.railTop;
+  const p = F.face
+    ? F.palms?.[index]?.clone() || atHeight(F, F.deckSurf ?? V.ov, -.17, .315 * side, new Vector3())
+    : ladderPoint(F, top * Math.hypot(1, F.k), 0, F.halfW * side, new Vector3());
+  p.y += ledge ? .041 : .036;
+  const sh = B['upperarm_' + s].getWorldPosition(new Vector3());
+  const balance = sh.clone().addScaledVector(fdir, trail ? .081 : .26)
+    .addScaledVector(wdir, (trail ? .237 : .24) * side).addScaledVector(up, trail ? -.46 : -.31);
+  if (trail) {
+    g.recover = release;
+    // Sweep out round the belt and let the wrist drop while the
+    // hip comes forward. A straight chord catches the haversack.
+    p.addScaledVector(wdir, side * .115 * Math.sin(Math.PI * release));
+  }
+  p.lerp(balance, release).addScaledVector(up, (trail ? -.036 : .102) * Math.sin(release * Math.PI));
+
+  // Roll over the edge knuckles first. The palm rotates off the
+  // vertical face before it moves over the top of a snow-capped log.
+  const fingers = fdir.clone().addScaledVector(wdir, -.34 * side).addScaledVector(up, -.94).normalize();
+  fingers.lerp(fdir.clone().addScaledVector(wdir, .42 * side).addScaledVector(up, trail ? -1.82 : -.95).normalize(), release).normalize();
+  if (F.face && brace < 1) {
+    const lift = Math.sin(Math.PI * brace);
+    p.addScaledVector(up, .158 * lift).addScaledVector(fdir, -.22 * lift);
+  }
+  if (ledge) fingers.copy(fdir).addScaledVector(wdir, -.28 * side).addScaledVector(up, .214 - .657 * release).normalize();
+  const sweep = sh.clone().sub(p);
+  sweep.y = Math.max(sweep.y, .06);
+  fingers.lerp(sweep.normalize().negate(), (ledge ? .045 : .74) * smooth((u - .23) / .21) * (1 - release)).normalize();
+
+  // Constrain the wrist, not the fingertips. Preserve the actual
+  // proportions of this rig without stretching either arm segment.
+  const mid = B['middle_01_' + s], hand = B['hand_' + s];
+  const palm = mid ? mid.getWorldPosition(new Vector3()).distanceTo(hand.getWorldPosition(new Vector3())) : .09;
+  const wrist = p.clone().addScaledVector(fingers, -palm);
+  const miss = wrist.distanceTo(sh) - .99 * armLength(B, s);
+  if (miss > 0) p.addScaledVector(sh.sub(wrist).normalize(), miss);
+  g.p.lerp(p, brace);
+  if (ledge && brace < 1) g.p.addScaledVector(fdir, -.081 * Math.sin(Math.PI * brace));
+  g.kind = brace * (1 - release) >= .999 && miss <= .015 ? 'top' : 'moving';
+  g.press = brace;
+  g.fingers = fingers;
+}
+
 /** The wall top a vault goes over: its front face (o), inner face (o), height (world y); the deck spot (feet o). */
 function vaultGeo(F) {
   if (F._vault) return F._vault;
@@ -386,11 +463,66 @@ function vaultGeo(F) {
   return (F._vault = { oF, oIn, oMid: (oF + oIn) / 2, ov, oDeck: deckFeetO(F) });
 }
 
+// On a narrow tank walk a prone body would project through the vessel
+// and hang out over the ladder. Turn down the length of the grating,
+// then fold onto both feet. Leave the crawl order and detection height
+// alone. Keep the idle clip's proportions for the knees and wrists.
+function turnOnDeck(m, guard, landing, w) {
+  const { x, z } = landing;
+  const root = m.root;
+  const a = Math.atan2(x, z) - root.rotation.y;
+  root.rotation.y += Math.atan2(Math.sin(a), Math.cos(a)) * w;
+  root.position.x += (landing.fx * .08 - x * .014) * w;
+  root.position.z += (landing.fz * .08 - z * .014) * w;
+  mixPose(m, clipPose(m, 'idle', 0), w, guard);
+}
+
+function foldOnDeck(m, guard, { x, z }, w) {
+  const root = m.root, B = m.real.inner.bones;
+  const k = 1 - (m._lc?.w ?? 0), t = w * smooth((k - .40) / .60);
+  const arms = w * smooth((k - .08) / .63);
+  if (!arms) return;
+  root.updateMatrixWorld(true);
+  const forward = new Vector3(x, 0, z), left = new Vector3(z, 0, -x);
+  const at = (u, y, v) => new Vector3(root.position.x + x * u + z * v, root.position.y + y, root.position.z + z * u - x * v);
+  crouch(B, .59 * t, forward, guard);
+  for (const [bone, angle] of [[B.spine_01, .17], [B.Head || B.head, -.10]]) {
+    if (!bone) continue;
+    guard?.touch(bone);
+    turnWorld(bone, left, angle * t);
+  }
+  for (const s of SIDES) {
+    const p = s === 'l' ? 1 : -1;
+    const th = B['thigh_' + s], ca = B['calf_' + s], fo = B['foot_' + s];
+    const a = B['upperarm_' + s], d = B['lowerarm_' + s], e = B['hand_' + s];
+    if (t && th && ca && fo) {
+      // crouch already registered these three joints with the guard.
+      twoBoneIKPole(th, ca, fo, wpos(fo).lerp(at(.056 + .035 * p, .090, .082 * p), t), wpos(ca).lerp(at(.79, .49, .107 * p), t));
+    }
+    if (!a || !d || !e) continue;
+    guard?.touch(a); guard?.touch(d); guard?.touch(e);
+    twoBoneIKPole(a, d, e, wpos(e).lerp(at(.46, .577, .057 * p), arms), wpos(d).lerp(at(.15, .555, .107 * p), arms));
+    const knuckle = B['middle_01_' + s];
+    if (knuckle) loosePalm(d, e, knuckle, .83 * arms);
+  }
+}
+
 /**
  * Per-frame ladder pose for one UnitModel. @param {import('./unit-model.js').UnitModel} m @param {number} dt
  * @param {import('./pose-blend.js').BoneGuard} guard @returns {boolean} bones written
  */
 export function ladderClimb(m, dt, guard) {
+  const u = m.unit, end = m._lEnd;
+  if (!end?.landing || u.stance !== 'crawl' || u.currentActionId || u._ladder?.up || m._carryOn || m._rdLast || m._blend)
+    return onLadder(m, dt, guard);
+  if (!u._ladder) turnOnDeck(m, guard, end.landing, end.weight);
+  const posed = onLadder(m, dt, guard);
+  if (!u._ladder || m._lc?.rise)
+    foldOnDeck(m, guard, end.landing, u._ladder ? 1 : end.weight);
+  return posed || !u._ladder;
+}
+
+function onLadder(m, dt, guard) {
   const h = m.real?.inner, B = h?.bones, u = m.unit;
   if (!B?.pelvis || !B.thigh_l || !B.calf_l || !B.foot_l || !B.ball_l || !B.thigh_r || !B.calf_r || !B.foot_r || !B.ball_r
     || !B.upperarm_l || !B.lowerarm_l || !B.hand_l || !B.upperarm_r || !B.lowerarm_r || !B.hand_r) return false;
@@ -402,11 +534,20 @@ export function ladderClimb(m, dt, guard) {
   }
   let S = m._lc;
   // (getting up off his belly into the climb — M8's Green Beret crawls to the cliff's edge — takes longer to ease in)
-  if (!S) { if (!C) return false; S = m._lc = { w: 0, C: null, F: null, y: null, o: null, vy: 0, vo: 0, boost: 0, gun: null, state: null, fadeIn: u.stance === 'crawl' || u.stance === 'downed' ? 0.6 : LADDER.fade }; }
+  if (!S) {
+    if (!C) return false;
+    // Only getting up from a completed squat needs time on the
+    // platform. A direct reversal keeps its existing ladder state.
+    const rise = !C.up && F0.landing && u.stance === 'crawl';
+    const fadeIn = rise ? .485 : u.stance === 'crawl' || u.stance === 'downed' ? .6 : LADDER.fade;
+    S = m._lc = { w: 0, C: null, F: null, y: null, o: null, vy: 0, vo: 0, boost: 0, gun: null, state: null, fadeIn, rise };
+  }
   if (C) { if (S.F && S.F !== F0 && S.C !== C) S.vo0 = null; S.C = C; S.F = F0; }
-  // On a wet dismount keep the hands on the lowest rungs through the
-  // first half of the swim fade. Pivot as the body floats away.
-  const fadeOut = S.C?.link?.quay && !S.C.up ? .46 : LADDER.fade;
+  // Hold the bottom rung through the first part of a wet dismount.
+  // On a tall parapet, let the arms ease back to the walking clip as
+  // the character pivots. The shorter release pulled a wrist 19 cm in a tick.
+  const fadeOut = S.C?.up && S.F.landing && u.stance === 'crawl' ? .76 : S.C?.link?.quay && !S.C.up ? .46
+    : S.F && vaults(S.F) && S.C && !S.C.up && !S.F.face ? .39 : LADDER.fade;
   if (dt > 0) S.w = clamp(S.w + (C ? dt / (S.fadeIn ?? LADDER.fade) : -dt / fadeOut), 0, 1);
   const enemyGun = !m.player ? h.weapon : null;
   if ((!C && S.w <= 0) || !S.F) {
@@ -424,7 +565,7 @@ export function ladderClimb(m, dt, guard) {
     // (the leg's time shared out by what each part takes at a natural pace — the walks at LEAD_PACE m/s and a turn,
     // the climb at CLIMB_MOVE s a foot's move, the vault VAULT_S — all of it quicker when the leg is quicker)
     const n = footRungs(F).length, sch = ladderSchedule(n, n);
-    const tW = (L) => (L.a > 0 ? L.d / LEAD_PACE + 0.35 : 0), tq = (sch.q1 - sch.q0) * CLIMB_MOVE, tv = vaults(F) ? VAULT_S : STEP_S;
+    const tW = (L) => (L.a > 0 ? L.d / LEAD_PACE + 0.35 : 0), tq = (sch.q1 - sch.q0) * CLIMB_MOVE, tv = vaults(F) ? VAULT_S : F.face ? 1.18 : STEP_S;
     const tot = tW(S.lead) + tW(S.top) + tq + tv;
     if (S.lead.a > 0) S.lead.a = Math.min(0.55, tW(S.lead) / tot);
     if (S.top.a > 0) S.top.a = Math.min(0.45, tW(S.top) / tot);
@@ -434,7 +575,10 @@ export function ladderClimb(m, dt, guard) {
   const a = S.lead.a, b = S.top.a;
   // (walking: g from the link's end (0) to the ladder (1))
   const g = a > 0 && P < a ? P / a : b > 0 && P > 1 - b ? (1 - P) / b : null, L = g == null ? null : P < a ? S.lead : S.top;
-  const Pv = g != null ? (L.top ? 1 : 0) : clamp((P - a) / Math.max(1e-6, 1 - a - b), 0, 1);
+  let Pv = g != null ? (L.top ? 1 : 0) : clamp((P - a) / Math.max(1e-6, 1 - a - b), 0, 1);
+  // Reserve the first half second for getting up clear of the stile.
+  // Redistribute only the drawn rung cycle within the same link time.
+  if (S.rise && !T.up) Pv = Math.min(1, Pv / (1 - S.fadeIn / Math.max(3.8, T.link.climbTime ?? 3.8)));
   // he faces the ladder (the sim turns at its own rate at the start of a descent) — walking to / from it, the way he
   // walks, turning to it as he gets there
   const yaw = Math.atan2(F.fx, F.fz);
@@ -455,7 +599,7 @@ export function ladderClimb(m, dt, guard) {
   if (C && !S.r0) S.r0 = (m._rootPrev ?? root.position).clone();
   if (!C && !S.r1) S.r1 = (m._rootPrev ?? root.position).clone();
   if (C && S.r1) S.r1 = null;
-  const rH = C ? S.r0 : S.r1, rW = C ? 1 - W8 : W8;
+  const rH = C ? S.r0 : S.r1, rW = C && S.rise && !T.up ? 1 - smooth((S.w - .48) / .52) : C ? 1 - W8 : W8;
   if (rH && rW > 1e-4 && rH.distanceTo(root.position) < 1.5) root.position.lerp(rH, rW);
   // (easing out: from where he was drawn facing as the climb ended to the sim's heading — what the climb faced had
   // turned on as the clip under him came back)
@@ -471,7 +615,7 @@ export function ladderClimb(m, dt, guard) {
   root.rotation.y = yBase + dyaw * W8;
   // (turning no quicker than a man turns, YAW_RATE: from one of a wall climb's faces to the next, off the walk onto
   // the climb, the drawn body went round 40-65° in a frame — M2's palisade, M1's wall)
-  if (C && S.yawD != null && dt > 0) {
+  if (C && S.yawD != null) {
     let dd = root.rotation.y - S.yawD; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
     const mx = YAW_RATE * dt;
     if (Math.abs(dd) > mx) root.rotation.y = S.yawD + Math.sign(dd) * mx;
@@ -482,9 +626,11 @@ export function ladderClimb(m, dt, guard) {
   // (standing still when the climb began — the walk clip it set going a frame before: the stand under the ease-in, not
   // the walk's first stride; at the top of M2's camp ladder, his back to the palisade, its boot went into the stakes)
   if (C && S.fromStand == null) S.fromStand = m.clip === 'walk' && /idle/.test(m._clipPrev || '') && (u.world?.time ?? 0) - (m._clipAt ?? -1) < 0.1;
-  const before = W8 < 1 ? (C && S.fadeIn > LADDER.fade ? clipPose(m, 'get_up', clamp(S.w, 0, 1), true) || capturePose(m)
+  const before = W8 < 1 ? (C && S.rise && !T.up ? clipPose(m, 'idle', 0) || capturePose(m)
+    : C && S.fadeIn > LADDER.fade ? clipPose(m, 'get_up', clamp(S.w, 0, 1), true) || capturePose(m)
     : C && S.fromStand ? clipPose(m, m._clipPrev, 0) || capturePose(m) : capturePose(m)) : null;
   const vault = vaults(F);
+  const ledge = F.face && !vault && F.over === F.H;
   /** The climb pose at progress Pv (0 the ground stance at the foot, 1 standing on the deck past the top). */
   const climbPose = (Pv) => {
     const K = kOf(F);
@@ -509,6 +655,11 @@ export function ladderClimb(m, dt, guard) {
     const hipClimb = G.ballH + G.ankleRise + reach - sp / 2;
     const over = F.over > F.H + 0.25 ? F.over : null;
     const V = vaultGeo(F);
+    const uOver = vu ?? 0;
+    // Start the transfer in rung time. The hand on a bare wall has
+    // to clear and roll over the lip before taking weight on top.
+    const brace = vault ? smooth((q - sch.q1 + (F.face ? 3.92 : 2.75)) / 1.63)
+      : ledge ? smooth((q - sch.q1 + 4.68) / 1.63) : 0;
     // (what he stands on at the foot and on the deck: the drawn surface — a tank's plinth, the walk's planks)
     const groundY = F.footSurf ?? F.foot.y, deckY = F.deckSurf ?? F.top.y;
     /** A foot level's spot: ball target, support height, the pelvis's way out, its hip height. */
@@ -517,7 +668,7 @@ export function ladderClimb(m, dt, guard) {
       // (on the ground at the foot end — a step up to the ladder when that end lies well out from it — or on the deck
       // past the top end's way in)
       if (L <= 0) {
-        const o = clamp(F.footO, K.standO[0], K.standO[1]), p = atHeight(F, groundY, o, w, new Vector3());
+        const o = footStandO(F) - .08, p = atHeight(F, groundY, o, w, new Vector3());
         p.y = groundY + G.ballH;
         return { p, ys: groundY, zo: o + 0.08, hip: G.hipStand, zone: 'ground' };
       }
@@ -571,14 +722,16 @@ export function ladderClimb(m, dt, guard) {
         // it folds right up, its knee turning over from one frame to the next — then down onto the top as the trailing
         // leg comes over)
         const yHi = Math.min(ov + 0.45, yTop + G.ballH + G.ankleRise + 0.93 * G.leg);
-        // (on a thick wall — M21's parapets, 0.9 m — only just over its front as the trailing foot leaves the top rung,
-        // then on to the seat: at its middle the hip was out of that leg's reach and pulled the foot off the rung)
-        const o38 = Math.max(V.oMid + 0.1, V.oF - 0.09);
-        pelO = keyed([[0, o0], [0.22, 0.32], [0.38, o38], [0.5, V.oMid + 0.04], [0.62, V.oIn - 0.28], [0.8, V.oIn - 0.43], [1, V.oDeck - 0.05]], vu);
-        // (the hip over the wall's front as the trailing foot leaves the top rung: no further than that leg reaches
-        // from there — M21's embrasures, the foot pulled off its rung 3-14 cm a moment early)
-        const y38r = topL.ys + G.ballH + G.ankleRise + Math.sqrt(Math.max(0.01, (0.95 * G.leg) ** 2 - (o38 - G.ankleOut) ** 2));
-        pelY = keyed([[0, yTop + hipClimb], [0.22, Math.max(yTop + hipClimb, yHi)], [0.38, Math.max(yTop + hipClimb, Math.min(Math.max(ov + 0.34, yHi - 0.08), y38r))], [0.5, ov + 0.40], [0.62, ov + 0.34], [0.8, dk + hipDeck * 0.78], [1, dk + hipDeck]], vu);
+        // Hips still clear of the front edge while the trailing knee
+        // comes up. Settle onto the coping before dropping to the walk.
+        pelO = keyed([
+          [0, o0], [.25, .34], [.348, F.face ? .285 : .226], [.47, V.oMid + .156],
+          [.565, V.oMid - .065], [.7, V.oIn - .32], [.825, V.oIn - .43], [1, V.oDeck - .05],
+        ], vu);
+        pelY = keyed([
+          [0, yTop + hipClimb], [.22, Math.max(yTop + hipClimb, yHi)], [.29, ov + .474],
+          [.49, ov + .478], [.59, ov + .321], [.8, dk + hipDeck * .78], [1, dk + hipDeck],
+        ], vu);
         const swing = (u0, u1, from, side, out = 0) => {
           // (up from the rung, over the wall top — in front of its face, over its inner edge — down its far side to hang
           // there under the seat; then down onto the deck; the trailing leg comes over out to the side, a hurdler's
@@ -594,8 +747,8 @@ export function ladderClimb(m, dt, guard) {
           // turned over in a frame)
           // (up inside the stiles first: a built ladder's stand 0.35 m over the wall top — the foot and knee out to the
           // side in front of them went into them, M16's, M21's turret — out wide only behind them, over the top)
-          const way = out > 0.05 ? [from.p, atHeight(F, ov + 0.27, V.oF + 0.15, w, new Vector3()), atHeight(F, ov + 0.29, V.oF - 0.1, sd * (K.footW + out * 0.6), new Vector3()), atHeight(F, ov + 0.21, V.oIn - 0.1, wo, new Vector3()), hang]
-            : [from.p, atHeight(F, ov + 0.23, V.oF + 0.06, wo, new Vector3()), atHeight(F, ov + 0.27, V.oIn - 0.08, wo, new Vector3()), hang];
+          const way = out > 0.05 ? [from.p, atHeight(F, ov + .145, Math.max(.035, V.oF + .1), w, new Vector3()), atHeight(F, ov + 0.135, V.oF - 0.09, sd * (K.footW + out * 0.6), new Vector3()), atHeight(F, ov + 0.145, V.oIn - 0.1, wo, new Vector3()), hang]
+            : [from.p, atHeight(F, ov + 0.141, V.oF + .19, wo, new Vector3()), atHeight(F, ov + 0.141, V.oIn - 0.1, wo, new Vector3()), hang];
           return { p: along(way, smooth(t)), zone: 'moving', ys: from.ys };
         };
         const land = (u0, u1, sw, to) => {
@@ -604,8 +757,9 @@ export function ladderClimb(m, dt, guard) {
           return { p: sw.p.clone().lerp(to.p, smooth(t)), zone: t >= 1 ? 'deck' : 'moving', ys: dk };
         };
         // (the trailing leg out as wide as the way over the top lets it: F.topHalf, an embrasure's)
-        const wide = clamp((F.topHalf ?? Infinity) - K.footW - 0.12, 0.06, 0.33);
-        fr = land(0.6, 0.8, swing(0.12, 0.565, top, 'r'), deckR); fl = land(0.64, 0.84, swing(0.38, 0.62, topL, 'l', wide), deckL);
+        const wide = clamp((F.topHalf ?? Infinity) - K.footW - 0.12, 0.06, 0.13);
+        fr = land(.6, .8, swing(VAULT_LIFT.r, .565, top, 'r'), deckR);
+        fl = land(.64, .84, swing(VAULT_LIFT.l, .662, topL, 'l', wide), deckL);
       } else {
         // (the pelvis: up as the lead foot comes up, forward over the deck's edge, standing; under a lintel no higher
         // than it lets him)
@@ -714,6 +868,20 @@ export function ladderClimb(m, dt, guard) {
       // (both feet still on the top rung: the knees kept off its rungs by the target itself, the spring easing out)
       if (vu < 0.12) for (let i = 0; i < 4; i++) { const k = kneeNeed(oT, yT); if (k <= 0.002) break; oT += k; }
     }
+    // Fold into the last two rungs. Straightening the legs here
+    // puts even the highest grip well beyond shoulder-to-wrist reach.
+    if (brace > 0) {
+      const limit = V.ov + (F.face ? .136 : .255) + .28 * smooth((uOver - .074) / .223)
+        + (ledge ? .72 * smooth((uOver - .405) / .455) : 0);
+      // Smooth minimum across a hand's breadth to avoid a vertical stop.
+      const excess = yT - limit;
+      yT -= brace * (excess + Math.hypot(excess, .078)) * .5;
+    }
+    if (ledge && VT) {
+      // Keep the hip out until the trailing boot unweights.
+      oT = Math.max(oT, .476 - .14 * smooth((vu - .16) / .24));
+      oT = lerp(oT, VT.pelO, smooth((vu - .45) / .35));
+    }
     if (S.y == null) { S.y = yT; S.o = oT; S.vy = 0; S.vo = 0; S.yTp = yT; S.oTp = oT; }
     if (dt > 0) {
       // (the target's own speed fed forward: a quick ladder's pelvis lagged 10–13 cm behind it going down, and the
@@ -770,7 +938,7 @@ export function ladderClimb(m, dt, guard) {
         // the upper back straightens: his head stays up over his shoulders, K.headOut off the rungs …
         const up3 = B.spine_03 || B.spine_02, hp = head?.getWorldPosition(new Vector3());
         if (hp) {
-          const dh = K.headOut - outOf(F, hp), r = Math.max(0.2, hp.distanceTo(up3.getWorldPosition(new Vector3())));
+          const dh = K.headOut + (ledge ? .048 : 0) - outOf(F, hp), r = Math.max(0.2, hp.distanceTo(up3.getWorldPosition(new Vector3())));
           if (dh > 0.005) turn(up3, -Math.asin(clamp(dh / r, 0, 0.6)) * onRungs);
         }
         // … the chest no further out than K.chestMax for it (leant again at the base of the spine)
@@ -787,10 +955,27 @@ export function ladderClimb(m, dt, guard) {
       // (the neck back up: the head over the shoulders, off the rungs — what the upper back left of it)
       const hp2 = head?.getWorldPosition(new Vector3());
       if (neck && hp2) {
-        const dn = K.headOut - outOf(F, hp2), rn = Math.max(0.08, hp2.distanceTo(neck.getWorldPosition(new Vector3())));
+        const dn = K.headOut + (ledge ? .048 : 0) - outOf(F, hp2), rn = Math.max(0.08, hp2.distanceTo(neck.getWorldPosition(new Vector3())));
         turn(neck, -(Math.max(lean * 0.3, dn > 0 ? Math.asin(clamp(dn / rn, 0, 0.75)) : 0)) * onRungs);
       } else turn(neck, -lean * 0.3 * onRungs);
       turn(head, ((T.up ? -20 : 18) * DEG) * onRungs);
+    }
+    if (brace && B.spine_01) {
+      // Press from the hips over the loaded hand. Ease off the
+      // forward lean as the hips cross the coping, then flex for landing.
+      const over = smooth((uOver - .13) / .24), drop = smooth((uOver - .44) / .21);
+      const degrees = F.face ? 52 + 13 * smooth((uOver - .075) / .15) : 11 - 5 * over;
+      const tilt = (degrees * (1 - drop) + 13 * drop * (1 - smooth((uOver - .80) / .20))) * DEG * brace
+        * (ledge ? smooth((S.y - V.ov + .36) / .43) : 1);
+      const tip = (bone, a) => {
+        if (!bone) return;
+        guard?.touch(bone);
+        bone.getWorldQuaternion(_q2);
+        setWorldQuat(bone, _q.setFromAxisAngle(wdir, a).multiply(_q2));
+      };
+      tip(B.spine_01, tilt * .67);
+      tip(B.spine_02, tilt * .33);
+      tip(B.neck_01, -tilt * .29);
     }
     // legs: the ball of each foot on its spot, the heel a little below it, knees forward and a little apart
     const footState = {};
@@ -815,7 +1000,7 @@ export function ladderClimb(m, dt, guard) {
         // (a foot still on its rung in the move: the climb's own knee, inside the stiles — the trailing knee out to the
         // side went past a built ladder's stile standing over the wall top and into it, M2's camp ladder, M16's,
         // M21's turret — turning to the move's as it lifts off)
-        const lift = !VT ? 0 : VT.mode === 'vault' ? (s === 'l' ? 0.38 : 0.12) : (s === 'l' ? 0.48 : 0.1);
+        const lift = !VT ? 0 : VT.mode === 'vault' ? VAULT_LIFT[s] : (s === 'l' ? 0.48 : 0.1);
         const onRung = !!VT && vu < lift + 0.06;
         if (onRung) splay = K.splay;
         // (the vault's trailing leg, its foot still on the top rung as the body goes in over the wall: the knee up and
@@ -823,8 +1008,8 @@ export function ladderClimb(m, dt, guard) {
         // top: M2's stakes, M16's; then, as it lifts, the move's own knee: forward, up and a little out — whichever way
         // the leg points, down to the rung, out to the side, down past the wall, a clear way to point (out only, it
         // turned over with the foot out to the side; well out, into a built ladder's stile over the top)
-        const bUp = VT && trail ? smooth((vu - 0.15) / 0.15) : 0, bl = VT ? smooth((vu - lift + 0.02) / 0.08) : 0;
-        const mv = !VT ? null : trail ? wdir.clone().multiplyScalar(side * 0.2).addScaledVector(up, 0.7).addScaledVector(fdir, 0.5)
+        const bUp = VT && trail ? smooth((vu - .145) / .242) : 0, bl = VT ? smooth((vu - lift + 0.02) / 0.08) : 0;
+        const mv = !VT ? null : trail ? wdir.clone().multiplyScalar(side * 0.2).addScaledVector(up, 0.42).addScaledVector(fdir, .81)
           : fdir.clone().addScaledVector(up, 0.5).addScaledVector(wdir, side * 0.05);
         const poleAt = (spl) => {
           const P = fdir.clone().addScaledVector(up, 0.25).addScaledVector(wdir, side * spl);
@@ -846,7 +1031,8 @@ export function ladderClimb(m, dt, guard) {
       // (the knee no more than ~20° a frame round the leg's line from where it pointed: a pole swung across the line —
       // a quick vault's trailing leg, M2's camp ladder — turned it over in a frame, 30-60 cm with the foot still)
       S.bend ||= {};
-      const bd = bendLimit(thigh, calf, foot, S.bend[s], dt > 0 ? Math.max(0.35, dt * 21) : 0.35);
+      // No extra turn when a zero-time redraw repeats a pose.
+      const bd = bendLimit(thigh, calf, foot, S.bend[s], Math.max(0, dt * 20));
       if (bd) S.bend[s] = bd.clone();
       setWorldQuat(foot, Qd);
       // (a knee near a rung or a stile — or behind the rung line — has the body further out a moment)
@@ -864,12 +1050,18 @@ export function ladderClimb(m, dt, guard) {
     const grip = (L, side) => {
       const fy = L <= 0 ? 0 : L > n ? F.H : F.rungs[feetR[L - 1]];
       if (L > n) return null;
-      const want = fy + K.handUp;
+      // Reach above shoulder level on a bare stake. A low hold with
+      // the fingertips straight up folds the wrist back past 90°.
+      const want = fy + K.handUp + (F.palms ? (L > 0 ? .46 : .27) : 0);
       let best = -1;
       for (let i = 0; i < rungsAll.length; i++) if (rungsAll[i] <= want + 0.15 && (best < 0 || Math.abs(rungsAll[i] - want) < Math.abs(rungsAll[best] - want))) best = i;
       const lastV = rungsAll.at(-1) ?? 0;
       if (best >= 0 && !(want > lastV + 0.2 && rungsAll[best] === lastV)) {
-        if (F.face) return { p: ladderPoint(F, rungsAll[best] * nn, holdO(F, rungsAll[best], side * K.handW) - FACE_KNUCKLE, side * K.handW, new Vector3()), kind: 'rung' };
+        if (F.face) {
+          const w = side * K.handW, v = rungsAll[best];
+          const offset = holdO(F, v, w) - FACE_KNUCKLE + (ledge ? .036 : .024);
+          return { p: ladderPoint(F, v * nn, offset, w, new Vector3()), kind: 'rung' };
+        }
         const p = ladderPoint(F, rungsAll[best] * nn, 0, side * K.handW, new Vector3());
         p.y += F.rr + 0.012;
         return { p, kind: 'rung' };
@@ -877,28 +1069,25 @@ export function ladderClimb(m, dt, guard) {
       // past the top rung: a stile, as high as it goes
       const rTop = F.railTops?.[side > 0 ? 1 : 0] || F.railTop;
       const v = Math.min(want, rTop - 0.1);
-      const p = ladderPoint(F, v * nn, F.face ? holdO(F, rTop - 0.1, side * F.halfW) - FACE_KNUCKLE : 0.035, side * F.halfW, new Vector3()); // (knuckles round its front)
+      const p = ladderPoint(F, v * nn, F.face ? holdO(F, rTop - 0.1, side * F.halfW) - FACE_KNUCKLE + (ledge ? .038 : 0) : 0.035, side * F.halfW, new Vector3()); // (knuckles round its front)
       return { p, kind: 'stile' };
     };
     for (const s of SIDES) {
       const side = s === 'l' ? 1 : -1, pair = s === 'l' ? levels.r : levels.l; // left hand with the right foot
       const ua = B['upperarm_' + s], la = B['lowerarm_' + s], hd = B['hand_' + s], mid = B['middle_01_' + s];
       let g = null, wt = 1;
-      if (VT) {
-        // high on the stiles (a face: its top); the vault: then back onto the wall's top as he sits on it, let go as
-        // he comes down off it; the step: let go as the body goes over the deck's edge
+      if (VT?.mode === 'vault' || (ledge && brace === 1)) {
+        g = { p: new Vector3(), to: 'top' };
+        wt = 1 - smooth((vu - .74) / .24);
+        if (!wt) { handState[s] = { kind: 'free' }; continue; }
+      } else if (VT) {
+        // Step up to the deck using the stiles or the deck edge.
         const st = grip(n, side), rTop = F.railTops?.[side > 0 ? 1 : 0] || F.railTop;
-        const hi = ladderPoint(F, Math.min(rTop - 0.1, F.over + 0.25) * nn, F.face ? holdO(F, rTop - 0.1, side * F.halfW) - FACE_KNUCKLE : 0.035, side * F.halfW, new Vector3());
+        const hi = ladderPoint(F, Math.min(rTop - 0.1, F.over + 0.25) * nn, F.face ? holdO(F, rTop - 0.1, side * F.halfW) - FACE_KNUCKLE + (ledge ? .038 : 0) : 0.035, side * F.halfW, new Vector3());
         // (a face with the deck at its top: palms on the deck behind its edge)
         const onDeck = F.face && !vault ? atHeight(F, F.top.y + 0.03, V.oF - 0.14, side * 0.24, new Vector3()) : null;
         const from = st?.kind === 'stile' ? st.p : hi;
-        if (VT.mode === 'vault') {
-          const onTop = atHeight(F, V.ov + 0.12, V.oIn - 0.01, side * 0.24, new Vector3());
-          const k = smooth((vu - 0.4) / 0.22);
-          if (vu < 0.4) g = { p: from.clone().lerp(hi, smooth(vu / 0.2)), kind: 'stile', to: 'stile' };
-          else if (vu < 0.62) g = { p: hi.clone().lerp(onTop, k).addScaledVector(up, 0.12 * Math.sin(Math.PI * k)), kind: 'moving', to: 'top' };
-          else { g = { p: onTop, kind: 'top', to: 'top' }; wt = 1 - smooth((vu - 0.66) / 0.15); }
-        } else if (onDeck) {
+        if (onDeck) {
           const k = smooth(vu / 0.25);
           g = k < 1 ? { p: from.clone().lerp(onDeck, k).addScaledVector(up, 0.1 * Math.sin(Math.PI * k)), kind: 'moving', to: 'top' } : { p: onDeck, kind: 'top', to: 'top' };
           wt = 1 - smooth((vu - 0.55) / 0.25);
@@ -920,11 +1109,16 @@ export function ladderClimb(m, dt, guard) {
         }
         if (!g || wt <= 0) { handState[s] = { kind: 'free' }; continue; }
       }
-      if ((g.to ?? g.kind) === 'stile') {
+      if (brace > 0) {
+        mantleGrip(F, V, B, s, g, brace, uOver, up, fdir, wdir, ledge);
+      } else if ((g.to ?? g.kind) === 'stile') {
         // (a stile is held where the arm reaches it: the hand slides along it as he goes over the top)
         // (on a face a little short of full reach: at it the hand fell 2-5 cm short of its hold and slid with him, M1)
         const sh = ua.getWorldPosition(new Vector3()), arm = armLength(B, s) * (F.face ? 0.95 : 0.985);
-        const st = ladderPoint(F, 0, F.face ? -FACE_KNUCKLE : 0.035, side * F.halfW, new Vector3()), axis = ladderDir(F, 'l', new Vector3());
+        // A moving palm on rock sweeps out to clear the next
+        // hold. Shortening its reach must preserve that clearance.
+        const origin = ledge ? Math.max(local(F, g.p).o, .014) : F.face ? -FACE_KNUCKLE : .035;
+        const st = ladderPoint(F, 0, origin, side * F.halfW, new Vector3()), axis = ladderDir(F, 'l', new Vector3());
         const along = (v) => st.clone().addScaledVector(axis, v);
         let lo = 0, hi = ((F.railTops?.[side > 0 ? 1 : 0] || F.railTop) - 0.1) * Math.hypot(1, F.k);
         const lNow = local(F, g.p).l;
@@ -933,7 +1127,7 @@ export function ladderClimb(m, dt, guard) {
         // by up to 10 cm and dragged along with him)
         const hb = mid ? mid.getWorldPosition(new Vector3()).distanceTo(hd.getWorldPosition(new Vector3())) : 0.09;
         const fingers = (K) => {
-          if (F.face) return up.clone().multiplyScalar(0.97).addScaledVector(fdir, 0.2).normalize();
+          if (F.face) return wallFingers(F, up, fdir);
           const d = K.clone().sub(sh).setY(0); if (d.lengthSq() < 1e-4) d.copy(fdir);
           return d.normalize().addScaledVector(wdir, -side * 0.3).normalize();
         };
@@ -968,17 +1162,20 @@ export function ladderClimb(m, dt, guard) {
       // (round a stile from the shoulder's side: over the top he holds it behind him)
       let dF;
       // (on a face: the palm flat on it, fingers up, the fingertips leaning in onto it)
-      if (F.face && !onTop) dF = up.clone().multiplyScalar(0.97).addScaledVector(fdir, 0.2).normalize();
+      if (F.face && !onTop) dF = wallFingers(F, up, fdir);
       else if (stile) { dF = g.p.clone().sub(ua.getWorldPosition(new Vector3())).setY(0); if (dF.lengthSq() < 1e-4) dF.copy(fdir); dF.normalize().addScaledVector(wdir, -side * 0.3).normalize(); }
       else if (onTop) dF = fdir.clone().multiplyScalar(0.8).addScaledVector(up, -0.45).normalize(); // (over its inner edge)
       else dF = fdir.clone().multiplyScalar(0.75).addScaledVector(up, 0.66).normalize();
+      if (g.press) dF.lerp(g.fingers, g.press).normalize();
       const q1 = new Quaternion().setFromUnitVectors(d0, dF);
       const th = B['thumb_01_' + s];
       let Qd = q1.clone().multiply(_q2);
       if (th) {
         const t0 = th.getWorldPosition(new Vector3()).sub(hpos).applyQuaternion(q1);
         t0.addScaledVector(dF, -t0.dot(dF));
-        const tD = (F.face || onTop ? wdir.clone().multiplyScalar(-side) : stile ? up.clone() : wdir.clone().multiplyScalar(-side).addScaledVector(up, -0.3)); tD.addScaledVector(dF, -tD.dot(dF));
+        const tD = (F.face || onTop ? wdir.clone().multiplyScalar(-side) : stile ? up.clone() : wdir.clone().multiplyScalar(-side).addScaledVector(up, -0.3));
+        if (g.press) tD.lerp(wdir.clone().multiplyScalar(-side), g.press);
+        tD.addScaledVector(dF, -tD.dot(dF));
         if (t0.lengthSq() > 1e-8 && tD.lengthSq() > 1e-8) {
           t0.normalize(); tD.normalize();
           const ang = Math.atan2(_w.crossVectors(t0, tD).dot(dF), t0.dot(tD));
@@ -987,23 +1184,34 @@ export function ladderClimb(m, dt, guard) {
       }
       const off = mpos.clone().sub(hpos).applyQuaternion(_q2.clone().invert()).applyQuaternion(Qd);
       const wrist = g.p.clone().sub(off);
+      const elbow = onTop ? up.clone().multiplyScalar(-.3).addScaledVector(wdir, side * .65).addScaledVector(fdir, -.45)
+        : up.clone().negate().addScaledVector(wdir, side * .8).addScaledVector(odir, .4);
+      // The pole must follow the palm through the switch from a
+      // pull to a press. A hard swap here snaps the elbow outwards.
+      if (g.press) elbow.lerp(wdir.clone().multiplyScalar(side).addScaledVector(up, .16).addScaledVector(fdir, -.55), g.press);
+      if (g.recover) elbow.lerp(wdir.clone().multiplyScalar(.55 * side).addScaledVector(up, -.27).addScaledVector(fdir, -.55), g.recover);
       for (let i = 0; i < 2; i++) {
         twoBoneIK(ua, la, hd, wrist);
-        poleTurn(ua, la, hd, onTop ? up.clone().multiplyScalar(-0.3).addScaledVector(wdir, side * 0.65).addScaledVector(fdir, -0.45)
-          : up.clone().multiplyScalar(-1).addScaledVector(wdir, side * 0.8).addScaledVector(odir, 0.4));
+        poleTurn(ua, la, hd, elbow);
+      }
+      if (g.recover) {
+        // After release, gradually return to a straight wrist.
+        const aim = hd.getWorldPosition(new Vector3()).sub(la.getWorldPosition(new Vector3())).normalize();
+        const target = dF.clone().lerp(aim, .84 * smooth(g.recover * 1.75)).normalize();
+        Qd.premultiply(_q.setFromUnitVectors(dF, target));
       }
       setWorldQuat(hd, Qd);
       if (wt < 1) { // easing between the grip and his own arm
         ua.quaternion.slerpQuaternions(q0.ua, ua.quaternion.clone(), wt); la.quaternion.slerpQuaternions(q0.la, la.quaternion.clone(), wt); hd.quaternion.slerpQuaternions(q0.hd, hd.quaternion.clone(), wt);
         ua.updateMatrixWorld(true);
       }
-      if (F.source === 'quay') {
+      if (F.source === 'quay' || g.press) {
         for (const digit of ['thumb', 'index', 'middle', 'ring', 'pinky'])
           for (let joint = 1; joint <= 3; joint++) {
             const bone = B[`${digit}_0${joint}_${s}`];
             if (bone) guard?.touch(bone);
           }
-        const closed = g.kind === 'moving' && !stile ? .26 : .77;
+        const closed = g.press ? (ledge ? .04 : F.face ? .2 : .48) * g.press : g.kind === 'moving' && !stile ? .26 : .77;
         curlFingers(B, s, closed * wt, g.p, stile ? up : wdir);
       }
       handState[s] = { kind: g.kind, to: g.to, grip: g.p, w: wt };

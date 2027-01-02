@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-02",
+  "job": "9672ed7c-3ead-4bab-b376-57352591a449",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "crawl-clearance.png",
+  "prompt": "A single documentary photograph. Ground-level three-quarter view of a muddy outdoor army training ground photographed from very close during World War II. Exactly two British male soldiers in olive and khaki uniforms, both adults in their thirties, lying prone on damp soil next to each other. Focus on the bare forearm and hand of the nearer Green Beret commando. He is crawling across the image with chest off the ground, his weight on his left elbow. He pulls his right elbow under his shoulder and bends the right arm so his right palm passes over, never touches, the end of the other man's wooden drill rifle resting on the earth. Fingers loosely flexed together. Natural shoulder rotations, a neutral wrist, rolled sleeves, broad back under a small haversack. The other man keeps his rifle low along his forearm. Both men are practising low crawl together. Show a readable gap between hand and rifle, candid physical weight, no combat, no firing or aiming, no injury. Desaturated cloud-filtered natural winter daylight, visible shadows on the ground, 58mm prime, all limbs sharp. Period photographic realism, no captions, labels or graphic embellishments.",
+  "usage": "Reference for prone support and rifle space. No generated pixels in the game.",
+  "bytes": 2042410,
+  "sha256": "62292c5e61f284a12605bde76d67bbd5e426cf7204de349b57ca724d27bb2306"
+}

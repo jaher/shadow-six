@@ -126,6 +126,23 @@ function faceFrame(link, parts, foot, top, ux, uz, face, overY) {
   F.deckSurf = surfaceNear(parts, F, top.y, [Math.max(-0.95, F.topO - 0.2), Math.min(-0.15, F.topO + 0.2)]);
   // the holds: where the face really is at each (a palisade's round stakes, a rock's bulges)
   const n = Math.hypot(1, F.k), dirF = new THREE.Vector3(ux, 0, uz), p = new THREE.Vector3();
+  // Bare hands come down on the actual tips either side of a
+  // palisade. An average wall height can miss both handholds.
+  if (over > H + .6) {
+    const down = new THREE.Vector3(0, -1, 0);
+    F.palms = [-1, 1].map(side => {
+      let best = null, score = -Infinity;
+      for (const w of [.265, .32, .37, .22]) for (const o of [-.126, -.19, -.25]) {
+        ladderPoint(F, (over + .32) * n, o, w * side, p);
+        const t = castEntry(parts, p, down, .74);
+        if (t == null) continue;
+        const height = p.y - t, h = height - .25 * Math.abs(w - .3) - .3 * Math.abs(o + .17);
+        if (h > score) { best = new THREE.Vector3(p.x, height, p.z); score = h; }
+      }
+      return best;
+    });
+  }
+
   F.holds = new Map();
   const at = (v, w) => {
     const q = ladderPoint(F, v * n, 0.45, w, p), t = castEntry(parts, q, dirF, 0.8);
@@ -133,7 +150,16 @@ function faceFrame(link, parts, foot, top, ux, uz, face, overY) {
     const hit = q.clone().addScaledVector(dirF, t), o = local(F, hit).o;
     return clamp(o + FACE.holdOff, -0.1, 0.04);
   };
-  for (const v of [...rungs, F.railTop - 0.1]) for (const w of HOLD_W) F.holds.set(holdKey(v, w), at(v, w));
+  for (const v of [...rungs, F.railTop - 0.1]) for (const w of HOLD_W) {
+    let bearing = at(v, w);
+    // Test the width of the hand as well as its centre. Fingers drape
+    // down the palisade but reach up a bare face.
+    if (Math.abs(w) >= .2) {
+      const half = F.palms ? .043 : .04, tip = v + (F.palms ? -.072 : .077);
+      for (const dw of [-half, 0, half]) bearing = Math.max(bearing, at(v, w + dw), at(tip, w + dw));
+    }
+    F.holds.set(holdKey(v, w), bearing);
+  }
   return F;
 }
 const HOLD_W = [-0.24, -0.2, -0.12, 0.12, 0.2, 0.24];

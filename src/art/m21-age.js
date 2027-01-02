@@ -270,7 +270,8 @@ function gateFaces(D, s, R, o) {
 }
 
 /** The keep: streaks under the donjon's and the hall's parapets, washes, the waterline on its W plinth, repairs. */
-function keepFaces(D, s, R) {
+function keepFaces(D, s, R, losses) {
+  const wall = D.idx.length;
   const x0 = s.x - s.w / 2, x1 = s.x + s.w / 2, z0 = s.z - s.d / 2, z1 = s.z + s.d / 2, y0 = s.baseY ?? 0, xm = 19.5, zh = 53;
   const yHall = y0 + 13, yDon = y0 + 20, yE = y0 + 7;
   const runs = [ // [a, b, normal, top]
@@ -289,11 +290,13 @@ function keepFaces(D, s, R) {
   //  texture filled the window's right light. Moved up clear of the window head, same x/size.)
   D.wall('blockedArch', x0, 44.5, [0, -1], -1, 0, yDon - 5.5, 1.3, 1.9, 0.05);
   D.wall('repairA', 16.8, z1, [1, 0], 0, 1, y0 + 8.3, 2.2, 1.4, 0.05);
+  losses.push(['hq', wall, D.idx.length]);
   // the waterline along the W face's plinth (battered 0.45 m out at the bed)
   for (let z = z0 + 1.2; z < z1 - 0.6; z += 2.4) {
     const f = (3.0 - WATER_Y) / (3.0 - BED_Y), xw = x0 - 0.5 - 0.45 * f - 0.03;
     D.quad('waterline', [xw, WATER_Y + 0.2, z], [0, 0, -1], [0.1, 0.995, 0], 2.5, 1.1, [-1, 0.1, 0]);
   }
+  const roof = D.idx.length;
   // the portal's threshold, worn pale (the porch flight's top under the door, x 10.1-13.9)
   D.floor('polish', 12, y0 + 0.462, z1 + 0.1, [1, 0], 1.9, 0.22);
   // the donjon's pyramid (S and E faces): its mottle and a few replaced slates
@@ -306,6 +309,7 @@ function keepFaces(D, s, R) {
       D.quad(k < 2 + k0 ? 'slateMottle' : 'slateNew', [px + n[0] * 0.03, y + n[1] * 0.03, pz + n[2] * 0.03], [dir[1], 0, -dir[0]], up, 2.2, 1.8, n);
     }
   }
+  losses.push(['hq', roof, D.idx.length]);
 }
 
 /** A saddle roof's slopes (BAILEY_PLAN extents, art/m21-castle.js saddle): mottle and a few replaced slates or tiles. */
@@ -340,12 +344,14 @@ function churchFaces(D, s, R) {
 }
 
 /** The bailey's buildings (BAILEY_PLAN): their roofs' mottle and a few replaced slates or tiles. */
-function baileyRoofs(D, m) {
+function baileyRoofs(D, m, losses) {
   for (const [id, p] of Object.entries(BAILEY_PLAN)) {
     const s = (m.structures || []).find((q) => q.id === id);
     if (!s || p.kind === 'chapel' || p.hip) continue;
     const R = rng(hash(`age:${id}`)), F = localFrame(s.x, s.z, s.rot ?? 0);
+    const first = D.idx.length;
     saddleMottle(D, F, p.u0, p.u1, p.w0, p.w1, p.ye ?? 2.5, p.yr ?? 5.4, p.oh ?? 0.45, p.roof ?? 'tiles', R, 2);
+    if (id === 'bk_s') losses.push([id, first, D.idx.length]);
   }
 }
 
@@ -367,19 +373,20 @@ function stairTreads(D, m) {
  * The age layer of the whole castle. o: {groundAt(x, z) → y}. Returns one mesh (the decals) — scenery, unmeasured.
  */
 export function buildAge(m, o = {}) {
-  const D = new Decals();
+  const D = new Decals(), losses = [];
   for (const s of m.structures || []) {
     if (s.type === 'castle_wall' && s.points) curtainFaces(D, s, rng(hash(`age:${s.id}`)), o);
     else if (s.type === 'castle_gate') gateFaces(D, s, rng(hash(`age:${s.id}`)), o);
   }
   for (const [k, t] of towerPlan(m).entries()) towerFaces(D, t, rng(hash(`age:tower:${k}`)));
   const hq = (m.structures || []).find((s) => s.id === 'hq');
-  if (hq) keepFaces(D, hq, rng(hash('age:hq')));
+  if (hq) keepFaces(D, hq, rng(hash('age:hq')), losses);
   const ch = (m.structures || []).find((s) => s.id === 'church');
   if (ch) churchFaces(D, ch, rng(hash('age:church')));
-  baileyRoofs(D, m);
+  baileyRoofs(D, m, losses);
   stairTreads(D, m);
   const mesh = D.mesh();
+  for (const [id, start, end] of losses) o.fittings?.attach(id, mesh, start, end);
   mesh.userData.decals = D.idx.length / 6;
   return mesh;
 }

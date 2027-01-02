@@ -174,8 +174,105 @@ function archFrieze(G, Ff, u0, u1, y) {
   }
 }
 
+/** Stone modillions carry the boarded eave. Fit the sloping heads to the
+ * pitch, otherwise the corbels pierce the last row of slate. */
+function corbel(G, F, u, ye, slope) {
+  const pts = [];
+  // Profile against the wall, looking towards the gable. The short
+  // chamfer breaks the lower silhouette in the view from the path.
+  for (const [out, y] of [
+    [0, -0.63],
+    [0.088, -0.63],
+    [0.21, -0.508],
+    [0.21, -0.03 - slope * 0.21],
+    [0, -0.03],
+  ]) {
+    pts.push([fP(F, u - 0.101, out, ye + y), fP(F, u + 0.101, out, ye + y)]);
+  }
+  for (let i = 0; i < 3; i++) {
+    const [a, b] = pts[i],
+      [c, d] = pts[i + 1];
+    fan(G, 'dressed', [a, b, d, c], [F.n[0], -1, F.n[1]], 0.83 + 0.045 * i);
+  }
+  for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1;
+    fan(
+      G,
+      'dressed',
+      pts.map((p) => p[i]),
+      [s * F.t[0], 0, s * F.t[1]],
+      0.92
+    );
+  }
+}
+
+/** A narrow reveal between the plaster dial and the worn surround.
+ * The two crossing hands occupy separate planes on the same spindle. */
+function clockCase(G, F, u, y, radius) {
+  const side = Math.sign(F.t[0] * F.n[1] - F.t[1] * F.n[0]);
+  const P = (a, r, d) => fP(F, u + side * Math.cos(a) * r, d, y + Math.sin(a) * r);
+  const front = fN(F);
+  const polar = (a, dir) => [
+    F.t[0] * side * Math.cos(a) * dir,
+    Math.sin(a) * dir,
+    F.t[1] * side * Math.cos(a) * dir,
+  ];
+  const r = radius,
+    n = 60;
+  for (let i = 0; i < n; i++) {
+    const a = (i * TAU) / n,
+      b = ((i + 1) * TAU) / n;
+    fan(G, 'plaster', [P(a, 0, 0.067), P(a, r, 0.067), P(b, r, 0.067)], front, 1.31);
+    function ring(mat, inner, outer, back, out, tone) {
+      const N = inner === outer ? polar((a + b) * 0.5, out > back ? -1 : 1) : front;
+      fan(G, mat, [P(a, inner, back), P(a, outer, out), P(b, outer, out), P(b, inner, back)], N, tone);
+    }
+    ring('iron', r, r, 0.067, 0.098, 0.81);
+    ring('iron', r, r + 0.024, 0.098, 0.102, 1.53);
+    const t = 0.99 + 0.08 * Math.sin(2.9 * Math.floor(i / 5));
+    ring('dressed', r + 0.024, r + 0.118, 0.102, 0.13, t);
+    ring('dressed', r + 0.118, r + 0.16, 0.13, 0.088, 1.16 * t);
+    ring('dressed', r + 0.16, r + 0.16, 0.088, -0.004, 0.83);
+    if (i % 5 === 0) {
+      const width = i % 15 === 0 ? 0.05 : 0.033;
+      fan(
+        G,
+        'iron',
+        [
+          P(a - width, r * 0.739, 0.069),
+          P(a + width, r * 0.739, 0.069),
+          P(a + 0.031, r * 0.922, 0.069),
+          P(a - 0.031, r * 0.922, 0.069),
+        ],
+        front,
+        0.24
+      );
+    }
+  }
+  for (const [a, length, d] of [
+    [(TAU * 17) / 48, r * 0.556, 0.095],
+    [Math.PI, r * 0.81, 0.125],
+  ]) {
+    beam(G, 'iron', P(a, -0.072, d), P(a, length, d), 0.018, 0.029, 0.24);
+    fan(
+      G,
+      'iron',
+      [
+        P(a, length * 0.39, d + 0.01),
+        P(a + 0.13, length * 0.7, d + 0.01),
+        P(a, length, d + 0.01),
+        P(a - 0.13, length * 0.7, d + 0.01),
+      ],
+      front,
+      0.32
+    );
+  }
+  beam(G, 'iron', P(0, 0, 0.068), P(0, 0, 0.145), 0.069, 0.069, 0.87);
+}
+
 /** A clock face on face Ff at (u, y): dial, chapter ring, two hands (a quarter to eleven). */
 function clockFace(G, Ff, u, y, r = 0.85) {
+  if (castleFaces()) return clockCase(G, Ff, u, y, r);
   const seg = 24, P = (a, rr, w) => fP(Ff, u + Math.cos(a) * rr, w, y + Math.sin(a) * rr);
   for (let k = 0; k < seg; k++) {
     const a0 = (k / seg) * TAU, a1 = ((k + 1) / seg) * TAU;
@@ -240,7 +337,10 @@ export function buildChurch(o) {
       lancet(G, Ff, side === 'S' ? uc : -uc, 3.0, 0.95, 3.2, lights);
     }
     // the eaves' corbel table
-    for (let u = Ff.len[0] + 0.3; u < Ff.len[1] - 0.2; u += 0.75) segBox(G, 'dressed', Ff, u - 0.1, u + 0.1, 0, 0.22, P.naveEave - 0.35, P.naveEave - 0.05, 0.98);
+    for (let u = Ff.len[0] + 0.3; u < Ff.len[1] - 0.2; u += 0.75) {
+      if (castleFaces()) corbel(G, Ff, u, P.naveEave, (P.naveRidge - P.naveEave) / NH);
+      else segBox(G, 'dressed', Ff, u - 0.1, u + 0.1, 0, 0.22, P.naveEave - 0.35, P.naveEave - 0.05, 0.98);
+    }
   }
   // a small S door (the priest's door) between the first pair of buttresses — leaf straddling the face (was -0.12..-0.06, buried)
   segBox(G, 'planks', NF.S, P.buttressU[0] + 0.55, P.buttressU[0] + 1.45, -0.02, 0.02, 0.6, 2.6, 0.6);
@@ -250,7 +350,12 @@ export function buildChurch(o) {
   // the nave's E gable above the choir roof: a stone cross on its apex
   const [gx, gz] = F.at(n1 + 0.05, 0);
   G.box('dressed', gx, P.naveRidge + 0.55, gz, 0.22, 1.1, 0.22, F.rot, 1.05);
-  G.box('dressed', gx, P.naveRidge + 0.75, gz, 0.22, 0.2, 0.7, F.rot, 1.05);
+  if (castleFaces()) {
+    for (const side of [-1,1]) {
+      const w = side*.23;
+      segBox(G, 'dressed', F, n1-.054, n1+.154, w-.12, w+.12, P.naveRidge+.65, P.naveRidge+.85, 1.05, { bottom: true });
+    }
+  } else G.box('dressed', gx, P.naveRidge + 0.75, gz, 0.22, 0.2, 0.7, F.rot, 1.05);
 
   // ---- the choir and the apse
   segBox(G, 'ashlar', F, c0, c1, -CH, CH, 0.5, P.choirEave, 0.98);
@@ -300,9 +405,9 @@ export function buildChurch(o) {
   for (const side of ['W', 'S', 'N', 'E']) {
     const Ff = TF[side], [a, b] = Ff.len;
     // corner pilaster strips (Lisenen) and the round-arch friezes between the stages
-    for (const uu of [a, b - 0.45]) segBox(G, 'ashlar', Ff, uu, uu + 0.45, 0, 0.12, 0.6, P.towerTop, 1.04);
+    for (const uu of [a, b - 0.45]) segBox(G, 'ashlar', Ff, uu, uu + 0.45, 0, 0.12, 0.6, P.towerTop - (castleFaces() ? .05 : 0), 1.04);
     for (const y of [P.naveEave + 0.2, belS - 0.6]) archFrieze(G, Ff, a + 0.45, b - 0.45, y);
-    segBox(G, 'dressed', Ff, a, b, 0, 0.18, belS, belS + 0.18, 1.05); // the belfry's string course
+    segBox(G, 'dressed', Ff, a, b, 0, 0.18, belS, belS + 0.18, 1.05, { bottom: castleFaces() }); // the belfry's string course
     // the belfry: paired round-arched openings with a middle column, dark louvres behind
     if (side !== 'E' || true) {
       const mid = (a + b) / 2;
@@ -345,7 +450,7 @@ export function buildChurch(o) {
   clockFace(G, TF.W, 0, clockY, 0.75);
   clockFace(G, TF.S, (TF.S.len[0] + TF.S.len[1]) / 2, clockY, 0.75);
   // the tower's top: a cornice, the octagonal broach spire in slate, its ball and cross
-  segBox(G, 'dressed', F, t0 - 0.12, t1 + 0.12, -TH - 0.12, TH + 0.12, P.towerTop - 0.05, P.towerTop + 0.18, 1.05);
+  segBox(G, 'dressed', F, t0 - 0.12, t1 + 0.12, -TH - 0.12, TH + 0.12, P.towerTop - 0.05, P.towerTop + 0.18, 1.05, { bottom: castleFaces() });
   {
     // a regular octagon inscribed in the tower's square (its vertices on the square's edges) rising to the apex; at each
     // corner a broach (two sloped triangles) from the square's corner up onto the spire's diagonal face
@@ -430,6 +535,33 @@ export function buildChurch(o) {
     const Q = (u, w, y) => { const [x, z] = F.at(u, w); return [x, y, z]; };
     const T = [F.t[0], 0, F.t[1]], N = [F.n[0], 0, F.n[1]], d = 0.03, oh = 0.35;
     const ye = P.naveEave, yr = P.naveRidge, ub = n1 + oh, yeo = ye - (oh * (yr - ye)) / NH;
+    // These two pitches have custom gables. Match the boarded
+    // verge at u=n1, with a 3 cm lip at both eaves. Return the west
+    // end over the shoulders outside the narrower bell chamber.
+    for (const [a, b, w, e, rise, over] of [
+      [n0 - .02, n1, NH, ye, yr, oh],
+      [c0, c1, CH, P.choirEave, P.choirRidge, .3],
+    ]) {
+      const drop = (rise - e) / w;
+      for (const side of [-1,1]) {
+        const q = (u, x, depth) => Q(u, side*(w+x), e - x*drop - depth);
+        const out = [N[0]*side, 0, N[2]*side];
+        fan(G,'timber',[q(a,0,d),q(b,0,d),q(b,over,d),q(a,over,d)],[-out[0],-1,-out[2]],.86);
+        fan(G,'timber',[q(a,over,d),q(b,over,d),q(b,over,0),q(a,over,0)],out,1.16);
+        // A continuous fascia under the slate drip runs past the
+        // corbels to the very tip, not just to the end of the gable.
+        const outside = side * (w + over - .018), inside = outside - side * .062;
+        const low = e - over * drop;
+        segBox(G, 'timber', F, a + .01, w === NH ? ub - .018 : b - .01,
+          Math.min(inside, outside), Math.max(inside, outside),
+          low - .166, low + .014, .86, { bottom: true });
+        if (w === NH) {
+          const back = T.map(v => -v);
+          fan(G,'timber',[q(a,over,0),q(a,over,d),q(a,TH-w,d),q(a,TH-w,0)],back,.8);
+          fan(G,'timber',[q(a,0,d),q(a,TH-w,d),q(n0,TH-w,d),q(n0,0,d)],[-out[0],-1,-out[2]],.86);
+        }
+      }
+    }
     for (const [w, s] of [[-NH - oh, -1], [NH + oh, 1]]) {
       fan(G, 'timber', [Q(n1, w, yeo - d), Q(ub, w, yeo - d), Q(ub, 0, yr - d), Q(n1, 0, yr - d)], [-s * N[0], -0.9, -s * N[2]], 0.6);
       // (up to the lead ridge cap's foot: the cap's end, in this plane, closes it above — drawn on, lead × timber in one plane)
@@ -449,6 +581,15 @@ export function buildChurch(o) {
     const ce = P.choirEave, ceo = ce - (0.3 * (P.choirRidge - ce)) / CH;
     for (const sw of [-1, 1]) fan(G, 'timber', [Q(c1, sw * CH, ce), Q(c1, sw * (CH + 0.3), ceo), Q(c1, sw * CH, ceo)], T, 0.6);
     // (the apse's rubble plinth, a band 10 cm proud of its wall: its top closed)
+    // Where the half-cone projects past the sides of the choir,
+    // board its two triangular returns back against the ashlar.
+    const drip = P.apseEave - .2, reach = r + .3;
+    if (reach > CH) {
+      const join = drip + (P.choirRidge - 1.1 - drip) * (1 - CH / reach);
+      for (const sw of [-1, 1])
+        fan(G, 'timber', [Q(c1, sw * CH, drip), Q(c1, sw * reach, drip),
+          Q(c1, sw * CH, join)], T.map(v => -v), .84);
+    }
     for (let k = 0; k < seg; k++) {
       const a0 = -Math.PI / 2 + (Math.PI * k) / seg, a1 = -Math.PI / 2 + (Math.PI * (k + 1)) / seg;
       const p = (a, rr) => { const [x, z] = F.at(c1 + Math.cos(a) * rr, Math.sin(a) * rr); return [x, 0.6, z]; };

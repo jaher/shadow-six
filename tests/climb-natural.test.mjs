@@ -12,9 +12,10 @@
  *  - his pelvis never behind (or in) a ladder's rung line near its foot, within its width;
  *  - no jump: the pelvis moves at most JUMP m from one frame to the next, on it and walking to / from it;
  *  - no knee turning over: a knee moves at most FLIP m further than its foot from one frame to the next;
+ *  - no snap from pull to press: both hands and elbows change grips smoothly over a raised wall top.
  *  - no turning about in a frame: his body's facing turns at most TURN rad from one frame to the next;
  *  - the climb happens (he gets to the far end and back).
- * On master this fails: the wall climb floated up in front of the palisade and through its stakes, the Sniper walked
+ * Regression: the wall climb floated up in front of the palisade and through its stakes, the Sniper walked
  * behind the camp ladder to its link end in the stakes, dropped a metre at its top and slid through the palisade.
  */
 export const timeout = 1_500_000;
@@ -23,6 +24,7 @@ const PEN = { body: 0.065, hand: 0.035 };
 const JUMP = 0.1;
 const FLIP = 0.2;
 const TURN = 0.35;
+const ARM_STEP = 0.16;
 
 export default async function climbNatural(page, t) {
   const only = process.env.CLIMB_ONLY || '';
@@ -35,6 +37,9 @@ export default async function climbNatural(page, t) {
     { tag: 'm01 GB wall_s', mis: 'm01', who: 'greenberet', kind: 'climb', at: [17.6, 127.6], linkAt: [18.18, 127.96], up: [20.32, 129.04], down: [18.18, 127.96] },
     // (from the foot of the cliff: on its top he is kept on his belly — M8's cliff tops — and the pose eases in from that)
     { tag: 'm08 GB cliff', mis: 'm08', who: 'greenberet', kind: 'climb', at: [48, 27.3], linkAt: [48, 22.2], up: [48, 22.2], down: [48, 26.5] },
+    { tag: 'm08 GB gun', mis: 'm08', who: 'greenberet', kind: 'climb', at: [63.196, 25.388], linkAt: [63, 20.5], up: [63, 20.5], down: [63, 24.8] },
+    { tag: 'm08 GB middle', mis: 'm08', who: 'greenberet', kind: 'climb', at: [30, 31.12], linkAt: [30, 26], up: [30, 26], down: [30, 30.5] },
+    { tag: 'm08 GB west', mis: 'm08', who: 'greenberet', kind: 'climb', at: [6.897, 43.976], linkAt: [4, 39.5], up: [4, 39.5], down: [6.5, 43.5] },
     { tag: 'm11 GB tank ladder', mis: 'm11', who: 'greenberet', kind: 'ladder', drawnFirst: true, back: 2 },
   ].filter((s) => !only || only.split(',').some((o) => s.tag.includes(o)));
   const bad = [];
@@ -125,8 +130,30 @@ export default async function climbNatural(page, t) {
       };
       const busy = () => !!(u.path || u._ladder || u._climb || u.model._lc);
       const B = u.model.real.inner.bones, pel = () => B.pelvis.getWorldPosition(new THREE.Vector3());
-      const out = { tag: S.tag, frames: 0, jump: 0, jumpAt: '', walkJump: 0, walkJumpAt: '', flip: 0, flipAt: '', turn: 0, turnAt: '', behind: 0, behindAt: '', reached: { up: false, down: false } };
+      const out = { tag: S.tag, frames: 0, pressed: { l: 0, r: 0 }, arm: 0, armAt: '', armPairs: 0, jump: 0, jumpAt: '', walkJump: 0, walkJumpAt: '', flip: 0, flipAt: '', turn: 0, turnAt: '', behind: 0, behindAt: '', reached: { up: false, down: false } };
       let prev = null, used = false, prevLeg = null, wasOnFeet = false;
+      let lastArms = null;
+      const checkGrip = (leg) => {
+        const state = u.model._lc?.state, frame = state?.frame;
+        if (!frame || state.lead != null || !(frame.face || frame.over > frame.H + .6)) { lastArms = null; return; }
+        // A wrist can follow the rail while its elbow flips over in one tick.
+        const arms = {};
+        for (const joint of ['hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r']) {
+          arms[joint] = B[joint].getWorldPosition(new THREE.Vector3());
+          if (!lastArms) continue;
+          const step = arms[joint].distanceTo(lastArms[joint]);
+          if (step > out.arm) { out.arm = step; out.armAt = `f${out.frames} ${leg} ${joint}`; }
+        }
+        // Verify bearing at the visible knuckle, not just the requested grip.
+        for (const s of ['l', 'r']) {
+          const hand = state.hands[s];
+          if (hand.kind !== 'top' || hand.w < .999 || state.vault == null) continue;
+          const knuckle = B['middle_01_' + s].getWorldPosition(new THREE.Vector3());
+          if (knuckle.distanceTo(hand.grip) < .015) out.pressed[s]++;
+        }
+        if (lastArms) out.armPairs++;
+        lastArms = arms;
+      };
       const legAt = () => ({ kl: B.calf_l.getWorldPosition(new THREE.Vector3()), kr: B.calf_r.getWorldPosition(new THREE.Vector3()), fl: B.foot_l.getWorldPosition(new THREE.Vector3()), fr: B.foot_r.getWorldPosition(new THREE.Vector3()), yaw: u.model.root.rotation.y });
       // (on his feet first: M8's men start on their bellies, and are on them again on a cliff top — getting up is no
       // part of the climb)
@@ -160,6 +187,7 @@ export default async function climbNatural(page, t) {
           if (dy > out.turn) { const st = u.model._lc?.state; out.turn = dy; out.turnAt = `f${out.frames} ${leg}${st ? ` P ${st.P?.toFixed(2)}${st.vault != null ? ` onto the deck ${st.vault.toFixed(2)}` : ''} w ${u.model._lc.w.toFixed(2)}` : ' unposed'} heading ${u.heading.toFixed(2)} climb ${!!u._climb} ladder ${!!u._ladder}`; }
           if (prevLeg && posed) for (const sd of ['l', 'r']) { const d = lg['k' + sd].distanceTo(prevLeg['k' + sd]) - lg['f' + sd].distanceTo(prevLeg['f' + sd]); if (d > out.flip) { const st = u.model._lc?.state; out.flip = d; out.flipAt = `f${out.frames} ${leg} knee ${sd.toUpperCase()}${st ? ` P ${st.P?.toFixed(2)}${st.vault != null ? ` onto the deck ${st.vault.toFixed(2)}` : ''} ${st.feet?.l?.zone}/${st.feet?.r?.zone} w ${u.model._lc.w.toFixed(2)}` : ''}`; } }
           prevLeg = lg;
+          checkGrip(leg);
           if (F && p.y - F.foot.y < 1.2) {
             const q = LF.local(F, p);
             if (Math.abs(q.w) < F.halfW + 0.3 && q.o < 0.25 && q.l < 1.5) { out.behind++; if (!out.behindAt) out.behindAt = `f${out.frames} ${leg} o ${q.o.toFixed(2)}`; }
@@ -187,9 +215,15 @@ export default async function climbNatural(page, t) {
     if (r.behind) why.push(`pelvis behind / in the ladder at its foot ×${r.behind} (${r.behindAt})`);
     if (r.jump > JUMP) why.push(`pelvis jumped ${(r.jump * 100).toFixed(1)} cm in a frame (${r.jumpAt})`);
     if (r.walkJump > JUMP) why.push(`pelvis jumped ${(r.walkJump * 100).toFixed(1)} cm in a frame walking to / from it (${r.walkJumpAt})`);
+    if (S.mis === 'm02' && (S.ladder === 'ladder_sw' || S.kind === 'climb')) {
+      if (!r.armPairs) why.push('no palisade arm samples');
+      if (!r.pressed.l || !r.pressed.r) why.push('missing top grip ' + JSON.stringify(r.pressed));
+    }
+    if (S.kind === 'climb' && !r.armPairs) why.push('no wall arm samples');
+    if (r.arm > ARM_STEP) why.push(`arm jumped ${(r.arm * 100).toFixed(1)} cm on a high wall (${r.armAt})`);
     if (r.turn > TURN) why.push(`turned ${(r.turn * 180 / Math.PI).toFixed(0)}° in a frame (${r.turnAt})`);
     if (r.flip > FLIP) why.push(`a knee turned over: ${(r.flip * 100).toFixed(1)} cm further than its foot in a frame (${r.flipAt})`);
-    t.log(`${why.length ? 'FAIL' : 'ok  '} ${r.tag}: ${r.frames} frames, body in ${(r.pen.depth * 100).toFixed(1)} cm, hand in ${(r.penHand.depth * 100).toFixed(1)} cm, behind ${r.behind}, max pelvis step ${(r.jump * 100).toFixed(1)} cm (walking ${(r.walkJump * 100).toFixed(1)}), max turn ${(r.turn * 180 / Math.PI).toFixed(0)}°, knee past foot ${(r.flip * 100).toFixed(1)} cm${why.length ? ' — ' + why.join(' / ') : ''}`);
+    t.log(`${why.length ? 'FAIL' : 'ok  '} ${r.tag}: ${r.frames} frames, body in ${(r.pen.depth * 100).toFixed(1)} cm, hand in ${(r.penHand.depth * 100).toFixed(1)} cm, behind ${r.behind}, max pelvis step ${(r.jump * 100).toFixed(1)} cm (walking ${(r.walkJump * 100).toFixed(1)}), max turn ${(r.turn * 180 / Math.PI).toFixed(0)}°, knee past foot ${(r.flip * 100).toFixed(1)} cm${r.armPairs ? ', arm step ' + (r.arm * 100).toFixed(1) + ' cm (' + r.armPairs + ' pairs, holds ' + r.pressed.l + '/' + r.pressed.r + ')' : ''}${why.length ? ' — ' + why.join(' / ') : ''}`);
     if (why.length) bad.push(`${r.tag}: ${why.join(' / ')}`);
   }
   t(!bad.length, `climbing: ${bad.join(' || ')}`);

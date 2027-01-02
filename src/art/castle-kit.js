@@ -90,10 +90,14 @@ function tex(file, srgb) {
 }
 
 /** Shared castle material (vertex colours on: the grime field multiplies the albedo). */
-export function castleMaterial(name, reveal = false) {
+export function castleMaterial(name, reveal = false, shadowSide = null) {
   const set = CASTLE_SETS[name] || CASTLE_SETS.ashlar;
-  const key = `${name}|${reveal?'cut':''}|${HAS_DOM ? libTextureURL(`${set[0]}_diff.jpg`).url : 'node'}`;
-  return scopedMemo('castle:mat', MATS, key, () => makeCastleMaterial(name, set, reveal), { free: (m) => m.dispose() });
+  const key = `${name}|${shadowSide??''}|${reveal?'cut':''}|${HAS_DOM ? libTextureURL(`${set[0]}_diff.jpg`).url : 'node'}`;
+  return scopedMemo('castle:mat', MATS, key, () => {
+    const m = makeCastleMaterial(name, set, reveal);
+    if (shadowSide != null) m.shadowSide = shadowSide;
+    return m;
+  }, { free: (m) => m.dispose() });
 }
 
 function makeCastleMaterial(name, set, reveal) {
@@ -150,12 +154,12 @@ export class Geo {
     this.quad(mat, c, d, h, g, tone); this.quad(mat, d, a, e, h, tone);
   }
   /** Oriented box: centre, size (sx along heading `rot`, sy up, sz across), rot = heading in the x/z plane. */
-  box(mat, cx, cy, cz, sx, sy, sz, rot = 0, tone = 1, taper = 0) {
+  box(mat, cx, cy, cz, sx, sy, sz, rot = 0, tone = 1, taper = 0, { bottom = false } = {}) {
     const c = Math.cos(rot), s = Math.sin(rot), hx = sx / 2, hz = sz / 2;
     const P = (lx, ly, lz, k) => { const t = ly > 0 ? 1 - taper * k : 1; return [cx + lx * t * c - lz * t * s, cy + ly, cz + lx * t * s + lz * t * c]; };
     const y0 = -sy / 2, y1 = sy / 2;
     this.hexa(mat, [P(-hx, y0, -hz), P(-hx, y0, hz), P(hx, y0, hz), P(hx, y0, -hz),
-      P(-hx, y1, -hz, 1), P(-hx, y1, hz, 1), P(hx, y1, hz, 1), P(hx, y1, -hz, 1)], tone);
+      P(-hx, y1, -hz, 1), P(-hx, y1, hz, 1), P(hx, y1, hz, 1), P(hx, y1, -hz, 1)], tone, { bottom });
   }
   /** Vertical prism over a CCW (x, z) polygon from y0 to y1 (top cap; sides; optional bottom). */
   prism(mat, poly, y0, y1, tone = 1, { top = true, sides = true, sideMat = null } = {}) {
@@ -215,7 +219,7 @@ export class Geo {
    * further material keys to weather like stone (damp band, streaks, moss).
    * @returns {THREE.Group}
    */
-  build(name = 'castle', { ground = 0, damp = 1.1, streaks = 0.22, moss = 0.35, shadow = true, weather = null } = {}) {
+  build(name = 'castle', { ground = 0, damp = 1.1, streaks = 0.22, moss = 0.35, shadow = true, weather = null, shadowSides = null } = {}) {
     const g = new THREE.Group(); g.name = name;
     const s = this.seed;
     for (const [mat, A] of windowParts(this)) {
@@ -281,7 +285,7 @@ export class Geo {
         }
         geo.setAttribute('coat',new THREE.BufferAttribute(coat,2,true));
       }
-      let material = castleMaterial(mat, trim);
+      let material = castleMaterial(mat, trim, shadowSides?.[mat]);
       if (A.glassFrom != null) {
         geo.addGroup(0, A.glassFrom, 0);
         geo.addGroup(A.glassFrom, n - A.glassFrom, 1);
@@ -308,15 +312,16 @@ export function segFrame(a, b, inside) {
 }
 
 /** Box aligned to a segment frame: along u0..u1, across w0..w1 (outward +), y0..y1. `noTop`: skip the top face (the caller lays it with explicit UVs). */
-export function segBox(G, mat, F, u0, u1, w0, w1, y0, y1, tone = 1, { taperOut = 0, noTop = false } = {}) {
+export function segBox(G, mat, F, u0, u1, w0, w1, y0, y1, tone = 1, { taperOut = 0, noTop = false, bottom = false } = {}) {
   const P = (u, w, y) => { const [x, z] = F.at(u, w); return [x, y, z]; };
   const wt = w1 + taperOut;
   // ring CCW from above in three.js terms (see Geo.hexa): u0w0, u0w1, u1w1, u1w0 when n = right of t
   const r0 = [P(u0, w0, y0), P(u0, wt, y0), P(u1, wt, y0), P(u1, w0, y0)];
   const r1 = [P(u0, w0, y1), P(u0, w1, y1), P(u1, w1, y1), P(u1, w0, y1)];
   const cross = (F.t[0] * F.n[1] - F.t[1] * F.n[0]);
-  const top = noTop ? { top: false } : {};
-  if (cross > 0) G.hexa(mat, [...r0, ...r1], tone, top); else G.hexa(mat, [r0[3], r0[2], r0[1], r0[0], r1[3], r1[2], r1[1], r1[0]], tone, top);
+  const caps = { top: !noTop, bottom };
+  if (cross > 0) G.hexa(mat, [...r0, ...r1], tone, caps);
+  else G.hexa(mat, [r0[3], r0[2], r0[1], r0[0], r1[3], r1[2], r1[1], r1[0]], tone, caps);
 }
 
 // 2D line intersection: line P + s*d meets line Q + t*e. Null if parallel.
@@ -1095,17 +1100,38 @@ export function buildTwinGatehouse(o) {
  * base, a machicolated ring under the parapet. o: {x, z, r, y0, deckY, door: heading|null, roof: false|'cone', seed}
  */
 export function buildRoundTower(o) {
-  const G = new Geo(o.seed ?? `${o.x},${o.z}`), R = G.R, r = o.r ?? 2.5, y0 = o.y0 ?? 0, Y = o.deckY, seg = 22;
+  const G = new Geo(o.seed ?? `${o.x},${o.z}`), R = G.R, r = o.r ?? 2.5, y0 = o.y0 ?? 0, Y = o.deckY, seg = FACES ? 44 : 22;
   const x = o.x, z = o.z;
   G.cyl('rubble', x, y0 - 0.5, z, r + 0.35, r, 1.4, seg, 0.95, { caps: false });                  // battered foot
   G.cyl('ashlar', x, y0 - 0.5, z, r, r, Y - y0 - 0.6, seg, 1, { caps: false });
-  for (const yy of [y0 + (Y - y0) * 0.38, y0 + (Y - y0) * 0.72]) G.cyl('dressed', x, yy, z, r + 0.1, r + 0.1, 0.2, seg, 1.04);
+  // cyl caps only the top. Close the exposed ledge with the same
+  // radial stations as the masonry on both sides of the joint.
+  const bed = (mat, y, reach) => {
+    if (!FACES) return;
+    const p = (i, d) => [x + d * Math.cos(i * 2 * Math.PI / seg), y, z + d * Math.sin(i * 2 * Math.PI / seg)];
+    for (let i = 0; i < seg; i++)
+      G.quad(mat, p(i, r), p(i, r + reach), p(i + 1, r + reach), p(i + 1, r), 0.82);
+  };
+  for (const yy of [y0 + (Y - y0) * 0.38, y0 + (Y - y0) * 0.72]) {
+    G.cyl('dressed', x, yy, z, r + 0.1, r + 0.1, 0.2, seg, 1.04);
+    bed('dressed', yy, 0.1);
+  }
+  bed('ashlar', Y - 1.1, 0.35);
   // machicolation ring: corbels, then the projecting parapet drum with merlons
   for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * Math.PI * 2;
-    G.box('dressed', x + Math.cos(a) * (r + 0.15), Y - 0.75, z + Math.sin(a) * (r + 0.15), 0.32, 0.65, 0.3, a + Math.PI / 2, 0.95, 0.25);
+    const a = ((k + (FACES && o.climb != null ? .5 : 0)) / 16) * Math.PI * 2;
+    if (FACES) {
+      // The old blocks ran entirely inside the projecting drum.
+      // Let the toe course step back against the shaft. Leave room
+      // for the high loops under the smaller domestic turret.
+      if (Y - y0 < 8) continue;
+      const face = localFrame(x, z, a - Math.PI / 2);
+      segBox(G, 'dressed', face, -.14, .14, r - .05, r + .134, Y - 1.5, Y - 1.34, .91, { bottom: true });
+      segBox(G, 'dressed', face, -.16, .16, r - .05, r + .29, Y - 1.34, Y - 1.1, .96, { bottom: true, noTop: true });
+    } else G.box('dressed', x + Math.cos(a) * (r + 0.15), Y - 0.75, z + Math.sin(a) * (r + 0.15), 0.32, 0.65, 0.3, a + Math.PI / 2, 0.95, 0.25);
   }
-  G.cyl('ashlar', x, Y - 1.1, z, r + 0.35, r + 0.35, 1.1, seg, 1, { caps: false });
+  // The flags have a 5 cm fascia. Stop the cladding beneath it.
+  G.cyl('ashlar', x, Y - 1.1, z, r + 0.35, r + 0.35, FACES ? 1.05 : 1.1, seg, 1, { caps: false });
   G.cyl('flags', x, Y - 0.05, z, r + 0.35, r + 0.35, 0.05, seg, 1);
   // parapet: a solid ring (the deck stays open to the sky — a full coping disc used to roof the sentry), coping, merlons
   G.ring('ashlar', x, Y, z, r - 0.05, r + 0.35, 1.0, seg, 1);
@@ -1126,7 +1152,8 @@ export function buildRoundTower(o) {
       // On the little domestic stair turret the upper band is barely
       // half a metre high, and the adjoining gable cuts across two bays.
       const small=Ht<8, high=small && k%3===2;
-      const turn=small && (k===2 || k===4) ? Math.PI/3 : 0;
+      const nearLadder = o.climb != null && Math.cos(a - o.climb) > .95;
+      const turn = nearLadder ? .42 : small && (k===2 || k===4) ? Math.PI/3 : 0;
       const floor=high ? y0+Ht*.72+.256 : tY[k%3]-.7;
       const height=high ? Y-1.16-floor : 1.4;
       if (height>.18) radialLight(G,x,z,r,a-turn,floor,.16,height,{loop:true,foot:high ? .051 : .11});

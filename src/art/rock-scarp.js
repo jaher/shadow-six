@@ -426,7 +426,7 @@ export function ccw(poly) { const p = poly.map((q) => (Array.isArray(q) ? [q[0],
  * @param {{y0?: number, top?: string, side?: string, theater?: string, walkable?: boolean, id?: string,
  *   plumb?: number[][], footSafe?: number, tile?: number, talus?: boolean}} [o]
  *   walkable (default true): the top is a level men walk on (flat at h, the rim never inside the outline);
- *   plumb: [[x, z, r], …] the face stands plumb on the outline within r of these points (ramp heads, portals, stairs);
+ *   plumb: [[x, z, r, retainedRelief?], …] the face stands plumb on the outline within r of these points (ramp heads, portals, stairs);
  *   footSafe: the height under which the face never comes forward of the outline (default 2.0 m)
  * @returns {THREE.Group}
  */
@@ -451,8 +451,15 @@ export function* terrainScarpG(points, h, o = {}) {
   const st = refineStations(st0, [...rel.blocks.slice(1, -1), ...rel.master.flatMap((b) => [b - rel.jw * 0.98, b + rel.jw * 0.98])]);
   const N = st.length;
   const footSafe = o.footSafe ?? 2.0;
-  const plumb = (o.plumb || []).map(([x, z, r]) => [x, z, r ?? 2.5]);
-  const plumbK = (x, z) => { let k = 1; for (const [px, pz, r] of plumb) { const d = Math.hypot(x - px, z - pz); k = Math.min(k, sstep(r * 0.6, r, d)); } return k; };
+  const plumb = (o.plumb || []).map(([x, z, r, relief = 0]) => [x, z, r ?? 2.5, relief]);
+  const plumbK = (x, z) => {
+    let k = 1;
+    for (const [px, pz, r, relief] of plumb) {
+      const t = sstep(r * .6, r, Math.hypot(x - px, z - pz));
+      k = Math.min(k, relief + (1 - relief) * t);
+    }
+    return k;
+  };
   // neighbouring levels / rocks (`neighbours`: [{poly, top}], tops over y0): where one lies against a station the face's
   // foot is that level's top (a man walks there), and a face its neighbour covers to the top is buried (plumb, no lip)
   const nb = (o.neighbours || []).filter((q) => q?.poly?.length >= 3).map((q) => ({ poly: ccw(q.poly), top: q.top }));

@@ -24,6 +24,7 @@ import { setGameplayGeometry, hasGameplayGeometry, gameplayGeometry } from '../.
 import { buildChurch, churchFrame, planOf } from '../../art/m21-church.js';
 import { buildOccupation, buildSentryBox, KEEP_FLAG } from '../../art/m21-occupation.js';
 import { makeFlag, makeBanner } from '../../art/flags.js';
+import { Fittings } from '../../art/m21-fittings.js';
 import { buildAge } from '../../art/m21-age.js';
 import { seedKey } from '../../core/mission-ids.js'; // (the castle's Geo seeds take the id it had before the 2026-12 renumbering)
 
@@ -593,7 +594,7 @@ function* towers(w, m) {
       v = s.variant === 'sandbag_point' ? faced(dress, options) : dress(options);
       v.position.y += y0;
     }
-    else if (s.id === 'turret') v = buildRoundTower({ x: s.x, z: s.z, r: s.w / 2, y0: 13, deckY: s.deckY ?? s.h, door: Math.PI / 2, seed: s.id });
+    else if (s.id === 'turret') v = buildRoundTower({ x: s.x, z: s.z, r: s.w / 2, y0: 13, deckY: s.deckY ?? s.h, door: Math.PI / 2, climb: 3 * Math.PI / 4, seed: s.id });
     else if (/castle_range/.test(s.variant || '')) v = faced(buildRange, { x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, h: s.h, roofed: false, hidden: rangeHidden(m, s), seed: s.id }); // T_n is its roof
     else if (/stair_(tower|block)/.test(s.variant || '')) v = buildStairTower({ x: s.x, z: s.z, rot: s.rot, w: s.w, d: s.d, h: s.h, y0, shaft: s.shaft, seed: s.id });
     else if (s.variant === 'bartizan_round_decor') v = new Geo(s.id).build('bartizan'); // the curtain draws the S-corner bartizan
@@ -914,12 +915,12 @@ function* church(w, m) { // eslint-disable-line require-yield
  * walls, knife-rests and wire at the gates, the searchlight, the telephone lines, the keep's radio mast, the camouflage
  * nets, the dumps). The parked vehicles are the library's (art/static-vehicles.js `vehicleArt`).
  */
-function* occupation(w, m) { // eslint-disable-line require-yield
+function* occupation(w, m, fittings) { // eslint-disable-line require-yield
   let n = 0;
   for (const s of (m.structures || []).filter((q) => q.variant === 'sentry_box_m21')) {
     if (swapVisual(w, s.id, buildSentryBox({ x: s.x, z: s.z, rot: s.rot ?? 0, seed: s.id }))) n++;
   }
-  const g = buildOccupation(m, { ground: (x, z) => w.groundY?.(x, z) ?? 0 });
+  const g = buildOccupation(m, { fittings, ground: (x, z) => w.groundY?.(x, z) ?? 0 });
   w.scene.add(g);
   return n + 1;
 }
@@ -935,9 +936,9 @@ function* occupation(w, m) { // eslint-disable-line require-yield
 export function periodFlags(m) {
   const S = (id) => (m.structures || []).find((s) => s.id === id);
   const out = [];
-  out.push({ kind: 'flag', x: KEEP_FLAG.x, y: KEEP_FLAG.y, z: KEEP_FLAG.z, poleH: KEEP_FLAG.h, w: 2.6 });
+  out.push({ kind: 'flag', support: 'hq', x: KEEP_FLAG.x, y: KEEP_FLAG.y, z: KEEP_FLAG.z, poleH: KEEP_FLAG.h, w: 2.6 });
   const hq = S('hq');
-  if (hq) for (const x of [9.6, 14.4]) out.push({ kind: 'banner', x, y: 22.2, z: hq.z + hq.d / 2 + 0.06, face: Math.PI / 2, w: 1.3, h: 4.2 });
+  if (hq) for (const x of [9.6, 14.4]) out.push({ kind: 'banner', support: 'hq', x, y: 22.2, z: hq.z + hq.d / 2 + 0.06, face: Math.PI / 2, w: 1.3, h: 4.2 });
   for (const id of ['gh_sw', 'gh_se']) {
     const s = S(id);
     if (!s) continue;
@@ -970,12 +971,12 @@ export function periodFlags(m) {
  * The castle's age (user 2026-11-10: "Castle has signs of age", "Castle very well maintained though"): art/m21-age.js —
  * patina, not decay; one decal mesh over the masonry and the roofs (scenery, never measured).
  */
-function* age(w, m) { // eslint-disable-line require-yield
-  const g = buildAge(m, { groundAt: (x, z) => w.groundY?.(x, z) ?? 0 });
+function* age(w, m, fittings) { // eslint-disable-line require-yield
+  const g = buildAge(m, { fittings, groundAt: (x, z) => w.groundY?.(x, z) ?? 0 });
   w.scene.add(g);
   return g.userData.decals || 0;
 }
-function* flags(w, m) { // eslint-disable-line require-yield
+function* flags(w, m, fittings) { // eslint-disable-line require-yield
   const theater = m.theater;
   let n = 0;
   for (const f of periodFlags(m)) {
@@ -995,6 +996,7 @@ function* flags(w, m) { // eslint-disable-line require-yield
     g.position.set(f.x, f.y, f.z);
     if (f.kind === 'banner') g.rotation.y = Math.PI / 2 - f.face;
     g.name = `m21art:${f.kind}:${n}`;
+    if (f.support) fittings.attach(f.support, g);
     w.scene.add(g);
     n++;
   }
@@ -1006,7 +1008,7 @@ function* flags(w, m) { // eslint-disable-line require-yield
  * gameplay's building (its sidecar footprints, door and porch link; the keep's walls stand on them), its meshes hidden;
  * the keep's ruin is built now beside it, hidden, and the charge's blast swaps them (Interactable 'model' wreck look).
  */
-function* keep(w, m) { // eslint-disable-line require-yield
+function* keep(w, m, fittings) { // eslint-disable-line require-yield
   const s = (m.structures || []).find((q) => q.id === 'hq');
   const o = w.structures?.get?.('hq')?.object3d;
   if (!s || !o) return 0;
@@ -1014,7 +1016,7 @@ function* keep(w, m) { // eslint-disable-line require-yield
   const box = { x0: s.x - s.w / 2, x1: s.x + s.w / 2, z0: s.z - s.d / 2, z1: s.z + s.d / 2, y0: s.baseY ?? 0, seed: 'hq',
     chimneys: [[14.07, 44.89, 34.77], [9.84, 54.72, 34.3], [23.98, 40.46, 27.8]] };
   // (gameplay measures the keep as first built — its round tower's loops' arms stood out of the wall; drawn: on the face)
-  const laid = buildKeep({ ...box, legacyLoops: true }), v = withFaces(() => buildKeep(box)), ruin = buildKeepRuin(box);
+  const laid = buildKeep({ ...box, legacyLoops: true }), v = withFaces(() => buildKeep(box)), ruin = faced(buildKeepRuin, box);
   // (drawn with castle-kit FACES: the donjon and the hall roofed over at their wall tops — user 2026-12-06 "I still see
   // through the Valhalla towers when looking from behind": their bodies stood open under the roofs, art/m21-castle.js)
   joinLaid(v, laid);
@@ -1024,7 +1026,12 @@ function* keep(w, m) { // eslint-disable-line require-yield
   ruin.name = 'm21art:hq:ruin';
   o.add(ruin);
   o.userData.hasWreck = () => true;
-  o.userData.destroy = () => { v.visible = false; ruin.visible = true; return true; };
+  o.userData.destroy = () => {
+    fittings.release('hq');
+    v.visible = false;
+    ruin.visible = true;
+    return true;
+  };
   // (built above: nothing to stage at the blast; the library's château ruin is not wanted any more)
   o.userData.prepareDestroy = () => null;
   return 1;
@@ -1079,7 +1086,7 @@ export function hideProxy(o) {
  * model stays where it was as the gameplay's measured proxy, drawing nothing; the guardhouse (bk_s, destructible) burns
  * out with its own ruin.
  */
-function* bailey(w, m) { // eslint-disable-line require-yield
+function* bailey(w, m, fittings) { // eslint-disable-line require-yield
   const G = new Geo(seedKey('m21:bailey'));
   const ids = withFaces(() => buildBailey(m, G));
   for (const id of ids) hideProxy(w.structures?.get?.(id)?.object3d);
@@ -1087,7 +1094,7 @@ function* bailey(w, m) { // eslint-disable-line require-yield
   w.scene.add(g);
   const o = w.structures?.get?.('bk_s')?.object3d;
   if (o) {
-    const ruin = buildGuardRuin(m);
+    const ruin = faced(buildGuardRuin, m);
     ruin.visible = false;
     ruin.userData.m21Keep = true;
     ruin.traverse((n) => { n.userData.m21Keep = true; });
@@ -1099,6 +1106,7 @@ function* bailey(w, m) { // eslint-disable-line require-yield
       hideProxy(o);
       ruin.visible = true;
       g.userData.hidden = (g.userData.hidden || 0) + 1;
+      fittings.release('bk_s');
       hideGuard(g, m);
       return r;
     };
@@ -1150,9 +1158,10 @@ export function* buildM21ArtG(w) {
       yield r.value;
     }
   };
+  const fittings = new Fittings();
   const stats = {};
   for (const [k, step] of [['curtains', curtains], ['levels', levels], ['gates', gates], ['towers', towers], ['links', links], ['rockets', rockets], ['crag', crag], ['basin', basin], ['keep', keep], ['bailey', bailey], ['church', church], ['castle', (w2, m2) => facesOn(castle(w2, m2))], ['occupation', occupation], ['flags', flags], ['age', age]]) {
-    stats[k] = yield* frosted(step(w, m));
+    stats[k] = yield* frosted(step(w, m, fittings));
   }
   animateWaterGate(w);
   w._m21ArtStats = stats;

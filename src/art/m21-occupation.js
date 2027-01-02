@@ -294,7 +294,16 @@ export function buildOccupation(m, o = {}) {
     for (const t of [0, 0.5, 1]) { const [a, b] = c.points; G.box('iron', a[0] + (b[0] - a[0]) * t, 0.5, a[1] + (b[1] - a[1]) * t, 0.04, 1.0, 0.04, 0, 0.35); }
   }
   const loads = storeDumps(G.R);
-  radioMast(G, W, KEEP_MAST);
+  // The hall and guardhouse can be lost separately. Record the exact
+  // runs at build time, including the lines that span surviving roofs.
+  const fittings = [];
+  const end = key => key === 'wires' ? W.idx.length : G.parts.get(key)?.tone.length ?? 0;
+  function mount(id, keys, add) {
+    const starts = keys.map(end);
+    add();
+    keys.forEach((key, i) => fittings.push([id, key, starts[i], end(key)]));
+  }
+  mount('hq', ['paint', 'iron', 'wires'], () => radioMast(G, W, KEEP_MAST));
   // the searchlight on the SE gatehouse's E tower
   {
     const { x, z, y, rot } = GATE_LIGHT, F = localFrame(x, z, rot);
@@ -306,16 +315,23 @@ export function buildOccupation(m, o = {}) {
     G.cyl('dressed', cx + F.t[0] * 0.02, y + 1.0, cz + F.t[1] * 0.02, 0.33, 0.33, 0.5, 14, 1.6);
   }
   // field-telephone lines: two sagging cables per run, on insulator brackets at each anchor
+  const support = { keep: 'hq', guard: 'bk_s' };
   for (const [a, b] of PHONE_LINES) {
+    const first = end('wires');
     const A = PHONE[a], B = PHONE[b], L = Math.hypot(B[0] - A[0], B[2] - A[2]);
     for (const off of [-0.12, 0.12]) {
       const dx = (B[0] - A[0]) / L, dz = (B[2] - A[2]) / L, nx = -dz * off, nz = dx * off;
       W.strand(catenary([A[0] + nx, A[1], A[2] + nz], [B[0] + nx, B[1], B[2] + nz], Math.min(1.4, 0.02 * L + 0.2), 0.4), { r: 0.0035, rust: 0, sway: 0.25 });
     }
+    for (const id of [support[a], support[b]]) {
+      if (id) fittings.push([id, 'wires', first, end('wires')]);
+    }
   }
   for (const [k, p] of Object.entries(PHONE)) {
     if (k === 'nwPole') { G.cyl('timber', p[0], p[1] - 7.6, p[2], 0.12, 0.1, 7.9, 8, 0.7); G.box('timber', p[0], p[1] + 0.1, p[2], 0.08, 0.08, 0.7, 0, 0.7); }
+    const first = end('dressed');
     for (const off of [-0.12, 0.12]) G.cyl('dressed', p[0], p[1] - 0.14, p[2] + off, 0.04, 0.03, 0.14, 6, 1.3); // porcelain insulators
+    if (support[k]) fittings.push([support[k], 'dressed', first, end('dressed')]);
   }
   // camouflage nets: over the rear of each V2 (draped on the rocket, its edges down the trailer's sides) and the park
   const pos = [], uv = [], idx = [];
@@ -362,6 +378,10 @@ export function buildOccupation(m, o = {}) {
   if (W.vertexCount) {
     out.add(wireMesh(W.geometry(), wireMaterial('temperate'), 'm21art:wires'));
     for (const ig of W.instGeometries(false)) out.add(wireMesh(ig, wireMaterial('temperate', { inst: true }), 'm21art:barbs'));
+  }
+  for (const [id, key, start, stop] of fittings) {
+    const name = key === 'wires' ? 'm21art:wires' : 'm21art:occupation:' + key;
+    o.fittings?.attach(id, out.getObjectByName(name), start, stop);
   }
   return out;
 }

@@ -71,6 +71,12 @@ function carryWrist(h, rifle) {
   return V(-.034, -.066, rifle ? .391 : .246);
 }
 
+// Rotate the stock and the palm about the same forward swivel. The
+// small pitch keeps the muzzle off the ground as the rifle turns.
+function closeCarry(t) {
+  return Q().setFromEuler(new Euler(-.17 * t, -.82 * t, -.095 * t, 'YXZ'));
+}
+
 function carryStock(h, rifle, guard) {
   const w = h.weapon, b = h.bones, diver = h.info.id === 'marine_diver';
   const world = wquat(h.object);
@@ -95,6 +101,25 @@ function carryStock(h, rifle, guard) {
       guard.touch(b.lowerarm_r);
       rotWorld(b.lowerarm_r, Q().setFromAxisAngle(it(Y, world), -swing));
       wrist.copy(wpos(b.hand_r));
+    }
+    // Make room for a passing squadmate without moving the planted elbow.
+    // Use the actual mixer weight through a stride or an interrupted draw.
+    h.stockTuck = 0;
+    if (h.guardStock) {
+      for (const [act, clip] of h._acts) {
+        if (clip === 'crawl_idle' && act.enabled && act.isScheduled())
+          h.stockTuck = h.guardStock * act.getEffectiveWeight();
+      }
+    }
+    if (h.stockTuck) {
+      guard.touch(b.lowerarm_r);
+      guard.touch(b.hand_r);
+      const turn = closeCarry(h.stockTuck).premultiply(world).multiply(world.clone().invert());
+      const palm = wquat(b.hand_r).premultiply(turn);
+      rotWorld(b.lowerarm_r, Q().setFromAxisAngle(it(X, world), -.26 * h.stockTuck));
+      setWorldQuat(b.hand_r, palm);
+      wrist.copy(wpos(b.hand_r));
+      look.premultiply(turn);
     }
   } else {
     const elbow = wpos(b.lowerarm_r);
@@ -572,6 +597,14 @@ export function guideStock(h, shown, e, direction, pickup, grasp) {
     const release = Math.sqrt(lift) * p ** 16;
     m[12] -= (proneRifle ? .025 : .125) * release;
     if (proneRifle) {
+      // Free the butt before it passes the cheek. Rotate around the
+      // swivel so the carrying hand needn't lunge further out to the side.
+      if (h.stockTuck) {
+        const pivot = carryWrist(h, true).applyMatrix4(shown);
+        const undo = closeCarry(h.stockTuck * lift * (1 - p)).invert();
+        const delta = pivot.clone().sub(pivot.applyQuaternion(undo));
+        shown.premultiply(new Matrix4().makeRotationFromQuaternion(undo).setPosition(delta));
+      }
       if (direction > 0) m[12] += .065 * lift * p ** 8;
       else m[14] += .225 * release * p ** 64;
     }

@@ -1,7 +1,8 @@
 // Exercise the shipped movement, not a static shoulder proxy. Run with
 // SHOULDER_HZ=120 for a dense pass through the reversible drawing arcs.
 import { assert, test } from './lib.mjs';
-import { Line3, Matrix4, MeshStandardMaterial, Quaternion, ShaderLib, Vector3 } from 'three';
+import { UnitModel } from '../../src/art/unit-model.js';
+import { Line3, Object3D, Matrix4, MeshStandardMaterial, Quaternion, ShaderLib, Vector3 } from 'three';
 import { MeshBVH } from '../../vendor/three-mesh-bvh/index.module.js';
 import { eachCast } from './actor-fixture.mjs';
 import { showPortrait } from '../../src/art/portrait.js';
@@ -143,7 +144,7 @@ test('the Sniper clears the raised shoulder between 60 Hz keys, in both directio
   });
 });
 
-async function restSequence(sequence, duration, actors = ['sniper', 'marine', 'marine_diver']) {
+async function restSequence(sequence, duration, actors = ['sniper', 'marine', 'marine_diver'], guardStock = 0) {
   const every = Number(process.env.PRONE_FIT_HZ), hz = every || 60;
   for (const id of actors) {
     const driver = drivers.includes(id);
@@ -152,6 +153,7 @@ async function restSequence(sequence, duration, actors = ['sniper', 'marine', 'm
     await eachCast(every ? [false, true] : [close], async (actor, near) => {
       const h = await actor(id);
       if (near) showPortrait(h, id, true);
+      h.guardStock = guardStock;
       const { weapon, bones } = h, body = h.parts.LOD0;
       const check = moving(body, driver ? -.22 : id === 'sniper' ? -.27 : -.18);
       const tactical = driver && !near ? moving(h.parts.LOD2, -.22) : null;
@@ -184,12 +186,15 @@ async function restSequence(sequence, duration, actors = ['sniper', 'marine', 'm
           if (!(every || [1, 3, 6, 11, 15, 27, 35, ticks].includes(tick))) continue;
           check(gun, weapon, label);
           if (tactical) tactical(gun, weapon, label + ' low');
-          let low = Infinity;
+          let low = Infinity, side = Infinity;
           const local = h.object.matrixWorld.clone().invert().multiply(weapon.matrixWorld);
           for (let i = 0; i < weapon.geometry.attributes.position.count; ++i) {
             low = Math.min(low, weapon.getVertexPosition(i, point).applyMatrix4(local).y);
+            side = Math.min(side, point.x);
           }
           assert.ok(low >= 0, label + ' below floor by ' + (-low));
+          if (guardStock && name === 'crawl_idle' && tick === ticks)
+            assert.ok(side > -.54, label + ' stock crossing the crawl lane ' + side);
           if (transition || h._clipName !== name || tick < .35 * hz || name === 'idle') continue;
           const aiming = name.startsWith('prone_');
           mat.onBeforeRender();
@@ -207,6 +212,32 @@ async function restSequence(sequence, duration, actors = ['sniper', 'marine', 'm
     });
   }
 }
+
+test('a prone rifle clears a passing squadmate and can still roll past the cheek', async () => {
+  const root = new Object3D(), h = {};
+  root.position.set(38, 0, 1);
+  const u = { alive:true, stance:'crawl', y:0 };
+  const peer = { alive:true, stance:'crawl', x:36.64, z:1.37, y:0 };
+  u.world = { commandos:[u, peer] };
+  const model = { root, real:{ inner:h }, unit:u, clip:'crawl_idle' };
+  const update = dt => UnitModel.prototype._aimRifle.call(model, dt);
+  update(1/60);
+  assert.equal(h.guardStock, 1);
+  peer.y = 3;
+  update(1/60);
+  assert.ok(h.guardStock > .6 && h.guardStock < 1, 'ease out when the lane opens');
+  update(.8);
+  assert.equal(h.guardStock, 0, 'another floor');
+  peer.y = 0;
+  root.rotation.y = Math.PI;
+  update(.8);
+  assert.equal(h.guardStock, 0, 'behind the Sniper');
+  // The prone turn can still be catching up with the simulation.
+  model._pg = { visYaw:0 };
+  update(.8);
+  assert.ok(h.guardStock > .99);
+  await restSequence(['idle', 'crawl_idle', 'prone_aim', 'prone_shoot', 'crawl_idle'], .48, ['sniper'], h.guardStock);
+});
 
 test('prone carry, shoot and rise keep the eye, wrists, stock and floor aligned', async () => {
   await restSequence(['idle', 'crawl', 'prone_aim', 'prone_shoot', 'crawl_idle', 'idle'], .46);

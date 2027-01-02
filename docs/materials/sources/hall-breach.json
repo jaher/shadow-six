@@ -1,0 +1,14 @@
+{
+  "provider": "Higgsfield MCP",
+  "model": "nano_banana_3",
+  "utc": "2027-01-01",
+  "job": "0852ef4d-27e2-4cc8-929e-162fbeb1b852",
+  "credits": 0,
+  "balanceBefore": 975.33,
+  "balanceAfter": 975.33,
+  "file": "hall-breach.png",
+  "prompt": "One precise photoreal location-scout documentary photograph for an original historical game. Looking obliquely from the surviving east parapet into a breached small stone fortress courtyard on the Upper Rhine, minutes after the roof of a 1940s occupied stone hall collapsed. Crisp cold diffuse morning skylight with raking sun, damp grey dressed limestone, bedded masonry. At right the low scorched parapet and the intact short landing of a wall-walk, directly supported on the thick wall, fixed iron ladder over its near lip. At left a wall broken off at variable heights across 12 metres, with occasional upright piers but a weathered natural jagged fracturing line. Expose light grey lime mortar core and wedged fist-sized to large stones between intact layers of facing stone, chipped bedding planes, soot, a surviving lintel near one partly buried arched window. In the open hall several charred irregular collapsed pitch pine joists pinned under real angular heavy rubble, partial timber fragments resting on stones on a flagged floor, dust settled in corners. Medium distance photograph, neutral perspective, detailed subtle small scale, unobstructed; no fire, fog, smoke, people, text, insignia, modern objects or graphic art. A single full frame. No splinter standing proud without support.",
+  "usage": "Reference for broken stone coursing, exposed rubble core, supported charred roof timbers and a surviving wall walk. No generated pixels shipped in game.",
+  "bytes": 2108709,
+  "sha256": "4163dbec12dddc592f34c1d2955378608121c7acb05f83ed51ce3ea16f2ce895"
+}
